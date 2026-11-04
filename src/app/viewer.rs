@@ -41,6 +41,11 @@ pub(crate) struct ViewOutcome {
 pub(crate) fn view(
     ui: &mut egui::Ui, doc: &mut Doc, id: usize, settings: &mut ViewSettings<'_>,
 ) -> ViewOutcome {
+    if std::env::var_os("JUST_OPEN_IME_LOG").is_some() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static VIEWS: AtomicUsize = AtomicUsize::new(0);
+        eprintln!("[input] view #{}", VIEWS.fetch_add(1, Ordering::Relaxed) + 1);
+    }
     let row_h = row_height(settings.font_size);
     let font = FontId::monospace(settings.font_size);
     let gutter = gutter_width(settings.font_size, doc.line_count());
@@ -84,9 +89,13 @@ pub(crate) fn view(
     // has focus. `wants_keyboard_input` is exactly that: buttons do not count, which
     // an id comparison got wrong.
     let elsewhere = ui.ctx().egui_wants_keyboard_input();
+    // egui can run one frame in several passes (multi-pass layout), and the very same
+    // input events are handed to each pass. Painting must run every pass, but input must
+    // run once — otherwise one composition is applied twice and the text doubles.
+    let accept_input = ui.ctx().current_pass_index() == 0;
     // The IME is handled first: a commit carries the characters and also marks the frame
     // as IME-owned, so the keyboard handler below knows not to apply the same text again.
-    if settings.editable {
+    if settings.editable && accept_input {
         let (line, column) = doc.line_col(doc.caret());
         let prefix: String = doc.line_text(line).chars().take(column).collect();
         let caret_x = gutter + super::viewer_metrics::width(ui, &prefix, &font);
@@ -94,6 +103,9 @@ pub(crate) fn view(
             pos2(caret_x, clip.top() + TOP_PAD + line as f32 * row_h - offset),
             vec2(1.5, row_h),
         );
+        if std::env::var_os("JUST_OPEN_IME_LOG").is_some() {
+            eprintln!("[input] CALL ime at line 102");
+        }
         changed |= super::viewer_input::ime(ui, doc, caret_rect);
     }
     // A composition belongs to the document only while the document has the keyboard:
@@ -102,14 +114,11 @@ pub(crate) fn view(
     if elsewhere || ui.input(|input| input.key_pressed(egui::Key::Escape)) {
         doc.ime_cancel();
     }
-    if settings.editable && !elsewhere {
-        changed |= super::viewer_input::keyboard(
-            ui,
-            doc,
-            row_h,
-            egui::Rect::NOTHING,
-            settings.block_enter,
-        );
+    if std::env::var_os("JUST_OPEN_IME_LOG").is_some() {
+        eprintln!("[input] CALL keyboard");
+    }
+    if settings.editable && !elsewhere && accept_input {
+        changed |= super::viewer_input::keyboard(ui, doc, row_h, settings.block_enter);
     }
 
     // Keep the caret on screen, in this same frame: no "apply it next time".
@@ -140,7 +149,7 @@ pub(crate) fn view(
             screen_top: clip.top(),
             lines,
         };
-        if !elsewhere {
+        if !elsewhere && accept_input {
             if let Some(rows) = super::viewer_input::pointer(ui, doc, &canvas, id) {
                 // Keep dragging past the edge: scroll, and take the selection with it.
                 offset = (offset + rows as f32 * row_h).clamp(0.0, max_offset);
@@ -157,7 +166,9 @@ pub(crate) fn view(
         }
     }
     // The provenance flag is per frame: the handlers above have all read it by now.
-    doc.end_input_frame();
+    if accept_input {
+        doc.end_input_frame();
+    }
     if std::env::var_os("JUST_OPEN_IME_LOG").is_some() {
         let (line, column) = doc.line_col(doc.caret());
         eprintln!("[input] buffer chars={} caret={line}:{column}", doc.text().chars().count());

@@ -72,6 +72,19 @@ pub(crate) fn pointer(ui: &egui::Ui, doc: &mut Doc, canvas: &Canvas, id: usize) 
 /// caret. Returns whether the text changed.
 pub(crate) fn ime(ui: &egui::Ui, doc: &mut Doc, caret_rect: Rect) -> bool {
     let trace = std::env::var_os("JUST_OPEN_IME_LOG").is_some();
+    if trace {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static CALLS: AtomicUsize = AtomicUsize::new(0);
+        let call = CALLS.fetch_add(1, Ordering::Relaxed) + 1;
+        let events = ui.input(|input| {
+            input.events.iter().filter(|event| matches!(event, egui::Event::Ime(_))).count()
+        });
+        eprintln!(
+            "[input] ime() call #{call}: {events} events, pass={} completed={}",
+            ui.ctx().current_pass_index(),
+            ui.ctx().cumulative_pass_nr()
+        );
+    }
     let mut changed = false;
     for event in ui.input(|input| input.events.clone()) {
         if let egui::Event::Ime(ime) = event {
@@ -136,9 +149,7 @@ pub(crate) fn clipboard(ui: &egui::Ui, doc: &mut Doc) -> bool {
 }
 
 /// Apply this frame's keyboard input to the document. Returns whether it changed.
-pub(crate) fn keyboard(
-    ui: &egui::Ui, doc: &mut Doc, row_h: f32, caret_rect: Rect, block_enter: bool,
-) -> bool {
+pub(crate) fn keyboard(ui: &egui::Ui, doc: &mut Doc, row_h: f32, block_enter: bool) -> bool {
     let mut changed = false;
     let (texts, keys, modifiers, page) = ui.input(|input| {
         let texts: Vec<String> = input
@@ -184,7 +195,6 @@ pub(crate) fn keyboard(
         let (line, column) = doc.line_col(doc.caret());
         eprintln!("[viewer] caret={line}:{column} chars={}", doc.text().chars().count());
     }
-    changed |= ime(ui, doc, caret_rect);
     let (line, column) = doc.line_col(doc.caret());
     for key in keys {
         if modifiers.command {
