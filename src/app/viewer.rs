@@ -6,8 +6,6 @@
 
 use egui::{Align2, FontId, Rect, pos2, vec2};
 
-use just_open::types::document::{Data, Source};
-
 use super::doc::Doc;
 use super::text_util::{gutter_width, row_height, visible_rows};
 use crate::theme;
@@ -66,7 +64,16 @@ pub(crate) fn view(
     // Use the raw delta: the smoothed one is spread over several frames, and frames are
     // only produced on demand, so most of the motion was dropped and the wheel felt dead
     // on a big file. Three lines per notch, like every other editor.
-    let wheel = super::viewer_wheel::wheel_delta(ui, row_h, viewport_h);
+    // Over the bar the wheel is fine: one line a notch, for placing the view on a huge
+    // file instead of jumping tens of lines at a time.
+    let over_bar = ui
+        .input(|input| input.pointer.hover_pos())
+        .is_some_and(|pos| pos.x >= full.right() - 20.0 && full.contains(pos));
+    let wheel = if over_bar {
+        super::viewer_scroll::fine_lines(ui, true) * row_h
+    } else {
+        super::viewer_wheel::wheel_delta(ui, row_h, viewport_h)
+    };
     if wheel != 0.0 {
         offset = (offset - wheel).clamp(0.0, max_offset);
         ui.ctx().request_repaint();
@@ -77,6 +84,18 @@ pub(crate) fn view(
     // has focus. `wants_keyboard_input` is exactly that: buttons do not count, which
     // an id comparison got wrong.
     let elsewhere = ui.ctx().egui_wants_keyboard_input();
+    // The IME is handled first: a commit carries the characters and also marks the frame
+    // as IME-owned, so the keyboard handler below knows not to apply the same text again.
+    if settings.editable {
+        let (line, column) = doc.line_col(doc.caret());
+        let prefix: String = doc.line_text(line).chars().take(column).collect();
+        let caret_x = gutter + super::viewer_metrics::width(ui, &prefix, &font);
+        let caret_rect = Rect::from_min_size(
+            pos2(caret_x, clip.top() + TOP_PAD + line as f32 * row_h - offset),
+            vec2(1.5, row_h),
+        );
+        changed |= super::viewer_input::ime(ui, doc, caret_rect);
+    }
     // A composition belongs to the document only while the document has the keyboard:
     // an IME that is dismissed without a commit would otherwise leave its text drawn
     // on screen forever (the "8888" row that never went away).
@@ -145,6 +164,8 @@ pub(crate) fn view(
             Rect::from_min_size(pos2(caret_x, top_of(caret_line, offset)), vec2(1.5, row_h));
         changed |= super::viewer_input::ime(ui, doc, caret_rect);
     }
+    // The provenance flag is per frame: the handlers above have all read it by now.
+    doc.end_input_frame();
 
     let canvas = super::viewer_input::Canvas {
         clip,
@@ -258,92 +279,4 @@ pub(crate) fn view(
     }
 
     ViewOutcome { changed, offset }
-}
-impl crate::App {
-    /// Draw the active tab through the unified viewer.
-    pub(crate) fn viewer_body(&mut self, ui: &mut egui::Ui, editable: bool) {
-        let index = self.active;
-        let font_size = self.body_size();
-        // One search per query change; the frame only reads the cache.
-        let matches = self.current_matches().to_vec();
-        let current_match = self.find.current;
-        let highlight = self.active_highlight_suffix();
-        // While the find bar is open, Enter belongs to it, not to the document.
-        let block_enter = self.find.open;
-        let Some(doc) = self.tabs.get_mut(index) else {
-            return;
-        };
-        let path = match doc.source() {
-            Source::Direct(path) => Some(path.clone()),
-            _ => None,
-        };
-        // The *document's* size decides the backend. Using the loaded window's length
-        // gave an 80 MB file a 64 KB model, which is why scrolling stopped at line 544.
-        let file_size = doc.size();
-        let Data::Text(text) = doc.data_mut() else {
-            return;
-        };
-        let Some(state) = self.state.get_mut(index) else {
-            return;
-        };
-        // The document is built once per tab; a reload clears it (see `reload_tab`).
-        // When the loaded window is not the whole file, the model reads the file so
-        // the reader can browse and edit all of it, not just 64 KB.
-        let whole_loaded = text.eof;
-        // The backend follows the *size*, not how much happens to be loaded: a 7 MB
-        // `Whole` buffer scanned its way to every caret offset (`char_indices().nth`),
-        // which cost ~100 ms per keystroke.
-        let big = file_size > super::text_source::ROPE_THRESHOLD as u64 || !whole_loaded;
-        let doc_state = state.editor.get_or_insert_with(|| {
-            if big
-                && let Some(path) = path.as_deref()
-                && let Ok(loaded) = Doc::load(path)
-            {
-                return loaded;
-            }
-            Doc::new(text.text.clone())
-        });
-        state.edit_pending = false;
-        // A different appearance means different colours baked into every galley.
-        if state.cached_dark != crate::theme::snapshot_is_dark() {
-            state.cached_dark = crate::theme::snapshot_is_dark();
-            state.rows.clear();
-        }
-        let settings = &mut ViewSettings {
-            font_size,
-            palette: theme::active(),
-            offset: state.edit_offset,
-            editable,
-            highlight,
-            matches: &matches,
-            current_match,
-            rows: &mut state.rows,
-            block_enter,
-        };
-        let outcome = view(ui, doc_state, index, settings);
-        // A model-backed document (over the rope threshold) is authoritative: syncing it
-        // back into the window would clone the text and rebuild a full line index on
-        // every keystroke. Only a small document keeps the window in step.
-        let synced = whole_loaded && text.text.len() <= super::text_source::ROPE_THRESHOLD;
-        if outcome.changed {
-            // Comparing needs the whole text, which a roped document can only give by copying
-            // every byte — that was a hidden copy of the file on each keystroke. Only a
-            // window-sized document is compared; a roped edit is dirty by nature.
-            let differs = synced && text.text != *doc_state.text();
-            if synced {
-                // A small file: keep the document's window in step so the status bar,
-                // the save path, and the session behave as before.
-                text.text = doc_state.text().into_owned();
-                text.rebuild_lines();
-            }
-            if differs || !synced {
-                state.dirty = true;
-            }
-            state.baseline_len = text.text.len();
-        }
-        if std::env::var_os("JUST_OPEN_TIMING").is_some() {
-            eprintln!("[viewer] offset={:.1}", outcome.offset);
-        }
-        state.edit_offset = outcome.offset;
-    }
 }

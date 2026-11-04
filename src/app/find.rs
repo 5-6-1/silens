@@ -1,9 +1,12 @@
 //! Find, replace, and jumping to a line.
-use super::doc::Doc;
-use crate::{App, CONFIGURES, Data, Source, theme};
+use crate::{App, CONFIGURES, Data, theme};
 impl App {
     /// Row 3 (optional): find / replace bar.
     pub(crate) fn find_bar(&mut self, ui: &mut egui::Ui) {
+        // A pending search must produce a frame, or it waits for the next keystroke.
+        if self.find.pending.is_some() {
+            ui.ctx().request_repaint_after(std::time::Duration::from_millis(160));
+        }
         let rect = ui.max_rect();
         ui.painter().rect_filled(rect, 0.0, theme::chrome());
 
@@ -30,6 +33,8 @@ impl App {
             }
             if query.changed() {
                 self.find.deep = false;
+                // Do not search on every keystroke: one search per pause.
+                self.find.pending = Some(std::time::Instant::now());
             }
             if query.has_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)) {
                 // Enter means "look everywhere", not just the first few MB.
@@ -89,36 +94,15 @@ impl App {
     ///
     /// Cached: the find bar asks every frame, and on an 80 MB document a search costs
     /// tens of milliseconds. The cache key is everything the answer depends on.
-    /// Build the whole-document model when a search needs it.
-    ///
-    /// Searching used to fall back to the loaded 64 KB window whenever the viewer had not
-    /// built a model yet — which is why a match beyond ~20 000 lines was never found.
-    fn ensure_model(&mut self) {
-        let index = self.active;
-        let needs = self.state.get(index).is_some_and(|state| state.editor.is_none());
-        if !needs {
-            return;
-        }
-        let Some(doc) = self.tabs.get(index) else {
-            return;
-        };
-        let big = doc.size() > super::text_source::ROPE_THRESHOLD as u64;
-        let path = match doc.source() {
-            Source::Direct(_) if big => Some(doc.source().clone()),
-            _ => None,
-        };
-        let Some(Source::Direct(path)) = path else {
-            return;
-        };
-        let Ok(loaded) = Doc::load(&path) else {
-            return;
-        };
-        if let Some(state) = self.state.get_mut(index) {
-            state.editor = Some(loaded);
-        }
-    }
-
     pub(crate) fn current_matches(&mut self) -> &[(usize, usize)] {
+        // A 150 ms pause is what separates typing from a query worth running; without it
+        // every keystroke scanned the file and the bar stuttered.
+        if let Some(since) = self.find.pending {
+            if since.elapsed() < std::time::Duration::from_millis(150) {
+                return &self.find.matches;
+            }
+            self.find.pending = None;
+        }
         self.ensure_model();
         let generation = self.state.get(self.active).map_or(0, |state| state.generation);
         let key =
@@ -199,7 +183,6 @@ impl App {
                 state.dirty = true;
             }
             self.hint = Some(format!("已替换 1 处 · 剩余 {left}"));
-            return;
         }
     }
 

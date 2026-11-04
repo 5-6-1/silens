@@ -119,3 +119,17 @@ fn a_committed_composition_is_one_undo_step() {
     assert!(doc.undo());
     assert_eq!(&*doc.text(), "");
 }
+
+#[test]
+fn an_ime_frame_owns_its_text() {
+    let mut doc = Doc::new(String::new());
+    assert!(!doc.ime_owns_text(), "ordinary typing is not IME text");
+    // A composition in progress owns the text until it is committed.
+    doc.set_preedit("ce".to_owned());
+    assert!(doc.ime_owns_text());
+    doc.commit("测试");
+    assert_eq!(&*doc.text(), "测试", "the commit inserted exactly once");
+    assert!(doc.ime_owns_text(), "the commit's duplicate text event is still dropped");
+    doc.end_input_frame();
+    assert!(!doc.ime_owns_text(), "the next frame accepts plain typing again");
+}

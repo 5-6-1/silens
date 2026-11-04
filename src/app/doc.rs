@@ -29,6 +29,8 @@ pub(crate) struct Doc {
     anchor: Option<usize>,
     /// The IME composition string, drawn at the caret until it is committed.
     preedit: String,
+    /// Set by a commit this frame; the platform's duplicate text event is then ignored.
+    ime_commit: bool,
     undo: Vec<Edit>,
     redo: Vec<Edit>,
 }
@@ -86,9 +88,27 @@ impl Doc {
         self.preedit = text;
     }
 
+    /// Whether this frame's text came from the IME rather than from the keyboard.
+    ///
+    /// The platform delivers one composition twice: `Ime(Commit)` carries the characters,
+    /// and the same characters also arrive as a plain text event. Applying both is what
+    /// produced "测试测试", so a frame with an IME commit (or an open composition) owns
+    /// its text and the plain text event is ignored. This is a fact about *where* the
+    /// text came from, not about its content, so no timing window or string comparison
+    /// is involved.
+    pub(crate) fn ime_owns_text(&self) -> bool {
+        self.ime_commit || !self.preedit.is_empty()
+    }
+
+    /// Called once per frame, after the input handlers have read it.
+    pub(crate) fn end_input_frame(&mut self) {
+        self.ime_commit = false;
+    }
+
     /// Commit a composition: insert it and clear the pre-edit.
     pub(crate) fn commit(&mut self, text: &str) {
         self.preedit.clear();
+        self.ime_commit = true;
         self.insert(text);
     }
 

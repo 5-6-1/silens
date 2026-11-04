@@ -75,6 +75,8 @@ struct FindState {
     matches: Vec<(usize, usize)>,
     /// What that list was computed from; a change means it must be recomputed.
     searched: (usize, String, bool, bool, u64),
+    /// When the query last changed, so typing does not search on every keystroke.
+    pub(crate) pending: Option<std::time::Instant>,
 }
 
 #[derive(Default)]

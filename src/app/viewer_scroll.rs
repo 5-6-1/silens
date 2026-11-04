@@ -9,7 +9,13 @@ use egui::{Rect, Sense, pos2, vec2};
 use crate::theme;
 
 /// Width of the track, in points.
-pub(crate) const TRACK: f32 = 10.0;
+pub(crate) const TRACK: f32 = 12.0;
+
+/// A pointer this close to the edge still grabs the bar, even off the track.
+const GRAB: f32 = 18.0;
+
+/// The thumb never becomes a hairline: that is impossible to grab on a huge file.
+const THUMB_MIN: f32 = 40.0;
 
 /// What the reader did to the bar this frame.
 pub(crate) enum Drag {
@@ -41,7 +47,7 @@ pub(crate) fn show(
     let visible = visible_rows.max(1) as f32;
     let total = total_rows.max(1) as f32;
     let fraction = (visible / total).clamp(0.0, 1.0);
-    let thumb_h = (track.height() * fraction).max(24.0).min(track.height());
+    let thumb_h = (track.height() * fraction).max(THUMB_MIN).min(track.height());
     let travel = (track.height() - thumb_h).max(0.0);
     let position = if max_offset > 0.0 { (offset / max_offset).clamp(0.0, 1.0) } else { 0.0 };
     let thumb = Rect::from_min_size(
@@ -50,8 +56,14 @@ pub(crate) fn show(
     );
     // A persistent id: `Id::unique` mints a new one per call, which makes egui treat the
     // bar as a brand-new widget every frame (and that was tens of milliseconds).
+    // The grab area reaches left of the track, so the reader does not have to hit a
+    // 12-point strip at the very edge of the window.
+    let grab = Rect::from_min_max(
+        pos2(track.left() - (GRAB - TRACK), track.top()),
+        pos2(track.right(), track.bottom()),
+    );
     let response =
-        ui.interact(track, ui.make_persistent_id("view-scrollbar"), Sense::click_and_drag());
+        ui.interact(grab, ui.make_persistent_id("view-scrollbar"), Sense::click_and_drag());
     let colour =
         if response.dragged() || response.hovered() { theme::text2() } else { theme::text3() };
     painter.rect_filled(thumb, (TRACK - 2.0) * 0.5, colour);
@@ -59,13 +71,45 @@ pub(crate) fn show(
     let Some(pointer) = ui.input(|input| input.pointer.interact_pos()) else {
         return Drag::None;
     };
-    if !response.dragged() && !response.clicked() {
-        return Drag::None;
-    }
     if travel <= 0.0 {
         return Drag::None;
     }
-    Drag::Offset(offset_for(pointer.y, track, thumb, max_offset))
+    // A drag follows the pointer: the thumb moves exactly as far as the hand, instead of
+    // the view teleporting to wherever the pointer happens to be.
+    if response.dragged() {
+        let moved = ui.input(|input| input.pointer.delta().y);
+        if moved != 0.0 {
+            return Drag::Offset(offset + moved / travel * max_offset);
+        }
+        return Drag::None;
+    }
+    // A click on the track centres the view there.
+    if response.clicked() {
+        return Drag::Offset(offset_for(pointer.y, track, thumb, max_offset));
+    }
+    Drag::None
+}
+
+/// Lines to scroll for a wheel notch over the bar itself: fine control for huge files.
+pub(crate) fn fine_lines(ui: &egui::Ui, over_bar: bool) -> f32 {
+    if !over_bar {
+        return 0.0;
+    }
+    ui.input(|input| {
+        input
+            .raw
+            .events
+            .iter()
+            .filter_map(|event| match event {
+                egui::Event::MouseWheel { unit, delta, .. } => Some(match unit {
+                    egui::MouseWheelUnit::Line => delta.y,
+                    egui::MouseWheelUnit::Point => delta.y / 40.0,
+                    egui::MouseWheelUnit::Page => delta.y * 10.0,
+                }),
+                _ => None,
+            })
+            .sum::<f32>()
+    })
 }
 
 /// Scroll offset for a pointer at `y` on the track.

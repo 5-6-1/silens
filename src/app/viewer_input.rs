@@ -4,43 +4,6 @@ use egui::Rect;
 
 use super::doc::Doc;
 
-thread_local! {
-    /// The last committed composition and when it arrived. Both the commit event and
-    /// a same-content text event arrive for one composition; whichever comes second
-    /// must be dropped, and they are not always in the same frame.
-    static COMMITTED: std::cell::RefCell<Option<(String, std::time::Instant)>> =
-        const { std::cell::RefCell::new(None) };
-}
-
-/// How long a duplicate of one composition may still arrive.
-const COMMIT_WINDOW: std::time::Duration = std::time::Duration::from_millis(300);
-
-/// Record a committed composition so its duplicate can be recognised.
-pub(crate) fn note_commit(text: &str) {
-    COMMITTED.with(|committed| {
-        *committed.borrow_mut() = Some((text.to_owned(), std::time::Instant::now()));
-    });
-}
-
-/// Whether `text` is the duplicate of a composition committed moments ago.
-fn take_commit(text: &str) -> bool {
-    // A single character is typed by hand too often to be treated as a duplicate.
-    if text.chars().count() < 2 {
-        return false;
-    }
-    COMMITTED.with(|committed| {
-        let mut slot = committed.borrow_mut();
-        let Some((recorded, at)) = slot.as_ref() else {
-            return false;
-        };
-        if recorded != text || at.elapsed() > COMMIT_WINDOW {
-            return false;
-        }
-        *slot = None;
-        true
-    })
-}
-
 /// Where the rows are on screen, so a click can be turned into a caret position.
 #[derive(Clone, Copy)]
 pub(crate) struct Canvas {
@@ -78,9 +41,7 @@ pub(crate) fn pointer(ui: &egui::Ui, doc: &mut Doc, canvas: &Canvas, id: usize) 
         ui.make_persistent_id(("view-click", id)),
         egui::Sense::click_and_drag(),
     );
-    let Some(pointer) = ui.input(|input| input.pointer.interact_pos()) else {
-        return None;
-    };
+    let pointer = ui.input(|input| input.pointer.interact_pos())?;
     let shift = ui.input(|input| input.modifiers.shift);
     // Over text the pointer is an I-beam; that is how a reader knows it can be placed.
     if response.hovered() {
@@ -116,8 +77,8 @@ pub(crate) fn ime(ui: &egui::Ui, doc: &mut Doc, caret_rect: Rect) -> bool {
             match ime {
                 egui::ImeEvent::Preedit { text, .. } => doc.set_preedit(text),
                 egui::ImeEvent::Commit(text) => {
-                    // The same characters also arrive as `Event::Text` this frame.
-                    crate::app::viewer_input::note_commit(&text);
+                    // The model marks this frame as IME-owned, so the platform's duplicate
+                    // text event is ignored (see `Doc::ime_owns_text`).
                     doc.commit(&text);
                     changed = true;
                 }
@@ -190,14 +151,14 @@ pub(crate) fn keyboard(
         (texts, keys, input.modifiers, page)
     });
 
+    // One source of truth per character: when this frame's text came from the IME, the
+    // platform's plain text event carries the same characters again.
+    let ime_owns_text = doc.ime_owns_text();
     for text in texts {
-        if modifiers.command {
+        if modifiers.command || ime_owns_text {
             continue;
         }
-        // A committed composition arrives twice; the commit already inserted it.
-        if take_commit(&text) {
-            continue;
-        }
+
         doc.insert(&text);
         changed = true;
     }
@@ -326,17 +287,5 @@ mod tests {
     fn dragging_above_the_view_scrolls_up() {
         assert_eq!(scroll_rows(&canvas(), 80.0), Some(-1));
         assert_eq!(scroll_rows(&canvas(), 0.0), Some(-5));
-    }
-
-    #[test]
-    fn a_committed_composition_is_consumed_once() {
-        note_commit("测试");
-        assert!(take_commit("测试"), "the duplicate text event is dropped");
-        assert!(!take_commit("测试"), "and only once");
-    }
-
-    #[test]
-    fn ordinary_typing_is_never_swallowed() {
-        assert!(!take_commit("abc"));
     }
 }

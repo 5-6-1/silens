@@ -167,4 +167,33 @@ impl App {
         self.render = None;
         true
     }
+
+    /// Build the whole-document model when a search needs it.
+    ///
+    /// Searching used to fall back to the loaded 64 KB window whenever the viewer had not
+    /// built a model yet — which is why a match beyond ~20 000 lines was never found.
+    pub(crate) fn ensure_model(&mut self) {
+        let index = self.active;
+        let needs = self.state.get(index).is_some_and(|state| state.editor.is_none());
+        if !needs {
+            return;
+        }
+        let Some(doc) = self.tabs.get(index) else {
+            return;
+        };
+        let big = doc.size() > super::text_source::ROPE_THRESHOLD as u64;
+        let path = match doc.source() {
+            Source::Direct(_) if big => Some(doc.source().clone()),
+            _ => None,
+        };
+        let Some(Source::Direct(path)) = path else {
+            return;
+        };
+        let Ok(loaded) = super::doc::Doc::load(&path) else {
+            return;
+        };
+        if let Some(state) = self.state.get_mut(index) {
+            state.editor = Some(loaded);
+        }
+    }
 }
