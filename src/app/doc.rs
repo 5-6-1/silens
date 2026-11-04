@@ -197,6 +197,11 @@ impl Doc {
         self.source.as_ref().map_or(1, |source| source.line_count())
     }
 
+    /// At most `max_chars` characters of a line: what the viewport can show.
+    pub(crate) fn line_prefix(&self, index: usize, max_chars: usize) -> String {
+        self.source.as_ref().map_or(String::new(), |source| source.line_prefix(index, max_chars))
+    }
+
     /// Line `index` without its break, for drawing.
     pub(crate) fn line_text(&self, index: usize) -> String {
         self.source.as_ref().map_or(String::new(), |source| source.line(index))

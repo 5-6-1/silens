@@ -98,3 +98,26 @@ fn caret_moves_clamp_to_the_buffer() {
     doc.move_caret(99, true);
     assert_eq!(doc.selection(), Some((0, 3)));
 }
+
+#[test]
+fn a_composition_is_shown_but_not_part_of_the_text() {
+    let mut doc = doc("ab");
+    doc.move_caret(1, false);
+    doc.set_preedit("zhong".to_owned());
+    assert_eq!(doc.preedit(), "zhong");
+    assert_eq!(&*doc.text(), "ab", "the pre-edit must not touch the buffer");
+    doc.commit("中");
+    assert_eq!(doc.preedit(), "");
+    assert_eq!(&*doc.text(), "a中b", "committed once, at the caret");
+    assert_eq!(doc.caret(), 2);
+}
+
+#[test]
+fn a_committed_composition_is_one_undo_step() {
+    let mut doc = doc("");
+    doc.set_preedit("nihao".to_owned());
+    doc.commit("你好");
+    assert_eq!(&*doc.text(), "你好");
+    assert!(doc.undo());
+    assert_eq!(&*doc.text(), "");
+}

@@ -25,6 +25,12 @@ pub(crate) trait TextSource {
     /// Line `index` without its line break.
     fn line(&self, index: usize) -> String;
 
+    /// At most `max_chars` characters of a line, from its start.
+    ///
+    /// A row can only show what the viewport is wide, and a very long line would
+    /// otherwise be copied and laid out in full every frame.
+    fn line_prefix(&self, index: usize, max_chars: usize) -> String;
+
     /// How many characters the buffer holds.
     fn char_count(&self) -> usize;
 
@@ -121,6 +127,24 @@ impl TextSource for Whole {
         self.starts.len()
     }
 
+    fn line_prefix(&self, index: usize, max_chars: usize) -> String {
+        let Some(&start) = self.starts.get(index) else {
+            return String::new();
+        };
+        let end = self.starts.get(index + 1).copied().unwrap_or(self.text.len());
+        let slice = &self.text[start..end];
+        let mut out = String::with_capacity(max_chars.min(slice.len()));
+        for character in slice.chars().take(max_chars) {
+            if character == '\n' {
+                break;
+            }
+            if character != '\r' {
+                out.push(character);
+            }
+        }
+        out
+    }
+
     fn line(&self, index: usize) -> String {
         let Some(&start) = self.starts.get(index) else {
             return String::new();
@@ -131,6 +155,24 @@ impl TextSource for Whole {
 }
 
 impl TextSource for Roped {
+    fn line_prefix(&self, index: usize, max_chars: usize) -> String {
+        if index >= self.rope.len_lines() {
+            return String::new();
+        }
+        let line = self.rope.line(index);
+        let take = max_chars.min(line.len_chars());
+        let mut out = String::with_capacity(take);
+        for character in line.chars().take(take) {
+            if character == '\n' {
+                break;
+            }
+            if character != '\r' {
+                out.push(character);
+            }
+        }
+        out
+    }
+
     fn char_count(&self) -> usize {
         self.rope.len_chars()
     }

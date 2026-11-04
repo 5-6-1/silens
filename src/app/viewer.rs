@@ -73,6 +73,9 @@ pub(crate) fn view(
 
     let painter = ui.painter().clone();
     let (first, last) = visible_rows(offset, viewport_h, row_h, lines);
+    // A row shows what fits; a 1 MB line must not be copied and shaped whole.
+    let wide_chars =
+        (((clip.width() - gutter) / (settings.font_size * 0.6)).ceil() as usize + 8).max(64);
     let top_of = |line: usize| clip.top() + TOP_PAD + line as f32 * row_h - offset;
 
     if settings.editable {
@@ -137,7 +140,7 @@ pub(crate) fn view(
             font.clone(),
             settings.palette.gutter,
         );
-        let text = doc.line_text(line);
+        let text = doc.line_prefix(line, wide_chars);
         if text.is_empty() {
             continue;
         }

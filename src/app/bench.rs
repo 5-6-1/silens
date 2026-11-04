@@ -96,7 +96,7 @@ fn run() {
             millis(whole),
         );
         phases(&path);
-        rope_phase(&ctx, &path);
+        document_phase(&ctx, &path);
         let _ = std::fs::remove_file(&path);
     }
 }
@@ -151,34 +151,47 @@ fn window_slice(text: &str, bytes: usize) -> &str {
     &text[..end]
 }
 
-/// The rope viewer: load cost, and one frame of visible lines.
-fn rope_phase(ctx: &egui::Context, path: &std::path::Path) {
+/// The document the viewer now uses: load, one keystroke, and the caret maths.
+fn document_phase(ctx: &egui::Context, path: &std::path::Path) {
     let started = Instant::now();
-    let view = match crate::app::rope_view::RopeView::load(path) {
-        Ok(view) => view,
+    let mut doc = match crate::app::doc::Doc::load(path) {
+        Ok(doc) => doc,
         Err(error) => {
-            println!("rope load failed: {error}");
+            println!("  document load failed: {error}");
             return;
         }
     };
     let loaded = started.elapsed();
+    let lines = doc.line_count();
 
-    // One frame: about 40 visible rows, each laid out on its own.
+    // One keystroke at the end of the document: the worst case for a rope.
+    let started = Instant::now();
+    for _ in 0..20 {
+        let end = doc.line_count().saturating_sub(1);
+        let column = doc.line_text(end).chars().count();
+        doc.move_caret(doc.index_of(end, column), false);
+        doc.insert("x");
+    }
+    let typing = started.elapsed() / 20;
+
+    // A frame: the visible rows, laid out one by one.
     let font = FontId::monospace(13.0);
     let started = Instant::now();
-    for line in 0..40.min(view.line_count()) {
-        let _ =
-            ctx.fonts_mut(|fonts| fonts.layout_job(plain_job(&view.line_for_bench(line), &font)));
+    for line in 0..40.min(lines) {
+        // What the viewer draws: only the characters that fit the window.
+        let text = doc.line_prefix(line, 240);
+        let _ = ctx.fonts_mut(|fonts| fonts.layout_job(plain_job(&text, &font)));
     }
     let frame = started.elapsed();
+
     println!(
-        "  rope: load {:.1} ms, 40 visible rows {:.2} ms, {} lines",
+        "  document: load {:.1} ms, keystroke {:.3} ms, 40 rows {:.2} ms, {} lines",
         millis(loaded),
+        millis(typing),
         millis(frame),
-        view.line_count()
+        lines
     );
 }
-
 fn plain_job(text: &str, font: &egui::FontId) -> egui::text::LayoutJob {
     let mut job = egui::text::LayoutJob::default();
     job.append(text, 0.0, egui::TextFormat { font_id: font.clone(), ..Default::default() });
