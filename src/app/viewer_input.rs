@@ -5,25 +5,39 @@ use egui::Rect;
 use super::doc::Doc;
 
 thread_local! {
-    /// Composition strings committed this frame, so `Event::Text` can skip them.
-    static COMMITTED: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// The last committed composition and when it arrived. Both the commit event and
+    /// a same-content text event arrive for one composition; whichever comes second
+    /// must be dropped, and they are not always in the same frame.
+    static COMMITTED: std::cell::RefCell<Option<(String, std::time::Instant)>> =
+        const { std::cell::RefCell::new(None) };
 }
 
-/// Record a committed composition for the rest of this frame.
+/// How long a duplicate of one composition may still arrive.
+const COMMIT_WINDOW: std::time::Duration = std::time::Duration::from_millis(300);
+
+/// Record a committed composition so its duplicate can be recognised.
 pub(crate) fn note_commit(text: &str) {
-    COMMITTED.with(|committed| committed.borrow_mut().push(text.to_owned()));
+    COMMITTED.with(|committed| {
+        *committed.borrow_mut() = Some((text.to_owned(), std::time::Instant::now()));
+    });
 }
 
-/// Take a committed string if this text event is its duplicate.
+/// Whether `text` is the duplicate of a composition committed moments ago.
 fn take_commit(text: &str) -> bool {
+    // A single character is typed by hand too often to be treated as a duplicate.
+    if text.chars().count() < 2 {
+        return false;
+    }
     COMMITTED.with(|committed| {
-        let mut committed = committed.borrow_mut();
-        if let Some(at) = committed.iter().position(|item| item == text) {
-            committed.remove(at);
-            true
-        } else {
-            false
+        let mut slot = committed.borrow_mut();
+        let Some((recorded, at)) = slot.as_ref() else {
+            return false;
+        };
+        if recorded != text || at.elapsed() > COMMIT_WINDOW {
+            return false;
         }
+        *slot = None;
+        true
     })
 }
 
@@ -52,18 +66,8 @@ impl Canvas {
         let text = doc.line_text(line);
         let font = egui::FontId::monospace(self.font_size);
         let target = x - self.gutter;
-        let mut low = 0usize;
-        let mut high = text.chars().count();
-        while low < high {
-            let middle = (low + high).div_ceil(2);
-            let prefix: String = text.chars().take(middle).collect();
-            if super::viewer_metrics::width(ui, &prefix, &font) <= target {
-                low = middle;
-            } else {
-                high = middle - 1;
-            }
-        }
-        doc.index_of(line, low)
+        let column = super::viewer_metrics::column_at(ui, &text, &font, target);
+        doc.index_of(line, column)
     }
 }
 

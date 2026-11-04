@@ -65,13 +65,60 @@ pub(crate) fn show(
     if travel <= 0.0 {
         return Drag::None;
     }
-    // Grab the thumb where the reader pressed it when dragging inside the thumb, so the
-    // first frame of a drag does not jump.
-    let anchor = if response.dragged() && thumb.contains(pointer) {
-        pointer.y - thumb.top()
+    Drag::Offset(offset_for(pointer.y, track, thumb, max_offset))
+}
+
+/// Scroll offset for a pointer at `y` on the track.
+///
+/// The thumb keeps its grab point, so a drag never jumps on its first frame; a click on
+/// the track centres the view there. Both are proportional, which is what makes a
+/// 659 000-line file navigable at all.
+fn offset_for(y: f32, track: Rect, thumb: Rect, max_offset: f32) -> f32 {
+    let travel = (track.height() - thumb.height()).max(0.0);
+    if travel <= 0.0 {
+        return 0.0;
+    }
+    let anchor = if thumb.contains(pos2(thumb.center().x, y)) {
+        y - thumb.top()
     } else {
-        thumb_h * 0.5
+        thumb.height() * 0.5
     };
-    let ratio = ((pointer.y - anchor - track.top()) / travel).clamp(0.0, 1.0);
-    Drag::Offset(ratio * max_offset)
+    let ratio = ((y - anchor - track.top()) / travel).clamp(0.0, 1.0);
+    ratio * max_offset
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn geometry() -> (Rect, Rect) {
+        let track = Rect::from_min_max(pos2(1090.0, 76.0), pos2(1100.0, 696.0));
+        let thumb = Rect::from_min_size(pos2(1091.0, 76.0), vec2(8.0, 24.0));
+        (track, thumb)
+    }
+
+    #[test]
+    fn the_top_and_bottom_of_the_track_are_the_document_ends() {
+        let (track, thumb) = geometry();
+        let max_offset = 12_800_000.0;
+        assert_eq!(offset_for(track.top(), track, thumb, max_offset), 0.0);
+        assert!((offset_for(track.bottom(), track, thumb, max_offset) - max_offset).abs() < 1.0);
+    }
+
+    #[test]
+    fn the_middle_of_the_track_is_the_middle_of_the_file() {
+        let (track, thumb) = geometry();
+        let max_offset = 12_800_000.0;
+        let middle = offset_for(track.center().y, track, thumb, max_offset);
+        assert!((middle / max_offset - 0.5).abs() < 0.02, "got {middle}");
+    }
+
+    #[test]
+    fn a_drag_keeps_its_grab_point() {
+        let (track, thumb) = geometry();
+        let max_offset = 12_800_000.0;
+        // Pressing the thumb's bottom edge must not jump: the offset matches the thumb.
+        let grab = offset_for(thumb.bottom(), track, thumb, max_offset);
+        assert!(grab < 1.0, "the first frame of a drag stays put, got {grab}");
+    }
 }

@@ -26,7 +26,7 @@ pub(crate) struct ViewSettings<'a> {
     pub(crate) current_match: usize,
     /// Shaped rows, so a keystroke re-shapes only the row that changed.
     pub(crate) rows: &'a mut super::viewer_cache::RowCache,
-    /// Enter and Tab belong elsewhere (the find bar) while it is open.
+    /// Enter and Tab belong to the find bar while it is open.
     pub(crate) block_enter: bool,
 }
 
@@ -62,9 +62,14 @@ pub(crate) fn view(
     let mut offset = settings.offset.clamp(0.0, max_offset);
 
     // The wheel moves the view; the keys move the caret and let the view follow.
-    let wheel = ui.input(|input| input.smooth_scroll_delta.y);
+    //
+    // Use the raw delta: the smoothed one is spread over several frames, and frames are
+    // only produced on demand, so most of the motion was dropped and the wheel felt dead
+    // on a big file. Three lines per notch, like every other editor.
+    let wheel = super::viewer_wheel::wheel_delta(ui, row_h, viewport_h);
     if wheel != 0.0 {
         offset = (offset - wheel).clamp(0.0, max_offset);
+        ui.ctx().request_repaint();
     }
 
     let mut changed = false;
@@ -289,9 +294,6 @@ impl crate::App {
         // `Whole` buffer scanned its way to every caret offset (`char_indices().nth`),
         // which cost ~100 ms per keystroke.
         let big = file_size > super::text_source::ROPE_THRESHOLD as u64 || !whole_loaded;
-        if std::env::var_os("JUST_OPEN_TIMING").is_some() && state.editor.is_none() {
-            eprintln!("[model] file_size={file_size} whole_loaded={whole_loaded} big={big}");
-        }
         let doc_state = state.editor.get_or_insert_with(|| {
             if big
                 && let Some(path) = path.as_deref()

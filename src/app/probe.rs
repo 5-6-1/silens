@@ -10,6 +10,10 @@ use super::doc::Doc;
 
 /// Runs the probe when the environment asks for it. Returns whether it ran.
 pub(crate) fn run_if_requested() -> bool {
+    if std::env::var_os("JUST_OPEN_MODEL").is_some() {
+        report_model();
+        return true;
+    }
     let Some(needle) = std::env::var_os("JUST_OPEN_FIND") else {
         return false;
     };
@@ -47,5 +51,41 @@ fn run(path: &std::path::Path, needle: &str) {
         let index = doc.char_of_byte(*start);
         let (line, _) = doc.line_col(index);
         println!("[find]   hit at byte {start} -> line {}", line + 1);
+    }
+}
+
+/// Report how the model sees the file given on the command line.
+///
+/// The 544-line cap shipped because the backend was chosen from the *loaded window's*
+/// size. This probe states the decision and the evidence, so that class of mistake is
+/// visible without a window: it prints the file's size, the model's backend and its
+/// line count, and fails when a large file got a window-sized model.
+fn report_model() {
+    let Some(path) = std::env::args().nth(1).map(PathBuf::from) else {
+        println!("[model] no file given");
+        return;
+    };
+    let started = std::time::Instant::now();
+    let doc = match Doc::load(&path) {
+        Ok(doc) => doc,
+        Err(error) => {
+            println!("[model] cannot open {}: {error}", path.display());
+            return;
+        }
+    };
+    let loaded = started.elapsed();
+    let file_size = std::fs::metadata(&path).map(|meta| meta.len()).unwrap_or(0);
+    let lines = doc.line_count();
+    let backend = if super::text_source::should_use(file_size) { "rope" } else { "whole" };
+    println!(
+        "[model] file={} bytes backend={backend} lines={lines} load={:.1} ms",
+        file_size,
+        loaded.as_secs_f64() * 1000.0
+    );
+    // A file above the threshold must not be held as one flat string of window size.
+    let covered = !super::text_source::should_use(file_size) || lines > 1000;
+    if !covered {
+        println!("[model] FAIL: a large file got {lines} lines");
+        std::process::exit(1);
     }
 }

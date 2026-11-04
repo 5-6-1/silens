@@ -1,5 +1,6 @@
 //! Find, replace, and jumping to a line.
-use crate::{App, CONFIGURES, Data, theme};
+use super::doc::Doc;
+use crate::{App, CONFIGURES, Data, Source, theme};
 impl App {
     /// Row 3 (optional): find / replace bar.
     pub(crate) fn find_bar(&mut self, ui: &mut egui::Ui) {
@@ -88,7 +89,37 @@ impl App {
     ///
     /// Cached: the find bar asks every frame, and on an 80 MB document a search costs
     /// tens of milliseconds. The cache key is everything the answer depends on.
+    /// Build the whole-document model when a search needs it.
+    ///
+    /// Searching used to fall back to the loaded 64 KB window whenever the viewer had not
+    /// built a model yet — which is why a match beyond ~20 000 lines was never found.
+    fn ensure_model(&mut self) {
+        let index = self.active;
+        let needs = self.state.get(index).is_some_and(|state| state.editor.is_none());
+        if !needs {
+            return;
+        }
+        let Some(doc) = self.tabs.get(index) else {
+            return;
+        };
+        let big = doc.size() > super::text_source::ROPE_THRESHOLD as u64;
+        let path = match doc.source() {
+            Source::Direct(_) if big => Some(doc.source().clone()),
+            _ => None,
+        };
+        let Some(Source::Direct(path)) = path else {
+            return;
+        };
+        let Ok(loaded) = Doc::load(&path) else {
+            return;
+        };
+        if let Some(state) = self.state.get_mut(index) {
+            state.editor = Some(loaded);
+        }
+    }
+
     pub(crate) fn current_matches(&mut self) -> &[(usize, usize)] {
+        self.ensure_model();
         let generation = self.state.get(self.active).map_or(0, |state| state.generation);
         let key =
             (self.active, self.find.query.clone(), self.find.case, self.find.deep, generation);
