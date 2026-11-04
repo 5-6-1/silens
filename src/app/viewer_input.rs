@@ -71,6 +71,7 @@ pub(crate) fn pointer(ui: &egui::Ui, doc: &mut Doc, canvas: &Canvas, id: usize) 
 /// Feed the IME composition to the document and point the candidate window at the
 /// caret. Returns whether the text changed.
 pub(crate) fn ime(ui: &egui::Ui, doc: &mut Doc, caret_rect: Rect) -> bool {
+    let trace = std::env::var_os("JUST_OPEN_IME_LOG").is_some();
     let mut changed = false;
     for event in ui.input(|input| input.events.clone()) {
         if let egui::Event::Ime(ime) = event {
@@ -78,10 +79,16 @@ pub(crate) fn ime(ui: &egui::Ui, doc: &mut Doc, caret_rect: Rect) -> bool {
                 // The composition is text in the document, owned by the IME: every event
                 // *replaces* that range, so a repeated event cannot double anything.
                 egui::ImeEvent::Preedit { text, .. } => {
+                    if trace {
+                        eprintln!("[input] preedit {text:?}");
+                    }
                     doc.ime_preedit(&text);
                     changed = true;
                 }
                 egui::ImeEvent::Commit(text) => {
+                    if trace {
+                        eprintln!("[input] commit {text:?}");
+                    }
                     doc.ime_commit(&text);
                     changed = true;
                 }
@@ -159,7 +166,13 @@ pub(crate) fn keyboard(
     let ime_owns_text = doc.ime_owns_text();
     for text in texts {
         if modifiers.command || ime_owns_text {
+            if std::env::var_os("JUST_OPEN_IME_LOG").is_some() {
+                eprintln!("[input] text {text:?} skipped (ime owns this frame)");
+            }
             continue;
+        }
+        if std::env::var_os("JUST_OPEN_IME_LOG").is_some() {
+            eprintln!("[input] text {text:?} inserted");
         }
 
         doc.insert(&text);

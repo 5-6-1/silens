@@ -158,6 +158,10 @@ pub(crate) fn view(
     }
     // The provenance flag is per frame: the handlers above have all read it by now.
     doc.end_input_frame();
+    if std::env::var_os("JUST_OPEN_IME_LOG").is_some() {
+        let (line, column) = doc.line_col(doc.caret());
+        eprintln!("[input] buffer chars={} caret={line}:{column}", doc.text().chars().count());
+    }
 
     let canvas = super::viewer_input::Canvas {
         clip,
