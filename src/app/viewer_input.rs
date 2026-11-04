@@ -83,18 +83,7 @@ pub(crate) fn pointer(ui: &egui::Ui, doc: &mut Doc, canvas: &Canvas, id: usize) 
     }
     // A drag that leaves the view keeps scrolling: the further out, the faster.
     if response.dragged() {
-        let overshoot = if pointer.y < canvas.clip.top() {
-            canvas.clip.top() - pointer.y
-        } else if pointer.y > canvas.clip.bottom() {
-            pointer.y - canvas.clip.bottom()
-        } else {
-            0.0
-        };
-        if overshoot > 0.0 {
-            let rows = (overshoot / canvas.row_h).ceil().clamp(1.0, 40.0);
-            let direction = if pointer.y < canvas.clip.top() { -1 } else { 1 };
-            return Some(direction * rows as i32);
-        }
+        return scroll_rows(canvas, pointer.y);
     }
     None
 }
@@ -261,4 +250,61 @@ pub(crate) fn keyboard(ui: &egui::Ui, doc: &mut Doc, row_h: f32, caret_rect: Rec
         }
     }
     changed
+}
+
+/// Rows to scroll for a pointer at `y`, when a drag has left the view.
+///
+/// The further outside the pointer is, the faster it scrolls — that is what turns a drag
+/// past the edge into a usable selection instead of ~1000 rows/second.
+pub(crate) fn scroll_rows(canvas: &Canvas, y: f32) -> Option<i32> {
+    let overshoot = if y < canvas.clip.top() {
+        canvas.clip.top() - y
+    } else if y > canvas.clip.bottom() {
+        y - canvas.clip.bottom()
+    } else {
+        return None;
+    };
+    if overshoot <= 0.0 {
+        return None;
+    }
+    let rows = (overshoot / canvas.row_h).ceil().clamp(1.0, 40.0);
+    let direction = if y < canvas.clip.top() { -1 } else { 1 };
+    Some(direction * rows as i32)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn canvas() -> Canvas {
+        Canvas {
+            clip: Rect::from_min_max(egui::pos2(0.0, 100.0), egui::pos2(500.0, 600.0)),
+            gutter: 30.0,
+            row_h: 20.0,
+            font_size: 13.0,
+            offset: 0.0,
+            screen_top: 100.0,
+            lines: 1000,
+        }
+    }
+
+    #[test]
+    fn inside_the_view_asks_for_nothing() {
+        assert_eq!(scroll_rows(&canvas(), 300.0), None);
+    }
+
+    #[test]
+    fn the_further_out_the_faster_it_scrolls() {
+        // 10 px past the bottom is one row; 200 px is ten; huge overshoot is capped.
+        assert_eq!(scroll_rows(&canvas(), 610.0), Some(1));
+        assert_eq!(scroll_rows(&canvas(), 800.0), Some(10));
+        assert_eq!(scroll_rows(&canvas(), 99_999.0), Some(40));
+        assert_eq!(scroll_rows(&canvas(), -10_000.0), Some(-40));
+    }
+
+    #[test]
+    fn dragging_above_the_view_scrolls_up() {
+        assert_eq!(scroll_rows(&canvas(), 80.0), Some(-1));
+        assert_eq!(scroll_rows(&canvas(), 0.0), Some(-5));
+    }
 }
