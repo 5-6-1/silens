@@ -69,6 +69,8 @@ struct FindState {
     /// Index into the current match list.
     current: usize,
     focus_query: bool,
+    /// Search the whole document (after Enter) instead of the first few MB.
+    deep: bool,
 }
 
 #[derive(Default)]
@@ -216,6 +218,10 @@ impl App {}
 fn main() -> eframe::Result {
     // Stage 0: numbers before features. Without a window, no GL context is needed.
     if app::bench::run_if_requested() {
+        return Ok(());
+    }
+    // A deterministic search check, for verifying the whole-document path.
+    if app::probe::run_if_requested() {
         return Ok(());
     }
     app::startup::install_panic_log();

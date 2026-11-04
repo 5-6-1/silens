@@ -211,7 +211,17 @@ impl Doc {
 
     /// Byte ranges of every match in the whole document.
     pub(crate) fn find(&self, needle: &str, case: bool) -> Vec<(usize, usize)> {
-        self.source.as_ref().map_or_else(Vec::new, |source| source.find(needle, case))
+        self.find_within(needle, case, usize::MAX)
+    }
+
+    /// The same search, bounded to the first `budget` bytes.
+    pub(crate) fn find_within(
+        &self, needle: &str, case: bool, budget: usize,
+    ) -> Vec<(usize, usize)> {
+        const LIMIT: usize = 20_000;
+        self.source
+            .as_ref()
+            .map_or_else(Vec::new, |source| source.find(needle, case, LIMIT, budget))
     }
 
     /// Character index of a byte offset, for moving the caret to a match.

@@ -2,8 +2,6 @@
 
 use super::*;
 
-use super::*;
-
 fn doc(text: &str) -> Doc {
     Doc::new(text.to_owned())
 }

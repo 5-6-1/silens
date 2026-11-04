@@ -27,6 +27,15 @@ impl App {
                 query.request_focus();
                 self.find.focus_query = false;
             }
+            if query.changed() {
+                self.find.deep = false;
+            }
+            if query.has_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)) {
+                // Enter means "look everywhere", not just the first few MB.
+                self.find.deep = true;
+                self.find.current = 0;
+                self.step_match(true);
+            }
             query.changed();
             if ui.selectable_label(self.find.case, "Aa").on_hover_text("区分大小写").clicked()
             {
@@ -89,7 +98,11 @@ impl App {
         // The viewer may hold the whole file (roped); search that, not just the
         // loaded window.
         if let Some(doc) = self.state.get(self.active).and_then(|state| state.editor.as_ref()) {
-            return doc.find(&self.find.query, self.find.case);
+            // Typing searches the first few MB; Enter searches everything. Scanning
+            // 80 MB on every keystroke would freeze the bar.
+            const BUDGET: usize = 4 * 1024 * 1024;
+            let budget = if self.find.deep { usize::MAX } else { BUDGET };
+            return doc.find_within(&self.find.query, self.find.case, budget);
         }
         CONFIGURES[self.resolved_config()].search(&text.text, &self.find.query, self.find.case)
     }

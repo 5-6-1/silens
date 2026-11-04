@@ -1,0 +1,51 @@
+//! A startup probe for the search path: `JUST_OPEN_FIND=<needle>` opens the file given on the
+//! command line, searches the whole document, reports what it found, and exits.
+//!
+//! It exists because the search cannot be verified by pressing keys in an automated session:
+//! the same code path (`Doc::find`) is exercised, but deterministically.
+
+use std::path::PathBuf;
+
+use super::doc::Doc;
+
+/// Runs the probe when the environment asks for it. Returns whether it ran.
+pub(crate) fn run_if_requested() -> bool {
+    let Some(needle) = std::env::var_os("JUST_OPEN_FIND") else {
+        return false;
+    };
+    let Some(path) = std::env::args().nth(1).map(PathBuf::from) else {
+        println!("[find] no file given");
+        return true;
+    };
+    let needle = needle.to_string_lossy().into_owned();
+    run(&path, &needle);
+    true
+}
+
+fn run(path: &std::path::Path, needle: &str) {
+    let started = std::time::Instant::now();
+    let doc = match Doc::load(path) {
+        Ok(doc) => doc,
+        Err(error) => {
+            println!("[find] cannot open {}: {error}", path.display());
+            return;
+        }
+    };
+    let loaded = started.elapsed();
+    let started = std::time::Instant::now();
+    let hits = doc.find(needle, false);
+    let searched = started.elapsed();
+    println!(
+        "[find] {} hits for {:?} in {} lines (load {:.1} ms, search {:.1} ms)",
+        hits.len(),
+        needle,
+        doc.line_count(),
+        loaded.as_secs_f64() * 1000.0,
+        searched.as_secs_f64() * 1000.0,
+    );
+    for (start, _) in hits.iter().take(3) {
+        let index = doc.char_of_byte(*start);
+        let (line, _) = doc.line_col(index);
+        println!("[find]   hit at byte {start} -> line {}", line + 1);
+    }
+}
