@@ -228,6 +228,12 @@ impl App {
             Mode::Edit => Mode::View,
             Mode::View => Mode::Edit,
         };
+        // The mode belongs to the tab: record it there too, or the per-tab restore
+        // silently undoes this switch on the next frame.
+        let index = self.active;
+        if let Some(state) = self.state.get_mut(index) {
+            state.mode = self.mode;
+        }
         self.render = None;
         self.focus_editor = matches!(self.mode, Mode::Edit);
     }
