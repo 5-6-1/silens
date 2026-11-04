@@ -4,6 +4,29 @@ use egui::Rect;
 
 use super::doc::Doc;
 
+thread_local! {
+    /// Composition strings committed this frame, so `Event::Text` can skip them.
+    static COMMITTED: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Record a committed composition for the rest of this frame.
+pub(crate) fn note_commit(text: &str) {
+    COMMITTED.with(|committed| committed.borrow_mut().push(text.to_owned()));
+}
+
+/// Take a committed string if this text event is its duplicate.
+fn take_commit(text: &str) -> bool {
+    COMMITTED.with(|committed| {
+        let mut committed = committed.borrow_mut();
+        if let Some(at) = committed.iter().position(|item| item == text) {
+            committed.remove(at);
+            true
+        } else {
+            false
+        }
+    })
+}
+
 /// Where the rows are on screen, so a click can be turned into a caret position.
 #[derive(Clone, Copy)]
 pub(crate) struct Canvas {
@@ -71,6 +94,8 @@ pub(crate) fn ime(ui: &egui::Ui, doc: &mut Doc, caret_rect: Rect) -> bool {
             match ime {
                 egui::ImeEvent::Preedit { text, .. } => doc.set_preedit(text),
                 egui::ImeEvent::Commit(text) => {
+                    // The same characters also arrive as `Event::Text` this frame.
+                    crate::app::viewer_input::note_commit(&text);
                     doc.commit(&text);
                     changed = true;
                 }
@@ -142,10 +167,15 @@ pub(crate) fn keyboard(ui: &egui::Ui, doc: &mut Doc, row_h: f32, caret_rect: Rec
     });
 
     for text in texts {
-        if !modifiers.command {
-            doc.insert(&text);
-            changed = true;
+        if modifiers.command {
+            continue;
         }
+        // A committed composition arrives twice; the commit already inserted it.
+        if take_commit(&text) {
+            continue;
+        }
+        doc.insert(&text);
+        changed = true;
     }
 
     changed |= clipboard(ui, doc);

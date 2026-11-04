@@ -55,6 +55,11 @@ impl App {
                     // Discarding must clear the marks, otherwise the close guard
                     // cancels the very close the reader just confirmed.
                     for index in &targets {
+                        // Forget the snapshot too, or the next launch offers the
+                        // discarded buffer again.
+                        if let Some(doc) = self.tabs.get(*index) {
+                            self.forget_snapshot(doc.name());
+                        }
                         if let Some(state) = self.state.get_mut(*index) {
                             state.dirty = false;
                         }

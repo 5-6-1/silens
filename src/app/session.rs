@@ -76,6 +76,11 @@ impl App {
             if !self.state.get(index).is_some_and(|state| state.dirty) {
                 continue;
             }
+            // A recovered tab must not create another recovery: that is how
+            // "恢复：恢复：…" appeared.
+            if doc.name().starts_with("恢复") {
+                continue;
+            }
             let Data::Text(text) = doc.data() else {
                 continue;
             };
@@ -101,6 +106,16 @@ impl App {
     }
 
     /// Tabs left behind by a crash, as unsaved buffers the reader can keep.
+    /// Delete the snapshot of a document, so a discarded change is not offered again.
+    pub(crate) fn forget_snapshot(&self, name: &str) {
+        let Some(dir) = recovery_dir() else {
+            return;
+        };
+        let key = format!("{:016x}", text_hash(name));
+        let _ = std::fs::remove_file(dir.join(format!("{key}.txt")));
+        let _ = std::fs::remove_file(dir.join(format!("{key}.meta")));
+    }
+
     pub(crate) fn restore_recovery(&mut self) {
         let Some(dir) = recovery_dir() else {
             return;
