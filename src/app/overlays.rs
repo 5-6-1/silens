@@ -123,7 +123,7 @@ impl App {
         if self.show_shortcuts {
             // A modal closes on Escape and on a click outside, which is what a
             // help sheet should do.
-            egui::Modal::new(egui::Id::unique("shortcuts-modal")).show(ctx, |ui| {
+            let response = egui::Modal::new(egui::Id::unique("shortcuts-modal")).show(ctx, |ui| {
                 ui.set_min_width(300.0);
                 ui.label(egui::RichText::new("快捷键").size(15.0));
                 ui.add_space(6.0);
@@ -148,30 +148,31 @@ impl App {
                     });
                 }
             });
+            if response.should_close() {
+                self.show_shortcuts = false;
+            }
         }
         if self.show_about {
-            egui::Window::new("关于")
-                .open(&mut self.show_about)
-                .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
-                .resizable(false)
-                .collapsible(false)
-                .show(ctx, |ui| {
-                    ui.label(egui::RichText::new("just-open").size(16.0));
-                    ui.label(
-                        egui::RichText::new("纯文本工作区：打开、渲染、编辑、保存。")
-                            .size(12.5)
-                            .color(theme::text2()),
-                    );
-                    ui.add_space(6.0);
-                    ui.label(
-                        egui::RichText::new(format!("v{}", env!("CARGO_PKG_VERSION")))
-                            .size(11.5)
-                            .color(theme::text3()),
-                    );
-                });
+            let response = egui::Modal::new(egui::Id::unique("about-modal")).show(ctx, |ui| {
+                ui.set_min_width(280.0);
+                ui.label(egui::RichText::new("just-open").size(16.0));
+                ui.label(
+                    egui::RichText::new("纯文本工作区：打开、渲染、编辑、保存。")
+                        .size(12.5)
+                        .color(theme::text2()),
+                );
+                ui.add_space(6.0);
+                ui.label(
+                    egui::RichText::new(format!("v{}", env!("CARGO_PKG_VERSION")))
+                        .size(11.5)
+                        .color(theme::text3()),
+                );
+            });
+            if response.should_close() {
+                self.show_about = false;
+            }
         }
     }
-
     /// Reload every open file whose mtime moved on disk. Dirty tabs are never
     /// clobbered; they get a hint instead. Called at most twice a second.
     /// A file changed on disk while this tab had unsaved edits: ask instead of

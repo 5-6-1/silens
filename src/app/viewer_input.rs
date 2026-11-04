@@ -58,14 +58,14 @@ impl Canvas {
 }
 
 /// Click, drag, and double-click. Returns whether the caret or selection changed.
-pub(crate) fn pointer(ui: &egui::Ui, doc: &mut Doc, canvas: &Canvas, id: usize) -> bool {
+pub(crate) fn pointer(ui: &egui::Ui, doc: &mut Doc, canvas: &Canvas, id: usize) -> Option<i32> {
     let response = ui.interact(
         canvas.clip,
         egui::Id::unique(("view-click", id)),
         egui::Sense::click_and_drag(),
     );
     let Some(pointer) = ui.input(|input| input.pointer.interact_pos()) else {
-        return false;
+        return None;
     };
     let shift = ui.input(|input| input.modifiers.shift);
     if response.double_clicked() {
@@ -74,14 +74,29 @@ pub(crate) fn pointer(ui: &egui::Ui, doc: &mut Doc, canvas: &Canvas, id: usize) 
             doc.move_caret(from, false);
             doc.move_caret(to, true);
         }
-        return false;
+        return None;
     }
     if response.clicked() || response.dragged() {
         response.request_focus();
         let index = canvas.index_at(doc, pointer.y, pointer.x);
         doc.move_caret(index, shift || response.dragged());
     }
-    false
+    // A drag that leaves the view keeps scrolling: the further out, the faster.
+    if response.dragged() {
+        let overshoot = if pointer.y < canvas.clip.top() {
+            canvas.clip.top() - pointer.y
+        } else if pointer.y > canvas.clip.bottom() {
+            pointer.y - canvas.clip.bottom()
+        } else {
+            0.0
+        };
+        if overshoot > 0.0 {
+            let rows = (overshoot / canvas.row_h).ceil().clamp(1.0, 40.0);
+            let direction = if pointer.y < canvas.clip.top() { -1 } else { 1 };
+            return Some(direction * rows as i32);
+        }
+    }
+    None
 }
 
 /// Copy or cut the selection, and paste. Returns whether the text changed.
