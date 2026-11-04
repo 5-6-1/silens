@@ -27,6 +27,7 @@ pub(crate) mod text_rope;
 pub(crate) mod text_source;
 pub(crate) mod text_util;
 pub(crate) mod viewer;
+pub(crate) mod viewer_cache;
 pub(crate) mod viewer_cues;
 pub(crate) mod viewer_input;
 pub(crate) mod viewer_metrics;

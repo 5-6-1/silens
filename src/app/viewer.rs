@@ -24,6 +24,8 @@ pub(crate) struct ViewSettings<'a> {
     /// Search hits as byte ranges, and which one is current.
     pub(crate) matches: &'a [(usize, usize)],
     pub(crate) current_match: usize,
+    /// Shaped rows, so a keystroke re-shapes only the row that changed.
+    pub(crate) rows: &'a mut super::viewer_cache::RowCache,
 }
 
 /// What one frame did, so the caller can persist the result.
@@ -37,7 +39,7 @@ pub(crate) struct ViewOutcome {
 /// The offset is ours, not the scroll area's: one owner for "where the view is" is what
 /// keeps the caret, the wheel, and paging from disagreeing.
 pub(crate) fn view(
-    ui: &mut egui::Ui, doc: &mut Doc, id: usize, settings: &ViewSettings<'_>,
+    ui: &mut egui::Ui, doc: &mut Doc, id: usize, settings: &mut ViewSettings<'_>,
 ) -> ViewOutcome {
     let row_h = row_height(settings.font_size);
     let font = FontId::monospace(settings.font_size);
@@ -166,31 +168,18 @@ pub(crate) fn view(
         if text.is_empty() {
             continue;
         }
-        let mut job = match settings.highlight.as_deref() {
-            // Per visible row only: colour costs one pass over the rows on screen,
-            // never over the whole buffer.
-            Some(suffix) => crate::highlight::highlighter().job(&text, Some(suffix), font.clone()),
-            None => {
-                let mut plain = egui::text::LayoutJob::default();
-                plain.append(
-                    &text,
-                    0.0,
-                    egui::TextFormat {
-                        font_id: font.clone(),
-                        color: settings.palette.text,
-                        line_height: Some(row_h),
-                        ..Default::default()
-                    },
-                );
-                plain
+        // A cached row is shaped once; only a changed row costs anything.
+        let galley = match settings.highlight.as_deref() {
+            Some(suffix) => {
+                let mut job =
+                    crate::highlight::highlighter().job(&text, Some(suffix), font.clone());
+                for section in &mut job.sections {
+                    section.format.line_height = Some(row_h);
+                }
+                ui.ctx().fonts_mut(|fonts| fonts.layout_job(job))
             }
+            None => settings.rows.galley(ui, line, &text, &font, settings.palette.text, row_h),
         };
-        // The highlighter picks its own line height; the rows must stay uniform.
-        for section in &mut job.sections {
-            section.format.line_height = Some(row_h);
-        }
-        job.wrap.max_width = f32::INFINITY;
-        let galley = painter.layout_job(job);
         painter.galley(pos2(gutter, y), galley, settings.palette.text);
     }
 
@@ -268,8 +257,12 @@ impl crate::App {
         // When the loaded window is not the whole file, the model reads the file so
         // the reader can browse and edit all of it, not just 64 KB.
         let whole_loaded = text.eof;
+        // The backend follows the *size*, not how much happens to be loaded: a 7 MB
+        // `Whole` buffer scanned its way to every caret offset (`char_indices().nth`),
+        // which cost ~100 ms per keystroke.
+        let big = text.text.len() > super::text_source::ROPE_THRESHOLD;
         let doc_state = state.editor.get_or_insert_with(|| {
-            if !whole_loaded
+            if big
                 && let Some(path) = path.as_deref()
                 && let Ok(loaded) = Doc::load(path)
             {
@@ -278,7 +271,12 @@ impl crate::App {
             Doc::new(text.text.clone())
         });
         state.edit_pending = false;
-        let settings = ViewSettings {
+        // A different appearance means different colours baked into every galley.
+        if state.cached_dark != crate::theme::snapshot_is_dark() {
+            state.cached_dark = crate::theme::snapshot_is_dark();
+            state.rows.clear();
+        }
+        let settings = &mut ViewSettings {
             font_size,
             palette: theme::active(),
             offset: state.edit_offset,
@@ -286,20 +284,25 @@ impl crate::App {
             highlight,
             matches: &matches,
             current_match,
+            rows: &mut state.rows,
         };
-        let outcome = view(ui, doc_state, index, &settings);
+        let outcome = view(ui, doc_state, index, settings);
+        // A model-backed document (over the rope threshold) is authoritative: syncing it
+        // back into the window would clone the text and rebuild a full line index on
+        // every keystroke. Only a small document keeps the window in step.
+        let synced = whole_loaded && text.text.len() <= super::text_source::ROPE_THRESHOLD;
         if outcome.changed {
             // Comparing needs the whole text, which a roped document can only give by copying
             // every byte — that was a hidden copy of the file on each keystroke. Only a
             // window-sized document is compared; a roped edit is dirty by nature.
-            let differs = whole_loaded && text.text != *doc_state.text();
-            if whole_loaded {
+            let differs = synced && text.text != *doc_state.text();
+            if synced {
                 // A small file: keep the document's window in step so the status bar,
                 // the save path, and the session behave as before.
                 text.text = doc_state.text().into_owned();
                 text.rebuild_lines();
             }
-            if differs || !whole_loaded {
+            if differs || !synced {
                 state.dirty = true;
             }
             state.baseline_len = text.text.len();

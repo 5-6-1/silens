@@ -33,7 +33,14 @@ impl App {
                         doc.size() as f64 / 1_048_576.0
                     )
                 };
-                let left = format!("{line}:{column}  ·  {} 行", text.line_count());
+                // The model may hold the whole file; the window's count is only the
+                // loaded part, which the reader would read as the file's length.
+                let total_lines = self
+                    .state
+                    .get(self.active)
+                    .and_then(|state| state.editor.as_ref())
+                    .map_or_else(|| text.line_count(), |doc| doc.line_count());
+                let left = format!("{line}:{column}  ·  {total_lines} 行");
                 // More than one tab is worth showing: it answers "how many".
                 let tabs = if self.tabs.len() > 1 {
                     format!("标签 {}  ·  ", self.tabs.len())

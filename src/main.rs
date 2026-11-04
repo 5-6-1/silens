@@ -118,6 +118,10 @@ struct TabState {
     mode: Mode,
     /// The viewer's document for this tab: caret, selection, undo history.
     pub(crate) editor: Option<crate::app::doc::Doc>,
+    /// Shaped rows of this document, so typing re-shapes one row.
+    pub(crate) rows: crate::app::viewer_cache::RowCache,
+    /// Which appearance the cached rows were shaped for.
+    pub(crate) cached_dark: bool,
 }
 
 pub(crate) struct App {

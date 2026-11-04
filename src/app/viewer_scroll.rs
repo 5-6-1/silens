@@ -35,9 +35,6 @@ pub(crate) fn show(
         pos2(viewport.right() - TRACK, viewport.top()),
         pos2(viewport.right(), viewport.bottom()),
     );
-    if std::env::var_os("JUST_OPEN_TIMING").is_some() {
-        eprintln!("[bar] track={track:?} viewport={viewport:?}");
-    }
     painter.rect_filled(track, TRACK * 0.5, theme::hover());
 
     // The thumb is proportional, but never thinner than a grabbable stub.
@@ -51,7 +48,10 @@ pub(crate) fn show(
         pos2(track.left() + 1.0, track.top() + travel * position),
         vec2(TRACK - 2.0, thumb_h),
     );
-    let response = ui.interact(track, egui::Id::unique("view-scrollbar"), Sense::click_and_drag());
+    // A persistent id: `Id::unique` mints a new one per call, which makes egui treat the
+    // bar as a brand-new widget every frame (and that was tens of milliseconds).
+    let response =
+        ui.interact(track, ui.make_persistent_id("view-scrollbar"), Sense::click_and_drag());
     let colour =
         if response.dragged() || response.hovered() { theme::text2() } else { theme::text3() };
     painter.rect_filled(thumb, (TRACK - 2.0) * 0.5, colour);

@@ -61,7 +61,7 @@ impl Canvas {
 pub(crate) fn pointer(ui: &egui::Ui, doc: &mut Doc, canvas: &Canvas, id: usize) -> Option<i32> {
     let response = ui.interact(
         canvas.clip,
-        egui::Id::unique(("view-click", id)),
+        ui.make_persistent_id(("view-click", id)),
         egui::Sense::click_and_drag(),
     );
     let Some(pointer) = ui.input(|input| input.pointer.interact_pos()) else {
