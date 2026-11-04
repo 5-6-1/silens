@@ -30,11 +30,14 @@ pub(crate) fn show(
     if max_offset <= 0.0 {
         return Drag::None;
     }
-    // VERIFY-LEFT: temporary left placement while the capture is cropped.
+    // The bar belongs on the right edge, where every editor puts it.
     let track = Rect::from_min_max(
-        pos2(viewport.left() + 2.0, viewport.top()),
-        pos2(viewport.left() + 2.0 + TRACK, viewport.bottom()),
+        pos2(viewport.right() - TRACK, viewport.top()),
+        pos2(viewport.right(), viewport.bottom()),
     );
+    if std::env::var_os("JUST_OPEN_TIMING").is_some() {
+        eprintln!("[bar] track={track:?} viewport={viewport:?}");
+    }
     painter.rect_filled(track, TRACK * 0.5, theme::hover());
 
     // The thumb is proportional, but never thinner than a grabbable stub.

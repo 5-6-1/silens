@@ -42,9 +42,19 @@ impl App {
         if ctx.input(|input| input.pointer.any_pressed()) {
             self.hint = None;
         }
+        let trace = std::env::var_os("JUST_OPEN_TIMING").is_some();
+        let phase = std::time::Instant::now();
         self.handle_keys(&ctx);
+        let keys_ms = phase.elapsed().as_secs_f64() * 1000.0;
+        let phase = std::time::Instant::now();
         self.watch_external_changes();
+        let watch_ms = phase.elapsed().as_secs_f64() * 1000.0;
+        let phase = std::time::Instant::now();
         self.snapshot_dirty();
+        let snapshot_ms = phase.elapsed().as_secs_f64() * 1000.0;
+        if trace && (keys_ms > 20.0 || watch_ms > 20.0 || snapshot_ms > 20.0) {
+            eprintln!("[frame] keys={keys_ms:.1} watch={watch_ms:.1} snapshot={snapshot_ms:.1}");
+        }
         // Closing the window with unsaved edits must ask first.
         if ctx.input(|input| input.viewport().close_requested())
             && self.pending.is_none()
@@ -151,7 +161,12 @@ impl App {
             egui::UiBuilder::new().max_rect(body.shrink2(egui::vec2(2.0, 6.0))),
         );
         body_ui.set_clip_rect(body);
+        let phase = std::time::Instant::now();
         self.body(&mut body_ui, &ctx);
+        let body_ms = phase.elapsed().as_secs_f64() * 1000.0;
+        if trace && body_ms > 20.0 {
+            eprintln!("[frame] body={body_ms:.1}");
+        }
         self.conflict_banner(ui, body);
 
         let (left_text, right_text) = self.status_text();

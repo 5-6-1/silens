@@ -68,6 +68,12 @@ pub(crate) fn view(
     // has focus. `wants_keyboard_input` is exactly that: buttons do not count, which
     // an id comparison got wrong.
     let elsewhere = ui.ctx().egui_wants_keyboard_input();
+    // A composition belongs to the document only while the document has the keyboard:
+    // an IME that is dismissed without a commit would otherwise leave its text drawn
+    // on screen forever (the "8888" row that never went away).
+    if elsewhere || ui.input(|input| input.key_pressed(egui::Key::Escape)) {
+        doc.set_preedit(String::new());
+    }
     if settings.editable && !elsewhere {
         changed |= super::viewer_input::keyboard(ui, doc, row_h, egui::Rect::NOTHING);
     }
@@ -283,14 +289,17 @@ impl crate::App {
         };
         let outcome = view(ui, doc_state, index, &settings);
         if outcome.changed {
-            let differs = text.text != *doc_state.text();
+            // Comparing needs the whole text, which a roped document can only give by copying
+            // every byte — that was a hidden copy of the file on each keystroke. Only a
+            // window-sized document is compared; a roped edit is dirty by nature.
+            let differs = whole_loaded && text.text != *doc_state.text();
             if whole_loaded {
                 // A small file: keep the document's window in step so the status bar,
                 // the save path, and the session behave as before.
                 text.text = doc_state.text().into_owned();
                 text.rebuild_lines();
             }
-            if differs {
+            if differs || !whole_loaded {
                 state.dirty = true;
             }
             state.baseline_len = text.text.len();
