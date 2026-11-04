@@ -1,0 +1,15 @@
+# Normalize line endings to LF in the repository and in the working tree,
+# so rustfmt output and committed files always agree.
+* text=auto eol=lf
+
+Cargo.lock text eol=lf
+
+# Assets are kept byte-exact.
+*.png binary
+*.jpg binary
+*.ico binary
+*.ttf binary
+
+# Test fixtures must stay byte-exact: BOMs, legacy encodings and CRLF are the
+# subject under test, so Git must not normalise their line endings.
+tests/fixtures/** -text !eol

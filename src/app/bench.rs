@@ -1,0 +1,226 @@
+//! Stage 0: the measurement harness.
+//!
+//! `JUST_OPEN_BENCH=1 just-open` runs without a window and prints how long opening and
+//! laying out a file costs. Numbers first: every later decision (window size, rope,
+//! virtualised viewport) is guesswork without them.
+
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use egui::FontId;
+use just_open::types::document::Document;
+
+use crate::highlight;
+
+/// How big the samples are, and what they look like.
+const SIZES: [(usize, Shape, &str); 3] = [
+    (1, Shape::Cjk, "1 MB 中文行"),
+    (4, Shape::Code, "4 MB 代码行"),
+    (16, Shape::LongLine, "16 MB 长行"),
+];
+
+/// The three text shapes that matter: dense CJK, ordinary code, and very long lines.
+#[derive(Clone, Copy)]
+enum Shape {
+    Cjk,
+    Code,
+    LongLine,
+}
+
+/// Runs the benchmark when the environment asks for it. Returns whether it ran, so the
+/// caller can skip the window.
+pub(crate) fn run_if_requested() -> bool {
+    if std::env::var_os("JUST_OPEN_BENCH").is_none() {
+        return false;
+    }
+    run();
+    true
+}
+
+fn run() {
+    // A headless context is enough to lay text out: fonts and shaping do not need a
+    // window, which is exactly what makes this a cheap, repeatable measurement.
+    let ctx = egui::Context::default();
+    crate::app::fonts::install_fonts(&ctx);
+    // egui builds its font atlas at the first pass; laying text out needs one
+    // open pass, and no window is involved.
+    ctx.begin_pass(Default::default());
+    ctx.fonts_mut(|_| ());
+    println!(
+        "{:<16} {:>9} {:>10} {:>14} {:>14} {:>10} {:>16}",
+        "sample", "lines", "open ms", "64 KB ms", "32 KB ms", "rows/s", "whole file ms"
+    );
+    println!();
+    println!(
+        "{:<16} {:>12} {:>12} {:>14} {:>12}",
+        "sample", "read ms", "decode ms", "line index ms", "bytes"
+    );
+    for (megabytes, shape, label) in SIZES {
+        let bytes = megabytes * 1024 * 1024;
+        let text = sample(bytes, shape);
+        let path = temp_path(megabytes);
+        let _ = std::fs::write(&path, text.as_bytes());
+
+        // What opening costs: read + decode + build the line index.
+        // Reading once first separates our cost from the OS inspecting a brand
+        // new file (Defender does this on first access).
+        let _ = std::fs::read(&path);
+        let started = Instant::now();
+        let mut doc = Document::open(&path).expect("open sample");
+        let _ = doc.load_text_window(0, crate::WINDOW_BYTES);
+        let opened = started.elapsed();
+        let lines = match doc.data() {
+            just_open::types::document::Data::Text(text) => text.line_count(),
+            _ => 0,
+        };
+
+        // What one keystroke costs, for both window sizes under consideration.
+        let small = window_slice(&text, crate::WINDOW_BYTES / 2);
+        let large = window_slice(&text, crate::WINDOW_BYTES);
+        let (small_time, _) = layout_window(&ctx, small);
+        let (window_time, rows) = layout_window(&ctx, large);
+        let rows_per_second = if window_time.as_secs_f64() > 0.0 {
+            (rows as f64 / window_time.as_secs_f64()) as u64
+        } else {
+            0
+        };
+
+        // What the old design cost: lay out the whole buffer.
+        let whole = layout_window(&ctx, &text).0;
+
+        println!(
+            "{label:<16} {lines:>9} {:>10.1} {:>14.1} {:>10.1} {rows_per_second:>10} {:>16.1}",
+            millis(opened),
+            millis(window_time),
+            millis(small_time),
+            millis(whole),
+        );
+        phases(&path);
+        rope_phase(&ctx, &path);
+        let _ = std::fs::remove_file(&path);
+    }
+}
+
+/// Where the time goes on open: reading the bytes, decoding them, indexing lines.
+fn phases(path: &std::path::Path) {
+    let started = Instant::now();
+    let bytes = std::fs::read(path).unwrap_or_default();
+    let read = started.elapsed();
+
+    let started = Instant::now();
+    let text = String::from_utf8_lossy(&bytes).into_owned();
+    let decode = started.elapsed();
+
+    let started = Instant::now();
+    let mut starts = Vec::with_capacity(text.len() / 40);
+    starts.push(0usize);
+    for (index, byte) in text.bytes().enumerate() {
+        if byte == b'\n' {
+            starts.push(index + 1);
+        }
+    }
+    let index_time = started.elapsed();
+
+    println!(
+        "{:<16} {:>12.1} {:>12.1} {:>14.1} {:>12}",
+        path.file_stem().map_or_else(String::new, |name| name.to_string_lossy().into_owned()),
+        millis(read),
+        millis(decode),
+        millis(index_time),
+        bytes.len(),
+    );
+}
+
+/// Lay a slice of text out exactly the way the editor does, and report how long it took
+/// together with the number of rows produced.
+fn layout_window(ctx: &egui::Context, text: &str) -> (Duration, usize) {
+    let font = FontId::monospace(13.0);
+    let job = highlight::highlighter().job(text, Some("txt"), font);
+    let started = Instant::now();
+    let galley = ctx.fonts_mut(|fonts| fonts.layout_job(job));
+    (started.elapsed(), galley.rows.len())
+}
+
+/// The bytes the editor would hold for one window: the start of the buffer.
+fn window_slice(text: &str, bytes: usize) -> &str {
+    let end = bytes.min(text.len());
+    let mut end = end.min(text.len());
+    while end > 0 && !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    &text[..end]
+}
+
+/// The rope viewer: load cost, and one frame of visible lines.
+fn rope_phase(ctx: &egui::Context, path: &std::path::Path) {
+    let started = Instant::now();
+    let view = match crate::app::rope_view::RopeView::load(path) {
+        Ok(view) => view,
+        Err(error) => {
+            println!("rope load failed: {error}");
+            return;
+        }
+    };
+    let loaded = started.elapsed();
+
+    // One frame: about 40 visible rows, each laid out on its own.
+    let font = FontId::monospace(13.0);
+    let started = Instant::now();
+    for line in 0..40.min(view.line_count()) {
+        let _ =
+            ctx.fonts_mut(|fonts| fonts.layout_job(plain_job(&view.line_for_bench(line), &font)));
+    }
+    let frame = started.elapsed();
+    println!(
+        "  rope: load {:.1} ms, 40 visible rows {:.2} ms, {} lines",
+        millis(loaded),
+        millis(frame),
+        view.line_count()
+    );
+}
+
+fn plain_job(text: &str, font: &egui::FontId) -> egui::text::LayoutJob {
+    let mut job = egui::text::LayoutJob::default();
+    job.append(text, 0.0, egui::TextFormat { font_id: font.clone(), ..Default::default() });
+    job
+}
+fn millis(duration: Duration) -> f64 {
+    duration.as_secs_f64() * 1000.0
+}
+
+fn temp_path(megabytes: usize) -> PathBuf {
+    std::env::temp_dir().join(format!("just-open-bench-{megabytes}.txt"))
+}
+
+/// Deterministic sample text, about `bytes` long.
+fn sample(bytes: usize, shape: Shape) -> String {
+    let mut out = String::with_capacity(bytes + 128);
+    let mut counter = 0usize;
+    while out.len() < bytes {
+        counter += 1;
+        match shape {
+            Shape::Cjk => {
+                out.push_str(&format!("第 {counter} 行：这是一个用于测量排版耗时的中文段落，包含标点、数字 123 和英文 abc。\n"));
+            }
+            Shape::Code => {
+                out.push_str(&format!(
+                    "    let value_{counter}: usize = compute({counter}, &context)?; // 注释\n"
+                ));
+            }
+            Shape::LongLine => {
+                out.push_str(&format!("line {counter}: "));
+                for _ in 0..200 {
+                    out.push_str("averylongtokenwithoutanyspaces");
+                }
+                out.push('\n');
+            }
+        }
+    }
+    // Trim to a character boundary: the samples hold multi-byte characters.
+    let mut end = (bytes + 64).min(out.len());
+    while end > 0 && !out.is_char_boundary(end) {
+        end -= 1;
+    }
+    out.truncate(end);
+    out
+}

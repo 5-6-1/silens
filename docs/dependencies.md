@@ -1,0 +1,59 @@
+# 依赖
+
+## 原则
+
+- std 优先；标准库能做的，不引 crate。
+- 新增依赖先在本文登记：用途、替代方案、体积与编译代价。
+- 默认关闭不需要的 feature，只开用到的。
+- 许可证必须与 `MIT OR Apache-2.0` 兼容。
+- 以「轻量、二进制 < 30 MB、启动 < 150 ms」为硬约束；明显破坏预算的选择走 ADR。
+
+## 当前直接依赖（2026-10-27 实测）
+
+| crate | 版本 | 用途 | 默认开启的关键 feature | 风险 / 备注 |
+|---|---|---|---|---|
+| `eframe` | 0.37 | 原生窗口与事件循环 | `wgpu`, `system_fonts`, `default_fonts`, `accesskit`, `x11`, `wayland` | 默认是 wgpu 后端，不是 glow |
+| `egui` | 0.37 | 即时模式 UI | `default_fonts` | 与 eframe 版本必须一致 |
+| `rfd` | 0.17 | 原生打开/保存对话框 | `xdg-portal`, `wayland`（仅 Linux 生效） | Windows 用系统对话框 |
+| `encoding_rs` | 0.8 | 字节到文本的解码 | — | 覆盖 GBK / Shift_JIS 等 |
+| `chardetng` | 1.0 | 未知编码的猜测 | — | 只是猜测，需配合兜底 |
+| `syntect` | 5.3 | 语法高亮 | `onig`, `default-syntaxes`, `default-themes`, `regex-onig` | 默认走 C 正则（onig），需要 C 编译器 |
+| `calamine` | 0.37 | xlsx / xls 读取 | `default` | 只读，符合"够看"定位 |
+| `resvg` | 0.49 | SVG 光栅化 | `text`, `system-fonts`, `image-webp`, `gif`, `svgz`, `raster-images` | 默认特性很宽 |
+| `zip` | 9 | zip 容器遍历 | `zstd`, `bzip2`, `lzma`, `aes-crypto`, `deflate-zopfli`, `deflate64` | Office 容器通常只需要 deflate/store |
+| `quick-xml` | 0.42 | OOXML 解析 | — | 与 zip 配合读 docx/xlsx/pptx |
+
+## 已观察到的重量级默认值
+
+- **eframe → wgpu**：依赖树里出现 `wgpu`、`naga`、`wgpu-hal`、`vello_cpu` 等；glow 后端通常
+  能显著缩小产物体积与冷启动。未决，见 [decisions/README.md](decisions/README.md)。
+- **syntect → onig**：默认用 C 正则库，构建需要 C 工具链；纯 Rust 的 `regex-fancy` 可去掉 C
+  依赖，代价是速度。未决。
+- **resvg / zip 默认特性全开**：真正用到的格式可能远少于默认值。未决。
+- **rfd 的 xdg/wayland 分支**只对 Linux 有效，Windows 构建不会编进去。
+
+## 现状测量
+
+- `Cargo.lock`：510 个条目，477 个不同名字（含本包）。直接依赖 10 个。
+- 依赖默认特性全开时，debug 的 `target/` 约 961 MB。
+- 当前 `main` 还没有使用任何依赖，release 二进制体积没有参考意义；第一次真正接入
+  eframe 后再补基线。
+- 以上数字是 2026-10-27 在本机（Windows，stable 1.98.1）测的，换了工具链要重测。
+
+## 审计命令
+
+```powershell
+cargo tree --depth 1                    # 直接依赖
+cargo tree -d                           # 重复版本
+cargo tree -e features -p eframe        # 某个 crate 最终开了哪些 feature
+cargo metadata --format-version 1       # 完整依赖图（JSON）
+```
+
+可选工具（未安装）：
+
+- `cargo bloat --release`：定位体积来源。
+- `cargo deny check licenses`：许可证审计。
+
+## 待决
+
+依赖取舍见 [decisions/README.md](decisions/README.md) 的候选清单；拍板后在这里更新状态。

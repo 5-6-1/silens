@@ -1,0 +1,20 @@
+# Rust build artifacts
+/target/
+
+# JetBrains project-local IDE state
+/.idea/
+
+# Local editor noise
+*.bak
+*.orig
+*.rej
+
+# OS noise
+Thumbs.db
+desktop.ini
+
+# Release output staged by scripts/release.ps1
+/dist/
+
+# Large fixtures produced by scripts/make-fixtures.py
+/tests/fixtures/generated/

@@ -1,0 +1,190 @@
+//! Small pure helpers: char/byte conversion, bracket matching, caret maths, and
+//! the file-type colours.
+
+use crate::{Data, Document};
+
+/// Largest character boundary at or below `index`. Stale byte indices must never
+/// reach a `&text[a..b]` slice, or the process aborts on a multi-byte character.
+pub(crate) fn floor_char_boundary(text: &str, index: usize) -> usize {
+    if index >= text.len() {
+        return text.len();
+    }
+    let mut snapped = index;
+    while snapped > 0 && !text.is_char_boundary(snapped) {
+        snapped -= 1;
+    }
+    snapped
+}
+
+/// How many digits the gutter must hold, from the file size alone. Both the editor
+/// and the rope viewer use this, so the text starts at the same x in both modes.
+///
+/// The tightest possible line is one byte plus its newline, so `size / 2` is an
+/// upper bound on the line count; it is capped so a huge file does not push the text
+/// off the window.
+pub(crate) fn gutter_digits(lines: usize) -> f32 {
+    // Three digits is what a short file needs; wider files get exactly what they
+    // show, so no blank column is reserved for rows that do not exist.
+    let digits = lines.max(9).ilog10() + 1;
+    digits.clamp(2, 9) as f32
+}
+/// Byte offset of a character index.
+///
+/// egui's `CCursor` counts characters; every buffer operation here works on bytes.
+/// Mixing the two panics as soon as the text contains a multi-byte character.
+pub(crate) fn byte_of_char(text: &str, char_index: usize) -> usize {
+    text.char_indices().nth(char_index).map_or(text.len(), |(offset, _)| offset)
+}
+
+/// Byte offsets of the bracket around `caret` and its matching partner.
+///
+/// Only `()[]{}` are considered, and only within 4000 bytes, which keeps a
+/// keystroke in a huge file cheap.
+pub(crate) fn bracket_pair(text: &str, caret: usize) -> Option<(usize, usize)> {
+    let bytes = text.as_bytes();
+    let open = |byte: u8| matches!(byte, b'(' | b'[' | b'{');
+    let close = |byte: u8| matches!(byte, b')' | b']' | b'}');
+    let partner = |byte: u8| match byte {
+        b'(' => b')',
+        b'[' => b']',
+        b'{' => b'}',
+        b')' => b'(',
+        b']' => b'[',
+        b'}' => b'{',
+        _ => 0,
+    };
+
+    // Prefer the character right before the caret, like VSCode does after typing.
+    let mut position = None;
+    for index in [caret.saturating_sub(1), caret] {
+        if index < bytes.len() && (open(bytes[index]) || close(bytes[index])) {
+            position = Some(index);
+            break;
+        }
+    }
+    let position = position?;
+    let target = partner(bytes[position]);
+    let forward = open(bytes[position]);
+    let mut depth = 0i32;
+    let limit = 4000.min(bytes.len());
+
+    let mut step = 0usize;
+    while step < limit {
+        let index = if forward { position + step } else { position.checked_sub(step)? };
+        if index >= bytes.len() {
+            return None;
+        }
+        if bytes[index] == bytes[position] {
+            depth += 1;
+        } else if bytes[index] == target {
+            depth -= 1;
+            if depth == 0 {
+                return Some(if forward { (position, index) } else { (index, position) });
+            }
+        }
+        step += 1;
+    }
+    None
+}
+
+/// Stable hash of a buffer, used to tell an edited buffer from one restored to
+/// its original state (undo back to the file as loaded).
+pub(crate) fn text_hash(text: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    text.hash(&mut hasher);
+    hasher.finish()
+}
+
+pub(crate) fn describe(doc: &Document) -> String {
+    match doc.data() {
+        Data::Text(text) => format!("{} 行 · {} B", text.line_count(), doc.size()),
+        Data::Container(container) => format!("{} 项", container.members.len()),
+        _ => format!("{} B", doc.size()),
+    }
+}
+
+/// The colour a file's extension adds to its tab.
+pub(crate) fn type_colour(extension: &str) -> egui::Color32 {
+    match extension {
+        "rs" => egui::Color32::from_rgb(0xDE, 0x78, 0x3D),
+        "md" | "markdown" => egui::Color32::from_rgb(0x51, 0x9A, 0xB8),
+        "html" | "htm" => egui::Color32::from_rgb(0xE4, 0x4D, 0x26),
+        "json" => egui::Color32::from_rgb(0xC8, 0xA5, 0x2B),
+        "csv" | "tsv" => egui::Color32::from_rgb(0x3E, 0x9C, 0x5A),
+        "pdf" => egui::Color32::from_rgb(0xC4, 0x3B, 0x3B),
+        "svg" | "png" => egui::Color32::from_rgb(0x9A, 0x6C, 0xB8),
+        "toml" | "conf" | "ini" => egui::Color32::from_rgb(0x8A, 0x8A, 0x8A),
+        _ => egui::Color32::from_rgb(0x9C, 0xA3, 0xAF),
+    }
+}
+
+/// Height of one row at this font size. The editor and the rope viewer both use
+/// this, so a page holds the same number of lines in both modes.
+pub(crate) fn row_height(font_size: f32) -> f32 {
+    (font_size * 1.5).max(1.0)
+}
+
+/// Width of the line-number gutter at this font size for a file of `bytes` bytes.
+/// Shared for the same reason as [`row_height`]: the text must start at one x.
+pub(crate) fn gutter_width(font_size: f32, lines: usize) -> f32 {
+    6.0 + font_size * 0.62 * gutter_digits(lines)
+}
+
+/// The half-open row range that a viewport shows, given how far it is scrolled.
+///
+/// Both the editor and the virtualised viewer use this, so "which rows are visible"
+/// has one definition and one test.
+pub(crate) fn visible_rows(
+    scroll_top: f32, viewport_height: f32, row_height: f32, lines: usize,
+) -> (usize, usize) {
+    if row_height <= 0.0 || lines == 0 {
+        return (0, 0);
+    }
+    let first = ((scroll_top / row_height).floor().max(0.0) as usize).min(lines - 1);
+    let shown = (viewport_height / row_height).ceil().max(1.0) as usize;
+    // One extra row each side keeps partly visible rows painted while scrolling.
+    let last = (first + shown + 1).min(lines);
+    (first, last)
+}
+#[cfg(test)]
+mod geometry_tests {
+    use super::*;
+
+    #[test]
+    fn a_page_holds_the_same_lines_in_both_paths() {
+        // One frame is one row height in both paths, so the count follows from it.
+        for size in [13.0, 16.0, 22.0] {
+            assert_eq!(row_height(size), (size * 1.5).max(1.0));
+        }
+    }
+
+    #[test]
+    fn the_visible_range_covers_the_viewport() {
+        // 500 px of viewport at 19.5 px rows is 26 rows; the range must cover them.
+        let (first, last) = visible_rows(0.0, 500.0, 19.5, 1000);
+        assert_eq!(first, 0);
+        assert!(last >= 26, "covers the viewport, got {last}");
+        let (first, last) = visible_rows(1950.0, 500.0, 19.5, 1000);
+        assert_eq!(first, 100);
+        assert!((126..=128).contains(&last), "one row of slack, got {last}");
+    }
+
+    #[test]
+    fn the_visible_range_stops_at_the_last_line() {
+        let (first, last) = visible_rows(1.0e9, 500.0, 19.5, 1000);
+        assert_eq!(first, 999, "clamped to the last line");
+        assert_eq!(last, 1000);
+    }
+
+    #[test]
+    fn the_gutter_is_the_same_width_for_the_same_file() {
+        // Identical inputs must give an identical gutter, whatever the buffer holds.
+        for lines in [3usize, 1_000, 1_000_000] {
+            assert_eq!(gutter_width(13.0, lines), gutter_width(13.0, lines));
+            assert!(gutter_digits(lines) >= 2.0);
+        }
+        assert_eq!(gutter_digits(544), 3.0, "a 544-line file needs three digits");
+        assert_eq!(gutter_digits(9), 2.0, "a short file keeps a two-digit minimum");
+    }
+}

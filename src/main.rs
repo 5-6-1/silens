@@ -1,0 +1,262 @@
+use configure::{CONFIGURES, Mode, PLAIN_CONFIG, Render};
+mod app;
+use app::QuickOpen;
+use app::sidebar::Sidebar;
+use app::text_util::{byte_of_char, describe, text_hash, type_colour};
+mod configure;
+pub(crate) mod highlight;
+mod settings;
+pub(crate) mod theme;
+
+use just_open::types::document::{Data, Document, Source, Ty};
+use just_open::types::kind::Kind;
+use std::path::PathBuf;
+
+/// First window size, overridable with JUST_OPEN_WINDOW for testing/tuning.
+/// Bytes loaded per window. One layout of this much text costs ~50 ms, which
+/// keeps typing responsive; larger buffers are loaded window by window.
+const WINDOW_BYTES: usize = 64 * 1024;
+
+/// How long the pointer must rest on a tab before the full path appears.
+const TOOLTIP_DELAY: f32 = 0.6;
+
+/// Height of the find / replace row when it is open.
+const FIND_H: f32 = 40.0;
+/// Bytes added each time the reader scrolls past the end of a huge file.
+const CHUNK_BYTES: usize = 4 * 1024 * 1024;
+/// Above this, editing is disabled (a full-buffer text edit is not viable).
+/// Editing is allowed at any size; above this the editor is slow enough that the
+/// status bar says so (windowed editing is the real fix).
+const MAX_EDIT_BYTES: usize = 8 * 1024 * 1024;
+/// Above this the editor stops syntax-highlighting so typing stays responsive.
+/// Hard cap on how much of one file is kept in memory.
+const MAX_LOADED_BYTES: u64 = 128 * 1024 * 1024;
+
+/// A close that needs the unsaved-changes answer first.
+#[derive(Clone, Copy)]
+enum Pending {
+    CloseTab(usize),
+    Quit,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Action {
+    NewFile,
+    Rename,
+    OpenFile,
+    OpenFolder,
+    Save,
+    SaveAs,
+    CloseTab,
+    Quit,
+    Undo,
+    Redo,
+    SelectAll,
+    Wrap,
+    Shortcuts,
+    About,
+    Find,
+    Goto,
+}
+
+/// State of the find/replace bar.
+#[derive(Default)]
+struct FindState {
+    open: bool,
+    query: String,
+    replace: String,
+    case: bool,
+    /// Index into the current match list.
+    current: usize,
+    focus_query: bool,
+}
+
+#[derive(Default)]
+struct TabState {
+    cursor: usize,
+    dirty: bool,
+    caret: (usize, usize),
+    /// No file behind this tab yet ("未命名"); saving asks for a path.
+    untitled: bool,
+    /// Last known scroll positions, plus "apply it next frame" flags. The offset
+    /// is only pushed into the scroll area when we ask for it: forcing it every
+    /// frame made an undo (shorter buffer) snap the view to the bottom.
+    edit_offset: f32,
+    render_offset: f32,
+    edit_pending: bool,
+    render_pending: bool,
+    /// Generation of the document in this tab: part of the editor id so a new
+    /// file never inherits the previous document's undo history.
+    generation: u64,
+    /// Hash of the text as loaded / last saved, so undo back to the original
+    /// state clears the modified mark.
+    baseline: u64,
+    /// Char index the caret/lines were last computed for.
+    caret_char: usize,
+    /// Modification time when the buffer was loaded.
+    mtime: Option<std::time::SystemTime>,
+    /// Measured row height of the editor galley (0 = not measured yet).
+    row_height: f32,
+    /// Pending "scroll to this byte" request, resolved once the row height is known.
+    reveal: Option<usize>,
+    /// Whether the caret was placed at the start of this document version.
+    caret_placed: bool,
+    /// Set on the first click or edit: editing cues appear only after that.
+    /// Length of the baseline buffer, so a normal edit needs no hashing.
+    baseline_len: usize,
+    /// Configuration picked by hand for this tab; `None` = automatic by suffix.
+    /// The configuration chosen on the render side, if any.
+    view_config: Option<usize>,
+    /// The configuration chosen on the edit side, if any.
+    edit_config: Option<usize>,
+    mode: Mode,
+    /// The viewer's document for this tab: caret, selection, undo history.
+    pub(crate) editor: Option<crate::app::doc::Doc>,
+}
+
+pub(crate) struct App {
+    /// The Ctrl+P palette, while it is open.
+    pub(crate) quick: Option<QuickOpen>,
+    /// When the last crash snapshot was written.
+    pub(crate) last_recovery: Option<std::time::Instant>,
+    pub(crate) tabs: Vec<Document>,
+    pub(crate) state: Vec<TabState>,
+    pub(crate) active: usize,
+    pub(crate) mode: Mode,
+    /// Tab whose mode `mode` currently holds.
+    pub(crate) last_active: Option<usize>,
+    pub(crate) config_values: Vec<configure::ParameterValues>,
+    pub(crate) render: Option<Box<dyn Render>>,
+    pub(crate) focus_editor: bool,
+    pub(crate) status: String,
+    pub(crate) font_size: f32,
+    pub(crate) wrap: bool,
+    pub(crate) sidebar_open: bool,
+    pub(crate) sidebar_width: f32,
+    pub(crate) sidebar: Option<Sidebar>,
+    pub(crate) last_extend: Option<(usize, u64)>,
+    /// Next document generation id.
+    pub(crate) next_gen: u64,
+    /// Throttle for the external-change watcher.
+    pub(crate) last_watch: Option<std::time::Instant>,
+    /// Tabs whose file changed on disk while they had unsaved edits.
+    pub(crate) conflicts: std::collections::BTreeSet<usize>,
+    /// Tab being renamed in place: (index, buffer).
+    pub(crate) renaming: Option<(usize, String)>,
+    /// Whether the rename field already grabbed focus (so a click elsewhere
+    /// cancels instead of being pulled back).
+    pub(crate) rename_focused: bool,
+    /// Close that is waiting for the unsaved-changes answer.
+    pub(crate) pending: Option<Pending>,
+    /// Transient message shown instead of the status text for a few seconds.
+    pub(crate) hint: Option<String>,
+    pub(crate) show_shortcuts: bool,
+    pub(crate) show_about: bool,
+    pub(crate) cache: configure::Cache,
+    pub(crate) settings: settings::Settings,
+    pub(crate) find: FindState,
+    pub(crate) goto_open: bool,
+    pub(crate) goto_line: String,
+    pub(crate) goto_focus: bool,
+    /// True when the active renderer does the searching itself (WebView).
+    pub(crate) browser_find: bool,
+}
+
+impl App {
+    fn new() -> Self {
+        let settings = settings::Settings::load();
+        // Pick the palette the user asked for (or the system's) before any frame.
+        theme::set_dark(match settings.theme.as_str() {
+            "dark" => true,
+            "light" => false,
+            _ => !theme::system_prefers_light(),
+        });
+        Self {
+            tabs: Vec::new(),
+            quick: None,
+            last_recovery: None,
+            state: Vec::new(),
+            active: 0,
+            mode: Mode::Edit,
+            last_active: None,
+            config_values: app::startup::config_defaults(),
+            render: None,
+            focus_editor: true,
+            status: String::new(),
+            font_size: settings.font_size,
+            wrap: settings.wrap,
+            sidebar_open: settings.sidebar_open,
+            sidebar_width: settings.sidebar_width,
+            sidebar: None,
+            last_extend: None,
+            next_gen: 1,
+            last_watch: None,
+            conflicts: std::collections::BTreeSet::new(),
+            renaming: None,
+            rename_focused: false,
+            pending: None,
+            hint: None,
+            show_shortcuts: false,
+            show_about: false,
+            cache: configure::Cache::default(),
+            settings,
+            find: FindState::default(),
+            goto_open: false,
+            goto_line: String::new(),
+            goto_focus: false,
+            browser_find: false,
+        }
+    }
+}
+
+impl App {}
+
+impl App {}
+
+fn main() -> eframe::Result {
+    // Stage 0: numbers before features. Without a window, no GL context is needed.
+    if app::bench::run_if_requested() {
+        return Ok(());
+    }
+    app::startup::install_panic_log();
+    let mut app = App::new();
+    // Startup order: an explicit path, else the previous session, else the
+    // last address. Restoring first would open duplicates of the same file.
+    let startup = std::env::args_os().nth(1).map(PathBuf::from);
+    if let Some(path) = startup {
+        app.open(path);
+    } else if !app.settings.session.is_empty() {
+        app.restore_session();
+    } else if let Some(last) = app.settings.last_path.clone() {
+        app.open(last);
+    }
+    app.restore_recovery();
+
+    let options = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default()
+            .with_inner_size(app::startup::startup_size())
+            .with_min_inner_size([520.0, 340.0])
+            .with_decorations(false)
+            .with_title("just-open"),
+        ..Default::default()
+    };
+    let result = eframe::run_native(
+        "just-open",
+        options,
+        Box::new(move |cc| {
+            theme::apply(&cc.egui_ctx);
+            app::fonts::install_fonts(&cc.egui_ctx);
+            Ok(Box::new(app))
+        }),
+    );
+    // A machine without a usable OpenGL context (a virtual display, a driver that
+    // has not initialised yet) fails here; explain it instead of printing a
+    // renderer path.
+    if let Err(error) = &result
+        && format!("{error:?}").contains("opengl")
+    {
+        eprintln!("无法创建 OpenGL 上下文：显卡驱动或当前显示输出不支持 OpenGL 2.0 以上。\n");
+        eprintln!("可以尝试：改用独立显卡输出；重新插拔/切换显示器；重启后稍等片刻再打开。");
+    }
+    result
+}

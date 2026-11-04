@@ -1,0 +1,270 @@
+//! Opening, saving, and renaming documents.
+
+use std::path::PathBuf;
+
+use crate::{
+    App, CONFIGURES, Data, Document, Kind, MAX_EDIT_BYTES, Mode, Sidebar, Source, TabState,
+    WINDOW_BYTES, describe, text_hash,
+};
+
+impl App {
+    pub(crate) fn open(&mut self, path: PathBuf) {
+        // A folder becomes the sidebar root instead of a page-sized list tab.
+        if path.is_dir() {
+            self.sidebar = Some(Sidebar::new(path.clone()));
+            self.sidebar_open = true;
+            self.settings.last_path = Some(path);
+            self.persist();
+            self.status = "已打开文件夹".to_owned();
+            return;
+        }
+
+        match Document::open(&path) {
+            Ok(mut doc) => {
+                // Resolve the configuration from the suffix before touching the
+                // bytes: binary formats (PDF, images) must not be decoded as text.
+                let suffix = path.extension().map(|ext| ext.to_string_lossy().to_ascii_lowercase());
+                let config_index = crate::app::startup::resolve_config(
+                    suffix.as_deref(),
+                    doc.size(),
+                    &self.settings.config_for,
+                );
+                let loads_text = CONFIGURES[config_index].loads_text();
+                let loaded = if doc.kind() == Kind::Container {
+                    doc.load_container()
+                } else if loads_text {
+                    doc.load_text_window(0, first_window_bytes())
+                } else {
+                    // Nothing to read: the renderer works from the file itself.
+                    if let Data::Text(text) = doc.data_mut() {
+                        text.eof = true;
+                    }
+                    Ok(())
+                };
+                match loaded {
+                    Ok(()) => {
+                        let huge = doc.size() > MAX_EDIT_BYTES as u64;
+                        self.status = describe(&doc);
+                        self.tabs.push(doc);
+                        self.state.push(TabState::default());
+                        self.active = self.tabs.len() - 1;
+                        // A file opens on the side its configuration belongs to: text in
+                        // the editor, a presentation rendered.
+                        // A file opens on the edit side whenever the format has one -
+                        // that is the rule - and each side resolves its own
+                        // configuration from there.
+                        let suffix = self.active_suffix();
+                        let has_editor = CONFIGURES.iter().any(|configure| {
+                            (configure.admits(suffix.as_deref()) || configure.any_suffix())
+                                && configure.editable()
+                                && configure.loads_text()
+                        });
+                        self.mode = if has_editor { Mode::Edit } else { Mode::View };
+                        self.last_active = Some(self.active);
+                        let generation = self.next_gen;
+                        self.next_gen += 1;
+                        let baseline = match self.tabs[self.active].data() {
+                            Data::Text(text) => text_hash(&text.text),
+                            _ => 0,
+                        };
+                        if let Some(state) = self.state.get_mut(self.active) {
+                            state.generation = generation;
+                            state.baseline = baseline;
+                            state.baseline_len = match self.tabs[self.active].data() {
+                                Data::Text(text) => text.text.len(),
+                                _ => 0,
+                            };
+                            state.edit_pending = true;
+                            state.render_pending = true;
+                            state.mtime =
+                                std::fs::metadata(&path).and_then(|meta| meta.modified()).ok();
+                            state.caret_placed = false;
+                        }
+                        // The rule: a file opens on the edit side whenever the
+                        // format has an editor; only a huge file starts rendered.
+                        self.mode = if huge { Mode::View } else { Mode::Edit };
+                        self.render = None;
+                        self.focus_editor = !huge;
+                        self.settings.last_path = Some(path.clone());
+                        // `persist` also records the session, so the tab comes back.
+                        self.persist();
+                    }
+                    Err(error) => self.status = format!("{}: {error}", path.display()),
+                }
+            }
+            Err(error) => self.status = format!("{}: {error}", path.display()),
+        }
+    }
+
+    /// Save one tab; alse when the reader cancels the save dialog.
+    pub(crate) fn save_tab(&mut self, index: usize) -> bool {
+        let untitled = self.state.get(index).is_some_and(|state| state.untitled);
+        self.active = index;
+        self.render = None;
+        if untitled {
+            self.save_as();
+        } else {
+            self.save();
+        }
+        !self.state.get(index).is_some_and(|state| state.dirty)
+    }
+
+    /// Save every dirty tab; alse when the reader cancels a save dialog.
+    pub(crate) fn save_all_dirty(&mut self) -> bool {
+        for index in 0..self.tabs.len() {
+            let (dirty, untitled) = match self.state.get(index) {
+                Some(state) => (state.dirty, state.untitled),
+                None => continue,
+            };
+            if !dirty {
+                continue;
+            }
+            self.active = index;
+            self.render = None;
+            if untitled {
+                self.save_as();
+                if self.state.get(index).is_some_and(|state| state.dirty) {
+                    return false;
+                }
+            } else {
+                self.save();
+            }
+        }
+        true
+    }
+
+    /// Rename in place: the buffer is kept (unsaved edits survive) and the
+    /// configuration choice is re-evaluated because the suffix may have changed.
+    pub(crate) fn apply_rename(&mut self, index: usize, name: String) {
+        let name = name.trim().to_owned();
+        if name.is_empty() {
+            return;
+        }
+        if self.state.get(index).is_some_and(|state| state.untitled) {
+            if let Some(doc) = self.tabs.get_mut(index) {
+                doc.rename_to(PathBuf::from(&name));
+            }
+            if let Some(state) = self.state.get_mut(index) {
+                state.dirty = true;
+                state.view_config = None;
+                state.edit_config = None;
+            }
+            self.render = None;
+            return;
+        }
+        let old = match self.tabs.get(index).map(|doc| doc.source().clone()) {
+            Some(Source::Direct(path)) => path,
+            _ => return,
+        };
+        let Some(parent) = old.parent() else {
+            return;
+        };
+        let target = parent.join(&name);
+        if target == old {
+            return;
+        }
+        match std::fs::rename(&old, &target) {
+            Ok(()) => {
+                if let Some(doc) = self.tabs.get_mut(index) {
+                    doc.rename_to(target);
+                }
+                if let Some(state) = self.state.get_mut(index) {
+                    state.view_config = None;
+                    state.edit_config = None;
+                }
+                self.render = None;
+                self.hint = Some(format!("已重命名为 {name}"));
+            }
+            Err(error) => self.status = format!("重命名失败：{error}"),
+        }
+    }
+
+    pub(crate) fn save(&mut self) {
+        // A partially loaded file is normal now: saving rewrites the loaded window
+        // and copies the rest of the file through unchanged.
+        if self.state.get(self.active).is_some_and(|state| state.untitled) {
+            self.save_as();
+            return;
+        }
+        if self.splice_save() {
+            return;
+        }
+        if self.state.get(self.active).is_some_and(|state| state.untitled) {
+            self.save_as();
+            return;
+        }
+        let Some((path, text)) = self.active_text() else {
+            return;
+        };
+        match std::fs::write(&path, text.as_bytes()) {
+            Ok(()) => {
+                self.hint = Some(format!("已保存 {}", path.display()));
+                let baseline = text_hash(&text);
+                let length = text.len();
+                if let Some(state) = self.state.get_mut(self.active) {
+                    state.dirty = false;
+                    state.baseline = baseline;
+                    state.baseline_len = length;
+                }
+                self.conflicts.remove(&self.active);
+            }
+            Err(error) => self.status = format!("保存失败：{error}"),
+        }
+    }
+
+    pub(crate) fn save_as(&mut self) {
+        let Some((path, text)) = self.active_text() else {
+            return;
+        };
+        let name = if self.state.get(self.active).is_some_and(|state| state.untitled) {
+            // Untitled tabs default to the bare name; the extension is the user's choice.
+            "未命名".to_owned()
+        } else {
+            path.file_name().map_or_else(
+                || "untitled.txt".to_owned(),
+                |name| name.to_string_lossy().into_owned(),
+            )
+        };
+        let Some(target) = rfd::FileDialog::new().set_file_name(name).save_file() else {
+            return;
+        };
+        match std::fs::write(&target, text.as_bytes()) {
+            Ok(()) => {
+                // An untitled tab adopts the chosen file from now on.
+                if self.state.get(self.active).is_some_and(|state| state.untitled) {
+                    if let Ok(mut doc) = Document::open(&target)
+                        && doc.load_text_window(0, first_window_bytes()).is_ok()
+                    {
+                        self.tabs[self.active] = doc;
+                        if let Some(state) = self.state.get_mut(self.active) {
+                            state.untitled = false;
+                            state.dirty = false;
+                        }
+                    }
+                } else if let Some(state) = self.state.get_mut(self.active) {
+                    state.dirty = false;
+                }
+                self.hint = Some(format!("已保存 {}", target.display()));
+            }
+            Err(error) => self.status = format!("另存失败：{error}"),
+        }
+    }
+
+    pub(crate) fn active_text(&self) -> Option<(PathBuf, String)> {
+        let doc = self.tabs.get(self.active)?;
+        let Data::Text(text) = doc.data() else {
+            return None;
+        };
+        let Source::Direct(path) = doc.source() else {
+            return None;
+        };
+        Some((path.clone(), text.text.clone()))
+    }
+}
+
+pub(crate) fn first_window_bytes() -> usize {
+    std::env::var("JUST_OPEN_WINDOW")
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(WINDOW_BYTES)
+}

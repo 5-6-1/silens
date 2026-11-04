@@ -1,0 +1,3 @@
+windows line endings
+second line
+中文

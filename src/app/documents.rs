@@ -1,0 +1,170 @@
+//! Tab lifecycle, persistence, and the external-change watcher.
+
+use crate::*;
+
+impl App {
+    pub(crate) fn close(&mut self, index: usize) {
+        if index >= self.tabs.len() {
+            return;
+        }
+        self.tabs.remove(index);
+        self.state.remove(index);
+        self.active = self.active.min(self.tabs.len().saturating_sub(1));
+        self.render = None;
+    }
+
+    pub(crate) fn any_dirty(&self) -> bool {
+        self.state.iter().any(|state| state.dirty)
+    }
+
+    /// Closing a tab that has unsaved edits asks before discarding them.
+    pub(crate) fn request_close(&mut self, index: usize) {
+        if self.state.get(index).is_some_and(|state| state.dirty) {
+            self.pending = Some(Pending::CloseTab(index));
+            return;
+        }
+        self.close(index);
+    }
+
+    pub(crate) fn finish_pending(&mut self, pending: Pending, ctx: &egui::Context) {
+        match pending {
+            Pending::CloseTab(index) => self.close(index),
+            Pending::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+        }
+    }
+
+    pub(crate) fn next_tab(&mut self) {
+        if !self.tabs.is_empty() {
+            self.active = (self.active + 1) % self.tabs.len();
+            self.render = None;
+        }
+    }
+
+    pub(crate) fn active_is_dir(&self) -> bool {
+        self.tabs.get(self.active).is_some_and(|doc| doc.kind() == Kind::Container)
+    }
+
+    pub(crate) fn open_selected(&mut self) {
+        let target = {
+            let Some(doc) = self.tabs.get(self.active) else {
+                return;
+            };
+            let Data::Container(container) = doc.data() else {
+                return;
+            };
+            let Some(member) = container.members.get(self.state[self.active].cursor) else {
+                return;
+            };
+            let Source::Direct(dir) = doc.source() else {
+                return;
+            };
+            dir.join(&member.name)
+        };
+        self.open(target);
+    }
+
+    pub(crate) fn new_untitled(&mut self) {
+        self.tabs.push(Document::untitled());
+        let state = TabState { untitled: true, dirty: true, ..TabState::default() };
+        self.state.push(state);
+        self.active = self.tabs.len() - 1;
+        let generation = self.next_gen;
+        self.next_gen += 1;
+        if let Some(state) = self.state.get_mut(self.active) {
+            state.generation = generation;
+            state.baseline = text_hash("");
+            state.edit_pending = true;
+            state.render_pending = true;
+        }
+        self.render = None;
+        self.focus_editor = true;
+        self.status = "未命名".to_owned();
+    }
+
+    /// A new tab with no file behind it yet; saving asks where to put it.
+    /// Mirror the live view preferences into the settings file.
+    pub(crate) fn persist(&mut self) {
+        self.settings.font_size = self.font_size;
+        self.settings.wrap = self.wrap;
+        self.settings.sidebar_open = self.sidebar_open;
+        self.settings.sidebar_width = self.sidebar_width;
+        self.settings.session = self.session_lines();
+        self.settings.save();
+    }
+
+    pub(crate) fn watch_external_changes(&mut self) {
+        let now = std::time::Instant::now();
+        if let Some(last) = self.last_watch
+            && now.duration_since(last).as_millis() < 500
+        {
+            return;
+        }
+        self.last_watch = Some(now);
+
+        let mut reloaded = 0;
+        let mut blocked = 0;
+        for index in 0..self.tabs.len() {
+            let Some(doc) = self.tabs.get(index) else {
+                continue;
+            };
+            let Source::Direct(path) = doc.source() else {
+                continue;
+            };
+            let path = path.clone();
+            let Ok(meta) = std::fs::metadata(&path) else {
+                continue;
+            };
+            let Ok(modified) = meta.modified() else {
+                continue;
+            };
+            let seen = self.state.get(index).and_then(|state| state.mtime);
+            if seen.is_some_and(|seen| modified <= seen) {
+                continue;
+            }
+            if self.state.get(index).is_some_and(|state| state.dirty) {
+                self.conflicts.insert(index);
+                blocked += 1;
+                continue;
+            }
+            if self.reload_tab(index, &path, modified) {
+                reloaded += 1;
+            }
+        }
+
+        if blocked > 0 {
+            self.hint = Some(format!("{blocked} 个标签在磁盘上被修改；保存会覆盖外部改动"));
+        } else if reloaded > 0 {
+            self.hint = Some(format!("已重新载入 {reloaded} 个被外部修改的文件"));
+        }
+    }
+
+    pub(crate) fn reload_tab(
+        &mut self, index: usize, path: &std::path::Path, modified: std::time::SystemTime,
+    ) -> bool {
+        let Ok(mut doc) = Document::open(path) else {
+            return false;
+        };
+        if doc.load_text_window(0, app::files::first_window_bytes()).is_err() {
+            return false;
+        }
+        let baseline = match doc.data() {
+            Data::Text(text) => (text_hash(&text.text), text.text.len()),
+            _ => (0, 0),
+        };
+        let generation = self.next_gen;
+        self.next_gen += 1;
+        self.tabs[index] = doc;
+        let state = &mut self.state[index];
+        *state = TabState {
+            generation,
+            baseline: baseline.0,
+            baseline_len: baseline.1,
+            mtime: Some(modified),
+            edit_pending: true,
+            render_pending: true,
+            ..TabState::default()
+        };
+        self.render = None;
+        true
+    }
+}

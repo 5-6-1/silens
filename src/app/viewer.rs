@@ -1,0 +1,250 @@
+//! The one text view: gutter, rows, caret, selection, and input.
+//!
+//! It draws only the visible rows, so a file that fits in memory and one that does not go
+//! through the same code. The editing side and the render side differ in one flag — whether
+//! input is accepted — which is what keeps their pixels identical.
+
+use egui::{Align2, FontId, Rect, pos2, vec2};
+
+use just_open::types::document::Data;
+
+use super::doc::Doc;
+use super::text_util::{gutter_width, row_height, visible_rows};
+use crate::theme;
+
+/// What the view needs to know that is not in the document.
+pub(crate) struct ViewSettings<'a> {
+    pub(crate) font_size: f32,
+    pub(crate) palette: &'a theme::Palette,
+    /// Where the view is scrolled, in pixels, as stored for this tab.
+    pub(crate) offset: f32,
+    pub(crate) editable: bool,
+    /// Whether to colour the rows by syntax, and which syntax.
+    pub(crate) highlight: Option<String>,
+}
+
+/// What one frame did, so the caller can persist the result.
+pub(crate) struct ViewOutcome {
+    pub(crate) changed: bool,
+    pub(crate) offset: f32,
+}
+
+/// Draw the document and handle its input.
+///
+/// The offset is ours, not the scroll area's: one owner for "where the view is" is what
+/// keeps the caret, the wheel, and paging from disagreeing.
+pub(crate) fn view(
+    ui: &mut egui::Ui, doc: &mut Doc, id: usize, settings: &ViewSettings<'_>,
+) -> ViewOutcome {
+    let row_h = row_height(settings.font_size);
+    let font = FontId::monospace(settings.font_size);
+    let gutter = gutter_width(settings.font_size, doc.line_count());
+    let lines = doc.line_count().max(1);
+    // Six pixels of air above the first row; the rows used to start flush against
+    // the menu bar, which read as cramped.
+    const TOP_PAD: f32 = 6.0;
+    ui.add_space(TOP_PAD);
+    let clip = ui.clip_rect();
+    let viewport_h = clip.height();
+    let max_offset = (lines as f32 * row_h - viewport_h).max(0.0);
+    let mut offset = settings.offset.clamp(0.0, max_offset);
+
+    // The wheel moves the view; the keys move the caret and let the view follow.
+    let wheel = ui.input(|input| input.smooth_scroll_delta.y);
+    if wheel != 0.0 {
+        offset = (offset - wheel).clamp(0.0, max_offset);
+    }
+
+    let mut changed = false;
+    if settings.editable {
+        changed |= super::viewer_input::keyboard(ui, doc, row_h, egui::Rect::NOTHING);
+    }
+
+    // Keep the caret on screen, in this same frame: no "apply it next time".
+    if settings.editable || changed {
+        let (caret_line, _) = doc.line_col(doc.caret());
+        let top = caret_line as f32 * row_h;
+        if top < offset {
+            offset = top;
+        } else if top + row_h > offset + viewport_h {
+            offset = (top + row_h - viewport_h).clamp(0.0, max_offset);
+        }
+    }
+
+    let painter = ui.painter().clone();
+    let (first, last) = visible_rows(offset, viewport_h, row_h, lines);
+    let top_of = |line: usize| clip.top() + TOP_PAD + line as f32 * row_h - offset;
+
+    if settings.editable {
+        let canvas = super::viewer_input::Canvas {
+            clip,
+            gutter,
+            row_h,
+            font_size: settings.font_size,
+            offset,
+            screen_top: clip.top(),
+            lines,
+        };
+        super::viewer_input::pointer(ui, doc, &canvas, id);
+        let (caret_line, caret_column) = doc.line_col(doc.caret());
+        let caret_x = gutter + caret_column as f32 * settings.font_size * 0.6;
+        let caret_rect = Rect::from_min_size(pos2(caret_x, top_of(caret_line)), vec2(1.5, row_h));
+        changed |= super::viewer_input::ime(ui, doc, caret_rect);
+        changed |= super::viewer_input::clipboard(ui, doc);
+    }
+
+    let canvas = super::viewer_input::Canvas {
+        clip,
+        gutter,
+        row_h,
+        font_size: settings.font_size,
+        offset,
+        screen_top: clip.top(),
+        lines,
+    };
+
+    // Cues behind the text: the caret's row band.
+    if settings.editable {
+        let (caret_line, _) = doc.line_col(doc.caret());
+        if caret_line >= first && caret_line < last {
+            super::viewer_cues::line_band(&painter, &canvas, caret_line);
+        }
+    }
+
+    // Selection band next, so the text draws over it.
+    if let Some((from, to)) = doc.selection() {
+        let (start, _) = doc.line_col(from);
+        let (end, _) = doc.line_col(to);
+        for line in start..=end {
+            if line < first || line >= last {
+                continue;
+            }
+            let y = top_of(line);
+            painter.rect_filled(
+                Rect::from_min_max(pos2(gutter, y), pos2(clip.right() - 4.0, y + row_h)),
+                0.0,
+                settings.palette.selection,
+            );
+        }
+    }
+
+    for line in first..last {
+        let y = top_of(line);
+        painter.text(
+            pos2(gutter - 6.0, y + row_h * 0.5),
+            Align2::RIGHT_CENTER,
+            (line + 1).to_string(),
+            font.clone(),
+            settings.palette.gutter,
+        );
+        let text = doc.line_text(line);
+        if text.is_empty() {
+            continue;
+        }
+        let mut job = match settings.highlight.as_deref() {
+            // Per visible row only: colour costs one pass over the rows on screen,
+            // never over the whole buffer.
+            Some(suffix) => crate::highlight::highlighter().job(text, Some(suffix), font.clone()),
+            None => {
+                let mut plain = egui::text::LayoutJob::default();
+                plain.append(
+                    text,
+                    0.0,
+                    egui::TextFormat {
+                        font_id: font.clone(),
+                        color: settings.palette.text,
+                        line_height: Some(row_h),
+                        ..Default::default()
+                    },
+                );
+                plain
+            }
+        };
+        // The highlighter picks its own line height; the rows must stay uniform.
+        for section in &mut job.sections {
+            section.format.line_height = Some(row_h);
+        }
+        job.wrap.max_width = f32::INFINITY;
+        let galley = painter.layout_job(job);
+        painter.galley(pos2(gutter, y), galley, settings.palette.text);
+    }
+
+    if settings.editable {
+        super::viewer_cues::indent_guides(&painter, doc, &canvas, first, last);
+        super::viewer_cues::bracket_box(&painter, doc, &canvas, first, last);
+    }
+
+    // IME composition, shown at the caret until it is committed.
+    if settings.editable && !doc.preedit().is_empty() {
+        let (line, column) = doc.line_col(doc.caret());
+        let x = gutter + column as f32 * settings.font_size * 0.6;
+        let y = top_of(line);
+        let mut job = egui::text::LayoutJob::default();
+        job.append(
+            doc.preedit(),
+            0.0,
+            egui::TextFormat {
+                font_id: font.clone(),
+                color: settings.palette.text2,
+                line_height: Some(row_h),
+                underline: egui::Stroke::new(1.0, settings.palette.accent),
+                ..Default::default()
+            },
+        );
+        let galley = painter.layout_job(job);
+        painter.galley(pos2(x, y), galley, settings.palette.text2);
+    }
+
+    if settings.editable {
+        let (line, column) = doc.line_col(doc.caret());
+        let x = gutter + column as f32 * settings.font_size * 0.6;
+        painter.rect_filled(
+            Rect::from_min_size(pos2(x, top_of(line)), vec2(1.5, row_h)),
+            0.0,
+            settings.palette.text,
+        );
+    }
+
+    ViewOutcome { changed, offset }
+}
+impl crate::App {
+    /// Draw the active tab through the unified viewer.
+    pub(crate) fn viewer_body(&mut self, ui: &mut egui::Ui, editable: bool) {
+        let index = self.active;
+        let font_size = self.body_size();
+        let highlight = self.active_highlight_suffix();
+        let Some(doc) = self.tabs.get_mut(index) else {
+            return;
+        };
+        let Data::Text(text) = doc.data_mut() else {
+            return;
+        };
+        let Some(state) = self.state.get_mut(index) else {
+            return;
+        };
+        // The document is built once per tab; a reload clears it (see `reload_tab`).
+        let doc_state = state.editor.get_or_insert_with(|| Doc::new(text.text.clone()));
+        state.edit_pending = false;
+        let settings = ViewSettings {
+            font_size,
+            palette: theme::active(),
+            offset: state.edit_offset,
+            editable,
+            highlight,
+        };
+        let outcome = view(ui, doc_state, index, &settings);
+        if outcome.changed {
+            let differs = text.text != doc_state.text();
+            text.text = doc_state.text().to_owned();
+            text.rebuild_lines();
+            if differs {
+                state.dirty = true;
+            }
+            state.baseline_len = text.text.len();
+        }
+        if std::env::var_os("JUST_OPEN_TIMING").is_some() {
+            eprintln!("[viewer] offset={:.1}", outcome.offset);
+        }
+        state.edit_offset = outcome.offset;
+    }
+}

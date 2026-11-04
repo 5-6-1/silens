@@ -1,0 +1,142 @@
+//! The status strip: position, file facts, and the two clickable pills.
+
+use crate::{App, CONFIGURES, Data, Mode};
+
+impl App {
+    /// Left and right halves of the status bar: position on the left, file facts
+    /// pinned to the right edge.
+    pub(crate) fn status_text(&self) -> (String, String) {
+        if let Some(message) = &self.hint {
+            return (message.clone(), String::new());
+        }
+        let Some(doc) = self.tabs.get(self.active) else {
+            return ("就绪".to_owned(), String::new());
+        };
+        let Some(state) = self.state.get(self.active) else {
+            return (String::new(), String::new());
+        };
+        let (mut line, column) = state.caret;
+        if self.mode == Mode::View
+            && let Some(current) = self.render.as_ref().and_then(|render| render.current_line())
+        {
+            line = current;
+        }
+        let dirty = if state.dirty { "未保存  ·  " } else { "" };
+        match doc.data() {
+            Data::Text(text) => {
+                let partial = if text.eof || doc.size() == 0 {
+                    String::new()
+                } else {
+                    format!(
+                        "已加载 {:.1}/{:.1} MB  ·  ",
+                        text.loaded_size as f64 / 1_048_576.0,
+                        doc.size() as f64 / 1_048_576.0
+                    )
+                };
+                let left = format!("{line}:{column}  ·  {} 行", text.line_count());
+                // More than one tab is worth showing: it answers "how many".
+                let tabs = if self.tabs.len() > 1 {
+                    format!("标签 {}  ·  ", self.tabs.len())
+                } else {
+                    String::new()
+                };
+                let right = format!(
+                    "{dirty}{partial}{tabs}{}  ·  {}  ·  {} B",
+                    text.encoding,
+                    if text.crlf { "CRLF" } else { "LF" },
+                    doc.size(),
+                );
+                (left, right)
+            }
+            Data::Container(container) => {
+                (format!("{} 项", container.members.len()), dirty.to_string())
+            }
+            _ => (String::new(), format!("{dirty}{} B", doc.size())),
+        }
+    }
+
+    /// Whether the active document's buffer currently uses CRLF.
+    pub(crate) fn active_uses_crlf(&self) -> bool {
+        self.tabs.get(self.active).is_some_and(|doc| match doc.data() {
+            Data::Text(text) => text.crlf || text.text.contains("\r\n"),
+            _ => false,
+        })
+    }
+
+    /// Switch the buffer between LF and CRLF, marking it modified: the file on disk
+    /// keeps whatever it had until the reader saves.
+    pub(crate) fn toggle_line_endings(&mut self) {
+        let to_crlf = !self.active_uses_crlf();
+        let Some(doc) = self.tabs.get_mut(self.active) else {
+            return;
+        };
+        let Data::Text(text) = doc.data_mut() else {
+            return;
+        };
+        let converted = convert_line_endings(&text.text, to_crlf);
+        if converted == text.text {
+            return;
+        }
+        text.text = converted;
+        text.crlf = to_crlf;
+        text.rebuild_lines();
+        let index = self.active;
+        if let Some(state) = self.state.get_mut(index) {
+            state.dirty = true;
+        }
+        self.hint = Some(if to_crlf {
+            "换行符：CRLF（保存后生效）".to_owned()
+        } else {
+            "换行符：LF（保存后生效）".to_owned()
+        });
+    }
+
+    /// Step to the next configuration this side can use, remembering the choice.
+    pub(crate) fn cycle_config(&mut self) {
+        let suffix = self.active_suffix();
+        let editing = matches!(self.mode, Mode::Edit);
+        let choices: Vec<usize> = (0..CONFIGURES.len())
+            .filter(|index| {
+                (CONFIGURES[*index].admits(suffix.as_deref()) || CONFIGURES[*index].any_suffix())
+                    && (!editing || CONFIGURES[*index].editable())
+            })
+            .collect();
+        if choices.len() < 2 {
+            return;
+        }
+        let current = self.resolved_config();
+        let next = choices
+            .iter()
+            .position(|choice| *choice == current)
+            .map_or(choices[0], |position| choices[(position + 1) % choices.len()]);
+        if let Some(state) = self.state.get_mut(self.active) {
+            if editing {
+                state.edit_config = Some(next);
+            } else {
+                state.view_config = Some(next);
+            }
+        }
+        self.render = None;
+        self.hint = Some(format!("配置：{}", CONFIGURES[next].name()));
+    }
+}
+
+/// Rewrite every line ending to `crlf` or `lf`, leaving lone carriage returns
+/// that are not part of a pair untouched.
+fn convert_line_endings(text: &str, crlf: bool) -> String {
+    let lf_only = text.replace("\r\n", "\n");
+    if crlf { lf_only.replace('\n', "\r\n") } else { lf_only }
+}
+
+#[cfg(test)]
+mod status_tests {
+    use super::*;
+
+    #[test]
+    fn line_endings_convert_both_ways() {
+        assert_eq!(convert_line_endings("a\nb\n", true), "a\r\nb\r\n");
+        assert_eq!(convert_line_endings("a\r\nb\r\n", false), "a\nb\n");
+        // Already CRLF: converting to CRLF must not double the carriage returns.
+        assert_eq!(convert_line_endings("a\r\nb\r\n", true), "a\r\nb\r\n");
+    }
+}

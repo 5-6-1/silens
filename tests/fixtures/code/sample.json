@@ -1,0 +1,11 @@
+{
+  "name": "just-open",
+  "version": "0.1.0",
+  "中文键": "值",
+  "nested": {
+    "array": [1, 2.5, -3, null, true, false],
+    "escaped": "line\nbreak\ttab \"quoted\" \u4e2d\u6587",
+    "empty": {}
+  },
+  "emoji": "🙂🚀"
+}

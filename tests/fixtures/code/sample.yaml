@@ -1,0 +1,18 @@
+# Deployment-ish fixture with anchors and a multiline string.
+name: just-open
+version: 0.1.0
+enabled: true
+retries: 3
+ratio: 0.75
+nothing: null
+tags: [text, office, binary]
+defaults: &defaults
+  encoding: utf-8
+  newline: lf
+overrides:
+  <<: *defaults
+  encoding: gbk
+notes: |
+  第一行
+  第二行：中文与 emoji 🙂
+sample_date: 2026-01-05

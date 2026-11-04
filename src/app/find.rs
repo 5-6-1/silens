@@ -1,0 +1,240 @@
+//! Find, replace, and jumping to a line.
+use crate::{App, CONFIGURES, Data, theme};
+impl App {
+    /// Row 3 (optional): find / replace bar.
+    pub(crate) fn find_bar(&mut self, ui: &mut egui::Ui) {
+        let rect = ui.max_rect();
+        ui.painter().rect_filled(rect, 0.0, theme::chrome());
+
+        // A browser cannot report byte offsets; it highlights on its own.
+        let total = if self.browser_find { 0 } else { self.current_matches().len() };
+        if self.find.current >= total {
+            self.find.current = 0;
+        }
+
+        let mut action = 0u8;
+        ui.horizontal_centered(|ui| {
+            ui.add_space(8.0);
+            ui.label(egui::RichText::new("查找").size(12.0).color(theme::text2()));
+            let query = ui.add(
+                egui::TextEdit::singleline(&mut self.find.query)
+                    .frame(theme::field())
+                    .id(egui::Id::unique("find-query"))
+                    .desired_width(220.0)
+                    .hint_text("查找内容"),
+            );
+            if self.find.focus_query {
+                query.request_focus();
+                self.find.focus_query = false;
+            }
+            query.changed();
+            if ui.selectable_label(self.find.case, "Aa").on_hover_text("区分大小写").clicked()
+            {
+                self.find.case = !self.find.case;
+            }
+            let counter = if self.browser_find {
+                "浏览器查找".to_owned()
+            } else if total == 0 {
+                "0/0".to_owned()
+            } else {
+                format!("{}/{}", self.find.current + 1, total)
+            };
+            ui.label(egui::RichText::new(counter).size(11.5).color(theme::text3()));
+            if ui.button("↑").on_hover_text("上一个").clicked() {
+                action = 2;
+            }
+            if ui.button("↓").on_hover_text("下一个").clicked() {
+                action = 1;
+            }
+            ui.add_space(10.0);
+            ui.label(egui::RichText::new("替换").size(12.0).color(theme::text2()));
+            ui.add(
+                egui::TextEdit::singleline(&mut self.find.replace)
+                    .frame(theme::field())
+                    .desired_width(200.0)
+                    .hint_text("替换为"),
+            );
+            if ui.button("替换").clicked() {
+                action = 3;
+            }
+            if ui.button("全部替换").clicked() {
+                action = 4;
+            }
+            if ui.button("×").clicked() {
+                action = 5;
+            }
+        });
+
+        match action {
+            1 => self.step_match(true),
+            2 => self.step_match(false),
+            3 => self.replace_current(),
+            4 => self.replace_all(),
+            5 => self.find.open = false,
+            _ => {}
+        }
+    }
+
+    /// All matches of the current query in the active document.
+    pub(crate) fn current_matches(&self) -> Vec<(usize, usize)> {
+        let Some(doc) = self.tabs.get(self.active) else {
+            return Vec::new();
+        };
+        let Data::Text(text) = doc.data() else {
+            return Vec::new();
+        };
+        if self.find.query.is_empty() {
+            return Vec::new();
+        }
+        CONFIGURES[self.resolved_config()].search(&text.text, &self.find.query, self.find.case)
+    }
+
+    pub(crate) fn step_match(&mut self, forward: bool) {
+        let matches = self.current_matches();
+        if matches.is_empty() {
+            self.find.current = 0;
+            return;
+        }
+        let len = matches.len();
+        self.find.current = if forward {
+            (self.find.current + 1) % len
+        } else {
+            (self.find.current + len - 1) % len
+        };
+        let (start, _) = matches[self.find.current];
+        self.reveal_byte(start);
+    }
+
+    pub(crate) fn replace_current(&mut self) {
+        let replacement = self.find.replace.clone();
+        let query = self.find.query.clone();
+        let case = self.find.case;
+        let current = self.find.current;
+        let Some(doc) = self.tabs.get_mut(self.active) else {
+            return;
+        };
+        let Data::Text(text) = doc.data_mut() else {
+            return;
+        };
+        let Some((start, end)) = find_matches(&text.text, &query, case).get(current).copied()
+        else {
+            return;
+        };
+        text.text.replace_range(start..end, &replacement);
+        text.rebuild_lines();
+        let left = find_matches(&text.text, &query, case).len();
+        if let Some(state) = self.state.get_mut(self.active) {
+            state.dirty = true;
+        }
+        self.hint = Some(format!("已替换 1 处 · 剩余 {left}"));
+    }
+
+    pub(crate) fn replace_all(&mut self) {
+        let replacement = self.find.replace.clone();
+        let query = self.find.query.clone();
+        let case = self.find.case;
+        let Some(doc) = self.tabs.get_mut(self.active) else {
+            return;
+        };
+        let Data::Text(text) = doc.data_mut() else {
+            return;
+        };
+        let matches = find_matches(&text.text, &query, case);
+        if matches.is_empty() {
+            return;
+        }
+        let count = matches.len();
+        let mut result = String::with_capacity(text.text.len());
+        let mut last = 0;
+        for (start, end) in &matches {
+            result.push_str(&text.text[last..*start]);
+            result.push_str(&replacement);
+            last = *end;
+        }
+        result.push_str(&text.text[last..]);
+        text.text = result;
+        text.rebuild_lines();
+        if let Some(state) = self.state.get_mut(self.active) {
+            state.dirty = true;
+        }
+        self.hint = Some(format!("已全部替换 {count} 处"));
+    }
+
+    pub(crate) fn jump_to_line(&mut self, line: usize) {
+        let byte = {
+            let Some(doc) = self.tabs.get(self.active) else {
+                return;
+            };
+            let Data::Text(text) = doc.data() else {
+                return;
+            };
+            let Some(&byte) = text.line_starts.get(line.saturating_sub(1)) else {
+                return;
+            };
+            byte
+        };
+        self.reveal_byte(byte);
+    }
+
+    /// Put the editor caret on a byte range; the editor picks it up next frame.
+    /// Bring a byte offset into view by scrolling the tab. Setting the caret
+    /// through `TextEditState` does not survive the widget's own bookkeeping,
+    /// whereas the scroll offset is plain state we own.
+    pub(crate) fn reveal_byte(&mut self, start: usize) {
+        self.ensure_byte_in_window(start as u64);
+        let (line, line_height) = {
+            let Some(doc) = self.tabs.get(self.active) else {
+                return;
+            };
+            let Data::Text(text) = doc.data() else {
+                return;
+            };
+            let line =
+                text.line_starts.partition_point(|offset| *offset <= start).saturating_sub(1);
+            // egui rows sit slightly above 1.25x the font size; using the real
+            // metric keeps "goto line" landing on the requested row.
+            let measured = self.state.get(self.active).map_or(0.0, |state| state.row_height);
+            let height = if measured > 1.0 { measured } else { self.body_size() * 1.25 };
+            (line, height)
+        };
+        if let Some(state) = self.state.get_mut(self.active) {
+            if line_height > 1.0 {
+                let offset = (line as f32 * line_height - 120.0).max(0.0);
+                state.edit_offset = offset;
+                state.render_offset = offset;
+                state.edit_pending = true;
+                state.render_pending = true;
+                state.reveal = None;
+            } else {
+                // Not measured yet: retry once the editor has drawn a frame.
+                state.reveal = Some(start);
+            }
+        }
+    }
+}
+/// Byte ranges of every occurrence of `query` (ASCII case-folding when `case` is
+/// off). Byte offsets stay on character boundaries because both sides are UTF-8.
+pub(crate) fn find_matches(text: &str, query: &str, case: bool) -> Vec<(usize, usize)> {
+    if query.is_empty() {
+        return Vec::new();
+    }
+    let haystack = text.as_bytes();
+    let needle = query.as_bytes();
+    if needle.len() > haystack.len() {
+        return Vec::new();
+    }
+
+    let mut out = Vec::new();
+    let mut index = 0;
+    while index + needle.len() <= haystack.len() {
+        let window = &haystack[index..index + needle.len()];
+        let hit = if case { window == needle } else { window.eq_ignore_ascii_case(needle) };
+        if hit {
+            out.push((index, index + needle.len()));
+            index += needle.len();
+        } else {
+            index += 1;
+        }
+    }
+    out
+}

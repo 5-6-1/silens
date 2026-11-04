@@ -1,0 +1,65 @@
+# 工程约定
+
+## 语言
+
+- 代码、注释、doc comment、标识符、提交信息、脚本输出：英文。
+- 设计文档与工程文档：中文。
+- README：英文，面向仓库外的人。
+
+## 工具链与格式
+
+- Edition 2024，stable 工具链，组件见 `rust-toolchain.toml`。
+- 换行一律 LF（`.gitattributes` + `.editorconfig` 保证）；不要引入 CRLF 文件。
+- 缩进、行宽、`rustfmt` 行为由 `rustfmt.toml` 决定。改它等于全库重排，单独一次提交。
+
+## 质量门
+
+提交前跑：
+
+```powershell
+.\scripts\check.ps1
+```
+
+它依次执行并汇总：
+
+1. `cargo fmt --check`
+2. `cargo clippy --all-targets --locked -- -D warnings`
+3. `cargo test --locked`
+
+要求零警告。**例外**：确实无法避免的 lint 用带原因的 `#[expect(...)]`，不要用裸
+`#[allow(...)]` 压掉。
+
+当前质量门全绿。确实无法避免的 lint 用带原因的 `#[expect(...)]`，不要用裸
+`#[allow(...)]` 压掉。
+
+## 提交
+
+- Conventional Commits：`<type>: <subject>`，祈使句英文，subject 不超过 50 字符。
+- `type` 只用：`feat` `fix` `refactor` `perf` `docs` `test` `build` `chore`。
+- 一次提交只做一件事；格式化、重命名、逻辑改动不要混在一起。
+- body 用英文，按 72 列折行；说明"为什么"，不复述 diff。
+
+## 依赖
+
+- std 优先；能自己写清楚的小逻辑不要引 crate。
+- 新增依赖必须先写进 [dependencies.md](dependencies.md)：用途、替代方案、体积/编译代价。
+- 优先 `default-features = false`，只开用到的 feature。
+- 许可证必须与 `MIT OR Apache-2.0` 兼容；不确定就查 crate 的 `Cargo.toml`。
+- 依赖升级单独提交，别混在功能改动里。
+
+## 测试
+
+- 单元测试和被测模块同文件，放 `#[cfg(test)] mod tests`。
+- 需要真实文件的测试用 `tests/fixtures/`；大文件用 `scripts/make-fixtures.py` 生成到
+  `tests/fixtures/generated/`（已 gitignore）。
+- 测试不要依赖网络、系统时间、当前用户目录。
+
+## 文档
+
+- 产品行为变化：先改 `本项目.md`，再改代码。
+- 不可逆或会反复争论的取舍：写一条 ADR，放 `docs/decisions/`。
+- 文档里的数字（体积、耗时）必须注明测量日期与测量方式。
+
+## 不提交
+
+`target/`、`dist/`、`tests/fixtures/generated/`、`.idea/`、本地临时文件。见 `.gitignore`。

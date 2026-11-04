@@ -1,0 +1,262 @@
+use std::io;
+
+use crate::types::kind::Kind;
+
+use super::source::Source;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Ty {
+    Suffix(String),
+    Dir,
+    Text,
+    Container,
+    Binary,
+    Unknown,
+}
+
+impl From<String> for Ty {
+    fn from(ty: String) -> Self {
+        Ty::Suffix(ty)
+    }
+}
+
+impl From<Kind> for Ty {
+    fn from(kind: Kind) -> Self {
+        match kind {
+            Kind::Text => Ty::Text,
+            Kind::Container => Ty::Container,
+            Kind::Binary => Ty::Binary,
+            Kind::Unknown => Ty::Unknown,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub enum Data {
+    Text(TextData),
+    Container(ContainerData),
+    Binary(BinaryData),
+    Unknown(UnknownData),
+}
+
+impl Data {
+    pub fn kind(&self) -> Kind {
+        match self {
+            Data::Text(_) => Kind::Text,
+            Data::Container(_) => Kind::Container,
+            Data::Binary(_) => Kind::Binary,
+            Data::Unknown(_) => Kind::Unknown,
+        }
+    }
+}
+
+impl From<Data> for Kind {
+    fn from(data: Data) -> Self {
+        data.kind()
+    }
+}
+
+impl From<Kind> for Data {
+    fn from(data: Kind) -> Self {
+        match data {
+            Kind::Text => Data::Text(Default::default()),
+            Kind::Container => Data::Container(Default::default()),
+            Kind::Binary => Data::Binary(Default::default()),
+            Kind::Unknown => Data::Unknown(Default::default()),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct TextData {
+    pub text: String,
+    pub line_starts: Vec<usize>,
+    /// Source byte offset of the beginning of this window.
+    pub offset: u64,
+    /// How many source bytes were read for this window.
+    pub loaded_size: u64,
+    pub eof: bool,
+    /// Encoding that produced `text`, for the status bar.
+    pub encoding: &'static str,
+    /// Whether the source uses CRLF line endings.
+    pub crlf: bool,
+}
+
+impl TextData {
+    /// Load a window starting at `offset`; only that window is kept in memory.
+    pub fn ensure_window(
+        &mut self, source: &Source, offset: u64, max_len: usize,
+    ) -> io::Result<()> {
+        let bytes = source.read_range(offset, max_len)?;
+
+        let (text, encoding, consumed) = decode(&bytes);
+        let eof = offset.saturating_add(consumed as u64) >= source.len()?;
+        self.crlf = bytes.windows(2).any(|pair| pair == b"\r\n");
+        self.text = text;
+        self.encoding = encoding;
+        self.offset = offset;
+        self.loaded_size = consumed as u64;
+        self.eof = eof;
+        self.rebuild_line_starts();
+
+        Ok(())
+    }
+
+    pub fn line_count(&self) -> usize {
+        self.line_starts.len()
+    }
+
+    pub fn line(&self, index: usize) -> Option<&str> {
+        let start = *self.line_starts.get(index)?;
+        let end = self.line_starts.get(index + 1).copied().unwrap_or(self.text.len());
+        let mut line = &self.text[start..end];
+        if let Some(stripped) = line.strip_suffix('\n') {
+            line = stripped;
+        }
+        if let Some(stripped) = line.strip_suffix('\r') {
+            line = stripped;
+        }
+        Some(line)
+    }
+
+    fn rebuild_line_starts(&mut self) {
+        self.line_starts.clear();
+        self.line_starts.push(0);
+        for (index, byte) in self.text.bytes().enumerate() {
+            if byte == b'\n' {
+                self.line_starts.push(index + 1);
+            }
+        }
+    }
+
+    /// Re-index lines after the buffer was edited in place.
+    pub fn rebuild_lines(&mut self) {
+        self.rebuild_line_starts();
+        self.loaded_size = self.text.len() as u64;
+    }
+
+    /// Read the next window of the file and append it.
+    ///
+    /// The chunk is trimmed to a character boundary in the document's own
+    /// encoding, so the concatenated buffer never contains a broken character.
+    /// Returns `true` when more bytes were appended.
+    pub fn extend(&mut self, source: &Source, max_len: usize) -> io::Result<bool> {
+        if self.eof {
+            return Ok(false);
+        }
+        let next = self.offset + self.loaded_size;
+        let bytes = source.read_range(next, max_len)?;
+        if bytes.is_empty() {
+            self.eof = true;
+            return Ok(false);
+        }
+        let bytes = trim_incomplete(&bytes, self.encoding);
+        if bytes.is_empty() {
+            // A boundary that cannot advance: stop rather than spin.
+            self.eof = true;
+            return Ok(false);
+        }
+        self.text.push_str(&decode_with(bytes, self.encoding));
+        self.loaded_size += bytes.len() as u64;
+        self.eof = next + bytes.len() as u64 >= source.len()?;
+        self.rebuild_line_starts();
+        Ok(true)
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct ContainerData {
+    pub members: Vec<Member>,
+    pub loaded: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Member {
+    pub name: String,
+    pub is_dir: bool,
+    pub size: u64,
+    pub compressed_size: Option<u64>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct BinaryData {
+    pub head: Vec<u8>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct UnknownData {
+    pub head: Vec<u8>,
+}
+
+/// Decode bytes that are known to belong to `encoding`.
+fn decode_with(bytes: &[u8], encoding: &'static str) -> String {
+    match encoding {
+        "UTF-16 LE" => {
+            let (text, _, _) = encoding_rs::UTF_16LE.decode(bytes);
+            text.into_owned()
+        }
+        "UTF-16 BE" => {
+            let (text, _, _) = encoding_rs::UTF_16BE.decode(bytes);
+            text.into_owned()
+        }
+        "GBK" => {
+            let (text, _, _) = encoding_rs::GBK.decode(bytes);
+            text.into_owned()
+        }
+        _ => String::from_utf8_lossy(bytes).into_owned(),
+    }
+}
+
+/// Trim a chunk so it ends on a character boundary for the given encoding.
+fn trim_incomplete<'a>(bytes: &'a [u8], encoding: &'static str) -> &'a [u8] {
+    match encoding {
+        "UTF-16 LE" | "UTF-16 BE" => &bytes[..bytes.len() & !1],
+        "GBK" => {
+            // A trailing lead byte (0x81..=0xFE) would start a two-byte char.
+            match bytes.last() {
+                Some(byte) if (0x81..=0xFE).contains(byte) => &bytes[..bytes.len() - 1],
+                _ => bytes,
+            }
+        }
+        _ => {
+            for back in 0..=3.min(bytes.len()) {
+                let cut = bytes.len() - back;
+                if std::str::from_utf8(&bytes[..cut]).is_ok() {
+                    return &bytes[..cut];
+                }
+            }
+            bytes
+        }
+    }
+}
+
+/// Decode a window of bytes, reporting the encoding and how many bytes were
+/// actually consumed (a window may end mid-character).
+fn decode(bytes: &[u8]) -> (String, &'static str, usize) {
+    if let Some(rest) = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]) {
+        return (String::from_utf8_lossy(rest).into_owned(), "UTF-8 BOM", bytes.len());
+    }
+    if let Some(rest) = bytes.strip_prefix(&[0xFF, 0xFE]) {
+        let (text, _, _) = encoding_rs::UTF_16LE.decode(rest);
+        return (text.into_owned(), "UTF-16 LE", bytes.len());
+    }
+    if let Some(rest) = bytes.strip_prefix(&[0xFE, 0xFF]) {
+        let (text, _, _) = encoding_rs::UTF_16BE.decode(rest);
+        return (text.into_owned(), "UTF-16 BE", bytes.len());
+    }
+    match std::str::from_utf8(bytes) {
+        Ok(text) => (text.to_owned(), "UTF-8", bytes.len()),
+        Err(error) => {
+            let valid = &bytes[..error.valid_up_to()];
+            if error.error_len().is_none() {
+                // The window ended mid-character: still UTF-8, and the consumed
+                // length must exclude the partial tail so the next window starts
+                // on a boundary.
+                (String::from_utf8_lossy(valid).into_owned(), "UTF-8", valid.len())
+            } else {
+                let (text, _, _) = encoding_rs::GBK.decode(bytes);
+                (text.into_owned(), "GBK", bytes.len())
+            }
+        }
+    }
+}

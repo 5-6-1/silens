@@ -1,0 +1,4 @@
+just-open
+纯文本示例：中文、emoji 🙂🚀、行尾空格   
+tab	separated	values
+last line

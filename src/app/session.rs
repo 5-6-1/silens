@@ -1,0 +1,192 @@
+//! Session restore and the crash snapshots that back it up.
+
+use crate::{App, CONFIGURES, Data, Document, Mode, Source, TabState, text_hash};
+
+impl App {
+    /// Every file worth offering: the sidebar's cached listings plus open tabs.
+    /// The tabs to reopen next time: path, mode, and the configuration of each side.
+    pub(crate) fn session_lines(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        for (index, doc) in self.tabs.iter().enumerate() {
+            let Source::Direct(path) = doc.source() else {
+                continue;
+            };
+            let Some(state) = self.state.get(index) else {
+                continue;
+            };
+
+            let view = state
+                .view_config
+                .map_or_else(String::new, |choice| CONFIGURES[choice].name().to_owned());
+            let edit = state
+                .edit_config
+                .map_or_else(String::new, |choice| CONFIGURES[choice].name().to_owned());
+            out.push(format_session_line(path, state.mode, &view, &edit));
+        }
+        out
+    }
+
+    /// Reopen the tabs of the previous session, in order.
+    pub(crate) fn restore_session(&mut self) {
+        let entries = self.settings.session.clone();
+        let mut restored = 0usize;
+        for entry in entries.iter().take(16) {
+            let Some((path, mode, view, edit)) = parse_session_line(entry) else {
+                continue;
+            };
+            if !path.is_file() {
+                continue;
+            }
+            self.open(path);
+            restored += 1;
+            let index = self.active;
+            if let Some(state) = self.state.get_mut(index) {
+                state.mode = mode;
+                state.view_config =
+                    CONFIGURES.iter().position(|configure| configure.name() == view);
+                state.edit_config =
+                    CONFIGURES.iter().position(|configure| configure.name() == edit);
+            }
+        }
+        // The tab that was active stays active.
+        self.mode = self.state.get(self.active).map_or(Mode::Edit, |state| state.mode);
+        // A startup trace, so a restore problem is readable from stderr.
+        if std::env::var_os("JUST_OPEN_TIMING").is_some() {
+            eprintln!("[session] restored {restored} of {} tabs", entries.len());
+        }
+    }
+
+    /// Every twenty seconds, write the dirty buffers next to the settings. A crash
+    /// then costs at most twenty seconds of typing.
+    pub(crate) fn snapshot_dirty(&mut self) {
+        if let Some(last) = self.last_recovery
+            && last.elapsed().as_secs() < 20
+        {
+            return;
+        }
+        self.last_recovery = Some(std::time::Instant::now());
+        let Some(dir) = recovery_dir() else {
+            return;
+        };
+        if std::fs::create_dir_all(&dir).is_err() {
+            return;
+        }
+        let mut keep: Vec<String> = Vec::new();
+        for (index, doc) in self.tabs.iter().enumerate() {
+            if !self.state.get(index).is_some_and(|state| state.dirty) {
+                continue;
+            }
+            let Data::Text(text) = doc.data() else {
+                continue;
+            };
+            let key = format!("{:016x}", text_hash(doc.name()));
+            let body = dir.join(format!("{key}.txt"));
+            let meta = dir.join(format!("{key}.meta"));
+            if std::fs::write(&body, &text.text).is_ok() {
+                let _ = std::fs::write(&meta, doc.name());
+                keep.push(key);
+            }
+        }
+        // Forget snapshots of tabs that are clean again.
+        if let Ok(entries) = std::fs::read_dir(&dir) {
+            for entry in entries.filter_map(Result::ok) {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                if let Some(key) = name.split('.').next()
+                    && !keep.iter().any(|kept| kept == key)
+                {
+                    let _ = std::fs::remove_file(entry.path());
+                }
+            }
+        }
+    }
+
+    /// Tabs left behind by a crash, as unsaved buffers the reader can keep.
+    pub(crate) fn restore_recovery(&mut self) {
+        let Some(dir) = recovery_dir() else {
+            return;
+        };
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            return;
+        };
+        for entry in entries.filter_map(Result::ok) {
+            let path = entry.path();
+            if path.extension().is_some_and(|extension| extension == "meta") {
+                continue;
+            }
+            let Ok(body) = std::fs::read_to_string(&path) else {
+                continue;
+            };
+            let origin = std::fs::read_to_string(path.with_extension("meta")).unwrap_or_default();
+            let name = if origin.trim().is_empty() {
+                "恢复的缓冲区".to_owned()
+            } else {
+                format!("恢复：{}", origin.trim())
+            };
+            let mut doc = Document::untitled();
+            if let Data::Text(text) = doc.data_mut() {
+                text.text = body;
+                text.eof = true;
+                text.rebuild_lines();
+            }
+            doc.rename_to(std::path::PathBuf::from(&name));
+            self.tabs.push(doc);
+            self.state.push(TabState { dirty: true, ..TabState::default() });
+            let _ = std::fs::remove_file(&path);
+            let _ = std::fs::remove_file(path.with_extension("meta"));
+        }
+    }
+}
+
+/// One session entry: `path<TAB>mode<TAB>view config<TAB>edit config`.
+fn format_session_line(path: &std::path::Path, mode: Mode, view: &str, edit: &str) -> String {
+    let mode = match mode {
+        Mode::Edit => "edit",
+        Mode::View => "view",
+    };
+    format!("{}\t{mode}\t{view}\t{edit}", path.display())
+}
+
+/// The inverse of [`format_session_line`]; a missing side configuration is empty.
+fn parse_session_line(entry: &str) -> Option<(std::path::PathBuf, Mode, String, String)> {
+    let mut parts = entry.split('\t');
+    let path = parts.next().filter(|part| !part.is_empty())?;
+    let mode = match parts.next() {
+        Some("view") => Mode::View,
+        _ => Mode::Edit,
+    };
+    let view = parts.next().unwrap_or_default().to_owned();
+    let edit = parts.next().unwrap_or_default().to_owned();
+    Some((std::path::PathBuf::from(path), mode, view, edit))
+}
+
+/// Where crash snapshots live: under the user's local app data.
+fn recovery_dir() -> Option<std::path::PathBuf> {
+    let base = std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from).or_else(|| {
+        std::env::var_os("HOME").map(|home| std::path::PathBuf::from(home).join(".cache"))
+    })?;
+    Some(base.join("just-open").join("recovery"))
+}
+
+#[cfg(test)]
+mod session_tests {
+    use super::*;
+
+    #[test]
+    fn a_session_line_round_trips() {
+        let path = std::path::PathBuf::from(r"D:\spike\one-task.md");
+        let line = format_session_line(&path, Mode::View, "Markdown", "高亮");
+        let (parsed, mode, view, edit) = parse_session_line(&line).expect("parse");
+        assert_eq!(parsed, path);
+        assert_eq!(mode, Mode::View);
+        assert_eq!(view, "Markdown");
+        assert_eq!(edit, "高亮");
+    }
+
+    #[test]
+    fn a_line_without_configurations_still_parses() {
+        let line = format_session_line(std::path::Path::new("x.txt"), Mode::Edit, "", "");
+        let (_, mode, view, edit) = parse_session_line(&line).expect("parse");
+        assert_eq!(mode, Mode::Edit);
+        assert!(view.is_empty() && edit.is_empty());
+    }
+}

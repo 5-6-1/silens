@@ -1,0 +1,300 @@
+//! Commands, the keyboard map, and the mode helpers.
+
+use crate::*;
+
+impl App {
+    pub(crate) fn apply(&mut self, action: Action, ctx: &egui::Context) {
+        match action {
+            Action::NewFile => self.new_untitled(),
+            Action::Rename => {
+                if let Some(doc) = self.tabs.get(self.active) {
+                    let name = doc.name().to_owned();
+                    self.renaming = Some((self.active, name));
+                    self.rename_focused = false;
+                    self.hint = Some("输入新文件名，回车确认（Esc 取消）".to_owned());
+                }
+            }
+            Action::OpenFile => {
+                if let Some(path) = rfd::FileDialog::new().pick_file() {
+                    self.open(path);
+                }
+            }
+            Action::OpenFolder => {
+                if let Some(path) = rfd::FileDialog::new().pick_folder() {
+                    self.open(path);
+                }
+            }
+            Action::Save => self.save(),
+            Action::SaveAs => self.save_as(),
+            Action::CloseTab => self.request_close(self.active),
+            Action::Quit => {
+                if self.any_dirty() {
+                    self.pending = Some(Pending::Quit);
+                } else {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+            }
+            Action::Undo => {
+                // A clean document has nothing to undo; the widget would still
+                // move its cursor to the beginning.
+                let dirty = self.state.get(self.active).is_some_and(|state| state.dirty);
+                if dirty {
+                    self.send_shortcut(ctx, egui::Key::Z);
+                }
+            }
+            Action::Redo => {
+                self.send_shortcut_with(
+                    ctx,
+                    egui::Key::Z,
+                    egui::Modifiers::COMMAND.plus(egui::Modifiers::SHIFT),
+                );
+                self.send_shortcut(ctx, egui::Key::Y);
+            }
+            Action::SelectAll => self.send_shortcut(ctx, egui::Key::A),
+            Action::Wrap => {
+                self.wrap = !self.wrap;
+                self.persist();
+            }
+            Action::Shortcuts => self.show_shortcuts = true,
+            Action::About => self.show_about = true,
+            Action::Find => {
+                self.find.open = true;
+                self.find.focus_query = true;
+            }
+            Action::Goto => {
+                self.goto_open = true;
+                self.goto_focus = true;
+            }
+        }
+    }
+
+    pub(crate) fn handle_keys(&mut self, ctx: &egui::Context) {
+        // Render mode still selects text, so the widget stays interactive; the
+        // keyboard is what has to stay quiet, otherwise a keystroke would edit a
+        // document the reader is only looking at.
+        if !matches!(self.mode, Mode::Edit) {
+            ctx.input_mut(|input| {
+                input.events.retain(|event| {
+                    !matches!(
+                        event,
+                        egui::Event::Text(_)
+                            | egui::Event::Paste(_)
+                            | egui::Event::Cut
+                            | egui::Event::Key {
+                                key: egui::Key::Backspace
+                                    | egui::Key::Delete
+                                    | egui::Key::Enter
+                                    | egui::Key::Tab,
+                                ..
+                            }
+                    )
+                });
+            });
+        }
+        let command = ctx.input(|input| input.modifiers.command);
+        let shift = ctx.input(|input| input.modifiers.shift);
+        let pressed = |key| ctx.input(|input| input.key_pressed(key));
+        if command && pressed(egui::Key::P) {
+            self.quick =
+                Some(QuickOpen { all: self.known_files(), focus: true, ..QuickOpen::default() });
+        }
+        // Nothing has been edited yet, so undo has nothing to restore - and the
+        // widget would restore its initial state, dragging the caret to the first
+        // character. Swallow the keystroke instead of forwarding it.
+        let clean = self.state.get(self.active).is_some_and(|state| !state.dirty);
+        if clean && command && pressed(egui::Key::Z) {
+            ctx.input_mut(|input| {
+                input.events.retain(|event| {
+                    !matches!(event, egui::Event::Key { key: egui::Key::Z, pressed: true, .. })
+                });
+            });
+        }
+        // Redo is Ctrl+Shift+Z for anyone coming from an editor that uses it; the
+        // editor widget only understands Ctrl+Y by itself.
+        if command && shift && pressed(egui::Key::Z) {
+            self.apply(Action::Redo, ctx);
+        }
+
+        if command && pressed(egui::Key::E) {
+            self.toggle_mode();
+        }
+        // Zoom belongs to the configuration: only it knows what scale means.
+        if command && (pressed(egui::Key::Plus) || pressed(egui::Key::Equals)) {
+            self.zoom(configure::Action::Zoom(configure::Zoom::In));
+        }
+        if command && pressed(egui::Key::Minus) {
+            self.zoom(configure::Action::Zoom(configure::Zoom::Out));
+        }
+        if command && pressed(egui::Key::Num0) {
+            self.zoom(configure::Action::Zoom(configure::Zoom::Reset));
+        }
+        // Tab is indentation in an editor.
+        if !command && pressed(egui::Key::Tab) && matches!(self.mode, Mode::Edit) {
+            self.indent_selection(1);
+        }
+        if command && pressed(egui::Key::W) {
+            self.request_close(self.active);
+        }
+        if command && pressed(egui::Key::Tab) {
+            self.next_tab();
+        }
+        if command && pressed(egui::Key::B) && self.sidebar.is_some() {
+            self.sidebar_open = !self.sidebar_open;
+            self.persist();
+        }
+        if command && pressed(egui::Key::S) {
+            self.save();
+        }
+        if command && pressed(egui::Key::R) {
+            self.apply(Action::Rename, ctx);
+        }
+        if command && pressed(egui::Key::N) {
+            self.new_untitled();
+        }
+        if command && pressed(egui::Key::O) {
+            self.apply(Action::OpenFile, ctx);
+        }
+        if pressed(egui::Key::F4) {
+            self.goto_open = true;
+            self.goto_focus = true;
+            self.goto_line.clear();
+        }
+        if pressed(egui::Key::F1) {
+            self.show_shortcuts = true;
+        }
+        if command && pressed(egui::Key::F) {
+            self.find.open = !self.find.open;
+            self.find.focus_query = self.find.open;
+        }
+        if command && (pressed(egui::Key::G) || pressed(egui::Key::L)) {
+            self.goto_open = true;
+            self.goto_focus = true;
+            self.goto_line.clear();
+        }
+        if self.find.open {
+            let query_id = egui::Id::unique("find-query");
+            let focused = ctx.memory(|memory| memory.has_focus(query_id));
+            if focused && ctx.input(|input| input.key_pressed(egui::Key::Enter)) {
+                let backwards = ctx.input(|input| input.modifiers.shift);
+                self.step_match(!backwards);
+            }
+            if ctx.input(|input| input.key_pressed(egui::Key::Escape)) {
+                self.find.open = false;
+            }
+        }
+
+        if self.active_is_dir() {
+            if pressed(egui::Key::ArrowDown)
+                && let Some(state) = self.state.get_mut(self.active)
+            {
+                state.cursor = state.cursor.saturating_add(1);
+            }
+            if pressed(egui::Key::ArrowUp)
+                && let Some(state) = self.state.get_mut(self.active)
+            {
+                state.cursor = state.cursor.saturating_sub(1);
+            }
+            if pressed(egui::Key::Space) {
+                self.open_selected();
+            }
+        }
+    }
+
+    /// Inject a key chord so the focused text editor handles it as if pressed.
+    pub(crate) fn send_shortcut_with(
+        &self, ctx: &egui::Context, key: egui::Key, modifiers: egui::Modifiers,
+    ) {
+        ctx.input_mut(|input| {
+            for pressed in [true, false] {
+                input.events.push(egui::Event::Key {
+                    key,
+                    physical_key: None,
+                    pressed,
+                    repeat: false,
+                    modifiers,
+                });
+            }
+        });
+    }
+
+    pub(crate) fn send_shortcut(&self, ctx: &egui::Context, key: egui::Key) {
+        self.send_shortcut_with(ctx, key, egui::Modifiers::COMMAND);
+    }
+
+    pub(crate) fn toggle_mode(&mut self) {
+        // Each side has its own configuration, so this is only a mode flip:
+        // `resolved_config` resolves the side's configuration afterwards.
+        self.mode = match self.mode {
+            Mode::Edit => Mode::View,
+            Mode::View => Mode::Edit,
+        };
+        self.render = None;
+        self.focus_editor = matches!(self.mode, Mode::Edit);
+    }
+
+    /// Tab / Shift+Tab on the selected lines, the way a text editor behaves.
+    pub(crate) fn indent_selection(&mut self, direction: i32) {
+        let Some(index) = self.tabs.get(self.active).map(|_| self.active) else {
+            return;
+        };
+        let Some(doc) = self.tabs.get_mut(index) else {
+            return;
+        };
+        let Data::Text(text) = doc.data_mut() else {
+            return;
+        };
+        // Indent the caret's line. (A selected block needs the selection range,
+        // which the editor state does not expose through TabState yet.)
+        let caret_byte =
+            self.state.get(index).map_or(0, |state| byte_of_char(&text.text, state.caret_char));
+        let offset = caret_byte.min(text.text.len());
+        let line_start =
+            text.line_starts.partition_point(|start| *start <= offset).saturating_sub(1);
+        let from = text.line_starts[line_start];
+        let to = text.line_starts.get(line_start + 1).copied().unwrap_or(text.text.len());
+        let from = from.min(text.text.len());
+        let to = to.min(text.text.len());
+        if from >= to {
+            return;
+        }
+
+        let mut block = text.text[from..to].to_owned();
+        let mut changed = String::with_capacity(block.len() + 16);
+        for line in block.split_inclusive('\n') {
+            if direction > 0 {
+                changed.push_str("    ");
+                changed.push_str(line);
+            } else {
+                let trimmed =
+                    line.strip_prefix("    ").or_else(|| line.strip_prefix('\t')).unwrap_or(line);
+                changed.push_str(trimmed);
+            }
+        }
+        block.clear();
+        text.text.replace_range(from..to, &changed);
+        text.rebuild_lines();
+        if let Some(state) = self.state.get_mut(index) {
+            state.dirty = true;
+            state.edit_pending = true;
+        }
+    }
+
+    /// Ask the active configuration what a zoom step means and apply its answer.
+    pub(crate) fn zoom(&mut self, action: configure::Action) {
+        let index = self.resolved_config();
+        let values = self.config_values.get(index).cloned().unwrap_or_default();
+        let Some(change) = CONFIGURES[index].act(action, &values) else {
+            self.hint = Some("当前配置没有可调的缩放".to_owned());
+            return;
+        };
+        if let Some(entry) = self.config_values.get_mut(index) {
+            entry.insert(change.key, change.value);
+        }
+        if change.key == "size" {
+            self.settings.font_size = change.value;
+            self.settings.save();
+        }
+        self.render = None;
+        self.hint = Some(format!("{} = {}", change.key, change.value));
+    }
+}
