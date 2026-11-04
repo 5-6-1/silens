@@ -26,6 +26,8 @@ pub(crate) struct ViewSettings<'a> {
     pub(crate) current_match: usize,
     /// Shaped rows, so a keystroke re-shapes only the row that changed.
     pub(crate) rows: &'a mut super::viewer_cache::RowCache,
+    /// Enter and Tab belong elsewhere (the find bar) while it is open.
+    pub(crate) block_enter: bool,
 }
 
 /// What one frame did, so the caller can persist the result.
@@ -77,7 +79,13 @@ pub(crate) fn view(
         doc.set_preedit(String::new());
     }
     if settings.editable && !elsewhere {
-        changed |= super::viewer_input::keyboard(ui, doc, row_h, egui::Rect::NOTHING);
+        changed |= super::viewer_input::keyboard(
+            ui,
+            doc,
+            row_h,
+            egui::Rect::NOTHING,
+            settings.block_enter,
+        );
     }
 
     // Keep the caret on screen, in this same frame: no "apply it next time".
@@ -96,9 +104,9 @@ pub(crate) fn view(
     // A row shows what fits; a 1 MB line must not be copied and shaped whole.
     let wide_chars =
         (((clip.width() - gutter) / (settings.font_size * 0.6)).ceil() as usize + 8).max(64);
-    let top_of = |line: usize| clip.top() + TOP_PAD + line as f32 * row_h - offset;
+    let top_of = |line: usize, offset: f32| clip.top() + TOP_PAD + line as f32 * row_h - offset;
 
-    if settings.editable && !elsewhere {
+    if settings.editable {
         let canvas = super::viewer_input::Canvas {
             clip,
             gutter,
@@ -108,14 +116,29 @@ pub(crate) fn view(
             screen_top: clip.top(),
             lines,
         };
-        super::viewer_input::pointer(ui, doc, &canvas, id);
+        if !elsewhere {
+            if let Some(rows) = super::viewer_input::pointer(ui, doc, &canvas, id) {
+                // Keep dragging past the edge: scroll, and take the selection with it.
+                offset = (offset + rows as f32 * row_h).clamp(0.0, max_offset);
+                let edge = if rows > 0 {
+                    ((offset + viewport_h - row_h) / row_h).floor().max(0.0) as usize
+                } else {
+                    (offset / row_h).ceil().max(0.0) as usize
+                };
+                let column = doc.line_col(doc.caret()).1;
+                let index = doc.index_of(edge.min(lines - 1), column);
+                doc.move_caret(index, true);
+            }
+            changed |= super::viewer_input::clipboard(ui, doc);
+        }
+        // A committed composition belongs to the document even if a field took the
+        // keyboard between frames: dropping it left the composition stuck on screen.
         let (caret_line, caret_column) = doc.line_col(doc.caret());
-        let before = &doc.line_text(caret_line);
-        let before: String = before.chars().take(caret_column).collect();
+        let before: String = doc.line_text(caret_line).chars().take(caret_column).collect();
         let caret_x = gutter + super::viewer_metrics::width(ui, &before, &font);
-        let caret_rect = Rect::from_min_size(pos2(caret_x, top_of(caret_line)), vec2(1.5, row_h));
+        let caret_rect =
+            Rect::from_min_size(pos2(caret_x, top_of(caret_line, offset)), vec2(1.5, row_h));
         changed |= super::viewer_input::ime(ui, doc, caret_rect);
-        changed |= super::viewer_input::clipboard(ui, doc);
     }
 
     let canvas = super::viewer_input::Canvas {
@@ -144,7 +167,7 @@ pub(crate) fn view(
             if line < first || line >= last {
                 continue;
             }
-            let y = top_of(line);
+            let y = top_of(line, offset);
             painter.rect_filled(
                 Rect::from_min_max(pos2(gutter, y), pos2(clip.right() - 4.0, y + row_h)),
                 0.0,
@@ -156,7 +179,7 @@ pub(crate) fn view(
     super::viewer_cues::draw_matches(ui, &painter, doc, &canvas, settings, first, last);
 
     for line in first..last {
-        let y = top_of(line);
+        let y = top_of(line, offset);
         painter.text(
             pos2(gutter - 6.0, y + row_h * 0.5),
             Align2::RIGHT_CENTER,
@@ -192,7 +215,7 @@ pub(crate) fn view(
     if settings.editable && !doc.preedit().is_empty() {
         let (line, column) = doc.line_col(doc.caret());
         let x = gutter + column as f32 * settings.font_size * 0.6;
-        let y = top_of(line);
+        let y = top_of(line, offset);
         let mut job = egui::text::LayoutJob::default();
         job.append(
             doc.preedit(),
@@ -214,7 +237,7 @@ pub(crate) fn view(
         let prefix: String = doc.line_text(line).chars().take(column).collect();
         let x = gutter + super::viewer_metrics::width(ui, &prefix, &font);
         painter.rect_filled(
-            Rect::from_min_size(pos2(x, top_of(line)), vec2(1.5, row_h)),
+            Rect::from_min_size(pos2(x, top_of(line, offset)), vec2(1.5, row_h)),
             0.0,
             settings.palette.text,
         );
@@ -240,6 +263,8 @@ impl crate::App {
         let matches = self.current_matches().to_vec();
         let current_match = self.find.current;
         let highlight = self.active_highlight_suffix();
+        // While the find bar is open, Enter belongs to it, not to the document.
+        let block_enter = self.find.open;
         let Some(doc) = self.tabs.get_mut(index) else {
             return;
         };
@@ -247,6 +272,9 @@ impl crate::App {
             Source::Direct(path) => Some(path.clone()),
             _ => None,
         };
+        // The *document's* size decides the backend. Using the loaded window's length
+        // gave an 80 MB file a 64 KB model, which is why scrolling stopped at line 544.
+        let file_size = doc.size();
         let Data::Text(text) = doc.data_mut() else {
             return;
         };
@@ -260,7 +288,10 @@ impl crate::App {
         // The backend follows the *size*, not how much happens to be loaded: a 7 MB
         // `Whole` buffer scanned its way to every caret offset (`char_indices().nth`),
         // which cost ~100 ms per keystroke.
-        let big = text.text.len() > super::text_source::ROPE_THRESHOLD;
+        let big = file_size > super::text_source::ROPE_THRESHOLD as u64 || !whole_loaded;
+        if std::env::var_os("JUST_OPEN_TIMING").is_some() && state.editor.is_none() {
+            eprintln!("[model] file_size={file_size} whole_loaded={whole_loaded} big={big}");
+        }
         let doc_state = state.editor.get_or_insert_with(|| {
             if big
                 && let Some(path) = path.as_deref()
@@ -285,6 +316,7 @@ impl crate::App {
             matches: &matches,
             current_match,
             rows: &mut state.rows,
+            block_enter,
         };
         let outcome = view(ui, doc_state, index, settings);
         // A model-backed document (over the rope threshold) is authoritative: syncing it

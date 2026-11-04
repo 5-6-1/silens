@@ -42,18 +42,28 @@ pub(crate) struct Canvas {
 }
 
 impl Canvas {
-    /// Horizontal advance of one character, matching the drawing code.
-    fn advance(&self) -> f32 {
-        self.font_size * 0.6
-    }
-
     /// Character index under a screen position.
-    pub(crate) fn index_at(&self, doc: &Doc, y: f32, x: f32) -> usize {
+    ///
+    /// The column is found by measuring prefixes with the real font, the same way the
+    /// row is drawn: an estimate put the click and the glyph ~15% apart on Chinese text.
+    pub(crate) fn index_at(&self, ui: &egui::Ui, doc: &Doc, y: f32, x: f32) -> usize {
         let line = ((y - self.screen_top + self.offset) / self.row_h).floor().max(0.0) as usize;
         let line = line.min(self.lines.saturating_sub(1));
-        let column = ((x - self.gutter) / self.advance()).round().max(0.0) as usize;
-        let width = doc.line_text(line).chars().count();
-        doc.index_of(line, column.min(width))
+        let text = doc.line_text(line);
+        let font = egui::FontId::monospace(self.font_size);
+        let target = x - self.gutter;
+        let mut low = 0usize;
+        let mut high = text.chars().count();
+        while low < high {
+            let middle = (low + high).div_ceil(2);
+            let prefix: String = text.chars().take(middle).collect();
+            if super::viewer_metrics::width(ui, &prefix, &font) <= target {
+                low = middle;
+            } else {
+                high = middle - 1;
+            }
+        }
+        doc.index_of(line, low)
     }
 }
 
@@ -68,8 +78,12 @@ pub(crate) fn pointer(ui: &egui::Ui, doc: &mut Doc, canvas: &Canvas, id: usize) 
         return None;
     };
     let shift = ui.input(|input| input.modifiers.shift);
+    // Over text the pointer is an I-beam; that is how a reader knows it can be placed.
+    if response.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::Text);
+    }
     if response.double_clicked() {
-        let index = canvas.index_at(doc, pointer.y, pointer.x);
+        let index = canvas.index_at(ui, doc, pointer.y, pointer.x);
         if let Some((from, to)) = super::doc_lines::word_at(&doc.text(), index) {
             doc.move_caret(from, false);
             doc.move_caret(to, true);
@@ -78,7 +92,7 @@ pub(crate) fn pointer(ui: &egui::Ui, doc: &mut Doc, canvas: &Canvas, id: usize) 
     }
     if response.clicked() || response.dragged() {
         response.request_focus();
-        let index = canvas.index_at(doc, pointer.y, pointer.x);
+        let index = canvas.index_at(ui, doc, pointer.y, pointer.x);
         doc.move_caret(index, shift || response.dragged());
     }
     // A drag that leaves the view keeps scrolling: the further out, the faster.
@@ -147,7 +161,9 @@ pub(crate) fn clipboard(ui: &egui::Ui, doc: &mut Doc) -> bool {
 }
 
 /// Apply this frame's keyboard input to the document. Returns whether it changed.
-pub(crate) fn keyboard(ui: &egui::Ui, doc: &mut Doc, row_h: f32, caret_rect: Rect) -> bool {
+pub(crate) fn keyboard(
+    ui: &egui::Ui, doc: &mut Doc, row_h: f32, caret_rect: Rect, block_enter: bool,
+) -> bool {
     let mut changed = false;
     let (texts, keys, modifiers, page) = ui.input(|input| {
         let texts: Vec<String> = input
@@ -215,11 +231,11 @@ pub(crate) fn keyboard(ui: &egui::Ui, doc: &mut Doc, row_h: f32, caret_rect: Rec
                 doc.delete_forward();
                 changed = true;
             }
-            egui::Key::Enter => {
+            egui::Key::Enter if !block_enter => {
                 doc.insert("\n");
                 changed = true;
             }
-            egui::Key::Tab => {
+            egui::Key::Tab if !block_enter => {
                 doc.insert("    ");
                 changed = true;
             }
