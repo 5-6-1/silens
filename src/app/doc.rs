@@ -224,6 +224,11 @@ impl Doc {
             .map_or_else(Vec::new, |source| source.find(needle, case, LIMIT, budget))
     }
 
+    /// Byte offset of a character index, for mapping a hit onto a row.
+    pub(crate) fn byte_of_char(&self, index: usize) -> usize {
+        self.source.as_ref().map_or(0, |source| source.byte_of_char(index))
+    }
+
     /// Character index of a byte offset, for moving the caret to a match.
     pub(crate) fn char_of_byte(&self, byte: usize) -> usize {
         self.source.as_ref().map_or(0, |source| source.char_of_byte(byte))

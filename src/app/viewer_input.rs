@@ -54,6 +54,7 @@ pub(crate) fn pointer(ui: &egui::Ui, doc: &mut Doc, canvas: &Canvas, id: usize) 
         return false;
     }
     if response.clicked() || response.dragged() {
+        response.request_focus();
         let index = canvas.index_at(doc, pointer.y, pointer.x);
         doc.move_caret(index, shift || response.dragged());
     }

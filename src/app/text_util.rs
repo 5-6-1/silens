@@ -106,6 +106,22 @@ pub(crate) fn type_colour(extension: &str) -> egui::Color32 {
     }
 }
 
+/// Display width of a run of text, in monospace cells.
+///
+/// A caret column or a highlight band is placed by multiplying a count by one advance,
+/// which is only true for ASCII: Chinese and other East-Asian characters take two
+/// cells. Without this, every band on a Chinese line lands short of the glyphs.
+pub(crate) fn display_width(text: &str) -> f32 {
+    text.chars().map(|character| if is_wide(character) { 2.0 } else { 1.0 }).sum()
+}
+
+/// Whether a character occupies two cells in a monospace font.
+fn is_wide(character: char) -> bool {
+    matches!(character as u32,
+        0x1100..=0x115F | 0x2E80..=0xA4CF | 0xAC00..=0xD7A3 | 0xF900..=0xFAFF
+            | 0xFE30..=0xFE6F | 0xFF00..=0xFF60 | 0xFFE0..=0xFFE6
+            | 0x1F300..=0x1F64F | 0x1F900..=0x1F9FF | 0x20000..=0x3FFFD)
+}
 /// Height of one row at this font size. The editor and the rope viewer both use
 /// this, so a page holds the same number of lines in both modes.
 pub(crate) fn row_height(font_size: f32) -> f32 {

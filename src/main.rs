@@ -71,6 +71,10 @@ struct FindState {
     focus_query: bool,
     /// Search the whole document (after Enter) instead of the first few MB.
     deep: bool,
+    /// The matches of the last search, as byte ranges, so a frame never rescans.
+    matches: Vec<(usize, usize)>,
+    /// What that list was computed from; a change means it must be recomputed.
+    searched: (usize, String, bool, bool, u64),
 }
 
 #[derive(Default)]

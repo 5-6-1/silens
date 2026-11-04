@@ -85,11 +85,26 @@ impl App {
     }
 
     /// All matches of the current query in the active document.
-    pub(crate) fn current_matches(&self) -> Vec<(usize, usize)> {
+    ///
+    /// Cached: the find bar asks every frame, and on an 80 MB document a search costs
+    /// tens of milliseconds. The cache key is everything the answer depends on.
+    pub(crate) fn current_matches(&mut self) -> &[(usize, usize)] {
+        let generation = self.state.get(self.active).map_or(0, |state| state.generation);
+        let key =
+            (self.active, self.find.query.clone(), self.find.case, self.find.deep, generation);
+        if key != self.find.searched {
+            self.find.matches = self.search_matches();
+            self.find.searched = key;
+            if self.find.current >= self.find.matches.len() {
+                self.find.current = 0;
+            }
+        }
+        &self.find.matches
+    }
+
+    /// The one place a search is actually run.
+    fn search_matches(&self) -> Vec<(usize, usize)> {
         let Some(doc) = self.tabs.get(self.active) else {
-            return Vec::new();
-        };
-        let Data::Text(text) = doc.data() else {
             return Vec::new();
         };
         if self.find.query.is_empty() {
@@ -104,22 +119,30 @@ impl App {
             let budget = if self.find.deep { usize::MAX } else { BUDGET };
             return doc.find_within(&self.find.query, self.find.case, budget);
         }
+        let Data::Text(text) = doc.data() else {
+            return Vec::new();
+        };
         CONFIGURES[self.resolved_config()].search(&text.text, &self.find.query, self.find.case)
     }
-
     pub(crate) fn step_match(&mut self, forward: bool) {
-        let matches = self.current_matches();
-        if matches.is_empty() {
+        let (len, _) = {
+            let matches = self.current_matches();
+            (matches.len(), 0)
+        };
+        if len == 0 {
             self.find.current = 0;
             return;
         }
-        let len = matches.len();
         self.find.current = if forward {
             (self.find.current + 1) % len
         } else {
             (self.find.current + len - 1) % len
         };
-        let (start, _) = matches[self.find.current];
+        let current = self.find.current;
+        let start = {
+            let matches = self.current_matches();
+            matches.get(current).map_or(0, |(start, _)| *start)
+        };
         if std::env::var_os("JUST_OPEN_TIMING").is_some() {
             eprintln!("[find] hits={len} at={start}");
         }

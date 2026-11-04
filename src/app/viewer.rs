@@ -21,6 +21,9 @@ pub(crate) struct ViewSettings<'a> {
     pub(crate) editable: bool,
     /// Whether to colour the rows by syntax, and which syntax.
     pub(crate) highlight: Option<String>,
+    /// Search hits as byte ranges, and which one is current.
+    pub(crate) matches: &'a [(usize, usize)],
+    pub(crate) current_match: usize,
 }
 
 /// What one frame did, so the caller can persist the result.
@@ -56,7 +59,10 @@ pub(crate) fn view(
     }
 
     let mut changed = false;
-    if settings.editable {
+    // Some other widget (the find box, a rename field) may own the keyboard.
+    let focus_id = egui::Id::unique(("view-click", id));
+    let elsewhere = ui.ctx().memory(|memory| memory.focused().is_some_and(|f| f != focus_id));
+    if settings.editable && !elsewhere {
         changed |= super::viewer_input::keyboard(ui, doc, row_h, egui::Rect::NOTHING);
     }
 
@@ -78,7 +84,7 @@ pub(crate) fn view(
         (((clip.width() - gutter) / (settings.font_size * 0.6)).ceil() as usize + 8).max(64);
     let top_of = |line: usize| clip.top() + TOP_PAD + line as f32 * row_h - offset;
 
-    if settings.editable {
+    if settings.editable && !elsewhere {
         let canvas = super::viewer_input::Canvas {
             clip,
             gutter,
@@ -90,7 +96,9 @@ pub(crate) fn view(
         };
         super::viewer_input::pointer(ui, doc, &canvas, id);
         let (caret_line, caret_column) = doc.line_col(doc.caret());
-        let caret_x = gutter + caret_column as f32 * settings.font_size * 0.6;
+        let before = &doc.line_text(caret_line);
+        let before: String = before.chars().take(caret_column).collect();
+        let caret_x = gutter + super::text_util::display_width(&before) * settings.font_size * 0.6;
         let caret_rect = Rect::from_min_size(pos2(caret_x, top_of(caret_line)), vec2(1.5, row_h));
         changed |= super::viewer_input::ime(ui, doc, caret_rect);
         changed |= super::viewer_input::clipboard(ui, doc);
@@ -130,6 +138,8 @@ pub(crate) fn view(
             );
         }
     }
+
+    draw_matches(&painter, doc, &canvas, settings, first, last);
 
     for line in first..last {
         let y = top_of(line);
@@ -215,6 +225,9 @@ impl crate::App {
     pub(crate) fn viewer_body(&mut self, ui: &mut egui::Ui, editable: bool) {
         let index = self.active;
         let font_size = self.body_size();
+        // One search per query change; the frame only reads the cache.
+        let matches = self.current_matches().to_vec();
+        let current_match = self.find.current;
         let highlight = self.active_highlight_suffix();
         let Some(doc) = self.tabs.get_mut(index) else {
             return;
@@ -249,6 +262,8 @@ impl crate::App {
             offset: state.edit_offset,
             editable,
             highlight,
+            matches: &matches,
+            current_match,
         };
         let outcome = view(ui, doc_state, index, &settings);
         if outcome.changed {
@@ -268,5 +283,39 @@ impl crate::App {
             eprintln!("[viewer] offset={:.1}", outcome.offset);
         }
         state.edit_offset = outcome.offset;
+    }
+}
+
+/// A band behind every visible search hit; the current one is drawn warmer.
+fn draw_matches(
+    painter: &egui::Painter, doc: &Doc, canvas: &super::viewer_input::Canvas,
+    settings: &ViewSettings<'_>, first: usize, last: usize,
+) {
+    if settings.matches.is_empty() {
+        return;
+    }
+    // Only the byte window covered by the visible rows, so an 80 MB file with 20 000
+    // hits costs nothing per frame.
+    let from = doc.byte_of_char(doc.index_of(first, 0));
+    let to = doc.byte_of_char(doc.index_of(last.saturating_sub(1), 0));
+    let advance = settings.font_size * 0.6;
+    for (index, (start, end)) in settings.matches.iter().enumerate() {
+        if *end < from || *start > to {
+            continue;
+        }
+        let (line, column) = doc.line_col(doc.char_of_byte(*start));
+        if line < first || line >= last {
+            continue;
+        }
+        let width = (end.saturating_sub(*start)).min(200) as f32 * advance;
+        let x = canvas.gutter + column as f32 * advance;
+        let y = canvas.screen_top + line as f32 * canvas.row_h - canvas.offset;
+        let colour =
+            if index == settings.current_match { theme::accent_soft() } else { theme::hover() };
+        painter.rect_filled(
+            Rect::from_min_size(pos2(x, y), vec2(width.max(advance), canvas.row_h)),
+            2.0,
+            colour,
+        );
     }
 }
