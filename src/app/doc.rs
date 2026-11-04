@@ -13,7 +13,7 @@ use super::text_source::{Roped, TextSource, Whole, should_use};
 
 /// One reversible edit, enough to undo and redo by replaying the same record both ways.
 #[derive(Clone, Debug)]
-enum Edit {
+pub(crate) enum Edit {
     Insert { at: usize, text: String },
     Remove { at: usize, text: String },
 }
@@ -22,17 +22,19 @@ enum Edit {
 #[derive(Default)]
 pub(crate) struct Doc {
     /// `None` only before the first load; a document always has a source.
-    source: Option<Box<dyn TextSource>>,
+    pub(crate) source: Option<Box<dyn TextSource>>,
     /// Caret position, in characters.
-    caret: usize,
+    pub(crate) caret: usize,
     /// The other end of the selection; `None` when nothing is selected.
-    anchor: Option<usize>,
-    /// The IME composition string, drawn at the caret until it is committed.
-    preedit: String,
+    pub(crate) anchor: Option<usize>,
+    /// The character range the IME is composing in. A composition is text in the
+    /// document, not a string drawn beside it: the IME owns that range and every
+    /// event replaces it.
+    pub(crate) composition: Option<(usize, usize)>,
     /// Set by a commit this frame; the platform's duplicate text event is then ignored.
-    ime_commit: bool,
-    undo: Vec<Edit>,
-    redo: Vec<Edit>,
+    pub(crate) ime_commit: bool,
+    pub(crate) undo: Vec<Edit>,
+    pub(crate) redo: Vec<Edit>,
 }
 
 impl Doc {
@@ -76,40 +78,6 @@ impl Doc {
     pub(crate) fn selected_text(&self) -> Option<String> {
         let (from, to) = self.selection()?;
         Some(self.slice(from, to))
-    }
-
-    /// The IME composition string, if one is in progress.
-    pub(crate) fn preedit(&self) -> &str {
-        &self.preedit
-    }
-
-    /// Set the composition string; empty text ends the composition.
-    pub(crate) fn set_preedit(&mut self, text: String) {
-        self.preedit = text;
-    }
-
-    /// Whether this frame's text came from the IME rather than from the keyboard.
-    ///
-    /// The platform delivers one composition twice: `Ime(Commit)` carries the characters,
-    /// and the same characters also arrive as a plain text event. Applying both is what
-    /// produced "测试测试", so a frame with an IME commit (or an open composition) owns
-    /// its text and the plain text event is ignored. This is a fact about *where* the
-    /// text came from, not about its content, so no timing window or string comparison
-    /// is involved.
-    pub(crate) fn ime_owns_text(&self) -> bool {
-        self.ime_commit || !self.preedit.is_empty()
-    }
-
-    /// Called once per frame, after the input handlers have read it.
-    pub(crate) fn end_input_frame(&mut self) {
-        self.ime_commit = false;
-    }
-
-    /// Commit a composition: insert it and clear the pre-edit.
-    pub(crate) fn commit(&mut self, text: &str) {
-        self.preedit.clear();
-        self.ime_commit = true;
-        self.insert(text);
     }
 
     /// Insert text at the caret, replacing the selection.

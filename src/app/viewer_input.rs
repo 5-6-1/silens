@@ -75,11 +75,14 @@ pub(crate) fn ime(ui: &egui::Ui, doc: &mut Doc, caret_rect: Rect) -> bool {
     for event in ui.input(|input| input.events.clone()) {
         if let egui::Event::Ime(ime) = event {
             match ime {
-                egui::ImeEvent::Preedit { text, .. } => doc.set_preedit(text),
+                // The composition is text in the document, owned by the IME: every event
+                // *replaces* that range, so a repeated event cannot double anything.
+                egui::ImeEvent::Preedit { text, .. } => {
+                    doc.ime_preedit(&text);
+                    changed = true;
+                }
                 egui::ImeEvent::Commit(text) => {
-                    // The model marks this frame as IME-owned, so the platform's duplicate
-                    // text event is ignored (see `Doc::ime_owns_text`).
-                    doc.commit(&text);
+                    doc.ime_commit(&text);
                     changed = true;
                 }
                 _ => {}

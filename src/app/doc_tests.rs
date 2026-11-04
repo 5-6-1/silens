@@ -98,38 +98,51 @@ fn caret_moves_clamp_to_the_buffer() {
 }
 
 #[test]
-fn a_composition_is_shown_but_not_part_of_the_text() {
-    let mut doc = doc("ab");
-    doc.move_caret(1, false);
-    doc.set_preedit("zhong".to_owned());
-    assert_eq!(doc.preedit(), "zhong");
-    assert_eq!(&*doc.text(), "ab", "the pre-edit must not touch the buffer");
-    doc.commit("中");
-    assert_eq!(doc.preedit(), "");
-    assert_eq!(&*doc.text(), "a中b", "committed once, at the caret");
-    assert_eq!(doc.caret(), 2);
+fn a_composition_is_text_in_the_document() {
+    let mut doc = Doc::new(String::new());
+    doc.ime_preedit("zhong");
+    assert_eq!(&*doc.text(), "zhong", "the composition is in the buffer, not beside it");
+    assert_eq!(doc.composition(), Some((0, 5)));
+    assert!(doc.ime_owns_text());
 }
 
 #[test]
-fn a_committed_composition_is_one_undo_step() {
-    let mut doc = doc("");
-    doc.set_preedit("nihao".to_owned());
-    doc.commit("你好");
-    assert_eq!(&*doc.text(), "你好");
-    assert!(doc.undo());
-    assert_eq!(&*doc.text(), "");
+fn a_repeated_pre_edit_replaces_the_composition() {
+    let mut doc = Doc::new(String::new());
+    doc.ime_preedit("z");
+    doc.ime_preedit("zh");
+    doc.ime_preedit("zhong");
+    assert_eq!(&*doc.text(), "zhong", "refining a composition never appends");
+}
+
+#[test]
+fn a_commit_keeps_the_text_once() {
+    let mut doc = Doc::new(String::new());
+    doc.ime_preedit("zhong");
+    doc.ime_commit("中");
+    assert_eq!(&*doc.text(), "中");
+    assert_eq!(doc.composition(), None);
+    assert_eq!(doc.caret(), 1);
+}
+
+#[test]
+fn a_cancelled_composition_leaves_nothing_behind() {
+    let mut doc = Doc::new(String::new());
+    doc.ime_preedit("zhong");
+    doc.ime_cancel();
+    assert_eq!(&*doc.text(), "", "cancelling removes the composition text");
+    assert_eq!(doc.composition(), None);
 }
 
 #[test]
 fn an_ime_frame_owns_its_text() {
     let mut doc = Doc::new(String::new());
     assert!(!doc.ime_owns_text(), "ordinary typing is not IME text");
-    // A composition in progress owns the text until it is committed.
-    doc.set_preedit("ce".to_owned());
+    doc.ime_preedit("ce");
     assert!(doc.ime_owns_text());
-    doc.commit("测试");
-    assert_eq!(&*doc.text(), "测试", "the commit inserted exactly once");
-    assert!(doc.ime_owns_text(), "the commit's duplicate text event is still dropped");
+    doc.ime_commit("测试");
+    assert_eq!(&*doc.text(), "测试");
+    assert!(doc.ime_owns_text(), "the commit's duplicate text event is dropped");
     doc.end_input_frame();
     assert!(!doc.ime_owns_text(), "the next frame accepts plain typing again");
 }

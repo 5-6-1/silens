@@ -100,7 +100,7 @@ pub(crate) fn view(
     // an IME that is dismissed without a commit would otherwise leave its text drawn
     // on screen forever (the "8888" row that never went away).
     if elsewhere || ui.input(|input| input.key_pressed(egui::Key::Escape)) {
-        doc.set_preedit(String::new());
+        doc.ime_cancel();
     }
     if settings.editable && !elsewhere {
         changed |= super::viewer_input::keyboard(
@@ -155,14 +155,6 @@ pub(crate) fn view(
             }
             changed |= super::viewer_input::clipboard(ui, doc);
         }
-        // A committed composition belongs to the document even if a field took the
-        // keyboard between frames: dropping it left the composition stuck on screen.
-        let (caret_line, caret_column) = doc.line_col(doc.caret());
-        let before: String = doc.line_text(caret_line).chars().take(caret_column).collect();
-        let caret_x = gutter + super::viewer_metrics::width(ui, &before, &font);
-        let caret_rect =
-            Rect::from_min_size(pos2(caret_x, top_of(caret_line, offset)), vec2(1.5, row_h));
-        changed |= super::viewer_input::ime(ui, doc, caret_rect);
     }
     // The provenance flag is per frame: the handlers above have all read it by now.
     doc.end_input_frame();
@@ -237,27 +229,6 @@ pub(crate) fn view(
         super::viewer_cues::bracket_box(&painter, doc, &canvas, first, last);
     }
 
-    // IME composition, shown at the caret until it is committed.
-    if settings.editable && !doc.preedit().is_empty() {
-        let (line, column) = doc.line_col(doc.caret());
-        let x = gutter + column as f32 * settings.font_size * 0.6;
-        let y = top_of(line, offset);
-        let mut job = egui::text::LayoutJob::default();
-        job.append(
-            doc.preedit(),
-            0.0,
-            egui::TextFormat {
-                font_id: font.clone(),
-                color: settings.palette.text2,
-                line_height: Some(row_h),
-                underline: egui::Stroke::new(1.0, settings.palette.accent),
-                ..Default::default()
-            },
-        );
-        let galley = painter.layout_job(job);
-        painter.galley(pos2(x, y), galley, settings.palette.text2);
-    }
-
     if settings.editable {
         let (line, column) = doc.line_col(doc.caret());
         let prefix: String = doc.line_text(line).chars().take(column).collect();
@@ -267,6 +238,23 @@ pub(crate) fn view(
             0.0,
             settings.palette.text,
         );
+    }
+
+    // The IME composition is text like any other; the underline is the only cue it needs,
+    // and it is positioned by the same measurement as the caret.
+    if let Some((from, to)) = doc.composition() {
+        let (line, column) = doc.line_col(from);
+        if line >= first && line < last {
+            let before: String = doc.line_text(line).chars().take(column).collect();
+            let composed: String = doc.slice(from, to);
+            let x = gutter + super::viewer_metrics::width(ui, &before, &font);
+            let width = super::viewer_metrics::width(ui, &composed, &font);
+            let y = top_of(line, offset) + row_h - 1.5;
+            painter.line_segment(
+                [pos2(x, y), pos2(x + width, y)],
+                egui::Stroke::new(1.0, settings.palette.accent),
+            );
+        }
     }
 
     let visible = last.saturating_sub(first);

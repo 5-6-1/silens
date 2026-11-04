@@ -4,6 +4,7 @@
 pub(crate) mod actions;
 pub(crate) mod bench;
 pub(crate) mod doc;
+pub(crate) mod doc_ime;
 pub(crate) mod doc_lines;
 pub(crate) mod documents;
 pub(crate) mod editor;
