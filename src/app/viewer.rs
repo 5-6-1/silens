@@ -59,9 +59,10 @@ pub(crate) fn view(
     }
 
     let mut changed = false;
-    // Some other widget (the find box, a rename field) may own the keyboard.
-    let focus_id = egui::Id::unique(("view-click", id));
-    let elsewhere = ui.ctx().memory(|memory| memory.focused().is_some_and(|f| f != focus_id));
+    // A text field elsewhere (the find box, a rename field) owns the keyboard while it
+    // has focus. `wants_keyboard_input` is exactly that: buttons do not count, which
+    // an id comparison got wrong.
+    let elsewhere = ui.ctx().egui_wants_keyboard_input();
     if settings.editable && !elsewhere {
         changed |= super::viewer_input::keyboard(ui, doc, row_h, egui::Rect::NOTHING);
     }
