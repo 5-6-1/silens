@@ -67,6 +67,29 @@ impl App {
     /// keeps whatever it had until the reader saves.
     pub(crate) fn toggle_line_endings(&mut self) {
         let to_crlf = !self.active_uses_crlf();
+        // A roped document owns the whole file: convert that, not the loaded window.
+        let index = self.active;
+        if let Some(model) = self.state.get_mut(index).and_then(|state| state.editor.as_mut()) {
+            let text = model.text().into_owned();
+            let converted = convert_line_endings(&text, to_crlf);
+            if converted != text {
+                model.replace_range(0, text.chars().count(), &converted);
+                if let Some(state) = self.state.get_mut(index) {
+                    state.dirty = true;
+                }
+            }
+            if let Some(doc) = self.tabs.get_mut(index)
+                && let Data::Text(data) = doc.data_mut()
+            {
+                data.crlf = to_crlf;
+            }
+            self.hint = Some(if to_crlf {
+                "换行符：CRLF（保存后生效）".to_owned()
+            } else {
+                "换行符：LF（保存后生效）".to_owned()
+            });
+            return;
+        }
         let Some(doc) = self.tabs.get_mut(self.active) else {
             return;
         };

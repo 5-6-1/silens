@@ -186,7 +186,14 @@ impl App {
             self.save_as();
             return;
         }
-        if self.splice_save() {
+        // Only a window-sized document is saved by splicing: a roped one holds the
+        // whole file, so its text is written as it stands.
+        let roped = self.state.get(self.active).is_some_and(|state| state.editor.is_some())
+            && self
+                .tabs
+                .get(self.active)
+                .is_some_and(|doc| matches!(doc.data(), Data::Text(text) if !text.eof));
+        if !roped && self.splice_save() {
             return;
         }
         if self.state.get(self.active).is_some_and(|state| state.untitled) {

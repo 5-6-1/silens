@@ -176,7 +176,26 @@ impl App {
         let replacement = self.find.replace.clone();
         let query = self.find.query.clone();
         let case = self.find.case;
-        let Some(doc) = self.tabs.get_mut(self.active) else {
+        let index = self.active;
+        // The model may hold the whole file; replacing the window would lose it.
+        if let Some(model) = self.state.get_mut(index).and_then(|state| state.editor.as_mut()) {
+            let hits = model.find(&query, case);
+            if hits.is_empty() {
+                return;
+            }
+            let count = hits.len();
+            // Back to front, so earlier offsets stay valid.
+            for (start, end) in hits.iter().rev() {
+                let (from, to) = (model.char_of_byte(*start), model.char_of_byte(*end));
+                model.replace_range(from, to, &replacement);
+            }
+            if let Some(state) = self.state.get_mut(index) {
+                state.dirty = true;
+            }
+            self.hint = Some(format!("已替换 {count} 处"));
+            return;
+        }
+        let Some(doc) = self.tabs.get_mut(index) else {
             return;
         };
         let Data::Text(text) = doc.data_mut() else {
