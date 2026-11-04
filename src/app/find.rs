@@ -86,6 +86,11 @@ impl App {
         if self.find.query.is_empty() {
             return Vec::new();
         }
+        // The viewer may hold the whole file (roped); search that, not just the
+        // loaded window.
+        if let Some(doc) = self.state.get(self.active).and_then(|state| state.editor.as_ref()) {
+            return doc.find(&self.find.query, self.find.case);
+        }
         CONFIGURES[self.resolved_config()].search(&text.text, &self.find.query, self.find.case)
     }
 
@@ -102,6 +107,9 @@ impl App {
             (self.find.current + len - 1) % len
         };
         let (start, _) = matches[self.find.current];
+        if std::env::var_os("JUST_OPEN_TIMING").is_some() {
+            eprintln!("[find] hits={len} at={start}");
+        }
         self.reveal_byte(start);
     }
 
@@ -110,23 +118,22 @@ impl App {
         let query = self.find.query.clone();
         let case = self.find.case;
         let current = self.find.current;
-        let Some(doc) = self.tabs.get_mut(self.active) else {
+        let index = self.active;
+        // A roped document owns the text; replacing the loaded window would lose the
+        // change the moment the view is rebuilt.
+        if let Some(doc) = self.state.get_mut(index).and_then(|state| state.editor.as_mut()) {
+            let Some((start, end)) = doc.find(&query, case).get(current).copied() else {
+                return;
+            };
+            let (from, to) = (doc.char_of_byte(start), doc.char_of_byte(end));
+            doc.replace_range(from, to, &replacement);
+            let left = doc.find(&query, case).len();
+            if let Some(state) = self.state.get_mut(index) {
+                state.dirty = true;
+            }
+            self.hint = Some(format!("已替换 1 处 · 剩余 {left}"));
             return;
-        };
-        let Data::Text(text) = doc.data_mut() else {
-            return;
-        };
-        let Some((start, end)) = find_matches(&text.text, &query, case).get(current).copied()
-        else {
-            return;
-        };
-        text.text.replace_range(start..end, &replacement);
-        text.rebuild_lines();
-        let left = find_matches(&text.text, &query, case).len();
-        if let Some(state) = self.state.get_mut(self.active) {
-            state.dirty = true;
         }
-        self.hint = Some(format!("已替换 1 处 · 剩余 {left}"));
     }
 
     pub(crate) fn replace_all(&mut self) {
@@ -181,6 +188,17 @@ impl App {
     /// through `TextEditState` does not survive the widget's own bookkeeping,
     /// whereas the scroll offset is plain state we own.
     pub(crate) fn reveal_byte(&mut self, start: usize) {
+        // A roped document knows the whole file, so the caret can simply move there
+        // and the viewer's keep-visible rule brings it on screen.
+        let index = self.active;
+        if let Some(doc) = self.state.get_mut(index).and_then(|state| state.editor.as_mut()) {
+            let caret = doc.char_of_byte(start);
+            doc.move_caret(caret, false);
+            if let Some(state) = self.state.get_mut(index) {
+                state.edit_pending = true;
+            }
+            return;
+        }
         self.ensure_byte_in_window(start as u64);
         let (line, line_height) = {
             let Some(doc) = self.tabs.get(self.active) else {

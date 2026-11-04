@@ -197,6 +197,28 @@ impl Doc {
         self.source.as_ref().map_or(1, |source| source.line_count())
     }
 
+    /// Replace characters `from..to` with `text`, as one undoable edit.
+    pub(crate) fn replace_range(&mut self, from: usize, to: usize, text: &str) {
+        self.move_caret(from, false);
+        self.move_caret(to, true);
+        if text.is_empty() {
+            self.backspace();
+        } else {
+            self.insert(text);
+        }
+        self.move_caret(from + text.chars().count(), false);
+    }
+
+    /// Byte ranges of every match in the whole document.
+    pub(crate) fn find(&self, needle: &str, case: bool) -> Vec<(usize, usize)> {
+        self.source.as_ref().map_or_else(Vec::new, |source| source.find(needle, case))
+    }
+
+    /// Character index of a byte offset, for moving the caret to a match.
+    pub(crate) fn char_of_byte(&self, byte: usize) -> usize {
+        self.source.as_ref().map_or(0, |source| source.char_of_byte(byte))
+    }
+
     /// At most `max_chars` characters of a line: what the viewport can show.
     pub(crate) fn line_prefix(&self, index: usize, max_chars: usize) -> String {
         self.source.as_ref().map_or(String::new(), |source| source.line_prefix(index, max_chars))

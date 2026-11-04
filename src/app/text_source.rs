@@ -46,6 +46,12 @@ pub(crate) trait TextSource {
     /// Remove characters `from..to` and return what was removed.
     fn remove_range(&mut self, from: usize, to: usize) -> String;
 
+    /// Byte ranges of every occurrence of `needle`, in order.
+    fn find(&self, needle: &str, case: bool) -> Vec<(usize, usize)>;
+
+    /// Character index of a byte offset.
+    fn char_of_byte(&self, byte: usize) -> usize;
+
     /// The whole buffer: borrowed when it is a string, copied when it is a rope.
     fn text(&self) -> std::borrow::Cow<'_, str>;
 
@@ -82,12 +88,28 @@ impl Whole {
 }
 
 impl Roped {
+    /// A rope over text already in memory: used by the tests, and by any future "paste a
+    /// large buffer" path.
+    #[cfg(test)]
+    pub(crate) fn load_from_str(text: &str) -> Self {
+        Self { rope: ropey::Rope::from_str(text) }
+    }
+
     pub(crate) fn load(path: &Path) -> io::Result<Self> {
         Ok(Self { rope: Rope::from_str(&std::fs::read_to_string(path)?) })
     }
 }
 
 impl TextSource for Whole {
+    fn find(&self, needle: &str, case: bool) -> Vec<(usize, usize)> {
+        super::doc_lines::find_all(&self.text, needle, case)
+    }
+
+    fn char_of_byte(&self, byte: usize) -> usize {
+        let byte = byte.min(self.text.len());
+        self.text[..byte].chars().count()
+    }
+
     fn char_count(&self) -> usize {
         self.text.chars().count()
     }
@@ -155,6 +177,37 @@ impl TextSource for Whole {
 }
 
 impl TextSource for Roped {
+    fn find(&self, needle: &str, case: bool) -> Vec<(usize, usize)> {
+        if needle.is_empty() {
+            return Vec::new();
+        }
+        let fold = |text: &str| if case { text.to_owned() } else { text.to_lowercase() };
+        let needle = fold(needle);
+        let overlap = needle.len().saturating_sub(1);
+        let mut hits = Vec::new();
+        let mut base = 0usize;
+        let mut carry = String::new();
+        for chunk in self.rope.chunks() {
+            let window = format!("{carry}{chunk}");
+            let window_base = base - carry.len();
+            for (start, _) in super::doc_lines::find_iter(&fold(&window), &needle) {
+                // Skip hits already reported from the previous chunk.
+                if window_base + start + needle.len() <= base {
+                    continue;
+                }
+                hits.push((window_base + start, window_base + start + needle.len()));
+            }
+            base += chunk.len();
+            let keep = window.len().saturating_sub(overlap);
+            carry = window[keep..].to_owned();
+        }
+        hits
+    }
+
+    fn char_of_byte(&self, byte: usize) -> usize {
+        self.rope.byte_to_char(byte.min(self.rope.len_bytes()))
+    }
+
     fn line_prefix(&self, index: usize, max_chars: usize) -> String {
         if index >= self.rope.len_lines() {
             return String::new();
@@ -269,5 +322,29 @@ mod tests {
             assert_eq!(source.line(3), "第四行");
             assert_eq!(source.line(4), "last");
         }
+    }
+
+    #[test]
+    fn both_backends_find_the_same_matches() {
+        // Build text long enough to span several rope chunks.
+        let mut text = String::new();
+        for index in 0..20_000 {
+            text.push_str(&format!("line {index} needle here\n"));
+        }
+        let whole = Whole::new(text.clone());
+        let roped = Roped::load_from_str(&text);
+        let a = whole.find("needle", true);
+        let b = roped.find("needle", true);
+        assert_eq!(a.len(), 20_000);
+        assert_eq!(a, b, "the rope must find the same byte ranges");
+    }
+
+    #[test]
+    fn a_byte_offset_maps_back_to_the_same_character() {
+        let text = "第一行\n第二行\n第三行".to_owned();
+        let whole = Whole::new(text.clone());
+        let roped = Roped::load_from_str(&text);
+        let byte = text.find('三').expect("found");
+        assert_eq!(whole.char_of_byte(byte), roped.char_of_byte(byte));
     }
 }

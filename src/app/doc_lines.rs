@@ -8,6 +8,14 @@ pub(crate) fn line_col(text: &str, index: usize) -> (usize, usize) {
     for (count, character) in text.chars().enumerate() {
         if count >= index {
             break;
+
+            #[test]
+            fn find_all_respects_case_and_finds_every_hit() {
+                let text = "Alpha alpha ALPHA";
+                assert_eq!(find_all(text, "alpha", true).len(), 1);
+                assert_eq!(find_all(text, "alpha", false).len(), 3);
+                assert_eq!(find_all(text, "", false).len(), 0);
+            }
         }
         if character == '\n' {
             line += 1;
@@ -121,4 +129,29 @@ mod tests {
         text.push_str("    \nindented");
         assert!(index_of(&text, 1, 4) <= text.chars().count());
     }
+}
+
+/// Byte ranges of every occurrence of `needle`, honouring the case flag.
+pub(crate) fn find_all(text: &str, needle: &str, case: bool) -> Vec<(usize, usize)> {
+    if needle.is_empty() {
+        return Vec::new();
+    }
+    let haystack = if case { text.to_owned() } else { text.to_lowercase() };
+    let needle = if case { needle.to_owned() } else { needle.to_lowercase() };
+    find_iter(&haystack, &needle)
+}
+
+/// Byte ranges of `needle` in a haystack that is already normalised.
+pub(crate) fn find_iter(haystack: &str, needle: &str) -> Vec<(usize, usize)> {
+    let mut hits = Vec::new();
+    if needle.is_empty() {
+        return hits;
+    }
+    let mut from = 0;
+    while let Some(offset) = haystack[from..].find(needle) {
+        let start = from + offset;
+        hits.push((start, start + needle.len()));
+        from = start + 1;
+    }
+    hits
 }
