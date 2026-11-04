@@ -307,4 +307,16 @@ mod tests {
         assert_eq!(scroll_rows(&canvas(), 80.0), Some(-1));
         assert_eq!(scroll_rows(&canvas(), 0.0), Some(-5));
     }
+
+    #[test]
+    fn a_committed_composition_is_consumed_once() {
+        note_commit("测试");
+        assert!(take_commit("测试"), "the duplicate text event is dropped");
+        assert!(!take_commit("测试"), "and only once");
+    }
+
+    #[test]
+    fn ordinary_typing_is_never_swallowed() {
+        assert!(!take_commit("abc"));
+    }
 }
