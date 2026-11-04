@@ -47,7 +47,7 @@ pub(crate) fn pointer(ui: &egui::Ui, doc: &mut Doc, canvas: &Canvas, id: usize) 
     let shift = ui.input(|input| input.modifiers.shift);
     if response.double_clicked() {
         let index = canvas.index_at(doc, pointer.y, pointer.x);
-        if let Some((from, to)) = super::doc_lines::word_at(doc.text(), index) {
+        if let Some((from, to)) = super::doc_lines::word_at(&doc.text(), index) {
             doc.move_caret(from, false);
             doc.move_caret(to, true);
         }

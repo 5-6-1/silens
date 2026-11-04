@@ -9,16 +9,42 @@ use std::path::Path;
 
 use ropey::Rope;
 
+/// Files above this size are held in a rope; smaller ones whole.
+pub(crate) const ROPE_THRESHOLD: usize = 256 * 1024;
+
+/// Whether a file of this size should be roped.
+pub(crate) fn should_use(size: u64) -> bool {
+    size as usize > ROPE_THRESHOLD
+}
+
 /// A document's text, addressed by line.
 pub(crate) trait TextSource {
-    /// The whole buffer in bytes.
-    fn len_bytes(&self) -> usize;
-
     /// How many lines the document has; a trailing newline ends a line.
     fn line_count(&self) -> usize;
 
     /// Line `index` without its line break.
     fn line(&self, index: usize) -> String;
+
+    /// How many characters the buffer holds.
+    fn char_count(&self) -> usize;
+
+    /// Line and column of a character index, both zero based.
+    fn line_col(&self, index: usize) -> (usize, usize);
+
+    /// Character index of a line start plus a column, clamped to the line.
+    fn index_of(&self, line: usize, column: usize) -> usize;
+
+    /// Insert text at a character index.
+    fn insert_at(&mut self, index: usize, text: &str);
+
+    /// Remove characters `from..to` and return what was removed.
+    fn remove_range(&mut self, from: usize, to: usize) -> String;
+
+    /// The whole buffer: borrowed when it is a string, copied when it is a rope.
+    fn text(&self) -> std::borrow::Cow<'_, str>;
+
+    /// Byte offset of a character index, for slicing.
+    fn byte_of_char(&self, index: usize) -> usize;
 }
 
 /// A file small enough to hold whole.
@@ -33,6 +59,11 @@ pub(crate) struct Roped {
 }
 
 impl Whole {
+    /// Byte offset of a character index, clamped to the buffer.
+    fn byte_of(&self, index: usize) -> usize {
+        self.text.char_indices().nth(index).map_or(self.text.len(), |(offset, _)| offset)
+    }
+
     pub(crate) fn new(text: String) -> Self {
         let starts = line_starts(&text);
         Self { text, starts }
@@ -51,8 +82,39 @@ impl Roped {
 }
 
 impl TextSource for Whole {
-    fn len_bytes(&self) -> usize {
-        self.text.len()
+    fn char_count(&self) -> usize {
+        self.text.chars().count()
+    }
+
+    fn line_col(&self, index: usize) -> (usize, usize) {
+        super::doc_lines::line_col(&self.text, index)
+    }
+
+    fn index_of(&self, line: usize, column: usize) -> usize {
+        super::doc_lines::index_of(&self.text, line, column)
+    }
+
+    fn insert_at(&mut self, index: usize, text: &str) {
+        let byte = self.byte_of(index);
+        self.text.insert_str(byte, text);
+        self.starts = line_starts(&self.text);
+    }
+
+    fn remove_range(&mut self, from: usize, to: usize) -> String {
+        let start = self.byte_of(from);
+        let end = self.byte_of(to);
+        let removed = self.text[start..end].to_owned();
+        self.text.replace_range(start..end, "");
+        self.starts = line_starts(&self.text);
+        removed
+    }
+
+    fn text(&self) -> std::borrow::Cow<'_, str> {
+        std::borrow::Cow::Borrowed(&self.text)
+    }
+
+    fn byte_of_char(&self, index: usize) -> usize {
+        self.byte_of(index)
     }
 
     fn line_count(&self) -> usize {
@@ -69,8 +131,45 @@ impl TextSource for Whole {
 }
 
 impl TextSource for Roped {
-    fn len_bytes(&self) -> usize {
-        self.rope.len_bytes()
+    fn char_count(&self) -> usize {
+        self.rope.len_chars()
+    }
+
+    fn line_col(&self, index: usize) -> (usize, usize) {
+        let index = index.min(self.rope.len_chars());
+        let line = self.rope.char_to_line(index);
+        (line, index - self.rope.line_to_char(line))
+    }
+
+    fn index_of(&self, line: usize, column: usize) -> usize {
+        let line = line.min(self.rope.len_lines().saturating_sub(1));
+        let start = self.rope.line_to_char(line);
+        let len = self.rope.line(line).len_chars().saturating_sub(1);
+        start + column.min(len)
+    }
+
+    fn insert_at(&mut self, index: usize, text: &str) {
+        let index = index.min(self.rope.len_chars());
+        self.rope.insert(index, text);
+    }
+
+    fn remove_range(&mut self, from: usize, to: usize) -> String {
+        let from = from.min(self.rope.len_chars());
+        let to = to.min(self.rope.len_chars());
+        if to <= from {
+            return String::new();
+        }
+        let removed = self.rope.slice(from..to).to_string();
+        self.rope.remove(from..to);
+        removed
+    }
+
+    fn text(&self) -> std::borrow::Cow<'_, str> {
+        std::borrow::Cow::Owned(self.rope.to_string())
+    }
+
+    fn byte_of_char(&self, index: usize) -> usize {
+        self.rope.char_to_byte(index.min(self.rope.len_chars()))
     }
 
     fn line_count(&self) -> usize {
@@ -121,7 +220,6 @@ mod tests {
     #[test]
     fn both_backends_agree_line_by_line() {
         for source in sources() {
-            assert_eq!(source.len_bytes(), "first\r\nsecond\n\n第四行\nlast".len());
             assert_eq!(source.line_count(), 5);
             assert_eq!(source.line(0), "first");
             assert_eq!(source.line(1), "second");

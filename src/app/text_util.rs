@@ -3,19 +3,6 @@
 
 use crate::{Data, Document};
 
-/// Largest character boundary at or below `index`. Stale byte indices must never
-/// reach a `&text[a..b]` slice, or the process aborts on a multi-byte character.
-pub(crate) fn floor_char_boundary(text: &str, index: usize) -> usize {
-    if index >= text.len() {
-        return text.len();
-    }
-    let mut snapped = index;
-    while snapped > 0 && !text.is_char_boundary(snapped) {
-        snapped -= 1;
-    }
-    snapped
-}
-
 /// How many digits the gutter must hold, from the file size alone. Both the editor
 /// and the rope viewer use this, so the text starts at the same x in both modes.
 ///

@@ -1,27 +1,6 @@
 //! Line geometry over a plain string: line count, a line's text, and the mapping
 //! between a character index and a (line, column) pair.
 
-/// How many lines the buffer has; a trailing newline ends a line.
-pub(crate) fn line_count(text: &str) -> usize {
-    text.bytes().filter(|byte| *byte == b'\n').count() + 1
-}
-
-/// Line `index` without its break, for drawing.
-pub(crate) fn line_text(text: &str, index: usize) -> &str {
-    let mut line = 0;
-    let mut start = 0;
-    for (offset, character) in text.char_indices() {
-        if character == '\n' {
-            if line == index {
-                return text[start..offset].trim_end_matches('\r');
-            }
-            line += 1;
-            start = offset + 1;
-        }
-    }
-    if line == index { &text[start..] } else { "" }
-}
-
 /// Line and column of a character index, both zero based.
 pub(crate) fn line_col(text: &str, index: usize) -> (usize, usize) {
     let mut line = 0;

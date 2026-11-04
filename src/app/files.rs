@@ -258,7 +258,13 @@ impl App {
         let Source::Direct(path) = doc.source() else {
             return None;
         };
-        Some((path.clone(), text.text.clone()))
+        // The viewer may hold more than the loaded window (a roped file), so its
+        // model wins when it exists.
+        let body = match self.state.get(self.active).and_then(|state| state.editor.as_ref()) {
+            Some(doc) => doc.text().into_owned(),
+            None => text.text.clone(),
+        };
+        Some((path.clone(), body))
     }
 }
 

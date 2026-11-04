@@ -6,7 +6,7 @@
 use egui::{Painter, Rect, Stroke, StrokeKind, pos2, vec2};
 
 use super::doc::Doc;
-use super::text_util::{bracket_pair, floor_char_boundary};
+use super::text_util::bracket_pair;
 use super::viewer_input::Canvas;
 use crate::theme;
 
@@ -48,21 +48,20 @@ pub(crate) fn indent_guides(
 pub(crate) fn bracket_box(
     painter: &Painter, doc: &Doc, canvas: &Canvas, first: usize, last: usize,
 ) {
-    let text = doc.text();
-    let caret_byte = doc.byte_of(doc.caret());
-    let caret_byte = floor_char_boundary(text, caret_byte);
-    let Some(matched) = bracket_pair(text, caret_byte) else {
+    let (caret_line, caret_column) = doc.line_col(doc.caret());
+    let line = doc.line_text(caret_line);
+    let caret_byte = line.char_indices().nth(caret_column).map_or(line.len(), |(offset, _)| offset);
+    let Some(matched) = bracket_pair(&line, caret_byte) else {
         return;
     };
     let advance = canvas.font_size * 0.6;
     for position in [matched.0, matched.1] {
-        let index = doc.char_of_byte(position);
-        let (line, column) = doc.line_col(index);
-        if line < first || line >= last {
+        let column = line[..position].chars().count();
+        if caret_line < first || caret_line >= last {
             continue;
         }
         let x = canvas.gutter + column as f32 * advance;
-        let y = canvas.screen_top + line as f32 * canvas.row_h - canvas.offset;
+        let y = canvas.screen_top + caret_line as f32 * canvas.row_h - canvas.offset;
         painter.rect_stroke(
             Rect::from_min_size(pos2(x - 1.0, y), vec2(advance + 2.0, canvas.row_h)),
             2.0,

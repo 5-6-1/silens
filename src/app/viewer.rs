@@ -6,7 +6,7 @@
 
 use egui::{Align2, FontId, Rect, pos2, vec2};
 
-use just_open::types::document::Data;
+use just_open::types::document::{Data, Source};
 
 use super::doc::Doc;
 use super::text_util::{gutter_width, row_height, visible_rows};
@@ -144,11 +144,11 @@ pub(crate) fn view(
         let mut job = match settings.highlight.as_deref() {
             // Per visible row only: colour costs one pass over the rows on screen,
             // never over the whole buffer.
-            Some(suffix) => crate::highlight::highlighter().job(text, Some(suffix), font.clone()),
+            Some(suffix) => crate::highlight::highlighter().job(&text, Some(suffix), font.clone()),
             None => {
                 let mut plain = egui::text::LayoutJob::default();
                 plain.append(
-                    text,
+                    &text,
                     0.0,
                     egui::TextFormat {
                         font_id: font.clone(),
@@ -216,6 +216,10 @@ impl crate::App {
         let Some(doc) = self.tabs.get_mut(index) else {
             return;
         };
+        let path = match doc.source() {
+            Source::Direct(path) => Some(path.clone()),
+            _ => None,
+        };
         let Data::Text(text) = doc.data_mut() else {
             return;
         };
@@ -223,7 +227,18 @@ impl crate::App {
             return;
         };
         // The document is built once per tab; a reload clears it (see `reload_tab`).
-        let doc_state = state.editor.get_or_insert_with(|| Doc::new(text.text.clone()));
+        // When the loaded window is not the whole file, the model reads the file so
+        // the reader can browse and edit all of it, not just 64 KB.
+        let whole_loaded = text.eof;
+        let doc_state = state.editor.get_or_insert_with(|| {
+            if !whole_loaded
+                && let Some(path) = path.as_deref()
+                && let Ok(loaded) = Doc::load(path)
+            {
+                return loaded;
+            }
+            Doc::new(text.text.clone())
+        });
         state.edit_pending = false;
         let settings = ViewSettings {
             font_size,
@@ -234,9 +249,13 @@ impl crate::App {
         };
         let outcome = view(ui, doc_state, index, &settings);
         if outcome.changed {
-            let differs = text.text != doc_state.text();
-            text.text = doc_state.text().to_owned();
-            text.rebuild_lines();
+            let differs = text.text != *doc_state.text();
+            if whole_loaded {
+                // A small file: keep the document's window in step so the status bar,
+                // the save path, and the session behave as before.
+                text.text = doc_state.text().into_owned();
+                text.rebuild_lines();
+            }
             if differs {
                 state.dirty = true;
             }
