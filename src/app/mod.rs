@@ -29,6 +29,8 @@ pub(crate) mod text_util;
 pub(crate) mod viewer;
 pub(crate) mod viewer_cues;
 pub(crate) mod viewer_input;
+pub(crate) mod viewer_metrics;
+pub(crate) mod viewer_scroll;
 pub(crate) mod window;
 
 pub(crate) use quick::QuickOpen;

@@ -47,7 +47,12 @@ pub(crate) fn view(
     // the menu bar, which read as cramped.
     const TOP_PAD: f32 = 6.0;
     ui.add_space(TOP_PAD);
-    let clip = ui.clip_rect();
+    let full = ui.clip_rect();
+    // The bar owns the right edge; text and metrics stay clear of it.
+    let clip = egui::Rect::from_min_max(
+        full.min,
+        pos2(full.right() - super::viewer_scroll::TRACK - 2.0, full.bottom()),
+    );
     let viewport_h = clip.height();
     let max_offset = (lines as f32 * row_h - viewport_h).max(0.0);
     let mut offset = settings.offset.clamp(0.0, max_offset);
@@ -99,7 +104,7 @@ pub(crate) fn view(
         let (caret_line, caret_column) = doc.line_col(doc.caret());
         let before = &doc.line_text(caret_line);
         let before: String = before.chars().take(caret_column).collect();
-        let caret_x = gutter + super::text_util::display_width(&before) * settings.font_size * 0.6;
+        let caret_x = gutter + super::viewer_metrics::width(ui, &before, &font);
         let caret_rect = Rect::from_min_size(pos2(caret_x, top_of(caret_line)), vec2(1.5, row_h));
         changed |= super::viewer_input::ime(ui, doc, caret_rect);
         changed |= super::viewer_input::clipboard(ui, doc);
@@ -140,7 +145,7 @@ pub(crate) fn view(
         }
     }
 
-    draw_matches(&painter, doc, &canvas, settings, first, last);
+    draw_matches(ui, &painter, doc, &canvas, settings, first, last);
 
     for line in first..last {
         let y = top_of(line);
@@ -211,12 +216,22 @@ pub(crate) fn view(
 
     if settings.editable {
         let (line, column) = doc.line_col(doc.caret());
-        let x = gutter + column as f32 * settings.font_size * 0.6;
+        let prefix: String = doc.line_text(line).chars().take(column).collect();
+        let x = gutter + super::viewer_metrics::width(ui, &prefix, &font);
         painter.rect_filled(
             Rect::from_min_size(pos2(x, top_of(line)), vec2(1.5, row_h)),
             0.0,
             settings.palette.text,
         );
+    }
+
+    let visible = last.saturating_sub(first);
+    // The bar lives outside the text clip, so it needs a painter that reaches it.
+    let bar_painter = ui.painter().with_clip_rect(full);
+    if let super::viewer_scroll::Drag::Offset(wanted) =
+        super::viewer_scroll::show(ui, &bar_painter, full, offset, max_offset, visible, lines)
+    {
+        offset = wanted.clamp(0.0, max_offset);
     }
 
     ViewOutcome { changed, offset }
@@ -289,7 +304,7 @@ impl crate::App {
 
 /// A band behind every visible search hit; the current one is drawn warmer.
 fn draw_matches(
-    painter: &egui::Painter, doc: &Doc, canvas: &super::viewer_input::Canvas,
+    ui: &egui::Ui, painter: &egui::Painter, doc: &Doc, canvas: &super::viewer_input::Canvas,
     settings: &ViewSettings<'_>, first: usize, last: usize,
 ) {
     if settings.matches.is_empty() {
@@ -299,6 +314,7 @@ fn draw_matches(
     // hits costs nothing per frame.
     let from = doc.byte_of_char(doc.index_of(first, 0));
     let to = doc.byte_of_char(doc.index_of(last.saturating_sub(1), 0));
+    let font_id = egui::FontId::monospace(settings.font_size);
     let advance = settings.font_size * 0.6;
     for (index, (start, end)) in settings.matches.iter().enumerate() {
         if *end < from || *start > to {
@@ -308,8 +324,10 @@ fn draw_matches(
         if line < first || line >= last {
             continue;
         }
-        let width = (end.saturating_sub(*start)).min(200) as f32 * advance;
-        let x = canvas.gutter + column as f32 * advance;
+        let hit: String = doc.slice(doc.char_of_byte(*start), doc.char_of_byte(*end));
+        let width = super::viewer_metrics::width(ui, &hit, &font_id);
+        let prefix: String = doc.line_text(line).chars().take(column).collect();
+        let x = canvas.gutter + super::viewer_metrics::width(ui, &prefix, &font_id);
         let y = canvas.screen_top + line as f32 * canvas.row_h - canvas.offset;
         let colour =
             if index == settings.current_match { theme::accent_soft() } else { theme::hover() };
