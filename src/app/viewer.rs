@@ -153,7 +153,7 @@ pub(crate) fn view(
         }
     }
 
-    draw_matches(ui, &painter, doc, &canvas, settings, first, last);
+    super::viewer_cues::draw_matches(ui, &painter, doc, &canvas, settings, first, last);
 
     for line in first..last {
         let y = top_of(line);
@@ -311,42 +311,5 @@ impl crate::App {
             eprintln!("[viewer] offset={:.1}", outcome.offset);
         }
         state.edit_offset = outcome.offset;
-    }
-}
-
-/// A band behind every visible search hit; the current one is drawn warmer.
-fn draw_matches(
-    ui: &egui::Ui, painter: &egui::Painter, doc: &Doc, canvas: &super::viewer_input::Canvas,
-    settings: &ViewSettings<'_>, first: usize, last: usize,
-) {
-    if settings.matches.is_empty() {
-        return;
-    }
-    // Only the byte window covered by the visible rows, so an 80 MB file with 20 000
-    // hits costs nothing per frame.
-    let from = doc.byte_of_char(doc.index_of(first, 0));
-    let to = doc.byte_of_char(doc.index_of(last.saturating_sub(1), 0));
-    let font_id = egui::FontId::monospace(settings.font_size);
-    let advance = settings.font_size * 0.6;
-    for (index, (start, end)) in settings.matches.iter().enumerate() {
-        if *end < from || *start > to {
-            continue;
-        }
-        let (line, column) = doc.line_col(doc.char_of_byte(*start));
-        if line < first || line >= last {
-            continue;
-        }
-        let hit: String = doc.slice(doc.char_of_byte(*start), doc.char_of_byte(*end));
-        let width = super::viewer_metrics::width(ui, &hit, &font_id);
-        let prefix: String = doc.line_text(line).chars().take(column).collect();
-        let x = canvas.gutter + super::viewer_metrics::width(ui, &prefix, &font_id);
-        let y = canvas.screen_top + line as f32 * canvas.row_h - canvas.offset;
-        let colour =
-            if index == settings.current_match { theme::accent_soft() } else { theme::hover() };
-        painter.rect_filled(
-            Rect::from_min_size(pos2(x, y), vec2(width.max(advance), canvas.row_h)),
-            2.0,
-            colour,
-        );
     }
 }
