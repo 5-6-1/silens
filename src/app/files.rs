@@ -186,22 +186,16 @@ impl App {
             self.save_as();
             return;
         }
-        // Only a window-sized document is saved by splicing: a roped one holds the
-        // whole file, so its text is written as it stands.
-        let roped = self.state.get(self.active).is_some_and(|state| state.editor.is_some())
-            && self
-                .tabs
-                .get(self.active)
-                .is_some_and(|doc| matches!(doc.data(), Data::Text(text) if !text.eof));
-        if !roped && self.splice_save() {
-            return;
-        }
-        if self.state.get(self.active).is_some_and(|state| state.untitled) {
-            self.save_as();
-            return;
-        }
+        // The model holds the whole file, so its text *is* the file. Splicing the loaded
+        // window here would write 64 KB and drop every edit outside it.
         let Some((path, text)) = self.active_text() else {
             return;
+        };
+        // The model normalises line endings, so the file's own style is restored on the
+        // way out; a file that was CRLF stays CRLF.
+        let text = match self.tabs.get(self.active).map(|doc| doc.data()) {
+            Some(Data::Text(window)) if window.crlf => text.replace('\n', "\r\n"),
+            _ => text,
         };
         match std::fs::write(&path, text.as_bytes()) {
             Ok(()) => {

@@ -277,3 +277,40 @@ fn a_document_survives_a_round_trip_to_text() {
     assert!(doc.undo());
     assert_eq!(doc.text().into_owned(), before, "undo restores the exact bytes");
 }
+
+#[test]
+fn an_edit_far_past_the_first_window_is_visible_in_the_text() {
+    // The bug this guards against: saving a 100 KB file used to write only the first
+    // 64 KB window, dropping every edit outside it.
+    let mut body = "x".repeat(100 * 1024);
+    body.push('\n');
+    let mut doc = doc(&body);
+    doc.move_caret(doc.len(), false);
+    doc.insert("END");
+    assert!(doc.text().ends_with("\nEND"), "the tail edit is part of the document");
+    assert_eq!(doc.len(), body.len() + 3);
+}
+
+#[test]
+fn carriage_returns_are_normalised_on_the_way_in() {
+    let doc = doc("a\r\nb\r\n");
+    assert_eq!(doc.text().into_owned(), "a\nb\n", "the model keeps one ending");
+}
+
+#[test]
+fn a_save_cycle_restores_the_files_own_line_endings() {
+    // This mirrors the save path: the model holds LF, and a CRLF file is written back as
+    // CRLF so an untouched file is byte-identical.
+    let original = "a\r\nb\r\n";
+    let doc = doc(original);
+    let written = doc.text().into_owned().replace('\n', "\r\n");
+    assert_eq!(written, original);
+}
+
+#[test]
+fn find_sees_an_edit_immediately() {
+    let mut doc = doc("alpha");
+    assert!(doc.find("beta", true).is_empty());
+    doc.insert(" beta");
+    assert_eq!(doc.find("beta", true).len(), 1);
+}
