@@ -144,4 +144,40 @@ mod tests {
             assert_eq!(row, line, "row {line} mapped back to {row}");
         }
     }
+    #[test]
+    fn a_click_on_a_wrapped_continuation_lands_in_that_chunk() {
+        // One row of 60 characters, wrapped at 20 characters per visual line.
+        let doc = Doc::new("a".repeat(60));
+        let font_size = 13.0;
+        // A hair over twenty characters, so the boundary is not a floating-point tie.
+        let usable = 20.5 * font_size * 0.6;
+        let map = crate::app::wrap_map::WrapMap::build(&doc, usable, font_size, 0);
+        assert_eq!(map.total(), 3, "60 characters at 20 a line");
+        let ctx = egui::Context::default();
+        let mut canvas = canvas();
+        canvas.lines = map.total();
+        let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
+            for (visual, expected) in [(0usize, 0usize), (1, 20), (2, 40)] {
+                let y = canvas.screen_top + visual as f32 * canvas.row_h + 2.0;
+                let index = canvas.index_at(ui, &doc, Some(&map), y, canvas.gutter + 1.0);
+                assert_eq!(
+                    doc.line_col(index).1,
+                    expected,
+                    "visual line {visual} starts at character {expected}"
+                );
+            }
+        });
+    }
+
+    #[test]
+    fn without_wrap_a_click_is_the_plain_row_under_the_pointer() {
+        let doc = Doc::new("first\nsecond\n".to_owned());
+        let ctx = egui::Context::default();
+        let canvas = canvas();
+        let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
+            let y = canvas.screen_top + canvas.row_h + 2.0;
+            let index = canvas.index_at(ui, &doc, None, y, canvas.gutter + 1.0);
+            assert_eq!(doc.line_col(index), (1, 0), "the second row, first column");
+        });
+    }
 }
