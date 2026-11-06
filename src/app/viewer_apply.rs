@@ -39,16 +39,18 @@ pub(crate) struct Applied {
 /// Apply this frame's input to `doc`. Call once per frame, on the first pass only.
 pub(crate) fn apply(ui: &egui::Ui, doc: &mut Doc, frame: &Frame, id: usize) -> Applied {
     let mut applied = Applied::default();
-    if !frame.editable {
-        return applied;
-    }
+    // Read-only is a restriction, not a different viewer: the pointer still places the
+    // caret and drags a selection, and the clipboard still copies. Only the operations
+    // that would change the text are refused (inside the handlers, by `editable`).
     // A text field elsewhere (the find box, a rename field) owns the keyboard while it has
     // focus. `wants_keyboard_input` is exactly that: buttons do not count.
     let elsewhere = ui.ctx().egui_wants_keyboard_input();
 
     // The IME comes first: a commit carries the characters *and* marks the frame as IME-owned,
     // so the keyboard handler below knows the platform's duplicate text event is not new input.
-    applied.changed |= super::viewer_input::ime(ui, doc, caret_rect(ui, doc, frame));
+    if frame.editable {
+        applied.changed |= super::viewer_input::ime(ui, doc, caret_rect(ui, doc, frame));
+    }
     // A composition belongs to the document only while the document has the keyboard: an IME
     // dismissed without a commit would otherwise leave its text in the buffer.
     if elsewhere || ui.input(|input| input.key_pressed(egui::Key::Escape)) {
@@ -56,7 +58,8 @@ pub(crate) fn apply(ui: &egui::Ui, doc: &mut Doc, frame: &Frame, id: usize) -> A
     }
 
     if !elsewhere {
-        applied.changed |= super::viewer_input::keyboard(ui, doc, frame.row_h, frame.block_enter);
+        applied.changed |=
+            super::viewer_input::keyboard(ui, doc, frame.row_h, frame.block_enter, frame.editable);
         let canvas = super::viewer_input::Canvas {
             clip: frame.clip,
             gutter: frame.gutter,
@@ -94,6 +97,8 @@ fn caret_rect(ui: &egui::Ui, doc: &Doc, frame: &Frame) -> Rect {
     let prefix: String = doc.line_text(line).chars().take(column).collect();
     let font = egui::FontId::monospace(frame.font_size);
     let x = frame.gutter + super::viewer_metrics::width(ui, &prefix, &font);
-    let y = frame.clip.top() + 6.0 + line as f32 * frame.row_h - frame.offset;
+    // f64 first: at row 4 million the f32 product would be off by whole rows.
+    let down = line as f64 * frame.row_h as f64 - frame.offset as f64;
+    let y = frame.clip.top() + 6.0 + down as f32;
     Rect::from_min_size(egui::pos2(x, y), egui::vec2(1.5, frame.row_h))
 }

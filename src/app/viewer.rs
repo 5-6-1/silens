@@ -51,7 +51,7 @@ pub(crate) fn view(
     }
     let row_h = row_height(settings.font_size);
     let font = FontId::monospace(settings.font_size);
-    let gutter = gutter_width(settings.font_size, doc.line_count());
+    let gutter_width = gutter_width(settings.font_size, doc.line_count());
     let lines = doc.line_count().max(1);
     // Six pixels of air above the first row; the rows used to start flush against
     // the menu bar, which read as cramped.
@@ -64,7 +64,12 @@ pub(crate) fn view(
         pos2(full.right() - super::viewer_scroll::TRACK - 2.0, full.bottom()),
     );
     let viewport_h = clip.height();
-    let max_offset = (lines as f32 * row_h - viewport_h).max(0.0);
+    // Absolute, not a width: with a sidebar open the text area starts further right, and
+    // every position below is `gutter + …`, so this one line moves all of them.
+    let gutter = clip.left() + gutter_width;
+    // f64: a 47-million-row file would lose 8 px per row in f32.
+    let content_height = lines as f64 * row_h as f64;
+    let max_offset = (content_height - viewport_h as f64).max(0.0) as f32;
     let mut offset = settings.offset.clamp(0.0, max_offset);
 
     // The wheel moves the view; the keys move the caret and let the view follow.
@@ -135,8 +140,12 @@ pub(crate) fn view(
     let (first, last) = visible_rows(offset, viewport_h, row_h, lines);
     // A row shows what fits; a 1 MB line must not be copied and shaped whole.
     let wide_chars =
-        (((clip.width() - gutter) / (settings.font_size * 0.6)).ceil() as usize + 8).max(64);
-    let top_of = |line: usize, offset: f32| clip.top() + TOP_PAD + line as f32 * row_h - offset;
+        (((clip.width() - gutter_width) / (settings.font_size * 0.6)).ceil() as usize + 8).max(64);
+    // The painter only needs positions near the viewport, so subtract the first row's
+    // absolute position *before* narrowing to f32.
+    let top_of = |line: usize, offset: f32| {
+        super::text_util::row_y(clip.top(), TOP_PAD, first, line, row_h, offset)
+    };
 
     if std::env::var_os("JUST_OPEN_IME_LOG").is_some() {
         let (line, column) = doc.line_col(doc.caret());

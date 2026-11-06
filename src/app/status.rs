@@ -24,14 +24,11 @@ impl App {
         let dirty = if state.dirty { "未保存  ·  " } else { "" };
         match doc.data() {
             Data::Text(text) => {
-                let partial = if text.eof || doc.size() == 0 {
-                    String::new()
+                // The model holds the whole file, so there is no "partial" state to report.
+                let partial = if doc.size() >= 1_048_576 {
+                    format!("{:.1} MB  ·  ", doc.size() as f64 / 1_048_576.0)
                 } else {
-                    format!(
-                        "已加载 {:.1}/{:.1} MB  ·  ",
-                        text.loaded_size as f64 / 1_048_576.0,
-                        doc.size() as f64 / 1_048_576.0
-                    )
+                    String::new()
                 };
                 // The model may hold the whole file; the window's count is only the
                 // loaded part, which the reader would read as the file's length.

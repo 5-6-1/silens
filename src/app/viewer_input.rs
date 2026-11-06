@@ -149,7 +149,9 @@ pub(crate) fn clipboard(ui: &egui::Ui, doc: &mut Doc) -> bool {
 }
 
 /// Apply this frame's keyboard input to the document. Returns whether it changed.
-pub(crate) fn keyboard(ui: &egui::Ui, doc: &mut Doc, row_h: f32, block_enter: bool) -> bool {
+pub(crate) fn keyboard(
+    ui: &egui::Ui, doc: &mut Doc, row_h: f32, block_enter: bool, editable: bool,
+) -> bool {
     let mut changed = false;
     let (texts, keys, modifiers, page) = ui.input(|input| {
         let texts: Vec<String> = input
@@ -186,8 +188,10 @@ pub(crate) fn keyboard(ui: &egui::Ui, doc: &mut Doc, row_h: f32, block_enter: bo
             eprintln!("[input] text {text:?} inserted");
         }
 
-        doc.insert(&text);
-        changed = true;
+        if editable {
+            doc.insert(&text);
+            changed = true;
+        }
     }
 
     changed |= clipboard(ui, doc);
@@ -214,19 +218,19 @@ pub(crate) fn keyboard(ui: &egui::Ui, doc: &mut Doc, row_h: f32, block_enter: bo
             continue;
         }
         match key {
-            egui::Key::Backspace => {
+            egui::Key::Backspace if editable => {
                 doc.backspace();
                 changed = true;
             }
-            egui::Key::Delete => {
+            egui::Key::Delete if editable => {
                 doc.delete_forward();
                 changed = true;
             }
-            egui::Key::Enter if !block_enter => {
+            egui::Key::Enter if !block_enter && editable => {
                 doc.insert("\n");
                 changed = true;
             }
-            egui::Key::Tab if !block_enter => {
+            egui::Key::Tab if !block_enter && editable => {
                 doc.insert("    ");
                 changed = true;
             }

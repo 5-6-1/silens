@@ -134,9 +134,41 @@ pub(crate) fn visible_rows(
     let last = (first + shown + 1).min(lines);
     (first, last)
 }
+
+/// The screen y of `line`, given the first visible row and the scroll offset.
+///
+/// The arithmetic is `f64` and relative to `first`. Doing it in `f32` from the document's top
+/// is wrong for a 500 MB file: row 4 145 749 sits 80 million points down, where `f32` steps by
+/// 8 points, so adjacent rows land on a coarse grid and the spacing looks broken.
+pub(crate) fn row_y(
+    clip_top: f32, pad: f32, first: usize, line: usize, row_h: f32, offset: f32,
+) -> f32 {
+    let first_top = first as f64 * row_h as f64;
+    let relative = line as f64 * row_h as f64 - first_top;
+    clip_top + pad + relative as f32 - (offset as f64 - first_top) as f32
+}
+
 #[cfg(test)]
 mod geometry_tests {
     use super::*;
+
+    #[test]
+    fn rows_keep_their_spacing_far_into_a_huge_document() {
+        // Row 4 145 712 is about where a 500 MB file's scrollbar lands.
+        let row_h = 19.5;
+        let first = 4_145_700usize;
+        let offset = first as f32 * row_h;
+        let mut previous = row_y(0.0, 0.0, first, first, row_h, offset);
+        for line in (first + 1)..(first + 40) {
+            let y = row_y(0.0, 0.0, first, line, row_h, offset);
+            let gap = y - previous;
+            assert!(
+                (gap - row_h).abs() < 0.05,
+                "row {line} is {gap} from the previous one, expected {row_h}"
+            );
+            previous = y;
+        }
+    }
 
     #[test]
     fn a_page_holds_the_same_lines_in_both_paths() {

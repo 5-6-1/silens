@@ -84,3 +84,62 @@ fn the_text_rows_start_at_the_same_height() {
     };
     assert_eq!(first_row(&painted_text(true)), first_row(&painted_text(false)));
 }
+
+/// Every painted string, for a text area that starts `left` points from the window edge.
+fn painted_at(left: f32) -> Vec<(i32, String)> {
+    let ctx = Context::default();
+    let mut doc = Doc::new("alpha\nbeta\n".to_owned());
+    let mut rows = RowCache::default();
+    let mut followed = usize::MAX;
+    let mut painted = Vec::new();
+    let output = ctx.run_ui(RawInput::default(), |ui| {
+        let rect = egui::Rect::from_min_max(
+            egui::pos2(ui.max_rect().left() + left, ui.max_rect().top()),
+            ui.max_rect().max,
+        );
+        let mut shifted = egui::Ui::new(
+            ui.ctx().clone(),
+            ui.make_persistent_id(("shifted", left as i32)),
+            egui::UiBuilder::new().max_rect(rect),
+        );
+        shifted.set_clip_rect(rect);
+        let settings = &mut ViewSettings {
+            font_size: 13.0,
+            palette: crate::theme::active(),
+            offset: 0.0,
+            editable: true,
+            highlight: None,
+            matches: &[],
+            current_match: 0,
+            rows: &mut rows,
+            block_enter: false,
+            followed: &mut followed,
+        };
+        viewer::view(&mut shifted, &mut doc, 0, settings);
+    });
+    for clipped in output.shapes {
+        collect_at(clipped.shape, &mut painted);
+    }
+    painted
+}
+
+fn collect_at(shape: egui::Shape, out: &mut Vec<(i32, String)>) {
+    match shape {
+        egui::Shape::Text(text) => out.push((text.pos.x as i32, text.galley.text().to_owned())),
+        egui::Shape::Vec(shapes) => {
+            for shape in shapes {
+                collect_at(shape, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+#[test]
+fn a_sidebar_moves_the_rows_with_the_text_area() {
+    let flush = painted_at(0.0);
+    let indented = painted_at(240.0);
+    let first = flush.iter().find(|(_, text)| text == "alpha").expect("alpha is painted");
+    let shifted = indented.iter().find(|(_, text)| text == "alpha").expect("alpha is painted");
+    assert_eq!(shifted.0 - first.0, 240, "the rows must follow the text area, not the window edge");
+}

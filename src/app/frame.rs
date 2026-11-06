@@ -140,12 +140,17 @@ impl App {
                 side.y_range(),
                 egui::Stroke::new(1.0, theme::border()),
             );
+            // Six points is invisible to the eye and awkward to hit at 200% scaling; ten
+            // with a resize cursor is what every sidebar does.
             let handle = egui::Rect::from_min_max(
-                egui::pos2(side.right() - 3.0, body.top()),
-                egui::pos2(side.right() + 3.0, body.bottom()),
+                egui::pos2(side.right() - 5.0, body.top()),
+                egui::pos2(side.right() + 5.0, body.bottom()),
             );
             let response =
                 ui.interact(handle, egui::Id::unique("sidebar-resize"), egui::Sense::drag());
+            if response.hovered() || response.dragged() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+            }
             if response.dragged() {
                 self.sidebar_width =
                     (self.sidebar_width + response.drag_delta().x).clamp(140.0, 480.0);
