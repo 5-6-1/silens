@@ -13,7 +13,7 @@ use crate::theme;
 
 /// A soft band behind the caret's row.
 pub(crate) fn line_band(painter: &Painter, canvas: &Canvas, line: usize) {
-    let y = canvas.screen_top + line as f32 * canvas.row_h - canvas.offset;
+    let y = canvas.row_y(line);
     painter.rect_filled(
         Rect::from_min_max(
             pos2(canvas.clip.left(), y),
@@ -37,7 +37,7 @@ pub(crate) fn indent_guides(
         if depth == 0 {
             continue;
         }
-        let top = canvas.screen_top + line as f32 * canvas.row_h - canvas.offset;
+        let top = canvas.row_y(line);
         for level in 1..=depth {
             let x = canvas.gutter + level as f32 * 4.0 * advance;
             painter.vline(x, top..=top + canvas.row_h, Stroke::new(1.0, guide));
@@ -62,7 +62,7 @@ pub(crate) fn bracket_box(
             continue;
         }
         let x = canvas.gutter + column as f32 * advance;
-        let y = canvas.screen_top + caret_line as f32 * canvas.row_h - canvas.offset;
+        let y = canvas.row_y(caret_line);
         painter.rect_stroke(
             Rect::from_min_size(pos2(x - 1.0, y), vec2(advance + 2.0, canvas.row_h)),
             2.0,
@@ -98,7 +98,7 @@ pub(crate) fn draw_matches(
         let width = super::viewer_metrics::width(ui, &hit, &font_id);
         let prefix: String = doc.line_text(line).chars().take(column).collect();
         let x = canvas.gutter + super::viewer_metrics::width(ui, &prefix, &font_id);
-        let y = canvas.screen_top + line as f32 * canvas.row_h - canvas.offset;
+        let y = canvas.row_y(line);
         let colour =
             if index == settings.current_match { theme::accent_soft() } else { theme::hover() };
         painter.rect_filled(

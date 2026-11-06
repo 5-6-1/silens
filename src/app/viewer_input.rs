@@ -15,16 +15,36 @@ pub(crate) struct Canvas {
     pub(crate) offset: f32,
     /// Screen-space top of the viewport.
     pub(crate) screen_top: f32,
+    /// First visible row, and the padding above it: with these, a row's y is computed
+    /// relative to the viewport instead of from the document's top (f32 loses 8 px a row
+    /// at 80 million points).
+    pub(crate) first: usize,
+    pub(crate) top_pad: f32,
     pub(crate) lines: usize,
 }
 
 impl Canvas {
+    /// Screen y of a row, through the single geometry function the rows themselves use.
+    pub(crate) fn row_y(&self, line: usize) -> f32 {
+        super::text_util::row_y(
+            self.screen_top,
+            self.top_pad,
+            self.first,
+            line,
+            self.row_h,
+            self.offset,
+        )
+    }
+
     /// Character index under a screen position.
     ///
     /// The column is found by measuring prefixes with the real font, the same way the
     /// row is drawn: an estimate put the click and the glyph ~15% apart on Chinese text.
     pub(crate) fn index_at(&self, ui: &egui::Ui, doc: &Doc, y: f32, x: f32) -> usize {
-        let line = ((y - self.screen_top + self.offset) / self.row_h).floor().max(0.0) as usize;
+        // Relative, for the same reason: the absolute product is quantised at huge rows.
+        let first_top = self.first as f64 * self.row_h as f64;
+        let down = (y - self.screen_top - self.top_pad) as f64 + (self.offset as f64 - first_top);
+        let line = self.first + (down / self.row_h as f64).floor().max(0.0) as usize;
         let line = line.min(self.lines.saturating_sub(1));
         let text = doc.line_text(line);
         let font = egui::FontId::monospace(self.font_size);
@@ -301,6 +321,8 @@ mod tests {
             font_size: 13.0,
             offset: 0.0,
             screen_top: 100.0,
+            first: 0,
+            top_pad: 0.0,
             lines: 1000,
         }
     }
@@ -323,5 +345,23 @@ mod tests {
     fn dragging_above_the_view_scrolls_up() {
         assert_eq!(scroll_rows(&canvas(), 80.0), Some(-1));
         assert_eq!(scroll_rows(&canvas(), 0.0), Some(-5));
+    }
+    #[test]
+    fn a_click_maps_back_to_its_row_far_down_a_huge_file() {
+        // The same f32 trap the painter had: at row 4 million, `line * row_h` is quantised.
+        let row_h = 19.5;
+        let first = 4_145_700usize;
+        let mut canvas = canvas();
+        canvas.row_h = row_h;
+        canvas.first = first;
+        canvas.offset = first as f32 * row_h;
+        for line in [first, first + 1, first + 17, first + 32] {
+            let y = canvas.row_y(line) + 2.0;
+            let drawn = canvas.row_h;
+            let mapped = (y - canvas.screen_top - canvas.top_pad) as f64
+                + (canvas.offset as f64 - first as f64 * drawn as f64);
+            let row = canvas.first + (mapped / drawn as f64).floor().max(0.0) as usize;
+            assert_eq!(row, line, "row {line} mapped back to {row}");
+        }
     }
 }

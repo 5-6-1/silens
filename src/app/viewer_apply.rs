@@ -23,6 +23,9 @@ pub(crate) struct Frame {
     pub(crate) lines: usize,
     /// Whether this side is allowed to change the document at all.
     pub(crate) editable: bool,
+    /// The first visible row and the padding above it, so a row's y is relative.
+    pub(crate) first: usize,
+    pub(crate) top_pad: f32,
     /// Enter and Tab belong to the find bar while it is open.
     pub(crate) block_enter: bool,
 }
@@ -67,6 +70,8 @@ pub(crate) fn apply(ui: &egui::Ui, doc: &mut Doc, frame: &Frame, id: usize) -> A
             font_size: frame.font_size,
             offset: frame.offset,
             screen_top: frame.clip.top(),
+            first: frame.first,
+            top_pad: frame.top_pad,
             lines: frame.lines,
         };
         if let Some(rows) = super::viewer_input::pointer(ui, doc, &canvas, id) {

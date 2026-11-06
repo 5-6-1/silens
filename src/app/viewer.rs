@@ -97,6 +97,9 @@ pub(crate) fn view(
     let accept_input = ui.ctx().current_pass_index() == 0;
     // Input has exactly one door: `viewer_apply` applies this frame's IME, keys, pointer
     // and clipboard in one place, once. Painting below never touches the document.
+    // Which rows the reader is looking at right now: the input handlers need this to turn a
+    // click into a row, and they run before any scrolling this frame causes.
+    let (first, _last) = visible_rows(offset, viewport_h, row_h, lines);
     let mut changed = false;
     let mut scroll = 0.0;
     if accept_input {
@@ -109,6 +112,8 @@ pub(crate) fn view(
                 row_h,
                 font_size: settings.font_size,
                 offset,
+                first,
+                top_pad: TOP_PAD,
                 lines,
                 editable: settings.editable,
                 block_enter: settings.block_enter,
@@ -137,6 +142,7 @@ pub(crate) fn view(
     }
 
     let painter = ui.painter().clone();
+    // Input and caret-following may have moved the view; the painter needs the new range.
     let (first, last) = visible_rows(offset, viewport_h, row_h, lines);
     // A row shows what fits; a 1 MB line must not be copied and shaped whole.
     let wide_chars =
@@ -159,6 +165,8 @@ pub(crate) fn view(
         font_size: settings.font_size,
         offset,
         screen_top: clip.top(),
+        first,
+        top_pad: TOP_PAD,
         lines,
     };
 
