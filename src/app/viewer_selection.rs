@@ -1,0 +1,130 @@
+//! Painting a selection: a band behind exactly the characters that are selected.
+//!
+//! A row is not the unit of a selection — a character is. The band therefore runs from the first
+//! selected character's x to the last one's, which is why a few characters selected in the middle
+//! of a long row show as a few characters, not as the whole row. A newline counts as selected
+//! when its row is inside the range, so the band reaches the right edge there, the way every
+//! other editor shows it.
+
+use egui::{Color32, FontId, Painter, Rect, pos2};
+
+use super::doc::Doc;
+use super::viewer_hit::Canvas;
+
+/// Where a selection falls inside one visual line's character window.
+///
+/// Both arguments are `(first, last)` character columns, half-open. `None` means the window and
+/// the selection do not overlap, so there is nothing to paint on this line.
+pub(crate) fn span(selected: (usize, usize), window: (usize, usize)) -> Option<(usize, usize)> {
+    let start = selected.0.max(window.0);
+    let end = selected.1.min(window.1);
+    (end > start).then_some((start, end))
+}
+
+/// Paint every visible band of the current selection.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn draw(
+    ui: &egui::Ui, painter: &Painter, doc: &Doc, canvas: &Canvas,
+    wrap: Option<&super::wrap_map::WrapMap>, font: &FontId, first: usize, last: usize,
+    colour: Color32,
+) {
+    let Some((from, to)) = doc.selection() else {
+        return;
+    };
+    let (start_row, start_column) = doc.line_col(from);
+    let (end_row, end_column) = doc.line_col(to);
+    let last_visible = canvas.clip.right() - 4.0;
+
+    for visual in first..last {
+        let (row, chunk) = match wrap {
+            Some(map) => map.resolve(visual),
+            None => (visual, 0),
+        };
+        if row < start_row || row > end_row {
+            continue;
+        }
+        let text = doc.line_text(row);
+        let columns = text.chars().count();
+        // The character window this visual line shows.
+        let window = match wrap {
+            Some(map) => {
+                let starts = super::wrap::chunk_starts(&text, map.usable(), canvas.font_size);
+                let start = starts.get(chunk).copied().unwrap_or(0);
+                let end = starts.get(chunk + 1).copied().unwrap_or(columns);
+                (start, end)
+            }
+            None => (0, columns),
+        };
+        let selected = (
+            if row == start_row { start_column } else { 0 },
+            if row == end_row { end_column } else { columns },
+        );
+        let Some((lo, hi)) = span(selected, window) else {
+            continue;
+        };
+        // A row that is selected past its own end owns the newline, so the band goes to the edge.
+        let to_edge = hi >= columns && (row < end_row || hi >= window.1 && window.1 < columns);
+        let x1 = canvas.gutter + prefix_width(ui, &text, window.0, lo, font);
+        let x2 = if to_edge {
+            last_visible
+        } else {
+            canvas.gutter + prefix_width(ui, &text, window.0, hi, font)
+        };
+        if x2 <= x1 {
+            continue;
+        }
+        let y = canvas.row_y(visual);
+        painter.rect_filled(
+            Rect::from_min_max(pos2(x1, y), pos2(x2, y + canvas.row_h)),
+            0.0,
+            colour,
+        );
+    }
+}
+
+/// Width of the characters between two columns of one row.
+fn prefix_width(ui: &egui::Ui, text: &str, from: usize, to: usize, font: &FontId) -> f32 {
+    if to <= from {
+        return 0.0;
+    }
+    let slice: String = text.chars().skip(from).take(to - from).collect();
+    super::viewer_metrics::width(ui, &slice, font)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_selection_inside_a_window_is_the_selection() {
+        assert_eq!(span((10, 20), (0, 100)), Some((10, 20)));
+    }
+
+    #[test]
+    fn a_selection_before_the_window_is_nothing() {
+        assert_eq!(span((10, 20), (30, 60)), None);
+    }
+
+    #[test]
+    fn a_selection_covering_the_window_is_the_whole_window() {
+        assert_eq!(span((10, 200), (30, 60)), Some((30, 60)));
+    }
+
+    #[test]
+    fn a_window_past_the_selection_end_stops_at_the_selection() {
+        assert_eq!(span((10, 40), (30, 60)), Some((30, 40)));
+    }
+
+    #[test]
+    fn an_empty_selection_paints_nothing() {
+        assert_eq!(span((10, 10), (0, 100)), None);
+    }
+
+    #[test]
+    fn the_window_edges_are_half_open() {
+        // A window that ends exactly where the selection starts does not overlap it.
+        assert_eq!(span((20, 30), (0, 20)), None);
+        assert_eq!(span((20, 30), (30, 40)), None);
+        assert_eq!(span((20, 30), (19, 21)), Some((20, 21)));
+    }
+}

@@ -8,7 +8,7 @@ use crate::*;
 impl App {
     /// The 排版 sheet: family, size and wrapping of the active configuration.
     pub(crate) fn typography_panel(&mut self, ctx: &egui::Context) {
-        if !self.show_typography {
+        if !self.show_typography || self.show_font_picker {
             return;
         }
         let index = self.resolved_config();
@@ -79,54 +79,109 @@ impl App {
         }
     }
 
-    /// The searchable list of installed faces.
+    /// The face picker: a search box, the list of families, and a specimen.
     ///
-    /// It is a separate modal so the wheel and the keyboard belong to it while it is open: the
-    /// viewer reads raw events, and an open list that shares them would scroll the document.
+    /// Drawn in a `Area` of a size chosen here rather than a modal or a window: both of those
+    /// size themselves to their content, and a list whose length changes with the query would
+    /// resize the dialog while the reader types in it.
     pub(crate) fn font_picker(&mut self, ctx: &egui::Context) {
         if !self.show_font_picker {
             return;
         }
-        let response = egui::Modal::new(egui::Id::unique("font-picker-modal")).show(ctx, |ui| {
-            ui.set_min_width(340.0);
-            ui.label(egui::RichText::new("选择字体").size(14.0));
-            ui.add_space(4.0);
-            let search = ui.add(
-                egui::TextEdit::singleline(&mut self.font_query)
-                    .hint_text("搜索字体名")
-                    .desired_width(f32::INFINITY),
-            );
-            let _ = search;
-            ui.add_space(4.0);
-            let query = self.font_query.to_lowercase();
-            let current = self.font_file.clone().unwrap_or_default();
-            egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
-                let mut shown = 0;
-                for (name, file) in crate::app::font_names::installed() {
-                    if !query.is_empty() && !name.to_lowercase().contains(&query) {
-                        continue;
-                    }
-                    shown += 1;
-                    let selected = *file == current;
-                    let label = egui::RichText::new(name).size(12.5);
-                    if ui.selectable_label(selected, label).clicked() {
-                        self.set_font_file(Some(file.clone()));
-                        self.set_value("font", crate::app::typography::Family::Custom.code());
-                        self.show_font_picker = false;
-                    }
-                }
-                if shown == 0 {
-                    ui.label(
-                        egui::RichText::new("没有匹配的字体").size(12.0).color(theme::text3()),
+        const WIDTH: f32 = 420.0;
+        const HEIGHT: f32 = 380.0;
+        let screen = ctx
+            .input(|input| input.raw.screen_rect)
+            .unwrap_or(egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(1100.0, 620.0)));
+        let pos = (screen.center() - egui::vec2(WIDTH, HEIGHT) * 0.5).clamp(
+            screen.min + egui::vec2(8.0, 8.0),
+            (screen.max - egui::vec2(WIDTH, HEIGHT)).max(screen.min + egui::vec2(8.0, 8.0)),
+        );
+        if std::env::var_os("JUST_OPEN_TIMING").is_some() {
+            eprintln!("[picker] screen={screen:?} pos={pos:?}");
+        }
+        let mut picked: Option<String> = None;
+        let mut close = false;
+        egui::Area::new(egui::Id::unique("font-picker"))
+            .fixed_pos(pos)
+            .order(egui::Order::Foreground)
+            .show(ctx, |ui| {
+                egui::Frame::window(ui.style()).show(ui, |ui| {
+                    ui.set_width(WIDTH);
+                    ui.set_height(HEIGHT);
+                    // A bar you can grab: egui's default is three points wide.
+                    ui.spacing_mut().scroll.bar_width = 12.0;
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    ui.horizontal(|ui| {
+                        ui.label(egui::RichText::new("选择字体").size(14.0));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ui.button("✕").clicked() {
+                                close = true;
+                            }
+                        });
+                    });
+                    ui.add_space(4.0);
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.font_query)
+                            .hint_text("搜索字体名")
+                            .desired_width(WIDTH),
                     );
-                }
+                    ui.add_space(4.0);
+                    ui.separator();
+
+                    let query = self.font_query.trim().to_lowercase();
+                    let current = self.font_file.clone().unwrap_or_default();
+                    // Height of the list is whatever the specimen leaves behind.
+                    let list_height = (ui.available_height() - 74.0).max(120.0);
+                    egui::ScrollArea::vertical()
+                        .id_salt("font-list")
+                        .max_height(list_height)
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            let width = ui.available_width();
+                            let mut shown = 0;
+                            for (name, file) in crate::app::font_names::installed() {
+                                if !query.is_empty() && !name.to_lowercase().contains(&query) {
+                                    continue;
+                                }
+                                shown += 1;
+                                if picker_row(ui, name, *file == current, width) {
+                                    picked = Some(file.clone());
+                                }
+                            }
+                            if shown == 0 {
+                                ui.label(
+                                    egui::RichText::new("没有匹配的字体")
+                                        .size(12.0)
+                                        .color(theme::text3()),
+                                );
+                            }
+                        });
+
+                    ui.separator();
+                    let label = self
+                        .font_file
+                        .as_deref()
+                        .map(Self::face_label)
+                        .unwrap_or_else(|| "（未选）".to_owned());
+                    ui.label(
+                        egui::RichText::new(format!("预览 · {label}"))
+                            .size(11.5)
+                            .color(theme::text3()),
+                    );
+                    let specimen = crate::app::typography::Family::Custom.font_id(16.0);
+                    ui.label(egui::RichText::new("字体预览 Aa 0123 中文示例").font(specimen));
+                });
             });
-        });
-        if response.should_close() {
+
+        if let Some(file) = picked {
+            self.set_font_file(Some(file));
+            self.set_value("font", crate::app::typography::Family::Custom.code());
+            self.show_font_picker = false;
+        } else if close {
             self.show_font_picker = false;
         }
     }
-
     /// The family name a face file calls itself, or the file name when the name table is
     /// unreadable — a label that is wrong is worse than one that is merely ugly.
     fn face_label(file: &str) -> String {
@@ -168,4 +223,42 @@ impl App {
         self.typography_changed = true;
         self.fonts_dirty = true;
     }
+}
+
+impl App {
+    /// Rebuild the font stack after a face change.
+    ///
+    /// Every shaped row points into the font atlas that is about to be replaced, so the row
+    /// caches and the wrap maps are dropped: reusing them is what painted garbage after a
+    /// face change, and only a size change used to shake the stale glyphs loose.
+    pub(crate) fn rebuild_fonts(&mut self, ctx: &egui::Context) {
+        crate::app::fonts::install_fonts(ctx, self.font_file.as_deref());
+        for state in &mut self.state {
+            state.rows.clear();
+            state.wrap_cache = None;
+        }
+        ctx.request_repaint();
+    }
+}
+
+/// One row of the font list: the whole width is the target and the label starts on the left.
+fn picker_row(ui: &mut egui::Ui, name: &str, selected: bool, width: f32) -> bool {
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 20.0), egui::Sense::click());
+    if selected || response.hovered() {
+        let colour = if selected {
+            ui.visuals().selection.bg_fill
+        } else {
+            ui.visuals().widgets.hovered.bg_fill
+        };
+        ui.painter().rect_filled(rect, 3.0, colour);
+    }
+    let text = if selected { ui.visuals().strong_text_color() } else { ui.visuals().text_color() };
+    ui.painter().text(
+        rect.left_center() + egui::vec2(8.0, 0.0),
+        egui::Align2::LEFT_CENTER,
+        name,
+        egui::FontId::proportional(13.0),
+        text,
+    );
+    response.clicked()
 }

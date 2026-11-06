@@ -175,7 +175,7 @@ impl App {
         self.typography_panel(&ctx);
         self.font_picker(&ctx);
         if std::mem::take(&mut self.fonts_dirty) {
-            app::fonts::install_fonts(&ctx, self.font_file.as_deref());
+            self.rebuild_fonts(&ctx);
         }
         if std::mem::take(&mut self.typography_changed) {
             self.persist();

@@ -219,25 +219,19 @@ pub(crate) fn view(
         }
     }
 
-    // Selection band next, so the text draws over it.
-    if let Some((from, to)) = doc.selection() {
-        let (start_row, start_column) = doc.line_col(from);
-        let (end_row, end_column) = doc.line_col(to);
-        let from_visual = visual_of(settings, doc, start_row, start_column);
-        let to_visual = visual_of(settings, doc, end_row, end_column);
-        for line in from_visual..=to_visual {
-            if line < first || line >= last {
-                continue;
-            }
-            let y = top_of(line, offset);
-            painter.rect_filled(
-                Rect::from_min_max(pos2(gutter, y), pos2(clip.right() - 4.0, y + row_h)),
-                0.0,
-                settings.palette.selection,
-            );
-        }
-    }
-
+    // Selection band next, so the text draws over it. It runs character by character, so
+    // selecting a few characters of a long row shows a few characters.
+    super::viewer_selection::draw(
+        ui,
+        &painter,
+        doc,
+        &canvas,
+        if settings.wrap_enabled { settings.wrap_cache.as_ref() } else { None },
+        &font,
+        first,
+        last,
+        settings.palette.selection,
+    );
     super::viewer_cues::draw_matches(ui, &painter, doc, &canvas, settings, first, last);
 
     super::viewer_rows::paint_rows(super::viewer_rows::Rows {
