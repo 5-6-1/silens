@@ -249,3 +249,7 @@ pub(crate) fn view(
 #[cfg(test)]
 #[path = "viewer_parity_tests.rs"]
 mod viewer_parity_tests;
+
+#[cfg(test)]
+#[path = "viewer_ime_tests.rs"]
+mod viewer_ime_tests;
