@@ -28,6 +28,7 @@ pub(crate) mod viewer_apply;
 pub(crate) mod viewer_body;
 pub(crate) mod viewer_cache;
 pub(crate) mod viewer_cues;
+pub(crate) mod viewer_hit;
 pub(crate) mod viewer_input;
 pub(crate) mod viewer_metrics;
 pub(crate) mod viewer_scroll;
