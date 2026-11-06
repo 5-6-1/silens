@@ -10,6 +10,11 @@ publish = false
 # GUI shell. glow instead of the default wgpu backend: measured ~0.4 s faster to
 # first frame and far less memory (see 本项目.md, section 6).
 [dependencies]
+# The text model: rope, anchors, transactions, undo, change notifications.
+# Vendored from Zed (see vendor/zed/README.md for provenance and licence).
+text = { path = "vendor/zed/text" }
+rope = { path = "vendor/zed/rope" }
+clock = { path = "vendor/zed/clock" }
 eframe = { version = "0.37", default-features = false, features = ["glow", "default_fonts"] }
 egui = "0.37"
 rfd = "0.17"
@@ -34,6 +39,12 @@ resvg = "0.49"
 zip = "9"
 quick-xml = "0.42"
 ropey = "1.6.1"
+
+# The Zed text model is vendored under `vendor/zed` and used as a path dependency.
+# It is excluded from the workspace so our stricter lint gate (clippy, zero warnings)
+# applies to this project's code, not to upstream's.
+[workspace]
+exclude = ["vendor/zed"]
 
 # Release: binary size and cold start are explicit goals (see 本项目.md, section 6),
 # so trade compile time for them.

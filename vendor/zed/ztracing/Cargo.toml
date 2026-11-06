@@ -1,0 +1,17 @@
+[package]
+name = "ztracing"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+
+[lib]
+doctest = false
+
+[dependencies]
+zlog = { path = "../zlog" }
+ztracing_macro = { path = "../ztracing_macro" }
+tracing = "0.1.40"
+
+# Declared here because the Zed workspace used to declare these cfg names.
+[lints.rust]
+unexpected_cfgs = { level = "allow" }

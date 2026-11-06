@@ -1,0 +1,26 @@
+[package]
+name = "text"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[lib]
+path = "src/text.rs"
+doctest = false
+
+[features]
+test-support = []
+
+[dependencies]
+anyhow = "1.0.86"
+clock = { path = "../clock" }
+collections = { path = "../collections" }
+gpui_util = { path = "../gpui_util" }
+log = { version = "0.4", default-features = false, features = ["std"] }
+parking_lot = "0.12.1"
+postage = { version = "0.5", default-features = false }
+rand = { version = "0.9", default-features = false, features = ["std", "std_rng", "os_rng"] }
+regex = { version = "1.5", default-features = false, features = ["std", "perf"] }
+rope = { path = "../rope" }
+smallvec = { version = "1.6", features = ["union", "const_new"] }
+sum_tree = { path = "../sum_tree" }

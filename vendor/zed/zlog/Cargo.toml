@@ -1,0 +1,18 @@
+[package]
+name = "zlog"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+
+[lib]
+path = "src/zlog.rs"
+doctest = false
+
+[features]
+default = []
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
+collections = { path = "../collections" }
+log = { version = "0.4", default-features = false, features = ["std"] }
+anyhow = "1.0.86"
