@@ -24,6 +24,7 @@ pub(crate) mod status;
 pub(crate) mod tabs;
 pub(crate) mod text_util;
 pub(crate) mod viewer;
+pub(crate) mod viewer_apply;
 pub(crate) mod viewer_body;
 pub(crate) mod viewer_cache;
 pub(crate) mod viewer_cues;

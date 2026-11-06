@@ -1,0 +1,99 @@
+//! The **only** way input reaches a document.
+//!
+//! Everything that can change text — the IME, the keyboard, the pointer, the clipboard — is
+//! applied here, in one call, in one order, at most once per frame. Painting calls into this
+//! module and never touches the document otherwise.
+//!
+//! That is the whole point: before this file existed, the IME was applied from two places (once
+//! in the viewer, once inside the keyboard handler), so one composition was committed twice and
+//! "测试" became "测试测试". A rule like "apply input once" cannot be enforced by discipline
+//! spread over three files; it needs one door.
+
+use egui::Rect;
+
+use super::doc::Doc;
+
+/// What the input handlers need to know about the frame they are arriving in.
+pub(crate) struct Frame {
+    pub(crate) clip: Rect,
+    pub(crate) gutter: f32,
+    pub(crate) row_h: f32,
+    pub(crate) font_size: f32,
+    pub(crate) offset: f32,
+    pub(crate) lines: usize,
+    /// Whether this side is allowed to change the document at all.
+    pub(crate) editable: bool,
+    /// Enter and Tab belong to the find bar while it is open.
+    pub(crate) block_enter: bool,
+}
+
+/// What a frame's input did.
+#[derive(Default)]
+pub(crate) struct Applied {
+    /// The document changed.
+    pub(crate) changed: bool,
+    /// Points to scroll, because a drag left the view.
+    pub(crate) scroll: f32,
+}
+
+/// Apply this frame's input to `doc`. Call once per frame, on the first pass only.
+pub(crate) fn apply(ui: &egui::Ui, doc: &mut Doc, frame: &Frame, id: usize) -> Applied {
+    let mut applied = Applied::default();
+    if !frame.editable {
+        return applied;
+    }
+    // A text field elsewhere (the find box, a rename field) owns the keyboard while it has
+    // focus. `wants_keyboard_input` is exactly that: buttons do not count.
+    let elsewhere = ui.ctx().egui_wants_keyboard_input();
+
+    // The IME comes first: a commit carries the characters *and* marks the frame as IME-owned,
+    // so the keyboard handler below knows the platform's duplicate text event is not new input.
+    applied.changed |= super::viewer_input::ime(ui, doc, caret_rect(ui, doc, frame));
+    // A composition belongs to the document only while the document has the keyboard: an IME
+    // dismissed without a commit would otherwise leave its text in the buffer.
+    if elsewhere || ui.input(|input| input.key_pressed(egui::Key::Escape)) {
+        doc.ime_cancel();
+    }
+
+    if !elsewhere {
+        applied.changed |= super::viewer_input::keyboard(ui, doc, frame.row_h, frame.block_enter);
+        let canvas = super::viewer_input::Canvas {
+            clip: frame.clip,
+            gutter: frame.gutter,
+            row_h: frame.row_h,
+            font_size: frame.font_size,
+            offset: frame.offset,
+            screen_top: frame.clip.top(),
+            lines: frame.lines,
+        };
+        if let Some(rows) = super::viewer_input::pointer(ui, doc, &canvas, id) {
+            applied.scroll = rows as f32 * frame.row_h;
+            // Take the selection to the edge the drag reached, so it keeps growing.
+            let edge = if rows > 0 {
+                ((frame.offset + applied.scroll + frame.clip.height() - frame.row_h) / frame.row_h)
+                    .floor()
+                    .max(0.0) as usize
+            } else {
+                ((frame.offset + applied.scroll) / frame.row_h).ceil().max(0.0) as usize
+            };
+            let column = doc.line_col(doc.caret()).1;
+            let index = doc.index_of(edge.min(frame.lines.saturating_sub(1)), column);
+            doc.move_caret(index, true);
+        }
+        applied.changed |= super::viewer_input::clipboard(ui, doc);
+    }
+
+    // The provenance flag is per frame: every handler above has read it by now.
+    doc.end_input_frame();
+    applied
+}
+
+/// Where the IME should put its candidate window: at the caret, measured with the real font.
+fn caret_rect(ui: &egui::Ui, doc: &Doc, frame: &Frame) -> Rect {
+    let (line, column) = doc.line_col(doc.caret());
+    let prefix: String = doc.line_text(line).chars().take(column).collect();
+    let font = egui::FontId::monospace(frame.font_size);
+    let x = frame.gutter + super::viewer_metrics::width(ui, &prefix, &font);
+    let y = frame.clip.top() + 6.0 + line as f32 * frame.row_h - frame.offset;
+    Rect::from_min_size(egui::pos2(x, y), egui::vec2(1.5, frame.row_h))
+}
