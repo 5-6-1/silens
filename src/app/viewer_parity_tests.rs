@@ -17,6 +17,7 @@ fn painted_text(editable: bool) -> Vec<(i32, i32, String)> {
     let ctx = Context::default();
     let mut doc = Doc::new("第一行 abc\n第二行 def\n第三行 ghi\n".to_owned());
     let mut rows = RowCache::default();
+    let mut followed = usize::MAX;
     let mut painted = Vec::new();
     let output = ctx.run_ui(RawInput::default(), |ui| {
         let settings = &mut ViewSettings {
@@ -29,6 +30,7 @@ fn painted_text(editable: bool) -> Vec<(i32, i32, String)> {
             current_match: 0,
             rows: &mut rows,
             block_enter: false,
+            followed: &mut followed,
         };
         viewer::view(ui, &mut doc, 0, settings);
     });

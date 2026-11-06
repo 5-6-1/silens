@@ -18,6 +18,7 @@ use crate::app::viewer_cache::RowCache;
 fn frame(doc: &mut Doc, rows: &mut RowCache, events: Vec<Event>, editable: bool) -> Vec<String> {
     let ctx = Context::default();
     let input = RawInput { events, ..RawInput::default() };
+    let mut followed = usize::MAX;
     let mut painted = Vec::new();
     let output = ctx.run_ui(input, |ui| {
         let settings = &mut ViewSettings {
@@ -30,6 +31,7 @@ fn frame(doc: &mut Doc, rows: &mut RowCache, events: Vec<Event>, editable: bool)
             current_match: 0,
             rows,
             block_enter: false,
+            followed: &mut followed,
         };
         viewer::view(ui, doc, 0, settings);
     });

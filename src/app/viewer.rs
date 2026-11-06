@@ -26,6 +26,9 @@ pub(crate) struct ViewSettings<'a> {
     pub(crate) rows: &'a mut super::viewer_cache::RowCache,
     /// Enter and Tab belong to the find bar while it is open.
     pub(crate) block_enter: bool,
+    /// The caret this tab last scrolled into view. A different caret is followed; the
+    /// same caret is left alone, so the wheel and the scrollbar can move the view freely.
+    pub(crate) followed: &'a mut usize,
 }
 
 /// What one frame did, so the caller can persist the result.
@@ -113,15 +116,19 @@ pub(crate) fn view(
     if scroll != 0.0 {
         offset = (offset + scroll).clamp(0.0, max_offset);
     }
-    // Keep the caret on screen, in this same frame: no "apply it next time".
-    if settings.editable || changed {
-        let (caret_line, _) = doc.line_col(doc.caret());
+    // Scroll the caret into view only when it moved. Doing it every frame is what made
+    // the view snap back to the caret and made scrolling away impossible.
+    let caret = doc.caret();
+    let follow = caret != *settings.followed;
+    if follow {
+        let (caret_line, _) = doc.line_col(caret);
         let top = caret_line as f32 * row_h;
         if top < offset {
             offset = top;
         } else if top + row_h > offset + viewport_h {
             offset = (top + row_h - viewport_h).clamp(0.0, max_offset);
         }
+        *settings.followed = caret;
     }
 
     let painter = ui.painter().clone();

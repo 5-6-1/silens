@@ -68,6 +68,7 @@ impl crate::App {
             current_match,
             rows: &mut state.rows,
             block_enter,
+            followed: &mut state.followed_caret,
         };
         let outcome = view(ui, doc_state, index, settings);
         if outcome.changed || doc_state.take_changed() {

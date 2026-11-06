@@ -90,6 +90,8 @@ struct TabState {
     /// is only pushed into the scroll area when we ask for it: forcing it every
     /// frame made an undo (shorter buffer) snap the view to the bottom.
     edit_offset: f32,
+    /// The caret this tab last scrolled into view, so the wheel can move away from it.
+    pub(crate) followed_caret: usize,
     render_offset: f32,
     edit_pending: bool,
     render_pending: bool,
