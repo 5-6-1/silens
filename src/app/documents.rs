@@ -181,7 +181,8 @@ impl App {
         let Some(doc) = self.tabs.get(index) else {
             return;
         };
-        let big = doc.size() > super::text_source::ROPE_THRESHOLD as u64;
+        // Every document is roped now, so this only asks "is there a file to load".
+        let big = true;
         let path = match doc.source() {
             Source::Direct(_) if big => Some(doc.source().clone()),
             _ => None,

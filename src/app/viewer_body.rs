@@ -40,7 +40,9 @@ impl crate::App {
         // The backend follows the *size*, not how much happens to be loaded: a 7 MB
         // `Whole` buffer scanned its way to every caret offset (`char_indices().nth`),
         // which cost ~100 ms per keystroke.
-        let big = file_size > super::text_source::ROPE_THRESHOLD as u64 || !whole_loaded;
+        // One backend: the model always reads the whole file through the rope.
+        let big = true;
+        let _ = (file_size, whole_loaded);
         let doc_state = state.editor.get_or_insert_with(|| {
             if big
                 && let Some(path) = path.as_deref()
@@ -68,20 +70,12 @@ impl crate::App {
             block_enter,
         };
         let outcome = view(ui, doc_state, index, settings);
-        if outcome.changed {
-            // A small document keeps its window in step; a roped one is authoritative and
-            // comparing it would copy every byte (see the window/file table in
-            // docs/architecture.md).
-            let synced = whole_loaded && text.text.len() <= super::text_source::ROPE_THRESHOLD;
-            let differs = synced && text.text != *doc_state.text();
-            if synced {
-                text.text = doc_state.text().into_owned();
-                text.rebuild_lines();
-            }
-            if differs || !synced {
-                state.dirty = true;
-            }
-            state.baseline_len = text.text.len();
+        if outcome.changed || doc_state.take_changed() {
+            // The model owns the text; comparing it with the window would copy every byte
+            // (see the window/file table in docs/architecture.md).
+            state.dirty = true;
+            // The model is the document now; its length is what the save path compares.
+            state.baseline_len = doc_state.len();
         }
         if std::env::var_os("JUST_OPEN_TIMING").is_some() {
             eprintln!("[viewer] offset={:.1}", outcome.offset);

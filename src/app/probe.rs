@@ -80,14 +80,15 @@ fn report_model() {
     let loaded = started.elapsed();
     let file_size = std::fs::metadata(&path).map(|meta| meta.len()).unwrap_or(0);
     let lines = doc.line_count();
-    let backend = if super::text_source::should_use(file_size) { "rope" } else { "whole" };
+    // One backend now: Zed's rope, whatever the size.
+    let backend = "rope";
     println!(
         "[model] file={} bytes backend={backend} lines={lines} load={:.1} ms",
         file_size,
         loaded.as_secs_f64() * 1000.0
     );
     // A file above the threshold must not be held as one flat string of window size.
-    let covered = !super::text_source::should_use(file_size) || lines > 1000;
+    let covered = file_size <= 256 * 1024 || lines > 1000;
     if !covered {
         println!("[model] FAIL: a large file got {lines} lines");
         std::process::exit(1);

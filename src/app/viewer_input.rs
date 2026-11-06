@@ -49,7 +49,7 @@ pub(crate) fn pointer(ui: &egui::Ui, doc: &mut Doc, canvas: &Canvas, id: usize) 
     }
     if response.double_clicked() {
         let index = canvas.index_at(ui, doc, pointer.y, pointer.x);
-        if let Some((from, to)) = super::doc_lines::word_at(&doc.text(), index) {
+        if let Some((from, to)) = doc.word_at(index) {
             doc.move_caret(from, false);
             doc.move_caret(to, true);
         }
@@ -230,8 +230,14 @@ pub(crate) fn keyboard(ui: &egui::Ui, doc: &mut Doc, row_h: f32, block_enter: bo
                 doc.insert("    ");
                 changed = true;
             }
-            egui::Key::ArrowLeft => doc.move_caret(doc.caret().saturating_sub(1), modifiers.shift),
-            egui::Key::ArrowRight => doc.move_caret(doc.caret() + 1, modifiers.shift),
+            egui::Key::ArrowLeft => {
+                let to = doc.prev_char(doc.caret());
+                doc.move_caret(to, modifiers.shift);
+            }
+            egui::Key::ArrowRight => {
+                let to = doc.next_char(doc.caret());
+                doc.move_caret(to, modifiers.shift);
+            }
             egui::Key::ArrowUp => {
                 let target = if line == 0 { 0 } else { doc.index_of(line - 1, column) };
                 doc.move_caret(target, modifiers.shift);

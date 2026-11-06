@@ -237,7 +237,78 @@ impl Editor {
 
     /// Characters in a range, for the painter.
     pub(crate) fn slice(&self, from: usize, to: usize) -> String {
+        let len = self.len();
+        let from = from.min(len);
+        let to = to.min(len).max(from);
         self.buffer.snapshot().chars_for_range(from..to).collect()
+    }
+
+    /// The byte offset of the character before `offset`.
+    pub(crate) fn prev_char(&self, offset: usize) -> usize {
+        let rope = self.buffer.snapshot().as_rope().clone();
+        rope.floor_char_boundary(offset.saturating_sub(1))
+    }
+
+    /// The byte offset just past the character at `offset`.
+    pub(crate) fn next_char(&self, offset: usize) -> usize {
+        let rope = self.buffer.snapshot().as_rope().clone();
+        rope.ceil_char_boundary((offset + 1).min(self.len())).min(self.len())
+    }
+
+    /// Characters between the start of `row` and a byte offset inside it.
+    pub(crate) fn char_column(&self, row: usize, offset: usize) -> usize {
+        self.row_range(row)
+            .map(|(start, _)| {
+                let bytes = offset.max(start).min(self.len());
+                self.buffer.snapshot().chars_for_range(start..bytes).count()
+            })
+            .unwrap_or(0)
+    }
+
+    /// The byte offset of a character column in a row.
+    pub(crate) fn offset_at_column(&self, row: usize, char_column: usize) -> usize {
+        let last = self.line_count().saturating_sub(1);
+        let Some((start, end)) = self.row_range(row.min(last)) else {
+            return self.len();
+        };
+        self.buffer
+            .snapshot()
+            .chars_for_range(start..end)
+            .take(char_column)
+            .map(|character| character.len_utf8())
+            .sum::<usize>()
+            + start
+    }
+
+    /// Every match of `needle`, as byte ranges, reading at most `budget` bytes.
+    ///
+    /// `budget` is what keeps typing in the search box cheap: the caller passes a few MB while
+    /// the query is being typed and `usize::MAX` when the reader presses Enter.
+    pub(crate) fn find_within(
+        &self, needle: &str, case: bool, budget: usize,
+    ) -> Vec<(usize, usize)> {
+        if needle.is_empty() {
+            return Vec::new();
+        }
+        let limit = self.len().min(budget);
+        let haystack = self.slice(0, limit);
+        // `to_ascii_lowercase` keeps byte lengths, so every match still indexes the real buffer.
+        let (haystack, needle) = if case {
+            (haystack, needle.to_owned())
+        } else {
+            (haystack.to_ascii_lowercase(), needle.to_ascii_lowercase())
+        };
+        let mut hits = Vec::new();
+        let mut at = 0;
+        while let Some(found) = haystack[at..].find(&needle) {
+            let start = at + found;
+            hits.push((start, start + needle.len()));
+            if hits.len() >= 20_000 {
+                break;
+            }
+            at = start + needle.len().max(1);
+        }
+        hits
     }
 
     /// The byte range of a row, without its newline.
@@ -268,85 +339,5 @@ impl Editor {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::Editor;
-
-    #[test]
-    fn typing_inserts_at_the_caret() {
-        let mut editor = Editor::new();
-        editor.insert("abc");
-        assert_eq!(editor.text(), "abc");
-        assert_eq!(editor.caret(), 3);
-    }
-
-    #[test]
-    fn a_chinese_character_is_one_character() {
-        let mut editor = Editor::new();
-        editor.insert("中文行");
-        assert_eq!(editor.line_count(), 1);
-        assert_eq!(editor.line_col(editor.caret()), (0, 9), "three bytes per character");
-        editor.move_caret(3, false);
-        editor.insert("第");
-        assert_eq!(editor.text(), "中第文行");
-    }
-
-    #[test]
-    fn backspace_removes_a_whole_character() {
-        let mut editor = Editor::new();
-        editor.insert("第中");
-        editor.backspace();
-        assert_eq!(editor.text(), "第");
-        assert_eq!(editor.caret(), 3);
-    }
-
-    #[test]
-    fn a_newline_makes_a_row() {
-        let mut editor = Editor::new();
-        editor.insert("a\nb");
-        assert_eq!(editor.line_count(), 2);
-        assert_eq!(editor.line_text(0), "a");
-        assert_eq!(editor.line_text(1), "b");
-        assert_eq!(editor.line_col(editor.caret()), (1, 1));
-    }
-
-    #[test]
-    fn undo_restores_the_previous_text() {
-        let mut editor = Editor::new();
-        editor.insert("hello");
-        assert!(editor.undo());
-        assert_eq!(editor.text(), "");
-        assert!(editor.redo());
-        assert_eq!(editor.text(), "hello");
-    }
-
-    #[test]
-    fn a_repeated_pre_edit_replaces_the_composition() {
-        let mut editor = Editor::new();
-        editor.ime_preedit("z");
-        editor.ime_preedit("zh");
-        editor.ime_preedit("zhong");
-        assert_eq!(editor.text(), "zhong", "refining a composition never appends");
-        assert_eq!(editor.composition(), Some((0, 5)));
-    }
-
-    #[test]
-    fn a_commit_keeps_the_text_once() {
-        let mut editor = Editor::new();
-        editor.ime_preedit("zhong");
-        editor.ime_commit("中");
-        assert_eq!(editor.text(), "中");
-        assert_eq!(editor.composition(), None);
-        assert!(editor.ime_owns_text());
-        editor.end_input_frame();
-        assert!(!editor.ime_owns_text());
-    }
-
-    #[test]
-    fn a_cancelled_composition_leaves_nothing_behind() {
-        let mut editor = Editor::new();
-        editor.ime_preedit("zhong");
-        editor.ime_cancel();
-        assert_eq!(editor.text(), "");
-        assert_eq!(editor.composition(), None);
-    }
-}
+#[path = "editor_model_tests.rs"]
+mod editor_model_tests;
