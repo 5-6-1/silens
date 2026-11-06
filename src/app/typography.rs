@@ -15,11 +15,13 @@ pub(crate) enum Family {
     Mono,
     Serif,
     Sans,
+    /// A face the reader picked from the system's font folder.
+    Custom,
 }
 
 impl Family {
     /// Every family, in menu order.
-    pub(crate) const ALL: [Family; 3] = [Family::Mono, Family::Serif, Family::Sans];
+    pub(crate) const ALL: [Family; 4] = [Family::Mono, Family::Serif, Family::Sans, Family::Custom];
 
     /// The parameter value that means this family.
     pub(crate) fn code(self) -> f32 {
@@ -27,6 +29,7 @@ impl Family {
             Family::Mono => 0.0,
             Family::Serif => 1.0,
             Family::Sans => 2.0,
+            Family::Custom => 3.0,
         }
     }
 
@@ -35,6 +38,7 @@ impl Family {
         match code.round() as i32 {
             1 => Family::Serif,
             2 => Family::Sans,
+            3 => Family::Custom,
             _ => Family::Mono,
         }
     }
@@ -45,6 +49,7 @@ impl Family {
             Family::Mono => "等宽",
             Family::Serif => "衬线",
             Family::Sans => "无衬线",
+            Family::Custom => "系统字体",
         }
     }
 
@@ -54,6 +59,7 @@ impl Family {
             Family::Mono => egui::FontFamily::Monospace,
             Family::Serif => egui::FontFamily::Name("serif".into()),
             Family::Sans => egui::FontFamily::Name("sans".into()),
+            Family::Custom => egui::FontFamily::Name("custom".into()),
         }
     }
 

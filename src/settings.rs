@@ -10,6 +10,8 @@ use std::path::PathBuf;
 #[derive(Clone, Debug)]
 pub struct Settings {
     pub font_size: f32,
+    /// The system face used by the `系统字体` family, e.g. `consola.ttf`.
+    pub font_file: Option<String>,
     pub wrap: bool,
     /// Last opened address, reopened when the app starts without arguments.
     pub last_path: Option<PathBuf>,
@@ -33,6 +35,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             font_size: 13.0,
+            font_file: None,
             wrap: false,
             last_path: None,
             sidebar_open: true,
@@ -78,6 +81,7 @@ impl Settings {
                 }
                 "wrap" => settings.wrap = value == "true",
                 "theme" => settings.theme = value.to_owned(),
+                "font_file" => settings.font_file = Some(value.to_owned()),
                 "session" => settings.session.push(value.to_owned()),
                 "last_path" => settings.last_path = Some(PathBuf::from(value)),
                 key if key.starts_with("typography.") => {
@@ -107,6 +111,9 @@ impl Settings {
         text.push_str(&format!("font_size = {}\n", self.font_size));
         text.push_str(&format!("wrap = {}\n", self.wrap));
         text.push_str(&format!("theme = {}\n", self.theme));
+        if let Some(face) = &self.font_file {
+            text.push_str(&format!("font_file = {face}\n"));
+        }
         for tab in &self.session {
             text.push_str(&format!("session = {tab}\n"));
         }

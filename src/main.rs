@@ -150,6 +150,10 @@ pub(crate) struct App {
     pub(crate) show_typography: bool,
     /// Set when the panel changed something, so the next frame rebuilds what it cached.
     pub(crate) typography_changed: bool,
+    /// The system face the `系统字体` family uses.
+    pub(crate) font_file: Option<String>,
+    /// Set when the font stack must be rebuilt (a new face was chosen).
+    pub(crate) fonts_dirty: bool,
     pub(crate) wrap: bool,
     pub(crate) sidebar_open: bool,
     pub(crate) sidebar_width: f32,
@@ -210,6 +214,8 @@ impl App {
             font_size: settings.font_size,
             show_typography: false,
             typography_changed: false,
+            font_file: settings.font_file.clone(),
+            fonts_dirty: false,
             wrap: settings.wrap,
             sidebar_open: settings.sidebar_open,
             sidebar_width: settings.sidebar_width,
@@ -275,7 +281,7 @@ fn main() -> eframe::Result {
         options,
         Box::new(move |cc| {
             theme::apply(&cc.egui_ctx);
-            app::fonts::install_fonts(&cc.egui_ctx);
+            app::fonts::install_fonts(&cc.egui_ctx, app::fonts::chosen_face().as_deref());
             Ok(Box::new(app))
         }),
     );

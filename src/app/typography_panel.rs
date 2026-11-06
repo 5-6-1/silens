@@ -36,6 +36,25 @@ impl App {
                     }
                 }
             });
+            // The system face is a list, not a text field: every name here is a file that
+            // was found on disk, so a typo cannot leave the window without a font.
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new("系统字体").size(12.0).color(theme::text2()));
+                let current = self.font_file.clone().unwrap_or_default();
+                egui::ComboBox::from_id_salt("font-face")
+                    .selected_text(if current.is_empty() { "（未选）" } else { &current })
+                    .show_ui(ui, |ui| {
+                        for face in crate::app::fonts::system_faces() {
+                            if ui.selectable_label(face == current, &face).clicked() {
+                                self.set_font_file(Some(face.clone()));
+                                self.set_value(
+                                    "font",
+                                    crate::app::typography::Family::Custom.code(),
+                                );
+                            }
+                        }
+                    });
+            });
             ui.horizontal(|ui| {
                 ui.label(egui::RichText::new("字号").size(12.0).color(theme::text2()));
                 if ui.button("−").clicked() {
@@ -82,5 +101,12 @@ impl App {
         };
         self.config_values[index].insert(key, value);
         self.typography_changed = true;
+    }
+
+    /// Choose the system face, reloading the font stack so it takes effect at once.
+    fn set_font_file(&mut self, face: Option<String>) {
+        self.font_file = face;
+        self.typography_changed = true;
+        self.fonts_dirty = true;
     }
 }

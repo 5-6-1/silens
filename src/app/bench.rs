@@ -41,7 +41,7 @@ fn run() {
     // A headless context is enough to lay text out: fonts and shaping do not need a
     // window, which is exactly what makes this a cheap, repeatable measurement.
     let ctx = egui::Context::default();
-    crate::app::fonts::install_fonts(&ctx);
+    crate::app::fonts::install_fonts(&ctx, None);
     // egui builds its font atlas at the first pass; laying text out needs one
     // open pass, and no window is involved.
     ctx.begin_pass(Default::default());

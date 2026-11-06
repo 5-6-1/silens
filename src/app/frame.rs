@@ -173,6 +173,9 @@ impl App {
             eprintln!("[frame] body={body_ms:.1}");
         }
         self.typography_panel(&ctx);
+        if std::mem::take(&mut self.fonts_dirty) {
+            app::fonts::install_fonts(&ctx, self.font_file.as_deref());
+        }
         if std::mem::take(&mut self.typography_changed) {
             self.persist();
         }
