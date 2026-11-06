@@ -9,6 +9,7 @@ pub(crate) mod editor;
 pub(crate) mod editor_model;
 pub(crate) mod files;
 pub(crate) mod find;
+pub(crate) mod font_names;
 pub(crate) mod fonts;
 pub(crate) mod frame;
 pub(crate) mod menu;

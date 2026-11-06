@@ -109,10 +109,16 @@ pub(crate) fn view(
     // on a big file. Three lines per notch, like every other editor.
     // Over the bar the wheel is fine: one line a notch, for placing the view on a huge
     // file instead of jumping tens of lines at a time.
-    let over_bar = ui
-        .input(|input| input.pointer.hover_pos())
-        .is_some_and(|pos| pos.x >= full.right() - 20.0 && full.contains(pos));
-    let wheel = if over_bar {
+    // Where the pointer is decides who owns the wheel. A panel or a dropdown can cover the
+    // text, and egui reports those as wanting the pointer: scrolling a font list must not
+    // scroll the document underneath it.
+    let pointer = ui.input(|input| input.pointer.hover_pos());
+    let over_text = pointer.is_some_and(|pos| clip.contains(pos));
+    let over_bar = pointer.is_some_and(|pos| pos.x >= full.right() - 20.0 && full.contains(pos));
+    let claimed = ui.ctx().egui_wants_pointer_input();
+    let wheel = if !over_text && !over_bar || claimed {
+        0.0
+    } else if over_bar {
         super::viewer_scroll::fine_lines(ui, true) * row_h
     } else {
         super::viewer_wheel::wheel_delta(ui, row_h, viewport_h)

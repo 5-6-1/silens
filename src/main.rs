@@ -154,6 +154,9 @@ pub(crate) struct App {
     pub(crate) font_file: Option<String>,
     /// Set when the font stack must be rebuilt (a new face was chosen).
     pub(crate) fonts_dirty: bool,
+    /// The face picker is open, and what has been typed into its search box.
+    pub(crate) show_font_picker: bool,
+    pub(crate) font_query: String,
     pub(crate) wrap: bool,
     pub(crate) sidebar_open: bool,
     pub(crate) sidebar_width: f32,
@@ -216,6 +219,8 @@ impl App {
             typography_changed: false,
             font_file: settings.font_file.clone(),
             fonts_dirty: false,
+            show_font_picker: false,
+            font_query: String::new(),
             wrap: settings.wrap,
             sidebar_open: settings.sidebar_open,
             sidebar_width: settings.sidebar_width,
