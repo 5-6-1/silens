@@ -47,14 +47,6 @@ pub(crate) struct ViewOutcome {
 ///
 /// The offset is ours, not the scroll area's: one owner for "where the view is" is what
 /// keeps the caret, the wheel, and paging from disagreeing.
-
-/// A row and column, resolved to the visual line that holds it (the row itself without wrap).
-fn visual_of(settings: &ViewSettings<'_>, doc: &Doc, row: usize, column: usize) -> usize {
-    match if settings.wrap_enabled { settings.wrap_cache.as_ref() } else { None } {
-        Some(map) => map.visual_of(row, column, &doc.line_text(row)),
-        None => row,
-    }
-}
 pub(crate) fn view(
     ui: &mut egui::Ui, doc: &mut Doc, id: usize, settings: &mut ViewSettings<'_>,
 ) -> ViewOutcome {
@@ -236,18 +228,18 @@ pub(crate) fn view(
 
     super::viewer_cues::draw_matches(ui, &painter, doc, &canvas, settings, first, last);
 
-    super::viewer_rows::paint_rows(
+    super::viewer_rows::paint_rows(super::viewer_rows::Rows {
         ui,
-        &painter,
+        painter: &painter,
         doc,
-        &canvas,
+        canvas: &canvas,
         settings,
-        settings.font_size,
+        font: &font,
         first,
         last,
         wide_chars,
-        &font,
-    );
+    });
+
     if settings.editable {
         super::viewer_cues::indent_guides(&painter, doc, &canvas, first, last);
         super::viewer_cues::bracket_box(&painter, doc, &canvas, first, last);
@@ -300,6 +292,14 @@ pub(crate) fn view(
     }
 
     ViewOutcome { changed, offset }
+}
+
+/// A row and column, resolved to the visual line that holds it (the row itself without wrap).
+fn visual_of(settings: &ViewSettings<'_>, doc: &Doc, row: usize, column: usize) -> usize {
+    match if settings.wrap_enabled { settings.wrap_cache.as_ref() } else { None } {
+        Some(map) => map.visual_of(row, column, &doc.line_text(row)),
+        None => row,
+    }
 }
 
 #[cfg(test)]

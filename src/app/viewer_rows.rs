@@ -12,10 +12,22 @@ use super::viewer::ViewSettings;
 use super::viewer_hit::Canvas;
 
 /// Paint every visible visual line, plus its row number when it starts a row.
-pub(crate) fn paint_rows(
-    ui: &Ui, painter: &Painter, doc: &Doc, canvas: &Canvas, settings: &mut ViewSettings<'_>,
-    font_size: f32, first: usize, last: usize, wide_chars: usize, font: &FontId,
-) {
+/// Everything the row loop needs, bundled so the call has one argument per idea.
+pub(crate) struct Rows<'a, 'b> {
+    pub(crate) ui: &'a Ui,
+    pub(crate) painter: &'a Painter,
+    pub(crate) doc: &'a Doc,
+    pub(crate) canvas: &'a Canvas,
+    pub(crate) settings: &'a mut ViewSettings<'b>,
+    pub(crate) font: &'a FontId,
+    pub(crate) first: usize,
+    pub(crate) last: usize,
+    pub(crate) wide_chars: usize,
+}
+
+pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
+    let Rows { ui, painter, doc, canvas, settings, font, first, last, wide_chars } = rows;
+    let font_size = settings.font_size;
     // A wrapped row's text is fetched once and reused by all of its visual lines.
     let mut fetched_row = usize::MAX;
     let mut row_text = String::new();
