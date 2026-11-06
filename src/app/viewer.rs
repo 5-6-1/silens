@@ -146,6 +146,7 @@ pub(crate) fn view(
                 editable: settings.editable,
                 block_enter: settings.block_enter,
             },
+            if settings.wrap_enabled { settings.wrap_cache.as_ref() } else { None },
             id,
         );
         changed = applied.changed;

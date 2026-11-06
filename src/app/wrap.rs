@@ -1,5 +1,4 @@
 //! Soft wrap: splitting a logical row into the visual lines it occupies.
-#![allow(dead_code)] // the painter is wired in the next commit of this goal
 
 //!
 //! The rest of the viewer measures text with real font metrics (`viewer_metrics`), which is

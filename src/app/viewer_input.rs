@@ -8,7 +8,10 @@ pub(crate) use super::viewer_hit::Canvas;
 
 /// Where the rows are on screen, so a click can be turned into a caret position.
 /// Click, drag, and double-click. Returns whether the caret or selection changed.
-pub(crate) fn pointer(ui: &egui::Ui, doc: &mut Doc, canvas: &Canvas, id: usize) -> Option<i32> {
+pub(crate) fn pointer(
+    ui: &egui::Ui, doc: &mut Doc, canvas: &Canvas, wrap: Option<&super::wrap_map::WrapMap>,
+    id: usize,
+) -> Option<i32> {
     let response = ui.interact(
         canvas.clip,
         ui.make_persistent_id(("view-click", id)),
@@ -21,7 +24,7 @@ pub(crate) fn pointer(ui: &egui::Ui, doc: &mut Doc, canvas: &Canvas, id: usize) 
         ui.ctx().set_cursor_icon(egui::CursorIcon::Text);
     }
     if response.double_clicked() {
-        let index = canvas.index_at(ui, doc, pointer.y, pointer.x);
+        let index = canvas.index_at(ui, doc, wrap, pointer.y, pointer.x);
         if let Some((from, to)) = doc.word_at(index) {
             doc.move_caret(from, false);
             doc.move_caret(to, true);
@@ -30,7 +33,7 @@ pub(crate) fn pointer(ui: &egui::Ui, doc: &mut Doc, canvas: &Canvas, id: usize) 
     }
     if response.clicked() || response.dragged() {
         response.request_focus();
-        let index = canvas.index_at(ui, doc, pointer.y, pointer.x);
+        let index = canvas.index_at(ui, doc, wrap, pointer.y, pointer.x);
         doc.move_caret(index, shift || response.dragged());
     }
     // A drag that leaves the view keeps scrolling: the further out, the faster.

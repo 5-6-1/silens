@@ -40,17 +40,32 @@ impl Canvas {
     ///
     /// The column is found by measuring prefixes with the real font, the same way the
     /// row is drawn: an estimate put the click and the glyph ~15% apart on Chinese text.
-    pub(crate) fn index_at(&self, ui: &egui::Ui, doc: &Doc, y: f32, x: f32) -> usize {
+    pub(crate) fn index_at(
+        &self, ui: &egui::Ui, doc: &Doc, wrap: Option<&super::wrap_map::WrapMap>, y: f32, x: f32,
+    ) -> usize {
         // Relative, for the same reason: the absolute product is quantised at huge rows.
         let first_top = self.first as f64 * self.row_h as f64;
         let down = (y - self.screen_top - self.top_pad) as f64 + (self.offset as f64 - first_top);
-        let line = self.first + (down / self.row_h as f64).floor().max(0.0) as usize;
-        let line = line.min(self.lines.saturating_sub(1));
-        let text = doc.line_text(line);
+        let visual = self.first + (down / self.row_h as f64).floor().max(0.0) as usize;
+        let visual = visual.min(self.lines.saturating_sub(1));
+        // A visual line is a row when wrap is off, and a chunk of a row when it is on.
+        let (row, base, end) = match wrap {
+            Some(map) => {
+                let (row, chunk) = map.resolve(visual);
+                let text = doc.line_text(row);
+                let starts = super::wrap::chunk_starts(&text, map.usable(), self.font_size);
+                let base = starts.get(chunk).copied().unwrap_or(0);
+                let end = starts.get(chunk + 1).copied().unwrap_or_else(|| text.chars().count());
+                (row, base, end)
+            }
+            None => (visual, 0, usize::MAX),
+        };
+        let text = doc.line_text(row);
+        let chunk: String = text.chars().skip(base).take(end.saturating_sub(base)).collect();
         let font = egui::FontId::monospace(self.font_size);
         let target = x - self.gutter;
-        let column = super::viewer_metrics::column_at(ui, &text, &font, target);
-        doc.index_of(line, column)
+        let local = super::viewer_metrics::column_at(ui, &chunk, &font, target);
+        doc.index_of(row, base + local)
     }
 }
 

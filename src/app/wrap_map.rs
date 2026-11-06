@@ -1,5 +1,4 @@
 //! The wrap map: which visual line belongs to which part of which row.
-#![allow(dead_code)] // the painter is wired in the next commit of this goal
 
 //!
 //! With wrap off, visual line `i` is row `i`. With it on, a row can occupy several visual lines,

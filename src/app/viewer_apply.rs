@@ -40,7 +40,9 @@ pub(crate) struct Applied {
 }
 
 /// Apply this frame's input to `doc`. Call once per frame, on the first pass only.
-pub(crate) fn apply(ui: &egui::Ui, doc: &mut Doc, frame: &Frame, id: usize) -> Applied {
+pub(crate) fn apply(
+    ui: &egui::Ui, doc: &mut Doc, frame: &Frame, wrap: Option<&super::wrap_map::WrapMap>, id: usize,
+) -> Applied {
     let mut applied = Applied::default();
     // Read-only is a restriction, not a different viewer: the pointer still places the
     // caret and drags a selection, and the clipboard still copies. Only the operations
@@ -74,7 +76,7 @@ pub(crate) fn apply(ui: &egui::Ui, doc: &mut Doc, frame: &Frame, id: usize) -> A
             top_pad: frame.top_pad,
             lines: frame.lines,
         };
-        if let Some(rows) = super::viewer_input::pointer(ui, doc, &canvas, id) {
+        if let Some(rows) = super::viewer_input::pointer(ui, doc, &canvas, wrap, id) {
             applied.scroll = rows as f32 * frame.row_h;
             // Take the selection to the edge the drag reached, so it keeps growing.
             let edge = if rows > 0 {
