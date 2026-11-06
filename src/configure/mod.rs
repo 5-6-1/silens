@@ -253,7 +253,7 @@ pub trait RenderConfigure: Identity {
     }
     /// Knobs the reader can tune for this renderer.
     fn parameters(&self) -> Vec<Parameter> {
-        Vec::new()
+        typography_parameters()
     }
 
     /// Byte ranges that match `query` in `text`. The default is a plain
@@ -333,6 +333,8 @@ pub struct Parameter {
 
 /// Values for one configuration's parameters.
 pub type ParameterValues = HashMap<&'static str, f32>;
+pub(crate) mod typography;
+pub use typography::typography_parameters;
 
 /// Suffixes that have a grammar in the bundled set. A static list keeps the
 /// grammar set (and its memory) unloaded until highlighting is actually used.

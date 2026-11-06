@@ -84,6 +84,6 @@ impl RenderConfigure for MarkdownConfigure {
     }
 
     fn parameters(&self) -> Vec<Parameter> {
-        vec![Parameter { key: "size", label: "正文字号", min: 11.0, max: 24.0, default: 14.0 }]
+        super::typography_parameters()
     }
 }

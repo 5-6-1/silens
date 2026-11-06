@@ -13,6 +13,8 @@ use crate::theme;
 /// What the view needs to know that is not in the document.
 pub(crate) struct ViewSettings<'a> {
     pub(crate) font_size: f32,
+    /// The body font (family and size) of the active configuration.
+    pub(crate) font: FontId,
     pub(crate) palette: &'a theme::Palette,
     /// Where the view is scrolled, in pixels, as stored for this tab.
     pub(crate) offset: f32,
@@ -56,7 +58,7 @@ pub(crate) fn view(
         eprintln!("[input] view #{}", VIEWS.fetch_add(1, Ordering::Relaxed) + 1);
     }
     let row_h = row_height(settings.font_size);
-    let font = FontId::monospace(settings.font_size);
+    let font = settings.font.clone();
     let gutter_width = gutter_width(settings.font_size, doc.line_count());
     // Six pixels of air above the first row; the rows used to start flush against
     // the menu bar, which read as cramped.
@@ -144,6 +146,7 @@ pub(crate) fn view(
                 top_pad: TOP_PAD,
                 lines,
                 editable: settings.editable,
+                font: settings.font.clone(),
                 block_enter: settings.block_enter,
             },
             if settings.wrap_enabled { settings.wrap_cache.as_ref() } else { None },

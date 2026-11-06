@@ -153,6 +153,26 @@ impl App {
 
     /// Body size comes from the active configuration's parameters, not from a
     /// global zoom control.
+    /// The body font of the active configuration: family and size together.
+    pub(crate) fn body_font(&self) -> egui::FontId {
+        let index = self.resolved_config();
+        let code = self
+            .config_values
+            .get(index)
+            .and_then(|values| values.get("font").copied())
+            .unwrap_or(0.0);
+        super::typography::Family::from_code(code).font_id(self.body_size())
+    }
+
+    /// Whether rows wrap for the active configuration.
+    pub(crate) fn body_wrap(&self) -> bool {
+        let index = self.resolved_config();
+        self.config_values
+            .get(index)
+            .and_then(|values| values.get("wrap").copied())
+            .map_or(self.wrap, |value| value >= 0.5)
+    }
+
     pub(crate) fn body_size(&self) -> f32 {
         let index = self.resolved_config();
         self.config_values

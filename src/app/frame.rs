@@ -172,6 +172,7 @@ impl App {
         if trace && body_ms > 20.0 {
             eprintln!("[frame] body={body_ms:.1}");
         }
+        self.typography_panel(&ctx);
         self.conflict_banner(ui, body);
 
         let (left_text, right_text) = self.status_text();

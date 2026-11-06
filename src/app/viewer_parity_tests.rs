@@ -23,6 +23,7 @@ fn painted_text(editable: bool) -> Vec<(i32, i32, String)> {
     let output = ctx.run_ui(RawInput::default(), |ui| {
         let settings = &mut ViewSettings {
             font_size: 13.0,
+            font: egui::FontId::monospace(13.0),
             palette: crate::theme::active(),
             offset: 0.0,
             editable,
@@ -110,6 +111,7 @@ fn painted_at(left: f32) -> Vec<(i32, String)> {
         shifted.set_clip_rect(rect);
         let settings = &mut ViewSettings {
             font_size: 13.0,
+            font: egui::FontId::monospace(13.0),
             palette: crate::theme::active(),
             offset: 0.0,
             editable: true,

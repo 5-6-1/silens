@@ -198,6 +198,6 @@ impl RenderConfigure for CsvConfigure {
     }
 
     fn parameters(&self) -> Vec<Parameter> {
-        vec![Parameter { key: "size", label: "表格字号", min: 10.0, max: 22.0, default: 13.0 }]
+        super::typography_parameters()
     }
 }

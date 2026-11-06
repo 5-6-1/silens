@@ -146,6 +146,10 @@ pub(crate) struct App {
     pub(crate) focus_editor: bool,
     pub(crate) status: String,
     pub(crate) font_size: f32,
+    /// The 排版 sheet is open.
+    pub(crate) show_typography: bool,
+    /// Set when the panel changed something, so the next frame rebuilds what it cached.
+    pub(crate) typography_changed: bool,
     pub(crate) wrap: bool,
     pub(crate) sidebar_open: bool,
     pub(crate) sidebar_width: f32,
@@ -200,6 +204,8 @@ impl App {
             focus_editor: true,
             status: String::new(),
             font_size: settings.font_size,
+            show_typography: false,
+            typography_changed: false,
             wrap: settings.wrap,
             sidebar_open: settings.sidebar_open,
             sidebar_width: settings.sidebar_width,

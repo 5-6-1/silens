@@ -19,6 +19,8 @@ pub(crate) struct Frame {
     pub(crate) gutter: f32,
     pub(crate) row_h: f32,
     pub(crate) font_size: f32,
+    /// The body font of the active configuration.
+    pub(crate) font: egui::FontId,
     pub(crate) offset: f32,
     pub(crate) lines: usize,
     /// Whether this side is allowed to change the document at all.
@@ -102,7 +104,7 @@ pub(crate) fn apply(
 fn caret_rect(ui: &egui::Ui, doc: &Doc, frame: &Frame) -> Rect {
     let (line, column) = doc.line_col(doc.caret());
     let prefix: String = doc.line_text(line).chars().take(column).collect();
-    let font = egui::FontId::monospace(frame.font_size);
+    let font = frame.font.clone();
     let x = frame.gutter + super::viewer_metrics::width(ui, &prefix, &font);
     // f64 first: at row 4 million the f32 product would be off by whole rows.
     let down = line as f64 * frame.row_h as f64 - frame.offset as f64;

@@ -24,6 +24,7 @@ fn frame(doc: &mut Doc, rows: &mut RowCache, events: Vec<Event>, editable: bool)
     let output = ctx.run_ui(input, |ui| {
         let settings = &mut ViewSettings {
             font_size: 13.0,
+            font: egui::FontId::monospace(13.0),
             palette: crate::theme::active(),
             offset: 0.0,
             editable,

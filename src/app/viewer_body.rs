@@ -17,6 +17,9 @@ impl crate::App {
         let highlight = self.active_highlight_suffix();
         // While the find bar is open, Enter belongs to it, not to the document.
         let block_enter = self.find.open;
+        // The configuration's typography, read before anything is borrowed mutably.
+        let font = self.body_font();
+        let wrap_on = self.body_wrap();
         let Some(doc) = self.tabs.get_mut(index) else {
             return;
         };
@@ -60,6 +63,7 @@ impl crate::App {
         }
         let settings = &mut ViewSettings {
             font_size,
+            font,
             palette: theme::active(),
             offset: state.edit_offset,
             editable,
@@ -68,7 +72,7 @@ impl crate::App {
             current_match,
             rows: &mut state.rows,
             block_enter,
-            wrap_enabled: self.wrap && doc_state.line_count() <= 400_000,
+            wrap_enabled: wrap_on && doc_state.line_count() <= 400_000,
             wrap_cache: &mut state.wrap_cache,
             generation: state.generation,
             followed: &mut state.followed_caret,

@@ -179,6 +179,6 @@ impl RenderConfigure for JsonConfigure {
     }
 
     fn parameters(&self) -> Vec<Parameter> {
-        vec![Parameter { key: "size", label: "树字号", min: 10.0, max: 20.0, default: 13.0 }]
+        super::typography_parameters()
     }
 }

@@ -23,6 +23,8 @@ pub(crate) mod startup;
 pub(crate) mod status;
 pub(crate) mod tabs;
 pub(crate) mod text_util;
+pub(crate) mod typography;
+pub(crate) mod typography_panel;
 pub(crate) mod viewer;
 pub(crate) mod viewer_apply;
 pub(crate) mod viewer_body;
