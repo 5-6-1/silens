@@ -191,6 +191,10 @@ impl App {
             "light" => false,
             _ => !theme::system_prefers_light(),
         });
+        // Saved typography is per configuration, so it is applied to the values table
+        // rather than to a global size.
+        let mut config_values = app::startup::config_defaults();
+        app::startup::apply_saved_typography(&mut config_values, &settings);
         Self {
             tabs: Vec::new(),
             quick: None,
@@ -199,7 +203,7 @@ impl App {
             active: 0,
             mode: Mode::Edit,
             last_active: None,
-            config_values: app::startup::config_defaults(),
+            config_values,
             render: None,
             focus_editor: true,
             status: String::new(),

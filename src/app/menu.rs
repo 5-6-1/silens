@@ -90,7 +90,7 @@ impl App {
                     self.show_typography = true;
                     ui.close();
                 }
-                let wrap = if self.wrap { "关闭自动换行" } else { "自动换行" };
+                let wrap = if self.body_wrap() { "关闭自动换行" } else { "自动换行" };
                 if Self::menu_row(ui, wrap, "") {
                     action = Some(Action::Wrap);
                     ui.close();

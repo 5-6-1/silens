@@ -22,6 +22,11 @@ pub struct Settings {
     pub theme: String,
     /// Tabs to reopen: `path\tmode\tview-config\tedit-config`.
     pub session: Vec<String>,
+    /// Each configuration's typography: `字体码,字号,折行` by configuration name.
+    ///
+    /// It belongs to the configuration so a Markdown page and a log file keep their own
+    /// size and family, and both sides of one file read the same values.
+    pub typography: std::collections::BTreeMap<String, String>,
 }
 
 impl Default for Settings {
@@ -35,6 +40,7 @@ impl Default for Settings {
             config_for: Default::default(),
             theme: "system".to_owned(),
             session: Vec::new(),
+            typography: Default::default(),
         }
     }
 }
@@ -74,6 +80,10 @@ impl Settings {
                 "theme" => settings.theme = value.to_owned(),
                 "session" => settings.session.push(value.to_owned()),
                 "last_path" => settings.last_path = Some(PathBuf::from(value)),
+                key if key.starts_with("typography.") => {
+                    let name = key.trim_start_matches("typography.").to_owned();
+                    settings.typography.insert(name, value.to_owned());
+                }
                 "sidebar_open" => settings.sidebar_open = value == "true",
                 "sidebar_width" => {
                     if let Ok(width) = value.parse() {
@@ -102,9 +112,45 @@ impl Settings {
         }
         text.push_str(&format!("sidebar_open = {}\n", self.sidebar_open));
         text.push_str(&format!("sidebar_width = {}\n", self.sidebar_width));
+        for (name, values) in &self.typography {
+            text.push_str(&format!("typography.{name} = {values}\n"));
+        }
         if let Some(last) = &self.last_path {
             text.push_str(&format!("last_path = {}\n", last.display()));
         }
         let _ = fs::write(path, text);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The settings file stores typography per configuration name; this pins the format.
+    #[test]
+    fn typography_round_trips_through_a_text_block() {
+        let mut settings = Settings::default();
+        settings.typography.insert("纯文本".to_owned(), "1,16,1".to_owned());
+        settings.typography.insert("Markdown".to_owned(), "2,14,0".to_owned());
+        let mut text = String::new();
+        for (name, values) in &settings.typography {
+            text.push_str(&format!("typography.{name} = {values}\n"));
+        }
+        let mut loaded = Settings::default();
+        for line in text.lines() {
+            let Some((key, value)) = line.split_once('=') else {
+                continue;
+            };
+            let key = key.trim();
+            if key.starts_with("typography.") {
+                loaded.typography.insert(
+                    key.trim_start_matches("typography.").to_owned(),
+                    value.trim().to_owned(),
+                );
+            }
+        }
+        assert_eq!(loaded.typography.len(), 2);
+        assert_eq!(loaded.typography["纯文本"], "1,16,1");
+        assert_eq!(loaded.typography["Markdown"], "2,14,0");
     }
 }

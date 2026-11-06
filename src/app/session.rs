@@ -182,6 +182,22 @@ fn recovery_dir() -> Option<std::path::PathBuf> {
     Some(base.join("just-open").join("recovery"))
 }
 
+impl App {
+    /// Each configuration's typography as `字体码,字号,折行`, for the settings file.
+    pub(crate) fn typography_lines(&self) -> std::collections::BTreeMap<String, String> {
+        let mut out = std::collections::BTreeMap::new();
+        for (index, configure) in CONFIGURES.iter().enumerate() {
+            let Some(values) = self.config_values.get(index) else {
+                continue;
+            };
+            let font = values.get("font").copied().unwrap_or(0.0);
+            let size = values.get("size").copied().unwrap_or(self.font_size);
+            let wrap = values.get("wrap").copied().unwrap_or(f32::from(self.wrap));
+            out.insert(configure.name().to_owned(), format!("{font},{size},{wrap}"));
+        }
+        out
+    }
+}
 #[cfg(test)]
 mod session_tests {
     use super::*;

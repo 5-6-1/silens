@@ -173,6 +173,9 @@ impl App {
             eprintln!("[frame] body={body_ms:.1}");
         }
         self.typography_panel(&ctx);
+        if std::mem::take(&mut self.typography_changed) {
+            self.persist();
+        }
         self.conflict_banner(ui, body);
 
         let (left_text, right_text) = self.status_text();

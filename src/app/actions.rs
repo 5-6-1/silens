@@ -52,7 +52,14 @@ impl App {
             }
             Action::SelectAll => self.send_shortcut(ctx, egui::Key::A),
             Action::Wrap => {
-                self.wrap = !self.wrap;
+                // Waiting is a property of the configuration now, so toggling it here must
+                // not touch the global default the other configurations fall back to.
+                let index = self.resolved_config();
+                let wrap =
+                    self.config_values.get(index).and_then(|values| values.get("wrap")).copied();
+                let wrap = wrap.map_or(self.wrap, |value| value >= 0.5);
+                self.config_values[index].insert("wrap", if wrap { 0.0 } else { 1.0 });
+                self.typography_changed = true;
                 self.persist();
             }
             Action::Shortcuts => self.show_shortcuts = true,

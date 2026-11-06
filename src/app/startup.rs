@@ -68,3 +68,33 @@ pub(crate) fn config_defaults() -> Vec<configure::ParameterValues> {
         })
         .collect()
 }
+
+/// Apply the typography saved for each configuration.
+///
+/// Values are stored per configuration *name*, so renaming a configuration in the registry
+/// simply means its saved typography is ignored rather than applied to the wrong type.
+pub(crate) fn apply_saved_typography(
+    values: &mut Vec<configure::ParameterValues>, settings: &crate::settings::Settings,
+) {
+    for (index, configure) in CONFIGURES.iter().enumerate() {
+        let Some(saved) = settings.typography.get(configure.name()) else {
+            continue;
+        };
+        let mut parts = saved.split(',');
+        let font = parts.next().and_then(|part| part.trim().parse::<f32>().ok());
+        let size = parts.next().and_then(|part| part.trim().parse::<f32>().ok());
+        let wrap = parts.next().and_then(|part| part.trim().parse::<f32>().ok());
+        let Some(values) = values.get_mut(index) else {
+            continue;
+        };
+        if let Some(font) = font {
+            values.insert("font", font);
+        }
+        if let Some(size) = size {
+            values.insert("size", size);
+        }
+        if let Some(wrap) = wrap {
+            values.insert("wrap", wrap);
+        }
+    }
+}
