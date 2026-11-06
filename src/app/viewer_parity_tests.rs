@@ -212,3 +212,39 @@ fn turning_wrap_on_does_not_move_the_first_row() {
     };
     assert_eq!(top(&wrapped), top(&unwrapped));
 }
+
+#[test]
+fn revealing_the_caret_uses_its_visual_line() {
+    // The caret sits on the first row, which is already visible, so revealing it must not
+    // scroll: with wrap on, a row can occupy several visual lines and a naive row-based
+    // calculation would scroll somewhere else.
+    let ctx = Context::default();
+    let mut doc = Doc::new(format!("{}\n尾行\n末行\n", "x".repeat(600)));
+    let mut rows = RowCache::default();
+    let mut followed = usize::MAX;
+    let mut wrap_cache = None;
+    let mut offset = 0.0;
+    let _ = ctx.run_ui(RawInput::default(), |ui| {
+        let settings = &mut ViewSettings {
+            font_size: 13.0,
+            font: egui::FontId::monospace(13.0),
+            palette: crate::theme::active(),
+            offset,
+            editable: true,
+            highlight: None,
+            matches: &[],
+            current_match: 0,
+            rows: &mut rows,
+            block_enter: false,
+            followed: &mut followed,
+            wrap_enabled: true,
+            wrap_cache: &mut wrap_cache,
+            generation: 0,
+        };
+        viewer::view(ui, &mut doc, 0, settings);
+        offset = settings.offset;
+    });
+    let map = wrap_cache.as_ref().expect("wrap built a map");
+    assert!(map.total() > 2, "the long row wraps into {} visual lines", map.total());
+    assert_eq!(offset, 0.0, "the visible caret needs no scrolling");
+}

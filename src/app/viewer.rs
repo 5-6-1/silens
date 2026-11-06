@@ -163,8 +163,10 @@ pub(crate) fn view(
     let caret = doc.caret();
     let follow = caret != *settings.followed;
     if follow {
-        let (caret_line, _) = doc.line_col(caret);
-        let top = caret_line as f32 * row_h;
+        let (caret_line, caret_column) = doc.line_col(caret);
+        // With wrap on, a row can sit several lines down from where its number suggests.
+        let caret_visual = visual_of(settings, doc, caret_line, caret_column);
+        let top = caret_visual as f32 * row_h;
         if top < offset {
             offset = top;
         } else if top + row_h > offset + viewport_h {
