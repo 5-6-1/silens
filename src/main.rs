@@ -202,6 +202,11 @@ impl App {
         // rather than to a global size.
         let mut config_values = app::startup::config_defaults();
         app::startup::apply_saved_typography(&mut config_values, &settings);
+        // A development affordance: open a sheet directly, for screenshots and for
+        // checking a face without hunting through the menu.
+        let panel = std::env::var("JUST_OPEN_PANEL").unwrap_or_default();
+        let (show_typography, show_font_picker) =
+            (panel == "typography" || panel == "fonts", panel == "fonts");
         Self {
             tabs: Vec::new(),
             quick: None,
@@ -215,11 +220,11 @@ impl App {
             focus_editor: true,
             status: String::new(),
             font_size: settings.font_size,
-            show_typography: false,
+            show_typography,
             typography_changed: false,
             font_file: settings.font_file.clone(),
             fonts_dirty: false,
-            show_font_picker: false,
+            show_font_picker,
             font_query: String::new(),
             wrap: settings.wrap,
             sidebar_open: settings.sidebar_open,

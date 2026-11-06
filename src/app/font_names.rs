@@ -98,17 +98,35 @@ fn u32_at(bytes: &[u8], offset: usize) -> Option<u32> {
 pub(crate) fn installed() -> &'static [(String, String)] {
     static FACES: std::sync::OnceLock<Vec<(String, String)>> = std::sync::OnceLock::new();
     FACES.get_or_init(|| {
-        let mut faces: Vec<(String, String)> = super::fonts::system_faces()
-            .into_iter()
-            .filter_map(|file| {
-                let bytes = std::fs::read(super::fonts::font_path(&file)).ok()?;
-                let name = family_name(&bytes).unwrap_or_else(|| file.clone());
-                Some((name, file))
-            })
-            .collect();
-        faces.sort_by_cached_key(|(name, file)| (name.to_lowercase(), file.clone()));
-        faces
+        // One row per family. A family ships as several files (regular, bold, italic...)
+        // and all of them call themselves the same name, so the *plainest* file wins:
+        // `arial.ttf` over `arialbd.ttf`, because that is the face a reader means.
+        let mut by_name: std::collections::BTreeMap<String, String> = Default::default();
+        for file in super::fonts::system_faces() {
+            let Ok(bytes) = std::fs::read(super::fonts::font_path(&file)) else {
+                continue;
+            };
+            let Some(name) = family_name(&bytes) else {
+                continue;
+            };
+            match by_name.get(&name) {
+                Some(existing) if plainness(existing) <= plainness(&file) => {}
+                _ => {
+                    by_name.insert(name, file);
+                }
+            }
+        }
+        by_name.into_iter().collect()
     })
+}
+
+/// Lower is plainer: a regular face before a bold, italic or condensed variant.
+fn plainness(file: &str) -> (u8, usize) {
+    let stem = file.trim_end_matches(".ttf").trim_end_matches(".ttc").to_lowercase();
+    let marked = ["bd", "bi", "it", "bo", "lt", "li", "n", "z"]
+        .iter()
+        .any(|suffix| stem.len() > 2 && stem.ends_with(suffix));
+    (u8::from(marked), file.len())
 }
 
 #[cfg(test)]
@@ -146,5 +164,10 @@ mod tests {
         let raw =
             "微软雅黑".encode_utf16().flat_map(|unit| unit.to_be_bytes()).collect::<Vec<u8>>();
         assert_eq!(decode(&raw, 3, 1).as_deref(), Some("微软雅黑"));
+    }
+    #[test]
+    fn a_regular_face_beats_its_variants() {
+        assert!(plainness("arial.ttf") < plainness("arialbd.ttf"));
+        assert!(plainness("georgia.ttf") < plainness("georgiai.ttf"));
     }
 }
