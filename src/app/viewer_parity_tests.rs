@@ -153,3 +153,62 @@ fn a_sidebar_moves_the_rows_with_the_text_area() {
     let shifted = indented.iter().find(|(_, text)| text == "alpha").expect("alpha is painted");
     assert_eq!(shifted.0 - first.0, 240, "the rows must follow the text area, not the window edge");
 }
+
+/// Paint one long row twice, wrapped, and compare: the render side must draw what the edit
+/// side draws, chunk for chunk.
+fn painted_wrapped(editable: bool) -> Vec<(i32, i32, String)> {
+    let ctx = Context::default();
+    // One row of 90 characters, wide enough to need several visual lines.
+    let mut doc = Doc::new(format!("{}\n尾行\n", "abcdefghij".repeat(20)));
+    let mut rows = RowCache::default();
+    let mut followed = usize::MAX;
+    let mut wrap_cache = None;
+    let mut painted = Vec::new();
+    let output = ctx.run_ui(RawInput::default(), |ui| {
+        let settings = &mut ViewSettings {
+            font_size: 13.0,
+            font: egui::FontId::monospace(13.0),
+            palette: crate::theme::active(),
+            offset: 0.0,
+            editable,
+            highlight: None,
+            matches: &[],
+            current_match: 0,
+            rows: &mut rows,
+            block_enter: false,
+            followed: &mut followed,
+            wrap_enabled: true,
+            wrap_cache: &mut wrap_cache,
+            generation: 0,
+        };
+        viewer::view(ui, &mut doc, 0, settings);
+    });
+    for clipped in output.shapes {
+        collect(clipped.shape, &mut painted);
+    }
+    painted.sort();
+    painted
+}
+
+#[test]
+fn both_sides_paint_the_same_text_when_rows_wrap() {
+    let editable = painted_wrapped(true);
+    let readonly = painted_wrapped(false);
+    assert!(!editable.is_empty(), "something must have been painted");
+    let differing: Vec<_> = editable.iter().filter(|item| !readonly.contains(item)).collect();
+    assert!(differing.is_empty(), "the render side is missing {differing:?}");
+    let missing: Vec<_> = readonly.iter().filter(|item| !editable.contains(item)).collect();
+    assert!(missing.is_empty(), "the render side invented {missing:?}");
+}
+
+#[test]
+fn turning_wrap_on_does_not_move_the_first_row() {
+    // The multi-line layout itself is pinned by the wrap_map tests; what matters here is
+    // that enabling wrap leaves the top of the document exactly where it was.
+    let unwrapped = painted_text(true);
+    let wrapped = painted_wrapped(true);
+    let top = |painted: &[(i32, i32, String)]| {
+        painted.iter().map(|(_, y, _)| *y).min().expect("something is painted")
+    };
+    assert_eq!(top(&wrapped), top(&unwrapped));
+}
