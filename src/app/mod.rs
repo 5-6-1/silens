@@ -8,6 +8,7 @@ pub(crate) mod doc_ime;
 pub(crate) mod doc_lines;
 pub(crate) mod documents;
 pub(crate) mod editor;
+pub(crate) mod editor_model;
 pub(crate) mod files;
 pub(crate) mod find;
 pub(crate) mod fonts;

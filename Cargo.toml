@@ -49,6 +49,8 @@ exclude = ["vendor/zed"]
 # Release: binary size and cold start are explicit goals (see 本项目.md, section 6),
 # so trade compile time for them.
 [profile.release]
+# Size is a product goal; the text model is fast enough to pay for it.
+opt-level = "z"
 lto = "fat"
 codegen-units = 1
 strip = true
@@ -63,4 +65,29 @@ panic = "unwind"
 opt-level = 1
 
 [profile.dev.package."*"]
+opt-level = 3
+
+# The text model is the hot path (open, edit, undo); optimise it fully even
+# though the rest of the binary is built for size.
+[profile.release.package.text]
+opt-level = 3
+
+# The text model is the hot path (open, edit, undo); optimise it fully even
+# though the rest of the binary is built for size.
+[profile.release.package.rope]
+opt-level = 3
+
+# The text model is the hot path (open, edit, undo); optimise it fully even
+# though the rest of the binary is built for size.
+[profile.release.package.sum_tree]
+opt-level = 3
+
+# The text model is the hot path (open, edit, undo); optimise it fully even
+# though the rest of the binary is built for size.
+[profile.release.package.clock]
+opt-level = 3
+
+# The text model is the hot path (open, edit, undo); optimise it fully even
+# though the rest of the binary is built for size.
+[profile.release.package.collections]
 opt-level = 3

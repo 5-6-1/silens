@@ -10,6 +10,10 @@ use super::doc::Doc;
 
 /// Runs the probe when the environment asks for it. Returns whether it ran.
 pub(crate) fn run_if_requested() -> bool {
+    if std::env::var_os("JUST_OPEN_EDITOR").is_some() {
+        report_editor();
+        return true;
+    }
     if std::env::var_os("JUST_OPEN_MODEL").is_some() {
         report_model();
         return true;
@@ -88,4 +92,45 @@ fn report_model() {
         println!("[model] FAIL: a large file got {lines} lines");
         std::process::exit(1);
     }
+}
+
+/// Exercise the new editor model from the command line: open, edit, undo, time it.
+///
+/// The viewer is still on the old model; this probe proves the new one works on the real
+/// files, including an 80 MB one, before the painter is rewired.
+fn report_editor() {
+    let Some(path) = std::env::args().nth(1).map(PathBuf::from) else {
+        println!("[editor] no file given");
+        return;
+    };
+    let started = std::time::Instant::now();
+    let mut editor = match super::editor_model::Editor::open(&path) {
+        Ok(editor) => editor,
+        Err(error) => {
+            println!("[editor] cannot open {}: {error}", path.display());
+            return;
+        }
+    };
+    let opened = started.elapsed().as_secs_f64() * 1000.0;
+    println!(
+        "[editor] {} rows, {} bytes, open {:.1} ms",
+        editor.line_count(),
+        editor.len(),
+        opened
+    );
+    editor.move_caret(0, false);
+    let started = std::time::Instant::now();
+    editor.insert("X");
+    let inserted = started.elapsed().as_secs_f64() * 1000.0;
+    let started = std::time::Instant::now();
+    let undone = editor.undo();
+    let undone_ms = started.elapsed().as_secs_f64() * 1000.0;
+    println!(
+        "[editor] insert {inserted:.2} ms, undo {undone_ms:.2} ms (undone={undone}), {} bytes",
+        editor.len()
+    );
+    let head: String = editor.line_prefix(0, 24);
+    println!("[editor] row 0: {head:?}");
+    let (row, column) = editor.line_col(editor.caret());
+    println!("[editor] caret at {row}:{column}");
 }
