@@ -1,0 +1,84 @@
+//! The one-viewer claim, checked the only way that cannot lie: render the same document twice
+//! in one process — once editable, once not — and compare the text that actually reaches the
+//! painter.
+//!
+//! Screenshots are a poor witness here: window position, compositing and hover overlays all
+//! change pixels between two launches. Painting the same `Doc` twice through `view` removes
+//! every one of those variables, so a difference means the two sides really do draw differently.
+
+use egui::{Context, RawInput};
+
+use crate::app::doc::Doc;
+use crate::app::viewer::{self, ViewSettings};
+use crate::app::viewer_cache::RowCache;
+
+/// Every string the painter was asked to draw, with where it was asked to draw it.
+fn painted_text(editable: bool) -> Vec<(i32, i32, String)> {
+    let ctx = Context::default();
+    let mut doc = Doc::new("第一行 abc\n第二行 def\n第三行 ghi\n".to_owned());
+    let mut rows = RowCache::default();
+    let mut painted = Vec::new();
+    let output = ctx.run_ui(RawInput::default(), |ui| {
+        let settings = &mut ViewSettings {
+            font_size: 13.0,
+            palette: crate::theme::active(),
+            offset: 0.0,
+            editable,
+            highlight: None,
+            matches: &[],
+            current_match: 0,
+            rows: &mut rows,
+            block_enter: false,
+        };
+        viewer::view(ui, &mut doc, 0, settings);
+    });
+    for clipped in output.shapes {
+        collect(clipped.shape, &mut painted);
+    }
+    painted.sort();
+    painted
+}
+
+fn collect(shape: egui::Shape, out: &mut Vec<(i32, i32, String)>) {
+    match shape {
+        egui::Shape::Text(text) => {
+            let pos = text.pos;
+            out.push((pos.x as i32, pos.y as i32, text.galley.text().to_owned()));
+        }
+        egui::Shape::Vec(shapes) => {
+            for shape in shapes {
+                collect(shape, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+#[test]
+fn both_sides_paint_the_same_text_in_the_same_place() {
+    let editable = painted_text(true);
+    let readonly = painted_text(false);
+    assert!(!editable.is_empty(), "something must have been painted");
+    let differing: Vec<_> = editable.iter().filter(|item| !readonly.contains(item)).collect();
+    assert!(
+        differing.is_empty(),
+        "the readonly side is missing text the editable side painted: {differing:?}"
+    );
+    let missing: Vec<_> = readonly.iter().filter(|item| !editable.contains(item)).collect();
+    assert!(
+        missing.is_empty(),
+        "the readonly side painted text the editable side did not: {missing:?}"
+    );
+}
+
+#[test]
+fn the_text_rows_start_at_the_same_height() {
+    let first_row = |painted: &[(i32, i32, String)]| {
+        painted
+            .iter()
+            .find(|(_, _, text)| text.starts_with("第一行"))
+            .map(|(_, y, _)| *y)
+            .expect("the first row is painted")
+    };
+    assert_eq!(first_row(&painted_text(true)), first_row(&painted_text(false)));
+}

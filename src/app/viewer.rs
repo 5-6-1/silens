@@ -245,3 +245,7 @@ pub(crate) fn view(
 
     ViewOutcome { changed, offset }
 }
+
+#[cfg(test)]
+#[path = "viewer_parity_tests.rs"]
+mod viewer_parity_tests;

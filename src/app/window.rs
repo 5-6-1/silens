@@ -2,7 +2,8 @@
 //! saves nothing — the editor's model holds the whole file and is what gets written.
 
 use crate::{
-    App, CHUNK_BYTES, Data, Document, MAX_LOADED_BYTES, Source, TabState, WINDOW_BYTES, text_hash,
+    App, CHUNK_BYTES, Data, Document, MAX_LOADED_BYTES, Mode, Source, TabState, WINDOW_BYTES,
+    text_hash,
 };
 
 impl App {
@@ -85,5 +86,23 @@ impl App {
         if text.extend(source, CHUNK_BYTES).unwrap_or(false) {
             self.last_extend = Some((index, text.loaded_size));
         }
+    }
+}
+
+impl App {
+    /// `JUST_OPEN_FORCE_MODE=view|edit` pins the side for probes and pixel comparisons.
+    ///
+    /// Normally the mode follows the file: a huge file opens as a readable view, everything
+    /// else opens on the editing side. A comparison between the two sides needs both runs
+    /// to show the same file the same way, so the probe overrides it.
+    pub(crate) fn force_mode(&mut self) {
+        let Ok(mode) = std::env::var("JUST_OPEN_FORCE_MODE") else {
+            return;
+        };
+        self.mode = match mode.to_ascii_lowercase().as_str() {
+            "view" => Mode::View,
+            "edit" => Mode::Edit,
+            _ => self.mode,
+        };
     }
 }

@@ -60,6 +60,7 @@ impl App {
                                 && configure.loads_text()
                         });
                         self.mode = if has_editor { Mode::Edit } else { Mode::View };
+                        self.force_mode();
                         self.last_active = Some(self.active);
                         let generation = self.next_gen;
                         self.next_gen += 1;
@@ -83,6 +84,7 @@ impl App {
                         // The rule: a file opens on the edit side whenever the
                         // format has an editor; only a huge file starts rendered.
                         self.mode = if huge { Mode::View } else { Mode::Edit };
+                        self.force_mode();
                         self.render = None;
                         self.focus_editor = !huge;
                         self.settings.last_path = Some(path.clone());
