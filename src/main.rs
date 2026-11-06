@@ -124,6 +124,8 @@ struct TabState {
     pub(crate) editor: Option<crate::app::doc::Doc>,
     /// Shaped rows of this document, so typing re-shapes one row.
     pub(crate) rows: crate::app::viewer_cache::RowCache,
+    /// Visual-line map for soft wrap, built once per width/font/document version.
+    pub(crate) wrap_cache: Option<crate::app::wrap_map::WrapMap>,
     /// Which appearance the cached rows were shaped for.
     pub(crate) cached_dark: bool,
 }

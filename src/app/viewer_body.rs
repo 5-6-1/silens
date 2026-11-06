@@ -68,6 +68,9 @@ impl crate::App {
             current_match,
             rows: &mut state.rows,
             block_enter,
+            wrap_enabled: self.wrap && doc_state.line_count() <= 400_000,
+            wrap_cache: &mut state.wrap_cache,
+            generation: state.generation,
             followed: &mut state.followed_caret,
         };
         let outcome = view(ui, doc_state, index, settings);

@@ -4,7 +4,7 @@
 //! through the same code. The editing side and the render side differ in one flag — whether
 //! input is accepted — which is what keeps their pixels identical.
 
-use egui::{Align2, FontId, Rect, pos2, vec2};
+use egui::{FontId, Rect, pos2, vec2};
 
 use super::doc::Doc;
 use super::text_util::{gutter_width, row_height, visible_rows};
@@ -26,6 +26,12 @@ pub(crate) struct ViewSettings<'a> {
     pub(crate) rows: &'a mut super::viewer_cache::RowCache,
     /// Enter and Tab belong to the find bar while it is open.
     pub(crate) block_enter: bool,
+    /// Whether soft wrap is on for this tab.
+    pub(crate) wrap_enabled: bool,
+    /// The visual-line map, built here because only this frame knows the text width.
+    pub(crate) wrap_cache: &'a mut Option<super::wrap_map::WrapMap>,
+    /// Document version the cache is valid for.
+    pub(crate) generation: u64,
     /// The caret this tab last scrolled into view. A different caret is followed; the
     /// same caret is left alone, so the wheel and the scrollbar can move the view freely.
     pub(crate) followed: &'a mut usize,
@@ -41,6 +47,14 @@ pub(crate) struct ViewOutcome {
 ///
 /// The offset is ours, not the scroll area's: one owner for "where the view is" is what
 /// keeps the caret, the wheel, and paging from disagreeing.
+
+/// A row and column, resolved to the visual line that holds it (the row itself without wrap).
+fn visual_of(settings: &ViewSettings<'_>, doc: &Doc, row: usize, column: usize) -> usize {
+    match if settings.wrap_enabled { settings.wrap_cache.as_ref() } else { None } {
+        Some(map) => map.visual_of(row, column, &doc.line_text(row)),
+        None => row,
+    }
+}
 pub(crate) fn view(
     ui: &mut egui::Ui, doc: &mut Doc, id: usize, settings: &mut ViewSettings<'_>,
 ) -> ViewOutcome {
@@ -52,7 +66,6 @@ pub(crate) fn view(
     let row_h = row_height(settings.font_size);
     let font = FontId::monospace(settings.font_size);
     let gutter_width = gutter_width(settings.font_size, doc.line_count());
-    let lines = doc.line_count().max(1);
     // Six pixels of air above the first row; the rows used to start flush against
     // the menu bar, which read as cramped.
     const TOP_PAD: f32 = 6.0;
@@ -67,9 +80,32 @@ pub(crate) fn view(
     // Absolute, not a width: with a sidebar open the text area starts further right, and
     // every position below is `gutter + …`, so this one line moves all of them.
     let gutter = clip.left() + gutter_width;
+
+    // Soft wrap needs the width available for text, which is only known here.
+    let usable = (clip.width() - gutter_width - 6.0).max(40.0);
+    if settings.wrap_enabled
+        && settings
+            .wrap_cache
+            .as_ref()
+            .is_none_or(|map| !map.matches(usable, settings.font_size, settings.generation))
+    {
+        *settings.wrap_cache = Some(super::wrap_map::WrapMap::build(
+            doc,
+            usable,
+            settings.font_size,
+            settings.generation,
+        ));
+    }
+    // With wrap on, the scroll range is measured in visual lines, not rows.
+    let lines = match if settings.wrap_enabled { settings.wrap_cache.as_ref() } else { None } {
+        Some(map) => map.total().max(1),
+        None => doc.line_count().max(1),
+    };
+
     // f64: a 47-million-row file would lose 8 px per row in f32.
     let content_height = lines as f64 * row_h as f64;
     let max_offset = (content_height - viewport_h as f64).max(0.0) as f32;
+
     let mut offset = settings.offset.clamp(0.0, max_offset);
 
     // The wheel moves the view; the keys move the caret and let the view follow.
@@ -172,17 +208,20 @@ pub(crate) fn view(
 
     // Cues behind the text: the caret's row band.
     if settings.editable {
-        let (caret_line, _) = doc.line_col(doc.caret());
-        if caret_line >= first && caret_line < last {
-            super::viewer_cues::line_band(&painter, &canvas, caret_line);
+        let (caret_line, caret_column) = doc.line_col(doc.caret());
+        let visual = visual_of(settings, doc, caret_line, caret_column);
+        if visual >= first && visual < last {
+            super::viewer_cues::line_band(&painter, &canvas, visual);
         }
     }
 
     // Selection band next, so the text draws over it.
     if let Some((from, to)) = doc.selection() {
-        let (start, _) = doc.line_col(from);
-        let (end, _) = doc.line_col(to);
-        for line in start..=end {
+        let (start_row, start_column) = doc.line_col(from);
+        let (end_row, end_column) = doc.line_col(to);
+        let from_visual = visual_of(settings, doc, start_row, start_column);
+        let to_visual = visual_of(settings, doc, end_row, end_column);
+        for line in from_visual..=to_visual {
             if line < first || line >= last {
                 continue;
             }
@@ -197,34 +236,18 @@ pub(crate) fn view(
 
     super::viewer_cues::draw_matches(ui, &painter, doc, &canvas, settings, first, last);
 
-    for line in first..last {
-        let y = top_of(line, offset);
-        painter.text(
-            pos2(gutter - 6.0, y + row_h * 0.5),
-            Align2::RIGHT_CENTER,
-            (line + 1).to_string(),
-            font.clone(),
-            settings.palette.gutter,
-        );
-        let text = doc.line_prefix(line, wide_chars);
-        if text.is_empty() {
-            continue;
-        }
-        // A cached row is shaped once; only a changed row costs anything.
-        let galley = match settings.highlight.as_deref() {
-            Some(suffix) => {
-                let mut job =
-                    crate::highlight::highlighter().job(&text, Some(suffix), font.clone());
-                for section in &mut job.sections {
-                    section.format.line_height = Some(row_h);
-                }
-                ui.ctx().fonts_mut(|fonts| fonts.layout_job(job))
-            }
-            None => settings.rows.galley(ui, line, &text, &font, settings.palette.text, row_h),
-        };
-        painter.galley(pos2(gutter, y), galley, settings.palette.text);
-    }
-
+    super::viewer_rows::paint_rows(
+        ui,
+        &painter,
+        doc,
+        &canvas,
+        settings,
+        settings.font_size,
+        first,
+        last,
+        wide_chars,
+        &font,
+    );
     if settings.editable {
         super::viewer_cues::indent_guides(&painter, doc, &canvas, first, last);
         super::viewer_cues::bracket_box(&painter, doc, &canvas, first, last);
@@ -232,10 +255,19 @@ pub(crate) fn view(
 
     if settings.editable {
         let (line, column) = doc.line_col(doc.caret());
-        let prefix: String = doc.line_text(line).chars().take(column).collect();
+        let line_text = doc.line_text(line);
+        // A wrapped row is drawn in chunks, so the x is measured from the chunk's start.
+        let chunk_start =
+            match if settings.wrap_enabled { settings.wrap_cache.as_ref() } else { None } {
+                Some(map) => map.chunk_of(column, &line_text).1,
+                None => 0,
+            };
+        let prefix: String =
+            line_text.chars().skip(chunk_start).take(column - chunk_start).collect();
         let x = gutter + super::viewer_metrics::width(ui, &prefix, &font);
+        let caret_visual = visual_of(settings, doc, line, column);
         painter.rect_filled(
-            Rect::from_min_size(pos2(x, top_of(line, offset)), vec2(1.5, row_h)),
+            Rect::from_min_size(pos2(x, top_of(caret_visual, offset)), vec2(1.5, row_h)),
             0.0,
             settings.palette.text,
         );

@@ -18,6 +18,7 @@ fn painted_text(editable: bool) -> Vec<(i32, i32, String)> {
     let mut doc = Doc::new("第一行 abc\n第二行 def\n第三行 ghi\n".to_owned());
     let mut rows = RowCache::default();
     let mut followed = usize::MAX;
+    let mut wrap_cache = None;
     let mut painted = Vec::new();
     let output = ctx.run_ui(RawInput::default(), |ui| {
         let settings = &mut ViewSettings {
@@ -31,6 +32,9 @@ fn painted_text(editable: bool) -> Vec<(i32, i32, String)> {
             rows: &mut rows,
             block_enter: false,
             followed: &mut followed,
+            wrap_enabled: false,
+            wrap_cache: &mut wrap_cache,
+            generation: 0,
         };
         viewer::view(ui, &mut doc, 0, settings);
     });
@@ -91,6 +95,7 @@ fn painted_at(left: f32) -> Vec<(i32, String)> {
     let mut doc = Doc::new("alpha\nbeta\n".to_owned());
     let mut rows = RowCache::default();
     let mut followed = usize::MAX;
+    let mut wrap_cache = None;
     let mut painted = Vec::new();
     let output = ctx.run_ui(RawInput::default(), |ui| {
         let rect = egui::Rect::from_min_max(
@@ -114,6 +119,9 @@ fn painted_at(left: f32) -> Vec<(i32, String)> {
             rows: &mut rows,
             block_enter: false,
             followed: &mut followed,
+            wrap_enabled: false,
+            wrap_cache: &mut wrap_cache,
+            generation: 0,
         };
         viewer::view(&mut shifted, &mut doc, 0, settings);
     });

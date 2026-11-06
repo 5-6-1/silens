@@ -19,6 +19,7 @@ fn frame(doc: &mut Doc, rows: &mut RowCache, events: Vec<Event>, editable: bool)
     let ctx = Context::default();
     let input = RawInput { events, ..RawInput::default() };
     let mut followed = usize::MAX;
+    let mut wrap_cache: Option<crate::app::wrap_map::WrapMap> = None;
     let mut painted = Vec::new();
     let output = ctx.run_ui(input, |ui| {
         let settings = &mut ViewSettings {
@@ -32,6 +33,9 @@ fn frame(doc: &mut Doc, rows: &mut RowCache, events: Vec<Event>, editable: bool)
             rows,
             block_enter: false,
             followed: &mut followed,
+            wrap_enabled: false,
+            wrap_cache: &mut wrap_cache,
+            generation: 0,
         };
         viewer::view(ui, doc, 0, settings);
     });

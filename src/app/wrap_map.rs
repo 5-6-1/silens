@@ -50,6 +50,11 @@ impl WrapMap {
             && (self.font_size - font_size).abs() < 0.01
     }
 
+    /// Width the chunks were computed for.
+    pub(crate) fn usable(&self) -> f32 {
+        self.usable
+    }
+
     /// Visual lines in the document.
     pub(crate) fn total(&self) -> usize {
         self.starts.last().copied().unwrap_or(0)
@@ -78,6 +83,12 @@ impl WrapMap {
         let chunks = wrap::chunk_starts(line, self.usable, self.font_size);
         let chunk = chunks.iter().rposition(|start| *start <= column).unwrap_or(0);
         first + chunk
+    }
+    /// The chunk a column falls in, and the character index that chunk starts at.
+    pub(crate) fn chunk_of(&self, column: usize, line: &str) -> (usize, usize) {
+        let chunks = wrap::chunk_starts(line, self.usable, self.font_size);
+        let chunk = chunks.iter().rposition(|start| *start <= column).unwrap_or(0);
+        (chunk, chunks.get(chunk).copied().unwrap_or(0))
     }
 }
 

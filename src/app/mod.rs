@@ -31,6 +31,7 @@ pub(crate) mod viewer_cues;
 pub(crate) mod viewer_hit;
 pub(crate) mod viewer_input;
 pub(crate) mod viewer_metrics;
+pub(crate) mod viewer_rows;
 pub(crate) mod viewer_scroll;
 pub(crate) mod viewer_wheel;
 pub(crate) mod window;
