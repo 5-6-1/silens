@@ -359,20 +359,18 @@ impl CommonMarkViewerInternal {
             self.process_event(ui, &mut events, e, src_span, cache, options, max_width);
 
             // PATCH(just-open): a hairline under the first two heading levels, as Zed's
-            // preview and macOS Quick Look both draw. It separates a section without adding
-            // a weight of type that a 1.8x heading does not need.
+            // preview and macOS Quick Look both draw. It is allocated right after the heading
+            // block (the cursor at the end event is still the heading's top — the line is laid
+            // out later — so anchoring on the cursor is not possible here).
             if let Some(level) = heading_end
                 && level <= 2
             {
-                ui.add_space(2.0);
                 let width = max_width.min(ui.available_width());
                 let colour = ui.visuals().widgets.noninteractive.bg_stroke.color;
                 let (rect, _) =
                     ui.allocate_exact_size(egui::vec2(width, 1.0), egui::Sense::hover());
                 ui.painter().rect_filled(rect, 0.0, colour);
-                ui.add_space(5.0);
             }
-
             if let Some(source_id) = record_id
                 && is_safe_block_end
             {
@@ -1108,7 +1106,7 @@ impl CommonMarkViewerInternal {
                             for col in header {
                                 // The header row is tinted per cell so the band spans the
                                 // whole table without an extra layout pass.
-                                egui::Frame::new()
+                                let header_cell = egui::Frame::new()
                                     .fill(tint)
                                     .inner_margin(egui::Margin::symmetric(6, 3))
                                     .show(ui, |ui| ui.horizontal(|ui| {
@@ -1126,6 +1124,18 @@ impl CommonMarkViewerInternal {
                                         self.line.should_end_newline = tmp_end;
                                     }
                                 }));
+                                let rule = header_cell.response.rect.expand2(egui::vec2(
+                                    ui.spacing().item_spacing.x * 0.5,
+                                    0.0,
+                                ));
+                                ui.painter().rect_filled(
+                                    egui::Rect::from_min_size(
+                                        egui::pos2(rule.left(), rule.bottom()),
+                                        egui::vec2(rule.width(), 1.0),
+                                    ),
+                                    0.0,
+                                    ui.visuals().widgets.noninteractive.bg_stroke.color,
+                                );
                             }
 
                             ui.end_row();
