@@ -39,6 +39,16 @@
    原插值让 h1 只有 1.32×，看起来只是"加粗的段落"。
    `level` 在这是 **0-based**（0 = h1）—— 第一版按 1-based 写，h1 反而比 h2 小，截图立刻暴露了。
 
+### `src/misc.rs`（这次新增的两条）
+
+7. **`Style::to_richtext`（行高）**：正文 `line_height(1.5 x size)`、标题 `(1.25 x 自身字号)`，
+   取自 Zed 源码 `with_preview_overrides`（`paragraph_line_height = relative(1.5)`、
+   标题 `line_height: relative(1.25)`）。**已知限制**：标题 1.25 实际不生效 —— egui 取
+   "字体自带行高"与指定值的较大者，中文字体在 1.75 字号下的自带行高约 1.9x，所以审计里 H1
+   行盒仍是 43（字形 28）。原文行高约 1.15，改成 1.5 后正文明显接近预览。
+8. **链接下划线**：`hyperlink_to` 之后补一条 1 px 横线，颜色是 `hyperlink_color` 的 0.5 透明度，
+   对应 Zed 的 `underline: color(accent 0.5), thickness: 1 px`。
+
 ### `src/pulldown.rs`（由本 crate 的 `misc.rs` 调用处）
 
 6. **代码块调用点**把 `self.lang.as_deref()` 传给 `code_block`，语言标签由此而来。

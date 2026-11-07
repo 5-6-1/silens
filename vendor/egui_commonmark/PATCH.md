@@ -23,6 +23,12 @@
 3. **表格（`TagEnd::TableHead` 之后的表头行）**：表头每个单元格也在底边画 1 px 细线，与正文行一致；
    原来表头与首行之间没有分隔。表头底色用 `faint_bg_color`，整个表格去掉 `Frame::group` 外框。
 
+### `src/parsers/pulldown.rs`（段间距）
+
+4. **`TagEnd::Paragraph`**：在列表**之外**补足 1 em 的间距（`paragraph_spacing = px(16.)` 于 16 px
+   正文，即 1 em），列表内部不加，所以列表项之间仍是紧的。同时标题结束补 0.2 em，使标题下边距
+   叠加块间距后约等于 Zed 的 12 px（0.75 em）。
+
 ### `src/lib.rs`
 
 3. **`List::start_item`（标记列宽）**：删掉原来那句 `ui.add_space(4.0)`。标记列现在由 backend 自己
