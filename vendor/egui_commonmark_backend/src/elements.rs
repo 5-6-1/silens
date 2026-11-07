@@ -270,9 +270,11 @@ pub fn code_block<'t>(
 
     // Copy icon
     let spacing = &ui.style().spacing;
+    // PATCH(just-open): the box starts at the language row, so the button is aligned with that
+    // row rather than with the first line of code.
     let position = egui::pos2(
         frame_rect.right_top().x - spacing.icon_width * 0.5 - spacing.button_padding.x,
-        frame_rect.right_top().y + spacing.button_padding.y * 2.0,
+        block_top + spacing.button_padding.y * 2.0,
     );
 
     // Check if we should show ✔ instead of 🗐 if the text was copied and the mouse is hovered
