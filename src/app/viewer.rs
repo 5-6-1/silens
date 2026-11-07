@@ -186,12 +186,16 @@ pub(crate) fn view(
             x_offset = (x_offset + push * 0.01).clamp(0.0, max_x);
         }
     }
-    // A row shows what fits; a 1 MB line must not be copied and shaped whole. The budget
-    // covers the text scrolled *into* view, not just the viewport: measuring by the viewport
-    // alone shaped a long row only up to the right edge, so scrolling right revealed blank
-    // paper where the file has text.
-    let usable_width = clip.width() + x_offset - gutter_width;
-    let wide_chars = super::text_util::row_char_budget(usable_width, settings.font_size);
+    // How much of a row to shape. A wrapped row is drawn across several visual lines, so the
+    // whole row is needed up to the same cap the map uses; an unwrapped row only needs what
+    // is on screen *plus* what horizontal scrolling brings in. Getting either wrong is blank
+    // paper over text the file has.
+    let wide_chars = if settings.wrap_enabled {
+        super::wrap_map::LINE_CAP
+    } else {
+        let usable_width = clip.width() + x_offset - gutter_width;
+        super::text_util::row_char_budget(usable_width, settings.font_size)
+    };
     // The painter only needs positions near the viewport, so subtract the first row's
     // absolute position *before* narrowing to f32.
     let top_of = |line: usize, offset: f32| {

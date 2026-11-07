@@ -299,3 +299,61 @@ fn a_scrolled_row_is_shaped_past_the_right_edge() {
     let scrolled = shaped_columns(600.0);
     assert!(scrolled > flush, "scrolling must shape more of the row: {scrolled} vs {flush}");
 }
+#[test]
+fn a_wrapped_row_paints_all_of_itself() {
+    // The bug: the painter fetched one viewport's worth of a row, so the visual lines past
+    // that cut were painted empty — a long row showed a blank tail with wrap on.
+    let ctx = Context::default();
+    let mut doc = Doc::new(format!("{}\n", "0123456789".repeat(40)));
+    let mut rows = RowCache::default();
+    let mut followed = usize::MAX;
+    let mut wrap_cache = None;
+    let mut painted = String::new();
+    let output = ctx.run_ui(RawInput::default(), |ui| {
+        let settings = &mut ViewSettings {
+            font_size: 13.0,
+            font: egui::FontId::monospace(13.0),
+            palette: crate::theme::active(),
+            offset: 0.0,
+            x_offset: 0.0,
+            editable: true,
+            highlight: None,
+            matches: &[],
+            current_match: 0,
+            rows: &mut rows,
+            block_enter: false,
+            followed: &mut followed,
+            wrap_enabled: true,
+            wrap_cache: &mut wrap_cache,
+            generation: 0,
+        };
+        viewer::view(ui, &mut doc, 0, settings);
+    });
+    let mut pieces: Vec<(i32, String)> = Vec::new();
+    for clipped in output.shapes {
+        collect_with_y(clipped.shape, &mut pieces);
+    }
+    pieces.sort_by_key(|(y, _)| *y);
+    for (_, text) in &pieces {
+        painted.push_str(text);
+    }
+    assert_eq!(
+        painted.chars().filter(|character| *character == '9').count(),
+        40,
+        "every block of the row is painted, painted text was: {painted}"
+    );
+}
+
+fn collect_with_y(shape: egui::Shape, out: &mut Vec<(i32, String)>) {
+    match shape {
+        egui::Shape::Text(text) => {
+            out.push((text.pos.y as i32, text.galley.text().to_owned()));
+        }
+        egui::Shape::Vec(shapes) => {
+            for shape in shapes {
+                collect_with_y(shape, out);
+            }
+        }
+        _ => {}
+    }
+}

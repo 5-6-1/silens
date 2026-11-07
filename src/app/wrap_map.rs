@@ -12,6 +12,12 @@
 use super::doc::Doc;
 use super::wrap;
 
+/// Longest row the wrap map reads.
+///
+/// The painter must fetch exactly the same amount: if it fetched less, the visual lines
+/// beyond its cut were painted empty, which is the blank tail a wrapped long row showed.
+pub(crate) const LINE_CAP: usize = 20_000;
+
 /// Visual lines, grouped by the row they belong to.
 pub(crate) struct WrapMap {
     /// `starts[row]` is the index of that row's first visual line; `starts` has one extra
@@ -35,7 +41,7 @@ impl WrapMap {
             starts.push(total);
             // The whole row is needed to count its visual lines; a huge single line is capped
             // so one 4 MB line cannot stall the build.
-            let text = doc.line_prefix(row, 20_000);
+            let text = doc.line_prefix(row, LINE_CAP);
             total += wrap::visual_lines(&text, usable, font_size);
         }
         starts.push(total);

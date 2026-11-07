@@ -80,143 +80,115 @@ impl App {
         }
     }
 
-    /// The face picker: a search box, the list of families, and a specimen.
+    /// The face picker: a search box, the list of families, a specimen and two buttons.
     ///
-    /// Drawn in a `Area` of a size chosen here rather than a modal or a window: both of those
-    /// size themselves to their content, and a list whose length changes with the query would
-    /// resize the dialog while the reader types in it.
+    /// A fixed-size window with a list of a *constant* height: every control then has a known
+    /// place, which is the only way the buttons stay inside the dialog.
     pub(crate) fn font_picker(&mut self, ctx: &egui::Context) {
         if !self.show_font_picker {
             return;
         }
-        const WIDTH: f32 = 420.0;
-        const HEIGHT: f32 = 380.0;
-        let screen = ctx
-            .input(|input| input.raw.screen_rect)
-            .unwrap_or(egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(1100.0, 620.0)));
-        let pos = (screen.center() - egui::vec2(WIDTH, HEIGHT) * 0.5).clamp(
-            screen.min + egui::vec2(8.0, 8.0),
-            (screen.max - egui::vec2(WIDTH, HEIGHT)).max(screen.min + egui::vec2(8.0, 8.0)),
-        );
-        if std::env::var_os("JUST_OPEN_TIMING").is_some() {
-            eprintln!("[picker] screen={screen:?} pos={pos:?}");
-        }
+        const WIDTH: f32 = 470.0;
+        const LIST: f32 = 250.0;
         let mut picked: Option<String> = None;
-        let mut close = false;
-        egui::Area::new(egui::Id::unique("font-picker"))
-            .fixed_pos(pos)
-            .order(egui::Order::Foreground)
+        let mut apply_now = false;
+        let mut cancel = false;
+        egui::Window::new("选择字体")
+            .fixed_size([WIDTH, LIST + 190.0])
+            .resizable(false)
+            .collapsible(false)
+            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
             .show(ctx, |ui| {
-                egui::Frame::window(ui.style()).show(ui, |ui| {
-                    ui.set_width(WIDTH);
-                    ui.set_height(HEIGHT);
-                    // A bar you can grab: egui's default is three points wide.
-                    ui.spacing_mut().scroll.bar_width = 12.0;
-                    ui.spacing_mut().item_spacing.y = 0.0;
-                    ui.horizontal(|ui| {
-                        ui.label(egui::RichText::new("选择字体").size(14.0));
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.button("✕").clicked() {
-                                close = true;
-                            }
-                        });
-                    });
-                    ui.add_space(4.0);
-                    ui.add(
-                        egui::TextEdit::singleline(&mut self.font_query)
-                            .hint_text("搜索字体名")
-                            .desired_width(WIDTH),
-                    );
-                    ui.add_space(4.0);
-                    ui.separator();
-
-                    let query = self.font_query.trim().to_lowercase();
-                    let current = self.font_file.clone().unwrap_or_default();
-                    // Height of the list is whatever the specimen leaves behind.
-                    let list_height = (ui.available_height() - 118.0).max(120.0);
-                    egui::ScrollArea::vertical()
-                        .id_salt("font-list")
-                        .max_height(list_height)
-                        .auto_shrink([false, false])
-                        .show(ui, |ui| {
-                            let width = ui.available_width();
-                            let mut shown = 0;
-                            for (name, file) in crate::app::font_names::installed() {
-                                if !query.is_empty() && !name.to_lowercase().contains(&query) {
-                                    continue;
-                                }
-                                shown += 1;
-                                let chosen = self
-                                    .pending_font
-                                    .as_ref()
-                                    .map_or(*file == current, |pending| pending == file);
-                                if picker_row(ui, name, chosen, width) {
-                                    picked = Some(file.clone());
-                                }
-                            }
-                            if shown == 0 {
-                                // Typing a name is also a question: "does this machine have
-                                // this font?". Answering it is the useful reply.
-                                let text = if query.is_empty() {
-                                    "没有可用的字体".to_owned()
-                                } else {
-                                    format!("本机没有安装「{}」", self.font_query.trim())
-                                };
-                                ui.label(
-                                    egui::RichText::new(text).size(12.0).color(theme::text3()),
-                                );
-                            }
-                        });
-
-                    ui.separator();
-                    let pending = self.pending_font.clone();
-                    let preview = pending
-                        .clone()
-                        .or_else(|| self.font_file.clone())
-                        .as_deref()
-                        .map(Self::face_label)
-                        .unwrap_or_else(|| "（未选）".to_owned());
-                    ui.label(
-                        egui::RichText::new(format!("预览 · {preview}"))
-                            .size(11.5)
-                            .color(theme::text3()),
-                    );
-                    // The specimen follows the pending face, so the reader sees the choice
-                    // before committing the whole document to it.
-                    let specimen_family = if pending.is_some() {
-                        crate::app::typography::Family::Custom.font_id(16.0)
-                    } else {
-                        self.body_font()
-                    };
-                    ui.label(
-                        egui::RichText::new("字体预览 Aa 0123 中文示例").font(specimen_family),
-                    );
-                    ui.add_space(4.0);
-                    ui.horizontal(|ui| {
-                        let ready = pending.is_some();
-                        let apply = ui.add_enabled(ready, egui::Button::new("应用"));
-                        if apply.clicked() {
-                            if let Some(face) = pending.clone() {
-                                self.set_font_file(Some(face));
-                                self.set_value(
-                                    "font",
-                                    crate::app::typography::Family::Custom.code(),
-                                );
-                            }
-                            self.show_font_picker = false;
+                // A bar you can grab: egui's default is three points wide.
+                ui.spacing_mut().scroll.bar_width = 12.0;
+                ui.spacing_mut().item_spacing.y = 0.0;
+                // The actions live in the title row: the top of a dialog is always on
+                // screen, and a bottom row kept being pushed out of the window.
+                ui.horizontal(|ui| {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.button("✕").clicked() {
+                            cancel = true;
                         }
                         if ui.button("取消").clicked() {
-                            close = true;
+                            cancel = true;
+                        }
+                        let ready = picked.is_some() || self.pending_font.is_some();
+                        if ui.add_enabled(ready, egui::Button::new("应用")).clicked() {
+                            apply_now = true;
                         }
                     });
                 });
+                ui.add_space(4.0);
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.font_query)
+                        .hint_text("搜索字体名")
+                        .desired_width(f32::INFINITY),
+                );
+                ui.add_space(6.0);
+                ui.separator();
+
+                let query = self.font_query.trim().to_lowercase();
+                let current = self.font_file.clone().unwrap_or_default();
+                let pending = self.pending_font.clone();
+                egui::ScrollArea::vertical()
+                    .id_salt("font-list")
+                    .max_height(LIST)
+                    .min_scrolled_height(LIST)
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        let width = ui.available_width();
+                        let mut shown = 0;
+                        for (name, file) in crate::app::font_names::installed() {
+                            if !query.is_empty() && !name.to_lowercase().contains(&query) {
+                                continue;
+                            }
+                            shown += 1;
+                            let chosen =
+                                pending.as_ref().map_or(*file == current, |face| face == file);
+                            if picker_row(ui, name, chosen, width) {
+                                picked = Some(file.clone());
+                            }
+                        }
+                        if shown == 0 {
+                            // Typing a name is also a question: "does this machine have
+                            // this font?". Answering it is the useful reply.
+                            let text = if query.is_empty() {
+                                "没有可用的字体".to_owned()
+                            } else {
+                                format!("本机没有安装「{}」", self.font_query.trim())
+                            };
+                            ui.label(egui::RichText::new(text).size(12.0).color(theme::text3()));
+                        }
+                    });
+
+                ui.separator();
+                let preview = picked
+                    .clone()
+                    .or(pending)
+                    .or_else(|| self.font_file.clone())
+                    .as_deref()
+                    .map(Self::face_label)
+                    .unwrap_or_else(|| "（未选）".to_owned());
+                ui.label(
+                    egui::RichText::new(format!("预览 · {preview}"))
+                        .size(11.5)
+                        .color(theme::text3()),
+                );
+                let family = crate::app::typography::Family::Custom.font_id(16.0);
+                ui.label(egui::RichText::new("字体预览 Aa 0123 中文示例").font(family));
             });
 
-        if let Some(file) = picked {
-            self.pending_font = Some(file);
-        } else if close {
+        if apply_now {
+            if let Some(face) = picked.clone().or_else(|| self.pending_font.clone()) {
+                self.set_font_file(Some(face));
+                self.set_value("font", crate::app::typography::Family::Custom.code());
+            }
+            self.show_font_picker = false;
+        } else if cancel {
             self.pending_font = None;
             self.show_font_picker = false;
+        } else if let Some(file) = picked {
+            self.pending_font = Some(file);
         }
     }
     /// The family name a face file calls itself, or the file name when the name table is
