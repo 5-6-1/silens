@@ -223,6 +223,17 @@ pub fn code_block<'t>(
     // TextEdit does internally
     let where_to_put_background = ui.painter().add(egui::Shape::Noop);
 
+    // PATCH(just-open): the fence is named on its own line above the code. Painting it in
+    // the corner put it on top of the first code line.
+    if let Some(lang) = lang.filter(|lang| !lang.is_empty()) {
+        ui.label(
+            egui::RichText::new(lang)
+                .size(egui::TextStyle::Small.resolve(ui.style()).size)
+                .monospace()
+                .color(ui.visuals().weak_text_color()),
+        );
+    }
+
     // We use a `TextEdit` to make the text selectable.
     // Note that we take a `&mut` to a non-`mut` `&str`, which is
     // the how to tell `egui` that the text is not editable.
@@ -251,22 +262,6 @@ pub fn code_block<'t>(
             egui::StrokeKind::Outside,
         ),
     );
-
-    // PATCH(just-open): the language sits in the corner of the fence, dim and small, so a
-    // block says what it is without a caption row eating the first line.
-    if let Some(lang) = lang.filter(|lang| !lang.is_empty()) {
-        let spacing = &ui.style().spacing;
-        ui.painter().text(
-            frame_rect.left_top() + egui::vec2(spacing.button_padding.x, spacing.button_padding.y),
-            egui::Align2::LEFT_TOP,
-            lang,
-            egui::FontId::new(
-                egui::TextStyle::Small.resolve(ui.style()).size,
-                egui::TextStyle::Monospace.resolve(ui.style()).family,
-            ),
-            ui.visuals().weak_text_color(),
-        );
-    }
 
     // Copy icon
     let spacing = &ui.style().spacing;
