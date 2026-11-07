@@ -236,7 +236,7 @@ pub fn code_block<'t>(
         let row = small.size + 4.0;
         let (rect, _) = ui.allocate_exact_size(egui::vec2(max_width, row), Sense::hover());
         header_centre = rect.center().y;
-        let inset = ui.spacing().button_padding.x;
+        let inset = 10.0;
         ui.painter().text(
             egui::pos2(rect.left() + inset, rect.center().y),
             egui::Align2::LEFT_CENTER,
@@ -258,6 +258,9 @@ pub fn code_block<'t>(
     // Note that we take a `&mut` to a non-`mut` `&str`, which is
     // the how to tell `egui` that the text is not editable.
     let output = egui::TextEdit::multiline(&mut text)
+        // PATCH(just-open): a fence breathes; the editor's default margin put the code almost
+        // against the frame's edge.
+        .margin(egui::Margin::symmetric(10, 8))
         .layouter(layouter)
         .desired_width(max_width)
         // prevent trailing lines

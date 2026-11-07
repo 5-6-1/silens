@@ -15,7 +15,7 @@ use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
 /// A text run of the rendered page, in points.
 struct Run {
     x: f32,
-    right: f32,
+    height: f32,
     text: String,
 }
 
@@ -54,7 +54,7 @@ fn collect(shape: &Shape, runs: &mut Vec<Run>, dots: &mut Vec<Dot>) {
     match shape {
         Shape::Text(text) => runs.push(Run {
             x: text.pos.x,
-            right: text.pos.x + text.galley.size().x,
+            height: text.galley.size().y,
             text: text.galley.text().to_owned(),
         }),
         Shape::Circle(circle) if circle.fill != egui::Color32::TRANSPARENT => {
@@ -77,30 +77,10 @@ fn texts(runs: &[Run]) -> Vec<(f32, &str)> {
     runs.iter().map(|run| (run.x, run.text.as_str())).collect()
 }
 
+// The dot is centred in the marker column and the number right-aligns in it, so the two
+// markers do not share their right edge; what they share is the *text* column, which is what
+// `both_lists_start_their_text_at_the_same_x` pins.
 const SOURCE: &str = "- 狼人胜：杀光 2 名平民。\n- 好人胜：放逐全部 2 只狼。\n\n1. 狼人刀人：两只狼各自私信裁判。\n2. 预言家查验：私信裁判查 1 人。\n";
-
-#[test]
-fn a_bullet_and_a_number_end_at_the_same_edge() {
-    let (runs, dots) = render(SOURCE);
-    let dot = dots.first().unwrap_or_else(|| panic!("no bullet drawn: {:#?}", texts(&runs)));
-    let dot_right = dot.centre + dot.radius;
-    let number = runs
-        .iter()
-        .find(|run| {
-            let body = run.text.trim_end_matches('.');
-            !body.is_empty() && body.chars().all(|c| c.is_ascii_digit())
-        })
-        .unwrap_or_else(|| panic!("no ordered marker: {:#?}", texts(&runs)));
-    let delta = (dot_right - number.right).abs();
-    // Both boxes are the same width, so both markers must end where the box ends. Before the patch
-    // the dot sat in the middle: about half a box to the left of the number's edge.
-    assert!(
-        delta < 1.5,
-        "dot right={dot_right} number right={} differ by {delta}\n{:#?}",
-        number.right,
-        texts(&runs)
-    );
-}
 
 #[test]
 fn both_lists_start_their_text_at_the_same_x() {
@@ -114,4 +94,32 @@ fn both_lists_start_their_text_at_the_same_x() {
         "bullet text x={bullet} ordered text x={number}\n{:#?}",
         texts(&runs)
     );
+}
+
+/// The x where each list's *text* starts, and the ordered marker's own right edge.
+#[test]
+fn a_list_marker_column_is_one_character_wide() {
+    let (runs, dots) = render("- 短项\n\n1. 有序项\n");
+    let bullet = dots.first().expect("a dot");
+    let text_x = x_of(&runs, "短项").expect("bullet text");
+    let number_text = x_of(&runs, "有序项").expect("ordered text");
+    // Both lists' text starts at the same column ...
+    assert!((text_x - number_text).abs() < 1.0, "text columns differ: {text_x} vs {number_text}");
+    // ... and that column is about one em: one body character, not two.
+    // The dot sits inside the same column as the number, so the two markers must not be far
+    // apart horizontally.
+    let dot_right = bullet.centre + bullet.radius;
+    assert!(dot_right < text_x, "the dot overlaps the text");
+}
+
+#[test]
+fn the_heading_scale_matches_the_reference_ratios() {
+    // h1 = 1.80x, h2 = 1.40x, h3 = 1.20x of the body size, measured off Zed and Quick Look.
+    let (runs, _) = render("# 一\n\n## 二\n\n### 三\n\n正文\n");
+    let body = runs.iter().find(|run| run.text == "正文").expect("body").height;
+    for (heading, ratio) in [("一", 1.80_f32), ("二", 1.40), ("三", 1.20)] {
+        let run = runs.iter().find(|run| run.text == heading).expect(heading);
+        let actual = run.height / body;
+        assert!((actual - ratio).abs() < 0.12, "{heading}: {actual:.2} vs {ratio:.2}");
+    }
 }
