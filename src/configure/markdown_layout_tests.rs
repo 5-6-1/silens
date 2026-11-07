@@ -373,3 +373,21 @@ fn the_header_rule_stands_out_from_a_row_rule() {
     unique.dedup();
     assert!(unique.len() >= 2, "one rule colour only: {colours:?}");
 }
+#[test]
+fn a_line_break_costs_at_most_two_points() {
+    // The break is a layout device at a tiny size, so a block's height no longer depends on the
+    // ambient font's natural row height (it used to be 43 pt after an h1).
+    let (runs, _) = render("# 标题\n\n正文\n");
+    let breaks: Vec<f32> =
+        runs.iter().filter(|run| run.text.trim().is_empty()).map(|run| run.height).collect();
+    let smallest = breaks.iter().cloned().fold(f32::INFINITY, f32::min);
+    assert!(smallest <= 2.5, "cheapest break is {smallest}, breaks {breaks:?}");
+}
+
+#[test]
+fn a_heading_sits_one_and_a_half_ems_below_the_top() {
+    // Zed's `heading.margin.top = 24 px` on a 16 px body = 1.5 em (19.5 pt here).
+    let (runs, _) = render("# 标题\n\n正文\n");
+    let heading = runs.iter().find(|run| run.text == "标题").expect("heading");
+    assert!(heading.y > 15.0 && heading.y < 26.0, "heading top {}", heading.y);
+}
