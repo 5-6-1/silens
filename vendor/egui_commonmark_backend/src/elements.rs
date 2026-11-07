@@ -279,7 +279,9 @@ pub fn code_block<'t>(
                 egui::pos2(frame_rect.left(), block_top),
                 frame_rect.max,
             ),
-            ui.style().noninteractive().corner_radius,
+            // PATCH(just-open): a fixed radius, as Zed and Quick Look use, instead of the
+            // widget's (very round) default.
+            egui::CornerRadius::same(6),
             ui.visuals().extreme_bg_color,
             ui.visuals().widgets.noninteractive.bg_stroke,
             egui::StrokeKind::Outside,
