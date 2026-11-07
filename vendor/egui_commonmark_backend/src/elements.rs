@@ -213,6 +213,7 @@ pub fn code_block<'t>(
     ui: &mut Ui,
     max_width: f32,
     text: &str,
+    lang: Option<&str>,
     layouter: &'t mut dyn FnMut(&Ui, &dyn TextBuffer, f32) -> std::sync::Arc<egui::Galley>,
     scroll_to_active_match: Option<Range<usize>>,
 ) -> (egui::Pos2, std::sync::Arc<egui::Galley>) {
@@ -250,6 +251,22 @@ pub fn code_block<'t>(
             egui::StrokeKind::Outside,
         ),
     );
+
+    // PATCH(just-open): the language sits in the corner of the fence, dim and small, so a
+    // block says what it is without a caption row eating the first line.
+    if let Some(lang) = lang.filter(|lang| !lang.is_empty()) {
+        let spacing = &ui.style().spacing;
+        ui.painter().text(
+            frame_rect.left_top() + egui::vec2(spacing.button_padding.x, spacing.button_padding.y),
+            egui::Align2::LEFT_TOP,
+            lang,
+            egui::FontId::new(
+                egui::TextStyle::Small.resolve(ui.style()).size,
+                egui::TextStyle::Monospace.resolve(ui.style()).family,
+            ),
+            ui.visuals().weak_text_color(),
+        );
+    }
 
     // Copy icon
     let spacing = &ui.style().spacing;
