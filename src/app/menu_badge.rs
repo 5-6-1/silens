@@ -10,7 +10,9 @@ use crate::theme;
 ///
 /// The aspect used to be part of the name string (`高亮（编辑）`), which read as one long
 /// label. A badge says the same thing in less space and reads as a property.
-pub(crate) fn badge_button(name: &str, aspect: Aspect, caret: bool) -> impl egui::Widget + '_ {
+pub(crate) fn badge_button(
+    name: &str, aspect: Aspect, caret: bool, selected: bool,
+) -> impl egui::Widget + '_ {
     move |ui: &mut egui::Ui| -> egui::Response {
         let name_font = egui::FontId::proportional(12.5);
         let badge_font = egui::FontId::proportional(10.5);
@@ -26,6 +28,14 @@ pub(crate) fn badge_button(name: &str, aspect: Aspect, caret: bool) -> impl egui
             return response;
         }
         let painter = ui.painter();
+        if selected {
+            // Behind the text, which is why the widget paints it rather than the caller.
+            painter.rect_filled(
+                rect.expand2(egui::vec2(4.0, 3.0)),
+                egui::CornerRadius::same(6),
+                theme::hover(),
+            );
+        }
         let y = rect.center().y;
         painter.galley(
             egui::pos2(rect.left(), y - name_galley.size().y / 2.0),

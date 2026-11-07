@@ -211,7 +211,7 @@ impl App {
         let name = CONFIGURES[current].name();
 
         let mut pick: Option<Option<usize>> = None;
-        let button = ui.add(badge_button(name, CONFIGURES[current].aspect(), true));
+        let button = ui.add(badge_button(name, CONFIGURES[current].aspect(), true, false));
         // `Popup::menu` toggles on click itself; forcing `.open()` closed it again next frame.
         egui::Popup::menu(&button).show(|ui| {
             ui.set_min_width(190.0);
@@ -220,20 +220,12 @@ impl App {
                 // spelling it out in the name.
                 let chosen = *index == current;
                 let row = ui.horizontal(|ui| {
-                    let response = ui.add(badge_button(
+                    ui.add(badge_button(
                         CONFIGURES[*index].name(),
                         CONFIGURES[*index].aspect(),
                         false,
-                    ));
-                    if chosen {
-                        // Mark the active row the way a menu normally does.
-                        ui.painter().rect_filled(
-                            response.rect.expand(3.0),
-                            theme::radius_md(),
-                            theme::hover(),
-                        );
-                    }
-                    response
+                        chosen,
+                    ))
                 });
                 if row.inner.clicked() {
                     pick = Some(Some(*index));
