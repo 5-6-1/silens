@@ -13,6 +13,8 @@ pub(crate) struct Canvas {
     pub(crate) font_size: f32,
     /// Scroll offset of the view, in pixels.
     pub(crate) offset: f32,
+    /// Horizontal scroll of the text, in points.
+    pub(crate) x_offset: f32,
     /// Screen-space top of the viewport.
     pub(crate) screen_top: f32,
     /// First visible row, and the padding above it: with these, a row's y is computed
@@ -63,7 +65,8 @@ impl Canvas {
         let text = doc.line_text(row);
         let chunk: String = text.chars().skip(base).take(end.saturating_sub(base)).collect();
         let font = egui::FontId::monospace(self.font_size);
-        let target = x - self.gutter;
+        // The text is painted `x_offset` to the left, so a click has to add it back.
+        let target = x - self.gutter + self.x_offset;
         let local = super::viewer_metrics::column_at(ui, &chunk, &font, target);
         doc.index_of(row, base + local)
     }
@@ -100,6 +103,7 @@ mod tests {
             row_h: 20.0,
             font_size: 13.0,
             offset: 0.0,
+            x_offset: 0.0,
             screen_top: 100.0,
             first: 0,
             top_pad: 0.0,

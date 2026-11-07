@@ -27,6 +27,7 @@ fn frame(doc: &mut Doc, rows: &mut RowCache, events: Vec<Event>, editable: bool)
             font: egui::FontId::monospace(13.0),
             palette: crate::theme::active(),
             offset: 0.0,
+            x_offset: 0.0,
             editable,
             highlight: None,
             matches: &[],

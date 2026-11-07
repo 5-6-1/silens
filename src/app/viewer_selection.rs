@@ -64,11 +64,11 @@ pub(crate) fn draw(
         };
         // A row that is selected past its own end owns the newline, so the band goes to the edge.
         let to_edge = hi >= columns && (row < end_row || hi >= window.1 && window.1 < columns);
-        let x1 = canvas.gutter + prefix_width(ui, &text, window.0, lo, font);
+        let x1 = canvas.gutter - canvas.x_offset + prefix_width(ui, &text, window.0, lo, font);
         let x2 = if to_edge {
             last_visible
         } else {
-            canvas.gutter + prefix_width(ui, &text, window.0, hi, font)
+            canvas.gutter - canvas.x_offset + prefix_width(ui, &text, window.0, hi, font)
         };
         if x2 <= x1 {
             continue;

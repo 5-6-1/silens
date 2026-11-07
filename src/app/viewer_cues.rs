@@ -121,7 +121,8 @@ pub(crate) fn draw_matches(
         let width = super::viewer_metrics::width(ui, &hit, &font_id);
         let prefix: String =
             line_text.chars().skip(chunk_start).take(column - chunk_start).collect();
-        let x = canvas.gutter + super::viewer_metrics::width(ui, &prefix, &font_id);
+        let x =
+            canvas.gutter - canvas.x_offset + super::viewer_metrics::width(ui, &prefix, &font_id);
         let y = canvas.row_y(visual);
         let colour =
             if index == settings.current_match { theme::accent_soft() } else { theme::hover() };
@@ -131,4 +132,22 @@ pub(crate) fn draw_matches(
             colour,
         );
     }
+}
+
+/// Screen x of the caret.
+///
+/// A wrapped row is drawn in chunks, so the x is measured from the start of the caret's own
+/// chunk; measuring from the row's beginning put a caret on the second visual line far right.
+pub(crate) fn caret_x(
+    ui: &egui::Ui, doc: &Doc, settings: &ViewSettings<'_>, gutter: f32, x_offset: f32,
+    font: &egui::FontId,
+) -> f32 {
+    let (line, column) = doc.line_col(doc.caret());
+    let line_text = doc.line_text(line);
+    let chunk_start = match settings.wrap() {
+        Some(map) => map.chunk_of(column, &line_text).1,
+        None => 0,
+    };
+    let prefix: String = line_text.chars().skip(chunk_start).take(column - chunk_start).collect();
+    gutter - x_offset + super::viewer_metrics::width(ui, &prefix, font)
 }

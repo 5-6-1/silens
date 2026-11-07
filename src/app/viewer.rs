@@ -18,6 +18,8 @@ pub(crate) struct ViewSettings<'a> {
     pub(crate) palette: &'a theme::Palette,
     /// Where the view is scrolled, in pixels, as stored for this tab.
     pub(crate) offset: f32,
+    /// Horizontal scroll of the text, in points.
+    pub(crate) x_offset: f32,
     pub(crate) editable: bool,
     /// Whether to colour the rows by syntax, and which syntax.
     pub(crate) highlight: Option<String>,
@@ -50,6 +52,7 @@ impl ViewSettings<'_> {
 pub(crate) struct ViewOutcome {
     pub(crate) changed: bool,
     pub(crate) offset: f32,
+    pub(crate) x_offset: f32,
 }
 
 /// Draw the document and handle its input.
@@ -142,7 +145,17 @@ pub(crate) fn view(
     // and clipboard in one place, once. Painting below never touches the document.
     // Which rows the reader is looking at right now: the input handlers need this to turn a
     // click into a row, and they run before any scrolling this frame causes.
-    let (first, _last) = visible_rows(offset, viewport_h, row_h, lines);
+    let (first, pre_input_last) = visible_rows(offset, viewport_h, row_h, lines);
+    // Horizontal travel is bounded by the widest row on screen: a document that fits gets no
+    // bar, and a single long line cannot drag the view a thousand screens to the right.
+    let widest =
+        super::viewer_xscroll::visible_row_widths(doc, first, pre_input_last, settings.font_size);
+    let mut max_x = super::viewer_xscroll::max_x(&widest, clip.width() - gutter_width);
+    let mut x_offset = settings.x_offset.clamp(0.0, max_x);
+    let dx = super::viewer_wheel::wheel_dx(ui);
+    if dx != 0.0 {
+        x_offset = (x_offset - dx).clamp(0.0, max_x);
+    }
     let mut changed = false;
     let mut scroll = 0.0;
     if accept_input {
@@ -155,6 +168,7 @@ pub(crate) fn view(
                 row_h,
                 font_size: settings.font_size,
                 offset,
+                x_offset,
                 first,
                 top_pad: TOP_PAD,
                 lines,
@@ -188,9 +202,25 @@ pub(crate) fn view(
         *settings.followed = caret;
     }
 
+    if std::env::var_os("JUST_OPEN_TIMING").is_some() {
+        eprintln!("[xscroll] x_offset={x_offset:.1} max_x={max_x:.1}");
+    }
     let painter = ui.painter().clone();
     // Input and caret-following may have moved the view; the painter needs the new range.
     let (first, last) = visible_rows(offset, viewport_h, row_h, lines);
+    // The visible range moved, so the horizontal bound follows it.
+    let widest = super::viewer_xscroll::visible_row_widths(doc, first, last, settings.font_size);
+    max_x = super::viewer_xscroll::max_x(&widest, clip.width() - gutter_width);
+    x_offset = x_offset.clamp(0.0, max_x);
+    // A drag that leaves the text area sideways keeps scrolling, like the vertical rule.
+    if let Some(pointer) = ui.input(|input| input.pointer.interact_pos())
+        && doc.selection().is_some()
+    {
+        let push = super::viewer_xscroll::drag_scroll(clip, pointer.x);
+        if push != 0.0 {
+            x_offset = (x_offset + push * 0.01).clamp(0.0, max_x);
+        }
+    }
     // A row shows what fits; a 1 MB line must not be copied and shaped whole.
     let wide_chars =
         (((clip.width() - gutter_width) / (settings.font_size * 0.6)).ceil() as usize + 8).max(64);
@@ -205,12 +235,16 @@ pub(crate) fn view(
         eprintln!("[input] buffer chars={} caret={line}:{column}", doc.text().chars().count());
     }
 
+    if let Some(next) = super::viewer_xscroll::bar(ui, &painter, clip, x_offset, max_x) {
+        x_offset = next;
+    }
     let canvas = super::viewer_input::Canvas {
         clip,
         gutter,
         row_h,
         font_size: settings.font_size,
         offset,
+        x_offset,
         screen_top: clip.top(),
         first,
         top_pad: TOP_PAD,
@@ -260,16 +294,8 @@ pub(crate) fn view(
 
     if settings.editable {
         let (line, column) = doc.line_col(doc.caret());
-        let line_text = doc.line_text(line);
-        // A wrapped row is drawn in chunks, so the x is measured from the chunk's start.
-        let chunk_start =
-            match if settings.wrap_enabled { settings.wrap_cache.as_ref() } else { None } {
-                Some(map) => map.chunk_of(column, &line_text).1,
-                None => 0,
-            };
-        let prefix: String =
-            line_text.chars().skip(chunk_start).take(column - chunk_start).collect();
-        let x = gutter + super::viewer_metrics::width(ui, &prefix, &font);
+        let x = super::viewer_cues::caret_x(ui, doc, settings, gutter, x_offset, &font);
+        x_offset = super::viewer_xscroll::reveal(clip, x, x_offset, max_x, 24.0);
         let caret_visual = visual_of(settings, doc, line, column);
         painter.rect_filled(
             Rect::from_min_size(pos2(x, top_of(caret_visual, offset)), vec2(1.5, row_h)),
@@ -304,7 +330,7 @@ pub(crate) fn view(
         offset = wanted.clamp(0.0, max_offset);
     }
 
-    ViewOutcome { changed, offset }
+    ViewOutcome { changed, offset, x_offset }
 }
 
 /// A row and column, resolved to the visual line that holds it (the row itself without wrap).

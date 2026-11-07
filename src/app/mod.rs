@@ -38,6 +38,7 @@ pub(crate) mod viewer_rows;
 pub(crate) mod viewer_scroll;
 pub(crate) mod viewer_selection;
 pub(crate) mod viewer_wheel;
+pub(crate) mod viewer_xscroll;
 pub(crate) mod window;
 pub(crate) mod wrap;
 pub(crate) mod wrap_map;

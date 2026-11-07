@@ -29,6 +29,10 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
     let Rows { ui, painter, doc, canvas, settings, font, first, last, wide_chars } = rows;
     let font_size = settings.font_size;
     // A wrapped row's text is fetched once and reused by all of its visual lines.
+    // Horizontal scrolling moves the text but not the row numbers, so the text is
+    // clipped at the gutter: without that it slides over the numbers.
+    let text_clip =
+        egui::Rect::from_min_max(egui::pos2(canvas.gutter, canvas.clip.top()), canvas.clip.max);
     let mut fetched_row = usize::MAX;
     let mut row_text = String::new();
 
@@ -69,7 +73,11 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
                 settings.rows.galley(ui, visual, &text, font, settings.palette.text, canvas.row_h)
             }
         };
-        painter.galley(pos2(canvas.gutter, y), galley, settings.palette.text);
+        painter.with_clip_rect(text_clip).galley(
+            pos2(canvas.gutter - canvas.x_offset, y),
+            galley,
+            settings.palette.text,
+        );
     }
 }
 

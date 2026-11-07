@@ -66,6 +66,7 @@ impl crate::App {
             font,
             palette: theme::active(),
             offset: state.edit_offset,
+            x_offset: state.x_offset,
             editable,
             highlight,
             matches: &matches,
@@ -94,5 +95,6 @@ impl crate::App {
             eprintln!("[viewer] offset={:.1}", outcome.offset);
         }
         state.edit_offset = outcome.offset;
+        state.x_offset = outcome.x_offset;
     }
 }

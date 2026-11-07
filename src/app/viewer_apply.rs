@@ -22,6 +22,8 @@ pub(crate) struct Frame {
     /// The body font of the active configuration.
     pub(crate) font: egui::FontId,
     pub(crate) offset: f32,
+    /// Horizontal scroll of the text, in points.
+    pub(crate) x_offset: f32,
     pub(crate) lines: usize,
     /// Whether this side is allowed to change the document at all.
     pub(crate) editable: bool,
@@ -73,6 +75,7 @@ pub(crate) fn apply(
             row_h: frame.row_h,
             font_size: frame.font_size,
             offset: frame.offset,
+            x_offset: frame.x_offset,
             screen_top: frame.clip.top(),
             first: frame.first,
             top_pad: frame.top_pad,

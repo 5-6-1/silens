@@ -94,8 +94,17 @@ pub(crate) fn install_fonts(ctx: &egui::Context, custom: Option<&str>) {
     ctx.set_fonts(fonts);
 }
 
-/// Full path of an installed face.
+/// Full path of an installed face, looking in both folders.
+///
+/// The caller only has the file name, and a per-user face is not in the system folder, so
+/// the search has to happen here rather than at the call sites.
 pub(crate) fn font_path(name: &str) -> String {
+    for folder in font_folders() {
+        let candidate = format!("{folder}/{name}");
+        if std::path::Path::new(&candidate).exists() {
+            return candidate;
+        }
+    }
     format!("C:/Windows/Fonts/{name}")
 }
 
@@ -105,20 +114,36 @@ pub(crate) fn font_path(name: &str) -> String {
 /// file stores. `.ttc` collections are accepted because Windows ships its CJK faces that
 /// way and egui's loader takes the first face of the collection.
 pub(crate) fn system_faces() -> Vec<String> {
-    let Ok(entries) = std::fs::read_dir("C:/Windows/Fonts") else {
-        return Vec::new();
-    };
-    let mut faces: Vec<String> = entries
-        .filter_map(|entry| entry.ok())
-        .filter_map(|entry| {
+    // Two folders: Windows ships faces in the system one, and every face installed for a
+    // single user lands in the other. Reading only the first is why the list was short.
+    let mut faces: Vec<String> = Vec::new();
+    for folder in font_folders() {
+        let Ok(entries) = std::fs::read_dir(&folder) else {
+            continue;
+        };
+        faces.extend(entries.filter_map(|entry| entry.ok()).filter_map(|entry| {
             let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
-            (name.ends_with(".ttf") || name.ends_with(".ttc")).then_some(name)
-        })
-        .collect();
+            is_font_file(&name).then_some(name)
+        }));
+    }
     faces.sort();
     faces.dedup();
-    faces.truncate(400);
+    faces.truncate(600);
     faces
+}
+
+/// Where Windows keeps fonts. The per-user folder exists since Windows 10 1809.
+fn font_folders() -> Vec<String> {
+    let mut folders = vec!["C:/Windows/Fonts".to_owned()];
+    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+        folders.push(format!("{}/Microsoft/Windows/Fonts", local.to_string_lossy()));
+    }
+    folders
+}
+
+/// Every extension a single-face font or a collection uses.
+fn is_font_file(name: &str) -> bool {
+    [".ttf", ".ttc", ".otf", ".otc"].iter().any(|extension| name.ends_with(extension))
 }
 
 /// The face saved in the settings, read once when the window is created.
@@ -137,13 +162,35 @@ mod tests {
         }
         assert!(!faces.is_empty(), "a Windows font folder holds faces");
         for face in &faces {
-            assert!(face.ends_with(".ttf") || face.ends_with(".ttc"), "{face}");
+            assert!(is_font_file(face), "{face}");
         }
         assert!(faces.len() <= 400, "the list is capped");
     }
 
     #[test]
     fn a_face_name_becomes_a_path() {
+        // The system folder holds this one, and both folders are searched.
         assert_eq!(font_path("consola.ttf"), "C:/Windows/Fonts/consola.ttf");
+    }
+    #[test]
+    fn every_font_extension_counts() {
+        for name in ["arial.ttf", "msyh.ttc", "font.otf", "font.otc"] {
+            assert!(is_font_file(name), "{name}");
+        }
+        for name in ["readme.txt", "arial.fon", "font"] {
+            assert!(!is_font_file(name), "{name}");
+        }
+    }
+
+    #[test]
+    fn the_user_font_folder_is_searched_too() {
+        let folders = font_folders();
+        assert!(folders.iter().any(|folder| folder == "C:/Windows/Fonts"));
+        if std::env::var_os("LOCALAPPDATA").is_some() {
+            assert!(
+                folders.iter().any(|folder| folder.contains("Microsoft/Windows/Fonts")),
+                "per-user faces are installed outside the system folder: {folders:?}"
+            );
+        }
     }
 }
