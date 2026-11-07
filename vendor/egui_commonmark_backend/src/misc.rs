@@ -199,7 +199,18 @@ impl Style {
                 4 => 0.875,
                 _ => 0.85,
             };
-            text = text.strong().size(body * scale);
+            // Zed's preview gives a heading `relative(1.25)` of its own size; the default
+            // row height made headings airier than the reference.
+            text = text.strong().size(body * scale).line_height(Some(body * scale * 1.25));
+        } else {
+            // ...and gives body text `relative(1.5)`. Our fonts' own row height is ~1.15,
+            // which is noticeably tighter than the reference preview.
+            let body = ui
+                .style()
+                .text_styles
+                .get(&TextStyle::Body)
+                .map_or(14.0, |d| d.size);
+            text = text.line_height(Some(body * 1.5));
         }
 
         if self.quote {
