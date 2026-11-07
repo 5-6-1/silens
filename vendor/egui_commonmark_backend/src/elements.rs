@@ -223,9 +223,11 @@ pub fn code_block<'t>(
     // TextEdit does internally
     let where_to_put_background = ui.painter().add(egui::Shape::Noop);
 
-    // PATCH(just-open): the fence is named on its own line above the code. Painting it in
-    // the corner put it on top of the first code line.
+    // PATCH(just-open): the fence is named on its own row *inside* the box. The background
+    // is painted from this point, so the label sits in the frame instead of above it.
+    let block_top = ui.cursor().min.y;
     if let Some(lang) = lang.filter(|lang| !lang.is_empty()) {
+        ui.add_space(2.0);
         ui.label(
             egui::RichText::new(lang)
                 .size(egui::TextStyle::Small.resolve(ui.style()).size)
@@ -255,7 +257,10 @@ pub fn code_block<'t>(
     ui.painter().set(
         where_to_put_background,
         epaint::RectShape::new(
-            frame_rect,
+            egui::Rect::from_min_max(
+                egui::pos2(frame_rect.left(), block_top),
+                frame_rect.max,
+            ),
             ui.style().noninteractive().corner_radius,
             ui.visuals().extreme_bg_color,
             ui.visuals().widgets.noninteractive.bg_stroke,
