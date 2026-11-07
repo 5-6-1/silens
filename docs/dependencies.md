@@ -8,7 +8,7 @@
 - 许可证必须与 `MIT OR Apache-2.0` 兼容。
 - 以「轻量、二进制 < 30 MB、启动 < 150 ms」为硬约束；明显破坏预算的选择走 ADR。
 
-## 当前直接依赖（2026-10-27 实测）
+## 当前直接依赖（2026-12 实测）
 
 | crate | 版本 | 用途 | 默认开启的关键 feature | 风险 / 备注 |
 |---|---|---|---|---|
@@ -16,12 +16,16 @@
 | `egui` | 0.37 | 即时模式 UI | `default_fonts` | 与 eframe 版本必须一致 |
 | `rfd` | 0.17 | 原生打开/保存对话框 | `xdg-portal`, `wayland`（仅 Linux 生效） | Windows 用系统对话框 |
 | `encoding_rs` | 0.8 | 字节到文本的解码 | — | 覆盖 GBK / Shift_JIS 等 |
-| `chardetng` | 1.0 | 未知编码的猜测 | — | 只是猜测，需配合兜底 |
 | `syntect` | 5.3 | 语法高亮 | `onig`, `default-syntaxes`, `default-themes`, `regex-onig` | 默认走 C 正则（onig），需要 C 编译器 |
-| `calamine` | 0.37 | xlsx / xls 读取 | `default` | 只读，符合"够看"定位 |
 | `resvg` | 0.49 | SVG 光栅化 | `text`, `system-fonts`, `image-webp`, `gif`, `svgz`, `raster-images` | 默认特性很宽 |
 | `zip` | 9 | zip 容器遍历 | `zstd`, `bzip2`, `lzma`, `aes-crypto`, `deflate-zopfli`, `deflate64` | Office 容器通常只需要 deflate/store |
-| `quick-xml` | 0.42 | OOXML 解析 | — | 与 zip 配合读 docx/xlsx/pptx |
+
+## 不做的依赖
+
+- **xlsx / docx / pptx 读取**（`calamine`、`quick-xml`）：这两个 crate 曾被声明却零使用，
+  已删除。理由见 `本项目.md` 的边界：Office 文档不是"管理文本"要解决的问题；
+  只读单元格或只抽文字会得到一个比系统工具差得多的半成品。
+- **PDF**：曾依赖外部 `pdftotext`，只抽文本层。已连同 PDF 配置一起删除。
 
 ## 已观察到的重量级默认值
 
