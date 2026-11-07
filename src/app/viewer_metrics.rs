@@ -74,3 +74,16 @@ pub(crate) fn column_at(ui: &Ui, text: &str, font: &FontId, target: f32) -> usiz
     }
     low
 }
+
+/// Measure the widths the wrap model needs, from the font that will draw the text.
+///
+/// One galley of narrow characters and one of wide ones, so a family change is picked up:
+/// the same size in a wider face must wrap earlier, or its lines run off the right edge.
+pub(crate) fn wrap_metrics(ui: &egui::Ui, font: &egui::FontId) -> super::wrap::Metrics {
+    let narrow = width(ui, "MMMMMMMMMM", font) / 10.0;
+    let wide = width(ui, "中中中中中", font) / 5.0;
+    if narrow <= 0.0 || wide <= 0.0 {
+        return super::wrap::Metrics::estimate(font.size);
+    }
+    super::wrap::Metrics { narrow, wide: wide.max(narrow) }
+}

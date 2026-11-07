@@ -25,6 +25,8 @@ pub(crate) fn view(
     }
     let row_h = row_height(settings.font_size);
     let font = settings.font.clone();
+    // Measured, not assumed: a wider family at the same size must wrap earlier.
+    let metrics = super::viewer_metrics::wrap_metrics(ui, &font);
     let gutter_width = gutter_width(settings.font_size, doc.line_count());
     // Six pixels of air above the first row; the rows used to start flush against
     // the menu bar, which read as cramped.
@@ -46,12 +48,13 @@ pub(crate) fn view(
     if settings.wrap_enabled {
         // The index is measured a few thousand rows a frame: a four-million-row file takes a
         // few seconds to become wrap-ready, and no frame blocks while it does.
-        let stale = settings.wrap_cache.as_ref().is_none_or(|map| {
-            !map.matches(usable, settings.font_size) || map.rows() != doc.line_count()
-        });
+        let stale = settings
+            .wrap_cache
+            .as_ref()
+            .is_none_or(|map| !map.matches(usable, metrics) || map.rows() != doc.line_count());
         if stale {
             *settings.wrap_cache =
-                Some(super::wrap_map::WrapMap::new(usable, settings.font_size, doc.line_count()));
+                Some(super::wrap_map::WrapMap::new(usable, metrics, doc.line_count()));
         }
         if let Some(map) = settings.wrap_cache.as_mut()
             && !map.is_complete()
@@ -108,8 +111,7 @@ pub(crate) fn view(
     let (first, pre_input_last) = visible_rows(offset, viewport_h, row_h, lines);
     // Horizontal travel is bounded by the widest row on screen: a document that fits gets no
     // bar, and a single long line cannot drag the view a thousand screens to the right.
-    let widest =
-        super::viewer_xscroll::visible_row_widths(doc, first, pre_input_last, settings.font_size);
+    let widest = super::viewer_xscroll::visible_row_widths(doc, first, pre_input_last, metrics);
     // Wrapped rows always fit, so a wrapped view has no horizontal travel at all.
     let mut max_x = if settings.wrap_enabled {
         0.0
@@ -174,7 +176,7 @@ pub(crate) fn view(
     // Input and caret-following may have moved the view; the painter needs the new range.
     let (first, last) = visible_rows(offset, viewport_h, row_h, lines);
     // The visible range moved, so the horizontal bound follows it.
-    let widest = super::viewer_xscroll::visible_row_widths(doc, first, last, settings.font_size);
+    let widest = super::viewer_xscroll::visible_row_widths(doc, first, last, metrics);
     max_x = if settings.wrap_enabled {
         0.0
     } else {
@@ -261,6 +263,7 @@ pub(crate) fn view(
         first,
         last,
         wide_chars,
+        metrics,
     });
 
     if settings.editable {

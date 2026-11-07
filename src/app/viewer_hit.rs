@@ -55,7 +55,7 @@ impl Canvas {
             Some(map) => {
                 let (row, chunk) = map.resolve(visual);
                 let text = doc.line_text(row);
-                let starts = super::wrap::chunk_starts(&text, map.usable(), self.font_size);
+                let starts = super::wrap::chunk_starts(&text, map.usable(), map.metrics());
                 let base = starts.get(chunk).copied().unwrap_or(0);
                 let end = starts.get(chunk + 1).copied().unwrap_or_else(|| text.chars().count());
                 (row, base, end)
@@ -155,7 +155,11 @@ mod tests {
         let font_size = 13.0;
         // A hair over twenty characters, so the boundary is not a floating-point tie.
         let usable = 20.5 * font_size * 0.6;
-        let mut map = crate::app::wrap_map::WrapMap::new(usable, font_size, 1);
+        let mut map = crate::app::wrap_map::WrapMap::new(
+            usable,
+            crate::app::wrap::Metrics::estimate(font_size),
+            1,
+        );
         map.extend(&doc, 1);
         assert_eq!(map.total(), 3, "60 characters at 20 a line");
         let ctx = egui::Context::default();

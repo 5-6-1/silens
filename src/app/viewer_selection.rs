@@ -48,7 +48,7 @@ pub(crate) fn draw(
         // The character window this visual line shows.
         let window = match wrap {
             Some(map) => {
-                let starts = super::wrap::chunk_starts(&text, map.usable(), canvas.font_size);
+                let starts = super::wrap::chunk_starts(&text, map.usable(), map.metrics());
                 let start = starts.get(chunk).copied().unwrap_or(0);
                 let end = starts.get(chunk + 1).copied().unwrap_or(columns);
                 (start, end)

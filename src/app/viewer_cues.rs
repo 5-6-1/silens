@@ -105,8 +105,7 @@ pub(crate) fn draw_matches(
         let (visual, chunk_start, chunk_end) = match settings.wrap() {
             Some(map) => {
                 let (chunk, start) = map.chunk_of(column, &line_text);
-                let starts =
-                    super::wrap::chunk_starts(&line_text, map.usable(), settings.font_size);
+                let starts = super::wrap::chunk_starts(&line_text, map.usable(), map.metrics());
                 let end = starts.get(chunk + 1).copied().unwrap_or(line_text.chars().count());
                 (map.first_visual(line) + chunk, start, end)
             }

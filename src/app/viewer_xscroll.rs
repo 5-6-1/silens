@@ -94,15 +94,10 @@ pub(crate) fn drag_scroll(clip: Rect, x: f32) -> f32 {
 
 /// Width of the widest visible row, by the same advance model the wrapping uses.
 pub(crate) fn visible_row_widths(
-    doc: &super::doc::Doc, first: usize, last: usize, font_size: f32,
+    doc: &super::doc::Doc, first: usize, last: usize, metrics: super::wrap::Metrics,
 ) -> Vec<f32> {
     (first..last)
-        .map(|line| {
-            doc.line_text(line)
-                .chars()
-                .map(|character| super::wrap::advance(character, font_size))
-                .sum()
-        })
+        .map(|line| doc.line_text(line).chars().map(|character| metrics.advance(character)).sum())
         .collect()
 }
 #[cfg(test)]

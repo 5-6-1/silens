@@ -34,26 +34,32 @@ pub(crate) struct WrapMap {
     starts: Vec<usize>,
     /// Width available for text, in points.
     usable: f32,
-    /// Font size the chunks were computed for.
-    font_size: f32,
+    /// Character widths the chunks were computed for.
+    metrics: wrap::Metrics,
     /// Rows in the document this index targets.
     rows: usize,
 }
 
 impl WrapMap {
     /// An empty index for a document of `rows` rows.
-    pub(crate) fn new(usable: f32, font_size: f32, rows: usize) -> Self {
-        Self { starts: vec![0], usable, font_size, rows }
+    pub(crate) fn new(usable: f32, metrics: wrap::Metrics, rows: usize) -> Self {
+        Self { starts: vec![0], usable, metrics, rows }
     }
 
     /// Whether this index still describes the text at this width and size.
-    pub(crate) fn matches(&self, usable: f32, font_size: f32) -> bool {
-        (self.usable - usable).abs() < 0.5 && (self.font_size - font_size).abs() < 0.01
+    pub(crate) fn matches(&self, usable: f32, metrics: wrap::Metrics) -> bool {
+        // The widths are part of the identity: the same size in a wider family wraps earlier.
+        (self.usable - usable).abs() < 0.5 && self.metrics.same_as(&metrics)
     }
 
     /// Width the chunks were computed for.
     pub(crate) fn usable(&self) -> f32 {
         self.usable
+    }
+
+    /// Character widths the chunks were computed for.
+    pub(crate) fn metrics(&self) -> wrap::Metrics {
+        self.metrics
     }
 
     /// Rows the index targets.
@@ -86,7 +92,7 @@ impl WrapMap {
         let mut total = self.total();
         for row in from..to {
             let text = doc.line_prefix(row, LINE_CAP);
-            total += wrap::visual_lines(&text, self.usable, self.font_size);
+            total += wrap::visual_lines(&text, self.usable, self.metrics);
             self.starts.push(total);
         }
         true
@@ -115,7 +121,7 @@ impl WrapMap {
             return;
         }
         let text = doc.line_prefix(row, LINE_CAP);
-        let now = wrap::visual_lines(&text, self.usable, self.font_size);
+        let now = wrap::visual_lines(&text, self.usable, self.metrics);
         let before = self.starts[row + 1].saturating_sub(self.starts[row]);
         if now == before {
             return;
@@ -145,14 +151,14 @@ impl WrapMap {
     /// The visual line that holds `column` of `row`.
     pub(crate) fn visual_of(&self, row: usize, column: usize, line: &str) -> usize {
         let first = self.first_visual(row);
-        let chunks = wrap::chunk_starts(line, self.usable, self.font_size);
+        let chunks = wrap::chunk_starts(line, self.usable, self.metrics);
         let chunk = chunks.iter().rposition(|start| *start <= column).unwrap_or(0);
         first + chunk
     }
 
     /// The chunk a column falls in, and the character index that chunk starts at.
     pub(crate) fn chunk_of(&self, column: usize, line: &str) -> (usize, usize) {
-        let chunks = wrap::chunk_starts(line, self.usable, self.font_size);
+        let chunks = wrap::chunk_starts(line, self.usable, self.metrics);
         let chunk = chunks.iter().rposition(|start| *start <= column).unwrap_or(0);
         (chunk, chunks.get(chunk).copied().unwrap_or(0))
     }
@@ -167,11 +173,11 @@ mod tests {
     const WIDTH: f32 = 78.0;
 
     fn measured(rows: &[&str]) -> WrapMap {
-        let mut map = WrapMap::new(WIDTH, SIZE, rows.len());
+        let mut map = WrapMap::new(WIDTH, wrap::Metrics::estimate(SIZE), rows.len());
         let mut starts = vec![0];
         let mut total = 0;
         for row in rows {
-            total += wrap::visual_lines(row, WIDTH, SIZE);
+            total += wrap::visual_lines(row, WIDTH, wrap::Metrics::estimate(SIZE));
             starts.push(total);
         }
         map.starts = starts;
@@ -209,15 +215,15 @@ mod tests {
     #[test]
     fn the_map_reports_whether_it_still_matches() {
         let map = measured(&["one"]);
-        assert!(map.matches(WIDTH, SIZE));
-        assert!(!map.matches(100.0, SIZE), "a new width");
-        assert!(!map.matches(WIDTH, 14.0), "a new font size");
+        assert!(map.matches(WIDTH, wrap::Metrics::estimate(SIZE)));
+        assert!(!map.matches(100.0, wrap::Metrics::estimate(SIZE)), "a new width");
+        assert!(!map.matches(WIDTH, wrap::Metrics::estimate(14.0)), "a new font size");
     }
 
     #[test]
     fn an_index_catches_up_in_batches() {
         let doc = Doc::new("one\ntwo\nthree\nfour\n".to_owned());
-        let mut map = WrapMap::new(WIDTH, SIZE, 4);
+        let mut map = WrapMap::new(WIDTH, wrap::Metrics::estimate(SIZE), 4);
         assert!(!map.is_complete());
         assert!(map.extend(&doc, 2));
         assert_eq!(map.measured(), 2, "only the budget was measured");
@@ -231,7 +237,7 @@ mod tests {
     #[test]
     fn an_edit_to_one_row_shifts_the_rows_after_it() {
         let doc = Doc::new("one\ntwo\nthree\n".to_owned());
-        let mut map = WrapMap::new(WIDTH, SIZE, 3);
+        let mut map = WrapMap::new(WIDTH, wrap::Metrics::estimate(SIZE), 3);
         map.extend(&doc, 3);
         assert_eq!(map.first_visual(1), 1);
 
@@ -245,7 +251,7 @@ mod tests {
     #[test]
     fn an_edit_that_keeps_the_line_count_leaves_the_totals_alone() {
         let doc = Doc::new("one\ntwo\n".to_owned());
-        let mut map = WrapMap::new(WIDTH, SIZE, 2);
+        let mut map = WrapMap::new(WIDTH, wrap::Metrics::estimate(SIZE), 2);
         map.extend(&doc, 2);
         let before = map.total();
         let edited = Doc::new("1\n2\n".to_owned());

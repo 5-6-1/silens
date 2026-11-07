@@ -26,12 +26,13 @@ pub(crate) struct Rows<'a, 'b> {
     pub(crate) first: usize,
     pub(crate) last: usize,
     pub(crate) wide_chars: usize,
+    /// Character widths, measured from the font, for the chunk boundaries.
+    pub(crate) metrics: super::wrap::Metrics,
 }
 
 /// Paint every visible visual line, plus its row number when it starts a row.
 pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
-    let Rows { ui, painter, doc, canvas, settings, font, first, last, wide_chars } = rows;
-    let font_size = settings.font_size;
+    let Rows { ui, painter, doc, canvas, settings, font, first, last, wide_chars, metrics } = rows;
     // Horizontal scrolling moves the text but not the row numbers, so the text is clipped at the
     // gutter: without that it slides over the numbers.
     let text_clip =
@@ -63,7 +64,7 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
             });
             fetched_row = row;
         }
-        let window = chunk_window(&row_text, chunk, wrap_of(settings), font_size);
+        let window = chunk_window(&row_text, chunk, wrap_of(settings), metrics);
         let galley = match row_job.as_ref() {
             Some(job) => {
                 let mut sliced = slice_job(job, window.0, window.1);
@@ -102,13 +103,14 @@ fn wrap_of<'a>(settings: &'a ViewSettings<'a>) -> Option<&'a super::wrap_map::Wr
 
 /// The character range of `row_text` that one visual line shows.
 fn chunk_window(
-    row_text: &str, chunk: usize, wrap: Option<&super::wrap_map::WrapMap>, font_size: f32,
+    row_text: &str, chunk: usize, wrap: Option<&super::wrap_map::WrapMap>,
+    metrics: super::wrap::Metrics,
 ) -> (usize, usize) {
     let columns = row_text.chars().count();
     let Some(map) = wrap else {
         return (0, columns);
     };
-    let starts = super::wrap::chunk_starts(row_text, map.usable(), font_size);
+    let starts = super::wrap::chunk_starts(row_text, map.usable(), metrics);
     let from = starts.get(chunk).copied().unwrap_or(0);
     let to = starts.get(chunk + 1).copied().unwrap_or(columns);
     (from, to)
@@ -170,6 +172,9 @@ mod tests {
 
     #[test]
     fn a_window_is_a_character_range() {
-        assert_eq!(chunk_window("abcdef", 0, None, 13.0), (0, 6));
+        assert_eq!(
+            chunk_window("abcdef", 0, None, super::super::wrap::Metrics::estimate(13.0)),
+            (0, 6)
+        );
     }
 }
