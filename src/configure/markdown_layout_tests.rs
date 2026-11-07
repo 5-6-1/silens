@@ -293,3 +293,17 @@ fn a_nested_list_steps_in_by_about_one_em() {
     let step = second - first;
     assert!(step > 8.0 && step < 16.0, "nested step {step}");
 }
+#[test]
+fn a_code_fence_insets_its_text_by_ten_points() {
+    let (runs, _) = render("```rust\nfn main() {}\n```\n");
+    let label = runs.iter().find(|run| run.text == "rust").expect("language");
+    assert!((label.x - 10.0).abs() < 0.6, "language inset {}", label.x);
+    let code = runs.iter().find(|run| run.text.contains("fn main")).expect("code");
+    assert!((code.x - 10.0).abs() < 0.6, "code inset {}", code.x);
+}
+
+#[test]
+fn a_link_rule_is_one_point_wide() {
+    let (_, widths) = rules_and_lines("[链接](https://example.com)\n");
+    assert!(widths.iter().any(|w| (*w - 1.0).abs() < 0.01), "widths {widths:?}");
+}
