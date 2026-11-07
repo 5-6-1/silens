@@ -222,7 +222,9 @@ impl MarkdownRender {
                             .color(if heading.level <= 2 { palette.text } else { palette.text2 });
                         let response = ui.horizontal(|ui| {
                             ui.add_space(indent);
-                            ui.add(egui::Label::new(text).truncate())
+                            // The column is narrow, so a long heading is truncated; the
+                            // full text stays reachable on hover.
+                            ui.add(egui::Label::new(text).truncate()).on_hover_text(&heading.text)
                         });
                         if response.inner.clicked() {
                             self.pending_jump = Some(heading.id.clone());

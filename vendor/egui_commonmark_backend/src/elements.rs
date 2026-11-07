@@ -34,7 +34,7 @@ pub fn bullet_point(ui: &mut Ui) {
     // started their text at different x. Both markers now end at the same edge.
     let radius = rect.height() / 6.0;
     ui.painter().circle_filled(
-        egui::pos2(rect.right() - radius, rect.center().y),
+        rect.center(),
         radius,
         ui.visuals().strong_text_color(),
     );
@@ -51,7 +51,7 @@ pub fn bullet_point_hollow(ui: &mut Ui) {
     // PATCH(just-open): see `bullet_point`; a nested item lines up with its parent text.
     let radius = rect.height() / 6.0;
     ui.painter().circle(
-        egui::pos2(rect.right() - radius, rect.center().y),
+        rect.center(),
         radius,
         egui::Color32::TRANSPARENT,
         egui::Stroke::new(0.6, ui.visuals().strong_text_color()),
