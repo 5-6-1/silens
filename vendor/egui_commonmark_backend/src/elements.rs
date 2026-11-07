@@ -32,7 +32,11 @@ pub fn block_gap(ui: &mut Ui, gap: f32) {
 }
 
 pub fn newline(ui: &mut Ui) {
-    ui.label("\n");
+    // PATCH(just-open): a break is a layout device, not a line of text. At the body size the
+    // galley is two rows of the font's natural row height (43 pt after an h1), which made a
+    // block's height a property of the font. At a tiny size the same break still ends the line
+    // but costs about a point, leaving the rhythm to `block_gap`.
+    ui.add(egui::Label::new(egui::RichText::new("\n").size(1.0)));
 }
 
 pub fn bullet_point(ui: &mut Ui) {
