@@ -39,6 +39,13 @@ pub(crate) struct ViewSettings<'a> {
     pub(crate) followed: &'a mut usize,
 }
 
+impl ViewSettings<'_> {
+    /// The visual-line map, when wrap is on for this tab.
+    pub(crate) fn wrap(&self) -> Option<&super::wrap_map::WrapMap> {
+        if self.wrap_enabled { self.wrap_cache.as_ref() } else { None }
+    }
+}
+
 /// What one frame did, so the caller can persist the result.
 pub(crate) struct ViewOutcome {
     pub(crate) changed: bool,

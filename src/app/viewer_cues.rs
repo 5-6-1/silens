@@ -91,14 +91,38 @@ pub(crate) fn draw_matches(
             continue;
         }
         let (line, column) = doc.line_col(doc.char_of_byte(*start));
-        if line < first || line >= last {
+        let line_text = doc.line_text(line);
+        // With wrap on, a match sits on its row's visual line, and its x starts at the
+        // beginning of that chunk: measuring from the row's start put every hit far right of
+        // the text, which is what made the hits look like they were somewhere else.
+        let (visual, chunk_start, chunk_end) = match settings.wrap() {
+            Some(map) => {
+                let (chunk, start) = map.chunk_of(column, &line_text);
+                let starts =
+                    super::wrap::chunk_starts(&line_text, map.usable(), settings.font_size);
+                let end = starts.get(chunk + 1).copied().unwrap_or(line_text.chars().count());
+                (map.first_visual(line) + chunk, start, end)
+            }
+            None => (line, 0, line_text.chars().count()),
+        };
+        if visual < first || visual >= last {
             continue;
         }
-        let hit: String = doc.slice(doc.char_of_byte(*start), doc.char_of_byte(*end));
+        let hit_chars = doc.char_of_byte(*end).saturating_sub(doc.char_of_byte(*start));
+        // A hit entirely right of this chunk belongs to the next one.
+        if column >= chunk_end && chunk_end > chunk_start {
+            continue;
+        }
+        let shown = hit_chars.min(chunk_end.saturating_sub(column));
+        if shown == 0 {
+            continue;
+        }
+        let hit: String = line_text.chars().skip(column).take(shown).collect();
         let width = super::viewer_metrics::width(ui, &hit, &font_id);
-        let prefix: String = doc.line_text(line).chars().take(column).collect();
+        let prefix: String =
+            line_text.chars().skip(chunk_start).take(column - chunk_start).collect();
         let x = canvas.gutter + super::viewer_metrics::width(ui, &prefix, &font_id);
-        let y = canvas.row_y(line);
+        let y = canvas.row_y(visual);
         let colour =
             if index == settings.current_match { theme::accent_soft() } else { theme::hover() };
         painter.rect_filled(
