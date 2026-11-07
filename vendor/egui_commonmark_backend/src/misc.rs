@@ -355,6 +355,15 @@ impl Link {
             ui.hyperlink_to(layout_job, destination)
         };
 
+        // PATCH(just-open): Zed's preview underlines a link with a 1 px rule at half the
+        // accent's opacity, and only tints the text elsewhere. egui's hyperlink draws no rule.
+        {
+            let rule = ui.visuals().hyperlink_color.gamma_multiply(0.5);
+            let y = response.rect.bottom() - 0.5;
+            ui.painter()
+                .hline(response.rect.x_range(), y, egui::Stroke::new(1.0, rule));
+        }
+
         let scrolled = if has_active_match && want_scroll_to_active_match {
             ui.scroll_to_rect(response.rect, Some(egui::Align::Center));
             true
