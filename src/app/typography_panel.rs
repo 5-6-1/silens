@@ -47,6 +47,7 @@ impl App {
                     if ui.button("选择字体…").clicked() {
                         self.show_font_picker = true;
                         self.font_query.clear();
+                        self.pending_font = self.font_file.clone();
                     }
                 });
             }
@@ -132,7 +133,7 @@ impl App {
                     let query = self.font_query.trim().to_lowercase();
                     let current = self.font_file.clone().unwrap_or_default();
                     // Height of the list is whatever the specimen leaves behind.
-                    let list_height = (ui.available_height() - 74.0).max(120.0);
+                    let list_height = (ui.available_height() - 118.0).max(120.0);
                     egui::ScrollArea::vertical()
                         .id_salt("font-list")
                         .max_height(list_height)
@@ -145,40 +146,76 @@ impl App {
                                     continue;
                                 }
                                 shown += 1;
-                                if picker_row(ui, name, *file == current, width) {
+                                let chosen = self
+                                    .pending_font
+                                    .as_ref()
+                                    .map_or(*file == current, |pending| pending == file);
+                                if picker_row(ui, name, chosen, width) {
                                     picked = Some(file.clone());
                                 }
                             }
                             if shown == 0 {
+                                // Typing a name is also a question: "does this machine have
+                                // this font?". Answering it is the useful reply.
+                                let text = if query.is_empty() {
+                                    "没有可用的字体".to_owned()
+                                } else {
+                                    format!("本机没有安装「{}」", self.font_query.trim())
+                                };
                                 ui.label(
-                                    egui::RichText::new("没有匹配的字体")
-                                        .size(12.0)
-                                        .color(theme::text3()),
+                                    egui::RichText::new(text).size(12.0).color(theme::text3()),
                                 );
                             }
                         });
 
                     ui.separator();
-                    let label = self
-                        .font_file
+                    let pending = self.pending_font.clone();
+                    let preview = pending
+                        .clone()
+                        .or_else(|| self.font_file.clone())
                         .as_deref()
                         .map(Self::face_label)
                         .unwrap_or_else(|| "（未选）".to_owned());
                     ui.label(
-                        egui::RichText::new(format!("预览 · {label}"))
+                        egui::RichText::new(format!("预览 · {preview}"))
                             .size(11.5)
                             .color(theme::text3()),
                     );
-                    let specimen = crate::app::typography::Family::Custom.font_id(16.0);
-                    ui.label(egui::RichText::new("字体预览 Aa 0123 中文示例").font(specimen));
+                    // The specimen follows the pending face, so the reader sees the choice
+                    // before committing the whole document to it.
+                    let specimen_family = if pending.is_some() {
+                        crate::app::typography::Family::Custom.font_id(16.0)
+                    } else {
+                        self.body_font()
+                    };
+                    ui.label(
+                        egui::RichText::new("字体预览 Aa 0123 中文示例").font(specimen_family),
+                    );
+                    ui.add_space(4.0);
+                    ui.horizontal(|ui| {
+                        let ready = pending.is_some();
+                        let apply = ui.add_enabled(ready, egui::Button::new("应用"));
+                        if apply.clicked() {
+                            if let Some(face) = pending.clone() {
+                                self.set_font_file(Some(face));
+                                self.set_value(
+                                    "font",
+                                    crate::app::typography::Family::Custom.code(),
+                                );
+                            }
+                            self.show_font_picker = false;
+                        }
+                        if ui.button("取消").clicked() {
+                            close = true;
+                        }
+                    });
                 });
             });
 
         if let Some(file) = picked {
-            self.set_font_file(Some(file));
-            self.set_value("font", crate::app::typography::Family::Custom.code());
-            self.show_font_picker = false;
+            self.pending_font = Some(file);
         } else if close {
+            self.pending_font = None;
             self.show_font_picker = false;
         }
     }
