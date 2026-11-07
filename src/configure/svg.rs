@@ -129,10 +129,6 @@ impl Identity for SvgConfigure {
 }
 
 impl RenderConfigure for SvgConfigure {
-    fn editable(&self) -> bool {
-        false
-    }
-
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
         Some(Box::new(SvgRender))
     }

@@ -1,5 +1,6 @@
 //! Opening, saving, and renaming documents.
 
+use crate::configure::Aspect;
 use std::path::PathBuf;
 
 use crate::{
@@ -56,10 +57,11 @@ impl App {
                         let suffix = self.active_suffix();
                         let has_editor = CONFIGURES.iter().any(|configure| {
                             (configure.admits(suffix.as_deref()) || configure.any_suffix())
-                                && configure.editable()
+                                && configure.aspect() == Aspect::Edit
                                 && configure.loads_text()
                         });
                         self.mode = if has_editor { Mode::Edit } else { Mode::View };
+                        self.ensure_side();
                         self.force_mode();
                         self.last_active = Some(self.active);
                         let generation = self.next_gen;
@@ -84,6 +86,7 @@ impl App {
                         // The rule: a file opens on the edit side whenever the
                         // format has an editor; only a huge file starts rendered.
                         self.mode = if huge { Mode::View } else { Mode::Edit };
+                        self.ensure_side();
                         self.force_mode();
                         self.render = None;
                         self.focus_editor = !huge;

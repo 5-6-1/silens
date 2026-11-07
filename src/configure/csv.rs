@@ -185,10 +185,6 @@ impl Identity for CsvConfigure {
 }
 
 impl RenderConfigure for CsvConfigure {
-    fn editable(&self) -> bool {
-        false
-    }
-
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
         Some(Box::new(CsvRender { sort: None }))
     }

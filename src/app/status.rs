@@ -1,5 +1,6 @@
 //! The status strip: position, file facts, and the two clickable pills.
 
+use crate::configure::Aspect;
 use crate::{App, CONFIGURES, Data, Mode};
 
 impl App {
@@ -136,7 +137,7 @@ impl App {
         let choices: Vec<usize> = (0..CONFIGURES.len())
             .filter(|index| {
                 (CONFIGURES[*index].admits(suffix.as_deref()) || CONFIGURES[*index].any_suffix())
-                    && (!editing || CONFIGURES[*index].editable())
+                    && (!editing || CONFIGURES[*index].aspect() == Aspect::Edit)
             })
             .collect();
         if choices.len() < 2 {

@@ -2,17 +2,48 @@
 
 use crate::*;
 
+use crate::configure::Aspect;
+
 impl App {
-    /// Whether the active document is text drawn in place by the shared viewer.
+    /// Which side the active configuration belongs to.
+    pub(crate) fn active_aspect(&self) -> Aspect {
+        CONFIGURES[self.resolved_config()].aspect()
+    }
+
+    /// Whether any configuration of `aspect` presents this file's suffix.
+    pub(crate) fn has_config(&self, aspect: Aspect) -> bool {
+        let suffix = self.active_suffix();
+        CONFIGURES
+            .iter()
+            .any(|configure| configure.aspect() == aspect && configure.admits(suffix.as_deref()))
+    }
+
+    /// Keep the side honest: a file with no render configuration has no render side, so a tab
+    /// that somehow sits there is moved to the edit side. This is what makes "the render side
+    /// is never an editable text view" true by construction.
+    pub(crate) fn ensure_side(&mut self) {
+        if matches!(self.mode, Mode::View) && !self.has_config(Aspect::Render) {
+            self.mode = Mode::Edit;
+            self.focus_editor = true;
+            self.render = None;
+            if let Some(state) = self.state.get_mut(self.active) {
+                state.mode = self.mode;
+            }
+        }
+    }
+
+    /// Whether the active document is text drawn in place by the shared viewer: the edit
+    /// side is exactly "a text document with an edit configuration".
     pub(crate) fn draws_text_in_place(&self) -> bool {
         self.tabs.get(self.active).is_some_and(|doc| matches!(doc.data(), Data::Text(_)))
-            && CONFIGURES[self.resolved_config()].render_is_text()
+            && self.active_aspect() == Aspect::Edit
     }
 
     /// The text body: one viewer, read-only on the render side.
     pub(crate) fn text_body(&mut self, ui: &mut egui::Ui) {
-        let editable =
-            matches!(self.mode, Mode::Edit) && CONFIGURES[self.resolved_config()].editable();
+        // Reaching here means the resolved configuration is an edit configuration; the side
+        // only says whether its input is live.
+        let editable = matches!(self.mode, Mode::Edit);
         self.viewer_body(ui, editable);
     }
 
@@ -134,19 +165,20 @@ impl App {
             .state
             .get(self.active)
             .and_then(|state| if editing { state.edit_config } else { state.view_config });
+        // The side and the configuration's aspect must agree; a stored choice that belongs
+        // to the other side is ignored rather than shown under the wrong name.
+        let wanted = if editing { Aspect::Edit } else { Aspect::Render };
         if let Some(index) = stored
             && CONFIGURES[index].admits(suffix.as_deref())
-            && (!editing || CONFIGURES[index].editable())
+            && CONFIGURES[index].aspect() == wanted
         {
             return index;
         }
-        // No stored choice for this side: the edit side wants the first
-        // configuration with an editor, the render side the first that presents
-        // the format.
+        // No usable choice: the first configuration of this aspect that admits the suffix.
         CONFIGURES
             .iter()
             .position(|configure| {
-                configure.admits(suffix.as_deref()) && (!editing || configure.editable())
+                configure.admits(suffix.as_deref()) && configure.aspect() == wanted
             })
             .unwrap_or(PLAIN_CONFIG)
     }

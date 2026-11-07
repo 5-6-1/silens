@@ -92,10 +92,6 @@ impl Identity for HtmlConfigure {
 }
 
 impl RenderConfigure for HtmlConfigure {
-    fn editable(&self) -> bool {
-        false
-    }
-
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
         Some(Box::new(HtmlRender { cache: CommonMarkCache::default() }))
     }

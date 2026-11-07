@@ -1,5 +1,6 @@
 //! The menu bar, its rows, and the configuration menu.
 
+use crate::configure::Aspect;
 use crate::*;
 
 impl App {
@@ -144,12 +145,8 @@ impl App {
                     action = Some(Action::Shortcuts);
                 }
                 ui.add_space(6.0);
-                let editable = CONFIGURES[self.resolved_config()].editable();
-                if super::frame::segmented(ui, &mut self.mode, editable) {
-                    self.render = None;
-                    self.focus_editor = matches!(self.mode, Mode::Edit);
-                }
-                ui.add_space(6.0);
+                // No render/edit switch: picking a configuration *is* picking the side,
+                // because the side is a property of the configuration.
                 self.config_menu(ui);
             });
         });
@@ -194,13 +191,12 @@ impl App {
     pub(crate) fn config_menu(&mut self, ui: &mut egui::Ui) {
         let current = self.resolved_config();
         let suffix = self.active_suffix();
-        // The edit side only offers configurations that present a text buffer.
-        let editing = matches!(self.mode, Mode::Edit);
+        // Every configuration that admits the suffix, of both aspects: the list is the
+        // two sides, so choosing a row also chooses where you land.
+
         let admitted: Vec<usize> = (0..CONFIGURES.len())
             .filter(|index| {
-                (!editing || CONFIGURES[*index].editable())
-                    && (CONFIGURES[*index].admits(suffix.as_deref())
-                        || CONFIGURES[*index].any_suffix())
+                CONFIGURES[*index].admits(suffix.as_deref()) || CONFIGURES[*index].any_suffix()
             })
             .collect();
 
@@ -214,10 +210,17 @@ impl App {
         let name = CONFIGURES[current].name();
 
         let mut pick: Option<Option<usize>> = None;
-        ui.menu_button(egui::RichText::new(format!("{name} ▾")).size(12.5), |ui| {
+        let tagged = format!("{name}（{}）▾", CONFIGURES[current].aspect().label());
+        ui.menu_button(egui::RichText::new(tagged).size(12.5), |ui| {
             ui.set_min_width(190.0);
             for index in &admitted {
-                if ui.selectable_label(*index == current, CONFIGURES[*index].name()).clicked() {
+                // The aspect is part of the label, so a row says which side it switches to.
+                let label = format!(
+                    "{}（{}）",
+                    CONFIGURES[*index].name(),
+                    CONFIGURES[*index].aspect().label()
+                );
+                if ui.selectable_label(*index == current, label).clicked() {
                     pick = Some(Some(*index));
                     ui.close();
                 }
@@ -263,6 +266,16 @@ impl App {
         });
 
         if let Some(choice) = pick {
+            // A render configuration puts the tab on the render side and an edit one on the
+            // edit side: the choice *is* the side.
+            if let Some(index) = choice {
+                self.mode = match CONFIGURES[index].aspect() {
+                    Aspect::Render => Mode::View,
+                    Aspect::Edit => Mode::Edit,
+                };
+                self.focus_editor = matches!(self.mode, Mode::Edit);
+                self.render = None;
+            }
             if let Some(state) = self.state.get_mut(self.active) {
                 if matches!(self.mode, Mode::Edit) {
                     state.edit_config = choice;

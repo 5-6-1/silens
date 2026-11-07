@@ -6,10 +6,12 @@
 
 use crate::*;
 
+use crate::configure::Aspect;
+
 impl App {
     /// Draw the active text document.
     pub(crate) fn editor_body(&mut self, ui: &mut egui::Ui) {
-        let editable = CONFIGURES[self.resolved_config()].editable();
+        let editable = self.active_aspect() == Aspect::Edit;
         if !editable {
             ui.add_space(24.0);
             ui.label(

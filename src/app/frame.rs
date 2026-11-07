@@ -31,6 +31,9 @@ impl App {
                 state.mode = self.mode;
             }
             self.mode = self.state.get(self.active).map_or(Mode::Edit, |state| state.mode);
+            // A file with no render configuration has no render side; a restored or stale mode
+            // must not leave the tab showing a text view under the render side's name.
+            self.ensure_side();
             self.last_active = Some(self.active);
         }
         ctx.all_styles_mut(|style| style.interaction.tooltip_delay = TOOLTIP_DELAY);
@@ -299,46 +302,4 @@ fn resize_cursor((west, north, east, south): (bool, bool, bool, bool)) -> egui::
         (true, false) => Icon::ResizeHorizontal,
         _ => Icon::ResizeVertical,
     }
-}
-
-/// A two-segment control: 渲染 | 编辑. Returns true when the value changed.
-pub(crate) fn segmented(ui: &mut egui::Ui, mode: &mut Mode, editable: bool) -> bool {
-    // A render-only configuration has one form: show it, do not offer a toggle.
-    // Two sides, always: a render-only configuration is simply the render side,
-    // and 编辑 crosses to the edit side's own configuration.
-    let _ = editable;
-    let segments: &[(Mode, &str)] = &[(Mode::View, "渲染"), (Mode::Edit, "编辑")];
-    let pad = 3.0;
-    let width = 52.0;
-    let total = egui::vec2(width * segments.len() as f32 + pad * 2.0, 28.0);
-    let (rect, _) = ui.allocate_exact_size(total, egui::Sense::hover());
-    ui.painter().rect_filled(rect, theme::radius_md(), theme::hover());
-
-    let mut changed = false;
-    for (index, (value, label)) in segments.iter().enumerate() {
-        let segment = egui::Rect::from_min_size(
-            rect.min + egui::vec2(pad + index as f32 * width, pad),
-            egui::vec2(width, total.y - pad * 2.0),
-        );
-        let response =
-            ui.interact(segment, egui::Id::unique(("segment", index)), egui::Sense::click());
-        let selected = *mode == *value;
-        if selected {
-            ui.painter().rect_filled(segment, egui::CornerRadius::same(6), theme::card());
-        } else if response.hovered() {
-            ui.painter().rect_filled(segment, egui::CornerRadius::same(6), theme::hover());
-        }
-        ui.painter().text(
-            segment.center(),
-            egui::Align2::CENTER_CENTER,
-            label,
-            egui::FontId::proportional(12.5),
-            if selected { theme::text() } else { theme::text2() },
-        );
-        if response.clicked() && !selected {
-            *mode = *value;
-            changed = true;
-        }
-    }
-    changed
 }

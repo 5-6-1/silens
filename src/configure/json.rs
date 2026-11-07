@@ -170,10 +170,6 @@ impl Identity for JsonConfigure {
 }
 
 impl RenderConfigure for JsonConfigure {
-    fn editable(&self) -> bool {
-        false
-    }
-
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
         Some(Box::new(JsonRender))
     }

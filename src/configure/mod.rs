@@ -173,6 +173,11 @@ pub trait Render {
 /// suffixes it presents.
 pub trait Identity: Send + Sync {
     fn name(&self) -> &'static str;
+    /// Which side this configuration belongs to. A renderer by default; a configuration
+    /// that edits text says [`Aspect::Edit`].
+    fn aspect(&self) -> Aspect {
+        Aspect::Render
+    }
     /// Suffixes this configuration presents. An empty list means "not by suffix".
     fn suit(&self) -> &'static [&'static str];
     /// Whether it may present a document with this suffix, so a file is only
@@ -181,6 +186,27 @@ pub trait Identity: Send + Sync {
         match suffix {
             Some(suffix) => self.suit().contains(&suffix),
             None => false,
+        }
+    }
+}
+
+/// Which side a configuration belongs to.
+///
+/// It is a property of the configuration, not of the window: `纯文本` is how you *edit*,
+/// `Markdown` is how you *read*. A file type with no renderer simply has no render
+/// configuration, and then the render side does not exist for it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Aspect {
+    Render,
+    Edit,
+}
+
+impl Aspect {
+    /// The name shown in the interface.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Render => "渲染",
+            Self::Edit => "编辑",
         }
     }
 }
@@ -217,19 +243,6 @@ pub trait RenderConfigure: Identity {
             Data::Text(text) => Some(text.text.as_str()),
             _ => None,
         }
-    }
-
-    /// Whether this configuration offers an editor. Render-only configurations
-    /// (the ones that present a table, a page, a tree) return false, and the mode
-    /// control then shows a single read-only state.
-    fn editable(&self) -> bool {
-        false
-    }
-
-    /// Whether this configuration draws its text in place (the shared text view)
-    /// instead of supplying a renderer of its own.
-    fn render_is_text(&self) -> bool {
-        false
     }
 
     /// Whether the document is text that should be read into memory. A PDF is not,
@@ -326,12 +339,6 @@ pub type ParameterValues = HashMap<&'static str, f32>;
 pub(crate) mod typography;
 pub use typography::typography_parameters;
 
-/// Suffixes that have a grammar in the bundled set. A static list keeps the
-/// grammar set (and its memory) unloaded until highlighting is actually used.
-const HIGHLIGHT_SUFFIXES: &[&str] = &[
-    "rs", "py", "pyi", "js", "jsx", "mjs", "ts", "tsx", "json", "toml", "yaml", "yml", "ini",
-    "cfg", "c", "h", "cc", "cpp", "cxx", "hpp", "cs", "java", "kt", "kts", "go", "rb", "php", "pl",
-    "lua", "sh", "bash", "zsh", "bat", "cmd", "ps1", "html", "htm", "xml", "svg", "css", "scss",
-    "sass", "md", "markdown", "mdx", "sql", "diff", "patch", "cmake", "tex", "typ", "proto",
-    "graphql", "swift", "scala", "ex", "exs", "erl", "hs", "ml", "r", "jl", "nim", "zig", "v",
-];
+#[cfg(test)]
+#[path = "aspect_tests.rs"]
+mod aspect_tests;

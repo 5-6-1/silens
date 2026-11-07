@@ -2,6 +2,8 @@
 
 use crate::*;
 
+use crate::configure::Aspect;
+
 impl App {
     pub(crate) fn apply(&mut self, action: Action, ctx: &egui::Context) {
         match action {
@@ -229,11 +231,19 @@ impl App {
     }
 
     pub(crate) fn toggle_mode(&mut self) {
-        // Each side has its own configuration, so this is only a mode flip:
-        // `resolved_config` resolves the side's configuration afterwards.
-        self.mode = match self.mode {
-            Mode::Edit => Mode::View,
-            Mode::View => Mode::Edit,
+        // The side is a property of the configuration now, so switching means switching to the
+        // configuration of the other aspect — and a file with only one aspect does not
+        // switch at all.
+        let wanted = match self.mode {
+            Mode::Edit => Aspect::Render,
+            Mode::View => Aspect::Edit,
+        };
+        if !self.has_config(wanted) {
+            return;
+        }
+        self.mode = match wanted {
+            Aspect::Render => Mode::View,
+            Aspect::Edit => Mode::Edit,
         };
         // The mode belongs to the tab: record it there too, or the per-tab restore
         // silently undoes this switch on the next frame.
