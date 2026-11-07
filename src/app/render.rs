@@ -72,8 +72,9 @@ impl App {
 
         // The renderer, the document, and the cache live in different fields, so the
         // borrows are split by hand instead of fighting the borrow checker.
-        // Read the font before the borrow split: `body_font` needs `&self`.
+        // Read what `&self` can give before the borrow split.
         let body_font = self.body_font();
+        let find_advance = self.find_advance;
         let App { tabs, state, render, cache, .. } = self;
         let (Some(doc), Some(renderer)) = (tabs.get_mut(index), render.as_mut()) else {
             return;
@@ -83,6 +84,7 @@ impl App {
         let (reached_end, edited) = {
             let mut view = configure::View {
                 font: body_font,
+                find_advance,
                 query: &self.find.query,
                 doc,
                 width,

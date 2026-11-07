@@ -133,6 +133,10 @@ pub struct View<'a> {
     /// Search hits as byte ranges of the document text (empty when not searching).
     #[allow(dead_code)]
     pub highlights: &'a [(usize, usize)],
+    /// A nonce bumped when the reader asks for the next/previous match, and the direction.
+    /// A renderer with its own layout moves its own active match with it.
+    #[allow(dead_code)]
+    pub find_advance: (u64, i32),
     /// The search query itself: a renderer with its own layout (Markdown) highlights by
     /// matching its *visible* text, which needs the string, not the byte ranges.
     pub query: &'a str,

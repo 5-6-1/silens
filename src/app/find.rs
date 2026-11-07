@@ -140,6 +140,9 @@ impl App {
         CONFIGURES[self.resolved_config()].search(&text.text, &self.find.query, self.find.case)
     }
     pub(crate) fn step_match(&mut self, forward: bool) {
+        // Renderers with their own layout cannot use byte ranges: they get the direction
+        // through this nonce and move their own active match.
+        self.find_advance = (self.find_advance.0.wrapping_add(1), if forward { 1 } else { -1 });
         let (len, _) = {
             let matches = self.current_matches();
             (matches.len(), 0)

@@ -14,7 +14,7 @@ use egui::Ui;
 use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
 
 use super::markdown_outline::{Heading, resolve_relative_targets, with_outline};
-use super::{Command, Identity, Parameter, Render, RenderConfigure, View, Zoom};
+use super::{Identity, Parameter, Render, RenderConfigure, View};
 use just_open::types::document::{Data, Document, Source};
 
 /// The widest the text column gets, in points. A measure of roughly 70–90 characters is what
@@ -25,8 +25,6 @@ pub struct MarkdownRender {
     cache: CommonMarkCache,
     /// A heading the reader picked from the outline, applied on the next frame.
     pending_jump: Option<String>,
-    /// A zoom step picked from the toolbar, handed to the shell after the row is drawn.
-    pending_zoom: Option<Zoom>,
 }
 
 impl Render for MarkdownRender {
@@ -93,17 +91,13 @@ impl Render for MarkdownRender {
             self.cache.scroll_to_heading(&page, Some(id));
         }
 
-        let column = MEASURE.min((ui.available_width() - 32.0).max(280.0));
-        let pad = ((ui.available_width() - column) / 2.0).max(0.0);
-
-        ui.horizontal(|ui| {
-            ui.add_space(pad);
-            ui.set_max_width(column);
-            self.toolbar(ui, &palette, &outline);
-        });
-        if let Some(zoom) = self.pending_zoom.take() {
-            view.commands.push(Command::Zoom(zoom));
-        }
+        // The outline takes the left margin, the way a preview does it: the space is no
+        // longer wasted, and the text keeps its reading measure.
+        let total = ui.available_width();
+        let outline_width =
+            if outline.len() > 1 { (total * 0.24).clamp(150.0, 230.0) } else { 0.0 };
+        let column = MEASURE.min((total - outline_width - 40.0).max(280.0));
+        let pad = ((total - outline_width - column) / 2.0).max(0.0);
 
         let mut viewer = CommonMarkViewer::new()
             // `default_width` is what paragraphs wrap at; the ui's own width is not enough,
@@ -125,18 +119,27 @@ impl Render for MarkdownRender {
         if pending {
             area = area.vertical_scroll_offset(offset);
         }
-        let scroll = area.auto_shrink([false, false]).show(ui, |ui| {
-            // The measure is expressed as the child's `max_rect`: that rectangle, not the
-            // allocated size, is what a label wraps against.
-            let column_rect = egui::Rect::from_min_size(
-                ui.cursor().min + egui::vec2(pad, 0.0),
-                egui::vec2(column, ui.available_height().max(1600.0)),
-            );
-            ui.scope_builder(egui::UiBuilder::new().max_rect(column_rect), |ui| {
-                viewer.show_with_id(page, ui, &mut self.cache, &markdown);
+        let mut scrolled = 0.0;
+        ui.horizontal_top(|ui| {
+            if outline_width > 0.0 {
+                self.outline_panel(ui, outline_width, &palette, &outline);
+                ui.add_space(8.0);
+            }
+            ui.add_space(pad);
+            let scroll = area.auto_shrink([false, false]).show(ui, |ui| {
+                // The measure is the child's `max_rect`: that rectangle, not the allocated
+                // size, is what a label wraps against.
+                let column_rect = egui::Rect::from_min_size(
+                    ui.cursor().min,
+                    egui::vec2(column, ui.available_height().max(1600.0)),
+                );
+                ui.scope_builder(egui::UiBuilder::new().max_rect(column_rect), |ui| {
+                    viewer.show_with_id(page, ui, &mut self.cache, &markdown);
+                });
             });
+            scrolled = scroll.state.clamped_offset().y;
         });
-        view.scroll_offset = scroll.state.clamped_offset().y;
+        view.scroll_offset = scrolled;
         view.reached_end = true;
     }
 
@@ -146,41 +149,39 @@ impl Render for MarkdownRender {
 }
 
 impl MarkdownRender {
-    /// A row above the page: the outline, and the text scale.
+    /// A table of contents, the way a preview shows it: a fixed column on the left.
     ///
-    /// A preview needs the two things a text editor's menu does not offer: a way to see the shape
-    /// of the document, and a way to make it comfortable to read.
-    fn toolbar(&mut self, ui: &mut Ui, palette: &crate::theme::Palette, outline: &[Heading]) {
-        ui.horizontal(|ui| {
-            let title = format!("目录 {} ▾", outline.len());
-            ui.menu_button(egui::RichText::new(title).size(12.5), |ui| {
-                ui.set_min_width(260.0);
-                if outline.is_empty() {
-                    ui.label(
-                        egui::RichText::new("这份文档没有标题").size(12.0).color(palette.text2),
-                    );
-                    return;
-                }
-                for heading in outline {
-                    // Indent by level so the menu reads as the document's shape.
-                    let indent = "　".repeat(heading.level.saturating_sub(1));
-                    let label = format!("{indent}{}", heading.text);
-                    if ui.selectable_label(false, label).clicked() {
-                        self.pending_jump = Some(heading.id.clone());
-                        ui.close();
+    /// It replaces both the empty margin and the old dropdown: the shape of the document is
+    /// visible without opening anything, and a click jumps to the heading.
+    fn outline_panel(
+        &mut self, ui: &mut Ui, width: f32, palette: &crate::theme::Palette, outline: &[Heading],
+    ) {
+        ui.vertical(|ui| {
+            ui.set_width(width);
+            ui.add_space(2.0);
+            ui.label(egui::RichText::new("目录").size(11.5).color(palette.text3));
+            ui.add_space(2.0);
+            egui::ScrollArea::vertical()
+                .id_salt("markdown-outline")
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    for heading in outline {
+                        // Indent by level, and shrink deeper levels: the same shape a
+                        // document shows in a preview's contents list.
+                        let indent = 8.0 * heading.level.saturating_sub(1) as f32;
+                        let size = (12.0 - 0.6 * heading.level.saturating_sub(1) as f32).max(10.5);
+                        let text = egui::RichText::new(&heading.text)
+                            .size(size)
+                            .color(if heading.level <= 2 { palette.text } else { palette.text2 });
+                        let response = ui.horizontal(|ui| {
+                            ui.add_space(indent);
+                            ui.add(egui::Label::new(text).truncate())
+                        });
+                        if response.inner.clicked() {
+                            self.pending_jump = Some(heading.id.clone());
+                        }
                     }
-                }
-            });
-            ui.menu_button(egui::RichText::new("缩放 ▾").size(12.5), |ui| {
-                for (label, zoom) in
-                    [("放大", Zoom::In), ("缩小", Zoom::Out), ("100%", Zoom::Reset)]
-                {
-                    if ui.button(label).clicked() {
-                        self.pending_zoom = Some(zoom);
-                        ui.close();
-                    }
-                }
-            });
+                });
         });
     }
 }
@@ -201,11 +202,7 @@ impl Identity for MarkdownConfigure {
 
 impl RenderConfigure for MarkdownConfigure {
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
-        Some(Box::new(MarkdownRender {
-            cache: CommonMarkCache::default(),
-            pending_jump: None,
-            pending_zoom: None,
-        }))
+        Some(Box::new(MarkdownRender { cache: CommonMarkCache::default(), pending_jump: None }))
     }
 
     fn parameters(&self) -> Vec<Parameter> {

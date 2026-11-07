@@ -144,6 +144,10 @@ pub(crate) struct App {
     /// Tab whose mode `mode` currently holds.
     pub(crate) last_active: Option<usize>,
     pub(crate) config_values: Vec<configure::ParameterValues>,
+    /// A counter bumped whenever the find bar asks for the next/previous match, with the
+    /// direction. The text side scrolls itself; a renderer with its own layout (Markdown)
+    /// reads this to move its active match.
+    pub(crate) find_advance: (u64, i32),
     /// The user's suffix -> configuration mappings, read once at startup.
     pub(crate) mappings: configure::Mappings,
     pub(crate) render: Option<Box<dyn Render>>,
@@ -223,6 +227,7 @@ impl App {
             mode: Mode::Edit,
             last_active: None,
             mappings,
+            find_advance: (0, 0),
             config_values,
             render: None,
             focus_editor: true,
