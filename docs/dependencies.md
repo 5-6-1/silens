@@ -22,6 +22,10 @@
 
 ## 已开启的非默认 feature
 
+- **图片解码**（PNG / JPEG / GIF / WebP / BMP / ICO / AVIF）没有单独的依赖：它来自
+  `egui_commonmark` 默认开启的 `load-images`（→ `egui_extras` → `image`）。启动时必须调用
+  `egui_extras::install_image_loaders`，否则解码器在树里却不生效 —— Markdown 图片与
+  `图片` 配置都依赖这一步。
 - `egui_commonmark` 的 `better_syntax_highlighting`：让 Markdown 的代码围栏用上我们已经在用的
   syntect（不是新依赖）。代价是 exe 12.60 → 13.05 MB，仍低于 13.5 MB 预算。
 

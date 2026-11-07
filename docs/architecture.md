@@ -51,6 +51,7 @@ lib.rs                     把 app/ 与 configure/ 暴露成库，供测试与 b
 │   ├── bench.rs / probe.rs      测量与启动探针（见"探针"一节）
 │   └── window.rs                渲染侧用的窗口视图（整篇在模型里，窗口只服务预览/状态）
 ├── configure/               一个格式一个文件 + CONFIGURES 注册表
+│   ├── image.rs             图片：交给 egui 的图片加载器，缩放与滚动
 │   └── typography.rs        每个配置都有的三个参数：size / font / wrap
 ├── types/                   文档、来源、类型识别
 ├── theme.rs                 两套调色板 + 派生色（命中色从选区派生）

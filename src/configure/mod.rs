@@ -4,6 +4,7 @@
 
 mod csv;
 mod html;
+mod image;
 mod json;
 mod markdown;
 mod svg;
@@ -11,6 +12,7 @@ mod text;
 
 pub(crate) use csv::CsvConfigure;
 pub(crate) use html::HtmlConfigure;
+pub(crate) use image::ImageConfigure;
 pub(crate) use json::JsonConfigure;
 pub(crate) use markdown::MarkdownConfigure;
 pub(crate) use svg::SvgConfigure;
@@ -19,18 +21,19 @@ pub(crate) use text::{DefaultConfigure, HighlightConfigure};
 /// Every configuration, in match order: the first one admitting a suffix wins.
 /// One format lives in one file next to this one; adding a format means adding a
 /// module and one line here.
-pub(crate) static CONFIGURES: [&dyn Configure; 7] = [
+pub(crate) static CONFIGURES: [&dyn Configure; 8] = [
     &MarkdownConfigure,
     &HtmlConfigure,
     &CsvConfigure,
     &JsonConfigure,
     &SvgConfigure,
+    &ImageConfigure,
     &HighlightConfigure,
     &DefaultConfigure,
 ];
 
 /// Index of the universal fallback inside [`CONFIGURES`].
-pub(crate) const PLAIN_CONFIG: usize = 6;
+pub(crate) const PLAIN_CONFIG: usize = 7;
 
 use std::collections::HashMap;
 
