@@ -350,7 +350,28 @@ impl CommonMarkViewerInternal {
             }
 
             let block_end_src = src_span.end;
+            let heading_end = match &e {
+                pulldown_cmark::Event::End(pulldown_cmark::TagEnd::Heading(level)) => {
+                    Some(*level as usize)
+                }
+                _ => None,
+            };
             self.process_event(ui, &mut events, e, src_span, cache, options, max_width);
+
+            // PATCH(just-open): a hairline under the first two heading levels, as Zed's
+            // preview and macOS Quick Look both draw. It separates a section without adding
+            // a weight of type that a 1.8x heading does not need.
+            if let Some(level) = heading_end
+                && level <= 2
+            {
+                ui.add_space(4.0);
+                let width = max_width.min(ui.available_width());
+                let colour = ui.visuals().widgets.noninteractive.bg_stroke.color;
+                let (rect, _) =
+                    ui.allocate_exact_size(egui::vec2(width, 1.0), egui::Sense::hover());
+                ui.painter().rect_filled(rect, 0.0, colour);
+                ui.add_space(8.0);
+            }
 
             if let Some(source_id) = record_id
                 && is_safe_block_end

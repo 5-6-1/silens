@@ -178,44 +178,27 @@ impl Style {
         let mut text = RichText::new(text);
 
         if let Some(level) = self.heading {
-            let max_height = ui
-                .style()
-                .text_styles
-                .get(&TextStyle::Heading)
-                .map_or(32.0, |d| d.size);
-            let min_height = ui
+            // PATCH(just-open): an explicit scale, instead of interpolating between the
+            // Body and Heading styles. The multipliers were measured off reference renders
+            // (Zed's markdown preview and macOS Quick Look) as glyph height over body height:
+            // h1 1.80, h2 1.40, h3 1.20, h4 1.05, h5 0.92, h6 0.88. The old interpolation put
+            // h1 at 1.32x and h3 at 1.17x, so every heading looked like a bumped paragraph.
+            let body = ui
                 .style()
                 .text_styles
                 .get(&TextStyle::Body)
                 .map_or(14.0, |d| d.size);
-            let diff = max_height - min_height;
-
-            match level {
-                0 => {
-                    text = text.strong().heading();
-                }
-                1 => {
-                    let size = min_height + diff * 0.835;
-                    text = text.strong().size(size);
-                }
-                2 => {
-                    let size = min_height + diff * 0.668;
-                    text = text.strong().size(size);
-                }
-                3 => {
-                    let size = min_height + diff * 0.501;
-                    text = text.strong().size(size);
-                }
-                4 => {
-                    let size = min_height + diff * 0.334;
-                    text = text.size(size);
-                }
-                // We only support 6 levels
-                5.. => {
-                    let size = min_height + diff * 0.167;
-                    text = text.size(size);
-                }
-            }
+            // `level` is 0-based here: 0 is h1. (The first attempt used 1-based numbers and
+            // made h1 smaller than h2, which the screenshot showed at once.)
+            let scale: f32 = match level {
+                0 => 1.80,
+                1 => 1.40,
+                2 => 1.20,
+                3 => 1.05,
+                4 => 0.92,
+                _ => 0.88,
+            };
+            text = text.strong().size(body * scale);
         }
 
         if self.quote {

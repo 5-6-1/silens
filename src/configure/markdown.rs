@@ -46,7 +46,11 @@ impl Render for MarkdownRender {
             style
                 .text_styles
                 .insert(egui::TextStyle::Monospace, egui::FontId::monospace(size * 0.92));
-            style.spacing.item_spacing = egui::vec2(size * 0.35, size * 0.42);
+            // 1.5 line height, as measured off Zed and Quick Look (48 px pitch on a 32 px
+            // glyph). Block spacing is what makes the page read as a page: a paragraph
+            // breathes 0.75 em from the next, and a heading is separated from the block
+            // above it by the space its rule already provides.
+            style.spacing.item_spacing = egui::vec2(size * 0.35, size * 0.75);
             // Grid rows (tables) take their minimum height from interact_size.
             style.spacing.interact_size.y = size * 0.82;
         }
