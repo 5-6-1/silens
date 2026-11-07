@@ -74,6 +74,19 @@
 真正的做法需要换排版模型：块尾不用占位 label，而是"文字 + 精确 `add_space`"（Zed 用
 element margin，浏览器用 CSS 块盒）。那是 vendored 行机器的结构性改动，不在观感打磨范围内。
 
+## 第二次尝试（也回退了）：让 break 不占高度，间距我们自己加
+
+把 break 换成 `Label(RichText::new("\n").size(1.0))` 后，break 的高度从 43/30 直接降到 **2 pt**，
+整页 929 → 608 —— 这一步是成立的：**断行高度可以与字体无关**。
+
+但接着把段落 1 em、标题 0.75 em 的间距加在 `TagEnd::Paragraph` / `TagEnd::Heading` 里，
+测量显示**间距完全没有生效**（段落 1 末行 y=68、段落 2 y=69，间隔 1 pt）。原因是这些回调运行在
+`horizontal_wrapped` 的流里 —— `ui.add_space` 在水平布局中推进的是**水平**方向，不是垂直。
+
+所以正确的落点是**垂直容器那一层**：块间距必须在结束 `horizontal_wrapped` 之后、由外层垂直到
+布局来加（也就是 `item_list_wrapping` 与块循环所在的层级），而不是在块结束事件里。这是下一步的
+起点，两个实验已全部回退（工作区停在 `c08aec9`）。
+
 ## 上游如果修了
 
 把同一处改动提给上游；合并后删掉本目录与 `Cargo.toml` 的 `[patch.crates-io]` 即可。
