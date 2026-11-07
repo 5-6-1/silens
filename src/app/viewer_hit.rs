@@ -155,7 +155,8 @@ mod tests {
         let font_size = 13.0;
         // A hair over twenty characters, so the boundary is not a floating-point tie.
         let usable = 20.5 * font_size * 0.6;
-        let map = crate::app::wrap_map::WrapMap::build(&doc, usable, font_size, 0);
+        let mut map = crate::app::wrap_map::WrapMap::new(usable, font_size, 1);
+        map.extend(&doc, 1);
         assert_eq!(map.total(), 3, "60 characters at 20 a line");
         let ctx = egui::Context::default();
         let mut canvas = canvas();

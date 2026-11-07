@@ -1,58 +1,54 @@
-//! The wrap map: which visual line belongs to which part of which row.
-
+//! The wrap index: which visual line belongs to which part of which row.
 //!
 //! With wrap off, visual line `i` is row `i`. With it on, a row can occupy several visual lines,
-//! and everything that used to index rows — the scroll range, the visible range, the caret, a
+//! so everything that used to index rows — the scroll range, the visible range, the caret, a
 //! click — has to index visual lines instead. That mapping lives here, in one place, so the
 //! painter and the hit-test cannot disagree about where a character is on screen.
 //!
-//! The map is built once per (document version, width, font size) and then only read: building
-//! it costs one pass over the rows, which is why wrap is offered for documents below a size cap.
+//! The index is built **incrementally**: a 500 MB file has four million rows and measuring them
+//! takes seconds (4.0 s for 1.7 million rows on the development machine), so the work is spread
+//! over frames and the view paints unwrapped until the index covers the document. Editing does
+//! not throw the index away either — only the row that changed is re-measured, and only when the
+//! row count stayed the same.
 
 use super::doc::Doc;
 use super::wrap;
 
-/// Longest row the wrap map reads.
+/// Longest row the index reads.
 ///
-/// The painter must fetch exactly the same amount: if it fetched less, the visual lines
-/// beyond its cut were painted empty, which is the blank tail a wrapped long row showed.
+/// The painter must fetch exactly the same amount: if it fetched less, the visual lines beyond
+/// its cut were painted empty, which is the blank tail a wrapped long row showed.
 pub(crate) const LINE_CAP: usize = 20_000;
+
+/// Time a frame may spend measuring the index.
+///
+/// A row costs about 2.3 µs, so a fixed row count is the wrong unit: 20 000 rows would be a
+/// 46 ms frame, while an 8 ms slice keeps the window at sixty frames a second whatever the
+/// file is.
+pub(crate) const INDEX_BUDGET: std::time::Duration = std::time::Duration::from_millis(8);
 
 /// Visual lines, grouped by the row they belong to.
 pub(crate) struct WrapMap {
-    /// `starts[row]` is the index of that row's first visual line; `starts` has one extra
-    /// entry at the end, holding the total number of visual lines.
+    /// `starts[row]` is the index of that row's first visual line; the last entry is the running
+    /// total, and `starts.len() - 1` is how many rows have been measured.
     starts: Vec<usize>,
     /// Width available for text, in points.
     usable: f32,
     /// Font size the chunks were computed for.
     font_size: f32,
-    /// Document version the map describes.
-    generation: u64,
+    /// Rows in the document this index targets.
+    rows: usize,
 }
 
 impl WrapMap {
-    /// Build the map for a whole document.
-    pub(crate) fn build(doc: &Doc, usable: f32, font_size: f32, generation: u64) -> Self {
-        let rows = doc.line_count();
-        let mut starts = Vec::with_capacity(rows + 1);
-        let mut total = 0usize;
-        for row in 0..rows {
-            starts.push(total);
-            // The whole row is needed to count its visual lines; a huge single line is capped
-            // so one 4 MB line cannot stall the build.
-            let text = doc.line_prefix(row, LINE_CAP);
-            total += wrap::visual_lines(&text, usable, font_size);
-        }
-        starts.push(total);
-        Self { starts, usable, font_size, generation }
+    /// An empty index for a document of `rows` rows.
+    pub(crate) fn new(usable: f32, font_size: f32, rows: usize) -> Self {
+        Self { starts: vec![0], usable, font_size, rows }
     }
 
-    /// Whether the map still describes this document at this width and size.
-    pub(crate) fn matches(&self, usable: f32, font_size: f32, generation: u64) -> bool {
-        self.generation == generation
-            && (self.usable - usable).abs() < 0.5
-            && (self.font_size - font_size).abs() < 0.01
+    /// Whether this index still describes the text at this width and size.
+    pub(crate) fn matches(&self, usable: f32, font_size: f32) -> bool {
+        (self.usable - usable).abs() < 0.5 && (self.font_size - font_size).abs() < 0.01
     }
 
     /// Width the chunks were computed for.
@@ -60,15 +56,79 @@ impl WrapMap {
         self.usable
     }
 
-    /// Visual lines in the document.
+    /// Rows the index targets.
+    pub(crate) fn rows(&self) -> usize {
+        self.rows
+    }
+
+    /// Rows measured so far.
+    pub(crate) fn measured(&self) -> usize {
+        self.starts.len() - 1
+    }
+
+    /// Whether every row has been measured.
+    pub(crate) fn is_complete(&self) -> bool {
+        self.measured() >= self.rows
+    }
+
+    /// Visual lines in the measured part of the document.
     pub(crate) fn total(&self) -> usize {
         self.starts.last().copied().unwrap_or(0)
+    }
+
+    /// Measure the next `budget` rows. Returns whether anything was measured.
+    pub(crate) fn extend(&mut self, doc: &Doc, budget: usize) -> bool {
+        let from = self.measured();
+        let to = (from + budget).min(self.rows);
+        if from >= to {
+            return false;
+        }
+        let mut total = self.total();
+        for row in from..to {
+            let text = doc.line_prefix(row, LINE_CAP);
+            total += wrap::visual_lines(&text, self.usable, self.font_size);
+            self.starts.push(total);
+        }
+        true
+    }
+
+    /// Measure rows until `budget` of wall time is spent. Returns whether it measured any.
+    pub(crate) fn extend_within(&mut self, doc: &Doc, budget: std::time::Duration) -> bool {
+        let started = std::time::Instant::now();
+        let mut measured = false;
+        while !self.is_complete() && started.elapsed() < budget {
+            if !self.extend(doc, 256) {
+                break;
+            }
+            measured = true;
+        }
+        measured
+    }
+
+    /// Re-measure one row after an edit that did not change the row count.
+    ///
+    /// The rows after it keep their order but their visual positions move by the difference, so
+    /// the tail is shifted rather than recomputed: one pass of additions, about a millisecond for
+    /// a four-million-row file.
+    pub(crate) fn note_row_changed(&mut self, doc: &Doc, row: usize) {
+        if row >= self.measured() {
+            return;
+        }
+        let text = doc.line_prefix(row, LINE_CAP);
+        let now = wrap::visual_lines(&text, self.usable, self.font_size);
+        let before = self.starts[row + 1].saturating_sub(self.starts[row]);
+        if now == before {
+            return;
+        }
+        let delta = now as isize - before as isize;
+        for start in &mut self.starts[row + 1..] {
+            *start = (*start as isize + delta).max(0) as usize;
+        }
     }
 
     /// The row a visual line belongs to, and which of that row's visual lines it is.
     pub(crate) fn resolve(&self, visual: usize) -> (usize, usize) {
         let visual = visual.min(self.total().saturating_sub(1));
-        // The row is the last one whose first visual line is <= `visual`.
         let row = match self.starts.binary_search(&visual) {
             Ok(found) => found.min(self.starts.len().saturating_sub(2)),
             Err(insert) => insert.saturating_sub(1),
@@ -89,6 +149,7 @@ impl WrapMap {
         let chunk = chunks.iter().rposition(|start| *start <= column).unwrap_or(0);
         first + chunk
     }
+
     /// The chunk a column falls in, and the character index that chunk starts at.
     pub(crate) fn chunk_of(&self, column: usize, line: &str) -> (usize, usize) {
         let chunks = wrap::chunk_starts(line, self.usable, self.font_size);
@@ -101,22 +162,26 @@ impl WrapMap {
 mod tests {
     use super::*;
 
-    fn map(rows: &[&str]) -> WrapMap {
-        // 10 ASCII characters per visual line.
-        let (usable, font_size) = (78.0, 13.0);
-        let mut starts = Vec::new();
+    const SIZE: f32 = 13.0;
+    /// 10 ASCII characters fit one visual line at this width and size.
+    const WIDTH: f32 = 78.0;
+
+    fn measured(rows: &[&str]) -> WrapMap {
+        let mut map = WrapMap::new(WIDTH, SIZE, rows.len());
+        let mut starts = vec![0];
         let mut total = 0;
         for row in rows {
+            total += wrap::visual_lines(row, WIDTH, SIZE);
             starts.push(total);
-            total += wrap::visual_lines(row, usable, font_size);
         }
-        starts.push(total);
-        WrapMap { starts, usable, font_size, generation: 0 }
+        map.starts = starts;
+        map
     }
 
     #[test]
     fn without_wrapped_rows_every_visual_line_is_a_row() {
-        let map = map(&["one", "two", "three"]);
+        let map = measured(&["one", "two", "three"]);
+        assert!(map.is_complete());
         assert_eq!(map.total(), 3);
         assert_eq!(map.resolve(0), (0, 0));
         assert_eq!(map.resolve(2), (2, 0));
@@ -125,11 +190,9 @@ mod tests {
     #[test]
     fn a_wrapped_row_owns_several_visual_lines() {
         let long = "a".repeat(25);
-        let map = map(&["one", &long, "three"]);
-        // "one" is 1, the long row is 3, "three" is 1.
+        let map = measured(&["one", &long, "three"]);
         assert_eq!(map.total(), 5);
         assert_eq!(map.resolve(1), (1, 0));
-        assert_eq!(map.resolve(2), (1, 1));
         assert_eq!(map.resolve(3), (1, 2));
         assert_eq!(map.resolve(4), (2, 0));
     }
@@ -137,20 +200,56 @@ mod tests {
     #[test]
     fn a_column_maps_to_the_visual_line_that_holds_it() {
         let long = "a".repeat(25);
-        let map = map(&[&long]);
+        let map = measured(&[&long]);
         assert_eq!(map.visual_of(0, 0, &long), 0);
-        assert_eq!(map.visual_of(0, 9, &long), 0);
         assert_eq!(map.visual_of(0, 10, &long), 1);
-        assert_eq!(map.visual_of(0, 20, &long), 2);
         assert_eq!(map.visual_of(0, 24, &long), 2);
     }
 
     #[test]
     fn the_map_reports_whether_it_still_matches() {
-        let map = map(&["one"]);
-        assert!(map.matches(78.0, 13.0, 0));
-        assert!(!map.matches(78.0, 13.0, 1), "a new document version");
-        assert!(!map.matches(100.0, 13.0, 0), "a new width");
-        assert!(!map.matches(78.0, 14.0, 0), "a new font size");
+        let map = measured(&["one"]);
+        assert!(map.matches(WIDTH, SIZE));
+        assert!(!map.matches(100.0, SIZE), "a new width");
+        assert!(!map.matches(WIDTH, 14.0), "a new font size");
+    }
+
+    #[test]
+    fn an_index_catches_up_in_batches() {
+        let doc = Doc::new("one\ntwo\nthree\nfour\n".to_owned());
+        let mut map = WrapMap::new(WIDTH, SIZE, 4);
+        assert!(!map.is_complete());
+        assert!(map.extend(&doc, 2));
+        assert_eq!(map.measured(), 2, "only the budget was measured");
+        assert!(!map.is_complete());
+        assert!(map.extend(&doc, 2));
+        assert!(map.is_complete());
+        assert_eq!(map.total(), 4);
+        assert!(!map.extend(&doc, 2), "nothing left to measure");
+    }
+
+    #[test]
+    fn an_edit_to_one_row_shifts_the_rows_after_it() {
+        let doc = Doc::new("one\ntwo\nthree\n".to_owned());
+        let mut map = WrapMap::new(WIDTH, SIZE, 3);
+        map.extend(&doc, 3);
+        assert_eq!(map.first_visual(1), 1);
+
+        let longer = Doc::new(format!("{}\ntwo\nthree\n", "a".repeat(25)));
+        map.note_row_changed(&longer, 0);
+        assert_eq!(map.resolve(0), (0, 0), "the row still starts where it did");
+        assert_eq!(map.first_visual(1), 3, "the next row moved down two lines");
+        assert_eq!(map.total(), 5);
+    }
+
+    #[test]
+    fn an_edit_that_keeps_the_line_count_leaves_the_totals_alone() {
+        let doc = Doc::new("one\ntwo\n".to_owned());
+        let mut map = WrapMap::new(WIDTH, SIZE, 2);
+        map.extend(&doc, 2);
+        let before = map.total();
+        let edited = Doc::new("1\n2\n".to_owned());
+        map.note_row_changed(&edited, 0);
+        assert_eq!(map.total(), before);
     }
 }

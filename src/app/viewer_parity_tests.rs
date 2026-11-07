@@ -36,7 +36,6 @@ fn painted_text(editable: bool) -> Vec<(i32, i32, String)> {
             followed: &mut followed,
             wrap_enabled: false,
             wrap_cache: &mut wrap_cache,
-            generation: 0,
         };
         viewer::view(ui, &mut doc, 0, settings);
     });
@@ -125,7 +124,6 @@ fn painted_at(left: f32) -> Vec<(i32, String)> {
             followed: &mut followed,
             wrap_enabled: false,
             wrap_cache: &mut wrap_cache,
-            generation: 0,
         };
         viewer::view(&mut shifted, &mut doc, 0, settings);
     });

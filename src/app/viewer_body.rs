@@ -73,9 +73,10 @@ impl crate::App {
             current_match,
             rows: &mut state.rows,
             block_enter,
-            wrap_enabled: wrap_on && doc_state.line_count() <= 400_000,
+            // No row cap any more: the index is measured a budget at a time, so even a 500 MB
+            // file becomes wrap-ready after a few seconds of frames.
+            wrap_enabled: wrap_on,
             wrap_cache: &mut state.wrap_cache,
-            generation: state.generation,
             followed: &mut state.followed_caret,
         };
         let outcome = view(ui, doc_state, index, settings);
@@ -83,11 +84,19 @@ impl crate::App {
             // The model owns the text; comparing it with the window would copy every byte
             // (see the window/file table in docs/architecture.md).
             state.dirty = true;
-            // Anything derived from the text — the visual-line map, the search cache — is
-            // stale now. Without this, typing under wrap added a row the painter never saw.
+            // Anything derived from the text is stale now. The wrap index is *patched*
+            // rather than dropped: re-measuring the caret's row costs a millisecond, while
+            // rebuilding costs seconds on a big file — and that used to run on every key.
             self.next_gen = self.next_gen.wrapping_add(1);
             state.generation = self.next_gen;
-            state.wrap_cache = None;
+            let rows = doc_state.line_count();
+            match state.wrap_cache.as_mut() {
+                Some(map) if map.rows() == rows => {
+                    let row = doc_state.line_col(doc_state.caret()).0;
+                    map.note_row_changed(doc_state, row);
+                }
+                _ => state.wrap_cache = None,
+            }
             // The model is the document now; its length is what the save path compares.
             state.baseline_len = doc_state.len();
         }

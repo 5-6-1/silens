@@ -31,8 +31,6 @@ pub(crate) struct ViewSettings<'a> {
     pub(crate) wrap_enabled: bool,
     /// The visual-line map, built here because only this frame knows the text width.
     pub(crate) wrap_cache: &'a mut Option<super::wrap_map::WrapMap>,
-    /// Document version the cache is valid for.
-    pub(crate) generation: u64,
     /// The caret this tab last scrolled into view. A different caret is followed; the
     /// same caret is left alone, so the wheel and the scrollbar can move the view freely.
     pub(crate) followed: &'a mut usize,

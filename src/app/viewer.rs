@@ -43,21 +43,25 @@ pub(crate) fn view(
 
     // Soft wrap needs the width available for text, which is only known here.
     let usable = (clip.width() - gutter_width - 6.0).max(40.0);
-    if settings.wrap_enabled
-        && settings
-            .wrap_cache
-            .as_ref()
-            .is_none_or(|map| !map.matches(usable, settings.font_size, settings.generation))
-    {
-        *settings.wrap_cache = Some(super::wrap_map::WrapMap::build(
-            doc,
-            usable,
-            settings.font_size,
-            settings.generation,
-        ));
+    if settings.wrap_enabled {
+        // The index is measured a few thousand rows a frame: a four-million-row file takes a
+        // few seconds to become wrap-ready, and no frame blocks while it does.
+        let stale = settings.wrap_cache.as_ref().is_none_or(|map| {
+            !map.matches(usable, settings.font_size) || map.rows() != doc.line_count()
+        });
+        if stale {
+            *settings.wrap_cache =
+                Some(super::wrap_map::WrapMap::new(usable, settings.font_size, doc.line_count()));
+        }
+        if let Some(map) = settings.wrap_cache.as_mut()
+            && !map.is_complete()
+            && map.extend_within(doc, super::wrap_map::INDEX_BUDGET)
+        {
+            ui.ctx().request_repaint();
+        }
     }
     // With wrap on, the scroll range is measured in visual lines, not rows.
-    let lines = match if settings.wrap_enabled { settings.wrap_cache.as_ref() } else { None } {
+    let lines = match settings.wrap() {
         Some(map) => map.total().max(1),
         None => doc.line_count().max(1),
     };
