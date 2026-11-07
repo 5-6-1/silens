@@ -73,3 +73,30 @@ fn hash_with(text: &str, font: &FontId, colour: Color32, row_height: f32) -> u64
     row_height.to_bits().hash(&mut hasher);
     hasher.finish()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_galley_is_not_reused_across_fonts() {
+        // The bug this guards: keyed by text alone, a face change kept painting the old
+        // font until something else invalidated the row.
+        let ctx = egui::Context::default();
+        let mut cache = RowCache::default();
+        let mut widths = Vec::new();
+        let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
+            for font in [
+                egui::FontId::monospace(13.0),
+                egui::FontId::new(13.0, egui::FontFamily::Proportional),
+            ] {
+                let galley = cache.galley(ui, 0, "MMMM", &font, Color32::WHITE, 19.5);
+                widths.push(galley.size().x);
+            }
+        });
+        assert!(
+            (widths[0] - widths[1]).abs() > 0.5,
+            "monospace and proportional text cannot measure the same: {widths:?}"
+        );
+    }
+}
