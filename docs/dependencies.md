@@ -29,6 +29,15 @@
 - `egui_commonmark` 的 `better_syntax_highlighting`：让 Markdown 的代码围栏用上我们已经在用的
   syntect（不是新依赖）。代价是 exe 12.60 → 13.05 MB，仍低于 13.5 MB 预算。
 
+## 打过补丁的依赖
+
+| crate | 版本 | 补丁 | 为什么 |
+|---|---|---|---|
+| `egui_commonmark_backend` | 0.26.0 | 圆点与序号都右对齐到标记框边缘（`vendor/egui_commonmark_backend/PATCH.md`） | 上游把圆点居中、序号右对齐，同级两种列表的文字起始 x 差一截 |
+| `text` / `rope` / `clock` | Zed `db43f05` | 无，只借源码与 Cargo.toml | 见 `vendor/zed/README.md` |
+
+规则：补丁只改到能修好这一处为止，每处用 `PATCH(just-open)` 注释标出，升级时按注释重新对照。
+
 ## 不做的依赖
 
 - **xlsx / docx / pptx 读取**（`calamine`、`quick-xml`）：这两个 crate 曾被声明却零使用，

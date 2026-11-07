@@ -9,6 +9,9 @@ publish = false
 
 # GUI shell. glow instead of the default wgpu backend: measured ~0.4 s faster to
 # first frame and far less memory (see 本项目.md, section 6).
+# The list-marker patch lives in `vendor/egui_commonmark_backend` (see its PATCH.md).
+[patch.crates-io]
+egui_commonmark_backend = { path = "vendor/egui_commonmark_backend" }
 [dependencies]
 # The text model: rope, anchors, transactions, undo, change notifications.
 # Vendored from Zed (see vendor/zed/README.md for provenance and licence).

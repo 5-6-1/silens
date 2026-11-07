@@ -143,6 +143,12 @@ font_file = georgia.ttf                   # "系统字体"族用的那个字体�
 宽度是**量出来的**而不是按字号假定的：换字体时字号可能不变而字宽变化，若用固定 `0.6 em`
 就会沿用旧的换行点，宽字体的行直接冲出右边界。
 
+## 打过补丁的渲染库
+
+`egui_commonmark_backend` 收在 `vendor/egui_commonmark_backend`，只改 `src/elements.rs` 的两处列表标记：
+圆点与序号都右对齐到同一个标记框边缘。上游是圆点居中、序号右对齐，同级两种列表的文字起始 x 差一截，
+这是我们自己的代码改不了、又直接影响观感的地方。补丁细节见该目录的 `PATCH.md`。
+
 ## 用户映射（`mappings.conf`）
 
 后缀与配置的对应可以写在 `%APPDATA%\just-open\mappings.conf`，格式与 `settings.conf` 相同
