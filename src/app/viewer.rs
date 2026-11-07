@@ -4,56 +4,12 @@
 //! through the same code. The editing side and the render side differ in one flag — whether
 //! input is accepted — which is what keeps their pixels identical.
 
-use egui::{FontId, Rect, pos2, vec2};
+use egui::{Rect, pos2, vec2};
 
 use super::doc::Doc;
 use super::text_util::{gutter_width, row_height, visible_rows};
-use crate::theme;
 
-/// What the view needs to know that is not in the document.
-pub(crate) struct ViewSettings<'a> {
-    pub(crate) font_size: f32,
-    /// The body font (family and size) of the active configuration.
-    pub(crate) font: FontId,
-    pub(crate) palette: &'a theme::Palette,
-    /// Where the view is scrolled, in pixels, as stored for this tab.
-    pub(crate) offset: f32,
-    /// Horizontal scroll of the text, in points.
-    pub(crate) x_offset: f32,
-    pub(crate) editable: bool,
-    /// Whether to colour the rows by syntax, and which syntax.
-    pub(crate) highlight: Option<String>,
-    /// Search hits as byte ranges, and which one is current.
-    pub(crate) matches: &'a [(usize, usize)],
-    pub(crate) current_match: usize,
-    /// Shaped rows, so a keystroke re-shapes only the row that changed.
-    pub(crate) rows: &'a mut super::viewer_cache::RowCache,
-    /// Enter and Tab belong to the find bar while it is open.
-    pub(crate) block_enter: bool,
-    /// Whether soft wrap is on for this tab.
-    pub(crate) wrap_enabled: bool,
-    /// The visual-line map, built here because only this frame knows the text width.
-    pub(crate) wrap_cache: &'a mut Option<super::wrap_map::WrapMap>,
-    /// Document version the cache is valid for.
-    pub(crate) generation: u64,
-    /// The caret this tab last scrolled into view. A different caret is followed; the
-    /// same caret is left alone, so the wheel and the scrollbar can move the view freely.
-    pub(crate) followed: &'a mut usize,
-}
-
-impl ViewSettings<'_> {
-    /// The visual-line map, when wrap is on for this tab.
-    pub(crate) fn wrap(&self) -> Option<&super::wrap_map::WrapMap> {
-        if self.wrap_enabled { self.wrap_cache.as_ref() } else { None }
-    }
-}
-
-/// What one frame did, so the caller can persist the result.
-pub(crate) struct ViewOutcome {
-    pub(crate) changed: bool,
-    pub(crate) offset: f32,
-    pub(crate) x_offset: f32,
-}
+pub(crate) use super::viewer_settings::{ViewOutcome, ViewSettings};
 
 /// Draw the document and handle its input.
 ///
@@ -150,7 +106,12 @@ pub(crate) fn view(
     // bar, and a single long line cannot drag the view a thousand screens to the right.
     let widest =
         super::viewer_xscroll::visible_row_widths(doc, first, pre_input_last, settings.font_size);
-    let mut max_x = super::viewer_xscroll::max_x(&widest, clip.width() - gutter_width);
+    // Wrapped rows always fit, so a wrapped view has no horizontal travel at all.
+    let mut max_x = if settings.wrap_enabled {
+        0.0
+    } else {
+        super::viewer_xscroll::max_x(&widest, clip.width() - gutter_width)
+    };
     let mut x_offset = settings.x_offset.clamp(0.0, max_x);
     let dx = super::viewer_wheel::wheel_dx(ui);
     if dx != 0.0 {
@@ -210,7 +171,11 @@ pub(crate) fn view(
     let (first, last) = visible_rows(offset, viewport_h, row_h, lines);
     // The visible range moved, so the horizontal bound follows it.
     let widest = super::viewer_xscroll::visible_row_widths(doc, first, last, settings.font_size);
-    max_x = super::viewer_xscroll::max_x(&widest, clip.width() - gutter_width);
+    max_x = if settings.wrap_enabled {
+        0.0
+    } else {
+        super::viewer_xscroll::max_x(&widest, clip.width() - gutter_width)
+    };
     x_offset = x_offset.clamp(0.0, max_x);
     // A drag that leaves the text area sideways keeps scrolling, like the vertical rule.
     if let Some(pointer) = ui.input(|input| input.pointer.interact_pos())
@@ -221,9 +186,12 @@ pub(crate) fn view(
             x_offset = (x_offset + push * 0.01).clamp(0.0, max_x);
         }
     }
-    // A row shows what fits; a 1 MB line must not be copied and shaped whole.
-    let wide_chars =
-        (((clip.width() - gutter_width) / (settings.font_size * 0.6)).ceil() as usize + 8).max(64);
+    // A row shows what fits; a 1 MB line must not be copied and shaped whole. The budget
+    // covers the text scrolled *into* view, not just the viewport: measuring by the viewport
+    // alone shaped a long row only up to the right edge, so scrolling right revealed blank
+    // paper where the file has text.
+    let usable_width = clip.width() + x_offset - gutter_width;
+    let wide_chars = ((usable_width / (settings.font_size * 0.6)).ceil() as usize + 8).max(64);
     // The painter only needs positions near the viewport, so subtract the first row's
     // absolute position *before* narrowing to f32.
     let top_of = |line: usize, offset: f32| {
@@ -295,7 +263,11 @@ pub(crate) fn view(
     if settings.editable {
         let (line, column) = doc.line_col(doc.caret());
         let x = super::viewer_cues::caret_x(ui, doc, settings, gutter, x_offset, &font);
-        x_offset = super::viewer_xscroll::reveal(clip, x, x_offset, max_x, 24.0);
+        // Only when the caret moved: a reader who scrolled sideways must be able to stay
+        // there, the same rule the vertical axis follows.
+        if follow {
+            x_offset = super::viewer_xscroll::reveal(clip, x, x_offset, max_x, 24.0);
+        }
         let caret_visual = visual_of(settings, doc, line, column);
         painter.rect_filled(
             Rect::from_min_size(pos2(x, top_of(caret_visual, offset)), vec2(1.5, row_h)),

@@ -82,8 +82,15 @@ pub(crate) fn draw_matches(
     }
     // Only the byte window covered by the visible rows, so an 80 MB file with 20 000
     // hits costs nothing per frame.
-    let from = doc.byte_of_char(doc.index_of(first, 0));
-    let to = doc.byte_of_char(doc.index_of(last.saturating_sub(1), 0));
+    // `first`/`last` are visual lines when wrap is on; the byte window has to be built from
+    // the *rows* they belong to, or every hit on a wrapped row is filtered out before it is
+    // painted — which is why a search found hits it never showed.
+    let (first_row, last_row) = match settings.wrap() {
+        Some(map) => (map.resolve(first).0, map.resolve(last.saturating_sub(1)).0),
+        None => (first, last.saturating_sub(1)),
+    };
+    let from = doc.byte_of_char(doc.index_of(first_row, 0));
+    let to = doc.byte_of_char(doc.index_of(last_row, 0));
     let font_id = egui::FontId::monospace(settings.font_size);
     let advance = settings.font_size * 0.6;
     for (index, (start, end)) in settings.matches.iter().enumerate() {

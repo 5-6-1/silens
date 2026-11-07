@@ -1,0 +1,53 @@
+//! What a view needs to know, and what one frame did.
+//!
+//! They live apart from the drawing code so the viewer stays readable, and because both the
+//! edit side and the render side construct the same settings — that is the mechanism behind
+//! "the render side is a restricted edit side".
+
+use egui::FontId;
+
+use crate::theme;
+/// What the view needs to know that is not in the document.
+pub(crate) struct ViewSettings<'a> {
+    pub(crate) font_size: f32,
+    /// The body font (family and size) of the active configuration.
+    pub(crate) font: FontId,
+    pub(crate) palette: &'a theme::Palette,
+    /// Where the view is scrolled, in pixels, as stored for this tab.
+    pub(crate) offset: f32,
+    /// Horizontal scroll of the text, in points.
+    pub(crate) x_offset: f32,
+    pub(crate) editable: bool,
+    /// Whether to colour the rows by syntax, and which syntax.
+    pub(crate) highlight: Option<String>,
+    /// Search hits as byte ranges, and which one is current.
+    pub(crate) matches: &'a [(usize, usize)],
+    pub(crate) current_match: usize,
+    /// Shaped rows, so a keystroke re-shapes only the row that changed.
+    pub(crate) rows: &'a mut super::viewer_cache::RowCache,
+    /// Enter and Tab belong to the find bar while it is open.
+    pub(crate) block_enter: bool,
+    /// Whether soft wrap is on for this tab.
+    pub(crate) wrap_enabled: bool,
+    /// The visual-line map, built here because only this frame knows the text width.
+    pub(crate) wrap_cache: &'a mut Option<super::wrap_map::WrapMap>,
+    /// Document version the cache is valid for.
+    pub(crate) generation: u64,
+    /// The caret this tab last scrolled into view. A different caret is followed; the
+    /// same caret is left alone, so the wheel and the scrollbar can move the view freely.
+    pub(crate) followed: &'a mut usize,
+}
+
+impl ViewSettings<'_> {
+    /// The visual-line map, when wrap is on for this tab.
+    pub(crate) fn wrap(&self) -> Option<&super::wrap_map::WrapMap> {
+        if self.wrap_enabled { self.wrap_cache.as_ref() } else { None }
+    }
+}
+
+/// What one frame did, so the caller can persist the result.
+pub(crate) struct ViewOutcome {
+    pub(crate) changed: bool,
+    pub(crate) offset: f32,
+    pub(crate) x_offset: f32,
+}
