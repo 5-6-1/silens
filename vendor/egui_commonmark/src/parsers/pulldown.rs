@@ -1138,7 +1138,9 @@ impl CommonMarkViewerInternal {
                                         egui::vec2(rule.width(), 1.0),
                                     ),
                                     0.0,
-                                    ui.visuals().widgets.noninteractive.bg_stroke.color,
+                                    // The header rule is stronger than a row rule: that
+                                    // difference is what makes a table read as a table.
+                                    ui.visuals().text_color().gamma_multiply(0.35),
                                 );
                             }
 

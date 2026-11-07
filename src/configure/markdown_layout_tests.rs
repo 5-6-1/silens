@@ -320,3 +320,56 @@ fn a_heading_line_box_is_a_quarter_taller_than_its_font() {
     let ratio = heading.height / (font * 1.75);
     assert!((ratio - 1.25).abs() < 0.08, "heading line ratio {ratio}");
 }
+/// Fill colours of every 1 px rule, in draw order.
+fn rule_colours(source: &str) -> Vec<egui::Color32> {
+    let context = egui::Context::default();
+    let mut cache = CommonMarkCache::default();
+    let mut colours = Vec::new();
+    for _ in 0..2 {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(800.0, 600.0),
+            )),
+            ..Default::default()
+        };
+        let output = context.run_ui(input, |ui| {
+            egui::ScrollArea::vertical().show(ui, |ui| {
+                CommonMarkViewer::new().show(ui, &mut cache, source);
+            });
+        });
+        colours.clear();
+        for clipped in &output.shapes {
+            collect_rule_colours(&clipped.shape, &mut colours);
+        }
+    }
+    colours
+}
+
+fn collect_rule_colours(shape: &Shape, colours: &mut Vec<egui::Color32>) {
+    match shape {
+        Shape::Rect(rect) if (rect.rect.height() - 1.0).abs() < 0.01 => {
+            colours.push(rect.fill);
+        }
+        Shape::Vec(list) => {
+            for inner in list {
+                collect_rule_colours(inner, colours);
+            }
+        }
+        _ => {}
+    }
+}
+
+#[test]
+fn the_header_rule_stands_out_from_a_row_rule() {
+    // Zed separates the header with a stronger rule than the row separators; without that
+    // difference a table reads as stripes of equal weight.
+    let colours = rule_colours("| a | b |\n|---|---|\n| 1 | 2 |\n");
+    let mut unique: Vec<u32> = colours
+        .iter()
+        .map(|colour| colour.to_array().iter().fold(0u32, |acc, byte| acc * 256 + *byte as u32))
+        .collect();
+    unique.sort_unstable();
+    unique.dedup();
+    assert!(unique.len() >= 2, "one rule colour only: {colours:?}");
+}
