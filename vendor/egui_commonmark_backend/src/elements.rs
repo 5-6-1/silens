@@ -23,7 +23,7 @@ pub fn newline(ui: &mut Ui) {
 
 pub fn bullet_point(ui: &mut Ui) {
     let (rect, _) = ui.allocate_exact_size(
-        egui::vec2(width_body_space(ui) * 4.0, height_body(ui)),
+        egui::vec2(width_body_space(ui) * 2.0, height_body(ui)),
         Sense::hover(),
     );
     // PATCH(just-open): the dot used to sit in the middle of the marker box while a number
@@ -39,7 +39,7 @@ pub fn bullet_point(ui: &mut Ui) {
 
 pub fn bullet_point_hollow(ui: &mut Ui) {
     let (rect, _) = ui.allocate_exact_size(
-        egui::vec2(width_body_space(ui) * 4.0, height_body(ui)),
+        egui::vec2(width_body_space(ui) * 2.0, height_body(ui)),
         Sense::hover(),
     );
     // PATCH(just-open): see `bullet_point`; a nested item lines up with its parent text.
@@ -56,7 +56,7 @@ pub fn number_point(ui: &mut Ui, number: &str) {
     // PATCH(just-open): the number used to be painted centred in its own box, which put a
     // digit (shorter than a CJK glyph) above the item text and made it read small and raised.
     // It is laid out as part of the row now, so it shares the row's centre line.
-    let width = width_body_space(ui) * 4.0;
+    let width = width_body_space(ui) * 2.0;
     let text = format!("{number}.");
     let font = TextStyle::Body.resolve(ui.style());
     let marker_width = ui.fonts_mut(|fonts| {
@@ -73,7 +73,7 @@ pub fn footnote_start(ui: &mut Ui, note: &str) {
 
 pub fn footnote(ui: &mut Ui, text: &str) {
     let (rect, _) = ui.allocate_exact_size(
-        egui::vec2(width_body_space(ui) * 4.0, height_body(ui)),
+        egui::vec2(width_body_space(ui) * 2.0, height_body(ui)),
         Sense::hover(),
     );
     ui.painter().text(

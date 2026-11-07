@@ -492,7 +492,9 @@ impl List {
             bullet_point(ui);
         }
 
-        ui.add_space(4.0);
+        // PATCH(just-open): four spaces between marker and text read as a wide gutter; two
+        // spaces plus this gap is what a preview uses.
+        ui.add_space(2.0);
     }
 
     pub fn end_level(&mut self, ui: &mut egui::Ui, insert_newline: bool) {
