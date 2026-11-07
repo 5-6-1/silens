@@ -320,6 +320,9 @@ fn visual_of(settings: &ViewSettings<'_>, doc: &Doc, row: usize, column: usize) 
 #[cfg(test)]
 #[path = "viewer_parity_tests.rs"]
 mod viewer_parity_tests;
+#[cfg(test)]
+#[path = "viewer_wrap_tests.rs"]
+mod viewer_wrap_tests;
 
 #[cfg(test)]
 #[path = "viewer_ime_tests.rs"]
