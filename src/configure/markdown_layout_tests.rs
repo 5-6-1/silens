@@ -307,3 +307,16 @@ fn a_link_rule_is_one_point_wide() {
     let (_, widths) = rules_and_lines("[链接](https://example.com)\n");
     assert!(widths.iter().any(|w| (*w - 1.0).abs() < 0.01), "widths {widths:?}");
 }
+#[test]
+fn a_heading_line_box_is_a_quarter_taller_than_its_font() {
+    // Zed's preview: heading `line_height: relative(1.25)`. The galley is 28 pt for a 22.75 pt
+    // h1 font (1.75 x 13), so the ratio must land near 1.25 — the taller block seen in the
+    // audit comes from the empty newline run after the heading, not from the glyphs.
+    let (runs, _) = render("# 标题\n\n正文\n");
+    let heading = runs.iter().find(|run| run.text == "标题").expect("heading");
+    let body = runs.iter().find(|run| run.text == "正文").expect("body");
+    // Body is 1.5x of its own size, so the font size is recoverable from its line box.
+    let font = body.height / 1.5;
+    let ratio = heading.height / (font * 1.75);
+    assert!((ratio - 1.25).abs() < 0.08, "heading line ratio {ratio}");
+}

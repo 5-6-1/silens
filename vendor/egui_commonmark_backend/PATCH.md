@@ -44,8 +44,9 @@
 7. **`Style::to_richtext`（行高）**：正文 `line_height(1.5 x size)`、标题 `(1.25 x 自身字号)`，
    取自 Zed 源码 `with_preview_overrides`（`paragraph_line_height = relative(1.5)`、
    标题 `line_height: relative(1.25)`）。**已知限制**：标题 1.25 实际不生效 —— egui 取
-   "字体自带行高"与指定值的较大者，中文字体在 1.75 字号下的自带行高约 1.9x，所以审计里 H1
-   行盒仍是 43（字形 28）。原文行高约 1.15，改成 1.5 后正文明显接近预览。
+   **实测结论（修正早先说法）**：标题 galley 高度 = 28 pt，字号 22.75 → 1.23x，说明 1.25 **确实生效**。
+   审计里看到的 43 是标题**之后那个空行 run** 的高度（它沿用默认行高），也就是标题块"看起来更松"
+   的来源，与字形行高无关。正文行高同理：改 1.5 后 20 pt / 13.3 ≈ 1.5x。
 8. **链接下划线**：`hyperlink_to` 之后补一条 1 px 横线，颜色是 `hyperlink_color` 的 0.5 透明度，
    对应 Zed 的 `underline: color(accent 0.5), thickness: 1 px`。
 
