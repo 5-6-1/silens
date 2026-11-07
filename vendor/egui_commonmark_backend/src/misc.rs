@@ -181,7 +181,8 @@ impl Style {
             // PATCH(just-open): an explicit scale, instead of interpolating between the
             // Body and Heading styles. The multipliers were measured off reference renders
             // (Zed's markdown preview and macOS Quick Look) as glyph height over body height:
-            // h1 1.80, h2 1.40, h3 1.20, h4 1.05, h5 0.92, h6 0.88. The old interpolation put
+            // h1 1.75, h2 1.40, h3 1.20, h4 1.00, h5 0.875, h6 0.85 — the same numbers Zed's
+            // preview sets in `crates/markdown/src/markdown.rs` (`with_preview_overrides`).
             // h1 at 1.32x and h3 at 1.17x, so every heading looked like a bumped paragraph.
             let body = ui
                 .style()
@@ -191,12 +192,12 @@ impl Style {
             // `level` is 0-based here: 0 is h1. (The first attempt used 1-based numbers and
             // made h1 smaller than h2, which the screenshot showed at once.)
             let scale: f32 = match level {
-                0 => 1.80,
+                0 => 1.75,
                 1 => 1.40,
                 2 => 1.20,
-                3 => 1.05,
-                4 => 0.92,
-                _ => 0.88,
+                3 => 1.00,
+                4 => 0.875,
+                _ => 0.85,
             };
             text = text.strong().size(body * scale);
         }

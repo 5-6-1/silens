@@ -117,7 +117,8 @@ fn the_heading_scale_matches_the_reference_ratios() {
     // h1 = 1.80x, h2 = 1.40x, h3 = 1.20x of the body size, measured off Zed and Quick Look.
     let (runs, _) = render("# 一\n\n## 二\n\n### 三\n\n正文\n");
     let body = runs.iter().find(|run| run.text == "正文").expect("body").height;
-    for (heading, ratio) in [("一", 1.80_f32), ("二", 1.40), ("三", 1.20)] {
+    // Zed's preview styles: h1 1.75, h2 1.40, h3 1.20 rem (crates/markdown/src/markdown.rs).
+    for (heading, ratio) in [("一", 1.75_f32), ("二", 1.40), ("三", 1.20)] {
         let run = runs.iter().find(|run| run.text == heading).expect(heading);
         let actual = run.height / body;
         assert!((actual - ratio).abs() < 0.12, "{heading}: {actual:.2} vs {ratio:.2}");

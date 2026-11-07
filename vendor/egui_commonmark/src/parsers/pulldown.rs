@@ -1108,7 +1108,7 @@ impl CommonMarkViewerInternal {
                                 // whole table without an extra layout pass.
                                 let header_cell = egui::Frame::new()
                                     .fill(tint)
-                                    .inner_margin(egui::Margin::symmetric(6, 3))
+                                    .inner_margin(egui::Margin::symmetric(8, 3))
                                     .show(ui, |ui| ui.horizontal(|ui| {
                                     for (e, src_span) in col {
                                         let tmp_start = std::mem::replace(
@@ -1143,7 +1143,7 @@ impl CommonMarkViewerInternal {
                             for row in rows {
                                 for col in row {
                                     let cell = egui::Frame::new()
-                                        .inner_margin(egui::Margin::symmetric(6, 3))
+                                        .inner_margin(egui::Margin::symmetric(8, 3))
                                         .show(ui, |ui| ui.horizontal(|ui| {
                                         for (e, src_span) in col {
                                             let tmp_start = std::mem::replace(
