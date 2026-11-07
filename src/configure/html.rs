@@ -29,7 +29,8 @@ impl Render for HtmlRender {
         {
             let size = view.params.get("size").copied().unwrap_or(14.0);
             let style = ui.style_mut();
-            style.text_styles.insert(egui::TextStyle::Body, egui::FontId::proportional(size));
+            let family = view.font.family.clone();
+            style.text_styles.insert(egui::TextStyle::Body, egui::FontId::new(size, family));
             style
                 .text_styles
                 .insert(egui::TextStyle::Small, egui::FontId::proportional(size * 0.85));

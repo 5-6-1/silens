@@ -38,11 +38,17 @@ impl Render for MarkdownRender {
         // The library follows the ambient text styles, so scaling them is all the "body size"
         // parameter has to do. Same size as the editor, so switching sides does not resize.
         {
+            // The family comes from the configuration (the 排版 sheet), the size from the
+            // parameter: pinning `proportional` here is why the font picker did nothing on the
+            // render side.
+            let family = view.font.family.clone();
             let style = ui.style_mut();
-            style.text_styles.insert(egui::TextStyle::Body, egui::FontId::proportional(size));
             style
                 .text_styles
-                .insert(egui::TextStyle::Small, egui::FontId::proportional(size * 0.85));
+                .insert(egui::TextStyle::Body, egui::FontId::new(size, family.clone()));
+            style
+                .text_styles
+                .insert(egui::TextStyle::Small, egui::FontId::new(size * 0.85, family.clone()));
             style
                 .text_styles
                 .insert(egui::TextStyle::Monospace, egui::FontId::monospace(size * 0.92));
@@ -50,7 +56,8 @@ impl Render for MarkdownRender {
             // glyph). Block spacing is what makes the page read as a page: a paragraph
             // breathes 0.75 em from the next, and a heading is separated from the block
             // above it by the space its rule already provides.
-            style.spacing.item_spacing = egui::vec2(size * 0.35, size * 0.75);
+            // 0.55 em between blocks: 0.75 read as too airy once the headings grew.
+            style.spacing.item_spacing = egui::vec2(size * 0.35, size * 0.55);
             // Grid rows (tables) take their minimum height from interact_size.
             style.spacing.interact_size.y = size * 0.82;
         }

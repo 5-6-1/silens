@@ -81,7 +81,9 @@ impl App {
         // Render mode still selects text, so the widget stays interactive; the
         // keyboard is what has to stay quiet, otherwise a keystroke would edit a
         // document the reader is only looking at.
-        if !matches!(self.mode, Mode::Edit) {
+        // A text field on the render side — the find bar, the font picker's search box — must
+        // still receive typing, so the editing keys are only swallowed when nothing has focus.
+        if !matches!(self.mode, Mode::Edit) && !ctx.egui_wants_keyboard_input() {
             ctx.input_mut(|input| {
                 input.events.retain(|event| {
                     !matches!(

@@ -127,6 +127,9 @@ pub struct View<'a> {
     pub edited: bool,
     /// Values of the active configuration's parameters.
     pub params: &'a ParameterValues,
+    /// The body font of the active configuration: family and size together. A renderer that
+    /// lays text out itself (Markdown, HTML) needs this, or the font picker does nothing here.
+    pub font: egui::FontId,
     /// Search hits as byte ranges of the document text (empty when not searching).
     #[allow(dead_code)]
     pub highlights: &'a [(usize, usize)],

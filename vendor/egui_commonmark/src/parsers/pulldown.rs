@@ -364,13 +364,13 @@ impl CommonMarkViewerInternal {
             if let Some(level) = heading_end
                 && level <= 2
             {
-                ui.add_space(4.0);
+                ui.add_space(2.0);
                 let width = max_width.min(ui.available_width());
                 let colour = ui.visuals().widgets.noninteractive.bg_stroke.color;
                 let (rect, _) =
                     ui.allocate_exact_size(egui::vec2(width, 1.0), egui::Sense::hover());
                 ui.painter().rect_filled(rect, 0.0, colour);
-                ui.add_space(8.0);
+                ui.add_space(5.0);
             }
 
             if let Some(source_id) = record_id
