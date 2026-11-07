@@ -9,7 +9,16 @@ use egui::{FontId, RichText, Ui};
 use super::{Identity, Parameter, Render, RenderConfigure, View};
 use just_open::types::document::{Data, Document};
 
-pub struct JsonRender;
+/// How many children of one node are drawn before the rest are announced.
+///
+/// A 100k-element array would otherwise build 100k widgets in one frame.
+const MAX_CHILDREN: usize = 500;
+
+pub struct JsonRender {
+    /// The tree, with the fingerprint of the text it came from: parsing a large file on
+    /// every frame is the one thing that makes the JSON side feel slow.
+    parsed: Option<(u64, Result<serde_json::Value, String>)>,
+}
 
 impl Render for JsonRender {
     fn draw(&mut self, ui: &mut Ui, view: &mut View<'_>) {
@@ -21,15 +30,19 @@ impl Render for JsonRender {
             return;
         };
 
+        let version = fingerprint(&text.text);
+        if self.parsed.as_ref().is_none_or(|(seen, _)| *seen != version) {
+            self.parsed = Some((version, parse(&text.text)));
+        }
+        let parsed = self.parsed.as_ref().map(|(_, value)| value);
+
         let mut area = egui::ScrollArea::vertical().id_salt("json-view");
         if pending {
             area = area.vertical_scroll_offset(offset);
         }
-        let scroll = area.auto_shrink([false, false]).show(ui, |ui| match parse(&text.text) {
-            Ok(value) => {
-                draw_value(ui, view.palette, None, &value, "$", 0, scale);
-            }
-            Err(error) => {
+        let scroll = area.auto_shrink([false, false]).show(ui, |ui| match parsed {
+            Some(Ok(value)) => draw_value(ui, view.palette, None, value, "$", 0, scale),
+            Some(Err(error)) => {
                 ui.add_space(12.0);
                 ui.label(
                     RichText::new(format!("JSON 解析失败：{error}"))
@@ -37,6 +50,7 @@ impl Render for JsonRender {
                         .color(view.palette.error),
                 );
             }
+            None => {}
         });
 
         view.scroll_offset = scroll.state.clamped_offset().y;
@@ -52,7 +66,12 @@ impl Render for JsonRender {
 // Parsing (serde_json does the work; this file only draws)
 
 fn parse(input: &str) -> Result<serde_json::Value, String> {
-    serde_json::from_str(input).map_err(|error| format!("第 {} 行：{error}", error.line()))
+    serde_json::from_str(input).map_err(|error| {
+        // serde repeats the position in English at the end; the Chinese prefix says it.
+        let reason = error.to_string();
+        let reason = reason.split(" at line").next().unwrap_or(&reason);
+        format!("第 {} 行第 {} 列：{reason}", error.line(), error.column())
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -68,10 +87,10 @@ fn draw_value(
             let summary = format!("{{{} 项}}", map.len());
             egui::CollapsingHeader::new(header_job(name, &summary, &font, palette))
                 .id_salt(path)
-                .default_open(depth < 2)
+                .default_open(depth < 2 && map.len() <= MAX_CHILDREN)
                 .show_background(false)
                 .show(ui, |ui| {
-                    for (key, child) in map {
+                    for (key, child) in map.iter().take(MAX_CHILDREN) {
                         draw_value(
                             ui,
                             palette,
@@ -82,16 +101,19 @@ fn draw_value(
                             scale,
                         );
                     }
+                    if map.len() > MAX_CHILDREN {
+                        more_label(ui, map.len() - MAX_CHILDREN, scale, palette);
+                    }
                 });
         }
         serde_json::Value::Array(items) => {
             let summary = format!("[{} 项]", items.len());
             egui::CollapsingHeader::new(header_job(name, &summary, &font, palette))
                 .id_salt(path)
-                .default_open(depth < 2)
+                .default_open(depth < 2 && items.len() <= MAX_CHILDREN)
                 .show_background(false)
                 .show(ui, |ui| {
-                    for (index, child) in items.iter().enumerate() {
+                    for (index, child) in items.iter().take(MAX_CHILDREN).enumerate() {
                         draw_value(
                             ui,
                             palette,
@@ -102,19 +124,59 @@ fn draw_value(
                             scale,
                         );
                     }
+                    if items.len() > MAX_CHILDREN {
+                        more_label(ui, items.len() - MAX_CHILDREN, scale, palette);
+                    }
                 });
         }
         leaf => {
-            ui.horizontal(|ui| {
-                if let Some(name) = name {
-                    ui.label(
-                        RichText::new(format!("{name}:")).font(font.clone()).color(palette.accent),
-                    );
-                }
-                ui.label(leaf_text(leaf, &font, palette));
-            });
+            let response = ui
+                .horizontal(|ui| {
+                    if let Some(name) = name {
+                        ui.label(
+                            RichText::new(format!("{name}:"))
+                                .font(font.clone())
+                                .color(palette.accent),
+                        );
+                    }
+                    ui.label(leaf_text(leaf, &font, palette));
+                })
+                .response;
+            copy_menu(response, path, &leaf.to_string(), palette);
         }
     }
+}
+
+/// A node with too many children says how many it did not draw.
+fn more_label(ui: &mut Ui, hidden: usize, scale: f32, palette: &crate::theme::Palette) {
+    ui.label(
+        RichText::new(format!("… 其余 {hidden} 项未展开")).size(12.0 * scale).color(palette.text2),
+    );
+}
+
+/// Right-click menu: copy the JSON path or the value.
+fn copy_menu(response: egui::Response, path: &str, value: &str, palette: &crate::theme::Palette) {
+    response.context_menu(|ui| {
+        ui.label(RichText::new(path).size(12.0).color(palette.text2));
+        if ui.button("复制路径").clicked() {
+            ui.ctx().copy_text(path.to_owned());
+            ui.close();
+        }
+        if ui.button("复制值").clicked() {
+            ui.ctx().copy_text(value.to_owned());
+            ui.close();
+        }
+    });
+}
+
+/// A cheap version stamp, so the parse runs once per edit rather than once per frame.
+fn fingerprint(text: &str) -> u64 {
+    let mut hash = 0xcbf2_9ce4_8422_2325u64;
+    for byte in text.as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    hash
 }
 
 /// Header row of a collapsible node: `name:` in the key colour, summary dimmed.
@@ -171,10 +233,35 @@ impl Identity for JsonConfigure {
 
 impl RenderConfigure for JsonConfigure {
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
-        Some(Box::new(JsonRender))
+        Some(Box::new(JsonRender { parsed: None }))
     }
 
     fn parameters(&self) -> Vec<Parameter> {
         super::typography_parameters()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_parse_error_names_the_line_and_the_column() {
+        // A line alone leaves the reader hunting for the character.
+        let error = parse("{\n  \"a\": 1,\n  \"b\" 2\n}").expect_err("invalid JSON");
+        assert!(error.starts_with("第 3 行第 7 列"), "{error}");
+        assert!(!error.contains(" at line"), "the position must not appear twice: {error}");
+        assert!(error.contains("列"), "{error}");
+    }
+
+    #[test]
+    fn valid_json_parses() {
+        assert!(parse("{\"a\": [1, 2, 3]}").is_ok());
+    }
+
+    #[test]
+    fn the_fingerprint_moves_when_the_text_does() {
+        assert_eq!(fingerprint("{\"a\":1}"), fingerprint("{\"a\":1}"));
+        assert_ne!(fingerprint("{\"a\":1}"), fingerprint("{\"a\":2}"));
     }
 }

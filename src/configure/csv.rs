@@ -14,6 +14,11 @@ const MAX_ROWS: usize = 5_000;
 pub struct CsvRender {
     /// (column, ascending) chosen by clicking a header.
     sort: Option<(usize, bool)>,
+    /// The cell under the pointer's last click, in *display* order so a copy matches
+    /// what the reader sees.
+    selected: Option<(usize, usize)>,
+    /// The parse is the expensive part of a frame: keep it until the text changes.
+    parsed: Option<(u64, Vec<Vec<String>>)>,
 }
 
 impl Render for CsvRender {
@@ -30,7 +35,14 @@ impl Render for CsvRender {
             return;
         };
 
-        let mut rows = parse(&text.text, delimiter);
+        let version = fingerprint(&text.text);
+        let cached = self.parsed.as_ref().is_some_and(|(seen, _)| *seen == version);
+        if !cached {
+            self.parsed = Some((version, parse(&text.text, delimiter)));
+            // Row order changed underneath the selection, so drop it.
+            self.selected = None;
+        }
+        let mut rows = self.parsed.as_ref().map(|(_, rows)| rows.clone()).unwrap_or_default();
         if let Some((column, ascending)) = self.sort
             && rows.len() > 1
         {
@@ -54,20 +66,21 @@ impl Render for CsvRender {
         let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
 
         let mut sort_click: Option<(usize, bool)> = None;
+        let mut pick: Option<(usize, usize, String)> = None;
         let mut area = egui::ScrollArea::vertical().id_salt("csv-view");
         if pending {
             area = area.vertical_scroll_offset(offset);
         }
         let scroll = area.auto_shrink([false, false]).show(ui, |ui| {
-            ui.label(
-                RichText::new(if truncated {
-                    format!("{total} 行 × {columns} 列（只显示前 {MAX_ROWS} 行）")
-                } else {
-                    format!("{total} 行 × {columns} 列")
-                })
-                .size(11.5)
-                .color(view.palette.text2),
-            );
+            let mut summary = if truncated {
+                format!("{total} 行 × {columns} 列（只显示前 {MAX_ROWS} 行）")
+            } else {
+                format!("{total} 行 × {columns} 列")
+            };
+            if let Some((row, column)) = self.selected {
+                summary.push_str(&format!("　·　第 {row} 行第 {} 列，Ctrl+C 复制", column + 1));
+            }
+            ui.label(RichText::new(summary).size(11.5).color(view.palette.text2));
             ui.add_space(4.0);
 
             // egui_extras' table virtualises rows, keeps the header on top and
@@ -134,9 +147,14 @@ impl Render for CsvRender {
                                 .map(String::as_str)
                                 .unwrap_or("");
                             row.col(|ui| {
-                                ui.label(
+                                let chosen = self.selected == Some((index, column));
+                                let label = ui.selectable_label(
+                                    chosen,
                                     RichText::new(cell).size(13.0 * scale).color(view.palette.text),
                                 );
+                                if label.clicked() {
+                                    pick = Some((index, column, cell.to_owned()));
+                                }
                             });
                         }
                     });
@@ -145,6 +163,25 @@ impl Render for CsvRender {
 
         if let Some(sort) = sort_click {
             self.sort = Some(sort);
+            // The rows move, so the old row index would point at another record.
+            self.selected = None;
+        }
+        let mut copied = None;
+        if let Some((row, column, cell)) = pick {
+            self.selected = Some((row, column));
+            copied = Some(cell);
+        }
+        // Ctrl+C copies the selected cell: a table cell is a value, and the only useful
+        // thing to do with one is to take it away.
+        if self.selected.is_some()
+            && ui.input(|input| input.modifiers.command && input.key_pressed(egui::Key::C))
+            && let Some((row, column)) = self.selected
+        {
+            let cell = rows.get(row).and_then(|line| line.get(column)).cloned().unwrap_or_default();
+            copied = Some(cell);
+        }
+        if let Some(cell) = copied {
+            ui.ctx().copy_text(cell);
         }
         view.scroll_offset = scroll.state.clamped_offset().y;
         view.reached_end = true;
@@ -153,6 +190,19 @@ impl Render for CsvRender {
     fn switch_mode(&mut self, _doc: &Document) -> bool {
         false
     }
+}
+
+/// A cheap version stamp for the parsed text.
+///
+/// FNV-1a over the bytes: one pass, no allocation, and any edit moves it — so the parse
+/// cache cannot serve a stale table.
+fn fingerprint(text: &str) -> u64 {
+    let mut hash = 0xcbf2_9ce4_8422_2325u64;
+    for byte in text.as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    hash
 }
 
 /// Parse with the `csv` crate: it handles quotes, escaped quotes, embedded
@@ -186,7 +236,7 @@ impl Identity for CsvConfigure {
 
 impl RenderConfigure for CsvConfigure {
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
-        Some(Box::new(CsvRender { sort: None }))
+        Some(Box::new(CsvRender { sort: None, selected: None, parsed: None }))
     }
 
     fn opens_rendered(&self) -> bool {
@@ -195,5 +245,31 @@ impl RenderConfigure for CsvConfigure {
 
     fn parameters(&self) -> Vec<Parameter> {
         super::typography_parameters()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_fingerprint_moves_when_the_text_does() {
+        // The cache is keyed on this: a stale key would show the previous file's table.
+        assert_eq!(fingerprint("a,b\n1,2"), fingerprint("a,b\n1,2"));
+        assert_ne!(fingerprint("a,b\n1,2"), fingerprint("a,b\n1,3"));
+        assert_ne!(fingerprint("ab"), fingerprint("ba"), "order must matter");
+    }
+
+    #[test]
+    fn a_quoted_field_keeps_its_delimiter() {
+        let rows = parse("name,note\n\"a,b\",\"say \"\"hi\"\"\"", b',');
+        assert_eq!(rows[1], vec!["a,b", "say \"hi\""]);
+    }
+
+    #[test]
+    fn a_ragged_row_is_kept_longer_than_it_is_wide() {
+        let rows = parse("a,b,c\n1\n", b',');
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[1], vec!["1"]);
     }
 }
