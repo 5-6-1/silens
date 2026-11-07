@@ -175,6 +175,12 @@ impl App {
         {
             return index;
         }
+        // A user mapping wins over the built-in order: that is the point of writing one.
+        if let Some(mapping) = self.mappings.get(suffix.as_deref())
+            && CONFIGURES[mapping.engine].aspect() == wanted
+        {
+            return mapping.engine;
+        }
         // No usable choice: the first configuration of this aspect that admits the suffix.
         CONFIGURES
             .iter()

@@ -196,7 +196,7 @@ impl App {
 
         let admitted: Vec<usize> = (0..CONFIGURES.len())
             .filter(|index| {
-                CONFIGURES[*index].admits(suffix.as_deref()) || CONFIGURES[*index].any_suffix()
+                self.mappings.admits(*index, suffix.as_deref()) || CONFIGURES[*index].any_suffix()
             })
             .collect();
 

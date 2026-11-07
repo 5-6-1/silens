@@ -144,6 +144,8 @@ pub(crate) struct App {
     /// Tab whose mode `mode` currently holds.
     pub(crate) last_active: Option<usize>,
     pub(crate) config_values: Vec<configure::ParameterValues>,
+    /// The user's suffix -> configuration mappings, read once at startup.
+    pub(crate) mappings: configure::Mappings,
     pub(crate) render: Option<Box<dyn Render>>,
     pub(crate) focus_editor: bool,
     pub(crate) status: String,
@@ -204,6 +206,9 @@ impl App {
         // rather than to a global size.
         let mut config_values = app::startup::config_defaults();
         app::startup::apply_saved_typography(&mut config_values, &settings);
+        // User mappings come last: an explicit `log.size = 14` beats a saved default.
+        let mappings = app::startup::load_mappings();
+        app::startup::apply_mapping_values(&mut config_values, &mappings);
         // A development affordance: open a sheet directly, for screenshots and for
         // checking a face without hunting through the menu.
         let panel = std::env::var("JUST_OPEN_PANEL").unwrap_or_default();
@@ -217,6 +222,7 @@ impl App {
             active: 0,
             mode: Mode::Edit,
             last_active: None,
+            mappings,
             config_values,
             render: None,
             focus_editor: true,

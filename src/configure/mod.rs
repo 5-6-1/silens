@@ -1,11 +1,10 @@
-//! Configurations: the traits a renderer implements, and the registry that
-//! lists them. One format lives in one file here; adding a format means adding
-//! a module and one line to `CONFIGURES`.
+//! Configurations: the traits a renderer implements, and the registry that lists them.
 
 mod csv;
 mod html;
 mod image;
 mod json;
+mod mappings;
 mod markdown;
 mod svg;
 mod text;
@@ -14,13 +13,12 @@ pub(crate) use csv::CsvConfigure;
 pub(crate) use html::HtmlConfigure;
 pub(crate) use image::ImageConfigure;
 pub(crate) use json::JsonConfigure;
+pub(crate) use mappings::Mappings;
 pub(crate) use markdown::MarkdownConfigure;
 pub(crate) use svg::SvgConfigure;
 pub(crate) use text::{DefaultConfigure, HighlightConfigure};
 
 /// Every configuration, in match order: the first one admitting a suffix wins.
-/// One format lives in one file next to this one; adding a format means adding a
-/// module and one line here.
 pub(crate) static CONFIGURES: [&dyn Configure; 8] = [
     &MarkdownConfigure,
     &HtmlConfigure,

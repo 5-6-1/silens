@@ -136,7 +136,7 @@ impl App {
         let editing = matches!(self.mode, Mode::Edit);
         let choices: Vec<usize> = (0..CONFIGURES.len())
             .filter(|index| {
-                (CONFIGURES[*index].admits(suffix.as_deref()) || CONFIGURES[*index].any_suffix())
+                (self.mappings.admits(*index, suffix.as_deref()) || CONFIGURES[*index].any_suffix())
                     && (!editing || CONFIGURES[*index].aspect() == Aspect::Edit)
             })
             .collect();

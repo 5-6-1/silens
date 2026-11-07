@@ -98,3 +98,44 @@ pub(crate) fn apply_saved_typography(
         }
     }
 }
+
+/// Where the user's suffix mappings live: beside `settings.conf`.
+pub(crate) fn mappings_path() -> Option<std::path::PathBuf> {
+    let base = std::env::var_os("APPDATA").map(std::path::PathBuf::from).or_else(|| {
+        std::env::var_os("HOME").map(|home| std::path::PathBuf::from(home).join(".config"))
+    })?;
+    Some(base.join("just-open").join("mappings.conf"))
+}
+
+/// Read the mappings file, or an empty set when the reader has not written one.
+pub(crate) fn load_mappings() -> configure::Mappings {
+    let Some(path) = mappings_path() else {
+        return configure::Mappings::default();
+    };
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        return configure::Mappings::default();
+    };
+    let mappings = configure::Mappings::parse(&text);
+    // A mapping that silently does nothing is worse than a mapping that complains once.
+    for warning in mappings.warnings() {
+        eprintln!("[config] {}：{}", path.display(), warning);
+    }
+    if mappings.len() > 0 {
+        eprintln!("[config] {}：{} 个后缀映射已生效", path.display(), mappings.len());
+    }
+    mappings
+}
+
+/// Apply the mappings' parameter values, so a mapped suffix opens with its own typography.
+pub(crate) fn apply_mapping_values(
+    values: &mut [configure::ParameterValues], mappings: &configure::Mappings,
+) {
+    for mapping in mappings.iter() {
+        let Some(target) = values.get_mut(mapping.engine) else {
+            continue;
+        };
+        for (key, value) in &mapping.values {
+            target.insert(key, *value);
+        }
+    }
+}
