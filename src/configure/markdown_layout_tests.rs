@@ -15,6 +15,7 @@ use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
 /// A text run of the rendered page, in points.
 struct Run {
     x: f32,
+    y: f32,
     height: f32,
     text: String,
 }
@@ -54,6 +55,7 @@ fn collect(shape: &Shape, runs: &mut Vec<Run>, dots: &mut Vec<Dot>) {
     match shape {
         Shape::Text(text) => runs.push(Run {
             x: text.pos.x,
+            y: text.pos.y,
             height: text.galley.size().y,
             text: text.galley.text().to_owned(),
         }),
@@ -270,4 +272,24 @@ fn a_table_has_no_outer_box_and_one_rule_per_row() {
     distinct.dedup();
     assert_eq!(distinct.len(), 3, "three rows, got {rows:?}");
     assert!(rules.iter().all(|rule| rule.width() < 780.0), "a rule spans the page");
+}
+
+#[test]
+fn a_paragraph_is_followed_by_one_em_of_air() {
+    // Zed's preview: `paragraph_spacing = px(16.)` on a 16 px body, i.e. one em.
+    let (runs, _) = render("第一段\n\n第二段\n");
+    let first = runs.iter().find(|run| run.text == "第一段").expect("first");
+    let second = runs.iter().find(|run| run.text == "第二段").expect("second");
+    let gap = second.y - (first.y + first.height);
+    assert!(gap > 6.0 && gap < 22.0, "paragraph gap {gap}");
+}
+
+#[test]
+fn a_nested_list_steps_in_by_about_one_em() {
+    // A nested bullet is drawn hollow, so the step is read from the text columns.
+    let (runs, _) = render("- 一级\n  - 二级\n");
+    let first = x_of(&runs, "一级").expect("first text");
+    let second = x_of(&runs, "二级").expect("nested text");
+    let step = second - first;
+    assert!(step > 8.0 && step < 16.0, "nested step {step}");
 }
