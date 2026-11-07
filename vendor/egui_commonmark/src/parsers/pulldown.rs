@@ -1091,7 +1091,9 @@ impl CommonMarkViewerInternal {
             #[cfg(feature = "regex")]
             let scratch_start = self.search_match_ys_scratch.len();
 
-            egui::Frame::group(ui.style()).show(ui, |ui| {
+            // PATCH(just-open): Zed draws a table as a tinted header row plus thin rules, not
+            // as a boxed control. The group frame is gone; the header carries the tint.
+            ui.scope(|ui| {
                 let Table { header, rows } = parse_table(events);
 
                 ui.spacing_mut().scroll.content_margin.bottom = ui.spacing().scroll.bar_width as i8;
@@ -1099,9 +1101,15 @@ impl CommonMarkViewerInternal {
                 egui::ScrollArea::horizontal()
                     .id_salt(id.with("_hscroll"))
                     .show(ui, |ui| {
-                        egui::Grid::new(id).striped(true).show(ui, |ui| {
+                        egui::Grid::new(id).striped(true).min_col_width(0.0).show(ui, |ui| {
+                            let tint = ui.visuals().faint_bg_color;
                             for col in header {
-                                ui.horizontal(|ui| {
+                                // The header row is tinted per cell so the band spans the
+                                // whole table without an extra layout pass.
+                                egui::Frame::new()
+                                    .fill(tint)
+                                    .inner_margin(egui::Margin::symmetric(6, 3))
+                                    .show(ui, |ui| ui.horizontal(|ui| {
                                     for (e, src_span) in col {
                                         let tmp_start = std::mem::replace(
                                             &mut self.line.should_start_newline,
@@ -1115,14 +1123,16 @@ impl CommonMarkViewerInternal {
                                         self.line.should_start_newline = tmp_start;
                                         self.line.should_end_newline = tmp_end;
                                     }
-                                });
+                                }));
                             }
 
                             ui.end_row();
 
                             for row in rows {
                                 for col in row {
-                                    ui.horizontal(|ui| {
+                                    egui::Frame::new()
+                                        .inner_margin(egui::Margin::symmetric(6, 3))
+                                        .show(ui, |ui| ui.horizontal(|ui| {
                                         for (e, src_span) in col {
                                             let tmp_start = std::mem::replace(
                                                 &mut self.line.should_start_newline,
@@ -1136,7 +1146,7 @@ impl CommonMarkViewerInternal {
                                             self.line.should_start_newline = tmp_start;
                                             self.line.should_end_newline = tmp_end;
                                         }
-                                    });
+                                    }));
                                 }
 
                                 ui.end_row();
