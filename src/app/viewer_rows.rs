@@ -1,9 +1,13 @@
 //! Painting the visible rows — wrapped or not.
 //!
-//! With wrap off, visual line `i` is row `i` and nothing changes: this file paints exactly what
-//! the viewer painted before the wrap work started. With wrap on, a row occupies several visual
-//! lines; the row number is painted only on the first of them, and each visual line draws one
-//! chunk of the row's text.
+//! With wrap off, visual line `i` is row `i`: one visual line per row, as before the wrap work.
+//! With wrap on, a row occupies several visual lines; the row number is painted only on the first
+//! of them, and each visual line draws one chunk of the row's text.
+//!
+//! The part that matters for colouring: a chunk is a *slice of a row*, so it is coloured by
+//! slicing the row's highlighted job, never by highlighting the chunk by itself. Highlighting a
+//! continuation line as though it were a new line dropped the syntax context, which is how a
+//! coloured first line ended up followed by monochrome continuations.
 
 use egui::{Align2, FontId, Painter, Ui, pos2};
 
@@ -11,7 +15,6 @@ use super::doc::Doc;
 use super::viewer::ViewSettings;
 use super::viewer_hit::Canvas;
 
-/// Paint every visible visual line, plus its row number when it starts a row.
 /// Everything the row loop needs, bundled so the call has one argument per idea.
 pub(crate) struct Rows<'a, 'b> {
     pub(crate) ui: &'a Ui,
@@ -25,16 +28,18 @@ pub(crate) struct Rows<'a, 'b> {
     pub(crate) wide_chars: usize,
 }
 
+/// Paint every visible visual line, plus its row number when it starts a row.
 pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
     let Rows { ui, painter, doc, canvas, settings, font, first, last, wide_chars } = rows;
     let font_size = settings.font_size;
-    // A wrapped row's text is fetched once and reused by all of its visual lines.
-    // Horizontal scrolling moves the text but not the row numbers, so the text is
-    // clipped at the gutter: without that it slides over the numbers.
+    // Horizontal scrolling moves the text but not the row numbers, so the text is clipped at the
+    // gutter: without that it slides over the numbers.
     let text_clip =
         egui::Rect::from_min_max(egui::pos2(canvas.gutter, canvas.clip.top()), canvas.clip.max);
+    // A row is fetched and highlighted once, then reused by each of its visual lines.
     let mut fetched_row = usize::MAX;
     let mut row_text = String::new();
+    let mut row_job: Option<egui::text::LayoutJob> = None;
 
     for visual in first..last {
         let (row, chunk) = match wrap_of(settings) {
@@ -53,23 +58,32 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
         }
         if row != fetched_row {
             row_text = doc.line_prefix(row, wide_chars);
+            row_job = settings.highlight.as_deref().map(|suffix| {
+                crate::highlight::highlighter().job(&row_text, Some(suffix), font.clone())
+            });
             fetched_row = row;
         }
-        let text = chunk_text(&row_text, chunk, wrap_of(settings), font_size);
-        if text.is_empty() {
-            continue;
-        }
-        // A cached row is shaped once; only a changed row costs anything.
-        let galley = match settings.highlight.as_deref() {
-            Some(suffix) => {
-                let mut job =
-                    crate::highlight::highlighter().job(&text, Some(suffix), font.clone());
-                for section in &mut job.sections {
+        let window = chunk_window(&row_text, chunk, wrap_of(settings), font_size);
+        let galley = match row_job.as_ref() {
+            Some(job) => {
+                let mut sliced = slice_job(job, window.0, window.1);
+                if sliced.text.is_empty() {
+                    continue;
+                }
+                for section in &mut sliced.sections {
                     section.format.line_height = Some(canvas.row_h);
                 }
-                ui.ctx().fonts_mut(|fonts| fonts.layout_job(job))
+                ui.ctx().fonts_mut(|fonts| fonts.layout_job(sliced))
             }
             None => {
+                let text: String = row_text
+                    .chars()
+                    .skip(window.0)
+                    .take(window.1.saturating_sub(window.0))
+                    .collect();
+                if text.is_empty() {
+                    continue;
+                }
                 settings.rows.galley(ui, visual, &text, font, settings.palette.text, canvas.row_h)
             }
         };
@@ -86,23 +100,76 @@ fn wrap_of<'a>(settings: &'a ViewSettings<'a>) -> Option<&'a super::wrap_map::Wr
     if settings.wrap_enabled { settings.wrap_cache.as_ref() } else { None }
 }
 
-/// The slice of a row that one visual line shows.
-fn chunk_text(
+/// The character range of `row_text` that one visual line shows.
+fn chunk_window(
     row_text: &str, chunk: usize, wrap: Option<&super::wrap_map::WrapMap>, font_size: f32,
-) -> String {
+) -> (usize, usize) {
+    let columns = row_text.chars().count();
     let Some(map) = wrap else {
-        return row_text.to_owned();
+        return (0, columns);
     };
-    if chunk == 0 {
-        // The common case: only split when the row really has more than one visual line.
-        let starts = super::wrap::chunk_starts(row_text, map.usable(), font_size);
-        if starts.len() == 1 {
-            return row_text.to_owned();
-        }
-        return row_text.chars().take(starts[1]).collect();
-    }
     let starts = super::wrap::chunk_starts(row_text, map.usable(), font_size);
     let from = starts.get(chunk).copied().unwrap_or(0);
-    let to = starts.get(chunk + 1).copied().unwrap_or_else(|| row_text.chars().count());
-    row_text.chars().skip(from).take(to.saturating_sub(from)).collect()
+    let to = starts.get(chunk + 1).copied().unwrap_or(columns);
+    (from, to)
+}
+
+/// The part of a layout job between two character columns.
+///
+/// Section ranges are byte ranges over the job's own text, so this walks them and appends each
+/// overlap with that section's format; `LayoutJob::append` numbers the new job's sections itself.
+fn slice_job(job: &egui::text::LayoutJob, from: usize, to: usize) -> egui::text::LayoutJob {
+    let byte_of = |column: usize| {
+        job.text.char_indices().nth(column).map_or(job.text.len(), |(offset, _)| offset)
+    };
+    let (from, to) = (byte_of(from), byte_of(to));
+    let mut sliced = egui::text::LayoutJob::default();
+    sliced.wrap.max_width = f32::INFINITY;
+    for section in &job.sections {
+        let start = section.byte_range.start.0.max(from);
+        let end = section.byte_range.end.0.min(to);
+        if start >= end {
+            continue;
+        }
+        sliced.append(&job.text[start..end], 0.0, section.format.clone());
+    }
+    sliced
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn job() -> egui::text::LayoutJob {
+        let format = |color| egui::TextFormat {
+            font_id: egui::FontId::monospace(10.0),
+            color,
+            ..Default::default()
+        };
+        let mut job = egui::text::LayoutJob::default();
+        job.append("ab", 0.0, format(egui::Color32::RED));
+        job.append("cdef", 0.0, format(egui::Color32::GREEN));
+        job
+    }
+
+    #[test]
+    fn a_slice_keeps_the_colours_of_the_part_it_takes() {
+        let sliced = slice_job(&job(), 1, 5);
+        assert_eq!(sliced.text, "bcde");
+        assert_eq!(sliced.sections.len(), 2, "red then green");
+        assert_eq!(sliced.sections[0].format.color, egui::Color32::RED);
+        assert_eq!(sliced.sections[1].format.color, egui::Color32::GREEN);
+    }
+
+    #[test]
+    fn a_slice_of_the_whole_job_is_the_whole_job() {
+        let sliced = slice_job(&job(), 0, 6);
+        assert_eq!(sliced.text, "abcdef");
+        assert_eq!(sliced.sections.len(), 2);
+    }
+
+    #[test]
+    fn a_window_is_a_character_range() {
+        assert_eq!(chunk_window("abcdef", 0, None, 13.0), (0, 6));
+    }
 }

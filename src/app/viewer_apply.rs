@@ -95,7 +95,8 @@ pub(crate) fn apply(
             let index = doc.index_of(edge.min(frame.lines.saturating_sub(1)), column);
             doc.move_caret(index, true);
         }
-        applied.changed |= super::viewer_input::clipboard(ui, doc);
+        // `keyboard` already ran the clipboard this frame. Running it again here applied a paste
+        // twice, which is the doubled text a reader saw after pasting.
     }
 
     // The provenance flag is per frame: every handler above has read it by now.

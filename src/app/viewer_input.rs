@@ -96,7 +96,11 @@ pub(crate) fn ime(ui: &egui::Ui, doc: &mut Doc, caret_rect: Rect) -> bool {
     changed
 }
 
-pub(crate) fn clipboard(ui: &egui::Ui, doc: &mut Doc) -> bool {
+/// Copy, cut and paste.
+///
+/// Copying is allowed everywhere — the render side is for reading — but cut and paste
+/// change the document, so they obey `editable`.
+pub(crate) fn clipboard(ui: &egui::Ui, doc: &mut Doc, editable: bool) -> bool {
     let mut changed = false;
     let mut copy: Option<String> = None;
     let mut cut = false;
@@ -105,9 +109,9 @@ pub(crate) fn clipboard(ui: &egui::Ui, doc: &mut Doc) -> bool {
             egui::Event::Copy => copy = doc.selected_text(),
             egui::Event::Cut => {
                 copy = doc.selected_text();
-                cut = true;
+                cut = editable;
             }
-            egui::Event::Paste(text) => {
+            egui::Event::Paste(text) if editable => {
                 doc.insert(&text);
                 changed = true;
             }
@@ -153,8 +157,11 @@ pub(crate) fn keyboard(
     // One source of truth per character: when this frame's text came from the IME, the
     // platform's plain text event carries the same characters again.
     let ime_owns_text = doc.ime_owns_text();
+    // A paste already carries its characters; the platform's text event repeats them.
+    let pasted =
+        ui.input(|input| input.events.iter().any(|event| matches!(event, egui::Event::Paste(_))));
     for text in texts {
-        if modifiers.command || ime_owns_text {
+        if modifiers.command || ime_owns_text || pasted {
             if std::env::var_os("JUST_OPEN_IME_LOG").is_some() {
                 eprintln!("[input] text {text:?} skipped (ime owns this frame)");
             }
@@ -170,7 +177,7 @@ pub(crate) fn keyboard(
         }
     }
 
-    changed |= clipboard(ui, doc);
+    changed |= clipboard(ui, doc, editable);
     if std::env::var_os("JUST_OPEN_TIMING").is_some() {
         let (line, column) = doc.line_col(doc.caret());
         eprintln!("[viewer] caret={line}:{column} chars={}", doc.text().chars().count());

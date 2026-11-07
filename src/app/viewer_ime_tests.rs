@@ -136,3 +136,34 @@ fn a_read_only_side_ignores_input() {
     frame(&mut doc, &mut rows, vec![Event::Text("x".to_owned()), commit("字")], false);
     assert_eq!(doc.text().into_owned(), "keep", "the render side must not change the document");
 }
+
+#[test]
+fn a_paste_inserts_its_text_once() {
+    let mut doc = Doc::new(String::new());
+    let mut rows = RowCache::default();
+    let _ = frame(&mut doc, &mut rows, vec![Event::Paste("XY".to_owned())], true);
+    assert_eq!(doc.text(), "XY");
+}
+
+#[test]
+fn a_paste_with_a_matching_text_event_inserts_once() {
+    // Windows reports Ctrl+V as a paste *and* as the characters it carries. Both used to be
+    // applied, which is the doubled text a reader saw after pasting.
+    let mut doc = Doc::new(String::new());
+    let mut rows = RowCache::default();
+    let _ = frame(
+        &mut doc,
+        &mut rows,
+        vec![Event::Paste("XY".to_owned()), Event::Text("XY".to_owned())],
+        true,
+    );
+    assert_eq!(doc.text(), "XY", "pasting once must insert once");
+}
+
+#[test]
+fn a_read_only_side_ignores_a_paste() {
+    let mut doc = Doc::new(String::new());
+    let mut rows = RowCache::default();
+    let _ = frame(&mut doc, &mut rows, vec![Event::Paste("XY".to_owned())], false);
+    assert_eq!(doc.text(), "", "the render side must not change the document");
+}
