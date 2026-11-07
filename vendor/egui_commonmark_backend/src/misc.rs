@@ -1237,6 +1237,14 @@ impl CommonMarkCache {
     /// The zero-based ordinal of the currently active (focused) search match,
     /// or `None` if there is no active match.
     #[cfg(feature = "regex")]
+    /// Heading slug -> vertical position in the page, in points from the document's top.
+    ///
+    /// The outline needs this to say which chapter the reader is in; the renderer fills it
+    /// while drawing. PATCH(just-open): the field existed but had no reader.
+    pub fn heading_positions(&self, id: &Id) -> Option<std::collections::HashMap<String, f32>> {
+        self.viewers.get(id).map(|viewer| viewer.heading_y_positions.clone())
+    }
+
     pub fn active_match(&self, id: &Id) -> Option<usize> {
         self.viewers.get(id)?.search_cache.active_match()
     }

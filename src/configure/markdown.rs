@@ -111,6 +111,17 @@ impl Render for MarkdownRender {
 
         // The outline takes the left margin, the way a preview does it: the space is no
         // longer wasted, and the text keeps its reading measure.
+        // Which chapter the reader is in: the last heading at or above the viewport top. The
+        // library records those positions while it draws, so the mark is one frame behind,
+        // which is invisible.
+        let current = self.cache.heading_positions(&page).and_then(|positions| {
+            outline
+                .iter()
+                .filter_map(|heading| positions.get(&heading.id).map(|y| (*y, &heading.id)))
+                .filter(|(y, _)| *y <= offset + 2.0)
+                .max_by(|left, right| left.0.total_cmp(&right.0))
+                .map(|(_, id)| id.clone())
+        });
         let total = ui.available_width();
         let default_width =
             if outline.len() > 1 { (total * 0.24).clamp(150.0, 260.0) } else { 0.0 };
@@ -144,7 +155,7 @@ impl Render for MarkdownRender {
         let mut scrolled = 0.0;
         ui.horizontal_top(|ui| {
             if outline_width > 0.0 {
-                self.outline_panel(ui, outline_width, &palette, &outline);
+                self.outline_panel(ui, outline_width, &palette, &outline, current.as_deref());
                 // A divider that can be dragged: the panel is a column of the page, not a
                 // modal, so its width belongs to the reader.
                 let (rect, response) = ui.allocate_exact_size(
@@ -202,6 +213,7 @@ impl MarkdownRender {
     /// visible without opening anything, and a click jumps to the heading.
     fn outline_panel(
         &mut self, ui: &mut Ui, width: f32, palette: &crate::theme::Palette, outline: &[Heading],
+        current: Option<&str>,
     ) {
         ui.vertical(|ui| {
             ui.set_width(width);
@@ -217,9 +229,17 @@ impl MarkdownRender {
                         // document shows in a preview's contents list.
                         let indent = 8.0 * heading.level.saturating_sub(1) as f32;
                         let size = (12.0 - 0.6 * heading.level.saturating_sub(1) as f32).max(10.5);
-                        let text = egui::RichText::new(&heading.text)
-                            .size(size)
-                            .color(if heading.level <= 2 { palette.text } else { palette.text2 });
+                        // The chapter the reader is in: heavier and tinted, the way a
+                        // preview's contents list marks it.
+                        let here = current == Some(heading.id.as_str());
+                        let mut text = egui::RichText::new(&heading.text).size(size);
+                        text = if here {
+                            text.strong().color(palette.accent)
+                        } else if heading.level <= 2 {
+                            text.color(palette.text)
+                        } else {
+                            text.color(palette.text2)
+                        };
                         let response = ui.horizontal(|ui| {
                             ui.add_space(indent);
                             // The column is narrow, so a long heading is truncated; the
