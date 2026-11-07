@@ -151,6 +151,7 @@ macOS Quick Look 里各截一张，按"字高 / 正文字高"的比例量出来�
 
 | 项目 | 参考值 | 我们的做法 |
 |---|---|---|
+| 块高模型 | — | 断行 2 pt + `block_gap` 显式间距：段落 1 em、标题上 1.5 em / 下 0.75 em、列表尾 0.75 em、代码块 1 em |
 | 行高 / 字高 | Zed 源码 `relative(1.5)` | 正文 `line_height(1.5 x size)`；标题传 1.25 但被字体自带行距取大（见下）|
 | 段间距 | Zed 源码 `paragraph_spacing = px(16.)` = 1 em | 顶层段落块尾补足到 1 em，列表内部项距不动 |
 | 链接 | Zed 源码：`text_accent` + 1 px 下划线（透明度 0.5）| accent 色 + 1 px `horizontal` 线 |
