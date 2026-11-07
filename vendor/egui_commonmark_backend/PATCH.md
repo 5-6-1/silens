@@ -1,28 +1,53 @@
 # egui_commonmark_backend（打过补丁）
 
-来源：crates.io `egui_commonmark_backend` **0.26.0**，上游仓库
-<https://github.com/rerun-io/egui_commonmark>，许可证 MIT OR Apache-2.0（两份 LICENSE 在本目录）。
+来源：crates.io `egui_commonmark_backend` **0.26.0**，上游仓库 <https://github.com/rerun-io/egui_commonmark>，
+许可证 MIT OR Apache-2.0（两份 LICENSE 在本目录）。
 
 ## 为什么收进来
 
-列表标记的几何在上游不一致：`number_point` 把序号**右对齐**画在 4 个空格宽的标记框里，
-`bullet_point` 却把圆点**居中**画在同一个框里。结果同级的无序列表与有序列表，文字起始 x
-差出一截，看起来像没对齐。这两处都在本 crate 内，我们自己的代码改不了，所以按 `vendor/zed`
-的方式收进来，只改这两处。
+标记（`•` `1.`）的几何、标题阶、代码块标题行，都是**观感**问题：上游能用，但和 Quick Look / Zed 差一档。
+这些函数全在本 crate 里，所以按 `vendor/zed` 的方式收进来改。
 
-## 改了什么
+## 改了什么（每处都以 `PATCH(just-open)` 注释标出）
 
-只改 `src/elements.rs`，三处，每处都以 `PATCH(just-open)` 注释标出：
+### `src/elements.rs`
 
-- `bullet_point`：圆点画在标记框右边缘（`rect.right() - radius`），与序号右对齐一致；
-- `bullet_point_hollow`：同上（嵌套层级用的空心点）；
-- `number_point`：序号不再用 `painter.text(.., Align2::RIGHT_CENTER, ..)` 画在自己盒子的中央，
-  而是**参与行布局**（先 `add_space` 右对齐，再 `ui.label`）。原来的画法把数字垂直居中在
-  一个比文本行更矮的盒子里，数字比中文矮，于是看起来又小又高（用户原话："一高一低"）。
-  改成 label 之后它与条目文字共享同一条基线。
+1. **`bullet_point` / `bullet_point_hollow`（圆点）**：圆点画在标记列的**中心**（`rect.center()`）。
+   上游把圆点画在 4 空格框的正中、序号右对齐，导致同级两种列表看起来一个居中一个贴右；
+   现在标记列统一为**一个 em**，圆点居中、序号右对齐，两者右缘一致，文字列相同。
+2. **`number_point`（序号）**：
+   - 不再用 `painter.text(.., Align2::RIGHT_CENTER, ..)` 画在盒子中央 —— 数字比中文矮，居中后
+     看起来又小又高一截（用户原话："一高一低"）。改成**参与行布局**（`add_space` 右对齐 + `ui.label`），
+     与条目文字共享同一条基线；
+   - 列宽包含布局间距：`pad = em - 标记宽 - item_spacing.x`，所以"列 + 间距"合计**恰为一个 em**
+     （13 pt 字号 = 一个汉字宽）。之前只改盒子宽度，间距叠加上去仍是 ~1.4 em，用户看到的是"两个汉字宽"；
+   - 标记仍是普通 `Label`（`1.` 可以被一起选中、复制，符合"这一行包括序号"的预期）。
+3. **`code_block`（代码块标题行）**：`lang` 参数 + 一行手写标题行：
+   - 标题行高度 = 小字号 + 4 pt（不是整行文本，否则语言与代码首行之间空太宽）；
+   - 语言在行内垂直居中、左对齐、等宽小字、`weak_text_color`；
+   - 行底一条 1 px 细线，把标题和代码分开；
+   - 背景框从**标题行顶部**画起（`Rect::from_min_max(pos2(frame_rect.left(), block_top), frame_rect.max)`），
+     所以语言标签在框内，而不是光秃秃地浮在框上。
+4. **复制按钮**：y 坐标用标题行的**中线**（`header_centre`），与语言标签同一行；原来贴在代码框顶边，
+   标题行出现后就对不齐了。
 
-除此之外，文件与上游 0.26.0 一致。升级上游版本时请重新对照这两个函数。
+### `src/misc.rs`
+
+5. **`Style::to_richtext`（标题阶）**：不再用 `Heading`/`Body` 线性插值，改成显式倍数表：
+   **h1 1.80、h2 1.40、h3 1.20、h4 1.05、h5 0.92、h6 0.88**（相对正文，全部加粗）。
+   这些倍数是拿 Zed 的 markdown 预览与 macOS Quick Look 的截图上量出来的（字高 / 正文字高）。
+   原插值让 h1 只有 1.32×，看起来只是"加粗的段落"。
+   `level` 在这是 **0-based**（0 = h1）—— 第一版按 1-based 写，h1 反而比 h2 小，截图立刻暴露了。
+
+### `src/pulldown.rs`（由本 crate 的 `misc.rs` 调用处）
+
+6. **代码块调用点**把 `self.lang.as_deref()` 传给 `code_block`，语言标签由此而来。
 
 ## 上游如果修了
 
-把同一处改动提给上游。合并后删掉本目录与 `Cargo.toml` 的 `[patch.crates-io]` 即可。
+把同一处改动提给上游；合并后删掉本目录与 `Cargo.toml` 的 `[patch.crates-io]` 即可。
+
+## 已知未做
+
+- 表格仍是 `egui::Frame::group` 外框 + `Grid::striped`，未改成 Zed 的"灰底表头 + 行间细线"；
+- 引用块文字仍与正文同色（Zed 会降到 `text2`）。
