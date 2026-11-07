@@ -159,8 +159,6 @@ pub(crate) struct App {
     /// The face picker is open, and what has been typed into its search box.
     pub(crate) show_font_picker: bool,
     pub(crate) font_query: String,
-    /// The face the picker is about to apply; nothing changes until 应用 is pressed.
-    pub(crate) pending_font: Option<String>,
     pub(crate) wrap: bool,
     pub(crate) sidebar_open: bool,
     pub(crate) sidebar_width: f32,
@@ -230,7 +228,6 @@ impl App {
             fonts_dirty: false,
             show_font_picker,
             font_query: String::new(),
-            pending_font: None,
             wrap: settings.wrap,
             sidebar_open: settings.sidebar_open,
             sidebar_width: settings.sidebar_width,

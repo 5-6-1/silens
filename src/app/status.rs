@@ -37,7 +37,18 @@ impl App {
                     .get(self.active)
                     .and_then(|state| state.editor.as_ref())
                     .map_or_else(|| text.line_count(), |doc| doc.line_count());
-                let left = format!("{line}:{column}  ·  {total_lines} 行");
+                // A wrapped view builds its index a slice at a time; saying so is the
+                // difference between "wrap does not work" and "wrap is measuring".
+                let indexing = state
+                    .wrap_cache
+                    .as_ref()
+                    .filter(|map| !map.is_complete())
+                    .map(|map| {
+                        let done = map.measured() * 100 / map.rows().max(1);
+                        format!("  ·  折行索引 {done}%")
+                    })
+                    .unwrap_or_default();
+                let left = format!("{line}:{column}  ·  {total_lines} 行{indexing}");
                 // More than one tab is worth showing: it answers "how many".
                 let tabs = if self.tabs.len() > 1 {
                     format!("标签 {}  ·  ", self.tabs.len())
