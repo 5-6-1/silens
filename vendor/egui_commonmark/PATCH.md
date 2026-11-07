@@ -17,8 +17,11 @@
    `ui.horizontal_wrapped(..)` 改成 `ui.horizontal_top(|ui| ui.horizontal_wrapped(..))`。
    外层容器从**当前光标**（`start_item` 画完标记之后的位置 = 文字列）开始，内层折行流因此以文字列为
    左边缘。行内排版仍是 `horizontal_wrapped`，混排不受影响。
-2. **`TagEnd::Heading` 之后（标题细线）**：H1/H2 下方画一条 1 px 细线（`noninteractive.bg_stroke` 色），
-   线上 2 pt、线下 5 pt。Zed 与 Quick Look 都这样分隔章节，而 1.8× 的标题本身不需要更重。
+2. **`TagEnd::Heading` 之后（标题细线）**：H1/H2 下方画一条 1 px 细线（`noninteractive.bg_stroke` 色）。
+   **按行分配**（`allocate_exact_size`），不加额外间距 —— 试过用 `ui.cursor()` 定位，但 `End(Heading)`
+   那一刻行还没排版、光标仍在标题顶部，线会落进字里（审计表实测 y=17，而文字占 15..42）。
+3. **表格（`TagEnd::TableHead` 之后的表头行）**：表头每个单元格也在底边画 1 px 细线，与正文行一致；
+   原来表头与首行之间没有分隔。表头底色用 `faint_bg_color`，整个表格去掉 `Frame::group` 外框。
 
 ### `src/lib.rs`
 

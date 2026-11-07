@@ -195,3 +195,77 @@ fn audit_shape(shape: &Shape, rows: &mut Vec<String>) {
         _ => {}
     }
 }
+
+/// Every 1 px filled rect is a rule; the quote bar is a line segment.
+fn rules_and_lines(source: &str) -> (Vec<egui::Rect>, Vec<f32>) {
+    let context = egui::Context::default();
+    let mut cache = CommonMarkCache::default();
+    let mut rules = Vec::new();
+    let mut widths = Vec::new();
+    for _ in 0..2 {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(800.0, 600.0),
+            )),
+            ..Default::default()
+        };
+        let output = context.run_ui(input, |ui| {
+            egui::ScrollArea::vertical().show(ui, |ui| {
+                CommonMarkViewer::new().show(ui, &mut cache, source);
+            });
+        });
+        rules.clear();
+        widths.clear();
+        for clipped in &output.shapes {
+            collect_rules(&clipped.shape, &mut rules, &mut widths);
+        }
+    }
+    (rules, widths)
+}
+
+fn collect_rules(shape: &Shape, rules: &mut Vec<egui::Rect>, widths: &mut Vec<f32>) {
+    match shape {
+        Shape::Rect(rect) if (rect.rect.height() - 1.0).abs() < 0.01 => {
+            rules.push(rect.rect);
+        }
+        Shape::LineSegment { stroke, .. } => widths.push(stroke.width),
+        Shape::Vec(list) => {
+            for inner in list {
+                collect_rules(inner, rules, widths);
+            }
+        }
+        _ => {}
+    }
+}
+
+#[test]
+fn a_quote_bar_is_three_points_wide() {
+    let (_, widths) = rules_and_lines("> 引用\n");
+    assert!(widths.iter().any(|w| (*w - 3.0).abs() < 0.01), "quote bar {widths:?}");
+}
+
+#[test]
+fn a_heading_gets_one_rule_sitting_on_its_line_box() {
+    let (rules, _) = rules_and_lines("# 标题\n\n正文\n");
+    assert_eq!(rules.len(), 1, "one rule under h1, got {rules:?}");
+    let rule = rules[0];
+    assert!(rule.width() > 700.0, "the rule spans the column: {rule:?}");
+    // The rule sits at the bottom of the heading's line box; the body text starts below it.
+    assert!(rule.top() > 20.0 && rule.top() < 60.0, "rule at {}", rule.top());
+}
+
+#[test]
+fn a_table_has_no_outer_box_and_one_rule_per_row() {
+    let source = "| a | b |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |\n";
+    let (rules, _) = rules_and_lines(source);
+    // One rule per cell (two columns), so the pieces must share a y per row; and no rule
+    // spans the page width — that is what "no outer box" means here.
+    assert_eq!(rules.len(), 6, "rules: {rules:?}");
+    let mut rows: Vec<i32> = rules.iter().map(|rule| rule.top().round() as i32).collect();
+    rows.dedup();
+    let mut distinct = rows.clone();
+    distinct.dedup();
+    assert_eq!(distinct.len(), 3, "three rows, got {rows:?}");
+    assert!(rules.iter().all(|rule| rule.width() < 780.0), "a rule spans the page");
+}
