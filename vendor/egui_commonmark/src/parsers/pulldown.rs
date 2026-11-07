@@ -1103,7 +1103,7 @@ impl CommonMarkViewerInternal {
                 egui::ScrollArea::horizontal()
                     .id_salt(id.with("_hscroll"))
                     .show(ui, |ui| {
-                        egui::Grid::new(id).striped(true).min_col_width(0.0).show(ui, |ui| {
+                        egui::Grid::new(id).striped(false).min_col_width(0.0).show(ui, |ui| {
                             let tint = ui.visuals().faint_bg_color;
                             for col in header {
                                 // The header row is tinted per cell so the band spans the
@@ -1132,7 +1132,7 @@ impl CommonMarkViewerInternal {
 
                             for row in rows {
                                 for col in row {
-                                    egui::Frame::new()
+                                    let cell = egui::Frame::new()
                                         .inner_margin(egui::Margin::symmetric(6, 3))
                                         .show(ui, |ui| ui.horizontal(|ui| {
                                         for (e, src_span) in col {
@@ -1149,6 +1149,21 @@ impl CommonMarkViewerInternal {
                                             self.line.should_end_newline = tmp_end;
                                         }
                                     }));
+                                    // PATCH(just-open): the row rule is drawn by the cells
+                                    // themselves, which is the only geometry a `Grid`
+                                    // exposes; expanded by the spacing so the pieces join.
+                                    let rule = cell.response.rect.expand2(egui::vec2(
+                                        ui.spacing().item_spacing.x * 0.5,
+                                        0.0,
+                                    ));
+                                    ui.painter().rect_filled(
+                                        egui::Rect::from_min_size(
+                                            egui::pos2(rule.left(), rule.bottom()),
+                                            egui::vec2(rule.width(), 1.0),
+                                        ),
+                                        0.0,
+                                        ui.visuals().widgets.noninteractive.bg_stroke.color,
+                                    );
                                 }
 
                                 ui.end_row();

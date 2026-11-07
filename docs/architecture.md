@@ -143,6 +143,26 @@ font_file = georgia.ttf                   # "系统字体"族用的那个字体�
 宽度是**量出来的**而不是按字号假定的：换字体时字号可能不变而字宽变化，若用固定 `0.6 em`
 就会沿用旧的换行点，宽字体的行直接冲出右边界。
 
+## Markdown 观感基线（先量，再改）
+
+这些数字来自**对照渲染**：同一份 `tests/fixtures/markdown-features.md` 在 Zed 的预览与
+macOS Quick Look 里各截一张，按"字高 / 正文字高"的比例量出来；我们自己的实现再用
+`vendor/` 里的补丁对齐到这些比例。
+
+| 项目 | 参考值 | 我们的做法 |
+|---|---|---|
+| 行高 / 字高 | Zed 1.50，Quick Look 1.60 | `item_spacing.y = 0.55 em`，行高随字体 |
+| 标题阶（h1/h2/h3/h4/h5/h6） | 1.80 / 1.40 / 1.20 / 1.05 / 0.92 / 0.88 | 同一张表写进 `Style::to_richtext` |
+| 标题分隔线 | h1/h2 下方 1 px，距字 2 pt，距下文 5 pt | 同上，画在 `TagEnd::Heading` 之后 |
+| 列表标记列 | 约 1 个中文字符 | 等于字号；圆点居中、序号右对齐，两者文字列相同 |
+| 列表折行 | 悬挂缩进 | `item_list_wrapping` 以文字列为折行起点 |
+| 代码块 | 圆角 6、内边距 10×8、标题行 + 1 px 细线 | 全部实现；语言标签在框内 |
+| 表格 | 灰底表头、行间 1 px 细线、无外框 | 表头 `faint_bg_color`，行线由单元格自己画 |
+| 引用块 | 3 pt 左竖线、文字淡化 | 竖线用 `bg_stroke` 色，文字 `.weak()` |
+
+两条断言把最容易退化的数字钉住（`configure/markdown_layout_tests.rs`）：文字列必须相同、
+标题倍率必须在 ±0.12 内。改观感时先跑它们，再看截图。
+
 ## 打过补丁的渲染库
 
 `egui_commonmark_backend` 收在 `vendor/egui_commonmark_backend`，只改 `src/elements.rs` 的两处列表标记：
