@@ -310,5 +310,6 @@ pub use typography::typography_parameters;
 #[path = "aspect_tests.rs"]
 mod aspect_tests;
 #[cfg(test)]
-#[path = "markdown_layout_tests.rs"]
+mod markdown_geometry;
+#[cfg(test)]
 mod markdown_layout_tests;
