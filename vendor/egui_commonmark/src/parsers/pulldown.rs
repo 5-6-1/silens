@@ -138,6 +138,10 @@ impl CommonMarkViewerInternal {
     }
 }
 
+/// One em of the body font: the unit Zed's preview margins are expressed in.
+fn body_size(ui: &egui::Ui) -> f32 {
+    egui::TextStyle::Body.resolve(ui.style()).size
+}
 fn parser_options_extras(
     is_math_enabled: bool,
     is_scroll_to_heading_enabled: bool,
@@ -1541,6 +1545,9 @@ impl CommonMarkViewerInternal {
             pulldown_cmark::TagEnd::Heading { .. } => {
                 self.line.try_insert_end(ui);
                 self.text_style.heading = None;
+                // PATCH(just-open): Zed's preview gives a heading `margin.bottom = 12 px` on a
+                // 16 px body, i.e. 0.75 em; the block gap already contributes part of it.
+                ui.add_space(body_size(ui) * 0.2);
             }
             pulldown_cmark::TagEnd::BlockQuote(_) => {}
             pulldown_cmark::TagEnd::CodeBlock => {
