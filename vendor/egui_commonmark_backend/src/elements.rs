@@ -226,13 +226,31 @@ pub fn code_block<'t>(
     // PATCH(just-open): the fence is named on its own row *inside* the box. The background
     // is painted from this point, so the label sits in the frame instead of above it.
     let block_top = ui.cursor().min.y;
+    // The header row is allocated by hand: a label would take a full text line plus spacing,
+    // which left a visibly wide gap between the language and the first line of code. Here the
+    // row is exactly the small font's height, the language is centred in it, and a hairline
+    // separates it from the code below.
+    let mut header_centre = block_top;
     if let Some(lang) = lang.filter(|lang| !lang.is_empty()) {
-        ui.add_space(2.0);
-        ui.label(
-            egui::RichText::new(lang)
-                .size(egui::TextStyle::Small.resolve(ui.style()).size)
-                .monospace()
-                .color(ui.visuals().weak_text_color()),
+        let small = egui::TextStyle::Small.resolve(ui.style());
+        let row = small.size + 4.0;
+        let (rect, _) = ui.allocate_exact_size(egui::vec2(max_width, row), Sense::hover());
+        header_centre = rect.center().y;
+        let inset = ui.spacing().button_padding.x;
+        ui.painter().text(
+            egui::pos2(rect.left() + inset, rect.center().y),
+            egui::Align2::LEFT_CENTER,
+            lang,
+            egui::FontId::new(small.size, egui::TextStyle::Monospace.resolve(ui.style()).family),
+            ui.visuals().weak_text_color(),
+        );
+        ui.painter().rect_filled(
+            egui::Rect::from_min_size(
+                egui::pos2(rect.left(), rect.bottom()),
+                egui::vec2(rect.width(), 1.0),
+            ),
+            0.0,
+            ui.visuals().widgets.noninteractive.bg_stroke.color,
         );
     }
 
@@ -274,7 +292,7 @@ pub fn code_block<'t>(
     // row rather than with the first line of code.
     let position = egui::pos2(
         frame_rect.right_top().x - spacing.icon_width * 0.5 - spacing.button_padding.x,
-        block_top + spacing.button_padding.y * 2.0,
+        header_centre,
     );
 
     // Check if we should show ✔ instead of 🗐 if the text was copied and the mouse is hovered
