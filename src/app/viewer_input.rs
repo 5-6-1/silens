@@ -34,7 +34,10 @@ pub(crate) fn pointer(
     if response.clicked() || response.dragged() {
         response.request_focus();
         let index = canvas.index_at(ui, doc, wrap, pointer.y, pointer.x);
-        doc.move_caret(index, shift || response.dragged());
+        doc.move_caret(
+            index,
+            extends_selection(shift, response.dragged(), response.drag_started()),
+        );
     }
     // A drag that leaves the view keeps scrolling: the further out, the faster.
     if response.dragged() {
@@ -250,4 +253,32 @@ pub(crate) fn keyboard(
         }
     }
     changed
+}
+
+/// Whether this pointer frame moves the selection's end or moves the whole selection.
+///
+/// The frame a drag *starts* owns its anchor: without this a tab that opened with the caret at
+/// 0 selected 0..B when the reader dragged A→B, because every dragged frame extended from the
+/// old anchor. Shift and a continuing drag both extend; a new press never does.
+fn extends_selection(shift: bool, dragged: bool, drag_started: bool) -> bool {
+    shift || (dragged && !drag_started)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_new_press_starts_a_selection_instead_of_extending_one() {
+        // The bug: a fresh tab has its caret at 0, so extending selected from the document top.
+        assert!(!extends_selection(false, true, true), "drag start must anchor at the press");
+        assert!(!extends_selection(false, false, false), "a click places the caret");
+    }
+
+    #[test]
+    fn a_continuing_drag_and_shift_both_extend() {
+        assert!(extends_selection(false, true, false), "the second dragged frame extends");
+        assert!(extends_selection(true, false, false), "shift-click extends");
+        assert!(extends_selection(true, true, true), "shift-drag extends too");
+    }
 }

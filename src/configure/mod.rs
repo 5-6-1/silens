@@ -47,8 +47,7 @@ pub enum Mode {
     Edit,
 }
 
-/// Something a renderer produced and keeps around (raster texture today, laid-out
-/// galleys later). `bytes` is the accounting unit for the cache budget.
+/// Something a renderer produced and keeps around; `bytes` is the cache budget's unit.
 #[derive(Clone)]
 pub struct Artifact {
     pub texture: Option<TextureHandle>,
@@ -57,8 +56,8 @@ pub struct Artifact {
     pub bytes: usize,
 }
 
-/// A shared, byte-budgeted cache. Renderers key it (path + mtime + width + zoom)
-/// so expensive work (resvg, typst, OOXML) is not repeated per frame.
+/// A shared, byte-budgeted cache: renderers key it (path + mtime + size) so expensive work
+/// (resvg, layout) is not repeated per frame.
 pub struct Cache {
     entries: HashMap<String, Artifact>,
     bytes: usize,
@@ -205,7 +204,6 @@ pub enum Aspect {
     Render,
     Edit,
 }
-
 impl Aspect {
     /// The name shown in the interface.
     pub fn label(self) -> &'static str {
@@ -347,3 +345,6 @@ pub use typography::typography_parameters;
 #[cfg(test)]
 #[path = "aspect_tests.rs"]
 mod aspect_tests;
+#[cfg(test)]
+#[path = "markdown_layout_tests.rs"]
+mod markdown_layout_tests;
