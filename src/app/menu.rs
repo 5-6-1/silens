@@ -1,5 +1,6 @@
 //! The menu bar, its rows, and the configuration menu.
 
+use super::menu_badge::badge_button;
 use crate::configure::Aspect;
 use crate::*;
 
@@ -210,17 +211,31 @@ impl App {
         let name = CONFIGURES[current].name();
 
         let mut pick: Option<Option<usize>> = None;
-        let tagged = format!("{name} {} ▾", CONFIGURES[current].aspect().label());
-        ui.menu_button(egui::RichText::new(tagged).size(12.5), |ui| {
+        let button = ui.add(badge_button(name, CONFIGURES[current].aspect(), true));
+        // `Popup::menu` toggles on click itself; forcing `.open()` closed it again next frame.
+        egui::Popup::menu(&button).show(|ui| {
             ui.set_min_width(190.0);
             for index in &admitted {
-                // The aspect is part of the label, so a row says which side it switches to.
-                let label = format!(
-                    "{} {}",
-                    CONFIGURES[*index].name(),
-                    CONFIGURES[*index].aspect().label()
-                );
-                if ui.selectable_label(*index == current, label).clicked() {
+                // The aspect is a badge, so a row says which side it switches to without
+                // spelling it out in the name.
+                let chosen = *index == current;
+                let row = ui.horizontal(|ui| {
+                    let response = ui.add(badge_button(
+                        CONFIGURES[*index].name(),
+                        CONFIGURES[*index].aspect(),
+                        false,
+                    ));
+                    if chosen {
+                        // Mark the active row the way a menu normally does.
+                        ui.painter().rect_filled(
+                            response.rect.expand(3.0),
+                            theme::radius_md(),
+                            theme::hover(),
+                        );
+                    }
+                    response
+                });
+                if row.inner.clicked() {
                     pick = Some(Some(*index));
                     ui.close();
                 }
