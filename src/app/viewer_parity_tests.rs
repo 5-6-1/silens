@@ -252,3 +252,50 @@ fn revealing_the_caret_uses_its_visual_line() {
     assert!(map.total() > 2, "the long row wraps into {} visual lines", map.total());
     assert_eq!(offset, 0.0, "the visible caret needs no scrolling");
 }
+/// The shaped width of the long row, with the view scrolled `x` points to the right.
+fn shaped_columns(x_offset: f32) -> usize {
+    let ctx = Context::default();
+    let mut doc = Doc::new(format!("{}\n", "0123456789".repeat(200)));
+    let mut rows = RowCache::default();
+    let mut followed = usize::MAX;
+    let mut wrap_cache = None;
+    let mut painted = Vec::new();
+    let output = ctx.run_ui(RawInput::default(), |ui| {
+        let settings = &mut ViewSettings {
+            font_size: 13.0,
+            font: egui::FontId::monospace(13.0),
+            palette: crate::theme::active(),
+            offset: 0.0,
+            x_offset,
+            editable: true,
+            highlight: None,
+            matches: &[],
+            current_match: 0,
+            rows: &mut rows,
+            block_enter: false,
+            followed: &mut followed,
+            wrap_enabled: false,
+            wrap_cache: &mut wrap_cache,
+            generation: 0,
+        };
+        viewer::view(ui, &mut doc, 0, settings);
+    });
+    for clipped in output.shapes {
+        collect(clipped.shape, &mut painted);
+    }
+    painted
+        .iter()
+        .filter(|(_, _, text)| text.starts_with("0123456789"))
+        .map(|(_, _, text)| text.chars().count())
+        .max()
+        .expect("the long row is painted")
+}
+
+#[test]
+fn a_scrolled_row_is_shaped_past_the_right_edge() {
+    // The bug: only the viewport was shaped, so after scrolling right the tail of a long row
+    // was blank paper even though the file has text there.
+    let flush = shaped_columns(0.0);
+    let scrolled = shaped_columns(600.0);
+    assert!(scrolled > flush, "scrolling must shape more of the row: {scrolled} vs {flush}");
+}
