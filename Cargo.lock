@@ -698,6 +698,7 @@ dependencies = [
  "egui_extras",
  "fancy-regex",
  "pulldown-cmark",
+ "syntect",
 ]
 
 [[package]]
@@ -2867,6 +2868,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "656b45c05d95a5704399aeef6bd0ddec7b2b3531b7c9e900abbf7c4d2190c925"
 dependencies = [
  "bincode",
+ "fancy-regex",
  "flate2",
  "fnv",
  "once_cell",

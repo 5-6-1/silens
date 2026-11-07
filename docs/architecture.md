@@ -124,6 +124,11 @@ font_file = georgia.ttf                   # "系统字体"族用的那个字体�
 |---|---|---|
 | 模型 | `wrap.rs` | `Metrics`（窄/宽两档字宽）+ `chunk_starts` 行内切分 |
 | 索引 | `wrap_map.rs` | `starts[row]`：每行首视觉行的序号；`resolve` / `first_visual` / `chunk_of` |
+
+渲染器各自的边界（Markdown 是 Quick Look 那一档）：图片按**文档所在目录**解析相对路径、
+页内查找用库自己的 `update_search_matches` 匹配可见文本（不会命中 URL 里的数字）、代码围栏
+主题跟随深浅色、标题锚点与 alt 悬浮可用。依赖只开一个 feature（`better_syntax_highlighting`），
+复用已在树里的 syntect；没有新增 crate。
 | 绘制 | `viewer_rows.rs` | 每段取字符窗口，**整行上一次色再切片**（续行才有颜色） |
 | 命中 | `viewer_hit.rs` | y → 视觉行 → （行, 段, 段内列） |
 | 选区 | `viewer_selection.rs` | 按字符区间画底纹，跨段时各段各算 |

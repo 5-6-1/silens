@@ -127,6 +127,9 @@ pub struct View<'a> {
     /// Search hits as byte ranges of the document text (empty when not searching).
     #[allow(dead_code)]
     pub highlights: &'a [(usize, usize)],
+    /// The search query itself: a renderer with its own layout (Markdown) highlights by
+    /// matching its *visible* text, which needs the string, not the byte ranges.
+    pub query: &'a str,
     pub cache: &'a mut Cache,
     /// The frame's palette. Configurations must draw with these colours; that is
     /// what makes a configuration correct in both appearances without knowing

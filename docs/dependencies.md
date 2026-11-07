@@ -20,6 +20,11 @@
 | `resvg` | 0.49 | SVG 光栅化 | `text`, `system-fonts`, `image-webp`, `gif`, `svgz`, `raster-images` | 默认特性很宽 |
 | `zip` | 9 | zip 容器遍历 | `zstd`, `bzip2`, `lzma`, `aes-crypto`, `deflate-zopfli`, `deflate64` | Office 容器通常只需要 deflate/store |
 
+## 已开启的非默认 feature
+
+- `egui_commonmark` 的 `better_syntax_highlighting`：让 Markdown 的代码围栏用上我们已经在用的
+  syntect（不是新依赖）。代价是 exe 12.60 → 13.05 MB，仍低于 13.5 MB 预算。
+
 ## 不做的依赖
 
 - **xlsx / docx / pptx 读取**（`calamine`、`quick-xml`）：这两个 crate 曾被声明却零使用，

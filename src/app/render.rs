@@ -80,6 +80,7 @@ impl App {
         let scroll;
         let (reached_end, edited) = {
             let mut view = configure::View {
+                query: &self.find.query,
                 doc,
                 width,
                 scroll_offset: offset,
