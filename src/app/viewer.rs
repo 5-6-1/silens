@@ -191,7 +191,7 @@ pub(crate) fn view(
     // alone shaped a long row only up to the right edge, so scrolling right revealed blank
     // paper where the file has text.
     let usable_width = clip.width() + x_offset - gutter_width;
-    let wide_chars = ((usable_width / (settings.font_size * 0.6)).ceil() as usize + 8).max(64);
+    let wide_chars = super::text_util::row_char_budget(usable_width, settings.font_size);
     // The painter only needs positions near the viewport, so subtract the first row's
     // absolute position *before* narrowing to f32.
     let top_of = |line: usize, offset: f32| {
