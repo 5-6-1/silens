@@ -64,8 +64,9 @@ impl Render for MarkdownRender {
             // glyph). Block spacing is what makes the page read as a page: a paragraph
             // breathes 0.75 em from the next, and a heading is separated from the block
             // above it by the space its rule already provides.
-            // 0.55 em between blocks: 0.75 read as too airy once the headings grew.
-            style.spacing.item_spacing = egui::vec2(size * 0.35, size * 0.55);
+            // Blocks carry their own margins now (paragraph, heading, list, code block), so the
+            // flow adds no vertical gap of its own.
+            style.spacing.item_spacing = egui::vec2(size * 0.35, 0.0);
             // Grid rows (tables) take their minimum height from interact_size.
             style.spacing.interact_size.y = size * 0.82;
         }

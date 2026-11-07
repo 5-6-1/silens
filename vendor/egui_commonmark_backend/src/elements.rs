@@ -17,6 +17,20 @@ pub fn soft_break(ui: &mut Ui) {
 }
 
 #[inline]
+/// A vertical gap between blocks, in a flow that is otherwise a single wrapping row.
+///
+/// PATCH(just-open): `ui.add_space` advances horizontally in this flow, so a block gap has to
+/// be a widget too wide to fit on the current row — it wraps onto its own row and leaves
+/// exactly `gap` points of vertical space. That makes a block's height an explicit number
+/// instead of whatever the ambient font's line box happened to be.
+pub fn block_gap(ui: &mut Ui, gap: f32) {
+    if gap <= 0.0 {
+        return;
+    }
+    let width = ui.available_width().max(1.0);
+    ui.allocate_exact_size(egui::vec2(width, gap), egui::Sense::hover());
+}
+
 pub fn newline(ui: &mut Ui) {
     ui.label("\n");
 }

@@ -1404,6 +1404,10 @@ impl CommonMarkViewerInternal {
                 self.line.try_insert_start(ui);
             }
             pulldown_cmark::Tag::Heading { level, id, .. } => {
+                // Zed's `heading.margin.top = 24 px` on a 16 px body = 1.5 em.
+                if !self.list.is_inside_a_list() {
+                    crate::elements::block_gap(ui, body_size(ui) * 1.5);
+                }
                 if let Some(scroll_target) = vc.scroll_to_id_target()
                     && let Some(id) = id
                     && id.into_string() == scroll_target
@@ -1547,8 +1551,7 @@ impl CommonMarkViewerInternal {
                 // 16 px body, i.e. one em below every paragraph. List items are paragraphs too,
                 // but there the items stay tight, so the air is only added outside a list.
                 if !self.list.is_inside_a_list() {
-                    let gap = body_size(ui);
-                    ui.add_space((gap - ui.spacing().item_spacing.y).max(0.0));
+                    crate::elements::block_gap(ui, body_size(ui));
                 }
             }
             pulldown_cmark::TagEnd::Heading { .. } => {
@@ -1556,7 +1559,7 @@ impl CommonMarkViewerInternal {
                 self.text_style.heading = None;
                 // PATCH(just-open): Zed's preview gives a heading `margin.bottom = 12 px` on a
                 // 16 px body, i.e. 0.75 em; the block gap already contributes part of it.
-                ui.add_space(body_size(ui) * 0.2);
+                crate::elements::block_gap(ui, body_size(ui) * 0.75);
             }
             pulldown_cmark::TagEnd::BlockQuote(_) => {}
             pulldown_cmark::TagEnd::CodeBlock => {
