@@ -80,6 +80,10 @@ pub struct CommonMarkViewerInternal {
     image: Option<Image>,
     line: Newline,
     code_block: Option<CodeBlock>,
+    /// PATCH(just-open): a block margin asked for inside a nested ui (a list item, a code
+    /// block container). Adding it there lays the spacer out beside the parent's content and
+    /// widens the page; the outer flow consumes it instead.
+    pending_block_gap: Option<f32>,
 
     /// Only populated if the html_fn option has been set
     html_block: String,
@@ -122,6 +126,7 @@ impl CommonMarkViewerInternal {
             link: None,
             image: None,
             line: Newline::default(),
+            pending_block_gap: None,
             is_list_item: false,
             def_list: Default::default(),
             code_block: None,
@@ -309,6 +314,13 @@ impl CommonMarkViewerInternal {
         let mut block_start_src: Option<usize> = None;
 
         while let Some((index, (e, src_span))) = events.next() {
+            // A margin requested from a nested ui is laid out here, where the width is the
+            // document's, so it becomes vertical space instead of widening the page.
+            if let Some(gap) = self.pending_block_gap.take() {
+                if !self.list.is_inside_a_list() {
+                    crate::elements::block_gap(ui, gap);
+                }
+            }
             let start_position = ui.next_widget_position();
 
             let is_safe_block_start = !self.list.is_inside_a_list()
@@ -1564,9 +1576,15 @@ impl CommonMarkViewerInternal {
             pulldown_cmark::TagEnd::BlockQuote(_) => {}
             pulldown_cmark::TagEnd::CodeBlock => {
                 self.end_code_block(ui, cache, options, max_width);
+                // Zed's `code_block.margin` is 16 px top and bottom = 1 em.
+                self.pending_block_gap = Some(body_size(ui));
             }
 
             pulldown_cmark::TagEnd::List(_) => {
+                // Zed's `list_spacing = px(12.)` on a 16 px body, top-level lists only.
+                if !self.list.is_inside_a_list() {
+                    self.pending_block_gap = Some(body_size(ui) * 0.75);
+                }
                 if self.list.is_last_level() {
                     self.line.should_start_newline = true;
                     self.line.should_end_newline = true;
