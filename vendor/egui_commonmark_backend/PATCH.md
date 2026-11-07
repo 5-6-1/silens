@@ -54,6 +54,26 @@
 
 6. **代码块调用点**把 `self.lang.as_deref()` 传给 `code_block`，语言标签由此而来。
 
+## 试过但不成立：把换行块高钉成"一个正文字行"
+
+目标：Zed 的预览里块高 = 行数 x `line-height`，与字体无关；我们的块高来自 `ui.label("\n")`，
+一个 `\n` 的 galley 是**两行**，每行取 `max(字体自然行高, 指定 line_height)`。
+
+实测（审计 `dump_the_geometry`）：
+
+| 尝试 | 标题后的换行 run | 正文中的换行 run | 整页 |
+|---|---|---|---|
+| 原始 `label("\n")` | 43 | 30 | 929 |
+| 指定 `line_height(0.75em)` | 38 | 20..30 | 810 |
+| 指定 `line_height(1.5em)` | 43 | 40 | 1068 |
+
+结论：`line_height` 在 epaint 里**只能抬高、不能压低**行盒（下限是字体的 ascent+descent），
+所以"块高与字体无关"在 egui 现有 API 里做不到；两次尝试都只让数字变得**不确定**（同样的
+`0.75em` 在标题上下文给出 38、在正文给出 20），因此都已回退。
+
+真正的做法需要换排版模型：块尾不用占位 label，而是"文字 + 精确 `add_space`"（Zed 用
+element margin，浏览器用 CSS 块盒）。那是 vendored 行机器的结构性改动，不在观感打磨范围内。
+
 ## 上游如果修了
 
 把同一处改动提给上游；合并后删掉本目录与 `Cargo.toml` 的 `[patch.crates-io]` 即可。
