@@ -1541,6 +1541,13 @@ impl CommonMarkViewerInternal {
         match tag {
             pulldown_cmark::TagEnd::Paragraph => {
                 self.line.try_insert_end(ui);
+                // PATCH(just-open): Zed's preview sets `paragraph_spacing = px(16.)` on a
+                // 16 px body, i.e. one em below every paragraph. List items are paragraphs too,
+                // but there the items stay tight, so the air is only added outside a list.
+                if !self.list.is_inside_a_list() {
+                    let gap = body_size(ui);
+                    ui.add_space((gap - ui.spacing().item_spacing.y).max(0.0));
+                }
             }
             pulldown_cmark::TagEnd::Heading { .. } => {
                 self.line.try_insert_end(ui);
