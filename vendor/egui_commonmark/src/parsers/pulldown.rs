@@ -1045,7 +1045,9 @@ impl CommonMarkViewerInternal {
                     }
                 });
             } else {
-                blockquote(ui, ui.visuals().weak_text_color(), |ui| {
+                // PATCH(just-open): the bar was the weak *text* colour, which is nearly the
+                // background; a quote in Zed reads as a border-coloured rule with dimmed text.
+                blockquote(ui, ui.visuals().widgets.noninteractive.bg_stroke.color, |ui| {
                     self.text_style.quote = true;
                     for (event, src_span) in collected_events {
                         self.event(ui, event, src_span, cache, options, max_width);
