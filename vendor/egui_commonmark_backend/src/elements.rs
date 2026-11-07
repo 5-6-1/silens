@@ -53,17 +53,17 @@ pub fn bullet_point_hollow(ui: &mut Ui) {
 }
 
 pub fn number_point(ui: &mut Ui, number: &str) {
-    let (rect, _) = ui.allocate_exact_size(
-        egui::vec2(width_body_space(ui) * 4.0, height_body(ui)),
-        Sense::hover(),
-    );
-    ui.painter().text(
-        rect.right_center(),
-        egui::Align2::RIGHT_CENTER,
-        format!("{number}."),
-        TextStyle::Body.resolve(ui.style()),
-        ui.visuals().strong_text_color(),
-    );
+    // PATCH(just-open): the number used to be painted centred in its own box, which put a
+    // digit (shorter than a CJK glyph) above the item text and made it read small and raised.
+    // It is laid out as part of the row now, so it shares the row's centre line.
+    let width = width_body_space(ui) * 4.0;
+    let text = format!("{number}.");
+    let font = TextStyle::Body.resolve(ui.style());
+    let marker_width = ui.fonts_mut(|fonts| {
+        fonts.layout_no_wrap(text.clone(), font.clone(), egui::Color32::PLACEHOLDER).size().x
+    });
+    ui.add_space((width - marker_width).max(0.0));
+    ui.label(RichText::new(text).strong().color(ui.visuals().strong_text_color()));
 }
 
 #[inline]

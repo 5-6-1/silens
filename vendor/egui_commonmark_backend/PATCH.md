@@ -12,10 +12,14 @@
 
 ## 改了什么
 
-只改 `src/elements.rs`，两处，每处都以 `PATCH(just-open)` 注释标出：
+只改 `src/elements.rs`，三处，每处都以 `PATCH(just-open)` 注释标出：
 
 - `bullet_point`：圆点画在标记框右边缘（`rect.right() - radius`），与序号右对齐一致；
-- `bullet_point_hollow`：同上（嵌套层级用的空心点）。
+- `bullet_point_hollow`：同上（嵌套层级用的空心点）；
+- `number_point`：序号不再用 `painter.text(.., Align2::RIGHT_CENTER, ..)` 画在自己盒子的中央，
+  而是**参与行布局**（先 `add_space` 右对齐，再 `ui.label`）。原来的画法把数字垂直居中在
+  一个比文本行更矮的盒子里，数字比中文矮，于是看起来又小又高（用户原话："一高一低"）。
+  改成 label 之后它与条目文字共享同一条基线。
 
 除此之外，文件与上游 0.26.0 一致。升级上游版本时请重新对照这两个函数。
 
