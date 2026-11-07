@@ -23,7 +23,10 @@ pub fn newline(ui: &mut Ui) {
 
 pub fn bullet_point(ui: &mut Ui) {
     let (rect, _) = ui.allocate_exact_size(
-        egui::vec2(TextStyle::Body.resolve(ui.style()).size, height_body(ui)),
+        egui::vec2(
+            (TextStyle::Body.resolve(ui.style()).size - ui.spacing().item_spacing.x).max(2.0),
+            height_body(ui),
+        ),
         Sense::hover(),
     );
     // PATCH(just-open): the dot used to sit in the middle of the marker box while a number
@@ -39,7 +42,10 @@ pub fn bullet_point(ui: &mut Ui) {
 
 pub fn bullet_point_hollow(ui: &mut Ui) {
     let (rect, _) = ui.allocate_exact_size(
-        egui::vec2(TextStyle::Body.resolve(ui.style()).size, height_body(ui)),
+        egui::vec2(
+            (TextStyle::Body.resolve(ui.style()).size - ui.spacing().item_spacing.x).max(2.0),
+            height_body(ui),
+        ),
         Sense::hover(),
     );
     // PATCH(just-open): see `bullet_point`; a nested item lines up with its parent text.
@@ -56,20 +62,17 @@ pub fn number_point(ui: &mut Ui, number: &str) {
     // PATCH(just-open): the number used to be painted centred in its own box, which put a
     // digit (shorter than a CJK glyph) above the item text and made it read small and raised.
     // It is laid out as part of the row now, so it shares the row's centre line.
-    let width = TextStyle::Body.resolve(ui.style()).size;
+    // One em for the whole column: the glyph, the space the flow inserts after it, and the
+    // pad in front. Without subtracting the spacing the column ends up ~1.4 em wide, which
+    // reads as two characters next to the text.
+    let em = TextStyle::Body.resolve(ui.style()).size;
+    let gap = ui.spacing().item_spacing.x;
     let text = format!("{number}.");
-    let font = TextStyle::Body.resolve(ui.style());
-    let marker_width = ui.fonts_mut(|fonts| {
-        fonts.layout_no_wrap(text.clone(), font.clone(), egui::Color32::PLACEHOLDER).size().x
-    });
-    ui.add_space((width - marker_width).max(0.0));
-    // PATCH(just-open): a marker is decoration, not text — a label is what puts it on the
-    // row's baseline, but selecting the line must not paint a band over "1.".
-    ui.add(
-        egui::Label::new(RichText::new(text).strong().color(ui.visuals().strong_text_color()))
-            .selectable(false)
-            .sense(egui::Sense::hover()),
-    );
+    let marker_width = marker_advance(ui, &text);
+    ui.add_space((em - marker_width - gap).max(0.0));
+    // The marker is part of the line: it shares the row's baseline *and* the selection, so
+    // copying a list item brings "1." with it.
+    ui.label(RichText::new(text).strong().color(ui.visuals().strong_text_color()));
 }
 
 #[inline]
@@ -79,7 +82,10 @@ pub fn footnote_start(ui: &mut Ui, note: &str) {
 
 pub fn footnote(ui: &mut Ui, text: &str) {
     let (rect, _) = ui.allocate_exact_size(
-        egui::vec2(TextStyle::Body.resolve(ui.style()).size, height_body(ui)),
+        egui::vec2(
+            (TextStyle::Body.resolve(ui.style()).size - ui.spacing().item_spacing.x).max(2.0),
+            height_body(ui),
+        ),
         Sense::hover(),
     );
     ui.painter().text(
@@ -383,4 +389,15 @@ pub fn blockquote(ui: &mut Ui, accent: egui::Color32, add_contents: impl FnOnce(
             egui::Stroke::new(3.0, accent),
         ),
     );
+}
+
+/// The advance width of a marker glyph, measured with the face the label is drawn in.
+fn marker_advance(ui: &Ui, text: &str) -> f32 {
+    let font = TextStyle::Body.resolve(ui.style());
+    let mut job = egui::text::LayoutJob::single_section(
+        text.to_owned(),
+        egui::TextFormat { font_id: font, color: egui::Color32::PLACEHOLDER, ..Default::default() },
+    );
+    job.wrap.max_width = f32::INFINITY;
+    ui.fonts_mut(|fonts| fonts.layout_job(job)).size().x
 }

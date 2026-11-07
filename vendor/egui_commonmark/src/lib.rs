@@ -492,9 +492,8 @@ impl List {
             bullet_point(ui);
         }
 
-        // PATCH(just-open): four spaces between marker and text read as a wide gutter; two
-        // spaces plus this gap is what a preview uses.
-        ui.add_space(2.0);
+        // PATCH(just-open): the marker column carries its own padding (one em, including the
+        // flow spacing), so no extra gap is added here.
     }
 
     pub fn end_level(&mut self, ui: &mut egui::Ui, insert_newline: bool) {
