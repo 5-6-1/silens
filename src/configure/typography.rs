@@ -9,7 +9,34 @@ use super::Parameter;
 pub fn typography_parameters() -> Vec<Parameter> {
     vec![
         Parameter { key: "size", label: "字号", min: 10.0, max: 28.0, default: 13.0 },
-        Parameter { key: "font", label: "字体", min: 0.0, max: 2.0, default: 0.0 },
+        // Three families plus "a face from the system": the range must cover the codes
+        // the picker writes, or choosing a system face is clamped back to sans.
+        Parameter { key: "font", label: "字体", min: 0.0, max: 3.0, default: 0.0 },
         Parameter { key: "wrap", label: "折行", min: 0.0, max: 1.0, default: 0.0 },
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::typography::Family;
+
+    #[test]
+    fn every_family_fits_the_parameter_range() {
+        // The bug this pins: `font` stopped at 2, so the custom family's code 3 was clamped
+        // to sans and the panel silently applied the wrong family.
+        let font = typography_parameters()
+            .into_iter()
+            .find(|parameter| parameter.key == "font")
+            .expect("the font parameter exists");
+        for family in Family::ALL {
+            assert!(
+                (font.min..=font.max).contains(&family.code()),
+                "{} is outside {}..={}",
+                family.label(),
+                font.min,
+                font.max
+            );
+        }
+    }
 }
