@@ -131,8 +131,15 @@ pub(crate) fn draw_matches(
         let x =
             canvas.gutter - canvas.x_offset + super::viewer_metrics::width(ui, &prefix, &font_id);
         let y = canvas.row_y(visual);
-        let colour =
-            if index == settings.current_match { theme::accent_soft() } else { theme::hover() };
+        // The same family as the selection: a hit is a softened selection, the current hit is
+        // the selection itself. Painting them in two unrelated colours is what made the search
+        // band look pasted on.
+        let palette = crate::theme::active();
+        let colour = if index == settings.current_match {
+            palette.find_current()
+        } else {
+            palette.find_hit()
+        };
         painter.rect_filled(
             Rect::from_min_size(pos2(x, y), vec2(width.max(advance), canvas.row_h)),
             2.0,

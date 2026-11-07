@@ -42,6 +42,16 @@ pub struct Palette {
 }
 
 impl Palette {
+    /// A search hit: the selection's colour, softened, so the two read as one family.
+    pub fn find_hit(&self) -> Color32 {
+        blend(self.selection, self.card, 0.45)
+    }
+
+    /// The hit the reader is on: the selection itself, which is what the caret selects with.
+    pub fn find_current(&self) -> Color32 {
+        self.selection
+    }
+
     /// The Windows Notepad look: one continuous chrome band, one accent blue.
     pub const fn light() -> Self {
         Self {
@@ -258,6 +268,16 @@ pub fn apply(ctx: &egui::Context) {
     });
 }
 
+/// Mix `over` into `base` by `amount` (0..1), keeping the alpha of `base`.
+fn blend(base: Color32, over: Color32, amount: f32) -> Color32 {
+    let mix = |a: u8, b: u8| (a as f32 + (b as f32 - a as f32) * amount.clamp(0.0, 1.0)) as u8;
+    Color32::from_rgba_unmultiplied(
+        mix(base.r(), over.r()),
+        mix(base.g(), over.g()),
+        mix(base.b(), over.b()),
+        base.a(),
+    )
+}
 #[cfg(test)]
 mod palette_tests {
     use super::*;
@@ -272,5 +292,22 @@ mod palette_tests {
             assert_eq!(card(), palette.card);
             assert_eq!(palette.error.to_array()[3], 255);
         }
+    }
+
+    #[test]
+    fn a_blend_moves_each_channel_towards_the_other_colour() {
+        let mixed = blend(Color32::from_rgb(0, 0, 0), Color32::from_rgb(100, 200, 40), 0.5);
+        assert_eq!((mixed.r(), mixed.g(), mixed.b()), (50, 100, 20));
+        assert_eq!(blend(Color32::WHITE, Color32::BLACK, 0.0), Color32::WHITE);
+        assert_eq!(blend(Color32::WHITE, Color32::BLACK, 1.0), Color32::BLACK);
+    }
+
+    #[test]
+    fn a_hit_and_a_selection_are_the_same_family() {
+        // The two must not be unrelated colours: a hit is the selection blended towards the
+        // card, and the current hit is the selection itself.
+        let palette = active();
+        assert_eq!(palette.find_current(), palette.selection);
+        assert_ne!(palette.find_hit(), palette.selection);
     }
 }
