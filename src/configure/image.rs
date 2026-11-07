@@ -6,9 +6,11 @@
 //!
 //! Formats follow what that loader decodes: PNG, JPEG, GIF (first frame), WebP, BMP, ICO, AVIF.
 
-use egui::Ui;
+use egui::{RichText, Ui};
 
-use super::{Identity, Parameter, Render, RenderConfigure, View};
+use super::{
+    Action, Command, Identity, ParamChange, Parameter, Render, RenderConfigure, View, Zoom,
+};
 use just_open::types::document::{Document, Source};
 
 /// Suffixes the loader decodes.
@@ -32,6 +34,19 @@ impl Render for ImageRender {
         };
         let zoom = view.params.get("zoom").copied().unwrap_or(100.0).max(10.0) / 100.0;
 
+        // A zoom row, because a picture you cannot enlarge is a thumbnail: no shortcut to
+        // guess, and the wheel means scrolling everywhere else in the app.
+        ui.horizontal(|ui| {
+            ui.label(
+                RichText::new(format!("{:.0}%", zoom * 100.0)).size(12.0).color(view.palette.text2),
+            );
+            for (label, step) in [("−", Zoom::Out), ("+", Zoom::In), ("1:1", Zoom::Reset)] {
+                if ui.small_button(label).clicked() {
+                    view.commands.push(Command::Zoom(step));
+                }
+            }
+        });
+
         let mut area = egui::ScrollArea::both().id_salt("image-view");
         if pending {
             area = area.vertical_scroll_offset(offset);
@@ -39,7 +54,21 @@ impl Render for ImageRender {
         let scroll = area.auto_shrink([false, false]).show(ui, |ui| {
             // `fit_to_original_size` keeps the picture at its own resolution and scales from
             // there, so 100% is one image pixel per point.
-            ui.add(egui::Image::new(&uri).fit_to_original_size(zoom));
+            let response = ui
+                .add(egui::Image::new(&uri).fit_to_original_size(zoom).sense(egui::Sense::drag()));
+            if response.hovered() {
+                // Ctrl+wheel zooms, single wheel scrolls: the convention on every image viewer.
+                let wheel = ui.input(|input| {
+                    if input.modifiers.command { input.smooth_scroll_delta.y } else { 0.0 }
+                });
+                if wheel.abs() > 0.5 {
+                    let step = if wheel > 0.0 { Zoom::In } else { Zoom::Out };
+                    view.commands.push(Command::Zoom(step));
+                }
+            }
+            if response.dragged() {
+                ui.scroll_with_delta(-response.drag_delta());
+            }
         });
         view.scroll_offset = scroll.state.clamped_offset().y;
         view.reached_end = true;
@@ -75,6 +104,17 @@ impl RenderConfigure for ImageConfigure {
 
     fn parameters(&self) -> Vec<Parameter> {
         vec![Parameter { key: "zoom", label: "缩放 %", min: 10.0, max: 400.0, default: 100.0 }]
+    }
+
+    fn act(&self, action: Action, values: &super::ParameterValues) -> Option<ParamChange> {
+        // The default maps zoom onto `size`; a picture has no text size.
+        let current = values.get("zoom").copied().unwrap_or(100.0);
+        let value = match action {
+            Action::Zoom(Zoom::In) => (current * 1.25).min(400.0),
+            Action::Zoom(Zoom::Out) => (current / 1.25).max(10.0),
+            Action::Zoom(Zoom::Reset) => 100.0,
+        };
+        (value != current).then_some(ParamChange { key: "zoom", value })
     }
 }
 

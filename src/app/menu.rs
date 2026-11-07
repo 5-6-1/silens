@@ -210,13 +210,13 @@ impl App {
         let name = CONFIGURES[current].name();
 
         let mut pick: Option<Option<usize>> = None;
-        let tagged = format!("{name}（{}）▾", CONFIGURES[current].aspect().label());
+        let tagged = format!("{name} {} ▾", CONFIGURES[current].aspect().label());
         ui.menu_button(egui::RichText::new(tagged).size(12.5), |ui| {
             ui.set_min_width(190.0);
             for index in &admitted {
                 // The aspect is part of the label, so a row says which side it switches to.
                 let label = format!(
-                    "{}（{}）",
+                    "{} {}",
                     CONFIGURES[*index].name(),
                     CONFIGURES[*index].aspect().label()
                 );

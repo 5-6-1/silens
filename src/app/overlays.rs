@@ -332,6 +332,7 @@ impl App {
                 let index = self.active;
                 self.request_close(index);
             }
+            configure::Command::Zoom(zoom) => self.zoom(configure::Action::Zoom(zoom)),
         }
     }
 }

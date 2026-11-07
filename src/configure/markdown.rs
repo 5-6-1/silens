@@ -3,17 +3,30 @@
 //!
 //! This replaces a hand-written block parser and painter: task lists, tables
 //! with alignment, nested lists, code fences with syntax highlighting, footnotes
-//! and inline emphasis all come from the library. The configuration only decides
-//! the text scale and the suffix set.
+//! and inline emphasis all come from the library.
+//!
+//! What the configuration adds on top is what makes a preview readable rather than merely
+//! correct: a reading measure (text that spans a 1900-point window is not a page), a toolbar
+//! with an outline, document-relative images, in-page search that matches the drawn text, and
+//! code fences themed to the appearance.
 
 use egui::Ui;
 use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
 
-use super::{Identity, Parameter, Render, RenderConfigure, View};
+use super::markdown_outline::{Heading, resolve_relative_targets, with_outline};
+use super::{Command, Identity, Parameter, Render, RenderConfigure, View, Zoom};
 use just_open::types::document::{Data, Document, Source};
+
+/// The widest the text column gets, in points. A measure of roughly 70–90 characters is what
+/// every reader, and every quick-look preview, settles on.
+const MEASURE: f32 = 780.0;
 
 pub struct MarkdownRender {
     cache: CommonMarkCache,
+    /// A heading the reader picked from the outline, applied on the next frame.
+    pending_jump: Option<String>,
+    /// A zoom step picked from the toolbar, handed to the shell after the row is drawn.
+    pending_zoom: Option<Zoom>,
 }
 
 impl Render for MarkdownRender {
@@ -22,9 +35,8 @@ impl Render for MarkdownRender {
         let pending = view.scroll_pending;
         let size = view.params.get("size").copied().unwrap_or(14.0);
 
-        // The library follows the ambient text styles, so scaling them is all the "body
-        // size" parameter has to do. Same size as the editor, so switching sides does not
-        // resize the page.
+        // The library follows the ambient text styles, so scaling them is all the "body size"
+        // parameter has to do. Same size as the editor, so switching sides does not resize.
         {
             let style = ui.style_mut();
             style.text_styles.insert(egui::TextStyle::Body, egui::FontId::proportional(size));
@@ -34,12 +46,12 @@ impl Render for MarkdownRender {
             style
                 .text_styles
                 .insert(egui::TextStyle::Monospace, egui::FontId::monospace(size * 0.92));
-            style.spacing.item_spacing = egui::vec2(size * 0.35, size * 0.16);
+            style.spacing.item_spacing = egui::vec2(size * 0.35, size * 0.42);
             // Grid rows (tables) take their minimum height from interact_size.
             style.spacing.interact_size.y = size * 0.82;
         }
 
-        let (markdown, directory): (String, Option<std::path::PathBuf>) = {
+        let (markdown, directory) = {
             let Data::Text(text) = view.doc.data() else {
                 ui.label("not a text document");
                 return;
@@ -56,6 +68,8 @@ impl Render for MarkdownRender {
             Some(directory) => resolve_relative_targets(&markdown, directory),
             None => markdown,
         };
+        // The outline needs ids, and the viewer needs those same ids to scroll to them.
+        let (markdown, outline) = with_outline(&markdown);
 
         let palette = *view.palette;
         let query = view.query.to_owned();
@@ -64,9 +78,27 @@ impl Render for MarkdownRender {
             // The library matches the *rendered* text, so a query never hits a URL or a tag.
             self.cache.update_search_matches(&page, &query);
         }
+        if let Some(id) = self.pending_jump.take() {
+            self.cache.scroll_to_heading(&page, Some(id));
+        }
+
+        let column = MEASURE.min((ui.available_width() - 32.0).max(280.0));
+        let pad = ((ui.available_width() - column) / 2.0).max(0.0);
+
+        ui.horizontal(|ui| {
+            ui.add_space(pad);
+            ui.set_max_width(column);
+            self.toolbar(ui, &palette, &outline);
+        });
+        if let Some(zoom) = self.pending_zoom.take() {
+            view.commands.push(Command::Zoom(zoom));
+        }
 
         let mut viewer = CommonMarkViewer::new()
-            .max_image_width(Some(view.width as usize))
+            // `default_width` is what paragraphs wrap at; the ui's own width is not enough,
+            // which is why a 780-point column still produced full-width paragraphs.
+            .default_width(Some(column as usize))
+            .max_image_width(Some(column as usize))
             .show_alt_text_on_hover(true)
             .enable_scroll_to_heading(true)
             .search_match_color(palette.find_hit())
@@ -83,9 +115,16 @@ impl Render for MarkdownRender {
             area = area.vertical_scroll_offset(offset);
         }
         let scroll = area.auto_shrink([false, false]).show(ui, |ui| {
-            viewer.show_with_id(page, ui, &mut self.cache, &markdown);
+            // The measure is expressed as the child's `max_rect`: that rectangle, not the
+            // allocated size, is what a label wraps against.
+            let column_rect = egui::Rect::from_min_size(
+                ui.cursor().min + egui::vec2(pad, 0.0),
+                egui::vec2(column, ui.available_height().max(1600.0)),
+            );
+            ui.scope_builder(egui::UiBuilder::new().max_rect(column_rect), |ui| {
+                viewer.show_with_id(page, ui, &mut self.cache, &markdown);
+            });
         });
-
         view.scroll_offset = scroll.state.clamped_offset().y;
         view.reached_end = true;
     }
@@ -95,54 +134,46 @@ impl Render for MarkdownRender {
     }
 }
 
-/// Turn relative image and link targets into `file://` URIs under `directory`.
-///
-/// Only targets that are plainly relative are touched: an `https:`, `mailto:`, `data:` or
-/// `#anchor` target is left exactly as written. The URI form is what egui's image loader and
-/// the link handler understand.
-fn resolve_relative_targets(markdown: &str, directory: &std::path::Path) -> String {
-    let mut out = String::with_capacity(markdown.len() + 64);
-    let mut rest = markdown;
-    while let Some(at) = rest.find("](") {
-        out.push_str(&rest[..=at + 1]);
-        rest = &rest[at + 2..];
-        let Some(end) = rest.find(')') else {
-            break;
-        };
-        let target = &rest[..end];
-        out.push_str(&uri_for(target, directory));
-        out.push(')');
-        rest = &rest[end + 1..];
+impl MarkdownRender {
+    /// A row above the page: the outline, and the text scale.
+    ///
+    /// A preview needs the two things a text editor's menu does not offer: a way to see the shape
+    /// of the document, and a way to make it comfortable to read.
+    fn toolbar(&mut self, ui: &mut Ui, palette: &crate::theme::Palette, outline: &[Heading]) {
+        ui.horizontal(|ui| {
+            let title = format!("目录 {} ▾", outline.len());
+            ui.menu_button(egui::RichText::new(title).size(12.5), |ui| {
+                ui.set_min_width(260.0);
+                if outline.is_empty() {
+                    ui.label(
+                        egui::RichText::new("这份文档没有标题").size(12.0).color(palette.text2),
+                    );
+                    return;
+                }
+                for heading in outline {
+                    // Indent by level so the menu reads as the document's shape.
+                    let indent = "　".repeat(heading.level.saturating_sub(1));
+                    let label = format!("{indent}{}", heading.text);
+                    if ui.selectable_label(false, label).clicked() {
+                        self.pending_jump = Some(heading.id.clone());
+                        ui.close();
+                    }
+                }
+            });
+            ui.menu_button(egui::RichText::new("缩放 ▾").size(12.5), |ui| {
+                for (label, zoom) in
+                    [("放大", Zoom::In), ("缩小", Zoom::Out), ("100%", Zoom::Reset)]
+                {
+                    if ui.button(label).clicked() {
+                        self.pending_zoom = Some(zoom);
+                        ui.close();
+                    }
+                }
+            });
+        });
     }
-    out.push_str(rest);
-    out
 }
 
-fn uri_for(target: &str, directory: &std::path::Path) -> String {
-    let trimmed = target.trim();
-    // An anchor, an empty target, anything with a URI scheme (`https:`, `mailto:`, `data:`,
-    // `file:`) or an already absolute path needs no help.
-    if trimmed.is_empty() || trimmed.starts_with('#') || has_uri_scheme(trimmed) {
-        return target.to_owned();
-    }
-    let path = std::path::Path::new(trimmed);
-    let path = if path.is_absolute() { path.to_path_buf() } else { directory.join(path) };
-    format!("file:///{}", path.display().to_string().replace('\\', "/"))
-}
-
-/// Whether the target starts with a URI scheme, by the grammar rather than by `://`.
-///
-/// A single letter followed by a colon is a Windows drive (`D:\a.png`), not a scheme.
-fn has_uri_scheme(target: &str) -> bool {
-    let Some((scheme, _)) = target.split_once(':') else {
-        return false;
-    };
-    scheme.len() > 1
-        && scheme.starts_with(|character: char| character.is_ascii_alphabetic())
-        && scheme.chars().all(|character| {
-            character.is_ascii_alphanumeric() || matches!(character, '+' | '-' | '.')
-        })
-}
 /// Claims the Markdown suffixes.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct MarkdownConfigure;
@@ -159,51 +190,14 @@ impl Identity for MarkdownConfigure {
 
 impl RenderConfigure for MarkdownConfigure {
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
-        Some(Box::new(MarkdownRender { cache: CommonMarkCache::default() }))
+        Some(Box::new(MarkdownRender {
+            cache: CommonMarkCache::default(),
+            pending_jump: None,
+            pending_zoom: None,
+        }))
     }
 
     fn parameters(&self) -> Vec<Parameter> {
         super::typography_parameters()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn at() -> std::path::PathBuf {
-        std::path::PathBuf::from(r"D:\docs")
-    }
-
-    #[test]
-    fn a_relative_image_becomes_a_file_uri() {
-        let out = resolve_relative_targets("![alt](images/a.png)", &at());
-        assert_eq!(out, "![alt](file:///D:/docs/images/a.png)");
-    }
-
-    #[test]
-    fn an_absolute_target_is_left_alone() {
-        let source = "![a](https://example.com/a.png) [b](mailto:x@y) [c](#top)";
-        assert_eq!(resolve_relative_targets(source, &at()), source);
-    }
-
-    #[test]
-    fn every_link_is_resolved_not_just_the_first() {
-        let out = resolve_relative_targets("[a](one.md) and [b](two.md)", &at());
-        assert!(out.contains("file:///D:/docs/one.md"), "{out}");
-        assert!(out.contains("file:///D:/docs/two.md"), "{out}");
-    }
-
-    #[test]
-    fn a_windows_drive_path_is_absolute_not_a_scheme() {
-        let out = resolve_relative_targets("![a](D:/pics/a.png)", &at());
-        assert_eq!(out, "![a](file:///D:/pics/a.png)");
-    }
-    #[test]
-    fn text_outside_a_link_is_untouched() {
-        let source = "plain (parentheses) and [text](x.png) tail";
-        let out = resolve_relative_targets(source, &at());
-        assert!(out.starts_with("plain (parentheses) and "));
-        assert!(out.ends_with(" tail"));
     }
 }

@@ -6,6 +6,7 @@ mod image;
 mod json;
 mod mappings;
 mod markdown;
+mod markdown_outline;
 mod svg;
 mod text;
 
@@ -18,7 +19,7 @@ pub(crate) use markdown::MarkdownConfigure;
 pub(crate) use svg::SvgConfigure;
 pub(crate) use text::{DefaultConfigure, HighlightConfigure};
 
-/// Every configuration, in match order: the first one admitting a suffix wins.
+/// In match order: the first configuration admitting a suffix wins.
 pub(crate) static CONFIGURES: [&dyn Configure; 8] = [
     &MarkdownConfigure,
     &HtmlConfigure,
@@ -102,6 +103,8 @@ pub enum Command {
     Find,
     Goto,
     CloseTab,
+    /// Ask the shell to move the active configuration's zoom, the same way `Ctrl+=` does.
+    Zoom(Zoom),
 }
 
 /// Everything a renderer may touch for one frame.
@@ -194,11 +197,9 @@ pub trait Identity: Send + Sync {
     }
 }
 
-/// Which side a configuration belongs to.
-///
-/// It is a property of the configuration, not of the window: `纯文本` is how you *edit*,
-/// `Markdown` is how you *read*. A file type with no renderer simply has no render
-/// configuration, and then the render side does not exist for it.
+/// Which side a configuration belongs to: a property of the configuration, not of the
+/// window. `纯文本` is how you *edit*, `Markdown` how you *read*; a type with no renderer
+/// has no render side at all.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Aspect {
     Render,
