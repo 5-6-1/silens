@@ -82,6 +82,11 @@ impl crate::App {
             // The model owns the text; comparing it with the window would copy every byte
             // (see the window/file table in docs/architecture.md).
             state.dirty = true;
+            // Anything derived from the text — the visual-line map, the search cache — is
+            // stale now. Without this, typing under wrap added a row the painter never saw.
+            self.next_gen = self.next_gen.wrapping_add(1);
+            state.generation = self.next_gen;
+            state.wrap_cache = None;
             // The model is the document now; its length is what the save path compares.
             state.baseline_len = doc_state.len();
         }

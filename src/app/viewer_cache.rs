@@ -24,7 +24,10 @@ impl RowCache {
         &mut self, ui: &Ui, line: usize, text: &str, font: &FontId, colour: Color32,
         row_height: f32,
     ) -> Arc<Galley> {
-        let key = hash(text);
+        // The key covers everything that changes the shaped result. Keying by text alone
+        // meant a face change reused galleys from the previous font until something else
+        // happened to invalidate them.
+        let key = hash_with(text, font, colour, row_height);
         if let Some((cached, galley)) = self.rows.get(&line)
             && *cached == key
         {
@@ -56,11 +59,17 @@ impl RowCache {
     }
 }
 
-/// A cheap content hash; the cache only needs to notice a change, not survive collisions
-/// between different fonts (the cache is cleared when those change).
-fn hash(text: &str) -> u64 {
+/// A cheap key: the text plus the font, colour and row height it was shaped with.
+///
+/// `FontId` has no `Hash`, so its name and size are folded in by hand — that is the whole of
+/// what decides a glyph run.
+fn hash_with(text: &str, font: &FontId, colour: Color32, row_height: f32) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     text.hash(&mut hasher);
+    format!("{:?}", font.family).hash(&mut hasher);
+    font.size.to_bits().hash(&mut hasher);
+    colour.to_array().hash(&mut hasher);
+    row_height.to_bits().hash(&mut hasher);
     hasher.finish()
 }
