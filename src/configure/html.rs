@@ -1,8 +1,11 @@
-//! HTML rendering through two libraries: `html2text` converts the document to
-//! readable Markdown, and `egui_commonmark` lays that out with egui.
+//! HTML rendering: `html2text` flattens the document to **plain text** at a fixed
+//! column width, and `egui_commonmark` lays that out.
 //!
-//! The hand-written tag scanner is gone: entity decoding, `script`/`style`
-//! removal, nested lists, tables and `<pre>` blocks are html5ever's job.
+//! Be clear about what that means: entity decoding, `script`/`style` removal and
+//! paragraph breaks survive, but headings, emphasis, lists, tables and links are lost —
+//! the output is not Markdown, so the Markdown viewer has no structure to draw. Proper
+//! HTML rendering (real CSS layout, or an HTML→Markdown path that keeps the tags) is
+//! deliberately out of scope for now; `本项目.md` says so.
 //!
 //! The conversion is cached in the shared byte-budgeted cache keyed by the text
 //! hash, so scrolling does not re-parse the document.

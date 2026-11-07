@@ -294,6 +294,9 @@ fn main() -> eframe::Result {
         Box::new(move |cc| {
             theme::apply(&cc.egui_ctx);
             app::fonts::install_fonts(&cc.egui_ctx, app::fonts::chosen_face().as_deref());
+            // Markdown images go through egui's image loaders; without this call every
+            // `![](…)` stays blank no matter what the renderer asks for.
+            egui_extras::install_image_loaders(&cc.egui_ctx);
             Ok(Box::new(app))
         }),
     );
