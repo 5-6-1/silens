@@ -63,7 +63,13 @@ pub fn number_point(ui: &mut Ui, number: &str) {
         fonts.layout_no_wrap(text.clone(), font.clone(), egui::Color32::PLACEHOLDER).size().x
     });
     ui.add_space((width - marker_width).max(0.0));
-    ui.label(RichText::new(text).strong().color(ui.visuals().strong_text_color()));
+    // PATCH(just-open): a marker is decoration, not text — a label is what puts it on the
+    // row's baseline, but selecting the line must not paint a band over "1.".
+    ui.add(
+        egui::Label::new(RichText::new(text).strong().color(ui.visuals().strong_text_color()))
+            .selectable(false)
+            .sense(egui::Sense::hover()),
+    );
 }
 
 #[inline]
