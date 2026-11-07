@@ -148,6 +148,15 @@ pub(crate) fn row_y(
     clip_top + pad + relative as f32 - (offset as f64 - first_top) as f32
 }
 
+/// How many characters of a row to shape, given the width the text may occupy.
+///
+/// The caller passes the viewport width *plus* the horizontal scroll, because text scrolled
+/// into view has to be shaped too; measuring by the viewport alone left the right part of a
+/// long row as blank paper.
+pub(crate) fn row_char_budget(usable_width: f32, font_size: f32) -> usize {
+    let advance = (font_size * 0.6).max(1.0);
+    ((usable_width / advance).ceil() as usize + 8).max(64)
+}
 #[cfg(test)]
 mod geometry_tests {
     use super::*;
@@ -216,14 +225,4 @@ mod geometry_tests {
         assert!(scrolled > plain + 50, "{scrolled} vs {plain}");
         assert_eq!(row_char_budget(0.0, 13.0), 64, "a tiny viewport still gets a floor");
     }
-}
-
-/// How many characters of a row to shape, given the width the text may occupy.
-///
-/// The caller passes the viewport width *plus* the horizontal scroll, because text scrolled
-/// into view has to be shaped too; measuring by the viewport alone left the right part of a
-/// long row as blank paper.
-pub(crate) fn row_char_budget(usable_width: f32, font_size: f32) -> usize {
-    let advance = (font_size * 0.6).max(1.0);
-    ((usable_width / advance).ceil() as usize + 8).max(64)
 }
