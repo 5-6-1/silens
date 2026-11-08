@@ -52,7 +52,16 @@ impl App {
             } else if total == 0 {
                 "0/0".to_owned()
             } else {
-                format!("{}/{}", self.find.current + 1, total)
+                // While a mapping is scanned the count is still growing; saying so on the
+                // counter is where a reader looks, not in the status bar at the other end.
+                match self.find.scan.as_ref().filter(|scan| !scan.is_done()) {
+                    Some(scan) => {
+                        let (scanned, bytes) = scan.progress();
+                        let percent = (scanned * 100).checked_div(bytes).unwrap_or(100);
+                        format!("{}/{} · {percent}%", self.find.current + 1, total)
+                    }
+                    None => format!("{}/{}", self.find.current + 1, total),
+                }
             };
             ui.label(egui::RichText::new(counter).size(11.5).color(theme::text3()));
             if ui.button("↑").on_hover_text("上一个").clicked() {
@@ -117,7 +126,10 @@ impl App {
         let generation = self.state.get(self.active).map_or(0, |state| state.generation);
         let key =
             (self.active, self.find.query.clone(), self.find.case, self.find.deep, generation);
-        if key != self.find.searched {
+        // A streaming scan keeps producing hits after the key stops changing, so the cache has
+        // to be refreshed while it runs — otherwise the bar shows the empty list from frame one.
+        let scanning = self.find.scan.as_ref().is_some_and(|scan| !scan.is_done());
+        if key != self.find.searched || scanning {
             self.find.matches = self.search_matches();
             self.find.searched = key;
             if self.find.current >= self.find.matches.len() {
