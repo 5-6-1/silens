@@ -11,6 +11,11 @@ use egui::{Color32, FontId, Painter, Rect, pos2};
 use super::doc::Doc;
 use super::viewer_hit::Canvas;
 
+/// How many characters of a row a selection band will measure.
+///
+/// A band only ever spans what is on screen, so a row longer than this cannot show more either.
+const COLUMN_CAP: usize = 20_000;
+
 /// Where a selection falls inside one visual line's character window.
 ///
 /// Both arguments are `(first, last)` character columns, half-open. `None` means the window and
@@ -43,8 +48,13 @@ pub(crate) fn draw(
         if row < start_row || row > end_row {
             continue;
         }
-        let text = doc.line_text(row);
-        let columns = text.chars().count();
+        // A prefix, never the row: on a file that is one 500 MB line this copied half a
+        // gigabyte and counted 500 million characters on every frame of a drag.
+        let text = doc.line_prefix(row, COLUMN_CAP);
+        let measured = text.chars().count();
+        // Past the cap the row is "longer than anything visible"; the sentinel keeps the
+        // comparisons below meaning "there is more text here", without counting it.
+        let columns = if measured >= COLUMN_CAP { usize::MAX / 4 } else { measured };
         // The character window this visual line shows.
         let window = match wrap {
             Some(map) => {

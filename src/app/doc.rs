@@ -251,8 +251,13 @@ impl Doc {
             Body::Mapped(mapped) => {
                 let row = mapped.row_of(index as u64);
                 let start = mapped.line_start(row) as usize;
+                // Counting the characters before a caret means reading from the row start. On a
+                // file that is one 500 MB line a drag asked for 500 MB of that, per frame, and
+                // the window stopped answering. Only what a column can show is ever needed.
+                const COLUMN_WINDOW: usize = 200_000;
+                let to = index.min(start.saturating_add(COLUMN_WINDOW));
                 let column = mapped
-                    .slice(start as u64, index as u64)
+                    .slice(start as u64, to as u64)
                     .iter()
                     .filter(|byte| (**byte & 0xC0) != 0x80)
                     .count();

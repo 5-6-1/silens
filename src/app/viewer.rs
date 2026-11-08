@@ -240,6 +240,9 @@ pub(crate) fn view(
 
     // Selection band next, so the text draws over it. It runs character by character, so
     // selecting a few characters of a long row shows a few characters.
+    {
+        crate::timing("before selection");
+    }
     super::viewer_selection::draw(
         ui,
         &painter,
@@ -253,6 +256,9 @@ pub(crate) fn view(
     );
     super::viewer_cues::draw_matches(ui, &painter, doc, &canvas, settings, first, last);
 
+    {
+        crate::timing("after selection");
+    }
     super::viewer_rows::paint_rows(super::viewer_rows::Rows {
         ui,
         painter: &painter,
@@ -304,6 +310,9 @@ pub(crate) fn view(
         }
     }
 
+    {
+        crate::timing("after rows");
+    }
     let visible = last.saturating_sub(first);
     // The bar lives outside the text clip, so it needs a painter that reaches it.
     let bar_painter = ui.painter().with_clip_rect(full);

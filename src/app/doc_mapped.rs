@@ -106,6 +106,28 @@ pub(crate) fn next_char(doc: &Doc, offset: usize) -> usize {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn a_search_reaches_the_last_bytes_of_a_mapping() {
+        // The reader's complaint: the line was on screen and the search said nothing. The query
+        // searched a prefix; a deep search has to cover the whole file.
+        let dir = std::env::temp_dir().join("just-open-search-tail");
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let path = dir.join("tail.txt");
+        let mut text = "filler line of text\n".repeat(600_000);
+        text.push_str("NEEDLE at the end\n");
+        std::fs::write(&path, &text).expect("sample");
+        let doc = mapped_doc(&path);
+
+        assert!(
+            doc.len() > 8 * 1024 * 1024,
+            "the sample is bigger than a small budget: {}",
+            doc.len()
+        );
+        let hits = doc.find_within("NEEDLE", false, usize::MAX);
+        assert_eq!(hits.len(), 1, "deep search covers the whole file");
+        let row = doc.line_col(hits[0].0).0;
+        assert_eq!(row, 600_000, "and reports the row it found");
+    }
+    #[test]
     fn a_click_on_a_single_huge_row_is_answered_without_copying_it() {
         // The row is 8 MB of one line: a click at column 100 must not read the other 8 MB, or the
         // same click on a 500 MB row would freeze the window.

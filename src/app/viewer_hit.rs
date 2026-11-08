@@ -6,6 +6,8 @@
 use egui::Rect;
 
 use super::doc::Doc;
+/// How much of a row a click may measure: more than any screen can show.
+const CLICK_CAP: usize = 20_000;
 pub(crate) struct Canvas {
     pub(crate) clip: Rect,
     pub(crate) gutter: f32,
@@ -62,8 +64,10 @@ impl Canvas {
             }
             None => (visual, 0, usize::MAX),
         };
-        let text = doc.line_text(row);
-        let chunk: String = text.chars().skip(base).take(end.saturating_sub(base)).collect();
+        // A window, not the row. On a file that is one 500 MB line this copied the row twice per
+        // pointer event — the drag froze the window — and a click can only land on screen.
+        let window = doc.line_prefix(row, base.saturating_add(CLICK_CAP));
+        let chunk: String = window.chars().skip(base).take(end.saturating_sub(base)).collect();
         let font = egui::FontId::monospace(self.font_size);
         // The text is painted `x_offset` to the left, so a click has to add it back.
         let target = x - self.gutter + self.x_offset;
