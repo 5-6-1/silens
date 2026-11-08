@@ -197,6 +197,7 @@ pub(crate) fn keyboard(
                 egui::Key::Y => {
                     changed |= doc.redo();
                 }
+
                 _ => {}
             }
             continue;
@@ -287,6 +288,23 @@ fn a_read_only_viewer_copies_but_does_not_paste() {
     let _ = context.run_ui(input, |ui| changed = clipboard(ui, &mut doc, false));
     assert!(!changed, "a read-only viewer ignores a paste");
     assert!(!doc.slice(0, doc.len()).contains("xyz"), "the text is untouched");
+}
+
+#[test]
+fn a_mapped_document_reaches_its_last_row() {
+    // The last row of a mapped file is addressable straight from the index: no rope, no copy.
+    let dir = std::env::temp_dir().join("just-open-mapped-keys");
+    std::fs::create_dir_all(&dir).expect("temp dir");
+    let path = dir.join("keys.txt");
+    std::fs::write(&path, "one\ntwo\nthree\n").expect("sample");
+    let mapped = crate::app::mapped::Mapped::open(&path).expect("map");
+    mapped.wait();
+    let mut doc = Doc::from_mapped(mapped);
+
+    doc.move_caret(doc.len(), false);
+    assert_eq!(doc.caret(), doc.len());
+    assert_eq!(doc.line_col(doc.caret()).0, doc.line_count() - 1, "the last row");
+    assert_eq!(doc.offset_of_last_row(), 14, "the empty last row starts at the end of the file");
 }
 
 #[cfg(test)]
