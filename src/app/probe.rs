@@ -18,6 +18,10 @@ pub(crate) fn run_if_requested() -> bool {
         report_model();
         return true;
     }
+    if let Some(line) = std::env::var_os("JUST_OPEN_GOTO") {
+        report_goto(line.to_string_lossy().parse().unwrap_or(1));
+        return true;
+    }
     let Some(needle) = std::env::var_os("JUST_OPEN_FIND") else {
         return false;
     };
@@ -134,4 +138,40 @@ fn report_editor() {
     println!("[editor] row 0: {head:?}");
     let (row, column) = editor.line_col(editor.caret());
     println!("[editor] caret at {row}:{column}");
+}
+
+/// What the jump dialog asks the model: the byte of a 1-based line, then its row back.
+fn report_goto(line: usize) {
+    let Some(path) = std::env::args().nth(1).map(PathBuf::from) else {
+        println!("[goto] no file given");
+        return;
+    };
+    let started = std::time::Instant::now();
+    let mapped = match crate::app::mapped::Mapped::open(&path) {
+        Ok(mapped) => mapped,
+        Err(error) => {
+            println!("[goto] cannot map {}: {error}", path.display());
+            return;
+        }
+    };
+    let mapped_ms = started.elapsed().as_secs_f64() * 1000.0;
+    let waited = std::time::Instant::now();
+    // The app shows progress instead of waiting; a probe can afford to poll.
+    while mapped.progress().is_some() {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    let index_ms = waited.elapsed().as_secs_f64() * 1000.0;
+    let doc = crate::app::doc::Doc::from_mapped(mapped);
+
+    let jump = std::time::Instant::now();
+    let row = line.saturating_sub(1).min(doc.line_count().saturating_sub(1));
+    let byte = doc.index_of(row, 0);
+    let jumped = jump.elapsed().as_secs_f64() * 1000.0;
+    let (landed, column) = doc.line_col(byte);
+    println!(
+        "[goto] {} lines; asked {line} -> row {} col {column} at byte {byte} (map {mapped_ms:.3} ms, index {index_ms:.1} ms, jump {jumped:.3} ms)",
+        doc.line_count(),
+        landed + 1
+    );
+    assert_eq!(landed, row, "the jump landed on the requested row");
 }

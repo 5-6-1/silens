@@ -161,6 +161,21 @@ font_file = georgia.ttf                   # "系统字体"族用的那个字体�
 3. 滚到窗口末尾时 `maybe_extend` 追加 4 MB 并重建模型，`MAX_LOADED_BYTES = 128 MB` 是内存护栏；
 4. `App::editable()` 决定键入/粘贴/剪切/撤销/保存是否生效；**选中与复制不受影响**。
 
+### 只读大文件落地时踩到的两类坑（记录，避免重犯）
+
+**一、探测代码会把测量对象变成瓶颈。** 为了看「为什么慢」，我在每帧日志里写了
+`doc.text().chars().count()` —— 它复制整篇文档；在 500 MB 的映射文档上变成约 900 ms/帧，
+于是「首帧 1.8 s」其实是**测量本身**制造的。教训：调试日志里不许出现 `doc.text()`、
+`slice(0, len)` 这类整体拷贝；测量与实现要能区分开（`JUST_OPEN_TIMING` 关闭时零开销）。
+
+**二、跳行/查找不能读「已载入窗口」。** `jump_to_line` 原本从 `Data::Text::line_starts` 取行
+偏移，而窗口只有 64 KB，于是对 500 MB 文件输入第 100 万行会**静默无效**。现在统一走模型：
+`line_byte()` 用 `Doc::index_of`（rope 或映射皆可），窗口只作为「没有模型」时的回退。
+
+回归测试：`doc_mapped::a_jump_lands_on_the_requested_row_of_a_mapped_file`；
+真机探针：`JUST_OPEN_GOTO=N just-open <file>`。1 GB 实测：跳到第 4 000 000 行 0.064 ms、
+跳到最后一行 0.033 ms，索引 1 031 ms 在后台完成。
+
 想编辑也拦不住你：配置菜单里选"纯文本/高亮/Markdown"，`reload_for_config` 会把文件整篇载入
 （超过 128 MB 时只载入窗口并提示），状态栏说明"已可编辑（整篇载入 xx MB）"；切回"只读"不重读盘。
 
