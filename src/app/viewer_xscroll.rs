@@ -93,11 +93,22 @@ pub(crate) fn drag_scroll(clip: Rect, x: f32) -> f32 {
 }
 
 /// Width of the widest visible row, by the same advance model the wrapping uses.
+/// How much of a row the scroll bar measures. A file can be one single line (`big_code_one_line.rs`
+/// was 500 MB of them): measuring the whole line shaped 500 million characters every frame and the
+/// window stopped responding. The same cap as the wrap map keeps the two consistent.
+pub(crate) const MEASURED_CHARS: usize = super::wrap_map::LINE_CAP;
+
 pub(crate) fn visible_row_widths(
     doc: &super::doc::Doc, first: usize, last: usize, metrics: super::wrap::Metrics,
 ) -> Vec<f32> {
     (first..last)
-        .map(|line| doc.line_text(line).chars().map(|character| metrics.advance(character)).sum())
+        .map(|line| {
+            // `line_prefix` copies at most the cap; `line_text` would copy the whole row first.
+            doc.line_prefix(line, MEASURED_CHARS)
+                .chars()
+                .map(|character| metrics.advance(character))
+                .sum()
+        })
         .collect()
 }
 #[cfg(test)]
