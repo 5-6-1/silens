@@ -1119,6 +1119,11 @@ impl CommonMarkViewerInternal {
                     .show(ui, |ui| {
                         let grid = egui::Grid::new(id).striped(false).min_col_width(0.0).show(ui, |ui| {
                             let tint = ui.visuals().faint_bg_color;
+                            // PATCH(just-open): every cell is given the same content box and
+                            // top alignment. Left to itself a cell sized itself to its own text,
+                            // so a digit and a CJK glyph were centred at different heights and a
+                            // row's text did not share one baseline.
+                            let row_height = body_size(ui) * 1.5 + 6.0;
                             // PATCH(just-open): remember where each row ended. The rules are
                             // painted after the grid, so they can span the table's final width;
                             // a per-cell rule sat at each cell's own bottom and read as staggered
@@ -1130,7 +1135,11 @@ impl CommonMarkViewerInternal {
                                 let header_cell = egui::Frame::new()
                                     .fill(tint)
                                     .inner_margin(egui::Margin::symmetric(8, 3))
-                                    .show(ui, |ui| ui.horizontal(|ui| {
+                                    .show(ui, |ui| {
+                                        ui.set_min_height(row_height);
+                                        ui.with_layout(
+                                            egui::Layout::left_to_right(egui::Align::TOP),
+                                            |ui| {
                                     for (e, src_span) in col {
                                         let tmp_start = std::mem::replace(
                                             &mut self.line.should_start_newline,
@@ -1144,7 +1153,9 @@ impl CommonMarkViewerInternal {
                                         self.line.should_start_newline = tmp_start;
                                         self.line.should_end_newline = tmp_end;
                                     }
-                                }));
+                                        },
+                                    );
+                                });
                                 let _ = &header_cell;
                             }
 
@@ -1155,7 +1166,11 @@ impl CommonMarkViewerInternal {
                                 for col in row {
                                     let cell = egui::Frame::new()
                                         .inner_margin(egui::Margin::symmetric(8, 3))
-                                        .show(ui, |ui| ui.horizontal(|ui| {
+                                        .show(ui, |ui| {
+                                            ui.set_min_height(row_height);
+                                            ui.with_layout(
+                                                egui::Layout::left_to_right(egui::Align::TOP),
+                                                |ui| {
                                         for (e, src_span) in col {
                                             let tmp_start = std::mem::replace(
                                                 &mut self.line.should_start_newline,
@@ -1169,7 +1184,9 @@ impl CommonMarkViewerInternal {
                                             self.line.should_start_newline = tmp_start;
                                             self.line.should_end_newline = tmp_end;
                                         }
-                                    }));
+                                            },
+                                        );
+                                    });
                                     let _ = &cell;
                                 }
 
