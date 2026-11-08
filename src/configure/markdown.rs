@@ -245,6 +245,9 @@ impl MarkdownRender {
                         } else {
                             text.color(palette.text)
                         };
+                        // The row is interactive like a link: a hover highlight painted behind
+                        // the text (the shape is reserved first) and a pointing hand.
+                        let highlight = ui.painter().add(egui::Shape::Noop);
                         let row = ui.horizontal_top(|ui| {
                             ui.add_space(indent);
                             // Wrap instead of truncating: a contents entry is a sentence, and
@@ -263,7 +266,23 @@ impl MarkdownRender {
                             }
                             response
                         });
-                        if row.inner.clicked() {
+                        let hit = ui.interact(
+                            row.response.rect,
+                            ui.scope_id().with(&heading.id),
+                            egui::Sense::click(),
+                        );
+                        if hit.hovered() {
+                            ui.painter().set(
+                                highlight,
+                                egui::Shape::rect_filled(
+                                    row.response.rect.expand2(egui::vec2(4.0, 2.0)),
+                                    3.0,
+                                    palette.hover,
+                                ),
+                            );
+                        }
+                        let hit = hit.on_hover_cursor(egui::CursorIcon::PointingHand);
+                        if hit.clicked() {
                             self.pending_jump = Some(heading.id.clone());
                         }
                         // Generous pitch: the reference leaves a clear gap between entries.

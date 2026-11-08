@@ -1117,8 +1117,12 @@ impl CommonMarkViewerInternal {
                 egui::ScrollArea::horizontal()
                     .id_salt(id.with("_hscroll"))
                     .show(ui, |ui| {
+                        let tint = ui.visuals().faint_bg_color;
                         let grid = egui::Grid::new(id).striped(false).min_col_width(0.0).show(ui, |ui| {
-                            let tint = ui.visuals().faint_bg_color;
+                            // PATCH(just-open): the band behind the header is one rect for the
+                            // whole table. Painted per cell it stopped at the last cell's edge,
+                            // so it never lined up with the rules, which span the grid.
+                            let band = ui.painter().add(egui::Shape::Noop);
                             // PATCH(just-open): every cell is given the same content box and
                             // top alignment. Left to itself a cell sized itself to its own text,
                             // so a digit and a CJK glyph were centred at different heights and a
@@ -1133,7 +1137,6 @@ impl CommonMarkViewerInternal {
                                 // The header row is tinted per cell so the band spans the
                                 // whole table without an extra layout pass.
                                 let header_cell = egui::Frame::new()
-                                    .fill(tint)
                                     .inner_margin(egui::Margin::symmetric(8, 3))
                                     .show(ui, |ui| {
                                         ui.set_min_height(row_height);
@@ -1194,12 +1197,26 @@ impl CommonMarkViewerInternal {
                                 rows_bottom.push((ui.min_rect().bottom(), false));
                             }
 
-                            rows_bottom
+                            (rows_bottom, band)
                         });
-                        let rows = grid.inner;
+                        let (rows, band) = grid.inner;
                         let table = grid.response.rect;
                         // One rule per row, across the table's final width.
                         let (left, right) = (table.left(), table.right());
+                        if let Some((header_bottom, _)) = rows.first() {
+                            let top = table.top();
+                            ui.painter().set(
+                                band,
+                                egui::Shape::rect_filled(
+                                    egui::Rect::from_min_max(
+                                        egui::pos2(left, top),
+                                        egui::pos2(right, *header_bottom),
+                                    ),
+                                    0.0,
+                                    tint,
+                                ),
+                            );
+                        }
                         let mut last = f32::NEG_INFINITY;
                         for (y, header) in rows {
                             // `end_row` can report the same bottom twice for the last row.
