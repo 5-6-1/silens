@@ -77,6 +77,12 @@ impl Mappings {
 
         let mut entries = BTreeMap::new();
         for (suffix, name) in engines {
+            // The HTML renderer is gone: `.html` now opens as highlighted source, so a mapping
+            // written for the old engine keeps working instead of turning into a warning.
+            let name = match name.as_str() {
+                "Html" | "html" | "HTML" => "高亮".to_owned(),
+                _ => name,
+            };
             let Some(engine) = CONFIGURES.iter().position(|configure| configure.name() == name)
             else {
                 warnings.push(format!("未知配置 `{name}`（后缀 `{suffix}`），已忽略"));
@@ -159,6 +165,19 @@ mod tests {
         let maps = Mappings::parse("log.engine = 不存在的配置\n");
         assert!(maps.get(Some("log")).is_none());
         assert!(maps.warnings()[0].contains("未知配置"), "{:?}", maps.warnings());
+    }
+
+    #[test]
+    fn a_retired_html_mapping_resolves_to_the_source_side() {
+        // `.html` used to have a renderer of its own; the mapping files written for it must keep
+        // working, so the old name resolves to the configuration that admits html now.
+        let parsed = Mappings::parse("html.engine = Html\n");
+        assert_eq!(parsed.len(), 1, "the mapping survived");
+        assert!(
+            parsed.warnings().is_empty(),
+            "no warning for a retired name: {:?}",
+            parsed.warnings()
+        );
     }
 
     #[test]
