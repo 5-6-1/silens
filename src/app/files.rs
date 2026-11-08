@@ -39,6 +39,7 @@ impl App {
                     doc.size(),
                     &self.settings.config_for,
                 );
+
                 let loads_text = CONFIGURES[config_index].loads_text();
                 let loaded = if doc.kind() == Kind::Container {
                     doc.load_container()
@@ -80,6 +81,12 @@ impl App {
                             _ => 0,
                         };
                         if let Some(state) = self.state.get_mut(self.active) {
+                            // The size decided the configuration before the side did; recording it
+                            // keeps `resolved_config` from re-deriving a suffix default over it.
+                            match CONFIGURES[config_index].aspect() {
+                                Aspect::Edit => state.edit_config = Some(config_index),
+                                Aspect::Render => state.view_config = Some(config_index),
+                            }
                             state.generation = generation;
                             state.baseline = baseline;
                             state.baseline_len = match self.tabs[self.active].data() {

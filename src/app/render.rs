@@ -174,8 +174,10 @@ impl App {
         // The side and the configuration's aspect must agree; a stored choice that belongs
         // to the other side is ignored rather than shown under the wrong name.
         let wanted = if editing { Aspect::Edit } else { Aspect::Render };
+        // A read-only configuration admits no suffix — it is chosen by file size — so the
+        // admits() test would throw the choice away and fall back to the suffix default.
         if let Some(index) = stored
-            && CONFIGURES[index].admits(suffix.as_deref())
+            && (CONFIGURES[index].admits(suffix.as_deref()) || CONFIGURES[index].read_only())
             && CONFIGURES[index].aspect() == wanted
         {
             return index;
