@@ -74,6 +74,8 @@ struct FindState {
     matches: Vec<(usize, usize)>,
     /// What that list was computed from; a change means it must be recomputed.
     searched: (usize, String, bool, bool, u64),
+    /// A search running over a mapping, if any: hits arrive a batch at a time.
+    pub(crate) scan: Option<crate::app::find_scan::Scan>,
     /// When the query last changed, so typing does not search on every keystroke.
     pub(crate) pending: Option<std::time::Instant>,
 }
@@ -83,6 +85,7 @@ struct TabState {
     cursor: usize,
     dirty: bool,
     caret: (usize, usize),
+
     /// A running wrap-index measurement, if any.
     pub(crate) wrap_tail: Option<std::sync::mpsc::Receiver<(usize, Vec<usize>)>>,
     /// The mapped file behind a read-only tab: the whole file's index, no rope.

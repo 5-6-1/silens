@@ -229,6 +229,25 @@ impl App {
         }
         // The viewer may hold the whole file (roped); search that, not just the
         // loaded window.
+        // A mapped file is scanned by a worker: 500 MB takes ~2 s, which cannot happen in a frame.
+        if let Some(mapped) = self
+            .state
+            .get(self.active)
+            .and_then(|state| state.editor.as_ref())
+            .and_then(|doc| doc.mapped_arc())
+        {
+            let query = self.find.query.clone();
+            let case = self.find.case;
+            let stale =
+                self.find.scan.as_ref().is_none_or(|scan| !scan.matches_query(&query, case));
+            if stale {
+                self.find.scan = Some(super::find_scan::Scan::start(mapped, &query, case));
+            }
+            if let Some(scan) = self.find.scan.as_mut() {
+                scan.drain();
+                return scan.hits().to_vec();
+            }
+        }
         if let Some(doc) = self.state.get(self.active).and_then(|state| state.editor.as_ref()) {
             // Typing searches the first few MB; Enter searches everything. Scanning
             // 80 MB on every keystroke would freeze the bar.

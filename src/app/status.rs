@@ -57,6 +57,16 @@ impl App {
                         format!("  ·  折行索引 {done}%")
                     })
                     .unwrap_or_default();
+                // A search over a mapping streams its hits; the count grows and the status line
+                // says how far the scan got, so "0 results" is never the last word.
+                let finding = match self.find.scan.as_ref() {
+                    Some(scan) if !scan.is_done() => {
+                        let (scanned, total) = scan.progress();
+                        let percent = (scanned * 100).checked_div(total).unwrap_or(100);
+                        format!("  ·  搜索 {percent}%")
+                    }
+                    _ => String::new(),
+                };
                 // A mapped file's index is still being built for the first second; saying so
                 // explains why the line count and the scroll bar keep growing.
                 let scanning = self
@@ -66,7 +76,8 @@ impl App {
                     .and_then(|doc| doc.mapped_progress())
                     .map(|percent| format!("  ·  索引 {percent}%"))
                     .unwrap_or_default();
-                let left = format!("{line}:{column}  ·  {total_lines} 行{indexing}{scanning}");
+                let left =
+                    format!("{line}:{column}  ·  {total_lines} 行{indexing}{scanning}{finding}");
                 // More than one tab is worth showing: it answers "how many".
                 let tabs = if self.tabs.len() > 1 {
                     format!("标签 {}  ·  ", self.tabs.len())

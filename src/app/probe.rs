@@ -18,6 +18,10 @@ pub(crate) fn run_if_requested() -> bool {
         report_model();
         return true;
     }
+    if let Some(needle) = std::env::var_os("JUST_OPEN_FIND_MAPPED") {
+        report_mapped_find(&needle.to_string_lossy());
+        return true;
+    }
     if let Some(line) = std::env::var_os("JUST_OPEN_GOTO") {
         report_goto(line.to_string_lossy().parse().unwrap_or(1));
         return true;
@@ -174,4 +178,35 @@ fn report_goto(line: usize) {
         landed + 1
     );
     assert_eq!(landed, row, "the jump landed on the requested row");
+}
+
+/// The same search the find bar runs, but against the mapping instead of the rope.
+fn report_mapped_find(needle: &str) {
+    let Some(path) = std::env::args().nth(1).map(PathBuf::from) else {
+        println!("[find-mapped] no file given");
+        return;
+    };
+    let mapped = match crate::app::mapped::Mapped::open(&path) {
+        Ok(mapped) => mapped,
+        Err(error) => {
+            println!("[find-mapped] cannot map {}: {error}", path.display());
+            return;
+        }
+    };
+    while mapped.progress().is_some() {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    let doc = crate::app::doc::Doc::from_mapped(mapped);
+    println!("[find-mapped] {} lines, {} bytes", doc.line_count(), doc.len());
+    let started = std::time::Instant::now();
+    let hits = doc.find_within(needle, false, usize::MAX);
+    println!(
+        "[find-mapped] {:?}: {} hits in {:.1} ms",
+        needle,
+        hits.len(),
+        started.elapsed().as_secs_f64() * 1000.0
+    );
+    for (start, _) in hits.iter().take(3) {
+        println!("[find-mapped]   row {}", doc.line_col(*start).0 + 1);
+    }
 }
