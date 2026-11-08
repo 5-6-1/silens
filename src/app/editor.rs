@@ -9,9 +9,16 @@ use crate::*;
 use crate::configure::Aspect;
 
 impl App {
+    /// Whether input may change the active document: an edit-side configuration that is not
+    /// read-only. A file over the threshold opens read-only, so this is false until the reader
+    /// picks an editing configuration by hand.
+    pub(crate) fn editable(&self) -> bool {
+        self.active_aspect() == Aspect::Edit && !CONFIGURES[self.resolved_config()].read_only()
+    }
+
     /// Draw the active text document.
     pub(crate) fn editor_body(&mut self, ui: &mut egui::Ui) {
-        let editable = self.active_aspect() == Aspect::Edit;
+        let editable = self.editable();
         if !editable {
             ui.add_space(24.0);
             ui.label(

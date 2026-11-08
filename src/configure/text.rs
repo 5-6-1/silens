@@ -48,6 +48,44 @@ impl RenderConfigure for DefaultConfigure {
     }
 }
 
+/// Read-only text, with highlighting: what a file too large to load opens with.
+///
+/// It admits no suffix — it is chosen by size (see `startup::resolve_config`) or by hand — and
+/// it has no renderer: the text side is the view. Editing is refused by `read_only()`.
+pub(crate) struct ReadOnlyConfigure;
+
+impl Identity for ReadOnlyConfigure {
+    fn name(&self) -> &'static str {
+        "只读"
+    }
+
+    fn aspect(&self) -> Aspect {
+        Aspect::Edit
+    }
+
+    fn read_only(&self) -> bool {
+        true
+    }
+
+    fn suit(&self) -> &'static [&'static str] {
+        &[]
+    }
+
+    fn admits(&self, _suffix: Option<&str>) -> bool {
+        false
+    }
+}
+
+impl RenderConfigure for ReadOnlyConfigure {
+    fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
+        None
+    }
+
+    fn parameters(&self) -> Vec<Parameter> {
+        super::typography_parameters()
+    }
+}
+
 /// Syntax highlighting. It admits every suffix in the bundled grammar set, and
 /// asks that list rather than loading the grammars.
 /// asked rather than listed.

@@ -26,8 +26,12 @@ impl App {
                     self.open(path);
                 }
             }
-            Action::Save => self.save(),
-            Action::SaveAs => self.save_as(),
+            // Nothing in a read-only document can change, so there is nothing to save either.
+            Action::Save if self.editable() => self.save(),
+            Action::SaveAs if self.editable() => self.save_as(),
+            Action::Save | Action::SaveAs => {
+                self.hint = Some("只读视图：先切到可编辑的配置".to_owned())
+            }
             Action::CloseTab => self.request_close(self.active),
             Action::Quit => {
                 if self.any_dirty() {
@@ -36,6 +40,7 @@ impl App {
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
             }
+            Action::Undo if !self.editable() => {}
             Action::Undo => {
                 // A clean document has nothing to undo; the widget would still
                 // move its cursor to the beginning.

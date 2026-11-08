@@ -43,7 +43,7 @@ impl App {
     pub(crate) fn text_body(&mut self, ui: &mut egui::Ui) {
         // Reaching here means the resolved configuration is an edit configuration; the side
         // only says whether its input is live.
-        let editable = matches!(self.mode, Mode::Edit);
+        let editable = matches!(self.mode, Mode::Edit) && self.editable();
         self.viewer_body(ui, editable);
     }
 

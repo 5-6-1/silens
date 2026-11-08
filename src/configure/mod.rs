@@ -15,21 +15,25 @@ pub(crate) use json::JsonConfigure;
 pub(crate) use mappings::Mappings;
 pub(crate) use markdown::MarkdownConfigure;
 pub(crate) use svg::SvgConfigure;
-pub(crate) use text::{DefaultConfigure, HighlightConfigure};
+pub(crate) use text::{DefaultConfigure, HighlightConfigure, ReadOnlyConfigure};
 
 /// In match order: the first configuration admitting a suffix wins.
-pub(crate) static CONFIGURES: [&dyn Configure; 7] = [
+pub(crate) static CONFIGURES: [&dyn Configure; 8] = [
     &MarkdownConfigure,
     &CsvConfigure,
     &JsonConfigure,
     &SvgConfigure,
     &ImageConfigure,
+    &ReadOnlyConfigure,
     &HighlightConfigure,
     &DefaultConfigure,
 ];
 
 /// Index of the universal fallback inside [`CONFIGURES`].
-pub(crate) const PLAIN_CONFIG: usize = 6;
+pub(crate) const PLAIN_CONFIG: usize = 7;
+
+/// Index of the read-only configuration, which a large file opens with.
+pub(crate) const READ_ONLY_CONFIG: usize = 5;
 
 use std::collections::HashMap;
 
@@ -144,6 +148,13 @@ pub trait Identity: Send + Sync {
     /// that edits text says [`Aspect::Edit`].
     fn aspect(&self) -> Aspect {
         Aspect::Render
+    }
+
+    /// Whether this configuration only reads. A read-only configuration shows the text (and
+    /// may highlight it), but typing, pasting and deleting leave the document alone: that is
+    /// what makes a very large file safe to open without loading it whole.
+    fn read_only(&self) -> bool {
+        false
     }
     /// Suffixes this configuration presents. An empty list means "not by suffix".
     fn suit(&self) -> &'static [&'static str];

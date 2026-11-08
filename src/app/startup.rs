@@ -47,8 +47,12 @@ pub(crate) fn resolve_config(
     {
         return index;
     }
+    // A file this large is not loaded whole, and nothing in it is editable until the reader
+    // says so: opening read-only is what keeps the open instant.
+    if size >= crate::READ_ONLY_BYTES {
+        return crate::configure::READ_ONLY_CONFIG;
+    }
     let admitting = CONFIGURES.iter().position(|config| config.admits(suffix));
-    let _ = size;
     if let Some(index) = admitting {
         return index;
     }
@@ -137,5 +141,48 @@ pub(crate) fn apply_mapping_values(
         for (key, value) in &mapping.values {
             target.insert(key, *value);
         }
+    }
+}
+#[cfg(test)]
+mod resolve_tests {
+    use super::resolve_config;
+    use crate::configure::{CONFIGURES, PLAIN_CONFIG, READ_ONLY_CONFIG};
+    use std::collections::BTreeMap;
+
+    fn stored(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
+        pairs.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect()
+    }
+
+    #[test]
+    fn a_file_at_the_threshold_opens_read_only() {
+        let empty = stored(&[]);
+        assert_eq!(resolve_config(Some("md"), crate::READ_ONLY_BYTES, &empty), READ_ONLY_CONFIG);
+        assert_eq!(
+            resolve_config(Some("log"), crate::READ_ONLY_BYTES + 1, &empty),
+            READ_ONLY_CONFIG
+        );
+        // One byte below and the suffix decides, as it always did.
+        assert_ne!(
+            resolve_config(Some("md"), crate::READ_ONLY_BYTES - 1, &empty),
+            READ_ONLY_CONFIG
+        );
+    }
+
+    #[test]
+    fn a_configuration_the_reader_picked_by_hand_still_wins() {
+        let chosen = stored(&[("md", "Markdown")]);
+        let index = resolve_config(Some("md"), crate::READ_ONLY_BYTES * 2, &chosen);
+        assert_eq!(CONFIGURES[index].name(), "Markdown", "an explicit choice is not overridden");
+    }
+
+    #[test]
+    fn only_the_read_only_configuration_refuses_input() {
+        let refusing: Vec<&str> = CONFIGURES
+            .iter()
+            .filter(|config| config.read_only())
+            .map(|config| config.name())
+            .collect();
+        assert_eq!(refusing, vec!["只读"]);
+        assert_eq!(CONFIGURES[PLAIN_CONFIG].name(), "纯文本");
     }
 }

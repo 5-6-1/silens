@@ -31,6 +31,10 @@ const MAX_EDIT_BYTES: usize = 8 * 1024 * 1024;
 /// Above this the editor stops syntax-highlighting so typing stays responsive.
 /// Hard cap on how much of one file is kept in memory.
 const MAX_LOADED_BYTES: u64 = 128 * 1024 * 1024;
+/// Above this a file opens read-only. Measured: loading a file whole costs 49 ms at 32 MB,
+/// 97 ms at 64 MB and 206 ms at 128 MB, while the cost of an edit does not grow with the file.
+/// The threshold is where opening stops feeling instant (`docs/bench-baseline.md`).
+pub(crate) const READ_ONLY_BYTES: u64 = 32 * 1024 * 1024;
 
 /// A close that needs the unsaved-changes answer first.
 #[derive(Clone, Copy)]
