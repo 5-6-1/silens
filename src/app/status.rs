@@ -23,6 +23,14 @@ impl App {
             line = current;
         }
         let dirty = if state.dirty { "未保存  ·  " } else { "" };
+        // A read-only configuration shows the text but refuses input, so say why: the reader
+        // otherwise presses a key and concludes the viewer is broken.
+        let read_only = if CONFIGURES[self.resolved_config()].read_only() {
+            let megabytes = doc.size() as f64 / 1_048_576.0;
+            format!("只读 · 大文件（{megabytes:.0} MB）  ·  ")
+        } else {
+            String::new()
+        };
         match doc.data() {
             Data::Text(text) => {
                 // The model holds the whole file, so there is no "partial" state to report.
@@ -57,7 +65,7 @@ impl App {
                     String::new()
                 };
                 let right = format!(
-                    "{dirty}{partial}{tabs}{}  ·  {}  ·  {} B",
+                    "{dirty}{read_only}{partial}{tabs}{}  ·  {}  ·  {} B",
                     text.encoding,
                     if text.crlf { "CRLF" } else { "LF" },
                     doc.size(),
