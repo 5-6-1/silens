@@ -2,6 +2,7 @@
 //! rope already had: searching, and the parity tests that keep the two bodies telling the same
 //! story about the same file.
 
+use super::doc::Doc;
 use super::mapped::Mapped;
 
 /// Every match of `needle` inside `budget` bytes of the mapping.
@@ -47,6 +48,55 @@ fn find_from(haystack: &[u8], needle: &str, case: bool, from: usize) -> Option<u
         at += 1;
     }
     None
+}
+
+impl Doc {
+    /// The word around a byte offset, as a byte range.
+    ///
+    /// The character under the offset decides: a word character selects its run, and anything
+    /// else falls back to the run just before it (a caret at the end of a word still selects
+    /// it). Between two non-word characters there is no word. On CJK text a run never ends, so
+    /// it stops at punctuation, whitespace or the row edge.
+    pub(crate) fn word_at(&self, offset: usize) -> Option<(usize, usize)> {
+        let (row, _) = self.line_col(offset);
+        let line = self.line_text(row);
+        let start = self.index_of(row, 0);
+        let local = offset.clamp(start, start + line.len()) - start;
+        let is_word = |character: char| character.is_alphanumeric() || character == '_';
+        let head = line[..local].chars().rev().take_while(|c| is_word(*c)).count();
+        let tail = line[local..].chars().take_while(|c| is_word(*c)).count();
+        if head == 0 && tail == 0 {
+            return None;
+        }
+        let head_bytes: usize = line[..local].chars().rev().take(head).map(|c| c.len_utf8()).sum();
+        let tail_bytes: usize = line[local..].chars().take(tail).map(|c| c.len_utf8()).sum();
+        Some((start + local - head_bytes, start + local + tail_bytes))
+    }
+}
+
+/// The previous character boundary, by stepping back over continuation bytes.
+pub(crate) fn prev_char(doc: &Doc, offset: usize) -> usize {
+    let mut at = offset.min(doc.len());
+    while at > 0 {
+        at -= 1;
+        if doc.slice(at, at + 1).chars().next().is_some() {
+            return at;
+        }
+    }
+    0
+}
+
+/// The next character boundary, skipping continuation bytes.
+pub(crate) fn next_char(doc: &Doc, offset: usize) -> usize {
+    let len = doc.len();
+    let mut at = offset.min(len);
+    while at < len {
+        at += 1;
+        if doc.slice(at, (at + 4).min(len)).chars().next().is_some() {
+            return at;
+        }
+    }
+    len
 }
 
 #[cfg(test)]

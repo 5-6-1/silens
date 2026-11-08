@@ -88,8 +88,7 @@ struct TabState {
     cursor: usize,
     dirty: bool,
     caret: (usize, usize),
-    /// The mapped file behind a read-only tab. Mapping makes opening a huge file cheap, and
-    /// the index it carries is the whole file's, so the scroll bar can cover all of it.
+    /// The mapped file behind a read-only tab: the whole file's index, no rope.
     pub(crate) mapped: Option<crate::app::mapped::Mapped>,
     /// No file behind this tab yet ("未命名"); saving asks for a path.
     untitled: bool,
@@ -281,12 +280,11 @@ impl App {}
 /// Process start, for the timing lines below.
 pub(crate) static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
 
-/// Milliseconds since [`START`], for an eprintln the reader opts into.
+/// Milliseconds since [`START`].
 pub(crate) fn millis_since_start() -> f64 {
     START.get().map_or(0.0, |start| start.elapsed().as_secs_f64() * 1000.0)
 }
 
-/// Print one timing line when `JUST_OPEN_TIMING` is set.
 pub(crate) fn timing(what: &str) {
     if std::env::var_os("JUST_OPEN_TIMING").is_some() {
         eprintln!("[timing] {what}: {:.1} ms", millis_since_start());

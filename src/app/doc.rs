@@ -1,9 +1,8 @@
 //! The editing model: caret, selection, typing, and undo.
 //!
-//! A document has one of two bodies. The editable one is Zed's [`text::Buffer`] — a rope with
-//! anchors, transactions and undo. The read-only one is a [`Mapped`] file: the bytes stay in the
-//! operating system and the viewer renders rows straight out of the mapping, which is what lets a
-//! 500 MB file open without building a rope character by character.
+//! A document has one of two bodies: the editable one is Zed's [`text::Buffer`] (a rope with
+//! anchors, transactions and undo), the read-only one is a [`Mapped`] file, which the viewer
+//! renders straight from the mapping — that is what opens a 500 MB file without a rope.
 //!
 //! Both speak **byte** offsets, and so does this file: mixing characters and bytes is what produced
 //! a caret that ran off the end of Chinese text. A *column*, however, is counted in characters,
@@ -18,8 +17,8 @@ use super::mapped::Mapped;
 
 /// Where a document's text comes from.
 enum Body {
-    /// A rope: editable, with undo. Boxed because the editor is much larger than a mapping,
-    /// and every `Doc` would otherwise be as big as the larger variant.
+    /// A rope: editable, with undo. Boxed: the editor dwarfs a mapping, and every `Doc`
+    /// would otherwise be as big as the larger variant.
     Rope(Box<Editor>),
     /// A mapped file: read-only, paged in by the operating system.
     Mapped(Mapped),
@@ -164,18 +163,7 @@ impl Doc {
     pub(crate) fn prev_char(&self, offset: usize) -> usize {
         match &self.body {
             Body::Rope(editor) => editor.prev_char(offset),
-            Body::Mapped(_) => {
-                let mut at = offset.min(self.len());
-                loop {
-                    if at == 0 {
-                        return 0;
-                    }
-                    at -= 1;
-                    if self.slice(at, at + 1).chars().next().is_some() {
-                        return at;
-                    }
-                }
-            }
+            Body::Mapped(_) => super::doc_mapped::prev_char(self, offset),
         }
     }
 
@@ -183,17 +171,7 @@ impl Doc {
     pub(crate) fn next_char(&self, offset: usize) -> usize {
         match &self.body {
             Body::Rope(editor) => editor.next_char(offset),
-            Body::Mapped(_) => {
-                let len = self.len();
-                let mut at = offset.min(len);
-                while at < len {
-                    at += 1;
-                    if self.slice(at, (at + 4).min(len)).chars().next().is_some() {
-                        return at;
-                    }
-                }
-                len
-            }
+            Body::Mapped(_) => super::doc_mapped::next_char(self, offset),
         }
     }
 
@@ -347,28 +325,6 @@ impl Doc {
         if let Body::Rope(editor) = &mut self.body {
             editor.end_input_frame();
         }
-    }
-
-    /// The word around a byte offset, as a byte range.
-    ///
-    /// The character under the offset decides: a word character selects its run, and anything
-    /// else falls back to the run just before it (a caret at the end of a word still selects
-    /// it). Between two non-word characters there is no word. On CJK text a run never ends, so
-    /// it stops at punctuation, whitespace or the row edge.
-    pub(crate) fn word_at(&self, offset: usize) -> Option<(usize, usize)> {
-        let (row, _) = self.line_col(offset);
-        let line = self.line_text(row);
-        let start = self.index_of(row, 0);
-        let local = offset.clamp(start, start + line.len()) - start;
-        let is_word = |character: char| character.is_alphanumeric() || character == '_';
-        let head = line[..local].chars().rev().take_while(|c| is_word(*c)).count();
-        let tail = line[local..].chars().take_while(|c| is_word(*c)).count();
-        if head == 0 && tail == 0 {
-            return None;
-        }
-        let head_bytes: usize = line[..local].chars().rev().take(head).map(|c| c.len_utf8()).sum();
-        let tail_bytes: usize = line[local..].chars().take(tail).map(|c| c.len_utf8()).sum();
-        Some((start + local - head_bytes, start + local + tail_bytes))
     }
 }
 
