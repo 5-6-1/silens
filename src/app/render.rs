@@ -188,7 +188,18 @@ impl App {
         {
             return mapping.engine;
         }
-        // No usable choice: the first configuration of this aspect that admits the suffix.
+        // No usable choice: ask the resolver the open path uses, so the size rule (a file over
+        // the threshold opens read-only) applies here too. Deriving the answer from the suffix
+        // alone made a 500 MB file load whole on the first frame.
+        let offered = crate::app::startup::resolve_config(
+            suffix.as_deref(),
+            self.tabs.get(self.active).map_or(0, |doc| doc.size()),
+            &self.settings.config_for,
+        );
+        if CONFIGURES[offered].aspect() == wanted {
+            return offered;
+        }
+        // The side and the resolved configuration disagree; fall back to this side's default.
         CONFIGURES
             .iter()
             .position(|configure| {

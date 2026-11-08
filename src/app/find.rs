@@ -103,7 +103,11 @@ impl App {
             }
             self.find.pending = None;
         }
-        self.ensure_model();
+        // Building the model reads the whole file. Doing that on every frame — even with an empty
+        // query — is what made a 500 MB file take 1.7 s to show its first frame, read-only or not.
+        if !self.find.query.is_empty() {
+            self.ensure_model();
+        }
         let generation = self.state.get(self.active).map_or(0, |state| state.generation);
         let key =
             (self.active, self.find.query.clone(), self.find.case, self.find.deep, generation);
