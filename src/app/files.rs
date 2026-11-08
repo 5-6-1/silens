@@ -9,6 +9,15 @@ use crate::{
 };
 
 impl App {
+    /// A `file://` link was clicked: open it as a tab, or say why it cannot be.
+    pub(crate) fn follow_file_link(&mut self, path: &std::path::Path) {
+        if path.exists() {
+            self.open(path.to_path_buf());
+        } else {
+            self.hint = Some(format!("链接指向的文件不存在：{}", path.display()));
+        }
+    }
+
     pub(crate) fn open(&mut self, path: PathBuf) {
         // A folder becomes the sidebar root instead of a page-sized list tab.
         if path.is_dir() {
