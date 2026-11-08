@@ -101,6 +101,14 @@ pub(crate) fn next_char(doc: &Doc, offset: usize) -> usize {
 
 #[cfg(test)]
 mod tests {
+    /// A document over the sample's mapping, with its index finished: the scan runs on its own
+    /// thread, and a parity test that read half an index would be testing nothing.
+    fn mapped_doc(path: &std::path::Path) -> Doc {
+        let mapped = Mapped::open(path).expect("map");
+        mapped.wait();
+        Doc::from_mapped(mapped)
+    }
+
     use super::*;
     use crate::app::doc::Doc;
     use std::path::PathBuf;
@@ -108,7 +116,10 @@ mod tests {
     fn sample_path(name: &str, text: &str) -> PathBuf {
         let dir = std::env::temp_dir().join("just-open-doc-mapped");
         std::fs::create_dir_all(&dir).expect("temp dir");
-        let path = dir.join(name);
+        // Unique per call: the tests run in parallel and must not share a sample file.
+        static SAMPLES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let ticket = SAMPLES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let path = dir.join(format!("{name}-{ticket}"));
         std::fs::write(&path, text).expect("write sample");
         path
     }
@@ -120,7 +131,7 @@ mod tests {
         let text = "alpha 中文\nbeta ×2\n\ngamma\n";
         let path = sample_path("parity.txt", text);
         let rope = Doc::new(text.to_owned());
-        let mapped = Doc::from_mapped(Mapped::open(&path).expect("map"));
+        let mapped = mapped_doc(&path);
 
         assert_eq!(rope.line_count(), mapped.line_count());
         assert_eq!(rope.len(), mapped.len());
@@ -134,7 +145,7 @@ mod tests {
     fn columns_survive_chinese_text_in_a_mapped_document() {
         let text = "第一行\n第二行\n";
         let path = sample_path("chinese.txt", text);
-        let mapped = Doc::from_mapped(Mapped::open(&path).expect("map"));
+        let mapped = mapped_doc(&path);
         // "第" is three bytes; the second character starts at byte 3.
         assert_eq!(mapped.line_col(3), (0, 1));
         assert_eq!(mapped.index_of(1, 1), 13);
@@ -145,7 +156,7 @@ mod tests {
     fn a_selection_in_a_mapped_document_reads_across_rows() {
         let text = "one\ntwo\nthree\n";
         let path = sample_path("selection.txt", text);
-        let mut mapped = Doc::from_mapped(Mapped::open(&path).expect("map"));
+        let mut mapped = mapped_doc(&path);
         mapped.select_all();
         assert_eq!(mapped.selected_text().as_deref(), Some(text));
     }
@@ -153,7 +164,7 @@ mod tests {
     #[test]
     fn edits_are_refused_rather_than_reverted() {
         let path = sample_path("readonly.txt", "keep me\n");
-        let mut mapped = Doc::from_mapped(Mapped::open(&path).expect("map"));
+        let mut mapped = mapped_doc(&path);
         mapped.insert("lost");
         mapped.backspace();
         mapped.replace_range(0, 4, "gone");
@@ -164,7 +175,7 @@ mod tests {
     #[test]
     fn a_search_finds_every_match_in_the_mapping() {
         let path = sample_path("find.txt", "needle one\nNEEDLE two\n");
-        let mapped = Doc::from_mapped(Mapped::open(&path).expect("map"));
+        let mapped = mapped_doc(&path);
         assert_eq!(mapped.find("needle", false).len(), 2, "case-insensitive by default");
         assert_eq!(mapped.find("needle", true).len(), 1, "case-sensitive on request");
     }
@@ -172,7 +183,7 @@ mod tests {
     #[test]
     fn the_offset_of_the_last_row_is_the_start_of_its_text() {
         let path = sample_path("lastrow.txt", "aa\nbb\ncc\n");
-        let mapped = Doc::from_mapped(Mapped::open(&path).expect("map"));
+        let mapped = mapped_doc(&path);
         // The trailing newline opens an empty last row, as the rope does.
         assert_eq!(mapped.line_count(), 4);
         assert_eq!(mapped.offset_of_last_row(), 9);

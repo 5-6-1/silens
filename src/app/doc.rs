@@ -48,12 +48,21 @@ impl Doc {
         Self { body: Body::Mapped(mapped), caret: 0, anchor: None }
     }
 
+    /// How far a mapped document's index scan has got, as a percentage; `None` for a rope or
+    /// a finished scan. The status bar says so, because the line count is still growing.
+    pub(crate) fn mapped_progress(&self) -> Option<u8> {
+        match &self.body {
+            Body::Rope(_) => None,
+            Body::Mapped(mapped) => mapped.progress(),
+        }
+    }
+
     /// The whole buffer. A copy, so call it for saving, not for painting.
     pub(crate) fn text(&self) -> Cow<'_, str> {
         match &self.body {
             Body::Rope(editor) => Cow::Owned(editor.text()),
             Body::Mapped(mapped) => {
-                Cow::Owned(String::from_utf8_lossy(mapped.slice(0, mapped.len())).into_owned())
+                Cow::Owned(String::from_utf8_lossy(&mapped.slice(0, mapped.len())).into_owned())
             }
         }
     }
@@ -275,7 +284,7 @@ impl Doc {
         match &self.body {
             Body::Rope(editor) => editor.slice(from, to),
             Body::Mapped(mapped) => {
-                String::from_utf8_lossy(mapped.slice(from as u64, to as u64)).into_owned()
+                String::from_utf8_lossy(&mapped.slice(from as u64, to as u64)).into_owned()
             }
         }
     }

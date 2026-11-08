@@ -57,7 +57,16 @@ impl App {
                         format!("  ·  折行索引 {done}%")
                     })
                     .unwrap_or_default();
-                let left = format!("{line}:{column}  ·  {total_lines} 行{indexing}");
+                // A mapped file's index is still being built for the first second; saying so
+                // explains why the line count and the scroll bar keep growing.
+                let scanning = self
+                    .state
+                    .get(self.active)
+                    .and_then(|state| state.editor.as_ref())
+                    .and_then(|doc| doc.mapped_progress())
+                    .map(|percent| format!("  ·  索引 {percent}%"))
+                    .unwrap_or_default();
+                let left = format!("{line}:{column}  ·  {total_lines} 行{indexing}{scanning}");
                 // More than one tab is worth showing: it answers "how many".
                 let tabs = if self.tabs.len() > 1 {
                     format!("标签 {}  ·  ", self.tabs.len())
