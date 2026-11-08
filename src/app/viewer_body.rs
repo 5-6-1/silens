@@ -19,6 +19,8 @@ impl crate::App {
         let block_enter = self.find.open;
         // The configuration's typography, read before anything is borrowed mutably.
         let font = self.body_font();
+        // Asked before the document is borrowed: whether this tab paints a mapping.
+        let read_only = CONFIGURES[self.resolved_config()].read_only();
         let wrap_on = self.body_wrap();
         let Some(doc) = self.tabs.get_mut(index) else {
             return;
@@ -46,11 +48,17 @@ impl crate::App {
         // One backend: the model always reads the whole file through the rope.
         let big = true;
         let _ = (file_size, whole_loaded);
-        // One backend for every document: the whole file in a rope. The window/on-demand path
-        // that read-only tried was removed — it broke the scroll bar (a rebuilt model loses how
-        // long the file is) and saved nothing once the per-frame model build was fixed.
+        // One backend for an editable document: the whole file in a rope. Read-only is the
+        // exception — it paints the mapping, so a 500 MB file never enters this process.
+        if read_only
+            && state.editor.is_none()
+            && let Some(mapped) = state.mapped.take()
+        {
+            state.editor = Some(Doc::from_mapped(mapped));
+        }
         let doc_state = state.editor.get_or_insert_with(|| {
             if big
+                && !read_only
                 && let Some(path) = path.as_deref()
                 && let Ok(loaded) = Doc::load(path)
             {

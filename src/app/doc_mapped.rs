@@ -1,0 +1,131 @@
+//! Editing a mapped document is not possible, so the mapped side only needs the read helpers the
+//! rope already had: searching, and the parity tests that keep the two bodies telling the same
+//! story about the same file.
+
+use super::mapped::Mapped;
+
+/// Every match of `needle` inside `budget` bytes of the mapping.
+///
+/// The rope's `find_within` walks the same contract: byte ranges, an optional case-insensitive
+/// match, and a budget so one query cannot stall a frame. A mapping has no index of its own, so
+/// this scans the bytes directly — the operating system pages them in as it goes.
+pub(crate) fn find(
+    mapped: &Mapped, needle: &str, case: bool, budget: usize,
+) -> Vec<(usize, usize)> {
+    let haystack = mapped.slice(0, mapped.len());
+    let haystack = &haystack[..haystack.len().min(budget)];
+    let needle = if case { needle.to_owned() } else { needle.to_lowercase() };
+    if needle.is_empty() {
+        return Vec::new();
+    }
+    let mut matches = Vec::new();
+    let mut from = 0;
+    while let Some(offset) = find_from(haystack, &needle, case, from) {
+        matches.push((offset, offset + needle.len()));
+        from = offset + needle.len().max(1);
+    }
+    matches
+}
+
+/// The first match at or after `from`, mapping the match back onto the original bytes.
+fn find_from(haystack: &[u8], needle: &str, case: bool, from: usize) -> Option<usize> {
+    let needle_len = needle.len();
+    if needle_len == 0 || haystack.len() < needle_len {
+        return None;
+    }
+    let mut at = from;
+    while at + needle_len <= haystack.len() {
+        let candidate = &haystack[at..at + needle_len];
+        let same = if case {
+            candidate == needle.as_bytes()
+        } else {
+            candidate.eq_ignore_ascii_case(needle.as_bytes())
+        };
+        if same {
+            return Some(at);
+        }
+        at += 1;
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::doc::Doc;
+    use std::path::PathBuf;
+
+    fn sample_path(name: &str, text: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join("just-open-doc-mapped");
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let path = dir.join(name);
+        std::fs::write(&path, text).expect("write sample");
+        path
+    }
+
+    /// The contract the whole change rests on: a mapped document and a rope built from the same
+    /// bytes must answer identically, or the viewer shows a different file depending on size.
+    #[test]
+    fn a_mapped_document_and_a_rope_agree_line_by_line() {
+        let text = "alpha 中文\nbeta ×2\n\ngamma\n";
+        let path = sample_path("parity.txt", text);
+        let rope = Doc::new(text.to_owned());
+        let mapped = Doc::from_mapped(Mapped::open(&path).expect("map"));
+
+        assert_eq!(rope.line_count(), mapped.line_count());
+        assert_eq!(rope.len(), mapped.len());
+        for row in 0..rope.line_count() {
+            assert_eq!(rope.line_text(row), mapped.line_text(row), "row {row}");
+            assert_eq!(rope.line_prefix(row, 40), mapped.line_prefix(row, 40), "row {row}");
+        }
+    }
+
+    #[test]
+    fn columns_survive_chinese_text_in_a_mapped_document() {
+        let text = "第一行\n第二行\n";
+        let path = sample_path("chinese.txt", text);
+        let mapped = Doc::from_mapped(Mapped::open(&path).expect("map"));
+        // "第" is three bytes; the second character starts at byte 3.
+        assert_eq!(mapped.line_col(3), (0, 1));
+        assert_eq!(mapped.index_of(1, 1), 13);
+        assert_eq!(mapped.line_col(13), (1, 1));
+    }
+
+    #[test]
+    fn a_selection_in_a_mapped_document_reads_across_rows() {
+        let text = "one\ntwo\nthree\n";
+        let path = sample_path("selection.txt", text);
+        let mut mapped = Doc::from_mapped(Mapped::open(&path).expect("map"));
+        mapped.select_all();
+        assert_eq!(mapped.selected_text().as_deref(), Some(text));
+    }
+
+    #[test]
+    fn edits_are_refused_rather_than_reverted() {
+        let path = sample_path("readonly.txt", "keep me\n");
+        let mut mapped = Doc::from_mapped(Mapped::open(&path).expect("map"));
+        mapped.insert("lost");
+        mapped.backspace();
+        mapped.replace_range(0, 4, "gone");
+        assert!(!mapped.undo());
+        assert_eq!(mapped.slice(0, mapped.len()), "keep me\n");
+    }
+
+    #[test]
+    fn a_search_finds_every_match_in_the_mapping() {
+        let path = sample_path("find.txt", "needle one\nNEEDLE two\n");
+        let mapped = Doc::from_mapped(Mapped::open(&path).expect("map"));
+        assert_eq!(mapped.find("needle", false).len(), 2, "case-insensitive by default");
+        assert_eq!(mapped.find("needle", true).len(), 1, "case-sensitive on request");
+    }
+
+    #[test]
+    fn the_offset_of_the_last_row_is_the_start_of_its_text() {
+        let path = sample_path("lastrow.txt", "aa\nbb\ncc\n");
+        let mapped = Doc::from_mapped(Mapped::open(&path).expect("map"));
+        // The trailing newline opens an empty last row, as the rope does.
+        assert_eq!(mapped.line_count(), 4);
+        assert_eq!(mapped.offset_of_last_row(), 9);
+        assert_eq!(mapped.line_text(2), "cc");
+    }
+}

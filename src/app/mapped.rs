@@ -59,6 +59,8 @@ impl Mapped {
         let end =
             (self.starts.get(row + 1).copied().unwrap_or(self.len()) as usize).min(self.map.len());
         let bytes = self.map.get(start..end).unwrap_or(&[]);
+        // The rope's `line_text` excludes the terminator, so the mapping must too — otherwise the
+        // same file would paint a newline glyph or not depending on its size.
         let bytes = bytes.strip_suffix(b"\n").unwrap_or(bytes);
         let bytes = bytes.strip_suffix(b"\r").unwrap_or(bytes);
         // A file that is not valid UTF-8 is shown as replacement characters rather than refused;
@@ -86,7 +88,10 @@ impl Mapped {
             Ok(text) => text,
             Err(error) => std::str::from_utf8(&bytes[..error.valid_up_to()]).unwrap_or(""),
         };
-        text.chars().take(max_chars).collect()
+        let prefix: String = text.chars().take(max_chars).collect();
+        // The terminator is not part of the row text, as in `line()` and in the rope.
+        let prefix = prefix.strip_suffix('\n').unwrap_or(&prefix);
+        prefix.strip_suffix('\r').unwrap_or(prefix).to_owned()
     }
 
     /// The row a byte offset falls on.
@@ -105,16 +110,18 @@ impl Mapped {
 /// Byte offsets of the first byte of every line.
 ///
 /// No sentinel: the end of a line is the next start, or the end of the file. A trailing newline
-/// therefore does not add a line — which is what an editor shows, and what the tests pin.
+/// does open one empty last line, matching the rope an editable document is built on.
 fn line_starts(bytes: &[u8]) -> Vec<u64> {
     // A line per 40 bytes is a good guess for text; over-reserving is cheaper than growing.
     let mut starts = Vec::with_capacity((bytes.len() / 40).max(1));
     starts.push(0u64);
     for (index, byte) in bytes.iter().enumerate() {
-        if *byte == b'\n' && index + 1 < bytes.len() {
+        if *byte == b'\n' {
             starts.push(index as u64 + 1);
         }
     }
+    // The rope (the editing body) shows an empty line after a final newline; the mapping has
+    // to agree, or the same file would report a different length depending on its size.
     starts
 }
 
@@ -133,7 +140,9 @@ mod tests {
     #[test]
     fn every_line_is_addressable_without_loading_the_rest() {
         let map = mapped("one\ntwo\nthree\n");
-        assert_eq!(map.line_count(), 3, "a trailing newline does not start a fourth line");
+        // A trailing newline opens one empty line, exactly as the rope does.
+        assert_eq!(map.line_count(), 4);
+        assert_eq!(map.line(3), "");
         assert_eq!(map.line(0), "one");
         assert_eq!(map.line(1), "two");
         assert_eq!(map.line(2), "three");
