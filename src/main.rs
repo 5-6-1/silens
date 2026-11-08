@@ -12,9 +12,7 @@ use just_open::types::document::{Data, Document, Source, Ty};
 use just_open::types::kind::Kind;
 use std::path::PathBuf;
 
-/// First window size, overridable with JUST_OPEN_WINDOW for testing/tuning.
-/// Bytes loaded per window. One layout of this much text costs ~50 ms, which
-/// keeps typing responsive; larger buffers are loaded window by window.
+/// First window size, overridable with JUST_OPEN_WINDOW; one layout of this costs ~50 ms.
 const WINDOW_BYTES: usize = 64 * 1024;
 
 /// How long the pointer must rest on a tab before the full path appears.
@@ -24,11 +22,8 @@ const TOOLTIP_DELAY: f32 = 0.6;
 const FIND_H: f32 = 40.0;
 /// Bytes added each time the reader scrolls past the end of a huge file.
 const CHUNK_BYTES: usize = 4 * 1024 * 1024;
-/// Above this, editing is disabled (a full-buffer text edit is not viable).
-/// Editing is allowed at any size; above this the editor is slow enough that the
-/// status bar says so (windowed editing is the real fix).
+/// Above this the editor is slow enough that the status bar says so; editing still works.
 const MAX_EDIT_BYTES: usize = 8 * 1024 * 1024;
-/// Above this the editor stops syntax-highlighting so typing stays responsive.
 /// Hard cap on how much of one file is kept in memory.
 const MAX_LOADED_BYTES: u64 = 128 * 1024 * 1024;
 /// Above this a file opens read-only. Measured: loading a file whole costs 49 ms at 32 MB,
@@ -88,6 +83,8 @@ struct TabState {
     cursor: usize,
     dirty: bool,
     caret: (usize, usize),
+    /// A running wrap-index measurement, if any.
+    pub(crate) wrap_tail: Option<std::sync::mpsc::Receiver<(usize, Vec<usize>)>>,
     /// The mapped file behind a read-only tab: the whole file's index, no rope.
     pub(crate) mapped: Option<crate::app::mapped::Mapped>,
     /// No file behind this tab yet ("未命名"); saving asks for a path.

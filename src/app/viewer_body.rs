@@ -68,6 +68,39 @@ impl crate::App {
             }
             Doc::new(text.text.clone())
         });
+        // The wrap index of a mapping is measured on its own thread: a 500 MB file needs four
+        // million rows measured, and stepping 256 rows per frame took seconds of frames.
+        if wrap_on
+            && let Some(map) = state.wrap_cache.as_mut()
+            && !map.is_complete()
+        {
+            if state.wrap_tail.is_none()
+                && let Some(mapped) = doc_state.mapped_arc()
+            {
+                let (done, waiting) = std::sync::mpsc::channel();
+                super::wrap_map::measure_mapping(
+                    mapped,
+                    map.usable(),
+                    map.metrics(),
+                    map.rows(),
+                    map.measured(),
+                    done,
+                );
+                state.wrap_tail = Some(waiting);
+            }
+            let mut batches = Vec::new();
+            if let Some(waiting) = state.wrap_tail.as_ref() {
+                while let Ok(batch) = waiting.try_recv() {
+                    batches.push(batch);
+                }
+            }
+            for (from, counts) in batches {
+                map.push_counts(from, &counts);
+            }
+            if map.is_complete() {
+                state.wrap_tail = None;
+            }
+        }
         state.edit_pending = false;
         // A different appearance means different colours baked into every galley.
         if state.cached_dark != crate::theme::snapshot_is_dark() {
@@ -90,6 +123,8 @@ impl crate::App {
             // file becomes wrap-ready after a few seconds of frames.
             wrap_enabled: wrap_on,
             wrap_cache: &mut state.wrap_cache,
+            // A worker fills the index for a mapping; the frame then never blocks on it.
+            wrap_measured_elsewhere: state.wrap_tail.is_some(),
             followed: &mut state.followed_caret,
         };
         let outcome = view(ui, doc_state, index, settings);

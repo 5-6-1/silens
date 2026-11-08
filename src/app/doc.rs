@@ -1,13 +1,8 @@
 //! The editing model: caret, selection, typing, and undo.
 //!
-//! A document has one of two bodies: the editable one is Zed's [`text::Buffer`] (a rope with
-//! anchors, transactions and undo), the read-only one is a [`Mapped`] file, which the viewer
-//! renders straight from the mapping — that is what opens a 500 MB file without a rope.
-//!
-//! Both speak **byte** offsets, and so does this file: mixing characters and bytes is what produced
-//! a caret that ran off the end of Chinese text. A *column*, however, is counted in characters,
-//! because that is what the painter needs, so the only conversion in the app lives in
-//! [`Doc::line_col`] and [`Doc::index_of`].
+//! A document has one of two bodies: Zed's [`text::Buffer`] (a rope, editable) or a [`Mapped`]
+//! file (read-only, drawn straight from the mapping). Both speak **byte** offsets; a *column* is
+//! counted in characters, and the only conversion lives in [`Doc::line_col`] and [`Doc::index_of`].
 
 use std::borrow::Cow;
 use std::path::Path;
@@ -15,19 +10,18 @@ use std::path::Path;
 use super::editor_model::Editor;
 use super::mapped::Mapped;
 
-/// Where a document's text comes from.
+/// Where a document's text comes from: a rope to edit, a mapping to read.
 enum Body {
-    /// A rope: editable, with undo. Boxed: the editor dwarfs a mapping, and every `Doc`
-    /// would otherwise be as big as the larger variant.
+    /// Editable, with undo; boxed because the editor dwarfs a mapping.
     Rope(Box<Editor>),
-    /// A mapped file: read-only, paged in by the operating system.
-    Mapped(Mapped),
+    /// Read-only, paged in by the operating system; shared with background workers.
+    Mapped(std::sync::Arc<Mapped>),
 }
 
 /// A document with a caret, a selection, and an undo history.
 pub(crate) struct Doc {
     body: Body,
-    /// Caret and anchor for a mapped body. The rope keeps its own, with undo.
+    /// Caret and anchor for a mapped body; the rope keeps its own, with undo.
     caret: usize,
     anchor: Option<usize>,
 }
@@ -45,16 +39,22 @@ impl Doc {
 
     /// A document that is a mapping of `mapped`: read-only and never loaded whole.
     pub(crate) fn from_mapped(mapped: Mapped) -> Self {
-        Self { body: Body::Mapped(mapped), caret: 0, anchor: None }
+        Self { body: Body::Mapped(std::sync::Arc::new(mapped)), caret: 0, anchor: None }
     }
 
-    /// Whether the body is a mapping: read-only, never loaded whole.
+    /// The mapping, for a worker that measures without the model.
+    pub(crate) fn mapped_arc(&self) -> Option<std::sync::Arc<Mapped>> {
+        match &self.body {
+            Body::Rope(_) => None,
+            Body::Mapped(mapped) => Some(mapped.clone()),
+        }
+    }
+
     pub(crate) fn is_mapped(&self) -> bool {
         matches!(self.body, Body::Mapped(_))
     }
 
-    /// How far a mapped document's index scan has got, as a percentage; `None` for a rope or
-    /// a finished scan. The status bar says so, because the line count is still growing.
+    /// How far the index scan got; `None` for a rope or a finished scan.
     pub(crate) fn mapped_progress(&self) -> Option<u8> {
         match &self.body {
             Body::Rope(_) => None,
@@ -62,7 +62,7 @@ impl Doc {
         }
     }
 
-    /// The whole buffer. A copy, so call it for saving, not for painting.
+    /// The whole buffer. A copy: for saving, never for painting.
     pub(crate) fn text(&self) -> Cow<'_, str> {
         match &self.body {
             Body::Rope(editor) => Cow::Owned(editor.text()),
@@ -72,7 +72,6 @@ impl Doc {
         }
     }
 
-    /// Bytes in the document.
     pub(crate) fn len(&self) -> usize {
         match &self.body {
             Body::Rope(editor) => editor.len(),
@@ -80,7 +79,6 @@ impl Doc {
         }
     }
 
-    /// Caret position, in bytes.
     pub(crate) fn caret(&self) -> usize {
         match &self.body {
             Body::Rope(editor) => editor.caret(),
@@ -88,7 +86,6 @@ impl Doc {
         }
     }
 
-    /// The selection, in bytes.
     pub(crate) fn selection(&self) -> Option<(usize, usize)> {
         match &self.body {
             Body::Rope(editor) => editor.selection(),

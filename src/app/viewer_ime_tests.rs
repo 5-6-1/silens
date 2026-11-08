@@ -37,6 +37,7 @@ fn frame(doc: &mut Doc, rows: &mut RowCache, events: Vec<Event>, editable: bool)
             followed: &mut followed,
             wrap_enabled: false,
             wrap_cache: &mut wrap_cache,
+            wrap_measured_elsewhere: false,
         };
         viewer::view(ui, doc, 0, settings);
     });

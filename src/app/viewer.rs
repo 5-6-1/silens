@@ -56,8 +56,11 @@ pub(crate) fn view(
             *settings.wrap_cache =
                 Some(super::wrap_map::WrapMap::new(usable, metrics, doc.line_count()));
         }
+        // A mapping is measured by a worker at full speed; stepping here as well would interleave
+        // two writers into one index.
         if let Some(map) = settings.wrap_cache.as_mut()
             && !map.is_complete()
+            && !settings.wrap_measured_elsewhere
             && map.extend_within(doc, super::wrap_map::INDEX_BUDGET)
         {
             ui.ctx().request_repaint();

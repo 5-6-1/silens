@@ -33,6 +33,7 @@ fn painted_wrapped(editable: bool) -> Vec<(i32, i32, String)> {
             followed: &mut followed,
             wrap_enabled: true,
             wrap_cache: &mut wrap_cache,
+            wrap_measured_elsewhere: false,
         };
         viewer::view(ui, &mut doc, 0, settings);
     });
@@ -93,6 +94,7 @@ fn revealing_the_caret_uses_its_visual_line() {
             followed: &mut followed,
             wrap_enabled: true,
             wrap_cache: &mut wrap_cache,
+            wrap_measured_elsewhere: false,
         };
         viewer::view(ui, &mut doc, 0, settings);
         offset = settings.offset;
@@ -125,6 +127,7 @@ fn shaped_columns(x_offset: f32) -> usize {
             followed: &mut followed,
             wrap_enabled: false,
             wrap_cache: &mut wrap_cache,
+            wrap_measured_elsewhere: false,
         };
         viewer::view(ui, &mut doc, 0, settings);
     });
@@ -173,6 +176,7 @@ fn a_wrapped_row_paints_all_of_itself() {
             followed: &mut followed,
             wrap_enabled: true,
             wrap_cache: &mut wrap_cache,
+            wrap_measured_elsewhere: false,
         };
         viewer::view(ui, &mut doc, 0, settings);
     });
@@ -244,6 +248,7 @@ fn painted_plain() -> Vec<(i32, i32, String)> {
             followed: &mut followed,
             wrap_enabled: false,
             wrap_cache: &mut wrap_cache,
+            wrap_measured_elsewhere: false,
         };
         viewer::view(ui, &mut doc, 0, settings);
     });

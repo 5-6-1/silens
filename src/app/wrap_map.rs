@@ -82,6 +82,27 @@ impl WrapMap {
         self.starts.last().copied().unwrap_or(0)
     }
 
+    /// Append visual-line counts measured on another thread.
+    ///
+    /// Same arithmetic as [`WrapMap::extend`], just computed elsewhere: a mapping can be walked
+    /// by a worker without the model, which is what lets a 500 MB file become wrap-ready without
+    /// stepping 256 rows per frame.
+    pub(crate) fn push_counts(&mut self, from: usize, counts: &[usize]) {
+        // A batch measured from a different row than the map reached is stale: the text
+        // changed under the worker. Dropping it is cheaper than reconciling.
+        if from != self.measured() {
+            return;
+        }
+        let mut total = self.total();
+        for count in counts {
+            if self.measured() >= self.rows {
+                return;
+            }
+            total += *count;
+            self.starts.push(total);
+        }
+    }
+
     /// Measure the next `budget` rows. Returns whether anything was measured.
     pub(crate) fn extend(&mut self, doc: &Doc, budget: usize) -> bool {
         let from = self.measured();
@@ -164,6 +185,39 @@ impl WrapMap {
     }
 }
 
+/// How many rows one message carries.
+const BATCH: usize = 8192;
+
+/// Measure every row of a mapping on its own thread, sending counts in batches.
+///
+/// The mapping is shared, not copied: `Mapped` holds an `Arc<Mmap>`, so the worker reads the same
+/// pages the painter does. Results are identical to `extend` — the same `visual_lines` call over
+/// the same prefix — only the clock they share with the frame is gone.
+pub(crate) fn measure_mapping(
+    mapped: std::sync::Arc<crate::app::mapped::Mapped>, usable: f32, metrics: wrap::Metrics,
+    rows: usize, from: usize, done: std::sync::mpsc::Sender<(usize, Vec<usize>)>,
+) {
+    std::thread::spawn(move || {
+        let mut counts = Vec::with_capacity(BATCH);
+        for row in from..rows {
+            let text = mapped.line_prefix(row, LINE_CAP);
+            counts.push(wrap::visual_lines(&text, usable, metrics));
+            if counts.len() == BATCH {
+                let batch = std::mem::take(&mut counts);
+                let start = row + 1 - batch.len();
+                if done.send((start, batch)).is_err() {
+                    return;
+                }
+                counts = Vec::with_capacity(BATCH);
+            }
+        }
+        if !counts.is_empty() {
+            let start = rows - counts.len();
+            let _ = done.send((start, counts));
+        }
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -218,6 +272,39 @@ mod tests {
         assert!(map.matches(WIDTH, wrap::Metrics::estimate(SIZE)));
         assert!(!map.matches(100.0, wrap::Metrics::estimate(SIZE)), "a new width");
         assert!(!map.matches(WIDTH, wrap::Metrics::estimate(14.0)), "a new font size");
+    }
+
+    #[test]
+    fn a_worker_measured_index_matches_the_one_the_frame_measures() {
+        // The promise of moving the measurement off the frame: same numbers, different clock.
+        let dir = std::env::temp_dir().join("just-open-wrap-worker");
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let path = dir.join("rows.txt");
+        let line = "this row is long enough to wrap at a narrow width, twice over maybe\n";
+        std::fs::write(&path, line.repeat(3_000)).expect("sample");
+
+        let mapped = crate::app::mapped::Mapped::open(&path).expect("map");
+        while mapped.progress().is_some() {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let doc = Doc::from_mapped(mapped);
+        // The document owns the mapping; the worker reads the same pages through this handle.
+        let handle = doc.mapped_arc().expect("a mapped body");
+
+        // The frame's own path, used as the reference.
+        let mut expected = WrapMap::new(WIDTH, wrap::Metrics::estimate(SIZE), doc.line_count());
+        while expected.extend(&doc, 256) {}
+
+        // The worker's path.
+        let mut actual = WrapMap::new(WIDTH, wrap::Metrics::estimate(SIZE), doc.line_count());
+        let (done, waiting) = std::sync::mpsc::channel();
+        measure_mapping(handle, WIDTH, wrap::Metrics::estimate(SIZE), doc.line_count(), 0, done);
+        while let Ok((from, counts)) = waiting.recv() {
+            actual.push_counts(from, &counts);
+        }
+
+        assert_eq!(actual.measured(), expected.measured());
+        assert_eq!(actual.total(), expected.total(), "same visual line count");
     }
 
     #[test]
