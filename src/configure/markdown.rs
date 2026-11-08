@@ -218,38 +218,56 @@ impl MarkdownRender {
     ) {
         ui.vertical(|ui| {
             ui.set_width(width);
-            ui.add_space(2.0);
-            ui.label(egui::RichText::new("大纲").size(11.5).color(palette.text3));
-            ui.add_space(2.0);
+            // Quick Look's Contents: a heading with weight, a rule under it, then a list whose
+            // rows are far enough apart to read at a glance.
+            let body = egui::TextStyle::Body.resolve(ui.style()).size;
+            ui.add_space(6.0);
+            ui.label(egui::RichText::new("Contents").size(body + 3.0).strong().color(palette.text));
+            ui.add_space(6.0);
+            let (rule, _) = ui.allocate_exact_size(egui::vec2(width, 1.0), egui::Sense::hover());
+            ui.painter().rect_filled(rule, 0.0, palette.border);
+            ui.add_space(8.0);
+
             egui::ScrollArea::vertical()
                 .id_salt("markdown-outline")
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
                     for heading in outline {
-                        // Indent by level, and shrink deeper levels: the same shape a
-                        // document shows in a preview's contents list.
-                        let indent = 8.0 * heading.level.saturating_sub(1) as f32;
-                        let size = (12.0 - 0.6 * heading.level.saturating_sub(1) as f32).max(10.5);
-                        // The chapter the reader is in: heavier and tinted, the way a
-                        // preview's contents list marks it.
+                        let depth = heading.level.saturating_sub(1) as f32;
+                        // Quick Look steps in per level and keeps one size; only weight and
+                        // colour change, so the list reads as one column of text.
+                        let indent = 8.0 + depth * 14.0;
+                        let panel_left = ui.min_rect().left();
                         let here = current == Some(heading.id.as_str());
-                        let mut text = egui::RichText::new(&heading.text).size(size);
+                        let mut text = egui::RichText::new(&heading.text).size(body);
                         text = if here {
                             text.strong().color(palette.accent)
-                        } else if heading.level <= 2 {
-                            text.color(palette.text)
                         } else {
-                            text.color(palette.text2)
+                            text.color(palette.text)
                         };
-                        let response = ui.horizontal(|ui| {
+                        let row = ui.horizontal_top(|ui| {
                             ui.add_space(indent);
-                            // The column is narrow, so a long heading is truncated; the
-                            // full text stays reachable on hover.
-                            ui.add(egui::Label::new(text).truncate()).on_hover_text(&heading.text)
+                            // Wrap instead of truncating: a contents entry is a sentence, and
+                            // the current one gets a bar on the left, like the reference.
+                            let _bar = ui.allocate_space(egui::vec2(3.0, 1.0));
+                            let response = ui.add(egui::Label::new(text).wrap().selectable(false));
+                            if here {
+                                ui.painter().rect_filled(
+                                    egui::Rect::from_min_size(
+                                        egui::pos2(panel_left, response.rect.top()),
+                                        egui::vec2(3.0, response.rect.height()),
+                                    ),
+                                    0.0,
+                                    palette.accent,
+                                );
+                            }
+                            response
                         });
-                        if response.inner.clicked() {
+                        if row.inner.clicked() {
                             self.pending_jump = Some(heading.id.clone());
                         }
+                        // Generous pitch: the reference leaves a clear gap between entries.
+                        ui.add_space(14.0);
                     }
                 });
         });
