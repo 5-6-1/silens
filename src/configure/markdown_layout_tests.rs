@@ -324,9 +324,8 @@ fn a_heading_sits_one_and_a_half_ems_below_the_top() {
 }
 #[test]
 fn search_moves_the_active_match_through_the_document() {
-    // The bug this guards: `update_search_matches(id, content)` searches the cache's
-    // `search_query` inside `content`. The renderer used to pass the *query* as the content,
-    // which searched the query for itself — one match, no navigation.
+    // `update_search_matches(id, content)` searches `search_query` inside `content`; passing the
+    // query as the content searched the query for itself — one match, no navigation.
     let context = egui::Context::default();
     let mut cache = CommonMarkCache::default();
     let page = egui::Id::unique("search-diag");
