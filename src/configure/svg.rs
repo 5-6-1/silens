@@ -16,13 +16,19 @@ use just_open::types::document::{Document, Source};
 
 pub struct SvgRender;
 
+/// The width the rasteriser is asked for: the viewport at the requested zoom, with a floor so
+/// a collapsed panel does not rasterise a zero-width image.
+pub(crate) fn target_width(view_width: f32, zoom: f32) -> f32 {
+    (view_width * zoom).max(32.0)
+}
+
 impl Render for SvgRender {
     fn draw(&mut self, ui: &mut Ui, view: &mut View<'_>) {
         let offset = view.scroll_offset;
         let pending = view.scroll_pending;
         let zoom = (view.params.get("zoom").copied().unwrap_or(100.0) / 100.0).clamp(0.25, 4.0);
         let pixels_per_point = ui.ctx().pixels_per_point();
-        let target_width = (view.width * zoom).max(32.0);
+        let target_width = target_width(view.width, zoom);
         let source = match view.doc.source() {
             Source::Direct(path) => Some(path.clone()),
             _ => None,
@@ -170,6 +176,14 @@ impl RenderConfigure for SvgConfigure {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_raster_width_follows_the_view_and_the_zoom() {
+        assert!((target_width(800.0, 1.0) - 800.0).abs() < 1e-4);
+        assert!((target_width(800.0, 2.0) - 1600.0).abs() < 1e-4);
+        // A collapsed panel still asks for something a rasteriser can produce.
+        assert!((target_width(4.0, 0.25) - 32.0).abs() < 1e-4, "floor of 32 points");
+    }
 
     fn path() -> std::path::PathBuf {
         std::path::PathBuf::from("D:/art/logo.svg")

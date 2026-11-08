@@ -21,6 +21,14 @@ pub struct CsvRender {
     parsed: Option<(u64, Vec<Vec<String>>)>,
 }
 
+/// Height of the header row: a fixed number, so the first data row sits where it always did.
+pub(crate) const HEADER_HEIGHT: f32 = 24.0;
+
+/// Minimum width of a column. The first column is a label and gets more room than the rest.
+pub(crate) fn column_min_width(index: usize) -> f32 {
+    if index == 0 { 72.0 } else { 64.0 }
+}
+
 impl Render for CsvRender {
     fn draw(&mut self, ui: &mut Ui, view: &mut View<'_>) {
         let offset = view.scroll_offset;
@@ -89,13 +97,13 @@ impl Render for CsvRender {
                 .striped(true)
                 .resizable(true)
                 .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
-                .column(egui_extras::Column::auto().at_least(72.0));
+                .column(egui_extras::Column::auto().at_least(column_min_width(0)));
             for _ in 1..columns.max(1) {
-                table = table.column(egui_extras::Column::auto().at_least(64.0));
+                table = table.column(egui_extras::Column::auto().at_least(column_min_width(1)));
             }
 
             table
-                .header(24.0, |mut header| {
+                .header(HEADER_HEIGHT, |mut header| {
                     for column in 0..columns {
                         header.col(|ui| {
                             let cell = rows
@@ -251,6 +259,13 @@ impl RenderConfigure for CsvConfigure {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_first_column_is_wider_and_the_header_keeps_its_height() {
+        assert!(column_min_width(0) > column_min_width(1), "a label column needs more room");
+        assert!((column_min_width(1) - column_min_width(9)).abs() < 1e-6);
+        assert!((HEADER_HEIGHT - 24.0).abs() < 1e-6);
+    }
 
     #[test]
     fn the_fingerprint_moves_when_the_text_does() {

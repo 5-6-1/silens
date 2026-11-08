@@ -77,6 +77,12 @@ fn parse(input: &str) -> Result<serde_json::Value, String> {
 // ---------------------------------------------------------------------------
 // Drawing
 
+/// A container starts expanded when it is near the top and small enough to be read: an
+/// automatic expansion of a huge array is what makes a JSON viewer freeze.
+pub(crate) fn opens_by_default(depth: usize, children: usize) -> bool {
+    depth < 2 && children <= MAX_CHILDREN
+}
+
 fn draw_value(
     ui: &mut Ui, palette: &crate::theme::Palette, name: Option<&str>, value: &serde_json::Value,
     path: &str, depth: usize, scale: f32,
@@ -87,7 +93,7 @@ fn draw_value(
             let summary = format!("{{{} 项}}", map.len());
             egui::CollapsingHeader::new(header_job(name, &summary, &font, palette))
                 .id_salt(path)
-                .default_open(depth < 2 && map.len() <= MAX_CHILDREN)
+                .default_open(opens_by_default(depth, map.len()))
                 .show_background(false)
                 .show(ui, |ui| {
                     for (key, child) in map.iter().take(MAX_CHILDREN) {
@@ -110,7 +116,7 @@ fn draw_value(
             let summary = format!("[{} 项]", items.len());
             egui::CollapsingHeader::new(header_job(name, &summary, &font, palette))
                 .id_salt(path)
-                .default_open(depth < 2 && items.len() <= MAX_CHILDREN)
+                .default_open(opens_by_default(depth, items.len()))
                 .show_background(false)
                 .show(ui, |ui| {
                     for (index, child) in items.iter().take(MAX_CHILDREN).enumerate() {
@@ -244,6 +250,14 @@ impl RenderConfigure for JsonConfigure {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_small_top_level_containers_start_expanded() {
+        assert!(opens_by_default(0, 3));
+        assert!(opens_by_default(1, MAX_CHILDREN));
+        assert!(!opens_by_default(2, 3), "third level stays collapsed");
+        assert!(!opens_by_default(0, MAX_CHILDREN + 1), "a huge array stays collapsed");
+    }
 
     #[test]
     fn a_parse_error_names_the_line_and_the_column() {

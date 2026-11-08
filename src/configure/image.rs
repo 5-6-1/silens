@@ -32,7 +32,7 @@ impl Render for ImageRender {
             );
             return;
         };
-        let zoom = view.params.get("zoom").copied().unwrap_or(100.0).max(10.0) / 100.0;
+        let zoom = zoom_scale(view.params.get("zoom").copied().unwrap_or(100.0));
 
         // A zoom row, because a picture you cannot enlarge is a thumbnail: no shortcut to
         // guess, and the wheel means scrolling everywhere else in the app.
@@ -97,6 +97,21 @@ impl Identity for ImageConfigure {
     }
 }
 
+/// Zoom percent to a scale factor. The parameter's range is the clamp, so a mapping file
+/// cannot ask for a picture ten thousand times its size.
+pub(crate) fn zoom_scale(percent: f32) -> f32 {
+    (percent / 100.0).clamp(0.1, 4.0)
+}
+
+/// One step of the zoom buttons: a quarter in either direction, inside the same range.
+pub(crate) fn zoom_step(current: f32, action: Action) -> f32 {
+    match action {
+        Action::Zoom(Zoom::In) => (current * 1.25).min(400.0),
+        Action::Zoom(Zoom::Out) => (current / 1.25).max(10.0),
+        Action::Zoom(Zoom::Reset) => 100.0,
+    }
+}
+
 impl RenderConfigure for ImageConfigure {
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
         Some(Box::new(ImageRender))
@@ -109,11 +124,7 @@ impl RenderConfigure for ImageConfigure {
     fn act(&self, action: Action, values: &super::ParameterValues) -> Option<ParamChange> {
         // The default maps zoom onto `size`; a picture has no text size.
         let current = values.get("zoom").copied().unwrap_or(100.0);
-        let value = match action {
-            Action::Zoom(Zoom::In) => (current * 1.25).min(400.0),
-            Action::Zoom(Zoom::Out) => (current / 1.25).max(10.0),
-            Action::Zoom(Zoom::Reset) => 100.0,
-        };
+        let value = zoom_step(current, action);
         (value != current).then_some(ParamChange { key: "zoom", value })
     }
 }
@@ -121,6 +132,23 @@ impl RenderConfigure for ImageConfigure {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn zoom_is_a_scale_inside_the_parameters_own_range() {
+        assert!((zoom_scale(100.0) - 1.0).abs() < 1e-6);
+        assert!((zoom_scale(25.0) - 0.25).abs() < 1e-6);
+        assert!((zoom_scale(1_000.0) - 4.0).abs() < 1e-6, "clamped at 400%");
+        assert!((zoom_scale(0.0) - 0.1).abs() < 1e-6, "clamped at 10%");
+    }
+
+    #[test]
+    fn a_zoom_button_steps_by_a_quarter_and_stops_at_the_ends() {
+        assert!((zoom_step(100.0, Action::Zoom(Zoom::In)) - 125.0).abs() < 1e-4);
+        assert!((zoom_step(100.0, Action::Zoom(Zoom::Out)) - 80.0).abs() < 1e-4);
+        assert!((zoom_step(400.0, Action::Zoom(Zoom::In)) - 400.0).abs() < 1e-4);
+        assert!((zoom_step(10.0, Action::Zoom(Zoom::Out)) - 10.0).abs() < 1e-4);
+        assert!((zoom_step(37.0, Action::Zoom(Zoom::Reset)) - 100.0).abs() < 1e-4);
+    }
 
     #[test]
     fn the_common_raster_formats_are_claimed() {
