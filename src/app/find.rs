@@ -135,7 +135,16 @@ impl App {
             // Typing searches the first few MB; Enter searches everything. Scanning
             // 80 MB on every keystroke would freeze the bar.
             const BUDGET: usize = 4 * 1024 * 1024;
-            let budget = if self.find.deep { usize::MAX } else { BUDGET };
+            // A mapped file has no rope to scan lazily: `usize::MAX` would walk 500 MB on the UI
+            // thread and freeze the window, so a deep search stays bounded here.
+            const MAPPED_BUDGET: usize = 32 * 1024 * 1024;
+            let budget = if doc.is_mapped() {
+                MAPPED_BUDGET
+            } else if self.find.deep {
+                usize::MAX
+            } else {
+                BUDGET
+            };
             return doc.find_within(&self.find.query, self.find.case, budget);
         }
         let Data::Text(text) = doc.data() else {

@@ -48,6 +48,11 @@ impl Doc {
         Self { body: Body::Mapped(mapped), caret: 0, anchor: None }
     }
 
+    /// Whether the body is a mapping (read-only, never loaded whole).
+    pub(crate) fn is_mapped(&self) -> bool {
+        matches!(self.body, Body::Mapped(_))
+    }
+
     /// How far a mapped document's index scan has got, as a percentage; `None` for a rope or
     /// a finished scan. The status bar says so, because the line count is still growing.
     pub(crate) fn mapped_progress(&self) -> Option<u8> {
