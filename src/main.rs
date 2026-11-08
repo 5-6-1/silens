@@ -188,6 +188,8 @@ pub(crate) struct App {
     /// Close that is waiting for the unsaved-changes answer.
     pub(crate) pending: Option<Pending>,
     /// Transient message shown instead of the status text for a few seconds.
+    /// Whether the first-frame timing line has been printed.
+    pub(crate) timed_first_frame: bool,
     pub(crate) hint: Option<String>,
     pub(crate) show_shortcuts: bool,
     pub(crate) show_about: bool,
@@ -255,6 +257,7 @@ impl App {
             rename_focused: false,
             pending: None,
             hint: None,
+            timed_first_frame: false,
             show_shortcuts: false,
             show_about: false,
             cache: configure::Cache::default(),
@@ -272,7 +275,25 @@ impl App {}
 
 impl App {}
 
+/// Process start, for the timing lines below.
+pub(crate) static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+
+/// Milliseconds since [`START`], for an eprintln the reader opts into.
+pub(crate) fn millis_since_start() -> f64 {
+    START.get().map_or(0.0, |start| start.elapsed().as_secs_f64() * 1000.0)
+}
+
+/// Print one timing line when `JUST_OPEN_TIMING` is set.
+pub(crate) fn timing(what: &str) {
+    if std::env::var_os("JUST_OPEN_TIMING").is_some() {
+        eprintln!("[timing] {what}: {:.1} ms", millis_since_start());
+    }
+}
+
 fn main() -> eframe::Result {
+    // Wall clock from process start, printed by the open path and the first frame when
+    // `JUST_OPEN_TIMING` is set: the only way to tell a slow file from a slow start.
+    let _ = START.set(std::time::Instant::now());
     // Stage 0: numbers before features. Without a window, no GL context is needed.
     if app::bench::run_if_requested() {
         return Ok(());

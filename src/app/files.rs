@@ -55,6 +55,7 @@ impl App {
                 match loaded {
                     Ok(()) => {
                         let huge = doc.size() > MAX_EDIT_BYTES as u64;
+                        crate::timing("file loaded");
                         self.status = describe(&doc);
                         self.tabs.push(doc);
                         self.state.push(TabState::default());

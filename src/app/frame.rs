@@ -13,6 +13,11 @@ impl eframe::App for App {
             self.hint =
                 Some("内部错误：这一帧被跳过（详情见 %TEMP%\\just-open-panic.log）".to_owned());
         }
+        // One line per start, right after the first frame has drawn.
+        if !self.timed_first_frame {
+            self.timed_first_frame = true;
+            crate::timing("first frame");
+        }
         // A link the renderer drew is a request: a document next to this one opens here, a web
         // link goes to the browser.
         for target in crate::app::links::drain(ui.ctx()) {
