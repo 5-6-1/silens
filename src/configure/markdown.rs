@@ -29,6 +29,9 @@ pub struct MarkdownRender {
     last_find_nonce: u64,
     /// A width the reader dragged the outline to, in points.
     outline_width: Option<f32>,
+    /// The query and document size the last search scan ran for: a full regex scan per frame
+    /// would be wasteful on a large document.
+    last_search: Option<(String, u64)>,
 }
 
 impl Render for MarkdownRender {
@@ -93,9 +96,19 @@ impl Render for MarkdownRender {
 
         let query = view.query.to_owned();
         let page = ui.make_persistent_id(("markdown", view.doc.size()));
-        if !query.is_empty() {
-            // The library matches the *rendered* text, so a query never hits a URL or a tag.
-            self.cache.update_search_matches(&page, &query);
+        let search_key = (query.clone(), view.doc.size());
+        if query.is_empty() {
+            self.last_search = None;
+        } else if self.last_search.as_ref() != Some(&search_key) {
+            // `update_search_matches(id, content)` searches the cache's own `search_query`
+            // *inside* `content`. Passing the query as the content — what this used to do —
+            // searches the query for itself: one match, a plausible count, no navigation.
+            let stored = self.cache.search_query_mut(&page);
+            if *stored != query {
+                *stored = query.clone();
+            }
+            self.cache.update_search_matches(&page, &markdown);
+            self.last_search = Some(search_key);
         }
         // Enter / Shift+Enter in the find bar: move the *visible* match, which is what makes
         // finding feel like finding rather than just counting. The library scrolls to it.
@@ -314,6 +327,7 @@ impl RenderConfigure for MarkdownConfigure {
             pending_jump: None,
             last_find_nonce: 0,
             outline_width: None,
+            last_search: None,
         }))
     }
 
