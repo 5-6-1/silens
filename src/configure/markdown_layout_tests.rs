@@ -193,15 +193,16 @@ fn a_heading_gets_one_rule_sitting_on_its_line_box() {
 fn a_table_has_no_outer_box_and_one_rule_per_row() {
     let source = "| a | b |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |\n";
     let (rules, _) = rules_and_lines(source);
-    // One rule per cell (two columns), so the pieces must share a y per row; and no rule
-    // spans the page width — that is what "no outer box" means here.
-    assert_eq!(rules.len(), 6, "rules: {rules:?}");
-    let mut rows: Vec<i32> = rules.iter().map(|rule| rule.top().round() as i32).collect();
-    rows.dedup();
-    let mut distinct = rows.clone();
-    distinct.dedup();
-    assert_eq!(distinct.len(), 3, "three rows, got {rows:?}");
-    assert!(rules.iter().all(|rule| rule.width() < 780.0), "a rule spans the page");
+    // One rule per row (header + two body rows), each spanning the table and none the page —
+    // that is what "no outer box" means here. Per-cell rules used to sit at each cell's own
+    // bottom, which read as staggered fragments.
+    assert_eq!(rules.len(), 3, "rules: {rules:?}");
+    let widths: Vec<f32> = rules.iter().map(|rule| rule.width()).collect();
+    assert!(
+        widths.iter().all(|width| (width - widths[0]).abs() < 0.5),
+        "all rules share the table width: {widths:?}"
+    );
+    assert!(widths[0] < 780.0, "a rule spans the page");
 }
 
 #[test]

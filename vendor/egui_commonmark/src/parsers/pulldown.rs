@@ -1117,8 +1117,13 @@ impl CommonMarkViewerInternal {
                 egui::ScrollArea::horizontal()
                     .id_salt(id.with("_hscroll"))
                     .show(ui, |ui| {
-                        egui::Grid::new(id).striped(false).min_col_width(0.0).show(ui, |ui| {
+                        let grid = egui::Grid::new(id).striped(false).min_col_width(0.0).show(ui, |ui| {
                             let tint = ui.visuals().faint_bg_color;
+                            // PATCH(just-open): remember where each row ended. The rules are
+                            // painted after the grid, so they can span the table's final width;
+                            // a per-cell rule sat at each cell's own bottom and read as staggered
+                            // fragments.
+                            let mut rows_bottom: Vec<(f32, bool)> = Vec::new();
                             for col in header {
                                 // The header row is tinted per cell so the band spans the
                                 // whole table without an extra layout pass.
@@ -1140,23 +1145,11 @@ impl CommonMarkViewerInternal {
                                         self.line.should_end_newline = tmp_end;
                                     }
                                 }));
-                                let rule = header_cell.response.rect.expand2(egui::vec2(
-                                    ui.spacing().item_spacing.x * 0.5,
-                                    0.0,
-                                ));
-                                ui.painter().rect_filled(
-                                    egui::Rect::from_min_size(
-                                        egui::pos2(rule.left(), rule.bottom()),
-                                        egui::vec2(rule.width(), 1.0),
-                                    ),
-                                    0.0,
-                                    // The header rule is stronger than a row rule: that
-                                    // difference is what makes a table read as a table.
-                                    ui.visuals().text_color().gamma_multiply(0.35),
-                                );
+                                let _ = &header_cell;
                             }
 
                             ui.end_row();
+                            rows_bottom.push((ui.min_rect().bottom(), true));
 
                             for row in rows {
                                 for col in row {
@@ -1177,26 +1170,40 @@ impl CommonMarkViewerInternal {
                                             self.line.should_end_newline = tmp_end;
                                         }
                                     }));
-                                    // PATCH(just-open): the row rule is drawn by the cells
-                                    // themselves, which is the only geometry a `Grid`
-                                    // exposes; expanded by the spacing so the pieces join.
-                                    let rule = cell.response.rect.expand2(egui::vec2(
-                                        ui.spacing().item_spacing.x * 0.5,
-                                        0.0,
-                                    ));
-                                    ui.painter().rect_filled(
-                                        egui::Rect::from_min_size(
-                                            egui::pos2(rule.left(), rule.bottom()),
-                                            egui::vec2(rule.width(), 1.0),
-                                        ),
-                                        0.0,
-                                        ui.visuals().widgets.noninteractive.bg_stroke.color,
-                                    );
+                                    let _ = &cell;
                                 }
 
                                 ui.end_row();
+                                rows_bottom.push((ui.min_rect().bottom(), false));
                             }
+
+                            rows_bottom
                         });
+                        let rows = grid.inner;
+                        let table = grid.response.rect;
+                        // One rule per row, across the table's final width.
+                        let (left, right) = (table.left(), table.right());
+                        let mut last = f32::NEG_INFINITY;
+                        for (y, header) in rows {
+                            // `end_row` can report the same bottom twice for the last row.
+                            if (y - last).abs() < 0.5 {
+                                continue;
+                            }
+                            last = y;
+                            let colour = if header {
+                                ui.visuals().text_color().gamma_multiply(0.35)
+                            } else {
+                                ui.visuals().widgets.noninteractive.bg_stroke.color
+                            };
+                            ui.painter().rect_filled(
+                                egui::Rect::from_min_size(
+                                    egui::pos2(left, y - 1.0),
+                                    egui::vec2(right - left, 1.0),
+                                ),
+                                0.0,
+                                colour,
+                            );
+                        }
                     });
             });
 
@@ -1699,6 +1706,7 @@ impl CommonMarkViewerInternal {
         }
     }
 }
+
 
 fn apply_pending_scroll_delta(vc: &mut ViewerCache, ui: &Ui) {
     let delta = std::mem::replace(&mut vc.pending_scroll_delta, egui::Vec2::ZERO);
