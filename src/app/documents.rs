@@ -218,3 +218,45 @@ impl App {
         text.line_starts.get(line.saturating_sub(1)).copied()
     }
 }
+impl App {
+    /// The one place a search is actually run.
+    pub(crate) fn search_matches(&mut self) -> Vec<(usize, usize)> {
+        let Some(doc) = self.tabs.get(self.active) else {
+            return Vec::new();
+        };
+        if self.find.query.is_empty() {
+            return Vec::new();
+        }
+        // The viewer may hold the whole file (roped); search that, not just the
+        // loaded window.
+        if let Some(doc) = self.state.get(self.active).and_then(|state| state.editor.as_ref()) {
+            // Typing searches the first few MB; Enter searches everything. Scanning
+            // 80 MB on every keystroke would freeze the bar.
+            // A mapping scans at ~1 GB/s, a rope at ~130 MB/s: these budgets keep one search
+            // under half a second. Enter searches more, and a mapping searches everything.
+            const BUDGET: usize = 32 * 1024 * 1024;
+            const ROPE_DEEP: usize = 64 * 1024 * 1024;
+            let budget = if !self.find.deep {
+                BUDGET
+            } else if doc.is_mapped() {
+                usize::MAX
+            } else {
+                ROPE_DEEP
+            };
+            let hits = doc.find_within(&self.find.query, self.find.case, budget);
+            // Silence reads as "no such line", but the visible 88 888th line is simply past the
+            if doc.len() > budget {
+                self.hint = Some(format!(
+                    "只搜索了前 {} MB（共 {} MB），按 Enter 搜全文",
+                    budget / 1_048_576,
+                    doc.len() / 1_048_576
+                ));
+            }
+            return hits;
+        }
+        let Data::Text(text) = doc.data() else {
+            return Vec::new();
+        };
+        CONFIGURES[self.resolved_config()].search(&text.text, &self.find.query, self.find.case)
+    }
+}

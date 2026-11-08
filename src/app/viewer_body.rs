@@ -56,6 +56,8 @@ impl crate::App {
         {
             state.editor = Some(Doc::from_mapped(mapped));
         }
+        // Read before the model borrows `state`: the modified mark compares against these.
+        let (baseline, baseline_len) = (state.baseline, state.baseline_len);
         let doc_state = state.editor.get_or_insert_with(|| {
             if big
                 && !read_only
@@ -94,7 +96,11 @@ impl crate::App {
         if outcome.changed || doc_state.take_changed() {
             // The model owns the text; comparing it with the window would copy every byte
             // (see the window/file table in docs/architecture.md).
-            state.dirty = true;
+            // Undoing every edit has to clear the mark. Comparing bytes is only worth it when
+            // the length is back to the saved one — the only case where an undo could have
+            // restored the original text.
+            state.dirty = !(doc_state.len() == baseline_len
+                && crate::text_hash(&doc_state.text()) == baseline);
             // Anything derived from the text is stale now. The wrap index is *patched*
             // rather than dropped: re-measuring the caret's row costs a millisecond, while
             // rebuilding costs seconds on a big file — and that used to run on every key.

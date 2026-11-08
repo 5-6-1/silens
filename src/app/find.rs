@@ -1,5 +1,5 @@
 //! Find, replace, and jumping to a line.
-use crate::{App, CONFIGURES, Data, theme};
+use crate::{App, Data, theme};
 impl App {
     /// Row 3 (optional): find / replace bar.
     pub(crate) fn find_bar(&mut self, ui: &mut egui::Ui) {
@@ -85,7 +85,13 @@ impl App {
             2 => self.step_match(false),
             3 => self.replace_current(),
             4 => self.replace_all(),
-            5 => self.find.open = false,
+            5 => {
+                self.find.open = false;
+                // The underlay is drawn from these hits: leaving them behind paints
+                // highlights for a search the reader has already closed.
+                self.find.matches.clear();
+                self.find.searched = (usize::MAX, String::new(), false, false, 0);
+            }
             _ => {}
         }
     }
@@ -121,42 +127,6 @@ impl App {
         &self.find.matches
     }
 
-    /// The one place a search is actually run.
-    fn search_matches(&mut self) -> Vec<(usize, usize)> {
-        let Some(doc) = self.tabs.get(self.active) else {
-            return Vec::new();
-        };
-        if self.find.query.is_empty() {
-            return Vec::new();
-        }
-        // The viewer may hold the whole file (roped); search that, not just the
-        // loaded window.
-        if let Some(doc) = self.state.get(self.active).and_then(|state| state.editor.as_ref()) {
-            // Typing searches the first few MB; Enter searches everything. Scanning
-            // 80 MB on every keystroke would freeze the bar.
-            const BUDGET: usize = 4 * 1024 * 1024;
-            // A mapped file has no rope to scan lazily: `usize::MAX` would walk 500 MB on the UI
-            // thread and freeze the window, so a deep search stays bounded here.
-            const MAPPED_BUDGET: usize = 32 * 1024 * 1024;
-            let budget = if doc.is_mapped() {
-                MAPPED_BUDGET
-            } else if self.find.deep {
-                usize::MAX
-            } else {
-                BUDGET
-            };
-            let hits = doc.find_within(&self.find.query, self.find.case, budget);
-            // Silence would read as "no match further down"; say where the search stopped.
-            if doc.is_mapped() {
-                self.hint = Some("大文件只读：搜索范围限前 32 MB".to_owned());
-            }
-            return hits;
-        }
-        let Data::Text(text) = doc.data() else {
-            return Vec::new();
-        };
-        CONFIGURES[self.resolved_config()].search(&text.text, &self.find.query, self.find.case)
-    }
     pub(crate) fn step_match(&mut self, forward: bool) {
         // Renderers with their own layout cannot use byte ranges: they get the direction
         // through this nonce and move their own active match.

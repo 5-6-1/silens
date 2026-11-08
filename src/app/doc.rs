@@ -48,7 +48,7 @@ impl Doc {
         Self { body: Body::Mapped(mapped), caret: 0, anchor: None }
     }
 
-    /// Whether the body is a mapping (read-only, never loaded whole).
+    /// Whether the body is a mapping: read-only, never loaded whole.
     pub(crate) fn is_mapped(&self) -> bool {
         matches!(self.body, Body::Mapped(_))
     }
