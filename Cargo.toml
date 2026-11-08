@@ -23,6 +23,11 @@ eframe = { version = "0.37", default-features = false, features = ["glow", "defa
 egui = "0.37"
 rfd = "0.17"
 
+# Read-only large files: map the file instead of reading it, so opening a 500 MB (or
+# 10 GB) file costs a system call rather than a copy. Deliberately the only dependency
+# added for the read-only path; it has no dependencies of its own.
+memmap2 = "0.9"
+
 # Decoding: bytes -> text, with the BOM/GBK heuristics in `types/document/data.rs`.
 encoding_rs = "0.8"
 

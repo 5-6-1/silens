@@ -1339,6 +1339,7 @@ dependencies = [
  "egui_commonmark",
  "egui_extras",
  "encoding_rs",
+ "memmap2",
  "pulldown-cmark",
  "resvg",
  "rfd",

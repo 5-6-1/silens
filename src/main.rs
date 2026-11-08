@@ -88,6 +88,9 @@ struct TabState {
     cursor: usize,
     dirty: bool,
     caret: (usize, usize),
+    /// The mapped file behind a read-only tab. Mapping makes opening a huge file cheap, and
+    /// the index it carries is the whole file's, so the scroll bar can cover all of it.
+    pub(crate) mapped: Option<crate::app::mapped::Mapped>,
     /// No file behind this tab yet ("未命名"); saving asks for a path.
     untitled: bool,
     /// Last known scroll positions, plus "apply it next frame" flags. The offset

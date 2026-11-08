@@ -82,6 +82,14 @@ impl App {
                             _ => 0,
                         };
                         if let Some(state) = self.state.get_mut(self.active) {
+                            // A read-only tab keeps the file mapped: the status bar can then report
+                            // the real line count without the rope holding the bytes.
+                            if CONFIGURES[config_index].read_only()
+                                && let Ok(mapped) = crate::app::mapped::Mapped::open(&path)
+                            {
+                                crate::timing(&format!("mapped: {} lines", mapped.line_count()));
+                                state.mapped = Some(mapped);
+                            }
                             // The size decided the configuration before the side did; recording it
                             // keeps `resolved_config` from re-deriving a suffix default over it.
                             match CONFIGURES[config_index].aspect() {
