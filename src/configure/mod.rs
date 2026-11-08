@@ -310,3 +310,5 @@ mod aspect_tests;
 mod markdown_geometry;
 #[cfg(test)]
 mod markdown_layout_tests;
+#[cfg(test)]
+mod markdown_search_tests;

@@ -125,16 +125,14 @@ impl Render for MarkdownRender {
 
         // The outline takes the left margin, the way a preview does it: the space is no
         // longer wasted, and the text keeps its reading measure.
-        // Which chapter the reader is in: the last heading at or above the viewport top. The
-        // library records those positions while it draws, so the mark is one frame behind,
-        // which is invisible.
+        // `offset` is last frame's scroll; the wheel delta of this frame closes the gap.
+        let look_ahead = ui.input(|input| input.smooth_scroll_delta.y);
         let current = self.cache.heading_positions(&page).and_then(|positions| {
-            outline
+            let ys: Vec<f32> = outline
                 .iter()
-                .filter_map(|heading| positions.get(&heading.id).map(|y| (*y, &heading.id)))
-                .filter(|(y, _)| *y <= offset + 2.0)
-                .max_by(|left, right| left.0.total_cmp(&right.0))
-                .map(|(_, id)| id.clone())
+                .map(|heading| positions.get(&heading.id).copied().unwrap_or(f32::MAX))
+                .collect();
+            chapter_index(&ys, offset - look_ahead).map(|index| outline[index].id.clone())
         });
         let total = ui.available_width();
         let default_width =
@@ -218,6 +216,21 @@ impl Render for MarkdownRender {
     fn switch_mode(&mut self, _doc: &Document) -> bool {
         false
     }
+}
+
+/// The last heading at or above the viewport top; an unknown position is `f32::MAX` and cannot
+/// be current. Before the first heading the document's own title answers, hence index 0.
+pub(crate) fn chapter_index(heading_ys: &[f32], scroll: f32) -> Option<usize> {
+    if heading_ys.is_empty() {
+        return None;
+    }
+    let mut index = 0;
+    for (position, y) in heading_ys.iter().enumerate() {
+        if *y <= scroll {
+            index = position;
+        }
+    }
+    Some(index)
 }
 
 impl MarkdownRender {

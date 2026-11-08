@@ -322,29 +322,3 @@ fn a_heading_sits_one_and_a_half_ems_below_the_top() {
     let heading = runs.iter().find(|run| run.text == "标题").expect("heading");
     assert!(heading.y > 15.0 && heading.y < 26.0, "heading top {}", heading.y);
 }
-#[test]
-fn search_moves_the_active_match_through_the_document() {
-    // `update_search_matches(id, content)` searches `search_query` inside `content`; passing the
-    // query as the content searched the query for itself — one match, no navigation.
-    let context = egui::Context::default();
-    let mut cache = CommonMarkCache::default();
-    let page = egui::Id::unique("search-diag");
-    let source = "第一段正文\n\n第二段正文\n\n第三段正文\n";
-    let input = egui::RawInput {
-        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0))),
-        ..Default::default()
-    };
-    let _ = context.run_ui(input, |ui| {
-        egui::ScrollArea::vertical().show(ui, |ui| {
-            egui_commonmark::CommonMarkViewer::new().show_with_id(page, ui, &mut cache, source);
-        });
-    });
-
-    *cache.search_query_mut(&page) = "正文".to_owned();
-    cache.update_search_matches(&page, source);
-    assert_eq!(cache.active_match(&page), Some(0), "the search finds the document");
-    cache.go_to_match(&page, 1);
-    assert_eq!(cache.active_match(&page), Some(1), "Enter moves to the next match");
-    cache.go_to_match(&page, -1);
-    assert_eq!(cache.active_match(&page), Some(0), "Shift+Enter moves back");
-}
