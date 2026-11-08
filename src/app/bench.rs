@@ -13,6 +13,15 @@ use just_open::types::document::Document;
 use crate::highlight;
 
 /// How big the samples are, and what they look like.
+/// Added when `JUST_OPEN_BENCH_HUGE` is set: the sizes a read-only mode has to cover, and
+/// the ones where laying the whole file out is no longer a fair per-frame comparison.
+const HUGE_SIZES: [(usize, Shape, &str); 4] = [
+    (32, Shape::LongLine, "32 MB 长行"),
+    (64, Shape::LongLine, "64 MB 长行"),
+    (128, Shape::LongLine, "128 MB 长行"),
+    (256, Shape::LongLine, "256 MB 长行"),
+];
+
 const SIZES: [(usize, Shape, &str); 3] = [
     (1, Shape::Cjk, "1 MB 中文行"),
     (4, Shape::Code, "4 MB 代码行"),
@@ -55,7 +64,11 @@ fn run() {
         "{:<16} {:>12} {:>12} {:>14} {:>12}",
         "sample", "read ms", "decode ms", "line index ms", "bytes"
     );
-    for (megabytes, shape, label) in SIZES {
+    let mut sizes: Vec<(usize, Shape, &str)> = SIZES.to_vec();
+    if std::env::var_os("JUST_OPEN_BENCH_HUGE").is_some() {
+        sizes.extend(HUGE_SIZES);
+    }
+    for (megabytes, shape, label) in sizes {
         let bytes = megabytes * 1024 * 1024;
         let text = sample(bytes, shape);
         let path = temp_path(megabytes);
@@ -85,8 +98,9 @@ fn run() {
             0
         };
 
-        // What the old design cost: lay out the whole buffer.
-        let whole = layout_window(&ctx, &text).0;
+        // What the old design cost: lay out the whole buffer. Past 32 MB that is minutes of
+        // work, so the huge samples report the window cost only.
+        let whole = if megabytes <= 16 { layout_window(&ctx, &text).0 } else { Duration::ZERO };
 
         println!(
             "{label:<16} {lines:>9} {:>10.1} {:>14.1} {:>10.1} {rows_per_second:>10} {:>16.1}",
@@ -96,7 +110,9 @@ fn run() {
             millis(whole),
         );
         phases(&path);
-        document_phase(&ctx, &path);
+        if megabytes <= 128 {
+            document_phase(&ctx, &path);
+        }
         let _ = std::fs::remove_file(&path);
     }
 }
