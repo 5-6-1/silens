@@ -122,7 +122,7 @@ impl App {
     }
 
     /// The one place a search is actually run.
-    fn search_matches(&self) -> Vec<(usize, usize)> {
+    fn search_matches(&mut self) -> Vec<(usize, usize)> {
         let Some(doc) = self.tabs.get(self.active) else {
             return Vec::new();
         };
@@ -145,7 +145,12 @@ impl App {
             } else {
                 BUDGET
             };
-            return doc.find_within(&self.find.query, self.find.case, budget);
+            let hits = doc.find_within(&self.find.query, self.find.case, budget);
+            // Silence would read as "no match further down"; say where the search stopped.
+            if doc.is_mapped() {
+                self.hint = Some("大文件只读：搜索范围限前 32 MB".to_owned());
+            }
+            return hits;
         }
         let Data::Text(text) = doc.data() else {
             return Vec::new();
