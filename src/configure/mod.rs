@@ -1,7 +1,6 @@
 //! Configurations: the traits a renderer implements, and the registry that lists them.
 
 mod csv;
-mod html;
 mod image;
 mod json;
 mod mappings;
@@ -11,7 +10,6 @@ mod svg;
 mod text;
 
 pub(crate) use csv::CsvConfigure;
-pub(crate) use html::HtmlConfigure;
 pub(crate) use image::ImageConfigure;
 pub(crate) use json::JsonConfigure;
 pub(crate) use mappings::Mappings;
@@ -20,9 +18,8 @@ pub(crate) use svg::SvgConfigure;
 pub(crate) use text::{DefaultConfigure, HighlightConfigure};
 
 /// In match order: the first configuration admitting a suffix wins.
-pub(crate) static CONFIGURES: [&dyn Configure; 8] = [
+pub(crate) static CONFIGURES: [&dyn Configure; 7] = [
     &MarkdownConfigure,
-    &HtmlConfigure,
     &CsvConfigure,
     &JsonConfigure,
     &SvgConfigure,
@@ -32,7 +29,7 @@ pub(crate) static CONFIGURES: [&dyn Configure; 8] = [
 ];
 
 /// Index of the universal fallback inside [`CONFIGURES`].
-pub(crate) const PLAIN_CONFIG: usize = 7;
+pub(crate) const PLAIN_CONFIG: usize = 6;
 
 use std::collections::HashMap;
 

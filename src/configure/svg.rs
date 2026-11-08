@@ -55,8 +55,7 @@ impl Render for SvgRender {
                     let handle = ui.ctx().load_texture(&key, image, egui::TextureOptions::LINEAR);
                     let bytes =
                         (width * height * pixels_per_point * pixels_per_point * 4.0) as usize;
-                    view.cache
-                        .put(key, Artifact { texture: Some(handle.clone()), text: None, bytes });
+                    view.cache.put(key, Artifact { texture: Some(handle.clone()), bytes });
                     pan_image(ui, (handle.id(), egui::vec2(width, height)));
                 }
                 Err(error) => {

@@ -7,8 +7,6 @@ use egui::TextureHandle;
 #[derive(Clone)]
 pub struct Artifact {
     pub texture: Option<TextureHandle>,
-    /// Text a renderer produced once (PDF text layer, parsed Markdown, ...).
-    pub text: Option<String>,
     pub bytes: usize,
 }
 
