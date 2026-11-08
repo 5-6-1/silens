@@ -58,6 +58,7 @@ pub(crate) fn apply(
     // The IME comes first: a commit carries the characters *and* marks the frame as IME-owned,
     // so the keyboard handler below knows the platform's duplicate text event is not new input.
     if frame.editable {
+        {}
         applied.changed |= super::viewer_input::ime(ui, doc, caret_rect(ui, doc, frame));
     }
     // A composition belongs to the document only while the document has the keyboard: an IME
@@ -67,8 +68,8 @@ pub(crate) fn apply(
     }
 
     if !elsewhere {
-        applied.changed |=
-            super::viewer_input::keyboard(ui, doc, frame.row_h, frame.block_enter, frame.editable);
+        {}
+        super::viewer_input::keyboard(ui, doc, frame.row_h, frame.block_enter, frame.editable);
         let canvas = super::viewer_input::Canvas {
             clip: frame.clip,
             gutter: frame.gutter,
@@ -81,6 +82,7 @@ pub(crate) fn apply(
             top_pad: frame.top_pad,
             lines: frame.lines,
         };
+        {}
         if let Some(rows) = super::viewer_input::pointer(ui, doc, &canvas, wrap, id) {
             applied.scroll = rows as f32 * frame.row_h;
             // Take the selection to the edge the drag reached, so it keeps growing.
@@ -99,6 +101,7 @@ pub(crate) fn apply(
         // twice, which is the doubled text a reader saw after pasting.
     }
 
+    {}
     // The provenance flag is per frame: every handler above has read it by now.
     doc.end_input_frame();
     applied

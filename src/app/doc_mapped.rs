@@ -13,12 +13,14 @@ use super::mapped::Mapped;
 pub(crate) fn find(
     mapped: &Mapped, needle: &str, case: bool, budget: usize,
 ) -> Vec<(usize, usize)> {
-    let haystack = mapped.slice(0, mapped.len());
-    let haystack = &haystack[..haystack.len().min(budget)];
-    let needle = if case { needle.to_owned() } else { needle.to_lowercase() };
+    // An empty query matches nothing, and on a 500 MB mapping the old order paid for a copy of
+    // the whole file before discovering that.
     if needle.is_empty() {
         return Vec::new();
     }
+    let haystack = mapped.bytes();
+    let haystack = &haystack[..haystack.len().min(budget)];
+    let needle = if case { needle.to_owned() } else { needle.to_lowercase() };
     let mut matches = Vec::new();
     let mut from = 0;
     while let Some(offset) = find_from(haystack, &needle, case, from) {

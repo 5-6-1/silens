@@ -150,6 +150,11 @@ impl Mapped {
         prefix.strip_suffix('\r').unwrap_or(prefix).to_owned()
     }
 
+    /// The bytes themselves, borrowed: a search scans them without copying the file.
+    pub(crate) fn bytes(&self) -> &[u8] {
+        &self.map
+    }
+
     /// The row a byte offset falls on.
     pub(crate) fn row_of(&self, byte: u64) -> usize {
         self.index

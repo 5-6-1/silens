@@ -181,10 +181,8 @@ pub(crate) fn keyboard(
     }
 
     changed |= clipboard(ui, doc, editable);
-    if std::env::var_os("JUST_OPEN_TIMING").is_some() {
-        let (line, column) = doc.line_col(doc.caret());
-        eprintln!("[viewer] caret={line}:{column} chars={}", doc.text().chars().count());
-    }
+    // No `doc.text()` in a logging path: it copies the whole document, which on a mapped 500 MB
+    // file cost ~900 ms every frame — the measurement was measuring itself.
     let (line, column) = doc.line_col(doc.caret());
     for key in keys {
         if modifiers.command {
