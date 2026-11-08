@@ -115,3 +115,24 @@ $env:JUST_OPEN_BENCH='1'; .\target\release\just-open.exe
 
 行索引本身：500 MB 全量扫描约 500–600 ms，跑在后台线程里，每 4 MB 发布一次（只追加新增部分，
 避免整表重拷）。扫描期间行数会增长，完成前状态栏显示百分比。
+### 为什么「拖到底不会弹回」（三条断言连成的证据链）
+
+旧按需窗口方案会在滚到窗口末尾时重建模型，`max_offset` 随之变小，拖动句柄就被夹回去。现在的链条是：
+
+1. `viewer_scroll::the_top_and_bottom_of_the_track_are_the_document_ends` —— 指针到轨道底部时
+   算出的偏移**就是** `max_offset`（误差 < 1 点）；
+2. `viewer_parity_tests::the_bottom_of_the_bar_reveals_the_last_row_of_a_mapped_file` —— 在底部
+   `visible_rows(max_offset, …)` 的最后一行等于全文最后一行，`line_col(len)` 也落在最后一行；
+3. `mapped_tests::the_line_count_only_grows_while_the_scan_runs` —— 扫描期间行数**单调不减**，
+   完成后等于精确值；配合 `a_row_past_the_index_clamps_instead_of_panicking`，越界行只返回文件末尾。
+
+三者合起来：句柄到底 = 偏移到底 = 视图显示最后一行，且文件大小变化不会让最大值回退。
+
+### 与目标原文的一处偏差（记录在案）
+
+目标写的是「索引未完成时滚动按字节」。实际实现是**按已建立索引的行数滚动，并在状态栏显示 `索引 NN%`**：
+行数只增不减，所以句柄会随时间略微缩短（视觉上像「文件变长」），但不会回退或跳变；代价是索引完成前
+滚不到尚未建立索引的尾部（对 1 GB 约 1.07 s）。
+
+改用字节轴的代价：滚动几何、选中、点击命中、行号栏都要各写一套字节版本，且行号在索引完成前只能估算。
+当前取舍是「少一套几何、多一个进度提示」；若实测中那 1 s 的不可滚尾部造成困扰，再切字节轴。

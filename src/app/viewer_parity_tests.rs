@@ -153,3 +153,32 @@ fn a_sidebar_moves_the_rows_with_the_text_area() {
     let shifted = indented.iter().find(|(_, text)| text == "alpha").expect("alpha is painted");
     assert_eq!(shifted.0 - first.0, 240, "the rows must follow the text area, not the window edge");
 }
+#[test]
+fn the_bottom_of_the_bar_reveals_the_last_row_of_a_mapped_file() {
+    // The old window scheme rebuilt the model, so the bar's maximum fell and the handle sprang
+    // back. This pins the geometry instead: the maximum comes from the whole file's line count.
+    use crate::app::doc::Doc;
+    use crate::app::mapped::Mapped;
+    use crate::app::text_util::{row_height, visible_rows};
+
+    let dir = std::env::temp_dir().join("just-open-scroll-bottom");
+    std::fs::create_dir_all(&dir).expect("temp dir");
+    let path = dir.join(format!("rows-{}.txt", std::process::id()));
+    let lines = 500_000;
+    std::fs::write(&path, "line of text\n".repeat(lines)).expect("sample");
+    let mapped = Mapped::open(&path).expect("map");
+    mapped.wait();
+    let doc = Doc::from_mapped(mapped);
+
+    let row_h = row_height(13.0);
+    let viewport_h = 800.0;
+    let total = doc.line_count();
+    let content_height = total as f64 * row_h as f64;
+    let max_offset = (content_height - viewport_h as f64).max(0.0) as f32;
+
+    // At the very bottom the viewport holds the end of the file, not a blank area past it.
+    let (first, last) = visible_rows(max_offset, viewport_h, row_h, total);
+    assert_eq!(last, total, "the last row is on screen at the bottom");
+    assert!(first > total - 100, "first row {first} of {total} is near the end");
+    assert_eq!(doc.line_col(doc.len()).0, total - 1, "the final offset is the last row");
+}
