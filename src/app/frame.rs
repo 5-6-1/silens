@@ -13,6 +13,8 @@ impl eframe::App for App {
             self.hint =
                 Some("内部错误：这一帧被跳过（详情见 %TEMP%\\just-open-panic.log）".to_owned());
         }
+        // A link the renderer drew is a command for the system, not for this view.
+        crate::app::links::drain(ui.ctx());
     }
 }
 
