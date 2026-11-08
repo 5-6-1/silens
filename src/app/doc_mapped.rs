@@ -103,6 +103,21 @@ pub(crate) fn next_char(doc: &Doc, offset: usize) -> usize {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_jump_lands_on_the_requested_row_of_a_mapped_file() {
+        // What the jump dialog does: ask the model for row N's byte, not the loaded window's.
+        let dir = std::env::temp_dir().join("just-open-jump");
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let path = dir.join("rows.txt");
+        std::fs::write(&path, "a row of text\n".repeat(50_000)).expect("sample");
+        let doc = mapped_doc(&path);
+
+        assert_eq!(doc.line_count(), 50_001, "the trailing newline opens one empty row");
+        let byte = doc.index_of(40_000, 0);
+        assert_eq!(doc.line_col(byte).0, 40_000, "the offset is on the requested row");
+        assert_eq!(doc.line_col(byte).1, 0, "and at its first column");
+        assert_eq!(byte, 40_000 * "a row of text\n".len(), "one line per row, exactly");
+    }
     /// A document over the sample's mapping, with its index finished: the scan runs on its own
     /// thread, and a parity test that read half an index would be testing nothing.
     fn mapped_doc(path: &std::path::Path) -> Doc {

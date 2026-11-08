@@ -253,19 +253,18 @@ impl App {
     }
 
     pub(crate) fn jump_to_line(&mut self, line: usize) {
-        let byte = {
-            let Some(doc) = self.tabs.get(self.active) else {
-                return;
-            };
-            let Data::Text(text) = doc.data() else {
-                return;
-            };
-            let Some(&byte) = text.line_starts.get(line.saturating_sub(1)) else {
-                return;
-            };
-            byte
-        };
-        self.reveal_byte(byte);
+        // The model knows the whole file — a rope, or a mapping with its index. Asking the
+        // loaded window instead is why "go to line 1 000 000" did nothing on a big file.
+        if let Some((byte, lines)) = self.line_byte(line) {
+            if line > lines {
+                self.hint = Some(format!("文件只有 {lines} 行"));
+            }
+            self.reveal_byte(byte);
+            return;
+        }
+        if let Some(byte) = self.window_byte(line) {
+            self.reveal_byte(byte);
+        }
     }
 
     /// Put the editor caret on a byte range; the editor picks it up next frame.

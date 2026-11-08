@@ -200,3 +200,21 @@ impl App {
         }
     }
 }
+impl App {
+    /// The byte where a 1-based line starts, from the model, with the model's line count.
+    pub(crate) fn line_byte(&self, line: usize) -> Option<(usize, usize)> {
+        let doc = self.state.get(self.active)?.editor.as_ref()?;
+        let rows = doc.line_count();
+        let row = line.saturating_sub(1).min(rows.saturating_sub(1));
+        Some((doc.index_of(row, 0), rows))
+    }
+
+    /// The same line, from the loaded window, for a side that has no model yet.
+    pub(crate) fn window_byte(&self, line: usize) -> Option<usize> {
+        let doc = self.tabs.get(self.active)?;
+        let Data::Text(text) = doc.data() else {
+            return None;
+        };
+        text.line_starts.get(line.saturating_sub(1)).copied()
+    }
+}
