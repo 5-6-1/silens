@@ -60,8 +60,10 @@ impl Doc {
     /// it). Between two non-word characters there is no word. On CJK text a run never ends, so
     /// it stops at punctuation, whitespace or the row edge.
     pub(crate) fn word_at(&self, offset: usize) -> Option<(usize, usize)> {
-        let (row, _) = self.line_col(offset);
-        let line = self.line_text(row);
+        let (row, column) = self.line_col(offset);
+        // A window around the caret, not the row: an editor row can be a whole 500 MB line, and
+        // double-clicking on one used to copy it. Word runs near the caret are short.
+        let line = self.line_prefix(row, column.saturating_add(256));
         let start = self.index_of(row, 0);
         let local = offset.clamp(start, start + line.len()) - start;
         let is_word = |character: char| character.is_alphanumeric() || character == '_';
@@ -103,6 +105,23 @@ pub(crate) fn next_char(doc: &Doc, offset: usize) -> usize {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_click_on_a_single_huge_row_is_answered_without_copying_it() {
+        // The row is 8 MB of one line: a click at column 100 must not read the other 8 MB, or the
+        // same click on a 500 MB row would freeze the window.
+        let dir = std::env::temp_dir().join("just-open-one-row");
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let path = dir.join("one-row.txt");
+        std::fs::write(&path, "x".repeat(8 * 1024 * 1024)).expect("sample");
+        let doc = mapped_doc(&path);
+
+        let started = std::time::Instant::now();
+        let byte = doc.index_of(0, 100);
+        let elapsed = started.elapsed();
+        assert_eq!(byte, 100, "ASCII: one byte per column");
+        assert!(elapsed.as_millis() < 50, "a click took {elapsed:?}");
+        assert_eq!(doc.line_col(byte), (0, 100));
+    }
     #[test]
     fn a_jump_lands_on_the_requested_row_of_a_mapped_file() {
         // What the jump dialog does: ask the model for row N's byte, not the loaded window's.

@@ -275,12 +275,13 @@ impl Doc {
                     return self.offset_of_last_row();
                 }
                 let start = mapped.line_start(line);
-                let text = mapped.line(line);
-                // A column past the end of the row lands at the end, like a click beyond the text.
-                text.char_indices()
-                    .nth(column)
-                    .map_or(start + text.len() as u64, |(offset, _)| start + offset as u64)
-                    as usize
+                // Only the characters up to the column are needed. Asking for the row itself
+                // copied it whole, which on a 500 MB single line froze the window on a click.
+                let head = mapped.line_prefix(line, column.saturating_add(1));
+                match head.char_indices().nth(column) {
+                    Some((offset, _)) => start as usize + offset,
+                    None => start as usize + head.len(),
+                }
             }
         }
     }

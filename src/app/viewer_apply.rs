@@ -110,7 +110,8 @@ pub(crate) fn apply(
 /// Where the IME should put its candidate window: at the caret, measured with the real font.
 fn caret_rect(ui: &egui::Ui, doc: &Doc, frame: &Frame) -> Rect {
     let (line, column) = doc.line_col(doc.caret());
-    let prefix: String = doc.line_text(line).chars().take(column).collect();
+    // A prefix, not the row: a 500 MB line would otherwise be copied for one character.
+    let prefix = doc.line_prefix(line, column.saturating_add(1));
     let font = frame.font.clone();
     let x = frame.gutter + super::viewer_metrics::width(ui, &prefix, &font);
     // f64 first: at row 4 million the f32 product would be off by whole rows.

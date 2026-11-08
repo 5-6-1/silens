@@ -195,9 +195,13 @@ impl App {
         // Every configuration that admits the suffix, of both aspects: the list is the
         // two sides, so choosing a row also chooses where you land.
 
+        // A read-only configuration admits no suffix — it is chosen, not matched — so the suffix
+        // filter would hide it, and there was no way back into read-only from the picker.
         let admitted: Vec<usize> = (0..CONFIGURES.len())
             .filter(|index| {
-                self.mappings.admits(*index, suffix.as_deref()) || CONFIGURES[*index].any_suffix()
+                CONFIGURES[*index].read_only()
+                    || self.mappings.admits(*index, suffix.as_deref())
+                    || CONFIGURES[*index].any_suffix()
             })
             .collect();
 
