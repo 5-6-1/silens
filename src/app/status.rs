@@ -138,6 +138,46 @@ impl App {
         });
     }
 
+    /// Bring the document in line with the configuration the reader just picked.
+    ///
+    /// Read-only wants the window, nothing more; an editing configuration wants the whole file
+    /// and says so, because that is the moment the reader chose to wait.
+    pub(crate) fn reload_for_config(&mut self, index: usize) {
+        let read_only = CONFIGURES[index].read_only();
+        let editing = CONFIGURES[index].aspect() == Aspect::Edit;
+        let mut hint = None;
+        if editing && !read_only {
+            if let Some(doc) = self.tabs.get_mut(self.active) {
+                let size = doc.size();
+                let whole = matches!(doc.data(), Data::Text(text) if text.eof);
+                let megabytes = size as f64 / 1_048_576.0;
+                if !whole && size <= crate::MAX_LOADED_BYTES {
+                    let _ = doc.load_text_window(0, crate::MAX_LOADED_BYTES as usize);
+                    hint = Some(format!("已可编辑（整篇载入 {megabytes:.1} MB）"));
+                } else if !whole {
+                    hint = Some(format!(
+                        "已可编辑（文件 {megabytes:.0} MB 超过内存护栏，只载入窗口）"
+                    ));
+                }
+            }
+        } else if read_only
+            && !self
+                .tabs
+                .get(self.active)
+                .is_some_and(|doc| matches!(doc.data(), Data::Text(text) if text.eof))
+        {
+            hint = Some("只读视图：只保留已载入的窗口".to_owned());
+        }
+        // The model is rebuilt either way: its text just changed length, or its rules did.
+        if let Some(state) = self.state.get_mut(self.active) {
+            state.editor = None;
+            state.edit_pending = true;
+        }
+        if let Some(hint) = hint {
+            self.hint = Some(hint);
+        }
+    }
+
     /// Step to the next configuration this side can use, remembering the choice.
     pub(crate) fn cycle_config(&mut self) {
         let suffix = self.active_suffix();
@@ -164,6 +204,10 @@ impl App {
             }
         }
         self.render = None;
+        // A read-only configuration only needs the window in memory; an editing one needs the
+        // whole file, up to the guard. Doing that here — once, at the switch — is what keeps
+        // "open instantly, edit deliberately" true.
+        self.reload_for_config(next);
         self.hint = Some(format!("配置：{}", CONFIGURES[next].name()));
     }
 }
