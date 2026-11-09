@@ -210,11 +210,6 @@ impl Doc {
         }
     }
 
-    /// Bytes are the model's own unit now; the helpers remain for callers that think in both.
-    pub(crate) fn byte_of_char(&self, index: usize) -> usize {
-        index
-    }
-
     pub(crate) fn char_of_byte(&self, byte: usize) -> usize {
         byte
     }

@@ -164,10 +164,11 @@ pub(crate) fn view(
         // With wrap on, a row can sit several lines down from where its number suggests.
         let caret_visual = visual_of(settings, doc, caret_line, caret_column);
         let top = caret_visual as f32 * row_h;
-        if top < offset {
-            offset = top;
-        } else if top + row_h > offset + viewport_h {
-            offset = (top + row_h - viewport_h).clamp(0.0, max_offset);
+        // Scrolling the minimum put a jumped-to line on the last row of the screen, which reads
+        // as "the match is below" — the reader asked for it. A third from the top is where an
+        // editor usually lands a search result, and the clamp keeps the document ends honest.
+        if top < offset || top + row_h > offset + viewport_h {
+            offset = (top - viewport_h / 3.0).clamp(0.0, max_offset);
         }
         *settings.followed = caret;
     }

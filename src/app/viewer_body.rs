@@ -13,6 +13,9 @@ impl crate::App {
         let font_size = self.body_size();
         // One search per query change; the frame only reads the cache.
         let matches = self.current_matches().to_vec();
+        if std::env::var_os("JUST_OPEN_TIMING").is_some() && !matches.is_empty() {
+            eprintln!("[matches] {} hits, first {:?}", matches.len(), matches.first());
+        }
         let current_match = self.find.current;
         let highlight = self.active_highlight_suffix();
         // While the find bar is open, Enter belongs to it, not to the document.

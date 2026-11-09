@@ -184,3 +184,91 @@ fn the_bottom_of_the_bar_reveals_the_last_row_of_a_mapped_file() {
     assert!(first > total - 100, "first row {first} of {total} is near the end");
     assert_eq!(doc.line_col(doc.len()).0, total - 1, "the final offset is the last row");
 }
+/// Rectangles the painter was asked to fill, for the match-band check.
+fn filled_rects(matches: &[(usize, usize)]) -> Vec<egui::Rect> {
+    filled_rects_of(doc_sample(), matches)
+}
+
+/// An editable sample: small, and enough to show a band.
+fn doc_sample() -> Doc {
+    Doc::new("第一行 abc\n第二行 def 目标\n第三行 ghi\n".to_owned())
+}
+
+/// The same rows behind a mapping, which is the case a 500 MB file takes.
+fn mapped_sample() -> Doc {
+    let dir = std::env::temp_dir().join("just-open-band");
+    std::fs::create_dir_all(&dir).expect("temp dir");
+    let path = dir.join(format!("rows-{}.txt", std::process::id()));
+    std::fs::write(&path, "第一行 abc\n第二行 def 目标\n第三行 ghi\n").expect("sample");
+    let mapped = crate::app::mapped::Mapped::open(&path).expect("map");
+    while mapped.progress().is_some() {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    Doc::from_mapped(mapped)
+}
+
+fn filled_rects_of(mut doc: Doc, matches: &[(usize, usize)]) -> Vec<egui::Rect> {
+    let ctx = Context::default();
+    let mut rows = RowCache::default();
+    let mut followed = usize::MAX;
+    let mut wrap_cache = None;
+    let output = ctx.run_ui(RawInput::default(), |ui| {
+        let settings = &mut ViewSettings {
+            font_size: 13.0,
+            font: egui::FontId::monospace(13.0),
+            palette: crate::theme::active(),
+            offset: 0.0,
+            x_offset: 0.0,
+            editable: false,
+            highlight: None,
+            matches,
+            current_match: 0,
+            rows: &mut rows,
+            block_enter: false,
+            followed: &mut followed,
+            wrap_enabled: false,
+            wrap_cache: &mut wrap_cache,
+            wrap_measured_elsewhere: false,
+        };
+        viewer::view(ui, &mut doc, 0, settings);
+    });
+    let mut rects = Vec::new();
+    for clipped in output.shapes {
+        collect_rects(clipped.shape, &mut rects);
+    }
+    rects
+}
+
+fn collect_rects(shape: egui::Shape, out: &mut Vec<egui::Rect>) {
+    match shape {
+        egui::Shape::Rect(rect) if rect.fill != egui::Color32::TRANSPARENT => out.push(rect.rect),
+        egui::Shape::Vec(shapes) => {
+            for shape in shapes {
+                collect_rects(shape, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+#[test]
+fn a_match_leaves_a_band_behind_its_characters() {
+    // Four hits is what the bar counted on a 500 MB file; the band never appeared. This asks
+    // the painter directly: with a match in view, is any rectangle filled where the match is?
+    let without = filled_rects(&[]);
+    let mapped_without = filled_rects_of(mapped_sample(), &[]);
+    let mapped_with = filled_rects_of(mapped_sample(), &[(15, 21)]);
+    assert!(
+        mapped_with.len() > mapped_without.len(),
+        "a mapped match painted no band: {} -> {}",
+        mapped_without.len(),
+        mapped_with.len()
+    );
+    let with = filled_rects(&[(15, 21)]);
+    assert!(
+        with.len() > without.len(),
+        "a match painted no extra band: {} -> {}",
+        without.len(),
+        with.len()
+    );
+}

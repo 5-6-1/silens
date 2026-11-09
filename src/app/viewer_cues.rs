@@ -89,15 +89,17 @@ pub(crate) fn draw_matches(
         Some(map) => (map.resolve(first).0, map.resolve(last.saturating_sub(1)).0),
         None => (first, last.saturating_sub(1)),
     };
-    let from = doc.byte_of_char(doc.index_of(first_row, 0));
-    let to = doc.byte_of_char(doc.index_of(last_row, 0));
     let font_id = egui::FontId::monospace(settings.font_size);
     let advance = settings.font_size * 0.6;
+
     for (index, (start, end)) in settings.matches.iter().enumerate() {
-        if *end < from || *start > to {
+        let (line, column) = doc.line_col(doc.char_of_byte(*start));
+        // The visible rows decide what is painted. A byte window was meant to save work on a
+        // file with thousands of hits, but it was a second opinion about the same fact — and it
+        // disagreed: every hit was rejected as "past the window" and no band ever appeared.
+        if line < first_row || line > last_row {
             continue;
         }
-        let (line, column) = doc.line_col(doc.char_of_byte(*start));
         let line_text = doc.line_text(line);
         // With wrap on, a match sits on its row's visual line, and its x starts at the
         // beginning of that chunk: measuring from the row's start put every hit far right of
