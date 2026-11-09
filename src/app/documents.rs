@@ -248,6 +248,29 @@ impl App {
                 return scan.hits().to_vec();
             }
         }
+        // A buffer with no unsaved changes *is* the file on disk, so the search can read the same
+        // bytes the read-only side scans: ~1 GB/s instead of ~130 MB/s, streamed off the frame.
+        // Once the reader edits, bytes and buffer diverge and the rope is searched instead.
+        let dirty = self.state.get(self.active).is_some_and(|state| state.dirty);
+        let path = match self.tabs.get(self.active).map(|doc| doc.source().clone()) {
+            Some(Source::Direct(path)) if !dirty => Some(path),
+            _ => None,
+        };
+        if let Some(path) = path
+            && let Ok(bytes) = super::mapped::Mapped::open_bytes(&path)
+        {
+            let query = self.find.query.clone();
+            let case = self.find.case;
+            let stale =
+                self.find.scan.as_ref().is_none_or(|scan| !scan.matches_query(&query, case));
+            if stale {
+                self.find.scan = Some(super::find_scan::Scan::start(bytes, &query, case));
+            }
+            if let Some(scan) = self.find.scan.as_mut() {
+                scan.drain();
+                return scan.hits().to_vec();
+            }
+        }
         if let Some(doc) = self.state.get(self.active).and_then(|state| state.editor.as_ref()) {
             // Typing searches the first few MB; Enter searches everything. Scanning
             // 80 MB on every keystroke would freeze the bar.

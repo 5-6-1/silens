@@ -88,6 +88,10 @@ impl Settings {
                     let name = key.trim_start_matches("typography.").to_owned();
                     settings.typography.insert(name, value.to_owned());
                 }
+                key if key.starts_with("config_for.") => {
+                    let suffix = key.trim_start_matches("config_for.").to_owned();
+                    settings.config_for.insert(suffix, value.to_owned());
+                }
                 "sidebar_open" => settings.sidebar_open = value == "true",
                 "sidebar_width" => {
                     if let Ok(width) = value.parse() {
@@ -122,6 +126,11 @@ impl Settings {
         for (name, values) in &self.typography {
             text.push_str(&format!("typography.{name} = {values}\n"));
         }
+        // A configuration picked by hand for a suffix. The picker has always written this map,
+        // and nothing has ever saved it — so the choice lasted until the next launch.
+        for (suffix, name) in &self.config_for {
+            text.push_str(&format!("config_for.{suffix} = {name}\n"));
+        }
         if let Some(last) = &self.last_path {
             text.push_str(&format!("last_path = {}\n", last.display()));
         }
@@ -149,6 +158,10 @@ mod tests {
                 continue;
             };
             let key = key.trim();
+            if let Some(suffix) = key.strip_prefix("config_for.") {
+                loaded.config_for.insert(suffix.to_owned(), value.to_owned());
+                continue;
+            }
             if key.starts_with("typography.") {
                 loaded.typography.insert(
                     key.trim_start_matches("typography.").to_owned(),
