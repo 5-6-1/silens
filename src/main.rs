@@ -12,7 +12,7 @@ use just_open::types::document::{Data, Document, Source, Ty};
 use just_open::types::kind::Kind;
 use std::path::PathBuf;
 
-/// First window size, overridable with JUST_OPEN_WINDOW; one layout of this costs ~50 ms.
+/// First window size; one layout of this costs ~50 ms.
 const WINDOW_BYTES: usize = 64 * 1024;
 
 /// How long the pointer must rest on a tab before the full path appears.
@@ -22,13 +22,12 @@ const TOOLTIP_DELAY: f32 = 0.6;
 const FIND_H: f32 = 40.0;
 /// Bytes added each time the reader scrolls past the end of a huge file.
 const CHUNK_BYTES: usize = 4 * 1024 * 1024;
-/// Above this the editor is slow enough that the status bar says so; editing still works.
+/// Above this the status bar warns that edits are slow; editing still works.
 const MAX_EDIT_BYTES: usize = 8 * 1024 * 1024;
 /// Hard cap on how much of one file is kept in memory.
 const MAX_LOADED_BYTES: u64 = 128 * 1024 * 1024;
-/// Above this a file opens read-only. Measured: loading a file whole costs 49 ms at 32 MB,
-/// 97 ms at 64 MB and 206 ms at 128 MB, while the cost of an edit does not grow with the file.
-/// The threshold is where opening stops feeling instant (`docs/bench-baseline.md`).
+/// Above this a file opens read-only: loading whole costs 49 ms at 32 MB, 97 at 64, 206 at 128,
+/// while an edit costs the same at any size (`docs/bench-baseline.md`).
 pub(crate) const READ_ONLY_BYTES: u64 = 32 * 1024 * 1024;
 
 /// A close that needs the unsaved-changes answer first.
