@@ -280,20 +280,24 @@ pub(crate) fn view(
         super::viewer_cues::bracket_box(&painter, doc, &canvas, first, last);
     }
 
-    if settings.editable {
+    {
         let (line, column) = doc.line_col(doc.caret());
         let x = super::viewer_cues::caret_x(ui, doc, settings, gutter, x_offset, &font);
         // Only when the caret moved: a reader who scrolled sideways must be able to stay
-        // there, the same rule the vertical axis follows.
+        // there, the same rule the vertical axis follows. This runs on the read-only side too:
+        // a search jumps the caret to the hit, and without the reveal the hit sat off screen to
+        // the right — the highlight was there, just not in view.
         if follow {
             x_offset = super::viewer_xscroll::reveal(clip, x, x_offset, max_x, 24.0);
         }
-        let caret_visual = visual_of(settings, doc, line, column);
-        painter.rect_filled(
-            Rect::from_min_size(pos2(x, top_of(caret_visual, offset)), vec2(1.5, row_h)),
-            0.0,
-            settings.palette.text,
-        );
+        if settings.editable {
+            let caret_visual = visual_of(settings, doc, line, column);
+            painter.rect_filled(
+                Rect::from_min_size(pos2(x, top_of(caret_visual, offset)), vec2(1.5, row_h)),
+                0.0,
+                settings.palette.text,
+            );
+        }
     }
 
     // The IME composition is text like any other; the underline is the only cue it needs,
