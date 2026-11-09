@@ -14,6 +14,22 @@ const HIGHLIGHT_SUFFIXES: &[&str] = &[
     "sass", "md", "markdown", "mdx", "sql", "diff", "patch", "cmake", "tex", "typ", "proto",
     "graphql", "swift", "scala", "ex", "exs", "erl", "hs", "ml", "r", "jl", "nim", "zig", "v",
 ];
+/// What to colour a document with.
+///
+/// The reader's setting wins: a language name forces that grammar, `text` (or 无) means no
+/// colour at all, and an empty value asks the suffix — which is why `.txt` is plain here
+/// without a separate "plain text" configuration.
+pub(crate) fn syntax_hint(chosen: &str, suffix: Option<&str>) -> Option<String> {
+    let chosen = chosen.trim();
+    if !chosen.is_empty() {
+        return match chosen.to_ascii_lowercase().as_str() {
+            "text" | "plain" | "none" | "无" | "纯文本" => None,
+            _ => Some(chosen.to_owned()),
+        };
+    }
+    suffix.filter(|suffix| has_grammar(suffix)).map(str::to_owned)
+}
+
 /// Whether the bundled grammars know this suffix.
 ///
 /// A static list keeps the grammar set (and its memory) unloaded until a file that can use it
@@ -114,6 +130,17 @@ fn highlighting_follows_the_grammar_set() {
     assert!(has_grammar("py"));
     assert!(!has_grammar("txt"), "plain text has no grammar to colour with");
     assert!(!has_grammar("log"));
+}
+
+#[test]
+fn the_reader_can_force_or_refuse_a_language() {
+    // Empty asks the suffix; a name forces that grammar; text refuses colour entirely.
+    assert_eq!(syntax_hint("", Some("txt")), None);
+    assert_eq!(syntax_hint("", Some("rs")).as_deref(), Some("rs"));
+    assert_eq!(syntax_hint("rust", Some("txt")).as_deref(), Some("rust"));
+    assert_eq!(syntax_hint("text", Some("rs")), None);
+    assert_eq!(syntax_hint("纯文本", Some("rs")), None);
+    assert_eq!(syntax_hint("  ", None), None, "no suffix, no colour");
 }
 
 #[cfg(test)]

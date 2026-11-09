@@ -20,6 +20,8 @@ pub struct Settings {
     pub sidebar_width: f32,
     /// Configuration chosen by hand for a suffix, e.g. `txt = WebView 文本`.
     pub config_for: std::collections::BTreeMap<String, String>,
+    /// Per suffix: which grammar to colour with, overriding the suffix itself.
+    pub syntax: std::collections::BTreeMap<String, String>,
     /// `light`, `dark` or `system`.
     pub theme: String,
     /// Tabs to reopen: `path\tmode\tview-config\tedit-config`.
@@ -41,6 +43,7 @@ impl Default for Settings {
             sidebar_open: true,
             sidebar_width: 240.0,
             config_for: Default::default(),
+            syntax: Default::default(),
             theme: "system".to_owned(),
             session: Vec::new(),
             typography: Default::default(),
@@ -57,13 +60,18 @@ pub fn path() -> Option<PathBuf> {
 
 impl Settings {
     pub fn load() -> Self {
-        let mut settings = Self::default();
         let Some(path) = path() else {
-            return settings;
+            return Self::default();
         };
         let Ok(text) = fs::read_to_string(path) else {
-            return settings;
+            return Self::default();
         };
+        Settings::parse(&text)
+    }
+
+    /// Read settings from a text block: what `load` does, without the file.
+    pub(crate) fn parse(text: &str) -> Self {
+        let mut settings = Self::default();
         for line in text.lines() {
             let line = line.trim();
             if line.is_empty() || line.starts_with('#') {
@@ -91,6 +99,10 @@ impl Settings {
                 key if key.starts_with("config_for.") => {
                     let suffix = key.trim_start_matches("config_for.").to_owned();
                     settings.config_for.insert(suffix, value.to_owned());
+                }
+                key if key.starts_with("syntax.") => {
+                    let suffix = key.trim_start_matches("syntax.").to_owned();
+                    settings.syntax.insert(suffix, value.to_owned());
                 }
                 "sidebar_open" => settings.sidebar_open = value == "true",
                 "sidebar_width" => {
@@ -128,6 +140,9 @@ impl Settings {
         }
         // A configuration picked by hand for a suffix. The picker has always written this map,
         // and nothing has ever saved it — so the choice lasted until the next launch.
+        for (suffix, language) in &self.syntax {
+            text.push_str(&format!("syntax.{suffix} = {language}\n"));
+        }
         for (suffix, name) in &self.config_for {
             text.push_str(&format!("config_for.{suffix} = {name}\n"));
         }
@@ -143,6 +158,21 @@ mod tests {
     use super::*;
 
     /// The settings file stores typography per configuration name; this pins the format.
+    #[test]
+    fn the_syntax_choice_round_trips_through_a_text_block() {
+        // The panel writes it, the next launch must read it back: a per-suffix language.
+        let mut settings = Settings::default();
+        settings.syntax.insert("txt".to_owned(), "rust".to_owned());
+        // One line, in the shape `save` writes it; `load` is the reader under test.
+        let mut text = String::new();
+        for (suffix, language) in &settings.syntax {
+            text.push_str(&format!("syntax.{suffix} = {language}\n"));
+        }
+        assert_eq!(text, "syntax.txt = rust\n");
+        let parsed = Settings::parse(&text);
+        assert_eq!(parsed.syntax.get("txt").map(String::as_str), Some("rust"));
+    }
+
     #[test]
     fn typography_round_trips_through_a_text_block() {
         let mut settings = Settings::default();

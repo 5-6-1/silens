@@ -15,7 +15,7 @@ pub(crate) use json::JsonConfigure;
 pub(crate) use mappings::Mappings;
 pub(crate) use markdown::MarkdownConfigure;
 pub(crate) use svg::SvgConfigure;
-pub(crate) use text::has_grammar;
+pub(crate) use text::syntax_hint;
 pub(crate) use text::{DefaultConfigure, ReadOnlyConfigure};
 
 /// In match order: the first configuration admitting a suffix wins.

@@ -247,6 +247,34 @@ impl App {
             if !parameters.is_empty() {
                 ui.separator();
                 ui.label(egui::RichText::new("配置参数").size(11.0).color(theme::text3()));
+                // `语法`: what to colour this file as — empty asks the suffix, `text` draws it
+                // plain, a name forces that grammar. Per suffix: it is a property of the kind of
+                // file, so it is edited here beside the other parameters of the text view.
+                if let Some(suffix) = self.active_suffix()
+                    && !CONFIGURES[current].read_only()
+                    && CONFIGURES[current].aspect() == Aspect::Edit
+                {
+                    let mut value = self.settings.syntax.get(&suffix).cloned().unwrap_or_default();
+                    ui.horizontal(|ui| {
+                        ui.label(egui::RichText::new("语法").size(12.0));
+                        let edit = ui.add(
+                            egui::TextEdit::singleline(&mut value)
+                                .id(egui::Id::unique("syntax-hint"))
+                                .desired_width(90.0)
+                                .hint_text("自动"),
+                        );
+                        if edit.changed() {
+                            let value = value.trim().to_owned();
+                            if value.is_empty() {
+                                self.settings.syntax.remove(&suffix);
+                            } else {
+                                self.settings.syntax.insert(suffix.clone(), value);
+                            }
+                            self.settings.save();
+                            self.refresh_highlight();
+                        }
+                    });
+                }
                 for parameter in parameters {
                     let mut value = self.config_values[current]
                         .get(parameter.key)
