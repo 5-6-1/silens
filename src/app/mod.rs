@@ -13,6 +13,7 @@ pub(crate) mod find;
 pub(crate) mod find_bar;
 pub(crate) mod find_regex;
 pub(crate) mod find_scan;
+pub(crate) mod folder_search;
 pub(crate) mod font_names;
 pub(crate) mod fonts;
 pub(crate) mod frame;

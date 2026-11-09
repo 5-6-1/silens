@@ -2,15 +2,6 @@
 
 use crate::*;
 
-/// Left panel state: root plus lazily listed / expanded directories.
-#[derive(Default)]
-/// One search hit inside the sidebar root.
-pub(crate) struct SearchHit {
-    path: PathBuf,
-    line: usize,
-    text: String,
-}
-
 /// One row of the folder tree.
 pub(crate) struct TreeNode {
     pub(crate) name: String,
@@ -18,72 +9,51 @@ pub(crate) struct TreeNode {
     pub(crate) is_dir: bool,
 }
 
+/// Left panel state: the root, its listings, and the current folder search.
 #[derive(Default)]
 pub(crate) struct Sidebar {
     root: PathBuf,
     query: String,
-    results: Vec<SearchHit>,
+    results: Vec<super::folder_search::SearchHit>,
+    /// The search in progress, if any.
+    walk: Option<super::folder_search::Walk>,
+    /// When the field last changed, so a pause starts the search.
+    typed: Option<std::time::Instant>,
+    /// Files the last finished walk read, for the status line.
+    last_files: usize,
     pub(crate) expanded: std::collections::HashSet<PathBuf>,
     pub(crate) listings: std::collections::HashMap<PathBuf, Vec<TreeNode>>,
 }
 
 impl Sidebar {
-    /// Case-insensitive substring search under the root. Bounded so a huge tree
-    /// cannot stall the UI: depth 12, files up to 1 MB, at most 200 hits.
-    fn search(&self) -> Vec<SearchHit> {
-        let query = self.query.trim().to_lowercase();
-        if query.is_empty() {
-            return Vec::new();
+    /// Start (or restart) the folder search for the current query.
+    fn restart_search(&mut self) {
+        self.results.clear();
+        self.walk = (!self.query.trim().is_empty())
+            .then(|| super::folder_search::Walk::start(self.root.clone(), &self.query));
+    }
+
+    /// Spend a slice of this frame on the walk, if one is running.
+    ///
+    /// 6 ms keeps a frame inside its budget while still covering thousands of files a second;
+    /// the hits a slice finds are visible immediately, so the list fills in as it goes.
+    pub(crate) fn step_search(&mut self) {
+        let Some(walk) = self.walk.as_mut() else {
+            return;
+        };
+        let done = walk.step(std::time::Duration::from_millis(6));
+        self.results = walk.hits().to_vec();
+        if done {
+            self.walk = None;
         }
-        let mut hits = Vec::new();
-        let mut stack = vec![(self.root.clone(), 0usize)];
-        while let Some((dir, depth)) = stack.pop() {
-            if depth > 12 || hits.len() >= 200 {
-                break;
-            }
-            let Ok(entries) = std::fs::read_dir(&dir) else {
-                continue;
-            };
-            for entry in entries.flatten() {
-                let path = entry.path();
-                let name = entry.file_name().to_string_lossy().into_owned();
-                if name.starts_with('.') || name == "target" || name == "node_modules" {
-                    continue;
-                }
-                let Ok(kind) = entry.file_type() else {
-                    continue;
-                };
-                if kind.is_dir() {
-                    stack.push((path, depth + 1));
-                    continue;
-                }
-                let Ok(meta) = entry.metadata() else {
-                    continue;
-                };
-                if meta.len() > 1024 * 1024 {
-                    continue;
-                }
-                let Ok(bytes) = std::fs::read(&path) else {
-                    continue;
-                };
-                let Ok(text) = std::str::from_utf8(&bytes) else {
-                    continue;
-                };
-                for (index, line) in text.lines().enumerate() {
-                    if line.to_lowercase().contains(&query) {
-                        hits.push(SearchHit {
-                            path: path.clone(),
-                            line: index + 1,
-                            text: line.trim().chars().take(80).collect(),
-                        });
-                        if hits.len() >= 200 {
-                            return hits;
-                        }
-                    }
-                }
-            }
-        }
-        hits
+    }
+
+    pub(crate) fn search_running(&self) -> bool {
+        self.walk.is_some()
+    }
+
+    pub(crate) fn files_scanned(&self) -> usize {
+        self.walk.as_ref().map_or(self.last_files, |walk| walk.files_scanned())
     }
 
     pub(crate) fn new(root: PathBuf) -> Self {
@@ -93,6 +63,7 @@ impl Sidebar {
         sidebar
     }
 
+    /// List one directory's entries: folders first, then names.
     fn list(dir: &std::path::Path) -> Vec<TreeNode> {
         let mut entries = Vec::new();
         if let Ok(read_dir) = std::fs::read_dir(dir) {
@@ -135,6 +106,10 @@ impl App {
     /// Left panel: lazily listed folder tree, click a file to open it.
     pub(crate) fn sidebar_ui(&mut self, ui: &mut egui::Ui, rect: egui::Rect) {
         ui.painter().rect_filled(rect, 0.0, theme::chrome());
+        // A folder search spends a slice of this frame; the results below are what it has.
+        if let Some(sidebar) = self.sidebar.as_mut() {
+            sidebar.step_search();
+        }
 
         // Search field pinned to the top of the panel.
         let search_rect = egui::Rect::from_min_size(
@@ -156,12 +131,22 @@ impl App {
                     .desired_width(search_rect.width())
                     .hint_text("在文件夹中搜索"),
             );
-            query_changed = response.lost_focus()
-                && search_ui.input(|input| input.key_pressed(egui::Key::Enter));
+            if response.changed() {
+                sidebar.typed = Some(std::time::Instant::now());
+            }
+            // Enter searches at once; otherwise half a second of quiet does it, the same rule
+            // the find bar uses. The old code wanted Enter *and* a lost focus at once, which
+            // almost never happened together.
+            let paused = sidebar
+                .typed
+                .is_some_and(|at| at.elapsed() >= std::time::Duration::from_millis(500));
+            query_changed = search_ui.input(|input| input.key_pressed(egui::Key::Enter)) || paused;
+            if paused {
+                sidebar.typed = None;
+            }
         }
         if query_changed && let Some(sidebar) = self.sidebar.as_mut() {
-            let hits = sidebar.search();
-            sidebar.results = hits;
+            sidebar.restart_search();
         }
 
         let query = self
@@ -169,6 +154,8 @@ impl App {
             .as_ref()
             .map(|sidebar| sidebar.query.trim().to_owned())
             .unwrap_or_default();
+        let running = self.sidebar.as_ref().is_some_and(Sidebar::search_running);
+        let scanned = self.sidebar.as_ref().map_or(0, Sidebar::files_scanned);
         let results = self
             .sidebar
             .as_ref()
@@ -196,15 +183,14 @@ impl App {
                 .id_salt("sidebar-results-scroll")
                 .auto_shrink([false, false])
                 .show(&mut results_ui, |ui| {
-                    ui.label(
-                        egui::RichText::new(if results.is_empty() {
-                            format!("没有找到「{query}」")
-                        } else {
-                            format!("{} 处匹配", results.len())
-                        })
-                        .size(11.0)
-                        .color(theme::text3()),
-                    );
+                    let header = if running {
+                        format!("{} 处匹配 · 搜索中…", results.len())
+                    } else if results.is_empty() {
+                        format!("没有找到「{query}」")
+                    } else {
+                        format!("{} 处匹配 · {} 个文件", results.len(), scanned)
+                    };
+                    ui.label(egui::RichText::new(header).size(11.0).color(theme::text3()));
                     for (path, line, text) in &results {
                         let name = path
                             .file_name()

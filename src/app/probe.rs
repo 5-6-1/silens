@@ -10,6 +10,10 @@ use super::doc::Doc;
 
 /// Runs the probe when the environment asks for it. Returns whether it ran.
 pub(crate) fn run_if_requested() -> bool {
+    if let Some(spec) = std::env::var_os("JUST_OPEN_FOLDER") {
+        folder(&spec.to_string_lossy());
+        return true;
+    }
     if std::env::var_os("JUST_OPEN_EDITOR").is_some() {
         report_editor();
         return true;
@@ -208,5 +212,32 @@ fn report_mapped_find(needle: &str) {
     );
     for (start, _) in hits.iter().take(3) {
         println!("[find-mapped]   row {}", doc.line_col(*start).0 + 1);
+    }
+}
+
+/// `dir|query`: walk the folder the way the sidebar does, then print what it found.
+fn folder(spec: &str) {
+    let (dir, query) = spec.rsplit_once('|').unwrap_or((spec, ""));
+    let started = std::time::Instant::now();
+    let mut walk = crate::app::folder_search::Walk::start(dir.into(), query);
+    let mut frames = 0;
+    let mut worst = std::time::Duration::ZERO;
+    loop {
+        let slice = std::time::Instant::now();
+        if walk.step(std::time::Duration::from_millis(6)) {
+            break;
+        }
+        worst = worst.max(slice.elapsed());
+        frames += 1;
+    }
+    println!(
+        "folder {dir} for {query:?}: {} hits in {} files, {frames} slices, worst slice {:.1} ms, total {:.1} ms",
+        walk.hits().len(),
+        walk.files_scanned(),
+        worst.as_secs_f64() * 1000.0,
+        started.elapsed().as_secs_f64() * 1000.0
+    );
+    for hit in walk.hits().iter().take(10) {
+        println!("  {}:{} {}", hit.path.display(), hit.line, hit.text);
     }
 }
