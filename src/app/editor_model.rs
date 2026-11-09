@@ -67,8 +67,7 @@ impl Editor {
     pub(crate) fn text_in(&self, from: usize, to: usize) -> String {
         let snapshot = self.buffer.snapshot();
         let to = to.min(snapshot.len());
-        let from = from.min(to);
-        snapshot.text_for_range(from..to).collect()
+        snapshot.text_for_range(from.min(to)..to).collect()
     }
 
     /// Bytes in the document.
