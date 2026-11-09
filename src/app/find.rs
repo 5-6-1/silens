@@ -10,11 +10,36 @@ impl App {
         (!trimmed.is_empty() && !trimmed.contains('\n')).then(|| trimmed.to_owned())
     }
 
+    /// Close the bar and forget what it found.
+    ///
+    /// Escape used to only set `open = false`, leaving the match list (and so the bands on the
+    /// text) in place; the × button cleared it. Two ways to close, two behaviours — now all of
+    /// them come through here.
+    pub(crate) fn close_find(&mut self) {
+        self.find.open = false;
+        self.find.matches.clear();
+        self.find.scan = None;
+        self.find.stepped = None;
+        self.find.pending = None;
+        self.find.searched = (usize::MAX, String::new(), false, false, 0);
+    }
+
     /// All matches of the current query in the active document.
     ///
     /// Cached: the find bar asks every frame, and on an 80 MB document a search costs
     /// tens of milliseconds. The cache key is everything the answer depends on.
     pub(crate) fn current_matches(&mut self) -> &[(usize, usize)] {
+        // The bar is closed, so nothing matches: clearing the list when the bar closed was
+        // undone by the very next frame, which simply searched again from the query still in
+        // the field — and the bands stayed on the text after Escape.
+        if !self.find.open {
+            self.find.matches.clear();
+            self.find.scan = None;
+            self.find.stepped = None;
+            self.find.pending = None;
+            self.find.searched = (usize::MAX, String::new(), false, false, 0);
+            return &self.find.matches;
+        }
         // A 150 ms pause is what separates typing from a query worth running; without it
         // every keystroke scanned the file and the bar stuttered.
         if let Some(since) = self.find.pending {
@@ -51,6 +76,9 @@ impl App {
             if self.find.current >= self.find.matches.len() {
                 self.find.current = 0;
             }
+        }
+        if std::env::var_os("JUST_OPEN_QUERY").is_some() {
+            eprintln!("[find] open={} n={}", self.find.open, self.find.matches.len());
         }
         &self.find.matches
     }

@@ -84,6 +84,21 @@ struct FindState {
     /// When the query last changed, so typing does not search on every keystroke.
     pub(crate) pending: Option<std::time::Instant>,
 }
+impl FindState {
+    /// `JUST_OPEN_QUERY=<text>`: open the bar with this query already filled in.
+    ///
+    /// Typing into a field through SendKeys loses characters, which made a screenshot check of
+    /// the match band unreliable; this sets the field, so only the band itself is under test.
+    fn with_probe_query() -> Self {
+        let mut find = Self::default();
+        if let Some(query) = std::env::var_os("JUST_OPEN_QUERY") {
+            find.open = true;
+            find.query = query.to_string_lossy().into_owned();
+            find.pending = Some(std::time::Instant::now());
+        }
+        find
+    }
+}
 
 #[derive(Default)]
 struct TabState {
@@ -264,7 +279,7 @@ impl App {
             show_about: false,
             cache: configure::Cache::default(),
             settings,
-            find: FindState::default(),
+            find: FindState::with_probe_query(),
             goto_open: false,
             goto_line: String::new(),
             goto_focus: false,

@@ -127,13 +127,7 @@ impl App {
             2 => self.step_match(false),
             3 => self.replace_current(),
             4 => self.replace_all(),
-            5 => {
-                self.find.open = false;
-                // The underlay is drawn from these hits: leaving them behind paints
-                // highlights for a search the reader has already closed.
-                self.find.matches.clear();
-                self.find.searched = (usize::MAX, String::new(), false, false, 0);
-            }
+            5 => self.close_find(),
             _ => {}
         }
     }

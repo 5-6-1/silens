@@ -185,7 +185,11 @@ impl App {
             self.show_shortcuts = true;
         }
         if command && pressed(egui::Key::F) {
-            self.find.open = !self.find.open;
+            if self.find.open {
+                self.close_find();
+            } else {
+                self.find.open = true;
+            }
             self.find.focus_query = self.find.open;
         }
         if command && (pressed(egui::Key::G) || pressed(egui::Key::L)) {
@@ -201,7 +205,7 @@ impl App {
                 self.step_match(!backwards);
             }
             if ctx.input(|input| input.key_pressed(egui::Key::Escape)) {
-                self.find.open = false;
+                self.close_find();
             }
         }
 
