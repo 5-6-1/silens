@@ -314,3 +314,25 @@ fn find_sees_an_edit_immediately() {
     doc.insert(" beta");
     assert_eq!(doc.find("beta", true).len(), 1);
 }
+#[test]
+fn a_crlf_file_puts_the_column_where_the_row_text_says_it_is() {
+    let doc = doc("aaaa TARGET bbbb\r\ncccc TARGET dddd\r\neeeeee TARGET ffff\r\n");
+    let hits = doc.find("TARGET", true);
+    let mut seen = Vec::new();
+    for (start, _) in &hits {
+        let (row, column) = doc.line_col(*start);
+        let row_text = doc.line_text(row);
+        let prefix: String = row_text.chars().take(column).collect();
+        println!("start={start} row={row} col={column} prefix={prefix:?} text={row_text:?}");
+        seen.push((row_text, column));
+    }
+    // The band paints `column` characters of the row text, so the prefix must be the text
+    // before the match — with CRLF terminators that is one character short otherwise.
+    for (row_text, column) in &seen {
+        let prefix: String = row_text.chars().take(*column).collect();
+        assert!(
+            prefix.ends_with(' '),
+            "prefix {prefix:?} should end at the space before TARGET in {row_text:?}"
+        );
+    }
+}

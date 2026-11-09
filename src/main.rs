@@ -85,10 +85,8 @@ struct FindState {
     pub(crate) pending: Option<std::time::Instant>,
 }
 impl FindState {
-    /// `JUST_OPEN_QUERY=<text>`: open the bar with this query already filled in.
-    ///
-    /// Typing into a field through SendKeys loses characters, which made a screenshot check of
-    /// the match band unreliable; this sets the field, so only the band itself is under test.
+    /// `JUST_OPEN_QUERY=<text>`: open the bar with this query filled in, so a band screenshot
+    /// does not depend on typing into the field.
     fn with_probe_query() -> Self {
         let mut find = Self::default();
         if let Some(query) = std::env::var_os("JUST_OPEN_QUERY") {

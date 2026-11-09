@@ -63,25 +63,6 @@ impl Mapped {
         Ok(Self { map, index })
     }
 
-    /// Map a file for reading only, without building the line index.
-    ///
-    /// A search walks the bytes from start to end; it has no use for line starts, and the
-    /// background scan would compete for the disk with the scan the reader asked for.
-    pub(crate) fn open_bytes(path: &Path) -> io::Result<Arc<Self>> {
-        let file = std::fs::File::open(path)?;
-        // Safety: read-only mapping, and this type never writes.
-        let map = unsafe { Mmap::map(&file)? };
-        Ok(Arc::new(Self {
-            map: Arc::new(map),
-            index: Arc::new(Index {
-                starts: RwLock::new(vec![0]),
-                scanned: AtomicU64::new(0),
-                done: AtomicBool::new(true),
-                len: 0,
-            }),
-        }))
-    }
-
     /// Bytes in the file.
     pub(crate) fn len(&self) -> u64 {
         self.map.len() as u64
