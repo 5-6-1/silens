@@ -42,10 +42,8 @@ impl App {
             let index = self.active;
             if let Some(state) = self.state.get_mut(index) {
                 state.mode = mode;
-                state.view_config =
-                    CONFIGURES.iter().position(|configure| configure.name() == view);
-                state.edit_config =
-                    CONFIGURES.iter().position(|configure| configure.name() == edit);
+                state.view_config = crate::configure::by_name(&view);
+                state.edit_config = crate::configure::by_name(&edit);
             }
         }
         // The tab that was active stays active.

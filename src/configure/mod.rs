@@ -35,6 +35,16 @@ pub(crate) const PLAIN_CONFIG: usize = 6;
 /// Index of the read-only configuration, which a large file opens with.
 pub(crate) const READ_ONLY_CONFIG: usize = 5;
 
+/// The index of a configuration by name, resolving the names that were merged away: a
+/// `settings.conf` or session line that still says 纯文本 or 高亮 has to keep working.
+pub(crate) fn by_name(name: &str) -> Option<usize> {
+    let name = match name {
+        "纯文本" | "高亮" => "默认",
+        other => other,
+    };
+    CONFIGURES.iter().position(|configure| configure.name() == name)
+}
+
 use std::collections::HashMap;
 
 use egui::Ui;
@@ -313,6 +323,20 @@ pub struct Parameter {
 pub type ParameterValues = HashMap<&'static str, f32>;
 pub(crate) mod typography;
 pub use typography::typography_parameters;
+
+#[cfg(test)]
+mod name_tests {
+    use super::*;
+
+    #[test]
+    fn a_retired_name_resolves_to_the_configuration_that_replaced_it() {
+        // A settings file written before the merge still has to open the same way.
+        let merged = by_name("默认").expect("默认");
+        assert_eq!(by_name("纯文本"), Some(merged));
+        assert_eq!(by_name("高亮"), Some(merged));
+        assert_eq!(by_name("没有这个配置"), None);
+    }
+}
 
 #[cfg(test)]
 #[path = "aspect_tests.rs"]
