@@ -256,36 +256,44 @@ impl App {
                     let suffix = self.active_suffix();
                     self.syntax_row(ui, suffix.as_deref());
                 }
-                for parameter in parameters {
-                    let mut value = self.config_values[current]
-                        .get(parameter.key)
-                        .copied()
-                        .unwrap_or(parameter.default);
-                    ui.horizontal(|ui| {
-                        ui.label(egui::RichText::new(parameter.label).size(12.0));
-                        if ui
-                            .add(
-                                egui::Slider::new(&mut value, parameter.min..=parameter.max)
-                                    .step_by(1.0)
-                                    .fixed_decimals(0),
-                            )
-                            .changed()
-                        {
-                            if let Some(values) = self.config_values.get_mut(current) {
-                                values.insert(parameter.key, value);
+                // Every row looks the same: label, a − value + stepper, nothing else. A slider at
+                // this width drew as a bare slot with the number parked far away.
+                egui::Grid::new("config-parameters").num_columns(2).spacing([12.0, 6.0]).show(
+                    ui,
+                    |ui| {
+                        for parameter in parameters {
+                            let mut value = self.config_values[current]
+                                .get(parameter.key)
+                                .copied()
+                                .unwrap_or(parameter.default);
+                            ui.label(egui::RichText::new(parameter.label).size(12.0));
+                            let changed = if (parameter.max - parameter.min) <= 1.0 {
+                                let mut on = value >= 0.5;
+                                let clicked = ui.checkbox(&mut on, "").changed();
+                                if clicked {
+                                    value = if on { 1.0 } else { 0.0 };
+                                }
+                                clicked
+                            } else {
+                                Self::stepper(ui, &mut value, parameter.min, parameter.max)
+                            };
+                            ui.end_row();
+                            if changed {
+                                if let Some(values) = self.config_values.get_mut(current) {
+                                    values.insert(parameter.key, value);
+                                }
+                                if parameter.key == "size" {
+                                    self.settings.font_size = value;
+                                    self.settings.save();
+                                }
+                                self.render = None;
                             }
-                            if parameter.key == "size" {
-                                self.settings.font_size = value;
-                                self.settings.save();
-                            }
-                            self.render = None;
                         }
-                    });
-                }
+                    },
+                );
             }
         });
-        // Open while the reader is using it: a click inside keeps it, Escape or a click outside
-        // closes it, and picking a configuration closes it because the question was answered.
+        // Open while in use; Escape, a click outside, or a pick closes it.
         self.show_config = if let Some(inner) = &popup {
             let inside = inner.response.rect.union(button.rect).contains(
                 ui.input(|input| input.pointer.interact_pos()).unwrap_or(egui::Pos2::ZERO),

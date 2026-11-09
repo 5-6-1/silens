@@ -63,6 +63,8 @@ struct FindState {
     query: String,
     replace: String,
     case: bool,
+    /// Only matches that stand alone: the bytes on either side are not word characters.
+    whole_word: bool,
     current: usize,
     focus_query: bool,
     deep: bool,

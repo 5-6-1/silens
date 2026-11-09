@@ -219,6 +219,23 @@ impl App {
     }
 }
 impl App {
+    /// Drop matches that sit inside a bigger word.
+    ///
+    /// The rule is the caret's own word rule: letters, digits, underscore, and anything outside
+    /// ASCII (CJK text has no spaces to lean on).
+    pub(crate) fn whole_word_hits(&self, hits: Vec<(usize, usize)>) -> Vec<(usize, usize)> {
+        let Some(doc) = self.state.get(self.active).and_then(|state| state.editor.as_ref()) else {
+            return hits;
+        };
+        hits.into_iter()
+            .filter(|(start, end)| {
+                let before = *start > 0 && is_word(&doc.bytes_in(start - 1, *start));
+                let after = is_word(&doc.bytes_in(*end, end + 1));
+                !before && !after
+            })
+            .collect()
+    }
+
     /// The one place a search is actually run.
     pub(crate) fn search_matches(&mut self) -> Vec<(usize, usize)> {
         let Some(doc) = self.tabs.get(self.active) else {
@@ -297,5 +314,25 @@ impl App {
             return Vec::new();
         };
         CONFIGURES[self.resolved_config()].search(&text.text, &self.find.query, self.find.case)
+    }
+}
+
+/// Whether the first character of `text` makes a match part of a longer word.
+fn is_word(text: &str) -> bool {
+    text.chars().next().is_some_and(|c| c.is_alphanumeric() || c == '_')
+}
+#[cfg(test)]
+mod word_tests {
+    use super::is_word;
+
+    #[test]
+    fn a_word_character_is_what_double_click_would_take() {
+        assert!(is_word("a"));
+        assert!(is_word("7"));
+        assert!(is_word("_"));
+        assert!(is_word("中"), "CJK has no spaces to lean on");
+        assert!(!is_word(" "));
+        assert!(!is_word("."));
+        assert!(!is_word(""), "the end of the document is not a word");
     }
 }

@@ -46,6 +46,16 @@ impl App {
                 self.step_match(true);
             }
             query.changed();
+            // `全词`: only matches that stand alone — the option every editor's find has.
+            if ui
+                .selectable_label(self.find.whole_word, "全词")
+                .on_hover_text("只匹配整词")
+                .clicked()
+            {
+                self.find.whole_word = !self.find.whole_word;
+                // Invalidate the cache so the next frame re-filters.
+                self.find.searched = (usize::MAX, String::new(), false, false, 0);
+            }
             if ui.selectable_label(self.find.case, "Aa").on_hover_text("区分大小写").clicked()
             {
                 self.find.case = !self.find.case;
@@ -108,6 +118,15 @@ impl App {
         }
     }
 
+    /// The selected text, when it is a single line worth searching for.
+    pub(crate) fn selected_query(&self) -> Option<String> {
+        let state = self.state.get(self.active)?;
+        let doc = state.editor.as_ref()?;
+        let selected = doc.selected_text()?;
+        let trimmed = selected.trim();
+        (!trimmed.is_empty() && !trimmed.contains('\n')).then(|| trimmed.to_owned())
+    }
+
     /// All matches of the current query in the active document.
     ///
     /// Cached: the find bar asks every frame, and on an 80 MB document a search costs
@@ -138,6 +157,10 @@ impl App {
             || self.find.stepped.as_ref().is_some_and(|stepped| !stepped.is_done());
         if key != self.find.searched || scanning {
             self.find.matches = self.search_matches();
+            if self.find.whole_word {
+                let hits = std::mem::take(&mut self.find.matches);
+                self.find.matches = self.whole_word_hits(hits);
+            }
             self.find.searched = key;
             if self.find.current >= self.find.matches.len() {
                 self.find.current = 0;

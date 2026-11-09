@@ -72,6 +72,12 @@ impl App {
             Action::Shortcuts => self.show_shortcuts = true,
             Action::About => self.show_about = true,
             Action::Find => {
+                // A selection is what the reader wants to find: pre-fill, as editors do.
+                if let Some(selected) = self.selected_query() {
+                    self.find.query = selected;
+                    self.find.deep = false;
+                    self.find.pending = Some(std::time::Instant::now());
+                }
                 self.find.open = true;
                 self.find.focus_query = true;
             }

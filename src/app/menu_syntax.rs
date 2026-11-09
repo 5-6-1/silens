@@ -45,3 +45,25 @@ impl App {
         });
     }
 }
+
+impl App {
+    /// One parameter value: `− n +`, clamped to the parameter's own range.
+    ///
+    /// Returns whether the value changed. The typography sheet already works this way; the
+    /// configuration popup had sliders instead, which read as an empty slot at that width.
+    pub(crate) fn stepper(ui: &mut egui::Ui, value: &mut f32, min: f32, max: f32) -> bool {
+        let mut changed = false;
+        ui.horizontal(|ui| {
+            if ui.small_button("−").clicked() && *value > min {
+                *value = (*value - 1.0).max(min);
+                changed = true;
+            }
+            ui.label(egui::RichText::new(format!("{}", value.round() as i32)).size(12.0));
+            if ui.small_button("+").clicked() && *value < max {
+                *value = (*value + 1.0).min(max);
+                changed = true;
+            }
+        });
+        changed
+    }
+}
