@@ -1,124 +1,7 @@
 //! Find, replace, and jumping to a line.
-use crate::{App, Data, theme};
+use crate::{App, Data};
 impl App {
     /// Row 3 (optional): find / replace bar.
-    pub(crate) fn find_bar(&mut self, ui: &mut egui::Ui) {
-        // A pending search must produce a frame, or it waits for the next keystroke.
-        if self.find.pending.is_some() {
-            ui.ctx().request_repaint_after(std::time::Duration::from_millis(160));
-        }
-        let rect = ui.max_rect();
-        ui.painter().rect_filled(rect, 0.0, theme::chrome());
-
-        // A browser cannot report byte offsets; it highlights on its own.
-        let total = if self.browser_find { 0 } else { self.current_matches().len() };
-        if self.find.current >= total {
-            self.find.current = 0;
-        }
-
-        let mut action = 0u8;
-        ui.horizontal_centered(|ui| {
-            ui.add_space(8.0);
-            ui.label(egui::RichText::new("查找").size(12.0).color(theme::text2()));
-            let query = ui.add(
-                egui::TextEdit::singleline(&mut self.find.query)
-                    .frame(theme::field())
-                    .id(egui::Id::unique("find-query"))
-                    .desired_width(220.0)
-                    .hint_text("查找内容"),
-            );
-            if self.find.focus_query {
-                query.request_focus();
-                self.find.focus_query = false;
-            }
-            if query.lost_focus() && self.find.pending.is_some() {
-                self.find.pending = None;
-            }
-            if query.changed() {
-                self.find.deep = false;
-                // Do not search on every keystroke: one search per pause.
-                self.find.pending = Some(std::time::Instant::now());
-            }
-            if query.has_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)) {
-                // Enter means "look everywhere", not just the first few MB.
-                self.find.deep = true;
-                self.find.current = 0;
-                self.step_match(true);
-            }
-            query.changed();
-            // `全词`: only matches that stand alone — the option every editor's find has.
-            if ui
-                .selectable_label(self.find.whole_word, "全词")
-                .on_hover_text("只匹配整词")
-                .clicked()
-            {
-                self.find.whole_word = !self.find.whole_word;
-                // Invalidate the cache so the next frame re-filters.
-                self.find.searched = (usize::MAX, String::new(), false, false, 0);
-            }
-            if ui.selectable_label(self.find.case, "Aa").on_hover_text("区分大小写").clicked()
-            {
-                self.find.case = !self.find.case;
-            }
-            let counter = if self.browser_find {
-                "浏览器查找".to_owned()
-            } else if total == 0 {
-                "0/0".to_owned()
-            } else {
-                // While a mapping is scanned the count is still growing; saying so on the
-                // counter is where a reader looks, not in the status bar at the other end.
-                match self.find.scan.as_ref().filter(|scan| !scan.is_done()) {
-                    Some(scan) => {
-                        let (scanned, bytes) = scan.progress();
-                        let percent = (scanned * 100).checked_div(bytes).unwrap_or(100);
-                        format!("{}/{} · {percent}%", self.find.current + 1, total)
-                    }
-                    None => format!("{}/{}", self.find.current + 1, total),
-                }
-            };
-            ui.label(egui::RichText::new(counter).size(11.5).color(theme::text3()));
-            if ui.button("↑").on_hover_text("上一个").clicked() {
-                action = 2;
-            }
-            if ui.button("↓").on_hover_text("下一个").clicked() {
-                action = 1;
-            }
-            ui.add_space(10.0);
-            ui.label(egui::RichText::new("替换").size(12.0).color(theme::text2()));
-            ui.add(
-                egui::TextEdit::singleline(&mut self.find.replace)
-                    .frame(theme::field())
-                    .desired_width(200.0)
-                    .hint_text("替换为"),
-            );
-            if ui.button("替换").clicked() {
-                action = 3;
-            }
-            if ui.button("全部替换").clicked() {
-                action = 4;
-            }
-            if ui.button("×").clicked() {
-                action = 5;
-            }
-        });
-
-        match action {
-            1 => self.step_match(true),
-            2 => self.step_match(false),
-            3 => self.replace_current(),
-            4 => self.replace_all(),
-            5 => {
-                self.find.open = false;
-                // The underlay is drawn from these hits: leaving them behind paints
-                // highlights for a search the reader has already closed.
-                self.find.matches.clear();
-                self.find.searched = (usize::MAX, String::new(), false, false, 0);
-            }
-            _ => {}
-        }
-    }
-
-    /// The selected text, when it is a single line worth searching for.
     pub(crate) fn selected_query(&self) -> Option<String> {
         let state = self.state.get(self.active)?;
         let doc = state.editor.as_ref()?;
@@ -157,6 +40,9 @@ impl App {
             || self.find.stepped.as_ref().is_some_and(|stepped| !stepped.is_done());
         if key != self.find.searched || scanning {
             self.find.matches = self.search_matches();
+            // A query worth searching is worth remembering; the field walks it with ↑/↓.
+            super::find_regex::remember(&mut self.find.history, &self.find.query);
+            self.find.history_at = None;
             if self.find.whole_word {
                 let hits = std::mem::take(&mut self.find.matches);
                 self.find.matches = self.whole_word_hits(hits);

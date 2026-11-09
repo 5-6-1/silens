@@ -1341,6 +1341,7 @@ dependencies = [
  "encoding_rs",
  "memmap2",
  "pulldown-cmark",
+ "regex",
  "resvg",
  "rfd",
  "rope",

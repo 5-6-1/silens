@@ -31,6 +31,10 @@ memmap2 = "0.9"
 # Decoding: bytes -> text, with the BOM/GBK heuristics in `types/document/data.rs`.
 encoding_rs = "0.8"
 
+# Regular expressions for the find bar's regex mode. Small, no unsafe of its own, and the
+# same engine family the highlighter already pulls in.
+regex = "1"
+
 # Content: highlighting, delimited tables, vector images and containers.
 # Parsing that used to be hand written now uses the established crates.
 serde_json = "1"

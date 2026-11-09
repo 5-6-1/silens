@@ -10,6 +10,8 @@ pub(crate) mod editor;
 pub(crate) mod editor_model;
 pub(crate) mod files;
 pub(crate) mod find;
+pub(crate) mod find_bar;
+pub(crate) mod find_regex;
 pub(crate) mod find_scan;
 pub(crate) mod font_names;
 pub(crate) mod fonts;

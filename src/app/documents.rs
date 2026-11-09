@@ -241,6 +241,23 @@ impl App {
         let Some(doc) = self.tabs.get(self.active) else {
             return Vec::new();
         };
+        // A regular expression is matched over a prefix, not streamed: the engine needs the
+        // whole slice for a match that spans a window edge, and a compiled pattern over the
+        // budget costs a few tens of milliseconds — inside the debounce.
+        if self.find.regex {
+            let budget = if self.find.deep { usize::MAX } else { 32 * 1024 * 1024 };
+            let doc = self.state.get(self.active).and_then(|state| state.editor.as_ref());
+            let Some(doc) = doc else {
+                return Vec::new();
+            };
+            return match super::find_regex::matches(doc, &self.find.query, self.find.case, budget) {
+                Ok(hits) => hits,
+                Err(error) => {
+                    self.hint = Some(format!("正则无效：{error}"));
+                    Vec::new()
+                }
+            };
+        }
         if self.find.query.is_empty() {
             return Vec::new();
         }

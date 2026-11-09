@@ -63,6 +63,12 @@ struct FindState {
     query: String,
     replace: String,
     case: bool,
+    /// Treat the query as a regular expression.
+    regex: bool,
+    /// Queries already run, newest last, for the ↑/↓ keys.
+    history: Vec<String>,
+    /// Where the ↑/↓ walk sits in `history`; `None` means not browsing.
+    history_at: Option<usize>,
     /// Only matches that stand alone: the bytes on either side are not word characters.
     whole_word: bool,
     current: usize,
