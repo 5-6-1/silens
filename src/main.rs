@@ -66,9 +66,9 @@ struct FindState {
     /// Index into the current match list.
     current: usize,
     focus_query: bool,
-    /// Search the whole document (after Enter) instead of the first few MB.
+    /// Search the whole document (after Enter) instead of a prefix.
     deep: bool,
-    /// The matches of the last search, as byte ranges, so a frame never rescans.
+    /// The last search's matches, so a frame never rescans.
     matches: Vec<(usize, usize)>,
     /// What that list was computed from; a change means it must be recomputed.
     searched: (usize, String, bool, bool, u64),
@@ -161,8 +161,7 @@ pub(crate) struct App {
     pub(crate) status: String,
     pub(crate) font_size: f32,
     /// The 排版 sheet is open.
-    /// The configuration popup is open. It is ours, not egui's menu: a menu closes on the
-    /// click that focuses a text field inside it, which made `语法` impossible to type into.
+    /// The configuration popup is open: ours, not a menu, which would close on the focusing click.
     pub(crate) show_config: bool,
     pub(crate) show_typography: bool,
     /// Set when the panel changed something, so the next frame rebuilds what it cached.

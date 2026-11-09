@@ -28,7 +28,7 @@ pub(crate) fn view(
     // Measured, not assumed: a wider family at the same size must wrap earlier.
     let metrics = super::viewer_metrics::wrap_metrics(ui, &font);
     let gutter_width = gutter_width(settings.font_size, doc.line_count());
-    // Six points of air above the first row; flush against the menu bar read as cramped.
+    // Air above the first row; flush against the menu bar read as cramped.
     const TOP_PAD: f32 = 6.0;
     ui.add_space(TOP_PAD);
     let full = ui.clip_rect();
@@ -38,8 +38,7 @@ pub(crate) fn view(
         pos2(full.right() - super::viewer_scroll::TRACK - 2.0, full.bottom()),
     );
     let viewport_h = clip.height();
-    // Absolute, not a width: with a sidebar open the text area starts further right, and
-    // every position below is `gutter + …`, so this one line moves all of them.
+    // Absolute, not a width: with a sidebar open this one line moves every position below.
     let gutter = clip.left() + gutter_width;
 
     // Soft wrap needs the width available for text, which is only known here.
