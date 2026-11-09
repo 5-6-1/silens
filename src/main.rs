@@ -63,13 +63,13 @@ struct FindState {
     query: String,
     replace: String,
     case: bool,
-    /// Treat the query as a regular expression.
+    /// Treat the query as a regex.
     regex: bool,
-    /// Queries already run, newest last, for the ↑/↓ keys.
+    /// Queries already run, newest last.
     history: Vec<String>,
-    /// Where the ↑/↓ walk sits in `history`; `None` means not browsing.
+    /// Where the ↑/↓ walk sits; `None` means not browsing.
     history_at: Option<usize>,
-    /// Only matches that stand alone: the bytes on either side are not word characters.
+    /// Only matches that stand alone.
     whole_word: bool,
     current: usize,
     focus_query: bool,
@@ -127,19 +127,14 @@ struct TabState {
     /// Set on the first click or edit: editing cues appear only after that.
     /// Length of the baseline buffer, so a normal edit needs no hashing.
     baseline_len: usize,
-    /// Configuration picked by hand for this tab; `None` = automatic by suffix.
-    /// The configuration chosen on the render side, if any.
+    /// The render-side choice; `None` = automatic by suffix.
     view_config: Option<usize>,
     /// The configuration chosen on the edit side, if any.
     edit_config: Option<usize>,
     mode: Mode,
-    /// The viewer's document for this tab: caret, selection, undo history.
     pub(crate) editor: Option<crate::app::doc::Doc>,
-    /// Shaped rows of this document, so typing re-shapes one row.
     pub(crate) rows: crate::app::viewer_cache::RowCache,
-    /// Visual-line map for soft wrap, built once per width/font/document version.
     pub(crate) wrap_cache: Option<crate::app::wrap_map::WrapMap>,
-    /// Which appearance the cached rows were shaped for.
     pub(crate) cached_dark: bool,
 }
 
@@ -152,12 +147,9 @@ pub(crate) struct App {
     pub(crate) state: Vec<TabState>,
     pub(crate) active: usize,
     pub(crate) mode: Mode,
-    /// Tab whose mode `mode` currently holds.
     pub(crate) last_active: Option<usize>,
     pub(crate) config_values: Vec<configure::ParameterValues>,
-    /// A counter bumped whenever the find bar asks for the next/previous match, with the
-    /// direction. The text side scrolls itself; a renderer with its own layout (Markdown)
-    /// reads this to move its active match.
+    /// Bumped when find moves to another match; a renderer with its own layout reads it.
     pub(crate) find_advance: (u64, i32),
     /// The user's suffix -> configuration mappings, read once at startup.
     pub(crate) mappings: configure::Mappings,

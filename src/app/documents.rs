@@ -219,10 +219,7 @@ impl App {
     }
 }
 impl App {
-    /// Drop matches that sit inside a bigger word.
-    ///
-    /// The rule is the caret's own word rule: letters, digits, underscore, and anything outside
-    /// ASCII (CJK text has no spaces to lean on).
+    /// Drop matches inside a bigger word; the rule is the caret's own word rule.
     pub(crate) fn whole_word_hits(&self, hits: Vec<(usize, usize)>) -> Vec<(usize, usize)> {
         let Some(doc) = self.state.get(self.active).and_then(|state| state.editor.as_ref()) else {
             return hits;
@@ -241,9 +238,7 @@ impl App {
         let Some(doc) = self.tabs.get(self.active) else {
             return Vec::new();
         };
-        // A regular expression is matched over a prefix, not streamed: the engine needs the
-        // whole slice for a match that spans a window edge, and a compiled pattern over the
-        // budget costs a few tens of milliseconds — inside the debounce.
+        // A regex is matched over a prefix: the engine needs the slice to span a window edge.
         if self.find.regex {
             let budget = if self.find.deep { usize::MAX } else { 32 * 1024 * 1024 };
             let doc = self.state.get(self.active).and_then(|state| state.editor.as_ref());
