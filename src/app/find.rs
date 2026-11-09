@@ -271,3 +271,15 @@ pub(crate) fn find_matches(text: &str, query: &str, case: bool) -> Vec<(usize, u
     }
     out
 }
+impl crate::FindState {
+    /// `JUST_OPEN_QUERY=<text>`: open the bar already holding this query.
+    pub(crate) fn with_probe_query() -> Self {
+        let mut find = Self::default();
+        if let Some(query) = std::env::var_os("JUST_OPEN_QUERY") {
+            find.open = true;
+            find.query = query.to_string_lossy().into_owned();
+            find.pending = Some(std::time::Instant::now());
+        }
+        find
+    }
+}

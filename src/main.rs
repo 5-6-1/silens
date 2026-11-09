@@ -84,19 +84,6 @@ struct FindState {
     /// When the query last changed, so typing does not search on every keystroke.
     pub(crate) pending: Option<std::time::Instant>,
 }
-impl FindState {
-    /// `JUST_OPEN_QUERY=<text>`: open the bar with this query filled in, so a band screenshot
-    /// does not depend on typing into the field.
-    fn with_probe_query() -> Self {
-        let mut find = Self::default();
-        if let Some(query) = std::env::var_os("JUST_OPEN_QUERY") {
-            find.open = true;
-            find.query = query.to_string_lossy().into_owned();
-            find.pending = Some(std::time::Instant::now());
-        }
-        find
-    }
-}
 
 #[derive(Default)]
 struct TabState {
