@@ -64,6 +64,17 @@ impl Editor {
     }
 
     /// Bytes in the document.
+    /// The text of a byte range, borrowed from the rope a chunk at a time.
+    ///
+    /// A search steps through the document in windows; asking for the whole text instead is
+    /// what made a 500 MB buffer impossible to scan without freezing the frame.
+    pub(crate) fn text_in(&self, from: usize, to: usize) -> String {
+        let snapshot = self.buffer.snapshot();
+        let to = to.min(snapshot.len());
+        let from = from.min(to);
+        snapshot.text_for_range(from..to).collect()
+    }
+
     pub(crate) fn len(&self) -> usize {
         self.buffer.snapshot().len()
     }

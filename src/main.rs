@@ -76,6 +76,8 @@ struct FindState {
     searched: (usize, String, bool, bool, u64),
     /// A search running over a mapping, if any: hits arrive a batch at a time.
     pub(crate) scan: Option<crate::app::find_scan::Scan>,
+    /// A search stepping through a rope a window per frame.
+    pub(crate) stepped: Option<crate::app::find_scan::Stepped>,
     /// When the query last changed, so typing does not search on every keystroke.
     pub(crate) pending: Option<std::time::Instant>,
 }

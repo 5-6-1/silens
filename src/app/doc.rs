@@ -50,10 +50,6 @@ impl Doc {
         }
     }
 
-    pub(crate) fn is_mapped(&self) -> bool {
-        matches!(self.body, Body::Mapped(_))
-    }
-
     /// How far the index scan got; `None` for a rope or a finished scan.
     pub(crate) fn mapped_progress(&self) -> Option<u8> {
         match &self.body {
@@ -284,6 +280,17 @@ impl Doc {
                     Some((offset, _)) => start as usize + offset,
                     None => start as usize + head.len(),
                 }
+            }
+        }
+    }
+
+    /// The bytes of a range, as text: what a stepping search reads one window at a time.
+    pub(crate) fn bytes_in(&self, from: usize, to: usize) -> String {
+        match &self.body {
+            Body::Rope(editor) => editor.text_in(from, to),
+            Body::Mapped(mapped) => {
+                String::from_utf8_lossy(mapped.slice(from as u64, to as u64).as_slice())
+                    .into_owned()
             }
         }
     }

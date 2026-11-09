@@ -128,7 +128,8 @@ impl App {
             (self.active, self.find.query.clone(), self.find.case, self.find.deep, generation);
         // A streaming scan keeps producing hits after the key stops changing, so the cache has
         // to be refreshed while it runs — otherwise the bar shows the empty list from frame one.
-        let scanning = self.find.scan.as_ref().is_some_and(|scan| !scan.is_done());
+        let scanning = self.find.scan.as_ref().is_some_and(|scan| !scan.is_done())
+            || self.find.stepped.as_ref().is_some_and(|stepped| !stepped.is_done());
         if key != self.find.searched || scanning {
             self.find.matches = self.search_matches();
             self.find.searched = key;

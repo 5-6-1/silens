@@ -272,29 +272,26 @@ impl App {
             }
         }
         if let Some(doc) = self.state.get(self.active).and_then(|state| state.editor.as_ref()) {
-            // Typing searches the first few MB; Enter searches everything. Scanning
-            // 80 MB on every keystroke would freeze the bar.
-            // A mapping scans at ~1 GB/s, a rope at ~130 MB/s: these budgets keep one search
-            // under half a second. Enter searches more, and a mapping searches everything.
-            const BUDGET: usize = 32 * 1024 * 1024;
-            const ROPE_DEEP: usize = 64 * 1024 * 1024;
-            let budget = if !self.find.deep {
-                BUDGET
-            } else if doc.is_mapped() {
-                usize::MAX
-            } else {
-                ROPE_DEEP
-            };
-            let hits = doc.find_within(&self.find.query, self.find.case, budget);
-            // Silence reads as "no such line", but the visible 88 888th line is simply past the
-            if doc.len() > budget {
-                self.hint = Some(format!(
-                    "只搜索了前 {} MB（共 {} MB），按 Enter 搜全文",
-                    budget / 1_048_576,
-                    doc.len() / 1_048_576
-                ));
+            // A rope cannot be handed to a worker, so the search steps through it: one window
+            // per frame, hits appearing as they are found. The old prefix budget is gone — an
+            // editable file could only find its first 64 MB, and the reason was "a full walk
+            // would freeze the frame", which stepping removes instead of tolerating.
+            let query = self.find.query.clone();
+            let case = self.find.case;
+            let total = doc.len();
+            let stale =
+                self.find.stepped.as_ref().is_none_or(|step| {
+                    !step.matches_query(&query, case) || step.progress().1 != total
+                });
+            if stale {
+                self.find.stepped = Some(super::find_scan::Stepped::start(&query, case, total));
             }
-            return hits;
+            if let Some(step) = self.find.stepped.as_mut() {
+                if !step.is_done() {
+                    step.step(doc, 8 * 1024 * 1024);
+                }
+                return step.hits().to_vec();
+            }
         }
         let Data::Text(text) = doc.data() else {
             return Vec::new();

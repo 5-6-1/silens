@@ -112,6 +112,70 @@ impl Scan {
     }
 }
 
+/// A search that walks the document a window per frame.
+///
+/// A rope cannot be shared with a worker, so the alternative to freezing is stepping: each
+/// frame reads one window, finds what it can, and remembers where it stopped. The reader sees
+/// hits appear and keeps a responsive window, at the cost of the search taking frames.
+pub(crate) struct Stepped {
+    query: String,
+    case: bool,
+    /// Bytes already searched.
+    cursor: usize,
+    /// Bytes in the document when the search started.
+    total: usize,
+    hits: Vec<(usize, usize)>,
+}
+
+impl Stepped {
+    /// Start a search over a document of `total` bytes.
+    pub(crate) fn start(query: &str, case: bool, total: usize) -> Self {
+        Self { query: query.to_owned(), case, cursor: 0, total, hits: Vec::new() }
+    }
+
+    /// Whether this search answers the bar's current question.
+    pub(crate) fn matches_query(&self, query: &str, case: bool) -> bool {
+        self.query == query && self.case == case
+    }
+
+    /// Search the next `budget` bytes of `doc`. Returns whether it found the end.
+    pub(crate) fn step(&mut self, doc: &super::doc::Doc, budget: usize) -> bool {
+        if self.cursor >= self.total {
+            return true;
+        }
+        // One needle-length of overlap keeps a match that straddles two steps.
+        let overlap = self.query.len().saturating_sub(1);
+        let end = (self.cursor + budget).min(self.total);
+        let from = self.cursor;
+        let text = doc.bytes_in(from, (end + overlap).min(self.total));
+        let mut at = 0;
+        while let Some(offset) = find(text.as_bytes(), self.query.as_bytes(), self.case, at) {
+            let start = from + offset;
+            if start + self.query.len() <= self.total {
+                self.hits.push((start, self.query.len()));
+            }
+            at = offset + self.query.len().max(1);
+        }
+        self.cursor = end;
+        self.cursor >= self.total
+    }
+
+    /// Matches found so far.
+    pub(crate) fn hits(&self) -> &[(usize, usize)] {
+        &self.hits
+    }
+
+    /// Bytes searched so far and the total, for the counter.
+    pub(crate) fn progress(&self) -> (usize, usize) {
+        (self.cursor, self.total)
+    }
+
+    /// Whether the whole document has been searched.
+    pub(crate) fn is_done(&self) -> bool {
+        self.cursor >= self.total
+    }
+}
+
 /// The first match of `needle` at or after `from`, scanning case-sensitively or not.
 fn find(haystack: &[u8], needle: &[u8], case: bool, from: usize) -> Option<usize> {
     if needle.is_empty() || haystack.len() < needle.len() {
@@ -128,6 +192,32 @@ fn find(haystack: &[u8], needle: &[u8], case: bool, from: usize) -> Option<usize
         at += 1;
     }
     None
+}
+
+#[cfg(test)]
+mod steps {
+    use super::*;
+
+    #[test]
+    fn a_stepped_search_reaches_past_the_old_budget() {
+        // The complaint: an editable file could not find anything past 64 MB. Stepping has no
+        // such limit — it just takes a few frames.
+        let filler = "a line of editable text\n".repeat(400_000);
+        let mut text = filler;
+        text.push_str("NEEDLE at the end\n");
+        let doc = crate::app::doc::Doc::new(text);
+        // Past one 8 MB step, so reaching the match needs more than a single frame.
+        assert!(doc.len() > 8 * 1024 * 1024, "the sample is several steps long: {}", doc.len());
+
+        let mut step = Stepped::start("NEEDLE", false, doc.len());
+        let mut frames = 0;
+        while !step.is_done() {
+            step.step(&doc, 8 * 1024 * 1024);
+            frames += 1;
+        }
+        assert_eq!(step.hits().len(), 1, "the match at the end was found");
+        assert!(frames > 1, "it took several frames, not one freeze");
+    }
 }
 
 #[cfg(test)]
