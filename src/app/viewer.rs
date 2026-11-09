@@ -25,14 +25,11 @@ pub(crate) fn view(
     }
     let row_h = row_height(settings.font_size);
     let font = settings.font.clone();
-    // Measured, not assumed: a wider family at the same size must wrap earlier.
     let metrics = super::viewer_metrics::wrap_metrics(ui, &font);
     let gutter_width = gutter_width(settings.font_size, doc.line_count());
-    // Air above the first row; flush against the menu bar read as cramped.
     const TOP_PAD: f32 = 6.0;
     ui.add_space(TOP_PAD);
     let full = ui.clip_rect();
-    // The bar owns the right edge; text and metrics stay clear of it.
     let clip = egui::Rect::from_min_max(
         full.min,
         pos2(full.right() - super::viewer_scroll::TRACK - 2.0, full.bottom()),
