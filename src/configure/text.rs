@@ -1,5 +1,5 @@
-//! The two text configurations: plain text, and text with syntax highlighting.
-//! Both draw in place, through the shell's own text view.
+//! The text configurations: 「默认」(plain text, highlighted when a grammar exists) and
+//! 「只读」(the same view, refusing input). Both draw in place through the shell's own viewer.
 
 use super::*;
 
@@ -14,13 +14,25 @@ const HIGHLIGHT_SUFFIXES: &[&str] = &[
     "sass", "md", "markdown", "mdx", "sql", "diff", "patch", "cmake", "tex", "typ", "proto",
     "graphql", "swift", "scala", "ex", "exs", "erl", "hs", "ml", "r", "jl", "nim", "zig", "v",
 ];
-/// The fallback configuration: plain text. It admits every document; when no
-/// other configuration applies, this is what the tab opens with.
+/// Whether the bundled grammars know this suffix.
+///
+/// A static list keeps the grammar set (and its memory) unloaded until a file that can use it
+/// is open; the answer is also the "does this file get colour" question.
+pub(crate) fn has_grammar(suffix: &str) -> bool {
+    HIGHLIGHT_SUFFIXES.contains(&suffix)
+}
+
+/// The fallback configuration. It admits every document, and it highlights whatever the
+/// grammar set knows how to colour: a suffix with no grammar simply draws as plain text.
+///
+/// This used to be two configurations (纯文本 and 高亮) and the choice was the reader's, which
+/// was a question with an obvious answer — nobody wants uncoloured Rust — and two names for
+/// the same viewer.
 pub(crate) struct DefaultConfigure;
 
 impl Identity for DefaultConfigure {
     fn name(&self) -> &'static str {
-        "纯文本"
+        "默认"
     }
 
     fn aspect(&self) -> Aspect {
@@ -86,42 +98,22 @@ impl RenderConfigure for ReadOnlyConfigure {
     }
 }
 
-/// Syntax highlighting. It admits every suffix in the bundled grammar set, and
-/// asks that list rather than loading the grammars.
-/// asked rather than listed.
-pub(crate) struct HighlightConfigure;
-
-impl Identity for HighlightConfigure {
-    fn name(&self) -> &'static str {
-        "高亮"
-    }
-
-    fn aspect(&self) -> Aspect {
-        Aspect::Edit
-    }
-
-    fn suit(&self) -> &'static [&'static str] {
-        &[]
-    }
-
-    fn admits(&self, suffix: Option<&str>) -> bool {
-        match suffix {
-            Some(suffix) => HIGHLIGHT_SUFFIXES.contains(&suffix),
-            None => false,
-        }
-    }
+#[test]
+fn the_text_side_has_one_configuration_named_default() {
+    let names: Vec<&str> = crate::configure::CONFIGURES
+        .iter()
+        .filter(|configure| configure.aspect() == Aspect::Edit)
+        .map(|configure| configure.name())
+        .collect();
+    assert_eq!(names, vec!["只读", "默认"], "read-only first, then the fallback");
 }
 
-impl RenderConfigure for HighlightConfigure {
-    fn render(&self, _t: &Document) -> Option<Box<dyn Render>> {
-        None
-    }
-
-    fn parameters(&self) -> Vec<Parameter> {
-        // Size, family and wrapping: the panel looks parameters up by key, so a
-        // missing one is a control that silently does nothing.
-        super::typography_parameters()
-    }
+#[test]
+fn highlighting_follows_the_grammar_set() {
+    assert!(has_grammar("rs"));
+    assert!(has_grammar("py"));
+    assert!(!has_grammar("txt"), "plain text has no grammar to colour with");
+    assert!(!has_grammar("log"));
 }
 
 #[cfg(test)]
@@ -132,7 +124,7 @@ mod tests {
     fn every_text_configuration_offers_size_family_and_wrap() {
         // This is the bug that made the font picker do nothing on 纯文本: the panel finds a
         // parameter by key, so an undeclared one cannot be read or written.
-        for configure in [&DefaultConfigure as &dyn RenderConfigure, &HighlightConfigure] {
+        for configure in [&DefaultConfigure as &dyn RenderConfigure, &ReadOnlyConfigure] {
             let keys: Vec<&str> =
                 configure.parameters().iter().map(|parameter| parameter.key).collect();
             for wanted in ["size", "font", "wrap"] {

@@ -183,6 +183,6 @@ mod resolve_tests {
             .map(|config| config.name())
             .collect();
         assert_eq!(refusing, vec!["只读"]);
-        assert_eq!(CONFIGURES[PLAIN_CONFIG].name(), "纯文本");
+        assert_eq!(CONFIGURES[PLAIN_CONFIG].name(), "默认");
     }
 }

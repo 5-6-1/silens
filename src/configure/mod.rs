@@ -15,22 +15,22 @@ pub(crate) use json::JsonConfigure;
 pub(crate) use mappings::Mappings;
 pub(crate) use markdown::MarkdownConfigure;
 pub(crate) use svg::SvgConfigure;
-pub(crate) use text::{DefaultConfigure, HighlightConfigure, ReadOnlyConfigure};
+pub(crate) use text::has_grammar;
+pub(crate) use text::{DefaultConfigure, ReadOnlyConfigure};
 
 /// In match order: the first configuration admitting a suffix wins.
-pub(crate) static CONFIGURES: [&dyn Configure; 8] = [
+pub(crate) static CONFIGURES: [&dyn Configure; 7] = [
     &MarkdownConfigure,
     &CsvConfigure,
     &JsonConfigure,
     &SvgConfigure,
     &ImageConfigure,
     &ReadOnlyConfigure,
-    &HighlightConfigure,
     &DefaultConfigure,
 ];
 
 /// Index of the universal fallback inside [`CONFIGURES`].
-pub(crate) const PLAIN_CONFIG: usize = 7;
+pub(crate) const PLAIN_CONFIG: usize = 6;
 
 /// Index of the read-only configuration, which a large file opens with.
 pub(crate) const READ_ONLY_CONFIG: usize = 5;

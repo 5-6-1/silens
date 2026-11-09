@@ -119,15 +119,15 @@ impl App {
             self.run_command(command);
         }
     }
-    /// The syntax to colour with, when the active configuration is the highlighting
-    /// one. Plain text and the format renderers return `None`.
+    /// The syntax to colour with: the suffix, when the grammar set knows one.
+    ///
+    /// There is no plain-text configuration to opt out of highlighting any more — a file whose
+    /// suffix has no grammar draws as plain text by definition.
     pub(crate) fn active_highlight_suffix(&self) -> Option<String> {
-        let config = self.resolved_config();
-        if config == PLAIN_CONFIG {
-            return None;
-        }
         match self.tabs.get(self.active).map(|doc| doc.ty()) {
-            Some(Ty::Suffix(suffix)) => Some(suffix.clone()),
+            Some(Ty::Suffix(suffix)) if crate::configure::has_grammar(suffix.as_str()) => {
+                Some(suffix.clone())
+            }
             _ => None,
         }
     }

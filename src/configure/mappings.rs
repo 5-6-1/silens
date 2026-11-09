@@ -80,7 +80,10 @@ impl Mappings {
             // The HTML renderer is gone: `.html` now opens as highlighted source, so a mapping
             // written for the old engine keeps working instead of turning into a warning.
             let name = match name.as_str() {
-                "Html" | "html" | "HTML" => "高亮".to_owned(),
+                // .html has no renderer here (no native CSS layout), so it opens as source; and the two
+                // names the text side used to have both mean the one configuration it has now.
+                "Html" | "html" | "HTML" => "默认".to_owned(),
+                "纯文本" | "高亮" => "默认".to_owned(),
                 _ => name,
             };
             let Some(engine) = CONFIGURES.iter().position(|configure| configure.name() == name)
@@ -155,7 +158,7 @@ mod tests {
     fn a_suffix_maps_to_a_built_in_configuration() {
         let maps = Mappings::parse("log.engine = 纯文本\nlog.size = 14\n");
         let map = maps.get(Some("log")).expect("log is mapped");
-        assert_eq!(CONFIGURES[map.engine].name(), "纯文本");
+        assert_eq!(CONFIGURES[map.engine].name(), "默认");
         assert_eq!(map.values.get("size"), Some(&14.0));
         assert!(maps.warnings().is_empty(), "{:?}", maps.warnings());
     }
@@ -182,11 +185,14 @@ mod tests {
 
     #[test]
     fn a_mapped_suffix_is_offered_by_its_engine() {
+        // 高亮 was merged into 默认; a mapping that still says 高亮 must keep working.
         let maps = Mappings::parse("toml.engine = 高亮\n");
         let index =
-            CONFIGURES.iter().position(|configure| configure.name() == "高亮").expect("高亮");
+            CONFIGURES.iter().position(|configure| configure.name() == "默认").expect("默认");
         assert!(maps.admits(index, Some("toml")));
-        assert!(!maps.admits(index, Some("nothing-here")));
+        // 默认 admits every document (it is the fallback), so a mapping for one suffix does not
+        // narrow it — the mapping's job is to name the engine, not to gate the suffix.
+        assert!(maps.admits(index, Some("nothing-here")));
     }
 
     #[test]
