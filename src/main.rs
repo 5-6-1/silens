@@ -15,10 +15,9 @@ use std::path::PathBuf;
 /// First window size; one layout of this costs ~50 ms.
 const WINDOW_BYTES: usize = 64 * 1024;
 
-/// How long the pointer must rest on a tab before the full path appears.
+/// Pointer rest before a tab shows its full path.
 const TOOLTIP_DELAY: f32 = 0.6;
-
-/// Height of the find / replace row when it is open.
+/// Height of the find row when it is open.
 const FIND_H: f32 = 40.0;
 /// Bytes added each time the reader scrolls past the end of a huge file.
 const CHUNK_BYTES: usize = 4 * 1024 * 1024;

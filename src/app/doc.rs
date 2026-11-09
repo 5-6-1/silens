@@ -1,8 +1,7 @@
 //! The editing model: caret, selection, typing, and undo.
 //!
-//! Two bodies: Zed's [`text::Buffer`] (a rope, editable) or a [`Mapped`]
-//! file (read-only). Both speak **byte** offsets; a *column* is
-//! counted in characters, and the only conversion lives in [`Doc::line_col`] and [`Doc::index_of`].
+//! Two bodies: Zed's [`text::Buffer`] (a rope, editable) or a [`Mapped`] file (read-only). Both speak
+//! byte offsets; a column counts characters, and [`Doc::line_col`] is the only conversion.
 
 use std::borrow::Cow;
 use std::path::Path;
@@ -279,7 +278,7 @@ impl Doc {
         }
     }
 
-    /// A range's text: what a stepping search reads a window at a time.
+    /// A range's text: a stepping search reads one window at a time.
     pub(crate) fn bytes_in(&self, from: usize, to: usize) -> String {
         match &self.body {
             Body::Rope(editor) => editor.text_in(from, to),
@@ -346,7 +345,6 @@ impl Doc {
         }
     }
 }
-
 #[cfg(test)]
 #[path = "doc_tests.rs"]
 mod doc_tests;
