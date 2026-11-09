@@ -161,6 +161,9 @@ pub(crate) struct App {
     pub(crate) status: String,
     pub(crate) font_size: f32,
     /// The 排版 sheet is open.
+    /// The configuration popup is open. It is ours, not egui's menu: a menu closes on the
+    /// click that focuses a text field inside it, which made `语法` impossible to type into.
+    pub(crate) show_config: bool,
     pub(crate) show_typography: bool,
     /// Set when the panel changed something, so the next frame rebuilds what it cached.
     pub(crate) typography_changed: bool,
@@ -226,6 +229,7 @@ impl App {
         let panel = std::env::var("JUST_OPEN_PANEL").unwrap_or_default();
         let (show_typography, show_font_picker) =
             (panel == "typography" || panel == "fonts", panel == "fonts");
+        let show_config = panel == "config";
         Self {
             tabs: Vec::new(),
             quick: None,
@@ -242,6 +246,7 @@ impl App {
             status: String::new(),
             font_size: settings.font_size,
             show_typography,
+            show_config,
             typography_changed: false,
             font_file: settings.font_file.clone(),
             fonts_dirty: false,

@@ -135,6 +135,9 @@ impl crate::App {
             // Undoing every edit has to clear the mark. Comparing bytes is only worth it when
             // the length is back to the saved one — the only case where an undo could have
             // restored the original text.
+            // `baseline_len` is the length of the *saved* text and must never follow the buffer:
+            // updating it on every change made this comparison compare the buffer with itself,
+            // so undoing every edit left the "未保存" mark on.
             state.dirty = !(doc_state.len() == baseline_len
                 && crate::text_hash(&doc_state.text()) == baseline);
             // Anything derived from the text is stale now. The wrap index is *patched*
@@ -150,8 +153,6 @@ impl crate::App {
                 }
                 _ => state.wrap_cache = None,
             }
-            // The model is the document now; its length is what the save path compares.
-            state.baseline_len = doc_state.len();
         }
         if std::env::var_os("JUST_OPEN_TIMING").is_some() {
             eprintln!("[viewer] offset={:.1}", outcome.offset);

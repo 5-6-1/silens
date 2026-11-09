@@ -31,6 +31,9 @@ impl App {
                 query.request_focus();
                 self.find.focus_query = false;
             }
+            if query.lost_focus() && self.find.pending.is_some() {
+                self.find.pending = None;
+            }
             if query.changed() {
                 self.find.deep = false;
                 // Do not search on every keystroke: one search per pause.
@@ -113,7 +116,10 @@ impl App {
         // A 150 ms pause is what separates typing from a query worth running; without it
         // every keystroke scanned the file and the bar stuttered.
         if let Some(since) = self.find.pending {
-            if since.elapsed() < std::time::Duration::from_millis(150) {
+            // A 150 ms pause fired while the reader was still typing a word, so each of the first
+            // characters ran a search over the file — the bar stuttered on every keystroke. Half
+            // a second reads as "done typing"; Enter and leaving the field search at once.
+            if since.elapsed() < std::time::Duration::from_millis(500) {
                 return &self.find.matches;
             }
             self.find.pending = None;

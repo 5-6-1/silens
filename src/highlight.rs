@@ -82,12 +82,23 @@ impl Highlighter {
         Self { syntaxes: two_face::syntax::extra_newlines(), theme }
     }
 
-    fn syntax(&self, extension: Option<&str>) -> &SyntaxReference {
-        extension
-            .and_then(|extension| self.syntaxes.find_syntax_by_extension(extension))
-            .unwrap_or_else(|| self.syntaxes.find_syntax_plain_text())
+    fn syntax(&self, hint: Option<&str>) -> &SyntaxReference {
+        // A hint may be an extension (`rs`) or a language name (`Rust`), because the reader types
+        // either into the 语法 field. Extension first: that is what a suffix looks like.
+        hint.and_then(|hint| {
+            self.syntaxes
+                .find_syntax_by_extension(hint)
+                .or_else(|| self.syntaxes.find_syntax_by_name(hint))
+                .or_else(|| {
+                    let wanted = hint.to_ascii_lowercase();
+                    self.syntaxes
+                        .syntaxes()
+                        .iter()
+                        .find(|syntax| syntax.name.to_ascii_lowercase() == wanted)
+                })
+        })
+        .unwrap_or_else(|| self.syntaxes.find_syntax_plain_text())
     }
-
     /// One `LayoutJob` for the whole buffer.
     pub fn job(&self, text: &str, extension: Option<&str>, font: FontId) -> LayoutJob {
         let mut job = LayoutJob::default();

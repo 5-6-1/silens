@@ -73,7 +73,11 @@ pub(crate) fn view(
 
     // f64: a 47-million-row file would lose 8 px per row in f32.
     let content_height = lines as f64 * row_h as f64;
-    let max_offset = (content_height - viewport_h as f64).max(0.0) as f32;
+    // A page of slack past the end, so the last line can be brought up to the top of the
+    // window instead of being glued to the bottom edge — reading the last lines of a file is
+    // the one place a reader cannot scroll any further, so it is exactly where they need room.
+    let slack = viewport_h - row_h;
+    let max_offset = (content_height + slack as f64 - viewport_h as f64).max(0.0) as f32;
 
     let mut offset = settings.offset.clamp(0.0, max_offset);
 

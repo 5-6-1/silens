@@ -216,8 +216,14 @@ impl App {
 
         let mut pick: Option<Option<usize>> = None;
         let button = ui.add(badge_button(name, CONFIGURES[current].aspect(), true, false));
-        // `Popup::menu` toggles on click itself; forcing `.open()` closed it again next frame.
-        egui::Popup::menu(&button).show(|ui| {
+        if button.clicked() {
+            self.show_config = !self.show_config;
+        }
+        // Not `Popup::menu`: a menu closes on the click that focuses a field inside it, so the
+        // `语法` box could be seen but never typed into. This popup belongs to the app, and the
+        // badge, Escape, or choosing a row is what closes it.
+        let open = std::mem::take(&mut self.show_config);
+        let popup = egui::Popup::from_response(&button).open(open).gap(4.0).show(|ui| {
             ui.set_min_width(190.0);
             for index in &admitted {
                 // The aspect is a badge, so a row says which side it switches to without
@@ -233,47 +239,22 @@ impl App {
                 });
                 if row.inner.clicked() {
                     pick = Some(Some(*index));
-                    ui.close();
                 }
             }
             if admitted.len() > 1 && !automatic {
                 ui.separator();
                 if ui.button("跟随文件类型").clicked() {
                     pick = Some(None);
-                    ui.close();
                 }
             }
             let parameters = CONFIGURES[current].parameters();
             if !parameters.is_empty() {
                 ui.separator();
                 ui.label(egui::RichText::new("配置参数").size(11.0).color(theme::text3()));
-                // `语法`: what to colour this file as — empty asks the suffix, `text` draws it
-                // plain, a name forces that grammar. Per suffix: it is a property of the kind of
-                // file, so it is edited here beside the other parameters of the text view.
-                if let Some(suffix) = self.active_suffix()
-                    && !CONFIGURES[current].read_only()
-                    && CONFIGURES[current].aspect() == Aspect::Edit
+                if !CONFIGURES[current].read_only() && CONFIGURES[current].aspect() == Aspect::Edit
                 {
-                    let mut value = self.settings.syntax.get(&suffix).cloned().unwrap_or_default();
-                    ui.horizontal(|ui| {
-                        ui.label(egui::RichText::new("语法").size(12.0));
-                        let edit = ui.add(
-                            egui::TextEdit::singleline(&mut value)
-                                .id(egui::Id::unique("syntax-hint"))
-                                .desired_width(90.0)
-                                .hint_text("自动"),
-                        );
-                        if edit.changed() {
-                            let value = value.trim().to_owned();
-                            if value.is_empty() {
-                                self.settings.syntax.remove(&suffix);
-                            } else {
-                                self.settings.syntax.insert(suffix.clone(), value);
-                            }
-                            self.settings.save();
-                            self.refresh_highlight();
-                        }
-                    });
+                    let suffix = self.active_suffix();
+                    self.syntax_row(ui, suffix.as_deref());
                 }
                 for parameter in parameters {
                     let mut value = self.config_values[current]
@@ -303,6 +284,18 @@ impl App {
                 }
             }
         });
+        // Open while the reader is using it: a click inside keeps it, Escape or a click outside
+        // closes it, and picking a configuration closes it because the question was answered.
+        self.show_config = if let Some(inner) = &popup {
+            let inside = inner.response.rect.union(button.rect).contains(
+                ui.input(|input| input.pointer.interact_pos()).unwrap_or(egui::Pos2::ZERO),
+            );
+            let escaped = ui.input(|input| input.key_pressed(egui::Key::Escape));
+            let clicked_out = ui.input(|input| input.pointer.any_click()) && !inside;
+            pick.is_none() && !escaped && !clicked_out
+        } else {
+            false
+        };
 
         if let Some(choice) = pick {
             // A render configuration puts the tab on the render side and an edit one on the

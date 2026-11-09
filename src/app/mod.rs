@@ -18,6 +18,7 @@ pub(crate) mod links;
 pub(crate) mod mapped;
 pub(crate) mod menu;
 pub(crate) mod menu_badge;
+mod menu_syntax;
 pub(crate) mod overlays;
 pub(crate) mod probe;
 pub(crate) mod quick;

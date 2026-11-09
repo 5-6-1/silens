@@ -1,0 +1,47 @@
+//! The `语法` row of the configuration popup: what to colour the open file as.
+//!
+//! It lives in its own file because the row is a self-contained question — parse the setting, draw
+//! one field, write it back and repaint — and the menu that hosts it is already near its line
+//! budget.
+
+use crate::*;
+
+impl App {
+    /// Draw the `语法` field for `suffix`, if this configuration colours text at all.
+    ///
+    /// Empty means "ask the suffix"; `text` (or 无/纯文本) means draw it plain; a language name or
+    /// extension forces that grammar. Stored per suffix: it is a property of the kind of file.
+    pub(crate) fn syntax_row(&mut self, ui: &mut egui::Ui, suffix: Option<&str>) {
+        let Some(suffix) = suffix else {
+            return;
+        };
+        let mut value = self.settings.syntax.get(suffix).cloned().unwrap_or_default();
+        ui.horizontal(|ui| {
+            ui.label(egui::RichText::new("语法").size(12.0));
+            let edit = ui
+                .add(
+                    egui::TextEdit::singleline(&mut value)
+                        .id(egui::Id::unique("syntax-hint"))
+                        .desired_width(90.0)
+                        .hint_text("自动"),
+                )
+                .on_hover_text(
+                    "留空：按后缀自动识别\n\
+                     text：不上色\n\
+                     语言：rs / rust / python / cpp …（扩展名或语法名都行）",
+                );
+            if edit.changed() {
+                let value = value.trim().to_owned();
+                if value.is_empty() {
+                    self.settings.syntax.remove(suffix);
+                } else {
+                    self.settings.syntax.insert(suffix.to_owned(), value);
+                }
+                self.settings.save();
+                self.refresh_highlight();
+                // The body may already have been drawn this frame; ask for the next one now.
+                ui.ctx().request_repaint();
+            }
+        });
+    }
+}
