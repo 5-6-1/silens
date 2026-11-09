@@ -28,8 +28,7 @@ pub(crate) fn view(
     // Measured, not assumed: a wider family at the same size must wrap earlier.
     let metrics = super::viewer_metrics::wrap_metrics(ui, &font);
     let gutter_width = gutter_width(settings.font_size, doc.line_count());
-    // Six pixels of air above the first row; the rows used to start flush against
-    // the menu bar, which read as cramped.
+    // Six points of air above the first row; flush against the menu bar read as cramped.
     const TOP_PAD: f32 = 6.0;
     ui.add_space(TOP_PAD);
     let full = ui.clip_rect();
@@ -164,9 +163,7 @@ pub(crate) fn view(
         // With wrap on, a row can sit several lines down from where its number suggests.
         let caret_visual = visual_of(settings, doc, caret_line, caret_column);
         let top = caret_visual as f32 * row_h;
-        // Scrolling the minimum put a jumped-to line on the last row of the screen, which reads
-        // as "the match is below" — the reader asked for it. A third from the top is where an
-        // editor usually lands a search result, and the clamp keeps the document ends honest.
+        // A third from the top: scrolling the minimum put a jumped-to line on the last row.
         if top < offset || top + row_h > offset + viewport_h {
             offset = (top - viewport_h / 3.0).clamp(0.0, max_offset);
         }

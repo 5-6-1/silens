@@ -58,16 +58,12 @@ impl Editor {
         Ok(Self::from_text(text))
     }
 
-    /// The whole text. A copy, so call it for saving, not for painting.
+    /// The whole text; a copy, so for saving, not painting.
     pub(crate) fn text(&self) -> String {
         self.buffer.snapshot().text()
     }
 
-    /// Bytes in the document.
-    /// The text of a byte range, borrowed from the rope a chunk at a time.
-    ///
-    /// A search steps through the document in windows; asking for the whole text instead is
-    /// what made a 500 MB buffer impossible to scan without freezing the frame.
+    /// A byte range's text: a search steps by window rather than copying 500 MB at once.
     pub(crate) fn text_in(&self, from: usize, to: usize) -> String {
         let snapshot = self.buffer.snapshot();
         let to = to.min(snapshot.len());
@@ -75,6 +71,7 @@ impl Editor {
         snapshot.text_for_range(from..to).collect()
     }
 
+    /// Bytes in the document.
     pub(crate) fn len(&self) -> usize {
         self.buffer.snapshot().len()
     }
