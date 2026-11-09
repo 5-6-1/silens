@@ -52,7 +52,10 @@ impl Scan {
                 while let Some(offset) = find(window, needle.as_bytes(), case, at) {
                     let start = from + offset;
                     if start + needle.len() <= bytes.len() {
-                        hits.push((start, needle.len()));
+                        // (start, end), like every other match list in the app: the band
+                        // paints `end - start` characters, and a length here made it paint
+                        // nothing at all.
+                        hits.push((start, start + needle.len()));
                     }
                     at = offset + needle.len().max(1);
                 }
@@ -152,7 +155,7 @@ impl Stepped {
         while let Some(offset) = find(text.as_bytes(), self.query.as_bytes(), self.case, at) {
             let start = from + offset;
             if start + self.query.len() <= self.total {
-                self.hits.push((start, self.query.len()));
+                self.hits.push((start, start + self.query.len()));
             }
             at = offset + self.query.len().max(1);
         }
@@ -234,6 +237,22 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
         Arc::new(mapped)
+    }
+
+    #[test]
+    fn a_hit_is_a_start_and_an_end() {
+        // The band paints `end - start` characters. A length in the second slot made it paint
+        // nothing: the difference underflowed and the band was skipped for every hit.
+        let text = "xxxxNEEDLExxxx\n";
+        let mut scan = Scan::start(mapped(text), "NEEDLE", false);
+        while !scan.is_done() {
+            scan.drain();
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        scan.drain();
+        let (start, end) = scan.hits()[0];
+        assert_eq!(start, 4);
+        assert_eq!(end - start, 6, "the second value is an end offset");
     }
 
     #[test]
