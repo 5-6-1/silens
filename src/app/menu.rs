@@ -149,10 +149,8 @@ impl App {
                     action = Some(Action::Shortcuts);
                 }
                 ui.add_space(6.0);
-                // No render/edit switch: picking a configuration *is* picking the side,
-                // because the side is a property of the configuration.
+                // No render/edit switch: picking a configuration *is* picking the side.
                 self.config_menu(ui);
-                // The read-only explanation sits beside the badge it explains, in the bar.
                 self.readonly_notice(ui);
             });
         });
