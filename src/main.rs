@@ -28,7 +28,6 @@ const MAX_LOADED_BYTES: u64 = 128 * 1024 * 1024;
 /// Above this a file opens read-only; an edit costs the same at any size.
 pub(crate) const READ_ONLY_BYTES: u64 = 32 * 1024 * 1024;
 
-/// A close that needs the unsaved-changes answer first.
 #[derive(Clone, Copy)]
 enum Pending {
     CloseTab(usize),
@@ -155,7 +154,6 @@ pub(crate) struct App {
     /// The configuration popup is open.
     pub(crate) show_config: bool,
     pub(crate) control: Option<control::Server>,
-    /// Set by the `quit` command: the window closes after the answer is sent.
     pub(crate) quit_requested: bool,
     /// The 排版 sheet is open.
     pub(crate) show_typography: bool,
@@ -296,7 +294,6 @@ fn main() -> eframe::Result {
     // Wall clock from process start, printed by the open path and the first frame when
     // `JUST_OPEN_TIMING` is set: the only way to tell a slow file from a slow start.
     let _ = START.set(std::time::Instant::now());
-    // `--cmd <command>`: talk to the running instance and exit, before any window exists.
     control::run_if_requested();
     // Stage 0: numbers before features. Without a window, no GL context is needed.
     if app::bench::run_if_requested() {
