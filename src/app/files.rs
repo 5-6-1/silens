@@ -19,6 +19,27 @@ impl App {
     }
 
     pub(crate) fn open(&mut self, path: PathBuf) {
+        // A binary file is not a document with a strange encoding: say so, instead of opening a
+        // window of replacement characters and letting the reader work it out.
+        if let Ok(head) = std::fs::read(&path)
+            && super::encoding::decode(&head).binary
+        {
+            self.hint =
+                Some(format!("{} 看起来是二进制文件（不是文本），不打开。", path.display()));
+            return;
+        }
+        // A file already open switches to its tab: a second view of the same file is two caret
+        // positions and two undo histories for one buffer, and the reader asked for neither.
+        if let Some(index) = self
+            .tabs
+            .iter()
+            .position(|doc| matches!(doc.source(), Source::Direct(open) if open == &path))
+        {
+            self.active = index;
+            self.mode = Mode::Edit;
+            self.render = None;
+            return;
+        }
         // A folder becomes the sidebar root instead of a page-sized list tab.
         if path.is_dir() {
             self.sidebar = Some(Sidebar::new(path.clone()));

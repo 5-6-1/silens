@@ -105,6 +105,8 @@ pub(crate) fn next_char(doc: &Doc, offset: usize) -> usize {
 
 #[cfg(test)]
 mod tests {
+    use super::Doc;
+    use crate::app::mapped::Mapped;
     #[test]
     fn a_search_reaches_the_last_bytes_of_a_mapping() {
         // The reader's complaint: the line was on screen and the search said nothing. The query
@@ -167,8 +169,6 @@ mod tests {
         Doc::from_mapped(mapped)
     }
 
-    use super::*;
-    use crate::app::doc::Doc;
     use std::path::PathBuf;
 
     fn sample_path(name: &str, text: &str) -> PathBuf {

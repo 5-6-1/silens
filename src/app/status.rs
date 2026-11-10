@@ -96,7 +96,12 @@ impl App {
                 };
                 let right = format!(
                     "{dirty}{read_only}{partial}{tabs}{}  ·  {}  ·  {} B",
-                    text.encoding,
+                    // The model decoded the whole file; the window's label is only the slice it
+                    // reads, which for a large file may not have been decoded at all.
+                    self.state
+                        .get(self.active)
+                        .and_then(|state| state.editor.as_ref())
+                        .map_or(text.encoding, |doc| doc.encoding()),
                     if text.crlf { "CRLF" } else { "LF" },
                     doc.size(),
                 );

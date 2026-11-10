@@ -9,7 +9,7 @@ use super::editor_model::Editor;
 use super::mapped::Mapped;
 
 /// Where a document's text comes from: a rope to edit, a mapping to read.
-enum Body {
+pub(crate) enum Body {
     /// Editable, with undo; boxed because the editor dwarfs a mapping.
     Rope(Box<Editor>),
     /// Read-only, paged in by the operating system; shared with background workers.
@@ -18,6 +18,8 @@ enum Body {
 
 /// A document with a caret, a selection, and an undo history.
 pub(crate) struct Doc {
+    /// How the file was decoded, for the status bar: "UTF-8", "GBK", …
+    encoding: &'static str,
     body: Body,
     /// Caret and anchor for a mapped body; the rope keeps its own, with undo.
     caret: usize,
@@ -27,17 +29,36 @@ pub(crate) struct Doc {
 impl Doc {
     /// A document held whole in memory.
     pub(crate) fn new(text: String) -> Self {
-        Self { body: Body::Rope(Box::new(Editor::from_text(text))), caret: 0, anchor: None }
+        Self {
+            body: Body::Rope(Box::new(Editor::from_text(text))),
+            encoding: "UTF-8",
+            caret: 0,
+            anchor: None,
+        }
     }
 
     /// A document read from disk.
     pub(crate) fn load(path: &Path) -> std::io::Result<Self> {
-        Ok(Self { body: Body::Rope(Box::new(Editor::open(path)?)), caret: 0, anchor: None })
+        let editor = Editor::open(path)?;
+        Ok(Self {
+            encoding: editor.encoding(),
+            body: Body::Rope(Box::new(editor)),
+            caret: 0,
+            anchor: None,
+        })
     }
 
     /// A document that is a mapping of `mapped`: read-only and never loaded whole.
     pub(crate) fn from_mapped(mapped: Mapped) -> Self {
-        Self { body: Body::Mapped(std::sync::Arc::new(mapped)), caret: 0, anchor: None }
+        // The mapping is the file, so the label comes from its first bytes; the body stays a
+        // mapping even when those bytes are not UTF-8 (the viewer decodes per row).
+        let head = super::encoding::decode(&mapped.slice(0, 8 * 1024));
+        Self {
+            body: Body::Mapped(std::sync::Arc::new(mapped)),
+            encoding: head.label,
+            caret: 0,
+            anchor: None,
+        }
     }
 
     /// The mapping, for a worker that measures without the model.
@@ -64,6 +85,11 @@ impl Doc {
                 Cow::Owned(String::from_utf8_lossy(&mapped.slice(0, mapped.len())).into_owned())
             }
         }
+    }
+
+    /// How this document was decoded ("UTF-8", "GBK", …).
+    pub(crate) fn encoding(&self) -> &'static str {
+        self.encoding
     }
 
     pub(crate) fn len(&self) -> usize {
@@ -193,40 +219,6 @@ impl Doc {
         }
     }
 
-    /// Every match of `needle`, as byte ranges.
-    pub(crate) fn find(&self, needle: &str, case: bool) -> Vec<(usize, usize)> {
-        self.find_within(needle, case, usize::MAX)
-    }
-
-    /// Every match, reading at most `budget` bytes.
-    pub(crate) fn find_within(
-        &self, needle: &str, case: bool, budget: usize,
-    ) -> Vec<(usize, usize)> {
-        match &self.body {
-            Body::Rope(editor) => editor.find_within(needle, case, budget),
-            Body::Mapped(mapped) => super::doc_mapped::find(mapped, needle, case, budget),
-        }
-    }
-
-    pub(crate) fn char_of_byte(&self, byte: usize) -> usize {
-        byte
-    }
-
-    /// Characters shown for a row, capped so a 1 MB line is never copied whole.
-    pub(crate) fn line_prefix(&self, index: usize, max_chars: usize) -> String {
-        match &self.body {
-            Body::Rope(editor) => editor.line_prefix(index, max_chars),
-            Body::Mapped(mapped) => mapped.line_prefix(index, max_chars),
-        }
-    }
-
-    pub(crate) fn line_text(&self, index: usize) -> String {
-        match &self.body {
-            Body::Rope(editor) => editor.line_text(index),
-            Body::Mapped(mapped) => mapped.line(index).to_owned(),
-        }
-    }
-
     /// Row and character column of a byte offset: the painter works in characters.
     pub(crate) fn line_col(&self, index: usize) -> (usize, usize) {
         match &self.body {
@@ -342,9 +334,12 @@ impl Doc {
         }
     }
 }
+#[path = "doc_find.rs"]
+mod doc_find;
 #[cfg(test)]
 #[path = "doc_invariants.rs"]
 mod doc_invariants;
+
 #[cfg(test)]
 #[path = "doc_tests.rs"]
 mod doc_tests;

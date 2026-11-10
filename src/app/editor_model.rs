@@ -1,9 +1,8 @@
 //! The editor: a [`text::Buffer`] plus a caret and a selection.
 //!
-//! The hard part of a text editor is the model — a rope, anchors that survive edits,
-//! transactions with causality, undo/redo, and change notifications. That part is Zed's
-//! (vendored under `vendor/zed`, see its README); this file is the thin layer that remembers
-//! where the caret is and turns a keystroke into one transaction.
+//! The hard part of a text editor is the model — rope, anchors, transactions, undo. That part
+//! is Zed's (vendored under `vendor/zed`); this file remembers the caret and turns a keystroke
+//! into one transaction.
 //!
 //! Offsets here are **byte** offsets, because that is what `text::Buffer` speaks. Line and
 //! column are derived from them through the rope, which costs O(log n) instead of a scan.
@@ -14,6 +13,7 @@ use text::{Buffer, BufferId, Point, ReplicaId};
 
 /// One editable document.
 pub(crate) struct Editor {
+    encoding: &'static str,
     buffer: Buffer,
     /// Caret, as a byte offset.
     caret: usize,
@@ -27,15 +27,6 @@ pub(crate) struct Editor {
     changed: bool,
 }
 
-// Some of these are the painter's and the input layer's future calls; the probe below
-/// Rewrite `\r` endings as `\n`: the rope treats a lone `\r` inconsistently by a byte.
-fn normalise_endings(text: String) -> String {
-    if !text.contains('\r') {
-        return text;
-    }
-    text.replace("\r\n", "\n").replace('\r', "\n")
-}
-
 impl Editor {
     /// An empty document; tests only.
     #[cfg(test)]
@@ -45,9 +36,10 @@ impl Editor {
 
     /// A document held whole in memory.
     pub(crate) fn from_text(text: String) -> Self {
-        let text = normalise_endings(text);
+        let text = super::encoding::normalise_endings(text);
         let buffer = Buffer::new(ReplicaId::LOCAL, BufferId::new(1).expect("buffer id"), text);
         Self {
+            encoding: "UTF-8",
             buffer,
             caret: 0,
             anchor: None,
@@ -60,10 +52,11 @@ impl Editor {
     /// A document read from disk.
     pub(crate) fn open(path: &Path) -> std::io::Result<Self> {
         let bytes = std::fs::read(path)?;
-        // A move for valid UTF-8 (the common case); a copy only when the file is broken.
-        let text = String::from_utf8(bytes)
-            .unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned());
-        Ok(Self::from_text(text))
+        // One detector for both sides: this path used to lossy-decode and show replacement chars.
+        let decoded = super::encoding::decode(&bytes);
+        let mut editor = Self::from_text(decoded.text);
+        editor.encoding = decoded.label;
+        Ok(editor)
     }
 
     /// The whole text; a copy, so for saving, not painting.
@@ -79,6 +72,10 @@ impl Editor {
     }
 
     /// Bytes in the document.
+    pub(crate) fn encoding(&self) -> &'static str {
+        self.encoding
+    }
+
     pub(crate) fn len(&self) -> usize {
         self.buffer.snapshot().len()
     }
