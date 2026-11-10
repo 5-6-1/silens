@@ -30,6 +30,14 @@ impl App {
         super::outline::scan(&text)
     }
 
+    /// Show or hide the outline panel.
+    pub(crate) fn toggle_outline(&mut self) {
+        self.outline_open = !self.outline_open;
+        if self.outline_open {
+            self.request_outline();
+        }
+    }
+
     /// Start a worker scan for the active tab, unless one is already running.
     pub(crate) fn request_outline(&mut self) {
         let index = self.active;

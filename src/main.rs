@@ -95,15 +95,10 @@ struct TabState {
 
     /// A running wrap-index measurement, if any.
     pub(crate) wrap_tail: Option<std::sync::mpsc::Receiver<(usize, Vec<usize>)>>,
-    /// The mapped file behind a read-only tab: the whole file's index, no rope.
     pub(crate) mapped: Option<crate::app::mapped::Mapped>,
-    /// No file behind this tab yet ("未命名"); saving asks for a path.
     untitled: bool,
-    /// Scroll positions, pushed only when asked: forcing them every frame snapped the view.
     edit_offset: f32,
-    /// Horizontal scroll of the edit view, in points: a long line needs somewhere to go.
     pub(crate) x_offset: f32,
-    /// The caret this tab last scrolled into view, so the wheel can move away from it.
     pub(crate) followed_caret: usize,
     render_offset: f32,
     edit_pending: bool,
@@ -160,9 +155,7 @@ pub(crate) struct App {
     pub(crate) show_config: bool,
     pub(crate) control: Option<control::Server>,
     pub(crate) quit_requested: bool,
-    /// The 排版 sheet is open.
     pub(crate) show_typography: bool,
-    /// Set when the panel changed something, so the next frame rebuilds what it cached.
     pub(crate) typography_changed: bool,
     /// The system face the `系统字体` family uses.
     pub(crate) font_file: Option<String>,

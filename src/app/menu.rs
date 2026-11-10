@@ -93,10 +93,7 @@ impl App {
                     ui.close();
                 }
                 if Self::menu_row(ui, "符号大纲", "") {
-                    self.outline_open = !self.outline_open;
-                    if self.outline_open {
-                        self.request_outline();
-                    }
+                    self.toggle_outline();
                     ui.close();
                 }
                 let wrap = if self.body_wrap() { "关闭自动换行" } else { "自动换行" };
@@ -104,8 +101,7 @@ impl App {
                     action = Some(Action::Wrap);
                     ui.close();
                 }
-                // One row that cycles through the three choices: the right column
-                // already names the current one, so three rows are noise.
+                // One row cycles the theme; the right column already names the current one.
                 let (label, value) = match self.settings.theme.as_str() {
                     "dark" => ("暗色", "system"),
                     "light" => ("明亮", "dark"),
@@ -199,8 +195,7 @@ impl App {
     pub(crate) fn config_menu(&mut self, ui: &mut egui::Ui) {
         let current = self.resolved_config();
         let suffix = self.active_suffix();
-        // Every configuration that admits the suffix, of both aspects: the list is the
-        // two sides, so choosing a row also chooses where you land.
+        // Both aspects are listed: choosing a row also chooses the side.
 
         // A read-only configuration admits no suffix — it is chosen, not matched — so the suffix
         // filter would hide it, and there was no way back into read-only from the picker.
@@ -323,9 +318,7 @@ impl App {
                 self.focus_editor = matches!(self.mode, Mode::Edit);
                 self.render = None;
             }
-            // A picker choice changes what has to be in memory as much as the cycle shortcut
-            // does: picking an editing configuration loads the file, picking 只读 drops back to
-            // the window. Both go through one function so they cannot drift apart.
+            // One function does both sides: an editing config loads the file, 只读 drops the window.
             // The choice that applies afterwards: asking for 默认 on a 150 MB file hands back
             // 只读, and the tab must remember that rather than the row that was clicked.
             let choice = choice.map(|index| self.reload_for_config(index));
