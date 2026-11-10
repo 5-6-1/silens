@@ -166,7 +166,7 @@ mod tests {
     fn mapped_doc(path: &std::path::Path) -> Doc {
         let mapped = Mapped::open(path).expect("map");
         mapped.wait();
-        Doc::from_mapped(mapped)
+        Doc::from_mapped(std::sync::Arc::new(mapped))
     }
 
     use std::path::PathBuf;

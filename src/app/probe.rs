@@ -169,7 +169,7 @@ fn report_goto(line: usize) {
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
     let index_ms = waited.elapsed().as_secs_f64() * 1000.0;
-    let doc = crate::app::doc::Doc::from_mapped(mapped);
+    let doc = crate::app::doc::Doc::from_mapped(std::sync::Arc::new(mapped));
 
     let jump = std::time::Instant::now();
     let row = line.saturating_sub(1).min(doc.line_count().saturating_sub(1));
@@ -200,7 +200,7 @@ fn report_mapped_find(needle: &str) {
     while mapped.progress().is_some() {
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
-    let doc = crate::app::doc::Doc::from_mapped(mapped);
+    let doc = crate::app::doc::Doc::from_mapped(std::sync::Arc::new(mapped));
     println!("[find-mapped] {} lines, {} bytes", doc.line_count(), doc.len());
     let started = std::time::Instant::now();
     let hits = doc.find_within(needle, false, usize::MAX);

@@ -213,6 +213,12 @@ impl App {
                 .tabs
                 .get(self.active)
                 .is_some_and(|doc| matches!(doc.data(), Data::Text(text) if text.eof))
+            // With a mapping the read-only view still has the whole file's index, so the
+            // warning would be describing a limitation that no longer exists.
+            && !self
+                .state
+                .get(self.active)
+                .is_some_and(|state| state.mapped.is_some())
         {
             hint = Some("只读视图：只保留已载入的窗口".to_owned());
         } // The model is rebuilt either way: its text just changed length, or its rules did.

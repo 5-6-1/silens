@@ -170,7 +170,7 @@ fn the_bottom_of_the_bar_reveals_the_last_row_of_a_mapped_file() {
     std::fs::write(&path, "line of text\n".repeat(lines)).expect("sample");
     let mapped = Mapped::open(&path).expect("map");
     mapped.wait();
-    let doc = Doc::from_mapped(mapped);
+    let doc = Doc::from_mapped(std::sync::Arc::new(mapped));
 
     let row_h = row_height(13.0);
     let viewport_h = 800.0;
@@ -204,7 +204,7 @@ fn mapped_sample() -> Doc {
     while mapped.progress().is_some() {
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
-    Doc::from_mapped(mapped)
+    Doc::from_mapped(std::sync::Arc::new(mapped))
 }
 
 fn filled_rects_of(mut doc: Doc, matches: &[(usize, usize)]) -> Vec<egui::Rect> {

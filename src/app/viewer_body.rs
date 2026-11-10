@@ -53,7 +53,7 @@ impl crate::App {
         // exception — it paints the mapping, so a 500 MB file never enters this process.
         if read_only
             && state.editor.is_none()
-            && let Some(mapped) = state.mapped.take()
+            && let Some(mapped) = state.mapped.clone()
         {
             state.editor = Some(Doc::from_mapped(mapped));
         }

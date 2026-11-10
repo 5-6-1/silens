@@ -109,7 +109,7 @@ impl App {
                                 && let Ok(mapped) = crate::app::mapped::Mapped::open(&path)
                             {
                                 crate::timing(&format!("mapped: {} lines", mapped.line_count()));
-                                state.mapped = Some(mapped);
+                                state.mapped = Some(std::sync::Arc::new(mapped));
                             }
                             // The size decided the configuration before the side did; recording it
                             // keeps `resolved_config` from re-deriving a suffix default over it.

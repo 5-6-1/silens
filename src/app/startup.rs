@@ -35,22 +35,24 @@ pub(crate) fn startup_size() -> [f32; 2] {
 /// Configurations offered on the render side, in menu order.
 /// Which configuration a suffix opens with.
 ///
-/// Order: a configuration the reader picked by hand for this suffix, then the
-/// first configuration that claims the suffix *and* may be chosen automatically,
-/// then (for a big file) the first lighter one, else plain text.
+/// Order: **size first**, then a configuration the reader picked by hand for this suffix, then
+/// the first configuration that claims the suffix, else plain text.
+///
+/// Size wins because a stored choice is about how a *kind* of file should look, while "this one
+/// is 150 MB" is about what can be held in memory at all. A per-suffix choice of 默认 made
+/// every later big file of that kind open editable, which is the one thing the read-only
+/// configuration exists to prevent.
 pub(crate) fn resolve_config(
     suffix: Option<&str>, size: u64, stored: &std::collections::BTreeMap<String, String>,
 ) -> usize {
+    if size >= crate::READ_ONLY_BYTES {
+        return crate::configure::READ_ONLY_CONFIG;
+    }
     if let Some(suffix) = suffix
         && let Some(name) = stored.get(suffix)
         && let Some(index) = crate::configure::by_name(name)
     {
         return index;
-    }
-    // A file this large is not loaded whole, and nothing in it is editable until the reader
-    // says so: opening read-only is what keeps the open instant.
-    if size >= crate::READ_ONLY_BYTES {
-        return crate::configure::READ_ONLY_CONFIG;
     }
     let admitting = CONFIGURES.iter().position(|config| config.admits(suffix));
     if let Some(index) = admitting {
@@ -169,10 +171,21 @@ mod resolve_tests {
     }
 
     #[test]
-    fn a_configuration_the_reader_picked_by_hand_still_wins() {
-        let chosen = stored(&[("md", "Markdown")]);
-        let index = resolve_config(Some("md"), crate::READ_ONLY_BYTES * 2, &chosen);
-        assert_eq!(CONFIGURES[index].name(), "Markdown", "an explicit choice is not overridden");
+    fn size_wins_over_a_configuration_the_reader_picked_by_hand() {
+        // Picking 默认 for `.md` must not make the *next* 150 MB `.md` open editable: the
+        // stored choice is about a kind of file, the size is about what fits in memory.
+        let chosen = stored(&[("md", "默认"), ("txt", "Markdown")]);
+        assert_eq!(
+            resolve_config(Some("md"), crate::READ_ONLY_BYTES * 2, &chosen),
+            READ_ONLY_CONFIG
+        );
+        assert_eq!(
+            resolve_config(Some("txt"), crate::READ_ONLY_BYTES + 9, &chosen),
+            READ_ONLY_CONFIG
+        );
+        // Under the threshold the stored choice still applies.
+        let index = resolve_config(Some("txt"), crate::READ_ONLY_BYTES - 1, &chosen);
+        assert_eq!(CONFIGURES[index].name(), "Markdown");
     }
 
     #[test]

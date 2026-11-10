@@ -287,7 +287,7 @@ mod tests {
         while mapped.progress().is_some() {
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
-        let doc = Doc::from_mapped(mapped);
+        let doc = Doc::from_mapped(std::sync::Arc::new(mapped));
         // The document owns the mapping; the worker reads the same pages through this handle.
         let handle = doc.mapped_arc().expect("a mapped body");
 

@@ -49,16 +49,14 @@ impl Doc {
     }
 
     /// A document that is a mapping of `mapped`: read-only and never loaded whole.
-    pub(crate) fn from_mapped(mapped: Mapped) -> Self {
+    ///
+    /// Shared, because the tab keeps its own handle: dropping the model on a configuration
+    /// switch used to lose the file and rebuild it from the 64 KB window.
+    pub(crate) fn from_mapped(mapped: std::sync::Arc<Mapped>) -> Self {
         // The mapping is the file, so the label comes from its first bytes; the body stays a
         // mapping even when those bytes are not UTF-8 (the viewer decodes per row).
         let head = super::encoding::decode(&mapped.slice(0, 8 * 1024));
-        Self {
-            body: Body::Mapped(std::sync::Arc::new(mapped)),
-            encoding: head.label,
-            caret: 0,
-            anchor: None,
-        }
+        Self { body: Body::Mapped(mapped), encoding: head.label, caret: 0, anchor: None }
     }
 
     /// The mapping, for a worker that measures without the model.

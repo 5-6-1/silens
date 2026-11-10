@@ -96,7 +96,7 @@ struct TabState {
     caret: (usize, usize),
 
     pub(crate) wrap_tail: Option<std::sync::mpsc::Receiver<(usize, Vec<usize>)>>,
-    pub(crate) mapped: Option<crate::app::mapped::Mapped>,
+    pub(crate) mapped: Option<std::sync::Arc<crate::app::mapped::Mapped>>,
     untitled: bool,
     edit_offset: f32,
     pub(crate) x_offset: f32,

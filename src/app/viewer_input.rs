@@ -299,7 +299,7 @@ fn a_mapped_document_reaches_its_last_row() {
     std::fs::write(&path, "one\ntwo\nthree\n").expect("sample");
     let mapped = crate::app::mapped::Mapped::open(&path).expect("map");
     mapped.wait();
-    let mut doc = Doc::from_mapped(mapped);
+    let mut doc = Doc::from_mapped(std::sync::Arc::new(mapped));
 
     doc.move_caret(doc.len(), false);
     assert_eq!(doc.caret(), doc.len());
