@@ -212,14 +212,13 @@ impl App {
         bar_ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui.button("保留我的").clicked() {
                 if let Some(doc) = self.tabs.get(index) {
-                    let mtime = match doc.source() {
-                        Source::Direct(path) => {
-                            std::fs::metadata(path).and_then(|meta| meta.modified()).ok()
-                        }
+                    let stamp = match doc.source() {
+                        Source::Direct(path) => std::fs::metadata(path).ok(),
                         _ => None,
                     };
                     if let Some(state) = self.state.get_mut(index) {
-                        state.mtime = mtime;
+                        state.mtime = stamp.as_ref().and_then(|meta| meta.modified().ok());
+                        state.disk_len = stamp.as_ref().map_or(0, std::fs::Metadata::len);
                     }
                 }
                 self.conflicts.remove(&index);

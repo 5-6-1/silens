@@ -119,8 +119,9 @@ impl App {
             let Ok(modified) = meta.modified() else {
                 continue;
             };
-            let seen = self.state.get(index).and_then(|state| state.mtime);
-            if seen.is_some_and(|seen| modified <= seen) {
+            let seen = self.state.get(index).map(|state| (state.mtime, state.disk_len));
+            let seen = seen.and_then(|(at, len)| at.map(|at| (at, len)));
+            if super::external::unchanged(seen, modified, meta.len()) {
                 continue;
             }
             if self.state.get(index).is_some_and(|state| state.dirty) {
@@ -162,6 +163,8 @@ impl App {
             baseline: baseline.0,
             baseline_len: baseline.1,
             mtime: Some(modified),
+            // The size too, or the next pass calls the fresh reload a change again.
+            disk_len: std::fs::metadata(path).map_or(0, |meta| meta.len()),
             edit_pending: true,
             render_pending: true,
             ..TabState::default()

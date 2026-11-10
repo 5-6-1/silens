@@ -125,8 +125,9 @@ impl App {
                             };
                             state.edit_pending = true;
                             state.render_pending = true;
-                            state.mtime =
-                                std::fs::metadata(&path).and_then(|meta| meta.modified()).ok();
+                            let stamp = std::fs::metadata(&path).ok();
+                            state.mtime = stamp.as_ref().and_then(|meta| meta.modified().ok());
+                            state.disk_len = stamp.as_ref().map_or(0, std::fs::Metadata::len);
                             state.caret_placed = false;
                         }
                         // The rule: a file opens on the edit side whenever the
@@ -239,6 +240,12 @@ impl App {
         }
         // The model holds the whole file, so its text *is* the file. Splicing the loaded
         // window here would write 64 KB and drop every edit outside it.
+        // Warn once: a file changed under a dirty tab is a choice, and overwriting it on the
+        // first Ctrl+S takes that choice away. The second save proceeds.
+        if self.conflicts.remove(&self.active) {
+            self.hint = Some("文件在磁盘上被修改过；再按一次保存将覆盖外部改动".to_owned());
+            return;
+        }
         let Some((path, text)) = self.active_text() else {
             return;
         };

@@ -10,6 +10,7 @@ pub(crate) mod documents;
 pub(crate) mod editor;
 pub(crate) mod editor_model;
 pub(crate) mod encoding;
+mod external;
 pub(crate) mod files;
 pub(crate) mod find;
 pub(crate) mod find_bar;

@@ -112,6 +112,7 @@ struct TabState {
     caret_char: usize,
     /// Modification time when the buffer was loaded.
     mtime: Option<std::time::SystemTime>,
+    disk_len: u64,
     /// Measured row height of the editor galley (0 = not measured yet).
     row_height: f32,
     /// Pending "scroll to this byte" request, resolved once the row height is known.
@@ -143,7 +144,7 @@ pub(crate) struct App {
     pub(crate) mode: Mode,
     pub(crate) last_active: Option<usize>,
     pub(crate) config_values: Vec<configure::ParameterValues>,
-    /// Bumped when find moves to another match; a renderer with its own layout reads it.
+    /// Bumped when find moves on; a renderer with its own layout reads it.
     pub(crate) find_advance: (u64, i32),
     /// The user's suffix -> configuration mappings, read once at startup.
     pub(crate) mappings: configure::Mappings,
@@ -337,9 +338,7 @@ fn main() -> eframe::Result {
             Ok(Box::new(app))
         }),
     );
-    // A machine without a usable OpenGL context (a virtual display, a driver that
-    // has not initialised yet) fails here; explain it instead of printing a
-    // renderer path.
+    // No usable OpenGL context (a virtual display, an uninitialised driver) fails here.
     if let Err(error) = &result
         && format!("{error:?}").contains("opengl")
     {

@@ -180,8 +180,14 @@ impl App {
                 )
             }
             Command::Save => {
+                // The save path can refuse once (an external change it has not been told about
+                // yet); report its hint rather than a canned success.
+                self.hint = None;
                 self.save();
-                "ok saved\n".to_owned()
+                match self.hint.take() {
+                    Some(message) => format!("ok save: {message}\n"),
+                    None => "ok saved\n".to_owned(),
+                }
             }
             Command::Close => {
                 if self.tabs.is_empty() {
