@@ -31,8 +31,11 @@ impl App {
                 let config = CONFIGURES[self.resolved_config()].name();
                 for (index, tab) in self.tabs.iter().enumerate() {
                     let dirty = self.state.get(index).is_some_and(|state| state.dirty);
+                    // A `*` marks the active tab: without it a host cannot tell a tab switch
+                    // from a dirty flag, and the MCP notifications would be guesses.
+                    let mark = if index == self.active { "*" } else { "" };
                     out.push_str(&format!(
-                        "{index}\t{}\t{}\t{}\n",
+                        "{mark}{index}\t{}\t{}\t{}\n",
                         if dirty { "dirty" } else { "clean" },
                         config,
                         match tab.source() {

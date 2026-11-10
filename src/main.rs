@@ -6,6 +6,8 @@ use app::text_util::{byte_of_char, describe, text_hash, type_colour};
 mod configure;
 mod control;
 pub(crate) mod highlight;
+mod mcp;
+mod mcp_tools;
 mod settings;
 pub(crate) mod theme;
 
@@ -133,7 +135,6 @@ struct TabState {
 }
 
 pub(crate) struct App {
-    /// The Ctrl+P palette, while it is open.
     pub(crate) quick: Option<QuickOpen>,
     /// When the last crash snapshot was written.
     pub(crate) last_recovery: Option<std::time::Instant>,
@@ -151,17 +152,14 @@ pub(crate) struct App {
     pub(crate) focus_editor: bool,
     pub(crate) status: String,
     pub(crate) font_size: f32,
-    /// The configuration popup is open.
     pub(crate) show_config: bool,
     pub(crate) control: Option<control::Server>,
     pub(crate) quit_requested: bool,
     pub(crate) show_typography: bool,
     pub(crate) typography_changed: bool,
-    /// The system face the `系统字体` family uses.
     pub(crate) font_file: Option<String>,
     /// Set when the font stack must be rebuilt (a new face was chosen).
     pub(crate) fonts_dirty: bool,
-    /// The face picker is open, and what has been typed into its search box.
     pub(crate) show_font_picker: bool,
     pub(crate) font_query: String,
     pub(crate) wrap: bool,
@@ -172,10 +170,8 @@ pub(crate) struct App {
     pub(crate) next_gen: u64,
     pub(crate) last_watch: Option<std::time::Instant>,
     pub(crate) conflicts: std::collections::BTreeSet<usize>,
-    /// The read-only notice: its tab and when it appeared; and the tabs already told.
     pub(crate) notice: Option<(usize, std::time::Instant)>,
     pub(crate) notice_shown: std::collections::BTreeSet<usize>,
-    /// Whether the symbol outline panel is open.
     pub(crate) outline_open: bool,
     /// Tab being renamed in place: (index, buffer).
     pub(crate) renaming: Option<(usize, String)>,
@@ -297,6 +293,10 @@ fn main() -> eframe::Result {
     // `JUST_OPEN_TIMING` is set: the only way to tell a slow file from a slow start.
     let _ = START.set(std::time::Instant::now());
     control::run_if_requested();
+    if std::env::args().any(|argument| argument == "--mcp") {
+        mcp::serve();
+        return Ok(());
+    }
     // Stage 0: numbers before features. Without a window, no GL context is needed.
     if app::bench::run_if_requested() {
         return Ok(());

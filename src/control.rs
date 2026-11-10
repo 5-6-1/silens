@@ -232,39 +232,43 @@ pub(crate) fn run_if_requested() {
 
 /// The `--cmd` side: send one command to the running instance and print its answer.
 pub(crate) fn run(args: &[String]) -> i32 {
-    let line = args.join(" ");
-    let Some(handle) = handle_file() else {
-        eprintln!("无法定位控制文件");
-        return 2;
-    };
-    let Ok(text) = std::fs::read_to_string(&handle) else {
-        eprintln!("没有正在运行的 just-open 实例（{}）", handle.display());
-        return 2;
-    };
-    let mut lines = text.lines();
-    let (Some(port), Some(token)) = (lines.next(), lines.next()) else {
-        eprintln!("控制文件损坏：{}", handle.display());
-        return 2;
-    };
-    let Ok(mut stream) = TcpStream::connect(format!("127.0.0.1:{port}")) else {
-        eprintln!("连接不上 just-open（端口 {port}）；实例可能已经退出");
-        return 2;
-    };
-    if stream.write_all(format!("{token} {line}\n").as_bytes()).is_err() {
-        eprintln!("发送失败");
-        return 2;
+    match send(&args.join(" ")) {
+        Ok(answer) => {
+            print!("{answer}");
+            if answer.starts_with("error") { 1 } else { 0 }
+        }
+        Err(message) => {
+            eprintln!("{message}");
+            2
+        }
     }
-    // Read to the end: an answer may be several lines (a search reports one per hit), and the
-    // server closes the connection when it has written them all.
-    let mut answer = String::new();
-    if std::io::Read::read_to_string(&mut stream, &mut answer).is_err() || answer.is_empty() {
-        eprintln!("没有收到回复");
-        return 2;
-    }
-    print!("{answer}");
-    if answer.starts_with("error") { 1 } else { 0 }
 }
 
+/// One command line to the running instance, one answer back.
+///
+/// Shared by `--cmd` and the MCP adapter: a second copy of the socket protocol is how the two
+/// would drift, and the adapter exists to expose the same commands, not better ones.
+pub(crate) fn send(line: &str) -> Result<String, String> {
+    let handle = handle_file().ok_or_else(|| "无法定位控制文件".to_owned())?;
+    let text = std::fs::read_to_string(&handle)
+        .map_err(|_| format!("没有正在运行的 just-open 实例（{}）", handle.display()))?;
+    let mut lines = text.lines();
+    let (Some(port), Some(token)) = (lines.next(), lines.next()) else {
+        return Err(format!("控制文件损坏：{}", handle.display()));
+    };
+    let mut stream = TcpStream::connect(format!("127.0.0.1:{port}"))
+        .map_err(|_| format!("连接不上 just-open（端口 {port}）；实例可能已经退出"))?;
+    stream.write_all(format!("{token} {line}\n").as_bytes()).map_err(|_| "发送失败".to_owned())?;
+    // Read to the end: an answer may be several lines, and the server closes the connection
+    // when it has written them all.
+    let mut answer = String::new();
+    std::io::Read::read_to_string(&mut stream, &mut answer)
+        .map_err(|_| "没有收到回复".to_owned())?;
+    if answer.is_empty() {
+        return Err("没有收到回复".to_owned());
+    }
+    Ok(answer)
+}
 #[cfg(test)]
 mod tests {
     use super::*;
