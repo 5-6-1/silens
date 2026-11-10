@@ -11,6 +11,14 @@ impl App {
         self.state.remove(index);
         self.active = self.active.min(self.tabs.len().saturating_sub(1));
         self.render = None;
+        // The session is what the next launch reopens; saving it only when a *file* opens left
+        // closed tabs in the list, so quitting after closing them reopened them again.
+        // `last_path` too: with no session at all, start-up falls back to it, and the file the
+        // reader just closed came back.
+        if self.tabs.is_empty() {
+            self.settings.last_path = None;
+        }
+        self.persist();
     }
 
     pub(crate) fn any_dirty(&self) -> bool {

@@ -95,7 +95,6 @@ struct TabState {
     dirty: bool,
     caret: (usize, usize),
 
-    /// A running wrap-index measurement, if any.
     pub(crate) wrap_tail: Option<std::sync::mpsc::Receiver<(usize, Vec<usize>)>>,
     pub(crate) mapped: Option<crate::app::mapped::Mapped>,
     untitled: bool,
@@ -105,9 +104,8 @@ struct TabState {
     render_offset: f32,
     edit_pending: bool,
     render_pending: bool,
-    /// Part of the editor id, so a new file never inherits the last undo history.
+    /// Part of the editor id: a new file never inherits the last undo history.
     generation: u64,
-    /// Hash as loaded / last saved, so undoing back to it clears the modified mark.
     baseline: u64,
     /// Char index the caret/lines were last computed for.
     caret_char: usize,
@@ -144,13 +142,13 @@ pub(crate) struct App {
     pub(crate) mode: Mode,
     pub(crate) last_active: Option<usize>,
     pub(crate) config_values: Vec<configure::ParameterValues>,
-    /// Bumped when find moves on; a renderer with its own layout reads it.
     pub(crate) find_advance: (u64, i32),
-    /// The user's suffix -> configuration mappings, read once at startup.
     pub(crate) mappings: configure::Mappings,
     pub(crate) render: Option<Box<dyn Render>>,
     pub(crate) focus_editor: bool,
     pub(crate) status: String,
+    pub(crate) hint_since: std::time::Instant,
+    pub(crate) hint_seen: Option<String>,
     pub(crate) font_size: f32,
     pub(crate) show_config: bool,
     pub(crate) control: Option<control::Server>,
@@ -231,6 +229,8 @@ impl App {
             render: None,
             focus_editor: true,
             status: String::new(),
+            hint_since: std::time::Instant::now(),
+            hint_seen: None,
             font_size: settings.font_size,
             show_typography,
             show_config,

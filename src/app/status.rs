@@ -1,6 +1,6 @@
 //! The status strip: position, file facts, and the two clickable pills.
 
-use crate::configure::{Aspect, READ_ONLY_CONFIG};
+use crate::configure::Aspect;
 use crate::{App, CONFIGURES, Data, Mode};
 
 impl App {
@@ -199,25 +199,14 @@ impl App {
         let read_only = CONFIGURES[index].read_only();
         let editing = CONFIGURES[index].aspect() == Aspect::Edit;
         let mut hint = None;
-        let mut effective = index;
+        let effective = index;
         if editing && !read_only {
-            if let Some(doc) = self.tabs.get_mut(self.active) {
+            // Only the cost is reported: the model reads the whole file by itself next frame
+            // (`Doc::load`), so there is nothing to pre-load here.
+            if let Some(doc) = self.tabs.get(self.active) {
                 let size = doc.size();
                 let whole = matches!(doc.data(), Data::Text(text) if text.eof);
-                let plan = super::edit_budget::plan(size, whole);
-                if let super::edit_budget::Plan::Load { .. } = plan {
-                    // The reader chose to wait, so load it whole — from the model, not the window.
-                    let _ = doc.load_text_window(0, crate::MAX_LOADED_BYTES as usize);
-                }
-                hint = super::edit_budget::message(&plan);
-                if matches!(plan, super::edit_budget::Plan::Refuse { .. }) {
-                    // Stay read-only: an editable tab over a 64 KB fragment would let saving
-                    // rewrite the whole file with that fragment.
-                    if let Some(state) = self.state.get_mut(self.active) {
-                        state.edit_config = Some(READ_ONLY_CONFIG);
-                        effective = READ_ONLY_CONFIG;
-                    }
-                }
+                hint = super::edit_budget::message(&super::edit_budget::plan(size, whole));
             }
         } else if read_only
             && !self
@@ -228,7 +217,13 @@ impl App {
             hint = Some("只读视图：只保留已载入的窗口".to_owned());
         } // The model is rebuilt either way: its text just changed length, or its rules did.
         if let Some(state) = self.state.get_mut(self.active) {
-            state.editor = None;
+            // A mapped model is kept when the target is read-only too: it *is* the file, and
+            // dropping it made the viewer rebuild from the 64 KB window — a 150 MB tab showed
+            // 553 lines after a configuration switch.
+            let mapped = state.editor.as_ref().is_some_and(|doc| doc.mapped_arc().is_some());
+            if !(mapped && read_only) {
+                state.editor = None;
+            }
             state.edit_pending = true;
         }
         if let Some(hint) = hint {

@@ -73,6 +73,18 @@ impl App {
         if ctx.input(|input| input.pointer.any_pressed()) {
             self.hint = None;
         }
+        // It also expires: a message from a command (or from a configuration switch) has no
+        // click to dismiss it, and a stuck hint hides the caret position for the rest of the
+        // session — which is exactly what made a configuration switch look like it did nothing.
+        if self.hint != self.hint_seen {
+            self.hint_seen = self.hint.clone();
+            self.hint_since = std::time::Instant::now();
+        } else if self.hint.is_some()
+            && self.hint_since.elapsed() > std::time::Duration::from_secs(6)
+        {
+            self.hint = None;
+            self.hint_seen = None;
+        }
         let trace = std::env::var_os("JUST_OPEN_TIMING").is_some();
         let phase = std::time::Instant::now();
         self.handle_keys(&ctx);
