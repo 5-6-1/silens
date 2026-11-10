@@ -34,10 +34,22 @@ pub(crate) enum Command {
     Goto(usize),
     /// `find <text>`: run the find bar's search and report the count.
     Find(String),
+    /// `select <start> <end>`: select a byte range (what `find` reports).
+    Select(usize, usize),
+    /// `insert <row> <column> <text>`: caret to a 1-based row, then type.
+    Insert(usize, usize, String),
+    /// `replace <query> <text>`: replace every literal occurrence and report the count.
+    Replace(String, String),
+    /// `config <name>`: switch the active tab to a named configuration.
+    Config(String),
+    /// `syntax <language>`: pin the 语法 of the active file's suffix (empty clears it).
+    Syntax(String),
     /// `save`: write the active tab.
     Save,
     /// `close`: close the active tab.
     Close,
+    /// `quit`: close the window.
+    Quit,
     /// Something the parser did not understand.
     Unknown(String),
 }
@@ -59,8 +71,40 @@ impl Command {
                 .map(Self::Goto)
                 .unwrap_or_else(|_| Self::Unknown(line.to_owned())),
             "find" if !rest.is_empty() => Self::Find(rest.to_owned()),
+            "select" => {
+                // Two numbers, both byte offsets.
+                let mut parts = rest.split_whitespace();
+                match (
+                    parts.next().and_then(|start| start.parse().ok()),
+                    parts.next().and_then(|end| end.parse().ok()),
+                ) {
+                    (Some(start), Some(end)) => Self::Select(start, end),
+                    _ => Self::Unknown(line.to_owned()),
+                }
+            }
+            "insert" => {
+                // `insert row column text…`: the text is the rest of the line, spaces and all.
+                let mut parts = rest.splitn(3, char::is_whitespace);
+                match (
+                    parts.next().and_then(|row| row.parse().ok()),
+                    parts.next().and_then(|column| column.parse().ok()),
+                    parts.next(),
+                ) {
+                    (Some(row), Some(column), Some(text)) if !text.is_empty() => {
+                        Self::Insert(row, column, text.to_owned())
+                    }
+                    _ => Self::Unknown(line.to_owned()),
+                }
+            }
+            "replace" => match rest.split_once(char::is_whitespace) {
+                Some((query, text)) => Self::Replace(query.to_owned(), text.to_owned()),
+                None => Self::Unknown(line.to_owned()),
+            },
+            "config" if !rest.is_empty() => Self::Config(rest.to_owned()),
+            "syntax" => Self::Syntax(rest.to_owned()),
             "save" => Self::Save,
             "close" => Self::Close,
+            "quit" => Self::Quit,
             _ => Self::Unknown(line.to_owned()),
         }
     }
@@ -77,6 +121,23 @@ pub(crate) struct Server {
     pub(crate) requests: Receiver<Request>,
     /// Removed when the server stops, so a stale port is never advertised.
     handle: PathBuf,
+    /// The text the handle file holds, so it can be restored if something deletes it.
+    advert: String,
+}
+
+impl Server {
+    /// Put the handle file back if something removed it.
+    ///
+    /// Advertised once at start-up, a deleted file made the running instance unreachable for the
+    /// rest of its life, with no way to notice from inside.
+    pub(crate) fn readvertise(&self) {
+        if !self.handle.exists() {
+            if let Some(parent) = self.handle.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            let _ = std::fs::write(&self.handle, &self.advert);
+        }
+    }
 }
 
 impl Drop for Server {
@@ -104,7 +165,8 @@ pub(crate) fn start() -> Option<Server> {
     }
     // A token, so a local process must at least be able to read this file to drive the editor.
     let token = format!("{:x}", std::process::id() as u64 * 0x9E37_79B9_7F4A_7C15u64);
-    std::fs::write(&handle, format!("{port}\n{token}\n")).ok()?;
+    let advert = format!("{port}\n{token}\n");
+    std::fs::write(&handle, &advert).ok()?;
     let (requests_tx, requests) = channel::<Request>();
     std::thread::spawn(move || {
         for connection in listener.incoming() {
@@ -114,15 +176,17 @@ pub(crate) fn start() -> Option<Server> {
             let Ok(line) = read_line(&stream) else {
                 continue;
             };
-            let Some(line) = line.strip_prefix(&format!("{token} ")).map(str::to_owned) else {
-                let _ = &mut &stream;
-                let mut stream = stream;
-                let _ = stream.write_all(b"error: bad token\n");
-                continue;
+            let answered = match line.strip_prefix(&format!("{token} ")) {
+                Some(command) => command.to_owned(),
+                None => {
+                    let mut stream = stream;
+                    let _ = stream.write_all(b"error: bad token\n");
+                    continue;
+                }
             };
             let (reply_tx, reply_rx) = channel::<String>();
             if requests_tx
-                .send(Request { command: Command::parse(&line), reply: reply_tx })
+                .send(Request { command: Command::parse(&answered), reply: reply_tx })
                 .is_err()
             {
                 return;
@@ -134,7 +198,7 @@ pub(crate) fn start() -> Option<Server> {
             let _ = stream.write_all(answer.as_bytes());
         }
     });
-    Some(Server { requests, handle })
+    Some(Server { requests, handle, advert })
 }
 
 fn read_line(stream: &TcpStream) -> std::io::Result<String> {
@@ -180,10 +244,13 @@ pub(crate) fn run(args: &[String]) -> i32 {
         eprintln!("发送失败");
         return 2;
     }
-    let Ok(answer) = read_line(&stream) else {
+    // Read to the end: an answer may be several lines (a search reports one per hit), and the
+    // server closes the connection when it has written them all.
+    let mut answer = String::new();
+    if std::io::Read::read_to_string(&mut stream, &mut answer).is_err() || answer.is_empty() {
         eprintln!("没有收到回复");
         return 2;
-    };
+    }
     print!("{answer}");
     if answer.starts_with("error") { 1 } else { 0 }
 }

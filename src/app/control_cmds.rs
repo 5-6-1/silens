@@ -67,18 +67,17 @@ impl App {
                 self.find.deep = true;
                 self.find.pending = None;
                 self.find.searched = (usize::MAX, String::new(), false, false, 0);
-                let hits = self.current_matches().len();
-                if hits == 0 {
-                    // A mapping is scanned by a worker: give it a moment before saying none.
-                    for _ in 0..200 {
-                        std::thread::sleep(std::time::Duration::from_millis(10));
-                        if !self.current_matches().is_empty() {
-                            break;
-                        }
-                    }
+                // A mapping is scanned by a worker. Waiting for it happens on the UI thread, so
+                // it is capped: a big file answers with what it has and says it is still going.
+                let deadline = std::time::Instant::now() + std::time::Duration::from_millis(600);
+                while self.current_matches().is_empty() && std::time::Instant::now() < deadline {
+                    std::thread::sleep(std::time::Duration::from_millis(10));
                 }
+                let scanning = self.find.scan.as_ref().is_some_and(|scan| !scan.is_done())
+                    || self.find.stepped.as_ref().is_some_and(|step| !step.is_done());
                 let hits: Vec<(usize, usize)> = self.current_matches().to_vec();
-                let mut out = format!("matches\t{}\n", hits.len());
+                let mut out =
+                    format!("matches\t{}{}\n", hits.len(), if scanning { "\t搜索中" } else { "" });
                 let active = self.active;
                 for (start, _) in hits.iter().take(50) {
                     if let Some(state) = self.state.get(active)
@@ -90,6 +89,96 @@ impl App {
                 }
                 out
             }
+            Command::Select(start, end) => {
+                let active = self.active;
+                let Some(doc) = self.state.get_mut(active).and_then(|state| state.editor.as_mut())
+                else {
+                    return "error: 没有打开的标签\n".to_owned();
+                };
+                let end = end.min(doc.len());
+                let start = start.min(end);
+                doc.move_caret(start, false);
+                doc.move_caret(end, true);
+                format!("ok selected {start}..{end}\n")
+            }
+            Command::Insert(row, column, text) => {
+                let active = self.active;
+                let dirty = active;
+                let Some(doc) = self.state.get_mut(active).and_then(|state| state.editor.as_mut())
+                else {
+                    return "error: 没有打开的标签\n".to_owned();
+                };
+                // A 1-based row, as `find` and `goto` report it.
+                let offset = doc.index_of(row.saturating_sub(1), column);
+                if doc.mapped_arc().is_some() {
+                    return "error: 这个文件是只读的（大文件），不能用 insert\n".to_owned();
+                }
+                doc.replace_range(offset, offset, &text);
+                let caret = doc.caret();
+                if let Some(state) = self.state.get_mut(dirty) {
+                    state.dirty = true;
+                    state.edit_pending = true;
+                }
+                // Anything derived from the text is stale; the frame will notice the length
+                // change, but the line index and the search must be told now.
+                self.render = None;
+                format!("ok inserted at {offset}, caret {caret}\n")
+            }
+            Command::Replace(query, text) => {
+                let active = self.active;
+                let Some(doc) = self.state.get_mut(active).and_then(|state| state.editor.as_mut())
+                else {
+                    return "error: 没有打开的标签\n".to_owned();
+                };
+                if doc.mapped_arc().is_some() {
+                    return "error: 这个文件是只读的（大文件），不能用 replace\n".to_owned();
+                }
+                let hits = doc.find(&query, false);
+                if hits.is_empty() {
+                    return "ok replaced 0\n".to_owned();
+                }
+                let count = hits.len();
+                // Back to front, so earlier offsets stay valid.
+                for (start, end) in hits.iter().rev() {
+                    doc.replace_range(*start, *end, &text);
+                }
+                if let Some(state) = self.state.get_mut(active) {
+                    state.dirty = true;
+                    state.edit_pending = true;
+                }
+                self.render = None;
+                format!("ok replaced {count}\n")
+            }
+            Command::Config(name) => {
+                let Some(index) = configure::by_name(&name) else {
+                    return format!("error: 没有这个配置：{name}\n");
+                };
+                self.reload_for_config(index);
+                if let Some(state) = self.state.get_mut(self.active) {
+                    if matches!(self.mode, Mode::Edit) {
+                        state.edit_config = Some(index);
+                    } else {
+                        state.view_config = Some(index);
+                    }
+                }
+                format!("ok {}\n", CONFIGURES[index].name())
+            }
+            Command::Syntax(language) => {
+                let Some(suffix) = self.active_suffix() else {
+                    return "error: 这个标签没有后缀，无法指定语法\n".to_owned();
+                };
+                if language.is_empty() {
+                    self.settings.syntax.remove(&suffix);
+                } else {
+                    self.settings.syntax.insert(suffix.clone(), language.clone());
+                }
+                self.settings.save();
+                self.refresh_highlight();
+                format!(
+                    "ok {suffix} -> {}\n",
+                    if language.is_empty() { "自动".to_owned() } else { language }
+                )
+            }
             Command::Save => {
                 self.save();
                 "ok saved\n".to_owned()
@@ -100,6 +189,11 @@ impl App {
                 }
                 self.close(self.active);
                 "ok closed\n".to_owned()
+            }
+            Command::Quit => {
+                // The reply is sent by the caller; the window closes on the same frame.
+                self.quit_requested = true;
+                "ok bye\n".to_owned()
             }
             Command::Unknown(line) => format!("error: 不认识这条命令：{line}\n"),
         }

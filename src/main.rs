@@ -155,6 +155,8 @@ pub(crate) struct App {
     /// The configuration popup is open.
     pub(crate) show_config: bool,
     pub(crate) control: Option<control::Server>,
+    /// Set by the `quit` command: the window closes after the answer is sent.
+    pub(crate) quit_requested: bool,
     /// The 排版 sheet is open.
     pub(crate) show_typography: bool,
     /// Set when the panel changed something, so the next frame rebuilds what it cached.
@@ -240,6 +242,7 @@ impl App {
             show_typography,
             show_config,
             control: control::start(),
+            quit_requested: false,
             typography_changed: false,
             font_file: settings.font_file.clone(),
             fonts_dirty: false,

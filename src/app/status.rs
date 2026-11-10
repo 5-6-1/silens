@@ -16,7 +16,12 @@ impl App {
         let Some(state) = self.state.get(self.active) else {
             return (String::new(), String::new());
         };
-        let (mut line, column) = state.caret;
+        // The caret used to be read from a cached `(line, column)` that nothing wrote, so the
+        // position read `0:0` no matter where the caret was. The model is the truth here too.
+        let (mut line, mut column) = state.caret;
+        if let Some(doc_state) = state.editor.as_ref() {
+            (line, column) = doc_state.line_col(doc_state.caret());
+        }
         if self.mode == Mode::View
             && let Some(current) = self.render.as_ref().and_then(|render| render.current_line())
         {
@@ -77,7 +82,12 @@ impl App {
                     .map(|percent| format!("  ·  索引 {percent}%"))
                     .unwrap_or_default();
                 let left =
-                    format!("{line}:{column}  ·  {total_lines} 行{indexing}{scanning}{finding}");
+                    // 1-based, like the row a search reports and like every editor's status line.
+                format!(
+                    "{}:{}  ·  {total_lines} 行{indexing}{scanning}{finding}",
+                    line + 1,
+                    column + 1
+                );
                 // More than one tab is worth showing: it answers "how many".
                 let tabs = if self.tabs.len() > 1 {
                     format!("标签 {}  ·  ", self.tabs.len())

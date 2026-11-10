@@ -38,6 +38,17 @@ impl App {
         // Anything a shell asked for is applied before this frame is drawn, so a command's
         // answer describes what the window shows right after it.
         self.drain_control();
+        // eframe only paints when something asks it to, and an idle window asks nothing — so a
+        // command that arrives while the window is quiet would wait for the next mouse move.
+        if let Some(server) = self.control.as_ref() {
+            server.readvertise();
+            ui.ctx().request_repaint_after(std::time::Duration::from_millis(120));
+        }
+        // Draw the frame anyway: eframe processes the command at the end of it, and returning
+        // here left the window open with the request pending.
+        if std::mem::take(&mut self.quit_requested) {
+            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+        }
         let ctx = ui.ctx().clone();
         // A mode belongs to its tab: opening another file must not carry the
         // previous one's render/edit choice.
