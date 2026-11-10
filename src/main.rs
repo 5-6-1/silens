@@ -85,6 +85,10 @@ struct FindState {
 
 #[derive(Default)]
 struct TabState {
+    /// Outline scan result, once a worker has finished one.
+    pub(crate) outline: Option<Vec<crate::app::outline::Entry>>,
+    /// The running outline scan, if any.
+    pub(crate) outline_job: Option<std::sync::mpsc::Receiver<Vec<crate::app::outline::Entry>>>,
     cursor: usize,
     dirty: bool,
     caret: (usize, usize),
@@ -178,6 +182,8 @@ pub(crate) struct App {
     /// The read-only notice: its tab and when it appeared; and the tabs already told.
     pub(crate) notice: Option<(usize, std::time::Instant)>,
     pub(crate) notice_shown: std::collections::BTreeSet<usize>,
+    /// Whether the symbol outline panel is open.
+    pub(crate) outline_open: bool,
     /// Tab being renamed in place: (index, buffer).
     pub(crate) renaming: Option<(usize, String)>,
     /// Whether the rename field grabbed focus already.
@@ -256,6 +262,7 @@ impl App {
             conflicts: std::collections::BTreeSet::new(),
             notice: None,
             notice_shown: std::collections::BTreeSet::new(),
+            outline_open: false,
             renaming: None,
             rename_focused: false,
             pending: None,

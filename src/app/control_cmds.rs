@@ -176,6 +176,26 @@ impl App {
                     if language.is_empty() { "自动".to_owned() } else { language }
                 )
             }
+            Command::Outline => {
+                let entries = self.active_outline();
+                let mut out = format!("outline\t{}\n", entries.len());
+                for entry in entries.iter().take(200) {
+                    out.push_str(&format!(
+                        "{}\t{}\t{}\n",
+                        entry.line,
+                        entry.kind.label(),
+                        entry.text
+                    ));
+                }
+                out
+            }
+            Command::OutlinePanel(open) => {
+                self.outline_open = open;
+                if open {
+                    self.request_outline();
+                }
+                format!("ok outline {}\n", if open { "on" } else { "off" })
+            }
             Command::Save => {
                 // The save path can refuse once (an external change it has not been told about
                 // yet); report its hint rather than a canned success.

@@ -213,6 +213,7 @@ impl App {
         }
         self.readonly_notice(ui, body);
         self.conflict_banner(ui, body);
+        self.outline_panel(ui, body);
 
         let (left_text, right_text) = self.status_text();
         let mut status_ui = egui::Ui::new(

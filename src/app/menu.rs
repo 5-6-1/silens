@@ -92,6 +92,13 @@ impl App {
                     self.show_typography = true;
                     ui.close();
                 }
+                if Self::menu_row(ui, "符号大纲", "") {
+                    self.outline_open = !self.outline_open;
+                    if self.outline_open {
+                        self.request_outline();
+                    }
+                    ui.close();
+                }
                 let wrap = if self.body_wrap() { "关闭自动换行" } else { "自动换行" };
                 if Self::menu_row(ui, wrap, "") {
                     action = Some(Action::Wrap);

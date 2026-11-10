@@ -44,6 +44,10 @@ pub(crate) enum Command {
     Config(String),
     /// `syntax <language>`: pin the 语法 of the active file's suffix (empty clears it).
     Syntax(String),
+    /// `outline`: list the declarations and headings of the active tab.
+    Outline,
+    /// `outline on|off`: show or hide the outline panel.
+    OutlinePanel(bool),
     /// `save`: write the active tab.
     Save,
     /// `close`: close the active tab.
@@ -102,6 +106,12 @@ impl Command {
             },
             "config" if !rest.is_empty() => Self::Config(rest.to_owned()),
             "syntax" => Self::Syntax(rest.to_owned()),
+            "outline" if rest.is_empty() => Self::Outline,
+            "outline" => match rest {
+                "on" => Self::OutlinePanel(true),
+                "off" => Self::OutlinePanel(false),
+                _ => Self::Unknown(line.to_owned()),
+            },
             "save" => Self::Save,
             "close" => Self::Close,
             "quit" => Self::Quit,

@@ -72,3 +72,39 @@ ok txt -> rust
 - **控制文件可被删除而自愈**：句柄文件被删掉时，下一帧会重新写出来；否则运行中的实例永远不可达。
 - **只绑回环 + 令牌**：令牌写在 `%APPDATA%\just-open\control.txt`，本机其它程序必须先能读这个文件才能驱动编辑器。这不是安全边界，只是防止误触。
 - **查找最多等 600 ms**：mapping 由 worker 扫描，而等待发生在 UI 线程；超时就先回答已有结果并标 `搜索中`，不让一个 CLI 命令冻结窗口两秒。
+## 符号大纲
+
+大文件能读却不好找，而完整语法分析是一个这个项目不想要的依赖。所以大纲是**一次行扫描**：
+识别 `fn`/`def`/`function`、`struct`/`enum`/`trait`/`class`/`type`/`mod`、`impl`、以及 Markdown 标题
+（`#`..`######` 后跟空格）。注释行和 `#include` 不算。
+
+它有明确上限：最多看 20 万行、保留 5000 项、每项文本 120 字符 —— 病态文件也不会变慢。
+
+| 入口 | 行为 |
+|---|---|
+| 视图 → 符号大纲 | 右侧浮出列表，点一行跳到那一行 |
+| `--cmd outline` | 读回 `outline <N>` + 每行 `行号  类型  文本` |
+| `--cmd outline on\|off` | 显示/隐藏面板（面板本身也能被终端驱动，便于验证） |
+
+面板的扫描在 worker 线程上跑（ropped 文档读前 32 MB，mapping 直接读文件），帧不等它。
+
+实测：
+
+```
+$ just-open --cmd outline        # 当前文件是 src/app/outline.rs（可编辑侧）
+outline	11
+14	type	pub(crate) enum Kind {
+21	impl	impl Kind {
+22	fn	pub(crate) fn label(self) -> &'static str {
+34	type	pub(crate) struct Entry {
+48	fn	pub(crate) fn scan(text: &str) -> Vec<Entry> {
+63	fn	fn classify(line: &str) -> Option<Kind> {
+124	type	mod tests {
+…
+
+$ just-open --cmd outline        # 当前文件是 40 MB 的 .rs（只读侧）
+outline	5000
+1	fn	fn generated_0() { let x = 0; }
+2	fn	fn generated_1() { let x = 1; }
+…（5000 是上限）
+```
