@@ -221,17 +221,21 @@ impl App {
         let Some((path, text)) = self.active_text() else {
             return;
         };
-        // The model normalises line endings, so the file's own style is restored on the
-        // way out; a file that was CRLF stays CRLF.
-        let text = match self.tabs.get(self.active).map(|doc| doc.data()) {
-            Some(Data::Text(window)) if window.crlf => text.replace('\n', "\r\n"),
-            _ => text,
-        };
-        match std::fs::write(&path, text.as_bytes()) {
+        // The model normalises line endings, so the file's own style is restored on the way
+        // out; a file that was CRLF stays CRLF. The baseline is recorded from the *model* text,
+        // though: the undo check compares it with `Doc::len`, and counting the written bytes
+        // made the two lengths unequal, which silently switched that check off for every CRLF
+        // file — undo everything and the tab still said "未保存".
+        let line_ending_expanded = matches!(
+            self.tabs.get(self.active).map(|doc| doc.data()),
+            Some(Data::Text(window)) if window.crlf
+        );
+        let baseline = text_hash(&text);
+        let length = text.len();
+        let written = if line_ending_expanded { text.replace('\n', "\r\n") } else { text };
+        match std::fs::write(&path, written.as_bytes()) {
             Ok(()) => {
                 self.hint = Some(format!("已保存 {}", path.display()));
-                let baseline = text_hash(&text);
-                let length = text.len();
                 if let Some(state) = self.state.get_mut(self.active) {
                     state.dirty = false;
                     state.baseline = baseline;

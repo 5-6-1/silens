@@ -28,16 +28,24 @@ pub(crate) struct Editor {
 }
 
 // Some of these are the painter's and the input layer's future calls; the probe below
-// already exercises the rest, and the allow goes away with the next commit.
-#[allow(dead_code)]
+/// Rewrite `\r` endings as `\n`: the rope treats a lone `\r` inconsistently by a byte.
+fn normalise_endings(text: String) -> String {
+    if !text.contains('\r') {
+        return text;
+    }
+    text.replace("\r\n", "\n").replace('\r', "\n")
+}
+
 impl Editor {
-    /// An empty document.
+    /// An empty document; tests only.
+    #[cfg(test)]
     pub(crate) fn new() -> Self {
         Self::from_text(String::new())
     }
 
     /// A document held whole in memory.
     pub(crate) fn from_text(text: String) -> Self {
+        let text = normalise_endings(text);
         let buffer = Buffer::new(ReplicaId::LOCAL, BufferId::new(1).expect("buffer id"), text);
         Self {
             buffer,
@@ -101,14 +109,6 @@ impl Editor {
     pub(crate) fn line_col(&self, offset: usize) -> (usize, usize) {
         let point = self.buffer.snapshot().offset_to_point(offset.min(self.len()));
         (point.row as usize, point.column as usize)
-    }
-
-    /// Byte offset of a row and column.
-    pub(crate) fn offset_of(&self, row: usize, column: usize) -> usize {
-        let snapshot = self.buffer.snapshot();
-        let row = (row as u32).min(snapshot.row_count());
-        let column = (column as u32).min(snapshot.line_len(row));
-        snapshot.point_to_offset(Point::new(row, column))
     }
 
     pub(crate) fn caret(&self) -> usize {

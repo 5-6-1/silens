@@ -35,6 +35,9 @@ impl App {
     pub(crate) fn frame_body(&mut self, ui: &mut egui::Ui) {
         // The only place the appearance is decided; drawing reads the snapshot.
         theme::begin_frame();
+        // Anything a shell asked for is applied before this frame is drawn, so a command's
+        // answer describes what the window shows right after it.
+        self.drain_control();
         let ctx = ui.ctx().clone();
         // A mode belongs to its tab: opening another file must not carry the
         // previous one's render/edit choice.

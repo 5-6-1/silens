@@ -4,6 +4,7 @@ use app::QuickOpen;
 use app::sidebar::Sidebar;
 use app::text_util::{byte_of_char, describe, text_hash, type_colour};
 mod configure;
+mod control;
 pub(crate) mod highlight;
 mod settings;
 pub(crate) mod theme;
@@ -23,10 +24,8 @@ const FIND_H: f32 = 40.0;
 const CHUNK_BYTES: usize = 4 * 1024 * 1024;
 /// Above this the status bar warns that edits are slow; editing still works.
 const MAX_EDIT_BYTES: usize = 8 * 1024 * 1024;
-/// Hard cap on how much of one file is kept in memory.
 const MAX_LOADED_BYTES: u64 = 128 * 1024 * 1024;
-/// Above this a file opens read-only: loading whole costs 49 ms at 32 MB, 97 at 64, 206 at 128,
-/// while an edit costs the same at any size (`docs/bench-baseline.md`).
+/// Above this a file opens read-only; an edit costs the same at any size.
 pub(crate) const READ_ONLY_BYTES: u64 = 32 * 1024 * 1024;
 
 /// A close that needs the unsaved-changes answer first.
@@ -97,9 +96,7 @@ struct TabState {
     pub(crate) mapped: Option<crate::app::mapped::Mapped>,
     /// No file behind this tab yet ("未命名"); saving asks for a path.
     untitled: bool,
-    /// Last known scroll positions, plus "apply it next frame" flags. The offset
-    /// is only pushed into the scroll area when we ask for it: forcing it every
-    /// frame made an undo (shorter buffer) snap the view to the bottom.
+    /// Scroll positions, pushed only when asked: forcing them every frame snapped the view.
     edit_offset: f32,
     /// Horizontal scroll of the edit view, in points: a long line needs somewhere to go.
     pub(crate) x_offset: f32,
@@ -108,11 +105,9 @@ struct TabState {
     render_offset: f32,
     edit_pending: bool,
     render_pending: bool,
-    /// Generation of the document in this tab: part of the editor id so a new
-    /// file never inherits the previous document's undo history.
+    /// Part of the editor id, so a new file never inherits the last undo history.
     generation: u64,
-    /// Hash of the text as loaded / last saved, so undo back to the original
-    /// state clears the modified mark.
+    /// Hash as loaded / last saved, so undoing back to it clears the modified mark.
     baseline: u64,
     /// Char index the caret/lines were last computed for.
     caret_char: usize,
@@ -157,8 +152,10 @@ pub(crate) struct App {
     pub(crate) focus_editor: bool,
     pub(crate) status: String,
     pub(crate) font_size: f32,
-    /// The 排版 sheet is open.
+    /// The configuration popup is open.
     pub(crate) show_config: bool,
+    pub(crate) control: Option<control::Server>,
+    /// The 排版 sheet is open.
     pub(crate) show_typography: bool,
     /// Set when the panel changed something, so the next frame rebuilds what it cached.
     pub(crate) typography_changed: bool,
@@ -242,6 +239,7 @@ impl App {
             font_size: settings.font_size,
             show_typography,
             show_config,
+            control: control::start(),
             typography_changed: false,
             font_file: settings.font_file.clone(),
             fonts_dirty: false,
@@ -295,6 +293,8 @@ fn main() -> eframe::Result {
     // Wall clock from process start, printed by the open path and the first frame when
     // `JUST_OPEN_TIMING` is set: the only way to tell a slow file from a slow start.
     let _ = START.set(std::time::Instant::now());
+    // `--cmd <command>`: talk to the running instance and exit, before any window exists.
+    control::run_if_requested();
     // Stage 0: numbers before features. Without a window, no GL context is needed.
     if app::bench::run_if_requested() {
         return Ok(());

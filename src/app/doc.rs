@@ -1,7 +1,6 @@
 //! The editing model: caret, selection, typing, and undo.
 //!
-//! Two bodies: Zed's [`text::Buffer`] (a rope, editable) or a [`Mapped`] file (read-only). Both speak
-//! byte offsets; a column counts characters, and [`Doc::line_col`] is the only conversion.
+//! Two bodies: a rope or a [`Mapped`] file; both speak bytes, and [`Doc::line_col`] derives columns.
 
 use std::borrow::Cow;
 use std::path::Path;
@@ -228,7 +227,7 @@ impl Doc {
         }
     }
 
-    /// Row and **character** column of a byte offset: the painter works in characters.
+    /// Row and character column of a byte offset: the painter works in characters.
     pub(crate) fn line_col(&self, index: usize) -> (usize, usize) {
         match &self.body {
             Body::Rope(editor) => {
@@ -238,9 +237,7 @@ impl Doc {
             Body::Mapped(mapped) => {
                 let row = mapped.row_of(index as u64);
                 let start = mapped.line_start(row) as usize;
-                // Counting the characters before a caret means reading from the row start. On a
-                // file that is one 500 MB line a drag asked for 500 MB of that, per frame, and
-                // the window stopped answering. Only what a column can show is ever needed.
+                // A 500 MB single-line file made a drag read all of it per frame; a column needs less.
                 const COLUMN_WINDOW: usize = 200_000;
                 let to = index.min(start.saturating_add(COLUMN_WINDOW));
                 let column = mapped
@@ -345,6 +342,9 @@ impl Doc {
         }
     }
 }
+#[cfg(test)]
+#[path = "doc_invariants.rs"]
+mod doc_invariants;
 #[cfg(test)]
 #[path = "doc_tests.rs"]
 mod doc_tests;
