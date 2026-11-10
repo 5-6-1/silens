@@ -211,7 +211,6 @@ impl App {
         if std::mem::take(&mut self.typography_changed) {
             self.persist();
         }
-        self.readonly_notice(ui, body);
         self.conflict_banner(ui, body);
         self.outline_panel(ui, body);
 

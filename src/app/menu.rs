@@ -152,6 +152,8 @@ impl App {
                 // No render/edit switch: picking a configuration *is* picking the side,
                 // because the side is a property of the configuration.
                 self.config_menu(ui);
+                // The read-only explanation sits beside the badge it explains, in the bar.
+                self.readonly_notice(ui);
             });
         });
 
