@@ -319,9 +319,9 @@ impl App {
             // A picker choice changes what has to be in memory as much as the cycle shortcut
             // does: picking an editing configuration loads the file, picking 只读 drops back to
             // the window. Both go through one function so they cannot drift apart.
-            if let Some(index) = choice {
-                self.reload_for_config(index);
-            }
+            // The choice that applies afterwards: asking for 默认 on a 150 MB file hands back
+            // 只读, and the tab must remember that rather than the row that was clicked.
+            let choice = choice.map(|index| self.reload_for_config(index));
             if let Some(state) = self.state.get_mut(self.active) {
                 if matches!(self.mode, Mode::Edit) {
                     state.edit_config = choice;

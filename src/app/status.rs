@@ -1,6 +1,6 @@
 //! The status strip: position, file facts, and the two clickable pills.
 
-use crate::configure::Aspect;
+use crate::configure::{Aspect, READ_ONLY_CONFIG};
 use crate::{App, CONFIGURES, Data, Mode};
 
 impl App {
@@ -16,8 +16,7 @@ impl App {
         let Some(state) = self.state.get(self.active) else {
             return (String::new(), String::new());
         };
-        // The caret used to be read from a cached `(line, column)` that nothing wrote, so the
-        // position read `0:0` no matter where the caret was. The model is the truth here too.
+        // The model is the truth: the cached pair was never written and read `0:0` always.
         let (mut line, mut column) = state.caret;
         if let Some(doc_state) = state.editor.as_ref() {
             (line, column) = doc_state.line_col(doc_state.caret());
@@ -177,22 +176,47 @@ impl App {
     ///
     /// Read-only wants the window, nothing more; an editing configuration wants the whole file
     /// and says so, because that is the moment the reader chose to wait.
-    pub(crate) fn reload_for_config(&mut self, index: usize) {
+    /// Switch the active tab to `index` and remember the configuration that actually applies.
+    ///
+    /// Three ways in (the picker, the read-only banner, the `--cmd config` channel) and one
+    /// implementation: a second copy is how a switch ends up refused in one place and honoured in
+    /// another.
+    pub(crate) fn switch_config(&mut self, index: usize) -> usize {
+        let index = self.reload_for_config(index);
+        let editing = matches!(self.mode, Mode::Edit);
+        if let Some(state) = self.state.get_mut(self.active) {
+            if editing {
+                state.edit_config = Some(index);
+            } else {
+                state.view_config = Some(index);
+            }
+        }
+        index
+    }
+
+    /// Returns the configuration that applies afterwards: a refused switch hands back 只读.
+    pub(crate) fn reload_for_config(&mut self, index: usize) -> usize {
         let read_only = CONFIGURES[index].read_only();
         let editing = CONFIGURES[index].aspect() == Aspect::Edit;
         let mut hint = None;
+        let mut effective = index;
         if editing && !read_only {
             if let Some(doc) = self.tabs.get_mut(self.active) {
                 let size = doc.size();
                 let whole = matches!(doc.data(), Data::Text(text) if text.eof);
-                let megabytes = size as f64 / 1_048_576.0;
-                if !whole && size <= crate::MAX_LOADED_BYTES {
+                let plan = super::edit_budget::plan(size, whole);
+                if let super::edit_budget::Plan::Load { .. } = plan {
+                    // The reader chose to wait, so load it whole — from the model, not the window.
                     let _ = doc.load_text_window(0, crate::MAX_LOADED_BYTES as usize);
-                    hint = Some(format!("已可编辑（整篇载入 {megabytes:.1} MB）"));
-                } else if !whole {
-                    hint = Some(format!(
-                        "已可编辑（文件 {megabytes:.0} MB 超过内存护栏，只载入窗口）"
-                    ));
+                }
+                hint = super::edit_budget::message(&plan);
+                if matches!(plan, super::edit_budget::Plan::Refuse { .. }) {
+                    // Stay read-only: an editable tab over a 64 KB fragment would let saving
+                    // rewrite the whole file with that fragment.
+                    if let Some(state) = self.state.get_mut(self.active) {
+                        state.edit_config = Some(READ_ONLY_CONFIG);
+                        effective = READ_ONLY_CONFIG;
+                    }
                 }
             }
         } else if read_only
@@ -202,8 +226,7 @@ impl App {
                 .is_some_and(|doc| matches!(doc.data(), Data::Text(text) if text.eof))
         {
             hint = Some("只读视图：只保留已载入的窗口".to_owned());
-        }
-        // The model is rebuilt either way: its text just changed length, or its rules did.
+        } // The model is rebuilt either way: its text just changed length, or its rules did.
         if let Some(state) = self.state.get_mut(self.active) {
             state.editor = None;
             state.edit_pending = true;
@@ -211,6 +234,7 @@ impl App {
         if let Some(hint) = hint {
             self.hint = Some(hint);
         }
+        effective
     }
 
     /// Step to the next configuration this side can use, remembering the choice.

@@ -211,6 +211,7 @@ impl App {
         if std::mem::take(&mut self.typography_changed) {
             self.persist();
         }
+        self.readonly_notice(ui, body);
         self.conflict_banner(ui, body);
 
         let (left_text, right_text) = self.status_text();

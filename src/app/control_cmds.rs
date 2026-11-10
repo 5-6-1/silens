@@ -41,6 +41,10 @@ impl App {
                         }
                     ));
                 }
+                // Always a first line: an empty answer is indistinguishable from a dead window.
+                if out.is_empty() {
+                    out.push_str("0\t没有打开的标签\n");
+                }
                 out
             }
             Command::Status => {
@@ -153,14 +157,7 @@ impl App {
                 let Some(index) = configure::by_name(&name) else {
                     return format!("error: 没有这个配置：{name}\n");
                 };
-                self.reload_for_config(index);
-                if let Some(state) = self.state.get_mut(self.active) {
-                    if matches!(self.mode, Mode::Edit) {
-                        state.edit_config = Some(index);
-                    } else {
-                        state.view_config = Some(index);
-                    }
-                }
+                let index = self.switch_config(index);
                 format!("ok {}\n", CONFIGURES[index].name())
             }
             Command::Syntax(language) => {

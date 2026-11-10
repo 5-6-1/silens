@@ -172,16 +172,15 @@ pub(crate) struct App {
     pub(crate) sidebar_width: f32,
     pub(crate) sidebar: Option<Sidebar>,
     pub(crate) last_extend: Option<(usize, u64)>,
-    /// Next document generation id.
     pub(crate) next_gen: u64,
-    /// Throttle for the external-change watcher.
     pub(crate) last_watch: Option<std::time::Instant>,
-    /// Tabs whose file changed on disk while they had unsaved edits.
     pub(crate) conflicts: std::collections::BTreeSet<usize>,
+    /// The read-only notice: its tab and when it appeared; and the tabs already told.
+    pub(crate) notice: Option<(usize, std::time::Instant)>,
+    pub(crate) notice_shown: std::collections::BTreeSet<usize>,
     /// Tab being renamed in place: (index, buffer).
     pub(crate) renaming: Option<(usize, String)>,
-    /// Whether the rename field already grabbed focus (so a click elsewhere
-    /// cancels instead of being pulled back).
+    /// Whether the rename field grabbed focus already.
     pub(crate) rename_focused: bool,
     /// Close that is waiting for the unsaved-changes answer.
     pub(crate) pending: Option<Pending>,
@@ -255,6 +254,8 @@ impl App {
             next_gen: 1,
             last_watch: None,
             conflicts: std::collections::BTreeSet::new(),
+            notice: None,
+            notice_shown: std::collections::BTreeSet::new(),
             renaming: None,
             rename_focused: false,
             pending: None,
