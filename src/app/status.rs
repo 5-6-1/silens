@@ -121,57 +121,29 @@ impl App {
         })
     }
 
-    /// Switch the buffer between LF and CRLF, marking it modified: the file on disk
-    /// keeps whatever it had until the reader saves.
+    /// Switch the file's line endings between LF and CRLF; the next save writes the new style.
+    ///
+    /// The style is a property of the *file*, not of the text: the rope always holds LF and the
+    /// save path expands it. Rewriting the text here (the old behaviour) put `\r` into a buffer
+    /// that folds it away again, so the toggle could be a no-op while still marking the tab.
     pub(crate) fn toggle_line_endings(&mut self) {
         let to_crlf = !self.active_uses_crlf();
-        // A roped document owns the whole file: convert that, not the loaded window.
         let index = self.active;
-        if let Some(model) = self.state.get_mut(index).and_then(|state| state.editor.as_mut()) {
-            let text = model.text().into_owned();
-            let converted = convert_line_endings(&text, to_crlf);
-            if converted != text {
-                model.replace_range(0, text.chars().count(), &converted);
-                if let Some(state) = self.state.get_mut(index) {
-                    state.dirty = true;
-                }
-            }
-            if let Some(doc) = self.tabs.get_mut(index)
-                && let Data::Text(data) = doc.data_mut()
-            {
-                data.crlf = to_crlf;
-            }
-            self.hint = Some(if to_crlf {
-                "换行符：CRLF（保存后生效）".to_owned()
-            } else {
-                "换行符：LF（保存后生效）".to_owned()
-            });
-            return;
-        }
-        let Some(doc) = self.tabs.get_mut(self.active) else {
+        let Some(doc) = self.tabs.get_mut(index) else {
             return;
         };
-        let Data::Text(text) = doc.data_mut() else {
+        if let Data::Text(data) = doc.data_mut() {
+            data.crlf = to_crlf;
+        } else {
             return;
-        };
-        let converted = convert_line_endings(&text.text, to_crlf);
-        if converted == text.text {
-            return;
-        }
-        text.text = converted;
-        text.crlf = to_crlf;
-        text.rebuild_lines();
-        let index = self.active;
-        if let Some(state) = self.state.get_mut(index) {
-            state.dirty = true;
         }
         self.hint = Some(if to_crlf {
             "换行符：CRLF（保存后生效）".to_owned()
         } else {
             "换行符：LF（保存后生效）".to_owned()
         });
+        self.recompute_dirty(index);
     }
-
     /// Bring the document in line with the configuration the reader just picked.
     ///
     /// Read-only wants the window, nothing more; an editing configuration wants the whole file
@@ -272,9 +244,11 @@ impl App {
     }
 }
 
-/// Rewrite every line ending to `crlf` or `lf`, leaving lone carriage returns
-/// that are not part of a pair untouched.
-fn convert_line_endings(text: &str, crlf: bool) -> String {
+/// Rewrite every line ending to CRLF or LF; lone carriage returns stay as they are.
+///
+/// The one implementation: the save path calls it, and so does anything that needs a converted
+/// copy. Two versions of this is how a `\r` got written twice.
+pub(crate) fn convert_line_endings(text: &str, crlf: bool) -> String {
     let lf_only = text.replace("\r\n", "\n");
     if crlf { lf_only.replace('\n', "\r\n") } else { lf_only }
 }

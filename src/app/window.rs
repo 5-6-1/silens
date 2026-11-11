@@ -51,14 +51,14 @@ impl App {
         let generation = self.next_gen;
         self.next_gen += 1;
         self.tabs[self.active] = fresh;
-        let baseline = match self.tabs[self.active].data() {
-            Data::Text(text) => (text_hash(&text.text), text.text.len()),
-            _ => (0, 0),
+        let (baseline, crlf) = match self.tabs[self.active].data() {
+            Data::Text(text) => ((text_hash(&text.text), text.text.len()), text.crlf),
+            _ => ((0, 0), false),
         };
         let state = &mut self.state[self.active];
         *state = TabState {
             generation,
-            saved: crate::Snapshot { hash: baseline.0, len: baseline.1 },
+            saved: crate::Snapshot { hash: baseline.0, len: baseline.1, crlf },
             edit_pending: true,
             render_pending: true,
             ..TabState::default()

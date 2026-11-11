@@ -4,6 +4,19 @@ use crate::*;
 
 use crate::configure::Aspect;
 
+/// One line with a level added or removed; `None` when the line is already at the limit.
+///
+/// Four spaces for a tab, and Shift+Tab removes whichever the line actually uses. A line whose
+/// text would not change is reported as `None` so the caller does not write a no-op edit.
+pub(crate) fn indented(line: &str, direction: i32) -> Option<String> {
+    let changed = if direction > 0 {
+        format!("    {line}")
+    } else {
+        line.strip_prefix("    ").or_else(|| line.strip_prefix('\t'))?.to_owned()
+    };
+    Some(changed)
+}
+
 impl App {
     pub(crate) fn apply(&mut self, action: Action, ctx: &egui::Context) {
         match action {
@@ -261,53 +274,31 @@ impl App {
         self.focus_editor = matches!(self.mode, Mode::Edit);
     }
 
-    /// Tab / Shift+Tab on the selected lines, the way a text editor behaves.
+    /// Tab / Shift+Tab on the caret's line, the way a text editor behaves.
+    ///
+    /// The model is the document, so the indentation is inserted *there*; the old version edited
+    /// the loaded window, and the change was silently discarded on the next model rebuild.
     pub(crate) fn indent_selection(&mut self, direction: i32) {
-        let Some(index) = self.tabs.get(self.active).map(|_| self.active) else {
+        let Some(doc) = self.state.get_mut(self.active).and_then(|state| state.editor.as_mut())
+        else {
             return;
         };
-        let Some(doc) = self.tabs.get_mut(index) else {
+        if doc.mapped_arc().is_some() {
+            return;
+        }
+        let (row, _) = doc.line_col(doc.caret());
+        let from = doc.index_of(row, 0);
+        let line = doc.line_text(row);
+        if line.is_empty() {
+            return;
+        }
+        let to = from + line.len();
+        let Some(changed) = indented(&line, direction) else {
             return;
         };
-        let Data::Text(text) = doc.data_mut() else {
-            return;
-        };
-        // Indent the caret's line. (A selected block needs the selection range,
-        // which the editor state does not expose through TabState yet.)
-        let caret_byte =
-            self.state.get(index).map_or(0, |state| byte_of_char(&text.text, state.caret_char));
-        let offset = caret_byte.min(text.text.len());
-        let line_start =
-            text.line_starts.partition_point(|start| *start <= offset).saturating_sub(1);
-        let from = text.line_starts[line_start];
-        let to = text.line_starts.get(line_start + 1).copied().unwrap_or(text.text.len());
-        let from = from.min(text.text.len());
-        let to = to.min(text.text.len());
-        if from >= to {
-            return;
-        }
-
-        let mut block = text.text[from..to].to_owned();
-        let mut changed = String::with_capacity(block.len() + 16);
-        for line in block.split_inclusive('\n') {
-            if direction > 0 {
-                changed.push_str("    ");
-                changed.push_str(line);
-            } else {
-                let trimmed =
-                    line.strip_prefix("    ").or_else(|| line.strip_prefix('\t')).unwrap_or(line);
-                changed.push_str(trimmed);
-            }
-        }
-        block.clear();
-        text.text.replace_range(from..to, &changed);
-        text.rebuild_lines();
-        if let Some(state) = self.state.get_mut(index) {
-            state.dirty = true;
-            state.edit_pending = true;
-        }
+        doc.replace_range(from, to, &changed);
+        self.recompute_dirty(self.active);
     }
-
     /// Ask the active configuration what a zoom step means and apply its answer.
     /// Undo or redo one step on the active model, then re-derive the modified mark.
     pub(crate) fn undo_in_model(&mut self, undo: bool) {
@@ -341,5 +332,18 @@ impl App {
         }
         self.render = None;
         self.hint = Some(format!("{} = {}", change.key, change.value));
+    }
+}
+#[cfg(test)]
+mod indent_tests {
+    use super::indented;
+
+    #[test]
+    fn a_tab_adds_one_level_and_back_tab_removes_the_one_it_finds() {
+        assert_eq!(indented("fn main() {}", 1).as_deref(), Some("    fn main() {}"));
+        assert_eq!(indented("    fn main() {}", -1).as_deref(), Some("fn main() {}"));
+        assert_eq!(indented("\tfn main() {}", -1).as_deref(), Some("fn main() {}"));
+        // Nothing to remove: no edit at all, rather than a no-op that still marks the tab.
+        assert_eq!(indented("fn main() {}", -1), None);
     }
 }

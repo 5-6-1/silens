@@ -18,11 +18,6 @@ pub(crate) fn gutter_digits(lines: usize) -> f32 {
 /// Byte offset of a character index.
 ///
 /// egui's `CCursor` counts characters; every buffer operation here works on bytes.
-/// Mixing the two panics as soon as the text contains a multi-byte character.
-pub(crate) fn byte_of_char(text: &str, char_index: usize) -> usize {
-    text.char_indices().nth(char_index).map_or(text.len(), |(offset, _)| offset)
-}
-
 /// Byte offsets of the bracket around `caret` and its matching partner.
 ///
 /// Only `()[]{}` are considered, and only within 4000 bytes, which keeps a

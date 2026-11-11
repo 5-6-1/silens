@@ -2,7 +2,7 @@ use configure::{CONFIGURES, Mode, PLAIN_CONFIG, Render};
 mod app;
 use app::QuickOpen;
 use app::sidebar::Sidebar;
-use app::text_util::{byte_of_char, describe, text_hash, type_colour};
+use app::text_util::{describe, text_hash, type_colour};
 mod configure;
 mod control;
 pub(crate) mod highlight;
@@ -109,8 +109,6 @@ struct TabState {
     /// Part of the editor id: a new file never inherits the last undo history.
     generation: u64,
     pub(crate) saved: Snapshot,
-    /// Char index the caret/lines were last computed for.
-    caret_char: usize,
     /// Modification time when the buffer was loaded.
     mtime: Option<std::time::SystemTime>,
     disk_len: u64,

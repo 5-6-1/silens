@@ -76,7 +76,7 @@ impl App {
         self.next_gen += 1;
         if let Some(state) = self.state.get_mut(self.active) {
             state.generation = generation;
-            state.saved = Snapshot::of("");
+            state.saved = Snapshot::of("", false);
             state.edit_pending = true;
             state.render_pending = true;
         }
@@ -104,7 +104,13 @@ impl App {
         };
         // With a model, the model decides; without one the window is the document.
         let dirty = match state.editor.as_ref() {
-            Some(doc) => state.saved.differs_from(doc),
+            Some(doc) => {
+                let crlf = self.tabs.get(index).is_some_and(|doc| match doc.data() {
+                    Data::Text(text) => text.crlf,
+                    _ => false,
+                });
+                state.saved.differs_from(doc, crlf)
+            }
             None => match self.tabs.get(index).map(|doc| doc.data()) {
                 Some(Data::Text(text)) => text.text.len() != state.saved.len,
                 _ => false,
@@ -170,9 +176,9 @@ impl App {
         if doc.load_text_window(0, app::files::first_window_bytes()).is_err() {
             return false;
         }
-        let baseline = match doc.data() {
-            Data::Text(text) => (text_hash(&text.text), text.text.len()),
-            _ => (0, 0),
+        let (baseline, crlf) = match doc.data() {
+            Data::Text(text) => ((text_hash(&text.text), text.text.len()), text.crlf),
+            _ => ((0, 0), false),
         };
         let generation = self.next_gen;
         self.next_gen += 1;
@@ -180,7 +186,7 @@ impl App {
         let state = &mut self.state[index];
         *state = TabState {
             generation,
-            saved: Snapshot { hash: baseline.0, len: baseline.1 },
+            saved: Snapshot { hash: baseline.0, len: baseline.1, crlf },
             mtime: Some(modified),
             // The size too, or the next pass calls the fresh reload a change again.
             disk_len: std::fs::metadata(path).map_or(0, |meta| meta.len()),

@@ -118,11 +118,11 @@ impl App {
                                 Aspect::Render => state.view_config = Some(config_index),
                             }
                             state.generation = generation;
-                            let len = match self.tabs[self.active].data() {
-                                Data::Text(text) => text.text.len(),
-                                _ => 0,
+                            let (len, crlf) = match self.tabs[self.active].data() {
+                                Data::Text(text) => (text.text.len(), text.crlf),
+                                _ => (0, false),
                             };
-                            state.saved = crate::Snapshot { hash: baseline, len };
+                            state.saved = crate::Snapshot { hash: baseline, len, crlf };
                             state.edit_pending = true;
                             state.render_pending = true;
                             let stamp = std::fs::metadata(&path).ok();
@@ -254,15 +254,14 @@ impl App {
         let Some((path, text)) = self.active_text() else {
             return;
         };
-        // The file's own line endings are restored on the way out; the snapshot records the
-        // *model* text, so the undo check compares like with like.
+        // The file's own line endings are restored on the way out; the snapshot holds the model.
         let line_ending_expanded = matches!(
             self.tabs.get(self.active).map(|doc| doc.data()),
             Some(Data::Text(window)) if window.crlf
         );
         let baseline = text_hash(&text);
         let length = text.len();
-        let written = if line_ending_expanded { text.replace('\n', "\r\n") } else { text };
+        let written = super::status::convert_line_endings(&text, line_ending_expanded);
         // Windows refuses to write a file this process has mapped (os error 1224). A tab keeps
         // its mapping so a configuration switch can hand it back; for the write it has to go.
         if let Some(state) = self.state.get_mut(self.active) {
@@ -273,7 +272,8 @@ impl App {
                 self.hint = Some(format!("已保存 {}", path.display()));
                 if let Some(state) = self.state.get_mut(self.active) {
                     state.dirty = false;
-                    state.saved = crate::Snapshot { hash: baseline, len: length };
+                    state.saved =
+                        crate::Snapshot { hash: baseline, len: length, crlf: line_ending_expanded };
                 }
                 self.conflicts.remove(&self.active);
             }

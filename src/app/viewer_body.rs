@@ -80,7 +80,7 @@ impl crate::App {
             // from the window made a CRLF file look modified for ever: the window keeps its
             // `\r` and the rope folds it away, so the two lengths never agreed.
             if !state.dirty {
-                state.saved = Snapshot::of(&created.text());
+                state.saved = Snapshot::of(&created.text(), text.crlf);
             }
             state.editor = Some(created);
         }
@@ -148,7 +148,7 @@ impl crate::App {
         if outcome.changed || doc_state.take_changed() {
             // One judgement, shared with `App::recompute_dirty`; it is inline here because the
             // model is already borrowed.
-            state.dirty = saved.differs_from(doc_state);
+            state.dirty = saved.differs_from(doc_state, text.crlf);
             // Anything derived from the text is stale now. The wrap index is *patched*
             // rather than dropped: re-measuring the caret's row costs a millisecond, while
             // rebuilding costs seconds on a big file — and that used to run on every key.
