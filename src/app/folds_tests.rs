@@ -130,3 +130,16 @@ fn a_header_knows_how_many_rows_it_hides() {
     let fold = Fold { start: 4, end: 9 };
     assert_eq!(fold.hidden(), 4);
 }
+
+#[test]
+fn only_the_row_under_the_pointer_and_the_folded_headers_own_the_arrow_slot() {
+    // A quiet gutter is the rule: no pointer, no fold, and every number keeps its place.
+    assert!(!super::super::fold_gutter::takes_the_number(None, None, 4, 4));
+    // The row under the pointer trades its number for the arrow of the block it opens.
+    assert!(super::super::fold_gutter::takes_the_number(None, Some(4), 4, 4));
+    // A folded header keeps its arrow without being touched, or the fold could not be reopened.
+    let mut folds = Folds::default();
+    folds.fold(2, 7);
+    assert!(super::super::fold_gutter::takes_the_number(Some(&folds), None, 2, 2));
+    assert!(!super::super::fold_gutter::takes_the_number(Some(&folds), None, 0, 0));
+}

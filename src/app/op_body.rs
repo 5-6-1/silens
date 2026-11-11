@@ -1,0 +1,181 @@
+//! The bodies of the ops that need more than one line: selection, edits, configuration, folding.
+//!
+//! They live here so [`super::op_run::App::run`] stays a readable index of intents, and so the
+//! command channel, the menu and the MCP adapter cannot grow a second copy of any of them.
+
+use super::op::Reply;
+use crate::*;
+
+impl App {
+    pub(super) fn op_select(&mut self, start: usize, end: usize) -> Reply {
+        let active = self.active;
+        let Some(doc) = self.state.get_mut(active).and_then(|state| state.editor.as_mut()) else {
+            return Reply::error("没有打开的标签");
+        };
+        let end = end.min(doc.len());
+        let start = start.min(end);
+        doc.move_caret(start, false);
+        doc.move_caret(end, true);
+        Reply::ok(format!("selected {start}..{end}"))
+    }
+
+    pub(super) fn op_insert(&mut self, row: usize, column: usize, text: &str) -> Reply {
+        let active = self.active;
+        let Some(doc) = self.state.get_mut(active).and_then(|state| state.editor.as_mut()) else {
+            return Reply::error("没有打开的标签");
+        };
+        // A 1-based row, as `find` and `goto` report it.
+        let offset = doc.index_of(row.saturating_sub(1), column);
+        if doc.mapped_arc().is_some() {
+            return Reply::error("这个文件是只读的（大文件），不能用 insert");
+        }
+        doc.replace_range(offset, offset, text);
+        let caret = doc.caret();
+        if let Some(state) = self.state.get_mut(active) {
+            state.dirty = true;
+            state.edit_pending = true;
+        }
+        // Anything derived from the text is stale; the frame will notice the length change, but
+        // the line index and the search must be told now.
+        self.render = None;
+        Reply::ok(format!("inserted at {offset}, caret {caret}"))
+    }
+
+    pub(super) fn op_replace(&mut self, query: &str, text: &str) -> Reply {
+        let active = self.active;
+        let Some(doc) = self.state.get_mut(active).and_then(|state| state.editor.as_mut()) else {
+            return Reply::error("没有打开的标签");
+        };
+        if doc.mapped_arc().is_some() {
+            return Reply::error("这个文件是只读的（大文件），不能用 replace");
+        }
+        let hits = doc.find(query, false);
+        if hits.is_empty() {
+            return Reply::ok("replaced 0");
+        }
+        let count = hits.len();
+        // Back to front, so earlier offsets stay valid.
+        for (start, end) in hits.iter().rev() {
+            doc.replace_range(*start, *end, text);
+        }
+        if let Some(state) = self.state.get_mut(active) {
+            state.dirty = true;
+            state.edit_pending = true;
+        }
+        self.render = None;
+        Reply::ok(format!("replaced {count}"))
+    }
+
+    pub(super) fn op_config(&mut self, name: &str) -> Reply {
+        let Some(index) = configure::by_name(name) else {
+            return Reply::error(format!("没有这个配置：{name}"));
+        };
+        let index = self.switch_config(index);
+        // Same memory the picker keeps: a choice made here is a choice made by the reader.
+        if let Some(suffix) = self.active_suffix() {
+            self.settings.config_for.insert(suffix, CONFIGURES[index].name().to_owned());
+            self.settings.save();
+        }
+        Reply::ok(CONFIGURES[index].name())
+    }
+
+    pub(super) fn op_syntax(&mut self, language: &str) -> Reply {
+        let Some(suffix) = self.active_suffix() else {
+            return Reply::error("这个标签没有后缀，无法指定语法");
+        };
+        if language.is_empty() {
+            self.settings.syntax.remove(&suffix);
+        } else {
+            self.settings.syntax.insert(suffix.clone(), language.to_owned());
+        }
+        self.settings.save();
+        self.refresh_highlight();
+        Reply::ok(format!(
+            "{suffix} -> {}",
+            if language.is_empty() { "自动".to_owned() } else { language.to_owned() }
+        ))
+    }
+
+    pub(super) fn op_typography(&mut self, change: Option<(String, f32)>) -> Reply {
+        let index = self.resolved_config();
+        if let Some((key, value)) = change {
+            // The configuration's parameter is the truth; nothing else is written. The keys are
+            // `'static` because the parameters are declared at compile time.
+            let key = match key.as_str() {
+                "size" => "size",
+                "wrap" => "wrap",
+                other => return Reply::error(format!("没有这个参数：{other}")),
+            };
+            if let Some(values) = self.config_values.get_mut(index) {
+                values.insert(key, value);
+            }
+            self.typography_changed = true;
+            self.persist();
+            self.render = None;
+        }
+        let values = self.config_values.get(index).cloned().unwrap_or_default();
+        let get = |key: &str| values.get(key).copied().unwrap_or(f32::NAN);
+        Reply::ok(format!("{} size {} wrap {}", CONFIGURES[index].name(), get("size"), get("wrap")))
+    }
+
+    pub(super) fn op_save(&mut self) -> Reply {
+        // The save path can refuse once (an external change it has not been told about yet);
+        // report its message rather than a canned success — that lie is how it went unseen.
+        self.notice = None;
+        self.save();
+        let line = super::notice::answer_for(self.notice.as_ref());
+        match line.strip_prefix("error: ") {
+            Some(text) => Reply::error(text.trim_end()),
+            None => {
+                let text = line.strip_prefix("ok ").unwrap_or("").trim_end();
+                Reply::ok(if text.is_empty() { "saved" } else { text })
+            }
+        }
+    }
+
+    pub(super) fn op_fold(&mut self, line: Option<usize>) -> Reply {
+        let Some(state) = self.state.get_mut(self.active) else {
+            return Reply::error("没有打开的标签");
+        };
+        let Some(doc) = state.editor.as_mut() else {
+            return Reply::error("没有打开的标签");
+        };
+        let row = match line {
+            Some(line) => line - 1,
+            None => doc.line_col(doc.caret()).0,
+        };
+        if row >= doc.line_count() {
+            return Reply::error(format!("没有第 {} 行", row + 1));
+        }
+        state.folds.toggle(doc, row);
+        self.render = None;
+        Reply::ok(format!("folds {} rows hidden {}", state.folds.len(), state.folds.hidden_total()))
+    }
+
+    pub(super) fn op_unfold(&mut self) -> Reply {
+        let Some(state) = self.state.get_mut(self.active) else {
+            return Reply::error("没有打开的标签");
+        };
+        let closed = state.folds.len();
+        state.folds.clear();
+        self.render = None;
+        Reply::ok(format!("unfolded {closed}"))
+    }
+
+    pub(super) fn op_undo(&mut self, undo: bool) -> Reply {
+        // One implementation with the Ctrl+Z path, or the two drift and only one of them
+        // re-derives the modified mark.
+        self.undo_in_model(undo);
+        let caret = self
+            .state
+            .get(self.active)
+            .and_then(|state| state.editor.as_ref())
+            .map_or(0, |doc| doc.caret());
+        let dirty = self.state.get(self.active).is_some_and(|state| state.dirty);
+        Reply::ok(format!(
+            "{} caret {caret} {}",
+            if undo { "undo" } else { "redo" },
+            if dirty { "dirty" } else { "clean" }
+        ))
+    }
+}

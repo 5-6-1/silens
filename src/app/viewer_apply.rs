@@ -41,6 +41,8 @@ pub(crate) struct Applied {
     pub(crate) changed: bool,
     /// Points to scroll, because a drag left the view.
     pub(crate) scroll: f32,
+    /// An item picked from the right-click menu, to be applied like a menu bar action.
+    pub(crate) menu: Option<crate::Action>,
 }
 
 /// Apply this frame's input to `doc`. Call once per frame, on the first pass only.
@@ -83,7 +85,9 @@ pub(crate) fn apply(
             lines: frame.lines,
         };
         {}
-        if let Some(rows) = super::viewer_input::pointer(ui, doc, &canvas, map, id) {
+        let (rows, menu) = super::viewer_input::pointer(ui, doc, &canvas, map, id);
+        applied.menu = menu;
+        if let Some(rows) = rows {
             applied.scroll = rows as f32 * frame.row_h;
             // Take the selection to the edge the drag reached, so it keeps growing.
             let edge = if rows > 0 {

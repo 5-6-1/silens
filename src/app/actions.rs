@@ -40,7 +40,11 @@ impl App {
                 }
             }
             // Nothing in a read-only document can change, so there is nothing to save either.
-            Action::Save if self.editable() => self.save(),
+            // `run` is the menu's door into the same intent `--cmd save` and the MCP adapter use,
+            // so both show the same message (a failed save used to say `ok saved` remotely).
+            Action::Save if self.editable() => {
+                self.run(super::op::Op::Save);
+            }
             Action::SaveAs if self.editable() => self.save_as(),
             Action::Save | Action::SaveAs => {
                 self.notice_info("只读视图：先切到可编辑的配置".to_owned())
@@ -60,6 +64,12 @@ impl App {
             Action::Undo => self.undo_in_model(true),
             Action::Redo => self.undo_in_model(false),
             Action::SelectAll => self.send_shortcut(ctx, egui::Key::A),
+            // The clipboard items come from the right-click menu; the keyboard reaches the same
+            // code by turning Ctrl+C/X into an event, so this writes the selection out directly.
+            Action::Copy => self.copy_selection(ctx, false),
+            Action::Cut => self.copy_selection(ctx, true),
+            Action::FoldBlock => self.fold_at_caret(),
+            Action::UnfoldAll => self.unfold_all(),
             Action::Wrap => {
                 // Waiting is a property of the configuration now, so toggling it here must
                 // not touch the global default the other configurations fall back to.

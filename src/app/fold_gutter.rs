@@ -1,10 +1,13 @@
 //! The fold controls: an arrow in the gutter, and the click that folds a block away.
 //!
-//! The arrow gets its own column left of the numbers, so a click on a number still places the
-//! caret and a click on the arrow never does. It is drawn as a triangle rather than a glyph:
-//! that keeps it sharp at any font size and independent of which fonts the system happens to
-//! have. A row is only a candidate when the cheap brace scan says a block closes below it, so a
-//! line in the middle of a 150 MB file costs one cached lookup, not a search.
+//! The arrow has no column of its own. When the pointer is over the gutter, the row underneath
+//! swaps its number for a triangle for that frame — so the text never shifts, nothing marks the
+//! file while it is being read, and the number a click would need is still where the eye expects
+//! it. A folded header keeps its triangle, because a fold that cannot be seen cannot be opened.
+//!
+//! The triangle is drawn rather than typed: that keeps it sharp at any font size and independent
+//! of which fonts the machine happens to have. A row is only a candidate when its text ends in an
+//! opening brace, so a window of rows costs one line read each, not a search.
 
 use egui::{Color32, Painter, Pos2, Shape, Stroke, pos2};
 
@@ -12,14 +15,12 @@ use super::doc::Doc;
 use super::folds::Folds;
 use super::viewer_hit::Canvas;
 
-/// Width of the arrow column, in points.
-pub(crate) const WIDTH: f32 = 13.0;
-
-/// The visual line under the pointer when the pointer is over the arrow column.
+/// The visual line under the pointer when the pointer is over the gutter.
 pub(crate) fn hovered(ui: &egui::Ui, canvas: &Canvas) -> Option<usize> {
     let at = ui.input(|input| input.pointer.hover_pos())?;
     let left = canvas.clip.left();
-    if at.x < left || at.x > left + WIDTH || !canvas.clip.contains(at) {
+    // The whole gutter, not a hair-thin strip: a target has to be reachable.
+    if at.x < left || at.x > canvas.gutter || !canvas.clip.contains(at) {
         return None;
     }
     let mut visual = canvas.first;
@@ -74,13 +75,13 @@ pub(crate) fn click_toggle(
 
 /// Draw the arrows for the visible rows.
 ///
-/// `hover` is the visual line under the pointer inside the arrow column: only that row shows the
-/// arrow for a block it could fold, so the gutter stays quiet while reading.
+/// A folded header keeps its arrow; the row under the pointer shows one when it opens a block, in
+/// the number's place. Nothing else is drawn: the gutter stays a gutter until it is touched.
 pub(crate) fn arrows(
     painter: &Painter, canvas: &Canvas, folds: &mut Folds, doc: &Doc, hover: Option<usize>,
     closed: Color32, open: Color32,
 ) {
-    // The folded headers first: those arrows are known without looking at the text.
+    // The folded headers first: a fold must stay visible, or it cannot be found again.
     for i in 0..folds.len() {
         let fold = folds.at(i);
         let visual = folds.visible(fold.start);
@@ -91,23 +92,41 @@ pub(crate) fn arrows(
         if top > canvas.clip.bottom() {
             break;
         }
-        let centre = pos2(canvas.clip.left() + WIDTH * 0.5, top + canvas.row_h * 0.5);
+        let centre = number_slot(canvas, top);
         // Folded: the arrow points right, the way the hidden text opens.
         let colour = if hover == Some(visual) { open } else { closed };
         arrow(painter, centre, canvas.row_h * 0.24, false, colour);
     }
-    // Then the row under the pointer, if it opens a block that can be folded.
+    // Then the row under the pointer, when it opens a block: the arrow points down, the way the
+    // block would fall shut.
     let Some(visual) = hover else {
         return;
     };
     let row = folds.row_at(visual);
-    if folds.is_header(row) || folds.block_end(doc, row).is_none() {
+    if folds.is_header(row) || !opens_a_block(doc, row) {
         return;
     }
-    let top = canvas.row_y(visual);
-    let centre = pos2(canvas.clip.left() + WIDTH * 0.5, top + canvas.row_h * 0.5);
-    // About to fold: the arrow points down, the way the block would fall shut.
-    arrow(painter, centre, canvas.row_h * 0.24, true, open);
+    arrow(painter, number_slot(canvas, canvas.row_y(visual)), canvas.row_h * 0.24, true, open);
+}
+
+/// Where the row number would be: one digit in from the number's right edge.
+fn number_slot(canvas: &Canvas, top: f32) -> Pos2 {
+    pos2(canvas.gutter - 6.0 - canvas.font_size * 0.31, top + canvas.row_h * 0.5)
+}
+
+/// Whether this row paints an arrow instead of its number.
+pub(crate) fn takes_the_number(
+    folds: Option<&Folds>, hover: Option<usize>, visual: usize, row: usize,
+) -> bool {
+    hover == Some(visual) || folds.is_some_and(|folds| folds.is_header(row))
+}
+
+/// Whether a row looks like the head of a block: its last visible character opens a brace.
+///
+/// This is a hint, not a promise — a click still asks [`Folds::block_end`] whether the block really
+/// closes below, so a line ending in `{` inside a comment folds nothing instead of folding wrongly.
+pub(crate) fn opens_a_block(doc: &Doc, row: usize) -> bool {
+    doc.line_text(row).trim_end().ends_with('{')
 }
 
 /// One triangle, `half` points from the centre to its corners.

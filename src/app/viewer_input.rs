@@ -7,16 +7,24 @@ use super::doc::Doc;
 pub(crate) use super::viewer_hit::Canvas;
 
 /// Where the rows are on screen, so a click can be turned into a caret position.
-/// Click, drag, and double-click. Returns whether the caret or selection changed.
+///
+/// Click, drag, and double-click, plus the right-click menu. The first answer is how many rows
+/// to scroll for a drag that left the view; the second is the menu item the reader picked.
 pub(crate) fn pointer(
     ui: &egui::Ui, doc: &mut Doc, canvas: &Canvas, map: super::mapping::Mapping<'_>, id: usize,
-) -> Option<i32> {
+) -> (Option<i32>, Option<crate::Action>) {
     let response = ui.interact(
         canvas.clip,
         ui.make_persistent_id(("view-click", id)),
         egui::Sense::click_and_drag(),
     );
-    let pointer = ui.input(|input| input.pointer.interact_pos())?;
+    // The menu hangs off the widget that already owns the text: a second widget over the same
+    // rectangle would take the primary clicks away from this one, and the caret would stop
+    // moving.
+    let menu = super::context_menu::attach(&response);
+    let Some(pointer) = ui.input(|input| input.pointer.interact_pos()) else {
+        return (None, menu);
+    };
     let shift = ui.input(|input| input.modifiers.shift);
     // Over text the pointer is an I-beam; that is how a reader knows it can be placed.
     if response.hovered() {
@@ -28,7 +36,7 @@ pub(crate) fn pointer(
             doc.move_caret(from, false);
             doc.move_caret(to, true);
         }
-        return None;
+        return (None, menu);
     }
     if response.clicked() || response.dragged() {
         response.request_focus();
@@ -40,9 +48,9 @@ pub(crate) fn pointer(
     }
     // A drag that leaves the view keeps scrolling: the further out, the faster.
     if response.dragged() {
-        return super::viewer_hit::scroll_rows(canvas, pointer.y);
+        return (super::viewer_hit::scroll_rows(canvas, pointer.y), menu);
     }
-    None
+    (None, menu)
 }
 
 /// Copy or cut the selection, and paste. Returns whether the text changed.

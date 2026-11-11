@@ -1,0 +1,51 @@
+//! Running an [`Op`]: the one place a state-changing intent touches the window.
+
+use super::op::{Op, Reply};
+use crate::*;
+
+impl App {
+    /// Do what the op asks, and say what happened. Every adapter (menu, `--cmd`, MCP) comes here.
+    pub(crate) fn run(&mut self, op: Op) -> Reply {
+        match op {
+            Op::Open(path) => {
+                self.open(path);
+                Reply::ok(format!("{} tabs", self.tabs.len()))
+            }
+            Op::Goto(line) => {
+                if self.tabs.is_empty() {
+                    return Reply::error("没有打开的标签");
+                }
+                self.jump_to_line(line);
+                Reply::ok(format!("line {line}"))
+            }
+            Op::Select { start, end } => self.op_select(start, end),
+            Op::Insert { row, column, text } => self.op_insert(row, column, &text),
+            Op::Replace { query, text } => self.op_replace(&query, &text),
+            Op::Config(name) => self.op_config(&name),
+            Op::Syntax(language) => self.op_syntax(&language),
+            Op::OutlinePanel(open) => {
+                self.outline_open = open;
+                if open {
+                    self.request_outline();
+                }
+                Reply::ok(format!("outline {}", if open { "on" } else { "off" }))
+            }
+            Op::Typography(change) => self.op_typography(change),
+            Op::Save => self.op_save(),
+            Op::Fold(line) => self.op_fold(line),
+            Op::Unfold => self.op_unfold(),
+            op @ (Op::Undo | Op::Redo) => self.op_undo(matches!(op, Op::Undo)),
+            Op::Close => {
+                if self.tabs.is_empty() {
+                    return Reply::error("没有打开的标签");
+                }
+                self.close(self.active);
+                Reply::ok("closed")
+            }
+            Op::Quit => {
+                self.quit_requested = true;
+                Reply::ok("bye")
+            }
+        }
+    }
+}

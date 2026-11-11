@@ -197,3 +197,23 @@ Ctrl+Shift+Z 一起吞掉，导致重做永不生效。两处都已修，并被�
 
 迁移后 `src/` 里只剩 `job.rs` 自己用 `std::sync::mpsc`（另一处是 `control.rs` 的命令收件箱，
 不是后台任务）。
+
+## 14. 改状态的意图 —— 真相源：`app::op`（`Op` / `Reply` / `App::run`）
+
+菜单、键盘、`--cmd`、MCP 适配器请求的是同一件事（"保存"、"跳到第 900000 行"、"折叠这块"）。
+它们现在共用一份词表：
+
+| 层 | 位置 | 职责 |
+|---|---|---|
+| `Op` | `src/app/op.rs` | 动词作为纯数据，没有 egui、没有字符串格式 |
+| `App::run(op) -> Reply` | `src/app/op_run.rs` + `op_body.rs` | 唯一改状态的地方 |
+| `Reply { text, failed }` | `src/app/op.rs` | 一份结果；GUI 取 `text` 出提示，命令行取 `to_line()` |
+
+**查询不是 `Op`**：`status` / `tabs` / `find` / `outline` 不改状态，直接从活窗口回答
+（`control_cmds::answer` 里保留），MCP resource 用的是同一批函数。
+
+`Reply::failed` 是协议而不是装饰：它决定命令行是否加 `error:` 前缀、是否以非零码退出。
+`--cmd save` 曾经在读不了文件时回答 `ok saved`，就是缺了这一层。
+
+判断一个动作该不该进 `Op`：**命令行里有名字的才进**。拖拽选择、双击选词这类高频手势留在
+界面层，它们没有远程调用者，也没有可诊断的一句话结果。

@@ -47,7 +47,10 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
     for visual in first..last {
         let (row, chunk) = settings.mapping().resolve(visual);
         let y = canvas.row_y(visual);
-        if chunk == 0 {
+        // The row under the pointer trades its number for a fold arrow this frame.
+        let arrow_here =
+            super::fold_gutter::takes_the_number(settings.folds.as_deref(), hover, visual, row);
+        if chunk == 0 && !arrow_here {
             painter.text(
                 pos2(canvas.gutter - 6.0, y + canvas.row_h * 0.5),
                 Align2::RIGHT_CENTER,

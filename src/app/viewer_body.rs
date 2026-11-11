@@ -153,6 +153,8 @@ impl crate::App {
             followed: &mut state.followed_caret,
         };
         let outcome = view(ui, doc_state, index, settings);
+        // An action picked from the right-click menu, applied after the model is free again.
+        let menu = outcome.menu;
         if let Some(row) = outcome.fold_toggle {
             state.folds.toggle(doc_state, row);
             ui.ctx().request_repaint();
@@ -189,5 +191,10 @@ impl crate::App {
         }
         state.edit_offset = outcome.offset;
         state.x_offset = outcome.x_offset;
+        // The right-click menu answers with an action, exactly like the menu bar: applying it
+        // here means the model has been let go of, so it can rebuild the document it touches.
+        if let Some(action) = menu {
+            self.apply(action, ui.ctx());
+        }
     }
 }

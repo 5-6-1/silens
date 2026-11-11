@@ -26,9 +26,10 @@ pub(crate) fn view(
     let row_h = row_height(settings.font_size);
     let font = settings.font.clone();
     let metrics = super::viewer_metrics::wrap_metrics(ui, &font);
-    // The arrow column is part of the gutter: numbers move right of the fold arrows.
-    let gutter_width =
-        gutter_width(settings.font_size, doc.line_count()) + super::fold_gutter::WIDTH;
+    // No extra column for the fold arrows: on the row under the pointer the arrow takes the
+    // number's place for that one frame, so the text never shifts and nothing is drawn when the
+    // pointer is away (the rule Zed uses).
+    let gutter_width = gutter_width(settings.font_size, doc.line_count());
     const TOP_PAD: f32 = 6.0;
     ui.add_space(TOP_PAD);
     let full = ui.clip_rect();
@@ -132,6 +133,8 @@ pub(crate) fn view(
     }
     let mut changed = false;
     let mut scroll = 0.0;
+    // Filled when the reader picks something from the right-click menu.
+    let mut menu = None;
     if accept_input {
         let applied = super::viewer_apply::apply(
             ui,
@@ -155,6 +158,7 @@ pub(crate) fn view(
         );
         changed = applied.changed;
         scroll = applied.scroll;
+        menu = applied.menu;
     }
     if scroll != 0.0 {
         offset = (offset + scroll).clamp(0.0, max_offset);
@@ -234,7 +238,6 @@ pub(crate) fn view(
     let fold_toggle = accept_input
         .then(|| super::fold_gutter::click_toggle(ui, &canvas, settings, doc))
         .flatten();
-
     // Cues behind the text: the caret's row band.
     if settings.editable {
         let (caret_line, caret_column) = doc.line_col(doc.caret());
@@ -332,7 +335,7 @@ pub(crate) fn view(
         offset = wanted.clamp(0.0, max_offset);
     }
 
-    ViewOutcome { changed, offset, x_offset, fold_toggle }
+    ViewOutcome { changed, offset, x_offset, fold_toggle, menu }
 }
 
 #[cfg(test)]

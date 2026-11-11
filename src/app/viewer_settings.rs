@@ -61,4 +61,6 @@ pub(crate) struct ViewOutcome {
     pub(crate) x_offset: f32,
     /// A click on a fold arrow: the row whose block should open or close.
     pub(crate) fold_toggle: Option<usize>,
+    /// An action picked from the right-click menu; the caller applies it like a menu bar item.
+    pub(crate) menu: Option<crate::Action>,
 }

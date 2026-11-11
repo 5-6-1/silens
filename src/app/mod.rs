@@ -4,6 +4,7 @@
 pub(crate) mod actions;
 pub(crate) mod bench;
 pub(crate) mod big_load;
+pub(crate) mod context_menu;
 pub(crate) mod control_cmds;
 pub(crate) mod dirty;
 pub(crate) mod doc;
@@ -36,6 +37,9 @@ pub(crate) mod menu;
 pub(crate) mod menu_badge;
 mod menu_syntax;
 pub(crate) mod notice;
+pub(crate) mod op;
+pub(crate) mod op_body;
+pub(crate) mod op_run;
 pub(crate) mod outline;
 mod outline_panel;
 mod overlays;
