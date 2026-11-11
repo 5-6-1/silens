@@ -14,7 +14,6 @@ impl eframe::App for App {
             self.timed_first_frame = true;
             crate::timing("first frame");
         }
-        // A link the renderer drew is a request: a file next door opens here, a URL goes out.
         for target in crate::app::links::drain(ui.ctx()) {
             match target {
                 crate::app::links::Target::Web(url) => crate::app::links::open_web(&url),
@@ -44,11 +43,14 @@ impl App {
         // Draw the frame anyway: eframe processes the command at the end of it, and returning
         // here left the window open with the request pending.
         if std::mem::take(&mut self.quit_requested) {
+            // One last snapshot pass, throttle lifted: it keeps the dirty tabs and forgets the
+            // ones that are clean again (otherwise an edit undone just before quitting came back
+            // as "恢复：…" on the next launch).
+            self.last_recovery = None;
+            self.snapshot_dirty();
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
         }
         let ctx = ui.ctx().clone();
-        // A mode belongs to its tab: opening another file must not carry the
-        // previous one's render/edit choice.
         if self.last_active != Some(self.active) {
             if let Some(previous) = self.last_active
                 && let Some(state) = self.state.get_mut(previous)
@@ -56,17 +58,14 @@ impl App {
                 state.mode = self.mode;
             }
             self.mode = self.state.get(self.active).map_or(Mode::Edit, |state| state.mode);
-            // A file with no render configuration has no render side; a restored or stale mode
-            // must not leave the tab showing a text view under the render side's name.
+            // A stale mode must not leave the tab showing a text view under a renderer's name.
             self.ensure_side();
             self.last_active = Some(self.active);
         }
         ctx.all_styles_mut(|style| style.interaction.tooltip_delay = TOOLTIP_DELAY);
         let full = ctx.content_rect();
         ui.painter().rect_filled(full, 0.0, theme::chrome());
-        // A hint stays visible until the reader clicks somewhere new.
-        // (Clearing on any key event would erase it immediately, because the
-        // key *release* arrives in the next frame.)
+        // A message stays until the reader clicks; clearing on key release erased it at once.
         if ctx.input(|input| input.pointer.any_pressed()) {
             self.notice = None;
         }
