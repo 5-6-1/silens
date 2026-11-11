@@ -73,14 +73,10 @@ impl Doc {
         }
     }
 
-    pub(crate) fn spawn_hash(&self) -> std::sync::mpsc::Receiver<u64> {
+    pub(crate) fn spawn_hash(&self) -> super::job::Job<u64> {
         match &self.body {
             Body::Rope(editor) => editor.spawn_hash(),
-            Body::Mapped(_) => {
-                let (tx, rx) = std::sync::mpsc::channel();
-                let _ = tx.send(self.hash());
-                rx
-            }
+            Body::Mapped(_) => super::job::Job::ready("hash", self.hash()),
         }
     }
 

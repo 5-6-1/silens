@@ -80,13 +80,25 @@ pub(crate) fn text_hash(text: &str) -> u64 {
 /// with FNV walks the same bytes without the copy, and the answer is only ever compared with
 /// another answer from this function.
 pub(crate) fn hash_chunks<'a>(chunks: impl Iterator<Item = &'a str>) -> u64 {
+    hash_chunks_reported(chunks, &super::job::Progress::new(0))
+}
+
+/// The same hash, telling `progress` how far it has read (every 64 chunks, by byte count).
+pub(crate) fn hash_chunks_reported<'a>(
+    chunks: impl Iterator<Item = &'a str>, progress: &super::job::Progress,
+) -> u64 {
     const OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
     const PRIME: u64 = 0x0000_0100_0000_01b3;
     let mut hash = OFFSET;
-    for chunk in chunks {
+    let mut read = 0u64;
+    for (index, chunk) in chunks.enumerate() {
         for byte in chunk.as_bytes() {
             hash ^= u64::from(*byte);
             hash = hash.wrapping_mul(PRIME);
+        }
+        read += chunk.len() as u64;
+        if index % 64 == 0 {
+            progress.report(read);
         }
     }
     hash

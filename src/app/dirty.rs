@@ -4,6 +4,7 @@
 //! case runs on a worker and `poll_hash_jobs` applies it. Hashing 150 MB on the UI thread is
 //! what made an undo feel like half a second.
 
+use super::job::Polled;
 use crate::*;
 
 impl App {
@@ -43,11 +44,11 @@ impl App {
             let Some(state) = self.state.get_mut(index) else {
                 continue;
             };
-            let Some(rx) = state.hash_job.as_ref() else {
+            let Some(job) = state.hash_job.as_mut() else {
                 continue;
             };
-            match rx.try_recv() {
-                Ok(hash) => {
+            match job.poll() {
+                Polled::Done(hash) => {
                     // Only trust it if the model still has the length it was hashed at.
                     let len = state.editor.as_ref().map_or(0, |doc| doc.len());
                     if len == state.saved.len {
@@ -55,8 +56,8 @@ impl App {
                     }
                     state.hash_job = None;
                 }
-                Err(std::sync::mpsc::TryRecvError::Empty) => running = true,
-                Err(std::sync::mpsc::TryRecvError::Disconnected) => state.hash_job = None,
+                Polled::Running => running = true,
+                Polled::Lost => state.hash_job = None,
             }
         }
         running

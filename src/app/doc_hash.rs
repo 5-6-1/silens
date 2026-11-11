@@ -5,17 +5,16 @@
 //! worker one keeps the window painting.
 
 use super::editor_model::Editor;
+use super::job::Job;
 
 impl Editor {
     /// A hash on a worker thread: the snapshot is an Arc clone, so the hand-over is free.
-    pub(crate) fn spawn_hash(&self) -> std::sync::mpsc::Receiver<u64> {
-        let (tx, rx) = std::sync::mpsc::channel();
+    pub(crate) fn spawn_hash(&self) -> Job<u64> {
         let snapshot = self.snapshot();
-        std::thread::spawn(move || {
-            let hash = crate::app::text_util::hash_chunks(snapshot.as_rope().chunks());
-            let _ = tx.send(hash);
-        });
-        rx
+        let total = snapshot.as_rope().len() as u64;
+        Job::spawn("hash", total, move |progress| {
+            crate::app::text_util::hash_chunks_reported(snapshot.as_rope().chunks(), progress)
+        })
     }
 
     pub(crate) fn hash(&self) -> u64 {

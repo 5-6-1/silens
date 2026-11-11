@@ -82,7 +82,7 @@ struct TabState {
     generation: u64,
     pub(crate) saved: Snapshot,
     /// A hash of the model running on a worker, to settle "未保存" after an undo.
-    pub(crate) hash_job: Option<std::sync::mpsc::Receiver<u64>>,
+    pub(crate) hash_job: Option<crate::app::job::Job<u64>>,
     pub(crate) keep_caret: Option<(usize, usize)>,
     /// Modification time when the buffer was loaded.
     mtime: Option<std::time::SystemTime>,

@@ -248,7 +248,7 @@ impl App {
 
     pub(crate) fn poll_big_loads(&mut self) -> bool {
         let mut pending = Vec::new();
-        for load in std::mem::take(&mut self.loads) {
+        for mut load in std::mem::take(&mut self.loads) {
             match load.poll() {
                 Some(Ok((doc, saved))) => {
                     let started = std::time::Instant::now();
