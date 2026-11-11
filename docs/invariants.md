@@ -217,3 +217,17 @@ Ctrl+Shift+Z 一起吞掉，导致重做永不生效。两处都已修，并被�
 
 判断一个动作该不该进 `Op`：**命令行里有名字的才进**。拖拽选择、双击选词这类高频手势留在
 界面层，它们没有远程调用者，也没有可诊断的一句话结果。
+
+## 15. 设置文件 —— 真相源：`Settings`（`get` / `set` / `render` / `parse`）
+
+设置只有一份文本形态，由 `Settings::render` 产生；`save` 写它，`--cmd settings` 打印它，
+`Settings::parse` 读回它。以前"写文件"和"读命令"是两条各自拼字符串的路，键名能在一边存在
+另一边不存在。
+
+`get` / `set` 用的是文件里的键：`font_size`、`wrap`、`auto_load_large`、`theme`、
+`font_file`、`sidebar_open`、`sidebar_width`、`last_path`，以及三张表的
+`<表>.<名字>`（`typography` / `config_for` / `syntax`）。空值删除表项，未知键返回
+`None` / `false`——不猜、不建键。
+
+分节（`[window]` / `[session]` / `[configuration]`）只是给人看的排版：`parse` 跳过
+以 `[` 开头的行，所以旧的扁平文件与新的分节文件是同一份输入。

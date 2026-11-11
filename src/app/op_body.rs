@@ -118,6 +118,21 @@ impl App {
         Reply::ok(format!("{} size {} wrap {}", CONFIGURES[index].name(), get("size"), get("wrap")))
     }
 
+    /// Change one value of the settings file, then make it true of the window right now.
+    pub(super) fn op_setting(&mut self, key: &str, value: &str) -> Reply {
+        if !self.settings.set(key, value) {
+            return Reply::error(format!("没有这个设置：{key}"));
+        }
+        // The font may have changed size or family, and a text configuration has to re-lay out.
+        self.fonts_dirty = true;
+        self.render = None;
+        if key == "theme" {
+            self.theme_pending = true;
+        }
+        self.persist();
+        Reply::ok(format!("{key} = {value}"))
+    }
+
     pub(super) fn op_save(&mut self) -> Reply {
         // The save path can refuse once (an external change it has not been told about yet);
         // report its message rather than a canned success — that lie is how it went unseen.

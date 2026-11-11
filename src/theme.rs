@@ -230,14 +230,19 @@ pub fn cycle(ctx: &egui::Context, settings: &mut crate::settings::Settings) {
         _ => "light",
     };
     settings.theme = next.to_owned();
-    let dark = match next {
+    use_theme(ctx, next);
+    settings.save();
+}
+
+/// Apply a named theme to a live window; `system` asks the platform which way it leans.
+pub fn use_theme(ctx: &egui::Context, theme: &str) {
+    let dark = match theme {
         "dark" => true,
         "light" => false,
         _ => !system_prefers_light(),
     };
     set_dark(dark);
     apply(ctx);
-    settings.save();
 }
 
 pub fn apply(ctx: &egui::Context) {

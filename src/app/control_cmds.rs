@@ -76,6 +76,11 @@ impl App {
                 }
                 out
             }
+            Command::Settings => self.settings.render(),
+            Command::SettingsGet(key) => match self.settings.get(&key) {
+                Some(value) => format!("{value}\n"),
+                None => format!("error: 没有这个设置：{key}\n"),
+            },
             Command::Find(query) => {
                 if self.tabs.is_empty() {
                     return "error: 没有打开的标签\n".to_owned();

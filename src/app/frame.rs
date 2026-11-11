@@ -216,6 +216,9 @@ impl App {
         if std::mem::take(&mut self.fonts_dirty) {
             self.rebuild_fonts(&ctx);
         }
+        if std::mem::take(&mut self.theme_pending) {
+            theme::use_theme(&ctx, &self.settings.theme);
+        }
         if std::mem::take(&mut self.typography_changed) {
             self.persist();
         }

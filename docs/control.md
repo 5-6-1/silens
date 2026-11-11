@@ -109,5 +109,25 @@ outline	5000
 1	fn	fn generated_0() { let x = 0; }
 2	fn	fn generated_1() { let x = 1; }
 …（5000 是上限）
-```具体清单以 `just-open --cmd help` 为准：它由 `src/mcp_tools.rs` 的工具表生成，
+```
+
+## 设置文件
+
+设置文件也能从终端读写，键就是文件里的键：
+
+```
+$ just-open --cmd settings            # 整个 settings.conf 的文本
+$ just-open --cmd settings get wrap
+false
+$ just-open --cmd settings set theme dark
+theme = dark
+$ just-open --cmd settings set config_for.txt Markdown
+$ just-open --cmd settings set config_for.txt     # 空值删掉这条后缀规则
+$ just-open --cmd settings get nope
+error: 没有这个设置：nope     # 退出码 1
+```
+
+`set` 立即对当前窗口生效（字号重建字体、主题重绘、换行参数重排），并写入文件。
+
+具体清单以 `just-open --cmd help` 为准：它由 `src/mcp_tools.rs` 的工具表生成，
 与 MCP 的 `tools/list` 是同一张表（两条测试保证解析器、帮助、schema 三者一致）。

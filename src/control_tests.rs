@@ -23,7 +23,7 @@ fn every_published_tool_is_a_command_the_parser_accepts() {
             &tool.args.iter().map(|(_, kind)| sample(kind).to_owned()).collect::<Vec<_>>(),
         );
         assert!(
-            built == tool.name || built.starts_with(&format!("{} ", tool.name)),
+            built == tool.verb() || built.starts_with(&format!("{} ", tool.verb())),
             "{} builds `{built}`",
             tool.name
         );
@@ -41,7 +41,7 @@ fn every_published_tool_is_a_command_the_parser_accepts() {
 fn the_help_text_lists_every_tool_once() {
     let help = crate::mcp_tools::help_text();
     for tool in TOOLS {
-        let count = help.matches(&format!("  {:<10} ", tool.name)).count();
+        let count = help.matches(&format!("  {:<12} ", tool.verb())).count();
         assert_eq!(count, 1, "{} appears {count} times", tool.name);
     }
 }

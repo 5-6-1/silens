@@ -16,9 +16,19 @@ use crate::control::Command;
 pub(crate) enum Op {
     Open(std::path::PathBuf),
     Goto(usize),
-    Select { start: usize, end: usize },
-    Insert { row: usize, column: usize, text: String },
-    Replace { query: String, text: String },
+    Select {
+        start: usize,
+        end: usize,
+    },
+    Insert {
+        row: usize,
+        column: usize,
+        text: String,
+    },
+    Replace {
+        query: String,
+        text: String,
+    },
     Config(String),
     Syntax(String),
     OutlinePanel(bool),
@@ -28,6 +38,11 @@ pub(crate) enum Op {
     Unfold,
     Undo,
     Redo,
+    /// `settings set <key> <value>`: one value of the settings file.
+    SettingsSet {
+        key: String,
+        value: String,
+    },
     Close,
     Quit,
 }
@@ -55,6 +70,9 @@ impl Op {
             Command::Unfold => Self::Unfold,
             Command::Undo => Self::Undo,
             Command::Redo => Self::Redo,
+            Command::SettingsSet(key, value) => {
+                Self::SettingsSet { key: key.clone(), value: value.clone() }
+            }
             Command::Close => Self::Close,
             Command::Quit => Self::Quit,
             Command::Tabs
@@ -62,6 +80,8 @@ impl Op {
             | Command::Find(_)
             | Command::Outline
             | Command::History(_)
+            | Command::Settings
+            | Command::SettingsGet(_)
             | Command::Unknown(_) => return None,
         })
     }

@@ -77,7 +77,9 @@ impl Settings {
         let mut settings = Self::default();
         for line in text.lines() {
             let line = line.trim();
-            if line.is_empty() || line.starts_with('#') {
+            // `[section]` headings group the keys for a human; the reader does not need them, and
+            // skipping them is what makes an old flat file and a new sectioned one the same input.
+            if line.is_empty() || line.starts_with('#') || line.starts_with('[') {
                 continue;
             }
             let Some((key, value)) = line.split_once('=') else {
@@ -127,7 +129,15 @@ impl Settings {
         if let Some(parent) = path.parent() {
             let _ = fs::create_dir_all(parent);
         }
-        let mut text = String::from("# just-open settings\n");
+        let _ = fs::write(path, self.render());
+    }
+
+    /// The file's exact text. `settings` (the command) prints this, so what a script reads is
+    /// what the next launch will read.
+    pub(crate) fn render(&self) -> String {
+        // Grouped by what changes them: the window, the session, and the per-suffix map that is
+        // the real configuration surface. Headings are read back as nothing.
+        let mut text = String::from("# just-open settings\n\n[window]\n");
         text.push_str(&format!("font_size = {}\n", self.font_size));
         text.push_str(&format!("wrap = {}\n", self.wrap));
         text.push_str(&format!("auto_load_large = {}\n", self.auto_load_large));
@@ -135,11 +145,16 @@ impl Settings {
         if let Some(face) = &self.font_file {
             text.push_str(&format!("font_file = {face}\n"));
         }
+        text.push_str(&format!("sidebar_open = {}\n", self.sidebar_open));
+        text.push_str(&format!("sidebar_width = {}\n", self.sidebar_width));
+        text.push_str("\n[session]\n");
         for tab in &self.session {
             text.push_str(&format!("session = {tab}\n"));
         }
-        text.push_str(&format!("sidebar_open = {}\n", self.sidebar_open));
-        text.push_str(&format!("sidebar_width = {}\n", self.sidebar_width));
+        if let Some(last) = &self.last_path {
+            text.push_str(&format!("last_path = {}\n", last.display()));
+        }
+        text.push_str("\n[configuration]\n");
         for (name, values) in &self.typography {
             text.push_str(&format!("typography.{name} = {values}\n"));
         }
@@ -151,16 +166,111 @@ impl Settings {
         for (suffix, name) in &self.config_for {
             text.push_str(&format!("config_for.{suffix} = {name}\n"));
         }
-        if let Some(last) = &self.last_path {
-            text.push_str(&format!("last_path = {}\n", last.display()));
+        text
+    }
+
+    /// One value, by the key the file uses.
+    pub(crate) fn get(&self, key: &str) -> Option<String> {
+        let key = key.trim();
+        let value = match key {
+            "font_size" => self.font_size.to_string(),
+            "wrap" => self.wrap.to_string(),
+            "auto_load_large" => self.auto_load_large.to_string(),
+            "theme" => self.theme.clone(),
+            "font_file" => self.font_file.clone()?,
+            "sidebar_open" => self.sidebar_open.to_string(),
+            "sidebar_width" => self.sidebar_width.to_string(),
+            "last_path" => self.last_path.as_ref()?.display().to_string(),
+            _ => {
+                let (table, name) = key.split_once('.')?;
+                let map = match table {
+                    "typography" => &self.typography,
+                    "config_for" => &self.config_for,
+                    "syntax" => &self.syntax,
+                    _ => return None,
+                };
+                map.get(name)?.clone()
+            }
+        };
+        Some(value)
+    }
+
+    /// Set one value by the key the file uses; `false` when the key is not a setting.
+    pub(crate) fn set(&mut self, key: &str, value: &str) -> bool {
+        let key = key.trim();
+        let value = value.trim();
+        match key {
+            "font_size" => {
+                let Ok(size) = value.parse() else {
+                    return false;
+                };
+                self.font_size = size;
+            }
+            "wrap" => self.wrap = value == "true",
+            "auto_load_large" => self.auto_load_large = value != "false",
+            "theme" => self.theme = value.to_owned(),
+            "font_file" => self.font_file = (!value.is_empty()).then(|| value.to_owned()),
+            "sidebar_open" => self.sidebar_open = value == "true",
+            "sidebar_width" => {
+                let Ok(width) = value.parse() else {
+                    return false;
+                };
+                self.sidebar_width = width;
+            }
+            _ => {
+                let Some((table, name)) = key.split_once('.') else {
+                    return false;
+                };
+                let map = match table {
+                    "typography" => &mut self.typography,
+                    "config_for" => &mut self.config_for,
+                    "syntax" => &mut self.syntax,
+                    _ => return false,
+                };
+                if value.is_empty() {
+                    map.remove(name);
+                } else {
+                    map.insert(name.to_owned(), value.to_owned());
+                }
+            }
         }
-        let _ = fs::write(path, text);
+        true
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The command line sets a value by the key the file uses; the file must agree.
+    #[test]
+    fn a_value_set_by_key_reads_back_through_get() {
+        let mut settings = Settings::default();
+        assert!(settings.set("font_size", "15"));
+        assert_eq!(settings.get("font_size").as_deref(), Some("15"));
+        assert!(settings.set("wrap", "true"));
+        assert_eq!(settings.get("wrap").as_deref(), Some("true"));
+        assert!(settings.set("config_for.rs", "Markdown"));
+        assert_eq!(settings.get("config_for.rs").as_deref(), Some("Markdown"));
+        // An empty value removes the per-suffix entry instead of storing "".
+        assert!(settings.set("config_for.rs", ""));
+        assert_eq!(settings.get("config_for.rs"), None);
+        assert!(!settings.set("no_such_key", "1"));
+        assert!(!settings.set("font_size", "big"));
+    }
+
+    /// The text `settings` prints is the text the next launch reads.
+    #[test]
+    fn what_render_writes_is_what_parse_reads() {
+        let mut settings = Settings::default();
+        assert!(settings.set("typography.rs", "size=15"));
+        assert!(settings.set("config_for.txt", "Markdown"));
+        assert!(settings.set("auto_load_large", "false"));
+        let back = Settings::parse(&settings.render());
+        assert_eq!(back.get("typography.rs").as_deref(), Some("size=15"));
+        assert_eq!(back.get("config_for.txt").as_deref(), Some("Markdown"));
+        assert!(!back.auto_load_large);
+    }
 
     /// The settings file stores typography per configuration name; this pins the format.
     #[test]
@@ -218,5 +328,19 @@ mod auto_load_tests {
         assert!(Settings::default().auto_load_large, "the reader asked for it on by default");
         assert!(Settings::parse("theme = system").auto_load_large);
         assert!(!Settings::parse("auto_load_large = false").auto_load_large);
+    }
+
+    #[test]
+    fn section_headings_are_a_courtesy_the_reader_skips() {
+        // A file written by this version, and one written before sections existed, must load the
+        // same values: the headings are for a human reading the file, not for the parser.
+        let sectioned =
+            "[window]\nfont_size = 15\nwrap = true\n\n[session]\nlast_path = C:\\a.txt\n";
+        let flat = "font_size = 15\nwrap = true\nlast_path = C:\\a.txt\n";
+        let a = Settings::parse(sectioned);
+        let b = Settings::parse(flat);
+        assert_eq!(a.font_size, b.font_size);
+        assert!(a.wrap && b.wrap);
+        assert_eq!(a.last_path, b.last_path);
     }
 }

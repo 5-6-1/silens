@@ -2,6 +2,7 @@ use configure::{CONFIGURES, Mode, PLAIN_CONFIG, Render};
 mod app;
 use app::text_util::{text_hash, type_colour};
 use app::{QuickOpen, sidebar::Sidebar};
+mod command;
 mod configure;
 mod control;
 pub(crate) use just_open::encoding;
@@ -161,6 +162,8 @@ pub(crate) struct App {
     pub(crate) notices: app::notice_log::NoticeLog,
     /// When the last message arrived, so the strip can let go of it.
     pub(crate) notice_at: std::time::Instant,
+    /// A theme chosen without a context in hand; the frame applies it.
+    pub(crate) theme_pending: bool,
     pub(crate) show_shortcuts: bool,
     pub(crate) show_about: bool,
     pub(crate) cache: configure::Cache,
@@ -238,6 +241,7 @@ impl App {
             notice: None,
             notices: app::notice_log::NoticeLog::default(),
             notice_at: std::time::Instant::now(),
+            theme_pending: false,
             timed_first_frame: false,
             show_shortcuts: false,
             show_about: false,

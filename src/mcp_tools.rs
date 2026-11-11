@@ -10,6 +10,14 @@ pub(crate) struct Tool {
     pub(crate) line: fn(&[String]) -> String,
 }
 
+impl Tool {
+    /// The command verb: a tool name is an identifier, a verb may be two words
+    /// (`settings_set` → `settings set`).
+    pub(crate) fn verb(&self) -> String {
+        self.name.replace('_', " ")
+    }
+}
+
 /// The command table as text: the same entries `tools/list` publishes.
 ///
 /// One table feeds the MCP schema, the CLI help and the parser (see the test); two lists is how
@@ -19,7 +27,12 @@ pub(crate) fn help_text() -> String {
     for tool in TOOLS {
         let args: Vec<String> =
             tool.args.iter().map(|(name, kind)| format!("<{name}:{kind}>").to_owned()).collect();
-        out.push_str(&format!("  {:<10} {:<32} {}\n", tool.name, args.join(" "), tool.description));
+        out.push_str(&format!(
+            "  {:<12} {:<32} {}\n",
+            tool.verb(),
+            args.join(" "),
+            tool.description
+        ));
     }
     out
 }
@@ -67,6 +80,18 @@ pub(crate) const TOOLS: &[Tool] = &[
         description: "最近的消息，新的在前（level<TAB>text）",
         args: &[("count", "integer")],
         line: |args| format!("history {}", args[0]),
+    },
+    Tool {
+        name: "settings",
+        description: "设置文件的全文（分节，可直接写回 settings.conf）",
+        args: &[],
+        line: |_| "settings".to_owned(),
+    },
+    Tool {
+        name: "settings_set",
+        description: "改一个设置值，空值删除后缀项（如 wrap=true、theme=dark、config_for.txt=Markdown）",
+        args: &[("key", "string"), ("value", "string")],
+        line: |args| format!("settings set {} {}", args[0], args[1]),
     },
     Tool {
         name: "select",

@@ -35,6 +35,7 @@ impl App {
             Op::Fold(line) => self.op_fold(line),
             Op::Unfold => self.op_unfold(),
             op @ (Op::Undo | Op::Redo) => self.op_undo(matches!(op, Op::Undo)),
+            Op::SettingsSet { key, value } => self.op_setting(&key, &value),
             Op::Close => {
                 if self.tabs.is_empty() {
                     return Reply::error("没有打开的标签");
