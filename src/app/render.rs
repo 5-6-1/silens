@@ -258,7 +258,7 @@ impl App {
         self.config_values
             .get(index)
             .and_then(|values| values.get("wrap").copied())
-            .map_or(self.wrap, |value| value >= 0.5)
+            .map_or(self.settings.wrap, |value| value >= 0.5)
     }
 
     pub(crate) fn body_size(&self) -> f32 {
@@ -266,6 +266,6 @@ impl App {
         self.config_values
             .get(index)
             .and_then(|values| values.get("size").copied())
-            .unwrap_or(self.font_size)
+            .unwrap_or(self.settings.font_size)
     }
 }

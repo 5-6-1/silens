@@ -284,10 +284,8 @@ impl App {
                                 if let Some(values) = self.config_values.get_mut(current) {
                                     values.insert(parameter.key, value);
                                 }
-                                if parameter.key == "size" {
-                                    self.settings.font_size = value;
-                                    self.settings.save();
-                                }
+                                self.typography_changed = true;
+                                self.persist();
                                 self.render = None;
                             }
                         }

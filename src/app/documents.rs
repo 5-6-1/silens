@@ -88,8 +88,6 @@ impl App {
     /// A new tab with no file behind it yet; saving asks where to put it.
     /// Mirror the live view preferences into the settings file.
     pub(crate) fn persist(&mut self) {
-        self.settings.font_size = self.font_size;
-        self.settings.wrap = self.wrap;
         self.settings.sidebar_open = self.sidebar_open;
         self.settings.sidebar_width = self.sidebar_width;
         self.settings.session = self.session_lines();

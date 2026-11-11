@@ -224,6 +224,32 @@ impl App {
                     if dirty { "dirty" } else { "clean" }
                 )
             }
+            Command::Typography(change) => {
+                let index = self.resolved_config();
+                if let Some((key, value)) = change {
+                    // The configuration's parameter is the truth; nothing else is written. The
+                    // keys are `'static` because the parameters are declared at compile time.
+                    let key = match key.as_str() {
+                        "size" => "size",
+                        "wrap" => "wrap",
+                        other => return format!("error: 没有这个参数：{other}\n"),
+                    };
+                    if let Some(values) = self.config_values.get_mut(index) {
+                        values.insert(key, value);
+                    }
+                    self.typography_changed = true;
+                    self.persist();
+                    self.render = None;
+                }
+                let values = self.config_values.get(index).cloned().unwrap_or_default();
+                let get = |key: &str| values.get(key).copied().unwrap_or(f32::NAN);
+                format!(
+                    "ok {} size {} wrap {}\n",
+                    CONFIGURES[index].name(),
+                    get("size"),
+                    get("wrap")
+                )
+            }
             Command::Save => {
                 // The save path can refuse once (an external change it has not been told about
                 // yet); report its hint rather than a canned success.

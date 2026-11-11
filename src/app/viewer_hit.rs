@@ -68,6 +68,7 @@ impl Canvas {
         // pointer event — the drag froze the window — and a click can only land on screen.
         let window = doc.line_prefix(row, base.saturating_add(CLICK_CAP));
         let chunk: String = window.chars().skip(base).take(end.saturating_sub(base)).collect();
+        // Measure with the size the row was drawn at: the configuration's, not a global copy.
         let font = egui::FontId::monospace(self.font_size);
         // The text is painted `x_offset` to the left, so a click has to add it back.
         let target = x - self.gutter + self.x_offset;

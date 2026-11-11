@@ -87,9 +87,17 @@
 五种样本（utf8 / bom / gbk / utf16 / binary）窗口与模型的标签必须相同；原有 5 条编码
 断言随模块迁入库测试，一条未减。端到端：9 字节 GBK 文件 → 状态栏 `GBK`，无替换字符。
 
-## 7. 视图设置 —— 真相源：待定（第 7 步）
+## 7. 视图设置 —— 真相源：配置参数 `size` / `font` / `wrap`
 
-目标：`font_size` / `wrap` 只住在配置参数里。
-当前 App 字段、settings 字段、配置参数三份。
+字号与折行只住在配置参数里（`config_values[index]`，默认值由
+`configure::typography_parameters()` 给出）。`App.font_size` / `App.wrap` 两个字段已删除：
+渲染、命中测试、缩放、面板、菜单、排版落盘全部读参数。
 
-状态：**待做**。
+`settings.font_size` / `settings.wrap` 保留为**全局默认**，只在一个配置没有该参数时兜底，
+`persist` 不再从 App 抄回它们。缩放（`Action::Zoom`）与菜单步进器不再写第二份。
+
+新增 `--cmd typography [key value]`，让这套设置可以从终端观察和修改（也便于 MCP）。
+
+状态：**已完成**。断言：`every_configuration_carries_the_view_settings_it_needs`
+（文字类配置必有 size/font/wrap，渲染类必有 zoom，绝无都没有的）；
+端到端：`--cmd typography size 20` → `typography.默认 = 0,20,0` 落盘 → 重启后仍为 20。

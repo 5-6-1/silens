@@ -66,7 +66,7 @@ impl App {
                 let index = self.resolved_config();
                 let wrap =
                     self.config_values.get(index).and_then(|values| values.get("wrap")).copied();
-                let wrap = wrap.map_or(self.wrap, |value| value >= 0.5);
+                let wrap = wrap.map_or(self.settings.wrap, |value| value >= 0.5);
                 self.config_values[index].insert("wrap", if wrap { 0.0 } else { 1.0 });
                 self.typography_changed = true;
                 self.persist();
@@ -325,10 +325,6 @@ impl App {
         };
         if let Some(entry) = self.config_values.get_mut(index) {
             entry.insert(change.key, change.value);
-        }
-        if change.key == "size" {
-            self.settings.font_size = change.value;
-            self.settings.save();
         }
         self.render = None;
         self.notice_info(format!("{} = {}", change.key, change.value));

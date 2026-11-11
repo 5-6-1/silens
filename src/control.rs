@@ -51,6 +51,8 @@ pub(crate) enum Command {
     /// `undo` / `redo`: the model's own history.
     Undo,
     Redo,
+    /// `typography [key value]`: the active configuration's size / wrap / family.
+    Typography(Option<(String, f32)>),
     /// `save`: write the active tab.
     Save,
     /// `close`: close the active tab.
@@ -117,6 +119,13 @@ impl Command {
             },
             "undo" => Self::Undo,
             "redo" => Self::Redo,
+            "typography" => match rest.split_once(' ') {
+                Some((key, value)) => match value.trim().parse() {
+                    Ok(value) => Self::Typography(Some((key.trim().to_owned(), value))),
+                    Err(_) => Self::Unknown(line.to_owned()),
+                },
+                None => Self::Typography(None),
+            },
             "save" => Self::Save,
             "close" => Self::Close,
             "quit" => Self::Quit,

@@ -198,4 +198,24 @@ mod resolve_tests {
         assert_eq!(refusing, vec!["只读"]);
         assert_eq!(CONFIGURES[PLAIN_CONFIG].name(), "默认");
     }
+
+    #[test]
+    fn every_configuration_carries_the_view_settings_it_needs() {
+        // Size and wrap live in the configuration's parameters now; the global defaults in the
+        // settings are only a fallback. A configuration with neither is one whose panel would
+        // silently do nothing, and it is exactly how one number used to live in three places.
+        let mut typographic = 0;
+        for (index, values) in crate::app::startup::config_defaults().iter().enumerate() {
+            let name = CONFIGURES[index].name();
+            if values.contains_key("size") {
+                assert!(values.contains_key("wrap"), "{name} has a size but no wrap");
+                assert!(values.contains_key("font"), "{name} has a size but no family");
+                typographic += 1;
+            } else {
+                // A renderer typesets nothing: its one control is a zoom.
+                assert!(values.contains_key("zoom"), "{name} has neither size nor zoom");
+            }
+        }
+        assert!(typographic >= 5, "the text configurations carry the type: {typographic}");
+    }
 }

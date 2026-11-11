@@ -200,8 +200,8 @@ impl App {
                 continue;
             };
             let font = values.get("font").copied().unwrap_or(0.0);
-            let size = values.get("size").copied().unwrap_or(self.font_size);
-            let wrap = values.get("wrap").copied().unwrap_or(f32::from(self.wrap));
+            let size = values.get("size").copied().unwrap_or(self.settings.font_size);
+            let wrap = values.get("wrap").copied().unwrap_or(f32::from(self.settings.wrap));
             out.insert(configure.name().to_owned(), format!("{font},{size},{wrap}"));
         }
         out
