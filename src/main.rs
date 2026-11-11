@@ -5,6 +5,7 @@ use app::sidebar::Sidebar;
 use app::text_util::{text_hash, type_colour};
 mod configure;
 mod control;
+pub(crate) use just_open::encoding;
 pub(crate) mod highlight;
 mod mcp;
 mod mcp_tools;

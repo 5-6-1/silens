@@ -73,12 +73,19 @@
 端到端：只读文件上保存 → `error: 保存失败：拒绝访问。 (os error 5)`，退出码 1，
 状态栏显示同一句；去掉只读属性后 → `ok 已保存 …`，退出码 0。
 
-## 6. 解码 —— 真相源：待定（第 6 步）
+## 6. 解码 —— 真相源：`src/encoding.rs`（`decode` / `decode_with`）
 
-目标：`app::encoding::decode` 唯一；窗口路径调用它。
-当前 `types/document/data.rs::decode` 与 `app/encoding::decode` 两份规则。
+解码模块搬到**库**里。原来它在 `app/encoding.rs`，而窗口路径在 `types` 里够不着，只好
+自己写了一份。现在两条路径都调它：`app::encoding` 已删除，`data.rs::decode` 只保留
+「窗口可能切在字符中间」这一件属于自己的事，其余全部委托。
 
-状态：**待做**。
+三个入口，一套规则：`decode(bytes)`（BOM + UTF-8 + UTF-16 + GBK + 二进制判断）、
+`decode_with(bytes, label)`（已知编码的后续窗口）、`normalise_endings`（只把孤立的 `\r`
+换成 `\n`；`\r\n` 交给 rope 折叠）。
+
+状态：**已完成**。断言：`a_window_and_the_model_agree_on_the_label_of_one_file`，
+五种样本（utf8 / bom / gbk / utf16 / binary）窗口与模型的标签必须相同；原有 5 条编码
+断言随模块迁入库测试，一条未减。端到端：9 字节 GBK 文件 → 状态栏 `GBK`，无替换字符。
 
 ## 7. 视图设置 —— 真相源：待定（第 7 步）
 

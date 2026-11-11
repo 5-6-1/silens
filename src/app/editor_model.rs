@@ -35,7 +35,7 @@ impl Editor {
 
     /// A document held whole in memory.
     pub(crate) fn from_text(text: String) -> Self {
-        let text = super::encoding::normalise_endings(text);
+        let text = crate::encoding::normalise_endings(text);
         let buffer = Buffer::new(ReplicaId::LOCAL, BufferId::new(1).expect("buffer id"), text);
         Self {
             encoding: "UTF-8",
@@ -52,7 +52,7 @@ impl Editor {
     pub(crate) fn open(path: &Path) -> std::io::Result<Self> {
         let bytes = std::fs::read(path)?;
         // One detector for both sides: this path used to lossy-decode and show replacement chars.
-        let decoded = super::encoding::decode(&bytes);
+        let decoded = crate::encoding::decode(&bytes);
         let mut editor = Self::from_text(decoded.text);
         editor.encoding = decoded.label;
         Ok(editor)

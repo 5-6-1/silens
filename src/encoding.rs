@@ -10,12 +10,12 @@ const NUL_SAMPLE: usize = 8 * 1024;
 /// Above this share of NUL bytes, call it binary rather than guess an encoding.
 const NUL_LIMIT: f64 = 0.02;
 
-pub(crate) struct Decoded {
-    pub(crate) text: String,
+pub struct Decoded {
+    pub text: String,
     /// Shown in the status bar: "UTF-8", "UTF-8 BOM", "UTF-16 LE", "GBK".
-    pub(crate) label: &'static str,
+    pub label: &'static str,
     /// True when the bytes are not text; `text` is then empty.
-    pub(crate) binary: bool,
+    pub binary: bool,
 }
 
 impl Decoded {
@@ -29,7 +29,7 @@ impl Decoded {
 }
 
 /// Decode `bytes` as text: BOM first, then UTF-8, then GBK, and binary before any guess.
-pub(crate) fn decode(bytes: &[u8]) -> Decoded {
+pub fn decode(bytes: &[u8]) -> Decoded {
     if looks_binary(bytes) {
         return Decoded::binary();
     }
@@ -61,7 +61,7 @@ pub(crate) fn decode(bytes: &[u8]) -> Decoded {
 
 /// Rewrite `\r` endings as `\n`: the rope treats a lone `\r` inconsistently by a byte, which
 /// made `line_col` and `index_of` disagree. Normalising on the way in keeps later maths honest.
-pub(crate) fn normalise_endings(text: String) -> String {
+pub fn normalise_endings(text: String) -> String {
     if !text.contains('\r') {
         return text;
     }
@@ -88,6 +88,19 @@ pub(crate) fn looks_binary(bytes: &[u8]) -> bool {
     }
     (nuls as f64 / sample.len() as f64) > NUL_LIMIT
         || (controls as f64 / sample.len() as f64) > NUL_LIMIT
+}
+
+/// Decode `bytes` as `encoding`, which the caller already knows.
+///
+/// A later window of a file whose encoding is settled does not re-detect (its BOM is long gone)
+/// but it must decode with the same rules — a second table here is how one file got two texts.
+pub fn decode_with(bytes: &[u8], encoding: &str) -> String {
+    match encoding {
+        "UTF-16 LE" => encoding_rs::UTF_16LE.decode(bytes).0.into_owned(),
+        "UTF-16 BE" => encoding_rs::UTF_16BE.decode(bytes).0.into_owned(),
+        "GBK" => encoding_rs::GB18030.decode(bytes).0.into_owned(),
+        _ => String::from_utf8_lossy(bytes).into_owned(),
+    }
 }
 
 #[cfg(test)]

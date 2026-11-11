@@ -22,7 +22,7 @@ impl App {
         // A binary file is not a document with a strange encoding: say so, instead of opening a
         // window of replacement characters and letting the reader work it out.
         if let Ok(head) = std::fs::read(&path)
-            && super::encoding::decode(&head).binary
+            && crate::encoding::decode(&head).binary
         {
             self.notice_info(format!(
                 "{} 看起来是二进制文件（不是文本），不打开。",

@@ -189,22 +189,10 @@ pub struct UnknownData {
 }
 
 /// Decode bytes that are known to belong to `encoding`.
+///
+/// Kept as a thin name so this file reads as window code; the rules live in `crate::encoding`.
 fn decode_with(bytes: &[u8], encoding: &'static str) -> String {
-    match encoding {
-        "UTF-16 LE" => {
-            let (text, _, _) = encoding_rs::UTF_16LE.decode(bytes);
-            text.into_owned()
-        }
-        "UTF-16 BE" => {
-            let (text, _, _) = encoding_rs::UTF_16BE.decode(bytes);
-            text.into_owned()
-        }
-        "GBK" => {
-            let (text, _, _) = encoding_rs::GBK.decode(bytes);
-            text.into_owned()
-        }
-        _ => String::from_utf8_lossy(bytes).into_owned(),
-    }
+    crate::encoding::decode_with(bytes, encoding)
 }
 
 /// Trim a chunk so it ends on a character boundary for the given encoding.
@@ -230,33 +218,59 @@ fn trim_incomplete<'a>(bytes: &'a [u8], encoding: &'static str) -> &'a [u8] {
     }
 }
 
-/// Decode a window of bytes, reporting the encoding and how many bytes were
-/// actually consumed (a window may end mid-character).
+/// Decode a window of bytes, reporting the encoding and how many bytes were actually
+/// consumed (a window may end mid-character).
+///
+/// The decoding rules — BOM, UTF-8, UTF-16, GBK, binary — live in `crate::encoding`, because a
+/// second copy of them is how the window and the editable model labelled one file differently.
+/// What stays here is the window's own problem: a cut in the middle of a character.
 fn decode(bytes: &[u8]) -> (String, &'static str, usize) {
-    if let Some(rest) = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]) {
-        return (String::from_utf8_lossy(rest).into_owned(), "UTF-8 BOM", bytes.len());
+    let decoded = crate::encoding::decode(bytes);
+    if decoded.binary {
+        return (String::new(), decoded.label, 0);
     }
-    if let Some(rest) = bytes.strip_prefix(&[0xFF, 0xFE]) {
-        let (text, _, _) = encoding_rs::UTF_16LE.decode(rest);
-        return (text.into_owned(), "UTF-16 LE", bytes.len());
-    }
-    if let Some(rest) = bytes.strip_prefix(&[0xFE, 0xFF]) {
-        let (text, _, _) = encoding_rs::UTF_16BE.decode(rest);
-        return (text.into_owned(), "UTF-16 BE", bytes.len());
-    }
-    match std::str::from_utf8(bytes) {
-        Ok(text) => (text.to_owned(), "UTF-8", bytes.len()),
-        Err(error) => {
-            let valid = &bytes[..error.valid_up_to()];
-            if error.error_len().is_none() {
-                // The window ended mid-character: still UTF-8, and the consumed
-                // length must exclude the partial tail so the next window starts
-                // on a boundary.
-                (String::from_utf8_lossy(valid).into_owned(), "UTF-8", valid.len())
-            } else {
-                let (text, _, _) = encoding_rs::GBK.decode(bytes);
-                (text.into_owned(), "GBK", bytes.len())
+    // A window that ends inside a multi-byte character is not a lossy file: trim the tail and
+    // report how much was consumed, so the next window starts on a boundary.
+    if decoded.label == "UTF-8" {
+        for back in 0..=3.min(bytes.len()) {
+            let cut = bytes.len() - back;
+            if std::str::from_utf8(&bytes[..cut]).is_ok() {
+                let text = String::from_utf8_lossy(&bytes[..cut]).into_owned();
+                return (text, decoded.label, cut);
             }
+        }
+    }
+    (decoded.text, decoded.label, bytes.len())
+}
+#[cfg(test)]
+mod window_label_tests {
+    use super::decode;
+
+    /// Every fixture, as bytes: what a file looks like on disk.
+    fn fixtures() -> Vec<(&'static str, Vec<u8>)> {
+        let mut bom = vec![0xEF, 0xBB, 0xBF];
+        bom.extend_from_slice("中文".as_bytes());
+        let mut utf16 = vec![0xFF, 0xFE];
+        for unit in "hi".encode_utf16() {
+            utf16.extend_from_slice(&unit.to_le_bytes());
+        }
+        vec![
+            ("utf8", "中文 and ASCII".as_bytes().to_vec()),
+            ("bom", bom),
+            ("gbk", vec![0xD6, 0xD0, 0xCE, 0xC4, 0xB2, 0xE2, 0xCA, 0xD4]),
+            ("utf16", utf16),
+            ("binary", vec![0u8; 4096]),
+        ]
+    }
+
+    #[test]
+    fn a_window_and_the_model_agree_on_the_label_of_one_file() {
+        // Two decoders named one file differently, and the status bar told the reader one
+        // answer while the editor used another.
+        for (name, bytes) in fixtures() {
+            let model = crate::encoding::decode(&bytes);
+            let (_, label, _) = decode(&bytes);
+            assert_eq!(label, model.label, "{name}: window and model disagree");
         }
     }
 }

@@ -55,7 +55,7 @@ impl Doc {
     pub(crate) fn from_mapped(mapped: std::sync::Arc<Mapped>) -> Self {
         // The mapping is the file, so the label comes from its first bytes; the body stays a
         // mapping even when those bytes are not UTF-8 (the viewer decodes per row).
-        let head = super::encoding::decode(&mapped.slice(0, 8 * 1024));
+        let head = crate::encoding::decode(&mapped.slice(0, 8 * 1024));
         Self { body: Body::Mapped(mapped), encoding: head.label, caret: 0, anchor: None }
     }
 
