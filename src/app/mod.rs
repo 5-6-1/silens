@@ -3,6 +3,7 @@
 
 pub(crate) mod actions;
 pub(crate) mod bench;
+pub(crate) mod big_load;
 pub(crate) mod control_cmds;
 pub(crate) mod dirty;
 pub(crate) mod doc;

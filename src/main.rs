@@ -113,7 +113,6 @@ struct TabState {
     /// A hash of the model running on a worker, to settle "未保存" after an undo.
     pub(crate) hash_job: Option<std::sync::mpsc::Receiver<u64>>,
     pub(crate) keep_caret: Option<(usize, usize)>,
-    pub(crate) upgrade_to: Option<usize>,
     /// Modification time when the buffer was loaded.
     mtime: Option<std::time::SystemTime>,
     disk_len: u64,
@@ -166,6 +165,7 @@ pub(crate) struct App {
     pub(crate) next_gen: u64,
     pub(crate) last_watch: Option<std::time::Instant>,
     pub(crate) conflicts: std::collections::BTreeSet<usize>,
+    pub(crate) loads: Vec<crate::app::big_load::BigLoad>,
     /// The read-only banner's chip: which tab and since when (not a message).
     pub(crate) chip: Option<(usize, std::time::Instant)>,
     pub(crate) notice_shown: std::collections::BTreeSet<usize>,
@@ -176,8 +176,6 @@ pub(crate) struct App {
     pub(crate) rename_focused: bool,
     /// Close that is waiting for the unsaved-changes answer.
     pub(crate) pending: Option<Pending>,
-    /// Transient message shown instead of the status text for a few seconds.
-    /// Whether the first-frame timing line has been printed.
     pub(crate) timed_first_frame: bool,
     /// The one message channel: what the status bar shows and what `--cmd` answers.
     pub(crate) notice: Option<crate::app::notice::Notice>,
@@ -247,6 +245,7 @@ impl App {
             last_watch: None,
             conflicts: std::collections::BTreeSet::new(),
             chip: None,
+            loads: Vec::new(),
             notice_shown: std::collections::BTreeSet::new(),
             outline_open: false,
             renaming: None,

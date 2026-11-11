@@ -96,21 +96,11 @@ impl App {
                         self.mode = if has_editor { Mode::Edit } else { Mode::View };
                         // The one runtime switch records the decision `resolve_config` made.
                         self.switch_config(config_index);
-                        // A big file opens read-only so the window appears at once. Its own
-                        // configuration (what it would have opened as without the size) is
-                        // applied on the next frame, so the wait for the load is not in front of
-                        // the first paint. A reader who wants read-only keeps it by picking 只读.
-                        let big = self.tabs[self.active].size() >= crate::READ_ONLY_BYTES;
-                        let own = crate::app::startup::resolve_config(
-                            self.active_suffix().as_deref(),
-                            0,
-                            &self.settings.config_for,
-                        );
-                        if big
-                            && CONFIGURES[own].aspect() == Aspect::Edit
-                            && let Some(state) = self.state.get_mut(self.active)
-                        {
-                            state.upgrade_to = Some(own);
+                        // A big file opens read-only so the window appears at once, then reads
+                        // itself whole in the background and switches when the text is here.
+                        // The progress is drawn above the status bar; picking 只读 cancels it.
+                        if self.tabs[self.active].size() >= crate::READ_ONLY_BYTES {
+                            self.start_big_load();
                         }
                         self.ensure_side();
                         self.force_mode();

@@ -4,9 +4,14 @@ use crate::configure::Aspect;
 use crate::{App, CONFIGURES, Data, Mode};
 
 impl App {
-    /// Left and right halves of the status bar: position on the left, file facts
-    /// pinned to the right edge.
     pub(crate) fn status_text(&self) -> (String, String) {
+        // A load owns the left slot: it is the one thing that is changing.
+        if let Some((fraction, megabytes)) = self.active_load() {
+            return (
+                format!("载入整篇 {megabytes:.0} MB · {:.0}%", fraction * 100.0),
+                String::new(),
+            );
+        }
         if let Some(message) = self.notice_text() {
             return (message.to_owned(), String::new());
         }
@@ -113,7 +118,6 @@ impl App {
         }
     }
 
-    /// Whether the active document's buffer currently uses CRLF.
     pub(crate) fn active_uses_crlf(&self) -> bool {
         self.tabs.get(self.active).is_some_and(|doc| match doc.data() {
             Data::Text(text) => text.crlf || text.text.contains("\r\n"),
@@ -121,11 +125,9 @@ impl App {
         })
     }
 
-    /// Switch the file's line endings between LF and CRLF; the next save writes the new style.
+    /// Switch the file's line endings; the next save writes the new style.
     ///
-    /// The style is a property of the *file*, not of the text: the rope always holds LF and the
-    /// save path expands it. Rewriting the text here (the old behaviour) put `\r` into a buffer
-    /// that folds it away again, so the toggle could be a no-op while still marking the tab.
+    /// The style belongs to the file, not the text: the rope holds LF and the save path expands it.
     pub(crate) fn toggle_line_endings(&mut self) {
         let to_crlf = !self.active_uses_crlf();
         let index = self.active;
@@ -144,10 +146,6 @@ impl App {
         });
         self.recompute_dirty(index);
     }
-    /// Bring the document in line with the configuration the reader just picked.
-    ///
-    /// Read-only wants the window, nothing more; an editing configuration wants the whole file
-    /// and says so, because that is the moment the reader chose to wait.
     /// Switch the active tab to `index` and remember the configuration that actually applies.
     ///
     /// Three ways in (the picker, the read-only banner, the `--cmd config` channel) and one
@@ -198,12 +196,7 @@ impl App {
                 .tabs
                 .get(self.active)
                 .is_some_and(|doc| matches!(doc.data(), Data::Text(text) if text.eof))
-            // With a mapping the read-only view still has the whole file's index, so the
-            // warning would be describing a limitation that no longer exists.
-            && !self
-                .state
-                .get(self.active)
-                .is_some_and(|state| state.mapped.is_some())
+            && !self.state.get(self.active).is_some_and(|state| state.mapped.is_some())
         {
             hint = Some("只读视图：只保留已载入的窗口".to_owned());
         } // The model is rebuilt either way: its text just changed length, or its rules did.
@@ -228,30 +221,75 @@ impl App {
         effective
     }
 
-    /// Switch a big read-only tab to the configuration it would have opened with.
-    ///
-    /// The load happens one frame later, so the window is already on screen when the reader is
-    /// waiting; the notice names the cost rather than hiding it.
-    pub(crate) fn upgrade_large_tab(&mut self) {
-        let index = self.active;
-        let Some(target) = self.state.get_mut(index).and_then(|state| state.upgrade_to.take())
-        else {
+    /// Begin reading the active tab whole, in the background (see `big_load`).
+    pub(crate) fn start_big_load(&mut self) {
+        let tab = self.active;
+        let Some(path) = self.tabs.get(tab).and_then(|doc| match doc.source() {
+            crate::Source::Direct(path) => Some(path.clone()),
+            _ => None,
+        }) else {
             return;
         };
-        let Some(size) = self.tabs.get(index).map(|doc| doc.size()) else {
+        let own = crate::app::startup::resolve_config(
+            self.active_suffix().as_deref(),
+            0,
+            &self.settings.config_for,
+        );
+        if CONFIGURES[own].aspect() != Aspect::Edit || CONFIGURES[own].read_only() {
             return;
-        };
-        let plan = super::edit_budget::plan(size, false);
-        self.switch_config(target);
-        self.notice_info(format!(
-            "已按{}载入整篇（{:.0} MB）· 需要保持只读请选只读",
-            CONFIGURES[target].name(),
-            size as f64 / 1_048_576.0
-        ));
-        let _ = plan;
+        }
+        // Reuse the mapping's label: the editable text must be the bytes the reader saw.
+        let encoding = self
+            .state
+            .get(tab)
+            .and_then(|state| state.editor.as_ref())
+            .map_or("UTF-8", |doc| doc.encoding());
+        self.loads.retain(|load| load.tab != tab);
+        self.loads.push(super::big_load::BigLoad::start(tab, path, own, encoding));
     }
 
-    /// Step to the next configuration this side can use, remembering the choice.
+    /// Collect finished loads; true while any is still running.
+    pub(crate) fn poll_big_loads(&mut self) -> bool {
+        let mut pending = Vec::new();
+        for load in std::mem::take(&mut self.loads) {
+            match load.poll() {
+                Some(Ok(text)) => self.finish_big_load(load.tab, load.target, text),
+                Some(Err(error)) => self.notice_error(format!("载入整篇失败：{error}")),
+                None => pending.push(load),
+            }
+        }
+        self.loads = pending;
+        !self.loads.is_empty()
+    }
+
+    fn finish_big_load(&mut self, tab: usize, target: usize, text: String) {
+        if tab >= self.tabs.len() || Some(tab) != Some(self.active) {
+            return;
+        }
+        let keep = self
+            .state
+            .get(tab)
+            .and_then(|state| state.editor.as_ref())
+            .map(|doc| doc.line_col(doc.caret()));
+        let saved = crate::Snapshot::of(&text, false);
+        let doc = super::doc::Doc::new(text);
+        if let Some(state) = self.state.get_mut(tab) {
+            state.editor = Some(doc);
+            state.saved = saved;
+            state.keep_caret = keep;
+            state.dirty = false;
+            state.hash_job = None;
+            state.edit_pending = true;
+        }
+        self.mode = Mode::Edit;
+        self.focus_editor = true;
+        if let Some(state) = self.state.get_mut(tab) {
+            state.mode = Mode::Edit;
+            state.edit_config = Some(target);
+        }
+        self.render = None;
+        self.notice_info(format!("已载入整篇 · {}", CONFIGURES[target].name()));
+    }
     pub(crate) fn cycle_config(&mut self) {
         let suffix = self.active_suffix();
         let editing = matches!(self.mode, Mode::Edit);

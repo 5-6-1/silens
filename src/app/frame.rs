@@ -37,9 +37,9 @@ impl App {
             server.readvertise();
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(120));
         }
-        // A big file painted once read-only now loads its own configuration.
-        self.upgrade_large_tab();
-        // A worker settles a same-length change; repaint until it answers.
+        if self.poll_big_loads() {
+            ui.ctx().request_repaint_after(std::time::Duration::from_millis(80));
+        }
         if self.poll_hash_jobs() {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(60));
         }
@@ -224,7 +224,6 @@ impl App {
         }
         self.conflict_banner(ui, body);
         self.outline_panel(ui, body);
-
         let (left_text, right_text) = self.status_text();
         let mut status_ui = egui::Ui::new(
             ctx.clone(),
@@ -234,15 +233,17 @@ impl App {
                 .layout(egui::Layout::left_to_right(egui::Align::Center)),
         );
         status_ui.set_clip_rect(status);
-        // A failure reads red, a note stays grey; the level is also what `--cmd` reports.
+        // A failure reads red, a note grey; the level is what `--cmd` reports too.
         let colour = match self.notice_level() {
             Some(crate::app::notice::Level::Error) => theme::error(),
             _ => theme::text3(),
         };
+        if self.active_load().is_some() {
+            self.load_spinner(&mut status_ui);
+            status_ui.ctx().request_repaint_after(std::time::Duration::from_millis(60));
+        }
         status_ui.label(egui::RichText::new(left_text).size(11.5).color(colour));
         status_ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            // Two pills the reader can click: the line ending and the
-            // configuration of the side that is showing.
             let eol_label = if self.active_uses_crlf() { "CRLF" } else { "LF" };
             if ui
                 .add(egui::Button::new(egui::RichText::new(eol_label).size(10.5)).frame(false))
