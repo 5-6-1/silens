@@ -210,6 +210,36 @@ pub fn field() -> egui::Frame {
         .inner_margin(Margin::symmetric(6, 3))
 }
 
+/// The name of the theme in force: the right column of the 外观 row.
+pub fn theme_name(theme: &str) -> &'static str {
+    match theme {
+        "dark" => "暗色",
+        "light" => "明亮",
+        _ => "跟随系统",
+    }
+}
+
+/// Switch to the next theme, apply it, and record it in the settings file.
+///
+/// The system choice sits between the two fixed ones: from there one click can reach either
+/// fixed theme, which is what a reader looking for "darker" or "lighter" needs.
+pub fn cycle(ctx: &egui::Context, settings: &mut crate::settings::Settings) {
+    let next = match settings.theme.as_str() {
+        "dark" => "system",
+        "light" => "dark",
+        _ => "light",
+    };
+    settings.theme = next.to_owned();
+    let dark = match next {
+        "dark" => true,
+        "light" => false,
+        _ => !system_prefers_light(),
+    };
+    set_dark(dark);
+    apply(ctx);
+    settings.save();
+}
+
 pub fn apply(ctx: &egui::Context) {
     let dark = is_dark();
     // The setting is authoritative here: `apply` runs from the menu callback, before

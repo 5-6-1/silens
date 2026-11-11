@@ -94,6 +94,10 @@ impl crate::App {
             state.reveal = Some(caret);
         }
         let doc_state = state.editor.as_mut().expect("the model was just built");
+        // A reload, a switch of configuration, or a save can change the line count under the
+        // folds; reconciling here is what keeps a fold from pointing at a row that is gone.
+        state.folds.sync(doc_state.line_count());
+        let rows_before = doc_state.line_count();
         // The wrap index of a mapping is measured on its own thread: a 500 MB file needs four
         // million rows measured, and stepping 256 rows per frame took seconds of frames.
         if wrap_on
@@ -151,9 +155,14 @@ impl crate::App {
             wrap_cache: &mut state.wrap_cache,
             // A worker fills the index for a mapping; the frame then never blocks on it.
             wrap_measured_elsewhere: state.wrap_tail.is_some(),
+            folds: Some(&mut state.folds),
             followed: &mut state.followed_caret,
         };
         let outcome = view(ui, doc_state, index, settings);
+        if let Some(row) = outcome.fold_toggle {
+            state.folds.toggle(doc_state, row);
+            ui.ctx().request_repaint();
+        }
         if outcome.changed || doc_state.take_changed() {
             // One judgement, shared with `App::recompute_dirty`; it is inline here because the
             // model is already borrowed.
@@ -169,6 +178,10 @@ impl crate::App {
             self.next_gen = self.next_gen.wrapping_add(1);
             state.generation = self.next_gen;
             let rows = doc_state.line_count();
+            // A fold has to follow the lines it covers: an edit above moves it, an edit inside
+            // opens it, an edit below leaves it alone.
+            let caret_row = doc_state.line_col(doc_state.caret()).0;
+            state.folds.after_edit(caret_row, rows as i64 - rows_before as i64, rows);
             match state.wrap_cache.as_mut() {
                 Some(map) if map.rows() == rows => {
                     let row = doc_state.line_col(doc_state.caret()).0;

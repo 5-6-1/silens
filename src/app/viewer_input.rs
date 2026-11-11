@@ -9,8 +9,7 @@ pub(crate) use super::viewer_hit::Canvas;
 /// Where the rows are on screen, so a click can be turned into a caret position.
 /// Click, drag, and double-click. Returns whether the caret or selection changed.
 pub(crate) fn pointer(
-    ui: &egui::Ui, doc: &mut Doc, canvas: &Canvas, wrap: Option<&super::wrap_map::WrapMap>,
-    id: usize,
+    ui: &egui::Ui, doc: &mut Doc, canvas: &Canvas, map: super::mapping::Mapping<'_>, id: usize,
 ) -> Option<i32> {
     let response = ui.interact(
         canvas.clip,
@@ -24,7 +23,7 @@ pub(crate) fn pointer(
         ui.ctx().set_cursor_icon(egui::CursorIcon::Text);
     }
     if response.double_clicked() {
-        let index = canvas.index_at(ui, doc, wrap, pointer.y, pointer.x);
+        let index = canvas.index_at(ui, doc, map, pointer.y, pointer.x);
         if let Some((from, to)) = doc.word_at(index) {
             doc.move_caret(from, false);
             doc.move_caret(to, true);
@@ -33,7 +32,7 @@ pub(crate) fn pointer(
     }
     if response.clicked() || response.dragged() {
         response.request_focus();
-        let index = canvas.index_at(ui, doc, wrap, pointer.y, pointer.x);
+        let index = canvas.index_at(ui, doc, map, pointer.y, pointer.x);
         doc.move_caret(
             index,
             extends_selection(shift, response.dragged(), response.drag_started()),

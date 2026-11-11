@@ -53,6 +53,11 @@ pub(crate) enum Command {
     Redo,
     /// `typography [key value]`: the active configuration's size / wrap / family.
     Typography(Option<(String, f32)>),
+    /// `fold [line]`: fold the block on a 1-based line (the caret's line when omitted), or
+    /// unfold it when it is already folded.
+    Fold(Option<usize>),
+    /// `unfold`: open every folded block in the active tab.
+    Unfold,
     /// `save`: write the active tab.
     Save,
     /// `close`: close the active tab.
@@ -128,6 +133,14 @@ impl Command {
             },
             "save" => Self::Save,
             "close" => Self::Close,
+            "fold" => match rest {
+                "" => Self::Fold(None),
+                rest => match rest.parse::<usize>() {
+                    Ok(line) if line > 0 => Self::Fold(Some(line)),
+                    _ => Self::Unknown(line.to_owned()),
+                },
+            },
+            "unfold" => Self::Unfold,
             "quit" => Self::Quit,
             _ => Self::Unknown(line.to_owned()),
         }

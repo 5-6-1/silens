@@ -114,5 +114,17 @@ pub(crate) const TOOLS: &[Tool] = &[
         args: &[("setting", "string")],
         line: |args| format!("typography {}", args[0]),
     },
+    Tool {
+        name: "fold",
+        description: "折叠第 N 行（1 基）开头的块；已折叠则展开",
+        args: &[("line", "integer")],
+        line: |args| format!("fold {}", args[0]),
+    },
+    Tool {
+        name: "unfold",
+        description: "展开当前标签的所有折叠块",
+        args: &[],
+        line: |_| "unfold".to_owned(),
+    },
     Tool { name: "quit", description: "退出 just-open", args: &[], line: |_| "quit".to_owned() },
 ];

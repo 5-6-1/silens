@@ -99,10 +99,12 @@ pub(crate) fn drag_scroll(clip: Rect, x: f32) -> f32 {
 pub(crate) const MEASURED_CHARS: usize = super::wrap_map::LINE_CAP;
 
 pub(crate) fn visible_row_widths(
-    doc: &super::doc::Doc, first: usize, last: usize, metrics: super::wrap::Metrics,
+    doc: &super::doc::Doc, map: super::mapping::Mapping<'_>, first: usize, last: usize,
+    metrics: super::wrap::Metrics,
 ) -> Vec<f32> {
     (first..last)
-        .map(|line| {
+        .map(|visual| {
+            let line = map.row(visual);
             // `line_prefix` copies at most the cap; `line_text` would copy the whole row first.
             doc.line_prefix(line, MEASURED_CHARS)
                 .chars()

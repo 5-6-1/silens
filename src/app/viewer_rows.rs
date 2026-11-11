@@ -41,12 +41,11 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
     let mut fetched_row = usize::MAX;
     let mut row_text = String::new();
     let mut row_job: Option<egui::text::LayoutJob> = None;
+    // Where the pointer is inside the arrow column, if it is there at all.
+    let hover = super::fold_gutter::hovered(ui, canvas);
 
     for visual in first..last {
-        let (row, chunk) = match wrap_of(settings) {
-            Some(map) => map.resolve(visual),
-            None => (visual, 0),
-        };
+        let (row, chunk) = settings.mapping().resolve(visual);
         let y = canvas.row_y(visual);
         if chunk == 0 {
             painter.text(
@@ -88,11 +87,42 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
                 settings.rows.galley(ui, visual, &text, font, settings.palette.text, canvas.row_h)
             }
         };
+        let width = galley.size().x;
         painter.with_clip_rect(text_clip).galley(
             pos2(canvas.gutter - canvas.x_offset, y),
             galley,
             settings.palette.text,
         );
+        // A folded block says how much it is hiding, where its text stops.
+        if chunk == 0
+            && let Some(fold) = settings.folds.as_deref().and_then(|folds| folds.header(row))
+        {
+            super::fold_gutter::marker(
+                painter,
+                pos2(
+                    canvas.gutter - canvas.x_offset + width + super::fold_gutter::MARKER_GAP,
+                    y + canvas.row_h * 0.5,
+                ),
+                fold.hidden(),
+                FontId::proportional(canvas.font_size * 0.82),
+                settings.palette.gutter,
+            );
+        }
+    }
+    // The arrows last, so they sit above any text that reached the gutter.
+    if !settings.wrap_enabled {
+        let palette = settings.palette;
+        if let Some(folds) = settings.folds.as_deref_mut() {
+            super::fold_gutter::arrows(
+                painter,
+                canvas,
+                folds,
+                doc,
+                hover,
+                palette.gutter,
+                palette.text,
+            );
+        }
     }
 }
 

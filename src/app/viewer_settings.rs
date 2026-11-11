@@ -6,6 +6,8 @@
 
 use egui::FontId;
 
+use super::folds::Folds;
+use super::mapping::Mapping;
 use crate::theme;
 /// What the view needs to know that is not in the document.
 pub(crate) struct ViewSettings<'a> {
@@ -33,6 +35,8 @@ pub(crate) struct ViewSettings<'a> {
     pub(crate) wrap_cache: &'a mut Option<super::wrap_map::WrapMap>,
     /// A background thread is filling the wrap index: the frame must not step it too.
     pub(crate) wrap_measured_elsewhere: bool,
+    /// The blocks this tab has folded away; a view built for a test has none.
+    pub(crate) folds: Option<&'a mut Folds>,
     /// The caret this tab last scrolled into view. A different caret is followed; the
     /// same caret is left alone, so the wheel and the scrollbar can move the view freely.
     pub(crate) followed: &'a mut usize,
@@ -43,6 +47,11 @@ impl ViewSettings<'_> {
     pub(crate) fn wrap(&self) -> Option<&super::wrap_map::WrapMap> {
         if self.wrap_enabled { self.wrap_cache.as_ref() } else { None }
     }
+
+    /// How rows and visual lines meet this frame: wrapped, folded, or one to one.
+    pub(crate) fn mapping(&self) -> Mapping<'_> {
+        Mapping::new(self.wrap(), self.folds.as_deref())
+    }
 }
 
 /// What one frame did, so the caller can persist the result.
@@ -50,4 +59,6 @@ pub(crate) struct ViewOutcome {
     pub(crate) changed: bool,
     pub(crate) offset: f32,
     pub(crate) x_offset: f32,
+    /// A click on a fold arrow: the row whose block should open or close.
+    pub(crate) fold_toggle: Option<usize>,
 }

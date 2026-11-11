@@ -1,8 +1,7 @@
 use configure::{CONFIGURES, Mode, PLAIN_CONFIG, Render};
 mod app;
-use app::QuickOpen;
-use app::sidebar::Sidebar;
 use app::text_util::{text_hash, type_colour};
+use app::{QuickOpen, sidebar::Sidebar};
 mod configure;
 mod control;
 pub(crate) use just_open::encoding;
@@ -59,35 +58,7 @@ enum Action {
     Goto,
 }
 
-/// State of the find/replace bar.
-#[derive(Default)]
-struct FindState {
-    open: bool,
-    query: String,
-    replace: String,
-    case: bool,
-    /// Treat the query as a regex.
-    regex: bool,
-    /// Queries already run, newest last.
-    history: Vec<String>,
-    /// Where the ↑/↓ walk sits; `None` means not browsing.
-    history_at: Option<usize>,
-    /// Only matches that stand alone.
-    whole_word: bool,
-    current: usize,
-    focus_query: bool,
-    deep: bool,
-    matches: Vec<(usize, usize)>,
-    /// What that list was computed from; a change means it must be recomputed.
-    searched: (usize, String, bool, bool, u64),
-    /// A search running over a mapping, if any: hits arrive a batch at a time.
-    pub(crate) scan: Option<crate::app::find_scan::Scan>,
-    /// A search stepping through a rope a window per frame.
-    pub(crate) stepped: Option<crate::app::find_scan::Stepped>,
-    /// When the query last changed, so typing does not search on every keystroke.
-    pub(crate) pending: Option<std::time::Instant>,
-}
-
+pub(crate) use app::find_state::FindState;
 #[derive(Default)]
 struct TabState {
     /// Outline scan result, once a worker has finished one.
@@ -129,6 +100,8 @@ struct TabState {
     pub(crate) editor: Option<crate::app::doc::Doc>,
     pub(crate) rows: crate::app::viewer_cache::RowCache,
     pub(crate) wrap_cache: Option<crate::app::wrap_map::WrapMap>,
+    /// The blocks this tab has folded away; a reload reconciles them with the new line count.
+    pub(crate) folds: crate::app::folds::Folds,
     pub(crate) cached_dark: bool,
 }
 

@@ -260,6 +260,38 @@ impl App {
                 let answer = super::notice::answer_for(self.notice.as_ref());
                 if answer == "ok\n" { "ok saved\n".to_owned() } else { answer }
             }
+            Command::Fold(line) => {
+                let active = self.active;
+                let Some(state) = self.state.get_mut(active) else {
+                    return "error: 没有打开的标签\n".to_owned();
+                };
+                let Some(doc) = state.editor.as_mut() else {
+                    return "error: 没有打开的标签\n".to_owned();
+                };
+                let row = match line {
+                    Some(line) => line - 1,
+                    None => doc.line_col(doc.caret()).0,
+                };
+                if row >= doc.line_count() {
+                    return format!("error: 没有第 {} 行\n", row + 1);
+                }
+                state.folds.toggle(doc, row);
+                self.render = None;
+                format!(
+                    "ok folds {} rows hidden {}\n",
+                    state.folds.len(),
+                    state.folds.hidden_total()
+                )
+            }
+            Command::Unfold => {
+                let Some(state) = self.state.get_mut(self.active) else {
+                    return "error: 没有打开的标签\n".to_owned();
+                };
+                let closed = state.folds.len();
+                state.folds.clear();
+                self.render = None;
+                format!("ok unfolded {closed}\n")
+            }
             Command::Close => {
                 if self.tabs.is_empty() {
                     return "error: 没有打开的标签\n".to_owned();

@@ -28,6 +28,26 @@ pub(crate) struct Canvas {
 }
 
 impl Canvas {
+    /// The geometry of one frame: everything the painter, the pointer and the caret share.
+    pub(crate) fn new(
+        clip: egui::Rect, gutter: f32, row_h: f32,
+        settings: &super::viewer_settings::ViewSettings<'_>, first: usize, top_pad: f32,
+        lines: usize,
+    ) -> Self {
+        Self {
+            clip,
+            gutter,
+            row_h,
+            font_size: settings.font_size,
+            offset: settings.offset,
+            x_offset: settings.x_offset,
+            screen_top: clip.top(),
+            first,
+            top_pad,
+            lines,
+        }
+    }
+
     /// Screen y of a row, through the single geometry function the rows themselves use.
     pub(crate) fn row_y(&self, line: usize) -> f32 {
         super::text_util::row_y(
@@ -45,7 +65,7 @@ impl Canvas {
     /// The column is found by measuring prefixes with the real font, the same way the
     /// row is drawn: an estimate put the click and the glyph ~15% apart on Chinese text.
     pub(crate) fn index_at(
-        &self, ui: &egui::Ui, doc: &Doc, wrap: Option<&super::wrap_map::WrapMap>, y: f32, x: f32,
+        &self, ui: &egui::Ui, doc: &Doc, map: super::mapping::Mapping<'_>, y: f32, x: f32,
     ) -> usize {
         // Relative, for the same reason: the absolute product is quantised at huge rows.
         let first_top = self.first as f64 * self.row_h as f64;
@@ -53,7 +73,7 @@ impl Canvas {
         let visual = self.first + (down / self.row_h as f64).floor().max(0.0) as usize;
         let visual = visual.min(self.lines.saturating_sub(1));
         // A visual line is a row when wrap is off, and a chunk of a row when it is on.
-        let (row, base, end) = match wrap {
+        let (row, base, end) = match map.wrap() {
             Some(map) => {
                 let (row, chunk) = map.resolve(visual);
                 let text = doc.line_text(row);
@@ -62,7 +82,7 @@ impl Canvas {
                 let end = starts.get(chunk + 1).copied().unwrap_or_else(|| text.chars().count());
                 (row, base, end)
             }
-            None => (visual, 0, usize::MAX),
+            None => (map.row(visual), 0, usize::MAX),
         };
         // A window, not the row. On a file that is one 500 MB line this copied the row twice per
         // pointer event — the drag froze the window — and a click can only land on screen.
@@ -173,7 +193,13 @@ mod tests {
         let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
             for (visual, expected) in [(0usize, 0usize), (1, 20), (2, 40)] {
                 let y = canvas.screen_top + visual as f32 * canvas.row_h + 2.0;
-                let index = canvas.index_at(ui, &doc, Some(&map), y, canvas.gutter + 1.0);
+                let index = canvas.index_at(
+                    ui,
+                    &doc,
+                    crate::app::mapping::Mapping::new(Some(&map), None),
+                    y,
+                    canvas.gutter + 1.0,
+                );
                 assert_eq!(
                     doc.line_col(index).1,
                     expected,
@@ -190,7 +216,13 @@ mod tests {
         let canvas = canvas();
         let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
             let y = canvas.screen_top + canvas.row_h + 2.0;
-            let index = canvas.index_at(ui, &doc, None, y, canvas.gutter + 1.0);
+            let index = canvas.index_at(
+                ui,
+                &doc,
+                crate::app::mapping::Mapping::plain(),
+                y,
+                canvas.gutter + 1.0,
+            );
             assert_eq!(doc.line_col(index), (1, 0), "the second row, first column");
         });
     }

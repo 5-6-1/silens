@@ -29,9 +29,8 @@ pub(crate) fn span(selected: (usize, usize), window: (usize, usize)) -> Option<(
 /// Paint every visible band of the current selection.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn draw(
-    ui: &egui::Ui, painter: &Painter, doc: &Doc, canvas: &Canvas,
-    wrap: Option<&super::wrap_map::WrapMap>, font: &FontId, first: usize, last: usize,
-    colour: Color32,
+    ui: &egui::Ui, painter: &Painter, doc: &Doc, canvas: &Canvas, map: super::mapping::Mapping<'_>,
+    font: &FontId, first: usize, last: usize, colour: Color32,
 ) {
     let Some((from, to)) = doc.selection() else {
         return;
@@ -41,10 +40,7 @@ pub(crate) fn draw(
     let last_visible = canvas.clip.right() - 4.0;
 
     for visual in first..last {
-        let (row, chunk) = match wrap {
-            Some(map) => map.resolve(visual),
-            None => (visual, 0),
-        };
+        let (row, chunk) = map.resolve(visual);
         if row < start_row || row > end_row {
             continue;
         }
@@ -56,7 +52,7 @@ pub(crate) fn draw(
         // comparisons below meaning "there is more text here", without counting it.
         let columns = if measured >= COLUMN_CAP { usize::MAX / 4 } else { measured };
         // The character window this visual line shows.
-        let window = match wrap {
+        let window = match map.wrap() {
             Some(map) => {
                 let starts = super::wrap::chunk_starts(&text, map.usable(), map.metrics());
                 let start = starts.get(chunk).copied().unwrap_or(0);

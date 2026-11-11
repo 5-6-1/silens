@@ -27,6 +27,8 @@ just-open --cmd find TARGET     # 在当前文件里查找，读回命中行号�
 | `config <name>` | `ok <规范名>`；不认识的名字报 `error:` |
 | `syntax <lang>` | `ok <后缀> -> <语言>`；空语言清除设置并回到自动 |
 | `save` | `ok saved` |
+| `fold [line]` | `ok folds <n> rows hidden <m>`；1 基行，省略用光标行，已折叠则该块展开 |
+| `unfold` | `ok unfolded <n>`（打开的折叠数） |
 | `close` | `ok closed` |
 | `quit` | `ok bye`，窗口在下一帧关闭（有未保存内容时照例先问） |
 
@@ -109,4 +111,3 @@ outline	5000
 …（5000 是上限）
 ```具体清单以 `just-open --cmd help` 为准：它由 `src/mcp_tools.rs` 的工具表生成，
 与 MCP 的 `tools/list` 是同一张表（两条测试保证解析器、帮助、schema 三者一致）。
-

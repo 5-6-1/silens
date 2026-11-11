@@ -45,7 +45,7 @@ pub(crate) struct Applied {
 
 /// Apply this frame's input to `doc`. Call once per frame, on the first pass only.
 pub(crate) fn apply(
-    ui: &egui::Ui, doc: &mut Doc, frame: &Frame, wrap: Option<&super::wrap_map::WrapMap>, id: usize,
+    ui: &egui::Ui, doc: &mut Doc, frame: &Frame, map: super::mapping::Mapping<'_>, id: usize,
 ) -> Applied {
     let mut applied = Applied::default();
     // Read-only is a restriction, not a different viewer: the pointer still places the
@@ -59,7 +59,7 @@ pub(crate) fn apply(
     // so the keyboard handler below knows the platform's duplicate text event is not new input.
     if frame.editable {
         {}
-        applied.changed |= super::viewer_input::ime(ui, doc, caret_rect(ui, doc, frame));
+        applied.changed |= super::viewer_input::ime(ui, doc, caret_rect(ui, doc, frame, map));
     }
     // A composition belongs to the document only while the document has the keyboard: an IME
     // dismissed without a commit would otherwise leave its text in the buffer.
@@ -83,7 +83,7 @@ pub(crate) fn apply(
             lines: frame.lines,
         };
         {}
-        if let Some(rows) = super::viewer_input::pointer(ui, doc, &canvas, wrap, id) {
+        if let Some(rows) = super::viewer_input::pointer(ui, doc, &canvas, map, id) {
             applied.scroll = rows as f32 * frame.row_h;
             // Take the selection to the edge the drag reached, so it keeps growing.
             let edge = if rows > 0 {
@@ -94,7 +94,7 @@ pub(crate) fn apply(
                 ((frame.offset + applied.scroll) / frame.row_h).ceil().max(0.0) as usize
             };
             let column = doc.line_col(doc.caret()).1;
-            let index = doc.index_of(edge.min(frame.lines.saturating_sub(1)), column);
+            let index = doc.index_of(map.row(edge.min(frame.lines.saturating_sub(1))), column);
             doc.move_caret(index, true);
         }
         // `keyboard` already ran the clipboard this frame. Running it again here applied a paste
@@ -108,14 +108,15 @@ pub(crate) fn apply(
 }
 
 /// Where the IME should put its candidate window: at the caret, measured with the real font.
-fn caret_rect(ui: &egui::Ui, doc: &Doc, frame: &Frame) -> Rect {
+fn caret_rect(ui: &egui::Ui, doc: &Doc, frame: &Frame, map: super::mapping::Mapping<'_>) -> Rect {
     let (line, column) = doc.line_col(doc.caret());
     // A prefix, not the row: a 500 MB line would otherwise be copied for one character.
     let prefix = doc.line_prefix(line, column.saturating_add(1));
     let font = frame.font.clone();
     let x = frame.gutter + super::viewer_metrics::width(ui, &prefix, &font);
     // f64 first: at row 4 million the f32 product would be off by whole rows.
-    let down = line as f64 * frame.row_h as f64 - frame.offset as f64;
+    let visual = map.visual_of_doc(doc, line, column);
+    let down = visual as f64 * frame.row_h as f64 - frame.offset as f64;
     let y = frame.clip.top() + 6.0 + down as f32;
     Rect::from_min_size(egui::pos2(x, y), egui::vec2(1.5, frame.row_h))
 }

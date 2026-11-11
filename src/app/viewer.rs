@@ -26,7 +26,9 @@ pub(crate) fn view(
     let row_h = row_height(settings.font_size);
     let font = settings.font.clone();
     let metrics = super::viewer_metrics::wrap_metrics(ui, &font);
-    let gutter_width = gutter_width(settings.font_size, doc.line_count());
+    // The arrow column is part of the gutter: numbers move right of the fold arrows.
+    let gutter_width =
+        gutter_width(settings.font_size, doc.line_count()) + super::fold_gutter::WIDTH;
     const TOP_PAD: f32 = 6.0;
     ui.add_space(TOP_PAD);
     let full = ui.clip_rect();
@@ -62,10 +64,7 @@ pub(crate) fn view(
         }
     }
     // With wrap on, the scroll range is measured in visual lines, not rows.
-    let lines = match settings.wrap() {
-        Some(map) => map.total().max(1),
-        None => doc.line_count().max(1),
-    };
+    let lines = settings.mapping().total(doc.line_count()).max(1);
 
     // f64: a 47-million-row file would lose 8 px per row in f32.
     let content_height = lines as f64 * row_h as f64;
@@ -113,7 +112,13 @@ pub(crate) fn view(
     let (first, pre_input_last) = visible_rows(offset, viewport_h, row_h, lines);
     // Horizontal travel is bounded by the widest row on screen: a document that fits gets no
     // bar, and a single long line cannot drag the view a thousand screens to the right.
-    let widest = super::viewer_xscroll::visible_row_widths(doc, first, pre_input_last, metrics);
+    let widest = super::viewer_xscroll::visible_row_widths(
+        doc,
+        settings.mapping(),
+        first,
+        pre_input_last,
+        metrics,
+    );
     // Wrapped rows always fit, so a wrapped view has no horizontal travel at all.
     let mut max_x = if settings.wrap_enabled {
         0.0
@@ -145,7 +150,7 @@ pub(crate) fn view(
                 font: settings.font.clone(),
                 block_enter: settings.block_enter,
             },
-            if settings.wrap_enabled { settings.wrap_cache.as_ref() } else { None },
+            settings.mapping(),
             id,
         );
         changed = applied.changed;
@@ -161,7 +166,7 @@ pub(crate) fn view(
     if follow {
         let (caret_line, caret_column) = doc.line_col(caret);
         // With wrap on, a row can sit several lines down from where its number suggests.
-        let caret_visual = visual_of(settings, doc, caret_line, caret_column);
+        let caret_visual = settings.mapping().visual_of_doc(doc, caret_line, caret_column);
         let top = caret_visual as f32 * row_h;
         // A third from the top: scrolling the minimum put a jumped-to line on the last row.
         if top < offset || top + row_h > offset + viewport_h {
@@ -177,7 +182,8 @@ pub(crate) fn view(
     // Input and caret-following may have moved the view; the painter needs the new range.
     let (first, last) = visible_rows(offset, viewport_h, row_h, lines);
     // The visible range moved, so the horizontal bound follows it.
-    let widest = super::viewer_xscroll::visible_row_widths(doc, first, last, metrics);
+    let widest =
+        super::viewer_xscroll::visible_row_widths(doc, settings.mapping(), first, last, metrics);
     max_x = if settings.wrap_enabled {
         0.0
     } else {
@@ -217,23 +223,22 @@ pub(crate) fn view(
     if let Some(next) = super::viewer_xscroll::bar(ui, &painter, clip, x_offset, max_x) {
         x_offset = next;
     }
-    let canvas = super::viewer_input::Canvas {
-        clip,
-        gutter,
-        row_h,
-        font_size: settings.font_size,
-        offset,
-        x_offset,
-        screen_top: clip.top(),
-        first,
-        top_pad: TOP_PAD,
-        lines,
-    };
+    let mut canvas =
+        super::viewer_hit::Canvas::new(clip, gutter, row_h, settings, first, TOP_PAD, lines);
+    // This frame's position, after the wheel and the clamp above had their say.
+    canvas.offset = offset;
+    canvas.x_offset = x_offset;
+
+    // The arrow is clicked, not typed into: the caret still lands on that row, which is where
+    // the reader was going to read it anyway.
+    let fold_toggle = accept_input
+        .then(|| super::fold_gutter::click_toggle(ui, &canvas, settings, doc))
+        .flatten();
 
     // Cues behind the text: the caret's row band.
     if settings.editable {
         let (caret_line, caret_column) = doc.line_col(doc.caret());
-        let visual = visual_of(settings, doc, caret_line, caret_column);
+        let visual = settings.mapping().visual_of_doc(doc, caret_line, caret_column);
         if visual >= first && visual < last {
             super::viewer_cues::line_band(&painter, &canvas, visual);
         }
@@ -249,7 +254,7 @@ pub(crate) fn view(
         &painter,
         doc,
         &canvas,
-        if settings.wrap_enabled { settings.wrap_cache.as_ref() } else { None },
+        settings.mapping(),
         &font,
         first,
         last,
@@ -289,7 +294,7 @@ pub(crate) fn view(
             x_offset = super::viewer_xscroll::reveal(clip, x, x_offset, max_x, 24.0);
         }
         if settings.editable {
-            let caret_visual = visual_of(settings, doc, line, column);
+            let caret_visual = settings.mapping().visual_of_doc(doc, line, column);
             painter.rect_filled(
                 Rect::from_min_size(pos2(x, top_of(caret_visual, offset)), vec2(1.5, row_h)),
                 0.0,
@@ -327,15 +332,7 @@ pub(crate) fn view(
         offset = wanted.clamp(0.0, max_offset);
     }
 
-    ViewOutcome { changed, offset, x_offset }
-}
-
-/// A row and column, resolved to the visual line that holds it (the row itself without wrap).
-fn visual_of(settings: &ViewSettings<'_>, doc: &Doc, row: usize, column: usize) -> usize {
-    match if settings.wrap_enabled { settings.wrap_cache.as_ref() } else { None } {
-        Some(map) => map.visual_of(row, column, &doc.line_text(row)),
-        None => row,
-    }
+    ViewOutcome { changed, offset, x_offset, fold_toggle }
 }
 
 #[cfg(test)]

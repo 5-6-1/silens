@@ -1,0 +1,245 @@
+//! Folded blocks: which rows a fold hides, and the row/visual-line arithmetic that follows.
+//!
+//! A fold hides the rows *after* its header and includes the row that closes the block:
+//! `Fold { start: 10, end: 21 }` keeps row 10 on screen and hides rows 11..21, so the closing
+//! brace goes with the body. That is what "collapse a function to one line" means, and it is
+//! the one rule every reader in here relies on.
+//!
+//! Folds are kept sorted, non-overlapping, and each hides at least one row; an empty fold is
+//! dropped rather than stored, so `is_empty` answers "does this change the mapping at all".
+
+/// Rows `start + 1 .. end` are hidden. `start` is the header line that stays on screen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Fold {
+    pub(crate) start: usize,
+    pub(crate) end: usize,
+}
+
+impl Fold {
+    /// How many rows this fold hides.
+    pub(crate) fn hidden(&self) -> usize {
+        self.end.saturating_sub(self.start + 1)
+    }
+}
+
+/// The folds of one tab, with the prefix sums the mapping needs.
+#[derive(Default)]
+pub(crate) struct Folds {
+    ranges: Vec<Fold>,
+    /// `prefix[i]` is how many rows `ranges[0..=i]` hide altogether.
+    prefix: Vec<usize>,
+    scan: super::fold_scan::Scan,
+    /// The line count the ranges were last reconciled with.
+    rows_seen: usize,
+}
+
+impl Folds {
+    /// Fold the block that `start` opens and that closes at `end`.
+    ///
+    /// A fold inside another fold is dropped: it is not on screen, and keeping it would make
+    /// unfolding the outer one surprise the reader with a block still collapsed.
+    pub(crate) fn fold(&mut self, start: usize, end: usize) {
+        if end <= start + 1 {
+            return;
+        }
+        self.ranges.retain(|fold| fold.end <= start || fold.start >= end);
+        self.ranges.push(Fold { start, end });
+        self.ranges.sort_by_key(|fold| fold.start);
+        self.rebuild();
+    }
+
+    /// Unfold the block whose header is `row`, or the one that hides it.
+    pub(crate) fn unfold(&mut self, row: usize) {
+        let before = self.ranges.len();
+        self.ranges.retain(|fold| fold.start != row && !(fold.start < row && row < fold.end));
+        if self.ranges.len() != before {
+            self.rebuild();
+        }
+    }
+
+    /// Unfold everything the reader had closed.
+    pub(crate) fn clear(&mut self) {
+        self.ranges.clear();
+        self.prefix.clear();
+        self.scan.clear();
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.ranges.is_empty()
+    }
+
+    pub(crate) fn len(&self) -> usize {
+        self.ranges.len()
+    }
+
+    /// The `i`th fold, in document order.
+    pub(crate) fn at(&self, i: usize) -> Fold {
+        self.ranges[i]
+    }
+
+    /// Whether `row` is the header of a fold.
+    pub(crate) fn is_header(&self, row: usize) -> bool {
+        self.ranges.binary_search_by_key(&row, |fold| fold.start).is_ok()
+    }
+
+    /// The fold whose header is `row`.
+    pub(crate) fn header(&self, row: usize) -> Option<Fold> {
+        self.ranges.binary_search_by_key(&row, |fold| fold.start).ok().map(|i| self.ranges[i])
+    }
+
+    /// The fold hiding `row`, if any.
+    pub(crate) fn covering(&self, row: usize) -> Option<Fold> {
+        self.ranges.iter().find(|fold| fold.start < row && row < fold.end).copied()
+    }
+
+    /// Rows hidden before `row`.
+    pub(crate) fn hidden_before(&self, row: usize) -> usize {
+        let count = self.ranges.partition_point(|fold| fold.start < row);
+        if count == 0 {
+            return 0;
+        }
+        let fold = self.ranges[count - 1];
+        // Everything before the last fold is hidden in full; the last one may only reach `row`,
+        // so its own count is taken out of the sum and the part above `row` added back.
+        let earlier = self.prefix[count - 1] - fold.hidden();
+        earlier + row.saturating_sub(fold.start + 1).min(fold.hidden())
+    }
+
+    /// How many rows the folds hide altogether.
+    pub(crate) fn hidden_total(&self) -> usize {
+        self.prefix.last().copied().unwrap_or(0)
+    }
+
+    /// The visual line a row is drawn on. A hidden row answers with its header's line, which
+    /// callers only use for rows that are on screen.
+    pub(crate) fn visible(&self, row: usize) -> usize {
+        row - self.hidden_before(row)
+    }
+
+    /// The row drawn on a visual line.
+    ///
+    /// Every visual line after a header is shifted by the whole block the header hides, which
+    /// is why this only has to add up the blocks that start above the line.
+    pub(crate) fn row_at(&self, visual: usize) -> usize {
+        let mut row = visual;
+        let mut passed = 0;
+        for fold in &self.ranges {
+            if fold.start - passed >= visual {
+                break;
+            }
+            row += fold.hidden();
+            passed += fold.hidden();
+        }
+        row
+    }
+
+    /// Reconcile with a document of `rows` rows: a range past the end is clipped, and one that
+    /// no longer hides anything is dropped. A reload changes the count under the folds.
+    pub(crate) fn sync(&mut self, rows: usize) {
+        if rows == self.rows_seen {
+            return;
+        }
+        self.rows_seen = rows;
+        let before = self.ranges.len();
+        self.ranges.retain_mut(|fold| {
+            fold.end = fold.end.min(rows);
+            fold.hidden() > 0
+        });
+        if self.ranges.len() != before {
+            self.rebuild();
+        }
+    }
+
+    /// Keep the folds where they point after an edit that added or removed `delta` lines at
+    /// `row`.
+    ///
+    /// An edit inside a folded block opens it: the reader cannot see what they are typing, so
+    /// leaving the block closed would hide the change. An edit after the whole block (the
+    /// common case, typing at the end of the file) leaves it alone.
+    pub(crate) fn after_edit(&mut self, row: usize, delta: i64, rows: usize) {
+        // A line above a block can change where that block ends, so every answer is stale.
+        self.scan.clear();
+        self.rows_seen = rows;
+        if delta == 0 {
+            return;
+        }
+        self.ranges.retain_mut(|fold| {
+            if row <= fold.start {
+                fold.start = shift(fold.start, delta);
+                fold.end = shift(fold.end, delta);
+            } else if row < fold.end {
+                return false;
+            }
+            fold.hidden() > 0 && fold.end <= rows
+        });
+        self.rebuild();
+    }
+
+    /// Where the block a candidate row opens ends, when it can be folded at all.
+    pub(crate) fn block_end(&mut self, doc: &super::doc::Doc, row: usize) -> Option<usize> {
+        let end = self.scan.end_of(doc, row)?;
+        (end > row + 1).then_some(end)
+    }
+
+    /// Fold the block on `row`, or unfold it when it is already folded.
+    ///
+    /// The one entry point the gutter, the command channel and the menu share, so all three
+    /// agree on what a second click means.
+    pub(crate) fn toggle(&mut self, doc: &super::doc::Doc, row: usize) {
+        if self.is_header(row) {
+            self.unfold(row);
+            return;
+        }
+        if let Some(fold) = self.covering(row) {
+            self.unfold(fold.start);
+            return;
+        }
+        if let Some(end) = self.block_end(doc, row) {
+            self.fold(row, end);
+        }
+    }
+
+    fn rebuild(&mut self) {
+        self.prefix.clear();
+        let mut total = 0;
+        for fold in &self.ranges {
+            total += fold.hidden();
+            self.prefix.push(total);
+        }
+    }
+}
+
+use crate::App;
+
+/// A row moved by an edit, never above the first line.
+fn shift(row: usize, delta: i64) -> usize {
+    (row as i64 + delta).max(0) as usize
+}
+
+impl App {
+    /// Fold or unfold the block on the caret's line: what the gutter arrow does.
+    pub(crate) fn fold_at_caret(&mut self) {
+        let Some(state) = self.state.get_mut(self.active) else {
+            return;
+        };
+        let Some(doc) = state.editor.as_mut() else {
+            return;
+        };
+        let row = doc.line_col(doc.caret()).0;
+        state.folds.toggle(doc, row);
+        self.render = None;
+    }
+
+    /// Open every folded block: what a reader wants after scrolling past a dozen of them.
+    pub(crate) fn unfold_all(&mut self) {
+        let Some(state) = self.state.get_mut(self.active) else {
+            return;
+        };
+        state.folds.clear();
+        self.render = None;
+    }
+}
+
+#[cfg(test)]
+#[path = "folds_tests.rs"]
+mod folds_tests;

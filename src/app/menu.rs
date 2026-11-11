@@ -101,6 +101,15 @@ impl App {
                     action = Some(Action::Wrap);
                     ui.close();
                 }
+                // Folding hides a block's body; the folded row says how many lines went.
+                if Self::menu_row(ui, "折叠 / 展开当前块", "") {
+                    self.fold_at_caret();
+                    ui.close();
+                }
+                if Self::menu_row(ui, "展开全部", "") {
+                    self.unfold_all();
+                    ui.close();
+                }
                 // On by default; turning it off cancels a read already in flight, because the
                 // reader has just said they do not want the whole file.
                 let auto = if self.settings.auto_load_large { "开" } else { "关" };
@@ -114,21 +123,8 @@ impl App {
                     ui.close();
                 }
                 // One row cycles the theme; the right column already names the current one.
-                let (label, value) = match self.settings.theme.as_str() {
-                    "dark" => ("暗色", "system"),
-                    "light" => ("明亮", "dark"),
-                    _ => ("跟随系统", "light"),
-                };
-                if Self::menu_row(ui, "外观", label) {
-                    self.settings.theme = value.to_owned();
-                    let dark = match value {
-                        "dark" => true,
-                        "light" => false,
-                        _ => !theme::system_prefers_light(),
-                    };
-                    theme::set_dark(dark);
-                    theme::apply(ui.ctx());
-                    self.settings.save();
+                if Self::menu_row(ui, "外观", theme::theme_name(&self.settings.theme)) {
+                    theme::cycle(ui.ctx(), &mut self.settings);
                     self.render = None;
                     ui.close();
                 }
