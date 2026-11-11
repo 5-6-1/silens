@@ -107,3 +107,15 @@ Ctrl+Shift+Z 一起吞掉，导致重做永不生效。两处都已修，并被�
 状态：**已完成**。断言：`every_configuration_carries_the_view_settings_it_needs`
 （文字类配置必有 size/font/wrap，渲染类必有 zoom，绝无都没有的）；
 端到端：`--cmd typography size 20` → `typography.默认 = 0,20,0` 落盘 → 重启后仍为 20。
+## 8. 正则搜索的覆盖范围 —— 真相源：`find_regex::matches` 的回答
+
+`Search { hits, whole }`：`whole == false` 表示这次只在预算（32 MB）里找过。调用方必须
+把这件事说给读者（`notice`），否则「前 32 MB 里没有」会被读成「全文没有」。
+
+分工是有意的：输入时查前缀（保持按键响应），回车 / `--cmd find` 查全文（`find.deep`）。
+只读大文件走映射扫描，本来就是全文。
+
+状态：**已完成**。断言：`a_limited_search_says_so_and_a_whole_one_reaches_the_end`；
+端到端：40 MB 文件末尾放 `TAILNEEDLE`，`--cmd find TAILNEEDLE` → `matches 1`。
+（受限提示的**显示**路径需要键盘输入，未做端到端验证，只覆盖了返回值。）
+

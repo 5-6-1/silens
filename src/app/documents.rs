@@ -273,7 +273,17 @@ impl App {
                 return Vec::new();
             };
             return match super::find_regex::matches(doc, &self.find.query, self.find.case, budget) {
-                Ok(hits) => hits,
+                Ok(search) => {
+                    // Say it once, in the one notice channel: a prefix search that stays silent
+                    // reads as "no matches past here".
+                    if !search.whole {
+                        self.notice_info(format!(
+                            "正则：已搜索前 {} MB，回车搜索全文",
+                            budget / (1024 * 1024)
+                        ));
+                    }
+                    search.hits
+                }
                 Err(error) => {
                     self.notice_info(format!("正则无效：{error}"));
                     Vec::new()
