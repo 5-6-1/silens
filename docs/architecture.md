@@ -206,6 +206,16 @@ font_file = georgia.ttf                   # "系统字体"族用的那个字体�
 选择记在 `TabState.edit_config` 上：`resolved_config()` 会按后缀重新推导，而"只读"按设计
 `admits()` 恒 false，不做这一步就会在下一帧退回"纯文本"（这个 bug 真的出现过）。
 
+## 后台任务只有一种形状
+
+离开 UI 线程的工作只有两种：**算一个答案**（`Job<T>`：哈希、符号大纲、整篇载入）和**边走边报**
+（`Batch<T>`：折行索引、映射文件搜索）。两者都在 `src/app/job.rs`，共用一个 `Progress`，
+所以"还剩多少"只有一处实现，`JUST_OPEN_TIMING` 下的 `[job] <名字> <毫秒>` 也只有一处出处。
+
+迁移之前这五处各自 `thread::spawn` + `mpsc::channel` + 三态 `try_recv`，差别只在载荷；每个新
+功能都得再抄一遍，并且容易漏掉第三种结局。现在 `Polled` 明确列出 `Done` / `Running` / `Lost`：
+**线程没给答案就消失时不能当作"还在跑"**，否则那个标签会永远停在「载入中」。
+
 ## Markdown 观感基线（先量，再改）
 
 这些数字来自**对照渲染**：同一份 `tests/fixtures/markdown-features.md` 在 Zed 的预览与
