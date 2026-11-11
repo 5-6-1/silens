@@ -61,6 +61,7 @@ impl Op {
             | Command::Status
             | Command::Find(_)
             | Command::Outline
+            | Command::History(_)
             | Command::Unknown(_) => return None,
         })
     }

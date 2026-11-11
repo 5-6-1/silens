@@ -221,47 +221,12 @@ impl App {
         }
         self.conflict_banner(ui, body);
         self.outline_panel(ui, body);
+        self.notice_panel(ui, body);
         if self.pending_load {
             self.pending_load = false;
             self.start_big_load();
         }
-        let (left_text, right_text) = self.status_text();
-        let mut status_ui = egui::Ui::new(
-            ctx.clone(),
-            egui::Id::unique("status"),
-            egui::UiBuilder::new()
-                .max_rect(status.shrink2(egui::vec2(10.0, 0.0)))
-                .layout(egui::Layout::left_to_right(egui::Align::Center)),
-        );
-        status_ui.set_clip_rect(status);
-        let colour = match self.notice_level() {
-            Some(crate::app::notice::Level::Error) => theme::error(),
-            _ => theme::text3(),
-        };
-        if self.active_load().is_some() {
-            self.load_spinner(&mut status_ui);
-            status_ui.ctx().request_repaint_after(std::time::Duration::from_millis(60));
-        }
-        status_ui.label(egui::RichText::new(left_text).size(11.5).color(colour));
-        status_ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let eol_label = if self.active_uses_crlf() { "CRLF" } else { "LF" };
-            if ui
-                .add(egui::Button::new(egui::RichText::new(eol_label).size(10.5)).frame(false))
-                .on_hover_text("点击切换换行符")
-                .clicked()
-            {
-                self.toggle_line_endings();
-            }
-            let config_name = CONFIGURES[self.resolved_config()].name();
-            if ui
-                .add(egui::Button::new(egui::RichText::new(config_name).size(10.5)).frame(false))
-                .on_hover_text("点击切换到下一个适用配置")
-                .clicked()
-            {
-                self.cycle_config();
-            }
-            ui.label(egui::RichText::new(right_text).size(11.5).color(theme::text3()));
-        });
+        self.status_strip(&ctx, status);
 
         self.overlays(&ctx);
         self.resize_zones(ui, &ctx, full);

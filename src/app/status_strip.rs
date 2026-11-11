@@ -1,0 +1,52 @@
+//! The bottom strip: position, the message of the moment, the file's facts and two pills.
+//!
+//! Split from the frame so that a message about a save no longer has to share a slot with the
+//! line and column: the reader who is watching a position keeps it while the note is up.
+
+use crate::{App, CONFIGURES, theme};
+
+impl App {
+    pub(crate) fn status_strip(&mut self, ctx: &egui::Context, status: egui::Rect) {
+        let (left_text, message, right_text) = self.status_text();
+        let mut status_ui = egui::Ui::new(
+            ctx.clone(),
+            egui::Id::unique("status"),
+            egui::UiBuilder::new()
+                .max_rect(status.shrink2(egui::vec2(10.0, 0.0)))
+                .layout(egui::Layout::left_to_right(egui::Align::Center)),
+        );
+        status_ui.set_clip_rect(status);
+        let colour = match self.notice_level() {
+            Some(crate::app::notice::Level::Error) => theme::error(),
+            _ => theme::text3(),
+        };
+        if self.active_load().is_some() {
+            self.load_spinner(&mut status_ui);
+            status_ui.ctx().request_repaint_after(std::time::Duration::from_millis(60));
+        }
+        status_ui.label(egui::RichText::new(left_text).size(11.5).color(theme::text3()));
+        // The message keeps its own slot, so the position beside it stays readable.
+        if let Some(message) = message {
+            status_ui.label(egui::RichText::new(message).size(11.5).color(colour));
+        }
+        status_ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let eol_label = if self.active_uses_crlf() { "CRLF" } else { "LF" };
+            if ui
+                .add(egui::Button::new(egui::RichText::new(eol_label).size(10.5)).frame(false))
+                .on_hover_text("点击切换换行符")
+                .clicked()
+            {
+                self.toggle_line_endings();
+            }
+            let config_name = CONFIGURES[self.resolved_config()].name();
+            if ui
+                .add(egui::Button::new(egui::RichText::new(config_name).size(10.5)).frame(false))
+                .on_hover_text("点击切换到下一个适用配置")
+                .clicked()
+            {
+                self.cycle_config();
+            }
+            ui.label(egui::RichText::new(right_text).size(11.5).color(theme::text3()));
+        });
+    }
+}

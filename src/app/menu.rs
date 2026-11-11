@@ -96,6 +96,11 @@ impl App {
                     self.toggle_outline();
                     ui.close();
                 }
+                // A message that scrolled away is not lost: the log keeps the last fifty.
+                if Self::menu_row(ui, "消息历史", "") {
+                    self.notices.open = !self.notices.open;
+                    ui.close();
+                }
                 let wrap = if self.body_wrap() { "关闭自动换行" } else { "自动换行" };
                 if Self::menu_row(ui, wrap, "") {
                     action = Some(Action::Wrap);

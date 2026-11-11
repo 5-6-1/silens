@@ -56,8 +56,25 @@ impl App {
                 out
             }
             Command::Status => {
-                let (left, right) = self.status_text();
-                format!("{left}\t{right}\n")
+                let (left, message, right) = self.status_text();
+                let message = message.map_or(String::new(), |text| format!("\t{text}"));
+                format!("{left}{message}\t{right}\n")
+            }
+            Command::History(count) => {
+                // Newest first, and the same list the panel draws: one source for both readers.
+                let limit = count.unwrap_or(20);
+                let mut out = String::new();
+                for entry in self.notices.newest_first().take(limit) {
+                    let level = match entry.level {
+                        crate::app::notice::Level::Error => "error",
+                        crate::app::notice::Level::Info => "info",
+                    };
+                    out.push_str(&format!("{level}\t{}\n", entry.text));
+                }
+                if out.is_empty() {
+                    out.push_str("0\t还没有消息\n");
+                }
+                out
             }
             Command::Find(query) => {
                 if self.tabs.is_empty() {

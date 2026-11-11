@@ -2,20 +2,8 @@
 
 use crate::*;
 
+use super::indent::indented;
 use crate::configure::Aspect;
-
-/// One line with a level added or removed; `None` when the line is already at the limit.
-///
-/// Four spaces for a tab, and Shift+Tab removes whichever the line actually uses. A line whose
-/// text would not change is reported as `None` so the caller does not write a no-op edit.
-pub(crate) fn indented(line: &str, direction: i32) -> Option<String> {
-    let changed = if direction > 0 {
-        format!("    {line}")
-    } else {
-        line.strip_prefix("    ").or_else(|| line.strip_prefix('\t'))?.to_owned()
-    };
-    Some(changed)
-}
 
 impl App {
     pub(crate) fn apply(&mut self, action: Action, ctx: &egui::Context) {
@@ -343,18 +331,5 @@ impl App {
         }
         self.render = None;
         self.notice_info(format!("{} = {}", change.key, change.value));
-    }
-}
-#[cfg(test)]
-mod indent_tests {
-    use super::indented;
-
-    #[test]
-    fn a_tab_adds_one_level_and_back_tab_removes_the_one_it_finds() {
-        assert_eq!(indented("fn main() {}", 1).as_deref(), Some("    fn main() {}"));
-        assert_eq!(indented("    fn main() {}", -1).as_deref(), Some("fn main() {}"));
-        assert_eq!(indented("\tfn main() {}", -1).as_deref(), Some("fn main() {}"));
-        // Nothing to remove: no edit at all, rather than a no-op that still marks the tab.
-        assert_eq!(indented("fn main() {}", -1), None);
     }
 }

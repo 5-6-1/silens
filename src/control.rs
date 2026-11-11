@@ -48,6 +48,8 @@ pub(crate) enum Command {
     Outline,
     /// `outline on|off`: show or hide the outline panel.
     OutlinePanel(bool),
+    /// `history [count]`: the last messages, newest first.
+    History(Option<usize>),
     /// `undo` / `redo`: the model's own history.
     Undo,
     Redo,
@@ -122,6 +124,11 @@ impl Command {
                 "off" => Self::OutlinePanel(false),
                 _ => Self::Unknown(line.to_owned()),
             },
+            "history" if rest.is_empty() => Self::History(None),
+            "history" => rest
+                .parse::<usize>()
+                .map(|count| Self::History(Some(count)))
+                .unwrap_or_else(|_| Self::Unknown(line.to_owned())),
             "undo" => Self::Undo,
             "redo" => Self::Redo,
             "typography" => match rest.split_once(' ') {

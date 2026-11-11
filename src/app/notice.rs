@@ -30,6 +30,8 @@ impl App {
     }
 
     fn set_notice(&mut self, level: Level, text: String) {
+        // One write, two readers: the strip shows the last message, the log keeps them all.
+        self.notices.push(level, text.clone());
         self.notice = Some(Notice { level, text });
     }
 

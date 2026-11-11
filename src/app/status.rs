@@ -4,117 +4,20 @@ use crate::configure::Aspect;
 use crate::{App, CONFIGURES, Data, Mode};
 
 impl App {
-    pub(crate) fn status_text(&self) -> (String, String) {
+    /// The three parts of the strip: where you are, what just happened, what the file is.
+    ///
+    /// The message has its own slot instead of taking the first one: a note about a save must not
+    /// make the line and column disappear while it is up.
+    pub(crate) fn status_text(&self) -> (String, Option<String>, String) {
         // A load owns the left slot: it is the one thing that is changing.
         if let Some((fraction, megabytes)) = self.active_load() {
-            return (
-                format!("载入整篇 {megabytes:.0} MB · {:.0}%", fraction * 100.0),
-                String::new(),
-            );
+            let note = format!("载入整篇 {megabytes:.0} MB · {:.0}%", fraction * 100.0);
+            return (self.position_text(), Some(note), String::new());
         }
         if let Some(message) = self.notice_text() {
-            return (message.to_owned(), String::new());
+            return (self.position_text(), Some(message.to_owned()), String::new());
         }
-        let Some(doc) = self.tabs.get(self.active) else {
-            return ("就绪".to_owned(), String::new());
-        };
-        let Some(state) = self.state.get(self.active) else {
-            return (String::new(), String::new());
-        };
-        let (mut line, mut column) = state.caret;
-        if let Some(doc_state) = state.editor.as_ref() {
-            (line, column) = doc_state.line_col(doc_state.caret());
-        }
-        if self.mode == Mode::View
-            && let Some(current) = self.render.as_ref().and_then(|render| render.current_line())
-        {
-            line = current;
-        }
-        let dirty = if state.dirty { "未保存  ·  " } else { "" };
-        // A read-only configuration shows the text but refuses input, so say why: the reader
-        // otherwise presses a key and concludes the viewer is broken.
-        let read_only = if CONFIGURES[self.resolved_config()].read_only() {
-            let megabytes = doc.size() as f64 / 1_048_576.0;
-            format!("只读 · 大文件（{megabytes:.0} MB）  ·  ")
-        } else {
-            String::new()
-        };
-        match doc.data() {
-            Data::Text(text) => {
-                // The model holds the whole file, so there is no "partial" state to report.
-                let partial = if doc.size() >= 1_048_576 {
-                    format!("{:.1} MB  ·  ", doc.size() as f64 / 1_048_576.0)
-                } else {
-                    String::new()
-                };
-                // The model may hold the whole file; the window's count is only the
-                // loaded part, which the reader would read as the file's length.
-                let total_lines = self
-                    .state
-                    .get(self.active)
-                    .and_then(|state| state.editor.as_ref())
-                    .map_or_else(|| text.line_count(), |doc| doc.line_count());
-                // A wrapped view builds its index a slice at a time; saying so is the
-                // difference between "wrap does not work" and "wrap is measuring".
-                let indexing = state
-                    .wrap_cache
-                    .as_ref()
-                    .filter(|map| !map.is_complete())
-                    .map(|map| {
-                        let done = map.measured() * 100 / map.rows().max(1);
-                        format!("  ·  折行索引 {done}%")
-                    })
-                    .unwrap_or_default();
-                // A search over a mapping streams its hits; the count grows and the status line
-                // says how far the scan got, so "0 results" is never the last word.
-                let finding = match self.find.scan.as_ref() {
-                    Some(scan) if !scan.is_done() => {
-                        let (scanned, total) = scan.progress();
-                        let percent = (scanned * 100).checked_div(total).unwrap_or(100);
-                        format!("  ·  搜索 {percent}%")
-                    }
-                    _ => String::new(),
-                };
-                // A mapped file's index is still being built for the first second; saying so
-                // explains why the line count and the scroll bar keep growing.
-                let scanning = self
-                    .state
-                    .get(self.active)
-                    .and_then(|state| state.editor.as_ref())
-                    .and_then(|doc| doc.mapped_progress())
-                    .map(|percent| format!("  ·  索引 {percent}%"))
-                    .unwrap_or_default();
-                let left =
-                    // 1-based, like the row a search reports and like every editor's status line.
-                format!(
-                    "{}:{}  ·  {total_lines} 行{indexing}{scanning}{finding}",
-                    line + 1,
-                    column + 1
-                );
-                // More than one tab is worth showing: it answers "how many".
-                let tabs = if self.tabs.len() > 1 {
-                    format!("标签 {}  ·  ", self.tabs.len())
-                } else {
-                    String::new()
-                };
-                let right = format!(
-                    "{dirty}{read_only}{partial}{tabs}{}  ·  {}  ·  {} B",
-                    // The model decoded the whole file; the window's label is only the slice it
-                    // reads, which for a large file may not have been decoded at all.
-                    self.state
-                        .get(self.active)
-                        .and_then(|state| state.editor.as_ref())
-                        .map_or(text.encoding, |doc| doc.encoding()),
-                    if text.crlf { "CRLF" } else { "LF" },
-                    doc.size(),
-                );
-                (left, right)
-            }
-            Data::Container(container) => {
-                (format!("{} 项", container.members.len()), dirty.to_string())
-            }
-            _ => (String::new(), format!("{dirty}{} B", doc.size())),
-        }
+        (self.position_text(), None, self.facts_text())
     }
 
     pub(crate) fn active_uses_crlf(&self) -> bool {
@@ -346,5 +249,25 @@ mod status_tests {
         assert_eq!(convert_line_endings("a\r\nb\r\n", false), "a\nb\n");
         // Already CRLF: converting to CRLF must not double the carriage returns.
         assert_eq!(convert_line_endings("a\r\nb\r\n", true), "a\r\nb\r\n");
+    }
+
+    #[test]
+    fn a_message_keeps_its_own_slot_beside_the_position() {
+        let mut app = crate::App::new();
+        app.tabs.push(crate::Document::untitled());
+        app.state.push(crate::TabState {
+            editor: Some(crate::app::doc::Doc::new("alpha\nbeta\n".to_owned())),
+            ..crate::TabState::default()
+        });
+        app.active = 0;
+        let (position, message, facts) = app.status_text();
+        assert!(position.starts_with("1:1"), "position first: {position}");
+        assert!(message.is_none(), "no message until one is set");
+        assert!(facts.contains("B"), "facts still describe the file: {facts}");
+        // A save's note must not evict the line and column it is next to.
+        app.notice_info("已保存");
+        let (position, message, _) = app.status_text();
+        assert_eq!(position, "1:1  ·  3 行");
+        assert_eq!(message.as_deref(), Some("已保存"));
     }
 }

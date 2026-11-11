@@ -157,10 +157,14 @@ pub(crate) struct App {
     pub(crate) timed_first_frame: bool,
     /// The one message channel: what the status bar shows and what `--cmd` answers.
     pub(crate) notice: Option<crate::app::notice::Notice>,
+    /// The same messages kept, so one that scrolled away can be read again.
+    pub(crate) notices: app::notice_log::NoticeLog,
     pub(crate) show_shortcuts: bool,
     pub(crate) show_about: bool,
     pub(crate) cache: configure::Cache,
     pub(crate) settings: settings::Settings,
+    /// Where each file was left last time, so a reopened file lands there.
+    pub(crate) places: app::places::Places,
     pub(crate) find: FindState,
     pub(crate) goto_open: bool,
     pub(crate) goto_line: String,
@@ -230,10 +234,12 @@ impl App {
             rename_focused: false,
             pending: None,
             notice: None,
+            notices: app::notice_log::NoticeLog::default(),
             timed_first_frame: false,
             show_shortcuts: false,
             show_about: false,
             cache: configure::Cache::default(),
+            places: crate::app::places::Places::load(),
             settings,
             find: FindState::with_probe_query(),
             goto_open: false,

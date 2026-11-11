@@ -7,6 +7,8 @@ impl App {
         if index >= self.tabs.len() {
             return;
         }
+        // Read the place before the tab goes: after the removal there is nothing left to ask.
+        self.remember_place(index);
         self.tabs.remove(index);
         self.state.remove(index);
         self.active = self.active.min(self.tabs.len().saturating_sub(1));
@@ -88,6 +90,7 @@ impl App {
     /// A new tab with no file behind it yet; saving asks where to put it.
     /// Mirror the live view preferences into the settings file.
     pub(crate) fn persist(&mut self) {
+        self.remember_places();
         self.settings.sidebar_open = self.sidebar_open;
         self.settings.sidebar_width = self.sidebar_width;
         self.settings.session = self.session_lines();

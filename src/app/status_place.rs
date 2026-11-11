@@ -1,0 +1,118 @@
+//! Where the reader is, and what the file is: the two halves of the status strip.
+//!
+//! They live apart from the messages on purpose. A passing note used to replace the whole left
+//! slot, so the line and column vanished while it was up — the reader watching a position lost it
+//! to a message that was not about the position.
+
+use crate::{App, CONFIGURES, Data, Mode};
+
+impl App {
+    /// `line:column · N 行`, plus how far the background indexes and searches have got.
+    pub(crate) fn position_text(&self) -> String {
+        let Some(doc) = self.tabs.get(self.active) else {
+            return "就绪".to_owned();
+        };
+        let Some(state) = self.state.get(self.active) else {
+            return String::new();
+        };
+        let (mut line, mut column) = state.caret;
+        if let Some(doc_state) = state.editor.as_ref() {
+            (line, column) = doc_state.line_col(doc_state.caret());
+        }
+        if self.mode == Mode::View
+            && let Some(current) = self.render.as_ref().and_then(|render| render.current_line())
+        {
+            line = current;
+        }
+        let Data::Text(text) = doc.data() else {
+            return match doc.data() {
+                Data::Container(container) => format!("{} 项", container.members.len()),
+                _ => String::new(),
+            };
+        };
+        // The model may hold the whole file; the window's count is only the loaded part, which
+        // the reader would read as the file's length.
+        let total_lines = self
+            .state
+            .get(self.active)
+            .and_then(|state| state.editor.as_ref())
+            .map_or_else(|| text.line_count(), |doc| doc.line_count());
+        // A wrapped view builds its index a slice at a time; saying so is the difference
+        // between "wrap does not work" and "wrap is measuring".
+        let indexing = state
+            .wrap_cache
+            .as_ref()
+            .filter(|map| !map.is_complete())
+            .map(|map| {
+                let done = map.measured() * 100 / map.rows().max(1);
+                format!("  ·  折行索引 {done}%")
+            })
+            .unwrap_or_default();
+        // A search over a mapping streams its hits; the count grows and the status line says how
+        // far the scan got, so "0 results" is never the last word.
+        let finding = match self.find.scan.as_ref() {
+            Some(scan) if !scan.is_done() => {
+                let (scanned, total) = scan.progress();
+                let percent = (scanned * 100).checked_div(total).unwrap_or(100);
+                format!("  ·  搜索 {percent}%")
+            }
+            _ => String::new(),
+        };
+        // A mapped file's index is still being built for the first second; saying so explains
+        // why the line count and the scroll bar keep growing.
+        let scanning = self
+            .state
+            .get(self.active)
+            .and_then(|state| state.editor.as_ref())
+            .and_then(|doc| doc.mapped_progress())
+            .map(|percent| format!("  ·  索引 {percent}%"))
+            .unwrap_or_default();
+        // 1-based, like the row a search reports and like every editor's status line.
+        format!("{}:{}  ·  {total_lines} 行{indexing}{scanning}{finding}", line + 1, column + 1)
+    }
+
+    /// The facts about the file: size, encoding, line endings, and the two flags.
+    pub(crate) fn facts_text(&self) -> String {
+        let Some(doc) = self.tabs.get(self.active) else {
+            return String::new();
+        };
+        let Some(state) = self.state.get(self.active) else {
+            return String::new();
+        };
+        let dirty = if state.dirty { "未保存  ·  " } else { "" };
+        // A read-only configuration shows the text but refuses input, so say why: the reader
+        // otherwise presses a key and concludes the viewer is broken.
+        let read_only = if CONFIGURES[self.resolved_config()].read_only() {
+            let megabytes = doc.size() as f64 / 1_048_576.0;
+            format!("只读 · 大文件（{megabytes:.0} MB）  ·  ")
+        } else {
+            String::new()
+        };
+        let Data::Text(text) = doc.data() else {
+            return match doc.data() {
+                Data::Container(_) => dirty.to_owned(),
+                _ => format!("{dirty}{} B", doc.size()),
+            };
+        };
+        // A big file is worth naming: the reader needs to know the number is proportionate.
+        let partial = if doc.size() >= 1_048_576 {
+            format!("{:.1} MB  ·  ", doc.size() as f64 / 1_048_576.0)
+        } else {
+            String::new()
+        };
+        // More than one tab is worth showing: it answers "how many".
+        let tabs = if self.tabs.len() > 1 {
+            format!("标签 {}  ·  ", self.tabs.len())
+        } else {
+            String::new()
+        };
+        format!(
+            "{dirty}{read_only}{partial}{tabs}{}  ·  {}  ·  {} B",
+            // The model decoded the whole file; the window's label is only the slice it reads,
+            // which for a large file may not have been decoded at all.
+            state.editor.as_ref().map_or(text.encoding, |doc| doc.encoding()),
+            if text.crlf { "CRLF" } else { "LF" },
+            doc.size(),
+        )
+    }
+}

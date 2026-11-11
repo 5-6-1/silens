@@ -63,6 +63,12 @@ pub(crate) const TOOLS: &[Tool] = &[
         line: |_| "outline".to_owned(),
     },
     Tool {
+        name: "history",
+        description: "最近的消息，新的在前（level<TAB>text）",
+        args: &[("count", "integer")],
+        line: |args| format!("history {}", args[0]),
+    },
+    Tool {
         name: "select",
         description: "选中一段字节范围",
         args: &[("start", "integer"), ("end", "integer")],
