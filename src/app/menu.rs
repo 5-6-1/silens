@@ -101,6 +101,18 @@ impl App {
                     action = Some(Action::Wrap);
                     ui.close();
                 }
+                // On by default; turning it off cancels a read already in flight, because the
+                // reader has just said they do not want the whole file.
+                let auto = if self.settings.auto_load_large { "开" } else { "关" };
+                if Self::menu_row(ui, "大文件自动载入", auto) {
+                    self.settings.auto_load_large = !self.settings.auto_load_large;
+                    if !self.settings.auto_load_large {
+                        self.loads.clear();
+                        self.pending_load = false;
+                    }
+                    self.settings.save();
+                    ui.close();
+                }
                 // One row cycles the theme; the right column already names the current one.
                 let (label, value) = match self.settings.theme.as_str() {
                     "dark" => ("暗色", "system"),

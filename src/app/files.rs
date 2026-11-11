@@ -99,7 +99,9 @@ impl App {
                         // A big file opens read-only so the window appears at once; the read runs
                         // *after* the first paint (`pending_load`), because a thread chewing
                         // through 150 MB during that paint made opening feel slower than before.
-                        if self.tabs[self.active].size() >= crate::READ_ONLY_BYTES {
+                        if self.tabs[self.active].size() >= crate::READ_ONLY_BYTES
+                            && self.settings.auto_load_large
+                        {
                             self.pending_load = true;
                         }
                         self.ensure_side();

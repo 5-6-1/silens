@@ -15,6 +15,8 @@ pub struct Settings {
     pub wrap: bool,
     /// Last opened address, reopened when the app starts without arguments.
     pub last_path: Option<PathBuf>,
+    /// Read a big file whole in the background after the first paint (on unless turned off).
+    pub auto_load_large: bool,
     /// Sidebar visibility and width (persisted so the layout is stable).
     pub sidebar_open: bool,
     pub sidebar_width: f32,
@@ -39,6 +41,7 @@ impl Default for Settings {
             font_size: 13.0,
             font_file: None,
             wrap: false,
+            auto_load_large: true,
             last_path: None,
             sidebar_open: true,
             sidebar_width: 240.0,
@@ -88,6 +91,7 @@ impl Settings {
                     }
                 }
                 "wrap" => settings.wrap = value == "true",
+                "auto_load_large" => settings.auto_load_large = value != "false",
                 "theme" => settings.theme = value.to_owned(),
                 "font_file" => settings.font_file = Some(value.to_owned()),
                 "session" => settings.session.push(value.to_owned()),
@@ -126,6 +130,7 @@ impl Settings {
         let mut text = String::from("# just-open settings\n");
         text.push_str(&format!("font_size = {}\n", self.font_size));
         text.push_str(&format!("wrap = {}\n", self.wrap));
+        text.push_str(&format!("auto_load_large = {}\n", self.auto_load_large));
         text.push_str(&format!("theme = {}\n", self.theme));
         if let Some(face) = &self.font_file {
             text.push_str(&format!("font_file = {face}\n"));
@@ -202,5 +207,16 @@ mod tests {
         assert_eq!(loaded.typography.len(), 2);
         assert_eq!(loaded.typography["纯文本"], "1,16,1");
         assert_eq!(loaded.typography["Markdown"], "2,14,0");
+    }
+}
+#[cfg(test)]
+mod auto_load_tests {
+    use super::Settings;
+
+    #[test]
+    fn the_whole_file_load_is_on_unless_the_file_says_otherwise() {
+        assert!(Settings::default().auto_load_large, "the reader asked for it on by default");
+        assert!(Settings::parse("theme = system").auto_load_large);
+        assert!(!Settings::parse("auto_load_large = false").auto_load_large);
     }
 }
