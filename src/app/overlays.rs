@@ -107,7 +107,7 @@ impl App {
                     Some(render) if self.mode == Mode::View => render.goto_line(line),
                     _ => false,
                 };
-                self.hint = Some(if handled {
+                self.notice_info(if handled {
                     format!("跳到第 {line} 行（由渲染配置处理）")
                 } else if self.mode == Mode::View {
                     format!("第 {line} 行：当前渲染配置不支持按行定位")
@@ -234,7 +234,7 @@ impl App {
                     self.reload_tab(index, &path, mtime);
                 }
                 self.conflicts.remove(&index);
-                self.hint = Some("已重新载入磁盘上的版本".to_owned());
+                self.notice_info("已重新载入磁盘上的版本".to_owned());
             }
         });
     }

@@ -7,8 +7,8 @@ impl App {
     /// Left and right halves of the status bar: position on the left, file facts
     /// pinned to the right edge.
     pub(crate) fn status_text(&self) -> (String, String) {
-        if let Some(message) = &self.hint {
-            return (message.clone(), String::new());
+        if let Some(message) = self.notice_text() {
+            return (message.to_owned(), String::new());
         }
         let Some(doc) = self.tabs.get(self.active) else {
             return ("就绪".to_owned(), String::new());
@@ -137,7 +137,7 @@ impl App {
         } else {
             return;
         }
-        self.hint = Some(if to_crlf {
+        self.notice_info(if to_crlf {
             "换行符：CRLF（保存后生效）".to_owned()
         } else {
             "换行符：LF（保存后生效）".to_owned()
@@ -218,7 +218,7 @@ impl App {
             state.edit_pending = true;
         }
         if let Some(hint) = hint {
-            self.hint = Some(hint);
+            self.notice_info(hint);
         }
         effective
     }
@@ -253,7 +253,7 @@ impl App {
         // whole file, up to the guard. Doing that here — once, at the switch — is what keeps
         // "open instantly, edit deliberately" true.
         self.reload_for_config(next);
-        self.hint = Some(format!("配置：{}", CONFIGURES[next].name()));
+        self.notice_info(format!("配置：{}", CONFIGURES[next].name()));
     }
 }
 

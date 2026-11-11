@@ -129,7 +129,7 @@ impl App {
             if let Some(state) = self.state.get_mut(index) {
                 state.dirty = true;
             }
-            self.hint = Some(format!("已替换 1 处 · 剩余 {left}"));
+            self.notice_info(format!("已替换 1 处 · 剩余 {left}"));
         }
     }
 
@@ -153,7 +153,7 @@ impl App {
             if let Some(state) = self.state.get_mut(index) {
                 state.dirty = true;
             }
-            self.hint = Some(format!("已替换 {count} 处"));
+            self.notice_info(format!("已替换 {count} 处"));
             return;
         }
         let Some(doc) = self.tabs.get_mut(index) else {
@@ -180,7 +180,7 @@ impl App {
         if let Some(state) = self.state.get_mut(self.active) {
             state.dirty = true;
         }
-        self.hint = Some(format!("已全部替换 {count} 处"));
+        self.notice_info(format!("已全部替换 {count} 处"));
     }
 
     pub(crate) fn jump_to_line(&mut self, line: usize) {
@@ -188,7 +188,7 @@ impl App {
         // loaded window instead is why "go to line 1 000 000" did nothing on a big file.
         if let Some((byte, lines)) = self.line_byte(line) {
             if line > lines {
-                self.hint = Some(format!("文件只有 {lines} 行"));
+                self.notice_info(format!("文件只有 {lines} 行"));
             }
             self.reveal_byte(byte);
             return;

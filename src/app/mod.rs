@@ -26,6 +26,7 @@ pub(crate) mod mapped;
 pub(crate) mod menu;
 pub(crate) mod menu_badge;
 mod menu_syntax;
+pub(crate) mod notice;
 pub(crate) mod outline;
 mod outline_panel;
 mod overlays;

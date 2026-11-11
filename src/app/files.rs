@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use crate::{
     App, CONFIGURES, Data, Document, Kind, MAX_EDIT_BYTES, Mode, Sidebar, Source, TabState,
-    WINDOW_BYTES, describe, text_hash,
+    WINDOW_BYTES, text_hash,
 };
 
 impl App {
@@ -14,7 +14,7 @@ impl App {
         if path.exists() {
             self.open(path.to_path_buf());
         } else {
-            self.hint = Some(format!("链接指向的文件不存在：{}", path.display()));
+            self.notice_info(format!("链接指向的文件不存在：{}", path.display()));
         }
     }
 
@@ -24,8 +24,10 @@ impl App {
         if let Ok(head) = std::fs::read(&path)
             && super::encoding::decode(&head).binary
         {
-            self.hint =
-                Some(format!("{} 看起来是二进制文件（不是文本），不打开。", path.display()));
+            self.notice_info(format!(
+                "{} 看起来是二进制文件（不是文本），不打开。",
+                path.display()
+            ));
             return;
         }
         // A file already open switches to its tab: a second view of the same file is two caret
@@ -46,7 +48,7 @@ impl App {
             self.sidebar_open = true;
             self.settings.last_path = Some(path);
             self.persist();
-            self.status = "已打开文件夹".to_owned();
+            self.notice_info("已打开文件夹");
             return;
         }
 
@@ -77,7 +79,6 @@ impl App {
                     Ok(()) => {
                         let huge = doc.size() > MAX_EDIT_BYTES as u64;
                         crate::timing("file loaded");
-                        self.status = describe(&doc);
                         self.tabs.push(doc);
                         self.state.push(TabState::default());
                         self.active = self.tabs.len() - 1;
@@ -139,10 +140,10 @@ impl App {
                         // `persist` also records the session, so the tab comes back.
                         self.persist();
                     }
-                    Err(error) => self.status = format!("{}: {error}", path.display()),
+                    Err(error) => self.notice_error(format!("{}: {error}", path.display())),
                 }
             }
-            Err(error) => self.status = format!("{}: {error}", path.display()),
+            Err(error) => self.notice_error(format!("{}: {error}", path.display())),
         }
     }
 
@@ -223,9 +224,9 @@ impl App {
                     state.edit_config = None;
                 }
                 self.render = None;
-                self.hint = Some(format!("已重命名为 {name}"));
+                self.notice_info(format!("已重命名为 {name}"));
             }
-            Err(error) => self.status = format!("重命名失败：{error}"),
+            Err(error) => self.notice_error(format!("重命名失败：{error}")),
         }
     }
 
@@ -246,7 +247,7 @@ impl App {
             );
         }
         if self.conflicts.remove(&self.active) {
-            self.hint = Some("文件在磁盘上被修改过；再按一次保存将覆盖外部改动".to_owned());
+            self.notice_info("文件在磁盘上被修改过；再按一次保存将覆盖外部改动".to_owned());
             return;
         }
         let Some((path, text)) = self.active_text() else {
@@ -267,7 +268,7 @@ impl App {
         }
         match std::fs::write(&path, written.as_bytes()) {
             Ok(()) => {
-                self.hint = Some(format!("已保存 {}", path.display()));
+                self.notice_info(format!("已保存 {}", path.display()));
                 if let Some(state) = self.state.get_mut(self.active) {
                     state.dirty = false;
                     state.saved =
@@ -278,8 +279,8 @@ impl App {
             Err(error) => {
                 // A hint, not just `status`: a failed save that only touches the status line is
                 // invisible next to the position, and the `--cmd` answer said "ok saved".
-                self.hint = Some(format!("保存失败：{error}"));
-                self.status = format!("保存失败：{error}");
+                self.notice_info(format!("保存失败：{error}"));
+                self.notice_error(format!("保存失败：{error}"));
             }
         }
     }
@@ -316,9 +317,9 @@ impl App {
                 } else if let Some(state) = self.state.get_mut(self.active) {
                     state.dirty = false;
                 }
-                self.hint = Some(format!("已保存 {}", target.display()));
+                self.notice_info(format!("已保存 {}", target.display()));
             }
-            Err(error) => self.status = format!("另存失败：{error}"),
+            Err(error) => self.notice_error(format!("另存失败：{error}")),
         }
     }
 

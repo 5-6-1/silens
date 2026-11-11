@@ -184,6 +184,7 @@ token!(
     close_hover,
     line_band,
     guide,
+    error,
 );
 
 pub const CAPTION_H: f32 = 40.0;

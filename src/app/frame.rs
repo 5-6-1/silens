@@ -10,8 +10,7 @@ impl eframe::App for App {
             self.frame_body(ui);
         }));
         if result.is_err() {
-            self.hint =
-                Some("内部错误：这一帧被跳过（详情见 %TEMP%\\just-open-panic.log）".to_owned());
+            self.notice_error("内部错误：这一帧被跳过（详情见 %TEMP%\\just-open-panic.log）");
         }
         // One line per start, right after the first frame has drawn.
         if !self.timed_first_frame {
@@ -71,19 +70,19 @@ impl App {
         // (Clearing on any key event would erase it immediately, because the
         // key *release* arrives in the next frame.)
         if ctx.input(|input| input.pointer.any_pressed()) {
-            self.hint = None;
+            self.notice = None;
         }
         // It also expires: a message from a command (or from a configuration switch) has no
         // click to dismiss it, and a stuck hint hides the caret position for the rest of the
         // session — which is exactly what made a configuration switch look like it did nothing.
-        if self.hint != self.hint_seen {
-            self.hint_seen = self.hint.clone();
-            self.hint_since = std::time::Instant::now();
-        } else if self.hint.is_some()
-            && self.hint_since.elapsed() > std::time::Duration::from_secs(6)
+        if self.notice_text() != self.notice_seen.as_deref() {
+            self.notice_seen = self.notice_text().map(str::to_owned);
+            self.notice_since = std::time::Instant::now();
+        } else if self.notice.is_some()
+            && self.notice_since.elapsed() > std::time::Duration::from_secs(6)
         {
-            self.hint = None;
-            self.hint_seen = None;
+            self.notice = None;
+            self.notice_seen = None;
         }
         let trace = std::env::var_os("JUST_OPEN_TIMING").is_some();
         let phase = std::time::Instant::now();
@@ -235,7 +234,12 @@ impl App {
                 .layout(egui::Layout::left_to_right(egui::Align::Center)),
         );
         status_ui.set_clip_rect(status);
-        status_ui.label(egui::RichText::new(left_text).size(11.5).color(theme::text3()));
+        // A failure reads red, a note stays grey; the level is also what `--cmd` reports.
+        let colour = match self.notice_level() {
+            Some(crate::app::notice::Level::Error) => theme::error(),
+            _ => theme::text3(),
+        };
+        status_ui.label(egui::RichText::new(left_text).size(11.5).color(colour));
         status_ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             // Two pills the reader can click: the line ending and the
             // configuration of the side that is showing.

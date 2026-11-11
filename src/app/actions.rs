@@ -26,7 +26,7 @@ impl App {
                     let name = doc.name().to_owned();
                     self.renaming = Some((self.active, name));
                     self.rename_focused = false;
-                    self.hint = Some("输入新文件名，回车确认（Esc 取消）".to_owned());
+                    self.notice_info("输入新文件名，回车确认（Esc 取消）".to_owned());
                 }
             }
             Action::OpenFile => {
@@ -43,7 +43,7 @@ impl App {
             Action::Save if self.editable() => self.save(),
             Action::SaveAs if self.editable() => self.save_as(),
             Action::Save | Action::SaveAs => {
-                self.hint = Some("只读视图：先切到可编辑的配置".to_owned())
+                self.notice_info("只读视图：先切到可编辑的配置".to_owned())
             }
             Action::CloseTab => self.request_close(self.active),
             Action::Quit => {
@@ -320,7 +320,7 @@ impl App {
         let index = self.resolved_config();
         let values = self.config_values.get(index).cloned().unwrap_or_default();
         let Some(change) = CONFIGURES[index].act(action, &values) else {
-            self.hint = Some("当前配置没有可调的缩放".to_owned());
+            self.notice_info("当前配置没有可调的缩放".to_owned());
             return;
         };
         if let Some(entry) = self.config_values.get_mut(index) {
@@ -331,7 +331,7 @@ impl App {
             self.settings.save();
         }
         self.render = None;
-        self.hint = Some(format!("{} = {}", change.key, change.value));
+        self.notice_info(format!("{} = {}", change.key, change.value));
     }
 }
 #[cfg(test)]

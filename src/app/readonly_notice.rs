@@ -32,24 +32,24 @@ impl App {
             return;
         }
         if self.notice_shown.insert(self.active) {
-            self.notice = Some((self.active, std::time::Instant::now()));
+            self.chip = Some((self.active, std::time::Instant::now()));
         }
     }
 
     /// Draw the notice in the menu bar, right before the configuration badge.
     pub(crate) fn readonly_notice(&mut self, ui: &mut egui::Ui) {
         self.notice_first_read_only();
-        let Some((tab, since)) = self.notice else {
+        let Some((tab, since)) = self.chip else {
             return;
         };
         if tab != self.active {
-            self.notice = None;
+            self.chip = None;
             return;
         }
         let linger = linger();
         let elapsed = since.elapsed();
         if elapsed >= linger {
-            self.notice = None;
+            self.chip = None;
             return;
         }
         ui.ctx().request_repaint_after(std::time::Duration::from_millis(80));
@@ -79,7 +79,7 @@ impl App {
             input.events.iter().any(|event| matches!(event, egui::Event::Key { pressed: true, .. }))
         });
         if clicked || keyed {
-            self.notice = None;
+            self.chip = None;
         }
     }
 }

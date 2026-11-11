@@ -2,7 +2,7 @@ use configure::{CONFIGURES, Mode, PLAIN_CONFIG, Render};
 mod app;
 use app::QuickOpen;
 use app::sidebar::Sidebar;
-use app::text_util::{describe, text_hash, type_colour};
+use app::text_util::{text_hash, type_colour};
 mod configure;
 mod control;
 pub(crate) mod highlight;
@@ -144,9 +144,8 @@ pub(crate) struct App {
     pub(crate) mappings: configure::Mappings,
     pub(crate) render: Option<Box<dyn Render>>,
     pub(crate) focus_editor: bool,
-    pub(crate) status: String,
-    pub(crate) hint_since: std::time::Instant,
-    pub(crate) hint_seen: Option<String>,
+    pub(crate) notice_since: std::time::Instant,
+    pub(crate) notice_seen: Option<String>,
     pub(crate) font_size: f32,
     pub(crate) show_config: bool,
     pub(crate) control: Option<control::Server>,
@@ -166,7 +165,8 @@ pub(crate) struct App {
     pub(crate) next_gen: u64,
     pub(crate) last_watch: Option<std::time::Instant>,
     pub(crate) conflicts: std::collections::BTreeSet<usize>,
-    pub(crate) notice: Option<(usize, std::time::Instant)>,
+    /// The read-only banner's chip: which tab and since when (not a message).
+    pub(crate) chip: Option<(usize, std::time::Instant)>,
     pub(crate) notice_shown: std::collections::BTreeSet<usize>,
     pub(crate) outline_open: bool,
     /// Tab being renamed in place: (index, buffer).
@@ -178,7 +178,8 @@ pub(crate) struct App {
     /// Transient message shown instead of the status text for a few seconds.
     /// Whether the first-frame timing line has been printed.
     pub(crate) timed_first_frame: bool,
-    pub(crate) hint: Option<String>,
+    /// The one message channel: what the status bar shows and what `--cmd` answers.
+    pub(crate) notice: Option<crate::app::notice::Notice>,
     pub(crate) show_shortcuts: bool,
     pub(crate) show_about: bool,
     pub(crate) cache: configure::Cache,
@@ -226,9 +227,8 @@ impl App {
             config_values,
             render: None,
             focus_editor: true,
-            status: String::new(),
-            hint_since: std::time::Instant::now(),
-            hint_seen: None,
+            notice_since: std::time::Instant::now(),
+            notice_seen: None,
             font_size: settings.font_size,
             show_typography,
             show_config,
@@ -247,13 +247,13 @@ impl App {
             next_gen: 1,
             last_watch: None,
             conflicts: std::collections::BTreeSet::new(),
-            notice: None,
+            chip: None,
             notice_shown: std::collections::BTreeSet::new(),
             outline_open: false,
             renaming: None,
             rename_focused: false,
             pending: None,
-            hint: None,
+            notice: None,
             timed_first_frame: false,
             show_shortcuts: false,
             show_about: false,

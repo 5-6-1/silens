@@ -64,7 +64,7 @@ impl App {
             ..TabState::default()
         };
         self.render = None;
-        self.hint = Some(format!(
+        self.notice_info(format!(
             "窗口移至 {} 字节附近（大文件按窗口编辑，跳行/查找会自动移动窗口）",
             start
         ));

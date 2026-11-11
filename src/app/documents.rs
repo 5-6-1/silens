@@ -82,7 +82,7 @@ impl App {
         }
         self.render = None;
         self.focus_editor = true;
-        self.status = "未命名".to_owned();
+        self.notice_info("未命名");
     }
 
     /// A new tab with no file behind it yet; saving asks where to put it.
@@ -161,9 +161,9 @@ impl App {
         }
 
         if blocked > 0 {
-            self.hint = Some(format!("{blocked} 个标签在磁盘上被修改；保存会覆盖外部改动"));
+            self.notice_info(format!("{blocked} 个标签在磁盘上被修改；保存会覆盖外部改动"));
         } else if reloaded > 0 {
-            self.hint = Some(format!("已重新载入 {reloaded} 个被外部修改的文件"));
+            self.notice_info(format!("已重新载入 {reloaded} 个被外部修改的文件"));
         }
     }
 
@@ -277,7 +277,7 @@ impl App {
             return match super::find_regex::matches(doc, &self.find.query, self.find.case, budget) {
                 Ok(hits) => hits,
                 Err(error) => {
-                    self.hint = Some(format!("正则无效：{error}"));
+                    self.notice_info(format!("正则无效：{error}"));
                     Vec::new()
                 }
             };

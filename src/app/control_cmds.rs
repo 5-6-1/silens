@@ -227,12 +227,12 @@ impl App {
             Command::Save => {
                 // The save path can refuse once (an external change it has not been told about
                 // yet); report its hint rather than a canned success.
-                self.hint = None;
+                self.notice = None;
                 self.save();
-                match self.hint.take() {
-                    Some(message) => format!("ok save: {message}\n"),
-                    None => "ok saved\n".to_owned(),
-                }
+                // A failed save is a caller's failure too: reporting `ok` while the file was
+                // untouched is how this stayed invisible for so long.
+                let answer = super::notice::answer_for(self.notice.as_ref());
+                if answer == "ok\n" { "ok saved\n".to_owned() } else { answer }
             }
             Command::Close => {
                 if self.tabs.is_empty() {

@@ -59,12 +59,19 @@
 状态：**已完成**。端到端证据：`.txt` 手动切 Markdown → 新 `.txt` 沿用 Markdown；
 40 MB `.txt`（记忆为 Markdown）→ 只读；退出重启 → 小文件 Markdown、大文件只读。
 
-## 5. 提示 —— 真相源：待定（第 5 步）
+## 5. 提示 —— 真相源：`Notice { level, text }`（`src/app/notice.rs`）
 
-目标：一个带级别的通知通道，状态栏与 `--cmd` 回复读同一处。
-当前 `hint`（24 个写点）与 `status`（8 个写点）并行。
+只有一个字段 `App.notice`。状态栏从它取文字，`--cmd` 从它的级别决定答复：
+`Level::Error` → `error: …` 且退出码 1，`Level::Info` → `ok …`。规则只有一份：
+`notice::answer_for`。
 
-状态：**待做**。
+已删除：`App.status`（只剩一个写点 `describe(&doc)`、零个读点，直接删掉）、
+`describe()`、以及 23 处 `self.hint = Some(...)` 的分叉写法（统一为
+`notice_info` / `notice_error`）。状态栏里错误用 `theme::error()` 渲染。
+
+状态：**已完成**。断言：`a_failed_save_is_a_failure_on_the_command_line_too`；
+端到端：只读文件上保存 → `error: 保存失败：拒绝访问。 (os error 5)`，退出码 1，
+状态栏显示同一句；去掉只读属性后 → `ok 已保存 …`，退出码 0。
 
 ## 6. 解码 —— 真相源：待定（第 6 步）
 

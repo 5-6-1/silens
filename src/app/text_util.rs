@@ -1,8 +1,6 @@
 //! Small pure helpers: char/byte conversion, bracket matching, caret maths, and
 //! the file-type colours.
 
-use crate::{Data, Document};
-
 /// How many digits the gutter must hold, from the file size alone. Both the editor
 /// and the rope viewer use this, so the text starts at the same x in both modes.
 ///
@@ -76,14 +74,6 @@ pub(crate) fn text_hash(text: &str) -> u64 {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     text.hash(&mut hasher);
     hasher.finish()
-}
-
-pub(crate) fn describe(doc: &Document) -> String {
-    match doc.data() {
-        Data::Text(text) => format!("{} 行 · {} B", text.line_count(), doc.size()),
-        Data::Container(container) => format!("{} 项", container.members.len()),
-        _ => format!("{} B", doc.size()),
-    }
 }
 
 /// The colour a file's extension adds to its tab.
