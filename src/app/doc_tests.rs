@@ -1,8 +1,5 @@
-//! Tests for the editing model.
-//!
-//! `Doc` speaks **byte** offsets (it delegates to Zed's rope); columns are characters. Every
-//! test that walks text therefore uses `next_char`/`prev_char` or explicit byte offsets, which
-//! is precisely the discipline that keeps a caret from splitting a Chinese character.
+//! Tests for the editing model. `Doc` speaks byte offsets; columns are characters, which is
+//! what keeps a caret from splitting a Chinese character.
 
 use super::*;
 
@@ -22,7 +19,6 @@ fn typing_inserts_at_the_caret() {
 #[test]
 fn typing_inserts_chinese_without_breaking_the_caret() {
     let mut doc = doc("第行");
-    // One character in: three bytes in, because that is where the second character starts.
     doc.move_caret(doc.next_char(0), false);
     doc.insert("中文");
     assert_eq!(&*doc.text(), "第中文行");
@@ -299,8 +295,7 @@ fn carriage_returns_are_normalised_on_the_way_in() {
 
 #[test]
 fn a_save_cycle_restores_the_files_own_line_endings() {
-    // This mirrors the save path: the model holds LF, and a CRLF file is written back as
-    // CRLF so an untouched file is byte-identical.
+    // The model holds LF; a CRLF file is written back as CRLF, byte-identical.
     let original = "a\r\nb\r\n";
     let doc = doc(original);
     let written = doc.text().into_owned().replace('\n', "\r\n");
@@ -308,7 +303,7 @@ fn a_save_cycle_restores_the_files_own_line_endings() {
 }
 
 #[test]
-fn find_sees_an_edit_immediately() {
+fn find_sees_an_edit() {
     let mut doc = doc("alpha");
     assert!(doc.find("beta", true).is_empty());
     doc.insert(" beta");
@@ -337,14 +332,19 @@ fn a_crlf_file_puts_the_column_where_the_row_text_says_it_is() {
     }
 }
 #[test]
-fn the_model_undo_reverts_typing_and_the_length_with_it() {
+fn the_model_undo_reverts_typing() {
     let mut doc = doc("abc");
     doc.move_caret(3, false);
     doc.insert("X");
     assert_eq!(doc.len(), 4, "the insert landed");
-    let undone = doc.undo();
-    println!("undo said {undone}, text {:?}, len {}", doc.text(), doc.len());
-    assert!(undone, "the model must have a transaction to undo");
+    assert!(doc.undo(), "the model must have a transaction to undo");
     assert_eq!(doc.len(), 3, "the insert is gone");
     assert_eq!(doc.text(), "abc");
+}
+
+#[test]
+fn the_model_hash_matches_a_string_hash_of_the_same_text() {
+    let text = "alpha\n中文 beta\n".repeat(500);
+    let doc = doc(&text);
+    assert_eq!(doc.hash(), crate::text_hash(&text));
 }

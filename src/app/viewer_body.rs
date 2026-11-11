@@ -84,6 +84,15 @@ impl crate::App {
             }
             state.editor = Some(created);
         }
+        // Put the reader back where they were: switching 只读 <-> 默认 rebuilds the document, and
+        // landing on line 1 of a 150 MB file is the opposite of seamless.
+        if let Some((row, column)) = state.keep_caret.take()
+            && let Some(doc) = state.editor.as_mut()
+        {
+            let caret = doc.index_of(row, column).min(doc.len());
+            doc.move_caret(caret, false);
+            state.reveal = Some(caret);
+        }
         let doc_state = state.editor.as_mut().expect("the model was just built");
         // The wrap index of a mapping is measured on its own thread: a 500 MB file needs four
         // million rows measured, and stepping 256 rows per frame took seconds of frames.
@@ -148,7 +157,12 @@ impl crate::App {
         if outcome.changed || doc_state.take_changed() {
             // One judgement, shared with `App::recompute_dirty`; it is inline here because the
             // model is already borrowed.
-            state.dirty = saved.differs_from(doc_state, text.crlf);
+            // A different length is proof; the same length is settled by the worker.
+            if doc_state.len() != saved.len {
+                state.dirty = true;
+            } else if state.hash_job.is_none() {
+                state.dirty = saved.differs_from(doc_state, text.crlf);
+            }
             // Anything derived from the text is stale now. The wrap index is *patched*
             // rather than dropped: re-measuring the caret's row costs a millisecond, while
             // rebuilding costs seconds on a big file — and that used to run on every key.

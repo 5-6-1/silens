@@ -110,6 +110,10 @@ struct TabState {
     /// Part of the editor id: a new file never inherits the last undo history.
     generation: u64,
     pub(crate) saved: Snapshot,
+    /// A hash of the model running on a worker, to settle "未保存" after an undo.
+    pub(crate) hash_job: Option<std::sync::mpsc::Receiver<u64>>,
+    pub(crate) keep_caret: Option<(usize, usize)>,
+    pub(crate) upgrade_to: Option<usize>,
     /// Modification time when the buffer was loaded.
     mtime: Option<std::time::SystemTime>,
     disk_len: u64,
@@ -120,9 +124,7 @@ struct TabState {
     /// Whether the caret was placed at the start of this document version.
     caret_placed: bool,
     /// Set on the first click or edit: editing cues appear only after that.
-    /// The render-side choice; `None` = automatic by suffix.
     view_config: Option<usize>,
-    /// The configuration chosen on the edit side, if any.
     edit_config: Option<usize>,
     mode: Mode,
     pub(crate) editor: Option<crate::app::doc::Doc>,

@@ -38,7 +38,7 @@ impl Snapshot {
         if doc.len() != self.len {
             return true;
         }
-        !self.matches(doc.len(), crate::text_hash(&doc.text()))
+        !self.matches(doc.len(), doc.hash())
     }
 }
 #[cfg(test)]

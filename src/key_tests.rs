@@ -37,6 +37,16 @@ fn press(ctx: &egui::Context, key: egui::Key, command: bool, shift: bool) {
     });
 }
 
+/// Let the hash worker settle the modified mark, as a frame would.
+fn settle(app: &mut crate::App) {
+    for _ in 0..200 {
+        if !app.poll_hash_jobs() {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+}
+
 #[test]
 fn ctrl_z_undoes_the_document_and_clears_the_mark() {
     let mut app = app_with_one_edited_tab();
@@ -44,6 +54,7 @@ fn ctrl_z_undoes_the_document_and_clears_the_mark() {
     let ctx = egui::Context::default();
     press(&ctx, egui::Key::Z, true, false);
     app.handle_keys(&ctx);
+    settle(&mut app);
     let text = app.state[0].editor.as_ref().expect("model").text();
     assert_eq!(text, "alpha\nbeta\n", "the document itself went back");
     assert!(!app.state[0].dirty, "and the mark followed it");
@@ -55,6 +66,7 @@ fn ctrl_shift_z_puts_the_edit_back() {
     let ctx = egui::Context::default();
     press(&ctx, egui::Key::Z, true, false);
     app.handle_keys(&ctx);
+    settle(&mut app);
     assert!(!app.state[0].dirty);
     let ctx = egui::Context::default();
     press(&ctx, egui::Key::Z, true, true);

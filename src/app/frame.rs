@@ -4,21 +4,18 @@ use crate::*;
 
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        // A frame that panics must not end the session: report it and keep the
-        // window alive so nothing typed is lost.
+        // A panicking frame must not end the session: report it and keep the window.
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             self.frame_body(ui);
         }));
         if result.is_err() {
             self.notice_error("内部错误：这一帧被跳过（详情见 %TEMP%\\just-open-panic.log）");
         }
-        // One line per start, right after the first frame has drawn.
         if !self.timed_first_frame {
             self.timed_first_frame = true;
             crate::timing("first frame");
         }
-        // A link the renderer drew is a request: a document next to this one opens here, a web
-        // link goes to the browser.
+        // A link the renderer drew is a request: a file next door opens here, a URL goes out.
         for target in crate::app::links::drain(ui.ctx()) {
             match target {
                 crate::app::links::Target::Web(url) => crate::app::links::open_web(&url),
@@ -30,18 +27,21 @@ impl eframe::App for App {
 }
 
 impl App {
-    /// The frame body, separated so `ui` can catch a panic from it.
     pub(crate) fn frame_body(&mut self, ui: &mut egui::Ui) {
-        // The only place the appearance is decided; drawing reads the snapshot.
         theme::begin_frame();
-        // Anything a shell asked for is applied before this frame is drawn, so a command's
-        // answer describes what the window shows right after it.
+        // A shell's command is applied before this frame is drawn, so its answer describes it.
         self.drain_control();
         // eframe only paints when something asks it to, and an idle window asks nothing — so a
         // command that arrives while the window is quiet would wait for the next mouse move.
         if let Some(server) = self.control.as_ref() {
             server.readvertise();
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(120));
+        }
+        // A big file painted once read-only now loads its own configuration.
+        self.upgrade_large_tab();
+        // A worker settles a same-length change; repaint until it answers.
+        if self.poll_hash_jobs() {
+            ui.ctx().request_repaint_after(std::time::Duration::from_millis(60));
         }
         // Draw the frame anyway: eframe processes the command at the end of it, and returning
         // here left the window open with the request pending.
@@ -268,7 +268,6 @@ impl App {
 
     /// Eight invisible drag zones on the window border. A frameless window has
     /// no system resize border, so these forward to `BeginResize`.
-    /// Eight invisible drag zones on the window border.
     ///
     /// A frameless window has no system resize border, and asking the platform to
     /// enter its resize loop (`BeginResize`) is not honoured here, so the zones

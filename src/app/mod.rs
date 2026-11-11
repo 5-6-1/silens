@@ -4,7 +4,9 @@
 pub(crate) mod actions;
 pub(crate) mod bench;
 pub(crate) mod control_cmds;
+pub(crate) mod dirty;
 pub(crate) mod doc;
+pub(crate) mod doc_hash;
 pub(crate) mod doc_mapped;
 pub(crate) mod documents;
 pub(crate) mod edit_budget;
@@ -34,6 +36,7 @@ pub(crate) mod probe;
 pub(crate) mod quick;
 mod readonly_notice;
 pub(crate) mod render;
+pub(crate) mod save;
 pub(crate) mod session;
 pub(crate) mod sidebar;
 pub(crate) mod sidebar_tree;

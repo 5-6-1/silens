@@ -212,6 +212,11 @@ impl App {
             // dropping it made the viewer rebuild from the 64 KB window — a 150 MB tab showed
             // 553 lines after a configuration switch.
             let mapped = state.editor.as_ref().is_some_and(|doc| doc.mapped_arc().is_some());
+            // Switching 只读 <-> 默认 must not move the reader: the caret is carried over and
+            // restored when the rebuilt model appears (see `viewer_body`).
+            // The *visible* position, not the byte: the rope holds LF and a mapping holds CRLF,
+            // so a byte offset lands ~11k lines off on a 40 MB CRLF file.
+            state.keep_caret = state.editor.as_ref().map(|doc| doc.line_col(doc.caret()));
             if !(mapped && read_only) {
                 state.editor = None;
             }
@@ -221,6 +226,29 @@ impl App {
             self.notice_info(hint);
         }
         effective
+    }
+
+    /// Switch a big read-only tab to the configuration it would have opened with.
+    ///
+    /// The load happens one frame later, so the window is already on screen when the reader is
+    /// waiting; the notice names the cost rather than hiding it.
+    pub(crate) fn upgrade_large_tab(&mut self) {
+        let index = self.active;
+        let Some(target) = self.state.get_mut(index).and_then(|state| state.upgrade_to.take())
+        else {
+            return;
+        };
+        let Some(size) = self.tabs.get(index).map(|doc| doc.size()) else {
+            return;
+        };
+        let plan = super::edit_budget::plan(size, false);
+        self.switch_config(target);
+        self.notice_info(format!(
+            "已按{}载入整篇（{:.0} MB）· 需要保持只读请选只读",
+            CONFIGURES[target].name(),
+            size as f64 / 1_048_576.0
+        ));
+        let _ = plan;
     }
 
     /// Step to the next configuration this side can use, remembering the choice.

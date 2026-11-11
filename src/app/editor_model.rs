@@ -9,13 +9,12 @@
 
 use std::path::Path;
 
-use text::{Buffer, BufferId, Point, ReplicaId};
+use text::{Buffer, BufferId, BufferSnapshot, Point, ReplicaId};
 
 /// One editable document.
 pub(crate) struct Editor {
     encoding: &'static str,
     buffer: Buffer,
-    /// Caret, as a byte offset.
     caret: usize,
     /// The other end of the selection; `None` when nothing is selected.
     anchor: Option<usize>,
@@ -33,7 +32,6 @@ impl Editor {
         Self::from_text(String::new())
     }
 
-    /// A document held whole in memory.
     pub(crate) fn from_text(text: String) -> Self {
         let text = crate::encoding::normalise_endings(text);
         let buffer = Buffer::new(ReplicaId::LOCAL, BufferId::new(1).expect("buffer id"), text);
@@ -59,17 +57,22 @@ impl Editor {
     }
 
     /// The whole text; a copy, so for saving, not painting.
+    /// A cheap clone of the buffer: an Arc bump, safe to hand to a worker.
+    pub(crate) fn snapshot(&self) -> BufferSnapshot {
+        self.buffer.snapshot().clone()
+    }
+
     pub(crate) fn text(&self) -> String {
         self.buffer.snapshot().text()
     }
 
-    /// A byte range's text: a search steps by window rather than copying 500 MB at once.
     pub(crate) fn text_in(&self, from: usize, to: usize) -> String {
         let snapshot = self.buffer.snapshot();
         let to = to.min(snapshot.len());
         snapshot.text_for_range(from.min(to)..to).collect()
     }
 
+    /// A 64-bit hash walked chunk by chunk, with no copy.
     /// Bytes in the document.
     pub(crate) fn encoding(&self) -> &'static str {
         self.encoding
@@ -79,7 +82,6 @@ impl Editor {
         self.buffer.snapshot().len()
     }
 
-    /// Rows in the document (at least one).
     pub(crate) fn line_count(&self) -> usize {
         // `row_count` is the number of rows, not the index of the last one.
         (self.buffer.snapshot().row_count() as usize).max(1)
@@ -189,7 +191,6 @@ impl Editor {
         moved
     }
 
-    /// Where a composition is being built.
     pub(crate) fn composition(&self) -> Option<(usize, usize)> {
         self.composition
     }
@@ -242,7 +243,6 @@ impl Editor {
         std::mem::take(&mut self.changed)
     }
 
-    /// Characters in a range, for the painter.
     pub(crate) fn slice(&self, from: usize, to: usize) -> String {
         let len = self.len();
         let from = from.min(len);

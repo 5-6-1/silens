@@ -70,10 +70,26 @@ pub(crate) fn bracket_pair(text: &str, caret: usize) -> Option<(usize, usize)> {
 /// Stable hash of a buffer, used to tell an edited buffer from one restored to
 /// its original state (undo back to the file as loaded).
 pub(crate) fn text_hash(text: &str) -> u64 {
-    use std::hash::{Hash, Hasher};
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    text.hash(&mut hasher);
-    hasher.finish()
+    hash_chunks(std::iter::once(text))
+}
+
+/// A 64-bit FNV-1a over the bytes of `chunks`, without ever building the whole string.
+///
+/// `Doc::text()` allocates the document and `DefaultHasher` is SipHash, so checking a 150 MB
+/// buffer cost about half a second — which is what an undo felt like. Hashing the rope's chunks
+/// with FNV walks the same bytes without the copy, and the answer is only ever compared with
+/// another answer from this function.
+pub(crate) fn hash_chunks<'a>(chunks: impl Iterator<Item = &'a str>) -> u64 {
+    const OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
+    const PRIME: u64 = 0x0000_0100_0000_01b3;
+    let mut hash = OFFSET;
+    for chunk in chunks {
+        for byte in chunk.as_bytes() {
+            hash ^= u64::from(*byte);
+            hash = hash.wrapping_mul(PRIME);
+        }
+    }
+    hash
 }
 
 /// The colour a file's extension adds to its tab.

@@ -10,24 +10,18 @@ use super::mapped::Mapped;
 
 /// Where a document's text comes from: a rope to edit, a mapping to read.
 pub(crate) enum Body {
-    /// Editable, with undo; boxed because the editor dwarfs a mapping.
     Rope(Box<Editor>),
-    /// Read-only, paged in by the operating system; shared with background workers.
     Mapped(std::sync::Arc<Mapped>),
 }
 
-/// A document with a caret, a selection, and an undo history.
 pub(crate) struct Doc {
-    /// How the file was decoded, for the status bar: "UTF-8", "GBK", …
     encoding: &'static str,
     body: Body,
-    /// Caret and anchor for a mapped body; the rope keeps its own, with undo.
     caret: usize,
     anchor: Option<usize>,
 }
 
 impl Doc {
-    /// A document held whole in memory.
     pub(crate) fn new(text: String) -> Self {
         Self {
             body: Body::Rope(Box::new(Editor::from_text(text))),
@@ -37,7 +31,6 @@ impl Doc {
         }
     }
 
-    /// A document read from disk.
     pub(crate) fn load(path: &Path) -> std::io::Result<Self> {
         let editor = Editor::open(path)?;
         Ok(Self {
@@ -48,10 +41,6 @@ impl Doc {
         })
     }
 
-    /// A document that is a mapping of `mapped`: read-only and never loaded whole.
-    ///
-    /// Shared, because the tab keeps its own handle: dropping the model on a configuration
-    /// switch used to lose the file and rebuild it from the 64 KB window.
     pub(crate) fn from_mapped(mapped: std::sync::Arc<Mapped>) -> Self {
         // The mapping is the file, so the label comes from its first bytes; the body stays a
         // mapping even when those bytes are not UTF-8 (the viewer decodes per row).
@@ -59,7 +48,6 @@ impl Doc {
         Self { body: Body::Mapped(mapped), encoding: head.label, caret: 0, anchor: None }
     }
 
-    /// The mapping, for a worker that measures without the model.
     pub(crate) fn mapped_arc(&self) -> Option<std::sync::Arc<Mapped>> {
         match &self.body {
             Body::Rope(_) => None,
@@ -82,6 +70,24 @@ impl Doc {
             Body::Mapped(mapped) => {
                 Cow::Owned(String::from_utf8_lossy(&mapped.slice(0, mapped.len())).into_owned())
             }
+        }
+    }
+
+    pub(crate) fn spawn_hash(&self) -> std::sync::mpsc::Receiver<u64> {
+        match &self.body {
+            Body::Rope(editor) => editor.spawn_hash(),
+            Body::Mapped(_) => {
+                let (tx, rx) = std::sync::mpsc::channel();
+                let _ = tx.send(self.hash());
+                rx
+            }
+        }
+    }
+
+    pub(crate) fn hash(&self) -> u64 {
+        match &self.body {
+            Body::Rope(editor) => editor.hash(),
+            Body::Mapped(_) => crate::text_hash(&self.text()),
         }
     }
 

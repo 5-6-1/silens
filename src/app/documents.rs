@@ -96,28 +96,6 @@ impl App {
         self.settings.save();
     }
 
-    pub(crate) fn recompute_dirty(&mut self, index: usize) {
-        let Some(state) = self.state.get_mut(index) else {
-            return;
-        };
-        // With a model, the model decides; without one the window is the document.
-        let dirty = match state.editor.as_ref() {
-            Some(doc) => {
-                let crlf = self.tabs.get(index).is_some_and(|doc| match doc.data() {
-                    Data::Text(text) => text.crlf,
-                    _ => false,
-                });
-                state.saved.differs_from(doc, crlf)
-            }
-            None => match self.tabs.get(index).map(|doc| doc.data()) {
-                Some(Data::Text(text)) => text.text.len() != state.saved.len,
-                _ => false,
-            },
-        };
-        state.dirty = dirty;
-        state.edit_pending = true;
-    }
-
     pub(crate) fn watch_external_changes(&mut self) {
         let now = std::time::Instant::now();
         if let Some(last) = self.last_watch

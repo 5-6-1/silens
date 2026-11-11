@@ -96,6 +96,22 @@ impl App {
                         self.mode = if has_editor { Mode::Edit } else { Mode::View };
                         // The one runtime switch records the decision `resolve_config` made.
                         self.switch_config(config_index);
+                        // A big file opens read-only so the window appears at once. Its own
+                        // configuration (what it would have opened as without the size) is
+                        // applied on the next frame, so the wait for the load is not in front of
+                        // the first paint. A reader who wants read-only keeps it by picking 只读.
+                        let big = self.tabs[self.active].size() >= crate::READ_ONLY_BYTES;
+                        let own = crate::app::startup::resolve_config(
+                            self.active_suffix().as_deref(),
+                            0,
+                            &self.settings.config_for,
+                        );
+                        if big
+                            && CONFIGURES[own].aspect() == Aspect::Edit
+                            && let Some(state) = self.state.get_mut(self.active)
+                        {
+                            state.upgrade_to = Some(own);
+                        }
                         self.ensure_side();
                         self.force_mode();
                         self.last_active = Some(self.active);
@@ -227,99 +243,6 @@ impl App {
                 self.notice_info(format!("已重命名为 {name}"));
             }
             Err(error) => self.notice_error(format!("重命名失败：{error}")),
-        }
-    }
-
-    pub(crate) fn save(&mut self) {
-        if self.state.get(self.active).is_some_and(|state| state.untitled) {
-            self.save_as();
-            return;
-        }
-        // The model holds the whole file, so its text *is* the file. Splicing the loaded
-        // window here would write 64 KB and drop every edit outside it.
-        // Warn once: a file changed under a dirty tab is a choice, and overwriting it on the
-        // first Ctrl+S takes that choice away. The second save proceeds.
-        if std::env::var_os("JUST_OPEN_SAVE_TRACE").is_some() {
-            eprintln!(
-                "[save] conflict={} active={}",
-                self.conflicts.contains(&self.active),
-                self.active
-            );
-        }
-        if self.conflicts.remove(&self.active) {
-            self.notice_info("文件在磁盘上被修改过；再按一次保存将覆盖外部改动".to_owned());
-            return;
-        }
-        let Some((path, text)) = self.active_text() else {
-            return;
-        };
-        // The file's own line endings are restored on the way out; the snapshot holds the model.
-        let line_ending_expanded = matches!(
-            self.tabs.get(self.active).map(|doc| doc.data()),
-            Some(Data::Text(window)) if window.crlf
-        );
-        let baseline = text_hash(&text);
-        let length = text.len();
-        let written = super::status::convert_line_endings(&text, line_ending_expanded);
-        // Windows refuses to write a file this process has mapped (os error 1224). A tab keeps
-        // its mapping so a configuration switch can hand it back; for the write it has to go.
-        if let Some(state) = self.state.get_mut(self.active) {
-            state.mapped = None;
-        }
-        match std::fs::write(&path, written.as_bytes()) {
-            Ok(()) => {
-                self.notice_info(format!("已保存 {}", path.display()));
-                if let Some(state) = self.state.get_mut(self.active) {
-                    state.dirty = false;
-                    state.saved =
-                        crate::Snapshot { hash: baseline, len: length, crlf: line_ending_expanded };
-                }
-                self.conflicts.remove(&self.active);
-            }
-            Err(error) => {
-                // A hint, not just `status`: a failed save that only touches the status line is
-                // invisible next to the position, and the `--cmd` answer said "ok saved".
-                self.notice_info(format!("保存失败：{error}"));
-                self.notice_error(format!("保存失败：{error}"));
-            }
-        }
-    }
-
-    pub(crate) fn save_as(&mut self) {
-        let Some((path, text)) = self.active_text() else {
-            return;
-        };
-        let name = if self.state.get(self.active).is_some_and(|state| state.untitled) {
-            // Untitled tabs default to the bare name; the extension is the user's choice.
-            "未命名".to_owned()
-        } else {
-            path.file_name().map_or_else(
-                || "untitled.txt".to_owned(),
-                |name| name.to_string_lossy().into_owned(),
-            )
-        };
-        let Some(target) = rfd::FileDialog::new().set_file_name(name).save_file() else {
-            return;
-        };
-        match std::fs::write(&target, text.as_bytes()) {
-            Ok(()) => {
-                // An untitled tab adopts the chosen file from now on.
-                if self.state.get(self.active).is_some_and(|state| state.untitled) {
-                    if let Ok(mut doc) = Document::open(&target)
-                        && doc.load_text_window(0, first_window_bytes()).is_ok()
-                    {
-                        self.tabs[self.active] = doc;
-                        if let Some(state) = self.state.get_mut(self.active) {
-                            state.untitled = false;
-                            state.dirty = false;
-                        }
-                    }
-                } else if let Some(state) = self.state.get_mut(self.active) {
-                    state.dirty = false;
-                }
-                self.notice_info(format!("已保存 {}", target.display()));
-            }
-            Err(error) => self.notice_error(format!("另存失败：{error}")),
         }
     }
 
