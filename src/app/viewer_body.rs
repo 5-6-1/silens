@@ -66,16 +66,25 @@ impl crate::App {
         }
         // Read before the model borrows `state`: the modified mark compares against these.
         let saved = state.saved;
-        let doc_state = state.editor.get_or_insert_with(|| {
-            if big
+        if state.editor.is_none() {
+            let created = if big
                 && !read_only
                 && let Some(path) = path.as_deref()
                 && let Ok(loaded) = Doc::load(path)
             {
-                return loaded;
+                loaded
+            } else {
+                Doc::new(text.text.clone())
+            };
+            // The snapshot is taken from the *model*, once, while the tab is clean. Taking it
+            // from the window made a CRLF file look modified for ever: the window keeps its
+            // `\r` and the rope folds it away, so the two lengths never agreed.
+            if !state.dirty {
+                state.saved = Snapshot::of(&created.text());
             }
-            Doc::new(text.text.clone())
-        });
+            state.editor = Some(created);
+        }
+        let doc_state = state.editor.as_mut().expect("the model was just built");
         // The wrap index of a mapping is measured on its own thread: a 500 MB file needs four
         // million rows measured, and stepping 256 rows per frame took seconds of frames.
         if wrap_on

@@ -21,12 +21,17 @@
 
 状态：**已完成**。断言：`an_undo_reports_a_change_so_the_mark_can_be_re_derived`。
 
-## 3. 已修改 —— 真相源：待定（第 2 步）
+## 3. 已修改 —— 真相源：`Snapshot`（长度 + 哈希）+ `Snapshot::differs_from`
 
-目标：唯一 `recompute_dirty()` 比较模型与保存快照；`dirty` 只有一个写入口。
-当前有 `dirty`、`baseline`、`baseline_len`、`baseline_from_model`、`recheck_dirty` 五个字段描述同一件事。
+`dirty` 只有一处判定：`Snapshot::differs_from(doc)`。视图每帧的变更块与
+`App::recompute_dirty` 都调它；保存、加载、撤销后各调用一次。
 
-状态：**待做**。
+快照在**模型创建的那一刻**从模型取，不从窗口取 —— 窗口的 CRLF 与 rope 的 LF 长度不一致，
+曾经让每个 CRLF 文件永远显示「未保存」。旧的四个字段（`baseline`、`baseline_len`、
+`baseline_from_model`、`recheck_dirty`）已删除。
+
+状态：**已完成**。断言：`a_snapshot_recognises_its_own_text_and_nothing_else`；
+端到端：`--cmd insert` → `未保存` → `--cmd undo` → 干净。
 
 ## 4. 文件用哪个配置 —— 真相源：待定（第 4 步）
 

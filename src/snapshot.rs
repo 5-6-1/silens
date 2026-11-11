@@ -35,3 +35,16 @@ impl Snapshot {
         !self.matches(doc.len(), crate::text_hash(&doc.text()))
     }
 }
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_snapshot_recognises_its_own_text_and_nothing_else() {
+        let saved = Snapshot::of("abc");
+        assert!(saved.matches(3, crate::text_hash("abc")));
+        assert!(!saved.matches(3, crate::text_hash("abd")), "same length, other text");
+        assert!(!saved.matches(2, crate::text_hash("ab")), "other length");
+        assert!(!saved.matches(3, crate::text_hash("abc\n")), "a trailing newline counts");
+    }
+}
