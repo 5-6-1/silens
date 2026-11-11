@@ -4,7 +4,6 @@ use crate::*;
 
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        // A panicking frame must not end the session: report it and keep the window.
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             self.frame_body(ui);
         }));
@@ -29,7 +28,6 @@ impl eframe::App for App {
 impl App {
     pub(crate) fn frame_body(&mut self, ui: &mut egui::Ui) {
         theme::begin_frame();
-        // A shell's command is applied before this frame is drawn, so its answer describes it.
         self.drain_control();
         // eframe only paints when something asks it to, and an idle window asks nothing — so a
         // command that arrives while the window is quiet would wait for the next mouse move.
@@ -224,6 +222,10 @@ impl App {
         }
         self.conflict_banner(ui, body);
         self.outline_panel(ui, body);
+        if self.pending_load {
+            self.pending_load = false;
+            self.start_big_load();
+        }
         let (left_text, right_text) = self.status_text();
         let mut status_ui = egui::Ui::new(
             ctx.clone(),
@@ -233,7 +235,6 @@ impl App {
                 .layout(egui::Layout::left_to_right(egui::Align::Center)),
         );
         status_ui.set_clip_rect(status);
-        // A failure reads red, a note grey; the level is what `--cmd` reports too.
         let colour = match self.notice_level() {
             Some(crate::app::notice::Level::Error) => theme::error(),
             _ => theme::text3(),
@@ -267,7 +268,6 @@ impl App {
         self.resize_zones(ui, &ctx, full);
     }
 
-    /// Eight invisible drag zones on the window border. A frameless window has
     /// no system resize border, so these forward to `BeginResize`.
     ///
     /// A frameless window has no system resize border, and asking the platform to

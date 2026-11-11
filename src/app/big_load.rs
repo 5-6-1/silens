@@ -15,8 +15,8 @@ pub(crate) struct BigLoad {
     total: u64,
     /// Bytes read so far, written by the worker.
     read: std::sync::Arc<std::sync::atomic::AtomicU64>,
-    /// The decoded text, or the error.
-    done: std::sync::mpsc::Receiver<Result<String, String>>,
+    /// The finished document and its snapshot, or the error.
+    done: std::sync::mpsc::Receiver<Result<(crate::app::doc::Doc, crate::Snapshot), String>>,
 }
 
 /// How much one read asks for: large enough to be fast, small enough to report progress.
@@ -25,14 +25,19 @@ const CHUNK: usize = 4 * 1024 * 1024;
 impl BigLoad {
     /// Start reading `path` for `tab`; the worker decodes with `encoding`.
     pub(crate) fn start(
-        tab: usize, path: std::path::PathBuf, target: usize, encoding: &'static str,
+        tab: usize, path: std::path::PathBuf, target: usize, encoding: &'static str, crlf: bool,
     ) -> Self {
         let total = std::fs::metadata(&path).map(|meta| meta.len()).unwrap_or(0);
         let read = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
         let progress = read.clone();
         let (tx, done) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
-            let result = read_and_decode(&path, encoding, &progress);
+            let result = read_and_decode(&path, encoding, &progress).map(|text| {
+                // Building the rope and hashing it belong here: on the UI thread a 150 MB file made
+                // the window stop for about half a second at the end of the load.
+                let saved = crate::Snapshot::of(&text, crlf);
+                (crate::app::doc::Doc::new(text), saved)
+            });
             let _ = tx.send(result);
         });
         Self { tab, target, total, read, done }
@@ -52,7 +57,7 @@ impl BigLoad {
     }
 
     /// The text, once it is all here.
-    pub(crate) fn poll(&self) -> Option<Result<String, String>> {
+    pub(crate) fn poll(&self) -> Option<Result<(crate::app::doc::Doc, crate::Snapshot), String>> {
         self.done.try_recv().ok()
     }
 }

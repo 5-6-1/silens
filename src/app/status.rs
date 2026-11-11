@@ -21,7 +21,6 @@ impl App {
         let Some(state) = self.state.get(self.active) else {
             return (String::new(), String::new());
         };
-        // The model is the truth: the cached pair was never written and read `0:0` always.
         let (mut line, mut column) = state.caret;
         if let Some(doc_state) = state.editor.as_ref() {
             (line, column) = doc_state.line_col(doc_state.caret());
@@ -126,8 +125,6 @@ impl App {
     }
 
     /// Switch the file's line endings; the next save writes the new style.
-    ///
-    /// The style belongs to the file, not the text: the rope holds LF and the save path expands it.
     pub(crate) fn toggle_line_endings(&mut self) {
         let to_crlf = !self.active_uses_crlf();
         let index = self.active;
@@ -146,16 +143,17 @@ impl App {
         });
         self.recompute_dirty(index);
     }
-    /// Switch the active tab to `index` and remember the configuration that actually applies.
-    ///
-    /// Three ways in (the picker, the read-only banner, the `--cmd config` channel) and one
-    /// implementation: a second copy is how a switch ends up refused in one place and honoured in
-    /// another.
+    /// Switch the active tab to `index`: the one implementation behind picker, banner and CLI.
     pub(crate) fn switch_config(&mut self, index: usize) -> usize {
         let index = self.reload_for_config(index);
         // The side is a property of the configuration chosen, so the switch sets it: a render
         // configuration puts the tab on the view side, and storing it in the *edit* slot (what
         // the old caller did) made the next resolution reject it and fall back to 默认.
+        // 只读 means the reader does not want the whole file: stop the read instead of finishing.
+        if CONFIGURES[index].read_only() {
+            self.loads.retain(|load| load.tab != self.active);
+            self.pending_load = false;
+        }
         self.mode = match CONFIGURES[index].aspect() {
             Aspect::Render => Mode::View,
             Aspect::Edit => Mode::Edit,
@@ -184,8 +182,6 @@ impl App {
         let mut hint = None;
         let effective = index;
         if editing && !read_only {
-            // Only the cost is reported: the model reads the whole file by itself next frame
-            // (`Doc::load`), so there is nothing to pre-load here.
             if let Some(doc) = self.tabs.get(self.active) {
                 let size = doc.size();
                 let whole = matches!(doc.data(), Data::Text(text) if text.eof);
@@ -221,7 +217,6 @@ impl App {
         effective
     }
 
-    /// Begin reading the active tab whole, in the background (see `big_load`).
     pub(crate) fn start_big_load(&mut self) {
         let tab = self.active;
         let Some(path) = self.tabs.get(tab).and_then(|doc| match doc.source() {
@@ -238,22 +233,31 @@ impl App {
         if CONFIGURES[own].aspect() != Aspect::Edit || CONFIGURES[own].read_only() {
             return;
         }
-        // Reuse the mapping's label: the editable text must be the bytes the reader saw.
         let encoding = self
             .state
             .get(tab)
             .and_then(|state| state.editor.as_ref())
             .map_or("UTF-8", |doc| doc.encoding());
         self.loads.retain(|load| load.tab != tab);
-        self.loads.push(super::big_load::BigLoad::start(tab, path, own, encoding));
+        let crlf = self.tabs.get(tab).is_some_and(|doc| match doc.data() {
+            Data::Text(text) => text.crlf,
+            _ => false,
+        });
+        self.loads.push(super::big_load::BigLoad::start(tab, path, own, encoding, crlf));
     }
 
-    /// Collect finished loads; true while any is still running.
     pub(crate) fn poll_big_loads(&mut self) -> bool {
         let mut pending = Vec::new();
         for load in std::mem::take(&mut self.loads) {
             match load.poll() {
-                Some(Ok(text)) => self.finish_big_load(load.tab, load.target, text),
+                Some(Ok((doc, saved))) => {
+                    let started = std::time::Instant::now();
+                    self.finish_big_load(load.tab, load.target, doc, saved);
+                    crate::timing(&format!(
+                        "install big load: {} ms",
+                        started.elapsed().as_millis()
+                    ));
+                }
                 Some(Err(error)) => self.notice_error(format!("载入整篇失败：{error}")),
                 None => pending.push(load),
             }
@@ -262,7 +266,9 @@ impl App {
         !self.loads.is_empty()
     }
 
-    fn finish_big_load(&mut self, tab: usize, target: usize, text: String) {
+    fn finish_big_load(
+        &mut self, tab: usize, target: usize, doc: super::doc::Doc, saved: crate::Snapshot,
+    ) {
         if tab >= self.tabs.len() || Some(tab) != Some(self.active) {
             return;
         }
@@ -271,8 +277,6 @@ impl App {
             .get(tab)
             .and_then(|state| state.editor.as_ref())
             .map(|doc| doc.line_col(doc.caret()));
-        let saved = crate::Snapshot::of(&text, false);
-        let doc = super::doc::Doc::new(text);
         if let Some(state) = self.state.get_mut(tab) {
             state.editor = Some(doc);
             state.saved = saved;

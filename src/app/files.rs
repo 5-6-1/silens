@@ -96,11 +96,11 @@ impl App {
                         self.mode = if has_editor { Mode::Edit } else { Mode::View };
                         // The one runtime switch records the decision `resolve_config` made.
                         self.switch_config(config_index);
-                        // A big file opens read-only so the window appears at once, then reads
-                        // itself whole in the background and switches when the text is here.
-                        // The progress is drawn above the status bar; picking 只读 cancels it.
+                        // A big file opens read-only so the window appears at once; the read runs
+                        // *after* the first paint (`pending_load`), because a thread chewing
+                        // through 150 MB during that paint made opening feel slower than before.
                         if self.tabs[self.active].size() >= crate::READ_ONLY_BYTES {
-                            self.start_big_load();
+                            self.pending_load = true;
                         }
                         self.ensure_side();
                         self.force_mode();

@@ -166,6 +166,7 @@ pub(crate) struct App {
     pub(crate) last_watch: Option<std::time::Instant>,
     pub(crate) conflicts: std::collections::BTreeSet<usize>,
     pub(crate) loads: Vec<crate::app::big_load::BigLoad>,
+    pub(crate) pending_load: bool,
     /// The read-only banner's chip: which tab and since when (not a message).
     pub(crate) chip: Option<(usize, std::time::Instant)>,
     pub(crate) notice_shown: std::collections::BTreeSet<usize>,
@@ -187,7 +188,6 @@ pub(crate) struct App {
     pub(crate) goto_open: bool,
     pub(crate) goto_line: String,
     pub(crate) goto_focus: bool,
-    /// True when the active renderer does the searching itself (WebView).
     pub(crate) browser_find: bool,
 }
 
@@ -246,6 +246,7 @@ impl App {
             conflicts: std::collections::BTreeSet::new(),
             chip: None,
             loads: Vec::new(),
+            pending_load: false,
             notice_shown: std::collections::BTreeSet::new(),
             outline_open: false,
             renaming: None,
