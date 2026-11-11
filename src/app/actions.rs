@@ -126,12 +126,17 @@ impl App {
         // widget would restore its initial state, dragging the caret to the first
         // character. Swallow the keystroke instead of forwarding it.
         let clean = self.state.get(self.active).is_some_and(|state| !state.dirty);
-        if clean && command && pressed(egui::Key::Z) {
+        // `!shift`: Ctrl+Shift+Z is redo; swallowing it left a clean document unable to redo.
+        if clean && command && !shift && pressed(egui::Key::Z) {
             ctx.input_mut(|input| {
                 input.events.retain(|event| {
                     !matches!(event, egui::Event::Key { key: egui::Key::Z, pressed: true, .. })
                 });
             });
+        }
+        // Plain Ctrl+Z is the model's undo; unbound, it reached the widget, which undid a copy.
+        if command && !shift && pressed(egui::Key::Z) {
+            self.apply(Action::Undo, ctx);
         }
         // Redo is Ctrl+Shift+Z for anyone coming from an editor that uses it; the
         // editor widget only understands Ctrl+Y by itself.

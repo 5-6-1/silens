@@ -26,7 +26,13 @@
 唯一入口 `App::undo_in_model`（GUI 快捷键、菜单、`--cmd undo/redo` 三处都走它）。
 不再向控件合成 Ctrl+Z：那撤销的是控件自己的文本副本。
 
-状态：**已完成**。断言：`an_undo_reports_a_change_so_the_mark_can_be_re_derived`。
+状态：**已完成**。断言：`an_undo_reports_a_change_so_the_mark_can_be_re_derived`、
+`ctrl_z_undoes_the_document_and_clears_the_mark`、`ctrl_shift_z_puts_the_edit_back`
+（后两条由 `src/key_tests.rs` 用**合成键盘事件**驱动真实 `handle_keys`）。
+
+补记（第七轮发现）：**纯 Ctrl+Z 根本没有绑定**，按键直接落到文本控件上，控件撤销的是它
+自己那份副本 —— 这才是「撤销完仍显示未保存」在 GUI 里的真正原因；同时 `clean` 分支会把
+Ctrl+Shift+Z 一起吞掉，导致重做永不生效。两处都已修，并被上面两条测试钉住。
 
 ## 3. 已修改 —— 真相源：`Snapshot`（长度 + 哈希）+ `Snapshot::differs_from`
 

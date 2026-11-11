@@ -343,3 +343,6 @@ fn main() -> eframe::Result {
     }
     result
 }
+#[cfg(test)]
+#[path = "key_tests.rs"]
+mod key_tests;
