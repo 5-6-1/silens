@@ -12,7 +12,14 @@
 | `Doc::Mapped` / 标签缓存的 `Arc<Mapped>` | 同一份字节的只读视图 |
 | egui 控件的文本 | 只用于输入法/按键，**不允许持有可撤销的文档** |
 
-状态：**进行中**（本轮把撤销从控件移回模型）。
+状态：**已完成**。缩进与换行符切换都改为作用于模型：
+
+- 缩进：`Doc::index_of` + `Doc::replace_range`，规则抽成纯函数 `indented()`；
+- 换行符：**只翻转 `Data::Text.crlf` 标志**（rope 永远存 LF，保存时由
+  `convert_line_endings` 展开），不再往文本里写 `\r`；
+- 行尾风格进入 `Snapshot`：只切风格也算「已修改」，因为保存结果会不同。
+
+顺手删掉的两处死代码：`TabState.caret_char`（旧的窗口光标缓存）与 `byte_of_char`。
 
 ## 2. 撤销/重做 —— 真相源：`Doc::undo` / `Doc::redo`
 
