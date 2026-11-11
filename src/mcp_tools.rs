@@ -10,6 +10,20 @@ pub(crate) struct Tool {
     pub(crate) line: fn(&[String]) -> String,
 }
 
+/// The command table as text: the same entries `tools/list` publishes.
+///
+/// One table feeds the MCP schema, the CLI help and the parser (see the test); two lists is how
+/// a verb exists in one place and is rejected in the other.
+pub(crate) fn help_text() -> String {
+    let mut out = String::from("用法：just-open --cmd <命令> [参数...]\n\n");
+    for tool in TOOLS {
+        let args: Vec<String> =
+            tool.args.iter().map(|(name, kind)| format!("<{name}:{kind}>").to_owned()).collect();
+        out.push_str(&format!("  {:<10} {:<32} {}\n", tool.name, args.join(" "), tool.description));
+    }
+    out
+}
+
 /// The whole tool table. Each name maps onto a control command, never onto new behaviour.
 pub(crate) const TOOLS: &[Tool] = &[
     Tool {
@@ -87,4 +101,18 @@ pub(crate) const TOOLS: &[Tool] = &[
     Tool {
         name: "close", description: "关闭当前标签", args: &[], line: |_| "close".to_owned()
     },
+    Tool {
+        name: "undo",
+        description: "撤销一步（走文档模型，不是控件）",
+        args: &[],
+        line: |_| "undo".to_owned(),
+    },
+    Tool { name: "redo", description: "重做一步", args: &[], line: |_| "redo".to_owned() },
+    Tool {
+        name: "typography",
+        description: "报告当前配置的字号与折行；给出 key value 时改为设置",
+        args: &[("setting", "string")],
+        line: |args| format!("typography {}", args[0]),
+    },
+    Tool { name: "quit", description: "退出 just-open", args: &[], line: |_| "quit".to_owned() },
 ];

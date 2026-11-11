@@ -107,4 +107,6 @@ outline	5000
 1	fn	fn generated_0() { let x = 0; }
 2	fn	fn generated_1() { let x = 1; }
 …（5000 是上限）
-```
+```具体清单以 `just-open --cmd help` 为准：它由 `src/mcp_tools.rs` 的工具表生成，
+与 MCP 的 `tools/list` 是同一张表（两条测试保证解析器、帮助、schema 三者一致）。
+

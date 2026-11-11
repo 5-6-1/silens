@@ -246,6 +246,12 @@ pub(crate) fn run_if_requested() {
 
 /// The `--cmd` side: send one command to the running instance and print its answer.
 pub(crate) fn run(args: &[String]) -> i32 {
+    // `help` is answered here, without an instance: asking a running window to explain the
+    // command line is a strange requirement, and the table is compiled into this binary.
+    if matches!(args.first().map(String::as_str), Some("help" | "-h" | "--help")) {
+        print!("{}", crate::mcp_tools::help_text());
+        return 0;
+    }
     match send(&args.join(" ")) {
         Ok(answer) => {
             print!("{answer}");
@@ -311,3 +317,7 @@ mod tests {
         assert!(matches!(Command::parse("nonsense"), Command::Unknown(_)));
     }
 }
+
+#[cfg(test)]
+#[path = "control_tests.rs"]
+mod table_tests;

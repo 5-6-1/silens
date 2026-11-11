@@ -133,4 +133,20 @@ Ctrl+Shift+Z 一起吞掉，导致重做永不生效。两处都已修，并被�
 
 状态：**已完成**。断言：`the_three_switches_mean_one_thing_here`、
 `ranges_and_is_match_agree`、`the_walk_honours_case_whole_word_and_regex`。
+## 10. 命令清单 —— 真相源：`mcp_tools::TOOLS`
+
+一条命令只在一处声明：名字、描述、参数、它拼出的控制行。三处读它 ——
+`tools/list`（MCP schema）、`--cmd help`（终端帮助）、以及解析器的测试。
+
+两条测试把三个方向钉住，缺一个方向就会漏：
+
+- 表里每个工具拼出的行，`Command::parse` 必须接受（否则 MCP 能列出、CLI 却拒绝）；
+- 解析器认识的每个动词，表里必须有（否则帮助和 MCP 都看不见它）。
+
+补记：这一步发现 `undo` / `redo` / `typography` / `quit` 四个动词**只在解析器里有**，
+表和帮助都没有 —— 已补进表，现在 MCP 也能调用 `undo`。`--cmd help` 不需要运行实例：
+表是编译进二进制的。
+
+状态：**已完成**。断言：`every_published_tool_is_a_command_the_parser_accepts`、
+`every_tool_the_parser_knows_is_in_the_table`、`the_help_text_lists_every_tool_once`。
 
