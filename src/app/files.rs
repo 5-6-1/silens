@@ -242,6 +242,13 @@ impl App {
         // window here would write 64 KB and drop every edit outside it.
         // Warn once: a file changed under a dirty tab is a choice, and overwriting it on the
         // first Ctrl+S takes that choice away. The second save proceeds.
+        if std::env::var_os("JUST_OPEN_SAVE_TRACE").is_some() {
+            eprintln!(
+                "[save] conflict={} active={}",
+                self.conflicts.contains(&self.active),
+                self.active
+            );
+        }
         if self.conflicts.remove(&self.active) {
             self.hint = Some("文件在磁盘上被修改过；再按一次保存将覆盖外部改动".to_owned());
             return;
@@ -261,6 +268,11 @@ impl App {
         let baseline = text_hash(&text);
         let length = text.len();
         let written = if line_ending_expanded { text.replace('\n', "\r\n") } else { text };
+        // Windows refuses to write a file this process has mapped (os error 1224). A tab keeps
+        // its mapping so a configuration switch can hand it back; for the write it has to go.
+        if let Some(state) = self.state.get_mut(self.active) {
+            state.mapped = None;
+        }
         match std::fs::write(&path, written.as_bytes()) {
             Ok(()) => {
                 self.hint = Some(format!("已保存 {}", path.display()));
@@ -268,10 +280,16 @@ impl App {
                     state.dirty = false;
                     state.baseline = baseline;
                     state.baseline_len = length;
+                    state.baseline_from_model = true;
                 }
                 self.conflicts.remove(&self.active);
             }
-            Err(error) => self.status = format!("保存失败：{error}"),
+            Err(error) => {
+                // A hint, not just `status`: a failed save that only touches the status line is
+                // invisible next to the position, and the `--cmd` answer said "ok saved".
+                self.hint = Some(format!("保存失败：{error}"));
+                self.status = format!("保存失败：{error}");
+            }
         }
     }
 

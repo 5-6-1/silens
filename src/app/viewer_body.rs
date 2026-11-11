@@ -51,11 +51,18 @@ impl crate::App {
         let _ = (file_size, whole_loaded);
         // One backend for an editable document: the whole file in a rope. Read-only is the
         // exception — it paints the mapping, so a 500 MB file never enters this process.
-        if read_only
-            && state.editor.is_none()
-            && let Some(mapped) = state.mapped.clone()
-        {
-            state.editor = Some(Doc::from_mapped(mapped));
+        if read_only && state.editor.is_none() {
+            // Re-map on demand: a save drops the mapping (Windows will not write a mapped file),
+            // so coming back to 只读 has to be able to build it again from the path.
+            if state.mapped.is_none()
+                && let Some(path) = path.as_deref()
+                && let Ok(mapped) = crate::app::mapped::Mapped::open(path)
+            {
+                state.mapped = Some(std::sync::Arc::new(mapped));
+            }
+            if let Some(mapped) = state.mapped.clone() {
+                state.editor = Some(Doc::from_mapped(mapped));
+            }
         }
         // Read before the model borrows `state`: the modified mark compares against these.
         let (baseline, baseline_len) = (state.baseline, state.baseline_len);
@@ -69,6 +76,17 @@ impl crate::App {
             }
             Doc::new(text.text.clone())
         });
+        // The baseline recorded at load is the hash of the *window*; the model holds the whole
+        // file, so on a big editable file the two never matched and undoing every edit left the
+        // "未保存" mark on for good. Take it from the model once, while the tab is still clean.
+        // Every file, not just a big one: the window of a CRLF file keeps its `\r` while the
+        // rope folds it away, so the load-time hash never matched the model and undoing every edit
+        // left "未保存" on for good — the complaint that kept coming back.
+        if !state.baseline_from_model && !state.dirty {
+            state.baseline = crate::text_hash(&doc_state.text());
+            state.baseline_len = doc_state.len();
+            state.baseline_from_model = true;
+        }
         // The wrap index of a mapping is measured on its own thread: a 500 MB file needs four
         // million rows measured, and stepping 256 rows per frame took seconds of frames.
         if wrap_on
@@ -138,6 +156,12 @@ impl crate::App {
             // `baseline_len` is the length of the *saved* text and must never follow the buffer:
             // updating it on every change made this comparison compare the buffer with itself,
             // so undoing every edit left the "未保存" mark on.
+            // An undo the widget performed leaves the length back at the baseline; only then
+            // is hashing the model worth it (a 150 MB file costs a fifth of a second).
+            if state.recheck_dirty && doc_state.len() == baseline_len {
+                state.dirty = crate::text_hash(&doc_state.text()) != baseline;
+                state.recheck_dirty = false;
+            }
             state.dirty = !(doc_state.len() == baseline_len
                 && crate::text_hash(&doc_state.text()) == baseline);
             // Anything derived from the text is stale now. The wrap index is *patched*

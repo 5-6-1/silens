@@ -41,22 +41,11 @@ impl App {
                 }
             }
             Action::Undo if !self.editable() => {}
-            Action::Undo => {
-                // A clean document has nothing to undo; the widget would still
-                // move its cursor to the beginning.
-                let dirty = self.state.get(self.active).is_some_and(|state| state.dirty);
-                if dirty {
-                    self.send_shortcut(ctx, egui::Key::Z);
-                }
-            }
-            Action::Redo => {
-                self.send_shortcut_with(
-                    ctx,
-                    egui::Key::Z,
-                    egui::Modifiers::COMMAND.plus(egui::Modifiers::SHIFT),
-                );
-                self.send_shortcut(ctx, egui::Key::Y);
-            }
+            // The model *is* the document, and it has its own history. Forwarding Ctrl+Z to the
+            // widget undid a copy of the text: the characters came back but the document never
+            // changed, so the tab stayed "未保存" no matter how far the reader undid.
+            Action::Undo => self.undo_in_model(true),
+            Action::Redo => self.undo_in_model(false),
             Action::SelectAll => self.send_shortcut(ctx, egui::Key::A),
             Action::Wrap => {
                 // Waiting is a property of the configuration now, so toggling it here must
@@ -320,6 +309,22 @@ impl App {
     }
 
     /// Ask the active configuration what a zoom step means and apply its answer.
+    /// Undo or redo one step on the active model, then re-derive the modified mark.
+    pub(crate) fn undo_in_model(&mut self, undo: bool) {
+        let Some(doc) = self.state.get_mut(self.active).and_then(|state| state.editor.as_mut())
+        else {
+            return;
+        };
+        let before = doc.len();
+        let moved = if undo { doc.undo() } else { doc.redo() };
+        if std::env::var_os("JUST_OPEN_DIRTY_TRACE").is_some() {
+            eprintln!("[undo] undo={undo} moved={moved} len {before} -> {}", doc.len());
+        }
+        if moved {
+            self.mark_recheck_dirty();
+        }
+    }
+
     pub(crate) fn zoom(&mut self, action: configure::Action) {
         let index = self.resolved_config();
         let values = self.config_values.get(index).cloned().unwrap_or_default();

@@ -48,6 +48,9 @@ pub(crate) enum Command {
     Outline,
     /// `outline on|off`: show or hide the outline panel.
     OutlinePanel(bool),
+    /// `undo` / `redo`: the model's own history.
+    Undo,
+    Redo,
     /// `save`: write the active tab.
     Save,
     /// `close`: close the active tab.
@@ -112,6 +115,8 @@ impl Command {
                 "off" => Self::OutlinePanel(false),
                 _ => Self::Unknown(line.to_owned()),
             },
+            "undo" => Self::Undo,
+            "redo" => Self::Redo,
             "save" => Self::Save,
             "close" => Self::Close,
             "quit" => Self::Quit,

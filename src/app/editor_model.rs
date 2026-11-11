@@ -179,11 +179,17 @@ impl Editor {
     }
 
     pub(crate) fn undo(&mut self) -> bool {
-        self.buffer.undo().is_some()
+        let moved = self.buffer.undo().is_some();
+        // `changed` is what the viewer watches; an undo that did not set it looked like nothing
+        // happened, so the modified mark was never re-derived.
+        self.changed |= moved;
+        moved
     }
 
     pub(crate) fn redo(&mut self) -> bool {
-        self.buffer.redo().is_some()
+        let moved = self.buffer.redo().is_some();
+        self.changed |= moved;
+        moved
     }
 
     /// Where a composition is being built.

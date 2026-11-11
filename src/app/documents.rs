@@ -102,6 +102,14 @@ impl App {
         self.settings.save();
     }
 
+    /// Ask the next frame to re-derive the modified mark from the model.
+    pub(crate) fn mark_recheck_dirty(&mut self) {
+        if let Some(state) = self.state.get_mut(self.active) {
+            state.recheck_dirty = true;
+            state.edit_pending = true;
+        }
+    }
+
     pub(crate) fn watch_external_changes(&mut self) {
         let now = std::time::Instant::now();
         if let Some(last) = self.last_watch

@@ -336,3 +336,15 @@ fn a_crlf_file_puts_the_column_where_the_row_text_says_it_is() {
         );
     }
 }
+#[test]
+fn the_model_undo_reverts_typing_and_the_length_with_it() {
+    let mut doc = doc("abc");
+    doc.move_caret(3, false);
+    doc.insert("X");
+    assert_eq!(doc.len(), 4, "the insert landed");
+    let undone = doc.undo();
+    println!("undo said {undone}, text {:?}, len {}", doc.text(), doc.len());
+    assert!(undone, "the model must have a transaction to undo");
+    assert_eq!(doc.len(), 3, "the insert is gone");
+    assert_eq!(doc.text(), "abc");
+}

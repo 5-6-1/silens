@@ -318,9 +318,11 @@ impl App {
                 self.focus_editor = matches!(self.mode, Mode::Edit);
                 self.render = None;
             }
-            // One function does both sides: an editing config loads the file, 只读 drops the window.
-            // The choice that applies afterwards: asking for 默认 on a 150 MB file hands back
-            // 只读, and the tab must remember that rather than the row that was clicked.
+            // What the reader picked stays the per-suffix memory; what *applies* to this tab may
+            // be 只读 because the file is big. Recording the effective one made picking 默认 on a
+            // 150 MB file teach the app that `.rs` means 只读 — and the next small file of that
+            // kind lost its remembered configuration.
+            let picked = choice;
             let choice = choice.map(|index| self.reload_for_config(index));
             if let Some(state) = self.state.get_mut(self.active) {
                 if matches!(self.mode, Mode::Edit) {
@@ -332,7 +334,7 @@ impl App {
             // Remember the choice for this suffix, so the next file of the same
             // kind opens the same way.
             if let Some(suffix) = self.active_suffix() {
-                match choice {
+                match picked {
                     Some(index) => {
                         self.settings
                             .config_for

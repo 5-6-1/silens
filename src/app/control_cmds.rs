@@ -199,6 +199,23 @@ impl App {
                 }
                 format!("ok outline {}\n", if open { "on" } else { "off" })
             }
+            Command::Undo | Command::Redo => {
+                // One implementation with the Ctrl+Z path, or the two drift and only one of
+                // them re-derives the modified mark.
+                let undo = matches!(command, Command::Undo);
+                self.undo_in_model(undo);
+                let caret = self
+                    .state
+                    .get(self.active)
+                    .and_then(|state| state.editor.as_ref())
+                    .map_or(0, |doc| doc.caret());
+                let dirty = self.state.get(self.active).is_some_and(|state| state.dirty);
+                format!(
+                    "ok {} caret {caret} {}\n",
+                    if undo { "undo" } else { "redo" },
+                    if dirty { "dirty" } else { "clean" }
+                )
+            }
             Command::Save => {
                 // The save path can refuse once (an external change it has not been told about
                 // yet); report its hint rather than a canned success.
