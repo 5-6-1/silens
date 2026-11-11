@@ -80,3 +80,18 @@ fn a_cancelled_composition_leaves_nothing_behind() {
     assert_eq!(editor.text(), "");
     assert_eq!(editor.composition(), None);
 }
+#[test]
+fn an_undo_reports_a_change_so_the_mark_can_be_re_derived() {
+    // The bug this pins: Ctrl+Z used to be forwarded to the widget, which undid its own copy of
+    // the text. The document never changed, so `take_changed` stayed false and the tab kept its
+    // "未保存" mark no matter how far the reader undid.
+    let mut editor = Editor::new();
+    editor.insert("abc");
+    assert!(editor.take_changed(), "typing is a change");
+    assert!(editor.undo(), "there is something to undo");
+    assert_eq!(editor.text(), "", "the model really went back");
+    assert!(editor.take_changed(), "the viewer watches this flag");
+    assert!(editor.redo());
+    assert_eq!(editor.text(), "abc");
+    assert!(editor.take_changed(), "and a redo is a change too");
+}
