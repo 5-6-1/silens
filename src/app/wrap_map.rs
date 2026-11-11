@@ -195,27 +195,25 @@ const BATCH: usize = 8192;
 /// the same prefix — only the clock they share with the frame is gone.
 pub(crate) fn measure_mapping(
     mapped: std::sync::Arc<crate::app::mapped::Mapped>, usable: f32, metrics: wrap::Metrics,
-    rows: usize, from: usize, done: std::sync::mpsc::Sender<(usize, Vec<usize>)>,
+    rows: usize, from: usize, done: &super::job::Batcher<(usize, Vec<usize>)>,
 ) {
-    std::thread::spawn(move || {
-        let mut counts = Vec::with_capacity(BATCH);
-        for row in from..rows {
-            let text = mapped.line_prefix(row, LINE_CAP);
-            counts.push(wrap::visual_lines(&text, usable, metrics));
-            if counts.len() == BATCH {
-                let batch = std::mem::take(&mut counts);
-                let start = row + 1 - batch.len();
-                if done.send((start, batch)).is_err() {
-                    return;
-                }
-                counts = Vec::with_capacity(BATCH);
+    let mut counts = Vec::with_capacity(BATCH);
+    for row in from..rows {
+        let text = mapped.line_prefix(row, LINE_CAP);
+        counts.push(wrap::visual_lines(&text, usable, metrics));
+        if counts.len() == BATCH {
+            let batch = std::mem::take(&mut counts);
+            let start = row + 1 - batch.len();
+            if !done.send((start, batch)) {
+                return;
             }
+            counts = Vec::with_capacity(BATCH);
         }
-        if !counts.is_empty() {
-            let start = rows - counts.len();
-            let _ = done.send((start, counts));
-        }
-    });
+    }
+    if !counts.is_empty() {
+        let start = rows - counts.len();
+        let _ = done.send((start, counts));
+    }
 }
 
 #[cfg(test)]
@@ -297,11 +295,17 @@ mod tests {
 
         // The worker's path.
         let mut actual = WrapMap::new(WIDTH, wrap::Metrics::estimate(SIZE), doc.line_count());
-        let (done, waiting) = std::sync::mpsc::channel();
-        measure_mapping(handle, WIDTH, wrap::Metrics::estimate(SIZE), doc.line_count(), 0, done);
-        while let Ok((from, counts)) = waiting.recv() {
-            actual.push_counts(from, &counts);
-        }
+        let mut batched = crate::app::job::Batch::spawn("wrap test", 0, move |sender, _| {
+            measure_mapping(
+                handle,
+                WIDTH,
+                wrap::Metrics::estimate(SIZE),
+                doc.line_count(),
+                0,
+                &sender,
+            )
+        });
+        while batched.drain(|(from, counts)| actual.push_counts(from, &counts)) {}
 
         assert_eq!(actual.measured(), expected.measured());
         assert_eq!(actual.total(), expected.total(), "same visual line count");

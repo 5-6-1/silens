@@ -51,11 +51,8 @@ impl App {
             return;
         };
         let text = doc.bytes_in(0, OUTLINE_BYTES.min(doc.len()));
-        let (sender, receiver) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            let _ = sender.send(super::outline::scan(&text));
-        });
-        state.outline_job = Some(receiver);
+        state.outline_job =
+            Some(super::job::Job::spawn("outline", 0, move |_| super::outline::scan(&text)));
     }
 
     /// Collect a finished worker scan.
@@ -64,16 +61,16 @@ impl App {
         let Some(state) = self.state.get_mut(index) else {
             return;
         };
-        let Some(receiver) = state.outline_job.as_ref() else {
+        let Some(job) = state.outline_job.as_mut() else {
             return;
         };
-        match receiver.try_recv() {
-            Ok(entries) => {
+        match job.poll() {
+            super::job::Polled::Done(entries) => {
                 state.outline = Some(entries);
                 state.outline_job = None;
             }
-            Err(std::sync::mpsc::TryRecvError::Disconnected) => state.outline_job = None,
-            Err(std::sync::mpsc::TryRecvError::Empty) => {}
+            super::job::Polled::Lost => state.outline_job = None,
+            super::job::Polled::Running => {}
         }
     }
 

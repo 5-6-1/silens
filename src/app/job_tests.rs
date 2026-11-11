@@ -68,3 +68,35 @@ fn a_worker_that_finishes_leaves_a_full_bar_behind() {
     assert_eq!(wait(&mut job), Polled::Done(()));
     assert_eq!(job.fraction(), Some(1.0));
 }
+
+#[test]
+fn a_batch_hands_over_every_piece_and_then_says_it_is_done() {
+    let mut batch = Batch::spawn("pieces", 0, |sender, _| {
+        for piece in 1..=3u64 {
+            if !sender.send(piece) {
+                return;
+            }
+        }
+    });
+    let mut seen = Vec::new();
+    while batch.drain(|piece| seen.push(piece)) {}
+    assert_eq!(seen, vec![1, 2, 3]);
+}
+
+#[test]
+fn work_stops_when_nobody_is_listening_any_more() {
+    let (report, told) = channel::<usize>();
+    let batch = Batch::spawn("abandoned", 0, move |sender, _| {
+        let mut sent = 0;
+        for piece in 1..=1000usize {
+            if !sender.send(piece) {
+                break;
+            }
+            sent += 1;
+        }
+        let _ = report.send(sent);
+    });
+    drop(batch);
+    let sent = told.recv_timeout(Duration::from_secs(5)).expect("the worker stops");
+    assert!(sent < 1000, "stopped after {sent} of 1000");
+}

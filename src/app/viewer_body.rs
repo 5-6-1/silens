@@ -107,27 +107,21 @@ impl crate::App {
             if state.wrap_tail.is_none()
                 && let Some(mapped) = doc_state.mapped_arc()
             {
-                let (done, waiting) = std::sync::mpsc::channel();
-                super::wrap_map::measure_mapping(
-                    mapped,
-                    map.usable(),
-                    map.metrics(),
-                    map.rows(),
-                    map.measured(),
-                    done,
-                );
-                state.wrap_tail = Some(waiting);
+                let (usable, metrics, rows, from) =
+                    (map.usable(), map.metrics(), map.rows(), map.measured());
+                state.wrap_tail =
+                    Some(super::job::Batch::spawn("wrap index", 0, move |sender, _| {
+                        super::wrap_map::measure_mapping(
+                            mapped, usable, metrics, rows, from, &sender,
+                        );
+                    }));
             }
-            let mut batches = Vec::new();
-            if let Some(waiting) = state.wrap_tail.as_ref() {
-                while let Ok(batch) = waiting.try_recv() {
-                    batches.push(batch);
-                }
+            let mut finished = false;
+            if let Some(tail) = state.wrap_tail.as_mut() {
+                let alive = tail.drain(|(from, counts)| map.push_counts(from, &counts));
+                finished = !alive;
             }
-            for (from, counts) in batches {
-                map.push_counts(from, &counts);
-            }
-            if map.is_complete() {
+            if map.is_complete() || finished {
                 state.wrap_tail = None;
             }
         }

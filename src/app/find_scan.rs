@@ -7,7 +7,6 @@
 //! it got. The bar fills in as hits arrive, which is also the progress the reader needs.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::mapped::Mapped;
 
@@ -20,12 +19,12 @@ pub(crate) struct Scan {
     case: bool,
     /// Matches found so far, in document order.
     hits: Vec<(usize, usize)>,
-    /// Bytes scanned, for the progress line.
-    scanned: Arc<AtomicUsize>,
+    /// Bytes scanned and the total, for the progress line.
+    progress: Arc<super::job::Progress>,
     /// Total bytes the scan will cover.
     total: usize,
-    /// Receives batches of `(start, len)` pairs; `None` once the worker finished.
-    batches: std::sync::mpsc::Receiver<Vec<(usize, usize)>>,
+    /// Receives batches of `(start, end)` pairs.
+    batch: super::job::Batch<Vec<(usize, usize)>>,
     done: bool,
 }
 
@@ -33,11 +32,8 @@ impl Scan {
     /// Start searching `mapped` for `query`.
     pub(crate) fn start(mapped: Arc<Mapped>, query: &str, case: bool) -> Self {
         let total = mapped.len() as usize;
-        let scanned = Arc::new(AtomicUsize::new(0));
-        let (send, batches) = std::sync::mpsc::channel();
         let needle = if case { query.to_owned() } else { query.to_lowercase() };
-        let progress = Arc::clone(&scanned);
-        std::thread::spawn(move || {
+        let batch = super::job::Batch::spawn("find scan", total as u64, move |sender, progress| {
             let bytes = mapped.bytes();
             let mut from = 0;
             // Overlap so a match that straddles two steps is still found: the step advances by
@@ -59,20 +55,21 @@ impl Scan {
                     }
                     at = offset + needle.len().max(1);
                 }
-                progress.store(end, Ordering::Release);
-                if send.send(hits).is_err() {
+                progress.report(end as u64);
+                if !sender.send(hits) {
                     return;
                 }
                 from = end;
             }
         });
+        let progress = Arc::clone(batch.progress());
         Self {
             query: query.to_owned(),
             case,
             hits: Vec::new(),
-            scanned,
+            progress,
             total,
-            batches,
+            batch,
             done: false,
         }
     }
@@ -85,16 +82,14 @@ impl Scan {
     /// Take whatever the worker produced since the last frame. Returns whether anything arrived.
     pub(crate) fn drain(&mut self) -> bool {
         let mut arrived = false;
-        while let Ok(batch) = self.batches.try_recv() {
-            self.hits.extend(batch);
+        let Self { batch, hits, done, .. } = self;
+        let alive = batch.drain(|found| {
+            hits.extend(found);
             arrived = true;
-        }
-        // A disconnected channel means the worker is finished.
-        if !self.done && self.batches.try_recv().is_err() {
-            let scanned = self.scanned.load(Ordering::Acquire);
-            if scanned >= self.total {
-                self.done = true;
-            }
+        });
+        // A finished worker means the whole file has been walked.
+        if !*done && !alive {
+            *done = true;
         }
         arrived
     }
@@ -106,7 +101,7 @@ impl Scan {
 
     /// Bytes scanned so far and the total, for the progress line.
     pub(crate) fn progress(&self) -> (usize, usize) {
-        (self.scanned.load(Ordering::Acquire), self.total)
+        (self.progress.done() as usize, self.total)
     }
 
     /// Whether the scan reached the end of the file.

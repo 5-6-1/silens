@@ -113,14 +113,74 @@ impl<T> Job<T> {
         self.progress.fraction()
     }
 
-    pub(crate) fn elapsed_ms(&self) -> f64 {
-        self.started.elapsed().as_secs_f64() * 1000.0
+    fn log_elapsed(&self) {
+        log(self.name, self.started);
+    }
+}
+
+/// One line per finished job, when timing is asked for. The only clock a worker is judged by.
+fn log(name: &'static str, started: Instant) {
+    if std::env::var_os("JUST_OPEN_TIMING").is_some() {
+        eprintln!("[job] {name} {:.0} ms", started.elapsed().as_secs_f64() * 1000.0);
+    }
+}
+
+/// The sending end of a [`Batch`]: work that reports as it goes, and stops when nobody listens.
+#[derive(Debug)]
+pub(crate) struct Batcher<T> {
+    tx: std::sync::mpsc::Sender<T>,
+}
+
+impl<T> Batcher<T> {
+    /// Hand over one batch. False means the receiver is gone and the work should stop.
+    pub(crate) fn send(&self, batch: T) -> bool {
+        self.tx.send(batch).is_ok()
+    }
+}
+
+/// Work that hands back many batches before it finishes — an index being measured, a file being
+/// searched. The frame drains what has arrived and asks again next frame.
+#[derive(Debug)]
+pub(crate) struct Batch<T> {
+    rx: Receiver<T>,
+    progress: Arc<Progress>,
+    name: &'static str,
+    started: Instant,
+}
+
+impl<T: Send + 'static> Batch<T> {
+    /// Run `work` on a worker, handing it the sending end and a progress meter.
+    pub(crate) fn spawn(
+        name: &'static str, total: u64, work: impl FnOnce(Batcher<T>, &Progress) + Send + 'static,
+    ) -> Self {
+        let (tx, rx) = channel();
+        let progress = Progress::new(total);
+        let shared = Arc::clone(&progress);
+        std::thread::spawn(move || work(Batcher { tx }, &shared));
+        Self { rx, progress, name, started: Instant::now() }
+    }
+
+    /// Take everything that has arrived. False means the worker has finished: the caller can drop
+    /// this batch.
+    pub(crate) fn drain(&mut self, mut on_batch: impl FnMut(T)) -> bool {
+        loop {
+            match self.rx.try_recv() {
+                Ok(batch) => on_batch(batch),
+                Err(TryRecvError::Empty) => return true,
+                Err(TryRecvError::Disconnected) => {
+                    self.log_elapsed();
+                    return false;
+                }
+            }
+        }
+    }
+
+    pub(crate) fn progress(&self) -> &Arc<Progress> {
+        &self.progress
     }
 
     fn log_elapsed(&self) {
-        if std::env::var_os("JUST_OPEN_TIMING").is_some() {
-            eprintln!("[job] {} {:.0} ms", self.name, self.elapsed_ms());
-        }
+        log(self.name, self.started);
     }
 }
 

@@ -64,12 +64,12 @@ struct TabState {
     /// Outline scan result, once a worker has finished one.
     pub(crate) outline: Option<Vec<crate::app::outline::Entry>>,
     /// The running outline scan, if any.
-    pub(crate) outline_job: Option<std::sync::mpsc::Receiver<Vec<crate::app::outline::Entry>>>,
+    pub(crate) outline_job: Option<crate::app::job::Job<Vec<crate::app::outline::Entry>>>,
     cursor: usize,
     dirty: bool,
     caret: (usize, usize),
 
-    pub(crate) wrap_tail: Option<std::sync::mpsc::Receiver<(usize, Vec<usize>)>>,
+    pub(crate) wrap_tail: Option<crate::app::job::Batch<(usize, Vec<usize>)>>,
     pub(crate) mapped: Option<std::sync::Arc<crate::app::mapped::Mapped>>,
     untitled: bool,
     edit_offset: f32,
