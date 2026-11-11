@@ -28,7 +28,6 @@ pub(crate) struct Editor {
 }
 
 impl Editor {
-    /// An empty document; tests only.
     #[cfg(test)]
     pub(crate) fn new() -> Self {
         Self::from_text(String::new())
@@ -180,8 +179,6 @@ impl Editor {
 
     pub(crate) fn undo(&mut self) -> bool {
         let moved = self.buffer.undo().is_some();
-        // `changed` is what the viewer watches; an undo that did not set it looked like nothing
-        // happened, so the modified mark was never re-derived.
         self.changed |= moved;
         moved
     }

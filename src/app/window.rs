@@ -58,8 +58,7 @@ impl App {
         let state = &mut self.state[self.active];
         *state = TabState {
             generation,
-            baseline: baseline.0,
-            baseline_len: baseline.1,
+            saved: crate::Snapshot { hash: baseline.0, len: baseline.1 },
             edit_pending: true,
             render_pending: true,
             ..TabState::default()

@@ -9,6 +9,8 @@ pub(crate) mod highlight;
 mod mcp;
 mod mcp_tools;
 mod settings;
+mod snapshot;
+pub(crate) use snapshot::Snapshot;
 pub(crate) mod theme;
 
 use just_open::types::document::{Data, Document, Source, Ty};
@@ -106,11 +108,7 @@ struct TabState {
     render_pending: bool,
     /// Part of the editor id: a new file never inherits the last undo history.
     generation: u64,
-    baseline: u64,
-    /// Whether `baseline` was taken from the model rather than the loaded window.
-    pub(crate) baseline_from_model: bool,
-    /// An undo or redo happened outside the viewer; re-check the modified mark once.
-    pub(crate) recheck_dirty: bool,
+    pub(crate) saved: Snapshot,
     /// Char index the caret/lines were last computed for.
     caret_char: usize,
     /// Modification time when the buffer was loaded.
@@ -123,8 +121,6 @@ struct TabState {
     /// Whether the caret was placed at the start of this document version.
     caret_placed: bool,
     /// Set on the first click or edit: editing cues appear only after that.
-    /// Length of the baseline buffer, so a normal edit needs no hashing.
-    baseline_len: usize,
     /// The render-side choice; `None` = automatic by suffix.
     view_config: Option<usize>,
     /// The configuration chosen on the edit side, if any.

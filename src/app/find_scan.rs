@@ -285,3 +285,22 @@ mod tests {
         assert_eq!(scan.hits()[0].0, STEP - 3);
     }
 }
+/// Whether the first character of `text` makes a match part of a longer word.
+pub(crate) fn is_word(text: &str) -> bool {
+    text.chars().next().is_some_and(|c| c.is_alphanumeric() || c == '_')
+}
+#[cfg(test)]
+mod word_tests {
+    use super::is_word;
+
+    #[test]
+    fn a_word_character_is_what_double_click_would_take() {
+        assert!(is_word("a"));
+        assert!(is_word("7"));
+        assert!(is_word("_"));
+        assert!(is_word("中"), "CJK has no spaces to lean on");
+        assert!(!is_word(" "));
+        assert!(!is_word("."));
+        assert!(!is_word(""), "the end of the document is not a word");
+    }
+}

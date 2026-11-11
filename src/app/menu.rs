@@ -318,10 +318,7 @@ impl App {
                 self.focus_editor = matches!(self.mode, Mode::Edit);
                 self.render = None;
             }
-            // What the reader picked stays the per-suffix memory; what *applies* to this tab may
-            // be 只读 because the file is big. Recording the effective one made picking 默认 on a
-            // 150 MB file teach the app that `.rs` means 只读 — and the next small file of that
-            // kind lost its remembered configuration.
+            // `picked` is the per-suffix memory; `choice` is what applies here (size may override).
             let picked = choice;
             let choice = choice.map(|index| self.reload_for_config(index));
             if let Some(state) = self.state.get_mut(self.active) {

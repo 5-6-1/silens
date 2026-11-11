@@ -65,7 +65,7 @@ impl crate::App {
             }
         }
         // Read before the model borrows `state`: the modified mark compares against these.
-        let (baseline, baseline_len) = (state.baseline, state.baseline_len);
+        let saved = state.saved;
         let doc_state = state.editor.get_or_insert_with(|| {
             if big
                 && !read_only
@@ -76,17 +76,6 @@ impl crate::App {
             }
             Doc::new(text.text.clone())
         });
-        // The baseline recorded at load is the hash of the *window*; the model holds the whole
-        // file, so on a big editable file the two never matched and undoing every edit left the
-        // "未保存" mark on for good. Take it from the model once, while the tab is still clean.
-        // Every file, not just a big one: the window of a CRLF file keeps its `\r` while the
-        // rope folds it away, so the load-time hash never matched the model and undoing every edit
-        // left "未保存" on for good — the complaint that kept coming back.
-        if !state.baseline_from_model && !state.dirty {
-            state.baseline = crate::text_hash(&doc_state.text());
-            state.baseline_len = doc_state.len();
-            state.baseline_from_model = true;
-        }
         // The wrap index of a mapping is measured on its own thread: a 500 MB file needs four
         // million rows measured, and stepping 256 rows per frame took seconds of frames.
         if wrap_on
@@ -148,22 +137,9 @@ impl crate::App {
         };
         let outcome = view(ui, doc_state, index, settings);
         if outcome.changed || doc_state.take_changed() {
-            // The model owns the text; comparing it with the window would copy every byte
-            // (see the window/file table in docs/architecture.md).
-            // Undoing every edit has to clear the mark. Comparing bytes is only worth it when
-            // the length is back to the saved one — the only case where an undo could have
-            // restored the original text.
-            // `baseline_len` is the length of the *saved* text and must never follow the buffer:
-            // updating it on every change made this comparison compare the buffer with itself,
-            // so undoing every edit left the "未保存" mark on.
-            // An undo the widget performed leaves the length back at the baseline; only then
-            // is hashing the model worth it (a 150 MB file costs a fifth of a second).
-            if state.recheck_dirty && doc_state.len() == baseline_len {
-                state.dirty = crate::text_hash(&doc_state.text()) != baseline;
-                state.recheck_dirty = false;
-            }
-            state.dirty = !(doc_state.len() == baseline_len
-                && crate::text_hash(&doc_state.text()) == baseline);
+            // One judgement, shared with `App::recompute_dirty`; it is inline here because the
+            // model is already borrowed.
+            state.dirty = saved.differs_from(doc_state);
             // Anything derived from the text is stale now. The wrap index is *patched*
             // rather than dropped: re-measuring the caret's row costs a millisecond, while
             // rebuilding costs seconds on a big file — and that used to run on every key.

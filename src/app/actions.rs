@@ -321,7 +321,7 @@ impl App {
             eprintln!("[undo] undo={undo} moved={moved} len {before} -> {}", doc.len());
         }
         if moved {
-            self.mark_recheck_dirty();
+            self.recompute_dirty(self.active);
         }
     }
 

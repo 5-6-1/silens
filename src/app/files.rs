@@ -118,11 +118,11 @@ impl App {
                                 Aspect::Render => state.view_config = Some(config_index),
                             }
                             state.generation = generation;
-                            state.baseline = baseline;
-                            state.baseline_len = match self.tabs[self.active].data() {
+                            let len = match self.tabs[self.active].data() {
                                 Data::Text(text) => text.text.len(),
                                 _ => 0,
                             };
+                            state.saved = crate::Snapshot { hash: baseline, len };
                             state.edit_pending = true;
                             state.render_pending = true;
                             let stamp = std::fs::metadata(&path).ok();
@@ -232,8 +232,6 @@ impl App {
     }
 
     pub(crate) fn save(&mut self) {
-        // A partially loaded file is normal now: saving rewrites the loaded window
-        // and copies the rest of the file through unchanged.
         if self.state.get(self.active).is_some_and(|state| state.untitled) {
             self.save_as();
             return;
@@ -256,11 +254,8 @@ impl App {
         let Some((path, text)) = self.active_text() else {
             return;
         };
-        // The model normalises line endings, so the file's own style is restored on the way
-        // out; a file that was CRLF stays CRLF. The baseline is recorded from the *model* text,
-        // though: the undo check compares it with `Doc::len`, and counting the written bytes
-        // made the two lengths unequal, which silently switched that check off for every CRLF
-        // file — undo everything and the tab still said "未保存".
+        // The file's own line endings are restored on the way out; the snapshot records the
+        // *model* text, so the undo check compares like with like.
         let line_ending_expanded = matches!(
             self.tabs.get(self.active).map(|doc| doc.data()),
             Some(Data::Text(window)) if window.crlf
@@ -278,9 +273,7 @@ impl App {
                 self.hint = Some(format!("已保存 {}", path.display()));
                 if let Some(state) = self.state.get_mut(self.active) {
                     state.dirty = false;
-                    state.baseline = baseline;
-                    state.baseline_len = length;
-                    state.baseline_from_model = true;
+                    state.saved = crate::Snapshot { hash: baseline, len: length };
                 }
                 self.conflicts.remove(&self.active);
             }

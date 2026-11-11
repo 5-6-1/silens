@@ -11,10 +11,6 @@ impl App {
         self.state.remove(index);
         self.active = self.active.min(self.tabs.len().saturating_sub(1));
         self.render = None;
-        // The session is what the next launch reopens; saving it only when a *file* opens left
-        // closed tabs in the list, so quitting after closing them reopened them again.
-        // `last_path` too: with no session at all, start-up falls back to it, and the file the
-        // reader just closed came back.
         if self.tabs.is_empty() {
             self.settings.last_path = None;
         }
@@ -80,7 +76,7 @@ impl App {
         self.next_gen += 1;
         if let Some(state) = self.state.get_mut(self.active) {
             state.generation = generation;
-            state.baseline = text_hash("");
+            state.saved = Snapshot::of("");
             state.edit_pending = true;
             state.render_pending = true;
         }
@@ -102,12 +98,20 @@ impl App {
         self.settings.save();
     }
 
-    /// Ask the next frame to re-derive the modified mark from the model.
-    pub(crate) fn mark_recheck_dirty(&mut self) {
-        if let Some(state) = self.state.get_mut(self.active) {
-            state.recheck_dirty = true;
-            state.edit_pending = true;
-        }
+    pub(crate) fn recompute_dirty(&mut self, index: usize) {
+        let Some(state) = self.state.get_mut(index) else {
+            return;
+        };
+        // With a model, the model decides; without one the window is the document.
+        let dirty = match state.editor.as_ref() {
+            Some(doc) => state.saved.differs_from(doc),
+            None => match self.tabs.get(index).map(|doc| doc.data()) {
+                Some(Data::Text(text)) => text.text.len() != state.saved.len,
+                _ => false,
+            },
+        };
+        state.dirty = dirty;
+        state.edit_pending = true;
     }
 
     pub(crate) fn watch_external_changes(&mut self) {
@@ -176,8 +180,7 @@ impl App {
         let state = &mut self.state[index];
         *state = TabState {
             generation,
-            baseline: baseline.0,
-            baseline_len: baseline.1,
+            saved: Snapshot { hash: baseline.0, len: baseline.1 },
             mtime: Some(modified),
             // The size too, or the next pass calls the fresh reload a change again.
             disk_len: std::fs::metadata(path).map_or(0, |meta| meta.len()),
@@ -245,14 +248,15 @@ impl App {
         };
         hits.into_iter()
             .filter(|(start, end)| {
-                let before = *start > 0 && is_word(&doc.bytes_in(start - 1, *start));
-                let after = is_word(&doc.bytes_in(*end, end + 1));
+                let before =
+                    *start > 0 && crate::app::find_scan::is_word(&doc.bytes_in(start - 1, *start));
+                let after = crate::app::find_scan::is_word(&doc.bytes_in(*end, end + 1));
                 !before && !after
             })
             .collect()
     }
 
-    /// The one place a search is actually run.
+    /// One place a search is run.
     pub(crate) fn search_matches(&mut self) -> Vec<(usize, usize)> {
         let Some(doc) = self.tabs.get(self.active) else {
             return Vec::new();
@@ -326,25 +330,5 @@ impl App {
             return Vec::new();
         };
         CONFIGURES[self.resolved_config()].search(&text.text, &self.find.query, self.find.case)
-    }
-}
-
-/// Whether the first character of `text` makes a match part of a longer word.
-fn is_word(text: &str) -> bool {
-    text.chars().next().is_some_and(|c| c.is_alphanumeric() || c == '_')
-}
-#[cfg(test)]
-mod word_tests {
-    use super::is_word;
-
-    #[test]
-    fn a_word_character_is_what_double_click_would_take() {
-        assert!(is_word("a"));
-        assert!(is_word("7"));
-        assert!(is_word("_"));
-        assert!(is_word("中"), "CJK has no spaces to lean on");
-        assert!(!is_word(" "));
-        assert!(!is_word("."));
-        assert!(!is_word(""), "the end of the document is not a word");
     }
 }
