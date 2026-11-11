@@ -159,6 +159,8 @@ pub(crate) struct App {
     pub(crate) notice: Option<crate::app::notice::Notice>,
     /// The same messages kept, so one that scrolled away can be read again.
     pub(crate) notices: app::notice_log::NoticeLog,
+    /// When the last message arrived, so the strip can let go of it.
+    pub(crate) notice_at: std::time::Instant,
     pub(crate) show_shortcuts: bool,
     pub(crate) show_about: bool,
     pub(crate) cache: configure::Cache,
@@ -235,6 +237,7 @@ impl App {
             pending: None,
             notice: None,
             notices: app::notice_log::NoticeLog::default(),
+            notice_at: std::time::Instant::now(),
             timed_first_frame: false,
             show_shortcuts: false,
             show_about: false,

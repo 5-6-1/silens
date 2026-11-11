@@ -20,6 +20,14 @@ impl App {
             Some(crate::app::notice::Level::Error) => theme::error(),
             _ => theme::text3(),
         };
+        // A message disappears on its own, so the frame has to come back for that to happen.
+        if self.notice.is_some() {
+            let life = self.notice_life();
+            let left = life.saturating_sub(self.notice_at.elapsed());
+            if !left.is_zero() {
+                ctx.request_repaint_after(left);
+            }
+        }
         if self.active_load().is_some() {
             self.load_spinner(&mut status_ui);
             status_ui.ctx().request_repaint_after(std::time::Duration::from_millis(60));

@@ -32,6 +32,7 @@ impl App {
     fn set_notice(&mut self, level: Level, text: String) {
         // One write, two readers: the strip shows the last message, the log keeps them all.
         self.notices.push(level, text.clone());
+        self.notice_at = std::time::Instant::now();
         self.notice = Some(Notice { level, text });
     }
 
@@ -43,6 +44,26 @@ impl App {
     pub(crate) fn notice_level(&self) -> Option<Level> {
         self.notice.as_ref().map(|notice| notice.level)
     }
+
+    /// How long a message stays on the strip. The log keeps it afterwards, so nothing is lost.
+    pub(crate) fn notice_life(&self) -> std::time::Duration {
+        let level = self.notice_level().unwrap_or(Level::Info);
+        life(level)
+    }
+
+    /// The message while it is still fresh; the strip is not a place things stay forever.
+    pub(crate) fn live_notice(&self) -> Option<&str> {
+        let notice = self.notice.as_ref()?;
+        (self.notice_at.elapsed() < life(notice.level)).then_some(notice.text.as_str())
+    }
+}
+
+/// A failure is worth reading twice, so it lingers longer than a confirmation.
+pub(crate) fn life(level: Level) -> std::time::Duration {
+    std::time::Duration::from_secs(match level {
+        Level::Info => 8,
+        Level::Error => 15,
+    })
 }
 /// How a command answers: the notice's level decides success or failure.
 ///

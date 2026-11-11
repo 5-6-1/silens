@@ -14,7 +14,8 @@ impl App {
             let note = format!("载入整篇 {megabytes:.0} MB · {:.0}%", fraction * 100.0);
             return (self.position_text(), Some(note), String::new());
         }
-        if let Some(message) = self.notice_text() {
+        // The strip lets go of a message after a while; the log keeps it for the reader.
+        if let Some(message) = self.live_notice() {
             return (self.position_text(), Some(message.to_owned()), String::new());
         }
         (self.position_text(), None, self.facts_text())
@@ -269,5 +270,20 @@ mod status_tests {
         let (position, message, _) = app.status_text();
         assert_eq!(position, "1:1  ·  3 行");
         assert_eq!(message.as_deref(), Some("已保存"));
+    }
+
+    #[test]
+    fn the_strip_lets_go_of_a_message_the_log_keeps() {
+        let mut app = crate::App::new();
+        app.tabs.push(crate::Document::untitled());
+        app.state.push(crate::TabState::default());
+        app.notice_info("已保存");
+        assert_eq!(app.live_notice(), Some("已保存"));
+        // Long enough ago that the strip has stopped showing it.
+        app.notice_at -= std::time::Duration::from_secs(30);
+        assert!(app.live_notice().is_none(), "the strip is not a shelf");
+        assert_eq!(app.notices.len(), 1, "the log still has it");
+        let (_, message, _) = app.status_text();
+        assert!(message.is_none(), "the strip has moved on");
     }
 }
