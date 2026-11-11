@@ -145,6 +145,9 @@ impl App {
                         self.render = None;
                         self.focus_editor = !huge;
                         self.settings.last_path = Some(path.clone());
+                        // Back where the reader left off. Set last, because choosing the
+                        // configuration rebuilds the tab and would wipe the request.
+                        self.land_where_left(self.active);
                         // `persist` also records the session, so the tab comes back.
                         self.persist();
                     }

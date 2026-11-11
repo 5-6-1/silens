@@ -56,6 +56,9 @@ impl App {
             if let Some(index) = wanted {
                 self.switch_config(index);
             }
+            // The place is asked for last: a configuration switch rebuilds the tab, and the
+            // request would be overwritten by the empty model it leaves behind.
+            self.land_where_left(index);
         }
         // The tab that was active stays active.
         self.mode = self.state.get(self.active).map_or(Mode::Edit, |state| state.mode);
