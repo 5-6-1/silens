@@ -25,7 +25,7 @@ const PREVIEW_CHARS: usize = 80;
 
 /// A folder search in progress.
 pub(crate) struct Walk {
-    query: String,
+    matcher: super::matcher::Matcher,
     stack: Vec<(PathBuf, usize)>,
     /// The directory being read, and where in it we are. Restarting it from the top after an
     /// exhausted slice would re-read the same entries and never advance.
@@ -37,19 +37,21 @@ pub(crate) struct Walk {
 }
 
 impl Walk {
-    /// Begin a search under `root`.
-    pub(crate) fn start(root: PathBuf, query: &str) -> Self {
-        let query = query.trim().to_lowercase();
-        let done = query.is_empty();
-        Self {
-            query,
+    /// Begin a search under `root`, with the same switches the find bar offers.
+    pub(crate) fn start(
+        root: PathBuf, query: &str, options: super::matcher::Options,
+    ) -> Result<Self, String> {
+        let matcher = super::matcher::Matcher::new(query, options)?;
+        let done = matcher.is_empty();
+        Ok(Self {
+            matcher,
             stack: if done { Vec::new() } else { vec![(root, 0)] },
             current: None,
             depth: 0,
             hits: Vec::new(),
             files: 0,
             done,
-        }
+        })
     }
 
     /// Work for at most `budget`, then return: `true` once nothing is left.
@@ -123,7 +125,7 @@ impl Walk {
             return;
         };
         self.files += 1;
-        hits_in(&path, text, &self.query, &mut self.hits);
+        hits_in(&path, text, &self.matcher, &mut self.hits);
     }
     pub(crate) fn hits(&self) -> &[SearchHit] {
         &self.hits
@@ -139,13 +141,13 @@ impl Walk {
     }
 }
 
-/// Append every line of `text` that contains `query` (already lowercased).
-fn hits_in(path: &Path, text: &str, query: &str, hits: &mut Vec<SearchHit>) {
+/// Append every line of `text` the matcher accepts.
+fn hits_in(path: &Path, text: &str, matcher: &super::matcher::Matcher, hits: &mut Vec<SearchHit>) {
     for (index, line) in text.lines().enumerate() {
         if hits.len() >= MAX_HITS {
             return;
         }
-        if line.to_lowercase().contains(query) {
+        if matcher.is_match(line) {
             hits.push(SearchHit {
                 path: path.to_owned(),
                 line: index + 1,
@@ -159,6 +161,11 @@ fn hits_in(path: &Path, text: &str, query: &str, hits: &mut Vec<SearchHit>) {
 mod tests {
     use super::*;
 
+    /// A walk with the plain switches: a bad pattern is not what these tests are about.
+    fn plain(root: PathBuf, query: &str) -> Walk {
+        Walk::start(root, query, super::super::matcher::Options::default()).expect("compiles")
+    }
+
     fn scratch(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("just-open-walk-{name}"));
         let _ = std::fs::remove_dir_all(&dir);
@@ -171,7 +178,7 @@ mod tests {
         let root = scratch("hits");
         std::fs::write(root.join("a.txt"), "alpha\nbeta needle\ngamma\n").expect("write");
         std::fs::write(root.join("nested/b.txt"), "needle here\n").expect("write");
-        let mut walk = Walk::start(root.clone(), "needle");
+        let mut walk = plain(root.clone(), "needle");
         while !walk.step(Duration::from_millis(50)) {}
         let lines: Vec<(String, usize)> = walk
             .hits()
@@ -190,7 +197,7 @@ mod tests {
         for index in 0..40 {
             std::fs::write(root.join(format!("f{index}.txt")), "needle\n").expect("write");
         }
-        let mut walk = Walk::start(root.clone(), "needle");
+        let mut walk = plain(root.clone(), "needle");
         // A zero budget must return immediately rather than scanning everything.
         assert!(!walk.step(Duration::ZERO) || walk.is_done());
         while !walk.step(Duration::from_millis(20)) {}
@@ -207,7 +214,7 @@ mod tests {
         }
         std::fs::create_dir_all(&deep).expect("deep");
         std::fs::write(deep.join("never.txt"), "needle\n").expect("write");
-        let mut walk = Walk::start(root.clone(), "needle");
+        let mut walk = plain(root.clone(), "needle");
         while !walk.step(Duration::from_millis(50)) {}
         assert!(walk.hits().is_empty(), "deeper than the limit is not searched");
         let _ = std::fs::remove_dir_all(root);
@@ -217,9 +224,29 @@ mod tests {
     fn an_empty_query_does_nothing() {
         let root = scratch("empty");
         std::fs::write(root.join("a.txt"), "anything\n").expect("write");
-        let mut walk = Walk::start(root.clone(), "   ");
+        let mut walk = plain(root.clone(), "   ");
         assert!(walk.step(Duration::from_millis(50)));
         assert!(walk.hits().is_empty());
         let _ = std::fs::remove_dir_all(root);
+    }
+    #[test]
+    fn the_walk_honours_case_whole_word_and_regex() {
+        let root = scratch("switches");
+        std::fs::write(root.join("a.txt"), "needlepoint here\nNEEDLE there\na needle.\nneeedle\n")
+            .expect("write");
+        // Case-sensitive, whole word: only the standalone lowercase word.
+        let options = super::super::matcher::Options { case: true, regex: false, whole: true };
+        let mut walk = Walk::start(root.clone(), "needle", options).expect("ok");
+        while !walk.step(Duration::from_millis(50)) {}
+        assert_eq!(walk.hits().len(), 1, "only `a needle.`");
+        assert_eq!(walk.hits()[0].line, 3);
+        // A regular expression, case-insensitive: every line has a match.
+        let options = super::super::matcher::Options { case: false, regex: true, whole: false };
+        let mut walk = Walk::start(root.clone(), "ne+dle", options).expect("ok");
+        while !walk.step(Duration::from_millis(50)) {}
+        assert_eq!(walk.hits().len(), 4);
+        // A broken pattern is an error, not a silent empty result.
+        let options = super::super::matcher::Options { case: false, regex: true, whole: false };
+        assert!(Walk::start(root, "(", options).is_err());
     }
 }

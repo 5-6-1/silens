@@ -21,6 +21,8 @@ pub(crate) struct Sidebar {
     typed: Option<std::time::Instant>,
     /// Files the last finished walk read, for the status line.
     last_files: usize,
+    /// The switches the last search was asked with.
+    options: super::matcher::Options,
     pub(crate) expanded: std::collections::HashSet<PathBuf>,
     pub(crate) listings: std::collections::HashMap<PathBuf, Vec<TreeNode>>,
 }
@@ -29,8 +31,12 @@ impl Sidebar {
     /// Start (or restart) the folder search for the current query.
     fn restart_search(&mut self) {
         self.results.clear();
+        // The find bar's switches are the app's definition of a match, so a folder search uses
+        // them too instead of lowercasing and calling `contains`.
+        let options = self.options;
         self.walk = (!self.query.trim().is_empty())
-            .then(|| super::folder_search::Walk::start(self.root.clone(), &self.query));
+            .then(|| super::folder_search::Walk::start(self.root.clone(), &self.query, options))
+            .and_then(Result::ok);
     }
 
     /// Spend a slice of this frame on the walk, if one is running.
@@ -61,6 +67,11 @@ impl Sidebar {
         let root = sidebar.root.clone();
         sidebar.ensure(&root);
         sidebar
+    }
+
+    /// Use the find bar's switches for the next search.
+    pub(crate) fn set_options(&mut self, options: super::matcher::Options) {
+        self.options = options;
     }
 
     /// List one directory's entries: folders first, then names.
@@ -145,8 +156,12 @@ impl App {
                 sidebar.typed = None;
             }
         }
-        if query_changed && let Some(sidebar) = self.sidebar.as_mut() {
-            sidebar.restart_search();
+        if query_changed {
+            let options = self.find_options();
+            if let Some(sidebar) = self.sidebar.as_mut() {
+                sidebar.set_options(options);
+                sidebar.restart_search();
+            }
         }
 
         let query = self

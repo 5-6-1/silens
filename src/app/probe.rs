@@ -219,7 +219,14 @@ fn report_mapped_find(needle: &str) {
 fn folder(spec: &str) {
     let (dir, query) = spec.rsplit_once('|').unwrap_or((spec, ""));
     let started = std::time::Instant::now();
-    let mut walk = crate::app::folder_search::Walk::start(dir.into(), query);
+    let options = crate::app::matcher::Options { case: false, regex: false, whole: false };
+    let mut walk = match crate::app::folder_search::Walk::start(dir.into(), query, options) {
+        Ok(walk) => walk,
+        Err(error) => {
+            eprintln!("查询无法编译：{error}");
+            return;
+        }
+    };
     let mut frames = 0;
     let mut worst = std::time::Duration::ZERO;
     loop {

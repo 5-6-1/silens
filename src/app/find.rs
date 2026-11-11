@@ -271,6 +271,20 @@ pub(crate) fn find_matches(text: &str, query: &str, case: bool) -> Vec<(usize, u
     }
     out
 }
+impl App {
+    /// The find switches, as the folder search wants them.
+    ///
+    /// One source: the find bar owns the three boxes, and anything else that matches text asks
+    /// here instead of keeping its own copy.
+    pub(crate) fn find_options(&self) -> super::matcher::Options {
+        super::matcher::Options {
+            case: self.find.case,
+            regex: self.find.regex,
+            whole: self.find.whole_word,
+        }
+    }
+}
+
 impl crate::FindState {
     /// `JUST_OPEN_QUERY=<text>`: open the bar already holding this query.
     pub(crate) fn with_probe_query() -> Self {

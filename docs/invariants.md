@@ -118,4 +118,19 @@ Ctrl+Shift+Z 一起吞掉，导致重做永不生效。两处都已修，并被�
 状态：**已完成**。断言：`a_limited_search_says_so_and_a_whole_one_reaches_the_end`；
 端到端：40 MB 文件末尾放 `TAILNEEDLE`，`--cmd find TAILNEEDLE` → `matches 1`。
 （受限提示的**显示**路径需要键盘输入，未做端到端验证，只覆盖了返回值。）
+## 9. 「这行算不算匹配」 —— 真相源：`app::matcher`
+
+查找栏的三个开关（区分大小写 / 正则 / 全词）是应用对「匹配」的定义。侧栏的文件夹搜索
+以前完全忽略它们：把查询和每一行都转小写再 `contains`，于是同一个词，文件内搜索和
+文件夹搜索给出不同答案。
+
+现在 `Matcher::new(query, Options) -> Result<Matcher, String>` 编译一次，
+`is_match(line)` 问很多次；侧栏通过 `App::find_options()` 拿到开关，不自己保存副本。
+正则写错返回 `Err`（侧栏不开始搜索），不是「零结果」。
+
+整词的边界规则与文档搜索一致（CJK 也算词字符），所以「中文」在「这是中文测试」里不是
+全词匹配 —— 两个地方的答案必须一样，哪怕结论反直觉。
+
+状态：**已完成**。断言：`the_three_switches_mean_one_thing_here`、
+`ranges_and_is_match_agree`、`the_walk_honours_case_whole_word_and_regex`。
 

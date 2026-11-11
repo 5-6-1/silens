@@ -22,6 +22,7 @@ pub(crate) mod fonts;
 pub(crate) mod frame;
 pub(crate) mod links;
 pub(crate) mod mapped;
+pub(crate) mod matcher;
 pub(crate) mod menu;
 pub(crate) mod menu_badge;
 mod menu_syntax;
