@@ -93,6 +93,8 @@ impl App {
                                 && configure.loads_text()
                         });
                         self.mode = if has_editor { Mode::Edit } else { Mode::View };
+                        // The one runtime switch records the decision `resolve_config` made.
+                        self.switch_config(config_index);
                         self.ensure_side();
                         self.force_mode();
                         self.last_active = Some(self.active);
@@ -111,12 +113,8 @@ impl App {
                                 crate::timing(&format!("mapped: {} lines", mapped.line_count()));
                                 state.mapped = Some(std::sync::Arc::new(mapped));
                             }
-                            // The size decided the configuration before the side did; recording it
-                            // keeps `resolved_config` from re-deriving a suffix default over it.
-                            match CONFIGURES[config_index].aspect() {
-                                Aspect::Edit => state.edit_config = Some(config_index),
-                                Aspect::Render => state.view_config = Some(config_index),
-                            }
+                            // Recorded through the one switch, never written here: a second writer
+                            // is how a tab ends up on a configuration nobody chose.
                             state.generation = generation;
                             let (len, crlf) = match self.tabs[self.active].data() {
                                 Data::Text(text) => (text.text.len(), text.crlf),

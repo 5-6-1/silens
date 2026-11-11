@@ -155,14 +155,27 @@ impl App {
     /// another.
     pub(crate) fn switch_config(&mut self, index: usize) -> usize {
         let index = self.reload_for_config(index);
-        let editing = matches!(self.mode, Mode::Edit);
+        // The side is a property of the configuration chosen, so the switch sets it: a render
+        // configuration puts the tab on the view side, and storing it in the *edit* slot (what
+        // the old caller did) made the next resolution reject it and fall back to 默认.
+        self.mode = match CONFIGURES[index].aspect() {
+            Aspect::Render => Mode::View,
+            Aspect::Edit => Mode::Edit,
+        };
+        self.focus_editor = matches!(self.mode, Mode::Edit);
+        self.render = None;
         if let Some(state) = self.state.get_mut(self.active) {
-            if editing {
-                state.edit_config = Some(index);
-            } else {
-                state.view_config = Some(index);
+            // The side lives on the tab: `self.mode` is only the active tab's view of it, and a
+            // report or a tab switch has to be able to ask each tab for its own.
+            state.mode = self.mode;
+            match CONFIGURES[index].aspect() {
+                Aspect::Render => state.view_config = Some(index),
+                Aspect::Edit => state.edit_config = Some(index),
             }
         }
+        // The session records the side and the configuration of each tab, so a switch has to be
+        // written down; persisting only on open left a stale choice for the next launch.
+        self.persist();
         index
     }
 

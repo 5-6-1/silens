@@ -22,7 +22,13 @@ impl App {
     /// that somehow sits there is moved to the edit side. This is what makes "the render side
     /// is never an editable text view" true by construction.
     pub(crate) fn ensure_side(&mut self) {
-        if matches!(self.mode, Mode::View) && !self.has_config(Aspect::Render) {
+        // Asking `resolved_config` keeps the reader's stored choice: a `.txt` set to Markdown
+        // resolves to a render configuration, so the tab stays on the view side. Checking
+        // "does any render config admit this suffix" threw that choice away and dropped the tab
+        // back to 默认 the next time it was opened.
+        if matches!(self.mode, Mode::View)
+            && CONFIGURES[self.resolved_config()].aspect() != Aspect::Render
+        {
             self.mode = Mode::Edit;
             self.focus_editor = true;
             self.render = None;
@@ -170,7 +176,12 @@ impl App {
     }
 
     pub(crate) fn active_suffix(&self) -> Option<String> {
-        self.tabs.get(self.active).and_then(|doc| match doc.ty() {
+        self.suffix_of(self.active)
+    }
+
+    /// The suffix of one tab, whatever tab is active.
+    pub(crate) fn suffix_of(&self, index: usize) -> Option<String> {
+        self.tabs.get(index).and_then(|doc| match doc.ty() {
             Ty::Suffix(suffix) => Some(suffix.clone()),
             _ => None,
         })
@@ -179,19 +190,25 @@ impl App {
     /// The configuration that governs the active tab: a manual pick, else the
     /// first configuration admitting the suffix, else plain text.
     pub(crate) fn resolved_config(&self) -> usize {
-        let suffix = self.active_suffix();
-        let editing = matches!(self.mode, Mode::Edit);
+        self.resolved_config_for(self.active, self.mode)
+    }
+
+    /// The configuration for one tab on one side, so a report can describe a tab that is not
+    /// active without pretending it is.
+    pub(crate) fn resolved_config_for(&self, index: usize, mode: Mode) -> usize {
+        let suffix = self.suffix_of(index);
+        let editing = matches!(mode, Mode::Edit);
         let stored = self
             .state
-            .get(self.active)
+            .get(index)
             .and_then(|state| if editing { state.edit_config } else { state.view_config });
         // The side and the configuration's aspect must agree; a stored choice that belongs
         // to the other side is ignored rather than shown under the wrong name.
         let wanted = if editing { Aspect::Edit } else { Aspect::Render };
-        // A read-only configuration admits no suffix — it is chosen by file size — so the
-        // admits() test would throw the choice away and fall back to the suffix default.
+        // A stored choice is the reader's, so only the aspect is checked: `admits` is the rule
+        // for *automatic* resolution, and gating a manual pick by it silently switched a .txt
+        // set to Markdown back to 默认 — the picker offered it, then ignored it.
         if let Some(index) = stored
-            && (CONFIGURES[index].admits(suffix.as_deref()) || CONFIGURES[index].read_only())
             && CONFIGURES[index].aspect() == wanted
         {
             return index;
@@ -207,7 +224,7 @@ impl App {
         // alone made a 500 MB file load whole on the first frame.
         let offered = crate::app::startup::resolve_config(
             suffix.as_deref(),
-            self.tabs.get(self.active).map_or(0, |doc| doc.size()),
+            self.tabs.get(index).map_or(0, |doc| doc.size()),
             &self.settings.config_for,
         );
         if CONFIGURES[offered].aspect() == wanted {

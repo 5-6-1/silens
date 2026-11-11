@@ -28,12 +28,15 @@ impl App {
         match command {
             Command::Tabs => {
                 let mut out = String::new();
-                let config = CONFIGURES[self.resolved_config()].name();
                 for (index, tab) in self.tabs.iter().enumerate() {
                     let dirty = self.state.get(index).is_some_and(|state| state.dirty);
                     // A `*` marks the active tab: without it a host cannot tell a tab switch
                     // from a dirty flag, and the MCP notifications would be guesses.
                     let mark = if index == self.active { "*" } else { "" };
+                    // Each row describes its own tab; the active tab's answer for every row hid
+                    // the mistake this column exists to show.
+                    let mode = self.state.get(index).map_or(self.mode, |state| state.mode);
+                    let config = CONFIGURES[self.resolved_config_for(index, mode)].name();
                     out.push_str(&format!(
                         "{mark}{index}\t{}\t{}\t{}\n",
                         if dirty { "dirty" } else { "clean" },
@@ -161,6 +164,11 @@ impl App {
                     return format!("error: 没有这个配置：{name}\n");
                 };
                 let index = self.switch_config(index);
+                // Same memory the picker keeps: a choice made here is a choice made by the reader.
+                if let Some(suffix) = self.active_suffix() {
+                    self.settings.config_for.insert(suffix, CONFIGURES[index].name().to_owned());
+                    self.settings.save();
+                }
                 format!("ok {}\n", CONFIGURES[index].name())
             }
             Command::Syntax(language) => {

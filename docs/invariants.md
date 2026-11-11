@@ -40,12 +40,24 @@
 状态：**已完成**。断言：`a_snapshot_recognises_its_own_text_and_nothing_else`；
 端到端：`--cmd insert` → `未保存` → `--cmd undo` → 干净。
 
-## 4. 文件用哪个配置 —— 真相源：待定（第 4 步）
+## 4. 文件用哪个配置 —— 真相源：`startup::resolve_config` + `App::switch_config`
 
-目标：`startup::resolve_config` 决定，`App::switch_config` 是唯一运行时入口。
-当前有 7 个决策点。
+打开时只有一个决定者：`resolve_config(后缀, 大小, config_for)`，顺序是**大小优先**，
+再是「按后缀记住的选择」，再是后缀默认。运行时只有一个切换入口 `App::switch_config`：
+它负责重载、切换侧别（渲染配置切到 view 侧）、把配置写进标签、并持久化会话。
 
-状态：**待做**。
+已删除的重复写入：`files.rs` 打开时直接写 `edit_config`/`view_config`、`session.rs`
+恢复时直接写、`menu.rs` 选择器自己切 mode。`config_for` 只记录**用户点的那一项**
+（大文件被改成只读时，记住的仍是点的那一项，大小规则会在下次打开时重新生效）。
+
+顺带修掉的三处：
+
+- `resolved_config` 不再用 `admits` 驳回手动选择，否则 `.txt` 切 Markdown 会被静默改回默认；
+- `ensure_side` 改为问 `resolved_config`，而不是「有没有渲染配置承认这个后缀」；
+- `tabs` 每行报告该标签自己的模式与配置，不再打印活动标签的答案，那会掩盖错误。
+
+状态：**已完成**。端到端证据：`.txt` 手动切 Markdown → 新 `.txt` 沿用 Markdown；
+40 MB `.txt`（记忆为 Markdown）→ 只读；退出重启 → 小文件 Markdown、大文件只读。
 
 ## 5. 提示 —— 真相源：待定（第 5 步）
 

@@ -40,18 +40,21 @@ impl App {
             self.open(path);
             restored += 1;
             let index = self.active;
-            // Size beats the recorded choice here too: a 150 MB file that was 默认 when the app
-            // quit must come back read-only, or a restart silently reloads it whole.
-            let big = self.tabs.get(index).is_some_and(|doc| doc.size() >= crate::READ_ONLY_BYTES);
             if let Some(state) = self.state.get_mut(index) {
                 state.mode = mode;
-                if big {
-                    state.view_config = Some(crate::configure::READ_ONLY_CONFIG);
-                    state.edit_config = Some(crate::configure::READ_ONLY_CONFIG);
-                } else {
-                    state.view_config = crate::configure::by_name(&view);
-                    state.edit_config = crate::configure::by_name(&edit);
-                }
+            }
+            // Size first, then the recorded choice, and both through the one switch: a 150 MB
+            // file that was 默认 when the app quit must come back read-only.
+            let big = self.tabs.get(index).is_some_and(|doc| doc.size() >= crate::READ_ONLY_BYTES);
+            let wanted = if big {
+                Some(crate::configure::READ_ONLY_CONFIG)
+            } else if matches!(mode, Mode::View) {
+                crate::configure::by_name(&view).or_else(|| crate::configure::by_name(&edit))
+            } else {
+                crate::configure::by_name(&edit).or_else(|| crate::configure::by_name(&view))
+            };
+            if let Some(index) = wanted {
+                self.switch_config(index);
             }
         }
         // The tab that was active stays active.

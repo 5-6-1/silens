@@ -310,23 +310,11 @@ impl App {
         if let Some(choice) = pick {
             // A render configuration puts the tab on the render side and an edit one on the
             // edit side: the choice *is* the side.
-            if let Some(index) = choice {
-                self.mode = match CONFIGURES[index].aspect() {
-                    Aspect::Render => Mode::View,
-                    Aspect::Edit => Mode::Edit,
-                };
-                self.focus_editor = matches!(self.mode, Mode::Edit);
-                self.render = None;
-            }
+            // `switch_config` sets the side as well, so the picker does not repeat it.
             // `picked` is the per-suffix memory; `choice` is what applies here (size may override).
             let picked = choice;
-            let choice = choice.map(|index| self.reload_for_config(index));
-            if let Some(state) = self.state.get_mut(self.active) {
-                if matches!(self.mode, Mode::Edit) {
-                    state.edit_config = choice;
-                } else {
-                    state.view_config = choice;
-                }
+            if let Some(index) = choice {
+                self.switch_config(index);
             }
             // Remember the choice for this suffix, so the next file of the same
             // kind opens the same way.
