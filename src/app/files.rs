@@ -3,6 +3,13 @@
 use crate::configure::Aspect;
 use std::path::PathBuf;
 
+/// Above this, the whole-file read waits for the reader to press a key.
+///
+/// A 1 GB file takes about a second to read and another to become a rope; paying that unasked,
+/// right after opening, is what made opening feel slower than the mapping alone. Under this size
+/// the wait is short enough to hide behind a glance, so it still loads on its own.
+pub(crate) const EAGER_BYTES: u64 = 256 * 1024 * 1024;
+
 use crate::{
     App, CONFIGURES, Data, Document, Kind, MAX_EDIT_BYTES, Mode, Sidebar, Source, TabState,
     WINDOW_BYTES, text_hash,
@@ -37,8 +44,10 @@ impl App {
             path
         };
         // A binary file is not a document with a strange encoding: say so, instead of opening a
-        // window of replacement characters and letting the reader work it out.
-        if let Ok(head) = std::fs::read(&path)
+        // window of replacement characters and letting the reader work it out. Only the head is
+        // read — reading the whole file here cost about a second per gigabyte, on every open,
+        // before anything was mapped.
+        if let Some(head) = read_head(&path)
             && crate::encoding::decode(&head).binary
         {
             self.notice_info(format!(
@@ -120,6 +129,11 @@ impl App {
                             && self.settings.auto_load_large
                         {
                             self.pending_load = Some(std::time::Instant::now());
+                            if self.tabs[self.active].size() > EAGER_BYTES {
+                                self.notice_info(
+                                    "只读打开：按任意键整篇载入，或从「视图」里关掉自动载入",
+                                );
+                            }
                         }
                         self.ensure_side();
                         self.force_mode();
@@ -281,4 +295,45 @@ pub(crate) fn first_window_bytes() -> usize {
         .ok()
         .and_then(|value| value.parse().ok())
         .unwrap_or(WINDOW_BYTES)
+}
+
+/// The first few kilobytes of a file, for deciding whether it is text at all.
+///
+/// `encoding::looks_binary` only looks at a sample anyway, and reading a gigabyte to answer a
+/// question about its first pages is what made opening a big file feel slow.
+const HEAD_BYTES: usize = 8 * 1024;
+
+fn read_head(path: &std::path::Path) -> Option<Vec<u8>> {
+    use std::io::Read;
+    let mut buffer = vec![0u8; HEAD_BYTES];
+    let mut file = std::fs::File::open(path).ok()?;
+    let read = file.read(&mut buffer).ok()?;
+    buffer.truncate(read);
+    Some(buffer)
+}
+
+#[cfg(test)]
+mod head_tests {
+    use super::{HEAD_BYTES, read_head};
+
+    fn sample(name: &str, bytes: usize) -> std::path::PathBuf {
+        let path = std::env::temp_dir().join(name);
+        std::fs::write(&path, vec![b'a'; bytes]).expect("a file to read");
+        path
+    }
+
+    #[test]
+    fn only_the_head_of_a_file_is_read() {
+        let path = sample("jo-head-big.txt", 200_000);
+        let head = read_head(&path).expect("a head");
+        assert_eq!(head.len(), HEAD_BYTES, "reading less than the sample would miss a binary");
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn a_missing_file_has_no_head() {
+        let path = std::env::temp_dir().join("jo-head-missing.txt");
+        let _ = std::fs::remove_file(&path);
+        assert!(read_head(&path).is_none());
+    }
 }

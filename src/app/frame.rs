@@ -237,8 +237,18 @@ impl App {
         // the read thread starts competing for the disk and the painter — but do not make them
         // wait if they have already begun to type.
         if let Some(opened) = self.pending_load {
-            let typed = ctx.input(|input| !input.events.is_empty());
-            if typed || opened.elapsed() >= SETTLE {
+            // A key, not any event: the window being focused is an event too, and treating that
+            // as "the reader is editing" made every huge file load itself the moment it opened.
+            let typed = ctx.input(|input| {
+                input.events.iter().any(|event| {
+                    matches!(event, egui::Event::Key { pressed: true, .. } | egui::Event::Text(_))
+                })
+            });
+            let eager = self
+                .tabs
+                .get(self.active)
+                .is_some_and(|doc| doc.size() <= super::files::EAGER_BYTES);
+            if typed || (eager && opened.elapsed() >= SETTLE) {
                 self.pending_load = None;
                 self.start_big_load();
             } else {

@@ -46,8 +46,10 @@ impl App {
             pending.push(request);
         }
         for request in pending {
+            let started = std::time::Instant::now();
             let answer = self.answer(request.command);
             let _ = request.reply.send(answer);
+            crate::timing(&format!("control answered in {} ms", started.elapsed().as_millis()));
         }
     }
 

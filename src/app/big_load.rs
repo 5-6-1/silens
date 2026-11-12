@@ -30,8 +30,14 @@ impl BigLoad {
             read_and_decode(&path, encoding, progress).map(|text| {
                 // Building the rope and hashing it belong here: on the UI thread a 150 MB file made
                 // the window stop for about half a second at the end of the load.
+                let hashing = std::time::Instant::now();
                 let saved = crate::Snapshot::of(&text, crlf);
-                (crate::app::doc::Doc::new(text), saved)
+                let hash_ms = hashing.elapsed().as_secs_f64() * 1000.0;
+                let roping = std::time::Instant::now();
+                let doc = crate::app::doc::Doc::new(text);
+                let rope_ms = roping.elapsed().as_secs_f64() * 1000.0;
+                crate::timing(&format!("big load hash {hash_ms:.0} ms rope {rope_ms:.0} ms"));
+                (doc, saved)
             })
         });
         Self { tab, target, megabytes: total as f64 / 1_048_576.0, job }
@@ -65,6 +71,7 @@ fn read_and_decode(
 ) -> Result<String, String> {
     use std::io::Read;
     let mut file = std::fs::File::open(path).map_err(|error| error.to_string())?;
+    let reading = std::time::Instant::now();
     let mut bytes = Vec::new();
     let mut buffer = vec![0u8; CHUNK];
     let mut read_so_far = 0u64;
@@ -87,7 +94,14 @@ fn read_and_decode(
     }
     // The mapping already answered which encoding this file is; decoding it again with the same
     // label keeps the editable text identical to what the reader was looking at.
-    Ok(crate::encoding::decode_with(&bytes, encoding))
+    let read_ms = reading.elapsed().as_secs_f64() * 1000.0;
+    let decoding = std::time::Instant::now();
+    let text = crate::encoding::decode_owned(bytes, encoding);
+    crate::timing(&format!(
+        "big load read {read_ms:.0} ms decode {:.0} ms",
+        decoding.elapsed().as_secs_f64() * 1000.0
+    ));
+    Ok(text)
 }
 impl crate::App {
     /// The load running for the active tab: fraction and size, for the status line.
