@@ -128,7 +128,13 @@ impl App {
                     self.settings.auto_load_large = !self.settings.auto_load_large;
                     if !self.settings.auto_load_large {
                         self.loads.clear();
-                        self.pending_load = None;
+                        for state in &mut self.state {
+                            state.view.pending_load = None;
+                        }
+                    } else {
+                        // Turning it on applies to what is on screen now, not only to the next
+                        // file opened.
+                        self.want_load(self.active);
                     }
                     self.settings.save();
                     ui.close();

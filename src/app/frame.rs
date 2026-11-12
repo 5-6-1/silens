@@ -2,9 +2,6 @@
 
 use crate::*;
 
-/// How long a big file stays a mapped view before the whole-file read starts behind it.
-const SETTLE: std::time::Duration = std::time::Duration::from_millis(350);
-
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.frames.begin();
@@ -69,6 +66,9 @@ impl App {
             // A stale mode must not leave the tab showing a text view under a renderer's name.
             self.ensure_side();
             self.last_active = Some(self.active);
+            // A big file that is only being looked at now still wants to be read: the ask died
+            // with the tab it was made for, so switching tabs re-asks for the one in front.
+            self.want_load(self.active);
         }
         ctx.all_styles_mut(|style| style.interaction.tooltip_delay = TOOLTIP_DELAY);
         let full = ctx.content_rect();
@@ -233,24 +233,7 @@ impl App {
         self.conflict_banner(ui, body);
         self.outline_panel(ui, body);
         self.notice_panel(ui, body);
-        // A big file has been on screen since `pending_load`: give the reader that screen before
-        // the read thread starts competing for the disk and the painter — but do not make them
-        // wait if they have already begun to type.
-        if let Some(opened) = self.pending_load {
-            // A key, not any event: the window being focused is an event too, and treating that
-            // as "the reader is editing" made every huge file load itself the moment it opened.
-            let typed = ctx.input(|input| {
-                input.events.iter().any(|event| {
-                    matches!(event, egui::Event::Key { pressed: true, .. } | egui::Event::Text(_))
-                })
-            });
-            if typed || opened.elapsed() >= SETTLE {
-                self.pending_load = None;
-                self.start_big_load();
-            } else {
-                ctx.request_repaint_after(SETTLE);
-            }
-        }
+        self.start_a_pending_load(&ctx);
         self.status_strip(&ctx, status);
 
         self.overlays(&ctx);

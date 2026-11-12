@@ -93,4 +93,7 @@ pub(crate) struct TabView {
     pub(crate) outline: Option<Vec<crate::app::outline::Entry>>,
     /// The running outline scan, if any.
     pub(crate) outline_job: Option<crate::app::job::Job<Vec<crate::app::outline::Entry>>>,
+    /// When this tab first asked to be read whole: the load starts once the reader has had the
+    /// first screen, and one tab's clock never cancels another's.
+    pub(crate) pending_load: Option<std::time::Instant>,
 }

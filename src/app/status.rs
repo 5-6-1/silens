@@ -56,7 +56,9 @@ impl App {
         // 只读 means the reader does not want the whole file: stop the read instead of finishing.
         if CONFIGURES[index].read_only() {
             self.loads.retain(|load| load.tab != self.active);
-            self.pending_load = None;
+            if let Some(state) = self.state.get_mut(self.active) {
+                state.view.pending_load = None;
+            }
         }
         self.mode = match CONFIGURES[index].aspect() {
             Aspect::Render => Mode::View,
@@ -129,83 +131,6 @@ impl App {
         effective
     }
 
-    pub(crate) fn start_big_load(&mut self) {
-        let tab = self.active;
-        let Some(path) = self.tabs.get(tab).and_then(|doc| match doc.source() {
-            crate::Source::Direct(path) => Some(path.clone()),
-            _ => None,
-        }) else {
-            return;
-        };
-        let own = crate::app::startup::resolve_config(
-            self.active_suffix().as_deref(),
-            0,
-            &self.settings.config_for,
-        );
-        if CONFIGURES[own].aspect() != Aspect::Edit || CONFIGURES[own].read_only() {
-            return;
-        }
-        let encoding = self
-            .state
-            .get(tab)
-            .and_then(|state| state.edit.editor.as_ref())
-            .map_or("UTF-8", |doc| doc.encoding());
-        self.loads.retain(|load| load.tab != tab);
-        let crlf = self.tabs.get(tab).is_some_and(|doc| match doc.data() {
-            Data::Text(text) => text.crlf,
-            _ => false,
-        });
-        self.loads.push(super::big_load::BigLoad::start(tab, path, own, encoding, crlf));
-    }
-
-    pub(crate) fn poll_big_loads(&mut self) -> bool {
-        let mut pending = Vec::new();
-        for mut load in std::mem::take(&mut self.loads) {
-            match load.poll() {
-                Some(Ok((doc, saved))) => {
-                    let started = std::time::Instant::now();
-                    self.finish_big_load(load.tab, load.target, doc, saved);
-                    crate::timing(&format!(
-                        "install big load: {} ms",
-                        started.elapsed().as_millis()
-                    ));
-                }
-                Some(Err(error)) => self.notice_error(format!("载入整篇失败：{error}")),
-                None => pending.push(load),
-            }
-        }
-        self.loads = pending;
-        !self.loads.is_empty()
-    }
-
-    fn finish_big_load(
-        &mut self, tab: usize, target: usize, doc: super::doc::Doc, saved: crate::Snapshot,
-    ) {
-        if tab >= self.tabs.len() || Some(tab) != Some(self.active) {
-            return;
-        }
-        let keep = self
-            .state
-            .get(tab)
-            .and_then(|state| state.edit.editor.as_ref())
-            .map(|doc| doc.line_col(doc.caret()));
-        if let Some(state) = self.state.get_mut(tab) {
-            state.edit.editor = Some(doc);
-            state.edit.saved = saved;
-            state.view.keep_caret = keep;
-            state.edit.dirty = false;
-            state.edit.hash_job = None;
-            state.view.edit_pending = true;
-        }
-        self.mode = Mode::Edit;
-        self.focus_editor = true;
-        if let Some(state) = self.state.get_mut(tab) {
-            state.file.mode = Mode::Edit;
-            state.file.edit_config = Some(target);
-        }
-        self.render = None;
-        self.notice_info(format!("已载入整篇 · {}", CONFIGURES[target].name()));
-    }
     pub(crate) fn cycle_config(&mut self) {
         let suffix = self.active_suffix();
         let editing = matches!(self.mode, Mode::Edit);

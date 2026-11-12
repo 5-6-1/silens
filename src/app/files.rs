@@ -115,13 +115,15 @@ impl App {
                         self.mode = if has_editor { Mode::Edit } else { Mode::View };
                         // The one runtime switch records the decision `resolve_config` made.
                         self.switch_config(config_index);
-                        // A big file opens read-only so the window appears at once; the read runs
-                        // *after* the first paint (`pending_load`), because a thread chewing
-                        // through 150 MB during that paint made opening feel slower than before.
+                        // A big file opens read-only so the window appears at once; its read is
+                        // asked for here and starts after the first screen. The ask has to be
+                        // made at open time: the configuration it came from is 只读, and `want_load`
+                        // would read that as the reader's own choice.
                         if self.tabs[self.active].size() >= crate::READ_ONLY_BYTES
                             && self.settings.auto_load_large
+                            && let Some(state) = self.state.get_mut(self.active)
                         {
-                            self.pending_load = Some(std::time::Instant::now());
+                            state.view.pending_load = Some(std::time::Instant::now());
                         }
                         self.ensure_side();
                         self.force_mode();

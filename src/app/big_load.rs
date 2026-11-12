@@ -5,6 +5,9 @@
 //! reports how far it got, and hands the text back when it is done. The tab stays read-only until
 //! then — the switch happens when there is something to switch to.
 
+use crate::configure::Aspect;
+use crate::{CONFIGURES, Data, Mode};
+
 /// One load in flight, for one tab.
 pub(crate) struct BigLoad {
     /// The tab it belongs to.
@@ -19,6 +22,49 @@ pub(crate) struct BigLoad {
 
 /// How much one read asks for: large enough to be fast, small enough to report progress.
 const CHUNK: usize = 4 * 1024 * 1024;
+
+/// How long a tab must have been on screen before its read starts.
+///
+/// The first screen of a big file is a mapping and costs almost nothing; the read that follows is
+/// what competes with painting it, so it waits until the reader has seen something.
+pub(crate) const SETTLE: std::time::Duration = std::time::Duration::from_millis(350);
+
+impl crate::App {
+    /// Start at most one pending read, the oldest ask first.
+    ///
+    /// One at a time on purpose: opening three big files should fill them in turn, not make three
+    /// workers fight for the disk while the reader is trying to scroll one of them.
+    pub(crate) fn start_a_pending_load(&mut self, ctx: &egui::Context) {
+        if !self.loads.is_empty() {
+            return;
+        }
+        // A key, not any event: the window being focused is an event too, and treating that as
+        // "the reader is editing" made every huge file load itself the moment it opened.
+        let typed = ctx.input(|input| {
+            input.events.iter().any(|event| {
+                matches!(event, egui::Event::Key { pressed: true, .. } | egui::Event::Text(_))
+            })
+        });
+        let now = std::time::Instant::now();
+        let asked = (0..self.tabs.len())
+            .filter_map(|tab| Some((tab, self.state.get(tab)?.view.pending_load?)))
+            .collect::<Vec<_>>();
+        let Some((tab, _)) = asked
+            .iter()
+            .find(|(_, opened)| typed || now.duration_since(*opened) >= SETTLE)
+            .copied()
+        else {
+            if !asked.is_empty() {
+                ctx.request_repaint_after(SETTLE);
+            }
+            return;
+        };
+        if let Some(state) = self.state.get_mut(tab) {
+            state.view.pending_load = None;
+        }
+        self.start_big_load(tab);
+    }
+}
 
 impl BigLoad {
     /// Start reading `path` for `tab`; the worker decodes with `encoding`.
@@ -127,5 +173,139 @@ impl crate::App {
             })
             .collect();
         ui.painter().add(egui::Shape::line(points, egui::Stroke::new(1.4, crate::theme::accent())));
+    }
+}
+
+impl crate::App {
+    /// Every tab carries its own clock: opening three big files used to leave only the last one
+    /// loaded, because a single `pending_load` on the app was overwritten each time, and coming
+    /// back to an older tab never set it again. Now the ask lives with the tab.
+    pub(crate) fn want_load(&mut self, tab: usize) {
+        if !self.settings.auto_load_large {
+            return;
+        }
+        let Some(size) = self.tabs.get(tab).map(crate::Document::size) else {
+            return;
+        };
+        if size < crate::READ_ONLY_BYTES {
+            return;
+        }
+        let Some(state) = self.state.get_mut(tab) else {
+            return;
+        };
+        // A model means the file is already in memory; a pending ask or a running load means
+        // there is nothing to add. A tab the reader put on 只读 keeps their choice.
+        if state.edit.editor.is_some()
+            || state.view.pending_load.is_some()
+            || state.file.edit_config == Some(crate::configure::READ_ONLY_CONFIG)
+        {
+            return;
+        }
+        state.view.pending_load = Some(std::time::Instant::now());
+    }
+
+    pub(crate) fn start_big_load(&mut self, tab: usize) {
+        let Some(path) = self.tabs.get(tab).and_then(|doc| match doc.source() {
+            crate::Source::Direct(path) => Some(path.clone()),
+            _ => None,
+        }) else {
+            return;
+        };
+        let own = crate::app::startup::resolve_config(
+            self.suffix_of(tab).as_deref(),
+            0,
+            &self.settings.config_for,
+        );
+        if CONFIGURES[own].aspect() != Aspect::Edit || CONFIGURES[own].read_only() {
+            return;
+        }
+        let encoding = self
+            .state
+            .get(tab)
+            .and_then(|state| state.edit.editor.as_ref())
+            .map_or("UTF-8", |doc| doc.encoding());
+        self.loads.retain(|load| load.tab != tab);
+        let crlf = self.tabs.get(tab).is_some_and(|doc| match doc.data() {
+            Data::Text(text) => text.crlf,
+            _ => false,
+        });
+        self.loads.push(super::big_load::BigLoad::start(tab, path, own, encoding, crlf));
+    }
+
+    pub(crate) fn poll_big_loads(&mut self) -> bool {
+        let mut pending = Vec::new();
+        for mut load in std::mem::take(&mut self.loads) {
+            match load.poll() {
+                Some(Ok((doc, saved))) => {
+                    let started = std::time::Instant::now();
+                    self.finish_big_load(load.tab, load.target, doc, saved);
+                    crate::timing(&format!(
+                        "install big load: {} ms",
+                        started.elapsed().as_millis()
+                    ));
+                }
+                Some(Err(error)) => self.notice_error(format!("载入整篇失败：{error}")),
+                None => pending.push(load),
+            }
+        }
+        self.loads = pending;
+        !self.loads.is_empty()
+    }
+
+    fn finish_big_load(
+        &mut self, tab: usize, target: usize, doc: super::doc::Doc, saved: crate::Snapshot,
+    ) {
+        if tab >= self.tabs.len() {
+            return;
+        }
+        // The tab that was read may not be the one on screen: a background load belongs to its
+        // own tab, and dropping it here was why only the last of several big files ever loaded.
+        let on_screen = tab == self.active;
+        let keep = self
+            .state
+            .get(tab)
+            .and_then(|state| state.edit.editor.as_ref())
+            .map(|doc| doc.line_col(doc.caret()));
+        if let Some(state) = self.state.get_mut(tab) {
+            state.edit.editor = Some(doc);
+            state.edit.saved = saved;
+            state.view.keep_caret = keep;
+            state.edit.dirty = false;
+            state.edit.hash_job = None;
+            state.view.edit_pending = true;
+            state.file.mode = Mode::Edit;
+            state.file.edit_config = Some(target);
+        }
+        if !on_screen {
+            return;
+        }
+        self.mode = Mode::Edit;
+        self.focus_editor = true;
+        self.render = None;
+        self.notice_info(format!("已载入整篇 · {}", CONFIGURES[target].name()));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::{Duration, Instant};
+
+    /// Two big files opened one after the other: the second must not cancel the first's ask.
+    #[test]
+    fn one_tabs_ask_does_not_cancel_anothers() {
+        let mut app = crate::App::new();
+        for _ in 0..2 {
+            app.tabs.push(crate::Document::untitled());
+            app.state.push(Default::default());
+        }
+        let long_ago = Instant::now().checked_sub(Duration::from_secs(1)).expect("a past instant");
+        app.state[0].view.pending_load = Some(long_ago);
+        app.state[1].view.pending_load = Some(long_ago);
+        app.start_a_pending_load(&egui::Context::default());
+        assert!(app.state[0].view.pending_load.is_none(), "the oldest ask was taken up");
+        assert!(
+            app.state[1].view.pending_load.is_some(),
+            "the second tab kept its own ask for the next frame"
+        );
     }
 }
