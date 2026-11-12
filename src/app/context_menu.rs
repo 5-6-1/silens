@@ -19,25 +19,25 @@ use crate::Action;
 pub(crate) fn attach(response: &egui::Response) -> Option<Action> {
     let mut action = None;
     response.context_menu(|ui| {
-        if ui.button("撤销  Ctrl+Z").clicked() {
+        if button(ui, "撤销", "Ctrl+Z") {
             action = Some(Action::Undo);
             ui.close();
         }
-        if ui.button("重做  Ctrl+Shift+Z").clicked() {
+        if button(ui, "重做", "Ctrl+Shift+Z") {
             action = Some(Action::Redo);
             ui.close();
         }
         ui.separator();
-        if ui.button("复制  Ctrl+C").clicked() {
+        if button(ui, "复制", "Ctrl+C") {
             action = Some(Action::Copy);
             ui.close();
         }
-        if ui.button("剪切  Ctrl+X").clicked() {
+        if button(ui, "剪切", "Ctrl+X") {
             action = Some(Action::Cut);
             ui.close();
         }
         ui.separator();
-        if ui.button("全选  Ctrl+A").clicked() {
+        if button(ui, "全选", "Ctrl+A") {
             action = Some(Action::SelectAll);
             ui.close();
         }
@@ -51,16 +51,21 @@ pub(crate) fn attach(response: &egui::Response) -> Option<Action> {
             ui.close();
         }
         ui.separator();
-        if ui.button("保存  Ctrl+S").clicked() {
+        if button(ui, "保存", "Ctrl+S") {
             action = Some(Action::Save);
             ui.close();
         }
-        if ui.button("关闭标签  Ctrl+W").clicked() {
+        if button(ui, "关闭标签", "Ctrl+W") {
             action = Some(Action::CloseTab);
             ui.close();
         }
     });
     action
+}
+
+/// One menu row: the label on the left, its keys on the right, the way a menu reads.
+fn button(ui: &mut egui::Ui, label: &str, keys: &str) -> bool {
+    ui.add(egui::Button::new(label).shortcut_text(keys)).clicked()
 }
 
 impl crate::App {

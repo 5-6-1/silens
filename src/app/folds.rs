@@ -23,7 +23,6 @@ impl Fold {
 }
 
 /// The folds of one tab, with the prefix sums the mapping needs.
-#[derive(Default)]
 pub(crate) struct Folds {
     ranges: Vec<Fold>,
     /// `prefix[i]` is how many rows `ranges[0..=i]` hide altogether.
@@ -31,9 +30,37 @@ pub(crate) struct Folds {
     scan: super::fold_scan::Scan,
     /// The line count the ranges were last reconciled with.
     rows_seen: usize,
+    /// What counts as a block in this tab's file; braces until the suffix says otherwise.
+    rule: super::fold_rule::Rule,
+}
+
+impl Default for Folds {
+    fn default() -> Self {
+        Self {
+            ranges: Vec::new(),
+            prefix: Vec::new(),
+            scan: super::fold_scan::Scan::default(),
+            rows_seen: 0,
+            rule: super::fold_rule::Rule::Braces,
+        }
+    }
 }
 
 impl Folds {
+    /// Read this tab's blocks by another rule, dropping what the old one decided.
+    ///
+    /// A block found by counting braces means nothing in a file read by indentation, so a rule
+    /// change starts over: the cached ends go, and so do the folds that were made from them.
+    pub(crate) fn use_rule(&mut self, rule: super::fold_rule::Rule) {
+        if self.rule == rule {
+            return;
+        }
+        self.rule = rule;
+        self.scan.clear();
+        self.ranges.clear();
+        self.prefix.clear();
+    }
+
     /// Fold the block that `start` opens and that closes at `end`.
     ///
     /// A fold inside another fold is dropped: it is not on screen, and keeping it would make
@@ -177,8 +204,13 @@ impl Folds {
 
     /// Where the block a candidate row opens ends, when it can be folded at all.
     pub(crate) fn block_end(&mut self, doc: &super::doc::Doc, row: usize) -> Option<usize> {
-        let end = self.scan.end_of(doc, row)?;
+        let end = self.scan.end_of(doc, row, self.rule)?;
         (end > row + 1).then_some(end)
+    }
+
+    /// Whether a click on `row` would fold or unfold something.
+    pub(crate) fn can_toggle(&mut self, doc: &super::doc::Doc, row: usize) -> bool {
+        self.is_header(row) || self.covering(row).is_some() || self.block_end(doc, row).is_some()
     }
 
     /// Fold the block on `row`, or unfold it when it is already folded.

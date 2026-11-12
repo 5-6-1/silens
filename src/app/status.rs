@@ -68,6 +68,7 @@ impl App {
         // tab to a configuration that declares a different set of parameters.
         let suffix = self.suffix_of(self.active);
         let values = super::startup::rule_values(suffix.as_deref(), index, &self.settings);
+        let rule = super::fold_rule::Rule::of(suffix.as_deref());
         if let Some(state) = self.state.get_mut(self.active) {
             // The side lives on the tab: `self.mode` is only the active tab's view of it, and a
             // report or a tab switch has to be able to ask each tab for its own.
@@ -77,6 +78,8 @@ impl App {
                 Aspect::Edit => state.edit_config = Some(index),
             }
             state.values = values;
+            // A block is spelled differently per language, so the tab folds by its suffix's rule.
+            state.folds.use_rule(rule);
         }
         // The session records the side and the configuration of each tab, so a switch has to be
         // written down; persisting only on open left a stale choice for the next launch.

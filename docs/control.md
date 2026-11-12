@@ -27,7 +27,7 @@ just-open --cmd find TARGET     # 在当前文件里查找，读回命中行号�
 | `config <name>` | `ok <规范名>`；不认识的名字报 `error:` |
 | `syntax <lang>` | `ok <后缀> -> <语言>`；空语言清除设置并回到自动 |
 | `save` | `ok saved` |
-| `fold [line]` | `ok folds <n> rows hidden <m>`；1 基行，省略用光标行，已折叠则该块展开 |
+| `fold [line]` | `ok folds <n> rows hidden <m>`；1 基行，省略用光标行，已折叠则该块展开。块的边界按后缀的规则算：Rust/JSON 数花括号，Python/YAML 按缩进，Ruby/Lua/Elixir 认 `def`…`end` |
 | `unfold` | `ok unfolded <n>`（打开的折叠数） |
 | `close` | `ok closed` |
 | `quit` | `ok bye`，窗口在下一帧关闭（有未保存内容时照例先问） |

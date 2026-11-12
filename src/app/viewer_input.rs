@@ -27,8 +27,14 @@ pub(crate) fn pointer(
     };
     let shift = ui.input(|input| input.modifiers.shift);
     // Over text the pointer is an I-beam; that is how a reader knows it can be placed.
-    if response.hovered() {
+    // The gutter is not text: a click there folds (the fold gutter sets its own cursor) and must
+    // leave the caret where the reader put it last.
+    let in_gutter = pointer.x < canvas.gutter;
+    if response.hovered() && !in_gutter {
         ui.ctx().set_cursor_icon(egui::CursorIcon::Text);
+    }
+    if in_gutter {
+        return (None, menu);
     }
     if response.double_clicked() {
         let index = canvas.index_at(ui, doc, map, pointer.y, pointer.x);

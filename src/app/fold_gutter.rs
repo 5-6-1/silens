@@ -54,10 +54,7 @@ pub(crate) fn toggle_target(
         return None;
     }
     let row = folds.row_at(hovered(ui, canvas)?);
-    if folds.is_header(row) || folds.covering(row).is_some() {
-        return Some(row);
-    }
-    folds.block_end(doc, row).map(|_| row)
+    folds.can_toggle(doc, row).then_some(row)
 }
 
 /// Fold or unfold whatever the pointer clicked in the arrow column, if anything.
@@ -65,12 +62,17 @@ pub(crate) fn click_toggle(
     ui: &egui::Ui, canvas: &Canvas, settings: &mut super::viewer_settings::ViewSettings<'_>,
     doc: &Doc,
 ) -> Option<usize> {
+    let wrap_on = settings.wrap_enabled;
+    let folds = &mut **settings.folds.as_mut()?;
+    let target = toggle_target(ui, canvas, folds, doc, wrap_on);
+    if target.is_some() {
+        // The gutter is a control here, not text: the pointer says so before the click does.
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
     if !ui.input(|input| input.pointer.primary_clicked()) {
         return None;
     }
-    let wrap_on = settings.wrap_enabled;
-    let folds = &mut **settings.folds.as_mut()?;
-    toggle_target(ui, canvas, folds, doc, wrap_on)
+    target
 }
 
 /// Draw the arrows for the visible rows.
@@ -103,7 +105,7 @@ pub(crate) fn arrows(
         return;
     };
     let row = folds.row_at(visual);
-    if folds.is_header(row) || !opens_a_block(doc, row) {
+    if folds.is_header(row) || !folds.can_toggle(doc, row) {
         return;
     }
     arrow(painter, number_slot(canvas, canvas.row_y(visual)), canvas.row_h * 0.24, true, open);
@@ -119,14 +121,6 @@ pub(crate) fn takes_the_number(
     folds: Option<&Folds>, hover: Option<usize>, visual: usize, row: usize,
 ) -> bool {
     hover == Some(visual) || folds.is_some_and(|folds| folds.is_header(row))
-}
-
-/// Whether a row looks like the head of a block: its last visible character opens a brace.
-///
-/// This is a hint, not a promise — a click still asks [`Folds::block_end`] whether the block really
-/// closes below, so a line ending in `{` inside a comment folds nothing instead of folding wrongly.
-pub(crate) fn opens_a_block(doc: &Doc, row: usize) -> bool {
-    doc.line_text(row).trim_end().ends_with('{')
 }
 
 /// One triangle, `half` points from the centre to its corners.

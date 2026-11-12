@@ -13,6 +13,7 @@
 use std::collections::BTreeMap;
 
 use super::doc::Doc;
+use super::fold_rule::{Rule, keyword_delta};
 
 /// The furthest a block may reach, in rows and in bytes. A fold that would swallow thousands
 /// of lines is not a fold a reader asked for, and the scan has to stay cheap.
@@ -34,11 +35,15 @@ impl Scan {
     }
 
     /// The row after the block that `row` opens, when folding it would hide anything.
-    pub(crate) fn end_of(&mut self, doc: &Doc, row: usize) -> Option<usize> {
+    pub(crate) fn end_of(&mut self, doc: &Doc, row: usize, rule: Rule) -> Option<usize> {
         if let Some(&answer) = self.known.get(&row) {
             return answer;
         }
-        let answer = find_block_end(doc, row);
+        let answer = match rule {
+            Rule::Braces => find_block_end(doc, row),
+            Rule::Indent => find_indent_end(doc, row),
+            Rule::Keyword(words) => find_keyword_end(doc, row, words),
+        };
         if self.known.len() >= CACHE_MAX {
             self.known.clear();
         }
@@ -50,6 +55,47 @@ impl Scan {
     pub(crate) fn cached(&self) -> usize {
         self.known.len()
     }
+}
+
+/// The last row indented past `row`, for a language where indentation is the block.
+fn find_indent_end(doc: &Doc, row: usize) -> Option<usize> {
+    let header = doc.line_text(row);
+    let base = indent_of(&header);
+    let last = doc.line_count().min(row.saturating_add(CAP_ROWS + 1));
+    let mut end = None;
+    for line in row + 1..last {
+        let text = doc.line_text(line);
+        if text.trim().is_empty() {
+            // A blank row belongs to the body: it sits between two indented ones.
+            continue;
+        }
+        if indent_of(&text) <= base {
+            break;
+        }
+        end = Some(line + 1);
+    }
+    end
+}
+
+/// Read forward counting `def`/`end`-style words until the header's block closes.
+fn find_keyword_end(doc: &Doc, row: usize, words: &super::fold_rule::Keywords) -> Option<usize> {
+    let mut depth = keyword_delta(words, &doc.line_text(row));
+    if depth <= 0 {
+        return None;
+    }
+    let last = doc.line_count().min(row.saturating_add(CAP_ROWS + 1));
+    for line in row + 1..last {
+        depth += keyword_delta(words, &doc.line_text(line));
+        if depth <= 0 {
+            return Some(line + 1);
+        }
+    }
+    None
+}
+
+/// How far a row is indented, counting a tab as one step.
+fn indent_of(text: &str) -> usize {
+    text.chars().take_while(|c| c.is_whitespace()).count()
 }
 
 /// Read forward from `row` until the braces it opened are closed again.
@@ -163,73 +209,101 @@ mod tests {
         let text = "fn a() {\n    let x = 1;\n    let y = 2;\n}\n\nfn b() {}\n";
         let mut scan = Scan::default();
         // Rows: 0 fn a, 1..2 body, 3 `}`. Folding hides rows 1..=3, so the next row is 4.
-        assert_eq!(scan.end_of(&doc(text), 0), Some(4));
-        assert_eq!(scan.end_of(&doc(text), 4), None, "a blank row opens nothing");
-        assert_eq!(scan.end_of(&doc(text), 5), None, "one line hides nothing");
+        assert_eq!(scan.end_of(&doc(text), 0, Rule::Braces), Some(4));
+        assert_eq!(scan.end_of(&doc(text), 4, Rule::Braces), None, "a blank row opens nothing");
+        assert_eq!(scan.end_of(&doc(text), 5, Rule::Braces), None, "one line hides nothing");
     }
 
     #[test]
     fn braces_inside_a_string_do_not_count() {
         let text = "fn a() {\n    let s = \"}\";\n    let t = '{';\n}\n";
         let mut scan = Scan::default();
-        assert_eq!(scan.end_of(&doc(text), 0), Some(4));
+        assert_eq!(scan.end_of(&doc(text), 0, Rule::Braces), Some(4));
     }
 
     #[test]
     fn braces_inside_comments_do_not_count() {
         let text = "fn a() {\n    // a closing brace: }\n    /* } } */\n    let x = 1;\n}\n";
         let mut scan = Scan::default();
-        assert_eq!(scan.end_of(&doc(text), 0), Some(5));
+        assert_eq!(scan.end_of(&doc(text), 0, Rule::Braces), Some(5));
     }
 
     #[test]
     fn nested_blocks_each_report_their_own_end() {
         let text = "impl A {\n    fn a() {\n        let x = 1;\n    }\n}\n";
         let mut scan = Scan::default();
-        assert_eq!(scan.end_of(&doc(text), 0), Some(5), "the impl closes last");
-        assert_eq!(scan.end_of(&doc(text), 1), Some(4), "the method closes first");
+        assert_eq!(scan.end_of(&doc(text), 0, Rule::Braces), Some(5), "the impl closes last");
+        assert_eq!(scan.end_of(&doc(text), 1, Rule::Braces), Some(4), "the method closes first");
     }
 
     #[test]
     fn a_line_that_closes_more_than_it_opens_is_not_a_header() {
         let text = "}\n}\n";
         let mut scan = Scan::default();
-        assert_eq!(scan.end_of(&doc(text), 0), None);
-        assert_eq!(scan.end_of(&doc(text), 1), None);
+        assert_eq!(scan.end_of(&doc(text), 0, Rule::Braces), None);
+        assert_eq!(scan.end_of(&doc(text), 1, Rule::Braces), None);
     }
 
     #[test]
     fn an_unclosed_block_offers_nothing() {
         let text = "fn a() {\n    let x = 1;\n";
         let mut scan = Scan::default();
-        assert_eq!(scan.end_of(&doc(text), 0), None);
+        assert_eq!(scan.end_of(&doc(text), 0, Rule::Braces), None);
     }
 
     #[test]
     fn a_json_object_folds_and_a_brace_in_a_key_does_not() {
         let text = "{\n  \"a}\": 1,\n  \"b\": [\n    2\n  ]\n}\n";
         let mut scan = Scan::default();
-        assert_eq!(scan.end_of(&doc(text), 0), Some(6));
-        assert_eq!(scan.end_of(&doc(text), 2), Some(5), "the array folds too");
+        assert_eq!(scan.end_of(&doc(text), 0, Rule::Braces), Some(6));
+        assert_eq!(scan.end_of(&doc(text), 2, Rule::Braces), Some(5), "the array folds too");
     }
 
     #[test]
     fn an_apostrophe_in_prose_does_not_open_a_literal() {
         let text = "fn a() {\n    // don't fold this\n    let x = 1;\n}\n";
         let mut scan = Scan::default();
-        assert_eq!(scan.end_of(&doc(text), 0), Some(4));
+        assert_eq!(scan.end_of(&doc(text), 0, Rule::Braces), Some(4));
     }
 
     #[test]
     fn the_answer_is_cached_and_the_cache_can_be_dropped() {
         let text = "fn a() {\n    let x = 1;\n}\n";
         let mut scan = Scan::default();
-        assert_eq!(scan.end_of(&doc(text), 0), Some(3));
+        assert_eq!(scan.end_of(&doc(text), 0, Rule::Braces), Some(3));
         assert_eq!(scan.cached(), 1);
-        assert_eq!(scan.end_of(&doc(text), 0), Some(3));
+        assert_eq!(scan.end_of(&doc(text), 0, Rule::Braces), Some(3));
         assert_eq!(scan.cached(), 1, "a second look is free");
         scan.clear();
         assert_eq!(scan.cached(), 0);
-        assert_eq!(scan.end_of(&doc(text), 0), Some(3), "an edit asks again");
+        assert_eq!(scan.end_of(&doc(text), 0, Rule::Braces), Some(3), "an edit asks again");
+    }
+
+    #[test]
+    fn a_python_def_folds_to_the_last_row_indented_past_it() {
+        let text = "class A:\n    def f(self):\n        return 1\n\n    def g(self):\n        return 2\n\ndef h():\n    pass\n";
+        let mut scan = Scan::default();
+        // Rows: 0 class, 1 def f, 2 return, 3 blank, 4 def g, 5 return, 6 blank, 7 def h, 8 pass.
+        assert_eq!(scan.end_of(&doc(text), 0, Rule::Indent), Some(6), "the class ends after def g");
+        assert_eq!(scan.end_of(&doc(text), 1, Rule::Indent), Some(3), "def f ends after the blank");
+        assert_eq!(scan.end_of(&doc(text), 7, Rule::Indent), Some(9));
+        assert_eq!(scan.end_of(&doc(text), 2, Rule::Indent), None, "a body row opens nothing");
+    }
+
+    #[test]
+    fn a_python_line_with_its_value_after_the_colon_opens_nothing() {
+        let text = "key: value\nother: 2\n";
+        let mut scan = Scan::default();
+        assert_eq!(scan.end_of(&doc(text), 0, Rule::Indent), None);
+    }
+
+    #[test]
+    fn a_ruby_def_folds_to_its_end_and_a_modifier_does_not() {
+        let text = "class A\n  def run\n    puts 1\n  end\nend\n\nputs 2 if ready\n";
+        let mut scan = Scan::default();
+        let rule = Rule::of(Some("rb"));
+        assert_eq!(scan.end_of(&doc(text), 0, rule), Some(5), "the class closes last");
+        assert_eq!(scan.end_of(&doc(text), 1, rule), Some(4), "the method closes first");
+        assert_eq!(scan.end_of(&doc(text), 6, rule), None, "a trailing `if` is a modifier");
     }
 }

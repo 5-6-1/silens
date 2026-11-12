@@ -22,6 +22,7 @@ pub(crate) mod find_regex;
 pub(crate) mod find_scan;
 pub(crate) mod find_state;
 pub(crate) mod fold_gutter;
+pub(crate) mod fold_rule;
 pub(crate) mod fold_scan;
 pub(crate) mod folder_search;
 pub(crate) mod folds;
