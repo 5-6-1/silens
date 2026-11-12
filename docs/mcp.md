@@ -75,6 +75,7 @@
 | `justopen://tabs` | JSON：`{"tabs":[{"index":0,"active":true,"dirty":false,"config":"默认","path":"…"}]}` |
 | `justopen://active` | JSON：活动标签那一个对象；没有标签时为 `null` |
 | `justopen://text` | 活动标签的文本（`read 1` 的答复，text/plain） |
+| `justopen://matches` | JSON：上次查找的 `{"count":4,"scanning":false,"matches":[{"row":3,"column":0}]}` |
 
 `tools/call` 的 `isError` 只在答复以 `error: ` 开头时为真——那是窗口给每个调用者的拒绝前缀；
 `matches 0`、`0 没有打开的标签` 都是正常的答复，不是失败。

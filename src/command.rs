@@ -15,6 +15,8 @@ pub(crate) enum Command {
     Goto(usize),
     /// `find <text>`: run the find bar's search and report the count.
     Find(String),
+    /// `matches`: report the search the find bar already holds, without starting another one.
+    Matches,
     /// `select <start> <end>`: select a byte range (what `find` reports).
     Select(usize, usize),
     /// `insert <row> <column> <text>`: caret to a 1-based row, then type.
@@ -78,6 +80,7 @@ impl Command {
                 .map(Self::Goto)
                 .unwrap_or_else(|_| Self::Unknown(line.to_owned())),
             "find" if !rest.is_empty() => Self::Find(rest.to_owned()),
+            "matches" => Self::Matches,
             "select" => {
                 // Two numbers, both byte offsets.
                 let mut parts = rest.split_whitespace();

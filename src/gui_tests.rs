@@ -139,3 +139,38 @@ fn a_right_click_opens_a_layer_over_the_text() {
         "the right click left a layer of its own over the text"
     );
 }
+
+#[test]
+fn clicking_a_menu_row_answers_with_that_rows_action() {
+    // Lay the rows out once to learn where they are, then click the one that says 粘贴.
+    let ctx = egui::Context::default();
+    let mut drawn = Vec::new();
+    let run = |ctx: &egui::Context, events: Vec<Event>, seen: &mut Vec<(crate::Action, Rect)>| {
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(400.0, 600.0))),
+            events,
+            ..Default::default()
+        };
+        let mut answer = None;
+        let _ = ctx.run_ui(input, |ui| {
+            let (picked, rects) = crate::app::context_menu::rows(ui);
+            answer = picked;
+            *seen = rects;
+        });
+        answer
+    };
+    assert_eq!(run(&ctx, Vec::new(), &mut drawn), None, "drawing is not choosing");
+    let paste = drawn
+        .iter()
+        .find(|(action, _)| *action == crate::Action::Paste)
+        .map(|(_, rect)| rect.center())
+        .expect("the menu still offers 粘贴");
+    let event = |pressed| Event::PointerButton {
+        pos: paste,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: Default::default(),
+    };
+    let answer = run(&ctx, vec![Event::PointerMoved(paste), event(true), event(false)], &mut drawn);
+    assert_eq!(answer, Some(crate::Action::Paste), "the row reports the action it names");
+}

@@ -21,6 +21,7 @@ just-open --cmd find TARGET     # 在当前文件里查找，读回命中行号�
 | `open <path>` | `ok <标签数>`；已打开的文件会切过去 |
 | `goto <line>` | `ok line <n>`（1 基） |
 | `find <text>` | `matches  <数量>[  搜索中]`，其后每行一个 `行号  列`（最多 50 条） |
+| `matches` | 同上，但不重新搜索——长文件还在扫时用它接着问 |
 | `select <start> <end>` | `ok selected <start>..<end>`（字节偏移，与 `find` 同一坐标系） |
 | `insert <row> <column> <text>` | `ok inserted at <byte>, caret <byte>`；行号 1 基，列是字符列 |
 | `replace <query> <text>` | `ok replaced <n>`（字面量替换全部） |

@@ -81,6 +81,7 @@ impl Op {
             Command::Tabs
             | Command::Status
             | Command::Find(_)
+            | Command::Matches
             | Command::Outline
             | Command::History(_)
             | Command::Settings

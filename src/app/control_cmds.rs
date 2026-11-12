@@ -9,6 +9,31 @@ use crate::control::Command;
 use crate::*;
 
 impl App {
+    /// What the find bar is holding, as the rows a caller can parse.
+    ///
+    /// Shared by `find` (which starts a search first) and `matches` (which only asks), so a host
+    /// that subscribed to the search can ask again while a long scan is still walking.
+    fn matches_text(&mut self) -> String {
+        if self.tabs.is_empty() {
+            return "error: 没有打开的标签\n".to_owned();
+        }
+        let scanning = self.find.scan.as_ref().is_some_and(|scan| !scan.is_done())
+            || self.find.stepped.as_ref().is_some_and(|step| !step.is_done());
+        let hits: Vec<(usize, usize)> = self.current_matches().to_vec();
+        let mut out =
+            format!("matches\t{}{}\n", hits.len(), if scanning { "\t搜索中" } else { "" });
+        let active = self.active;
+        for (start, _) in hits.iter().take(50) {
+            if let Some(state) = self.state.get(active)
+                && let Some(doc) = state.edit.editor.as_ref()
+            {
+                let (row, column) = doc.line_col(*start);
+                out.push_str(&format!("{}\t{}\n", row + 1, column));
+            }
+        }
+        out
+    }
+
     /// Answer whatever arrived since the last frame.
     pub(crate) fn drain_control(&mut self) {
         let Some(server) = self.control.as_mut() else {
@@ -97,22 +122,9 @@ impl App {
                 while self.current_matches().is_empty() && std::time::Instant::now() < deadline {
                     std::thread::sleep(std::time::Duration::from_millis(10));
                 }
-                let scanning = self.find.scan.as_ref().is_some_and(|scan| !scan.is_done())
-                    || self.find.stepped.as_ref().is_some_and(|step| !step.is_done());
-                let hits: Vec<(usize, usize)> = self.current_matches().to_vec();
-                let mut out =
-                    format!("matches\t{}{}\n", hits.len(), if scanning { "\t搜索中" } else { "" });
-                let active = self.active;
-                for (start, _) in hits.iter().take(50) {
-                    if let Some(state) = self.state.get(active)
-                        && let Some(doc) = state.edit.editor.as_ref()
-                    {
-                        let (row, column) = doc.line_col(*start);
-                        out.push_str(&format!("{}\t{}\n", row + 1, column));
-                    }
-                }
-                out
+                self.matches_text()
             }
+            Command::Matches => self.matches_text(),
             Command::Outline => {
                 let entries = self.active_outline();
                 let mut out = format!("outline\t{}\n", entries.len());

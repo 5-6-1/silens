@@ -75,6 +75,12 @@ pub(crate) const TOOLS: &[Tool] = &[
         line: |args| format!("find {}", args[0]),
     },
     Tool {
+        name: "matches",
+        description: "再次查看上次查找的结果（长文件还在扫时用它接着问）",
+        args: &[],
+        line: |_| "matches".to_owned(),
+    },
+    Tool {
         name: "outline",
         description: "列出当前文件的声明与标题",
         args: &[],

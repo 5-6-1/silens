@@ -15,6 +15,7 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
 
+use crate::mcp_json::{active_tab, matches_of, tabs_of};
 use crate::mcp_subscribe::{Subscriptions, uri_of};
 use crate::mcp_tools::{OPTIONAL, TOOLS};
 
@@ -137,6 +138,7 @@ fn resources() -> Value {
         {"uri": "justopen://tabs", "name": "标签", "mimeType": "application/json"},
         {"uri": "justopen://active", "name": "当前标签", "mimeType": "application/json"},
         {"uri": "justopen://text", "name": "当前标签的文本", "mimeType": "text/plain"},
+        {"uri": "justopen://matches", "name": "上次查找的结果", "mimeType": "application/json"},
     ]})
 }
 
@@ -236,6 +238,7 @@ fn resource_read(request: &Value, id: &Value) -> Value {
         "justopen://tabs" => ("tabs", Kind::Tabs),
         "justopen://active" => ("tabs", Kind::Active),
         "justopen://text" => ("read 1", Kind::Text),
+        "justopen://matches" => ("matches", Kind::Matches),
         other => return error(id, -32602, &format!("没有这个资源：{other}")),
     };
     let answer = match crate::control::send(line) {
@@ -246,6 +249,12 @@ fn resource_read(request: &Value, id: &Value) -> Value {
         Kind::Tabs => ("application/json", tabs_of(&answer).to_string()),
         Kind::Active => ("application/json", active_tab(&answer).to_string()),
         Kind::Text => ("text/plain", answer),
+        Kind::Matches => {
+            if refused(&answer) {
+                return error(id, -32000, answer.trim_end_matches('\n'));
+            }
+            ("application/json", matches_of(&answer).to_string())
+        }
     };
     result(id, json!({"contents": [{"uri": uri, "mimeType": mime, "text": text}]}))
 }
@@ -255,34 +264,13 @@ enum Kind {
     Tabs,
     Active,
     Text,
+    Matches,
 }
 
 /// Whether a control answer reports a refusal. The prefix is the protocol between the window and
 /// every caller (`Reply::to_line` writes it), so it is the only thing a host may read as failure.
 fn refused(answer: &str) -> bool {
     answer.starts_with("error:")
-}
-
-/// The `tabs` answer as objects, in the order the window reports them.
-fn tabs_of(answer: &str) -> Value {
-    Value::Array(answer.lines().filter_map(row_of).collect())
-}
-
-/// The active tab alone, or `null` when nothing is open.
-fn active_tab(answer: &str) -> Value {
-    answer.lines().filter(|line| line.starts_with('*')).find_map(row_of).unwrap_or(Value::Null)
-}
-
-/// One `tabs` row: `*0<TAB>dirty<TAB>默认<TAB>path`.
-fn row_of(line: &str) -> Option<Value> {
-    let mut fields = line.split('\t');
-    let head = fields.next()?;
-    let active = head.starts_with('*');
-    let index = head.trim_start_matches('*').parse::<usize>().ok()?;
-    let dirty = fields.next()? == "dirty";
-    let config = fields.next()?.to_owned();
-    let path = fields.next().unwrap_or_default().to_owned();
-    Some(json!({"index": index, "active": active, "dirty": dirty, "config": config, "path": path}))
 }
 
 /// What a host is told about state changes, as MCP resource-updated notifications.

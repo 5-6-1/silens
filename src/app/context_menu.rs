@@ -44,27 +44,38 @@ pub(crate) fn attach(response: &egui::Response) -> Option<Action> {
 
 /// Draw the rows and answer with the one that was clicked.
 pub(crate) fn body(ui: &mut egui::Ui) -> Option<Action> {
+    rows(ui).0
+}
+
+/// Draw the rows, answering the click and saying where each row landed.
+///
+/// The rectangles are what a test needs to click a row: the menu is drawn by egui in a layer of its
+/// own, so nothing outside knows the buttons' positions otherwise.
+pub(crate) fn rows(ui: &mut egui::Ui) -> (Option<Action>, Vec<(Action, egui::Rect)>) {
     let mut action = None;
+    let mut drawn = Vec::new();
     for item in ITEMS {
         match item {
             None => {
                 ui.separator();
             }
             Some((label, keys, wanted)) => {
-                if button(ui, label, keys) {
+                let response = button(ui, label, keys);
+                drawn.push((*wanted, response.rect));
+                if response.clicked() {
                     action = Some(*wanted);
                     ui.close();
                 }
             }
         }
     }
-    action
+    (action, drawn)
 }
 
 /// One menu row: the label on the left, its keys on the right, the way a menu reads.
-fn button(ui: &mut egui::Ui, label: &str, keys: &str) -> bool {
+fn button(ui: &mut egui::Ui, label: &str, keys: &str) -> egui::Response {
     let button = egui::Button::new(label);
-    ui.add(if keys.is_empty() { button } else { button.shortcut_text(keys) }).clicked()
+    ui.add(if keys.is_empty() { button } else { button.shortcut_text(keys) })
 }
 
 impl crate::App {

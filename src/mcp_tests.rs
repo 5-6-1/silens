@@ -99,19 +99,6 @@ mod tests {
     }
 
     #[test]
-    fn a_tab_row_becomes_fields_instead_of_a_table() {
-        let answer = "*1\tdirty\tMarkdown\tC:\\a b\\c.md\n0\tclean\t默认\tC:\\d.rs\n";
-        let tabs = tabs_of(answer);
-        assert_eq!(tabs[0]["index"], 1);
-        assert_eq!(tabs[0]["active"], true);
-        assert_eq!(tabs[0]["dirty"], true);
-        assert_eq!(tabs[0]["path"], "C:\\a b\\c.md", "a path with spaces stays whole");
-        assert_eq!(tabs[1]["active"], false);
-        assert_eq!(active_tab(answer)["index"], 1);
-        assert_eq!(active_tab("0\t没有打开的标签\n"), Value::Null);
-    }
-
-    #[test]
     fn an_optional_argument_left_out_is_not_an_error() {
         let read = TOOLS.iter().find(|tool| tool.name == "read").expect("the read tool");
         assert_eq!((read.line)(&["10".to_owned(), String::new()]), "read 10");

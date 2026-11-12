@@ -8,7 +8,8 @@ use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 
 /// The resources this server can tell a host about.
-pub(crate) const KNOWN: &[&str] = &["justopen://tabs", "justopen://active", "justopen://text"];
+pub(crate) const KNOWN: &[&str] =
+    &["justopen://tabs", "justopen://active", "justopen://text", "justopen://matches"];
 
 /// The set of subscriptions, shared between the two threads.
 #[derive(Clone, Default)]
