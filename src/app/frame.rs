@@ -4,9 +4,11 @@ use crate::*;
 
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.frames.begin();
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             self.frame_body(ui);
         }));
+        self.frames.end();
         if result.is_err() {
             self.notice_error("内部错误：这一帧被跳过（详情见 %TEMP%\\just-open-panic.log）");
         }

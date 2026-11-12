@@ -50,6 +50,7 @@ pub(crate) mod op_run;
 pub(crate) mod outline;
 mod outline_panel;
 mod overlays;
+pub(crate) mod perf;
 pub(crate) mod places;
 pub(crate) mod probe;
 pub(crate) mod quick;
