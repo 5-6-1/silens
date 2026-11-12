@@ -1,0 +1,115 @@
+//! The mouse path, driven with synthetic pointer events.
+//!
+//! The window has no automated test until now: every mouse behaviour was confirmed by taking a
+//! screenshot of a running window and looking at it, which is why "the click does nothing" reached
+//! the reader twice. A headless `egui::Context` runs the real `viewer_body`, so the events below go
+//! through the same hit test, the same response and the same `App` state as a real click.
+
+use egui::{Event, PointerButton, Pos2, Rect, vec2};
+
+fn app_with(text: &str) -> crate::App {
+    let mut app = crate::App::new();
+    app.tabs.push(crate::Document::untitled());
+    app.state.push(crate::TabState {
+        edit: crate::TabEdit {
+            editor: Some(crate::app::doc::Doc::new(text.to_owned())),
+            saved: crate::Snapshot::of(text, false),
+            ..crate::TabEdit::default()
+        },
+        ..crate::TabState::default()
+    });
+    app.active = 0;
+    app
+}
+
+/// Line row height at the default font size, and the padding above the first row.
+const ROW: f32 = 13.0 * 1.5;
+const PAD: f32 = 6.0;
+
+/// Run one frame of the viewer inside a panel of known size, handing it `events`.
+fn frame(ctx: &egui::Context, app: &mut crate::App, events: Vec<Event>) {
+    let input = egui::RawInput {
+        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 600.0))),
+        events,
+        ..Default::default()
+    };
+    let _ = ctx.run_ui(input, |ui| app.viewer_body(ui, true));
+}
+
+/// Lay the page out once, then click `at`: two frames, because a widget is clicked against the
+/// rect the previous frame gave it.
+fn click_mode(app: &mut crate::App, at: Pos2, button: PointerButton) {
+    let ctx = egui::Context::default();
+    frame(&ctx, app, Vec::new());
+    let event =
+        |pressed| Event::PointerButton { pos: at, button, pressed, modifiers: Default::default() };
+    frame(&ctx, app, vec![Event::PointerMoved(at), event(true), event(false)]);
+}
+
+fn left_click(app: &mut crate::App, at: Pos2) {
+    click_mode(app, at, PointerButton::Primary);
+}
+
+/// The centre of row `row` (0 based) in the gutter: two pixels left of the text.
+fn gutter(row: usize) -> Pos2 {
+    Pos2::new(2.0, PAD + ROW * row as f32 + ROW / 2.0)
+}
+
+const FUNCTIONS: &str = "use std::fmt;\n\nfn alpha(n: usize) -> usize {\n    let a = n * 2;\n    let b = a + 1;\n    b\n}\n";
+
+#[test]
+fn a_click_in_the_gutter_folds_the_block_and_leaves_the_caret_alone() {
+    let mut app = app_with(FUNCTIONS);
+    assert!(app.state[0].view.folds.is_empty(), "nothing is folded to begin with");
+
+    left_click(&mut app, gutter(2));
+
+    let folds = &app.state[0].view.folds;
+    assert_eq!(folds.len(), 1, "the click on row three folded its block");
+    assert_eq!(folds.at(0).start, 2);
+    assert_eq!(folds.hidden_total(), 4, "the body and its closing brace");
+    let caret = app.state[0]
+        .edit
+        .editor
+        .as_ref()
+        .expect("model")
+        .line_col(app.state[0].edit.editor.as_ref().expect("model").caret());
+    assert_eq!(caret.0, 0, "a click in the gutter is not a click in the text");
+}
+
+#[test]
+fn a_click_in_the_text_puts_the_caret_where_the_pointer_is() {
+    let mut app = app_with(FUNCTIONS);
+    // Fourth row, past the indent: the caret should land inside `let a = n * 2;`.
+    left_click(&mut app, Pos2::new(60.0, PAD + ROW * 3.0 + ROW / 2.0));
+
+    let doc = app.state[0].edit.editor.as_ref().expect("model");
+    let (row, _column) = doc.line_col(doc.caret());
+    assert_eq!(row, 3, "the caret went to the row under the pointer");
+    assert!(app.state[0].view.folds.is_empty(), "text clicks do not fold");
+}
+
+#[test]
+fn a_right_click_outside_the_selection_moves_the_caret_there() {
+    let mut app = app_with(FUNCTIONS);
+    let doc = app.state[0].edit.editor.as_mut().expect("model");
+    let from = doc.index_of(0, 0);
+    let to = doc.index_of(0, 5);
+    doc.move_caret(from, false);
+    doc.move_caret(to, true);
+    left_click(&mut app, Pos2::new(60.0, PAD + ROW * 4.0 + ROW / 2.0));
+    assert!(
+        app.state[0].edit.editor.as_ref().expect("model").selection().is_none(),
+        "a plain click clears it"
+    );
+
+    // Select again, then right-click away from it: the caret follows the menu's target.
+    let doc = app.state[0].edit.editor.as_mut().expect("model");
+    let from = doc.index_of(2, 0);
+    let to = doc.index_of(2, 8);
+    doc.move_caret(from, false);
+    doc.move_caret(to, true);
+    click_mode(&mut app, Pos2::new(60.0, PAD + ROW * 5.0 + ROW / 2.0), PointerButton::Secondary);
+    let doc = app.state[0].edit.editor.as_ref().expect("model");
+    assert_eq!(doc.line_col(doc.caret()).0, 5, "the right click put the caret on its row");
+}

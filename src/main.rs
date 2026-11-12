@@ -275,5 +275,9 @@ fn main() -> eframe::Result {
 mod key_tests;
 
 #[cfg(test)]
+#[path = "gui_tests.rs"]
+mod gui_tests;
+
+#[cfg(test)]
 #[path = "limits_tests.rs"]
 mod limits_tests;
