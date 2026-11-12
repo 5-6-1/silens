@@ -3,13 +3,6 @@
 use crate::configure::Aspect;
 use std::path::PathBuf;
 
-/// Above this, the whole-file read waits for the reader to press a key.
-///
-/// A 1 GB file takes about a second to read and another to become a rope; paying that unasked,
-/// right after opening, is what made opening feel slower than the mapping alone. Under this size
-/// the wait is short enough to hide behind a glance, so it still loads on its own.
-pub(crate) const EAGER_BYTES: u64 = 256 * 1024 * 1024;
-
 use crate::{
     App, CONFIGURES, Data, Document, Kind, MAX_EDIT_BYTES, Mode, Sidebar, Source, TabState,
     WINDOW_BYTES, text_hash,
@@ -129,11 +122,6 @@ impl App {
                             && self.settings.auto_load_large
                         {
                             self.pending_load = Some(std::time::Instant::now());
-                            if self.tabs[self.active].size() > EAGER_BYTES {
-                                self.notice_info(
-                                    "只读打开：按任意键整篇载入，或从「视图」里关掉自动载入",
-                                );
-                            }
                         }
                         self.ensure_side();
                         self.force_mode();

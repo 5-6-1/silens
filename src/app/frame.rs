@@ -244,11 +244,7 @@ impl App {
                     matches!(event, egui::Event::Key { pressed: true, .. } | egui::Event::Text(_))
                 })
             });
-            let eager = self
-                .tabs
-                .get(self.active)
-                .is_some_and(|doc| doc.size() <= super::files::EAGER_BYTES);
-            if typed || (eager && opened.elapsed() >= SETTLE) {
+            if typed || opened.elapsed() >= SETTLE {
                 self.pending_load = None;
                 self.start_big_load();
             } else {
