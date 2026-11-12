@@ -7,6 +7,16 @@ use super::op::Reply;
 use crate::*;
 
 impl App {
+    /// `tab <index>`: make one tab the active one, the way clicking it does.
+    pub(super) fn op_tab(&mut self, index: usize) -> Reply {
+        if index >= self.tabs.len() {
+            return Reply::error(format!("没有第 {index} 个标签（共 {} 个）", self.tabs.len()));
+        }
+        self.active = index;
+        self.render = None;
+        Reply::ok(format!("tab {index}"))
+    }
+
     pub(super) fn op_select(&mut self, start: usize, end: usize) -> Reply {
         let active = self.active;
         let Some(doc) = self.state.get_mut(active).and_then(|state| state.edit.editor.as_mut())

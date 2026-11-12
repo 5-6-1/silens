@@ -65,13 +65,22 @@
 | `syntax` | `language` | `syntax <language>` |
 | `save` | — | `save` |
 | `close` | — | `close` |
+| `read` | `from`, `to`（可省） | `read <from> [to]`：文本本身，最多 4000 行，截断时末行说明范围 |
+| `tab` | `index` | `tab <index>`：0 基，与 `tabs` 的序号一致 |
 
 ## Resources
 
 | URI | 内容 |
 |---|---|
-| `justopen://tabs` | `tabs` 的原样输出（`*` 标记活动标签） |
-| `justopen://active` | `status` 的原样输出 |
+| `justopen://tabs` | JSON：`{"tabs":[{"index":0,"active":true,"dirty":false,"config":"默认","path":"…"}]}` |
+| `justopen://active` | JSON：活动标签那一个对象；没有标签时为 `null` |
+| `justopen://text` | 活动标签的文本（`read 1` 的答复，text/plain） |
+
+`tools/call` 的 `isError` 只在答复以 `error: ` 开头时为真——那是窗口给每个调用者的拒绝前缀；
+`matches 0`、`0 没有打开的标签` 都是正常的答复，不是失败。
+
+`initialize` 会说回宿主自己报的协议版本（认识 `2024-11-05`、`2025-03-26`、`2025-06-18`），
+不认识的版本回 `2024-11-05`：工具与资源的形状在这三个版本之间没有变。
 
 ## 通知
 

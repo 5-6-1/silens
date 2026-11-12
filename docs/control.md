@@ -29,6 +29,8 @@ just-open --cmd find TARGET     # 在当前文件里查找，读回命中行号�
 | `save` | `ok saved` |
 | `fold [line]` | `ok folds <n> rows hidden <m>`；1 基行，省略用光标行，已折叠则该块展开。块的边界按后缀的规则算：Rust/JSON 数花括号，Python/YAML 按缩进，Ruby/Lua/Elixir 认 `def`…`end` |
 | `unfold` | `ok unfolded <n>`（打开的折叠数） |
+| `read [from] [to]` | 文本本身：从第 `from` 行（1 基）到第 `to` 行，省略就是读到末尾。一次最多 4000 行，截断时末行是 `[已截断：只给了第 a–b 行，共 n 行]`；越界报 `error: 没有第 n 行` |
+| `tab <index>` | `ok tab <index>`；0 基，与 `tabs` 的序号一致，越界报 `error:` |
 | `close` | `ok closed` |
 | `quit` | `ok bye`，窗口在下一帧关闭（有未保存内容时照例先问） |
 

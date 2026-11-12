@@ -18,6 +18,11 @@ impl Tool {
     }
 }
 
+/// Arguments a caller may leave out. The command line already gives "not given" a meaning
+/// (`read 10` is "from line ten on", `history` is the default count), so the schema must not
+/// demand them; a missing one arrives as an empty string.
+pub(crate) const OPTIONAL: &[&str] = &["to", "count"];
+
 /// The command table as text: the same entries `tools/list` publishes.
 ///
 /// One table feeds the MCP schema, the CLI help and the parser (see the test); two lists is how
@@ -79,7 +84,27 @@ pub(crate) const TOOLS: &[Tool] = &[
         name: "history",
         description: "最近的消息，新的在前（level<TAB>text）",
         args: &[("count", "integer")],
-        line: |args| format!("history {}", args[0]),
+        line: |args| {
+            if args[0].is_empty() { "history".to_owned() } else { format!("history {}", args[0]) }
+        },
+    },
+    Tool {
+        name: "read",
+        description: "读当前标签的文本：从第 from 行（1 基）到第 to 行，省略 to 读到末尾或 4000 行",
+        args: &[("from", "integer"), ("to", "integer")],
+        line: |args| {
+            if args[1].is_empty() {
+                format!("read {}", args[0])
+            } else {
+                format!("read {} {}", args[0], args[1])
+            }
+        },
+    },
+    Tool {
+        name: "tab",
+        description: "把第 index 个标签（0 基，与 tabs 的序号一致）切为当前标签",
+        args: &[("index", "integer")],
+        line: |args| format!("tab {}", args[0]),
     },
     Tool {
         name: "settings",

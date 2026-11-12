@@ -77,6 +77,7 @@ impl App {
                 out
             }
             Command::Settings => self.settings.render(),
+            Command::Read(from, to) => self.read_lines(from, to),
             Command::SettingsGet(key) => match self.settings.get(&key) {
                 Some(value) => format!("{value}\n"),
                 None => format!("error: 没有这个设置：{key}\n"),

@@ -15,11 +15,13 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
 
-use crate::mcp_tools::TOOLS;
+use crate::mcp_tools::{OPTIONAL, TOOLS};
 
-/// What this server speaks. A client that only knows a later version can still call us: the tools
-/// and resources below have not changed shape.
+/// What this server speaks when a host asks for nothing in particular, and the versions it can
+/// speak back: nothing below has changed shape between them, so a host that names one of these
+/// gets its own version rather than a negotiation failure.
 const PROTOCOL: &str = "2024-11-05";
+const KNOWN: &[&str] = &["2024-11-05", "2025-03-26", "2025-06-18"];
 const SERVER: &str = "just-open";
 
 /// Serve MCP on stdio for one host.
@@ -86,25 +88,41 @@ fn dispatch(method: &str, request: &Value, id: &Value) -> Option<Value> {
         "initialize" => Some(result(
             id,
             json!({
-                "protocolVersion": PROTOCOL,
-                "capabilities": {"tools": {}, "resources": {}},
+                "protocolVersion": spoken(request),
+                "capabilities": {"tools": {}, "resources": {"subscribe": false}},
                 "serverInfo": {"name": SERVER, "version": env!("CARGO_PKG_VERSION")},
             }),
         )),
         "notifications/initialized" => None,
         "tools/list" => Some(result(id, json!({"tools": tool_specs()}))),
         "tools/call" => Some(tool_call(request, id)),
-        "resources/list" => Some(result(
-            id,
-            json!({"resources": [
-                {"uri": "justopen://tabs", "name": "标签", "mimeType": "text/plain"},
-                {"uri": "justopen://active", "name": "当前标签", "mimeType": "text/plain"},
-            ]}),
-        )),
+        "resources/list" => Some(result(id, resources())),
         "resources/read" => Some(resource_read(request, id)),
         "ping" => Some(result(id, json!({}))),
         other => Some(error(id, -32601, &format!("不支持的方法：{other}"))),
     }
+}
+
+/// The resources this server offers. The tab list and the active tab are JSON because a host
+/// wants fields, not a table it has to split; the text of the file is plain because that is what
+/// it is.
+fn resources() -> Value {
+    json!({"resources": [
+        {"uri": "justopen://tabs", "name": "标签", "mimeType": "application/json"},
+        {"uri": "justopen://active", "name": "当前标签", "mimeType": "application/json"},
+        {"uri": "justopen://text", "name": "当前标签的文本", "mimeType": "text/plain"},
+    ]})
+}
+
+/// The version to answer `initialize` with: the host's own when we know it, ours otherwise.
+fn spoken(request: &Value) -> &'static str {
+    let asked = request
+        .get("params")
+        .and_then(|params| params.get("protocolVersion"))
+        .and_then(Value::as_str);
+    asked
+        .and_then(|version| KNOWN.iter().find(|known| **known == version).copied())
+        .unwrap_or(PROTOCOL)
 }
 
 /// The `tools/list` payload.
@@ -144,8 +162,11 @@ fn tool_call(request: &Value, id: &Value) -> Value {
     let arguments = params.get("arguments").cloned().unwrap_or(json!({}));
     let mut values = Vec::new();
     for (argument, kind) in tool.args {
-        let value = arguments.get(*argument);
-        let Some(value) = value else {
+        let Some(value) = arguments.get(*argument) else {
+            if OPTIONAL.contains(argument) {
+                values.push(String::new());
+                continue;
+            }
             return error(id, -32602, &format!("缺少参数 {argument}"));
         };
         let text = if *kind == "string" {
@@ -166,8 +187,10 @@ fn tool_call(request: &Value, id: &Value) -> Value {
         Ok(answer) => result(
             id,
             json!({
-                "content": [{"type": "text", "text": answer}],
-                "isError": answer.starts_with("error"),
+                "content": [{"type": "text", "text": answer.clone()}],
+                // The channel marks a refusal with `error: ` on its first line, and that is the
+                // only thing a host may treat as a failed call.
+                "isError": refused(&answer),
             }),
         ),
         Err(message) => {
@@ -183,18 +206,57 @@ fn resource_read(request: &Value, id: &Value) -> Value {
         .and_then(|params| params.get("uri"))
         .and_then(Value::as_str)
         .unwrap_or_default();
-    let line = match uri {
-        "justopen://tabs" => "tabs",
-        "justopen://active" => "status",
+    let (line, kind) = match uri {
+        "justopen://tabs" => ("tabs", Kind::Tabs),
+        "justopen://active" => ("tabs", Kind::Active),
+        "justopen://text" => ("read 1", Kind::Text),
         other => return error(id, -32602, &format!("没有这个资源：{other}")),
     };
-    match crate::control::send(line) {
-        Ok(answer) => result(
-            id,
-            json!({"contents": [{"uri": uri, "mimeType": "text/plain", "text": answer}]}),
-        ),
-        Err(message) => error(id, -32000, &message),
-    }
+    let answer = match crate::control::send(line) {
+        Ok(answer) => answer,
+        Err(message) => return error(id, -32000, &message),
+    };
+    let (mime, text) = match kind {
+        Kind::Tabs => ("application/json", tabs_of(&answer).to_string()),
+        Kind::Active => ("application/json", active_tab(&answer).to_string()),
+        Kind::Text => ("text/plain", answer),
+    };
+    result(id, json!({"contents": [{"uri": uri, "mimeType": mime, "text": text}]}))
+}
+
+/// What a resource holds.
+enum Kind {
+    Tabs,
+    Active,
+    Text,
+}
+
+/// Whether a control answer reports a refusal. The prefix is the protocol between the window and
+/// every caller (`Reply::to_line` writes it), so it is the only thing a host may read as failure.
+fn refused(answer: &str) -> bool {
+    answer.starts_with("error:")
+}
+
+/// The `tabs` answer as objects, in the order the window reports them.
+fn tabs_of(answer: &str) -> Value {
+    Value::Array(answer.lines().filter_map(row_of).collect())
+}
+
+/// The active tab alone, or `null` when nothing is open.
+fn active_tab(answer: &str) -> Value {
+    answer.lines().filter(|line| line.starts_with('*')).find_map(row_of).unwrap_or(Value::Null)
+}
+
+/// One `tabs` row: `*0<TAB>dirty<TAB>默认<TAB>path`.
+fn row_of(line: &str) -> Option<Value> {
+    let mut fields = line.split('\t');
+    let head = fields.next()?;
+    let active = head.starts_with('*');
+    let index = head.trim_start_matches('*').parse::<usize>().ok()?;
+    let dirty = fields.next()? == "dirty";
+    let config = fields.next()?.to_owned();
+    let path = fields.next().unwrap_or_default().to_owned();
+    Some(json!({"index": index, "active": active, "dirty": dirty, "config": config, "path": path}))
 }
 
 /// What a host is told about state changes, as MCP resource-updated notifications.
@@ -250,83 +312,5 @@ pub(crate) fn watch<W: Write>(output: &Arc<Mutex<W>>) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_tool_becomes_a_command_the_window_understands() {
-        // The table and `Command::parse` must agree, or a tool call reaches the window as garbage.
-        for tool in TOOLS {
-            // Plausible values: an integer argument must look like one, or the parse check
-            // would fail for the test's reasons rather than the table's.
-            let args: Vec<String> = tool
-                .args
-                .iter()
-                .map(|(_, kind)| if *kind == "integer" { "7".to_owned() } else { "x".to_owned() })
-                .collect();
-            let line = (tool.line)(&args);
-            assert!(
-                !matches!(
-                    crate::control::Command::parse(&line),
-                    crate::control::Command::Unknown(_)
-                ),
-                "{} produced {line:?}, which the window does not understand",
-                tool.name
-            );
-        }
-    }
-
-    #[test]
-    fn tools_list_covers_every_command_the_channel_has() {
-        let names: Vec<&str> = TOOLS.iter().map(|tool| tool.name).collect();
-        for wanted in [
-            "status", "tabs", "open", "goto", "find", "outline", "select", "insert", "replace",
-            "config", "syntax", "save", "close",
-        ] {
-            assert!(names.contains(&wanted), "{wanted} has no tool: {names:?}");
-        }
-    }
-
-    #[test]
-    fn an_unknown_method_is_a_jsonrpc_error_not_a_silent_drop() {
-        let reply = dispatch("nonsense", &json!({}), &json!(7)).expect("a reply");
-        assert_eq!(reply["error"]["code"], -32601);
-        assert_eq!(reply["id"], 7);
-    }
-
-    #[test]
-    fn an_unknown_tool_names_itself_in_the_error() {
-        let reply = tool_call(&json!({"params": {"name": "explode"}}), &json!(1));
-        assert_eq!(reply["error"]["code"], -32602);
-        assert!(reply["error"]["message"].as_str().unwrap().contains("explode"));
-    }
-
-    #[test]
-    fn a_missing_argument_is_reported_rather_than_sent_as_empty() {
-        let reply = tool_call(&json!({"params": {"name": "goto", "arguments": {}}}), &json!(2));
-        assert_eq!(reply["error"]["code"], -32602);
-    }
-
-    #[test]
-    fn the_first_poll_is_silent_and_later_changes_are_named() {
-        let one = "*0\tclean\t默认\ta.txt";
-        let first = Some((one.to_owned(), one.to_owned()));
-        assert_eq!(transition(&None, one), None, "no baseline yet");
-        assert_eq!(transition(&first, one), None);
-        assert_eq!(
-            transition(&first, "*0\tdirty\t默认\ta.txt"),
-            Some("dirty_changed"),
-            "same active tab, the dirty flag moved"
-        );
-        assert_eq!(
-            transition(&first, "*1\tclean\t默认\tb.txt\n0\tclean\t默认\ta.txt"),
-            Some("active_changed")
-        );
-    }
-    #[test]
-    fn initialize_answers_with_the_protocol_and_capabilities() {
-        let reply = dispatch("initialize", &json!({}), &json!(0)).expect("a reply");
-        assert_eq!(reply["result"]["protocolVersion"], PROTOCOL);
-        assert!(reply["result"]["capabilities"]["tools"].is_object());
-    }
-}
+#[path = "mcp_tests.rs"]
+mod mcp_tests;

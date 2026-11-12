@@ -6,6 +6,7 @@ pub(crate) mod bench;
 pub(crate) mod big_load;
 pub(crate) mod context_menu;
 pub(crate) mod control_cmds;
+pub(crate) mod control_read;
 pub(crate) mod dirty;
 pub(crate) mod doc;
 pub(crate) mod doc_hash;

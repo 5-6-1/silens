@@ -36,6 +36,8 @@ pub(crate) enum Op {
     Save,
     Fold(Option<usize>),
     Unfold,
+    /// `tab <index>`: make that tab the active one.
+    Tab(usize),
     Undo,
     Redo,
     /// `settings set <key> <value>`: one value of the settings file.
@@ -68,6 +70,7 @@ impl Op {
             Command::Save => Self::Save,
             Command::Fold(line) => Self::Fold(*line),
             Command::Unfold => Self::Unfold,
+            Command::Tab(index) => Self::Tab(*index),
             Command::Undo => Self::Undo,
             Command::Redo => Self::Redo,
             Command::SettingsSet(key, value) => {
@@ -82,6 +85,7 @@ impl Op {
             | Command::History(_)
             | Command::Settings
             | Command::SettingsGet(_)
+            | Command::Read(_, _)
             | Command::Unknown(_) => return None,
         })
     }

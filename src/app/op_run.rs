@@ -34,6 +34,7 @@ impl App {
             Op::Save => self.op_save(),
             Op::Fold(line) => self.op_fold(line),
             Op::Unfold => self.op_unfold(),
+            Op::Tab(index) => self.op_tab(index),
             op @ (Op::Undo | Op::Redo) => self.op_undo(matches!(op, Op::Undo)),
             Op::SettingsSet { key, value } => self.op_setting(&key, &value),
             Op::Close => {

@@ -47,6 +47,10 @@ pub(crate) enum Command {
     Fold(Option<usize>),
     /// `unfold`: open every folded block in the active tab.
     Unfold,
+    /// `read [from] [to]`: the text of a line range of the active tab, 1-based and inclusive.
+    Read(Option<usize>, Option<usize>),
+    /// `tab <index>`: make the tab at that 0-based index the active one.
+    Tab(usize),
     /// `save`: write the active tab.
     Save,
     /// `close`: close the active tab.
@@ -135,6 +139,21 @@ impl Command {
             },
             "undo" => Self::Undo,
             "redo" => Self::Redo,
+            "read" => {
+                // `read`, `read 10`, `read 10 40` — a range, or the whole file.
+                let mut parts = rest.split_whitespace();
+                match (parts.next().map(str::parse::<usize>), parts.next().map(str::parse::<usize>))
+                {
+                    (None, None) => Self::Read(None, None),
+                    (Some(Ok(from)), None) if from > 0 => Self::Read(Some(from), None),
+                    (Some(Ok(from)), Some(Ok(to))) if from > 0 => Self::Read(Some(from), Some(to)),
+                    _ => Self::Unknown(line.to_owned()),
+                }
+            }
+            "tab" => rest
+                .parse::<usize>()
+                .map(Self::Tab)
+                .unwrap_or_else(|_| Self::Unknown(line.to_owned())),
             "typography" => match rest.split_once(' ') {
                 Some((key, value)) => match value.trim().parse() {
                     Ok(value) => Self::Typography(Some((key.trim().to_owned(), value))),
