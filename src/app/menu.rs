@@ -128,7 +128,7 @@ impl App {
                     self.settings.auto_load_large = !self.settings.auto_load_large;
                     if !self.settings.auto_load_large {
                         self.loads.clear();
-                        self.pending_load = false;
+                        self.pending_load = None;
                     }
                     self.settings.save();
                     ui.close();

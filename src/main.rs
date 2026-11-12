@@ -82,7 +82,9 @@ pub(crate) struct App {
     pub(crate) last_watch: Option<std::time::Instant>,
     pub(crate) conflicts: std::collections::BTreeSet<usize>,
     pub(crate) loads: Vec<crate::app::big_load::BigLoad>,
-    pub(crate) pending_load: bool,
+    /// When a big file was opened, and thus when the whole-file read may start: not before the
+    /// first screen has had a moment to appear, because the read competes with that paint.
+    pub(crate) pending_load: Option<std::time::Instant>,
     /// The read-only banner's chip: which tab and since when (not a message).
     pub(crate) chip: Option<(usize, std::time::Instant)>,
     pub(crate) notice_shown: std::collections::BTreeSet<usize>,
@@ -174,7 +176,7 @@ impl App {
             conflicts: std::collections::BTreeSet::new(),
             chip: None,
             loads: Vec::new(),
-            pending_load: false,
+            pending_load: None,
             notice_shown: std::collections::BTreeSet::new(),
             outline_open: false,
             renaming: None,

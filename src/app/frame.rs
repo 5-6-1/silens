@@ -2,6 +2,9 @@
 
 use crate::*;
 
+/// How long a big file stays a mapped view before the whole-file read starts behind it.
+const SETTLE: std::time::Duration = std::time::Duration::from_millis(350);
+
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.frames.begin();
@@ -230,9 +233,17 @@ impl App {
         self.conflict_banner(ui, body);
         self.outline_panel(ui, body);
         self.notice_panel(ui, body);
-        if self.pending_load {
-            self.pending_load = false;
-            self.start_big_load();
+        // A big file has been on screen since `pending_load`: give the reader that screen before
+        // the read thread starts competing for the disk and the painter — but do not make them
+        // wait if they have already begun to type.
+        if let Some(opened) = self.pending_load {
+            let typed = ctx.input(|input| !input.events.is_empty());
+            if typed || opened.elapsed() >= SETTLE {
+                self.pending_load = None;
+                self.start_big_load();
+            } else {
+                ctx.request_repaint_after(SETTLE);
+            }
         }
         self.status_strip(&ctx, status);
 

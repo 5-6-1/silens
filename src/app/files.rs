@@ -119,7 +119,7 @@ impl App {
                         if self.tabs[self.active].size() >= crate::READ_ONLY_BYTES
                             && self.settings.auto_load_large
                         {
-                            self.pending_load = true;
+                            self.pending_load = Some(std::time::Instant::now());
                         }
                         self.ensure_side();
                         self.force_mode();

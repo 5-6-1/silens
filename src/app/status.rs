@@ -56,7 +56,7 @@ impl App {
         // 只读 means the reader does not want the whole file: stop the read instead of finishing.
         if CONFIGURES[index].read_only() {
             self.loads.retain(|load| load.tab != self.active);
-            self.pending_load = false;
+            self.pending_load = None;
         }
         self.mode = match CONFIGURES[index].aspect() {
             Aspect::Render => Mode::View,
