@@ -23,6 +23,10 @@ impl crate::App {
         // Asked before the document is borrowed: whether this tab paints a mapping.
         let read_only = CONFIGURES[self.resolved_config()].read_only();
         let wrap_on = self.body_wrap();
+        // Borrowed grammars paint their own keywords, not this language's; the word list comes
+        // from the suffix, because a `.mojo` file and a `.py` file share the Python grammar.
+        let overlay =
+            self.suffix_of(index).and_then(|suffix| crate::highlight_overlay::for_token(&suffix));
         let Some(doc) = self.tabs.get_mut(index) else {
             return;
         };
@@ -39,6 +43,7 @@ impl crate::App {
         let Some(state) = self.state.get_mut(index) else {
             return;
         };
+        state.syntax.set_overlay(overlay);
         // The document is built once per tab; a reload clears it (see `reload_tab`).
         // When the loaded window is not the whole file, the model reads the file so
         // the reader can browse and edit all of it, not just 64 KB.

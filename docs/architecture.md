@@ -377,6 +377,18 @@ protobuf。真正的语法比手写词法器更会读字符串、转义和嵌套
 反过来，语法集**认错**的后缀要改判（`BETTER`）：`.conf` 被 nginx 语法认领、`.fs` 被 GLSL 认领、
 `BUILD` 被 NAnt 认领，三者分别改去 `ini` / `fsx` / `bzl`。
 
+借来的语法会把那门语言自己的关键字当成普通名字：Mojo 的 `var`、`struct`、`def`，C0 的
+`string`、`alloc`。`app::highlight_overlay` 补的就是这一层——按文件后缀记住一小张词表
+（`MOJO_KEYWORDS` / `MOJO_KINDS` / `C0_KEYWORDS` / `C0_KINDS`），高亮器把**语法留在默认文字色**
+的标识符按表重涂：命中的关键字用主题的关键字色，内建类型用类型色，其余保持原样。字符串和注释
+里的词颜色不是默认色，因此不会被误伤。词表按**文件**选而不是按语法选，`script.py` 里的 `var`
+依旧是普通名字。
+
+Mojo 的关键字来自官方 1.2 参考（`def`，不是已移除的 `fn`；`var`/`ref` 绑定、`struct`/`trait`
+声明、`comptime`、`raises`/`where`、`Self`/`True`/`False`/`None`）。注释是 `#`、字符串含三引号
+与 f-string、装饰器是 `@`——这也是为什么它借的是 Python 语法：只有 Python 同时满足 `#` 注释、
+`def`/缩进块和 f-string。
+
 手动改判由配置菜单里的 `语法` 参数负责，按后缀保存（`syntax.<后缀> = <语言>`）：
 
 | 值 | 含义 |

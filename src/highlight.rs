@@ -21,6 +21,8 @@ use syntect::util::LinesWithEndings;
 pub struct Cursor {
     parse: syntect::parsing::ParseState,
     paint: syntect::highlighting::HighlightState,
+    /// Words the borrowed grammar does not know, for the file this cursor was built for.
+    overlay: Option<&'static crate::highlight_overlay::Overlay>,
 }
 
 /// Highlighting a whole buffer costs O(len); above this size text is shown
@@ -40,6 +42,7 @@ pub fn highlighter() -> &'static Highlighter {
 pub struct Highlighter {
     syntaxes: SyntaxSet,
     theme: Theme,
+    colours: crate::highlight_overlay::Colours,
 }
 
 impl Highlighter {
@@ -90,7 +93,8 @@ impl Highlighter {
             two_face::theme::EmbeddedThemeName::MonokaiExtendedLight
         };
         let theme = themes.get(name).clone();
-        Self { syntaxes: two_face::syntax::extra_newlines(), theme }
+        let colours = colours_of(&theme);
+        Self { syntaxes: two_face::syntax::extra_newlines(), theme, colours }
     }
 
     fn syntax(&self, hint: Option<&str>) -> &SyntaxReference {
@@ -172,13 +176,18 @@ impl Highlighter {
                 uncoloured_lines = 0;
             }
         }
-        job
+        match extension.and_then(crate::highlight_overlay::for_token) {
+            Some(overlay) => crate::highlight_overlay::paint(&job, overlay, self.colours),
+            None => job,
+        }
     }
 
-    /// A cursor at the start of a document.
-    pub fn cursor(&self, hint: Option<&str>) -> Cursor {
+    /// A cursor with an overlay: the words come from the file, not from its grammar.
+    pub fn cursor_with(
+        &self, hint: Option<&str>, overlay: Option<&'static crate::highlight_overlay::Overlay>,
+    ) -> Cursor {
         let (paint, parse) = HighlightLines::new(self.syntax(hint), &self.theme).state();
-        Cursor { parse, paint }
+        Cursor { parse, paint, overlay }
     }
 
     /// One row coloured from `cursor`, which is left standing at the start of the next row.
@@ -224,11 +233,31 @@ impl Highlighter {
                 job.append(text, 0.0, format);
             }
         }
+        if let Some(overlay) = cursor.overlay {
+            job = crate::highlight_overlay::paint(&job, overlay, self.colours);
+        }
         let (paint, parse) = lines.state();
         cursor.paint = paint;
         cursor.parse = parse;
         job
     }
+}
+
+/// The colours an overlay paints with, taken from the active theme's own scopes.
+fn colours_of(theme: &Theme) -> crate::highlight_overlay::Colours {
+    let highlighter = syntect::highlighting::Highlighter::new(theme);
+    crate::highlight_overlay::Colours {
+        plain: scope_colour(&highlighter, &[]),
+        keyword: scope_colour(&highlighter, &["keyword", "control"]),
+        kind: scope_colour(&highlighter, &["entity", "name", "type"]),
+    }
+}
+
+fn scope_colour(highlighter: &syntect::highlighting::Highlighter<'_>, path: &[&str]) -> Color32 {
+    use syntect::parsing::Scope;
+    let stack: Vec<Scope> = path.iter().filter_map(|part| Scope::new(part).ok()).collect();
+    let style = highlighter.style_for_stack(&stack);
+    Color32::from_rgb(style.foreground.r, style.foreground.g, style.foreground.b)
 }
 
 fn format(style: syntect::highlighting::Style, font: &FontId) -> TextFormat {
@@ -244,83 +273,5 @@ fn format(style: syntect::highlighting::Style, font: &FontId) -> TextFormat {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn html_line_carries_syntect_colours() {
-        let highlighter = highlighter();
-        let html = highlighter.html_line("fn main() { let x = 1; }", Some("rs"));
-        assert!(html.contains("color:#"), "no colour spans: {html}");
-        assert!(html.contains("span"), "no spans at all: {html}");
-    }
-
-    #[test]
-    fn html_line_escapes_markup() {
-        let highlighter = highlighter();
-        let html = highlighter.html_line("let s = \"<b>&\";", Some("rs"));
-        assert!(!html.contains("<b>"), "raw markup leaked: {html}");
-        assert!(html.contains("&lt;b&gt;"), "not escaped: {html}");
-    }
-}
-
-#[cfg(test)]
-mod stalled_grammar {
-    use super::*;
-
-    /// The exact shape that used to lose colour: the bundled Rust grammar stalls
-    /// after `Ok(())` and drops everything below into one plain run.
-    const SOURCE: &str = r##"#[path = "../astra.rs"]
-mod strategy;
-use hex_territory::{Agent, StateView};
-use std::io::{self, BufRead, Write};
-use strategy::Astra;
-
-fn run() -> Result<(), Box<dyn std::error::Error>> {
-    let mut bot = Astra::default();
-    let input = io::stdin();
-    let mut output = io::BufWriter::new(io::stdout().lock());
-    for line in input.lock().lines() {
-        let view: StateView = serde_json::from_str(&line?)?;
-        let action = bot.act(&view);
-        serde_json::to_writer(&mut output, &action)?;
-        writeln!(output)?;
-        output.flush()?;
-    }
-    Ok(())
-}
-
-fn main() {
-    if let Err(error) = run() {
-        eprintln!("astra: {error}");
-        std::process::exit(1);
-    }
-}
-"##;
-
-    #[test]
-    fn colour_survives_a_grammar_stall() {
-        let highlighter = highlighter();
-        let job = highlighter.job(SOURCE, Some("rs"), egui::FontId::monospace(14.0));
-        let mut seen = std::collections::HashSet::new();
-        for section in &job.sections {
-            seen.insert(section.format.color.to_array());
-        }
-        let longest = job
-            .sections
-            .iter()
-            .map(|section| section.byte_range.end.0 - section.byte_range.start.0)
-            .max()
-            .unwrap_or(0);
-        println!("colours={} longest={longest}", seen.len());
-        let total = job.text.len();
-        let tail = job
-            .sections
-            .iter()
-            .filter(|section| section.byte_range.end.0 > total.saturating_sub(140))
-            .count();
-        println!("colours={} longest={longest} tail_sections={tail}", seen.len());
-        assert!(seen.len() >= 5, "only {} colours", seen.len());
-        assert!(tail >= 3, "the last lines are one flat run ({tail} sections)");
-    }
-}
+#[path = "highlight_tests.rs"]
+mod highlight_tests;

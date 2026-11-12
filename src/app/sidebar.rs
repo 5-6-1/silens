@@ -8,7 +8,6 @@ pub(crate) struct TreeNode {
     pub(crate) path: PathBuf,
     pub(crate) is_dir: bool,
 }
-
 /// Left panel state: the root, its listings, and the current folder search.
 #[derive(Default)]
 pub(crate) struct Sidebar {

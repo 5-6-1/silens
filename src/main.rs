@@ -7,6 +7,7 @@ mod configure;
 mod control;
 pub(crate) use just_open::encoding;
 pub(crate) mod highlight;
+pub(crate) mod highlight_overlay;
 mod mcp;
 mod mcp_tools;
 mod settings;

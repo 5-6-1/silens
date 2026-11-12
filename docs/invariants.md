@@ -256,6 +256,12 @@ Ctrl+Shift+Z 一起吞掉，导致重做永不生效。两处都已修，并被�
 `a_file_with_no_suffix_is_coloured_by_its_name`。语法集升级后如果多了一门语言，第一条会失败，
 提醒把新扩展名补进表里——不会出现"库认识、程序不上色"的静默缺口。
 
+借来的语法不认识那门语言的关键字，词表另有出处：`app::highlight_overlay` 的
+`MOJO_KEYWORDS` / `MOJO_KINDS` / `C0_KEYWORDS` / `C0_KINDS`，按**后缀**选（`for_token`）。只重涂
+语法留在默认文字色的标识符，所以字符串与注释里的同名词不会被误伤；`script.py` 里的 `var` 仍是
+普通名字（断言 `a_mojo_keyword_the_python_grammar_does_not_know_gets_a_colour`、
+`a_word_inside_a_string_keeps_the_string_colour`、`python_files_are_left_alone`）。
+
 ## 17. 一行从哪里结束 —— 真相源：行尾的换行
 
 高亮器按行解析，而一行是不是在它自己的换行处结束，决定了注释与字符串往不往下走：

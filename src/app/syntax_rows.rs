@@ -24,6 +24,8 @@ const REACH: usize = 2_048;
 pub(crate) struct SyntaxRows {
     grammar: Option<String>,
     anchors: Vec<Anchor>,
+    /// Words the borrowed grammar does not know, chosen by the file the tab holds.
+    overlay: Option<&'static crate::highlight_overlay::Overlay>,
 }
 
 struct Anchor {
@@ -35,6 +37,19 @@ impl SyntaxRows {
     /// Forget the saved states: the text under them changed.
     pub(crate) fn clear(&mut self) {
         self.anchors.clear();
+    }
+
+    /// Say which word list this tab uses. A different list means the old states painted the wrong
+    /// words, so they go too.
+    pub(crate) fn set_overlay(
+        &mut self, overlay: Option<&'static crate::highlight_overlay::Overlay>,
+    ) {
+        let was = self.overlay.map(|overlay| overlay as *const _);
+        let now = overlay.map(|overlay| overlay as *const _);
+        if was != now {
+            self.overlay = overlay;
+            self.anchors.clear();
+        }
     }
 
     /// Colour `row`, walking forward from the nearest saved state.
@@ -54,7 +69,7 @@ impl SyntaxRows {
         let next = self.anchors.partition_point(|anchor| anchor.row <= row);
         let (start, mut cursor) = match next.checked_sub(1).map(|index| &self.anchors[index]) {
             Some(anchor) if row - anchor.row <= REACH => (anchor.row, anchor.cursor.clone()),
-            _ => (row, highlighter.cursor(Some(grammar))),
+            _ => (row, highlighter.cursor_with(Some(grammar), self.overlay)),
         };
         self.anchors.retain(|anchor| anchor.row <= start);
         for current in start..row {
@@ -127,7 +142,7 @@ mod tests {
         let mut rows = SyntaxRows::default();
         let body = colour(&mut rows, &doc, 2, "two");
         let fresh = crate::highlight::highlighter().row_job(
-            &mut crate::highlight::highlighter().cursor(Some("rs")),
+            &mut crate::highlight::highlighter().cursor_with(Some("rs"), None),
             "       two\n",
             FontId::monospace(13.0),
         );
