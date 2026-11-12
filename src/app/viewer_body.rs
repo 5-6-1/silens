@@ -43,7 +43,7 @@ impl crate::App {
         let Some(state) = self.state.get_mut(index) else {
             return;
         };
-        state.syntax.set_overlay(overlay);
+        state.view.syntax.set_overlay(overlay);
         // The document is built once per tab; a reload clears it (see `reload_tab`).
         // When the loaded window is not the whole file, the model reads the file so
         // the reader can browse and edit all of it, not just 64 KB.
@@ -56,22 +56,22 @@ impl crate::App {
         let _ = (file_size, whole_loaded);
         // One backend for an editable document: the whole file in a rope. Read-only is the
         // exception — it paints the mapping, so a 500 MB file never enters this process.
-        if read_only && state.editor.is_none() {
+        if read_only && state.edit.editor.is_none() {
             // Re-map on demand: a save drops the mapping (Windows will not write a mapped file),
             // so coming back to 只读 has to be able to build it again from the path.
-            if state.mapped.is_none()
+            if state.file.mapped.is_none()
                 && let Some(path) = path.as_deref()
                 && let Ok(mapped) = crate::app::mapped::Mapped::open(path)
             {
-                state.mapped = Some(std::sync::Arc::new(mapped));
+                state.file.mapped = Some(std::sync::Arc::new(mapped));
             }
-            if let Some(mapped) = state.mapped.clone() {
-                state.editor = Some(Doc::from_mapped(mapped));
+            if let Some(mapped) = state.file.mapped.clone() {
+                state.edit.editor = Some(Doc::from_mapped(mapped));
             }
         }
         // Read before the model borrows `state`: the modified mark compares against these.
-        let saved = state.saved;
-        if state.editor.is_none() {
+        let saved = state.edit.saved;
+        if state.edit.editor.is_none() {
             let created = if big
                 && !read_only
                 && let Some(path) = path.as_deref()
@@ -84,41 +84,41 @@ impl crate::App {
             // The snapshot is taken from the *model*, once, while the tab is clean. Taking it
             // from the window made a CRLF file look modified for ever: the window keeps its
             // `\r` and the rope folds it away, so the two lengths never agreed.
-            if !state.dirty {
-                state.saved = Snapshot::of(&created.text(), text.crlf);
+            if !state.edit.dirty {
+                state.edit.saved = Snapshot::of(&created.text(), text.crlf);
             }
-            state.editor = Some(created);
+            state.edit.editor = Some(created);
         }
         // Put the reader back where they were: switching 只读 <-> 默认 rebuilds the document, and
         // landing on line 1 of a 150 MB file is the opposite of seamless.
-        if let Some((row, column)) = state.keep_caret.take()
-            && let Some(doc) = state.editor.as_mut()
+        if let Some((row, column)) = state.view.keep_caret.take()
+            && let Some(doc) = state.edit.editor.as_mut()
         {
             let caret = doc.index_of(row, column).min(doc.len());
             doc.move_caret(caret, false);
-            state.reveal = Some(caret);
+            state.view.reveal = Some(caret);
         }
-        let doc_state = state.editor.as_mut().expect("the model was just built");
+        let doc_state = state.edit.editor.as_mut().expect("the model was just built");
         // A reload, a switch of configuration, or a save can change the line count under the
         // folds; reconciling here is what keeps a fold from pointing at a row that is gone.
-        state.folds.sync(doc_state.line_count());
+        state.view.folds.sync(doc_state.line_count());
         // Folds the reader had when the file was last closed, once the document they name exists.
-        if let Some(pairs) = state.folds_wanted.take() {
-            state.folds.restore(&pairs, doc_state.line_count());
+        if let Some(pairs) = state.view.folds_wanted.take() {
+            state.view.folds.restore(&pairs, doc_state.line_count());
         }
         let rows_before = doc_state.line_count();
         // The wrap index of a mapping is measured on its own thread: a 500 MB file needs four
         // million rows measured, and stepping 256 rows per frame took seconds of frames.
         if wrap_on
-            && let Some(map) = state.wrap_cache.as_mut()
+            && let Some(map) = state.view.wrap_cache.as_mut()
             && !map.is_complete()
         {
-            if state.wrap_tail.is_none()
+            if state.view.wrap_tail.is_none()
                 && let Some(mapped) = doc_state.mapped_arc()
             {
                 let (usable, metrics, rows, from) =
                     (map.usable(), map.metrics(), map.rows(), map.measured());
-                state.wrap_tail =
+                state.view.wrap_tail =
                     Some(super::job::Batch::spawn("wrap index", 0, move |sender, _| {
                         super::wrap_map::measure_mapping(
                             mapped, usable, metrics, rows, from, &sender,
@@ -126,47 +126,47 @@ impl crate::App {
                     }));
             }
             let mut finished = false;
-            if let Some(tail) = state.wrap_tail.as_mut() {
+            if let Some(tail) = state.view.wrap_tail.as_mut() {
                 let alive = tail.drain(|(from, counts)| map.push_counts(from, &counts));
                 finished = !alive;
             }
             if map.is_complete() || finished {
-                state.wrap_tail = None;
+                state.view.wrap_tail = None;
             }
         }
-        state.edit_pending = false;
+        state.view.edit_pending = false;
         // A different appearance means different colours baked into every galley.
-        if state.cached_dark != crate::theme::snapshot_is_dark() {
-            state.cached_dark = crate::theme::snapshot_is_dark();
-            state.rows.clear();
+        if state.view.cached_dark != crate::theme::snapshot_is_dark() {
+            state.view.cached_dark = crate::theme::snapshot_is_dark();
+            state.view.rows.clear();
         }
         let settings = &mut ViewSettings {
             font_size,
             font,
             palette: theme::active(),
-            offset: state.edit_offset,
-            x_offset: state.x_offset,
+            offset: state.view.edit_offset,
+            x_offset: state.view.x_offset,
             editable,
             highlight,
             matches: &matches,
             current_match,
-            rows: &mut state.rows,
+            rows: &mut state.view.rows,
             block_enter,
             // No row cap any more: the index is measured a budget at a time, so even a 500 MB
             // file becomes wrap-ready after a few seconds of frames.
             wrap_enabled: wrap_on,
-            wrap_cache: &mut state.wrap_cache,
+            wrap_cache: &mut state.view.wrap_cache,
             // A worker fills the index for a mapping; the frame then never blocks on it.
-            wrap_measured_elsewhere: state.wrap_tail.is_some(),
-            folds: Some(&mut state.folds),
-            syntax: Some(&mut state.syntax),
-            followed: &mut state.followed_caret,
+            wrap_measured_elsewhere: state.view.wrap_tail.is_some(),
+            folds: Some(&mut state.view.folds),
+            syntax: Some(&mut state.view.syntax),
+            followed: &mut state.view.followed_caret,
         };
         let outcome = view(ui, doc_state, index, settings);
         // An action picked from the right-click menu, applied after the model is free again.
         let menu = outcome.menu;
         if let Some(row) = outcome.fold_toggle {
-            state.folds.toggle(doc_state, row);
+            state.view.folds.toggle(doc_state, row);
             ui.ctx().request_repaint();
         }
         if outcome.changed || doc_state.take_changed() {
@@ -174,36 +174,36 @@ impl crate::App {
             // model is already borrowed.
             // A different length is proof; the same length is settled by the worker.
             if doc_state.len() != saved.len {
-                state.dirty = true;
-            } else if state.hash_job.is_none() {
-                state.dirty = saved.differs_from(doc_state, text.crlf);
+                state.edit.dirty = true;
+            } else if state.edit.hash_job.is_none() {
+                state.edit.dirty = saved.differs_from(doc_state, text.crlf);
             }
             // Anything derived from the text is stale now. The wrap index is *patched*
             // rather than dropped: re-measuring the caret's row costs a millisecond, while
             // rebuilding costs seconds on a big file — and that used to run on every key.
             self.next_gen = self.next_gen.wrapping_add(1);
-            state.generation = self.next_gen;
+            state.edit.generation = self.next_gen;
             let rows = doc_state.line_count();
             // A fold has to follow the lines it covers: an edit above moves it, an edit inside
             // opens it, an edit below leaves it alone.
             let caret_row = doc_state.line_col(doc_state.caret()).0;
-            state.folds.after_edit(caret_row, rows as i64 - rows_before as i64, rows);
+            state.view.folds.after_edit(caret_row, rows as i64 - rows_before as i64, rows);
             // A comment or a string may have opened or closed on the edited row, so every
             // state saved below it is a guess; the next frame walks them again.
-            state.syntax.clear();
-            match state.wrap_cache.as_mut() {
+            state.view.syntax.clear();
+            match state.view.wrap_cache.as_mut() {
                 Some(map) if map.rows() == rows => {
                     let row = doc_state.line_col(doc_state.caret()).0;
                     map.note_row_changed(doc_state, row);
                 }
-                _ => state.wrap_cache = None,
+                _ => state.view.wrap_cache = None,
             }
         }
         if std::env::var_os("JUST_OPEN_TIMING").is_some() {
             eprintln!("[viewer] offset={:.1}", outcome.offset);
         }
-        state.edit_offset = outcome.offset;
-        state.x_offset = outcome.x_offset;
+        state.view.edit_offset = outcome.offset;
+        state.view.x_offset = outcome.x_offset;
         // The right-click menu answers with an action, exactly like the menu bar: applying it
         // here means the model has been let go of, so it can rebuild the document it touches.
         if let Some(action) = menu {

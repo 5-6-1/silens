@@ -164,9 +164,9 @@ impl crate::App {
         }
         let folds = self.places.folds(&file);
         if let Some(state) = self.state.get_mut(index) {
-            state.keep_caret = Some((place.row, place.column));
+            state.view.keep_caret = Some((place.row, place.column));
             if !folds.is_empty() {
-                state.folds_wanted = Some(folds);
+                state.view.folds_wanted = Some(folds);
             }
         }
     }
@@ -196,18 +196,18 @@ impl crate::App {
             return;
         };
         // A file that has never been drawn has no model and no place worth writing down.
-        let Some(editor) = state.editor.as_ref() else {
+        let Some(editor) = state.edit.editor.as_ref() else {
             return;
         };
         let (row, column) = editor.line_col(editor.caret());
         let mut caret = Caret { row, column };
         // A file that was scrolled but never clicked keeps the row at the top of the view: the
         // caret never moved, so it says nothing about where the reader was reading.
-        if caret.is_start() && state.row_height > 0.0 {
-            let row = (state.edit_offset / state.row_height).max(0.0) as usize;
+        if caret.is_start() && state.view.row_height > 0.0 {
+            let row = (state.view.edit_offset / state.view.row_height).max(0.0) as usize;
             caret = Caret { row, column: 0 };
         }
-        let folds = state.folds.pairs();
+        let folds = state.view.folds.pairs();
         self.places.record(&file, caret, folds);
     }
 }

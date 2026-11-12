@@ -12,7 +12,7 @@ impl App {
             let targets: Vec<usize> = match pending {
                 Pending::CloseTab(index) => vec![index],
                 Pending::Quit => {
-                    (0..self.tabs.len()).filter(|index| self.state[*index].dirty).collect()
+                    (0..self.tabs.len()).filter(|index| self.state[*index].edit.dirty).collect()
                 }
             };
             let names: Vec<String> = targets
@@ -61,7 +61,7 @@ impl App {
                             self.forget_snapshot(doc.name());
                         }
                         if let Some(state) = self.state.get_mut(*index) {
-                            state.dirty = false;
+                            state.edit.dirty = false;
                         }
                     }
                     self.pending = None;
@@ -217,8 +217,8 @@ impl App {
                         _ => None,
                     };
                     if let Some(state) = self.state.get_mut(index) {
-                        state.mtime = stamp.as_ref().and_then(|meta| meta.modified().ok());
-                        state.disk_len = stamp.as_ref().map_or(0, std::fs::Metadata::len);
+                        state.file.mtime = stamp.as_ref().and_then(|meta| meta.modified().ok());
+                        state.file.disk_len = stamp.as_ref().map_or(0, std::fs::Metadata::len);
                     }
                 }
                 self.conflicts.remove(&index);
@@ -289,7 +289,7 @@ impl App {
         let Data::Container(container) = doc.data() else {
             return;
         };
-        let cursor = self.state.get(self.active).map_or(0, |state| state.cursor);
+        let cursor = self.state.get(self.active).map_or(0, |state| state.view.cursor);
         let mut clicked = None;
 
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
@@ -308,7 +308,7 @@ impl App {
         if let Some(index) = clicked
             && let Some(state) = self.state.get_mut(self.active)
         {
-            state.cursor = index;
+            state.view.cursor = index;
         }
     }
 

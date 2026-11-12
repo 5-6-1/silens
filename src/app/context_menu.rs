@@ -81,7 +81,7 @@ impl crate::App {
         let active = self.active;
         let Some(text) = (|| {
             let state = self.state.get_mut(active)?;
-            let doc = state.editor.as_mut()?;
+            let doc = state.edit.editor.as_mut()?;
             let text = doc.selected_text()?;
             if allowed {
                 doc.backspace();
@@ -93,8 +93,8 @@ impl crate::App {
         ctx.copy_text(text);
         if allowed {
             if let Some(state) = self.state.get_mut(active) {
-                state.dirty = true;
-                state.edit_pending = true;
+                state.edit.dirty = true;
+                state.view.edit_pending = true;
             }
             self.render = None;
         }
@@ -123,7 +123,7 @@ impl crate::App {
         let Some(state) = self.state.get_mut(active) else {
             return;
         };
-        let Some(doc) = state.editor.as_mut() else {
+        let Some(doc) = state.edit.editor.as_mut() else {
             return;
         };
         if doc.mapped_arc().is_some() {
@@ -131,8 +131,8 @@ impl crate::App {
             return;
         }
         doc.insert(text);
-        state.dirty = true;
-        state.edit_pending = true;
+        state.edit.dirty = true;
+        state.view.edit_pending = true;
         self.render = None;
     }
 }
@@ -145,8 +145,11 @@ mod tests {
         let mut app = crate::App::new();
         app.tabs.push(crate::Document::untitled());
         app.state.push(crate::TabState {
-            editor: Some(Doc::new(text.to_owned())),
-            saved: crate::Snapshot::of(text, false),
+            edit: crate::TabEdit {
+                editor: Some(Doc::new(text.to_owned())),
+                saved: crate::Snapshot::of(text, false),
+                ..crate::TabEdit::default()
+            },
             ..crate::TabState::default()
         });
         app.active = 0;
@@ -154,7 +157,7 @@ mod tests {
     }
 
     fn text_of(app: &crate::App) -> String {
-        let doc = app.state[0].editor.as_ref().expect("a document");
+        let doc = app.state[0].edit.editor.as_ref().expect("a document");
         doc.slice(0, doc.len())
     }
 
@@ -163,13 +166,13 @@ mod tests {
         let mut app = app_with("one\n");
         app.paste_text("two");
         assert_eq!(text_of(&app), "twoone\n");
-        assert!(app.state[0].dirty, "a paste is an edit");
+        assert!(app.state[0].edit.dirty, "a paste is an edit");
     }
 
     #[test]
     fn a_paste_replaces_the_selection_the_way_typing_does() {
         let mut app = app_with("one\ntwo\n");
-        if let Some(doc) = app.state[0].editor.as_mut() {
+        if let Some(doc) = app.state[0].edit.editor.as_mut() {
             doc.select_all();
         }
         app.paste_text("three");
@@ -181,6 +184,6 @@ mod tests {
         let mut app = app_with("one\n");
         app.paste_text("");
         assert_eq!(text_of(&app), "one\n");
-        assert!(!app.state[0].dirty, "nothing was pasted, nothing changed");
+        assert!(!app.state[0].edit.dirty, "nothing was pasted, nothing changed");
     }
 }

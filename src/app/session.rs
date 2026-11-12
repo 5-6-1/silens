@@ -16,12 +16,14 @@ impl App {
             };
 
             let view = state
+                .file
                 .view_config
                 .map_or_else(String::new, |choice| CONFIGURES[choice].name().to_owned());
             let edit = state
+                .file
                 .edit_config
                 .map_or_else(String::new, |choice| CONFIGURES[choice].name().to_owned());
-            out.push(format_session_line(path, state.mode, &view, &edit));
+            out.push(format_session_line(path, state.file.mode, &view, &edit));
         }
         out
     }
@@ -41,7 +43,7 @@ impl App {
             restored += 1;
             let index = self.active;
             if let Some(state) = self.state.get_mut(index) {
-                state.mode = mode;
+                state.file.mode = mode;
             }
             // Size first, then the recorded choice, and both through the one switch: a 150 MB
             // file that was 默认 when the app quit must come back read-only.
@@ -61,7 +63,7 @@ impl App {
             self.land_where_left(index);
         }
         // The tab that was active stays active.
-        self.mode = self.state.get(self.active).map_or(Mode::Edit, |state| state.mode);
+        self.mode = self.state.get(self.active).map_or(Mode::Edit, |state| state.file.mode);
         // A startup trace, so a restore problem is readable from stderr.
         if std::env::var_os("JUST_OPEN_TIMING").is_some() {
             eprintln!("[session] restored {restored} of {} tabs", entries.len());
@@ -85,7 +87,7 @@ impl App {
         }
         let mut keep: Vec<String> = Vec::new();
         for (index, doc) in self.tabs.iter().enumerate() {
-            if !self.state.get(index).is_some_and(|state| state.dirty) {
+            if !self.state.get(index).is_some_and(|state| state.edit.dirty) {
                 continue;
             }
             // A recovered tab must not create another recovery: that is how
@@ -157,7 +159,9 @@ impl App {
             }
             doc.rename_to(std::path::PathBuf::from(&name));
             self.tabs.push(doc);
-            self.state.push(TabState { dirty: true, ..TabState::default() });
+            let mut state = TabState::default();
+            state.edit.dirty = true;
+            self.state.push(state);
             let _ = std::fs::remove_file(&path);
             let _ = std::fs::remove_file(path.with_extension("meta"));
         }

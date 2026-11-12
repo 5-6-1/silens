@@ -58,9 +58,9 @@ impl App {
             if let Some(previous) = self.last_active
                 && let Some(state) = self.state.get_mut(previous)
             {
-                state.mode = self.mode;
+                state.file.mode = self.mode;
             }
-            self.mode = self.state.get(self.active).map_or(Mode::Edit, |state| state.mode);
+            self.mode = self.state.get(self.active).map_or(Mode::Edit, |state| state.file.mode);
             // A stale mode must not leave the tab showing a text view under a renderer's name.
             self.ensure_side();
             self.last_active = Some(self.active);

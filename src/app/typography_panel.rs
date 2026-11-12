@@ -221,8 +221,8 @@ impl App {
     pub(crate) fn rebuild_fonts(&mut self, ctx: &egui::Context) {
         crate::app::fonts::install_fonts(ctx, self.font_file.as_deref());
         for state in &mut self.state {
-            state.rows.clear();
-            state.wrap_cache = None;
+            state.view.rows.clear();
+            state.view.wrap_cache = None;
         }
         ctx.request_repaint();
     }

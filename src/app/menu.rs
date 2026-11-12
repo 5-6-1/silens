@@ -199,9 +199,9 @@ impl App {
 
         let automatic = self.state.get(self.active).is_none_or(|state| {
             if matches!(self.mode, Mode::Edit) {
-                state.edit_config.is_none()
+                state.file.edit_config.is_none()
             } else {
-                state.view_config.is_none()
+                state.file.view_config.is_none()
             }
         });
         let name = CONFIGURES[current].name();

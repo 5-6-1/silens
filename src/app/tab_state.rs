@@ -1,0 +1,96 @@
+//! The three halves of a tab: what the file is, the text and its dirty mark, and how it
+//! is drawn.
+//!
+//! Kept apart because they answer different questions and change at different rates: `TabFile`
+//! changes when the tab is opened or saved, `TabEdit` when the reader types, `TabView` every
+//! frame. Reading a field through `state.view.folds` also says which of the three owns it.
+
+use crate::*;
+
+#[derive(Default)]
+pub(crate) struct TabState {
+    /// What the file is: where it came from, what is on disk, and which configuration it opened
+    /// under.
+    pub(crate) file: TabFile,
+    /// The text itself and whether it still matches the disk.
+    pub(crate) edit: TabEdit,
+    /// How it is drawn: offsets, caches, folds, and the outline.
+    pub(crate) view: TabView,
+}
+
+/// What a tab is: the path it came from, the disk it was read from, and the configuration it
+/// opened under. Nothing here changes per frame.
+#[derive(Default)]
+pub(crate) struct TabFile {
+    /// The mapping a read-only tab paints from; the model hands it back on demand.
+    pub(crate) mapped: Option<std::sync::Arc<crate::app::mapped::Mapped>>,
+    /// A file with no path yet: a new buffer rather than one read from disk.
+    pub(crate) untitled: bool,
+    /// Modification time when the buffer was loaded, and its length then. Together they are how
+    /// an outside edit is recognised without hashing the file every second.
+    pub(crate) mtime: Option<std::time::SystemTime>,
+    pub(crate) disk_len: u64,
+    pub(crate) mode: Mode,
+    /// The configuration the reader picked, before the size rule had a say.
+    pub(crate) view_config: Option<usize>,
+    pub(crate) edit_config: Option<usize>,
+    /// Parameters this tab gets from `rule.<suffix>.*`; they belong to the file kind, not to the
+    /// configuration, so they live here and never in the shared table.
+    pub(crate) values: Option<configure::ParameterValues>,
+}
+
+/// The text of a tab and whether it still matches the disk.
+#[derive(Default)]
+pub(crate) struct TabEdit {
+    pub(crate) editor: Option<crate::app::doc::Doc>,
+    /// Caret as `(row, column)` for the status bar; the model is the truth, this is a read copy.
+    pub(crate) caret: (usize, usize),
+    pub(crate) dirty: bool,
+    /// The disk as it was when the tab was opened or last saved: length, hash, line ending.
+    pub(crate) saved: Snapshot,
+    /// A hash of the model running on a worker, to settle "未保存" after an undo.
+    pub(crate) hash_job: Option<crate::app::job::Job<u64>>,
+    /// Part of the editor id: a new file never inherits the last undo history.
+    pub(crate) generation: u64,
+}
+
+/// How a tab is drawn: where it is scrolled to, what has been measured, what is folded away.
+#[derive(Default)]
+pub(crate) struct TabView {
+    /// Where the caret sits in the *text widget* — egui's own cursor, kept for history.
+    pub(crate) cursor: usize,
+    /// Two offsets: one the reader set by scrolling, one the editor model asked for. The viewer
+    /// uses the edit one when it is being typed in and writes both back.
+    pub(crate) edit_offset: f32,
+    pub(crate) x_offset: f32,
+    pub(crate) render_offset: f32,
+    /// The row the view last followed the caret to, so it does not fight the wheel.
+    pub(crate) followed_caret: usize,
+    pub(crate) edit_pending: bool,
+    pub(crate) render_pending: bool,
+    /// Measured row height of the editor galley (0 = not measured yet).
+    pub(crate) row_height: f32,
+    /// Pending "scroll to this byte" request, resolved once the row height is known.
+    pub(crate) reveal: Option<usize>,
+    /// Whether the caret was placed at the start of this document version.
+    pub(crate) caret_placed: bool,
+    /// Where the reader left the caret, waiting for a model to restore it into.
+    pub(crate) keep_caret: Option<(usize, usize)>,
+    pub(crate) rows: crate::app::viewer_cache::RowCache,
+    pub(crate) wrap_cache: Option<crate::app::wrap_map::WrapMap>,
+    /// The worker still measuring the wrap index, and how far it has got.
+    pub(crate) wrap_tail: Option<crate::app::job::Batch<(usize, Vec<usize>)>>,
+    /// The blocks this tab has folded away; a reload reconciles them with the new line count.
+    pub(crate) folds: crate::app::folds::Folds,
+    /// Blocks the reader had folded when the file was last closed, waiting for a model to apply
+    /// them to.
+    pub(crate) folds_wanted: Option<Vec<(usize, usize)>>,
+    /// The parser state at the start of recently painted rows, so a comment or a string keeps
+    /// its colour across rows.
+    pub(crate) syntax: crate::app::syntax_rows::SyntaxRows,
+    pub(crate) cached_dark: bool,
+    /// Outline scan result, once a worker has finished one.
+    pub(crate) outline: Option<Vec<crate::app::outline::Entry>>,
+    /// The running outline scan, if any.
+    pub(crate) outline_job: Option<crate::app::job::Job<Vec<crate::app::outline::Entry>>>,
+}

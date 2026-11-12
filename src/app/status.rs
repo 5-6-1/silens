@@ -72,14 +72,14 @@ impl App {
         if let Some(state) = self.state.get_mut(self.active) {
             // The side lives on the tab: `self.mode` is only the active tab's view of it, and a
             // report or a tab switch has to be able to ask each tab for its own.
-            state.mode = self.mode;
+            state.file.mode = self.mode;
             match CONFIGURES[index].aspect() {
-                Aspect::Render => state.view_config = Some(index),
-                Aspect::Edit => state.edit_config = Some(index),
+                Aspect::Render => state.file.view_config = Some(index),
+                Aspect::Edit => state.file.edit_config = Some(index),
             }
-            state.values = values;
+            state.file.values = values;
             // A block is spelled differently per language, so the tab folds by its suffix's rule.
-            state.folds.use_rule(rule);
+            state.view.folds.use_rule(rule);
         }
         // The session records the side and the configuration of each tab, so a switch has to be
         // written down; persisting only on open left a stale choice for the next launch.
@@ -104,7 +104,7 @@ impl App {
                 .tabs
                 .get(self.active)
                 .is_some_and(|doc| matches!(doc.data(), Data::Text(text) if text.eof))
-            && !self.state.get(self.active).is_some_and(|state| state.mapped.is_some())
+            && !self.state.get(self.active).is_some_and(|state| state.file.mapped.is_some())
         {
             hint = Some("只读视图：只保留已载入的窗口".to_owned());
         } // The model is rebuilt either way: its text just changed length, or its rules did.
@@ -112,16 +112,16 @@ impl App {
             // A mapped model is kept when the target is read-only too: it *is* the file, and
             // dropping it made the viewer rebuild from the 64 KB window — a 150 MB tab showed
             // 553 lines after a configuration switch.
-            let mapped = state.editor.as_ref().is_some_and(|doc| doc.mapped_arc().is_some());
+            let mapped = state.edit.editor.as_ref().is_some_and(|doc| doc.mapped_arc().is_some());
             // Switching 只读 <-> 默认 must not move the reader: the caret is carried over and
             // restored when the rebuilt model appears (see `viewer_body`).
             // The *visible* position, not the byte: the rope holds LF and a mapping holds CRLF,
             // so a byte offset lands ~11k lines off on a 40 MB CRLF file.
-            state.keep_caret = state.editor.as_ref().map(|doc| doc.line_col(doc.caret()));
+            state.view.keep_caret = state.edit.editor.as_ref().map(|doc| doc.line_col(doc.caret()));
             if !(mapped && read_only) {
-                state.editor = None;
+                state.edit.editor = None;
             }
-            state.edit_pending = true;
+            state.view.edit_pending = true;
         }
         if let Some(hint) = hint {
             self.notice_info(hint);
@@ -148,7 +148,7 @@ impl App {
         let encoding = self
             .state
             .get(tab)
-            .and_then(|state| state.editor.as_ref())
+            .and_then(|state| state.edit.editor.as_ref())
             .map_or("UTF-8", |doc| doc.encoding());
         self.loads.retain(|load| load.tab != tab);
         let crlf = self.tabs.get(tab).is_some_and(|doc| match doc.data() {
@@ -187,21 +187,21 @@ impl App {
         let keep = self
             .state
             .get(tab)
-            .and_then(|state| state.editor.as_ref())
+            .and_then(|state| state.edit.editor.as_ref())
             .map(|doc| doc.line_col(doc.caret()));
         if let Some(state) = self.state.get_mut(tab) {
-            state.editor = Some(doc);
-            state.saved = saved;
-            state.keep_caret = keep;
-            state.dirty = false;
-            state.hash_job = None;
-            state.edit_pending = true;
+            state.edit.editor = Some(doc);
+            state.edit.saved = saved;
+            state.view.keep_caret = keep;
+            state.edit.dirty = false;
+            state.edit.hash_job = None;
+            state.view.edit_pending = true;
         }
         self.mode = Mode::Edit;
         self.focus_editor = true;
         if let Some(state) = self.state.get_mut(tab) {
-            state.mode = Mode::Edit;
-            state.edit_config = Some(target);
+            state.file.mode = Mode::Edit;
+            state.file.edit_config = Some(target);
         }
         self.render = None;
         self.notice_info(format!("已载入整篇 · {}", CONFIGURES[target].name()));
@@ -225,9 +225,9 @@ impl App {
             .map_or(choices[0], |position| choices[(position + 1) % choices.len()]);
         if let Some(state) = self.state.get_mut(self.active) {
             if editing {
-                state.edit_config = Some(next);
+                state.file.edit_config = Some(next);
             } else {
-                state.view_config = Some(next);
+                state.file.view_config = Some(next);
             }
         }
         self.render = None;
@@ -265,7 +265,10 @@ mod status_tests {
         let mut app = crate::App::new();
         app.tabs.push(crate::Document::untitled());
         app.state.push(crate::TabState {
-            editor: Some(crate::app::doc::Doc::new("alpha\nbeta\n".to_owned())),
+            edit: crate::TabEdit {
+                editor: Some(crate::app::doc::Doc::new("alpha\nbeta\n".to_owned())),
+                ..crate::TabEdit::default()
+            },
             ..crate::TabState::default()
         });
         app.active = 0;
@@ -289,8 +292,11 @@ mod status_tests {
         let mut values = crate::configure::ParameterValues::default();
         values.insert("size", 16.0);
         app.state.push(crate::TabState {
-            editor: Some(crate::app::doc::Doc::new("one line\n".to_owned())),
-            values: Some(values),
+            edit: crate::TabEdit {
+                editor: Some(crate::app::doc::Doc::new("one line\n".to_owned())),
+                ..crate::TabEdit::default()
+            },
+            file: crate::TabFile { values: Some(values), ..crate::TabFile::default() },
             ..crate::TabState::default()
         });
         app.active = 0;

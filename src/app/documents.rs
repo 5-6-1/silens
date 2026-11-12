@@ -20,12 +20,12 @@ impl App {
     }
 
     pub(crate) fn any_dirty(&self) -> bool {
-        self.state.iter().any(|state| state.dirty)
+        self.state.iter().any(|state| state.edit.dirty)
     }
 
     /// Closing a tab that has unsaved edits asks before discarding them.
     pub(crate) fn request_close(&mut self, index: usize) {
-        if self.state.get(index).is_some_and(|state| state.dirty) {
+        if self.state.get(index).is_some_and(|state| state.edit.dirty) {
             self.pending = Some(Pending::CloseTab(index));
             return;
         }
@@ -58,7 +58,7 @@ impl App {
             let Data::Container(container) = doc.data() else {
                 return;
             };
-            let Some(member) = container.members.get(self.state[self.active].cursor) else {
+            let Some(member) = container.members.get(self.state[self.active].view.cursor) else {
                 return;
             };
             let Source::Direct(dir) = doc.source() else {
@@ -71,16 +71,18 @@ impl App {
 
     pub(crate) fn new_untitled(&mut self) {
         self.tabs.push(Document::untitled());
-        let state = TabState { untitled: true, dirty: true, ..TabState::default() };
+        let mut state = TabState::default();
+        state.file.untitled = true;
+        state.edit.dirty = true;
         self.state.push(state);
         self.active = self.tabs.len() - 1;
         let generation = self.next_gen;
         self.next_gen += 1;
         if let Some(state) = self.state.get_mut(self.active) {
-            state.generation = generation;
-            state.saved = Snapshot::of("", false);
-            state.edit_pending = true;
-            state.render_pending = true;
+            state.edit.generation = generation;
+            state.edit.saved = Snapshot::of("", false);
+            state.view.edit_pending = true;
+            state.view.render_pending = true;
         }
         self.render = None;
         self.focus_editor = true;
@@ -124,12 +126,12 @@ impl App {
             let Ok(modified) = meta.modified() else {
                 continue;
             };
-            let seen = self.state.get(index).map(|state| (state.mtime, state.disk_len));
+            let seen = self.state.get(index).map(|state| (state.file.mtime, state.file.disk_len));
             let seen = seen.and_then(|(at, len)| at.map(|at| (at, len)));
             if super::external::unchanged(seen, modified, meta.len()) {
                 continue;
             }
-            if self.state.get(index).is_some_and(|state| state.dirty) {
+            if self.state.get(index).is_some_and(|state| state.edit.dirty) {
                 self.conflicts.insert(index);
                 blocked += 1;
                 continue;
@@ -164,14 +166,18 @@ impl App {
         self.tabs[index] = doc;
         let state = &mut self.state[index];
         *state = TabState {
-            generation,
-            saved: Snapshot { hash: baseline.0, len: baseline.1, crlf },
-            mtime: Some(modified),
-            // The size too, or the next pass calls the fresh reload a change again.
-            disk_len: std::fs::metadata(path).map_or(0, |meta| meta.len()),
-            edit_pending: true,
-            render_pending: true,
-            ..TabState::default()
+            edit: TabEdit {
+                generation,
+                saved: Snapshot { hash: baseline.0, len: baseline.1, crlf },
+                ..TabEdit::default()
+            },
+            file: TabFile {
+                mtime: Some(modified),
+                // The size too, or the next pass calls the fresh reload a change again.
+                disk_len: std::fs::metadata(path).map_or(0, |meta| meta.len()),
+                ..TabFile::default()
+            },
+            view: TabView { edit_pending: true, render_pending: true, ..TabView::default() },
         };
         self.render = None;
         true
@@ -183,7 +189,7 @@ impl App {
     /// built a model yet — which is why a match beyond ~20 000 lines was never found.
     pub(crate) fn ensure_model(&mut self) {
         let index = self.active;
-        let needs = self.state.get(index).is_some_and(|state| state.editor.is_none());
+        let needs = self.state.get(index).is_some_and(|state| state.edit.editor.is_none());
         if !needs {
             return;
         }
@@ -203,14 +209,14 @@ impl App {
             return;
         };
         if let Some(state) = self.state.get_mut(index) {
-            state.editor = Some(loaded);
+            state.edit.editor = Some(loaded);
         }
     }
 }
 impl App {
     /// The byte where a 1-based line starts, from the model, with the model's line count.
     pub(crate) fn line_byte(&self, line: usize) -> Option<(usize, usize)> {
-        let doc = self.state.get(self.active)?.editor.as_ref()?;
+        let doc = self.state.get(self.active)?.edit.editor.as_ref()?;
         let rows = doc.line_count();
         let row = line.saturating_sub(1).min(rows.saturating_sub(1));
         Some((doc.index_of(row, 0), rows))
@@ -228,7 +234,8 @@ impl App {
 impl App {
     /// Drop matches inside a bigger word; the rule is the caret's own word rule.
     pub(crate) fn whole_word_hits(&self, hits: Vec<(usize, usize)>) -> Vec<(usize, usize)> {
-        let Some(doc) = self.state.get(self.active).and_then(|state| state.editor.as_ref()) else {
+        let Some(doc) = self.state.get(self.active).and_then(|state| state.edit.editor.as_ref())
+        else {
             return hits;
         };
         hits.into_iter()
@@ -249,7 +256,7 @@ impl App {
         // A regex is matched over a prefix: the engine needs the slice to span a window edge.
         if self.find.regex {
             let budget = if self.find.deep { usize::MAX } else { 32 * 1024 * 1024 };
-            let doc = self.state.get(self.active).and_then(|state| state.editor.as_ref());
+            let doc = self.state.get(self.active).and_then(|state| state.edit.editor.as_ref());
             let Some(doc) = doc else {
                 return Vec::new();
             };
@@ -280,7 +287,7 @@ impl App {
         if let Some(mapped) = self
             .state
             .get(self.active)
-            .and_then(|state| state.editor.as_ref())
+            .and_then(|state| state.edit.editor.as_ref())
             .and_then(|doc| doc.mapped_arc())
         {
             let query = self.find.query.clone();
@@ -299,7 +306,8 @@ impl App {
         // line endings, so a scan over the raw bytes reports every match one byte late per line
         // and the bands land beside the words they belong to. A mapping is the file, so it is
         // still scanned as bytes above.
-        if let Some(doc) = self.state.get(self.active).and_then(|state| state.editor.as_ref()) {
+        if let Some(doc) = self.state.get(self.active).and_then(|state| state.edit.editor.as_ref())
+        {
             // A rope cannot be handed to a worker, so the search steps through it: one window
             // per frame, hits appearing as they are found. The old prefix budget is gone — an
             // editable file could only find its first 64 MB, and the reason was "a full walk

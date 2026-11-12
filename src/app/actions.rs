@@ -132,7 +132,7 @@ impl App {
         // Nothing has been edited yet, so undo has nothing to restore - and the
         // widget would restore its initial state, dragging the caret to the first
         // character. Swallow the keystroke instead of forwarding it.
-        let clean = self.state.get(self.active).is_some_and(|state| !state.dirty);
+        let clean = self.state.get(self.active).is_some_and(|state| !state.edit.dirty);
         // `!shift`: Ctrl+Shift+Z is redo; swallowing it left a clean document unable to redo.
         if clean && command && !shift && pressed(egui::Key::Z) {
             ctx.input_mut(|input| {
@@ -227,12 +227,12 @@ impl App {
             if pressed(egui::Key::ArrowDown)
                 && let Some(state) = self.state.get_mut(self.active)
             {
-                state.cursor = state.cursor.saturating_add(1);
+                state.view.cursor = state.view.cursor.saturating_add(1);
             }
             if pressed(egui::Key::ArrowUp)
                 && let Some(state) = self.state.get_mut(self.active)
             {
-                state.cursor = state.cursor.saturating_sub(1);
+                state.view.cursor = state.view.cursor.saturating_sub(1);
             }
             if pressed(egui::Key::Space) {
                 self.open_selected();
@@ -280,7 +280,7 @@ impl App {
         // silently undoes this switch on the next frame.
         let index = self.active;
         if let Some(state) = self.state.get_mut(index) {
-            state.mode = self.mode;
+            state.file.mode = self.mode;
         }
         self.render = None;
         self.focus_editor = matches!(self.mode, Mode::Edit);
@@ -291,7 +291,8 @@ impl App {
     /// The model is the document, so the indentation is inserted *there*; the old version edited
     /// the loaded window, and the change was silently discarded on the next model rebuild.
     pub(crate) fn indent_selection(&mut self, direction: i32) {
-        let Some(doc) = self.state.get_mut(self.active).and_then(|state| state.editor.as_mut())
+        let Some(doc) =
+            self.state.get_mut(self.active).and_then(|state| state.edit.editor.as_mut())
         else {
             return;
         };
@@ -314,7 +315,8 @@ impl App {
     /// Ask the active configuration what a zoom step means and apply its answer.
     /// Undo or redo one step on the active model, then re-derive the modified mark.
     pub(crate) fn undo_in_model(&mut self, undo: bool) {
-        let Some(doc) = self.state.get_mut(self.active).and_then(|state| state.editor.as_mut())
+        let Some(doc) =
+            self.state.get_mut(self.active).and_then(|state| state.edit.editor.as_mut())
         else {
             return;
         };

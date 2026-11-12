@@ -4,7 +4,7 @@ impl App {
     /// Row 3 (optional): find / replace bar.
     pub(crate) fn selected_query(&self) -> Option<String> {
         let state = self.state.get(self.active)?;
-        let doc = state.editor.as_ref()?;
+        let doc = state.edit.editor.as_ref()?;
         let selected = doc.selected_text()?;
         let trimmed = selected.trim();
         (!trimmed.is_empty() && !trimmed.contains('\n')).then(|| trimmed.to_owned())
@@ -56,7 +56,7 @@ impl App {
         if !self.find.query.is_empty() {
             self.ensure_model();
         }
-        let generation = self.state.get(self.active).map_or(0, |state| state.generation);
+        let generation = self.state.get(self.active).map_or(0, |state| state.edit.generation);
         let key =
             (self.active, self.find.query.clone(), self.find.case, self.find.deep, generation);
         // A streaming scan keeps producing hits after the key stops changing, so the cache has
@@ -119,7 +119,7 @@ impl App {
         let index = self.active;
         // A roped document owns the text; replacing the loaded window would lose the
         // change the moment the view is rebuilt.
-        if let Some(doc) = self.state.get_mut(index).and_then(|state| state.editor.as_mut()) {
+        if let Some(doc) = self.state.get_mut(index).and_then(|state| state.edit.editor.as_mut()) {
             let Some((start, end)) = doc.find(&query, case).get(current).copied() else {
                 return;
             };
@@ -127,7 +127,7 @@ impl App {
             doc.replace_range(from, to, &replacement);
             let left = doc.find(&query, case).len();
             if let Some(state) = self.state.get_mut(index) {
-                state.dirty = true;
+                state.edit.dirty = true;
             }
             self.notice_info(format!("已替换 1 处 · 剩余 {left}"));
         }
@@ -139,7 +139,8 @@ impl App {
         let case = self.find.case;
         let index = self.active;
         // The model may hold the whole file; replacing the window would lose it.
-        if let Some(model) = self.state.get_mut(index).and_then(|state| state.editor.as_mut()) {
+        if let Some(model) = self.state.get_mut(index).and_then(|state| state.edit.editor.as_mut())
+        {
             let hits = model.find(&query, case);
             if hits.is_empty() {
                 return;
@@ -151,7 +152,7 @@ impl App {
                 model.replace_range(from, to, &replacement);
             }
             if let Some(state) = self.state.get_mut(index) {
-                state.dirty = true;
+                state.edit.dirty = true;
             }
             self.notice_info(format!("已替换 {count} 处"));
             return;
@@ -178,7 +179,7 @@ impl App {
         text.text = result;
         text.rebuild_lines();
         if let Some(state) = self.state.get_mut(self.active) {
-            state.dirty = true;
+            state.edit.dirty = true;
         }
         self.notice_info(format!("已全部替换 {count} 处"));
     }
@@ -206,11 +207,11 @@ impl App {
         // A roped document knows the whole file, so the caret can simply move there
         // and the viewer's keep-visible rule brings it on screen.
         let index = self.active;
-        if let Some(doc) = self.state.get_mut(index).and_then(|state| state.editor.as_mut()) {
+        if let Some(doc) = self.state.get_mut(index).and_then(|state| state.edit.editor.as_mut()) {
             let caret = doc.char_of_byte(start);
             doc.move_caret(caret, false);
             if let Some(state) = self.state.get_mut(index) {
-                state.edit_pending = true;
+                state.view.edit_pending = true;
             }
             return;
         }
@@ -226,21 +227,21 @@ impl App {
                 text.line_starts.partition_point(|offset| *offset <= start).saturating_sub(1);
             // egui rows sit slightly above 1.25x the font size; using the real
             // metric keeps "goto line" landing on the requested row.
-            let measured = self.state.get(self.active).map_or(0.0, |state| state.row_height);
+            let measured = self.state.get(self.active).map_or(0.0, |state| state.view.row_height);
             let height = if measured > 1.0 { measured } else { self.body_size() * 1.25 };
             (line, height)
         };
         if let Some(state) = self.state.get_mut(self.active) {
             if line_height > 1.0 {
                 let offset = (line as f32 * line_height - 120.0).max(0.0);
-                state.edit_offset = offset;
-                state.render_offset = offset;
-                state.edit_pending = true;
-                state.render_pending = true;
-                state.reveal = None;
+                state.view.edit_offset = offset;
+                state.view.render_offset = offset;
+                state.view.edit_pending = true;
+                state.view.render_pending = true;
+                state.view.reveal = None;
             } else {
                 // Not measured yet: retry once the editor has drawn a frame.
-                state.reveal = Some(start);
+                state.view.reveal = Some(start);
             }
         }
     }

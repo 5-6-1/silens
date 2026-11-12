@@ -4,7 +4,7 @@ use crate::*;
 
 impl App {
     pub(crate) fn save(&mut self) {
-        if self.state.get(self.active).is_some_and(|state| state.untitled) {
+        if self.state.get(self.active).is_some_and(|state| state.file.untitled) {
             self.save_as();
             return;
         }
@@ -37,21 +37,21 @@ impl App {
         // Windows refuses to write a file this process has mapped (os error 1224). A tab keeps
         // its mapping so a configuration switch can hand it back; for the write it has to go.
         if let Some(state) = self.state.get_mut(self.active) {
-            state.mapped = None;
+            state.file.mapped = None;
         }
         match std::fs::write(&path, written.as_bytes()) {
             Ok(()) => {
                 self.notice_info(format!("已保存 {}", path.display()));
                 if let Some(state) = self.state.get_mut(self.active) {
-                    state.dirty = false;
-                    state.saved =
+                    state.edit.dirty = false;
+                    state.edit.saved =
                         crate::Snapshot { hash: baseline, len: length, crlf: line_ending_expanded };
                     // The file we just wrote is the file on disk. Without this the watcher
                     // read our own save as an external change and reloaded the tab, which
                     // threw the caret and the scroll position back to the top of the file.
                     if let Ok(meta) = std::fs::metadata(&path) {
-                        state.mtime = meta.modified().ok();
-                        state.disk_len = meta.len();
+                        state.file.mtime = meta.modified().ok();
+                        state.file.disk_len = meta.len();
                     }
                 }
                 self.conflicts.remove(&self.active);
@@ -69,7 +69,7 @@ impl App {
         let Some((path, text)) = self.active_text() else {
             return;
         };
-        let name = if self.state.get(self.active).is_some_and(|state| state.untitled) {
+        let name = if self.state.get(self.active).is_some_and(|state| state.file.untitled) {
             // Untitled tabs default to the bare name; the extension is the user's choice.
             "未命名".to_owned()
         } else {
@@ -84,18 +84,18 @@ impl App {
         match std::fs::write(&target, text.as_bytes()) {
             Ok(()) => {
                 // An untitled tab adopts the chosen file from now on.
-                if self.state.get(self.active).is_some_and(|state| state.untitled) {
+                if self.state.get(self.active).is_some_and(|state| state.file.untitled) {
                     if let Ok(mut doc) = Document::open(&target)
                         && doc.load_text_window(0, super::files::first_window_bytes()).is_ok()
                     {
                         self.tabs[self.active] = doc;
                         if let Some(state) = self.state.get_mut(self.active) {
-                            state.untitled = false;
-                            state.dirty = false;
+                            state.file.untitled = false;
+                            state.edit.dirty = false;
                         }
                     }
                 } else if let Some(state) = self.state.get_mut(self.active) {
-                    state.dirty = false;
+                    state.edit.dirty = false;
                 }
                 self.notice_info(format!("已保存 {}", target.display()));
             }

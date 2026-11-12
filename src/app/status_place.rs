@@ -15,8 +15,8 @@ impl App {
         let Some(state) = self.state.get(self.active) else {
             return String::new();
         };
-        let (mut line, mut column) = state.caret;
-        if let Some(doc_state) = state.editor.as_ref() {
+        let (mut line, mut column) = state.edit.caret;
+        if let Some(doc_state) = state.edit.editor.as_ref() {
             (line, column) = doc_state.line_col(doc_state.caret());
         }
         if self.mode == Mode::View
@@ -35,11 +35,12 @@ impl App {
         let total_lines = self
             .state
             .get(self.active)
-            .and_then(|state| state.editor.as_ref())
+            .and_then(|state| state.edit.editor.as_ref())
             .map_or_else(|| text.line_count(), |doc| doc.line_count());
         // A wrapped view builds its index a slice at a time; saying so is the difference
         // between "wrap does not work" and "wrap is measuring".
         let indexing = state
+            .view
             .wrap_cache
             .as_ref()
             .filter(|map| !map.is_complete())
@@ -63,7 +64,7 @@ impl App {
         let scanning = self
             .state
             .get(self.active)
-            .and_then(|state| state.editor.as_ref())
+            .and_then(|state| state.edit.editor.as_ref())
             .and_then(|doc| doc.mapped_progress())
             .map(|percent| format!("  ·  索引 {percent}%"))
             .unwrap_or_default();
@@ -79,7 +80,7 @@ impl App {
         let Some(state) = self.state.get(self.active) else {
             return String::new();
         };
-        let dirty = if state.dirty { "未保存  ·  " } else { "" };
+        let dirty = if state.edit.dirty { "未保存  ·  " } else { "" };
         // A read-only configuration shows the text but refuses input, so say why: the reader
         // otherwise presses a key and concludes the viewer is broken.
         let read_only = if CONFIGURES[self.resolved_config()].read_only() {
@@ -110,7 +111,7 @@ impl App {
             "{dirty}{read_only}{partial}{tabs}{}  ·  {}  ·  {} B",
             // The model decoded the whole file; the window's label is only the slice it reads,
             // which for a large file may not have been decoded at all.
-            state.editor.as_ref().map_or(text.encoding, |doc| doc.encoding()),
+            state.edit.editor.as_ref().map_or(text.encoding, |doc| doc.encoding()),
             if text.crlf { "CRLF" } else { "LF" },
             doc.size(),
         )

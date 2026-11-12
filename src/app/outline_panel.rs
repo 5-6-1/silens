@@ -20,10 +20,10 @@ impl App {
         let Some(state) = self.state.get_mut(self.active) else {
             return Vec::new();
         };
-        if let Some(entries) = state.outline.take() {
+        if let Some(entries) = state.view.outline.take() {
             return entries;
         }
-        let Some(doc) = state.editor.as_ref() else {
+        let Some(doc) = state.edit.editor.as_ref() else {
             return Vec::new();
         };
         let text = doc.bytes_in(0, OUTLINE_BYTES.min(doc.len()));
@@ -44,14 +44,14 @@ impl App {
         let Some(state) = self.state.get_mut(index) else {
             return;
         };
-        if state.outline.is_some() || state.outline_job.is_some() {
+        if state.view.outline.is_some() || state.view.outline_job.is_some() {
             return;
         }
-        let Some(doc) = state.editor.as_ref() else {
+        let Some(doc) = state.edit.editor.as_ref() else {
             return;
         };
         let text = doc.bytes_in(0, OUTLINE_BYTES.min(doc.len()));
-        state.outline_job =
+        state.view.outline_job =
             Some(super::job::Job::spawn("outline", 0, move |_| super::outline::scan(&text)));
     }
 
@@ -61,15 +61,15 @@ impl App {
         let Some(state) = self.state.get_mut(index) else {
             return;
         };
-        let Some(job) = state.outline_job.as_mut() else {
+        let Some(job) = state.view.outline_job.as_mut() else {
             return;
         };
         match job.poll() {
             super::job::Polled::Done(entries) => {
-                state.outline = Some(entries);
-                state.outline_job = None;
+                state.view.outline = Some(entries);
+                state.view.outline_job = None;
             }
-            super::job::Polled::Lost => state.outline_job = None,
+            super::job::Polled::Lost => state.view.outline_job = None,
             super::job::Polled::Running => {}
         }
     }

@@ -31,13 +31,13 @@ impl App {
             Command::Tabs => {
                 let mut out = String::new();
                 for (index, tab) in self.tabs.iter().enumerate() {
-                    let dirty = self.state.get(index).is_some_and(|state| state.dirty);
+                    let dirty = self.state.get(index).is_some_and(|state| state.edit.dirty);
                     // A `*` marks the active tab: without it a host cannot tell a tab switch
                     // from a dirty flag, and the MCP notifications would be guesses.
                     let mark = if index == self.active { "*" } else { "" };
                     // Each row describes its own tab; the active tab's answer for every row hid
                     // the mistake this column exists to show.
-                    let mode = self.state.get(index).map_or(self.mode, |state| state.mode);
+                    let mode = self.state.get(index).map_or(self.mode, |state| state.file.mode);
                     let config = CONFIGURES[self.resolved_config_for(index, mode)].name();
                     out.push_str(&format!(
                         "{mark}{index}\t{}\t{}\t{}\n",
@@ -104,7 +104,7 @@ impl App {
                 let active = self.active;
                 for (start, _) in hits.iter().take(50) {
                     if let Some(state) = self.state.get(active)
-                        && let Some(doc) = state.editor.as_ref()
+                        && let Some(doc) = state.edit.editor.as_ref()
                     {
                         let (row, column) = doc.line_col(*start);
                         out.push_str(&format!("{}\t{}\n", row + 1, column));

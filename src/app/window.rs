@@ -57,10 +57,16 @@ impl App {
         };
         let state = &mut self.state[self.active];
         *state = TabState {
-            generation,
-            saved: crate::Snapshot { hash: baseline.0, len: baseline.1, crlf },
-            edit_pending: true,
-            render_pending: true,
+            edit: crate::TabEdit {
+                generation,
+                saved: crate::Snapshot { hash: baseline.0, len: baseline.1, crlf },
+                ..crate::TabEdit::default()
+            },
+            view: crate::TabView {
+                edit_pending: true,
+                render_pending: true,
+                ..crate::TabView::default()
+            },
             ..TabState::default()
         };
         self.render = None;

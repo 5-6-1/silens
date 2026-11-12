@@ -9,7 +9,8 @@ use crate::*;
 impl App {
     pub(super) fn op_select(&mut self, start: usize, end: usize) -> Reply {
         let active = self.active;
-        let Some(doc) = self.state.get_mut(active).and_then(|state| state.editor.as_mut()) else {
+        let Some(doc) = self.state.get_mut(active).and_then(|state| state.edit.editor.as_mut())
+        else {
             return Reply::error("没有打开的标签");
         };
         let end = end.min(doc.len());
@@ -21,7 +22,8 @@ impl App {
 
     pub(super) fn op_insert(&mut self, row: usize, column: usize, text: &str) -> Reply {
         let active = self.active;
-        let Some(doc) = self.state.get_mut(active).and_then(|state| state.editor.as_mut()) else {
+        let Some(doc) = self.state.get_mut(active).and_then(|state| state.edit.editor.as_mut())
+        else {
             return Reply::error("没有打开的标签");
         };
         // A 1-based row, as `find` and `goto` report it.
@@ -32,8 +34,8 @@ impl App {
         doc.replace_range(offset, offset, text);
         let caret = doc.caret();
         if let Some(state) = self.state.get_mut(active) {
-            state.dirty = true;
-            state.edit_pending = true;
+            state.edit.dirty = true;
+            state.view.edit_pending = true;
         }
         // Anything derived from the text is stale; the frame will notice the length change, but
         // the line index and the search must be told now.
@@ -43,7 +45,8 @@ impl App {
 
     pub(super) fn op_replace(&mut self, query: &str, text: &str) -> Reply {
         let active = self.active;
-        let Some(doc) = self.state.get_mut(active).and_then(|state| state.editor.as_mut()) else {
+        let Some(doc) = self.state.get_mut(active).and_then(|state| state.edit.editor.as_mut())
+        else {
             return Reply::error("没有打开的标签");
         };
         if doc.mapped_arc().is_some() {
@@ -59,8 +62,8 @@ impl App {
             doc.replace_range(*start, *end, text);
         }
         if let Some(state) = self.state.get_mut(active) {
-            state.dirty = true;
-            state.edit_pending = true;
+            state.edit.dirty = true;
+            state.view.edit_pending = true;
         }
         self.render = None;
         Reply::ok(format!("replaced {count}"))
@@ -150,7 +153,7 @@ impl App {
         let Some(state) = self.state.get_mut(self.active) else {
             return Reply::error("没有打开的标签");
         };
-        let Some(doc) = state.editor.as_mut() else {
+        let Some(doc) = state.edit.editor.as_mut() else {
             return Reply::error("没有打开的标签");
         };
         let row = match line {
@@ -160,17 +163,21 @@ impl App {
         if row >= doc.line_count() {
             return Reply::error(format!("没有第 {} 行", row + 1));
         }
-        state.folds.toggle(doc, row);
+        state.view.folds.toggle(doc, row);
         self.render = None;
-        Reply::ok(format!("folds {} rows hidden {}", state.folds.len(), state.folds.hidden_total()))
+        Reply::ok(format!(
+            "folds {} rows hidden {}",
+            state.view.folds.len(),
+            state.view.folds.hidden_total()
+        ))
     }
 
     pub(super) fn op_unfold(&mut self) -> Reply {
         let Some(state) = self.state.get_mut(self.active) else {
             return Reply::error("没有打开的标签");
         };
-        let closed = state.folds.len();
-        state.folds.clear();
+        let closed = state.view.folds.len();
+        state.view.folds.clear();
         self.render = None;
         Reply::ok(format!("unfolded {closed}"))
     }
@@ -182,9 +189,9 @@ impl App {
         let caret = self
             .state
             .get(self.active)
-            .and_then(|state| state.editor.as_ref())
+            .and_then(|state| state.edit.editor.as_ref())
             .map_or(0, |doc| doc.caret());
-        let dirty = self.state.get(self.active).is_some_and(|state| state.dirty);
+        let dirty = self.state.get(self.active).is_some_and(|state| state.edit.dirty);
         Reply::ok(format!(
             "{} caret {caret} {}",
             if undo { "undo" } else { "redo" },

@@ -33,7 +33,7 @@ impl App {
             self.focus_editor = true;
             self.render = None;
             if let Some(state) = self.state.get_mut(self.active) {
-                state.mode = self.mode;
+                state.file.mode = self.mode;
             }
         }
     }
@@ -71,9 +71,9 @@ impl App {
         let (offset, pending) = self
             .state
             .get(index)
-            .map_or((0.0, false), |state| (state.render_offset, state.render_pending));
+            .map_or((0.0, false), |state| (state.view.render_offset, state.view.render_pending));
         if let Some(state) = self.state.get_mut(index) {
-            state.render_pending = false;
+            state.view.render_pending = false;
         }
 
         // The renderer, the document, and the cache live in different fields, so the
@@ -110,9 +110,9 @@ impl App {
         };
 
         if let Some(state) = state.get_mut(index) {
-            state.render_offset = scroll;
+            state.view.render_offset = scroll;
             if edited {
-                state.dirty = true;
+                state.edit.dirty = true;
             }
         }
         if reached_end {
@@ -129,9 +129,9 @@ impl App {
     pub(crate) fn refresh_highlight(&mut self) {
         self.next_gen = self.next_gen.wrapping_add(1);
         if let Some(state) = self.state.get_mut(self.active) {
-            state.generation = self.next_gen;
-            state.rows = crate::app::viewer_cache::RowCache::default();
-            state.edit_pending = true;
+            state.edit.generation = self.next_gen;
+            state.view.rows = crate::app::viewer_cache::RowCache::default();
+            state.view.edit_pending = true;
         }
     }
 
@@ -199,10 +199,9 @@ impl App {
     pub(crate) fn resolved_config_for(&self, index: usize, mode: Mode) -> usize {
         let suffix = self.suffix_of(index);
         let editing = matches!(mode, Mode::Edit);
-        let stored = self
-            .state
-            .get(index)
-            .and_then(|state| if editing { state.edit_config } else { state.view_config });
+        let stored = self.state.get(index).and_then(|state| {
+            if editing { state.file.edit_config } else { state.file.view_config }
+        });
         // The side and the configuration's aspect must agree; a stored choice that belongs
         // to the other side is ignored rather than shown under the wrong name.
         let wanted = if editing { Aspect::Edit } else { Aspect::Render };
@@ -249,7 +248,7 @@ impl App {
         if let Some(value) = self
             .state
             .get(self.active)
-            .and_then(|state| state.values.as_ref())
+            .and_then(|state| state.file.values.as_ref())
             .and_then(|values| values.get(key).copied())
         {
             return Some(value);
@@ -262,7 +261,7 @@ impl App {
     pub(crate) fn set_parameter(&mut self, key: &'static str, value: f32) {
         let index = self.resolved_config();
         if let Some(values) =
-            self.state.get_mut(self.active).and_then(|state| state.values.as_mut())
+            self.state.get_mut(self.active).and_then(|state| state.file.values.as_mut())
             && values.contains_key(key)
         {
             values.insert(key, value);

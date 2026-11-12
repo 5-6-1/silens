@@ -103,7 +103,7 @@ impl App {
                         let title = self.tabs[index].name().to_owned();
                         let path = self.path_of(index);
                         let active = index == self.active;
-                        let dirty = self.state.get(index).is_some_and(|state| state.dirty);
+                        let dirty = self.state.get(index).is_some_and(|state| state.edit.dirty);
                         let extension = path
                             .rsplit_once('.')
                             .map(|(_, extension)| extension.to_ascii_lowercase());

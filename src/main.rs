@@ -44,60 +44,7 @@ enum Pending {
 
 pub(crate) use action::Action;
 pub(crate) use app::find_state::FindState;
-#[derive(Default)]
-struct TabState {
-    /// Outline scan result, once a worker has finished one.
-    pub(crate) outline: Option<Vec<crate::app::outline::Entry>>,
-    /// The running outline scan, if any.
-    pub(crate) outline_job: Option<crate::app::job::Job<Vec<crate::app::outline::Entry>>>,
-    /// Blocks the reader had folded when the file was last closed, waiting for a model to apply
-    /// them to.
-    pub(crate) folds_wanted: Option<Vec<(usize, usize)>>,
-    cursor: usize,
-    dirty: bool,
-    caret: (usize, usize),
-
-    pub(crate) wrap_tail: Option<crate::app::job::Batch<(usize, Vec<usize>)>>,
-    pub(crate) mapped: Option<std::sync::Arc<crate::app::mapped::Mapped>>,
-    untitled: bool,
-    edit_offset: f32,
-    pub(crate) x_offset: f32,
-    pub(crate) followed_caret: usize,
-    render_offset: f32,
-    edit_pending: bool,
-    render_pending: bool,
-    /// Part of the editor id: a new file never inherits the last undo history.
-    generation: u64,
-    pub(crate) saved: Snapshot,
-    /// A hash of the model running on a worker, to settle "未保存" after an undo.
-    pub(crate) hash_job: Option<crate::app::job::Job<u64>>,
-    pub(crate) keep_caret: Option<(usize, usize)>,
-    /// Modification time when the buffer was loaded.
-    mtime: Option<std::time::SystemTime>,
-    disk_len: u64,
-    /// Measured row height of the editor galley (0 = not measured yet).
-    row_height: f32,
-    /// Pending "scroll to this byte" request, resolved once the row height is known.
-    reveal: Option<usize>,
-    /// Whether the caret was placed at the start of this document version.
-    caret_placed: bool,
-    /// Set on the first click or edit: editing cues appear only after that.
-    view_config: Option<usize>,
-    edit_config: Option<usize>,
-    mode: Mode,
-    pub(crate) editor: Option<crate::app::doc::Doc>,
-    pub(crate) rows: crate::app::viewer_cache::RowCache,
-    pub(crate) wrap_cache: Option<crate::app::wrap_map::WrapMap>,
-    /// The blocks this tab has folded away; a reload reconciles them with the new line count.
-    pub(crate) folds: crate::app::folds::Folds,
-    /// The parser state at the start of recently painted rows, so a comment or a string keeps
-    /// its colour across rows.
-    pub(crate) syntax: crate::app::syntax_rows::SyntaxRows,
-    /// Parameters this tab gets from `rule.<suffix>.*`; they belong to the file kind, not to the
-    /// configuration, so they live here and never in the shared table.
-    pub(crate) values: Option<configure::ParameterValues>,
-    pub(crate) cached_dark: bool,
-}
+pub(crate) use app::tab_state::{TabEdit, TabFile, TabState, TabView};
 
 pub(crate) struct App {
     pub(crate) quick: Option<QuickOpen>,

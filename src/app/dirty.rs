@@ -15,26 +15,26 @@ impl App {
         // A different length is proof. The same length is what an undo produces, and hashing
         // 150 MB is long enough to be felt, so that case goes to a worker and the frame keeps
         // painting; `poll_hash_jobs` applies the answer when it arrives.
-        match state.editor.as_ref() {
-            Some(doc) if doc.len() != state.saved.len => {
-                state.dirty = true;
-                state.hash_job = None;
+        match state.edit.editor.as_ref() {
+            Some(doc) if doc.len() != state.edit.saved.len => {
+                state.edit.dirty = true;
+                state.edit.hash_job = None;
             }
             Some(doc) => {
-                if state.hash_job.is_none() {
-                    state.hash_job = Some(doc.spawn_hash());
+                if state.edit.hash_job.is_none() {
+                    state.edit.hash_job = Some(doc.spawn_hash());
                 }
             }
             None => {
                 let dirty = match self.tabs.get(index).map(|doc| doc.data()) {
-                    Some(Data::Text(text)) => text.text.len() != state.saved.len,
+                    Some(Data::Text(text)) => text.text.len() != state.edit.saved.len,
                     _ => false,
                 };
-                state.dirty = dirty;
-                state.hash_job = None;
+                state.edit.dirty = dirty;
+                state.edit.hash_job = None;
             }
         }
-        state.edit_pending = true;
+        state.view.edit_pending = true;
     }
 
     /// Apply a finished hash job: the one place a same-length change is judged.
@@ -44,20 +44,20 @@ impl App {
             let Some(state) = self.state.get_mut(index) else {
                 continue;
             };
-            let Some(job) = state.hash_job.as_mut() else {
+            let Some(job) = state.edit.hash_job.as_mut() else {
                 continue;
             };
             match job.poll() {
                 Polled::Done(hash) => {
                     // Only trust it if the model still has the length it was hashed at.
-                    let len = state.editor.as_ref().map_or(0, |doc| doc.len());
-                    if len == state.saved.len {
-                        state.dirty = hash != state.saved.hash;
+                    let len = state.edit.editor.as_ref().map_or(0, |doc| doc.len());
+                    if len == state.edit.saved.len {
+                        state.edit.dirty = hash != state.edit.saved.hash;
                     }
-                    state.hash_job = None;
+                    state.edit.hash_job = None;
                 }
                 Polled::Running => running = true,
-                Polled::Lost => state.hash_job = None,
+                Polled::Lost => state.edit.hash_job = None,
             }
         }
         running

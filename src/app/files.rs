@@ -137,22 +137,22 @@ impl App {
                                 && let Ok(mapped) = crate::app::mapped::Mapped::open(&path)
                             {
                                 crate::timing(&format!("mapped: {} lines", mapped.line_count()));
-                                state.mapped = Some(std::sync::Arc::new(mapped));
+                                state.file.mapped = Some(std::sync::Arc::new(mapped));
                             }
                             // Recorded through the one switch, never written here: a second writer
                             // is how a tab ends up on a configuration nobody chose.
-                            state.generation = generation;
+                            state.edit.generation = generation;
                             let (len, crlf) = match self.tabs[self.active].data() {
                                 Data::Text(text) => (text.text.len(), text.crlf),
                                 _ => (0, false),
                             };
-                            state.saved = crate::Snapshot { hash: baseline, len, crlf };
-                            state.edit_pending = true;
-                            state.render_pending = true;
+                            state.edit.saved = crate::Snapshot { hash: baseline, len, crlf };
+                            state.view.edit_pending = true;
+                            state.view.render_pending = true;
                             let stamp = std::fs::metadata(&path).ok();
-                            state.mtime = stamp.as_ref().and_then(|meta| meta.modified().ok());
-                            state.disk_len = stamp.as_ref().map_or(0, std::fs::Metadata::len);
-                            state.caret_placed = false;
+                            state.file.mtime = stamp.as_ref().and_then(|meta| meta.modified().ok());
+                            state.file.disk_len = stamp.as_ref().map_or(0, std::fs::Metadata::len);
+                            state.view.caret_placed = false;
                         }
                         // The rule: a file opens on the edit side whenever the
                         // format has an editor; only a huge file starts rendered.
@@ -177,7 +177,7 @@ impl App {
 
     /// Save one tab; alse when the reader cancels the save dialog.
     pub(crate) fn save_tab(&mut self, index: usize) -> bool {
-        let untitled = self.state.get(index).is_some_and(|state| state.untitled);
+        let untitled = self.state.get(index).is_some_and(|state| state.file.untitled);
         self.active = index;
         self.render = None;
         if untitled {
@@ -185,14 +185,14 @@ impl App {
         } else {
             self.save();
         }
-        !self.state.get(index).is_some_and(|state| state.dirty)
+        !self.state.get(index).is_some_and(|state| state.edit.dirty)
     }
 
     /// Save every dirty tab; alse when the reader cancels a save dialog.
     pub(crate) fn save_all_dirty(&mut self) -> bool {
         for index in 0..self.tabs.len() {
             let (dirty, untitled) = match self.state.get(index) {
-                Some(state) => (state.dirty, state.untitled),
+                Some(state) => (state.edit.dirty, state.file.untitled),
                 None => continue,
             };
             if !dirty {
@@ -202,7 +202,7 @@ impl App {
             self.render = None;
             if untitled {
                 self.save_as();
-                if self.state.get(index).is_some_and(|state| state.dirty) {
+                if self.state.get(index).is_some_and(|state| state.edit.dirty) {
                     return false;
                 }
             } else {
@@ -219,14 +219,14 @@ impl App {
         if name.is_empty() {
             return;
         }
-        if self.state.get(index).is_some_and(|state| state.untitled) {
+        if self.state.get(index).is_some_and(|state| state.file.untitled) {
             if let Some(doc) = self.tabs.get_mut(index) {
                 doc.rename_to(PathBuf::from(&name));
             }
             if let Some(state) = self.state.get_mut(index) {
-                state.dirty = true;
-                state.view_config = None;
-                state.edit_config = None;
+                state.edit.dirty = true;
+                state.file.view_config = None;
+                state.file.edit_config = None;
             }
             self.render = None;
             return;
@@ -248,8 +248,8 @@ impl App {
                     doc.rename_to(target);
                 }
                 if let Some(state) = self.state.get_mut(index) {
-                    state.view_config = None;
-                    state.edit_config = None;
+                    state.file.view_config = None;
+                    state.file.edit_config = None;
                 }
                 self.render = None;
                 self.notice_info(format!("已重命名为 {name}"));
@@ -268,7 +268,7 @@ impl App {
         };
         // The viewer may hold more than the loaded window (a roped file), so its
         // model wins when it exists.
-        let body = match self.state.get(self.active).and_then(|state| state.editor.as_ref()) {
+        let body = match self.state.get(self.active).and_then(|state| state.edit.editor.as_ref()) {
             Some(doc) => doc.text().into_owned(),
             None => text.text.clone(),
         };

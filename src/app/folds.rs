@@ -272,11 +272,11 @@ impl App {
         let Some(state) = self.state.get_mut(self.active) else {
             return;
         };
-        let Some(doc) = state.editor.as_mut() else {
+        let Some(doc) = state.edit.editor.as_mut() else {
             return;
         };
         let row = doc.line_col(doc.caret()).0;
-        state.folds.toggle(doc, row);
+        state.view.folds.toggle(doc, row);
         self.render = None;
     }
 
@@ -285,7 +285,7 @@ impl App {
         let Some(state) = self.state.get_mut(self.active) else {
             return;
         };
-        state.folds.clear();
+        state.view.folds.clear();
         self.render = None;
     }
 }
