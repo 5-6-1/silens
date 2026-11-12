@@ -46,9 +46,12 @@ impl crate::App {
             })
         });
         let now = std::time::Instant::now();
-        let asked = (0..self.tabs.len())
+        let mut asked = (0..self.tabs.len())
             .filter_map(|tab| Some((tab, self.state.get(tab)?.view.pending_load?)))
             .collect::<Vec<_>>();
+        // The tab in front goes first, whatever its age: the reader is waiting on that one, and
+        // the rest are being read so that they will be ready when they are looked at.
+        asked.sort_by_key(|(tab, opened)| (u8::from(*tab != self.active), *opened));
         let Some((tab, _)) = asked
             .iter()
             .find(|(_, opened)| typed || now.duration_since(*opened) >= SETTLE)
@@ -301,11 +304,30 @@ mod tests {
         let long_ago = Instant::now().checked_sub(Duration::from_secs(1)).expect("a past instant");
         app.state[0].view.pending_load = Some(long_ago);
         app.state[1].view.pending_load = Some(long_ago);
+        app.active = 0;
         app.start_a_pending_load(&egui::Context::default());
         assert!(app.state[0].view.pending_load.is_none(), "the oldest ask was taken up");
         assert!(
             app.state[1].view.pending_load.is_some(),
             "the second tab kept its own ask for the next frame"
         );
+    }
+
+    /// The tab on screen is read before tabs that are only waiting their turn.
+    #[test]
+    fn the_tab_in_front_is_read_before_older_ones() {
+        let mut app = crate::App::new();
+        for _ in 0..2 {
+            app.tabs.push(crate::Document::untitled());
+            app.state.push(Default::default());
+        }
+        let long_ago = Instant::now().checked_sub(Duration::from_secs(5)).expect("a past instant");
+        app.state[0].view.pending_load = Some(long_ago);
+        app.state[1].view.pending_load =
+            Some(Instant::now().checked_sub(Duration::from_secs(1)).unwrap());
+        app.active = 1;
+        app.start_a_pending_load(&egui::Context::default());
+        assert!(app.state[1].view.pending_load.is_none(), "the visible tab went first");
+        assert!(app.state[0].view.pending_load.is_some(), "the older tab waits its turn");
     }
 }
