@@ -227,8 +227,13 @@ Ctrl+Shift+Z 一起吞掉，导致重做永不生效。两处都已修，并被�
 `get` / `set` 用的是文件里的键：`font_size`、`wrap`、`auto_load_large`、`theme`、
 `font_file`、`sidebar_open`、`sidebar_width`、`last_path`，以及三张表的
 `<表>.<名字>`（`typography` / `config_for` / `syntax`），外加每后缀规则的
-`rule.<后缀>.<参数>`。空值删除表项，未知键返回
+`rule.<后缀>.<参数>` 与按键绑定的 `key.<动作> = <组合键>`。空值删除表项，未知键返回
 `None` / `false`——不猜、不建键。
+
+按键只有一处解释：`app::keymap::Chord`。绑定动作名必须是 `BINDABLE` 里列出的那些（它们都
+已经是菜单里的 `Action`），组合键必须能解析成「修饰键 + 一个键」，否则 `set` 直接拒绝——
+宁可当场报错，也不留一个按了没反应的绑。`handle_keys` 先问绑定、再走内置快捷键，所以
+「改绑」就是用一个同名动作把那个键接过来。
 
 后缀的排版只有一个书写处：`rule.<后缀>.<参数>`，由 `switch_config` 在打开文件时取成
 `TabState::values`。**规则属于标签，不属于配置表**：`rule.log.size = 16` 只让 `.log` 变 16，

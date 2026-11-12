@@ -126,12 +126,17 @@ $ just-open --cmd settings set config_for.txt     # 空值删掉这条后缀规�
 $ just-open --cmd settings set rule.log.size 16   # 所有 .log 用 16 号字
 $ just-open --cmd settings get rule.log.size
 16
+$ just-open --cmd settings set key.wrap ctrl+shift+w   # 换行改用自己习惯的键
 $ just-open --cmd settings get nope
 error: 没有这个设置：nope     # 退出码 1
 ```
 
 `set` 立即对当前窗口生效（字号重建字体、主题重绘、换行参数重排），并写入文件。
 `rule.<后缀>.<参数>` 是后缀自己的排版规则，参数名与该配置面板上的键一致；写错参数名会被忽略。
+`key.<动作> = <组合键>` 改绑一个已有动作的按键，写法如 `ctrl+shift+s`、`alt+left`、`f2`
+（`ctrl` / `cmd` / `mod` 是同一个修饰键）；动作名见 `--cmd help` 里列出的那些。写错的动作名或
+组合键会被 `set` 拒绝，不会留一个按了没反应的绑。自己绑的键先于内置快捷键判定，所以绑同键
+就等于是把那个键从默认那里拿过来。
 
 具体清单以 `just-open --cmd help` 为准：它由 `src/mcp_tools.rs` 的工具表生成，
 与 MCP 的 `tools/list` 是同一张表（两条测试保证解析器、帮助、schema 三者一致）。

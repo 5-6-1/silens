@@ -74,3 +74,35 @@ fn ctrl_shift_z_puts_the_edit_back() {
     assert_eq!(app.state[0].editor.as_ref().expect("model").text(), "Zalpha\nbeta\n");
     assert!(app.state[0].dirty, "a redo is a modification again");
 }
+
+#[test]
+fn a_key_the_reader_bound_runs_the_action_it_names() {
+    // The binding is written the way the settings file writes it, then pressed for real: the
+    // whole path from `settings.conf` to `Action` has to agree, not just the parser.
+    // Folding is the action under test because it writes nothing: a test must not persist into
+    // the reader's own settings file.
+    let mut app = crate::App::new();
+    app.settings.keys.clear();
+    app.tabs.push(crate::Document::untitled());
+    app.state.push(crate::TabState {
+        editor: Some(Doc::new("fn a() {\n    one();\n}\n".to_owned())),
+        ..crate::TabState::default()
+    });
+    app.active = 0;
+    assert!(app.settings.set("key.fold", "ctrl+shift+f"), "the binding is a setting");
+    assert!(app.state[0].folds.is_empty(), "nothing is folded to begin with");
+    let ctx = egui::Context::default();
+    press(&ctx, egui::Key::F, true, true);
+    app.handle_keys(&ctx);
+    assert!(!app.state[0].folds.is_empty(), "the bound key folded the block at the caret");
+}
+
+#[test]
+fn a_binding_that_names_no_action_is_refused() {
+    let mut app = crate::App::new();
+    app.settings.keys.clear();
+    assert!(!app.settings.set("key.nonsense", "ctrl+j"));
+    assert!(!app.settings.set("key.save", "ctrl+"), "a chord needs a key");
+    assert!(app.settings.get("key.nonsense").is_none(), "nothing half-written was kept");
+    assert!(app.settings.get("key.save").is_none());
+}

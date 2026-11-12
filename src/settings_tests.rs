@@ -3,6 +3,18 @@
 
 use super::Settings;
 
+/// A test binary loads and saves settings the way the app does, so it must not touch the file the
+/// reader's own window reads: an action that persists would otherwise change the next launch.
+#[test]
+fn a_test_run_keeps_to_its_own_file() {
+    let path = super::path().expect("a settings path");
+    assert!(
+        path.starts_with(std::env::temp_dir()),
+        "tests read and write a throwaway file, not {}",
+        path.display()
+    );
+}
+
 /// The command line sets a value by the key the file uses; the file must agree.
 #[test]
 fn a_value_set_by_key_reads_back_through_get() {

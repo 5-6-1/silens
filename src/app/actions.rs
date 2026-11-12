@@ -113,6 +113,11 @@ impl App {
         let command = ctx.input(|input| input.modifiers.command);
         let shift = ctx.input(|input| input.modifiers.shift);
         let pressed = |key| ctx.input(|input| input.key_pressed(key));
+        // A key the reader bound runs before any built-in shortcut: that is how one takes a key
+        // away from its default. The frame ends here so the default cannot fire as well.
+        if self.apply_custom_keys(ctx) {
+            return;
+        }
         if command && pressed(egui::Key::P) {
             self.quick =
                 Some(QuickOpen { all: self.known_files(), focus: true, ..QuickOpen::default() });

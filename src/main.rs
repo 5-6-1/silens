@@ -10,6 +10,7 @@ pub(crate) mod highlight;
 mod mcp;
 mod mcp_tools;
 mod settings;
+mod settings_keys;
 mod snapshot;
 pub(crate) use snapshot::Snapshot;
 pub(crate) mod theme;

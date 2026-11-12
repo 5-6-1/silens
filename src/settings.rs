@@ -28,6 +28,8 @@ pub struct Settings {
     /// `rule.log.size = 16`. It is the one place a suffix's own look is written, and it is
     /// read by `startup::apply_rule_values`.
     pub rule: std::collections::BTreeMap<String, std::collections::BTreeMap<String, f32>>,
+    /// `key.save = ctrl+shift+s`: the keys the reader bound, by action name.
+    pub keys: std::collections::BTreeMap<String, String>,
     /// `light`, `dark` or `system`.
     pub theme: String,
     /// Tabs to reopen: `path\tmode\tview-config\tedit-config`.
@@ -52,6 +54,7 @@ impl Default for Settings {
             config_for: Default::default(),
             syntax: Default::default(),
             rule: Default::default(),
+            keys: Default::default(),
             theme: "system".to_owned(),
             session: Vec::new(),
             typography: Default::default(),
@@ -60,6 +63,12 @@ impl Default for Settings {
 }
 
 pub fn path() -> Option<PathBuf> {
+    // A test binary must never read or rewrite the reader's own file: `App::new` loads the
+    // settings and any `persist` writes them back, so a test that toggles wrap would change the
+    // real window's next launch. Under `cfg(test)` everything goes to one throwaway directory.
+    if cfg!(test) {
+        return Some(std::env::temp_dir().join("just-open-tests").join("settings.conf"));
+    }
     let base = std::env::var_os("APPDATA")
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))?;
@@ -130,6 +139,11 @@ impl Settings {
                         .or_default()
                         .insert(field.to_owned(), number);
                 }
+                key if key.starts_with("key.") => {
+                    settings
+                        .keys
+                        .insert(key.trim_start_matches("key.").to_owned(), value.to_owned());
+                }
                 "sidebar_open" => settings.sidebar_open = value == "true",
                 "sidebar_width" => {
                     if let Ok(width) = value.parse() {
@@ -191,97 +205,10 @@ impl Settings {
                 text.push_str(&format!("rule.{suffix}.{field} = {value}\n"));
             }
         }
-        text
-    }
-
-    /// One value, by the key the file uses.
-    pub(crate) fn get(&self, key: &str) -> Option<String> {
-        let key = key.trim();
-        let value = match key {
-            "font_size" => self.font_size.to_string(),
-            "wrap" => self.wrap.to_string(),
-            "auto_load_large" => self.auto_load_large.to_string(),
-            "theme" => self.theme.clone(),
-            "font_file" => self.font_file.clone()?,
-            "sidebar_open" => self.sidebar_open.to_string(),
-            "sidebar_width" => self.sidebar_width.to_string(),
-            "last_path" => self.last_path.as_ref()?.display().to_string(),
-            key if key.starts_with("rule.") => {
-                let (suffix, field) = key.trim_start_matches("rule.").rsplit_once('.')?;
-                self.rule.get(suffix)?.get(field)?.to_string()
-            }
-            _ => {
-                let (table, name) = key.split_once('.')?;
-                let map = match table {
-                    "typography" => &self.typography,
-                    "config_for" => &self.config_for,
-                    "syntax" => &self.syntax,
-                    _ => return None,
-                };
-                map.get(name)?.clone()
-            }
-        };
-        Some(value)
-    }
-
-    /// Set one value by the key the file uses; `false` when the key is not a setting.
-    pub(crate) fn set(&mut self, key: &str, value: &str) -> bool {
-        let key = key.trim();
-        let value = value.trim();
-        match key {
-            "font_size" => {
-                let Ok(size) = value.parse() else {
-                    return false;
-                };
-                self.font_size = size;
-            }
-            "wrap" => self.wrap = value == "true",
-            "auto_load_large" => self.auto_load_large = value != "false",
-            "theme" => self.theme = value.to_owned(),
-            "font_file" => self.font_file = (!value.is_empty()).then(|| value.to_owned()),
-            "sidebar_open" => self.sidebar_open = value == "true",
-            "sidebar_width" => {
-                let Ok(width) = value.parse() else {
-                    return false;
-                };
-                self.sidebar_width = width;
-            }
-            key if key.starts_with("rule.") => {
-                let Some((suffix, field)) = key.trim_start_matches("rule.").rsplit_once('.') else {
-                    return false;
-                };
-                if value.is_empty() {
-                    if let Some(values) = self.rule.get_mut(suffix) {
-                        values.remove(field);
-                        if values.is_empty() {
-                            self.rule.remove(suffix);
-                        }
-                    }
-                    return true;
-                }
-                let Ok(number) = value.parse::<f32>() else {
-                    return false;
-                };
-                self.rule.entry(suffix.to_owned()).or_default().insert(field.to_owned(), number);
-            }
-            _ => {
-                let Some((table, name)) = key.split_once('.') else {
-                    return false;
-                };
-                let map = match table {
-                    "typography" => &mut self.typography,
-                    "config_for" => &mut self.config_for,
-                    "syntax" => &mut self.syntax,
-                    _ => return false,
-                };
-                if value.is_empty() {
-                    map.remove(name);
-                } else {
-                    map.insert(name.to_owned(), value.to_owned());
-                }
-            }
+        for (action, chord) in &self.keys {
+            text.push_str(&format!("key.{action} = {chord}\n"));
         }
-        true
+        text
     }
 }
 

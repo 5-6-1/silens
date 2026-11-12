@@ -30,6 +30,7 @@ pub(crate) mod fonts;
 pub(crate) mod frame;
 pub(crate) mod indent;
 pub(crate) mod job;
+pub(crate) mod keymap;
 pub(crate) mod links;
 pub(crate) mod mapped;
 pub(crate) mod mapping;
