@@ -115,6 +115,8 @@ pub(crate) const APPROXIMATE: &[(&str, &str)] = &[
     ("justfile", "makefile"),
     ("kdl", "rs"),
     ("metal", "glsl"),
+    ("mojo", "py"),
+    ("mojom", "proto"),
     ("ndjson", "json"),
     ("nu", "sh"),
     ("p6", "pl"),
@@ -136,4 +138,5 @@ pub(crate) const APPROXIMATE: &[(&str, &str)] = &[
     ("vb", "cs"),
     ("vbs", "cs"),
     ("wat", "lisp"),
+    ("🔥", "py"),
 ];
