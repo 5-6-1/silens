@@ -91,6 +91,24 @@ impl Folds {
         self.scan.clear();
     }
 
+    /// Every fold as a pair of rows, for whoever remembers them across sessions.
+    pub(crate) fn pairs(&self) -> Vec<(usize, usize)> {
+        self.ranges.iter().map(|fold| (fold.start, fold.end)).collect()
+    }
+
+    /// Put remembered folds back, keeping only those the document still has room for.
+    ///
+    /// The file may have changed while it was closed: a pair that no longer names two real rows
+    /// is dropped rather than clamped into a block the reader never collapsed.
+    pub(crate) fn restore(&mut self, pairs: &[(usize, usize)], rows: usize) {
+        self.clear();
+        for (start, end) in pairs {
+            if *start < *end && *end < rows {
+                self.fold(*start, *end);
+            }
+        }
+    }
+
     pub(crate) fn is_empty(&self) -> bool {
         self.ranges.is_empty()
     }

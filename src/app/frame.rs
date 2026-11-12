@@ -48,6 +48,9 @@ impl App {
             // as "恢复：…" on the next launch).
             self.last_recovery = None;
             self.snapshot_dirty();
+            // The places are the last thing the reader leaves behind: a file closed by quitting
+            // keeps the fold it was folded at only if this runs before the window goes away.
+            self.remember_places();
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
         }
         let ctx = ui.ctx().clone();

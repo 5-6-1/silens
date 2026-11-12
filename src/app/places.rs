@@ -30,10 +30,17 @@ impl Caret {
     }
 }
 
+/// One remembered file: where it was left, which blocks were folded, and its path.
+struct Remembered {
+    file: String,
+    caret: Caret,
+    folds: Vec<(usize, usize)>,
+}
+
 /// Every remembered place, most recently used last.
 #[derive(Default)]
 pub(crate) struct Places {
-    entries: VecDeque<(String, Caret)>,
+    entries: VecDeque<Remembered>,
 }
 
 impl Places {
@@ -65,18 +72,29 @@ impl Places {
 
     /// The place remembered for a file, if the reader has been there before.
     pub(crate) fn get(&self, file: &str) -> Option<Caret> {
-        self.entries.iter().rev().find(|(name, _)| name == file).map(|(_, caret)| *caret)
+        self.entries.iter().rev().find(|entry| entry.file == file).map(|entry| entry.caret)
     }
 
     /// The files most recently left, newest first.
     pub(crate) fn recent(&self, limit: usize) -> Vec<String> {
-        self.entries.iter().rev().take(limit).map(|(file, _)| file.clone()).collect()
+        self.entries.iter().rev().take(limit).map(|entry| entry.file.clone()).collect()
     }
 
-    /// Remember where a file was left, and move it to the front of forgetting.
-    pub(crate) fn record(&mut self, file: &str, caret: Caret) {
-        self.entries.retain(|(name, _)| name != file);
-        self.entries.push_back((file.to_owned(), caret));
+    /// The blocks the reader had folded in a file, as `(start, end)` rows.
+    pub(crate) fn folds(&self, file: &str) -> Vec<(usize, usize)> {
+        self.entries
+            .iter()
+            .rev()
+            .find(|entry| entry.file == file)
+            .map(|entry| entry.folds.clone())
+            .unwrap_or_default()
+    }
+
+    /// Remember where a file was left and which blocks were folded, and move it to the front of
+    /// forgetting.
+    pub(crate) fn record(&mut self, file: &str, caret: Caret, folds: Vec<(usize, usize)>) {
+        self.entries.retain(|entry| entry.file != file);
+        self.entries.push_back(Remembered { file: file.to_owned(), caret, folds });
         while self.entries.len() > MAX {
             self.entries.pop_front();
         }
@@ -85,11 +103,17 @@ impl Places {
     fn parse(text: &str) -> Self {
         let mut places = Self::default();
         for line in text.lines() {
-            // `row TAB column TAB path`: the path goes last, so a path is never split.
-            let mut parts = line.splitn(3, '\t');
-            let (Some(row), Some(column), Some(file)) = (parts.next(), parts.next(), parts.next())
+            // `row TAB column TAB folds TAB path`: the path goes last, so a path is never split.
+            // An older file has three columns (`row TAB column TAB path`); the fourth one being
+            // absent is what tells the two shapes apart.
+            let mut parts = line.splitn(4, '\t');
+            let (Some(row), Some(column), Some(third)) = (parts.next(), parts.next(), parts.next())
             else {
                 continue;
+            };
+            let (folds, file) = match parts.next() {
+                Some(file) => (parse_folds(third), file),
+                None => (Vec::new(), third),
             };
             let (Ok(row), Ok(column)) = (row.parse(), column.parse()) else {
                 continue;
@@ -97,15 +121,22 @@ impl Places {
             if file.is_empty() {
                 continue;
             }
-            places.record(file, Caret { row, column });
+            places.record(file, Caret { row, column }, folds);
         }
         places
     }
 
     fn render(&self) -> String {
         let mut text = String::new();
-        for (file, caret) in &self.entries {
-            text.push_str(&format!("{}\t{}\t{file}\n", caret.row, caret.column));
+        for entry in &self.entries {
+            let folds = entry
+                .folds
+                .iter()
+                .map(|(start, end)| format!("{start}-{end}"))
+                .collect::<Vec<_>>()
+                .join(",");
+            let (row, column) = (entry.caret.row, entry.caret.column);
+            text.push_str(&format!("{row}\t{column}\t{folds}\t{}\n", entry.file));
         }
         text
     }
@@ -131,8 +162,12 @@ impl crate::App {
         if place.is_start() {
             return;
         }
+        let folds = self.places.folds(&file);
         if let Some(state) = self.state.get_mut(index) {
             state.keep_caret = Some((place.row, place.column));
+            if !folds.is_empty() {
+                state.folds_wanted = Some(folds);
+            }
         }
     }
 
@@ -172,18 +207,34 @@ impl crate::App {
             let row = (state.edit_offset / state.row_height).max(0.0) as usize;
             caret = Caret { row, column: 0 };
         }
-        self.places.record(&file, caret);
+        let folds = state.folds.pairs();
+        self.places.record(&file, caret, folds);
     }
+}
+
+/// The fold column of a place line: `3-9,17-19`, or nothing when no block was folded.
+fn parse_folds(text: &str) -> Vec<(usize, usize)> {
+    text.split(',')
+        .filter_map(|pair| {
+            let (start, end) = pair.split_once('-')?;
+            Some((start.parse().ok()?, end.parse().ok()?))
+        })
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::{Caret, MAX, Places};
 
+    /// `record` without a fold, which most tests do not care about.
+    fn record(places: &mut Places, file: &str, row: usize, column: usize) {
+        places.record(file, Caret { row, column }, Vec::new());
+    }
+
     #[test]
     fn a_place_survives_a_round_trip_through_the_text_block() {
         let mut places = Places::default();
-        places.record(r"D:\notes\a.txt", Caret { row: 12, column: 4 });
+        record(&mut places, r"D:\notes\a.txt", 12, 4);
         let again = Places::parse(&places.render());
         assert_eq!(again.get(r"D:\notes\a.txt"), Some(Caret { row: 12, column: 4 }));
     }
@@ -191,8 +242,8 @@ mod tests {
     #[test]
     fn a_reopened_file_keeps_its_own_place_and_not_another_files() {
         let mut places = Places::default();
-        places.record("a.txt", Caret { row: 3, column: 0 });
-        places.record("b.txt", Caret { row: 9, column: 7 });
+        record(&mut places, "a.txt", 3, 0);
+        record(&mut places, "b.txt", 9, 7);
         assert_eq!(places.get("a.txt"), Some(Caret { row: 3, column: 0 }));
         assert_eq!(places.get("b.txt"), Some(Caret { row: 9, column: 7 }));
         assert_eq!(places.get("c.txt"), None);
@@ -201,8 +252,8 @@ mod tests {
     #[test]
     fn recording_a_file_again_replaces_its_place_instead_of_adding_a_second_one() {
         let mut places = Places::default();
-        places.record("a.txt", Caret { row: 1, column: 0 });
-        places.record("a.txt", Caret { row: 40, column: 2 });
+        record(&mut places, "a.txt", 1, 0);
+        record(&mut places, "a.txt", 40, 2);
         assert_eq!(places.get("a.txt"), Some(Caret { row: 40, column: 2 }));
         assert_eq!(places.render().lines().count(), 1);
     }
@@ -211,7 +262,7 @@ mod tests {
     fn the_oldest_file_is_forgotten_first_once_the_list_is_full() {
         let mut places = Places::default();
         for index in 0..MAX + 5 {
-            places.record(&format!("{index}.txt"), Caret { row: index, column: 0 });
+            record(&mut places, &format!("{index}.txt"), index, 0);
         }
         assert_eq!(places.render().lines().count(), MAX);
         assert_eq!(places.get("4.txt"), None, "the five oldest were dropped");
@@ -219,8 +270,32 @@ mod tests {
     }
 
     #[test]
+    fn the_blocks_that_were_folded_come_back_with_the_place() {
+        let mut places = Places::default();
+        places.record("a.rs", Caret { row: 40, column: 2 }, vec![(3, 9), (17, 19)]);
+        let again = Places::parse(&places.render());
+        assert_eq!(again.folds("a.rs"), vec![(3, 9), (17, 19)]);
+        assert_eq!(again.folds("b.rs"), Vec::new(), "no folds were ever recorded for b");
+    }
+
+    #[test]
+    fn a_place_line_from_before_folds_existed_still_reads() {
+        // The older shape has three columns; the fourth column is what marks a fold list.
+        let places = Places::parse("7\t2\tC:\\notes\\a.txt\n");
+        assert_eq!(places.get(r"C:\notes\a.txt"), Some(Caret { row: 7, column: 2 }));
+        assert_eq!(places.folds(r"C:\notes\a.txt"), Vec::new());
+    }
+
+    #[test]
+    fn a_fold_column_nothing_can_parse_costs_only_the_folds() {
+        let places = Places::parse("7\t2\tnonsense\tok.txt\n");
+        assert_eq!(places.get("ok.txt"), Some(Caret { row: 7, column: 2 }));
+        assert_eq!(places.folds("ok.txt"), Vec::new());
+    }
+
+    #[test]
     fn a_place_line_that_cannot_be_read_is_skipped_and_not_a_panic() {
-        let places = Places::parse("garbage\n\t\t\n7\t2\tok.txt\n");
+        let places = Places::parse("garbage\n\t\t\n7\t2\t\tok.txt\n");
         assert_eq!(places.get("ok.txt"), Some(Caret { row: 7, column: 2 }));
         assert_eq!(places.render().lines().count(), 1);
     }

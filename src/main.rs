@@ -50,6 +50,9 @@ struct TabState {
     pub(crate) outline: Option<Vec<crate::app::outline::Entry>>,
     /// The running outline scan, if any.
     pub(crate) outline_job: Option<crate::app::job::Job<Vec<crate::app::outline::Entry>>>,
+    /// Blocks the reader had folded when the file was last closed, waiting for a model to apply
+    /// them to.
+    pub(crate) folds_wanted: Option<Vec<(usize, usize)>>,
     cursor: usize,
     dirty: bool,
     caret: (usize, usize),

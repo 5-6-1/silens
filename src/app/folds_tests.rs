@@ -11,6 +11,24 @@ fn two_folds() -> Folds {
 }
 
 #[test]
+fn remembered_folds_come_back_and_one_past_the_last_row_does_not() {
+    let mut folds = Folds::default();
+    // The file was edited while it was closed: 9..40 no longer names two real rows.
+    folds.restore(&[(1, 4), (9, 40)], 20);
+    assert_eq!(folds.len(), 1, "the pair that names no block is dropped");
+    assert_eq!(folds.at(0), Fold { start: 1, end: 4 });
+    assert!(folds.is_header(1), "the remembered header is the fold's own row");
+    assert_eq!(folds.hidden_total(), 2);
+}
+
+#[test]
+fn what_went_into_the_list_is_what_comes_out_of_it() {
+    let folds = two_folds();
+    let again = folds.pairs();
+    assert_eq!(again, vec![(2, 5), (10, 14)]);
+}
+
+#[test]
 fn folding_a_block_hides_the_rows_under_it() {
     let mut folds = Folds::default();
     folds.fold(2, 5);

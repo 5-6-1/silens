@@ -102,6 +102,10 @@ impl crate::App {
         // A reload, a switch of configuration, or a save can change the line count under the
         // folds; reconciling here is what keeps a fold from pointing at a row that is gone.
         state.folds.sync(doc_state.line_count());
+        // Folds the reader had when the file was last closed, once the document they name exists.
+        if let Some(pairs) = state.folds_wanted.take() {
+            state.folds.restore(&pairs, doc_state.line_count());
+        }
         let rows_before = doc_state.line_count();
         // The wrap index of a mapping is measured on its own thread: a 500 MB file needs four
         // million rows measured, and stepping 256 rows per frame took seconds of frames.
