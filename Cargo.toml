@@ -49,6 +49,12 @@ two-face = "0.5"
 resvg = "0.49"
 zip = "9"
 
+# Reading the clipboard for the right-click menu's paste. egui only hands us a paste when
+# the platform sends one, so a menu row has to ask for the text itself. Text only: the
+# default features of arboard pull in an image codec for pasting pictures, which this
+# viewer does not do.
+arboard = { version = "3", default-features = false }
+
 # The Zed text model is vendored under `vendor/zed` and used as a path dependency.
 # It is excluded from the workspace so our stricter lint gate (clippy, zero warnings)
 # applies to this project's code, not to upstream's.

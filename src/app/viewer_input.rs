@@ -44,6 +44,16 @@ pub(crate) fn pointer(
         }
         return (None, menu);
     }
+    // A right click picks the place it happened, the way it does in an editor: the menu then acts
+    // on the word under the pointer rather than on wherever the caret was left.
+    if response.secondary_clicked() {
+        let index = canvas.index_at(ui, doc, map, pointer.y, pointer.x);
+        // Right-clicking inside a selection keeps it: the menu's copy and cut are about that text.
+        let inside = doc.selection().is_some_and(|(from, to)| from <= index && index <= to);
+        if !inside {
+            doc.move_caret(index, false);
+        }
+    }
     if response.clicked() || response.dragged() {
         response.request_focus();
         let index = canvas.index_at(ui, doc, map, pointer.y, pointer.x);

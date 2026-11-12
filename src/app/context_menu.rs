@@ -5,9 +5,8 @@
 //! the items pick an [`crate::Action`], which is the same vocabulary the menu bar uses, so the two
 //! can never disagree about what "折叠当前块" means.
 //!
-//! Paste is not here: egui delivers a paste as an event carrying the clipboard text, which only
-//! the platform produces when Ctrl+V is pressed. A menu item cannot ask for the clipboard without
-//! a second dependency, so the shortcut stays the way to paste.
+//! Paste is here too: egui delivers Ctrl+V as an event carrying the clipboard text, but a menu row
+//! has no such event to read, so it asks the clipboard itself (`arboard`, text only).
 
 use crate::Action;
 
@@ -34,6 +33,10 @@ pub(crate) fn attach(response: &egui::Response) -> Option<Action> {
         }
         if button(ui, "剪切", "Ctrl+X") {
             action = Some(Action::Cut);
+            ui.close();
+        }
+        if button(ui, "粘贴", "Ctrl+V") {
+            action = Some(Action::Paste);
             ui.close();
         }
         ui.separator();
@@ -95,5 +98,89 @@ impl crate::App {
             }
             self.render = None;
         }
+    }
+
+    /// Paste what the clipboard holds, at the caret.
+    ///
+    /// The keyboard path reaches the same edit through egui's paste event; this is the way in
+    /// for the menu, which has no event to read.
+    pub(crate) fn paste_from_clipboard(&mut self) {
+        let Ok(mut clipboard) = arboard::Clipboard::new() else {
+            return;
+        };
+        let Ok(text) = clipboard.get_text() else {
+            return;
+        };
+        self.paste_text(&text);
+    }
+
+    /// Put `text` where the caret is, replacing the selection, the way typing does.
+    pub(crate) fn paste_text(&mut self, text: &str) {
+        if text.is_empty() || !self.editable() {
+            return;
+        }
+        let active = self.active;
+        let Some(state) = self.state.get_mut(active) else {
+            return;
+        };
+        let Some(doc) = state.editor.as_mut() else {
+            return;
+        };
+        if doc.mapped_arc().is_some() {
+            // A mapped body is painted straight from the file: it has nowhere to put an edit.
+            return;
+        }
+        doc.insert(text);
+        state.dirty = true;
+        state.edit_pending = true;
+        self.render = None;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::app::doc::Doc;
+
+    fn app_with(text: &str) -> crate::App {
+        let mut app = crate::App::new();
+        app.tabs.push(crate::Document::untitled());
+        app.state.push(crate::TabState {
+            editor: Some(Doc::new(text.to_owned())),
+            saved: crate::Snapshot::of(text, false),
+            ..crate::TabState::default()
+        });
+        app.active = 0;
+        app
+    }
+
+    fn text_of(app: &crate::App) -> String {
+        let doc = app.state[0].editor.as_ref().expect("a document");
+        doc.slice(0, doc.len())
+    }
+
+    #[test]
+    fn a_pasted_text_lands_at_the_caret_as_one_edit() {
+        let mut app = app_with("one\n");
+        app.paste_text("two");
+        assert_eq!(text_of(&app), "twoone\n");
+        assert!(app.state[0].dirty, "a paste is an edit");
+    }
+
+    #[test]
+    fn a_paste_replaces_the_selection_the_way_typing_does() {
+        let mut app = app_with("one\ntwo\n");
+        if let Some(doc) = app.state[0].editor.as_mut() {
+            doc.select_all();
+        }
+        app.paste_text("three");
+        assert_eq!(text_of(&app), "three");
+    }
+
+    #[test]
+    fn an_empty_clipboard_is_not_an_edit() {
+        let mut app = app_with("one\n");
+        app.paste_text("");
+        assert_eq!(text_of(&app), "one\n");
+        assert!(!app.state[0].dirty, "nothing was pasted, nothing changed");
     }
 }

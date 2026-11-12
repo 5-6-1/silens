@@ -17,6 +17,7 @@ pub(crate) enum Action {
     Redo,
     Cut,
     Copy,
+    Paste,
     SelectAll,
     FoldBlock,
     UnfoldAll,

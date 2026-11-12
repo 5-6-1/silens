@@ -62,6 +62,7 @@ impl App {
             // code by turning Ctrl+C/X into an event, so this writes the selection out directly.
             Action::Copy => self.copy_selection(ctx, false),
             Action::Cut => self.copy_selection(ctx, true),
+            Action::Paste => self.paste_from_clipboard(),
             Action::FoldBlock => self.fold_at_caret(),
             Action::UnfoldAll => self.unfold_all(),
             Action::Wrap => {

@@ -27,7 +27,14 @@
   `egui_extras::install_image_loaders`，否则解码器在树里却不生效 —— Markdown 图片与
   `图片` 配置都依赖这一步。
 - `egui_commonmark` 的 `better_syntax_highlighting`：让 Markdown 的代码围栏用上我们已经在用的
-  syntect（不是新依赖）。代价是 exe 12.60 → 13.05 MB，仍低于 13.5 MB 预算。
+  syntect（不是新依赖）。代价是 exe 12.60 → 13.05 MB。
+- `arboard`（`default-features = false`）：右键菜单的「粘贴」需要自己向系统要剪贴板文本；
+  egui 只在平台送来粘贴事件时才有文本可读，菜单项没有事件可读。关掉默认 feature 是为了不
+  拖进图片编解码 —— 这个查看器不粘贴图片。实测 exe 12.70 → 12.75 MB。
+
+体积在开发阶段不设硬上限：产品目标仍是"轻"，但一个上限数字会在每次加依赖时变成必须讨论的
+决定，挡住该做的事。遇到真正显著的体积增长（比如多出几 MB）时再单独决策，不要一边加功能一边
+让预算悄悄漂移。
 
 ## 打过补丁的依赖
 
