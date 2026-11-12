@@ -108,6 +108,17 @@ mod tests {
     }
 
     #[test]
+    fn a_line_comment_stops_at_the_end_of_its_row() {
+        // A row is handed to the highlighter without its line break, so parsing it as if the
+        // file went on leaves the comment open and colours every row below it.
+        let doc = doc("// a note\nlet x = 1;\n");
+        let mut rows = SyntaxRows::default();
+        let note = colour(&mut rows, &doc, 0, "note");
+        let keyword = colour(&mut rows, &doc, 1, "let");
+        assert_ne!(keyword, note, "the comment ran past the end of its row");
+    }
+
+    #[test]
     fn a_row_painted_from_nothing_has_no_body_above_it() {
         // This is the old behaviour, kept as the documented limit: a row reached by a jump
         // longer than REACH starts a fresh parse, so a construct that began far above is not

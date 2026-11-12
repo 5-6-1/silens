@@ -187,28 +187,32 @@ impl Highlighter {
         let mut job = LayoutJob::default();
         let mut lines =
             HighlightLines::from_state(&self.theme, cursor.paint.clone(), cursor.parse.clone());
-        // The same CRLF caveat as in `job`: parse a bare "\n" and put the "\r" back.
+        // A row handed over without its break parses as if the file went on, and a `//` comment
+        // would swallow every row below it; parse the break it has in the file, then drop it
+        // again so the job text still matches the buffer. The CRLF caveat from `job` applies too:
+        // parse a bare "\n" and put the "\r" back.
         let crlf = text.ends_with("\r\n");
-        let parsed = if crlf {
-            let mut copy = text.trim_end_matches('\n').to_owned();
-            copy.pop();
-            copy.push('\n');
-            copy
+        let body = if crlf {
+            &text[..text.len() - 2]
+        } else if let Some(body) = text.strip_suffix('\n') {
+            body
         } else {
-            text.to_owned()
+            text
         };
+        let mut parsed = String::with_capacity(body.len() + 1);
+        parsed.push_str(body);
+        parsed.push('\n');
         match lines.highlight_line(&parsed, &self.syntaxes) {
             Ok(ranges) => {
                 let last = ranges.len().saturating_sub(1);
                 for (index, (style, piece)) in ranges.into_iter().enumerate() {
                     let mut format = format(style, &font);
                     format.line_height = Some(line_height);
-                    if crlf
-                        && index == last
-                        && let Some(body) = piece.strip_suffix('\n')
-                    {
-                        job.append(body, 0.0, format.clone());
-                        job.append("\r\n", 0.0, format);
+                    if index == last {
+                        job.append(piece.strip_suffix('\n').unwrap_or(piece), 0.0, format.clone());
+                        if crlf {
+                            job.append("\r\n", 0.0, format);
+                        }
                         continue;
                     }
                     job.append(piece, 0.0, format);
