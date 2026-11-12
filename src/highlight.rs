@@ -12,6 +12,17 @@ use syntect::highlighting::{FontStyle, Theme};
 use syntect::parsing::{SyntaxReference, SyntaxSet};
 use syntect::util::LinesWithEndings;
 
+/// Where the parser stands between two rows.
+///
+/// A row is painted on its own, but a comment or a string that opens on one row goes on in the
+/// next. Parsing every row from a fresh state drops that, and the continuation paints as plain
+/// text; carrying one cursor forward keeps the construct coloured across rows.
+#[derive(Clone)]
+pub struct Cursor {
+    parse: syntect::parsing::ParseState,
+    paint: syntect::highlighting::HighlightState,
+}
+
 /// Highlighting a whole buffer costs O(len); above this size text is shown
 /// uncoloured so opening a huge file stays instant.
 pub fn highlighter() -> &'static Highlighter {
@@ -153,6 +164,57 @@ impl Highlighter {
                 uncoloured_lines = 0;
             }
         }
+        job
+    }
+
+    /// A cursor at the start of a document.
+    pub fn cursor(&self, hint: Option<&str>) -> Cursor {
+        let (paint, parse) = HighlightLines::new(self.syntax(hint), &self.theme).state();
+        Cursor { parse, paint }
+    }
+
+    /// One row coloured from `cursor`, which is left standing at the start of the next row.
+    pub fn row_job(&self, cursor: &mut Cursor, text: &str, font: FontId) -> LayoutJob {
+        let line_height = font.size * 1.5;
+        let mut job = LayoutJob::default();
+        let mut lines =
+            HighlightLines::from_state(&self.theme, cursor.paint.clone(), cursor.parse.clone());
+        // The same CRLF caveat as in `job`: parse a bare "\n" and put the "\r" back.
+        let crlf = text.ends_with("\r\n");
+        let parsed = if crlf {
+            let mut copy = text.trim_end_matches('\n').to_owned();
+            copy.pop();
+            copy.push('\n');
+            copy
+        } else {
+            text.to_owned()
+        };
+        match lines.highlight_line(&parsed, &self.syntaxes) {
+            Ok(ranges) => {
+                let last = ranges.len().saturating_sub(1);
+                for (index, (style, piece)) in ranges.into_iter().enumerate() {
+                    let mut format = format(style, &font);
+                    format.line_height = Some(line_height);
+                    if crlf
+                        && index == last
+                        && let Some(body) = piece.strip_suffix('\n')
+                    {
+                        job.append(body, 0.0, format.clone());
+                        job.append("\r\n", 0.0, format);
+                        continue;
+                    }
+                    job.append(piece, 0.0, format);
+                }
+            }
+            Err(_) => {
+                let mut format = TextFormat::simple(font.clone(), crate::theme::text());
+                format.line_height = Some(line_height);
+                job.append(text, 0.0, format);
+            }
+        }
+        let (paint, parse) = lines.state();
+        cursor.paint = paint;
+        cursor.parse = parse;
         job
     }
 }

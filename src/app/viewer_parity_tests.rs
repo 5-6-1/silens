@@ -37,6 +37,7 @@ fn painted_text(editable: bool) -> Vec<(i32, i32, String)> {
             wrap_enabled: false,
             wrap_cache: &mut wrap_cache,
             folds: None,
+            syntax: None,
             wrap_measured_elsewhere: false,
         };
         viewer::view(ui, &mut doc, 0, settings);
@@ -127,6 +128,7 @@ fn painted_at(left: f32) -> Vec<(i32, String)> {
             wrap_enabled: false,
             wrap_cache: &mut wrap_cache,
             folds: None,
+            syntax: None,
             wrap_measured_elsewhere: false,
         };
         viewer::view(&mut shifted, &mut doc, 0, settings);
@@ -231,6 +233,7 @@ fn filled_rects_of(mut doc: Doc, matches: &[(usize, usize)]) -> Vec<egui::Rect> 
             wrap_enabled: false,
             wrap_cache: &mut wrap_cache,
             folds: None,
+            syntax: None,
             wrap_measured_elsewhere: false,
         };
         viewer::view(ui, &mut doc, 0, settings);

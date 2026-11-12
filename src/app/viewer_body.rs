@@ -150,6 +150,7 @@ impl crate::App {
             // A worker fills the index for a mapping; the frame then never blocks on it.
             wrap_measured_elsewhere: state.wrap_tail.is_some(),
             folds: Some(&mut state.folds),
+            syntax: Some(&mut state.syntax),
             followed: &mut state.followed_caret,
         };
         let outcome = view(ui, doc_state, index, settings);
@@ -178,6 +179,9 @@ impl crate::App {
             // opens it, an edit below leaves it alone.
             let caret_row = doc_state.line_col(doc_state.caret()).0;
             state.folds.after_edit(caret_row, rows as i64 - rows_before as i64, rows);
+            // A comment or a string may have opened or closed on the edited row, so every
+            // state saved below it is a guess; the next frame walks them again.
+            state.syntax.clear();
             match state.wrap_cache.as_mut() {
                 Some(map) if map.rows() == rows => {
                     let row = doc_state.line_col(doc_state.caret()).0;

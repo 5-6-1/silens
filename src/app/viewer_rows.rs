@@ -41,6 +41,12 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
     let mut fetched_row = usize::MAX;
     let mut row_text = String::new();
     let mut row_job: Option<egui::text::LayoutJob> = None;
+    // A row is coloured from the row above it when the tab keeps its parser state, so a comment
+    // or a string that spans rows keeps its colour; a view without state colours each row alone.
+    let grammar = settings.highlight.clone();
+    // Taken out of the settings for the frame so the loop can hold it mutably and still read
+    // the palette and the folds; the caller hands it back next frame.
+    let mut syntax = settings.syntax.take();
     // Where the pointer is inside the arrow column, if it is there at all.
     let hover = super::fold_gutter::hovered(ui, canvas);
 
@@ -61,9 +67,17 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
         }
         if row != fetched_row {
             row_text = doc.line_prefix(row, wide_chars);
-            row_job = settings.highlight.as_deref().map(|suffix| {
-                crate::highlight::highlighter().job(&row_text, Some(suffix), font.clone())
-            });
+            row_job = match (grammar.as_deref(), syntax.as_mut()) {
+                (Some(grammar), Some(rows)) => {
+                    Some(rows.job(grammar, doc, wide_chars, row, &row_text, font.clone()))
+                }
+                (Some(grammar), None) => Some(crate::highlight::highlighter().job(
+                    &row_text,
+                    Some(grammar),
+                    font.clone(),
+                )),
+                _ => None,
+            };
             fetched_row = row;
         }
         let window = chunk_window(&row_text, chunk, wrap_of(settings), metrics);

@@ -8,6 +8,7 @@ use egui::FontId;
 
 use super::folds::Folds;
 use super::mapping::Mapping;
+use super::syntax_rows::SyntaxRows;
 use crate::theme;
 /// What the view needs to know that is not in the document.
 pub(crate) struct ViewSettings<'a> {
@@ -37,6 +38,9 @@ pub(crate) struct ViewSettings<'a> {
     pub(crate) wrap_measured_elsewhere: bool,
     /// The blocks this tab has folded away; a view built for a test has none.
     pub(crate) folds: Option<&'a mut Folds>,
+    /// The parser state that carries a comment or a string across rows; a test view has none
+    /// and colours each row on its own.
+    pub(crate) syntax: Option<&'a mut SyntaxRows>,
     /// The caret this tab last scrolled into view. A different caret is followed; the
     /// same caret is left alone, so the wheel and the scrollbar can move the view freely.
     pub(crate) followed: &'a mut usize,

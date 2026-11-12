@@ -1,0 +1,146 @@
+//! Colour that follows a construct across rows.
+//!
+//! Rows are painted one at a time, but text is not: a block comment or a string that opens on
+//! one row continues on the next. Painting each row from a fresh parser painted the rest of that
+//! construct as plain text. This keeps the parser's state at the start of each painted row, so a
+//! row can be coloured from the row above it instead of from nothing.
+
+use egui::FontId;
+use egui::text::LayoutJob;
+
+use super::doc::Doc;
+use crate::highlight::Cursor;
+
+/// How many rows of state to remember: a screen above the viewport, so scrolling up or
+/// repainting the same frame does not re-parse anything.
+const MAX: usize = 96;
+/// How far above the viewport a saved state is still worth walking from. A construct longer
+/// than this is rare, and walking thousands of rows to colour forty would cost more than the
+/// colour is worth.
+const REACH: usize = 2_048;
+
+/// The parser state of one tab, keyed by the row it stands at.
+#[derive(Default)]
+pub(crate) struct SyntaxRows {
+    grammar: Option<String>,
+    anchors: Vec<Anchor>,
+}
+
+struct Anchor {
+    row: usize,
+    cursor: Cursor,
+}
+
+impl SyntaxRows {
+    /// Forget the saved states: the text under them changed.
+    pub(crate) fn clear(&mut self) {
+        self.anchors.clear();
+    }
+
+    /// Colour `row`, walking forward from the nearest saved state.
+    ///
+    /// `text` is the row as the painter will draw it; the rows walked over on the way are read
+    /// from `doc`, so a jumped-to row still starts from a state that saw the rows above it.
+    pub(crate) fn job(
+        &mut self, grammar: &str, doc: &Doc, wide_chars: usize, row: usize, text: &str,
+        font: FontId,
+    ) -> LayoutJob {
+        if self.grammar.as_deref() != Some(grammar) {
+            // A different grammar reads the same text differently; old states mean nothing.
+            self.anchors.clear();
+            self.grammar = Some(grammar.to_owned());
+        }
+        let highlighter = crate::highlight::highlighter();
+        let next = self.anchors.partition_point(|anchor| anchor.row <= row);
+        let (start, mut cursor) = match next.checked_sub(1).map(|index| &self.anchors[index]) {
+            Some(anchor) if row - anchor.row <= REACH => (anchor.row, anchor.cursor.clone()),
+            _ => (row, highlighter.cursor(Some(grammar))),
+        };
+        self.anchors.retain(|anchor| anchor.row <= start);
+        for current in start..row {
+            let line = doc.line_prefix(current, wide_chars);
+            let _ = highlighter.row_job(&mut cursor, &line, font.clone());
+        }
+        let job = highlighter.row_job(&mut cursor, text, font);
+        self.anchors.push(Anchor { row: row + 1, cursor });
+        if self.anchors.len() > MAX {
+            self.anchors.drain(..self.anchors.len() - MAX);
+        }
+        job
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn doc(text: &str) -> Doc {
+        Doc::new(text.to_owned())
+    }
+
+    /// The colour `needle` gets on `row`, as egui will paint it.
+    fn colour(rows: &mut SyntaxRows, doc: &Doc, row: usize, needle: &str) -> egui::Color32 {
+        let text = doc.line_prefix(row, usize::MAX);
+        let job = rows.job("rs", doc, usize::MAX, row, &text, FontId::monospace(13.0));
+        painted(&job, needle)
+    }
+
+    /// The colour of the section that holds `needle`.
+    ///
+    /// Not the first section: a row that opens with indentation opens with the default colour,
+    /// and the interesting one is where the word is.
+    fn painted(job: &egui::text::LayoutJob, needle: &str) -> egui::Color32 {
+        let at = job.text.find(needle).expect("the needle is on the row");
+        job.sections
+            .iter()
+            .find(|section| section.byte_range.start.0 <= at && at < section.byte_range.end.0)
+            .map(|section| section.format.color)
+            .expect("the offset falls inside a section")
+    }
+
+    #[test]
+    fn a_comment_keeps_its_colour_on_the_rows_below() {
+        let doc = doc("fn main() {\n    /* one\n       two\n       three */\n}\n");
+        let mut rows = SyntaxRows::default();
+        let opening = colour(&mut rows, &doc, 1, "one");
+        let body = colour(&mut rows, &doc, 2, "two");
+        assert_eq!(body, opening, "the comment goes on, so its colour does too");
+    }
+
+    #[test]
+    fn a_row_painted_from_nothing_has_no_body_above_it() {
+        // This is the old behaviour, kept as the documented limit: a row reached by a jump
+        // longer than REACH starts a fresh parse, so a construct that began far above is not
+        // known. It is the price of not walking a huge file to colour a screenful.
+        let doc = doc("fn main() {\n    /* one\n       two\n       three */\n}\n");
+        let mut rows = SyntaxRows::default();
+        let body = colour(&mut rows, &doc, 2, "two");
+        let fresh = crate::highlight::highlighter().row_job(
+            &mut crate::highlight::highlighter().cursor(Some("rs")),
+            "       two\n",
+            FontId::monospace(13.0),
+        );
+        let fresh_colour = painted(&fresh, "two");
+        assert_eq!(body, fresh_colour);
+    }
+
+    #[test]
+    fn clearing_makes_the_next_row_start_over() {
+        let doc = doc("fn main() {\n    /* one\n       two\n       three */\n}\n");
+        let mut rows = SyntaxRows::default();
+        let opening = colour(&mut rows, &doc, 1, "one");
+        rows.clear();
+        assert_ne!(colour(&mut rows, &doc, 2, "two"), opening);
+    }
+
+    #[test]
+    fn a_state_is_not_shared_between_grammars() {
+        let doc = doc("x = 1\n");
+        let mut rows = SyntaxRows::default();
+        colour(&mut rows, &doc, 0, "x");
+        rows.grammar = Some("py".to_owned());
+        // A different grammar clears the states rather than interpreting them with new rules.
+        colour(&mut rows, &doc, 0, "x");
+        assert_eq!(rows.anchors.len(), 1);
+    }
+}

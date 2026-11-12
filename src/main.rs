@@ -108,6 +108,9 @@ struct TabState {
     pub(crate) wrap_cache: Option<crate::app::wrap_map::WrapMap>,
     /// The blocks this tab has folded away; a reload reconciles them with the new line count.
     pub(crate) folds: crate::app::folds::Folds,
+    /// The parser state at the start of recently painted rows, so a comment or a string keeps
+    /// its colour across rows.
+    pub(crate) syntax: crate::app::syntax_rows::SyntaxRows,
     /// Parameters this tab gets from `rule.<suffix>.*`; they belong to the file kind, not to the
     /// configuration, so they live here and never in the shared table.
     pub(crate) values: Option<configure::ParameterValues>,
