@@ -7,6 +7,7 @@ use crate::*;
 impl App {
     pub(crate) fn menu_bar(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         let mut action = None;
+        self.recent_menu = self.places.recent(10);
         let rect = ui.max_rect();
         ui.painter().rect_filled(rect, 0.0, theme::chrome());
 
@@ -43,6 +44,11 @@ impl App {
                     action = Some(Action::OpenFolder);
                     ui.close();
                 }
+                ui.menu_button("最近打开", |ui| {
+                    if let Some(pick) = super::menu_recent::recent(ui, &self.recent_menu) {
+                        action = Some(pick);
+                    }
+                });
                 ui.separator();
                 if Self::menu_row(ui, "保存", "Ctrl+S") {
                     action = Some(Action::Save);
@@ -172,35 +178,6 @@ impl App {
         if let Some(action) = action {
             self.apply(action, ctx);
         }
-    }
-
-    /// Row 2: menus on the left, render/edit switch and help on the right.
-    /// One menu row: the label on the left, the shortcut right-aligned in grey, so
-    /// the accelerator column lines up for every item without padding with spaces.
-    pub(crate) fn menu_row(ui: &mut egui::Ui, label: &str, shortcut: &str) -> bool {
-        let width = 160.0;
-        let (rect, response) =
-            ui.allocate_exact_size(egui::vec2(width, 26.0), egui::Sense::click());
-        if response.hovered() {
-            ui.painter().rect_filled(rect, theme::radius_sm(), theme::hover());
-        }
-        ui.painter().text(
-            rect.left_center() + egui::vec2(10.0, 0.0),
-            egui::Align2::LEFT_CENTER,
-            label,
-            egui::FontId::proportional(12.5),
-            theme::text(),
-        );
-        if !shortcut.is_empty() {
-            ui.painter().text(
-                rect.right_center() - egui::vec2(10.0, 0.0),
-                egui::Align2::RIGHT_CENTER,
-                shortcut,
-                egui::FontId::proportional(11.5),
-                theme::text3(),
-            );
-        }
-        response.clicked()
     }
 
     /// Configuration picker: only configurations that admit this file, plus the

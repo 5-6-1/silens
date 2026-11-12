@@ -68,6 +68,11 @@ impl Places {
         self.entries.iter().rev().find(|(name, _)| name == file).map(|(_, caret)| *caret)
     }
 
+    /// The files most recently left, newest first.
+    pub(crate) fn recent(&self, limit: usize) -> Vec<String> {
+        self.entries.iter().rev().take(limit).map(|(file, _)| file.clone()).collect()
+    }
+
     /// Remember where a file was left, and move it to the front of forgetting.
     pub(crate) fn record(&mut self, file: &str, caret: Caret) {
         self.entries.retain(|(name, _)| name != file);

@@ -279,3 +279,10 @@ Windows 的 `.lnk` 不是符号链接，文件系统只会把它当普通文件�
 在侧栏树里，指向文件夹的快捷方式是文件夹：`shortcut::folder_target` 回答"这是不是文件夹"，
 `Sidebar::list` 据此把它标成文件夹、展开时列出目标的内容（断言
 `a_shortcut_to_a_folder_lists_as_that_folder`）。
+
+## 19. 一个文件多长 —— 真相源：`limits_tests::BUDGET`
+
+"每个 `.rs` ≤350 行"是设计规则：一屏读得完的文件才改得安心，写满就是该沿接缝拆分的信号。
+它由 `every_source_file_stays_inside_the_line_budget` 守着——递归走 `src/`，超限就报文件与行数。
+测试刚落地时立刻失败过一次（`main.rs` 装完挂载点变成 352 行），于是 `Action` 搬去
+`src/action.rs`、`menu_row` 与最近打开子菜单各自成文件——这正是这条测试想要的提醒方式。

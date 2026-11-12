@@ -38,6 +38,8 @@ pub(crate) mod mapping;
 pub(crate) mod matcher;
 pub(crate) mod menu;
 pub(crate) mod menu_badge;
+mod menu_recent;
+mod menu_row;
 mod menu_syntax;
 pub(crate) mod notice;
 pub(crate) mod notice_log;

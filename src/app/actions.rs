@@ -22,6 +22,12 @@ impl App {
                     self.open(path);
                 }
             }
+            Action::OpenRecent(index) => {
+                if let Some(path) = self.recent_menu.get(index) {
+                    let path = std::path::PathBuf::from(path);
+                    self.open(path);
+                }
+            }
             Action::OpenFolder => {
                 if let Some(path) = rfd::FileDialog::new().pick_folder() {
                     self.open(path);

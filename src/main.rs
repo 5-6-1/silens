@@ -1,4 +1,5 @@
 use configure::{CONFIGURES, Mode, PLAIN_CONFIG, Render};
+mod action;
 mod app;
 use app::text_util::{text_hash, type_colour};
 use app::{QuickOpen, sidebar::Sidebar};
@@ -41,30 +42,7 @@ enum Pending {
     Quit,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Action {
-    NewFile,
-    Rename,
-    OpenFile,
-    OpenFolder,
-    Save,
-    SaveAs,
-    CloseTab,
-    Quit,
-    Undo,
-    Redo,
-    Cut,
-    Copy,
-    SelectAll,
-    FoldBlock,
-    UnfoldAll,
-    Wrap,
-    Shortcuts,
-    About,
-    Find,
-    Goto,
-}
-
+pub(crate) use action::Action;
 pub(crate) use app::find_state::FindState;
 #[derive(Default)]
 struct TabState {
@@ -178,6 +156,8 @@ pub(crate) struct App {
     pub(crate) settings: settings::Settings,
     /// Where each file was left last time, so a reopened file lands there.
     pub(crate) places: app::places::Places,
+    /// The rows the 文件 → 最近打开 menu drew this frame, so a pick can name one.
+    pub(crate) recent_menu: Vec<String>,
     pub(crate) find: FindState,
     pub(crate) goto_open: bool,
     pub(crate) goto_line: String,
@@ -255,6 +235,7 @@ impl App {
             show_about: false,
             cache: configure::Cache::default(),
             places: crate::app::places::Places::load(),
+            recent_menu: Vec::new(),
             settings,
             find: FindState::with_probe_query(),
             goto_open: false,
@@ -334,15 +315,15 @@ fn main() -> eframe::Result {
             Ok(Box::new(app))
         }),
     );
-    // No usable OpenGL context (a virtual display, an uninitialised driver) fails here.
-    if let Err(error) = &result
-        && format!("{error:?}").contains("opengl")
-    {
-        eprintln!("无法创建 OpenGL 上下文：显卡驱动或当前显示输出不支持 OpenGL 2.0 以上。\n");
-        eprintln!("可以尝试：改用独立显卡输出；重新插拔/切换显示器；重启后稍等片刻再打开。");
+    if let Err(error) = &result {
+        app::startup::explain_launch_failure(error);
     }
     result
 }
 #[cfg(test)]
 #[path = "key_tests.rs"]
 mod key_tests;
+
+#[cfg(test)]
+#[path = "limits_tests.rs"]
+mod limits_tests;

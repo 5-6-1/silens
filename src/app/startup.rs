@@ -165,6 +165,18 @@ pub(crate) fn rule_values(
     }
     (!values.is_empty()).then_some(values)
 }
+
+/// Say what to do when the window never opened because there is no usable OpenGL.
+///
+/// A machine with a virtual display or an uninitialised driver fails deep inside the launcher,
+/// and the raw error says nothing a reader can act on.
+pub(crate) fn explain_launch_failure(error: &eframe::Error) {
+    if format!("{error:?}").contains("opengl") {
+        eprintln!("无法创建 OpenGL 上下文：显卡驱动或当前显示输出不支持 OpenGL 2.0 以上。\n");
+        eprintln!("可以尝试：改用独立显卡输出；重新插拔/切换显示器；重启后稍等片刻再打开。");
+    }
+}
+
 #[cfg(test)]
 mod resolve_tests {
     use super::resolve_config;
