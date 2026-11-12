@@ -3,8 +3,14 @@
 #[cfg(test)]
 mod tests {
     use crate::mcp::*;
+    use crate::mcp_subscribe::Subscriptions;
     use crate::mcp_tools::{OPTIONAL, TOOLS};
     use serde_json::json;
+
+    /// A host that has subscribed to nothing.
+    fn nobody() -> Subscriptions {
+        Subscriptions::new()
+    }
 
     #[test]
     fn every_tool_becomes_a_command_the_window_understands() {
@@ -42,7 +48,7 @@ mod tests {
 
     #[test]
     fn an_unknown_method_is_a_jsonrpc_error_not_a_silent_drop() {
-        let reply = dispatch("nonsense", &json!({}), &json!(7)).expect("a reply");
+        let reply = dispatch("nonsense", &json!({}), &json!(7), &nobody()).expect("a reply");
         assert_eq!(reply["error"]["code"], -32601);
         assert_eq!(reply["id"], 7);
     }
@@ -78,7 +84,7 @@ mod tests {
     }
     #[test]
     fn initialize_answers_with_the_protocol_and_capabilities() {
-        let reply = dispatch("initialize", &json!({}), &json!(0)).expect("a reply");
+        let reply = dispatch("initialize", &json!({}), &json!(0), &nobody()).expect("a reply");
         assert_eq!(reply["result"]["protocolVersion"], PROTOCOL);
         assert!(reply["result"]["capabilities"]["tools"].is_object());
     }
@@ -121,5 +127,24 @@ mod tests {
         assert!(!refused("matches\t0\n"), "an empty result is an answer");
         assert!(!refused("0\t没有打开的标签\n"), "no tabs is a state, not a failure");
         assert!(!refused("ok saved\n"));
+    }
+
+    /// The wire half of subscribing: a known uri is accepted, an unknown one is `-32602`.
+    #[test]
+    fn subscribing_over_the_wire_answers_the_protocol_codes() {
+        let set = nobody();
+        let call = |uri: &str, method: &str| {
+            let request = json!({"params": {"uri": uri}});
+            dispatch(method, &request, &json!(1), &set).expect("a reply")
+        };
+        assert!(call("justopen://tabs", "resources/subscribe")["result"].is_object());
+        assert_eq!(call("justopen://nope", "resources/subscribe")["error"]["code"], -32602);
+        assert!(call("justopen://tabs", "resources/unsubscribe")["result"].is_object());
+    }
+
+    #[test]
+    fn a_subscribe_without_a_uri_is_a_bad_request() {
+        let reply = dispatch("resources/subscribe", &json!({}), &json!(2), &nobody());
+        assert_eq!(reply.expect("a reply")["error"]["code"], -32602);
     }
 }

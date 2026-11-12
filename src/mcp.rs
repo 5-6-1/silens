@@ -15,6 +15,7 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
 
+use crate::mcp_subscribe::{Subscriptions, uri_of};
 use crate::mcp_tools::{OPTIONAL, TOOLS};
 
 /// What this server speaks when a host asks for nothing in particular, and the versions it can
@@ -27,9 +28,11 @@ const SERVER: &str = "just-open";
 /// Serve MCP on stdio for one host.
 pub(crate) fn serve() {
     let output = Arc::new(Mutex::new(std::io::stdout()));
+    let subscribed = Subscriptions::new();
     let watcher = Arc::clone(&output);
-    std::thread::spawn(move || watch(&watcher));
-    run(std::io::stdin().lock(), output);
+    let watched = subscribed.clone();
+    std::thread::spawn(move || watch(&watcher, &watched));
+    run(std::io::stdin().lock(), output, subscribed);
 }
 
 /// A JSON-RPC error reply.
@@ -43,7 +46,9 @@ fn result(id: &Value, value: Value) -> Value {
 }
 
 /// Run the adapter: one JSON object per line in, one per line out.
-pub(crate) fn run<R: BufRead, W: Write + Send + 'static>(input: R, output: Arc<Mutex<W>>) {
+pub(crate) fn run<R: BufRead, W: Write + Send + 'static>(
+    input: R, output: Arc<Mutex<W>>, subscribed: Subscriptions,
+) {
     let mut initialized = false;
     for line in input.lines() {
         let Ok(line) = line else {
@@ -68,7 +73,7 @@ pub(crate) fn run<R: BufRead, W: Write + Send + 'static>(input: R, output: Arc<M
             write_reply(&output, &reply);
             continue;
         }
-        let reply = dispatch(method, &request, &id);
+        let reply = dispatch(method, &request, &id, &subscribed);
         if let Some(reply) = reply.filter(|_| !is_notification) {
             write_reply(&output, &reply);
         }
@@ -83,13 +88,15 @@ fn write_reply<W: Write>(output: &Arc<Mutex<W>>, reply: &Value) {
 }
 
 /// Answer one request.
-fn dispatch(method: &str, request: &Value, id: &Value) -> Option<Value> {
+fn dispatch(
+    method: &str, request: &Value, id: &Value, subscribed: &Subscriptions,
+) -> Option<Value> {
     match method {
         "initialize" => Some(result(
             id,
             json!({
                 "protocolVersion": spoken(request),
-                "capabilities": {"tools": {}, "resources": {"subscribe": false}},
+                "capabilities": {"tools": {}, "resources": {"subscribe": true}},
                 "serverInfo": {"name": SERVER, "version": env!("CARGO_PKG_VERSION")},
             }),
         )),
@@ -98,8 +105,27 @@ fn dispatch(method: &str, request: &Value, id: &Value) -> Option<Value> {
         "tools/call" => Some(tool_call(request, id)),
         "resources/list" => Some(result(id, resources())),
         "resources/read" => Some(resource_read(request, id)),
+        "resources/subscribe" => Some(remember(request, id, subscribed, true)),
+        "resources/unsubscribe" => Some(remember(request, id, subscribed, false)),
         "ping" => Some(result(id, json!({}))),
         other => Some(error(id, -32601, &format!("不支持的方法：{other}"))),
+    }
+}
+
+/// Add or remove one resource URI from the subscribed set. A host that never subscribes never
+/// receives a notification, which is what the protocol asks for and what a busy window needs.
+fn remember(request: &Value, id: &Value, subscribed: &Subscriptions, add: bool) -> Value {
+    let Some(uri) = request
+        .get("params")
+        .and_then(|params| params.get("uri"))
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+    else {
+        return error(id, -32602, "缺少 uri");
+    };
+    match if add { subscribed.add(&uri) } else { subscribed.remove(&uri) } {
+        Ok(()) => result(id, json!({})),
+        Err(message) => error(id, -32602, &message),
     }
 }
 
@@ -261,7 +287,7 @@ fn row_of(line: &str) -> Option<Value> {
 
 /// What a host is told about state changes, as MCP resource-updated notifications.
 pub(crate) fn notification(reason: &str) -> Value {
-    let uri = if reason == "active_changed" { "justopen://active" } else { "justopen://tabs" };
+    let uri = uri_of(reason);
     json!({
         "jsonrpc": "2.0",
         "method": "notifications/resources/updated",
@@ -297,14 +323,16 @@ fn transition(previous: &Option<(String, String)>, tabs: &str) -> Option<&'stati
 ///
 /// The window has no way to push, so the adapter polls — at one call a second that is invisible
 /// next to what a host does, and it keeps the app free of MCP-specific plumbing.
-pub(crate) fn watch<W: Write>(output: &Arc<Mutex<W>>) {
+pub(crate) fn watch<W: Write>(output: &Arc<Mutex<W>>, subscribed: &Subscriptions) {
     let mut last: Option<(String, String)> = None;
     loop {
         std::thread::sleep(std::time::Duration::from_millis(1000));
         let Ok(tabs) = crate::control::send("tabs") else {
             continue;
         };
-        if let Some(reason) = transition(&last, &tabs) {
+        if let Some(reason) = transition(&last, &tabs)
+            && subscribed.told(reason).is_some()
+        {
             write_reply(output, &notification(reason));
         }
         last = Some((tabs.lines().next().unwrap_or_default().to_owned(), tabs.clone()));

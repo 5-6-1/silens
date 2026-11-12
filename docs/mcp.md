@@ -84,12 +84,16 @@
 
 ## 通知
 
-窗口没有推送能力，所以**适配器自己轮询**（每秒一次 `tabs`），对比后发出：
+通知只发给**订阅过**的宿主：先 `resources/subscribe` 带上 uri，取消用 `resources/unsubscribe`
+（不认识的 uri 报 `-32602`）。窗口没有推送能力，所以适配器自己轮询（每秒一次 `tabs`），
+对比后只在订阅了对应资源时发出：
 
 ```json
 {"jsonrpc":"2.0","method":"notifications/resources/updated","params":{"uri":"justopen://active","reason":"active_changed"}}
 {"jsonrpc":"2.0","method":"notifications/resources/updated","params":{"uri":"justopen://tabs","reason":"dirty_changed"}}
 ```
+
+`initialize` 的 `capabilities.resources.subscribe` 为 `true`，说的就是这件事。
 
 判据是**活动标签的身份**（序号 + 路径），不是整行文本 —— 脏标记也在那一行上，按行比较会把每次编辑报成切换标签（这条是写测试时抓到的）。第一次轮询只建立基线，不通知。
 

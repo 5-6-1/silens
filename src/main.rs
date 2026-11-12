@@ -10,6 +10,7 @@ pub(crate) use just_open::encoding;
 pub(crate) mod highlight;
 pub(crate) mod highlight_overlay;
 mod mcp;
+mod mcp_subscribe;
 mod mcp_tools;
 mod settings;
 mod settings_keys;
