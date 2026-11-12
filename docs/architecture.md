@@ -366,6 +366,17 @@ rule.log.wrap = 1
 Rust 不上色），而且两个名字指向同一个视图。现在只剩「默认」：**语法集认识这个后缀就上色，不认识
 就按纯文本绘制**（`configure::has_grammar`）。
 
+"认识"的范围是语法集自己的扩展名表，不是一份手写清单：`configure::grammars` 的 `SUFFIXES` 是
+那 568 个扩展名的原样拷贝（bats 的语法集还会把 `Dockerfile`、`Makefile`、`Cargo.lock` 这类**没有
+后缀的文件名**登记成"扩展名"，所以同一张表也回答"这个文件名有人会画吗"）。清单存在的一个理由
+是惰性：只有命中它才加载语法集（约 15 MB），`.txt` 因此被排除在外。
+
+语法集没有的语言用**近亲**顶上（`configure::grammars::APPROXIMATE`）：Gleam 借 Rust、Nushell
+借 shell、ReScript 借 OCaml、Raku 借 Perl、WAT 借 Lisp、着色器方言共用 C，schema 语言借
+protobuf。真正的语法比手写词法器更会读字符串、转义和嵌套，配色是对的，只是关键字集合略有出入。
+反过来，语法集**认错**的后缀要改判（`BETTER`）：`.conf` 被 nginx 语法认领、`.fs` 被 GLSL 认领、
+`BUILD` 被 NAnt 认领，三者分别改去 `ini` / `fsx` / `bzl`。
+
 手动改判由配置菜单里的 `语法` 参数负责，按后缀保存（`syntax.<后缀> = <语言>`）：
 
 | 值 | 含义 |
@@ -374,7 +385,8 @@ Rust 不上色），而且两个名字指向同一个视图。现在只剩「默
 | `text` / `plain` / `none` / `无` / `纯文本` | 强制不上色 |
 | 其它（`rust`、`python`…） | 强制用该语言高亮；语法集不认就退回纯文本 |
 
-解析规则集中在 `configure::syntax_hint(chosen, suffix)` 一处并有断言；改动会调用
+解析规则集中在 `configure::syntax_hint(chosen, suffix, name)` 一处并有断言（含"重定向的目标
+语法集必须真的有"和"表的每一项与语法集逐一对齐"两条）；改动会调用
 `App::refresh_highlight()`：递增 generation 并清空已塑形的行缓存，下一帧立即重绘。
 
 旧名字静默迁移：`configure::by_name` 把 `纯文本`/`高亮` 解析到「默认」，`mappings.conf`、

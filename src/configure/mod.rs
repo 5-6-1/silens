@@ -1,6 +1,7 @@
 //! Configurations: the traits a renderer implements, and the registry that lists them.
 
 mod csv;
+mod grammars;
 mod image;
 mod json;
 mod mappings;

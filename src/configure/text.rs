@@ -3,23 +3,14 @@
 
 use super::*;
 
-/// Suffixes that have a grammar in the bundled set.
-///
-/// A static list keeps the grammar set (and its memory) unloaded until highlighting is
-/// actually used.
-const HIGHLIGHT_SUFFIXES: &[&str] = &[
-    "rs", "py", "pyi", "js", "jsx", "mjs", "ts", "tsx", "json", "toml", "yaml", "yml", "ini",
-    "cfg", "c", "h", "cc", "cpp", "cxx", "hpp", "cs", "java", "kt", "kts", "go", "rb", "php", "pl",
-    "lua", "sh", "bash", "zsh", "bat", "cmd", "ps1", "html", "htm", "xml", "svg", "css", "scss",
-    "sass", "md", "markdown", "mdx", "sql", "diff", "patch", "cmake", "tex", "typ", "proto",
-    "graphql", "swift", "scala", "ex", "exs", "erl", "hs", "ml", "r", "jl", "nim", "zig", "v",
-];
 /// What to colour a document with.
 ///
 /// The reader's setting wins: a language name forces that grammar, `text` (or 无) means no
 /// colour at all, and an empty value asks the suffix — which is why `.txt` is plain here
 /// without a separate "plain text" configuration.
-pub(crate) fn syntax_hint(chosen: &str, suffix: Option<&str>) -> Option<String> {
+pub(crate) fn syntax_hint(
+    chosen: &str, suffix: Option<&str>, name: Option<&str>,
+) -> Option<String> {
     let chosen = chosen.trim();
     if !chosen.is_empty() {
         return match chosen.to_ascii_lowercase().as_str() {
@@ -27,16 +18,33 @@ pub(crate) fn syntax_hint(chosen: &str, suffix: Option<&str>) -> Option<String> 
             _ => Some(chosen.to_owned()),
         };
     }
-    suffix.filter(|suffix| has_grammar(suffix)).map(str::to_owned)
+    // The suffix first, then the file's own name: `Dockerfile` and `.gitignore` have no suffix
+    // at all, and `Cargo.lock` has one nothing knows.
+    suffix.and_then(hint_for).or_else(|| hint_for(&name?.to_ascii_lowercase()))
 }
 
-/// Whether the bundled grammars know this suffix.
-///
-/// A static list keeps the grammar set (and its memory) unloaded until a file that can use it
-/// is open; the answer is also the "does this file get colour" question.
-pub(crate) fn has_grammar(suffix: &str) -> bool {
-    HIGHLIGHT_SUFFIXES.contains(&suffix)
+/// The grammar to paint one suffix (or file name) with, if any can.
+fn hint_for(token: &str) -> Option<String> {
+    if has_grammar(token) {
+        return Some(better_grammar(token).to_owned());
+    }
+    APPROXIMATE.iter().find_map(|(from, to)| (*from == token).then(|| (*to).to_owned()))
 }
+
+/// The grammar to use for a suffix whose own one is wrong.
+fn better_grammar(hint: &str) -> &str {
+    BETTER.iter().find_map(|(from, to)| (*from == hint).then_some(*to)).unwrap_or(hint)
+}
+
+/// Whether the bundled grammars know this suffix (or name).
+///
+/// The answer is also the "does this file get colour" question. `.txt` is left out on purpose:
+/// it is the set's plain-text grammar, so colouring it would load the whole set to paint
+/// nothing.
+pub(crate) fn has_grammar(suffix: &str) -> bool {
+    suffix != "txt" && SUFFIXES.split('|').any(|known| !known.is_empty() && known == suffix)
+}
+use super::grammars::{APPROXIMATE, BETTER, SUFFIXES};
 
 /// The fallback configuration. It admits every document, and it highlights whatever the
 /// grammar set knows how to colour: a suffix with no grammar simply draws as plain text.
@@ -129,18 +137,81 @@ fn highlighting_follows_the_grammar_set() {
     assert!(has_grammar("rs"));
     assert!(has_grammar("py"));
     assert!(!has_grammar("txt"), "plain text has no grammar to colour with");
-    assert!(!has_grammar("log"));
+    assert!(has_grammar("log"), "log files get their timestamps coloured");
+}
+
+#[test]
+fn every_extension_the_set_knows_is_listed() {
+    // The table above is the set's own extension list, so an upgrade that adds a language must
+    // not leave it behind. Sorted, lower-cased and deduplicated, exactly as the table is.
+    let set = two_face::syntax::extra_newlines();
+    let mut known: Vec<String> = set
+        .syntaxes()
+        .iter()
+        .flat_map(|syntax| syntax.file_extensions.iter())
+        .map(|extension| extension.to_ascii_lowercase())
+        .filter(|extension| extension != "txt")
+        .collect();
+    known.sort();
+    known.dedup();
+    let ours: Vec<&str> = SUFFIXES.split('|').filter(|entry| !entry.is_empty()).collect();
+    assert_eq!(ours.len(), known.len(), "the table and the set disagree on how many");
+    let missing: Vec<&String> =
+        known.iter().filter(|suffix| !ours.contains(&suffix.as_str())).collect();
+    let extra: Vec<&&str> =
+        ours.iter().filter(|suffix| !known.iter().any(|k| k == *suffix)).collect();
+    assert!(missing.is_empty() && extra.is_empty(), "missing {missing:?}, extra {extra:?}");
+    assert!(ours.windows(2).all(|pair| pair[0] < pair[1]), "the table is no longer sorted");
 }
 
 #[test]
 fn the_reader_can_force_or_refuse_a_language() {
     // Empty asks the suffix; a name forces that grammar; text refuses colour entirely.
-    assert_eq!(syntax_hint("", Some("txt")), None);
-    assert_eq!(syntax_hint("", Some("rs")).as_deref(), Some("rs"));
-    assert_eq!(syntax_hint("rust", Some("txt")).as_deref(), Some("rust"));
-    assert_eq!(syntax_hint("text", Some("rs")), None);
-    assert_eq!(syntax_hint("纯文本", Some("rs")), None);
-    assert_eq!(syntax_hint("  ", None), None, "no suffix, no colour");
+    assert_eq!(syntax_hint("", Some("txt"), None), None);
+    assert_eq!(syntax_hint("", Some("rs"), None).as_deref(), Some("rs"));
+    assert_eq!(syntax_hint("rust", Some("txt"), None).as_deref(), Some("rust"));
+    assert_eq!(syntax_hint("text", Some("rs"), None), None);
+    assert_eq!(syntax_hint("纯文本", Some("rs"), None), None);
+    assert_eq!(syntax_hint("  ", None, None), None, "no suffix, no colour");
+}
+
+#[test]
+fn a_file_with_no_suffix_is_coloured_by_its_name() {
+    assert_eq!(syntax_hint("", None, Some("Dockerfile")).as_deref(), Some("dockerfile"));
+    assert_eq!(syntax_hint("", None, Some(".gitignore")).as_deref(), Some(".gitignore"));
+    assert_eq!(syntax_hint("", None, Some("Makefile")).as_deref(), Some("makefile"));
+    assert_eq!(syntax_hint("", None, Some("Cargo.lock")).as_deref(), Some("cargo.lock"));
+    assert_eq!(syntax_hint("", None, Some("notes")), None, "nothing knows this name");
+}
+
+#[test]
+fn a_suffix_whose_grammar_is_wrong_is_redirected() {
+    assert_eq!(syntax_hint("", Some("conf"), None).as_deref(), Some("ini"));
+    assert_eq!(syntax_hint("", Some("fs"), None).as_deref(), Some("fsx"));
+    assert_eq!(syntax_hint("", Some("build"), None).as_deref(), Some("bzl"));
+}
+
+#[test]
+fn a_language_the_set_lacks_is_painted_with_its_nearest_relative() {
+    assert_eq!(syntax_hint("", Some("gleam"), None).as_deref(), Some("rs"));
+    assert_eq!(syntax_hint("", Some("nu"), None).as_deref(), Some("sh"));
+    assert_eq!(syntax_hint("", Some("res"), None).as_deref(), Some("ml"));
+    assert_eq!(syntax_hint("", Some("service"), None).as_deref(), Some("ini"));
+    assert_eq!(syntax_hint("", None, Some(".dockerignore")).as_deref(), Some(".gitignore"));
+}
+
+#[test]
+fn every_redirect_names_a_grammar_the_set_really_has() {
+    // A redirect to a suffix nothing answers to would paint plain text while looking configured.
+    let set = two_face::syntax::extra_newlines();
+    for (from, to) in BETTER.iter().chain(APPROXIMATE) {
+        let resolves = set
+            .syntaxes()
+            .iter()
+            .any(|syntax| syntax.file_extensions.iter().any(|ext| ext.eq_ignore_ascii_case(to)));
+        assert!(resolves, "{from} is redirected to {to}, which the set does not know");
+        assert!(has_grammar(to), "{from} is redirected to {to}, which the table does not list");
+    }
 }
 
 #[cfg(test)]

@@ -99,6 +99,7 @@ impl Highlighter {
         hint.and_then(|hint| {
             self.syntaxes
                 .find_syntax_by_extension(hint)
+                .or_else(|| self.extension_ignoring_case(hint))
                 .or_else(|| self.syntaxes.find_syntax_by_name(hint))
                 .or_else(|| {
                     let wanted = hint.to_ascii_lowercase();
@@ -109,6 +110,13 @@ impl Highlighter {
                 })
         })
         .unwrap_or_else(|| self.syntaxes.find_syntax_plain_text())
+    }
+    /// An extension bat spells with capitals (`Makefile`, `Cargo.lock`) for a hint we lowercased.
+    fn extension_ignoring_case(&self, hint: &str) -> Option<&SyntaxReference> {
+        self.syntaxes
+            .syntaxes()
+            .iter()
+            .find(|syntax| syntax.file_extensions.iter().any(|ext| ext.eq_ignore_ascii_case(hint)))
     }
     /// One `LayoutJob` for the whole buffer.
     pub fn job(&self, text: &str, extension: Option<&str>, font: FontId) -> LayoutJob {

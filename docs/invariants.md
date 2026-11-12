@@ -243,3 +243,15 @@ Ctrl+Shift+Z 一起吞掉，导致重做永不生效。两处都已修，并被�
 
 分节（`[window]` / `[session]` / `[configuration]`）只是给人看的排版：`parse` 跳过
 以 `[` 开头的行，所以旧的扁平文件与新的分节文件是同一份输入。
+
+## 16. 什么文件上色 —— 真相源：`configure::grammars`
+
+「这个文件要不要着色、用哪种语法」只有一张表回答：`SUFFIXES`（语法集自己的扩展名，568 项，
+含 `Dockerfile` 这类无后缀文件名）、`BETTER`（语法集认错的后缀改判到合适的那门）与
+`APPROXIMATE`（语法集没有的语言借近亲的语法）。`configure::syntax_hint(chosen, suffix, name)`
+是唯一入口：读者的显式选择优先，其次后缀，最后文件名。
+
+三条断言守着它：`every_extension_the_set_knows_is_listed`（表与语法集逐项相等且有序）、
+`every_redirect_names_a_grammar_the_set_really_has`（改判目标必须真的存在）、
+`a_file_with_no_suffix_is_coloured_by_its_name`。语法集升级后如果多了一门语言，第一条会失败，
+提醒把新扩展名补进表里——不会出现"库认识、程序不上色"的静默缺口。

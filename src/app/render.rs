@@ -135,21 +135,22 @@ impl App {
         }
     }
 
-    /// The syntax to colour with: the suffix, when the grammar set knows one.
+    /// The syntax to colour with: the suffix, or the file's own name when it has none.
     ///
-    /// There is no plain-text configuration to opt out of highlighting any more — a file whose
-    /// suffix has no grammar draws as plain text by definition.
+    /// There is no plain-text configuration to opt out of highlighting any more — a file
+    /// nothing knows how to colour draws as plain text by definition.
     pub(crate) fn active_highlight_suffix(&self) -> Option<String> {
-        let suffix = match self.tabs.get(self.active).map(|doc| doc.ty()) {
-            Some(Ty::Suffix(suffix)) => Some(suffix.clone()),
-            _ => None,
-        };
-        // The reader's own choice comes first: it may force a language or refuse colour.
+        let doc = self.tabs.get(self.active)?;
+        let name = doc.name().to_owned();
+        let suffix = self.suffix_of(self.active);
+        // The reader's own choice comes first: it may force a language or refuse colour. It is
+        // keyed by suffix, or by name for a file that has no suffix at all.
         let chosen = suffix
             .as_ref()
             .and_then(|suffix| self.settings.syntax.get(suffix))
+            .or_else(|| self.settings.syntax.get(&name.to_ascii_lowercase()))
             .map_or("", String::as_str);
-        crate::configure::syntax_hint(chosen, suffix.as_deref())
+        crate::configure::syntax_hint(chosen, suffix.as_deref(), Some(&name))
     }
     /// Draw the body of the active tab.
     pub(crate) fn body(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
