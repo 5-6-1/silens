@@ -270,3 +270,6 @@ Windows 的 `.lnk` 不是符号链接，文件系统只会把它当普通文件�
 目标不存在或读不出来就给一句提示，绝不把快捷方式当二进制文件拒绝。
 解析器只认标准头、LinkInfo、环境变量块与相对路径四种来源，任一可用即可；
 断言见 `app::shortcut::tests` 的五条（目标、后缀拼接、变量展开、相对路径、非快捷方式）。
+在侧栏树里，指向文件夹的快捷方式是文件夹：`shortcut::folder_target` 回答"这是不是文件夹"，
+`Sidebar::list` 据此把它标成文件夹、展开时列出目标的内容（断言
+`a_shortcut_to_a_folder_lists_as_that_folder`）。

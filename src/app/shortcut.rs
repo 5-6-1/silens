@@ -25,6 +25,18 @@ pub(crate) fn is_shortcut(path: &Path) -> bool {
     path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("lnk"))
 }
 
+/// The folder a shortcut stands for, when it points at one that is still there.
+///
+/// The tree uses this to show a shortcut to a folder as a folder: it lists the target's
+/// children, and clicking it expands in place instead of replacing the tree's root.
+pub(crate) fn folder_target(path: &Path) -> Option<PathBuf> {
+    if !is_shortcut(path) {
+        return None;
+    }
+    let target = resolve(path)?;
+    target.is_dir().then_some(target)
+}
+
 /// What a shortcut points at, or `None` when it cannot be read.
 ///
 /// The path may still be missing: the caller decides what to say about a target that is gone.
@@ -196,6 +208,31 @@ fn ansi_fixed(bytes: &[u8], at: usize, size: usize) -> Option<String> {
     let end = slice.iter().position(|byte| *byte == 0).unwrap_or(slice.len());
     let text = String::from_utf8_lossy(&slice[..end]).into_owned();
     (!text.is_empty()).then_some(text)
+}
+
+#[cfg(test)]
+/// Shortcut bytes for tests that need a real `.lnk` on disk.
+pub(crate) fn sample_link(local: &str) -> Vec<u8> {
+    let path = format!("{local}\0");
+    let mut link_info = Vec::new();
+    let base_at = 0x1C;
+    let size = base_at + path.len();
+    link_info.extend((size as u32).to_le_bytes());
+    link_info.extend(0x1C_u32.to_le_bytes());
+    link_info.extend(1u32.to_le_bytes());
+    link_info.extend(0u32.to_le_bytes());
+    link_info.extend((base_at as u32).to_le_bytes());
+    link_info.extend(0u32.to_le_bytes());
+    link_info.extend((size as u32).to_le_bytes());
+    link_info.extend(path.as_bytes());
+
+    let mut bytes = vec![0u8; HEADER];
+    bytes[0..4].copy_from_slice(&(HEADER as u32).to_le_bytes());
+    bytes[4..20].copy_from_slice(&CLSID);
+    bytes[0x14..0x18].copy_from_slice(&HAS_LINK_INFO.to_le_bytes());
+    bytes.extend(link_info);
+    bytes.extend(0u32.to_le_bytes());
+    bytes
 }
 
 #[cfg(test)]

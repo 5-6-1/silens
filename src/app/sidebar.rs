@@ -76,14 +76,26 @@ impl Sidebar {
 
     /// List one directory's entries: folders first, then names.
     fn list(dir: &std::path::Path) -> Vec<TreeNode> {
+        // A shortcut to a folder is a folder here: its children come from the target, so it sits
+        // in the tree and expands in place instead of turning into a new root.
+        let dir = &super::shortcut::folder_target(dir).unwrap_or_else(|| dir.to_path_buf());
         let mut entries = Vec::new();
         if let Ok(read_dir) = std::fs::read_dir(dir) {
             for entry in read_dir.flatten() {
-                let name = entry.file_name().to_string_lossy().into_owned();
+                let mut name = entry.file_name().to_string_lossy().into_owned();
                 if name.starts_with('.') {
                     continue;
                 }
-                let is_dir = entry.file_type().map(|kind| kind.is_dir()).unwrap_or(false);
+                let mut is_dir = entry.file_type().map(|kind| kind.is_dir()).unwrap_or(false);
+                if !is_dir && super::shortcut::folder_target(&entry.path()).is_some() {
+                    is_dir = true;
+                    // A folder row shows the folder's name, the way Explorer hides the extension.
+                    if let Some(stem) =
+                        name.strip_suffix(".lnk").or_else(|| name.strip_suffix(".LNK"))
+                    {
+                        name = stem.to_owned();
+                    }
+                }
                 entries.push(TreeNode { name, path: entry.path(), is_dir });
             }
         }
@@ -299,5 +311,41 @@ impl App {
                 self.open(path);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("just-open-sidebar-{name}"));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("a temp folder");
+        dir
+    }
+
+    #[test]
+    fn a_shortcut_to_a_folder_lists_as_that_folder() {
+        let root = temp_dir("link");
+        let real = root.join("real");
+        std::fs::create_dir_all(&real).expect("a folder");
+        std::fs::write(real.join("note.txt"), "hello").expect("a file");
+        let link = root.join("alias.lnk");
+        let target = real.to_string_lossy().into_owned();
+        std::fs::write(&link, super::super::shortcut::sample_link(&target)).expect("a link");
+
+        let entries = Sidebar::list(&root);
+        let alias = entries.iter().find(|entry| entry.path == link).expect("listed");
+        assert!(alias.is_dir, "a shortcut to a folder is a folder in the tree");
+        assert_eq!(alias.name, "alias", "the folder row shows the folder's name");
+
+        let mut sidebar = Sidebar::new(root.clone());
+        sidebar.ensure(&link);
+        let children = sidebar.listings.get(&link).expect("a listing for the shortcut");
+        assert!(
+            children.iter().any(|child| child.name == "note.txt"),
+            "the target's children are listed under the shortcut"
+        );
     }
 }
