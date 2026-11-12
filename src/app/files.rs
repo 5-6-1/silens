@@ -19,6 +19,23 @@ impl App {
     }
 
     pub(crate) fn open(&mut self, path: PathBuf) {
+        // A Windows shortcut opens as the thing it points at: a reader who double-clicks a
+        // shortcut to a folder expects the folder, not a refusal to read a binary file.
+        let path = if super::shortcut::is_shortcut(&path) {
+            match super::shortcut::resolve(&path) {
+                Some(target) if target.exists() => target,
+                Some(target) => {
+                    self.notice_info(format!("快捷方式指向的位置不存在：{}", target.display()));
+                    return;
+                }
+                None => {
+                    self.notice_info(format!("读不出这个快捷方式指向哪里：{}", path.display()));
+                    return;
+                }
+            }
+        } else {
+            path
+        };
         // A binary file is not a document with a strange encoding: say so, instead of opening a
         // window of replacement characters and letting the reader work it out.
         if let Ok(head) = std::fs::read(&path)
