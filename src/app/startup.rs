@@ -145,6 +145,26 @@ pub(crate) fn apply_mapping_values(
         }
     }
 }
+
+/// The parameters a suffix carries of its own, from `rule.<suffix>.<key>` in the settings.
+///
+/// They are the tab's values, not the configuration's: `rule.log.size = 16` must size `.log`
+/// without resizing every file that happens to open as 默认. Only keys the configuration
+/// declares survive — a typo is ignored rather than kept in a table nothing reads, the same
+/// bargain `mappings.conf` makes.
+pub(crate) fn rule_values(
+    suffix: Option<&str>, config: usize, settings: &crate::settings::Settings,
+) -> Option<configure::ParameterValues> {
+    let rules = settings.rule.get(suffix?)?;
+    let declared = CONFIGURES[config].parameters();
+    let mut values = configure::ParameterValues::default();
+    for (key, value) in rules {
+        if let Some(parameter) = declared.iter().find(|parameter| parameter.key == key) {
+            values.insert(parameter.key, *value);
+        }
+    }
+    (!values.is_empty()).then_some(values)
+}
 #[cfg(test)]
 mod resolve_tests {
     use super::resolve_config;
@@ -217,5 +237,41 @@ mod resolve_tests {
             }
         }
         assert!(typographic >= 5, "the text configurations carry the type: {typographic}");
+    }
+
+    #[test]
+    fn a_rule_gives_its_own_suffix_values_and_nobody_else_ones() {
+        // `.log` opens as 默认; the rule adds a size for that kind of file only. The configuration
+        // table itself is untouched, which is the whole point: the next `.txt` stays as it was.
+        let mut settings = crate::settings::Settings::default();
+        assert!(settings.set("rule.log.size", "16"));
+        let values = crate::app::startup::rule_values(Some("log"), PLAIN_CONFIG, &settings)
+            .expect("the rule names a parameter 默认 declares");
+        assert_eq!(values.get("size"), Some(&16.0));
+        assert_eq!(
+            crate::app::startup::rule_values(Some("txt"), PLAIN_CONFIG, &settings),
+            None,
+            "a suffix with no rule carries nothing"
+        );
+    }
+
+    #[test]
+    fn a_rule_only_carries_parameters_the_configuration_declares() {
+        let mut settings = crate::settings::Settings::default();
+        assert!(settings.set("rule.png.zoom", "2"));
+        assert!(settings.set("rule.png.nonsense", "3"));
+        let image = CONFIGURES.iter().position(|config| config.name() == "图片").expect("图片");
+        let values = crate::app::startup::rule_values(Some("png"), image, &settings)
+            .expect("zoom is declared by 图片");
+        assert_eq!(values.get("zoom"), Some(&2.0));
+        assert!(!values.contains_key("nonsense"));
+    }
+
+    #[test]
+    fn a_rule_for_a_key_the_open_configuration_lacks_gives_nothing() {
+        // `zoom` belongs to the renderers; 默认 would not know what to do with it.
+        let mut settings = crate::settings::Settings::default();
+        assert!(settings.set("rule.log.zoom", "2"));
+        assert_eq!(crate::app::startup::rule_values(Some("log"), PLAIN_CONFIG, &settings), None);
     }
 }

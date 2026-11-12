@@ -24,6 +24,10 @@ pub struct Settings {
     pub config_for: std::collections::BTreeMap<String, String>,
     /// Per suffix: which grammar to colour with, overriding the suffix itself.
     pub syntax: std::collections::BTreeMap<String, String>,
+    /// Per suffix: parameter values for the configuration that suffix opens with, e.g.
+    /// `rule.log.size = 16`. It is the one place a suffix's own look is written, and it is
+    /// read by `startup::apply_rule_values`.
+    pub rule: std::collections::BTreeMap<String, std::collections::BTreeMap<String, f32>>,
     /// `light`, `dark` or `system`.
     pub theme: String,
     /// Tabs to reopen: `path\tmode\tview-config\tedit-config`.
@@ -47,6 +51,7 @@ impl Default for Settings {
             sidebar_width: 240.0,
             config_for: Default::default(),
             syntax: Default::default(),
+            rule: Default::default(),
             theme: "system".to_owned(),
             session: Vec::new(),
             typography: Default::default(),
@@ -110,6 +115,21 @@ impl Settings {
                     let suffix = key.trim_start_matches("syntax.").to_owned();
                     settings.syntax.insert(suffix, value.to_owned());
                 }
+                key if key.starts_with("rule.") => {
+                    // The parameter name is the last part, so `rule.tar.gz.size` keeps its dots.
+                    let Some((suffix, field)) = key.trim_start_matches("rule.").rsplit_once('.')
+                    else {
+                        continue;
+                    };
+                    let Ok(number) = value.parse::<f32>() else {
+                        continue;
+                    };
+                    settings
+                        .rule
+                        .entry(suffix.to_owned())
+                        .or_default()
+                        .insert(field.to_owned(), number);
+                }
                 "sidebar_open" => settings.sidebar_open = value == "true",
                 "sidebar_width" => {
                     if let Ok(width) = value.parse() {
@@ -166,6 +186,11 @@ impl Settings {
         for (suffix, name) in &self.config_for {
             text.push_str(&format!("config_for.{suffix} = {name}\n"));
         }
+        for (suffix, values) in &self.rule {
+            for (field, value) in values {
+                text.push_str(&format!("rule.{suffix}.{field} = {value}\n"));
+            }
+        }
         text
     }
 
@@ -181,6 +206,10 @@ impl Settings {
             "sidebar_open" => self.sidebar_open.to_string(),
             "sidebar_width" => self.sidebar_width.to_string(),
             "last_path" => self.last_path.as_ref()?.display().to_string(),
+            key if key.starts_with("rule.") => {
+                let (suffix, field) = key.trim_start_matches("rule.").rsplit_once('.')?;
+                self.rule.get(suffix)?.get(field)?.to_string()
+            }
             _ => {
                 let (table, name) = key.split_once('.')?;
                 let map = match table {
@@ -217,6 +246,24 @@ impl Settings {
                 };
                 self.sidebar_width = width;
             }
+            key if key.starts_with("rule.") => {
+                let Some((suffix, field)) = key.trim_start_matches("rule.").rsplit_once('.') else {
+                    return false;
+                };
+                if value.is_empty() {
+                    if let Some(values) = self.rule.get_mut(suffix) {
+                        values.remove(field);
+                        if values.is_empty() {
+                            self.rule.remove(suffix);
+                        }
+                    }
+                    return true;
+                }
+                let Ok(number) = value.parse::<f32>() else {
+                    return false;
+                };
+                self.rule.entry(suffix.to_owned()).or_default().insert(field.to_owned(), number);
+            }
             _ => {
                 let Some((table, name)) = key.split_once('.') else {
                     return false;
@@ -239,86 +286,9 @@ impl Settings {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
+#[path = "settings_tests.rs"]
+mod settings_tests;
 
-    /// The command line sets a value by the key the file uses; the file must agree.
-    #[test]
-    fn a_value_set_by_key_reads_back_through_get() {
-        let mut settings = Settings::default();
-        assert!(settings.set("font_size", "15"));
-        assert_eq!(settings.get("font_size").as_deref(), Some("15"));
-        assert!(settings.set("wrap", "true"));
-        assert_eq!(settings.get("wrap").as_deref(), Some("true"));
-        assert!(settings.set("config_for.rs", "Markdown"));
-        assert_eq!(settings.get("config_for.rs").as_deref(), Some("Markdown"));
-        // An empty value removes the per-suffix entry instead of storing "".
-        assert!(settings.set("config_for.rs", ""));
-        assert_eq!(settings.get("config_for.rs"), None);
-        assert!(!settings.set("no_such_key", "1"));
-        assert!(!settings.set("font_size", "big"));
-    }
-
-    /// The text `settings` prints is the text the next launch reads.
-    #[test]
-    fn what_render_writes_is_what_parse_reads() {
-        let mut settings = Settings::default();
-        assert!(settings.set("typography.rs", "size=15"));
-        assert!(settings.set("config_for.txt", "Markdown"));
-        assert!(settings.set("auto_load_large", "false"));
-        let back = Settings::parse(&settings.render());
-        assert_eq!(back.get("typography.rs").as_deref(), Some("size=15"));
-        assert_eq!(back.get("config_for.txt").as_deref(), Some("Markdown"));
-        assert!(!back.auto_load_large);
-    }
-
-    /// The settings file stores typography per configuration name; this pins the format.
-    #[test]
-    fn the_syntax_choice_round_trips_through_a_text_block() {
-        // The panel writes it, the next launch must read it back: a per-suffix language.
-        let mut settings = Settings::default();
-        settings.syntax.insert("txt".to_owned(), "rust".to_owned());
-        // One line, in the shape `save` writes it; `load` is the reader under test.
-        let mut text = String::new();
-        for (suffix, language) in &settings.syntax {
-            text.push_str(&format!("syntax.{suffix} = {language}\n"));
-        }
-        assert_eq!(text, "syntax.txt = rust\n");
-        let parsed = Settings::parse(&text);
-        assert_eq!(parsed.syntax.get("txt").map(String::as_str), Some("rust"));
-    }
-
-    #[test]
-    fn typography_round_trips_through_a_text_block() {
-        let mut settings = Settings::default();
-        settings.typography.insert("纯文本".to_owned(), "1,16,1".to_owned());
-        settings.typography.insert("Markdown".to_owned(), "2,14,0".to_owned());
-        let mut text = String::new();
-        for (name, values) in &settings.typography {
-            text.push_str(&format!("typography.{name} = {values}\n"));
-        }
-        let mut loaded = Settings::default();
-        for line in text.lines() {
-            let Some((key, value)) = line.split_once('=') else {
-                continue;
-            };
-            let key = key.trim();
-            if let Some(suffix) = key.strip_prefix("config_for.") {
-                loaded.config_for.insert(suffix.to_owned(), value.to_owned());
-                continue;
-            }
-            if key.starts_with("typography.") {
-                loaded.typography.insert(
-                    key.trim_start_matches("typography.").to_owned(),
-                    value.trim().to_owned(),
-                );
-            }
-        }
-        assert_eq!(loaded.typography.len(), 2);
-        assert_eq!(loaded.typography["纯文本"], "1,16,1");
-        assert_eq!(loaded.typography["Markdown"], "2,14,0");
-    }
-}
 #[cfg(test)]
 mod auto_load_tests {
     use super::Settings;

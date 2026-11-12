@@ -64,6 +64,10 @@ impl App {
         };
         self.focus_editor = matches!(self.mode, Mode::Edit);
         self.render = None;
+        // A suffix rule is the tab's own values, recomputed here because a switch can move the
+        // tab to a configuration that declares a different set of parameters.
+        let suffix = self.suffix_of(self.active);
+        let values = super::startup::rule_values(suffix.as_deref(), index, &self.settings);
         if let Some(state) = self.state.get_mut(self.active) {
             // The side lives on the tab: `self.mode` is only the active tab's view of it, and a
             // report or a tab switch has to be able to ask each tab for its own.
@@ -72,6 +76,7 @@ impl App {
                 Aspect::Render => state.view_config = Some(index),
                 Aspect::Edit => state.edit_config = Some(index),
             }
+            state.values = values;
         }
         // The session records the side and the configuration of each tab, so a switch has to be
         // written down; persisting only on open left a stale choice for the next launch.
@@ -270,6 +275,32 @@ mod status_tests {
         let (position, message, _) = app.status_text();
         assert_eq!(position, "1:1  ·  3 行");
         assert_eq!(message.as_deref(), Some("已保存"));
+    }
+
+    #[test]
+    fn a_tab_rule_sizes_that_tab_and_leaves_the_table_alone() {
+        // The bug this pins: a rule used to be merged into `config_values`, so `.log` at 16 stole
+        // the size of every plain-text file. It now lives on the tab and must stay there.
+        let mut app = crate::App::new();
+        app.tabs.push(crate::Document::untitled());
+        let mut values = crate::configure::ParameterValues::default();
+        values.insert("size", 16.0);
+        app.state.push(crate::TabState {
+            editor: Some(crate::app::doc::Doc::new("one line\n".to_owned())),
+            values: Some(values),
+            ..crate::TabState::default()
+        });
+        app.active = 0;
+        let plain = app.resolved_config();
+        let table = app.config_values[plain].get("size").copied();
+        assert_eq!(app.body_size(), 16.0, "the tab draws at its own size");
+        app.set_parameter("size", 18.0);
+        assert_eq!(app.body_size(), 18.0, "a change follows the rule onto the tab");
+        assert_eq!(
+            app.config_values[plain].get("size").copied(),
+            table,
+            "the shared table never learns about the rule"
+        );
     }
 
     #[test]

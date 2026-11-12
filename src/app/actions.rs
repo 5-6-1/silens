@@ -59,13 +59,10 @@ impl App {
             Action::FoldBlock => self.fold_at_caret(),
             Action::UnfoldAll => self.unfold_all(),
             Action::Wrap => {
-                // Waiting is a property of the configuration now, so toggling it here must
+                // Wrapping is a property of the configuration now, so toggling it here must
                 // not touch the global default the other configurations fall back to.
-                let index = self.resolved_config();
-                let wrap =
-                    self.config_values.get(index).and_then(|values| values.get("wrap")).copied();
-                let wrap = wrap.map_or(self.settings.wrap, |value| value >= 0.5);
-                self.config_values[index].insert("wrap", if wrap { 0.0 } else { 1.0 });
+                let wrap = self.body_wrap();
+                self.set_parameter("wrap", if wrap { 0.0 } else { 1.0 });
                 self.typography_changed = true;
                 self.persist();
             }
@@ -326,9 +323,7 @@ impl App {
             self.notice_info("当前配置没有可调的缩放".to_owned());
             return;
         };
-        if let Some(entry) = self.config_values.get_mut(index) {
-            entry.insert(change.key, change.value);
-        }
+        self.set_parameter(change.key, change.value);
         self.render = None;
         self.notice_info(format!("{} = {}", change.key, change.value));
     }

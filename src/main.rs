@@ -107,6 +107,9 @@ struct TabState {
     pub(crate) wrap_cache: Option<crate::app::wrap_map::WrapMap>,
     /// The blocks this tab has folded away; a reload reconciles them with the new line count.
     pub(crate) folds: crate::app::folds::Folds,
+    /// Parameters this tab gets from `rule.<suffix>.*`; they belong to the file kind, not to the
+    /// configuration, so they live here and never in the shared table.
+    pub(crate) values: Option<configure::ParameterValues>,
     pub(crate) cached_dark: bool,
 }
 

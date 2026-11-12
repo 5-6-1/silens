@@ -241,31 +241,49 @@ impl App {
 
     /// Body size comes from the active configuration's parameters, not from a
     /// global zoom control.
+    /// One parameter of the active tab: the suffix's own rule first, then the configuration's
+    /// table. A rule describes *this* file kind, so it must not be written into the shared table
+    /// where the next tab of another suffix would read it.
+    pub(crate) fn active_value(&self, key: &str) -> Option<f32> {
+        if let Some(value) = self
+            .state
+            .get(self.active)
+            .and_then(|state| state.values.as_ref())
+            .and_then(|values| values.get(key).copied())
+        {
+            return Some(value);
+        }
+        self.config_values.get(self.resolved_config()).and_then(|values| values.get(key).copied())
+    }
+
+    /// Write a parameter for the active tab: a tab carrying its own rule keeps the change there,
+    /// so the rule still describes the suffix on the next launch.
+    pub(crate) fn set_parameter(&mut self, key: &'static str, value: f32) {
+        let index = self.resolved_config();
+        if let Some(values) =
+            self.state.get_mut(self.active).and_then(|state| state.values.as_mut())
+            && values.contains_key(key)
+        {
+            values.insert(key, value);
+            return;
+        }
+        if let Some(values) = self.config_values.get_mut(index) {
+            values.insert(key, value);
+        }
+    }
+
     /// The body font of the active configuration: family and size together.
     pub(crate) fn body_font(&self) -> egui::FontId {
-        let index = self.resolved_config();
-        let code = self
-            .config_values
-            .get(index)
-            .and_then(|values| values.get("font").copied())
-            .unwrap_or(0.0);
+        let code = self.active_value("font").unwrap_or(0.0);
         super::typography::Family::from_code(code).font_id(self.body_size())
     }
 
     /// Whether rows wrap for the active configuration.
     pub(crate) fn body_wrap(&self) -> bool {
-        let index = self.resolved_config();
-        self.config_values
-            .get(index)
-            .and_then(|values| values.get("wrap").copied())
-            .map_or(self.settings.wrap, |value| value >= 0.5)
+        self.active_value("wrap").map_or(self.settings.wrap, |value| value >= 0.5)
     }
 
     pub(crate) fn body_size(&self) -> f32 {
-        let index = self.resolved_config();
-        self.config_values
-            .get(index)
-            .and_then(|values| values.get("size").copied())
-            .unwrap_or(self.settings.font_size)
+        self.active_value("size").unwrap_or(self.settings.font_size)
     }
 }

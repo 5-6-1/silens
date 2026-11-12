@@ -106,15 +106,13 @@ impl App {
                 "wrap" => "wrap",
                 other => return Reply::error(format!("没有这个参数：{other}")),
             };
-            if let Some(values) = self.config_values.get_mut(index) {
-                values.insert(key, value);
-            }
+            self.set_parameter(key, value);
             self.typography_changed = true;
             self.persist();
             self.render = None;
         }
-        let values = self.config_values.get(index).cloned().unwrap_or_default();
-        let get = |key: &str| values.get(key).copied().unwrap_or(f32::NAN);
+        // Report what this tab actually draws with: a suffix rule outranks the table it sits on.
+        let get = |key: &str| self.active_value(key).unwrap_or(f32::NAN);
         Reply::ok(format!("{} size {} wrap {}", CONFIGURES[index].name(), get("size"), get("wrap")))
     }
 

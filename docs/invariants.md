@@ -226,8 +226,15 @@ Ctrl+Shift+Z 一起吞掉，导致重做永不生效。两处都已修，并被�
 
 `get` / `set` 用的是文件里的键：`font_size`、`wrap`、`auto_load_large`、`theme`、
 `font_file`、`sidebar_open`、`sidebar_width`、`last_path`，以及三张表的
-`<表>.<名字>`（`typography` / `config_for` / `syntax`）。空值删除表项，未知键返回
+`<表>.<名字>`（`typography` / `config_for` / `syntax`），外加每后缀规则的
+`rule.<后缀>.<参数>`。空值删除表项，未知键返回
 `None` / `false`——不猜、不建键。
+
+后缀的排版只有一个书写处：`rule.<后缀>.<参数>`，由 `switch_config` 在打开文件时取成
+`TabState::values`。**规则属于标签，不属于配置表**：`rule.log.size = 16` 只让 `.log` 变 16，
+同配置的 `.txt` 不变；`body_size` / `body_font` / `body_wrap` 先问标签再问配置表，
+`App::set_parameter` 反着写回标签。只接受该配置声明过的参数键。
+`mappings.conf` 仍然读（向后兼容），但它写的是配置表：**新规则写 settings，旧文件只为不打扰**。
 
 分节（`[window]` / `[session]` / `[configuration]`）只是给人看的排版：`parse` 跳过
 以 `[` 开头的行，所以旧的扁平文件与新的分节文件是同一份输入。
