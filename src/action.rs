@@ -1,7 +1,7 @@
 //! Everything the reader can ask for by name: menus, shortcuts and the right-click list all
 //! produce one of these, and `App::apply` is the only place they act.
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Action {
     NewFile,
     Rename,

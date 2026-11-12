@@ -10,6 +10,27 @@
 
 use crate::Action;
 
+/// The rows, in order. `None` is a separator; a row is label, the keys it shows, what it does.
+///
+/// One table, for the same reason the tool table is one: a label that says Ctrl+Shift+Z while the
+/// keymap parses something else is a lie a reader only discovers by pressing it.
+pub(crate) const ITEMS: &[Option<(&str, &str, Action)>] = &[
+    Some(("撤销", "Ctrl+Z", Action::Undo)),
+    Some(("重做", "Ctrl+Shift+Z", Action::Redo)),
+    None,
+    Some(("复制", "Ctrl+C", Action::Copy)),
+    Some(("剪切", "Ctrl+X", Action::Cut)),
+    Some(("粘贴", "Ctrl+V", Action::Paste)),
+    None,
+    Some(("全选", "Ctrl+A", Action::SelectAll)),
+    None,
+    Some(("折叠当前块", "", Action::FoldBlock)),
+    Some(("展开全部", "", Action::UnfoldAll)),
+    None,
+    Some(("保存", "Ctrl+S", Action::Save)),
+    Some(("关闭标签", "Ctrl+W", Action::CloseTab)),
+];
+
 /// Show the menu when the reader right-clicks the text; answer with what they picked.
 ///
 /// It is attached to the widget that already owns the text rather than to one of its own: a
@@ -17,58 +38,33 @@ use crate::Action;
 /// caret stops moving — which is exactly what happened when this had a widget of its own.
 pub(crate) fn attach(response: &egui::Response) -> Option<Action> {
     let mut action = None;
-    response.context_menu(|ui| {
-        if button(ui, "撤销", "Ctrl+Z") {
-            action = Some(Action::Undo);
-            ui.close();
+    response.context_menu(|ui| action = body(ui));
+    action
+}
+
+/// Draw the rows and answer with the one that was clicked.
+pub(crate) fn body(ui: &mut egui::Ui) -> Option<Action> {
+    let mut action = None;
+    for item in ITEMS {
+        match item {
+            None => {
+                ui.separator();
+            }
+            Some((label, keys, wanted)) => {
+                if button(ui, label, keys) {
+                    action = Some(*wanted);
+                    ui.close();
+                }
+            }
         }
-        if button(ui, "重做", "Ctrl+Shift+Z") {
-            action = Some(Action::Redo);
-            ui.close();
-        }
-        ui.separator();
-        if button(ui, "复制", "Ctrl+C") {
-            action = Some(Action::Copy);
-            ui.close();
-        }
-        if button(ui, "剪切", "Ctrl+X") {
-            action = Some(Action::Cut);
-            ui.close();
-        }
-        if button(ui, "粘贴", "Ctrl+V") {
-            action = Some(Action::Paste);
-            ui.close();
-        }
-        ui.separator();
-        if button(ui, "全选", "Ctrl+A") {
-            action = Some(Action::SelectAll);
-            ui.close();
-        }
-        ui.separator();
-        if ui.button("折叠当前块").clicked() {
-            action = Some(Action::FoldBlock);
-            ui.close();
-        }
-        if ui.button("展开全部").clicked() {
-            action = Some(Action::UnfoldAll);
-            ui.close();
-        }
-        ui.separator();
-        if button(ui, "保存", "Ctrl+S") {
-            action = Some(Action::Save);
-            ui.close();
-        }
-        if button(ui, "关闭标签", "Ctrl+W") {
-            action = Some(Action::CloseTab);
-            ui.close();
-        }
-    });
+    }
     action
 }
 
 /// One menu row: the label on the left, its keys on the right, the way a menu reads.
 fn button(ui: &mut egui::Ui, label: &str, keys: &str) -> bool {
-    ui.add(egui::Button::new(label).shortcut_text(keys)).clicked()
+    let button = egui::Button::new(label);
+    ui.add(if keys.is_empty() { button } else { button.shortcut_text(keys) }).clicked()
 }
 
 impl crate::App {
@@ -185,5 +181,50 @@ mod tests {
         app.paste_text("");
         assert_eq!(text_of(&app), "one\n");
         assert!(!app.state[0].edit.dirty, "nothing was pasted, nothing changed");
+    }
+
+    #[test]
+    fn the_menu_offers_each_action_once_and_nothing_the_reader_cannot_press() {
+        let rows: Vec<(&str, &str, crate::Action)> =
+            super::ITEMS.iter().flatten().copied().collect();
+        let mut labels = Vec::new();
+        let mut actions = Vec::new();
+        for (label, keys, action) in &rows {
+            assert!(!label.is_empty(), "a row without a label");
+            assert!(!labels.contains(label), "「{label}」 appears twice");
+            labels.push(*label);
+            assert!(!actions.contains(action), "「{label}」 repeats an action already offered");
+            actions.push(*action);
+            if !keys.is_empty() {
+                assert!(
+                    crate::app::keymap::Chord::parse(keys).is_some(),
+                    "「{label}」 promises {keys}, which the keymap cannot read"
+                );
+            }
+        }
+        for wanted in [
+            crate::Action::Undo,
+            crate::Action::Redo,
+            crate::Action::Copy,
+            crate::Action::Cut,
+            crate::Action::Paste,
+            crate::Action::SelectAll,
+            crate::Action::FoldBlock,
+            crate::Action::UnfoldAll,
+            crate::Action::Save,
+            crate::Action::CloseTab,
+        ] {
+            assert!(actions.contains(&wanted), "the menu stopped offering {wanted:?}");
+        }
+    }
+
+    #[test]
+    fn a_menu_with_nothing_clicked_answers_nothing() {
+        let ctx = egui::Context::default();
+        let mut answer = Some(crate::Action::Quit);
+        let _ = ctx.run_ui(Default::default(), |ui| {
+            answer = super::body(ui);
+        });
+        assert_eq!(answer, None, "drawing the menu is not choosing from it");
     }
 }

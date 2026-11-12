@@ -113,3 +113,29 @@ fn a_right_click_outside_the_selection_moves_the_caret_there() {
     let doc = app.state[0].edit.editor.as_ref().expect("model");
     assert_eq!(doc.line_col(doc.caret()).0, 5, "the right click put the caret on its row");
 }
+
+#[test]
+fn a_right_click_opens_a_layer_over_the_text() {
+    // The menu itself is drawn by egui in a popup layer; what a test can hold on to is that the
+    // layer exists after the right click and did not before. That is the half of the bug the
+    // reader sees: "right-click does nothing" was a missing popup, not a missing item.
+    let mut app = app_with(FUNCTIONS);
+    let ctx = egui::Context::default();
+    let at = Pos2::new(120.0, PAD + ROW * 2.0 + ROW / 2.0);
+    frame(&ctx, &mut app, Vec::new());
+    let before = ctx.layer_id_at(at);
+    let event = |pressed| Event::PointerButton {
+        pos: at,
+        button: PointerButton::Secondary,
+        pressed,
+        modifiers: Default::default(),
+    };
+    frame(&ctx, &mut app, vec![Event::PointerMoved(at), event(true), event(false)]);
+    // egui shows a popup on the frame after the one that opened it.
+    frame(&ctx, &mut app, Vec::new());
+    let probes = [at, Pos2::new(at.x + 20.0, at.y + 20.0), Pos2::new(at.x + 40.0, at.y + 30.0)];
+    assert!(
+        probes.iter().any(|probe| ctx.layer_id_at(*probe) != before),
+        "the right click left a layer of its own over the text"
+    );
+}
