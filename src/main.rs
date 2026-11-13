@@ -14,6 +14,7 @@ mod mcp;
 mod mcp_json;
 mod mcp_subscribe;
 mod mcp_tools;
+mod pack;
 mod settings;
 mod settings_keys;
 mod snapshot;

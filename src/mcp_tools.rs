@@ -155,6 +155,30 @@ pub(crate) const TOOLS: &[Tool] = &[
         line: |args| format!("remove {}", args[0]),
     },
     Tool {
+        name: "packs",
+        description: "列出已导入的配置包：名称、说明、各自带几个配置与几个语法",
+        args: &[],
+        line: |_| "packs".to_owned(),
+    },
+    Tool {
+        name: "pack_import",
+        description: "导入一个 .justopen-pack：它的配置与语法落到读者的目录里，包本身留下作记录",
+        args: &[("path", "string")],
+        line: |args| format!("pack import {}", args[0]),
+    },
+    Tool {
+        name: "pack_export",
+        description: "把一个导入过的配置包写回文件，交给别人",
+        args: &[("name", "string"), ("path", "string")],
+        line: |args| format!("pack export {} {}", args[0], args[1]),
+    },
+    Tool {
+        name: "pack_remove",
+        description: "删除一个导入的配置包，连同它放下的那些文件",
+        args: &[("name", "string")],
+        line: |args| format!("pack remove {}", args[0]),
+    },
+    Tool {
         name: "select",
         description: "选中一段字节范围",
         args: &[("start", "integer"), ("end", "integer")],

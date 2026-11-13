@@ -11,6 +11,14 @@ fn layer_reply(answer: String) -> Reply {
     }
 }
 
+/// A pack command already knows whether it worked, so its result maps straight onto a reply.
+fn pack_reply(result: Result<String, String>) -> Reply {
+    match result {
+        Ok(text) => Reply::ok(text),
+        Err(text) => Reply::error(text),
+    }
+}
+
 impl App {
     /// Do what the op asks, and say what happened. Every adapter (menu, `--cmd`, MCP) comes here.
     pub(crate) fn run(&mut self, op: Op) -> Reply {
@@ -48,6 +56,11 @@ impl App {
             Op::Attach(name) => layer_reply(self.attach(&name)),
             Op::Detach(name) => layer_reply(self.detach(&name)),
             Op::Remove(name) => layer_reply(self.remove(&name)),
+            Op::PackImport(path) => pack_reply(crate::pack::import(std::path::Path::new(&path))),
+            Op::PackExport(name, path) => {
+                pack_reply(crate::pack::export(&name, std::path::Path::new(&path)))
+            }
+            Op::PackRemove(name) => pack_reply(crate::pack::remove(&name)),
             Op::Close => {
                 if self.tabs.is_empty() {
                     return Reply::error("没有打开的标签");

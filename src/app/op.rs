@@ -47,6 +47,12 @@ pub(crate) enum Op {
     },
     /// `attach <name>`: mount a configuration layer, last in the list.
     Attach(String),
+    /// `pack import <path>`: take a configuration pack's files in.
+    PackImport(String),
+    /// `pack export <name> <path>`: write one back out.
+    PackExport(String, String),
+    /// `pack remove <name>`: take its files away again.
+    PackRemove(String),
     /// `detach <name>`: unmount it, leaving its file alone.
     Detach(String),
     /// `remove <name>`: delete a layer the reader wrote, and unmount it.
@@ -85,6 +91,9 @@ impl Op {
             Command::Attach(name) => Self::Attach(name.clone()),
             Command::Detach(name) => Self::Detach(name.clone()),
             Command::Remove(name) => Self::Remove(name.clone()),
+            Command::PackImport(path) => Self::PackImport(path.clone()),
+            Command::PackExport(name, path) => Self::PackExport(name.clone(), path.clone()),
+            Command::PackRemove(name) => Self::PackRemove(name.clone()),
             Command::Close => Self::Close,
             Command::Quit => Self::Quit,
             Command::Tabs
@@ -96,6 +105,7 @@ impl Op {
             | Command::Settings
             | Command::Profiles
             | Command::Syntaxes
+            | Command::Packs
             | Command::SettingsGet(_)
             | Command::Read(_, _)
             | Command::Unknown(_) => return None,

@@ -61,6 +61,14 @@ pub(crate) enum Command {
     Profiles,
     /// `syntaxes`: every grammar pack file on offer, and whether it parses.
     Syntaxes,
+    /// `packs`: the configuration packs this reader imported.
+    Packs,
+    /// `pack import <path>`: take a pack's files in.
+    PackImport(String),
+    /// `pack export <name> <path>`: write one back out.
+    PackExport(String, String),
+    /// `pack remove <name>`: take its files away again.
+    PackRemove(String),
     /// `attach <name>`: mount a layer, last in the list.
     Attach(String),
     /// `detach <name>`: unmount it, leaving its file alone.
@@ -181,6 +189,16 @@ impl Command {
             "detach" => Self::Detach(rest.to_owned()),
             "remove" => Self::Remove(rest.to_owned()),
             "syntaxes" => Self::Syntaxes,
+            "packs" => Self::Packs,
+            "pack" => match rest.split_once(' ') {
+                Some(("import", path)) => Self::PackImport(path.trim().to_owned()),
+                Some(("remove", name)) => Self::PackRemove(name.trim().to_owned()),
+                Some(("export", both)) => match both.trim().split_once(' ') {
+                    Some((name, path)) => Self::PackExport(name.to_owned(), path.to_owned()),
+                    None => Self::Unknown(line.to_owned()),
+                },
+                _ => Self::Unknown(line.to_owned()),
+            },
             "fold" => match rest {
                 "" => Self::Fold(None),
                 rest => match rest.parse::<usize>() {

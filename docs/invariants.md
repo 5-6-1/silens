@@ -372,3 +372,17 @@ Windows 的 `.lnk` 不是符号链接，文件系统只会把它当普通文件�
 三条规则：包解析失败只丢自己（`a_pack_that_does_not_parse_costs_only_itself`）；`covers`
 的答案与包文件同步（`a_pack_extension_is_known_without_building_the_whole_set`，所以它是
 可丢弃的缓存而非快照）；`syntax.<后缀>` 仍是最高优先级，因为它是读者的显式意图。
+## 23. 配置包 —— 真相源：`manifests/` 里的那份包
+
+导入一个 `.justopen-pack` = 把它的文件写进 `profiles/`、`syntaxes/`，并把包本身存进
+`manifests/<名字>.justopen-pack`。**清单就是记录**：
+
+| 问 | 答 |
+|---|---|
+| 这个包里有什么 | `manifests/` 里的 JSON（不是去猜目录里哪些文件"看起来像"它带来的） |
+| 删除它该删什么 | 清单里写过的文件，一个不多 |
+| 它覆盖了随程序的什么 | 什么都不许覆盖：同名文件在 `<exe>/packs`、`<exe>/syntaxes` 里就拒绝导入 |
+| 导出的是什么 | 当初导入的那份字节，所以 `import → export` 往返相同 |
+
+断言见 `pack::pack_tests`：导入写下文件与清单、删除只带走自己的文件（`removing_a_pack_leaves_files_it_did_not_write`）、
+导出回到原样、不存在的包报错。

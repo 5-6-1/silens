@@ -37,6 +37,10 @@ just-open --cmd find TARGET     # 在当前文件里查找，读回命中行号�
 | `detach <name>` | `mounted: …`；只从挂载表里去掉，文件保留 |
 | `remove <name>` | `removed <name>`；删除自己写的配置包并卸载。随程序提供的只能 `detach` |
 | `syntaxes` | 每个语法包一行：`语法名  随程序提供/自己放的  路径`；解析失败的名字是 `—` |
+| `packs` | 每个导入过的配置包一行：`名字  说明  N profiles, M syntaxes`；没有就答 `no packs` |
+| `pack import <路径>` | `imported <名字>: N profiles, M syntaxes`。配置落到 `profiles/`，语法落到 `syntaxes/`，包本身留在 `manifests/` 里作记录 |
+| `pack export <名字> <路径>` | 把导入过的包原样写回一个文件，可以交给别人 |
+| `pack remove <名字>` | 删掉这个包以及它放下的那些文件（只删它自己在清单里写过的） |
 | `close` | `ok closed` |
 | `quit` | `ok bye`，窗口在下一帧关闭（有未保存内容时照例先问） |
 
