@@ -20,7 +20,11 @@ pub(crate) enum Busy {
 impl crate::App {
     /// Whether the reader is waiting, and for what.
     pub(crate) fn busy(&self) -> Option<Busy> {
-        if let Some((fraction, megabytes)) = self.active_load() {
+        // A file that loads itself while being opened is not a wait the reader chose: the words
+        // are already on screen, and a card over them would be noise. Only a read the reader asked
+        // for (the switch to an editing configuration) gets one.
+        let asked = self.loads.iter().any(|load| load.manual && load.tab == self.active);
+        if asked && let Some((fraction, megabytes)) = self.active_load() {
             return Some(Busy::Whole { fraction, megabytes });
         }
         let phase = self.state.get(self.active)?.view.wrap_phase;

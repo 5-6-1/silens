@@ -16,6 +16,12 @@ pub(crate) struct BigLoad {
     pub(crate) target: usize,
     /// Bytes on disk, for the fraction and the label.
     megabytes: f64,
+    /// Whether the reader asked for this read, or it is the automatic one.
+    ///
+    /// Both are worth a progress line in the status bar; only the reader's own request is worth a
+    /// card in the middle of the text. A file that loads itself while being opened must not put
+    /// anything over the words it is showing.
+    pub(crate) manual: bool,
     /// The finished document and its snapshot, or the error.
     job: super::job::Job<Result<(crate::app::doc::Doc, crate::Snapshot), String>>,
 }
@@ -55,6 +61,33 @@ impl crate::App {
         front_asks && self.loads.iter().any(|load| load.tab != self.active)
     }
 
+    /// The reader picked an editing configuration on a file that is still a mapping: read it now.
+    ///
+    /// The automatic path can afford to wait for the window to settle; a click on 默认 cannot — the
+    /// reader asked, so the answer starts in the same frame and may show its progress.
+    pub(crate) fn start_the_reader_load(&mut self, tab: usize) {
+        let Some(size) = self.tabs.get(tab).map(crate::Document::size) else {
+            return;
+        };
+        if size < crate::READ_ONLY_BYTES {
+            return;
+        }
+        let (in_memory, busy) = match self.state.get(tab) {
+            Some(state) => (
+                state.edit.editor.as_ref().is_some_and(|doc| doc.mapped_arc().is_none()),
+                state.view.pending_load.is_some(),
+            ),
+            None => return,
+        };
+        if in_memory || busy || self.loads.iter().any(|load| load.tab == tab) {
+            return;
+        }
+        if let Some(state) = self.state.get_mut(tab) {
+            state.view.pending_load = None;
+        }
+        self.start_big_load(tab, true);
+    }
+
     /// Start at most one pending read, the tab in front first and the rest oldest ask first.
     fn start_the_oldest_ask(&mut self, ctx: &egui::Context) {
         // A key, not any event: the window being focused is an event too, and treating that as
@@ -84,7 +117,7 @@ impl crate::App {
         if let Some(state) = self.state.get_mut(tab) {
             state.view.pending_load = None;
         }
-        self.start_big_load(tab);
+        self.start_big_load(tab, false);
     }
 }
 
@@ -93,7 +126,7 @@ impl BigLoad {
     #[cfg(test)]
     pub(crate) fn idle_for_test(tab: usize) -> Self {
         let job = super::job::Job::ready("big load", Err(String::from("not read")));
-        Self { tab, target: 0, megabytes: 0.0, job }
+        Self { tab, target: 0, megabytes: 0.0, manual: false, job }
     }
 
     /// Start reading `path` for `tab`; the worker decodes with `encoding`.
@@ -104,7 +137,7 @@ impl BigLoad {
         let job = super::job::Job::spawn("big load", total, move |progress| {
             read_into_rope(&path, encoding, progress, crlf)
         });
-        Self { tab, target, megabytes: total as f64 / 1_048_576.0, job }
+        Self { tab, target, megabytes: total as f64 / 1_048_576.0, manual: false, job }
     }
 
     /// 0.0 to 1.0; a file of unknown size stays at zero rather than jumping.
@@ -223,7 +256,7 @@ impl crate::App {
         state.view.pending_load = Some(std::time::Instant::now());
     }
 
-    pub(crate) fn start_big_load(&mut self, tab: usize) {
+    pub(crate) fn start_big_load(&mut self, tab: usize, manual: bool) {
         let Some(path) = self.tabs.get(tab).and_then(|doc| match doc.source() {
             crate::Source::Direct(path) => Some(path.clone()),
             _ => None,
@@ -248,7 +281,9 @@ impl crate::App {
             Data::Text(text) => text.crlf,
             _ => false,
         });
-        self.loads.push(super::big_load::BigLoad::start(tab, path, own, encoding, crlf));
+        let mut load = super::big_load::BigLoad::start(tab, path, own, encoding, crlf);
+        load.manual = manual;
+        self.loads.push(load);
     }
 
     pub(crate) fn poll_big_loads(&mut self) -> bool {

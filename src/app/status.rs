@@ -58,6 +58,11 @@ impl App {
         if let Some(state) = self.state.get_mut(self.active) {
             state.file.read_only_by_choice = chosen;
         }
+        // Picking an editing configuration on a big file is a request for the whole text: start it
+        // here, so the wait has a face, instead of waiting out the automatic delay.
+        if !chosen && CONFIGURES[index].aspect() == Aspect::Edit {
+            self.start_the_reader_load(self.active);
+        }
         index
     }
 
