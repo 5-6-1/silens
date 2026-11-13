@@ -288,13 +288,13 @@ fn main() -> eframe::Result {
         return result;
     };
     if may_fall_back && renderer::no_context(error) {
-        renderer::remember_wgpu();
+        renderer::remember_glow();
         match renderer::relaunch() {
             Ok(()) => {
-                eprintln!("显卡驱动没有可用的 OpenGL，已改用 D3D12 后端重新打开。");
+                eprintln!("这个后端打不开窗口，已改用 OpenGL 后端重新打开。");
                 return Ok(());
             }
-            Err(reason) => eprintln!("改用 D3D12 后端失败：{reason}"),
+            Err(reason) => eprintln!("改用 OpenGL 后端失败：{reason}"),
         }
     }
     app::startup::explain_launch_failure(error);

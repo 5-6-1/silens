@@ -1,11 +1,10 @@
 //! Which GPU backend draws the window, and what happens when one cannot.
 //!
-//! `glow` is OpenGL, and on Windows OpenGL comes from the display driver itself: there is no
-//! software fallback above 1.1, so a display driver that fails to start leaves no way to put a
-//! single pixel on screen. That is why this app carries a second backend: `wgpu` reaches the
-//! same screen through D3D12, where Windows always has a software device (WARP) behind the
-//! hardware one. The order is: try OpenGL, and if it cannot make a context, remember the choice
-//! and start once more in a fresh process.
+//! `wgpu` is the default, because it is eframe's default too: on Windows it reaches the screen
+//! through D3D12, and Windows always keeps a software device (WARP) behind the hardware one, so
+//! a display driver that fails to start still leaves a way to draw. `glow` (OpenGL) is the other
+//! way round: OpenGL comes from the display driver itself and has no software fallback above
+//! 1.1, so it is only tried when wgpu cannot find any adapter at all.
 //!
 //! A window cannot be opened twice in one process here (the event loop is created once), which
 //! is why the fallback is a relaunch and not a second `run_native` call.
@@ -27,8 +26,8 @@ pub(crate) fn on_software() -> bool {
 pub(crate) fn chosen(settings: &Settings) -> eframe::Renderer {
     let asked = std::env::var("JUST_OPEN_RENDERER").unwrap_or_else(|_| settings.renderer.clone());
     match asked.trim().to_ascii_lowercase().as_str() {
-        "wgpu" => eframe::Renderer::Wgpu,
-        _ => eframe::Renderer::Glow,
+        "glow" => eframe::Renderer::Glow,
+        _ => eframe::Renderer::Wgpu,
     }
 }
 
@@ -54,14 +53,14 @@ pub(crate) fn may_fall_back(settings: &Settings) -> bool {
     // settings file that cannot be written would turn this into a relaunch loop.
     std::env::var_os("JUST_OPEN_FALLBACK").is_none()
         && std::env::var_os("JUST_OPEN_RENDERER").is_none()
-        && chosen(settings) == eframe::Renderer::Glow
+        && chosen(settings) == eframe::Renderer::Wgpu
         && settings.renderer.trim() == "auto"
 }
 
-/// Remember `wgpu` in the settings file, so the next launch does not walk into the same wall.
-pub(crate) fn remember_wgpu() {
+/// Remember `glow` in the settings file, so the next launch does not walk into the same wall.
+pub(crate) fn remember_glow() {
     let mut settings = Settings::load();
-    settings.renderer = "wgpu".to_owned();
+    settings.renderer = "glow".to_owned();
     settings.save();
 }
 
@@ -157,10 +156,11 @@ mod tests {
     #[test]
     fn a_reader_who_named_a_backend_is_not_second_guessed() {
         let mut settings = Settings::default();
-        assert!(may_fall_back(&settings), "auto is OpenGL first, and it may fall back");
+        assert_eq!(chosen(&settings), eframe::Renderer::Wgpu, "auto follows eframe: wgpu");
+        assert!(may_fall_back(&settings), "auto may still fall back to OpenGL");
         settings.renderer = "wgpu".to_owned();
         assert_eq!(chosen(&settings), eframe::Renderer::Wgpu);
-        assert!(!may_fall_back(&settings), "wgpu was asked for and got its turn");
+        assert!(!may_fall_back(&settings), "wgpu was asked for by name");
         settings.renderer = "glow".to_owned();
         assert_eq!(chosen(&settings), eframe::Renderer::Glow);
         assert!(!may_fall_back(&settings), "a hard choice is a choice");
