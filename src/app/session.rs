@@ -200,15 +200,31 @@ fn recovery_dir() -> Option<std::path::PathBuf> {
 
 impl App {
     /// Each configuration's typography as `字体码,字号,折行`, for the settings file.
+    ///
+    /// Only a configuration that was actually changed is written. Writing all seven every time
+    /// turned the file into a full snapshot of the defaults, so a value the reader never touched
+    /// — wrap, usually — came back as if they had chosen it.
     pub(crate) fn typography_lines(&self) -> std::collections::BTreeMap<String, String> {
+        let parameters = crate::configure::typography::typography_parameters();
+        let default_of = |key: &str| {
+            parameters
+                .iter()
+                .find(|parameter| parameter.key == key)
+                .map_or(0.0, |parameter| parameter.default)
+        };
+        let (default_font, default_size, default_wrap) =
+            (default_of("font"), default_of("size"), default_of("wrap"));
         let mut out = std::collections::BTreeMap::new();
         for (index, configure) in CONFIGURES.iter().enumerate() {
             let Some(values) = self.config_values.get(index) else {
                 continue;
             };
-            let font = values.get("font").copied().unwrap_or(0.0);
-            let size = values.get("size").copied().unwrap_or(self.settings.font_size);
-            let wrap = values.get("wrap").copied().unwrap_or(f32::from(self.settings.wrap));
+            let font = values.get("font").copied().unwrap_or(default_font);
+            let size = values.get("size").copied().unwrap_or(default_size);
+            let wrap = values.get("wrap").copied().unwrap_or(default_wrap);
+            if font == default_font && size == default_size && wrap == default_wrap {
+                continue;
+            }
             out.insert(configure.name().to_owned(), format!("{font},{size},{wrap}"));
         }
         out
@@ -235,5 +251,38 @@ mod session_tests {
         let (_, mode, view, edit) = parse_session_line(&line).expect("parse");
         assert_eq!(mode, Mode::Edit);
         assert!(view.is_empty() && edit.is_empty());
+    }
+
+    /// The settings file must start empty of typography: nothing was changed yet.
+    #[test]
+    fn an_untouched_install_writes_no_typography() {
+        let app = crate::App::new();
+        assert!(
+            app.typography_lines().is_empty(),
+            "a fresh window wrote {:?}",
+            app.typography_lines()
+        );
+    }
+
+    /// Changing one configuration writes that one and only that one.
+    #[test]
+    fn only_the_configuration_that_changed_is_written() {
+        let mut app = crate::App::new();
+        app.set_parameter("size", 16.0);
+        let written = app.typography_lines();
+        assert_eq!(written.len(), 1, "wrote {written:?}");
+        let (name, value) = written.iter().next().expect("one entry");
+        assert_eq!(name, CONFIGURES[app.resolved_config()].name());
+        assert_eq!(value, "0,16,0");
+    }
+
+    /// Wrapping is a choice, and a choice is written even when it is the only change.
+    #[test]
+    fn wrapping_on_is_a_choice_worth_writing() {
+        let mut app = crate::App::new();
+        app.set_parameter("wrap", 1.0);
+        let written = app.typography_lines();
+        let (_, value) = written.iter().next().expect("one entry");
+        assert_eq!(value, "0,13,1");
     }
 }

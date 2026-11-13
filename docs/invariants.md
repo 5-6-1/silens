@@ -274,6 +274,11 @@ Ctrl+Shift+Z 一起吞掉，导致重做永不生效。两处都已修，并被�
 `App::set_parameter` 反着写回标签。只接受该配置声明过的参数键。
 `mappings.conf` 仍然读（向后兼容），但它写的是配置表：**新规则写 settings，旧文件只为不打扰**。
 
+`typography.<配置>` 只记读者真的改过的配置：三个值都等于 `typography_parameters()` 的默认值
+时 `typography_lines()` 不写这一项。这条是修补出来的——以前每次保存都把七个配置整份写回，
+于是文件慢慢变成默认值的快照，而一个谁也没选过的 `wrap = 1` 会在下次启动被当成决定
+（断言 `an_untouched_install_writes_no_typography` / `only_the_configuration_that_changed_is_written`）。
+
 分节（`[window]` / `[session]` / `[configuration]`）只是给人看的排版：`parse` 跳过
 以 `[` 开头的行，所以旧的扁平文件与新的分节文件是同一份输入。
 
