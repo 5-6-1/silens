@@ -126,6 +126,51 @@ fn read_extensions() -> Vec<String> {
     found
 }
 
+/// The grammar whose own `first_line_match` claims this line, if any.
+///
+/// This is how a file with no extension (a script with `#!/usr/bin/env lua`) still gets colour:
+/// the grammar set is the only thing that can read a shebang the way its author meant it.
+pub(crate) fn first_line_hint(line: &str) -> Option<String> {
+    let line = line.trim();
+    if line.is_empty() {
+        return None;
+    }
+    if let Some(hint) = shebang_hint(line) {
+        return Some(hint.to_owned());
+    }
+    set().find_syntax_by_first_line(line).map(|syntax| syntax.name.clone())
+}
+
+/// The suffix whose grammar a `#!` line names, if it names one we know.
+///
+/// Read here rather than left to the grammar's `first_line_match`: not every syntax in the set
+/// carries one, and a script that starts with `#!/usr/bin/env lua` has said what it is.
+fn shebang_hint(line: &str) -> Option<&'static str> {
+    let rest = line.strip_prefix("#!")?;
+    let mut words = rest.split_whitespace();
+    let mut command = words.next().unwrap_or_default();
+    // `#!/usr/bin/env lua` names the interpreter in the second word.
+    if command.rsplit('/').next() == Some("env") {
+        command = words.next().unwrap_or_default();
+    }
+    let name = command.rsplit('/').next().unwrap_or_default();
+    // `python3` and `node18` are still python and node.
+    let base: String = name.chars().take_while(|letter| letter.is_ascii_alphabetic()).collect();
+    Some(match base.as_str() {
+        "python" => "py",
+        "ruby" => "rb",
+        "perl" => "pl",
+        "node" | "nodejs" => "js",
+        "lua" => "lua",
+        "sh" | "bash" | "zsh" | "dash" | "ksh" => "sh",
+        "php" => "php",
+        "pwsh" | "powershell" => "ps1",
+        "tclsh" | "wish" => "tcl",
+        "awk" | "gawk" => "awk",
+        _ => return None,
+    })
+}
+
 fn name_of(path: &std::path::Path) -> Option<String> {
     let text = std::fs::read_to_string(path).ok()?;
     SyntaxDefinition::load_from_str(&text, true, None).ok().map(|grammar| grammar.name)

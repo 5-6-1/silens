@@ -80,3 +80,13 @@ fn a_pack_extension_is_known_without_building_the_whole_set() {
     std::fs::remove_file(dir.join("covers-test.sublime-syntax")).ok();
     forget_extensions();
 }
+
+#[test]
+fn a_shebang_says_which_language_a_file_without_a_name_is() {
+    assert_eq!(first_line_hint("#!/usr/bin/env lua").as_deref(), Some("lua"));
+    assert_eq!(first_line_hint("#!/bin/bash -e").as_deref(), Some("sh"));
+    assert_eq!(first_line_hint("#!/usr/bin/python3").as_deref(), Some("py"));
+    // `env -S` leaves the interpreter to the grammar set's own `first_line_match`.
+    assert!(first_line_hint("#!/usr/bin/env -S node --experimental").is_some());
+    assert_eq!(first_line_hint("just text, no shebang"), None);
+}

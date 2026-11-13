@@ -150,7 +150,15 @@ impl App {
             .and_then(|suffix| self.settings.syntax.get(suffix))
             .or_else(|| self.settings.syntax.get(&name.to_ascii_lowercase()))
             .map_or("", String::as_str);
-        crate::configure::syntax_hint(chosen, suffix.as_deref(), Some(&name))
+        crate::configure::syntax_hint(chosen, suffix.as_deref(), Some(&name)).or_else(|| {
+            // Last resort: a file with no useful name asks its first line (`#!/usr/bin/env lua`,
+            // `# -*- mode: ruby -*-`). Only the grammar's own `first_line_match` can answer it.
+            let first = match doc.data() {
+                crate::Data::Text(text) => text.text.lines().next().unwrap_or_default().to_owned(),
+                _ => String::new(),
+            };
+            crate::syntax_packs::first_line_hint(&first)
+        })
     }
     /// Draw the body of the active tab.
     pub(crate) fn body(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {

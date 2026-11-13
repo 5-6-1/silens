@@ -428,6 +428,11 @@ session 行、`config_for.*` 都走它，读者不会看到"配置不存在"。
 | 这个后缀有人认得吗（决定要不要上色） | `syntax_packs::covers`，只解析包文件本身 | 几个 KB 的 YAML |
 | 这个后缀该用哪门语法 | `syntax_packs::set`，把包并进随程序的语法集 | 一次，启动后首次上色 |
 
+文件不一定有名字：`#!/usr/bin/env lua` 这样的一行就够说明它是谁。`--cmd syntaxes` 之外，
+`render::active_highlight_suffix` 在后缀与文件名都答不出来时会读第一行——先看 `#!` 里
+最后一段可执行名（`python3`/`node18` 都按词干认），再让语法集自己的 `first_line_match`
+试一次。所以没有扩展名的脚本也有颜色，不需要为它写 `syntax.<后缀>`。
+
 `configure::syntax_hint` 先问包、再问内置表：读者放进去的语法优先于我们的判断，这也是
 `syntax.<后缀>` 之上的最后一层。包解析失败只在 stderr 留一行，编辑器照常用——一个坏包
 不该让人打不开文件。`--cmd syntaxes` 列出每个包的名字、来源与路径，解析失败的名字是 `—`。

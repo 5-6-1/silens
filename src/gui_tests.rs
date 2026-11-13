@@ -174,3 +174,19 @@ fn clicking_a_menu_row_answers_with_that_rows_action() {
     let answer = run(&ctx, vec![Event::PointerMoved(paste), event(true), event(false)], &mut drawn);
     assert_eq!(answer, Some(crate::Action::Paste), "the row reports the action it names");
 }
+
+#[test]
+fn a_script_with_no_name_asks_its_first_line() {
+    let dir = std::env::temp_dir().join("just-open-shebang");
+    std::fs::create_dir_all(&dir).expect("a place for the fixture");
+    let path = dir.join("script");
+    std::fs::write(&path, "#!/usr/bin/env lua\nprint(1)\n").expect("the fixture");
+
+    let mut app = crate::App::new();
+    app.open(path);
+    assert_eq!(
+        app.active_highlight_suffix().as_deref(),
+        Some("lua"),
+        "the shebang names the grammar when the file name does not"
+    );
+}

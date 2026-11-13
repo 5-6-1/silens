@@ -372,6 +372,10 @@ Windows 的 `.lnk` 不是符号链接，文件系统只会把它当普通文件�
 三条规则：包解析失败只丢自己（`a_pack_that_does_not_parse_costs_only_itself`）；`covers`
 的答案与包文件同步（`a_pack_extension_is_known_without_building_the_whole_set`，所以它是
 可丢弃的缓存而非快照）；`syntax.<后缀>` 仍是最高优先级，因为它是读者的显式意图。
+
+**没有名字的文件问第一行。** 后缀与文件名都答不出时，`syntax_packs::first_line_hint` 读
+`#!` 里的解释器（`python3` 按词干认作 `python`），再落到语法集自己的 `first_line_match`。
+断言 `a_script_with_no_name_asks_its_first_line` 走完整条链路（真的打开一个无扩展名文件）。
 ## 23. 配置包 —— 真相源：`manifests/` 里的那份包
 
 导入一个 `.justopen-pack` = 把它的文件写进 `profiles/`、`syntaxes/`，并把包本身存进
