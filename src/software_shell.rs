@@ -188,6 +188,37 @@ impl Shell {
     }
 }
 
+/// Declare the window's update region empty.
+///
+/// Windows re-posts `WM_PAINT` for as long as any part of a window is still invalid, and winit
+/// hands each one to the application as a `RedrawRequested` event. A window whose picture has
+/// not changed therefore costs a full core doing nothing in particular: this call is what tells
+/// the system the pixels are fine as they are.
+fn validate_window(window: &Window) {
+    #[cfg(target_os = "windows")]
+    {
+        use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+
+        unsafe extern "system" {
+            fn ValidateRect(hwnd: *mut std::ffi::c_void, rect: *const std::ffi::c_void) -> i32;
+        }
+        let Ok(handle) = window.window_handle() else {
+            return;
+        };
+        if let RawWindowHandle::Win32(win32) = handle.as_raw() {
+            // SAFETY: the handle belongs to a live window owned by this process, and validating
+            // a region touches nothing the caller can observe.
+            unsafe {
+                ValidateRect(win32.hwnd.get() as *mut std::ffi::c_void, std::ptr::null());
+            }
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = window;
+    }
+}
+
 impl ApplicationHandler for Shell {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.window.is_some() {
@@ -235,8 +266,11 @@ impl ApplicationHandler for Shell {
         let Some(window) = self.window.clone() else { return };
         if let Some(state) = self.state.as_mut() {
             let response = state.on_window_event(&window, &event);
-            if response.repaint {
-                window.request_redraw();
+            // A paint that asks for a repaint must not ask for another paint directly: egui
+            // says "repaint" for the redraw event itself, and following that turns the loop
+            // into a spin that never reaches the next frame.
+            if response.repaint && !matches!(event, WindowEvent::RedrawRequested) {
+                self.repaint_at = Some(std::time::Instant::now());
             }
         }
         // Anything the reader does must land in a fresh frame: presenting the last one is fine
@@ -262,7 +296,11 @@ impl ApplicationHandler for Shell {
                     self.repaint_at = None;
                     self.paint(event_loop);
                 } else {
-                    self.blit();
+                    // Nothing new to show. Declaring the update region empty is what ends the
+                    // paint loop: Windows keeps posting WM_PAINT while a region stays dirty,
+                    // and winit turns every one of them into an event — tens of thousands a
+                    // second, for a window whose picture has not changed.
+                    validate_window(&window);
                 }
             }
             WindowEvent::Resized(size) => {

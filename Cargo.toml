@@ -65,7 +65,9 @@ arboard = { version = "3", default-features = false }
 hdrshot-egui-backend = "0.2"
 softbuffer = "0.4"
 winit = "0.30"
-egui-winit = { version = "0.37", default-features = false }
+# `clipboard` is what turns egui's copy/cut/paste into real clipboard traffic: without it the
+# CPU shell can select text but neither copy it out nor paste into it.
+egui-winit = { version = "0.37", default-features = false, features = ["clipboard"] }
 
 # The Zed text model is vendored under `vendor/zed` and used as a path dependency.
 # It is excluded from the workspace so our stricter lint gate (clippy, zero warnings)
