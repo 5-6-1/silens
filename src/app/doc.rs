@@ -23,22 +23,22 @@ pub(crate) struct Doc {
 
 impl Doc {
     pub(crate) fn new(text: String) -> Self {
-        Self {
-            body: Body::Rope(Box::new(Editor::from_text(text))),
-            encoding: "UTF-8",
-            caret: 0,
-            anchor: None,
-        }
+        Self::wrap(Editor::from_text(text), "UTF-8")
+    }
+
+    fn wrap(editor: Editor, encoding: &'static str) -> Self {
+        Self { body: Body::Rope(Box::new(editor)), encoding, caret: 0, anchor: None }
+    }
+
+    /// A document from a rope the loader already built and hashed.
+    pub(crate) fn from_rope(rope: text::Rope, encoding: &'static str) -> Self {
+        Self::wrap(Editor::from_rope(rope, encoding), encoding)
     }
 
     pub(crate) fn load(path: &Path) -> std::io::Result<Self> {
         let editor = Editor::open(path)?;
-        Ok(Self {
-            encoding: editor.encoding(),
-            body: Body::Rope(Box::new(editor)),
-            caret: 0,
-            anchor: None,
-        })
+        let encoding = editor.encoding();
+        Ok(Self::wrap(editor, encoding))
     }
 
     pub(crate) fn from_mapped(mapped: std::sync::Arc<Mapped>) -> Self {

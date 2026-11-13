@@ -102,18 +102,7 @@ impl BigLoad {
     ) -> Self {
         let total = std::fs::metadata(&path).map(|meta| meta.len()).unwrap_or(0);
         let job = super::job::Job::spawn("big load", total, move |progress| {
-            read_and_decode(&path, encoding, progress).map(|text| {
-                // Building the rope and hashing it belong here: on the UI thread a 150 MB file made
-                // the window stop for about half a second at the end of the load.
-                let hashing = std::time::Instant::now();
-                let saved = crate::Snapshot::of(&text, crlf);
-                let hash_ms = hashing.elapsed().as_secs_f64() * 1000.0;
-                let roping = std::time::Instant::now();
-                let doc = crate::app::doc::Doc::new(text);
-                let rope_ms = roping.elapsed().as_secs_f64() * 1000.0;
-                crate::timing(&format!("big load hash {hash_ms:.0} ms rope {rope_ms:.0} ms"));
-                (doc, saved)
-            })
+            read_into_rope(&path, encoding, progress, crlf)
         });
         Self { tab, target, megabytes: total as f64 / 1_048_576.0, job }
     }
@@ -140,22 +129,25 @@ impl BigLoad {
     }
 }
 
-/// Read the file in chunks (so progress moves) and decode it with the label the mapping reported.
-fn read_and_decode(
-    path: &std::path::Path, encoding: &'static str, progress: &super::job::Progress,
-) -> Result<String, String> {
+/// Read the file in chunks, decoding and appending each one: the text is never held twice.
+///
+/// The rope and the hash come out of the same pass, so there is no second walk over a gigabyte
+/// at the end — which is what used to freeze the worker for one and a half seconds.
+fn read_into_rope(
+    path: &std::path::Path, encoding: &'static str, progress: &super::job::Progress, crlf: bool,
+) -> Result<(crate::app::doc::Doc, crate::Snapshot), String> {
     use std::io::Read;
     let mut file = std::fs::File::open(path).map_err(|error| error.to_string())?;
     let reading = std::time::Instant::now();
-    let mut bytes = Vec::new();
     let mut buffer = vec![0u8; CHUNK];
+    let mut stream = super::load_stream::Stream::new(encoding);
     let mut read_so_far = 0u64;
     loop {
         let read = file.read(&mut buffer).map_err(|error| error.to_string())?;
         if read == 0 {
             break;
         }
-        bytes.extend_from_slice(&buffer[..read]);
+        stream.feed(&buffer[..read]);
         read_so_far += read as u64;
         progress.report(read_so_far);
         // `JUST_OPEN_LOAD_DELAY_MS` slows the read so the progress bar can be photographed on a
@@ -167,16 +159,12 @@ fn read_and_decode(
             std::thread::sleep(std::time::Duration::from_millis(ms));
         }
     }
-    // The mapping already answered which encoding this file is; decoding it again with the same
-    // label keeps the editable text identical to what the reader was looking at.
     let read_ms = reading.elapsed().as_secs_f64() * 1000.0;
-    let decoding = std::time::Instant::now();
-    let text = crate::encoding::decode_owned(bytes, encoding);
-    crate::timing(&format!(
-        "big load read {read_ms:.0} ms decode {:.0} ms",
-        decoding.elapsed().as_secs_f64() * 1000.0
-    ));
-    Ok(text)
+    let (rope, hash, len) = stream.finish();
+    crate::timing(&format!("big load read {read_ms:.0} ms"));
+    // The mapping already answered which encoding this file is, so the model keeps that label.
+    let doc = crate::app::doc::Doc::from_rope(rope, encoding);
+    Ok((doc, crate::Snapshot { hash, len, crlf }))
 }
 impl crate::App {
     /// The load running for the active tab: fraction and size, for the status line.

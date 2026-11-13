@@ -9,7 +9,7 @@
 
 use std::path::Path;
 
-use text::{Buffer, BufferId, BufferSnapshot, Point, ReplicaId};
+use text::{Buffer, BufferId, BufferSnapshot, ReplicaId};
 
 /// One editable document.
 pub(crate) struct Editor {
@@ -35,8 +35,28 @@ impl Editor {
     pub(crate) fn from_text(text: String) -> Self {
         let text = crate::encoding::normalise_endings(text);
         let buffer = Buffer::new(ReplicaId::LOCAL, BufferId::new(1).expect("buffer id"), text);
+        Self::from_buffer(buffer, "UTF-8")
+    }
+
+    /// A model from a rope that is already built.
+    ///
+    /// The big-file path appends chunk by chunk as it reads, so the text never exists as one
+    /// `String` — which on a gigabyte file meant three copies at once and 1552 ms spent copying
+    /// into the rope. The rope it hands over is already normalised (LF only), which is what
+    /// `from_text` would have produced anyway; only the file's stated ending differs.
+    pub(crate) fn from_rope(rope: text::Rope, encoding: &'static str) -> Self {
+        let buffer = Buffer::new_normalized(
+            ReplicaId::LOCAL,
+            BufferId::new(1).expect("buffer id"),
+            text::LineEnding::Unix,
+            rope,
+        );
+        Self::from_buffer(buffer, encoding)
+    }
+
+    fn from_buffer(buffer: Buffer, encoding: &'static str) -> Self {
         Self {
-            encoding: "UTF-8",
+            encoding,
             buffer,
             caret: 0,
             anchor: None,
@@ -62,51 +82,9 @@ impl Editor {
         self.buffer.snapshot().clone()
     }
 
-    pub(crate) fn text(&self) -> String {
-        self.buffer.snapshot().text()
-    }
-
-    pub(crate) fn text_in(&self, from: usize, to: usize) -> String {
-        let snapshot = self.buffer.snapshot();
-        let to = to.min(snapshot.len());
-        snapshot.text_for_range(from.min(to)..to).collect()
-    }
-
-    /// A 64-bit hash walked chunk by chunk, with no copy.
     /// Bytes in the document.
     pub(crate) fn encoding(&self) -> &'static str {
         self.encoding
-    }
-
-    pub(crate) fn len(&self) -> usize {
-        self.buffer.snapshot().len()
-    }
-
-    pub(crate) fn line_count(&self) -> usize {
-        // `row_count` is the number of rows, not the index of the last one.
-        (self.buffer.snapshot().row_count() as usize).max(1)
-    }
-
-    /// Characters shown for a row, capped so a 1 MB line is never copied whole.
-    pub(crate) fn line_prefix(&self, row: usize, max_chars: usize) -> String {
-        self.row_range(row)
-            .map(|(start, end)| {
-                self.buffer.snapshot().chars_for_range(start..end).take(max_chars).collect()
-            })
-            .unwrap_or_default()
-    }
-
-    /// The whole text of a row, without the newline.
-    pub(crate) fn line_text(&self, row: usize) -> String {
-        self.row_range(row)
-            .map(|(start, end)| self.buffer.snapshot().chars_for_range(start..end).collect())
-            .unwrap_or_default()
-    }
-
-    /// Row and column of a byte offset.
-    pub(crate) fn line_col(&self, offset: usize) -> (usize, usize) {
-        let point = self.buffer.snapshot().offset_to_point(offset.min(self.len()));
-        (point.row as usize, point.column as usize)
     }
 
     pub(crate) fn caret(&self) -> usize {
@@ -319,16 +297,6 @@ impl Editor {
     }
 
     /// The byte range of a row, without its newline.
-    fn row_range(&self, row: usize) -> Option<(usize, usize)> {
-        let snapshot = self.buffer.snapshot();
-        if row as u32 > snapshot.row_count() {
-            return None;
-        }
-        let start = snapshot.point_to_offset(Point::new(row as u32, 0));
-        let end = snapshot.point_to_offset(Point::new(row as u32, snapshot.line_len(row as u32)));
-        Some((start, end))
-    }
-
     /// The byte range an edit would replace.
     fn range(&self) -> (usize, usize) {
         self.selection().unwrap_or((self.caret, self.caret))

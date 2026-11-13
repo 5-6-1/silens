@@ -106,6 +106,21 @@ pub fn decode_with(bytes: &[u8], encoding: &str) -> String {
 /// The same answer, taking ownership: a UTF-8 body *moves* into the `String` instead of being
 /// copied, which on a 500 MB file is most of what decoding cost (459 ms measured).
 pub fn decode_owned(bytes: Vec<u8>, encoding: &str) -> String {
+    // The label was decided by `decode`, which took the mark off before reading the body; a
+    // whole-file read starts at the mark again, so it has to take it off here too — otherwise a
+    // big file that the window shows without a mark would be editable with one in front of it,
+    // and saving would write it back.
+    if encoding == "UTF-8 BOM" {
+        // `drain` shifts the rest down in place: one pass over the bytes, no second copy.
+        let bytes = if bytes.starts_with(&[0xEF, 0xBB, 0xBF]) {
+            let mut bytes = bytes;
+            bytes.drain(..3);
+            bytes
+        } else {
+            bytes
+        };
+        return decode_owned(bytes, "UTF-8");
+    }
     if encoding != "UTF-8" {
         return decode_with(&bytes, encoding);
     }
@@ -120,6 +135,17 @@ pub fn decode_owned(bytes: Vec<u8>, encoding: &str) -> String {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_whole_file_read_takes_the_mark_off_too() {
+        // The label says the mark was there; a whole-file read starts at the mark again, and the
+        // model must not end up with it as a character.
+        let mut bytes = vec![0xEF, 0xBB, 0xBF];
+        bytes.extend_from_slice("中文".as_bytes());
+        assert_eq!(decode_owned(bytes.clone(), "UTF-8 BOM"), "中文");
+        // A window that starts later in the same file has no mark to take off: decode_with must
+        // keep whatever bytes it is given.
+        assert!(decode_with("中文".as_bytes(), "UTF-8 BOM").starts_with('中'));
+    }
     #[test]
     fn plain_utf8_is_recognised_without_a_bom() {
         let decoded = decode("中文 and ASCII".as_bytes());
