@@ -17,6 +17,7 @@ mod mcp_tools;
 mod pack;
 mod settings;
 mod settings_keys;
+mod setup;
 mod snapshot;
 mod syntax_packs;
 pub(crate) use snapshot::Snapshot;
@@ -230,6 +231,10 @@ fn main() -> eframe::Result {
     if std::env::args().any(|argument| argument == "--mcp") {
         mcp::serve();
         return Ok(());
+    }
+    // `--setup`: the same exe, one window, choosing which packs beside it to mount.
+    if std::env::args().any(|argument| argument == "--setup") {
+        return setup::run();
     }
     // Stage 0: numbers before features. Without a window, no GL context is needed.
     if app::bench::run_if_requested() {
