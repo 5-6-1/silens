@@ -169,6 +169,17 @@ impl WrapMap {
         self.starts.get(row).copied().unwrap_or_else(|| self.total())
     }
 
+    /// The first visual line of a row, as far as the index knows it.
+    ///
+    /// Rows past the measured part are assumed to hold one visual line each — the same
+    /// assumption `total` makes. Used to keep the top row pinned while a fresh index fills in:
+    /// the estimate only grows, and each frame it grows the view moves by exactly the lines the
+    /// new measurements revealed above it.
+    pub(crate) fn first_visual_estimate(&self, row: usize) -> usize {
+        let measured = self.measured();
+        if row < measured { self.starts[row] } else { self.total() + (row - measured) }
+    }
+
     /// The visual line that holds `column` of `row`.
     pub(crate) fn visual_of(&self, row: usize, column: usize, line: &str) -> usize {
         let first = self.first_visual(row);

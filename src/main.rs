@@ -101,6 +101,9 @@ pub(crate) struct App {
     pub(crate) timed_first_frame: bool,
     /// Frame clock, running only when `JUST_OPEN_FRAMES` names a file.
     pub(crate) frames: crate::app::perf::Frames,
+    /// How long the last frame really took, in milliseconds: a resize the view cannot keep up
+    /// with shows the busy arc, one that stays smooth shows nothing.
+    pub(crate) frame_ms: f32,
     /// The one message channel: what the status bar shows and what `--cmd` answers.
     pub(crate) notice: Option<crate::app::notice::Notice>,
     /// The same messages kept, so one that scrolled away can be read again.
@@ -190,6 +193,7 @@ impl App {
             theme_pending: false,
             timed_first_frame: false,
             frames: crate::app::perf::Frames::new(),
+            frame_ms: 0.0,
             show_shortcuts: false,
             show_about: false,
             cache: configure::Cache::default(),

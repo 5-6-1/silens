@@ -157,6 +157,7 @@ impl crate::App {
             wrap_enabled: wrap_on,
             wrap_cache: &mut state.view.wrap_cache,
             wrap_width: &mut state.view.wrap_width,
+            wrap_pin: Some(&mut state.view.wrap_pin),
             // A worker fills the index for a mapping; the frame then never blocks on it.
             wrap_measured_elsewhere: state.view.wrap_tail.is_some(),
             folds: Some(&mut state.view.folds),
@@ -164,6 +165,7 @@ impl crate::App {
             followed: &mut state.view.followed_caret,
         };
         let outcome = view(ui, doc_state, index, settings);
+        state.view.wrap_phase = outcome.wrap;
         // An action picked from the right-click menu, applied after the model is free again.
         let menu = outcome.menu;
         if let Some(row) = outcome.fold_toggle {

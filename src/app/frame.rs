@@ -5,10 +5,13 @@ use crate::*;
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.frames.begin();
+        let started = std::time::Instant::now();
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             self.frame_body(ui);
         }));
         self.frames.end();
+        // The last frame's real cost: a resize that cannot keep up is what the spinner is for.
+        self.frame_ms = started.elapsed().as_secs_f32() * 1000.0;
         if result.is_err() {
             self.notice_error("内部错误：这一帧被跳过（详情见 %TEMP%\\just-open-panic.log）");
         }
@@ -233,6 +236,11 @@ impl App {
         self.conflict_banner(ui, body);
         self.outline_panel(ui, body);
         self.notice_panel(ui, body);
+        self.busy_overlay(ui, body);
+        if self.busy().is_some() {
+            // The arc has to turn, and a progress bar has to creep, without the pointer moving.
+            ctx.request_repaint_after(std::time::Duration::from_millis(33));
+        }
         self.start_a_pending_load(&ctx);
         self.status_strip(&ctx, status);
 

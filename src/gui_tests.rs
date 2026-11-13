@@ -36,6 +36,15 @@ fn frame(ctx: &egui::Context, app: &mut crate::App, events: Vec<Event>) {
     let _ = ctx.run_ui(input, |ui| app.viewer_body(ui, true));
 }
 
+/// Run one frame in a panel of a given width, so a resize can be acted out without a window.
+fn sized_frame(ctx: &egui::Context, app: &mut crate::App, width: f32) {
+    let input = egui::RawInput {
+        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(width, 600.0))),
+        ..Default::default()
+    };
+    let _ = ctx.run_ui(input, |ui| app.viewer_body(ui, true));
+}
+
 /// Lay the page out once, then click `at`: two frames, because a widget is clicked against the
 /// rect the previous frame gave it.
 fn click_mode(app: &mut crate::App, at: Pos2, button: PointerButton) {
@@ -189,4 +198,60 @@ fn a_script_with_no_name_asks_its_first_line() {
         Some("lua"),
         "the shebang names the grammar when the file name does not"
     );
+}
+
+/// The row at the top of the view, read back from the index the view is using.
+fn top_row(app: &crate::App) -> usize {
+    let view = &app.state[0].view;
+    let map = view.wrap_cache.as_ref().expect("an index");
+    let first = (view.edit_offset / ROW).round() as usize;
+    map.resolve(first.min(map.total().saturating_sub(1))).0
+}
+
+#[test]
+fn a_width_change_keeps_the_row_at_the_top() {
+    let text: String = (0..400)
+        .map(|row| format!("row {row} with enough words to wrap once the window is narrow\n"))
+        .collect();
+    let mut app = app_with(&text);
+    app.set_parameter("wrap", 1.0);
+    app.state[0].view.edit_offset = ROW * 120.0;
+    let ctx = egui::Context::default();
+
+    // Wide: the index covers the whole file before the position is read.
+    for _ in 0..8 {
+        sized_frame(&ctx, &mut app, 900.0);
+    }
+    let before = top_row(&app);
+    assert!(before > 0, "the view starts scrolled into the file");
+
+    // Narrower: the rows above the view wrap into more lines, so every pixel offset below them
+    // changes. The row at the top must not.
+    for _ in 0..8 {
+        sized_frame(&ctx, &mut app, 520.0);
+    }
+    assert_eq!(top_row(&app), before, "the same row stayed at the top");
+}
+
+#[test]
+fn a_fresh_index_reports_how_far_it_has_come() {
+    let text: String = (0..400).map(|row| format!("row {row}\n")).collect();
+    let mut app = app_with(&text);
+    app.set_parameter("wrap", 1.0);
+    let ctx = egui::Context::default();
+    sized_frame(&ctx, &mut app, 900.0);
+
+    // Half of a fresh index, as the frame after a rebuild sees it.
+    app.state[0].view.wrap_phase =
+        crate::app::wrap_hold::Phase::Building { measured: 100, rows: 400 };
+    match app.busy() {
+        Some(crate::app::busy::Busy::Laying { fraction, text }) => {
+            assert_eq!(fraction, Some(0.25), "a quarter measured");
+            assert!(text.contains("100"), "the count is spoken: {text}");
+        }
+        _ => panic!("a measured index is something to wait for"),
+    }
+    // A complete index is not.
+    app.state[0].view.wrap_phase = crate::app::wrap_hold::Phase::Idle;
+    assert!(app.busy().is_none(), "nothing left to wait for");
 }

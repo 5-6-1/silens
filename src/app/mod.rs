@@ -4,6 +4,7 @@
 pub(crate) mod actions;
 pub(crate) mod bench;
 pub(crate) mod big_load;
+pub(crate) mod busy;
 pub(crate) mod context_menu;
 pub(crate) mod control_cmds;
 pub(crate) mod control_read;

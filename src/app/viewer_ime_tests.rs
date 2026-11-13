@@ -39,6 +39,7 @@ fn frame(doc: &mut Doc, rows: &mut RowCache, events: Vec<Event>, editable: bool)
             wrap_enabled: false,
             wrap_cache: &mut wrap_cache,
             wrap_width: &mut wrap_width,
+            wrap_pin: None,
             folds: None,
             syntax: None,
             wrap_measured_elsewhere: false,

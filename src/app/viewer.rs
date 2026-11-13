@@ -43,9 +43,13 @@ pub(crate) fn view(
 
     // Soft wrap needs the width available for text, which is only known here.
     let usable = (clip.width() - gutter_width - 6.0).max(40.0);
+    // Which document row is at the top right now: a width change re-lays out the pixels under it,
+    // so the row — not the pixel offset — is what the rebuild puts back at the top.
+    let top_row = super::wrap_hold::top_row(settings, doc, viewport_h);
+    let mut hold = super::wrap_hold::Hold::default();
     if settings.wrap_enabled {
         // Measured a few rows a frame, and left alone while the window edge is still moving.
-        super::wrap_hold::step(ui, doc, settings, usable, metrics);
+        hold = super::wrap_hold::step(ui, doc, settings, usable, metrics, top_row);
     }
     // With wrap on, the scroll range is measured in visual lines, not rows.
     let lines = settings.mapping().total(doc.line_count()).max(1);
@@ -59,6 +63,10 @@ pub(crate) fn view(
     let max_offset = (content_height + slack as f64 - viewport_h as f64).max(0.0) as f32;
 
     let mut offset = settings.offset.clamp(0.0, max_offset);
+    if let Some(wanted) = hold.offset {
+        // A fresh index for a new width: the row that was at the top goes back to the top.
+        offset = wanted.clamp(0.0, max_offset);
+    }
 
     // The wheel moves the view; the keys move the caret and let the view follow.
     //
@@ -83,6 +91,10 @@ pub(crate) fn view(
     };
     if wheel != 0.0 {
         offset = (offset - wheel).clamp(0.0, max_offset);
+        // The reader is driving now: holding the old top row would fight the wheel.
+        if let Some(slot) = settings.wrap_pin.as_mut() {
+            **slot = None;
+        }
         ui.ctx().request_repaint();
     }
 
@@ -318,7 +330,7 @@ pub(crate) fn view(
         offset = wanted.clamp(0.0, max_offset);
     }
 
-    ViewOutcome { changed, offset, x_offset, fold_toggle, menu }
+    ViewOutcome { changed, offset, x_offset, fold_toggle, menu, wrap: hold.phase }
 }
 
 #[cfg(test)]

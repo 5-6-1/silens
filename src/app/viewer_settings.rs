@@ -36,6 +36,8 @@ pub(crate) struct ViewSettings<'a> {
     pub(crate) wrap_cache: &'a mut Option<super::wrap_map::WrapMap>,
     /// The width the map was last offered. A map is only built once the width holds still.
     pub(crate) wrap_width: &'a mut f32,
+    /// The document row that must stay at the top while a fresh index is measured.
+    pub(crate) wrap_pin: Option<&'a mut Option<usize>>,
     /// A background thread is filling the wrap index: the frame must not step it too.
     pub(crate) wrap_measured_elsewhere: bool,
     /// The blocks this tab has folded away; a view built for a test has none.
@@ -69,4 +71,6 @@ pub(crate) struct ViewOutcome {
     pub(crate) fold_toggle: Option<usize>,
     /// An action picked from the right-click menu; the caller applies it like a menu bar item.
     pub(crate) menu: Option<crate::Action>,
+    /// What the wrap index is doing, for the spinner in the middle of the view.
+    pub(crate) wrap: super::wrap_hold::Phase,
 }

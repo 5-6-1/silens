@@ -406,3 +406,15 @@ Windows 的 `.lnk` 不是符号链接，文件系统只会把它当普通文件�
 | 新打勾 | 追加到末尾（因此覆盖先挂的） |
 | 没打勾 | 从列表里消失，文件保留 |
 | `mount` 里点名但文件已不存在 | 静默丢弃，不报错 |
+
+## 25. 等一会儿 —— 真相源：`wrap_hold::Phase` 与 `App::active_load`
+
+画面中央那张卡片只说一件事：现在在等什么。它有严格的两个来源，不自己判断：
+
+- 整篇读取：`App::active_load()`，进度是已读字节 / 总字节；
+- 折行索引：`TabView::wrap_phase`，由 `wrap_hold::step` 每帧返回 ——
+  `Moving`（拖边中，旧索引还在用）、`Building { measured, rows }`（新索引正在量）、`Idle`；
+- 拖边只在上一帧超过 16 ms 时才出卡片（`App::frame_ms`），流畅的窗口什么都看不见。
+
+两条断言钉住语义：`a_fresh_index_reports_how_far_it_has_come`（Building 的分数与文字）
+与 `a_width_change_keeps_the_row_at_the_top`（缩放前后顶部是同一行）。
