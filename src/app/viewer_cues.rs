@@ -3,7 +3,7 @@
 //!
 //! They take the same canvas the rows are drawn with, so they cannot drift from the text.
 
-use egui::{Painter, Rect, Stroke, StrokeKind, pos2, vec2};
+use egui::{Color32, Painter, Rect, Stroke, pos2, vec2};
 
 use super::doc::Doc;
 use super::text_util::bracket_pair;
@@ -45,7 +45,11 @@ pub(crate) fn indent_guides(
     }
 }
 
-/// Outline the bracket pair around the caret, when both ends are on visible rows.
+/// Tint the bracket pair around the caret, when both ends are on visible rows.
+///
+/// A tint, not an outline: an outlined cell reads as a stray empty text box sitting in the
+/// line (that is exactly how a reader described it), while a soft fill reads as "these two
+/// belong together", which is what other editors do.
 pub(crate) fn bracket_box(
     painter: &Painter, doc: &Doc, canvas: &Canvas, first: usize, last: usize,
 ) {
@@ -63,11 +67,12 @@ pub(crate) fn bracket_box(
         }
         let x = canvas.gutter + column as f32 * advance;
         let y = canvas.row_y(caret_line);
-        painter.rect_stroke(
+        let accent = theme::accent();
+        let tint = Color32::from_rgba_unmultiplied(accent.r(), accent.g(), accent.b(), 44);
+        painter.rect_filled(
             Rect::from_min_size(pos2(x - 1.0, y), vec2(advance + 2.0, canvas.row_h)),
             2.0,
-            Stroke::new(1.0, theme::accent()),
-            StrokeKind::Inside,
+            tint,
         );
     }
 }
