@@ -669,6 +669,34 @@ wgpu 的构建能开（WARP，慢但能用）。所以顺序是 wgpu 先，glow 
 实测（驱动仍处 Code 43）：`renderer = auto` 一次启动就直接开窗（只有一个进程），适配器日志是
 `[gpu] Cpu Microsoft Basic Render Driver Dx12`，状态栏提示正在软件渲染。
 
+## 没有驱动时自己画：CPU 外壳
+
+WARP 能让窗口出现，但那是一只按像素计费的钟。同一份 500 MB 文件、同一个 2200×1440 的窗口，
+在 WARP 上是一帧 477 ms（2.1 fps），读者感受到的是"点一下等两秒"。所以还有第三条路：
+`src/software_shell.rs` 用 winit 开窗、用 `hdrshot-egui-backend`（`egui_software_backend`
+移植到 egui 0.37 的版本）在 CPU 上光栅化、用 softbuffer 提交。同一个窗口、同一份内容，
+一帧 5.4 ms（75 个 primitive），约快 88 倍。
+
+| 情形 | 打开哪个窗口 |
+|---|---|
+| `renderer = auto` 且上次启动拿到硬件适配器 | wgpu（D3D12），3–4 ms 一帧 |
+| `renderer = auto` 且上次启动只剩软件适配器 | CPU 外壳，一次启动直达（`adapter = software` 记在设置里） |
+| `renderer = software` 或 `--software` | CPU 外壳，无论有没有硬件 |
+| `renderer = wgpu` / `glow` | 点名的那个，不再改主意 |
+
+这条策略的关键是"记住上次的结论"：`auto` 第一次遇到 WARP 时，GPU 窗口只活到 egui 报出适配器
+是软件的那一刻，然后写 `adapter = software`、另起进程换成 CPU 外壳（多一次启动，只有这一次）；
+之后每次开机都是 CPU 外壳直达。驱动恢复后 GPU 启动会把这一行抹掉，回到快路径。
+
+CPU 外壳自己要接的东西：窗口创建、视口命令（关闭/拖动/最小化/最大化/改尺寸）、输入、
+软缓冲提交、剪贴板（`egui-winit` 的 `clipboard` feature）。`IME` 走 `egui_winit::State` 的
+事件通道，`WindowEvent::Ime` 已经转发。
+
+**空闲不能空转。** egui 对 `RedrawRequested` 自身也回答"要重绘"，外壳如果照着再叫一次
+`request_redraw`，就变成每秒四万多个事件的死循环：没有一个新帧，却吃掉一整核 CPU。现在重绘
+一律经过 `repaint_at` 定时器；窗口内容没变时，外壳调用 `ValidateRect` 把更新区域标成空的，
+而不是再提交一遍同样的像素。实测空闲 CPU 从 0.92 核降到 0.05 核。
+
 "随程序提供的重配置"需要一个让人挑的地方。`just-open.exe --setup` 打开的就是那个窗口：
 列出 exe 旁边 `packs/` 里的配置包（以及读者自己写的那几个），打勾即写进设置文件的
 `mount` 列表，别的一个字都不动。

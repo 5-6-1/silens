@@ -35,6 +35,16 @@
   只有 `glow`（OpenGL）时，显卡驱动一旦进 Code 43，程序连窗口都开不出来 —— Windows 没有
   OpenGL 2.0 的软件实现。`wgpu` 走 D3D12，Windows 总有 WARP 软件适配器兜底。代价是 exe
   13.64 → 17.57 MB（wgpu 一整棵依赖树）。
+- `hdrshot-egui-backend` 0.2（`egui_software_backend` 移植到 egui 0.37 的版本）：CPU 上画一帧。
+  显卡驱动不在时 WARP 也要 477 ms 一帧，而它 5.4 ms —— 没有它，"没有驱动"就等于"一秒一帧"。
+  选这个 crate 而不是自己写光栅器，是因为它已经处理了字形图集、裁剪与图层合成。
+- `softbuffer` 0.4：把 CPU 画好的像素交给窗口。没有它就得自己写 GDI/D3D 的提交路径。
+- `winit` 0.30：CPU 外壳自己的窗口与事件循环（`eframe` 不暴露它内部的那个）。
+- `egui-winit` 0.37（`clipboard` feature）：把 egui 的复制/剪切/粘贴接到真剪贴板，并把窗口事件
+  翻译成 egui 事件。关掉默认特性是为了不带 accesskit 与 x11，只用 `clipboard`。
+
+这四个 crate 只服务于"CPU 外壳"这一条路径（`src/software_shell.rs`），exe 17.57 → 17.84 MB。
+它们同时也是"没有驱动也能打开"的唯一办法：`renderer = auto` 在只剩软件适配器时自动走外壳。
 
 体积在开发阶段不设硬上限：产品目标仍是"轻"，但一个上限数字会在每次加依赖时变成必须讨论的
 决定，挡住该做的事。遇到真正显著的体积增长（比如多出几 MB）时再单独决策，不要一边加功能一边
