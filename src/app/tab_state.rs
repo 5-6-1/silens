@@ -34,6 +34,9 @@ pub(crate) struct TabFile {
     /// The configuration the reader picked, before the size rule had a say.
     pub(crate) view_config: Option<usize>,
     pub(crate) edit_config: Option<usize>,
+    /// The reader picked 只读 on purpose, rather than the size rule doing it for them. Only this
+    /// stops a big file from being read when it comes to the front again.
+    pub(crate) read_only_by_choice: bool,
     /// Parameters this tab gets from `rule.<suffix>.*`; they belong to the file kind, not to the
     /// configuration, so they live here and never in the shared table.
     pub(crate) values: Option<configure::ParameterValues>,

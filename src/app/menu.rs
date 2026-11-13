@@ -308,7 +308,7 @@ impl App {
             // `picked` is the per-suffix memory; `choice` is what applies here (size may override).
             let picked = choice;
             if let Some(index) = choice {
-                self.switch_config(index);
+                self.chose_config(index);
             }
             // Remember the choice for this suffix, so the next file of the same
             // kind opens the same way.

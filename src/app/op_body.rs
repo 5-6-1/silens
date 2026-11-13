@@ -83,7 +83,7 @@ impl App {
         let Some(index) = configure::by_name(name) else {
             return Reply::error(format!("没有这个配置：{name}"));
         };
-        let index = self.switch_config(index);
+        let index = self.chose_config(index);
         // Same memory the picker keeps: a choice made here is a choice made by the reader.
         if let Some(suffix) = self.active_suffix() {
             self.settings.config_for.insert(suffix, CONFIGURES[index].name().to_owned());

@@ -30,14 +30,33 @@ const CHUNK: usize = 4 * 1024 * 1024;
 pub(crate) const SETTLE: std::time::Duration = std::time::Duration::from_millis(350);
 
 impl crate::App {
-    /// Start at most one pending read, the oldest ask first.
+    /// Start at most one pending read, and let the tab in front take the disk from any other.
     ///
     /// One at a time on purpose: opening three big files should fill them in turn, not make three
     /// workers fight for the disk while the reader is trying to scroll one of them.
     pub(crate) fn start_a_pending_load(&mut self, ctx: &egui::Context) {
+        // Nothing but the tab in front gets to hold the disk. A read of a file nobody is looking at
+        // must not keep the reader waiting for the one they are: drop it, and let that tab ask
+        // again the next time it is looked at (every switch asks).
+        let front_asks =
+            self.state.get(self.active).is_some_and(|state| state.view.pending_load.is_some());
+        if self.abandons_the_background_load(front_asks) {
+            self.loads.clear();
+            ctx.request_repaint();
+        }
         if !self.loads.is_empty() {
             return;
         }
+        self.start_the_oldest_ask(ctx);
+    }
+
+    /// Whether a read that is running has to give way to the tab in front.
+    fn abandons_the_background_load(&self, front_asks: bool) -> bool {
+        front_asks && self.loads.iter().any(|load| load.tab != self.active)
+    }
+
+    /// Start at most one pending read, the tab in front first and the rest oldest ask first.
+    fn start_the_oldest_ask(&mut self, ctx: &egui::Context) {
         // A key, not any event: the window being focused is an event too, and treating that as
         // "the reader is editing" made every huge file load itself the moment it opened.
         let typed = ctx.input(|input| {
@@ -70,6 +89,13 @@ impl crate::App {
 }
 
 impl BigLoad {
+    /// A load that has already finished, for tests that only care about which tab it names.
+    #[cfg(test)]
+    pub(crate) fn idle_for_test(tab: usize) -> Self {
+        let job = super::job::Job::ready("big load", Err(String::from("not read")));
+        Self { tab, target: 0, megabytes: 0.0, job }
+    }
+
     /// Start reading `path` for `tab`; the worker decodes with `encoding`.
     pub(crate) fn start(
         tab: usize, path: std::path::PathBuf, target: usize, encoding: &'static str, crlf: bool,
@@ -197,11 +223,13 @@ impl crate::App {
             return;
         };
         // A model means the file is already in memory; a pending ask or a running load means
-        // there is nothing to add. A tab the reader put on 只读 keeps their choice.
-        if state.edit.editor.is_some()
-            || state.view.pending_load.is_some()
-            || state.file.edit_config == Some(crate::configure::READ_ONLY_CONFIG)
-        {
+        // there is nothing to add. A tab the reader put on 只读 on purpose keeps their choice —
+        // but a tab that only looks read-only because of its size asks again every time it is
+        // looked at, so an abandoned read comes back when its tab does.
+        // A read-only tab still has a document: it paints from the mapping. That stand-in must
+        // not be mistaken for "already in memory" — only a rope means the whole text is here.
+        let in_memory = state.edit.editor.as_ref().is_some_and(|doc| doc.mapped_arc().is_none());
+        if in_memory || state.view.pending_load.is_some() || state.file.read_only_by_choice {
             return;
         }
         state.view.pending_load = Some(std::time::Instant::now());
@@ -290,44 +318,5 @@ impl crate::App {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::time::{Duration, Instant};
-
-    /// Two big files opened one after the other: the second must not cancel the first's ask.
-    #[test]
-    fn one_tabs_ask_does_not_cancel_anothers() {
-        let mut app = crate::App::new();
-        for _ in 0..2 {
-            app.tabs.push(crate::Document::untitled());
-            app.state.push(Default::default());
-        }
-        let long_ago = Instant::now().checked_sub(Duration::from_secs(1)).expect("a past instant");
-        app.state[0].view.pending_load = Some(long_ago);
-        app.state[1].view.pending_load = Some(long_ago);
-        app.active = 0;
-        app.start_a_pending_load(&egui::Context::default());
-        assert!(app.state[0].view.pending_load.is_none(), "the oldest ask was taken up");
-        assert!(
-            app.state[1].view.pending_load.is_some(),
-            "the second tab kept its own ask for the next frame"
-        );
-    }
-
-    /// The tab on screen is read before tabs that are only waiting their turn.
-    #[test]
-    fn the_tab_in_front_is_read_before_older_ones() {
-        let mut app = crate::App::new();
-        for _ in 0..2 {
-            app.tabs.push(crate::Document::untitled());
-            app.state.push(Default::default());
-        }
-        let long_ago = Instant::now().checked_sub(Duration::from_secs(5)).expect("a past instant");
-        app.state[0].view.pending_load = Some(long_ago);
-        app.state[1].view.pending_load =
-            Some(Instant::now().checked_sub(Duration::from_secs(1)).unwrap());
-        app.active = 1;
-        app.start_a_pending_load(&egui::Context::default());
-        assert!(app.state[1].view.pending_load.is_none(), "the visible tab went first");
-        assert!(app.state[0].view.pending_load.is_some(), "the older tab waits its turn");
-    }
-}
+#[path = "big_load_tests.rs"]
+mod big_load_tests;

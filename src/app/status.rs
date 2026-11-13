@@ -48,6 +48,19 @@ impl App {
         self.recompute_dirty(index);
     }
     /// Switch the active tab to `index`: the one implementation behind picker, banner and CLI.
+    /// Switch the tab in front to `index` because the reader asked for it.
+    ///
+    /// A pick of 只读 is remembered as a choice; without that, every big file the size rule put on
+    /// 只读 would look like a deliberate one and would never be read again when it comes forward.
+    pub(crate) fn chose_config(&mut self, index: usize) -> usize {
+        let index = self.switch_config(index);
+        let chosen = CONFIGURES[index].read_only();
+        if let Some(state) = self.state.get_mut(self.active) {
+            state.file.read_only_by_choice = chosen;
+        }
+        index
+    }
+
     pub(crate) fn switch_config(&mut self, index: usize) -> usize {
         let index = self.reload_for_config(index);
         // The side is a property of the configuration chosen, so the switch sets it: a render
