@@ -4,6 +4,7 @@ use crate::*;
 
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        super::viewport_watch::note(self, ui.ctx());
         self.frames.begin();
         let started = std::time::Instant::now();
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -33,11 +34,12 @@ impl App {
     pub(crate) fn frame_body(&mut self, ui: &mut egui::Ui) {
         theme::begin_frame();
         self.drain_control();
-        // eframe only paints when something asks it to, and an idle window asks nothing — so a
-        // command that arrives while the window is quiet would wait for the next mouse move.
+        // eframe only paints when something asks it to. The control server wakes the window
+        // itself when a command arrives, so an idle window no longer asks for frames at all —
+        // which is what kept every core busy when the software renderer was in use.
         if let Some(server) = self.control.as_ref() {
             server.readvertise();
-            ui.ctx().request_repaint_after(std::time::Duration::from_millis(120));
+            server.wake_with(ui.ctx());
         }
         if self.poll_big_loads() {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(80));

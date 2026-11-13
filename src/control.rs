@@ -32,6 +32,11 @@ pub(crate) struct Request {
 /// The listening end, held by the app for as long as the window lives.
 pub(crate) struct Server {
     pub(crate) requests: Receiver<Request>,
+    /// Wakes the window when a command arrives.
+    ///
+    /// The alternative was to ask for a frame every 120 ms just in case a command came; on a
+    /// software renderer that kept 13 cores busy while the window sat idle.
+    waker: std::sync::Arc<std::sync::Mutex<Option<egui::Context>>>,
     /// Removed when the server stops, so a stale port is never advertised.
     handle: PathBuf,
     /// The text the handle file holds, so it can be restored if something deletes it.
@@ -39,6 +44,13 @@ pub(crate) struct Server {
 }
 
 impl Server {
+    /// Give the server the window it should wake, once the app has one.
+    pub(crate) fn wake_with(&self, ctx: &egui::Context) {
+        if let Ok(mut waker) = self.waker.lock() {
+            *waker = Some(ctx.clone());
+        }
+    }
+
     /// Put the handle file back if something removed it.
     ///
     /// Advertised once at start-up, a deleted file made the running instance unreachable for the
@@ -81,6 +93,8 @@ pub(crate) fn start() -> Option<Server> {
     let advert = format!("{port}\n{token}\n");
     std::fs::write(&handle, &advert).ok()?;
     let (requests_tx, requests) = channel::<Request>();
+    let waker: std::sync::Arc<std::sync::Mutex<Option<egui::Context>>> = Default::default();
+    let woken = waker.clone();
     std::thread::spawn(move || {
         for connection in listener.incoming() {
             let Ok(stream) = connection else {
@@ -104,6 +118,13 @@ pub(crate) fn start() -> Option<Server> {
             {
                 return;
             }
+            // Ask for a frame now: the window is otherwise asleep and would only look at this
+            // request on the next mouse move.
+            if let Ok(waker) = woken.lock()
+                && let Some(ctx) = waker.as_ref()
+            {
+                ctx.request_repaint();
+            }
             let mut stream = stream;
             let answer = reply_rx
                 .recv_timeout(std::time::Duration::from_secs(20))
@@ -111,7 +132,7 @@ pub(crate) fn start() -> Option<Server> {
             let _ = stream.write_all(answer.as_bytes());
         }
     });
-    Some(Server { requests, handle, advert })
+    Some(Server { requests, waker, handle, advert })
 }
 
 fn read_line(stream: &TcpStream) -> std::io::Result<String> {

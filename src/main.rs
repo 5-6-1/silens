@@ -105,6 +105,11 @@ pub(crate) struct App {
     /// How long the last frame really took, in milliseconds: a resize the view cannot keep up
     /// with shows the busy arc, one that stays smooth shows nothing.
     pub(crate) frame_ms: f32,
+    /// The window size seen last frame, and the count since the last report (see
+    /// `App::note_viewport_size`).
+    pub(crate) viewport_size: Option<(u32, u32)>,
+    pub(crate) resizes: u32,
+    pub(crate) resize_since: Option<std::time::Instant>,
     /// The one message channel: what the status bar shows and what `--cmd` answers.
     pub(crate) notice: Option<crate::app::notice::Notice>,
     /// The same messages kept, so one that scrolled away can be read again.
@@ -195,6 +200,9 @@ impl App {
             timed_first_frame: false,
             frames: crate::app::perf::Frames::new(),
             frame_ms: 0.0,
+            viewport_size: None,
+            resizes: 0,
+            resize_since: None,
             show_shortcuts: false,
             show_about: false,
             cache: configure::Cache::default(),

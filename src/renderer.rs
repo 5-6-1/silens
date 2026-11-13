@@ -92,13 +92,23 @@ pub(crate) fn native_options(settings: &Settings) -> eframe::NativeOptions {
         return options;
     }
     let mut wgpu = eframe::WgpuConfiguration::default();
-    // A text window must answer the pointer in the same breath: one frame of queue at most, and
-    // no waiting for the display to come back for the frame after that. On a software adapter
-    // (WARP, which is what a failed display driver leaves behind) a vsynced queue is where a
-    // millisecond of drawing turns into seconds of lag.
+    // Two frames of queue, not one. A window being dragged resizes its swap chain on every
+    // frame, and DXGI cannot resize while a presented image is still in flight: one frame of
+    // slack leaves nothing to wait on, which is the same reason egui-wgpu gives macOS three
+    // drawables while a window is being resized (`configure_surface`, macos-window-resize-
+    // jitter-fix). Two is also wgpu's own default and what Chromium asks for.
+    // A software adapter (WARP) is what a failed display driver leaves behind, and there a
+    // vsynced queue is where milliseconds turn into seconds: nothing is waiting for a display
+    // that is already working, so ask for the unthrottled path. `JUST_OPEN_PRESENT` exists to
+    // measure the other one.
+    let unthrottled = std::env::var("JUST_OPEN_PRESENT").map_or(true, |asked| asked != "vsync");
     wgpu.surface = eframe::egui_wgpu::SurfaceConfig {
-        present_mode: eframe::wgpu::PresentMode::AutoNoVsync,
-        desired_maximum_frame_latency: Some(1),
+        present_mode: if unthrottled {
+            eframe::wgpu::PresentMode::AutoNoVsync
+        } else {
+            eframe::wgpu::PresentMode::AutoVsync
+        },
+        desired_maximum_frame_latency: Some(if unthrottled { 1 } else { 2 }),
     };
     if let eframe::egui_wgpu::WgpuSetup::CreateNew(setup) = &mut wgpu.wgpu_setup {
         setup.native_adapter_selector = Some(std::sync::Arc::new(any_working_adapter));
