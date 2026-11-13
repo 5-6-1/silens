@@ -275,6 +275,12 @@ fn main() -> eframe::Result {
             // Markdown images go through egui's image loaders; without this call every
             // `![](…)` stays blank no matter what the renderer asks for.
             egui_extras::install_image_loaders(&cc.egui_ctx);
+            // A software adapter fills every pixel on the CPU, which a failed display driver
+            // leaves as the only option. Nothing here can make that fast; say so, so a slow
+            // window is not mistaken for a broken one.
+            if renderer::on_software() {
+                app.notice_info("显卡驱动不可用，正以软件渲染运行；重启后恢复硬件加速");
+            }
             Ok(Box::new(app))
         }),
     );

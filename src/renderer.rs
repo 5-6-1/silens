@@ -12,6 +12,17 @@
 
 use crate::settings::Settings;
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// Whether this launch ended up on a software adapter (WARP). It can still draw, but filling a
+/// big window costs the CPU, so the window is drawn at fewer pixels per point.
+static SOFTWARE: AtomicBool = AtomicBool::new(false);
+
+/// True when the CPU is drawing the pixels.
+pub(crate) fn on_software() -> bool {
+    SOFTWARE.load(Ordering::Relaxed)
+}
+
 /// The backend this launch should try: `JUST_OPEN_RENDERER` wins over the settings file.
 pub(crate) fn chosen(settings: &Settings) -> eframe::Renderer {
     let asked = std::env::var("JUST_OPEN_RENDERER").unwrap_or_else(|_| settings.renderer.clone());
@@ -82,6 +93,14 @@ pub(crate) fn native_options(settings: &Settings) -> eframe::NativeOptions {
         return options;
     }
     let mut wgpu = eframe::WgpuConfiguration::default();
+    // A text window must answer the pointer in the same breath: one frame of queue at most, and
+    // no waiting for the display to come back for the frame after that. On a software adapter
+    // (WARP, which is what a failed display driver leaves behind) a vsynced queue is where a
+    // millisecond of drawing turns into seconds of lag.
+    wgpu.surface = eframe::egui_wgpu::SurfaceConfig {
+        present_mode: eframe::wgpu::PresentMode::AutoNoVsync,
+        desired_maximum_frame_latency: Some(1),
+    };
     if let eframe::egui_wgpu::WgpuSetup::CreateNew(setup) = &mut wgpu.wgpu_setup {
         setup.native_adapter_selector = Some(std::sync::Arc::new(any_working_adapter));
     }
@@ -96,6 +115,12 @@ pub(crate) fn native_options(settings: &Settings) -> eframe::NativeOptions {
 fn any_working_adapter(
     adapters: &[eframe::wgpu::Adapter], surface: Option<&eframe::wgpu::Surface<'_>>,
 ) -> Result<eframe::wgpu::Adapter, String> {
+    if std::env::var_os("JUST_OPEN_TIMING").is_some() {
+        for adapter in adapters {
+            let info = adapter.get_info();
+            eprintln!("[gpu] {:?} {} {:?}", info.device_type, info.name, info.backend);
+        }
+    }
     let usable = adapters
         .iter()
         .filter(|adapter| surface.is_none_or(|surface| adapter.is_surface_supported(surface)))
@@ -106,7 +131,14 @@ fn any_working_adapter(
             eframe::wgpu::DeviceType::Cpu => 0,
             eframe::wgpu::DeviceType::Other => 0,
         });
-    usable.cloned().ok_or_else(|| "这台机器上没有能画窗口的适配器".to_owned())
+    let chosen = usable.cloned();
+    SOFTWARE.store(
+        chosen
+            .as_ref()
+            .is_some_and(|adapter| adapter.get_info().device_type == eframe::wgpu::DeviceType::Cpu),
+        Ordering::Relaxed,
+    );
+    chosen.ok_or_else(|| "这台机器上没有能画窗口的适配器".to_owned())
 }
 
 #[cfg(test)]
