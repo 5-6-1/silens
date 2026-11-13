@@ -6,6 +6,7 @@ use app::{QuickOpen, sidebar::Sidebar};
 mod command;
 mod configure;
 mod control;
+mod layers;
 pub(crate) use just_open::encoding;
 pub(crate) mod highlight;
 pub(crate) mod highlight_overlay;

@@ -334,3 +334,27 @@ Windows 的 `.lnk` 不是符号链接，文件系统只会把它当普通文件�
 规则：**字段只住在能改变它的那一块**。`state.view.folds` 这个名字本身就说明了"折起来的是画法，
 不是文件内容"——保存不会碰它，重载会把它与新行数对账（`Folds::sync`）。三块都 `derive(Default)`，
 所以新建标签就是 `TabState::default()` 加要设的那几个字段。
+
+## 21. 配置层 —— 真相源：`layers`
+
+一份配置包（profile）是一段**和设置文件同语法**的文本，只写它关心的键。它不拥有自己的文件格式：
+`%APPDATA%\just-open\profiles\<名字>.conf` 是读者写的，`<exe 同目录>\packs\<名字>.conf` 是随程序
+提供的（`shipped`）。设置文件里那行 `mount = a, b` 决定谁生效、以什么顺序生效。
+
+| 东西 | 住在哪 | 谁写 |
+|---|---|---|
+| 读者的决定（字体、主题、`config_for.*`、`rule.*`、`key.*`） | 设置文件本体 | 读者手势、`settings set` |
+| 挂载表 `mount` | 设置文件 `[session]` | `attach` / `detach` |
+| 配置包的值 | 只在内存里，加载时逐键 `set` 覆盖 | `layers::apply` |
+| 每个键最后由谁给的 | `Settings::sources`（只读派生，从不写盘） | `layers::apply` |
+
+三条规则，都有测试钉住：
+
+1. **文件只记决定，不吸收别人的值。** `render()` 会用 `layers::strip` 把来自配置包的键删掉，
+   只留 `mount` 那一行；`render_effective()` 才是"现在实际生效的全文"。所以挂一个包、看一眼、
+   卸掉，文件回到从前的样子（`the_readers_file_does_not_absorb_a_profiles_keys`）。
+2. **后挂的覆盖先挂的，读者自己的同名包胜过随程序的。** 顺序就是 `mount` 的顺序，见
+   `a_later_profile_corrects_an_earlier_one` 与 `the_readers_own_profile_wins_over_a_shipped_one`。
+3. **来源只有一个问法。** `settings get <key>` 在值后面附一段 `\t<配置包名>`；没有来源就不附，
+   所以只取第一个字段的脚本不会因此改变行为。`sources` 不进设置文件——它是这一次加载的结论，
+   不是读者的选择。

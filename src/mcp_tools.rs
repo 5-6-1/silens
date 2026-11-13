@@ -125,6 +125,30 @@ pub(crate) const TOOLS: &[Tool] = &[
         line: |args| format!("settings set {} {}", args[0], args[1]),
     },
     Tool {
+        name: "profiles",
+        description: "列出可挂载的配置包：名称、是否已挂载、随程序提供还是自己写的、键数、说明",
+        args: &[],
+        line: |_| "profiles".to_owned(),
+    },
+    Tool {
+        name: "attach",
+        description: "挂载一个配置包（追加到最后，因此可覆盖先前挂载的值），立即生效",
+        args: &[("name", "string")],
+        line: |args| format!("attach {}", args[0]),
+    },
+    Tool {
+        name: "detach",
+        description: "卸载一个配置包，文件保留",
+        args: &[("name", "string")],
+        line: |args| format!("detach {}", args[0]),
+    },
+    Tool {
+        name: "remove",
+        description: "删除一个自己写的配置包并卸载它（随程序提供的只能卸载）",
+        args: &[("name", "string")],
+        line: |args| format!("remove {}", args[0]),
+    },
+    Tool {
         name: "select",
         description: "选中一段字节范围",
         args: &[("start", "integer"), ("end", "integer")],

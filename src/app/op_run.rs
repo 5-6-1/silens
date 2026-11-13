@@ -3,6 +3,14 @@
 use super::op::{Op, Reply};
 use crate::*;
 
+/// A layer command answers with a line; a line that starts with `error: ` is a failure.
+fn layer_reply(answer: String) -> Reply {
+    match answer.trim_end().strip_prefix("error: ") {
+        Some(reason) => Reply::error(reason.to_owned()),
+        None => Reply::ok(answer.trim_end().to_owned()),
+    }
+}
+
 impl App {
     /// Do what the op asks, and say what happened. Every adapter (menu, `--cmd`, MCP) comes here.
     pub(crate) fn run(&mut self, op: Op) -> Reply {
@@ -37,6 +45,9 @@ impl App {
             Op::Tab(index) => self.op_tab(index),
             op @ (Op::Undo | Op::Redo) => self.op_undo(matches!(op, Op::Undo)),
             Op::SettingsSet { key, value } => self.op_setting(&key, &value),
+            Op::Attach(name) => layer_reply(self.attach(&name)),
+            Op::Detach(name) => layer_reply(self.detach(&name)),
+            Op::Remove(name) => layer_reply(self.remove(&name)),
             Op::Close => {
                 if self.tabs.is_empty() {
                     return Reply::error("没有打开的标签");

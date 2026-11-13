@@ -1,0 +1,117 @@
+//! The `profiles` / `attach` / `detach` / `remove` commands: layers on the command line.
+//!
+//! Mounting is a settings decision, so these commands edit the reader's own file and then reload
+//! it: the window must show the result at once, or the reader would have to restart to see whether
+//! the layer did anything.
+
+use crate::settings::Settings;
+
+impl crate::App {
+    /// Every profile on offer: name, whether it is mounted, where it came from, how many keys.
+    pub(crate) fn profiles_text(&self) -> String {
+        let mut out = String::new();
+        for profile in crate::layers::all() {
+            let mounted = self.settings.mount.contains(&profile.name);
+            out.push_str(&format!(
+                "{}\t{}\t{}\t{}\t{}\n",
+                profile.name,
+                if mounted { "mounted" } else { "available" },
+                if profile.shipped { "shipped" } else { "own" },
+                profile.keys.len(),
+                if profile.about.is_empty() { "-" } else { profile.about.as_str() },
+            ));
+        }
+        if out.is_empty() {
+            out.push_str("no profiles\n");
+        }
+        out
+    }
+
+    /// Mount `name`, last in the list so it corrects what is already there.
+    pub(crate) fn attach(&mut self, name: &str) -> String {
+        if crate::layers::find(name).is_none() {
+            return format!("error: 没有这个配置包：{name}\n");
+        }
+        if self.settings.mount.iter().any(|mounted| mounted == name) {
+            return format!("already mounted {name}\n");
+        }
+        let mut mount = self.settings.mount.clone();
+        mount.push(name.to_owned());
+        self.set_mount(mount)
+    }
+
+    /// Take `name` out of the mount list; its file stays where it is.
+    pub(crate) fn detach(&mut self, name: &str) -> String {
+        if !self.settings.mount.iter().any(|mounted| mounted == name) {
+            return format!("not mounted {name}\n");
+        }
+        let mount = self
+            .settings
+            .mount
+            .iter()
+            .filter(|mounted| *mounted != name)
+            .cloned()
+            .collect::<Vec<_>>();
+        self.set_mount(mount)
+    }
+
+    /// Delete a profile the reader wrote, and unmount it. A shipped one can only be detached:
+    /// it comes back with the next install, so removing it would be a lie.
+    pub(crate) fn remove(&mut self, name: &str) -> String {
+        let Some(profile) = crate::layers::find(name) else {
+            return format!("error: 没有这个配置包：{name}\n");
+        };
+        if profile.shipped {
+            return format!("error: {name} 是随程序提供的，只能卸载不能删除\n");
+        }
+        let _ = std::fs::remove_file(&profile.dir);
+        let mount = self
+            .settings
+            .mount
+            .iter()
+            .filter(|mounted| *mounted != name)
+            .cloned()
+            .collect::<Vec<_>>();
+        self.set_mount(mount);
+        format!("removed {name}\n")
+    }
+
+    /// Write the mount list, then put it into force.
+    fn set_mount(&mut self, mount: Vec<String>) -> String {
+        self.settings.mount = mount.clone();
+        self.settings.save();
+        self.reload_settings();
+        if mount.is_empty() {
+            "mounted: none\n".to_owned()
+        } else {
+            format!("mounted: {}\n", mount.join(", "))
+        }
+    }
+
+    /// Read the settings file again, profiles and all, and rebuild what depends on it.
+    pub(crate) fn reload_settings(&mut self) {
+        self.settings = Settings::load();
+        let mut values = crate::app::startup::config_defaults();
+        crate::app::startup::apply_saved_typography(&mut values, &self.settings);
+        let mappings = crate::app::startup::load_mappings();
+        crate::app::startup::apply_mapping_values(&mut values, &mappings);
+        self.config_values = values;
+        self.fonts_dirty = true;
+        self.theme_pending = true;
+        self.render = None;
+        // Every tab resolves its rule values and folding rules again: a profile may have moved a
+        // suffix to another configuration, and the tab is holding the old answer.
+        for index in 0..self.tabs.len() {
+            let mode = self.state.get(index).map_or(self.mode, |state| state.file.mode);
+            let suffix = self.suffix_of(index);
+            let config = self.resolved_config_for(index, mode);
+            let values =
+                crate::app::startup::rule_values(suffix.as_deref(), config, &self.settings);
+            let rule = crate::app::fold_rule::Rule::of(suffix.as_deref());
+            if let Some(state) = self.state.get_mut(index) {
+                state.file.values = values;
+                state.view.folds.use_rule(rule);
+            }
+        }
+    }
+}

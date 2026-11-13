@@ -45,6 +45,12 @@ pub(crate) enum Op {
         key: String,
         value: String,
     },
+    /// `attach <name>`: mount a configuration layer, last in the list.
+    Attach(String),
+    /// `detach <name>`: unmount it, leaving its file alone.
+    Detach(String),
+    /// `remove <name>`: delete a layer the reader wrote, and unmount it.
+    Remove(String),
     Close,
     Quit,
 }
@@ -76,6 +82,9 @@ impl Op {
             Command::SettingsSet(key, value) => {
                 Self::SettingsSet { key: key.clone(), value: value.clone() }
             }
+            Command::Attach(name) => Self::Attach(name.clone()),
+            Command::Detach(name) => Self::Detach(name.clone()),
+            Command::Remove(name) => Self::Remove(name.clone()),
             Command::Close => Self::Close,
             Command::Quit => Self::Quit,
             Command::Tabs
@@ -85,6 +94,7 @@ impl Op {
             | Command::Outline
             | Command::History(_)
             | Command::Settings
+            | Command::Profiles
             | Command::SettingsGet(_)
             | Command::Read(_, _)
             | Command::Unknown(_) => return None,

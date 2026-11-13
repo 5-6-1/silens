@@ -32,6 +32,11 @@ pub struct Settings {
     pub keys: std::collections::BTreeMap<String, String>,
     /// `light`, `dark` or `system`.
     pub theme: String,
+    /// Profiles laid over this file, in the order they were mounted.
+    pub mount: Vec<String>,
+    /// Which profile supplied each key. Derived at load, never written: it is how `render` knows
+    /// what to leave out and how `settings get` can say where a value came from.
+    pub sources: std::collections::BTreeMap<String, String>,
     /// Tabs to reopen: `path\tmode\tview-config\tedit-config`.
     pub session: Vec<String>,
     /// Each configuration's typography: `字体码,字号,折行` by configuration name.
@@ -56,6 +61,8 @@ impl Default for Settings {
             rule: Default::default(),
             keys: Default::default(),
             theme: "system".to_owned(),
+            mount: Vec::new(),
+            sources: Default::default(),
             session: Vec::new(),
             typography: Default::default(),
         }
@@ -83,7 +90,10 @@ impl Settings {
         let Ok(text) = fs::read_to_string(path) else {
             return Self::default();
         };
-        Settings::parse(&text)
+        let mut settings = Settings::parse(&text);
+        // Mounted profiles are laid over the reader's own file, never into it.
+        crate::layers::apply(&mut settings);
+        settings
     }
 
     /// Read settings from a text block: what `load` does, without the file.
@@ -110,6 +120,16 @@ impl Settings {
                 "auto_load_large" => settings.auto_load_large = value != "false",
                 "theme" => settings.theme = value.to_owned(),
                 "font_file" => settings.font_file = Some(value.to_owned()),
+                // The mount list is the reader's decision about layers, so it lives in their
+                // file; a profile may not mount another profile (`layers::apply` skips it).
+                "mount" => {
+                    settings.mount = value
+                        .split(',')
+                        .map(str::trim)
+                        .filter(|name| !name.is_empty())
+                        .map(str::to_owned)
+                        .collect();
+                }
                 "session" => settings.session.push(value.to_owned()),
                 "last_path" => settings.last_path = Some(PathBuf::from(value)),
                 key if key.starts_with("typography.") => {
@@ -166,9 +186,23 @@ impl Settings {
         let _ = fs::write(path, self.render());
     }
 
-    /// The file's exact text. `settings` (the command) prints this, so what a script reads is
-    /// what the next launch will read.
+    /// The reader's own file: what `save` writes, and what the next launch will read before any
+    /// profile is laid over it.
+    ///
+    /// Keys a mounted profile supplied are left out on purpose — the file records decisions, not
+    /// the state they produced, otherwise unmounting a profile would change nothing.
     pub(crate) fn render(&self) -> String {
+        crate::layers::strip(&self.body(), &self.sources)
+    }
+
+    /// Everything in force, profile keys included: what the `settings` command prints, so a host
+    /// can see the state the window is actually in.
+    pub(crate) fn render_effective(&self) -> String {
+        self.body()
+    }
+
+    /// The text of every key, in file order, sections included.
+    fn body(&self) -> String {
         // Grouped by what changes them: the window, the session, and the per-suffix map that is
         // the real configuration surface. Headings are read back as nothing.
         let mut text = String::from("# just-open settings\n\n[window]\n");
@@ -187,6 +221,9 @@ impl Settings {
         }
         if let Some(last) = &self.last_path {
             text.push_str(&format!("last_path = {}\n", last.display()));
+        }
+        if !self.mount.is_empty() {
+            text.push_str(&format!("mount = {}\n", self.mount.join(", ")));
         }
         text.push_str("\n[configuration]\n");
         for (name, values) in &self.typography {

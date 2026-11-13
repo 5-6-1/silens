@@ -103,10 +103,18 @@ impl App {
                 }
                 out
             }
-            Command::Settings => self.settings.render(),
+            // The effective text, layers included: a host asking what the window is doing should
+            // see the values in force, not just the reader's own half of them.
+            Command::Settings => self.settings.render_effective(),
+            Command::Profiles => self.profiles_text(),
             Command::Read(from, to) => self.read_lines(from, to),
+            // A value a profile supplied says so, after a tab: the first field is still the value,
+            // so a script that splits on whitespace keeps working.
             Command::SettingsGet(key) => match self.settings.get(&key) {
-                Some(value) => format!("{value}\n"),
+                Some(value) => match self.settings.sources.get(&key) {
+                    Some(from) => format!("{value}\t{from}\n"),
+                    None => format!("{value}\n"),
+                },
                 None => format!("error: 没有这个设置：{key}\n"),
             },
             Command::Find(query) => {

@@ -57,6 +57,14 @@ pub(crate) enum Command {
     Save,
     /// `close`: close the active tab.
     Close,
+    /// `profiles`: every configuration layer on offer, and which are mounted.
+    Profiles,
+    /// `attach <name>`: mount a layer, last in the list.
+    Attach(String),
+    /// `detach <name>`: unmount it, leaving its file alone.
+    Detach(String),
+    /// `remove <name>`: delete a layer the reader wrote, and unmount it.
+    Remove(String),
     /// `quit`: close the window.
     Quit,
     /// Something the parser did not understand.
@@ -166,6 +174,10 @@ impl Command {
             },
             "save" => Self::Save,
             "close" => Self::Close,
+            "profiles" => Self::Profiles,
+            "attach" => Self::Attach(rest.to_owned()),
+            "detach" => Self::Detach(rest.to_owned()),
+            "remove" => Self::Remove(rest.to_owned()),
             "fold" => match rest {
                 "" => Self::Fold(None),
                 rest => match rest.parse::<usize>() {

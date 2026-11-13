@@ -32,6 +32,10 @@ just-open --cmd find TARGET     # 在当前文件里查找，读回命中行号�
 | `unfold` | `ok unfolded <n>`（打开的折叠数） |
 | `read [from] [to]` | 文本本身：从第 `from` 行（1 基）到第 `to` 行，省略就是读到末尾。一次最多 4000 行，截断时末行是 `[已截断：只给了第 a–b 行，共 n 行]`；越界报 `error: 没有第 n 行` |
 | `tab <index>` | `ok tab <index>`；0 基，与 `tabs` 的序号一致，越界报 `error:` |
+| `profiles` | 每个配置包一行：`名称  已挂载/可挂载  随程序提供/自己写的  键数  说明` |
+| `attach <name>` | `mounted: a, b`（新挂的排最后，因此可覆盖先前挂的值），立即生效 |
+| `detach <name>` | `mounted: …`；只从挂载表里去掉，文件保留 |
+| `remove <name>` | `removed <name>`；删除自己写的配置包并卸载。随程序提供的只能 `detach` |
 | `close` | `ok closed` |
 | `quit` | `ok bye`，窗口在下一帧关闭（有未保存内容时照例先问） |
 
