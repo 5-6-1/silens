@@ -16,6 +16,7 @@ fn painted_wrapped(editable: bool) -> Vec<(i32, i32, String)> {
     let mut rows = RowCache::default();
     let mut followed = usize::MAX;
     let mut wrap_cache = None;
+    let mut wrap_width = 0.0;
     let mut painted = Vec::new();
     let output = ctx.run_ui(RawInput::default(), |ui| {
         let settings = &mut ViewSettings {
@@ -33,6 +34,7 @@ fn painted_wrapped(editable: bool) -> Vec<(i32, i32, String)> {
             followed: &mut followed,
             wrap_enabled: true,
             wrap_cache: &mut wrap_cache,
+            wrap_width: &mut wrap_width,
             folds: None,
             syntax: None,
             wrap_measured_elsewhere: false,
@@ -79,6 +81,7 @@ fn revealing_the_caret_uses_its_visual_line() {
     let mut rows = RowCache::default();
     let mut followed = usize::MAX;
     let mut wrap_cache = None;
+    let mut wrap_width = 0.0;
     let mut offset = 0.0;
     let _ = ctx.run_ui(RawInput::default(), |ui| {
         let settings = &mut ViewSettings {
@@ -96,6 +99,7 @@ fn revealing_the_caret_uses_its_visual_line() {
             followed: &mut followed,
             wrap_enabled: true,
             wrap_cache: &mut wrap_cache,
+            wrap_width: &mut wrap_width,
             folds: None,
             syntax: None,
             wrap_measured_elsewhere: false,
@@ -114,6 +118,7 @@ fn shaped_columns(x_offset: f32) -> usize {
     let mut rows = RowCache::default();
     let mut followed = usize::MAX;
     let mut wrap_cache = None;
+    let mut wrap_width = 0.0;
     let mut painted = Vec::new();
     let output = ctx.run_ui(RawInput::default(), |ui| {
         let settings = &mut ViewSettings {
@@ -131,6 +136,7 @@ fn shaped_columns(x_offset: f32) -> usize {
             followed: &mut followed,
             wrap_enabled: false,
             wrap_cache: &mut wrap_cache,
+            wrap_width: &mut wrap_width,
             folds: None,
             syntax: None,
             wrap_measured_elsewhere: false,
@@ -165,6 +171,7 @@ fn a_wrapped_row_paints_all_of_itself() {
     let mut rows = RowCache::default();
     let mut followed = usize::MAX;
     let mut wrap_cache = None;
+    let mut wrap_width = 0.0;
     let mut painted = String::new();
     let output = ctx.run_ui(RawInput::default(), |ui| {
         let settings = &mut ViewSettings {
@@ -182,6 +189,7 @@ fn a_wrapped_row_paints_all_of_itself() {
             followed: &mut followed,
             wrap_enabled: true,
             wrap_cache: &mut wrap_cache,
+            wrap_width: &mut wrap_width,
             folds: None,
             syntax: None,
             wrap_measured_elsewhere: false,
@@ -239,6 +247,7 @@ fn painted_plain() -> Vec<(i32, i32, String)> {
     let mut rows = RowCache::default();
     let mut followed = usize::MAX;
     let mut wrap_cache = None;
+    let mut wrap_width = 0.0;
     let mut painted = Vec::new();
     let output = ctx.run_ui(RawInput::default(), |ui| {
         let settings = &mut ViewSettings {
@@ -256,6 +265,7 @@ fn painted_plain() -> Vec<(i32, i32, String)> {
             followed: &mut followed,
             wrap_enabled: false,
             wrap_cache: &mut wrap_cache,
+            wrap_width: &mut wrap_width,
             folds: None,
             syntax: None,
             wrap_measured_elsewhere: false,

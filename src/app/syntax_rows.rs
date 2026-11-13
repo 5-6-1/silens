@@ -77,6 +77,7 @@ impl SyntaxRows {
             let _ = highlighter.row_job(&mut cursor, &line, font.clone());
         }
         let job = highlighter.row_job(&mut cursor, text, font);
+
         self.anchors.push(Anchor { row: row + 1, cursor });
         if self.anchors.len() > MAX {
             self.anchors.drain(..self.anchors.len() - MAX);

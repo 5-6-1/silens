@@ -19,6 +19,7 @@ fn painted_text(editable: bool) -> Vec<(i32, i32, String)> {
     let mut rows = RowCache::default();
     let mut followed = usize::MAX;
     let mut wrap_cache = None;
+    let mut wrap_width = 0.0;
     let mut painted = Vec::new();
     let output = ctx.run_ui(RawInput::default(), |ui| {
         let settings = &mut ViewSettings {
@@ -36,6 +37,7 @@ fn painted_text(editable: bool) -> Vec<(i32, i32, String)> {
             followed: &mut followed,
             wrap_enabled: false,
             wrap_cache: &mut wrap_cache,
+            wrap_width: &mut wrap_width,
             folds: None,
             syntax: None,
             wrap_measured_elsewhere: false,
@@ -100,6 +102,7 @@ fn painted_at(left: f32) -> Vec<(i32, String)> {
     let mut rows = RowCache::default();
     let mut followed = usize::MAX;
     let mut wrap_cache = None;
+    let mut wrap_width = 0.0;
     let mut painted = Vec::new();
     let output = ctx.run_ui(RawInput::default(), |ui| {
         let rect = egui::Rect::from_min_max(
@@ -127,6 +130,7 @@ fn painted_at(left: f32) -> Vec<(i32, String)> {
             followed: &mut followed,
             wrap_enabled: false,
             wrap_cache: &mut wrap_cache,
+            wrap_width: &mut wrap_width,
             folds: None,
             syntax: None,
             wrap_measured_elsewhere: false,
@@ -216,6 +220,7 @@ fn filled_rects_of(mut doc: Doc, matches: &[(usize, usize)]) -> Vec<egui::Rect> 
     let mut rows = RowCache::default();
     let mut followed = usize::MAX;
     let mut wrap_cache = None;
+    let mut wrap_width = 0.0;
     let output = ctx.run_ui(RawInput::default(), |ui| {
         let settings = &mut ViewSettings {
             font_size: 13.0,
@@ -232,6 +237,7 @@ fn filled_rects_of(mut doc: Doc, matches: &[(usize, usize)]) -> Vec<egui::Rect> 
             followed: &mut followed,
             wrap_enabled: false,
             wrap_cache: &mut wrap_cache,
+            wrap_width: &mut wrap_width,
             folds: None,
             syntax: None,
             wrap_measured_elsewhere: false,

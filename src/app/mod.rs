@@ -88,6 +88,7 @@ pub(crate) mod viewer_wheel;
 pub(crate) mod viewer_xscroll;
 pub(crate) mod window;
 pub(crate) mod wrap;
+pub(crate) mod wrap_hold;
 pub(crate) mod wrap_map;
 
 pub(crate) use quick::QuickOpen;

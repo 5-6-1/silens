@@ -81,6 +81,9 @@ pub(crate) struct TabView {
     pub(crate) keep_caret: Option<(usize, usize)>,
     pub(crate) rows: crate::app::viewer_cache::RowCache,
     pub(crate) wrap_cache: Option<crate::app::wrap_map::WrapMap>,
+    /// The width the wrap index was last offered. While it keeps moving the map is left alone:
+    /// re-measuring a million rows on every pixel of a drag is what makes a resize feel stuck.
+    pub(crate) wrap_width: f32,
     /// The worker still measuring the wrap index, and how far it has got.
     pub(crate) wrap_tail: Option<crate::app::job::Batch<(usize, Vec<usize>)>>,
     /// The blocks this tab has folded away; a reload reconciles them with the new line count.

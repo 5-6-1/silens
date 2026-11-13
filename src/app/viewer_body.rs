@@ -156,6 +156,7 @@ impl crate::App {
             // file becomes wrap-ready after a few seconds of frames.
             wrap_enabled: wrap_on,
             wrap_cache: &mut state.view.wrap_cache,
+            wrap_width: &mut state.view.wrap_width,
             // A worker fills the index for a mapping; the frame then never blocks on it.
             wrap_measured_elsewhere: state.view.wrap_tail.is_some(),
             folds: Some(&mut state.view.folds),
