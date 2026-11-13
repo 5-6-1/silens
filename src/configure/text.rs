@@ -25,6 +25,11 @@ pub(crate) fn syntax_hint(
 
 /// The grammar to paint one suffix (or file name) with, if any can.
 fn hint_for(token: &str) -> Option<String> {
+    // A grammar pack the reader dropped in a folder answers before anything here: it is their
+    // choice, and it is the only thing that knows the extension at all.
+    if crate::syntax_packs::covers(token) {
+        return Some(token.to_owned());
+    }
     if has_grammar(token) {
         return Some(better_grammar(token).to_owned());
     }

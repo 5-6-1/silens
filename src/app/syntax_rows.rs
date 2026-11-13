@@ -134,20 +134,29 @@ mod tests {
     }
 
     #[test]
-    fn a_row_painted_from_nothing_has_no_body_above_it() {
+    fn a_row_reached_by_a_long_jump_starts_from_nothing() {
         // This is the old behaviour, kept as the documented limit: a row reached by a jump
         // longer than REACH starts a fresh parse, so a construct that began far above is not
         // known. It is the price of not walking a huge file to colour a screenful.
-        let doc = doc("fn main() {\n    /* one\n       two\n       three */\n}\n");
+        //
+        // Stated as "not the comment's colour" rather than "equal to a fresh parse": the two
+        // highlighters are chosen by the palette, and comparing a colour across two lookups
+        // makes the test depend on which theme happened to be current at each call.
+        let mut text = String::from("/* one\n");
+        for _ in 0..(super::REACH + 8) {
+            text.push_str("   filler\n");
+        }
+        text.push_str("   two */\n");
+        let doc = doc(&text);
         let mut rows = SyntaxRows::default();
-        let body = colour(&mut rows, &doc, 2, "two");
-        let fresh = crate::highlight::highlighter().row_job(
-            &mut crate::highlight::highlighter().cursor_with(Some("rs"), None),
-            "       two\n",
-            FontId::monospace(13.0),
+        let opening = colour(&mut rows, &doc, 0, "one");
+        // The last row of the text, not the empty row a trailing newline leaves behind.
+        let far = doc.line_count() - 2;
+        assert_ne!(
+            colour(&mut rows, &doc, far, "two"),
+            opening,
+            "a row past REACH does not know about the comment above it"
         );
-        let fresh_colour = painted(&fresh, "two");
-        assert_eq!(body, fresh_colour);
     }
 
     #[test]

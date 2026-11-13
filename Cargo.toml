@@ -43,7 +43,7 @@ pulldown-cmark = { version = "0.13", default-features = false }
 # `better_syntax_highlighting` reuses the syntect already in the tree for code fences.
 egui_commonmark = { version = "0.26", features = ["better_syntax_highlighting"] }
 egui_extras = "0.37"
-syntect = "5.3"
+syntect = { version = "5.3", features = ["yaml-load"] }
 # bat's syntax and theme collection: far newer grammars than syntect's bundled set.
 two-face = "0.5"
 resvg = "0.49"

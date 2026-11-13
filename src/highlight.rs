@@ -40,7 +40,8 @@ pub fn highlighter() -> &'static Highlighter {
 }
 
 pub struct Highlighter {
-    syntaxes: SyntaxSet,
+    /// Shared, not owned: the set is built once and the light and dark highlighters both read it.
+    syntaxes: &'static SyntaxSet,
     theme: Theme,
     colours: crate::highlight_overlay::Colours,
 }
@@ -59,7 +60,7 @@ impl Highlighter {
             .or_else(|| self.syntaxes.find_syntax_by_first_line(line))
             .unwrap_or_else(|| self.syntaxes.find_syntax_plain_text());
         let mut highlighter = syntect::easy::HighlightLines::new(syntax, &self.theme);
-        let ranges = highlighter.highlight_line(line, &self.syntaxes).unwrap_or_default();
+        let ranges = highlighter.highlight_line(line, self.syntaxes).unwrap_or_default();
         let mut html = String::with_capacity(line.len() + 32);
         for (style, piece) in ranges {
             let escaped = piece.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
@@ -94,7 +95,7 @@ impl Highlighter {
         };
         let theme = themes.get(name).clone();
         let colours = colours_of(&theme);
-        Self { syntaxes: two_face::syntax::extra_newlines(), theme, colours }
+        Self { syntaxes: crate::syntax_packs::set(), theme, colours }
     }
 
     fn syntax(&self, hint: Option<&str>) -> &SyntaxReference {
@@ -141,7 +142,7 @@ impl Highlighter {
             } else {
                 line.to_owned()
             };
-            match highlighter.highlight_line(&parsed, &self.syntaxes) {
+            match highlighter.highlight_line(&parsed, self.syntaxes) {
                 Ok(ranges) => {
                     let last = ranges.len().saturating_sub(1);
                     if ranges.len() == 1 {
@@ -211,7 +212,7 @@ impl Highlighter {
         let mut parsed = String::with_capacity(body.len() + 1);
         parsed.push_str(body);
         parsed.push('\n');
-        match lines.highlight_line(&parsed, &self.syntaxes) {
+        match lines.highlight_line(&parsed, self.syntaxes) {
             Ok(ranges) => {
                 let last = ranges.len().saturating_sub(1);
                 for (index, (style, piece)) in ranges.into_iter().enumerate() {

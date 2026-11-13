@@ -107,6 +107,7 @@ impl App {
             // see the values in force, not just the reader's own half of them.
             Command::Settings => self.settings.render_effective(),
             Command::Profiles => self.profiles_text(),
+            Command::Syntaxes => crate::syntax_packs::report(),
             Command::Read(from, to) => self.read_lines(from, to),
             // A value a profile supplied says so, after a tab: the first field is still the value,
             // so a script that splits on whitespace keeps working.

@@ -131,6 +131,12 @@ pub(crate) const TOOLS: &[Tool] = &[
         line: |_| "profiles".to_owned(),
     },
     Tool {
+        name: "syntaxes",
+        description: "列出可用的语法包文件：语法名、随程序提供还是自己放的、路径；解析失败的名字是 —",
+        args: &[],
+        line: |_| "syntaxes".to_owned(),
+    },
+    Tool {
         name: "attach",
         description: "挂载一个配置包（追加到最后，因此可覆盖先前挂载的值），立即生效",
         args: &[("name", "string")],

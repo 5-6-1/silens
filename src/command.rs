@@ -59,6 +59,8 @@ pub(crate) enum Command {
     Close,
     /// `profiles`: every configuration layer on offer, and which are mounted.
     Profiles,
+    /// `syntaxes`: every grammar pack file on offer, and whether it parses.
+    Syntaxes,
     /// `attach <name>`: mount a layer, last in the list.
     Attach(String),
     /// `detach <name>`: unmount it, leaving its file alone.
@@ -178,6 +180,7 @@ impl Command {
             "attach" => Self::Attach(rest.to_owned()),
             "detach" => Self::Detach(rest.to_owned()),
             "remove" => Self::Remove(rest.to_owned()),
+            "syntaxes" => Self::Syntaxes,
             "fold" => match rest {
                 "" => Self::Fold(None),
                 rest => match rest.parse::<usize>() {

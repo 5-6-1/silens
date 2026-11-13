@@ -95,6 +95,7 @@ impl Op {
             | Command::History(_)
             | Command::Settings
             | Command::Profiles
+            | Command::Syntaxes
             | Command::SettingsGet(_)
             | Command::Read(_, _)
             | Command::Unknown(_) => return None,

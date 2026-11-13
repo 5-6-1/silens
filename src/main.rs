@@ -17,6 +17,7 @@ mod mcp_tools;
 mod settings;
 mod settings_keys;
 mod snapshot;
+mod syntax_packs;
 pub(crate) use snapshot::Snapshot;
 pub(crate) mod theme;
 

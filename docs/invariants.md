@@ -358,3 +358,17 @@ Windows 的 `.lnk` 不是符号链接，文件系统只会把它当普通文件�
 3. **来源只有一个问法。** `settings get <key>` 在值后面附一段 `\t<配置包名>`；没有来源就不附，
    所以只取第一个字段的脚本不会因此改变行为。`sources` 不进设置文件——它是这一次加载的结论，
    不是读者的选择。
+
+## 22. 语法从哪来 —— 真相源：`syntax_packs`
+
+随程序的语法集（`two-face`）是**默认**，不是全部。读者放在 `%APPDATA%\just-open\syntaxes`
+与 exe 旁 `syntaxes` 里的 `.sublime-syntax` 也是语法，且优先于内置表：
+
+| 问题 | 回答者 |
+|---|---|
+| 这个后缀要上色吗 | `configure::syntax_hint` → `syntax_packs::covers`（只读包文件，不建语法集）→ 内置 `SUFFIXES` → 近亲表 |
+| 用哪门语法画 | `syntax_packs::set`（随程序集 + 所有能解析的包），再按后缀/名字/首行找 |
+
+三条规则：包解析失败只丢自己（`a_pack_that_does_not_parse_costs_only_itself`）；`covers`
+的答案与包文件同步（`a_pack_extension_is_known_without_building_the_whole_set`，所以它是
+可丢弃的缓存而非快照）；`syntax.<后缀>` 仍是最高优先级，因为它是读者的显式意图。
