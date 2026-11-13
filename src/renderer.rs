@@ -67,14 +67,113 @@ pub(crate) fn remember_glow() {
 /// Start this program again with the same arguments and leave; the new process reads the
 /// settings file and picks the backend that was just written.
 pub(crate) fn relaunch() -> Result<(), String> {
+    relaunch_with(&[])
+}
+
+/// Start this program again with `extra` added to its arguments.
+pub(crate) fn relaunch_with(extra: &[&str]) -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|error| error.to_string())?;
     let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
     std::process::Command::new(exe)
+        .args(extra.iter().map(std::ffi::OsString::from))
         .args(args)
         .env("JUST_OPEN_FALLBACK", "1")
+        .env("JUST_OPEN_CPU_FALLBACK", "1")
         .spawn()
         .map(|_| ())
         .map_err(|error| error.to_string())
+}
+
+/// Whether this launch is the child of a switch to the CPU shell, which must not switch again.
+pub(crate) fn cpu_fallback_child() -> bool {
+    std::env::var_os("JUST_OPEN_CPU_FALLBACK").is_some()
+}
+
+/// Open the window the settings ask for, and fall back as far as it must.
+///
+/// Three outcomes in order of preference: the GPU window the settings name; the CPU shell when
+/// the only adapter is a software one (a display driver that failed to start) or when the reader
+/// asked for it; and, if the window cannot start at all, the other GPU backend.
+pub(crate) fn open(app: crate::App) -> eframe::Result<()> {
+    use crate::app;
+
+    // Which window to open. `--software` and `renderer = software` paint on the CPU by hand;
+    // `auto` follows what the last launch found, so a machine whose only adapter is the software
+    // one opens the CPU shell instead of a window that takes 477 ms a frame. Slower than a GPU,
+    // faster than WARP, and it needs no driver at all.
+    let asked_cpu = std::env::args().any(|argument| argument == "--software");
+    let cpu = match app.settings.renderer.as_str() {
+        "software" => true,
+        "glow" | "wgpu" => false,
+        _ => app.settings.software_adapter,
+    };
+    if asked_cpu || cpu {
+        return crate::software_shell::run(app)
+            .map_err(|reason| eframe::Error::AppCreation(Box::new(std::io::Error::other(reason))));
+    }
+
+    // Read before the app moves into the closure: a failed launch falls back to the other one.
+    let may_fall_back = may_fall_back(&app.settings);
+    // Set inside the closure when it finds a software adapter, read here after the window is
+    // gone: a window cannot be opened twice in one process, so the CPU shell is a relaunch.
+    let swapped = std::sync::Arc::new(AtomicBool::new(false));
+    let swap = swapped.clone();
+    let result = eframe::run_native(
+        "just-open",
+        native_options(&app.settings),
+        Box::new(move |cc| {
+            crate::theme::apply(&cc.egui_ctx);
+            app::fonts::install_fonts(&cc.egui_ctx, app::fonts::chosen_face().as_deref());
+            // Markdown images go through egui's image loaders; without this call every
+            // `![](…)` stays blank no matter what the renderer asks for.
+            egui_extras::install_image_loaders(&cc.egui_ctx);
+            let mut app = app;
+            // The verdict about the adapter is worth keeping: the next launch can go straight to
+            // the CPU shell instead of opening a WARP window first.
+            let software = on_software();
+            if software != app.settings.software_adapter {
+                app.settings.software_adapter = software;
+                app.settings.save();
+            }
+            if software && app.settings.renderer == "auto" && !cpu_fallback_child() {
+                swap.store(true, Ordering::SeqCst);
+                return Err(Box::<dyn std::error::Error + Send + Sync>::from(
+                    "software adapter: switching to the CPU shell",
+                ));
+            }
+            if software {
+                app.notice_info(
+                    "显卡驱动不可用，正在用 WARP 软件渲染（很慢）；可改用 --software 或 renderer = software",
+                );
+            }
+            Ok(Box::new(app) as Box<dyn eframe::App>)
+        }),
+    );
+    let Err(error) = &result else {
+        return result;
+    };
+    // The window above opened on a software adapter: close it and paint on the CPU instead.
+    if swapped.load(Ordering::SeqCst) {
+        match relaunch_with(&["--software"]) {
+            Ok(()) => {
+                eprintln!("显卡驱动不可用，已改用 CPU 绘制重新打开（不依赖显卡驱动）。");
+                return Ok(());
+            }
+            Err(reason) => eprintln!("改用 CPU 绘制失败：{reason}"),
+        }
+    }
+    if may_fall_back && no_context(error) {
+        remember_glow();
+        match relaunch() {
+            Ok(()) => {
+                eprintln!("这个后端打不开窗口，已改用 OpenGL 后端重新打开。");
+                return Ok(());
+            }
+            Err(reason) => eprintln!("改用 OpenGL 后端失败：{reason}"),
+        }
+    }
+    crate::app::startup::explain_launch_failure(error);
+    result
 }
 
 /// The window options, with the backend and a wgpu setup that will take the software device.

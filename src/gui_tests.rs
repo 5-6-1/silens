@@ -255,3 +255,57 @@ fn a_fresh_index_reports_how_far_it_has_come() {
     app.state[0].view.wrap_phase = crate::app::wrap_hold::Phase::Idle;
     assert!(app.busy().is_none(), "nothing left to wait for");
 }
+
+/// What one screenful costs on a CPU painter.
+///
+/// Ignored by default: it wants `JUST_OPEN_CPU_PROBE=<file>` and a release build to mean anything.
+/// It paints the real viewer through a software backend, so the number is the same work a window
+/// would do when Windows has no hardware adapter and wgpu falls back to WARP.
+#[test]
+#[ignore]
+fn cpu_paint_cost() {
+    use egui_software_backend::{BufferMutRef, ColorFieldOrder, EguiSoftwareRender};
+    use std::time::Instant;
+
+    let path = std::env::var("JUST_OPEN_CPU_PROBE").expect("JUST_OPEN_CPU_PROBE=<file>");
+    let mut app = crate::App::new();
+    app.open(std::path::PathBuf::from(path));
+    let ctx = egui::Context::default();
+    crate::app::fonts::install_fonts(&ctx, None);
+    ctx.set_pixels_per_point(2.0);
+
+    // A 1100x720 logical window on a 200% display: the same 2200x1440 pixels WARP charges for.
+    let (width, height) = (2200, 1440);
+    let mut pixels = vec![[0u8; 4]; width * height];
+    let mut paint = EguiSoftwareRender::new(ColorFieldOrder::Bgra);
+    let mut paints = Vec::new();
+
+    for step in 0..16 {
+        if let Some(state) = app.state.get_mut(app.active) {
+            state.view.edit_offset += ROW;
+        }
+        app.render = None;
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1100.0, 720.0))),
+            ..Default::default()
+        };
+        let out = ctx.run_ui(input, |ui| app.viewer_body(ui, true));
+        let primitives = ctx.tessellate(out.shapes, out.pixels_per_point);
+        let mut target = BufferMutRef::new(&mut pixels, width, height);
+        let started = Instant::now();
+        paint.render(&mut target, &primitives, &out.textures_delta, out.pixels_per_point);
+        let ms = started.elapsed().as_secs_f32() * 1000.0;
+        println!("paint {step}: {ms:7.1} ms, {} primitives", primitives.len());
+        if step > 2 {
+            paints.push(ms);
+        }
+    }
+    paints.sort_by(|a, b| a.partial_cmp(b).expect("no NaN"));
+    let mean = paints.iter().sum::<f32>() / paints.len() as f32;
+    println!(
+        "cpu paint: best {:.1} ms, mean {:.1} ms, worst {:.1} ms",
+        paints[0],
+        mean,
+        paints[paints.len() - 1]
+    );
+}

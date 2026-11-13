@@ -59,6 +59,14 @@ zip = "9"
 # viewer does not do.
 arboard = { version = "3", default-features = false }
 
+# A window that paints with the CPU, for machines whose display driver cannot start at all:
+# `wgpu` then only offers WARP, which charges ~150 ms per megapixel — 477 ms for one screenful
+# of this viewer, against 5 ms for this painter. Pure Rust, no C toolchain.
+hdrshot-egui-backend = "0.2"
+softbuffer = "0.4"
+winit = "0.30"
+egui-winit = { version = "0.37", default-features = false }
+
 # The Zed text model is vendored under `vendor/zed` and used as a path dependency.
 # It is excluded from the workspace so our stricter lint gate (clippy, zero warnings)
 # applies to this project's code, not to upstream's.

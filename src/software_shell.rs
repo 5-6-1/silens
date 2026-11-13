@@ -1,0 +1,295 @@
+//! A window painted by the CPU.
+//!
+//! Windows has no OpenGL 2.0 software fallback and only a slow D3D12 one (WARP), so a machine
+//! whose display driver cannot start can still open a window and then not use it: one screenful
+//! of this viewer costs 477 ms there (measured with `JUST_OPEN_FRAMES`), because WARP charges
+//! about 150 ms per physical megapixel. The same screenful painted by the CPU costs ~5 ms — see
+//! the ignored test `cpu_paint_cost`, which paints the real viewer through the same crate.
+//!
+//! So the app has a second shell: same `App`, same `frame_body`, same everything, but the pixels
+//! come from `hdrshot-egui-backend` and go to the window through `softbuffer`. It is chosen with
+//! `--software` or `renderer = software`; the GPU shells stay the default because a working GPU
+//! paints in 3.6 ms and costs no CPU.
+
+use std::num::NonZeroU32;
+use std::sync::Arc;
+
+use egui_software_backend::{BufferMutRef, ColorFieldOrder, EguiSoftwareRender};
+use winit::application::ApplicationHandler;
+use winit::event::WindowEvent;
+use winit::event_loop::{ActiveEventLoop, EventLoop};
+use winit::window::{Window, WindowId};
+
+/// Open the window in CPU mode. Blocks until the window closes.
+pub(crate) fn run(app: crate::App) -> Result<(), String> {
+    let event_loop = EventLoop::new().map_err(|error| format!("{error}"))?;
+    let mut shell = Shell::new(app);
+    event_loop.run_app(&mut shell).map_err(|error| format!("{error}"))
+}
+
+struct Shell {
+    app: crate::App,
+    ctx: egui::Context,
+    state: Option<egui_winit::State>,
+    window: Option<Arc<Window>>,
+    surface: Option<softbuffer::Surface<Arc<Window>, Arc<Window>>>,
+    paint: EguiSoftwareRender,
+    pixels: Vec<[u8; 4]>,
+    size: (u32, u32),
+    /// When to paint next. egui says how long it can wait; the control server has no way to wake
+    /// a winit loop, so this is also the poll interval for commands that arrive from outside.
+    repaint_at: Option<std::time::Instant>,
+}
+
+impl Shell {
+    fn new(app: crate::App) -> Self {
+        let ctx = egui::Context::default();
+        crate::theme::apply(&ctx);
+        crate::app::fonts::install_fonts(&ctx, crate::app::fonts::chosen_face().as_deref());
+        egui_extras::install_image_loaders(&ctx);
+        Self {
+            app,
+            ctx,
+            state: None,
+            window: None,
+            surface: None,
+            paint: EguiSoftwareRender::new(ColorFieldOrder::Bgra),
+            pixels: Vec::new(),
+            size: (0, 0),
+            repaint_at: None,
+        }
+    }
+
+    /// Run one frame and hand the pixels to the window.
+    fn paint(&mut self, event_loop: &ActiveEventLoop) {
+        if std::env::var_os("JUST_OPEN_TIMING").is_some() {
+            static PAINTS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+            static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+            let start = START.get_or_init(std::time::Instant::now);
+            let count = PAINTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+            if count.is_multiple_of(100) {
+                eprintln!("[cpu] {count} paints in {:.1} s", start.elapsed().as_secs_f32());
+            }
+        }
+        let (Some(window), Some(state)) = (self.window.clone(), self.state.as_mut()) else {
+            return;
+        };
+        let size = window.inner_size();
+        let (width, height) = (size.width.max(1), size.height.max(1));
+        if self.size != (width, height) {
+            self.size = (width, height);
+            self.pixels = vec![[0u8; 4]; (width as usize) * (height as usize)];
+            if let Some(surface) = self.surface.as_mut()
+                && let (Some(w), Some(h)) = (NonZeroU32::new(width), NonZeroU32::new(height))
+            {
+                let _ = surface.resize(w, h);
+            }
+            self.app.render = None;
+        }
+
+        let input = state.take_egui_input(&window);
+        let ctx = self.ctx.clone();
+        let app = &mut self.app;
+        let started = std::time::Instant::now();
+        let out = ctx.run_ui(input, |ui| app.frame_body(ui));
+        self.app.frame_ms = started.elapsed().as_secs_f32() * 1000.0;
+        crate::app::viewport_watch::note(&mut self.app, &ctx);
+        state.handle_platform_output(&window, out.platform_output.clone());
+        // The window has no decorations, so the title bar the reader sees is drawn by egui and
+        // its buttons arrive as viewport commands. eframe would carry them out; here it is us.
+        let commands = out
+            .viewport_output
+            .get(&egui::ViewportId::ROOT)
+            .map(|output| output.commands.as_slice())
+            .unwrap_or_default();
+        for command in commands {
+            match command {
+                egui::ViewportCommand::Close => {
+                    event_loop.exit();
+                    return;
+                }
+                egui::ViewportCommand::StartDrag => {
+                    let _ = window.drag_window();
+                }
+                egui::ViewportCommand::Minimized(minimized) => window.set_minimized(*minimized),
+                egui::ViewportCommand::Maximized(maximized) => window.set_maximized(*maximized),
+                egui::ViewportCommand::InnerSize(size) => {
+                    let _ = window.request_inner_size(winit::dpi::LogicalSize::new(size.x, size.y));
+                }
+                egui::ViewportCommand::Title(title) => window.set_title(title),
+                _ => {}
+            }
+        }
+        // egui's own answer to "when do you need me next". A zero delay keeps the loop hot for an
+        // animation; anything longer becomes a timer, with a floor so commands still arrive.
+        let delay = out
+            .viewport_output
+            .get(&egui::ViewportId::ROOT)
+            .map(|output| output.repaint_delay)
+            .unwrap_or(std::time::Duration::MAX);
+        self.repaint_at = if delay.is_zero() {
+            Some(std::time::Instant::now())
+        } else {
+            let capped = delay.min(std::time::Duration::from_millis(250));
+            Some(std::time::Instant::now() + capped)
+        };
+
+        let primitives = ctx.tessellate(out.shapes, out.pixels_per_point);
+        if std::env::var_os("JUST_OPEN_SHAPES").is_some() {
+            // A reader saw small hollow boxes that nobody could name. With this on, every mesh
+            // shaped like one is written down with its place, so the next sighting has an owner.
+            for clipped in &primitives {
+                let egui::epaint::Primitive::Mesh(mesh) = &clipped.primitive else {
+                    continue;
+                };
+                let (mut min, mut max) =
+                    (egui::pos2(f32::MAX, f32::MAX), egui::pos2(f32::MIN, f32::MIN));
+                for vertex in &mesh.vertices {
+                    min = min.min(vertex.pos);
+                    max = max.max(vertex.pos);
+                }
+                let size = max - min;
+                if (5.0..24.0).contains(&size.x) && (12.0..34.0).contains(&size.y) {
+                    eprintln!(
+                        "[shape] {:?} at ({:.0}, {:.0}) size ({:.0}, {:.0})",
+                        mesh.texture_id, min.x, min.y, size.x, size.y
+                    );
+                }
+            }
+        }
+        let mut target = BufferMutRef::new(&mut self.pixels, width as usize, height as usize);
+        self.paint.render(&mut target, &primitives, &out.textures_delta, out.pixels_per_point);
+
+        self.blit();
+    }
+
+    /// Hand the pixels already computed to the window.
+    ///
+    /// `RedrawRequested` must end with a present, or Windows keeps the paint pending and asks
+    /// again immediately — which is a busy loop that never draws. So a frame that is not due yet
+    /// still presents the last one.
+    fn blit(&mut self) {
+        let Some(surface) = self.surface.as_mut() else { return };
+        let Ok(mut buffer) = surface.buffer_mut() else {
+            if std::env::var_os("JUST_OPEN_TIMING").is_some() {
+                eprintln!("[cpu] blit: no buffer");
+            }
+            return;
+        };
+        // The painter writes B, G, R, A; softbuffer wants 0x00RRGGBB.
+        for (dst, src) in buffer.iter_mut().zip(self.pixels.iter()) {
+            *dst = (u32::from(src[2]) << 16) | (u32::from(src[1]) << 8) | u32::from(src[0]);
+        }
+        if let Err(error) = buffer.present()
+            && std::env::var_os("JUST_OPEN_TIMING").is_some()
+        {
+            eprintln!("[cpu] blit: present failed: {error}");
+        }
+    }
+}
+
+impl ApplicationHandler for Shell {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        if self.window.is_some() {
+            return;
+        }
+        let attributes = Window::default_attributes()
+            .with_title("just-open")
+            .with_decorations(false)
+            .with_min_inner_size(winit::dpi::LogicalSize::new(520.0, 340.0))
+            .with_inner_size({
+                let size = crate::app::startup::startup_size();
+                winit::dpi::LogicalSize::new(size[0], size[1])
+            });
+        let window = match event_loop.create_window(attributes) {
+            Ok(window) => Arc::new(window),
+            Err(error) => {
+                eprintln!("打不开窗口：{error}");
+                event_loop.exit();
+                return;
+            }
+        };
+        let ok = softbuffer::Context::new(window.clone())
+            .and_then(|context| softbuffer::Surface::new(&context, window.clone()));
+        match ok {
+            Ok(surface) => self.surface = Some(surface),
+            Err(error) => {
+                eprintln!("这个窗口不能用软件绘制：{error}");
+                event_loop.exit();
+                return;
+            }
+        }
+        self.state = Some(egui_winit::State::new(
+            self.ctx.clone(),
+            egui::ViewportId::ROOT,
+            window.as_ref(),
+            Some(window.scale_factor() as f32),
+            None,
+            None,
+        ));
+        window.request_redraw();
+        self.window = Some(window);
+    }
+
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
+        let Some(window) = self.window.clone() else { return };
+        if let Some(state) = self.state.as_mut() {
+            let response = state.on_window_event(&window, &event);
+            if response.repaint {
+                window.request_redraw();
+            }
+        }
+        // Anything the reader does must land in a fresh frame: presenting the last one is fine
+        // while nothing happens, but after a click it would show the picture from before it.
+        if matches!(
+            event,
+            WindowEvent::MouseInput { .. }
+                | WindowEvent::CursorMoved { .. }
+                | WindowEvent::MouseWheel { .. }
+                | WindowEvent::KeyboardInput { .. }
+                | WindowEvent::ModifiersChanged(_)
+                | WindowEvent::Ime(_)
+        ) {
+            self.repaint_at = Some(std::time::Instant::now());
+        }
+        match event {
+            WindowEvent::CloseRequested => event_loop.exit(),
+            WindowEvent::RedrawRequested => {
+                // A paint invalidates the window on some paths, which asks for another paint. Only
+                // the timer may start one, or the loop spins at 100% CPU doing the same frame.
+                let due = self.repaint_at.is_none_or(|at| at <= std::time::Instant::now());
+                if due {
+                    self.repaint_at = None;
+                    self.paint(event_loop);
+                } else {
+                    self.blit();
+                }
+            }
+            WindowEvent::Resized(size) => {
+                if let Some(surface) = self.surface.as_mut()
+                    && let (Some(w), Some(h)) =
+                        (NonZeroU32::new(size.width), NonZeroU32::new(size.height))
+                {
+                    let _ = surface.resize(w, h);
+                }
+                window.request_redraw();
+            }
+            _ => {}
+        }
+    }
+
+    fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
+        // Paint when the frame asked for it, never in a spin: an idle window costs no CPU beyond
+        // the command poll above.
+        let due = self.repaint_at.is_some_and(|at| at <= std::time::Instant::now());
+        if due && let Some(window) = self.window.clone() {
+            self.repaint_at = None;
+            window.request_redraw();
+        }
+        if let Some(at) = self.repaint_at {
+            _event_loop.set_control_flow(winit::event_loop::ControlFlow::WaitUntil(at));
+        } else {
+            _event_loop.set_control_flow(winit::event_loop::ControlFlow::Wait);
+        }
+    }
+}

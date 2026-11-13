@@ -20,6 +20,7 @@ mod settings;
 mod settings_keys;
 mod setup;
 mod snapshot;
+mod software_shell;
 mod syntax_packs;
 pub(crate) use snapshot::Snapshot;
 pub(crate) mod theme;
@@ -271,42 +272,7 @@ fn main() -> eframe::Result {
     }
     app.restore_recovery();
 
-    // Read before the app moves into the closure: a failed OpenGL launch falls back to D3D12.
-    let may_fall_back = renderer::may_fall_back(&app.settings);
-    let options = renderer::native_options(&app.settings);
-    let result = eframe::run_native(
-        "just-open",
-        options,
-        Box::new(move |cc| {
-            theme::apply(&cc.egui_ctx);
-            app::fonts::install_fonts(&cc.egui_ctx, app::fonts::chosen_face().as_deref());
-            // Markdown images go through egui's image loaders; without this call every
-            // `![](…)` stays blank no matter what the renderer asks for.
-            egui_extras::install_image_loaders(&cc.egui_ctx);
-            // A software adapter fills every pixel on the CPU, which a failed display driver
-            // leaves as the only option. Nothing here can make that fast; say so, so a slow
-            // window is not mistaken for a broken one.
-            if renderer::on_software() {
-                app.notice_info("显卡驱动不可用，正以软件渲染运行；重启后恢复硬件加速");
-            }
-            Ok(Box::new(app))
-        }),
-    );
-    let Err(error) = &result else {
-        return result;
-    };
-    if may_fall_back && renderer::no_context(error) {
-        renderer::remember_glow();
-        match renderer::relaunch() {
-            Ok(()) => {
-                eprintln!("这个后端打不开窗口，已改用 OpenGL 后端重新打开。");
-                return Ok(());
-            }
-            Err(reason) => eprintln!("改用 OpenGL 后端失败：{reason}"),
-        }
-    }
-    app::startup::explain_launch_failure(error);
-    result
+    renderer::open(app)
 }
 #[cfg(test)]
 #[path = "key_tests.rs"]

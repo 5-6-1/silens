@@ -56,7 +56,7 @@ impl Settings {
             "auto_load_large" => self.auto_load_large = value != "false",
             "theme" => self.theme = value.to_owned(),
             "renderer" => {
-                if !matches!(value, "auto" | "glow" | "wgpu") {
+                if !matches!(value, "auto" | "glow" | "wgpu" | "software") {
                     return false;
                 }
                 self.renderer = value.to_owned();

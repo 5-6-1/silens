@@ -37,6 +37,10 @@ pub struct Settings {
     /// `auto` means OpenGL first and the other one if that cannot make a context — a display
     /// driver that fails to start takes OpenGL with it, and Windows has no software OpenGL.
     pub renderer: String,
+    /// Set when the last launch found no hardware adapter (only WARP, which a failed display
+    /// driver leaves behind). `renderer = auto` then opens the CPU shell instead of a window
+    /// that takes half a second a frame.
+    pub software_adapter: bool,
     /// Profiles laid over this file, in the order they were mounted.
     pub mount: Vec<String>,
     /// Which profile supplied each key. Derived at load, never written: it is how `render` knows
@@ -67,6 +71,7 @@ impl Default for Settings {
             keys: Default::default(),
             theme: "system".to_owned(),
             renderer: "auto".to_owned(),
+            software_adapter: false,
             mount: Vec::new(),
             sources: Default::default(),
             session: Vec::new(),
@@ -126,6 +131,9 @@ impl Settings {
                 "auto_load_large" => settings.auto_load_large = value != "false",
                 "theme" => settings.theme = value.to_owned(),
                 "renderer" => settings.renderer = value.to_owned(),
+                "adapter" => {
+                    settings.software_adapter = value.trim().eq_ignore_ascii_case("software")
+                }
                 "font_file" => settings.font_file = Some(value.to_owned()),
                 // The mount list is the reader's decision about layers, so it lives in their
                 // file; a profile may not mount another profile (`layers::apply` skips it).
@@ -218,6 +226,10 @@ impl Settings {
         text.push_str(&format!("auto_load_large = {}\n", self.auto_load_large));
         text.push_str(&format!("theme = {}\n", self.theme));
         text.push_str(&format!("renderer = {}\n", self.renderer));
+        // Only the exceptional verdict is written: no line means the last launch found hardware.
+        if self.software_adapter {
+            text.push_str("adapter = software\n");
+        }
         if let Some(face) = &self.font_file {
             text.push_str(&format!("font_file = {face}\n"));
         }
