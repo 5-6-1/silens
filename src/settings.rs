@@ -32,6 +32,11 @@ pub struct Settings {
     pub keys: std::collections::BTreeMap<String, String>,
     /// `light`, `dark` or `system`.
     pub theme: String,
+    /// Which GPU backend draws the window: `auto`, `glow` or `wgpu`.
+    ///
+    /// `auto` means OpenGL first and the other one if that cannot make a context — a display
+    /// driver that fails to start takes OpenGL with it, and Windows has no software OpenGL.
+    pub renderer: String,
     /// Profiles laid over this file, in the order they were mounted.
     pub mount: Vec<String>,
     /// Which profile supplied each key. Derived at load, never written: it is how `render` knows
@@ -61,6 +66,7 @@ impl Default for Settings {
             rule: Default::default(),
             keys: Default::default(),
             theme: "system".to_owned(),
+            renderer: "auto".to_owned(),
             mount: Vec::new(),
             sources: Default::default(),
             session: Vec::new(),
@@ -119,6 +125,7 @@ impl Settings {
                 "wrap" => settings.wrap = value == "true",
                 "auto_load_large" => settings.auto_load_large = value != "false",
                 "theme" => settings.theme = value.to_owned(),
+                "renderer" => settings.renderer = value.to_owned(),
                 "font_file" => settings.font_file = Some(value.to_owned()),
                 // The mount list is the reader's decision about layers, so it lives in their
                 // file; a profile may not mount another profile (`layers::apply` skips it).
@@ -210,6 +217,7 @@ impl Settings {
         text.push_str(&format!("wrap = {}\n", self.wrap));
         text.push_str(&format!("auto_load_large = {}\n", self.auto_load_large));
         text.push_str(&format!("theme = {}\n", self.theme));
+        text.push_str(&format!("renderer = {}\n", self.renderer));
         if let Some(face) = &self.font_file {
             text.push_str(&format!("font_file = {face}\n"));
         }

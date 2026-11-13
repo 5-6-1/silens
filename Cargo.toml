@@ -19,7 +19,11 @@ egui_commonmark = { path = "vendor/egui_commonmark" }
 text = { path = "vendor/zed/text" }
 rope = { path = "vendor/zed/rope" }
 clock = { path = "vendor/zed/clock" }
-eframe = { version = "0.37", default-features = false, features = ["glow", "default_fonts"] }
+# Two backends on purpose: `glow` (OpenGL) is the fast path, `wgpu` (D3D12 on Windows) is the
+# fallback for when the display driver is not there — Windows ships a software D3D12 adapter
+# (WARP), while OpenGL has no 2.0 software fallback at all. Without the second one a broken
+# display driver means no window at all.
+eframe = { version = "0.37", default-features = false, features = ["glow", "wgpu", "default_fonts"] }
 egui = "0.37"
 rfd = "0.17"
 

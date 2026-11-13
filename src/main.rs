@@ -15,6 +15,7 @@ mod mcp_json;
 mod mcp_subscribe;
 mod mcp_tools;
 mod pack;
+mod renderer;
 mod settings;
 mod settings_keys;
 mod setup;
@@ -262,14 +263,9 @@ fn main() -> eframe::Result {
     }
     app.restore_recovery();
 
-    let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_inner_size(app::startup::startup_size())
-            .with_min_inner_size([520.0, 340.0])
-            .with_decorations(false)
-            .with_title("just-open"),
-        ..Default::default()
-    };
+    // Read before the app moves into the closure: a failed OpenGL launch falls back to D3D12.
+    let may_fall_back = renderer::may_fall_back(&app.settings);
+    let options = renderer::native_options(&app.settings);
     let result = eframe::run_native(
         "just-open",
         options,
@@ -282,9 +278,20 @@ fn main() -> eframe::Result {
             Ok(Box::new(app))
         }),
     );
-    if let Err(error) = &result {
-        app::startup::explain_launch_failure(error);
+    let Err(error) = &result else {
+        return result;
+    };
+    if may_fall_back && renderer::no_context(error) {
+        renderer::remember_wgpu();
+        match renderer::relaunch() {
+            Ok(()) => {
+                eprintln!("显卡驱动没有可用的 OpenGL，已改用 D3D12 后端重新打开。");
+                return Ok(());
+            }
+            Err(reason) => eprintln!("改用 D3D12 后端失败：{reason}"),
+        }
     }
+    app::startup::explain_launch_failure(error);
     result
 }
 #[cfg(test)]

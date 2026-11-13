@@ -15,6 +15,7 @@ impl Settings {
             "wrap" => self.wrap.to_string(),
             "auto_load_large" => self.auto_load_large.to_string(),
             "theme" => self.theme.clone(),
+            "renderer" => self.renderer.clone(),
             "font_file" => self.font_file.clone()?,
             "sidebar_open" => self.sidebar_open.to_string(),
             "sidebar_width" => self.sidebar_width.to_string(),
@@ -54,6 +55,12 @@ impl Settings {
             "wrap" => self.wrap = value == "true",
             "auto_load_large" => self.auto_load_large = value != "false",
             "theme" => self.theme = value.to_owned(),
+            "renderer" => {
+                if !matches!(value, "auto" | "glow" | "wgpu") {
+                    return false;
+                }
+                self.renderer = value.to_owned();
+            }
             "font_file" => self.font_file = (!value.is_empty()).then(|| value.to_owned()),
             "sidebar_open" => self.sidebar_open = value == "true",
             "sidebar_width" => {
