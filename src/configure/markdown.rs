@@ -259,12 +259,13 @@ impl RenderConfigure for MarkdownConfigure {
     }
 
     fn parameters(&self) -> Vec<Parameter> {
-        // A page reads as a page: prose in a serif face, the way every preview does it,
-        // and code in the monospace style the reader's font picker chose. A body set in
-        // the editor's monospace face is what made the preview look like a terminal.
+        // Prose in the interface's proportional face, the way OchrePad's preview does it
+        // (`egui_commonmark` shown with the app's own style), and code in the monospace
+        // face the reader picked. A body set in that monospace face is what made the
+        // preview look like a terminal; a serif default read as a document from 2003.
         let mut parameters = super::typography_parameters();
         if let Some(font) = parameters.iter_mut().find(|parameter| parameter.key == "font") {
-            font.default = crate::app::typography::Family::Serif.code();
+            font.default = crate::app::typography::Family::Sans.code();
         }
         parameters
     }
