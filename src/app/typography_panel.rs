@@ -67,6 +67,22 @@ impl App {
                 }
             });
             ui.add_space(6.0);
+            // Brightness is a property of the window, not of a configuration, so it sits here as
+            // the one global control: a menu closes on any click inside it, which made a two-press
+            // stepper impossible in the theme submenu.
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new("界面亮度").size(12.0).color(theme::text2()));
+                let mut value = self.settings.brightness as f32;
+                let bounds = (theme::BRIGHTNESS_MIN as f32, theme::BRIGHTNESS_MAX as f32);
+                if Self::stepper(ui, &mut value, bounds.0, bounds.1) {
+                    self.settings.brightness = value.round() as i32;
+                    self.settings.save();
+                    let choice = theme::Choice::from_settings(&self.settings);
+                    theme::use_choice(ui.ctx(), &choice);
+                    self.render = None;
+                }
+            });
+            ui.add_space(6.0);
             // A specimen in the current body font: the same call the viewer makes, so what is
             // shown here is what the document will use.
             let font = self.body_font();

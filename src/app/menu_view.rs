@@ -105,16 +105,8 @@ impl App {
                     }
                 }
             }
-            ui.separator();
-            ui.horizontal(|ui| {
-                ui.label(egui::RichText::new("亮度").size(12.0));
-                let mut value = choice.brightness as f32;
-                let bounds = (theme::BRIGHTNESS_MIN as f32, theme::BRIGHTNESS_MAX as f32);
-                if Self::stepper(ui, &mut value, bounds.0, bounds.1) {
-                    choice.brightness = value.round() as i32;
-                    picked = true;
-                }
-            });
+            // Brightness is not here: a menu closes on any click inside it, so a stepper that
+            // needs two presses cannot live in one. It is the first control in 排版… instead.
             if picked {
                 self.settings.theme = choice.theme.clone();
                 self.settings.theme_name = choice.pack.clone();

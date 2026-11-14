@@ -65,6 +65,9 @@ impl App {
     /// the one row out of line in 视图. Borrowing egui's button keeps its working submenu
     /// machinery (opening, closing, keyboard); the padding override is what puts the label back
     /// in the column.
+    ///
+    /// A menu closes on any click inside it, so nothing in a popup may need more than one press:
+    /// that is why the brightness stepper lives in the 排版 sheet and not here.
     pub(crate) fn menu_submenu(
         ui: &mut egui::Ui, label: &str, contents: impl FnOnce(&mut egui::Ui),
     ) {

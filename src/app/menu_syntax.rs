@@ -54,16 +54,36 @@ impl App {
     pub(crate) fn stepper(ui: &mut egui::Ui, value: &mut f32, min: f32, max: f32) -> bool {
         let mut changed = false;
         ui.horizontal(|ui| {
-            if ui.small_button("−").clicked() && *value > min {
+            if Self::step_button(ui, "−", *value > min) {
                 *value = (*value - 1.0).max(min);
                 changed = true;
             }
             ui.label(egui::RichText::new(format!("{}", value.round() as i32)).size(12.0));
-            if ui.small_button("+").clicked() && *value < max {
+            if Self::step_button(ui, "+", *value < max) {
                 *value = (*value + 1.0).min(max);
                 changed = true;
             }
         });
         changed
+    }
+
+    /// One end of a stepper: drawn here rather than with `small_button`, because a real button
+    /// inside a menu closes the menu on click — one press of `+` and the whole theme popup was
+    /// gone, so nudging brightness by two meant opening the menu twice.
+    fn step_button(ui: &mut egui::Ui, glyph: &str, enabled: bool) -> bool {
+        let size = egui::vec2(18.0, 18.0);
+        let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
+        let colour = if enabled { theme::text() } else { theme::text3() };
+        ui.painter().text(
+            rect.center(),
+            egui::Align2::CENTER_CENTER,
+            glyph,
+            egui::FontId::proportional(13.0),
+            colour,
+        );
+        if enabled && response.hovered() {
+            ui.painter().rect_filled(rect, 3.0, theme::hover());
+        }
+        enabled && response.clicked()
     }
 }
