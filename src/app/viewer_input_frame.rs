@@ -99,7 +99,12 @@ pub(crate) fn run(
             popup.close();
         }
         let asked = super::complete_keys::asked(ui);
-        if touched || asked {
+        // Undo and redo move text the reader did not type. A list opened by them is a list
+        // about a word nobody just wrote, so that frame closes it instead of offering one.
+        if popup.suppressed {
+            popup.close();
+            popup.suppressed = false;
+        } else if touched || asked {
             super::complete::offer(popup, doc, symbols.iter().map(String::as_str), keywords, asked);
         }
     }

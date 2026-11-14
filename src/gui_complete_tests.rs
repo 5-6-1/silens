@@ -96,6 +96,40 @@ fn a_tab_that_indents_is_still_a_tab_without_a_list() {
     assert_eq!(caret, 4, "the caret stays after the step it just inserted, not at the line end");
 }
 
+/// Stepping through history is not typing, so a list must not open on it.
+///
+/// The report: in the middle of a string, space then Backspace behaved — no list — but
+/// space then Ctrl+Z popped a word list out of nowhere.
+#[test]
+fn an_undo_does_not_open_a_list() {
+    let path = fixture_dir("just-open-complete").join("undone.rs");
+    std::fs::write(&path, "use std::fmt;\nfn alpha() -> usize { 1 }\n").expect("the fixture");
+    let mut app = crate::App::new();
+    app.open(path);
+    let ctx = egui::Context::default();
+    frame_at(&ctx, &mut app, Vec::new(), 13);
+    // A space, then the undo that takes it back: the caret lands right after "fmt;".
+    frame(&ctx, &mut app, vec![Event::Text(" ".to_owned())]);
+    frame(&ctx, &mut app, undo());
+    assert!(!app.state[0].view.complete.open, "undo opened {:?}", app.state[0].view.complete.items);
+}
+
+/// The two events a Ctrl+Z press takes: the modifier change is what egui reads, and a
+/// `Key` event alone leaves `modifiers.command` false.
+fn undo() -> Vec<Event> {
+    let ctrl = Modifiers { command: true, ..Modifiers::NONE };
+    vec![
+        Event::ModifiersChanged(ctrl),
+        Event::Key {
+            key: Key::Z,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: ctrl,
+        },
+    ]
+}
+
 #[test]
 fn a_tab_away_from_the_margin_steps_in_where_the_caret_is() {
     // JetBrains' Tab is an insert, not a line operation: at the end of a line it leaves spaces

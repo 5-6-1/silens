@@ -43,6 +43,7 @@ impl Kind {
 }
 
 /// One thing that could be typed next.
+#[derive(Debug)]
 pub(crate) struct Candidate {
     pub(crate) text: String,
     pub(crate) kind: Kind,
@@ -59,6 +60,10 @@ pub(crate) struct Popup {
     pub(crate) prefix: String,
     pub(crate) items: Vec<Candidate>,
     pub(crate) selected: usize,
+    /// Set by the action layer when the reader undid or redid. History is not typing, so
+    /// the next frame closes the list instead of offering one: space then Ctrl+Z used to
+    /// pop a word list out of nowhere.
+    pub(crate) suppressed: bool,
 }
 
 impl Popup {

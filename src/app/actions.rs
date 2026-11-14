@@ -54,6 +54,9 @@ impl App {
             // The model *is* the document, and it has its own history. Forwarding Ctrl+Z to the
             // widget undid a copy of the text: the characters came back but the document never
             // changed, so the tab stayed "未保存" no matter how far the reader undid.
+            // A list of candidates belongs to typing. Stepping through history is not
+            // typing, so the frame that undoes must not offer one — otherwise space then
+            // Ctrl+Z popped a word list out of nowhere, right in the middle of a string.
             Action::Undo => self.undo_in_model(true),
             Action::Redo => self.undo_in_model(false),
             Action::SelectAll => self.send_shortcut(ctx, egui::Key::A),
@@ -290,6 +293,11 @@ impl App {
     /// Ask the active configuration what a zoom step means and apply its answer.
     /// Undo or redo one step on the active model, then re-derive the modified mark.
     pub(crate) fn undo_in_model(&mut self, undo: bool) {
+        // Set before the model is borrowed: the text surface reads it this same frame and
+        // keeps its list shut. Undoing a space inside a string used to open one.
+        if let Some(state) = self.state.get_mut(self.active) {
+            state.view.complete.suppressed = true;
+        }
         let Some(doc) =
             self.state.get_mut(self.active).and_then(|state| state.edit.editor.as_mut())
         else {
