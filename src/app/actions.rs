@@ -164,8 +164,12 @@ impl App {
         if command && pressed(egui::Key::Num0) {
             self.zoom(configure::Action::Zoom(configure::Zoom::Reset));
         }
-        // Tab is indentation in an editor.
-        if !command && pressed(egui::Key::Tab) && matches!(self.mode, Mode::Edit) {
+        // Tab is indentation in an editor — unless the completion list has it. The list takes
+        // the key out of this frame's events itself (`complete_keys`), but that happens later,
+        // inside the body, so the guard has to be here: without it the line was indented *and*
+        // the candidate was taken, which put the word in the wrong place.
+        let completing = self.state.get(self.active).is_some_and(|state| state.view.complete.open);
+        if !command && pressed(egui::Key::Tab) && matches!(self.mode, Mode::Edit) && !completing {
             self.indent_selection(1);
         }
         if command && pressed(egui::Key::W) {

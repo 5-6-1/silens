@@ -43,6 +43,17 @@ impl crate::App {
         // from the suffix, because a `.mojo` file and a `.py` file share the Python grammar.
         let overlay =
             self.suffix_of(index).and_then(|suffix| crate::highlight_overlay::for_token(&suffix));
+        // The words a language reserves, by the syntax this tab is coloured with. Read before
+        // the tab state is borrowed mutably.
+        let keywords = crate::app::complete_words::keywords(
+            self.suffix_of(index).or_else(|| highlight.clone()).as_deref().unwrap_or_default(),
+        );
+        let symbols: Vec<String> = self
+            .state
+            .get(index)
+            .and_then(|state| state.view.outline.as_deref())
+            .map(|entries| entries.iter().map(|entry| entry.text.clone()).collect())
+            .unwrap_or_default();
         let Some(doc) = self.tabs.get_mut(index) else {
             return;
         };
@@ -183,6 +194,11 @@ impl crate::App {
             syntax: Some(&mut state.view.syntax),
             followed: &mut state.view.followed_caret,
             row_width: Some(&mut state.view.row_width),
+            // Only a tab the reader can type into offers a list; a mapping has no editor and a
+            // read-only page has nothing to complete into.
+            complete: editable.then_some(&mut state.view.complete),
+            symbols: &symbols,
+            keywords,
         };
         let outcome = view(ui, doc_state, index, settings);
         state.view.wrap_phase = outcome.wrap;

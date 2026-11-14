@@ -238,10 +238,6 @@ pub(crate) fn keyboard(
                 doc.insert("\n");
                 changed = true;
             }
-            egui::Key::Tab if !block_enter && editable => {
-                doc.insert("    ");
-                changed = true;
-            }
             egui::Key::ArrowLeft => {
                 let to = doc.prev_char(doc.caret());
                 doc.move_caret(to, modifiers.shift);

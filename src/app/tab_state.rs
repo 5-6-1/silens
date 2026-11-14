@@ -95,6 +95,8 @@ pub(crate) struct TabView {
     pub(crate) wrap_tail: Option<crate::app::job::Batch<crate::app::wrap_map::Measured>>,
     /// The width of one row too long to measure at once, walked a step per frame.
     pub(crate) row_width: Option<crate::app::row_width::RowWidth>,
+    /// The completion list, when the reader is typing in this tab.
+    pub(crate) complete: crate::app::complete::Popup,
     /// The blocks this tab has folded away; a reload reconciles them with the new line count.
     pub(crate) folds: crate::app::folds::Folds,
     /// Blocks the reader had folded when the file was last closed, waiting for a model to apply

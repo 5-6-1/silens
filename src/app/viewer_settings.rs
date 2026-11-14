@@ -51,6 +51,13 @@ pub(crate) struct ViewSettings<'a> {
     /// The width table of a row too long to measure at once. `None` in a test view, and for
     /// every file whose rows are short enough to measure as they are drawn.
     pub(crate) row_width: Option<&'a mut Option<super::row_width::RowWidth>>,
+    /// The completion list, when this tab can be typed into. A test view has none, which is
+    /// also why a test never opens a popup it cannot see.
+    pub(crate) complete: Option<&'a mut super::complete::Popup>,
+    /// The symbols the outline found, as the popup's most specific tier.
+    pub(crate) symbols: &'a [String],
+    /// The language's reserved words, by the syntax this tab is coloured with.
+    pub(crate) keywords: &'static str,
 }
 
 impl ViewSettings<'_> {

@@ -1,0 +1,101 @@
+//! One frame of input: the completion list, the editor's own keys, and what they changed.
+//!
+//! Kept out of `viewer.rs` so the drawing code stays about pixels. The order matters and is the
+//! reason this is one function: the popup takes its keys *out of the frame* before the editor
+//! reads them, then typing is measured after the editor has run, because "the document changed"
+//! is what opens the list.
+
+use super::viewer_apply::Applied;
+use super::viewer_settings::ViewSettings;
+use crate::app::doc::Doc;
+
+/// Where the text is this frame, in screen points.
+#[derive(Clone, Copy)]
+pub(crate) struct Geometry {
+    pub(crate) clip: egui::Rect,
+    pub(crate) gutter: f32,
+    pub(crate) row_h: f32,
+    pub(crate) offset: f32,
+    pub(crate) x_offset: f32,
+    pub(crate) first: usize,
+    pub(crate) last: usize,
+    pub(crate) lines: usize,
+}
+
+/// What one frame of input did.
+pub(crate) struct Outcome {
+    pub(crate) applied: Applied,
+    /// The row window the painter must use, decided here because input moves the caret.
+    pub(crate) long: Option<(usize, usize, usize, f32)>,
+}
+
+/// Run this frame's input, and offer completion after it.
+pub(crate) fn run(
+    ui: &egui::Ui, doc: &mut Doc, id: usize, settings: &mut ViewSettings<'_>, geometry: Geometry,
+    follow: bool, metrics: super::wrap::Metrics,
+) -> Outcome {
+    let long = super::row_width::long_row(
+        settings,
+        doc,
+        geometry.first,
+        geometry.last,
+        metrics,
+        geometry.x_offset,
+        follow.then(|| doc.line_col(doc.caret())),
+    );
+    let symbols = settings.symbols;
+    let keywords = settings.keywords;
+    let mut changed = false;
+    // While the list is open it owns Up/Down/Enter/Tab/Escape: taking the events out of the
+    // frame is what stops Enter from breaking the line under a candidate.
+    if settings.editable
+        && let Some(popup) = settings.complete.as_deref_mut()
+        && popup.open
+    {
+        match super::complete_keys::take_keys(ui) {
+            super::complete_keys::Action::Step(delta) => popup.step(delta),
+            super::complete_keys::Action::Accept => changed = popup.accept(doc),
+            super::complete_keys::Action::Close => popup.close(),
+            super::complete_keys::Action::Nothing => {}
+        }
+    }
+    let applied = super::viewer_apply::apply(
+        ui,
+        doc,
+        &super::viewer_apply::Frame {
+            clip: geometry.clip,
+            gutter: geometry.gutter,
+            row_h: geometry.row_h,
+            font_size: settings.font_size,
+            offset: geometry.offset,
+            x_offset: geometry.x_offset,
+            first: geometry.first,
+            top_pad: 6.0,
+            lines: geometry.lines,
+            editable: settings.editable,
+            font: settings.font.clone(),
+            block_enter: settings.block_enter,
+            long,
+        },
+        settings.mapping(),
+        id,
+    );
+    // Typing does not come back through `Applied`: the keyboard handler writes into the model
+    // and nothing reports it. The model's own flag is the one honest answer, and it is taken
+    // here so both the list and the dirty check see the same frame.
+    let mut applied = applied;
+    if doc.take_changed() {
+        applied.changed = true;
+    }
+    let touched = changed || applied.changed;
+    // Typing opens the list; the shortcut opens it when nothing was typed.
+    if settings.editable
+        && let Some(popup) = settings.complete.as_deref_mut()
+    {
+        let asked = super::complete_keys::asked(ui);
+        if touched || asked {
+            super::complete::offer(popup, doc, symbols.iter().map(String::as_str), keywords, asked);
+        }
+    }
+    Outcome { applied, long }
+}

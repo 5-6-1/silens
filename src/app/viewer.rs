@@ -4,7 +4,7 @@
 //! through the same code. The editing side and the render side differ in one flag — whether
 //! input is accepted — which is what keeps their pixels identical.
 
-use egui::{Rect, pos2, vec2};
+use egui::pos2;
 
 use super::doc::Doc;
 use super::text_util::{gutter_width, row_height, visible_rows};
@@ -135,41 +135,35 @@ pub(crate) fn view(
     // the view snap back to the caret and made scrolling away impossible.
     let caret = doc.caret();
     let follow = caret != *settings.followed;
-    let long = super::row_width::long_row(
-        settings,
-        doc,
-        first,
-        pre_input_last,
-        metrics,
+    let geometry = super::viewer_input_frame::Geometry {
+        clip,
+        gutter,
+        row_h,
+        offset,
         x_offset,
-        follow.then(|| doc.line_col(caret)),
-    );
-    if accept_input {
-        let applied = super::viewer_apply::apply(
-            ui,
+        first,
+        last: pre_input_last,
+        lines,
+    };
+    let long = if accept_input {
+        let outcome =
+            super::viewer_input_frame::run(ui, doc, id, settings, geometry, follow, metrics);
+        changed = outcome.applied.changed;
+        scroll = outcome.applied.scroll;
+        menu = outcome.applied.menu;
+        outcome.long
+    } else {
+        // The read-only side takes no input, but it draws the same window of a long row.
+        super::row_width::long_row(
+            settings,
             doc,
-            &super::viewer_apply::Frame {
-                clip,
-                gutter,
-                row_h,
-                font_size: settings.font_size,
-                offset,
-                x_offset,
-                first,
-                top_pad: TOP_PAD,
-                lines,
-                editable: settings.editable,
-                font: settings.font.clone(),
-                block_enter: settings.block_enter,
-                long,
-            },
-            settings.mapping(),
-            id,
-        );
-        changed = applied.changed;
-        scroll = applied.scroll;
-        menu = applied.menu;
-    }
+            first,
+            pre_input_last,
+            metrics,
+            x_offset,
+            follow.then(|| doc.line_col(caret)),
+        )
+    };
     if scroll != 0.0 {
         offset = (offset + scroll).clamp(0.0, max_offset);
     }
@@ -225,10 +219,6 @@ pub(crate) fn view(
     );
     // The painter only needs positions near the viewport, so subtract the first row's
     // absolute position *before* narrowing to f32.
-    let top_of = |line: usize, offset: f32| {
-        super::text_util::row_y(clip.top(), TOP_PAD, first, line, row_h, offset)
-    };
-
     super::viewer_debug::ime(doc);
 
     if let Some(next) = super::viewer_xscroll::bar(ui, &painter, clip, x_offset, max_x) {
@@ -291,26 +281,31 @@ pub(crate) fn view(
         super::viewer_cues::indent_guides(&painter, doc, &canvas, first, last);
         super::viewer_cues::bracket_box(&painter, doc, &canvas, first, last);
     }
-
-    {
-        let (line, column) = doc.line_col(doc.caret());
-        let x = super::viewer_cues::caret_x(ui, doc, settings, long, gutter, x_offset, &font);
-        // Only when the caret moved: a reader who scrolled sideways must be able to stay
-        // there, the same rule the vertical axis follows. This runs on the read-only side too:
-        // a search jumps the caret to the hit, and without the reveal the hit sat off screen to
-        // the right — the highlight was there, just not in view.
-        if follow {
-            x_offset = super::viewer_xscroll::reveal(clip, x, x_offset, max_x, 24.0);
-        }
-        if settings.editable {
-            let caret_visual = settings.mapping().visual_of_doc(doc, line, column);
-            painter.rect_filled(
-                Rect::from_min_size(pos2(x, top_of(caret_visual, offset)), vec2(1.5, row_h)),
-                0.0,
-                settings.palette.text,
-            );
-        }
+    // The completion list hangs under the caret's row: it is about what is not in the document
+    // yet, so it floats instead of pushing rows around while it is open.
+    if let Some(popup) = settings.complete.as_deref() {
+        let place = super::complete_view::Place {
+            clip,
+            gutter_width,
+            row_h,
+            offset,
+            top: clip.top() + TOP_PAD,
+            first,
+        };
+        super::complete_view::paint(ui, popup, doc, settings.mapping(), place, last);
     }
+
+    let place = super::viewer_cues::Caret {
+        clip,
+        gutter,
+        row_h,
+        first,
+        top: clip.top() + TOP_PAD,
+        offset,
+        max_x,
+        x_offset,
+    };
+    x_offset = super::viewer_cues::caret(ui, &painter, doc, settings, long, (place, follow, &font));
 
     super::viewer_cues::composition_underline(
         ui,
@@ -339,12 +334,11 @@ pub(crate) fn view(
 }
 
 #[cfg(test)]
+#[path = "viewer_ime_tests.rs"]
+mod viewer_ime_tests;
+#[cfg(test)]
 #[path = "viewer_parity_tests.rs"]
 mod viewer_parity_tests;
 #[cfg(test)]
 #[path = "viewer_wrap_tests.rs"]
 mod viewer_wrap_tests;
-
-#[cfg(test)]
-#[path = "viewer_ime_tests.rs"]
-mod viewer_ime_tests;
