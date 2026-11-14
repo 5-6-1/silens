@@ -58,7 +58,7 @@ impl App {
         hits.sort_by(|left, right| left.0.cmp(&right.0).then_with(|| left.1.cmp(&right.1)));
         quick.selected = quick.selected.min(hits.len().saturating_sub(1));
 
-        egui::Window::new("快速打开")
+        let window = egui::Window::new("快速打开")
             .id(egui::Id::unique("quick-open"))
             .title_bar(false)
             .resizable(false)
@@ -146,8 +146,18 @@ impl App {
                 });
             });
 
-        if self.quick.is_some() && ctx.input(|input| input.pointer.any_click()) {
-            close = true;
+        // A click anywhere else is the reader leaving the palette: close it, but leave the click
+        // alone — whatever is behind has to receive it. The window's own rect is the test, because
+        // `any_click` alone would also fire for a row pick or a caret placed in the query.
+        if let Some(window) = window {
+            let outside = ctx.input(|input| {
+                input.pointer.any_click()
+                    && input
+                        .pointer
+                        .interact_pos()
+                        .is_some_and(|pos| !window.response.rect.contains(pos))
+            });
+            close |= outside;
         }
         if let Some(path) = open_this {
             self.open(path);

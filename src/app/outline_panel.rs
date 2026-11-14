@@ -1,15 +1,168 @@
-//! The outline: a worker scan, a list, and one click per row.
+//! Floating panels over the body: the card they sit in, the rows they list, and the outline.
 //!
 //! A file can be readable and still unnavigable — 500 MB of source with no way to find `main`
 //! except searching for it. The list here is built by [`super::outline::scan`] on a worker thread so
 //! the window never waits, and it works on both bodies: a rope is read a prefix at a time, and a
 //! mapping is read straight from the file.
+//!
+//! The card and the row live here rather than inside the outline's drawing code because the message
+//! log draws the same list. Two surfaces hanging over the text have to read as one family, and one
+//! helper is the only way to keep them that way.
 
 use crate::*;
 
 /// How much of a file the outline looks at. Enough for any source file a person wrote; a bound is
 /// still needed because the scan runs on a worker and its result is held in memory.
 const OUTLINE_BYTES: usize = 32 * 1024 * 1024;
+
+/// Padding inside a floating panel, in points.
+const PAD_X: i8 = 10;
+const PAD_Y: i8 = 8;
+
+/// Height kept for a panel's header row, so titles line up across panels.
+const HEADER_H: f32 = 30.0;
+
+/// Height of one row in a panel list.
+const ROW_H: f32 = 21.0;
+
+/// Width kept on the left of a row for its kind, and on the right for its line.
+const LEADING_W: f32 = 44.0;
+const TRAILING_W: f32 = 54.0;
+
+/// What the reader asked of a panel this frame.
+#[derive(Default)]
+pub(crate) struct PanelReply {
+    /// The cross asked to close the panel.
+    pub(crate) close: bool,
+    /// Index into the panel's actions of the one that was clicked, if any.
+    pub(crate) action: Option<usize>,
+}
+
+/// Draw a floating panel: one card, one header, one scrolled body, on every panel in the app.
+///
+/// `id` names the area, the scroll state and the cross, so two panels never share widget memory.
+/// `rect` is in screen points and the caller places the card; `actions` become borderless buttons
+/// next to the cross, left to right, and are reported back by index.
+pub(crate) fn panel(
+    ui: &egui::Ui, id: &str, rect: egui::Rect, title: &str, actions: &[&str],
+    body: impl FnOnce(&mut egui::Ui),
+) -> PanelReply {
+    let mut reply = PanelReply::default();
+    let inner = rect.shrink2(egui::vec2(f32::from(PAD_X), f32::from(PAD_Y)));
+    egui::Area::new(egui::Id::unique(id))
+        // Middle, not Foreground: a panel floats over the text, but a menu or the quick-open
+        // palette is drawn later in the frame and has to stay on top of it.
+        .order(egui::Order::Middle)
+        .fixed_pos(rect.min)
+        .movable(false)
+        .show(ui.ctx(), |ui| {
+            // `card` over a page is invisible: it *is* the page. A lifted surface plus a border is
+            // what makes a panel read as floating on both themes.
+            egui::Frame::new()
+                .fill(theme::chrome())
+                .stroke(egui::Stroke::new(1.0, theme::border()))
+                .corner_radius(egui::CornerRadius::same(6))
+                .inner_margin(egui::Margin::symmetric(PAD_X, PAD_Y))
+                .show(ui, |ui| {
+                    ui.set_width(inner.width().max(80.0));
+                    // The blank part of the card belongs to the panel too: without a widget here a
+                    // click on it would fall through and move the caret of the text underneath.
+                    ui.interact(inner, egui::Id::unique(id).with("surface"), egui::Sense::click());
+                    ui.allocate_ui_with_layout(
+                        egui::vec2(inner.width(), HEADER_H),
+                        egui::Layout::left_to_right(egui::Align::Center),
+                        |ui| {
+                            ui.label(egui::RichText::new(title).size(12.0).color(theme::text2()));
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    let cross = egui::Button::new(
+                                        egui::RichText::new("×").size(13.0).color(theme::text3()),
+                                    )
+                                    .frame(false);
+                                    if ui.add(cross).on_hover_text("关闭").clicked() {
+                                        reply.close = true;
+                                    }
+                                    // Right-to-left layout: add the actions in reverse so they
+                                    // still read left-to-right on screen.
+                                    for (index, label) in actions.iter().enumerate().rev() {
+                                        let button = egui::Button::new(
+                                            egui::RichText::new(*label)
+                                                .size(11.0)
+                                                .color(theme::text3()),
+                                        )
+                                        .frame(false);
+                                        if ui.add(button).clicked() {
+                                            reply.action = Some(index);
+                                        }
+                                    }
+                                },
+                            );
+                        },
+                    );
+                    ui.separator();
+                    let tall = (inner.height() - HEADER_H - 8.0).max(40.0);
+                    egui::ScrollArea::vertical()
+                        .id_salt(id)
+                        // Full width, but only as tall as the list: an empty panel is a header and
+                        // one line, not a column of nothing down the page.
+                        .auto_shrink([false, true])
+                        .max_height(tall)
+                        .show(ui, |ui| body(ui));
+                });
+        });
+    reply
+}
+
+/// One row of a panel list: full width, lifts under the pointer, reports a click when it is a target.
+///
+/// Painted instead of a `selectable_label`: a row is a place to jump to, so the fill has to sit under
+/// the text, not wrap the row in egui's own widget frame with its own padding and min size.
+pub(crate) fn row(
+    ui: &mut egui::Ui, clickable: bool, leading: Option<&str>, text: &str, trailing: Option<&str>,
+    colour: egui::Color32,
+) -> bool {
+    let size = egui::vec2(ui.available_width(), ROW_H);
+    let sense = if clickable { egui::Sense::click() } else { egui::Sense::hover() };
+    let (rect, response) = ui.allocate_exact_size(size, sense);
+    // `rect_contains_pointer` ignores widgets of this layer, which is what a hover fill wants: the
+    // label painted on top of the row must not switch the highlight off.
+    if ui.rect_contains_pointer(rect) {
+        ui.painter().rect_filled(rect, 4.0, theme::hover());
+        if clickable {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
+    }
+    let mut main = rect;
+    main.min.x += 6.0;
+    if let Some(leading) = leading {
+        ui.painter().text(
+            main.left_center(),
+            egui::Align2::LEFT_CENTER,
+            leading,
+            egui::FontId::proportional(10.5),
+            theme::text3(),
+        );
+        main.min.x += LEADING_W;
+    }
+    if let Some(trailing) = trailing {
+        ui.painter().text(
+            main.right_center() - egui::vec2(6.0, 0.0),
+            egui::Align2::RIGHT_CENTER,
+            trailing,
+            egui::FontId::proportional(10.5),
+            theme::text3(),
+        );
+        main.max.x -= TRAILING_W;
+    }
+    let mut line = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(main)
+            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+    );
+    line.add(egui::Label::new(egui::RichText::new(text).size(12.5).color(colour)).truncate());
+    response.clicked()
+}
 
 impl App {
     /// The outline of the active tab, scanning it now if no worker has finished yet.
@@ -82,57 +235,42 @@ impl App {
         self.poll_outline();
         self.request_outline();
         let entries = self.active_outline();
-        let width = 300.0_f32.min(body.width() * 0.4);
+        let width = 320.0_f32.min(body.width() * 0.4);
+        // Messages open on the same anchor, so the outline steps aside to its left instead of
+        // being covered by it.
+        let shift = if self.notices.open {
+            (420.0_f32.min(body.width() * 0.6) + 8.0).min(body.width() * 0.45)
+        } else {
+            0.0
+        };
         let rect = egui::Rect::from_min_size(
-            egui::pos2(body.right() - width - 12.0, body.top() + 8.0),
-            egui::vec2(width, (body.height() - 40.0).max(120.0)),
+            egui::pos2(body.right() - width - 12.0 - shift, body.top() + 8.0),
+            egui::vec2(width, (body.height() - 40.0).max(140.0)),
         );
-        // Same lesson as the read-only notice: `card` over a page is invisible. A lifted
-        // surface plus a border reads as a floating panel on both themes.
-        ui.painter().rect_filled(rect, 6.0, theme::hover());
-        ui.painter().rect_filled(
-            egui::Rect::from_min_size(rect.min, egui::vec2(rect.width(), 26.0)),
-            6.0,
-            theme::chrome(),
-        );
-        ui.painter().rect_stroke(
-            rect,
-            6.0,
-            egui::Stroke::new(1.0, theme::border()),
-            egui::StrokeKind::Inside,
-        );
-        let mut panel = egui::Ui::new(
-            ui.ctx().clone(),
-            egui::Id::unique("outline-panel"),
-            egui::UiBuilder::new().max_rect(rect.shrink(6.0)),
-        );
-        panel.set_clip_rect(rect);
-        egui::ScrollArea::vertical().id_salt("outline-scroll").auto_shrink([false, false]).show(
-            &mut panel,
-            |ui| {
+        let title = format!("符号大纲 · {} 项", entries.len());
+        let mut jump = None;
+        let reply = panel(ui, "outline-panel", rect, &title, &[], |ui| {
+            if entries.is_empty() {
                 ui.label(
-                    egui::RichText::new(format!("符号大纲 · {} 项", entries.len()))
-                        .size(11.0)
+                    egui::RichText::new("这个文件里没有可列出的声明")
+                        .size(12.0)
                         .color(theme::text3()),
                 );
-                if entries.is_empty() {
-                    ui.label(
-                        egui::RichText::new("这个文件里没有可列出的声明")
-                            .size(12.0)
-                            .color(theme::text3()),
-                    );
+                return;
+            }
+            for entry in &entries {
+                let line = format!("{} 行", entry.line);
+                let kind = entry.kind.label();
+                if row(ui, true, Some(kind), &entry.text, Some(&line), theme::text()) {
+                    jump = Some(entry.line);
                 }
-                let mut jump = None;
-                for entry in entries.iter() {
-                    let label = format!("{}\t{}", entry.line, entry.text);
-                    if ui.selectable_label(false, egui::RichText::new(label).size(12.0)).clicked() {
-                        jump = Some(entry.line);
-                    }
-                }
-                if let Some(line) = jump {
-                    self.jump_to_line(line);
-                }
-            },
-        );
+            }
+        });
+        if reply.close {
+            self.outline_open = false;
+        }
+        if let Some(line) = jump {
+            self.jump_to_line(line);
+        }
     }
 }
