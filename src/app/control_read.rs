@@ -16,6 +16,11 @@ impl crate::App {
         let Some(state) = self.state.get(self.active) else {
             return "error: 没有打开的标签\n".to_owned();
         };
+        // A binary tab holds no text by design, so an empty answer would read as "the file is
+        // empty". The caller is told what the tab is instead.
+        if state.file.binary == Some(true) {
+            return "error: 这个标签是二进制文件，没有可读的文本\n".to_owned();
+        }
         let mapped;
         let doc = match state.edit.editor.as_ref() {
             Some(doc) => doc,

@@ -31,6 +31,9 @@ pub(crate) struct TabFile {
     pub(crate) mtime: Option<std::time::SystemTime>,
     pub(crate) disk_len: u64,
     pub(crate) mode: Mode,
+    /// Whether the bytes are binary rather than text. Any file opens; this is what a tab whose
+    /// configuration asks for text draws a notice instead of a body. `None` means not probed yet.
+    pub(crate) binary: Option<bool>,
     /// The configuration the reader picked, before the size rule had a say.
     pub(crate) view_config: Option<usize>,
     pub(crate) edit_config: Option<usize>,

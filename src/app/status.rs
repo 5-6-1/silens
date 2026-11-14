@@ -78,10 +78,10 @@ impl App {
                 state.view.pending_load = None;
             }
         }
-        self.mode = match CONFIGURES[index].aspect() {
+        self.set_mode(match CONFIGURES[index].aspect() {
             Aspect::Render => Mode::View,
             Aspect::Edit => Mode::Edit,
-        };
+        });
         self.focus_editor = matches!(self.mode, Mode::Edit);
         self.render = None;
         // A suffix rule is the tab's own values, recomputed here because a switch can move the
@@ -91,8 +91,8 @@ impl App {
         let rule = super::fold_rule::Rule::of(suffix.as_deref());
         if let Some(state) = self.state.get_mut(self.active) {
             // The side lives on the tab: `self.mode` is only the active tab's view of it, and a
-            // report or a tab switch has to be able to ask each tab for its own.
-            state.file.mode = self.mode;
+            // report or a tab switch has to be able to ask each tab for its own. `set_mode`
+            // wrote that copy above.
             match CONFIGURES[index].aspect() {
                 Aspect::Render => state.file.view_config = Some(index),
                 Aspect::Edit => state.file.edit_config = Some(index),

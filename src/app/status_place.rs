@@ -15,6 +15,10 @@ impl App {
         let Some(state) = self.state.get(self.active) else {
             return String::new();
         };
+        // There is no caret in a binary file, and "1:1 · 0 行" would read as an empty document.
+        if state.file.binary == Some(true) {
+            return String::new();
+        }
         let (mut line, mut column) = state.edit.caret;
         if let Some(doc_state) = state.edit.editor.as_ref() {
             (line, column) = doc_state.line_col(doc_state.caret());
@@ -81,9 +85,18 @@ impl App {
             return String::new();
         };
         let dirty = if state.edit.dirty { "未保存  ·  " } else { "" };
+        // A binary file has no text: it is here to be looked at and named, not edited. Saying so
+        // in the facts keeps the reader from pressing a key and wondering why nothing happens.
+        let binary = if state.file.binary == Some(true)
+            && !CONFIGURES[self.resolved_config()].renders_binary()
+        {
+            "二进制 · 只读  ·  "
+        } else {
+            ""
+        };
         // A read-only configuration shows the text but refuses input, so say why: the reader
         // otherwise presses a key and concludes the viewer is broken.
-        let read_only = if CONFIGURES[self.resolved_config()].read_only() {
+        let read_only = if CONFIGURES[self.resolved_config()].read_only() && binary.is_empty() {
             let megabytes = doc.size() as f64 / 1_048_576.0;
             format!("只读 · 大文件（{megabytes:.0} MB）  ·  ")
         } else {
@@ -107,8 +120,13 @@ impl App {
         } else {
             String::new()
         };
+        // A binary file has no encoding and no line endings: naming them would be a lie about
+        // what the numbers mean.
+        if state.file.binary == Some(true) {
+            return format!("{dirty}{binary}{tabs}{} B", doc.size());
+        }
         format!(
-            "{dirty}{read_only}{partial}{tabs}{}  ·  {}  ·  {} B",
+            "{dirty}{binary}{read_only}{partial}{tabs}{}  ·  {}  ·  {} B",
             // The model decoded the whole file; the window's label is only the slice it reads,
             // which for a large file may not have been decoded at all.
             state.edit.editor.as_ref().map_or(text.encoding, |doc| doc.encoding()),

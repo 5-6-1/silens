@@ -36,19 +36,13 @@ impl App {
         } else {
             path
         };
-        // A binary file is not a document with a strange encoding: say so, instead of opening a
-        // window of replacement characters and letting the reader work it out. Only the head is
-        // read — reading the whole file here cost about a second per gigabyte, on every open,
+        // Any file opens. Whether the bytes are text is a property of the content, not of the
+        // suffix — the suffix only picks the configuration — so the head is read once here and
+        // carried into the tab. A binary file under a text configuration then draws a notice
+        // where the body would be, instead of a page of replacement characters. Only the head is
+        // read: reading the whole file here cost about a second per gigabyte, on every open,
         // before anything was mapped.
-        if let Some(head) = read_head(&path)
-            && crate::encoding::decode(&head).binary
-        {
-            self.notice_info(format!(
-                "{} 看起来是二进制文件（不是文本），不打开。",
-                path.display()
-            ));
-            return;
-        }
+        let binary = read_head(&path).is_some_and(|head| crate::encoding::decode(&head).binary);
         // A file already open switches to its tab: a second view of the same file is two caret
         // positions and two undo histories for one buffer, and the reader asked for neither.
         if let Some(index) = self
@@ -57,7 +51,11 @@ impl App {
             .position(|doc| matches!(doc.source(), Source::Direct(open) if open == &path))
         {
             self.active = index;
-            self.mode = Mode::Edit;
+            // The tab already knows which side it is on; forcing the edit side here switched a
+            // PNG to 默认 (its bytes as text) just because the reader asked for it twice.
+            let mode = self.state.get(index).map_or(Mode::Edit, |state| state.file.mode);
+            self.set_mode(mode);
+            self.ensure_side();
             self.render = None;
             return;
         }
@@ -83,8 +81,16 @@ impl App {
                 );
 
                 let loads_text = CONFIGURES[config_index].loads_text();
+                // A binary file has nothing to load as text — unless the configuration is one
+                // that renders raw bytes (an image), which is why the suffix is consulted.
+                let binary_page = binary && !CONFIGURES[config_index].renders_binary();
                 let loaded = if doc.kind() == Kind::Container {
                     doc.load_container()
+                } else if binary_page {
+                    if let Data::Text(text) = doc.data_mut() {
+                        text.eof = true;
+                    }
+                    Ok(())
                 } else if loads_text {
                     doc.load_text_window(0, first_window_bytes())
                 } else {
@@ -112,7 +118,8 @@ impl App {
                                 && configure.aspect() == Aspect::Edit
                                 && configure.loads_text()
                         });
-                        self.mode = if has_editor { Mode::Edit } else { Mode::View };
+                        self.mode =
+                            if has_editor && !binary_page { Mode::Edit } else { Mode::View };
                         // The one runtime switch records the decision `resolve_config` made.
                         self.switch_config(config_index);
                         // A big file opens read-only so the window appears at once; its read is
@@ -120,6 +127,7 @@ impl App {
                         // made at open time: the configuration it came from is 只读, and `want_load`
                         // would read that as the reader's own choice.
                         if self.tabs[self.active].size() >= crate::READ_ONLY_BYTES
+                            && !binary_page
                             && self.settings.auto_load_large
                             && let Some(state) = self.state.get_mut(self.active)
                         {
@@ -138,6 +146,7 @@ impl App {
                             // A read-only tab keeps the file mapped: the status bar can then report
                             // the real line count without the rope holding the bytes.
                             if CONFIGURES[config_index].read_only()
+                                && !binary_page
                                 && let Ok(mapped) = crate::app::mapped::Mapped::open(&path)
                             {
                                 crate::timing(&format!("mapped: {} lines", mapped.line_count()));
@@ -146,6 +155,7 @@ impl App {
                             // Recorded through the one switch, never written here: a second writer
                             // is how a tab ends up on a configuration nobody chose.
                             state.edit.generation = generation;
+                            state.file.binary = Some(binary);
                             let (len, crlf) = match self.tabs[self.active].data() {
                                 Data::Text(text) => (text.text.len(), text.crlf),
                                 _ => (0, false),
@@ -158,9 +168,14 @@ impl App {
                             state.file.disk_len = stamp.as_ref().map_or(0, std::fs::Metadata::len);
                             state.view.caret_placed = false;
                         }
-                        // The rule: a file opens on the edit side whenever the
-                        // format has an editor; only a huge file starts rendered.
-                        self.mode = if huge { Mode::View } else { Mode::Edit };
+                        // The rule: a file opens on the edit side whenever the format has an
+                        // editor; a huge file starts rendered, and a format with no editor (an
+                        // image, a renderer-only format) has no edit side to open on.
+                        // Not text at all means no edit side, whatever the suffix claims: a PNG
+                        // is looked at, never typed into.
+                        let mode =
+                            if has_editor && !huge && !binary { Mode::Edit } else { Mode::View };
+                        self.set_mode(mode);
                         self.ensure_side();
                         self.force_mode();
                         self.render = None;
@@ -168,7 +183,9 @@ impl App {
                         self.settings.last_path = Some(path.clone());
                         // Back where the reader left off. Set last, because choosing the
                         // configuration rebuilds the tab and would wipe the request.
-                        self.land_where_left(self.active);
+                        if !binary_page {
+                            self.land_where_left(self.active);
+                        }
                         // `persist` also records the session, so the tab comes back.
                         self.persist();
                     }

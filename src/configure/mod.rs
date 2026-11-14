@@ -237,6 +237,12 @@ pub trait RenderConfigure: Identity {
     fn loads_text(&self) -> bool {
         true
     }
+    /// Whether this configuration can show a file whose bytes are not text at all. An image
+    /// renderer can; a Markdown or text configuration cannot, and says so by leaving this false
+    /// — the body then explains the file is binary instead of painting replacement characters.
+    fn renders_binary(&self) -> bool {
+        false
+    }
     fn opens_rendered(&self) -> bool {
         false
     }
@@ -326,20 +332,6 @@ pub(crate) mod typography;
 pub use typography::typography_parameters;
 
 #[cfg(test)]
-mod name_tests {
-    use super::*;
-
-    #[test]
-    fn a_retired_name_resolves_to_the_configuration_that_replaced_it() {
-        // A settings file written before the merge still has to open the same way.
-        let merged = by_name("默认").expect("默认");
-        assert_eq!(by_name("纯文本"), Some(merged));
-        assert_eq!(by_name("高亮"), Some(merged));
-        assert_eq!(by_name("没有这个配置"), None);
-    }
-}
-
-#[cfg(test)]
 #[path = "aspect_tests.rs"]
 mod aspect_tests;
 #[cfg(test)]
@@ -348,3 +340,6 @@ mod markdown_geometry;
 mod markdown_layout_tests;
 #[cfg(test)]
 mod markdown_search_tests;
+#[cfg(test)]
+#[path = "name_tests.rs"]
+mod name_tests;

@@ -10,6 +10,22 @@ impl crate::App {
     /// Draw the active tab through the unified viewer.
     pub(crate) fn viewer_body(&mut self, ui: &mut egui::Ui, editable: bool) {
         let index = self.active;
+        // A binary file under a text configuration has no text to draw: the notice takes the
+        // place of the body. Checked before anything is measured, because there is nothing to
+        // measure — and the image configuration (or any other renderer) never reaches here.
+        if self.state.get(index).is_some_and(|state| state.file.binary == Some(true))
+            && !CONFIGURES[self.resolved_config()].renders_binary()
+        {
+            let Some(doc) = self.tabs.get(index) else {
+                return;
+            };
+            let path = match doc.source() {
+                Source::Direct(path) => Some(path.clone()),
+                _ => None,
+            };
+            super::binary_body::binary_body(ui, path.as_deref(), doc.size());
+            return;
+        }
         let font_size = self.body_size();
         // One search per query change; the frame only reads the cache.
         let matches = self.current_matches().to_vec();

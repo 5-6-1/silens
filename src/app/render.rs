@@ -28,6 +28,9 @@ impl App {
         // back to 默认 the next time it was opened.
         if matches!(self.mode, Mode::View)
             && CONFIGURES[self.resolved_config()].aspect() != Aspect::Render
+            // A binary file has no side to be on: its configuration may say edit, and yet
+            // there is nothing to put a caret in.
+            && !self.state.get(self.active).is_some_and(|state| state.file.binary == Some(true))
         {
             self.mode = Mode::Edit;
             self.focus_editor = true;
@@ -35,6 +38,20 @@ impl App {
             if let Some(state) = self.state.get_mut(self.active) {
                 state.file.mode = self.mode;
             }
+        }
+    }
+
+    /// Move the window to one side and record it on the tab.
+    ///
+    /// Two fields, one meaning: `self.mode` is the active tab's side as the window is showing it,
+    /// and `state.file.mode` is what the tab comes back to. Writing only the first left a tab
+    /// whose side disagreed with its own record — a binary file opened on the view side kept
+    /// `Edit` on the tab, so switching away and back resolved its suffix on the edit side and a
+    /// PNG came back as 默认 (its bytes under a text configuration) instead of 图片.
+    pub(crate) fn set_mode(&mut self, mode: Mode) {
+        self.mode = mode;
+        if let Some(state) = self.state.get_mut(self.active) {
+            state.file.mode = mode;
         }
     }
 

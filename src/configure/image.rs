@@ -117,6 +117,17 @@ impl RenderConfigure for ImageConfigure {
         Some(Box::new(ImageRender))
     }
 
+    /// A picture is bytes from beginning to end, and the renderer wants exactly that — this is
+    /// what keeps a PNG out of the text path that would otherwise paint its header.
+    fn renders_binary(&self) -> bool {
+        true
+    }
+
+    /// There is no text layer to read: the renderer works from the file itself.
+    fn loads_text(&self) -> bool {
+        false
+    }
+
     fn parameters(&self) -> Vec<Parameter> {
         vec![Parameter { key: "zoom", label: "缩放 %", min: 10.0, max: 400.0, default: 100.0 }]
     }
