@@ -56,14 +56,15 @@ impl App {
         if self.poll_hash_jobs() {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(60));
         }
+        // Unsaved text outlives the window: a dirty tab is written beside its file every few
+        // seconds, so a crash costs at most that much typing.
+        self.backup_dirty();
         // Draw the frame anyway: eframe processes the command at the end of it, and returning
         // here left the window open with the request pending.
         if std::mem::take(&mut self.quit_requested) {
-            // One last snapshot pass, throttle lifted: it keeps the dirty tabs and forgets the
-            // ones that are clean again (otherwise an edit undone just before quitting came back
-            // as "恢复：…" on the next launch).
-            self.last_recovery = None;
-            self.snapshot_dirty();
+            // One last backup pass, throttle lifted: quitting is the last chance to keep an edit
+            // made in the past few seconds.
+            self.backup_force();
             // The places are the last thing the reader leaves behind: a file closed by quitting
             // keeps the fold it was folded at only if this runs before the window goes away.
             self.remember_places();
@@ -111,7 +112,7 @@ impl App {
         self.watch_external_changes();
         let watch_ms = phase.elapsed().as_secs_f64() * 1000.0;
         let phase = std::time::Instant::now();
-        self.snapshot_dirty();
+        self.backup_dirty();
         let snapshot_ms = phase.elapsed().as_secs_f64() * 1000.0;
         if trace && (keys_ms > 20.0 || watch_ms > 20.0 || snapshot_ms > 20.0) {
             eprintln!("[frame] keys={keys_ms:.1} watch={watch_ms:.1} snapshot={snapshot_ms:.1}");

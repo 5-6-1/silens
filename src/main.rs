@@ -56,8 +56,8 @@ pub(crate) use app::tab_state::{TabEdit, TabFile, TabState, TabView};
 
 pub(crate) struct App {
     pub(crate) quick: Option<QuickOpen>,
-    /// When the last crash snapshot was written.
-    pub(crate) last_recovery: Option<std::time::Instant>,
+    /// Unsaved text, written beside the settings while a tab is dirty.
+    pub(crate) backup: crate::app::backup::Backup,
     pub(crate) tabs: Vec<Document>,
     pub(crate) state: Vec<TabState>,
     pub(crate) active: usize,
@@ -161,7 +161,7 @@ impl App {
         Self {
             tabs: Vec::new(),
             quick: None,
-            last_recovery: None,
+            backup: Default::default(),
             state: Vec::new(),
             active: 0,
             mode: Mode::Edit,
@@ -273,7 +273,9 @@ fn main() -> eframe::Result {
     } else if let Some(last) = app.settings.last_path.clone() {
         app.open(last);
     }
-    app.restore_recovery();
+    // Text a crash left behind: a file-backed tab picks its own up when the file is opened,
+    // a buffer that never had a file has to come back as a tab.
+    app.restore_backups();
 
     renderer::open(app)
 }

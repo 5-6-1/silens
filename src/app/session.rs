@@ -1,6 +1,6 @@
 //! Session restore and the crash snapshots that back it up.
 
-use crate::{App, CONFIGURES, Data, Document, Mode, Source, TabState, text_hash};
+use crate::{App, CONFIGURES, Mode, Source};
 
 impl App {
     /// Every file worth offering: the sidebar's cached listings plus open tabs.
@@ -69,106 +69,9 @@ impl App {
             eprintln!("[session] restored {restored} of {} tabs", entries.len());
         }
     }
-
-    /// Every twenty seconds, write the dirty buffers next to the settings. A crash
-    /// then costs at most twenty seconds of typing.
-    pub(crate) fn snapshot_dirty(&mut self) {
-        if let Some(last) = self.last_recovery
-            && last.elapsed().as_secs() < 20
-        {
-            return;
-        }
-        self.last_recovery = Some(std::time::Instant::now());
-        let Some(dir) = recovery_dir() else {
-            return;
-        };
-        if std::fs::create_dir_all(&dir).is_err() {
-            return;
-        }
-        let mut keep: Vec<String> = Vec::new();
-        for (index, doc) in self.tabs.iter().enumerate() {
-            if !self.state.get(index).is_some_and(|state| state.edit.dirty) {
-                continue;
-            }
-            // A recovered tab must not create another recovery: that is how
-            // "恢复：恢复：…" appeared.
-            if doc.name().starts_with("恢复") {
-                continue;
-            }
-            let Data::Text(text) = doc.data() else {
-                continue;
-            };
-            let key = format!("{:016x}", text_hash(doc.name()));
-            let body = dir.join(format!("{key}.txt"));
-            let meta = dir.join(format!("{key}.meta"));
-            if std::fs::write(&body, &text.text).is_ok() {
-                let _ = std::fs::write(&meta, doc.name());
-                keep.push(key);
-            }
-        }
-        // Forget snapshots of tabs that are clean again.
-        if let Ok(entries) = std::fs::read_dir(&dir) {
-            for entry in entries.filter_map(Result::ok) {
-                let name = entry.file_name().to_string_lossy().into_owned();
-                if let Some(key) = name.split('.').next()
-                    && !keep.iter().any(|kept| kept == key)
-                {
-                    let _ = std::fs::remove_file(entry.path());
-                }
-            }
-        }
-    }
-
-    /// Tabs left behind by a crash, as unsaved buffers the reader can keep.
-    /// Delete the snapshot of a document, so a discarded change is not offered again.
-    pub(crate) fn forget_snapshot(&self, name: &str) {
-        let Some(dir) = recovery_dir() else {
-            return;
-        };
-        let key = format!("{:016x}", text_hash(name));
-        let _ = std::fs::remove_file(dir.join(format!("{key}.txt")));
-        let _ = std::fs::remove_file(dir.join(format!("{key}.meta")));
-    }
-
-    pub(crate) fn restore_recovery(&mut self) {
-        let Some(dir) = recovery_dir() else {
-            return;
-        };
-        let Ok(entries) = std::fs::read_dir(&dir) else {
-            return;
-        };
-        for entry in entries.filter_map(Result::ok) {
-            let path = entry.path();
-            if path.extension().is_some_and(|extension| extension == "meta") {
-                continue;
-            }
-            let Ok(body) = std::fs::read_to_string(&path) else {
-                continue;
-            };
-            let origin = std::fs::read_to_string(path.with_extension("meta")).unwrap_or_default();
-            let name = if origin.trim().is_empty() {
-                "恢复的缓冲区".to_owned()
-            } else {
-                format!("恢复：{}", origin.trim())
-            };
-            let mut doc = Document::untitled();
-            if let Data::Text(text) = doc.data_mut() {
-                text.text = body;
-                text.eof = true;
-                text.rebuild_lines();
-            }
-            doc.rename_to(std::path::PathBuf::from(&name));
-            self.tabs.push(doc);
-            let mut state = TabState::default();
-            state.edit.dirty = true;
-            self.state.push(state);
-            let _ = std::fs::remove_file(&path);
-            let _ = std::fs::remove_file(path.with_extension("meta"));
-        }
-    }
 }
 
-/// One session entry: `path<TAB>mode<TAB>view config<TAB>edit config`.
+/// One line of the session file: path, mode, and the configuration of each side.
 fn format_session_line(path: &std::path::Path, mode: Mode, view: &str, edit: &str) -> String {
     let mode = match mode {
         Mode::Edit => "edit",
@@ -188,14 +91,6 @@ fn parse_session_line(entry: &str) -> Option<(std::path::PathBuf, Mode, String, 
     let view = parts.next().unwrap_or_default().to_owned();
     let edit = parts.next().unwrap_or_default().to_owned();
     Some((std::path::PathBuf::from(path), mode, view, edit))
-}
-
-/// Where crash snapshots live: under the user's local app data.
-fn recovery_dir() -> Option<std::path::PathBuf> {
-    let base = std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from).or_else(|| {
-        std::env::var_os("HOME").map(|home| std::path::PathBuf::from(home).join(".cache"))
-    })?;
-    Some(base.join("just-open").join("recovery"))
 }
 
 impl App {

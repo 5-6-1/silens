@@ -55,6 +55,8 @@ impl App {
                     }
                 }
                 self.conflicts.remove(&self.active);
+                // The text is on disk now: the copy kept for a crash is the older one.
+                self.forget_backup(self.active);
             }
             Err(error) => {
                 // A hint, not just `status`: a failed save that only touches the status line is
@@ -97,6 +99,8 @@ impl App {
                 } else if let Some(state) = self.state.get_mut(self.active) {
                     state.edit.dirty = false;
                 }
+                // The text has a file now; the crash copy it used to need is in the way.
+                self.forget_backup(self.active);
                 self.notice_info(format!("已保存 {}", target.display()));
             }
             Err(error) => self.notice_error(format!("另存失败：{error}")),

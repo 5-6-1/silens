@@ -9,6 +9,8 @@ impl App {
         }
         // Read the place before the tab goes: after the removal there is nothing left to ask.
         self.remember_place(index);
+        // Closed on purpose: the unsaved text is a decision the reader made, not a crash.
+        self.forget_backup(index);
         self.tabs.remove(index);
         self.state.remove(index);
         self.active = self.active.min(self.tabs.len().saturating_sub(1));

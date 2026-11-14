@@ -2,6 +2,7 @@
 //! hundred lines.
 
 pub(crate) mod actions;
+pub(crate) mod backup;
 pub(crate) mod bench;
 pub(crate) mod big_load;
 mod binary_body;

@@ -188,6 +188,10 @@ impl App {
                         }
                         // `persist` also records the session, so the tab comes back.
                         self.persist();
+                        // A crash may have left newer text than the file holds.
+                        if !binary_page {
+                            self.restore_backup(self.active);
+                        }
                     }
                     Err(error) => self.notice_error(format!("{}: {error}", path.display())),
                 }
