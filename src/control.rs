@@ -89,7 +89,9 @@ pub(crate) fn start() -> Option<Server> {
         std::fs::create_dir_all(parent).ok()?;
     }
     // A token, so a local process must at least be able to read this file to drive the editor.
-    let token = format!("{:x}", std::process::id() as u64 * 0x9E37_79B9_7F4A_7C15u64);
+    // Wrapping on purpose: this is a token, not arithmetic. A plain `*` panics in debug builds,
+    // which is how a debug run of the app died on startup once.
+    let token = format!("{:x}", (std::process::id() as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15));
     let advert = format!("{port}\n{token}\n");
     std::fs::write(&handle, &advert).ok()?;
     let (requests_tx, requests) = channel::<Request>();
