@@ -113,7 +113,12 @@ impl Canvas {
             doc.row_chunk(row, bytes, chars).0
         };
         if end != usize::MAX {
-            chunk = chunk.chars().take(end.saturating_sub(base)).collect();
+            // A visual line is a *slice* of the row, not its beginning. Taking `end - base`
+            // characters without skipping `base` measured the row's opening instead, so a
+            // click on the second visual line of Chinese text landed on its second character:
+            // ASCII has one width per character, so the wrong text measured the same and the
+            // mistake was invisible there.
+            chunk = visual_window(chunk, base, end);
         }
         // Measure with the size the row was drawn at: the configuration's, not a global copy.
         let font = egui::FontId::monospace(self.font_size);
@@ -127,6 +132,11 @@ impl Canvas {
         let local = super::viewer_metrics::column_at(ui, &chunk, &font, target);
         doc.index_of(row, base + local)
     }
+}
+
+/// One visual line's text, cut out of the row window that starts at column zero.
+fn visual_window(window: String, base: usize, end: usize) -> String {
+    window.chars().skip(base).take(end.saturating_sub(base)).collect()
 }
 
 /// Rows to scroll for a pointer at `y`, when a drag has left the view.
@@ -258,5 +268,17 @@ mod tests {
             );
             assert_eq!(doc.line_col(index), (1, 0), "the second row, first column");
         });
+    }
+
+    /// The report: after wrapping, the first character of a continuation line could not be
+    /// selected. The click measured a slice of the row — but the slice was taken from the row's
+    /// *beginning*, so a wide character at the head of the row decided where a click on a narrow
+    /// continuation landed. English was exact because there every character is one cell wide.
+    #[test]
+    fn a_wrapped_line_is_measured_from_its_own_first_character() {
+        assert_eq!(visual_window("abcdefgh".to_owned(), 3, 6), "def");
+        assert_eq!(visual_window("中文字符".to_owned(), 2, 4), "字符");
+        // A window that does not reach the chunk is empty, not the row's head.
+        assert_eq!(visual_window("abc".to_owned(), 2, 9), "c");
     }
 }
