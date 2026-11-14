@@ -25,14 +25,6 @@ impl App {
             self.show_typography = true;
             ui.close();
         }
-        // The face list used to be three clicks deep (排版 → 系统字体 → 选择字体…), and the
-        // family switch was its only door. One row that opens the list itself is the fix.
-        if Self::menu_row(ui, "字体…", "") {
-            self.show_typography = true;
-            self.show_font_picker = true;
-            self.font_query.clear();
-            ui.close();
-        }
         if Self::menu_row(ui, "符号大纲", "") {
             self.toggle_outline();
             ui.close();

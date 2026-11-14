@@ -209,14 +209,21 @@ impl App {
 
     /// Set it, clamped to the parameter's own range.
     fn set_value(&mut self, key: &'static str, value: f32) {
-        let index = self.resolved_config();
-        let bounds =
-            CONFIGURES[index].parameters().into_iter().find(|parameter| parameter.key == key);
+        let bounds = CONFIGURES
+            .iter()
+            .filter_map(|configure| configure.parameters().into_iter().find(|p| p.key == key))
+            .next();
         let value = match bounds {
             Some(parameter) => value.clamp(parameter.min, parameter.max),
             None => value,
         };
-        self.config_values[index].insert(key, value);
+        // Typography is the reader's choice about the window, not about one file type: a size
+        // chosen in 排版 used to apply to the configuration that happened to be in front, so the
+        // next Markdown file came back at the old size. Writing every configuration keeps the two
+        // sides of one file identical and the next file the same as this one.
+        for values in &mut self.config_values {
+            values.insert(key, value);
+        }
         self.typography_changed = true;
     }
 
