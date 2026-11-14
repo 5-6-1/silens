@@ -149,6 +149,11 @@ impl App {
         if command && shift && pressed(egui::Key::Z) {
             self.apply(Action::Redo, ctx);
         }
+        // Redo by the other name editors give it. The viewer no longer answers this key itself,
+        // so without the arm here Ctrl+Y would be dead in an editable document.
+        if command && pressed(egui::Key::Y) {
+            self.apply(Action::Redo, ctx);
+        }
 
         if command && pressed(egui::Key::E) {
             self.toggle_mode();

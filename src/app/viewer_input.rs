@@ -219,19 +219,12 @@ pub(crate) fn keyboard(
     let (line, column) = doc.line_col(doc.caret());
     for key in keys {
         if modifiers.command {
-            match key {
-                egui::Key::A => doc.select_all(),
-                egui::Key::Z if modifiers.shift => {
-                    changed |= doc.redo();
-                }
-                egui::Key::Z => {
-                    changed |= doc.undo();
-                }
-                egui::Key::Y => {
-                    changed |= doc.redo();
-                }
-
-                _ => {}
+            // Undo and redo belong to the action layer (`handle_keys`), which runs earlier in the
+            // frame and already owns those keys. Handling them here as well undid *two*
+            // transactions per press — the blank line the reader had just typed and the edit
+            // before it, which read as "Ctrl+Z changed text somewhere else in the file".
+            if key == egui::Key::A {
+                doc.select_all();
             }
             continue;
         }

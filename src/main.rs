@@ -295,9 +295,13 @@ mod gui_complete_tests;
 #[cfg(test)]
 #[path = "gui_menu_tests.rs"]
 mod gui_menu_tests;
+
 #[cfg(test)]
 #[path = "gui_tests.rs"]
 mod gui_tests;
+#[cfg(test)]
+#[path = "gui_undo_tests.rs"]
+mod gui_undo_tests;
 
 #[cfg(test)]
 #[path = "limits_tests.rs"]
