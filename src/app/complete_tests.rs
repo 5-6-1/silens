@@ -99,3 +99,30 @@ fn the_highlight_wraps_at_both_ends() {
     popup.step(1);
     assert_eq!(popup.selected, 0);
 }
+
+#[test]
+fn a_list_stops_covering_a_word_the_caret_left() {
+    let mut doc = opened("let alpha = alpha;", 6);
+    let mut popup = Popup::default();
+    complete::offer(&mut popup, &doc, [].into_iter(), "", false);
+    assert!(popup.open);
+    assert!(popup.still_covers(&doc));
+    // The caret steps back onto the space, where there is no word to complete.
+    doc.move_caret(3, false);
+    assert!(!popup.still_covers(&doc));
+    // Back where it was, and the list fits again: moving is not destructive by itself.
+    doc.move_caret(6, false);
+    assert!(popup.still_covers(&doc));
+}
+
+#[test]
+fn a_word_with_the_same_letters_still_covers_the_list() {
+    let mut doc = opened("let alpha = alpha;", 6);
+    let mut popup = Popup::default();
+    complete::offer(&mut popup, &doc, [].into_iter(), "", false);
+    assert!(popup.open);
+    // The second "alpha" begins with what was typed, so the list still describes it: only a
+    // caret that left the prefix behind closes the list.
+    doc.move_caret(17, false);
+    assert!(popup.still_covers(&doc));
+}

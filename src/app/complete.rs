@@ -83,6 +83,17 @@ impl Popup {
         self.items.get(self.selected)
     }
 
+    /// Whether the word under the caret still begins with what opened this list.
+    ///
+    /// The caret can move without the text changing — an arrow key, a click, a scroll — and the
+    /// list has to go with it, or it sits there describing a word nobody is on any more.
+    pub(crate) fn still_covers(&self, doc: &Doc) -> bool {
+        match prefix_of(doc, doc.caret(), 1) {
+            Some((_, typed)) => typed.to_lowercase().starts_with(&self.prefix.to_lowercase()),
+            None => false,
+        }
+    }
+
     /// Replace the typed prefix with the highlighted candidate.
     pub(crate) fn accept(&mut self, doc: &mut Doc) -> bool {
         let Some(candidate) = self.chosen() else {

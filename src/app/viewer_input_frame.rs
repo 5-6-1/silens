@@ -88,10 +88,16 @@ pub(crate) fn run(
         applied.changed = true;
     }
     let touched = changed || applied.changed;
-    // Typing opens the list; the shortcut opens it when nothing was typed.
+    // Typing opens the list; the shortcut opens it when nothing was typed. A list that no longer
+    // covers the word under the caret is closed first: moving the caret with the arrows or a click
+    // leaves the popup pointing at a word that is no longer there, and it used to stay until the
+    // next keystroke.
     if settings.editable
         && let Some(popup) = settings.complete.as_deref_mut()
     {
+        if popup.open && !popup.still_covers(doc) {
+            popup.close();
+        }
         let asked = super::complete_keys::asked(ui);
         if touched || asked {
             super::complete::offer(popup, doc, symbols.iter().map(String::as_str), keywords, asked);
