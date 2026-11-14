@@ -89,10 +89,27 @@ fn a_tab_that_indents_is_still_a_tab_without_a_list() {
     let mut app = crate::App::new();
     app.open(path);
     let ctx = egui::Context::default();
+    frame_at(&ctx, &mut app, Vec::new(), 0);
+    frame(&ctx, &mut app, vec![press(Key::Tab)]);
+    let (text, caret) = state(&app);
+    assert_eq!(text.lines().next(), Some("    use std::fmt;"), "indentation still works, once");
+    assert_eq!(caret, 4, "the caret stays after the step it just inserted, not at the line end");
+}
+
+#[test]
+fn a_tab_away_from_the_margin_steps_in_where_the_caret_is() {
+    // JetBrains' Tab is an insert, not a line operation: at the end of a line it leaves spaces
+    // there, and the caret keeps the place it had.
+    let path = fixture_dir("just-open-complete").join("tail.rs");
+    std::fs::write(&path, "use std::fmt;\n").expect("the fixture");
+    let mut app = crate::App::new();
+    app.open(path);
+    let ctx = egui::Context::default();
     frame_at(&ctx, &mut app, Vec::new(), 13);
     frame(&ctx, &mut app, vec![press(Key::Tab)]);
-    let (text, _) = state(&app);
-    assert_eq!(text.lines().next(), Some("    use std::fmt;"), "indentation still works, once");
+    let (text, caret) = state(&app);
+    assert_eq!(text.lines().next(), Some("use std::fmt;    "));
+    assert_eq!(caret, 17);
 }
 
 #[test]

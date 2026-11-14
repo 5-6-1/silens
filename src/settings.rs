@@ -55,6 +55,14 @@ pub struct Settings {
     pub sources: std::collections::BTreeMap<String, String>,
     /// Tabs to reopen: `path\tmode\tview-config\tedit-config`.
     pub session: Vec<String>,
+    /// How wide one indentation step is, in characters, when Tab or auto-indent inserts it.
+    ///
+    /// Three because that is what the reader asked for first (2/3/4 were all on the table); the
+    /// value is clamped to 1..=16 when parsed, so a hand-edited file cannot make a line start
+    /// past the right edge.
+    pub tab_width: u8,
+    /// Insert a real tab character instead of that many spaces.
+    pub indent_tabs: bool,
     /// Each configuration's typography: `字体码,字号,折行` by configuration name.
     ///
     /// It belongs to the configuration so a Markdown page and a log file keep their own
@@ -75,6 +83,8 @@ impl Default for Settings {
             config_for: Default::default(),
             syntax: Default::default(),
             rule: Default::default(),
+            tab_width: 4,
+            indent_tabs: false,
             keys: Default::default(),
             theme: "system".to_owned(),
             theme_name: None,
@@ -103,6 +113,14 @@ pub fn path() -> Option<PathBuf> {
 }
 
 impl Settings {
+    /// One indentation step, as Tab and the automatic indent insert it.
+    ///
+    /// A tab character when the reader asked for real tabs, otherwise that many spaces. `tab_width`
+    /// is clamped where it is parsed, so `repeat` cannot be asked for a line-length amount.
+    pub(crate) fn indent_unit(&self) -> String {
+        if self.indent_tabs { "\t".to_owned() } else { " ".repeat(usize::from(self.tab_width)) }
+    }
+
     pub fn load() -> Self {
         let Some(path) = path() else {
             return Self::default();
@@ -138,6 +156,12 @@ impl Settings {
                 }
                 "wrap" => settings.wrap = value == "true",
                 "auto_load_large" => settings.auto_load_large = value != "false",
+                "tab_width" => {
+                    if let Ok(width) = value.parse::<u8>() {
+                        settings.tab_width = width.clamp(1, 16);
+                    }
+                }
+                "indent_tabs" => settings.indent_tabs = value == "true",
                 "theme" => settings.theme = value.to_owned(),
                 "theme_name" => {
                     settings.theme_name = (!value.is_empty()).then(|| value.to_owned());
@@ -231,65 +255,6 @@ impl Settings {
     /// can see the state the window is actually in.
     pub(crate) fn render_effective(&self) -> String {
         self.body()
-    }
-
-    /// The text of every key, in file order, sections included.
-    fn body(&self) -> String {
-        // Grouped by what changes them: the window, the session, and the per-suffix map that is
-        // the real configuration surface. Headings are read back as nothing.
-        let mut text = String::from("# just-open settings\n\n[window]\n");
-        text.push_str(&format!("font_size = {}\n", self.font_size));
-        text.push_str(&format!("wrap = {}\n", self.wrap));
-        text.push_str(&format!("auto_load_large = {}\n", self.auto_load_large));
-        text.push_str(&format!("theme = {}\n", self.theme));
-        // Written only when they exist, so the plain file stays as short as the decision.
-        if let Some(name) = &self.theme_name {
-            text.push_str(&format!("theme_name = {name}\n"));
-        }
-        if self.brightness != 0 {
-            text.push_str(&format!("brightness = {}\n", self.brightness));
-        }
-        text.push_str(&format!("renderer = {}\n", self.renderer));
-        // Only the exceptional verdict is written: no line means the last launch found hardware.
-        if self.software_adapter {
-            text.push_str("adapter = software\n");
-        }
-        if let Some(face) = &self.font_file {
-            text.push_str(&format!("font_file = {face}\n"));
-        }
-        text.push_str(&format!("sidebar_open = {}\n", self.sidebar_open));
-        text.push_str(&format!("sidebar_width = {}\n", self.sidebar_width));
-        text.push_str("\n[session]\n");
-        for tab in &self.session {
-            text.push_str(&format!("session = {tab}\n"));
-        }
-        if let Some(last) = &self.last_path {
-            text.push_str(&format!("last_path = {}\n", last.display()));
-        }
-        if !self.mount.is_empty() {
-            text.push_str(&format!("mount = {}\n", self.mount.join(", ")));
-        }
-        text.push_str("\n[configuration]\n");
-        for (name, values) in &self.typography {
-            text.push_str(&format!("typography.{name} = {values}\n"));
-        }
-        // A configuration picked by hand for a suffix. The picker has always written this map,
-        // and nothing has ever saved it — so the choice lasted until the next launch.
-        for (suffix, language) in &self.syntax {
-            text.push_str(&format!("syntax.{suffix} = {language}\n"));
-        }
-        for (suffix, name) in &self.config_for {
-            text.push_str(&format!("config_for.{suffix} = {name}\n"));
-        }
-        for (suffix, values) in &self.rule {
-            for (field, value) in values {
-                text.push_str(&format!("rule.{suffix}.{field} = {value}\n"));
-            }
-        }
-        for (action, chord) in &self.keys {
-            text.push_str(&format!("key.{action} = {chord}\n"));
-        }
-        text
     }
 }
 

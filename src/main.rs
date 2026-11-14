@@ -17,6 +17,8 @@ mod mcp_tools;
 mod pack;
 mod renderer;
 mod settings;
+#[path = "settings_body.rs"]
+mod settings_body;
 mod settings_keys;
 mod setup;
 mod snapshot;

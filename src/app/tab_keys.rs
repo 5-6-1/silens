@@ -1,12 +1,18 @@
 //! Tab as an editing key: indentation in an editor, and nothing at all in a view.
+//!
+//! The behaviour is JetBrains': Tab inserts one indentation step at the caret, Shift+Tab takes
+//! one back, and with more than one line selected both of them move the whole selection. The step
+//! itself is a setting — `tab_width` spaces, or one real tab (`indent_tabs`).
+//!
+//! The old version replaced the caret's line with an indented copy of itself, which is why the
+//! caret jumped to the end of the line: the text under it had been thrown away and put back.
 
-use crate::app::indent::indented;
 use crate::configure::Mode;
 
 impl crate::App {
-    /// Tab in the text surface: indent the caret's line, or swallow the key in a view.
+    /// Tab in the text surface: indent, or swallow the key in a view.
     pub(crate) fn tab_key(&mut self, ctx: &egui::Context) {
-        let command = ctx.input(|input| input.modifiers.command);
+        let (command, shift) = ctx.input(|input| (input.modifiers.command, input.modifiers.shift));
         if command || !ctx.input(|input| input.key_pressed(egui::Key::Tab)) {
             return;
         }
@@ -21,7 +27,10 @@ impl crate::App {
         // the candidate was taken, which put the word in the wrong place.
         let completing = self.state.get(self.active).is_some_and(|state| state.view.complete.open);
         match self.mode {
-            Mode::Edit if !completing => self.indent_selection(1),
+            Mode::Edit if !completing => {
+                let unit = self.settings.indent_unit();
+                self.reindent(if shift { -1 } else { 1 }, &unit);
+            }
             // A view has nothing to indent, and nothing past this point may see the key.
             Mode::View => ctx.input_mut(|input| {
                 input
@@ -31,12 +40,11 @@ impl crate::App {
             _ => {}
         }
     }
-
-    /// Tab / Shift+Tab on the caret's line, the way a text editor behaves.
+    /// Tab / Shift+Tab in an editable document.
     ///
-    /// The model is the document, so the indentation is inserted *there*; the old version edited
-    /// the loaded window, and the change was silently discarded on the next model rebuild.
-    pub(crate) fn indent_selection(&mut self, direction: i32) {
+    /// The model is the document, so the change goes *there*; the old version edited the loaded
+    /// window, and the change was discarded on the next model rebuild.
+    pub(crate) fn reindent(&mut self, direction: i32, unit: &str) {
         let Some(doc) =
             self.state.get_mut(self.active).and_then(|state| state.edit.editor.as_mut())
         else {
@@ -45,17 +53,83 @@ impl crate::App {
         if doc.mapped_arc().is_some() {
             return;
         }
-        let (row, _) = doc.line_col(doc.caret());
-        let from = doc.index_of(row, 0);
-        let line = doc.line_text(row);
-        if line.is_empty() {
-            return;
-        }
-        let to = from + line.len();
-        let Some(changed) = indented(&line, direction) else {
-            return;
+        let caret = doc.caret();
+        let rows = match doc.selection() {
+            // A selection that ends at a line start stops on the line before it: Tab should not
+            // add indentation to a line the reader did not touch.
+            Some((from, to)) => {
+                let (first, _) = doc.line_col(from);
+                let (last, column) = doc.line_col(to);
+                (first, if column == 0 && last > first { last - 1 } else { last })
+            }
+            None => {
+                let (row, _) = doc.line_col(caret);
+                (row, row)
+            }
         };
-        doc.replace_range(from, to, &changed);
+        if rows.0 != rows.1 {
+            indent_rows(doc, rows.0, rows.1, direction, unit);
+        } else if direction > 0 {
+            doc.insert(unit);
+        } else {
+            unindent_before(doc, caret, unit);
+        }
         self.recompute_dirty(self.active);
     }
 }
+
+/// Add (`direction > 0`) or remove one indentation step on every row in `first..=last`.
+///
+/// Rows are edited from the bottom up so the offsets of the rows above stay valid, and the caret
+/// moves with the text it sits in.
+pub(crate) fn indent_rows(
+    doc: &mut crate::app::doc::Doc, first: usize, last: usize, direction: i32, unit: &str,
+) {
+    let mut caret = doc.caret();
+    for row in (first..=last).rev() {
+        let start = doc.index_of(row, 0);
+        let width = indentation(doc, row, unit);
+        if direction > 0 {
+            doc.replace_range(start, start, unit);
+            if start <= caret {
+                caret += unit.len();
+            }
+        } else if width > 0 {
+            doc.replace_range(start, start + width, "");
+            caret = caret.saturating_sub((start + width).min(caret) - start);
+        }
+    }
+    doc.move_caret(caret, false);
+}
+
+/// How many bytes of whitespace one step takes off the front of `row` (never past the indentation).
+fn indentation(doc: &crate::app::doc::Doc, row: usize, unit: &str) -> usize {
+    let line = doc.line_text(row);
+    if unit.starts_with('\t') {
+        // Tabs are one step each, but a line indented with spaces still has a step to take: one
+        // tab stop is whatever the reader set, so take up to that many spaces.
+        if line.starts_with('\t') {
+            return 1;
+        }
+        return line.bytes().take_while(|byte| *byte == b' ').count().min(8);
+    }
+    let spaces = line.bytes().take_while(|byte| *byte == b' ').count();
+    if spaces > 0 { spaces.min(unit.len()) } else { line.starts_with('\t') as usize }
+}
+
+/// Shift+Tab with one line selected: take one step of indentation off just before the caret.
+fn unindent_before(doc: &mut crate::app::doc::Doc, caret: usize, unit: &str) {
+    let (row, _) = doc.line_col(caret);
+    let start = doc.index_of(row, 0);
+    if caret <= start {
+        return;
+    }
+    let width = indentation(doc, row, unit).min(caret - start);
+    if width > 0 {
+        doc.replace_range(caret - width, caret, "");
+    }
+}
+
+#[cfg(test)]
+#[path = "tab_keys_tests.rs"]
+mod tests;
