@@ -11,6 +11,10 @@ use super::viewer::ViewSettings;
 use super::viewer_input::Canvas;
 use crate::theme;
 
+/// How far past the caret a matching bracket is looked for. A row can be a megabyte long, so
+/// the hunt is bounded: a pair further apart than this simply is not tinted.
+const REACH: usize = 4_096;
+
 /// A soft band behind the caret's row.
 pub(crate) fn line_band(painter: &Painter, canvas: &Canvas, line: usize) {
     let y = canvas.row_y(line);
@@ -30,8 +34,10 @@ pub(crate) fn indent_guides(
 ) {
     let guide = theme::guide();
     let advance = canvas.font_size * 0.6;
+    // A row can be a megabyte long, and this runs for every visible row every frame; the
+    // indentation is at the front, so 64 characters settle it.
     for line in first..last {
-        let text = doc.line_text(line);
+        let text = doc.line_prefix(line, 64);
         let spaces = text.chars().take_while(|character| *character == ' ').count();
         let depth = spaces / 4;
         if depth == 0 {
@@ -54,7 +60,12 @@ pub(crate) fn bracket_box(
     painter: &Painter, doc: &Doc, canvas: &Canvas, first: usize, last: usize,
 ) {
     let (caret_line, caret_column) = doc.line_col(doc.caret());
-    let line = doc.line_text(caret_line);
+    // Only the caret's neighbourhood matters, and a minified row can be hundreds of megabytes;
+    // reading the whole row here hung the window on such a file.
+    let line = doc.line_prefix(caret_line, caret_column.saturating_add(REACH));
+    if line.chars().count() <= caret_column {
+        return;
+    }
     let caret_byte = line.char_indices().nth(caret_column).map_or(line.len(), |(offset, _)| offset);
     let Some(matched) = bracket_pair(&line, caret_byte) else {
         return;
@@ -105,7 +116,9 @@ pub(crate) fn draw_matches(
         if line < first_row || line > last_row {
             continue;
         }
-        let line_text = doc.line_text(line);
+        let hit_chars = doc.char_of_byte(*end).saturating_sub(doc.char_of_byte(*start));
+        // Enough of the row to place this hit, and no more: the row may be a megabyte long.
+        let line_text = doc.line_prefix(line, column.saturating_add(hit_chars).saturating_add(64));
         // With wrap on, a match sits on its row's visual line, and its x starts at the
         // beginning of that chunk: measuring from the row's start put every hit far right of
         // the text, which is what made the hits look like they were somewhere else.
@@ -121,7 +134,6 @@ pub(crate) fn draw_matches(
         if visual < first || visual >= last {
             continue;
         }
-        let hit_chars = doc.char_of_byte(*end).saturating_sub(doc.char_of_byte(*start));
         // A hit entirely right of this chunk belongs to the next one.
         if column >= chunk_end && chunk_end > chunk_start {
             continue;
@@ -163,7 +175,7 @@ pub(crate) fn caret_x(
     font: &egui::FontId,
 ) -> f32 {
     let (line, column) = doc.line_col(doc.caret());
-    let line_text = doc.line_text(line);
+    let line_text = doc.line_prefix(line, column.saturating_add(1));
     let chunk_start = match settings.wrap() {
         Some(map) => map.chunk_of(column, &line_text).1,
         None => 0,

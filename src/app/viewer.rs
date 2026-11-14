@@ -306,7 +306,8 @@ pub(crate) fn view(
     if let Some((from, to)) = doc.composition() {
         let (line, column) = doc.line_col(from);
         if line >= first && line < last {
-            let before: String = doc.line_text(line).chars().take(column).collect();
+            // Bounded: the row may be a megabyte long and only the part before the caret is used.
+            let before = doc.line_prefix(line, column);
             let composed: String = doc.slice(from, to);
             let x = gutter + super::viewer_metrics::width(ui, &before, &font);
             let width = super::viewer_metrics::width(ui, &composed, &font);

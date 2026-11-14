@@ -57,13 +57,16 @@ impl<'a> Mapping<'a> {
         self.resolve(visual).0
     }
 
-    /// The visual line a caret position lands on, reading the row only when wrap needs its text.
+    /// The visual line a caret position lands on, reading only as much of the row as wrap needs.
     ///
-    /// `doc.line_text` copies the whole row, and a file can be one 500 MB line; a folded view has
-    /// no use for the text at all.
+    /// A file can be one 500 MB line, so this reads the row up to the caret (plus a margin) and
+    /// never copies the whole thing; a folded view has no use for the text at all.
     pub(crate) fn visual_of_doc(&self, doc: &super::doc::Doc, row: usize, column: usize) -> usize {
         match self.wrap {
-            Some(map) => map.visual_of(row, column, &doc.line_text(row)),
+            Some(map) => {
+                let text = doc.line_prefix(row, column.saturating_add(64));
+                map.visual_of(row, column, &text)
+            }
             None => self.folds.map_or(row, |folds| folds.visible(row)),
         }
     }
