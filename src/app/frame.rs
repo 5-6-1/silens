@@ -19,6 +19,11 @@ impl eframe::App for App {
         if !self.timed_first_frame {
             self.timed_first_frame = true;
             crate::timing("first frame");
+            // The window is created hidden so a reader never watches an empty frame while the
+            // first one is laid out; this is the moment it has something to show.
+            if std::mem::take(&mut self.hidden_until_painted) {
+                ui.ctx().send_viewport_cmd(egui::ViewportCommand::Visible(true));
+            }
         }
         for target in crate::app::links::drain(ui.ctx()) {
             match target {

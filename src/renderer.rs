@@ -97,6 +97,12 @@ pub(crate) fn cpu_fallback_child() -> bool {
 pub(crate) fn open(app: crate::App) -> eframe::Result<()> {
     use crate::app;
 
+    let mut app = app;
+    // The window opens hidden: the first frame is the expensive one on a big file (fonts, the
+    // first rows of syntax, the wrap index), and a reader who watched it arrive would see an
+    // empty white window for a moment. `frame::ui` shows it as soon as something is painted.
+    app.hidden_until_painted = true;
+
     // Which window to open. `--software` and `renderer = software` paint on the CPU by hand;
     // `auto` follows what the last launch found, so a machine whose only adapter is the software
     // one opens the CPU shell instead of a window that takes 477 ms a frame. Slower than a GPU,
@@ -183,6 +189,8 @@ pub(crate) fn native_options(settings: &Settings) -> eframe::NativeOptions {
             .with_inner_size(crate::app::startup::startup_size())
             .with_min_inner_size([520.0, 340.0])
             .with_decorations(false)
+            // Shown by the first painted frame, not before it (see `open`).
+            .with_visible(false)
             .with_title("just-open"),
         renderer: chosen(settings),
         ..Default::default()

@@ -161,6 +161,13 @@ impl Shell {
         self.paint.render(&mut target, &primitives, &out.textures_delta, out.pixels_per_point);
 
         self.blit();
+        // The first blit is the moment there is something to show; until then the window stayed
+        // hidden (see `resumed`).
+        if std::mem::take(&mut self.app.hidden_until_painted)
+            && let Some(window) = self.window.as_ref()
+        {
+            window.set_visible(true);
+        }
     }
 
     /// Hand the pixels already computed to the window.
@@ -227,6 +234,9 @@ impl ApplicationHandler for Shell {
         let attributes = Window::default_attributes()
             .with_title("just-open")
             .with_decorations(false)
+            // Hidden until the first frame is painted, so nobody watches an empty window while
+            // a big file's first rows are being laid out.
+            .with_visible(false)
             .with_min_inner_size(winit::dpi::LogicalSize::new(520.0, 340.0))
             .with_inner_size({
                 let size = crate::app::startup::startup_size();

@@ -101,6 +101,8 @@ pub(crate) struct App {
     /// Close that is waiting for the unsaved-changes answer.
     pub(crate) pending: Option<Pending>,
     pub(crate) timed_first_frame: bool,
+    /// The window was created hidden, so the first frame has to show it (see `frame::ui`).
+    pub(crate) hidden_until_painted: bool,
     /// Frame clock, running only when `JUST_OPEN_FRAMES` names a file.
     pub(crate) frames: crate::app::perf::Frames,
     /// How long the last frame really took, in milliseconds: a resize the view cannot keep up
@@ -199,6 +201,7 @@ impl App {
             notice_at: std::time::Instant::now(),
             theme_pending: false,
             timed_first_frame: false,
+            hidden_until_painted: false,
             frames: crate::app::perf::Frames::new(),
             frame_ms: 0.0,
             viewport_size: None,
