@@ -28,11 +28,15 @@ pub(crate) struct Rows<'a, 'b> {
     pub(crate) wide_chars: usize,
     /// Character widths, measured from the font, for the chunk boundaries.
     pub(crate) metrics: super::wrap::Metrics,
+    /// The row whose drawing starts part-way in, and where: `(row, start char, x of that
+    /// character)`. Only a row too long to measure at once is ever drawn this way.
+    pub(crate) long: Option<(usize, usize, f32)>,
 }
 
 /// Paint every visible visual line, plus its row number when it starts a row.
 pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
-    let Rows { ui, painter, doc, canvas, settings, font, first, last, wide_chars, metrics } = rows;
+    let Rows { ui, painter, doc, canvas, settings, font, first, last, wide_chars, metrics, long } =
+        rows;
     // Horizontal scrolling moves the text but not the row numbers, so the text is clipped at the
     // gutter: without that it slides over the numbers.
     let text_clip =
@@ -41,6 +45,9 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
     let mut fetched_row = usize::MAX;
     let mut row_text = String::new();
     let mut row_job: Option<egui::text::LayoutJob> = None;
+    // Where the fetched row starts, in characters and in x. Zero unless it is a long row drawn
+    // from a step boundary: then the glyphs start there and are placed at that boundary's x.
+    let mut row_start = (0usize, 0.0f32);
     // A row is coloured from the row above it when the tab keeps its parser state, so a comment
     // or a string that spans rows keeps its colour; a view without state colours each row alone.
     let grammar = settings.highlight.clone();
@@ -66,7 +73,17 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
             );
         }
         if row != fetched_row {
-            row_text = doc.line_prefix(row, wide_chars);
+            row_start = match long {
+                Some((long_row, start, px)) if long_row == row => (start, px),
+                _ => (0, 0.0),
+            };
+            // From a boundary, a window is enough: the text before it is off screen. From the
+            // start of the row, the prefix is what a galley can hold.
+            row_text = if row_start.0 == 0 {
+                doc.line_prefix(row, wide_chars)
+            } else {
+                doc.line_window(row, row_start.0, wide_chars)
+            };
             row_job = match (grammar.as_deref(), syntax.as_mut()) {
                 (Some(grammar), Some(rows)) => {
                     Some(rows.job(grammar, doc, wide_chars, row, &row_text, font.clone()))
@@ -106,7 +123,7 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
         };
         let width = galley.size().x;
         painter.with_clip_rect(text_clip).galley(
-            pos2(canvas.gutter - canvas.x_offset, y),
+            pos2(canvas.gutter + row_start.1 - canvas.x_offset, y),
             galley,
             settings.palette.text,
         );

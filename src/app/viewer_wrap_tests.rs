@@ -32,6 +32,7 @@ fn painted_wrapped(editable: bool) -> Vec<(i32, i32, String)> {
             rows: &mut rows,
             block_enter: false,
             followed: &mut followed,
+            row_width: None,
             wrap_enabled: true,
             wrap_cache: &mut wrap_cache,
             wrap_width: &mut wrap_width,
@@ -98,6 +99,7 @@ fn revealing_the_caret_uses_its_visual_line() {
             rows: &mut rows,
             block_enter: false,
             followed: &mut followed,
+            row_width: None,
             wrap_enabled: true,
             wrap_cache: &mut wrap_cache,
             wrap_width: &mut wrap_width,
@@ -136,6 +138,7 @@ fn shaped_columns(x_offset: f32) -> usize {
             rows: &mut rows,
             block_enter: false,
             followed: &mut followed,
+            row_width: None,
             wrap_enabled: false,
             wrap_cache: &mut wrap_cache,
             wrap_width: &mut wrap_width,
@@ -190,6 +193,7 @@ fn a_wrapped_row_paints_all_of_itself() {
             rows: &mut rows,
             block_enter: false,
             followed: &mut followed,
+            row_width: None,
             wrap_enabled: true,
             wrap_cache: &mut wrap_cache,
             wrap_width: &mut wrap_width,
@@ -267,6 +271,7 @@ fn painted_plain() -> Vec<(i32, i32, String)> {
             rows: &mut rows,
             block_enter: false,
             followed: &mut followed,
+            row_width: None,
             wrap_enabled: false,
             wrap_cache: &mut wrap_cache,
             wrap_width: &mut wrap_width,
@@ -281,4 +286,45 @@ fn painted_plain() -> Vec<(i32, i32, String)> {
         collect(clipped.shape, &mut painted);
     }
     painted
+}
+
+#[test]
+fn a_row_past_the_cap_leaves_the_page_unwrapped_and_says_which_row() {
+    // The index cannot cover a row longer than `LINE_CAP`, so the frame reports the row instead
+    // of painting a page that ends mid-row.
+    let ctx = Context::default();
+    let mut doc = Doc::new(format!("{}\n尾行\n", "a".repeat(crate::app::wrap_map::LINE_CAP + 1)));
+    let mut rows = RowCache::default();
+    let mut followed = usize::MAX;
+    let mut wrap_cache = None;
+    let mut wrap_width = 0.0;
+    let mut long_row = None;
+    let _ = ctx.run_ui(RawInput::default(), |ui| {
+        let settings = &mut ViewSettings {
+            font_size: 13.0,
+            font: egui::FontId::monospace(13.0),
+            palette: crate::theme::active(),
+            offset: 0.0,
+            x_offset: 0.0,
+            editable: true,
+            highlight: None,
+            matches: &[],
+            current_match: 0,
+            rows: &mut rows,
+            block_enter: false,
+            followed: &mut followed,
+            row_width: None,
+            wrap_enabled: true,
+            wrap_cache: &mut wrap_cache,
+            wrap_width: &mut wrap_width,
+            wrap_pin: None,
+            folds: None,
+            syntax: None,
+            wrap_measured_elsewhere: false,
+        };
+        let outcome = viewer::view(ui, &mut doc, 0, settings);
+        long_row = outcome.long_row;
+        assert!(settings.wrap().is_none(), "a truncated index is not a wrap");
+    });
+    assert_eq!(long_row, Some(0), "the first row is the one that could not be covered");
 }

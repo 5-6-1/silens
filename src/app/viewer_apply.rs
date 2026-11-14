@@ -83,6 +83,9 @@ pub(crate) fn apply(
             first: frame.first,
             top_pad: frame.top_pad,
             lines: frame.lines,
+            // A click is resolved before the frame knows which row is drawn from a boundary; the
+            // hit test then measures from that row's start, which is the safe answer.
+            long: None,
         };
         {}
         let (rows, menu) = super::viewer_input::pointer(ui, doc, &canvas, map, id);

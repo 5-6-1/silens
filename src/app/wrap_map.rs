@@ -20,6 +20,14 @@ use super::wrap;
 /// its cut were painted empty, which is the blank tail a wrapped long row showed.
 pub(crate) const LINE_CAP: usize = 20_000;
 
+/// The row whose length first stopped the index, if any.
+///
+/// A row past `LINE_CAP` cannot be wrapped honestly: the index would cover its first 20 000
+/// characters and the page would quietly drop the rest — a minified JSON on one line losing
+/// everything after the first screenful. The index therefore stops there, remembers which row
+/// did it, and the caller puts that tab back on horizontal scrolling and names the row.
+type LongRow = Option<usize>;
+
 /// Time a frame may spend measuring the index.
 ///
 /// A row costs about 2.3 µs, so a fixed row count is the wrong unit: 20 000 rows would be a
@@ -38,12 +46,19 @@ pub(crate) struct WrapMap {
     metrics: wrap::Metrics,
     /// Rows in the document this index targets.
     rows: usize,
+    /// The row that made the index give up, if any.
+    long_row: LongRow,
 }
 
 impl WrapMap {
     /// An empty index for a document of `rows` rows.
     pub(crate) fn new(usable: f32, metrics: wrap::Metrics, rows: usize) -> Self {
-        Self { starts: vec![0], usable, metrics, rows }
+        Self { starts: vec![0], usable, metrics, rows, long_row: None }
+    }
+
+    /// The row that stopped the index for being longer than [`LINE_CAP`], if any.
+    pub(crate) fn long_row(&self) -> LongRow {
+        self.long_row
     }
 
     /// Whether this index still describes the text at this width and size.
@@ -74,7 +89,7 @@ impl WrapMap {
 
     /// Whether every row has been measured.
     pub(crate) fn is_complete(&self) -> bool {
-        self.measured() >= self.rows
+        self.measured() >= self.rows || self.long_row.is_some()
     }
 
     /// Visual lines in the measured part of the document.
@@ -87,14 +102,22 @@ impl WrapMap {
     /// Same arithmetic as [`WrapMap::extend`], just computed elsewhere: a mapping can be walked
     /// by a worker without the model, which is what lets a 500 MB file become wrap-ready without
     /// stepping 256 rows per frame.
-    pub(crate) fn push_counts(&mut self, from: usize, counts: &[usize]) {
+    /// Take one message from the measuring worker.
+    pub(crate) fn push_measured(&mut self, batch: Measured) {
+        let (from, counts) = match batch {
+            Measured::Long(row) => {
+                self.long_row = Some(row);
+                return;
+            }
+            Measured::Counts { from, counts } => (from, counts),
+        };
         // A batch measured from a different row than the map reached is stale: the text
         // changed under the worker. Dropping it is cheaper than reconciling.
         if from != self.measured() {
             return;
         }
         let mut total = self.total();
-        for count in counts {
+        for count in &counts {
             if self.measured() >= self.rows {
                 return;
             }
@@ -112,7 +135,13 @@ impl WrapMap {
         }
         let mut total = self.total();
         for row in from..to {
-            let text = doc.line_prefix(row, LINE_CAP);
+            // One character past the cap is enough to tell "exactly at the cap" from "longer":
+            // the row that crosses it is why this index stops, and the caller scrolls instead.
+            let text = doc.line_prefix(row, LINE_CAP + 1);
+            if text.chars().count() > LINE_CAP {
+                self.long_row = Some(row);
+                return false;
+            }
             total += wrap::visual_lines(&text, self.usable, self.metrics);
             self.starts.push(total);
         }
@@ -141,6 +170,8 @@ impl WrapMap {
         if row >= self.measured() {
             return;
         }
+        // The same fetch as `extend`: a row that grew past the cap after an edit is measured to
+        // the cap here, and the edit is not allowed to change the map's identity.
         let text = doc.line_prefix(row, LINE_CAP);
         let now = wrap::visual_lines(&text, self.usable, self.metrics);
         let before = self.starts[row + 1].saturating_sub(self.starts[row]);
@@ -199,23 +230,43 @@ impl WrapMap {
 /// How many rows one message carries.
 const BATCH: usize = 8192;
 
+/// One message from the measuring worker: counts for a run of rows, or the row that stopped it.
+pub(crate) enum Measured {
+    Counts {
+        from: usize,
+        counts: Vec<usize>,
+    },
+    /// The index cannot cover this row: it is longer than [`LINE_CAP`].
+    Long(usize),
+}
+
 /// Measure every row of a mapping on its own thread, sending counts in batches.
 ///
 /// The mapping is shared, not copied: `Mapped` holds an `Arc<Mmap>`, so the worker reads the same
 /// pages the painter does. Results are identical to `extend` — the same `visual_lines` call over
-/// the same prefix — only the clock they share with the frame is gone.
+/// the same prefix — only the clock they share with the frame is gone. A row past the cap is
+/// reported rather than measured to the cap: a worker that quietly shortened it would put the
+/// silent truncation back on the path the frame never sees.
 pub(crate) fn measure_mapping(
     mapped: std::sync::Arc<crate::app::mapped::Mapped>, usable: f32, metrics: wrap::Metrics,
-    rows: usize, from: usize, done: &super::job::Batcher<(usize, Vec<usize>)>,
+    rows: usize, from: usize, done: &super::job::Batcher<Measured>,
 ) {
     let mut counts = Vec::with_capacity(BATCH);
     for row in from..rows {
-        let text = mapped.line_prefix(row, LINE_CAP);
+        let text = mapped.line_prefix(row, LINE_CAP + 1);
+        if text.chars().count() > LINE_CAP {
+            if !counts.is_empty() {
+                let start = row - counts.len();
+                let _ = done.send(Measured::Counts { from: start, counts });
+            }
+            let _ = done.send(Measured::Long(row));
+            return;
+        }
         counts.push(wrap::visual_lines(&text, usable, metrics));
         if counts.len() == BATCH {
             let batch = std::mem::take(&mut counts);
             let start = row + 1 - batch.len();
-            if !done.send((start, batch)) {
+            if !done.send(Measured::Counts { from: start, counts: batch }) {
                 return;
             }
             counts = Vec::with_capacity(BATCH);
@@ -223,7 +274,7 @@ pub(crate) fn measure_mapping(
     }
     if !counts.is_empty() {
         let start = rows - counts.len();
-        let _ = done.send((start, counts));
+        let _ = done.send(Measured::Counts { from: start, counts });
     }
 }
 

@@ -108,18 +108,19 @@ pub(crate) fn view(
     let (first, pre_input_last) = visible_rows(offset, viewport_h, row_h, lines);
     // Horizontal travel is bounded by the widest row on screen: a document that fits gets no
     // bar, and a single long line cannot drag the view a thousand screens to the right.
-    let widest = super::viewer_xscroll::visible_row_widths(
-        doc,
-        settings.mapping(),
-        first,
-        pre_input_last,
-        metrics,
-    );
-    // Wrapped rows always fit, so a wrapped view has no horizontal travel at all.
+    let table = settings.row_width.as_deref().and_then(Option::as_ref);
     let mut max_x = if settings.wrap_enabled {
         0.0
     } else {
-        super::viewer_xscroll::max_x(&widest, clip.width() - gutter_width)
+        super::viewer_xscroll::travel(
+            doc,
+            settings.mapping(),
+            first,
+            pre_input_last,
+            metrics,
+            table,
+            clip.width() - gutter_width,
+        )
     };
     let mut x_offset = settings.x_offset.clamp(0.0, max_x);
     let dx = super::viewer_wheel::wheel_dx(ui);
@@ -174,19 +175,24 @@ pub(crate) fn view(
         *settings.followed = caret;
     }
 
-    if std::env::var_os("JUST_OPEN_TIMING").is_some() {
-        eprintln!("[xscroll] x_offset={x_offset:.1} max_x={max_x:.1}");
-    }
+    super::viewer_debug::xscroll(x_offset, max_x);
     let painter = ui.painter().clone();
     // Input and caret-following may have moved the view; the painter needs the new range.
     let (first, last) = visible_rows(offset, viewport_h, row_h, lines);
     // The visible range moved, so the horizontal bound follows it.
-    let widest =
-        super::viewer_xscroll::visible_row_widths(doc, settings.mapping(), first, last, metrics);
     max_x = if settings.wrap_enabled {
         0.0
     } else {
-        super::viewer_xscroll::max_x(&widest, clip.width() - gutter_width)
+        let table = settings.row_width.as_deref().and_then(Option::as_ref);
+        super::viewer_xscroll::travel(
+            doc,
+            settings.mapping(),
+            first,
+            last,
+            metrics,
+            table,
+            clip.width() - gutter_width,
+        )
     };
     x_offset = x_offset.clamp(0.0, max_x);
     // A drag that leaves the text area sideways keeps scrolling, like the vertical rule.
@@ -198,14 +204,22 @@ pub(crate) fn view(
             x_offset = (x_offset + push * 0.01).clamp(0.0, max_x);
         }
     }
-    // How much of a row to shape. A wrapped row is drawn across several visual lines, so the
-    // whole row is needed up to the same cap the map uses; an unwrapped row only needs what
-    // is on screen *plus* what horizontal scrolling brings in. Getting either wrong is blank
-    // paper over text the file has.
+    // How much of a row to shape: a wrapped row is drawn across several visual lines up to the
+    // map's own cap, an unwrapped one only what is on screen plus what scrolling brings in.
+    // Getting either wrong is blank paper over text the file has. A row longer than a frame may
+    // measure is drawn from a step boundary instead, so it can be read from any column.
+    let long = if settings.wrap_enabled {
+        None
+    } else {
+        settings.row_width.as_deref_mut().and_then(|slot| {
+            super::row_width::window_for(slot, doc, first, last, metrics, x_offset)
+        })
+    };
+    let window_px = long.map_or(0.0, |(_, _, px)| px);
     let wide_chars = if settings.wrap_enabled {
         super::wrap_map::LINE_CAP
     } else {
-        let usable_width = clip.width() + x_offset - gutter_width;
+        let usable_width = clip.width() + (x_offset - window_px) - gutter_width;
         super::text_util::row_char_budget(usable_width, settings.font_size)
     };
     // The painter only needs positions near the viewport, so subtract the first row's
@@ -214,10 +228,7 @@ pub(crate) fn view(
         super::text_util::row_y(clip.top(), TOP_PAD, first, line, row_h, offset)
     };
 
-    if std::env::var_os("JUST_OPEN_IME_LOG").is_some() {
-        let (line, column) = doc.line_col(doc.caret());
-        eprintln!("[input] buffer chars={} caret={line}:{column}", doc.text().chars().count());
-    }
+    super::viewer_debug::ime(doc);
 
     if let Some(next) = super::viewer_xscroll::bar(ui, &painter, clip, x_offset, max_x) {
         x_offset = next;
@@ -244,9 +255,7 @@ pub(crate) fn view(
 
     // Selection band next, so the text draws over it. It runs character by character, so
     // selecting a few characters of a long row shows a few characters.
-    {
-        crate::timing("before selection");
-    }
+    crate::timing("before selection");
     super::viewer_selection::draw(
         ui,
         &painter,
@@ -274,6 +283,7 @@ pub(crate) fn view(
         last,
         wide_chars,
         metrics,
+        long,
     });
 
     if settings.editable {
@@ -301,23 +311,15 @@ pub(crate) fn view(
         }
     }
 
-    // The IME composition is text like any other; the underline is the only cue it needs,
-    // and it is positioned by the same measurement as the caret.
-    if let Some((from, to)) = doc.composition() {
-        let (line, column) = doc.line_col(from);
-        if line >= first && line < last {
-            // Bounded: the row may be a megabyte long and only the part before the caret is used.
-            let before = doc.line_prefix(line, column);
-            let composed: String = doc.slice(from, to);
-            let x = gutter + super::viewer_metrics::width(ui, &before, &font);
-            let width = super::viewer_metrics::width(ui, &composed, &font);
-            let y = top_of(line, offset) + row_h - 1.5;
-            painter.line_segment(
-                [pos2(x, y), pos2(x + width, y)],
-                egui::Stroke::new(1.0, settings.palette.accent),
-            );
-        }
-    }
+    super::viewer_cues::composition_underline(
+        ui,
+        &painter,
+        doc,
+        &canvas,
+        &font,
+        (first, last),
+        settings.palette.accent,
+    );
 
     {
         crate::timing("after rows");
@@ -331,7 +333,8 @@ pub(crate) fn view(
         offset = wanted.clamp(0.0, max_offset);
     }
 
-    ViewOutcome { changed, offset, x_offset, fold_toggle, menu, wrap: hold.phase }
+    let long_row = settings.wrap_cache.as_ref().and_then(|map| map.long_row());
+    ViewOutcome { changed, offset, x_offset, fold_toggle, menu, wrap: hold.phase, long_row }
 }
 
 #[cfg(test)]

@@ -166,6 +166,29 @@ pub(crate) fn draw_matches(
     }
 }
 
+/// The IME composition is text like any other: it needs the underline that shows what is being
+/// composed, drawn where the composition starts and as wide as its text.
+pub(crate) fn composition_underline(
+    ui: &egui::Ui, painter: &Painter, doc: &Doc, canvas: &Canvas, font: &egui::FontId,
+    span: (usize, usize), accent: egui::Color32,
+) {
+    let (first, last) = span;
+    let Some((from, to)) = doc.composition() else {
+        return;
+    };
+    let (line, column) = doc.line_col(from);
+    if line < first || line >= last {
+        return;
+    }
+    // Bounded: the row may be a megabyte long and only the part before the caret is used.
+    let before = doc.line_prefix(line, column);
+    let composed: String = doc.slice(from, to);
+    let x = canvas.gutter - canvas.x_offset + super::viewer_metrics::width(ui, &before, font);
+    let width = super::viewer_metrics::width(ui, &composed, font);
+    let y = canvas.row_y(line) + canvas.row_h - 1.5;
+    painter.line_segment([pos2(x, y), pos2(x + width, y)], Stroke::new(1.0, accent));
+}
+
 /// Screen x of the caret.
 ///
 /// A wrapped row is drawn in chunks, so the x is measured from the start of the caret's own

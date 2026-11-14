@@ -48,12 +48,20 @@ pub(crate) struct ViewSettings<'a> {
     /// The caret this tab last scrolled into view. A different caret is followed; the
     /// same caret is left alone, so the wheel and the scrollbar can move the view freely.
     pub(crate) followed: &'a mut usize,
+    /// The width table of a row too long to measure at once. `None` in a test view, and for
+    /// every file whose rows are short enough to measure as they are drawn.
+    pub(crate) row_width: Option<&'a mut Option<super::row_width::RowWidth>>,
 }
 
 impl ViewSettings<'_> {
     /// The visual-line map, when wrap is on for this tab.
     pub(crate) fn wrap(&self) -> Option<&super::wrap_map::WrapMap> {
-        if self.wrap_enabled { self.wrap_cache.as_ref() } else { None }
+        // An index that stopped at a row longer than it can cover is not a wrap: the rest of
+        // that row has nowhere to be drawn, so the page goes back to horizontal scrolling and
+        // the caller names the row that forced it.
+        self.wrap_enabled
+            .then(|| self.wrap_cache.as_ref().filter(|map| map.long_row().is_none()))
+            .flatten()
     }
 
     /// How rows and visual lines meet this frame: wrapped, folded, or one to one.
@@ -73,4 +81,8 @@ pub(crate) struct ViewOutcome {
     pub(crate) menu: Option<crate::Action>,
     /// What the wrap index is doing, for the spinner in the middle of the view.
     pub(crate) wrap: super::wrap_hold::Phase,
+    /// The row that stopped the wrap index for being longer than it can cover. The caller turns
+    /// wrap off for the tab and says so, because the alternative is a page that silently drops
+    /// everything past the index's cut.
+    pub(crate) long_row: Option<usize>,
 }

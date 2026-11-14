@@ -80,7 +80,7 @@ fn a_worker_measured_index_matches_the_one_the_frame_measures() {
     let mut batched = crate::app::job::Batch::spawn("wrap test", 0, move |sender, _| {
         measure_mapping(handle, WIDTH, wrap::Metrics::estimate(SIZE), doc.line_count(), 0, &sender)
     });
-    while batched.drain(|(from, counts)| actual.push_counts(from, &counts)) {}
+    while batched.drain(|batch| actual.push_measured(batch)) {}
 
     assert_eq!(actual.measured(), expected.measured());
     assert_eq!(actual.total(), expected.total(), "same visual line count");
@@ -123,4 +123,52 @@ fn an_edit_that_keeps_the_line_count_leaves_the_totals_alone() {
     let edited = Doc::new("1\n2\n".to_owned());
     map.note_row_changed(&edited, 0);
     assert_eq!(map.total(), before);
+}
+
+#[test]
+fn a_row_past_the_cap_stops_the_index_instead_of_being_cut_short() {
+    // 20 000 characters is the most the index reads. A row of 20 001 is not wrapped to 20 000
+    // and left there: that page would end mid-row and never say so.
+    let long = format!("{}\nsecond\n", "a".repeat(LINE_CAP + 1));
+    let doc = Doc::new(long);
+    let mut map = WrapMap::new(WIDTH, wrap::Metrics::estimate(SIZE), 2);
+    assert!(map.long_row().is_none(), "nothing measured yet");
+    assert!(!map.extend(&doc, 2), "measuring stopped at that row");
+    assert_eq!(map.long_row(), Some(0), "and remembers which row it was");
+    assert!(map.is_complete(), "the index will never cover this document");
+    assert_eq!(map.measured(), 0, "the row itself was not counted");
+    assert!(!map.extend(&doc, 2), "and re-measuring does not start over");
+}
+
+#[test]
+fn a_row_exactly_at_the_cap_is_still_wrapped() {
+    let doc = Doc::new(format!("{}\nsecond\n", "a".repeat(LINE_CAP)));
+    let mut map = WrapMap::new(WIDTH, wrap::Metrics::estimate(SIZE), 2);
+    assert!(map.extend(&doc, 2), "the cap itself is inside the index");
+    assert!(map.long_row().is_none());
+    assert!(map.is_complete());
+    assert_eq!(map.measured(), 2);
+}
+
+#[test]
+fn the_worker_reports_the_row_it_could_not_cover() {
+    let dir = std::env::temp_dir().join("just-open-wrap-long");
+    std::fs::create_dir_all(&dir).expect("a place for the sample");
+    let path = dir.join("long.txt");
+    std::fs::write(&path, format!("{}\nshort\n", "a".repeat(LINE_CAP + 50))).expect("sample");
+    let mapped = crate::app::mapped::Mapped::open(&path).expect("map");
+    while mapped.progress().is_some() {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    let handle = std::sync::Arc::new(mapped);
+    let mut map = WrapMap::new(WIDTH, wrap::Metrics::estimate(SIZE), 2);
+    let mut batched = crate::app::job::Batch::spawn("wrap long", 0, move |sender, _| {
+        measure_mapping(handle, WIDTH, wrap::Metrics::estimate(SIZE), 2, 0, &sender)
+    });
+    while batched.drain(|batch| map.push_measured(batch)) {}
+    assert_eq!(
+        map.long_row(),
+        Some(0),
+        "the worker says which row it stopped at instead of sending a truncated count"
+    );
 }

@@ -134,16 +134,19 @@ impl crate::App {
             {
                 let (usable, metrics, rows, from) =
                     (map.usable(), map.metrics(), map.rows(), map.measured());
-                state.view.wrap_tail =
-                    Some(super::job::Batch::spawn("wrap index", 0, move |sender, _| {
+                state.view.wrap_tail = Some(super::job::Batch::<super::wrap_map::Measured>::spawn(
+                    "wrap index",
+                    0,
+                    move |sender, _| {
                         super::wrap_map::measure_mapping(
                             mapped, usable, metrics, rows, from, &sender,
                         );
-                    }));
+                    },
+                ));
             }
             let mut finished = false;
             if let Some(tail) = state.view.wrap_tail.as_mut() {
-                let alive = tail.drain(|(from, counts)| map.push_counts(from, &counts));
+                let alive = tail.drain(|batch| map.push_measured(batch));
                 finished = !alive;
             }
             if map.is_complete() || finished {
@@ -179,6 +182,7 @@ impl crate::App {
             folds: Some(&mut state.view.folds),
             syntax: Some(&mut state.view.syntax),
             followed: &mut state.view.followed_caret,
+            row_width: Some(&mut state.view.row_width),
         };
         let outcome = view(ui, doc_state, index, settings);
         state.view.wrap_phase = outcome.wrap;
@@ -223,10 +227,27 @@ impl crate::App {
         }
         state.view.edit_offset = outcome.offset;
         state.view.x_offset = outcome.x_offset;
+        // An index that stopped at a row it cannot cover leaves the rest of that row undrawn:
+        // drop it, so turning wrap back on measures afresh instead of reusing a truncated map.
+        let long_row = outcome.long_row;
+        if long_row.is_some() {
+            state.view.wrap_cache = None;
+        }
         // The right-click menu answers with an action, exactly like the menu bar: applying it
         // here means the model has been let go of, so it can rebuild the document it touches.
         if let Some(action) = menu {
             self.apply(action, ui.ctx());
+        }
+        // Wrap cannot show a row longer than the index covers, so the tab goes back to
+        // horizontal scrolling and the reader is told which row made that necessary — the
+        // alternative was a page that quietly ended mid-row.
+        if let Some(row) = long_row {
+            self.set_parameter("wrap", 0.0);
+            self.notice_error(format!(
+                "第 {} 行太长（超过 {} 个字符），这一页改用横向滚动",
+                row + 1,
+                super::wrap_map::LINE_CAP
+            ));
         }
     }
 }

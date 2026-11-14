@@ -25,6 +25,8 @@ pub(crate) struct Canvas {
     pub(crate) first: usize,
     pub(crate) top_pad: f32,
     pub(crate) lines: usize,
+    /// The row drawn from part-way in, and where: `(row, start char, x of that character)`.
+    pub(crate) long: Option<(usize, usize, f32)>,
 }
 
 impl Canvas {
@@ -45,6 +47,7 @@ impl Canvas {
             first,
             top_pad,
             lines,
+            long: None,
         }
     }
 
@@ -82,16 +85,38 @@ impl Canvas {
                 let end = starts.get(chunk + 1).copied().unwrap_or_else(|| text.chars().count());
                 (row, base, end)
             }
-            None => (map.row(visual), 0, usize::MAX),
+            None => {
+                // A row too long to draw from its first character is drawn from a step boundary;
+                // the click is measured from the same place, or it would land at the start of the
+                // row while the reader looks at its millionth column.
+                let row = map.row(visual);
+                let base = match self.long {
+                    Some((long_row, start, _)) if long_row == row => start,
+                    _ => 0,
+                };
+                (row, base, usize::MAX)
+            }
         };
         // A window, not the row. On a file that is one 500 MB line this copied the row twice per
-        // pointer event — the drag froze the window — and a click can only land on screen.
-        let window = doc.line_prefix(row, base.saturating_add(CLICK_CAP));
-        let chunk: String = window.chars().skip(base).take(end.saturating_sub(base)).collect();
+        // pointer event — the drag froze the window — and a click can only land on screen. The
+        // window starts where the drawing starts, so its first character is column `base`.
+        let mut chunk: String = if base == 0 {
+            doc.line_prefix(row, CLICK_CAP)
+        } else {
+            doc.line_window(row, base, CLICK_CAP)
+        };
+        if end != usize::MAX {
+            chunk = chunk.chars().take(end.saturating_sub(base)).collect();
+        }
         // Measure with the size the row was drawn at: the configuration's, not a global copy.
         let font = egui::FontId::monospace(self.font_size);
-        // The text is painted `x_offset` to the left, so a click has to add it back.
-        let target = x - self.gutter + self.x_offset;
+        // The text is painted `x_offset` to the left, so a click has to add it back; a long row is
+        // painted from its boundary, whose own x is subtracted the same way.
+        let start_px = match self.long {
+            Some((long_row, _, px)) if long_row == row && base != 0 => px,
+            _ => 0.0,
+        };
+        let target = x - self.gutter + self.x_offset - start_px;
         let local = super::viewer_metrics::column_at(ui, &chunk, &font, target);
         doc.index_of(row, base + local)
     }
@@ -133,6 +158,7 @@ mod tests {
             first: 0,
             top_pad: 0.0,
             lines: 1000,
+            long: None,
         }
     }
 

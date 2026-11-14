@@ -93,26 +93,75 @@ pub(crate) fn drag_scroll(clip: Rect, x: f32) -> f32 {
 }
 
 /// Width of the widest visible row, by the same advance model the wrapping uses.
-/// How much of a row the scroll bar measures. A file can be one single line (`big_code_one_line.rs`
-/// was 500 MB of them): measuring the whole line shaped 500 million characters every frame and the
-/// window stopped responding. The same cap as the wrap map keeps the two consistent.
+///
+/// How much of a row is walked for its width. A file can be one single line (`big_code_one_line.rs`
+/// is 500 MB of them): measuring the whole line shaped 500 million characters every frame and the
+/// window stopped responding. What is walked is a sample; the rest of the row is estimated from
+/// the rate that sample measured, so the bar still reaches the last character of the line.
 pub(crate) const MEASURED_CHARS: usize = super::wrap_map::LINE_CAP;
 
 pub(crate) fn visible_row_widths(
     doc: &super::doc::Doc, map: super::mapping::Mapping<'_>, first: usize, last: usize,
-    metrics: super::wrap::Metrics,
+    metrics: super::wrap::Metrics, table: Option<&super::row_width::RowWidth>,
 ) -> Vec<f32> {
     (first..last)
         .map(|visual| {
             let line = map.row(visual);
-            // `line_prefix` copies at most the cap; `line_text` would copy the whole row first.
-            doc.line_prefix(line, MEASURED_CHARS)
-                .chars()
-                .map(|character| metrics.advance(character))
-                .sum()
+            // A row with a step table already knows its width, exactly once it has been walked.
+            if let Some(table) =
+                table.filter(|table| table.matches(line, doc.line_bytes(line), metrics))
+            {
+                return table.width();
+            }
+            // `line_prefix` copies at most the sample; `line_text` would copy the whole row first.
+            let sample = doc.line_prefix(line, MEASURED_CHARS);
+            let measured: f32 = sample.chars().map(|character| metrics.advance(character)).sum();
+            let bytes = doc.line_bytes(line);
+            if bytes <= sample.len() {
+                return measured;
+            }
+            // The rest of the row at the rate the sample set. A line of 500 MB is no longer
+            // reachable only up to its twentieth-thousandth character, which read as "the row
+            // is shown incompletely" — the bar stopped a third of a screen into a minified file.
+            let per_byte = measured / sample.len().max(1) as f32;
+            measured + (bytes - sample.len()) as f32 * per_byte
         })
         .collect()
 }
+
+/// The longest visible row, when it is longer than measuring as it is drawn can cover.
+///
+/// Past this size the row is not measured from its first character every frame: a step table
+/// (`super::row_width`) walks it once, so the page can draw from *any* column and reach the end.
+pub(crate) const LONG_ROW_BYTES: usize = 256 * 1024;
+
+/// The bound horizontal scrolling may reach this frame, for the rows on screen.
+///
+/// A document that fits gets no bar at all; a single long row still gives one that reaches its
+/// last character. `table` is the step table of that row, when the tab has one.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn travel(
+    doc: &super::doc::Doc, map: super::mapping::Mapping<'_>, first: usize, last: usize,
+    metrics: super::wrap::Metrics, table: Option<&super::row_width::RowWidth>, viewport: f32,
+) -> f32 {
+    let widest = visible_row_widths(doc, map, first, last, metrics, table);
+    max_x(&widest, viewport)
+}
+
+/// The visible row that needs a step table, with its length in bytes.
+pub(crate) fn longest_row(
+    doc: &super::doc::Doc, first: usize, last: usize,
+) -> Option<(usize, usize)> {
+    let mut longest: Option<(usize, usize)> = None;
+    for row in first..last.max(first + 1) {
+        let bytes = doc.line_bytes(row);
+        if bytes > LONG_ROW_BYTES && longest.is_none_or(|(_, best)| bytes > best) {
+            longest = Some((row, bytes));
+        }
+    }
+    longest
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -92,7 +92,9 @@ pub(crate) struct TabView {
     /// What the wrap index was doing last frame, for the spinner.
     pub(crate) wrap_phase: crate::app::wrap_hold::Phase,
     /// The worker still measuring the wrap index, and how far it has got.
-    pub(crate) wrap_tail: Option<crate::app::job::Batch<(usize, Vec<usize>)>>,
+    pub(crate) wrap_tail: Option<crate::app::job::Batch<crate::app::wrap_map::Measured>>,
+    /// The width of one row too long to measure at once, walked a step per frame.
+    pub(crate) row_width: Option<crate::app::row_width::RowWidth>,
     /// The blocks this tab has folded away; a reload reconciles them with the new line count.
     pub(crate) folds: crate::app::folds::Folds,
     /// Blocks the reader had folded when the file was last closed, waiting for a model to apply

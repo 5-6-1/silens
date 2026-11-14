@@ -38,4 +38,21 @@ impl Doc {
             Body::Mapped(mapped) => mapped.line(index).to_owned(),
         }
     }
+
+    /// Bytes in a row, terminator included. Cheap on both bodies: the rope's sum tree knows it,
+    /// the mapping's index has the next row's start.
+    pub(crate) fn line_bytes(&self, index: usize) -> usize {
+        match &self.body {
+            Body::Rope(editor) => editor.line_bytes(index),
+            Body::Mapped(mapped) => mapped.line_bytes(index),
+        }
+    }
+
+    /// A window into a row: `max_chars` characters starting at `from`, without copying the row.
+    pub(crate) fn line_window(&self, index: usize, from: usize, max_chars: usize) -> String {
+        match &self.body {
+            Body::Rope(editor) => editor.line_window(index, from, max_chars),
+            Body::Mapped(mapped) => mapped.line_window(index, from, max_chars),
+        }
+    }
 }
