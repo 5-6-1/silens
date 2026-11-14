@@ -164,48 +164,6 @@ impl Mapped {
         &self.map
     }
 
-    /// A window into a row: `max_chars` characters from `from`, without copying what came before.
-    ///
-    /// Skipping still walks the bytes, but it walks them one at a time instead of building a
-    /// `String` of everything skipped: the page scrolls to column 300 000 000 without allocating
-    /// 300 MB first. The window itself is cut on a byte multiple of four, the widest a UTF-8
-    /// character can be here, so the window never has to re-read.
-    pub(crate) fn line_window(&self, row: usize, from: usize, max_chars: usize) -> String {
-        let start = self.line_start(row) as usize;
-        let end = self
-            .index
-            .starts
-            .read()
-            .ok()
-            .and_then(|starts| starts.get(row + 1).copied())
-            .unwrap_or(self.len()) as usize;
-        let end = end.min(self.map.len());
-        if from == 0 {
-            return self.line_prefix(row, max_chars);
-        }
-        // Walk characters up to the window, then read the window in one slice.
-        let bytes = self.map.get(start..end).unwrap_or(&[]);
-        let mut skipped = 0usize;
-        let mut at = 0usize;
-        while skipped < from && at < bytes.len() {
-            // A byte that is not a continuation byte starts a character.
-            if (bytes[at] & 0xC0) != 0x80 {
-                skipped += 1;
-            }
-            at += 1;
-        }
-        let window = end.min(start + at);
-        let bytes = self.map.get(window..end.min(window + max_chars.saturating_mul(4) + 4));
-        let bytes = bytes.unwrap_or(&[]);
-        let text = match std::str::from_utf8(bytes) {
-            Ok(text) => text,
-            Err(error) => std::str::from_utf8(&bytes[..error.valid_up_to()]).unwrap_or(""),
-        };
-        let window_text: String = text.chars().take(max_chars).collect();
-        let window_text = window_text.strip_suffix('\n').unwrap_or(&window_text);
-        window_text.strip_suffix('\r').unwrap_or(window_text).to_owned()
-    }
-
     /// The row a byte offset falls on.
     pub(crate) fn row_of(&self, byte: u64) -> usize {
         self.index

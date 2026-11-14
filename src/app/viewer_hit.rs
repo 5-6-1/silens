@@ -6,8 +6,14 @@
 use egui::Rect;
 
 use super::doc::Doc;
-/// How much of a row a click may measure: more than any screen can show.
-const CLICK_CAP: usize = 20_000;
+
+/// How many characters a screen can hold at this size, with slack.
+///
+/// A click needs the text under the pointer and nothing else; measuring a fixed 20 000 characters
+/// was a second limit on where a click could land, on top of the one the scroll bar had.
+fn window_chars(width: f32, font_size: f32) -> usize {
+    ((width / (font_size * 0.5)).max(1.0) as usize).saturating_add(64)
+}
 pub(crate) struct Canvas {
     pub(crate) clip: Rect,
     pub(crate) gutter: f32,
@@ -25,8 +31,8 @@ pub(crate) struct Canvas {
     pub(crate) first: usize,
     pub(crate) top_pad: f32,
     pub(crate) lines: usize,
-    /// The row drawn from part-way in, and where: `(row, start char, x of that character)`.
-    pub(crate) long: Option<(usize, usize, f32)>,
+    /// The row drawn from part-way in, and where: `(row, start char, start byte, x)`.
+    pub(crate) long: Option<(usize, usize, usize, f32)>,
 }
 
 impl Canvas {
@@ -76,34 +82,35 @@ impl Canvas {
         let visual = self.first + (down / self.row_h as f64).floor().max(0.0) as usize;
         let visual = visual.min(self.lines.saturating_sub(1));
         // A visual line is a row when wrap is off, and a chunk of a row when it is on.
-        let (row, base, end) = match map.wrap() {
+        let (row, base, bytes, end) = match map.wrap() {
             Some(map) => {
                 let (row, chunk) = map.resolve(visual);
                 let text = doc.line_text(row);
                 let starts = super::wrap::chunk_starts(&text, map.usable(), map.metrics());
                 let base = starts.get(chunk).copied().unwrap_or(0);
                 let end = starts.get(chunk + 1).copied().unwrap_or_else(|| text.chars().count());
-                (row, base, end)
+                (row, base, 0, end)
             }
             None => {
                 // A row too long to draw from its first character is drawn from a step boundary;
                 // the click is measured from the same place, or it would land at the start of the
                 // row while the reader looks at its millionth column.
                 let row = map.row(visual);
-                let base = match self.long {
-                    Some((long_row, start, _)) if long_row == row => start,
-                    _ => 0,
+                let (base, bytes) = match self.long {
+                    Some((long_row, start, at, _)) if long_row == row => (start, at),
+                    _ => (0, 0),
                 };
-                (row, base, usize::MAX)
+                (row, base, bytes, usize::MAX)
             }
         };
         // A window, not the row. On a file that is one 500 MB line this copied the row twice per
         // pointer event — the drag froze the window — and a click can only land on screen. The
         // window starts where the drawing starts, so its first character is column `base`.
+        let chars = window_chars(self.clip.width(), self.font_size);
         let mut chunk: String = if base == 0 {
-            doc.line_prefix(row, CLICK_CAP)
+            doc.line_prefix(row, chars)
         } else {
-            doc.line_window(row, base, CLICK_CAP)
+            doc.row_chunk(row, bytes, chars).0
         };
         if end != usize::MAX {
             chunk = chunk.chars().take(end.saturating_sub(base)).collect();
@@ -113,7 +120,7 @@ impl Canvas {
         // The text is painted `x_offset` to the left, so a click has to add it back; a long row is
         // painted from its boundary, whose own x is subtracted the same way.
         let start_px = match self.long {
-            Some((long_row, _, px)) if long_row == row && base != 0 => px,
+            Some((long_row, _, _, px)) if long_row == row && base != 0 => px,
             _ => 0.0,
         };
         let target = x - self.gutter + self.x_offset - start_px;

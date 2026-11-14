@@ -129,8 +129,21 @@ pub(crate) fn view(
     }
     let mut changed = false;
     let mut scroll = 0.0;
-    // Filled when the reader picks something from the right-click menu.
+    // Set when the reader picks something from the right-click menu.
     let mut menu = None;
+    // Scroll the caret into view only when it moved. Doing it every frame is what made
+    // the view snap back to the caret and made scrolling away impossible.
+    let caret = doc.caret();
+    let follow = caret != *settings.followed;
+    let long = super::row_width::long_row(
+        settings,
+        doc,
+        first,
+        pre_input_last,
+        metrics,
+        x_offset,
+        follow.then(|| doc.line_col(caret)),
+    );
     if accept_input {
         let applied = super::viewer_apply::apply(
             ui,
@@ -148,6 +161,7 @@ pub(crate) fn view(
                 editable: settings.editable,
                 font: settings.font.clone(),
                 block_enter: settings.block_enter,
+                long,
             },
             settings.mapping(),
             id,
@@ -159,10 +173,6 @@ pub(crate) fn view(
     if scroll != 0.0 {
         offset = (offset + scroll).clamp(0.0, max_offset);
     }
-    // Scroll the caret into view only when it moved. Doing it every frame is what made
-    // the view snap back to the caret and made scrolling away impossible.
-    let caret = doc.caret();
-    let follow = caret != *settings.followed;
     if follow {
         let (caret_line, caret_column) = doc.line_col(caret);
         // With wrap on, a row can sit several lines down from where its number suggests.
@@ -204,24 +214,15 @@ pub(crate) fn view(
             x_offset = (x_offset + push * 0.01).clamp(0.0, max_x);
         }
     }
-    // How much of a row to shape: a wrapped row is drawn across several visual lines up to the
-    // map's own cap, an unwrapped one only what is on screen plus what scrolling brings in.
-    // Getting either wrong is blank paper over text the file has. A row longer than a frame may
-    // measure is drawn from a step boundary instead, so it can be read from any column.
-    let long = if settings.wrap_enabled {
-        None
-    } else {
-        settings.row_width.as_deref_mut().and_then(|slot| {
-            super::row_width::window_for(slot, doc, first, last, metrics, x_offset)
-        })
-    };
-    let window_px = long.map_or(0.0, |(_, _, px)| px);
-    let wide_chars = if settings.wrap_enabled {
-        super::wrap_map::LINE_CAP
-    } else {
-        let usable_width = clip.width() + (x_offset - window_px) - gutter_width;
-        super::text_util::row_char_budget(usable_width, settings.font_size)
-    };
+    let window_px = long.map_or(0.0, |(_, _, _, px)| px);
+    let wide_chars = super::viewer_xscroll::window_chars(
+        clip.width(),
+        x_offset,
+        window_px,
+        gutter_width,
+        settings.wrap_enabled,
+        settings.font_size,
+    );
     // The painter only needs positions near the viewport, so subtract the first row's
     // absolute position *before* narrowing to f32.
     let top_of = |line: usize, offset: f32| {
@@ -293,7 +294,7 @@ pub(crate) fn view(
 
     {
         let (line, column) = doc.line_col(doc.caret());
-        let x = super::viewer_cues::caret_x(ui, doc, settings, gutter, x_offset, &font);
+        let x = super::viewer_cues::caret_x(ui, doc, settings, long, gutter, x_offset, &font);
         // Only when the caret moved: a reader who scrolled sideways must be able to stay
         // there, the same rule the vertical axis follows. This runs on the read-only side too:
         // a search jumps the caret to the hit, and without the reveal the hit sat off screen to

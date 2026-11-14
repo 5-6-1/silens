@@ -15,6 +15,28 @@ use crate::theme;
 /// the hunt is bounded: a pair further apart than this simply is not tinted.
 const REACH: usize = 4_096;
 
+/// Most characters measured to place the caret in one frame. A screen holds a few hundred; a
+/// caret a hundred million columns away is placed by its monospace advance instead, and the step
+/// table catches up until the exact answer is a small window again.
+const PLACE_CAP: usize = 4_096;
+
+/// Where a row is drawn from: `(start char, start byte, start x)`.
+///
+/// Zeroes for a row drawn from its start, which is every row but one: the painter takes a window
+/// into a row too long to shape at once, and a cue that read such a row from column 0 would walk
+/// past every character before the caret on every frame.
+fn drawn_from(canvas: &Canvas, row: usize) -> (usize, usize, f32) {
+    match canvas.long {
+        Some((long_row, chars, bytes, px)) if long_row == row => (chars, bytes, px),
+        _ => (0, 0, 0.0),
+    }
+}
+
+/// One monospace cell, for the cases where measuring is not worth it.
+fn canvas_advance(font: &egui::FontId) -> f32 {
+    font.size * 0.6
+}
+
 /// A soft band behind the caret's row.
 pub(crate) fn line_band(painter: &Painter, canvas: &Canvas, line: usize) {
     let y = canvas.row_y(line);
@@ -61,18 +83,28 @@ pub(crate) fn bracket_box(
 ) {
     let (caret_line, caret_column) = doc.line_col(doc.caret());
     // Only the caret's neighbourhood matters, and a minified row can be hundreds of megabytes;
-    // reading the whole row here hung the window on such a file.
-    let line = doc.line_prefix(caret_line, caret_column.saturating_add(REACH));
-    if line.chars().count() <= caret_column {
+    // reading the whole row here hung the window on such a file. A row drawn from a boundary is
+    // read from that boundary, or every frame would walk past the millionth column to reach it.
+    let (base, base_byte, _) = drawn_from(canvas, caret_line);
+    if caret_column < base {
         return;
     }
-    let caret_byte = line.char_indices().nth(caret_column).map_or(line.len(), |(offset, _)| offset);
+    let column = caret_column - base;
+    let line = if base == 0 {
+        doc.line_prefix(caret_line, caret_column.saturating_add(REACH))
+    } else {
+        doc.row_chunk(caret_line, base_byte, column.saturating_add(REACH)).0
+    };
+    if line.chars().count() <= column {
+        return;
+    }
+    let caret_byte = line.char_indices().nth(column).map_or(line.len(), |(offset, _)| offset);
     let Some(matched) = bracket_pair(&line, caret_byte) else {
         return;
     };
     let advance = canvas.font_size * 0.6;
     for position in [matched.0, matched.1] {
-        let column = line[..position].chars().count();
+        let column = base + line[..position].chars().count();
         if caret_line < first || caret_line >= last {
             continue;
         }
@@ -118,7 +150,16 @@ pub(crate) fn draw_matches(
         }
         let hit_chars = doc.char_of_byte(*end).saturating_sub(doc.char_of_byte(*start));
         // Enough of the row to place this hit, and no more: the row may be a megabyte long.
-        let line_text = doc.line_prefix(line, column.saturating_add(hit_chars).saturating_add(64));
+        let (base, base_byte, base_px) = drawn_from(canvas, line);
+        if column < base {
+            continue;
+        }
+        let column_in = column - base;
+        let line_text = if base == 0 {
+            doc.line_prefix(line, column.saturating_add(hit_chars).saturating_add(64))
+        } else {
+            doc.row_chunk(line, base_byte, column_in.saturating_add(hit_chars).saturating_add(64)).0
+        };
         // With wrap on, a match sits on its row's visual line, and its x starts at the
         // beginning of that chunk: measuring from the row's start put every hit far right of
         // the text, which is what made the hits look like they were somewhere else.
@@ -129,25 +170,25 @@ pub(crate) fn draw_matches(
                 let end = starts.get(chunk + 1).copied().unwrap_or(line_text.chars().count());
                 (map.first_visual(line) + chunk, start, end)
             }
-            None => (line, 0, line_text.chars().count()),
+            None => (line, 0, column_in + line_text.chars().count().saturating_sub(column_in)),
         };
         if visual < first || visual >= last {
             continue;
         }
         // A hit entirely right of this chunk belongs to the next one.
-        if column >= chunk_end && chunk_end > chunk_start {
+        if column_in >= chunk_end && chunk_end > chunk_start {
             continue;
         }
-        let shown = hit_chars.min(chunk_end.saturating_sub(column));
+        let shown = hit_chars.min(chunk_end.saturating_sub(column_in));
         if shown == 0 {
             continue;
         }
-        let hit: String = line_text.chars().skip(column).take(shown).collect();
+        let hit: String = line_text.chars().skip(column_in).take(shown).collect();
         let width = super::viewer_metrics::width(ui, &hit, &font_id);
         let prefix: String =
-            line_text.chars().skip(chunk_start).take(column - chunk_start).collect();
-        let x =
-            canvas.gutter - canvas.x_offset + super::viewer_metrics::width(ui, &prefix, &font_id);
+            line_text.chars().skip(chunk_start).take(column_in - chunk_start).collect();
+        let x = canvas.gutter + base_px - canvas.x_offset
+            + super::viewer_metrics::width(ui, &prefix, &font_id);
         let y = canvas.row_y(visual);
         // The same family as the selection: a hit is a softened selection, the current hit is
         // the selection itself. Painting them in two unrelated colours is what made the search
@@ -194,15 +235,36 @@ pub(crate) fn composition_underline(
 /// A wrapped row is drawn in chunks, so the x is measured from the start of the caret's own
 /// chunk; measuring from the row's beginning put a caret on the second visual line far right.
 pub(crate) fn caret_x(
-    ui: &egui::Ui, doc: &Doc, settings: &ViewSettings<'_>, gutter: f32, x_offset: f32,
-    font: &egui::FontId,
+    ui: &egui::Ui, doc: &Doc, settings: &ViewSettings<'_>,
+    long: Option<(usize, usize, usize, f32)>, gutter: f32, x_offset: f32, font: &egui::FontId,
 ) -> f32 {
     let (line, column) = doc.line_col(doc.caret());
-    let line_text = doc.line_prefix(line, column.saturating_add(1));
+    let (base, base_byte, base_px) = match long {
+        Some((long_row, chars, bytes, px)) if long_row == line => (chars, bytes, px),
+        _ => (0, 0, 0.0),
+    };
+    let column_in = column.saturating_sub(base);
+    if column < base {
+        // The caret is left of what is drawn: ask for a screen's worth, and `reveal` scrolls
+        // back until the caret is in view.
+        return gutter - x_offset - 32.0;
+    }
+    if column_in > PLACE_CAP {
+        // Far past what is drawn: the rows are monospace, so the advance is the whole answer,
+        // and asking for a hundred million characters would copy the row every frame.
+        return gutter + base_px - x_offset + column_in as f32 * canvas_advance(font);
+    }
+    let line_text = if base == 0 {
+        doc.line_prefix(line, column.saturating_add(1))
+    } else {
+        doc.row_chunk(line, base_byte, column_in.saturating_add(1)).0
+    };
     let chunk_start = match settings.wrap() {
         Some(map) => map.chunk_of(column, &line_text).1,
         None => 0,
     };
-    let prefix: String = line_text.chars().skip(chunk_start).take(column - chunk_start).collect();
-    gutter - x_offset + super::viewer_metrics::width(ui, &prefix, font)
+    let chunk_start = if base == 0 { chunk_start } else { 0 };
+    let prefix: String =
+        line_text.chars().skip(chunk_start).take(column_in - chunk_start).collect();
+    gutter + base_px - x_offset + super::viewer_metrics::width(ui, &prefix, font)
 }

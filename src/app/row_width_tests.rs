@@ -45,24 +45,25 @@ fn the_step_before_the_left_edge_is_where_drawing_starts() {
     let mut width = RowWidth::new(0, doc.line_bytes(0), metrics());
     while width.extend(&doc, std::time::Duration::from_secs(1)) {}
     let advance = metrics().advance('a');
-    let (column, x) = width.start_for(advance * (STEP as f32 + 10.0));
+    let (column, _, x) = width.start_for(advance * (STEP as f32 + 10.0));
     assert_eq!(column, STEP, "the boundary at or before the edge");
     assert!((x - advance * STEP as f32).abs() < 1.0);
-    assert_eq!(width.start_for(0.0), (0, 0.0), "the left edge is the first character");
+    assert_eq!(width.start_for(0.0), (0, 0, 0.0), "the left edge is the first character");
 }
 
 #[test]
-fn a_click_past_what_was_walked_still_lands_near_its_column() {
+fn a_click_past_what_was_walked_starts_at_the_walked_end() {
     let doc = doc_of(&"a".repeat(STEP * 4));
     let mut width = RowWidth::new(0, doc.line_bytes(0), metrics());
     width.extend(&doc, std::time::Duration::from_millis(0));
     let advance = metrics().advance('a');
-    // Ask for a point four screens past the first step: the answer must not be clamped to what
-    // has been walked, or the page could never scroll beyond the first sample.
-    let (column, x) = width.start_for(advance * 10_000.0);
-    assert!(column > 0, "the row was allowed to scroll forward");
-    assert!(x > 0.0);
-    assert!(column >= STEP * 3, "column {column} should be near 10 000");
+    // Ask for a point four screens past the first step. Drawing from the walked end and placing
+    // it at the left edge is the answer that keeps text on screen; guessing further would paint
+    // from a place the table cannot back up.
+    let (column, bytes, x) = width.start_for(advance * 10_000.0);
+    assert_eq!(column, width.chars, "from where the walk stopped");
+    assert_eq!(bytes, width.bytes, "and its byte offset");
+    assert!((x - advance * 10_000.0).abs() < 1.0, "placed at the left edge");
 }
 
 #[test]
@@ -78,6 +79,47 @@ fn the_walk_survives_wide_characters() {
         "two cells per character: {} vs {truth}",
         width.width()
     );
+}
+
+#[test]
+fn a_far_jump_moves_the_window_instead_of_walking_to_it() {
+    // Ten thousand characters, of which only the first step has been walked.
+    let doc = doc_of(&"a".repeat(10_000));
+    let mut width = RowWidth::new(0, doc.line_bytes(0), metrics());
+    width.extend(&doc, std::time::Duration::from_millis(0));
+    let advance = metrics().advance('a');
+    let target = advance * 8_000.0;
+    assert!(width.seek(&doc, target, None), "the anchor has to move");
+    let (column, _, x) = width.start_for(target);
+    assert!(
+        column.abs_diff(8_000) <= STEP,
+        "the anchor lands at the column the bar points at, within a step: {column}"
+    );
+    assert!((x - target).abs() < 1.0, "and is drawn at the left edge");
+    // Walking from the new anchor measures the text there, not the text at column zero.
+    while width.extend(&doc, std::time::Duration::from_secs(1)) {}
+    assert!(width.is_complete());
+    assert!((width.width() - 10_000.0 * advance).abs() < advance * STEP as f32);
+}
+
+#[test]
+fn a_jump_inside_the_window_is_left_alone() {
+    let doc = doc_of(&"a".repeat(STEP * 2));
+    let mut width = RowWidth::new(0, doc.line_bytes(0), metrics());
+    while width.extend(&doc, std::time::Duration::from_secs(1)) {}
+    assert!(!width.seek(&doc, 5.0, None), "inside the measured window");
+}
+
+#[test]
+fn the_caret_is_where_the_window_lands() {
+    let doc = doc_of(&"a".repeat(10_000));
+    let mut width = RowWidth::new(0, doc.line_bytes(0), metrics());
+    width.extend(&doc, std::time::Duration::from_millis(0));
+    let advance = metrics().advance('a');
+    // A caret column is exact, so the window must land on it, not on a rate estimate of it.
+    assert!(width.seek(&doc, advance * 6_000.0, Some(6_321)));
+    let (column, _, _) = width.start_for(advance * 6_000.0);
+    assert_eq!(column, 6_321, "the column the caret named");
 }
 
 #[test]

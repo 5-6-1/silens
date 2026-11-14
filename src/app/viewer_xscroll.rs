@@ -148,6 +148,21 @@ pub(crate) fn travel(
     max_x(&widest, viewport)
 }
 
+/// How many characters of a row the painter should shape.
+///
+/// A wrapped row is drawn across several visual lines up to the map's own cap; an unwrapped one
+/// only what the screen holds, and no more: when the walk lags behind the bar the difference is
+/// a million columns, and shaping them every frame is a leak with extra steps.
+pub(crate) fn window_chars(
+    viewport: f32, x_offset: f32, window_px: f32, gutter: f32, wrap: bool, font_size: f32,
+) -> usize {
+    if wrap {
+        return super::wrap_map::LINE_CAP;
+    }
+    let usable = (viewport + (x_offset - window_px) - gutter).clamp(0.0, viewport * 2.0);
+    super::text_util::row_char_budget(usable, font_size)
+}
+
 /// The visible row that needs a step table, with its length in bytes.
 pub(crate) fn longest_row(
     doc: &super::doc::Doc, first: usize, last: usize,

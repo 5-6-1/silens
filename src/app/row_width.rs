@@ -14,6 +14,12 @@
 //! boundary at or before the left edge, so scrolling by a pixel moves the text by a pixel. The
 //! unmeasured tail of a row is estimated from the rate the measured part set, and the estimate
 //! is replaced by measurements as the reader scrolls towards it.
+//!
+//! The table walks from an **anchor**, not from the start of the row, and the anchor moves when the
+//! reader jumps somewhere the table has not walked: dragging the bar of a 500 MB row lands millions
+//! of characters in, and walking there from column zero would take minutes. The rope converts a
+//! column to a byte offset in logarithmic time, so the anchor is re-placed at the column the jump
+//! asked for and the window is measured from there.
 
 use super::doc::Doc;
 use super::wrap::Metrics;
@@ -32,18 +38,36 @@ pub(crate) struct RowWidth {
     metrics: Metrics,
     /// `steps[k]` is the width of the first `k * STEP` characters; `steps[0]` is zero.
     steps: Vec<f32>,
+    /// `step_bytes[k]` is the byte offset of that same boundary, so the painter can take the
+    /// window without walking the row from its start.
+    step_bytes: Vec<usize>,
     /// Characters walked so far.
     chars: usize,
     /// Bytes walked so far, which is what "the whole row" is compared against.
     bytes: usize,
     /// Bytes in the whole row.
     total_bytes: usize,
+    /// The column and byte offset of `steps[0]`, and its x position on the page.
+    anchor_char: usize,
+    anchor_byte: usize,
+    anchor_x: f32,
 }
 
 impl RowWidth {
     /// A table for `row`, knowing only how long the row is in bytes.
     pub(crate) fn new(row: usize, total_bytes: usize, metrics: Metrics) -> Self {
-        Self { row, metrics, steps: vec![0.0], chars: 0, bytes: 0, total_bytes }
+        Self {
+            row,
+            metrics,
+            steps: vec![0.0],
+            step_bytes: vec![0],
+            chars: 0,
+            bytes: 0,
+            total_bytes,
+            anchor_char: 0,
+            anchor_byte: 0,
+            anchor_x: 0.0,
+        }
     }
 
     /// Whether this table still describes this row at this size.
@@ -53,7 +77,7 @@ impl RowWidth {
 
     /// Whether the whole row has been walked.
     pub(crate) fn is_complete(&self) -> bool {
-        self.bytes >= self.total_bytes
+        self.anchor_byte.saturating_add(self.bytes) >= self.total_bytes
     }
 
     /// Width of the whole row: exact once walked, estimated from the walked rate before that.
@@ -65,36 +89,95 @@ impl RowWidth {
     pub(crate) fn width(&self) -> f32 {
         let measured = self.steps.last().copied().unwrap_or(0.0);
         if self.is_complete() {
-            return measured;
+            return self.anchor_x + measured;
         }
-        let left = self.total_bytes.saturating_sub(self.bytes);
+        let left = self.total_bytes.saturating_sub(self.anchor_byte.saturating_add(self.bytes));
         let per_byte = if self.bytes == 0 {
             self.metrics.narrow
         } else {
             (measured / self.bytes as f32).max(0.01)
         };
-        measured + left as f32 * per_byte * 1.05
+        self.anchor_x + measured + left as f32 * per_byte * 1.05
     }
 
-    /// The step boundary at or before `px`: the character to start drawing from, and its x.
-    pub(crate) fn start_for(&self, px: f32) -> (usize, f32) {
-        if px <= 0.0 {
-            return (0, 0.0);
+    /// The step boundary at or before `px`: `(character, byte, x)` to start drawing from.
+    pub(crate) fn start_for(&self, px: f32) -> (usize, usize, f32) {
+        let rel = px - self.anchor_x;
+        if rel <= 0.0 {
+            return (self.anchor_char, self.anchor_byte, self.anchor_x);
         }
         let measured = self.steps.last().copied().unwrap_or(0.0);
-        if px < measured && self.steps.len() >= 2 {
+        if rel < measured && self.steps.len() >= 2 {
             // The last boundary at or before `px`.
-            let index = self.steps.partition_point(|width| *width <= px).saturating_sub(1);
-            return (index * STEP, self.steps[index]);
+            let index = self.steps.partition_point(|width| *width <= rel).saturating_sub(1);
+            return (
+                self.anchor_char + index * STEP,
+                self.step_bytes[index],
+                self.anchor_x + self.steps[index],
+            );
         }
-        // Past what has been walked, or nothing walked yet: estimate how many characters the
-        // remainder is from the rate the walked part set. The caller draws from there, and the
-        // walk catches up on the next frames.
-        let per_char =
-            if self.chars == 0 { self.metrics.narrow } else { measured / self.chars as f32 };
-        let extra = ((px - measured) / per_char.max(0.01)) as usize;
-        let steps = (extra / STEP) * STEP;
-        (self.chars + steps, measured + steps as f32 * per_char)
+        // Past what has been walked: draw from the walked end, at the left edge, and let the walk
+        // catch up. Guessing further would paint text this table cannot place, which reads as a
+        // blank page over text the file has.
+        (
+            self.anchor_char + self.chars,
+            self.anchor_byte + self.bytes,
+            px.max(self.anchor_x + measured),
+        )
+    }
+
+    /// Move the anchor to the column `px` points at, if the table does not cover it.
+    ///
+    /// The column is estimated from the width per character the walked part set; the byte offset
+    /// for that column comes from the rope, which is why this is cheap. Returns whether the window
+    /// moved, so the caller knows the measurements are not about the old place any more.
+    pub(crate) fn seek(&mut self, doc: &Doc, px: f32, caret: Option<usize>) -> bool {
+        // A caret that moved outside the walked window moves the window: the jump is what the
+        // reader did, and walking there from the old place would take minutes. Inside it, the
+        // window already describes the caret, so leave it to `reveal`.
+        if let Some(column) = caret {
+            if column >= self.anchor_char && column <= self.anchor_char + self.chars {
+                return false;
+            }
+            return self.anchor_at(doc, column, px);
+        }
+        let measured = self.steps.last().copied().unwrap_or(0.0);
+        let rel = px - self.anchor_x;
+        // Inside the window, or just past its end where the walk catches up in a frame or two:
+        // nothing to do. A jump of millions of characters is not a scroll, and the walk would
+        // take minutes to arrive, so the window follows the bar instead.
+        let far = rel - measured > self.metrics.narrow * 4_096.0;
+        if rel >= 0.0 && !far {
+            return false;
+        }
+        // A dragged bar only knows pixels; the rate the walked part set turns them into a column
+        // that is close enough to walk from.
+        let per_char = if self.chars == 0 {
+            self.metrics.narrow
+        } else {
+            (measured / self.chars as f32).max(0.01)
+        };
+        let ahead = (rel / per_char).round();
+        let column = if ahead >= 0.0 {
+            self.anchor_char.saturating_add(ahead as usize)
+        } else {
+            self.anchor_char.saturating_sub((-ahead) as usize)
+        };
+        self.anchor_at(doc, column, px)
+    }
+
+    /// Put the window's first character at `column`, drawn at `px`.
+    fn anchor_at(&mut self, doc: &Doc, column: usize, px: f32) -> bool {
+        self.anchor_char = column;
+        self.anchor_byte = doc.index_of(self.row, column).min(self.total_bytes);
+        self.anchor_x = px.max(0.0);
+        self.steps.clear();
+        self.steps.push(0.0);
+        self.step_bytes.clear();
+        self.step_bytes.push(0);
+        self.chars = 0;
+        self.bytes = 0;
+        true
     }
 
     /// Walk as much of the row as `budget` allows. Returns whether anything was walked.
@@ -102,10 +185,13 @@ impl RowWidth {
         let started = std::time::Instant::now();
         let mut walked = false;
         while !self.is_complete() && started.elapsed() < budget {
-            let text = doc.line_window(self.row, self.chars, STEP);
+            // Walked by bytes, not by skipping characters: skipping N characters one at a time is
+            // a fresh trip over the rope's chunks on every call.
+            let from = self.anchor_byte + self.bytes;
+            let (text, bytes) = doc.row_chunk(self.row, from, STEP);
             if text.is_empty() {
                 // The row ends here: remember its true size so the table stops asking.
-                self.total_bytes = self.bytes;
+                self.total_bytes = from;
                 break;
             }
             let width: f32 = text.chars().map(|character| self.metrics.advance(character)).sum();
@@ -113,11 +199,12 @@ impl RowWidth {
             let taken = text.chars().count();
             self.steps.push(total);
             self.chars += taken;
-            self.bytes += text.len();
+            self.bytes += bytes;
+            self.step_bytes.push(self.bytes);
             walked = true;
             if taken < STEP {
                 // A short window is the last one, whatever the byte length said.
-                self.total_bytes = self.bytes;
+                self.total_bytes = self.anchor_byte + self.bytes;
                 break;
             }
         }
@@ -144,16 +231,34 @@ impl std::fmt::Debug for RowWidth {
 /// to start drawing. `None` means every visible row is short enough to draw from its start.
 pub(crate) fn window_for(
     slot: &mut Option<RowWidth>, doc: &Doc, first: usize, last: usize, metrics: Metrics,
-    x_offset: f32,
-) -> Option<(usize, usize, f32)> {
+    x_offset: f32, caret: Option<usize>,
+) -> Option<(usize, usize, usize, f32)> {
     let (row, bytes) = super::viewer_xscroll::longest_row(doc, first, last)?;
     if !slot.as_ref().is_some_and(|table| table.matches(row, bytes, metrics)) {
         *slot = Some(RowWidth::new(row, bytes, metrics));
     }
     let table = slot.as_mut()?;
+    table.seek(doc, x_offset, caret);
     table.extend(doc, BUDGET);
-    let (start, px) = table.start_for(x_offset);
-    Some((row, start, px))
+    let (start, bytes, px) = table.start_for(x_offset);
+    Some((row, start, bytes, px))
+}
+
+/// The long row of this page, if there is one and the rows are not wrapped: a wrapped row is
+/// drawn from its start, so it needs no boundary. Where it is drawn from is decided here, so
+/// scrolling, clicking and the caret all agree on the column.
+pub(crate) fn long_row(
+    settings: &mut super::viewer_settings::ViewSettings<'_>, doc: &Doc, first: usize, last: usize,
+    metrics: Metrics, x_offset: f32, caret: Option<(usize, usize)>,
+) -> Option<(usize, usize, usize, f32)> {
+    if settings.wrap_enabled {
+        return None;
+    }
+    let (row, _) = super::viewer_xscroll::longest_row(doc, first, last)?;
+    // A caret on a different row was not placed by this table, so its column would move the
+    // window to a place the reader never asked for.
+    let caret = caret.filter(|(line, _)| *line == row).map(|(_, column)| column);
+    window_for(settings.row_width.as_deref_mut()?, doc, first, last, metrics, x_offset, caret)
 }
 
 #[cfg(test)]

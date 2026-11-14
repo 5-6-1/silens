@@ -38,7 +38,11 @@ impl eframe::App for App {
 impl App {
     pub(crate) fn frame_body(&mut self, ui: &mut egui::Ui) {
         theme::begin_frame();
-        self.drain_control();
+        // A command changed something on the server's thread: the window has to be told, or it
+        // keeps the pixels from before the command.
+        if self.drain_control() {
+            ui.ctx().request_repaint();
+        }
         // eframe only paints when something asks it to. The control server wakes the window
         // itself when a command arrives, so an idle window no longer asks for frames at all —
         // which is what kept every core busy when the software renderer was in use.

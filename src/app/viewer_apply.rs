@@ -32,6 +32,9 @@ pub(crate) struct Frame {
     pub(crate) top_pad: f32,
     /// Enter and Tab belong to the find bar while it is open.
     pub(crate) block_enter: bool,
+    /// The row drawn from part-way in, and where: `(row, start char, start byte, x)`.
+    /// A click is measured from the same place the text is drawn.
+    pub(crate) long: Option<(usize, usize, usize, f32)>,
 }
 
 /// What a frame's input did.
@@ -83,9 +86,7 @@ pub(crate) fn apply(
             first: frame.first,
             top_pad: frame.top_pad,
             lines: frame.lines,
-            // A click is resolved before the frame knows which row is drawn from a boundary; the
-            // hit test then measures from that row's start, which is the safe answer.
-            long: None,
+            long: frame.long,
         };
         {}
         let (rows, menu) = super::viewer_input::pointer(ui, doc, &canvas, map, id);
@@ -117,10 +118,27 @@ pub(crate) fn apply(
 /// Where the IME should put its candidate window: at the caret, measured with the real font.
 fn caret_rect(ui: &egui::Ui, doc: &Doc, frame: &Frame, map: super::mapping::Mapping<'_>) -> Rect {
     let (line, column) = doc.line_col(doc.caret());
-    // A prefix, not the row: a 500 MB line would otherwise be copied for one character.
-    let prefix = doc.line_prefix(line, column.saturating_add(1));
+    // A prefix, not the row: a 500 MB line would otherwise be copied for one character. And from
+    // where the row is drawn, not from its start: the caret sits a million columns in, and
+    // measuring from column 0 copied a gigabyte a frame.
+    let (base, base_byte, base_px) = match frame.long {
+        Some((long_row, chars, bytes, px)) if long_row == line => (chars, bytes, px),
+        _ => (0, 0, 0.0),
+    };
     let font = frame.font.clone();
-    let x = frame.gutter + super::viewer_metrics::width(ui, &prefix, &font);
+    let column_in = column.saturating_sub(base);
+    let x = if column_in > 4_096 {
+        // Far past what is drawn: monospace advance is the answer, and asking for a hundred
+        // million characters would copy the row on every frame.
+        frame.gutter + base_px - frame.x_offset + column_in as f32 * font.size * 0.6
+    } else {
+        let prefix = if base == 0 || column < base {
+            doc.line_prefix(line, column_in.saturating_add(1))
+        } else {
+            doc.row_chunk(line, base_byte, column_in.saturating_add(1)).0
+        };
+        frame.gutter + base_px - frame.x_offset + super::viewer_metrics::width(ui, &prefix, &font)
+    };
     // f64 first: at row 4 million the f32 product would be off by whole rows.
     let visual = map.visual_of_doc(doc, line, column);
     let down = visual as f64 * frame.row_h as f64 - frame.offset as f64;

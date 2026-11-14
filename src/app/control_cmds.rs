@@ -34,10 +34,14 @@ impl App {
         out
     }
 
-    /// Answer whatever arrived since the last frame.
-    pub(crate) fn drain_control(&mut self) {
+    /// Answer whatever arrived since the last frame, and say whether anything did.
+    ///
+    /// The caller has to ask for a repaint when the answer is yes: a command arrives on the
+    /// server's thread and moves the caret, and without the repaint the window keeps showing the
+    /// pixels from before it — a jump to byte 524 287 700 looked like nothing had happened.
+    pub(crate) fn drain_control(&mut self) -> bool {
         let Some(server) = self.control.as_mut() else {
-            return;
+            return false;
         };
         // Collect first, answer after: the reply needs `&mut self`, which the receiver borrow
         // would otherwise hold for the whole loop.
@@ -45,12 +49,14 @@ impl App {
         while let Ok(request) = server.requests.try_recv() {
             pending.push(request);
         }
+        let answered = !pending.is_empty();
         for request in pending {
             let started = std::time::Instant::now();
             let answer = self.answer(request.command);
             let _ = request.reply.send(answer);
             crate::timing(&format!("control answered in {} ms", started.elapsed().as_millis()));
         }
+        answered
     }
 
     fn answer(&mut self, command: Command) -> String {

@@ -49,17 +49,9 @@ impl Editor {
         self.row_range(row).map(|(start, end)| end.saturating_sub(start)).unwrap_or(0)
     }
 
-    /// `max_chars` characters of a row starting at `from`, skipping the rest without copying it.
-    ///
-    /// The viewer needs a window into a row, not its beginning: a file can be one 500 MB line, and
-    /// a page scrolled to column 300 000 000 cannot first materialise the 300 million characters
-    /// before it. Skipping is a walk over the rope's chunks; only the window is collected.
-    pub(crate) fn line_window(&self, row: usize, from: usize, max_chars: usize) -> String {
-        self.row_range(row)
-            .map(|(start, end)| {
-                self.snapshot().chars_for_range(start..end).skip(from).take(max_chars).collect()
-            })
-            .unwrap_or_default()
+    /// Byte offset where a row starts.
+    pub(crate) fn row_start(&self, row: usize) -> usize {
+        self.row_range(row).map(|(start, _)| start).unwrap_or(0)
     }
 
     /// Row and column of a byte offset.
