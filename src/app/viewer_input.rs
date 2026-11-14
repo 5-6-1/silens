@@ -18,6 +18,16 @@ pub(crate) fn pointer(
         ui.make_persistent_id(("view-click", id)),
         egui::Sense::click_and_drag(),
     );
+    // Tab belongs to the text, not to egui's walk between widgets. egui decides to move focus on
+    // Tab before any application code runs, so filtering the event later is too late: the surface
+    // lost the keyboard and the reader had to click back in before indenting a line. The filter
+    // has to be re-set every frame, and it only sticks while this widget holds the focus.
+    ui.memory_mut(|memory| {
+        memory.set_focus_lock_filter(
+            response.id,
+            egui::EventFilter { tab: true, ..Default::default() },
+        );
+    });
     // The menu hangs off the widget that already owns the text: a second widget over the same
     // rectangle would take the primary clicks away from this one, and the caret would stop
     // moving.
@@ -326,21 +336,7 @@ fn a_mapped_document_reaches_its_last_row() {
     assert_eq!(doc.offset_of_last_row(), 14, "the empty last row starts at the end of the file");
 }
 
+// The tests live beside this file: the input surface is large enough to fill it.
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_new_press_starts_a_selection_instead_of_extending_one() {
-        // The bug: a fresh tab has its caret at 0, so extending selected from the document top.
-        assert!(!extends_selection(false, true, true), "drag start must anchor at the press");
-        assert!(!extends_selection(false, false, false), "a click places the caret");
-    }
-
-    #[test]
-    fn a_continuing_drag_and_shift_both_extend() {
-        assert!(extends_selection(false, true, false), "the second dragged frame extends");
-        assert!(extends_selection(true, false, false), "shift-click extends");
-        assert!(extends_selection(true, true, true), "shift-drag extends too");
-    }
-}
+#[path = "viewer_input_tests.rs"]
+mod tests;

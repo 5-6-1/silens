@@ -2,7 +2,6 @@
 
 use crate::*;
 
-use super::indent::indented;
 use crate::configure::Aspect;
 
 impl App {
@@ -164,14 +163,7 @@ impl App {
         if command && pressed(egui::Key::Num0) {
             self.zoom(configure::Action::Zoom(configure::Zoom::Reset));
         }
-        // Tab is indentation in an editor — unless the completion list has it. The list takes
-        // the key out of this frame's events itself (`complete_keys`), but that happens later,
-        // inside the body, so the guard has to be here: without it the line was indented *and*
-        // the candidate was taken, which put the word in the wrong place.
-        let completing = self.state.get(self.active).is_some_and(|state| state.view.complete.open);
-        if !command && pressed(egui::Key::Tab) && matches!(self.mode, Mode::Edit) && !completing {
-            self.indent_selection(1);
-        }
+        self.tab_key(ctx);
         if command && pressed(egui::Key::W) {
             self.request_close(self.active);
         }
@@ -290,32 +282,6 @@ impl App {
         self.focus_editor = matches!(self.mode, Mode::Edit);
     }
 
-    /// Tab / Shift+Tab on the caret's line, the way a text editor behaves.
-    ///
-    /// The model is the document, so the indentation is inserted *there*; the old version edited
-    /// the loaded window, and the change was silently discarded on the next model rebuild.
-    pub(crate) fn indent_selection(&mut self, direction: i32) {
-        let Some(doc) =
-            self.state.get_mut(self.active).and_then(|state| state.edit.editor.as_mut())
-        else {
-            return;
-        };
-        if doc.mapped_arc().is_some() {
-            return;
-        }
-        let (row, _) = doc.line_col(doc.caret());
-        let from = doc.index_of(row, 0);
-        let line = doc.line_text(row);
-        if line.is_empty() {
-            return;
-        }
-        let to = from + line.len();
-        let Some(changed) = indented(&line, direction) else {
-            return;
-        };
-        doc.replace_range(from, to, &changed);
-        self.recompute_dirty(self.active);
-    }
     /// Ask the active configuration what a zoom step means and apply its answer.
     /// Undo or redo one step on the active model, then re-derive the modified mark.
     pub(crate) fn undo_in_model(&mut self, undo: bool) {

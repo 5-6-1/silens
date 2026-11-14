@@ -77,6 +77,7 @@ pub(crate) mod status;
 pub(crate) mod status_place;
 pub(crate) mod status_strip;
 pub(crate) mod syntax_rows;
+pub(crate) mod tab_keys;
 pub(crate) mod tab_state;
 pub(crate) mod tabs;
 pub(crate) mod text_util;
