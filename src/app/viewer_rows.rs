@@ -15,6 +15,15 @@ use super::doc::Doc;
 use super::viewer::ViewSettings;
 use super::viewer_hit::Canvas;
 
+/// Characters of a row the parser reads.
+///
+/// The painter shapes only the window the screen holds, but the colour has to come from the whole
+/// row: a row cut at the window's edge can cut a string open, and every row below it is then
+/// painted as if it were still inside that string — the first row right, the rest of the screen
+/// coloured like a string. 32 K characters is the whole row for any real file, and a bound for a
+/// file that is one enormous line.
+const PARSE_CHARS: usize = 32 * 1024;
+
 /// Everything the row loop needs, bundled so the call has one argument per idea.
 pub(crate) struct Rows<'a, 'b> {
     pub(crate) ui: &'a Ui,
@@ -56,13 +65,21 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
     let mut syntax = settings.syntax.take();
     // Where the pointer is inside the arrow column, if it is there at all.
     let hover = super::fold_gutter::hovered(ui, canvas);
+    // What one row is read for: the parser sees far past the screen, the painter only the window.
+    let parse_chars = wide_chars.max(PARSE_CHARS);
 
     for visual in first..last {
         let (row, chunk) = settings.mapping().resolve(visual);
         let y = canvas.row_y(visual);
-        // The row under the pointer trades its number for a fold arrow this frame.
-        let arrow_here =
-            super::fold_gutter::takes_the_number(settings.folds.as_deref(), hover, visual, row);
+        // A row gives up its number only to a fold arrow that is really drawn there.
+        let arrow_here = gives_up_its_number(
+            settings.folds.as_deref_mut(),
+            doc,
+            hover,
+            visual,
+            row,
+            settings.wrap_enabled,
+        );
         if chunk == 0 && !arrow_here {
             painter.text(
                 pos2(canvas.gutter - 6.0, y + canvas.row_h * 0.5),
@@ -80,13 +97,16 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
             // From a boundary, a window is enough: the text before it is off screen. From the
             // start of the row, the prefix is what a galley can hold.
             row_text = if row_start.0 == 0 {
-                doc.line_prefix(row, wide_chars)
+                // A wrapped row is drawn by its wrap map, which was built from the row cut at the
+                // window; unwrapped, the row is fetched whole so its colour reaches the next row.
+                let chars = if settings.wrap_enabled { wide_chars } else { parse_chars };
+                doc.line_prefix(row, chars)
             } else {
                 doc.row_chunk(row, row_start.1, wide_chars).0
             };
             row_job = match (grammar.as_deref(), syntax.as_mut()) {
                 (Some(grammar), Some(rows)) => {
-                    Some(rows.job(grammar, doc, wide_chars, row, &row_text, font.clone()))
+                    Some(rows.job(grammar, doc, parse_chars, row, &row_text, font.clone()))
                 }
                 (Some(grammar), None) => Some(crate::highlight::highlighter().job(
                     &row_text,
@@ -97,7 +117,7 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
             };
             fetched_row = row;
         }
-        let window = chunk_window(&row_text, chunk, wrap_of(settings), metrics);
+        let window = chunk_window(&row_text, chunk, wrap_of(settings), metrics, wide_chars);
         let galley = match row_job.as_ref() {
             Some(job) => {
                 let mut sliced = slice_job(job, window.0, window.1);
@@ -165,14 +185,41 @@ fn wrap_of<'a>(settings: &'a ViewSettings<'a>) -> Option<&'a super::wrap_map::Wr
     if settings.wrap_enabled { settings.wrap_cache.as_ref() } else { None }
 }
 
+/// Whether this row's number is replaced by a fold arrow for this frame.
+///
+/// A folded header keeps its triangle, because a fold that cannot be seen cannot be opened. Any
+/// other row only gives its number up when the arrow would really be drawn there: the pointer
+/// alone must not erase a number, or a row that cannot fold loses its number and gains nothing.
+fn gives_up_its_number(
+    folds: Option<&mut super::folds::Folds>, doc: &Doc, hover: Option<usize>, visual: usize,
+    row: usize, wrap_on: bool,
+) -> bool {
+    let Some(folds) = folds else {
+        return false;
+    };
+    // The header half of the question: `hover` is not the pointer here, it is "the arrow stays".
+    if super::fold_gutter::takes_the_number(Some(&*folds), None, visual, row) {
+        return true;
+    }
+    if wrap_on || hover != Some(visual) {
+        return false;
+    }
+    // The same test the arrow itself is drawn by, so the number and the arrow never both go.
+    let pointed = folds.row_at(visual);
+    !folds.is_header(pointed) && folds.can_toggle(doc, pointed)
+}
+
 /// The character range of `row_text` that one visual line shows.
+///
+/// `cap` is how much text the screen can hold: a row may be read longer than that for the parser,
+/// and only this window of it is painted.
 fn chunk_window(
     row_text: &str, chunk: usize, wrap: Option<&super::wrap_map::WrapMap>,
-    metrics: super::wrap::Metrics,
+    metrics: super::wrap::Metrics, cap: usize,
 ) -> (usize, usize) {
     let columns = row_text.chars().count();
     let Some(map) = wrap else {
-        return (0, columns);
+        return (0, columns.min(cap));
     };
     let starts = super::wrap::chunk_starts(row_text, map.usable(), metrics);
     let from = starts.get(chunk).copied().unwrap_or(0);
@@ -202,43 +249,7 @@ fn slice_job(job: &egui::text::LayoutJob, from: usize, to: usize) -> egui::text:
     sliced
 }
 
+// The tests live beside this file: a row's window and colours are large enough to fill it.
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn job() -> egui::text::LayoutJob {
-        let format = |color| egui::TextFormat {
-            font_id: egui::FontId::monospace(10.0),
-            color,
-            ..Default::default()
-        };
-        let mut job = egui::text::LayoutJob::default();
-        job.append("ab", 0.0, format(egui::Color32::RED));
-        job.append("cdef", 0.0, format(egui::Color32::GREEN));
-        job
-    }
-
-    #[test]
-    fn a_slice_keeps_the_colours_of_the_part_it_takes() {
-        let sliced = slice_job(&job(), 1, 5);
-        assert_eq!(sliced.text, "bcde");
-        assert_eq!(sliced.sections.len(), 2, "red then green");
-        assert_eq!(sliced.sections[0].format.color, egui::Color32::RED);
-        assert_eq!(sliced.sections[1].format.color, egui::Color32::GREEN);
-    }
-
-    #[test]
-    fn a_slice_of_the_whole_job_is_the_whole_job() {
-        let sliced = slice_job(&job(), 0, 6);
-        assert_eq!(sliced.text, "abcdef");
-        assert_eq!(sliced.sections.len(), 2);
-    }
-
-    #[test]
-    fn a_window_is_a_character_range() {
-        assert_eq!(
-            chunk_window("abcdef", 0, None, super::super::wrap::Metrics::estimate(13.0)),
-            (0, 6)
-        );
-    }
-}
+#[path = "viewer_rows_tests.rs"]
+mod tests;
