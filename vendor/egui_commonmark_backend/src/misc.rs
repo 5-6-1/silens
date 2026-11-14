@@ -231,7 +231,12 @@ impl Style {
         }
 
         if self.code {
-            text = text.code();
+            // PATCH(just-open): monospace without egui's `code` background. A
+            // `TextFormat` background fills the whole *row*, and a body row is one and a
+            // half lines tall, so the pill was a flat band with the text riding high in
+            // it. The span is drawn on its own pill instead — see `code_pill` in
+            // `egui_commonmark::parsers::pulldown`.
+            text = text.monospace();
         }
 
         text

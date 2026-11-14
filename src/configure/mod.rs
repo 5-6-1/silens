@@ -7,6 +7,7 @@ mod json;
 mod mappings;
 mod markdown;
 mod markdown_outline;
+mod markdown_outline_panel;
 mod svg;
 mod text;
 

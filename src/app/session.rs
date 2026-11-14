@@ -100,20 +100,24 @@ impl App {
     /// turned the file into a full snapshot of the defaults, so a value the reader never touched
     /// — wrap, usually — came back as if they had chosen it.
     pub(crate) fn typography_lines(&self) -> std::collections::BTreeMap<String, String> {
-        let parameters = crate::configure::typography::typography_parameters();
-        let default_of = |key: &str| {
-            parameters
-                .iter()
-                .find(|parameter| parameter.key == key)
-                .map_or(0.0, |parameter| parameter.default)
-        };
-        let (default_font, default_size, default_wrap) =
-            (default_of("font"), default_of("size"), default_of("wrap"));
         let mut out = std::collections::BTreeMap::new();
         for (index, configure) in CONFIGURES.iter().enumerate() {
             let Some(values) = self.config_values.get(index) else {
                 continue;
             };
+            // The baseline is *this* configuration's own defaults: a preview may start in a
+            // serif face while the editor starts in the monospace one, and comparing every
+            // file type against a single set of numbers would write down a choice the
+            // reader never made.
+            let parameters = configure.parameters();
+            let default_of = |key: &str| {
+                parameters
+                    .iter()
+                    .find(|parameter| parameter.key == key)
+                    .map_or(0.0, |parameter| parameter.default)
+            };
+            let (default_font, default_size, default_wrap) =
+                (default_of("font"), default_of("size"), default_of("wrap"));
             let font = values.get("font").copied().unwrap_or(default_font);
             let size = values.get("size").copied().unwrap_or(default_size);
             let wrap = values.get("wrap").copied().unwrap_or(default_wrap);

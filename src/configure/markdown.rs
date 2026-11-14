@@ -13,7 +13,7 @@
 use egui::Ui;
 use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
 
-use super::markdown_outline::{Heading, resolve_relative_targets, with_outline};
+use super::markdown_outline::{resolve_relative_targets, with_outline};
 use super::{Identity, Parameter, Render, RenderConfigure, View};
 use just_open::types::document::{Data, Document, Source};
 
@@ -22,9 +22,9 @@ use just_open::types::document::{Data, Document, Source};
 const MEASURE: f32 = 780.0;
 
 pub struct MarkdownRender {
-    cache: CommonMarkCache,
+    pub(super) cache: CommonMarkCache,
     /// A heading the reader picked from the outline, applied on the next frame.
-    pending_jump: Option<String>,
+    pub(super) pending_jump: Option<String>,
     /// The last find-advance nonce acted on, so one key press moves one match.
     last_find_nonce: u64,
     /// A width the reader dragged the outline to, in points.
@@ -233,92 +233,6 @@ pub(crate) fn chapter_index(heading_ys: &[f32], scroll: f32) -> Option<usize> {
     Some(index)
 }
 
-impl MarkdownRender {
-    /// A table of contents, the way a preview shows it: a fixed column on the left.
-    ///
-    /// It replaces both the empty margin and the old dropdown: the shape of the document is
-    /// visible without opening anything, and a click jumps to the heading.
-    fn outline_panel(
-        &mut self, ui: &mut Ui, width: f32, palette: &crate::theme::Palette, outline: &[Heading],
-        current: Option<&str>,
-    ) {
-        ui.vertical(|ui| {
-            ui.set_width(width);
-            // Quick Look's Contents: a heading with weight, a rule under it, then a list whose
-            // rows are far enough apart to read at a glance.
-            let body = egui::TextStyle::Body.resolve(ui.style()).size;
-            ui.add_space(6.0);
-            ui.label(egui::RichText::new("Contents").size(body + 3.0).strong().color(palette.text));
-            ui.add_space(6.0);
-            let (rule, _) = ui.allocate_exact_size(egui::vec2(width, 1.0), egui::Sense::hover());
-            ui.painter().rect_filled(rule, 0.0, palette.border);
-            ui.add_space(8.0);
-
-            egui::ScrollArea::vertical()
-                .id_salt("markdown-outline")
-                .auto_shrink([false, false])
-                .show(ui, |ui| {
-                    for heading in outline {
-                        let depth = heading.level.saturating_sub(1) as f32;
-                        // Quick Look steps in per level and keeps one size; only weight and
-                        // colour change, so the list reads as one column of text.
-                        let indent = 8.0 + depth * 14.0;
-                        let panel_left = ui.min_rect().left();
-                        let here = current == Some(heading.id.as_str());
-                        let mut text = egui::RichText::new(&heading.text).size(body);
-                        text = if here {
-                            text.strong().color(palette.accent)
-                        } else {
-                            text.color(palette.text)
-                        };
-                        // The row is interactive like a link: a hover highlight painted behind
-                        // the text (the shape is reserved first) and a pointing hand.
-                        let highlight = ui.painter().add(egui::Shape::Noop);
-                        let row = ui.horizontal_top(|ui| {
-                            ui.add_space(indent);
-                            // Wrap instead of truncating: a contents entry is a sentence, and
-                            // the current one gets a bar on the left, like the reference.
-                            let _bar = ui.allocate_space(egui::vec2(3.0, 1.0));
-                            let response = ui.add(egui::Label::new(text).wrap().selectable(false));
-                            if here {
-                                ui.painter().rect_filled(
-                                    egui::Rect::from_min_size(
-                                        egui::pos2(panel_left, response.rect.top()),
-                                        egui::vec2(3.0, response.rect.height()),
-                                    ),
-                                    0.0,
-                                    palette.accent,
-                                );
-                            }
-                            response
-                        });
-                        let hit = ui.interact(
-                            row.response.rect,
-                            ui.scope_id().with(&heading.id),
-                            egui::Sense::click(),
-                        );
-                        if hit.hovered() {
-                            ui.painter().set(
-                                highlight,
-                                egui::Shape::rect_filled(
-                                    row.response.rect.expand2(egui::vec2(4.0, 2.0)),
-                                    3.0,
-                                    palette.hover,
-                                ),
-                            );
-                        }
-                        let hit = hit.on_hover_cursor(egui::CursorIcon::PointingHand);
-                        if hit.clicked() {
-                            self.pending_jump = Some(heading.id.clone());
-                        }
-                        // Generous pitch: the reference leaves a clear gap between entries.
-                        ui.add_space(14.0);
-                    }
-                });
-        });
-    }
-}
-
 /// Claims the Markdown suffixes.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct MarkdownConfigure;
@@ -345,6 +259,13 @@ impl RenderConfigure for MarkdownConfigure {
     }
 
     fn parameters(&self) -> Vec<Parameter> {
-        super::typography_parameters()
+        // A page reads as a page: prose in a serif face, the way every preview does it,
+        // and code in the monospace style the reader's font picker chose. A body set in
+        // the editor's monospace face is what made the preview look like a terminal.
+        let mut parameters = super::typography_parameters();
+        if let Some(font) = parameters.iter_mut().find(|parameter| parameter.key == "font") {
+            font.default = crate::app::typography::Family::Serif.code();
+        }
+        parameters
     }
 }

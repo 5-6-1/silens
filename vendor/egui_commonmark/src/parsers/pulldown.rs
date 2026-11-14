@@ -1363,7 +1363,7 @@ impl CommonMarkViewerInternal {
             block.push_text(&text, src_span);
         } else if let Some(link) = &mut self.link {
             link.push_text(self.text_style.to_richtext(ui, &text), src_span);
-        } else {
+    } else {
             self.event_label(text, src_span, ui, cache, options);
         }
     }
@@ -1379,7 +1379,13 @@ impl CommonMarkViewerInternal {
         options: &CommonMarkOptions,
     ) {
         let rich_text = self.text_style.to_richtext(ui, &text);
-        ui.label(rich_text);
+        if self.text_style.code {
+            let slot = Self::code_pill_slot(ui);
+            let response = ui.label(rich_text);
+            Self::finish_code_pill(ui, slot, response.rect);
+        } else {
+            ui.label(rich_text);
+        }
     }
 
     #[cfg(feature = "regex")]
@@ -1392,12 +1398,16 @@ impl CommonMarkViewerInternal {
         options: &CommonMarkOptions,
     ) {
         let rich_text = self.text_style.to_richtext(ui, &text);
+        let slot = self.text_style.code.then(|| Self::code_pill_slot(ui));
 
         let vc = viewer_cache(cache, &options.source_id.unwrap_or(Id::NULL));
         let search_cache = &mut vc.search_cache;
         let ranges = search_cache.search_ranges();
         if ranges.is_empty() {
-            ui.label(rich_text);
+            let response = ui.label(rich_text);
+            if let Some(slot) = slot {
+                Self::finish_code_pill(ui, slot, response.rect);
+            }
             return;
         }
 
@@ -1407,13 +1417,16 @@ impl CommonMarkViewerInternal {
             &src_span,
             text.len(),
         );
-        let (_, active_rect, all_rects) = label_with_search_highlight(
+        let (response, active_rect, all_rects) = label_with_search_highlight(
             ui,
             rich_text,
             &intervals,
             options.search_match_bg(ui),
             options.search_active_match_bg(ui),
         );
+        if let Some(slot) = slot {
+            Self::finish_code_pill(ui, slot, response.rect);
+        }
 
         // Record the virtual-y (scroll-independent) position for each
         // global match that falls in this text run. `global_match_indices[j]`
@@ -1442,6 +1455,45 @@ impl CommonMarkViewerInternal {
             ui.scroll_to_rect(rect, Some(egui::Align::Center));
             self.want_scroll_to_active_match = false;
         }
+    }
+
+    /// PATCH(just-open): reserve the paint slot an inline code pill goes into.
+    ///
+    /// The pill is painted *after* the label is laid out — its rect is only known then —
+    /// but it has to appear *under* the text. Reserving a `Noop` shape first and filling
+    /// it in later is how `egui`'s own code-block background does it.
+    fn code_pill_slot(ui: &Ui) -> egui::layers::ShapeIdx {
+        ui.painter().add(egui::Shape::Noop)
+    }
+
+    /// PATCH(just-open): a rounded pill behind one inline code span.
+    ///
+    /// Masked to the span rather than the row: `expand_bg` cannot shrink a row-height
+    /// background, and a body row is 1.5 lines tall, so the default drew a band with the
+    /// text riding high inside it. The pill is the row's height minus a hair, so the
+    /// glyphs sit centred in it.
+    fn finish_code_pill(ui: &Ui, slot: egui::layers::ShapeIdx, rect: egui::Rect) {
+        // Measured at 1:1 on a 2x display: the row is one and a half lines tall and the
+        // glyphs sit 11 px from its top but only 4 px from its bottom, so a pill centred
+        // on the row reads as if the text had slipped up. Nudging it down by half that
+        // difference centres it on the glyphs — the same 8 px / 9 px a macOS Quick Look
+        // preview leaves above and below an inline code span.
+        let padding = egui::vec2(3.0, 0.0);
+        let pill = egui::Rect::from_center_size(
+            rect.center() + egui::vec2(0.0, 1.75),
+            egui::vec2(rect.width() + padding.x * 2.0, rect.height()),
+        );
+        let visuals = ui.visuals();
+        ui.painter().set(
+            slot,
+            egui::epaint::RectShape::new(
+                pill,
+                egui::CornerRadius::same(4),
+                visuals.code_bg_color,
+                egui::Stroke::NONE,
+                egui::StrokeKind::Inside,
+            ),
+        );
     }
 
     fn start_tag(
