@@ -106,7 +106,15 @@ impl Backup {
 
 impl App {
     /// Write every dirty tab that is small enough to write without a stall.
-    pub(crate) fn backup_dirty(&mut self) {
+    ///
+    /// A window with nothing to do asks for no frames at all, so the clock has to be asked for
+    /// explicitly: without the `request_repaint_after` below, the backup was written once by the
+    /// frame that followed the edit and never again, and the next few minutes of typing would
+    /// have been lost exactly the way the backup exists to prevent.
+    pub(crate) fn backup_dirty(&mut self, ctx: &egui::Context) {
+        if self.state.iter().any(|state| state.edit.dirty) {
+            ctx.request_repaint_after(INTERVAL);
+        }
         self.backup_now(false);
     }
 
