@@ -16,6 +16,8 @@ impl Settings {
             "auto_load_large" => self.auto_load_large.to_string(),
             "theme" => self.theme.clone(),
             "renderer" => self.renderer.clone(),
+            "theme_name" => self.theme_name.clone()?,
+            "brightness" => self.brightness.to_string(),
             "font_file" => self.font_file.clone()?,
             "sidebar_open" => self.sidebar_open.to_string(),
             "sidebar_width" => self.sidebar_width.to_string(),
@@ -60,6 +62,18 @@ impl Settings {
                     return false;
                 }
                 self.renderer = value.to_owned();
+            }
+            // The appearance pack is an override layer over the built-in palette, so any name is
+            // accepted here: a pack that is missing later falls back instead of failing the set.
+            "theme_name" => self.theme_name = (!value.is_empty()).then(|| value.to_owned()),
+            "brightness" => {
+                let Ok(offset) = value.parse::<i32>() else {
+                    return false;
+                };
+                if !(-20..=20).contains(&offset) {
+                    return false;
+                }
+                self.brightness = offset;
             }
             "font_file" => self.font_file = (!value.is_empty()).then(|| value.to_owned()),
             "sidebar_open" => self.sidebar_open = value == "true",

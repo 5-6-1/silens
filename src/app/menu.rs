@@ -1,5 +1,10 @@
 //! The menu bar, its rows, and the configuration menu.
 
+// The 视图 menu lives beside this file rather than in a `menu/` folder, so the module path
+// stays one directory deep and needs no line in `app/mod.rs`.
+#[path = "menu_view.rs"]
+mod view;
+
 use super::menu_badge::badge_button;
 use crate::configure::Aspect;
 use crate::*;
@@ -27,7 +32,7 @@ impl App {
                 }
             }
             ui.menu_button("文件", |ui| {
-                ui.set_min_width(160.0);
+                ui.set_width(Self::MENU_W);
                 if Self::menu_row(ui, "新建", "Ctrl+N") {
                     action = Some(Action::NewFile);
                     ui.close();
@@ -69,7 +74,7 @@ impl App {
                 }
             });
             ui.menu_button("编辑", |ui| {
-                ui.set_min_width(160.0);
+                ui.set_width(Self::MENU_W);
                 if Self::menu_row(ui, "撤销", "Ctrl+Z") {
                     action = Some(Action::Undo);
                     ui.close();
@@ -92,71 +97,9 @@ impl App {
                     ui.close();
                 }
             });
-            ui.menu_button("视图", |ui| {
-                ui.set_min_width(160.0);
-                if Self::menu_row(ui, "排版…", "") {
-                    self.show_typography = true;
-                    ui.close();
-                }
-                if Self::menu_row(ui, "符号大纲", "") {
-                    self.toggle_outline();
-                    ui.close();
-                }
-                // A message that scrolled away is not lost: the log keeps the last fifty.
-                if Self::menu_row(ui, "消息历史", "") {
-                    self.notices.open = !self.notices.open;
-                    ui.close();
-                }
-                let wrap = if self.body_wrap() { "关闭自动换行" } else { "自动换行" };
-                if Self::menu_row(ui, wrap, "") {
-                    action = Some(Action::Wrap);
-                    ui.close();
-                }
-                // Folding hides a block's body; the folded row says how many lines went.
-                if Self::menu_row(ui, "折叠 / 展开当前块", "") {
-                    self.fold_at_caret();
-                    ui.close();
-                }
-                if Self::menu_row(ui, "展开全部", "") {
-                    self.unfold_all();
-                    ui.close();
-                }
-                // On by default; turning it off cancels a read already in flight, because the
-                // reader has just said they do not want the whole file.
-                let auto = if self.settings.auto_load_large { "开" } else { "关" };
-                if Self::menu_row(ui, "大文件自动载入", auto) {
-                    self.settings.auto_load_large = !self.settings.auto_load_large;
-                    if !self.settings.auto_load_large {
-                        self.loads.clear();
-                        for state in &mut self.state {
-                            state.view.pending_load = None;
-                        }
-                    } else {
-                        // Turning it on applies to what is on screen now, not only to the next
-                        // file opened.
-                        self.want_load(self.active);
-                    }
-                    self.settings.save();
-                    ui.close();
-                }
-                // One row cycles the theme; the right column already names the current one.
-                if Self::menu_row(ui, "外观", theme::theme_name(&self.settings.theme)) {
-                    theme::cycle(ui.ctx(), &mut self.settings);
-                    self.render = None;
-                    ui.close();
-                }
-                if Self::menu_row(ui, "侧边栏", "Ctrl+B") {
-                    if self.sidebar.is_some() {
-                        self.sidebar_open = !self.sidebar_open;
-                        self.persist();
-                    } else {
-                        action = Some(Action::OpenFolder);
-                    }
-                    ui.close();
-                }
-            });
+            ui.menu_button("视图", |ui| self.view_menu(ui, &mut action));
             ui.menu_button("帮助", |ui| {
-                ui.set_min_width(160.0);
+                ui.set_width(Self::MENU_W);
                 if Self::menu_row(ui, "快捷键", "F1") {
                     action = Some(Action::Shortcuts);
                     ui.close();

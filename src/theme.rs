@@ -5,9 +5,17 @@
 //! a configuration cannot forget to adapt to the other mode - there is no set of
 //! raw colours for it to forget.
 
-use std::sync::atomic::{AtomicU8, Ordering};
-
 use egui::{Color32, CornerRadius, Margin, Stroke};
+
+// Packs and the palette in force live in their own file: this one keeps the tokens and the
+// egui style, which is where a colour is defined rather than where it is chosen.
+#[path = "theme_packs.rs"]
+mod packs;
+
+pub use packs::{
+    BRIGHTNESS_MAX, BRIGHTNESS_MIN, Choice, active, begin_frame, is_dark, pack_names, set_dark,
+    snapshot_is_dark, use_choice, use_theme,
+};
 
 /// One set of semantic colours. Everything the UI draws comes from here.
 #[derive(Clone, Copy, Debug)]
@@ -99,40 +107,6 @@ impl Palette {
     }
 }
 
-/// What the settings asked for. Written by `set_dark` only.
-static ACTIVE: AtomicU8 = AtomicU8::new(0);
-/// The palette resolved for the current frame. Written by `begin_frame` only, which
-/// is why a frame can never mix the two looks.
-static SNAPSHOT: AtomicU8 = AtomicU8::new(0);
-
-const LIGHT: Palette = Palette::light();
-const DARK: Palette = Palette::dark();
-
-/// Switch the whole application between palettes.
-pub fn set_dark(dark: bool) {
-    ACTIVE.store(u8::from(dark), Ordering::Relaxed);
-}
-
-pub fn is_dark() -> bool {
-    ACTIVE.load(Ordering::Relaxed) == 1
-}
-
-/// Resolve the palette for this frame. Called once, at the top of the frame; every
-/// colour below reads the snapshot, so no drawing code decides again.
-pub fn begin_frame() {
-    SNAPSHOT.store(ACTIVE.load(Ordering::Relaxed), Ordering::Relaxed);
-}
-
-/// Whether the current frame is dark (the snapshot, not the setting).
-pub fn snapshot_is_dark() -> bool {
-    SNAPSHOT.load(Ordering::Relaxed) == 1
-}
-
-/// The palette of the current frame.
-pub fn active() -> &'static Palette {
-    if SNAPSHOT.load(Ordering::Relaxed) == 1 { &DARK } else { &LIGHT }
-}
-
 /// Ask the system whether applications should use the light theme.
 ///
 /// Reads `AppsUseLightTheme` from the registry; anything unexpected means light.
@@ -210,46 +184,10 @@ pub fn field() -> egui::Frame {
         .inner_margin(Margin::symmetric(6, 3))
 }
 
-/// The name of the theme in force: the right column of the 外观 row.
-pub fn theme_name(theme: &str) -> &'static str {
-    match theme {
-        "dark" => "暗色",
-        "light" => "明亮",
-        _ => "跟随系统",
-    }
-}
-
-/// Switch to the next theme, apply it, and record it in the settings file.
-///
-/// The system choice sits between the two fixed ones: from there one click can reach either
-/// fixed theme, which is what a reader looking for "darker" or "lighter" needs.
-pub fn cycle(ctx: &egui::Context, settings: &mut crate::settings::Settings) {
-    let next = match settings.theme.as_str() {
-        "dark" => "system",
-        "light" => "dark",
-        _ => "light",
-    };
-    settings.theme = next.to_owned();
-    use_theme(ctx, next);
-    settings.save();
-}
-
-/// Apply a named theme to a live window; `system` asks the platform which way it leans.
-pub fn use_theme(ctx: &egui::Context, theme: &str) {
-    let dark = match theme {
-        "dark" => true,
-        "light" => false,
-        _ => !system_prefers_light(),
-    };
-    set_dark(dark);
-    apply(ctx);
-}
-
 pub fn apply(ctx: &egui::Context) {
-    let dark = is_dark();
-    // The setting is authoritative here: `apply` runs from the menu callback, before
-    // the next frame snapshots anything.
-    let p = if dark { &DARK } else { &LIGHT };
+    // The installed palette is authoritative here, not the snapshot: `apply` runs from the menu
+    // callback, before the next frame snapshots anything.
+    let (p, dark) = packs::installed();
     let mut visuals = if dark { egui::Visuals::dark() } else { egui::Visuals::light() };
     visuals.panel_fill = p.chrome;
     visuals.window_fill = p.card;

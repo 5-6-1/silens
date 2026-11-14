@@ -32,6 +32,13 @@ pub struct Settings {
     pub keys: std::collections::BTreeMap<String, String>,
     /// `light`, `dark` or `system`.
     pub theme: String,
+    /// A theme pack from the `themes` folder beside this file; absent means the built-in one.
+    ///
+    /// A pack is overrides, not a whole palette, so a name whose file is gone falls back instead
+    /// of leaving the window colourless.
+    pub theme_name: Option<String>,
+    /// How far to lighten (`+`) or darken (`-`) every colour of the palette.
+    pub brightness: i32,
     /// Which GPU backend draws the window: `auto`, `glow` or `wgpu`.
     ///
     /// `auto` means OpenGL first and the other one if that cannot make a context — a display
@@ -70,6 +77,8 @@ impl Default for Settings {
             rule: Default::default(),
             keys: Default::default(),
             theme: "system".to_owned(),
+            theme_name: None,
+            brightness: 0,
             renderer: "auto".to_owned(),
             software_adapter: false,
             mount: Vec::new(),
@@ -130,6 +139,14 @@ impl Settings {
                 "wrap" => settings.wrap = value == "true",
                 "auto_load_large" => settings.auto_load_large = value != "false",
                 "theme" => settings.theme = value.to_owned(),
+                "theme_name" => {
+                    settings.theme_name = (!value.is_empty()).then(|| value.to_owned());
+                }
+                "brightness" => {
+                    if let Ok(offset) = value.parse() {
+                        settings.brightness = offset;
+                    }
+                }
                 "renderer" => settings.renderer = value.to_owned(),
                 "adapter" => {
                     settings.software_adapter = value.trim().eq_ignore_ascii_case("software")
@@ -225,6 +242,13 @@ impl Settings {
         text.push_str(&format!("wrap = {}\n", self.wrap));
         text.push_str(&format!("auto_load_large = {}\n", self.auto_load_large));
         text.push_str(&format!("theme = {}\n", self.theme));
+        // Written only when they exist, so the plain file stays as short as the decision.
+        if let Some(name) = &self.theme_name {
+            text.push_str(&format!("theme_name = {name}\n"));
+        }
+        if self.brightness != 0 {
+            text.push_str(&format!("brightness = {}\n", self.brightness));
+        }
         text.push_str(&format!("renderer = {}\n", self.renderer));
         // Only the exceptional verdict is written: no line means the last launch found hardware.
         if self.software_adapter {
@@ -296,5 +320,30 @@ mod auto_load_tests {
         assert_eq!(a.font_size, b.font_size);
         assert!(a.wrap && b.wrap);
         assert_eq!(a.last_path, b.last_path);
+    }
+}
+
+#[cfg(test)]
+mod appearance_tests {
+    use super::Settings;
+
+    #[test]
+    fn a_pack_and_an_offset_survive_a_round_trip() {
+        let settings = Settings {
+            theme_name: Some("dracula".to_owned()),
+            brightness: -7,
+            ..Settings::default()
+        };
+        let reread = Settings::parse(&settings.render());
+        assert_eq!(reread.theme_name.as_deref(), Some("dracula"));
+        assert_eq!(reread.brightness, -7);
+    }
+
+    #[test]
+    fn an_empty_pack_name_is_no_pack_and_the_plain_file_mentions_neither() {
+        assert_eq!(Settings::parse("theme_name = \n").theme_name, None);
+        let text = Settings::default().render();
+        assert!(!text.contains("theme_name"), "{text}");
+        assert!(!text.contains("brightness"), "{text}");
     }
 }

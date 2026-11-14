@@ -8,7 +8,7 @@ use crate::*;
 /// Draw the submenu; `Some` is the entry the reader picked.
 pub(crate) fn recent(ui: &mut egui::Ui, files: &[String]) -> Option<Action> {
     let mut picked = None;
-    ui.set_min_width(200.0);
+    ui.set_width(App::MENU_W);
     if files.is_empty() {
         ui.add_enabled(false, egui::Label::new("（还没有打开过文件）"));
     }
