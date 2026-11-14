@@ -77,8 +77,7 @@ impl App {
         // Appearance: the mode, a theme pack if the reader put one in the folder, and one
         // honest intensity control on top of either. A pack is a tint over the built-in
         // palette, so it never has to describe every colour to be usable.
-        ui.menu_button("主题", |ui| {
-            ui.set_width(Self::MENU_W);
+        Self::menu_submenu(ui, "主题", |ui| {
             let mut choice = theme::Choice::from_settings(&self.settings);
             let mut picked = false;
             for (mode, label) in [("system", "跟随系统"), ("light", "浅色"), ("dark", "深色")]

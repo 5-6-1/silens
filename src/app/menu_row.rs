@@ -12,10 +12,8 @@ const MIN_ROW: f32 = 160.0;
 /// The widest a row may get, so one long popup cannot stretch the whole menu across the window.
 const MAX_ROW: f32 = 420.0;
 
-/// Where the label starts, measured from the row's left edge.
-///
-/// It is egui's own menu `button_padding.x`, so a custom row and a native menu button beside it
-/// put their text in the same column — a submenu's rows then line up with its parent's.
+/// Where the label starts, measured from the row's left edge. Every row in every popup uses it,
+/// and `menu_submenu` forces it onto egui's menu button too — see that function for why.
 const TEXT_INSET: f32 = 12.0;
 
 /// The row width that fills the popup, falling back to `MIN_ROW` when there is nothing to fill.
@@ -58,5 +56,29 @@ impl App {
             );
         }
         response.clicked()
+    }
+
+    /// Draw a row that opens a second popup, in the same column as every other row.
+    ///
+    /// Inside a menu egui sets `button_padding` to `vec2(2.0, 0.0)`, so a plain `menu_button`
+    /// put its label about 12 pt left of every row painted here — 18 px at 1.5× — and that was
+    /// the one row out of line in 视图. Borrowing egui's button keeps its working submenu
+    /// machinery (opening, closing, keyboard); the padding override is what puts the label back
+    /// in the column.
+    pub(crate) fn menu_submenu(
+        ui: &mut egui::Ui, label: &str, contents: impl FnOnce(&mut egui::Ui),
+    ) {
+        let padding = ui.spacing().button_padding;
+        ui.spacing_mut().button_padding.x = TEXT_INSET;
+        // One width for every submenu, so a short list of choices cannot stretch it to `MAX_ROW`
+        // or leave half the card empty — the popup sizes itself to its widest child, and the
+        // rows inside would otherwise take whatever width egui offers them.
+        // The same size as a painted row: egui's default button text is 14, and a menu where one
+        // label is a size larger is the same kind of tell as one label a few points to the left.
+        ui.menu_button(egui::RichText::new(label).size(12.5).color(theme::text()), |ui| {
+            ui.set_width(Self::MENU_W);
+            contents(ui);
+        });
+        ui.spacing_mut().button_padding = padding;
     }
 }

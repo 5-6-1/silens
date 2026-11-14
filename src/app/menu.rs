@@ -49,7 +49,7 @@ impl App {
                     action = Some(Action::OpenFolder);
                     ui.close();
                 }
-                ui.menu_button("最近打开", |ui| {
+                Self::menu_submenu(ui, "最近打开", |ui| {
                     if let Some(pick) = super::menu_recent::recent(ui, &self.recent_menu) {
                         action = Some(pick);
                     }

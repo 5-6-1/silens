@@ -289,6 +289,10 @@ mod gui_binary_tests;
 #[cfg(test)]
 #[path = "gui_complete_tests.rs"]
 mod gui_complete_tests;
+
+#[cfg(test)]
+#[path = "gui_menu_tests.rs"]
+mod gui_menu_tests;
 #[cfg(test)]
 #[path = "gui_tests.rs"]
 mod gui_tests;
