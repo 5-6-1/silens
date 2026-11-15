@@ -26,6 +26,8 @@ mod software_shell;
 mod syntax_packs;
 pub(crate) use snapshot::Snapshot;
 pub(crate) mod theme;
+mod theme_brightness;
+mod theme_builtin;
 
 use just_open::types::document::{Data, Document, Source, Ty};
 use just_open::types::kind::Kind;

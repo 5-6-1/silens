@@ -17,10 +17,7 @@ use egui::Color32;
 use crate::settings::Settings;
 use crate::theme::Palette;
 
-/// How far 亮度 may shift a palette. Small on purpose: this is a tint over a designed
-/// palette, not a replacement for one.
-pub const BRIGHTNESS_MIN: i32 = -20;
-pub const BRIGHTNESS_MAX: i32 = 20;
+pub use crate::theme_brightness::{MAX as BRIGHTNESS_MAX, MIN as BRIGHTNESS_MIN};
 
 /// What the settings file records about the look, together in one value so a change can be
 /// installed in one step instead of three.
@@ -58,8 +55,35 @@ fn folder() -> Option<PathBuf> {
     Some(crate::settings::path()?.parent()?.join("themes"))
 }
 
-/// Every pack name in that folder, sorted. Read on demand, so a new file needs no relaunch.
+/// Every pack the menu offers: the built-in ones first, then whatever the reader put in the
+/// folder, sorted. The folder wins on a name collision, so a copy can be edited in place.
 pub fn pack_names() -> Vec<String> {
+    let mut names: Vec<String> =
+        crate::theme_builtin::BUILT_IN.iter().map(|(name, _)| (*name).to_owned()).collect();
+    for name in folder_names() {
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    names
+}
+
+/// Whether a pack is a dark one, read from its own background rather than from a list.
+///
+/// Picking a pack sets the mode to match: a dark pack on a light page is not a taste, it is a
+/// palette that cannot be read.
+pub fn pack_is_dark(name: &str) -> bool {
+    let pack = overrides(name);
+    let Some((_, background)) = pack.iter().find(|(key, _)| key == "bg") else {
+        return true;
+    };
+    let [red, green, blue, _] = background.to_array();
+    let luma = 0.299 * f32::from(red) + 0.587 * f32::from(green) + 0.114 * f32::from(blue);
+    luma < 128.0
+}
+
+/// The pack names the reader put in the folder.
+fn folder_names() -> Vec<String> {
     let Some(folder) = folder() else {
         return Vec::new();
     };
@@ -79,10 +103,10 @@ pub fn pack_names() -> Vec<String> {
 /// The overrides one pack names, in file order; a missing or unreadable file is no overrides.
 fn overrides(name: &str) -> Vec<(String, Color32)> {
     let Some(folder) = folder() else {
-        return Vec::new();
+        return built_in(name);
     };
     let Ok(text) = std::fs::read_to_string(folder.join(format!("{name}.conf"))) else {
-        return Vec::new();
+        return built_in(name);
     };
     text.lines()
         .filter_map(|line| {
@@ -90,6 +114,19 @@ fn overrides(name: &str) -> Vec<(String, Color32)> {
             if line.is_empty() || line.starts_with('#') {
                 return None;
             }
+            let (key, value) = line.split_once('=')?;
+            Some((key.trim().to_owned(), colour(value)?))
+        })
+        .collect()
+}
+
+/// The built-in pack called `name`, parsed with the same rules a file gets.
+fn built_in(name: &str) -> Vec<(String, Color32)> {
+    let Some(body) = crate::theme_builtin::body(name) else {
+        return Vec::new();
+    };
+    body.lines()
+        .filter_map(|line| {
             let (key, value) = line.split_once('=')?;
             Some((key.trim().to_owned(), colour(value)?))
         })
@@ -148,44 +185,7 @@ pub fn resolve(choice: &Choice) -> Palette {
             override_field(&mut palette, &key, value);
         }
     }
-    brightened(palette, choice.brightness)
-}
-
-/// Move every channel of every colour by the same amount, so one number tilts the whole look
-/// without touching any single token.
-fn brightened(palette: Palette, offset: i32) -> Palette {
-    let shift = offset.clamp(BRIGHTNESS_MIN, BRIGHTNESS_MAX) as i16;
-    if shift == 0 {
-        return palette;
-    }
-    let adjust = |colour: Color32| {
-        let add = |channel: u8| (i16::from(channel) + shift).clamp(0, 255) as u8;
-        Color32::from_rgba_premultiplied(
-            add(colour.r()),
-            add(colour.g()),
-            add(colour.b()),
-            colour.a(),
-        )
-    };
-    Palette {
-        chrome: adjust(palette.chrome),
-        card: adjust(palette.card),
-        border: adjust(palette.border),
-        border_soft: adjust(palette.border_soft),
-        text: adjust(palette.text),
-        text2: adjust(palette.text2),
-        text3: adjust(palette.text3),
-        accent: adjust(palette.accent),
-        accent_soft: adjust(palette.accent_soft),
-        selection: adjust(palette.selection),
-        hover: adjust(palette.hover),
-        pressed: adjust(palette.pressed),
-        close_hover: adjust(palette.close_hover),
-        line_band: adjust(palette.line_band),
-        guide: adjust(palette.guide),
-        gutter: adjust(palette.gutter),
-        error: adjust(palette.error),
-    }
+    crate::theme_brightness::brightened(palette, choice.brightness)
 }
 
 /// A palette and the mode it belongs to.
@@ -308,22 +308,6 @@ mod pack_tests {
         override_field(&mut palette, "no-such-key", Color32::BLACK);
         assert_eq!(palette.card, before.card);
         assert_eq!(palette.text, red);
-    }
-
-    #[test]
-    fn brightness_moves_every_colour_and_stops_at_the_limit() {
-        let shifted = brightened(Palette::dark(), BRIGHTNESS_MAX);
-        assert_eq!(
-            shifted.card,
-            Color32::from_rgb(
-                30 + BRIGHTNESS_MAX as u8,
-                30 + BRIGHTNESS_MAX as u8,
-                30 + BRIGHTNESS_MAX as u8
-            )
-        );
-        // Beyond the limit is the limit, not a wrap-around.
-        assert_eq!(brightened(Palette::dark(), 200).card, shifted.card);
-        assert_eq!(brightened(Palette::dark(), 0).card, Palette::dark().card);
     }
 
     #[test]

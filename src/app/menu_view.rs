@@ -100,6 +100,13 @@ impl App {
             // Brightness is not here: a menu closes on any click inside it, so a stepper that
             // needs two presses cannot live in one. It is the first control in 排版… instead.
             if picked {
+                // A pack carries its own idea of light or dark; picking a dark pack while the
+                // mode still says 跟随系统 would tint a light page with dark colours, which is
+                // how a pack looks broken.
+                if let Some(name) = choice.pack.as_deref() {
+                    choice.theme =
+                        if theme::pack_is_dark(name) { "dark" } else { "light" }.to_owned();
+                }
                 self.settings.theme = choice.theme.clone();
                 self.settings.theme_name = choice.pack.clone();
                 self.settings.brightness = choice.brightness;
