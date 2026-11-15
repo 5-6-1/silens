@@ -17,12 +17,16 @@ pub(crate) enum Rule {
     Indent,
     /// A header word such as `def` or `function`, closed by `end`: Ruby, Lua, Elixir.
     Keyword(&'static Keywords),
+    /// `<div>` … `</div>`: HTML, XML and everything built on them.
+    Tags,
 }
 
 impl PartialEq for Rule {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Rule::Braces, Rule::Braces) | (Rule::Indent, Rule::Indent) => true,
+            (Rule::Braces, Rule::Braces)
+            | (Rule::Indent, Rule::Indent)
+            | (Rule::Tags, Rule::Tags) => true,
             // One table per language, so the identity of the words is the identity of the rule.
             (Rule::Keyword(a), Rule::Keyword(b)) => std::ptr::eq(*a, *b),
             _ => false,
@@ -81,6 +85,10 @@ impl Rule {
             "rb" | "rake" | "gemspec" | "ru" => Rule::Keyword(&RUBY),
             "lua" => Rule::Keyword(&LUA),
             "ex" | "exs" => Rule::Keyword(&ELIXIR),
+            // Markup: the name on an element is the block structure.
+            "html" | "htm" | "xhtml" | "xht" | "xml" | "svg" | "vue" | "svelte" | "xaml"
+            | "axaml" | "csproj" | "props" | "targets" | "plist" | "resx" | "xsl" | "xslt"
+            | "rss" | "atom" => Rule::Tags,
             // Everything else: braces, which is also what a file with no suffix gets.
             _ => Rule::Braces,
         }
@@ -132,6 +140,8 @@ mod tests {
     fn a_suffix_picks_the_rule_its_language_uses() {
         assert!(matches!(Rule::of(Some("rs")), Rule::Braces));
         assert!(matches!(Rule::of(Some("py")), Rule::Indent));
+        assert!(matches!(Rule::of(Some("html")), Rule::Tags), "markup folds by tag name");
+        assert!(matches!(Rule::of(Some("XML")), Rule::Tags), "the suffix is read without case");
         assert!(matches!(Rule::of(None), Rule::Braces), "no suffix means braces");
         assert!(
             matches!(Rule::of(Some("rb")), Rule::Keyword(words) if words.openers.contains(&"def"))

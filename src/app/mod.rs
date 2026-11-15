@@ -34,6 +34,7 @@ pub(crate) mod find_state;
 pub(crate) mod fold_gutter;
 pub(crate) mod fold_rule;
 pub(crate) mod fold_scan;
+pub(crate) mod fold_tags;
 pub(crate) mod folder_search;
 pub(crate) mod folds;
 pub(crate) mod font_names;

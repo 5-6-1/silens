@@ -43,6 +43,7 @@ impl Scan {
             Rule::Braces => find_block_end(doc, row),
             Rule::Indent => find_indent_end(doc, row),
             Rule::Keyword(words) => find_keyword_end(doc, row, words),
+            Rule::Tags => super::fold_tags::tag_end(doc, row),
         };
         if self.known.len() >= CACHE_MAX {
             self.known.clear();
