@@ -7,6 +7,9 @@
 #[derive(Default)]
 pub(crate) struct FindState {
     pub(crate) open: bool,
+    /// Whether the replacement row is showing. Ctrl+F opens the card with just the query;
+    /// Ctrl+H opens it ready to replace, the way every editor on this machine does it.
+    pub(crate) replace_open: bool,
     pub(crate) query: String,
     pub(crate) replace: String,
     pub(crate) case: bool,

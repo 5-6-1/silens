@@ -39,7 +39,6 @@ const WINDOW_BYTES: usize = 64 * 1024;
 /// Pointer rest before a tab shows its full path.
 const TOOLTIP_DELAY: f32 = 0.6;
 /// Height of the find row when it is open.
-const FIND_H: f32 = crate::app::find_bar::CARD_H + 16.0;
 /// Bytes added each time the reader scrolls past the end of a huge file.
 const CHUNK_BYTES: usize = 4 * 1024 * 1024;
 /// Above this the status bar warns that edits are slow; editing still works.

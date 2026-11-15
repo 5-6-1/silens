@@ -1,28 +1,29 @@
-//! Drawing the find/replace card: the query on top, the replacement under it.
+//! The find/replace card: a small floating card at the top right of the page.
 //!
-//! Two rows in a card, the way every text tool since Notepads draws it: the thing you type most
-//! gets the width, the buttons sit at the right edge, and the options that cost a click hide
-//! behind one `⋯` instead of five toggle labels nobody reads twice.
+//! It used to be a full-width strip that pushed the text down. A strip costs a row of the page
+//! forever, and a query box 340 points wide for a filename is mostly empty; this is a card that
+//! can be dragged away, that shows the replacement only when the reader asked for it, and that
+//! starts narrow enough to read at a glance. Ctrl+F opens it with the query alone, Ctrl+H with
+//! the replacement showing.
 
 use crate::*;
 
-/// Margin inside the strip around the card.
-const PAD: f32 = 8.0;
 /// Height of one row of the card.
 const ROW: f32 = 26.0;
-/// The card is this wide, unless the window is narrower.
-const CARD_W: f32 = 560.0;
-/// Everything the card needs: two rows, three gaps and the strip margins.
-pub(crate) const CARD_H: f32 = ROW * 2.0 + 6.0 * 3.0;
+/// How wide the two fields are: half of what a full-width strip gave them, which was already
+/// more than a query ever needs.
+const FIELD_W: f32 = 180.0;
 
 impl App {
-    pub(crate) fn find_bar(&mut self, ui: &mut egui::Ui) {
+    /// Draw the card, if it is open, in the top right of `body`.
+    pub(crate) fn find_bar(&mut self, ctx: &egui::Context, body: egui::Rect) {
         // A pending search must produce a frame, or it waits for the next keystroke.
         if self.find.pending.is_some() {
-            ui.ctx().request_repaint_after(std::time::Duration::from_millis(160));
+            ctx.request_repaint_after(std::time::Duration::from_millis(160));
         }
-        let strip = ui.max_rect();
-        ui.painter().rect_filled(strip, 0.0, theme::chrome());
+        if !self.find.open || self.active_is_dir() {
+            return;
+        }
 
         // A browser cannot report byte offsets; it highlights on its own.
         let total = if self.browser_find { 0 } else { self.current_matches().len() };
@@ -34,8 +35,8 @@ impl App {
         } else if total == 0 {
             "0/0".to_owned()
         } else {
-            // While a mapping is scanned the count is still growing; saying so on the
-            // counter is where a reader looks, not in the status bar at the other end.
+            // While a mapping is scanned the count is still growing; saying so on the counter is
+            // where a reader looks, not in the status bar at the other end.
             match self.find.scan.as_ref().filter(|scan| !scan.is_done()) {
                 Some(scan) => {
                     let (scanned, bytes) = scan.progress();
@@ -46,115 +47,136 @@ impl App {
             }
         };
 
-        let width = CARD_W.min((strip.width() - 2.0 * PAD).max(240.0));
-        let card = egui::Rect::from_min_size(
-            egui::pos2(strip.right() - PAD - width, strip.top() + PAD),
-            egui::vec2(width, CARD_H),
-        );
-        ui.painter().rect_filled(card, theme::radius_md(), theme::card());
-        ui.painter().rect_stroke(
-            card,
-            theme::radius_md(),
-            egui::Stroke::new(1.0, theme::border()),
-            egui::StrokeKind::Inside,
-        );
-
         let mut action = 0u8;
-        let inner = card.shrink2(egui::vec2(8.0, 6.0));
-        ui.scope_builder(egui::UiBuilder::new().max_rect(inner), |ui| {
-            ui.spacing_mut().item_spacing = egui::vec2(4.0, 3.0);
-            ui.horizontal(|ui| {
-                // Everything to the right of the field: counter, the `⋯` menu, three icon
-                // buttons and the gaps between them. Too small and the `×` is clipped.
-                let used = 200.0;
-                let query = ui.add_sized(
-                    [(inner.width() - used).max(80.0), ROW],
-                    egui::TextEdit::singleline(&mut self.find.query)
-                        .frame(theme::field())
-                        .id(egui::Id::unique("find-query"))
-                        .hint_text("查找内容"),
-                );
-                if self.find.focus_query {
-                    query.request_focus();
-                    self.find.focus_query = false;
-                }
-                // ↑/↓ walk the queries already run — the muscle memory every IDE installs.
-                if query.has_focus() {
-                    for (key, step) in [(egui::Key::ArrowUp, -1isize), (egui::Key::ArrowDown, 1)] {
-                        if ui.input(|input| input.key_pressed(key))
-                            && let Some((at, text)) = super::find_regex::walk(
-                                &self.find.history,
-                                self.find.history_at,
-                                step,
-                            )
+        let mut toggle_replace = false;
+        egui::Area::new(egui::Id::unique("find-card"))
+            .order(egui::Order::Foreground)
+            .pivot(egui::Align2::RIGHT_TOP)
+            .default_pos(body.right_top() + egui::vec2(-12.0, 8.0))
+            // Dragging the card's own margin moves it; it remembers where it was left.
+            .movable(true)
+            .constrain(true)
+            .show(ctx, |ui| {
+                let frame = egui::Frame::new()
+                    .fill(theme::card())
+                    .stroke(egui::Stroke::new(1.0, theme::border()))
+                    .corner_radius(theme::radius_md())
+                    .inner_margin(egui::Margin::symmetric(8, 6));
+                frame.show(ui, |ui| {
+                    ui.spacing_mut().item_spacing = egui::vec2(4.0, 3.0);
+                    ui.horizontal(|ui| {
+                        let open = self.find.replace_open;
+                        let arrow = if open { "▾" } else { "▸" };
+                        if ui
+                            .add_sized([18.0, ROW], egui::Button::new(arrow).frame(false))
+                            .on_hover_text(if open { "收起替换" } else { "展开替换" })
+                            .clicked()
                         {
-                            self.find.history_at = Some(at);
-                            self.find.query = text;
+                            toggle_replace = true;
+                        }
+                        let query = ui.add_sized(
+                            [FIELD_W, ROW],
+                            egui::TextEdit::singleline(&mut self.find.query)
+                                .frame(theme::field())
+                                .id(egui::Id::unique("find-query"))
+                                .hint_text("查找内容"),
+                        );
+                        if self.find.focus_query {
+                            query.request_focus();
+                            self.find.focus_query = false;
+                        }
+                        // ↑/↓ walk the queries already run — the muscle memory every editor
+                        // installs.
+                        if query.has_focus() {
+                            for (key, step) in
+                                [(egui::Key::ArrowUp, -1isize), (egui::Key::ArrowDown, 1)]
+                            {
+                                if ui.input(|input| input.key_pressed(key))
+                                    && let Some((at, text)) = super::find_regex::walk(
+                                        &self.find.history,
+                                        self.find.history_at,
+                                        step,
+                                    )
+                                {
+                                    self.find.history_at = Some(at);
+                                    self.find.query = text;
+                                    self.find.pending = Some(std::time::Instant::now());
+                                }
+                            }
+                        }
+                        if query.lost_focus() && self.find.pending.is_some() {
+                            self.find.pending = None;
+                        }
+                        if query.changed() {
+                            self.find.deep = false;
+                            // Do not search on every keystroke: one search per pause.
                             self.find.pending = Some(std::time::Instant::now());
                         }
+                        if query.has_focus()
+                            && ui.input(|input| input.key_pressed(egui::Key::Enter))
+                        {
+                            // Enter means "look everywhere", not just the first few MB.
+                            self.find.deep = true;
+                            self.find.current = 0;
+                            self.step_match(true);
+                        }
+                        ui.add_sized(
+                            [52.0, ROW],
+                            egui::Label::new(
+                                egui::RichText::new(counter).size(11.5).color(theme::text3()),
+                            ),
+                        );
+                        // The options cost a click each, so they live behind one of them.
+                        ui.menu_button(egui::RichText::new("⋯").size(13.0), |ui| {
+                            self.find_option_menu(ui);
+                        });
+                        if ui
+                            .add_sized([24.0, ROW], egui::Button::new("↑").frame(false))
+                            .on_hover_text("上一个")
+                            .clicked()
+                        {
+                            action = 2;
+                        }
+                        if ui
+                            .add_sized([24.0, ROW], egui::Button::new("↓").frame(false))
+                            .on_hover_text("下一个")
+                            .clicked()
+                        {
+                            action = 1;
+                        }
+                        if ui
+                            .add_sized([24.0, ROW], egui::Button::new("×").frame(false))
+                            .on_hover_text("关闭")
+                            .clicked()
+                        {
+                            action = 5;
+                        }
+                    });
+                    if self.find.replace_open {
+                        ui.horizontal(|ui| {
+                            // Line the field up under the query: the chevron and its gap.
+                            ui.add_space(18.0 + 4.0);
+                            ui.add_sized(
+                                [FIELD_W, ROW],
+                                egui::TextEdit::singleline(&mut self.find.replace)
+                                    .frame(theme::field())
+                                    .hint_text("替换为"),
+                            );
+                            if ui.add_sized([48.0, ROW], egui::Button::new("替换")).clicked() {
+                                action = 3;
+                            }
+                            if ui.add_sized([76.0, ROW], egui::Button::new("全部替换")).clicked()
+                            {
+                                action = 4;
+                            }
+                        });
                     }
-                }
-                if query.lost_focus() && self.find.pending.is_some() {
-                    self.find.pending = None;
-                }
-                if query.changed() {
-                    self.find.deep = false;
-                    // Do not search on every keystroke: one search per pause.
-                    self.find.pending = Some(std::time::Instant::now());
-                }
-                if query.has_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)) {
-                    // Enter means "look everywhere", not just the first few MB.
-                    self.find.deep = true;
-                    self.find.current = 0;
-                    self.step_match(true);
-                }
-                ui.add_sized(
-                    [54.0, ROW],
-                    egui::Label::new(egui::RichText::new(counter).size(11.5).color(theme::text3())),
-                );
-                // The options cost a click each, so they live behind one of them.
-                ui.menu_button(egui::RichText::new("⋯").size(13.0), |ui| {
-                    self.find_option_menu(ui);
                 });
-                if ui
-                    .add_sized([24.0, ROW], egui::Button::new("↑").frame(false))
-                    .on_hover_text("上一个")
-                    .clicked()
-                {
-                    action = 2;
-                }
-                if ui
-                    .add_sized([24.0, ROW], egui::Button::new("↓").frame(false))
-                    .on_hover_text("下一个")
-                    .clicked()
-                {
-                    action = 1;
-                }
-                if ui
-                    .add_sized([24.0, ROW], egui::Button::new("×").frame(false))
-                    .on_hover_text("关闭")
-                    .clicked()
-                {
-                    action = 5;
-                }
             });
-            ui.horizontal(|ui| {
-                let used = 48.0 + 76.0;
-                ui.add_sized(
-                    [(inner.width() - used).max(80.0), ROW],
-                    egui::TextEdit::singleline(&mut self.find.replace)
-                        .frame(theme::field())
-                        .hint_text("替换为"),
-                );
-                if ui.add_sized([48.0, ROW], egui::Button::new("替换")).clicked() {
-                    action = 3;
-                }
-                if ui.add_sized([76.0, ROW], egui::Button::new("全部替换")).clicked() {
-                    action = 4;
-                }
-            });
-        });
 
+        if toggle_replace {
+            self.find.replace_open = !self.find.replace_open;
+        }
         match action {
             1 => self.step_match(true),
             2 => self.step_match(false),

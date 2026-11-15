@@ -207,8 +207,15 @@ impl App {
                 self.close_find();
             } else {
                 self.find.open = true;
+                // Ctrl+F is "find", not "find and replace": the second row is a click or Ctrl+H.
+                self.find.replace_open = false;
             }
             self.find.focus_query = self.find.open;
+        }
+        if command && pressed(egui::Key::H) {
+            self.find.open = true;
+            self.find.replace_open = true;
+            self.find.focus_query = true;
         }
         if command && (pressed(egui::Key::G) || pressed(egui::Key::L)) {
             self.goto_open = true;

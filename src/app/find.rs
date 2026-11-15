@@ -17,6 +17,7 @@ impl App {
     /// them come through here.
     pub(crate) fn close_find(&mut self) {
         self.find.open = false;
+        self.find.replace_open = false;
         self.find.matches.clear();
         self.find.scan = None;
         self.find.stepped = None;

@@ -150,28 +150,8 @@ impl App {
         menu_ui.set_clip_rect(menubar);
         self.menu_bar(&mut menu_ui, &ctx);
 
-        // Row 3 (optional): find / replace.
-        let find_height = if self.find.open && !self.active_is_dir() { FIND_H } else { 0.0 };
-        if find_height > 0.0 {
-            let find_rect = egui::Rect::from_min_size(
-                egui::pos2(full.left(), menubar.bottom()),
-                egui::vec2(full.width(), find_height),
-            );
-            let mut find_ui = egui::Ui::new(
-                ctx.clone(),
-                egui::Id::unique("findbar"),
-                egui::UiBuilder::new().max_rect(find_rect),
-            );
-            find_ui.set_clip_rect(find_rect);
-            self.find_bar(&mut find_ui);
-            ui.painter().hline(
-                find_rect.x_range(),
-                find_rect.bottom(),
-                egui::Stroke::new(1.0, theme::border()),
-            );
-        }
-
-        // Row 4: body, row 5: status.
+        // Row 3: body, row 4: status. The find card floats over the body rather than taking a
+        // row of its own — see `find_bar`.
         let status = egui::Rect::from_min_size(
             egui::pos2(full.left(), full.bottom() - theme::STATUS_H),
             egui::vec2(full.width(), theme::STATUS_H),
@@ -180,7 +160,7 @@ impl App {
         ui.painter().hline(status.x_range(), status.top(), egui::Stroke::new(1.0, theme::border()));
 
         let mut body = egui::Rect::from_min_max(
-            egui::pos2(full.left(), menubar.bottom() + find_height),
+            egui::pos2(full.left(), menubar.bottom()),
             egui::pos2(full.right(), status.top()),
         );
         ui.painter().rect_filled(body, 0.0, theme::card());
@@ -234,6 +214,8 @@ impl App {
         if trace && body_ms > 20.0 {
             eprintln!("[frame] body={body_ms:.1}");
         }
+        // The find card floats over the page, so it is drawn after the text it sits on.
+        self.find_bar(&ctx, body);
         self.typography_panel(&ctx);
         self.font_picker(&ctx);
         if std::mem::take(&mut self.fonts_dirty) {
