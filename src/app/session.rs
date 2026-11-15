@@ -31,14 +31,29 @@ impl App {
     /// Reopen the tabs of the previous session, in order.
     pub(crate) fn restore_session(&mut self) {
         let entries = self.settings.session.clone();
+        let mut entries: Vec<_> = entries
+            .iter()
+            .take(16)
+            .filter_map(|entry| parse_session_line(entry))
+            .filter(|(path, ..)| path.is_file())
+            .collect();
+        // The tab that was in front is the last one the session recorded, and it comes back the
+        // way a normal open comes back: read, read-only when it is big, filled in the background.
+        // The rest are shells — a path, a configuration, a place, and not one byte read — until
+        // the reader switches to them.
+        let of = entries.len();
+        let in_front = entries.pop();
         let mut restored = 0usize;
-        for entry in entries.iter().take(16) {
-            let Some((path, mode, view, edit)) = parse_session_line(entry) else {
-                continue;
-            };
-            if !path.is_file() {
-                continue;
-            }
+        for (path, mode, view, edit) in entries {
+            self.add_shell(
+                path,
+                mode,
+                crate::configure::by_name(&view),
+                crate::configure::by_name(&edit),
+            );
+            restored += 1;
+        }
+        if let Some((path, mode, view, edit)) = in_front {
             self.open(path);
             restored += 1;
             let index = self.active;
@@ -66,13 +81,15 @@ impl App {
         self.mode = self.state.get(self.active).map_or(Mode::Edit, |state| state.file.mode);
         // A startup trace, so a restore problem is readable from stderr.
         if std::env::var_os("JUST_OPEN_TIMING").is_some() {
-            eprintln!("[session] restored {restored} of {} tabs", entries.len());
+            eprintln!("[session] restored {restored} of {of} tabs");
         }
     }
 }
 
 /// One line of the session file: path, mode, and the configuration of each side.
-fn format_session_line(path: &std::path::Path, mode: Mode, view: &str, edit: &str) -> String {
+pub(crate) fn format_session_line(
+    path: &std::path::Path, mode: Mode, view: &str, edit: &str,
+) -> String {
     let mode = match mode {
         Mode::Edit => "edit",
         Mode::View => "view",

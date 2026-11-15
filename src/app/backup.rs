@@ -134,6 +134,10 @@ impl App {
             if !state.edit.dirty || state.file.binary == Some(true) {
                 continue;
             }
+            // Never read means never edited: a shell has nothing to write down.
+            if state.file.unread {
+                continue;
+            }
             let untitled = state.file.untitled;
             let Some(doc) = state.edit.editor.as_ref() else {
                 continue;

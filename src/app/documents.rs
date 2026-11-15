@@ -8,7 +8,11 @@ impl App {
             return;
         }
         // Read the place before the tab goes: after the removal there is nothing left to ask.
-        self.remember_place(index);
+        // A shell was never read, so it has no caret to remember — writing one here would move
+        // the reader's place to the top of the file.
+        if !self.state.get(index).is_some_and(|state| state.file.unread) {
+            self.remember_place(index);
+        }
         // Closed on purpose: the unsaved text is a decision the reader made, not a crash.
         self.forget_backup(index);
         self.tabs.remove(index);
@@ -122,6 +126,11 @@ impl App {
                 continue;
             };
             let path = path.clone();
+            // A shell has never been read, so there is no text to reload and no place to keep:
+            // the file is looked at the first time the tab is opened.
+            if self.state.get(index).is_some_and(|state| state.file.unread) {
+                continue;
+            }
             let Ok(meta) = std::fs::metadata(&path) else {
                 continue;
             };
@@ -156,7 +165,7 @@ impl App {
         let Ok(mut doc) = Document::open(path) else {
             return false;
         };
-        if doc.load_text_window(0, app::files::first_window_bytes()).is_err() {
+        if doc.load_text_window(0, app::files_window::first_window_bytes()).is_err() {
             return false;
         }
         let (baseline, crlf) = match doc.data() {

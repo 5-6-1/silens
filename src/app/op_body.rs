@@ -12,8 +12,7 @@ impl App {
         if index >= self.tabs.len() {
             return Reply::error(format!("没有第 {index} 个标签（共 {} 个）", self.tabs.len()));
         }
-        self.active = index;
-        self.render = None;
+        self.activate(index);
         Reply::ok(format!("tab {index}"))
     }
 

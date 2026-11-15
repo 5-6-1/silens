@@ -271,8 +271,7 @@ impl App {
             }
         }
         if let Some(index) = switch_to {
-            self.active = index;
-            self.render = None;
+            self.activate(index);
         }
         if let Some(index) = close {
             self.request_close(index);

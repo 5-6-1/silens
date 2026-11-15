@@ -34,6 +34,10 @@ pub(crate) struct TabFile {
     /// Whether the bytes are binary rather than text. Any file opens; this is what a tab whose
     /// configuration asks for text draws a notice instead of a body. `None` means not probed yet.
     pub(crate) binary: Option<bool>,
+    /// A tab the session brought back but nobody has looked at yet: it remembers the path, the
+    /// configuration and the place, and not one byte of the file. It is filled the first time it
+    /// comes to the front, so opening eight documents costs eight `stat` calls, not eight reads.
+    pub(crate) unread: bool,
     /// The configuration the reader picked, before the size rule had a say.
     pub(crate) view_config: Option<usize>,
     pub(crate) edit_config: Option<usize>,

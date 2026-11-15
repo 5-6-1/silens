@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use crate::{
     App, CONFIGURES, Data, Document, Kind, MAX_EDIT_BYTES, Mode, Sidebar, Source, TabState,
-    WINDOW_BYTES, text_hash,
+    text_hash,
 };
 
 impl App {
@@ -42,22 +42,30 @@ impl App {
         // where the body would be, instead of a page of replacement characters. Only the head is
         // read: reading the whole file here cost about a second per gigabyte, on every open,
         // before anything was mapped.
-        let binary = read_head(&path).is_some_and(|head| crate::encoding::decode(&head).binary);
+        let binary = super::files_window::read_head(&path)
+            .is_some_and(|head| crate::encoding::decode(&head).binary);
         // A file already open switches to its tab: a second view of the same file is two caret
         // positions and two undo histories for one buffer, and the reader asked for neither.
+        let mut reuse = None;
         if let Some(index) = self
             .tabs
             .iter()
             .position(|doc| matches!(doc.source(), Source::Direct(open) if open == &path))
         {
-            self.active = index;
-            // The tab already knows which side it is on; forcing the edit side here switched a
-            // PNG to 默认 (its bytes as text) just because the reader asked for it twice.
-            let mode = self.state.get(index).map_or(Mode::Edit, |state| state.file.mode);
-            self.set_mode(mode);
-            self.ensure_side();
-            self.render = None;
-            return;
+            // A tab the session brought back but never read: this open is exactly what fills it,
+            // so fall through and let the load land in the slot the shell already holds.
+            if self.state.get(index).is_some_and(|state| state.file.unread) {
+                reuse = Some(index);
+            } else {
+                self.active = index;
+                // The tab already knows which side it is on; forcing the edit side here switched
+                // a PNG to 默认 (its bytes as text) just because the reader asked for it twice.
+                let mode = self.state.get(index).map_or(Mode::Edit, |state| state.file.mode);
+                self.set_mode(mode);
+                self.ensure_side();
+                self.render = None;
+                return;
+            }
         }
         // A folder becomes the sidebar root instead of a page-sized list tab.
         if path.is_dir() {
@@ -92,7 +100,7 @@ impl App {
                     }
                     Ok(())
                 } else if loads_text {
-                    doc.load_text_window(0, first_window_bytes())
+                    doc.load_text_window(0, super::files_window::first_window_bytes())
                 } else {
                     // Nothing to read: the renderer works from the file itself.
                     if let Data::Text(text) = doc.data_mut() {
@@ -191,6 +199,20 @@ impl App {
                         // A crash may have left newer text than the file holds.
                         if !binary_page {
                             self.restore_backup(self.active);
+                        }
+                        // A shell from the last session has just been read: put the loaded tab
+                        // where the shell was, so the tab keeps its place in the row and its
+                        // remembered caret instead of jumping to the end of the strip.
+                        if let Some(slot) = reuse {
+                            let loaded = self.active;
+                            self.tabs.swap(slot, loaded);
+                            self.state.swap(slot, loaded);
+                            self.tabs.truncate(self.tabs.len() - 1);
+                            self.state.truncate(self.state.len() - 1);
+                            self.active = slot;
+                            if let Some(state) = self.state.get_mut(slot) {
+                                state.file.unread = false;
+                            }
                         }
                     }
                     Err(error) => self.notice_error(format!("{}: {error}", path.display())),
@@ -298,53 +320,5 @@ impl App {
             None => text.text.clone(),
         };
         Some((path.clone(), body))
-    }
-}
-
-pub(crate) fn first_window_bytes() -> usize {
-    std::env::var("JUST_OPEN_WINDOW")
-        .ok()
-        .and_then(|value| value.parse().ok())
-        .unwrap_or(WINDOW_BYTES)
-}
-
-/// The first few kilobytes of a file, for deciding whether it is text at all.
-///
-/// `encoding::looks_binary` only looks at a sample anyway, and reading a gigabyte to answer a
-/// question about its first pages is what made opening a big file feel slow.
-const HEAD_BYTES: usize = 8 * 1024;
-
-fn read_head(path: &std::path::Path) -> Option<Vec<u8>> {
-    use std::io::Read;
-    let mut buffer = vec![0u8; HEAD_BYTES];
-    let mut file = std::fs::File::open(path).ok()?;
-    let read = file.read(&mut buffer).ok()?;
-    buffer.truncate(read);
-    Some(buffer)
-}
-
-#[cfg(test)]
-mod head_tests {
-    use super::{HEAD_BYTES, read_head};
-
-    fn sample(name: &str, bytes: usize) -> std::path::PathBuf {
-        let path = std::env::temp_dir().join(name);
-        std::fs::write(&path, vec![b'a'; bytes]).expect("a file to read");
-        path
-    }
-
-    #[test]
-    fn only_the_head_of_a_file_is_read() {
-        let path = sample("jo-head-big.txt", 200_000);
-        let head = read_head(&path).expect("a head");
-        assert_eq!(head.len(), HEAD_BYTES, "reading less than the sample would miss a binary");
-        let _ = std::fs::remove_file(&path);
-    }
-
-    #[test]
-    fn a_missing_file_has_no_head() {
-        let path = std::env::temp_dir().join("jo-head-missing.txt");
-        let _ = std::fs::remove_file(&path);
-        assert!(read_head(&path).is_none());
     }
 }

@@ -88,7 +88,9 @@ impl App {
                 // An untitled tab adopts the chosen file from now on.
                 if self.state.get(self.active).is_some_and(|state| state.file.untitled) {
                     if let Ok(mut doc) = Document::open(&target)
-                        && doc.load_text_window(0, super::files::first_window_bytes()).is_ok()
+                        && doc
+                            .load_text_window(0, super::files_window::first_window_bytes())
+                            .is_ok()
                     {
                         self.tabs[self.active] = doc;
                         if let Some(state) = self.state.get_mut(self.active) {
