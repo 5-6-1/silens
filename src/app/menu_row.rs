@@ -12,9 +12,12 @@ const MIN_ROW: f32 = 160.0;
 /// The widest a row may get, so one long popup cannot stretch the whole menu across the window.
 const MAX_ROW: f32 = 420.0;
 
-/// Where the label starts, measured from the row's left edge. Every row in every popup uses it,
-/// and `menu_submenu` forces it onto egui's menu button too — see that function for why.
-const TEXT_INSET: f32 = 12.0;
+/// Where the icon starts, measured from the row's left edge.
+///
+/// It used to be 12 for a row that began with its label. With an icon in front, those 12 points
+/// were blank space *and* the label moved 20 further right, so the popup read as double-padded;
+/// the popup's own margin already gives the visual inset, so the row starts here instead.
+const TEXT_INSET: f32 = 4.0;
 
 /// The room an icon takes before the label. Reserved even on a row that has no icon, so the
 /// labels of a popup all start on one line — the failure this file already fixed once.

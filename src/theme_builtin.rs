@@ -11,25 +11,25 @@ pub(crate) const BUILT_IN: &[(&str, &str)] = &[
         "Material Ocean",
         "bg = #0F111A\npanel = #090B10\nfg = #8F93A2\ntext2 = #7A8194\ntext3 = #4B526D\n\
          border = #1F2233\nhover = #1F2233\nselection = #1B2B4B\naccent = #84FFFF\n\
-         accent_soft = #1B3B4B\nline_band = #131722\ngutter = #0F111A\nguide = #1F2233",
+         accent_soft = #1B3B4B\nline_band = #131722\ngutter = #4B5263\nguide = #1F2233",
     ),
     (
         "Material Palenight",
         "bg = #292D3E\npanel = #1B1E2B\nfg = #A6ACCD\ntext2 = #8A91B4\ntext3 = #676E95\n\
          border = #3A3F58\nhover = #33374C\nselection = #444267\naccent = #C792EA\n\
-         accent_soft = #3B2E4E\nline_band = #2E3248\ngutter = #292D3E\nguide = #3A3F58",
+         accent_soft = #3B2E4E\nline_band = #2E3248\ngutter = #676E95\nguide = #3A3F58",
     ),
     (
         "Material Darker",
         "bg = #212121\npanel = #1A1A1A\nfg = #EEFFFF\ntext2 = #B8C4C4\ntext3 = #6A737D\n\
          border = #333333\nhover = #2C2C2C\nselection = #404040\naccent = #82AAFF\n\
-         accent_soft = #26344D\nline_band = #262626\ngutter = #212121\nguide = #333333",
+         accent_soft = #26344D\nline_band = #262626\ngutter = #6E6E6E\nguide = #333333",
     ),
     (
         "Material Lighter",
         "bg = #FAFAFA\npanel = #F0F0F0\nfg = #546E7A\ntext2 = #6A8189\ntext3 = #8796B0\n\
          border = #E0E0E0\nhover = #EDEDED\nselection = #D6E6F5\naccent = #6182B8\n\
-         accent_soft = #DCE6F5\nline_band = #F2F4F5\ngutter = #FAFAFA\nguide = #E4E7E9",
+         accent_soft = #DCE6F5\nline_band = #F2F4F5\ngutter = #9AA0A6\nguide = #E4E7E9",
     ),
 ];
 

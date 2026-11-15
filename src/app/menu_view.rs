@@ -71,27 +71,26 @@ impl App {
         // honest intensity control on top of either. A pack is a tint over the built-in
         // palette, so it never has to describe every colour to be usable.
         Self::menu_submenu(ui, Some(Glyph::Theme), "主题", |ui| {
+            // One list, one answer: the three modes and every pack are the same kind of thing to
+            // the reader, so a pack is not a tint applied *to* a mode but an alternative to it.
             let mut choice = theme::Choice::from_settings(&self.settings);
             let mut picked = false;
-            for (mode, label) in [("system", "跟随系统"), ("light", "浅色"), ("dark", "深色")]
-            {
-                let mark = if choice.theme == mode { "●" } else { "" };
+            let modes = [("system", "跟随系统"), ("light", "浅色"), ("dark", "深色")];
+            for (mode, label) in modes {
+                let chosen = choice.pack.is_none() && choice.theme == mode;
+                let mark = if chosen { "●" } else { "" };
                 if Self::menu_row_icon(ui, None, label, mark) {
                     choice.theme = mode.to_owned();
+                    choice.pack = None;
                     picked = true;
                 }
             }
             let packs = theme::pack_names();
             if !packs.is_empty() {
                 ui.separator();
-                let mark = if choice.pack.is_none() { "●" } else { "" };
-                if Self::menu_row_icon(ui, None, "内置配色", mark) {
-                    choice.pack = None;
-                    picked = true;
-                }
                 for name in packs {
-                    let mark =
-                        if choice.pack.as_deref() == Some(name.as_str()) { "●" } else { "" };
+                    let chosen = choice.pack.as_deref() == Some(name.as_str());
+                    let mark = if chosen { "●" } else { "" };
                     if Self::menu_row_icon(ui, None, &name, mark) {
                         choice.pack = Some(name);
                         picked = true;

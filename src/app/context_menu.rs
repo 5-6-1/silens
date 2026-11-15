@@ -11,6 +11,13 @@
 use super::icons::{self, Glyph};
 use crate::Action;
 
+/// The card's width, and the narrowest a row may be.
+///
+/// Chosen, not measured: the widest row here is a label plus `Ctrl+Shift+Z`, and a card that
+/// stretched to the window was the one thing wrong with this menu.
+const CONTEXT_W: f32 = 236.0;
+const MIN_ROW: f32 = 180.0;
+
 /// The rows, in order. `None` is a separator; a row is label, the keys it shows, what it does.
 ///
 /// One table, for the same reason the tool table is one: a label that says Ctrl+Shift+Z while the
@@ -55,6 +62,10 @@ pub(crate) fn body(ui: &mut egui::Ui) -> Option<Action> {
 pub(crate) fn rows(ui: &mut egui::Ui) -> (Option<Action>, Vec<(Action, egui::Rect)>) {
     let mut action = None;
     let mut drawn = Vec::new();
+    // The popup sizes itself to its widest row, and a row that asks for `available_width` in a
+    // popup that has not been sized yet gets the whole window — 860 px of card around four short
+    // words. The card's width is a decision, not a measurement.
+    ui.set_width(CONTEXT_W);
     for item in ITEMS {
         match item {
             None => {
@@ -78,7 +89,7 @@ pub(crate) fn rows(ui: &mut egui::Ui) -> (Option<Action>, Vec<(Action, egui::Rec
 /// Drawn rather than built from `Button` for the one reason the icon needs: a button cannot hold a
 /// shape, and an icon is what makes the list scannable.
 fn button(ui: &mut egui::Ui, glyph: Glyph, label: &str, keys: &str) -> egui::Response {
-    let width = ui.available_width().max(180.0);
+    let width = ui.available_width().clamp(MIN_ROW, CONTEXT_W);
     let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 24.0), egui::Sense::click());
     if ui.is_rect_visible(rect) {
         if response.hovered() {
