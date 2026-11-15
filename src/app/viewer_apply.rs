@@ -51,6 +51,19 @@ pub(crate) struct Applied {
 }
 
 /// Apply this frame's input to `doc`. Call once per frame, on the first pass only.
+impl Frame<'_> {
+    /// Where rows sit on this page, so a y here is the same y the painter used.
+    fn place(&self) -> super::text_util::Place {
+        super::text_util::Place {
+            clip_top: self.clip.top(),
+            pad: self.top_pad,
+            first: self.first,
+            row_h: self.row_h,
+            offset: self.offset,
+        }
+    }
+}
+
 pub(crate) fn apply(
     ui: &egui::Ui, doc: &mut Doc, frame: &Frame, map: super::mapping::Mapping<'_>, id: usize,
 ) -> Applied {
@@ -148,9 +161,9 @@ fn caret_rect(ui: &egui::Ui, doc: &Doc, frame: &Frame, map: super::mapping::Mapp
         };
         frame.gutter + base_px - frame.x_offset + super::viewer_metrics::width(ui, &prefix, &font)
     };
-    // f64 first: at row 4 million the f32 product would be off by whole rows.
+    // Through the same geometry the rows are drawn with: at row 4 million an absolute product
+    // would be off by whole rows.
     let visual = map.visual_of_doc(doc, line, column);
-    let down = visual as f64 * frame.row_h as f64 - frame.offset as f64;
-    let y = frame.clip.top() + 6.0 + down as f32;
+    let y = frame.place().y(visual);
     Rect::from_min_size(egui::pos2(x, y), egui::vec2(1.5, frame.row_h))
 }

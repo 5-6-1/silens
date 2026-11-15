@@ -57,16 +57,20 @@ impl Canvas {
         }
     }
 
+    /// Where rows sit on this page: the single source for both directions of the mapping.
+    pub(crate) fn place(&self) -> super::text_util::Place {
+        super::text_util::Place {
+            clip_top: self.screen_top,
+            pad: self.top_pad,
+            first: self.first,
+            row_h: self.row_h,
+            offset: self.offset,
+        }
+    }
+
     /// Screen y of a row, through the single geometry function the rows themselves use.
     pub(crate) fn row_y(&self, line: usize) -> f32 {
-        super::text_util::row_y(
-            self.screen_top,
-            self.top_pad,
-            self.first,
-            line,
-            self.row_h,
-            self.offset,
-        )
+        self.place().y(line)
     }
 
     /// Character index under a screen position.
@@ -76,10 +80,8 @@ impl Canvas {
     pub(crate) fn index_at(
         &self, ui: &egui::Ui, doc: &Doc, map: super::mapping::Mapping<'_>, y: f32, x: f32,
     ) -> usize {
-        // Relative, for the same reason: the absolute product is quantised at huge rows.
-        let first_top = self.first as f64 * self.row_h as f64;
-        let down = (y - self.screen_top - self.top_pad) as f64 + (self.offset as f64 - first_top);
-        let visual = self.first + (down / self.row_h as f64).floor().max(0.0) as usize;
+        // Through the one geometry function, so a click cannot land a row off the drawing.
+        let visual = self.place().row(y);
         let visual = visual.min(self.lines.saturating_sub(1));
         // A visual line is a row when wrap is off, and a chunk of a row when it is on.
         let (row, base, bytes, end) = match map.wrap() {

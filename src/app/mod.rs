@@ -43,6 +43,7 @@ pub(crate) mod folds;
 pub(crate) mod font_names;
 pub(crate) mod fonts;
 pub(crate) mod frame;
+pub(crate) mod geometry;
 pub(crate) mod icons;
 pub(crate) mod icons_ink;
 pub(crate) mod job;

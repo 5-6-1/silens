@@ -193,36 +193,6 @@ pub(crate) fn gutter_width(font_size: f32, lines: usize) -> f32 {
     6.0 + font_size * 0.62 * gutter_digits(lines)
 }
 
-/// The half-open row range that a viewport shows, given how far it is scrolled.
-///
-/// Both the editor and the virtualised viewer use this, so "which rows are visible"
-/// has one definition and one test.
-pub(crate) fn visible_rows(
-    scroll_top: f32, viewport_height: f32, row_height: f32, lines: usize,
-) -> (usize, usize) {
-    if row_height <= 0.0 || lines == 0 {
-        return (0, 0);
-    }
-    let first = ((scroll_top / row_height).floor().max(0.0) as usize).min(lines - 1);
-    let shown = (viewport_height / row_height).ceil().max(1.0) as usize;
-    // One extra row each side keeps partly visible rows painted while scrolling.
-    let last = (first + shown + 1).min(lines);
-    (first, last)
-}
-
-/// The screen y of `line`, given the first visible row and the scroll offset.
-///
-/// The arithmetic is `f64` and relative to `first`. Doing it in `f32` from the document's top
-/// is wrong for a 500 MB file: row 4 145 749 sits 80 million points down, where `f32` steps by
-/// 8 points, so adjacent rows land on a coarse grid and the spacing looks broken.
-pub(crate) fn row_y(
-    clip_top: f32, pad: f32, first: usize, line: usize, row_h: f32, offset: f32,
-) -> f32 {
-    let first_top = first as f64 * row_h as f64;
-    let relative = line as f64 * row_h as f64 - first_top;
-    clip_top + pad + relative as f32 - (offset as f64 - first_top) as f32
-}
-
 /// How many characters of a row to shape, given the width the text may occupy.
 ///
 /// The caller passes the viewport width *plus* the horizontal scroll, because text scrolled
@@ -232,72 +202,6 @@ pub(crate) fn row_char_budget(usable_width: f32, font_size: f32) -> usize {
     let advance = (font_size * 0.6).max(1.0);
     ((usable_width / advance).ceil() as usize + 8).max(64)
 }
-#[cfg(test)]
-mod geometry_tests {
-    use super::*;
 
-    #[test]
-    fn rows_keep_their_spacing_far_into_a_huge_document() {
-        // Row 4 145 712 is about where a 500 MB file's scrollbar lands.
-        let row_h = 19.5;
-        let first = 4_145_700usize;
-        let offset = first as f32 * row_h;
-        let mut previous = row_y(0.0, 0.0, first, first, row_h, offset);
-        for line in (first + 1)..(first + 40) {
-            let y = row_y(0.0, 0.0, first, line, row_h, offset);
-            let gap = y - previous;
-            assert!(
-                (gap - row_h).abs() < 0.05,
-                "row {line} is {gap} from the previous one, expected {row_h}"
-            );
-            previous = y;
-        }
-    }
-
-    #[test]
-    fn a_page_holds_the_same_lines_in_both_paths() {
-        // One frame is one row height in both paths, so the count follows from it.
-        for size in [13.0, 16.0, 22.0] {
-            assert_eq!(row_height(size), (size * 1.5).max(1.0));
-        }
-    }
-
-    #[test]
-    fn the_visible_range_covers_the_viewport() {
-        // 500 px of viewport at 19.5 px rows is 26 rows; the range must cover them.
-        let (first, last) = visible_rows(0.0, 500.0, 19.5, 1000);
-        assert_eq!(first, 0);
-        assert!(last >= 26, "covers the viewport, got {last}");
-        let (first, last) = visible_rows(1950.0, 500.0, 19.5, 1000);
-        assert_eq!(first, 100);
-        assert!((126..=128).contains(&last), "one row of slack, got {last}");
-    }
-
-    #[test]
-    fn the_visible_range_stops_at_the_last_line() {
-        let (first, last) = visible_rows(1.0e9, 500.0, 19.5, 1000);
-        assert_eq!(first, 999, "clamped to the last line");
-        assert_eq!(last, 1000);
-    }
-
-    #[test]
-    fn the_gutter_is_the_same_width_for_the_same_file() {
-        // Identical inputs must give an identical gutter, whatever the buffer holds.
-        for lines in [3usize, 1_000, 1_000_000] {
-            assert_eq!(gutter_width(13.0, lines), gutter_width(13.0, lines));
-            assert!(gutter_digits(lines) >= 2.0);
-        }
-        assert_eq!(gutter_digits(544), 3.0, "a 544-line file needs three digits");
-        assert_eq!(gutter_digits(9), 2.0, "a short file keeps a two-digit minimum");
-    }
-    #[test]
-    fn the_character_budget_covers_the_scrolled_in_text() {
-        // 13 pt monospace is 7.8 pt a character: 780 pt is about a hundred characters, and
-        // scrolling 780 more must double what is shaped.
-        let plain = row_char_budget(780.0, 13.0);
-        let scrolled = row_char_budget(1560.0, 13.0);
-        assert!((100..=120).contains(&plain), "{plain}");
-        assert!(scrolled > plain + 50, "{scrolled} vs {plain}");
-        assert_eq!(row_char_budget(0.0, 13.0), 64, "a tiny viewport still gets a floor");
-    }
-}
+// The one geometry lives in its own file; these names stay here so callers keep one import.
+pub(crate) use super::geometry::{Place, row_y, visible_rows};
