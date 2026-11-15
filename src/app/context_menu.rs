@@ -8,27 +8,28 @@
 //! Paste is here too: egui delivers Ctrl+V as an event carrying the clipboard text, but a menu row
 //! has no such event to read, so it asks the clipboard itself (`arboard`, text only).
 
+use super::icons::{self, Glyph};
 use crate::Action;
 
 /// The rows, in order. `None` is a separator; a row is label, the keys it shows, what it does.
 ///
 /// One table, for the same reason the tool table is one: a label that says Ctrl+Shift+Z while the
 /// keymap parses something else is a lie a reader only discovers by pressing it.
-pub(crate) const ITEMS: &[Option<(&str, &str, Action)>] = &[
-    Some(("撤销", "Ctrl+Z", Action::Undo)),
-    Some(("重做", "Ctrl+Shift+Z", Action::Redo)),
+pub(crate) const ITEMS: &[Option<(Glyph, &str, &str, Action)>] = &[
+    Some((Glyph::Undo, "撤销", "Ctrl+Z", Action::Undo)),
+    Some((Glyph::Redo, "重做", "Ctrl+Shift+Z", Action::Redo)),
     None,
-    Some(("复制", "Ctrl+C", Action::Copy)),
-    Some(("剪切", "Ctrl+X", Action::Cut)),
-    Some(("粘贴", "Ctrl+V", Action::Paste)),
+    Some((Glyph::Copy, "复制", "Ctrl+C", Action::Copy)),
+    Some((Glyph::Cut, "剪切", "Ctrl+X", Action::Cut)),
+    Some((Glyph::Paste, "粘贴", "Ctrl+V", Action::Paste)),
     None,
-    Some(("全选", "Ctrl+A", Action::SelectAll)),
+    Some((Glyph::SelectAll, "全选", "Ctrl+A", Action::SelectAll)),
     None,
-    Some(("折叠当前块", "", Action::FoldBlock)),
-    Some(("展开全部", "", Action::UnfoldAll)),
+    Some((Glyph::Fold, "折叠当前块", "", Action::FoldBlock)),
+    Some((Glyph::Unfold, "展开全部", "", Action::UnfoldAll)),
     None,
-    Some(("保存", "Ctrl+S", Action::Save)),
-    Some(("关闭标签", "Ctrl+W", Action::CloseTab)),
+    Some((Glyph::Save, "保存", "Ctrl+S", Action::Save)),
+    Some((Glyph::Close, "关闭标签", "Ctrl+W", Action::CloseTab)),
 ];
 
 /// Show the menu when the reader right-clicks the text; answer with what they picked.
@@ -59,8 +60,8 @@ pub(crate) fn rows(ui: &mut egui::Ui) -> (Option<Action>, Vec<(Action, egui::Rec
             None => {
                 ui.separator();
             }
-            Some((label, keys, wanted)) => {
-                let response = button(ui, label, keys);
+            Some((glyph, label, keys, wanted)) => {
+                let response = button(ui, *glyph, label, keys);
                 drawn.push((*wanted, response.rect));
                 if response.clicked() {
                     action = Some(*wanted);
@@ -72,10 +73,36 @@ pub(crate) fn rows(ui: &mut egui::Ui) -> (Option<Action>, Vec<(Action, egui::Rec
     (action, drawn)
 }
 
-/// One menu row: the label on the left, its keys on the right, the way a menu reads.
-fn button(ui: &mut egui::Ui, label: &str, keys: &str) -> egui::Response {
-    let button = egui::Button::new(label);
-    ui.add(if keys.is_empty() { button } else { button.shortcut_text(keys) })
+/// One menu row: the icon, the label, its keys at the right, the way a menu reads.
+///
+/// Drawn rather than built from `Button` for the one reason the icon needs: a button cannot hold a
+/// shape, and an icon is what makes the list scannable.
+fn button(ui: &mut egui::Ui, glyph: Glyph, label: &str, keys: &str) -> egui::Response {
+    let width = ui.available_width().max(180.0);
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 24.0), egui::Sense::click());
+    if ui.is_rect_visible(rect) {
+        if response.hovered() {
+            ui.painter().rect_filled(rect, crate::theme::radius_sm(), crate::theme::hover());
+        }
+        icons::paint(ui.painter(), icons::slot(rect, 6.0), glyph, crate::theme::text2());
+        ui.painter().text(
+            egui::pos2(rect.left() + 30.0, rect.center().y),
+            egui::Align2::LEFT_CENTER,
+            label,
+            egui::FontId::proportional(12.5),
+            crate::theme::text(),
+        );
+        if !keys.is_empty() {
+            ui.painter().text(
+                egui::pos2(rect.right() - 10.0, rect.center().y),
+                egui::Align2::RIGHT_CENTER,
+                keys,
+                egui::FontId::proportional(11.5),
+                crate::theme::text3(),
+            );
+        }
+    }
+    response
 }
 
 impl crate::App {
@@ -147,6 +174,7 @@ impl crate::App {
 #[cfg(test)]
 mod tests {
     use crate::app::doc::Doc;
+    use crate::app::icons::Glyph;
 
     fn app_with(text: &str) -> crate::App {
         let mut app = crate::App::new();
@@ -196,11 +224,11 @@ mod tests {
 
     #[test]
     fn the_menu_offers_each_action_once_and_nothing_the_reader_cannot_press() {
-        let rows: Vec<(&str, &str, crate::Action)> =
+        let rows: Vec<(Glyph, &str, &str, crate::Action)> =
             super::ITEMS.iter().flatten().copied().collect();
         let mut labels = Vec::new();
         let mut actions = Vec::new();
-        for (label, keys, action) in &rows {
+        for (_glyph, label, keys, action) in &rows {
             assert!(!label.is_empty(), "a row without a label");
             assert!(!labels.contains(label), "「{label}」 appears twice");
             labels.push(*label);

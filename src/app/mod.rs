@@ -39,6 +39,7 @@ pub(crate) mod folds;
 pub(crate) mod font_names;
 pub(crate) mod fonts;
 pub(crate) mod frame;
+pub(crate) mod icons;
 pub(crate) mod job;
 pub(crate) mod keymap;
 pub(crate) mod layers_cmd;
