@@ -460,7 +460,7 @@ session 行、`config_for.*` 都走它，读者不会看到"配置不存在"。
 
 三种模式（跟随系统 / 浅色 / 深色）之上还有两层：`themes/` 里的**配色包**，和一个整体的亮度
 偏移。配色包与语法包是同一个形状——一个文本文件，放进 `%APPDATA%\just-open\themes`，打开
-「视图 → 主题」它就在列表里（列表每次展开时现读，所以不用重开程序），不用编译、不用加 crate。
+「视图 → 主题」它就在列表里（列表每次展开时现读，所以不用重开程序），不用编译、不用加 crate。程序里还带四套 Material 配色（Ocean / Palenight / Darker / Lighter，见 src/theme_builtin.rs），和文件用同一套 key = value 解析、出现在同一个列表里；设置目录下有同名文件时文件优先，所以内置那几套可以直接抄出来改。
 
 ```
 # themes/dracula.conf
