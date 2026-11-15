@@ -81,6 +81,12 @@ impl Canvas {
         let down = (y - self.screen_top - self.top_pad) as f64 + (self.offset as f64 - first_top);
         let visual = self.first + (down / self.row_h as f64).floor().max(0.0) as usize;
         let visual = visual.min(self.lines.saturating_sub(1));
+        if std::env::var_os("JUST_OPEN_CLICK").is_some() {
+            eprintln!(
+                "[click] y={y:.1} top={:.1} pad={:.1} first={} row_h={:.2} offset={:.1} visual={}",
+                self.screen_top, self.top_pad, self.first, self.row_h, self.offset, visual
+            );
+        }
         // A visual line is a row when wrap is off, and a chunk of a row when it is on.
         let (row, base, bytes, end) = match map.wrap() {
             Some(map) => {
