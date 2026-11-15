@@ -221,7 +221,10 @@ pub(crate) fn view(
     // absolute position *before* narrowing to f32.
     super::viewer_debug::ime(doc);
 
-    if let Some(next) = super::viewer_xscroll::bar(ui, &painter, clip, x_offset, max_x) {
+    // Both bars are a hairline at rest and grow when the pointer comes near their edge.
+    let (thick_v, thick_h) =
+        super::scroll_look::widths(ui, clip, ui.scope_id().with(("view-scroll", id)));
+    if let Some(next) = super::viewer_xscroll::bar(ui, &painter, clip, x_offset, max_x, thick_h) {
         x_offset = next;
     }
     let mut canvas =
@@ -321,14 +324,15 @@ pub(crate) fn view(
     {
         crate::timing("after rows");
     }
-    let visible = last.saturating_sub(first);
-    // The bar lives outside the text clip, so it needs a painter that reaches it.
-    let bar_painter = ui.painter().with_clip_rect(full);
-    if let super::viewer_scroll::Drag::Offset(wanted) =
-        super::viewer_scroll::show(ui, &bar_painter, full, offset, max_offset, visible, lines)
-    {
-        offset = wanted.clamp(0.0, max_offset);
-    }
+    offset = super::viewer_scroll::place(
+        ui,
+        full,
+        offset,
+        max_offset,
+        last.saturating_sub(first),
+        lines,
+        thick_v,
+    );
 
     let long_row = settings.wrap_cache.as_ref().and_then(|map| map.long_row());
     ViewOutcome { changed, offset, x_offset, fold_toggle, menu, wrap: hold.phase, long_row }

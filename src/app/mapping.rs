@@ -6,8 +6,10 @@
 //! about which row a y coordinate means — the class of bug where the caret lands a line above the
 //! one clicked.
 //!
-//! Wrap and folding are exclusive for now: a folded view is not wrapped. That is a limit of this
-//! version, not of the idea, and it is enforced here rather than in five call sites.
+//! Wrap and folding compose: a wrapped view can fold too. The wrap index counts chunks per row,
+//! the folds remove rows, so the mapping subtracts the chunks of the hidden rows from the wrap
+//! positions. Doing that arithmetic in one place is what keeps the painter and the click
+//! agreeing when both are on — the same lesson as above, one layer deeper.
 
 use super::folds::Folds;
 use super::wrap_map::WrapMap;
@@ -39,7 +41,7 @@ impl<'a> Mapping<'a> {
     /// How many visual lines a document of `rows` rows occupies.
     pub(crate) fn total(&self, rows: usize) -> usize {
         match self.wrap {
-            Some(map) => map.total(),
+            Some(map) => map.total().saturating_sub(self.hidden_chunks_before(map, rows)),
             None => rows - self.folds.map_or(0, Folds::hidden_total),
         }
     }
@@ -47,7 +49,25 @@ impl<'a> Mapping<'a> {
     /// The row a visual line shows, and which wrapped chunk of that row.
     pub(crate) fn resolve(&self, visual: usize) -> (usize, usize) {
         match self.wrap {
-            Some(map) => map.resolve(visual),
+            Some(map) => {
+                // The first row whose visible chunks run past `visual`. Bisection over rows keeps
+                // this O(log rows) even when the wrap index holds millions of chunks.
+                // The first row whose visible chunks run past `visual`. Bisection over rows keeps
+                // this O(log rows) even when the index holds millions of chunks.
+                let mut low = 0;
+                let mut high = map.rows() + 1;
+                while low < high {
+                    let middle = (low + high) / 2;
+                    if self.visible_chunks_before(map, middle) <= visual {
+                        low = middle + 1;
+                    } else {
+                        high = middle;
+                    }
+                }
+                let row = low.saturating_sub(1).min(map.rows().saturating_sub(1));
+                let first = self.visible_chunks_before(map, row);
+                (row, visual.saturating_sub(first))
+            }
             None => (self.folds.map_or(visual, |folds| folds.row_at(visual)), 0),
         }
     }
@@ -65,9 +85,42 @@ impl<'a> Mapping<'a> {
         match self.wrap {
             Some(map) => {
                 let text = doc.line_prefix(row, column.saturating_add(64));
-                map.visual_of(row, column, &text)
+                let chunk = map.visual_of(row, column, &text).saturating_sub(map.first_visual(row));
+                self.visible_chunks_before(map, row) + chunk
             }
             None => self.folds.map_or(row, |folds| folds.visible(row)),
         }
     }
+
+    /// How many of `row`'s wrapped chunks are still on screen when the folds above it are closed.
+    fn visible_chunks_before(&self, map: &WrapMap, row: usize) -> usize {
+        map.first_visual_estimate(row).saturating_sub(self.hidden_chunks_before(map, row))
+    }
+
+    /// How many wrapped chunks the folds hide above `row`.
+    ///
+    /// A fold hides rows `start + 1 .. end`, so the chunks it takes away are exactly the ones
+    /// between the first chunk of the first hidden row and the first chunk of the row after the
+    /// block — clipped at `row` so this can be asked about any position.
+    fn hidden_chunks_before(&self, map: &WrapMap, row: usize) -> usize {
+        let Some(folds) = self.folds else {
+            return 0;
+        };
+        let mut hidden = 0;
+        for fold in folds.ranges() {
+            let first_hidden = fold.start + 1;
+            if first_hidden >= row || fold.end <= first_hidden {
+                continue;
+            }
+            let last = fold.end.min(row);
+            let from = map.first_visual_estimate(first_hidden);
+            let to = map.first_visual_estimate(last);
+            hidden += to.saturating_sub(from);
+        }
+        hidden
+    }
 }
+
+#[cfg(test)]
+#[path = "mapping_tests.rs"]
+mod tests;

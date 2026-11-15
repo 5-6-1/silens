@@ -24,6 +24,10 @@ impl Fold {
 
 /// The folds of one tab, with the prefix sums the mapping needs.
 pub(crate) struct Folds {
+    /// What the reader collapsed, including blocks that sit inside another collapsed block.
+    /// Unfolding the outer one has to give the inner ones back exactly as they were.
+    wanted: Vec<Fold>,
+    /// The outermost of `wanted`: the only folds that are hiding rows right now.
     ranges: Vec<Fold>,
     /// `prefix[i]` is how many rows `ranges[0..=i]` hide altogether.
     prefix: Vec<usize>,
@@ -37,6 +41,7 @@ pub(crate) struct Folds {
 impl Default for Folds {
     fn default() -> Self {
         Self {
+            wanted: Vec::new(),
             ranges: Vec::new(),
             prefix: Vec::new(),
             scan: super::fold_scan::Scan::default(),
@@ -57,43 +62,66 @@ impl Folds {
         }
         self.rule = rule;
         self.scan.clear();
+        self.wanted.clear();
         self.ranges.clear();
         self.prefix.clear();
     }
 
     /// Fold the block that `start` opens and that closes at `end`.
     ///
-    /// A fold inside another fold is dropped: it is not on screen, and keeping it would make
-    /// unfolding the outer one surprise the reader with a block still collapsed.
+    /// A block inside an already folded one is remembered rather than dropped: opening the
+    /// outer block has to bring the inner one back the way the reader left it. Only the
+    /// outermost folds hide rows, so the arithmetic below still sees plain, disjoint ranges.
     pub(crate) fn fold(&mut self, start: usize, end: usize) {
         if end <= start + 1 {
             return;
         }
-        self.ranges.retain(|fold| fold.end <= start || fold.start >= end);
-        self.ranges.push(Fold { start, end });
-        self.ranges.sort_by_key(|fold| fold.start);
+        // A block that only partly overlaps this one is not a nesting: it is the old shape of
+        // the same region, and keeping both would draw two headers over the same rows.
+        self.wanted.retain(|other| {
+            let inside = start <= other.start && other.end <= end;
+            let holds = other.start <= start && end <= other.end;
+            let apart = other.end <= start || other.start >= end;
+            apart || inside || holds
+        });
+        self.wanted.retain(|fold| fold.start != start);
+        self.wanted.push(Fold { start, end });
+        self.wanted.sort_by_key(|fold| fold.start);
         self.rebuild();
     }
 
     /// Unfold the block whose header is `row`, or the one that hides it.
+    ///
+    /// Blocks the reader folded inside it stay folded: they were never part of this decision,
+    /// and they reappear when the page does.
     pub(crate) fn unfold(&mut self, row: usize) {
-        let before = self.ranges.len();
-        self.ranges.retain(|fold| fold.start != row && !(fold.start < row && row < fold.end));
-        if self.ranges.len() != before {
+        let target = self
+            .ranges
+            .iter()
+            .find(|fold| fold.start == row || (fold.start < row && row < fold.end))
+            .map(|fold| fold.start);
+        let Some(start) = target else {
+            return;
+        };
+        let before = self.wanted.len();
+        self.wanted.retain(|fold| fold.start != start);
+        if self.wanted.len() != before {
             self.rebuild();
         }
     }
 
     /// Unfold everything the reader had closed.
     pub(crate) fn clear(&mut self) {
+        self.wanted.clear();
         self.ranges.clear();
         self.prefix.clear();
         self.scan.clear();
     }
 
-    /// Every fold as a pair of rows, for whoever remembers them across sessions.
+    /// Every fold the reader made, as a pair of rows, for whoever remembers them across
+    /// sessions: a block folded inside another has to come back folded too.
     pub(crate) fn pairs(&self) -> Vec<(usize, usize)> {
-        self.ranges.iter().map(|fold| (fold.start, fold.end)).collect()
+        self.wanted.iter().map(|fold| (fold.start, fold.end)).collect()
     }
 
     /// Put remembered folds back, keeping only those the document still has room for.
@@ -120,6 +148,14 @@ impl Folds {
     /// The `i`th fold, in document order.
     pub(crate) fn at(&self, i: usize) -> Fold {
         self.ranges[i]
+    }
+
+    /// The folds that are hiding rows right now, outermost first.
+    ///
+    /// The mapping composes these with the wrap index: a block's rows may each hold several
+    /// visual lines once the view is wrapped, so subtracting rows is not enough.
+    pub(crate) fn ranges(&self) -> &[Fold] {
+        &self.ranges
     }
 
     /// Whether `row` is the header of a fold.
@@ -185,12 +221,12 @@ impl Folds {
             return;
         }
         self.rows_seen = rows;
-        let before = self.ranges.len();
-        self.ranges.retain_mut(|fold| {
+        let before = self.wanted.len();
+        self.wanted.retain_mut(|fold| {
             fold.end = fold.end.min(rows);
             fold.hidden() > 0
         });
-        if self.ranges.len() != before {
+        if self.wanted.len() != before {
             self.rebuild();
         }
     }
@@ -208,7 +244,7 @@ impl Folds {
         if delta == 0 {
             return;
         }
-        self.ranges.retain_mut(|fold| {
+        self.wanted.retain_mut(|fold| {
             if row <= fold.start {
                 fold.start = shift(fold.start, delta);
                 fold.end = shift(fold.end, delta);
@@ -250,6 +286,17 @@ impl Folds {
     }
 
     fn rebuild(&mut self) {
+        // Only the outermost folds hide anything; the rest wait inside them.
+        self.ranges.clear();
+        for fold in &self.wanted {
+            let hidden_inside = self
+                .ranges
+                .last()
+                .is_some_and(|outer| outer.start < fold.start && fold.start < outer.end);
+            if !hidden_inside {
+                self.ranges.push(*fold);
+            }
+        }
         self.prefix.clear();
         let mut total = 0;
         for fold in &self.ranges {
