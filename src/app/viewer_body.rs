@@ -194,6 +194,9 @@ impl crate::App {
             syntax: Some(&mut state.view.syntax),
             followed: &mut state.view.followed_caret,
             row_width: Some(&mut state.view.row_width),
+            // Rainbow brackets are built as the view walks down the file, so the index starts
+            // empty and knows how many rows it is for on its first frame.
+            brackets: Some(state.view.brackets.get_or_insert_default()),
             // Only a tab the reader can type into offers a list; a mapping has no editor and a
             // read-only page has nothing to complete into.
             complete: editable.then_some(&mut state.view.complete),

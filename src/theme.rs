@@ -161,6 +161,23 @@ token!(
     error,
 );
 
+/// The colour of the `depth`th bracket level, for rainbow brackets.
+///
+/// Six steps around the hue wheel from the palette's accent, so the colours belong to the theme
+/// instead of fighting it — a pack with a green accent gives green-to-blue brackets. Saturation
+/// is capped and value raised where the theme is dark, because a bracket has to be readable at
+/// 13 points while the text around it is the normal foreground colour.
+pub fn bracket(depth: usize) -> Color32 {
+    use egui::ecolor::Hsva;
+    let accent = Hsva::from(active().accent);
+    let dark = is_dark();
+    let step = 1.0 / 6.0;
+    let hue = (accent.h + depth as f32 * step).rem_euclid(1.0);
+    let saturation = if dark { accent.s.clamp(0.35, 0.75) } else { accent.s.clamp(0.45, 0.85) };
+    let value = if dark { accent.v.max(0.85) } else { accent.v.clamp(0.25, 0.7) };
+    Color32::from(Hsva::new(hue, saturation, value, 1.0))
+}
+
 pub const CAPTION_H: f32 = 40.0;
 pub const MENUBAR_H: f32 = 36.0;
 pub const STATUS_H: f32 = 24.0;

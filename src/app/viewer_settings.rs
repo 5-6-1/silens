@@ -51,6 +51,9 @@ pub(crate) struct ViewSettings<'a> {
     /// The width table of a row too long to measure at once. `None` in a test view, and for
     /// every file whose rows are short enough to measure as they are drawn.
     pub(crate) row_width: Option<&'a mut Option<super::row_width::RowWidth>>,
+    /// The bracket depth of every row walked so far, for rainbow brackets. `None` in a test view
+    /// and when the reader has turned them off.
+    pub(crate) brackets: Option<&'a mut super::brackets::Depths>,
     /// The completion list, when this tab can be typed into. A test view has none, which is
     /// also why a test never opens a popup it cannot see.
     pub(crate) complete: Option<&'a mut super::complete::Popup>,

@@ -99,6 +99,9 @@ pub(crate) struct TabView {
     pub(crate) wrap_tail: Option<crate::app::job::Batch<crate::app::wrap_map::Measured>>,
     /// The width of one row too long to measure at once, walked a step per frame.
     pub(crate) row_width: Option<crate::app::row_width::RowWidth>,
+    /// How deep the code is at the start of each row, for rainbow brackets. Built as the reader
+    /// scrolls: a row whose depth is not known yet paints its brackets in the syntax colours.
+    pub(crate) brackets: Option<crate::app::brackets::Depths>,
     /// The completion list, when the reader is typing in this tab.
     pub(crate) complete: crate::app::complete::Popup,
     /// The blocks this tab has folded away; a reload reconciles them with the new line count.

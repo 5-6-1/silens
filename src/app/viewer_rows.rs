@@ -63,6 +63,11 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
     // Taken out of the settings for the frame so the loop can hold it mutably and still read
     // the palette and the folds; the caller hands it back next frame.
     let mut syntax = settings.syntax.take();
+    // Rainbow brackets: walk a slice of the file's depths every frame, so the colour reaches the
+    // reader's row a second after opening the file instead of in one frozen second.
+    if let Some(depths) = settings.brackets.as_deref_mut() {
+        depths.grow(doc, doc.line_count(), super::brackets::BUDGET);
+    }
     // Where the pointer is inside the arrow column, if it is there at all.
     let hover = super::fold_gutter::hovered(ui, canvas);
     // Whether that visual line opens a block: answered inside the loop, where its row is known.
@@ -115,6 +120,16 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
                 )),
                 _ => None,
             };
+            // A row whose depth the walk has reached gets its brackets coloured by depth; the
+            // rest of the row keeps the syntax colours, and the row is recoloured a frame later.
+            if let Some(entry) =
+                settings.brackets.as_deref().and_then(|depths| depths.entry_of(row))
+                && row_start.0 == 0
+                && let Some(job) = row_job.as_mut()
+            {
+                let (marks, _) = super::brackets::Lexer::start(entry).marks(&row_text, entry.depth);
+                super::rainbow::apply(job, &row_text, &marks);
+            }
             fetched_row = row;
         }
         let window = chunk_window(&row_text, chunk, wrap_of(settings), metrics, wide_chars);
