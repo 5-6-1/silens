@@ -167,6 +167,7 @@ pub(crate) fn clipboard(ui: &egui::Ui, doc: &mut Doc, editable: bool) -> bool {
 /// Apply this frame's keyboard input to the document. Returns whether it changed.
 pub(crate) fn keyboard(
     ui: &egui::Ui, doc: &mut Doc, row_h: f32, block_enter: bool, editable: bool,
+    indent: Option<&str>,
 ) -> bool {
     let mut changed = false;
     let (texts, keys, modifiers, page) = ui.input(|input| {
@@ -208,6 +209,8 @@ pub(crate) fn keyboard(
         }
 
         if editable {
+            // A closing bracket typed at the margin gives one level back before it lands.
+            super::auto_indent::before_typing(doc, &text, indent);
             doc.insert(&text);
             changed = true;
         }
@@ -238,7 +241,7 @@ pub(crate) fn keyboard(
                 changed = true;
             }
             egui::Key::Enter if !block_enter && editable => {
-                doc.insert("\n");
+                super::auto_indent::enter(doc, indent);
                 changed = true;
             }
             egui::Key::ArrowLeft => {

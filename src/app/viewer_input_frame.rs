@@ -75,6 +75,7 @@ pub(crate) fn run(
             editable: settings.editable,
             font: settings.font.clone(),
             block_enter: settings.block_enter,
+            indent: settings.indent,
             long,
         },
         settings.mapping(),

@@ -34,6 +34,10 @@ impl crate::App {
         let highlight = self.active_highlight_suffix();
         // While the find bar is open, Enter belongs to it, not to the document.
         let block_enter = self.find.open;
+        // Enter carries indentation only where the file is code: `highlight` is the grammar the
+        // highlighter chose, and prose has none. The unit is the reader's Tab setting.
+        let indent_unit = self.settings.indent_unit();
+        let indent = highlight.as_ref().map(|_| indent_unit.as_str());
         // The configuration's typography, read before anything is borrowed mutably.
         let font = self.body_font();
         // Asked before the document is borrowed: whether this tab paints a mapping.
@@ -182,6 +186,7 @@ impl crate::App {
             current_match,
             rows: &mut state.view.rows,
             block_enter,
+            indent,
             // No row cap any more: the index is measured a budget at a time, so even a 500 MB
             // file becomes wrap-ready after a few seconds of frames.
             wrap_enabled: wrap_on,

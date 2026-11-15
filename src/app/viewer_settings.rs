@@ -30,6 +30,9 @@ pub(crate) struct ViewSettings<'a> {
     pub(crate) rows: &'a mut super::viewer_cache::RowCache,
     /// Enter and Tab belong to the find bar while it is open.
     pub(crate) block_enter: bool,
+    /// The indentation one Enter step carries, when this file is code. None for prose: a
+    /// newline is then just a newline.
+    pub(crate) indent: Option<&'a str>,
     /// Whether soft wrap is on for this tab.
     pub(crate) wrap_enabled: bool,
     /// The visual-line map, built here because only this frame knows the text width.

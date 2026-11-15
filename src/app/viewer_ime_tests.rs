@@ -35,6 +35,7 @@ fn frame(doc: &mut Doc, rows: &mut RowCache, events: Vec<Event>, editable: bool)
             current_match: 0,
             rows,
             block_enter: false,
+            indent: None,
             followed: &mut followed,
             row_width: None,
             brackets: None,

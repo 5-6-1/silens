@@ -14,7 +14,7 @@ use egui::Rect;
 use super::doc::Doc;
 
 /// What the input handlers need to know about the frame they are arriving in.
-pub(crate) struct Frame {
+pub(crate) struct Frame<'a> {
     pub(crate) clip: Rect,
     pub(crate) gutter: f32,
     pub(crate) row_h: f32,
@@ -32,6 +32,8 @@ pub(crate) struct Frame {
     pub(crate) top_pad: f32,
     /// Enter and Tab belong to the find bar while it is open.
     pub(crate) block_enter: bool,
+    /// The indentation one Enter step carries, when this tab is code.
+    pub(crate) indent: Option<&'a str>,
     /// The row drawn from part-way in, and where: `(row, start char, start byte, x)`.
     /// A click is measured from the same place the text is drawn.
     pub(crate) long: Option<(usize, usize, usize, f32)>,
@@ -74,7 +76,14 @@ pub(crate) fn apply(
 
     if !elsewhere {
         {}
-        super::viewer_input::keyboard(ui, doc, frame.row_h, frame.block_enter, frame.editable);
+        super::viewer_input::keyboard(
+            ui,
+            doc,
+            frame.row_h,
+            frame.block_enter,
+            frame.editable,
+            frame.indent,
+        );
         let canvas = super::viewer_input::Canvas {
             clip: frame.clip,
             gutter: frame.gutter,
