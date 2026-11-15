@@ -47,13 +47,16 @@ pub(crate) fn hovered(ui: &egui::Ui, canvas: &Canvas) -> Option<usize> {
 /// A row that is already folded toggles back open; any other row toggles only when the scan finds
 /// a block that closes below it.
 pub(crate) fn toggle_target(
-    ui: &egui::Ui, canvas: &Canvas, folds: &mut Folds, doc: &Doc, wrap_on: bool,
+    ui: &egui::Ui, canvas: &Canvas, folds: &mut Folds, doc: &Doc,
+    wrap: Option<&super::wrap_map::WrapMap>,
 ) -> Option<usize> {
-    if wrap_on {
-        // A wrapped view has no folds: the arrow column is empty there.
-        return None;
-    }
-    let row = folds.row_at(hovered(ui, canvas)?);
+    let visual = hovered(ui, canvas)?;
+    // The pointer counts visual lines, the folds count rows: the mapping is the only place that
+    // knows how they line up, and with wrap on it is one row to several lines.
+    let row = {
+        let mapping = super::mapping::Mapping::new(wrap, Some(&*folds));
+        mapping.row(visual)
+    };
     folds.can_toggle(doc, row).then_some(row)
 }
 
@@ -62,9 +65,9 @@ pub(crate) fn click_toggle(
     ui: &egui::Ui, canvas: &Canvas, settings: &mut super::viewer_settings::ViewSettings<'_>,
     doc: &Doc,
 ) -> Option<usize> {
-    let wrap_on = settings.wrap_enabled;
+    let wrap = if settings.wrap_enabled { settings.wrap_cache.as_ref() } else { None };
     let folds = &mut **settings.folds.as_mut()?;
-    let target = toggle_target(ui, canvas, folds, doc, wrap_on);
+    let target = toggle_target(ui, canvas, folds, doc, wrap);
     if target.is_some() {
         // The gutter is a control here, not text: the pointer says so before the click does.
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
@@ -79,14 +82,28 @@ pub(crate) fn click_toggle(
 ///
 /// A folded header keeps its arrow; the row under the pointer shows one when it opens a block, in
 /// the number's place. Nothing else is drawn: the gutter stays a gutter until it is touched.
-pub(crate) fn arrows(
-    painter: &Painter, canvas: &Canvas, folds: &mut Folds, doc: &Doc, hover: Option<usize>,
-    closed: Color32, open: Color32,
-) {
+pub(crate) struct Arrows<'a> {
+    pub painter: &'a Painter,
+    pub canvas: &'a Canvas,
+    pub folds: &'a Folds,
+    pub doc: &'a Doc,
+    /// The visual line under the pointer in the gutter, if any.
+    pub hover: Option<usize>,
+    /// Whether that line opens a block the reader can fold.
+    pub hover_folds: bool,
+    /// The wrap index, when the tab is wrapped: the folds are counted in rows, the screen in lines.
+    pub wrap: Option<&'a super::wrap_map::WrapMap>,
+    pub closed: Color32,
+    pub open: Color32,
+}
+
+pub(crate) fn arrows(arrows: Arrows<'_>) {
+    let Arrows { painter, canvas, folds, doc, hover, hover_folds, wrap, closed, open } = arrows;
+    let mapping = super::mapping::Mapping::new(wrap, Some(folds));
     // The folded headers first: a fold must stay visible, or it cannot be found again.
     for i in 0..folds.len() {
         let fold = folds.at(i);
-        let visual = folds.visible(fold.start);
+        let visual = mapping.visual_of_doc(doc, fold.start, 0);
         if visual < canvas.first {
             continue;
         }
@@ -104,8 +121,7 @@ pub(crate) fn arrows(
     let Some(visual) = hover else {
         return;
     };
-    let row = folds.row_at(visual);
-    if folds.is_header(row) || !folds.can_toggle(doc, row) {
+    if !hover_folds {
         return;
     }
     arrow(painter, number_slot(canvas, canvas.row_y(visual)), canvas.row_h * 0.24, true, open);

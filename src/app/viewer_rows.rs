@@ -65,6 +65,8 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
     let mut syntax = settings.syntax.take();
     // Where the pointer is inside the arrow column, if it is there at all.
     let hover = super::fold_gutter::hovered(ui, canvas);
+    // Whether that visual line opens a block: answered inside the loop, where its row is known.
+    let mut hover_folds = false;
     // What one row is read for: the parser sees far past the screen, the painter only the window.
     let parse_chars = wide_chars.max(PARSE_CHARS);
 
@@ -72,14 +74,12 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
         let (row, chunk) = settings.mapping().resolve(visual);
         let y = canvas.row_y(visual);
         // A row gives up its number only to a fold arrow that is really drawn there.
-        let arrow_here = gives_up_its_number(
-            settings.folds.as_deref_mut(),
-            doc,
-            hover,
-            visual,
-            row,
-            settings.wrap_enabled,
-        );
+        let arrow_here =
+            gives_up_its_number(settings.folds.as_deref_mut(), doc, hover, visual, row);
+        // The arrow under the pointer needs a yes/no the loop can work out where the row is known.
+        if hover == Some(visual) && arrow_here {
+            hover_folds = true;
+        }
         if chunk == 0 && !arrow_here {
             painter.text(
                 pos2(canvas.gutter - 6.0, y + canvas.row_h * 0.5),
@@ -164,19 +164,20 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
         }
     }
     // The arrows last, so they sit above any text that reached the gutter.
-    if !settings.wrap_enabled {
+    let wrap = wrap_of(settings);
+    if let Some(folds) = settings.folds.as_deref() {
         let palette = settings.palette;
-        if let Some(folds) = settings.folds.as_deref_mut() {
-            super::fold_gutter::arrows(
-                painter,
-                canvas,
-                folds,
-                doc,
-                hover,
-                palette.gutter,
-                palette.text,
-            );
-        }
+        super::fold_gutter::arrows(super::fold_gutter::Arrows {
+            painter,
+            canvas,
+            folds,
+            doc,
+            hover,
+            hover_folds,
+            wrap,
+            closed: palette.gutter,
+            open: palette.text,
+        });
     }
 }
 
@@ -192,7 +193,7 @@ fn wrap_of<'a>(settings: &'a ViewSettings<'a>) -> Option<&'a super::wrap_map::Wr
 /// alone must not erase a number, or a row that cannot fold loses its number and gains nothing.
 fn gives_up_its_number(
     folds: Option<&mut super::folds::Folds>, doc: &Doc, hover: Option<usize>, visual: usize,
-    row: usize, wrap_on: bool,
+    row: usize,
 ) -> bool {
     let Some(folds) = folds else {
         return false;
@@ -201,12 +202,11 @@ fn gives_up_its_number(
     if super::fold_gutter::takes_the_number(Some(&*folds), None, visual, row) {
         return true;
     }
-    if wrap_on || hover != Some(visual) {
+    if hover != Some(visual) {
         return false;
     }
     // The same test the arrow itself is drawn by, so the number and the arrow never both go.
-    let pointed = folds.row_at(visual);
-    !folds.is_header(pointed) && folds.can_toggle(doc, pointed)
+    !folds.is_header(row) && folds.can_toggle(doc, row)
 }
 
 /// The character range of `row_text` that one visual line shows.
