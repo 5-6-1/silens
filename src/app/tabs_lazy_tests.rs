@@ -63,3 +63,43 @@ fn a_shell_keeps_its_place_in_the_strip() {
     assert!(matches!(app.tabs[0].source(), Source::Direct(path) if path == &first));
     assert!(matches!(app.tabs[1].source(), Source::Direct(path) if path == &second));
 }
+
+#[test]
+fn a_big_shell_keeps_the_read_it_scheduled() {
+    // A file past the read-only threshold is shown from its mapping first and read into the
+    // editor afterwards. Restoring it must not re-apply the recorded 只读, because that switch
+    // stops the read — the tab then sat there read-only for the whole session.
+    let dir = std::env::temp_dir().join("jo-lazy-big");
+    std::fs::create_dir_all(&dir).expect("dir");
+    let big = dir.join("big.txt");
+    if !big.is_file() {
+        let line = "the quick brown fox jumps over the lazy dog\n";
+        let threshold = crate::READ_ONLY_BYTES as usize;
+        let mut body = String::with_capacity(threshold + line.len());
+        while body.len() < threshold {
+            body.push_str(line);
+        }
+        std::fs::write(&big, body).expect("write");
+    }
+    let mut app = App::new();
+    app.settings.session =
+        vec![crate::app::session::format_session_line(&big, Mode::View, "只读", "只读")];
+    app.restore_session();
+    assert!(app.state[0].view.pending_load.is_some(), "the read must survive the restore");
+
+    // And the same when the tab is a shell that comes to the front later.
+    let mut app = App::new();
+    app.settings.session = vec![
+        crate::app::session::format_session_line(&big, Mode::Edit, "", ""),
+        crate::app::session::format_session_line(
+            &big.with_file_name("small.txt"),
+            Mode::Edit,
+            "",
+            "",
+        ),
+    ];
+    std::fs::write(big.with_file_name("small.txt"), "small\n").expect("write");
+    app.restore_session();
+    app.activate(0);
+    assert!(app.state[0].view.pending_load.is_some(), "activating must keep the read too");
+}

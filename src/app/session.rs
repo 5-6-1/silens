@@ -60,11 +60,13 @@ impl App {
             if let Some(state) = self.state.get_mut(index) {
                 state.file.mode = mode;
             }
-            // Size first, then the recorded choice, and both through the one switch: a 150 MB
-            // file that was 默认 when the app quit must come back read-only.
+            // Size first, then the recorded choice, and both through the one switch. A big file
+            // keeps whatever `open` resolved: it is read-only for its first screen and reads
+            // itself into the editor afterwards, and asking for the recorded 只读 here would
+            // cancel that read — the tab then sat in 只读 for the rest of the session.
             let big = self.tabs.get(index).is_some_and(|doc| doc.size() >= crate::READ_ONLY_BYTES);
             let wanted = if big {
-                Some(crate::configure::READ_ONLY_CONFIG)
+                None
             } else if matches!(mode, Mode::View) {
                 crate::configure::by_name(&view).or_else(|| crate::configure::by_name(&edit))
             } else {

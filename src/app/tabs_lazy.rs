@@ -85,7 +85,12 @@ impl App {
             state.file.mode = mode;
         }
         self.set_mode(mode);
-        if let Some(choice) = edit.or(view) {
+        // Same rule as `restore_session`: for a big file the size decides, and re-applying a
+        // recorded 只读 would stop the read `open` has just started.
+        let big = self.tabs.get(index).is_some_and(|doc| doc.size() >= crate::READ_ONLY_BYTES);
+        if let Some(choice) = edit.or(view)
+            && !big
+        {
             self.switch_config(choice);
         }
         self.ensure_side();
