@@ -25,23 +25,45 @@ pub(crate) enum Drag {
     Offset(f32),
 }
 
+/// Draw the bar and answer the offset to paint with.
+///
+/// The caller owns the scroll offset, so the bar returns the new one rather than writing it; the
+/// painter is widened to the whole viewport because the bar lives outside the text clip.
+pub(crate) fn place(
+    ui: &egui::Ui, full: Rect, offset: f32, max_offset: f32, visible: usize, total: usize,
+    width: f32,
+) -> f32 {
+    let painter = ui.painter().with_clip_rect(full);
+    match show(ui, &painter, full, offset, max_offset, visible, total, width) {
+        Drag::Offset(wanted) => wanted.clamp(0.0, max_offset),
+        Drag::None => offset,
+    }
+}
 /// Draw the bar and report any scroll request.
 ///
 /// `viewport` is the text area on screen, `offset`/`max_offset` describe the document, and
 /// `rows` are the visible row count so the thumb keeps a minimum size on huge files.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn show(
     ui: &egui::Ui, painter: &egui::Painter, viewport: Rect, offset: f32, max_offset: f32,
-    visible_rows: usize, total_rows: usize,
+    visible_rows: usize, total_rows: usize, width: f32,
 ) -> Drag {
     if max_offset <= 0.0 {
         return Drag::None;
     }
+    // At rest the bar is a hairline; near the pointer it grows to the full track (`Look`).
+    let width = width.clamp(super::scroll_look::IDLE, TRACK);
+    let hot = width > super::scroll_look::IDLE + 1.0;
     // The bar belongs on the right edge, where every editor puts it.
     let track = Rect::from_min_max(
-        pos2(viewport.right() - TRACK, viewport.top()),
+        pos2(viewport.right() - width, viewport.top()),
         pos2(viewport.right(), viewport.bottom()),
     );
-    painter.rect_filled(track, TRACK * 0.5, theme::hover());
+    if hot {
+        // The track is only worth showing while the bar is wide: a hairline behind a hairline
+        // is a stripe on the page.
+        painter.rect_filled(track, width * 0.5, theme::hover());
+    }
 
     // The thumb is proportional, but never thinner than a grabbable stub.
     let visible = visible_rows.max(1) as f32;
@@ -52,21 +74,21 @@ pub(crate) fn show(
     let position = if max_offset > 0.0 { (offset / max_offset).clamp(0.0, 1.0) } else { 0.0 };
     let thumb = Rect::from_min_size(
         pos2(track.left() + 1.0, track.top() + travel * position),
-        vec2(TRACK - 2.0, thumb_h),
+        vec2((width - 2.0).max(2.0), thumb_h),
     );
     // A persistent id: `Id::unique` mints a new one per call, which makes egui treat the
     // bar as a brand-new widget every frame (and that was tens of milliseconds).
     // The grab area reaches left of the track, so the reader does not have to hit a
     // 12-point strip at the very edge of the window.
     let grab = Rect::from_min_max(
-        pos2(track.left() - (GRAB - TRACK), track.top()),
+        pos2(viewport.right() - GRAB, track.top()),
         pos2(track.right(), track.bottom()),
     );
     let response =
         ui.interact(grab, ui.make_persistent_id("view-scrollbar"), Sense::click_and_drag());
     let colour =
         if response.dragged() || response.hovered() { theme::text2() } else { theme::text3() };
-    painter.rect_filled(thumb, (TRACK - 2.0) * 0.5, colour);
+    painter.rect_filled(thumb, (width - 2.0).max(2.0) * 0.5, colour);
 
     let Some(pointer) = ui.input(|input| input.pointer.interact_pos()) else {
         return Drag::None;

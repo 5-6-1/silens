@@ -37,28 +37,37 @@ pub(crate) fn reveal(clip: Rect, caret_x: f32, x_offset: f32, max_x: f32, margin
 
 /// Draw the horizontal bar under the text and report a scroll request.
 pub(crate) fn bar(
-    ui: &egui::Ui, painter: &Painter, viewport: Rect, x_offset: f32, max_x: f32,
+    ui: &egui::Ui, painter: &Painter, viewport: Rect, x_offset: f32, max_x: f32, thickness: f32,
 ) -> Option<f32> {
     if max_x <= 0.0 {
         return None;
     }
+    // A hairline at rest, the full track near the pointer: the same look as the vertical bar.
+    let thickness = thickness.clamp(super::scroll_look::IDLE, TRACK);
+    let hot = thickness > super::scroll_look::IDLE + 1.0;
     let track = Rect::from_min_max(
-        pos2(viewport.left(), viewport.bottom() - TRACK),
+        pos2(viewport.left(), viewport.bottom() - thickness),
         pos2(viewport.right(), viewport.bottom()),
     );
-    painter.rect_filled(track, TRACK * 0.5, theme::hover());
+    if hot {
+        painter.rect_filled(track, thickness * 0.5, theme::hover());
+    }
     let fraction = (viewport.width() / (viewport.width() + max_x)).clamp(0.0, 1.0);
     let thumb_w = (track.width() * fraction).max(40.0).min(track.width());
     let travel = (track.width() - thumb_w).max(0.0);
     let position = if max_x > 0.0 { (x_offset / max_x).clamp(0.0, 1.0) } else { 0.0 };
     let thumb = Rect::from_min_size(
         pos2(track.left() + travel * position, track.top() + 1.0),
-        vec2(thumb_w, TRACK - 2.0),
+        vec2(thumb_w, (thickness - 2.0).max(2.0)),
     );
-    let response = ui.interact(track, ui.make_persistent_id("view-xbar"), Sense::click_and_drag());
+    let grab = Rect::from_min_max(
+        pos2(viewport.left(), viewport.bottom() - super::scroll_look::EDGE),
+        pos2(viewport.right(), viewport.bottom()),
+    );
+    let response = ui.interact(grab, ui.make_persistent_id("view-xbar"), Sense::click_and_drag());
     let colour =
         if response.dragged() || response.hovered() { theme::text2() } else { theme::text3() };
-    painter.rect_filled(thumb, (TRACK - 2.0) * 0.5, colour);
+    painter.rect_filled(thumb, (thickness - 2.0).max(2.0) * 0.5, colour);
     if travel <= 0.0 {
         return None;
     }
