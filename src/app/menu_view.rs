@@ -7,6 +7,7 @@
 //! because a window that reappears over everything, with no visible reason for it, is a
 //! surprise rather than a remembered preference.
 
+use crate::app::icons::Glyph;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::*;
@@ -21,37 +22,37 @@ impl App {
     /// The rows of the 视图 menu; `action` carries the ones the menu bar dispatches.
     pub(crate) fn view_menu(&mut self, ui: &mut egui::Ui, action: &mut Option<Action>) {
         ui.set_width(Self::MENU_W);
-        if Self::menu_row(ui, "排版…", "") {
+        if Self::menu_row_icon(ui, Some(Glyph::Typography), "排版…", "") {
             self.show_typography = true;
             ui.close();
         }
-        if Self::menu_row(ui, "符号大纲", "") {
+        if Self::menu_row_icon(ui, Some(Glyph::Outline), "符号大纲", "") {
             self.toggle_outline();
             ui.close();
         }
         // A message that scrolled away is not lost: the log keeps the last fifty.
-        if Self::menu_row(ui, "消息历史", "") {
+        if Self::menu_row_icon(ui, Some(Glyph::History), "消息历史", "") {
             self.notices.open = !self.notices.open;
             ui.close();
         }
         let wrap = if self.body_wrap() { "关闭自动换行" } else { "自动换行" };
-        if Self::menu_row(ui, wrap, "") {
+        if Self::menu_row_icon(ui, Some(Glyph::Wrap), wrap, "") {
             *action = Some(Action::Wrap);
             ui.close();
         }
         // Folding hides a block's body; the folded row says how many lines went.
-        if Self::menu_row(ui, "折叠 / 展开当前块", "") {
+        if Self::menu_row_icon(ui, Some(Glyph::Fold), "折叠 / 展开当前块", "") {
             self.fold_at_caret();
             ui.close();
         }
-        if Self::menu_row(ui, "展开全部", "") {
+        if Self::menu_row_icon(ui, Some(Glyph::Unfold), "展开全部", "") {
             self.unfold_all();
             ui.close();
         }
         // On by default; turning it off cancels a read already in flight, because the reader
         // has just said they do not want the whole file.
         let auto = if self.settings.auto_load_large { "开" } else { "关" };
-        if Self::menu_row(ui, "大文件自动载入", auto) {
+        if Self::menu_row_icon(ui, Some(Glyph::LargeFile), "大文件自动载入", auto) {
             self.settings.auto_load_large = !self.settings.auto_load_large;
             if !self.settings.auto_load_large {
                 self.loads.clear();
@@ -69,13 +70,13 @@ impl App {
         // Appearance: the mode, a theme pack if the reader put one in the folder, and one
         // honest intensity control on top of either. A pack is a tint over the built-in
         // palette, so it never has to describe every colour to be usable.
-        Self::menu_submenu(ui, "主题", |ui| {
+        Self::menu_submenu(ui, Some(Glyph::Theme), "主题", |ui| {
             let mut choice = theme::Choice::from_settings(&self.settings);
             let mut picked = false;
             for (mode, label) in [("system", "跟随系统"), ("light", "浅色"), ("dark", "深色")]
             {
                 let mark = if choice.theme == mode { "●" } else { "" };
-                if Self::menu_row(ui, label, mark) {
+                if Self::menu_row_icon(ui, None, label, mark) {
                     choice.theme = mode.to_owned();
                     picked = true;
                 }
@@ -84,14 +85,14 @@ impl App {
             if !packs.is_empty() {
                 ui.separator();
                 let mark = if choice.pack.is_none() { "●" } else { "" };
-                if Self::menu_row(ui, "内置配色", mark) {
+                if Self::menu_row_icon(ui, None, "内置配色", mark) {
                     choice.pack = None;
                     picked = true;
                 }
                 for name in packs {
                     let mark =
                         if choice.pack.as_deref() == Some(name.as_str()) { "●" } else { "" };
-                    if Self::menu_row(ui, &name, mark) {
+                    if Self::menu_row_icon(ui, None, &name, mark) {
                         choice.pack = Some(name);
                         picked = true;
                     }
@@ -115,7 +116,7 @@ impl App {
                 self.render = None;
             }
         });
-        if Self::menu_row(ui, "侧边栏", "Ctrl+B") {
+        if Self::menu_row_icon(ui, Some(Glyph::Sidebar), "侧边栏", "Ctrl+B") {
             if self.sidebar.is_some() {
                 self.sidebar_open = !self.sidebar_open;
                 self.persist();
@@ -126,12 +127,18 @@ impl App {
         }
         ui.separator();
         let fullscreen = ui.input(|input| input.viewport().fullscreen).unwrap_or(false);
-        if Self::menu_row(ui, "全屏", if fullscreen { "开" } else { "关" }) {
+        if Self::menu_row_icon(
+            ui,
+            Some(Glyph::Fullscreen),
+            "全屏",
+            if fullscreen { "开" } else { "关" },
+        ) {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Fullscreen(!fullscreen));
             ui.close();
         }
         let on_top = ALWAYS_ON_TOP.load(Ordering::Relaxed);
-        if Self::menu_row(ui, "永远置顶", if on_top { "开" } else { "关" }) {
+        if Self::menu_row_icon(ui, Some(Glyph::Pin), "永远置顶", if on_top { "开" } else { "关" })
+        {
             ALWAYS_ON_TOP.store(!on_top, Ordering::Relaxed);
             let level =
                 if on_top { egui::WindowLevel::Normal } else { egui::WindowLevel::AlwaysOnTop };

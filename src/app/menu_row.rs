@@ -16,6 +16,10 @@ const MAX_ROW: f32 = 420.0;
 /// and `menu_submenu` forces it onto egui's menu button too — see that function for why.
 const TEXT_INSET: f32 = 12.0;
 
+/// The room an icon takes before the label. Reserved even on a row that has no icon, so the
+/// labels of a popup all start on one line — the failure this file already fixed once.
+const SLOT: f32 = 20.0;
+
 /// The row width that fills the popup, falling back to `MIN_ROW` when there is nothing to fill.
 fn row_width(ui: &egui::Ui) -> f32 {
     let available = ui.available_width();
@@ -33,14 +37,29 @@ impl App {
 
     /// Draw one row; `true` when the reader picked it.
     pub(crate) fn menu_row(ui: &mut egui::Ui, label: &str, shortcut: &str) -> bool {
+        Self::menu_row_icon(ui, None, label, shortcut)
+    }
+
+    /// Draw one row with an icon in the left slot; `true` when the reader picked it.
+    pub(crate) fn menu_row_icon(
+        ui: &mut egui::Ui, glyph: Option<super::icons::Glyph>, label: &str, shortcut: &str,
+    ) -> bool {
         let width = row_width(ui);
         let (rect, response) =
             ui.allocate_exact_size(egui::vec2(width, 26.0), egui::Sense::click());
         if response.hovered() {
             ui.painter().rect_filled(rect, theme::radius_sm(), theme::hover());
         }
+        if let Some(glyph) = glyph {
+            super::icons::paint(
+                ui.painter(),
+                super::icons::slot(rect, TEXT_INSET),
+                glyph,
+                theme::text2(),
+            );
+        }
         ui.painter().text(
-            rect.left_center() + egui::vec2(TEXT_INSET, 0.0),
+            rect.left_center() + egui::vec2(TEXT_INSET + SLOT, 0.0),
             egui::Align2::LEFT_CENTER,
             label,
             egui::FontId::proportional(12.5),
@@ -69,19 +88,41 @@ impl App {
     /// A menu closes on any click inside it, so nothing in a popup may need more than one press:
     /// that is why the brightness stepper lives in the 排版 sheet and not here.
     pub(crate) fn menu_submenu(
-        ui: &mut egui::Ui, label: &str, contents: impl FnOnce(&mut egui::Ui),
+        ui: &mut egui::Ui, glyph: Option<super::icons::Glyph>, label: &str,
+        contents: impl FnOnce(&mut egui::Ui),
     ) {
-        let padding = ui.spacing().button_padding;
-        ui.spacing_mut().button_padding.x = TEXT_INSET;
-        // One width for every submenu, so a short list of choices cannot stretch it to `MAX_ROW`
-        // or leave half the card empty — the popup sizes itself to its widest child, and the
-        // rows inside would otherwise take whatever width egui offers them.
-        // The same size as a painted row: egui's default button text is 14, and a menu where one
-        // label is a size larger is the same kind of tell as one label a few points to the left.
-        ui.menu_button(egui::RichText::new(label).size(12.5).color(theme::text()), |ui| {
-            ui.set_width(Self::MENU_W);
-            contents(ui);
-        });
-        ui.spacing_mut().button_padding = padding;
+        // The slot lives outside whatever egui's button does, so the icon and the label keep the
+        // same geometry as a painted row.
+        let width = row_width(ui);
+        let (slot, _) = ui.allocate_exact_size(egui::vec2(width, 26.0), egui::Sense::hover());
+        if let Some(glyph) = glyph {
+            super::icons::paint(
+                ui.painter(),
+                super::icons::slot(slot, TEXT_INSET),
+                glyph,
+                theme::text2(),
+            );
+        }
+        // Lay the button over the same row, after the icon slot.
+        ui.scope_builder(
+            egui::UiBuilder::new().max_rect(egui::Rect::from_min_max(
+                egui::pos2(slot.left() + TEXT_INSET + SLOT, slot.top()),
+                slot.right_bottom(),
+            )),
+            |ui| {
+                let padding = ui.spacing().button_padding;
+                ui.spacing_mut().button_padding.x = 0.0;
+                // One width for every submenu, so a short list of choices cannot stretch it to `MAX_ROW`
+                // or leave half the card empty — the popup sizes itself to its widest child, and the
+                // rows inside would otherwise take whatever width egui offers them.
+                // The same size as a painted row: egui's default button text is 14, and a menu where one
+                // label is a size larger is the same kind of tell as one label a few points to the left.
+                ui.menu_button(egui::RichText::new(label).size(12.5).color(theme::text()), |ui| {
+                    ui.set_width(Self::MENU_W);
+                    contents(ui);
+                });
+                ui.spacing_mut().button_padding = padding;
+            },
+        );
     }
 }

@@ -5,6 +5,7 @@
 #[path = "menu_view.rs"]
 mod view;
 
+use super::icons::Glyph;
 use super::menu_badge::badge_button;
 use crate::configure::Aspect;
 use crate::*;
@@ -33,66 +34,67 @@ impl App {
             }
             ui.menu_button("文件", |ui| {
                 ui.set_width(Self::MENU_W);
-                if Self::menu_row(ui, "新建", "Ctrl+N") {
+                if Self::menu_row_icon(ui, Some(Glyph::New), "新建", "Ctrl+N") {
                     action = Some(Action::NewFile);
                     ui.close();
                 }
-                if Self::menu_row(ui, "重命名当前标签…", "Ctrl+R") {
+                if Self::menu_row_icon(ui, Some(Glyph::Rename), "重命名当前标签…", "Ctrl+R")
+                {
                     action = Some(Action::Rename);
                     ui.close();
                 }
-                if Self::menu_row(ui, "打开文件…", "Ctrl+O") {
+                if Self::menu_row_icon(ui, Some(Glyph::Open), "打开文件…", "Ctrl+O") {
                     action = Some(Action::OpenFile);
                     ui.close();
                 }
-                if Self::menu_row(ui, "打开文件夹…", "") {
+                if Self::menu_row_icon(ui, Some(Glyph::OpenFolder), "打开文件夹…", "") {
                     action = Some(Action::OpenFolder);
                     ui.close();
                 }
-                Self::menu_submenu(ui, "最近打开", |ui| {
+                Self::menu_submenu(ui, Some(Glyph::Recent), "最近打开", |ui| {
                     if let Some(pick) = super::menu_recent::recent(ui, &self.recent_menu) {
                         action = Some(pick);
                     }
                 });
                 ui.separator();
-                if Self::menu_row(ui, "保存", "Ctrl+S") {
+                if Self::menu_row_icon(ui, Some(Glyph::Save), "保存", "Ctrl+S") {
                     action = Some(Action::Save);
                     ui.close();
                 }
-                if Self::menu_row(ui, "另存为…", "") {
+                if Self::menu_row_icon(ui, Some(Glyph::SaveAs), "另存为…", "") {
                     action = Some(Action::SaveAs);
                     ui.close();
                 }
                 ui.separator();
-                if Self::menu_row(ui, "关闭标签", "Ctrl+W") {
+                if Self::menu_row_icon(ui, Some(Glyph::Close), "关闭标签", "Ctrl+W") {
                     action = Some(Action::CloseTab);
                     ui.close();
                 }
-                if Self::menu_row(ui, "退出", "") {
+                if Self::menu_row_icon(ui, Some(Glyph::Quit), "退出", "") {
                     action = Some(Action::Quit);
                     ui.close();
                 }
             });
             ui.menu_button("编辑", |ui| {
                 ui.set_width(Self::MENU_W);
-                if Self::menu_row(ui, "撤销", "Ctrl+Z") {
+                if Self::menu_row_icon(ui, Some(Glyph::Undo), "撤销", "Ctrl+Z") {
                     action = Some(Action::Undo);
                     ui.close();
                 }
-                if Self::menu_row(ui, "重做", "Ctrl+Shift+Z") {
+                if Self::menu_row_icon(ui, Some(Glyph::Redo), "重做", "Ctrl+Shift+Z") {
                     action = Some(Action::Redo);
                     ui.close();
                 }
-                if Self::menu_row(ui, "全选", "Ctrl+A") {
+                if Self::menu_row_icon(ui, Some(Glyph::SelectAll), "全选", "Ctrl+A") {
                     action = Some(Action::SelectAll);
                     ui.close();
                 }
                 ui.separator();
-                if Self::menu_row(ui, "查找 / 替换", "Ctrl+F") {
+                if Self::menu_row_icon(ui, Some(Glyph::Find), "查找 / 替换", "Ctrl+F") {
                     action = Some(Action::Find);
                     ui.close();
                 }
-                if Self::menu_row(ui, "跳行", "Ctrl+G / F4") {
+                if Self::menu_row_icon(ui, Some(Glyph::Goto), "跳行", "Ctrl+G / F4") {
                     action = Some(Action::Goto);
                     ui.close();
                 }
@@ -100,11 +102,11 @@ impl App {
             ui.menu_button("视图", |ui| self.view_menu(ui, &mut action));
             ui.menu_button("帮助", |ui| {
                 ui.set_width(Self::MENU_W);
-                if Self::menu_row(ui, "快捷键", "F1") {
+                if Self::menu_row_icon(ui, Some(Glyph::Help), "快捷键", "F1") {
                     action = Some(Action::Shortcuts);
                     ui.close();
                 }
-                if Self::menu_row(ui, "关于 just-open", "") {
+                if Self::menu_row_icon(ui, Some(Glyph::About), "关于 just-open", "") {
                     action = Some(Action::About);
                     ui.close();
                 }
