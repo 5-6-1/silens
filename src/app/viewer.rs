@@ -295,7 +295,7 @@ pub(crate) fn view(
         super::complete_view::paint(ui, popup, doc, settings.mapping(), place, last);
     }
 
-    let place = super::viewer_cues::Caret {
+    let place = super::viewer_caret::Caret {
         clip,
         gutter,
         row_h,
@@ -305,7 +305,8 @@ pub(crate) fn view(
         max_x,
         x_offset,
     };
-    x_offset = super::viewer_cues::caret(ui, &painter, doc, settings, long, (place, follow, &font));
+    x_offset =
+        super::viewer_caret::caret(ui, &painter, doc, settings, long, (place, follow, &font));
 
     super::viewer_cues::composition_underline(
         ui,

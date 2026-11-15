@@ -1,0 +1,118 @@
+//! The caret: where it goes this frame, and scrolling it back into view.
+//!
+//! It used to live in `viewer_cues`, one arithmetic slip away from the rows it sits on; a
+//! separate module makes the shared geometry (`text_util::row_y`) the only way to place it.
+
+use super::doc::Doc;
+use super::viewer_cues::caret_x;
+
+/// Where the caret is drawn from this frame.
+pub(crate) struct Caret {
+    pub(crate) clip: egui::Rect,
+    pub(crate) gutter: f32,
+    pub(crate) row_h: f32,
+    pub(crate) first: usize,
+    pub(crate) top: f32,
+    pub(crate) offset: f32,
+    pub(crate) max_x: f32,
+    pub(crate) x_offset: f32,
+}
+
+impl Caret {
+    /// Screen y of a row, through the one geometry function the text and the band use.
+    ///
+    /// The block used to be placed as `top + (row - first) * row_h - offset`, which subtracts
+    /// the scroll *twice*: the band and the glyphs were right, and the caret floated up by a
+    /// whole page as soon as the reader scrolled — the further they scrolled, the further off.
+    fn row_y(&self, line: usize) -> f32 {
+        super::text_util::row_y(
+            self.clip.top(),
+            self.top - self.clip.top(),
+            self.first,
+            line,
+            self.row_h,
+            self.offset,
+        )
+    }
+}
+
+/// Draw the caret and, when it moved, scroll it into view horizontally.
+///
+/// The reveal runs on the read-only side too: a search jumps the caret to the hit, and without
+/// it the hit sat off screen to the right — the highlight was there, just not in view.
+pub(crate) fn caret(
+    ui: &egui::Ui, painter: &egui::Painter, doc: &Doc,
+    settings: &super::viewer_settings::ViewSettings<'_>, long: Option<(usize, usize, usize, f32)>,
+    (place, follow, font): (Caret, bool, &egui::FontId),
+) -> f32 {
+    let (line, column) = doc.line_col(doc.caret());
+    let x = caret_x(ui, doc, settings, long, place.gutter, place.x_offset, font);
+    let x_offset = if follow {
+        super::viewer_xscroll::reveal(place.clip, x, place.x_offset, place.max_x, 24.0)
+    } else {
+        place.x_offset
+    };
+    if settings.editable {
+        let visual = settings.mapping().visual_of_doc(doc, line, column);
+        let y = place.row_y(visual);
+        painter.rect_filled(
+            egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(1.5, place.row_h)),
+            0.0,
+            settings.palette.text,
+        );
+    }
+    x_offset
+}
+
+#[cfg(test)]
+mod caret_tests {
+    use super::*;
+
+    fn place(first: usize, offset: f32) -> Caret {
+        let clip = egui::Rect::from_min_max(egui::pos2(0.0, 100.0), egui::pos2(500.0, 600.0));
+        Caret {
+            clip,
+            gutter: 30.0,
+            row_h: 19.5,
+            first,
+            top: clip.top() + 6.0,
+            offset,
+            max_x: 0.0,
+            x_offset: 0.0,
+        }
+    }
+
+    #[test]
+    fn the_block_and_the_band_agree_at_every_scroll_position() {
+        // The report: after scrolling, the caret block floated above the row the reader clicked,
+        // further the more they had scrolled, while the text and the band stayed put. The block
+        // was placed as `top + (row - first) * row_h - offset`, which takes the scroll off twice.
+        for (first, offset) in
+            [(0usize, 0.0f32), (27, 534.3), (500, 9_753.0), (200_000, 3_900_000.0)]
+        {
+            let place = place(first, offset);
+            for row in first..first + 20 {
+                let block = place.row_y(row);
+                let band = super::super::text_util::row_y(
+                    place.clip.top(),
+                    6.0,
+                    first,
+                    row,
+                    place.row_h,
+                    offset,
+                );
+                assert!(
+                    (block - band).abs() < 0.01,
+                    "row {row} at first {first}, offset {offset}: block {block}, band {band}"
+                );
+                // And it must sit on the page, not a page above it: the top row may be half
+                // scrolled out, so one row of slack is the right allowance.
+                assert!(
+                    block >= place.clip.top() - place.row_h && block < place.clip.bottom(),
+                    "row {row} drawn at {block}, outside {:?}",
+                    place.clip
+                );
+            }
+        }
+    }
+}

@@ -86,6 +86,7 @@ pub(crate) mod viewer;
 pub(crate) mod viewer_apply;
 pub(crate) mod viewer_body;
 pub(crate) mod viewer_cache;
+pub(crate) mod viewer_caret;
 pub(crate) mod viewer_cues;
 pub(crate) mod viewer_debug;
 pub(crate) mod viewer_hit;
