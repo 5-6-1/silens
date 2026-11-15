@@ -19,6 +19,8 @@ pub(crate) enum Rule {
     Keyword(&'static Keywords),
     /// `<div>` … `</div>`: HTML, XML and everything built on them.
     Tags,
+    /// A heading and the section under it: Markdown.
+    Headings,
 }
 
 impl PartialEq for Rule {
@@ -26,7 +28,8 @@ impl PartialEq for Rule {
         match (self, other) {
             (Rule::Braces, Rule::Braces)
             | (Rule::Indent, Rule::Indent)
-            | (Rule::Tags, Rule::Tags) => true,
+            | (Rule::Tags, Rule::Tags)
+            | (Rule::Headings, Rule::Headings) => true,
             // One table per language, so the identity of the words is the identity of the rule.
             (Rule::Keyword(a), Rule::Keyword(b)) => std::ptr::eq(*a, *b),
             _ => false,
@@ -75,20 +78,68 @@ const ELIXIR: Keywords = Keywords {
     block_words: &["do"],
 };
 
+const SQL: Keywords = Keywords {
+    openers: &["begin", "case", "if", "loop", "while", "for"],
+    closers: &["end"],
+    block_words: &[],
+};
+
+const SHELL: Keywords = Keywords {
+    openers: &["if", "case", "for", "while", "until", "select"],
+    closers: &["fi", "esac", "done"],
+    block_words: &["do"],
+};
+
+const PASCAL: Keywords = Keywords {
+    openers: &["begin", "case", "record", "try", "repeat", "class", "interface", "object"],
+    closers: &["end", "until"],
+    block_words: &[],
+};
+
+const VIM: Keywords = Keywords {
+    openers: &["function", "if", "for", "while", "try"],
+    closers: &["endfunction", "endif", "endfor", "endwhile", "endtry"],
+    block_words: &[],
+};
+
+const CMAKE: Keywords = Keywords {
+    openers: &["function", "macro", "if", "foreach", "while"],
+    closers: &["endfunction", "endmacro", "endif", "endforeach", "endwhile"],
+    block_words: &[],
+};
+
+const JULIA: Keywords = Keywords {
+    openers: &[
+        "function", "if", "for", "while", "let", "struct", "module", "begin", "do", "try", "quote",
+    ],
+    closers: &["end"],
+    block_words: &["do"],
+};
+
 impl Rule {
     /// The rule a suffix is read with.
     pub(crate) fn of(suffix: Option<&str>) -> Self {
         let suffix = suffix.unwrap_or_default().to_ascii_lowercase();
         match suffix.as_str() {
             // Indentation *is* the block structure in these.
-            "py" | "pyw" | "pyi" | "yaml" | "yml" => Rule::Indent,
-            "rb" | "rake" | "gemspec" | "ru" => Rule::Keyword(&RUBY),
+            "py" | "pyw" | "pyi" | "yaml" | "yml" | "hs" | "lhs" | "elm" | "nim" | "nims" => {
+                Rule::Indent
+            }
+            "rb" | "rake" | "gemspec" | "ru" | "cr" => Rule::Keyword(&RUBY),
             "lua" => Rule::Keyword(&LUA),
             "ex" | "exs" => Rule::Keyword(&ELIXIR),
+            "sql" | "plsql" => Rule::Keyword(&SQL),
+            "sh" | "bash" | "zsh" | "fish" | "ksh" | "ps1" => Rule::Keyword(&SHELL),
+            "pas" | "pp" | "dpr" | "lpr" => Rule::Keyword(&PASCAL),
+            "vim" | "vba" | "vb" => Rule::Keyword(&VIM),
+            "cmake" => Rule::Keyword(&CMAKE),
+            "jl" => Rule::Keyword(&JULIA),
             // Markup: the name on an element is the block structure.
             "html" | "htm" | "xhtml" | "xht" | "xml" | "svg" | "vue" | "svelte" | "xaml"
             | "axaml" | "csproj" | "props" | "targets" | "plist" | "resx" | "xsl" | "xslt"
             | "rss" | "atom" => Rule::Tags,
+            // A heading is the block in prose.
+            "md" | "markdown" | "mdx" | "rmd" => Rule::Headings,
             // Everything else: braces, which is also what a file with no suffix gets.
             _ => Rule::Braces,
         }
@@ -157,5 +208,23 @@ mod tests {
         assert_eq!(keyword_delta(words, "puts x if y"), 0, "a modifier does not open anything");
         assert_eq!(keyword_delta(words, "# if only a comment"), 0);
         assert_eq!(keyword_delta(words, "puts \"# not a comment\""), 0);
+    }
+
+    #[test]
+    fn every_keyword_table_closes_what_it_opens() {
+        for (words, opener, closer) in [
+            (&SQL, "begin", "end"),
+            (&SHELL, "if", "fi"),
+            (&PASCAL, "begin", "end"),
+            (&VIM, "function", "endfunction"),
+            (&CMAKE, "function", "endfunction"),
+            (&JULIA, "function", "end"),
+        ] {
+            assert_eq!(keyword_delta(words, opener), 1, "{opener} should open a block");
+            assert_eq!(keyword_delta(words, closer), -1, "{closer} should close one");
+        }
+        assert_eq!(keyword_delta(&SHELL, "while true; do"), 1, "a shell loop opens with while");
+        assert_eq!(keyword_delta(&SHELL, "done"), -1);
+        assert_eq!(keyword_delta(&CMAKE, "endif ()"), -1, "arguments after the word are fine");
     }
 }
