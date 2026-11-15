@@ -33,11 +33,8 @@ impl Look {
     /// The widths to draw with this frame: `(vertical, horizontal)`.
     pub(crate) fn update(&mut self, ui: &Ui, clip: Rect) -> (f32, f32) {
         let pointer = ui.input(|input| input.pointer.interact_pos());
-        let near = |point: egui::Pos2| clip.contains(point);
-        let hot_vertical =
-            pointer.is_some_and(|point| near(point) && point.x >= clip.right() - EDGE);
-        let hot_horizontal =
-            pointer.is_some_and(|point| near(point) && point.y >= clip.bottom() - EDGE);
+        let hot_vertical = pointer.is_some_and(|point| reaches_vertical(clip, point));
+        let hot_horizontal = pointer.is_some_and(|point| reaches_horizontal(clip, point));
         let dt = ui.input(|input| input.stable_dt).min(0.1);
         let vertical = approach(self.vertical.max(IDLE), target(hot_vertical), dt);
         let horizontal = approach(self.horizontal.max(IDLE), target(hot_horizontal), dt);
@@ -45,6 +42,30 @@ impl Look {
         self.horizontal = horizontal;
         (vertical, horizontal)
     }
+}
+
+/// How far past the text area the pointer still counts as "on the bar".
+///
+/// The bar itself is drawn on the last columns of the viewport and grabs from [`GRAB_RANGE`]
+/// points away, so the honest test is that whole strip — not "inside the text area", which the
+/// bar's own edge is outside of. Getting this wrong made the bar grow as the pointer came near
+/// and shrink the moment it landed on it.
+const GRAB_RANGE: f32 = EDGE + ACTIVE;
+
+/// Whether the pointer is over (or close to) the right-hand bar.
+fn reaches_vertical(clip: Rect, point: egui::Pos2) -> bool {
+    point.x >= clip.right() - GRAB_RANGE
+        && point.x <= clip.right() + EDGE
+        && point.y >= clip.top() - EDGE
+        && point.y <= clip.bottom() + EDGE
+}
+
+/// Whether the pointer is over (or close to) the bottom bar.
+fn reaches_horizontal(clip: Rect, point: egui::Pos2) -> bool {
+    point.y >= clip.bottom() - GRAB_RANGE
+        && point.y <= clip.bottom() + EDGE
+        && point.x >= clip.left() - EDGE
+        && point.x <= clip.right() + EDGE
 }
 
 /// The eased widths for the view with this id, kept between frames in egui's temp store.
@@ -103,5 +124,35 @@ mod tests {
     #[test]
     fn one_frame_never_jumps_the_whole_way() {
         assert!(approach(IDLE, ACTIVE, 0.016) < ACTIVE, "growth is eased, not switched");
+    }
+
+    fn area() -> Rect {
+        Rect::from_min_size(egui::pos2(10.0, 20.0), egui::vec2(400.0, 300.0))
+    }
+
+    #[test]
+    fn the_pointer_on_the_bar_keeps_it_wide() {
+        let area = area();
+        // Right on the bar: inside the area, at its very edge, and a hair outside it.
+        assert!(reaches_vertical(area, egui::pos2(area.right(), 100.0)));
+        assert!(reaches_vertical(area, egui::pos2(area.right() - 2.0, 100.0)));
+        assert!(reaches_vertical(area, egui::pos2(area.right() + 1.0, 100.0)));
+        // And nearby, before it is touched.
+        assert!(reaches_vertical(area, egui::pos2(area.right() - 20.0, 100.0)));
+    }
+
+    #[test]
+    fn the_pointer_in_the_middle_of_the_page_does_not_widen_the_bar() {
+        let area = area();
+        assert!(!reaches_vertical(area, egui::pos2(area.center().x, 100.0)));
+        assert!(!reaches_horizontal(area, egui::pos2(100.0, area.center().y)));
+    }
+
+    #[test]
+    fn the_bottom_bar_is_reached_without_leaving_the_window() {
+        let area = area();
+        assert!(reaches_horizontal(area, egui::pos2(100.0, area.bottom())));
+        assert!(reaches_horizontal(area, egui::pos2(100.0, area.bottom() + 2.0)));
+        assert!(!reaches_horizontal(area, egui::pos2(100.0, area.top() + 5.0)));
     }
 }
