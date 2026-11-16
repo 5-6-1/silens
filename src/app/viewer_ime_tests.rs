@@ -120,6 +120,42 @@ fn plain_typing_still_works() {
     assert_eq!(doc.text().into_owned(), "ab");
 }
 
+/// The pairing rules have their own tests; this one proves the typing path asks them, and that
+/// the caret lands between the two halves rather than after both.
+#[test]
+fn an_opening_bracket_brings_its_partner_through_the_real_input_path() {
+    let mut doc = Doc::new(String::new());
+    let mut rows = RowCache::default();
+    frame(&mut doc, &mut rows, vec![Event::Text("(".to_owned())], true);
+    assert_eq!(doc.text().into_owned(), "()");
+    assert_eq!(doc.caret(), 1, "the caret sits between the halves");
+
+    // The closer that is already there is stepped over, not doubled.
+    frame(&mut doc, &mut rows, vec![Event::Text(")".to_owned())], true);
+    assert_eq!(doc.text().into_owned(), "()");
+    assert_eq!(doc.caret(), 2, "typing the closer walks past it");
+
+    // Backspace inside an empty pair takes both halves.
+    let mut doc = Doc::new(String::new());
+    let mut rows = RowCache::default();
+    frame(&mut doc, &mut rows, vec![Event::Text("[".to_owned())], true);
+    assert_eq!(doc.text().into_owned(), "[]");
+    assert!(crate::app::auto_pair::deletes_pair(&doc), "the caret sits inside an empty pair");
+    frame(
+        &mut doc,
+        &mut rows,
+        vec![Event::Key {
+            key: Key::Backspace,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        }],
+        true,
+    );
+    assert_eq!(doc.text().into_owned(), "", "one Backspace removes the pair");
+}
+
 #[test]
 fn escape_cancels_a_composition_and_leaves_nothing() {
     let mut doc = Doc::new(String::new());

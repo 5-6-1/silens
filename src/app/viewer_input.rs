@@ -223,7 +223,7 @@ pub(crate) fn keyboard(
         if editable {
             // A closing bracket typed at the margin gives one level back before it lands.
             super::auto_indent::before_typing(doc, &text, indent);
-            doc.insert(&text);
+            super::auto_pair::type_text(doc, &text);
             changed = true;
         }
     }
@@ -245,7 +245,7 @@ pub(crate) fn keyboard(
         }
         match key {
             egui::Key::Backspace if editable => {
-                doc.backspace();
+                super::auto_pair::backspace(doc);
                 changed = true;
             }
             egui::Key::Delete if editable => {

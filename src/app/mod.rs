@@ -3,6 +3,7 @@
 
 pub(crate) mod actions;
 pub(crate) mod auto_indent;
+pub(crate) mod auto_pair;
 pub(crate) mod backup;
 pub(crate) mod bench;
 pub(crate) mod big_load;
