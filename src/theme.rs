@@ -60,6 +60,23 @@ impl Palette {
         self.selection
     }
 
+    /// The paper a code fence sits on.
+    ///
+    /// `extreme_bg_color` inherited from egui is a darker *card*, which on a dark palette lands
+    /// five points away from the page — a fence drawn in it reads as no fence at all. A surface
+    /// is derived from the paper instead: on a dark paper it lifts, on a light one it settles,
+    /// so both read as "a panel on the page" and a theme pack cannot forget to bring one.
+    pub fn code_surface(&self) -> Color32 {
+        let luma = 0.299 * self.card.r() as f32
+            + 0.587 * self.card.g() as f32
+            + 0.114 * self.card.b() as f32;
+        if luma < 128.0 {
+            blend(self.card, Color32::from_rgb(255, 255, 255), 0.07)
+        } else {
+            blend(self.card, self.text, 0.04)
+        }
+    }
+
     /// The Windows Notepad look: one continuous chrome band, one accent blue.
     pub const fn light() -> Self {
         Self {

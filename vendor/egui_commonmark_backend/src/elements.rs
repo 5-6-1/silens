@@ -87,10 +87,15 @@ pub fn number_point(ui: &mut Ui, number: &str) {
     let gap = ui.spacing().item_spacing.x;
     let text = format!("{number}.");
     let marker_width = marker_advance(ui, &text);
-    ui.add_space((em - marker_width - gap).max(0.0));
+    // PATCH(just-open): the number used to sit flush against the item text, because the flow's
+    // horizontal gap is zero inside a list. The gap is taken out of the leading space, so the
+    // *text* column still lands where a bullet's does — a list marker column stays one em wide.
+    let space_after = gap.max(3.0);
+    ui.add_space((em - marker_width - gap - space_after).max(0.0));
     // The marker is part of the line: it shares the row's baseline *and* the selection, so
     // copying a list item brings "1." with it.
     ui.label(RichText::new(text).strong().color(ui.visuals().strong_text_color()));
+    ui.add_space(space_after);
 }
 
 #[inline]
@@ -235,6 +240,13 @@ pub fn code_block<'t>(
     layouter: &'t mut dyn FnMut(&Ui, &dyn TextBuffer, f32) -> std::sync::Arc<egui::Galley>,
     scroll_to_active_match: Option<Range<usize>>,
 ) -> (egui::Pos2, std::sync::Arc<egui::Galley>) {
+    // PATCH(just-open): the fence's surface is published by the renderer that owns the palette.
+    // The ambient style turned out not to survive the trip into this ui (a theme pack's
+    // `extreme_bg_color` arrived instead), and a fence that reads as the page is no fence.
+    let surface = ui
+        .ctx()
+        .data(|data| data.get_temp::<egui::Color32>(egui::Id::unique("just-open/code-surface")))
+        .unwrap_or_else(|| ui.visuals().extreme_bg_color);
     let mut text = text.strip_suffix('\n').unwrap_or(text);
 
     // To manually add background color to the code block, we imitate what
@@ -279,6 +291,8 @@ pub fn code_block<'t>(
         // PATCH(just-open): a fence breathes; the editor's default margin put the code almost
         // against the frame's edge.
         .margin(egui::Margin::symmetric(10, 8))
+        // The editor paints its own fill over the frame; it has to be the same surface.
+        .background_color(surface)
         .layouter(layouter)
         .desired_width(max_width)
         // prevent trailing lines
@@ -293,6 +307,10 @@ pub fn code_block<'t>(
 
     // Background color + frame (This is lost when TextEdit it not editable)
     let frame_rect = output.response.rect;
+    if std::env::var_os("JUST_OPEN_MD_PROBE").is_some() {
+        let c = ui.visuals().extreme_bg_color;
+        eprintln!("[fence] bg={},{},{}", c.r(), c.g(), c.b());
+    }
     ui.painter().set(
         where_to_put_background,
         epaint::RectShape::new(
@@ -303,7 +321,7 @@ pub fn code_block<'t>(
             // PATCH(just-open): a fixed radius, as Zed and Quick Look use, instead of the
             // widget's (very round) default.
             egui::CornerRadius::same(6),
-            ui.visuals().extreme_bg_color,
+            surface,
             ui.visuals().widgets.noninteractive.bg_stroke,
             egui::StrokeKind::Outside,
         ),
@@ -397,11 +415,14 @@ impl egui::Widget for ImmutableCheckbox<'_> {
         if ui.is_rect_visible(rect) {
             let visuals = ui.style().visuals.noninteractive();
             let (small_icon_rect, big_icon_rect) = ui.spacing().icon_rectangles(rect);
+            // PATCH(just-open): a theme pack can leave `noninteractive.bg_stroke` equal to the
+            // page, which made an unchecked task box invisible — the box *is* the task marker.
+            let outline = egui::Stroke::new(1.2, ui.visuals().weak_text_color());
             ui.painter().add(epaint::RectShape::new(
                 big_icon_rect.expand(visuals.expansion),
                 visuals.corner_radius,
-                visuals.bg_fill,
-                visuals.bg_stroke,
+                egui::Color32::TRANSPARENT,
+                outline,
                 egui::StrokeKind::Inside,
             ));
 

@@ -88,6 +88,9 @@ pub struct CommonMarkViewerInternal {
     /// Only populated if the html_fn option has been set
     html_block: String,
     is_list_item: bool,
+    /// PATCH(just-open): set when the next item opens with a task marker, so the item can
+    /// draw the box instead of a bullet.
+    next_item_is_task: bool,
     def_list: DefinitionList,
     is_table: bool,
     is_blockquote: bool,
@@ -128,6 +131,7 @@ impl CommonMarkViewerInternal {
             line: Newline::default(),
             pending_block_gap: None,
             is_list_item: false,
+            next_item_is_task: false,
             def_list: Default::default(),
             code_block: None,
             html_block: String::new(),
@@ -843,6 +847,13 @@ impl CommonMarkViewerInternal {
         options: &CommonMarkOptions,
         max_width: f32,
     ) {
+        // PATCH(just-open): a task item opens with its marker; one event of lookahead is all
+        // it takes to let the box stand in for the bullet.
+        self.next_item_is_task = matches!(&event, pulldown_cmark::Event::Start(pulldown_cmark::Tag::Item))
+            && matches!(
+                events.peek(),
+                Some((_, (pulldown_cmark::Event::TaskListMarker(_), _)))
+            );
         self.event(ui, event, src_span, cache, options, max_width);
 
         self.def_list_def_wrapping(events, max_width, cache, options, ui);
@@ -1334,6 +1345,9 @@ impl CommonMarkViewerInternal {
                 } else {
                     ui.add(ImmutableCheckbox::without_text(&mut checkbox));
                 }
+                // PATCH(just-open): the box is the marker here, so it needs the same gap after
+                // it that a bullet or a number gets.
+                ui.add_space(ui.spacing().item_spacing.x.max(3.0));
             }
             pulldown_cmark::Event::InlineMath(tex) => {
                 if let Some(math_fn) = options.math_fn {
@@ -1581,7 +1595,8 @@ impl CommonMarkViewerInternal {
 
             pulldown_cmark::Tag::Item => {
                 self.is_list_item = true;
-                self.list.start_item(ui, options);
+                let is_task = std::mem::take(&mut self.next_item_is_task);
+                self.list.start_item(ui, options, is_task);
             }
 
             pulldown_cmark::Tag::FootnoteDefinition(note) => {

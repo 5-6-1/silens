@@ -462,10 +462,17 @@ impl List {
         self.items.len() == 1
     }
 
-    pub fn start_item(&mut self, ui: &mut egui::Ui, options: &CommonMarkOptions) {
+    pub fn start_item(
+        &mut self,
+        ui: &mut egui::Ui,
+        options: &CommonMarkOptions,
+        is_task: bool,
+    ) {
         // To ensure that newlines are only inserted within the list and not before it
         if self.has_list_begun {
-            newline(ui);
+            // PATCH(just-open): items breathe. The plain break is one point tall, which left
+            // list items touching each other.
+            ui.add(egui::Label::new(egui::RichText::new("\n").size(5.0)));
         } else {
             self.has_list_begun = true;
         }
@@ -474,7 +481,11 @@ impl List {
         if let Some(item) = self.items.last_mut() {
             ui.label(" ".repeat((len - 1) * options.indentation_spaces));
 
-            if let Some(number) = &mut item.current_number {
+            // PATCH(just-open): a task item is marked by its box; a bullet in front of the box
+            // read as two markers (`• ☐ 未完成的任务`).
+            if is_task {
+                ui.label(" ");
+            } else if let Some(number) = &mut item.current_number {
                 number_point(ui, &number.to_string());
                 *number += 1;
             } else if len > 1 {

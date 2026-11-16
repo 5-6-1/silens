@@ -63,6 +63,13 @@ impl Render for MarkdownRender {
                 .insert(egui::TextStyle::Monospace, egui::FontId::new(size * 0.92, family));
             // Links need to look like something you can touch, in both appearances.
             style.visuals.hyperlink_color = palette.accent;
+            // The fence is the one block that has to look like a surface of its own; egui's
+            // `extreme_bg_color` is a darker card, which on a dark palette is the page again.
+            style.visuals.extreme_bg_color = palette.code_surface();
+            // A fence is drawn by a `TextEdit`, and that one reads `text_edit_bg_color` — which
+            // defaults to `extreme_bg_color` but only if nobody has set it. Say it outright so the
+            // surface survives a theme pack that sets the other one.
+            style.visuals.text_edit_bg_color = Some(palette.code_surface());
             // 1.5 line height, as measured off Zed and Quick Look (48 px pitch on a 32 px
             // glyph). Block spacing is what makes the page read as a page: a paragraph
             // breathes 0.75 em from the next, and a heading is separated from the block
@@ -73,6 +80,12 @@ impl Render for MarkdownRender {
             // Grid rows (tables) take their minimum height from interact_size.
             style.spacing.interact_size.y = size * 0.82;
         }
+
+        // The fence's painter reads the surface from the context rather than from the style:
+        // the ambient style a block is drawn with is not the one the scope above edited.
+        ui.ctx().data_mut(|data| {
+            data.insert_temp(egui::Id::unique("just-open/code-surface"), palette.code_surface());
+        });
 
         let (markdown, directory) = {
             let Data::Text(text) = view.doc.data() else {
@@ -204,6 +217,10 @@ impl Render for MarkdownRender {
                     egui::vec2(column, ui.available_height().max(1600.0)),
                 );
                 ui.scope_builder(egui::UiBuilder::new().max_rect(column_rect), |ui| {
+                    // The fence reads the style of the ui it is drawn into, and the viewer
+                    // builds its own children; setting the surface here is what reaches them.
+                    ui.style_mut().visuals.extreme_bg_color = palette.code_surface();
+                    ui.style_mut().visuals.text_edit_bg_color = Some(palette.code_surface());
                     viewer.show_with_id(page, ui, &mut self.cache, &markdown);
                 });
             });
