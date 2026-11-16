@@ -24,7 +24,14 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
     let mut done = Done::default();
     match step {
         Step::Move { motion, count, extend } => {
-            let head = doc.caret();
+            // The cursor is the selection, not the point after it: `l` moves the block one
+            // character right, so a collapsing motion starts where the block starts. An extending
+            // one grows from the end that is moving.
+            let extending = extend || motion.selects();
+            let head = match doc.selection() {
+                Some((from, to)) if !extending => from.min(to),
+                _ => doc.caret(),
+            };
             let target = target(doc, head, motion, count, extend);
             if extend || motion.selects() {
                 // A bare caret (no selection yet) anchors at itself: the first motion extends from
@@ -65,9 +72,12 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
             helix.set_anchor(0);
         }
         Step::Collapse => {
-            let caret = doc.caret();
-            collapse(doc, caret);
-            helix.set_anchor(caret);
+            // `;` drops the selection back to one character *at* the moving end: in hx the cursor
+            // then sits on the first character the selection had not taken yet.
+            let at = doc.caret();
+            let to = doc.next_char(at).max(at + 1).min(doc.len());
+            select(doc, at, to);
+            helix.set_anchor(at);
         }
         Step::LineUp => {
             // `X` grows the selection one line up; on the first line there is nothing above.

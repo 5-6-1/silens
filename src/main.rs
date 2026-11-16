@@ -283,31 +283,43 @@ fn main() -> eframe::Result {
     renderer::open(app)
 }
 #[cfg(test)]
+#[cfg(test)]
 #[path = "key_tests.rs"]
 mod key_tests;
 
 #[cfg(test)]
+#[cfg(test)]
 #[path = "gui_binary_tests.rs"]
 mod gui_binary_tests;
+#[cfg(test)]
 #[cfg(test)]
 #[path = "gui_complete_tests.rs"]
 mod gui_complete_tests;
 
 #[cfg(test)]
+#[cfg(test)]
 #[path = "gui_menu_tests.rs"]
 mod gui_menu_tests;
+
+#[cfg(test)]
+#[cfg(test)]
+#[path = "gui_helix_tests.rs"]
+mod gui_helix_tests;
 
 #[cfg(test)]
 #[path = "gui_helix_menu_tests.rs"]
 mod gui_helix_menu_tests;
 
 #[cfg(test)]
+#[cfg(test)]
 #[path = "gui_tests.rs"]
 mod gui_tests;
+#[cfg(test)]
 #[cfg(test)]
 #[path = "gui_undo_tests.rs"]
 mod gui_undo_tests;
 
+#[cfg(test)]
 #[cfg(test)]
 #[path = "limits_tests.rs"]
 mod limits_tests;
