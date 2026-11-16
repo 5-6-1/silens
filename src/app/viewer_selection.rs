@@ -30,7 +30,7 @@ pub(crate) fn span(selected: (usize, usize), window: (usize, usize)) -> Option<(
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn draw(
     ui: &egui::Ui, painter: &Painter, doc: &Doc, canvas: &Canvas, map: super::mapping::Mapping<'_>,
-    font: &FontId, first: usize, last: usize, colour: Color32,
+    font: &FontId, first: super::coords::Visual, last: super::coords::Visual, colour: Color32,
 ) {
     let Some((from, to)) = doc.selection() else {
         return;
@@ -38,9 +38,11 @@ pub(crate) fn draw(
     let (start_row, start_column) = doc.line_col(from);
     let (end_row, end_column) = doc.line_col(to);
     let last_visible = canvas.clip.right() - 4.0;
+    let (first, last) = (first.get(), last.get());
 
     for visual in first..last {
-        let (row, chunk) = map.resolve(visual);
+        let (row_index, chunk) = map.resolve(super::coords::Visual::of(visual));
+        let row = row_index.get();
         if row < start_row || row > end_row {
             continue;
         }
@@ -79,7 +81,7 @@ pub(crate) fn draw(
         if x2 <= x1 {
             continue;
         }
-        let y = canvas.row_y(visual);
+        let y = canvas.row_y(super::coords::Visual::of(visual));
         painter.rect_filled(
             Rect::from_min_max(pos2(x1, y), pos2(x2, y + canvas.row_h)),
             0.0,

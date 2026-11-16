@@ -204,7 +204,7 @@ fn a_script_with_no_name_asks_its_first_line() {
 fn top_row(app: &crate::App) -> usize {
     let view = &app.state[0].view;
     let map = view.wrap_cache.as_ref().expect("an index");
-    let first = (view.edit_offset / ROW).round() as usize;
+    let first = crate::app::geometry::row_of_offset(view.edit_offset, ROW).get();
     map.resolve(first.min(map.total().saturating_sub(1))).0
 }
 

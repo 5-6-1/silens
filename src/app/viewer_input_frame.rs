@@ -17,8 +17,8 @@ pub(crate) struct Geometry {
     pub(crate) row_h: f32,
     pub(crate) offset: f32,
     pub(crate) x_offset: f32,
-    pub(crate) first: usize,
-    pub(crate) last: usize,
+    pub(crate) first: super::coords::Visual,
+    pub(crate) last: super::coords::Visual,
     pub(crate) lines: usize,
 }
 

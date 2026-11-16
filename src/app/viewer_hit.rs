@@ -28,7 +28,7 @@ pub(crate) struct Canvas {
     /// First visible row, and the padding above it: with these, a row's y is computed
     /// relative to the viewport instead of from the document's top (f32 loses 8 px a row
     /// at 80 million points).
-    pub(crate) first: usize,
+    pub(crate) first: super::coords::Visual,
     pub(crate) top_pad: f32,
     pub(crate) lines: usize,
     /// The row drawn from part-way in, and where: `(row, start char, start byte, x)`.
@@ -39,8 +39,8 @@ impl Canvas {
     /// The geometry of one frame: everything the painter, the pointer and the caret share.
     pub(crate) fn new(
         clip: egui::Rect, gutter: f32, row_h: f32,
-        settings: &super::viewer_settings::ViewSettings<'_>, first: usize, top_pad: f32,
-        lines: usize,
+        settings: &super::viewer_settings::ViewSettings<'_>, first: super::coords::Visual,
+        top_pad: f32, lines: usize,
     ) -> Self {
         Self {
             clip,
@@ -69,7 +69,7 @@ impl Canvas {
     }
 
     /// Screen y of a row, through the single geometry function the rows themselves use.
-    pub(crate) fn row_y(&self, line: usize) -> f32 {
+    pub(crate) fn row_y(&self, line: super::coords::Visual) -> f32 {
         self.place().y(line)
     }
 
@@ -82,11 +82,11 @@ impl Canvas {
     ) -> usize {
         // Through the one geometry function, so a click cannot land a row off the drawing.
         let visual = self.place().row(y);
-        let visual = visual.min(self.lines.saturating_sub(1));
+        let visual = super::coords::Visual::of(visual.get().min(self.lines.saturating_sub(1)));
         // A visual line is a row when wrap is off, and a chunk of a row when it is on.
         let (row, base, bytes, end) = match map.wrap() {
             Some(map) => {
-                let (row, chunk) = map.resolve(visual);
+                let (row, chunk) = map.resolve(visual.get());
                 let text = doc.line_text(row);
                 let starts = super::wrap::chunk_starts(&text, map.usable(), map.metrics());
                 let base = starts.get(chunk).copied().unwrap_or(0);
@@ -97,7 +97,7 @@ impl Canvas {
                 // A row too long to draw from its first character is drawn from a step boundary;
                 // the click is measured from the same place, or it would land at the start of the
                 // row while the reader looks at its millionth column.
-                let row = map.row(visual);
+                let row = map.row(visual).get();
                 let (base, bytes) = match self.long {
                     Some((long_row, start, at, _)) if long_row == row => (start, at),
                     _ => (0, 0),
@@ -174,7 +174,7 @@ mod tests {
             offset: 0.0,
             x_offset: 0.0,
             screen_top: 100.0,
-            first: 0,
+            first: super::super::coords::Visual::ZERO,
             top_pad: 0.0,
             lines: 1000,
             long: None,
@@ -207,15 +207,12 @@ mod tests {
         let first = 4_145_700usize;
         let mut canvas = canvas();
         canvas.row_h = row_h;
-        canvas.first = first;
+        canvas.first = super::super::coords::Visual::of(first);
         canvas.offset = first as f32 * row_h;
         for line in [first, first + 1, first + 17, first + 32] {
-            let y = canvas.row_y(line) + 2.0;
-            let drawn = canvas.row_h;
-            let mapped = (y - canvas.screen_top - canvas.top_pad) as f64
-                + (canvas.offset as f64 - first as f64 * drawn as f64);
-            let row = canvas.first + (mapped / drawn as f64).floor().max(0.0) as usize;
-            assert_eq!(row, line, "row {line} mapped back to {row}");
+            let visual = super::super::coords::Visual::of(line);
+            let y = canvas.place().y(visual) + 2.0;
+            assert_eq!(canvas.place().row(y).get(), line, "row {line} mapped back");
         }
     }
     #[test]

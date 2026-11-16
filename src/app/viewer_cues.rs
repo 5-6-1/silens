@@ -5,6 +5,7 @@
 
 use egui::{Color32, Painter, Rect, Stroke, pos2, vec2};
 
+use super::coords::Visual;
 use super::doc::Doc;
 use super::text_util::bracket_pair;
 use super::viewer::ViewSettings;
@@ -38,7 +39,7 @@ fn canvas_advance(font: &egui::FontId) -> f32 {
 }
 
 /// A soft band behind the caret's row.
-pub(crate) fn line_band(painter: &Painter, canvas: &Canvas, line: usize) {
+pub(crate) fn line_band(painter: &Painter, canvas: &Canvas, line: super::coords::Visual) {
     let y = canvas.row_y(line);
     painter.rect_filled(
         Rect::from_min_max(
@@ -50,10 +51,30 @@ pub(crate) fn line_band(painter: &Painter, canvas: &Canvas, line: usize) {
     );
 }
 
+/// The band behind the caret's row, when the caret's row is one of the lines on the page.
+pub(crate) fn caret_band(
+    painter: &Painter, canvas: &Canvas, settings: &ViewSettings<'_>, doc: &Doc,
+    page: (super::coords::Visual, super::coords::Visual),
+) {
+    if !settings.editable {
+        return;
+    }
+    let (row, column) = doc.line_col(doc.caret());
+    let visual = settings.mapping().visual_of_doc(
+        doc,
+        super::coords::Row::of(row),
+        super::coords::Column::of(column),
+    );
+    if visual >= page.0 && visual < page.1 {
+        line_band(painter, canvas, visual);
+    }
+}
+
 /// One hairline per indent level, drawn in the blank columns so no glyph is covered.
 pub(crate) fn indent_guides(
-    painter: &Painter, doc: &Doc, canvas: &Canvas, first: usize, last: usize,
+    painter: &Painter, doc: &Doc, canvas: &Canvas, first: Visual, last: Visual,
 ) {
+    let (first, last) = (first.get(), last.get());
     let guide = theme::guide();
     let advance = canvas.font_size * 0.6;
     // A row can be a megabyte long, and this runs for every visible row every frame; the
@@ -65,7 +86,7 @@ pub(crate) fn indent_guides(
         if depth == 0 {
             continue;
         }
-        let top = canvas.row_y(line);
+        let top = canvas.row_y(super::coords::Visual::of(line));
         for level in 1..=depth {
             let x = canvas.gutter + level as f32 * 4.0 * advance;
             painter.vline(x, top..=top + canvas.row_h, Stroke::new(1.0, guide));
@@ -79,8 +100,9 @@ pub(crate) fn indent_guides(
 /// line (that is exactly how a reader described it), while a soft fill reads as "these two
 /// belong together", which is what other editors do.
 pub(crate) fn bracket_box(
-    painter: &Painter, doc: &Doc, canvas: &Canvas, first: usize, last: usize,
+    painter: &Painter, doc: &Doc, canvas: &Canvas, first: Visual, last: Visual,
 ) {
+    let (first, last) = (first.get(), last.get());
     let (caret_line, caret_column) = doc.line_col(doc.caret());
     // Only the caret's neighbourhood matters, and a minified row can be hundreds of megabytes;
     // reading the whole row here hung the window on such a file. A row drawn from a boundary is
@@ -109,7 +131,7 @@ pub(crate) fn bracket_box(
             continue;
         }
         let x = canvas.gutter + column as f32 * advance;
-        let y = canvas.row_y(caret_line);
+        let y = canvas.row_y(super::coords::Visual::of(caret_line));
         let accent = theme::accent();
         let tint = Color32::from_rgba_unmultiplied(accent.r(), accent.g(), accent.b(), 44);
         painter.rect_filled(
@@ -123,8 +145,9 @@ pub(crate) fn bracket_box(
 /// A band behind every visible search hit; the current one is drawn warmer.
 pub(crate) fn draw_matches(
     ui: &egui::Ui, painter: &egui::Painter, doc: &Doc, canvas: &super::viewer_input::Canvas,
-    settings: &ViewSettings<'_>, first: usize, last: usize,
+    settings: &ViewSettings<'_>, first: Visual, last: Visual,
 ) {
+    let (first, last) = (first.get(), last.get());
     if settings.matches.is_empty() {
         return;
     }
@@ -189,7 +212,7 @@ pub(crate) fn draw_matches(
             line_text.chars().skip(chunk_start).take(column_in - chunk_start).collect();
         let x = canvas.gutter + base_px - canvas.x_offset
             + super::viewer_metrics::width(ui, &prefix, &font_id);
-        let y = canvas.row_y(visual);
+        let y = canvas.row_y(super::coords::Visual::of(visual));
         // The same family as the selection: a hit is a softened selection, the current hit is
         // the selection itself. Painting them in two unrelated colours is what made the search
         // band look pasted on.
@@ -211,13 +234,14 @@ pub(crate) fn draw_matches(
 /// composed, drawn where the composition starts and as wide as its text.
 pub(crate) fn composition_underline(
     ui: &egui::Ui, painter: &Painter, doc: &Doc, canvas: &Canvas, font: &egui::FontId,
-    span: (usize, usize), accent: egui::Color32,
+    span: (super::coords::Visual, super::coords::Visual), accent: egui::Color32,
 ) {
-    let (first, last) = span;
+    let (first, last) = (span.0.get(), span.1.get());
     let Some((from, to)) = doc.composition() else {
         return;
     };
     let (line, column) = doc.line_col(from);
+    let line_visual = super::coords::Visual::of(line);
     if line < first || line >= last {
         return;
     }
@@ -226,7 +250,7 @@ pub(crate) fn composition_underline(
     let composed: String = doc.slice(from, to);
     let x = canvas.gutter - canvas.x_offset + super::viewer_metrics::width(ui, &before, font);
     let width = super::viewer_metrics::width(ui, &composed, font);
-    let y = canvas.row_y(line) + canvas.row_h - 1.5;
+    let y = canvas.row_y(line_visual) + canvas.row_h - 1.5;
     painter.line_segment([pos2(x, y), pos2(x + width, y)], Stroke::new(1.0, accent));
 }
 

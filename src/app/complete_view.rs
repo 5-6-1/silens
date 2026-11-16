@@ -23,15 +23,17 @@ pub(crate) struct Place {
     pub(crate) row_h: f32,
     pub(crate) offset: f32,
     pub(crate) top: f32,
-    pub(crate) first: usize,
+    pub(crate) first: super::coords::Visual,
 }
 
 /// Draw the list under the caret's row, if that row is on screen.
 pub(crate) fn paint(
-    ui: &egui::Ui, popup: &Popup, doc: &Doc, map: Mapping<'_>, place: Place, last: usize,
+    ui: &egui::Ui, popup: &Popup, doc: &Doc, map: Mapping<'_>, place: Place,
+    last: super::coords::Visual,
 ) {
     let (line, column) = doc.line_col(doc.caret());
-    let visual = map.visual_of_doc(doc, line, column);
+    let visual =
+        map.visual_of_doc(doc, super::coords::Row::of(line), super::coords::Column::of(column));
     if visual < place.first || visual >= last {
         return;
     }

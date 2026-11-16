@@ -47,3 +47,50 @@ fn every_source_file_stays_inside_the_line_budget() {
         over.join("\n")
     );
 }
+
+/// Turning a pixel offset into a row is the one sum that used to be spelled in several places.
+///
+/// `geometry.rs` owns it now. A second spelling — `edit_offset / row_height`, or scaling a row by
+/// `row_h` with `f64` — is exactly how a click landed whole rows away from the glyph it pointed
+/// at, and how "restore where I was reading" came back one screen off. Sizes such as
+/// `row_h * 0.5` are fine: they do not name a row.
+#[test]
+fn only_the_geometry_module_turns_pixels_into_rows() {
+    let mut files = Vec::new();
+    sources(Path::new("src"), &mut files);
+    assert!(files.len() > 100, "the walk found only {} files", files.len());
+
+    // Reading an offset backwards, and scaling a *row index* by a row height. Keep this about
+    // placing rows: `lines as f64 * row_h` is the height of the whole document, which is a size.
+    let forbidden = ["edit_offset / ", "/ frame.row_h", "/ state.view.row_height"];
+
+    let mut found = Vec::new();
+    for file in &files {
+        // The geometry owns the sum, and this file holds the list of spellings to look for.
+        if file.ends_with(Path::new("geometry.rs")) || file.ends_with(Path::new("limits_tests.rs"))
+        {
+            continue;
+        }
+        let text = std::fs::read_to_string(file).expect("a source file is readable text");
+        for (number, line) in text.lines().enumerate() {
+            // Comments may quote the old spelling to explain it.
+            if line.trim_start().starts_with("//") {
+                continue;
+            }
+            for needle in forbidden {
+                if line.contains(needle) {
+                    found.push(format!("{}:{}: {line}", file.display(), number + 1));
+                }
+            }
+            if line.contains("as f64 * row_h") && !line.contains("content_height") {
+                found.push(format!("{}:{}: {line}", file.display(), number + 1));
+            }
+        }
+    }
+    assert!(
+        found.is_empty(),
+        "pixels are turned into rows outside geometry.rs, which is how a click landed on the \
+         wrong row:\n{}",
+        found.join("\n")
+    );
+}

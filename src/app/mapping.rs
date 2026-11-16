@@ -11,6 +11,7 @@
 //! positions. Doing that arithmetic in one place is what keeps the painter and the click
 //! agreeing when both are on — the same lesson as above, one layer deeper.
 
+use super::coords::{Column, Row, Visual};
 use super::folds::Folds;
 use super::wrap_map::WrapMap;
 
@@ -39,7 +40,8 @@ impl<'a> Mapping<'a> {
     }
 
     /// How many visual lines a document of `rows` rows occupies.
-    pub(crate) fn total(&self, rows: usize) -> usize {
+    pub(crate) fn total(&self, rows: Row) -> usize {
+        let rows = rows.get();
         match self.wrap {
             // A half-walked index still has to describe the whole file: the scroll range and
             // the scroll bar grow from the top otherwise, and a jump past the walked part gets
@@ -50,7 +52,8 @@ impl<'a> Mapping<'a> {
     }
 
     /// The row a visual line shows, and which wrapped chunk of that row.
-    pub(crate) fn resolve(&self, visual: usize) -> (usize, usize) {
+    pub(crate) fn resolve(&self, visual: Visual) -> (Row, usize) {
+        let visual = visual.get();
         match self.wrap {
             Some(map) => {
                 // The first row whose visible chunks run past `visual`. Bisection over rows keeps
@@ -69,14 +72,14 @@ impl<'a> Mapping<'a> {
                 }
                 let row = low.saturating_sub(1).min(map.rows().saturating_sub(1));
                 let first = self.visible_chunks_before(map, row);
-                (row, visual.saturating_sub(first))
+                (Row::of(row), visual.saturating_sub(first))
             }
-            None => (self.folds.map_or(visual, |folds| folds.row_at(visual)), 0),
+            None => (Row::of(self.folds.map_or(visual, |folds| folds.row_at(visual))), 0),
         }
     }
 
     /// The row a visual line shows.
-    pub(crate) fn row(&self, visual: usize) -> usize {
+    pub(crate) fn row(&self, visual: Visual) -> Row {
         self.resolve(visual).0
     }
 
@@ -84,14 +87,15 @@ impl<'a> Mapping<'a> {
     ///
     /// A file can be one 500 MB line, so this reads the row up to the caret (plus a margin) and
     /// never copies the whole thing; a folded view has no use for the text at all.
-    pub(crate) fn visual_of_doc(&self, doc: &super::doc::Doc, row: usize, column: usize) -> usize {
+    pub(crate) fn visual_of_doc(&self, doc: &super::doc::Doc, row: Row, column: Column) -> Visual {
+        let (row, column) = (row.get(), column.get());
         match self.wrap {
             Some(map) => {
                 let text = doc.line_prefix(row, column.saturating_add(64));
                 let chunk = map.visual_of(row, column, &text).saturating_sub(map.first_visual(row));
-                self.visible_chunks_before(map, row) + chunk
+                Visual::of(self.visible_chunks_before(map, row) + chunk)
             }
-            None => self.folds.map_or(row, |folds| folds.visible(row)),
+            None => Visual::of(self.folds.map_or(row, |folds| folds.visible(row))),
         }
     }
 

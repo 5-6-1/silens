@@ -230,8 +230,8 @@ impl std::fmt::Debug for RowWidth {
 /// The table belongs to the tab, so the walk continues across frames; the frame only asks where
 /// to start drawing. `None` means every visible row is short enough to draw from its start.
 pub(crate) fn window_for(
-    slot: &mut Option<RowWidth>, doc: &Doc, first: usize, last: usize, metrics: Metrics,
-    x_offset: f32, caret: Option<usize>,
+    slot: &mut Option<RowWidth>, doc: &Doc, first: super::coords::Row, last: super::coords::Row,
+    metrics: Metrics, x_offset: f32, caret: Option<usize>,
 ) -> Option<(usize, usize, usize, f32)> {
     let (row, bytes) = super::viewer_xscroll::longest_row(doc, first, last)?;
     if !slot.as_ref().is_some_and(|table| table.matches(row, bytes, metrics)) {
@@ -248,17 +248,31 @@ pub(crate) fn window_for(
 /// drawn from its start, so it needs no boundary. Where it is drawn from is decided here, so
 /// scrolling, clicking and the caret all agree on the column.
 pub(crate) fn long_row(
-    settings: &mut super::viewer_settings::ViewSettings<'_>, doc: &Doc, first: usize, last: usize,
-    metrics: Metrics, x_offset: f32, caret: Option<(usize, usize)>,
+    settings: &mut super::viewer_settings::ViewSettings<'_>, doc: &Doc,
+    first: super::coords::Visual, last: super::coords::Visual, metrics: Metrics, x_offset: f32,
+    caret: Option<(usize, usize)>,
 ) -> Option<(usize, usize, usize, f32)> {
     if settings.wrap_enabled {
         return None;
     }
-    let (row, _) = super::viewer_xscroll::longest_row(doc, first, last)?;
+    // The page is described in visual lines, the table in rows: convert once, here.
+    let (first_row, last_row) = {
+        let map = settings.mapping();
+        (map.row(first), map.row(last))
+    };
+    let (row, _) = super::viewer_xscroll::longest_row(doc, first_row, last_row)?;
     // A caret on a different row was not placed by this table, so its column would move the
     // window to a place the reader never asked for.
     let caret = caret.filter(|(line, _)| *line == row).map(|(_, column)| column);
-    window_for(settings.row_width.as_deref_mut()?, doc, first, last, metrics, x_offset, caret)
+    window_for(
+        settings.row_width.as_deref_mut()?,
+        doc,
+        first_row,
+        last_row,
+        metrics,
+        x_offset,
+        caret,
+    )
 }
 
 #[cfg(test)]

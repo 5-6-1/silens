@@ -16,7 +16,7 @@ use super::folds::Folds;
 use super::viewer_hit::Canvas;
 
 /// The visual line under the pointer when the pointer is over the gutter.
-pub(crate) fn hovered(ui: &egui::Ui, canvas: &Canvas) -> Option<usize> {
+pub(crate) fn hovered(ui: &egui::Ui, canvas: &Canvas) -> Option<super::coords::Visual> {
     let at = ui.input(|input| input.pointer.hover_pos())?;
     let left = canvas.clip.left();
     // The whole gutter, not a hair-thin strip: a target has to be reachable.
@@ -26,7 +26,7 @@ pub(crate) fn hovered(ui: &egui::Ui, canvas: &Canvas) -> Option<usize> {
     let mut visual = canvas.first;
     // The rows are measured the same way they are drawn, so the arrow and the number beside it
     // can never end up a line apart.
-    while visual < canvas.lines {
+    while visual.get() < canvas.lines {
         let top = canvas.row_y(visual);
         if at.y < top {
             return None;
@@ -37,7 +37,7 @@ pub(crate) fn hovered(ui: &egui::Ui, canvas: &Canvas) -> Option<usize> {
         if top > canvas.clip.bottom() {
             return None;
         }
-        visual += 1;
+        visual = visual + 1;
     }
     None
 }
@@ -57,7 +57,7 @@ pub(crate) fn toggle_target(
         let mapping = super::mapping::Mapping::new(wrap, Some(&*folds));
         mapping.row(visual)
     };
-    folds.can_toggle(doc, row).then_some(row)
+    folds.can_toggle(doc, row.get()).then_some(row.get())
 }
 
 /// Fold or unfold whatever the pointer clicked in the arrow column, if anything.
@@ -88,7 +88,7 @@ pub(crate) struct Arrows<'a> {
     pub folds: &'a Folds,
     pub doc: &'a Doc,
     /// The visual line under the pointer in the gutter, if any.
-    pub hover: Option<usize>,
+    pub hover: Option<super::coords::Visual>,
     /// Whether that line opens a block the reader can fold.
     pub hover_folds: bool,
     /// The wrap index, when the tab is wrapped: the folds are counted in rows, the screen in lines.
@@ -103,7 +103,11 @@ pub(crate) fn arrows(arrows: Arrows<'_>) {
     // The folded headers first: a fold must stay visible, or it cannot be found again.
     for i in 0..folds.len() {
         let fold = folds.at(i);
-        let visual = mapping.visual_of_doc(doc, fold.start, 0);
+        let visual = mapping.visual_of_doc(
+            doc,
+            super::coords::Row::of(fold.start),
+            super::coords::Column::ZERO,
+        );
         if visual < canvas.first {
             continue;
         }

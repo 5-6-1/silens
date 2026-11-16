@@ -32,8 +32,8 @@ pub(crate) struct Rows<'a, 'b> {
     pub(crate) canvas: &'a Canvas,
     pub(crate) settings: &'a mut ViewSettings<'b>,
     pub(crate) font: &'a FontId,
-    pub(crate) first: usize,
-    pub(crate) last: usize,
+    pub(crate) first: super::coords::Visual,
+    pub(crate) last: super::coords::Visual,
     pub(crate) wide_chars: usize,
     /// Character widths, measured from the font, for the chunk boundaries.
     pub(crate) metrics: super::wrap::Metrics,
@@ -75,12 +75,19 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
     // What one row is read for: the parser sees far past the screen, the painter only the window.
     let parse_chars = wide_chars.max(PARSE_CHARS);
 
-    for visual in first..last {
-        let (row, chunk) = settings.mapping().resolve(visual);
+    for index in first.get()..last.get() {
+        let visual = super::coords::Visual::of(index);
+        let (row_index, chunk) = settings.mapping().resolve(visual);
+        let row = row_index.get();
         let y = canvas.row_y(visual);
         // A row gives up its number only to a fold arrow that is really drawn there.
-        let arrow_here =
-            gives_up_its_number(settings.folds.as_deref_mut(), doc, hover, visual, row);
+        let arrow_here = gives_up_its_number(
+            settings.folds.as_deref_mut(),
+            doc,
+            hover.map(|h| h.get()),
+            visual.get(),
+            row_index.get(),
+        );
         // The arrow under the pointer needs a yes/no the loop can work out where the row is known.
         if hover == Some(visual) && arrow_here {
             hover_folds = true;
@@ -153,7 +160,14 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
                 if text.is_empty() {
                     continue;
                 }
-                settings.rows.galley(ui, visual, &text, font, settings.palette.text, canvas.row_h)
+                settings.rows.galley(
+                    ui,
+                    visual.get(),
+                    &text,
+                    font,
+                    settings.palette.text,
+                    canvas.row_h,
+                )
             }
         };
         let width = galley.size().x;

@@ -202,8 +202,8 @@ fn the_bottom_of_the_bar_reveals_the_last_row_of_a_mapped_file() {
 
     // At the very bottom the viewport holds the end of the file, not a blank area past it.
     let (first, last) = visible_rows(max_offset, viewport_h, row_h, total);
-    assert_eq!(last, total, "the last row is on screen at the bottom");
-    assert!(first > total - 100, "first row {first} of {total} is near the end");
+    assert_eq!(last.get(), total, "the last row is on screen at the bottom");
+    assert!(first.get() > total - 100, "first row {} of {total} is near the end", first.get());
     assert_eq!(doc.line_col(doc.len()).0, total - 1, "the final offset is the last row");
 }
 /// Rectangles the painter was asked to fill, for the match-band check.

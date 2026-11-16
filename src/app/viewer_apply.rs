@@ -28,7 +28,7 @@ pub(crate) struct Frame<'a> {
     /// Whether this side is allowed to change the document at all.
     pub(crate) editable: bool,
     /// The first visible row and the padding above it, so a row's y is relative.
-    pub(crate) first: usize,
+    pub(crate) first: super::coords::Visual,
     pub(crate) top_pad: f32,
     /// Enter and Tab belong to the find bar while it is open.
     pub(crate) block_enter: bool,
@@ -116,15 +116,26 @@ pub(crate) fn apply(
         if let Some(rows) = rows {
             applied.scroll = rows as f32 * frame.row_h;
             // Take the selection to the edge the drag reached, so it keeps growing.
-            let edge = if rows > 0 {
-                ((frame.offset + applied.scroll + frame.clip.height() - frame.row_h) / frame.row_h)
-                    .floor()
-                    .max(0.0) as usize
+            // The edge row comes from the same geometry as painting: after the scroll the rows
+            // have moved up, so ask where the clip's edge lands with the new offset.
+            let after = frame.offset + applied.scroll;
+            let y = if rows > 0 {
+                frame.clip.bottom() - frame.row_h * 0.5
             } else {
-                ((frame.offset + applied.scroll) / frame.row_h).ceil().max(0.0) as usize
+                frame.clip.top() + frame.row_h * 0.5
             };
+            let edge = super::geometry::row_at(
+                frame.clip.top(),
+                frame.top_pad,
+                frame.first,
+                y,
+                frame.row_h,
+                after,
+            )
+            .get();
             let column = doc.line_col(doc.caret()).1;
-            let index = doc.index_of(map.row(edge.min(frame.lines.saturating_sub(1))), column);
+            let visual = super::coords::Visual::of(edge.min(frame.lines.saturating_sub(1)));
+            let index = doc.index_of(map.row(visual).get(), column);
             doc.move_caret(index, true);
         }
         // `keyboard` already ran the clipboard this frame. Running it again here applied a paste
@@ -163,7 +174,8 @@ fn caret_rect(ui: &egui::Ui, doc: &Doc, frame: &Frame, map: super::mapping::Mapp
     };
     // Through the same geometry the rows are drawn with: at row 4 million an absolute product
     // would be off by whole rows.
-    let visual = map.visual_of_doc(doc, line, column);
+    let visual =
+        map.visual_of_doc(doc, super::coords::Row::of(line), super::coords::Column::of(column));
     let y = frame.place().y(visual);
     Rect::from_min_size(egui::pos2(x, y), egui::vec2(1.5, frame.row_h))
 }

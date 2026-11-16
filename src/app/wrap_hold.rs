@@ -54,9 +54,9 @@ pub(crate) fn top_row(settings: &ViewSettings<'_>, doc: &Doc, viewport_h: f32) -
     }
     let mapping = settings.mapping();
     let row_h = row_height(settings.font_size);
-    let lines = mapping.total(doc.line_count()).max(1);
+    let lines = mapping.total(super::coords::Row::of(doc.line_count())).max(1);
     let (first, _) = super::text_util::visible_rows(settings.offset, viewport_h, row_h, lines);
-    Some(mapping.row(first))
+    Some(mapping.row(first).get())
 }
 
 /// Step the index for this frame, if the width is worth measuring yet.

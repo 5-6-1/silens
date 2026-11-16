@@ -28,7 +28,9 @@ pub(crate) fn scroll_to_caret(
     let offset = (offset + wanted.scroll).clamp(0.0, wanted.max_offset);
     let (row, column) = doc.line_col(caret);
     // With wrap on, a row can sit several lines down from where its number suggests.
-    let visual = mapping.visual_of_doc(doc, row, column) as f32;
+    let visual = mapping
+        .visual_of_doc(doc, super::coords::Row::of(row), super::coords::Column::of(column))
+        .get() as f32;
     let top = visual * wanted.row_h;
     let bottom = top + wanted.row_h;
     let outside = top < offset || bottom > offset + wanted.viewport_h;

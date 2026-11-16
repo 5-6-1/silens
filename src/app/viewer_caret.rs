@@ -11,7 +11,7 @@ pub(crate) struct Caret {
     pub(crate) clip: egui::Rect,
     pub(crate) gutter: f32,
     pub(crate) row_h: f32,
-    pub(crate) first: usize,
+    pub(crate) first: super::coords::Visual,
     pub(crate) top: f32,
     pub(crate) offset: f32,
     pub(crate) max_x: f32,
@@ -24,7 +24,7 @@ impl Caret {
     /// The block used to be placed as `top + (row - first) * row_h - offset`, which subtracts
     /// the scroll *twice*: the band and the glyphs were right, and the caret floated up by a
     /// whole page as soon as the reader scrolled — the further they scrolled, the further off.
-    fn row_y(&self, line: usize) -> f32 {
+    fn row_y(&self, line: super::coords::Visual) -> f32 {
         super::text_util::row_y(
             self.clip.top(),
             self.top - self.clip.top(),
@@ -53,7 +53,11 @@ pub(crate) fn caret(
         place.x_offset
     };
     if settings.editable {
-        let visual = settings.mapping().visual_of_doc(doc, line, column);
+        let visual = settings.mapping().visual_of_doc(
+            doc,
+            super::coords::Row::of(line),
+            super::coords::Column::of(column),
+        );
         let y = place.row_y(visual);
         painter.rect_filled(
             egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(1.5, place.row_h)),
@@ -74,7 +78,7 @@ mod caret_tests {
             clip,
             gutter: 30.0,
             row_h: 19.5,
-            first,
+            first: super::super::coords::Visual::of(first),
             top: clip.top() + 6.0,
             offset,
             max_x: 0.0,
@@ -92,12 +96,12 @@ mod caret_tests {
         {
             let place = place(first, offset);
             for row in first..first + 20 {
-                let block = place.row_y(row);
+                let block = place.row_y(super::super::coords::Visual::of(row));
                 let band = super::super::text_util::row_y(
                     place.clip.top(),
                     6.0,
-                    first,
-                    row,
+                    place.first,
+                    super::super::coords::Visual::of(row),
                     place.row_h,
                     offset,
                 );

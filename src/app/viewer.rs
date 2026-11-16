@@ -50,7 +50,7 @@ pub(crate) fn view(
         hold = super::wrap_hold::step(ui, doc, settings, usable, metrics, top_row);
     }
     // With wrap on, the scroll range is measured in visual lines, not rows.
-    let lines = settings.mapping().total(doc.line_count()).max(1);
+    let lines = settings.mapping().total(super::coords::Row::of(doc.line_count())).max(1);
 
     // f64: a 47-million-row file would lose 8 px per row in f32.
     let content_height = lines as f64 * row_h as f64;
@@ -240,13 +240,7 @@ pub(crate) fn view(
         .then(|| super::fold_gutter::click_toggle(ui, &canvas, settings, doc))
         .flatten();
     // Cues behind the text: the caret's row band.
-    if settings.editable {
-        let (caret_line, caret_column) = doc.line_col(doc.caret());
-        let visual = settings.mapping().visual_of_doc(doc, caret_line, caret_column);
-        if visual >= first && visual < last {
-            super::viewer_cues::line_band(&painter, &canvas, visual);
-        }
-    }
+    super::viewer_cues::caret_band(&painter, &canvas, settings, doc, (first, last));
 
     // Selection band next, so the text draws over it. It runs character by character, so
     // selecting a few characters of a long row shows a few characters.
@@ -330,7 +324,7 @@ pub(crate) fn view(
         full,
         offset,
         max_offset,
-        last.saturating_sub(first),
+        last.get() - first.get(),
         lines,
         thick_v,
     );

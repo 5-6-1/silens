@@ -203,9 +203,9 @@ impl crate::App {
         let mut caret = Caret { row, column };
         // A file that was scrolled but never clicked keeps the row at the top of the view: the
         // caret never moved, so it says nothing about where the reader was reading.
-        if caret.is_start() && state.view.row_height > 0.0 {
-            let row = (state.view.edit_offset / state.view.row_height).max(0.0) as usize;
-            caret = Caret { row, column: 0 };
+        if caret.is_start() {
+            let row = super::geometry::row_of_offset(state.view.edit_offset, state.view.row_height);
+            caret = Caret { row: row.get(), column: 0 };
         }
         let folds = state.view.folds.pairs();
         self.places.record(&file, caret, folds);
