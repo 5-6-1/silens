@@ -72,7 +72,9 @@ fn the_help_sheet_lists_the_keys_the_code_answers() {
         assert!(sheet.iter().any(|line| line.contains(chord)), "{chord} is missing");
     }
     let mode = keys(&helix);
-    for chord in ["Esc", "dd / cc / yy", "p / P", "v"] {
+    // Helix's own verbs, not vim's: a normal-mode cursor is one character, `x` takes the line
+    // and `d` deletes what is selected.
+    for chord in ["Esc", "x", "d / c / y", "p / P", "u / U", "gh / gl / gs"] {
         assert!(mode.iter().any(|line| line.contains(chord)), "{chord} is missing");
     }
 }

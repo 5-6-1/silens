@@ -1,23 +1,33 @@
-//! Helix key mode: keys in, intents out.
+//! Helix's key map, translated: a key becomes an intent, and nothing else.
 //!
-//! Helix is not "vim with different defaults" — its first rule is *selection first*: `d`, `c`,
-//! `y` act on what is selected, and the motion that follows them is a range, not a jump. The
-//! translator is a pure function of (state, key), so every rule is testable without a window:
-//! [`Helix::feed`] says what a key means, [`super::helix_apply::apply`] is the only place that
-//! touches a document.
+//! Helix is not vim with different letters. A normal-mode cursor is a **one-character
+//! selection**, every motion *extends* that selection, and `d`, `c` and `y` act on whatever is
+//! selected — there is no `d` waiting for a motion. That is why the tutor's first exercise is
+//! "move to the extra character and press `d`": the selection is already that character.
+//!
+//! So this module keeps one anchor alongside the mode. A motion in normal mode anchors at the
+//! cursor it started from; the same motion in select mode (`v`) keeps the anchor it had. The
+//! document owns the other end — its caret — and `helix_apply` turns the pair into a real
+//! selection. Nothing here touches text.
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+/// The three modes a reader can be in. `Select` is Helix's `v`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub(crate) enum Mode {
+    #[default]
     Normal,
+    Select,
     Insert,
 }
 
+/// One key, already stripped of modifiers. Helix's own bindings are unmodified; the chords that
+/// stay (`Ctrl+S`, `Ctrl+F`) are the editor's, not the mode's.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Key {
     Char(char),
     Escape,
 }
 
+/// Where a motion takes the cursor.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Motion {
     Left,
@@ -29,20 +39,16 @@ pub(crate) enum Motion {
     WordEnd,
     LineStart,
     LineEnd,
-    /// The whole row, line break included: `dd`, `cc`, `yy`.
-    Line,
+    FirstNonBlank,
     FileStart,
     FileEnd,
-    Find {
-        target: char,
-        forward: bool,
-        till: bool,
-    },
     GotoLine(usize),
+    Find { target: char, forward: bool, till: bool },
 }
 
+/// Where `i`, `a`, `I`, `A`, `o` and `O` put the caret before inserting.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum Insert {
+pub(crate) enum InsertKind {
     Before,
     After,
     LineStart,
@@ -51,6 +57,8 @@ pub(crate) enum Insert {
     LineAbove,
 }
 
+/// What a key asked for, in terms of the document. `Move` carries the whole selection decision
+/// so that the caller does not have to remember what mode it was in.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Step {
     Move {
@@ -58,57 +66,42 @@ pub(crate) enum Step {
         count: usize,
         extend: bool,
     },
-    /// `motion` is None when the operator acts on the selection it was given.
-    Delete {
-        motion: Option<Motion>,
-        count: usize,
-    },
-    Change {
-        motion: Option<Motion>,
-        count: usize,
-    },
-    Yank {
-        motion: Option<Motion>,
-        count: usize,
-    },
+    /// `x`: select the line the cursor is on.
+    Line,
+    Delete,
+    Change,
+    Yank,
     Paste {
         before: bool,
-        count: usize,
     },
-    Insert(Insert),
-    /// Leave whatever was pending and drop the selection.
-    Escape,
+    Insert(InsertKind),
+    Leave,
+    /// `v`: start selecting, keeping the character under the cursor as the first one.
+    Select,
+    /// `v` again: one character under the cursor, as in normal mode.
+    Unselect,
+    Undo,
+    Redo,
+    SelectAll,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy)]
 enum Pending {
     Goto,
     Find { forward: bool, till: bool },
 }
 
-#[derive(Clone)]
+/// The translator's whole state: a mode, an anchor, a count, and a key waiting for its argument.
+#[derive(Clone, Default)]
 pub(crate) struct Helix {
     mode: Mode,
+    anchor: usize,
     count: Option<usize>,
     pending: Option<Pending>,
-    operator: Option<char>,
-    selecting: bool,
-    /// Helix's own register: `y` fills it, `p` reads it, so a test can drive a whole round trip
-    /// without a clipboard.
-    yank: String,
-}
-
-impl Default for Helix {
-    fn default() -> Self {
-        Self {
-            mode: Mode::Normal,
-            count: None,
-            pending: None,
-            operator: None,
-            selecting: false,
-            yank: String::new(),
-        }
-    }
+    last_find: Option<(char, bool, bool)>,
+    /// What `y` and `d` put aside. Helix's register is not the system clipboard: a click in
+    /// another window must not change what `p` pastes.
+    paste: String,
 }
 
 impl Helix {
@@ -116,80 +109,72 @@ impl Helix {
         self.mode
     }
 
-    /// The text `p` would paste.
-    pub(crate) fn yank(&self) -> &str {
-        &self.yank
+    /// The end the selection was anchored at.
+    pub(crate) fn anchor(&self) -> usize {
+        self.anchor
     }
 
-    pub(crate) fn set_yank(&mut self, text: String) {
-        self.yank = text;
+    pub(crate) fn set_anchor(&mut self, anchor: usize) {
+        self.anchor = anchor;
+    }
+
+    pub(crate) fn paste_buffer(&self) -> &str {
+        &self.paste
+    }
+
+    pub(crate) fn set_paste_buffer(&mut self, text: String) {
+        self.paste = text;
     }
 
     pub(crate) fn set_mode(&mut self, mode: Mode) {
         self.mode = mode;
-        if mode == Mode::Normal {
-            self.clear();
-        }
-    }
-
-    fn take_count(&mut self) -> usize {
-        self.count.take().unwrap_or(1).max(1)
-    }
-
-    fn clear(&mut self) {
         self.count = None;
         self.pending = None;
-        self.operator = None;
-        self.selecting = false;
+        if mode != Mode::Select {
+            // A new normal-mode selection is whatever the next motion says; leaving select mode
+            // must not keep extending from an anchor the reader has forgotten about.
+            self.anchor = 0;
+        }
     }
 
-    /// What this key means, given what is already half-typed.
+    fn set_count(&mut self, count: Option<usize>) {
+        self.count = count;
+    }
+
+    /// Read one key. `None` means "nothing to do" — the key was a count, a prefix, or unknown.
     pub(crate) fn feed(&mut self, key: Key) -> Option<Step> {
         if self.mode == Mode::Insert {
-            return match key {
-                Key::Escape => {
-                    self.set_mode(Mode::Normal);
-                    Some(Step::Escape)
-                }
-                // Everything else is text, and text belongs to the editor.
-                Key::Char(_) => None,
-            };
-        }
-
-        if key == Key::Escape {
-            let selecting = self.selecting;
-            self.set_mode(Mode::Normal);
-            return selecting.then_some(Step::Escape);
-        }
-
-        let Key::Char(ch) = key else { return None };
-
-        // A half-typed prefix takes the next key first: `g`, `f`, `t`.
-        if let Some(pending) = self.pending.take() {
-            return match (pending, ch) {
-                (Pending::Goto, 'g') => Some(self.motion(Motion::FileStart)),
-                (Pending::Find { forward, till }, target) => {
-                    Some(self.motion(Motion::Find { target, forward, till }))
-                }
-                _ => {
-                    self.clear();
-                    None
-                }
-            };
-        }
-
-        // A count in front of anything: `3w`, `12G`. A bare `0` is "start of line".
-        if ch.is_ascii_digit() && !(ch == '0' && self.count.is_none()) {
-            let digit = ch.to_digit(10).unwrap_or(0) as usize;
-            let count = self.count.unwrap_or(0) * 10 + digit;
-            self.count = Some(count.min(100_000));
+            if key == Key::Escape {
+                self.mode = Mode::Normal;
+                return Some(Step::Leave);
+            }
             return None;
         }
-
-        if let Some(operator) = self.operator.take() {
-            return self.with_operator(operator, ch);
+        if let Some(pending) = self.pending {
+            self.pending = None;
+            return match (pending, key) {
+                (Pending::Goto, Key::Char('g')) => Some(self.motion(Motion::FileStart)),
+                (Pending::Goto, Key::Char('h')) => Some(self.motion(Motion::LineStart)),
+                (Pending::Goto, Key::Char('l')) => Some(self.motion(Motion::LineEnd)),
+                (Pending::Goto, Key::Char('s')) => Some(self.motion(Motion::FirstNonBlank)),
+                (Pending::Find { forward, till }, Key::Char(target)) => {
+                    self.last_find = Some((target, forward, till));
+                    Some(self.motion(Motion::Find { target, forward, till }))
+                }
+                _ => None,
+            };
         }
-
+        let Key::Char(ch) = key else {
+            // Escape in normal or select mode: one selection again, nothing pending.
+            self.set_mode(Mode::Normal);
+            return Some(Step::Unselect);
+        };
+        if ch.is_ascii_digit() && !(ch == '0' && self.count.is_none()) {
+            let digit = ch.to_digit(10).expect("a digit") as usize;
+            let count = self.count.unwrap_or(0) * 10 + digit;
+            self.set_count(Some(count));
+            return None;
+        }
         match ch {
             'h' => Some(self.motion(Motion::Left)),
             'j' => Some(self.motion(Motion::Down)),
@@ -200,105 +185,96 @@ impl Helix {
             'e' => Some(self.motion(Motion::WordEnd)),
             '0' => Some(self.motion(Motion::LineStart)),
             '$' => Some(self.motion(Motion::LineEnd)),
-            'G' => {
-                let count = self.count.take();
-                Some(Step::Move {
-                    motion: count.map_or(Motion::FileEnd, Motion::GotoLine),
-                    count: 1,
-                    extend: self.selecting,
-                })
-            }
             'g' => {
+                self.count = None;
                 self.pending = Some(Pending::Goto);
                 None
             }
+            'G' => {
+                let step = match self.count.take() {
+                    Some(line) => Step::Move {
+                        motion: Motion::GotoLine(line),
+                        count: 1,
+                        extend: self.mode == Mode::Select,
+                    },
+                    None => self.motion(Motion::FileEnd),
+                };
+                Some(step)
+            }
             'f' | 'F' | 't' | 'T' => {
+                self.count = None;
                 self.pending = Some(Pending::Find {
                     forward: ch == 'f' || ch == 't',
                     till: ch == 't' || ch == 'T',
                 });
                 None
             }
-            'i' => self.insert(Insert::Before),
-            'a' => self.insert(Insert::After),
-            'I' => self.insert(Insert::LineStart),
-            'A' => self.insert(Insert::LineEnd),
-            'o' => self.insert(Insert::LineBelow),
-            'O' => self.insert(Insert::LineAbove),
-            'v' => {
-                self.selecting = !self.selecting;
-                // Keep the caret; the selection starts where it stands.
-                Some(Step::Move { motion: Motion::Right, count: 0, extend: true })
+            ';' | ',' => {
+                let (target, forward, till) = self.last_find?;
+                let forward = if ch == ';' { forward } else { !forward };
+                Some(self.motion(Motion::Find { target, forward, till }))
             }
+            // `x` selects the line; `d` next to it is how you delete a line in Helix.
             'x' => {
-                let count = self.take_count();
-                Some(Step::Delete { motion: Some(Motion::Right), count })
+                self.count = None;
+                Some(Step::Line)
             }
-            // Selection first: with a range in hand the operators act on it, no motion asked.
-            'd' if self.selecting => {
-                self.selecting = false;
-                Some(Step::Delete { motion: None, count: 1 })
+            'd' => {
+                self.count = None;
+                Some(Step::Delete)
             }
-            'c' if self.selecting => {
-                self.selecting = false;
-                Some(Step::Change { motion: None, count: 1 })
+            'c' => {
+                self.count = None;
+                Some(Step::Change)
             }
-            'y' if self.selecting => {
-                self.selecting = false;
-                Some(Step::Yank { motion: None, count: 1 })
+            'y' => {
+                self.count = None;
+                Some(Step::Yank)
             }
-            'd' | 'c' | 'y' => {
-                self.operator = Some(ch);
-                None
+            'p' => Some(Step::Paste { before: false }),
+            'P' => Some(Step::Paste { before: true }),
+            'i' => Some(self.insert(InsertKind::Before)),
+            'a' => Some(self.insert(InsertKind::After)),
+            'I' => Some(self.insert(InsertKind::LineStart)),
+            'A' => Some(self.insert(InsertKind::LineEnd)),
+            'o' => Some(self.insert(InsertKind::LineBelow)),
+            'O' => Some(self.insert(InsertKind::LineAbove)),
+            'v' => {
+                let select = self.mode == Mode::Select;
+                self.set_mode(if select { Mode::Normal } else { Mode::Select });
+                Some(if select { Step::Unselect } else { Step::Select })
             }
-            'p' => Some(Step::Paste { before: false, count: self.take_count() }),
-            'P' => Some(Step::Paste { before: true, count: self.take_count() }),
+            'u' => {
+                self.count = None;
+                Some(Step::Undo)
+            }
+            'U' => {
+                self.count = None;
+                Some(Step::Redo)
+            }
+            '%' => {
+                self.count = None;
+                Some(Step::SelectAll)
+            }
             _ => {
-                self.clear();
+                self.count = None;
                 None
             }
         }
     }
 
-    fn insert(&mut self, kind: Insert) -> Option<Step> {
-        self.set_mode(Mode::Insert);
-        Some(Step::Insert(kind))
-    }
-
     fn motion(&mut self, motion: Motion) -> Step {
-        let count = self.take_count();
-        Step::Move { motion, count, extend: self.selecting }
+        let count = self.count.take().unwrap_or(1).max(1);
+        Step::Move { motion, count, extend: self.mode == Mode::Select }
     }
 
-    /// The key that follows an operator. The same key twice means "the whole line".
-    fn with_operator(&mut self, operator: char, ch: char) -> Option<Step> {
-        let count = self.take_count();
-        let motion = match ch {
-            'h' => Motion::Left,
-            'j' => Motion::Down,
-            'k' => Motion::Up,
-            'l' => Motion::Right,
-            'w' => Motion::WordForward,
-            'b' => Motion::WordBack,
-            'e' => Motion::WordEnd,
-            '0' => Motion::LineStart,
-            '$' => Motion::LineEnd,
-            'G' => Motion::FileEnd,
-            _ if ch == operator => Motion::Line,
-            _ => {
-                self.clear();
-                return None;
-            }
-        };
-        Some(match operator {
-            'd' => Step::Delete { motion: Some(motion), count },
-            'c' => Step::Change { motion: Some(motion), count },
-            'y' => Step::Yank { motion: Some(motion), count },
-            _ => return None,
-        })
+    fn insert(&mut self, kind: InsertKind) -> Step {
+        self.count = None;
+        self.mode = Mode::Insert;
+        Step::Insert(kind)
     }
 }
 
 #[cfg(test)]
 #[path = "helix_tests.rs"]
-mod helix_tests;
+mod tests;

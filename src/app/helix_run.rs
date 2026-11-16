@@ -30,7 +30,7 @@ pub(crate) fn current_mode(ctx: &egui::Context) -> Mode {
 
 /// Whether plain keys belong to the translator this frame (as opposed to being typed).
 pub(crate) fn modal(ctx: &egui::Context) -> bool {
-    enabled(ctx) && current_mode(ctx) == Mode::Normal
+    enabled(ctx) && current_mode(ctx) != Mode::Insert
 }
 
 /// Leave inserting mode, as Escape does.
@@ -38,11 +38,10 @@ pub(crate) fn modal(ctx: &egui::Context) -> bool {
 /// The completion list takes Escape before the translator gets it (the list runs earlier in the
 /// frame), so it asks for this instead: one Escape always ends the same way.
 pub(crate) fn leave_insert(ctx: &egui::Context) {
-    ctx.data_mut(|data| {
-        let mut state = data.get_temp::<Helix>(state_id()).unwrap_or_default();
-        state.set_mode(Mode::Normal);
-        data.insert_temp(state_id(), state);
-    });
+    let mut state: Helix =
+        ctx.data_mut(|data| data.get_temp::<Helix>(state_id()).unwrap_or_default());
+    state.set_mode(Mode::Normal);
+    ctx.data_mut(|data| data.insert_temp(state_id(), state));
 }
 
 /// Feed this frame's keys to the translator. Returns whether the document changed.
@@ -78,23 +77,31 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc) -> bool {
 
     let mut changed = false;
     let mut state = ctx.data_mut(|data| data.get_temp::<Helix>(state_id()).unwrap_or_default());
+    // The paste buffer is the document's own yank, kept in the translator so `p` works without
+    // the system clipboard (which a click elsewhere can change under us).
+    let mut paste = state.paste_buffer().to_owned();
     for ch in chars {
-        let step = state.feed(Key::Char(ch));
-        if std::env::var_os("JUST_OPEN_HELIX_LOG").is_some() {
-            eprintln!("[helix] {ch:?} -> {step:?} (mode {:?})", state.mode());
-        }
-        if let Some(step) = step {
-            let paste = state.yank().to_owned();
-            let done = apply(doc, step, Some(&paste));
+        if let Some(step) = state.feed(Key::Char(ch)) {
+            let done = apply(doc, step, &mut state, Some(&paste));
             if let Some(text) = done.yanked {
-                state.set_yank(text.clone());
+                paste = text.clone();
+                state.set_paste_buffer(text.clone());
                 ctx.copy_text(text);
             }
             changed |= done.changed;
         }
+        if std::env::var_os("JUST_OPEN_HELIX_LOG").is_some() {
+            eprintln!(
+                "[helix] {ch:?} mode {:?} anchor {} caret {} selection {:?}",
+                state.mode(),
+                state.anchor(),
+                doc.caret(),
+                doc.selection()
+            );
+        }
     }
     if escape && let Some(step) = state.feed(Key::Escape) {
-        changed |= apply(doc, step, None).changed;
+        changed |= apply(doc, step, &mut state, Some(&paste)).changed;
     }
     ctx.data_mut(|data| data.insert_temp(state_id(), state));
     changed

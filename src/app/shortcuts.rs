@@ -59,22 +59,23 @@ const VIEW: Section = Section {
 const HELIX: Section = Section {
     title: "模式键（键位 = Helix）",
     lines: &[
-        Line { keys: "i / a / I / A", what: "在光标前 / 后 / 行首 / 行尾插入" },
+        // Helix is selection first: a normal-mode cursor is one character, every motion extends
+        // that selection, and d/c/y act on it. There is no `d` waiting for a motion.
+        Line { keys: "h j k l", what: "左 下 上 右（每次扩一格选区）" },
+        Line { keys: "w / b / e", what: "选到下一个词首 / 上一个词首 / 词尾" },
+        Line { keys: "gh / gl / gs", what: "行首 / 行尾 / 第一个非空白字符" },
+        Line { keys: "gg / G / 12G", what: "文件首 / 文件尾 / 第 12 行" },
+        Line { keys: "f c / t c；;  ,", what: "行内找字符；重复 / 反向重复" },
+        Line { keys: "x", what: "选中整行（再按 d 删行）" },
+        Line { keys: "d / c / y", what: "删除 / 修改 / 复制当前选区" },
+        Line { keys: "v", what: "选择模式：动作只扩展不重开" },
+        Line { keys: "p / P", what: "粘贴到选区后 / 前" },
+        Line { keys: "i / a / I / A", what: "在选区前 / 后 / 行首 / 行尾插入" },
         Line { keys: "o / O", what: "在下方 / 上方开新行插入" },
-        Line { keys: "Esc", what: "回到普通模式" },
-        Line { keys: "h j k l", what: "左 下 上 右" },
-        Line { keys: "w / b / e", what: "下一个词 / 上一个词 / 词尾" },
-        Line { keys: "0 / $ / gg / G", what: "行首 / 行尾 / 文件首 / 文件尾" },
-        Line { keys: "12G", what: "跳到第 12 行" },
-        Line { keys: "f c / t c", what: "行内找字符（t 停在它前面）" },
-        Line { keys: "v", what: "开始选择" },
-        Line { keys: "x", what: "删一个字符" },
-        Line {
-            keys: "d / c / y + 动作", what: "删除 / 修改 / 复制（如 dw、c2w、dd）"
-        },
-        Line { keys: "dd / cc / yy", what: "整行删除 / 修改 / 复制" },
-        Line { keys: "p / P", what: "粘贴到光标后 / 前" },
-        Line { keys: "3l / d2w", what: "数字是次数" },
+        Line { keys: "u / U", what: "撤销 / 重做" },
+        Line { keys: "%", what: "全选" },
+        Line { keys: "Esc", what: "回到普通模式（一个字符的选区）" },
+        Line { keys: "3l / 12G", what: "数字是次数或行号" },
     ],
 };
 
