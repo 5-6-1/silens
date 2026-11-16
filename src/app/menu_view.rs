@@ -115,6 +115,30 @@ impl App {
                 self.render = None;
             }
         });
+        // The key map is a choice, not a hidden setting: 常规 types as it always did, Helix
+        // gives the keys to the translator. Ctrl+S, Ctrl+F and the rest keep working either way.
+        Self::menu_submenu(ui, None, "键位", |ui| {
+            let helix = self.settings.key_mode == crate::settings::KeyMode::Helix;
+            for (wanted, label) in [(false, "常规"), (true, "Helix")] {
+                let mark = if wanted == helix { "●" } else { "" };
+                if Self::menu_row_icon(ui, None, label, mark) {
+                    self.settings.key_mode = if wanted {
+                        crate::settings::KeyMode::Helix
+                    } else {
+                        crate::settings::KeyMode::Normal
+                    };
+                    self.settings.save();
+                    self.notice_info(
+                        if wanted {
+                            "键位：Helix（i 插入，Esc 回普通）"
+                        } else {
+                            "键位：常规"
+                        }
+                        .to_owned(),
+                    );
+                }
+            }
+        });
         if Self::menu_row_icon(ui, Some(Glyph::Sidebar), "侧边栏", "Ctrl+B") {
             if self.sidebar.is_some() {
                 self.sidebar_open = !self.sidebar_open;

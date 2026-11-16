@@ -122,28 +122,27 @@ impl App {
             // A modal closes on Escape and on a click outside, which is what a
             // help sheet should do.
             let response = egui::Modal::new(egui::Id::unique("shortcuts-modal")).show(ctx, |ui| {
-                ui.set_min_width(300.0);
+                ui.set_min_width(360.0);
                 ui.label(egui::RichText::new("快捷键").size(15.0));
                 ui.add_space(6.0);
-                for (keys, what) in [
-                    ("Ctrl+O", "打开文件"),
-                    ("Ctrl+S", "保存"),
-                    ("Ctrl+W", "关闭标签"),
-                    ("Ctrl+Tab", "下一个标签"),
-                    ("Ctrl+E / Tab", "渲染 / 编辑"),
-                    ("Ctrl+Z / Ctrl+Y", "撤销 / 重做"),
-                    ("Ctrl+N", "新建未命名"),
-                    ("Ctrl+F", "查找 / 替换"),
-                    ("Ctrl+G / F4", "跳行"),
-                    ("F1", "本窗口"),
-                ] {
-                    ui.horizontal(|ui| {
-                        ui.add_sized(
-                            [110.0, 18.0],
-                            egui::Label::new(egui::RichText::new(keys).monospace().size(12.0)),
-                        );
-                        ui.label(egui::RichText::new(what).size(12.5));
-                    });
+                // The sheet is a table in `shortcuts.rs`, not a list written here: the keys the
+                // code answers and the keys the reader is shown are then the same set.
+                let helix = self.settings.key_mode == crate::settings::KeyMode::Helix;
+                for section in super::shortcuts::sections(helix) {
+                    ui.label(egui::RichText::new(section.title).size(12.0).color(theme::text2()));
+                    ui.add_space(2.0);
+                    for line in section.lines {
+                        ui.horizontal(|ui| {
+                            ui.add_sized(
+                                [150.0, 18.0],
+                                egui::Label::new(
+                                    egui::RichText::new(line.keys).monospace().size(12.0),
+                                ),
+                            );
+                            ui.label(egui::RichText::new(line.what).size(12.5));
+                        });
+                    }
+                    ui.add_space(8.0);
                 }
             });
             if response.should_close() {

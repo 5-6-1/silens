@@ -41,9 +41,72 @@ fn every_row_of_the_view_menu_starts_on_the_same_line() {
     let lefts = label_lefts(&mut app);
     assert!(lefts.len() >= 10, "the menu's rows should have been painted: {lefts:?}");
     assert!(lefts.iter().any(|(text, _)| text == "主题"), "主题 should be one of them: {lefts:?}");
+    // The key map used to be reachable only by editing `settings.conf`, so it is checked here
+    // like any other row: if it ever loses its place in the menu, the reader has no door again.
+    assert!(lefts.iter().any(|(text, _)| text == "键位"), "键位 should be one of them: {lefts:?}");
     let first = lefts[0].1;
     let off: Vec<_> = lefts.iter().filter(|(_, x)| (x - first).abs() > 0.01).collect();
     assert!(off.is_empty(), "rows out of line, first label at {first}: {off:?}");
+}
+
+/// The help sheet prints one line per key; both halves of a line must be painted, and the sheet
+/// must name the keys the mode actually uses.
+#[test]
+fn the_help_sheet_lists_the_keys_the_code_answers() {
+    use crate::app::shortcuts;
+    let normal = shortcuts::sections(false);
+    let titles: Vec<_> = normal.iter().map(|section| section.title).collect();
+    assert_eq!(titles, ["文件", "编辑", "视图"]);
+    let helix = shortcuts::sections(true);
+    assert_eq!(helix.len(), normal.len() + 1);
+
+    let keys = |sections: &[&shortcuts::Section]| -> Vec<String> {
+        sections
+            .iter()
+            .flat_map(|section| section.lines.iter())
+            .map(|line| line.keys.to_owned())
+            .collect()
+    };
+    let sheet = keys(&normal);
+    for chord in ["Ctrl+S", "Ctrl+F", "Ctrl+H", "Ctrl+B", "Ctrl+E", "F1"] {
+        assert!(sheet.iter().any(|line| line.contains(chord)), "{chord} is missing");
+    }
+    let mode = keys(&helix);
+    for chord in ["Esc", "dd / cc / yy", "p / P", "v"] {
+        assert!(mode.iter().any(|line| line.contains(chord)), "{chord} is missing");
+    }
+}
+
+/// The strip has to say which mode the keys are in. In Helix, typing does not type until `i`,
+/// and a mode the reader cannot see is a trap.
+#[test]
+fn the_strip_says_which_mode_the_keys_are_in() {
+    fn strip_words(app: &mut crate::App) -> Vec<String> {
+        let ctx = egui::Context::default();
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 700.0))),
+            ..Default::default()
+        };
+        let output = ctx.run_ui(input, |ui| {
+            let rect = ui.max_rect();
+            app.status_strip(ui.ctx(), rect);
+        });
+        let mut words = Vec::new();
+        for clipped in &output.shapes {
+            if let egui::epaint::Shape::Text(text) = &clipped.shape {
+                words.push(text.galley.text().to_owned());
+            }
+        }
+        words
+    }
+
+    let mut app = crate::App::new();
+    app.settings.key_mode = crate::settings::KeyMode::Normal;
+    assert!(!strip_words(&mut app).iter().any(|word| word == "普通"));
+
+    app.settings.key_mode = crate::settings::KeyMode::Helix;
+    let words = strip_words(&mut app);
+    assert!(words.iter().any(|word| word == "普通"), "the mode is not named: {words:?}");
 }
 
 #[test]

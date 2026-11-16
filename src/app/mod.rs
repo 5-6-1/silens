@@ -83,6 +83,7 @@ pub(crate) mod save;
 pub(crate) mod scroll_look;
 pub(crate) mod session;
 pub(crate) mod shortcut;
+pub(crate) mod shortcuts;
 pub(crate) mod sidebar;
 pub(crate) mod sidebar_tree;
 pub(crate) mod startup;

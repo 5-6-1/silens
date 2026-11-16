@@ -24,7 +24,7 @@ pub(crate) fn enabled(ctx: &egui::Context) -> bool {
     ctx.data(|data| data.get_temp::<bool>(mode_id()).unwrap_or(false))
 }
 
-fn current_mode(ctx: &egui::Context) -> Mode {
+pub(crate) fn current_mode(ctx: &egui::Context) -> Mode {
     ctx.data(|data| data.get_temp::<Helix>(state_id()).map_or(Mode::Normal, |state| state.mode()))
 }
 
