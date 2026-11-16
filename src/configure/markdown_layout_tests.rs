@@ -163,6 +163,11 @@ fn collect_rules(shape: &Shape, rules: &mut Vec<egui::Rect>, widths: &mut Vec<f3
         Shape::Rect(rect) if (rect.rect.height() - 1.0).abs() < 0.01 => {
             rules.push(rect.rect);
         }
+        // A quote bar is a filled rule three points wide (it used to be a stroked segment, half
+        // of which fell outside the clip rect).
+        Shape::Rect(rect) if (rect.rect.width() - 3.0).abs() < 0.01 => {
+            widths.push(rect.rect.width())
+        }
         Shape::LineSegment { stroke, .. } => widths.push(stroke.width),
         Shape::Vec(list) => {
             for inner in list {

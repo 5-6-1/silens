@@ -444,32 +444,27 @@ impl egui::Widget for ImmutableCheckbox<'_> {
 }
 
 pub fn blockquote(ui: &mut Ui, accent: egui::Color32, add_contents: impl FnOnce(&mut Ui)) {
-    let start = ui.painter().add(egui::Shape::Noop);
+    // PATCH(just-open): a quote is a bar plus a faint tint, the way Zed and Quick Look draw it.
+    // The bar used to be stroked on the frame's own left edge — half of it fell outside the
+    // clip rect and the rest sat on the page colour, so a quote read as plain indented text.
+    let tint = egui::Color32::from_rgba_unmultiplied(accent.r(), accent.g(), accent.b(), 22);
     let response = egui::Frame::new()
-        // offset the frame so that we can use the space for the horizontal line and other stuff
-        // By not using a separator we have better control
-        .outer_margin(egui::Margin {
-            left: 10,
-            ..Default::default()
+        .fill(tint)
+        .inner_margin(egui::Margin {
+            left: 14,
+            right: 8,
+            top: 5,
+            bottom: 5,
         })
         .show(ui, add_contents)
         .response;
 
-    // FIXME: Add some rounding
-
-    ui.painter().set(
-        start,
-        egui::epaint::Shape::line_segment(
-            [
-                egui::pos2(response.rect.left_top().x, response.rect.left_top().y + 5.0),
-                egui::pos2(
-                    response.rect.left_bottom().x,
-                    response.rect.left_bottom().y - 5.0,
-                ),
-            ],
-            egui::Stroke::new(3.0, accent),
-        ),
+    let rect = response.rect;
+    let bar = egui::Rect::from_min_size(
+        egui::pos2(rect.left() + 2.0, rect.top() + 2.0),
+        egui::vec2(3.0, (rect.height() - 4.0).max(3.0)),
     );
+    ui.painter().rect_filled(bar, 1.5, accent);
 }
 
 /// The advance width of a marker glyph, measured with the face the label is drawn in.

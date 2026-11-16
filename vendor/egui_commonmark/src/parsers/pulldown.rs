@@ -1072,7 +1072,9 @@ impl CommonMarkViewerInternal {
             } else {
                 // PATCH(just-open): the bar was the weak *text* colour, which is nearly the
                 // background; a quote in Zed reads as a border-coloured rule with dimmed text.
-                blockquote(ui, ui.visuals().widgets.noninteractive.bg_stroke.color, |ui| {
+                // A pack's `bg_stroke` can equal the page; the bar has to come from the text
+                // colour to stay a rule on any paper.
+                blockquote(ui, ui.visuals().text_color().gamma_multiply(0.40), |ui| {
                     self.text_style.quote = true;
                     for (event, src_span) in collected_events {
                         self.event(ui, event, src_span, cache, options, max_width);
@@ -1238,7 +1240,10 @@ impl CommonMarkViewerInternal {
                             let colour = if header {
                                 ui.visuals().text_color().gamma_multiply(0.35)
                             } else {
-                                ui.visuals().widgets.noninteractive.bg_stroke.color
+                                // A theme pack often leaves `bg_stroke` equal to the page, which
+                                // made the row rules invisible. Derive them from the text colour
+                                // instead, so a rule is always a rule.
+                                ui.visuals().text_color().gamma_multiply(0.22)
                             };
                             ui.painter().rect_filled(
                                 egui::Rect::from_min_size(
