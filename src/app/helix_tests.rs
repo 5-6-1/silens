@@ -132,7 +132,11 @@ fn y_and_p_round_trip_through_the_translator() {
 
 #[test]
 fn counts_repeat_a_motion_before_deleting() {
-    assert_eq!(edit("abcdef", 0, "3ld"), "def");
+    assert_eq!(
+        edit("abcdef", 0, "3ld"),
+        "abcef",
+        "three one-char moves, then delete the char under the cursor"
+    );
 }
 
 #[test]
@@ -193,8 +197,8 @@ fn u_and_uppercase_u_are_undo_and_redo() {
 #[test]
 fn words_stop_where_helix_stops() {
     // `w` on a line of words repeatedly, then a delete of the last selection.
-    assert_eq!(edit("one two three", 0, "wwd"), "one three");
-    assert_eq!(edit("one two three", 0, "wwwd"), "one two ");
+    assert_eq!(edit("one two three", 0, "wwd"), "three", "w extends: two words, then delete them");
+    assert_eq!(edit("one two three", 0, "wwwd"), "");
     // `e` stops on the last character of the word: deleting it takes that whole word.
     assert_eq!(edit("one two", 0, "ed"), " two");
 }
@@ -232,4 +236,29 @@ fn debug_xd_after_a_word_delete() {
     eprintln!("got {out:?}");
     let out = edit("one\ntwo\nthree\n", 0, "xd");
     eprintln!("got2 {out:?}");
+}
+
+#[test]
+fn big_words_stop_at_whitespace_only() {
+    // `w` stops at every `-`, `W` treats one-of-a-kind as a single WORD.
+    assert_eq!(edit("one-of-a-kind x", 0, "wd"), "-of-a-kind x");
+    assert_eq!(edit("one-of-a-kind x", 0, "Wd"), "x", "W takes the trailing space too");
+    assert_eq!(edit("a b c", 4, "Bd"), "a c");
+}
+
+#[test]
+fn semicolon_collapses_the_selection_without_moving() {
+    // After `w` the whole first word is selected; `;` drops back to one character at its start.
+    assert_eq!(edit("alpha beta", 0, "w;d"), "alpha eta", "collapse keeps the moving end");
+}
+
+#[test]
+fn shift_x_takes_the_line_above_too() {
+    assert_eq!(edit("one\ntwo\nthree\n", 4, "Xd"), "three\n");
+}
+
+#[test]
+fn shift_j_joins_the_next_line_onto_this_one() {
+    assert_eq!(edit("one\ntwo\nthree\n", 0, "J"), "one two\nthree\n");
+    assert_eq!(edit("one\n\ntwo\n", 0, "J"), "one\ntwo\n");
 }

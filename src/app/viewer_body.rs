@@ -278,5 +278,29 @@ impl crate::App {
                 super::wrap_map::LINE_CAP
             ));
         }
+        // A prefix key opens the list of keys that may follow it, as Helix does; the card owns
+        // the arrows, Enter and Escape while it is up.
+        if let Some(mut menu) = super::helix_run::menu(ui.ctx()) {
+            match super::helix_menu::show(ui.ctx(), &mut menu) {
+                Some(super::helix_menu::Action::Open) => {
+                    super::helix_run::close_menu(ui.ctx());
+                    self.apply(crate::Action::OpenFile, ui.ctx());
+                }
+                Some(super::helix_menu::Action::Undo) => {
+                    super::helix_run::close_menu(ui.ctx());
+                    self.run(super::op::Op::Undo);
+                }
+                Some(super::helix_menu::Action::Redo) => {
+                    super::helix_run::close_menu(ui.ctx());
+                    self.run(super::op::Op::Redo);
+                }
+                Some(super::helix_menu::Action::Save) => {
+                    super::helix_run::close_menu(ui.ctx());
+                    self.save();
+                }
+                Some(super::helix_menu::Action::Close) => super::helix_run::close_menu(ui.ctx()),
+                None => super::helix_run::set_menu(ui.ctx(), menu),
+            }
+        }
     }
 }

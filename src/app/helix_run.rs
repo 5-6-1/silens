@@ -6,6 +6,7 @@
 use super::doc::Doc;
 use super::helix::{Helix, Key, Mode};
 use super::helix_apply::apply;
+use super::helix_menu::Menu;
 
 fn mode_id() -> egui::Id {
     egui::Id::unique("just-open/helix")
@@ -13,6 +14,23 @@ fn mode_id() -> egui::Id {
 
 fn state_id() -> egui::Id {
     egui::Id::unique("just-open/helix-state")
+}
+
+fn menu_id() -> egui::Id {
+    egui::Id::unique("just-open/helix-menu")
+}
+
+/// The prefix card that is open this frame, if any.
+pub(crate) fn menu(ctx: &egui::Context) -> Option<Menu> {
+    ctx.data(|data| data.get_temp::<Menu>(menu_id()))
+}
+
+pub(crate) fn set_menu(ctx: &egui::Context, menu: Menu) {
+    ctx.data_mut(|data| data.insert_temp(menu_id(), menu));
+}
+
+pub(crate) fn close_menu(ctx: &egui::Context) {
+    ctx.data_mut(|data| data.remove::<Menu>(menu_id()));
 }
 
 /// Called by the app each frame, beside everything else it configures.
@@ -28,7 +46,30 @@ pub(crate) fn current_mode(ctx: &egui::Context) -> Mode {
     ctx.data(|data| data.get_temp::<Helix>(state_id()).map_or(Mode::Normal, |state| state.mode()))
 }
 
+/// Whether a prefix card is waiting for the reader's next key.
+pub(crate) fn menu_wants_a_key(ctx: &egui::Context) -> bool {
+    menu(ctx).is_some_and(|menu| menu.is_goto())
+}
+
 /// Whether plain keys belong to the translator this frame (as opposed to being typed).
+/// Normal and select modes show the cursor as a block over one character, so the thin line the
+/// editor draws for insert mode would double it up.
+pub(crate) fn block_caret(ctx: &egui::Context) -> bool {
+    enabled(ctx) && current_mode(ctx) != Mode::Insert
+}
+
+/// A normal-mode cursor is one character, so the selection pass has something to paint even
+/// before the first motion (after a click or a jump, say).
+pub(crate) fn ensure_block(ctx: &egui::Context, doc: &mut crate::app::doc::Doc) {
+    if !block_caret(ctx) || doc.selection().is_some() {
+        return;
+    }
+    let from = doc.caret();
+    let to = doc.next_char(from);
+    doc.move_caret(from, false);
+    doc.move_caret(to, true);
+}
+
 pub(crate) fn modal(ctx: &egui::Context) -> bool {
     enabled(ctx) && current_mode(ctx) != Mode::Insert
 }
@@ -77,6 +118,23 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc) -> bool {
 
     let mut changed = false;
     let mut state = ctx.data_mut(|data| data.get_temp::<Helix>(state_id()).unwrap_or_default());
+
+    // A card left over from a prefix key closes as soon as the reader types the next one. The
+    // `g` of `gg` is that next key, so remember the card was up before closing it.
+    let card_was_up = menu_wants_a_key(ctx);
+    if card_was_up && !chars.is_empty() {
+        close_menu(ctx);
+    }
+    // `Space` opens the card of what can be done to the file; the space itself is not a command.
+    if state.mode() == Mode::Normal && chars == [char::from(b' ')] {
+        set_menu(ctx, Menu::space());
+        return false;
+    }
+    // `g` begins a jump: show the keys that may follow it, then let the translator have the `g`.
+    if state.mode() == Mode::Normal && chars == ['g'] && !card_was_up {
+        set_menu(ctx, Menu::goto());
+    }
+
     // The paste buffer is the document's own yank, kept in the translator so `p` works without
     // the system clipboard (which a click elsewhere can change under us).
     let mut paste = state.paste_buffer().to_owned();

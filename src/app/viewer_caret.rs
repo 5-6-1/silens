@@ -52,7 +52,9 @@ pub(crate) fn caret(
     } else {
         place.x_offset
     };
-    if settings.editable {
+    // Helix's normal mode has no thin line: the cursor is the one-character selection, which the
+    // selection pass already paints under the text.
+    if settings.editable && !super::helix_run::block_caret(ui.ctx()) {
         let visual = settings.mapping().visual_of_doc(
             doc,
             super::coords::Row::of(line),

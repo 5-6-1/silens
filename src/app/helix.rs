@@ -37,13 +37,42 @@ pub(crate) enum Motion {
     WordForward,
     WordBack,
     WordEnd,
+    /// `W`, `B`, `E`: the same motions over WORDS, which only whitespace separates.
+    WordForwardBig,
+    WordBackBig,
+    WordEndBig,
     LineStart,
     LineEnd,
     FirstNonBlank,
     FileStart,
     FileEnd,
     GotoLine(usize),
-    Find { target: char, forward: bool, till: bool },
+    Find {
+        target: char,
+        forward: bool,
+        till: bool,
+    },
+}
+
+/// Whether the motion takes the text it traversed with it.
+///
+/// The tutor is explicit: `w` "selects the text traversed", while `h`/`j`/`k`/`l` merely move the
+/// cursor. So character and jump motions leave the one-character cursor behind, and word, find and
+/// line-end motions extend the selection from its anchor.
+impl Motion {
+    pub(crate) fn selects(&self) -> bool {
+        matches!(
+            self,
+            Motion::WordForward
+                | Motion::WordBack
+                | Motion::WordEnd
+                | Motion::WordForwardBig
+                | Motion::WordBackBig
+                | Motion::WordEndBig
+                | Motion::LineEnd
+                | Motion::Find { .. }
+        )
+    }
 }
 
 /// Where `i`, `a`, `I`, `A`, `o` and `O` put the caret before inserting.
@@ -83,10 +112,16 @@ pub(crate) enum Step {
     Undo,
     Redo,
     SelectAll,
+    /// `X`: extend the selection onto the line above (Helix's counterpart of `x`).
+    LineUp,
+    /// `J`: join the line below onto this one.
+    Join,
+    /// `;`: collapse the selection to the cursor, without moving it.
+    Collapse,
 }
 
-#[derive(Clone, Copy)]
-enum Pending {
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Pending {
     Goto,
     Find { forward: bool, till: bool },
 }
@@ -98,7 +133,6 @@ pub(crate) struct Helix {
     anchor: usize,
     count: Option<usize>,
     pending: Option<Pending>,
-    last_find: Option<(char, bool, bool)>,
     /// What `y` and `d` put aside. Helix's register is not the system clipboard: a click in
     /// another window must not change what `p` pastes.
     paste: String,
@@ -158,7 +192,6 @@ impl Helix {
                 (Pending::Goto, Key::Char('l')) => Some(self.motion(Motion::LineEnd)),
                 (Pending::Goto, Key::Char('s')) => Some(self.motion(Motion::FirstNonBlank)),
                 (Pending::Find { forward, till }, Key::Char(target)) => {
-                    self.last_find = Some((target, forward, till));
                     Some(self.motion(Motion::Find { target, forward, till }))
                 }
                 _ => None,
@@ -183,6 +216,9 @@ impl Helix {
             'w' => Some(self.motion(Motion::WordForward)),
             'b' => Some(self.motion(Motion::WordBack)),
             'e' => Some(self.motion(Motion::WordEnd)),
+            'W' => Some(self.motion(Motion::WordForwardBig)),
+            'B' => Some(self.motion(Motion::WordBackBig)),
+            'E' => Some(self.motion(Motion::WordEndBig)),
             '0' => Some(self.motion(Motion::LineStart)),
             '$' => Some(self.motion(Motion::LineEnd)),
             'g' => {
@@ -209,15 +245,21 @@ impl Helix {
                 });
                 None
             }
-            ';' | ',' => {
-                let (target, forward, till) = self.last_find?;
-                let forward = if ch == ';' { forward } else { !forward };
-                Some(self.motion(Motion::Find { target, forward, till }))
+            // `;` collapses the selection onto one character. Repeating a find is `Alt-.` in
+            // Helix, so vim's `;` does not belong here.
+            ';' => {
+                self.set_mode(Mode::Normal);
+                Some(Step::Collapse)
             }
+            'J' => Some(Step::Join),
             // `x` selects the line; `d` next to it is how you delete a line in Helix.
             'x' => {
                 self.count = None;
                 Some(Step::Line)
+            }
+            'X' => {
+                self.count = None;
+                Some(Step::LineUp)
             }
             'd' => {
                 self.count = None;

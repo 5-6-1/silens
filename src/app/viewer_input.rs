@@ -191,13 +191,12 @@ pub(crate) fn keyboard(
         (texts, keys, input.modifiers, page)
     });
 
-    // The key that switches to inserting must not also be typed: decide before feeding.
-    // Normal mode: the translator owns the keys. Insert mode: it only watches for Escape.
+    // Decide before feeding (the key that switches to inserting must not also be typed): in
+    // normal mode the translator owns the keys, in insert mode it only watches for Escape.
     if super::helix_run::enabled(ui.ctx()) {
+        super::helix_run::ensure_block(ui.ctx(), doc);
         let normal = super::helix_run::modal(ui.ctx());
-        if super::helix_run::keys(ui, doc) {
-            changed = true;
-        }
+        changed |= super::helix_run::keys(ui, doc);
         if normal {
             return changed;
         }

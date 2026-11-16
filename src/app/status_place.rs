@@ -21,7 +21,14 @@ impl App {
         }
         let (mut line, mut column) = state.edit.caret;
         if let Some(doc_state) = state.edit.editor.as_ref() {
-            (line, column) = doc_state.line_col(doc_state.caret());
+            // Helix's cursor is a one-character selection; hx reports where that character is,
+            // not where the selection ends.
+            let helix = self.settings.key_mode == crate::settings::KeyMode::Helix;
+            let at = match doc_state.selection() {
+                Some((from, to)) if helix => from.min(to),
+                _ => doc_state.caret(),
+            };
+            (line, column) = doc_state.line_col(at);
         }
         if self.mode == Mode::View
             && let Some(current) = self.render.as_ref().and_then(|render| render.current_line())
