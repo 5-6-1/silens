@@ -41,7 +41,10 @@ impl<'a> Mapping<'a> {
     /// How many visual lines a document of `rows` rows occupies.
     pub(crate) fn total(&self, rows: usize) -> usize {
         match self.wrap {
-            Some(map) => map.total().saturating_sub(self.hidden_chunks_before(map, rows)),
+            // A half-walked index still has to describe the whole file: the scroll range and
+            // the scroll bar grow from the top otherwise, and a jump past the walked part gets
+            // clamped to where the walk happened to stop.
+            Some(map) => map.total_estimate().saturating_sub(self.hidden_chunks_before(map, rows)),
             None => rows - self.folds.map_or(0, Folds::hidden_total),
         }
     }

@@ -26,9 +26,7 @@ pub(crate) fn view(
     let row_h = row_height(settings.font_size);
     let font = settings.font.clone();
     let metrics = super::viewer_metrics::wrap_metrics(ui, &font);
-    // No extra column for the fold arrows: on the row under the pointer the arrow takes the
-    // number's place for that one frame, so the text never shifts and nothing is drawn when the
-    // pointer is away (the rule Zed uses).
+    // No extra column for the fold arrows: the arrow takes the number's place for one frame.
     let gutter_width = gutter_width(settings.font_size, doc.line_count());
     const TOP_PAD: f32 = 6.0;
     ui.add_space(TOP_PAD);
@@ -164,18 +162,21 @@ pub(crate) fn view(
             follow.then(|| doc.line_col(caret)),
         )
     };
-    if scroll != 0.0 {
-        offset = (offset + scroll).clamp(0.0, max_offset);
-    }
+    offset = super::viewer_follow::scroll_to_caret(
+        offset,
+        super::viewer_follow::Wanted {
+            follow,
+            holding: hold.offset.is_some(),
+            scroll,
+            viewport_h,
+            row_h,
+            max_offset,
+        },
+        doc,
+        settings.mapping(),
+        caret,
+    );
     if follow {
-        let (caret_line, caret_column) = doc.line_col(caret);
-        // With wrap on, a row can sit several lines down from where its number suggests.
-        let caret_visual = settings.mapping().visual_of_doc(doc, caret_line, caret_column);
-        let top = caret_visual as f32 * row_h;
-        // A third from the top: scrolling the minimum put a jumped-to line on the last row.
-        if top < offset || top + row_h > offset + viewport_h {
-            offset = (top - viewport_h / 3.0).clamp(0.0, max_offset);
-        }
         *settings.followed = caret;
     }
 

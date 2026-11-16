@@ -97,6 +97,15 @@ impl WrapMap {
         self.starts.last().copied().unwrap_or(0)
     }
 
+    /// Visual lines in the whole document, as far as the index can tell.
+    ///
+    /// Rows the walk has not reached yet count as one line each. Without this the scroll range
+    /// grew from the top as the index filled in, so a jump to row 3 000 000 of a half-walked
+    /// file was clamped to the row the walk had reached.
+    pub(crate) fn total_estimate(&self) -> usize {
+        self.total() + self.rows.saturating_sub(self.measured())
+    }
+
     /// Append visual-line counts measured on another thread.
     ///
     /// Same arithmetic as [`WrapMap::extend`], just computed elsewhere: a mapping can be walked
@@ -196,8 +205,13 @@ impl WrapMap {
     }
 
     /// The first visual line of a row.
+    ///
+    /// Past the measured part this estimates instead of clamping to the end: jumping to row
+    /// 3 000 000 of a file whose index is half built used to land at whatever row the index
+    /// had reached, because the clamp answered "the last line I know" — a jump that stops
+    /// 2.9 million rows short.
     pub(crate) fn first_visual(&self, row: usize) -> usize {
-        self.starts.get(row).copied().unwrap_or_else(|| self.total())
+        self.first_visual_estimate(row)
     }
 
     /// The first visual line of a row, as far as the index knows it.

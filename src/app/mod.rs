@@ -100,6 +100,7 @@ pub(crate) mod viewer_cache;
 pub(crate) mod viewer_caret;
 pub(crate) mod viewer_cues;
 pub(crate) mod viewer_debug;
+pub(crate) mod viewer_follow;
 pub(crate) mod viewer_hit;
 pub(crate) mod viewer_input;
 pub(crate) mod viewer_input_frame;
