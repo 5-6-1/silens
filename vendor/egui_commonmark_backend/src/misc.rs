@@ -899,6 +899,15 @@ impl CommonMarkCache {
         Ok(())
     }
 
+    #[cfg(feature = "better_syntax_highlighting")]
+    /// Add a theme that was built elsewhere, such as the one the editor already uses.
+    ///
+    /// `add_syntax_theme_from_bytes` goes through a `.tmTheme` file; a `Theme` that comes from
+    /// a crate of embedded themes has no file to read, so it is inserted directly.
+    pub fn add_syntax_theme(&mut self, name: impl Into<String>, theme: Theme) {
+        self.ts.themes.insert(name.into(), theme);
+    }
+
     /// Clear the cache for all viewers.
     pub fn clear_viewers(&mut self) {
         self.viewers.clear();

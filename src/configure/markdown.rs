@@ -32,6 +32,9 @@ pub struct MarkdownRender {
     /// The query and document size the last search scan ran for: a full regex scan per frame
     /// would be wasteful on a large document.
     last_search: Option<(String, u64)>,
+    /// Which appearance the editor's syntax theme was installed for, if any: a window can be
+    /// switched between light and dark while a document is open.
+    theme_for_dark: Option<bool>,
 }
 
 impl Render for MarkdownRender {
@@ -58,9 +61,7 @@ impl Render for MarkdownRender {
             // Code uses the same family as the body: with a monospace body that is a
             // monospace fence, with a serif body it is a serif one. The reader chose a
             // face for this configuration; the code block is part of the page.
-            style
-                .text_styles
-                .insert(egui::TextStyle::Monospace, egui::FontId::new(size * 0.92, family));
+            style.text_styles.insert(egui::TextStyle::Monospace, egui::FontId::new(size, family));
             // Links need to look like something you can touch, in both appearances.
             style.visuals.hyperlink_color = palette.accent;
             // The fence is the one block that has to look like a surface of its own; egui's
@@ -166,12 +167,20 @@ impl Render for MarkdownRender {
             .enable_scroll_to_heading(true)
             .search_match_color(palette.find_hit())
             .search_active_match_color(palette.find_current());
-        // A dark window must not get a light code fence, so the theme follows the palette.
-        viewer = if crate::theme::is_dark() {
-            viewer.syntax_theme_dark("base16-ocean.dark")
-        } else {
-            viewer.syntax_theme_light("InspiredGitHub")
-        };
+        // A fence is code, so it is highlighted the way the editor highlights a file: the very
+        // theme the default configuration uses, not a second palette chosen for the preview.
+        let dark = crate::theme::is_dark();
+        if self.theme_for_dark != Some(dark) {
+            let themes = two_face::theme::extra();
+            let name = if dark {
+                two_face::theme::EmbeddedThemeName::MonokaiExtended
+            } else {
+                two_face::theme::EmbeddedThemeName::MonokaiExtendedLight
+            };
+            self.cache.add_syntax_theme("just-open", themes.get(name).clone());
+            self.theme_for_dark = Some(dark);
+        }
+        viewer = viewer.syntax_theme_dark("just-open").syntax_theme_light("just-open");
 
         let mut area = egui::ScrollArea::vertical().id_salt("markdown-view");
         if pending {
@@ -272,6 +281,7 @@ impl RenderConfigure for MarkdownConfigure {
             last_find_nonce: 0,
             outline_width: None,
             last_search: None,
+            theme_for_dark: None,
         }))
     }
 
