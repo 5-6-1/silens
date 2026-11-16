@@ -75,3 +75,26 @@ fn d_deletes_what_is_selected() {
     let doc = app.state[0].edit.editor.as_ref().expect("an editor");
     assert_eq!(doc.text(), "beta\n", "w then d removes the word and its space");
 }
+#[test]
+fn j_and_k_walk_the_block_down_and_up() {
+    let ctx = egui::Context::default();
+    let mut app = app_with("one\ntwo\nthree\n");
+    frame(&ctx, &mut app, Vec::new());
+    frame(&ctx, &mut app, vec![typed("j")]);
+    let doc = app.state[0].edit.editor.as_ref().expect("an editor");
+    assert_eq!(doc.line_col(doc.selection().expect("a block").0).0, 1, "j moves down a line");
+    frame(&ctx, &mut app, vec![typed("k")]);
+    let doc = app.state[0].edit.editor.as_ref().expect("an editor");
+    assert_eq!(doc.line_col(doc.selection().expect("a block").0).0, 0, "k comes back up");
+}
+
+#[test]
+fn shift_g_reaches_the_last_line() {
+    let ctx = egui::Context::default();
+    let mut app = app_with("one\ntwo\nthree\n");
+    frame(&ctx, &mut app, Vec::new());
+    frame(&ctx, &mut app, vec![typed("G")]);
+    let doc = app.state[0].edit.editor.as_ref().expect("an editor");
+    let row = doc.line_col(doc.caret()).0;
+    assert!(row >= 3, "G lands on the last line, got row {row}");
+}
