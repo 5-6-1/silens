@@ -7,6 +7,26 @@
 use std::fs;
 use std::path::PathBuf;
 
+/// How plain keys behave: they type, or they move.
+///
+/// The second option is Helix's modal editing (`key.mode = helix`). Chords that carry Ctrl —
+/// saving, finding, the menus — stay what they always were in both modes.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum KeyMode {
+    #[default]
+    Normal,
+    Helix,
+}
+
+impl KeyMode {
+    pub(crate) fn parse(value: &str) -> Self {
+        match value.trim() {
+            "helix" => Self::Helix,
+            _ => Self::Normal,
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Settings {
     pub font_size: f32,
@@ -30,6 +50,8 @@ pub struct Settings {
     pub rule: std::collections::BTreeMap<String, std::collections::BTreeMap<String, f32>>,
     /// `key.save = ctrl+shift+s`: the keys the reader bound, by action name.
     pub keys: std::collections::BTreeMap<String, String>,
+    /// `key.mode = helix`: modal editing, where plain keys move instead of typing.
+    pub key_mode: KeyMode,
     /// `light`, `dark` or `system`.
     pub theme: String,
     /// A theme pack from the `themes` folder beside this file; absent means the built-in one.
@@ -86,6 +108,7 @@ impl Default for Settings {
             tab_width: 4,
             indent_tabs: false,
             keys: Default::default(),
+            key_mode: KeyMode::Normal,
             theme: "system".to_owned(),
             theme_name: None,
             brightness: 0,
@@ -216,9 +239,15 @@ impl Settings {
                         .insert(field.to_owned(), number);
                 }
                 key if key.starts_with("key.") => {
-                    settings
-                        .keys
-                        .insert(key.trim_start_matches("key.").to_owned(), value.to_owned());
+                    // `key.mode` chooses the editing language; every other `key.*` binds one
+                    // action to a chord.
+                    if key == "key.mode" {
+                        settings.key_mode = KeyMode::parse(value);
+                    } else {
+                        settings
+                            .keys
+                            .insert(key.trim_start_matches("key.").to_owned(), value.to_owned());
+                    }
                 }
                 "sidebar_open" => settings.sidebar_open = value == "true",
                 "sidebar_width" => {

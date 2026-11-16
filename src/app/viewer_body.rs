@@ -174,6 +174,11 @@ impl crate::App {
             state.view.cached_dark = crate::theme::snapshot_is_dark();
             state.view.rows.clear();
         }
+        // Which keys move and which keys type is a setting, not a per-view fact.
+        super::helix_run::publish(
+            ui.ctx(),
+            self.settings.key_mode == crate::settings::KeyMode::Helix,
+        );
         let settings = &mut ViewSettings {
             font_size,
             font,

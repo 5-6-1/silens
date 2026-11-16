@@ -191,6 +191,18 @@ pub(crate) fn keyboard(
         (texts, keys, input.modifiers, page)
     });
 
+    // The key that switches to inserting must not also be typed: decide before feeding.
+    // Normal mode: the translator owns the keys. Insert mode: it only watches for Escape.
+    if super::helix_run::enabled(ui.ctx()) {
+        let normal = super::helix_run::modal(ui.ctx());
+        if super::helix_run::keys(ui, doc) {
+            changed = true;
+        }
+        if normal {
+            return changed;
+        }
+    }
+
     // One source of truth per character: when this frame's text came from the IME, the
     // platform's plain text event carries the same characters again.
     let ime_owns_text = doc.ime_owns_text();

@@ -29,6 +29,12 @@ impl Settings {
                 self.rule.get(suffix)?.get(field)?.to_string()
             }
             key if key.starts_with("key.") => {
+                if key == "key.mode" {
+                    return Some(match self.key_mode {
+                        crate::settings::KeyMode::Helix => "helix".to_owned(),
+                        crate::settings::KeyMode::Normal => "normal".to_owned(),
+                    });
+                }
                 self.keys.get(key.trim_start_matches("key."))?.clone()
             }
             _ => {
@@ -111,6 +117,10 @@ impl Settings {
                 self.rule.entry(suffix.to_owned()).or_default().insert(field.to_owned(), number);
             }
             key if key.starts_with("key.") => {
+                if key == "key.mode" {
+                    self.key_mode = crate::settings::KeyMode::parse(value);
+                    return true;
+                }
                 // A binding may only name an action that exists: a typo would silently do nothing.
                 let action = key.trim_start_matches("key.");
                 if value.is_empty() {

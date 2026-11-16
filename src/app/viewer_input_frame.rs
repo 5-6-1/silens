@@ -55,7 +55,11 @@ pub(crate) fn run(
         match super::complete_keys::take_keys(ui) {
             super::complete_keys::Action::Step(delta) => popup.step(delta),
             super::complete_keys::Action::Accept => changed = popup.accept(doc),
-            super::complete_keys::Action::Close => popup.close(),
+            super::complete_keys::Action::Close => {
+                popup.close();
+                // One Escape ends inserting, whether or not a list was open.
+                super::helix_run::leave_insert(ui.ctx());
+            }
             super::complete_keys::Action::Nothing => {}
         }
     }

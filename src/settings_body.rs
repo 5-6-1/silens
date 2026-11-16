@@ -69,6 +69,9 @@ impl crate::settings::Settings {
         for (action, chord) in &self.keys {
             text.push_str(&format!("key.{action} = {chord}\n"));
         }
+        if self.key_mode == crate::settings::KeyMode::Helix {
+            text.push_str("key.mode = helix\n");
+        }
         text
     }
 }
