@@ -334,8 +334,14 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
 /// block on the match's last character — where hx's status column reports it. A search is not an
 /// edit, so this never marks the document dirty.
 fn run_search(doc: &mut Doc, helix: &mut Helix, search: &mut helix_search::State, prompt: &Prompt) {
-    let Some(landed) = helix_search::submit(doc, helix.range, prompt) else {
-        return;
+    let landed = match helix_search::submit(doc, helix.range, prompt) {
+        Ok(Some(landed)) => landed,
+        // No match leaves the selection alone; a pattern that does not compile says why, as hx does.
+        Ok(None) => return,
+        Err(error) => {
+            search.message = Some(error);
+            return;
+        }
     };
     helix.range = landed.range;
     sync(doc, landed.range);

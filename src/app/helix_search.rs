@@ -45,11 +45,6 @@ pub(crate) struct State {
     pub(crate) message: Option<String>,
 }
 
-/// hx's smart case: one uppercase letter in the query makes it case-sensitive.
-pub(crate) fn smart_case(query: &str) -> bool {
-    query.chars().any(char::is_uppercase)
-}
-
 /// Put a line on the prompt row without a search behind it, the way hx answers a key it cannot
 /// run. An empty message clears the row: a stale "nothing selected" over the next prompt would be
 /// a lie.
@@ -89,32 +84,52 @@ pub(crate) fn chord(
     true
 }
 
-/// Where `/` (or `?`) lands, as `(from, to, wrapped)`.
+/// Where a compiled pattern lands from `range`, as `(from, to, wrapped)`.
 ///
-/// `pos` is the character the range sits on. A forward search takes the first match that starts
-/// after it and a backward search the last one that ends before it, so the match under the cursor
-/// is never the answer; when there is none the search wraps to the other end and says so.
+/// This is hx's `search_impl`: the scan starts at the character after the selection's `to()` when
+/// searching forward and at the character before its `from()` when searching backward, so the
+/// match under the cursor is never the answer. With nothing ahead, a forward search wraps to the
+/// first match in the document and a backward search to the last match after the cursor; a match
+/// that ends at byte zero was never a real match and is dropped (hx does the same, because `^`
+/// would otherwise report an empty hit at the very start).
+fn scan(
+    doc: &Doc, range: Range, regex: &regex::Regex, forward: bool,
+) -> Option<(usize, usize, bool)> {
+    let len = doc.len();
+    let text = doc.bytes_in(0, len);
+    let (from, to) = range.min_width_1(doc);
+    let start = if forward { doc.next_char(to).min(len) } else { doc.prev_char(from).min(len) };
+    let (hit, wrapped) = if forward {
+        match regex.find(&text[start..]) {
+            Some(found) => (Some((start + found.start(), start + found.end())), false),
+            None => (regex.find(&text).map(|found| (found.start(), found.end())), true),
+        }
+    } else {
+        match regex.find_iter(&text[..start]).last() {
+            Some(found) => (Some((found.start(), found.end())), false),
+            None => (
+                regex
+                    .find_iter(&text[start..])
+                    .last()
+                    .map(|found| (start + found.start(), start + found.end())),
+                true,
+            ),
+        }
+    };
+    let (from, to) = hit?;
+    (to != 0).then_some((from, to, wrapped))
+}
+
+/// Compile the query the way hx's prompt does — a pattern, smart case, multi-line — and find where
+/// it lands. `Err` carries the message an uncompilable pattern puts on the prompt row.
 pub(crate) fn target(
     doc: &Doc, range: Range, query: &str, forward: bool,
-) -> Option<(usize, usize, bool)> {
+) -> Result<Option<(usize, usize, bool)>, String> {
     if query.is_empty() {
-        return None;
+        return Ok(None);
     }
-    let hits = doc.find(query, smart_case(query));
-    let pos = range.cursor(doc);
-    if forward {
-        let hit = hits.iter().find(|(from, _)| *from > pos);
-        if let Some((from, to)) = hit {
-            return Some((*from, *to, false));
-        }
-        hits.first().map(|(from, to)| (*from, *to, true))
-    } else {
-        let hit = hits.iter().rev().find(|(_, to)| *to <= pos);
-        if let Some((from, to)) = hit {
-            return Some((*from, *to, false));
-        }
-        hits.last().map(|(from, to)| (*from, *to, true))
-    }
+    let regex = super::helix_regex::compile(query)?;
+    Ok(scan(doc, range, &regex, forward))
 }
 
 /// What Enter in the prompt landed on: the new range, and the message for the prompt row.
@@ -123,14 +138,16 @@ pub(crate) struct Landed {
     pub(crate) message: Option<String>,
 }
 
-/// Run the prompt: `None` when nothing matched, which leaves the range alone (hx shows no message
-/// at all for a query that never matched).
-pub(crate) fn submit(doc: &Doc, range: Range, prompt: &Prompt) -> Option<Landed> {
-    let (from, to, wrapped) = target(doc, range, &prompt.text, prompt.forward)?;
-    Some(Landed {
+/// Run the prompt: `Ok(None)` when nothing matched, which leaves the range alone (hx shows no
+/// message at all for a query that never matched), `Err` when the pattern does not compile.
+pub(crate) fn submit(doc: &Doc, range: Range, prompt: &Prompt) -> Result<Option<Landed>, String> {
+    let Some((from, to, wrapped)) = target(doc, range, &prompt.text, prompt.forward)? else {
+        return Ok(None);
+    };
+    Ok(Some(Landed {
         range: Range::new(from, to),
         message: wrapped.then(|| "Wrapped around document".to_owned()),
-    })
+    }))
 }
 
 #[cfg(test)]

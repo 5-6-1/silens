@@ -97,3 +97,23 @@ fn a_line_that_names_no_command_is_answered_on_the_prompt_row() {
         Some("unknown command: frobnicate")
     );
 }
+
+/// hx's `/` prompt takes a regex, not a literal: `\d+` finds the number, and a pattern that does
+/// not compile is answered on the prompt row with the parser's own words instead of moving.
+#[test]
+fn a_slash_query_is_a_regex_and_a_broken_one_is_reported() {
+    let ctx = egui::Context::default();
+    let mut doc = crate::app::doc::Doc::new("one 42 two\n".to_owned());
+    step(&ctx, &mut doc, vec![typed("/")]);
+    step(&ctx, &mut doc, vec![typed("\\d+")]);
+    step(&ctx, &mut doc, vec![enter()]);
+    assert_eq!(doc.selection(), Some((4, 6)), "the digits are the match");
+
+    let mut doc = crate::app::doc::Doc::new("one 42 two\n".to_owned());
+    step(&ctx, &mut doc, vec![typed("/")]);
+    step(&ctx, &mut doc, vec![typed("(")]);
+    step(&ctx, &mut doc, vec![enter()]);
+    assert_eq!(doc.selection(), None, "an uncompilable pattern moves nothing");
+    let line = crate::app::helix_gate::prompt_line(&ctx).unwrap_or_default();
+    assert!(line.to_lowercase().contains("regex"), "the row says why: {line}");
+}

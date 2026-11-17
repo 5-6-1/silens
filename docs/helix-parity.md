@@ -27,7 +27,7 @@ wrong here even if it looks familiar from vim.
 | 10.x | `%` | whole file |
 | — | `R` | write the yank over the selection, then select what was written |
 | — | `~` `` ` `` | switch the case of the selection / make it lowercase, touching no other character |
-| 10.x | `/` `?` `n` `N` | search forward / backward with the prompt on the bottom row; `n` repeats, `N` reverses |
+| 10.x | `/` `?` `n` `N` | search forward / backward with a regex on the prompt row, smart case; `n` repeats, `N` reverses |
 | — | `Ctrl-a` `Ctrl-x` | bump the digit the cursor sits on by `1`, `Ctrl-x` the other way; a count multiplies the step |
 | — | `Ctrl-b` `Ctrl-f` `Ctrl-u` `Ctrl-d` | move the cursor a page up / down, or half a page |
 | — | `Alt-;` `Alt-:` `Alt-,` `Alt--` `Alt-_` | flip a selection, make it point forward, drop the primary one, merge them all, merge the touching ones |
@@ -89,9 +89,19 @@ hx 的状态栏是两行：一行说状态，一行放还没凑齐的按键。�
 | `a b a b` | `/a` ⏎ `n` | `1:1` | ` b a b` | `n` 沿上次的方向再来一次，跑到头就绕回 |
 | `a b a b` | `/a` ⏎ `N` | `1:1` | ` b a b` | `N` 反向再来一次 |
 
-实现落在 `src/app/helix_search.rs`（`target` / `submit` / smart case）和 `src/app/helix_run.rs`
+查询是**正则**，和 hx 一样：hx 的 `/` 走 `ui::raw_regex_prompt`（`helix-term/src/ui/mod.rs`），
+用 `case_insensitive(smart_case)` 与 `multi_line(true)` 建 `rope::Regex`，命中交回
+`search_impl`（`commands.rs:2133`）——从主选区 `to()` 的下一个字符往后找，`?` 从 `from()` 的前一个
+字符往前找，找不到就绕回另一端并在提示行说明；模式编译不过时 hx 弹 `invalid-regex` 并把选区还原，
+这版把编译错误原文写在提示行、选区不动。
+
+所以 `\d+`、`\w+`、`o.e` 都是模式；`(?m)` 让 `^`/`$` 落在每一行的边界上，`^` 在文档最开头产生的
+空命中会被丢掉（hx 的 `end == 0` 分支）。smart case 由 `src/app/helix_regex.rs` 的 `compile` 决定：
+查询里只要有一个大写字母就是区分大小写的。
+
+实现落在 `src/app/helix_search.rs`（`scan` / `target` / `submit`）和 `src/app/helix_run.rs`
 （提示行接管按键、`n`/`N` 的重放），表里的每个用例都在 `src/app/helix_search_tests.rs` 与
-`src/gui_status_tests.rs` 里有对应的一条。
+`src/gui_command_tests.rs`（正则与坏模式两条）里有对应的一条。
 
 ## 重复上一个运动：`Alt-.`
 
