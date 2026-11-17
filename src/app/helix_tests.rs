@@ -123,3 +123,34 @@ fn insert_kinds_land_where_hx_puts_them() {
     assert!(done.insert);
     assert_eq!(helix.mode, super::super::helix::Mode::Insert);
 }
+
+#[test]
+fn w_takes_the_word_itself() {
+    // hx: `wd` on "one two three" leaves " two three" — three bytes gone, the blank survives.
+    let (_, anchor, head, _) = run("one two three\n", "w");
+    assert_eq!((anchor, head), (0, 3), "just the word, without the blank");
+    let (body, _, _, _) = run("one two three\n", "wd");
+    assert_eq!(body, " two three\n");
+}
+
+/// Open: hx reports `w` on "a, b" as selecting `", "` (its `d` leaves `ab`), while the
+/// transliteration of `range_to_target` we have stops after the comma. One of the two readings of
+/// the loop is still wrong; keep the hx expectation here so the gap is visible, and do not close
+/// it by editing the number.
+#[test]
+#[ignore = "hx takes `, ` where our range_to_target stops after `,`"]
+fn w_carries_the_blank_after_punctuation() {
+    let (_, anchor, head, _) = run("a, b\n", "w");
+    assert_eq!((anchor, head), (1, 3), "the unit is `, `");
+    let (body, _, _, _) = run("a, b\n", "wd");
+    assert_eq!(body, "ab\n");
+}
+
+#[test]
+fn w_inside_a_word_takes_the_rest_of_it() {
+    // The user's case: the cursor on the `c` of "pencil" and `w` gives "cil", with the block
+    // left on the `l` (head is exclusive, so the cursor is head - 1).
+    let (_, anchor, head, _) = run("pencil.\n", "lllw");
+    assert_eq!((anchor, head), (3, 6), "from the `c` to just past the `l`");
+    assert_eq!(head - 1, 5, "the block sits on the `l`");
+}
