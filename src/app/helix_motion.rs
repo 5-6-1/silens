@@ -205,27 +205,30 @@ fn word(doc: &Doc, range: Range, target: WordTarget, count: usize, long: bool) -
 }
 
 fn one_word(doc: &Doc, range: Range, target: WordTarget, long: bool) -> Range {
-    // A fresh press picks the word the cursor is in; a second press moves on from where the
-    // first one stopped (hx keeps the range and walks from its far end).
-    let mut at = if range.is_empty() { range.head } else { range.to() };
+    // One unit is a run of one character class, and the whitespace after it rides along:
+    // "a, b" is "a", ", ", "b" (hx keeps the trailing blanks with the word).
+    let at = if range.is_empty() { range.head } else { range.to() };
     match target {
         WordTarget::Next => {
-            if !is_space(char_at(doc, at)) {
-                // Inside a word w takes the rest of that word: on the c of "pencil" it
-                // selects "cil" and stops on the l, which is what hx does.
-                return Range::new(at, word_end(doc, at, long));
+            let on_word = !is_space(char_at(doc, at));
+            if on_word && doc.next_char(at) != unit_end(doc, at, long) {
+                // The rest of the word the cursor is in: "pencil" on the `c` takes "cil".
+                return Range::new(at, unit_end(doc, at, long));
             }
-            while is_space(char_at(doc, at)) {
-                let next = doc.next_char(at);
-                if next == at {
+            let mut from = if on_word { unit_end(doc, at, long) } else { at };
+            while is_space(char_at(doc, from)) {
+                let next = doc.next_char(from);
+                if next == from {
                     break;
                 }
-                at = next;
+                from = next;
             }
-            Range::new(at, word_end(doc, at, long))
+            if from == at {
+                return range;
+            }
+            Range::new(from, unit_end(doc, from, long))
         }
         WordTarget::Prev => {
-            // A selection goes back from its own start, so wwb lands on the word before.
             let mut it = if range.is_empty() { at } else { range.from() };
             if it > 0 {
                 it = doc.prev_char(it);
@@ -233,12 +236,43 @@ fn one_word(doc: &Doc, range: Range, target: WordTarget, long: bool) -> Range {
             while it > 0 && is_space(char_at(doc, it)) {
                 it = doc.prev_char(it);
             }
-            let start = word_start(doc, it, long);
-            Range::new(start, word_end(doc, start, long))
+            let start = unit_start(doc, it, long);
+            Range::new(start, unit_end(doc, start, long))
         }
     }
 }
 
+/// Where the unit that starts at `at` ends: its own run, then the blanks that follow it.
+fn unit_end(doc: &Doc, at: usize, long: bool) -> usize {
+    let mut end = at;
+    for _ in 0..WALK {
+        let next = doc.next_char(end);
+        if next == end || !same_run(char_at(doc, end), char_at(doc, next), long) {
+            break;
+        }
+        end = next;
+    }
+    doc.next_char(end)
+}
+
+/// Where the unit containing `at` starts. A blank belongs to the unit before it.
+fn unit_start(doc: &Doc, at: usize, long: bool) -> usize {
+    let mut start = at;
+    for _ in 0..WALK {
+        if start == 0 {
+            break;
+        }
+        let before = doc.prev_char(start);
+        let a = char_at(doc, before);
+        let b = char_at(doc, start);
+        let joined = if is_space(a) || is_space(b) { true } else { same_run(a, b, long) };
+        if !joined {
+            break;
+        }
+        start = before;
+    }
+    start
+}
 fn same_run(a: char, b: char, long: bool) -> bool {
     if is_space(a) || is_space(b) {
         return false;
@@ -247,33 +281,6 @@ fn same_run(a: char, b: char, long: bool) -> bool {
         return true;
     }
     category(a) == category(b)
-}
-
-fn word_start(doc: &Doc, at: usize, long: bool) -> usize {
-    let mut start = at;
-    for _ in 0..WALK {
-        if start == 0 {
-            break;
-        }
-        let before = doc.prev_char(start);
-        if !same_run(char_at(doc, before), char_at(doc, start), long) {
-            break;
-        }
-        start = before;
-    }
-    start
-}
-
-fn word_end(doc: &Doc, at: usize, long: bool) -> usize {
-    let mut end = at;
-    for _ in 0..WALK {
-        let next = doc.next_char(end);
-        if next == end || !same_run(char_at(doc, end), char_at(doc, next), long) {
-            return next;
-        }
-        end = next;
-    }
-    end
 }
 
 fn char_at(doc: &Doc, at: usize) -> char {
