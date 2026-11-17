@@ -68,7 +68,7 @@ fn typing_the_key_on_a_row_picks_it() {
 fn a_card_hangs_above_the_status_strip_and_the_prompt_row() {
     let screen = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(1000.0, 800.0));
     let at = super::card_anchor(screen, 252.0, 100.0);
-    let below = crate::theme::STATUS_H + crate::theme::HINTS_H + 8.0;
+    let below = crate::theme::STRIPS_H + 8.0;
     assert_eq!(at.x, 1000.0 - 252.0 - 14.0);
     assert_eq!(at.y, 800.0 - 100.0 - below, "the card clears both bottom rows");
 }

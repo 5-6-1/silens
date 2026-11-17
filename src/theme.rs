@@ -198,9 +198,14 @@ pub fn bracket(depth: usize) -> Color32 {
 pub const CAPTION_H: f32 = 40.0;
 pub const MENUBAR_H: f32 = 36.0;
 pub const STATUS_H: f32 = 24.0;
-/// The prompt line under the status strip, where hx shows keys that are still waiting for the
-/// rest of their command. Reserved even when empty, so typing a prefix does not shift the page.
-pub const HINTS_H: f32 = 18.0;
+/// The prompt line above the status strip, where a query is typed and a note is left.
+/// Reserved even when empty, so opening a prompt does not shift the page under the reader.
+pub const PROMPT_H: f32 = 22.0;
+/// The gap that separates the prompt line from the status strip. The two rows say different
+/// things — one is being typed into, the other is a readout — so they must not read as one bar.
+pub const PROMPT_GAP: f32 = 4.0;
+/// Both rows together, which is what a card has to stay above.
+pub const STRIPS_H: f32 = STATUS_H + PROMPT_GAP + PROMPT_H;
 pub const WINDOW_BTN_W: f32 = 46.0;
 
 pub fn radius_md() -> CornerRadius {

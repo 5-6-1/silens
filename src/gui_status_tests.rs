@@ -35,7 +35,7 @@ fn input(events: Vec<egui::Event>) -> egui::RawInput {
 }
 
 #[test]
-fn the_prompt_row_shows_the_keys_a_command_is_waiting_for() {
+fn the_status_bar_shows_the_keys_a_command_is_waiting_for() {
     let ctx = egui::Context::default();
     let mut app = crate::App::new();
     app.settings.key_mode = crate::settings::KeyMode::Helix;
@@ -44,9 +44,9 @@ fn the_prompt_row_shows_the_keys_a_command_is_waiting_for() {
     let keys = input(vec![egui::Event::Text("2".to_owned()), egui::Event::Text("g".to_owned())]);
     let output = crate::test_frame::run(&ctx, keys, |ui| {
         crate::app::helix_run::publish(ui.ctx(), true);
-        crate::app::helix_run::keys(ui, &mut doc, "\t");
+        crate::app::helix_run::keys(ui, &mut doc);
         let rect = ui.max_rect();
-        app.hints_strip(ui.ctx(), rect);
+        app.status_strip(ui.ctx(), rect);
     });
     let words = texts(&output);
     assert!(
@@ -66,7 +66,7 @@ fn a_finished_command_leaves_the_prompt_row_empty() {
     let keys = input(vec![egui::Event::Text("2".to_owned()), egui::Event::Text("l".to_owned())]);
     let output = crate::test_frame::run(&ctx, keys, |ui| {
         crate::app::helix_run::publish(ui.ctx(), true);
-        crate::app::helix_run::keys(ui, &mut doc, "\t");
+        crate::app::helix_run::keys(ui, &mut doc);
         let rect = ui.max_rect();
         app.hints_strip(ui.ctx(), rect);
     });
@@ -76,7 +76,7 @@ fn a_finished_command_leaves_the_prompt_row_empty() {
 fn step(ctx: &egui::Context, doc: &mut crate::app::doc::Doc, events: Vec<egui::Event>) {
     crate::test_frame::run(ctx, input(events), |ui| {
         crate::app::helix_run::publish(ui.ctx(), true);
-        crate::app::helix_run::keys(ui, doc, "\t");
+        crate::app::helix_run::keys(ui, doc);
     });
 }
 
@@ -169,10 +169,15 @@ fn control_x_takes_the_count_typed_in_front_of_it() {
 #[test]
 fn shift_period_indents_the_lines_the_selection_covers() {
     let ctx = egui::Context::default();
+    crate::app::helix_indent::publish(&ctx, Some(std::path::Path::new("one.rs")));
     let mut doc = crate::app::doc::Doc::new("a\nb\nc\n".to_owned());
-    step(&ctx, &mut doc, vec![typed("vj")]);
+    step(&ctx, &mut doc, vec![typed("xx")]);
     step(&ctx, &mut doc, vec![typed(">")]);
-    assert_eq!(doc.slice(0, doc.len()), "\ta\n\tb\nc\n");
+    // A Rust file indents four spaces, hx's `indent_style` for the language.
+    assert_eq!(doc.slice(0, doc.len()), "    a\n    b\nc\n");
+    // And the selection is still a selection, so a second `>` shifts the same two lines again.
+    step(&ctx, &mut doc, vec![typed(">")]);
+    assert_eq!(doc.slice(0, doc.len()), "        a\n        b\nc\n");
 }
 
 /// `<` is the other direction, and it takes the widest blank run that fits one level: two spaces
@@ -180,6 +185,7 @@ fn shift_period_indents_the_lines_the_selection_covers() {
 #[test]
 fn shift_comma_dedents_the_lines_the_selection_covers() {
     let ctx = egui::Context::default();
+    crate::app::helix_indent::publish(&ctx, Some(std::path::Path::new("one.rs")));
     let mut doc = crate::app::doc::Doc::new("  a\n  b\n".to_owned());
     step(&ctx, &mut doc, vec![typed("vj")]);
     step(&ctx, &mut doc, vec![typed("<")]);

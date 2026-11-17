@@ -17,7 +17,7 @@ fn input(events: Vec<egui::Event>) -> egui::RawInput {
 fn step(ctx: &egui::Context, doc: &mut crate::app::doc::Doc, events: Vec<egui::Event>) {
     crate::test_frame::run(ctx, input(events), |ui| {
         crate::app::helix_run::publish(ui.ctx(), true);
-        crate::app::helix_run::keys(ui, doc, "\t");
+        crate::app::helix_run::keys(ui, doc);
     });
 }
 

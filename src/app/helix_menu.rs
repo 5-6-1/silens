@@ -271,7 +271,7 @@ pub(crate) fn frame_label(
 
 /// Where a card hangs: above the status strip and the prompt row, so neither is covered by it.
 pub(crate) fn card_anchor(screen: egui::Rect, width: f32, height: f32) -> egui::Pos2 {
-    let below = theme::STATUS_H + theme::HINTS_H + 8.0;
+    let below = theme::STRIPS_H + 8.0;
     egui::pos2(screen.right() - width - 14.0, (screen.bottom() - height - below).max(screen.top()))
 }
 

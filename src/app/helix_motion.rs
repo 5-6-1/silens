@@ -83,7 +83,19 @@ fn vertical(doc: &Doc, range: Range, down: bool, count: usize, extend: bool) -> 
     let target = if down { (row + count).min(last) } else { row.saturating_sub(count) };
     let width = row_chars(doc, target);
     let at = doc.index_of(target, goal_column.min(width.saturating_sub(1)));
-    let mut moved = place(doc, range, at, extend);
+    // hx's vertical motion keeps the block on the character it lands on, and the far end of an
+    // extended range is one past the character its cursor holds. A `j` therefore grows the range
+    // through the target row's first character (`v j` on "a\nb\nc" covers `a\nb`), while a `k`
+    // leaves the head where it is and moves the anchor up to the row it reached.
+    let mut moved = if extend {
+        if down {
+            Range::new(range.anchor, doc.next_char(at).min(doc.len()))
+        } else {
+            Range::new(at, range.head)
+        }
+    } else {
+        Range::point(at)
+    };
     // The aim only ever moves forward, so coming back through a short line finds the column.
     moved.goal = Some((target.max(goal_row), goal_column));
     moved

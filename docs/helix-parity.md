@@ -47,11 +47,17 @@ wrong here even if it looks familiar from vim.
 
 ## 状态栏与提示行
 
-hx 的状态栏是两行：一行说状态，一行放还没凑齐的按键。抄的是这个结构。
+hx 的状态栏是两行：一行说状态，一行放还没凑齐的按键。抄的是这个结构，但上下位置按读者要求调过：
+**输入/提示行在状态栏之上**，中间留一条缝（`theme::PROMPT_GAP`），状态栏在最底下，计数缓冲区放在状态栏的
+中间。
 
 - 模式写成三字母代号 `NOR` / `SEL` / `INS`，中文名放在悬停提示里（`src/app/status_strip.rs`）。
 - 右侧有 `N sel`，和 hx 一样数选区：主选区加上 `C` 复制出来的那些。
-- 状态栏下面另起一行显示还没凑齐的按键，右对齐：裸计数显示 `3`，计数加前缀显示 `2g`。空着时这一行也留着（`theme::HINTS_H`），因为一行在打字中途出现会把正文顶一下。正在打的查询（`:`、`/`、`?`、`select:`、`split:`、`keep:`、`remove:`、`file:`）从左边缘起写，和 hx 把提示行当输入行用一致。
+- 还没凑齐的按键（计数 `3`、计数加前缀 `2g`、`m`/`ms`、`"`）画在**状态栏中间**（`status_strip.rs` 的
+  `painter().text(status.center(), …)`，用强调色）；输入行本身（`:`、`/`、`?`、`select:`、`split:`、
+  `keep:`、`remove:`、`file:`）画在状态栏上方那一行的左边缘（`src/app/status_hints.rs`），提示句子右对齐。
+  这一行空着时也保留（`theme::PROMPT_H` + `PROMPT_GAP`），否则打字中途出现会把正文顶一下；两张条带合起来
+  的高度是 `theme::STRIPS_H`，卡片就贴着它上面画。
 - 前缀不能吞掉计数：`2g` 要一直等到第二个键才把它交给命令（`Helix::pending_text`、`Helix::feed` 里的 `count` 保留）。
 - 选区类提示（`select:` / `split:` / `keep:` / `remove:`）和 `:`、`search:`、`file:`、`"` 一样都
   落在这一行，同一时刻只有一个活着（`src/app/helix_gate.rs` 的 `prompt_line`）；卡片（`Space`、
@@ -301,7 +307,12 @@ hx 把它们绑在 `indent` / `unindent` 上（`helix-term/src/commands.rs:4856`
 
 - hx 的 `>` 是等动作的 operator（`>>` 才是整行）；这个编辑器没有 operator-pending 模型，`>` 对当前
   选区覆盖的行立即生效，等价于 hx 的 `>>` 落在空选区上。
-- 缩进单位取 `settings.indent_unit()`；散文没有自己的缩进单位，于是用 hx 的 tab。
+- 缩进单位按扩展名取（`src/app/helix_indent.rs::unit_for`）：`rs py java kt cs php` 四空格，`go c h
+  cc cpp hpp mk` 一个 tab，`js ts jsx tsx json css scss html xml yml yaml toml md lua sql` 两空格，
+  **其余一律一个空格**。hx 用的是每种语言的 `indent_style`，这里没有语言配置，用一张小表代替；散文
+  因此拿到一个空格，而不是以前硬编码的 tab。
+- hx 的 `indent` 会 `exit_select_mode` 但保留选区范围；这里同样**不坍缩**：`xxx>>>` 连按三次缩进
+  同一批行，因为 `shift_lines` 返回映射后的 `Range`（而不是光标点）。
 
 实现在 `src/app/helix_indent.rs`（`shift_lines`），由 `helix_run::keys` 在收集到的字符里认出 `>` /
 `<` 并吃掉前面的计数；纯函数用例在 `src/app/helix_indent_tests.rs`，整帧用例在
@@ -631,15 +642,34 @@ hx 的 `Space f` 打开自己的文件选择器（`file_picker`）：一张卡�
 `src/app/helix_gate.rs` 接管按键和提示行，`src/app/viewer_body.rs` 每帧画卡并把 `take` 到的路径交给
 `App::open`；用例在 `src/app/helix_picker_tests.rs`。
 
+## 验收后的一轮修正（hx 实测对照）
+
+- `b` / `B` 的块光标：范围是反向的（`b` 之后 anchor 6、head 4），文档只存一个 anchor 和一个 caret，
+  `helix_apply::sync` 现在把 caret 放在范围的 head 端，所以块画在词首而不是词尾；正向范围仍按 hx 的
+  `cursor() = prev_char(head)` 左移一格。
+- `X`（`extend_to_line_bounds`）按 `Range::line_range` 的规则取行：行的判定用 `prev_char(to)`，所以
+  `XX == X`、`xX == X`（实测三种都只删一行）。`x`（`select_line_impl`）带计数，`3x` 选三行。
+- `v j` / `v k` 的宽度：hx 的竖直运动把块停在落点上，扩展时远端在落点后一格（`v j` 在 `a\nb\nc` 上覆盖
+  `a\nb`），向上扩展则保留 head、把 anchor 移到落点行。
+- `J` / `Alt-J` 一起改写成 `join_selections_impl` 的移植：每个行折替换成「行尾 + 下一行行首空白」→ 一个
+  空格（下一行全是空白时不加空格），首行自己的尾随空白保留（`a  \n  b` 合出 `a   b`）。以前 `J` 会把
+  下一行整行删掉。
+- 插入模式下 `Esc` 一定回普通模式：`helix_run::keys` 以前把所有 `Event::Key` 都放在 `!inserting` 后面
+  读，`Esc` 因此永远读不到；现在 `Esc` 不受这个门控（补全卡自己吃 `Esc` 时也会调
+  `helix_run::leave_insert`）。`Ctrl-a` / `Ctrl-x` 两个都在（`helix_chords` 的 `Key::A` / `Key::X` +
+  ctrl）。
+
 ## Simplified
-- Registers: `"` picks `_` or a named register; `#` `.` `%` `+` `*` are not wired, and there is no
-  uppercase-append rule because hx has none either.
-- Search: `/` `?` `n` `N` use this editor's own find results, which are literal, not hx's regex;
-  the `Ctrl+F` bar is still there for the non-Helix modes. The selection prompts (`s`, `S`, `K`,
-  `A-K`) do use the regex, with hx's smart case and multi-line flags.
-- Macros (`q`, `Q`), and the pickers that need an index of the workspace. Match mode exists as
-  `ms` (surround), `md` (delete a pair), `mr` (replace a pair) and `mm` (jump to the matching
-  bracket); multi-selection as `C`, `,`, `s`, `S`, `A-s`, `K` and `A-K`.
+- Registers: `"` picks `_`, `#`, `.`, `%`, `+`, `*` or a named register; a yank takes one value per
+  selection and a paste hands them out in document order, repeating the last one when they run out.
+  There is no uppercase-append rule because hx has none either.
+- Search: `/` `?` `n` `N` and the selection prompts (`s`, `S`, `K`, `A-K`) all run hx's regex with
+  its smart case and multi-line flags (`src/app/helix_regex.rs`); the `Ctrl+F` bar is still there
+  for the non-Helix modes.
+- The pickers that need an index of the workspace (`<space>s`, `<space>S`, `<space>d`, `<space>D`).
+  Match mode exists as `ms` (surround), `md` (delete a pair), `mr` (replace a pair) and `mm` (jump
+  to the matching bracket); multi-selection as `C`, `,`, `s`, `S`, `A-s`, `K` and `A-K`; macros as
+  `Q` / `q`.
 
 ## Deliberately absent
 

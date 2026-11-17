@@ -105,8 +105,7 @@ pub(crate) fn leave_insert(ctx: &egui::Context) {
 /// Text events carry the characters (`h`, `d`, `3`); named keys only matter for Escape. Chords
 /// such as Ctrl+S never reach here — the action layer runs earlier and consumes them.
 ///
-/// `unit` is one indentation level as the reader configured it, for `>` and `<`.
-pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
+pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc) -> bool {
     let ctx = ui.ctx();
     if !enabled(ctx) {
         return false;
@@ -121,16 +120,16 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
         for event in &input.events {
             match event {
                 egui::Event::Text(text) if !inserting => chars.extend(text.chars()),
-                egui::Event::Key { key, pressed: true, modifiers, .. } if !inserting => {
-                    match key {
-                        egui::Key::Escape if !modifiers.command => escape = true,
-                        // The prompt takes these two; a command never starts with them, so
-                        // reading them here cannot steal a key from the translator.
-                        egui::Key::Enter => enter = true,
-                        egui::Key::Backspace => backspace = true,
-                        _ => {}
-                    }
-                }
+                // Escape is read while inserting too: it is the one key that leaves insert mode,
+                // and gating it on `!inserting` is why Escape used to do nothing there.
+                egui::Event::Key { key, pressed: true, modifiers, .. } => match key {
+                    egui::Key::Escape if !modifiers.command => escape = true,
+                    // The prompt takes these two; a command never starts with them, so reading
+                    // them here cannot steal a key from the translator.
+                    egui::Key::Enter if !inserting => enter = true,
+                    egui::Key::Backspace if !inserting => backspace = true,
+                    _ => {}
+                },
                 _ => {}
             }
         }
@@ -252,7 +251,7 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
         split_newline: chords.split_newline,
     };
     if let Some(done) =
-        super::helix_gate::document_keys(ctx, doc, &mut state, &keys, unit, chords.drop_matching)
+        super::helix_gate::document_keys(ctx, doc, &mut state, &keys, chords.drop_matching)
     {
         return done;
     }

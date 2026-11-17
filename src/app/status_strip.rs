@@ -54,6 +54,20 @@ impl App {
         if let Some(message) = message {
             status_ui.label(egui::RichText::new(message).size(11.5).color(colour));
         }
+        // The buffer: the count and the prefix key a command is still waiting for. It sits in the
+        // middle of the bar, between the position on the left and the facts on the right, because
+        // a reader typing `3w` looks at the bar while both hands are on the keys.
+        if self.settings.key_mode == crate::settings::KeyMode::Helix
+            && let Some(pending) = crate::app::helix_gate::prompt_pending(ctx)
+        {
+            status_ui.painter().text(
+                status.center(),
+                egui::Align2::CENTER_CENTER,
+                pending,
+                egui::FontId::proportional(12.0),
+                theme::accent(),
+            );
+        }
         status_ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let eol_label = if self.active_uses_crlf() { "CRLF" } else { "LF" };
             if ui

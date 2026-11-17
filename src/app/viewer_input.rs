@@ -195,8 +195,7 @@ pub(crate) fn keyboard(
     // normal mode the translator owns the keys, in insert mode it only watches for Escape.
     if super::helix_run::enabled(ui.ctx()) {
         let normal = super::helix_run::modal(ui.ctx());
-        // `>` and `<` take the configured level; prose has none of its own, so it gets hx's tab.
-        changed |= super::helix_run::keys(ui, doc, indent.unwrap_or("\t"));
+        changed |= super::helix_run::keys(ui, doc);
         if normal {
             // hx's `C-b`/`C-f` page the cursor, `C-u`/`C-d` half a page.
             changed |= super::helix_page::keys(ui, doc, page);

@@ -34,13 +34,16 @@ fn a_count_repeats_the_level() {
 #[test]
 fn a_selection_shifts_every_line_it_covers_and_skips_blank_ones() {
     let mut doc = Doc::new("a\nb\nc\n".to_owned());
-    let landed = shift_lines(&mut doc, Range::new(0, 2), "\t", false, 1).expect("two lines move");
+    // hx's `line_range` reads the line of the character before `to`, so a range ending on the
+    // break of line two covers lines one and two.
+    let landed = shift_lines(&mut doc, Range::new(0, 3), "\t", false, 1).expect("two lines move");
     assert_eq!(doc.slice(0, doc.len()), "\ta\n\tb\nc\n");
-    // The selection's cursor is the line break it covers, so the head follows its line down.
-    assert_eq!(landed.head, 2, "the cursor keeps the character it was on");
+    // The selection survives the shift: hx maps the ranges through the same transaction, so a
+    // second `>` indents the same two lines instead of collapsing to the caret.
+    assert_eq!((landed.from(), landed.to()), (1, 5), "the selection moves with its lines");
 
     let mut doc = Doc::new("a\n\nb\n".to_owned());
-    shift_lines(&mut doc, Range::new(0, 2), "\t", false, 1).expect("the first line moves");
+    shift_lines(&mut doc, Range::new(0, 3), "\t", false, 1).expect("the first line moves");
     assert_eq!(doc.slice(0, doc.len()), "\ta\n\nb\n", "the blank line stays blank");
 }
 

@@ -150,37 +150,26 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
             done.insert = true;
         }
         Step::Join => {
-            let (row, _) = doc.line_col(helix.range.cursor(doc));
-            if row + 1 < doc.line_count() {
-                let end = line_break_start(doc, row);
-                let next = doc.index_of(row + 1, 0);
-                let next_end = line_break_start(doc, row + 1);
-                let tail = doc.slice(next, next_end);
-                let tail = tail.trim_start();
-                let separator = if tail.is_empty() { "" } else { " " };
-                doc.replace_range(end, next_end, separator);
-                done.changed = true;
-                helix.range = Range::point(end);
-                sync(doc, helix.range);
-            }
+            done.changed = join(doc, helix.range);
+            eprintln!(
+                "JOIN range={:?} changed={} text={:?}",
+                helix.range,
+                done.changed,
+                doc.slice(0, doc.len())
+            );
+            helix.range = Range::point(helix.range.cursor(doc).min(doc.len()));
+            sync(doc, helix.range);
         }
         Step::JoinSelections => {
-            // hx's `join_selections_space` replaces each line break inside a selection with one
-            // space; a selection that sits inside one line joins that line with the next one.
-            let (first, _) = doc.line_col(helix.range.from());
-            let mut last = doc.line_col(helix.range.to()).0;
-            if first == last && last + 1 < doc.line_count() {
-                last += 1;
-            }
-            if last > first {
-                let start = doc.index_of(first, 0);
-                let end = line_break_start(doc, last);
-                let joined = joined_lines(&doc.slice(start, end));
-                doc.replace_range(start, end, &joined);
-                done.changed = true;
-                helix.range = Range::point(start);
-                sync(doc, helix.range);
-            }
+            done.changed = join(doc, helix.range);
+            eprintln!(
+                "JOIN range={:?} changed={} text={:?}",
+                helix.range,
+                done.changed,
+                doc.slice(0, doc.len())
+            );
+            helix.range = Range::point(helix.range.cursor(doc).min(doc.len()));
+            sync(doc, helix.range);
         }
         Step::Undo => {
             done.changed = doc.undo();
@@ -217,31 +206,64 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
 
 /// A run of lines with each line break turned into one space, which is what `Alt-J` writes.
 ///
-/// hx trims the whitespace around each line break and leaves a single space; an empty line adds
-/// no space of its own.
-fn joined_lines(text: &str) -> String {
-    let mut pieces = text.split('\n');
-    let mut joined = pieces.next().unwrap_or_default().trim_end().to_owned();
-    for line in pieces {
-        let line = line.trim();
-        if line.is_empty() {
-            continue;
+/// Joins the lines a selection covers, transcribing hx's `join_selections_impl`.
+///
+/// One edit per line break inside the selection: the break and the next line's leading blanks go,
+/// a single space takes their place, and a next line that holds nothing but blanks adds no space.
+/// The first line's own trailing blanks stay — hx measures `a  \n  b` joined as `a   b`.
+fn join(doc: &mut Doc, range: Range) -> bool {
+    let (first, mut last) = rows_touched(doc, range);
+    if first == last {
+        if last + 1 >= doc.line_count() {
+            return false;
         }
-        if !joined.is_empty() {
-            joined.push(' ');
-        }
-        joined.push_str(line);
+        last += 1;
     }
-    joined
+    let mut changed = false;
+    for line in (first..last).rev() {
+        let start = line_break_start(doc, line);
+        let mut end = doc.index_of(line + 1, 0);
+        while end < doc.len() {
+            let ch = super::helix_word::char_at(doc, end);
+            if ch != ' ' && ch != '\t' {
+                break;
+            }
+            end += ch.len_utf8();
+        }
+        let blank = end == line_break_start(doc, line + 1);
+        doc.replace_range(start, end, if blank { "" } else { " " });
+        changed = true;
+    }
+    changed
+}
+
+/// The rows a selection touches, by hx's `Range::line_range` rule: the row of `from` through the
+/// row of the character before `to`.
+fn rows_touched(doc: &Doc, range: Range) -> (usize, usize) {
+    let (first, _) = doc.line_col(range.from());
+    let last = doc.prev_char(range.to()).max(range.from());
+    let (last, _) = doc.line_col(last);
+    (first, last)
 }
 
 /// Mirrors the range onto the document, so drawing and typing follow helix.
+///
+/// The document keeps an anchor and one caret, and the caret is the block hx draws. A
+/// backwards range (`b` leaves anchor 6, head 4) has to put the caret at `from`, or the block
+/// sat on the word's last character instead of its first.
 pub(crate) fn sync(doc: &mut Doc, range: Range) {
     let from = range.from().min(doc.len());
     let to = range.to().min(doc.len());
-    doc.move_caret(from, false);
-    if to != from {
-        doc.move_caret(to, true);
+    if range.head < range.anchor {
+        doc.move_caret(to, false);
+        if to != from {
+            doc.move_caret(from, true);
+        }
+    } else {
+        doc.move_caret(from, false);
+        if to != from {
+            doc.move_caret(to, true);
+        }
     }
 }
 
@@ -296,7 +318,12 @@ fn select_line(doc: &Doc, range: Range, count: usize) -> Range {
 
 /// hx's `extend_to_line_bounds` (`X`): the whole lines the selection touches, its direction kept.
 fn line_bounds(doc: &Doc, range: Range) -> Range {
-    let (start_line, end_line) = (doc.line_col(range.from()).0, doc.line_col(range.to()).0);
+    // hx's `Range::line_range` reads the line of the character BEFORE `to`, so a selection whose
+    // end sits exactly on a line break belongs to the line it covers. Reading `to`'s own line
+    // instead makes `X` grow a line on every second press — `XX` has to be `X`.
+    let (start_line, _) = doc.line_col(range.from());
+    let last = doc.prev_char(range.to()).max(range.from());
+    let (end_line, _) = doc.line_col(last);
     let start = doc.index_of(start_line, 0);
     let end = doc.index_of((end_line + 1).min(doc.line_count()), 0);
     if range.head < range.anchor { Range::new(end, start) } else { Range::new(start, end) }

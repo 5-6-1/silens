@@ -31,12 +31,11 @@ pub(crate) fn keys(
 /// and `s` / `K` / `A-K` (the selection prompts). They write the translator's state back before
 /// returning, because the caller only gets `Some(consumed)` and returns with it.
 pub(crate) fn document_keys(
-    ctx: &egui::Context, doc: &mut Doc, state: &mut Helix, keys: &helix_select::Keys, unit: &str,
-    remove: bool,
+    ctx: &egui::Context, doc: &mut Doc, state: &mut Helix, keys: &helix_select::Keys, remove: bool,
 ) -> Option<bool> {
     let done = if let Some(done) = helix_match::keys(ctx, doc, state, keys.chars, keys.escape) {
         done
-    } else if let Some(done) = helix_indent::keys(doc, state, keys.chars, unit) {
+    } else if let Some(done) = helix_indent::keys(ctx, doc, state, keys.chars) {
         done
     } else {
         helix_select::keys(ctx, doc, state, keys, remove)?
@@ -46,8 +45,9 @@ pub(crate) fn document_keys(
     Some(done)
 }
 
-/// What the prompt row under the status strip shows: the query being typed, else the message a
-/// search left behind, else the keys a command is still waiting for.
+/// What the prompt row above the status strip shows: the query being typed, else the note a
+/// command left behind. The keys a command is still waiting for are the status bar's business —
+/// see `prompt_pending`.
 /// The query a prompt is building, if one is up. It is typed at the left of the prompt row, the way
 /// hx prints `/`, `:` and its selection prompts where a reader starts reading.
 pub(crate) fn prompt_query(ctx: &egui::Context) -> Option<String> {
@@ -67,6 +67,26 @@ pub(crate) fn prompt_query(ctx: &egui::Context) -> Option<String> {
     helix_macro::pending(ctx)
 }
 
+/// The note a command leaves behind — "Wrapped around document", "no selections remaining",
+/// "macro @a is empty" — which belongs where the reader was typing, i.e. the prompt row.
+pub(crate) fn prompt_message(ctx: &egui::Context) -> Option<String> {
+    helix_run::search_state(ctx).message.clone()
+}
+
+/// The keys a command is still waiting for, and the count in front of them: what a reader calls
+/// the buffer (`3`, then `2g`, then `f`). hx prints them at the right of its prompt row; here they
+/// live in the middle of the status bar, where the eye lands while typing.
+pub(crate) fn prompt_pending(ctx: &egui::Context) -> Option<String> {
+    if let Some(line) = helix_register::prompt(ctx) {
+        return Some(line.to_owned());
+    }
+    if let Some(line) = helix_match::pending(ctx) {
+        return Some(line.to_owned());
+    }
+    helix_run::pending_text(ctx)
+}
+
+#[cfg(test)]
 pub(crate) fn prompt_line(ctx: &egui::Context) -> Option<String> {
     if let Some(line) = prompt_query(ctx) {
         return Some(line);

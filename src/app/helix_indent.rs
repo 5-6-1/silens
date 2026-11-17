@@ -1,11 +1,17 @@
 //! `>` and `<`: hx's `indent` / `unindent` (`helix-term/src/commands.rs:4856` and `:4879`).
 //!
 //! hx cuts the work in two. `get_lines` turns each selection into the lines its `line_range` covers
-//! (the line of `from` through the line of `to`, each line once); then `indent` inserts
-//! `indent_style.repeat(count)` at the start of every line that is not blank, and `unindent`
-//! deletes the leading blanks up to `count * indent_width` columns, measuring a tab as "round up to
-//! the next tab stop". Both leave select mode, and a position after an insertion ends up past it,
-//! which is why the cursor keeps the character it was on.
+//! (the line of `from` through the line before `to`); then `indent` inserts `indent_style.repeat
+//! (count)` at the start of every line that is not blank, and `unindent` deletes the leading blanks
+//! up to `count * indent_width` columns, measuring a tab as "round up to the next tab stop".
+//!
+//! Two things matter to a reader and are easy to get wrong:
+//!
+//! - The selection survives. hx maps the ranges through the same transaction, so a selection stays
+//!   a selection and `>>>` indents the same lines three levels instead of collapsing after the
+//!   first press.
+//! - The unit follows the file's language, like hx's `indent_style`: four spaces in Rust, two in
+//!   the data formats, a tab in Go and C, and a single space when nothing says otherwise.
 //!
 //! One deliberate difference is the key itself. hx's `>` is an operator that waits for a motion
 //! (`>>` for a line); this editor's model is "select, then act" — the same reason `d` deletes the
@@ -14,15 +20,50 @@
 use super::doc::Doc;
 use super::helix::{Helix, Range};
 
+/// The indentation this file should get. hx reads it from the language's `indent` table; the
+/// extension is the closest thing this editor has to a language.
+pub(crate) fn unit_for(path: Option<&std::path::Path>) -> &'static str {
+    let extension = path.and_then(std::path::Path::extension).and_then(std::ffi::OsStr::to_str);
+    match extension {
+        Some("rs" | "py" | "java" | "kt" | "cs" | "php") => "    ",
+        Some("go" | "c" | "h" | "cc" | "cpp" | "hpp" | "mk") => "\t",
+        Some(
+            "js" | "jsx" | "ts" | "tsx" | "json" | "css" | "scss" | "html" | "xml" | "yml" | "yaml"
+            | "toml" | "md" | "lua" | "sql",
+        ) => "  ",
+        // A file of unknown kind gets the narrowest honest step: one space. Anything wider invents
+        // a language the reader's file does not claim to be.
+        _ => " ",
+    }
+}
+
+/// Which unit `>` and `<` use, published once a frame by the frame that knows the file's path.
+fn unit_id() -> egui::Id {
+    egui::Id::unique("just-open/helix-indent-unit")
+}
+
+/// Publish the unit for this frame's file. Called from `viewer_body`, which is the only place that
+/// knows the path; the translator itself only ever sees one document.
+pub(crate) fn publish(ctx: &egui::Context, path: Option<&std::path::Path>) {
+    let unit = unit_for(path);
+    ctx.data_mut(|data| data.insert_temp(unit_id(), unit));
+}
+
+fn unit(ctx: &egui::Context) -> &'static str {
+    ctx.data(|data| data.get_temp::<&'static str>(unit_id())).unwrap_or(" ")
+}
+
 /// `>` and `<`: shift the lines the selection covers. They carry the count like the digits do, and
 /// they act at once — this editor's model is "select, then act", so `>` is hx's `>>` on an empty
 /// selection.
-pub(crate) fn keys(doc: &mut Doc, state: &mut Helix, chars: &[char], unit: &str) -> Option<bool> {
+pub(crate) fn keys(
+    ctx: &egui::Context, doc: &mut Doc, state: &mut Helix, chars: &[char],
+) -> Option<bool> {
     let [mark @ ('>' | '<')] = chars else {
         return None;
     };
     let count = state.count.take().unwrap_or(1);
-    let moved = shift_lines(doc, state.range, unit, *mark == '<', count);
+    let moved = shift_lines(doc, state.range, unit(ctx), *mark == '<', count);
     if let Some(range) = moved {
         state.range = range;
         super::helix_apply::sync(doc, range);
@@ -33,13 +74,15 @@ pub(crate) fn keys(doc: &mut Doc, state: &mut Helix, chars: &[char], unit: &str)
 /// A tab measures like hx's default `tab-width`, because that setting is not on this path.
 const TAB_STOP: usize = 4;
 
+/// One line's edit: where it starts, how many bytes it takes away, and what it puts in.
+type Edit = (usize, usize, Option<String>);
+
 /// Shift the lines the range covers by `count` levels. Returns the range it leaves behind, or
 /// `None` when nothing moved (every covered line blank, or no whitespace to take away).
 pub(crate) fn shift_lines(
     doc: &mut Doc, range: Range, unit: &str, dedent: bool, count: usize,
 ) -> Option<Range> {
-    let mut cursor = range.cursor(doc);
-    let mut changed = false;
+    let mut edits: Vec<Edit> = Vec::new();
     for row in covered_lines(doc, range) {
         let start = doc.index_of(row, 0);
         let end = super::helix_apply::line_break_start(doc, row);
@@ -53,26 +96,54 @@ pub(crate) fn shift_lines(
             if len == 0 {
                 continue;
             }
-            doc.replace_range(start, start + len, "");
-            cursor = if cursor >= start + len { cursor - len } else { start };
+            edits.push((start, len, None));
         } else {
-            let indent = unit.repeat(count);
-            doc.replace_range(start, start, &indent);
-            if start <= cursor {
-                cursor += indent.len();
-            }
+            edits.push((start, 0, Some(unit.repeat(count))));
         }
-        changed = true;
     }
-    changed.then_some(Range::point(cursor))
+    if edits.is_empty() {
+        return None;
+    }
+    // The range is mapped first, against the buffer as it stands, then the edits run from the
+    // last one back so that earlier offsets stay valid.
+    let from = mapped(range.from(), &edits);
+    let to = mapped(range.to(), &edits);
+    for (start, removed, insert) in edits.iter().rev() {
+        doc.replace_range(*start, start + removed, insert.as_deref().unwrap_or(""));
+    }
+    Some(if range.head < range.anchor { Range::new(to, from) } else { Range::new(from, to) })
 }
 
-/// The rows `range.line_range` covers: the line of `from` through the line of `to`, and `to` itself
-/// counts — hx selects by character, so a selection whose head sits on the first character of a line
-/// includes that line.
+/// Where a position lands after `edits`. An insertion at the position pushes it right, which is
+/// what hx's transaction does (the block ends up after the tabs it just wrote); a position inside
+/// a removal collapses to its start.
+///
+/// Every edit is compared against the ORIGINAL position: an edit further down the file must not
+/// move a position that started above it.
+fn mapped(position: usize, edits: &[Edit]) -> usize {
+    let mut delta: isize = 0;
+    for (start, removed, insert) in edits {
+        let inserted = insert.as_ref().map_or(0, String::len) as isize;
+        if position > *start && position < start + removed {
+            // Inside the run the edit takes away: the position collapses to its start.
+            delta += *start as isize - position as isize;
+        } else if position > *start {
+            delta += inserted - *removed as isize;
+        } else if position == *start && *removed == 0 {
+            // An insertion exactly at the position pushes it past the text just written.
+            delta += inserted;
+        }
+    }
+    (position as isize + delta).max(0) as usize
+}
+
+/// The rows `range.line_range` covers: the line of `from` through the line of the character before
+/// `to`. A selection whose end sits on a line break belongs to the line it covers, so `>>>` does
+/// not creep one line further on every press.
 fn covered_lines(doc: &Doc, range: Range) -> Vec<usize> {
     let first = doc.line_col(range.from()).0;
-    let last = doc.line_col(range.to().min(doc.len())).0;
+    let last_char = doc.prev_char(range.to()).max(range.from());
+    let last = doc.line_col(last_char).0;
     (first..=last).collect()
 }
 

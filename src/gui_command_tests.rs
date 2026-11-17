@@ -34,7 +34,7 @@ fn input(events: Vec<egui::Event>) -> egui::RawInput {
 fn step(ctx: &egui::Context, doc: &mut crate::app::doc::Doc, events: Vec<egui::Event>) {
     crate::test_frame::run(ctx, input(events), |ui| {
         crate::app::helix_run::publish(ui.ctx(), true);
-        crate::app::helix_run::keys(ui, doc, "\t");
+        crate::app::helix_run::keys(ui, doc);
     });
 }
 
@@ -155,4 +155,27 @@ fn the_prompt_row_puts_a_query_on_the_left() {
     }
     assert!(texts(&output).iter().any(|text| text == ":w"), "the row draws the line");
     assert!(xs.iter().any(|x| *x < rect.center().x), "the query reads from the left edge: {xs:?}");
+}
+
+fn key(key: egui::Key, modifiers: egui::Modifiers) -> egui::Event {
+    egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers }
+}
+
+fn mode(ctx: &egui::Context) -> crate::app::helix::Mode {
+    crate::app::helix_run::current_mode(ctx)
+}
+
+#[test]
+fn escape_leaves_insert_mode_and_control_x_takes_one_off_the_digit() {
+    let ctx = egui::Context::default();
+    let mut doc = crate::app::doc::Doc::new("v 5\n".to_owned());
+    step(&ctx, &mut doc, vec![typed("i")]);
+    assert_eq!(mode(&ctx), crate::app::helix::Mode::Insert, "`i` opens insert mode");
+    step(&ctx, &mut doc, vec![key(egui::Key::Escape, egui::Modifiers::NONE)]);
+    assert_eq!(mode(&ctx), crate::app::helix::Mode::Normal, "one Escape leaves insert mode");
+    // `Ctrl-x` decrements the digit under the cursor; `Ctrl-a` has had a test since it landed, and
+    // the reader reported the pair as half missing.
+    step(&ctx, &mut doc, vec![typed("ll")]);
+    step(&ctx, &mut doc, vec![key(egui::Key::X, egui::Modifiers::CTRL)]);
+    assert_eq!(doc.slice(0, doc.len()), "v 4\n");
 }

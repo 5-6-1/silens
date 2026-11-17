@@ -270,10 +270,50 @@ fn the_rows_a_reader_reported_hold_to_hx() {
     // Reports 9-11: `x` counts lines, `X` selects the lines it touches, and `<n>gg` is goto-line.
     let lines = "a\nb\nc\nd\ne\n";
     assert_eq!(run(lines, "3xd").0, "d\ne\n");
-    assert_eq!(run(lines, "xXd").0, "c\nd\ne\n");
+    // `X` is `extend_to_line_bounds`: it widens a selection to the lines it already touches and
+    // nothing more, so `XX` is `X` and `xX` is `X` (measured: all three delete one line).
+    assert_eq!(run(lines, "Xd").0, "b\nc\nd\ne\n");
+    assert_eq!(run(lines, "XXd").0, "b\nc\nd\ne\n");
+    assert_eq!(run(lines, "xXd").0, "b\nc\nd\ne\n");
     assert_eq!(run(lines, "3ggd").0, "a\nb\n\nd\ne\n");
     // Report 12: `;` collapses onto the selection's cursor, so `w;d` leaves the blank in place and
     // `e;d` takes the word and leaves its last character.
     assert_eq!(run(text, "w;d").0, "onetwo three\n");
     assert_eq!(run(text, "lle;d").0, "one tw three\n");
+}
+
+#[test]
+fn a_backwards_motion_leaves_the_block_on_the_word_it_stopped_at() {
+    let text = "one two three\n";
+    // hx draws the block on the character its head sits on. `b` walks back to the start of the
+    // previous word, so the block belongs on the `t` of `two`, not on the character behind the
+    // range's far end (which is where the document used to put its caret).
+    let (_, anchor, head, caret) = run(text, "lllllb");
+    assert_eq!((anchor, head), (6, 4), "the range runs backwards over `tw`");
+    assert_eq!(caret, 4, "and the block sits on its first character");
+    let (_, anchor, head, caret) = run(text, "wwb");
+    assert_eq!((anchor, head), (8, 4));
+    assert_eq!(caret, 4);
+}
+
+#[test]
+fn a_join_keeps_the_trailing_blanks_and_drops_the_leading_ones() {
+    // hx's `join_selections_impl` replaces the break and the next line's leading blanks with one
+    // space, and leaves the first line's own trailing blanks alone.
+    assert_eq!(run("a\nb\nc\n", "J").0, "a b\nc\n");
+    assert_eq!(run("a\nb\nc\n", "xJ").0, "a b\nc\n");
+    assert_eq!(run("a  \n  b\nc\n", "J").0, "a   b\nc\n");
+    // A next line that holds nothing but blanks adds no space at all.
+    assert_eq!(run("a\n\nb\n", "J").0, "a\nb\n");
+    // `J` used to replace the whole next line; the line after the join stays.
+    assert_eq!(run("a\nb\nc\n", "x x J").0, "a b\nc\n");
+}
+
+#[test]
+fn a_vertical_extend_reaches_the_character_it_lands_on() {
+    // hx: `v j` on "a\nb\nc" covers "a\nb" (0..3) and `d` leaves "\nc"; a second `j` covers 0..5.
+    // `k` keeps the head and moves the anchor, so `jj v k d` on four lines leaves "a\n\nd".
+    assert_eq!(run("a\nb\nc\n", "vjd").0, "\nc\n");
+    assert_eq!(run("a\nb\nc\n", "vjjd").0, "\n");
+    assert_eq!(run("a\nb\nc\nd\n", "jjvkd").0, "a\n\nd\n");
 }
