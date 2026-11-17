@@ -103,14 +103,14 @@ fn a_slash_query_lands_on_its_match() {
     step(&ctx, &mut doc, vec![typed("/")]);
     step(&ctx, &mut doc, vec![typed("two")]);
     assert_eq!(
-        crate::app::helix_run::prompt_line(&ctx).as_deref(),
+        crate::app::helix_gate::prompt_line(&ctx).as_deref(),
         Some("search:two"),
         "the query is typed on the prompt row"
     );
     step(&ctx, &mut doc, vec![enter()]);
     assert_eq!(doc.selection(), Some((4, 7)), "the match is the selection");
     assert_eq!(doc.caret(), 7, "the head sits past the match, as hx's range does");
-    assert_eq!(crate::app::helix_run::prompt_line(&ctx), None, "the prompt closed");
+    assert_eq!(crate::app::helix_gate::prompt_line(&ctx), None, "the prompt closed");
 }
 
 /// hx answers a repeat that runs off the end by wrapping and saying so on the prompt row; the
@@ -126,7 +126,7 @@ fn a_repeat_searches_again_and_names_the_wrap() {
     step(&ctx, &mut doc, vec![typed("n")]);
     assert_eq!(doc.selection(), Some((0, 1)), "wrapped to the first `a`");
     assert_eq!(
-        crate::app::helix_run::prompt_line(&ctx).as_deref(),
+        crate::app::helix_gate::prompt_line(&ctx).as_deref(),
         Some("Wrapped around document")
     );
 }
@@ -204,7 +204,7 @@ fn escape_closes_the_prompt_without_searching() {
             modifiers: egui::Modifiers::NONE,
         }],
     );
-    assert_eq!(crate::app::helix_run::prompt_line(&ctx), None);
+    assert_eq!(crate::app::helix_gate::prompt_line(&ctx), None);
     assert_eq!(doc.selection(), None, "nothing was selected");
     assert_eq!(doc.caret(), 0, "and the cursor stayed put");
 }
@@ -229,7 +229,7 @@ fn question_searches_backwards_and_capital_n_reverses() {
     step(&ctx, &mut doc, vec![enter()]);
     assert_eq!(doc.selection(), Some((8, 11)), "backwards from the start wraps to the last one");
     assert_eq!(
-        crate::app::helix_run::prompt_line(&ctx).as_deref(),
+        crate::app::helix_gate::prompt_line(&ctx).as_deref(),
         Some("Wrapped around document")
     );
 }
@@ -242,13 +242,13 @@ fn match_surround_wraps_the_character_under_the_cursor() {
     let ctx = egui::Context::default();
     let mut doc = crate::app::doc::Doc::new("abc\n".to_owned());
     step(&ctx, &mut doc, vec![typed("m")]);
-    assert_eq!(crate::app::helix_run::prompt_line(&ctx).as_deref(), Some("m"));
+    assert_eq!(crate::app::helix_gate::prompt_line(&ctx).as_deref(), Some("m"));
     step(&ctx, &mut doc, vec![typed("s")]);
-    assert_eq!(crate::app::helix_run::prompt_line(&ctx).as_deref(), Some("ms"));
+    assert_eq!(crate::app::helix_gate::prompt_line(&ctx).as_deref(), Some("ms"));
     step(&ctx, &mut doc, vec![typed("(")]);
     assert_eq!(doc.slice(0, doc.len()), "(a)bc\n");
     assert_eq!(doc.selection(), Some((0, 3)), "the pair is what `d` would take");
-    assert_eq!(crate::app::helix_run::prompt_line(&ctx), None, "the prompt closed");
+    assert_eq!(crate::app::helix_gate::prompt_line(&ctx), None, "the prompt closed");
 }
 
 /// A character that is not a verb closes match mode without editing anything, the way hx drops a
@@ -260,7 +260,7 @@ fn a_key_that_is_not_a_verb_leaves_the_text_alone() {
     step(&ctx, &mut doc, vec![typed("m")]);
     step(&ctx, &mut doc, vec![typed("x")]);
     assert_eq!(doc.slice(0, doc.len()), "abc\n");
-    assert_eq!(crate::app::helix_run::prompt_line(&ctx), None);
+    assert_eq!(crate::app::helix_gate::prompt_line(&ctx), None);
 }
 
 /// `"a` sends the yank to register `a` and leaves the unnamed buffer alone; `"ap` reads it back.
@@ -309,7 +309,7 @@ fn the_register_card_lists_what_the_registers_hold() {
     let ctx = egui::Context::default();
     let mut doc = crate::app::doc::Doc::new("one two three\n".to_owned());
     step(&ctx, &mut doc, vec![typed("\"")]);
-    assert_eq!(crate::app::helix_run::prompt_line(&ctx).as_deref(), Some("\""));
+    assert_eq!(crate::app::helix_gate::prompt_line(&ctx).as_deref(), Some("\""));
     step(&ctx, &mut doc, vec![typed("a")]);
     step(&ctx, &mut doc, vec![typed("w")]);
     step(&ctx, &mut doc, vec![typed("\"")]);

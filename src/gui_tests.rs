@@ -236,12 +236,19 @@ fn settled(ctx: &egui::Context, app: &mut crate::App, width: f32) {
     let before = app.state[0].view.wrap_cache.as_ref().map(|map| map.usable());
     for _ in 0..64 {
         sized_frame(ctx, app, width);
-        let settled = app.state[0]
+        let indexed = app.state[0]
             .view
             .wrap_cache
             .as_ref()
             .is_some_and(|map| map.is_complete() && Some(map.usable()) != before);
-        if settled {
+        if !indexed {
+            continue;
+        }
+        // The index can finish a frame before the view re-anchors its offset onto the new rows, and
+        // then the position read here is still the old one. Wait until it stops moving.
+        let first = top_row(app);
+        sized_frame(ctx, app, width);
+        if top_row(app) == first {
             return;
         }
     }

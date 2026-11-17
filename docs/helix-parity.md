@@ -30,6 +30,7 @@ wrong here even if it looks familiar from vim.
 | — | `Ctrl-a` `Ctrl-x` | bump the digit the cursor sits on by `1`, `Ctrl-x` the other way; a count multiplies the step |
 | — | `ms` | surround the selection with a pair; the key after `ms` picks it (`(`, `[`, `"`, …) |
 | — | `Space` | opens the command card (open file, save, undo, redo) |
+| — | `:` | names a command for the whole editor (`:w`, `:wq`, `:q`, `:q!`, `:qa`, `:wa`, `:open`), with a completion card |
 
 ## 状态栏与提示行
 
@@ -193,6 +194,42 @@ hx 的 `"` 绑在 `select_register`（`helix-term/src/commands.rs:5687`）：它
 实现在 `src/app/helix_register.rs`（`Registers` 的存读、`keys` 取名字、`show` 画卡片）；纯函数用例在
 `src/app/helix_register_tests.rs`，整帧用例在 `src/gui_status_tests.rs`。
 
+## 命令：`:`
+
+hx 的 `:` 不是"退出"的快捷键，而是整个编辑器的命令行：屏幕上打一个 `:`，底部提示行变成输入行，上方
+弹出候选命令列表和一张说明卡（实测 `:` 之后列出 quit、write、write-quit、open、buffer-previous……，
+说明卡写的是 "Write changes to disk. Accepts an optional path (:write some/path.txt) / Aliases: w /
+Flags: --no-format skip auto-formatting"）。回车执行，Esc 放弃；打进来的词不是命令时，hx 在提示行下面
+回一句 `unknown command`，并不执行。
+
+这一版能诚实地跑的命令只有 7 行（`src/app/helix_command.rs` 的 `TABLE`）：
+
+| 命令 | 别名 | 做什么 |
+|---|---|---|
+| `write` | `w` | 保存当前标签页 |
+| `write-quit` | `wq` | 保存并关掉当前标签页 |
+| `quit` | `q` | 关掉当前标签页（有改动时会问） |
+| `quit!` | | 直接关掉，不问 |
+| `quit-all` | `qa` | 关整个窗口（有改动时走同一个确认） |
+| `write-all` | `wa` | 保存所有有改动的标签页 |
+| `open` | `o` `e` `edit` | `:open <path>` 打开路径；只有 `:open` 打开选择框 |
+
+取舍：
+
+- 提示行、候选卡、说明卡都在状态栏上方那一行/那一块，和 `search:`、`m`、`2g`、`"` 共用——hx 也是
+  一根提示行，只是它把候选卡画在上一行。
+- 回车只把命令**登记**下来，真正执行在 `src/app/helix_command_run.rs`：它调用的是菜单和快捷键已经在
+  用的那些 `App` 入口（`save`、`request_close`、`close`、`finish_pending`、`open`），所以 `:q` 和点菜单
+  的"关闭"走同一条路，包括那条"有未保存的修改"的确认。
+- 没做的：`:lsp-*`、`:theme`、`:buffer-*`、`:earlier`/`:later`、`:sh`、`:pipe`、`:format` 这些要么要语言
+  服务器，要么要把编辑器状态暴露成可写的脚本接口，这一版都没有；`:w <path>` 也暂不支持另存。
+- `:write-all` 只写有改动且有文件名的标签页，未命名的标签页不会被批量弹保存框。
+
+实测参考：`:` 打开候选卡与 `unknown command` 的提示形状来自 `helix-term/src/ui/prompt.rs` 与
+`hxscreen.py` 的屏幕读取（不保存文件，只抓屏）。实现在 `src/app/helix_command.rs`（解析、候选、卡片）
+与 `src/app/helix_command_run.rs`（执行）；纯函数用例在 `src/app/helix_command_tests.rs`，整帧用例在
+`src/gui_command_tests.rs`。
+
 ## Simplified
 - Registers: `"` picks `_` or a named register; `#` `.` `%` `+` `*` are not wired, and there is no
   uppercase-append rule because hx has none either.
@@ -217,8 +254,11 @@ over editing.
 - `src/app/helix_number_tests.rs` — the `Ctrl-a` / `Ctrl-x` rows above.
 - `src/app/helix_search_tests.rs` — which match a query lands on, and when it wraps.
 - `src/app/helix_register_tests.rs` — the register name wait, the black hole, and the card's rows.
+- `src/app/helix_command_tests.rs` — the `:` table's spellings, `:open <path>`, and the candidate list.
 - `src/gui_helix_tests.rs` — the same keys through `viewer_body`, which is where a key can silently
   stop reaching the translator.
 - `src/gui_helix_menu_tests.rs` — the cards.
 - `src/gui_status_tests.rs` — the prompt row and the two keys that only exist as key events
   (`Ctrl-a` / `Ctrl-x`).
+- `src/gui_command_tests.rs` — the `:` line through a frame: the row it types on, the card, and the
+  command it hands the App.

@@ -1,0 +1,42 @@
+//! What takes over the bottom row while it waits — hx's `"` register name, its `:` command line,
+//! its `m` prefix card, and the search prompt. They are prompts rather than edits, so none of them
+//! belongs in the translator, and every one of them has to be read before the key that opened them
+//! reaches it.
+
+use super::{helix_command, helix_match, helix_register, helix_run};
+
+/// Hand the keys to whichever prompt is up. `Some(consumed)` means it took them; `None` means the
+/// translator should see them, which is the ordinary case.
+pub(crate) fn keys(
+    ctx: &egui::Context, chars: &[char], enter: bool, backspace: bool, escape: bool,
+) -> Option<bool> {
+    if let Some(done) = helix_command::keys(ctx, chars, enter, backspace, escape) {
+        return Some(done);
+    }
+    let mut registers = helix_register::read_state(ctx);
+    let done = helix_register::keys(&mut registers, chars, escape);
+    helix_register::write_state(ctx, registers);
+    done
+}
+
+/// What the prompt row under the status strip shows: the query being typed, else the message a
+/// search left behind, else the keys a command is still waiting for.
+pub(crate) fn prompt_line(ctx: &egui::Context) -> Option<String> {
+    let state = helix_run::search_state(ctx);
+    if let Some(prompt) = &state.prompt {
+        return Some(format!("search:{}", prompt.text));
+    }
+    if let Some(line) = helix_command::line(ctx) {
+        return Some(line);
+    }
+    if let Some(message) = &state.message {
+        return Some(message.clone());
+    }
+    if let Some(line) = helix_register::prompt(ctx) {
+        return Some(line.to_owned());
+    }
+    if let Some(line) = helix_match::pending(ctx) {
+        return Some(line.to_owned());
+    }
+    helix_run::pending_text(ctx)
+}

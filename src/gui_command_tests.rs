@@ -1,0 +1,99 @@
+//! The `:` line, driven the way a frame drives it: the row it types on, the card it offers, and the
+//! command it hands the App. Kept apart from `gui_status_tests` so both files stay inside the line
+//! budget, and because this one is about the command table rather than the strip.
+
+use egui::{Pos2, Rect, vec2};
+
+fn texts(output: &egui::FullOutput) -> Vec<String> {
+    fn walk(shape: &egui::epaint::Shape, words: &mut Vec<String>) {
+        match shape {
+            egui::epaint::Shape::Text(text) => words.push(text.galley.text().to_owned()),
+            egui::epaint::Shape::Vec(shapes) => {
+                for shape in shapes {
+                    walk(shape, words);
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut words = Vec::new();
+    for clipped in &output.shapes {
+        walk(&clipped.shape, &mut words);
+    }
+    words
+}
+
+fn input(events: Vec<egui::Event>) -> egui::RawInput {
+    egui::RawInput {
+        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 700.0))),
+        events,
+        ..Default::default()
+    }
+}
+
+fn step(ctx: &egui::Context, doc: &mut crate::app::doc::Doc, events: Vec<egui::Event>) {
+    crate::test_frame::run(ctx, input(events), |ui| {
+        crate::app::helix_run::publish(ui.ctx(), true);
+        crate::app::helix_run::keys(ui, doc, "\t");
+    });
+}
+
+fn typed(text: &str) -> egui::Event {
+    egui::Event::Text(text.to_owned())
+}
+
+fn enter() -> egui::Event {
+    egui::Event::Key {
+        key: egui::Key::Enter,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    }
+}
+
+/// `:` owns the bottom row the way hx's command prompt does: the line is typed there, the card
+/// lists what the line could become, and Enter hands the command to the App.
+#[test]
+fn the_colon_line_opens_on_the_prompt_row_and_names_a_command() {
+    let ctx = egui::Context::default();
+    let mut doc = crate::app::doc::Doc::new("one\n".to_owned());
+    step(&ctx, &mut doc, vec![typed(":")]);
+    assert_eq!(crate::app::helix_gate::prompt_line(&ctx).as_deref(), Some(":"));
+    // The card is an Area, so its shapes land on the frame after the one that lays it out.
+    let _ = crate::test_frame::run(&ctx, input(Vec::new()), |ui| {
+        crate::app::helix_command::show(ui.ctx());
+    });
+    let output = crate::test_frame::run(&ctx, input(Vec::new()), |ui| {
+        crate::app::helix_command::show(ui.ctx());
+    });
+    let words = texts(&output);
+    assert!(words.iter().any(|word| word == "Commands"), "no command card: {words:?}");
+    assert!(words.iter().any(|word| word == "write"), "the table is not listed: {words:?}");
+
+    step(&ctx, &mut doc, vec![typed("wq")]);
+    assert_eq!(crate::app::helix_gate::prompt_line(&ctx).as_deref(), Some(":wq"));
+    step(&ctx, &mut doc, vec![enter()]);
+    assert_eq!(
+        crate::app::helix_command::take(&ctx),
+        Some(crate::app::helix_command::Command::WriteQuit),
+        "Enter hands the command to the App"
+    );
+    assert_eq!(crate::app::helix_gate::prompt_line(&ctx), None, "the prompt closed");
+}
+
+/// A line that names nothing is answered on the prompt row instead of being run, the way hx says
+/// `unknown command` under the prompt.
+#[test]
+fn a_line_that_names_no_command_is_answered_on_the_prompt_row() {
+    let ctx = egui::Context::default();
+    let mut doc = crate::app::doc::Doc::new("one\n".to_owned());
+    step(&ctx, &mut doc, vec![typed(":")]);
+    step(&ctx, &mut doc, vec![typed("frobnicate")]);
+    step(&ctx, &mut doc, vec![enter()]);
+    assert_eq!(crate::app::helix_command::take(&ctx), None, "nothing to run");
+    assert_eq!(
+        crate::app::helix_gate::prompt_line(&ctx).as_deref(),
+        Some("unknown command: frobnicate")
+    );
+}

@@ -14,7 +14,7 @@ impl App {
         if self.settings.key_mode != crate::settings::KeyMode::Helix {
             return;
         }
-        let Some(text) = crate::app::helix_run::prompt_line(ctx) else {
+        let Some(text) = crate::app::helix_gate::prompt_line(ctx) else {
             return;
         };
         let mut hints_ui = egui::Ui::new(

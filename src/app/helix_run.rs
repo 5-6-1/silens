@@ -34,23 +34,12 @@ fn set_search_state(ctx: &egui::Context, state: helix_search::State) {
     ctx.data_mut(|data| data.insert_temp(search_id(), state));
 }
 
-/// What the prompt row under the status strip shows: the query being typed, else the message a
-/// search left behind, else the keys a command is still waiting for.
-pub(crate) fn prompt_line(ctx: &egui::Context) -> Option<String> {
-    let state = search_state(ctx);
-    if let Some(prompt) = &state.prompt {
-        return Some(format!("search:{}", prompt.text));
-    }
-    if let Some(message) = &state.message {
-        return Some(message.clone());
-    }
-    if let Some(line) = super::helix_register::prompt(ctx) {
-        return Some(line.to_owned());
-    }
-    if let Some(line) = super::helix_match::pending(ctx) {
-        return Some(line.to_owned());
-    }
-    pending_text(ctx)
+/// Put a line on the prompt row without a search behind it, the way hx answers a line it cannot
+/// run.
+pub(crate) fn set_message(ctx: &egui::Context, message: String) {
+    let mut state = search_state(ctx);
+    state.message = Some(message);
+    set_search_state(ctx, state);
 }
 
 /// The prefix card that is open this frame, if any.
@@ -249,14 +238,12 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
         set_search_state(ctx, search);
     }
 
-    // `"` picks the register the next yank, delete, paste or replace reads or writes, the way hx's
-    // `select_register` waits for one key; the card that lists them is drawn from this state.
-    let mut registers = super::helix_register::read_state(ctx);
-    if let Some(done) = super::helix_register::keys(&mut registers, &chars, escape) {
-        super::helix_register::write_state(ctx, registers);
+    // `"` and `:` are prompts: whichever is up owns the keys until it closes.
+    if let Some(done) = super::helix_gate::keys(ctx, &chars, enter, backspace, escape) {
         ctx.data_mut(|data| data.insert_temp(state_id(), state));
         return done;
     }
+    let mut registers = super::helix_register::read_state(ctx);
 
     // `m` is hx's match mode. The wait for its verb and its argument is a prompt, so it is read
     // here rather than in the translator, which cannot complete a pair on its own.
