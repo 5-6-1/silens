@@ -73,12 +73,24 @@ pub(crate) fn caret(
                 ui.fonts_mut(|fonts| fonts.glyph_width(font, ch))
             };
             if glyph > 0.5 {
-                (glyph, settings.palette.accent.gamma_multiply(0.85))
+                (glyph, settings.palette.accent.gamma_multiply(0.45))
             } else {
-                (place.row_h * 0.5, settings.palette.accent)
+                (place.row_h * 0.5, settings.palette.accent.gamma_multiply(0.6))
             }
         } else {
             (1.5, settings.palette.text)
+        };
+        // The block sits on the character the range would delete next, i.e. the last one it
+        // took, not on the exclusive end (hx's cursor()). A forward range therefore draws one
+        // glyph to the left of the caret.
+        let back = doc.selection().is_some() && doc.caret() == doc.selection().unwrap().1;
+        let x = if back {
+            let before = doc.prev_char(doc.caret());
+            let ch = doc.slice(before, doc.caret()).chars().next().unwrap_or(' ');
+            let glyph = ui.fonts_mut(|fonts| fonts.glyph_width(font, ch));
+            x - glyph
+        } else {
+            x
         };
         let rect = egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(width, place.row_h));
         painter.rect_filled(rect, 1.0, colour);

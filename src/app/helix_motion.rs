@@ -211,8 +211,9 @@ fn one_word(doc: &Doc, range: Range, target: WordTarget, long: bool) -> Range {
     match target {
         WordTarget::Next => {
             if !is_space(char_at(doc, at)) {
-                let start = word_start(doc, at, long);
-                return Range::new(start, word_end(doc, start, long));
+                // Inside a word w takes the rest of that word: on the c of "pencil" it
+                // selects "cil" and stops on the l, which is what hx does.
+                return Range::new(at, word_end(doc, at, long));
             }
             while is_space(char_at(doc, at)) {
                 let next = doc.next_char(at);
