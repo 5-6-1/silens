@@ -5,8 +5,12 @@ A lightweight, native file viewer and editor. Pure Rust (egui / eframe), no webv
 Primary targets are plain-text formats (code, config, logs, Markdown); Office files are
 supported as "good enough to read" structured previews, not as pixel-faithful reproductions.
 
-> **Status:** early scaffolding. The file classifier, project tooling and test corpus
-> exist; the viewer itself is not implemented yet.
+> **Status:** the viewer and editor are implemented. One window, tabs, and a text file or a
+> folder as the only two entry kinds. A file opens on the edit side; the render side follows the
+> configured format (Markdown, CSV, JSON, SVG, image, zip). Helix key mode, folds, wrapping,
+> search, sessions and crash snapshots are in place, along with a `--cmd` control channel and a
+> `--mcp` server over the same commands. The Helix port follows `hx 25.07.1`; what it matches and
+> what it deliberately leaves out is in [`docs/helix-parity.md`](./docs/helix-parity.md).
 
 Scope, non-goals and acceptance criteria live in [`本项目.md`](./本项目.md) (Chinese).
 
@@ -46,7 +50,22 @@ cargo test --locked
 ```
 
 No CI is configured yet; `scripts/check.ps1` is the single entry point a future CI would
-call. The gate is green; keep it that way before each commit.
+call. The gate is green; keep it that way before each commit. The suite is 7 library tests plus
+673 binary tests, 2 of them ignored benchmarks.
+
+## Control channel and MCP
+
+A running window answers commands on a loopback channel, so scripts and tests can drive it
+without touching the mouse:
+
+```powershell
+just-open --cmd status          # "1:1  ·  3 行\tUTF-8  ·  LF  ·  24 B"
+just-open --cmd open <path>     # opens a tab
+just-open --cmd read            # prints the buffer
+```
+
+The whole list is in [`docs/control.md`](./docs/control.md). `just-open --mcp` speaks JSON-RPC
+over stdio and formats every tool into one of those commands, so there is only one API.
 
 ## Layout
 
