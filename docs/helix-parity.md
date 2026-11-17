@@ -32,6 +32,7 @@ wrong here even if it looks familiar from vim.
 | — | `ms` | surround the selection with a pair; the key after `ms` picks it (`(`, `[`, `"`, …) |
 | — | `C` `,` | `C` copies the selection onto the next line and keeps both; `,` drops every selection but the primary |
 | — | `s` | selects every literal match inside the selection; the pattern is typed on the prompt row after a `select:` label |
+| — | `K` `A-K` | keep / remove the selections whose own text matches the literal pattern typed after `keep:` / `remove:` |
 | — | `Space` | opens the prefix card (open file, switch tab, save, undo, redo); the key printed on a row picks it |
 | — | `:` | names a command for the whole editor (`:w`, `:wq`, `:q`, `:q!`, `:qa`, `:wa`, `:open`), with a completion card |
 
@@ -221,8 +222,7 @@ pty 实测（`/home/yanho/hxpty.py`，`one\ntwo\nthree\n`）：`C` 本身不动�
 一个步骤先按字节位置**从下往上**应用到每个选区，上面一处的编辑因此不会挪动下面还没用到的偏移；
 `d` `x` `c` `~` `R` `p` 以及各种移动都对每个选区生效，状态栏的 `N sel` 数的是这些。
 
-没做的：`K`/`A-K`（保留/移除符合条件的选区），以及 `y` 只取主选区的文本
-（hx 会把每个选区的片段都写进寄存器）。
+没做的：`y` 只取主选区的文本（hx 会把每个选区的片段都写进寄存器）。
 
 ## 选匹配：`s`
 
@@ -241,6 +241,18 @@ pty 实测（`/home/yanho/hxpty.py`，键之间用空格分开，回车写作 `E
 提示行上先是 `select:`，键入后是 `select:a`，和 `/` `?` 共用同一行；`s` 只认 `pending_text()`
 为空时的单个 `s`，所以 `gs` 仍然到达翻译器。纯函数用例在 `src/app/helix_select_tests.rs`，
 整帧用例是 `src/gui_helix_tests.rs::s_selects_every_match_and_d_acts_at_each`。
+
+`K`（`keep_selections`）和 `A-K`（`remove_selections`）问的是同一个问题的两面：把同一套字面量
+模式跑在**选区自己的文本**上，`K` 留下命中的、`A-K` 去掉命中的。提示行分别是 `keep:` 和 `remove:`。
+
+| text | keys | 之后 |
+|---|---|---|
+| `one\ntwo\nthree` | `C C K t Enter d` | `one\nwo\nhree`（留下两个 `t`，各删一次） |
+| `one\ntwo\nthree` | `C C A-K t Enter d` | `ne\ntwo\nthree`（去掉两个 `t`，只剩 `o`） |
+
+有意的一处不同：hx 在一条都不剩时把选区清空并提示 `no selections remaining`；这里没有"空选区"
+这种状态，所以保留主选区，只在提示行说一句。另外 `C` 连按时，复制到已有选区所在位置的副本会被
+丢掉——hx 也是这样，三行按两次 `C` 是三个光标而不是四个。
 
 ## 寄存器：`"`
 
@@ -371,10 +383,10 @@ hx 的 `Space f` 打开自己的文件选择器（`file_picker`）：一张卡�
   uppercase-append rule because hx has none either.
 - Search: `/` `?` `n` `N` use this editor's own find results, not hx's regex; the `Ctrl+F` bar is
   still there for the non-Helix modes.
-- Macros (`q`, `Q`), `s` (select regex — `s` here takes a literal substring, not a regex) and the
-  pickers that need an index of the workspace. Match mode exists as `ms` (surround), `md` (delete a
-  pair), `mr` (replace a pair) and `mm` (jump to the matching bracket); multi-selection as `C`, `,`
-  and `s`.
+- Macros (`q`, `Q`), and the pickers that need an index of the workspace. The patterns `s`, `K`
+  and `A-K` take are literal substrings, not hx's regexes. Match mode exists as `ms` (surround),
+  `md` (delete a pair), `mr` (replace a pair) and `mm` (jump to the matching bracket);
+  multi-selection as `C`, `,`, `s`, `K` and `A-K`.
 
 ## Deliberately absent
 

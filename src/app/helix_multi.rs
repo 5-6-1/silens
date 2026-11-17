@@ -29,7 +29,11 @@ fn copy_onto_next_line(doc: &Doc, helix: &mut Helix) {
     all.extend(helix.others.iter().copied());
     for range in all {
         if let Some(copy) = shift_down(doc, range) {
-            helix.others.push(copy);
+            // A copy that lands where a selection already sits is dropped, which is what hx does:
+            // pressing `C` twice on three lines gives three cursors, not four.
+            if copy != helix.range && !helix.others.contains(&copy) {
+                helix.others.push(copy);
+            }
         }
     }
 }

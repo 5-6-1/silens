@@ -21,7 +21,12 @@ fn c_copies_the_selection_onto_the_next_line() {
     assert_eq!(helix.others[0].from(), 4, "the copy sits at the start of `two`");
 
     helix_multi::apply(&mut doc, Step::CopyOnNextLine, &mut helix, None);
-    assert_eq!(helix.others.len(), 3, "each selection gained a copy: 2 + 2");
+    assert_eq!(
+        helix.others.len(),
+        2,
+        "the copy `two` already had is not added twice, so three lines hold three cursors"
+    );
+    assert_eq!(helix.others[1].from(), 8, "the new copy is on `three`");
 }
 
 #[test]

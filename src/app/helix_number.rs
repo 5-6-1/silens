@@ -8,7 +8,19 @@
 //! in column 3. A cursor anywhere else, including on the `-` of a negative number, is left alone,
 //! and a count multiplies the step (`7` then `Ctrl-x` on `5` gives `-2`).
 use super::doc::Doc;
-use super::helix::Range;
+use super::helix::{Helix, Range};
+
+/// `Ctrl-a` and `Ctrl-x`: bump the digit the cursor sits on. A count typed in front multiplies the
+/// step, the way hx's `7` then `Ctrl-x` on `5` leaves `-2`.
+pub(crate) fn keys(doc: &mut Doc, state: &mut Helix, delta: i64) -> bool {
+    let count = state.count.take().unwrap_or(1);
+    let Some(moved) = bump(doc, state.range, delta, count) else {
+        return false;
+    };
+    state.range = moved;
+    super::helix_apply::sync(doc, moved);
+    true
+}
 
 /// Move the digit under the cursor by `delta * count`, returning where the cursor lands.
 ///

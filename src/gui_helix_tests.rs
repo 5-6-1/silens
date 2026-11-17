@@ -47,6 +47,16 @@ fn enter() -> Event {
     }
 }
 
+fn alt_k() -> Event {
+    Event::Key {
+        key: egui::Key::K,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::ALT,
+    }
+}
+
 #[test]
 fn h_and_l_move_the_cursor_one_character() {
     let ctx = egui::Context::default();
@@ -171,4 +181,44 @@ fn s_selects_every_match_and_d_acts_at_each() {
     frame(&ctx, &mut app, vec![typed("d")]);
     let doc = app.state[0].edit.editor.as_ref().expect("an editor");
     assert_eq!(doc.text(), " b  b\n", "`d` ran at each selection");
+}
+
+#[test]
+fn keep_filters_the_selections_by_their_own_text() {
+    let ctx = egui::Context::default();
+    let mut app = app_with("one\ntwo\nthree\n");
+    frame(&ctx, &mut app, Vec::new());
+    frame(&ctx, &mut app, vec![typed("C"), typed("C")]);
+    assert_eq!(crate::app::helix_run::selection_count(&ctx), 3, "three cursors");
+    frame(&ctx, &mut app, vec![typed("K")]);
+    frame(&ctx, &mut app, vec![typed("t")]);
+    frame(&ctx, &mut app, vec![enter()]);
+    assert_eq!(
+        crate::app::helix_run::selection_count(&ctx),
+        2,
+        "the two `t`s stayed, the `o` went"
+    );
+    frame(&ctx, &mut app, vec![typed("d")]);
+    let doc = app.state[0].edit.editor.as_ref().expect("an editor");
+    assert_eq!(doc.text(), "one\nwo\nhree\n", "`d` ran at the two kept selections");
+}
+
+#[test]
+fn remove_drops_the_selections_the_pattern_matches() {
+    let ctx = egui::Context::default();
+    let mut app = app_with("one\ntwo\nthree\n");
+    frame(&ctx, &mut app, Vec::new());
+    frame(&ctx, &mut app, vec![typed("C"), typed("C")]);
+    frame(&ctx, &mut app, vec![alt_k()]);
+    assert_eq!(
+        crate::app::helix_gate::prompt_line(&ctx).as_deref(),
+        Some("remove:"),
+        "`Alt-K` asks the same question the other way round"
+    );
+    frame(&ctx, &mut app, vec![typed("t")]);
+    frame(&ctx, &mut app, vec![enter()]);
+    assert_eq!(crate::app::helix_run::selection_count(&ctx), 1, "only the `o` is left");
+    frame(&ctx, &mut app, vec![typed("d")]);
+    let doc = app.state[0].edit.editor.as_ref().expect("an editor");
+    assert_eq!(doc.text(), "ne\ntwo\nthree\n", "`d` ran at the one selection left");
 }

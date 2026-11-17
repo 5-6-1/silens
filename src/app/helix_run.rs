@@ -14,7 +14,7 @@ fn mode_id() -> egui::Id {
     egui::Id::unique("just-open/helix")
 }
 
-fn state_id() -> egui::Id {
+pub(crate) fn state_id() -> egui::Id {
     egui::Id::unique("just-open/helix-state")
 }
 
@@ -119,13 +119,14 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
     }
     // While inserting, the editor owns the keys; only Escape comes through.
     let inserting = current_mode(ctx) == Mode::Insert;
-    let (chars, escape, enter, backspace, bump, repeat) = ui.input(|input| {
+    let (chars, escape, enter, backspace, bump, repeat, drop_matching) = ui.input(|input| {
         let mut chars = Vec::new();
         let mut escape = false;
         let mut enter = false;
         let mut backspace = false;
         let mut bump: Option<i64> = None;
         let mut repeat = false;
+        let mut drop_matching = false;
         for event in &input.events {
             match event {
                 egui::Event::Text(text) if !inserting => chars.extend(text.chars()),
@@ -137,6 +138,8 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
                         egui::Key::X if modifiers.ctrl => bump = Some(-1),
                         // `Alt-.` runs the last motion again — hx's `repeat_last_motion`.
                         egui::Key::Period if modifiers.alt => repeat = true,
+                        // `Alt-K` is hx's `remove_selections`, the `K` prompt the other way.
+                        egui::Key::K if modifiers.alt => drop_matching = true,
                         egui::Key::Escape if !modifiers.command => escape = true,
                         // The prompt takes these two; a command never starts with them, so
                         // reading them here cannot steal a key from the translator.
@@ -148,9 +151,16 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
                 _ => {}
             }
         }
-        (chars, escape, enter, backspace, bump, repeat)
+        (chars, escape, enter, backspace, bump, repeat, drop_matching)
     });
-    if chars.is_empty() && !escape && !enter && !backspace && bump.is_none() && !repeat {
+    if chars.is_empty()
+        && !escape
+        && !enter
+        && !backspace
+        && bump.is_none()
+        && !repeat
+        && !drop_matching
+    {
         return false;
     }
 
@@ -252,34 +262,17 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
     }
     let mut registers = super::helix_register::read_state(ctx);
 
-    // `m` is hx's match mode. The wait for its verb and its argument is a prompt, so it is read
-    // here rather than in the translator, which cannot complete a pair on its own.
-    if let Some(done) = super::helix_match::keys(ctx, doc, &mut state, &chars, escape) {
-        ctx.data_mut(|data| data.insert_temp(state_id(), state));
-        return done;
-    }
-
-    // `>` and `<` shift the lines the selection covers; `s` selects every match inside it.
-    if let Some(done) = super::helix_indent::keys(doc, &mut state, &chars, unit) {
-        ctx.data_mut(|data| data.insert_temp(state_id(), state));
-        return done;
-    }
+    // The prompts that finish on the document: `m`, `>` / `<`, and `s` / `K` / `A-K`. They cannot
+    // complete in the translator on their own, so they are read here.
+    let keys = super::helix_select::Keys { chars: &chars, enter, backspace, escape };
     if let Some(done) =
-        super::helix_select::keys(ctx, doc, &mut state, &chars, enter, backspace, escape)
+        super::helix_gate::document_keys(ctx, doc, &mut state, &keys, unit, drop_matching)
     {
-        ctx.data_mut(|data| data.insert_temp(state_id(), state));
         return done;
     }
 
-    // `Ctrl-a` and `Ctrl-x` bump the digit the cursor sits on; a count typed in front multiplies
-    // the step, the way hx's `7` then `Ctrl-x` on `5` leaves `-2`.
     if let Some(delta) = bump {
-        let count = state.count.take().unwrap_or(1);
-        if let Some(moved) = super::helix_number::bump(doc, state.range, delta, count) {
-            state.range = moved;
-            sync(doc, state.range);
-            changed = true;
-        }
+        changed |= super::helix_number::keys(doc, &mut state, delta);
     }
 
     // `Alt-.` runs the last motion again; `f` / `t` are the only motions hx stores.

@@ -3,7 +3,11 @@
 //! belongs in the translator, and every one of them has to be read before the key that opened them
 //! reaches it.
 
-use super::{helix_command, helix_match, helix_picker, helix_register, helix_run, helix_select};
+use super::doc::Doc;
+use super::helix::Helix;
+use super::{
+    helix_command, helix_indent, helix_match, helix_picker, helix_register, helix_run, helix_select,
+};
 
 /// Hand the keys to whichever prompt is up. `Some(consumed)` means it took them; `None` means the
 /// translator should see them, which is the ordinary case.
@@ -20,6 +24,25 @@ pub(crate) fn keys(
     let done = helix_register::keys(&mut registers, chars, escape);
     helix_register::write_state(ctx, registers);
     done
+}
+
+/// The prompts that finish their work on the document itself: `m` (match mode), `>` / `<` (indent)
+/// and `s` / `K` / `A-K` (the selection prompts). They write the translator's state back before
+/// returning, because the caller only gets `Some(consumed)` and returns with it.
+pub(crate) fn document_keys(
+    ctx: &egui::Context, doc: &mut Doc, state: &mut Helix, keys: &helix_select::Keys, unit: &str,
+    remove: bool,
+) -> Option<bool> {
+    let done = if let Some(done) = helix_match::keys(ctx, doc, state, keys.chars, keys.escape) {
+        done
+    } else if let Some(done) = helix_indent::keys(doc, state, keys.chars, unit) {
+        done
+    } else {
+        helix_select::keys(ctx, doc, state, keys, remove)?
+    };
+    let stored = state.clone();
+    ctx.data_mut(|data| data.insert_temp(helix_run::state_id(), stored));
+    Some(done)
 }
 
 /// What the prompt row under the status strip shows: the query being typed, else the message a
