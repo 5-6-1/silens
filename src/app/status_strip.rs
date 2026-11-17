@@ -39,7 +39,7 @@ impl App {
             let mode = crate::app::helix_run::current_mode(ctx);
             let label = match mode {
                 crate::app::helix::Mode::Normal => "普通",
-                crate::app::helix::Mode::Select => "选择",
+                crate::app::helix::Mode::Select => "扩展",
                 crate::app::helix::Mode::Insert => "插入",
             };
             status_ui

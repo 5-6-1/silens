@@ -128,7 +128,12 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc) -> bool {
     }
     // `Space` opens the card of what can be done to the file; the space itself is not a command.
     if state.mode == Mode::Normal && chars == [char::from(b' ')] {
-        set_menu(ctx, Menu::space());
+        // The same key twice closes the card it opened.
+        if menu(ctx).is_some() {
+            close_menu(ctx);
+        } else {
+            set_menu(ctx, Menu::space());
+        }
         return false;
     }
     // `g` begins a jump: show the keys that may follow it, then let the translator have the `g`.
