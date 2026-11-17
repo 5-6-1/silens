@@ -5,29 +5,61 @@ use super::{Action, Menu};
 #[test]
 fn the_space_card_offers_the_document_commands() {
     let menu = Menu::space();
-    assert_eq!(menu.rows.len(), 5);
+    assert_eq!(menu.rows.len(), 6);
     assert_eq!(menu.rows[0].0, "f");
     assert_eq!(menu.action(0), Action::Open);
-    assert_eq!(menu.action(1), Action::Save);
-    assert_eq!(menu.action(2), Action::Undo);
-    assert_eq!(menu.action(3), Action::Redo);
-    assert_eq!(menu.action(4), Action::Close);
+    assert_eq!(menu.action(1), Action::Buffers);
+    assert_eq!(menu.action(2), Action::Save);
+    assert_eq!(menu.action(3), Action::Undo);
+    assert_eq!(menu.action(4), Action::Redo);
+    assert_eq!(menu.action(5), Action::Close);
+}
+
+/// `Space b` is hx's buffer picker: one row per open tab, and the row the reader takes is the tab
+/// index itself.
+#[test]
+fn the_buffer_card_lists_one_row_per_tab() {
+    let names = ["one.txt".to_owned(), "two.txt".to_owned()];
+    let menu = Menu::buffers(&names);
+    assert_eq!(menu.rows, [("".to_owned(), names[0].clone()), ("".to_owned(), names[1].clone())]);
+    assert_eq!(menu.action(0), Action::Buffer(0));
+    assert_eq!(menu.action(1), Action::Buffer(1));
+    assert!(!menu.is_goto(), "the buffer card does not hand keys to the translator like `g` does");
 }
 
 #[test]
 fn the_goto_card_lists_every_g_binding() {
     let menu = Menu::goto();
-    let keys: Vec<&str> = menu.rows.iter().map(|(key, _)| *key).collect();
+    let keys: Vec<&str> = menu.rows.iter().map(|(key, _)| key.as_str()).collect();
     assert_eq!(keys, ["g", "G", "h", "l", "s"]);
     assert!(menu.is_goto());
 }
 
 #[test]
 fn every_row_says_what_it_does() {
-    for menu in [Menu::space(), Menu::goto()] {
+    for menu in [Menu::space(), Menu::goto(), Menu::buffers(&["one.txt".to_owned()])] {
         for (key, what) in &menu.rows {
-            assert!(!key.is_empty(), "a row without a key");
+            assert!(!key.is_empty() || !what.is_empty(), "a row with neither a key nor a word");
             assert!(!what.is_empty(), "the {key} row says nothing");
         }
     }
+}
+
+/// The key printed on a row is what picks it, the way hx's menu reads: `Space` then `b` opens the
+/// buffer list rather than closing the card and running `b` as a word motion.
+#[test]
+fn typing_the_key_on_a_row_picks_it() {
+    let ctx = egui::Context::default();
+    let mut menu = Menu::space();
+    // The frame that opens the card still holds the key that opened it, so draw it once first.
+    let _ = crate::test_frame::run(&ctx, egui::RawInput::default(), |_ui| {
+        let _ = super::show(&ctx, &mut menu);
+    });
+    let input =
+        egui::RawInput { events: vec![egui::Event::Text("b".to_owned())], ..Default::default() };
+    let mut picked = None;
+    let _ = crate::test_frame::run(&ctx, input, |_ui| {
+        picked = super::show(&ctx, &mut menu);
+    });
+    assert_eq!(picked, Some(Action::Buffers));
 }

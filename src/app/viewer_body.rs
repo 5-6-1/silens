@@ -286,6 +286,19 @@ impl crate::App {
                     super::helix_run::close_menu(ui.ctx());
                     self.apply(crate::Action::OpenFile, ui.ctx());
                 }
+                // hx's buffer picker: the tabs that are open, chosen like any other card row.
+                Some(super::helix_menu::Action::Buffers) => {
+                    let names: Vec<String> =
+                        self.tabs.iter().map(|tab| tab.name().to_owned()).collect();
+                    super::helix_run::set_menu(ui.ctx(), super::helix_menu::Menu::buffers(&names));
+                }
+                Some(super::helix_menu::Action::Buffer(index)) => {
+                    super::helix_run::close_menu(ui.ctx());
+                    if index < self.tabs.len() {
+                        self.active = index;
+                        self.render = None;
+                    }
+                }
                 Some(super::helix_menu::Action::Undo) => {
                     super::helix_run::close_menu(ui.ctx());
                     self.run(super::op::Op::Undo);

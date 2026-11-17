@@ -15,6 +15,10 @@ use crate::theme;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Action {
     Open,
+    /// Open the list of tabs to pick one from.
+    Buffers,
+    /// Switch to the tab at this index.
+    Buffer(usize),
     Save,
     Undo,
     Redo,
@@ -28,9 +32,12 @@ pub(crate) struct Menu {
     pub(crate) title: String,
     /// Drawn again on the bottom border, right aligned — Helix repeats the prefix there.
     pub(crate) footer: String,
-    rows: Vec<(&'static str, &'static str)>,
+    rows: Vec<(String, String)>,
     /// Which row Enter would take.
     pub(crate) chosen: usize,
+    /// True until the first frame has drawn it: the key that opened the card is still in this
+    /// frame's events, and reading it back would close the card the moment it appeared.
+    freshly: bool,
     kind: Kind,
 }
 
@@ -38,6 +45,7 @@ pub(crate) struct Menu {
 enum Kind {
     Space,
     Goto,
+    Buffers,
 }
 
 impl Menu {
@@ -46,14 +54,16 @@ impl Menu {
         Self {
             title: "Space".to_owned(),
             footer: "<space>".to_owned(),
-            rows: vec![
+            rows: pair_rows(&[
                 ("f", "打开文件…"),
+                ("b", "切换标签页…"),
                 ("w", "保存"),
                 ("u", "撤销"),
                 ("U", "重做"),
                 ("Esc", "关闭这份列表"),
-            ],
+            ]),
             chosen: 0,
+            freshly: true,
             kind: Kind::Space,
         }
     }
@@ -64,15 +74,28 @@ impl Menu {
         Self {
             title: "g".to_owned(),
             footer: "<g>".to_owned(),
-            rows: vec![
+            rows: pair_rows(&[
                 ("g", "跳到文件开头"),
                 ("G", "跳到文件结尾"),
                 ("h", "跳到行首"),
                 ("l", "跳到行尾"),
                 ("s", "跳到第一个非空白字符"),
-            ],
+            ]),
             chosen: 0,
+            freshly: true,
             kind: Kind::Goto,
+        }
+    }
+
+    /// `Space b`: hx's buffer picker, one row per open tab.
+    pub(crate) fn buffers(names: &[String]) -> Self {
+        Self {
+            title: "Buffers".to_owned(),
+            footer: "<space>b".to_owned(),
+            rows: names.iter().map(|name| (String::new(), name.clone())).collect(),
+            chosen: 0,
+            freshly: true,
+            kind: Kind::Buffers,
         }
     }
 
@@ -83,12 +106,19 @@ impl Menu {
     fn action(&self, row: usize) -> Action {
         match (self.kind, row) {
             (Kind::Space, 0) => Action::Open,
-            (Kind::Space, 1) => Action::Save,
-            (Kind::Space, 2) => Action::Undo,
-            (Kind::Space, 3) => Action::Redo,
+            (Kind::Space, 1) => Action::Buffers,
+            (Kind::Space, 2) => Action::Save,
+            (Kind::Space, 3) => Action::Undo,
+            (Kind::Space, 4) => Action::Redo,
+            (Kind::Buffers, index) => Action::Buffer(index),
             _ => Action::Close,
         }
     }
+}
+
+/// Static rows become owned ones so a card can also list names the reader owns (tabs).
+fn pair_rows(rows: &[(&'static str, &'static str)]) -> Vec<(String, String)> {
+    rows.iter().map(|(key, what)| ((*key).to_owned(), (*what).to_owned())).collect()
 }
 
 /// Paints the menu and answers the keys it owns this frame.
@@ -164,17 +194,22 @@ pub(crate) fn show(ctx: &egui::Context, menu: &mut Menu) -> Option<Action> {
                     );
                 }
                 let colour = if index == menu.chosen { palette.text } else { palette.text2 };
+                if !key.is_empty() {
+                    painter.text(
+                        egui::pos2(rect.left() + 12.0, top + 3.0),
+                        Align2::LEFT_TOP,
+                        key,
+                        egui::FontId::monospace(12.0),
+                        colour,
+                    );
+                }
                 painter.text(
-                    egui::pos2(rect.left() + 12.0, top + 3.0),
+                    egui::pos2(
+                        rect.left() + if key.is_empty() { 12.0 } else { 12.0 + key_width },
+                        top + 3.0,
+                    ),
                     Align2::LEFT_TOP,
-                    *key,
-                    egui::FontId::monospace(12.0),
-                    colour,
-                );
-                painter.text(
-                    egui::pos2(rect.left() + 12.0 + key_width, top + 3.0),
-                    Align2::LEFT_TOP,
-                    *what,
+                    what,
                     font.clone(),
                     colour,
                 );
@@ -186,6 +221,36 @@ pub(crate) fn show(ctx: &egui::Context, menu: &mut Menu) -> Option<Action> {
     }
     if enter {
         return Some(menu.action(menu.chosen));
+    }
+    let key_that_opened_it = std::mem::take(&mut menu.freshly);
+    if key_that_opened_it {
+        return None;
+    }
+    // `g` is different: hx runs the key as a jump (`gg` goes to the top), so the card stays a
+    // legend there and the translator sees the key.
+    if menu.kind == Kind::Goto {
+        return None;
+    }
+    // hx's card takes the key printed on the row, so `Space b` picks "buffers" the way the card
+    // says it does instead of closing it and sending `b` to the translator.
+    let typed = ctx.input_mut(|input| {
+        let mut typed = None;
+        input.events.retain(|event| match event {
+            egui::Event::Text(text) => match text.chars().next() {
+                Some(ch) if menu.rows.iter().any(|(key, _)| key.starts_with(ch)) => {
+                    typed = Some(ch);
+                    false
+                }
+                _ => true,
+            },
+            _ => true,
+        });
+        typed
+    });
+    if let Some(row) =
+        typed.and_then(|ch| menu.rows.iter().position(|(key, _)| key.starts_with(ch)))
+    {
+        return Some(menu.action(row));
     }
     None
 }

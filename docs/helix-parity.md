@@ -29,7 +29,7 @@ wrong here even if it looks familiar from vim.
 | 10.x | `/` `?` `n` `N` | search forward / backward with the prompt on the bottom row; `n` repeats, `N` reverses |
 | — | `Ctrl-a` `Ctrl-x` | bump the digit the cursor sits on by `1`, `Ctrl-x` the other way; a count multiplies the step |
 | — | `ms` | surround the selection with a pair; the key after `ms` picks it (`(`, `[`, `"`, …) |
-| — | `Space` | opens the command card (open file, save, undo, redo) |
+| — | `Space` | opens the prefix card (open file, switch tab, save, undo, redo); the key printed on a row picks it |
 | — | `:` | names a command for the whole editor (`:w`, `:wq`, `:q`, `:q!`, `:qa`, `:wa`, `:open`), with a completion card |
 
 ## 状态栏与提示行
@@ -233,6 +233,37 @@ Flags: --no-format skip auto-formatting"）。回车执行，Esc 放弃；打进
 `hxscreen.py` 的屏幕读取（不保存文件，只抓屏）。实现在 `src/app/helix_command.rs`（解析、候选、卡片）
 与 `src/app/helix_command_run.rs`（执行）；纯函数用例在 `src/app/helix_command_tests.rs`，整帧用例在
 `src/gui_command_tests.rs`。
+
+## 前缀卡：`Space` `g`
+
+hx 的前缀键会弹一张 bordered 卡片，列出"还能按哪些键"，每行是键 + 一句话；`helix-term/src/ui/menu.rs`
+负责排表，`popup.rs` 负责边框和右下角重复的前缀。这里的 `src/app/helix_menu.rs` 做的是同一件事。
+
+实测（pty，`Space` 与 `Space w`）：`Space` 的卡有 18 行，`f`/`F` 文件选择器、`b` 标签选择器、
+`j` 跳转列表、`s`/`S` 符号、`d`/`D` 诊断、`g` 改动文件、`a` code action、`w` 窗口、`y`/`Y`/`p` 剪贴板；
+`Space w` 再弹一张窗口卡（`v`/`s` 分屏、`q` 关、`o` 只留当前、`h/j/k/l` 切、`H/J/K/L` 换位、`n` 新草稿）。
+
+这一版只列能做实的行：
+
+| 卡 | 行 | 做什么 |
+|---|---|---|
+| `Space` | `f` | 打开文件… |
+| `Space` | `b` | 切换标签页…（再弹一张每标签一行的卡，回车切过去） |
+| `Space` | `w` `u` `U` | 保存、撤销、重做 |
+| `Space` | `Esc` | 关掉卡片 |
+| `g` | `g` `G` `h` `l` `s` | 文件首/尾、行首/尾、第一个非空白字符 |
+
+取舍：
+
+- 卡片里的键就是选择它：`Space` 之后按 `b` 直接进标签卡，不必先按方向键再回车（hx 的菜单也是这样读键）。
+  只有 `g` 卡例外——那里的键仍交给翻译器，`gg` 才能真的跳到文件开头。
+- 卡本身不占提示行：提示行留给 `:`、`search:`、`"`、`2g` 这些"正在输入"的东西，卡片浮在状态栏上方，
+  和 hx 把菜单画在正文上方一致。
+- 没做的行：`j` `s` `S` `d` `D` `g` `a` `'` `G` 需要语言服务器或跳转列表索引；`w` 窗口卡需要分屏，这版没有
+  分屏，所以整张窗口卡都不出现；`y`/`Y`/`p` 需要真剪贴板，留给后面。
+
+实现在 `src/app/helix_menu.rs`（卡片的行、`Space b` 的标签卡、按行键选择）与 `src/app/viewer_body.rs`
+（执行选中的行）；用例在 `src/app/helix_menu_tests.rs` 与 `src/gui_helix_menu_tests.rs`。
 
 ## Simplified
 - Registers: `"` picks `_` or a named register; `#` `.` `%` `+` `*` are not wired, and there is no
