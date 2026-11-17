@@ -179,3 +179,31 @@ fn a_count_survives_the_prefix_it_belongs_to() {
     helix.feed(Key::Char(' '));
     assert_eq!(helix.pending_text(), None, "the target arrived, so nothing is waiting");
 }
+
+/// hx selects what a verb wrote: `ywp` leaves the cursor on the pasted `a` (status 1:5), and
+/// `lyhR` on "ab" leaves "bb" with the cursor on the first `b` (1:1). A port that stepped past the
+/// insertion would report one column too far, and that is the column `d` then deletes.
+#[test]
+fn a_write_leaves_the_cursor_on_what_it_wrote() {
+    let (body, anchor, head, _) = run("abc def\n", "ywp");
+    assert_eq!(body, "abc adef\n", "`p` pastes after the word");
+    assert_eq!((anchor, head), (4, 5), "the pasted `a` is the selection");
+    let (body, anchor, head, _) = run("ab\n", "lyhR");
+    assert_eq!(body, "bb\n", "`R` overwrites the selection with the yank");
+    assert_eq!((anchor, head), (0, 1), "and selects what it wrote");
+}
+
+/// Case verbs touch the selection and nothing else: hx's `~` on "abc def" gives "Abc def" with
+/// the cursor still at 1:1, `vl~` gives "ABc def" at 1:2, and the backtick key lowercases only
+/// what is selected — "ABc" becomes "aBc", not "abc".
+#[test]
+fn case_verbs_touch_only_the_selection() {
+    let (body, anchor, head, _) = run("abc def\n", "~");
+    assert_eq!(body, "Abc def\n");
+    assert_eq!((anchor, head), (0, 1));
+    let (body, anchor, head, _) = run("abc def\n", "vl~");
+    assert_eq!(body, "ABc def\n");
+    assert_eq!((anchor, head), (0, 2));
+    let (body, _, _, _) = run("ABc def\n", "`");
+    assert_eq!(body, "aBc def\n");
+}

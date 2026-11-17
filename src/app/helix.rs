@@ -113,6 +113,12 @@ pub(crate) enum Step {
     Delete,
     Change,
     Yank,
+    /// `R`: write the yank over the selection, staying in normal mode.
+    Replace,
+    /// `~`: swap the case of every character the selection covers.
+    SwitchCase,
+    /// `` ` ``: make the selection lowercase.
+    ToLower,
     Paste {
         before: bool,
     },
@@ -241,6 +247,9 @@ impl Helix {
             'd' => Some(Step::Delete),
             'c' => Some(Step::Change),
             'y' => Some(Step::Yank),
+            'R' => Some(Step::Replace),
+            '~' => Some(Step::SwitchCase),
+            '`' => Some(Step::ToLower),
             'p' => Some(Step::Paste { before: false }),
             'P' => Some(Step::Paste { before: true }),
             'i' => self.enter(InsertKind::Before),

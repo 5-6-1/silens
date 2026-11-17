@@ -69,14 +69,57 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
                 }
             }
         }
+        Step::Replace => {
+            // hx's `R` writes the yank over the selection and stays in normal mode, unlike `c`
+            // which opens a hole for typing.
+            let text = clipboard.unwrap_or(&helix.paste).to_owned();
+            if !text.is_empty() {
+                let (from, to) = helix.range.min_width_1(doc);
+                doc.replace_range(from, to, &text);
+                done.changed = true;
+                // hx selects what it wrote — `lyhR` on "ab" leaves "bb" with the cursor on the
+                // first `b`, not after it.
+                helix.range = Range::new(from, from + text.len());
+                sync(doc, helix.range);
+            }
+        }
+        Step::SwitchCase | Step::ToLower => {
+            // The selection keeps its extent: `~` on "ab" leaves "AB" selected, so the next key
+            // acts on the same characters. A case change can alter the byte length (`ß`), so the
+            // range is rebuilt from the text that replaced it instead of being left alone.
+            let (from, to) = helix.range.min_width_1(doc);
+            let text = doc.slice(from, to);
+            let swapped = if matches!(step, Step::ToLower) {
+                text.to_lowercase()
+            } else {
+                text.chars()
+                    .map(|ch| {
+                        if ch.is_uppercase() {
+                            ch.to_lowercase().collect::<String>()
+                        } else {
+                            ch.to_uppercase().collect::<String>()
+                        }
+                    })
+                    .collect::<String>()
+            };
+            if swapped != text {
+                doc.replace_range(from, to, &swapped);
+                done.changed = true;
+                let backwards = helix.range.head < helix.range.anchor;
+                let end = from + swapped.len();
+                helix.range = if backwards { Range::new(end, from) } else { Range::new(from, end) };
+                sync(doc, helix.range);
+            }
+        }
         Step::Paste { before } => {
             let text = clipboard.unwrap_or(&helix.paste).to_owned();
             if !text.is_empty() {
                 let at = if before { helix.range.from() } else { helix.range.to() };
                 doc.replace_range(at, at, &text);
                 done.changed = true;
-                let end = at + text.len();
-                helix.range = Range::point(end);
+                // hx selects the pasted text: `ywp` on "abc def" puts the cursor on the `a` it
+                // pasted (1:5), it does not step past it.
+                helix.range = Range::new(at, at + text.len());
                 sync(doc, helix.range);
             }
         }

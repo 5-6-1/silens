@@ -24,6 +24,8 @@ wrong here even if it looks familiar from vim.
 | 8.1 | `"` | opens the register card (the registers themselves are not implemented yet) |
 | 9.x | `gg` `G` `gh` `gl` `gs` | file start / end, line start / end, first non-blank |
 | 10.x | `%` | whole file |
+| — | `R` | write the yank over the selection, then select what was written |
+| — | `~` `` ` `` | switch the case of the selection / make it lowercase, touching no other character |
 | — | `Space` | opens the command card (open file, save, undo, redo) |
 
 ## 状态栏与提示行
@@ -35,6 +37,22 @@ hx 的状态栏是两行：一行说状态，一行放还没凑齐的按键。�
 - 状态栏下面另起一行显示还没凑齐的按键，右对齐：裸计数显示 `3`，计数加前缀显示 `2g`。空着时这一行也留着（`theme::HINTS_H`），因为一行在打字中途出现会把正文顶一下。
 - 前缀不能吞掉计数：`2g` 要一直等到第二个键才把它交给命令（`Helix::pending_text`、`Helix::feed` 里的 `count` 保留）。
 - 有意的不同：位置读数（`行:列 · N 行`）仍在左边，hx 在右边；`--cmd status` 的输出保持原样，免得命令行和 MCP 的答复跟着界面一起变。
+
+## 写入类命令把光标留在写进去的文本上
+
+实测（hx 25.07.1，tmux 里送键、`capture-pane` 读状态栏、`:wq` 后用 `od -c` 读缓冲区）：
+
+| text | keys | 之后 | status | 结论 |
+|---|---|---|---|---|
+| `abc def` | `ywp` | `abc adef` | `1:5` | `p` 之后选中的是自己粘进去的 `a` |
+| `abc def` | `yP` | `aabc def` | `1:1` | `P` 同理，落在插入处 |
+| `ab` | `lyhR` | `bb` | `1:1` | `R` 覆盖一个字符（选区宽度），写完选中的是写入的文本 |
+| `abc def` | `~` | `Abc def` | `1:1` | 只动选区的第一个字符 |
+| `abc def` | `vl~` | `ABc def` | `1:2` | 选区宽度不变 |
+| `ABc def` | `` ` `` | `aBc def` | `1:1` | 只改选区，不是整行 |
+
+所以 `p`/`P`/`R` 之后的范围是"写进去的那段文本"，不是它后面的位置——差一列就会让紧跟着的 `d`
+多删一个字符。
 
 ## Simplified
 - Registers: one paste buffer plus the system clipboard. `"` shows a card, but only the default
