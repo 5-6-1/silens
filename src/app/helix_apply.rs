@@ -116,7 +116,10 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
         Step::Paste { before } => {
             let text = clipboard.unwrap_or(&helix.paste).to_owned();
             if !text.is_empty() {
-                let at = if before { helix.range.from() } else { helix.range.to() };
+                // hx's normal-mode selection covers one character, so `p` goes after it while this
+                // port's cursor can be a point: `y l p` on "xyz" leaves "xyzx" in hx, not "xyxz".
+                let (from, to) = helix.range.min_width_1(doc);
+                let at = if before { from } else { to };
                 doc.replace_range(at, at, &text);
                 done.changed = true;
                 // hx selects the pasted text: `ywp` on "abc def" puts the cursor on the `a` it

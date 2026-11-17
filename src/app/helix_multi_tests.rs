@@ -16,11 +16,11 @@ fn ready(text: &str, at: usize) -> (Doc, Helix) {
 #[test]
 fn c_copies_the_selection_onto_the_next_line() {
     let (mut doc, mut helix) = ready("one\ntwo\nthree\n", 0);
-    helix_multi::apply(&mut doc, Step::CopyOnNextLine, &mut helix, None);
+    helix_multi::apply(&mut doc, Step::CopyOnNextLine, &mut helix, &[]);
     assert_eq!(helix.others.len(), 1, "one copy joined the primary");
     assert_eq!(helix.others[0].from(), 4, "the copy sits at the start of `two`");
 
-    helix_multi::apply(&mut doc, Step::CopyOnNextLine, &mut helix, None);
+    helix_multi::apply(&mut doc, Step::CopyOnNextLine, &mut helix, &[]);
     assert_eq!(
         helix.others.len(),
         2,
@@ -32,15 +32,15 @@ fn c_copies_the_selection_onto_the_next_line() {
 #[test]
 fn the_last_line_has_no_copy_below_it() {
     let (mut doc, mut helix) = ready("one\ntwo\n", 8);
-    helix_multi::apply(&mut doc, Step::CopyOnNextLine, &mut helix, None);
+    helix_multi::apply(&mut doc, Step::CopyOnNextLine, &mut helix, &[]);
     assert!(helix.others.is_empty(), "there is no line to copy onto");
 }
 
 #[test]
 fn d_deletes_at_every_selection() {
     let (mut doc, mut helix) = ready("one\ntwo\nthree\n", 0);
-    helix_multi::apply(&mut doc, Step::CopyOnNextLine, &mut helix, None);
-    helix_multi::apply(&mut doc, Step::Delete, &mut helix, None);
+    helix_multi::apply(&mut doc, Step::CopyOnNextLine, &mut helix, &[]);
+    helix_multi::apply(&mut doc, Step::Delete, &mut helix, &[]);
     assert_eq!(doc.text(), "ne\nwo\nthree\n", "the character under each cursor went");
     assert_eq!(helix.range.from(), 0, "the primary keeps its place");
 }
@@ -48,9 +48,9 @@ fn d_deletes_at_every_selection() {
 #[test]
 fn a_step_moves_every_selection() {
     let (mut doc, mut helix) = ready("one\ntwo\nthree\n", 0);
-    helix_multi::apply(&mut doc, Step::CopyOnNextLine, &mut helix, None);
+    helix_multi::apply(&mut doc, Step::CopyOnNextLine, &mut helix, &[]);
     let step = Step::Move { motion: super::super::helix::Motion::WordNext, count: 1 };
-    helix_multi::apply(&mut doc, step, &mut helix, None);
+    helix_multi::apply(&mut doc, step, &mut helix, &[]);
     assert_eq!(helix.range.to(), 3, "the primary moved one word, stopping at the line end");
     let other = helix.others.first().expect("the copy is still there");
     assert_eq!(other.to(), 7, "and so did the copy");
@@ -59,8 +59,31 @@ fn a_step_moves_every_selection() {
 #[test]
 fn comma_drops_every_selection_but_the_primary() {
     let (mut doc, mut helix) = ready("one\ntwo\nthree\n", 0);
-    helix_multi::apply(&mut doc, Step::CopyOnNextLine, &mut helix, None);
-    helix_multi::apply(&mut doc, Step::KeepPrimary, &mut helix, None);
+    helix_multi::apply(&mut doc, Step::CopyOnNextLine, &mut helix, &[]);
+    helix_multi::apply(&mut doc, Step::KeepPrimary, &mut helix, &[]);
     assert!(helix.others.is_empty(), "only the primary is left");
     assert_eq!(helix.mode, Mode::Normal, "and the mode did not change");
+}
+
+#[test]
+fn a_paste_gives_each_selection_its_own_value() {
+    // hx's `paste_impl` walks one register value per selection; `C C "#p` on three lines pastes
+    // 1, 2 and 3 after the three cursors.
+    let (mut doc, mut helix) = ready("one\ntwo\nthree\n", 0);
+    // A normal-mode cursor covers one character in hx, and a paste goes after it.
+    helix.range = Range::new(0, 1);
+    helix_multi::apply(&mut doc, Step::CopyOnNextLine, &mut helix, &[]);
+    helix_multi::apply(&mut doc, Step::CopyOnNextLine, &mut helix, &[]);
+    let values = ["1".to_owned(), "2".to_owned(), "3".to_owned()];
+    helix_multi::apply(&mut doc, Step::Paste { before: false }, &mut helix, &values);
+    assert_eq!(doc.text(), "o1ne\nt2wo\nt3hree\n");
+}
+
+#[test]
+fn a_paste_repeats_the_last_value_once_they_run_out() {
+    let (mut doc, mut helix) = ready("one\ntwo\n", 0);
+    helix.range = Range::new(0, 1);
+    helix_multi::apply(&mut doc, Step::CopyOnNextLine, &mut helix, &[]);
+    helix_multi::apply(&mut doc, Step::Paste { before: false }, &mut helix, &["x".to_owned()]);
+    assert_eq!(doc.text(), "oxne\ntxwo\n");
 }

@@ -243,3 +243,19 @@ fn split_gives_one_selection_per_line() {
     let doc = app.state[0].edit.editor.as_ref().expect("an editor");
     assert_eq!(doc.text(), "\n\n\n", "each line's text went, the newlines stayed");
 }
+
+#[test]
+fn a_paste_from_the_count_register_gives_each_selection_one_value() {
+    let ctx = egui::Context::default();
+    let mut app = app_with("one\ntwo\nthree\n");
+    frame(&ctx, &mut app, Vec::new());
+    frame(&ctx, &mut app, vec![typed("C")]);
+    frame(&ctx, &mut app, vec![typed("C")]);
+    assert_eq!(crate::app::helix_run::selection_count(&ctx), 3, "three cursors");
+    frame(&ctx, &mut app, vec![typed("\"")]);
+    frame(&ctx, &mut app, vec![typed("#")]);
+    frame(&ctx, &mut app, vec![typed("p")]);
+    let doc = app.state[0].edit.editor.as_ref().expect("an editor");
+    // hx pastes 1, 2 and 3 after the three cursors: `C C "#p` leaves `o1ne\nt2wo\nt3hree`.
+    assert_eq!(doc.text(), "o1ne\nt2wo\nt3hree\n");
+}

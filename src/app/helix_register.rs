@@ -53,17 +53,24 @@ impl Registers {
     /// selections, the selections' own text, and the file name (hx's `display_name`, which is
     /// `[scratch]` for a document without a path). `+` and `*` ask the system clipboard and fall
     /// back to what this session last wrote there, which is hx's own order.
+    #[cfg(test)]
     pub(crate) fn read(&self, name: char, doc: &Doc, state: &Helix) -> Option<String> {
+        let values = self.values(name, doc, state);
+        (!values.is_empty()).then(|| values.join("\n"))
+    }
+
+    /// The values `name` holds. hx's paste walks one value per selection and repeats the last one
+    /// once they run out, which is why `#` and `.` come back as a list here.
+    pub(crate) fn values(&self, name: char, doc: &Doc, state: &Helix) -> Vec<String> {
         match name {
-            '_' => None,
-            '#' => {
-                let count = 1 + state.others.len();
-                Some((1..=count).map(|i| i.to_string()).collect::<Vec<_>>().join("\n"))
+            '_' => Vec::new(),
+            '#' => (1..=1 + state.others.len()).map(|index| index.to_string()).collect(),
+            '.' => fragments(doc, state),
+            '%' => vec![self.path.clone().unwrap_or_else(|| "[scratch]".to_owned())],
+            '+' | '*' => {
+                clipboard_text().or_else(|| self.values.get(&name).cloned()).into_iter().collect()
             }
-            '.' => Some(fragments(doc, state).join("\n")),
-            '%' => Some(self.path.clone().unwrap_or_else(|| "[scratch]".to_owned())),
-            '+' | '*' => clipboard_text().or_else(|| self.values.get(&name).cloned()),
-            _ => self.values.get(&name).cloned(),
+            _ => self.values.get(&name).cloned().into_iter().collect(),
         }
     }
 

@@ -241,3 +241,13 @@ fn percent_takes_the_whole_buffer() {
     let (body, _, _, _) = run(text, "%y");
     assert_eq!(body, text, "`y` takes everything without touching the text");
 }
+
+#[test]
+fn a_paste_goes_after_the_character_under_the_cursor() {
+    // hx keeps a one-character selection, so `y l l p` on "xyz" leaves "xyzx"; a point cursor
+    // that pasted at its own index would leave "xyxz".
+    let (body, _, _, _) = run("xyz\n", "yllp");
+    assert_eq!(body, "xyzx\n");
+    let (body, _, _, _) = run("xyz\n", "yllP");
+    assert_eq!(body, "xyxz\n", "`P` still goes before the character");
+}

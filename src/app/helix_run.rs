@@ -291,17 +291,17 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
         }
     }
 
-    // The paste buffer is the document's own yank, kept in the translator so `p` works without
-    // the system clipboard. A register picked with `"` replaces it for this command only.
+    // `p` reads the translator's own yank; a register picked with `"` replaces it for one command.
     let picked = registers.selected.take();
-    let mut paste = match picked {
-        Some(name) => registers.read(name, doc, &state).unwrap_or_default(),
-        None => state.paste.clone(),
+    // One paste value per selection, which is what hx's `paste_impl` walks.
+    let mut paste: Vec<String> = match picked {
+        Some(name) => registers.values(name, doc, &state),
+        None => vec![state.paste.clone()],
     };
     for ch in chars {
         if let Some(step) = state.feed(Key::Char(ch)) {
             super::helix_repeat::remember_step(ctx, &step);
-            let done = apply(doc, step, &mut state, Some(&paste));
+            let done = apply(doc, step, &mut state, &paste);
             if let Some(text) = done.yanked {
                 match picked {
                     // A named register takes the yank and leaves the unnamed one alone, which is
@@ -313,7 +313,7 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
                         Err(error) => set_message(ctx, error),
                     },
                     None => {
-                        paste = text.clone();
+                        paste = vec![text.clone()];
                         state.paste = text.clone();
                         ctx.copy_text(text);
                     }
@@ -327,7 +327,7 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
         }
     }
     if escape && let Some(step) = state.feed(Key::Escape) {
-        changed |= apply(doc, step, &mut state, Some(&paste)).changed;
+        changed |= apply(doc, step, &mut state, &paste).changed;
     }
     super::helix_register::write_state(ctx, registers);
     ctx.data_mut(|data| data.insert_temp(state_id(), state));

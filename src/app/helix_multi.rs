@@ -8,7 +8,9 @@ use super::doc::Doc;
 use super::helix::{Helix, Range, Step};
 use super::helix_apply::{self, Done};
 
-pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Option<&str>) -> Done {
+/// `paste` holds one value per selection, the way hx's `paste_impl` walks its values: the last one
+/// repeats when the selections outnumber them.
+pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, paste: &[String]) -> Done {
     match step {
         Step::CopyOnNextLine => {
             copy_onto_next_line(doc, helix);
@@ -18,8 +20,10 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
             helix.others.clear();
             Done::default()
         }
-        _ if helix.others.is_empty() => helix_apply::apply(doc, step, helix, clipboard),
-        _ => apply_to_each(doc, step, helix, clipboard),
+        _ if helix.others.is_empty() => {
+            helix_apply::apply(doc, step, helix, paste.first().map(String::as_str))
+        }
+        _ => apply_to_each(doc, step, helix, paste),
     }
 }
 
@@ -52,16 +56,26 @@ fn shift_down(doc: &Doc, range: Range) -> Option<Range> {
     Some(Range::new(column(range.anchor), column(range.head)))
 }
 
-fn apply_to_each(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Option<&str>) -> Done {
-    let mut all: Vec<(bool, Range)> = helix.others.drain(..).map(|range| (false, range)).collect();
-    all.push((true, helix.range));
+fn apply_to_each(doc: &mut Doc, step: Step, helix: &mut Helix, paste: &[String]) -> Done {
+    let primary = helix.range;
+    let mut all: Vec<(bool, Range, usize)> =
+        helix.others.drain(..).map(|range| (false, range, 0)).collect();
+    all.push((true, primary, 0));
+    // The values travel with the selections in document order, not in the bottom-up order the
+    // edits run in.
+    all.sort_by_key(|(_, range, _)| range.from());
+    for (index, entry) in all.iter_mut().enumerate() {
+        entry.2 = index;
+    }
     // Bottom up: a deletion below never shifts a range above it.
-    all.sort_by_key(|(_, range)| std::cmp::Reverse(range.from()));
+    all.sort_by_key(|(_, range, _)| std::cmp::Reverse(range.from()));
+    let last = paste.last().cloned();
     let mut merged = Done::default();
     let mut results: Vec<(bool, Range)> = Vec::new();
-    for (primary, range) in all {
+    for (primary, range, index) in all {
         helix.range = range;
-        let done = helix_apply::apply(doc, step, helix, clipboard);
+        let text = paste.get(index).cloned().or_else(|| last.clone()).unwrap_or_default();
+        let done = helix_apply::apply(doc, step, helix, Some(&text));
         results.push((primary, helix.range));
         merged.changed |= done.changed;
         merged.insert |= done.insert;
