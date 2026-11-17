@@ -12,7 +12,23 @@
 //! selection instead of waiting — so `>` shifts the lines of the current selection, which is hx's
 //! `>>` on an empty one. `helix-parity.md` records that.
 use super::doc::Doc;
-use super::helix::Range;
+use super::helix::{Helix, Range};
+
+/// `>` and `<`: shift the lines the selection covers. They carry the count like the digits do, and
+/// they act at once — this editor's model is "select, then act", so `>` is hx's `>>` on an empty
+/// selection.
+pub(crate) fn keys(doc: &mut Doc, state: &mut Helix, chars: &[char], unit: &str) -> Option<bool> {
+    let [mark @ ('>' | '<')] = chars else {
+        return None;
+    };
+    let count = state.count.take().unwrap_or(1);
+    let moved = shift_lines(doc, state.range, unit, *mark == '<', count);
+    if let Some(range) = moved {
+        state.range = range;
+        super::helix_apply::sync(doc, range);
+    }
+    Some(moved.is_some())
+}
 
 /// A tab measures like hx's default `tab-width`, because that setting is not on this path.
 const TAB_STOP: usize = 4;

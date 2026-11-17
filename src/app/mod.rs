@@ -63,6 +63,7 @@ pub(crate) mod helix_register;
 pub(crate) mod helix_repeat;
 pub(crate) mod helix_run;
 pub(crate) mod helix_search;
+pub(crate) mod helix_select;
 pub(crate) mod helix_step;
 pub(crate) mod helix_surround;
 pub(crate) mod helix_tabs;

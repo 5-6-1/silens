@@ -31,6 +31,7 @@ wrong here even if it looks familiar from vim.
 | — | `Ctrl-a` `Ctrl-x` | bump the digit the cursor sits on by `1`, `Ctrl-x` the other way; a count multiplies the step |
 | — | `ms` | surround the selection with a pair; the key after `ms` picks it (`(`, `[`, `"`, …) |
 | — | `C` `,` | `C` copies the selection onto the next line and keeps both; `,` drops every selection but the primary |
+| — | `s` | selects every literal match inside the selection; the pattern is typed on the prompt row after a `select:` label |
 | — | `Space` | opens the prefix card (open file, switch tab, save, undo, redo); the key printed on a row picks it |
 | — | `:` | names a command for the whole editor (`:w`, `:wq`, `:q`, `:q!`, `:qa`, `:wa`, `:open`), with a completion card |
 
@@ -220,8 +221,26 @@ pty 实测（`/home/yanho/hxpty.py`，`one\ntwo\nthree\n`）：`C` 本身不动�
 一个步骤先按字节位置**从下往上**应用到每个选区，上面一处的编辑因此不会挪动下面还没用到的偏移；
 `d` `x` `c` `~` `R` `p` 以及各种移动都对每个选区生效，状态栏的 `N sel` 数的是这些。
 
-没做的：`s`（`select_regex`，要正则提示行）、`K`/`A-K`（保留/移除符合条件的选区），
-以及 `y` 只取主选区的文本（hx 会把每个选区的片段都写进寄存器）。
+没做的：`K`/`A-K`（保留/移除符合条件的选区），以及 `y` 只取主选区的文本
+（hx 会把每个选区的片段都写进寄存器）。
+
+## 选匹配：`s`
+
+hx 的 `s` 是 `select_regex`：它在**每个现有选区内部**跑一次正则，把每个命中变成一个新选区，
+所以平时要先 `%` 把整篇选上。这一版没有正则引擎、也不想为一个键引入依赖，于是把模式当成
+**字面量子串**，其余形状照抄：一个命中一个选区，第一个是主选区，其余的进 `Helix::others`，
+之后的 `d` `x` `c` `~` `R` 就对每一处生效。查询里有任一大写字母就区分大小写（hx 的 smart case）。
+
+pty 实测（`/home/yanho/hxpty.py`，键之间用空格分开，回车写作 `Enter`）：
+
+| text | keys | 之后 |
+|---|---|---|
+| `a b a b` | `% s a Enter d` | ` b  b`（两个 `a` 各删一次） |
+| `a b a b` | `s a Enter d` | ` b a b`（默认一字符选区只搜了光标下那一个字符，所以只剩一处） |
+
+提示行上先是 `select:`，键入后是 `select:a`，和 `/` `?` 共用同一行；`s` 只认 `pending_text()`
+为空时的单个 `s`，所以 `gs` 仍然到达翻译器。纯函数用例在 `src/app/helix_select_tests.rs`，
+整帧用例是 `src/gui_helix_tests.rs::s_selects_every_match_and_d_acts_at_each`。
 
 ## 寄存器：`"`
 
@@ -340,8 +359,8 @@ hx 的 `Space f` 打开自己的文件选择器（`file_picker`）：一张卡�
 - 只读一层、只做子串匹配，不做 hx 的递归 + 模糊匹配——这是这一版明确记下的简化，因为递归枚举
   一个大仓库要 ignore 规则，那属于另一件事。
 - 打开文件仍然走 `App::open`，和 `:open <路径>` 是同一条路，所以未保存提示、标签命名都一致。
-- 选择器自己的提示行占的是同一行：`:`、`search:`、`file:`、`"`、`m`/`ms`/`md`/`mr` 和待按的键都
-  在这行上，同时只有一个是活的。
+- 选择器自己的提示行占的是同一行：`:`、`search:`、`select:`、`file:`、`"`、`m`/`ms`/`md`/`mr`
+  和待按的键都在这行上，同时只有一个是活的。
 
 实现在 `src/app/helix_picker.rs`（`open` / `keys` / `show` / `take` / `start_dir`），由
 `src/app/helix_gate.rs` 接管按键和提示行，`src/app/viewer_body.rs` 每帧画卡并把 `take` 到的路径交给
@@ -352,9 +371,10 @@ hx 的 `Space f` 打开自己的文件选择器（`file_picker`）：一张卡�
   uppercase-append rule because hx has none either.
 - Search: `/` `?` `n` `N` use this editor's own find results, not hx's regex; the `Ctrl+F` bar is
   still there for the non-Helix modes.
-- Macros (`q`, `Q`), `s` (select regex) and the pickers that need an index of the workspace.
-  Match mode exists as `ms` (surround), `md` (delete a pair), `mr` (replace a pair) and `mm`
-  (jump to the matching bracket); multi-selection as `C` and `,`.
+- Macros (`q`, `Q`), `s` (select regex — `s` here takes a literal substring, not a regex) and the
+  pickers that need an index of the workspace. Match mode exists as `ms` (surround), `md` (delete a
+  pair), `mr` (replace a pair) and `mm` (jump to the matching bracket); multi-selection as `C`, `,`
+  and `s`.
 
 ## Deliberately absent
 
@@ -370,6 +390,8 @@ over editing.
   word-motion tables, copied verbatim.
 - `src/app/helix_indent_tests.rs` — the `>` / `<` rows above.
 - `src/app/helix_number_tests.rs` — the `Ctrl-a` / `Ctrl-x` rows above.
+- `src/app/helix_select_tests.rs` — the `s` rows above: one selection per match, smart case, and no
+  overlap.
 - `src/app/helix_search_tests.rs` — which match a query lands on, and when it wraps.
 - `src/app/helix_register_tests.rs` — the register name wait, the black hole, and the card's rows.
 - `src/app/helix_command_tests.rs` — the `:` table's spellings, `:open <path>`, and the candidate list.

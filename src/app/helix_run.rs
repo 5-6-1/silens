@@ -259,20 +259,16 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
         return done;
     }
 
-    // `>` and `<` shift the lines the selection covers — hx's `indent` / `unindent`. They carry the
-    // count like the number keys do, and they act at once: this editor's model is "select, then
-    // act", so `>` is hx's `>>` on an empty selection.
-    if let [mark @ ('>' | '<')] = chars.as_slice() {
-        let count = state.count.take().unwrap_or(1);
-        if let Some(moved) =
-            super::helix_indent::shift_lines(doc, state.range, unit, *mark == '<', count)
-        {
-            state.range = moved;
-            sync(doc, state.range);
-            changed = true;
-        }
+    // `>` and `<` shift the lines the selection covers; `s` selects every match inside it.
+    if let Some(done) = super::helix_indent::keys(doc, &mut state, &chars, unit) {
         ctx.data_mut(|data| data.insert_temp(state_id(), state));
-        return changed;
+        return done;
+    }
+    if let Some(done) =
+        super::helix_select::keys(ctx, doc, &mut state, &chars, enter, backspace, escape)
+    {
+        ctx.data_mut(|data| data.insert_temp(state_id(), state));
+        return done;
     }
 
     // `Ctrl-a` and `Ctrl-x` bump the digit the cursor sits on; a count typed in front multiplies

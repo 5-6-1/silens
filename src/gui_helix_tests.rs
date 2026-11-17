@@ -37,6 +37,16 @@ fn typed(text: &str) -> Event {
     Event::Text(text.to_owned())
 }
 
+fn enter() -> Event {
+    Event::Key {
+        key: egui::Key::Enter,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::default(),
+    }
+}
+
 #[test]
 fn h_and_l_move_the_cursor_one_character() {
     let ctx = egui::Context::default();
@@ -141,4 +151,24 @@ fn c_copies_the_cursor_and_d_acts_at_both() {
     frame(&ctx, &mut app, vec![typed("d")]);
     let doc = app.state[0].edit.editor.as_ref().expect("an editor");
     assert_eq!(doc.text(), "ne\nwo\nthree\n", "`d` ran at both cursors");
+}
+
+#[test]
+fn s_selects_every_match_and_d_acts_at_each() {
+    let ctx = egui::Context::default();
+    let mut app = app_with("a b a b\n");
+    frame(&ctx, &mut app, Vec::new());
+    frame(&ctx, &mut app, vec![typed("%")]);
+    frame(&ctx, &mut app, vec![typed("s")]);
+    frame(&ctx, &mut app, vec![typed("a")]);
+    assert_eq!(
+        crate::app::helix_gate::prompt_line(&ctx).as_deref(),
+        Some("select:a"),
+        "the pattern is typed on the prompt row"
+    );
+    frame(&ctx, &mut app, vec![enter()]);
+    assert_eq!(crate::app::helix_run::selection_count(&ctx), 2, "both `a`s became selections");
+    frame(&ctx, &mut app, vec![typed("d")]);
+    let doc = app.state[0].edit.editor.as_ref().expect("an editor");
+    assert_eq!(doc.text(), " b  b\n", "`d` ran at each selection");
 }
