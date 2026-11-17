@@ -26,6 +26,7 @@ wrong here even if it looks familiar from vim.
 | 10.x | `%` | whole file |
 | — | `R` | write the yank over the selection, then select what was written |
 | — | `~` `` ` `` | switch the case of the selection / make it lowercase, touching no other character |
+| 10.x | `/` `?` `n` `N` | search forward / backward with the prompt on the bottom row; `n` repeats, `N` reverses |
 | — | `Space` | opens the command card (open file, save, undo, redo) |
 
 ## 状态栏与提示行
@@ -53,6 +54,32 @@ hx 的状态栏是两行：一行说状态，一行放还没凑齐的按键。�
 
 所以 `p`/`P`/`R` 之后的范围是"写进去的那段文本"，不是它后面的位置——差一列就会让紧跟着的 `d`
 多删一个字符。
+
+## 查找：`/` `?` `n` `N`
+
+实测（hx 25.07.1，tmux 100x20 里送键，状态栏第 19 行、提示行第 20 行；回车后再按 `d`，用 `od -c`
+读缓冲区，删掉的字节就是命中的范围）：
+
+| text | keys | status | 按 `d` 之后 | 结论 |
+|---|---|---|---|---|
+| `one two one` | `/two` ⏎ | `1:7` | `one  one` | 从光标往后找，`two` 是 4..7 |
+| `one two one` | `/one` ⏎ | `1:11` | `one two ` | 不落在光标下的那个，跳到第二个 `one` |
+| `one two one` | `llllllll` `/one` ⏎ | `1:3` | ` two one` | 后面没有就绕回开头，并在提示行说 `Wrapped around document` |
+| `one two one` | `?one` ⏎ | `1:11` | `one two ` | `?` 从光标往前找，前面没有就绕到最后一个 |
+| `one two one` | `/ONE` ⏎ | `1:1` | `ne two one` | 查询里有一个大写字母就整词区分大小写（smart case），没命中就原地不动、提示行为空 |
+| `a b a b` | `/a` ⏎ `n` | `1:1` | ` b a b` | `n` 沿上次的方向再来一次，跑到头就绕回 |
+| `a b a b` | `/a` ⏎ `N` | `1:1` | ` b a b` | `N` 反向再来一次 |
+
+实现落在 `src/app/helix_search.rs`（`target` / `submit` / smart case）和 `src/app/helix_run.rs`
+（提示行接管按键、`n`/`N` 的重放），表里的每个用例都在 `src/app/helix_search_tests.rs` 与
+`src/gui_status_tests.rs` 里有对应的一条。
+
+两处刻意的取舍：
+
+- 提示行和"打了一半的命令"共用状态栏下那一行——hx 也是同一行，所以 `/` 的查询、`2g`、`Wrapped
+  around document` 这类消息不会互相抢位置，也不需要第二个横条。
+- 消息文本照抄 hx 的英文原文（`Wrapped around document`、`No more matches`），因为它们是提示行
+  的内容而不是界面文案；一次查找不算修改，不会把文件标脏。
 
 ## Simplified
 - Registers: one paste buffer plus the system clipboard. `"` shows a card, but only the default

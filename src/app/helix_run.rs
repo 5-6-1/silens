@@ -5,8 +5,9 @@
 
 use super::doc::Doc;
 use super::helix::{Helix, Key, Mode};
-use super::helix_apply::apply;
+use super::helix_apply::{apply, sync};
 use super::helix_menu::Menu;
+use super::helix_search::{self, Prompt, Search};
 
 fn mode_id() -> egui::Id {
     egui::Id::unique("just-open/helix")
@@ -18,6 +19,32 @@ fn state_id() -> egui::Id {
 
 fn menu_id() -> egui::Id {
     egui::Id::unique("just-open/helix-menu")
+}
+
+fn search_id() -> egui::Id {
+    egui::Id::unique("just-open/helix-search")
+}
+
+/// The prompt, the last search and the message for the prompt row.
+pub(crate) fn search_state(ctx: &egui::Context) -> helix_search::State {
+    ctx.data(|data| data.get_temp::<helix_search::State>(search_id()).unwrap_or_default())
+}
+
+fn set_search_state(ctx: &egui::Context, state: helix_search::State) {
+    ctx.data_mut(|data| data.insert_temp(search_id(), state));
+}
+
+/// What the prompt row under the status strip shows: the query being typed, else the message a
+/// search left behind, else the keys a command is still waiting for.
+pub(crate) fn prompt_line(ctx: &egui::Context) -> Option<String> {
+    let state = search_state(ctx);
+    if let Some(prompt) = &state.prompt {
+        return Some(format!("search:{}", prompt.text));
+    }
+    if let Some(message) = &state.message {
+        return Some(message.clone());
+    }
+    pending_text(ctx)
 }
 
 /// The prefix card that is open this frame, if any.
@@ -89,23 +116,30 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc) -> bool {
     }
     // While inserting, the editor owns the keys; only Escape comes through.
     let inserting = current_mode(ctx) == Mode::Insert;
-    let (chars, escape) = ui.input(|input| {
+    let (chars, escape, enter, backspace) = ui.input(|input| {
         let mut chars = Vec::new();
         let mut escape = false;
+        let mut enter = false;
+        let mut backspace = false;
         for event in &input.events {
             match event {
                 egui::Event::Text(text) if !inserting => chars.extend(text.chars()),
-                egui::Event::Key { key, pressed: true, modifiers, .. }
-                    if *key == egui::Key::Escape && !modifiers.command =>
-                {
-                    escape = true
+                egui::Event::Key { key, pressed: true, modifiers, .. } if !inserting => {
+                    match key {
+                        egui::Key::Escape if !modifiers.command => escape = true,
+                        // The prompt takes these two; a command never starts with them, so
+                        // reading them here cannot steal a key from the translator.
+                        egui::Key::Enter => enter = true,
+                        egui::Key::Backspace => backspace = true,
+                        _ => {}
+                    }
                 }
                 _ => {}
             }
         }
-        (chars, escape)
+        (chars, escape, enter, backspace)
     });
-    if chars.is_empty() && !escape {
+    if chars.is_empty() && !escape && !enter && !backspace {
         return false;
     }
 
@@ -146,6 +180,62 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc) -> bool {
         set_menu(ctx, Menu::goto());
     }
 
+    // The prompt owns the keys while it is up: a `d` typed into a query is a letter, not a
+    // command, so the translator never sees these.
+    let mut search = search_state(ctx);
+    if let Some(mut prompt) = search.prompt.take() {
+        search.message = None;
+        if escape {
+            set_search_state(ctx, search);
+            return false;
+        }
+        for ch in chars {
+            prompt.text.push(ch);
+        }
+        if backspace {
+            prompt.text.pop();
+        }
+        if !enter {
+            search.prompt = Some(prompt);
+            set_search_state(ctx, search);
+            return false;
+        }
+        run_search(doc, &mut state, &mut search, &prompt);
+        set_search_state(ctx, search);
+        ctx.data_mut(|data| data.insert_temp(state_id(), state));
+        return false;
+    }
+
+    // `/` and `?` open the prompt on the row the hints already use, rather than running a command.
+    if state.pending_text().is_none() && matches!(chars.as_slice(), ['/'] | ['?']) {
+        search.message = None;
+        search.prompt = Some(Prompt { forward: chars[0] == '/', text: String::new() });
+        set_search_state(ctx, search);
+        return false;
+    }
+
+    // `n` repeats the last search, `N` runs it the other way round.
+    if state.pending_text().is_none() && matches!(chars.as_slice(), ['n'] | ['N']) {
+        search.message = None;
+        match search.search.clone() {
+            Some(previous) => {
+                let forward = if chars[0] == 'n' { previous.forward } else { !previous.forward };
+                let prompt = Prompt { forward, text: previous.query };
+                run_search(doc, &mut state, &mut search, &prompt);
+            }
+            // hx answers a repeat with nothing to repeat on the prompt row.
+            None => search.message = Some("No more matches".to_owned()),
+        }
+        set_search_state(ctx, search);
+        ctx.data_mut(|data| data.insert_temp(state_id(), state));
+        return false;
+    }
+    // Any other key clears the message a search left, the way hx's prompt row clears.
+    if search.message.is_some() {
+        search.message = None;
+        set_search_state(ctx, search);
+    }
+
     // The paste buffer is the document's own yank, kept in the translator so `p` works without
     // the system clipboard (which a click elsewhere can change under us).
     let mut paste = state.paste.clone();
@@ -174,4 +264,19 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc) -> bool {
     }
     ctx.data_mut(|data| data.insert_temp(state_id(), state));
     changed
+}
+
+/// Run one search and put its match on the document.
+///
+/// The match becomes the selection and the document's caret follows it, so the viewer draws the
+/// block on the match's last character — where hx's status column reports it. A search is not an
+/// edit, so this never marks the document dirty.
+fn run_search(doc: &mut Doc, helix: &mut Helix, search: &mut helix_search::State, prompt: &Prompt) {
+    let Some(landed) = helix_search::submit(doc, helix.range, prompt) else {
+        return;
+    };
+    helix.range = landed.range;
+    sync(doc, landed.range);
+    search.search = Some(Search { query: prompt.text.clone(), forward: prompt.forward });
+    search.message = landed.message;
 }

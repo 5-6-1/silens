@@ -1,7 +1,9 @@
-//! The prompt line under the status strip: the keys typed but not yet run.
+//! The prompt line under the status strip: the keys typed but not yet run, and hx's search prompt.
 //!
 //! hx parks a half-typed command in a row of its own below the status line (`2g`, `f`, a bare
 //! count), because a key that does nothing yet is indistinguishable from a key that was lost.
+//! The same row is where hx puts its `/` and `?` prompt and the message a search leaves behind, so
+//! a query is typed where the reader is already looking.
 //! The row is drawn empty rather than removed: a line that appears mid-command moves the page
 //! under the reader's eyes, and pagination is not worth a hint.
 
@@ -12,7 +14,7 @@ impl App {
         if self.settings.key_mode != crate::settings::KeyMode::Helix {
             return;
         }
-        let Some(text) = crate::app::helix_run::pending_text(ctx) else {
+        let Some(text) = crate::app::helix_run::prompt_line(ctx) else {
             return;
         };
         let mut hints_ui = egui::Ui::new(

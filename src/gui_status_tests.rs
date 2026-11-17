@@ -63,3 +63,109 @@ fn a_finished_command_leaves_the_prompt_row_empty() {
     });
     assert!(texts(&output).is_empty(), "a completed command left a hint behind");
 }
+
+fn step(ctx: &egui::Context, doc: &mut crate::app::doc::Doc, events: Vec<egui::Event>) {
+    crate::test_frame::run(ctx, input(events), |ui| {
+        crate::app::helix_run::publish(ui.ctx(), true);
+        crate::app::helix_run::keys(ui, doc);
+    });
+}
+
+fn enter() -> egui::Event {
+    egui::Event::Key {
+        key: egui::Key::Enter,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    }
+}
+
+fn typed(text: &str) -> egui::Event {
+    egui::Event::Text(text.to_owned())
+}
+
+/// `/two` on "one two one" must land on `two`, the way hx reports it at 1:7 and `d` then removes
+/// exactly those three bytes. A port that searched from the line start would find `one` first.
+#[test]
+fn a_slash_query_lands_on_its_match() {
+    let ctx = egui::Context::default();
+    let mut doc = crate::app::doc::Doc::new("one two one\n".to_owned());
+    step(&ctx, &mut doc, vec![typed("/")]);
+    step(&ctx, &mut doc, vec![typed("two")]);
+    assert_eq!(
+        crate::app::helix_run::prompt_line(&ctx).as_deref(),
+        Some("search:two"),
+        "the query is typed on the prompt row"
+    );
+    step(&ctx, &mut doc, vec![enter()]);
+    assert_eq!(doc.selection(), Some((4, 7)), "the match is the selection");
+    assert_eq!(doc.caret(), 7, "the head sits past the match, as hx's range does");
+    assert_eq!(crate::app::helix_run::prompt_line(&ctx), None, "the prompt closed");
+}
+
+/// hx answers a repeat that runs off the end by wrapping and saying so on the prompt row; the
+/// message is the only place the reader learns the search did not stop at the last match.
+#[test]
+fn a_repeat_searches_again_and_names_the_wrap() {
+    let ctx = egui::Context::default();
+    let mut doc = crate::app::doc::Doc::new("a b a b\n".to_owned());
+    step(&ctx, &mut doc, vec![typed("/")]);
+    step(&ctx, &mut doc, vec![typed("a")]);
+    step(&ctx, &mut doc, vec![enter()]);
+    assert_eq!(doc.selection(), Some((4, 5)), "the second `a`");
+    step(&ctx, &mut doc, vec![typed("n")]);
+    assert_eq!(doc.selection(), Some((0, 1)), "wrapped to the first `a`");
+    assert_eq!(
+        crate::app::helix_run::prompt_line(&ctx).as_deref(),
+        Some("Wrapped around document")
+    );
+}
+
+/// Escape abandons the query: the row closes and the document is left where it was.
+#[test]
+fn escape_closes_the_prompt_without_searching() {
+    let ctx = egui::Context::default();
+    let mut doc = crate::app::doc::Doc::new("one two one\n".to_owned());
+    step(&ctx, &mut doc, vec![typed("/")]);
+    step(&ctx, &mut doc, vec![typed("two")]);
+    step(
+        &ctx,
+        &mut doc,
+        vec![egui::Event::Key {
+            key: egui::Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        }],
+    );
+    assert_eq!(crate::app::helix_run::prompt_line(&ctx), None);
+    assert_eq!(doc.selection(), None, "nothing was selected");
+    assert_eq!(doc.caret(), 0, "and the cursor stayed put");
+}
+
+/// `?` is the same prompt searching backwards, and `N` runs the last search the other way round:
+/// measured on hx, `/one` then `N` goes back to the first `one`, and `?one` from the start wraps
+/// to the last one and says so.
+#[test]
+fn question_searches_backwards_and_capital_n_reverses() {
+    let ctx = egui::Context::default();
+    let mut doc = crate::app::doc::Doc::new("one two one\n".to_owned());
+    step(&ctx, &mut doc, vec![typed("/")]);
+    step(&ctx, &mut doc, vec![typed("one")]);
+    step(&ctx, &mut doc, vec![enter()]);
+    assert_eq!(doc.selection(), Some((8, 11)), "the second `one`");
+    step(&ctx, &mut doc, vec![typed("N")]);
+    assert_eq!(doc.selection(), Some((0, 3)), "the other way round finds the first one");
+
+    let mut doc = crate::app::doc::Doc::new("one two one\n".to_owned());
+    step(&ctx, &mut doc, vec![typed("?")]);
+    step(&ctx, &mut doc, vec![typed("one")]);
+    step(&ctx, &mut doc, vec![enter()]);
+    assert_eq!(doc.selection(), Some((8, 11)), "backwards from the start wraps to the last one");
+    assert_eq!(
+        crate::app::helix_run::prompt_line(&ctx).as_deref(),
+        Some("Wrapped around document")
+    );
+}
