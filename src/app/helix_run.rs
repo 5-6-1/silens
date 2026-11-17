@@ -31,19 +31,11 @@ pub(crate) fn search_state(ctx: &egui::Context) -> helix_search::State {
     ctx.data(|data| data.get_temp::<helix_search::State>(search_id()).unwrap_or_default())
 }
 
-fn set_search_state(ctx: &egui::Context, state: helix_search::State) {
+pub(crate) fn set_search_state(ctx: &egui::Context, state: helix_search::State) {
     ctx.data_mut(|data| data.insert_temp(search_id(), state));
 }
 
-/// Put a line on the prompt row without a search behind it, the way hx answers a line it cannot
-/// run.
-pub(crate) fn set_message(ctx: &egui::Context, message: String) {
-    let mut state = search_state(ctx);
-    // An empty message clears the row: the prompts report their own outcomes there, and a stale
-    // "nothing selected" over the next prompt would be a lie.
-    state.message = (!message.is_empty()).then_some(message);
-    set_search_state(ctx, state);
-}
+pub(crate) use super::helix_search::set_message;
 
 /// The prefix card that is open this frame, if any.
 pub(crate) fn menu(ctx: &egui::Context) -> Option<Menu> {
@@ -269,9 +261,11 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
         changed |= super::helix_number::keys(doc, &mut state, delta);
     }
 
-    // The Alt- verbs: the shape ones reshape the selection, `Alt-d`/`Alt-c`/`Alt-J`/`` Alt-` ``
-    // touch the text, and `Alt-C` adds a copy above.
-    if let Some(step) = chords.step {
+    // The Alt- verbs: shape ones reshape the selection, `Alt-d`/`Alt-c`/`Alt-J`/`` Alt-` ``
+    // touch text, `Alt-C` adds a copy above, `Alt-*` fills the search register.
+    if let Some(step) = chords.step
+        && !super::helix_search::chord(ctx, doc, &state, step)
+    {
         let done = apply(doc, step, &mut state, &[]);
         if let Some(note) = done.note {
             set_message(ctx, note.to_owned());

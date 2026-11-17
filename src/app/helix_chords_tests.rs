@@ -51,6 +51,8 @@ fn the_alt_verbs_have_their_own_keys() {
     assert!(matches!(same(egui::Key::D, egui::Modifiers::ALT), Some(Step::DeleteNoyank)));
     assert!(matches!(same(egui::Key::C, egui::Modifiers::ALT), Some(Step::ChangeNoyank)));
     assert!(matches!(same(egui::Key::C, shifted), Some(Step::CopyOnPrevLine)));
+    // `Alt-*` is `Alt-Shift-8` on a US layout, and egui has no `Asterisk` key.
+    assert!(matches!(same(egui::Key::Num8, shifted), Some(Step::SearchSelection)));
 }
 
 #[test]

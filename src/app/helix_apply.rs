@@ -206,7 +206,8 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
         | Step::RemovePrimary
         | Step::MergeSelections
         | Step::MergeConsecutive
-        | Step::ShrinkToLineBounds => {}
+        | Step::ShrinkToLineBounds
+        | Step::SearchSelection => {}
         Step::Leave => {}
     }
     done

@@ -50,6 +50,45 @@ pub(crate) fn smart_case(query: &str) -> bool {
     query.chars().any(char::is_uppercase)
 }
 
+/// Put a line on the prompt row without a search behind it, the way hx answers a key it cannot
+/// run. An empty message clears the row: a stale "nothing selected" over the next prompt would be
+/// a lie.
+pub(crate) fn set_message(ctx: &egui::Context, message: String) {
+    let mut state = super::helix_run::search_state(ctx);
+    state.message = (!message.is_empty()).then_some(message);
+    super::helix_run::set_search_state(ctx, state);
+}
+
+/// `Alt-*`: the search register becomes the text the selection covers, escaped so the next `n`
+/// finds that text rather than a pattern. hx dedups the fragments and joins them with `|`.
+pub(crate) fn selection_regex(doc: &Doc, helix: &super::helix::Helix) -> String {
+    let mut seen: Vec<String> = Vec::new();
+    for range in std::iter::once(helix.range).chain(helix.others.iter().copied()) {
+        let (from, to) = range.min_width_1(doc);
+        let fragment = regex::escape(&doc.bytes_in(from, to));
+        if !seen.contains(&fragment) {
+            seen.push(fragment);
+        }
+    }
+    seen.join("|")
+}
+
+/// The `Alt-*` chord: fills the search register and says so, the way hx puts
+/// `register '/' set to '<pattern>'` on the status line. Returns whether it handled the step.
+pub(crate) fn chord(
+    ctx: &egui::Context, doc: &Doc, helix: &super::helix::Helix, step: super::helix::Step,
+) -> bool {
+    if step != super::helix::Step::SearchSelection {
+        return false;
+    }
+    let query = selection_regex(doc, helix);
+    let mut state = super::helix_run::search_state(ctx);
+    state.search = Some(Search { query: query.clone(), forward: true });
+    super::helix_run::set_search_state(ctx, state);
+    super::helix_run::set_message(ctx, format!("register '/' set to '{query}'"));
+    true
+}
+
 /// Where `/` (or `?`) lands, as `(from, to, wrapped)`.
 ///
 /// `pos` is the character the range sits on. A forward search takes the first match that starts

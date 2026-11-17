@@ -32,6 +32,7 @@ wrong here even if it looks familiar from vim.
 | — | `Ctrl-b` `Ctrl-f` `Ctrl-u` `Ctrl-d` | move the cursor a page up / down, or half a page |
 | — | `Alt-;` `Alt-:` `Alt-,` `Alt--` `Alt-_` | flip a selection, make it point forward, drop the primary one, merge them all, merge the touching ones |
 | — | `Alt-x` `Alt-C` `Alt-J` `` Alt-` `` `Alt-d` `Alt-c` | shrink a selection to whole lines, copy it a line up, join the lines it covers with spaces, upper-case it, delete / change it without yanking |
+| — | `Alt-*` | puts the selection into the search register, escaped, and says so on the prompt row; `n` then finds the next one |
 | — | `ms` | surround the selection with a pair; the key after `ms` picks it (`(`, `[`, `"`, …) |
 | — | `C` `,` | `C` copies the selection onto the next line and keeps both; `,` drops every selection but the primary |
 | — | `s` | selects every match of the pattern — hx's regex, compiled the way hx compiles it — inside the selection; the prompt row says `select:` |
@@ -331,6 +332,14 @@ pty 实测（`/home/yanho/hxpty.py`，`one\ntwo\nthree\n`）：`C` 本身不动�
 
 整帧用例在 `src/gui_chord_tests.rs`（该文件从 `src/gui_helix_tests.rs` 里拆出来，
 因为它把行数推过了 350 的限制）。
+
+`Alt-*` 单独说一句：hx 的 `search_selection` 把选区的文本 `regex::escape` 之后写成搜索寄存器
+`/`，多个选区去重后用 `|` 连接，状态栏留一句 `register '/' set to '<pattern>'`；它**不移动光标**。
+这版在 `src/app/helix_search.rs`：`selection_regex` 做转义与去重，`chord` 把结果放进
+`State::search`（方向向前）并 `set_message` 出同一句。之后 `n` 就是一次普通的重复查找。
+`Alt-*` 在美式键盘上是 `Alt-Shift-8`，egui 没有 `Asterisk` 键，所以键位读的是 `Num8` 加 Shift。
+用例：`src/app/helix_search_tests.rs::the_selection_becomes_an_escaped_search_pattern` 与
+`src/gui_chord_tests.rs::alt_star_fills_the_search_register_from_the_selection`。
 
 ## 选匹配：`s`
 

@@ -73,3 +73,13 @@ fn a_submitted_prompt_lands_its_match() {
     let prompt = Prompt { forward: true, text: "missing".to_owned() };
     assert!(submit(&doc, Range::point(0), &prompt).is_none(), "no match, so the range stays");
 }
+
+#[test]
+fn the_selection_becomes_an_escaped_search_pattern() {
+    // hx's `search_selection`: every fragment escaped, identical ones dropped, joined with `|`.
+    let doc = doc("a.b a.b x\n");
+    let mut helix = crate::app::helix::Helix::default();
+    helix.range = Range::new(0, 3);
+    helix.others = vec![Range::new(4, 7), Range::new(8, 9)];
+    assert_eq!(super::selection_regex(&doc, &helix), "a\\.b|x", "the dot is escaped, `x` follows");
+}

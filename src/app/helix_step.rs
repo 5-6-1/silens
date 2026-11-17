@@ -65,5 +65,7 @@ pub(crate) enum Step {
     DeleteNoyank,
     /// `Alt-c`: change without taking the text, and open insert mode.
     ChangeNoyank,
+    /// `Alt-*`: the search register becomes the text the selection covers.
+    SearchSelection,
     Leave,
 }

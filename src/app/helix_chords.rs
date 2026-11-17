@@ -69,6 +69,10 @@ pub(crate) fn read(ui: &egui::Ui, inserting: bool) -> Chords {
                     chords.step = Some(Step::CopyOnPrevLine);
                 }
                 egui::Key::C if modifiers.alt => chords.step = Some(Step::ChangeNoyank),
+                // `Alt-*` is `Alt-Shift-8` on a US layout, and egui has no `Asterisk` key.
+                egui::Key::Num8 if modifiers.alt && modifiers.shift => {
+                    chords.step = Some(Step::SearchSelection);
+                }
                 _ => {}
             }
         }

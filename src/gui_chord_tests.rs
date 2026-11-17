@@ -184,3 +184,24 @@ fn alt_shift_c_copies_the_selection_onto_the_line_above() {
     // hx's `j A-C d` deletes at both cursors: "ne\nwo\nthree".
     assert_eq!(doc.text(), "ne\nwo\nthree\n");
 }
+
+#[test]
+fn alt_star_fills_the_search_register_from_the_selection() {
+    let ctx = egui::Context::default();
+    let mut app = app_with("one two one two\n");
+    frame(&ctx, &mut app, Vec::new());
+    frame(&ctx, &mut app, vec![typed("w")]);
+    frame(&ctx, &mut app, vec![alt_shift(egui::Key::Num8)]);
+    let state = crate::app::helix_run::search_state(&ctx);
+    let search = state.search.expect("`Alt-*` leaves a query behind");
+    assert_eq!(search.query, "one ", "the escaped selection text became the pattern");
+    assert_eq!(
+        state.message.as_deref(),
+        Some("register '/' set to 'one '"),
+        "hx says so on the status line"
+    );
+    // And `n` replays it: the second `one ` is at 8..12.
+    frame(&ctx, &mut app, vec![typed("n")]);
+    let doc = app.state[0].edit.editor.as_ref().expect("an editor");
+    assert_eq!(doc.selection(), Some((8, 12)), "`n` found the next one");
+}
