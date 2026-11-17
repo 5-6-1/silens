@@ -14,7 +14,8 @@ use crate::theme;
 /// What the reader picked. The document ones are done by the menu's caller.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Action {
-    Open,
+    /// Open the file picker (`Space f`), which is how hx opens files.
+    PickFile,
     /// Open the list of tabs to pick one from.
     Buffers,
     /// Switch to the tab at this index.
@@ -105,7 +106,7 @@ impl Menu {
 
     fn action(&self, row: usize) -> Action {
         match (self.kind, row) {
-            (Kind::Space, 0) => Action::Open,
+            (Kind::Space, 0) => Action::PickFile,
             (Kind::Space, 1) => Action::Buffers,
             (Kind::Space, 2) => Action::Save,
             (Kind::Space, 3) => Action::Undo,

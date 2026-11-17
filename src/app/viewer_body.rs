@@ -282,9 +282,11 @@ impl crate::App {
         // the arrows, Enter and Escape while it is up.
         if let Some(mut menu) = super::helix_run::menu(ui.ctx()) {
             match super::helix_menu::show(ui.ctx(), &mut menu) {
-                Some(super::helix_menu::Action::Open) => {
+                // hx's `<space>f`: its own picker over the directory, not the system dialog.
+                Some(super::helix_menu::Action::PickFile) => {
                     super::helix_run::close_menu(ui.ctx());
-                    self.apply(crate::Action::OpenFile, ui.ctx());
+                    let start = super::helix_picker::start_dir(self.active_path().as_deref());
+                    super::helix_picker::open(ui.ctx(), start);
                 }
                 // hx's buffer picker: the tabs that are open, chosen like any other card row.
                 Some(super::helix_menu::Action::Buffers) => {
@@ -320,5 +322,10 @@ impl crate::App {
         super::helix_register::show(ui.ctx());
         super::helix_command::show(ui.ctx());
         super::helix_command_run::run(self, ui.ctx());
+        // hx's `<space>f`: the picker card, and the file it hands back.
+        super::helix_picker::show(ui.ctx());
+        if let Some(path) = super::helix_picker::take(ui.ctx()) {
+            self.open(path);
+        }
     }
 }

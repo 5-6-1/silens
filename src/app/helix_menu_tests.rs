@@ -7,7 +7,7 @@ fn the_space_card_offers_the_document_commands() {
     let menu = Menu::space();
     assert_eq!(menu.rows.len(), 6);
     assert_eq!(menu.rows[0].0, "f");
-    assert_eq!(menu.action(0), Action::Open);
+    assert_eq!(menu.action(0), Action::PickFile);
     assert_eq!(menu.action(1), Action::Buffers);
     assert_eq!(menu.action(2), Action::Save);
     assert_eq!(menu.action(3), Action::Undo);

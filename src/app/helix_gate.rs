@@ -3,7 +3,7 @@
 //! belongs in the translator, and every one of them has to be read before the key that opened them
 //! reaches it.
 
-use super::{helix_command, helix_match, helix_register, helix_run};
+use super::{helix_command, helix_match, helix_picker, helix_register, helix_run};
 
 /// Hand the keys to whichever prompt is up. `Some(consumed)` means it took them; `None` means the
 /// translator should see them, which is the ordinary case.
@@ -11,6 +11,9 @@ pub(crate) fn keys(
     ctx: &egui::Context, chars: &[char], enter: bool, backspace: bool, escape: bool,
 ) -> Option<bool> {
     if let Some(done) = helix_command::keys(ctx, chars, enter, backspace, escape) {
+        return Some(done);
+    }
+    if let Some(done) = helix_picker::keys(ctx, chars, enter, backspace, escape) {
         return Some(done);
     }
     let mut registers = helix_register::read_state(ctx);
@@ -27,6 +30,9 @@ pub(crate) fn prompt_line(ctx: &egui::Context) -> Option<String> {
         return Some(format!("search:{}", prompt.text));
     }
     if let Some(line) = helix_command::line(ctx) {
+        return Some(line);
+    }
+    if let Some(line) = helix_picker::prompt(ctx) {
         return Some(line);
     }
     if let Some(message) = &state.message {

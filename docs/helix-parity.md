@@ -266,7 +266,7 @@ hx 的前缀键会弹一张 bordered 卡片，列出"还能按哪些键"，每�
 
 | 卡 | 行 | 做什么 |
 |---|---|---|
-| `Space` | `f` | 打开文件… |
+| `Space` | `f` | 文件选择器（见下） |
 | `Space` | `b` | 切换标签页…（再弹一张每标签一行的卡，回车切过去） |
 | `Space` | `w` `u` `U` | 保存、撤销、重做 |
 | `Space` | `Esc` | 关掉卡片 |
@@ -283,6 +283,28 @@ hx 的前缀键会弹一张 bordered 卡片，列出"还能按哪些键"，每�
 
 实现在 `src/app/helix_menu.rs`（卡片的行、`Space b` 的标签卡、按行键选择）与 `src/app/viewer_body.rs`
 （执行选中的行）；用例在 `src/app/helix_menu_tests.rs` 与 `src/gui_helix_menu_tests.rs`。
+
+## 文件选择器：`<space>f`
+
+hx 的 `Space f` 打开自己的文件选择器（`file_picker`）：一张卡列出候选文件，底下那行是输入框，
+打字就缩小范围，方向键移动，回车打开；目录回车进去。hx 的候选来自工作目录下所有文件、用模糊匹配
+（nucleo），卡片浮在正文上方、提示行在状态栏下。
+
+这一版做了同样的形状：从当前标签所在目录（没有标签就是进程的工作目录）读**一层**条目，目录排在
+文件前；输入行是 `file:` + 查询，按子串过滤（不分大小写）；回车打开文件，遇到目录则进入那一层；
+`Esc` 关掉卡片不留痕。卡片用 `helix_menu::frame_label` 画标题，标题上写 `Files · <目录>`。
+
+取舍：
+
+- 只读一层、只做子串匹配，不做 hx 的递归 + 模糊匹配——这是这一版明确记下的简化，因为递归枚举
+  一个大仓库要 ignore 规则，那属于另一件事。
+- 打开文件仍然走 `App::open`，和 `:open <路径>` 是同一条路，所以未保存提示、标签命名都一致。
+- 选择器自己的提示行占的是同一行：`:`、`search:`、`file:`、`"`、`m`/`ms`/`md`/`mr` 和待按的键都
+  在这行上，同时只有一个是活的。
+
+实现在 `src/app/helix_picker.rs`（`open` / `keys` / `show` / `take` / `start_dir`），由
+`src/app/helix_gate.rs` 接管按键和提示行，`src/app/viewer_body.rs` 每帧画卡并把 `take` 到的路径交给
+`App::open`；用例在 `src/app/helix_picker_tests.rs`。
 
 ## Simplified
 - Registers: `"` picks `_` or a named register; `#` `.` `%` `+` `*` are not wired, and there is no
