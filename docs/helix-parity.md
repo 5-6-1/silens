@@ -20,7 +20,7 @@ wrong here even if it looks familiar from vim.
 | 4.1 | `u` `U` | undo / redo |
 | 4.2 | `y` `p` `P` | yank keeps the selection; `p` pastes after it |
 | 6.x | `f` `F` `t` `T` | in-line find, `t` stops before the character |
-| 7.x | `J` `>` `<` | join lines, indent / dedent |
+| 7.x | `J` `>` `<` | join lines, indent / dedent the lines the selection covers |
 | 8.1 | `"` | opens the register card (the registers themselves are not implemented yet) |
 | 9.x | `gg` `G` `gh` `gl` `gs` | file start / end, line start / end, first non-blank |
 | 10.x | `%` | whole file |
@@ -108,10 +108,40 @@ Ctrl-A / Ctrl-X——它们不携带文本，翻译器的字符表看不到，�
 - 消息文本照抄 hx 的英文原文（`Wrapped around document`、`No more matches`），因为它们是提示行
   的内容而不是界面文案；一次查找不算修改，不会把文件标脏。
 
+## 缩进：`>` `<`
+
+hx 把它们绑在 `indent` / `unindent` 上（`helix-term/src/commands.rs:4856`、`:4879`）。`get_lines`
+先把每个选区折成它 `line_range` 覆盖的行（`from` 所在行到 `to` 所在行，每行一次）；`indent` 在每行
+行首插入 `indent_style` 重复 `count` 次，整行空白的跳过；`unindent` 按 tab-width 量掉行首空白，
+直到够 `count` 个缩进宽度，tab 算到下一个制表位。两者都退出 select 模式。
+
+实测（hx 25.07.1，pty）：
+
+| text | keys | 之后 |
+|---|---|---|
+| `a\nb\n` | `>j` | `\ta\nb\n` |
+| `a\n` | `2>` | `\t\ta\n` |
+| `a\nb\n` | `v j >` | 两行都推一级 |
+| `a\n\nb\n` | `v j >` | 空行保持空 |
+| `  a` | `<` | `a`（tab-width 4，两个空格一次量掉） |
+| `\ta` | `<` | `a` |
+| `    a` | `<` | `a` |
+
+两处刻意不同：
+
+- hx 的 `>` 是等动作的 operator（`>>` 才是整行）；这个编辑器没有 operator-pending 模型，`>` 对当前
+  选区覆盖的行立即生效，等价于 hx 的 `>>` 落在空选区上。
+- 缩进单位取 `settings.indent_unit()`；散文没有自己的缩进单位，于是用 hx 的 tab。
+
+实现在 `src/app/helix_indent.rs`（`shift_lines`），由 `helix_run::keys` 在收集到的字符里认出 `>` /
+`<` 并吃掉前面的计数；纯函数用例在 `src/app/helix_indent_tests.rs`，整帧用例在
+`src/gui_status_tests.rs`。
+
 ## Simplified
 - Registers: one paste buffer plus the system clipboard. `"` shows a card, but only the default
   register and the clipboard are wired.
-- Search: the find bar is still `Ctrl+F`; `/` `?` `n` `N` are not bound.
+- Search: `/` `?` `n` `N` use this editor's own find results, not hx's regex; the `Ctrl+F` bar is
+  still there for the non-Helix modes.
 - Macros (`q`, `Q`), multi-cursor (`C`, `s`, `,`), match mode (`m`), surround and the pickers that
   need an index of the workspace are not there.
 
@@ -125,6 +155,13 @@ over editing.
 ## Tests
 
 - `src/app/helix_tests.rs` — the translator and the edit it produces, key by key.
+- `src/app/helix_word_tests.rs` / `helix_word_end_tests.rs` / `helix_word_long_tests.rs` — hx's own
+  word-motion tables, copied verbatim.
+- `src/app/helix_indent_tests.rs` — the `>` / `<` rows above.
+- `src/app/helix_number_tests.rs` — the `Ctrl-a` / `Ctrl-x` rows above.
+- `src/app/helix_search_tests.rs` — which match a query lands on, and when it wraps.
 - `src/gui_helix_tests.rs` — the same keys through `viewer_body`, which is where a key can silently
   stop reaching the translator.
 - `src/gui_helix_menu_tests.rs` — the cards.
+- `src/gui_status_tests.rs` — the prompt row and the two keys that only exist as key events
+  (`Ctrl-a` / `Ctrl-x`).

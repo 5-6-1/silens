@@ -219,18 +219,33 @@ fn a_width_change_keeps_the_row_at_the_top() {
     let ctx = egui::Context::default();
 
     // Wide: the index covers the whole file before the position is read.
-    for _ in 0..8 {
-        sized_frame(&ctx, &mut app, 900.0);
-    }
+    settled(&ctx, &mut app, 900.0);
     let before = top_row(&app);
     assert!(before > 0, "the view starts scrolled into the file");
 
     // Narrower: the rows above the view wrap into more lines, so every pixel offset below them
     // changes. The row at the top must not.
-    for _ in 0..8 {
-        sized_frame(&ctx, &mut app, 520.0);
-    }
+    settled(&ctx, &mut app, 520.0);
     assert_eq!(top_row(&app), before, "the same row stayed at the top");
+}
+
+/// Run frames at `width` until the wrap index describes that width and the whole file. A fixed
+/// number of frames reads the position while the index is still building on a loaded machine, and
+/// then reports row 0 for a view that is scrolled.
+fn settled(ctx: &egui::Context, app: &mut crate::App, width: f32) {
+    let before = app.state[0].view.wrap_cache.as_ref().map(|map| map.usable());
+    for _ in 0..64 {
+        sized_frame(ctx, app, width);
+        let settled = app.state[0]
+            .view
+            .wrap_cache
+            .as_ref()
+            .is_some_and(|map| map.is_complete() && Some(map.usable()) != before);
+        if settled {
+            return;
+        }
+    }
+    panic!("the wrap index for {width} px never settled");
 }
 
 #[test]

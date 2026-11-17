@@ -35,7 +35,7 @@ fn the_prompt_row_shows_the_keys_a_command_is_waiting_for() {
     let keys = input(vec![egui::Event::Text("2".to_owned()), egui::Event::Text("g".to_owned())]);
     let output = crate::test_frame::run(&ctx, keys, |ui| {
         crate::app::helix_run::publish(ui.ctx(), true);
-        crate::app::helix_run::keys(ui, &mut doc);
+        crate::app::helix_run::keys(ui, &mut doc, "\t");
         let rect = ui.max_rect();
         app.hints_strip(ui.ctx(), rect);
     });
@@ -57,7 +57,7 @@ fn a_finished_command_leaves_the_prompt_row_empty() {
     let keys = input(vec![egui::Event::Text("2".to_owned()), egui::Event::Text("l".to_owned())]);
     let output = crate::test_frame::run(&ctx, keys, |ui| {
         crate::app::helix_run::publish(ui.ctx(), true);
-        crate::app::helix_run::keys(ui, &mut doc);
+        crate::app::helix_run::keys(ui, &mut doc, "\t");
         let rect = ui.max_rect();
         app.hints_strip(ui.ctx(), rect);
     });
@@ -67,7 +67,7 @@ fn a_finished_command_leaves_the_prompt_row_empty() {
 fn step(ctx: &egui::Context, doc: &mut crate::app::doc::Doc, events: Vec<egui::Event>) {
     crate::test_frame::run(ctx, input(events), |ui| {
         crate::app::helix_run::publish(ui.ctx(), true);
-        crate::app::helix_run::keys(ui, doc);
+        crate::app::helix_run::keys(ui, doc, "\t");
     });
 }
 
@@ -153,6 +153,28 @@ fn control_x_takes_the_count_typed_in_front_of_it() {
     step(&ctx, &mut doc, vec![ctrl(egui::Key::X)]);
     assert_eq!(doc.slice(0, doc.len()), "v -2\n");
     assert_eq!(doc.caret(), 3);
+}
+
+/// `>` shifts the lines the selection covers, the way hx's `indent` runs over `get_lines`: `v j >`
+/// gives both lines a level and leaves the third alone.
+#[test]
+fn shift_period_indents_the_lines_the_selection_covers() {
+    let ctx = egui::Context::default();
+    let mut doc = crate::app::doc::Doc::new("a\nb\nc\n".to_owned());
+    step(&ctx, &mut doc, vec![typed("vj")]);
+    step(&ctx, &mut doc, vec![typed(">")]);
+    assert_eq!(doc.slice(0, doc.len()), "\ta\n\tb\nc\n");
+}
+
+/// `<` is the other direction, and it takes the widest blank run that fits one level: two spaces
+/// with a tab-width of four go entirely.
+#[test]
+fn shift_comma_dedents_the_lines_the_selection_covers() {
+    let ctx = egui::Context::default();
+    let mut doc = crate::app::doc::Doc::new("  a\n  b\n".to_owned());
+    step(&ctx, &mut doc, vec![typed("vj")]);
+    step(&ctx, &mut doc, vec![typed("<")]);
+    assert_eq!(doc.slice(0, doc.len()), "a\nb\n");
 }
 
 /// Escape abandons the query: the row closes and the document is left where it was.

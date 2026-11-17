@@ -198,7 +198,7 @@ fn line_range(doc: &Doc, range: Range, grow: isize) -> Range {
     out
 }
 
-fn line_break_start(doc: &Doc, row: usize) -> usize {
+pub(crate) fn line_break_start(doc: &Doc, row: usize) -> usize {
     let next = doc.index_of(row + 1, 0);
     if next == 0 { doc.len() } else { doc.prev_char(next) }
 }

@@ -48,6 +48,7 @@ pub(crate) mod frame;
 pub(crate) mod geometry;
 pub(crate) mod helix;
 pub(crate) mod helix_apply;
+pub(crate) mod helix_indent;
 pub(crate) mod helix_menu;
 pub(crate) mod helix_motion;
 pub(crate) mod helix_number;

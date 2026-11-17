@@ -109,7 +109,9 @@ pub(crate) fn leave_insert(ctx: &egui::Context) {
 ///
 /// Text events carry the characters (`h`, `d`, `3`); named keys only matter for Escape. Chords
 /// such as Ctrl+S never reach here — the action layer runs earlier and consumes them.
-pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc) -> bool {
+///
+/// `unit` is one indentation level as the reader configured it, for `>` and `<`.
+pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
     let ctx = ui.ctx();
     if !enabled(ctx) {
         return false;
@@ -239,6 +241,22 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc) -> bool {
     if search.message.is_some() {
         search.message = None;
         set_search_state(ctx, search);
+    }
+
+    // `>` and `<` shift the lines the selection covers — hx's `indent` / `unindent`. They carry the
+    // count like the number keys do, and they act at once: this editor's model is "select, then
+    // act", so `>` is hx's `>>` on an empty selection.
+    if let [mark @ ('>' | '<')] = chars.as_slice() {
+        let count = state.count.take().unwrap_or(1);
+        if let Some(moved) =
+            super::helix_indent::shift_lines(doc, state.range, unit, *mark == '<', count)
+        {
+            state.range = moved;
+            sync(doc, state.range);
+            changed = true;
+        }
+        ctx.data_mut(|data| data.insert_temp(state_id(), state));
+        return changed;
     }
 
     // `Ctrl-a` and `Ctrl-x` bump the digit the cursor sits on; a count typed in front multiplies
