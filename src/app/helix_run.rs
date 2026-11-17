@@ -261,6 +261,10 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
         changed |= super::helix_number::keys(doc, &mut state, delta);
     }
 
+    if let Some(forward) = chords.jump {
+        changed |= super::helix_jump::keys(ctx, doc, &mut state, forward);
+    }
+
     // The Alt- verbs: shape ones reshape the selection, `Alt-d`/`Alt-c`/`Alt-J`/`` Alt-` ``
     // touch text, `Alt-C` adds a copy above, `Alt-*` fills the search register.
     if let Some(step) = chords.step
@@ -292,6 +296,7 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
     for ch in chars {
         if let Some(step) = state.feed(Key::Char(ch)) {
             super::helix_repeat::remember_step(ctx, &step);
+            super::helix_jump::remember(ctx, &state, &step);
             let done = apply(doc, step, &mut state, &paste);
             if !done.yanked.is_empty() {
                 match picked {

@@ -53,6 +53,7 @@ pub(crate) mod helix_command;
 pub(crate) mod helix_command_run;
 pub(crate) mod helix_gate;
 pub(crate) mod helix_indent;
+pub(crate) mod helix_jump;
 pub(crate) mod helix_match;
 pub(crate) mod helix_menu;
 pub(crate) mod helix_motion;

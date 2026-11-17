@@ -18,6 +18,8 @@ pub(crate) struct Chords {
     pub(crate) split_newline: bool,
     /// A verb a chord named: the shape verbs, and the ones hx spells with `Alt-`.
     pub(crate) step: Option<Step>,
+    /// `Ctrl-o` / `Ctrl-i`: walk the jumplist backward (`Some(false)`) or forward (`Some(true)`).
+    pub(crate) jump: Option<bool>,
 }
 
 impl Chords {
@@ -27,6 +29,7 @@ impl Chords {
             && !self.drop_matching
             && !self.split_newline
             && self.step.is_none()
+            && self.jump.is_none()
     }
 }
 
@@ -44,6 +47,9 @@ pub(crate) fn read(ui: &egui::Ui, inserting: bool) -> Chords {
             match key {
                 egui::Key::A if modifiers.ctrl => chords.bump = Some(1),
                 egui::Key::X if modifiers.ctrl => chords.bump = Some(-1),
+                // hx's jumplist: `C-o` is `jump_backward`, `C-i` (and `tab`) `jump_forward`.
+                egui::Key::O if modifiers.ctrl => chords.jump = Some(false),
+                egui::Key::I if modifiers.ctrl => chords.jump = Some(true),
                 // `Alt-.` is hx's `repeat_last_motion`.
                 egui::Key::Period if modifiers.alt => chords.repeat = true,
                 // `Alt-K` is hx's `remove_selections`, the `K` prompt the other way.

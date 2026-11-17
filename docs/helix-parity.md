@@ -33,6 +33,7 @@ wrong here even if it looks familiar from vim.
 | — | `Alt-;` `Alt-:` `Alt-,` `Alt--` `Alt-_` | flip a selection, make it point forward, drop the primary one, merge them all, merge the touching ones |
 | — | `Alt-x` `Alt-C` `Alt-J` `` Alt-` `` `Alt-d` `Alt-c` | shrink a selection to whole lines, copy it a line up, join the lines it covers with spaces, upper-case it, delete / change it without yanking |
 | — | `Alt-*` | puts the selection into the search register, escaped, and says so on the prompt row; `n` then finds the next one |
+| — | `Ctrl-o` `Ctrl-i` | walk the jumplist back to where the last jump started, and forward again |
 | — | `ms` | surround the selection with a pair; the key after `ms` picks it (`(`, `[`, `"`, …) |
 | — | `C` `,` | `C` copies the selection onto the next line and keeps both; `,` drops every selection but the primary |
 | — | `s` | selects every match of the pattern — hx's regex, compiled the way hx compiles it — inside the selection; the prompt row says `select:` |
@@ -170,6 +171,27 @@ hx 把它们绑在 `page_up` / `page_down` / `page_cursor_half_up` / `page_curso
   所以直接把光标按一屏的行数搬。落在同一屏的同一列上，读起来是同一个动作，省略的是那 5 行偏移。
 - hx 数的是**视觉行**（折行也算一行），这里数的是文档行；只有折行的文件才看得出差别，已在
   `src/app/helix_page.rs` 的文件头注明。
+
+## 跳转列表：`Ctrl-o` `Ctrl-i`
+
+hx 的列表在 `helix-view/src/view.rs:30`（`JumpList { jumps: VecDeque<Jump>, current: usize }`）：
+`push_impl` 先 `truncate(current)`（往前跳会丢掉当前项之后的历史），新项与最新项相同就不压，
+满 `JUMP_LIST_CAPACITY = 100` 时从头部掉出；`backward` 在 `current == len`（刚开始、还没站到列表里）
+时先把当前位置压进去，这样 `C-i` 才回得来，然后退一格，并且"跳到当前位置"时再退一格躲开；
+`forward` 越界就什么都不做。只有四处 `push_jump`：`goto_file_start_impl`（`:1280`）、
+`goto_file_end_impl`（`:1301`）、`goto_line_impl` 且带 count（`:3782`）、`save_selection`（`:5578`）——
+所以 `/` `?` `n` **不**进列表，这点最容易写错。
+
+这版落在 `src/app/helix_jump.rs`：`Jumps { entries: Vec<(usize, Range)>, current }`，`push` 照抄
+`push_impl`，`remember` 只认 `Motion::FileStart` / `FileEnd` / `GotoLine(_)` 的 `Step::Move`/`Extend`，
+`keys` 照抄 `forward`/`backward`。差异只有两处，都写在文件头：hx 的列表是每个视图一份、项里存文档 id，
+这里的翻译器只看得见当前文档，所以窗口每帧把活动标签页的序号交给 `set_tab`，跳进别的标签页时用
+`take_tab` 把请求交回 `viewer_body`；另外这里没有 hx 的初始项（打开文件时列表是空的，第一次 `C-o`
+什么都不做）。
+
+整帧用例在 `src/gui_chord_tests.rs::control_o_goes_back_to_where_a_jump_started_and_control_i_forward_again`
+（`2G` 跳到第 2 行，`Ctrl-o` 回到第 1 行，`Ctrl-i` 再过去），列表本身的行为在
+`src/app/helix_jump_tests.rs`。
 
 ## 缩进：`>` `<`
 
@@ -552,6 +574,8 @@ them), `Alt-*` seeds the search prompt from the selection, and the treesitter ve
 - `src/app/helix_number_tests.rs` — the `Ctrl-a` / `Ctrl-x` rows above.
 - `src/app/helix_page_tests.rs` — the page distances and where a page lands, including the empty row
   a trailing newline leaves.
+- `src/app/helix_jump_tests.rs` — the jumplist's push rules: the end, the truncated tail, the
+  duplicate entry, and the oldest falling out at capacity.
 - `src/app/helix_shape_tests.rs` — the shape verbs (flip, forward, drop the primary, the two merges)
   and `Alt-x`'s shrink-to-line rules, including the partial last row.
 - `src/app/helix_chords_tests.rs` — which key event turns into which chord, and that a bare letter is

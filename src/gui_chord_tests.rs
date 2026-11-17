@@ -65,6 +65,11 @@ fn alt_shift(key: egui::Key) -> Event {
     }
 }
 
+/// Where the document's caret sits, which is what the view draws the block around.
+fn caret(app: &crate::App) -> usize {
+    app.state[0].edit.editor.as_ref().expect("an editor").caret()
+}
+
 /// The translator's live range, which is what the block caret is drawn from.
 fn helix_state(ctx: &egui::Context) -> crate::app::helix::Range {
     let id = crate::app::helix_run::state_id();
@@ -204,4 +209,18 @@ fn alt_star_fills_the_search_register_from_the_selection() {
     frame(&ctx, &mut app, vec![typed("n")]);
     let doc = app.state[0].edit.editor.as_ref().expect("an editor");
     assert_eq!(doc.selection(), Some((8, 12)), "`n` found the next one");
+}
+
+#[test]
+fn control_o_goes_back_to_where_a_jump_started_and_control_i_forward_again() {
+    let ctx = egui::Context::default();
+    let mut app = app_with("one\ntwo\nthree\n");
+    frame(&ctx, &mut app, Vec::new());
+    // `2G` jumps to the second line; hx's `goto_line_impl` is one of the three keys that push.
+    frame(&ctx, &mut app, vec![typed("2G")]);
+    assert_eq!(caret(&app), 4, "`2G` landed on the second line");
+    frame(&ctx, &mut app, vec![ctrl(egui::Key::O)]);
+    assert_eq!(caret(&app), 0, "`Ctrl-o` came back to where the jump started");
+    frame(&ctx, &mut app, vec![ctrl(egui::Key::I)]);
+    assert_eq!(caret(&app), 4, "`Ctrl-i` went forward again");
 }

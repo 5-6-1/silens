@@ -334,5 +334,11 @@ impl crate::App {
             Some(false) => self.previous_tab(),
             None => {}
         }
+        // A jump out of `Ctrl-o` / `Ctrl-i` can land in another tab, and this is where tabs live.
+        super::helix_jump::set_tab(ui.ctx(), self.active);
+        if let Some(tab) = super::helix_jump::take_tab(ui.ctx()) {
+            self.active = tab.min(self.tabs.len().saturating_sub(1));
+            self.render = None;
+        }
     }
 }
