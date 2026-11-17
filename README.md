@@ -51,7 +51,7 @@ cargo test --locked
 
 No CI is configured yet; `scripts/check.ps1` is the single entry point a future CI would
 call. The gate is green; keep it that way before each commit. The suite is 7 library tests plus
-754 binary tests, 2 of them ignored benchmarks.
+759 binary tests, 2 of them ignored benchmarks.
 
 ## Control channel and MCP
 

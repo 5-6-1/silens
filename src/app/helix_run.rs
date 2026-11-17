@@ -294,27 +294,22 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
         None => vec![state.paste.clone()],
     };
     for ch in chars {
+        // `Q` / `q` and the keys of a recording belong to the macro layer.
+        if super::helix_macro::consume(ctx, doc, &mut state, ch) {
+            continue;
+        }
         if let Some(step) = state.feed(Key::Char(ch)) {
             super::helix_repeat::remember_step(ctx, &step);
             super::helix_jump::remember(ctx, &state, &step);
             let done = apply(doc, step, &mut state, &paste);
-            if !done.yanked.is_empty() {
-                match picked {
-                    // hx keeps them apart: `"ayw` then `yw` fills `a` and leaves `"` alone.
-                    Some(name) => match registers.write_values(name, done.yanked.clone()) {
-                        Ok(()) if name == '+' || name == '*' => {
-                            ctx.copy_text(done.yanked.join("\n"))
-                        }
-                        Ok(()) => {}
-                        Err(error) => set_message(ctx, error),
-                    },
-                    None => {
-                        ctx.copy_text(done.yanked.join("\n"));
-                        paste = done.yanked.clone();
-                        state.paste = done.yanked.join("\n");
-                    }
-                }
-            }
+            super::helix_register::record(
+                ctx,
+                &mut registers,
+                picked,
+                &done.yanked,
+                &mut paste,
+                &mut state,
+            );
             if let Some(forward) = done.tab {
                 // `gn` / `gp` name a buffer, and buffers belong to the window, not the document.
                 super::helix_tabs::request(ctx, forward);

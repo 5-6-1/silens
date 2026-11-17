@@ -250,3 +250,16 @@ fn control_c_comments_the_line_the_selection_covers() {
     assert_eq!(doc.bytes_in(0, doc.len()), "// one\ntwo\n", "the line is commented out");
     let _ = std::fs::remove_file(&path);
 }
+
+#[test]
+fn a_macro_records_and_replays_through_the_window() {
+    let ctx = egui::Context::default();
+    let mut app = app_with("one two three\n");
+    frame(&ctx, &mut app, Vec::new());
+    // `Q` names a recording, `a` is the name, `w` is recorded and run, `Q` stores it.
+    frame(&ctx, &mut app, vec![typed("QawQ")]);
+    assert_eq!(caret(&app), 4, "the recorded key ran while recording");
+    // `q` names the macro to play back.
+    frame(&ctx, &mut app, vec![typed("qa")]);
+    assert_eq!(caret(&app), 8, "the recorded `w` ran a second time");
+}

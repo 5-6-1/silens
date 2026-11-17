@@ -35,6 +35,7 @@ wrong here even if it looks familiar from vim.
 | — | `Alt-*` | puts the selection into the search register, escaped, and says so on the prompt row; `n` then finds the next one |
 | — | `Ctrl-o` `Ctrl-i` | walk the jumplist back to where the last jump started, and forward again |
 | — | `Ctrl-c` | comments out the lines the selections cover, or takes the comments back |
+| — | `Q` `q` | `Q` names a register to record the keys that follow, `q` replays the keys that name holds |
 | — | `ms` | surround the selection with a pair; the key after `ms` picks it (`(`, `[`, `"`, …) |
 | — | `C` `,` | `C` copies the selection onto the next line and keeps both; `,` drops every selection but the primary |
 | — | `s` | selects every match of the pattern — hx's regex, compiled the way hx compiles it — inside the selection; the prompt row says `select:` |
@@ -193,6 +194,30 @@ hx 的列表在 `helix-view/src/view.rs:30`（`JumpList { jumps: VecDeque<Jump>,
 整帧用例在 `src/gui_chord_tests.rs::control_o_goes_back_to_where_a_jump_started_and_control_i_forward_again`
 （`2G` 跳到第 2 行，`Ctrl-o` 回到第 1 行，`Ctrl-i` 再过去），列表本身的行为在
 `src/app/helix_jump_tests.rs`。
+
+## 宏：`Q` `q`
+
+hx 25.07.1 把宏绑成 `"Q" => record_macro`、`"q" => replay_macro`（`helix-term/src/keymap/
+default.rs:158-159`，这两行上下还留着旧写法的注释）。`record_macro`（`helix-term/src/
+commands.rs:6555`）是个开关：第一次按下时按 `cx.register` 给的名字开始记，寄存器名仍旧先由 `"` 之类
+给出；再按一次就把记录存进寄存器，并且**丢掉结束记录的那一次按键**。`replay_macro`（`:6584`）读出
+寄存器里的按键序列，逐个喂回编辑器——所以回放到什么就发生什么，包括它自己的副作用。
+
+这版落在 `src/app/helix_macro.rs`，规矩照抄：
+
+- `Q` 之后的下一个字符是记录名，提示行显示 `record:`；开始记录后显示 `recording @x`；
+- 记录期间按下的字符既被记下、也照常执行（hx 记录的同时也在跑这些键）；
+- 再按一次 `Q` 结束记录并存入，提示行留一句 `macro @x recorded`；
+- `q` 之后的下一个字符是要回放的名字，提示行显示 `replay:`；回放走的是翻译器的 `feed` + `apply`，
+  所以选区和文本的变化与手打完全一致；
+- 名字还没录过时什么都不做，提示行说 `macro @x is empty`。
+
+两处取舍，都写在文件头：记录的是**翻译器看得见的字符**，记录期间的 `Ctrl-`/`Alt-` 组合键不会被写下来
+（hx 记的是按键名，回放要另走一条事件路径）；宏存在自己的表里而不是寄存器里，免得一次 yank 和一次宏
+抢同一个名字。
+
+用例：`src/app/helix_macro_tests.rs`（记录/回放/未录过/提示行）与
+`src/gui_chord_tests.rs::a_macro_records_and_replays_through_the_window`。
 
 ## 注释：`Ctrl-c`
 

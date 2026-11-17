@@ -46,6 +46,31 @@ fn clipboard_text() -> Option<String> {
     clipboard.get_text().ok()
 }
 
+/// Record what a step yanked: into the register picked with `"`, or into the unnamed buffer.
+///
+/// hx keeps the two apart — `"ayw` followed by `yw` fills `a` and leaves `"` alone — so only the
+/// unnamed path writes the translator's paste buffer and the clipboard.
+pub(crate) fn record(
+    ctx: &egui::Context, registers: &mut Registers, picked: Option<char>, yanked: &[String],
+    paste: &mut Vec<String>, state: &mut Helix,
+) {
+    if yanked.is_empty() {
+        return;
+    }
+    match picked {
+        Some(name) => match registers.write_values(name, yanked.to_vec()) {
+            Ok(()) if name == '+' || name == '*' => ctx.copy_text(yanked.join("\n")),
+            Ok(()) => {}
+            Err(error) => super::helix_run::set_message(ctx, error),
+        },
+        None => {
+            ctx.copy_text(yanked.join("\n"));
+            *paste = yanked.to_vec();
+            state.paste = yanked.join("\n");
+        }
+    }
+}
+
 impl Registers {
     /// The text `name` holds. `_` is the black hole and never holds anything.
     ///
