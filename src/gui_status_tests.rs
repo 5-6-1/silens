@@ -122,6 +122,39 @@ fn a_repeat_searches_again_and_names_the_wrap() {
     );
 }
 
+fn ctrl(key: egui::Key) -> egui::Event {
+    egui::Event::Key {
+        key,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::CTRL,
+    }
+}
+
+/// `Ctrl-a` / `Ctrl-x` carry no text, so they have to survive the trip through `helix_run::keys`
+/// on their own; hx's readings are `v 41` on the `1` becoming `v 42`, and `7` then `Ctrl-x` on the
+/// `5` of `v 5` becoming `v -2`.
+#[test]
+fn control_a_bumps_the_digit_the_cursor_sits_on() {
+    let ctx = egui::Context::default();
+    let mut doc = crate::app::doc::Doc::new("v 41\n".to_owned());
+    step(&ctx, &mut doc, vec![typed("lll")]);
+    step(&ctx, &mut doc, vec![ctrl(egui::Key::A)]);
+    assert_eq!(doc.slice(0, doc.len()), "v 42\n", "Ctrl-a did not bump the digit");
+    assert_eq!(doc.caret(), 3, "the cursor stays on the digit it changed");
+}
+
+#[test]
+fn control_x_takes_the_count_typed_in_front_of_it() {
+    let ctx = egui::Context::default();
+    let mut doc = crate::app::doc::Doc::new("v 5\n".to_owned());
+    step(&ctx, &mut doc, vec![typed("ll7")]);
+    step(&ctx, &mut doc, vec![ctrl(egui::Key::X)]);
+    assert_eq!(doc.slice(0, doc.len()), "v -2\n");
+    assert_eq!(doc.caret(), 3);
+}
+
 /// Escape abandons the query: the row closes and the document is left where it was.
 #[test]
 fn escape_closes_the_prompt_without_searching() {

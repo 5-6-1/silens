@@ -50,6 +50,7 @@ pub(crate) mod helix;
 pub(crate) mod helix_apply;
 pub(crate) mod helix_menu;
 pub(crate) mod helix_motion;
+pub(crate) mod helix_number;
 pub(crate) mod helix_run;
 pub(crate) mod helix_search;
 pub(crate) mod helix_word;

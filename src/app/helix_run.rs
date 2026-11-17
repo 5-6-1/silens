@@ -116,16 +116,21 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc) -> bool {
     }
     // While inserting, the editor owns the keys; only Escape comes through.
     let inserting = current_mode(ctx) == Mode::Insert;
-    let (chars, escape, enter, backspace) = ui.input(|input| {
+    let (chars, escape, enter, backspace, bump) = ui.input(|input| {
         let mut chars = Vec::new();
         let mut escape = false;
         let mut enter = false;
         let mut backspace = false;
+        let mut bump: Option<i64> = None;
         for event in &input.events {
             match event {
                 egui::Event::Text(text) if !inserting => chars.extend(text.chars()),
                 egui::Event::Key { key, pressed: true, modifiers, .. } if !inserting => {
                     match key {
+                        // `Ctrl-a` / `Ctrl-x` number the character under the cursor; they carry no
+                        // text, so the translator never sees them.
+                        egui::Key::A if modifiers.ctrl => bump = Some(1),
+                        egui::Key::X if modifiers.ctrl => bump = Some(-1),
                         egui::Key::Escape if !modifiers.command => escape = true,
                         // The prompt takes these two; a command never starts with them, so
                         // reading them here cannot steal a key from the translator.
@@ -137,9 +142,9 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc) -> bool {
                 _ => {}
             }
         }
-        (chars, escape, enter, backspace)
+        (chars, escape, enter, backspace, bump)
     });
-    if chars.is_empty() && !escape && !enter && !backspace {
+    if chars.is_empty() && !escape && !enter && !backspace && bump.is_none() {
         return false;
     }
 
@@ -234,6 +239,17 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc) -> bool {
     if search.message.is_some() {
         search.message = None;
         set_search_state(ctx, search);
+    }
+
+    // `Ctrl-a` and `Ctrl-x` bump the digit the cursor sits on; a count typed in front multiplies
+    // the step, the way hx's `7` then `Ctrl-x` on `5` leaves `-2`.
+    if let Some(delta) = bump {
+        let count = state.count.take().unwrap_or(1);
+        if let Some(moved) = super::helix_number::bump(doc, state.range, delta, count) {
+            state.range = moved;
+            sync(doc, state.range);
+            changed = true;
+        }
     }
 
     // The paste buffer is the document's own yank, kept in the translator so `p` works without

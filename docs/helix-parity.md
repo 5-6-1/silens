@@ -27,6 +27,7 @@ wrong here even if it looks familiar from vim.
 | — | `R` | write the yank over the selection, then select what was written |
 | — | `~` `` ` `` | switch the case of the selection / make it lowercase, touching no other character |
 | 10.x | `/` `?` `n` `N` | search forward / backward with the prompt on the bottom row; `n` repeats, `N` reverses |
+| — | `Ctrl-a` `Ctrl-x` | bump the digit the cursor sits on by `1`, `Ctrl-x` the other way; a count multiplies the step |
 | — | `Space` | opens the command card (open file, save, undo, redo) |
 
 ## 状态栏与提示行
@@ -73,6 +74,32 @@ hx 的状态栏是两行：一行说状态，一行放还没凑齐的按键。�
 实现落在 `src/app/helix_search.rs`（`target` / `submit` / smart case）和 `src/app/helix_run.rs`
 （提示行接管按键、`n`/`N` 的重放），表里的每个用例都在 `src/app/helix_search_tests.rs` 与
 `src/gui_status_tests.rs` 里有对应的一条。
+
+## 数字加减：`Ctrl-a` `Ctrl-x`
+
+hx 把这两个键绑在 `increment` / `decrement` 上（`helix-term/src/keymap/default.rs:337-338`）。
+实测（hx 25.07.1，`v 1234` / `v 41` / `v 9` 等，光标位置逐个试）：
+
+| text | 光标在 | keys | 之后 | status |
+|---|---|---|---|---|
+| `v 1234` | `1` | `Ctrl-a` | `v 2234` | `1:3` |
+| `v 1234` | `2` | `Ctrl-a` | `v 1334` | `1:4` |
+| `v 41` | `1` | `Ctrl-x` | `v 40` | `1:4` |
+| `v 9` | `9` | `Ctrl-a` | `v 10` | `1:4` |
+| `v 0` | `0` | `Ctrl-x` | `v -1` | `1:4` |
+| `v 1` | `1` | `9` `Ctrl-a` | `v 10` | `1:4` |
+| `v 5` | `5` | `7` `Ctrl-x` | `v -2` | `1:4` |
+| `v a9` | `a` | `Ctrl-a` | 不变 | `1:3` |
+| `v -5` | `-` | `Ctrl-a` | 不变 | `1:3` |
+
+读出来的规矩：动的只是光标所在的那**一个**数字，不是它所属的整数（`1234` 在 `2` 上按一下是
+`1334`，不是 `1235`）；替换的是那一个字符，所以 `9`+1 变成两字符的 `10`、`0`-1 变成 `-1`，光标落在
+写进去的最后一个字符上（列号因此停在 `1:4`）；光标不在 ASCII 数字上（包括负号）就什么都不做；
+前面的计数乘进这一步（`7` 之后 `Ctrl-x` 在 `5` 上是 `-2`）。
+
+实现落在 `src/app/helix_number.rs`（`bump`），由 `helix_run::keys` 在 `Event::Key` 上接管
+Ctrl-A / Ctrl-X——它们不携带文本，翻译器的字符表看不到，所以必须在收集按键的那一层拦。表里的每条
+都在 `src/app/helix_number_tests.rs`（纯函数）和 `src/gui_status_tests.rs`（整帧）里各有一条断言。
 
 两处刻意的取舍：
 
