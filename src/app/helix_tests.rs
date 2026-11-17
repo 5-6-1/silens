@@ -227,3 +227,17 @@ fn a_find_selects_what_the_cursor_crossed() {
     let (body, _, _, _) = run("abc.def\n", "t.d");
     assert_eq!(body, ".def\n", "`t.` stops before the dot");
 }
+
+/// `%` is hx's `select_all`: one selection over the whole buffer. Measured with the pty
+/// harness — `%` reports `1:1` and `1 sel`, and a following `d` leaves an empty file.
+#[test]
+fn percent_takes_the_whole_buffer() {
+    let text = "abc\ndef\n";
+    let (body, anchor, head, _) = run(text, "%");
+    assert_eq!(body, text, "selecting all does not change the text");
+    assert_eq!((anchor, head), (0, text.len()), "the selection covers the whole buffer");
+    let (body, _, _, _) = run(text, "%d");
+    assert_eq!(body, "", "so `d` empties the file, like hx");
+    let (body, _, _, _) = run(text, "%y");
+    assert_eq!(body, text, "`y` takes everything without touching the text");
+}
