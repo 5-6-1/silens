@@ -145,3 +145,20 @@ breaks the other.
 Next step: fetch `helix-core/src/movement.rs` and the `delete_selection` path in
 `helix-term/src/commands.rs`, transliterate `word_move`/`range_to_target`/`reached_target`
 keeping their names, and add both rows above as tests.
+## `b` and `e`, measured the same way
+
+`hx 25.07.1`, status line read back (the column it prints is the cursor, 1-based):
+
+| text | keys | cursor lands on |
+|---|---|---|
+| `one two three` | `lllllb` (on the `w` of "two") | the `t` of "two" — `b` collapses to the word start |
+| `one two three` | `llllllllb` (on the `t` of "three") | the `t` of "two" — already at a start, it steps back a word |
+| `one two three` | `llllle` (on the `w` of "two") | the `o` of "two" — `e` lands on the last character |
+| `pencil.` | `lllle` (on the `i`) | the `l` — end of the word |
+| `a, b` | `lb` (on the comma) | the `a` |
+| `a, b` | `le` (on the comma) | the `b` — `e` on punctuation goes to the end of the next word |
+
+So `b` is a collapse to the start of the current word (one word further back when already there),
+and `e` puts the cursor on the last character of the word, looking forward past punctuation and
+blanks first. An implementation that selects the whole word for `b` is wrong even though it looks
+plausible.
