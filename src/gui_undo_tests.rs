@@ -27,7 +27,7 @@ fn frame(ctx: &egui::Context, app: &mut crate::App, events: Vec<Event>) {
         events,
         ..Default::default()
     };
-    let _ = ctx.run_ui(input, |ui| {
+    let _ = crate::test_frame::run(ctx, input, |ui| {
         app.handle_keys(ui.ctx());
         app.viewer_body(ui, true);
     });

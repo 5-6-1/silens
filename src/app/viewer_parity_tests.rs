@@ -21,7 +21,7 @@ fn painted_text(editable: bool) -> Vec<(i32, i32, String)> {
     let mut wrap_cache = None;
     let mut wrap_width = 0.0;
     let mut painted = Vec::new();
-    let output = ctx.run_ui(RawInput::default(), |ui| {
+    let output = crate::test_frame::run(&ctx, RawInput::default(), |ui| {
         let settings = &mut ViewSettings {
             font_size: 13.0,
             font: egui::FontId::monospace(13.0),
@@ -111,7 +111,7 @@ fn painted_at(left: f32) -> Vec<(i32, String)> {
     let mut wrap_cache = None;
     let mut wrap_width = 0.0;
     let mut painted = Vec::new();
-    let output = ctx.run_ui(RawInput::default(), |ui| {
+    let output = crate::test_frame::run(&ctx, RawInput::default(), |ui| {
         let rect = egui::Rect::from_min_max(
             egui::pos2(ui.max_rect().left() + left, ui.max_rect().top()),
             ui.max_rect().max,
@@ -235,7 +235,7 @@ fn filled_rects_of(mut doc: Doc, matches: &[(usize, usize)]) -> Vec<egui::Rect> 
     let mut followed = usize::MAX;
     let mut wrap_cache = None;
     let mut wrap_width = 0.0;
-    let output = ctx.run_ui(RawInput::default(), |ui| {
+    let output = crate::test_frame::run(&ctx, RawInput::default(), |ui| {
         let settings = &mut ViewSettings {
             font_size: 13.0,
             font: egui::FontId::monospace(13.0),
@@ -288,20 +288,31 @@ fn collect_rects(shape: egui::Shape, out: &mut Vec<egui::Rect>) {
 fn a_match_leaves_a_band_behind_its_characters() {
     // Four hits is what the bar counted on a 500 MB file; the band never appeared. This asks
     // the painter directly: with a match in view, is any rectangle filled where the match is?
+    // Offsets are bytes into the sample, so each has to land on a character boundary: `def` is
+    // 24..27 here and the wide `目标` is 28..34.
+    let narrow = &[(24, 27)];
+    let wide = &[(28, 34)];
     let without = filled_rects(&[]);
     let mapped_without = filled_rects_of(mapped_sample(), &[]);
-    let mapped_with = filled_rects_of(mapped_sample(), &[(15, 21)]);
+    let mapped_with = filled_rects_of(mapped_sample(), narrow);
     assert!(
         mapped_with.len() > mapped_without.len(),
         "a mapped match painted no band: {} -> {}",
         mapped_without.len(),
         mapped_with.len()
     );
-    let with = filled_rects(&[(15, 21)]);
+    let with = filled_rects(narrow);
     assert!(
         with.len() > without.len(),
         "a match painted no extra band: {} -> {}",
         without.len(),
         with.len()
+    );
+    let with_wide = filled_rects(wide);
+    assert!(
+        with_wide.len() > without.len(),
+        "a wide match painted no extra band: {} -> {}",
+        without.len(),
+        with_wide.len()
     );
 }

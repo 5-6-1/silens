@@ -232,7 +232,7 @@ mod tests {
         let ctx = egui::Context::default();
         let mut canvas = canvas();
         canvas.lines = map.total();
-        let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
+        let _ = crate::test_frame::run(&ctx, egui::RawInput::default(), |ui| {
             for (visual, expected) in [(0usize, 0usize), (1, 20), (2, 40)] {
                 let y = canvas.screen_top + visual as f32 * canvas.row_h + 2.0;
                 let index = canvas.index_at(
@@ -256,7 +256,7 @@ mod tests {
         let doc = Doc::new("first\nsecond\n".to_owned());
         let ctx = egui::Context::default();
         let canvas = canvas();
-        let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
+        let _ = crate::test_frame::run(&ctx, egui::RawInput::default(), |ui| {
             let y = canvas.screen_top + canvas.row_h + 2.0;
             let index = canvas.index_at(
                 ui,

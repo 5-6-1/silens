@@ -33,7 +33,7 @@ fn frame(ctx: &egui::Context, app: &mut crate::App, events: Vec<Event>) {
         events,
         ..Default::default()
     };
-    let _ = ctx.run_ui(input, |ui| app.viewer_body(ui, true));
+    let _ = crate::test_frame::run(ctx, input, |ui| app.viewer_body(ui, true));
 }
 
 /// Run one frame in a panel of a given width, so a resize can be acted out without a window.
@@ -42,7 +42,7 @@ fn sized_frame(ctx: &egui::Context, app: &mut crate::App, width: f32) {
         screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(width, 600.0))),
         ..Default::default()
     };
-    let _ = ctx.run_ui(input, |ui| app.viewer_body(ui, true));
+    let _ = crate::test_frame::run(ctx, input, |ui| app.viewer_body(ui, true));
 }
 
 /// Lay the page out once, then click `at`: two frames, because a widget is clicked against the
@@ -161,7 +161,7 @@ fn clicking_a_menu_row_answers_with_that_rows_action() {
             ..Default::default()
         };
         let mut answer = None;
-        let _ = ctx.run_ui(input, |ui| {
+        let _ = crate::test_frame::run(ctx, input, |ui| {
             let (picked, rects) = crate::app::context_menu::rows(ui);
             answer = picked;
             *seen = rects;
@@ -289,11 +289,12 @@ fn cpu_paint_cost() {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1100.0, 720.0))),
             ..Default::default()
         };
-        let out = ctx.run_ui(input, |ui| app.viewer_body(ui, true));
+        let mut out = ctx.run_ui(input, |ui| app.viewer_body(ui, true));
         let primitives = ctx.tessellate(out.shapes, out.pixels_per_point);
         let mut target = BufferMutRef::new(&mut pixels, width, height);
         let started = Instant::now();
         paint.render(&mut target, &primitives, &out.textures_delta, out.pixels_per_point);
+        out.textures_delta.clear();
         let ms = started.elapsed().as_secs_f32() * 1000.0;
         println!("paint {step}: {ms:7.1} ms, {} primitives", primitives.len());
         if step > 2 {

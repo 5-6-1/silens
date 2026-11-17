@@ -306,7 +306,8 @@ fn a_read_only_viewer_copies_but_does_not_paste() {
     let context = egui::Context::default();
     let input = egui::RawInput { events: vec![egui::Event::Copy], ..Default::default() };
     let mut copied = false;
-    let frame = context.run_ui(input, |ui| copied = clipboard(ui, &mut doc, false));
+    let frame =
+        crate::test_frame::run(&context, input, |ui| copied = clipboard(ui, &mut doc, false));
     assert!(!copied, "copy is not a change");
     let to_clipboard = frame.platform_output.commands.iter().find_map(|command| match command {
         egui::OutputCommand::CopyText(text) => Some(text.clone()),
@@ -320,7 +321,7 @@ fn a_read_only_viewer_copies_but_does_not_paste() {
     let input =
         egui::RawInput { events: vec![egui::Event::Paste("xyz".to_owned())], ..Default::default() };
     let mut changed = false;
-    let _ = context.run_ui(input, |ui| changed = clipboard(ui, &mut doc, false));
+    let _ = crate::test_frame::run(&context, input, |ui| changed = clipboard(ui, &mut doc, false));
     assert!(!changed, "a read-only viewer ignores a paste");
     assert!(!doc.slice(0, doc.len()).contains("xyz"), "the text is untouched");
 }

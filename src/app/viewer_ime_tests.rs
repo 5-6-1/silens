@@ -22,7 +22,7 @@ fn frame(doc: &mut Doc, rows: &mut RowCache, events: Vec<Event>, editable: bool)
     let mut wrap_cache: Option<crate::app::wrap_map::WrapMap> = None;
     let mut wrap_width = 0.0;
     let mut painted = Vec::new();
-    let output = ctx.run_ui(input, |ui| {
+    let output = crate::test_frame::run(&ctx, input, |ui| {
         let settings = &mut ViewSettings {
             font_size: 13.0,
             font: egui::FontId::monospace(13.0),

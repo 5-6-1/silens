@@ -20,7 +20,7 @@ fn dump_the_geometry_of_the_reference_sheet() {
             )),
             ..Default::default()
         };
-        let output = context.run_ui(input, |ui| {
+        let output = crate::test_frame::run(&context, input, |ui| {
             egui::ScrollArea::vertical().show(ui, |ui| {
                 CommonMarkViewer::new().show(ui, &mut cache, source);
             });

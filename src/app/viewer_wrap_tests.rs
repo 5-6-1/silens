@@ -18,7 +18,7 @@ fn painted_wrapped(editable: bool) -> Vec<(i32, i32, String)> {
     let mut wrap_cache = None;
     let mut wrap_width = 0.0;
     let mut painted = Vec::new();
-    let output = ctx.run_ui(RawInput::default(), |ui| {
+    let output = crate::test_frame::run(&ctx, RawInput::default(), |ui| {
         let settings = &mut ViewSettings {
             font_size: 13.0,
             font: egui::FontId::monospace(13.0),
@@ -90,7 +90,7 @@ fn revealing_the_caret_uses_its_visual_line() {
     let mut wrap_cache = None;
     let mut wrap_width = 0.0;
     let mut offset = 0.0;
-    let _ = ctx.run_ui(RawInput::default(), |ui| {
+    let _ = crate::test_frame::run(&ctx, RawInput::default(), |ui| {
         let settings = &mut ViewSettings {
             font_size: 13.0,
             font: egui::FontId::monospace(13.0),
@@ -134,7 +134,7 @@ fn shaped_columns(x_offset: f32) -> usize {
     let mut wrap_cache = None;
     let mut wrap_width = 0.0;
     let mut painted = Vec::new();
-    let output = ctx.run_ui(RawInput::default(), |ui| {
+    let output = crate::test_frame::run(&ctx, RawInput::default(), |ui| {
         let settings = &mut ViewSettings {
             font_size: 13.0,
             font: egui::FontId::monospace(13.0),
@@ -194,7 +194,7 @@ fn a_wrapped_row_paints_all_of_itself() {
     let mut wrap_cache = None;
     let mut wrap_width = 0.0;
     let mut painted = String::new();
-    let output = ctx.run_ui(RawInput::default(), |ui| {
+    let output = crate::test_frame::run(&ctx, RawInput::default(), |ui| {
         let settings = &mut ViewSettings {
             font_size: 13.0,
             font: egui::FontId::monospace(13.0),
@@ -277,7 +277,7 @@ fn painted_plain() -> Vec<(i32, i32, String)> {
     let mut wrap_cache = None;
     let mut wrap_width = 0.0;
     let mut painted = Vec::new();
-    let output = ctx.run_ui(RawInput::default(), |ui| {
+    let output = crate::test_frame::run(&ctx, RawInput::default(), |ui| {
         let settings = &mut ViewSettings {
             font_size: 13.0,
             font: egui::FontId::monospace(13.0),

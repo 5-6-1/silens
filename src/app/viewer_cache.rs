@@ -85,7 +85,7 @@ mod tests {
         let ctx = egui::Context::default();
         let mut cache = RowCache::default();
         let mut widths = Vec::new();
-        let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
+        let _ = crate::test_frame::run(&ctx, egui::RawInput::default(), |ui| {
             for font in [
                 egui::FontId::monospace(13.0),
                 egui::FontId::new(13.0, egui::FontFamily::Proportional),

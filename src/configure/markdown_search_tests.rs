@@ -14,7 +14,7 @@ fn search_moves_the_active_match_through_the_document() {
         screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0))),
         ..Default::default()
     };
-    let _ = context.run_ui(input, |ui| {
+    let _ = crate::test_frame::run(&context, input, |ui| {
         egui::ScrollArea::vertical().show(ui, |ui| {
             egui_commonmark::CommonMarkViewer::new().show_with_id(page, ui, &mut cache, source);
         });

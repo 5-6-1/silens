@@ -17,7 +17,7 @@ fn a_row_past_the_cap_leaves_the_page_unwrapped_and_says_which_row() {
     let mut wrap_cache = None;
     let mut wrap_width = 0.0;
     let mut long_row = None;
-    let _ = ctx.run_ui(RawInput::default(), |ui| {
+    let _ = crate::test_frame::run(&ctx, RawInput::default(), |ui| {
         let settings = &mut ViewSettings {
             font_size: 13.0,
             font: egui::FontId::monospace(13.0),

@@ -22,7 +22,7 @@ fn label_lefts(app: &mut crate::App) -> Vec<(String, f32)> {
         ..Default::default()
     };
     let mut action = None;
-    let output = ctx.run_ui(input, |ui| app.view_menu(ui, &mut action));
+    let output = crate::test_frame::run(&ctx, input, |ui| app.view_menu(ui, &mut action));
     let mut lefts: Vec<(String, f32)> = Vec::new();
     for clipped in &output.shapes {
         let egui::epaint::Shape::Text(text) = &clipped.shape else {
@@ -89,7 +89,7 @@ fn the_strip_says_which_mode_the_keys_are_in() {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 700.0))),
             ..Default::default()
         };
-        let output = ctx.run_ui(input, |ui| {
+        let output = crate::test_frame::run(&ctx, input, |ui| {
             let rect = ui.max_rect();
             app.status_strip(ui.ctx(), rect);
         });

@@ -38,7 +38,7 @@ fn render(source: &str) -> (Vec<Run>, Vec<Dot>) {
             )),
             ..Default::default()
         };
-        let output = context.run_ui(input, |ui| {
+        let output = crate::test_frame::run(&context, input, |ui| {
             egui::ScrollArea::vertical()
                 .show(ui, |ui| CommonMarkViewer::new().show(ui, &mut cache, source));
         });
@@ -144,7 +144,7 @@ fn rules_and_lines(source: &str) -> (Vec<egui::Rect>, Vec<f32>) {
             )),
             ..Default::default()
         };
-        let output = context.run_ui(input, |ui| {
+        let output = crate::test_frame::run(&context, input, |ui| {
             egui::ScrollArea::vertical().show(ui, |ui| {
                 CommonMarkViewer::new().show(ui, &mut cache, source);
             });
@@ -269,7 +269,7 @@ fn rule_colours(source: &str) -> Vec<egui::Color32> {
             )),
             ..Default::default()
         };
-        let output = context.run_ui(input, |ui| {
+        let output = crate::test_frame::run(&context, input, |ui| {
             egui::ScrollArea::vertical().show(ui, |ui| {
                 CommonMarkViewer::new().show(ui, &mut cache, source);
             });

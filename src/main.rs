@@ -283,6 +283,10 @@ fn main() -> eframe::Result {
     renderer::open(app)
 }
 #[cfg(test)]
+#[path = "test_frame.rs"]
+mod test_frame;
+
+#[cfg(test)]
 #[cfg(test)]
 #[path = "key_tests.rs"]
 mod key_tests;

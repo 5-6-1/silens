@@ -272,7 +272,7 @@ mod tests {
     fn a_menu_with_nothing_clicked_answers_nothing() {
         let ctx = egui::Context::default();
         let mut answer = Some(crate::Action::Quit);
-        let _ = ctx.run_ui(Default::default(), |ui| {
+        let _ = crate::test_frame::run(&ctx, Default::default(), |ui| {
             answer = super::body(ui);
         });
         assert_eq!(answer, None, "drawing the menu is not choosing from it");

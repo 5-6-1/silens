@@ -30,7 +30,7 @@ fn frame(ctx: &egui::Context, app: &mut crate::App, events: Vec<Event>) {
         events,
         ..Default::default()
     };
-    let _ = ctx.run_ui(input, |ui| app.viewer_body(ui, true));
+    let _ = crate::test_frame::run(ctx, input, |ui| app.viewer_body(ui, true));
 }
 
 fn typed(text: &str) -> Event {
@@ -89,7 +89,7 @@ fn the_card_follows_the_arrow_keys() {
         events: vec![key(Key::ArrowDown), key(Key::ArrowDown)],
         ..Default::default()
     };
-    let _ = ctx.run_ui(input, |_ui| {
+    let _ = crate::test_frame::run(&ctx, input, |_ui| {
         let _ = crate::app::helix_menu::show(&ctx, &mut menu);
     });
     assert_eq!(menu.chosen, 2, "two downs from the first row");
