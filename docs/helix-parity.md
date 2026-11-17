@@ -584,6 +584,10 @@ hx 的前缀键会弹一张 bordered 卡片，列出"还能按哪些键"，每�
   由拥有窗口的那一帧取走（`src/app/helix_tabs.rs`）。
 - 没做的行：`j` `s` `S` `d` `D` `g` `a` `'` `G` 需要语言服务器（跳转列表本身已有 `Ctrl-o`/`Ctrl-i`，但没有把它画成卡片）；`w` 窗口卡需要分屏，这版没有
   分屏，所以整张窗口卡都不出现；`y`/`Y`/`p` 需要真剪贴板，留给后面。
+- `g` 卡里还没做的六行，原因各不相同：`gt` `gc` `gb`（窗口顶/中/底）要分屏；`ga` `gm`（上次访问/上次改动的
+  文件）要一份跨会话的路径表；`g|` 要 `count` 才有意义（没有 `count` 时 hx 也不动）；`gd` `gD` `gy` `gr` `gi`
+  要语言服务器；`g.` 要"最后一处改动"的位置，这版的撤销是线性的，记不住这个。`gk`/`gj` 在 hx 里就是
+  `k`/`j` 的别名（`commands.rs:1205-1212`），所以这里不单独绑。
 
 实现在 `src/app/helix_menu.rs`（卡片的行、`Space b` 的标签卡、按行键选择）与 `src/app/viewer_body.rs`
 （执行选中的行）；用例在 `src/app/helix_menu_tests.rs` 与 `src/gui_helix_menu_tests.rs`。
