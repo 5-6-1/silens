@@ -150,14 +150,20 @@ impl App {
         menu_ui.set_clip_rect(menubar);
         self.menu_bar(&mut menu_ui, &ctx);
 
-        // Row 3: body, row 4: status. The find card floats over the body rather than taking a
-        // row of its own — see `find_bar`.
+        // Row 3: body, row 4: status, row 5: the prompt line. The find card floats over the
+        // body rather than taking a row of its own — see `find_bar`. The prompt line sits last
+        // because that is where hx puts the keys a command is still waiting for.
+        let hints = egui::Rect::from_min_size(
+            egui::pos2(full.left(), full.bottom() - theme::HINTS_H),
+            egui::vec2(full.width(), theme::HINTS_H),
+        );
         let status = egui::Rect::from_min_size(
-            egui::pos2(full.left(), full.bottom() - theme::STATUS_H),
+            egui::pos2(full.left(), hints.top() - theme::STATUS_H),
             egui::vec2(full.width(), theme::STATUS_H),
         );
         ui.painter().rect_filled(status, 0.0, theme::chrome());
         ui.painter().hline(status.x_range(), status.top(), egui::Stroke::new(1.0, theme::border()));
+        ui.painter().rect_filled(hints, 0.0, theme::chrome());
 
         let mut body = egui::Rect::from_min_max(
             egui::pos2(full.left(), menubar.bottom()),
@@ -237,6 +243,7 @@ impl App {
         }
         self.start_a_pending_load(&ctx);
         self.status_strip(&ctx, status);
+        self.hints_strip(&ctx, hints);
 
         self.overlays(&ctx);
         self.resize_zones(ui, &ctx, full);

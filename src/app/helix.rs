@@ -171,6 +171,25 @@ impl Helix {
         self.count.take().unwrap_or(1)
     }
 
+    /// The keys typed but not yet run, as hx spells them in its prompt line: the count first,
+    /// then the key of the prefix that is waiting for the rest of the command (`3`, `2g`, `f`).
+    ///
+    /// hx keeps this beside the count because the two are typed together: `2g` is a count and a
+    /// prefix, not two unrelated states.
+    pub(crate) fn pending_text(&self) -> Option<String> {
+        let mut text = self.count.map(|count| count.to_string()).unwrap_or_default();
+        if let Some(pending) = &self.pending {
+            text.push(match pending {
+                Pending::Goto => 'g',
+                Pending::Find { forward: true, till: false } => 'f',
+                Pending::Find { forward: false, till: false } => 'F',
+                Pending::Find { forward: true, till: true } => 't',
+                Pending::Find { forward: false, till: true } => 'T',
+            });
+        }
+        (!text.is_empty()).then_some(text)
+    }
+
     /// Reads one key. `None` means it starts nothing yet (a count, a prefix, an insert switch).
     pub(crate) fn feed(&mut self, key: Key) -> Option<Step> {
         if self.mode == Mode::Insert {
@@ -245,22 +264,29 @@ impl Helix {
                 }
             }
             'g' => {
+                // The count belongs to the command the prefix is starting, so it has to survive
+                // until the second key arrives: `2g` is still waiting, not already a motion.
+                self.count = (count > 1).then_some(count);
                 self.pending = Some(Pending::Goto);
                 None
             }
             'f' => {
+                self.count = (count > 1).then_some(count);
                 self.pending = Some(Pending::Find { forward: true, till: false });
                 None
             }
             'F' => {
+                self.count = (count > 1).then_some(count);
                 self.pending = Some(Pending::Find { forward: false, till: false });
                 None
             }
             't' => {
+                self.count = (count > 1).then_some(count);
                 self.pending = Some(Pending::Find { forward: true, till: true });
                 None
             }
             'T' => {
+                self.count = (count > 1).then_some(count);
                 self.pending = Some(Pending::Find { forward: false, till: true });
                 None
             }
@@ -273,14 +299,19 @@ impl Helix {
 
     fn after_pending(&mut self, pending: Pending, ch: char) -> Option<Step> {
         match pending {
-            Pending::Goto => match ch {
-                'g' => self.simple(Motion::FileStart, 1),
-                'h' => self.simple(Motion::LineStart, 1),
-                'l' => self.simple(Motion::LineEnd, 1),
-                's' => self.simple(Motion::FirstNonBlank, 1),
-                'e' => self.simple(Motion::WordEnd, 1),
-                _ => None,
-            },
+            Pending::Goto => {
+                // Every goto sub-command here jumps to a fixed place, so a count typed before
+                // `g` has nothing to scale: it is dropped when the second key arrives.
+                self.count = None;
+                match ch {
+                    'g' => self.simple(Motion::FileStart, 1),
+                    'h' => self.simple(Motion::LineStart, 1),
+                    'l' => self.simple(Motion::LineEnd, 1),
+                    's' => self.simple(Motion::FirstNonBlank, 1),
+                    'e' => self.simple(Motion::WordEnd, 1),
+                    _ => None,
+                }
+            }
             Pending::Find { forward, till } => {
                 let count = self.take_count();
                 self.simple(Motion::Find { target: ch, forward, till }, count)

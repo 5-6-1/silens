@@ -17,7 +17,7 @@
 main.rs                    入口装配：App 结构、new()、main()
 lib.rs                     把 app/ 与 configure/ 暴露成库，供测试与 bench 使用
 ├── app/
-│   ├── frame.rs           一帧的顺序：标题栏 → 菜单 → 查找栏 → 正文 → 状态栏 → 缩放区
+│   ├── frame.rs           一帧的顺序：标题栏 → 菜单 → 查找栏 → 正文 → 状态栏 → 提示行 → 缩放区
 │   ├── viewer.rs          唯一的正文入口：可见范围、横向/纵向偏移、底纹、滚动条、绘制调度
 │   │   ├── viewer_settings.rs   ViewSettings / ViewOutcome（两侧共用的输入，一帧的输出）
 │   │   ├── viewer_apply.rs      唯一的输入门：IME → 键盘 → 指针 → 完成输入法帧
@@ -45,6 +45,7 @@ lib.rs                     把 app/ 与 configure/ 暴露成库，供测试与 b
 │   ├── complete*.rs             打字时的候选：引擎 / 词表 / 按键 / 卡片
 │   ├── find.rs                  查找/替换（整篇，带预算与缓存）
 │   ├── status.rs                状态栏（含折行索引进度）、换行符转换
+│   ├── status_hints.rs          状态栏下面那一行：还没凑齐的按键（`2g`、`f`）
 │   ├── typography.rs            字体族（等宽/衬线/无衬线/系统字体）与 FontId 映射
 │   ├── typography_panel.rs      排版面板 + 字体选择器（点击即生效）
 │   ├── fonts.rs                 字体栈：四族 + CJK/符号回退 + 系统字体文件

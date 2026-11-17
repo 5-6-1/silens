@@ -46,6 +46,11 @@ pub(crate) fn current_mode(ctx: &egui::Context) -> Mode {
     ctx.data(|data| data.get_temp::<Helix>(state_id()).map_or(Mode::Normal, |state| state.mode))
 }
 
+/// The keys waiting for the rest of their command, for the prompt line under the status strip.
+pub(crate) fn pending_text(ctx: &egui::Context) -> Option<String> {
+    ctx.data(|data| data.get_temp::<Helix>(state_id())).and_then(|state| state.pending_text())
+}
+
 /// Whether a prefix card is waiting for the reader's next key.
 pub(crate) fn menu_wants_a_key(ctx: &egui::Context) -> bool {
     menu(ctx).is_some_and(|menu| menu.is_goto())

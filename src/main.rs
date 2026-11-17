@@ -315,6 +315,10 @@ mod gui_helix_tests;
 mod gui_helix_menu_tests;
 
 #[cfg(test)]
+#[path = "gui_status_tests.rs"]
+mod gui_status_tests;
+
+#[cfg(test)]
 #[cfg(test)]
 #[path = "gui_tests.rs"]
 mod gui_tests;

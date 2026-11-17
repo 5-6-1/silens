@@ -26,8 +26,17 @@ wrong here even if it looks familiar from vim.
 | 10.x | `%` | whole file |
 | — | `Space` | opens the command card (open file, save, undo, redo) |
 
-## Simplified
+## 状态栏与提示行
 
+hx 的状态栏是两行：一行说状态，一行放还没凑齐的按键。抄的是这个结构。
+
+- 模式写成三字母代号 `NOR` / `SEL` / `INS`，中文名放在悬停提示里（`src/app/status_strip.rs`）。
+- 右侧有 `1 sel`，和 hx 一样数选区。多光标还没做，所以它永远是 1 —— 但位置和写法先对齐。
+- 状态栏下面另起一行显示还没凑齐的按键，右对齐：裸计数显示 `3`，计数加前缀显示 `2g`。空着时这一行也留着（`theme::HINTS_H`），因为一行在打字中途出现会把正文顶一下。
+- 前缀不能吞掉计数：`2g` 要一直等到第二个键才把它交给命令（`Helix::pending_text`、`Helix::feed` 里的 `count` 保留）。
+- 有意的不同：位置读数（`行:列 · N 行`）仍在左边，hx 在右边；`--cmd status` 的输出保持原样，免得命令行和 MCP 的答复跟着界面一起变。
+
+## Simplified
 - Registers: one paste buffer plus the system clipboard. `"` shows a card, but only the default
   register and the clipboard are wired.
 - Search: the find bar is still `Ctrl+F`; `/` `?` `n` `N` are not bound.

@@ -160,3 +160,22 @@ fn w_inside_a_word_takes_the_rest_of_it() {
     assert_eq!((anchor, head), (3, 6), "from the `c` to just past the `l`");
     assert_eq!(head - 1, 5, "the block sits on the `l`");
 }
+
+/// hx shows the keys a command is still waiting for (`2g`, `f`), so the count has to survive the
+/// prefix that is going to use it: a prefix that ate the count would report `g` where the reader
+/// typed `2g`, and the command that follows would lose its scale.
+#[test]
+fn a_count_survives_the_prefix_it_belongs_to() {
+    let mut helix = Helix::default();
+    assert_eq!(helix.pending_text(), None, "nothing typed, nothing waiting");
+    helix.feed(Key::Char('3'));
+    assert_eq!(helix.pending_text().as_deref(), Some("3"), "a bare count waits too");
+    helix.feed(Key::Char('g'));
+    assert_eq!(helix.pending_text().as_deref(), Some("3g"));
+    helix.feed(Key::Char('g'));
+    assert_eq!(helix.pending_text(), None, "the command ran, so nothing is waiting");
+    helix.feed(Key::Char('f'));
+    assert_eq!(helix.pending_text().as_deref(), Some("f"), "a find waits for its target");
+    helix.feed(Key::Char(' '));
+    assert_eq!(helix.pending_text(), None, "the target arrived, so nothing is waiting");
+}

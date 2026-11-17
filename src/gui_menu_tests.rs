@@ -104,11 +104,14 @@ fn the_strip_says_which_mode_the_keys_are_in() {
 
     let mut app = crate::App::new();
     app.settings.key_mode = crate::settings::KeyMode::Normal;
-    assert!(!strip_words(&mut app).iter().any(|word| word == "普通"));
+    assert!(!strip_words(&mut app).iter().any(|word| word == "NOR"));
 
     app.settings.key_mode = crate::settings::KeyMode::Helix;
     let words = strip_words(&mut app);
-    assert!(words.iter().any(|word| word == "普通"), "the mode is not named: {words:?}");
+    // hx's three-character codes, not the Chinese names: the strip is a copy of its status
+    // line, and `1 sel` is the other half of what that line says.
+    assert!(words.iter().any(|word| word == "NOR"), "the mode is not named: {words:?}");
+    assert!(words.iter().any(|word| word == "1 sel"), "no selection count: {words:?}");
 }
 
 #[test]

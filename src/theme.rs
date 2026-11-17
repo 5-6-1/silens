@@ -198,6 +198,9 @@ pub fn bracket(depth: usize) -> Color32 {
 pub const CAPTION_H: f32 = 40.0;
 pub const MENUBAR_H: f32 = 36.0;
 pub const STATUS_H: f32 = 24.0;
+/// The prompt line under the status strip, where hx shows keys that are still waiting for the
+/// rest of their command. Reserved even when empty, so typing a prefix does not shift the page.
+pub const HINTS_H: f32 = 18.0;
 pub const WINDOW_BTN_W: f32 = 46.0;
 
 pub fn radius_md() -> CornerRadius {
