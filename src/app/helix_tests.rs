@@ -138,7 +138,7 @@ fn w_takes_the_word_itself() {
 /// the loop is still wrong; keep the hx expectation here so the gap is visible, and do not close
 /// it by editing the number.
 #[test]
-#[ignore = "hx takes `, ` where our range_to_target stops after `,`"]
+
 fn w_carries_the_blank_after_punctuation() {
     let (_, anchor, head, _) = run("a, b\n", "w");
     assert_eq!((anchor, head), (1, 3), "the unit is `, `");

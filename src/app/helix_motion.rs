@@ -252,6 +252,18 @@ fn unit_end(doc: &Doc, at: usize, long: bool) -> usize {
         }
         end = next;
     }
+    // Punctuation carries the blanks that follow it, so ", " is one unit (a word does not:
+    // one two is one, blank, 	wo).
+    if category(char_at(doc, at)) == Category::Punctuation {
+        for _ in 0..WALK {
+            let next = doc.next_char(end);
+            if next == end || !is_space(char_at(doc, next)) || is_eol(char_at(doc, next)) {
+                break;
+            }
+            end = next;
+        }
+        return doc.next_char(end);
+    }
     doc.next_char(end)
 }
 
