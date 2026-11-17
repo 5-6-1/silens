@@ -275,7 +275,9 @@ fn a_register_keeps_the_yank_it_was_given() {
     step(&ctx, &mut doc, vec![typed("a")]);
     step(&ctx, &mut doc, vec![typed("y")]);
     let registers = crate::app::helix_register::read_state(&ctx);
-    assert_eq!(registers.read('a').as_deref(), Some("one "));
+    let id = crate::app::helix_run::state_id();
+    let helix = ctx.data(|data| data.get_temp::<crate::app::helix::Helix>(id).unwrap_or_default());
+    assert_eq!(registers.read('a', &doc, &helix).as_deref(), Some("one "));
 
     // A plain `p` reads the unnamed register, which the named yank never filled.
     step(&ctx, &mut doc, vec![typed("p")]);

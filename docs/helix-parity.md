@@ -285,12 +285,20 @@ hx 的 `"` 绑在 `select_register`（`helix-term/src/commands.rs:5687`）：它
 | `one two three` | `w " a y p` | 不变——具名 yank 不动无名寄存器，所以 `p` 没东西可贴 |
 | `one two three` | `w " a y " a p` | `one one two three` |
 | `one two` | `" a d w` `" a p` | `one two`（删除进 `a`，再从 `a` 贴回来） |
+| `one two` | `% " . p` | `one two\none two`——`.` 是选区内容 |
+| `one two` | `% " # p` | `one two\n1`——`#` 是选区序号 |
+| `one\ntwo\nthree` | `C C " # p` | `o1ne\nt2wo\nt3hree`——每个选区取一个值 |
+| `one two` | `% " % p` | `one two\n/tmp/hxpty.txt`——`%` 是文件名 |
 
 取舍：
 
-- `#` `.` `%` `+` `*` 没做：前三个要问 `App` 要选区内容和文件名，后两个要真剪贴板；卡片里只列 `_` 和
-  具名寄存器，写 `+`/`*` 也只是存成普通名字。
-- 卡片只在"等名字"时画，和 hx 一样；卡片的行只显示每个寄存器的第一行（`iter_preview` 的做法）。
+- `#` `.` `%` 是算出来的只读寄存器，按 hx 的规则拒写（`Register # does not support writing`）；
+  `+` `*` 读系统剪贴板（`arboard`），写它们同时写剪贴板。卡片照 hx 的顺序列出这六个名字再列具名的，
+  行文用 hx 的原话（`<empty>`、`<selection indices>`…）。
+- `.` 是当前所有选区内容按 `\n` 连起来；具名寄存器只有一个字符串，所以贴的时候每个选区拿到同一段文本，
+  而 hx 是给每个选区分配一个值。这条差异先记下来（见下）。
+- 卡片只在"等名字"时画，和 hx 一样。
+- 卡片的行只显示每个寄存器的第一行（`iter_preview` 的做法）。
 - 选中名字后它属于下一条命令——中间插一个移动键就把它用掉了，这也是 hx 的行为（实测 `" a w y` 之后
   寄存器是空的）。
 - 前缀本身显示在提示行（`"`），和 `m`、`2g` 共用那一行。

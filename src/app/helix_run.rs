@@ -295,7 +295,7 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
     // the system clipboard. A register picked with `"` replaces it for this command only.
     let picked = registers.selected.take();
     let mut paste = match picked {
-        Some(name) => registers.read(name).unwrap_or_default(),
+        Some(name) => registers.read(name, doc, &state).unwrap_or_default(),
         None => state.paste.clone(),
     };
     for ch in chars {
@@ -306,7 +306,12 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
                 match picked {
                     // A named register takes the yank and leaves the unnamed one alone, which is
                     // what hx does: `"ayw` then `yw` keeps "one " in `a` and "two " in `"`.
-                    Some(name) => registers.write(name, text),
+                    Some(name) => match registers.write(name, text.clone()) {
+                        // `+` and `*` also go to the system clipboard, as hx's `write` does.
+                        Ok(()) if name == '+' || name == '*' => ctx.copy_text(text),
+                        Ok(()) => {}
+                        Err(error) => set_message(ctx, error),
+                    },
                     None => {
                         paste = text.clone();
                         state.paste = text.clone();

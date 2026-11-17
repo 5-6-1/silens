@@ -1,9 +1,9 @@
 //! hx's registers: `"` picks one for the next yank, delete, paste or replace.
 //!
 //! Read from `helix-view/src/register.rs`: `_` throws away everything written to it, `+` and `*`
-//! are the system clipboards, and `#`, `.`, `%` are computed on read and refuse a write. This port
-//! keeps the plain stores and `_`; the computed ones need the editor's own selection and file
-//! path, which live in `App`, so the card leaves them out.
+//! are the system clipboards, and `#`, `.`, `%` are computed on read and refuse a write. All six
+//! are here; the computed ones take the selection set and the file name as arguments instead of
+//! reading the editor, because the translator is handed a document, not an `App`.
 //!
 //! The state sits in egui's temp data rather than in `Helix`, for the same reason the match prefix
 //! does: the translator is about to hit the line budget, and none of this belongs to the model.
@@ -12,6 +12,8 @@ use std::collections::BTreeMap;
 
 use egui::{Align2, Id, Order, Stroke, vec2};
 
+use super::doc::Doc;
+use super::helix::Helix;
 use crate::theme;
 
 /// The registers this session wrote, and the name `"` is waiting on.
@@ -22,23 +24,69 @@ pub(crate) struct Registers {
     pub(crate) selected: Option<char>,
     /// True while `"` waits for its name.
     pub(crate) waiting: bool,
+    /// The active tab's path, for `%` — `None` until the window reports one.
+    path: Option<String>,
+}
+
+/// The text of every selection, the primary first: hx's `Selection::fragments`.
+fn fragments(doc: &Doc, state: &Helix) -> Vec<String> {
+    std::iter::once(state.range)
+        .chain(state.others.iter().copied())
+        .map(|range| {
+            let (from, to) = range.min_width_1(doc);
+            doc.bytes_in(from, to)
+        })
+        .collect()
+}
+
+/// The system clipboard's text, or `None` when there is no clipboard to ask (`arboard` is the
+/// same crate the context menu's paste uses, text only).
+fn clipboard_text() -> Option<String> {
+    let mut clipboard = arboard::Clipboard::new().ok()?;
+    clipboard.get_text().ok()
 }
 
 impl Registers {
     /// The text `name` holds. `_` is the black hole and never holds anything.
-    pub(crate) fn read(&self, name: char) -> Option<String> {
-        if name == '_' {
-            return None;
+    ///
+    /// `#`, `.` and `%` are computed the way `Registers::read` computes them in hx: the count of
+    /// selections, the selections' own text, and the file name (hx's `display_name`, which is
+    /// `[scratch]` for a document without a path). `+` and `*` ask the system clipboard and fall
+    /// back to what this session last wrote there, which is hx's own order.
+    pub(crate) fn read(&self, name: char, doc: &Doc, state: &Helix) -> Option<String> {
+        match name {
+            '_' => None,
+            '#' => {
+                let count = 1 + state.others.len();
+                Some((1..=count).map(|i| i.to_string()).collect::<Vec<_>>().join("\n"))
+            }
+            '.' => Some(fragments(doc, state).join("\n")),
+            '%' => Some(self.path.clone().unwrap_or_else(|| "[scratch]".to_owned())),
+            '+' | '*' => clipboard_text().or_else(|| self.values.get(&name).cloned()),
+            _ => self.values.get(&name).cloned(),
         }
-        self.values.get(&name).cloned()
     }
 
     /// Stores `text` where `name` says. `_` throws it away, the way hx's black hole does.
-    pub(crate) fn write(&mut self, name: char, text: String) {
-        if name == '_' || text.is_empty() {
-            return;
+    ///
+    /// `#`, `.` and `%` are computed on read, so hx refuses a write to them and says so; the
+    /// message is hx's own wording, because it lands on the prompt row.
+    pub(crate) fn write(&mut self, name: char, text: String) -> Result<(), String> {
+        match name {
+            '_' => Ok(()),
+            '#' | '.' | '%' => Err(format!("Register {name} does not support writing")),
+            _ => {
+                if !text.is_empty() {
+                    self.values.insert(name, text);
+                }
+                Ok(())
+            }
         }
-        self.values.insert(name, text);
+    }
+
+    /// The file name `%` reports; hx reads it from the document, this port from the tab.
+    pub(crate) fn set_path(&mut self, path: Option<String>) {
+        self.path = path;
     }
 
     /// Every register that holds text, by name: the card's rows.
@@ -60,6 +108,14 @@ pub(crate) fn read_state(ctx: &egui::Context) -> Registers {
 
 pub(crate) fn write_state(ctx: &egui::Context, registers: Registers) {
     ctx.data_mut(|data| data.insert_temp(state_id(), registers));
+}
+
+/// Tells the registers which file `%` should name. The window calls this each frame with the
+/// active tab's path; the translator only ever sees the document.
+pub(crate) fn set_path(ctx: &egui::Context, path: Option<std::path::PathBuf>) {
+    let mut registers = read_state(ctx);
+    registers.set_path(path.map(|path| path.display().to_string()));
+    write_state(ctx, registers);
 }
 
 /// Reads `"` and the name after it, the way hx's `select_register` waits for one key.
@@ -97,7 +153,15 @@ pub(crate) fn show(ctx: &egui::Context) {
         return;
     }
     let palette = theme::active();
-    let mut rows = vec![('_', "<black hole>".to_owned())];
+    // The six hx names first, with the descriptions its picker shows, then what was written.
+    let mut rows = vec![
+        ('_', "<empty>".to_owned()),
+        ('#', "<selection indices>".to_owned()),
+        ('.', "<selection contents>".to_owned()),
+        ('%', "<document path>".to_owned()),
+        ('+', "<system clipboard>".to_owned()),
+        ('*', "<primary clipboard>".to_owned()),
+    ];
     rows.extend(registers.rows());
 
     let screen = ctx.content_rect();

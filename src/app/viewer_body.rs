@@ -319,6 +319,7 @@ impl crate::App {
         }
         // `"` opens the list of registers while it waits for its name, the way hx's
         // `select_register` shows its "Select register" card.
+        super::helix_register::set_path(ui.ctx(), self.active_path());
         super::helix_register::show(ui.ctx());
         super::helix_command::show(ui.ctx());
         super::helix_command_run::run(self, ui.ctx());
