@@ -224,3 +224,32 @@ fn question_searches_backwards_and_capital_n_reverses() {
         Some("Wrapped around document")
     );
 }
+
+/// `m` starts hx's match mode and `s` is the verb that surrounds: the row shows the keys as they
+/// are typed, and the pair lands on the character the cursor sat on — hx reads `ms(` on `abc` as
+/// `(a)bc`, with `(a)` selected so a `d` takes the whole pair.
+#[test]
+fn match_surround_wraps_the_character_under_the_cursor() {
+    let ctx = egui::Context::default();
+    let mut doc = crate::app::doc::Doc::new("abc\n".to_owned());
+    step(&ctx, &mut doc, vec![typed("m")]);
+    assert_eq!(crate::app::helix_run::prompt_line(&ctx).as_deref(), Some("m"));
+    step(&ctx, &mut doc, vec![typed("s")]);
+    assert_eq!(crate::app::helix_run::prompt_line(&ctx).as_deref(), Some("ms"));
+    step(&ctx, &mut doc, vec![typed("(")]);
+    assert_eq!(doc.slice(0, doc.len()), "(a)bc\n");
+    assert_eq!(doc.selection(), Some((0, 3)), "the pair is what `d` would take");
+    assert_eq!(crate::app::helix_run::prompt_line(&ctx), None, "the prompt closed");
+}
+
+/// A character that is not a verb closes match mode without editing anything, the way hx drops a
+/// prefix it does not know.
+#[test]
+fn a_key_that_is_not_a_verb_leaves_the_text_alone() {
+    let ctx = egui::Context::default();
+    let mut doc = crate::app::doc::Doc::new("abc\n".to_owned());
+    step(&ctx, &mut doc, vec![typed("m")]);
+    step(&ctx, &mut doc, vec![typed("x")]);
+    assert_eq!(doc.slice(0, doc.len()), "abc\n");
+    assert_eq!(crate::app::helix_run::prompt_line(&ctx), None);
+}

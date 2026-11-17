@@ -28,6 +28,7 @@ wrong here even if it looks familiar from vim.
 | — | `~` `` ` `` | switch the case of the selection / make it lowercase, touching no other character |
 | 10.x | `/` `?` `n` `N` | search forward / backward with the prompt on the bottom row; `n` repeats, `N` reverses |
 | — | `Ctrl-a` `Ctrl-x` | bump the digit the cursor sits on by `1`, `Ctrl-x` the other way; a count multiplies the step |
+| — | `ms` | surround the selection with a pair; the key after `ms` picks it (`(`, `[`, `"`, …) |
 | — | `Space` | opens the command card (open file, save, undo, redo) |
 
 ## 状态栏与提示行
@@ -137,13 +138,41 @@ hx 把它们绑在 `indent` / `unindent` 上（`helix-term/src/commands.rs:4856`
 `<` 并吃掉前面的计数；纯函数用例在 `src/app/helix_indent_tests.rs`，整帧用例在
 `src/gui_status_tests.rs`。
 
+## 包围：`ms`
+
+hx 的 `m` 是 match mode 的前缀，`ms` 绑在 `surround_add`（`helix-term/src/commands.rs:6011`）：下一个键
+用 `match_brackets::get_pair` 折成一对（`(` `)`、`[` `]`、`{` `}`、`<` `>` 各自配对，别的字符两边用同一个），
+在选区起点插开、终点插收，然后把整段包围起来的文本留在选区里——宽了两个字符，方向不变。
+
+实测（hx 25.07.1，pty；最后一列是紧接一个 `d` 之后的缓冲区，用来确认选区是什么）：
+
+| text | 光标 | keys | 之后 | `d` 之后 |
+|---|---|---|---|---|
+| `abc` | `a` | `ms(` | `(a)bc`，status `1:3`，选区 `(a)` | `bc` |
+| `abc` | `a` | `ms"` | `"a"bc` | `bc` |
+| `abc` | `b` | `ms(` | `a(b)c` | `ac` |
+| `abc` | `a` | `v l ms [` | `[ab]c` | `c` |
+| `(abc)` | `a` | `ms[` | `([a]bc)`（可以嵌套） | — |
+
+取舍：
+
+- 只移植了 `ms`。`md`（删掉外面那对）、`mr`（换一对）、`mm`（跳到配对括号）还没做，所以 `m` 之后按别的
+  字母只是收起前缀，不动文本。
+- 这种编辑器里的光标可能还是空区间（还没移动过），此时 `ms` 包围光标下的那个字符——hx 的普通模式选区
+  本来就至少一个字符宽。
+- hx 会弹一个 autoinfo 小卡说明可用的键；这里沿用状态栏下那一行，显示 `m` / `ms`。
+
+实现在 `src/app/helix_surround.rs`（`pair` / `add`），等待按键的阶段在 `src/app/helix_match.rs`；纯函数
+用例在 `src/app/helix_surround_tests.rs` 和 `src/app/helix_match_tests.rs`，整帧用例在
+`src/gui_status_tests.rs`。
+
 ## Simplified
 - Registers: one paste buffer plus the system clipboard. `"` shows a card, but only the default
   register and the clipboard are wired.
 - Search: `/` `?` `n` `N` use this editor's own find results, not hx's regex; the `Ctrl+F` bar is
   still there for the non-Helix modes.
 - Macros (`q`, `Q`), multi-cursor (`C`, `s`, `,`), match mode (`m`), surround and the pickers that
-  need an index of the workspace are not there.
+  need an index of the workspace: only `ms` of the match-mode verbs is there.
 
 ## Deliberately absent
 

@@ -44,6 +44,9 @@ pub(crate) fn prompt_line(ctx: &egui::Context) -> Option<String> {
     if let Some(message) = &state.message {
         return Some(message.clone());
     }
+    if let Some(line) = super::helix_match::pending(ctx) {
+        return Some(line.to_owned());
+    }
     pending_text(ctx)
 }
 
@@ -241,6 +244,13 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
     if search.message.is_some() {
         search.message = None;
         set_search_state(ctx, search);
+    }
+
+    // `m` is hx's match mode. The wait for its verb and its argument is a prompt, so it is read
+    // here rather than in the translator, which cannot complete a pair on its own.
+    if let Some(done) = super::helix_match::keys(ctx, doc, &mut state, &chars, escape) {
+        ctx.data_mut(|data| data.insert_temp(state_id(), state));
+        return done;
     }
 
     // `>` and `<` shift the lines the selection covers — hx's `indent` / `unindent`. They carry the
