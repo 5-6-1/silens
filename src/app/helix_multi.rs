@@ -71,24 +71,23 @@ fn apply_to_each(doc: &mut Doc, step: Step, helix: &mut Helix, paste: &[String])
     all.sort_by_key(|(_, range, _)| std::cmp::Reverse(range.from()));
     let last = paste.last().cloned();
     let mut merged = Done::default();
-    let mut results: Vec<(bool, Range)> = Vec::new();
+    let mut results: Vec<(bool, Range, Vec<String>)> = Vec::new();
     for (primary, range, index) in all {
         helix.range = range;
         let text = paste.get(index).cloned().or_else(|| last.clone()).unwrap_or_default();
         let done = helix_apply::apply(doc, step, helix, Some(&text));
-        results.push((primary, helix.range));
+        results.push((primary, helix.range, done.yanked));
         merged.changed |= done.changed;
         merged.insert |= done.insert;
         merged.tab = merged.tab.or(done.tab);
-        // hx yanks every selection it covers; this port keeps the primary one's text.
-        if merged.yanked.is_none() {
-            merged.yanked = done.yanked;
-        }
     }
+    // The edits ran bottom up, but hx's register holds one value per selection in document order.
+    results.sort_by_key(|(_, range, _)| range.from());
+    merged.yanked = results.iter().flat_map(|(_, _, yanked)| yanked.clone()).collect();
     helix.others =
-        results.iter().filter(|(primary, _)| !primary).map(|(_, range)| *range).collect();
+        results.iter().filter(|(primary, _, _)| !primary).map(|(_, range, _)| *range).collect();
     helix.others.sort_by_key(|range| range.from());
-    if let Some((_, primary)) = results.iter().find(|(primary, _)| *primary) {
+    if let Some((_, primary, _)) = results.iter().find(|(primary, _, _)| *primary) {
         helix.range = *primary;
     }
     helix_apply::sync(doc, helix.range);

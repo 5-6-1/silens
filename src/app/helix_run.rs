@@ -302,20 +302,20 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
         if let Some(step) = state.feed(Key::Char(ch)) {
             super::helix_repeat::remember_step(ctx, &step);
             let done = apply(doc, step, &mut state, &paste);
-            if let Some(text) = done.yanked {
+            if !done.yanked.is_empty() {
                 match picked {
-                    // A named register takes the yank and leaves the unnamed one alone, which is
-                    // what hx does: `"ayw` then `yw` keeps "one " in `a` and "two " in `"`.
-                    Some(name) => match registers.write(name, text.clone()) {
-                        // `+` and `*` also go to the system clipboard, as hx's `write` does.
-                        Ok(()) if name == '+' || name == '*' => ctx.copy_text(text),
+                    // hx keeps them apart: `"ayw` then `yw` fills `a` and leaves `"` alone.
+                    Some(name) => match registers.write_values(name, done.yanked.clone()) {
+                        Ok(()) if name == '+' || name == '*' => {
+                            ctx.copy_text(done.yanked.join("\n"))
+                        }
                         Ok(()) => {}
                         Err(error) => set_message(ctx, error),
                     },
                     None => {
-                        paste = vec![text.clone()];
-                        state.paste = text.clone();
-                        ctx.copy_text(text);
+                        ctx.copy_text(done.yanked.join("\n"));
+                        paste = done.yanked.clone();
+                        state.paste = done.yanked.join("\n");
                     }
                 }
             }

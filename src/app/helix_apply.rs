@@ -11,7 +11,8 @@ use super::helix_motion;
 #[derive(Default)]
 pub(crate) struct Done {
     pub(crate) changed: bool,
-    pub(crate) yanked: Option<String>,
+    /// One entry per selection the step took text from; hx keeps them as separate register values.
+    pub(crate) yanked: Vec<String>,
     pub(crate) insert: bool,
     /// `Some(forward)` when the step asks the window to switch buffers instead of the document.
     pub(crate) tab: Option<bool>,
@@ -55,12 +56,12 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
             };
             let text = doc.slice(from, to);
             match step {
-                Step::Yank => done.yanked = Some(text),
+                Step::Yank => done.yanked.push(text),
                 _ => {
                     if from < to {
                         doc.replace_range(from, to, "");
                         done.changed = true;
-                        done.yanked = Some(text);
+                        done.yanked.push(text);
                     }
                     helix.range = Range::point(from);
                     sync(doc, helix.range);

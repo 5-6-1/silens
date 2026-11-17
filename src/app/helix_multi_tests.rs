@@ -87,3 +87,17 @@ fn a_paste_repeats_the_last_value_once_they_run_out() {
     helix_multi::apply(&mut doc, Step::Paste { before: false }, &mut helix, &["x".to_owned()]);
     assert_eq!(doc.text(), "oxne\ntxwo\n");
 }
+
+#[test]
+fn a_yank_takes_one_value_per_selection() {
+    // hx's `yank_impl` appends every selection's text to the register, so `C C y p` on three
+    // lines puts "o", "t" and "t" back after the three cursors: `oone\nttwo\ntthree`.
+    let (mut doc, mut helix) = ready("one\ntwo\nthree\n", 0);
+    helix.range = Range::new(0, 1);
+    helix_multi::apply(&mut doc, Step::CopyOnNextLine, &mut helix, &[]);
+    helix_multi::apply(&mut doc, Step::CopyOnNextLine, &mut helix, &[]);
+    let yanked = helix_multi::apply(&mut doc, Step::Yank, &mut helix, &[]).yanked;
+    assert_eq!(yanked, vec!["o".to_owned(), "t".to_owned(), "t".to_owned()]);
+    helix_multi::apply(&mut doc, Step::Paste { before: false }, &mut helix, &yanked);
+    assert_eq!(doc.text(), "oone\nttwo\ntthree\n");
+}

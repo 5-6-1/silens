@@ -19,7 +19,7 @@ use crate::theme;
 /// The registers this session wrote, and the name `"` is waiting on.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Registers {
-    values: BTreeMap<char, String>,
+    values: BTreeMap<char, Vec<String>>,
     /// The register `"` picked, waiting for the command that will use it.
     pub(crate) selected: Option<char>,
     /// True while `"` waits for its name.
@@ -67,10 +67,11 @@ impl Registers {
             '#' => (1..=1 + state.others.len()).map(|index| index.to_string()).collect(),
             '.' => fragments(doc, state),
             '%' => vec![self.path.clone().unwrap_or_else(|| "[scratch]".to_owned())],
-            '+' | '*' => {
-                clipboard_text().or_else(|| self.values.get(&name).cloned()).into_iter().collect()
-            }
-            _ => self.values.get(&name).cloned().into_iter().collect(),
+            '+' | '*' => clipboard_text()
+                .map(|text| vec![text])
+                .or_else(|| self.values.get(&name).cloned())
+                .unwrap_or_default(),
+            _ => self.values.get(&name).cloned().unwrap_or_default(),
         }
     }
 
@@ -78,13 +79,21 @@ impl Registers {
     ///
     /// `#`, `.` and `%` are computed on read, so hx refuses a write to them and says so; the
     /// message is hx's own wording, because it lands on the prompt row.
+    #[cfg(test)]
     pub(crate) fn write(&mut self, name: char, text: String) -> Result<(), String> {
+        self.write_values(name, vec![text])
+    }
+
+    /// Stores one value per selection, which is what hx's yank does when it covers several.
+    pub(crate) fn write_values(&mut self, name: char, values: Vec<String>) -> Result<(), String> {
         match name {
             '_' => Ok(()),
             '#' | '.' | '%' => Err(format!("Register {name} does not support writing")),
             _ => {
-                if !text.is_empty() {
-                    self.values.insert(name, text);
+                let values: Vec<String> =
+                    values.into_iter().filter(|text| !text.is_empty()).collect();
+                if !values.is_empty() {
+                    self.values.insert(name, values);
                 }
                 Ok(())
             }
@@ -100,7 +109,11 @@ impl Registers {
     pub(crate) fn rows(&self) -> Vec<(char, String)> {
         self.values
             .iter()
-            .map(|(name, text)| (*name, text.lines().next().unwrap_or_default().to_owned()))
+            .map(|(name, values)| {
+                // hx's `iter_preview` shows the first line of the last value.
+                let text = values.last().map(String::as_str).unwrap_or_default();
+                (*name, text.lines().next().unwrap_or_default().to_owned())
+            })
             .collect()
     }
 }

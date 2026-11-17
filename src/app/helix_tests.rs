@@ -20,8 +20,8 @@ fn run(text: &str, keys: &str) -> (String, usize, usize, usize) {
             let done = super::super::helix_apply::apply(&mut doc, step, &mut helix, Some(&paste));
             // The unnamed register is the translator's own paste buffer; `helix_run` does this
             // write so a named register can take the yank instead.
-            if let Some(text) = done.yanked {
-                helix.paste = text;
+            if !done.yanked.is_empty() {
+                helix.paste = done.yanked.join("\n");
             }
         }
     }

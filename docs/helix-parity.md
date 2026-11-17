@@ -297,6 +297,8 @@ hx 的 `"` 绑在 `select_register`（`helix-term/src/commands.rs:5687`）：它
   行文用 hx 的原话（`<empty>`、`<selection indices>`…）。
 - `#` 和 `.` 是"一个选区一个值"：贴的时候按文档顺序给每个选区下一个值，值用完了就重复最后一个
   （hx 的 `paste_impl` 用 `chain(repeat(last))`）。只读一次、单个选区的场合和 hx 完全一致。
+- 反过来也一样：`y` 或 `d`/`c` 覆盖几个选区就往寄存器里存几个值（hx 的 `yank_impl` 逐个 append），
+  所以 `C C y p` 在 `one\ntwo\nthree` 上得到 `oone\nttwo\ntthree`。
 - `p` 贴在光标字符之后、`P` 在之前。hx 的普通模式选区总有一格宽，所以这里用 `min_width_1` 算位置：
   `y l l p` 在 `xyz` 上是 `xyzx`，不是 `xyxz`。
 - 卡片只在"等名字"时画，和 hx 一样。
