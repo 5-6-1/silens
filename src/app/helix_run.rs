@@ -5,8 +5,9 @@
 
 use super::doc::Doc;
 use super::helix::{Helix, Key, Mode};
-use super::helix_apply::{apply, sync};
+use super::helix_apply::sync;
 use super::helix_menu::Menu;
+use super::helix_multi::apply;
 use super::helix_search::{self, Prompt, Search};
 
 fn mode_id() -> egui::Id {
@@ -71,6 +72,11 @@ pub(crate) fn current_mode(ctx: &egui::Context) -> Mode {
 /// The keys waiting for the rest of their command, for the prompt line under the status strip.
 pub(crate) fn pending_text(ctx: &egui::Context) -> Option<String> {
     ctx.data(|data| data.get_temp::<Helix>(state_id())).and_then(|state| state.pending_text())
+}
+
+/// How many selections `C` has left on the page, for hx's `N sel` on the status line.
+pub(crate) fn selection_count(ctx: &egui::Context) -> usize {
+    ctx.data(|data| data.get_temp::<Helix>(state_id())).map_or(1, |state| 1 + state.others.len())
 }
 
 /// Whether a prefix card is waiting for the reader's next key.
@@ -150,8 +156,7 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
 
     let mut changed = false;
     let mut state = ctx.data_mut(|data| data.get_temp::<Helix>(state_id()).unwrap_or_default());
-    // A click moves the document's caret behind the translator's back; adopt it so the next key
-    // starts from where the reader actually is.
+    // A click moves the caret behind the translator's back; adopt it so the next key starts there.
     let doc_says = match doc.selection() {
         Some((from, to)) => (from, to),
         None => (doc.caret(), doc.caret()),
@@ -164,8 +169,7 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
         state.range.linewise = false;
     }
 
-    // A card left over from a prefix key closes as soon as the reader types the next one. The
-    // `g` of `gg` is that next key, so remember the card was up before closing it.
+    // A card left over from a prefix closes on the next key; remember it was up before closing.
     let card_was_up = menu_wants_a_key(ctx);
     if card_was_up && !chars.is_empty() {
         close_menu(ctx);

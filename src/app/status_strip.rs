@@ -72,11 +72,12 @@ impl App {
                 self.cycle_config();
             }
             ui.label(egui::RichText::new(right_text).size(11.5).color(theme::text3()));
-            // hx counts the selections on its status line. One caret is one selection, so the
-            // count is always `1 sel` until multi-cursor arrives — but the reader is told the
-            // same word in the same place, which is what makes a copied motion readable.
+            // hx counts the selections on its status line, and `C` can make that more than one.
             if self.settings.key_mode == crate::settings::KeyMode::Helix {
-                ui.label(egui::RichText::new("1 sel").size(10.5).color(theme::text3()));
+                let count = crate::app::helix_run::selection_count(ctx);
+                ui.label(
+                    egui::RichText::new(format!("{count} sel")).size(10.5).color(theme::text3()),
+                );
             }
         });
     }

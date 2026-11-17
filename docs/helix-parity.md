@@ -30,6 +30,7 @@ wrong here even if it looks familiar from vim.
 | 10.x | `/` `?` `n` `N` | search forward / backward with the prompt on the bottom row; `n` repeats, `N` reverses |
 | — | `Ctrl-a` `Ctrl-x` | bump the digit the cursor sits on by `1`, `Ctrl-x` the other way; a count multiplies the step |
 | — | `ms` | surround the selection with a pair; the key after `ms` picks it (`(`, `[`, `"`, …) |
+| — | `C` `,` | `C` copies the selection onto the next line and keeps both; `,` drops every selection but the primary |
 | — | `Space` | opens the prefix card (open file, switch tab, save, undo, redo); the key printed on a row picks it |
 | — | `:` | names a command for the whole editor (`:w`, `:wq`, `:q`, `:q!`, `:qa`, `:wa`, `:open`), with a completion card |
 
@@ -38,7 +39,7 @@ wrong here even if it looks familiar from vim.
 hx 的状态栏是两行：一行说状态，一行放还没凑齐的按键。抄的是这个结构。
 
 - 模式写成三字母代号 `NOR` / `SEL` / `INS`，中文名放在悬停提示里（`src/app/status_strip.rs`）。
-- 右侧有 `1 sel`，和 hx 一样数选区。多光标还没做，所以它永远是 1 —— 但位置和写法先对齐。
+- 右侧有 `N sel`，和 hx 一样数选区：主选区加上 `C` 复制出来的那些。
 - 状态栏下面另起一行显示还没凑齐的按键，右对齐：裸计数显示 `3`，计数加前缀显示 `2g`。空着时这一行也留着（`theme::HINTS_H`），因为一行在打字中途出现会把正文顶一下。
 - 前缀不能吞掉计数：`2g` 要一直等到第二个键才把它交给命令（`Helix::pending_text`、`Helix::feed` 里的 `count` 保留）。
 - 有意的不同：位置读数（`行:列 · N 行`）仍在左边，hx 在右边；`--cmd status` 的输出保持原样，免得命令行和 MCP 的答复跟着界面一起变。
@@ -205,6 +206,23 @@ hx 的 `m` 是 match mode 的前缀，`ms` 绑在 `surround_add`（`helix-term/s
 `src/app/helix_match.rs`；纯函数用例在 `src/app/helix_surround_tests.rs`、`src/app/helix_pairs_tests.rs`
 和 `src/app/helix_match_tests.rs`，整帧用例在 `src/gui_status_tests.rs`。
 
+## 多选：`C` `,`
+
+hx 的 `C` 是 `copy_selection_on_next_line`：把当前选区原样复制到下一行同样的列，两份都留着；
+再按一次 `C` 就把已有的每一份都再复制一份，所以连按会一行一行往下长。`,` 是
+`keep_primary_selection`，只留主选区。
+
+pty 实测（`/home/yanho/hxpty.py`，`one\ntwo\nthree\n`）：`C` 本身不动文本；`C d` 得到
+`ne\nwo\nthree\n`（两个光标各删一个字符）；`C C d` 得到 `ne\nwo\nhree\n`（三个光标）；
+`v l C d` 得到 `e\no\nthree\n`（两字符的选区被复制下去，一起删）。
+
+这版的写法：主选区仍是 `Helix::range`，复制出来的放在 `Helix::others`（`src/app/helix_multi.rs`）；
+一个步骤先按字节位置**从下往上**应用到每个选区，上面一处的编辑因此不会挪动下面还没用到的偏移；
+`d` `x` `c` `~` `R` `p` 以及各种移动都对每个选区生效，状态栏的 `N sel` 数的是这些。
+
+没做的：`s`（`select_regex`，要正则提示行）、`K`/`A-K`（保留/移除符合条件的选区），
+以及 `y` 只取主选区的文本（hx 会把每个选区的片段都写进寄存器）。
+
 ## 寄存器：`"`
 
 hx 的 `"` 绑在 `select_register`（`helix-term/src/commands.rs:5687`）：它弹一张 `Select register` 的卡，
@@ -334,9 +352,9 @@ hx 的 `Space f` 打开自己的文件选择器（`file_picker`）：一张卡�
   uppercase-append rule because hx has none either.
 - Search: `/` `?` `n` `N` use this editor's own find results, not hx's regex; the `Ctrl+F` bar is
   still there for the non-Helix modes.
-- Macros (`q`, `Q`), multi-cursor (`C`, `s`, `,`) and the pickers that need an index of the
-  workspace. Match mode exists as `ms` (surround), `md` (delete a pair), `mr` (replace a pair) and
-  `mm` (jump to the matching bracket).
+- Macros (`q`, `Q`), `s` (select regex) and the pickers that need an index of the workspace.
+  Match mode exists as `ms` (surround), `md` (delete a pair), `mr` (replace a pair) and `mm`
+  (jump to the matching bracket); multi-selection as `C` and `,`.
 
 ## Deliberately absent
 
@@ -367,3 +385,5 @@ over editing.
 - `src/gui_repeat_tests.rs` — `Alt-.` through a frame: the second find, and the empty case.
 - `src/app/helix_tabs_tests.rs` — the `gn`/`gp` request is taken exactly once, in the direction it
   was parked.
+- `src/app/helix_multi_tests.rs` — `C` copies onto the next line, `d` acts at every selection, and
+  `,` drops the copies.

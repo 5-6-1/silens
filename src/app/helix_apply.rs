@@ -162,6 +162,8 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
             sync(doc, helix.range);
         }
         Step::SwitchTab { forward } => done.tab = Some(forward),
+        // The selection set itself changes, which the document knows nothing about.
+        Step::CopyOnNextLine | Step::KeepPrimary => {}
         Step::Leave => {}
     }
     done

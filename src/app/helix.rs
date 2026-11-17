@@ -5,6 +5,7 @@
 //! and a motion that selects a word builds a range over that word alone. The block you see is
 //! the range drawn one character wide — not the range itself.
 use super::doc::Doc;
+pub(crate) use super::helix_step::Step;
 
 /// One selection. `anchor` is where it started, `head` where it ends; equal means a cursor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -93,47 +94,6 @@ pub(crate) enum InsertKind {
     LineAbove,
 }
 
-/// What a key sequence means once the count and any pending prefix are taken into account.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Step {
-    Move {
-        motion: Motion,
-        count: usize,
-    },
-    Extend {
-        motion: Motion,
-        count: usize,
-    },
-    /// `;`: keep the head, drop the anchor.
-    Collapse,
-    /// `x`: select the line, then the next one, and so on.
-    Line,
-    /// `X`: grow the selection one line up.
-    LineUp,
-    Delete,
-    Change,
-    Yank,
-    /// `R`: write the yank over the selection, staying in normal mode.
-    Replace,
-    /// `~`: swap the case of every character the selection covers.
-    SwitchCase,
-    /// `` ` ``: make the selection lowercase.
-    ToLower,
-    Paste {
-        before: bool,
-    },
-    Insert(InsertKind),
-    /// `J`: pull the next line onto this one.
-    Join,
-    Undo,
-    Redo,
-    SelectAll,
-    SwitchTab {
-        forward: bool,
-    },
-    Leave,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Key {
     Char(char),
@@ -151,6 +111,8 @@ pub(crate) enum Pending {
 pub(crate) struct Helix {
     pub(crate) mode: Mode,
     pub(crate) range: Range,
+    /// The selections after the primary one; `C` adds to them and every step runs at each.
+    pub(crate) others: Vec<Range>,
     pub(crate) count: Option<usize>,
     pending: Option<Pending>,
     /// Remembered for `xp`-style copies; the system clipboard is written alongside.
@@ -162,6 +124,7 @@ impl Default for Helix {
         Self {
             mode: Mode::Normal,
             range: Range::point(0),
+            others: Vec::new(),
             count: None,
             pending: None,
             paste: String::new(),
@@ -264,6 +227,8 @@ impl Helix {
             'u' => Some(Step::Undo),
             'U' => Some(Step::Redo),
             '%' => Some(Step::SelectAll),
+            'C' => Some(Step::CopyOnNextLine),
+            ',' => Some(Step::KeepPrimary),
             'v' => {
                 if self.mode == Mode::Select {
                     self.mode = Mode::Normal;

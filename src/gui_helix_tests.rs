@@ -126,3 +126,19 @@ fn g_n_and_g_p_walk_the_buffers() {
     frame(&ctx, &mut app, vec![typed("g"), typed("p")]);
     assert_eq!(app.active, 1, "the ring wraps, as hx's does");
 }
+
+#[test]
+fn c_copies_the_cursor_and_d_acts_at_both() {
+    let ctx = egui::Context::default();
+    let mut app = app_with("one\ntwo\nthree\n");
+    frame(&ctx, &mut app, Vec::new());
+    frame(&ctx, &mut app, vec![typed("C")]);
+    assert_eq!(
+        crate::app::helix_run::selection_count(&ctx),
+        2,
+        "`C` put a second cursor on the next line"
+    );
+    frame(&ctx, &mut app, vec![typed("d")]);
+    let doc = app.state[0].edit.editor.as_ref().expect("an editor");
+    assert_eq!(doc.text(), "ne\nwo\nthree\n", "`d` ran at both cursors");
+}
