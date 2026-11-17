@@ -125,3 +125,23 @@ the end of the line.
 `movement.rs` already contains the tables worth copying: `horizontal_moves_through_single_line_text`,
 `horizontal_moves_through_multiline_text`, `test_vertical_move`, plus the word-motion tests. Port
 the tables (text in, coordinates out) instead of writing new expectations from scratch.
+
+## `w`: two measurements that disagree, and why that matters
+
+From `hx 25.07.1` in tmux, status line and buffer both read back:
+
+| text | keys | status | buffer after `d` |
+|---|---|---|---|
+| `one two three` | `w` then `d` | 1:4 | ` two three` (3 bytes gone) |
+| `a, b` | `w` then `d` | 1:3 | `ab` (2 bytes gone) |
+
+So on the first line `w` covered `one` (0..3); on the second it covered `", "` (1..3). Both started
+with the cursor on the first character of a word. The difference has to be in `reached_target`
+(what counts as the next unit) together with what `d` does to the range — not in the word
+classification alone. Until that is read line by line from `commands.rs`'s delete path and
+`movement.rs`'s `reached_target`, the implementation must not guess: a rule that fits one row
+breaks the other.
+
+Next step: fetch `helix-core/src/movement.rs` and the `delete_selection` path in
+`helix-term/src/commands.rs`, transliterate `word_move`/`range_to_target`/`reached_target`
+keeping their names, and add both rows above as tests.
