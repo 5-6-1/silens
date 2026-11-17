@@ -59,6 +59,7 @@ pub(crate) mod helix_number;
 pub(crate) mod helix_pairs;
 pub(crate) mod helix_picker;
 pub(crate) mod helix_register;
+pub(crate) mod helix_repeat;
 pub(crate) mod helix_run;
 pub(crate) mod helix_search;
 pub(crate) mod helix_surround;

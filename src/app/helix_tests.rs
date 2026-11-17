@@ -212,3 +212,18 @@ fn case_verbs_touch_only_the_selection() {
     let (body, _, _, _) = run("ABc def\n", "`");
     assert_eq!(body, "aBc def\n");
 }
+
+/// A forward find takes the cursor with it: hx selects from where the cursor was through the
+/// character it landed on, so `d` after `f.` on "abc.def" leaves "def" and `d` after `t.` leaves
+/// ".def" (pty measurements), where a port that collapsed to the found character would leave
+/// "bc.def" and ".def" with the dot kept.
+#[test]
+fn a_find_selects_what_the_cursor_crossed() {
+    let (body, anchor, head, _) = run("abc.def\n", "f.");
+    assert_eq!(body, "abc.def\n");
+    assert_eq!((anchor, head), (0, 4), "`f.` selects from the cursor through the dot");
+    let (body, _, _, _) = run("abc.def\n", "f.d");
+    assert_eq!(body, "def\n", "so `d` takes the dot with it");
+    let (body, _, _, _) = run("abc.def\n", "t.d");
+    assert_eq!(body, ".def\n", "`t.` stops before the dot");
+}

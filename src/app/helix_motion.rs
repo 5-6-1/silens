@@ -42,8 +42,17 @@ pub(crate) fn apply(doc: &Doc, range: Range, motion: Motion, count: usize, exten
             place(doc, range, at, extend)
         }
         Motion::Find { target, forward, till } => {
-            let at = find(doc, range.cursor(doc), target, forward, till, count);
-            place(doc, range, at, extend)
+            let cursor = range.cursor(doc);
+            let at = find(doc, cursor, target, forward, till, count);
+            if extend || at == cursor {
+                place(doc, range, at, extend)
+            } else if forward {
+                // hx selects from where the cursor was through the character it found: on
+                // "abc.def", `f.` then `d` leaves "def", and `t.` then `d` leaves ".def".
+                Range::new(cursor, doc.next_char(at))
+            } else {
+                Range::new(cursor, at)
+            }
         }
     }
 }

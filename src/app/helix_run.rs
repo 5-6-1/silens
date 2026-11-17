@@ -113,12 +113,13 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
     }
     // While inserting, the editor owns the keys; only Escape comes through.
     let inserting = current_mode(ctx) == Mode::Insert;
-    let (chars, escape, enter, backspace, bump) = ui.input(|input| {
+    let (chars, escape, enter, backspace, bump, repeat) = ui.input(|input| {
         let mut chars = Vec::new();
         let mut escape = false;
         let mut enter = false;
         let mut backspace = false;
         let mut bump: Option<i64> = None;
+        let mut repeat = false;
         for event in &input.events {
             match event {
                 egui::Event::Text(text) if !inserting => chars.extend(text.chars()),
@@ -128,6 +129,8 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
                         // text, so the translator never sees them.
                         egui::Key::A if modifiers.ctrl => bump = Some(1),
                         egui::Key::X if modifiers.ctrl => bump = Some(-1),
+                        // `Alt-.` runs the last motion again — hx's `repeat_last_motion`.
+                        egui::Key::Period if modifiers.alt => repeat = true,
                         egui::Key::Escape if !modifiers.command => escape = true,
                         // The prompt takes these two; a command never starts with them, so
                         // reading them here cannot steal a key from the translator.
@@ -139,9 +142,9 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
                 _ => {}
             }
         }
-        (chars, escape, enter, backspace, bump)
+        (chars, escape, enter, backspace, bump, repeat)
     });
-    if chars.is_empty() && !escape && !enter && !backspace && bump.is_none() {
+    if chars.is_empty() && !escape && !enter && !backspace && bump.is_none() && !repeat {
         return false;
     }
 
@@ -279,6 +282,15 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
         }
     }
 
+    // `Alt-.` runs the last motion again; `f` / `t` are the only motions hx stores.
+    if repeat {
+        let count = state.count.take().unwrap_or(1);
+        if let Some(moved) = super::helix_repeat::replay(ctx, doc, state.range, count) {
+            state.range = moved;
+            sync(doc, state.range);
+        }
+    }
+
     // The paste buffer is the document's own yank, kept in the translator so `p` works without
     // the system clipboard. A register picked with `"` replaces it for this command only.
     let picked = registers.selected.take();
@@ -288,6 +300,7 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
     };
     for ch in chars {
         if let Some(step) = state.feed(Key::Char(ch)) {
+            super::helix_repeat::remember_step(ctx, &step);
             let done = apply(doc, step, &mut state, Some(&paste));
             if let Some(text) = done.yanked {
                 match picked {
@@ -302,15 +315,6 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
                 }
             }
             changed |= done.changed;
-        }
-        if std::env::var_os("JUST_OPEN_HELIX_LOG").is_some() {
-            eprintln!(
-                "[helix] {ch:?} mode {:?} anchor {} caret {} selection {:?}",
-                state.mode,
-                state.range.anchor,
-                doc.caret(),
-                doc.selection()
-            );
         }
     }
     if escape && let Some(step) = state.feed(Key::Escape) {

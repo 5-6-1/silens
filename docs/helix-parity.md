@@ -19,7 +19,8 @@ wrong here even if it looks familiar from vim.
 | 3.x | digits, `;`, `X`, `v` | counts, collapse to one character, extend up a line, select mode |
 | 4.1 | `u` `U` | undo / redo |
 | 4.2 | `y` `p` `P` | yank keeps the selection; `p` pastes after it |
-| 6.x | `f` `F` `t` `T` | in-line find, `t` stops before the character |
+| 6.x | `f` `F` `t` `T` | in-line find; the selection runs from where the cursor was through the character it found, and `t` stops before it |
+| — | `Alt-.` | runs the last motion again; hx only stores the motions it registers, so here that is `f` / `t` — word moves are not repeatable |
 | 7.x | `J` `>` `<` | join lines, indent / dedent the lines the selection covers |
 | 8.1 | `"` | picks the register the next command writes or reads, and opens hx's "Select register" card |
 | 9.x | `gg` `G` `gh` `gl` `gs` | file start / end, line start / end, first non-blank |
@@ -76,6 +77,24 @@ hx 的状态栏是两行：一行说状态，一行放还没凑齐的按键。�
 实现落在 `src/app/helix_search.rs`（`target` / `submit` / smart case）和 `src/app/helix_run.rs`
 （提示行接管按键、`n`/`N` 的重放），表里的每个用例都在 `src/app/helix_search_tests.rs` 与
 `src/gui_status_tests.rs` 里有对应的一条。
+
+## 重复上一个运动：`Alt-.`
+
+hx 把 `A-.` 绑在 `repeat_last_motion` 上（`helix-term/src/keymap/default.rs:20`），
+`Editor::repeat_last_motion` 把上一次 `apply_motion` 存下的动作再跑一次，按计数跑几遍
+（`helix-view/src/editor.rs:1273-1285`）。关键点：只有走 `apply_motion` 的命令会被存下来，
+`w`/`b`/`e` 的 `move_word_impl` 直接 `set_selection`，所以词移动重复不了；本项目映射到的键里
+只有 `f`/`t` 会存（`src/app/helix_repeat.rs`）。
+
+同时量了 `f` 的选区宽度：hx 的选择从原光标一直含到落点那个字符，`t` 不含。实测（pty，
+`d` 删掉的范围就是选区的宽度）：
+
+| text | keys | 之后 | 结论 |
+|---|---|---|---|
+| `abc.def` | `f . d` | `def` | `f.` 选中 `abc.`（0..4），连落点一起 |
+| `abc.def` | `t . d` | `.def` | `t.` 选中 `abc`（0..3），不含落点 |
+| `a.b.c` | `f . A-. d` | `ac` | 重复从上次的落点继续找，选中 `.b.`（1..4） |
+| `a.b.c` | `f . A-. A-. d` | `ac` | 再往后没有点，原地不动 |
 
 ## 数字加减：`Ctrl-a` `Ctrl-x`
 
@@ -338,3 +357,6 @@ over editing.
   (`Ctrl-a` / `Ctrl-x`).
 - `src/gui_command_tests.rs` — the `:` line through a frame: the row it types on, the card, and the
   command it hands the App.
+- `src/app/helix_repeat_tests.rs` — what `Alt-.` keeps: a find with its count, and nothing for a
+  word move or an edit.
+- `src/gui_repeat_tests.rs` — `Alt-.` through a frame: the second find, and the empty case.

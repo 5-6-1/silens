@@ -323,6 +323,10 @@ mod gui_status_tests;
 mod gui_command_tests;
 
 #[cfg(test)]
+#[path = "gui_repeat_tests.rs"]
+mod gui_repeat_tests;
+
+#[cfg(test)]
 #[cfg(test)]
 #[path = "gui_tests.rs"]
 mod gui_tests;
