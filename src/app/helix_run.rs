@@ -39,7 +39,9 @@ fn set_search_state(ctx: &egui::Context, state: helix_search::State) {
 /// run.
 pub(crate) fn set_message(ctx: &egui::Context, message: String) {
     let mut state = search_state(ctx);
-    state.message = Some(message);
+    // An empty message clears the row: the prompts report their own outcomes there, and a stale
+    // "nothing selected" over the next prompt would be a lie.
+    state.message = (!message.is_empty()).then_some(message);
     set_search_state(ctx, state);
 }
 
@@ -119,40 +121,44 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
     }
     // While inserting, the editor owns the keys; only Escape comes through.
     let inserting = current_mode(ctx) == Mode::Insert;
-    let (chars, escape, enter, backspace, bump, repeat, drop_matching) = ui.input(|input| {
-        let mut chars = Vec::new();
-        let mut escape = false;
-        let mut enter = false;
-        let mut backspace = false;
-        let mut bump: Option<i64> = None;
-        let mut repeat = false;
-        let mut drop_matching = false;
-        for event in &input.events {
-            match event {
-                egui::Event::Text(text) if !inserting => chars.extend(text.chars()),
-                egui::Event::Key { key, pressed: true, modifiers, .. } if !inserting => {
-                    match key {
-                        // `Ctrl-a` / `Ctrl-x` number the character under the cursor; they carry no
-                        // text, so the translator never sees them.
-                        egui::Key::A if modifiers.ctrl => bump = Some(1),
-                        egui::Key::X if modifiers.ctrl => bump = Some(-1),
-                        // `Alt-.` runs the last motion again — hx's `repeat_last_motion`.
-                        egui::Key::Period if modifiers.alt => repeat = true,
-                        // `Alt-K` is hx's `remove_selections`, the `K` prompt the other way.
-                        egui::Key::K if modifiers.alt => drop_matching = true,
-                        egui::Key::Escape if !modifiers.command => escape = true,
-                        // The prompt takes these two; a command never starts with them, so
-                        // reading them here cannot steal a key from the translator.
-                        egui::Key::Enter => enter = true,
-                        egui::Key::Backspace => backspace = true,
-                        _ => {}
+    let (chars, escape, enter, backspace, bump, repeat, drop_matching, split_newline) =
+        ui.input(|input| {
+            let mut chars = Vec::new();
+            let mut escape = false;
+            let mut enter = false;
+            let mut backspace = false;
+            let mut bump: Option<i64> = None;
+            let mut repeat = false;
+            let mut drop_matching = false;
+            let mut split_newline = false;
+            for event in &input.events {
+                match event {
+                    egui::Event::Text(text) if !inserting => chars.extend(text.chars()),
+                    egui::Event::Key { key, pressed: true, modifiers, .. } if !inserting => {
+                        match key {
+                            // `Ctrl-a` / `Ctrl-x` number the character under the cursor; they carry no
+                            // text, so the translator never sees them.
+                            egui::Key::A if modifiers.ctrl => bump = Some(1),
+                            egui::Key::X if modifiers.ctrl => bump = Some(-1),
+                            // `Alt-.` runs the last motion again — hx's `repeat_last_motion`.
+                            egui::Key::Period if modifiers.alt => repeat = true,
+                            // `Alt-K` is hx's `remove_selections`, the `K` prompt the other way.
+                            egui::Key::K if modifiers.alt => drop_matching = true,
+                            // `Alt-s` is hx's `split_selection_on_newline`: one selection per line.
+                            egui::Key::S if modifiers.alt => split_newline = true,
+                            egui::Key::Escape if !modifiers.command => escape = true,
+                            // The prompt takes these two; a command never starts with them, so
+                            // reading them here cannot steal a key from the translator.
+                            egui::Key::Enter => enter = true,
+                            egui::Key::Backspace => backspace = true,
+                            _ => {}
+                        }
                     }
+                    _ => {}
                 }
-                _ => {}
             }
-        }
-        (chars, escape, enter, backspace, bump, repeat, drop_matching)
-    });
+            (chars, escape, enter, backspace, bump, repeat, drop_matching, split_newline)
+        });
     if chars.is_empty()
         && !escape
         && !enter
@@ -160,6 +166,7 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
         && bump.is_none()
         && !repeat
         && !drop_matching
+        && !split_newline
     {
         return false;
     }
@@ -264,7 +271,7 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
 
     // The prompts that finish on the document: `m`, `>` / `<`, and `s` / `K` / `A-K`. They cannot
     // complete in the translator on their own, so they are read here.
-    let keys = super::helix_select::Keys { chars: &chars, enter, backspace, escape };
+    let keys = super::helix_select::Keys { chars: &chars, enter, backspace, escape, split_newline };
     if let Some(done) =
         super::helix_gate::document_keys(ctx, doc, &mut state, &keys, unit, drop_matching)
     {

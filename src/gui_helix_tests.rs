@@ -233,8 +233,10 @@ fn split_gives_one_selection_per_line() {
     assert_eq!(
         crate::app::helix_gate::prompt_line(&ctx).as_deref(),
         Some("split:"),
-        "an empty pattern splits on the newline"
+        "`S` asks for a pattern, like hx's `split_selection`"
     );
+    // hx's pattern here is a regex, and an empty one is a no-op: `\n` is what splits the lines.
+    frame(&ctx, &mut app, vec![typed("\\n")]);
     frame(&ctx, &mut app, vec![enter()]);
     assert_eq!(crate::app::helix_run::selection_count(&ctx), 3, "one per line");
     frame(&ctx, &mut app, vec![typed("d")]);

@@ -1,12 +1,14 @@
-//! `s`, `K` and `A-K`: hx's selection prompts, with a literal pattern.
+//! `s`, `S`, `K` and `A-K`: hx's selection prompts, on hx's regular expressions.
 //!
-//! hx's `s` searches inside every selection (`%s` is how it is usually reached) and turns each
-//! match into a selection of its own. This port has no regex engine and takes no new dependency, so
-//! the pattern is a literal substring — the shape, one selection per match with the rest in
-//! [`Helix::others`], is the same. One uppercase letter makes it case-sensitive, hx's smart case.
+//! hx's `s` (`select_regex`) searches inside every selection — `%s` is how it is usually reached —
+//! and turns each match into a selection of its own. `S` (`split_selection`) cuts each selection
+//! where a pattern matches, `K` (`keep_selections`) and `A-K` (`remove_selections`) run a pattern
+//! over the selections themselves. The four share one prompt row and one pattern; the transforms
+//! live in [`helix_regex`], the pattern is compiled there the way hx compiles it.
 //!
-//! `K` (`keep_selections`) and `A-K` (`remove_selections`) run the same pattern over the selections
-//! themselves: `K` keeps the ones whose text matches, `A-K` drops them.
+//! hx re-runs the transform on every keystroke, so the selection follows the pattern as it is
+//! typed, and Escape puts back the selection the prompt opened on. Both are done here through the
+//! [`Prompt::snapshot`] hx keeps in `raw_regex_prompt`.
 use super::doc::Doc;
 use super::helix::{Helix, Range};
 use egui::Id;
@@ -18,9 +20,11 @@ pub(crate) struct Keys<'a> {
     pub(crate) enter: bool,
     pub(crate) backspace: bool,
     pub(crate) escape: bool,
+    /// `A-s`, hx's `split_selection_on_newline`: no prompt, split where the lines end.
+    pub(crate) split_newline: bool,
 }
 
-/// What the prompt does with the pattern once Enter arrives.
+/// What the prompt does with the pattern.
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {
     Select,
@@ -33,6 +37,8 @@ enum Kind {
 struct Prompt {
     kind: Option<Kind>,
     text: String,
+    /// The selection set the prompt opened on, put back when it is abandoned.
+    snapshot: Option<(Range, Vec<Range>)>,
 }
 
 fn prompt_id() -> Id {
@@ -66,86 +72,73 @@ pub(crate) fn line(ctx: &egui::Context) -> Option<String> {
     })
 }
 
-/// `s` / `K` / `A-K` open the prompt; once it is up it owns the keys until Enter or Escape.
+/// `s` / `S` / `K` / `A-K` / `A-s` open or drive the prompt; once it is up it owns the keys.
 pub(crate) fn keys(
     ctx: &egui::Context, doc: &mut Doc, state: &mut Helix, keys: &Keys, remove: bool,
 ) -> Option<bool> {
     if let Some(mut prompt) = read(ctx) {
         if keys.escape {
+            if let Some((range, others)) = prompt.snapshot.take() {
+                set(doc, state, &[range]);
+                state.others = others;
+            }
             write(ctx, None);
             return Some(false);
         }
+        let mut moved = false;
         for ch in keys.chars {
             prompt.text.push(*ch);
+            moved = true;
         }
         if keys.backspace {
             prompt.text.pop();
+            moved = true;
+        }
+        if moved && !prompt.text.is_empty() {
+            apply(ctx, doc, state, prompt.kind, &prompt.text);
         }
         if keys.enter {
-            match prompt.kind {
-                Some(Kind::Keep) => filter(ctx, doc, state, &prompt.text, true),
-                Some(Kind::Remove) => filter(ctx, doc, state, &prompt.text, false),
-                Some(Kind::Split) => split(doc, state, &prompt.text),
-                _ => run(doc, state, &prompt.text),
-            }
+            // hx's `raw_regex_prompt` returns early on an empty pattern, so Enter confirms
+            // whatever the selection already is.
             write(ctx, None);
             return Some(false);
         }
         write(ctx, Some(prompt));
         return Some(false);
     }
-    if state.pending_text().is_none() && (remove || matches!(keys.chars, ['s'] | ['S'] | ['K'])) {
-        let kind = if remove {
-            Kind::Remove
-        } else if matches!(keys.chars, ['S']) {
-            Kind::Split
-        } else if matches!(keys.chars, ['K']) {
-            Kind::Keep
-        } else {
-            Kind::Select
-        };
-        write(ctx, Some(Prompt { kind: Some(kind), text: String::new() }));
+    if state.pending_text().is_some() {
+        return None;
+    }
+    if keys.split_newline {
+        let all = selections(state);
+        let pieces = super::helix_regex::split_on_newline(doc, &all);
+        set(doc, state, &pieces);
         return Some(false);
     }
-    None
-}
-
-/// Turns every literal match inside the selection into a selection.
-fn run(doc: &mut Doc, state: &mut Helix, pattern: &str) {
-    if pattern.is_empty() {
-        return;
-    }
-    let (from, to) = state.range.min_width_1(doc);
-    let text = doc.slice(from, to);
-    let found = hits(&text, pattern);
-    let Some((first, rest)) = found.split_first() else {
-        return;
+    let kind = if remove {
+        Kind::Remove
+    } else if matches!(keys.chars, ['S']) {
+        Kind::Split
+    } else if matches!(keys.chars, ['K']) {
+        Kind::Keep
+    } else if matches!(keys.chars, ['s']) {
+        Kind::Select
+    } else {
+        return None;
     };
-    state.range = Range::new(from + first.0, from + first.1);
-    state.others = rest.iter().map(|(a, b)| Range::new(from + a, from + b)).collect();
-    super::helix_apply::sync(doc, state.range);
+    let snapshot = Some((state.range, state.others.clone()));
+    write(ctx, Some(Prompt { kind: Some(kind), text: String::new(), snapshot }));
+    Some(false)
 }
 
-/// Splits every selection on the pattern — a newline when the pattern is empty, which is hx's
-/// default. The pieces become selections and the separator itself is not part of any of them.
-fn split(doc: &mut Doc, state: &mut Helix, pattern: &str) {
-    let separator = if pattern.is_empty() { "\n" } else { pattern };
-    let mut all: Vec<Range> =
-        std::iter::once(state.range).chain(state.others.iter().copied()).collect();
-    let mut pieces = Vec::new();
-    for range in all.drain(..) {
-        let (from, to) = range.min_width_1(doc);
-        let text = doc.slice(from, to);
-        let mut at = 0;
-        for piece in text.split_inclusive(separator) {
-            let len = piece.len() - if piece.ends_with(separator) { separator.len() } else { 0 };
-            if len > 0 {
-                pieces.push(Range::new(from + at, from + at + len));
-            }
-            at += piece.len();
-        }
-    }
-    let Some((first, rest)) = pieces.split_first() else {
+/// Every selection, the primary first — hx's `Selection::iter`.
+fn selections(state: &Helix) -> Vec<Range> {
+    std::iter::once(state.range).chain(state.others.iter().copied()).collect()
+}
+
+/// Adopts `ranges` as the selection set, the first one primary.
+fn set(doc: &mut Doc, state: &mut Helix, ranges: &[Range]) {
+    let Some((first, rest)) = ranges.split_first() else {
         return;
     };
     state.range = *first;
@@ -153,48 +146,45 @@ fn split(doc: &mut Doc, state: &mut Helix, pattern: &str) {
     super::helix_apply::sync(doc, state.range);
 }
 
-/// Keeps or drops the selections whose own text matches the pattern.
+/// Runs the prompt's transform for the pattern typed so far.
 ///
-/// hx answers `no selections remaining` when nothing is left; here the primary selection stays
-/// instead, because this editor always has one range.
-fn filter(ctx: &egui::Context, doc: &mut Doc, state: &mut Helix, pattern: &str, keep: bool) {
-    let mut all: Vec<Range> =
-        std::iter::once(state.range).chain(state.others.iter().copied()).collect();
-    all.retain(|range| {
-        let (from, to) = range.min_width_1(doc);
-        let hit = !pattern.is_empty() && !hits(&doc.slice(from, to), pattern).is_empty();
-        hit == keep
-    });
-    if all.is_empty() {
-        super::helix_run::set_message(ctx, "no selections remaining".to_owned());
-        return;
-    }
-    state.range = all[0];
-    state.others = all[1..].to_vec();
-    super::helix_apply::sync(doc, state.range);
-}
-
-/// Byte spans of each match, left to right, never overlapping.
-fn hits(text: &str, pattern: &str) -> Vec<(usize, usize)> {
-    let needle: Vec<char> = pattern.chars().collect();
-    let fold = !pattern.chars().any(char::is_uppercase);
-    let hay: Vec<(usize, char)> = text.char_indices().collect();
-    let mut found = Vec::new();
-    let mut at = 0;
-    while at + needle.len() <= hay.len() {
-        let hit = needle.iter().enumerate().all(|(k, want)| {
-            let have = hay[at + k].1;
-            if fold { have.to_lowercase().eq(want.to_lowercase()) } else { have == *want }
-        });
-        if hit {
-            let (start, last) = (hay[at].0, at + needle.len() - 1);
-            found.push((start, hay[last].0 + hay[last].1.len_utf8()));
-            at = last + 1;
-        } else {
-            at += 1;
+/// An invalid pattern puts the selection back and says why on the prompt row, which is hx's
+/// `invalid-regex` popup in this port's one-row form.
+fn apply(ctx: &egui::Context, doc: &mut Doc, state: &mut Helix, kind: Option<Kind>, pattern: &str) {
+    let regex = match super::helix_regex::compile(pattern) {
+        Ok(regex) => regex,
+        Err(error) => {
+            if let Some(prompt) = read(ctx)
+                && let Some((range, others)) = prompt.snapshot
+            {
+                set(doc, state, &[range]);
+                state.others = others;
+            }
+            super::helix_run::set_message(ctx, error);
+            return;
         }
+    };
+    let all = selections(state);
+    let (result, empty) = match kind {
+        Some(Kind::Split) => (Some(super::helix_regex::split_on_matches(doc, &all, &regex)), ""),
+        Some(Kind::Keep) => (
+            super::helix_regex::keep_or_remove(doc, &all, &regex, false),
+            "no selections remaining",
+        ),
+        Some(Kind::Remove) => {
+            (super::helix_regex::keep_or_remove(doc, &all, &regex, true), "no selections remaining")
+        }
+        Some(Kind::Select) | None => {
+            (super::helix_regex::select_on_matches(doc, &all, &regex), "nothing selected")
+        }
+    };
+    match result {
+        Some(ranges) if !ranges.is_empty() => {
+            set(doc, state, &ranges);
+            super::helix_run::set_message(ctx, String::new());
+        }
+        _ => super::helix_run::set_message(ctx, empty.to_owned()),
     }
-    found
 }
 
 #[cfg(test)]

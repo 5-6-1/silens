@@ -1,5 +1,5 @@
-//! `s` turns each literal match inside the selection into a selection of its own, and `K` / `A-K`
-//! filter the selections by their own text.
+//! `s` turns every match inside the selection into a selection of its own, `S` cuts on a pattern,
+//! and `K` / `A-K` filter the selections by their own text — all on hx's regular expressions.
 use super::super::doc::Doc;
 use super::super::helix::{Helix, Range};
 use super::super::helix_select::{self, Keys};
@@ -16,7 +16,7 @@ fn press(
     ctx: &egui::Context, doc: &mut Doc, helix: &mut Helix, chars: &[char], enter: bool,
     escape: bool, remove: bool,
 ) {
-    let keys = Keys { chars, enter, backspace: false, escape };
+    let keys = Keys { chars, enter, backspace: false, escape, split_newline: false };
     helix_select::keys(ctx, doc, helix, &keys, remove);
 }
 
@@ -26,30 +26,38 @@ fn run(ctx: &egui::Context, doc: &mut Doc, helix: &mut Helix, pattern: &str) {
     press(ctx, doc, helix, &[], true, false, false);
 }
 
+fn kept(helix: &Helix) -> Vec<(usize, usize)> {
+    let mut spans = vec![(helix.range.from(), helix.range.to())];
+    spans.extend(helix.others.iter().map(|r| (r.from(), r.to())));
+    spans
+}
+
 #[test]
 fn every_match_inside_the_selection_becomes_one() {
     let (ctx, mut doc, mut helix) = opened("a b a b\n");
     run(&ctx, &mut doc, &mut helix, "a");
-    assert_eq!((helix.range.from(), helix.range.to()), (0, 1), "the first match");
-    let rest: Vec<_> = helix.others.iter().map(|r| (r.from(), r.to())).collect();
-    assert_eq!(rest, [(4, 5)], "the only other `a`, left to right");
+    assert_eq!(kept(&helix), [(0, 1), (4, 5)], "both `a`s, left to right");
 }
 
 #[test]
 fn an_uppercase_letter_makes_it_case_sensitive() {
     let (ctx, mut doc, mut helix) = opened("aAa\n");
     run(&ctx, &mut doc, &mut helix, "A");
-    assert_eq!((helix.range.from(), helix.range.to()), (1, 2), "only the capital matches");
-    assert!(helix.others.is_empty(), "and nothing else was selected");
+    assert_eq!(kept(&helix), [(1, 2)], "only the capital matches, like hx's smart case");
+}
+
+#[test]
+fn the_pattern_is_a_regular_expression() {
+    let (ctx, mut doc, mut helix) = opened("a1 b22\n");
+    run(&ctx, &mut doc, &mut helix, "[0-9]+");
+    assert_eq!(kept(&helix), [(1, 2), (4, 6)], "hx compiles the pattern; digits here");
 }
 
 #[test]
 fn matches_never_overlap() {
     let (ctx, mut doc, mut helix) = opened("aaaa\n");
     run(&ctx, &mut doc, &mut helix, "aa");
-    let mut spans: Vec<_> = helix.others.iter().map(|r| (r.from(), r.to())).collect();
-    spans.insert(0, (helix.range.from(), helix.range.to()));
-    assert_eq!(spans, [(0, 2), (2, 4)]);
+    assert_eq!(kept(&helix), [(0, 2), (2, 4)]);
 }
 
 #[test]
@@ -61,7 +69,11 @@ fn the_prompt_shows_the_pattern_and_escape_closes_it() {
     assert_eq!(helix_select::line(&ctx).as_deref(), Some("select:a"));
     press(&ctx, &mut doc, &mut helix, &[], false, true, false);
     assert_eq!(helix_select::line(&ctx), None, "escape closed the prompt");
-    assert!(helix.others.is_empty(), "and nothing was selected");
+    assert_eq!(
+        kept(&helix),
+        [(0, 8)],
+        "and put back the selection the prompt opened on, as hx's snapshot does"
+    );
 }
 
 #[test]
@@ -69,23 +81,24 @@ fn a_pattern_that_matches_nothing_leaves_the_selection_alone() {
     let (ctx, mut doc, mut helix) = opened("a b a b\n");
     helix.range = Range::new(0, 3);
     run(&ctx, &mut doc, &mut helix, "zzz");
-    assert_eq!((helix.range.from(), helix.range.to()), (0, 3));
-    assert!(helix.others.is_empty());
+    assert_eq!(kept(&helix), [(0, 3)]);
 }
 
-/// Three cursors on the three opening letters of `one`, `two`, `three`.
+#[test]
+fn a_broken_pattern_keeps_the_selection_and_says_why() {
+    let (ctx, mut doc, mut helix) = opened("a b a b\n");
+    press(&ctx, &mut doc, &mut helix, &['s'], false, false, false);
+    press(&ctx, &mut doc, &mut helix, &['['], false, false, false);
+    assert_eq!(kept(&helix), [(0, 8)], "an invalid regex changes nothing");
+}
+
+/// Three cursors on the opening letters of `one`, `two`, `three`.
 fn three_cursors() -> (egui::Context, Doc, Helix) {
     let ctx = egui::Context::default();
     let mut helix = Helix::default();
     helix.range = Range::new(0, 1);
     helix.others = vec![Range::new(4, 5), Range::new(8, 9)];
     (ctx, Doc::new(String::from("one\ntwo\nthree\n")), helix)
-}
-
-fn kept(helix: &Helix) -> Vec<(usize, usize)> {
-    let mut spans = vec![(helix.range.from(), helix.range.to())];
-    spans.extend(helix.others.iter().map(|r| (r.from(), r.to())));
-    spans
 }
 
 #[test]
@@ -109,28 +122,46 @@ fn remove_drops_the_selections_whose_text_matches() {
 }
 
 #[test]
-fn a_filter_that_keeps_nothing_leaves_the_primary_alone() {
+fn a_filter_that_keeps_nothing_leaves_the_selections_alone() {
     let (ctx, mut doc, mut helix) = three_cursors();
     press(&ctx, &mut doc, &mut helix, &['K'], false, false, false);
     press(&ctx, &mut doc, &mut helix, &['z'], false, false, false);
     press(&ctx, &mut doc, &mut helix, &[], true, false, false);
-    assert_eq!(kept(&helix), [(0, 1), (4, 5), (8, 9)], "hx says nothing is left; we keep all");
+    assert_eq!(
+        kept(&helix),
+        [(0, 1), (4, 5), (8, 9)],
+        "hx says no selections remaining; the selection is left as it was"
+    );
 }
 
 #[test]
-fn split_makes_one_selection_per_line() {
+fn split_makes_one_selection_per_match() {
     let (ctx, mut doc, mut helix) = opened("aa\nbb\ncc\n");
     press(&ctx, &mut doc, &mut helix, &['S'], false, false, false);
     assert_eq!(helix_select::line(&ctx).as_deref(), Some("split:"));
+    press(&ctx, &mut doc, &mut helix, &['\\', 'n'], false, false, false);
     press(&ctx, &mut doc, &mut helix, &[], true, false, false);
-    assert_eq!(kept(&helix), [(0, 2), (3, 5), (6, 8)], "one per line, newline left out");
+    assert_eq!(
+        kept(&helix),
+        [(0, 2), (3, 5), (6, 8)],
+        "splitting on `\\n` leaves one selection per line, the newline in none of them"
+    );
 }
 
 #[test]
-fn split_takes_its_own_separator() {
-    let (ctx, mut doc, mut helix) = opened("ab\nab\n");
+fn an_empty_split_pattern_changes_nothing() {
+    let (ctx, mut doc, mut helix) = opened("aa\nbb\n");
     press(&ctx, &mut doc, &mut helix, &['S'], false, false, false);
-    press(&ctx, &mut doc, &mut helix, &['b'], false, false, false);
     press(&ctx, &mut doc, &mut helix, &[], true, false, false);
-    assert_eq!(kept(&helix), [(0, 1), (2, 4), (5, 6)], "`a`, `\\na`, `\\na`");
+    assert_eq!(kept(&helix), [(0, 6)], "hx's raw_regex_prompt returns early on an empty pattern");
+}
+
+#[test]
+fn alt_s_splits_on_the_lines_without_a_prompt() {
+    let (ctx, mut doc, mut helix) = opened("aa\nbb\n");
+    let keys =
+        Keys { chars: &[], enter: false, backspace: false, escape: false, split_newline: true };
+    helix_select::keys(&ctx, &mut doc, &mut helix, &keys, false);
+    assert_eq!(kept(&helix), [(0, 2), (3, 5)], "one per line, newline left out");
+    assert_eq!(helix_select::line(&ctx), None, "no prompt was opened");
 }

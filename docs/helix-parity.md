@@ -31,9 +31,9 @@ wrong here even if it looks familiar from vim.
 | — | `Ctrl-a` `Ctrl-x` | bump the digit the cursor sits on by `1`, `Ctrl-x` the other way; a count multiplies the step |
 | — | `ms` | surround the selection with a pair; the key after `ms` picks it (`(`, `[`, `"`, …) |
 | — | `C` `,` | `C` copies the selection onto the next line and keeps both; `,` drops every selection but the primary |
-| — | `s` | selects every literal match inside the selection; the pattern is typed on the prompt row after a `select:` label |
-| — | `K` `A-K` | keep / remove the selections whose own text matches the literal pattern typed after `keep:` / `remove:` |
-| — | `S` | splits every selection on the pattern typed after `split:`; an empty pattern splits on the newline |
+| — | `s` | selects every match of the pattern — hx's regex, compiled the way hx compiles it — inside the selection; the prompt row says `select:` |
+| — | `K` `A-K` | keep / remove the selections whose own text matches the pattern typed after `keep:` / `remove:` |
+| — | `S` `A-s` | splits every selection on the pattern typed after `split:`; an empty pattern is a no-op, as in hx; `A-s` splits on the line endings with no prompt |
 | — | `Space` | opens the prefix card (open file, switch tab, save, undo, redo); the key printed on a row picks it |
 | — | `:` | names a command for the whole editor (`:w`, `:wq`, `:q`, `:q!`, `:qa`, `:wa`, `:open`), with a completion card |
 
@@ -231,9 +231,14 @@ pty 实测（`/home/yanho/hxpty.py`，`one\ntwo\nthree\n`）：`C` 本身不动�
 ## 选匹配：`s`
 
 hx 的 `s` 是 `select_regex`：它在**每个现有选区内部**跑一次正则，把每个命中变成一个新选区，
-所以平时要先 `%` 把整篇选上。这一版没有正则引擎、也不想为一个键引入依赖，于是把模式当成
-**字面量子串**，其余形状照抄：一个命中一个选区，第一个是主选区，其余的进 `Helix::others`，
-之后的 `d` `x` `c` `~` `R` 就对每一处生效。查询里有任一大写字母就区分大小写（hx 的 smart case）。
+所以平时要先 `%` 把整篇选上。模式就是 hx 的正则：`helix-term/src/ui/mod.rs` 的
+`raw_regex_prompt` 用 `RegexBuilder::new().syntax(Config::new().case_insensitive(smart).multi_line(true))`
+编译，本项目的 `src/app/helix_regex.rs::compile` 照抄这两条旗标（内联写成 `(?m)` / `(?i)`），
+`smart = 模式里没有大写字母`。命中规则照抄 `helix-core/src/selection.rs`：一个命中一个选区，
+第一个是主选区，其余的进 `Helix::others`，之后的 `d` `x` `c` `~` `R` 就对每一处生效；
+落在选区末尾的零宽命中（`$` 的位置）按 hx 的写法丢掉。
+提示行上的模式每敲一个字符就在当前选区上重算一次（hx 的 `PromptEvent::Update`），`Esc` 把
+选区还原成打开提示时的样子（hx 的 `snapshot`），非法正则则保留选区并在同一行给出 `regex` 的报错。
 
 pty 实测（`/home/yanho/hxpty.py`，键之间用空格分开，回车写作 `Enter`）：
 
@@ -243,11 +248,13 @@ pty 实测（`/home/yanho/hxpty.py`，键之间用空格分开，回车写作 `E
 | `a b a b` | `s a Enter d` | ` b a b`（默认一字符选区只搜了光标下那一个字符，所以只剩一处） |
 
 提示行上先是 `select:`，键入后是 `select:a`，和 `/` `?` 共用同一行；`s` 只认 `pending_text()`
-为空时的单个 `s`，所以 `gs` 仍然到达翻译器。纯函数用例在 `src/app/helix_select_tests.rs`，
+为空时的单个 `s`，所以 `gs` 仍然到达翻译器。正则的四条变换在 `src/app/helix_regex.rs`，用例在
+`src/app/helix_regex_tests.rs`（含 `$` 的零宽命中、CRLF 在此模型里只剩 LF 这一点）；提示行部分在
+`src/app/helix_select_tests.rs`，
 整帧用例是 `src/gui_helix_tests.rs::s_selects_every_match_and_d_acts_at_each`。
 
-`K`（`keep_selections`）和 `A-K`（`remove_selections`）问的是同一个问题的两面：把同一套字面量
-模式跑在**选区自己的文本**上，`K` 留下命中的、`A-K` 去掉命中的。提示行分别是 `keep:` 和 `remove:`。
+`K`（`keep_selections`）和 `A-K`（`remove_selections`）问的是同一个问题的两面：把同一套正则
+跑在**选区自己的文本**上，`K` 留下命中的、`A-K` 去掉命中的。提示行分别是 `keep:` 和 `remove:`。
 
 | text | keys | 之后 |
 |---|---|---|
@@ -258,9 +265,11 @@ pty 实测（`/home/yanho/hxpty.py`，键之间用空格分开，回车写作 `E
 这种状态，所以保留主选区，只在提示行说一句。另外 `C` 连按时，复制到已有选区所在位置的副本会被
 丢掉——hx 也是这样，三行按两次 `C` 是三个光标而不是四个。
 
-`S`（`split_selection`）问的是 `split:`，默认（空模式）按换行切：每个选区被切成一片一片，
-分隔符本身不属于任何一片。pty 实测：`aa\nbb\ncc\n` 上 `% S Enter d` 得到 `\n\n\n`（三行文字
-各删一次，换行留下）；`ab\nab\n` 上 `% S b Enter d` 得到 `bb\n`（切成 `a`、`\na`、`\na`）。
+`S`（`split_selection`）问的是 `split:`，把每个选区按正则切开，分隔符本身不属于任何一片。
+空模式是**什么都不做**（`raw_regex_prompt` 在 `input.is_empty()` 时直接返回），pty 实测
+`% S Enter d` 缓冲区不变；要按行切就写 `\n`：`aa\nbb\ncc\n` 上 `% S \ n Enter d` 得到 `\n\n\n`
+（三行文字各删一次，换行留下）；`ab\nab\n` 上 `% S b Enter d` 得到 `bb\n`（切成 `a`、`\na`、`\na`）。
+`A-s`（`split_selection_on_newline`）是同一件事的快捷方式：不问模式，直接按行尾切。
 
 ## 寄存器：`"`
 
@@ -389,12 +398,12 @@ hx 的 `Space f` 打开自己的文件选择器（`file_picker`）：一张卡�
 ## Simplified
 - Registers: `"` picks `_` or a named register; `#` `.` `%` `+` `*` are not wired, and there is no
   uppercase-append rule because hx has none either.
-- Search: `/` `?` `n` `N` use this editor's own find results, not hx's regex; the `Ctrl+F` bar is
-  still there for the non-Helix modes.
-- Macros (`q`, `Q`), and the pickers that need an index of the workspace. The patterns `s`, `S`,
-  `K` and `A-K` take are literal substrings, not hx's regexes. Match mode exists as `ms` (surround),
-  `md` (delete a pair), `mr` (replace a pair) and `mm` (jump to the matching bracket);
-  multi-selection as `C`, `,`, `s`, `S`, `K` and `A-K`.
+- Search: `/` `?` `n` `N` use this editor's own find results, which are literal, not hx's regex;
+  the `Ctrl+F` bar is still there for the non-Helix modes. The selection prompts (`s`, `S`, `K`,
+  `A-K`) do use the regex, with hx's smart case and multi-line flags.
+- Macros (`q`, `Q`), and the pickers that need an index of the workspace. Match mode exists as
+  `ms` (surround), `md` (delete a pair), `mr` (replace a pair) and `mm` (jump to the matching
+  bracket); multi-selection as `C`, `,`, `s`, `S`, `A-s`, `K` and `A-K`.
 
 ## Deliberately absent
 
