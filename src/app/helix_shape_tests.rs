@@ -107,3 +107,28 @@ fn shrinking_leaves_a_selection_inside_one_line_alone() {
     apply(&mut doc, Step::ShrinkToLineBounds, &mut helix);
     assert_eq!(shape(&helix), vec![(1, 4)], "hx only adjusts a selection that spans lines");
 }
+
+#[test]
+fn rotating_forward_hands_each_selection_the_next_ones_text() {
+    // hx, measured with three cursors on one two three: `C C A-)` leaves each selection holding
+    // the previous line's character, so the last one moves to the top.
+    let (mut doc, mut helix) = view("a\nb\nc\n", (0, 1), &[(2, 3), (4, 5)]);
+    apply(&mut doc, Step::RotateForward, &mut helix);
+    assert_eq!(doc.text(), "c\na\nb\n");
+    assert_eq!(shape(&helix), vec![(0, 1), (2, 3), (4, 5)], "the selections keep their places");
+}
+
+#[test]
+fn rotating_backward_hands_each_selection_the_previous_ones_text() {
+    let (mut doc, mut helix) = view("a\nb\nc\n", (0, 1), &[(2, 3), (4, 5)]);
+    apply(&mut doc, Step::RotateBackward, &mut helix);
+    assert_eq!(doc.text(), "b\nc\na\n");
+}
+
+#[test]
+fn rotating_one_selection_changes_nothing() {
+    let (mut doc, mut helix) = view("one two\n", (0, 4), &[]);
+    apply(&mut doc, Step::RotateForward, &mut helix);
+    assert_eq!(doc.text(), "one two\n", "hx rotates a group of one into itself");
+    assert_eq!(shape(&helix), vec![(0, 4)]);
+}

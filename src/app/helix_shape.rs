@@ -123,6 +123,42 @@ fn shrink_to_line_bounds(doc: &mut Doc, helix: &mut Helix) {
     store(doc, helix, out, primary);
 }
 
+/// `A-(` and `A-)` hand each selection the text of its neighbour: forward means every selection
+/// takes the next one's text and the last takes the first's, which is hx's `rotate_right(1)` over
+/// the fragment list. The selections keep their places and grow or shrink to fit what they hold,
+/// so the ranges are rebuilt after the write.
+fn rotate(doc: &mut Doc, helix: &mut Helix, forward: bool) {
+    let (ranges, primary) = sorted(helix);
+    if ranges.len() < 2 {
+        return;
+    }
+    let texts: Vec<String> = ranges
+        .iter()
+        .map(|range| {
+            let (from, to) = range.min_width_1(doc);
+            doc.bytes_in(from, to)
+        })
+        .collect();
+    let bytes: Vec<usize> = texts.iter().map(String::len).collect();
+    let mut order: Vec<usize> = (0..texts.len()).collect();
+    if forward {
+        order.rotate_right(1);
+    } else {
+        order.rotate_left(1);
+    }
+    // Write from the end so an earlier selection's offset is still the one it had.
+    for (index, range) in ranges.iter().enumerate().rev() {
+        doc.replace_range(range.from(), range.to(), &texts[order[index]]);
+    }
+    // Selection `index` now holds `order[index]`'s text and is that many bytes wide.
+    let rebuilt: Vec<Range> = ranges
+        .iter()
+        .enumerate()
+        .map(|(index, range)| Range::new(range.from(), range.from() + bytes[order[index]]))
+        .collect();
+    store(doc, helix, rebuilt, primary);
+}
+
 /// Run one of the five verbs. `Some` carries the message hx puts on its prompt row.
 pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix) -> Option<&'static str> {
     match step {
@@ -132,6 +168,8 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix) -> Option<&'st
         Step::MergeSelections => merge_all(doc, helix),
         Step::MergeConsecutive => merge_consecutive(doc, helix),
         Step::ShrinkToLineBounds => shrink_to_line_bounds(doc, helix),
+        Step::RotateForward => rotate(doc, helix, true),
+        Step::RotateBackward => rotate(doc, helix, false),
         _ => {}
     }
     None

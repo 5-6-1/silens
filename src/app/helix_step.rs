@@ -67,5 +67,9 @@ pub(crate) enum Step {
     ChangeNoyank,
     /// `Alt-*`: the search register becomes the text the selection covers.
     SearchSelection,
+    /// `Alt-)`: each selection takes the next one's text.
+    RotateForward,
+    /// `Alt-(`: each selection takes the previous one's text.
+    RotateBackward,
     Leave,
 }

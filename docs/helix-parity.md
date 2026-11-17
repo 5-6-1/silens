@@ -33,6 +33,7 @@ wrong here even if it looks familiar from vim.
 | — | `Alt-;` `Alt-:` `Alt-,` `Alt--` `Alt-_` | flip a selection, make it point forward, drop the primary one, merge them all, merge the touching ones |
 | — | `Alt-x` `Alt-C` `Alt-J` `` Alt-` `` `Alt-d` `Alt-c` | shrink a selection to whole lines, copy it a line up, join the lines it covers with spaces, upper-case it, delete / change it without yanking |
 | — | `Alt-*` | puts the selection into the search register, escaped, and says so on the prompt row; `n` then finds the next one |
+| — | `Alt-(` `Alt-)` | hand each selection the text of its neighbour, so a column of selections rotates what it holds |
 | — | `Ctrl-o` `Ctrl-i` | walk the jumplist back to where the last jump started, and forward again |
 | — | `Ctrl-c` | comments out the lines the selections cover, or takes the comments back |
 | — | `Q` `q` | `Q` names a register to record the keys that follow, `q` replays the keys that name holds |
@@ -218,6 +219,20 @@ commands.rs:6555`）是个开关：第一次按下时按 `cx.register` 给的名
 
 用例：`src/app/helix_macro_tests.rs`（记录/回放/未录过/提示行）与
 `src/gui_chord_tests.rs::a_macro_records_and_replays_through_the_window`。
+
+## 轮转选区内容：`Alt-(` `Alt-)`
+
+hx 的实现在 `helix-term/src/commands.rs:5320` 的 `reorder_selection_contents`：它把每个选区的内容
+取成一段 `fragments`，按 `count`（缺省是全部）分组，`RotateForward` 对每组做 `rotate_right(1)`、
+`RotateBackward` 做 `rotate_left(1)`，然后把每段写回它原本所在的选区。于是"向前"是内容往下走一行
+（最后一个绕回第一个），"向后"是往上走。
+
+实测（`one\ntwo\nthree` 三行三光标，用 `i Z Esc` 看每个光标处的字符）：`C C A-)` → `Ztne\nZowo\n
+Zthree`，即第一行拿到第二行的 `t`、第二行拿到第三行的 `t`、第三行拿到第一行的 `o`；`C C A-(` →
+`Ztne\nZtwo\nZohree`，方向反过来。只有一格选区时轮转等于原样。
+
+这版在 `src/app/helix_shape.rs` 的 `rotate`：同样按顺序排好选区、取文本、按方向重排、从后往前写回
+（这样前面的偏移不会因为长度变化而失效），再把选区按新长度重建（内容一变长度，选区就跟着变宽变窄）。
 
 ## 注释：`Ctrl-c`
 
@@ -612,11 +627,11 @@ languageserver-backed pickers need a language server. They stay out of the cards
 pretending to work. If LSP arrives it will be a plugin that only answers questions and never takes
 over editing.
 
-Three groups of hx bindings are still missing for other reasons: `Alt-(` / `Alt-)` rotate the
-contents of the selections (a cross-selection text swap that needs one transaction over all of
-them), `Alt-*` seeds the search prompt from the selection, and the treesitter verbs
-(`Alt-o` `Alt-i` `Alt-p` `Alt-n` `Alt-e` `Alt-b` `Alt-a` `Alt-I`) plus the shell pipes
-(`Alt-|` `Alt-!`) need a syntax tree or a shell.
+Four groups of hx bindings are still missing for other reasons: `Alt-u` / `Alt-U` (`earlier` /
+`later`) walk a tree of undo states by timestamp while this port's history is linear, `Ctrl-w`
+opens the window card and `Ctrl-z` suspends the process (there are no splits to name and a window
+has nothing to suspend), the treesitter verbs (`Alt-o` `Alt-i` `Alt-p` `Alt-n` `Alt-e` `Alt-b`
+`Alt-a` `Alt-I`), and the shell pipes (`Alt-|` `Alt-!`) need a syntax tree or a shell.
 
 ## Tests
 
