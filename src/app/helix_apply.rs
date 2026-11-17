@@ -161,9 +161,6 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
         }
         Step::Leave => {}
     }
-    if let Some(text) = done.yanked.clone() {
-        helix.paste = text;
-    }
     done
 }
 

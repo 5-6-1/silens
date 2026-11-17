@@ -44,6 +44,9 @@ pub(crate) fn prompt_line(ctx: &egui::Context) -> Option<String> {
     if let Some(message) = &state.message {
         return Some(message.clone());
     }
+    if let Some(line) = super::helix_register::prompt(ctx) {
+        return Some(line.to_owned());
+    }
     if let Some(line) = super::helix_match::pending(ctx) {
         return Some(line.to_owned());
     }
@@ -246,6 +249,15 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
         set_search_state(ctx, search);
     }
 
+    // `"` picks the register the next yank, delete, paste or replace reads or writes, the way hx's
+    // `select_register` waits for one key; the card that lists them is drawn from this state.
+    let mut registers = super::helix_register::read_state(ctx);
+    if let Some(done) = super::helix_register::keys(&mut registers, &chars, escape) {
+        super::helix_register::write_state(ctx, registers);
+        ctx.data_mut(|data| data.insert_temp(state_id(), state));
+        return done;
+    }
+
     // `m` is hx's match mode. The wait for its verb and its argument is a prompt, so it is read
     // here rather than in the translator, which cannot complete a pair on its own.
     if let Some(done) = super::helix_match::keys(ctx, doc, &mut state, &chars, escape) {
@@ -281,15 +293,26 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
     }
 
     // The paste buffer is the document's own yank, kept in the translator so `p` works without
-    // the system clipboard (which a click elsewhere can change under us).
-    let mut paste = state.paste.clone();
+    // the system clipboard. A register picked with `"` replaces it for this command only.
+    let picked = registers.selected.take();
+    let mut paste = match picked {
+        Some(name) => registers.read(name).unwrap_or_default(),
+        None => state.paste.clone(),
+    };
     for ch in chars {
         if let Some(step) = state.feed(Key::Char(ch)) {
             let done = apply(doc, step, &mut state, Some(&paste));
             if let Some(text) = done.yanked {
-                paste = text.clone();
-                state.paste = text.clone();
-                ctx.copy_text(text);
+                match picked {
+                    // A named register takes the yank and leaves the unnamed one alone, which is
+                    // what hx does: `"ayw` then `yw` keeps "one " in `a` and "two " in `"`.
+                    Some(name) => registers.write(name, text),
+                    None => {
+                        paste = text.clone();
+                        state.paste = text.clone();
+                        ctx.copy_text(text);
+                    }
+                }
             }
             changed |= done.changed;
         }
@@ -306,6 +329,7 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
     if escape && let Some(step) = state.feed(Key::Escape) {
         changed |= apply(doc, step, &mut state, Some(&paste)).changed;
     }
+    super::helix_register::write_state(ctx, registers);
     ctx.data_mut(|data| data.insert_temp(state_id(), state));
     changed
 }

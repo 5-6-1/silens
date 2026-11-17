@@ -8,11 +8,20 @@
 use egui::{Pos2, Rect, vec2};
 
 fn texts(output: &egui::FullOutput) -> Vec<String> {
+    fn walk(shape: &egui::epaint::Shape, words: &mut Vec<String>) {
+        match shape {
+            egui::epaint::Shape::Text(text) => words.push(text.galley.text().to_owned()),
+            egui::epaint::Shape::Vec(shapes) => {
+                for shape in shapes {
+                    walk(shape, words);
+                }
+            }
+            _ => {}
+        }
+    }
     let mut words = Vec::new();
     for clipped in &output.shapes {
-        if let egui::epaint::Shape::Text(text) = &clipped.shape {
-            words.push(text.galley.text().to_owned());
-        }
+        walk(&clipped.shape, &mut words);
     }
     words
 }
@@ -252,4 +261,77 @@ fn a_key_that_is_not_a_verb_leaves_the_text_alone() {
     step(&ctx, &mut doc, vec![typed("x")]);
     assert_eq!(doc.slice(0, doc.len()), "abc\n");
     assert_eq!(crate::app::helix_run::prompt_line(&ctx), None);
+}
+
+/// `"a` sends the yank to register `a` and leaves the unnamed buffer alone; `"ap` reads it back.
+/// hx keeps the two apart: measured `w "ay p` on `one two three` leaves the text alone (the
+/// unnamed register stayed empty) while `w "ay "ap` gives `one one two three`.
+#[test]
+fn a_register_keeps_the_yank_it_was_given() {
+    let ctx = egui::Context::default();
+    let mut doc = crate::app::doc::Doc::new("one two three\n".to_owned());
+    step(&ctx, &mut doc, vec![typed("w")]);
+    step(&ctx, &mut doc, vec![typed("\"")]);
+    step(&ctx, &mut doc, vec![typed("a")]);
+    step(&ctx, &mut doc, vec![typed("y")]);
+    let registers = crate::app::helix_register::read_state(&ctx);
+    assert_eq!(registers.read('a').as_deref(), Some("one "));
+
+    // A plain `p` reads the unnamed register, which the named yank never filled.
+    step(&ctx, &mut doc, vec![typed("p")]);
+    assert_eq!(doc.slice(0, doc.len()), "one two three\n");
+
+    // `"ap` reads the register instead.
+    step(&ctx, &mut doc, vec![typed("\"")]);
+    step(&ctx, &mut doc, vec![typed("a")]);
+    step(&ctx, &mut doc, vec![typed("p")]);
+    assert_eq!(doc.slice(0, doc.len()), "one one two three\n");
+}
+
+/// `_` is the black hole: a yank into it is dropped, so the paste that follows has nothing to add.
+#[test]
+fn the_black_hole_throws_the_yank_away() {
+    let ctx = egui::Context::default();
+    let mut doc = crate::app::doc::Doc::new("one two three\n".to_owned());
+    step(&ctx, &mut doc, vec![typed("w")]);
+    step(&ctx, &mut doc, vec![typed("\"")]);
+    step(&ctx, &mut doc, vec![typed("_")]);
+    step(&ctx, &mut doc, vec![typed("y")]);
+    assert_eq!(doc.selection(), Some((0, 4)), "the word is still selected");
+    step(&ctx, &mut doc, vec![typed("p")]);
+    assert_eq!(doc.slice(0, doc.len()), "one two three\n");
+}
+
+/// While `"` waits for its name hx shows its "Select register" card, and the prompt row repeats
+/// the `"` the way it repeats `m` and `2g`.
+#[test]
+fn the_register_card_lists_what_the_registers_hold() {
+    let ctx = egui::Context::default();
+    let mut doc = crate::app::doc::Doc::new("one two three\n".to_owned());
+    step(&ctx, &mut doc, vec![typed("\"")]);
+    assert_eq!(crate::app::helix_run::prompt_line(&ctx).as_deref(), Some("\""));
+    step(&ctx, &mut doc, vec![typed("a")]);
+    step(&ctx, &mut doc, vec![typed("w")]);
+    step(&ctx, &mut doc, vec![typed("\"")]);
+    step(&ctx, &mut doc, vec![typed("a")]);
+    step(&ctx, &mut doc, vec![typed("y")]);
+    step(&ctx, &mut doc, vec![typed("\"")]);
+
+    // The card lives in an `egui::Area`, which paints into its own layer, so the layer's shapes
+    // show up on the frame after the one that first lays it out.
+    let _ = crate::test_frame::run(&ctx, input(Vec::new()), |ui| {
+        crate::app::helix_register::show(ui.ctx());
+    });
+    let output = crate::test_frame::run(&ctx, input(Vec::new()), |ui| {
+        crate::app::helix_register::show(ui.ctx());
+    });
+    let words = texts(&output);
+    assert!(
+        words.iter().any(|word| word == "Select register"),
+        "the card is missing its title: {words:?}"
+    );
+    assert!(
+        words.iter().any(|word| word == "one "),
+        "the register's first line is not in the card: {words:?}"
+    );
 }

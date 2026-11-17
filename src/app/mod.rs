@@ -53,6 +53,7 @@ pub(crate) mod helix_match;
 pub(crate) mod helix_menu;
 pub(crate) mod helix_motion;
 pub(crate) mod helix_number;
+pub(crate) mod helix_register;
 pub(crate) mod helix_run;
 pub(crate) mod helix_search;
 pub(crate) mod helix_surround;

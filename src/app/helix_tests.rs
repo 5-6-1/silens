@@ -17,7 +17,12 @@ fn run(text: &str, keys: &str) -> (String, usize, usize, usize) {
     for ch in keys.chars() {
         if let Some(step) = helix.feed(Key::Char(ch)) {
             let paste = helix.paste.clone();
-            super::super::helix_apply::apply(&mut doc, step, &mut helix, Some(&paste));
+            let done = super::super::helix_apply::apply(&mut doc, step, &mut helix, Some(&paste));
+            // The unnamed register is the translator's own paste buffer; `helix_run` does this
+            // write so a named register can take the yank instead.
+            if let Some(text) = done.yanked {
+                helix.paste = text;
+            }
         }
     }
     let body = doc.slice(0, doc.len());

@@ -21,7 +21,7 @@ wrong here even if it looks familiar from vim.
 | 4.2 | `y` `p` `P` | yank keeps the selection; `p` pastes after it |
 | 6.x | `f` `F` `t` `T` | in-line find, `t` stops before the character |
 | 7.x | `J` `>` `<` | join lines, indent / dedent the lines the selection covers |
-| 8.1 | `"` | opens the register card (the registers themselves are not implemented yet) |
+| 8.1 | `"` | picks the register the next command writes or reads, and opens hx's "Select register" card |
 | 9.x | `gg` `G` `gh` `gl` `gs` | file start / end, line start / end, first non-blank |
 | 10.x | `%` | whole file |
 | — | `R` | write the yank over the selection, then select what was written |
@@ -166,9 +166,36 @@ hx 的 `m` 是 match mode 的前缀，`ms` 绑在 `surround_add`（`helix-term/s
 用例在 `src/app/helix_surround_tests.rs` 和 `src/app/helix_match_tests.rs`，整帧用例在
 `src/gui_status_tests.rs`。
 
+## 寄存器：`"`
+
+hx 的 `"` 绑在 `select_register`（`helix-term/src/commands.rs:5687`）：它弹一张 `Select register` 的卡，
+下一个按键就是寄存器名，选中的名字被下一条命令用掉（`cx.register.take()`）。寄存器本体在
+`helix-view/src/register.rs`：`_` 是黑洞、`#` `.` `%` 是算出来的只读寄存器、`+` `*` 是真剪贴板，
+其余是按名字存的字符串。hx 没有"大写字母追加"的规则——写 `A` 就只是存在 `A` 里。
+
+实测（hx 25.07.1，pty；最后一列是保存后的缓冲区）：
+
+| text | keys | 之后 |
+|---|---|---|
+| `one two three` | `w " a y p` | 不变——具名 yank 不动无名寄存器，所以 `p` 没东西可贴 |
+| `one two three` | `w " a y " a p` | `one one two three` |
+| `one two` | `" a d w` `" a p` | `one two`（删除进 `a`，再从 `a` 贴回来） |
+
+取舍：
+
+- `#` `.` `%` `+` `*` 没做：前三个要问 `App` 要选区内容和文件名，后两个要真剪贴板；卡片里只列 `_` 和
+  具名寄存器，写 `+`/`*` 也只是存成普通名字。
+- 卡片只在"等名字"时画，和 hx 一样；卡片的行只显示每个寄存器的第一行（`iter_preview` 的做法）。
+- 选中名字后它属于下一条命令——中间插一个移动键就把它用掉了，这也是 hx 的行为（实测 `" a w y` 之后
+  寄存器是空的）。
+- 前缀本身显示在提示行（`"`），和 `m`、`2g` 共用那一行。
+
+实现在 `src/app/helix_register.rs`（`Registers` 的存读、`keys` 取名字、`show` 画卡片）；纯函数用例在
+`src/app/helix_register_tests.rs`，整帧用例在 `src/gui_status_tests.rs`。
+
 ## Simplified
-- Registers: one paste buffer plus the system clipboard. `"` shows a card, but only the default
-  register and the clipboard are wired.
+- Registers: `"` picks `_` or a named register; `#` `.` `%` `+` `*` are not wired, and there is no
+  uppercase-append rule because hx has none either.
 - Search: `/` `?` `n` `N` use this editor's own find results, not hx's regex; the `Ctrl+F` bar is
   still there for the non-Helix modes.
 - Macros (`q`, `Q`), multi-cursor (`C`, `s`, `,`), match mode (`m`), surround and the pickers that
@@ -189,6 +216,7 @@ over editing.
 - `src/app/helix_indent_tests.rs` — the `>` / `<` rows above.
 - `src/app/helix_number_tests.rs` — the `Ctrl-a` / `Ctrl-x` rows above.
 - `src/app/helix_search_tests.rs` — which match a query lands on, and when it wraps.
+- `src/app/helix_register_tests.rs` — the register name wait, the black hole, and the card's rows.
 - `src/gui_helix_tests.rs` — the same keys through `viewer_body`, which is where a key can silently
   stop reaching the translator.
 - `src/gui_helix_menu_tests.rs` — the cards.

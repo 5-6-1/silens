@@ -193,7 +193,7 @@ pub(crate) fn show(ctx: &egui::Context, menu: &mut Menu) -> Option<Action> {
 /// A key label sitting on the frame itself, with the card's own fill behind it so the border
 /// looks interrupted where the label is — the way Helix's bordered block titles read.
 #[allow(clippy::too_many_arguments)]
-fn frame_label(
+pub(crate) fn frame_label(
     ui: &egui::Ui, painter: &egui::Painter, text: &str, at: egui::Pos2, fill: egui::Color32,
     colour: egui::Color32, font: &egui::FontId, align: Align2,
 ) {
