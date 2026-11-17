@@ -117,3 +117,42 @@ fn a_slash_query_is_a_regex_and_a_broken_one_is_reported() {
     let line = crate::app::helix_gate::prompt_line(&ctx).unwrap_or_default();
     assert!(line.to_lowercase().contains("regex"), "the row says why: {line}");
 }
+
+/// The prompt row is drawn by the frame, not by the viewer, so this drives `hints_strip` itself: a
+/// typed query starts at the left edge of the row, the way hx types `/` and `:` on its own prompt
+/// line, and the row draws the line it holds. A panic here is what a reader would see as a dead
+/// window.
+#[test]
+fn the_prompt_row_puts_a_query_on_the_left() {
+    let ctx = egui::Context::default();
+    let mut app = crate::App::new();
+    app.tabs.push(crate::Document::untitled());
+    app.state.push(crate::TabState::default());
+    app.active = 0;
+    app.settings.key_mode = crate::settings::KeyMode::Helix;
+    let mut doc = crate::app::doc::Doc::new("one two\n".to_owned());
+    // `:` opens the command prompt on the shared row; `w` is typed into it.
+    step(&ctx, &mut doc, vec![typed(":")]);
+    step(&ctx, &mut doc, vec![typed("w")]);
+    let rect = Rect::from_min_size(Pos2::new(0.0, 600.0), vec2(800.0, 18.0));
+    let output = crate::test_frame::run(&ctx, input(Vec::new()), |ui| {
+        app.hints_strip(ui.ctx(), rect);
+    });
+    fn lefts(shape: &egui::epaint::Shape, xs: &mut Vec<f32>) {
+        match shape {
+            egui::epaint::Shape::Text(text) => xs.push(text.pos.x),
+            egui::epaint::Shape::Vec(shapes) => {
+                for shape in shapes {
+                    lefts(shape, xs);
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut xs = Vec::new();
+    for shape in &output.shapes {
+        lefts(&shape.shape, &mut xs);
+    }
+    assert!(texts(&output).iter().any(|text| text == ":w"), "the row draws the line");
+    assert!(xs.iter().any(|x| *x < rect.center().x), "the query reads from the left edge: {xs:?}");
+}
