@@ -128,6 +128,9 @@ pub(crate) enum Step {
     Undo,
     Redo,
     SelectAll,
+    SwitchTab {
+        forward: bool,
+    },
     Leave,
 }
 
@@ -273,8 +276,7 @@ impl Helix {
                 }
             }
             'g' => {
-                // The count belongs to the command the prefix is starting, so it has to survive
-                // until the second key arrives: `2g` is still waiting, not already a motion.
+                // The count belongs to the command the prefix starts, so it survives `g`.
                 self.count = (count > 1).then_some(count);
                 self.pending = Some(Pending::Goto);
                 None
@@ -309,8 +311,7 @@ impl Helix {
     fn after_pending(&mut self, pending: Pending, ch: char) -> Option<Step> {
         match pending {
             Pending::Goto => {
-                // Every goto sub-command here jumps to a fixed place, so a count typed before
-                // `g` has nothing to scale: it is dropped when the second key arrives.
+                // A count typed before `g` has nothing to scale, so it is dropped here.
                 self.count = None;
                 match ch {
                     'g' => self.simple(Motion::FileStart, 1),
@@ -318,6 +319,7 @@ impl Helix {
                     'l' => self.simple(Motion::LineEnd, 1),
                     's' => self.simple(Motion::FirstNonBlank, 1),
                     'e' => self.simple(Motion::WordEnd, 1),
+                    'n' | 'p' => Some(Step::SwitchTab { forward: ch == 'n' }),
                     _ => None,
                 }
             }

@@ -99,3 +99,30 @@ fn shift_g_reaches_the_last_line() {
     let row = doc.line_col(doc.caret()).0;
     assert!(row >= 3, "G lands on the last line, got row {row}");
 }
+
+fn app_with_two(text: &str) -> crate::App {
+    let mut app = app_with(text);
+    app.tabs.push(crate::Document::untitled());
+    app.state.push(crate::TabState {
+        edit: crate::TabEdit {
+            editor: Some(crate::app::doc::Doc::new(String::from("other\n"))),
+            saved: crate::Snapshot::of("other\n", false),
+            ..crate::TabEdit::default()
+        },
+        ..crate::TabState::default()
+    });
+    app
+}
+
+#[test]
+fn g_n_and_g_p_walk_the_buffers() {
+    let ctx = egui::Context::default();
+    let mut app = app_with_two("one\n");
+    frame(&ctx, &mut app, Vec::new());
+    frame(&ctx, &mut app, vec![typed("g"), typed("n")]);
+    assert_eq!(app.active, 1, "`gn` moves to the next buffer");
+    frame(&ctx, &mut app, vec![typed("g"), typed("p")]);
+    assert_eq!(app.active, 0, "`gp` moves back");
+    frame(&ctx, &mut app, vec![typed("g"), typed("p")]);
+    assert_eq!(app.active, 1, "the ring wraps, as hx's does");
+}

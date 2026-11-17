@@ -327,5 +327,11 @@ impl crate::App {
         if let Some(path) = super::helix_picker::take(ui.ctx()) {
             self.open(path);
         }
+        // `gn` / `gp`: the buffer switch the keys parked while the translator ran.
+        match super::helix_tabs::take(ui.ctx()) {
+            Some(true) => self.next_tab(),
+            Some(false) => self.previous_tab(),
+            None => {}
+        }
     }
 }

@@ -40,13 +40,7 @@ pub(crate) fn run(app: &mut App, ctx: &egui::Context) {
         }
         Some(Command::New) => app.new_untitled(),
         Some(Command::BufferNext) => app.next_tab(),
-        Some(Command::BufferPrevious) => {
-            // The tab strip walks forward; walking back is the same ring the other way.
-            if !app.tabs.is_empty() {
-                app.active = (app.active + app.tabs.len() - 1) % app.tabs.len();
-                app.render = None;
-            }
-        }
+        Some(Command::BufferPrevious) => app.previous_tab(),
         Some(Command::BufferClose) => app.request_close(app.active),
         Some(Command::Open) => app.apply(crate::Action::OpenFile, ctx),
         Some(Command::OpenPath(path)) => app.open(std::path::PathBuf::from(path)),

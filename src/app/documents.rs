@@ -45,13 +45,6 @@ impl App {
         }
     }
 
-    pub(crate) fn next_tab(&mut self) {
-        if !self.tabs.is_empty() {
-            self.active = (self.active + 1) % self.tabs.len();
-            self.render = None;
-        }
-    }
-
     pub(crate) fn active_is_dir(&self) -> bool {
         self.tabs.get(self.active).is_some_and(|doc| doc.kind() == Kind::Container)
     }

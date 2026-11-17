@@ -13,6 +13,8 @@ pub(crate) struct Done {
     pub(crate) changed: bool,
     pub(crate) yanked: Option<String>,
     pub(crate) insert: bool,
+    /// `Some(forward)` when the step asks the window to switch buffers instead of the document.
+    pub(crate) tab: Option<bool>,
 }
 
 pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Option<&str>) -> Done {
@@ -159,6 +161,7 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
             helix.range = Range::new(0, doc.len());
             sync(doc, helix.range);
         }
+        Step::SwitchTab { forward } => done.tab = Some(forward),
         Step::Leave => {}
     }
     done

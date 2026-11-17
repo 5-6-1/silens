@@ -23,7 +23,7 @@ wrong here even if it looks familiar from vim.
 | — | `Alt-.` | runs the last motion again; hx only stores the motions it registers, so here that is `f` / `t` — word moves are not repeatable |
 | 7.x | `J` `>` `<` | join lines, indent / dedent the lines the selection covers |
 | 8.1 | `"` | picks the register the next command writes or reads, and opens hx's "Select register" card |
-| 9.x | `gg` `G` `gh` `gl` `gs` | file start / end, line start / end, first non-blank |
+| 9.x | `gg` `G` `gh` `gl` `gs` `gn` `gp` | file start / end, line start / end, first non-blank, next / previous buffer |
 | 10.x | `%` | whole file |
 | — | `R` | write the yank over the selection, then select what was written |
 | — | `~` `` ` `` | switch the case of the selection / make it lowercase, touching no other character |
@@ -290,6 +290,7 @@ hx 的前缀键会弹一张 bordered 卡片，列出"还能按哪些键"，每�
 | `Space` | `w` `u` `U` | 保存、撤销、重做 |
 | `Space` | `Esc` | 关掉卡片 |
 | `g` | `g` `G` `h` `l` `s` | 文件首/尾、行首/尾、第一个非空白字符 |
+| `g` | `n` `p` | 下一个/上一个缓冲区（这版里缓冲区就是标签页，走到头会绕回来） |
 
 取舍：
 
@@ -297,6 +298,9 @@ hx 的前缀键会弹一张 bordered 卡片，列出"还能按哪些键"，每�
   只有 `g` 卡例外——那里的键仍交给翻译器，`gg` 才能真的跳到文件开头。
 - 卡本身不占提示行：提示行留给 `:`、`search:`、`"`、`2g` 这些"正在输入"的东西，卡片浮在状态栏上方，
   和 hx 把菜单画在正文上方一致。
+- `gn`/`gp` 是 hx 的 `goto_next_buffer`/`goto_previous_buffer`，和 `:buffer-next`/`:buffer-previous`
+  走同一条环（`src/app/tab_ring.rs`）。翻译器只拿得到文档，所以键先把它停在一个请求里，
+  由拥有窗口的那一帧取走（`src/app/helix_tabs.rs`）。
 - 没做的行：`j` `s` `S` `d` `D` `g` `a` `'` `G` 需要语言服务器或跳转列表索引；`w` 窗口卡需要分屏，这版没有
   分屏，所以整张窗口卡都不出现；`y`/`Y`/`p` 需要真剪贴板，留给后面。
 
@@ -330,8 +334,9 @@ hx 的 `Space f` 打开自己的文件选择器（`file_picker`）：一张卡�
   uppercase-append rule because hx has none either.
 - Search: `/` `?` `n` `N` use this editor's own find results, not hx's regex; the `Ctrl+F` bar is
   still there for the non-Helix modes.
-- Macros (`q`, `Q`), multi-cursor (`C`, `s`, `,`), match mode (`m`), surround and the pickers that
-  need an index of the workspace: only `ms` of the match-mode verbs is there.
+- Macros (`q`, `Q`), multi-cursor (`C`, `s`, `,`) and the pickers that need an index of the
+  workspace. Match mode exists as `ms` (surround), `md` (delete a pair), `mr` (replace a pair) and
+  `mm` (jump to the matching bracket).
 
 ## Deliberately absent
 
@@ -360,3 +365,5 @@ over editing.
 - `src/app/helix_repeat_tests.rs` — what `Alt-.` keeps: a find with its count, and nothing for a
   word move or an edit.
 - `src/gui_repeat_tests.rs` — `Alt-.` through a frame: the second find, and the empty case.
+- `src/app/helix_tabs_tests.rs` — the `gn`/`gp` request is taken exactly once, in the direction it
+  was parked.

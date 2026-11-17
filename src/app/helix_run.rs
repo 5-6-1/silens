@@ -314,6 +314,10 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
                     }
                 }
             }
+            if let Some(forward) = done.tab {
+                // `gn` / `gp` name a buffer, and buffers belong to the window, not the document.
+                super::helix_tabs::request(ctx, forward);
+            }
             changed |= done.changed;
         }
     }
