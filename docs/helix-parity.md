@@ -212,6 +212,10 @@ Flags: --no-format skip auto-formatting"）。回车执行，Esc 放弃；打进
 | `quit!` | | 直接关掉，不问 |
 | `quit-all` | `qa` | 关整个窗口（有改动时走同一个确认） |
 | `write-all` | `wa` | 保存所有有改动的标签页 |
+| `new` | `n` | 开一个空标签页 |
+| `buffer-next` | `bn` | 切到下一个标签页 |
+| `buffer-previous` | `bp` | 切到上一个标签页 |
+| `buffer-close` | `bc` | 关掉当前标签页（有改动时会问） |
 | `open` | `o` `e` `edit` | `:open <path>` 打开路径；只有 `:open` 打开选择框 |
 
 取舍：

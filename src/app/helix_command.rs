@@ -21,6 +21,10 @@ pub(crate) enum Command {
     ForceQuit,
     QuitAll,
     WriteAll,
+    New,
+    BufferNext,
+    BufferPrevious,
+    BufferClose,
     Open,
     OpenPath(String),
 }
@@ -46,6 +50,10 @@ static TABLE: &[Spec] = &[
     spec("quit!", &["q!"], "Close the current tab without saving.", Command::ForceQuit),
     spec("quit-all", &["qa"], "Close the window.", Command::QuitAll),
     spec("write-all", &["wa"], "Write every changed tab.", Command::WriteAll),
+    spec("new", &["n"], "Open an empty tab.", Command::New),
+    spec("buffer-next", &["bn"], "Switch to the next tab.", Command::BufferNext),
+    spec("buffer-previous", &["bp"], "Switch to the previous tab.", Command::BufferPrevious),
+    spec("buffer-close", &["bc"], "Close the current tab.", Command::BufferClose),
     spec("open", &["o", "e", "edit"], "Open a file in a new tab.", Command::Open),
 ];
 

@@ -16,6 +16,13 @@ fn every_row_of_the_table_parses_to_its_own_command() {
         ("quit-all", Command::QuitAll),
         ("qa", Command::QuitAll),
         ("write-all", Command::WriteAll),
+        ("new", Command::New),
+        ("buffer-next", Command::BufferNext),
+        ("bn", Command::BufferNext),
+        ("buffer-previous", Command::BufferPrevious),
+        ("bp", Command::BufferPrevious),
+        ("buffer-close", Command::BufferClose),
+        ("bc", Command::BufferClose),
         ("open", Command::Open),
         ("o", Command::Open),
     ];
