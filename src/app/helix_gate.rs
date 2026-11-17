@@ -48,7 +48,9 @@ pub(crate) fn document_keys(
 
 /// What the prompt row under the status strip shows: the query being typed, else the message a
 /// search left behind, else the keys a command is still waiting for.
-pub(crate) fn prompt_line(ctx: &egui::Context) -> Option<String> {
+/// The query a prompt is building, if one is up. It is typed at the left of the prompt row, the way
+/// hx prints `/`, `:` and its selection prompts where a reader starts reading.
+pub(crate) fn prompt_query(ctx: &egui::Context) -> Option<String> {
     let state = helix_run::search_state(ctx);
     if let Some(prompt) = &state.prompt {
         return Some(format!("search:{}", prompt.text));
@@ -62,9 +64,14 @@ pub(crate) fn prompt_line(ctx: &egui::Context) -> Option<String> {
     if let Some(line) = helix_select::line(ctx) {
         return Some(line);
     }
-    if let Some(line) = helix_macro::pending(ctx) {
+    helix_macro::pending(ctx)
+}
+
+pub(crate) fn prompt_line(ctx: &egui::Context) -> Option<String> {
+    if let Some(line) = prompt_query(ctx) {
         return Some(line);
     }
+    let state = helix_run::search_state(ctx);
     if let Some(message) = &state.message {
         return Some(message.clone());
     }

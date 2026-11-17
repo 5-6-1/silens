@@ -97,7 +97,12 @@ pub(crate) fn run(
     // covers the word under the caret is closed first: moving the caret with the arrows or a click
     // leaves the popup pointing at a word that is no longer there, and it used to stay until the
     // next keystroke.
+    // hx opens no completion list in normal or select mode: `d` there deletes a selection, and a
+    // list of words nobody is typing is noise. The list belongs to Insert mode only.
+    let composing = !super::helix_run::enabled(ui.ctx())
+        || super::helix_run::current_mode(ui.ctx()) == super::helix::Mode::Insert;
     if settings.editable
+        && composing
         && let Some(popup) = settings.complete.as_deref_mut()
     {
         if popup.open && !popup.still_covers(doc) {

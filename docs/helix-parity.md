@@ -13,17 +13,17 @@ wrong here even if it looks familiar from vim.
 | tutor | keys | notes |
 |---|---|---|
 | 1.1 | `h` `j` `k` `l` | moving collapses the selection back to one character |
-| 1.2–1.4 | `x` `d` | `x` takes the whole line, `d` deletes the selection |
+| 1.2–1.4 | `x` `d` | `x` takes the whole line through its line break; `<n>x` takes `n` lines, and a second press grows the block instead of starting over |
 | 1.5 | `i` `a` `I` `A` `o` `O` `Esc` | `Esc` returns to normal mode |
-| 2.1 | `w` `b` `e` | word motions extend; `W` `B` `E` use WORDs (whitespace only) |
-| 3.x | digits, `;`, `X`, `v` | counts, collapse to one character, extend up a line, select mode |
+| 2.1 | `w` `b` `e` | word motions extend from the anchor (`extend_word_impl` puts the head on the word motion's cursor, so `b` from mid-word still covers the character under the cursor); `W` `B` `E` use WORDs (whitespace only) |
+| 3.x | digits, `;`, `X`, `v` | counts, collapse onto the selection's cursor, select mode; `X` is the whole lines the selection touches (`extend_to_line_bounds`), not an upward extension |
 | 4.1 | `u` `U` | undo / redo |
 | 4.2 | `y` `p` `P` | yank keeps the selection; `p` pastes after it |
 | 6.x | `f` `F` `t` `T` | in-line find; the selection runs from where the cursor was through the character it found, and `t` stops before it |
 | — | `Alt-.` | runs the last motion again; hx only stores the motions it registers, so here that is `f` / `t` — word moves are not repeatable |
 | 7.x | `J` `>` `<` | join lines, indent / dedent the lines the selection covers |
 | 8.1 | `"` | picks the register the next command writes or reads, and opens hx's "Select register" card |
-| 9.x | `gg` `G` `gh` `gl` `gs` `gn` `gp` | file start / end, line start / end, first non-blank, next / previous buffer |
+| 9.x | `gg` `G` `gh` `gl` `gs` `gn` `gp` | file start / end, line start / end, first non-blank, next / previous buffer; `<n>gg` is goto-line, the way hx's `goto_file_start_impl` hands a count to `goto_line_impl` |
 | 10.x | `%` | whole file |
 | — | `R` | write the yank over the selection, then select what was written |
 | — | `~` `` ` `` | switch the case of the selection / make it lowercase, touching no other character |
@@ -51,7 +51,7 @@ hx 的状态栏是两行：一行说状态，一行放还没凑齐的按键。�
 
 - 模式写成三字母代号 `NOR` / `SEL` / `INS`，中文名放在悬停提示里（`src/app/status_strip.rs`）。
 - 右侧有 `N sel`，和 hx 一样数选区：主选区加上 `C` 复制出来的那些。
-- 状态栏下面另起一行显示还没凑齐的按键，右对齐：裸计数显示 `3`，计数加前缀显示 `2g`。空着时这一行也留着（`theme::HINTS_H`），因为一行在打字中途出现会把正文顶一下。
+- 状态栏下面另起一行显示还没凑齐的按键，右对齐：裸计数显示 `3`，计数加前缀显示 `2g`。空着时这一行也留着（`theme::HINTS_H`），因为一行在打字中途出现会把正文顶一下。正在打的查询（`:`、`/`、`?`、`select:`、`split:`、`keep:`、`remove:`、`file:`）从左边缘起写，和 hx 把提示行当输入行用一致。
 - 前缀不能吞掉计数：`2g` 要一直等到第二个键才把它交给命令（`Helix::pending_text`、`Helix::feed` 里的 `count` 保留）。
 - 选区类提示（`select:` / `split:` / `keep:` / `remove:`）和 `:`、`search:`、`file:`、`"` 一样都
   落在这一行，同一时刻只有一个活着（`src/app/helix_gate.rs` 的 `prompt_line`）；卡片（`Space`、
@@ -184,6 +184,13 @@ hx 把它们绑在 `page_up` / `page_down` / `page_cursor_half_up` / `page_curso
   所以直接把光标按一屏的行数搬。落在同一屏的同一列上，读起来是同一个动作，省略的是那 5 行偏移。
 - hx 数的是**视觉行**（折行也算一行），这里数的是文档行；只有折行的文件才看得出差别，已在
   `src/app/helix_page.rs` 的文件头注明。
+
+## 光标跟随：`j` 一格就是一格
+
+普通的一段 `j` 不该像翻页。hx 的 `ensure_cursor_in_view` 只在光标出视图时把视图推到"光标刚好进来"
+的位置，所以越过下边缘的那一步只滚一行。这里以前把光标拉到视口上三分之一处（`top - viewport_h / 3`），
+越过下边缘时看起来是一次翻页；现在按 hx 的做法只滚到"底边 + 一行"或"顶边 - 一行"
+（`src/app/viewer_follow.rs::scroll_to_caret`，回归用例在 `src/app/viewer_follow_tests.rs`）。
 
 ## 跳转列表：`Ctrl-o` `Ctrl-i`
 

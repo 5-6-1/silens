@@ -36,6 +36,17 @@ fn a_wheel_scroll_leaves_the_caret_behind() {
 }
 
 #[test]
+fn a_step_past_the_bottom_edge_scrolls_a_row_or_two_not_a_page() {
+    let mut doc = lines(500);
+    // The page shows rows 0..20; step once past its last row.
+    doc.move_caret(doc.index_of(20, 0), false);
+    let offset =
+        super::scroll_to_caret(0.0, page(true, false), &doc, Mapping::plain(), doc.caret());
+    assert!(offset < 60.0, "a page is 400 px; this scrolled {offset}");
+    assert!(offset > 0.0, "the caret still has to come back in view");
+}
+
+#[test]
 fn a_pinned_page_still_follows_a_caret_that_is_off_screen() {
     let mut doc = lines(500);
     doc.move_caret(doc.index_of(300, 0), false);

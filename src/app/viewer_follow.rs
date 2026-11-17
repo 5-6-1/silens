@@ -41,8 +41,13 @@ pub(crate) fn scroll_to_caret(
         // The reader scrolled away with the wheel; the caret keeps its seat.
         return offset;
     }
-    // A third from the top: scrolling the minimum put a jumped-to line on the last row.
-    (top - wanted.viewport_h / 3.0).clamp(0.0, wanted.max_offset)
+    // Scroll by the least that brings the caret back inside, with one row of margin: hx's
+    // `ensure_cursor_in_view` does the same, and recentring instead made one `j` past the
+    // bottom edge look like a page turn.
+    if top < offset {
+        return (top - wanted.row_h).clamp(0.0, wanted.max_offset);
+    }
+    (bottom + wanted.row_h - wanted.viewport_h).clamp(0.0, wanted.max_offset)
 }
 
 #[cfg(test)]

@@ -98,7 +98,7 @@ fn x_selects_the_whole_line_and_again_grows_it() {
     assert_eq!(body, "four five\nsix\n", "the whole first line goes, newline included");
     // `xx` reports 2:10 in hx: two lines, still ending at the second line's end.
     let (_, anchor, head, _) = run(text, "xx");
-    assert_eq!((anchor, head), (0, 23), "the second press ends at the newline of the next line");
+    assert_eq!((anchor, head), (0, 24), "two lines reach through the second line break");
 }
 
 #[test]
@@ -250,4 +250,30 @@ fn a_paste_goes_after_the_character_under_the_cursor() {
     assert_eq!(body, "xyzx\n");
     let (body, _, _, _) = run("xyz\n", "yllP");
     assert_eq!(body, "xyxz\n", "`P` still goes before the character");
+}
+
+/// The rows a reader reported after trying the editor, measured against hx 25.07.1 and pinned here
+/// so the two regressions they describe cannot come back: `b`/`B` keeping the character they come
+/// from, and a select-mode word motion taking in the words it crosses.
+#[test]
+fn the_rows_a_reader_reported_hold_to_hx() {
+    let text = "one two three\n";
+    // Report 4/7: a word motion leaves the anchor and moves the head, so `b` from mid-word still
+    // covers the character under the cursor (`bd` deletes "tw" in hx, not "w").
+    assert_eq!(run(text, "lllllbd").0, "one o three\n");
+    assert_eq!(run(text, "lllllBd").0, "one o three\n");
+    assert_eq!(run("foo.bar baz\n", "lllllBd").0, "r baz\n");
+    // Report 6: in select mode a word motion grows the selection instead of replacing it.
+    assert_eq!(run(text, "vwwd").0, "three\n");
+    assert_eq!(run(text, "ved").0, " two three\n");
+    assert_eq!(run(text, "llvbd").0, " two three\n");
+    // Reports 9-11: `x` counts lines, `X` selects the lines it touches, and `<n>gg` is goto-line.
+    let lines = "a\nb\nc\nd\ne\n";
+    assert_eq!(run(lines, "3xd").0, "d\ne\n");
+    assert_eq!(run(lines, "xXd").0, "c\nd\ne\n");
+    assert_eq!(run(lines, "3ggd").0, "a\nb\n\nd\ne\n");
+    // Report 12: `;` collapses onto the selection's cursor, so `w;d` leaves the blank in place and
+    // `e;d` takes the word and leaves its last character.
+    assert_eq!(run(text, "w;d").0, "onetwo three\n");
+    assert_eq!(run(text, "lle;d").0, "one tw three\n");
 }

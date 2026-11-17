@@ -143,7 +143,7 @@ pub(crate) fn show(ctx: &egui::Context, menu: &mut Menu) -> Option<Action> {
     let width = 252.0;
     let row_h = 21.0;
     let height = 14.0 + menu.rows.len() as f32 * row_h;
-    let anchor = egui::pos2(screen.right() - width - 14.0, screen.bottom() - height - 46.0);
+    let anchor = card_anchor(screen, width, height);
     let font = egui::FontId::proportional(12.5);
     let small = egui::FontId::proportional(11.0);
 
@@ -153,7 +153,7 @@ pub(crate) fn show(ctx: &egui::Context, menu: &mut Menu) -> Option<Action> {
         .interactable(false)
         .show(ctx, |ui| {
             let (rect, _) = ui.allocate_exact_size(vec2(width, height), egui::Sense::hover());
-            let painter = ui.painter();
+            let painter = card_painter(ui, rect);
             painter.rect_filled(rect, theme::radius_md(), palette.card);
             painter.rect_stroke(
                 rect,
@@ -163,7 +163,7 @@ pub(crate) fn show(ctx: &egui::Context, menu: &mut Menu) -> Option<Action> {
             );
             frame_label(
                 ui,
-                painter,
+                &painter,
                 &menu.title,
                 egui::pos2(rect.left() + 10.0, rect.top()),
                 palette.card,
@@ -173,7 +173,7 @@ pub(crate) fn show(ctx: &egui::Context, menu: &mut Menu) -> Option<Action> {
             );
             frame_label(
                 ui,
-                painter,
+                &painter,
                 &menu.footer,
                 egui::pos2(rect.right() - 10.0, rect.bottom()),
                 palette.card,
@@ -267,6 +267,18 @@ pub(crate) fn frame_label(
     let rect = align.anchor_size(at, galley.size());
     painter.rect_filled(rect.expand2(vec2(3.0, 0.0)), 2.0, fill);
     painter.galley(rect.min, galley, colour);
+}
+
+/// Where a card hangs: above the status strip and the prompt row, so neither is covered by it.
+pub(crate) fn card_anchor(screen: egui::Rect, width: f32, height: f32) -> egui::Pos2 {
+    let below = theme::STATUS_H + theme::HINTS_H + 8.0;
+    egui::pos2(screen.right() - width - 14.0, (screen.bottom() - height - below).max(screen.top()))
+}
+
+/// A painter that cannot draw outside the card it belongs to: a row too long to fit is cut at the
+/// border instead of running out of the window.
+pub(crate) fn card_painter(ui: &egui::Ui, rect: egui::Rect) -> egui::Painter {
+    ui.painter().with_clip_rect(rect)
 }
 
 /// Removes the keys `pick` claims from this frame and folds them into one number.

@@ -5,7 +5,7 @@
 //! says. `d`, `c`, `y` act on the range's `min_width_1` — an empty range still covers the
 //! character it sits on, which is why `d` alone deletes one character.
 use super::doc::Doc;
-use super::helix::{Helix, InsertKind, Mode, Range, Step};
+use super::helix::{Helix, InsertKind, Mode, Motion, Range, Step};
 use super::helix_motion;
 
 #[derive(Default)]
@@ -28,7 +28,7 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
             sync(doc, helix.range);
         }
         Step::Extend { motion, count } => {
-            helix.range = helix_motion::apply(doc, helix.range, motion, count, true);
+            helix.range = extend(doc, helix.range, motion, count);
             sync(doc, helix.range);
         }
         Step::Collapse => {
@@ -38,12 +38,12 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
             helix.range = Range::point(at);
             sync(doc, helix.range);
         }
-        Step::Line => {
-            helix.range = line_range(doc, helix.range, 1);
+        Step::Line { count } => {
+            helix.range = select_line(doc, helix.range, count);
             sync(doc, helix.range);
         }
-        Step::LineUp => {
-            helix.range = line_range(doc, helix.range, -1);
+        Step::LineBounds => {
+            helix.range = line_bounds(doc, helix.range);
             sync(doc, helix.range);
         }
         Step::Delete | Step::Change | Step::Yank | Step::DeleteNoyank | Step::ChangeNoyank => {
@@ -245,25 +245,61 @@ pub(crate) fn sync(doc: &mut Doc, range: Range) {
     }
 }
 
-/// `x`: the whole line, and each further `x` another line down. `grow < 0` grows upwards (`X`).
-fn line_range(doc: &Doc, range: Range, grow: isize) -> Range {
-    let (first, _) = doc.line_col(range.from());
-    // x takes the line the cursor is on; pressing it again takes one more line, never the
-    // same one twice. The range is marked linewise, so d also removes the newline.
-    // A fresh press takes the line the cursor is on; a press with the line already marked
-    // takes one more, which is how xx walks down the file.
-    let covered = if range.is_empty() { first } else { doc.line_col(range.to()).0 };
-    let top = if grow < 0 { first.saturating_sub(1) } else { first };
-    let bottom = if grow < 0 {
-        covered
-    } else if range.linewise {
-        (covered + 1).min(doc.line_count().saturating_sub(1))
+/// hx's `extend_word_impl`: the word motion decides where the caret goes and the anchor stays,
+/// which is what makes `w` in Select mode grow the selection instead of replacing it.
+fn extend(doc: &Doc, range: Range, motion: Motion, count: usize) -> Range {
+    let moved = helix_motion::apply(doc, range, motion, count, true);
+    let word = matches!(
+        motion,
+        Motion::WordNext
+            | Motion::WordPrev
+            | Motion::WordEnd
+            | Motion::LongWordNext
+            | Motion::LongWordPrev
+            | Motion::LongWordEnd
+    );
+    if word {
+        // hx measures `vww` as one word further each time: the head lands on the far end of the
+        // word motion, not one character short of it.
+        if moved.head >= moved.anchor {
+            Range::new(range.anchor, moved.to())
+        } else {
+            // A backward word motion keeps the whole character the caret sits on, which is why
+            // `v b` in the middle of "one" takes the three characters, not two.
+            Range::new(range.min_width_1(doc).1, moved.from())
+        }
     } else {
-        covered
+        moved
+    }
+}
+
+/// hx's `select_line_impl(Extend::Below)`: `x` takes the lines the selection covers, and one
+/// more line per count once the selection already fills them. The range runs through the last
+/// line's break, which is why `xd` removes the whole line.
+fn select_line(doc: &Doc, range: Range, count: usize) -> Range {
+    let fewest = |a: usize, b: usize| (a + b).min(doc.line_count());
+    let (start_line, end_line) = (doc.line_col(range.from()).0, doc.line_col(range.to()).0);
+    let start = doc.index_of(start_line, 0);
+    let end = doc.index_of(fewest(end_line, 1), 0);
+    // Extending to the line bounds is counted as one step.
+    let count = if range.from() != start || range.to() != end {
+        count.max(1).saturating_sub(1)
+    } else {
+        count.max(1)
     };
-    let mut out = Range::new(doc.index_of(top, 0), line_break_start(doc, bottom));
-    out.linewise = true;
-    out
+    if range.head >= range.anchor {
+        Range::new(start, doc.index_of(fewest(fewest(end_line, count), 1), 0))
+    } else {
+        Range::new(doc.index_of(fewest(end_line, 1), 0), doc.index_of(fewest(start_line, count), 0))
+    }
+}
+
+/// hx's `extend_to_line_bounds` (`X`): the whole lines the selection touches, its direction kept.
+fn line_bounds(doc: &Doc, range: Range) -> Range {
+    let (start_line, end_line) = (doc.line_col(range.from()).0, doc.line_col(range.to()).0);
+    let start = doc.index_of(start_line, 0);
+    let end = doc.index_of((end_line + 1).min(doc.line_count()), 0);
+    if range.head < range.anchor { Range::new(end, start) } else { Range::new(start, end) }
 }
 
 pub(crate) fn line_break_start(doc: &Doc, row: usize) -> usize {

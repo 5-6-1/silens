@@ -207,8 +207,8 @@ impl Helix {
             'G' if count > 1 => self.simple(Motion::GotoLine(count), 1),
             'G' => self.simple(Motion::FileEnd, count),
             ';' => Some(Step::Collapse),
-            'x' => Some(Step::Line),
-            'X' => Some(Step::LineUp),
+            'x' => Some(Step::Line { count }),
+            'X' => Some(Step::LineBounds),
             'J' => Some(Step::Join),
             'd' => Some(Step::Delete),
             'c' => Some(Step::Change),
@@ -276,9 +276,10 @@ impl Helix {
     fn after_pending(&mut self, pending: Pending, ch: char) -> Option<Step> {
         match pending {
             Pending::Goto => {
-                // A count typed before `g` has nothing to scale, so it is dropped here.
-                self.count = None;
+                // `3gg` is hx's `goto_line`: the count a `g` prefix names is the line number.
+                let count = self.take_count();
                 match ch {
+                    'g' if count > 1 => self.simple(Motion::GotoLine(count), 1),
                     'g' => self.simple(Motion::FileStart, 1),
                     'h' => self.simple(Motion::LineStart, 1),
                     'l' => self.simple(Motion::LineEnd, 1),

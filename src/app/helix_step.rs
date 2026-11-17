@@ -14,10 +14,12 @@ pub(crate) enum Step {
     },
     /// `;`: keep the head, drop the anchor.
     Collapse,
-    /// `x`: select the line, then the next one, and so on.
-    Line,
-    /// `X`: grow the selection one line up.
-    LineUp,
+    /// `x`: select the line, then the next one, and so on. The count is hx's `count`.
+    Line {
+        count: usize,
+    },
+    /// `X`: extend the selection to the bounds of the lines it covers.
+    LineBounds,
     Delete,
     Change,
     Yank,

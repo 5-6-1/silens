@@ -74,7 +74,10 @@ fn toggle_line(doc: &mut Doc, ranges: &[Range], token: &str) -> Option<Vec<Range
     let mut lines: Vec<usize> = Vec::new();
     let mut next_line = 0;
     for range in ranges {
-        let (start, end) = (doc.line_col(range.from()).0, doc.line_col(range.to()).0);
+        // `Range::line_range`: a range that ends where a line starts belongs to the line before, so
+        // the last line comes from the grapheme before `to` — `x` on one line covers one line.
+        let last = if range.is_empty() { range.to() } else { doc.prev_char(range.to()) };
+        let (start, end) = (doc.line_col(range.from()).0, doc.line_col(last).0);
         let start = start.max(next_line).min(doc.line_count());
         let end = (end + 1).min(doc.line_count());
         lines.extend(start..end);

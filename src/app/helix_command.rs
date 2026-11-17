@@ -201,7 +201,7 @@ pub(crate) fn show(ctx: &egui::Context) {
     let row_h = 19.0;
     let height = 12.0 + rows.len().max(1) as f32 * row_h;
     let width = 252.0;
-    let anchor = egui::pos2(screen.right() - width - 14.0, screen.bottom() - height - 46.0);
+    let anchor = super::helix_menu::card_anchor(screen, width, height);
     let name_font = egui::FontId::monospace(12.0);
     let doc_font = egui::FontId::proportional(11.0);
 
@@ -211,7 +211,7 @@ pub(crate) fn show(ctx: &egui::Context) {
         .interactable(false)
         .show(ctx, |ui| {
             let (rect, _) = ui.allocate_exact_size(vec2(width, height), egui::Sense::hover());
-            let painter = ui.painter();
+            let painter = super::helix_menu::card_painter(ui, rect);
             painter.rect_filled(rect, theme::radius_md(), palette.card);
             painter.rect_stroke(
                 rect,
@@ -221,7 +221,7 @@ pub(crate) fn show(ctx: &egui::Context) {
             );
             super::helix_menu::frame_label(
                 ui,
-                painter,
+                &painter,
                 "Commands",
                 egui::pos2(rect.left() + 10.0, rect.top()),
                 palette.card,
