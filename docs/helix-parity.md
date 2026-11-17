@@ -139,7 +139,7 @@ hx 把它们绑在 `indent` / `unindent` 上（`helix-term/src/commands.rs:4856`
 `<` 并吃掉前面的计数；纯函数用例在 `src/app/helix_indent_tests.rs`，整帧用例在
 `src/gui_status_tests.rs`。
 
-## 包围：`ms`
+## 包围与配对：`m`
 
 hx 的 `m` 是 match mode 的前缀，`ms` 绑在 `surround_add`（`helix-term/src/commands.rs:6011`）：下一个键
 用 `match_brackets::get_pair` 折成一对（`(` `)`、`[` `]`、`{` `}`、`<` `>` 各自配对，别的字符两边用同一个），
@@ -155,17 +155,36 @@ hx 的 `m` 是 match mode 的前缀，`ms` 绑在 `surround_add`（`helix-term/s
 | `abc` | `a` | `v l ms [` | `[ab]c` | `c` |
 | `(abc)` | `a` | `ms[` | `([a]bc)`（可以嵌套） | — |
 
+同一张卡上还有 `mm`（`match_brackets`，`commands.rs:5509`）、`md`（`surround_delete`，`:6133`）、`mr`
+（`surround_replace`，`:6062`）。实测（同上，光标位置写在"光标"列）：
+
+| text | 光标 | keys | 之后 |
+|---|---|---|---|
+| `(abc) def` | `(` | `mm d` | `(abc def`（`mm` 把光标挪到 `)`，`d` 删掉它） |
+| `(abc) def` | `b` | `mm d` | `(ac) def`（光标不在括号上，`mm` 什么都不做） |
+| `(abc) def` | `b` | `md m` | `abc def`（`m` = 最近的那对） |
+| `(abc) def` | `b` | `md (` | `abc def`（也可以点名要哪一对） |
+| `(abc) def` | `(` | `md m` | 不变（括号本身不算"被这对包围"） |
+| `(abc) def` | `b` | `mr m [` | `[abc] def`（先问哪一对，再问换成什么） |
+| `((a)) b` | `a` | `md m` | `(a) b`（`md` 只动最近的那一对） |
+
 取舍：
 
-- 只移植了 `ms`。`md`（删掉外面那对）、`mr`（换一对）、`mm`（跳到配对括号）还没做，所以 `m` 之后按别的
-  字母只是收起前缀，不动文本。
+- `md` / `mr` 的第二个键就是"选哪一对"：`m` 取最近的一对，别的字符点名要哪一种括号；`mr` 还有第三个键
+  （换成什么）。hx 用 autoinfo 卡把这些键列出来，这里用提示行显示 `m` / `ms` / `md` / `mr`。
+- `mm` 只在光标正好压在括号上时才动，这一点是照抄 hx 的 `find_matching_bracket_plaintext`（只看光标下
+  的那个字符，不找"包住光标的括号"）。`md` / `mr` 才用 `find_nth_closest_pairs_plain` 找包住选区的
+  那一对，而且要求整段选区都被包住。
+- 括号表用 hx 的 `match_brackets::BRACKETS`（含 `‘’`、`“”`、`«»`、`「」`、`（）`），引号/反引号这类
+  "两边同字"的配对只在 `md` / `mr` 里能找，`mm` 找不到——这也是 hx 的行为。
 - 这种编辑器里的光标可能还是空区间（还没移动过），此时 `ms` 包围光标下的那个字符——hx 的普通模式选区
   本来就至少一个字符宽。
 - hx 会弹一个 autoinfo 小卡说明可用的键；这里沿用状态栏下那一行，显示 `m` / `ms`。
 
-实现在 `src/app/helix_surround.rs`（`pair` / `add`），等待按键的阶段在 `src/app/helix_match.rs`；纯函数
-用例在 `src/app/helix_surround_tests.rs` 和 `src/app/helix_match_tests.rs`，整帧用例在
-`src/gui_status_tests.rs`。
+实现在 `src/app/helix_surround.rs`（`pair` / `add` / `delete` / `swap`）、`src/app/helix_pairs.rs`
+（`matching` / `closest` / `named` / `open_pair` / `close_pair`），等待按键的阶段在
+`src/app/helix_match.rs`；纯函数用例在 `src/app/helix_surround_tests.rs`、`src/app/helix_pairs_tests.rs`
+和 `src/app/helix_match_tests.rs`，整帧用例在 `src/gui_status_tests.rs`。
 
 ## 寄存器：`"`
 

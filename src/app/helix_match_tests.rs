@@ -30,8 +30,63 @@ fn a_key_that_is_not_a_verb_closes_the_prefix() {
     let mut doc = Doc::new("abc\n".to_owned());
     let mut state = Helix::default();
     press(&ctx, &mut doc, &mut state, "m");
-    assert_eq!(press(&ctx, &mut doc, &mut state, "d"), Some(false));
+    assert_eq!(press(&ctx, &mut doc, &mut state, "x"), Some(false));
     assert_eq!(doc.slice(0, doc.len()), "abc\n");
+    assert_eq!(pending(&ctx), None);
+}
+
+/// `mm` puts the cursor on the bracket that closes the one under it.
+#[test]
+fn match_moves_to_the_partner_bracket() {
+    let ctx = egui::Context::default();
+    let mut doc = Doc::new("(abc) def\n".to_owned());
+    let mut state = Helix::default();
+    press(&ctx, &mut doc, &mut state, "m");
+    assert_eq!(press(&ctx, &mut doc, &mut state, "m"), Some(true));
+    assert_eq!(state.range.cursor(&doc), 4);
+    assert_eq!(pending(&ctx), None);
+}
+
+/// `md m` deletes the closest pair around the cursor; hx leaves the cursor where `(` was.
+#[test]
+fn surround_delete_takes_the_closest_pair() {
+    let ctx = egui::Context::default();
+    let mut doc = Doc::new("(abc) def\n".to_owned());
+    let mut state = Helix::default();
+    state.range = crate::app::helix::Range::point(2);
+    press(&ctx, &mut doc, &mut state, "m");
+    assert_eq!(press(&ctx, &mut doc, &mut state, "d"), Some(false));
+    assert_eq!(pending(&ctx), Some("md"));
+    assert_eq!(press(&ctx, &mut doc, &mut state, "m"), Some(true));
+    assert_eq!(doc.slice(0, doc.len()), "abc def\n");
+    assert_eq!(state.range.cursor(&doc), 0);
+}
+
+/// `mr` asks for the pair and then for its replacement.
+#[test]
+fn surround_replace_swaps_the_pair() {
+    let ctx = egui::Context::default();
+    let mut doc = Doc::new("(abc) def\n".to_owned());
+    let mut state = Helix::default();
+    state.range = crate::app::helix::Range::point(2);
+    press(&ctx, &mut doc, &mut state, "m");
+    assert_eq!(press(&ctx, &mut doc, &mut state, "r"), Some(false));
+    assert_eq!(press(&ctx, &mut doc, &mut state, "m"), Some(false));
+    assert_eq!(pending(&ctx), Some("mr"));
+    assert_eq!(press(&ctx, &mut doc, &mut state, "["), Some(true));
+    assert_eq!(doc.slice(0, doc.len()), "[abc] def\n");
+}
+
+/// A pair that is not there leaves the text alone and closes the wait.
+#[test]
+fn surround_delete_without_a_pair_does_nothing() {
+    let ctx = egui::Context::default();
+    let mut doc = Doc::new("abc def\n".to_owned());
+    let mut state = Helix::default();
+    press(&ctx, &mut doc, &mut state, "m");
+    press(&ctx, &mut doc, &mut state, "d");
+    assert_eq!(press(&ctx, &mut doc, &mut state, "m"), Some(false));
+    assert_eq!(doc.slice(0, doc.len()), "abc def\n");
     assert_eq!(pending(&ctx), None);
 }
 

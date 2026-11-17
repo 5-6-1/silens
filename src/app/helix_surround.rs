@@ -9,14 +9,55 @@ use super::doc::Doc;
 use super::helix::Range;
 
 /// The two characters `ch` surrounds with: a bracket pairs with its partner, everything else
-/// surrounds with itself (`ms"` gives `"a"`), which is hx's `match_brackets::get_pair`.
+/// surrounds with itself (`ms"` gives `"a"`). This is hx's `match_brackets::PAIRS`, which is
+/// `BRACKETS` plus the three quote pairs.
 pub(crate) fn pair(ch: char) -> (char, char) {
     match ch {
         '(' | ')' => ('(', ')'),
-        '[' | ']' => ('[', ']'),
         '{' | '}' => ('{', '}'),
+        '[' | ']' => ('[', ']'),
         '<' | '>' => ('<', '>'),
+        '‘' | '’' => ('‘', '’'),
+        '“' | '”' => ('“', '”'),
+        '«' | '»' => ('«', '»'),
+        '「' | '」' => ('「', '」'),
+        '（' | '）' => ('（', '）'),
         other => (other, other),
+    }
+}
+
+/// Delete the pair around the range and leave the cursor where its opening character was: hx's
+/// `md`. `ch` names the pair to look for, `None` takes the closest one (`md m`).
+pub(crate) fn delete(doc: &mut Doc, range: Range, ch: Option<char>) -> Option<Range> {
+    let (open, close) = find(doc, range, ch)?;
+    // The closing character goes first: writing after the opening one cannot move it.
+    let close_end = doc.next_char(close);
+    doc.replace_range(close, close_end, "");
+    let open_end = doc.next_char(open);
+    doc.replace_range(open, open_end, "");
+    Some(Range::point(open))
+}
+
+/// The positions of the pair named by `ch` (`None` for the closest one) around the range.
+pub(crate) fn found(doc: &Doc, range: Range, ch: Option<char>) -> Option<(usize, usize)> {
+    find(doc, range, ch)
+}
+
+/// Swap a known pair for a pair of `to`: the second half of hx's `mr`, which asks for the pair first
+/// and the replacement second.
+pub(crate) fn swap(doc: &mut Doc, open: usize, close: usize, to: char) -> Range {
+    let (new_open, new_close) = pair(to);
+    let close_end = doc.next_char(close);
+    doc.replace_range(close, close_end, &new_close.to_string());
+    let open_end = doc.next_char(open);
+    doc.replace_range(open, open_end, &new_open.to_string());
+    Range::point(open)
+}
+
+fn find(doc: &Doc, range: Range, ch: Option<char>) -> Option<(usize, usize)> {
+    match ch {
+        None => super::helix_pairs::closest(doc, range),
+        Some(ch) => super::helix_pairs::named(doc, range, ch),
     }
 }
 
