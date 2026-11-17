@@ -20,6 +20,8 @@ pub(crate) struct Chords {
     pub(crate) step: Option<Step>,
     /// `Ctrl-o` / `Ctrl-i`: walk the jumplist backward (`Some(false)`) or forward (`Some(true)`).
     pub(crate) jump: Option<bool>,
+    /// `Ctrl-c` / `Alt-c`: comment out the lines the selections cover, or take the comments back.
+    pub(crate) comment: bool,
 }
 
 impl Chords {
@@ -30,6 +32,7 @@ impl Chords {
             && !self.split_newline
             && self.step.is_none()
             && self.jump.is_none()
+            && !self.comment
     }
 }
 
@@ -50,6 +53,9 @@ pub(crate) fn read(ui: &egui::Ui, inserting: bool) -> Chords {
                 // hx's jumplist: `C-o` is `jump_backward`, `C-i` (and `tab`) `jump_forward`.
                 egui::Key::O if modifiers.ctrl => chords.jump = Some(false),
                 egui::Key::I if modifiers.ctrl => chords.jump = Some(true),
+                // hx's `C-c` is `toggle_comments`. (`A-c` is `change_selection_noyank` in normal
+                // mode; hx only spells `toggle_line_comments` on `A-c` inside select mode.)
+                egui::Key::C if modifiers.ctrl => chords.comment = true,
                 // `Alt-.` is hx's `repeat_last_motion`.
                 egui::Key::Period if modifiers.alt => chords.repeat = true,
                 // `Alt-K` is hx's `remove_selections`, the `K` prompt the other way.

@@ -10,6 +10,9 @@ impl crate::App {
     /// Draw the active tab through the unified viewer.
     pub(crate) fn viewer_body(&mut self, ui: &mut egui::Ui, editable: bool) {
         let index = self.active;
+        // `Ctrl-c` needs the file's comment token, and the keys run during this frame's apply,
+        // so publish it before the viewer takes the keys.
+        super::helix_comment::publish(ui.ctx(), self.active_path().as_deref());
         // A binary file under a text configuration has no text to draw: the notice takes the
         // place of the body. Checked before anything is measured, because there is nothing to
         // measure — and the image configuration (or any other renderer) never reaches here.

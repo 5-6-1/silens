@@ -34,6 +34,7 @@ wrong here even if it looks familiar from vim.
 | — | `Alt-x` `Alt-C` `Alt-J` `` Alt-` `` `Alt-d` `Alt-c` | shrink a selection to whole lines, copy it a line up, join the lines it covers with spaces, upper-case it, delete / change it without yanking |
 | — | `Alt-*` | puts the selection into the search register, escaped, and says so on the prompt row; `n` then finds the next one |
 | — | `Ctrl-o` `Ctrl-i` | walk the jumplist back to where the last jump started, and forward again |
+| — | `Ctrl-c` | comments out the lines the selections cover, or takes the comments back |
 | — | `ms` | surround the selection with a pair; the key after `ms` picks it (`(`, `[`, `"`, …) |
 | — | `C` `,` | `C` copies the selection onto the next line and keeps both; `,` drops every selection but the primary |
 | — | `s` | selects every match of the pattern — hx's regex, compiled the way hx compiles it — inside the selection; the prompt row says `select:` |
@@ -192,6 +193,33 @@ hx 的列表在 `helix-view/src/view.rs:30`（`JumpList { jumps: VecDeque<Jump>,
 整帧用例在 `src/gui_chord_tests.rs::control_o_goes_back_to_where_a_jump_started_and_control_i_forward_again`
 （`2G` 跳到第 2 行，`Ctrl-o` 回到第 1 行，`Ctrl-i` 再过去），列表本身的行为在
 `src/app/helix_jump_tests.rs`。
+
+## 注释：`Ctrl-c`
+
+hx 的 `toggle_comments` 在 `helix-term/src/commands.rs:5169`（`toggle_comments_impl`）：行注释符取自
+语言配置 `comment_tokens` 的第一项，块注释符取自 `block_comment_tokens`；只有行注释符的语言直接走
+`comment::toggle_line_comments`（`helix-core/src/comment.rs:82`），否则先按行拆开、再按
+`find_block_comments` 判断是块注释还是行注释。`find_line_comment`（`comment.rs:40`）的规矩：
+
+- 行选中范围是每个选区 `line_range` 覆盖的行，并用 `min_next_line` 夹住重叠的选区；
+- 整行只有空白的不参与（`first_non_whitespace_char` 把 `\n` 当空白，所以空行没有字符）；
+- 只要有**一行**的非空白字节不是注释符，整块就按"未注释"处理——半注释的块会被再注释一遍；
+- 注释符插在每行第一个非空白字符前；取消注释时，若每一行的注释符后面都跟了空格，就连那个空格一起删
+  （`margin = 1`），否则只删注释符；
+- 未知扩展名回落到 `DEFAULT_COMMENT_TOKEN = "#"`。
+
+这版不知道语言配置，所以 `src/app/helix_comment.rs` 用一张按扩展名的小表给出行注释符
+（`rs`/`c`/`js`/`ts`/`go`/`css`/… → `//`，`toml`/`sh`/`py`/`yaml`/… → `#`，`lua`/`sql` → `--`，
+其余回落 `#`），`toggle_line` 逐条照抄上面五条。两处差异都写在文件头：表里只有行注释符，所以
+`Ctrl-c`（Toggle）与 `Alt-c`（Line）在这里同路——hx 的 `toggle_comments` 在 `block_tokens` 为 `None`
+时也走同一分支；另外 hx 在 select 模式下把 `c` / `Alt-c` 也绑成注释，这版的 `c` 仍是 change。
+
+窗口每帧在 `viewer_body` 一开头把活动标签页的路径换成注释符交给 `helix_comment::publish`，因为
+`helix_run::keys` 只看得到文档、看不到文件名；没有路径（未命名的标签页）时什么也不写，只在提示行留一句
+`no comment token for this file`。
+
+用例：`src/app/helix_comment_tests.rs`（七条行规则加两条 `keys` 路径）、
+`src/gui_chord_tests.rs::control_c_comments_the_line_the_selection_covers`。
 
 ## 缩进：`>` `<`
 
@@ -514,7 +542,7 @@ hx 的前缀键会弹一张 bordered 卡片，列出"还能按哪些键"，每�
 - `gn`/`gp` 是 hx 的 `goto_next_buffer`/`goto_previous_buffer`，和 `:buffer-next`/`:buffer-previous`
   走同一条环（`src/app/tab_ring.rs`）。翻译器只拿得到文档，所以键先把它停在一个请求里，
   由拥有窗口的那一帧取走（`src/app/helix_tabs.rs`）。
-- 没做的行：`j` `s` `S` `d` `D` `g` `a` `'` `G` 需要语言服务器或跳转列表索引；`w` 窗口卡需要分屏，这版没有
+- 没做的行：`j` `s` `S` `d` `D` `g` `a` `'` `G` 需要语言服务器（跳转列表本身已有 `Ctrl-o`/`Ctrl-i`，但没有把它画成卡片）；`w` 窗口卡需要分屏，这版没有
   分屏，所以整张窗口卡都不出现；`y`/`Y`/`p` 需要真剪贴板，留给后面。
 
 实现在 `src/app/helix_menu.rs`（卡片的行、`Space b` 的标签卡、按行键选择）与 `src/app/viewer_body.rs`

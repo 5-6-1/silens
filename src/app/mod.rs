@@ -51,6 +51,7 @@ pub(crate) mod helix_apply;
 pub(crate) mod helix_chords;
 pub(crate) mod helix_command;
 pub(crate) mod helix_command_run;
+pub(crate) mod helix_comment;
 pub(crate) mod helix_gate;
 pub(crate) mod helix_indent;
 pub(crate) mod helix_jump;

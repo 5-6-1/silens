@@ -260,13 +260,13 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
     if let Some(delta) = chords.bump {
         changed |= super::helix_number::keys(doc, &mut state, delta);
     }
-
     if let Some(forward) = chords.jump {
         changed |= super::helix_jump::keys(ctx, doc, &mut state, forward);
     }
-
-    // The Alt- verbs: shape ones reshape the selection, `Alt-d`/`Alt-c`/`Alt-J`/`` Alt-` ``
-    // touch text, `Alt-C` adds a copy above, `Alt-*` fills the search register.
+    if chords.comment {
+        changed |= super::helix_comment::keys(ctx, doc, &mut state);
+    }
+    // The Alt- verbs: some reshape the selection, some touch text, `Alt-*` fills the search register.
     if let Some(step) = chords.step
         && !super::helix_search::chord(ctx, doc, &state, step)
     {

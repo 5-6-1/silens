@@ -224,3 +224,29 @@ fn control_o_goes_back_to_where_a_jump_started_and_control_i_forward_again() {
     frame(&ctx, &mut app, vec![ctrl(egui::Key::I)]);
     assert_eq!(caret(&app), 4, "`Ctrl-i` went forward again");
 }
+
+#[test]
+fn control_c_comments_the_line_the_selection_covers() {
+    let path = std::env::temp_dir().join("just-open-comment-chord.rs");
+    std::fs::write(&path, "one\ntwo\n").expect("a temp file");
+    let mut app = crate::App::new();
+    app.tabs.push(crate::Document::open(&path).expect("a document"));
+    app.state.push(crate::TabState {
+        edit: crate::TabEdit {
+            editor: Some(crate::app::doc::Doc::new("one\ntwo\n".to_owned())),
+            saved: crate::Snapshot::of("one\ntwo\n", false),
+            ..crate::TabEdit::default()
+        },
+        ..crate::TabState::default()
+    });
+    app.active = 0;
+    app.settings.key_mode = crate::settings::KeyMode::Helix;
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut app, Vec::new());
+    // `x` takes the whole first line, which is what `C-c` comments.
+    frame(&ctx, &mut app, vec![typed("x")]);
+    frame(&ctx, &mut app, vec![ctrl(egui::Key::C)]);
+    let doc = app.state[0].edit.editor.as_ref().expect("an editor");
+    assert_eq!(doc.bytes_in(0, doc.len()), "// one\ntwo\n", "the line is commented out");
+    let _ = std::fs::remove_file(&path);
+}

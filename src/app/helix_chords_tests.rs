@@ -32,6 +32,9 @@ fn the_number_and_motion_chords_are_read_off_the_key_events() {
     assert!(chords(vec![event(egui::Key::Period, egui::Modifiers::ALT)]).repeat);
     assert!(chords(vec![event(egui::Key::K, egui::Modifiers::ALT)]).drop_matching);
     assert!(chords(vec![event(egui::Key::S, egui::Modifiers::ALT)]).split_newline);
+    assert!(chords(vec![event(egui::Key::C, egui::Modifiers::CTRL)]).comment);
+    assert!(chords(vec![event(egui::Key::O, egui::Modifiers::CTRL)]).jump == Some(false));
+    assert!(chords(vec![event(egui::Key::I, egui::Modifiers::CTRL)]).jump == Some(true));
 }
 
 #[test]
