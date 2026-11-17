@@ -59,11 +59,11 @@ fn w_selects_the_word_and_semicolon_collapses() {
     frame(&ctx, &mut app, Vec::new());
     frame(&ctx, &mut app, vec![typed("w")]);
     let doc = app.state[0].edit.editor.as_ref().expect("an editor");
-    assert_eq!(doc.selection(), Some((0, 5)), "w selects the word itself");
+    assert_eq!(doc.selection(), Some((0, 6)), "w takes the word and the blank after it");
     frame(&ctx, &mut app, vec![typed(";")]);
     let doc = app.state[0].edit.editor.as_ref().expect("an editor");
     assert_eq!(doc.selection(), None, "; drops back to a cursor");
-    assert_eq!(doc.caret(), 5, "and it lands on the far end of the range");
+    assert_eq!(doc.caret(), 5, "and it lands on the cursor, which is the blank");
 }
 
 #[test]
@@ -73,7 +73,7 @@ fn d_after_w_deletes_the_word_but_not_the_space() {
     frame(&ctx, &mut app, Vec::new());
     frame(&ctx, &mut app, vec![typed("w"), typed("d")]);
     let doc = app.state[0].edit.editor.as_ref().expect("an editor");
-    assert_eq!(doc.text(), " beta\n", "hx keeps the space, so `w` did not take it");
+    assert_eq!(doc.text(), "beta\n", "the unit `w` takes is the word and the blank after it");
 }
 
 #[test]

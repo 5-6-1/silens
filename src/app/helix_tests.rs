@@ -1,7 +1,9 @@
 //! Expectations measured from the real thing: `hx 25.07.1` in tmux, `send-keys` for the keys,
 //! `capture-pane` for the buffer and the status line. The status column it prints is 1-based and
-//! is the far end of the range, so `w` on "one two three" reporting `1:4` means the range is
-//! `0..3` — which is also why `d` right after leaves " two three", not "two three".
+//! is the range's *cursor*, and the cursor of a forward range is the character before its head.
+//! So `w` on "one two three" reporting `1:4` means the cursor sits on the blank (index 3) while
+//! the range itself is `0..4` — which is why `d` right after deletes four bytes and leaves
+//! "two three". A word motion keeps a width; only the cursor lands on the word start.
 //!
 //! Cases are written as (text, keys, buffer after, caret byte offset). A caret is where the
 //! *next* movement starts, so it is `range.head` for a forward range and `range.anchor.min(head)`
@@ -51,15 +53,21 @@ fn a_short_line_does_not_lose_the_column() {
 #[test]
 fn words_select_the_word_itself() {
     let text = "one two three\nfour five\nsix\n";
-    // `w` reports 1:4 in hx: the range is the three characters of "one".
+    // `w` reports 1:4 in hx: the cursor is on the blank, the range is "one " (0..4), and `d`
+    // takes all four bytes.
     let (_, anchor, head, _) = run(text, "w");
-    assert_eq!((anchor, head), (0, 3));
-    // `ww`: 1:8, i.e. the range is "two" (4..7), not "two " and not "one two".
+    assert_eq!((anchor, head), (0, 4));
+    // `ww`: 1:8, i.e. the range is "two " (4..8), not "one two".
     let (_, anchor, head, _) = run(text, "ww");
-    assert_eq!((anchor, head), (4, 7), "each press selects the next word alone");
-    // `wwb`: 1:5 — back to the start of the previous word.
+    assert_eq!((anchor, head), (4, 8), "each press takes the next word and the blank with it");
+    // `wwb`: 1:5 — hx keeps the width and only moves the head, so the range runs backwards and
+    // `d` after it still deletes "two ".
     let (_, anchor, head, _) = run(text, "wwb");
-    assert_eq!((anchor, head), (0, 3));
+    assert_eq!(
+        (anchor, head),
+        (8, 4),
+        "b lands on the previous word start with the anchor left behind"
+    );
 }
 
 #[test]
@@ -74,7 +82,7 @@ fn d_on_a_bare_cursor_deletes_the_character_under_it() {
 fn d_after_w_deletes_exactly_the_word() {
     let text = "one two three\n";
     let (body, _, _, _) = run(text, "wd");
-    assert_eq!(body, " two three\n", "hx keeps the space, so `w` did not take it");
+    assert_eq!(body, "two three\n", "`w` took the word and the blank after it");
 }
 
 #[test]
@@ -92,7 +100,7 @@ fn x_selects_the_whole_line_and_again_grows_it() {
 fn semicolon_keeps_the_head() {
     let text = "one two three\n";
     let (_, anchor, head, _) = run(text, "w;");
-    assert_eq!((anchor, head), (3, 3), "the range collapses to where it stopped");
+    assert_eq!((anchor, head), (3, 3), "`;` collapses onto the cursor, which is the blank");
 }
 
 #[test]
@@ -126,19 +134,17 @@ fn insert_kinds_land_where_hx_puts_them() {
 
 #[test]
 fn w_takes_the_word_itself() {
-    // hx: `wd` on "one two three" leaves " two three" — three bytes gone, the blank survives.
+    // hx: `wd` on "one two three" leaves "two three" — the unit is the word plus its trailing
+    // blank, so four bytes go.
     let (_, anchor, head, _) = run("one two three\n", "w");
-    assert_eq!((anchor, head), (0, 3), "just the word, without the blank");
+    assert_eq!((anchor, head), (0, 4), "the word and the blank after it");
     let (body, _, _, _) = run("one two three\n", "wd");
-    assert_eq!(body, " two three\n");
+    assert_eq!(body, "two three\n");
 }
 
-/// Open: hx reports `w` on "a, b" as selecting `", "` (its `d` leaves `ab`), while the
-/// transliteration of `range_to_target` we have stops after the comma. One of the two readings of
-/// the loop is still wrong; keep the hx expectation here so the gap is visible, and do not close
-/// it by editing the number.
+/// hx's `w` from the comma selects `", "` and its `d` leaves "ab"; `range_to_target` produces
+/// exactly that, punctuation and the blank behind it being one unit.
 #[test]
-
 fn w_carries_the_blank_after_punctuation() {
     let (_, anchor, head, _) = run("a, b\n", "w");
     assert_eq!((anchor, head), (1, 3), "the unit is `, `");

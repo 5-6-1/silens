@@ -27,7 +27,9 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
             sync(doc, helix.range);
         }
         Step::Collapse => {
-            let at = helix.range.head;
+            // hx's `collapse_selection` keeps the cursor, and the cursor of a forward range is the
+            // character before its head — `w;` on "one two three" lands on the blank, not on `t`.
+            let at = helix.range.cursor(doc);
             helix.range = Range::point(at);
             sync(doc, helix.range);
         }
