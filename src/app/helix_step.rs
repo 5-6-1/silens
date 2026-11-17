@@ -43,5 +43,15 @@ pub(crate) enum Step {
     CopyOnNextLine,
     /// `,`: drop every selection but the primary one.
     KeepPrimary,
+    /// `Alt-;`: flip every selection, so a backwards one becomes a forwards one.
+    FlipSelections,
+    /// `Alt-:`: leave every selection pointing forward.
+    ForwardSelections,
+    /// `Alt-,`: drop the primary selection, which hx refuses when it is the only one.
+    RemovePrimary,
+    /// `Alt--`: merge every selection into the one range that spans them all.
+    MergeSelections,
+    /// `Alt-_`: merge the selections that touch each other.
+    MergeConsecutive,
     Leave,
 }

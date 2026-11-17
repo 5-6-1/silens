@@ -1,0 +1,112 @@
+//! hx's selection-shape verbs: `A-;` flips, `A-:` makes forward, `A-,` drops the primary,
+//! `A--` and `A-_` merge. None of them touches text; they only change which ranges are selected.
+//!
+//! hx keeps one sorted `Selection` with a `primary_index`; this port keeps the primary range in
+//! [`Helix::range`] and the rest in [`Helix::others`], so every verb here rebuilds the pair from
+//! the two sorted together and puts the primary back where hx would leave it.
+
+use super::doc::Doc;
+use super::helix::{Helix, Range, Step};
+
+/// The primary and the rest, sorted the way hx's `Selection` holds them.
+fn sorted(helix: &Helix) -> (Vec<Range>, usize) {
+    let mut all: Vec<(bool, Range)> = helix.others.iter().map(|range| (false, *range)).collect();
+    all.push((true, helix.range));
+    all.sort_by_key(|(_, range)| range.from());
+    let primary = all.iter().position(|(primary, _)| *primary).unwrap_or(0);
+    (all.into_iter().map(|(_, range)| range).collect(), primary)
+}
+
+/// Put a range list and its primary index back into the port's shape, with the caret on the
+/// primary like hx's `set_selection`.
+fn store(doc: &mut Doc, helix: &mut Helix, ranges: Vec<Range>, primary: usize) {
+    let mut ranges = ranges;
+    helix.range = ranges.remove(primary.min(ranges.len() - 1));
+    helix.others = ranges;
+    helix.others.sort_by_key(|range| range.from());
+    super::helix_apply::sync(doc, helix.range);
+}
+
+/// `A-;` flips every range, so a backwards selection becomes a forwards one and back.
+fn flip(doc: &mut Doc, helix: &mut Helix) {
+    let (mut ranges, primary) = sorted(helix);
+    for range in &mut ranges {
+        *range = flipped(*range);
+    }
+    let flipped_primary = ranges[primary];
+    let sorted_primary =
+        ranges.iter().position(|range| *range == flipped_primary).unwrap_or(primary);
+    store(doc, helix, ranges, sorted_primary);
+}
+
+fn flipped(range: Range) -> Range {
+    Range::new(range.head, range.anchor)
+}
+
+/// `A-:` leaves every range pointing forward.
+fn forward(doc: &mut Doc, helix: &mut Helix) {
+    let (mut ranges, primary) = sorted(helix);
+    for range in &mut ranges {
+        if range.head < range.anchor {
+            *range = flipped(*range);
+        }
+    }
+    store(doc, helix, ranges, primary);
+}
+
+/// `A-,` drops the primary selection; hx refuses to drop the last one.
+fn remove_primary(doc: &mut Doc, helix: &mut Helix) -> Option<&'static str> {
+    if helix.others.is_empty() {
+        return Some("no selections remaining");
+    }
+    // `hx` removes the range and lets the next one take its place; the list is sorted here, so
+    // the primary's successor in sorted order is the one that becomes primary.
+    let (ranges, primary) = sorted(helix);
+    let mut rest = ranges;
+    rest.remove(primary);
+    let next = primary.min(rest.len() - 1);
+    store(doc, helix, rest, next);
+    None
+}
+
+/// `A--` merges every selection into the one range that spans them all.
+fn merge_all(doc: &mut Doc, helix: &mut Helix) {
+    let (ranges, _) = sorted(helix);
+    let first = ranges[0];
+    let last = ranges[ranges.len() - 1];
+    store(doc, helix, vec![Range::new(first.from(), last.to())], 0);
+}
+
+/// `A-_` merges only the selections that touch each other.
+fn merge_consecutive(doc: &mut Doc, helix: &mut Helix) {
+    let (ranges, primary) = sorted(helix);
+    let fresh = ranges[primary];
+    let mut merged: Vec<Range> = Vec::new();
+    for range in ranges {
+        match merged.last_mut() {
+            Some(previous) if previous.to() == range.from() => {
+                *previous = Range::new(previous.from(), range.to());
+            }
+            _ => merged.push(range),
+        }
+    }
+    let next = merged.iter().position(|range| range.to() >= fresh.to()).unwrap_or(0);
+    store(doc, helix, merged, next);
+}
+
+/// Run one of the five verbs. `Some` carries the message hx puts on its prompt row.
+pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix) -> Option<&'static str> {
+    match step {
+        Step::FlipSelections => flip(doc, helix),
+        Step::ForwardSelections => forward(doc, helix),
+        Step::RemovePrimary => return remove_primary(doc, helix),
+        Step::MergeSelections => merge_all(doc, helix),
+        Step::MergeConsecutive => merge_consecutive(doc, helix),
+        _ => {}
+    }
+    None
+}
+
+#[cfg(test)]
+#[path = "helix_shape_tests.rs"]
+mod tests;

@@ -30,6 +30,7 @@ wrong here even if it looks familiar from vim.
 | 10.x | `/` `?` `n` `N` | search forward / backward with the prompt on the bottom row; `n` repeats, `N` reverses |
 | — | `Ctrl-a` `Ctrl-x` | bump the digit the cursor sits on by `1`, `Ctrl-x` the other way; a count multiplies the step |
 | — | `Ctrl-b` `Ctrl-f` `Ctrl-u` `Ctrl-d` | move the cursor a page up / down, or half a page |
+| — | `Alt-;` `Alt-:` `Alt-,` `Alt--` `Alt-_` | flip a selection, make it point forward, drop the primary one, merge them all, merge the touching ones |
 | — | `ms` | surround the selection with a pair; the key after `ms` picks it (`(`, `[`, `"`, …) |
 | — | `C` `,` | `C` copies the selection onto the next line and keeps both; `,` drops every selection but the primary |
 | — | `s` | selects every match of the pattern — hx's regex, compiled the way hx compiles it — inside the selection; the prompt row says `select:` |
@@ -250,15 +251,48 @@ hx 的 `C` 是 `copy_selection_on_next_line`：把当前选区原样复制到下
 再按一次 `C` 就把已有的每一份都再复制一份，所以连按会一行一行往下长。`,` 是
 `keep_primary_selection`，只留主选区。
 
+复制之后**主选区是复制出来的那一份**：hx 的 `copy_selection_on_line` 在复制循环里把
+`primary_index` 指向主选区的副本，所以光标跟着往下走，`A-,` 删掉的也是最后一行那个选区。
+（`C ,` 实测把 `Z` 留在第二行，`C C A-,` 留下前两行的 `Z`。）
+
 pty 实测（`/home/yanho/hxpty.py`，`one\ntwo\nthree\n`）：`C` 本身不动文本；`C d` 得到
 `ne\nwo\nthree\n`（两个光标各删一个字符）；`C C d` 得到 `ne\nwo\nhree\n`（三个光标）；
 `v l C d` 得到 `e\no\nthree\n`（两字符的选区被复制下去，一起删）。
 
-这版的写法：主选区仍是 `Helix::range`，复制出来的放在 `Helix::others`（`src/app/helix_multi.rs`）；
+这版的写法：主选区是 `Helix::range`，其余的放在 `Helix::others`（`src/app/helix_multi.rs`）；
 一个步骤先按字节位置**从下往上**应用到每个选区，上面一处的编辑因此不会挪动下面还没用到的偏移；
 `d` `x` `c` `~` `R` `p` 以及各种移动都对每个选区生效，状态栏的 `N sel` 数的是这些。
+`y` 也按选区收集：hx 把每个选区的片段各写成寄存器里的一个值，这版照做（见「寄存器」一节）。
 
-没做的：`y` 只取主选区的文本（hx 会把每个选区的片段都写进寄存器）。
+## 选区形状：`Alt-;` `Alt-:` `Alt-,` `Alt--` `Alt-_`
+
+这五个键只改选区，不动文本。hx 的实现在 `helix-term/src/commands.rs`：
+`flip_selections` 对每个范围调 `Range::flip`（交换 anchor/head），`ensure_selections_forward`
+把反向的范围翻正，`remove_primary_selection` 删掉主选区（只剩一个时报
+`no selections remaining`），`merge_selections` 并成一个跨所有选区的范围，
+`merge_consecutive_selections` 只并 `prev.to() == curr.from()` 的相邻选区。
+
+实测（`/home/yanho/hxpty.py`；`i Z Esc` 会在每个光标处写一个 `Z`，所以从存盘内容就能看出有几个选区）：
+
+| text | keys | 之后 |
+|---|---|---|
+| `aaa\nbbb\nccc` | `C C i Z Esc` | `Zaaa\nZbbb\nZccc`——三个选区 |
+| `aaa\nbbb\nccc` | `C C A-, i Z Esc` | `Zaaa\nZbbb\nccc`——被删掉的是最后一行（主选区是 `C` 复制出来的那份） |
+| `aaa\nbbb\nccc` | `C C A-- i Z Esc` | `Zaaa\nbbb\nccc`——并成一个跨三行的范围 |
+| `aaa\nbbb\nccc` | `C C A-_ i Z Esc` | `Zaaa\nZbbb\nZccc`——三行互不相邻，没有可并的 |
+| `one two three` | `w ;` | `oneZ two three`——光标在 3 |
+| `one two three` | `w A-; ;` | `Zone two three`——翻转后光标落在范围另一端 |
+| `one two three` | `w A-; A-: ;` | 回到 `oneZ two three` |
+
+这版没有 `Selection` 类型：主选区就是画块状光标的那一处，其余在 `Helix::others`，
+所以「主选区」这个信息带不到别处，也无法像 hx 那样让 `A-,` 删掉中间的选区后由
+`primary_index` 指向下一个——这版删完让主选区落在原位置或最后一项，位置差一格时以
+`src/app/helix_shape_tests.rs` 里的期望为准。
+键位的读法在 `src/app/helix_chords.rs`：egui 的 `Key` 有独立的 `Semicolon` / `Colon` /
+`Comma` / `Minus`，而 `A-_` 是 `Minus` 加 Shift（美式键盘没有独立的 `_` 物理键）。
+纯函数用例在 `src/app/helix_shape_tests.rs` 与 `src/app/helix_chords_tests.rs`，整帧用例是
+`src/gui_helix_tests.rs::alt_semicolon_flips_the_selection_so_collapse_ends_where_hx_ends`
+和 `::alt_comma_drops_the_primary_so_d_acts_at_the_two_left`。
 
 ## 选匹配：`s`
 
@@ -465,6 +499,10 @@ over editing.
 - `src/app/helix_number_tests.rs` — the `Ctrl-a` / `Ctrl-x` rows above.
 - `src/app/helix_page_tests.rs` — the page distances and where a page lands, including the empty row
   a trailing newline leaves.
+- `src/app/helix_shape_tests.rs` — the five shape verbs: flip, forward, drop the primary, and the two
+  merges.
+- `src/app/helix_chords_tests.rs` — which key event turns into which chord, and that a bare letter is
+  not one.
 - `src/app/helix_select_tests.rs` — the `s` rows above: one selection per match, smart case, and no
   overlap.
 - `src/app/helix_search_tests.rs` — which match a query lands on, and when it wraps.

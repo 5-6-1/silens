@@ -1,0 +1,70 @@
+//! The keys that carry no text: hx's Ctrl- chords and Alt- verbs.
+//!
+//! `Event::Text` never describes them, so the translator's character table cannot see them; they
+//! are read straight off the key events and handed to the piece that acts on them.
+
+use super::helix::Step;
+
+/// What this frame's key events asked for.
+#[derive(Default)]
+pub(crate) struct Chords {
+    /// `Ctrl-a` / `Ctrl-x`: what to add to the digit under the cursor.
+    pub(crate) bump: Option<i64>,
+    /// `Alt-.`: run the last motion again.
+    pub(crate) repeat: bool,
+    /// `Alt-K`: the `K` prompt the other way, dropping the selections that match.
+    pub(crate) drop_matching: bool,
+    /// `Alt-s`: split every selection on the line endings, with no prompt.
+    pub(crate) split_newline: bool,
+    /// The verbs that change which ranges are selected and touch no text.
+    pub(crate) shape: Option<Step>,
+}
+
+impl Chords {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.bump.is_none()
+            && !self.repeat
+            && !self.drop_matching
+            && !self.split_newline
+            && self.shape.is_none()
+    }
+}
+
+/// Read this frame's chords. While inserting, the editor owns the keys and none of these run.
+pub(crate) fn read(ui: &egui::Ui, inserting: bool) -> Chords {
+    let mut chords = Chords::default();
+    if inserting {
+        return chords;
+    }
+    ui.input(|input| {
+        for event in &input.events {
+            let egui::Event::Key { key, pressed: true, modifiers, .. } = event else {
+                continue;
+            };
+            match key {
+                egui::Key::A if modifiers.ctrl => chords.bump = Some(1),
+                egui::Key::X if modifiers.ctrl => chords.bump = Some(-1),
+                // `Alt-.` is hx's `repeat_last_motion`.
+                egui::Key::Period if modifiers.alt => chords.repeat = true,
+                // `Alt-K` is hx's `remove_selections`, the `K` prompt the other way.
+                egui::Key::K if modifiers.alt => chords.drop_matching = true,
+                // `Alt-s` is hx's `split_selection_on_newline`: one selection per line.
+                egui::Key::S if modifiers.alt => chords.split_newline = true,
+                egui::Key::Semicolon if modifiers.alt => chords.shape = Some(Step::FlipSelections),
+                egui::Key::Colon if modifiers.alt => chords.shape = Some(Step::ForwardSelections),
+                egui::Key::Comma if modifiers.alt => chords.shape = Some(Step::RemovePrimary),
+                // `Alt-_` is `Alt-Shift-Minus` on a US layout, and egui keeps the shift apart.
+                egui::Key::Minus if modifiers.alt && modifiers.shift => {
+                    chords.shape = Some(Step::MergeConsecutive);
+                }
+                egui::Key::Minus if modifiers.alt => chords.shape = Some(Step::MergeSelections),
+                _ => {}
+            }
+        }
+    });
+    chords
+}
+
+#[cfg(test)]
+#[path = "helix_chords_tests.rs"]
+mod tests;

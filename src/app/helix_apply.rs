@@ -16,6 +16,8 @@ pub(crate) struct Done {
     pub(crate) insert: bool,
     /// `Some(forward)` when the step asks the window to switch buffers instead of the document.
     pub(crate) tab: Option<bool>,
+    /// A sentence for the prompt row, when the step has nothing to do but say why.
+    pub(crate) note: Option<&'static str>,
 }
 
 pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Option<&str>) -> Done {
@@ -167,7 +169,13 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
         }
         Step::SwitchTab { forward } => done.tab = Some(forward),
         // The selection set itself changes, which the document knows nothing about.
-        Step::CopyOnNextLine | Step::KeepPrimary => {}
+        Step::CopyOnNextLine
+        | Step::KeepPrimary
+        | Step::FlipSelections
+        | Step::ForwardSelections
+        | Step::RemovePrimary
+        | Step::MergeSelections
+        | Step::MergeConsecutive => {}
         Step::Leave => {}
     }
     done

@@ -17,16 +17,19 @@ fn ready(text: &str, at: usize) -> (Doc, Helix) {
 fn c_copies_the_selection_onto_the_next_line() {
     let (mut doc, mut helix) = ready("one\ntwo\nthree\n", 0);
     helix_multi::apply(&mut doc, Step::CopyOnNextLine, &mut helix, &[]);
-    assert_eq!(helix.others.len(), 1, "one copy joined the primary");
-    assert_eq!(helix.others[0].from(), 4, "the copy sits at the start of `two`");
+    assert_eq!(helix.range.from(), 4, "the cursor stepped down onto the copy, as hx does");
+    assert_eq!(helix.others.len(), 1, "and the old cursor is still there");
+    assert_eq!(helix.others[0].from(), 0, "still at the start of `one`");
 
     helix_multi::apply(&mut doc, Step::CopyOnNextLine, &mut helix, &[]);
+    assert_eq!(helix.range.from(), 8, "the copy on `three` is the primary now");
     assert_eq!(
         helix.others.len(),
         2,
         "the copy `two` already had is not added twice, so three lines hold three cursors"
     );
-    assert_eq!(helix.others[1].from(), 8, "the new copy is on `three`");
+    assert_eq!(helix.others[0].from(), 0, "`one` keeps its selection");
+    assert_eq!(helix.others[1].from(), 4, "`two` keeps the copy it already had");
 }
 
 #[test]
@@ -42,7 +45,7 @@ fn d_deletes_at_every_selection() {
     helix_multi::apply(&mut doc, Step::CopyOnNextLine, &mut helix, &[]);
     helix_multi::apply(&mut doc, Step::Delete, &mut helix, &[]);
     assert_eq!(doc.text(), "ne\nwo\nthree\n", "the character under each cursor went");
-    assert_eq!(helix.range.from(), 0, "the primary keeps its place");
+    assert_eq!(helix.range.from(), 4, "the primary (the copy on `two`) keeps its place");
 }
 
 #[test]
@@ -51,9 +54,9 @@ fn a_step_moves_every_selection() {
     helix_multi::apply(&mut doc, Step::CopyOnNextLine, &mut helix, &[]);
     let step = Step::Move { motion: super::super::helix::Motion::WordNext, count: 1 };
     helix_multi::apply(&mut doc, step, &mut helix, &[]);
-    assert_eq!(helix.range.to(), 3, "the primary moved one word, stopping at the line end");
+    assert_eq!(helix.range.to(), 7, "the primary moved one word, stopping at the line end");
     let other = helix.others.first().expect("the copy is still there");
-    assert_eq!(other.to(), 7, "and so did the copy");
+    assert_eq!(other.to(), 3, "and so did the copy");
 }
 
 #[test]

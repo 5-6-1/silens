@@ -67,6 +67,22 @@ fn ctrl(key: egui::Key) -> Event {
     }
 }
 
+fn alt(key: egui::Key) -> Event {
+    Event::Key {
+        key,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::ALT,
+    }
+}
+
+/// The translator's live range, which is what the block caret is drawn from.
+fn helix_state(ctx: &egui::Context) -> crate::app::helix::Range {
+    let id = crate::app::helix_run::state_id();
+    ctx.data(|data| data.get_temp::<crate::app::helix::Helix>(id).unwrap_or_default()).range
+}
+
 #[test]
 fn h_and_l_move_the_cursor_one_character() {
     let ctx = egui::Context::default();
@@ -287,4 +303,46 @@ fn control_d_pages_the_cursor_down_and_control_u_brings_it_back() {
     frame(&ctx, &mut app, vec![ctrl(egui::Key::F)]);
     let doc = app.state[0].edit.editor.as_ref().expect("an editor");
     assert!(doc.line_col(doc.caret()).0 >= half, "`C-f` pages at least as far as `C-d`");
+}
+
+#[test]
+fn alt_semicolon_flips_the_selection_so_collapse_ends_where_hx_ends() {
+    let ctx = egui::Context::default();
+    let mut plain = app_with("one two three\n");
+    frame(&ctx, &mut plain, Vec::new());
+    frame(&ctx, &mut plain, vec![typed("w")]);
+    frame(&ctx, &mut plain, vec![typed(";")]);
+    let doc = plain.state[0].edit.editor.as_ref().expect("an editor");
+    assert_eq!(doc.caret(), 3, "hx's `w ;` collapses onto the blank of `one two`");
+
+    // hx measured `w A-; ;` at column 1: the flip swaps anchor and head, so `;` lands on the
+    // other end of the word the motion selected.
+    let mut flipped = app_with("one two three\n");
+    frame(&ctx, &mut flipped, Vec::new());
+    frame(&ctx, &mut flipped, vec![typed("w")]);
+    let after_w = helix_state(&ctx);
+    assert_eq!((after_w.anchor, after_w.head), (0, 4), "`w` selected the word");
+    frame(&ctx, &mut flipped, vec![alt(egui::Key::Semicolon)]);
+    let after_flip = helix_state(&ctx);
+    assert_eq!((after_flip.anchor, after_flip.head), (4, 0), "`A-;` swapped the ends");
+    frame(&ctx, &mut flipped, vec![typed(";")]);
+    let doc = flipped.state[0].edit.editor.as_ref().expect("an editor");
+    assert_eq!(doc.caret(), 0, "the flipped range collapses at its head");
+}
+
+#[test]
+fn alt_comma_drops_the_primary_so_d_acts_at_the_two_left() {
+    let ctx = egui::Context::default();
+    let mut app = app_with("one\ntwo\nthree\n");
+    frame(&ctx, &mut app, Vec::new());
+    frame(&ctx, &mut app, vec![typed("C")]);
+    frame(&ctx, &mut app, vec![typed("C")]);
+    assert_eq!(crate::app::helix_run::selection_count(&ctx), 3, "three cursors");
+
+    frame(&ctx, &mut app, vec![alt(egui::Key::Comma)]);
+    assert_eq!(crate::app::helix_run::selection_count(&ctx), 2, "`A-,` dropped the primary");
+    frame(&ctx, &mut app, vec![typed("d")]);
+    let doc = app.state[0].edit.editor.as_ref().expect("an editor");
+    // hx's `C C A-,` keeps the first two lines' cursors, so `d` takes one character from each.
+    assert_eq!(doc.text(), "ne\nwo\nthree\n");
 }

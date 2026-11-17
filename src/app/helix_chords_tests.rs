@@ -1,0 +1,67 @@
+//! The chord table is a pure read of this frame's key events, so it is driven through one frame
+//! of an otherwise empty ui — the same path `helix_run::keys` takes.
+
+use super::read;
+use crate::app::helix::Step;
+
+fn event(key: egui::Key, modifiers: egui::Modifiers) -> egui::Event {
+    egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers }
+}
+
+fn chords(events: Vec<egui::Event>) -> super::Chords {
+    let ctx = egui::Context::default();
+    let input = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(200.0, 100.0))),
+        events,
+        ..Default::default()
+    };
+    let mut read_out = super::Chords::default();
+    let mut seen = false;
+    let _ = crate::test_frame::run(&ctx, input, |ui| {
+        read_out = read(ui, false);
+        seen = true;
+    });
+    assert!(seen, "the frame ran");
+    read_out
+}
+
+#[test]
+fn the_number_and_motion_chords_are_read_off_the_key_events() {
+    assert_eq!(chords(vec![event(egui::Key::A, egui::Modifiers::CTRL)]).bump, Some(1));
+    assert_eq!(chords(vec![event(egui::Key::X, egui::Modifiers::CTRL)]).bump, Some(-1));
+    assert!(chords(vec![event(egui::Key::Period, egui::Modifiers::ALT)]).repeat);
+    assert!(chords(vec![event(egui::Key::K, egui::Modifiers::ALT)]).drop_matching);
+    assert!(chords(vec![event(egui::Key::S, egui::Modifiers::ALT)]).split_newline);
+}
+
+#[test]
+fn the_five_shape_verbs_have_their_own_keys() {
+    let same = |key: egui::Key, modifiers: egui::Modifiers| -> Option<Step> {
+        chords(vec![event(key, modifiers)]).shape
+    };
+    assert!(matches!(same(egui::Key::Semicolon, egui::Modifiers::ALT), Some(Step::FlipSelections)));
+    assert!(matches!(same(egui::Key::Colon, egui::Modifiers::ALT), Some(Step::ForwardSelections)));
+    assert!(matches!(same(egui::Key::Comma, egui::Modifiers::ALT), Some(Step::RemovePrimary)));
+    assert!(matches!(same(egui::Key::Minus, egui::Modifiers::ALT), Some(Step::MergeSelections)));
+    let shifted = egui::Modifiers::ALT.plus(egui::Modifiers::SHIFT);
+    assert!(matches!(same(egui::Key::Minus, shifted), Some(Step::MergeConsecutive)));
+}
+
+#[test]
+fn a_plain_key_is_not_a_chord() {
+    let plain = chords(vec![event(egui::Key::A, egui::Modifiers::NONE)]);
+    assert!(plain.is_empty(), "a bare letter belongs to the translator");
+}
+
+#[test]
+fn nothing_runs_while_the_editor_owns_the_keys() {
+    let ctx = egui::Context::default();
+    let input = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(200.0, 100.0))),
+        events: vec![event(egui::Key::A, egui::Modifiers::CTRL)],
+        ..Default::default()
+    };
+    let mut chords = super::Chords::default();
+    let _ = crate::test_frame::run(&ctx, input, |ui| chords = read(ui, true));
+    assert!(chords.is_empty(), "while inserting, the editor owns the keys");
+}

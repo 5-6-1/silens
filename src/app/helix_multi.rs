@@ -20,6 +20,15 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, paste: &[Strin
             helix.others.clear();
             Done::default()
         }
+        // The shape verbs change which ranges are selected, never the text.
+        Step::FlipSelections
+        | Step::ForwardSelections
+        | Step::RemovePrimary
+        | Step::MergeSelections
+        | Step::MergeConsecutive => {
+            let note = super::helix_shape::apply(doc, step, helix);
+            Done { note, ..Done::default() }
+        }
         _ if helix.others.is_empty() => {
             helix_apply::apply(doc, step, helix, paste.first().map(String::as_str))
         }
@@ -28,18 +37,34 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, paste: &[Strin
 }
 
 /// `C`: every selection gains a copy one line down, at the same columns.
-fn copy_onto_next_line(doc: &Doc, helix: &mut Helix) {
-    let mut all = vec![helix.range];
-    all.extend(helix.others.iter().copied());
-    for range in all {
-        if let Some(copy) = shift_down(doc, range) {
-            // A copy that lands where a selection already sits is dropped, which is what hx does:
-            // pressing `C` twice on three lines gives three cursors, not four.
-            if copy != helix.range && !helix.others.contains(&copy) {
-                helix.others.push(copy);
-            }
+///
+/// hx sets `primary_index` at the primary range's own copy (`copy_selection_on_line`), so the
+/// cursor steps down with the copy instead of staying where it was.
+fn copy_onto_next_line(doc: &mut Doc, helix: &mut Helix) {
+    let mut ranges = vec![helix.range];
+    ranges.extend(helix.others.iter().copied());
+    let mut added: Vec<Range> = Vec::new();
+    let mut primary_copy = None;
+    for range in ranges {
+        let Some(copy) = shift_down(doc, range) else {
+            continue;
+        };
+        // A copy that lands where a selection already sits is dropped, which is what hx's
+        // `normalize` leaves after `C` twice on three lines: three cursors, not four.
+        if copy == helix.range || helix.others.contains(&copy) || added.contains(&copy) {
+            continue;
         }
+        if range == helix.range {
+            primary_copy = Some(copy);
+        }
+        added.push(copy);
     }
+    if let Some(copy) = primary_copy {
+        helix.others.push(helix.range);
+        helix.range = copy;
+    }
+    helix.others.extend(added.into_iter().filter(|range| *range != helix.range));
+    super::helix_apply::sync(doc, helix.range);
 }
 
 /// The same range on the line below, clamped to the line's length.

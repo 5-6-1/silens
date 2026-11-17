@@ -121,64 +121,45 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
     }
     // While inserting, the editor owns the keys; only Escape comes through.
     let inserting = current_mode(ctx) == Mode::Insert;
-    let (chars, escape, enter, backspace, bump, repeat, drop_matching, split_newline) =
-        ui.input(|input| {
-            let mut chars = Vec::new();
-            let mut escape = false;
-            let mut enter = false;
-            let mut backspace = false;
-            let mut bump: Option<i64> = None;
-            let mut repeat = false;
-            let mut drop_matching = false;
-            let mut split_newline = false;
-            for event in &input.events {
-                match event {
-                    egui::Event::Text(text) if !inserting => chars.extend(text.chars()),
-                    egui::Event::Key { key, pressed: true, modifiers, .. } if !inserting => {
-                        match key {
-                            // `Ctrl-a` / `Ctrl-x` number the character under the cursor; they carry no
-                            // text, so the translator never sees them.
-                            egui::Key::A if modifiers.ctrl => bump = Some(1),
-                            egui::Key::X if modifiers.ctrl => bump = Some(-1),
-                            // `Alt-.` runs the last motion again — hx's `repeat_last_motion`.
-                            egui::Key::Period if modifiers.alt => repeat = true,
-                            // `Alt-K` is hx's `remove_selections`, the `K` prompt the other way.
-                            egui::Key::K if modifiers.alt => drop_matching = true,
-                            // `Alt-s` is hx's `split_selection_on_newline`: one selection per line.
-                            egui::Key::S if modifiers.alt => split_newline = true,
-                            egui::Key::Escape if !modifiers.command => escape = true,
-                            // The prompt takes these two; a command never starts with them, so
-                            // reading them here cannot steal a key from the translator.
-                            egui::Key::Enter => enter = true,
-                            egui::Key::Backspace => backspace = true,
-                            _ => {}
-                        }
+    let (chars, escape, enter, backspace) = ui.input(|input| {
+        let mut chars = Vec::new();
+        let mut escape = false;
+        let mut enter = false;
+        let mut backspace = false;
+        for event in &input.events {
+            match event {
+                egui::Event::Text(text) if !inserting => chars.extend(text.chars()),
+                egui::Event::Key { key, pressed: true, modifiers, .. } if !inserting => {
+                    match key {
+                        egui::Key::Escape if !modifiers.command => escape = true,
+                        // The prompt takes these two; a command never starts with them, so
+                        // reading them here cannot steal a key from the translator.
+                        egui::Key::Enter => enter = true,
+                        egui::Key::Backspace => backspace = true,
+                        _ => {}
                     }
-                    _ => {}
                 }
+                _ => {}
             }
-            (chars, escape, enter, backspace, bump, repeat, drop_matching, split_newline)
-        });
-    if chars.is_empty()
-        && !escape
-        && !enter
-        && !backspace
-        && bump.is_none()
-        && !repeat
-        && !drop_matching
-        && !split_newline
-    {
+        }
+        (chars, escape, enter, backspace)
+    });
+    // `Ctrl-` and `Alt-` chords carry no text, so the translator's table cannot reach them.
+    let chords = super::helix_chords::read(ui, inserting);
+    if chars.is_empty() && !escape && !enter && !backspace && chords.is_empty() {
         return false;
     }
 
     let mut changed = false;
     let mut state = ctx.data_mut(|data| data.get_temp::<Helix>(state_id()).unwrap_or_default());
     // A click moves the caret behind the translator's back; adopt it so the next key starts there.
+    // The document keeps only the sorted ends of a selection, so compare those: a range the
+    // translator flipped still matches, and its direction survives the next key.
     let doc_says = match doc.selection() {
         Some((from, to)) => (from, to),
         None => (doc.caret(), doc.caret()),
     };
-    if (state.range.anchor, state.range.head) != doc_says
+    if (state.range.from(), state.range.to()) != doc_says
         && doc_says.0 <= doc.len()
         && doc_says.1 <= doc.len()
     {
@@ -271,19 +252,34 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
 
     // The prompts that finish on the document: `m`, `>` / `<`, and `s` / `K` / `A-K`. They cannot
     // complete in the translator on their own, so they are read here.
-    let keys = super::helix_select::Keys { chars: &chars, enter, backspace, escape, split_newline };
+    let keys = super::helix_select::Keys {
+        chars: &chars,
+        enter,
+        backspace,
+        escape,
+        split_newline: chords.split_newline,
+    };
     if let Some(done) =
-        super::helix_gate::document_keys(ctx, doc, &mut state, &keys, unit, drop_matching)
+        super::helix_gate::document_keys(ctx, doc, &mut state, &keys, unit, chords.drop_matching)
     {
         return done;
     }
 
-    if let Some(delta) = bump {
+    if let Some(delta) = chords.bump {
         changed |= super::helix_number::keys(doc, &mut state, delta);
     }
 
+    // `Alt-;`, `Alt-:`, `Alt-,`, `Alt--` and `Alt-_` reshape the selection and touch no text.
+    if let Some(step) = chords.shape {
+        let done = apply(doc, step, &mut state, &[]);
+        if let Some(note) = done.note {
+            set_message(ctx, note.to_owned());
+        }
+        changed |= done.changed;
+    }
+
     // `Alt-.` runs the last motion again; `f` / `t` are the only motions hx stores.
-    if repeat {
+    if chords.repeat {
         let count = state.count.take().unwrap_or(1);
         if let Some(moved) = super::helix_repeat::replay(ctx, doc, state.range, count) {
             state.range = moved;
@@ -322,6 +318,9 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
             if let Some(forward) = done.tab {
                 // `gn` / `gp` name a buffer, and buffers belong to the window, not the document.
                 super::helix_tabs::request(ctx, forward);
+            }
+            if let Some(note) = done.note {
+                set_message(ctx, note.to_owned());
             }
             changed |= done.changed;
         }
