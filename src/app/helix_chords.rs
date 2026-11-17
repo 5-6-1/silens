@@ -16,8 +16,8 @@ pub(crate) struct Chords {
     pub(crate) drop_matching: bool,
     /// `Alt-s`: split every selection on the line endings, with no prompt.
     pub(crate) split_newline: bool,
-    /// The verbs that change which ranges are selected and touch no text.
-    pub(crate) shape: Option<Step>,
+    /// A verb a chord named: the shape verbs, and the ones hx spells with `Alt-`.
+    pub(crate) step: Option<Step>,
 }
 
 impl Chords {
@@ -26,7 +26,7 @@ impl Chords {
             && !self.repeat
             && !self.drop_matching
             && !self.split_newline
-            && self.shape.is_none()
+            && self.step.is_none()
     }
 }
 
@@ -50,14 +50,25 @@ pub(crate) fn read(ui: &egui::Ui, inserting: bool) -> Chords {
                 egui::Key::K if modifiers.alt => chords.drop_matching = true,
                 // `Alt-s` is hx's `split_selection_on_newline`: one selection per line.
                 egui::Key::S if modifiers.alt => chords.split_newline = true,
-                egui::Key::Semicolon if modifiers.alt => chords.shape = Some(Step::FlipSelections),
-                egui::Key::Colon if modifiers.alt => chords.shape = Some(Step::ForwardSelections),
-                egui::Key::Comma if modifiers.alt => chords.shape = Some(Step::RemovePrimary),
+                egui::Key::Semicolon if modifiers.alt => chords.step = Some(Step::FlipSelections),
+                egui::Key::Colon if modifiers.alt => chords.step = Some(Step::ForwardSelections),
+                egui::Key::Comma if modifiers.alt => chords.step = Some(Step::RemovePrimary),
                 // `Alt-_` is `Alt-Shift-Minus` on a US layout, and egui keeps the shift apart.
                 egui::Key::Minus if modifiers.alt && modifiers.shift => {
-                    chords.shape = Some(Step::MergeConsecutive);
+                    chords.step = Some(Step::MergeConsecutive);
                 }
-                egui::Key::Minus if modifiers.alt => chords.shape = Some(Step::MergeSelections),
+                egui::Key::Minus if modifiers.alt => chords.step = Some(Step::MergeSelections),
+                // `Alt-x` is `shrink_to_line_bounds`; `Alt-J` joins the lines of a selection.
+                egui::Key::X if modifiers.alt => chords.step = Some(Step::ShrinkToLineBounds),
+                egui::Key::J if modifiers.alt => chords.step = Some(Step::JoinSelections),
+                // `` Alt-` `` is `switch_to_uppercase`.
+                egui::Key::Backtick if modifiers.alt => chords.step = Some(Step::UpperCase),
+                // `Alt-d` / `Alt-c` are the no-yank pair; `Alt-C` copies onto the line above.
+                egui::Key::D if modifiers.alt => chords.step = Some(Step::DeleteNoyank),
+                egui::Key::C if modifiers.alt && modifiers.shift => {
+                    chords.step = Some(Step::CopyOnPrevLine);
+                }
+                egui::Key::C if modifiers.alt => chords.step = Some(Step::ChangeNoyank),
                 _ => {}
             }
         }

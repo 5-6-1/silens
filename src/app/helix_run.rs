@@ -269,8 +269,9 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, unit: &str) -> bool {
         changed |= super::helix_number::keys(doc, &mut state, delta);
     }
 
-    // `Alt-;`, `Alt-:`, `Alt-,`, `Alt--` and `Alt-_` reshape the selection and touch no text.
-    if let Some(step) = chords.shape {
+    // The Alt- verbs: the shape ones reshape the selection, `Alt-d`/`Alt-c`/`Alt-J`/`` Alt-` ``
+    // touch the text, and `Alt-C` adds a copy above.
+    if let Some(step) = chords.step {
         let done = apply(doc, step, &mut state, &[]);
         if let Some(note) = done.note {
             set_message(ctx, note.to_owned());

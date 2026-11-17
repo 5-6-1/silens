@@ -94,6 +94,35 @@ fn merge_consecutive(doc: &mut Doc, helix: &mut Helix) {
     store(doc, helix, merged, next);
 }
 
+/// `A-x` pulls a selection out to the bounds of the lines it covers; a selection that sits inside
+/// one line is left alone, which is what `shrink_to_line_bounds` does.
+fn shrink_to_line_bounds(doc: &mut Doc, helix: &mut Helix) {
+    let (ranges, primary) = sorted(helix);
+    let mut out: Vec<Range> = Vec::with_capacity(ranges.len());
+    for range in ranges {
+        let (first, _) = doc.line_col(range.from());
+        let (last, _) = doc.line_col(range.to());
+        if first == last {
+            out.push(range);
+            continue;
+        }
+        // A selection that starts mid-line loses that partial line, and one that ends mid-line
+        // keeps the line break before the last row — the same two adjustments as hx.
+        let mut start = doc.index_of(first, 0);
+        if start != range.from() {
+            start = doc.index_of(first + 1, 0);
+        }
+        let mut end =
+            if last + 1 < doc.line_count() { doc.index_of(last + 1, 0) } else { doc.len() };
+        if end != range.to() {
+            end = doc.index_of(last, 0);
+        }
+        let backwards = range.head < range.anchor;
+        out.push(if backwards { Range::new(end, start) } else { Range::new(start, end) });
+    }
+    store(doc, helix, out, primary);
+}
+
 /// Run one of the five verbs. `Some` carries the message hx puts on its prompt row.
 pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix) -> Option<&'static str> {
     match step {
@@ -102,6 +131,7 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix) -> Option<&'st
         Step::RemovePrimary => return remove_primary(doc, helix),
         Step::MergeSelections => merge_all(doc, helix),
         Step::MergeConsecutive => merge_consecutive(doc, helix),
+        Step::ShrinkToLineBounds => shrink_to_line_bounds(doc, helix),
         _ => {}
     }
     None

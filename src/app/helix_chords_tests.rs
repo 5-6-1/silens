@@ -35,9 +35,9 @@ fn the_number_and_motion_chords_are_read_off_the_key_events() {
 }
 
 #[test]
-fn the_five_shape_verbs_have_their_own_keys() {
+fn the_alt_verbs_have_their_own_keys() {
     let same = |key: egui::Key, modifiers: egui::Modifiers| -> Option<Step> {
-        chords(vec![event(key, modifiers)]).shape
+        chords(vec![event(key, modifiers)]).step
     };
     assert!(matches!(same(egui::Key::Semicolon, egui::Modifiers::ALT), Some(Step::FlipSelections)));
     assert!(matches!(same(egui::Key::Colon, egui::Modifiers::ALT), Some(Step::ForwardSelections)));
@@ -45,6 +45,12 @@ fn the_five_shape_verbs_have_their_own_keys() {
     assert!(matches!(same(egui::Key::Minus, egui::Modifiers::ALT), Some(Step::MergeSelections)));
     let shifted = egui::Modifiers::ALT.plus(egui::Modifiers::SHIFT);
     assert!(matches!(same(egui::Key::Minus, shifted), Some(Step::MergeConsecutive)));
+    assert!(matches!(same(egui::Key::X, egui::Modifiers::ALT), Some(Step::ShrinkToLineBounds)));
+    assert!(matches!(same(egui::Key::J, egui::Modifiers::ALT), Some(Step::JoinSelections)));
+    assert!(matches!(same(egui::Key::Backtick, egui::Modifiers::ALT), Some(Step::UpperCase)));
+    assert!(matches!(same(egui::Key::D, egui::Modifiers::ALT), Some(Step::DeleteNoyank)));
+    assert!(matches!(same(egui::Key::C, egui::Modifiers::ALT), Some(Step::ChangeNoyank)));
+    assert!(matches!(same(egui::Key::C, shifted), Some(Step::CopyOnPrevLine)));
 }
 
 #[test]

@@ -46,28 +46,38 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
             helix.range = line_range(doc, helix.range, -1);
             sync(doc, helix.range);
         }
-        Step::Delete | Step::Change | Step::Yank => {
+        Step::Delete | Step::Change | Step::Yank | Step::DeleteNoyank | Step::ChangeNoyank => {
             let (from, to) = if helix.range.linewise {
                 let first = doc.line_col(helix.range.from()).0;
                 let last = doc.line_col(helix.range.to()).0;
                 let start = doc.index_of(first, 0);
-                let end = doc.index_of(last + 1, 0);
+                // `c` keeps the line break so insert mode opens on an empty line: hx's `x c` on
+                // "abc\ndef" leaves "\ndef", and `x d` leaves "def".
+                let end = if matches!(step, Step::Change | Step::ChangeNoyank) {
+                    line_break_start(doc, last)
+                } else {
+                    doc.index_of(last + 1, 0)
+                };
                 (start, if end == 0 { doc.len() } else { end })
             } else {
                 helix.range.min_width_1(doc)
             };
             let text = doc.slice(from, to);
+            // `Alt-d` and `Alt-c` leave the register alone: hx spells them `_noyank`.
+            let noyank = matches!(step, Step::DeleteNoyank | Step::ChangeNoyank);
             match step {
                 Step::Yank => done.yanked.push(text),
                 _ => {
                     if from < to {
                         doc.replace_range(from, to, "");
                         done.changed = true;
-                        done.yanked.push(text);
+                        if !noyank {
+                            done.yanked.push(text);
+                        }
                     }
                     helix.range = Range::point(from);
                     sync(doc, helix.range);
-                    if matches!(step, Step::Change) {
+                    if matches!(step, Step::Change | Step::ChangeNoyank) {
                         helix.set_mode(Mode::Insert);
                         done.insert = true;
                     }
@@ -88,16 +98,17 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
                 sync(doc, helix.range);
             }
         }
-        Step::SwitchCase | Step::ToLower => {
+        Step::SwitchCase | Step::ToLower | Step::UpperCase => {
             // The selection keeps its extent: `~` on "ab" leaves "AB" selected, so the next key
             // acts on the same characters. A case change can alter the byte length (`ß`), so the
             // range is rebuilt from the text that replaced it instead of being left alone.
             let (from, to) = helix.range.min_width_1(doc);
             let text = doc.slice(from, to);
-            let swapped = if matches!(step, Step::ToLower) {
-                text.to_lowercase()
-            } else {
-                text.chars()
+            let swapped = match step {
+                Step::ToLower => text.to_lowercase(),
+                Step::UpperCase => text.to_uppercase(),
+                _ => text
+                    .chars()
                     .map(|ch| {
                         if ch.is_uppercase() {
                             ch.to_lowercase().collect::<String>()
@@ -105,7 +116,7 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
                             ch.to_uppercase().collect::<String>()
                         }
                     })
-                    .collect::<String>()
+                    .collect::<String>(),
             };
             if swapped != text {
                 doc.replace_range(from, to, &swapped);
@@ -153,6 +164,24 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
                 sync(doc, helix.range);
             }
         }
+        Step::JoinSelections => {
+            // hx's `join_selections_space` replaces each line break inside a selection with one
+            // space; a selection that sits inside one line joins that line with the next one.
+            let (first, _) = doc.line_col(helix.range.from());
+            let mut last = doc.line_col(helix.range.to()).0;
+            if first == last && last + 1 < doc.line_count() {
+                last += 1;
+            }
+            if last > first {
+                let start = doc.index_of(first, 0);
+                let end = line_break_start(doc, last);
+                let joined = joined_lines(&doc.slice(start, end));
+                doc.replace_range(start, end, &joined);
+                done.changed = true;
+                helix.range = Range::point(start);
+                sync(doc, helix.range);
+            }
+        }
         Step::Undo => {
             done.changed = doc.undo();
             helix.range = Range::point(helix.range.cursor(doc));
@@ -170,15 +199,37 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
         Step::SwitchTab { forward } => done.tab = Some(forward),
         // The selection set itself changes, which the document knows nothing about.
         Step::CopyOnNextLine
+        | Step::CopyOnPrevLine
         | Step::KeepPrimary
         | Step::FlipSelections
         | Step::ForwardSelections
         | Step::RemovePrimary
         | Step::MergeSelections
-        | Step::MergeConsecutive => {}
+        | Step::MergeConsecutive
+        | Step::ShrinkToLineBounds => {}
         Step::Leave => {}
     }
     done
+}
+
+/// A run of lines with each line break turned into one space, which is what `Alt-J` writes.
+///
+/// hx trims the whitespace around each line break and leaves a single space; an empty line adds
+/// no space of its own.
+fn joined_lines(text: &str) -> String {
+    let mut pieces = text.split('\n');
+    let mut joined = pieces.next().unwrap_or_default().trim_end().to_owned();
+    for line in pieces {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        if !joined.is_empty() {
+            joined.push(' ');
+        }
+        joined.push_str(line);
+    }
+    joined
 }
 
 /// Mirrors the range onto the document, so drawing and typing follow helix.

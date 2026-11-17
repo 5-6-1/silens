@@ -53,5 +53,17 @@ pub(crate) enum Step {
     MergeSelections,
     /// `Alt-_`: merge the selections that touch each other.
     MergeConsecutive,
+    /// `Alt-x`: pull each selection out to the bounds of the lines it covers.
+    ShrinkToLineBounds,
+    /// `Alt-C`: copy the selection onto the line above, keeping both.
+    CopyOnPrevLine,
+    /// `Alt-J`: join the lines each selection covers with single spaces.
+    JoinSelections,
+    /// `` Alt-` ``: make the selection uppercase.
+    UpperCase,
+    /// `Alt-d`: delete without taking the text into a register.
+    DeleteNoyank,
+    /// `Alt-c`: change without taking the text, and open insert mode.
+    ChangeNoyank,
     Leave,
 }

@@ -12,8 +12,8 @@ use super::helix_apply::{self, Done};
 /// repeats when the selections outnumber them.
 pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, paste: &[String]) -> Done {
     match step {
-        Step::CopyOnNextLine => {
-            copy_onto_next_line(doc, helix);
+        Step::CopyOnNextLine | Step::CopyOnPrevLine => {
+            copy_onto_line(doc, helix, matches!(step, Step::CopyOnNextLine));
             Done::default()
         }
         Step::KeepPrimary => {
@@ -25,7 +25,8 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, paste: &[Strin
         | Step::ForwardSelections
         | Step::RemovePrimary
         | Step::MergeSelections
-        | Step::MergeConsecutive => {
+        | Step::MergeConsecutive
+        | Step::ShrinkToLineBounds => {
             let note = super::helix_shape::apply(doc, step, helix);
             Done { note, ..Done::default() }
         }
@@ -36,17 +37,17 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, paste: &[Strin
     }
 }
 
-/// `C`: every selection gains a copy one line down, at the same columns.
+/// `C` and `Alt-C`: every selection gains a copy one line down (or up) at the same columns.
 ///
 /// hx sets `primary_index` at the primary range's own copy (`copy_selection_on_line`), so the
 /// cursor steps down with the copy instead of staying where it was.
-fn copy_onto_next_line(doc: &mut Doc, helix: &mut Helix) {
+fn copy_onto_line(doc: &mut Doc, helix: &mut Helix, forward: bool) {
     let mut ranges = vec![helix.range];
     ranges.extend(helix.others.iter().copied());
     let mut added: Vec<Range> = Vec::new();
     let mut primary_copy = None;
     for range in ranges {
-        let Some(copy) = shift_down(doc, range) else {
+        let Some(copy) = shift(doc, range, forward) else {
             continue;
         };
         // A copy that lands where a selection already sits is dropped, which is what hx's
@@ -67,16 +68,17 @@ fn copy_onto_next_line(doc: &mut Doc, helix: &mut Helix) {
     super::helix_apply::sync(doc, helix.range);
 }
 
-/// The same range on the line below, clamped to the line's length.
-fn shift_down(doc: &Doc, range: Range) -> Option<Range> {
+/// The same range one line down (or up), clamped to the line's length.
+fn shift(doc: &Doc, range: Range, forward: bool) -> Option<Range> {
     let (row, _) = doc.line_col(range.from());
-    let next = doc.index_of(row + 1, 0);
-    if doc.line_col(next).0 == row {
+    let target = if forward { row + 1 } else { row.checked_sub(1)? };
+    let next = doc.index_of(target, 0);
+    if doc.line_col(next).0 != target {
         return None;
     }
     let column = |at: usize| {
         let (_, col) = doc.line_col(at);
-        doc.index_of(row + 1, col)
+        doc.index_of(target, col)
     };
     Some(Range::new(column(range.anchor), column(range.head)))
 }

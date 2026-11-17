@@ -31,6 +31,7 @@ wrong here even if it looks familiar from vim.
 | — | `Ctrl-a` `Ctrl-x` | bump the digit the cursor sits on by `1`, `Ctrl-x` the other way; a count multiplies the step |
 | — | `Ctrl-b` `Ctrl-f` `Ctrl-u` `Ctrl-d` | move the cursor a page up / down, or half a page |
 | — | `Alt-;` `Alt-:` `Alt-,` `Alt--` `Alt-_` | flip a selection, make it point forward, drop the primary one, merge them all, merge the touching ones |
+| — | `Alt-x` `Alt-C` `Alt-J` `` Alt-` `` `Alt-d` `Alt-c` | shrink a selection to whole lines, copy it a line up, join the lines it covers with spaces, upper-case it, delete / change it without yanking |
 | — | `ms` | surround the selection with a pair; the key after `ms` picks it (`(`, `[`, `"`, …) |
 | — | `C` `,` | `C` copies the selection onto the next line and keeps both; `,` drops every selection but the primary |
 | — | `s` | selects every match of the pattern — hx's regex, compiled the way hx compiles it — inside the selection; the prompt row says `select:` |
@@ -291,8 +292,45 @@ pty 实测（`/home/yanho/hxpty.py`，`one\ntwo\nthree\n`）：`C` 本身不动�
 键位的读法在 `src/app/helix_chords.rs`：egui 的 `Key` 有独立的 `Semicolon` / `Colon` /
 `Comma` / `Minus`，而 `A-_` 是 `Minus` 加 Shift（美式键盘没有独立的 `_` 物理键）。
 纯函数用例在 `src/app/helix_shape_tests.rs` 与 `src/app/helix_chords_tests.rs`，整帧用例是
-`src/gui_helix_tests.rs::alt_semicolon_flips_the_selection_so_collapse_ends_where_hx_ends`
+`src/gui_chord_tests.rs::alt_semicolon_flips_the_selection_so_collapse_ends_where_hx_ends`
 和 `::alt_comma_drops_the_primary_so_d_acts_at_the_two_left`。
+
+## 选区上的文本动作：`Alt-x` `Alt-C` `Alt-J` `` Alt-` `` `Alt-d` `Alt-c`
+
+前五个改选区，后三个直接改文本。hx 的实现在 `helix-term/src/commands.rs`：
+`shrink_to_line_bounds`（`:2801`，跨行时把首行不满的部分切掉、末行不满的部分切到下一行行首）、
+`copy_selection_on_line`（`Alt-C` 往上一行复制，复制出的那份成为主选区）、
+`join_selections_impl`（`:4986`，`Alt-J` 用空格而不是空串）、
+`switch_to_uppercase`（`Alt-`` 走 `to_uppercase`）、
+`delete_selection_noyank` / `change_selection_noyank`（`:2950`/`:2958`，`YankAction::NoYank`）。
+
+实测（同一 pty 脚本；改文本的用例直接读存盘内容）：
+
+| text | keys | 之后 |
+|---|---|---|
+| `one\ntwo\nthree` | `j A-C i Z Esc` | `Zone\nZtwo\nthree`——复制到上一行 |
+| `one\ntwo\nthree` | `j A-C d` | `ne\nwo\nthree`——两个光标各删一个字符 |
+| `one\ntwo\nthree` | `x j A-J` | `one\ntwo three`——把选区覆盖的两行用空格连接 |
+| `one\ntwo\nthree` | `x A-d` | `two\nthree`——删行，寄存器不拿东西 |
+| `one\ntwo\nthree` | `x A-d p` | `two\nthree`——没有可粘的内容 |
+| `abc\ndef` | `x A-c` | `\ndef`——行文本删掉、行尾保留，插入模式停在空行 |
+| `abc` | `` A-` `` | `Abc`——光标下那个字符大写 |
+| `one\ntwo\nthree` | ``x A-` `` | `ONE\ntwo\nthree`——整行选区整体大写 |
+| `one\ntwo\nthree` | `x j A-x` | 原样——选区已经是整行 |
+| `one\ntwo\nthree` | `% A-x d` | 整篇——`%` 的选区本来就跨整篇，`A-x` 不动它 |
+
+这版的写法：`Alt-x` `Alt-C` `Alt-J` 在 `src/app/helix_shape.rs`（`shrink_to_line_bounds`）
+与 `src/app/helix_multi.rs`（`copy_onto_line`、`Shift`）里；`Alt-J` 的连接走
+`src/app/helix_apply.rs` 的自由函数 `joined_lines`（首段 `trim_end`、其余 `trim`、空段不加空格）；
+`` Alt-` `` 与 `Alt-d`/`Alt-c` 是 `Step::UpperCase` / `Step::DeleteNoyank` / `Step::ChangeNoyank`。
+键位都在 `src/app/helix_chords.rs`：`Alt-C` 是 `Alt` + `Shift` + `C`（hx 写的是大写 C），
+`Alt-_` 同理是 `Minus` + `Shift`。
+
+顺带订正了一处旧行为：`c` 作用在整行选区上时以前会把行尾一起吃掉，现在保留行尾，
+所以插入模式停在空行上——hx 的 `x A-c` 存盘是 `\ndef`。
+
+整帧用例在 `src/gui_chord_tests.rs`（该文件从 `src/gui_helix_tests.rs` 里拆出来，
+因为它把行数推过了 350 的限制）。
 
 ## 选匹配：`s`
 
@@ -490,6 +528,12 @@ languageserver-backed pickers need a language server. They stay out of the cards
 pretending to work. If LSP arrives it will be a plugin that only answers questions and never takes
 over editing.
 
+Three groups of hx bindings are still missing for other reasons: `Alt-(` / `Alt-)` rotate the
+contents of the selections (a cross-selection text swap that needs one transaction over all of
+them), `Alt-*` seeds the search prompt from the selection, and the treesitter verbs
+(`Alt-o` `Alt-i` `Alt-p` `Alt-n` `Alt-e` `Alt-b` `Alt-a` `Alt-I`) plus the shell pipes
+(`Alt-|` `Alt-!`) need a syntax tree or a shell.
+
 ## Tests
 
 - `src/app/helix_tests.rs` — the translator and the edit it produces, key by key.
@@ -499,8 +543,8 @@ over editing.
 - `src/app/helix_number_tests.rs` — the `Ctrl-a` / `Ctrl-x` rows above.
 - `src/app/helix_page_tests.rs` — the page distances and where a page lands, including the empty row
   a trailing newline leaves.
-- `src/app/helix_shape_tests.rs` — the five shape verbs: flip, forward, drop the primary, and the two
-  merges.
+- `src/app/helix_shape_tests.rs` — the shape verbs (flip, forward, drop the primary, the two merges)
+  and `Alt-x`'s shrink-to-line rules, including the partial last row.
 - `src/app/helix_chords_tests.rs` — which key event turns into which chord, and that a bare letter is
   not one.
 - `src/app/helix_select_tests.rs` — the `s` rows above: one selection per match, smart case, and no
@@ -510,6 +554,8 @@ over editing.
 - `src/app/helix_command_tests.rs` — the `:` table's spellings, `:open <path>`, and the candidate list.
 - `src/gui_helix_tests.rs` — the same keys through `viewer_body`, which is where a key can silently
   stop reaching the translator.
+- `src/gui_chord_tests.rs` — `Ctrl-b`/`Ctrl-f`/`Ctrl-u`/`Ctrl-d` and the Alt- chords through a frame:
+  the page, the flip, the dropped primary, upper-case, join, delete-without-yank, and the copy up.
 - `src/gui_helix_menu_tests.rs` — the cards.
 - `src/gui_status_tests.rs` — the prompt row and the two keys that only exist as key events
   (`Ctrl-a` / `Ctrl-x`).

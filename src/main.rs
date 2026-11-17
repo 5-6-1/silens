@@ -311,6 +311,10 @@ mod gui_menu_tests;
 mod gui_helix_tests;
 
 #[cfg(test)]
+#[path = "gui_chord_tests.rs"]
+mod gui_chord_tests;
+
+#[cfg(test)]
 #[path = "gui_helix_menu_tests.rs"]
 mod gui_helix_menu_tests;
 
