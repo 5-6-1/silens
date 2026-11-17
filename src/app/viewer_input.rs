@@ -198,6 +198,8 @@ pub(crate) fn keyboard(
         // `>` and `<` take the configured level; prose has none of its own, so it gets hx's tab.
         changed |= super::helix_run::keys(ui, doc, indent.unwrap_or("\t"));
         if normal {
+            // hx's `C-b`/`C-f` page the cursor, `C-u`/`C-d` half a page.
+            changed |= super::helix_page::keys(ui, doc, page);
             return changed;
         }
     }
@@ -234,9 +236,7 @@ pub(crate) fn keyboard(
     for key in keys {
         if modifiers.command {
             // Undo and redo belong to the action layer (`handle_keys`), which runs earlier in the
-            // frame and already owns those keys. Handling them here as well undid *two*
-            // transactions per press — the blank line the reader had just typed and the edit
-            // before it, which read as "Ctrl+Z changed text somewhere else in the file".
+            // frame and already owns those keys; handling them here undid two transactions a press.
             if key == egui::Key::A {
                 doc.select_all();
             }

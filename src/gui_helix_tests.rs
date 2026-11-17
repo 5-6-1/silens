@@ -57,6 +57,16 @@ fn alt_k() -> Event {
     }
 }
 
+fn ctrl(key: egui::Key) -> Event {
+    Event::Key {
+        key,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::CTRL,
+    }
+}
+
 #[test]
 fn h_and_l_move_the_cursor_one_character() {
     let ctx = egui::Context::default();
@@ -258,4 +268,23 @@ fn a_paste_from_the_count_register_gives_each_selection_one_value() {
     let doc = app.state[0].edit.editor.as_ref().expect("an editor");
     // hx pastes 1, 2 and 3 after the three cursors: `C C "#p` leaves `o1ne\nt2wo\nt3hree`.
     assert_eq!(doc.text(), "o1ne\nt2wo\nt3hree\n");
+}
+
+#[test]
+fn control_d_pages_the_cursor_down_and_control_u_brings_it_back() {
+    let ctx = egui::Context::default();
+    let text: String = (0..40).map(|row| format!("l{row:02}\n")).collect();
+    let mut app = app_with(&text);
+    frame(&ctx, &mut app, Vec::new());
+    frame(&ctx, &mut app, vec![ctrl(egui::Key::D)]);
+    let doc = app.state[0].edit.editor.as_ref().expect("an editor");
+    let half = doc.line_col(doc.caret()).0;
+    assert!(half > 1, "`C-d` moved down by half a page, landed on row {half}");
+    assert_eq!(doc.selection(), None, "a page is a move, not a selection");
+    frame(&ctx, &mut app, vec![ctrl(egui::Key::U)]);
+    let doc = app.state[0].edit.editor.as_ref().expect("an editor");
+    assert_eq!(doc.line_col(doc.caret()).0, 0, "`C-u` comes back up");
+    frame(&ctx, &mut app, vec![ctrl(egui::Key::F)]);
+    let doc = app.state[0].edit.editor.as_ref().expect("an editor");
+    assert!(doc.line_col(doc.caret()).0 >= half, "`C-f` pages at least as far as `C-d`");
 }

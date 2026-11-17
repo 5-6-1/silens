@@ -29,6 +29,7 @@ wrong here even if it looks familiar from vim.
 | — | `~` `` ` `` | switch the case of the selection / make it lowercase, touching no other character |
 | 10.x | `/` `?` `n` `N` | search forward / backward with the prompt on the bottom row; `n` repeats, `N` reverses |
 | — | `Ctrl-a` `Ctrl-x` | bump the digit the cursor sits on by `1`, `Ctrl-x` the other way; a count multiplies the step |
+| — | `Ctrl-b` `Ctrl-f` `Ctrl-u` `Ctrl-d` | move the cursor a page up / down, or half a page |
 | — | `ms` | surround the selection with a pair; the key after `ms` picks it (`(`, `[`, `"`, …) |
 | — | `C` `,` | `C` copies the selection onto the next line and keeps both; `,` drops every selection but the primary |
 | — | `s` | selects every match of the pattern — hx's regex, compiled the way hx compiles it — inside the selection; the prompt row says `select:` |
@@ -135,6 +136,37 @@ Ctrl-A / Ctrl-X——它们不携带文本，翻译器的字符表看不到，�
   around document` 这类消息不会互相抢位置，也不需要第二个横条。
 - 消息文本照抄 hx 的英文原文（`Wrapped around document`、`No more matches`），因为它们是提示行
   的内容而不是界面文案；一次查找不算修改，不会把文件标脏。
+
+## 翻页：`Ctrl-b` `Ctrl-f` `Ctrl-u` `Ctrl-d`
+
+hx 把它们绑在 `page_up` / `page_down` / `page_cursor_half_up` / `page_cursor_half_down` 上
+（`helix-term/src/commands.rs:1920`、`:1926`、`:1956`、`:1962`），四个都走同一个
+`scroll(cx, offset, direction, sync_cursor)`：`C-b`/`C-f` 传 `view.inner_height()` 且
+`sync_cursor = false`，`C-u`/`C-d` 传 `inner_height() / 2` 且 `sync_cursor = true`。`false` 的那两个
+只滚视图，然后才把光标拉进视图（向下取 `anchor` 行 + `scrolloff`，默认 `scrolloff = 5`）。
+
+实测（hx 25.07.1，100 行 `l001…l100`，pty 20 行高的窗口 → 正文 18 行；按完键再 `i Z Esc` 写一个 `Z`，
+落地行就是带 `Z` 的那行）：
+
+| keys | 落地行 |
+|---|---|
+| `C-f` | 24 = 1 + 18 + 5 |
+| `C-f` `C-f` | 42 = 1 + 2×18 + 5 |
+| `C-f` `C-f` `C-f` | 60 = 1 + 3×18 + 5 |
+| `C-d` | 10 = 1 + 18/2 |
+| `C-u`（已在首行） | 1 |
+| `C-b`（已在首行） | 1 |
+
+读出来的规矩：`C-f`/`C-b` 滚一屏，光标只在掉出视图时被拉到"顶行 + scrolloff"；`C-u`/`C-d` 光标自己走
+半屏，视图跟着走。已经在顶/底的时候什么都不做。
+
+实现落在 `src/app/helix_page.rs`（`keys`），由 `viewer_input::keyboard` 在普通模式下、
+`helix_run::keys` 之后接管——它们同样不携带文本，只能在收集 `Event::Key` 的那一层拦：
+
+- hx 滚视图、再按 `scrolloff` 把光标拉回来；这里没有 `scrolloff` 这个配置，也没有"读者滚走了"的状态，
+  所以直接把光标按一屏的行数搬。落在同一屏的同一列上，读起来是同一个动作，省略的是那 5 行偏移。
+- hx 数的是**视觉行**（折行也算一行），这里数的是文档行；只有折行的文件才看得出差别，已在
+  `src/app/helix_page.rs` 的文件头注明。
 
 ## 缩进：`>` `<`
 
@@ -431,6 +463,8 @@ over editing.
   word-motion tables, copied verbatim.
 - `src/app/helix_indent_tests.rs` — the `>` / `<` rows above.
 - `src/app/helix_number_tests.rs` — the `Ctrl-a` / `Ctrl-x` rows above.
+- `src/app/helix_page_tests.rs` — the page distances and where a page lands, including the empty row
+  a trailing newline leaves.
 - `src/app/helix_select_tests.rs` — the `s` rows above: one selection per match, smart case, and no
   overlap.
 - `src/app/helix_search_tests.rs` — which match a query lands on, and when it wraps.
