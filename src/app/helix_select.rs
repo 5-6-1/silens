@@ -24,6 +24,7 @@ pub(crate) struct Keys<'a> {
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {
     Select,
+    Split,
     Keep,
     Remove,
 }
@@ -56,6 +57,7 @@ fn write(ctx: &egui::Context, prompt: Option<Prompt>) {
 pub(crate) fn line(ctx: &egui::Context) -> Option<String> {
     read(ctx).map(|prompt| {
         let label = match prompt.kind {
+            Some(Kind::Split) => "split:",
             Some(Kind::Keep) => "keep:",
             Some(Kind::Remove) => "remove:",
             Some(Kind::Select) | None => "select:",
@@ -83,6 +85,7 @@ pub(crate) fn keys(
             match prompt.kind {
                 Some(Kind::Keep) => filter(ctx, doc, state, &prompt.text, true),
                 Some(Kind::Remove) => filter(ctx, doc, state, &prompt.text, false),
+                Some(Kind::Split) => split(doc, state, &prompt.text),
                 _ => run(doc, state, &prompt.text),
             }
             write(ctx, None);
@@ -91,9 +94,11 @@ pub(crate) fn keys(
         write(ctx, Some(prompt));
         return Some(false);
     }
-    if state.pending_text().is_none() && (remove || matches!(keys.chars, ['s'] | ['K'])) {
+    if state.pending_text().is_none() && (remove || matches!(keys.chars, ['s'] | ['S'] | ['K'])) {
         let kind = if remove {
             Kind::Remove
+        } else if matches!(keys.chars, ['S']) {
+            Kind::Split
         } else if matches!(keys.chars, ['K']) {
             Kind::Keep
         } else {
@@ -118,6 +123,33 @@ fn run(doc: &mut Doc, state: &mut Helix, pattern: &str) {
     };
     state.range = Range::new(from + first.0, from + first.1);
     state.others = rest.iter().map(|(a, b)| Range::new(from + a, from + b)).collect();
+    super::helix_apply::sync(doc, state.range);
+}
+
+/// Splits every selection on the pattern — a newline when the pattern is empty, which is hx's
+/// default. The pieces become selections and the separator itself is not part of any of them.
+fn split(doc: &mut Doc, state: &mut Helix, pattern: &str) {
+    let separator = if pattern.is_empty() { "\n" } else { pattern };
+    let mut all: Vec<Range> =
+        std::iter::once(state.range).chain(state.others.iter().copied()).collect();
+    let mut pieces = Vec::new();
+    for range in all.drain(..) {
+        let (from, to) = range.min_width_1(doc);
+        let text = doc.slice(from, to);
+        let mut at = 0;
+        for piece in text.split_inclusive(separator) {
+            let len = piece.len() - if piece.ends_with(separator) { separator.len() } else { 0 };
+            if len > 0 {
+                pieces.push(Range::new(from + at, from + at + len));
+            }
+            at += piece.len();
+        }
+    }
+    let Some((first, rest)) = pieces.split_first() else {
+        return;
+    };
+    state.range = *first;
+    state.others = rest.to_vec();
     super::helix_apply::sync(doc, state.range);
 }
 

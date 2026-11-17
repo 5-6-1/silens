@@ -33,6 +33,7 @@ wrong here even if it looks familiar from vim.
 | — | `C` `,` | `C` copies the selection onto the next line and keeps both; `,` drops every selection but the primary |
 | — | `s` | selects every literal match inside the selection; the pattern is typed on the prompt row after a `select:` label |
 | — | `K` `A-K` | keep / remove the selections whose own text matches the literal pattern typed after `keep:` / `remove:` |
+| — | `S` | splits every selection on the pattern typed after `split:`; an empty pattern splits on the newline |
 | — | `Space` | opens the prefix card (open file, switch tab, save, undo, redo); the key printed on a row picks it |
 | — | `:` | names a command for the whole editor (`:w`, `:wq`, `:q`, `:q!`, `:qa`, `:wa`, `:open`), with a completion card |
 
@@ -254,6 +255,10 @@ pty 实测（`/home/yanho/hxpty.py`，键之间用空格分开，回车写作 `E
 这种状态，所以保留主选区，只在提示行说一句。另外 `C` 连按时，复制到已有选区所在位置的副本会被
 丢掉——hx 也是这样，三行按两次 `C` 是三个光标而不是四个。
 
+`S`（`split_selection`）问的是 `split:`，默认（空模式）按换行切：每个选区被切成一片一片，
+分隔符本身不属于任何一片。pty 实测：`aa\nbb\ncc\n` 上 `% S Enter d` 得到 `\n\n\n`（三行文字
+各删一次，换行留下）；`ab\nab\n` 上 `% S b Enter d` 得到 `bb\n`（切成 `a`、`\na`、`\na`）。
+
 ## 寄存器：`"`
 
 hx 的 `"` 绑在 `select_register`（`helix-term/src/commands.rs:5687`）：它弹一张 `Select register` 的卡，
@@ -383,10 +388,10 @@ hx 的 `Space f` 打开自己的文件选择器（`file_picker`）：一张卡�
   uppercase-append rule because hx has none either.
 - Search: `/` `?` `n` `N` use this editor's own find results, not hx's regex; the `Ctrl+F` bar is
   still there for the non-Helix modes.
-- Macros (`q`, `Q`), and the pickers that need an index of the workspace. The patterns `s`, `K`
-  and `A-K` take are literal substrings, not hx's regexes. Match mode exists as `ms` (surround),
+- Macros (`q`, `Q`), and the pickers that need an index of the workspace. The patterns `s`, `S`,
+  `K` and `A-K` take are literal substrings, not hx's regexes. Match mode exists as `ms` (surround),
   `md` (delete a pair), `mr` (replace a pair) and `mm` (jump to the matching bracket);
-  multi-selection as `C`, `,`, `s`, `K` and `A-K`.
+  multi-selection as `C`, `,`, `s`, `S`, `K` and `A-K`.
 
 ## Deliberately absent
 

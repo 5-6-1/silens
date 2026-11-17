@@ -222,3 +222,22 @@ fn remove_drops_the_selections_the_pattern_matches() {
     let doc = app.state[0].edit.editor.as_ref().expect("an editor");
     assert_eq!(doc.text(), "ne\ntwo\nthree\n", "`d` ran at the one selection left");
 }
+
+#[test]
+fn split_gives_one_selection_per_line() {
+    let ctx = egui::Context::default();
+    let mut app = app_with("aa\nbb\ncc\n");
+    frame(&ctx, &mut app, Vec::new());
+    frame(&ctx, &mut app, vec![typed("%")]);
+    frame(&ctx, &mut app, vec![typed("S")]);
+    assert_eq!(
+        crate::app::helix_gate::prompt_line(&ctx).as_deref(),
+        Some("split:"),
+        "an empty pattern splits on the newline"
+    );
+    frame(&ctx, &mut app, vec![enter()]);
+    assert_eq!(crate::app::helix_run::selection_count(&ctx), 3, "one per line");
+    frame(&ctx, &mut app, vec![typed("d")]);
+    let doc = app.state[0].edit.editor.as_ref().expect("an editor");
+    assert_eq!(doc.text(), "\n\n\n", "each line's text went, the newlines stayed");
+}

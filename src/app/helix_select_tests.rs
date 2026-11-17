@@ -116,3 +116,21 @@ fn a_filter_that_keeps_nothing_leaves_the_primary_alone() {
     press(&ctx, &mut doc, &mut helix, &[], true, false, false);
     assert_eq!(kept(&helix), [(0, 1), (4, 5), (8, 9)], "hx says nothing is left; we keep all");
 }
+
+#[test]
+fn split_makes_one_selection_per_line() {
+    let (ctx, mut doc, mut helix) = opened("aa\nbb\ncc\n");
+    press(&ctx, &mut doc, &mut helix, &['S'], false, false, false);
+    assert_eq!(helix_select::line(&ctx).as_deref(), Some("split:"));
+    press(&ctx, &mut doc, &mut helix, &[], true, false, false);
+    assert_eq!(kept(&helix), [(0, 2), (3, 5), (6, 8)], "one per line, newline left out");
+}
+
+#[test]
+fn split_takes_its_own_separator() {
+    let (ctx, mut doc, mut helix) = opened("ab\nab\n");
+    press(&ctx, &mut doc, &mut helix, &['S'], false, false, false);
+    press(&ctx, &mut doc, &mut helix, &['b'], false, false, false);
+    press(&ctx, &mut doc, &mut helix, &[], true, false, false);
+    assert_eq!(kept(&helix), [(0, 1), (2, 4), (5, 6)], "`a`, `\\na`, `\\na`");
+}
