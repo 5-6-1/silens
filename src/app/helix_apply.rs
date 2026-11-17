@@ -1,234 +1,174 @@
-//! Turning a Helix intent into a change: selections first, text second.
+//! Applying one helix step to the document.
 //!
-//! Every step that is not Insert begins by working out what is selected — the anchor the
-//! translator kept, and the caret the document has — because that pair *is* what `d`, `c`, `y`
-//! and `p` act on. In normal mode a bare cursor means "the character under it", which is why `d`
-//! on its own deletes one character without any argument.
-
+//! The range in [`Helix`] is the truth: a step moves it, edits through it, and then the range is
+//! copied back onto the document's caret and selection so the editor draws and types where helix
+//! says. `d`, `c`, `y` act on the range's `min_width_1` — an empty range still covers the
+//! character it sits on, which is why `d` alone deletes one character.
 use super::doc::Doc;
-use super::helix::{Helix, InsertKind, Mode, Step};
-use super::helix_motion::{first_non_blank, line_break_end, line_end, target};
+use super::helix::{Helix, InsertKind, Mode, Range, Step};
+use super::helix_motion;
 
-/// What happened, so the frame can mark the tab dirty, move the clipboard and the mode chip.
 #[derive(Default)]
 pub(crate) struct Done {
     pub(crate) changed: bool,
     pub(crate) yanked: Option<String>,
-    /// Set when the step put the document into Insert mode.
     pub(crate) insert: bool,
 }
 
-/// Run one step. The translator is passed in because a selection has two ends and only the
-/// translator knows which end the reader is extending from.
 pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Option<&str>) -> Done {
     let mut done = Done::default();
     match step {
-        Step::Move { motion, count, extend } => {
-            // The cursor is the selection, not the point after it: `l` moves the block one
-            // character right, so a collapsing motion starts where the block starts. An extending
-            // one grows from the end that is moving.
-            let extending = extend || motion.selects();
-            let head = match doc.selection() {
-                Some((from, to)) if !extending => from.min(to),
-                _ => doc.caret(),
-            };
-            let target = target(doc, head, motion, count, extend);
-            if extend || motion.selects() {
-                // A bare caret (no selection yet) anchors at itself: the first motion extends from
-                // where the reader is looking, not from wherever the last selection ended.
-                let anchor = if doc.selection().is_some() { helix.anchor() } else { head };
-                select(doc, anchor, target);
-                helix.set_anchor(anchor);
-            } else {
-                // In normal mode the cursor *is* a one-character selection: moving it moves that
-                // character, and `d` deletes it without asking. A bare caret here was the bug the
-                // reader hit first — nothing looked selected, so nothing looked like Helix.
-                cursor(doc, helix, target);
-            }
+        Step::Move { motion, count } => {
+            helix.range = helix_motion::apply(doc, helix.range, motion, count, false);
+            sync(doc, helix.range);
         }
-        Step::Line => {
-            let (row, _) = doc.line_col(doc.caret());
-            let start = doc.index_of(row, 0);
-            // `x` takes the line *and* its newline: `xd` on the first of three lines leaves two.
-            let end = line_break_end(doc, row);
-            select(doc, start, end);
-            helix.set_anchor(start);
-        }
-        Step::Select => {
-            // Helix's normal-mode cursor is one character, so `v` starts from that character and
-            // each following motion extends by one.
-            let at = doc.caret().min(doc.len());
-            let head = doc.next_char(at).max(at + 1).min(doc.len());
-            helix.set_anchor(at);
-            select(doc, at, head);
-        }
-        Step::Unselect => {
-            let caret = doc.caret();
-            collapse(doc, caret);
-            helix.set_anchor(caret);
-        }
-        Step::SelectAll => {
-            doc.select_all();
-            helix.set_anchor(0);
+        Step::Extend { motion, count } => {
+            helix.range = helix_motion::apply(doc, helix.range, motion, count, true);
+            sync(doc, helix.range);
         }
         Step::Collapse => {
-            // `;` drops the selection back to one character *at* the moving end: in hx the cursor
-            // then sits on the first character the selection had not taken yet.
-            let at = doc.caret();
-            let to = doc.next_char(at).max(at + 1).min(doc.len());
-            select(doc, at, to);
-            helix.set_anchor(at);
+            let at = helix.range.head;
+            helix.range = Range::point(at);
+            sync(doc, helix.range);
+        }
+        Step::Line => {
+            helix.range = line_range(doc, helix.range, 1);
+            sync(doc, helix.range);
         }
         Step::LineUp => {
-            // `X` grows the selection one line up; on the first line there is nothing above.
-            let (row, _) = doc.line_col(doc.caret());
-            let start = doc.index_of(row.saturating_sub(1), 0);
-            let end = line_break_end(doc, row);
-            select(doc, start, end);
-            helix.set_anchor(start);
+            helix.range = line_range(doc, helix.range, -1);
+            sync(doc, helix.range);
+        }
+        Step::Delete | Step::Change | Step::Yank => {
+            let (from, to) = if helix.range.linewise {
+                let first = doc.line_col(helix.range.from()).0;
+                let last = doc.line_col(helix.range.to()).0;
+                let start = doc.index_of(first, 0);
+                let end = doc.index_of(last + 1, 0);
+                (start, if end == 0 { doc.len() } else { end })
+            } else {
+                helix.range.min_width_1(doc)
+            };
+            let text = doc.slice(from, to);
+            match step {
+                Step::Yank => done.yanked = Some(text),
+                _ => {
+                    if from < to {
+                        doc.replace_range(from, to, "");
+                        done.changed = true;
+                        done.yanked = Some(text);
+                    }
+                    helix.range = Range::point(from);
+                    sync(doc, helix.range);
+                    if matches!(step, Step::Change) {
+                        helix.set_mode(Mode::Insert);
+                        done.insert = true;
+                    }
+                }
+            }
+        }
+        Step::Paste { before } => {
+            let text = clipboard.unwrap_or(&helix.paste).to_owned();
+            if !text.is_empty() {
+                let at = if before { helix.range.from() } else { helix.range.to() };
+                doc.replace_range(at, at, &text);
+                done.changed = true;
+                let end = at + text.len();
+                helix.range = Range::point(end);
+                sync(doc, helix.range);
+            }
+        }
+        Step::Insert(kind) => {
+            let at = insert_point(doc, helix.range, kind);
+            helix.range = Range::point(at);
+            sync(doc, helix.range);
+            helix.set_mode(Mode::Insert);
+            done.insert = true;
         }
         Step::Join => {
-            // `J` pulls the next line up onto this one, with a single space between the halves.
-            let (row, _) = doc.line_col(doc.caret());
+            let (row, _) = doc.line_col(helix.range.cursor(doc));
             if row + 1 < doc.line_count() {
-                let end = line_end(doc, row);
+                let end = line_break_start(doc, row);
                 let next = doc.index_of(row + 1, 0);
-                let next_end = line_end(doc, row + 1);
+                let next_end = line_break_start(doc, row + 1);
                 let tail = doc.slice(next, next_end);
                 let tail = tail.trim_start();
                 let separator = if tail.is_empty() { "" } else { " " };
                 doc.replace_range(end, next_end, separator);
-                if !tail.is_empty() {
-                    doc.replace_range(end + separator.len(), end + separator.len(), tail);
-                }
                 done.changed = true;
-                cursor(doc, helix, end);
+                helix.range = Range::point(end);
+                sync(doc, helix.range);
             }
-        }
-        Step::Delete | Step::Change => {
-            let (from, to) = selection_or_char(doc);
-            if from < to {
-                done.yanked = Some(doc.slice(from, to));
-                doc.replace_range(from, to, "");
-                done.changed = true;
-            }
-            cursor(doc, helix, from);
-            if let Step::Change = step {
-                helix.set_mode(Mode::Insert);
-                done.insert = true;
-            }
-        }
-        Step::Yank => {
-            // Helix keeps the selection after a yank, which is what lets yp paste the thing
-            // just copied instead of a single character.
-            let (from, to) = selection_or_char(doc);
-            done.yanked = Some(doc.slice(from, to));
-            helix.set_anchor(from);
-        }
-        Step::Paste { before } => {
-            let text = clipboard.unwrap_or_default();
-            if !text.is_empty() {
-                let (from, to) = selection_or_char(doc);
-                let at = if before { from } else { to };
-                doc.replace_range(at, at, text);
-                done.changed = true;
-                cursor(doc, helix, at + text.len());
-            }
-        }
-        Step::Insert(kind) => {
-            let (from, to) = selection_or_char(doc);
-            let at = match kind {
-                InsertKind::Before => from,
-                InsertKind::After => to,
-                InsertKind::LineStart => {
-                    let (row, _) = doc.line_col(from);
-                    let start = doc.index_of(row, 0);
-                    // Helix's `I` inserts before the first non-blank character, not before the
-                    // indentation — that is what makes it useful in code.
-                    first_non_blank(doc, row).unwrap_or(start)
-                }
-                InsertKind::LineEnd => {
-                    let (row, _) = doc.line_col(from);
-                    line_end(doc, row)
-                }
-                InsertKind::LineBelow => {
-                    let (row, _) = doc.line_col(from);
-                    let end = line_end(doc, row);
-                    doc.replace_range(end, end, "\n");
-                    done.changed = true;
-                    end + 1
-                }
-                InsertKind::LineAbove => {
-                    let (row, _) = doc.line_col(from);
-                    let start = doc.index_of(row, 0);
-                    doc.replace_range(start, start, "\n");
-                    done.changed = true;
-                    start
-                }
-            };
-            collapse(doc, at);
-            helix.set_anchor(at);
-            helix.set_mode(Mode::Insert);
-            done.insert = true;
-        }
-        Step::Leave => {
-            let caret = doc.caret();
-            collapse(doc, caret);
-            helix.set_anchor(caret);
-            helix.set_mode(Mode::Normal);
         }
         Step::Undo => {
             done.changed = doc.undo();
-            if done.changed {
-                collapse(doc, doc.caret());
-            }
+            helix.range = Range::point(helix.range.cursor(doc));
+            sync(doc, helix.range);
         }
         Step::Redo => {
             done.changed = doc.redo();
-            if done.changed {
-                collapse(doc, doc.caret());
-            }
+            helix.range = Range::point(helix.range.cursor(doc));
+            sync(doc, helix.range);
         }
+        Step::SelectAll => {
+            helix.range = Range::new(0, doc.len());
+            sync(doc, helix.range);
+        }
+        Step::Leave => {}
+    }
+    if let Some(text) = done.yanked.clone() {
+        helix.paste = text;
     }
     done
 }
 
-/// Put the selection between `anchor` and `target`, caret on the later end.
-///
-/// The document's own selection is half-open, so a selection of one character is
-/// `[min, min + 1)` — Helix's normal-mode cursor is exactly that, and every `d` relies on it.
-fn select(doc: &mut Doc, anchor: usize, target: usize) {
-    let (from, to) = (anchor.min(target), anchor.max(target));
-    let to = to.max(from + 1).min(doc.len());
+/// Mirrors the range onto the document, so drawing and typing follow helix.
+pub(crate) fn sync(doc: &mut Doc, range: Range) {
+    let from = range.from().min(doc.len());
+    let to = range.to().min(doc.len());
     doc.move_caret(from, false);
-    doc.move_caret(to, true);
-}
-
-/// Put the cursor on `at` as Helix shows it: a selection of exactly one character.
-///
-/// This is the shape of normal mode. Everything downstream reads it: the painter fills that
-/// cell, `selection_or_char` hands `d`/`c`/`y` that one character, and a motion moves the cell
-/// rather than a bare caret — so a reader sees a block, not a line, the way `hx` looks.
-fn cursor(doc: &mut Doc, helix: &mut Helix, at: usize) {
-    let at = at.min(doc.len());
-    helix.set_anchor(at);
-    select(doc, at, at);
-}
-
-/// Leave the caret at `at` with nothing selected.
-fn collapse(doc: &mut Doc, at: usize) {
-    let at = at.min(doc.len());
-    doc.move_caret(at, false);
-}
-
-/// The selection `d`/`c`/`y` act on: what is selected, or the character under the caret.
-fn selection_or_char(doc: &Doc) -> (usize, usize) {
-    if let Some((from, to)) = doc.selection()
-        && from < to
-    {
-        return (from, to);
+    if to != from {
+        doc.move_caret(to, true);
     }
-    let from = doc.caret().min(doc.len());
-    let to = doc.next_char(from).max(from + 1).min(doc.len().max(from + 1));
-    (from, to)
+}
+
+/// `x`: the whole line, and each further `x` another line down. `grow < 0` grows upwards (`X`).
+fn line_range(doc: &Doc, range: Range, grow: isize) -> Range {
+    let (first, _) = doc.line_col(range.from());
+    // x takes the line the cursor is on; pressing it again takes one more line, never the
+    // same one twice. The range is marked linewise, so d also removes the newline.
+    // A fresh press takes the line the cursor is on; a press with the line already marked
+    // takes one more, which is how xx walks down the file.
+    let covered = if range.is_empty() { first } else { doc.line_col(range.to()).0 };
+    let top = if grow < 0 { first.saturating_sub(1) } else { first };
+    let bottom = if grow < 0 {
+        covered
+    } else if range.linewise {
+        (covered + 1).min(doc.line_count().saturating_sub(1))
+    } else {
+        covered
+    };
+    let mut out = Range::new(doc.index_of(top, 0), line_break_start(doc, bottom));
+    out.linewise = true;
+    out
+}
+
+fn line_break_start(doc: &Doc, row: usize) -> usize {
+    let next = doc.index_of(row + 1, 0);
+    if next == 0 { doc.len() } else { doc.prev_char(next) }
+}
+
+fn insert_point(doc: &Doc, range: Range, kind: InsertKind) -> usize {
+    let (row, _) = doc.line_col(range.cursor(doc));
+    match kind {
+        InsertKind::Before => range.from(),
+        InsertKind::After => doc.next_char(range.to().saturating_sub(1).max(range.from())),
+        InsertKind::LineStart => doc.index_of(row, 0),
+        InsertKind::LineEnd => line_break_start(doc, row),
+        InsertKind::LineBelow => {
+            let end = line_break_start(doc, row);
+            if end == doc.len() { doc.len() } else { doc.next_char(end) }
+        }
+        InsertKind::LineAbove => doc.index_of(row, 0),
+    }
 }

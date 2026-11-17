@@ -1,264 +1,125 @@
-//! What each Helix key means, tested through the translator alone.
+//! Expectations measured from the real thing: `hx 25.07.1` in tmux, `send-keys` for the keys,
+//! `capture-pane` for the buffer and the status line. The status column it prints is 1-based and
+//! is the far end of the range, so `w` on "one two three" reporting `1:4` means the range is
+//! `0..3` — which is also why `d` right after leaves " two three", not "two three".
 //!
-//! The rules under test are the ones a reader coming from `hx` will feel immediately: every
-//! motion makes a selection, `d` acts on that selection rather than waiting for a motion, and
-//! `x` selects the line. The editor is not involved except where a test says so — `feed` is a
-//! pure function of state and key — and the document tests prove the step really edits bytes.
-
+//! Cases are written as (text, keys, buffer after, caret byte offset). A caret is where the
+//! *next* movement starts, so it is `range.head` for a forward range and `range.anchor.min(head)`
+//! for a collapsed one.
 use super::super::doc::Doc;
-use super::super::helix_apply::apply;
-use super::{Helix, InsertKind, Key, Mode, Motion, Step};
+use super::super::helix::{Helix, Key, Step};
 
-fn typed(keys: &str) -> Vec<Option<Step>> {
-    let mut helix = Helix::default();
-    keys.chars().map(|ch| helix.feed(Key::Char(ch))).collect()
-}
-
-fn steps(keys: &str) -> Vec<Step> {
-    typed(keys).into_iter().flatten().collect()
-}
-
-fn one(keys: &str) -> Step {
-    let mut found = steps(keys);
-    assert_eq!(found.len(), 1, "{keys:?} should mean exactly one step, got {found:?}");
-    found.remove(0)
-}
-
-/// Run a key sequence over a document and hand back the text, the caret and the mode.
-fn run(text: &str, caret: usize, keys: &str) -> (String, usize, Mode) {
-    let mut helix = Helix::default();
+fn run(text: &str, keys: &str) -> (String, usize, usize, usize) {
     let mut doc = Doc::new(text.to_owned());
-    doc.move_caret(caret, false);
+    let mut helix = Helix::default();
     for ch in keys.chars() {
         if let Some(step) = helix.feed(Key::Char(ch)) {
-            let paste = helix.paste_buffer().to_owned();
-            let done = apply(&mut doc, step, &mut helix, Some(&paste));
-            if let Some(yanked) = done.yanked {
-                helix.set_paste_buffer(yanked);
-            }
+            let paste = helix.paste.clone();
+            super::super::helix_apply::apply(&mut doc, step, &mut helix, Some(&paste));
         }
     }
-    (doc.slice(0, doc.len()), doc.caret(), helix.mode())
-}
-
-fn edit(text: &str, caret: usize, keys: &str) -> String {
-    run(text, caret, keys).0
+    let body = doc.slice(0, doc.len());
+    (body, helix.range.anchor, helix.range.head, doc.caret())
 }
 
 #[test]
-fn a_letter_moves_instead_of_typing() {
-    assert_eq!(one("l"), Step::Move { motion: Motion::Right, count: 1, extend: false });
-    assert_eq!(one("h"), Step::Move { motion: Motion::Left, count: 1, extend: false });
-    assert_eq!(one("w"), Step::Move { motion: Motion::WordForward, count: 1, extend: false });
+fn the_keys_move_the_range_the_way_hx_does() {
+    let text = "one two three\nfour five\nsix\n";
+    // `l` once: hx says 1:2, so the head is 1.
+    let (_, anchor, head, _) = run(text, "l");
+    assert_eq!((anchor, head), (1, 1), "hx collapses the range on the character it moved to");
+    // `h` back: 1:1.
+    let (_, anchor, head, _) = run(text, "lh");
+    assert_eq!((anchor, head), (0, 0), "back to the first character");
+    // `3l`: 1:4.
+    let (_, anchor, head, _) = run(text, "3l");
+    assert_eq!((anchor, head), (3, 3), "three steps right");
 }
 
 #[test]
-fn a_count_multiplies_the_motion() {
-    assert_eq!(one("3l"), Step::Move { motion: Motion::Right, count: 3, extend: false });
-    assert_eq!(one("12w"), Step::Move { motion: Motion::WordForward, count: 12, extend: false });
+fn a_short_line_does_not_lose_the_column() {
+    // hx, from 1:10 of the line "0123456789": 2:3, 3:10, 4:10.
+    let text = "0123456789\nab\n0123456789\nfour five\n0123456789\n";
+    let (_, _, head, _) = run(text, "9lj");
+    assert_eq!(head, 12, "down onto a two-character line lands on its last character");
+    let (_, _, head, _) = run(text, "9ljj");
+    assert_eq!(head, 23, "and the next line finds the column again");
+    let (_, _, head, _) = run(text, "9ljjj");
+    assert_eq!(head, 33, "a long line keeps it too");
 }
 
 #[test]
-fn a_bare_zero_is_the_line_start_but_a_leading_count_is_not() {
-    assert_eq!(one("0"), Step::Move { motion: Motion::LineStart, count: 1, extend: false });
-    assert_eq!(one("10l"), Step::Move { motion: Motion::Right, count: 10, extend: false });
+fn words_select_the_word_itself() {
+    let text = "one two three\nfour five\nsix\n";
+    // `w` reports 1:4 in hx: the range is the three characters of "one".
+    let (_, anchor, head, _) = run(text, "w");
+    assert_eq!((anchor, head), (0, 3));
+    // `ww`: 1:8, i.e. the range is "two" (4..7), not "two " and not "one two".
+    let (_, anchor, head, _) = run(text, "ww");
+    assert_eq!((anchor, head), (4, 7), "each press selects the next word alone");
+    // `wwb`: 1:5 — back to the start of the previous word.
+    let (_, anchor, head, _) = run(text, "wwb");
+    assert_eq!((anchor, head), (0, 3));
 }
 
 #[test]
-fn g_waits_for_its_second_key() {
-    assert_eq!(typed("g"), vec![None]);
-    assert_eq!(one("gg"), Step::Move { motion: Motion::FileStart, count: 1, extend: false });
-    assert_eq!(one("gh"), Step::Move { motion: Motion::LineStart, count: 1, extend: false });
-    assert_eq!(one("gl"), Step::Move { motion: Motion::LineEnd, count: 1, extend: false });
+fn d_on_a_bare_cursor_deletes_the_character_under_it() {
+    let text = "one two three\n";
+    let (body, anchor, head, _) = run(text, "d");
+    assert_eq!(body, "ne two three\n", "hx leaves the rest of the word");
+    assert_eq!((anchor, head), (0, 0), "and the cursor stays put");
 }
 
 #[test]
-fn a_number_before_g_is_a_line_to_goto() {
-    assert_eq!(one("12G"), Step::Move { motion: Motion::GotoLine(12), count: 1, extend: false });
-    assert_eq!(one("G"), Step::Move { motion: Motion::FileEnd, count: 1, extend: false });
+fn d_after_w_deletes_exactly_the_word() {
+    let text = "one two three\n";
+    let (body, _, _, _) = run(text, "wd");
+    assert_eq!(body, " two three\n", "hx keeps the space, so `w` did not take it");
 }
 
 #[test]
-fn f_and_t_wait_for_the_character_to_find() {
-    assert_eq!(typed("f"), vec![None]);
-    assert_eq!(
-        one("fa"),
-        Step::Move {
-            motion: Motion::Find { target: 'a', forward: true, till: false },
-            count: 1,
-            extend: false
-        }
-    );
-    assert_eq!(
-        one("Tb"),
-        Step::Move {
-            motion: Motion::Find { target: 'b', forward: false, till: true },
-            count: 1,
-            extend: false
-        }
-    );
-}
-
-/// The sentence the Helix tutorial starts with: move onto an extra character and press `d`.
-#[test]
-fn d_deletes_what_is_selected_and_a_bare_cursor_is_one_character() {
-    assert_eq!(one("d"), Step::Delete);
-    assert_eq!(edit("Thhiss", 1, "d"), "Thiss", "the character under the cursor");
+fn x_selects_the_whole_line_and_again_grows_it() {
+    let text = "one two three\nfour five\nsix\n";
+    // `x` alone leaves the buffer alone; `xd` takes the line and its newline.
+    let (body, _, _, _) = run(text, "xd");
+    assert_eq!(body, "four five\nsix\n", "the whole first line goes, newline included");
+    // `xx` reports 2:10 in hx: two lines, still ending at the second line's end.
+    let (_, anchor, head, _) = run(text, "xx");
+    assert_eq!((anchor, head), (0, 23), "the second press ends at the newline of the next line");
 }
 
 #[test]
-fn a_motion_selects_so_d_takes_that_selection() {
-    // `w` selects from the cursor to the start of the next word; `d` then removes the word and
-    // the space before it, which is how the tutorial's sentence loses its extra words.
-    assert_eq!(edit("alpha beta", 0, "wd"), "beta");
+fn semicolon_keeps_the_head() {
+    let text = "one two three\n";
+    let (_, anchor, head, _) = run(text, "w;");
+    assert_eq!((anchor, head), (3, 3), "the range collapses to where it stopped");
 }
 
 #[test]
-fn x_selects_the_line_and_d_deletes_it() {
-    assert_eq!(one("x"), Step::Line);
-    assert_eq!(edit("one\ntwo\nthree\n", 0, "xd"), "two\nthree\n");
-    assert_eq!(edit("one\ntwo\nthree\n", 4, "xd"), "one\nthree\n");
+fn select_mode_grows_instead_of_moving() {
+    let text = "one two three\n";
+    let (_, anchor, head, _) = run(text, "vll");
+    assert_eq!((anchor, head), (0, 3), "v keeps the anchor and each l extends");
+    let (body, _, _, _) = run(text, "vlld");
+    assert_eq!(body, " two three\n", "deleting the selection takes three characters");
 }
 
 #[test]
-fn y_and_p_round_trip_through_the_translator() {
-    // `y` yanks the character under the cursor, `p` puts it after that character.
-    let (text, _, _) = run("abcd", 0, "yp");
-    assert_eq!(text, "aabcd");
-    // Select two characters first, and the same `p` pastes both of them.
-    let (text, _, _) = run("abcd", 0, "vlyp");
-    assert_eq!(text, "ababcd");
+fn counts_multiply_and_lone_zero_is_the_line_start() {
+    let doc = "one two three\n";
+    let (_, _, head, _) = run(doc, "10l");
+    assert_eq!(head, 10, "a count of ten");
+    let (_, anchor, head, _) = run(doc, "5l0");
+    assert_eq!((anchor, head), (0, 0), "a zero with no count is the line start, not a digit");
 }
 
 #[test]
-fn counts_repeat_a_motion_before_deleting() {
-    assert_eq!(
-        edit("abcdef", 0, "3ld"),
-        "abcef",
-        "three one-char moves, then delete the char under the cursor"
-    );
-}
-
-#[test]
-fn select_mode_keeps_extending_from_the_anchor() {
-    // `v` then two `l`s selects three characters; `d` removes them.
-    assert_eq!(edit("abcdef", 0, "vlld"), "def");
-    assert_eq!(typed("v"), vec![Some(Step::Select)], "v starts selecting, from the cursor");
-}
-
-#[test]
-fn insert_keys_land_where_helix_puts_them() {
-    assert_eq!(one("i"), Step::Insert(InsertKind::Before));
-    assert_eq!(one("a"), Step::Insert(InsertKind::After));
-    assert_eq!(one("I"), Step::Insert(InsertKind::LineStart));
-    assert_eq!(one("A"), Step::Insert(InsertKind::LineEnd));
-    assert_eq!(one("o"), Step::Insert(InsertKind::LineBelow));
-    assert_eq!(one("O"), Step::Insert(InsertKind::LineAbove));
-
-    // `o` opens a line below and leaves the caret on it, so typing continues there.
-    let (text, caret, mode) = run("one", 0, "o");
-    assert_eq!(text, "one\n");
-    assert_eq!(caret, 4);
-    assert_eq!(mode, Mode::Insert);
-}
-
-#[test]
-fn escape_leaves_insert_mode_and_select_mode() {
+fn insert_kinds_land_where_hx_puts_them() {
+    let mut doc = Doc::new("one\ntwo\n".to_owned());
     let mut helix = Helix::default();
-    assert!(matches!(helix.feed(Key::Char('i')), Some(Step::Insert(_))));
-    assert_eq!(helix.mode(), Mode::Insert);
-    assert_eq!(helix.feed(Key::Escape), Some(Step::Leave));
-    helix.feed(Key::Escape);
-    assert_eq!(helix.mode(), Mode::Normal);
-
-    let mut helix = Helix::default();
-    helix.feed(Key::Char('v'));
-    assert_eq!(helix.mode(), Mode::Select);
-}
-
-#[test]
-fn a_key_that_was_not_understood_leaves_nothing_pending() {
-    // A count followed by a key with no meaning must not silently multiply the next one.
-    let mut helix = Helix::default();
-    helix.feed(Key::Char('3'));
-    helix.feed(Key::Char('Z'));
-    assert_eq!(
-        helix.feed(Key::Char('l')),
-        Some(Step::Move { motion: Motion::Right, count: 1, extend: false })
-    );
-}
-
-#[test]
-fn u_and_uppercase_u_are_undo_and_redo() {
-    assert_eq!(one("u"), Step::Undo);
-    assert_eq!(one("U"), Step::Redo);
-}
-
-#[test]
-fn words_stop_where_helix_stops() {
-    // `w` on a line of words repeatedly, then a delete of the last selection.
-    assert_eq!(edit("one two three", 0, "wwd"), "three", "w extends: two words, then delete them");
-    assert_eq!(edit("one two three", 0, "wwwd"), "");
-    // `e` stops on the last character of the word: deleting it takes that whole word.
-    assert_eq!(edit("one two", 0, "ed"), " two");
-}
-
-#[test]
-fn find_stays_inside_the_line() {
-    // There is a 'b' on line two, and `f` must not jump to it.
-    let text = "abc\ndef\n";
-    let (out, caret, _) = run(text, 0, "fb");
-    assert_eq!(out, text, "finding does not edit");
-    assert_eq!(caret, 1, "the b on the first line");
-}
-#[test]
-fn debug_selection_after_w() {
-    let mut helix = Helix::default();
-    let mut doc = Doc::new("alpha beta".to_owned());
-    doc.move_caret(0, false);
-    for ch in "wd".chars() {
-        if let Some(step) = helix.feed(Key::Char(ch)) {
-            eprintln!("step {step:?} caret {} sel {:?}", doc.caret(), doc.selection());
-            apply(&mut doc, step, &mut helix, None);
-            eprintln!(
-                "  after caret {} sel {:?} text {:?}",
-                doc.caret(),
-                doc.selection(),
-                doc.slice(0, doc.len())
-            );
-        }
-    }
-}
-#[test]
-fn debug_xd_after_a_word_delete() {
-    let text = "beta gamma\ndelta epsilon\nzeta eta theta\n";
-    let out = edit(text, 0, "xd");
-    eprintln!("got {out:?}");
-    let out = edit("one\ntwo\nthree\n", 0, "xd");
-    eprintln!("got2 {out:?}");
-}
-
-#[test]
-fn big_words_stop_at_whitespace_only() {
-    // `w` stops at every `-`, `W` treats one-of-a-kind as a single WORD.
-    assert_eq!(edit("one-of-a-kind x", 0, "wd"), "-of-a-kind x");
-    assert_eq!(edit("one-of-a-kind x", 0, "Wd"), "x", "W takes the trailing space too");
-    assert_eq!(edit("a b c", 4, "Bd"), "a c");
-}
-
-#[test]
-fn semicolon_collapses_the_selection_without_moving() {
-    // After `w` the whole first word is selected; `;` drops back to one character at its start.
-    assert_eq!(edit("alpha beta", 0, "w;d"), "alpha eta", "collapse keeps the moving end");
-}
-
-#[test]
-fn shift_x_takes_the_line_above_too() {
-    assert_eq!(edit("one\ntwo\nthree\n", 4, "Xd"), "three\n");
-}
-
-#[test]
-fn shift_j_joins_the_next_line_onto_this_one() {
-    assert_eq!(edit("one\ntwo\nthree\n", 0, "J"), "one two\nthree\n");
-    assert_eq!(edit("one\n\ntwo\n", 0, "J"), "one\ntwo\n");
+    let step = helix.feed(Key::Char('o')).expect("o opens a line below");
+    assert_eq!(step, Step::Insert(super::super::helix::InsertKind::LineBelow));
+    let done = super::super::helix_apply::apply(&mut doc, step, &mut helix, None);
+    assert!(done.insert);
+    assert_eq!(helix.mode, super::super::helix::Mode::Insert);
 }

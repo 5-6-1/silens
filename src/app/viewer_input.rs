@@ -194,7 +194,6 @@ pub(crate) fn keyboard(
     // Decide before feeding (the key that switches to inserting must not also be typed): in
     // normal mode the translator owns the keys, in insert mode it only watches for Escape.
     if super::helix_run::enabled(ui.ctx()) {
-        super::helix_run::ensure_block(ui.ctx(), doc);
         let normal = super::helix_run::modal(ui.ctx());
         changed |= super::helix_run::keys(ui, doc);
         if normal {

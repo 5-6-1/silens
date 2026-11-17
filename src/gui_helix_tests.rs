@@ -2,7 +2,9 @@
 //!
 //! The unit tests in `helix_tests.rs` cover the translator; these cover the path a window uses
 //! (`viewer_input::keyboard` -> `helix_run::keys` -> `helix_apply`), which is where a key can
-//! quietly stop reaching the translator altogether.
+//! quietly stop reaching the translator altogether. In hx's normal mode the cursor is a
+//! zero-width range, so a plain move leaves no selection behind — the block is drawn, not
+//! selected.
 
 use egui::{Event, Pos2, Rect, vec2};
 
@@ -36,56 +38,55 @@ fn typed(text: &str) -> Event {
 }
 
 #[test]
-fn h_and_l_move_the_block_one_character() {
+fn h_and_l_move_the_cursor_one_character() {
     let ctx = egui::Context::default();
     let mut app = app_with("abcdef\n");
     frame(&ctx, &mut app, Vec::new());
     frame(&ctx, &mut app, vec![typed("l"), typed("l")]);
     let doc = app.state[0].edit.editor.as_ref().expect("an editor");
-    assert_eq!(doc.selection(), Some((2, 3)), "two moves right, one character wide");
+    assert_eq!(doc.caret(), 2, "two moves right");
+    assert_eq!(doc.selection(), None, "a move collapses, as in hx");
     assert_eq!(doc.text(), "abcdef\n", "moving never types");
     frame(&ctx, &mut app, vec![typed("h")]);
     let doc = app.state[0].edit.editor.as_ref().expect("an editor");
-    assert_eq!(doc.selection(), Some((1, 2)), "one move back");
+    assert_eq!(doc.caret(), 1, "one move back");
 }
 
 #[test]
-fn w_selects_to_the_next_word_and_semicolon_collapses() {
+fn w_selects_the_word_and_semicolon_collapses() {
     let ctx = egui::Context::default();
     let mut app = app_with("alpha beta\n");
     frame(&ctx, &mut app, Vec::new());
     frame(&ctx, &mut app, vec![typed("w")]);
     let doc = app.state[0].edit.editor.as_ref().expect("an editor");
-    assert_eq!(doc.selection(), Some((0, 6)), "w selects forward to the next word");
+    assert_eq!(doc.selection(), Some((0, 5)), "w selects the word itself");
     frame(&ctx, &mut app, vec![typed(";")]);
     let doc = app.state[0].edit.editor.as_ref().expect("an editor");
-    assert_eq!(
-        doc.selection(),
-        Some((6, 7)),
-        "; leaves the cursor on the first character it had not taken"
-    );
+    assert_eq!(doc.selection(), None, "; drops back to a cursor");
+    assert_eq!(doc.caret(), 5, "and it lands on the far end of the range");
 }
 
 #[test]
-fn d_deletes_what_is_selected() {
+fn d_after_w_deletes_the_word_but_not_the_space() {
     let ctx = egui::Context::default();
     let mut app = app_with("alpha beta\n");
     frame(&ctx, &mut app, Vec::new());
     frame(&ctx, &mut app, vec![typed("w"), typed("d")]);
     let doc = app.state[0].edit.editor.as_ref().expect("an editor");
-    assert_eq!(doc.text(), "beta\n", "w then d removes the word and its space");
+    assert_eq!(doc.text(), " beta\n", "hx keeps the space, so `w` did not take it");
 }
+
 #[test]
-fn j_and_k_walk_the_block_down_and_up() {
+fn j_and_k_walk_the_cursor_down_and_up() {
     let ctx = egui::Context::default();
     let mut app = app_with("one\ntwo\nthree\n");
     frame(&ctx, &mut app, Vec::new());
     frame(&ctx, &mut app, vec![typed("j")]);
     let doc = app.state[0].edit.editor.as_ref().expect("an editor");
-    assert_eq!(doc.line_col(doc.selection().expect("a block").0).0, 1, "j moves down a line");
+    assert_eq!(doc.line_col(doc.caret()).0, 1, "j moves down a line");
     frame(&ctx, &mut app, vec![typed("k")]);
     let doc = app.state[0].edit.editor.as_ref().expect("an editor");
-    assert_eq!(doc.line_col(doc.selection().expect("a block").0).0, 0, "k comes back up");
+    assert_eq!(doc.line_col(doc.caret()).0, 0, "k comes back up");
 }
 
 #[test]

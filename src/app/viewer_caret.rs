@@ -52,22 +52,45 @@ pub(crate) fn caret(
     } else {
         place.x_offset
     };
-    // Helix's normal mode has no thin line: the cursor is the one-character selection, which the
-    // selection pass already paints under the text. There is no character to select at the end of
-    // the file, so the line comes back there rather than leaving no cursor at all.
-    let block = super::helix_run::block_caret(ui.ctx()) && doc.selection().is_some();
-    if settings.editable && !block {
+    // hx's normal mode has no thin line: the cursor is a block over the character it sits on,
+    // and at the end of a line it is a half block. The fill is translucent so the glyph under it
+    // still reads; the selection pass paints a whole range in its own colour, so the two are
+    // never the same colour.
+    if settings.editable {
         let visual = settings.mapping().visual_of_doc(
             doc,
             super::coords::Row::of(line),
             super::coords::Column::of(column),
         );
         let y = place.row_y(visual);
-        painter.rect_filled(
-            egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(1.5, place.row_h)),
-            0.0,
-            settings.palette.text,
-        );
+        let block = super::helix_run::block_caret(ui.ctx());
+        let (width, colour) = if block {
+            let next = doc.next_char(doc.caret());
+            let glyph = if next == doc.caret() {
+                0.0
+            } else {
+                let ch = doc.slice(doc.caret(), next).chars().next().unwrap_or(' ');
+                ui.fonts_mut(|fonts| fonts.glyph_width(font, ch))
+            };
+            if glyph > 0.5 {
+                (glyph, settings.palette.accent.gamma_multiply(0.85))
+            } else {
+                (place.row_h * 0.5, settings.palette.accent)
+            }
+        } else {
+            (1.5, settings.palette.text)
+        };
+        let rect = egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(width, place.row_h));
+        painter.rect_filled(rect, 1.0, colour);
+        // A block over a selection band needs an edge of its own, or the two read as one blob.
+        if block && doc.selection().is_some() {
+            painter.rect_stroke(
+                rect,
+                1.0,
+                egui::Stroke::new(1.0, settings.palette.accent),
+                egui::StrokeKind::Inside,
+            );
+        }
     }
     x_offset
 }
