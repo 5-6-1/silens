@@ -21,6 +21,8 @@ pub(crate) struct Wanted {
     pub(crate) viewport_h: f32,
     pub(crate) row_h: f32,
     pub(crate) max_offset: f32,
+    /// Put the caret in the middle of the page this frame, the way hx centres a search hit.
+    pub(crate) centre: bool,
 }
 
 /// The scroll offset that shows `caret`, or `offset` when the caret should be left alone.
@@ -38,6 +40,9 @@ pub(crate) fn scroll_to_caret(
     let bottom = top + wanted.row_h;
     // hx keeps `scrolloff` rows between the cursor and the edge (five by default): the page starts
     // moving while the cursor is still five rows above the bottom, not only when it reaches it.
+    if wanted.centre {
+        return (top - wanted.viewport_h / 2.0).clamp(0.0, wanted.max_offset);
+    }
     let margin = (SCROLLOFF * wanted.row_h).min(wanted.viewport_h / 3.0);
     let outside = top - margin < offset || bottom + margin > offset + wanted.viewport_h;
     if !outside {

@@ -19,7 +19,7 @@
 //! makes the whole search case-sensitive (smart case). The match is the selection afterwards, with
 //! the head past it, which is why `d` deletes the match and not one character.
 use super::doc::Doc;
-use super::helix::Range;
+use super::helix::{Helix, Range};
 
 /// What has been typed into the `/` or `?` prompt, and which way Enter will search.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -148,6 +148,32 @@ pub(crate) fn submit(doc: &Doc, range: Range, prompt: &Prompt) -> Result<Option<
         range: Range::new(from, to),
         message: wrapped.then(|| "Wrapped around document".to_owned()),
     }))
+}
+
+/// Run one search and put its match on the document.
+///
+/// The match becomes the selection and the document's caret follows it, so the viewer draws the
+/// block on the match's last character — where hx's status column reports it. A search is not an
+/// edit, so this never marks the document dirty, and hx centres the page on the hit.
+pub(crate) fn run(
+    ctx: &egui::Context, doc: &mut Doc, helix: &mut Helix, state: &mut State, text: &str,
+    forward: bool,
+) {
+    let prompt = Prompt { forward, text: text.to_owned() };
+    let landed = match submit(doc, helix.range, &prompt) {
+        Ok(Some(landed)) => landed,
+        // No match leaves the selection alone; a pattern that does not compile says why, as hx does.
+        Ok(None) => return,
+        Err(error) => {
+            state.message = Some(error);
+            return;
+        }
+    };
+    helix.range = landed.range;
+    super::helix_apply::sync(doc, landed.range);
+    super::helix_centre::request(ctx);
+    state.search = Some(Search { query: prompt.text, forward: prompt.forward });
+    state.message = landed.message;
 }
 
 #[cfg(test)]

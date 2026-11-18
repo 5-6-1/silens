@@ -171,6 +171,7 @@ pub(crate) fn view(
             viewport_h,
             row_h,
             max_offset,
+            centre: super::helix_centre::take(ui.ctx()),
         },
         doc,
         settings.mapping(),

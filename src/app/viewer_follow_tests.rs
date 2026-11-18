@@ -5,7 +5,15 @@ use crate::app::doc::Doc;
 use crate::app::mapping::Mapping;
 
 fn page(follow: bool, holding: bool) -> Wanted {
-    Wanted { follow, holding, scroll: 0.0, viewport_h: 400.0, row_h: 20.0, max_offset: 10_000.0 }
+    Wanted {
+        follow,
+        holding,
+        scroll: 0.0,
+        viewport_h: 400.0,
+        row_h: 20.0,
+        max_offset: 10_000.0,
+        centre: false,
+    }
 }
 
 fn lines(count: usize) -> Doc {

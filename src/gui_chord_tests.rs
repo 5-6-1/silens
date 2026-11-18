@@ -263,3 +263,24 @@ fn a_macro_records_and_replays_through_the_window() {
     frame(&ctx, &mut app, vec![typed("qa")]);
     assert_eq!(caret(&app), 8, "the recorded `w` ran a second time");
 }
+
+#[test]
+fn space_y_puts_the_selection_on_the_clipboard() {
+    let ctx = egui::Context::default();
+    let mut app = app_with("one two\n");
+    frame(&ctx, &mut app, Vec::new());
+    // `x` selects the first line; `Space y` copies what it covers.
+    frame(&ctx, &mut app, vec![typed("x")]);
+    frame(&ctx, &mut app, vec![typed(" ")]);
+    let input = egui::RawInput {
+        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 600.0))),
+        events: vec![typed("y")],
+        ..Default::default()
+    };
+    let out = crate::test_frame::run(&ctx, input, |ui| app.viewer_body(ui, true));
+    let copied = out.platform_output.commands.iter().find_map(|command| match command {
+        egui::OutputCommand::CopyText(text) => Some(text.clone()),
+        _ => None,
+    });
+    assert_eq!(copied.as_deref(), Some("one two\n"), "the clipboard holds the line");
+}

@@ -5,14 +5,16 @@ use super::{Action, Menu};
 #[test]
 fn the_space_card_offers_the_document_commands() {
     let menu = Menu::space();
-    assert_eq!(menu.rows.len(), 6);
+    assert_eq!(menu.rows.len(), 8);
     assert_eq!(menu.rows[0].0, "f");
     assert_eq!(menu.action(0), Action::PickFile);
     assert_eq!(menu.action(1), Action::Buffers);
     assert_eq!(menu.action(2), Action::Save);
     assert_eq!(menu.action(3), Action::Undo);
     assert_eq!(menu.action(4), Action::Redo);
-    assert_eq!(menu.action(5), Action::Close);
+    assert_eq!(menu.action(5), Action::YankClipboard);
+    assert_eq!(menu.action(6), Action::PasteClipboard);
+    assert_eq!(menu.action(7), Action::Close);
 }
 
 /// `Space b` is hx's buffer picker: one row per open tab, and the row the reader takes is the tab

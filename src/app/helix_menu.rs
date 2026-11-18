@@ -23,6 +23,10 @@ pub(crate) enum Action {
     Save,
     Undo,
     Redo,
+    /// Copy what the selection covers to the system clipboard (Space y).
+    YankClipboard,
+    /// Put what the clipboard holds where the caret is (Space p).
+    PasteClipboard,
     Close,
 }
 
@@ -61,6 +65,8 @@ impl Menu {
                 ("w", "保存"),
                 ("u", "撤销"),
                 ("U", "重做"),
+                ("y", "复制到剪贴板"),
+                ("p", "从剪贴板粘贴"),
                 ("Esc", "关闭这份列表"),
             ]),
             chosen: 0,
@@ -111,6 +117,8 @@ impl Menu {
             (Kind::Space, 2) => Action::Save,
             (Kind::Space, 3) => Action::Undo,
             (Kind::Space, 4) => Action::Redo,
+            (Kind::Space, 5) => Action::YankClipboard,
+            (Kind::Space, 6) => Action::PasteClipboard,
             (Kind::Buffers, index) => Action::Buffer(index),
             _ => Action::Close,
         }

@@ -8,7 +8,7 @@ use super::helix::{Helix, Key, Mode};
 use super::helix_apply::sync;
 use super::helix_menu::Menu;
 use super::helix_multi::apply;
-use super::helix_search::{self, Prompt, Search};
+use super::helix_search::{self, Prompt};
 
 fn mode_id() -> egui::Id {
     egui::Id::unique("just-open/helix")
@@ -196,7 +196,7 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc) -> bool {
             set_search_state(ctx, search);
             return false;
         }
-        run_search(doc, &mut state, &mut search, &prompt);
+        helix_search::run(ctx, doc, &mut state, &mut search, &prompt.text, prompt.forward);
         set_search_state(ctx, search);
         ctx.data_mut(|data| data.insert_temp(state_id(), state));
         return false;
@@ -217,7 +217,8 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc) -> bool {
             Some(previous) => {
                 let forward = if chars[0] == 'n' { previous.forward } else { !previous.forward };
                 let prompt = Prompt { forward, text: previous.query.clone() };
-                run_search(doc, &mut state, &mut search, &prompt);
+                let (text, forward) = (prompt.text.clone(), prompt.forward);
+                helix_search::run(ctx, doc, &mut state, &mut search, &text, forward);
                 // `N` searches the other way once; it must not rewrite the direction `/` or `?`
                 // set, or the next `n` would go the wrong way.
                 search.search = Some(previous);
@@ -326,25 +327,4 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc) -> bool {
     super::helix_register::write_state(ctx, registers);
     ctx.data_mut(|data| data.insert_temp(state_id(), state));
     changed
-}
-
-/// Run one search and put its match on the document.
-///
-/// The match becomes the selection and the document's caret follows it, so the viewer draws the
-/// block on the match's last character — where hx's status column reports it. A search is not an
-/// edit, so this never marks the document dirty.
-fn run_search(doc: &mut Doc, helix: &mut Helix, search: &mut helix_search::State, prompt: &Prompt) {
-    let landed = match helix_search::submit(doc, helix.range, prompt) {
-        Ok(Some(landed)) => landed,
-        // No match leaves the selection alone; a pattern that does not compile says why, as hx does.
-        Ok(None) => return,
-        Err(error) => {
-            search.message = Some(error);
-            return;
-        }
-    };
-    helix.range = landed.range;
-    sync(doc, landed.range);
-    search.search = Some(Search { query: prompt.text.clone(), forward: prompt.forward });
-    search.message = landed.message;
 }
