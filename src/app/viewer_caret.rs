@@ -73,9 +73,9 @@ pub(crate) fn caret(
                 ui.fonts_mut(|fonts| fonts.glyph_width(font, ch))
             };
             if glyph > 0.5 {
-                (glyph, settings.palette.accent.gamma_multiply(0.45))
+                (glyph, settings.palette.accent)
             } else {
-                (place.row_h * 0.5, settings.palette.accent.gamma_multiply(0.6))
+                (place.row_h * 0.5, settings.palette.accent)
             }
         } else {
             (1.5, settings.palette.text)
@@ -113,14 +113,21 @@ pub(crate) fn caret(
         };
         let rect = egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(width, place.row_h));
         painter.rect_filled(rect, 1.0, colour);
-        // A block over a selection band needs an edge of its own, or the two read as one blob.
-        if block && doc.selection().is_some() {
-            painter.rect_stroke(
-                rect,
-                1.0,
-                egui::Stroke::new(1.0, settings.palette.accent),
-                egui::StrokeKind::Inside,
-            );
+        // hx's cursor inverts the character under it: the block is drawn solid and the glyph is
+        // painted again on top in the paper colour. A translucent block read as "just another
+        // selection" whenever the reader had one, which is what made the cursor disappear.
+        if block {
+            let next = doc.next_char(doc.caret());
+            if next > doc.caret() {
+                let ch = doc.slice(doc.caret(), next).chars().next().unwrap_or(' ');
+                painter.text(
+                    rect.left_top(),
+                    egui::Align2::LEFT_TOP,
+                    ch,
+                    font.clone(),
+                    settings.palette.card,
+                );
+            }
         }
         // The extra selections `C` and `s` make are real: hx draws one block per range, so the
         // reader can see how many cursors a command will act on.
@@ -148,11 +155,13 @@ pub(crate) fn caret(
                 ui.fonts_mut(|fonts| fonts.glyph_width(font, ch))
             };
             let rect = egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(glyph, place.row_h));
-            painter.rect_filled(rect, 1.0, settings.palette.accent.gamma_multiply(0.45));
+            // The copies are a shade lighter than the primary cursor: hx keeps one selection
+            // primary, and the reader needs to see which block a lone command will use.
+            painter.rect_filled(rect, 1.0, settings.palette.accent.gamma_multiply(0.4));
             painter.rect_stroke(
                 rect,
                 1.0,
-                egui::Stroke::new(1.0, settings.palette.accent),
+                egui::Stroke::new(1.0, settings.palette.accent.gamma_multiply(0.6)),
                 egui::StrokeKind::Inside,
             );
         }

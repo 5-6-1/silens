@@ -132,3 +132,34 @@ fn rotating_one_selection_changes_nothing() {
     assert_eq!(doc.text(), "one two\n", "hx rotates a group of one into itself");
     assert_eq!(shape(&helix), vec![(0, 4)]);
 }
+
+#[test]
+fn aligning_pads_the_shorter_column_so_the_heads_line_up() {
+    // hx's `&` measures each head's column and puts spaces before the one left of it.
+    let (mut doc, mut helix) = view("x one\nlong two\n", (2, 3), &[(11, 12)]);
+    let note = apply(&mut doc, Step::AlignSelections, &mut helix);
+    assert!(note.is_none(), "one-line selections align without a message");
+    assert_eq!(doc.text(), "x    one\nlong two\n", "three spaces pad the shorter column");
+}
+
+#[test]
+fn aligning_refuses_a_selection_that_spans_rows() {
+    let (mut doc, mut helix) = view("one\ntwo\n", (0, 5), &[]);
+    let note = apply(&mut doc, Step::AlignSelections, &mut helix);
+    assert_eq!(note, Some("align cannot work with multi line selections"));
+    assert_eq!(doc.text(), "one\ntwo\n", "nothing is written");
+}
+
+#[test]
+fn the_parens_hand_the_primary_role_to_another_selection() {
+    // hx's `)` moves `primary_index` forward by the count, `(` moves it back.
+    let (mut doc, mut helix) = view("aa\nbb\ncc\n", (0, 1), &[(3, 4), (6, 7)]);
+    apply(&mut doc, Step::RotateSelections { forward: true, count: 1 }, &mut helix);
+    assert_eq!((helix.range.from(), helix.range.to()), (3, 4), "the second selection is primary");
+    apply(&mut doc, Step::RotateSelections { forward: true, count: 1 }, &mut helix);
+    assert_eq!((helix.range.from(), helix.range.to()), (6, 7), "and then the third");
+    apply(&mut doc, Step::RotateSelections { forward: false, count: 1 }, &mut helix);
+    assert_eq!((helix.range.from(), helix.range.to()), (3, 4), "`(` comes back");
+    apply(&mut doc, Step::RotateSelections { forward: true, count: 4 }, &mut helix);
+    assert_eq!(helix.others.len(), 2, "three selections stay three");
+}

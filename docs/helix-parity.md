@@ -34,6 +34,8 @@ wrong here even if it looks familiar from vim.
 | — | `Alt-x` `Alt-C` `Alt-J` `` Alt-` `` `Alt-d` `Alt-c` | shrink a selection to whole lines, copy it a line up, join the lines it covers with spaces, upper-case it, delete / change it without yanking |
 | — | `Alt-*` | puts the selection into the search register, escaped, and says so on the prompt row; `n` then finds the next one |
 | — | `Alt-(` `Alt-)` | hand each selection the text of its neighbour, so a column of selections rotates what it holds |
+| — | `(` `)` | hand the primary role to the next / previous selection; the text and the ranges do not move |
+| — | `&` | pad each column of selections so their heads line up; a selection that spans rows is refused |
 | — | `Ctrl-o` `Ctrl-i` | walk the jumplist back to where the last jump started, and forward again |
 | — | `Ctrl-c` | comments out the lines the selections cover, or takes the comments back |
 | — | `Q` `q` | `Q` names a register to record the keys that follow, `q` replays the keys that name holds |
@@ -385,6 +387,31 @@ pty 实测（`/home/yanho/hxpty.py`，`one\ntwo\nthree\n`）：`C` 本身不动�
 一个步骤先按字节位置**从下往上**应用到每个选区，上面一处的编辑因此不会挪动下面还没用到的偏移；
 `d` `x` `c` `~` `R` `p` 以及各种移动都对每个选区生效，状态栏的 `N sel` 数的是这些。
 `y` 也按选区收集：hx 把每个选区的片段各写成寄存器里的一个值，这版照做（见「寄存器」一节）。
+
+`C` 也吃计数：hx 的 `copy_selection_on_next_line` 读 `cx.count()`，`4C` 与连按四次 `C` 得到同样的
+五个光标；这版在 `src/app/helix_multi.rs` 里按计数重复复制。
+
+## 选区顺序与对齐：`(` `)` `&`
+
+hx 的 `(` / `)` 是 `rotate_selections_backward` / `_forward`（`helix-term/src/commands.rs:5280`）：
+只挪 `primary_index`——前向 `(index + count) % len`，后向 `(index + len - count % len) % len`——
+选区和文本都不动，作用是换一个主选区。这版译成 `helix_shape::rotate_order`：主选区换人，
+其余顺序不变，光标跟着新的主选区走。
+
+`&` 是 `align_selections`（`commands.rs:1050`）：按每个选区**头**所在的列分组，同一行里相邻的选区
+依次进下一列；一组里最靠右的那一列决定别人补多少空格，补在选区起点（`range.from()`）。
+跨行的选区直接报 `align cannot work with multi line selections`，一个字也不写。
+这版按字节列算（hx 按 tab 展开后的可视列），写法与重映射在 `helix_shape::align`。
+
+## 光标与选区怎么画
+
+hx 的块状光标只有一个样子：选中一个字符时，那块就是光标，字符反色显示。这版因此把**主光标**
+画成不透明强调色、再用卡片底色把字符画回去（`src/app/viewer_caret.rs`），有没有选区都一样显眼；
+`Helix::others` 的每一处画成**淡一些**的块（`accent.gamma_multiply(0.4)` 填、`0.6` 描边）。
+这些选区覆盖的文本同时由 `src/app/viewer_selection.rs::draw_others` 铺一层更淡的选区底色，
+所以 `Cw`、`s` 找出的多处匹配之后，每处都同时有块光标和选区底。
+
+一处偏差：hx 的状态栏写 `5/5 sels`（当前主选区序号 / 总数），这版只写 `N sel`。
 
 ## 选区形状：`Alt-;` `Alt-:` `Alt-,` `Alt--` `Alt-_`
 

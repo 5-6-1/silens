@@ -130,8 +130,7 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
         Step::Paste { before } => {
             let text = clipboard.unwrap_or(&helix.paste).to_owned();
             if !text.is_empty() {
-                // hx's normal-mode selection covers one character, so `p` goes after it while this
-                // port's cursor can be a point: `y l p` on "xyz" leaves "xyzx" in hx, not "xyxz".
+                // hx's selection covers one character, so `p` goes after it: `ylp` gives "xyzx".
                 let (from, to) = helix.range.min_width_1(doc);
                 let at = if before { from } else { to };
                 doc.replace_range(at, at, &text);
@@ -183,8 +182,8 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
             sync(doc, helix.range);
         }
         Step::SwitchTab { forward } => done.tab = Some(forward),
-        Step::CopyOnNextLine
-        | Step::CopyOnPrevLine
+        Step::CopyOnNextLine { .. }
+        | Step::CopyOnPrevLine { .. }
         | Step::KeepPrimary
         | Step::FlipSelections
         | Step::ForwardSelections
@@ -194,7 +193,9 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
         | Step::ShrinkToLineBounds
         | Step::SearchSelection
         | Step::RotateForward
-        | Step::RotateBackward => {}
+        | Step::RotateBackward
+        | Step::AlignSelections
+        | Step::RotateSelections { .. } => {}
         Step::Leave => doc.session(false),
     }
     // hx leaves SELECT mode as soon as a command edits the text; the range stays.
@@ -204,9 +205,8 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
     done
 }
 
-/// A run of lines with each line break turned into one space, which is what `Alt-J` writes.
-///
-/// Joins the lines a selection covers, transcribing hx's `join_selections_impl`.
+/// Joins the lines a selection covers, transcribing hx's `join_selections_impl`; `Alt-J` writes
+/// a run of lines with each line break turned into one space.
 ///
 /// One edit per line break inside the selection: the break and the next line's leading blanks go,
 /// a single space takes their place, and a next line that holds nothing but blanks adds no space.

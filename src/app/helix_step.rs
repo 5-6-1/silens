@@ -41,8 +41,10 @@ pub(crate) enum Step {
     SwitchTab {
         forward: bool,
     },
-    /// `C`: copy the selection onto the next line, keeping both.
-    CopyOnNextLine,
+    /// `C`: copy the selection onto the next line, keeping both; a count copies that many lines.
+    CopyOnNextLine {
+        count: usize,
+    },
     /// `,`: drop every selection but the primary one.
     KeepPrimary,
     /// `Alt-;`: flip every selection, so a backwards one becomes a forwards one.
@@ -57,8 +59,10 @@ pub(crate) enum Step {
     MergeConsecutive,
     /// `Alt-x`: pull each selection out to the bounds of the lines it covers.
     ShrinkToLineBounds,
-    /// `Alt-C`: copy the selection onto the line above, keeping both.
-    CopyOnPrevLine,
+    /// `Alt-C`: copy the selection onto the line above, keeping both; a count copies that many.
+    CopyOnPrevLine {
+        count: usize,
+    },
     /// `Alt-J`: join the lines each selection covers with single spaces.
     JoinSelections,
     /// `` Alt-` ``: make the selection uppercase.
@@ -73,5 +77,12 @@ pub(crate) enum Step {
     RotateForward,
     /// `Alt-(`: each selection takes the previous one's text.
     RotateBackward,
+    /// `&`: pad the selections' columns so their heads line up.
+    AlignSelections,
+    /// `(` / `)`: hand the primary role to another selection.
+    RotateSelections {
+        forward: bool,
+        count: usize,
+    },
     Leave,
 }

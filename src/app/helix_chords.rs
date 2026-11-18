@@ -78,7 +78,7 @@ pub(crate) fn read(ui: &egui::Ui, inserting: bool) -> Chords {
                 // `Alt-d` / `Alt-c` are the no-yank pair; `Alt-C` copies onto the line above.
                 egui::Key::D if modifiers.alt => chords.step = Some(Step::DeleteNoyank),
                 egui::Key::C if modifiers.alt && modifiers.shift => {
-                    chords.step = Some(Step::CopyOnPrevLine);
+                    chords.step = Some(Step::CopyOnPrevLine { count: 1 });
                 }
                 egui::Key::C if modifiers.alt => chords.step = Some(Step::ChangeNoyank),
                 // `Alt-*` is `Alt-Shift-8` on a US layout, and egui has no `Asterisk` key.

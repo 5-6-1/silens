@@ -12,21 +12,28 @@ use super::helix_apply::{self, Done};
 /// repeats when the selections outnumber them.
 pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, paste: &[String]) -> Done {
     match step {
-        Step::CopyOnNextLine | Step::CopyOnPrevLine => {
-            copy_onto_line(doc, helix, matches!(step, Step::CopyOnNextLine));
+        Step::CopyOnNextLine { count } | Step::CopyOnPrevLine { count } => {
+            // hx reads the count as "this many times": `4C` on a line gives five cursors, and
+            // four presses of `C` give the same five.
+            for _ in 0..count.max(1) {
+                let forward = matches!(step, Step::CopyOnNextLine { .. });
+                copy_onto_line(doc, helix, forward);
+            }
             Done::default()
         }
         Step::KeepPrimary => {
             helix.others.clear();
             Done::default()
         }
-        // The shape verbs change which ranges are selected, never the text.
+        // The shape verbs change which ranges are selected; `&` also pads the text.
         Step::FlipSelections
         | Step::ForwardSelections
         | Step::RemovePrimary
         | Step::MergeSelections
         | Step::MergeConsecutive
-        | Step::ShrinkToLineBounds => {
+        | Step::ShrinkToLineBounds
+        | Step::AlignSelections
+        | Step::RotateSelections { .. } => {
             let note = super::helix_shape::apply(doc, step, helix);
             Done { note, ..Done::default() }
         }

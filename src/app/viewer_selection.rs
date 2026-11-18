@@ -29,12 +29,70 @@ pub(crate) fn span(selected: (usize, usize), window: (usize, usize)) -> Option<(
 /// Paint every visible band of the current selection.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn draw(
-    ui: &egui::Ui, painter: &Painter, doc: &Doc, canvas: &Canvas, map: super::mapping::Mapping<'_>,
-    font: &FontId, first: super::coords::Visual, last: super::coords::Visual, colour: Color32,
+    ui: &egui::Ui, painter: &Painter, doc: &Doc, canvas: &Canvas,
+    settings: &super::viewer_settings::ViewSettings<'_>, font: &FontId,
+    first: super::coords::Visual, last: super::coords::Visual,
 ) {
     let Some((from, to)) = doc.selection() else {
         return;
     };
+    let map = settings.mapping();
+    let colour = settings.palette.selection;
+    bands(ui, painter, doc, canvas, map, font, first, last, &[(from, to)], colour);
+    draw_others(ui, painter, doc, canvas, settings, font, first, last);
+}
+
+/// Paint the bands of the selections `C` and `s` added, dimmer than the primary one.
+///
+/// hx paints every selection the same way; this port keeps the primary in [`Doc`] and the rest in
+/// `Helix::others`, and drawing only the primary made a multi-cursor look like a single cursor
+/// that happened to move twice.
+/// Paint the bands of the selections `C` and `s` added, a shade dimmer than the primary one.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn draw_others(
+    ui: &egui::Ui, painter: &Painter, doc: &Doc, canvas: &Canvas,
+    settings: &super::viewer_settings::ViewSettings<'_>, font: &FontId,
+    first: super::coords::Visual, last: super::coords::Visual,
+) {
+    let ranges: Vec<(usize, usize)> = super::helix_run::others(ui.ctx())
+        .into_iter()
+        .map(|range| (range.from(), range.to()))
+        .filter(|(from, to)| to > from)
+        .collect();
+    if ranges.is_empty() {
+        return;
+    }
+    bands(
+        ui,
+        painter,
+        doc,
+        canvas,
+        settings.mapping(),
+        font,
+        first,
+        last,
+        &ranges,
+        settings.palette.selection.gamma_multiply(0.6),
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn bands(
+    ui: &egui::Ui, painter: &Painter, doc: &Doc, canvas: &Canvas, map: super::mapping::Mapping<'_>,
+    font: &FontId, first: super::coords::Visual, last: super::coords::Visual,
+    ranges: &[(usize, usize)], colour: Color32,
+) {
+    for (from, to) in ranges.iter().copied() {
+        bands_one(ui, painter, doc, canvas, map, font, first, last, (from, to), colour);
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn bands_one(
+    ui: &egui::Ui, painter: &Painter, doc: &Doc, canvas: &Canvas, map: super::mapping::Mapping<'_>,
+    font: &FontId, first: super::coords::Visual, last: super::coords::Visual,
+    (from, to): (usize, usize), colour: Color32,
+) {
     let (start_row, start_column) = doc.line_col(from);
     let (end_row, end_column) = doc.line_col(to);
     let last_visible = canvas.clip.right() - 4.0;

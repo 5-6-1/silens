@@ -170,6 +170,8 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix) -> Option<&'st
         Step::ShrinkToLineBounds => shrink_to_line_bounds(doc, helix),
         Step::RotateForward => rotate(doc, helix, true),
         Step::RotateBackward => rotate(doc, helix, false),
+        Step::AlignSelections => return align(doc, helix),
+        Step::RotateSelections { forward, count } => rotate_order(doc, helix, forward, count),
         _ => {}
     }
     None
@@ -178,3 +180,86 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix) -> Option<&'st
 #[cfg(test)]
 #[path = "helix_shape_tests.rs"]
 mod tests;
+
+/// `&`: pad each column of selections so their heads line up. hx's `align_selections` refuses a
+/// selection that spans rows, measures the head's column (tabs expanded there, measured here as
+/// the byte column inside the row), and inserts spaces at the selection's start.
+fn align(doc: &mut Doc, helix: &mut Helix) -> Option<&'static str> {
+    let primary = helix.range;
+    let mut ranges: Vec<Range> =
+        std::iter::once(primary).chain(helix.others.iter().copied()).collect();
+    ranges.sort_by_key(|range| range.from());
+    let mut columns: Vec<Vec<(usize, usize)>> = Vec::new();
+    let mut last_row = usize::MAX;
+    let mut column = 0;
+    for range in &ranges {
+        let (head_row, head_col) = doc.line_col(range.cursor(doc));
+        let (anchor_row, _) = doc.line_col(range.anchor);
+        if head_row != anchor_row {
+            return Some("align cannot work with multi line selections");
+        }
+        column = if head_row == last_row { column + 1 } else { 0 };
+        if column == columns.len() {
+            columns.push(Vec::new());
+        }
+        columns[column].push((range.from(), head_col));
+        last_row = head_row;
+    }
+    let mut inserts: Vec<(usize, usize)> = Vec::new();
+    for group in &columns {
+        let mut offsets = vec![0usize; group.len()];
+        let widest =
+            group.iter().enumerate().map(|(row, (_, col))| col + offsets[row]).max().unwrap_or(0);
+        for (row, (at, col)) in group.iter().enumerate() {
+            let width = widest.saturating_sub(col + offsets[row]);
+            if width == 0 {
+                continue;
+            }
+            offsets[row] += width;
+            inserts.push((*at, width));
+        }
+    }
+    if inserts.is_empty() {
+        return None;
+    }
+    let shift = |at: usize| {
+        at + inserts.iter().filter(|(pos, _)| *pos <= at).map(|(_, width)| *width).sum::<usize>()
+    };
+    let moved: Vec<(Range, Range)> = ranges
+        .iter()
+        .map(|range| (*range, Range::new(shift(range.anchor), shift(range.head))))
+        .collect();
+    for (at, width) in inserts.iter().rev() {
+        doc.replace_range(*at, *at, &" ".repeat(*width));
+    }
+    let (primary_range, others) = moved
+        .iter()
+        .find(|(from, _)| *from == primary)
+        .map(|(_, to)| {
+            (*to, moved.iter().filter(|(from, _)| *from != primary).map(|(_, to)| *to).collect())
+        })
+        .unwrap_or((Range::point(0), Vec::new()));
+    helix.range = primary_range;
+    helix.others = others;
+    helix.set_mode(super::helix::Mode::Normal);
+    super::helix_apply::sync(doc, helix.range);
+    None
+}
+
+/// `(` and `)`: hand the primary role to another selection. hx's `rotate_selections` only moves
+/// `primary_index` — forward is `(index + count) % len`, backward adds `len - count % len`.
+fn rotate_order(doc: &mut Doc, helix: &mut Helix, forward: bool, count: usize) {
+    let (ranges, index) = sorted(helix);
+    let len = ranges.len();
+    if len < 2 {
+        return;
+    }
+    let count = count % len;
+    let next =
+        if forward { (index + count) % len } else { (index + len.saturating_sub(count)) % len };
+    let primary = ranges[next];
+    helix.range = primary;
+    helix.others =
+        ranges.iter().enumerate().filter(|(at, _)| *at != next).map(|(_, range)| *range).collect();
+    super::helix_apply::sync(doc, primary);
+}

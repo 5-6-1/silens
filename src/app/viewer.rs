@@ -246,17 +246,7 @@ pub(crate) fn view(
     // Selection band next, so the text draws over it. It runs character by character, so
     // selecting a few characters of a long row shows a few characters.
     crate::timing("before selection");
-    super::viewer_selection::draw(
-        ui,
-        &painter,
-        doc,
-        &canvas,
-        settings.mapping(),
-        &font,
-        first,
-        last,
-        settings.palette.selection,
-    );
+    super::viewer_selection::draw(ui, &painter, doc, &canvas, settings, &font, first, last);
     super::viewer_cues::draw_matches(ui, &painter, doc, &canvas, settings, first, last);
 
     {

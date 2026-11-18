@@ -227,7 +227,10 @@ impl Helix {
             'u' => Some(Step::Undo),
             'U' => Some(Step::Redo),
             '%' => Some(Step::SelectAll),
-            'C' => Some(Step::CopyOnNextLine),
+            '&' => Some(Step::AlignSelections),
+            '(' => Some(Step::RotateSelections { forward: false, count }),
+            ')' => Some(Step::RotateSelections { forward: true, count }),
+            'C' => Some(Step::CopyOnNextLine { count }),
             ',' => Some(Step::KeepPrimary),
             'v' => {
                 if self.mode == Mode::Select {
