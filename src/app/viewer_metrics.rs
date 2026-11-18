@@ -30,15 +30,49 @@ thread_local! {
 ///
 /// One galley per line, then a binary search over its cached prefix widths.
 pub(crate) fn column_at(ui: &Ui, text: &str, font: &FontId, target: f32) -> usize {
+    let widths = prefix_widths(ui, text, font);
+    let mut low = 0usize;
+    let mut high = widths.len() - 1;
+    while low < high {
+        let middle = (low + high).div_ceil(2);
+        if widths[middle] <= target {
+            low = middle;
+        } else {
+            high = middle - 1;
+        }
+    }
+    // Round to the nearest boundary rather than always rounding down.
+    if low + 1 < widths.len() && target > (widths[low] + widths[low + 1]) * 0.5 {
+        low += 1;
+    }
+    low
+}
+
+/// Screen x of the cell at `index`, relative to the start of `text`.
+///
+/// The same galley the row draws is the only honest source: egui rounds every glyph's position, so
+/// adding advances (`width` of a prefix) drifts from where the glyphs actually land — on a 13
+/// character line the two disagreed by 0.8 px, and the caret sat beside its own character.
+pub(crate) fn offset(ui: &Ui, text: &str, font: &FontId, index: usize) -> f32 {
+    let widths = prefix_widths(ui, text, font);
+    let last = widths.len() - 1;
+    widths[index.min(last)]
+}
+
+/// Prefix widths of `text`: entry `i` is the cursor x at character `i`, and the last entry the
+/// whole string.
+///
+/// Cached because a frame asks for many columns of the same line: one layout, then lookups.
+fn prefix_widths(ui: &Ui, text: &str, font: &FontId) -> Vec<f32> {
     use std::hash::{Hash, Hasher};
     if text.is_empty() {
-        return 0;
+        return vec![0.0];
     }
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     text.hash(&mut hasher);
     font.size.to_bits().hash(&mut hasher);
     let key = hasher.finish();
-    let widths = PREFIXES.with(|cache| {
+    PREFIXES.with(|cache| {
         if let Some((cached, _, widths)) = cache.borrow().as_ref()
             && *cached == key
         {
@@ -57,22 +91,7 @@ pub(crate) fn column_at(ui: &Ui, text: &str, font: &FontId, target: f32) -> usiz
         let total = widths.last().copied().unwrap_or(0.0);
         *cache.borrow_mut() = Some((key, total, widths.clone()));
         widths
-    });
-    let mut low = 0usize;
-    let mut high = widths.len() - 1;
-    while low < high {
-        let middle = (low + high).div_ceil(2);
-        if widths[middle] <= target {
-            low = middle;
-        } else {
-            high = middle - 1;
-        }
-    }
-    // Round to the nearest boundary rather than always rounding down.
-    if low + 1 < widths.len() && target > (widths[low] + widths[low + 1]) * 0.5 {
-        low += 1;
-    }
-    low
+    })
 }
 
 /// Measure the widths the wrap model needs, from the font that will draw the text.

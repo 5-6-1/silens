@@ -1,4 +1,4 @@
-//! The caret: where it goes this frame, and scrolling it back into view.
+//! The caret: where it goes this frame.
 //!
 //! It used to live in `viewer_cues`, one arithmetic slip away from the rows it sits on; a
 //! separate module makes the shared geometry (`text_util::row_y`) the only way to place it.
@@ -14,7 +14,6 @@ pub(crate) struct Caret {
     pub(crate) first: super::coords::Visual,
     pub(crate) top: f32,
     pub(crate) offset: f32,
-    pub(crate) max_x: f32,
     pub(crate) x_offset: f32,
 }
 
@@ -36,22 +35,55 @@ impl Caret {
     }
 }
 
-/// Draw the caret and, when it moved, scroll it into view horizontally.
+/// Draw the caret.
 ///
-/// The reveal runs on the read-only side too: a search jumps the caret to the hit, and without
-/// it the hit sat off screen to the right — the highlight was there, just not in view.
+/// The horizontal scroll it needs was already decided by the caller, before the rows were
+/// painted: revealing here drew the block over text from the old scroll position.
+///
+/// What the decision needs, gathered so the caller passes one value.
+pub(crate) struct Follow<'a> {
+    pub(crate) clip: egui::Rect,
+    pub(crate) gutter: f32,
+    pub(crate) x_offset: f32,
+    pub(crate) max_x: f32,
+    pub(crate) long: Option<(usize, usize, usize, f32)>,
+    pub(crate) font: &'a egui::FontId,
+}
+
+/// The horizontal scroll this frame wants, so the caret is on screen.
+///
+/// Decided before a single row is drawn: revealing the caret from inside the drawing left the rows
+/// painted at the old scroll position, so a jump to the end of a long line put the block over text
+/// that was no longer under it.
+pub(crate) fn hscroll(
+    ui: &egui::Ui, doc: &Doc, settings: &super::viewer_settings::ViewSettings<'_>, caret: usize,
+    follow: Follow<'_>,
+) -> f32 {
+    let Follow { clip, gutter, x_offset, max_x, long, font } = follow;
+    if settings.wrap_enabled {
+        return x_offset;
+    }
+    let at = super::helix_run::cursor_at(ui.ctx(), doc).unwrap_or(caret);
+    let wanted =
+        caret_x(ui, doc, at, settings, long, super::viewer_cues::Origin { gutter, x_offset }, font);
+    super::viewer_xscroll::reveal(clip, wanted, x_offset, max_x, 24.0)
+}
+
 pub(crate) fn caret(
     ui: &egui::Ui, painter: &egui::Painter, doc: &Doc,
     settings: &super::viewer_settings::ViewSettings<'_>, long: Option<(usize, usize, usize, f32)>,
-    (place, follow, font): (Caret, bool, &egui::FontId),
-) -> f32 {
-    let (line, column) = doc.line_col(doc.caret());
-    let x = caret_x(ui, doc, settings, long, place.gutter, place.x_offset, font);
-    let x_offset = if follow {
-        super::viewer_xscroll::reveal(place.clip, x, place.x_offset, place.max_x, 24.0)
-    } else {
-        place.x_offset
-    };
+    (place, font): (Caret, &egui::FontId),
+) {
+    // hx never draws the cursor at the range's exclusive end. `doc_selection_highlights` in
+    // `helix-term/src/ui/editor.rs` splits every range into a selection span and a one-cell cursor
+    // span at `range.cursor(text)`: forward that is the last covered character, reverse the head,
+    // and there is no special case for linewise ranges. The helix range is the only thing that
+    // knows the direction, so ask it — reading the document's own selection back lost the
+    // direction (`sync` mirrors a reverse range in document order) and put the block one cell off.
+    let cursor = super::helix_run::cursor_at(ui.ctx(), doc).unwrap_or_else(|| doc.caret());
+    let (line, column) = doc.line_col(cursor);
+    let origin = super::viewer_cues::Origin { gutter: place.gutter, x_offset: place.x_offset };
+    let x = caret_x(ui, doc, cursor, settings, long, origin, font);
     // hx's normal mode has no thin line: the cursor is a block over the character it sits on,
     // and at the end of a line it is a half block.
     if settings.editable {
@@ -62,17 +94,6 @@ pub(crate) fn caret(
         );
         let y = place.row_y(visual);
         let block = super::helix_run::block_caret(ui.ctx());
-        // hx never draws the cursor at the range's exclusive end. `doc_selection_highlights` in
-        // `helix-term/src/ui/editor.rs` splits every range into a selection span and a one-cell
-        // cursor span: forward (`head > anchor`) the cursor cell is `prev_grapheme(head)..head`,
-        // reverse it is `head..next_grapheme(head)`, and the selection span stops at that cell.
-        // So the block sits on `range.cursor(text)`, always on the row that character is on —
-        // no special case for linewise ranges, which is what the earlier heuristic invented.
-        let selection = doc.selection();
-        let cursor = match selection {
-            Some((anchor, head)) if head > anchor => doc.prev_char(head),
-            _ => doc.caret(),
-        };
         let next = doc.next_char(cursor);
         let glyph = if next == cursor {
             0.0
@@ -88,16 +109,6 @@ pub(crate) fn caret(
             }
         } else {
             (1.5, settings.palette.text)
-        };
-        // `caret_x` was asked about the document caret, which for a forward range is one character
-        // past the cursor cell: step back over exactly that glyph.
-        let x = if cursor != doc.caret() {
-            x - ui.fonts_mut(|fonts| {
-                let ch = doc.slice(cursor, doc.caret()).chars().next().unwrap_or(' ');
-                fonts.glyph_width(font, ch)
-            })
-        } else {
-            x
         };
         let rect = egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(width, place.row_h));
         painter.rect_filled(rect, 1.0, colour);
@@ -123,13 +134,10 @@ pub(crate) fn caret(
                 super::coords::Column::of(column),
             );
             let y = place.row_y(visual);
-            let row = doc.index_of(line, 0);
-            let before = doc.slice(row, at);
-            let x = place.gutter
-                + ui.fonts_mut(|fonts| {
-                    fonts.layout_no_wrap(before.to_owned(), font.clone(), colour).size().x
-                })
-                - x_offset;
+            // The same measurement the primary uses: a prefix's own total width drifts from where
+            // the row's glyphs land, which showed up as an extra block sitting 0.8 px right of the
+            // character it covers.
+            let x = caret_x(ui, doc, at, settings, long, origin, font);
             let next = doc.next_char(at);
             let glyph = if next == at {
                 place.row_h * 0.5
@@ -149,7 +157,6 @@ pub(crate) fn caret(
             );
         }
     }
-    x_offset
 }
 
 #[cfg(test)]
@@ -165,7 +172,6 @@ mod caret_tests {
             first: super::super::coords::Visual::of(first),
             top: clip.top() + 6.0,
             offset,
-            max_x: 0.0,
             x_offset: 0.0,
         }
     }

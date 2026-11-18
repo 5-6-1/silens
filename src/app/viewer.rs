@@ -162,6 +162,11 @@ pub(crate) fn view(
             follow.then(|| doc.line_col(caret)),
         )
     };
+    // The keys of this very frame may have moved the caret, and the read above happened before the
+    // input pass ran. Reading it again here is what lets the frame that received the key scroll to
+    // where the key put the cursor, instead of scrolling one frame late.
+    let caret = doc.caret();
+    let follow = follow || caret != *settings.followed;
     offset = super::viewer_follow::scroll_to_caret(
         offset,
         super::viewer_follow::Wanted {
@@ -209,6 +214,12 @@ pub(crate) fn view(
         if push != 0.0 {
             x_offset = (x_offset + push * 0.01).clamp(0.0, max_x);
         }
+    }
+    // The horizontal scroll is decided here, before a single row is drawn.
+    if follow {
+        let follow =
+            super::viewer_caret::Follow { clip, gutter, x_offset, max_x, long, font: &font };
+        x_offset = super::viewer_caret::hscroll(ui, doc, settings, caret, follow);
     }
     let window_px = long.map_or(0.0, |(_, _, _, px)| px);
     let wide_chars = super::viewer_xscroll::window_chars(
@@ -294,11 +305,9 @@ pub(crate) fn view(
         first,
         top: clip.top() + TOP_PAD,
         offset,
-        max_x,
         x_offset,
     };
-    x_offset =
-        super::viewer_caret::caret(ui, &painter, doc, settings, long, (place, follow, &font));
+    super::viewer_caret::caret(ui, &painter, doc, settings, long, (place, &font));
 
     super::viewer_cues::composition_underline(
         ui,

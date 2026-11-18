@@ -1,6 +1,10 @@
 //! Every frame-level test module, declared from one place so src/main.rs stays small.
 
 #[cfg(test)]
+#[path = "gui_caret_tests.rs"]
+mod gui_caret_tests;
+
+#[cfg(test)]
 #[path = "gui_tutor_tests.rs"]
 mod gui_tutor_tests;
 

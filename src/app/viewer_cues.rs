@@ -254,15 +254,30 @@ pub(crate) fn composition_underline(
     painter.line_segment([pos2(x, y), pos2(x + width, y)], Stroke::new(1.0, accent));
 }
 
-/// Screen x of the caret.
+/// Where a row's text begins on screen, and how far the page has scrolled sideways.
+///
+/// Both numbers are needed by every horizontal measurement, and passing them as one value keeps
+/// the call readable at the two places that ask where a cell is.
+#[derive(Clone, Copy)]
+pub(crate) struct Origin {
+    pub(crate) gutter: f32,
+    pub(crate) x_offset: f32,
+}
+
+/// Screen x of the cell at `at`.
+///
+/// The caller names the cell, not the document's caret: for a range the two differ (hx's
+/// `Range::cursor` is the last covered character for a forward range and the head for a reverse
+/// one), and asking about `doc.caret()` put the block one cell past the glyph it covers.
 ///
 /// A wrapped row is drawn in chunks, so the x is measured from the start of the caret's own
 /// chunk; measuring from the row's beginning put a caret on the second visual line far right.
 pub(crate) fn caret_x(
-    ui: &egui::Ui, doc: &Doc, settings: &ViewSettings<'_>,
-    long: Option<(usize, usize, usize, f32)>, gutter: f32, x_offset: f32, font: &egui::FontId,
+    ui: &egui::Ui, doc: &Doc, at: usize, settings: &ViewSettings<'_>,
+    long: Option<(usize, usize, usize, f32)>, origin: Origin, font: &egui::FontId,
 ) -> f32 {
-    let (line, column) = doc.line_col(doc.caret());
+    let Origin { gutter, x_offset } = origin;
+    let (line, column) = doc.line_col(at);
     let (base, base_byte, base_px) = match long {
         Some((long_row, chars, bytes, px)) if long_row == line => (chars, bytes, px),
         _ => (0, 0, 0.0),
@@ -288,7 +303,11 @@ pub(crate) fn caret_x(
         None => 0,
     };
     let chunk_start = if base == 0 { chunk_start } else { 0 };
-    let prefix: String =
-        line_text.chars().skip(chunk_start).take(column_in - chunk_start).collect();
-    gutter + base_px - x_offset + super::viewer_metrics::width(ui, &prefix, font)
+    // The drawn glyphs decide, not a sum of advances: egui rounds every glyph's position, so a
+    // prefix's total width drifts from where its last glyph lands and the block sat beside the
+    // character instead of on it. `offset` reads the same galley the row is painted from.
+    let drawn: String =
+        line_text.chars().skip(chunk_start).take(column_in - chunk_start + 1).collect();
+    let within = column_in - chunk_start;
+    gutter + base_px - x_offset + super::viewer_metrics::offset(ui, &drawn, font, within)
 }

@@ -130,7 +130,9 @@ fn shaped_columns(x_offset: f32) -> usize {
     let ctx = Context::default();
     let mut doc = Doc::new(format!("{}\n", "0123456789".repeat(200)));
     let mut rows = RowCache::default();
-    let mut followed = usize::MAX;
+    // The caret has not moved, so this frame does not follow it: a frame that follows it would
+    // scroll the page back to column 0 and measure the unscrolled window instead.
+    let mut followed = 0;
     let mut wrap_cache = None;
     let mut wrap_width = 0.0;
     let mut painted = Vec::new();

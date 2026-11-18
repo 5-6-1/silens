@@ -20,6 +20,18 @@ pub(crate) use super::helix_state::{
 // The selection count and the extra selections live in `helix_multi`, beside the state they read.
 pub(crate) use super::helix_multi::{others, selection_count};
 
+/// The cell the block cursor covers: hx's `Range::cursor`, or `None` when helix is off.
+///
+/// The document mirrors a range in document order and so cannot say which end the reader is on;
+/// the translator's own range can, and the drawing side must use the same answer the commands do.
+pub(crate) fn cursor_at(ctx: &egui::Context, doc: &Doc) -> Option<usize> {
+    if !enabled(ctx) {
+        return None;
+    }
+    let state: Helix = ctx.data(|data| data.get_temp::<Helix>(state_id()).unwrap_or_default());
+    Some(state.range.cursor(doc))
+}
+
 /// Feed this frame's keys to the translator. Returns whether the document changed.
 ///
 /// Text events carry the characters (`h`, `d`, `3`); named keys only matter for Escape. Chords
