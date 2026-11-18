@@ -53,7 +53,13 @@ pub(crate) fn apply(doc: &Doc, range: Range, motion: Motion, count: usize, exten
             } else {
                 // `F` takes the character it found, `T` stops one short of it — the mirror of the
                 // forward pair, where `find` already hands back the slot before the target.
-                Range::new(cursor, if till { doc.next_char(at) } else { at })
+                //
+                // The anchor moves one past the cursor cell first: hx's `find_char_impl` calls
+                // `Range::point(cursor).put_cursor(text, pos, true)`, and `put_cursor` walks an
+                // anchor that ends up right of the target one grapheme forward. Measured on
+                // `abcd` with the cursor on `d`: `F b` then `d` leaves `a` (it deleted `bcd`),
+                // and `T b` then `d` leaves `ab` (it deleted `cd`).
+                Range::new(doc.next_char(cursor), if till { doc.next_char(at) } else { at })
             }
         }
     }
@@ -120,7 +126,10 @@ fn line_end(doc: &Doc, at: usize) -> usize {
     let start = doc.index_of(row, 0);
     let next = doc.index_of(row + 1, 0);
     let end = if next == 0 { doc.len() } else { doc.prev_char(next) };
-    end.max(start)
+    // hx's `goto_line_end_impl` takes `prev_grapheme_boundary` of the line's exclusive end, so the
+    // cursor sits ON the last character. Stopping at the break put the block one cell past the
+    // last glyph — the model said "end of line", the reader saw it hanging off the text.
+    if end > start { doc.prev_char(end) } else { start }
 }
 
 fn first_non_blank(doc: &Doc, at: usize) -> usize {
