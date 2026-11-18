@@ -124,3 +124,16 @@ fn apply_to_each(doc: &mut Doc, step: Step, helix: &mut Helix, paste: &[String])
 #[cfg(test)]
 #[path = "helix_multi_tests.rs"]
 mod tests;
+
+/// How many selections a command will act on: the primary plus the ones `C` and `s` added.
+pub(crate) fn selection_count(ctx: &egui::Context) -> usize {
+    ctx.data(|data| data.get_temp::<Helix>(super::helix_run::state_id()))
+        .map_or(1, |state| 1 + state.others.len())
+}
+
+/// The selections after the primary one, for the pass that draws a block at each.
+pub(crate) fn others(ctx: &egui::Context) -> Vec<Range> {
+    ctx.data(|data| data.get_temp::<Helix>(super::helix_run::state_id()))
+        .map(|state| state.others)
+        .unwrap_or_default()
+}

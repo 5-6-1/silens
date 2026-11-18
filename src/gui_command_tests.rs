@@ -179,3 +179,21 @@ fn escape_leaves_insert_mode_and_control_x_takes_one_off_the_digit() {
     step(&ctx, &mut doc, vec![key(egui::Key::X, egui::Modifiers::CTRL)]);
     assert_eq!(doc.slice(0, doc.len()), "v 4\n");
 }
+
+/// hx's `n` repeats the search in the direction `/` or `?` set, and `N` goes the other way once;
+/// neither rewrites the stored direction (the reader saw `N` flip what the next `n` did).
+#[test]
+fn capital_n_does_not_flip_the_direction_a_slash_set() {
+    let ctx = egui::Context::default();
+    let mut doc = crate::app::doc::Doc::new("a b a b a\n".to_owned());
+    step(&ctx, &mut doc, vec![typed("/")]);
+    step(&ctx, &mut doc, vec![typed("a")]);
+    step(&ctx, &mut doc, vec![enter()]);
+    assert_eq!(doc.selection(), Some((4, 5)), "the first `a` after the cursor");
+    step(&ctx, &mut doc, vec![typed("n")]);
+    assert_eq!(doc.selection(), Some((8, 9)), "`n` goes on forward");
+    step(&ctx, &mut doc, vec![typed("N")]);
+    assert_eq!(doc.selection(), Some((4, 5)), "`N` goes back once");
+    step(&ctx, &mut doc, vec![typed("n")]);
+    assert_eq!(doc.selection(), Some((8, 9)), "`n` still runs forward after an `N`");
+}

@@ -164,6 +164,15 @@ fn apply(ctx: &egui::Context, doc: &mut Doc, state: &mut Helix, kind: Option<Kin
             return;
         }
     };
+    // Every keystroke searches the selections the prompt OPENED with (hx keeps that snapshot and
+    // re-runs the regex on it), not the matches the previous keystroke left behind — searching
+    // those would find nothing as soon as the pattern grew past one character.
+    if let Some(prompt) = read(ctx)
+        && let Some((range, others)) = prompt.snapshot.clone()
+    {
+        set(doc, state, &[range]);
+        state.others = others;
+    }
     let all = selections(state);
     let (result, empty) = match kind {
         Some(Kind::Split) => (Some(super::helix_regex::split_on_matches(doc, &all, &regex)), ""),

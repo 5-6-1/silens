@@ -68,10 +68,8 @@ pub(crate) fn pending_text(ctx: &egui::Context) -> Option<String> {
     ctx.data(|data| data.get_temp::<Helix>(state_id())).and_then(|state| state.pending_text())
 }
 
-/// How many selections `C` has left on the page, for hx's `N sel` on the status line.
-pub(crate) fn selection_count(ctx: &egui::Context) -> usize {
-    ctx.data(|data| data.get_temp::<Helix>(state_id())).map_or(1, |state| 1 + state.others.len())
-}
+// The selection count and the extra selections live in `helix_multi`, beside the state they read.
+pub(crate) use super::helix_multi::{others, selection_count};
 
 /// Whether a prefix card is waiting for the reader's next key.
 pub(crate) fn menu_wants_a_key(ctx: &egui::Context) -> bool {
@@ -218,8 +216,11 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc) -> bool {
         match search.search.clone() {
             Some(previous) => {
                 let forward = if chars[0] == 'n' { previous.forward } else { !previous.forward };
-                let prompt = Prompt { forward, text: previous.query };
+                let prompt = Prompt { forward, text: previous.query.clone() };
                 run_search(doc, &mut state, &mut search, &prompt);
+                // `N` searches the other way once; it must not rewrite the direction `/` or `?`
+                // set, or the next `n` would go the wrong way.
+                search.search = Some(previous);
             }
             // hx answers a repeat with nothing to repeat on the prompt row.
             None => search.message = Some("No more matches".to_owned()),

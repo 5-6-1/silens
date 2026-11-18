@@ -122,6 +122,40 @@ pub(crate) fn caret(
                 egui::StrokeKind::Inside,
             );
         }
+        // The extra selections `C` and `s` make are real: hx draws one block per range, so the
+        // reader can see how many cursors a command will act on.
+        for range in super::helix_run::others(ui.ctx()) {
+            let at = range.cursor(doc);
+            let (line, column) = doc.line_col(at);
+            let visual = settings.mapping().visual_of_doc(
+                doc,
+                super::coords::Row::of(line),
+                super::coords::Column::of(column),
+            );
+            let y = place.row_y(visual);
+            let row = doc.index_of(line, 0);
+            let before = doc.slice(row, at);
+            let x = place.gutter
+                + ui.fonts_mut(|fonts| {
+                    fonts.layout_no_wrap(before.to_owned(), font.clone(), colour).size().x
+                })
+                - x_offset;
+            let next = doc.next_char(at);
+            let glyph = if next == at {
+                place.row_h * 0.5
+            } else {
+                let ch = doc.slice(at, next).chars().next().unwrap_or(' ');
+                ui.fonts_mut(|fonts| fonts.glyph_width(font, ch))
+            };
+            let rect = egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(glyph, place.row_h));
+            painter.rect_filled(rect, 1.0, settings.palette.accent.gamma_multiply(0.45));
+            painter.rect_stroke(
+                rect,
+                1.0,
+                egui::Stroke::new(1.0, settings.palette.accent),
+                egui::StrokeKind::Inside,
+            );
+        }
     }
     x_offset
 }
