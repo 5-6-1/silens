@@ -137,6 +137,8 @@ pub(crate) struct App {
     pub(crate) goto_line: String,
     pub(crate) goto_focus: bool,
     pub(crate) browser_find: bool,
+    /// Keys a control caller asked the window to type, fed one per frame.
+    pub(crate) pending_keys: Vec<egui::Event>,
 }
 
 impl App {
@@ -221,6 +223,7 @@ impl App {
             goto_line: String::new(),
             goto_focus: false,
             browser_find: false,
+            pending_keys: Vec::new(),
         }
     }
 }

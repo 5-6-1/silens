@@ -284,3 +284,48 @@ fn space_y_puts_the_selection_on_the_clipboard() {
     });
     assert_eq!(copied.as_deref(), Some("one two\n"), "the clipboard holds the line");
 }
+
+#[test]
+fn a_control_caller_can_type_for_the_window() {
+    // The MCP `keys` tool and `--cmd keys` feed one event per frame through `control_keys::feed`,
+    // so the chords the desktop tools cannot inject (`4C`, `&`, `(`, `)` and upper case) are
+    // reachable from a script.
+    let ctx = egui::Context::default();
+    let mut app = app_with("one\ntwo\nthree\nfour\nfive\n");
+    let spec = "x4C";
+    let queued = crate::app::control_keys::parse(spec).expect("the spec parses");
+    app.pending_keys = queued;
+    for _ in 0..3 {
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 600.0))),
+            ..Default::default()
+        };
+        let _ = crate::test_frame::run(&ctx, input, |ui| {
+            crate::app::control_keys::feed(&mut app, ui.ctx());
+            app.viewer_body(ui, true);
+        });
+    }
+    assert!(app.pending_keys.is_empty(), "every key was typed");
+    assert_eq!(
+        crate::app::helix_multi::others(&ctx).len(),
+        4,
+        "`x` selected a line and `4C` copied it onto four lines below"
+    );
+}
+
+#[test]
+fn a_control_caller_key_reaches_the_translator() {
+    let ctx = egui::Context::default();
+    let mut app = app_with("one two three\n");
+    app.pending_keys = crate::app::control_keys::parse("w").expect("the spec parses");
+    let input = egui::RawInput {
+        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 600.0))),
+        ..Default::default()
+    };
+    let _ = crate::test_frame::run(&ctx, input, |ui| {
+        crate::app::control_keys::feed(&mut app, ui.ctx());
+        app.viewer_body(ui, true);
+    });
+    let state = app.state[0].edit.editor.as_ref().expect("an editor");
+    assert_eq!(state.selection(), Some((0, 4)), "`w` covered the first word");
+}

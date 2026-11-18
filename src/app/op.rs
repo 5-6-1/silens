@@ -108,6 +108,8 @@ impl Op {
             | Command::Packs
             | Command::SettingsGet(_)
             | Command::Read(_, _)
+            // Answered where it arrives: the keys are queued for the window, not applied here.
+            | Command::Keys(_)
             | Command::Unknown(_) => return None,
         })
     }

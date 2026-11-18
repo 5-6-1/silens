@@ -77,6 +77,8 @@ pub(crate) enum Command {
     Remove(String),
     /// `quit`: close the window.
     Quit,
+    /// `keys <spec>`: type into the window as if the reader had pressed these keys.
+    Keys(String),
     /// Something the parser did not understand.
     Unknown(String),
 }
@@ -208,6 +210,7 @@ impl Command {
             },
             "unfold" => Self::Unfold,
             "quit" => Self::Quit,
+            "keys" if !rest.is_empty() => Self::Keys(rest.to_owned()),
             _ => Self::Unknown(line.to_owned()),
         }
     }
@@ -230,6 +233,7 @@ mod tests {
             "a path may contain spaces; only the verb is split off"
         );
         assert_eq!(Command::parse("find 中文 词"), Command::Find("中文 词".to_owned()));
+        assert_eq!(Command::parse("keys 4C"), Command::Keys("4C".to_owned()));
     }
 
     #[test]

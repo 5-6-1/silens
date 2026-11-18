@@ -157,6 +157,15 @@ impl App {
                 out
             }
             Command::Unknown(line) => format!("error: 不认识这条命令：{line}\n"),
+            // Typing is not a state change: the keys are queued and fed one per frame, so a key
+            // that opens a prompt has its next key land in the next frame, like a reader's.
+            Command::Keys(spec) => match super::control_keys::parse(&spec) {
+                Ok(events) => {
+                    self.pending_keys.extend(events);
+                    format!("ok\t{}\n", self.pending_keys.len())
+                }
+                Err(message) => format!("error: {message}\n"),
+            },
             // Everything else changes the window, and it changes it where the menu does.
             other => match super::op::Op::from_command(&other) {
                 Some(op) => self.run(op).to_line(),

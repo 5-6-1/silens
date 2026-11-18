@@ -1,0 +1,95 @@
+//! `--cmd keys <spec>` and the MCP `keys` tool: let a caller type for the window.
+//!
+//! The editor's key path reads egui's events, so a caller that can name keys can drive the same
+//! path a reader's fingers use — including the chords the desktop tools cannot inject (upper
+//! case, `(`, `)`, `Alt-…`). A bare token is typed character by character (`4C` is two keys,
+//! which is how the count prefix is typed); a chord is `C-x`, `A-x`, `S-x` or a combination.
+
+use egui::{Event, Key, Modifiers};
+
+/// The events a spec names, in the order they should arrive.
+pub(crate) fn parse(spec: &str) -> Result<Vec<Event>, String> {
+    let mut events = Vec::new();
+    for token in spec.split_whitespace() {
+        events.extend(one(token)?);
+    }
+    if events.is_empty() {
+        return Err("keys: nothing to type".to_owned());
+    }
+    Ok(events)
+}
+
+fn one(token: &str) -> Result<Vec<Event>, String> {
+    match token {
+        "Enter" => return Ok(vec![chord(Key::Enter, Modifiers::NONE)]),
+        "Esc" => return Ok(vec![chord(Key::Escape, Modifiers::NONE)]),
+        "Tab" => return Ok(vec![chord(Key::Tab, Modifiers::NONE)]),
+        "Backspace" => return Ok(vec![chord(Key::Backspace, Modifiers::NONE)]),
+        "Delete" => return Ok(vec![chord(Key::Delete, Modifiers::NONE)]),
+        "Space" => return Ok(vec![text(' ')]),
+        _ => {}
+    }
+    // `C-a`, `A-;`, `S-C-A-x`: every part but the last names a modifier.
+    if token.contains('-')
+        && token.len() > 2
+        && token.chars().next().is_some_and(|c| c.is_ascii_uppercase())
+    {
+        let mut parts: Vec<&str> = token.split('-').collect();
+        let last = parts.pop().unwrap_or_default();
+        let mut modifiers = Modifiers::NONE;
+        for part in parts {
+            modifiers |= match part {
+                "C" => Modifiers::CTRL,
+                "A" | "M" => Modifiers::ALT,
+                "S" => Modifiers::SHIFT,
+                other => return Err(format!("keys: unknown modifier `{other}`")),
+            };
+        }
+        let key = named(last).ok_or_else(|| format!("keys: unknown key `{last}`"))?;
+        return Ok(vec![chord(key, modifiers)]);
+    }
+    // Anything else is text: one event per character, exactly what typing it sends.
+    let mut events: Vec<Event> = token.chars().map(text).collect();
+    if events.is_empty() {
+        return Err(format!("keys: `{token}` names nothing"));
+    }
+    events.shrink_to_fit();
+    Ok(events)
+}
+
+fn named(part: &str) -> Option<Key> {
+    let mut chars = part.chars();
+    let first = chars.next()?;
+    if chars.next().is_some() {
+        return None;
+    }
+    if first.is_ascii_alphabetic() {
+        return Key::from_name(&first.to_ascii_lowercase().to_string());
+    }
+    Key::from_name(&first.to_string())
+}
+
+fn text(ch: char) -> Event {
+    Event::Text(ch.to_string())
+}
+
+fn chord(key: Key, modifiers: Modifiers) -> Event {
+    Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers }
+}
+
+/// Hand one queued key to this frame's input, and say whether one moved.
+///
+/// One key per frame on purpose: a key that opens a prompt has to be seen on its own, so the
+/// next key arrives in the next frame — the way a reader's fingers do.
+pub(crate) fn feed(app: &mut crate::App, ctx: &egui::Context) -> bool {
+    let Some(event) = app.pending_keys.first().cloned() else {
+        return false;
+    };
+    app.pending_keys.remove(0);
+    ctx.input_mut(|input| input.events.push(event));
+    true
+}
+
+#[cfg(test)]
+#[path = "control_keys_tests.rs"]
+mod tests;

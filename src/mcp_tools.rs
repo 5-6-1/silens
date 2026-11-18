@@ -69,6 +69,12 @@ pub(crate) const TOOLS: &[Tool] = &[
         line: |args| format!("goto {}", args[0]),
     },
     Tool {
+        name: "keys",
+        description: "在窗口里按键，像读者亲手按一样；`4C` 是逐字输入，`C-a` `A-;` 是组合键",
+        args: &[("keys", "string")],
+        line: |args| format!("keys {}", args[0]),
+    },
+    Tool {
         name: "find",
         description: "在当前文件里查找，返回命中数量与行列",
         args: &[("query", "string")],

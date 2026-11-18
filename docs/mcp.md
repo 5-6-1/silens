@@ -48,7 +48,7 @@
 {"error":{"code":-32002,"message":"还没有 initialize"},"id":1,"jsonrpc":"2.0"}
 ```
 
-## Tools（13 个，与 `--cmd` 一一对应）
+## Tools（与 `--cmd` 一一对应）
 
 | tool | 参数 | 变成的命令 |
 |---|---|---|
@@ -66,6 +66,7 @@
 | `save` | — | `save` |
 | `close` | — | `close` |
 | `read` | `from`, `to`（可省） | `read <from> [to]`：文本本身，最多 4000 行，截断时末行说明范围 |
+| `keys` | `keys` | `keys <spec>`：一帧一个键地送进窗口，大写字母、`(` `)` `&` 与 `C-`/`A-` 组合都能发；裸字符逐个输入 |
 | `tab` | `index` | `tab <index>`：0 基，与 `tabs` 的序号一致 |
 
 ## Resources

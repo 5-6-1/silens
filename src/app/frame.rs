@@ -43,6 +43,9 @@ impl App {
         if self.drain_control() {
             ui.ctx().request_repaint();
         }
+        if super::control_keys::feed(self, ui.ctx()) {
+            ui.ctx().request_repaint();
+        }
         // eframe only paints when something asks it to. The control server wakes the window
         // itself when a command arrives, so an idle window no longer asks for frames at all —
         // which is what kept every core busy when the software renderer was in use.
