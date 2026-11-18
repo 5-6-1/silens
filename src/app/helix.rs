@@ -313,3 +313,7 @@ impl Helix {
 #[cfg(test)]
 #[path = "helix_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "helix_session_tests.rs"]
+mod session_tests;

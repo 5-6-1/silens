@@ -16,14 +16,12 @@ pub(crate) struct Editor {
     encoding: &'static str,
     buffer: Buffer,
     caret: usize,
-    /// The other end of the selection; `None` when nothing is selected.
     anchor: Option<usize>,
-    /// A composition the IME owns: the byte range being composed.
     composition: Option<(usize, usize)>,
-    /// Set by an IME commit this frame, so the platform's duplicate text event is dropped.
     ime_commit: bool,
-    /// Whether the document was edited since the last `take_changed`.
     changed: bool,
+    /// Whether an insert session's undo group is open (`i` … Escape).
+    session_open: bool,
 }
 
 impl Editor {
@@ -63,6 +61,7 @@ impl Editor {
             composition: None,
             ime_commit: false,
             changed: false,
+            session_open: false,
         }
     }
 
@@ -157,16 +156,49 @@ impl Editor {
         self.caret = self.len();
     }
 
+    /// One step back or forward; the caret goes to what the step changed, as hx's does.
     pub(crate) fn undo(&mut self) -> bool {
-        let moved = self.buffer.undo().is_some();
-        self.changed |= moved;
-        moved
+        let Some((id, _)) = self.buffer.undo() else {
+            return false;
+        };
+        self.changed = true;
+        self.follow_change(id, false);
+        true
     }
 
     pub(crate) fn redo(&mut self) -> bool {
-        let moved = self.buffer.redo().is_some();
-        self.changed |= moved;
-        moved
+        let Some((id, _)) = self.buffer.redo() else {
+            return false;
+        };
+        self.changed = true;
+        self.follow_change(id, true);
+        true
+    }
+
+    /// Put the caret on the change `id` made.
+    fn follow_change(&mut self, id: text::TransactionId, forward: bool) {
+        let mut ranges: Vec<std::ops::Range<usize>> =
+            self.buffer.edited_ranges_for_transaction_id::<usize>(id).collect();
+        ranges.sort_by_key(|range| range.start);
+        let at =
+            if forward { ranges.last().map(|r| r.end) } else { ranges.first().map(|r| r.start) };
+        if let Some(at) = at {
+            self.caret = at.min(self.len());
+            self.anchor = None;
+        }
+    }
+
+    /// Open or close the undo group an insert session fills: `i` … Escape is one step.
+    pub(crate) fn session(&mut self, open: bool) {
+        if open == self.session_open {
+            return;
+        }
+        if open {
+            self.buffer.start_transaction();
+        } else {
+            self.buffer.end_transaction();
+        }
+        self.session_open = open;
     }
 
     pub(crate) fn composition(&self) -> Option<(usize, usize)> {

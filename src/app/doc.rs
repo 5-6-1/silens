@@ -30,7 +30,6 @@ impl Doc {
         Self { body: Body::Rope(Box::new(editor)), encoding, caret: 0, anchor: None }
     }
 
-    /// A document from a rope the loader already built and hashed.
     pub(crate) fn from_rope(rope: text::Rope, encoding: &'static str) -> Self {
         Self::wrap(Editor::from_rope(rope, encoding), encoding)
     }
@@ -145,6 +144,13 @@ impl Doc {
         }
     }
 
+    /// Open or close the undo group an insert session fills.
+    pub(crate) fn session(&mut self, open: bool) {
+        if let Body::Rope(editor) = &mut self.body {
+            editor.session(open);
+        }
+    }
+
     pub(crate) fn redo(&mut self) -> bool {
         match &mut self.body {
             Body::Rope(editor) => editor.redo(),
@@ -190,7 +196,6 @@ impl Doc {
         }
     }
 
-    /// The byte offset of the previous character, for a left arrow.
     pub(crate) fn prev_char(&self, offset: usize) -> usize {
         match &self.body {
             Body::Rope(editor) => editor.prev_char(offset),
@@ -198,7 +203,6 @@ impl Doc {
         }
     }
 
-    /// The byte offset of the next character, for a right arrow.
     pub(crate) fn next_char(&self, offset: usize) -> usize {
         match &self.body {
             Body::Rope(editor) => editor.next_char(offset),

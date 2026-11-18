@@ -160,6 +160,7 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
             helix.range = Range::point(at);
             sync(doc, helix.range);
             helix.set_mode(Mode::Insert);
+            doc.session(true);
             done.insert = true;
         }
         Step::Join | Step::JoinSelections => {
@@ -182,7 +183,6 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
             sync(doc, helix.range);
         }
         Step::SwitchTab { forward } => done.tab = Some(forward),
-        // The selection set itself changes, which the document knows nothing about.
         Step::CopyOnNextLine
         | Step::CopyOnPrevLine
         | Step::KeepPrimary
@@ -195,7 +195,7 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
         | Step::SearchSelection
         | Step::RotateForward
         | Step::RotateBackward => {}
-        Step::Leave => {}
+        Step::Leave => doc.session(false),
     }
     // hx leaves SELECT mode as soon as a command edits the text; the range stays.
     if done.changed && helix.mode == Mode::Select {
