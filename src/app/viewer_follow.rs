@@ -8,6 +8,9 @@
 //! every frame while the wrap index was still being walked.
 
 /// What the frame is asking for.
+/// Rows hx keeps between the cursor and the edge of the view (scrolloff).
+const SCROLLOFF: f32 = 5.0;
+
 pub(crate) struct Wanted {
     /// The caret moved this frame.
     pub(crate) follow: bool,
@@ -33,7 +36,10 @@ pub(crate) fn scroll_to_caret(
         .get() as f32;
     let top = visual * wanted.row_h;
     let bottom = top + wanted.row_h;
-    let outside = top < offset || bottom > offset + wanted.viewport_h;
+    // hx keeps `scrolloff` rows between the cursor and the edge (five by default): the page starts
+    // moving while the cursor is still five rows above the bottom, not only when it reaches it.
+    let margin = (SCROLLOFF * wanted.row_h).min(wanted.viewport_h / 3.0);
+    let outside = top - margin < offset || bottom + margin > offset + wanted.viewport_h;
     if !outside {
         return offset;
     }
@@ -44,10 +50,10 @@ pub(crate) fn scroll_to_caret(
     // Scroll by the least that brings the caret back inside, with one row of margin: hx's
     // `ensure_cursor_in_view` does the same, and recentring instead made one `j` past the
     // bottom edge look like a page turn.
-    if top < offset {
-        return (top - wanted.row_h).clamp(0.0, wanted.max_offset);
+    if top < offset + margin {
+        return (top - margin).clamp(0.0, wanted.max_offset);
     }
-    (bottom + wanted.row_h - wanted.viewport_h).clamp(0.0, wanted.max_offset)
+    (bottom + margin - wanted.viewport_h).clamp(0.0, wanted.max_offset)
 }
 
 #[cfg(test)]
