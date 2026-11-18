@@ -88,10 +88,10 @@ pub(crate) fn read(ui: &egui::Ui, inserting: bool) -> Chords {
                 // `Alt-(` and `Alt-)` are `Alt-Shift-9` and `Alt-Shift-0` on a US layout; egui
                 // has no paren key of its own, and hx spells the pair backward and forward.
                 egui::Key::Num9 if modifiers.alt && modifiers.shift => {
-                    chords.step = Some(Step::RotateBackward);
+                    chords.step = Some(Step::RotateForward);
                 }
                 egui::Key::Num0 if modifiers.alt && modifiers.shift => {
-                    chords.step = Some(Step::RotateForward);
+                    chords.step = Some(Step::RotateBackward);
                 }
                 _ => {}
             }

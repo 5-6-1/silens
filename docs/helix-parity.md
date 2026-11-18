@@ -13,10 +13,10 @@ wrong here even if it looks familiar from vim.
 | tutor | keys | notes |
 |---|---|---|
 | 1.1 | `h` `j` `k` `l` | moving collapses the selection back to one character |
-| 1.2–1.4 | `x` `d` | `x` takes the whole line through its line break; `<n>x` takes `n` lines, and a second press grows the block instead of starting over |
+| 1.2–1.4 | `x` `d` | `x` takes the whole line through its line break (hx's linewise range, marked on the range); `<n>x` takes `n` lines, and a second press grows the block instead of starting over; `c` on such a range deletes it and opens a line above, so `x c` leaves an empty line and not a joined one |
 | 1.5 | `i` `a` `I` `A` `o` `O` `Esc` | `Esc` returns to normal mode |
 | 2.1 | `w` `b` `e` | word motions extend from the anchor (`extend_word_impl` puts the head on the word motion's cursor, so `b` from mid-word still covers the character under the cursor); `W` `B` `E` use WORDs (whitespace only) |
-| 3.x | digits, `;`, `X`, `v` | counts, collapse onto the selection's cursor, select mode; `X` is the whole lines the selection touches (`extend_to_line_bounds`), not an upward extension |
+| 3.x | digits, `;`, `X`, `v` | counts, collapse onto the selection's cursor, select mode; `X` is the whole lines the selection touches (`extend_to_line_bounds`), not an upward extension; `v` only switches mode — hx's normal mode is already one character wide, so this port gives an empty range that one character and leaves a range that already covers text alone |
 | 4.1 | `u` `U` | undo / redo |
 | 4.2 | `y` `p` `P` | yank keeps the selection; `p` pastes after it |
 | 6.x | `f` `F` `t` `T` | in-line find; the selection runs from where the cursor was through the character it found, and `t` stops before it |
@@ -27,18 +27,21 @@ wrong here even if it looks familiar from vim.
 | 10.x | `%` | whole file |
 | — | `R` | write the yank over the selection, then select what was written |
 | — | `~` `` ` `` | switch the case of the selection / make it lowercase, touching no other character |
-| 10.x | `/` `?` `n` `N` | search forward / backward with a regex on the prompt row, smart case; `n` repeats, `N` reverses |
+| 10.x | `/` `?` `n` `N` | search forward / backward with a regex on the prompt row, smart case; `n` repeats, `N` reverses; in select mode `n` appends the match as another selection (hx's `Movement::Extend`) instead of moving the set |
 | — | `Ctrl-a` `Ctrl-x` | bump the digit the cursor sits on by `1`, `Ctrl-x` the other way; a count multiplies the step |
 | — | `Ctrl-b` `Ctrl-f` `Ctrl-u` `Ctrl-d` | move the cursor a page up / down, or half a page |
 | — | `Alt-;` `Alt-:` `Alt-,` `Alt--` `Alt-_` | flip a selection, make it point forward, drop the primary one, merge them all, merge the touching ones |
 | — | `Alt-x` `Alt-C` `Alt-J` `` Alt-` `` `Alt-d` `Alt-c` | shrink a selection to whole lines, copy it a line up, join the lines it covers with spaces, upper-case it, delete / change it without yanking |
 | — | `Alt-*` | puts the selection into the search register, escaped, and says so on the prompt row; `n` then finds the next one |
-| — | `Alt-(` `Alt-)` | hand each selection the text of its neighbour, so a column of selections rotates what it holds |
+| — | `Alt-(` `Alt-)` | hand each selection the text of its neighbour, so a column of selections rotates what it holds; `Alt-)` gives each selection the next one's text (hx's forward rotate) and `Alt-(` the previous one's |
 | — | `(` `)` | hand the primary role to the next / previous selection; the text and the ranges do not move |
 | — | `&` | pad each column of selections so their heads line up; a selection that spans rows is refused |
 | — | `Ctrl-o` `Ctrl-i` | walk the jumplist back to where the last jump started, and forward again |
 | — | `Ctrl-c` | comments out the lines the selections cover, or takes the comments back |
-| — | `Q` `q` | `Q` names a register to record the keys that follow, `q` replays the keys that name holds |
+| — | `Q` `q` | `Q` names a register to record the keys that follow, `q` replays the keys that name holds; a recording keeps the text typed in insert mode and the `Esc` that ends it, so a replayed `c …` types the same text and leaves insert mode where the recording did |
+| — | `r` | replaces every character the selection covers with the one typed next, then selects what it wrote; `r` on a whole line turns the line break over too |
+| — | `.` | types the last inserted text again where the cursor is, one insert session at a time, so `A!Escj.` gives a second `!` |
+| — | `mi` `ma` | delete the range inside the brackets around the cursor, or the range including them (`helix_match.rs` reuses hx's pair table) |
 | — | `ms` | surround the selection with a pair; the key after `ms` picks it (`(`, `[`, `"`, …) |
 | — | `C` `,` | `C` copies the selection onto the next line and keeps both; `,` drops every selection but the primary |
 | — | `s` | selects every match of the pattern — hx's regex, compiled the way hx compiles it — inside the selection; the prompt row says `select:` |

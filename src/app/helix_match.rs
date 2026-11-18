@@ -11,7 +11,7 @@ use super::doc::Doc;
 use super::helix::{Helix, Mode, Range};
 use super::helix_apply::sync;
 use super::helix_pairs::matching;
-use super::helix_surround::{add, delete, found, swap};
+use super::helix_surround::{add_to_each, delete, found, swap};
 
 fn stage_id() -> egui::Id {
     egui::Id::unique("just-open/helix-match")
@@ -24,6 +24,8 @@ enum Stage {
     Verb,
     /// `ms`: the character to surround with.
     Add,
+    /// `mi` / `ma`: the pair whose inside (or whole extent) the selection should become.
+    TextObject { around: bool },
     /// `md` / `mr`: the pair to act on.
     Target { replace: bool },
     /// `mr`: the replacement, once the pair is known.
@@ -50,6 +52,8 @@ pub(crate) fn pending(ctx: &egui::Context) -> Option<&'static str> {
     match stage(ctx) {
         Some(Stage::Verb) => Some("m"),
         Some(Stage::Add) => Some("ms"),
+        Some(Stage::TextObject { around: false }) => Some("mi"),
+        Some(Stage::TextObject { around: true }) => Some("ma"),
         Some(Stage::Target { replace: false }) => Some("md"),
         Some(Stage::Target { replace: true }) | Some(Stage::New { .. }) => Some("mr"),
         None => None,
@@ -89,10 +93,33 @@ pub(crate) fn keys(
                     set_stage(ctx, Some(Stage::Target { replace: true }));
                     false
                 }
+                'i' => {
+                    set_stage(ctx, Some(Stage::TextObject { around: false }));
+                    false
+                }
+                'a' => {
+                    set_stage(ctx, Some(Stage::TextObject { around: true }));
+                    false
+                }
                 _ => false,
             },
+            Stage::TextObject { around } => {
+                // hx's text objects take the bracket they name: `mi(` is the text inside the
+                // parentheses around the cursor, `ma(` the parentheses themselves too.
+                let Some((open, close)) = found(doc, state.range, Some(key)) else {
+                    return Some(false);
+                };
+                let open_end = doc.next_char(open);
+                state.range = if around {
+                    Range::new(open, doc.next_char(close))
+                } else {
+                    Range::new(open_end, close)
+                };
+                sync(doc, state.range);
+                true
+            }
             Stage::Add => {
-                state.range = add(doc, state.range, key);
+                add_to_each(doc, state, key);
                 state.set_mode(Mode::Normal);
                 sync(doc, state.range);
                 true

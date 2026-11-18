@@ -157,7 +157,6 @@ pub(crate) const CASES2: &[Case] = &[
 ];
 
 #[test]
-#[ignore = "known defects: run with --ignored to see the list"]
 fn the_tutor_chapters_one_to_six_pass() {
     run_lists(&[CASES, CASES2]);
 }

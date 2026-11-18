@@ -104,7 +104,12 @@ pub(crate) enum Key {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Pending {
     Goto,
-    Find { forward: bool, till: bool },
+    Find {
+        forward: bool,
+        till: bool,
+    },
+    /// `r`: the next character is what the selection is replaced with.
+    Replace,
 }
 
 #[derive(Clone, Debug)]
@@ -117,6 +122,8 @@ pub(crate) struct Helix {
     pending: Option<Pending>,
     /// Remembered for `xp`-style copies; the system clipboard is written alongside.
     pub(crate) paste: String,
+    /// What `.` repeats: the insert command that was used last and the text typed under it.
+    pub(crate) last_insert: Option<(InsertKind, String)>,
 }
 
 impl Default for Helix {
@@ -128,6 +135,7 @@ impl Default for Helix {
             count: None,
             pending: None,
             paste: String::new(),
+            last_insert: None,
         }
     }
 }
@@ -157,6 +165,7 @@ impl Helix {
                 Pending::Find { forward: false, till: false } => 'F',
                 Pending::Find { forward: true, till: true } => 't',
                 Pending::Find { forward: false, till: true } => 'T',
+                Pending::Replace => 'r',
             });
         }
         (!text.is_empty()).then_some(text)
@@ -214,6 +223,10 @@ impl Helix {
             'c' => Some(Step::Change),
             'y' => Some(Step::Yank),
             'R' => Some(Step::Replace),
+            'r' => {
+                self.pending = Some(Pending::Replace);
+                None
+            }
             '~' => Some(Step::SwitchCase),
             '`' => Some(Step::ToLower),
             'p' => Some(Step::Paste { before: false }),
@@ -233,14 +246,17 @@ impl Helix {
             'C' => Some(Step::CopyOnNextLine { count }),
             ',' => Some(Step::KeepPrimary),
             'v' => {
+                // hx's `select_mode` only switches mode, because its normal-mode selection is
+                // already one character wide; this port keeps a point, so the block is made here.
+                // A selection that already covers text stays as it is — an extending `v` ate the
+                // comma after a match in `A-*` + `v n c`. Measured on "abcdef": `ll v d` leaves
+                // "abdef" and `ll v l d` leaves "abef".
                 if self.mode == Mode::Select {
                     self.mode = Mode::Normal;
                     None
                 } else {
-                    // Entering select mode takes the character under the cursor, so each
-                    // following motion grows the range by one more.
                     self.mode = Mode::Select;
-                    Some(Step::Extend { motion: Motion::Right, count: 1 })
+                    Some(Step::SelectMode)
                 }
             }
             'g' => {
@@ -295,6 +311,10 @@ impl Helix {
             Pending::Find { forward, till } => {
                 let count = self.take_count();
                 self.simple(Motion::Find { target: ch, forward, till }, count)
+            }
+            Pending::Replace => {
+                self.take_count();
+                Some(Step::ReplaceChar(ch))
             }
         }
     }

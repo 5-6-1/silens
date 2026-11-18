@@ -317,3 +317,15 @@ fn a_vertical_extend_reaches_the_character_it_lands_on() {
     assert_eq!(run("a\nb\nc\n", "vjjd").0, "\n");
     assert_eq!(run("a\nb\nc\nd\n", "jjvkd").0, "a\n\nd\n");
 }
+
+#[test]
+fn changing_a_whole_line_keeps_its_break() {
+    // hx: `x` marks the lines, and `c` deletes them and opens a line above, so the cursor has
+    // an empty line to type on. `xd` still takes the break with it.
+    let (body, anchor, head, _) = run("abc\ndef\n", "xc");
+    assert_eq!((body.as_str(), anchor, head), ("\ndef\n", 0, 0));
+    let (body, ..) = run("abc\ndef\n", "xd");
+    assert_eq!(body, "def\n");
+    let (body, ..) = run("abc\ndef\n", "x");
+    assert_eq!(body, "abc\ndef\n", "`x` only selects");
+}

@@ -57,8 +57,8 @@ fn the_alt_verbs_have_their_own_keys() {
     // `Alt-*` is `Alt-Shift-8` on a US layout, and egui has no `Asterisk` key.
     assert!(matches!(same(egui::Key::Num8, shifted), Some(Step::SearchSelection)));
     // `Alt-(` and `Alt-)` are `Alt-Shift-9` and `Alt-Shift-0`; hx spells them backward/forward.
-    assert!(matches!(same(egui::Key::Num9, shifted), Some(Step::RotateBackward)));
-    assert!(matches!(same(egui::Key::Num0, shifted), Some(Step::RotateForward)));
+    assert!(matches!(same(egui::Key::Num9, shifted), Some(Step::RotateForward)));
+    assert!(matches!(same(egui::Key::Num0, shifted), Some(Step::RotateBackward)));
 }
 
 #[test]

@@ -6,16 +6,17 @@
 //! ended it. `replay_macro` (`:6584`) reads the register (the unnamed `@` when no name was picked)
 //! and feeds its keys back through the editor.
 //!
-//! This port records the characters the translator would see — text keys only. A chord pressed
-//! during a recording is not written down, because replaying it would have to go through the
-//! key-event path and hx's own recording keeps key names rather than events. Macros live in their
-//! own table instead of in the registers, so a yank and a macro cannot fight over one name; the
-//! prompt row says `record:` / `replay:` while a name is awaited and `recording @x` while it runs.
+//! This port records the keys the translator would see: text characters and `Escape`, which is
+//! what ends an insert and therefore has to survive into the replay — without it the replay stays
+//! in insert mode and the next line's text runs into the line above. Chords pressed during a
+//! recording are not written down. Macros live in their own table instead of in the registers, so
+//! a yank and a macro cannot fight over one name; the prompt row says `record:` / `replay:` while
+//! a name is awaited and `recording @x` while it runs.
 
 use std::collections::BTreeMap;
 
 use super::doc::Doc;
-use super::helix::{Helix, Key};
+use super::helix::{Helix, Key, Mode, Range};
 use super::helix_run::set_message;
 
 /// Which name the last `Q` / `q` is waiting for.
@@ -32,9 +33,9 @@ fn state_id() -> egui::Id {
 /// The recordings by name, plus whatever is being recorded right now.
 #[derive(Clone, Default)]
 pub(crate) struct Macros {
-    slots: BTreeMap<char, String>,
+    slots: BTreeMap<char, Vec<Key>>,
     recording: Option<char>,
-    keys: String,
+    keys: Vec<Key>,
     waiting: Option<Wait>,
 }
 
@@ -58,11 +59,41 @@ pub(crate) fn pending(ctx: &egui::Context) -> Option<String> {
 
 /// Play a recording back through the translator; `feed` then `apply` is the path a typed key
 /// takes, so the replay moves the selections exactly as typing the keys would.
-fn replay(doc: &mut Doc, helix: &mut Helix, keys: &str) {
-    for ch in keys.chars() {
-        if let Some(step) = helix.feed(Key::Char(ch)) {
+fn replay(doc: &mut Doc, helix: &mut Helix, keys: &[Key]) {
+    for &key in keys {
+        // Typing is not a step: in insert mode a character goes straight into the buffer, which is
+        // what a recorded `c …` has to reproduce.
+        if helix.mode == Mode::Insert
+            && let Key::Char(ch) = key
+        {
+            let at = helix.range.to();
+            let mut buf = [0u8; 4];
+            doc.replace_range(at, at, ch.encode_utf8(&mut buf));
+            helix.range = Range::point(at + ch.len_utf8());
+            continue;
+        }
+        if let Some(step) = helix.feed(key) {
             super::helix_multi::apply(doc, step, helix, &[]);
         }
+    }
+}
+
+/// Record the `Escape` that ends an insert, which is the only non-character key a macro keeps.
+pub(crate) fn record_escape(ctx: &egui::Context) {
+    let mut macros = read(ctx);
+    if macros.recording.is_some() && macros.waiting.is_none() {
+        macros.keys.push(Key::Escape);
+        write(ctx, macros);
+    }
+}
+
+/// Record text typed in insert mode. It does not pass through the translator — `viewer_input`
+/// hands it straight to the buffer — so the recording picks it up here.
+pub(crate) fn record_text(ctx: &egui::Context, text: &str) {
+    let mut macros = read(ctx);
+    if macros.recording.is_some() && macros.waiting.is_none() {
+        macros.keys.extend(text.chars().map(Key::Char));
+        write(ctx, macros);
     }
 }
 
@@ -99,7 +130,7 @@ pub(crate) fn consume(ctx: &egui::Context, doc: &mut Doc, helix: &mut Helix, ch:
             }
             // A recorded key is also run, exactly as hx runs the keys it records.
             _ => {
-                macros.keys.push(ch);
+                macros.keys.push(Key::Char(ch));
                 write(ctx, macros);
                 return false;
             }

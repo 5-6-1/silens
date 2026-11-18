@@ -85,7 +85,22 @@ fn copy_onto_line(doc: &mut Doc, helix: &mut Helix, forward: bool) {
 /// The same range one line down (or up), clamped to the line's length.
 fn shift(doc: &Doc, range: Range, forward: bool) -> Option<Range> {
     let (row, _) = doc.line_col(range.from());
-    let target = if forward { row + 1 } else { row.checked_sub(1)? };
+    let width = |row: usize| doc.line_col(doc.index_of(row, usize::MAX)).1;
+    let needed = doc.line_col(range.anchor).1.max(doc.line_col(range.head).1);
+    let mut target = if forward { row + 1 } else { row.checked_sub(1)? };
+    // hx slides the copy past every line too short to hold its column: `ll C` on
+    // "abcdef\nX\nghijkl" puts the second cursor on the third line, because `X` has no column 2.
+    while !range.linewise && target < doc.line_count() && width(target) <= needed {
+        if forward {
+            target += 1;
+        } else {
+            target = target.checked_sub(1)?;
+        }
+    }
+    // A copy has to land on a real line: running off the end of the buffer makes no selection.
+    if target >= doc.line_count() {
+        return None;
+    }
     let next = doc.index_of(target, 0);
     if doc.line_col(next).0 != target {
         return None;

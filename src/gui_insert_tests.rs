@@ -33,7 +33,7 @@ fn typed(ctx: &egui::Context, app: &mut crate::App, spec: &str) -> String {
 }
 
 #[test]
-#[ignore = "multi-cursor typing is still landing off by a byte; run with --ignored"]
+
 fn typing_lands_at_every_selection() {
     let ctx = egui::Context::default();
     let mut app = app_with("one two\nthree four\nfive six\nseven eight\n");
@@ -43,7 +43,7 @@ fn typing_lands_at_every_selection() {
 }
 
 #[test]
-#[ignore = "multi-cursor typing is still landing off by a byte; run with --ignored"]
+
 fn a_brace_surrounds_every_match_of_a_selection() {
     let ctx = egui::Context::default();
     let mut app = app_with("aa\nbb\n");
@@ -53,7 +53,7 @@ fn a_brace_surrounds_every_match_of_a_selection() {
 }
 
 #[test]
-#[ignore = "multi-cursor typing is still landing off by a byte; run with --ignored"]
+
 fn one_undo_takes_back_the_whole_typing() {
     let ctx = egui::Context::default();
     let mut app = app_with("ab\ncd\n");
@@ -63,7 +63,7 @@ fn one_undo_takes_back_the_whole_typing() {
 }
 
 #[test]
-#[ignore = "multi-cursor typing is still landing off by a byte; run with --ignored"]
+
 fn the_reader_s_example_keeps_every_cursor_typing() {
     let ctx = egui::Context::default();
     let mut app = app_with("one\ntwo\nthree\nfour\n");

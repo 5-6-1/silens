@@ -212,40 +212,6 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc) -> bool {
         return false;
     }
 
-    // `/` and `?` open the prompt on the row the hints already use, rather than running a command.
-    if state.pending_text().is_none() && matches!(chars.as_slice(), ['/'] | ['?']) {
-        search.message = None;
-        search.prompt = Some(Prompt { forward: chars[0] == '/', text: String::new() });
-        set_search_state(ctx, search);
-        return false;
-    }
-
-    // `n` repeats the last search, `N` runs it the other way round.
-    if state.pending_text().is_none() && matches!(chars.as_slice(), ['n'] | ['N']) {
-        search.message = None;
-        match search.search.clone() {
-            Some(previous) => {
-                let forward = if chars[0] == 'n' { previous.forward } else { !previous.forward };
-                let prompt = Prompt { forward, text: previous.query.clone() };
-                let (text, forward) = (prompt.text.clone(), prompt.forward);
-                helix_search::run(ctx, doc, &mut state, &mut search, &text, forward);
-                // `N` searches the other way once; it must not rewrite the direction `/` or `?`
-                // set, or the next `n` would go the wrong way.
-                search.search = Some(previous);
-            }
-            // hx answers a repeat with nothing to repeat on the prompt row.
-            None => search.message = Some("No more matches".to_owned()),
-        }
-        set_search_state(ctx, search);
-        ctx.data_mut(|data| data.insert_temp(state_id(), state));
-        return false;
-    }
-    // Any other key clears the message a search left, the way hx's prompt row clears.
-    if search.message.is_some() {
-        search.message = None;
-        set_search_state(ctx, search);
-    }
-
     // `"` and `:` are prompts: whichever is up owns the keys until it closes.
     if let Some(done) = super::helix_gate::keys(ctx, &chars, enter, backspace, escape) {
         ctx.data_mut(|data| data.insert_temp(state_id(), state));
@@ -266,6 +232,50 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc) -> bool {
         super::helix_gate::document_keys(ctx, doc, &mut state, &keys, chords.drop_matching)
     {
         return done;
+    }
+
+    // Nothing owns the row now, so the search keys apply. This has to come after the prompts:
+    // `n`, `/` and `?` are ordinary characters to a prompt that is typing (`s ...know` needs its
+    // `n`, and `:new` its `n`), and stealing them first lost one match of every such pattern.
+    //
+    // `/` and `?` open the prompt on the row the hints already use, rather than running a command.
+    if state.pending_text().is_none() && matches!(chars.as_slice(), ['/'] | ['?']) {
+        search.message = None;
+        search.prompt = Some(Prompt { forward: chars[0] == '/', text: String::new() });
+        set_search_state(ctx, search);
+        return false;
+    }
+
+    // `n` repeats the last search, `N` runs it the other way round.
+    if state.pending_text().is_none() && matches!(chars.as_slice(), ['n'] | ['N']) {
+        search.message = None;
+        match search.search.clone() {
+            Some(previous) => {
+                let forward = if chars[0] == 'n' { previous.forward } else { !previous.forward };
+                let prompt = Prompt { forward, text: previous.query.clone() };
+                let (text, forward) = (prompt.text.clone(), prompt.forward);
+                // In Select mode `n` adds the match to the selection set instead of moving the
+                // primary, which is hx's `extend_search_next`.
+                if state.mode == Mode::Select {
+                    helix_search::extend(ctx, doc, &mut state, &mut search, &text, forward);
+                } else {
+                    helix_search::run(ctx, doc, &mut state, &mut search, &text, forward);
+                }
+                // `N` searches the other way once; it must not rewrite the direction `/` or `?`
+                // set, or the next `n` would go the wrong way.
+                search.search = Some(previous);
+            }
+            // hx answers a repeat with nothing to repeat on the prompt row.
+            None => search.message = Some("No more matches".to_owned()),
+        }
+        set_search_state(ctx, search);
+        ctx.data_mut(|data| data.insert_temp(state_id(), state));
+        return false;
+    }
+    // Any other key clears the message a search left, the way hx's prompt row clears.
+    if search.message.is_some() {
+        search.message = None;
+        set_search_state(ctx, search);
     }
 
     if let Some(delta) = chords.bump {
@@ -309,6 +319,12 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc) -> bool {
         if super::helix_macro::consume(ctx, doc, &mut state, ch) {
             continue;
         }
+        // `.` types the last insert again; it is not a transition the translator knows.
+        if ch == '.' && state.mode == Mode::Normal && state.last_insert.is_some() {
+            changed |= super::helix_insert::repeat(ctx, doc);
+            state = ctx.data_mut(|data| data.get_temp::<Helix>(state_id()).unwrap_or_default());
+            continue;
+        }
         if let Some(step) = state.feed(Key::Char(ch)) {
             super::helix_repeat::remember_step(ctx, &step);
             super::helix_jump::remember(ctx, &state, &step);
@@ -330,6 +346,11 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc) -> bool {
             }
             changed |= done.changed;
         }
+    }
+    if escape {
+        // A recording keeps the Escape that ends an insert; the replay needs it to leave insert
+        // mode where the recording did.
+        super::helix_macro::record_escape(ctx);
     }
     if escape && let Some(step) = state.feed(Key::Escape) {
         changed |= apply(doc, step, &mut state, &paste).changed;

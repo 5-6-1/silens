@@ -19,7 +19,7 @@ pub(crate) struct Case {
     pub(crate) want: &'static str,
 }
 
-fn app_with(text: &str) -> crate::App {
+pub(crate) fn app_with(text: &str) -> crate::App {
     let mut app = crate::App::new();
     app.tabs.push(crate::Document::untitled());
     app.state.push(crate::TabState {
@@ -38,7 +38,7 @@ fn frame(ctx: &egui::Context, app: &mut crate::App) {
     frame_with(ctx, app, Vec::new());
 }
 
-fn frame_with(ctx: &egui::Context, app: &mut crate::App, events: Vec<Event>) {
+pub(crate) fn frame_with(ctx: &egui::Context, app: &mut crate::App, events: Vec<Event>) {
     let input = egui::RawInput {
         screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 600.0))),
         events,

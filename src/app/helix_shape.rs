@@ -141,10 +141,11 @@ fn rotate(doc: &mut Doc, helix: &mut Helix, forward: bool) {
         .collect();
     let bytes: Vec<usize> = texts.iter().map(String::len).collect();
     let mut order: Vec<usize> = (0..texts.len()).collect();
+    // hx's ) moves each selection's contents forward: the first takes what the second had.
     if forward {
-        order.rotate_right(1);
-    } else {
         order.rotate_left(1);
+    } else {
+        order.rotate_right(1);
     }
     // Write from the end so an earlier selection's offset is still the one it had.
     for (index, range) in ranges.iter().enumerate().rev() {

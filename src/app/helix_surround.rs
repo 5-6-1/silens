@@ -6,6 +6,7 @@
 //! measurements are in `docs/helix-parity.md`: `ms(` on the `a` of `abc` gives `(a)bc`, and a `d`
 //! straight afterwards deletes `(a)`, which is what the selection is.
 use super::doc::Doc;
+use super::helix::Helix;
 use super::helix::Range;
 
 /// The two characters `ch` surrounds with: a bracket pairs with its partner, everything else
@@ -78,6 +79,40 @@ pub(crate) fn add(doc: &mut Doc, range: Range, ch: char) -> Range {
     } else {
         Range::new(from, to + widen)
     }
+}
+
+/// `ms`: wrap every selection, from the bottom of the document up.
+///
+/// An insertion below a selection moves it, and one above does not — the same arithmetic
+/// `helix_multi` does for written text, kept here because the pair is two writes, not one step.
+pub(crate) fn add_to_each(doc: &mut Doc, helix: &mut Helix, ch: char) {
+    let mut all: Vec<Range> = helix.others.clone();
+    all.push(helix.range);
+    all.sort_by_key(|range| range.from());
+    if all.len() < 2 {
+        helix.range = add(doc, helix.range, ch);
+        super::helix_apply::sync(doc, helix.range);
+        return;
+    }
+    let mut raw: Vec<(i64, i64, i64)> = Vec::with_capacity(all.len());
+    for range in all.iter().rev() {
+        let moved = add(doc, *range, ch);
+        let delta =
+            (moved.to() as i64 - moved.from() as i64) - (range.to() as i64 - range.from() as i64);
+        raw.push((moved.from() as i64, moved.to() as i64, delta));
+    }
+    raw.reverse();
+    let mut shift = 0i64;
+    let mut placed: Vec<Range> = Vec::with_capacity(raw.len());
+    for (from, to, delta) in &raw {
+        let from = (*from + shift).max(0) as usize;
+        let to = (*to + shift).max(from as i64) as usize;
+        placed.push(Range::new(from, to));
+        shift += delta;
+    }
+    helix.range = placed[0];
+    helix.others = placed[1..].to_vec();
+    super::helix_apply::sync(doc, helix.range);
 }
 
 #[cfg(test)]

@@ -228,6 +228,10 @@ pub(crate) fn keyboard(
                 super::auto_indent::before_typing(doc, &text, indent);
                 super::auto_pair::type_text(doc, &text);
             }
+            // `.` types this again, so it has to be remembered while insert mode is open.
+            super::helix_insert::typed(ui.ctx(), &text);
+            // A recording keeps the same characters, so a replayed `c …` types them again.
+            super::helix_macro::record_text(ui.ctx(), &text);
             changed = true;
         }
     }

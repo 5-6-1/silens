@@ -14,6 +14,8 @@ pub(crate) enum Step {
     },
     /// `;`: keep the head, drop the anchor.
     Collapse,
+    /// `v`: enter select mode, giving an empty range the one-character width hx already has.
+    SelectMode,
     /// `x`: select the line, then the next one, and so on. The count is hx's `count`.
     Line {
         count: usize,
@@ -25,6 +27,8 @@ pub(crate) enum Step {
     Yank,
     /// `R`: write the yank over the selection, staying in normal mode.
     Replace,
+    /// `r`: replace every character the selection covers with the one that followed.
+    ReplaceChar(char),
     /// `~`: swap the case of every character the selection covers.
     SwitchCase,
     /// `` ` ``: make the selection lowercase.

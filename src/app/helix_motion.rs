@@ -51,7 +51,9 @@ pub(crate) fn apply(doc: &Doc, range: Range, motion: Motion, count: usize, exten
                 // "abc.def", `f.` then `d` leaves "def", and `t.` then `d` leaves ".def".
                 Range::new(cursor, doc.next_char(at))
             } else {
-                Range::new(cursor, at)
+                // `F` takes the character it found, `T` stops one short of it — the mirror of the
+                // forward pair, where `find` already hands back the slot before the target.
+                Range::new(cursor, if till { doc.next_char(at) } else { at })
             }
         }
     }

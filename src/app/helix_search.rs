@@ -176,6 +176,29 @@ pub(crate) fn run(
     state.message = landed.message;
 }
 
+/// `n` in Select mode: hx's `extend_search_next` keeps the selections it has and pushes the next
+/// match as one more, which is what makes `/bat` + `A-*` + `v n` cover every `bat` in the buffer
+/// before a single `c` rewrites them all.
+pub(crate) fn extend(
+    ctx: &egui::Context, doc: &mut Doc, helix: &mut Helix, state: &mut State, text: &str,
+    forward: bool,
+) {
+    let prompt = Prompt { forward, text: text.to_owned() };
+    let landed = match submit(doc, helix.range, &prompt) {
+        Ok(Some(landed)) => landed,
+        Ok(None) => return,
+        Err(error) => {
+            state.message = Some(error);
+            return;
+        }
+    };
+    helix.others.push(landed.range);
+    super::helix_apply::sync(doc, helix.range);
+    super::helix_centre::request(ctx);
+    state.search = Some(Search { query: prompt.text, forward: prompt.forward });
+    state.message = landed.message;
+}
+
 #[cfg(test)]
 #[path = "helix_search_tests.rs"]
 mod tests;

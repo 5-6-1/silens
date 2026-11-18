@@ -51,11 +51,11 @@ cargo test --locked
 
 No CI is configured yet; `scripts/check.ps1` is the single entry point a future CI would
 call. The gate is green; keep it that way before each commit. The suite is 7 library tests plus
-795 binary tests; 2 ignored benchmarks, and 6 ignored acceptance cases that encode known defects.
+801 binary tests; the only ignored cases are the two benchmarks.
 
-`cargo test --locked -- --ignored gui_tutor` runs hx's own tutorial as a checklist: one case per
-exercise, fixed keys with the effect the real `hx 25.07.1` produces (see `src/gui_tutor_tests.rs`).
-A failing row there is a defect with a name, not a guess.
+`cargo test --locked gui_tutor` runs hx's own tutorial as a checklist: one case per exercise,
+fixed keys with the effect the real `hx 25.07.1` produces (see `src/gui_tutor_tests.rs`). Both
+chapter suites pass, so the checklist is part of the gate rather than an ignored list.
 
 ## Control channel and MCP
 

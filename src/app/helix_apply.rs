@@ -42,26 +42,24 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
             helix.range = select_line(doc, helix.range, count);
             sync(doc, helix.range);
         }
+        Step::SelectMode => {
+            // hx's `select_mode` only switches mode, because its normal-mode selection is already
+            // one character wide. This port keeps a point there, so an empty range becomes the
+            // block here and a range that already covers text is left exactly as it was —
+            // extending the latter ate the comma after a match in `A-*` + `v n c`.
+            helix.range = widen(doc, helix.range);
+            helix.others = helix.others.iter().map(|range| widen(doc, *range)).collect();
+            sync(doc, helix.range);
+        }
         Step::LineBounds => {
             helix.range = line_bounds(doc, helix.range);
             sync(doc, helix.range);
         }
         Step::Delete | Step::Change | Step::Yank | Step::DeleteNoyank | Step::ChangeNoyank => {
-            let (from, to) = if helix.range.linewise {
-                let first = doc.line_col(helix.range.from()).0;
-                let last = doc.line_col(helix.range.to()).0;
-                let start = doc.index_of(first, 0);
-                // `c` keeps the line break so insert mode opens on an empty line: hx's `x c` on
-                // "abc\ndef" leaves "\ndef", and `x d` leaves "def".
-                let end = if matches!(step, Step::Change | Step::ChangeNoyank) {
-                    line_break_start(doc, last)
-                } else {
-                    doc.index_of(last + 1, 0)
-                };
-                (start, if end == 0 { doc.len() } else { end })
-            } else {
-                helix.range.min_width_1(doc)
-            };
+            // hx's `delete_by_selection` takes every range exactly as it is: a linewise `x`
+            // already reaches past the line break, so nothing is extended here. `c` then opens a
+            // line above the cursor, which is what keeps `x c` on "abc\ndef" at "\ndef".
+            let (from, to) = helix.range.min_width_1(doc);
             let text = doc.slice(from, to);
             // `Alt-d` and `Alt-c` leave the register alone: hx spells them `_noyank`.
             let noyank = matches!(step, Step::DeleteNoyank | Step::ChangeNoyank);
@@ -73,6 +71,14 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
                         done.changed = true;
                         if !noyank {
                             done.yanked.push(text);
+                        }
+                        // hx's `change_selection` on whole lines deletes the line and then opens
+                        // one above the cursor (`open(Open::Above)`), so `x c` leaves an empty
+                        // line to type on instead of eating the break: "abc\ndef" + `xc` is
+                        // "\ndef", not "def".
+                        if helix.range.linewise && matches!(step, Step::Change | Step::ChangeNoyank)
+                        {
+                            doc.replace_range(from, from, "\n");
                         }
                     }
                     helix.range = Range::point(from);
@@ -97,6 +103,16 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
                 helix.range = Range::new(from, from + text.len());
                 sync(doc, helix.range);
             }
+        }
+        Step::ReplaceChar(ch) => {
+            // hx's `r` writes the character once per character the selection covers: `x r X` on
+            // "abcd" fills the whole line, and a two-character selection becomes two copies.
+            let (from, to) = helix.range.min_width_1(doc);
+            let text: String = doc.slice(from, to).chars().map(|_| ch).collect();
+            doc.replace_range(from, to, &text);
+            done.changed = true;
+            helix.range = Range::new(from, from + text.len());
+            sync(doc, helix.range);
         }
         Step::SwitchCase | Step::ToLower | Step::UpperCase => {
             // The selection keeps its extent: `~` on "ab" leaves "AB" selected, so the next key
@@ -142,6 +158,8 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
             }
         }
         Step::Insert(kind) => {
+            // A fresh insert starts a fresh recording; `.` reads it when the session is over.
+            helix.last_insert = Some((kind, String::new()));
             // `o` and `O` open a NEW line: hx inserts a break and leaves the caret there.
             let at = match kind {
                 InsertKind::LineBelow => {
@@ -269,6 +287,14 @@ pub(crate) fn sync(doc: &mut Doc, range: Range) {
 
 /// hx's `extend_word_impl`: the word motion decides where the caret goes and the anchor stays,
 /// which is what makes `w` in Select mode grow the selection instead of replacing it.
+/// hx's `select_mode`: a point becomes the one-character block its normal mode already has.
+fn widen(doc: &Doc, range: Range) -> Range {
+    if range.from() != range.to() || range.to() >= doc.len() {
+        return range;
+    }
+    Range::new(range.anchor, doc.next_char(range.to()))
+}
+
 fn extend(doc: &Doc, range: Range, motion: Motion, count: usize) -> Range {
     let moved = helix_motion::apply(doc, range, motion, count, true);
     let word = matches!(
@@ -302,18 +328,24 @@ fn select_line(doc: &Doc, range: Range, count: usize) -> Range {
     let fewest = |a: usize, b: usize| (a + b).min(doc.line_count());
     let (start_line, end_line) = (doc.line_col(range.from()).0, doc.line_col(range.to()).0);
     let start = doc.index_of(start_line, 0);
-    let end = doc.index_of(fewest(end_line, 1), 0);
-    // Extending to the line bounds is counted as one step.
-    let count = if range.from() != start || range.to() != end {
-        count.max(1).saturating_sub(1)
-    } else {
-        count.max(1)
-    };
-    if range.head >= range.anchor {
-        Range::new(start, doc.index_of(fewest(fewest(end_line, count), 1), 0))
+    // hx counts lines, not presses: `2x` on "aaa\nbbb\nccc" takes the first two lines, and `x x`
+    // lands on the same selection, so a range that already spans whole lines extends from its end.
+    let count = count.max(1);
+    // The last line the range already covers comes from the character before `to`, so a selection
+    // ending exactly on a line break still belongs to the line it covers.
+    let last_line = doc.line_col(doc.prev_char(range.to()).max(range.from())).0;
+    let at_bounds = range.from() == start && range.to() == doc.index_of(last_line + 1, 0);
+    let target = if at_bounds { fewest(last_line, count + 1) } else { fewest(start_line, count) };
+    // hx records the selection as linewise here (`Selection::with_direction` plus the line check
+    // in `selection_is_linewise`), which is what makes `c` keep the break and `C` skip the short
+    // lines instead of sliding a column.
+    let mut picked = if range.head >= range.anchor {
+        Range::new(start, doc.index_of(target, 0))
     } else {
         Range::new(doc.index_of(fewest(end_line, 1), 0), doc.index_of(fewest(start_line, count), 0))
-    }
+    };
+    picked.linewise = true;
+    picked
 }
 
 /// hx's `extend_to_line_bounds` (`X`): the whole lines the selection touches, its direction kept.

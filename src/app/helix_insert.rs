@@ -45,8 +45,10 @@ fn each<'a>(ctx: &Context, doc: &mut Doc, edits: &mut Edit<'a>) -> bool {
         return false;
     }
     let ends = ends(&helix);
-    // Bottom up, so an edit above never moves a cursor that is still to be served; the shifts an
-    // edit hands the cursors below it are added back when the positions go in document order.
+    // Bottom up, so an edit above never moves a cursor that is still to be served — and an edit
+    // above does not shift a cursor below it, which is why the landings are already recorded in
+    // the coordinates the selections were read in. Only the bytes the edits BELOW wrote move a
+    // cursor, and those are added back when the positions go in document order.
     let mut raw = vec![(0usize, 0i64); ends.len()];
     for (index, at) in ends.iter().enumerate().rev() {
         let Some((start, inserted)) = edits(doc, *at) else {
@@ -66,6 +68,48 @@ fn each<'a>(ctx: &Context, doc: &mut Doc, edits: &mut Edit<'a>) -> bool {
     let primary = back.range;
     write(ctx, back);
     doc.move_caret(primary.to().min(doc.len()), false);
+    true
+}
+
+/// Remember the text of the insert session, so `.` can type it again.
+pub(crate) fn typed(ctx: &Context, text: &str) {
+    let mut helix = read(ctx);
+    if helix.mode != Mode::Insert {
+        return;
+    }
+    if let Some((_, typed)) = &mut helix.last_insert {
+        typed.push_str(text);
+        write(ctx, helix);
+    }
+}
+
+/// `.`: run the last insert command again and type the same text.
+///
+/// hx keeps the insertion and replays it at the cursor, so one `A!Esc` followed by `.` gives `!!`
+/// on that line. The recording survives the replay, which is what makes `.` `.` `.` keep going.
+pub(crate) fn repeat(ctx: &Context, doc: &mut Doc) -> bool {
+    let helix = read(ctx);
+    let Some((kind, text)) = helix.last_insert.clone() else {
+        return false;
+    };
+    if text.is_empty() {
+        return false;
+    }
+    let mut state = helix;
+    // Entering the insert command moves the cursor the way the original key did (`A` goes to the
+    // end of the line), and the text then lands through the same path a keystroke takes.
+    super::helix_multi::apply(doc, super::helix_step::Step::Insert(kind), &mut state, &[]);
+    if !typing(ctx, doc, &text) {
+        let at = state.range.to().min(doc.len());
+        doc.replace_range(at, at, &text);
+        state.range = Range::point(at + text.len());
+        super::helix_apply::sync(doc, state.range);
+    }
+    if let Some(leave) = state.feed(super::helix::Key::Escape) {
+        super::helix_multi::apply(doc, leave, &mut state, &[]);
+    }
+    state.last_insert = Some((kind, text));
+    write(ctx, state);
     true
 }
 
