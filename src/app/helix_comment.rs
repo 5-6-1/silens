@@ -3,8 +3,8 @@
 //! hx reads the tokens off the language configuration (`toggle_comments_impl`,
 //! `helix-term/src/commands.rs:5169`) and then hands the work to `helix-core/src/comment.rs`.
 //! This port has no language configuration, so a small table keyed by the file name supplies the
-//! line token; a file whose extension is not in the table gets nothing and a sentence on the
-//! prompt row.
+//! line token. A file whose extension is not in the table — an untitled buffer included — gets
+//! hx's `DEFAULT_COMMENT_TOKEN`, which is what hx comments a language-less buffer with.
 //!
 //! Faithful parts, transcribed from `comment.rs`:
 //!
@@ -26,20 +26,22 @@ use std::path::Path;
 use super::doc::Doc;
 use super::helix::{Helix, Range};
 
-/// hx's `DEFAULT_COMMENT_TOKEN`, used when the file's extension is unknown.
+/// hx's `DEFAULT_COMMENT_TOKEN`, used when the file's extension is unknown or absent.
 const DEFAULT_TOKEN: &str = "#";
 
 /// The line-comment token for a file, by extension.
-fn token_for(path: Option<&Path>) -> Option<&'static str> {
-    let extension = path?.extension()?.to_str()?.to_ascii_lowercase();
-    Some(match extension.as_str() {
+fn token_for(path: Option<&Path>) -> &'static str {
+    let Some(extension) = path.and_then(Path::extension).and_then(|ext| ext.to_str()) else {
+        return DEFAULT_TOKEN;
+    };
+    match extension.to_ascii_lowercase().as_str() {
         "rs" | "c" | "h" | "cc" | "cpp" | "hpp" | "js" | "jsx" | "ts" | "tsx" | "go" | "java"
         | "kt" | "swift" | "css" | "scss" | "zig" | "dart" | "proto" => "//",
         "toml" | "sh" | "bash" | "zsh" | "py" | "yaml" | "yml" | "rb" | "pl" | "r" | "nix"
         | "tf" | "ini" | "conf" | "just" | "mk" => "#",
         "lua" | "sql" | "hs" | "elm" => "--",
         _ => DEFAULT_TOKEN,
-    })
+    }
 }
 
 fn token_id() -> egui::Id {
@@ -48,18 +50,11 @@ fn token_id() -> egui::Id {
 
 /// Publish the active tab's token so the translator, which only sees the document, can comment.
 pub(crate) fn publish(ctx: &egui::Context, path: Option<&Path>) {
-    let token = token_for(path);
-    ctx.data_mut(|data| {
-        if let Some(token) = token {
-            data.insert_temp(token_id(), token);
-        } else {
-            data.remove_temp::<&'static str>(token_id());
-        }
-    });
+    ctx.data_mut(|data| data.insert_temp(token_id(), token_for(path)));
 }
 
-fn token(ctx: &egui::Context) -> Option<&'static str> {
-    ctx.data(|data| data.get_temp::<&'static str>(token_id()))
+fn token(ctx: &egui::Context) -> &'static str {
+    ctx.data(|data| data.get_temp::<&'static str>(token_id())).unwrap_or(DEFAULT_TOKEN)
 }
 
 /// One edit: where, how many bytes it replaces, and what it puts there.
@@ -147,10 +142,7 @@ fn first_non_whitespace(text: &str) -> Option<usize> {
 
 /// `Ctrl-c` / `Alt-c`: comment out the lines the selections cover, or take the comments back.
 pub(crate) fn keys(ctx: &egui::Context, doc: &mut Doc, helix: &mut Helix) -> bool {
-    let Some(token) = token(ctx) else {
-        super::helix_run::set_message(ctx, "no comment token for this file".to_owned());
-        return false;
-    };
+    let token = token(ctx);
     let mut ranges = Vec::with_capacity(helix.others.len() + 1);
     ranges.push(helix.range);
     ranges.extend(helix.others.iter().copied());

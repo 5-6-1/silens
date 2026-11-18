@@ -45,7 +45,11 @@ fn d_deletes_at_every_selection() {
     helix_multi::apply(&mut doc, Step::CopyOnNextLine { count: 1 }, &mut helix, &[]);
     helix_multi::apply(&mut doc, Step::Delete, &mut helix, &[]);
     assert_eq!(doc.text(), "ne\nwo\nthree\n", "the character under each cursor went");
-    assert_eq!(helix.range.from(), 4, "the primary (the copy on `two`) keeps its place");
+    assert_eq!(
+        helix.range.from(),
+        3,
+        "the copy on `two` moved one byte left with the deletion below it"
+    );
 }
 
 #[test]

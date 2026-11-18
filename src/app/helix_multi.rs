@@ -38,7 +38,9 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, paste: &[Strin
         | Step::MergeConsecutive
         | Step::ShrinkToLineBounds
         | Step::AlignSelections
-        | Step::RotateSelections { .. } => {
+        | Step::RotateSelections { .. }
+        | Step::RotateForward
+        | Step::RotateBackward => {
             let note = super::helix_shape::apply(doc, step, helix);
             Done { note, ..Done::default() }
         }
@@ -110,23 +112,36 @@ fn apply_to_each(doc: &mut Doc, step: Step, helix: &mut Helix, paste: &[String])
     all.sort_by_key(|(_, range, _)| std::cmp::Reverse(range.from()));
     let last = paste.last().cloned();
     let mut merged = Done::default();
-    let mut results: Vec<(bool, Range, Vec<String>)> = Vec::new();
+    let mut results: Vec<(bool, Range, Vec<String>, i64)> = Vec::new();
     for (primary, range, index) in all {
         helix.range = range;
         let text = paste.get(index).cloned().or_else(|| last.clone()).unwrap_or_default();
+        let before = doc.len();
         let done = helix_apply::apply(doc, step, helix, Some(&text));
-        results.push((primary, helix.range, done.yanked));
+        // The edits ran bottom up, so a range below an edit keeps its place; the shifts that a
+        // lower edit hands it are added when the results are put back in document order. The
+        // bytes an edit added or took away are the document's change, not the selection's width:
+        // `w` moves a range without writing anything.
+        let delta = doc.len() as i64 - before as i64;
+        results.push((primary, helix.range, done.yanked, delta));
         merged.changed |= done.changed;
         merged.insert |= done.insert;
         merged.tab = merged.tab.or(done.tab);
     }
-    // The edits ran bottom up, but hx's register holds one value per selection in document order.
-    results.sort_by_key(|(_, range, _)| range.from());
-    merged.yanked = results.iter().flat_map(|(_, _, yanked)| yanked.clone()).collect();
-    helix.others =
-        results.iter().filter(|(primary, _, _)| !primary).map(|(_, range, _)| *range).collect();
-    helix.others.sort_by_key(|range| range.from());
-    if let Some((_, primary, _)) = results.iter().find(|(primary, _, _)| *primary) {
+    // The edits ran bottom up; their positions have to be put back in document order, and every
+    // selection below an edit moved by the bytes that edit added or took away.
+    results.sort_by_key(|(_, range, _, _)| range.from());
+    let mut shift = 0i64;
+    let mut placed: Vec<(bool, Range)> = Vec::with_capacity(results.len());
+    for (primary, range, _, delta) in &results {
+        let from = (range.from() as i64 + shift).max(0) as usize;
+        let to = (range.to() as i64 + shift).max(from as i64) as usize;
+        placed.push((*primary, Range::new(from, to)));
+        shift += delta;
+    }
+    merged.yanked = results.iter().flat_map(|(_, _, yanked, _)| yanked.clone()).collect();
+    helix.others = placed.iter().filter(|(primary, _)| !primary).map(|(_, range)| *range).collect();
+    if let Some((_, primary)) = placed.iter().find(|(primary, _)| *primary) {
         helix.range = *primary;
     }
     helix_apply::sync(doc, helix.range);

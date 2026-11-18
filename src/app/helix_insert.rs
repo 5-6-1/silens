@@ -1,0 +1,150 @@
+//! Typing at every selection.
+//!
+//! hx has one selection model: a key typed in insert mode lands at each range, and one undo takes
+//! the session back. This editor keeps the document's single caret as the primary and the other
+//! ranges in `Helix::others`, so the multi-cursor half of insert mode lives here: walk the
+//! selections from the bottom of the file up (an edit below never moves a selection above it),
+//! apply the same edit at each, and hand the new positions back to the translator.
+//!
+//! The edits are written with `Doc::replace_range` rather than the single-caret helpers, so the
+//! new positions follow from the byte counts instead of from where the one document caret happens
+//! to land.
+
+use super::doc::Doc;
+use super::helix::{Helix, Mode, Range};
+use egui::Context;
+
+fn read(ctx: &Context) -> Helix {
+    ctx.data_mut(|data| data.get_temp::<Helix>(super::helix_run::state_id()).unwrap_or_default())
+}
+
+fn write(ctx: &Context, helix: Helix) {
+    ctx.data_mut(|data| data.insert_temp(super::helix_run::state_id(), helix));
+}
+
+/// The ends of the selections in document order.
+fn ends(helix: &Helix) -> Vec<usize> {
+    let mut all = Vec::with_capacity(1 + helix.others.len());
+    all.push(helix.range.to());
+    all.extend(helix.others.iter().map(|range| range.to()));
+    all.sort_unstable();
+    all
+}
+
+/// Edits `positions` the same way, bottom up, and returns where each cursor ends.
+///
+/// `edits` returns the byte range it took and the byte length it put in, so the new cursor is
+/// `start + inserted`; the count of edits below a cursor is added back by the caller's loop.
+/// One edit per selection: it is handed the document and the offset to work at, and returns the
+/// bytes it wrote as `(start, length)` so the selection can follow them.
+pub(crate) type Edit<'a> = dyn FnMut(&mut Doc, usize) -> Option<(usize, usize)> + 'a;
+
+fn each<'a>(ctx: &Context, doc: &mut Doc, edits: &mut Edit<'a>) -> bool {
+    let helix = read(ctx);
+    if helix.others.is_empty() || helix.mode != Mode::Insert {
+        return false;
+    }
+    let ends = ends(&helix);
+    // Bottom up, so an edit above never moves a cursor that is still to be served; the shifts an
+    // edit hands the cursors below it are added back when the positions go in document order.
+    let mut raw = vec![(0usize, 0i64); ends.len()];
+    for (index, at) in ends.iter().enumerate().rev() {
+        let Some((start, inserted)) = edits(doc, *at) else {
+            return false;
+        };
+        raw[index] = (start + inserted, inserted as i64 - (*at - start) as i64);
+    }
+    let mut landed = vec![0usize; ends.len()];
+    let mut shift = 0i64;
+    for (index, (here, delta)) in raw.iter().enumerate() {
+        landed[index] = (*here as i64 + shift).max(0) as usize;
+        shift += delta;
+    }
+    let mut back = helix;
+    back.range = Range::point(landed[0]);
+    back.others = landed[1..].iter().map(|at| Range::point(*at)).collect();
+    let primary = back.range;
+    write(ctx, back);
+    doc.move_caret(primary.to().min(doc.len()), false);
+    true
+}
+
+/// Type `text` at every selection.
+pub(crate) fn typing(ctx: &Context, doc: &mut Doc, text: &str) -> bool {
+    let text = text.to_owned();
+    each(ctx, doc, &mut |doc, at| {
+        let at = at.min(doc.len());
+        if std::env::var_os("JUST_OPEN_INSERT_LOG").is_some() {
+            eprintln!("[insert] typing at={at} len={} text={text:?}", doc.len());
+        }
+        doc.replace_range(at, at, &text);
+        Some((at, text.len()))
+    })
+}
+
+/// Backspace at every selection: the character before each cursor goes.
+pub(crate) fn backspace(ctx: &Context, doc: &mut Doc) -> bool {
+    each(ctx, doc, &mut |doc, at| {
+        let at = at.min(doc.len());
+        let start = doc.prev_char(at);
+        if start == at {
+            return Some((at, 0));
+        }
+        doc.replace_range(start, at, "");
+        Some((start, 0))
+    })
+}
+
+/// Delete forward at every selection.
+pub(crate) fn delete(ctx: &Context, doc: &mut Doc) -> bool {
+    each(ctx, doc, &mut |doc, at| {
+        let at = at.min(doc.len());
+        let end = doc.next_char(at);
+        if end == at {
+            return Some((at, 0));
+        }
+        doc.replace_range(at, end, "");
+        Some((at, 0))
+    })
+}
+
+/// A newline at every selection.
+pub(crate) fn enter(ctx: &Context, doc: &mut Doc, indent: Option<&str>) -> bool {
+    let unit = indent.unwrap_or("").to_owned();
+    each(ctx, doc, &mut |doc, at| {
+        let at = at.min(doc.len());
+        doc.replace_range(at, at, "\n");
+        if !unit.is_empty() {
+            doc.replace_range(at + 1, at + 1, &unit);
+        }
+        Some((at, 1 + unit.len()))
+    })
+}
+
+/// Backspace and Delete, at every selection when there are several.
+///
+/// One selection falls through to the single-caret helpers, which keep the editor's own
+/// indentation rules; with several, the plain byte edit is what hx does at each range.
+pub(crate) fn key(ctx: &Context, doc: &mut Doc, key: egui::Key, indent: Option<&str>) -> bool {
+    match key {
+        egui::Key::Backspace => {
+            if !backspace(ctx, doc) {
+                super::auto_pair::backspace(doc);
+            }
+            true
+        }
+        egui::Key::Delete => {
+            if !delete(ctx, doc) {
+                doc.delete_forward();
+            }
+            true
+        }
+        egui::Key::Enter => {
+            if !enter(ctx, doc, indent) {
+                super::auto_indent::enter(doc, indent);
+            }
+            true
+        }
+        _ => false,
+    }
+}

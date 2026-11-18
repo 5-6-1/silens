@@ -162,7 +162,17 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc) -> bool {
         close_menu(ctx);
     }
     // `Space` opens the card of what can be done to the file; the space itself is not a command.
-    if state.mode == Mode::Normal && chars == [char::from(b' ')] {
+    // A prompt or a pending key owns the space first: `s a b` and `f ` type it, they do not open
+    // the card, and a query may start with one.
+    let typing_into_a_prompt = search_state(ctx).prompt.is_some()
+        || super::helix_select::line(ctx).is_some()
+        || super::helix_picker::prompt(ctx).is_some()
+        || super::helix_command::is_open(ctx);
+    if state.mode == Mode::Normal
+        && chars == [char::from(b' ')]
+        && !typing_into_a_prompt
+        && state.pending_text().is_none()
+    {
         // The same key twice closes the card it opened.
         if menu(ctx).is_some() {
             close_menu(ctx);

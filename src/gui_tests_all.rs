@@ -1,0 +1,69 @@
+//! Every frame-level test module, declared from one place so src/main.rs stays small.
+
+#[cfg(test)]
+#[path = "gui_tutor_tests.rs"]
+mod gui_tutor_tests;
+
+#[cfg(test)]
+#[path = "gui_binary_tests.rs"]
+mod gui_binary_tests;
+
+#[cfg(test)]
+#[path = "gui_complete_tests.rs"]
+mod gui_complete_tests;
+
+#[cfg(test)]
+#[path = "gui_menu_tests.rs"]
+mod gui_menu_tests;
+
+#[cfg(test)]
+#[path = "gui_helix_tests.rs"]
+mod gui_helix_tests;
+
+#[cfg(test)]
+#[path = "gui_chord_tests.rs"]
+mod gui_chord_tests;
+
+#[cfg(test)]
+#[path = "gui_insert_probe_tests.rs"]
+mod gui_insert_probe_tests;
+
+#[cfg(test)]
+#[path = "gui_insert_tests.rs"]
+mod gui_insert_tests;
+
+#[cfg(test)]
+#[path = "gui_tutor_a_tests.rs"]
+mod gui_tutor_a_tests;
+
+#[cfg(test)]
+#[path = "gui_tutor_b_tests.rs"]
+mod gui_tutor_b_tests;
+
+#[cfg(test)]
+#[path = "gui_view_tests.rs"]
+mod gui_view_tests;
+
+#[cfg(test)]
+#[path = "gui_helix_menu_tests.rs"]
+mod gui_helix_menu_tests;
+
+#[cfg(test)]
+#[path = "gui_status_tests.rs"]
+mod gui_status_tests;
+
+#[cfg(test)]
+#[path = "gui_command_tests.rs"]
+mod gui_command_tests;
+
+#[cfg(test)]
+#[path = "gui_repeat_tests.rs"]
+mod gui_repeat_tests;
+
+#[cfg(test)]
+#[path = "gui_tests.rs"]
+mod gui_tests;
+
+#[cfg(test)]
+#[path = "gui_undo_tests.rs"]
+mod gui_undo_tests;

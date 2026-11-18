@@ -76,11 +76,12 @@ fn a_published_token_comments_the_lines_the_selection_covers() {
 }
 
 #[test]
-fn a_file_without_a_known_name_says_why_it_cannot_comment() {
+fn a_file_without_a_known_name_gets_hxs_default_token() {
     let ctx = egui::Context::default();
-    // No published token at all: the untitled tab's case.
+    // No published token at all: the untitled tab's case. hx comments a buffer with no language
+    // with `DEFAULT_COMMENT_TOKEN`, which is `#`, so the line does get commented.
     let mut doc = Doc::new("one\n".to_owned());
     let mut helix = crate::app::helix::Helix::default();
-    assert!(!super::keys(&ctx, &mut doc, &mut helix));
-    assert_eq!(doc.bytes_in(0, doc.len()), "one\n", "nothing was written");
+    assert!(super::keys(&ctx, &mut doc, &mut helix));
+    assert_eq!(doc.bytes_in(0, doc.len()), "# one\n");
 }

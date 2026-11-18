@@ -294,50 +294,5 @@ mod test_frame;
 mod key_tests;
 
 #[cfg(test)]
-#[path = "gui_binary_tests.rs"]
-mod gui_binary_tests;
-#[cfg(test)]
-#[path = "gui_complete_tests.rs"]
-mod gui_complete_tests;
-
-#[cfg(test)]
-#[path = "gui_menu_tests.rs"]
-mod gui_menu_tests;
-
-#[cfg(test)]
-#[path = "gui_helix_tests.rs"]
-mod gui_helix_tests;
-
-#[cfg(test)]
-#[path = "gui_chord_tests.rs"]
-mod gui_chord_tests;
-#[cfg(test)]
-#[path = "gui_view_tests.rs"]
-mod gui_view_tests;
-
-#[cfg(test)]
-#[path = "gui_helix_menu_tests.rs"]
-mod gui_helix_menu_tests;
-
-#[cfg(test)]
-#[path = "gui_status_tests.rs"]
-mod gui_status_tests;
-
-#[cfg(test)]
-#[path = "gui_command_tests.rs"]
-mod gui_command_tests;
-
-#[cfg(test)]
-#[path = "gui_repeat_tests.rs"]
-mod gui_repeat_tests;
-
-#[cfg(test)]
-#[path = "gui_tests.rs"]
-mod gui_tests;
-#[cfg(test)]
-#[path = "gui_undo_tests.rs"]
-mod gui_undo_tests;
-
-#[cfg(test)]
-#[path = "limits_tests.rs"]
-mod limits_tests;
+#[path = "gui_tests_all.rs"]
+mod gui_tests_all;

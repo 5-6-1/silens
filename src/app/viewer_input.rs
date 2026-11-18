@@ -221,9 +221,13 @@ pub(crate) fn keyboard(
         }
 
         if editable {
-            // A closing bracket typed at the margin gives one level back before it lands.
-            super::auto_indent::before_typing(doc, &text, indent);
-            super::auto_pair::type_text(doc, &text);
+            // hx types at every selection; with one selection this falls through to the ordinary
+            // single-caret path, which is what the rest of the editor expects.
+            if !super::helix_insert::typing(ui.ctx(), doc, &text) {
+                // A closing bracket typed at the margin gives one level back before it lands.
+                super::auto_indent::before_typing(doc, &text, indent);
+                super::auto_pair::type_text(doc, &text);
+            }
             changed = true;
         }
     }
@@ -242,16 +246,14 @@ pub(crate) fn keyboard(
             continue;
         }
         match key {
-            egui::Key::Backspace if editable => {
-                super::auto_pair::backspace(doc);
-                changed = true;
-            }
-            egui::Key::Delete if editable => {
-                doc.delete_forward();
-                changed = true;
+            // hx edits at every selection; one selection falls back to the single-caret helpers.
+            egui::Key::Backspace | egui::Key::Delete if editable => {
+                changed |= super::helix_insert::key(ui.ctx(), doc, key, indent);
             }
             egui::Key::Enter if !block_enter && editable => {
-                super::auto_indent::enter(doc, indent);
+                if !super::helix_insert::enter(ui.ctx(), doc, indent) {
+                    super::auto_indent::enter(doc, indent);
+                }
                 changed = true;
             }
             egui::Key::ArrowLeft => {
