@@ -44,6 +44,7 @@ just-open --cmd find TARGET     # 在当前文件里查找，读回命中行号�
 | `close` | `ok closed` |
 | `quit` | `ok bye`，窗口在下一帧关闭（有未保存内容时照例先问） |
 | `keys <spec>` | `ok <n>`：把 `spec` 排成的按键送进窗口，一帧一个，像读者亲手按。裸字符逐个输入（`4C` 是 `4` 再 `C`），组合键写 `C-x` `A-x` `S-x`，名字键写 `Enter` `Esc` `Tab` `Space` `Backspace` `Delete`；认不出的键报 `error:` |
+| `view` | JSON：界面最近一帧画了什么——可见行的文字、被选中的列段（`sel`/`other_sel`）、主光标与其他光标所在的行列（`caret`/`other_caret`）。它和绘制用的是同一套映射，所以"实际对、显示错"这类问题可以直接断言 |
 
 旧名字照常可用：`config 纯文本` 与 `config 高亮` 都落到「默认」。
 

@@ -40,7 +40,7 @@ impl App {
         theme::begin_frame();
         // A command changed something on the server's thread: the window has to be told, or it
         // keeps the pixels from before the command.
-        if self.drain_control() {
+        if self.drain_control(ui.ctx()) {
             ui.ctx().request_repaint();
         }
         if super::control_keys::feed(self, ui.ctx()) {

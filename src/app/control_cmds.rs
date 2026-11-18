@@ -39,7 +39,7 @@ impl App {
     /// The caller has to ask for a repaint when the answer is yes: a command arrives on the
     /// server's thread and moves the caret, and without the repaint the window keeps showing the
     /// pixels from before it — a jump to byte 524 287 700 looked like nothing had happened.
-    pub(crate) fn drain_control(&mut self) -> bool {
+    pub(crate) fn drain_control(&mut self, ctx: &egui::Context) -> bool {
         let Some(server) = self.control.as_mut() else {
             return false;
         };
@@ -52,15 +52,18 @@ impl App {
         let answered = !pending.is_empty();
         for request in pending {
             let started = std::time::Instant::now();
-            let answer = self.answer(request.command);
+            let answer = self.answer(ctx, request.command);
             let _ = request.reply.send(answer);
             crate::timing(&format!("control answered in {} ms", started.elapsed().as_millis()));
         }
         answered
     }
 
-    fn answer(&mut self, command: Command) -> String {
+    fn answer(&mut self, ctx: &egui::Context, command: Command) -> String {
         match command {
+            // The window as the last frame drew it: visible rows, what is selected, where the
+            // cursors are. A drawing bug is a `view` away from being a failing test.
+            Command::View => crate::app::view_snapshot::json(ctx),
             Command::Tabs => {
                 let mut out = String::new();
                 for (index, tab) in self.tabs.iter().enumerate() {

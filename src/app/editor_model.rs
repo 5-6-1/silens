@@ -1,14 +1,12 @@
 //! The editor: a [`text::Buffer`] plus a caret and a selection.
 //!
-//! The hard part of a text editor is the model — rope, anchors, transactions, undo. That part
-//! is Zed's (vendored under `vendor/zed`); this file remembers the caret and turns a keystroke
-//! into one transaction.
+//! The model — rope, anchors, transactions, undo — is Zed's (vendored under `vendor/zed`); this
+//! file remembers the caret and turns a keystroke into one transaction.
 //!
-//! Offsets here are **byte** offsets, because that is what `text::Buffer` speaks. Line and
-//! column are derived from them through the rope, which costs O(log n) instead of a scan.
+//! Offsets here are **byte** offsets, because that is what `text::Buffer` speaks; line and column
+//! come from the rope, which costs O(log n) instead of a scan.
 
 use std::path::Path;
-
 use text::{Buffer, BufferId, BufferSnapshot, ReplicaId};
 
 /// One editable document.
@@ -38,10 +36,9 @@ impl Editor {
 
     /// A model from a rope that is already built.
     ///
-    /// The big-file path appends chunk by chunk as it reads, so the text never exists as one
-    /// `String` — which on a gigabyte file meant three copies at once and 1552 ms spent copying
-    /// into the rope. The rope it hands over is already normalised (LF only), which is what
-    /// `from_text` would have produced anyway; only the file's stated ending differs.
+    /// The big-file path appends chunk by chunk, so the text never exists as one `String` (three
+    /// copies at once on a gigabyte file cost 1552 ms of copying); the rope handed over is already
+    /// normalised to LF, which is what `from_text` would have produced anyway.
     pub(crate) fn from_rope(rope: text::Rope, encoding: &'static str) -> Self {
         let buffer = Buffer::new_normalized(
             ReplicaId::LOCAL,
@@ -158,6 +155,8 @@ impl Editor {
 
     /// One step back or forward; the caret goes to what the step changed, as hx's does.
     pub(crate) fn undo(&mut self) -> bool {
+        // An open session makes `pop_undo` assert `transaction_depth == 0` and skip the frame.
+        self.session(false);
         let Some((id, _)) = self.buffer.undo() else {
             return false;
         };
@@ -167,6 +166,7 @@ impl Editor {
     }
 
     pub(crate) fn redo(&mut self) -> bool {
+        self.session(false);
         let Some((id, _)) = self.buffer.redo() else {
             return false;
         };

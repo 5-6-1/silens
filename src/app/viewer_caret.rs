@@ -53,25 +53,34 @@ pub(crate) fn caret(
         place.x_offset
     };
     // hx's normal mode has no thin line: the cursor is a block over the character it sits on,
-    // and at the end of a line it is a half block. The fill is translucent so the glyph under it
-    // still reads; the selection pass paints a whole range in its own colour, so the two are
-    // never the same colour.
+    // and at the end of a line it is a half block.
     if settings.editable {
         let visual = settings.mapping().visual_of_doc(
             doc,
             super::coords::Row::of(line),
             super::coords::Column::of(column),
         );
-        let mut y = place.row_y(visual);
+        let y = place.row_y(visual);
         let block = super::helix_run::block_caret(ui.ctx());
+        // hx never draws the cursor at the range's exclusive end. `doc_selection_highlights` in
+        // `helix-term/src/ui/editor.rs` splits every range into a selection span and a one-cell
+        // cursor span: forward (`head > anchor`) the cursor cell is `prev_grapheme(head)..head`,
+        // reverse it is `head..next_grapheme(head)`, and the selection span stops at that cell.
+        // So the block sits on `range.cursor(text)`, always on the row that character is on —
+        // no special case for linewise ranges, which is what the earlier heuristic invented.
+        let selection = doc.selection();
+        let cursor = match selection {
+            Some((anchor, head)) if head > anchor => doc.prev_char(head),
+            _ => doc.caret(),
+        };
+        let next = doc.next_char(cursor);
+        let glyph = if next == cursor {
+            0.0
+        } else {
+            let ch = doc.slice(cursor, next).chars().next().unwrap_or(' ');
+            ui.fonts_mut(|fonts| fonts.glyph_width(font, ch))
+        };
         let (width, colour) = if block {
-            let next = doc.next_char(doc.caret());
-            let glyph = if next == doc.caret() {
-                0.0
-            } else {
-                let ch = doc.slice(doc.caret(), next).chars().next().unwrap_or(' ');
-                ui.fonts_mut(|fonts| fonts.glyph_width(font, ch))
-            };
             if glyph > 0.5 {
                 (glyph, settings.palette.accent)
             } else {
@@ -80,54 +89,28 @@ pub(crate) fn caret(
         } else {
             (1.5, settings.palette.text)
         };
-        // hx draws a linewise selection's block at the FIRST column of the row it covers: `x` takes
-        // the row through its break, so its exclusive end sits at column 1 of the row below, and
-        // drawing there made the caret look like it had jumped down a row.
-        let selection = doc.selection();
-        let linewise = selection.is_some_and(|(anchor, head)| {
-            head == doc.caret() && column == 0 && {
-                let (anchor_line, anchor_column) = doc.line_col(anchor);
-                anchor_column == 0 && anchor_line < line
-            }
-        });
-        // The block sits on the character the range would delete next, i.e. the last one it took,
-        // not on the exclusive end (hx's cursor()). A forward range therefore draws one glyph to
-        // the left of the caret.
-        let back = selection.is_some() && doc.caret() == selection.unwrap().1;
-        let x = if linewise {
-            let above = settings.mapping().visual_of_doc(
-                doc,
-                super::coords::Row::of(line.saturating_sub(1)),
-                super::coords::Column::of(0),
-            );
-            y = place.row_y(above);
-            // The row's first glyph starts where the gutter ends.
-            place.gutter - x_offset
-        } else if back {
-            let before = doc.prev_char(doc.caret());
-            let ch = doc.slice(before, doc.caret()).chars().next().unwrap_or(' ');
-            let glyph = ui.fonts_mut(|fonts| fonts.glyph_width(font, ch));
-            x - glyph
+        // `caret_x` was asked about the document caret, which for a forward range is one character
+        // past the cursor cell: step back over exactly that glyph.
+        let x = if cursor != doc.caret() {
+            x - ui.fonts_mut(|fonts| {
+                let ch = doc.slice(cursor, doc.caret()).chars().next().unwrap_or(' ');
+                fonts.glyph_width(font, ch)
+            })
         } else {
             x
         };
         let rect = egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(width, place.row_h));
         painter.rect_filled(rect, 1.0, colour);
-        // hx's cursor inverts the character under it: the block is drawn solid and the glyph is
-        // painted again on top in the paper colour. A translucent block read as "just another
-        // selection" whenever the reader had one, which is what made the cursor disappear.
-        if block {
-            let next = doc.next_char(doc.caret());
-            if next > doc.caret() {
-                let ch = doc.slice(doc.caret(), next).chars().next().unwrap_or(' ');
-                painter.text(
-                    rect.left_top(),
-                    egui::Align2::LEFT_TOP,
-                    ch,
-                    font.clone(),
-                    settings.palette.card,
-                );
-            }
+        // hx's block cursor inverts the character under it: the cell keeps its glyph and swaps the
+        // two colours. The glyph is placed through the same call the rows use (`painter.galley`
+        // with the galley's top-left at the row's y), never through `painter.text` with its own
+        // alignment — that laid the glyph out a few pixels higher than the row it belongs to.
+        if block && glyph > 0.5 {
+            let ch = doc.slice(cursor, next).chars().next().unwrap_or(' ');
+            let galley = ui.fonts_mut(|fonts| {
+                fonts.layout_no_wrap(ch.to_string(), font.clone(), settings.palette.card)
+            });
+            painter.galley(egui::pos2(rect.left(), y), galley, settings.palette.card);
         }
         // The extra selections `C` and `s` make are real: hx draws one block per range, so the
         // reader can see how many cursors a command will act on.

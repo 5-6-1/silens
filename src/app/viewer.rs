@@ -270,6 +270,9 @@ pub(crate) fn view(
         super::viewer_cues::indent_guides(&painter, doc, &canvas, first, last);
         super::viewer_cues::bracket_box(&painter, doc, &canvas, first, last);
     }
+    // What this frame put on the rows, for `--cmd view` to read back: the same mapping and the
+    // same ranges the painters above used, so a script can assert the screen instead of the model.
+    super::view_snapshot::capture(ui, doc, &canvas, settings, first, last);
     // The completion list hangs under the caret's row: it is about what is not in the document
     // yet, so it floats instead of pushing rows around while it is open.
     if let Some(popup) = settings.complete.as_deref() {

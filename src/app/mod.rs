@@ -130,6 +130,7 @@ pub(crate) mod tabs_lazy;
 pub(crate) mod text_util;
 pub(crate) mod typography;
 pub(crate) mod typography_panel;
+pub(crate) mod view_snapshot;
 pub(crate) mod viewer;
 pub(crate) mod viewer_apply;
 pub(crate) mod viewer_body;

@@ -81,6 +81,12 @@ pub(crate) const TOOLS: &[Tool] = &[
         line: |args| format!("find {}", args[0]),
     },
     Tool {
+        name: "view",
+        description: "窗口最近一帧画了什么：可见行的文字、被选中的列段、主光标和其他光标的位置",
+        args: &[],
+        line: |_| "view".to_owned(),
+    },
+    Tool {
         name: "matches",
         description: "再次查看上次查找的结果（长文件还在扫时用它接着问）",
         args: &[],

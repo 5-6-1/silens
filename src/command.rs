@@ -17,6 +17,8 @@ pub(crate) enum Command {
     Find(String),
     /// `matches`: report the search the find bar already holds, without starting another one.
     Matches,
+    /// `view`: report the window the last frame drew — rows, selection, cursors.
+    View,
     /// `select <start> <end>`: select a byte range (what `find` reports).
     Select(usize, usize),
     /// `insert <row> <column> <text>`: caret to a 1-based row, then type.
@@ -101,6 +103,7 @@ impl Command {
                 .unwrap_or_else(|_| Self::Unknown(line.to_owned())),
             "find" if !rest.is_empty() => Self::Find(rest.to_owned()),
             "matches" => Self::Matches,
+            "view" if rest.is_empty() => Self::View,
             "select" => {
                 // Two numbers, both byte offsets.
                 let mut parts = rest.split_whitespace();
