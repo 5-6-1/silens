@@ -317,3 +317,30 @@ fn a_vertical_extend_reaches_the_character_it_lands_on() {
     assert_eq!(run("a\nb\nc\n", "vjjd").0, "\n");
     assert_eq!(run("a\nb\nc\nd\n", "jjvkd").0, "a\n\nd\n");
 }
+
+#[test]
+fn o_opens_a_new_line_instead_of_walking_into_the_next_one() {
+    // hx: `o` inserts a break and leaves the caret on the empty row; `O` the same above.
+    assert_eq!(run("a\nb\n", "o").0, "a\n\nb\n");
+    assert_eq!(run("a\nb\n", "lO").0, "\na\nb\n");
+    // The caret is on the new row, not on the text that was already there.
+    let (_, anchor, head, _) = run("a\nb\n", "o");
+    assert_eq!((anchor, head), (2, 2), "the caret sits at the start of the new row");
+}
+
+#[test]
+fn a_select_mode_edit_ends_in_normal_mode() {
+    // hx: `vwwd` deletes what the extension covered and leaves NORMAL mode behind.
+    let mut doc = Doc::new("one two three\n".to_owned());
+    let mut helix = Helix::default();
+    for ch in "vwwd".chars() {
+        if let Some(step) = helix.feed(Key::Char(ch)) {
+            let done = super::super::helix_apply::apply(&mut doc, step, &mut helix, Some(""));
+            if !done.yanked.is_empty() {
+                helix.paste = done.yanked.join("\n");
+            }
+        }
+    }
+    assert_eq!(doc.slice(0, doc.len()), "three\n");
+    assert_eq!(helix.mode, super::Mode::Normal);
+}

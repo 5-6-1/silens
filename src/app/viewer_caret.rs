@@ -62,7 +62,7 @@ pub(crate) fn caret(
             super::coords::Row::of(line),
             super::coords::Column::of(column),
         );
-        let y = place.row_y(visual);
+        let mut y = place.row_y(visual);
         let block = super::helix_run::block_caret(ui.ctx());
         let (width, colour) = if block {
             let next = doc.next_char(doc.caret());
@@ -80,11 +80,30 @@ pub(crate) fn caret(
         } else {
             (1.5, settings.palette.text)
         };
-        // The block sits on the character the range would delete next, i.e. the last one it
-        // took, not on the exclusive end (hx's cursor()). A forward range therefore draws one
-        // glyph to the left of the caret.
-        let back = doc.selection().is_some() && doc.caret() == doc.selection().unwrap().1;
-        let x = if back {
+        // hx draws a linewise selection's block at the FIRST column of the row it covers: `x` takes
+        // the row through its break, so its exclusive end sits at column 1 of the row below, and
+        // drawing there made the caret look like it had jumped down a row.
+        let selection = doc.selection();
+        let linewise = selection.is_some_and(|(anchor, head)| {
+            head == doc.caret() && column == 0 && {
+                let (anchor_line, anchor_column) = doc.line_col(anchor);
+                anchor_column == 0 && anchor_line < line
+            }
+        });
+        // The block sits on the character the range would delete next, i.e. the last one it took,
+        // not on the exclusive end (hx's cursor()). A forward range therefore draws one glyph to
+        // the left of the caret.
+        let back = selection.is_some() && doc.caret() == selection.unwrap().1;
+        let x = if linewise {
+            let above = settings.mapping().visual_of_doc(
+                doc,
+                super::coords::Row::of(line.saturating_sub(1)),
+                super::coords::Column::of(0),
+            );
+            y = place.row_y(above);
+            // The row's first glyph starts where the gutter ends.
+            place.gutter - x_offset
+        } else if back {
             let before = doc.prev_char(doc.caret());
             let ch = doc.slice(before, doc.caret()).chars().next().unwrap_or(' ');
             let glyph = ui.fonts_mut(|fonts| fonts.glyph_width(font, ch));

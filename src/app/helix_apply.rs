@@ -143,31 +143,27 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
             }
         }
         Step::Insert(kind) => {
-            let at = insert_point(doc, helix.range, kind);
+            // `o` and `O` open a NEW line: hx inserts a break and leaves the caret there.
+            let at = match kind {
+                InsertKind::LineBelow => {
+                    let at = line_break_start(doc, doc.line_col(helix.range.cursor(doc)).0);
+                    doc.replace_range(at, at, "\n");
+                    doc.next_char(at)
+                }
+                InsertKind::LineAbove => {
+                    let at = doc.index_of(doc.line_col(helix.range.cursor(doc)).0, 0);
+                    doc.replace_range(at, at, "\n");
+                    at
+                }
+                kind => insert_point(doc, helix.range, kind),
+            };
             helix.range = Range::point(at);
             sync(doc, helix.range);
             helix.set_mode(Mode::Insert);
             done.insert = true;
         }
-        Step::Join => {
+        Step::Join | Step::JoinSelections => {
             done.changed = join(doc, helix.range);
-            eprintln!(
-                "JOIN range={:?} changed={} text={:?}",
-                helix.range,
-                done.changed,
-                doc.slice(0, doc.len())
-            );
-            helix.range = Range::point(helix.range.cursor(doc).min(doc.len()));
-            sync(doc, helix.range);
-        }
-        Step::JoinSelections => {
-            done.changed = join(doc, helix.range);
-            eprintln!(
-                "JOIN range={:?} changed={} text={:?}",
-                helix.range,
-                done.changed,
-                doc.slice(0, doc.len())
-            );
             helix.range = Range::point(helix.range.cursor(doc).min(doc.len()));
             sync(doc, helix.range);
         }
@@ -200,6 +196,10 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
         | Step::RotateForward
         | Step::RotateBackward => {}
         Step::Leave => {}
+    }
+    // hx leaves SELECT mode as soon as a command edits the text; the range stays.
+    if done.changed && helix.mode == Mode::Select {
+        helix.set_mode(Mode::Normal);
     }
     done
 }
