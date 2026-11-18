@@ -294,5 +294,9 @@ mod test_frame;
 mod key_tests;
 
 #[cfg(test)]
+#[path = "limits_tests.rs"]
+mod limits_tests;
+
+#[cfg(test)]
 #[path = "gui_tests_all.rs"]
 mod gui_tests_all;

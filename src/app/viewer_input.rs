@@ -1,7 +1,5 @@
 //! The keyboard, the clipboard, and the IME: everything that types into a document.
 
-use egui::Rect;
-
 use super::doc::Doc;
 // The canvas is the geometry a click resolves against; it lives in `viewer_hit`.
 pub(crate) use super::viewer_hit::Canvas;
@@ -79,58 +77,8 @@ pub(crate) fn pointer(
     (None, menu)
 }
 
-/// Copy or cut the selection, and paste. Returns whether the text changed.
-/// Feed the IME composition to the document and point the candidate window at the
-/// caret. Returns whether the text changed.
-pub(crate) fn ime(ui: &egui::Ui, doc: &mut Doc, caret_rect: Rect) -> bool {
-    let trace = std::env::var_os("JUST_OPEN_IME_LOG").is_some();
-    if trace {
-        use std::sync::atomic::{AtomicUsize, Ordering};
-        static CALLS: AtomicUsize = AtomicUsize::new(0);
-        let call = CALLS.fetch_add(1, Ordering::Relaxed) + 1;
-        let events = ui.input(|input| {
-            input.events.iter().filter(|event| matches!(event, egui::Event::Ime(_))).count()
-        });
-        eprintln!(
-            "[input] ime() call #{call}: {events} events, pass={} completed={}",
-            ui.ctx().current_pass_index(),
-            ui.ctx().cumulative_pass_nr()
-        );
-    }
-    let mut changed = false;
-    for event in ui.input(|input| input.events.clone()) {
-        if let egui::Event::Ime(ime) = event {
-            match ime {
-                // The composition is text in the document, owned by the IME: every event
-                // *replaces* that range, so a repeated event cannot double anything.
-                egui::ImeEvent::Preedit { text, .. } => {
-                    if trace {
-                        eprintln!("[input] preedit {text:?}");
-                    }
-                    doc.ime_preedit(&text);
-                    changed = true;
-                }
-                egui::ImeEvent::Commit(text) => {
-                    if trace {
-                        eprintln!("[input] commit {text:?}");
-                    }
-                    doc.ime_commit(&text);
-                    changed = true;
-                }
-                _ => {}
-            }
-        }
-    }
-    ui.ctx().output_mut(|output| {
-        output.ime = Some(egui::output::IMEOutput {
-            purpose: egui::IMEPurpose::Normal,
-            rect: caret_rect,
-            cursor_rect: caret_rect,
-            should_interrupt_composition: false,
-        });
-    });
-    changed
-}
+// The IME path lives in `viewer_ime`, beside the document hooks it calls.
+pub(crate) use super::viewer_ime::ime;
 
 /// Copy, cut and paste.
 ///
