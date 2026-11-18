@@ -51,9 +51,14 @@ cargo test --locked
 
 No CI is configured yet; `scripts/check.ps1` is the single entry point a future CI would
 call. The gate is green; keep it that way before each commit. The suite is 7 library tests plus
-803 binary tests; the only ignored cases are the two benchmarks. `src/limits_tests.rs` is part of
+804 binary tests; the only ignored cases are the two benchmarks. `src/limits_tests.rs` is part of
 the suite, so the 350-line budget and the "only `geometry.rs` turns pixels into rows" rule fail a
 test the moment a change crosses them.
+
+`src/gui_caret_tests.rs` checks the caret against the frame it was painted in, not against the
+model: fifty key sequences, each asserting that the block's left edge is the left edge of the glyph
+it covers. `--cmd view` cannot answer that question — it reports the model, which is exactly what
+was right while the pixels were wrong.
 
 `cargo test --locked gui_tutor` runs hx's own tutorial as a checklist: one case per exercise,
 fixed keys with the effect the real `hx 25.07.1` produces (see `src/gui_tutor_tests.rs`). Both
