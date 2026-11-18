@@ -118,9 +118,11 @@ pub(crate) fn caret(
         // alignment — that laid the glyph out a few pixels higher than the row it belongs to.
         if block && glyph > 0.5 {
             let ch = doc.slice(cursor, next).chars().next().unwrap_or(' ');
-            let galley = ui.fonts_mut(|fonts| {
-                fonts.layout_no_wrap(ch.to_string(), font.clone(), settings.palette.card)
-            });
+            // One layout for the rows and for this glyph: same font, same line height. Laid out
+            // on its own it got a shorter line box, so its baseline sat higher and the inverted
+            // character floated above the text beside it.
+            let galley =
+                super::viewer_cache::glyph(ui, ch, font, settings.palette.card, place.row_h);
             painter.galley(egui::pos2(rect.left(), y), galley, settings.palette.card);
         }
         // The extra selections `C` and `s` make are real: hx draws one block per range, so the
