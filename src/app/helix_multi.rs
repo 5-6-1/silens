@@ -25,6 +25,11 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, paste: &[Strin
             helix.others.clear();
             Done::default()
         }
+        // `%` is `select_all`: hx sets one selection over the file, so the cursors before it go.
+        Step::SelectAll => {
+            helix.others.clear();
+            helix_apply::apply(doc, step, helix, None)
+        }
         // The shape verbs change which ranges are selected; `&` also pads the text.
         Step::FlipSelections
         | Step::ForwardSelections

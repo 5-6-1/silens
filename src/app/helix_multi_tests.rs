@@ -137,3 +137,14 @@ fn a_count_copies_that_many_lines_at_once() {
     rows.sort_unstable();
     assert_eq!(rows, vec![0, 1, 2, 3, 4], "one cursor per line");
 }
+
+#[test]
+fn select_all_drops_the_cursors_before_it() {
+    // hx's `%` is `select_all`: one selection over the file, whatever was selected before.
+    let (mut doc, mut helix) = ready("a\nb\nc\nd\ne\n", 0);
+    helix_multi::apply(&mut doc, Step::CopyOnNextLine { count: 4 }, &mut helix, &[]);
+    assert_eq!(helix.others.len(), 4);
+    helix_multi::apply(&mut doc, Step::SelectAll, &mut helix, &[]);
+    assert!(helix.others.is_empty(), "no cursor survives `%`");
+    assert_eq!(helix.range, Range::new(0, doc.len()));
+}
