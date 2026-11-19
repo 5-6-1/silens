@@ -29,6 +29,10 @@ mod gui_helix_tests;
 mod gui_chord_tests;
 
 #[cfg(test)]
+#[path = "gui_macro_tests.rs"]
+mod gui_macro_tests;
+
+#[cfg(test)]
 #[path = "gui_shortcut_tests.rs"]
 mod gui_shortcut_tests;
 

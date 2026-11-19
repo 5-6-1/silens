@@ -1,42 +1,36 @@
-//! Macros: `Q` records the keys that follow, `q` plays them back.
+//! Macros: `Q` records the keys that follow into a register, `q` plays that register back.
 //!
-//! hx 25.07.1 binds `"Q" => record_macro` and `"q" => replay_macro` (`helix-term/src/keymap/
-//! default.rs:158-159`). `record_macro` (`helix-term/src/commands.rs:6555`) toggles: the first
-//! press starts a recording in the picked register, the next one stores it, dropping the key that
-//! ended it. `replay_macro` (`:6584`) reads the register (the unnamed `@` when no name was picked)
-//! and feeds its keys back through the editor.
+//! hx 25.07.1 binds `"Q" => record_macro` and `"q" => replay_macro`
+//! (`helix-term/src/keymap/default.rs:158-159`). Neither key asks for a name of its own: the
+//! register comes from the `"` prefix, so `"bQ` records into `b` while a bare `Q` records into
+//! the unnamed `@` — `let reg = cx.register.take().unwrap_or('@');` in `record_macro`, and the
+//! same `unwrap_or('@')` in `replay_macro`. The recording is stored AS TEXT in that register
+//! (`cx.editor.registers.write(reg, vec![s])`), with named keys written as `<Esc>`, and a replay
+//! parses the register's text back into keys.
 //!
 //! This port records the keys the translator would see: text characters and `Escape`, which is
 //! what ends an insert and therefore has to survive into the replay — without it the replay stays
 //! in insert mode and the next line's text runs into the line above. Chords pressed during a
-//! recording are not written down. Macros live in their own table instead of in the registers, so
-//! a yank and a macro cannot fight over one name; the prompt row says `record:` / `replay:` while
-//! a name is awaited and `recording @x` while it runs.
-
-use std::collections::BTreeMap;
+//! recording are not written down.
 
 use super::doc::Doc;
 use super::helix::{Helix, Key, Mode, Range};
+use super::helix_register::Registers;
 use super::helix_run::set_message;
 
-/// Which name the last `Q` / `q` is waiting for.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Wait {
-    Record,
-    Replay,
-}
+/// How a named key is written into a register, hx's `<Esc>` spelling.
+const ESCAPE: &str = "<Esc>";
 
 fn state_id() -> egui::Id {
     egui::Id::unique("just-open/helix-macros")
 }
 
-/// The recordings by name, plus whatever is being recorded right now.
+/// What is being recorded right now, and which registers are replaying.
 #[derive(Clone, Default)]
 pub(crate) struct Macros {
-    slots: BTreeMap<char, Vec<Key>>,
     recording: Option<char>,
     keys: Vec<Key>,
-    waiting: Option<Wait>,
+    replaying: Vec<char>,
 }
 
 fn read(ctx: &egui::Context) -> Macros {
@@ -47,14 +41,38 @@ fn write(ctx: &egui::Context, macros: Macros) {
     ctx.data_mut(|data| data.insert_temp(state_id(), macros));
 }
 
-/// What the prompt row should say while a name is awaited or a recording runs.
-pub(crate) fn pending(ctx: &egui::Context) -> Option<String> {
-    let macros = read(ctx);
-    match macros.waiting {
-        Some(Wait::Record) => Some("record:".to_owned()),
-        Some(Wait::Replay) => Some("replay:".to_owned()),
-        None => macros.recording.map(|name| format!("recording @{name}")),
+/// The text a recording turns into: characters as themselves, `Escape` as `<Esc>`.
+fn text_of(keys: &[Key]) -> String {
+    let mut out = String::new();
+    for &key in keys {
+        match key {
+            Key::Char(ch) => out.push(ch),
+            Key::Escape => out.push_str(ESCAPE),
+        }
     }
+    out
+}
+
+/// The keys a register's text spells out again — the inverse of `text_of`.
+fn keys_of(text: &str) -> Vec<Key> {
+    let mut keys = Vec::new();
+    let mut rest = text;
+    while !rest.is_empty() {
+        if let Some(tail) = rest.strip_prefix(ESCAPE) {
+            keys.push(Key::Escape);
+            rest = tail;
+            continue;
+        }
+        let ch = rest.chars().next().unwrap_or_default();
+        keys.push(Key::Char(ch));
+        rest = &rest[ch.len_utf8()..];
+    }
+    keys
+}
+
+/// What the prompt row should say while a recording runs — hx's `REC` marker.
+pub(crate) fn pending(ctx: &egui::Context) -> Option<String> {
+    read(ctx).recording.map(|name| format!("recording @{name}"))
 }
 
 /// Play a recording back through the translator; `feed` then `apply` is the path a typed key
@@ -81,7 +99,7 @@ fn replay(doc: &mut Doc, helix: &mut Helix, keys: &[Key]) {
 /// Record the `Escape` that ends an insert, which is the only non-character key a macro keeps.
 pub(crate) fn record_escape(ctx: &egui::Context) {
     let mut macros = read(ctx);
-    if macros.recording.is_some() && macros.waiting.is_none() {
+    if macros.recording.is_some() {
         macros.keys.push(Key::Escape);
         write(ctx, macros);
     }
@@ -91,41 +109,79 @@ pub(crate) fn record_escape(ctx: &egui::Context) {
 /// hands it straight to the buffer — so the recording picks it up here.
 pub(crate) fn record_text(ctx: &egui::Context, text: &str) {
     let mut macros = read(ctx);
-    if macros.recording.is_some() && macros.waiting.is_none() {
+    if macros.recording.is_some() {
         macros.keys.extend(text.chars().map(Key::Char));
         write(ctx, macros);
     }
 }
 
-/// Take one typed character. Returns `true` when the macro layer consumed it.
-pub(crate) fn consume(ctx: &egui::Context, doc: &mut Doc, helix: &mut Helix, ch: char) -> bool {
-    let mut macros = read(ctx);
-    let consumed = if let Some(wait) = macros.waiting.take() {
-        match wait {
-            Wait::Record => {
-                macros.recording = Some(ch);
-                macros.keys.clear();
-                set_message(ctx, format!("recording @{ch}"));
-            }
-            Wait::Replay => match macros.slots.get(&ch).cloned() {
-                Some(keys) => replay(doc, helix, &keys),
-                None => set_message(ctx, format!("macro @{ch} is empty")),
-            },
+/// Stop the recording and write it into its register, hx's `record_macro` second press.
+fn stop(ctx: &egui::Context, macros: &mut Macros, registers: &mut Registers, name: char) {
+    let keys = std::mem::take(&mut macros.keys);
+    macros.recording = None;
+    match registers.write(name, text_of(&keys)) {
+        Ok(()) => set_message(ctx, format!("Recorded to register [{name}]")),
+        Err(error) => set_message(ctx, error),
+    }
+}
+
+/// Start a recording (or stop the running one), hx's `record_macro`.
+fn toggle(
+    ctx: &egui::Context, macros: &mut Macros, registers: &mut Registers, picked: Option<char>,
+) {
+    match macros.recording {
+        Some(name) => stop(ctx, macros, registers, name),
+        None => {
+            let name = picked.unwrap_or('@');
+            macros.recording = Some(name);
+            macros.keys.clear();
+            set_message(ctx, format!("Recording to register [{name}]"));
         }
-        true
-    } else if let Some(name) = macros.recording {
+    }
+}
+
+/// Play a register's text back, hx's `replay_macro`.
+fn play(
+    ctx: &egui::Context, macros: &mut Macros, registers: &Registers, doc: &mut Doc,
+    helix: &mut Helix, name: char,
+) {
+    if macros.replaying.contains(&name) {
+        set_message(
+            ctx,
+            format!("Cannot replay from register [{name}] because already replaying from it"),
+        );
+        return;
+    }
+    let Some(text) = registers.read(name, doc, helix) else {
+        set_message(ctx, format!("Register [{name}] empty"));
+        return;
+    };
+    let keys = keys_of(&text);
+    macros.replaying.push(name);
+    replay(doc, helix, &keys);
+    macros.replaying.pop();
+}
+
+/// Take one typed character. Returns `true` when the macro layer consumed it.
+///
+/// `picked` is the register `"` chose for this command, which `helix_run` has already taken off
+/// the register state by the time a character is looked at.
+pub(crate) fn consume(
+    ctx: &egui::Context, doc: &mut Doc, helix: &mut Helix, registers: &mut Registers, ch: char,
+    picked: Option<char>,
+) -> bool {
+    let mut macros = read(ctx);
+    let consumed = if let Some(name) = macros.recording {
         match ch {
-            // `Q` is hx's toggle: it ends the recording and stores what came before it.
+            // `Q` is hx's toggle: it ends the recording and writes what came before it.
             'Q' => {
-                let keys = std::mem::take(&mut macros.keys);
-                macros.recording = None;
-                macros.slots.insert(name, keys);
-                set_message(ctx, format!("macro @{name} recorded"));
+                stop(ctx, &mut macros, registers, name);
                 true
             }
             // A replay started from inside a recording is not written into it.
             'q' => {
-                macros.waiting = Some(Wait::Replay);
+                let name = picked.unwrap_or('@');
+                play(ctx, &mut macros, registers, doc, helix, name);
                 true
             }
             // A recorded key is also run, exactly as hx runs the keys it records.
@@ -135,14 +191,19 @@ pub(crate) fn consume(ctx: &egui::Context, doc: &mut Doc, helix: &mut Helix, ch:
                 return false;
             }
         }
-    } else if ch == 'Q' {
-        macros.waiting = Some(Wait::Record);
-        true
-    } else if ch == 'q' {
-        macros.waiting = Some(Wait::Replay);
-        true
     } else {
-        false
+        match ch {
+            'Q' => {
+                toggle(ctx, &mut macros, registers, picked);
+                true
+            }
+            'q' => {
+                let name = picked.unwrap_or('@');
+                play(ctx, &mut macros, registers, doc, helix, name);
+                true
+            }
+            _ => false,
+        }
     };
     write(ctx, macros);
     consumed

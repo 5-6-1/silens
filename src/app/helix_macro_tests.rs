@@ -1,69 +1,93 @@
-//! The macro layer: `Q` records, `q` replays.
+//! The macro layer: `Q` records, `q` replays, and the register comes from `"`.
 //!
-//! hx's toggle records the keys as key names and replays them through the editor's input; this
-//! port records the characters the translator sees, which is why a recording only ever contains
-//! text keys. Every test here drives the same `consume` the translator's character loop calls.
+//! hx's `record_macro` takes the register the `"` prefix picked (`cx.register.take()`) and falls
+//! back to `@`; `replay_macro` does the same without taking. Every test here drives the same
+//! `consume` the translator's character loop calls, passing the register that prefix picked.
 
 use super::{consume, pending};
 use crate::app::doc::Doc;
 use crate::app::helix::Helix;
+use crate::app::helix_register;
 
-fn typed(ctx: &egui::Context, doc: &mut Doc, helix: &mut Helix, keys: &str) -> Vec<bool> {
-    keys.chars()
-        .map(|ch| {
-            let taken = consume(ctx, doc, helix, ch);
-            // The translator's own path, which `helix_run::keys` runs when the macro layer
-            // declines the key.
-            if !taken && let Some(step) = helix.feed(crate::app::helix::Key::Char(ch)) {
-                crate::app::helix_multi::apply(doc, step, helix, &[]);
-            }
-            taken
-        })
-        .collect()
+fn typed(
+    ctx: &egui::Context, doc: &mut Doc, helix: &mut Helix, picked: Option<char>, keys: &str,
+) -> Vec<bool> {
+    let mut registers = helix_register::read_state(ctx);
+    let mut taken = Vec::new();
+    for ch in keys.chars() {
+        let used = consume(ctx, doc, helix, &mut registers, ch, picked);
+        // The translator's own path, which `helix_run::keys` runs when the macro layer declines
+        // the key.
+        if !used && let Some(step) = helix.feed(crate::app::helix::Key::Char(ch)) {
+            crate::app::helix_multi::apply(doc, step, helix, &[]);
+        }
+        taken.push(used);
+    }
+    helix_register::write_state(ctx, registers);
+    taken
+}
+
+fn held(ctx: &egui::Context, name: char, doc: &Doc, helix: &Helix) -> Option<String> {
+    helix_register::read_state(ctx).read(name, doc, helix)
 }
 
 #[test]
-fn a_recording_starts_on_the_name_and_runs_until_the_next_big_q() {
+fn a_bare_q_records_into_the_unnamed_register() {
     let ctx = egui::Context::default();
     let mut doc = Doc::new("one two three\n".to_owned());
     let mut helix = Helix::default();
-    // `Q` waits for a name, `a` names the recording, `w` is recorded, `Q` stores it.
-    assert!(typed(&ctx, &mut doc, &mut helix, "Q").contains(&true));
-    assert_eq!(pending(&ctx).as_deref(), Some("record:"));
-    typed(&ctx, &mut doc, &mut helix, "a");
-    assert_eq!(pending(&ctx).as_deref(), Some("recording @a"));
-    typed(&ctx, &mut doc, &mut helix, "w");
+    // `Q` starts at once: no name is asked for, the unnamed `@` is the default.
+    typed(&ctx, &mut doc, &mut helix, None, "Q");
+    assert_eq!(pending(&ctx).as_deref(), Some("recording @@"));
+    typed(&ctx, &mut doc, &mut helix, None, "w");
     assert_eq!(doc.caret(), 4, "the recorded key also ran while recording");
-    typed(&ctx, &mut doc, &mut helix, "Q");
+    typed(&ctx, &mut doc, &mut helix, None, "Q");
     assert_eq!(pending(&ctx), None, "the recording is over");
+    assert_eq!(held(&ctx, '@', &doc, &helix).as_deref(), Some("w"));
+}
+
+#[test]
+fn the_quote_prefix_names_the_register() {
+    let ctx = egui::Context::default();
+    let mut doc = Doc::new("one two three\n".to_owned());
+    let mut helix = Helix::default();
+    // `"bQ` — the `"b` prefix picked the register, so the recording lands in `b`, not `@`.
+    typed(&ctx, &mut doc, &mut helix, Some('b'), "QwQ");
+    assert_eq!(held(&ctx, 'b', &doc, &helix).as_deref(), Some("w"));
+    assert_eq!(held(&ctx, '@', &doc, &helix), None, "the unnamed register stayed empty");
 }
 
 #[test]
 fn replaying_a_macro_runs_its_keys_again() {
     let ctx = egui::Context::default();
-    let mut doc = Doc::new("one two three\n".to_owned());
+    let mut doc = Doc::new("one two three four\n".to_owned());
     let mut helix = Helix::default();
-    typed(&ctx, &mut doc, &mut helix, "QawQ");
+    typed(&ctx, &mut doc, &mut helix, None, "QwQ");
     assert_eq!(doc.caret(), 4);
-    typed(&ctx, &mut doc, &mut helix, "qa");
+    typed(&ctx, &mut doc, &mut helix, None, "q");
     assert_eq!(doc.caret(), 8, "`w` ran a second time");
 }
 
 #[test]
-fn replaying_a_name_that_was_never_recorded_leaves_the_text_alone() {
+fn replaying_a_register_that_was_never_recorded_leaves_the_text_alone() {
     let ctx = egui::Context::default();
     let mut doc = Doc::new("one two three\n".to_owned());
     let mut helix = Helix::default();
-    typed(&ctx, &mut doc, &mut helix, "qb");
+    typed(&ctx, &mut doc, &mut helix, Some('b'), "q");
     assert_eq!(doc.caret(), 0, "nothing moved");
     assert_eq!(doc.bytes_in(0, doc.len()), "one two three\n");
 }
 
 #[test]
-fn the_prompt_row_asks_for_a_name_on_a_bare_q() {
+fn a_named_register_replays_its_own_recording() {
     let ctx = egui::Context::default();
-    let mut doc = Doc::new("one\n".to_owned());
+    let mut doc = Doc::new("one two three four five\n".to_owned());
     let mut helix = Helix::default();
-    typed(&ctx, &mut doc, &mut helix, "q");
-    assert_eq!(pending(&ctx).as_deref(), Some("replay:"));
+    typed(&ctx, &mut doc, &mut helix, Some('b'), "QwQ");
+    assert_eq!(doc.caret(), 4);
+    // A bare `q` reads `@`, which is empty here: only `"bq` finds the recording.
+    typed(&ctx, &mut doc, &mut helix, None, "q");
+    assert_eq!(doc.caret(), 4, "the unnamed register holds nothing");
+    typed(&ctx, &mut doc, &mut helix, Some('b'), "q");
+    assert_eq!(doc.caret(), 8);
 }

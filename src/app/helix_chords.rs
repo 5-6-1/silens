@@ -20,6 +20,8 @@ pub(crate) struct Chords {
     pub(crate) step: Option<Step>,
     /// `Ctrl-o` / `Ctrl-i`: walk the jumplist backward (`Some(false)`) or forward (`Some(true)`).
     pub(crate) jump: Option<bool>,
+    /// `Ctrl-s`: hx's `save_selection`, which pushes the current selection onto the jumplist.
+    pub(crate) save_selection: bool,
     /// `Ctrl-c` / `Alt-c`: comment out the lines the selections cover, or take the comments back.
     pub(crate) comment: bool,
 }
@@ -32,6 +34,7 @@ impl Chords {
             && !self.split_newline
             && self.step.is_none()
             && self.jump.is_none()
+            && !self.save_selection
             && !self.comment
     }
 }
@@ -68,6 +71,9 @@ pub(crate) fn read(ui: &egui::Ui, inserting: bool) -> Chords {
                 // hx's jumplist: `C-o` is `jump_backward`, `C-i` (and `tab`) `jump_forward`.
                 egui::Key::O if modifiers.ctrl => chords.jump = Some(false),
                 egui::Key::I if modifiers.ctrl => chords.jump = Some(true),
+                // `C-s` in normal mode is `save_selection` (`Ctrl-s` is not a save-file in hx):
+                // it pushes where the selection is, so `C-o` can come back to it.
+                egui::Key::S if modifiers.ctrl => chords.save_selection = true,
                 // hx's `C-c` is `toggle_comments`. (`A-c` is `change_selection_noyank` in normal
                 // mode; hx only spells `toggle_line_comments` on `A-c` inside select mode.)
                 egui::Key::C if modifiers.ctrl => chords.comment = true,

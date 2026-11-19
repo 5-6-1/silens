@@ -42,7 +42,7 @@ pub(crate) const CASES: &[Case] = &[
     Case {
         name: "8.2 record and replay a macro",
         text: "... sentence doesn't have its first and last ... .\n... sentence doesn't have its first and last ... .\n",
-        keys: "Q@xc This Space sentence Space doesn't Space have Space its Space first Space and Space last Space word. Esc Q j q@",
+        keys: "Qxc This Space sentence Space doesn't Space have Space its Space first Space and Space last Space word. Esc Q j q",
         want: "This sentence doesn't have its first and last word.\nThis sentence doesn't have its first and last word.\n",
     },
     Case {

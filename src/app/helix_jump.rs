@@ -79,6 +79,14 @@ pub(crate) fn remember(ctx: &egui::Context, helix: &Helix, step: &Step) {
     write(ctx, jumps);
 }
 
+/// hx's `save_selection` (`Ctrl-s`): the selection as it stands becomes a jump target, so a later
+/// `Ctrl-o` comes back to this spot without any motion having pushed an entry.
+pub(crate) fn save(ctx: &egui::Context, helix: &Helix) {
+    let mut jumps = read(ctx);
+    push(&mut jumps, (tab(ctx), helix.range));
+    write(ctx, jumps);
+}
+
 /// Ask the window to show another tab; `viewer_body` takes the request the same frame.
 fn request_tab(ctx: &egui::Context, tab: usize) {
     ctx.data_mut(|data| data.insert_temp(tab_request_id(), tab));

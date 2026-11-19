@@ -78,7 +78,6 @@ impl Registers {
     /// selections, the selections' own text, and the file name (hx's `display_name`, which is
     /// `[scratch]` for a document without a path). `+` and `*` ask the system clipboard and fall
     /// back to what this session last wrote there, which is hx's own order.
-    #[cfg(test)]
     pub(crate) fn read(&self, name: char, doc: &Doc, state: &Helix) -> Option<String> {
         let values = self.values(name, doc, state);
         (!values.is_empty()).then(|| values.join("\n"))
@@ -104,7 +103,6 @@ impl Registers {
     ///
     /// `#`, `.` and `%` are computed on read, so hx refuses a write to them and says so; the
     /// message is hx's own wording, because it lands on the prompt row.
-    #[cfg(test)]
     pub(crate) fn write(&mut self, name: char, text: String) -> Result<(), String> {
         self.write_values(name, vec![text])
     }

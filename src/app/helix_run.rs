@@ -234,6 +234,10 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc) -> bool {
     if let Some(forward) = chords.jump {
         changed |= super::helix_jump::keys(ctx, doc, &mut state, forward);
     }
+    if chords.save_selection {
+        super::helix_jump::save(ctx, &state);
+        set_message(ctx, "Selection saved to jumplist".to_owned());
+    }
     if chords.comment {
         changed |= super::helix_comment::keys(ctx, doc, &mut state);
     }
@@ -266,7 +270,7 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc) -> bool {
     };
     for ch in chars {
         // `Q` / `q` and the keys of a recording belong to the macro layer.
-        if super::helix_macro::consume(ctx, doc, &mut state, ch) {
+        if super::helix_macro::consume(ctx, doc, &mut state, &mut registers, ch, picked) {
             continue;
         }
         // `.` types the last insert again; it is not a transition the translator knows.

@@ -38,7 +38,7 @@ wrong here even if it looks familiar from vim.
 | — | `&` | pad each column of selections so their heads line up; a selection that spans rows is refused |
 | — | `Ctrl-o` `Ctrl-i` | walk the jumplist back to where the last jump started, and forward again |
 | — | `Ctrl-c` | comments out the lines the selections cover, or takes the comments back |
-| — | `Q` `q` | `Q` names a register to record the keys that follow, `q` replays the keys that name holds; a recording keeps the text typed in insert mode and the `Esc` that ends it, so a replayed `c …` types the same text and leaves insert mode where the recording did |
+| — | `Q` `q` | `Q` records the keys that follow into the register the `"` prefix named (`@` when there is none), `q` replays that register's text; a recording keeps the text typed in insert mode and the `Esc` that ends it, so a replayed `c …` types the same text and leaves insert mode where the recording did |
 | — | `r` | replaces every character the selection covers with the one typed next, then selects what it wrote; `r` on a whole line turns the line break over too |
 | — | `.` | types the last inserted text again where the cursor is, one insert session at a time, so `A!Escj.` gives a second `!` |
 | — | `mi` `ma` | delete the range inside the brackets around the cursor, or the range including them (`helix_match.rs` reuses hx's pair table) |
@@ -264,9 +264,14 @@ hx 的列表在 `helix-view/src/view.rs:30`（`JumpList { jumps: VecDeque<Jump>,
 `take_tab` 把请求交回 `viewer_body`；另外这里没有 hx 的初始项（打开文件时列表是空的，第一次 `C-o`
 什么都不做）。
 
+第四处 `push_jump` 就是 `C-s`（`save_selection`，`:5578`）：它不动光标，只把当前选区记成一个跳转点，
+所以没有 `gg`/`ge`/带 count 的 `G` 时 `Ctrl-o` 也能回到存过的地方。这一版把它接成 `chords.save_selection`
+→ `helix_jump::save`，提示行说 `Selection saved to jumplist`。
+
 整帧用例在 `src/gui_chord_tests.rs::control_o_goes_back_to_where_a_jump_started_and_control_i_forward_again`
-（`2G` 跳到第 2 行，`Ctrl-o` 回到第 1 行，`Ctrl-i` 再过去），列表本身的行为在
-`src/app/helix_jump_tests.rs`。
+（`2G` 跳到第 2 行，`Ctrl-o` 回到第 1 行，`Ctrl-i` 再过去）与
+`src/gui_macro_tests.rs::control_s_saves_the_selection_to_the_jumplist`（`j`、`C-s`、`j`、`C-o`
+回到存档点），列表本身的行为在 `src/app/helix_jump_tests.rs`。
 
 ## 宏：`Q` `q`
 
@@ -276,21 +281,22 @@ commands.rs:6555`）是个开关：第一次按下时按 `cx.register` 给的名
 给出；再按一次就把记录存进寄存器，并且**丢掉结束记录的那一次按键**。`replay_macro`（`:6584`）读出
 寄存器里的按键序列，逐个喂回编辑器——所以回放到什么就发生什么，包括它自己的副作用。
 
-这版落在 `src/app/helix_macro.rs`，规矩照抄：
+这版落在 `src/app/helix_macro.rs`，规矩照抄——**名字来自 `"` 前缀，不是 `Q` 之后的字符**：
 
-- `Q` 之后的下一个字符是记录名，提示行显示 `record:`；开始记录后显示 `recording @x`；
+- `"bQ` 记进寄存器 `b`，裸 `Q` 记进无名寄存器 `@`（hx 的 `cx.register.take().unwrap_or('@')`）；
 - 记录期间按下的字符既被记下、也照常执行（hx 记录的同时也在跑这些键）；
-- 再按一次 `Q` 结束记录并存入，提示行留一句 `macro @x recorded`；
-- `q` 之后的下一个字符是要回放的名字，提示行显示 `replay:`；回放走的是翻译器的 `feed` + `apply`，
+- 再按一次 `Q` 结束记录，把宏**以文本写进那个寄存器**（命名键写成 `<Esc>`），提示行留一句
+  `Recorded to register [b]`；记录中状态栏显示 `recording @b`；
+- `"bq` 回放 `b`，裸 `q` 回放 `@`；回放把寄存器里的文本解析回按键，走翻译器的 `feed` + `apply`，
   所以选区和文本的变化与手打完全一致；
-- 名字还没录过时什么都不做，提示行说 `macro @x is empty`。
+- 寄存器为空时什么都不做，提示行说 `Register [b] empty`；同一个寄存器正在回放时拒绝递归并说明原因。
 
-两处取舍，都写在文件头：记录的是**翻译器看得见的字符**，记录期间的 `Ctrl-`/`Alt-` 组合键不会被写下来
-（hx 记的是按键名，回放要另走一条事件路径）；宏存在自己的表里而不是寄存器里，免得一次 yank 和一次宏
-抢同一个名字。
+因为宏就存在寄存器里，`"bp` 粘出来的就是这段宏文本，和 hx 一致，不存在「宏表和寄存器抢名字」的问题。
+唯一舍掉的是记录期间按下的 `Ctrl-`/`Alt-` 组合键（hx 记的是按键名，这里只记翻译器看得见的字符与
+`Esc`）。
 
-用例：`src/app/helix_macro_tests.rs`（记录/回放/未录过/提示行）与
-`src/gui_chord_tests.rs::a_macro_records_and_replays_through_the_window`。
+用例：`src/app/helix_macro_tests.rs`（无名寄存器、`"b` 前缀、回放、未录过、命名寄存器只认自己的名字）
+与 `src/gui_macro_tests.rs`（整帧的记录/回放、`"b` 前缀、`C-s` 存档跳转点）。
 
 ## 轮转选区内容：`Alt-(` `Alt-)`
 
