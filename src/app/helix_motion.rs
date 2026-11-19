@@ -117,7 +117,10 @@ fn vertical(doc: &Doc, range: Range, down: bool, count: usize, extend: bool) -> 
 /// A row's start and its text without the line break, which is what its cells are counted over.
 fn line_text(doc: &Doc, row: usize) -> (usize, String) {
     let start = doc.index_of(row, 0);
-    let end = doc.index_of(row + 1, 0).max(start);
+    // The last row has no row after it to read a start from, and the file need not end in a break:
+    // asking for that row clamps to zero and the text comes back empty, which put the cursor on
+    // the row start instead of the goal column.
+    let end = if row + 1 < doc.line_count() { doc.index_of(row + 1, 0) } else { doc.len() };
     let text = doc.slice(start, end).trim_end_matches(['\n', '\r']).to_string();
     (start, text)
 }

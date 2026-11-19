@@ -26,6 +26,12 @@ const CASES: &[Case] = &[
         keys: "j 6 l k i Z Esc",
         want: "中文测Z试\nabcdefgh\n",
     },
+    Case {
+        name: "a last row with no break still takes the aim",
+        text: "中文测试\nabcdefgh",
+        keys: "l l l j i Z Esc",
+        want: "中文测试\nabcdefZgh",
+    },
 ];
 
 #[test]
