@@ -37,6 +37,14 @@ fn the_named_keys_are_spelled_out() {
     assert_eq!(parse("Space").expect("Space parses"), vec![Event::Text(" ".to_owned())]);
 }
 
+/// `Cut` and `Copy` name the events the platform sends for `Ctrl-x` and `Ctrl-c`, so the two
+/// chords that never arrive as keys can still be driven through the control channel.
+#[test]
+fn the_clipboard_events_can_be_named() {
+    assert_eq!(parse("Cut").expect("Cut parses"), vec![Event::Cut]);
+    assert_eq!(parse("Copy").expect("Copy parses"), vec![Event::Copy]);
+}
+
 #[test]
 fn a_spec_that_names_nothing_is_refused() {
     assert!(parse("").is_err());

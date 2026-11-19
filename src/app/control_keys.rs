@@ -27,6 +27,11 @@ fn one(token: &str) -> Result<Vec<Event>, String> {
         "Backspace" => return Ok(vec![chord(Key::Backspace, Modifiers::NONE)]),
         "Delete" => return Ok(vec![chord(Key::Delete, Modifiers::NONE)]),
         "Space" => return Ok(vec![text(' ')]),
+        // The platform rewrites Ctrl-x and Ctrl-c into clipboard events before the editor sees a
+        // key (egui-winit's `is_cut_command`), so the only way to drive those two chords through
+        // the control channel is to name the event they arrive as.
+        "Cut" => return Ok(vec![Event::Cut]),
+        "Copy" => return Ok(vec![Event::Copy]),
         _ => {}
     }
     // `C-a`, `A-;`, `S-C-A-x`: every part but the last names a modifier.
