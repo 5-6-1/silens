@@ -85,12 +85,17 @@ fn horizontal(doc: &Doc, range: Range, forward: bool, count: usize, extend: bool
 
 fn vertical(doc: &Doc, range: Range, down: bool, count: usize, extend: bool) -> Range {
     let from = if extend { range.head } else { range.cursor(doc) };
-    let (row, column) = doc.line_col(from);
+    let (row, _) = doc.line_col(from);
+    // The aim is a count of display cells, the way hx's `move_vertically` reads its column from
+    // `visual_offset_from_block`: six cells into `中文测试` is its fourth character, six cells into
+    // `abcdefgh` is its seventh, and a run of `j` has to keep the same screen column across them.
+    let line_begin = doc.index_of(row, 0);
+    let column = super::visual_width::width(&doc.slice(line_begin, from));
     let (goal_row, goal_column) = range.goal.unwrap_or((row, column));
     let last = doc.line_count().saturating_sub(1);
     let target = if down { (row + count).min(last) } else { row.saturating_sub(count) };
-    let width = row_chars(doc, target);
-    let at = doc.index_of(target, goal_column.min(width.saturating_sub(1)));
+    let (target_begin, text) = line_text(doc, target);
+    let at = target_begin + super::visual_width::index(&text, goal_column);
     // hx's vertical motion keeps the block on the character it lands on, and the far end of an
     // extended range is one past the character its cursor holds. A `j` therefore grows the range
     // through the target row's first character (`v j` on "a\nb\nc" covers `a\nb`), while a `k`
@@ -109,11 +114,12 @@ fn vertical(doc: &Doc, range: Range, down: bool, count: usize, extend: bool) -> 
     moved
 }
 
-fn row_chars(doc: &Doc, row: usize) -> usize {
+/// A row's start and its text without the line break, which is what its cells are counted over.
+fn line_text(doc: &Doc, row: usize) -> (usize, String) {
     let start = doc.index_of(row, 0);
-    let end = doc.index_of(row + 1, 0);
-    let text = doc.slice(start, end.max(start));
-    text.chars().filter(|ch| !is_eol(*ch)).count()
+    let end = doc.index_of(row + 1, 0).max(start);
+    let text = doc.slice(start, end).trim_end_matches(['\n', '\r']).to_string();
+    (start, text)
 }
 
 fn line_start(doc: &Doc, at: usize) -> usize {

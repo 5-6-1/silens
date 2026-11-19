@@ -1,0 +1,35 @@
+//! One command is one `u`: an edit and the typing that follows it share a single undo step.
+//!
+//! hx hands the whole of `c` (and the line `o` opens) to the typing that comes after it, so `c w X
+//! Esc u` restores the word and `o X Esc u` closes the line again — the measured hx behaviour.
+//! The expects are whole buffers through the real frame path, not model calls, because the split
+//! only showed up once the keys went through the frame.
+
+use crate::gui_tests_all::gui_tutor_tests::{Case, run_all};
+
+const CASES: &[Case] = &[
+    Case {
+        name: "a change and the typing after it are one step",
+        text: "one two\n",
+        keys: "c w X Esc u",
+        want: "one two\n",
+    },
+    Case {
+        name: "an opened line and its typing are one step",
+        text: "one\n",
+        keys: "o X Esc u",
+        want: "one\n",
+    },
+    Case { name: "an insert session is one step", text: "\n", keys: "i a b c Esc u", want: "\n" },
+    Case {
+        name: "two insert sessions are two steps",
+        text: "\n",
+        keys: "i a Esc i b Esc u",
+        want: "a\n",
+    },
+];
+
+#[test]
+fn a_command_and_its_typing_undo_together() {
+    run_all(CASES);
+}

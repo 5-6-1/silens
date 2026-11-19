@@ -70,6 +70,13 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
             match step {
                 Step::Yank => done.yanked.push(text),
                 _ => {
+                    // `c` types after it deletes, and hx's `u` takes the delete and the typing back
+                    // together. The session therefore opens here, before the removal, instead of
+                    // when the arm switches to insert: opening it afterwards left the delete in the
+                    // previous undo group, so one `c … Escape` needed two presses of `u`.
+                    if matches!(step, Step::Change | Step::ChangeNoyank) {
+                        doc.session(true);
+                    }
                     if from < to {
                         doc.replace_range(from, to, "");
                         done.changed = true;
@@ -164,6 +171,9 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
         Step::Insert(kind) => {
             // A fresh insert starts a fresh recording; `.` reads it when the session is over.
             helix.last_insert = Some((kind, String::new()));
+            // `o` and `O` write their break as part of the session, not before it: hx's `u` after
+            // `o X Escape` closes the line again.
+            doc.session(true);
             // `o` and `O` open a NEW line: hx inserts a break and leaves the caret there.
             let at = match kind {
                 InsertKind::LineBelow => {
@@ -181,7 +191,6 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
             helix.range = Range::point(at);
             sync(doc, helix.range);
             helix.set_mode(Mode::Insert);
-            doc.session(true);
             done.insert = true;
         }
         Step::Join | Step::JoinSelections => {

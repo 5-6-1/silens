@@ -77,5 +77,13 @@ mod gui_tests;
 mod gui_undo_tests;
 
 #[cfg(test)]
+#[path = "gui_edit_group_tests.rs"]
+mod gui_edit_group_tests;
+
+#[cfg(test)]
+#[path = "gui_vertical_tests.rs"]
+mod gui_vertical_tests;
+
+#[cfg(test)]
 #[path = "gui_strip_tests.rs"]
 mod gui_strip_tests;

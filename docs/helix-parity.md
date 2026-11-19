@@ -12,12 +12,12 @@ wrong here even if it looks familiar from vim.
 
 | tutor | keys | notes |
 |---|---|---|
-| 1.1 | `h` `j` `k` `l` | moving collapses the selection back to one character |
+| 1.1 | `h` `j` `k` `l` | moving collapses the selection back to one character; `j`/`k` aim by DISPLAY cells, not characters (`src/app/visual_width.rs`), and a short line passed through keeps the goal column, the way hx's `move_vertically` keeps `old_visual_position` |
 | 1.2–1.4 | `x` `d` | `x` takes the whole line through its line break (hx's linewise range, marked on the range); `<n>x` takes `n` lines, and a second press grows the block instead of starting over; `c` on such a range deletes it and opens a line above, so `x c` leaves an empty line and not a joined one |
 | 1.5 | `i` `a` `I` `A` `o` `O` `Esc` | `Esc` returns to normal mode |
 | 2.1 | `w` `b` `e` | word motions extend from the anchor (`extend_word_impl` puts the head on the word motion's cursor, so `b` from mid-word still covers the character under the cursor); `W` `B` `E` use WORDs (whitespace only) |
 | 3.x | digits, `;`, `X`, `v` | counts, collapse onto the selection's cursor, select mode; `X` is the whole lines the selection touches (`extend_to_line_bounds`), not an upward extension; `v` only switches mode — hx's normal mode is already one character wide, so this port gives an empty range that one character and leaves a range that already covers text alone |
-| 4.1 | `u` `U` | undo / redo |
+| 4.1 | `u` `U` | undo / redo; one command and the typing it starts are ONE step (`c…Esc`, `o…Esc`, `A…Esc`), because the insert session opens before the command edits rather than after |
 | 4.2 | `y` `p` `P` | yank keeps the selection; `p` pastes after it |
 | 6.x | `f` `F` `t` `T` | in-line find; the selection runs from where the cursor was through the character it found, and `t` stops before it |
 | — | `Alt-.` | runs the last motion again; hx only stores the motions it registers, so here that is `f` / `t` — word moves are not repeatable |
@@ -228,6 +228,24 @@ hx 把它们绑在 `page_up` / `page_down` / `page_cursor_half_up` / `page_curso
 范围，但 `Step::Undo` 早先又把 helix 选区重新钉回撤销前的偏移（`Range::point(helix.range.cursor(doc))`），
 于是画出来的光标留在原处。现在 `u`/`U` 改完只同步到文档光标（`helix.range = Range::point(doc.caret())`，
 并清掉附加选区），与 hx "光标跟着改动走"一致。
+
+## 上下移动按"格"走，不按字符数
+
+hx 的 `move_vertically`（`helix-core/src/movement.rs:106`）读的是显示列：`visual_offset_from_block` 给出
+`(行, 列)`，同一串垂直移动沿用 `old_visual_position` 记住的目标列，再用 `char_idx_at_visual_block_offset`
+把目标列映回字符下标。所以一行十二个汉字上的光标按 `j` 到 ASCII 行时落在第 24 格（列 24），不是第 12 个
+字符；穿过一行太短的行也不丢目标列。
+
+这里的实现同理：`src/app/visual_width.rs` 给出 `width`（`str` 有多少格）和 `index`（第 N 格落在哪个字符
+上），`helix_motion::vertical` 用它换算，`Range.goal` 保留目标列。宽字符按 EaWidth W/F 记两格，制表符记
+`TAB_CELLS = 4` 格，组合记号记零格。用例 `src/gui_vertical_tests.rs` 用的是 hx 25.07.1 实测的三组期望：
+`中文测试` + `l l l` 再 `j` 落在 `abcdefgh` 的第 6 格；穿过 `ab` 那一行后仍回到第 6 格；`j 6 l k` 回到
+`中文测试` 的第 4 个字符。
+
+撤销的粒度也是这一轮定下的：`u` 一次要收回"整个命令"，包括它打开的插入会话。`src/app/helix_apply.rs`
+早先先删/先开行、再 `doc.session(true)`，于是 `c…Esc` 变成两步；现在 `Change`/`ChangeNoyank` 与
+`Step::Insert` 都在动手之前开段（`Editor::session(open)` 幂等，重复开无副作用），用例在
+`src/gui_edit_group_tests.rs`。
 
 ## 跳转列表：`Ctrl-o` `Ctrl-i`
 
