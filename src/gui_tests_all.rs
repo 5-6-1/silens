@@ -37,6 +37,10 @@ mod gui_shortcut_tests;
 mod gui_insert_tests;
 
 #[cfg(test)]
+#[path = "gui_insert_keys_tests.rs"]
+mod gui_insert_keys_tests;
+
+#[cfg(test)]
 #[path = "gui_tutor_a_tests.rs"]
 mod gui_tutor_a_tests;
 

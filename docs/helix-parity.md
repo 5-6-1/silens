@@ -717,17 +717,17 @@ hx 的 `Space f` 打开自己的文件选择器（`file_picker`）：一张卡�
 | `esc` | `normal_mode` | 有（`helix_run` 在插入模式下也读 Esc） |
 | 任意字符 | 输入 | 有（多选区一并输入，`helix_insert`） |
 | `ret` | `insert_newline` | 有（含自动缩进） |
-| `C-j` | `insert_newline` | 无：Ctrl 组合在插入模式下只走剪贴板，`C-j` 什么都不做 |
+| `C-j` | `insert_newline` | 有（与 `ret` 同路，含自动缩进） |
 | `backspace` | `delete_char_backward` | 有 |
-| `C-h` / `S-backspace` | 同上 | 无 |
+| `C-h` / `S-backspace` | 同上 | 有 |
 | `del` | `delete_char_forward` | 有 |
-| `C-d` | 同上 | 无 |
+| `C-d` | 同上 | 有（插入模式里不再翻半页） |
 | `tab` | `smart_tab` | 部分（按缩进单位缩进，不做 hx 的多选区缩进对齐） |
-| `S-tab` | `insert_tab` | 无 |
-| `C-w` / `A-backspace` | `delete_word_backward` | 无（词边界函数 `helix_word` 已有，缺插入模式的调用） |
-| `A-d` / `A-del` | `delete_word_forward` | 无 |
-| `C-u` | `kill_to_line_start` | 无 |
-| `C-k` | `kill_to_line_end` | 无 |
+| `S-tab` | `insert_tab` | 有（插入本文件的缩进单位；文件语言没线索时取与 `>` 相同的那个单位） |
+| `C-w` / `A-backspace` | `delete_word_backward` | 有（不再关窗口） |
+| `A-d` / `A-del` | `delete_word_forward` | 有 |
+| `C-u` | `kill_to_line_start` | 有（行首时吃掉上一行的换行，行内退到首个非空白） |
+| `C-k` | `kill_to_line_end` | 有（已在行尾时吃掉换行） |
 | `up` `down` `left` `right` | 四个 `move_*` | 有 |
 | `pageup` `pagedown` | `page_up` / `page_down` | 有 |
 | `home` | `goto_line_start` | 有 |
@@ -738,6 +738,17 @@ hx 的 `Space f` 打开自己的文件选择器（`file_picker`）：一张卡�
 
 一个平台事实先记在这里：真实键盘的 `Ctrl-x` 在**插入模式**下同样到不了键层（egui-winit 把它改写成
 `Event::Cut`），所以它是剪切而不是 hx 的补全——这条与上面"无"的两行是同一件事的两面。
+
+这十一个键住在 `src/app/helix_insert_keys.rs`，逐个用例在 `src/gui_insert_keys_tests.rs`（测量不了
+语气的几条都先用 WSL 里的 hx 25.07.1 定过期望值：`A C-w` 吃掉整个 `three` 而不是一个字符、
+`A C-k` 在行尾连换行一起吃掉、`C-u` 在行首吃掉上一行的换行、`A C-j` 与 `ret` 等价）。三条一起让它们
+区别于普通快捷键：
+
+- 它们读的是**按键自身带的修饰键**（`Event::Key { modifiers }`），不是这一帧的 `InputState.modifiers`
+  ——后者只在 `ModifiersChanged` 之后才变，控制通道与测试都不发这个事件。
+- 它们在经典 `Ctrl` 快捷键表**之前**执行（`viewer_input` 里先问 `helix_insert_keys::chord`，再进
+  `modifiers.command` 分支），所以 `Ctrl-w` 是删词、不是关窗口。
+- 每个编辑都走 `helix_insert::at_every_selection`：多选区时每个选区各自删自己那段，位置回补与打字同一套。
 
 ## Simplified
 - Registers: `"` picks `_`, `#`, `.`, `%`, `+`, `*` or a named register; a yank takes one value per

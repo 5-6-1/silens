@@ -57,6 +57,7 @@ pub(crate) mod helix_comment;
 pub(crate) mod helix_gate;
 pub(crate) mod helix_indent;
 pub(crate) mod helix_insert;
+pub(crate) mod helix_insert_keys;
 pub(crate) mod helix_jump;
 pub(crate) mod helix_lines;
 pub(crate) mod helix_macro;

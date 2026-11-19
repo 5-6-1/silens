@@ -165,6 +165,44 @@ pub(crate) fn enter(ctx: &Context, doc: &mut Doc, indent: Option<&str>) -> bool 
     })
 }
 
+/// The indent unit, typed at every selection (`Shift-tab` in hx's insert mode).
+pub(crate) fn unit(ctx: &Context, doc: &mut Doc, indent: Option<&str>) -> bool {
+    // A file whose language has no say gets the same narrow step the indent commands use, so
+    // `Shift-tab` and `>` cannot disagree about what a level is.
+    let unit = indent.unwrap_or(super::helix_indent::unit_for(None)).to_owned();
+    at_every_selection(ctx, doc, &mut |doc, at| {
+        let at = at.min(doc.len());
+        doc.replace_range(at, at, &unit);
+        Some((at, unit.len()))
+    })
+}
+
+/// Run `edit` at every selection, or at the one caret when there is a single selection.
+///
+/// `each` only serves the several-selection case, because that is where the position bookkeeping
+/// lives; a single selection edits straight at the document caret and leaves it where the edit
+/// landed.
+pub(crate) fn at_every_selection(ctx: &Context, doc: &mut Doc, edit: &mut Edit<'_>) -> bool {
+    if each(ctx, doc, edit) {
+        return true;
+    }
+    let helix = read(ctx);
+    if helix.mode != Mode::Insert {
+        return false;
+    }
+    let at = doc.caret();
+    let Some((start, inserted)) = edit(doc, at) else {
+        return false;
+    };
+    let landed = (start + inserted).min(doc.len());
+    let mut back = helix;
+    back.range = Range::point(landed);
+    back.others.clear();
+    write(ctx, back);
+    doc.move_caret(landed, false);
+    true
+}
+
 /// Backspace and Delete, at every selection when there are several.
 ///
 /// One selection falls through to the single-caret helpers, which keep the editor's own

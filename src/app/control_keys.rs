@@ -63,6 +63,15 @@ fn one(token: &str) -> Result<Vec<Event>, String> {
 }
 
 fn named(part: &str) -> Option<Key> {
+    match part {
+        "Enter" => return Some(Key::Enter),
+        "Esc" | "Escape" => return Some(Key::Escape),
+        "Tab" => return Some(Key::Tab),
+        "Backspace" => return Some(Key::Backspace),
+        "Delete" => return Some(Key::Delete),
+        "Space" => return Some(Key::Space),
+        _ => {}
+    }
     let mut chars = part.chars();
     let first = chars.next()?;
     if chars.next().is_some() {

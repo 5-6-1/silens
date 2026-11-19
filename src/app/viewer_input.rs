@@ -127,11 +127,13 @@ pub(crate) fn keyboard(
                 _ => None,
             })
             .collect();
-        let keys: Vec<egui::Key> = input
+        // Each key carries the modifiers it was pressed with: a test's `RawInput` has no
+        // `ModifiersChanged` event, and the chord table has to read the chord off the key itself.
+        let keys: Vec<(egui::Key, egui::Modifiers)> = input
             .events
             .iter()
             .filter_map(|event| match event {
-                egui::Event::Key { key, pressed: true, .. } => Some(*key),
+                egui::Event::Key { key, pressed: true, modifiers, .. } => Some((*key, *modifiers)),
                 _ => None,
             })
             .collect();
@@ -188,7 +190,17 @@ pub(crate) fn keyboard(
     // No `doc.text()` in a logging path: it copies the whole document, which on a mapped 500 MB
     // file cost ~900 ms every frame — the measurement was measuring itself.
     let (line, column) = doc.line_col(doc.caret());
-    for key in keys {
+    for (key, spelled) in keys {
+        // In insert mode hx binds its own keys, and they win over the platform's shortcuts:
+        // `Ctrl-w` deletes a word instead of closing the window, `Ctrl-d` deletes a character
+        // instead of paging. Read before the classic `command` skip for exactly that reason.
+        if editable
+            && super::helix_run::current_mode(ui.ctx()) == super::helix::Mode::Insert
+            && super::helix_insert_keys::chord(ui.ctx(), doc, key, spelled, indent)
+        {
+            changed = true;
+            continue;
+        }
         if modifiers.command {
             // Undo and redo belong to the action layer (`handle_keys`), which runs earlier in the
             // frame and already owns those keys; handling them here undid two transactions a press.
