@@ -26,6 +26,21 @@ impl crate::App {
         // that happens later, inside the body: without the guard here the line was indented *and*
         // the candidate was taken, which put the word in the wrong place.
         let completing = self.state.get(self.active).is_some_and(|state| state.view.complete.open);
+        // hx keeps Tab while it keeps the keys: in insert mode the insert key table types the
+        // indent unit at every cursor (`helix_insert_keys::chord`), the completion list takes the
+        // key when it is open, and elsewhere there is no line to indent. The classic step below is
+        // the plain editor's, and running it too indented the line *and* typed the unit — the
+        // reader's `Shift-tab` in insert put five spaces in front of the text.
+        if super::helix_run::enabled(ctx) {
+            if super::helix_run::current_mode(ctx) != super::helix::Mode::Insert {
+                ctx.input_mut(|input| {
+                    input.events.retain(|event| {
+                        !matches!(event, egui::Event::Key { key: egui::Key::Tab, .. })
+                    })
+                });
+            }
+            return;
+        }
         match self.mode {
             Mode::Edit if !completing => {
                 let unit = self.settings.indent_unit();

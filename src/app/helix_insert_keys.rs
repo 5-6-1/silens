@@ -39,8 +39,9 @@ pub(crate) fn chord(
         Key::D if ctrl => char_forward(ctx, doc),
         // `Ctrl-j`: a newline, exactly what `ret` does.
         Key::J if ctrl => newline(ctx, doc, indent),
-        // `Shift-tab`: the indent unit, typed.
-        Key::Tab if modifiers.shift => super::helix_insert::unit(ctx, doc, indent),
+        // `tab` and `Shift-tab` are both `insert_tab` in hx's table (a `tab` runs `smart_tab`,
+        // whose default mode ends in `insert_tab`): the indent unit, typed at every cursor.
+        Key::Tab => super::helix_insert::unit(ctx, doc, indent),
         _ => false,
     }
 }

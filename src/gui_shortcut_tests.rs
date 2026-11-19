@@ -22,6 +22,8 @@ fn app_with(text: &str, key_mode: crate::settings::KeyMode) -> crate::App {
     });
     app.active = 0;
     app.settings.key_mode = key_mode;
+    // An editable document: the shortcuts only mean something where typing does.
+    app.mode = crate::configure::Mode::Edit;
     app
 }
 
@@ -70,6 +72,17 @@ fn text(app: &crate::App) -> String {
     app.state[0].edit.editor.as_ref().expect("an editor").text().into_owned()
 }
 
+/// One key as the platform sends it: no modifiers held, pressed once.
+fn key(key: egui::Key) -> Event {
+    Event::Key {
+        key,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    }
+}
+
 /// hx steps the digit under the cursor down; the platform delivers that chord as `Event::Cut`.
 #[test]
 fn a_cut_event_steps_the_number_down_where_hx_steps_it() {
@@ -104,4 +117,34 @@ fn the_ctrl_table_does_not_shadow_hx() {
     frame(&ctx, &mut app, Vec::new());
     frame_with(&ctx, &mut app, vec![ctrl(egui::Key::F)], command_modifiers());
     assert!(app.find.open, "Ctrl-F no longer opens the find bar in the plain editor");
+}
+
+/// Tab is hx's while helix keeps the keys: `A` then `Shift-tab` types ONE indent unit. The
+/// classic indent-the-line step used to run first, so the line got four spaces *and* the unit —
+/// five in front of the text, which is what the reader saw in the release build.
+#[test]
+fn tab_types_one_unit_in_helix_insert() {
+    let ctx = egui::Context::default();
+    let mut app = app_with("ab\n", crate::settings::KeyMode::Helix);
+    frame(&ctx, &mut app, Vec::new());
+    // `A` reaches the translator as text (the control channel types characters), then the key.
+    let events = crate::app::control_keys::parse("A S-Tab").expect("the keys parse");
+    for event in events {
+        frame(&ctx, &mut app, vec![event]);
+    }
+    assert_eq!(
+        text(&app),
+        "ab \n",
+        "Shift-tab in helix insert must type one unit, not indent the line as well"
+    );
+}
+
+/// The plain editor keeps the indent-the-line behaviour the reader had before helix mode.
+#[test]
+fn tab_still_indents_the_line_outside_helix() {
+    let ctx = egui::Context::default();
+    let mut app = app_with("ab\n", crate::settings::KeyMode::Normal);
+    frame(&ctx, &mut app, Vec::new());
+    frame(&ctx, &mut app, vec![key(egui::Key::Tab)]);
+    assert_eq!(text(&app), "    ab\n", "Tab no longer indents the line in the plain editor");
 }

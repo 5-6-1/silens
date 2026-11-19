@@ -722,8 +722,8 @@ hx 的 `Space f` 打开自己的文件选择器（`file_picker`）：一张卡�
 | `C-h` / `S-backspace` | 同上 | 有 |
 | `del` | `delete_char_forward` | 有 |
 | `C-d` | 同上 | 有（插入模式里不再翻半页） |
-| `tab` | `smart_tab` | 部分（按缩进单位缩进，不做 hx 的多选区缩进对齐） |
-| `S-tab` | `insert_tab` | 有（插入本文件的缩进单位；文件语言没线索时取与 `>` 相同的那个单位） |
+| `tab` | `smart_tab` | 有（默认配置下 `smart_tab` 也落到 `insert_tab`：在每个选区各插一个缩进单位） |
+| `S-tab` | `insert_tab` | 有（同一个动作；文件语言没线索时取与 `>` 相同的那个单位） |
 | `C-w` / `A-backspace` | `delete_word_backward` | 有（不再关窗口） |
 | `A-d` / `A-del` | `delete_word_forward` | 有 |
 | `C-u` | `kill_to_line_start` | 有（行首时吃掉上一行的换行，行内退到首个非空白） |
@@ -749,6 +749,10 @@ hx 的 `Space f` 打开自己的文件选择器（`file_picker`）：一张卡�
 - 它们在经典 `Ctrl` 快捷键表**之前**执行（`viewer_input` 里先问 `helix_insert_keys::chord`，再进
   `modifiers.command` 分支），所以 `Ctrl-w` 是删词、不是关窗口。
 - 每个编辑都走 `helix_insert::at_every_selection`：多选区时每个选区各自删自己那段，位置回补与打字同一套。
+- Tab 在 helix 模式下只属于这张表：`src/app/tab_keys.rs::tab_key` 一旦看见 helix 就退出（普通/选择模式
+  里连事件一起吃掉，因为这里没有 hx 的 view 可跳）。修之前经典路径先按四空格缩进整行，表里再插一个单位，
+  于是插入模式按 `S-tab` 会多出五个空格——`src/gui_shortcut_tests.rs` 的 `tab_types_one_unit_in_helix_insert`
+  是按真实帧序（先 `handle_keys`，再 `viewer_body`）写的守卫。
 
 ## Simplified
 - Registers: `"` picks `_`, `#`, `.`, `%`, `+`, `*` or a named register; a yank takes one value per
