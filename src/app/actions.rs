@@ -122,12 +122,19 @@ impl App {
         let command = ctx.input(|input| input.modifiers.command);
         let shift = ctx.input(|input| input.modifiers.shift);
         let pressed = |key| ctx.input(|input| input.key_pressed(key));
+        // The Ctrl table belongs to the plain editor. hx gives most of these chords a meaning of
+        // its own (`C-f`/`C-b` page, `C-u`/`C-d` half-page, `C-a`/`C-x` step a number, `C-c`
+        // comments, `C-o`/`C-i` walk the jumplist), so in helix mode none of them fire: the keys
+        // reach the translator instead, and file work is on `:` and on the menus. Zoom and the
+        // function keys stay, because hx binds no verb to them.
+        let plain = !super::helix_run::enabled(ctx);
+        let classic = |key: egui::Key| plain && command && pressed(key);
         // A key the reader bound runs before any built-in shortcut: that is how one takes a key
         // away from its default. The frame ends here so the default cannot fire as well.
         if self.apply_custom_keys(ctx) {
             return;
         }
-        if command && pressed(egui::Key::P) {
+        if classic(egui::Key::P) {
             self.quick =
                 Some(QuickOpen { all: self.known_files(), focus: true, ..QuickOpen::default() });
         }
@@ -136,7 +143,7 @@ impl App {
         // character. Swallow the keystroke instead of forwarding it.
         let clean = self.state.get(self.active).is_some_and(|state| !state.edit.dirty);
         // `!shift`: Ctrl+Shift+Z is redo; swallowing it left a clean document unable to redo.
-        if clean && command && !shift && pressed(egui::Key::Z) {
+        if clean && classic(egui::Key::Z) && !shift {
             ctx.input_mut(|input| {
                 input.events.retain(|event| {
                     !matches!(event, egui::Event::Key { key: egui::Key::Z, pressed: true, .. })
@@ -144,21 +151,21 @@ impl App {
             });
         }
         // Plain Ctrl+Z is the model's undo; unbound, it reached the widget, which undid a copy.
-        if command && !shift && pressed(egui::Key::Z) {
+        if classic(egui::Key::Z) && !shift {
             self.apply(Action::Undo, ctx);
         }
         // Redo is Ctrl+Shift+Z for anyone coming from an editor that uses it; the
         // editor widget only understands Ctrl+Y by itself.
-        if command && shift && pressed(egui::Key::Z) {
+        if classic(egui::Key::Z) && shift {
             self.apply(Action::Redo, ctx);
         }
         // Redo by the other name editors give it. The viewer no longer answers this key itself,
         // so without the arm here Ctrl+Y would be dead in an editable document.
-        if command && pressed(egui::Key::Y) {
+        if classic(egui::Key::Y) {
             self.apply(Action::Redo, ctx);
         }
 
-        if command && pressed(egui::Key::E) {
+        if classic(egui::Key::E) {
             self.toggle_mode();
         }
         // Zoom belongs to the configuration: only it knows what scale means.
@@ -172,26 +179,26 @@ impl App {
             self.zoom(configure::Action::Zoom(configure::Zoom::Reset));
         }
         self.tab_key(ctx);
-        if command && pressed(egui::Key::W) {
+        if classic(egui::Key::W) {
             self.request_close(self.active);
         }
         if command && pressed(egui::Key::Tab) {
             self.next_tab();
         }
-        if command && pressed(egui::Key::B) && self.sidebar.is_some() {
+        if classic(egui::Key::B) && self.sidebar.is_some() {
             self.sidebar_open = !self.sidebar_open;
             self.persist();
         }
-        if command && pressed(egui::Key::S) {
+        if classic(egui::Key::S) {
             self.save();
         }
-        if command && pressed(egui::Key::R) {
+        if classic(egui::Key::R) {
             self.apply(Action::Rename, ctx);
         }
-        if command && pressed(egui::Key::N) {
+        if classic(egui::Key::N) {
             self.new_untitled();
         }
-        if command && pressed(egui::Key::O) {
+        if classic(egui::Key::O) {
             self.apply(Action::OpenFile, ctx);
         }
         if pressed(egui::Key::F4) {
@@ -202,7 +209,7 @@ impl App {
         if pressed(egui::Key::F1) {
             self.show_shortcuts = true;
         }
-        if command && pressed(egui::Key::F) {
+        if classic(egui::Key::F) {
             if self.find.open {
                 self.close_find();
             } else {
@@ -212,12 +219,12 @@ impl App {
             }
             self.find.focus_query = self.find.open;
         }
-        if command && pressed(egui::Key::H) {
+        if classic(egui::Key::H) {
             self.find.open = true;
             self.find.replace_open = true;
             self.find.focus_query = true;
         }
-        if command && (pressed(egui::Key::G) || pressed(egui::Key::L)) {
+        if classic(egui::Key::G) || classic(egui::Key::L) {
             self.goto_open = true;
             self.goto_focus = true;
             self.goto_line.clear();

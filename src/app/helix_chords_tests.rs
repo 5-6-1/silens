@@ -37,6 +37,16 @@ fn the_number_and_motion_chords_are_read_off_the_key_events() {
     assert!(chords(vec![event(egui::Key::I, egui::Modifiers::CTRL)]).jump == Some(true));
 }
 
+/// The platform rewrites `Ctrl-x` and `Ctrl-c` into clipboard events before any code sees a key:
+/// egui-winit's `is_cut_command` asks for Ctrl with no shift, so the chord arrives as
+/// `Event::Cut` and `Event::Copy` never as `Key::X`/`Key::C`. Reading only the key events left
+/// `Ctrl-x` doing nothing at all in a real window while `Ctrl-Shift-X` still worked.
+#[test]
+fn the_clipboard_events_carry_the_two_chords_the_platform_took_away() {
+    assert_eq!(chords(vec![egui::Event::Cut]).bump, Some(-1));
+    assert!(chords(vec![egui::Event::Copy]).comment);
+}
+
 #[test]
 fn the_alt_verbs_have_their_own_keys() {
     let same = |key: egui::Key, modifiers: egui::Modifiers| -> Option<Step> {

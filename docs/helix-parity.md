@@ -160,6 +160,18 @@ hx 把这两个键绑在 `increment` / `decrement` 上（`helix-term/src/keymap/
 Ctrl-A / Ctrl-X——它们不携带文本，翻译器的字符表看不到，所以必须在收集按键的那一层拦。表里的每条
 都在 `src/app/helix_number_tests.rs`（纯函数）和 `src/gui_status_tests.rs`（整帧）里各有一条断言。
 
+一处平台层面的坑（`src/app/helix_chords.rs`、`src/gui_shortcut_tests.rs`）：真实的 `Ctrl-x` / `Ctrl-c`
+根本到不了按键层。egui-winit 在 `is_cut_command` / `is_copy_command` 里把"Ctrl 且**不带** Shift"的
+`X`/`C`/`V` 直接改写成 `Event::Cut` / `Event::Copy` / `Event::Paste`，键事件不再产生——所以
+`Ctrl-x` 看上去毫无反应，而 `Ctrl-Shift-X` 却能把数字减一（它带 Shift，不匹配那条改写规则，
+以普通键事件到达）。现在这两类事件也进 chord 表：`Event::Cut` 是 `Ctrl-x`，`Event::Copy` 是
+`Ctrl-c`。
+
+同一件事的另一半：经典编辑器的 Ctrl 快捷键表（`Ctrl-F` 查找、`Ctrl-B` 侧栏、`Ctrl-S` 保存……）
+只在非 helix 模式下匹配（`src/app/actions.rs::handle_keys` 里的 `classic(...)`）。hx 自己占用了其中
+大半的键（`C-f`/`C-b` 翻页、`C-u`/`C-d` 半页、`C-o`/`C-i` 跳转表、`C-a`/`C-x` 数字），若两层都
+响应，一次按键会做两件事。helix 模式下的保存、退出、打开、新标签走 `:` 与菜单。
+
 两处刻意的取舍：
 
 - 提示行和"打了一半的命令"共用状态栏下那一行——hx 也是同一行，所以 `/` 的查询、`2g`、`Wrapped

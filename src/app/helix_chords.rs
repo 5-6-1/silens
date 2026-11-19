@@ -44,6 +44,21 @@ pub(crate) fn read(ui: &egui::Ui, inserting: bool) -> Chords {
     }
     ui.input(|input| {
         for event in &input.events {
+            // The platform turns `Ctrl-x` and `Ctrl-c` into clipboard events before any code sees
+            // a key: egui-winit's `is_cut_command` wants Ctrl with *no* shift, so a plain `Ctrl-x`
+            // arrives as `Event::Cut` and never as `Key::X`. That is why the chord looked dead
+            // while `Ctrl-Shift-X` worked, and what hx means by the two chords is what runs here.
+            match event {
+                egui::Event::Cut => {
+                    chords.bump = Some(-1);
+                    continue;
+                }
+                egui::Event::Copy => {
+                    chords.comment = true;
+                    continue;
+                }
+                _ => {}
+            }
             let egui::Event::Key { key, pressed: true, modifiers, .. } = event else {
                 continue;
             };
