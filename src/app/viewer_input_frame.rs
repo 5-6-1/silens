@@ -46,6 +46,19 @@ pub(crate) fn run(
     let symbols = settings.symbols;
     let keywords = settings.keywords;
     let mut changed = false;
+    // `Ctrl-x` reaches the window as a cut event: egui-winit rewrites it before any code sees a
+    // key (`is_cut_command` asks for Ctrl with no shift). In insert mode that chord is hx's
+    // completion, not the clipboard, so the event is taken here and the list is asked for.
+    if settings.editable
+        && super::helix_run::enabled(ui.ctx())
+        && super::helix_run::current_mode(ui.ctx()) == super::helix::Mode::Insert
+        && ui.input(|input| input.events.iter().any(|event| matches!(event, egui::Event::Cut)))
+    {
+        ui.ctx().input_mut(|input| {
+            input.events.retain(|event| !matches!(event, egui::Event::Cut));
+        });
+        super::helix_insert_keys::want_completion(ui.ctx());
+    }
     // While the list is open it owns Up/Down/Enter/Tab/Escape: taking the events out of the
     // frame is what stops Enter from breaking the line under a candidate.
     if settings.editable

@@ -41,3 +41,32 @@ fn one_insert_session_is_one_undo_step_and_undo_follows_the_change() {
     assert_eq!(doc.slice(0, doc.len()), "x\n", "the whole session went back in one step");
     assert_eq!(doc.caret(), 0, "the caret follows the change it undid");
 }
+
+#[test]
+fn two_transactions_are_two_undo_steps() {
+    // hx has no time-based undo merging: a separate edit is a separate step, however quickly it
+    // followed the last one. `Editor::from_buffer` sets zed's grouping interval to zero for
+    // exactly this — otherwise two quick sessions (and a `Ctrl-s` checkpoint) collapsed into one
+    // `u`. One session is still one step; that is the case above.
+    let mut doc = Doc::new(String::new());
+    doc.insert("a");
+    doc.insert("b");
+    assert!(doc.undo());
+    assert_eq!(doc.text(), "a");
+    assert!(doc.undo());
+    assert_eq!(doc.text(), "");
+    assert!(doc.redo());
+    assert!(doc.redo());
+    assert_eq!(doc.text(), "ab");
+}
+
+#[test]
+fn the_model_undo_reverts_typing() {
+    let mut doc = Doc::new("abc".to_owned());
+    doc.move_caret(3, false);
+    doc.insert("X");
+    assert_eq!(doc.len(), 4, "the insert landed");
+    assert!(doc.undo(), "the model must have a transaction to undo");
+    assert_eq!(doc.len(), 3, "the insert is gone");
+    assert_eq!(doc.text(), "abc");
+}

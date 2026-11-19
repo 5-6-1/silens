@@ -39,6 +39,19 @@ pub(crate) fn chord(
         Key::D if ctrl => char_forward(ctx, doc),
         // `Ctrl-j`: a newline, exactly what `ret` does.
         Key::J if ctrl => newline(ctx, doc, indent),
+        // `Ctrl-r`: the next character names a register, whose text is typed instead.
+        Key::R if ctrl => {
+            want_register(ctx);
+            true
+        }
+        // `Ctrl-x`: hx asks a language server. This port has none, so the nearest honest answer
+        // is its own list of the words the file already uses (`super::complete`).
+        Key::X if ctrl => {
+            want_completion(ctx);
+            true
+        }
+        // `Ctrl-s`: close the undo group, so the next `u` stops here instead of at `esc`.
+        Key::S if ctrl => checkpoint(doc),
         // `tab` and `Shift-tab` are both `insert_tab` in hx's table (a `tab` runs `smart_tab`,
         // whose default mode ends in `insert_tab`): the indent unit, typed at every cursor.
         Key::Tab => super::helix_insert::unit(ctx, doc, indent),
@@ -150,5 +163,59 @@ fn newline(ctx: &Context, doc: &mut Doc, indent: Option<&str>) -> bool {
     if !super::helix_insert::enter(ctx, doc, indent) {
         super::auto_indent::enter(doc, indent);
     }
+    true
+}
+
+/// The character after `Ctrl-r` names a register; it has to survive to the next text event.
+const REGISTER: &str = "just-open/helix-insert-register";
+
+/// `Ctrl-x` asks for the list on a frame that typed nothing.
+const COMPLETION: &str = "just-open/helix-insert-completion";
+
+fn want_register(ctx: &Context) {
+    ctx.data_mut(|data| data.insert_temp(egui::Id::unique(REGISTER), true));
+}
+
+/// Was `Ctrl-r` pressed since the last character? Clears the flag either way.
+pub(crate) fn take_register(ctx: &Context) -> bool {
+    ctx.data_mut(|data| data.remove_temp::<bool>(egui::Id::unique(REGISTER)).unwrap_or(false))
+}
+
+/// Ask for the completion list on this frame, from a key the chord table did not see.
+pub(crate) fn want_completion(ctx: &Context) {
+    ctx.data_mut(|data| data.insert_temp(egui::Id::unique(COMPLETION), true));
+}
+
+/// Was `Ctrl-x` pressed this frame? Clears the flag either way.
+pub(crate) fn take_completion(ctx: &Context) -> bool {
+    ctx.data_mut(|data| data.remove_temp::<bool>(egui::Id::unique(COMPLETION)).unwrap_or(false))
+}
+
+/// `insert_register`: type what `name` holds at every cursor. hx reads the register and inserts
+/// its text; an empty register inserts nothing, and the character that named it is not typed.
+pub(crate) fn insert_register(ctx: &Context, doc: &mut Doc, name: char) -> bool {
+    let registers = super::helix_register::read_state(ctx);
+    let state = ctx.data(|data| {
+        data.get_temp::<super::helix::Helix>(super::helix_state::state_id()).unwrap_or_default()
+    });
+    let text = registers.values(name, doc, &state).join("\n");
+    if text.is_empty() {
+        // hx's `insert_register` inserts nothing for an empty register, and the naming character
+        // is still consumed, not typed.
+        return true;
+    }
+    let _ = super::helix_insert::at_every_selection(ctx, doc, &mut |doc, at| {
+        let at = at.min(doc.len());
+        doc.replace_range(at, at, &text);
+        Some((at, text.len()))
+    });
+    true
+}
+
+/// `commit_undo_checkpoint`: end the open undo group and start a new one, so the next `u` stops
+/// here instead of undoing the whole insert session.
+fn checkpoint(doc: &mut Doc) -> bool {
+    doc.session(false);
+    doc.session(true);
     true
 }

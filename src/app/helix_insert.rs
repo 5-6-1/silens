@@ -115,6 +115,20 @@ pub(crate) fn repeat(ctx: &Context, doc: &mut Doc) -> bool {
 
 /// Type `text` at every selection.
 pub(crate) fn typing(ctx: &Context, doc: &mut Doc, text: &str) -> bool {
+    // `Ctrl-r` asks for a register, and the character that follows names it: that character is
+    // consumed as the name and the register's text is typed in its place, the way hx does it.
+    if super::helix_insert_keys::take_register(ctx) {
+        let mut chars = text.chars();
+        if let Some(name) = chars.next() {
+            super::helix_insert_keys::insert_register(ctx, doc, name);
+            let rest: String = chars.collect();
+            if rest.is_empty() {
+                return true;
+            }
+            return typing(ctx, doc, &rest);
+        }
+        return true;
+    }
     let text = text.to_owned();
     each(ctx, doc, &mut |doc, at| {
         let at = at.min(doc.len());

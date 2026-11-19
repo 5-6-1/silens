@@ -9,6 +9,8 @@
 use std::path::Path;
 use text::{Buffer, BufferId, BufferSnapshot, ReplicaId};
 
+mod undo;
+
 /// One editable document.
 pub(crate) struct Editor {
     encoding: &'static str,
@@ -49,7 +51,12 @@ impl Editor {
         Self::from_buffer(buffer, encoding)
     }
 
-    fn from_buffer(buffer: Buffer, encoding: &'static str) -> Self {
+    fn from_buffer(mut buffer: Buffer, encoding: &'static str) -> Self {
+        // hx has no time-based undo merging: every command is its own step, and `Ctrl-s` exists
+        // precisely so a reader can end one step early. A zed buffer folds transactions that
+        // land within 300 ms of each other, which would swallow the checkpoint (and two quick
+        // insert sessions) back into a single `u`.
+        buffer.set_group_interval(std::time::Duration::ZERO);
         Self {
             encoding,
             buffer,
@@ -151,54 +158,6 @@ impl Editor {
     pub(crate) fn select_all(&mut self) {
         self.anchor = Some(0);
         self.caret = self.len();
-    }
-
-    /// One step back or forward; the caret goes to what the step changed, as hx's does.
-    pub(crate) fn undo(&mut self) -> bool {
-        // An open session makes `pop_undo` assert `transaction_depth == 0` and skip the frame.
-        self.session(false);
-        let Some((id, _)) = self.buffer.undo() else {
-            return false;
-        };
-        self.changed = true;
-        self.follow_change(id, false);
-        true
-    }
-
-    pub(crate) fn redo(&mut self) -> bool {
-        self.session(false);
-        let Some((id, _)) = self.buffer.redo() else {
-            return false;
-        };
-        self.changed = true;
-        self.follow_change(id, true);
-        true
-    }
-
-    /// Put the caret on the change `id` made.
-    fn follow_change(&mut self, id: text::TransactionId, forward: bool) {
-        let mut ranges: Vec<std::ops::Range<usize>> =
-            self.buffer.edited_ranges_for_transaction_id::<usize>(id).collect();
-        ranges.sort_by_key(|range| range.start);
-        let at =
-            if forward { ranges.last().map(|r| r.end) } else { ranges.first().map(|r| r.start) };
-        if let Some(at) = at {
-            self.caret = at.min(self.len());
-            self.anchor = None;
-        }
-    }
-
-    /// Open or close the undo group an insert session fills: `i` … Escape is one step.
-    pub(crate) fn session(&mut self, open: bool) {
-        if open == self.session_open {
-            return;
-        }
-        if open {
-            self.buffer.start_transaction();
-        } else {
-            self.buffer.end_transaction();
-        }
-        self.session_open = open;
     }
 
     pub(crate) fn composition(&self) -> Option<(usize, usize)> {

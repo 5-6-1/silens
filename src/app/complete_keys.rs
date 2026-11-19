@@ -63,5 +63,8 @@ pub(crate) fn take_keys(ui: &egui::Ui) -> Action {
 
 /// Whether the reader asked for the list even though nothing is being typed.
 pub(crate) fn asked(ui: &egui::Ui) -> bool {
+    // `Ctrl-Space` anywhere, and hx's `Ctrl-x` in insert mode: that chord asks a language server,
+    // and this port's answer to it is the list of words the file already uses.
     ui.input(|input| input.key_pressed(egui::Key::Space) && input.modifiers.ctrl)
+        || super::helix_insert_keys::take_completion(ui.ctx())
 }

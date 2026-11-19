@@ -732,14 +732,22 @@ hx 的 `Space f` 打开自己的文件选择器（`file_picker`）：一张卡�
 | `pageup` `pagedown` | `page_up` / `page_down` | 有 |
 | `home` | `goto_line_start` | 有 |
 | `end` | `goto_line_end_newline` | 有（落在换行符的位置，不是最后一个字符上） |
-| `C-r` | `insert_register` | 无 |
-| `C-x` | `completion` | 无（插入模式不弹补全；经典模式下补全是 Tab） |
-| `C-s` | `commit_undo_checkpoint` | 无（撤销粒度是一次 `i…esc`，由 `Editor::session` 管，不需要显式切点） |
+| `C-r` | `insert_register` | 有（按下的下一字符是寄存器名，`_` 与空寄存器插入空串） |
+| `C-x` | `completion` | 有（没有 language server，问的是本文件里已有的词；Tab 接受，与经典模式同一张列表） |
+| `C-s` | `commit_undo_checkpoint` | 有（结束当前撤销段并开新段；zed 那个 300 ms 合并被关掉，否则切点会被吞） |
 
-一个平台事实先记在这里：真实键盘的 `Ctrl-x` 在**插入模式**下同样到不了键层（egui-winit 把它改写成
-`Event::Cut`），所以它是剪切而不是 hx 的补全——这条与上面"无"的两行是同一件事的两面。
+两个平台事实先记在这里，它们是这条路线的一部分：
 
-这十一个键住在 `src/app/helix_insert_keys.rs`，逐个用例在 `src/gui_insert_keys_tests.rs`（测量不了
+- 真实键盘的 `Ctrl-x` 在**插入模式**下到不了键层：egui-winit 把它改写成 `Event::Cut`
+  （`is_cut_command` 要求 `command_only()`，见上一节）。所以 `viewer_input_frame` 在插入模式下
+  认出帧里的 `Event::Cut`，把它从帧里摘掉并抬一个"要补全"的标记——剪切在插入模式里本来无事可做，
+  而 hx 在那里按的是补全。
+- zed 的 `History` 默认把 300 ms 内的相邻事务并成一步（`vendor/zed/text/src/text.rs:226`），
+  `end_transaction_at` 之后 `group()` 会按 `entry.first_edit_at - prev_entry.last_edit_at < interval`
+  合并。hx 没有这种按时间的合并，于是 `Editor::from_buffer` 把间隔设成零：`C-s` 才是真正的切点，
+  两次相隔很快的 `i…esc` 也各算一步。
+
+这十六个键住在 `src/app/helix_insert_keys.rs`，逐个用例在 `src/gui_insert_keys_tests.rs`（测量不了
 语气的几条都先用 WSL 里的 hx 25.07.1 定过期望值：`A C-w` 吃掉整个 `three` 而不是一个字符、
 `A C-k` 在行尾连换行一起吃掉、`C-u` 在行首吃掉上一行的换行、`A C-j` 与 `ret` 等价）。三条一起让它们
 区别于普通快捷键：

@@ -50,19 +50,6 @@ fn delete_forward_stops_at_the_end() {
 }
 
 #[test]
-fn typing_within_the_grouping_window_undoes_as_one_step() {
-    // Zed groups transactions closer than 300 ms, which is what keeps a word from
-    // needing eleven undos; the test pins that deliberate behaviour.
-    let mut doc = doc("");
-    doc.insert("a");
-    doc.insert("b");
-    assert!(doc.undo());
-    assert_eq!(&*doc.text(), "");
-    assert!(doc.redo());
-    assert_eq!(&*doc.text(), "ab");
-}
-
-#[test]
 fn a_selection_is_replaced_by_typing() {
     let mut doc = doc("hello world");
     doc.move_caret(6, false);
@@ -331,17 +318,6 @@ fn a_crlf_file_puts_the_column_where_the_row_text_says_it_is() {
         );
     }
 }
-#[test]
-fn the_model_undo_reverts_typing() {
-    let mut doc = doc("abc");
-    doc.move_caret(3, false);
-    doc.insert("X");
-    assert_eq!(doc.len(), 4, "the insert landed");
-    assert!(doc.undo(), "the model must have a transaction to undo");
-    assert_eq!(doc.len(), 3, "the insert is gone");
-    assert_eq!(doc.text(), "abc");
-}
-
 #[test]
 fn the_model_hash_matches_a_string_hash_of_the_same_text() {
     let text = "alpha\n中文 beta\n".repeat(500);

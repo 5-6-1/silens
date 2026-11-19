@@ -51,9 +51,36 @@ const CASES: &[Case] = &[
         keys: "l l C i C-w Esc",
         want: "e two\nc def\n",
     },
+    // `Ctrl-r`: the next character names a register, and its text is typed instead.
+    Case { name: "insert register", text: "abc\n", keys: "x i C-r \"", want: "abc\n" },
+    // `Ctrl-s`: the undo group ends here, so one `u` takes back only what came after it.
+    Case {
+        name: "insert checkpoint splits the undo",
+        text: "ab\n",
+        keys: "A Z C-s Y Esc u",
+        want: "abZ\n",
+    },
 ];
 
 #[test]
 fn the_insert_table_acts_as_hx_binds_it() {
     run_all(CASES);
+}
+
+/// `Ctrl-x` is hx's completion chord. There is no language server here, so it asks for this
+/// port's own list: the words the file already uses. The list must actually open on that key,
+/// not only when a word is being typed.
+#[test]
+fn ctrl_x_asks_for_the_word_list() {
+    let ctx = egui::Context::default();
+    let mut app = crate::gui_tests_all::gui_tutor_tests::app_with("alpha beta alphabet\n");
+    crate::gui_tests_all::gui_tutor_tests::frame_with(&ctx, &mut app, Vec::new());
+    let events = crate::app::control_keys::parse("i a l C-x").expect("the keys parse");
+    for event in events {
+        crate::gui_tests_all::gui_tutor_tests::frame_with(&ctx, &mut app, vec![event]);
+    }
+    let popup = &app.state[0].view.complete;
+    assert!(popup.open, "Ctrl-x did not open the completion list");
+    let wanted = popup.items.iter().any(|item| item.text == "alphabet");
+    assert!(wanted, "the list does not offer the word the file already contains");
 }
