@@ -57,7 +57,9 @@ hx 的状态栏是两行：一行说状态，一行放还没凑齐的按键。�
 中间。
 
 - 模式写成三字母代号 `NOR` / `SEL` / `INS`，中文名放在悬停提示里（`src/app/status_strip.rs`）。
-- 右侧有 `N sel`，和 hx 一样数选区：主选区加上 `C` 复制出来的那些。
+- 右侧数选区，写法照抄 hx 的 `render_selections`（`helix-term/src/ui/statusline.rs:333-347`）：
+  只有一个选区时写 `1 sel`，多个时写 `主序号/总数 sels`（例如 `CC` 之后是 `3/3 sels`）。主序号是
+  把主选区和 `others` 按文档顺序排回去后的位置，所以 `,`（只留主选区）会回到 `1 sel`。
 - 还没凑齐的按键（计数 `3`、计数加前缀 `2g`、`m`/`ms`、`"`）画在**状态栏中间**（`status_strip.rs` 的
   `painter().text(status.center(), …)`，用强调色）；输入行本身（`:`、`/`、`?`、`select:`、`split:`、
   `keep:`、`remove:`、`file:`）画在状态栏上方那一行的左边缘（`src/app/status_hints.rs`），提示句子右对齐。
@@ -132,6 +134,11 @@ hx 把 `A-.` 绑在 `repeat_last_motion` 上（`helix-term/src/keymap/default.rs
 | `abc.def` | `f . d` | `def` | `f.` 选中 `abc.`（0..4），连落点一起 |
 | `abc.def` | `t . d` | `.def` | `t.` 选中 `abc`（0..3），不含落点 |
 | `a.b.c` | `f . A-. d` | `ac` | 重复从上次的落点继续找，选中 `.b.`（1..4） |
+
+真键盘上 `A-.` 会同时送来两件事：带 Alt 的 `Key::Period`（`helix_chords` 读成重复命令）和一条
+`Text(".")` 文本事件。早先文本收集器不看修饰键，于是重复命令跑完又被补上一个 `.`，看起来和普通
+`.` 一模一样。现在字符收集只收不带 Alt 的文本（`src/app/helix_run.rs`），并有帧测试
+`gui_strip_tests::alt_period_does_not_type_a_dot` 守住这条。
 | `a.b.c` | `f . A-. A-. d` | `ac` | 再往后没有点，原地不动 |
 
 ## 数字加减：`Ctrl-a` `Ctrl-x`
@@ -216,6 +223,11 @@ hx 把它们绑在 `page_up` / `page_down` / `page_cursor_half_up` / `page_curso
 的位置，所以越过下边缘的那一步只滚一行。这里以前把光标拉到视口上三分之一处（`top - viewport_h / 3`），
 越过下边缘时看起来是一次翻页；现在按 hx 的做法只滚到"底边 + 一行"或"顶边 - 一行"
 （`src/app/viewer_follow.rs::scroll_to_caret`，回归用例在 `src/app/viewer_follow_tests.rs`）。
+
+撤销、重做之后光标也要跟到改动点：`Editor::undo` 本身会让 `follow_change` 把文档光标放到刚改动的
+范围，但 `Step::Undo` 早先又把 helix 选区重新钉回撤销前的偏移（`Range::point(helix.range.cursor(doc))`），
+于是画出来的光标留在原处。现在 `u`/`U` 改完只同步到文档光标（`helix.range = Range::point(doc.caret())`，
+并清掉附加选区），与 hx "光标跟着改动走"一致。
 
 ## 跳转列表：`Ctrl-o` `Ctrl-i`
 
@@ -426,7 +438,12 @@ hx 的块状光标只有一个样子：选中一个字符时，那块就是光�
 这些选区覆盖的文本同时由 `src/app/viewer_selection.rs::draw_others` 铺一层更淡的选区底色，
 所以 `Cw`、`s` 找出的多处匹配之后，每处都同时有块光标和选区底。
 
-一处偏差：hx 的状态栏写 `5/5 sels`（当前主选区序号 / 总数），这版只写 `N sel`。
+状态栏的选区计数已经照 hx 写成 `5/5 sels`（主序号 / 总数），单选区时写 `1 sel`——见上文布局那节。
+
+插入模式的光标是**细竖条**（`palette.text`，1.5 px），普通/选择模式才是块；这与 hx 一致，也避免了
+"块光标盖住一个字符、看起来像被选中"。插入模式的光标位置读的是**文档光标**（`doc.caret()`），因为
+单选区打字走的是经典编辑路径、不会更新 helix 选区——早先读 helix 选区时，画出来的光标停在进入插入
+的位置不动，而字符却按真实位置落进去了（`src/app/helix_run.rs::cursor_at`）。
 
 ## 选区形状：`Alt-;` `Alt-:` `Alt-,` `Alt--` `Alt-_`
 

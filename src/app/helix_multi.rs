@@ -173,6 +173,25 @@ pub(crate) fn selection_count(ctx: &egui::Context) -> usize {
         .map_or(1, |state| 1 + state.others.len())
 }
 
+/// Where the primary sits among the selections, counted the way hx's status line counts it.
+///
+/// hx keeps one sorted `Selection` with a `primary_index`, so `2/3 sels` means the primary is the
+/// second of three in document order. This port keeps the primary apart from `others`, so the
+/// position has to be found by sorting both back together (`CC` puts the primary last, `,` leaves
+/// it wherever it happened to be).
+pub(crate) fn selection_positions(ctx: &egui::Context) -> (usize, usize) {
+    let Some(state) = ctx.data(|data| data.get_temp::<Helix>(super::helix_run::state_id())) else {
+        return (1, 1);
+    };
+    let total = selection_count(ctx);
+    let primary = state.range;
+    let mut all = state.others;
+    all.push(primary);
+    all.sort_by_key(|range| range.from());
+    let index = all.iter().position(|range| *range == primary).unwrap_or(0);
+    (index + 1, total)
+}
+
 /// The selections after the primary one, for the pass that draws a block at each.
 pub(crate) fn others(ctx: &egui::Context) -> Vec<Range> {
     ctx.data(|data| data.get_temp::<Helix>(super::helix_run::state_id()))

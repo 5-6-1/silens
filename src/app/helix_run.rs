@@ -18,7 +18,9 @@ pub(crate) use super::helix_state::{
     pending_text, publish, search_state, set_menu, set_search_state, state_id,
 };
 // The selection count and the extra selections live in `helix_multi`, beside the state they read.
-pub(crate) use super::helix_multi::{others, selection_count};
+#[cfg(test)]
+pub(crate) use super::helix_multi::selection_count;
+pub(crate) use super::helix_multi::{others, selection_positions};
 
 /// The cell the block cursor covers: hx's `Range::cursor`, or `None` when helix is off.
 ///
@@ -29,6 +31,13 @@ pub(crate) fn cursor_at(ctx: &egui::Context, doc: &Doc) -> Option<usize> {
         return None;
     }
     let state: Helix = ctx.data(|data| data.get_temp::<Helix>(state_id()).unwrap_or_default());
+    // Insert mode is the one place the model caret is ahead of the helix selection: a single-caret
+    // insertion is done by the classic editor path and never touches the helix state, so reading
+    // the selection there pinned the drawn caret where insert started while the characters went in
+    // at the real position.
+    if state.mode == super::helix::Mode::Insert {
+        return Some(doc.caret());
+    }
     Some(state.range.cursor(doc))
 }
 
@@ -51,7 +60,14 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc) -> bool {
         let mut backspace = false;
         for event in &input.events {
             match event {
-                egui::Event::Text(text) if !inserting => chars.extend(text.chars()),
+                // A chord is not a character. Holding Alt on a real keyboard delivers `Key::Period`
+                // (which `helix_chords` reads as `Alt-.`) *and* a `Text(".")` event, so the plain
+                // character path typed a `.` on top of the repeat — which is why `Alt-.` looked
+                // exactly like `.`. Ctrl chords are rewritten by the platform before they get here,
+                // so only Alt has to be filtered.
+                egui::Event::Text(text) if !inserting && !input.modifiers.alt => {
+                    chars.extend(text.chars());
+                }
                 // Escape is read while inserting too: it is the one key that leaves insert mode,
                 // and gating it on `!inserting` is why Escape used to do nothing there.
                 egui::Event::Key { key, pressed: true, modifiers, .. } => match key {

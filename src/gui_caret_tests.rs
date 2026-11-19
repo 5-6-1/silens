@@ -65,9 +65,14 @@ fn carets(out: &egui::FullOutput, row_h: f32) -> Vec<egui::Rect> {
     for clipped in &out.shapes {
         if let egui::Shape::Rect(rect) = &clipped.shape
             && (rect.rect.height() - row_h).abs() < 0.5
-            && (rect.fill == accent || rect.fill == extra)
         {
-            found.push(rect.rect);
+            // A block in normal/select mode, a thin bar in insert mode: the insert caret is a bar
+            // the way hx's is, and it takes the text colour rather than the accent one.
+            let block = rect.fill == accent || rect.fill == extra;
+            let bar = rect.rect.width() < 2.5 && rect.fill == crate::theme::active().text;
+            if block || bar {
+                found.push(rect.rect);
+            }
         }
     }
     found
@@ -240,6 +245,12 @@ fn every_caret_sits_on_the_glyph_it_covers() {
         ("select all long", &long_line(), "%"),
         ("count goto", &paged(), "2 0 G"),
         ("down to empty tail", "a\n\n", "j"),
+        // The reader's "the caret does not follow what I type": in insert mode the block is drawn
+        // from the helix selection, and single-caret typing never touched it, so the caret froze
+        // where insert started while the characters went in at the real position.
+        ("insert typing", "alpha beta\n", "i a b"),
+        ("insert typing at the end", "alpha\n", "A x y"),
+        ("insert after undo", "abc\n", "A x Esc u i z"),
     ];
     for (what, text, spec) in cases {
         let ctx = egui::Context::default();

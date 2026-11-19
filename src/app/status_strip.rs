@@ -87,11 +87,13 @@ impl App {
             }
             ui.label(egui::RichText::new(right_text).size(11.5).color(theme::text3()));
             // hx counts the selections on its status line, and `C` can make that more than one.
+            // Its own spelling (`helix-term/src/ui/statusline.rs::render_selections`): `1 sel`
+            // while there is one, else `2/3 sels` — the primary's place first, the total second.
             if self.settings.key_mode == crate::settings::KeyMode::Helix {
-                let count = crate::app::helix_run::selection_count(ctx);
-                ui.label(
-                    egui::RichText::new(format!("{count} sel")).size(10.5).color(theme::text3()),
-                );
+                let (primary, total) = crate::app::helix_run::selection_positions(ctx);
+                let text =
+                    if total == 1 { "1 sel".to_owned() } else { format!("{primary}/{total} sels") };
+                ui.label(egui::RichText::new(text).size(10.5).color(theme::text3()));
             }
         });
     }

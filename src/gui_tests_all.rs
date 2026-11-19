@@ -75,3 +75,7 @@ mod gui_tests;
 #[cfg(test)]
 #[path = "gui_undo_tests.rs"]
 mod gui_undo_tests;
+
+#[cfg(test)]
+#[path = "gui_strip_tests.rs"]
+mod gui_strip_tests;

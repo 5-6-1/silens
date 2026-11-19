@@ -191,12 +191,17 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
         }
         Step::Undo => {
             done.changed = doc.undo();
-            helix.range = Range::point(helix.range.cursor(doc));
+            // `Editor::undo` already moved the caret to the change it took back; re-pinning the
+            // selection to the old offset and syncing put the drawn caret back where it was, so
+            // `u` looked like it undid the text but not the cursor.
+            helix.range = Range::point(doc.caret());
+            helix.others.clear();
             sync(doc, helix.range);
         }
         Step::Redo => {
             done.changed = doc.redo();
-            helix.range = Range::point(helix.range.cursor(doc));
+            helix.range = Range::point(doc.caret());
+            helix.others.clear();
             sync(doc, helix.range);
         }
         Step::SelectAll => {

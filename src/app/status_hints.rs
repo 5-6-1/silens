@@ -31,7 +31,21 @@ impl App {
                 .layout(layout),
         );
         hints_ui.set_clip_rect(prompt_row);
-        hints_ui.label(egui::RichText::new(text).size(12.0).color(theme::accent()));
+        let typed_at = hints_ui.label(egui::RichText::new(text).size(12.0).color(theme::accent()));
+        if typed {
+            // A row you type into needs a caret: without one the query reads as a finished line and
+            // there is no telling where the next character lands. hx paints a block here; a bar is
+            // the same signal at this size and cannot be mistaken for a selected character.
+            let rect = typed_at.rect;
+            let x = rect.right() + 1.5;
+            let top = rect.top() + 2.0;
+            let bottom = rect.bottom() - 2.0;
+            hints_ui.painter().rect_filled(
+                egui::Rect::from_min_max(egui::pos2(x, top), egui::pos2(x + 1.5, bottom)),
+                0.0,
+                theme::accent(),
+            );
+        }
     }
 }
 
