@@ -705,6 +705,40 @@ hx 的 `Space f` 打开自己的文件选择器（`file_picker`）：一张卡�
   `helix_run::leave_insert`）。`Ctrl-a` / `Ctrl-x` 两个都在（`helix_chords` 的 `Key::A` / `Key::X` +
   ctrl）。
 
+## 插入模式：hx 的 `[insert]` 表
+
+插入模式的键位不是另一套编辑器，而是**经典编辑器的键位 + `esc` 回普通模式**：读者切进插入后能直接
+打字、用 `Backspace` / 方向键，不必先学 helix。例外是 hx 自己在 `[insert]` 里另有绑定的那些
+（`helix-term/src/keymap/default.rs` 的 `let insert = keymap!` 块，共 15 行），遇到冲突以 hx 为准。
+逐条对照如下（"有"表示已经实现并有测试）：
+
+| hx `[insert]` | 含义 | 本仓 |
+|---|---|---|
+| `esc` | `normal_mode` | 有（`helix_run` 在插入模式下也读 Esc） |
+| 任意字符 | 输入 | 有（多选区一并输入，`helix_insert`） |
+| `ret` | `insert_newline` | 有（含自动缩进） |
+| `C-j` | `insert_newline` | 无：Ctrl 组合在插入模式下只走剪贴板，`C-j` 什么都不做 |
+| `backspace` | `delete_char_backward` | 有 |
+| `C-h` / `S-backspace` | 同上 | 无 |
+| `del` | `delete_char_forward` | 有 |
+| `C-d` | 同上 | 无 |
+| `tab` | `smart_tab` | 部分（按缩进单位缩进，不做 hx 的多选区缩进对齐） |
+| `S-tab` | `insert_tab` | 无 |
+| `C-w` / `A-backspace` | `delete_word_backward` | 无（词边界函数 `helix_word` 已有，缺插入模式的调用） |
+| `A-d` / `A-del` | `delete_word_forward` | 无 |
+| `C-u` | `kill_to_line_start` | 无 |
+| `C-k` | `kill_to_line_end` | 无 |
+| `up` `down` `left` `right` | 四个 `move_*` | 有 |
+| `pageup` `pagedown` | `page_up` / `page_down` | 有 |
+| `home` | `goto_line_start` | 有 |
+| `end` | `goto_line_end_newline` | 有（落在换行符的位置，不是最后一个字符上） |
+| `C-r` | `insert_register` | 无 |
+| `C-x` | `completion` | 无（插入模式不弹补全；经典模式下补全是 Tab） |
+| `C-s` | `commit_undo_checkpoint` | 无（撤销粒度是一次 `i…esc`，由 `Editor::session` 管，不需要显式切点） |
+
+一个平台事实先记在这里：真实键盘的 `Ctrl-x` 在**插入模式**下同样到不了键层（egui-winit 把它改写成
+`Event::Cut`），所以它是剪切而不是 hx 的补全——这条与上面"无"的两行是同一件事的两面。
+
 ## Simplified
 - Registers: `"` picks `_`, `#`, `.`, `%`, `+`, `*` or a named register; a yank takes one value per
   selection and a paste hands them out in document order, repeating the last one when they run out.
