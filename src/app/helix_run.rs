@@ -269,6 +269,11 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc) -> bool {
         None => vec![state.paste.clone()],
     };
     for ch in chars {
+        // `gw` owns every key until its label is complete or the jump is dropped.
+        if super::helix_label::is_open(ctx) {
+            changed |= super::helix_label::keys(ctx, doc, &mut state, ch);
+            continue;
+        }
         // `Q` / `q` and the keys of a recording belong to the macro layer.
         if super::helix_macro::consume(ctx, doc, &mut state, &mut registers, ch, picked) {
             continue;
@@ -298,6 +303,9 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc) -> bool {
             if let Some(note) = done.note {
                 set_message(ctx, note.to_owned());
             }
+            if done.label {
+                super::helix_label::open(ctx);
+            }
             changed |= done.changed;
         }
     }
@@ -306,7 +314,10 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc) -> bool {
         // mode where the recording did.
         super::helix_macro::record_escape(ctx);
     }
-    if escape && let Some(step) = state.feed(Key::Escape) {
+    if escape
+        && !super::helix_label::close(ctx)
+        && let Some(step) = state.feed(Key::Escape)
+    {
         changed |= apply(doc, step, &mut state, &paste).changed;
     }
     super::helix_register::write_state(ctx, registers);

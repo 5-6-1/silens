@@ -307,6 +307,8 @@ pub(crate) fn view(
         offset,
         x_offset,
     };
+    // Labels last, so a jump's badges sit over the text they name.
+    super::helix_label::paint(ui, &painter, doc, settings, &font, &place, long);
     super::viewer_caret::caret(ui, &painter, doc, settings, long, (place, &font));
 
     super::viewer_cues::composition_underline(

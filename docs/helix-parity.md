@@ -560,6 +560,30 @@ hx 的块状光标只有一个样子：选中一个字符时，那块就是光�
 用例：`src/app/helix_search_tests.rs::a_whole_word_selection_gets_word_boundaries` 与
 教程 9.1 的整帧用例（`src/gui_tutor_b_tests.rs`，键位 `we* n N d`）。
 
+## 跳字：`gw`
+
+教程 9.4 让读者按 `gw`，屏幕上每个词的词首被两个高亮字符替换，再敲这两个字符就跳到那个词，
+`Esc` 丢掉标签。hx 里是 `"w" => goto_word`（`keymap_default.rs:62`，`g` 的 trie 里），
+实现是 `jump_to_word` + `jump_to_label`（`helix-term/src/commands.rs:6632-6825`）：候选只取
+视口内的行（`doc.view_offset(view.id).anchor` 到 `estimate_last_doc_line`），数量上限
+`alphabet.len() * alphabet.len()`，从光标交替用 `move_next_word_end` / `move_prev_word_start`
+向两边走，只有词首/词尾的字符全是 `char_is_word` 才算候选（`=<` 这种不算词），光标自己所在的词被排除；
+标签是两条 virtual text，画在 `range.from()` 与它后面那个字素边界上。
+
+这版在 `src/app/helix_label.rs`：`gw` 由 `Pending::Goto` 的 `'w'` 接住（`Step::GotoWord`），
+`open` 只置一个"等标签"的状态，候选在**画这一帧时**按可见行算出来（`label_rows` 用
+`settings.mapping().resolve(first/last)`，所以只标屏幕上看得见的行，和 hx 一样），
+`keys` 收两个字母、按前缀筛，全中一个就 `helix.range = Range::point(词首)` 并 `sync`，
+提示行走 `helix_gate::prompt_query` 显示 `gw:ab`，`Esc` 关掉标签且不动光标。
+
+一处刻意的偏差：hx 的标签是插入正文前面的 virtual text（行内文字整体右移），这版把标签画成
+压在词首两个格子上的高亮徽章（`viewer_caret::Caret::row_y` + `viewer_cues::caret_x` 量位置，
+底色 `palette.accent`、字色 `palette.card`）。原因：这版的行是从缓存 galley 里画的，
+每敲一个键都往每行插两个字符会把整屏的 shaping 重做一遍。副作用是标签会遮住词的头两个字符，
+跳转结果、标签字母、`Esc` 行为都与 hx 一致。
+用例：`src/app/helix_label.rs` 的两条单元（标签配对）、`src/gui_label_tests.rs` 五条整帧用例
+（跳转、排除光标自己的词、`Esc`、无此标签、提示行），以及教程 9.4 的整帧用例（键位 `jj gw at d`）。
+
 ## 选匹配：`s`
 
 hx 的 `s` 是 `select_regex`：它在**每个现有选区内部**跑一次正则，把每个命中变成一个新选区，

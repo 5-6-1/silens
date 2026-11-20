@@ -79,6 +79,8 @@ pub(crate) enum Step {
     SearchSelection,
     /// `*`: the same, with `\b` around a selection that sits on whole words.
     SearchSelectionWord,
+    /// `gw`: label the words on screen and jump to the one whose label is typed.
+    GotoWord,
     /// `Alt-)`: each selection takes the next one's text.
     RotateForward,
     /// `Alt-(`: each selection takes the previous one's text.

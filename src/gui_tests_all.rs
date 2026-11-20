@@ -33,6 +33,10 @@ mod gui_chord_tests;
 mod gui_macro_tests;
 
 #[cfg(test)]
+#[path = "gui_label_tests.rs"]
+mod gui_label_tests;
+
+#[cfg(test)]
 #[path = "gui_shortcut_tests.rs"]
 mod gui_shortcut_tests;
 

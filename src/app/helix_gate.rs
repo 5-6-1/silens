@@ -6,8 +6,8 @@
 use super::doc::Doc;
 use super::helix::Helix;
 use super::{
-    helix_command, helix_indent, helix_macro, helix_match, helix_picker, helix_register, helix_run,
-    helix_select,
+    helix_command, helix_indent, helix_label, helix_macro, helix_match, helix_picker,
+    helix_register, helix_run, helix_select,
 };
 
 /// Hand the keys to whichever prompt is up. `Some(consumed)` means it took them; `None` means the
@@ -62,6 +62,9 @@ pub(crate) fn prompt_query(ctx: &egui::Context) -> Option<String> {
         return Some(line);
     }
     if let Some(line) = helix_select::line(ctx) {
+        return Some(line);
+    }
+    if let Some(line) = helix_label::prompt(ctx) {
         return Some(line);
     }
     helix_macro::pending(ctx)

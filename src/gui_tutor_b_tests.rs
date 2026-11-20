@@ -66,6 +66,15 @@ pub(crate) const CASES: &[Case] = &[
         want: "lpha\nbeta\ngamma\ndelta\nepsilon\n",
     },
     Case {
+        name: "9.4 jump to a word by its label",
+        // The tutorial's own exercise: `gw` labels the words on screen, then two characters jump
+        // to the one they name. The cursor's own word gets no label, so the pairs run from `aa` at
+        // `This` and `at` lands on the `here` the tutorial points at.
+        text: "This is just a simple line of text.\nThere may be many such lines\nBut you really want to jump here!\nThis is fast with the 2-character labels.\n",
+        keys: "jj gw at d",
+        want: "This is just a simple line of text.\nThere may be many such lines\nBut you really want to jump ere!\nThis is fast with the 2-character labels.\n",
+    },
+    Case {
         name: "10.1 remove a selection from the set",
         text: "How much would would a wouldchuck chuck\nif a wouldchuck could chuck would?\n",
         keys: "2x s would Enter ( A-, c wood Esc",

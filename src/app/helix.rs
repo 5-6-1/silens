@@ -308,6 +308,8 @@ impl Helix {
                     's' => self.simple(Motion::FirstNonBlank, 1),
                     'e' => self.simple(Motion::WordEnd, 1),
                     'n' | 'p' => Some(Step::SwitchTab { forward: ch == 'n' }),
+                    // `gw` labels the words on screen; hx binds it to `goto_word`.
+                    'w' => Some(Step::GotoWord),
                     _ => None,
                 }
             }

@@ -23,7 +23,7 @@ impl Caret {
     /// The block used to be placed as `top + (row - first) * row_h - offset`, which subtracts
     /// the scroll *twice*: the band and the glyphs were right, and the caret floated up by a
     /// whole page as soon as the reader scrolled — the further they scrolled, the further off.
-    fn row_y(&self, line: super::coords::Visual) -> f32 {
+    pub(crate) fn row_y(&self, line: super::coords::Visual) -> f32 {
         super::text_util::row_y(
             self.clip.top(),
             self.top - self.clip.top(),

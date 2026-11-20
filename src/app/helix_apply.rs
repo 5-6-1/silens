@@ -22,6 +22,8 @@ pub(crate) struct Done {
     pub(crate) tab: Option<bool>,
     /// A sentence for the prompt row, when the step has nothing to do but say why.
     pub(crate) note: Option<&'static str>,
+    /// `gw`: the caller opens the label list, because only it has the context the labels live in.
+    pub(crate) label: bool,
 }
 
 pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Option<&str>) -> Done {
@@ -46,6 +48,7 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
             helix.range = select_line(doc, helix.range, count);
             sync(doc, helix.range);
         }
+        Step::GotoWord => done.label = true,
         Step::SelectMode => {
             // hx's `select_mode` only switches mode, because its normal-mode selection is already
             // one character wide. This port keeps a point there, so an empty range becomes the
