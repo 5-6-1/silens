@@ -228,6 +228,7 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
         | Step::MergeConsecutive
         | Step::ShrinkToLineBounds
         | Step::SearchSelection
+        | Step::SearchSelectionWord
         | Step::RotateForward
         | Step::RotateBackward
         | Step::AlignSelections

@@ -549,6 +549,17 @@ hx 的块状光标只有一个样子：选中一个字符时，那块就是光�
 用例：`src/app/helix_search_tests.rs::the_selection_becomes_an_escaped_search_pattern` 与
 `src/gui_chord_tests.rs::alt_star_fills_the_search_register_from_the_selection`。
 
+`*` 是同一件事的另一个键，也是教程 9.1 让你按的那个：hx 里 `"*" => search_selection_detect_word_boundaries`，
+`"A-*" => search_selection`。区别只在"要不要加词边界"——`search_selection_impl(cx, detect)` 对每个选区
+先问 `is_at_word_start(from)` 与 `is_at_word_end(to)`，为真就补 `\b`，然后把 `regex::escape`
+过的片段拼在这个前后缀里。于是选中整个 `horse` 得到 `\bhorse\b`，只选中 `orse` 得到 `orse\b`
+（选区中段没有左边界）。这版在 `src/app/helix_search.rs::selection_regex(doc, helix, boundaries)`，
+两个判定照抄 hx 的 `is_at_word_start`/`is_at_word_end`（文档两端一律不加）。
+`*` 走的是 `Event::Text("*")` 而不是按键，所以它在 `src/app/helix.rs` 的单字符分支里：
+`'*' => Some(Step::SearchSelectionWord)`，与 `Alt-*` 共用 `chord`。
+用例：`src/app/helix_search_tests.rs::a_whole_word_selection_gets_word_boundaries` 与
+教程 9.1 的整帧用例（`src/gui_tutor_b_tests.rs`，键位 `we* n N d`）。
+
 ## 选匹配：`s`
 
 hx 的 `s` 是 `select_regex`：它在**每个现有选区内部**跑一次正则，把每个命中变成一个新选区，

@@ -74,6 +74,14 @@ pub(crate) fn is_eol(ch: char) -> bool {
     ch == '\n' || ch == '\r'
 }
 
+/// hx's `char_is_word`: a character that belongs to a word rather than being a blank or a mark.
+///
+/// `*` asks this to decide whether a selection sits on a whole word
+/// (`search_selection_detect_word_boundaries`).
+pub(crate) fn is_word(ch: char) -> bool {
+    !is_blank(ch) && !is_punctuation(ch)
+}
+
 /// What hx spells `ch.is_whitespace()`, which counts line endings as blanks too.
 fn is_blank(ch: char) -> bool {
     is_whitespace(ch) || is_eol(ch)

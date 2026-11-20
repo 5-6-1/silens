@@ -54,13 +54,20 @@ pub(crate) fn set_message(ctx: &egui::Context, message: String) {
     super::helix_run::set_search_state(ctx, state);
 }
 
-/// `Alt-*`: the search register becomes the text the selection covers, escaped so the next `n`
-/// finds that text rather than a pattern. hx dedups the fragments and joins them with `|`.
-pub(crate) fn selection_regex(doc: &Doc, helix: &super::helix::Helix) -> String {
+/// `Alt-*` and `*`: the search register becomes the text the selection covers, escaped so the
+/// next `n` finds that text rather than a pattern. hx dedups the fragments and joins them with `|`.
+///
+/// `*` is `search_selection_detect_word_boundaries`, so a selection that begins at the start of a
+/// word gets a `\b` in front and one that ends at the end of a word gets `\b` behind it — a
+/// selection of `horse` searches `\bhorse\b` while one of `orse` searches `orse`, which is what
+/// makes `*` find whole words only.
+pub(crate) fn selection_regex(doc: &Doc, helix: &super::helix::Helix, boundaries: bool) -> String {
     let mut seen: Vec<String> = Vec::new();
     for range in std::iter::once(helix.range).chain(helix.others.iter().copied()) {
         let (from, to) = range.min_width_1(doc);
-        let fragment = regex::escape(&doc.bytes_in(from, to));
+        let prefix = if boundaries && is_at_word_start(doc, from) { "\\b" } else { "" };
+        let suffix = if boundaries && is_at_word_end(doc, to) { "\\b" } else { "" };
+        let fragment = format!("{prefix}{}{suffix}", regex::escape(&doc.bytes_in(from, to)));
         if !seen.contains(&fragment) {
             seen.push(fragment);
         }
@@ -68,15 +75,43 @@ pub(crate) fn selection_regex(doc: &Doc, helix: &super::helix::Helix) -> String 
     seen.join("|")
 }
 
-/// The `Alt-*` chord: fills the search register and says so, the way hx puts
+/// hx's `is_at_word_start`: a word character with a non-word one (or nothing) before it.
+fn is_at_word_start(doc: &Doc, index: usize) -> bool {
+    let text = doc.text();
+    let Some(ch) = text[index.min(text.len())..].chars().next() else {
+        return false;
+    };
+    if index == 0 {
+        return super::helix_word::is_word(ch);
+    }
+    let previous = text[..index].chars().next_back().unwrap_or('\n');
+    !super::helix_word::is_word(previous) && super::helix_word::is_word(ch)
+}
+
+/// hx's `is_at_word_end`: `index` is one past a word character and a non-word one follows.
+fn is_at_word_end(doc: &Doc, index: usize) -> bool {
+    let text = doc.text();
+    if index == 0 || index >= text.len() {
+        return false;
+    }
+    let Some(ch) = text[index..].chars().next() else {
+        return false;
+    };
+    let previous = text[..index].chars().next_back().unwrap_or('\n');
+    super::helix_word::is_word(previous) && !super::helix_word::is_word(ch)
+}
+
+/// The `Alt-*` and `*` steps: fill the search register and say so, the way hx puts
 /// `register '/' set to '<pattern>'` on the status line. Returns whether it handled the step.
 pub(crate) fn chord(
     ctx: &egui::Context, doc: &Doc, helix: &super::helix::Helix, step: super::helix::Step,
 ) -> bool {
-    if step != super::helix::Step::SearchSelection {
-        return false;
-    }
-    let query = selection_regex(doc, helix);
+    let boundaries = match step {
+        super::helix::Step::SearchSelection => false,
+        super::helix::Step::SearchSelectionWord => true,
+        _ => return false,
+    };
+    let query = selection_regex(doc, helix, boundaries);
     let mut state = super::helix_run::search_state(ctx);
     state.search = Some(Search { query: query.clone(), forward: true });
     super::helix_run::set_search_state(ctx, state);

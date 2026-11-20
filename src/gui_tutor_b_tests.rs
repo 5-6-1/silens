@@ -48,7 +48,9 @@ pub(crate) const CASES: &[Case] = &[
     Case {
         name: "9.1 set the search word from the selection",
         text: "A horse is a horse, of course, of course,\nAnd no one can talk to a horse of course.\n",
-        keys: "we S-A-8 n N d",
+        // `*` is the key the tutorial names — not `Alt-*`, which only fills the register. `*` puts
+        // `\b` around a whole-word selection, so `n` finds the same word again.
+        keys: "we* n N d",
         want: "A is a horse, of course, of course,\nAnd no one can talk to a horse of course.\n",
     },
     Case {

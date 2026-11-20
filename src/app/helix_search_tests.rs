@@ -110,5 +110,25 @@ fn the_selection_becomes_an_escaped_search_pattern() {
     let mut helix = crate::app::helix::Helix::default();
     helix.range = Range::new(0, 3);
     helix.others = vec![Range::new(4, 7), Range::new(8, 9)];
-    assert_eq!(super::selection_regex(&doc, &helix), "a\\.b|x", "the dot is escaped, `x` follows");
+    assert_eq!(
+        super::selection_regex(&doc, &helix, false),
+        "a\\.b|x",
+        "the dot is escaped, `x` follows"
+    );
+}
+
+#[test]
+fn a_whole_word_selection_gets_word_boundaries() {
+    // hx's `search_selection_detect_word_boundaries`, the `*` key: `\b` only where the selection
+    // starts at a word start and ends at a word end, so a partial word searches itself.
+    let doc = doc("A horse is a horse\n");
+    let mut helix = crate::app::helix::Helix::default();
+    // `e` from the `h` of the first "horse" selects the whole word.
+    helix.range = Range::new(2, 7);
+    assert_eq!(super::selection_regex(&doc, &helix, true), "\\bhorse\\b");
+    // The same range without `*` keeps no boundaries.
+    assert_eq!(super::selection_regex(&doc, &helix, false), "horse");
+    // A selection starting inside the word searches without a leading boundary.
+    helix.range = Range::new(3, 7);
+    assert_eq!(super::selection_regex(&doc, &helix, true), "orse\\b");
 }

@@ -229,6 +229,9 @@ impl Helix {
             }
             '~' => Some(Step::SwitchCase),
             '`' => Some(Step::ToLower),
+            // `*` is hx's `search_selection_detect_word_boundaries`: the same register fill as
+            // `Alt-*`, with `\b` around a selection that starts and ends on a word.
+            '*' => Some(Step::SearchSelectionWord),
             'p' => Some(Step::Paste { before: false }),
             'P' => Some(Step::Paste { before: true }),
             'i' => self.enter(InsertKind::Before),
