@@ -287,7 +287,14 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc) -> bool {
         if let Some(step) = state.feed(Key::Char(ch)) {
             super::helix_repeat::remember_step(ctx, &step);
             super::helix_jump::remember(ctx, &state, &step);
-            let done = apply(doc, step, &mut state, &paste);
+            // `*` and `Alt-*` are typed as characters but they fill the search register instead of
+            // editing: the same shortcut the Alt- path takes has to run here, or `*` reaches
+            // `apply` and lands in its no-op arm — which is how a green tutor case hid a dead key.
+            let done = if super::helix_search::chord(ctx, doc, &state, step) {
+                super::helix_apply::Done::default()
+            } else {
+                apply(doc, step, &mut state, &paste)
+            };
             super::helix_register::record(
                 ctx,
                 &mut registers,

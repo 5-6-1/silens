@@ -159,8 +159,13 @@ pub(crate) fn keys(
     true
 }
 
-/// Paint the pair in front of every candidate the screen shows, the way hx's virtual text does —
-/// as a filled badge over the word's first two cells.
+/// Paint the pair over the first two graphemes of every candidate the screen shows.
+///
+/// hx adds the pair as virtual text, so each label character takes the place of the grapheme it
+/// names: the word's first two characters are covered and the pair sits on the row's own baseline
+/// in the label colour, with no box around it. That is what this does — the covered cell is filled
+/// with the row's background and the character is drawn exactly where the row would have drawn the
+/// glyph it hides.
 pub(crate) fn paint(
     ui: &egui::Ui, painter: &egui::Painter, doc: &Doc,
     settings: &super::viewer_settings::ViewSettings<'_>, font: &egui::FontId,
@@ -177,7 +182,17 @@ pub(crate) fn paint(
         write(ui.ctx(), Some(labels.clone()));
     }
     let origin = super::viewer_cues::Origin { gutter: place.gutter, x_offset: place.x_offset };
-    let cell = ui.fonts_mut(|fonts| fonts.glyph_width(font, 'a'));
+    let colour = settings.palette.accent;
+    // The row the caret is on has the current-line band behind it, so the covered cell has to be
+    // filled with that colour rather than with the paper, or the label punches a hole in the band.
+    let caret_visual = super::helix_run::cursor_at(ui.ctx(), doc).map(|at| {
+        let (line, _) = doc.line_col(at);
+        settings.mapping().visual_of_doc(
+            doc,
+            super::coords::Row::of(line),
+            super::coords::Column::of(0),
+        )
+    });
     for (index, candidate) in labels.candidates.iter().enumerate() {
         let label = label_of(index);
         if !label.starts_with(&labels.typed) {
@@ -194,19 +209,33 @@ pub(crate) fn paint(
         if y + place.row_h <= place.clip.top() || y >= place.clip.bottom() {
             continue;
         }
-        let x = super::viewer_cues::caret_x(ui, doc, at, settings, long, origin, font);
-        let rect = egui::Rect::from_min_size(
-            egui::pos2(x, y),
-            egui::vec2(2.0 * cell.max(1.0), place.row_h),
-        );
-        painter.rect_filled(rect, 2.0, settings.palette.accent);
-        painter.text(
-            rect.center(),
-            egui::Align2::CENTER_CENTER,
-            label,
-            font.clone(),
-            settings.palette.card,
-        );
+        // One label character per grapheme: the pair covers the word's first two characters, so
+        // the row keeps its own alignment instead of gaining a block of text on top of it.
+        let mut slot = at;
+        for ch in label.chars() {
+            let next = doc.next_char(slot);
+            if next == slot {
+                break;
+            }
+            let left = super::viewer_cues::caret_x(ui, doc, slot, settings, long, origin, font);
+            let right =
+                super::viewer_cues::caret_x(ui, doc, next, settings, long, origin, font).max(left);
+            let cell = egui::Rect::from_min_max(
+                egui::pos2(left, y),
+                egui::pos2(right.max(left + 0.5), y + place.row_h),
+            );
+            if place.clip.intersects(cell) {
+                let behind = if Some(visual) == caret_visual {
+                    crate::theme::line_band()
+                } else {
+                    settings.palette.card
+                };
+                painter.rect_filled(cell, 0.0, behind);
+                let glyph = super::viewer_cache::glyph(ui, ch, font, colour, place.row_h);
+                painter.galley(egui::pos2(left, y), glyph, colour);
+            }
+            slot = next;
+        }
     }
 }
 

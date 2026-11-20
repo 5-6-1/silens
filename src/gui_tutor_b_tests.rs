@@ -46,12 +46,19 @@ pub(crate) const CASES: &[Case] = &[
         want: "This sentence doesn't have its first and last word.\nThis sentence doesn't have its first and last word.\n",
     },
     Case {
-        name: "9.1 set the search word from the selection",
+        name: "9.1 star then n takes the next match",
         text: "A horse is a horse, of course, of course,\nAnd no one can talk to a horse of course.\n",
         // `*` is the key the tutorial names — not `Alt-*`, which only fills the register. `*` puts
-        // `\b` around a whole-word selection, so `n` finds the same word again.
-        keys: "we* n N d",
-        want: "A is a horse, of course, of course,\nAnd no one can talk to a horse of course.\n",
+        // `\b` around a whole-word selection, so `n` finds the same word again. The want names
+        // WHICH horse disappeared, so a `*` that did nothing cannot pass this case.
+        keys: "we* n d",
+        want: "A horse is a, of course, of course,\nAnd no one can talk to a horse of course.\n",
+    },
+    Case {
+        name: "9.1 n twice walks to the word on the next line",
+        text: "A horse is a horse, of course, of course,\nAnd no one can talk to a horse of course.\n",
+        keys: "we* n n d",
+        want: "A horse is a horse, of course, of course,\nAnd no one can talk to a of course.\n",
     },
     Case {
         name: "9.2 add a selection on the next match",

@@ -559,7 +559,8 @@ hx 的块状光标只有一个样子：选中一个字符时，那块就是光�
 `*` 走的是 `Event::Text("*")` 而不是按键，所以它在 `src/app/helix.rs` 的单字符分支里：
 `'*' => Some(Step::SearchSelectionWord)`，与 `Alt-*` 共用 `chord`。
 用例：`src/app/helix_search_tests.rs::a_whole_word_selection_gets_word_boundaries` 与
-教程 9.1 的整帧用例（`src/gui_tutor_b_tests.rs`，键位 `we* n N d`）。
+教程 9.1 的整帧用例（`src/gui_tutor_b_tests.rs`，键位 `we* n d` 与 `we* n n d`——两条都写明
+删掉的是哪一个 "horse"，所以 `*` 不干活时必红）。
 
 ## 跳字：`gw`
 
@@ -577,13 +578,16 @@ hx 的块状光标只有一个样子：选中一个字符时，那块就是光�
 `keys` 收两个字母、按前缀筛，全中一个就 `helix.range = Range::point(词首)` 并 `sync`，
 提示行走 `helix_gate::prompt_query` 显示 `gw:ab`，`Esc` 关掉标签且不动光标。
 
-一处刻意的偏差：hx 的标签是插入正文前面的 virtual text（行内文字整体右移），这版把标签画成
-压在词首两个格子上的高亮徽章（`viewer_caret::Caret::row_y` + `viewer_cues::caret_x` 量位置，
-底色 `palette.accent`、字色 `palette.card`）。原因：这版的行是从缓存 galley 里画的，
-每敲一个键都往每行插两个字符会把整屏的 shaping 重做一遍。副作用是标签会遮住词的头两个字符，
-跳转结果、标签字母、`Esc` 行为都与 hx 一致。
-用例：`src/app/helix_label.rs` 的两条单元（标签配对）、`src/gui_label_tests.rs` 五条整帧用例
-（跳转、排除光标自己的词、`Esc`、无此标签、提示行），以及教程 9.4 的整帧用例（键位 `jj gw at d`）。
+一处刻意的偏差：hx 的标签是插入正文前面的 virtual text（`doc.set_jump_labels` →
+`helix-view/src/view.rs:447` 的 `text_annotations.add_overlay`，行内文字整体右移），这版不插字，
+而是**就地把词首两个字素换成标签字符**：用 `viewer_cues::caret_x` 量出那个格子的左右边界，
+先用该行自己的底色（正文 `palette.card`，光标所在行 `theme::line_band()`）盖掉原字，
+再用 `viewer_cache::glyph`（与行同一个 `line_height`）在同一个起点画标签字符，所以基线与正文
+一致、行的宽度不变、`n`/`N` 的光标列也不受影响。原因：这版的行是从缓存 galley 里画的，
+每敲一个键都往每行插两个字符会把整屏的 shaping 重做一遍。跳转结果、标签字母、配色、
+`Esc` 行为都与 hx 一致。
+用例：`src/app/helix_label.rs` 的两条单元（标签配对）、`src/gui_label_tests.rs` 六条整帧用例
+（跳转、排除光标自己的词、`Esc`、无此标签、提示行、每个词都画了标签），以及教程 9.4 的整帧用例（键位 `jj gw at d`）。
 
 ## 选匹配：`s`
 

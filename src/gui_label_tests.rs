@@ -127,7 +127,7 @@ fn the_prompt_row_shows_the_pair_so_far() {
 }
 
 #[test]
-fn every_labelled_word_gets_a_badge() {
+fn every_labelled_word_gets_its_pair_drawn() {
     let ctx = egui::Context::default();
     let mut app = app_with("one two three\nfour five\n");
     frame(&ctx, &mut app, Vec::new());
@@ -135,15 +135,20 @@ fn every_labelled_word_gets_a_badge() {
     // A frame after `gw` is what fills in the candidates and paints them, so ask for one.
     let out = frame_output(&ctx, &mut app, Vec::new());
     let accent = crate::theme::active().accent;
-    // The caret block is accent-coloured too, so a badge is told apart by its width: two cells
-    // against the caret's one.
-    let badges = out
-        .shapes
-        .iter()
-        .filter(|shape| {
-            matches!(&shape.shape, egui::Shape::Rect(rect)
-                if rect.fill == accent && rect.rect.width() > 10.0)
-        })
-        .count();
-    assert_eq!(badges, 4, "four words are labelled: the cursor's own word gets no badge");
+    // hx draws the pair in place of the word's first two graphemes, so what to count is the label
+    // glyphs: one-row galleys whose text is a single letter, drawn in the label colour.
+    let mut drawn: Vec<String> = Vec::new();
+    for shape in &out.shapes {
+        let egui::Shape::Text(text) = &shape.shape else {
+            continue;
+        };
+        if text.fallback_color != accent {
+            continue;
+        }
+        let content = text.galley.text();
+        if content.chars().count() == 1 && content.chars().all(|ch| ch.is_ascii_lowercase()) {
+            drawn.push(content.to_owned());
+        }
+    }
+    assert_eq!(drawn.len(), 8, "four words, two label characters each: {drawn:?}");
 }
