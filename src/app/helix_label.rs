@@ -90,7 +90,7 @@ fn word_start(doc: &Doc, at: usize) -> usize {
     while index > 0 {
         let previous = doc.prev_char(index);
         let ch = doc.slice(previous, index).chars().next().unwrap_or(' ');
-        if !super::helix_word::is_word(ch) {
+        if !crate::app::helix_word::is_word(ch) {
             break;
         }
         index = previous;
@@ -99,6 +99,11 @@ fn word_start(doc: &Doc, at: usize) -> usize {
 }
 
 /// Every word start on `rows`, up to hx's label limit, the word under `own` left out.
+///
+/// hx only takes a word of at least two graphemes: `jump_to_word` reads the two graphemes at the
+/// word's edge and requires both to be `char_is_word`, which drops a one-letter word and also a run
+/// like `=<` that `move_next_word_end` would treat as one word. A single letter has nothing to spare
+/// for a two-character label, so it is never labelled — nor is it in hx.
 fn candidates(doc: &Doc, rows: std::ops::Range<usize>, own: usize) -> Vec<Range> {
     let mut found = Vec::new();
     let skip = word_start(doc, own);
@@ -110,14 +115,28 @@ fn candidates(doc: &Doc, rows: std::ops::Range<usize>, own: usize) -> Vec<Range>
         let end = if row + 1 < doc.line_count() { doc.index_of(row + 1, 0) } else { doc.len() };
         let text = doc.slice(start, end);
         let mut at = start;
-        let mut inside = false;
+        let mut run: Option<(usize, usize)> = None;
         for ch in text.chars() {
-            let word = super::helix_word::is_word(ch);
-            if word && !inside && at != skip && found.len() < SIDE * SIDE {
-                found.push(Range::point(at));
+            if super::helix_word::is_word(ch) {
+                run = match run {
+                    Some((begin, length)) => Some((begin, length + 1)),
+                    None => Some((at, 1)),
+                };
+            } else if let Some((begin, length)) = run.take()
+                && length >= 2
+                && begin != skip
+                && found.len() < SIDE * SIDE
+            {
+                found.push(Range::point(begin));
             }
-            inside = word;
             at += ch.len_utf8();
+        }
+        if let Some((begin, length)) = run
+            && length >= 2
+            && begin != skip
+            && found.len() < SIDE * SIDE
+        {
+            found.push(Range::point(begin));
         }
     }
     found
@@ -264,6 +283,15 @@ mod tests {
         assert_eq!(label_of(25), "az");
         assert_eq!(label_of(26), "ba");
         assert_eq!(label_of(27), "bb");
+    }
+
+    #[test]
+    fn a_one_letter_word_gets_no_label() {
+        let doc = Doc::new("a one I two\n".to_owned());
+        let found = candidates(&doc, 0..doc.line_count(), usize::MAX);
+        let words: Vec<String> =
+            found.iter().map(|range| doc.slice(range.from(), range.to())).collect();
+        assert_eq!(found.len(), 2, "only `one` and `two` can hold two label characters: {words:?}");
     }
 
     #[test]

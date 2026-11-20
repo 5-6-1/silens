@@ -162,8 +162,11 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc) -> bool {
         return false;
     }
 
-    // `"` and `:` are prompts: whichever is up owns the keys until it closes.
-    if let Some(done) = super::helix_gate::keys(ctx, &chars, enter, backspace, escape) {
+    // `"` and `:` are prompts: whichever is up owns the keys until it closes. A `gw` jump owns them
+    // too — its labels are two letters, and `s` / `m` / `K` must not open their own prompts while the
+    // pair is being typed (`gw as` would otherwise open the select prompt on the `s`).
+    let jumping = super::helix_label::is_open(ctx);
+    if !jumping && let Some(done) = super::helix_gate::keys(ctx, &chars, enter, backspace, escape) {
         ctx.data_mut(|data| data.insert_temp(state_id(), state));
         return done;
     }
@@ -178,8 +181,9 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc) -> bool {
         escape,
         split_newline: chords.split_newline,
     };
-    if let Some(done) =
-        super::helix_gate::document_keys(ctx, doc, &mut state, &keys, chords.drop_matching)
+    if !jumping
+        && let Some(done) =
+            super::helix_gate::document_keys(ctx, doc, &mut state, &keys, chords.drop_matching)
     {
         return done;
     }

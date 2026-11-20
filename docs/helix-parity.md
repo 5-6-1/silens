@@ -572,11 +572,22 @@ hx 的块状光标只有一个样子：选中一个字符时，那块就是光�
 向两边走，只有词首/词尾的字符全是 `char_is_word` 才算候选（`=<` 这种不算词），光标自己所在的词被排除；
 标签是两条 virtual text，画在 `range.from()` 与它后面那个字素边界上。
 
+一条容易被漏掉的规则：**单个字母的词不挂标签**。hx 在每个候选上都算
+`text.slice(..head).graphemes_rev().take(2).take_while(|g| g.chars().all(char_is_word)).count() == 2`，
+两个字符不都是词字符就不要这个候选——所以 `A`、`is`、`a` 这类短词在屏幕上不会被替换。
+这版把同样的判断放在扫描里（`candidates` 只在连续两个以上词字符的一段结束时收候选），
+单元用例 `a_one_letter_word_gets_no_label` 钉住它。
+
 这版在 `src/app/helix_label.rs`：`gw` 由 `Pending::Goto` 的 `'w'` 接住（`Step::GotoWord`），
 `open` 只置一个"等标签"的状态，候选在**画这一帧时**按可见行算出来（`label_rows` 用
 `settings.mapping().resolve(first/last)`，所以只标屏幕上看得见的行，和 hx 一样），
 `keys` 收两个字母、按前缀筛，全中一个就 `helix.range = Range::point(词首)` 并 `sync`，
 提示行走 `helix_gate::prompt_query` 显示 `gw:ab`，`Esc` 关掉标签且不动光标。
+
+标签打开时**所有键都归它**：`helix_run` 用 `helix_label::is_open` 跳过 `helix_gate::keys` 与
+`document_keys`，否则标签的第二字母若是 `s` / `m` / `K`（`as`、`ms`、`Ks` 这类配对）就会被
+`select` / 匹配 / 等键那些提示先吃掉，跳转永远不生效。这曾是 `jj gw as d` 用例不动的真实原因，
+而现在 9.4 的用例正是 `as`。
 
 一处刻意的偏差：hx 的标签是插入正文前面的 virtual text（`doc.set_jump_labels` →
 `helix-view/src/view.rs:447` 的 `text_annotations.add_overlay`，行内文字整体右移），这版不插字，
@@ -586,8 +597,9 @@ hx 的块状光标只有一个样子：选中一个字符时，那块就是光�
 一致、行的宽度不变、`n`/`N` 的光标列也不受影响。原因：这版的行是从缓存 galley 里画的，
 每敲一个键都往每行插两个字符会把整屏的 shaping 重做一遍。跳转结果、标签字母、配色、
 `Esc` 行为都与 hx 一致。
-用例：`src/app/helix_label.rs` 的两条单元（标签配对）、`src/gui_label_tests.rs` 六条整帧用例
-（跳转、排除光标自己的词、`Esc`、无此标签、提示行、每个词都画了标签），以及教程 9.4 的整帧用例（键位 `jj gw at d`）。
+用例：`src/app/helix_label.rs` 的两条单元（标签配对、单字母词不挂标签）、`src/gui_label_tests.rs`
+六条整帧用例（跳转、排除光标自己的词、`Esc`、无此标签、提示行、每个词都画了标签），
+以及教程 9.4 的整帧用例（键位 `jj gw as d`——`as` 的第二字母是 `s`，正好守住上面那条）。
 
 ## 选匹配：`s`
 

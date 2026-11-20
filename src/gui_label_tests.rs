@@ -129,7 +129,9 @@ fn the_prompt_row_shows_the_pair_so_far() {
 #[test]
 fn every_labelled_word_gets_its_pair_drawn() {
     let ctx = egui::Context::default();
-    let mut app = app_with("one two three\nfour five\n");
+    // `a` and `I` are single letters: hx needs two graphemes to hold a two-character label, so they
+    // must stay off the list even though they are words.
+    let mut app = app_with("a one I two three\nfour five\n");
     frame(&ctx, &mut app, Vec::new());
     typed(&ctx, &mut app, "gw");
     // A frame after `gw` is what fills in the candidates and paints them, so ask for one.
@@ -150,5 +152,9 @@ fn every_labelled_word_gets_its_pair_drawn() {
             drawn.push(content.to_owned());
         }
     }
-    assert_eq!(drawn.len(), 8, "four words, two label characters each: {drawn:?}");
+    assert_eq!(
+        drawn.len(),
+        10,
+        "five words of two or more letters, two label characters each: {drawn:?}"
+    );
 }
