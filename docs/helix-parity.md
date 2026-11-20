@@ -448,6 +448,17 @@ pty 实测（`/home/yanho/hxpty.py`，`one\ntwo\nthree\n`）：`C` 本身不动�
 `C` 也吃计数：hx 的 `copy_selection_on_next_line` 读 `cx.count()`，`4C` 与连按四次 `C` 得到同样的
 五个光标；这版在 `src/app/helix_multi.rs` 里按计数重复复制。
 
+**追加选区时会合并重叠的那几份**，这一步是 hx 的 `Selection::push` 里顺带做的 `normalize`
+（`helix-core/src/selection.rs`）：`push` 先 `self.ranges.push(range)`，再按 `Range::from` 排序、
+用 `dedup_by` 把 `overlaps` 的两份 `merge` 成一份，最后重算 `primary_index`。所以同一个匹配被
+追加两次在 hx 里只是一份。这版以前直接 `others.push(...)` 不合并，于是 `n` 多按一次、或绕回
+第一个匹配时，两份选区盖着同样的字节：`c` 会删两次（第二次用的是已经挪过的偏移），打字也插两次，
+文本看起来就是"随机被揉成一团"。现在 `src/app/helix_multi.rs::merge_overlapping` 照 `normalize`
+写：主选区和其余的放在一起排序、重叠就并（两个反向选区取交集，其余取并集）、原来谁是主选区合并后
+还是主选区，`n`/`N` 的追加与 `C` 的复制都走它。`src/gui_insert_tests.rs` 里
+`an_extra_n_past_the_last_match_does_not_edit_twice` 是这道保险：去掉合并时它得到的正是
+`one cat cattcatwocat` 这种拼接，而不是 `one cat two cat`。
+
 ## 选区顺序与对齐：`(` `)` `&`
 
 hx 的 `(` / `)` 是 `rotate_selections_backward` / `_forward`（`helix-term/src/commands.rs:5280`）：

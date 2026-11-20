@@ -228,6 +228,9 @@ pub(crate) fn extend(
         }
     };
     helix.others.push(landed.range);
+    // hx's `Selection::push` normalises, so a match that lands on a selection the set already holds
+    // merges instead of becoming a second range over the same bytes.
+    super::helix_multi::merge_overlapping(helix);
     super::helix_apply::sync(doc, helix.range);
     super::helix_centre::request(ctx);
     state.search = Some(Search { query: prompt.text, forward: prompt.forward });

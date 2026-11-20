@@ -152,3 +152,28 @@ fn select_all_drops_the_cursors_before_it() {
     assert!(helix.others.is_empty(), "no cursor survives `%`");
     assert_eq!(helix.range, Range::new(0, doc.len()));
 }
+
+#[test]
+fn two_ranges_over_the_same_bytes_merge_into_one() {
+    // hx's `Selection::push` calls `normalize`, which merges any range that overlaps another.
+    // Without it a match appended twice stays two ranges, and the next edit lands on the same
+    // bytes twice — the reader's "the text got rewritten at random".
+    let (_, mut helix) = ready("one bat two bat\n", 4);
+    helix.range = Range::new(4, 7);
+    helix.others = vec![Range::new(4, 7), Range::new(14, 17)];
+    helix_multi::merge_overlapping(&mut helix);
+    assert_eq!(helix.others.len(), 1, "the duplicate at 4..7 is gone");
+    assert_eq!(helix.range, Range::new(4, 7), "the primary keeps its bytes");
+    assert_eq!(helix.others[0], Range::new(14, 17), "the other bat survives");
+}
+
+#[test]
+fn a_range_that_holds_the_primary_becomes_the_primary() {
+    // hx merges `prev_range`/`curr_range` and keeps the result primary when either side was.
+    let (_, mut helix) = ready("one bat two bat\n", 4);
+    helix.range = Range::new(4, 7);
+    helix.others = vec![Range::new(2, 6)];
+    helix_multi::merge_overlapping(&mut helix);
+    assert!(helix.others.is_empty(), "the two overlapping ranges became one");
+    assert_eq!(helix.range, Range::new(2, 7), "and the union is still the primary");
+}

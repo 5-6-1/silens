@@ -62,9 +62,12 @@ pub(crate) const CASES: &[Case] = &[
     },
     Case {
         name: "9.2 add a selection on the next match",
-        text: "Everybody wants to be a bat,\nbecause a cat's the only bat\nwho knows where it's at.\n",
-        keys: "/bat Enter S-A-8 v n c cat Esc",
-        want: "Everybody wants to be a cat,\nbecause a cat's the only cat\nwho knows where it's at.\n",
+        text: " --> Everybody wants to be a bat,\n --> because a cat's the only bat\n --> who knows where it's at.\n",
+        // The tutorial's own keys: `e` on the first "bat", `*` to set register `/`, `v` for Select
+        // mode, `n` to add the other "bat", then `c` and the replacement. Driving it through
+        // `Alt-*` or through `/bat` hid both the `*`-as-text path and the select-mode append.
+        keys: "6 w l e* v n c cat Esc",
+        want: " --> Everybody wants to be a cat,\n --> because a cat's the only cat\n --> who knows where it's at.\n",
     },
     Case {
         name: "9.3 jump back with Ctrl-o",

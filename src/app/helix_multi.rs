@@ -79,7 +79,48 @@ fn copy_onto_line(doc: &mut Doc, helix: &mut Helix, forward: bool) {
         helix.range = copy;
     }
     helix.others.extend(added.into_iter().filter(|range| *range != helix.range));
+    merge_overlapping(helix);
     super::helix_apply::sync(doc, helix.range);
+}
+
+/// hx's `Selection::normalize`: sort the ranges and merge the ones that overlap.
+///
+/// `Range::overlaps` is `from() == other.from() || (to() > other.from() && other.to() > from())`,
+/// and `merge` unions them, so a selection appended twice collapses back to one. Without this a
+/// command that appends (`n` in select mode, `C`) can leave two ranges over the same bytes, and the
+/// next edit lands twice — which reads as the text being rewritten at random.
+pub(crate) fn merge_overlapping(helix: &mut Helix) {
+    if helix.others.is_empty() {
+        return;
+    }
+    let mut all: Vec<(bool, Range)> = helix.others.iter().map(|range| (false, *range)).collect();
+    all.push((true, helix.range));
+    all.sort_by_key(|(_, range)| range.from());
+    let mut kept: Vec<(bool, Range)> = Vec::with_capacity(all.len());
+    for (is_primary, range) in all {
+        if let Some((last_primary, last)) = kept.last_mut()
+            && overlaps(*last, range)
+        {
+            *last = if last.anchor > last.head && range.anchor > range.head {
+                // Two backward ranges merge to their intersection, as hx's `merge` does.
+                Range::new(last.anchor.max(range.anchor), last.head.min(range.head))
+            } else {
+                Range::new(last.from().min(range.from()), last.to().max(range.to()))
+            };
+            *last_primary = *last_primary || is_primary;
+            continue;
+        }
+        kept.push((is_primary, range));
+    }
+    let at = kept.iter().position(|(is_primary, _)| *is_primary).unwrap_or(kept.len() - 1);
+    let (_, primary) = kept.remove(at);
+    helix.range = primary;
+    helix.others = kept.into_iter().map(|(_, range)| range).collect();
+}
+
+/// hx's `Range::overlaps`.
+fn overlaps(a: Range, b: Range) -> bool {
+    a.from() == b.from() || (a.to() > b.from() && b.to() > a.from())
 }
 
 /// The same range one line down (or up), clamped to the line's length.

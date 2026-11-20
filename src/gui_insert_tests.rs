@@ -70,3 +70,14 @@ fn the_reader_s_example_keeps_every_cursor_typing() {
     let text = typed(&ctx, &mut app, "3C w c o t h e r");
     assert_eq!(text, "other\nother\nother\nother\n");
 }
+
+#[test]
+fn an_extra_n_past_the_last_match_does_not_edit_twice() {
+    let ctx = egui::Context::default();
+    let mut app = app_with("one bat two bat\n");
+    // hx's `Selection::push` normalises, so an `n` pressed once more than there are matches folds
+    // the repeat onto the selection already there. Without that merge the extra range covers the
+    // same bytes, `c` deletes them twice and the text comes out mangled.
+    let text = typed(&ctx, &mut app, "l l l l e* v n n n c cat Esc");
+    assert_eq!(text, "one cat two cat\n");
+}
