@@ -82,6 +82,7 @@ pub(crate) mod helix_state;
 pub(crate) mod helix_step;
 pub(crate) mod helix_surround;
 pub(crate) mod helix_tabs;
+pub(crate) mod helix_trim;
 pub(crate) mod helix_word;
 pub(crate) mod icons;
 pub(crate) mod icons_ink;

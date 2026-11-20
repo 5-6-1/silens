@@ -41,7 +41,13 @@ pub(crate) enum Step {
     Join,
     Undo,
     Redo,
+    /// `Alt-u`: hx's `earlier`, which walks the change history rather than the undo stack.
+    Earlier,
+    /// `Alt-U`: hx's `later`, the same walk the other way.
+    Later,
     SelectAll,
+    /// `_`: trim the blanks off both ends of every selection.
+    Trim,
     SwitchTab {
         forward: bool,
     },

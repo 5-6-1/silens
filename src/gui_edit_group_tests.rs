@@ -35,6 +35,15 @@ const CASES: &[Case] = &[
         keys: "i a l C-x Esc i x Esc u",
         want: "alalpha beta alphabet\n",
     },
+    // `Alt-u` / `Alt-U` are hx's `earlier` / `later`: the same history walk, spelled so a reader
+    // who learned them in hx does not have to relearn `u` / `U`.
+    Case { name: "alt u walks back one change", text: "abc\n", keys: "x d A-u", want: "abc\n" },
+    Case {
+        name: "alt shift u walks forward again",
+        text: "abc\n",
+        keys: "x d A-u S-A-U",
+        want: "",
+    },
 ];
 
 #[test]

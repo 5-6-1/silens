@@ -94,6 +94,12 @@ pub(crate) fn read(ui: &egui::Ui, inserting: bool) -> Chords {
                 // `Alt-x` is `shrink_to_line_bounds`; `Alt-J` joins the lines of a selection.
                 egui::Key::X if modifiers.alt => chords.step = Some(Step::ShrinkToLineBounds),
                 egui::Key::J if modifiers.alt => chords.step = Some(Step::JoinSelections),
+                // `Alt-u` / `Alt-U` are hx's `earlier` / `later`: the history walk, which keeps
+                // the change the undo stack would have dropped reachable on the way back.
+                egui::Key::U if modifiers.alt && modifiers.shift => {
+                    chords.step = Some(Step::Later);
+                }
+                egui::Key::U if modifiers.alt => chords.step = Some(Step::Earlier),
                 // `` Alt-` `` is `switch_to_uppercase`.
                 egui::Key::Backtick if modifiers.alt => chords.step = Some(Step::UpperCase),
                 // `Alt-d` / `Alt-c` are the no-yank pair; `Alt-C` copies onto the line above.

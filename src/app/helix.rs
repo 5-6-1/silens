@@ -243,6 +243,8 @@ impl Helix {
             'u' => Some(Step::Undo),
             'U' => Some(Step::Redo),
             '%' => Some(Step::SelectAll),
+            // hx's `_` is `trim_selections`: every selection loses the blanks at its two ends.
+            '_' => Some(Step::Trim),
             '&' => Some(Step::AlignSelections),
             '(' => Some(Step::RotateSelections { forward: false, count }),
             ')' => Some(Step::RotateSelections { forward: true, count }),

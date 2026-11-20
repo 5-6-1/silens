@@ -201,8 +201,12 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
             helix.range = Range::point(helix.range.cursor(doc).min(doc.len()));
             sync(doc, helix.range);
         }
-        Step::Undo => {
+        Step::Undo | Step::Earlier => {
             done.changed = doc.undo();
+            if !done.changed {
+                // hx says the same thing for `u` and for `A-u` when there is nowhere to go.
+                done.note = Some("Already at oldest change");
+            }
             // `Editor::undo` already moved the caret to the change it took back; re-pinning the
             // selection to the old offset and syncing put the drawn caret back where it was, so
             // `u` looked like it undid the text but not the cursor.
@@ -210,8 +214,11 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
             helix.others.clear();
             sync(doc, helix.range);
         }
-        Step::Redo => {
+        Step::Redo | Step::Later => {
             done.changed = doc.redo();
+            if !done.changed {
+                done.note = Some("Already at newest change");
+            }
             helix.range = Range::point(doc.caret());
             helix.others.clear();
             sync(doc, helix.range);
@@ -220,6 +227,7 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
             helix.range = Range::new(0, doc.len());
             sync(doc, helix.range);
         }
+        Step::Trim => super::helix_trim::trim(doc, helix),
         Step::SwitchTab { forward } => done.tab = Some(forward),
         Step::CopyOnNextLine { .. }
         | Step::CopyOnPrevLine { .. }

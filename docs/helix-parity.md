@@ -17,10 +17,11 @@ wrong here even if it looks familiar from vim.
 | 1.5 | `i` `a` `I` `A` `o` `O` `Esc` | `Esc` returns to normal mode |
 | 2.1 | `w` `b` `e` | word motions extend from the anchor (`extend_word_impl` puts the head on the word motion's cursor, so `b` from mid-word still covers the character under the cursor); `W` `B` `E` use WORDs (whitespace only) |
 | 3.x | digits, `;`, `X`, `v` | counts, collapse onto the selection's cursor, select mode; `X` is the whole lines the selection touches (`extend_to_line_bounds`), not an upward extension; `v` only switches mode — hx's normal mode is already one character wide, so this port gives an empty range that one character and leaves a range that already covers text alone |
-| 4.1 | `u` `U` | undo / redo; one command and the typing it starts are ONE step (`c…Esc`, `o…Esc`, `A…Esc`), because the insert session opens before the command edits rather than after |
+| 4.1 | `u` `U` `Alt-u` `Alt-U` | undo / redo; one command and the typing it starts are ONE step (`c…Esc`, `o…Esc`, `A…Esc`), because the insert session opens before the command edits rather than after; `Alt-u` / `Alt-U` are hx's `earlier` / `later` and say `Already at oldest change` / `Already at newest change` when they run out |
 | 4.2 | `y` `p` `P` | yank keeps the selection; `p` pastes after it |
 | 6.x | `f` `F` `t` `T` | in-line find; the selection runs from where the cursor was through the character it found, and `t` stops before it |
 | — | `Alt-.` | runs the last motion again; hx only stores the motions it registers, so here that is `f` / `t` — word moves are not repeatable |
+| — | `_` | trims the blanks off both ends of every selection (`trim_selections`); a range that is empty or all blanks is dropped, a reversed selection stays reversed, and the primary lands on the trimmed range that still covers the old one (else the last) |
 | 7.x | `J` `>` `<` | join lines, indent / dedent the lines the selection covers |
 | 8.1 | `"` | picks the register the next command writes or reads, and opens hx's "Select register" card |
 | 9.x | `gg` `G` `gh` `gl` `gs` `gn` `gp` | file start / end, line start / end, first non-blank, next / previous buffer; `<n>gg` is goto-line, the way hx's `goto_file_start_impl` hands a count to `goto_line_impl` |
@@ -862,11 +863,18 @@ languageserver-backed pickers need a language server. They stay out of the cards
 pretending to work. If LSP arrives it will be a plugin that only answers questions and never takes
 over editing.
 
-Four groups of hx bindings are still missing for other reasons: `Alt-u` / `Alt-U` (`earlier` /
-`later`) walk a tree of undo states by timestamp while this port's history is linear, `Ctrl-w`
+Four groups of hx bindings are still missing for other reasons: `Ctrl-w`
 opens the window card and `Ctrl-z` suspends the process (there are no splits to name and a window
 has nothing to suspend), the treesitter verbs (`Alt-o` `Alt-i` `Alt-p` `Alt-n` `Alt-e` `Alt-b`
 `Alt-a` `Alt-I`), and the shell pipes (`Alt-|` `Alt-!`) need a syntax tree or a shell.
+
+`Alt-u` / `Alt-U` (hx's `earlier` / `later`) are bound and walk this port's history one change at a
+time, saying `Already at oldest change` / `Already at newest change` when it runs out — the same two
+sentences hx uses. What is NOT reproduced is the shape of that history: hx keeps an undo TREE
+(`helix-view/src/document.rs::earlier_later_impl` walks `history.earlier(uk)`, so a branch it undid
+and then left behind is still reachable), while zed's `History` is one linear undo/redo pair whose
+redo stack a new edit clears. So after "undo, then type something else", hx's `Alt-U` can still
+reach the abandoned branch and this port's cannot; walking the kept changes works the same.
 
 ## Tests
 

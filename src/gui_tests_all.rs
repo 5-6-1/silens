@@ -89,6 +89,10 @@ mod gui_undo_tests;
 mod gui_edit_group_tests;
 
 #[cfg(test)]
+#[path = "gui_trim_tests.rs"]
+mod gui_trim_tests;
+
+#[cfg(test)]
 #[path = "gui_vertical_tests.rs"]
 mod gui_vertical_tests;
 
