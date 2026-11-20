@@ -98,6 +98,41 @@ fn control_s_saves_the_selection_to_the_jumplist() {
     assert_eq!(caret(&app), 4, "`Ctrl-o` came back to the saved selection");
 }
 
+#[test]
+fn a_recording_keeps_the_escape_a_list_took() {
+    // The completion list takes Escape out of the frame before the translator reads it, so a
+    // recording made while a list was up used to lose the key that ends an insert — the replay
+    // then stayed in insert mode and the next line's typing ran into the line above.
+    let ctx = egui::Context::default();
+    let mut app = app_with("alpha beta alphabet\nalpha beta alphabet\n");
+    frame(&ctx, &mut app, Vec::new());
+    for key in ["Q", "i", "a", "l"] {
+        frame(&ctx, &mut app, vec![typed(key)]);
+    }
+    frame(&ctx, &mut app, vec![ctrl(egui::Key::X)]);
+    frame(
+        &ctx,
+        &mut app,
+        vec![Event::Key {
+            key: egui::Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        }],
+    );
+    frame(&ctx, &mut app, vec![typed("Q")]);
+    frame(&ctx, &mut app, vec![typed("j")]);
+    frame(&ctx, &mut app, vec![typed("q")]);
+    let doc = app.state[0].edit.editor.as_mut().expect("an editor");
+    assert_eq!(doc.text().as_ref(), "alalpha beta alphabet\nalalpha beta alphabet\n");
+    assert_eq!(
+        crate::app::helix_run::current_mode(&ctx),
+        crate::app::helix::Mode::Normal,
+        "the replay left insert mode where the recording did"
+    );
+}
+
 // The three below came from gui_chord_tests.rs when this file took over its macro section;
 // they stay here so the suite keeps every case it had.
 #[test]

@@ -27,6 +27,14 @@ const CASES: &[Case] = &[
         keys: "i a Esc i b Esc u",
         want: "a\n",
     },
+    // The list takes Escape out of the frame, so the translator never saw the key that ended the
+    // insert and the edit stayed open: the next typing joined it and one `u` took both back.
+    Case {
+        name: "an escape taken by the list still ends the step",
+        text: "alpha beta alphabet\n",
+        keys: "i a l C-x Esc i x Esc u",
+        want: "alalpha beta alphabet\n",
+    },
 ];
 
 #[test]

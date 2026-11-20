@@ -295,6 +295,11 @@ commands.rs:6555`）是个开关：第一次按下时按 `cx.register` 给的名
 唯一舍掉的是记录期间按下的 `Ctrl-`/`Alt-` 组合键（hx 记的是按键名，这里只记翻译器看得见的字符与
 `Esc`）。
 
+补记一个曾经漏掉的入口：补全列表打开时，`Escape` 被列表先从这一帧里取走（`complete_keys::take_keys`），
+翻译器根本看不到它，于是**记录里少了 `Esc`、编辑会话也没收尾**——回放停在插入模式，而后面那次输入并进
+了同一个撤销步，一次 `u` 会同时撤回两处。现在那条路径也会把 `Esc` 写进记录并
+`doc.session(false)`（`src/app/viewer_input_frame.rs`）。
+
 用例：`src/app/helix_macro_tests.rs`（无名寄存器、`"b` 前缀、回放、未录过、命名寄存器只认自己的名字）
 与 `src/gui_macro_tests.rs`（整帧的记录/回放、`"b` 前缀、`C-s` 存档跳转点）。
 

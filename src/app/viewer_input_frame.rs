@@ -70,8 +70,14 @@ pub(crate) fn run(
             super::complete_keys::Action::Accept => changed = popup.accept(doc),
             super::complete_keys::Action::Close => {
                 popup.close();
-                // One Escape ends inserting, whether or not a list was open.
+                // One Escape ends inserting, whether or not a list was open — and it has to end
+                // it the way every other Escape does: the recording keeps it, and the edit it
+                // ends is closed here, because `take_keys` removed the key from the frame and
+                // the translator (which usually closes the session) never sees it. Left open,
+                // the next typing joins the same undo step and one `u` takes back both.
+                super::helix_macro::record_escape(ui.ctx());
                 super::helix_run::leave_insert(ui.ctx());
+                doc.session(false);
             }
             super::complete_keys::Action::Nothing => {}
         }
