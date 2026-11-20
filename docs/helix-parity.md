@@ -315,8 +315,17 @@ hx 的实现在 `helix-term/src/commands.rs:5320` 的 `reorder_selection_content
 Zthree`，即第一行拿到第二行的 `t`、第二行拿到第三行的 `t`、第三行拿到第一行的 `o`；`C C A-(` →
 `Ztne\nZtwo\nZohree`，方向反过来。只有一格选区时轮转等于原样。
 
-这版在 `src/app/helix_shape.rs` 的 `rotate`：同样按顺序排好选区、取文本、按方向重排、从后往前写回
-（这样前面的偏移不会因为长度变化而失效），再把选区按新长度重建（内容一变长度，选区就跟着变宽变窄）。
+这版在 `src/app/helix_shape.rs` 的 `rotate`：同样按顺序排好选区、取文本、按 `count` 分组
+（`group = count.unwrap_or(len)`，与 hx 的 `count.unwrap_or(fragments.len())` 一致，用完把
+`helix.count` 清掉）、按方向重排（向前 = `rotate_right(1)`）、从后往前写回（这样前面的偏移不会因为
+长度变化而失效）。
+
+重建选区时必须**沿着宽度变化累加**：第 i 段拿到的新文本长度减去它原来的长度，就是第 i+1 段起点的
+位移。早期版本直接用旧的 `from` 加上新宽度，于是长度相同的词（`through`/`water`/`know` 不一样长）
+第一次轮转看着对、第二次就写到了错的字节上——`A-)` 连按两次文本会碎成
+` --> Jumping ow,` / ` the knough.` 那样。`src/app/helix_shape_tests.rs` 里
+`rotating_texts_of_different_lengths_keeps_every_range_on_its_own_bytes` 连转三次要求回到原文，
+`a_count_is_the_size_of_the_group_that_rotates` 钉住计数分组。
 
 ## 注释：`Ctrl-c`
 

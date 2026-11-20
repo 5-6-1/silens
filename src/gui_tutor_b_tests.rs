@@ -92,9 +92,20 @@ pub(crate) const CASES: &[Case] = &[
     },
     Case {
         name: "10.2 rotate the selections' contents",
-        text: "Jumping through the water,\ndaring to know.\n",
+        // The tutorial's own lines (it marks them with `--> `) and its own keys: `2x`, `s` with the
+        // pattern, then `Alt-)` once. hx measured on 25.07.1 gives "know the through" for one press
+        // — `A-)` is `rotate_selection_contents_forward`, i.e. `rotate_right(1)` over the fragments.
+        text: " --> Jumping through the water,\n --> daring to know.\n",
         keys: "2x s through|water|know Enter S-A-9",
-        want: "Jumping water the know,\ndaring to through.\n",
+        want: " --> Jumping know the through,\n --> daring to water.\n",
+    },
+    Case {
+        name: "10.2 a second press keeps every word whole",
+        // The widths differ (through 7, water 5, know 4), so the ranges have to follow the running
+        // width change; rebuilding them from the old offsets came apart on this second press.
+        text: " --> Jumping through the water,\n --> daring to know.\n",
+        keys: "2x s through|water|know Enter S-A-9 S-A-9",
+        want: " --> Jumping water the know,\n --> daring to through.\n",
     },
 ];
 

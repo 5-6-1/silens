@@ -109,20 +109,39 @@ fn shrinking_leaves_a_selection_inside_one_line_alone() {
 }
 
 #[test]
-fn rotating_forward_hands_each_selection_the_next_ones_text() {
-    // hx, measured on `2x s through|water|know` + `A-)`: each selection takes the next one's text,
-    // so the last selection ends up holding what the first one had.
+fn rotating_forward_hands_each_selection_the_previous_ones_text() {
+    // hx's `A-)` is `rotate_selection_contents_forward`, i.e. `chunk.rotate_right(1)`: every
+    // selection takes the text of the one before it and the first takes the last one's.
     let (mut doc, mut helix) = view("a\nb\nc\n", (0, 1), &[(2, 3), (4, 5)]);
     apply(&mut doc, Step::RotateForward, &mut helix);
-    assert_eq!(doc.text(), "b\nc\na\n");
+    assert_eq!(doc.text(), "c\na\nb\n");
     assert_eq!(shape(&helix), vec![(0, 1), (2, 3), (4, 5)], "the selections keep their places");
 }
 
 #[test]
-fn rotating_backward_hands_each_selection_the_previous_ones_text() {
+fn rotating_backward_hands_each_selection_the_next_ones_text() {
     let (mut doc, mut helix) = view("a\nb\nc\n", (0, 1), &[(2, 3), (4, 5)]);
     apply(&mut doc, Step::RotateBackward, &mut helix);
-    assert_eq!(doc.text(), "c\na\nb\n");
+    assert_eq!(doc.text(), "b\nc\na\n");
+}
+
+#[test]
+fn rotating_texts_of_different_lengths_keeps_every_range_on_its_own_bytes() {
+    // hx's `reorder_selection_contents` writes every selection in one `Transaction::change`, so the
+    // ranges follow the widths. Rebuilding from the old offsets alone made the second press write
+    // over the wrong bytes.
+    let (mut doc, mut helix) = view("aa bbbb c\n", (0, 2), &[(3, 7), (8, 9)]);
+    apply(&mut doc, Step::RotateForward, &mut helix);
+    assert_eq!(doc.text(), "c aa bbbb\n", "each selection took the text before it");
+    assert_eq!(shape(&helix), vec![(0, 1), (2, 4), (5, 9)], "and every range follows its own text");
+
+    apply(&mut doc, Step::RotateForward, &mut helix);
+    assert_eq!(doc.text(), "bbbb c aa\n");
+    assert_eq!(shape(&helix), vec![(0, 4), (5, 6), (7, 9)]);
+
+    apply(&mut doc, Step::RotateForward, &mut helix);
+    assert_eq!(doc.text(), "aa bbbb c\n", "three presses of a three-group come back to the start");
+    assert_eq!(shape(&helix), vec![(0, 2), (3, 7), (8, 9)]);
 }
 
 #[test]
@@ -131,6 +150,16 @@ fn rotating_one_selection_changes_nothing() {
     apply(&mut doc, Step::RotateForward, &mut helix);
     assert_eq!(doc.text(), "one two\n", "hx rotates a group of one into itself");
     assert_eq!(shape(&helix), vec![(0, 4)]);
+}
+
+#[test]
+fn a_count_is_the_size_of_the_group_that_rotates() {
+    // hx: `group = count.unwrap_or(fragments.len())`, then `fragments.chunks_mut(group)`.
+    let (mut doc, mut helix) = view("a\nb\nc\n", (0, 1), &[(2, 3), (4, 5)]);
+    helix.count = Some(2);
+    apply(&mut doc, Step::RotateForward, &mut helix);
+    assert_eq!(doc.text(), "b\na\nc\n", "the first two rotate, the third is a group of one");
+    assert_eq!(helix.count, None, "the count is spent on the command, as hx's is");
 }
 
 #[test]

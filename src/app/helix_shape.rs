@@ -123,11 +123,17 @@ fn shrink_to_line_bounds(doc: &mut Doc, helix: &mut Helix) {
     store(doc, helix, out, primary);
 }
 
-/// `A-(` and `A-)` hand each selection the text of its neighbour: forward means every selection
-/// takes the next one's text and the last takes the first's, which is hx's `rotate_right(1)` over
-/// the fragment list. The selections keep their places and grow or shrink to fit what they hold,
-/// so the ranges are rebuilt after the write.
+/// `A-(` and `A-)` hand each selection the text of its neighbour: hx's `RotateForward` is
+/// `chunk.rotate_right(1)` over the fragments, so every selection takes the PREVIOUS one's text and
+/// the first takes the last's; `RotateBackward` turns the other way. A count is the group size, which
+/// is hx's `count.unwrap_or(fragments.len())` — no count rotates every selection as one group.
+///
+/// The selections keep their places and grow or shrink to fit what they hold. Their offsets are
+/// rebuilt with the running width change, because a selection's text and the next one's may differ
+/// in length; without that the second press writes over the wrong bytes and the line comes apart.
 fn rotate(doc: &mut Doc, helix: &mut Helix, forward: bool) {
+    let count = helix.count;
+    helix.count = None;
     let (ranges, primary) = sorted(helix);
     if ranges.len() < 2 {
         return;
@@ -141,22 +147,28 @@ fn rotate(doc: &mut Doc, helix: &mut Helix, forward: bool) {
         .collect();
     let bytes: Vec<usize> = texts.iter().map(String::len).collect();
     let mut order: Vec<usize> = (0..texts.len()).collect();
-    // hx's ) moves each selection's contents forward: the first takes what the second had.
-    if forward {
-        order.rotate_left(1);
-    } else {
-        order.rotate_right(1);
+    let group = count.unwrap_or(order.len()).min(order.len());
+    for chunk in order.chunks_mut(group) {
+        if forward {
+            chunk.rotate_right(1);
+        } else {
+            chunk.rotate_left(1);
+        }
     }
     // Write from the end so an earlier selection's offset is still the one it had.
     for (index, range) in ranges.iter().enumerate().rev() {
         doc.replace_range(range.from(), range.to(), &texts[order[index]]);
     }
-    // Selection `index` now holds `order[index]`'s text and is that many bytes wide.
-    let rebuilt: Vec<Range> = ranges
-        .iter()
-        .enumerate()
-        .map(|(index, range)| Range::new(range.from(), range.from() + bytes[order[index]]))
-        .collect();
+    // Selection `index` now holds `order[index]`'s text; walk up carrying the width change so every
+    // range points at the bytes it holds.
+    let mut rebuilt = Vec::with_capacity(ranges.len());
+    let mut shift: i64 = 0;
+    for (index, range) in ranges.iter().enumerate() {
+        let from = (range.from() as i64 + shift) as usize;
+        let width = bytes[order[index]];
+        rebuilt.push(Range::new(from, from + width));
+        shift += width as i64 - bytes[index] as i64;
+    }
     store(doc, helix, rebuilt, primary);
 }
 
