@@ -23,12 +23,16 @@ fn app_with(text: &str) -> crate::App {
 }
 
 fn frame(ctx: &egui::Context, app: &mut crate::App, events: Vec<Event>) {
+    let _ = frame_output(ctx, app, events);
+}
+
+fn frame_output(ctx: &egui::Context, app: &mut crate::App, events: Vec<Event>) -> egui::FullOutput {
     let input = egui::RawInput {
         screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 600.0))),
         events,
         ..Default::default()
     };
-    let _ = crate::test_frame::run(ctx, input, |ui| app.viewer_body(ui, true));
+    crate::test_frame::run(ctx, input, |ui| app.viewer_body(ui, true))
 }
 
 fn typed(ctx: &egui::Context, app: &mut crate::App, keys: &str) {
@@ -120,4 +124,26 @@ fn the_prompt_row_shows_the_pair_so_far() {
         Some("gw:a".to_owned()),
         "the prompt row says which label is half typed"
     );
+}
+
+#[test]
+fn every_labelled_word_gets_a_badge() {
+    let ctx = egui::Context::default();
+    let mut app = app_with("one two three\nfour five\n");
+    frame(&ctx, &mut app, Vec::new());
+    typed(&ctx, &mut app, "gw");
+    // A frame after `gw` is what fills in the candidates and paints them, so ask for one.
+    let out = frame_output(&ctx, &mut app, Vec::new());
+    let accent = crate::theme::active().accent;
+    // The caret block is accent-coloured too, so a badge is told apart by its width: two cells
+    // against the caret's one.
+    let badges = out
+        .shapes
+        .iter()
+        .filter(|shape| {
+            matches!(&shape.shape, egui::Shape::Rect(rect)
+                if rect.fill == accent && rect.rect.width() > 10.0)
+        })
+        .count();
+    assert_eq!(badges, 4, "four words are labelled: the cursor's own word gets no badge");
 }
