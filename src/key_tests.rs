@@ -79,6 +79,21 @@ fn ctrl_shift_z_puts_the_edit_back() {
 }
 
 #[test]
+fn ctrl_z_walks_back_through_a_saved_file() {
+    // A save clears the mark but not the history: hx undoes straight through a write, and a
+    // Ctrl-Z that only worked while the tab was dirty looked like a history that stopped at the
+    // last save (m17540).
+    let mut app = app_with_one_edited_tab();
+    app.state[0].edit.dirty = false;
+    let ctx = egui::Context::default();
+    press(&ctx, egui::Key::Z, true, false);
+    app.handle_keys(&ctx);
+    settle(&mut app);
+    let text = app.state[0].edit.editor.as_ref().expect("model").text();
+    assert_eq!(text, "alpha\nbeta\n", "the save must not cut the history");
+}
+
+#[test]
 fn a_key_the_reader_bound_runs_the_action_it_names() {
     // The binding is written the way the settings file writes it, then pressed for real: the
     // whole path from `settings.conf` to `Action` has to agree, not just the parser.

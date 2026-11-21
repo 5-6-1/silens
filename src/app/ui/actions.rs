@@ -137,20 +137,17 @@ impl App {
             self.quick =
                 Some(QuickOpen { all: self.known_files(), focus: true, ..QuickOpen::default() });
         }
-        // Nothing has been edited yet, so undo has nothing to restore - and the
-        // widget would restore its initial state, dragging the caret to the first
-        // character. Swallow the keystroke instead of forwarding it.
-        let clean = self.state.get(self.active).is_some_and(|state| !state.edit.dirty);
-        // `!shift`: Ctrl+Shift+Z is redo; swallowing it left a clean document unable to redo.
-        if clean && classic(egui::Key::Z) && !shift {
+        // Plain Ctrl+Z is the model's undo, and it does not care whether the document is clean:
+        // a saved file still has its history, and hx undoes straight through a save. The old
+        // rule swallowed the key whenever nothing was dirty, which is exactly the state a save
+        // leaves behind, so undo stopped working at the save point.
+        // The event is dropped either way so nothing else can act on the same press.
+        if classic(egui::Key::Z) && !shift {
             ctx.input_mut(|input| {
                 input.events.retain(|event| {
                     !matches!(event, egui::Event::Key { key: egui::Key::Z, pressed: true, .. })
                 });
             });
-        }
-        // Plain Ctrl+Z is the model's undo; unbound, it reached the widget, which undid a copy.
-        if classic(egui::Key::Z) && !shift {
             self.apply(Action::Undo, ctx);
         }
         // Redo is Ctrl+Shift+Z for anyone coming from an editor that uses it; the
