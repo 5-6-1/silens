@@ -10,7 +10,48 @@ use super::helix_apply::{self, Done};
 
 /// `paste` holds one value per selection, the way hx's `paste_impl` walks its values: the last one
 /// repeats when the selections outnumber them.
+/// Does this step write to the document? Those are the steps hx wraps in ONE transaction, so one
+/// `u` takes the whole command back — `ms(`, a multi-cursor `d`, `J` and the case verbs all make
+/// several `replace_range` calls, and zed records each of them as its own history entry unless a
+/// session is open. That split is what made `u` look random: one command needed two presses.
+fn writes(step: &Step) -> bool {
+    matches!(
+        step,
+        Step::Delete
+            | Step::Change
+            | Step::Replace
+            | Step::ReplaceChar(_)
+            | Step::SwitchCase
+            | Step::ToLower
+            | Step::UpperCase
+            | Step::Paste { .. }
+            | Step::Insert(_)
+            | Step::Join
+            | Step::Trim
+            | Step::JoinSelections
+            | Step::DeleteNoyank
+            | Step::ChangeNoyank
+            | Step::RotateForward
+            | Step::RotateBackward
+            | Step::AlignSelections
+    )
+}
+
 pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, paste: &[String]) -> Done {
+    // One command, one history entry. A step that enters insert mode keeps the session open until
+    // `Esc` closes it, which is what makes `c…Esc` a single step.
+    let batched = writes(&step);
+    if batched {
+        doc.session(true);
+    }
+    let done = dispatch(doc, step, helix, paste);
+    if batched && !done.insert {
+        doc.session(false);
+    }
+    done
+}
+
+fn dispatch(doc: &mut Doc, step: Step, helix: &mut Helix, paste: &[String]) -> Done {
     match step {
         Step::CopyOnNextLine { count } | Step::CopyOnPrevLine { count } => {
             // hx reads the count as "this many times": `4C` on a line gives five cursors, and

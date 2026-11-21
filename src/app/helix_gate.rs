@@ -21,6 +21,11 @@ pub(crate) fn keys(
     if let Some(done) = helix_picker::keys(ctx, chars, enter, backspace, escape) {
         return Some(done);
     }
+    // A stage that is already waiting for a character owns the next key: typing `"` after `ms`
+    // means "wrap in quotes", not "pick a register", and the same goes for the `s` / `K` prompts.
+    if helix_match::pending(ctx).is_some() || helix_select::line(ctx).is_some() {
+        return None;
+    }
     let mut registers = helix_register::read_state(ctx);
     let done = helix_register::keys(&mut registers, chars, escape);
     helix_register::write_state(ctx, registers);

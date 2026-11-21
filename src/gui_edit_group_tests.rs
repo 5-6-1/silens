@@ -9,6 +9,24 @@ use crate::gui_tests_all::gui_tutor_tests::{Case, run_all};
 
 const CASES: &[Case] = &[
     Case {
+        name: "a surround and its two brackets are one step",
+        text: "one two\n",
+        keys: "m s [ u",
+        want: "one two\n",
+    },
+    Case {
+        name: "a prompt that cancels leaves no undo step",
+        text: "one two\n",
+        keys: "i A Esc m Esc u",
+        want: "one two\n",
+    },
+    Case {
+        name: "a new edit drops the redo branch",
+        text: "one two\n",
+        keys: "i A Esc u i B Esc U",
+        want: "Bone two\n",
+    },
+    Case {
         name: "a change and the typing after it are one step",
         text: "one two\n",
         keys: "c w X Esc u",

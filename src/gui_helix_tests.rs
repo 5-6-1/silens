@@ -333,3 +333,18 @@ fn a_burst_of_keys_resolves_one_press_per_frame() {
     let doc = app.state[0].edit.editor.as_ref().expect("an editor");
     assert_eq!(doc.text(), "[]\n", "the burst selected the inside like the slow keys did");
 }
+
+#[test]
+fn ms_takes_a_quote_instead_of_naming_a_register() {
+    // hx measured: `abc` with `ms"` gives `"a"bc`, i.e. the quote wraps the character under the
+    // cursor. The register prompt used to take the key first, so `ms"` opened register selection
+    // and the surround never happened.
+    let ctx = egui::Context::default();
+    let mut app = app_with("abc\n");
+    frame(&ctx, &mut app, Vec::new());
+    frame(&ctx, &mut app, vec![typed("m")]);
+    frame(&ctx, &mut app, vec![typed("s")]);
+    frame(&ctx, &mut app, vec![typed("\"")]);
+    let doc = app.state[0].edit.editor.as_ref().expect("an editor");
+    assert_eq!(doc.text(), "\"a\"bc\n", "the quote wraps, it does not name a register");
+}

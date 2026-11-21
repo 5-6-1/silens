@@ -187,11 +187,17 @@ fn read_rest(
         escape,
         split_newline: chords.split_newline,
     };
-    if !jumping
-        && let Some(done) =
-            super::helix_gate::document_keys(ctx, doc, &mut state, &keys, chords.drop_matching)
-    {
-        return done;
+    if !jumping {
+        // A prompt that writes — `ms(`, `>`, `s…Enter` — must be ONE history entry, the way hx
+        // wraps a command in one transaction. `ms(` inserts the two brackets separately, so
+        // without this it took two `u` presses to get back, which reads as "undo is random".
+        doc.session(true);
+        let done =
+            super::helix_gate::document_keys(ctx, doc, &mut state, &keys, chords.drop_matching);
+        doc.session(false);
+        if let Some(done) = done {
+            return done;
+        }
     }
 
     // Nothing owns the row now, so the search keys apply. This has to come after the prompts:
