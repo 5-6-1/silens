@@ -140,9 +140,11 @@ pub(crate) fn prefix_at(doc: &Doc, caret: usize) -> Option<(usize, String)> {
 /// typing does not.
 fn prefix_of(doc: &Doc, caret: usize, least: usize) -> Option<(usize, String)> {
     let (row, column) = doc.line_col(caret);
-    // The row is read from the row start up to the caret: bounded by the line the reader is on,
-    // and these are short by construction (a 500 MB row is not being typed into).
-    let head = doc.row_chunk(row, 0, column).0;
+    debug_assert!(column <= row_text(doc, row).chars().count());
+    // Byte offsets, not the character column: slicing a CJK row at a character count lands
+    // inside a glyph and the buffer refuses it.
+    let row_start = doc.row_start(row);
+    let head = doc.slice(row_start, caret);
     let mut start = head.len();
     let mut prefix = String::new();
     for character in head.chars().rev() {
@@ -155,15 +157,41 @@ fn prefix_of(doc: &Doc, caret: usize, least: usize) -> Option<(usize, String)> {
     if prefix.chars().count() < least {
         return None;
     }
-    let row_start = doc.row_start(row);
     Some((row_start + start, prefix))
 }
 
-/// Every identifier in the document, with how often it is used.
+/// One row's text, without its line break.
+fn row_text(doc: &Doc, row: usize) -> String {
+    let start = doc.row_start(row);
+    let end = if row + 1 < doc.line_count() { doc.index_of(row + 1, 0) } else { doc.len() };
+    doc.slice(start, end).trim_end_matches(['\n', '\r']).to_owned()
+}
+
+/// The byte just past the identifier the caret sits in, so the scan can leave it out.
+fn word_end(doc: &Doc, caret: usize) -> usize {
+    let (row, _) = doc.line_col(caret);
+    let end = if row + 1 < doc.line_count() { doc.index_of(row + 1, 0) } else { doc.len() };
+    let tail = doc.slice(caret, end.max(caret));
+    let mut end = caret;
+    for character in tail.chars() {
+        if !is_word_char(character) {
+            break;
+        }
+        end += character.len_utf8();
+    }
+    end
+}
+
+/// Every identifier in the document, with how often it is used, minus the token that touches
+/// `skip`.
+///
+/// The word the caret sits in is part of the document, so counting it here would offer the reader
+/// the word they are typing right back at them — a file with one unique word would still pop a
+/// list, and the entry grows with every keystroke.
 ///
 /// Bounded twice: the scan stops after [`WORD_BUDGET`] characters, and only the beginning of the
 /// document is read, so a big file costs a fixed amount rather than its whole size.
-pub(crate) fn vocabulary(doc: &Doc) -> Vec<(String, usize)> {
+pub(crate) fn vocabulary_skipping(doc: &Doc, skip: std::ops::Range<usize>) -> Vec<(String, usize)> {
     let limit = doc.len().min(WORD_BUDGET);
     if limit == 0 {
         return Vec::new();
@@ -171,17 +199,25 @@ pub(crate) fn vocabulary(doc: &Doc) -> Vec<(String, usize)> {
     let text = doc.slice(0, limit);
     let mut counts: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
     let mut word = String::new();
+    let mut word_start = 0;
+    let mut at = 0;
     for character in text.chars().chain(std::iter::once(' ')) {
         if is_word_char(character) {
+            if word.is_empty() {
+                word_start = at;
+            }
             word.push(character);
-            continue;
+        } else {
+            let touches = !skip.is_empty() && word_start <= skip.end && skip.start <= at;
+            if !touches
+                && word.chars().count() >= MIN_PREFIX
+                && !word.starts_with(|character: char| character.is_ascii_digit())
+            {
+                *counts.entry(std::mem::take(&mut word)).or_default() += 1;
+            }
+            word.clear();
         }
-        if word.chars().count() >= MIN_PREFIX
-            && !word.starts_with(|character: char| character.is_ascii_digit())
-        {
-            *counts.entry(std::mem::take(&mut word)).or_default() += 1;
-        }
-        word.clear();
+        at += character.len_utf8();
     }
     let mut words: Vec<(String, usize)> = counts.into_iter().collect();
     // Most used first; the name breaks ties so the order does not move between frames.
@@ -212,7 +248,10 @@ pub(crate) fn offer<'a>(
             items.push(Candidate { text: symbol.to_owned(), kind: Kind::Symbol, count: 0 });
         }
     }
-    for (word, count) in vocabulary(doc) {
+    // The token the caret sits in is the reader's own typing; offering it back is the "a unique
+    // word still gets a list" report (m17676).
+    let typing = start..word_end(doc, caret);
+    for (word, count) in vocabulary_skipping(doc, typing) {
         if matches_prefix(&word, &wanted) && seen.insert(word.clone()) {
             items.push(Candidate { text: word, kind: Kind::Word, count });
         }
