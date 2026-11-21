@@ -49,6 +49,7 @@ pub(crate) mod frame;
 pub(crate) mod geometry;
 pub(crate) mod helix;
 pub(crate) mod helix_apply;
+pub(crate) mod helix_burst;
 pub(crate) mod helix_centre;
 pub(crate) mod helix_chords;
 pub(crate) mod helix_command;

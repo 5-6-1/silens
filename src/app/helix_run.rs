@@ -47,48 +47,55 @@ pub(crate) fn cursor_at(ctx: &egui::Context, doc: &Doc) -> Option<usize> {
 /// such as Ctrl+S never reach here — the action layer runs earlier and consumes them.
 ///
 pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc) -> bool {
+    let mut changed = false;
+    // One key press at a time: a frame can carry several when keys arrive faster than a repaint,
+    // and a prefix has to own the key that follows it. Resolving them in one pass let the second
+    // keystroke of `mi` or `gw` reach the translator as a command of its own.
+    for pass in 0..64 {
+        changed |= keys_once(ui, doc, pass == 0);
+        if !super::helix_burst::pending(ui.ctx()) {
+            break;
+        }
+    }
+    changed
+}
+
+fn keys_once(ui: &egui::Ui, doc: &mut Doc, first_pass: bool) -> bool {
     let ctx = ui.ctx();
     if !enabled(ctx) {
         return false;
     }
     // While inserting, the editor owns the keys; only Escape comes through.
     let inserting = current_mode(ctx) == Mode::Insert;
-    let (chars, escape, enter, backspace) = ui.input(|input| {
-        let mut chars = Vec::new();
-        let mut escape = false;
-        let mut enter = false;
-        let mut backspace = false;
-        for event in &input.events {
-            match event {
-                // A chord is not a character. Holding Alt on a real keyboard delivers `Key::Period`
-                // (which `helix_chords` reads as `Alt-.`) *and* a `Text(".")` event, so the plain
-                // character path typed a `.` on top of the repeat — which is why `Alt-.` looked
-                // exactly like `.`. Ctrl chords are rewritten by the platform before they get here,
-                // so only Alt has to be filtered.
-                egui::Event::Text(text) if !inserting && !input.modifiers.alt => {
-                    chars.extend(text.chars());
-                }
-                // Escape is read while inserting too: it is the one key that leaves insert mode,
-                // and gating it on `!inserting` is why Escape used to do nothing there.
-                egui::Event::Key { key, pressed: true, modifiers, .. } => match key {
-                    egui::Key::Escape if !modifiers.command => escape = true,
-                    // The prompt takes these two; a command never starts with them, so reading
-                    // them here cannot steal a key from the translator.
-                    egui::Key::Enter if !inserting => enter = true,
-                    egui::Key::Backspace if !inserting => backspace = true,
-                    _ => {}
-                },
-                _ => {}
-            }
-        }
-        (chars, escape, enter, backspace)
-    });
+    let (chars, escape, enter, backspace) = if first_pass {
+        super::helix_burst::read_events(ui, inserting)
+    } else {
+        // The later passes work the bur: `burst` hands them one key press at a time.
+        (Vec::new(), false, false, false)
+    };
+
+    // One key press at a time, even when the frame brought several.
+    let (chars, escape, enter, backspace) =
+        super::helix_burst::next(ctx, chars, escape, enter, backspace);
     // `Ctrl-` and `Alt-` chords carry no text, so the translator's table cannot reach them.
-    let chords = super::helix_chords::read(ui, inserting);
+    // They belong to the frame, not to a key press: a second pass must not fire them again.
+    let chords = if first_pass {
+        super::helix_chords::read(ui, inserting)
+    } else {
+        super::helix_chords::Chords::default()
+    };
     if chars.is_empty() && !escape && !enter && !backspace && chords.is_empty() {
         return false;
     }
+    read_rest(ui, doc, chars, escape, enter, backspace, chords)
+}
 
+/// Everything one key press can do, once the frame's events and chords are known.
+fn read_rest(
+    ui: &egui::Ui, doc: &mut Doc, chars: Vec<char>, escape: bool, enter: bool, backspace: bool,
+    chords: super::helix_chords::Chords,
+) -> bool {
+    let ctx = ui.ctx();
     let mut changed = false;
     let mut state = ctx.data_mut(|data| data.get_temp::<Helix>(state_id()).unwrap_or_default());
     // A click moves the caret behind the translator's back; adopt it so the next key starts there.
@@ -134,6 +141,11 @@ pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc) -> bool {
     // `g` begins a jump: show the keys that may follow it, then let the translator have the `g`.
     if state.mode == Mode::Normal && chars == ['g'] && !card_was_up {
         set_menu(ctx, Menu::goto());
+    }
+    // `m` begins a match verb: the card names the six that may follow, and the translator still
+    // sees the `m` so match mode can wait for one of them.
+    if state.mode == Mode::Normal && chars == ['m'] && !card_was_up {
+        set_menu(ctx, Menu::match_hint());
     }
 
     // The prompt owns the keys while it is up: a `d` typed into a query is a letter, not a

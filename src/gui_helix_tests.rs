@@ -259,3 +259,77 @@ fn a_paste_from_the_count_register_gives_each_selection_one_value() {
     // hx pastes 1, 2 and 3 after the three cursors: `C C "#p` leaves `o1ne\nt2wo\nt3hree`.
     assert_eq!(doc.text(), "o1ne\nt2wo\nt3hree\n");
 }
+
+/// A real keyboard sends a bracket twice: the key event and the text. The control channel can only
+/// send the text, so the key half of a bracket pair needs this shape to be covered at all.
+fn bracket() -> Vec<Event> {
+    vec![
+        Event::Key {
+            key: egui::Key::OpenBracket,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::default(),
+        },
+        typed("["),
+    ]
+}
+
+/// Every key gets its own frame, and the burst queue is drained in between, so the test drives the
+/// same one-press-at-a-time sequence hx resolves.
+fn press(ctx: &egui::Context, app: &mut crate::App, keys: &str) {
+    for ch in keys.chars() {
+        frame(ctx, app, vec![typed(&ch.to_string())]);
+        for _ in 0..3 {
+            frame(ctx, app, Vec::new());
+        }
+    }
+}
+
+#[test]
+fn mi_takes_the_inside_and_ma_the_brackets_themselves() {
+    let ctx = egui::Context::default();
+    let mut app = app_with("[abc]\n");
+    frame(&ctx, &mut app, Vec::new());
+    press(&ctx, &mut app, "ll");
+    press(&ctx, &mut app, "mi");
+    frame(&ctx, &mut app, bracket());
+    press(&ctx, &mut app, "d");
+    let doc = app.state[0].edit.editor.as_ref().expect("an editor");
+    assert_eq!(doc.text(), "[]\n", "`mi[` selected the inside, not the brackets");
+
+    let mut app = app_with("[abc]\n");
+    frame(&ctx, &mut app, Vec::new());
+    press(&ctx, &mut app, "ll");
+    press(&ctx, &mut app, "ma");
+    frame(&ctx, &mut app, bracket());
+    press(&ctx, &mut app, "d");
+    let doc = app.state[0].edit.editor.as_ref().expect("an editor");
+    assert_eq!(doc.text(), "\n", "`ma[` selected the pair itself");
+}
+
+#[test]
+fn a_burst_of_keys_resolves_one_press_per_frame() {
+    let ctx = egui::Context::default();
+    let mut app = app_with("[abc]\n");
+    frame(&ctx, &mut app, Vec::new());
+    press(&ctx, &mut app, "ll");
+    // `m` and `i` in ONE frame: the `i` must wait for match mode's verb, not become insert.
+    frame(&ctx, &mut app, vec![typed("m"), typed("i")]);
+    for _ in 0..3 {
+        frame(&ctx, &mut app, Vec::new());
+    }
+    assert_eq!(
+        crate::app::helix_run::current_mode(&ctx),
+        crate::app::helix::Mode::Normal,
+        "a fast `mi` does not enter insert mode"
+    );
+    assert_eq!(crate::app::helix_match::pending(&ctx), Some("mi"), "match mode got its verb");
+    frame(&ctx, &mut app, bracket());
+    for _ in 0..3 {
+        frame(&ctx, &mut app, Vec::new());
+    }
+    press(&ctx, &mut app, "d");
+    let doc = app.state[0].edit.editor.as_ref().expect("an editor");
+    assert_eq!(doc.text(), "[]\n", "the burst selected the inside like the slow keys did");
+}
