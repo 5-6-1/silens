@@ -48,13 +48,13 @@ pub(crate) fn line_band(painter: &Painter, canvas: &Canvas, line: super::coords:
 
 /// The band behind the caret's row, when the caret's row is one of the lines on the page.
 pub(crate) fn caret_band(
-    painter: &Painter, canvas: &Canvas, settings: &ViewSettings<'_>, doc: &Doc,
+    ui: &egui::Ui, painter: &Painter, canvas: &Canvas, settings: &ViewSettings<'_>, doc: &Doc,
     page: (super::coords::Visual, super::coords::Visual),
 ) {
     if !settings.editable {
         return;
     }
-    let (row, column) = doc.line_col(doc.caret());
+    let (row, column) = doc.line_col(super::helix_state::caret(ui.ctx(), doc));
     let visual = settings.mapping().visual_of_doc(
         doc,
         super::coords::Row::of(row),
@@ -215,7 +215,7 @@ pub(crate) struct Origin {
 ///
 /// The caller names the cell, not the document's caret: for a range the two differ (hx's
 /// `Range::cursor` is the last covered character for a forward range and the head for a reverse
-/// one), and asking about `doc.caret()` put the block one cell past the glyph it covers.
+/// one), and asking the document's own caret put the block one cell past the glyph it covers.
 ///
 /// A wrapped row is drawn in chunks, so the x is measured from the start of the caret's own
 /// chunk; measuring from the row's beginning put a caret on the second visual line far right.

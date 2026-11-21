@@ -80,7 +80,7 @@ pub(crate) fn capture(
         Some(sel) => (sel.primary.from(), sel.primary.cursor(doc)),
         None => match doc.selection() {
             Some((anchor, head)) => (anchor, cursor_of(doc, anchor, head)),
-            None => (doc.caret(), doc.caret()),
+            None => (super::helix_state::buffer_caret(doc), super::helix_state::buffer_caret(doc)),
         },
     };
     let others: Vec<(usize, usize)> = super::helix_run::others(ui.ctx())

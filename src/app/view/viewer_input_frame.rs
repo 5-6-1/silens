@@ -41,7 +41,7 @@ pub(crate) fn run(
         geometry.last,
         metrics,
         geometry.x_offset,
-        follow.then(|| doc.line_col(doc.caret())),
+        follow.then(|| doc.line_col(super::helix_state::caret(ui.ctx(), doc))),
     );
     let symbols = settings.symbols;
     let keywords = settings.keywords;

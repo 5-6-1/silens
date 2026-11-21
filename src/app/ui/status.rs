@@ -137,6 +137,9 @@ impl App {
             // restored when the rebuilt model appears (see `viewer_body`).
             // The *visible* position, not the byte: the rope holds LF and a mapping holds CRLF,
             // so a byte offset lands ~11k lines off on a 40 MB CRLF file.
+            // The model is being replaced, so this only anchors the scroll for the rebuild; the
+            // helix selection is re-synced onto the new model by `sync` on the next frame. There is
+            // no way to ask for the one caret here, and no need: nothing is drawn from it.
             state.view.keep_caret = state.edit.editor.as_ref().map(|doc| doc.line_col(doc.caret()));
             if !(mapped && read_only) {
                 state.edit.editor = None;

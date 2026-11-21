@@ -92,6 +92,16 @@ pub(crate) fn selection(ctx: &egui::Context) -> Option<Selections> {
     Some(Selections { primary: state.range, others: state.others })
 }
 
+/// Where the caret is, for everything that needs a position rather than a range.
+///
+/// A reversed range's two ends are different characters: the buffer's caret is the document-order
+/// end, the cursor is the other one. Reading `doc.caret()` for the status line or the scroll
+/// follow therefore describes a different cell than the block the reader sees, so every display
+/// reader asks here instead.
+pub(crate) fn caret(ctx: &egui::Context, doc: &Doc) -> usize {
+    selection(ctx).map_or_else(|| doc.caret(), |sel| sel.cursor(doc))
+}
+
 /// Publish the buffer's caret into the one selection, for the edits that do not go through a command.
 ///
 /// Typing in insert mode moves the text buffer's caret; without this the drawn block would keep
@@ -136,9 +146,23 @@ pub(crate) fn modal(ctx: &egui::Context) -> bool {
 ///
 /// The completion list takes Escape before the translator gets it (the list runs earlier in the
 /// frame), so it asks for this instead: one Escape always ends the same way.
+/// The buffer's own caret, for the window that has no helix selection at all.
+///
+/// With helix mode off the buffer is the only truth there is, and this is the single door the
+/// display is allowed to use for it: `helix_truth_tests` forbids the display from reading
+/// `doc.caret()` anywhere else, because with helix ON that value is a mirror (a reversed range is
+/// written back in document order) and the drawn block would land on a different cell than the
+/// band.
+pub(crate) fn buffer_caret(doc: &Doc) -> usize {
+    doc.caret()
+}
 pub(crate) fn leave_insert(ctx: &egui::Context) {
     let mut state: Helix =
         ctx.data_mut(|data| data.get_temp::<Helix>(state_id()).unwrap_or_default());
     state.set_mode(Mode::Normal);
     ctx.data_mut(|data| data.insert_temp(state_id(), state));
 }
+
+#[cfg(test)]
+#[path = "helix_truth_tests.rs"]
+mod truth_tests;

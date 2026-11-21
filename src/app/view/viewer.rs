@@ -131,7 +131,7 @@ pub(crate) fn view(
     let mut menu = None;
     // Scroll the caret into view only when it moved. Doing it every frame is what made
     // the view snap back to the caret and made scrolling away impossible.
-    let caret = doc.caret();
+    let caret = super::helix_state::caret(ui.ctx(), doc);
     let follow = caret != *settings.followed;
     let geometry = super::viewer_input_frame::Geometry {
         clip,
@@ -165,7 +165,7 @@ pub(crate) fn view(
     // The keys of this very frame may have moved the caret, and the read above happened before the
     // input pass ran. Reading it again here is what lets the frame that received the key scroll to
     // where the key put the cursor, instead of scrolling one frame late.
-    let caret = doc.caret();
+    let caret = super::helix_state::caret(ui.ctx(), doc);
     let follow = follow || caret != *settings.followed;
     offset = super::viewer_follow::scroll_to_caret(
         offset,
@@ -232,7 +232,7 @@ pub(crate) fn view(
     );
     // The painter only needs positions near the viewport, so subtract the first row's
     // absolute position *before* narrowing to f32.
-    super::viewer_debug::ime(doc);
+    super::viewer_debug::ime(ui.ctx(), doc);
 
     // Both bars are a hairline at rest and grow when the pointer comes near their edge.
     let (thick_v, thick_h) =
@@ -252,7 +252,7 @@ pub(crate) fn view(
         .then(|| super::fold_gutter::click_toggle(ui, &canvas, settings, doc))
         .flatten();
     // Cues behind the text: the caret's row band.
-    super::viewer_cues::caret_band(&painter, &canvas, settings, doc, (first, last));
+    super::viewer_cues::caret_band(ui, &painter, &canvas, settings, doc, (first, last));
 
     // Selection band next, so the text draws over it. It runs character by character, so
     // selecting a few characters of a long row shows a few characters.

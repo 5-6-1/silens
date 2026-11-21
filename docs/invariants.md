@@ -433,15 +433,29 @@ Helix 模式下「光标在哪、哪些字节被选中」只有一个答案，�
 | 读者 | 位置 |
 |---|---|
 | 选区色带 | `app::viewer_selection::draw` |
-| 主光标色块 | `app::viewer_caret::caret`（经 `helix_run::cursor_at`） |
+| 主光标色块 | `app::viewer_caret::caret`（经 `helix_state::caret`） |
 | 额外选区/额外光标 | 同一函数里的 `sel.others` |
 | `--cmd view` 的事实 | `app::view_snapshot::capture` |
 | 插入模式的跟随 | `app::viewer_input` 帧末调用 `helix_run::publish_caret` |
+| 滚动跟随、长行提示、IME 探针 | `app::view::viewer`、`viewer_input_frame`、`viewer_debug` |
 
 文本缓冲自己的 caret/selection 是**镜像**，只为让 rope 能编辑；它不是第二个真相。
 曾经的错误就是让它当真相：色带读镜像、色块读 Helix 状态，两者差一个字节时画面自相矛盾
 （`$ T a` 的色块偏一格、插入时光标不动）。守卫：`src/gui_band_tests.rs` 直接断言
 「色带的左右边界 = 被选中字符的左右边界」。
+
+**唯一允许碰缓冲 caret 的一处**：`app::helix_state::buffer_caret(doc)`，给「Helix 模式关闭」
+的窗口用 —— 那时缓冲就是唯一真相。除了它，显示路径不许出现 `doc.caret()`：反向选区的两端
+是不同的字符，`doc.caret()` 描述的是镜像在文档序上的那一端，于是色块会落到另一个格子上。
+
+源代码级守卫：`src/app/helix/helix_truth_tests.rs` 用 `include_str!` 读这些显示文件，任何
+一个出现 `doc.caret()` 就失败（`no_display_path_reads_the_buffer_caret`），并断言色带、色块、
+`--cmd view` 分别读 `helix_state::selection` / `helix_state::caret` /
+`helix_state::selection`（`the_band_the_block_and_the_report_share_one_reader`）。
+
+例外并写明理由：`app::ui::status` 的 `reload_for_config` 里 `keep_caret` 仍读 `doc.caret()` ——
+那一刻缓冲正在被替换，它只给重建后的滚动位置定锚，没有任何像素由它画出，Helix 选区会在
+下一帧由 `sync` 重新落到新模型上。
 
 ## 27. 画在屏幕哪里 —— 只能量画出来的 galley，禁止用字符数乘步进
 

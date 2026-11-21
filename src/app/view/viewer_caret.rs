@@ -63,7 +63,7 @@ pub(crate) fn hscroll(
     if settings.wrap_enabled {
         return x_offset;
     }
-    let at = super::helix_run::cursor_at(ui.ctx(), doc).unwrap_or(caret);
+    let at = super::helix_state::caret(ui.ctx(), doc).max(caret.min(doc.len()));
     let wanted =
         caret_x(ui, doc, at, settings, long, super::viewer_cues::Origin { gutter, x_offset }, font);
     super::viewer_xscroll::reveal(clip, wanted, x_offset, max_x, 24.0)
@@ -80,7 +80,7 @@ pub(crate) fn caret(
     // and there is no special case for linewise ranges. The helix range is the only thing that
     // knows the direction, so ask it — reading the document's own selection back lost the
     // direction (`sync` mirrors a reverse range in document order) and put the block one cell off.
-    let cursor = super::helix_run::cursor_at(ui.ctx(), doc).unwrap_or_else(|| doc.caret());
+    let cursor = super::helix_state::caret(ui.ctx(), doc);
     let (line, column) = doc.line_col(cursor);
     let origin = super::viewer_cues::Origin { gutter: place.gutter, x_offset: place.x_offset };
     let x = caret_x(ui, doc, cursor, settings, long, origin, font);

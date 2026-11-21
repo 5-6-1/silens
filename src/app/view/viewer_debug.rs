@@ -12,9 +12,9 @@ pub(crate) fn xscroll(x_offset: f32, max_x: f32) {
 }
 
 /// `JUST_OPEN_IME_LOG`: the caret and the size of the text behind it.
-pub(crate) fn ime(doc: &Doc) {
+pub(crate) fn ime(ctx: &egui::Context, doc: &Doc) {
     if std::env::var_os("JUST_OPEN_IME_LOG").is_some() {
-        let (line, column) = doc.line_col(doc.caret());
+        let (line, column) = doc.line_col(super::helix_state::caret(ctx, doc));
         eprintln!("[input] buffer chars={} caret={line}:{column}", doc.text().chars().count());
     }
 }
