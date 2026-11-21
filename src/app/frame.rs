@@ -165,22 +165,17 @@ impl App {
             egui::pos2(full.left(), status.top() - theme::PROMPT_GAP - theme::PROMPT_H),
             egui::vec2(full.width(), theme::PROMPT_H),
         );
-        // The readout keeps the chrome shade; the row a query is typed on takes the paper shade and
-        // carries the border at its foot, so the gap between them reads as a seam rather than as
-        // one tall bar.
-        ui.painter().rect_filled(status, 0.0, theme::chrome());
-        ui.painter().hline(status.x_range(), status.top(), egui::Stroke::new(1.0, theme::border()));
-        ui.painter().rect_filled(prompt, 0.0, theme::card());
-        ui.painter().hline(prompt.x_range(), prompt.top(), egui::Stroke::new(1.0, theme::border()));
-        ui.painter().hline(
-            prompt.x_range(),
-            prompt.bottom(),
-            egui::Stroke::new(1.0, theme::border()),
-        );
+        // Only helix mode has a prompt row: the ordinary editor never types there, and reserving
+        // it left a blank band under the text.
+        let helixing = self.settings.key_mode == crate::settings::KeyMode::Helix;
+        super::status_strip::paint_bars(ui.painter(), status, helixing.then_some(prompt));
 
         let mut body = egui::Rect::from_min_max(
             egui::pos2(full.left(), menubar.bottom()),
-            egui::pos2(full.right(), prompt.top() - theme::PROMPT_GAP),
+            egui::pos2(
+                full.right(),
+                if helixing { prompt.top() - theme::PROMPT_GAP } else { status.top() },
+            ),
         );
         ui.painter().rect_filled(body, 0.0, theme::card());
 

@@ -31,6 +31,30 @@ pub(crate) const BUILT_IN: &[(&str, &str)] = &[
          border = #E0E0E0\nhover = #EDEDED\nselection = #D6E6F5\naccent = #6182B8\n\
          accent_soft = #DCE6F5\nline_band = #F2F4F5\ngutter = #9AA0A6\nguide = #E4E7E9",
     ),
+    (
+        "Material Oceanic",
+        "bg = #263238\npanel = #1E272C\nfg = #B0BEC5\ntext2 = #90A4AE\ntext3 = #607D8B\n\
+         border = #37474F\nhover = #32424A\nselection = #1B3A4B\naccent = #29B6F6\n\
+         accent_soft = #14364A\nline_band = #2B3A40\ngutter = #546E7A\nguide = #37474F",
+    ),
+    (
+        "Material Deep Ocean",
+        "bg = #0B1116\npanel = #060A0E\nfg = #8FA9C0\ntext2 = #7A93A8\ntext3 = #4A5F70\n\
+         border = #1A2733\nhover = #16222C\nselection = #14304A\naccent = #4FC3F7\n\
+         accent_soft = #10304A\nline_band = #101A22\ngutter = #4A6070\nguide = #1A2733",
+    ),
+    (
+        "Material Palenight Contrast",
+        "bg = #1B1E2B\npanel = #14161F\nfg = #D0D4EE\ntext2 = #A6ACCD\ntext3 = #7A82A8\n\
+         border = #2A2E42\nhover = #262A3D\nselection = #3D4A85\naccent = #C792EA\n\
+         accent_soft = #2E2547\nline_band = #20232F\ngutter = #7A82A8\nguide = #2A2E42",
+    ),
+    (
+        "Material Lighter Contrast",
+        "bg = #FFFFFF\npanel = #F2F2F2\nfg = #222222\ntext2 = #4A4A4A\ntext3 = #767676\n\
+         border = #D8D8D8\nhover = #EDEDED\nselection = #CFE3FF\naccent = #007ACC\n\
+         accent_soft = #DCEBFF\nline_band = #F7F7F7\ngutter = #8A8A8A\nguide = #D8D8D8",
+    ),
 ];
 
 /// The body of the built-in pack called `name`, if there is one.

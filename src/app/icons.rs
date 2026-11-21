@@ -37,8 +37,7 @@ pub(crate) enum Glyph {
     Sidebar,
     Fullscreen,
     Pin,
-    Help,
-    About,
+    Keyboard,
 }
 use super::icons_ink::ink;
 
@@ -120,7 +119,6 @@ mod tests {
         Glyph::Sidebar,
         Glyph::Fullscreen,
         Glyph::Pin,
-        Glyph::Help,
-        Glyph::About,
+        Glyph::Keyboard,
     ];
 }

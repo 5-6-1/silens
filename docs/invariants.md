@@ -423,3 +423,40 @@ Windows 的 `.lnk` 不是符号链接，文件系统只会把它当普通文件�
 
 两条断言钉住语义：`a_fresh_index_reports_how_far_it_has_come`（Building 的分数与文字）
 与 `a_width_change_keeps_the_row_at_the_top`（缩放前后顶部是同一行）。
+
+## 26. 光标与选区 —— 真相源：`app::helix_state::selection`
+
+Helix 模式下「光标在哪、哪些字节被选中」只有一个答案，来自
+`helix_state::selection(ctx) -> Option<Selections>`（`primary` + `others`，方向由
+`anchor`/`head` 携带）。所有读者都只读它，不各自推导：
+
+| 读者 | 位置 |
+|---|---|
+| 选区色带 | `app::viewer_selection::draw` |
+| 主光标色块 | `app::viewer_caret::caret`（经 `helix_run::cursor_at`） |
+| 额外选区/额外光标 | 同一函数里的 `sel.others` |
+| `--cmd view` 的事实 | `app::view_snapshot::capture` |
+| 插入模式的跟随 | `app::viewer_input` 帧末调用 `helix_run::publish_caret` |
+
+文本缓冲自己的 caret/selection 是**镜像**，只为让 rope 能编辑；它不是第二个真相。
+曾经的错误就是让它当真相：色带读镜像、色块读 Helix 状态，两者差一个字节时画面自相矛盾
+（`$ T a` 的色块偏一格、插入时光标不动）。守卫：`src/gui_band_tests.rs` 直接断言
+「色带的左右边界 = 被选中字符的左右边界」。
+
+## 27. 画在屏幕哪里 —— 只能量画出来的 galley，禁止用字符数乘步进
+
+这是**禁止清单**里的一条，因为它已经犯过三次（括号下划线画到前面、多光标色块偏半格、
+长行滚动后整块偏出视野）。规则：
+
+- 任何一个 x 坐标都必须来自**这一帧真正画出来的排版结果**：
+  `viewer_cues::caret_x`（内部走 `viewer_metrics::offset`，即行 galley 自己的
+  `pos_from_cursor(...).left()`），或 `galley.pos_from_cursor(...)`；
+- **不允许** `gutter + 字符列号 * advance` 这种估算当作落点。等宽字体下它也是错的：
+  egui 每个字形位置独立取整，累加会漂 ~0.8 px；中文/制表符/组合符号则差一整格以上；
+- 估算只允许用于**屏幕外**的粗定位（`caret_x` 的 `PLACE_CAP` 分支），不得用于可见区；
+- 任何「装饰」（括号框、下划线、标签、色块）都必须遵守上一条；看不见的装饰不如没有，
+  因为读者会把它读成选区。**当前没有任何括号装饰**：hx 不画，我们也不再画
+  （`viewer.rs` 只留缩进引导线）。
+
+守卫：`src/gui_band_tests.rs::no_pair_underline_is_painted_while_helix_mode_is_on`
+（画面上不允许出现 alpha=44 的填充或 2 px 的括号下划线）。

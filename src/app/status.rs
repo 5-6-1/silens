@@ -219,6 +219,8 @@ mod status_tests {
         assert!(position.starts_with("1:1"), "position first: {position}");
         assert!(message.is_none(), "no message until one is set");
         assert!(facts.contains("B"), "facts still describe the file: {facts}");
+        // The line ending is a clickable pill of its own; saying it again here printed `LF` twice.
+        assert!(!facts.contains("LF"), "the facts must not repeat the pill: {facts}");
         // A save's note must not evict the line and column it is next to.
         app.notice_info("已保存");
         let (position, message, _) = app.status_text();

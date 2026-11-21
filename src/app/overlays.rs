@@ -149,26 +149,6 @@ impl App {
                 self.show_shortcuts = false;
             }
         }
-        if self.show_about {
-            let response = egui::Modal::new(egui::Id::unique("about-modal")).show(ctx, |ui| {
-                ui.set_min_width(280.0);
-                ui.label(egui::RichText::new("just-open").size(16.0));
-                ui.label(
-                    egui::RichText::new("纯文本工作区：打开、渲染、编辑、保存。")
-                        .size(12.5)
-                        .color(theme::text2()),
-                );
-                ui.add_space(6.0);
-                ui.label(
-                    egui::RichText::new(format!("v{}", env!("CARGO_PKG_VERSION")))
-                        .size(11.5)
-                        .color(theme::text3()),
-                );
-            });
-            if response.should_close() {
-                self.show_about = false;
-            }
-        }
     }
     /// Reload every open file whose mtime moved on disk. Dirty tabs are never
     /// clobbered; they get a hint instead. Called at most twice a second.

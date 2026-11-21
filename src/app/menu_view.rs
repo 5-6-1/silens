@@ -75,7 +75,10 @@ impl App {
             // the reader, so a pack is not a tint applied *to* a mode but an alternative to it.
             let mut choice = theme::Choice::from_settings(&self.settings);
             let mut picked = false;
-            let modes = [("system", "跟随系统"), ("light", "浅色"), ("dark", "深色")];
+            // One family: 跟随系统 only picks light or dark *for* the reader, the palettes
+            // themselves all come from the Material set, so it is not offered as a topic of its
+            // own next to them.
+            let modes = [("system", "跟随系统")];
             for (mode, label) in modes {
                 let chosen = choice.pack.is_none() && choice.theme == mode;
                 let mark = if chosen { "●" } else { "" };
@@ -91,7 +94,10 @@ impl App {
                 for name in packs {
                     let chosen = choice.pack.as_deref() == Some(name.as_str());
                     let mark = if chosen { "●" } else { "" };
-                    if Self::menu_row_icon(ui, None, &name, mark) {
+                    // The family is the only one there is, so repeating "Material" on every row
+                    // is noise: the pack's own name is what tells them apart.
+                    let label = name.strip_prefix("Material ").unwrap_or(&name);
+                    if Self::menu_row_icon(ui, None, label, mark) {
                         choice.pack = Some(name);
                         picked = true;
                     }
@@ -117,7 +123,7 @@ impl App {
         });
         // The key map is a choice, not a hidden setting: 常规 types as it always did, Helix
         // gives the keys to the translator. Ctrl+S, Ctrl+F and the rest keep working either way.
-        Self::menu_submenu(ui, None, "键位", |ui| {
+        Self::menu_submenu(ui, Some(Glyph::Keyboard), "键位", |ui| {
             let helix = self.settings.key_mode == crate::settings::KeyMode::Helix;
             for (wanted, label) in [(false, "常规"), (true, "Helix")] {
                 let mark = if wanted == helix { "●" } else { "" };

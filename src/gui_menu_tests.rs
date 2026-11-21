@@ -126,7 +126,7 @@ fn a_submenu_label_is_painted_by_the_same_code_as_a_row() {
     let menu = include_str!("app/menu.rs");
     assert_eq!(
         menu.matches("ui.menu_button(").count(),
-        4,
-        "only the menu bar's four top-level entries may be egui menu buttons"
+        3,
+        "only the menu bar's top-level entries may be egui menu buttons"
     );
 }

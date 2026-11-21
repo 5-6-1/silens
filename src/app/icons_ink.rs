@@ -268,28 +268,17 @@ pub(super) fn ink(glyph: Glyph) -> Ink {
             circles: NO_CIRCLES,
             boxes: NO_BOXES,
         },
-        // A question mark in a circle.
-        Glyph::Help => Ink {
+        // A keyboard: a shell, a row of key marks, and the space bar.
+        Glyph::Keyboard => Ink {
             lines: &[
-                &[
-                    (6.2, 6.0),
-                    (7.0, 5.0),
-                    (9.0, 5.0),
-                    (9.9, 6.2),
-                    (9.9, 7.4),
-                    (8.1, 8.6),
-                    (8.1, 9.6),
-                ],
-                &[(8.1, 12.0), (8.1, 12.1)],
+                &[(4.5, 8.0), (4.5, 9.2)],
+                &[(6.8, 8.0), (6.8, 9.2)],
+                &[(9.2, 8.0), (9.2, 9.2)],
+                &[(11.5, 8.0), (11.5, 9.2)],
+                &[(5.6, 11.4), (10.4, 11.4)],
             ],
-            circles: &[(8.0, 8.0, 5.5)],
-            boxes: NO_BOXES,
-        },
-        // An i in a circle.
-        Glyph::About => Ink {
-            lines: &[&[(8.0, 7.5), (8.0, 11.5)], &[(8.0, 4.8), (8.0, 4.9)]],
-            circles: &[(8.0, 8.0, 5.5)],
-            boxes: NO_BOXES,
+            circles: NO_CIRCLES,
+            boxes: &[(2.4, 5.6, 11.2, 7.6)],
         },
     }
 }

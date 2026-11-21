@@ -16,57 +16,6 @@ pub(crate) fn gutter_digits(lines: usize) -> f32 {
 /// Byte offset of a character index.
 ///
 /// egui's `CCursor` counts characters; every buffer operation here works on bytes.
-/// Byte offsets of the bracket around `caret` and its matching partner.
-///
-/// Only `()[]{}` are considered, and only within 4000 bytes, which keeps a
-/// keystroke in a huge file cheap.
-pub(crate) fn bracket_pair(text: &str, caret: usize) -> Option<(usize, usize)> {
-    let bytes = text.as_bytes();
-    let open = |byte: u8| matches!(byte, b'(' | b'[' | b'{');
-    let close = |byte: u8| matches!(byte, b')' | b']' | b'}');
-    let partner = |byte: u8| match byte {
-        b'(' => b')',
-        b'[' => b']',
-        b'{' => b'}',
-        b')' => b'(',
-        b']' => b'[',
-        b'}' => b'{',
-        _ => 0,
-    };
-
-    // Prefer the character right before the caret, like VSCode does after typing.
-    let mut position = None;
-    for index in [caret.saturating_sub(1), caret] {
-        if index < bytes.len() && (open(bytes[index]) || close(bytes[index])) {
-            position = Some(index);
-            break;
-        }
-    }
-    let position = position?;
-    let target = partner(bytes[position]);
-    let forward = open(bytes[position]);
-    let mut depth = 0i32;
-    let limit = 4000.min(bytes.len());
-
-    let mut step = 0usize;
-    while step < limit {
-        let index = if forward { position + step } else { position.checked_sub(step)? };
-        if index >= bytes.len() {
-            return None;
-        }
-        if bytes[index] == bytes[position] {
-            depth += 1;
-        } else if bytes[index] == target {
-            depth -= 1;
-            if depth == 0 {
-                return Some(if forward { (position, index) } else { (index, position) });
-            }
-        }
-        step += 1;
-    }
-    None
-}
-
 /// Stable hash of a buffer, used to tell an edited buffer from one restored to
 /// its original state (undo back to the file as loaded).
 pub(crate) fn text_hash(text: &str) -> u64 {

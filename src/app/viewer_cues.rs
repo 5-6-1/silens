@@ -1,20 +1,15 @@
-//! Cues painted behind and over the text: the current-line band, indentation guides, and
-//! the bracket-pair box.
+//! Cues painted behind and over the text: the current-line band, indentation guides, and the
+//! search hits.
 //!
 //! They take the same canvas the rows are drawn with, so they cannot drift from the text.
 
-use egui::{Color32, Painter, Rect, Stroke, pos2, vec2};
+use egui::{Painter, Rect, Stroke, pos2, vec2};
 
 use super::coords::Visual;
 use super::doc::Doc;
-use super::text_util::bracket_pair;
 use super::viewer::ViewSettings;
 use super::viewer_input::Canvas;
 use crate::theme;
-
-/// How far past the caret a matching bracket is looked for. A row can be a megabyte long, so
-/// the hunt is bounded: a pair further apart than this simply is not tinted.
-const REACH: usize = 4_096;
 
 /// Most characters measured to place the caret in one frame. A screen holds a few hundred; a
 /// caret a hundred million columns away is placed by its monospace advance instead, and the step
@@ -91,60 +86,6 @@ pub(crate) fn indent_guides(
             let x = canvas.gutter + level as f32 * 4.0 * advance;
             painter.vline(x, top..=top + canvas.row_h, Stroke::new(1.0, guide));
         }
-    }
-}
-
-/// Underline the bracket pair around the caret, when both ends are on visible rows.
-///
-/// An underline, not a fill and not an outline: a filled cell reads as a selection (with `mi[` it
-/// made `[abc]` look wholly selected), and an outline reads as a stray empty text box.
-pub(crate) fn bracket_box(
-    painter: &Painter, doc: &Doc, canvas: &Canvas, first: Visual, last: Visual, ctx: &egui::Context,
-) {
-    // hx draws nothing for a pair, and in helix mode the reader reads any fill as selection.
-    if super::helix_run::enabled(ctx) {
-        return;
-    }
-    let (first, last) = (first.get(), last.get());
-    let (caret_line, caret_column) = doc.line_col(doc.caret());
-    // Only the caret's neighbourhood matters, and a minified row can be hundreds of megabytes;
-    // reading the whole row here hung the window on such a file. A row drawn from a boundary is
-    // read from that boundary, or every frame would walk past the millionth column to reach it.
-    let (base, base_byte, _) = drawn_from(canvas, caret_line);
-    if caret_column < base {
-        return;
-    }
-    let column = caret_column - base;
-    let line = if base == 0 {
-        doc.line_prefix(caret_line, caret_column.saturating_add(REACH))
-    } else {
-        doc.row_chunk(caret_line, base_byte, column.saturating_add(REACH)).0
-    };
-    if line.chars().count() <= column {
-        return;
-    }
-    let caret_byte = line.char_indices().nth(column).map_or(line.len(), |(offset, _)| offset);
-    let Some(matched) = bracket_pair(&line, caret_byte) else {
-        return;
-    };
-    let advance = canvas.font_size * 0.6;
-    for position in [matched.0, matched.1] {
-        let column = base + line[..position].chars().count();
-        if caret_line < first || caret_line >= last {
-            continue;
-        }
-        let x = canvas.gutter + column as f32 * advance;
-        let y = canvas.row_y(super::coords::Visual::of(caret_line));
-        let accent = theme::accent();
-        // An underline, never a fill: a filled cell is indistinguishable from a selection, which
-        // is exactly how a reader read it. Helix mode skips this decoration altogether (see
-        // `viewer.rs`), so this is only the plain editor's affordance.
-        let tint = Color32::from_rgba_unmultiplied(accent.r(), accent.g(), accent.b(), 160);
-        painter.rect_filled(
-            Rect::from_min_size(pos2(x - 1.0, y + canvas.row_h - 2.0), vec2(advance + 2.0, 2.0)),
-            1.0,
-            tint,
-        );
     }
 }
 

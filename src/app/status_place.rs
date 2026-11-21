@@ -132,12 +132,13 @@ impl App {
         if state.file.binary == Some(true) {
             return format!("{dirty}{binary}{tabs}{} B", doc.size());
         }
+        // No line ending here: the strip already shows it as a clickable pill, and printing it in
+        // both places read as two different facts about one file.
         format!(
-            "{dirty}{binary}{read_only}{partial}{tabs}{}  ·  {}  ·  {} B",
+            "{dirty}{binary}{read_only}{partial}{tabs}{}  ·  {} B",
             // The model decoded the whole file; the window's label is only the slice it reads,
             // which for a large file may not have been decoded at all.
             state.edit.editor.as_ref().map_or(text.encoding, |doc| doc.encoding()),
-            if text.crlf { "CRLF" } else { "LF" },
             doc.size(),
         )
     }

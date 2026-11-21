@@ -279,8 +279,6 @@ pub(crate) fn view(
 
     if settings.editable {
         super::viewer_cues::indent_guides(&painter, doc, &canvas, first, last);
-        // hx has no pair decoration; a fill over the brackets reads as a selection (`mi[`).
-        super::viewer_cues::bracket_box(&painter, doc, &canvas, first, last, ui.ctx());
     }
     // What this frame put on the rows, for `--cmd view` to read back: the same mapping and the
     // same ranges the painters above used, so a script can assert the screen instead of the model.

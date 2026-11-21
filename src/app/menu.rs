@@ -100,17 +100,6 @@ impl App {
                 }
             });
             ui.menu_button("视图", |ui| self.view_menu(ui, &mut action));
-            ui.menu_button("帮助", |ui| {
-                ui.set_width(Self::MENU_W);
-                if Self::menu_row_icon(ui, Some(Glyph::Help), "快捷键", "F1") {
-                    action = Some(Action::Shortcuts);
-                    ui.close();
-                }
-                if Self::menu_row_icon(ui, Some(Glyph::About), "关于 just-open", "") {
-                    action = Some(Action::About);
-                    ui.close();
-                }
-            });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.add_space(8.0);
                 let help =
