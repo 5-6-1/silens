@@ -92,6 +92,22 @@ pub(crate) fn body(name: &str) -> Option<&'static str> {
     BUILT_IN.iter().find(|(pack, _)| *pack == name).map(|(_, body)| *body)
 }
 
+/// The pack a written name lands on.
+///
+/// The family follows the plugin's own scheme folder, which ships `Material Oceanic` (not
+/// `Material Ocean`) and no contrast variants; a settings file written before that change still
+/// names one of those three, and it should keep its colours instead of falling back to the base
+/// palette. Only the lookup is redirected — the menu offers the current names, so an old one never
+/// survives a re-pick.
+pub(crate) fn family(name: &str) -> &str {
+    match name {
+        "Material Ocean" => "Material Oceanic",
+        "Material Palenight Contrast" => "Material Palenight",
+        "Material Lighter Contrast" => "Material Lighter",
+        other => other,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{BUILT_IN, body};

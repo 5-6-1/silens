@@ -122,7 +122,7 @@ fn overrides(name: &str) -> Vec<(String, Color32)> {
 
 /// The built-in pack called `name`, parsed with the same rules a file gets.
 fn built_in(name: &str) -> Vec<(String, Color32)> {
-    let Some(body) = crate::theme_builtin::body(name) else {
+    let Some(body) = crate::theme_builtin::body(crate::theme_builtin::family(name)) else {
         return Vec::new();
     };
     body.lines()
@@ -322,5 +322,21 @@ mod pack_tests {
     fn a_choice_names_the_mode_it_lands_on() {
         assert!(choice("dark", None, 0).dark());
         assert!(!choice("light", None, 0).dark());
+    }
+
+    /// A settings file can name a pack the family no longer ships; it must still find colours
+    /// rather than drop to the base palette.
+    #[test]
+    fn a_retired_pack_name_still_finds_its_colours() {
+        for (old, current) in [
+            ("Material Ocean", "Material Oceanic"),
+            ("Material Palenight Contrast", "Material Palenight"),
+            ("Material Lighter Contrast", "Material Lighter"),
+        ] {
+            let found = overrides(old);
+            assert!(!found.is_empty(), "{old} found no colours");
+            assert_eq!(found, overrides(current), "{old} should read as {current}");
+        }
+        assert!(overrides("no-such-pack-at-all").is_empty());
     }
 }
