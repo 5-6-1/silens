@@ -15,52 +15,38 @@
 
 ```
 main.rs                    入口装配：App 结构、new()、main()
-lib.rs                     把 app/ 与 configure/ 暴露成库，供测试与 bench 使用
-├── app/
-│   ├── frame.rs           一帧的顺序：标题栏 → 菜单 → 查找栏 → 正文 → 状态栏 → 提示行 → 缩放区
-│   ├── viewer.rs          唯一的正文入口：可见范围、横向/纵向偏移、底纹、滚动条、绘制调度
-│   │   ├── viewer_settings.rs   ViewSettings / ViewOutcome（两侧共用的输入，一帧的输出）
-│   │   ├── viewer_apply.rs      唯一的输入门：IME → 键盘 → 指针 → 完成输入法帧
-│   │   ├── viewer_input.rs      键盘、剪贴板、IME 的具体事件处理
-│   │   ├── viewer_hit.rs        Canvas + 点击反查（视觉行 → 行/段/列）+ 拖拽越界滚动
-│   │   ├── viewer_wheel.rs      滚轮解码（纵向与横向）
-│   │   ├── viewer_scroll.rs     右侧滚动条（轨道 + 可拖动滑块）
-│   │   ├── viewer_xscroll.rs    横向滚动：最宽可见行、跟随光标、底部滚动条
-│   │   ├── viewer_rows.rs       画可见行（折行时一段一条），着色按整行 job 切片
-│   │   ├── viewer_selection.rs  选区底纹：按字符区间画，不按整行
-│   │   ├── viewer_cues.rs       当前行底纹、缩进参考线、括号框、查找命中、光标 x
-│   │   ├── viewer_metrics.rs    真实字体度量：前缀宽度、字符列、折行用的字宽
-│   │   └── viewer_cache.rs      每行排版缓存（键含文本、字体、颜色、行高）
-│   ├── wrap.rs                  折行模型：字符宽度（Measured）+ 行内切分
-│   ├── wrap_map.rs              折行索引：视觉行 ↔（行, 第几段），增量建立、编辑修补
-│   ├── doc.rs                   编辑模型适配：光标 / 选区 / 输入 / 撤销（字节偏移）
-│   │   └── doc_tests.rs         模型测试（字符列、中文、行尾、查找预算）
-│   ├── editor_model.rs          直接面向 text::Buffer 的一层（锚点、事务、预编辑）
-│   ├── render.rs                渲染侧：选配置、给 View、执行命令；body_size/font/wrap 在这里
-│   ├── editor.rs                无编辑器格式的守卫，以及交给 viewer 的交接点
-│   ├── files.rs                 打开 / 保存 / 另存 / 重命名
-│   ├── documents.rs             标签生命周期、外部变更、重载、持久化
-│   ├── session.rs               会话恢复
-│   ├── backup.rs                没保存的字：每几秒写到设置目录旁的 backup/
-│   ├── complete*.rs             打字时的候选：引擎 / 词表 / 按键 / 卡片
-│   ├── find.rs                  查找/替换（整篇，带预算与缓存）
-│   ├── status.rs                状态栏（含折行索引进度）、换行符转换
-│   ├── status_hints.rs          状态栏下面那一行：还没凑齐的按键（`2g`、`f`）
-│   ├── typography.rs            字体族（等宽/衬线/无衬线/系统字体）与 FontId 映射
-│   ├── typography_panel.rs      排版面板 + 字体选择器（点击即生效）
-│   ├── fonts.rs                 字体栈：四族 + CJK/符号回退 + 系统字体文件
-│   ├── font_names.rs            读字体自己的家族名（解析 name 表，无依赖）
-│   ├── menu.rs / tabs.rs / sidebar*.rs / overlays.rs / quick.rs / actions.rs
-│   ├── bench.rs / probe.rs      测量与启动探针（见"探针"一节）
-│   └── window.rs                渲染侧用的窗口视图（整篇在模型里，窗口只服务预览/状态）
-├── configure/               一个格式一个文件 + CONFIGURES 注册表
-│   ├── image.rs             图片：交给 egui 的图片加载器，缩放与滚动
-│   └── typography.rs        每个配置都有的三个参数：size / font / wrap
-├── types/                   文档、来源、类型识别
-├── theme.rs                 两套调色板 + 派生色（命中色从选区派生）
-├── highlight.rs             syntect 封装（整行上色，可按字符区间切片）
-└── settings.rs              设置与持久化（含每个配置的排版）
+lib.rs                     库目标：types/ 与 encoding.rs（测试与 bench 用）
+gui/mod.rs                 所有帧级测试的唯一登记处（测试模块彼此不互相声明）
+├── app/                   应用对象，按职责分六组；每组自己声明成员并 re-export 父模块
+│   ├── helix/             Helix 模式：模型（helix.rs：Mode/Range/Key/Steps）、按键翻译、
+│   │                      多选、寄存器、宏、surround、match、跳字、命令行、翻页
+│   ├── view/              显示：唯一的正文入口 viewer.rs 与它量什么、画什么
+│   │   ├── viewer.rs          可见范围、横纵偏移、底纹、滚动条、绘制调度
+│   │   ├── viewer_apply.rs    唯一的输入门：IME → 键盘 → 指针 → 完成输入法帧
+│   │   ├── viewer_selection.rs 选区底纹：读 helix_state::selection（不是 doc.selection）
+│   │   ├── viewer_caret.rs    光标块：同一个 selection，insert 模式走 publish_caret
+│   │   ├── viewer_rows.rs / viewer_cache.rs / viewer_metrics.rs / viewer_cues.rs
+│   │   ├── wrap.rs / wrap_map.rs / row_width.rs / visual_width.rs   折行与字宽
+│   │   ├── geometry.rs        像素 → 行/列的唯一下沉处（limits_tests 守这条）
+│   │   └── view_snapshot.rs   `--cmd view`：报告与像素同源的那些 span
+│   ├── edit/              编辑：doc（模型适配）、editor_model（text::Buffer 一层）、
+│   │                      事务/撤销、保存、折叠、自动缩进、配对、只读守卫
+│   ├── find/              查找：状态、两种体的匹配、字节↔字符映射
+│   ├── ui/                窗口：frame、菜单、面板、状态栏、提示行、图标、字体、候选
+│   └── control/           外来的入口：命令通道、MCP、装载、备份、后台任务
+├── configure/             一个格式一个文件 + CONFIGURES 注册表
+├── theme/                 调色板、十个 Material 包、亮度与可读性、语法配色
+├── text/                  syntect 封装、覆盖层、快照、层、渲染器、语法包
+├── settings/              设置文件、解析、setup（把设置应用成运行时）
+├── mcp/                   MCP server：工具表、JSON、订阅
+├── types/                 文档、来源、类型识别
+├── gui/                   帧级测试（tutor 用例、像素守卫、快捷键、状态栏）
+└── control.rs / action.rs / command.rs / software_shell.rs  入口侧的寥寥几件事
 ```
+
+目录就是职责：**要判断一个文件属于哪一侧，先看它在哪个组**。组与父模块互相 re-export
+（`use super::*;` + `pub(crate) use self::<group>::*;`），所以搬文件不需要改路径——代价是
+每个 `mod.rs` 顶上那两行不能删。
 
 ## 五条边界（违反了就会出 bug）
 
