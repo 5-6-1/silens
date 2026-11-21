@@ -4,7 +4,7 @@
 //! and puts the primary on the trimmed range that still covers the old one. The expects are whole
 //! buffers through the real frame path, so a trim that does not reach the selection fails here.
 
-use crate::gui_tests_all::gui_tutor_tests::{Case, run_all};
+use crate::gui::gui_tutor_tests::{Case, run_all};
 
 const CASES: &[Case] = &[
     Case {

@@ -5,7 +5,7 @@
 //! fourth character and six cells into `abcdefgh` is its seventh, and the hx expects below are the
 //! measured output of the same keys on hx 25.07.1.
 
-use crate::gui_tests_all::gui_tutor_tests::{Case, run_all};
+use crate::gui::gui_tutor_tests::{Case, run_all};
 
 const CASES: &[Case] = &[
     Case {

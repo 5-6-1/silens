@@ -6,7 +6,7 @@
 //! kind — one space, not hx's tab. 9.4 (two-character jump labels) is left out: this editor has no
 //! `gw` label mode at all, and hx's labels are picked per jump, so no key sequence can name one.
 
-use crate::gui_tests_all::gui_tutor_tests::{Case, run_lists};
+use crate::gui::gui_tutor_tests::{Case, run_lists};
 
 pub(crate) const CASES: &[Case] = &[
     Case {

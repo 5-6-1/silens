@@ -7,7 +7,7 @@
 //! The expects were measured on hx 25.07.1 where the reading was not obvious (`Ctrl-u` on the
 //! line start takes the break, `Alt-d` stops at the word end).
 
-use crate::gui_tests_all::gui_tutor_tests::{Case, run_all};
+use crate::gui::gui_tutor_tests::{Case, run_all};
 
 const CASES: &[Case] = &[
     Case { name: "insert word backward", text: "one two\n", keys: "A C-w Esc", want: "one \n" },
@@ -73,11 +73,11 @@ fn the_insert_table_acts_as_hx_binds_it() {
 #[test]
 fn ctrl_x_asks_for_the_word_list() {
     let ctx = egui::Context::default();
-    let mut app = crate::gui_tests_all::gui_tutor_tests::app_with("alpha beta alphabet\n");
-    crate::gui_tests_all::gui_tutor_tests::frame_with(&ctx, &mut app, Vec::new());
+    let mut app = crate::gui::gui_tutor_tests::app_with("alpha beta alphabet\n");
+    crate::gui::gui_tutor_tests::frame_with(&ctx, &mut app, Vec::new());
     let events = crate::app::control_keys::parse("i a l C-x").expect("the keys parse");
     for event in events {
-        crate::gui_tests_all::gui_tutor_tests::frame_with(&ctx, &mut app, vec![event]);
+        crate::gui::gui_tutor_tests::frame_with(&ctx, &mut app, vec![event]);
     }
     let popup = &app.state[0].view.complete;
     assert!(popup.open, "Ctrl-x did not open the completion list");

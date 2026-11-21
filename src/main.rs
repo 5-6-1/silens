@@ -285,5 +285,4 @@ mod key_tests;
 mod limits_tests;
 
 #[cfg(test)]
-#[path = "gui_tests_all.rs"]
-mod gui_tests_all;
+mod gui;

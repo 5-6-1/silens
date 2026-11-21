@@ -1,6 +1,6 @@
 //! Tutor chapters 1–6 (1.1–6.3), one case per exercise the tutor asks the reader to perform.
 
-use crate::gui_tests_all::gui_tutor_tests::{Case, run_lists};
+use crate::gui::gui_tutor_tests::{Case, run_lists};
 
 pub(crate) const CASES: &[Case] = &[
     Case {

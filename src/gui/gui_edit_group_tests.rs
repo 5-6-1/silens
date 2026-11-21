@@ -5,7 +5,7 @@
 //! The expects are whole buffers through the real frame path, not model calls, because the split
 //! only showed up once the keys went through the frame.
 
-use crate::gui_tests_all::gui_tutor_tests::{Case, run_all};
+use crate::gui::gui_tutor_tests::{Case, run_all};
 
 const CASES: &[Case] = &[
     Case {
