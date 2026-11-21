@@ -2,9 +2,9 @@
 
 #[cfg(test)]
 mod tests {
-    use crate::mcp::*;
-    use crate::mcp_subscribe::Subscriptions;
-    use crate::mcp_tools::{OPTIONAL, TOOLS};
+    use crate::mcp::mcp::*;
+    use crate::mcp::mcp_subscribe::Subscriptions;
+    use crate::mcp::mcp_tools::{OPTIONAL, TOOLS};
     use serde_json::json;
 
     /// A host that has subscribed to nothing.
