@@ -112,6 +112,10 @@ pub(crate) fn feed(app: &mut crate::App, ctx: &egui::Context) -> bool {
     };
     ctx.input_mut(|input| {
         if let Some(modifiers) = modifiers {
+            // Pushing the event is not enough: `InputState::modifiers` is computed when the pass
+            // begins, before this runs, so the field itself has to be told as well or every
+            // chord looks unmodified to the shortcut table.
+            input.modifiers = modifiers;
             input.events.push(Event::ModifiersChanged(modifiers));
         }
         input.events.push(event);
