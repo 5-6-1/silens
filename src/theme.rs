@@ -44,9 +44,28 @@ pub struct Palette {
     pub guide: Color32,
     /// Line numbers.
     pub gutter: Color32,
+    /// The token colours syntax highlighting paints with.
+    pub syntax: Syntax,
     /// Search hits.
     /// Error messages (a red that reads on both papers).
     pub error: Color32,
+}
+
+/// The colours a code token gets.
+///
+/// They live in the palette rather than in the highlighter because a pack that changes the paper
+/// has to change the ink too: Monokai's pale green string on the light family's near-white page is
+/// not a taste, it is unreadable. The values come from the same scheme file as the rest of a pack
+/// (`DEFAULT_KEYWORD`, `DEFAULT_STRING`, `DEFAULT_NUMBER`, `DEFAULT_LINE_COMMENT`,
+/// `DEFAULT_FUNCTION_DECLARATION`, `DEFAULT_CLASS_NAME`).
+#[derive(Clone, Copy, Debug)]
+pub struct Syntax {
+    pub keyword: Color32,
+    pub string: Color32,
+    pub number: Color32,
+    pub comment: Color32,
+    pub function: Color32,
+    pub kind: Color32,
 }
 
 impl Palette {
@@ -96,6 +115,15 @@ impl Palette {
             line_band: Color32::from_rgba_premultiplied(27, 34, 40, 40),
             guide: Color32::from_rgb(228, 232, 238),
             gutter: Color32::from_rgb(156, 163, 175),
+            // The family's light default (Material Lighter's own tokens).
+            syntax: Syntax {
+                keyword: Color32::from_rgb(0x94, 0x5E, 0xB8),
+                string: Color32::from_rgb(0x91, 0xB8, 0x59),
+                number: Color32::from_rgb(0xF7, 0x6D, 0x47),
+                comment: Color32::from_rgb(0xAA, 0xBF, 0xC9),
+                function: Color32::from_rgb(0x61, 0x82, 0xB8),
+                kind: Color32::from_rgb(0xE2, 0x93, 0x1D),
+            },
             error: Color32::from_rgb(196, 43, 28),
         }
     }
@@ -119,6 +147,15 @@ impl Palette {
             line_band: Color32::from_rgba_premultiplied(16, 34, 52, 110),
             guide: Color32::from_rgb(58, 58, 60),
             gutter: Color32::from_rgb(120, 124, 130),
+            // The family's dark default (Material Palenight's own tokens).
+            syntax: Syntax {
+                keyword: Color32::from_rgb(0xC7, 0x92, 0xEA),
+                string: Color32::from_rgb(0xC3, 0xE8, 0x8D),
+                number: Color32::from_rgb(0xF7, 0x8C, 0x6C),
+                comment: Color32::from_rgb(0x67, 0x6E, 0x95),
+                function: Color32::from_rgb(0x82, 0xAA, 0xFF),
+                kind: Color32::from_rgb(0xFF, 0xCB, 0x6B),
+            },
             error: Color32::from_rgb(244, 135, 113),
         }
     }
@@ -294,36 +331,9 @@ fn blend(base: Color32, over: Color32, amount: f32) -> Color32 {
         base.a(),
     )
 }
+
 #[cfg(test)]
-mod palette_tests {
-    use super::*;
-
-    #[test]
-    fn every_token_resolves_in_both_palettes() {
-        for dark in [false, true] {
-            set_dark(dark);
-            begin_frame();
-            let palette = active();
-            assert_eq!(text(), palette.text);
-            assert_eq!(card(), palette.card);
-            assert_eq!(palette.error.to_array()[3], 255);
-        }
-    }
-
-    #[test]
-    fn a_blend_moves_each_channel_towards_the_other_colour() {
-        let mixed = blend(Color32::from_rgb(0, 0, 0), Color32::from_rgb(100, 200, 40), 0.5);
-        assert_eq!((mixed.r(), mixed.g(), mixed.b()), (50, 100, 20));
-        assert_eq!(blend(Color32::WHITE, Color32::BLACK, 0.0), Color32::WHITE);
-        assert_eq!(blend(Color32::WHITE, Color32::BLACK, 1.0), Color32::BLACK);
-    }
-
-    #[test]
-    fn a_hit_and_a_selection_are_the_same_family() {
-        // The two must not be unrelated colours: a hit is the selection blended towards the
-        // card, and the current hit is the selection itself.
-        let palette = active();
-        assert_eq!(palette.find_current(), palette.selection);
-        assert_ne!(palette.find_hit(), palette.selection);
-    }
-}
+#[path = "theme_tests.rs"]
+mod palette_tests;
+#[path = "theme_readable.rs"]
+mod readable;

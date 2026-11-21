@@ -27,6 +27,7 @@ pub(crate) fn brightened(palette: Palette, offset: i32) -> Palette {
             colour.a(),
         )
     };
+    let syntax = palette.syntax;
     Palette {
         chrome: adjust(palette.chrome),
         card: adjust(palette.card),
@@ -44,6 +45,14 @@ pub(crate) fn brightened(palette: Palette, offset: i32) -> Palette {
         line_band: adjust(palette.line_band),
         guide: adjust(palette.guide),
         gutter: adjust(palette.gutter),
+        syntax: crate::theme::Syntax {
+            keyword: adjust(syntax.keyword),
+            string: adjust(syntax.string),
+            number: adjust(syntax.number),
+            comment: adjust(syntax.comment),
+            function: adjust(syntax.function),
+            kind: adjust(syntax.kind),
+        },
         error: adjust(palette.error),
     }
 }

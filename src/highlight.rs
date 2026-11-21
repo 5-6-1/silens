@@ -3,7 +3,7 @@
 //! Colors come from syntect's TextMate grammars + a light theme, so the palette
 //! matches what Shiki / VS Code produce. Layout is delegated to egui.
 
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
 use egui::text::{LayoutJob, TextFormat};
 use egui::{Color32, FontId};
@@ -25,18 +25,24 @@ pub struct Cursor {
     overlay: Option<&'static crate::highlight_overlay::Overlay>,
 }
 
-/// Highlighting a whole buffer costs O(len); above this size text is shown
-/// uncoloured so opening a huge file stays instant.
+/// The highlighter for the palette in force.
+///
+/// One per palette: the token colours come from the pack (`Palette::syntax`), so switching packs
+/// has to switch the colours with it. Building one takes a moment, and a reader switches packs a
+/// handful of times a session, so each palette is kept once built.
 pub fn highlighter() -> &'static Highlighter {
-    // Two caches: the light and dark theme sets differ, and building either takes
-    // a moment, so both stay warm once used.
-    static LIGHT: OnceLock<Highlighter> = OnceLock::new();
-    static DARK: OnceLock<Highlighter> = OnceLock::new();
-    if crate::theme::snapshot_is_dark() {
-        DARK.get_or_init(Highlighter::load)
-    } else {
-        LIGHT.get_or_init(Highlighter::load)
+    static CACHE: OnceLock<Mutex<Vec<(syntect_theme::Key, &'static Highlighter)>>> =
+        OnceLock::new();
+    let palette = crate::theme::active();
+    let key = syntect_theme::Key::of(palette);
+    let cache = CACHE.get_or_init(|| Mutex::new(Vec::new()));
+    let mut cache = cache.lock().expect("the highlighter cache is only ever locked briefly");
+    if let Some((_, built)) = cache.iter().find(|(known, _)| *known == key) {
+        return built;
     }
+    let built: &'static Highlighter = Box::leak(Box::new(Highlighter::build(palette)));
+    cache.push((key, built));
+    built
 }
 
 pub struct Highlighter {
@@ -83,17 +89,11 @@ impl Highlighter {
         html
     }
 
-    /// bat's extra syntaxes and themes: syntect's bundled set is much older and
-    /// its Rust grammar stalls part-way through a file. The theme follows the
-    /// application palette, so a dark window gets a dark token set.
-    fn load() -> Self {
-        let themes = two_face::theme::extra();
-        let name = if crate::theme::is_dark() {
-            two_face::theme::EmbeddedThemeName::MonokaiExtended
-        } else {
-            two_face::theme::EmbeddedThemeName::MonokaiExtendedLight
-        };
-        let theme = themes.get(name).clone();
+    /// bat's extra syntaxes: syntect's bundled set is much older and its Rust grammar stalls
+    /// part-way through a file. The theme is built from the palette, so the token colours belong
+    /// to the pack the reader chose.
+    fn build(palette: &crate::theme::Palette) -> Self {
+        let theme = syntect_theme::theme_for(palette);
         let colours = colours_of(&theme);
         Self { syntaxes: crate::syntax_packs::set(), theme, colours }
     }
@@ -249,8 +249,10 @@ fn colours_of(theme: &Theme) -> crate::highlight_overlay::Colours {
     let highlighter = syntect::highlighting::Highlighter::new(theme);
     crate::highlight_overlay::Colours {
         plain: scope_colour(&highlighter, &[]),
-        keyword: scope_colour(&highlighter, &["keyword", "control"]),
-        kind: scope_colour(&highlighter, &["entity", "name", "type"]),
+        // syntect compares a selector against ONE stack entry, atom by atom, so a scope has to be
+        // spelled the way the grammar spells it: a single dotted name, not its separate parts.
+        keyword: scope_colour(&highlighter, &["keyword"]),
+        kind: scope_colour(&highlighter, &["entity.name.type"]),
     }
 }
 
@@ -276,3 +278,6 @@ fn format(style: syntect::highlighting::Style, font: &FontId) -> TextFormat {
 #[cfg(test)]
 #[path = "highlight_tests.rs"]
 mod highlight_tests;
+
+#[path = "highlight_syntect.rs"]
+mod syntect_theme;

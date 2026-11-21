@@ -171,6 +171,12 @@ fn override_field(palette: &mut Palette, key: &str, value: Color32) {
         "line_band" => palette.line_band = value,
         "guide" => palette.guide = value,
         "gutter" => palette.gutter = value,
+        "syntax_keyword" => palette.syntax.keyword = value,
+        "syntax_string" => palette.syntax.string = value,
+        "syntax_number" => palette.syntax.number = value,
+        "syntax_comment" => palette.syntax.comment = value,
+        "syntax_function" => palette.syntax.function = value,
+        "syntax_kind" => palette.syntax.kind = value,
         "error" => palette.error = value,
         _ => {}
     }
@@ -185,7 +191,7 @@ pub fn resolve(choice: &Choice) -> Palette {
             override_field(&mut palette, &key, value);
         }
     }
-    crate::theme_brightness::brightened(palette, choice.brightness)
+    crate::theme_brightness::brightened(palette, choice.brightness).with_readable_syntax()
 }
 
 /// A palette and the mode it belongs to.

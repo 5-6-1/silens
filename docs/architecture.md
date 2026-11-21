@@ -358,6 +358,11 @@ rule.log.wrap = 1
   纵横向都遵循这条。
 - **命中色从选区派生**：`palette.find_hit()` 是选区色向卡片色混合，`find_current()` 就是选区色，
   两者读起来是一族，而不是两种语言。
+- **语法配色属于主题包，不属于代码**：`Palette::syntax` 那六个颜色（关键字 / 字符串 / 数字 /
+  注释 / 函数 / 类型）跟着包走，`highlight_syntect::theme_for` 把包翻成一份 syntect 主题，
+  `highlight::highlighter()` 按 `Key::of(palette)` 缓存——换包就换整套 token 颜色，而不是固定
+  嵌一套 Monokai。包自己的方案若在它自己的纸上看不清（`Palette::with_readable_syntax`），
+  按对比度 4.5 沿色相把颜色抬离纸面，已经够清楚的包一字不改。
 - **探针是环境变量，不是命令行参数**：`JUST_OPEN_TIMING`（帧/视图/索引计时）、
   `JUST_OPEN_EDITOR` / `JUST_OPEN_MODEL`（模型自检）、`JUST_OPEN_FIND=<词>`（查找探针）、
   `JUST_OPEN_IME_LOG`（输入法事件日志）、`JUST_OPEN_PANEL=typography|fonts`（直接打开面板，

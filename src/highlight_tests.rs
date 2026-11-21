@@ -131,3 +131,23 @@ pub(super) fn painted(job: &egui::text::LayoutJob, needle: &str) -> egui::Color3
         .map(|section| section.format.color)
         .expect("the offset falls inside a section")
 }
+
+#[test]
+fn the_theme_takes_its_token_colours_from_the_pack() {
+    // A pack states its own syntax colours; the theme has to hand them to syntect, or every pack
+    // would keep the colours of whichever theme this module happened to embed.
+    for palette in [crate::theme::Palette::light(), crate::theme::Palette::dark()] {
+        let theme = super::syntect_theme::theme_for(&palette);
+        let highlighter = syntect::highlighting::Highlighter::new(&theme);
+        assert_eq!(super::scope_colour(&highlighter, &[]), palette.text);
+        assert_eq!(super::scope_colour(&highlighter, &["keyword"]), palette.syntax.keyword);
+        assert_eq!(super::scope_colour(&highlighter, &["string"]), palette.syntax.string);
+        assert_eq!(super::scope_colour(&highlighter, &["entity.name.type"]), palette.syntax.kind);
+        assert_eq!(super::scope_colour(&highlighter, &["constant.numeric"]), palette.syntax.number);
+    }
+    assert_ne!(
+        crate::theme::Palette::light().syntax.keyword,
+        crate::theme::Palette::dark().syntax.keyword,
+        "the two base palettes must not state the same keyword colour"
+    );
+}
