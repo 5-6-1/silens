@@ -1,0 +1,15 @@
+//! Settings: what the file says, how it is parsed, and the setup that applies it.
+//!
+//! `crate::settings` used to be the file `settings.rs`, so the group re-exports it and everything
+//! that said `crate::settings::Settings` keeps working.
+
+pub(crate) mod settings_body;
+pub(crate) mod settings_keys;
+pub(crate) mod setup;
+
+/// The parsed settings keep the group's name: `settings::settings` is "the settings file".
+#[allow(clippy::module_inception)]
+pub(crate) mod settings;
+
+/// `crate::settings` used to be the file `settings.rs`, so its names must keep resolving from here.
+pub(crate) use self::settings::*;

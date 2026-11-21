@@ -6,23 +6,16 @@ use app::{QuickOpen, sidebar::Sidebar};
 mod command;
 mod configure;
 mod control;
-mod layers;
+mod text;
+pub(crate) use self::text::*;
 pub(crate) use just_open::encoding;
-pub(crate) mod highlight;
-pub(crate) mod highlight_overlay;
 mod mcp;
 pub(crate) use self::mcp::*;
 mod theme;
 pub(crate) use self::theme::*;
-mod renderer;
 mod settings;
-#[path = "settings_body.rs"]
-mod settings_body;
-mod settings_keys;
-mod setup;
-mod snapshot;
+pub(crate) use self::settings::*;
 mod software_shell;
-mod syntax_packs;
 pub(crate) use snapshot::Snapshot;
 
 use just_open::types::document::{Data, Document, Source, Ty};

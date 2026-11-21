@@ -1,0 +1,11 @@
+//! Text: the highlighter, the parsers behind it, and the snapshot a frame paints.
+//!
+//! `encoding` stays with the library target (`src/lib.rs`), which is the only thing that declares
+//! it; everything else here is used by the window.
+
+pub(crate) mod highlight;
+pub(crate) mod highlight_overlay;
+pub(crate) mod layers;
+pub(crate) mod renderer;
+pub(crate) mod snapshot;
+pub(crate) mod syntax_packs;
