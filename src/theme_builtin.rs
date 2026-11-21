@@ -3,57 +3,87 @@
 //! They are text, in the same `key = value` form a file in `themes/` uses, so one parser serves
 //! both and a reader can copy a built-in into their folder and edit it. Keeping them as data
 //! rather than as a table of tuples is what lets the menu show them without any file on disk.
+//!
+//! Every pack below is taken from the plugin's own scheme files
+//! (`material-theme-ui-lite/src/main/resources/colors/Material <Name>.xml`): `bg` is
+//! `CONSOLE_BACKGROUND_KEY`, `panel` is `NOTIFICATION_BACKGROUND`, `fg` is the `TEXT` attribute's
+//! `FOREGROUND`, `accent` is `CARET_COLOR`, `selection` is `SELECTION_BACKGROUND`, `line_band` is
+//! `CARET_ROW_COLOR`, `gutter` is `LINE_NUMBERS_COLOR` and `border` is `TEARLINE_COLOR`. The
+//! scheme has no value for the remaining keys, so they are mixes of the two it does have
+//! (`text2` = `fg` 20% toward `bg`, `text3` = 45%, `accent_soft` = `accent` 75% toward `bg`,
+//! `border_soft`/`guide` = `border` toward `bg`, `hover`/`pressed` = `bg` 6%/12% toward `fg`).
 
-/// Name and body of each built-in pack. The bodies stay close to the plugin's own colours: a
-/// reader who knows Material Ocean should recognise it here.
+/// Name and body of each built-in pack, in the order the menu lists them.
 pub(crate) const BUILT_IN: &[(&str, &str)] = &[
     (
-        "Material Ocean",
-        "bg = #0F111A\npanel = #090B10\nfg = #8F93A2\ntext2 = #7A8194\ntext3 = #4B526D\n\
-         border = #1F2233\nhover = #1F2233\nselection = #1B2B4B\naccent = #84FFFF\n\
-         accent_soft = #1B3B4B\nline_band = #131722\ngutter = #4B5263\nguide = #1F2233",
+        "Material Oceanic",
+        "bg = #263238\npanel = #1E272C\nfg = #C3CEE3\ntext2 = #A4AFC1\ntext3 = #7C8896\n\
+         border = #3B4950\nborder_soft = #2F3C43\nhover = #2F3B42\npressed = #39454D\n\
+         accent = #FFCC00\naccent_soft = #5C582A\nselection = #314549\nline_band = #1B2529\n\
+         gutter = #475F63\nguide = #344148",
     ),
     (
         "Material Palenight",
-        "bg = #292D3E\npanel = #1B1E2B\nfg = #A6ACCD\ntext2 = #8A91B4\ntext3 = #676E95\n\
-         border = #3A3F58\nhover = #33374C\nselection = #444267\naccent = #C792EA\n\
-         accent_soft = #3B2E4E\nline_band = #2E3248\ngutter = #676E95\nguide = #3A3F58",
+        "bg = #292D3E\npanel = #202331\nfg = #959DCB\ntext2 = #7F87AF\ntext3 = #646B8C\n\
+         border = #4E5579\nborder_soft = #3A3F59\nhover = #2F3446\npressed = #363A4F\n\
+         accent = #FFCC00\naccent_soft = #5E552E\nselection = #424865\nline_band = #232235\n\
+         gutter = #4C5374\nguide = #414764",
     ),
     (
         "Material Darker",
-        "bg = #212121\npanel = #1A1A1A\nfg = #EEFFFF\ntext2 = #B8C4C4\ntext3 = #6A737D\n\
-         border = #333333\nhover = #2C2C2C\nselection = #404040\naccent = #82AAFF\n\
-         accent_soft = #26344D\nline_band = #262626\ngutter = #6E6E6E\nguide = #333333",
+        "bg = #212121\npanel = #1A1A1A\nfg = #EEFFFF\ntext2 = #C5D3D3\ntext3 = #929B9B\n\
+         border = #424242\nborder_soft = #303030\nhover = #2D2E2E\npressed = #3A3C3C\n\
+         accent = #FFCC00\naccent_soft = #584C19\nselection = #353535\nline_band = #181818\n\
+         gutter = #424242\nguide = #363636",
     ),
     (
         "Material Lighter",
-        "bg = #FAFAFA\npanel = #F0F0F0\nfg = #546E7A\ntext2 = #6A8189\ntext3 = #8796B0\n\
-         border = #E0E0E0\nhover = #EDEDED\nselection = #D6E6F5\naccent = #6182B8\n\
-         accent_soft = #DCE6F5\nline_band = #F2F4F5\ngutter = #9AA0A6\nguide = #E4E7E9",
-    ),
-    (
-        "Material Oceanic",
-        "bg = #263238\npanel = #1E272C\nfg = #B0BEC5\ntext2 = #90A4AE\ntext3 = #607D8B\n\
-         border = #37474F\nhover = #32424A\nselection = #1B3A4B\naccent = #29B6F6\n\
-         accent_soft = #14364A\nline_band = #2B3A40\ngutter = #546E7A\nguide = #37474F",
+        "bg = #FAFAFA\npanel = #EAE8E8\nfg = #90A4AE\ntext2 = #A5B5BD\ntext3 = #C0CBD0\n\
+         border = #E7EAEC\nborder_soft = #F1F3F4\nhover = #F4F5F5\npressed = #EDF0F1\n\
+         accent = #272727\naccent_soft = #C5C5C5\nselection = #CCEAE7\nline_band = #ECF0F1\n\
+         gutter = #CFD8DC\nguide = #EEF0F1",
     ),
     (
         "Material Deep Ocean",
-        "bg = #0B1116\npanel = #060A0E\nfg = #8FA9C0\ntext2 = #7A93A8\ntext3 = #4A5F70\n\
-         border = #1A2733\nhover = #16222C\nselection = #14304A\naccent = #4FC3F7\n\
-         accent_soft = #10304A\nline_band = #101A22\ngutter = #4A6070\nguide = #1A2733",
+        "bg = #0F111A\npanel = #090B10\nfg = #C3CEE3\ntext2 = #9FA8BB\ntext3 = #727989\n\
+         border = #3B3F51\nborder_soft = #232633\nhover = #1A1C26\npressed = #252832\n\
+         accent = #FFCC00\naccent_soft = #4B4014\nselection = #3B3F51\nline_band = #1B2529\n\
+         gutter = #475F63\nguide = #2C2F3E",
     ),
     (
-        "Material Palenight Contrast",
-        "bg = #1B1E2B\npanel = #14161F\nfg = #D0D4EE\ntext2 = #A6ACCD\ntext3 = #7A82A8\n\
-         border = #2A2E42\nhover = #262A3D\nselection = #3D4A85\naccent = #C792EA\n\
-         accent_soft = #2E2547\nline_band = #20232F\ngutter = #7A82A8\nguide = #2A2E42",
+        "Material Forest",
+        "bg = #002020\npanel = #002020\nfg = #C3CEE3\ntext2 = #9CABBC\ntext3 = #6B808B\n\
+         border = #005454\nborder_soft = #003737\nhover = #0C2A2C\npressed = #173537\n\
+         accent = #FFCC80\naccent_soft = #404B38\nselection = #1E611E\nline_band = #002020\n\
+         gutter = #1E621E\nguide = #004242",
     ),
     (
-        "Material Lighter Contrast",
-        "bg = #FFFFFF\npanel = #F2F2F2\nfg = #222222\ntext2 = #4A4A4A\ntext3 = #767676\n\
-         border = #D8D8D8\nhover = #EDEDED\nselection = #CFE3FF\naccent = #007ACC\n\
-         accent_soft = #DCEBFF\nline_band = #F7F7F7\ngutter = #8A8A8A\nguide = #D8D8D8",
+        "Material Sandy Beach",
+        "bg = #FFF8ED\npanel = #F6D7B0\nfg = #546E7A\ntext2 = #768A91\ntext3 = #A1ACAE\n\
+         border = #E7EAEC\nborder_soft = #F4F2ED\nhover = #F5F0E6\npressed = #EAE7DF\n\
+         accent = #272727\naccent_soft = #C9C4BC\nselection = #E7C496\nline_band = #ECF0F1\n\
+         gutter = #888477\nguide = #EFEFEC",
+    ),
+    (
+        "Material Sky Blue",
+        "bg = #F1FFFE\npanel = #E0EFF1\nfg = #005761\ntext2 = #307980\ntext3 = #6CA3A8\n\
+         border = #E7EAEC\nborder_soft = #ECF6F6\nhover = #E3F5F5\npressed = #D4EBEB\n\
+         accent = #272727\naccent_soft = #BEC9C8\nselection = #ADE2EB\nline_band = #ECF0F1\n\
+         gutter = #CFD8DC\nguide = #EAF1F2",
+    ),
+    (
+        "Material Space",
+        "bg = #1B2240\npanel = #1B2240\nfg = #C3CEE3\ntext2 = #A1ACC2\ntext3 = #77819A\n\
+         border = #313852\nborder_soft = #252C48\nhover = #252C4A\npressed = #2F3754\n\
+         accent = #AD9BF6\naccent_soft = #40406E\nselection = #303C6A\nline_band = #383F56\n\
+         gutter = #959DAA\nguide = #29304C",
+    ),
+    (
+        "Material Volcano",
+        "bg = #200000\npanel = #300A0A\nfg = #C3CEE3\ntext2 = #A2A5B6\ntext3 = #7A717D\n\
+         border = #400000\nborder_soft = #2E0000\nhover = #2A0C0E\npressed = #34191B\n\
+         accent = #00BCD4\naccent_soft = #182F35\nselection = #700000\nline_band = #2A0000\n\
+         gutter = #7F3C3C\nguide = #350000",
     ),
 ];
 
@@ -81,12 +111,44 @@ mod tests {
     }
 
     /// The menu shows the pack's own name, so every built-in has to share the family prefix the
-    /// menu strips; otherwise one row would read "Material Ocean" next to "Palenight".
+    /// menu strips; otherwise one row would read "Material Oceanic" next to "Palenight".
     #[test]
     fn every_built_in_name_carries_the_family_prefix() {
         for (name, _) in BUILT_IN {
             assert!(name.starts_with("Material "), "{name} is not named as a Material pack");
         }
-        assert!(BUILT_IN.len() >= 8, "the family has more than the four it started with");
+        assert_eq!(
+            BUILT_IN.len(),
+            10,
+            "the family is the ten packs the plugin's scheme folder ships"
+        );
+    }
+
+    /// The five values the plugin's own scheme files state for each pack, so a reader can check a
+    /// built-in against `material-theme-ui-lite` without parsing the file twice.
+    #[test]
+    fn the_scheme_colours_are_the_plugin_ones() {
+        let cases = [
+            ("Material Oceanic", "#263238", "#314549", "#FFCC00", "#1B2529"),
+            ("Material Palenight", "#292D3E", "#424865", "#FFCC00", "#232235"),
+            ("Material Darker", "#212121", "#353535", "#FFCC00", "#181818"),
+            ("Material Lighter", "#FAFAFA", "#CCEAE7", "#272727", "#ECF0F1"),
+            ("Material Deep Ocean", "#0F111A", "#3B3F51", "#FFCC00", "#1B2529"),
+            ("Material Forest", "#002020", "#1E611E", "#FFCC80", "#002020"),
+            ("Material Sandy Beach", "#FFF8ED", "#E7C496", "#272727", "#ECF0F1"),
+            ("Material Sky Blue", "#F1FFFE", "#ADE2EB", "#272727", "#ECF0F1"),
+            ("Material Space", "#1B2240", "#303C6A", "#AD9BF6", "#383F56"),
+            ("Material Volcano", "#200000", "#700000", "#00BCD4", "#2A0000"),
+        ];
+        for (name, bg, selection, accent, band) in cases {
+            let text = body(name).unwrap_or_else(|| panic!("{name} has no body"));
+            assert!(text.contains(&format!("bg = {bg}")), "{name} lost its background");
+            assert!(
+                text.contains(&format!("selection = {selection}")),
+                "{name} lost its selection"
+            );
+            assert!(text.contains(&format!("accent = {accent}")), "{name} lost its caret colour");
+            assert!(text.contains(&format!("line_band = {band}")), "{name} lost its caret row");
+        }
     }
 }

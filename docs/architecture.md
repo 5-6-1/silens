@@ -500,11 +500,17 @@ token 各配一个滑杆更诚实的地方。
 非默认时才写，所以没动过的文件仍是那七行。文件没了、名字改了，读到的就是内置配色——包不在不是
 错误，是「没选包」。`themes/dracula.conf` 是本仓库里的一份样例。
 
-程序里还带四套**内置**配色（`src/theme_packs.rs` 的 `BUILT_IN`）：Material Ocean / Palenight /
-Darker / Lighter——JetBrains 的 Material Theme UI 那几套人眼熟悉的调子。它们和 `themes/*.conf`
-是同一份格式、同一条解析路径，所以既能在「视图 → 主题」里直接点，也能被同名文件覆盖着改；新
-装的人不必先找文件才有颜色可选。选一个包时，明暗模式跟着**包自己的底色**走（`pack_is_dark` 按
-亮度判断），否则深色包铺在浅色底上就是一套读不了的颜色，而不是一种口味。
+程序里还带十套**内置**配色（`src/theme_builtin.rs` 的 `BUILT_IN`）：Material Oceanic / Palenight /
+Darker / Lighter / Deep Ocean / Forest / Sandy Beach / Sky Blue / Space / Volcano——JetBrains 的
+Material Theme UI Lite 那套家族。每个包的底色、选区、光标色、当前行底色、行号色和分隔线色都直接
+抄自插件的 `src/main/resources/colors/Material <Name>.xml`（`CONSOLE_BACKGROUND_KEY` /
+`SELECTION_BACKGROUND` / `CARET_COLOR` / `CARET_ROW_COLOR` / `LINE_NUMBERS_COLOR` /
+`TEARLINE_COLOR`），插件没给的那几个（`text2`/`text3`/`border_soft`/`hover`/`pressed`/`guide`/
+`accent_soft`）是这两色的混合，文件开头的注释写明了比例，`the_scheme_colours_are_the_plugin_ones`
+这个测试把五个原值钉住，免得哪天手滑改了个近似值。它们和 `themes/*.conf` 是同一份格式、同一条
+解析路径，所以既能在「视图 → 主题」里直接点，也能被同名文件覆盖着改；新装的人不必先找文件才有
+颜色可选。选一个包时，明暗模式跟着**包自己的底色**走（`pack_is_dark` 按亮度判断），否则深色包铺
+在浅色底上就是一套读不了的颜色，而不是一种口味。
 
 ## 文件夹搜索是每帧一小片的
 
