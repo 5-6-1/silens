@@ -67,6 +67,20 @@ fn the_g_key_opens_the_jump_card_and_the_next_key_closes_it() {
 }
 
 #[test]
+fn the_m_key_opens_the_match_card_and_the_verb_closes_it() {
+    let ctx = egui::Context::default();
+    let mut app = app_with("(alpha)\n");
+    frame(&ctx, &mut app, Vec::new());
+    frame(&ctx, &mut app, vec![typed("m")]);
+    assert!(crate::app::helix_run::menu_wants_a_key(&ctx), "the m card lists the match verbs");
+    // The `m` is a prefix: match mode is waiting for a verb, which is what the prompt row shows.
+    assert_eq!(crate::app::helix_match::pending(&ctx), Some("m"));
+    frame(&ctx, &mut app, vec![typed("i")]);
+    assert!(crate::app::helix_run::menu(&ctx).is_none(), "mi closes the card");
+    assert_eq!(crate::app::helix_match::pending(&ctx), Some("mi"));
+}
+
+#[test]
 fn escape_closes_the_card_without_touching_the_document() {
     let ctx = egui::Context::default();
     let mut app = app_with("alpha beta\n");

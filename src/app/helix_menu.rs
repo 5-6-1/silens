@@ -51,6 +51,7 @@ enum Kind {
     Space,
     Goto,
     Buffers,
+    Match,
 }
 
 impl Menu {
@@ -106,8 +107,34 @@ impl Menu {
         }
     }
 
+    /// `m`: the match verbs, in the order hx's own keymap lists them. Like `g`, the card only
+    /// names what may follow — the `m` itself still reaches the translator, which puts match mode
+    /// in its verb stage.
+    pub(crate) fn match_hint() -> Self {
+        Self {
+            title: "m".to_owned(),
+            footer: "<m>".to_owned(),
+            rows: pair_rows(&[
+                ("m", "跳到配对的括号"),
+                ("s", "给选区加一层包围"),
+                ("d", "删掉包围"),
+                ("r", "换掉包围"),
+                ("i", "选中括号里面"),
+                ("a", "连括号一起选中"),
+            ]),
+            chosen: 0,
+            freshly: true,
+            kind: Kind::Match,
+        }
+    }
+
     pub(crate) fn is_goto(&self) -> bool {
         self.kind == Kind::Goto
+    }
+
+    /// Whether this card belongs to a prefix that is waiting for the rest of its command.
+    pub(crate) fn is_match(&self) -> bool {
+        self.kind == Kind::Match
     }
 
     fn action(&self, row: usize) -> Action {

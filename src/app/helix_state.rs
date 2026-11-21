@@ -66,7 +66,7 @@ pub(crate) fn pending_text(ctx: &egui::Context) -> Option<String> {
 
 /// Whether a prefix card is waiting for the reader's next key.
 pub(crate) fn menu_wants_a_key(ctx: &egui::Context) -> bool {
-    menu(ctx).is_some_and(|menu| menu.is_goto())
+    menu(ctx).is_some_and(|menu| menu.is_goto() || menu.is_match())
 }
 
 /// Whether plain keys belong to the translator this frame (as opposed to being typed).
