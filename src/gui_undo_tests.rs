@@ -110,7 +110,7 @@ fn a_clean_document_keeps_its_text_and_its_caret() {
 fn the_text_surface_does_not_undo_by_itself() {
     // The frame-level behaviour above is the proof; this is the reason it stays true. A second
     // `doc.undo()` anywhere in the key handler is one line away from bringing the double undo back.
-    let source = include_str!("app/viewer_input.rs");
+    let source = include_str!("app/view/viewer_input.rs");
     assert!(!source.contains("doc.undo()"), "undo belongs to the action layer alone");
     assert!(!source.contains("doc.redo()"), "redo belongs to the action layer alone");
 }
