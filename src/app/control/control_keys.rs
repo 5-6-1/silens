@@ -44,7 +44,10 @@ fn one(token: &str) -> Result<Vec<Event>, String> {
         let mut modifiers = Modifiers::NONE;
         for part in parts {
             modifiers |= match part {
-                "C" => Modifiers::CTRL,
+                // The platform reports a real Ctrl chord with `command` set as well (egui-winit does on
+                // Windows), and the classic shortcut table asks for `command`. A probe without it typed
+                // into the editor and then wondered why Ctrl-Z did nothing.
+                "C" => Modifiers { command: true, ..Modifiers::CTRL },
                 "A" | "M" => Modifiers::ALT,
                 "S" => Modifiers::SHIFT,
                 other => return Err(format!("keys: unknown modifier `{other}`")),
@@ -100,7 +103,19 @@ pub(crate) fn feed(app: &mut crate::App, ctx: &egui::Context) -> bool {
         return false;
     };
     app.pending_keys.remove(0);
-    ctx.input_mut(|input| input.events.push(event));
+    // `InputState::modifiers` only moves on `ModifiersChanged`, and the classic shortcut table
+    // asks it, not the per-event copy. A real keyboard sends that event first; a probe that
+    // skipped it typed into the document and then found Ctrl-Z dead.
+    let modifiers = match &event {
+        Event::Key { modifiers, .. } => Some(*modifiers),
+        _ => None,
+    };
+    ctx.input_mut(|input| {
+        if let Some(modifiers) = modifiers {
+            input.events.push(Event::ModifiersChanged(modifiers));
+        }
+        input.events.push(event);
+    });
     true
 }
 
