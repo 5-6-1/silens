@@ -71,3 +71,29 @@ fn bands(out: &egui::FullOutput, row_h: f32) -> Vec<egui::Rect> {
     }
     found
 }
+/// A pair decoration must never be painted in helix mode: the reader read its fill as "the
+/// brackets are selected" (`mi[` left the range on `abc` while `[` and `]` looked covered).
+#[test]
+fn no_pair_underline_is_painted_while_helix_mode_is_on() {
+    let ctx = egui::Context::default();
+    let mut app = app_with("x [abc] y\n");
+    let mut out = frame(&ctx, &mut app, Vec::new());
+    for event in crate::app::control_keys::parse("l l l m i [").expect("a key spec") {
+        out = frame(&ctx, &mut app, vec![event]);
+    }
+    // The old decoration was a full-row fill at alpha 44; the new one is a 2 px underline at 160.
+    // Neither may appear while helix mode is on.
+    let decorations = out
+        .shapes
+        .iter()
+        .filter(|shape| {
+            matches!(
+                &shape.shape,
+                egui::Shape::Rect(rect)
+                    if rect.fill.a() == 44
+                        || (rect.fill.a() == 160 && (rect.rect.height() - 2.0).abs() < 0.5)
+            )
+        })
+        .count();
+    assert_eq!(decorations, 0, "a pair decoration was painted in helix mode");
+}

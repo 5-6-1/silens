@@ -94,14 +94,17 @@ pub(crate) fn indent_guides(
     }
 }
 
-/// Tint the bracket pair around the caret, when both ends are on visible rows.
+/// Underline the bracket pair around the caret, when both ends are on visible rows.
 ///
-/// A tint, not an outline: an outlined cell reads as a stray empty text box sitting in the
-/// line (that is exactly how a reader described it), while a soft fill reads as "these two
-/// belong together", which is what other editors do.
+/// An underline, not a fill and not an outline: a filled cell reads as a selection (with `mi[` it
+/// made `[abc]` look wholly selected), and an outline reads as a stray empty text box.
 pub(crate) fn bracket_box(
-    painter: &Painter, doc: &Doc, canvas: &Canvas, first: Visual, last: Visual,
+    painter: &Painter, doc: &Doc, canvas: &Canvas, first: Visual, last: Visual, ctx: &egui::Context,
 ) {
+    // hx draws nothing for a pair, and in helix mode the reader reads any fill as selection.
+    if super::helix_run::enabled(ctx) {
+        return;
+    }
     let (first, last) = (first.get(), last.get());
     let (caret_line, caret_column) = doc.line_col(doc.caret());
     // Only the caret's neighbourhood matters, and a minified row can be hundreds of megabytes;
@@ -133,10 +136,13 @@ pub(crate) fn bracket_box(
         let x = canvas.gutter + column as f32 * advance;
         let y = canvas.row_y(super::coords::Visual::of(caret_line));
         let accent = theme::accent();
-        let tint = Color32::from_rgba_unmultiplied(accent.r(), accent.g(), accent.b(), 44);
+        // An underline, never a fill: a filled cell is indistinguishable from a selection, which
+        // is exactly how a reader read it. Helix mode skips this decoration altogether (see
+        // `viewer.rs`), so this is only the plain editor's affordance.
+        let tint = Color32::from_rgba_unmultiplied(accent.r(), accent.g(), accent.b(), 160);
         painter.rect_filled(
-            Rect::from_min_size(pos2(x - 1.0, y), vec2(advance + 2.0, canvas.row_h)),
-            2.0,
+            Rect::from_min_size(pos2(x - 1.0, y + canvas.row_h - 2.0), vec2(advance + 2.0, 2.0)),
+            1.0,
             tint,
         );
     }
