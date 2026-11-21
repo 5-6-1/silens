@@ -1,78 +1,20 @@
-//! The application object, split by responsibility so no file grows past a few
-//! hundred lines.
+//! The application object, split into groups so the shape of the code is the shape of the job.
+//!
+//! Each group directory declares its own modules and re-exports its parent, so a file inside one
+//! keeps the short paths it was written with; the group itself is re-exported here, so the rest of
+//! the crate keeps saying `crate::app::frame` no matter which directory a file sits in.
 
-pub(crate) mod actions;
+pub(crate) mod control;
+pub(crate) use self::control::*;
 pub(crate) mod edit;
 pub(crate) use self::edit::*;
-pub(crate) mod backup;
-pub(crate) mod bench;
-pub(crate) mod big_load;
-pub(crate) mod busy;
-pub(crate) mod complete;
-pub(crate) mod complete_keys;
-pub(crate) mod complete_view;
-pub(crate) mod complete_words;
-pub(crate) mod context_menu;
-pub(crate) mod control_cmds;
-pub(crate) mod control_keys;
-pub(crate) mod control_read;
-pub(crate) mod view;
-pub(crate) use self::view::*;
-mod external;
-pub(crate) mod files;
-pub(crate) mod files_window;
 pub(crate) mod find;
-pub(crate) mod find_bar;
-pub(crate) mod find_regex;
-pub(crate) mod find_scan;
-pub(crate) mod find_state;
-pub(crate) mod folder_search;
-pub(crate) mod font_names;
-pub(crate) mod fonts;
-pub(crate) mod frame;
+pub(crate) use self::find::*;
 pub(crate) mod helix;
 pub(crate) use self::helix::*;
-pub(crate) mod icons;
-pub(crate) mod icons_ink;
-pub(crate) mod job;
-pub(crate) mod keymap;
-pub(crate) mod layers_cmd;
-pub(crate) mod load_stream;
-pub(crate) mod mapped;
-pub(crate) mod mapping;
-pub(crate) mod matcher;
-pub(crate) mod menu;
-pub(crate) mod menu_badge;
-mod menu_recent;
-mod menu_row;
-mod menu_syntax;
-pub(crate) mod notice;
-pub(crate) mod notice_log;
-pub(crate) mod op;
-pub(crate) mod op_body;
-pub(crate) mod op_run;
-pub(crate) mod outline;
-mod outline_panel;
-mod overlays;
-pub(crate) mod perf;
-pub(crate) mod probe;
-pub(crate) mod quick;
-pub(crate) mod shortcut;
-pub(crate) mod shortcuts;
-pub(crate) mod sidebar;
-pub(crate) mod sidebar_tree;
-pub(crate) mod startup;
-pub(crate) mod status;
-pub(crate) mod status_hints;
-pub(crate) mod status_place;
-pub(crate) mod status_strip;
-pub(crate) mod tab_keys;
-pub(crate) mod tab_ring;
-pub(crate) mod tabs;
-pub(crate) mod tabs_lazy;
-pub(crate) mod text_util;
-pub(crate) mod typography;
-pub(crate) mod typography_panel;
-pub(crate) mod window;
+pub(crate) mod ui;
+pub(crate) use self::ui::*;
+pub(crate) mod view;
+pub(crate) use self::view::*;
 
 pub(crate) use quick::QuickOpen;

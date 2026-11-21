@@ -41,3 +41,5 @@ pub(crate) mod visual_width;
 pub(crate) mod wrap;
 pub(crate) mod wrap_hold;
 pub(crate) mod wrap_map;
+
+pub(crate) mod text_util;

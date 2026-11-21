@@ -118,12 +118,12 @@ fn the_strip_says_which_mode_the_keys_are_in() {
 fn a_submenu_label_is_painted_by_the_same_code_as_a_row() {
     // The regression was a widget swap, not a number: `menu_button` inside a popup. Counting it
     // in the menu sources is the cheapest way to keep it from coming back.
-    let view = include_str!("app/menu_view.rs");
+    let view = include_str!("app/ui/menu_view.rs");
     assert!(
         !view.contains("menu_button("),
         "the 视图 menu must draw its submenus with menu_submenu"
     );
-    let menu = include_str!("app/menu.rs");
+    let menu = include_str!("app/ui/menu.rs");
     assert_eq!(
         menu.matches("ui.menu_button(").count(),
         3,
