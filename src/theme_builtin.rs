@@ -79,4 +79,14 @@ mod tests {
     fn a_pack_that_is_not_built_in_has_no_body() {
         assert!(body("no-such-pack").is_none());
     }
+
+    /// The menu shows the pack's own name, so every built-in has to share the family prefix the
+    /// menu strips; otherwise one row would read "Material Ocean" next to "Palenight".
+    #[test]
+    fn every_built_in_name_carries_the_family_prefix() {
+        for (name, _) in BUILT_IN {
+            assert!(name.starts_with("Material "), "{name} is not named as a Material pack");
+        }
+        assert!(BUILT_IN.len() >= 8, "the family has more than the four it started with");
+    }
 }
