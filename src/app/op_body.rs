@@ -136,7 +136,7 @@ impl App {
         // The font may have changed size or family, and a text configuration has to re-lay out.
         self.fonts_dirty = true;
         self.render = None;
-        if key == "theme" {
+        if repaints_the_look(key) {
             self.theme_pending = true;
         }
         self.persist();
@@ -206,5 +206,29 @@ impl App {
             if undo { "undo" } else { "redo" },
             if dirty { "dirty" } else { "clean" }
         ))
+    }
+}
+
+/// Whether changing this setting repaints the whole look rather than just the text.
+///
+/// The mode, the pack name and the brightness each move every colour in the window, so the next
+/// frame has to install the palette again. Missing one of them is invisible in a test that only
+/// reads the settings back: the file says `Material Palenight` while the page stays as it was.
+fn repaints_the_look(key: &str) -> bool {
+    matches!(key, "theme" | "theme_name" | "brightness")
+}
+
+#[cfg(test)]
+mod look_tests {
+    use super::repaints_the_look;
+
+    #[test]
+    fn every_setting_that_moves_the_colours_repaints_the_look() {
+        for key in ["theme", "theme_name", "brightness"] {
+            assert!(repaints_the_look(key), "{key} changes the look and must install it");
+        }
+        for key in ["size", "wrap", "tab_width"] {
+            assert!(!repaints_the_look(key), "{key} does not move a colour");
+        }
     }
 }
