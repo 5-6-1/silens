@@ -232,10 +232,3 @@ pub(crate) fn selection_positions(ctx: &egui::Context) -> (usize, usize) {
     let index = all.iter().position(|range| *range == primary).unwrap_or(0);
     (index + 1, total)
 }
-
-/// The selections after the primary one, for the pass that draws a block at each.
-pub(crate) fn others(ctx: &egui::Context) -> Vec<Range> {
-    ctx.data(|data| data.get_temp::<Helix>(super::helix_run::state_id()))
-        .map(|state| state.others)
-        .unwrap_or_default()
-}

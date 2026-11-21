@@ -75,9 +75,13 @@ pub(crate) fn capture(
         },
         ..Snapshot::default()
     };
-    let primary = match doc.selection() {
-        Some((anchor, head)) => (anchor, cursor_of(doc, anchor, head)),
-        None => (doc.caret(), doc.caret()),
+    // The same one selection the band and the block are painted from.
+    let primary = match super::helix_state::selection(ui.ctx()) {
+        Some(sel) => (sel.primary.from(), sel.primary.cursor(doc)),
+        None => match doc.selection() {
+            Some((anchor, head)) => (anchor, cursor_of(doc, anchor, head)),
+            None => (doc.caret(), doc.caret()),
+        },
     };
     let others: Vec<(usize, usize)> = super::helix_run::others(ui.ctx())
         .into_iter()

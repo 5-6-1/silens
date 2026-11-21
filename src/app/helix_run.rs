@@ -15,30 +15,24 @@ use super::helix_search::{self, Prompt};
 pub(crate) use super::helix_search::set_message;
 pub(crate) use super::helix_state::{
     block_caret, close_menu, current_mode, enabled, leave_insert, menu, menu_wants_a_key, modal,
-    pending_text, publish, search_state, set_menu, set_search_state, state_id,
+    pending_text, publish, publish_caret, search_state, set_menu, set_search_state, state_id,
 };
 // The selection count and the extra selections live in `helix_multi`, beside the state they read.
 #[cfg(test)]
 pub(crate) use super::helix_multi::selection_count;
-pub(crate) use super::helix_multi::{others, selection_positions};
+pub(crate) use super::helix_multi::selection_positions;
 
-/// The cell the block cursor covers: hx's `Range::cursor`, or `None` when helix is off.
+/// The cell the block cursor covers, or `None` when helix is off.
 ///
-/// The document mirrors a range in document order and so cannot say which end the reader is on;
-/// the translator's own range can, and the drawing side must use the same answer the commands do.
+/// It comes from the one selection (`super::helix_state::selection`), which the document's own
+/// caret is only a mirror of — so the block cannot disagree with the band it sits in.
 pub(crate) fn cursor_at(ctx: &egui::Context, doc: &Doc) -> Option<usize> {
-    if !enabled(ctx) {
-        return None;
-    }
-    let state: Helix = ctx.data(|data| data.get_temp::<Helix>(state_id()).unwrap_or_default());
-    // Insert mode is the one place the model caret is ahead of the helix selection: a single-caret
-    // insertion is done by the classic editor path and never touches the helix state, so reading
-    // the selection there pinned the drawn caret where insert started while the characters went in
-    // at the real position.
-    if state.mode == super::helix::Mode::Insert {
-        return Some(doc.caret());
-    }
-    Some(state.range.cursor(doc))
+    super::helix_state::selection(ctx).map(|sel| sel.cursor(doc))
+}
+
+/// The extra selections, from the same place the primary comes from.
+pub(crate) fn others(ctx: &egui::Context) -> Vec<super::helix::Range> {
+    super::helix_state::selection(ctx).map(|sel| sel.others).unwrap_or_default()
 }
 
 /// Feed this frame's keys to the translator. Returns whether the document changed.

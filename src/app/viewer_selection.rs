@@ -33,12 +33,19 @@ pub(crate) fn draw(
     settings: &super::viewer_settings::ViewSettings<'_>, font: &FontId,
     first: super::coords::Visual, last: super::coords::Visual,
 ) {
-    let Some((from, to)) = doc.selection() else {
-        return;
+    // The one selection: in helix mode it comes from the translator's range, and only the plain
+    // editor (which has no translator) falls back to the buffer's own. Reading the buffer's mirror
+    // here is what let the band and the block come from two places.
+    let primary = match super::helix_state::selection(ui.ctx()) {
+        Some(sel) => (sel.primary.from(), sel.primary.to()),
+        None => match doc.selection() {
+            Some(found) => found,
+            None => return,
+        },
     };
     let map = settings.mapping();
     let colour = settings.palette.selection;
-    bands(ui, painter, doc, canvas, map, font, first, last, &[(from, to)], colour);
+    bands(ui, painter, doc, canvas, map, font, first, last, &[primary], colour);
     draw_others(ui, painter, doc, canvas, settings, font, first, last);
 }
 
@@ -54,9 +61,11 @@ pub(crate) fn draw_others(
     settings: &super::viewer_settings::ViewSettings<'_>, font: &FontId,
     first: super::coords::Visual, last: super::coords::Visual,
 ) {
-    let ranges: Vec<(usize, usize)> = super::helix_run::others(ui.ctx())
+    // The extras come from the same one selection the primary does, never from the buffer mirror.
+    let ranges: Vec<(usize, usize)> = super::helix_state::selection(ui.ctx())
+        .map(|sel| sel.others_as_pairs())
+        .unwrap_or_default()
         .into_iter()
-        .map(|range| (range.from(), range.to()))
         .filter(|(from, to)| to > from)
         .collect();
     if ranges.is_empty() {

@@ -896,6 +896,14 @@ hx 的 `Space f` 打开自己的文件选择器（`file_picker`）：一张卡�
   Match mode exists as `ms` (surround), `md` (delete a pair), `mr` (replace a pair) and `mm` (jump
   to the matching bracket); multi-selection as `C`, `,`, `s`, `S`, `A-s`, `K` and `A-K`; macros as
   `Q` / `q`.
+- **选区只有一个来源**：`Helix.range` / `Helix.others`（`src/app/helix_state.rs`）是唯一的真相，
+  `helix_state::selection()` 是唯一的读取口。主光标的色块取 `Range::cursor(doc)`，主选区色带的
+  两端、额外选区的色带与块都取同一处，`--cmd view` 也读它；文档缓冲区里的 caret/selection
+  （`helix_apply::sync` 写进去的那份）只是给文本缓冲区自己用的镜像，绘制一律不读（helix 模式外
+  才回落到 `doc.selection()`）。`src/gui_band_tests.rs` 是这条规则的守卫：`mi[` 之后色带必须正好
+  从 `a` 起、到 `]` 的左沿止，块落在 `c` 上——用行自身的 `galley.pos_from_cursor` 量。读者报告的
+  「两个括号看着都被选中」hx 也一样：`x [ square brackets ] y` 上 `f b m i ] d` 在 hx 25.07.1
+  得到 `x [] y`，括号内侧含两端空格，那格块本来就压在 `]` 左边的空格上。
 
 ## Deliberately absent
 

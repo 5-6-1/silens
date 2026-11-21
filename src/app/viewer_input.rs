@@ -252,6 +252,9 @@ pub(crate) fn keyboard(
             _ => {}
         }
     }
+    // Insert-mode edits move the buffer's caret; publishing it here keeps the one selection the
+    // drawing side reads saying exactly what the buffer says, so the block cannot freeze.
+    super::helix_run::publish_caret(ui.ctx(), doc);
     changed
 }
 

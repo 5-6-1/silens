@@ -4,7 +4,8 @@
 //! both come here, so there is one spelling for each lookup. Keeping them apart from the key
 //! handling is also what lets the run loop stay about keys rather than about egui's temp store.
 
-use super::helix::{Helix, Mode};
+use super::doc::Doc;
+use super::helix::{Helix, Mode, Range};
 use super::helix_menu::Menu;
 use super::helix_search;
 
@@ -57,6 +58,57 @@ pub(crate) fn enabled(ctx: &egui::Context) -> bool {
 
 pub(crate) fn current_mode(ctx: &egui::Context) -> Mode {
     ctx.data(|data| data.get_temp::<Helix>(state_id()).map_or(Mode::Normal, |state| state.mode))
+}
+
+/// The selection this frame draws and edits — the ONE place it comes from.
+///
+/// The document keeps its own caret and selection as a mirror, because the text buffer needs them to
+/// type and to follow an undo; nothing that draws reads that mirror any more. A band and the block
+/// over it therefore cannot come from two different places, which is how the block once sat one
+/// cell off a reversed selection and how insert typing left it frozen.
+pub(crate) struct Selections {
+    pub(crate) primary: Range,
+    pub(crate) others: Vec<Range>,
+}
+
+impl Selections {
+    /// The cell the cursor sits on, the way hx's `Range::cursor` picks it.
+    pub(crate) fn cursor(&self, doc: &Doc) -> usize {
+        self.primary.cursor(doc)
+    }
+
+    /// The extra selections, as the sorted pairs the bands are painted from.
+    pub(crate) fn others_as_pairs(&self) -> Vec<(usize, usize)> {
+        self.others.iter().map(|range| (range.from(), range.to())).collect()
+    }
+}
+
+/// The selection in force, or `None` when helix mode is off: then the buffer's own is the only one.
+pub(crate) fn selection(ctx: &egui::Context) -> Option<Selections> {
+    if !enabled(ctx) {
+        return None;
+    }
+    let state: Helix = ctx.data(|data| data.get_temp::<Helix>(state_id())).unwrap_or_default();
+    Some(Selections { primary: state.range, others: state.others })
+}
+
+/// Publish the buffer's caret into the one selection, for the edits that do not go through a command.
+///
+/// Typing in insert mode moves the text buffer's caret; without this the drawn block would keep
+/// pointing at where the session started. Publishing keeps the document and the selection saying the
+/// same thing at the end of every frame.
+pub(crate) fn publish_caret(ctx: &egui::Context, doc: &Doc) {
+    if current_mode(ctx) != Mode::Insert {
+        return;
+    }
+    if selection(ctx).is_some_and(|sel| !sel.others.is_empty()) {
+        // Several cursors are written by the insert engine itself, which knows where each landed.
+        return;
+    }
+    let mut state: Helix =
+        ctx.data_mut(|data| data.get_temp::<Helix>(state_id()).unwrap_or_default());
+    state.range = Range::point(doc.caret());
+    ctx.data_mut(|data| data.insert_temp(state_id(), state));
 }
 
 /// The keys waiting for the rest of their command, for the prompt line under the status strip.

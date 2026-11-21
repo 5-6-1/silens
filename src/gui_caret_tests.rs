@@ -8,7 +8,7 @@
 
 use egui::{Event, Pos2, Rect, vec2};
 
-fn app_with(text: &str) -> crate::App {
+pub(crate) fn app_with(text: &str) -> crate::App {
     let mut app = crate::App::new();
     app.tabs.push(crate::Document::untitled());
     app.state.push(crate::TabState {
@@ -23,7 +23,9 @@ fn app_with(text: &str) -> crate::App {
     app
 }
 
-fn frame(ctx: &egui::Context, app: &mut crate::App, events: Vec<Event>) -> egui::FullOutput {
+pub(crate) fn frame(
+    ctx: &egui::Context, app: &mut crate::App, events: Vec<Event>,
+) -> egui::FullOutput {
     let input = egui::RawInput {
         screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 600.0))),
         events,
@@ -33,12 +35,12 @@ fn frame(ctx: &egui::Context, app: &mut crate::App, events: Vec<Event>) -> egui:
 }
 
 /// One painted run of text: where it starts and what it laid out.
-struct Drawn {
-    pos: Pos2,
-    galley: std::sync::Arc<egui::Galley>,
+pub(crate) struct Drawn {
+    pub(crate) pos: Pos2,
+    pub(crate) galley: std::sync::Arc<egui::Galley>,
 }
 
-fn shapes(out: &egui::FullOutput) -> (Vec<egui::Rect>, Vec<Drawn>) {
+pub(crate) fn shapes(out: &egui::FullOutput) -> (Vec<egui::Rect>, Vec<Drawn>) {
     let mut rects = Vec::new();
     let mut drawn = Vec::new();
     for clipped in &out.shapes {
@@ -58,7 +60,7 @@ fn shapes(out: &egui::FullOutput) -> (Vec<egui::Rect>, Vec<Drawn>) {
 /// `viewer_caret` fills the primary block with `palette.accent` and an extra selection's block with
 /// `accent.gamma_multiply(0.4)`; a band uses the selection colour. Width alone cannot tell them
 /// apart: a reverse range (hx's `T a`) paints a two-column band AND a one-column block.
-fn carets(out: &egui::FullOutput, row_h: f32) -> Vec<egui::Rect> {
+pub(crate) fn carets(out: &egui::FullOutput, row_h: f32) -> Vec<egui::Rect> {
     let accent = crate::theme::active().accent;
     let extra = accent.gamma_multiply(0.4);
     let mut found = Vec::new();
