@@ -323,20 +323,10 @@ mod pack_tests {
         assert!(choice("dark", None, 0).dark());
         assert!(!choice("light", None, 0).dark());
     }
-
-    /// A settings file can name a pack the family no longer ships; it must still find colours
-    /// rather than drop to the base palette.
-    #[test]
-    fn a_retired_pack_name_still_finds_its_colours() {
-        for (old, current) in [
-            ("Material Ocean", "Material Oceanic"),
-            ("Material Palenight Contrast", "Material Palenight"),
-            ("Material Lighter Contrast", "Material Lighter"),
-        ] {
-            let found = overrides(old);
-            assert!(!found.is_empty(), "{old} found no colours");
-            assert_eq!(found, overrides(current), "{old} should read as {current}");
-        }
-        assert!(overrides("no-such-pack-at-all").is_empty());
-    }
 }
+
+/// Whether a pack reaches the palette, and whether an old name still finds one. A child module so
+/// the packs file stays inside the line budget.
+#[cfg(test)]
+#[path = "theme_pack_tests.rs"]
+mod paint_tests;
