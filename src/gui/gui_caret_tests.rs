@@ -28,6 +28,7 @@ pub(crate) fn frame(
 ) -> egui::FullOutput {
     let input = egui::RawInput {
         screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 600.0))),
+        focused: true,
         events,
         ..Default::default()
     };

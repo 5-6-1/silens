@@ -62,13 +62,12 @@ pub(crate) fn pointer(
             doc.move_caret(index, false);
         }
     }
-    if response.clicked() || response.dragged() {
+    let pressed_now = ui.input(|input| input.pointer.primary_pressed());
+    let down = response.is_pointer_button_down_on();
+    if let Some(step) = pointer_move(shift, pressed_now && response.contains_pointer(), down) {
         response.request_focus();
         let index = canvas.index_at(ui, doc, map, pointer.y, pointer.x);
-        doc.move_caret(
-            index,
-            extends_selection(shift, response.dragged(), response.drag_started()),
-        );
+        doc.move_caret(index, matches!(step, PointerMove::Extend));
     }
     // A drag that leaves the view keeps scrolling: the further out, the faster.
     if response.dragged() {
@@ -258,13 +257,26 @@ pub(crate) fn keyboard(
     changed
 }
 
-/// Whether this pointer frame moves the selection's end or moves the whole selection.
+/// What a pointer frame does to the selection.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum PointerMove {
+    /// Put the caret (and the anchor) where the pointer went, starting a new selection.
+    Anchor,
+    /// Take the selection's moving end to the pointer, keeping the anchor.
+    Extend,
+}
+
+/// What this pointer frame means: a press anchors, every later frame with the button down grows.
 ///
-/// The frame a drag *starts* owns its anchor: without this a tab that opened with the caret at
-/// 0 selected 0..B when the reader dragged A→B, because every dragged frame extended from the
-/// old anchor. Shift and a continuing drag both extend; a new press never does.
-fn extends_selection(shift: bool, dragged: bool, drag_started: bool) -> bool {
-    shift || (dragged && !drag_started)
+/// The press has to anchor even when the pointer is already down, because egui only calls a
+/// gesture a drag after six pixels. Extending from the second dragged frame on — the old rule —
+/// left nothing anchored at the press, so the selection started where the threshold passed and
+/// the character the reader pressed on was never in it.
+fn pointer_move(shift: bool, pressed: bool, down: bool) -> Option<PointerMove> {
+    if pressed {
+        return Some(if shift { PointerMove::Extend } else { PointerMove::Anchor });
+    }
+    down.then_some(PointerMove::Extend)
 }
 
 #[test]
