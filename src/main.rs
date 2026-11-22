@@ -133,7 +133,11 @@ pub(crate) struct App {
 
 impl App {
     fn new() -> Self {
-        let settings = settings::Settings::load();
+        // A test must not read the machine's real settings: one developer's `key_mode`, remembered
+        // session or saved typography would otherwise decide what the suite sees. Only the running
+        // program reads the file.
+        let settings =
+            if cfg!(test) { settings::Settings::default() } else { settings::Settings::load() };
         // Pick the palette the user asked for (or the system's) before any frame.
         theme::set_dark(match settings.theme.as_str() {
             "dark" => true,
