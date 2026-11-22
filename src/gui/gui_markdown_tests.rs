@@ -56,3 +56,64 @@ fn a_document_that_is_not_markdown_has_no_pill() {
     app.set_markdown_side(true);
     assert_eq!(app.mode, before);
 }
+
+/// One frame of the real key path: the shortcut table, then the body.
+fn frame(ctx: &egui::Context, app: &mut App, events: Vec<egui::Event>) {
+    let input = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 600.0))),
+        events,
+        ..Default::default()
+    };
+    let _ = crate::test_frame::run(ctx, input, |ui| {
+        app.handle_keys(ui.ctx());
+        app.viewer_body(ui, true);
+    });
+}
+
+/// A Ctrl chord as the platform delivers it: the modifier event first, then the key.
+fn chord(key: egui::Key) -> Vec<egui::Event> {
+    let command = egui::Modifiers::CTRL.plus(egui::Modifiers::COMMAND);
+    vec![
+        egui::Event::ModifiersChanged(command),
+        egui::Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: command,
+        },
+    ]
+}
+
+#[test]
+fn ctrl_b_bolds_the_selection_and_one_undo_takes_it_back() {
+    let mut app = app_with_markdown("sides-d.md", "one two three\n");
+    let ctx = egui::Context::default();
+    // Opening a file fills the tab over the following frames, so wait for the source side to
+    // exist before touching it.
+    for _ in 0..60 {
+        if app.state[0].edit.editor.is_some() {
+            break;
+        }
+        frame(&ctx, &mut app, Vec::new());
+    }
+    // Select `two` in the source: the formatting chords work on the text, not the page.
+    {
+        let doc = app.state[0].edit.editor.as_mut().expect("a source side");
+        doc.move_caret(4, false);
+        doc.move_caret(7, true);
+    }
+    frame(&ctx, &mut app, chord(egui::Key::B));
+    let text = whole(&app);
+    assert_eq!(text, "one **two** three\n");
+
+    frame(&ctx, &mut app, chord(egui::Key::Z));
+    let text = whole(&app);
+    assert_eq!(text, "one two three\n", "one command, one undo step");
+}
+
+/// The active tab's text, read the way the editor holds it.
+fn whole(app: &App) -> String {
+    let doc = app.state[0].edit.editor.as_ref().expect("a source side");
+    doc.slice(0, doc.len())
+}

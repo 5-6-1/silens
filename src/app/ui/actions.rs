@@ -128,6 +128,11 @@ impl App {
         // function keys stay, because hx binds no verb to them.
         let plain = !super::helix_run::enabled(ctx);
         let classic = |key: egui::Key| plain && command && pressed(key);
+        // Formatting owns its chords while a Markdown source is on screen; the check lives beside
+        // the command it runs, so this file stays a table of window shortcuts.
+        if self.markdown_chords(ctx) {
+            return;
+        }
         // A key the reader bound runs before any built-in shortcut: that is how one takes a key
         // away from its default. The frame ends here so the default cannot fire as well.
         if self.apply_custom_keys(ctx) {

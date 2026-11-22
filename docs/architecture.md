@@ -839,3 +839,22 @@ Mica（Windows 11 的 `DWMWA_SYSTEMBACKDROP_TYPE`）是**窗口属性**，不是
   `ui/tabs.rs`）都调它，谁也不判断 Mica 开没开。
 - 窗口本身要 `.with_transparent(true)`，并且 `clear_color` 在 Mica 生效时返回全透明，否则带子底下
   是一层不透明的交换链，看起来和没开一样。
+
+## Markdown：先改源码，再改页面
+
+Markdown 被当成**两个视图**，不是所见即所得：`语法` 是源码，`已编排` 是渲染页。状态栏的
+`Aa` 胶囊写的是当前那一侧（`Aa 语法` / `Aa 已编排格式`），点它或走 `视图 → Markdown` 切换。
+判定在 `src/app/view/markdown_side.rs::is_markdown`：解析出的配置叫 Markdown，**或者**存在一个
+叫 Markdown 的配置收这个后缀——`.md` 打开在源码侧，此时解析出的名字还是「默认」。
+
+第一阶段（本文件写作时已实现）的全部格式化命令都落在源码上：
+
+- 命令在 `src/app/edit/markdown_format.rs`，`Format` 枚举是唯一的名字表（粗体、斜体、删除线、
+  行内代码、链接、标题 1–6、项目符号、编号、表格）。
+- **一条命令一个撤销步**：`apply` 自己开一个编辑器会话（`doc.session(true/false)`），所以 `u`
+  一次就把标记和插入的文本一起收回，和 `ms`、`>` 的规矩一致。
+- 行级命令（标题、列表）把选区**放回它刚改的那几行**，所以再按一次是「把同一块去掉标记」，而不是
+  只作用于一行；跨行选区落在行首的那一行不算被碰过。
+- 两个入口共用同一份命令：菜单行的格式条（`src/app/ui/markdown_toolbar.rs`）与键位
+  `Ctrl+B` / `Ctrl+I`（`markdown_side::markdown_chords`，在经典快捷键表之前取键，否则 `Ctrl+B`
+  会同时打开侧栏）。

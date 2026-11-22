@@ -50,4 +50,51 @@ impl App {
         }
         self.toggle_mode();
     }
+
+    /// Run one formatting command on the active Markdown source.
+    ///
+    /// The command edits the buffer inside one editor session (`markdown_format::apply`), so one
+    /// `u` takes back the markers and the inserted text together — the same rule `ms` and `>`
+    /// follow.
+    pub(crate) fn markdown_format(&mut self, format: crate::app::edit::markdown_format::Format) {
+        if !self.editable() {
+            return;
+        }
+        let index = self.active;
+        let Some(state) = self.state.get_mut(index) else {
+            return;
+        };
+        let Some(doc) = state.edit.editor.as_mut() else {
+            return;
+        };
+        if crate::app::edit::markdown_format::apply(doc, format, None) {
+            state.edit.dirty = true;
+            self.focus_editor = true;
+        }
+    }
+
+    /// Take Notepad's three formatting chords when a Markdown source is on screen.
+    ///
+    /// Returns `true` when a chord fired, so the caller stops and the same press cannot also open
+    /// the sidebar (Ctrl+B) or a dialog. Ctrl+K waits for the link dialog and is deliberately not
+    /// listed yet.
+    pub(crate) fn markdown_chords(&mut self, ctx: &egui::Context) -> bool {
+        use crate::app::edit::markdown_format::Format;
+        if self.mode != crate::Mode::Edit || !self.is_markdown() {
+            return false;
+        }
+        let command = ctx.input(|input| input.modifiers.command);
+        let shift = ctx.input(|input| input.modifiers.shift);
+        if !command || shift {
+            return false;
+        }
+        let mut taken = false;
+        for (key, format) in [(egui::Key::B, Format::Bold), (egui::Key::I, Format::Italic)] {
+            if ctx.input(|input| input.key_pressed(key)) {
+                self.markdown_format(format);
+                taken = true;
+            }
+        }
+        taken
+    }
 }

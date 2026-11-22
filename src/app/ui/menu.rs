@@ -102,6 +102,16 @@ impl App {
             ui.menu_button("视图", |ui| self.view_menu(ui, &mut action));
             // The middle of the bar: the reader's quick tools, if any are configured.
             super::toolbar::bar(ui, &self.settings.tools, &mut action);
+            // A Markdown source gets its own formatting strip, in the same middle slot: the tools
+            // are window commands, these are document commands, and the reader asked for the
+            // keyboard to stay quiet about things that only make sense on a page.
+            if self.mode == Mode::Edit && self.is_markdown() {
+                let mut format = None;
+                super::markdown_toolbar::bar(ui, &mut format);
+                if let Some(format) = format {
+                    self.markdown_format(format);
+                }
+            }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.add_space(8.0);
                 let help =
