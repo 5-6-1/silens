@@ -174,3 +174,24 @@ fn the_page_takes_one_column_inside_a_horizontal_row() {
     let width = sizes[0];
     assert!(width <= 320.0, "three paragraphs stacked inside one 300px column: {width}");
 }
+
+/// A tap on a table cell names a byte inside that cell's word, which is what makes the cell
+/// editable: the caret goes to the word the reader pointed at.
+#[test]
+fn a_tap_on_a_cell_lands_in_that_cell_s_word() {
+    let source = "| name | age |\n| --- | --- |\n| Ada | 36 |\n";
+    let ctx = egui::Context::default();
+    let input = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0))),
+        ..Default::default()
+    };
+    let mut bytes = Vec::new();
+    crate::test_frame::run(&ctx, input, |ui| {
+        for cell in blocks(source).iter().filter(|block| block.text() == "Ada") {
+            let drawn = galley(ui, &cell.text());
+            bytes.push(byte_at(cell, &drawn, at(&drawn, 1)));
+        }
+    });
+    let start = source.find("Ada").expect("the word in the source");
+    assert_eq!(bytes, vec![start + 1]);
+}
