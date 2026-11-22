@@ -73,6 +73,8 @@ impl App {
 
     /// The renderer path: give the configuration a view and drain its commands.
     pub(crate) fn render_body(&mut self, ui: &mut egui::Ui) {
+        // The page and the source are one document: the buffer exists on both sides.
+        self.ensure_buffer();
         // A page drawn from the file on disk would show the reader yesterday's text. The buffer is
         // the truth, so hand the renderer what it holds — one source, not a copy of it.
         let source = self.tabs.get(self.active).and_then(|_| {

@@ -106,6 +106,50 @@ impl App {
 
     /// Take Notepad's three formatting chords when a Markdown source is on screen.
     ///
+    /// A key pressed on the rendered page is not thrown away: the page shows the buffer, so typing
+    /// means editing it. The character lands at the caret and the window steps to 语法, where the
+    /// caret is drawn. Editing in place on the page needs the viewer's input split from its
+    /// painting, which is the next slice.
+    pub(crate) fn markdown_typed(&mut self, ctx: &egui::Context) -> bool {
+        if !self.markdown_rendered() {
+            return false;
+        }
+        let typed: String = ctx.input(|input| {
+            input
+                .events
+                .iter()
+                .filter_map(|event| match event {
+                    egui::Event::Text(text) => Some(text.as_str()),
+                    _ => None,
+                })
+                .collect()
+        });
+
+        if typed.is_empty() {
+            return false;
+        }
+        let index = self.active;
+        let Some(state) = self.state.get_mut(index) else {
+            return false;
+        };
+        let Some(doc) = state.edit.editor.as_mut() else {
+            return false;
+        };
+        let at = crate::app::helix::helix_state::caret(ctx, doc);
+        doc.session(true);
+        doc.replace_range(at, at, &typed);
+        doc.session(false);
+        doc.move_caret(at + typed.len(), false);
+        state.edit.dirty = true;
+        // The character has been used: leaving it in the queue made the key table insert it a
+        // second time in the same frame, so one press typed two.
+        ctx.input_mut(|input| input.events.retain(|event| !matches!(event, egui::Event::Text(_))));
+        self.set_markdown_side(false);
+        self.focus_editor = true;
+        true
+    }
+
+    ///
     /// Returns `true` when a chord fired, so the caller stops and the same press cannot also open
     /// the sidebar (Ctrl+B) or a dialog. Ctrl+K waits for the link dialog and is deliberately not
     /// listed yet.
@@ -235,6 +279,9 @@ impl App {
     /// selection lives — `helix_state` when the key map is Helix's, the buffer otherwise — and the
     /// tab then flips to the side that can be typed in.
     pub(crate) fn markdown_tapped(&mut self, ctx: &egui::Context, at: usize) {
+        // A tap meant nothing before the page had a buffer to point into: build it first, then
+        // the byte the reader clicked has somewhere to land.
+        self.ensure_buffer();
         if !self.is_markdown() {
             return;
         }

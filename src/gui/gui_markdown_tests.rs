@@ -74,6 +74,16 @@ fn a_document_that_is_not_markdown_has_no_pill() {
 }
 
 /// One frame of the real key path: the shortcut table, then the body.
+/// One typed character through the window's own frame, so the page's input path really runs.
+fn frame_typed(ctx: &egui::Context, app: &mut App, text: &str) {
+    let input = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 600.0))),
+        events: vec![egui::Event::Text(text.to_owned())],
+        ..Default::default()
+    };
+    crate::test_frame::run(ctx, input, |ui| app.frame_body(ui));
+}
+
 fn frame(ctx: &egui::Context, app: &mut App, events: Vec<egui::Event>) -> egui::FullOutput {
     let input = egui::RawInput {
         screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 600.0))),
@@ -191,6 +201,28 @@ fn ctrl_b_bolds_the_selection_and_one_undo_takes_it_back() {
     frame(&ctx, &mut app, chord(egui::Key::Z));
     let text = whole(&app);
     assert_eq!(text, "one two three\n", "one command, one undo step");
+}
+
+/// A key pressed on the page edits the buffer instead of being dropped, and the window steps to
+/// the side that draws the caret.
+#[test]
+fn a_keystroke_on_the_page_edits_the_buffer() {
+    let mut app = app_with_markdown("sides-typed.md", "one two\n");
+    let ctx = egui::Context::default();
+    app.run(crate::app::control::op::Op::Config("Markdown".to_owned()));
+    app.settings.markdown_page = false;
+    app.set_markdown_side(true);
+    assert!(app.markdown_rendered(), "the case starts on the page");
+    let texts = window_texts(&ctx, &mut app);
+    assert!(texts.iter().any(|text| text == "one two"), "the page is up: {texts:?}");
+    // Put the caret after `one` the way a click on the page would, then come back to the page.
+    app.markdown_tapped(&ctx, 3);
+    app.set_markdown_side(true);
+    window_texts(&ctx, &mut app);
+    // One character while the page has focus.
+    frame_typed(&ctx, &mut app, "!");
+    assert!(!app.markdown_rendered(), "typing takes the reader to the source side");
+    assert_eq!(whole(&app), "one! two\n");
 }
 
 /// The page draws the buffer, not the bytes on disk: the file still says `old`, the source now
