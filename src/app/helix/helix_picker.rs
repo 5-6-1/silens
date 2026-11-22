@@ -206,7 +206,6 @@ pub(crate) fn show(ctx: &egui::Context) {
             let title = format!("Files · {}", picker.root.display());
             super::helix_menu::frame_label(
                 ui,
-                &painter,
                 &title,
                 egui::pos2(rect.left() + 10.0, rect.top()),
                 palette.card,

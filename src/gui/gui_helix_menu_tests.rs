@@ -151,11 +151,10 @@ fn the_card_label_is_drawn_whole_across_the_border() {
             }
             seen += 1;
             let drawn = egui::Rect::from_min_size(text.pos, text.galley.size());
-            // What the reader saw was the upper half of the word cut by the card's top border, so
-            // the guard is the vertical extent: the label may hang a little past a side.
+            // The label straddles the border, so the card's own clip must not cover any of it:
+            // what the reader saw was the upper half of the word cut by that border.
             assert!(
-                drawn.top() >= clipped.clip_rect.top() - 1.0
-                    && drawn.bottom() <= clipped.clip_rect.bottom() + 1.0,
+                clipped.clip_rect.contains_rect(drawn),
                 "the card label is cut: drawn {drawn:?} under clip {:?}",
                 clipped.clip_rect
             );

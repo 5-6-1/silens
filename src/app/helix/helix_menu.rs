@@ -194,7 +194,6 @@ pub(crate) fn show(ctx: &egui::Context, menu: &mut Menu) -> Option<Action> {
             theme::paint_surface(&painter, rect);
             frame_label(
                 ui,
-                &painter,
                 &menu.title,
                 egui::pos2(rect.left() + 10.0, rect.top()),
                 palette.card,
@@ -204,7 +203,6 @@ pub(crate) fn show(ctx: &egui::Context, menu: &mut Menu) -> Option<Action> {
             );
             frame_label(
                 ui,
-                &painter,
                 &menu.footer,
                 egui::pos2(rect.right() - 10.0, rect.bottom()),
                 palette.card,
@@ -291,22 +289,18 @@ pub(crate) fn show(ctx: &egui::Context, menu: &mut Menu) -> Option<Action> {
 /// looks interrupted where the label is — the way Helix's bordered block titles read.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn frame_label(
-    ui: &egui::Ui, painter: &egui::Painter, text: &str, at: egui::Pos2, fill: egui::Color32,
-    colour: egui::Color32, font: &egui::FontId, align: Align2,
+    ui: &egui::Ui, text: &str, at: egui::Pos2, fill: egui::Color32, colour: egui::Color32,
+    font: &egui::FontId, align: Align2,
 ) {
     let galley = ui.ctx().fonts_mut(|f| f.layout_no_wrap(text.to_owned(), font.clone(), colour));
-    // The label straddles a border, and the painter handed in is clipped to the card — so a label
-    // anchored on the border loses half its height, which is what the reader saw. Keep the
-    // straddle, but pull the box inside the clip when it would be cut.
-    let mut rect = align.anchor_size(at, galley.size());
-    let clip = painter.clip_rect();
-    if !clip.contains_rect(rect) {
-        let half = rect.height() * 0.5;
-        let y = at.y.clamp(clip.top() + half + 1.0, clip.bottom() - half - 1.0);
-        rect = egui::Rect::from_center_size(egui::pos2(at.x, y), rect.size());
-    }
-    painter.rect_filled(rect.expand2(vec2(3.0, 0.0)), 2.0, fill);
-    painter.galley(rect.min, galley, colour);
+    let rect = align.anchor_size(at, galley.size());
+    // The label straddles the card's border on purpose. A painter clipped to the card would shave
+    // the half that hangs outside it — which is exactly what the reader saw as "space 没显示全" —
+    // so the title goes onto the tooltip layer, above every card and clipped by nothing.
+    let layer = egui::LayerId::new(egui::Order::Tooltip, egui::Id::unique("just-open/card-label"));
+    let label = ui.ctx().layer_painter(layer);
+    label.rect_filled(rect.expand2(vec2(3.0, 0.0)), 2.0, fill);
+    label.galley(rect.min, galley, colour);
 }
 
 /// Where a card hangs: above the status strip and the prompt row, so neither is covered by it.

@@ -215,7 +215,6 @@ pub(crate) fn show(ctx: &egui::Context) {
             theme::paint_surface(&painter, rect);
             super::helix_menu::frame_label(
                 ui,
-                &painter,
                 "Commands",
                 egui::pos2(rect.left() + 10.0, rect.top()),
                 palette.card,
