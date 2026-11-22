@@ -263,7 +263,8 @@ Ctrl+Shift+Z 一起吞掉，导致重做永不生效。两处都已修，并被�
 另一边不存在。
 
 `get` / `set` 用的是文件里的键：`font_size`、`wrap`、`auto_load_large`、`theme`、
-`font_file`、`sidebar_open`、`sidebar_width`、`last_path`，以及三张表的
+`font_file`、`sidebar_open`、`sidebar_width`、`last_path`、`tools`（菜单栏中部快捷工具，
+逗号分隔的名字，未知名字保留但**不画**），以及三张表的
 `<表>.<名字>`（`typography` / `config_for` / `syntax`），外加每后缀规则的
 `rule.<后缀>.<参数>` 与按键绑定的 `key.<动作> = <组合键>`。空值删除表项，未知键返回
 `None` / `false`——不猜、不建键。

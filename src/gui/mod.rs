@@ -25,6 +25,10 @@ mod gui_complete_tests;
 mod gui_menu_tests;
 
 #[cfg(test)]
+#[path = "gui_toolbar_tests.rs"]
+mod gui_toolbar_tests;
+
+#[cfg(test)]
 #[path = "gui_helix_tests.rs"]
 mod gui_helix_tests;
 

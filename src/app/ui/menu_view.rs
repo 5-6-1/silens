@@ -154,6 +154,28 @@ impl App {
             }
             ui.close();
         }
+        // Which quick tools stand in the middle of the bar. A tick in the icon slot is the whole
+        // affordance: a menu row closes on the press, so one press per tool is what there is.
+        Self::menu_submenu(ui, Some(Glyph::Check), "工具栏", |ui| {
+            for tool in crate::app::toolbar::Tool::ALL {
+                let on = self.settings.tools.iter().any(|name| name == tool.name());
+                let glyph = on.then_some(Glyph::Check);
+                if Self::menu_row_icon(ui, glyph, tool.label(), tool.shortcut()) {
+                    let name = tool.name().to_owned();
+                    if on {
+                        self.settings.tools.retain(|kept| *kept != name);
+                    } else {
+                        self.settings.tools.push(name);
+                    }
+                    self.settings.save();
+                }
+            }
+            ui.separator();
+            if Self::menu_row(ui, "全部隐藏", "") {
+                self.settings.tools.clear();
+                self.settings.save();
+            }
+        });
         ui.separator();
         let fullscreen = ui.input(|input| input.viewport().fullscreen).unwrap_or(false);
         if Self::menu_row_icon(

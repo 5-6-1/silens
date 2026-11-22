@@ -13,3 +13,6 @@ pub(crate) mod settings;
 
 /// `crate::settings` used to be the file `settings.rs`, so its names must keep resolving from here.
 pub(crate) use self::settings::*;
+
+/// The `tools` line's names, re-exported so `crate::settings::tool_names` keeps working.
+pub(crate) use self::settings::{default_tools, tool_names};

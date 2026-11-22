@@ -19,6 +19,7 @@ impl Settings {
             "theme" => self.theme.clone(),
             "renderer" => self.renderer.clone(),
             "theme_name" => self.theme_name.clone()?,
+            "tools" => self.tools.join(", "),
             "brightness" => self.brightness.to_string(),
             "font_file" => self.font_file.clone()?,
             "sidebar_open" => self.sidebar_open.to_string(),
@@ -81,6 +82,10 @@ impl Settings {
             // The appearance pack is an override layer over the built-in palette, so any name is
             // accepted here: a pack that is missing later falls back instead of failing the set.
             "theme_name" => self.theme_name = (!value.is_empty()).then(|| value.to_owned()),
+            // Tool names are validated where they are drawn, not here: a name this build does not
+            // know is one a later build may, and refusing it would block a settings file shared
+            // between the two.
+            "tools" => self.tools = crate::settings::tool_names(value),
             "brightness" => {
                 let Ok(offset) = value.parse::<i32>() else {
                     return false;

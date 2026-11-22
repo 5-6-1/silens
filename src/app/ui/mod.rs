@@ -46,6 +46,7 @@ pub(crate) mod tab_keys;
 pub(crate) mod tab_ring;
 pub(crate) mod tabs;
 pub(crate) mod tabs_lazy;
+pub(crate) mod toolbar;
 pub(crate) mod typography;
 pub(crate) mod typography_panel;
 pub(crate) mod window;

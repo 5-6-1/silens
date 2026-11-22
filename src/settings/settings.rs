@@ -4,8 +4,14 @@
 //! project keeps its "no new crates" rule; unknown keys are ignored, which makes
 //! forward/backward compatibility free.
 
-use std::fs;
 use std::path::PathBuf;
+
+mod tools;
+pub(crate) use self::tools::{default_tools, tool_names};
+
+/// Where the file lives, and the two calls that touch it.
+mod file;
+pub use self::file::path;
 
 /// How plain keys behave: they type, or they move.
 ///
@@ -70,6 +76,10 @@ pub struct Settings {
     /// driver leaves behind). `renderer = auto` then opens the CPU shell instead of a window
     /// that takes half a second a frame.
     pub software_adapter: bool,
+    /// The quick tools in the middle of the menu bar, by name (`save`, `undo`, ...).
+    ///
+    /// Names, not a type: a tool added later needs no migration, and an unknown one is not drawn.
+    pub tools: Vec<String>,
     /// Profiles laid over this file, in the order they were mounted.
     pub mount: Vec<String>,
     /// Which profile supplied each key. Derived at load, never written: it is how `render` knows
@@ -114,25 +124,13 @@ impl Default for Settings {
             brightness: 0,
             renderer: "auto".to_owned(),
             software_adapter: false,
+            tools: default_tools(),
             mount: Vec::new(),
             sources: Default::default(),
             session: Vec::new(),
             typography: Default::default(),
         }
     }
-}
-
-pub fn path() -> Option<PathBuf> {
-    // A test binary must never read or rewrite the reader's own file: `App::new` loads the
-    // settings and any `persist` writes them back, so a test that toggles wrap would change the
-    // real window's next launch. Under `cfg(test)` everything goes to one throwaway directory.
-    if cfg!(test) {
-        return Some(std::env::temp_dir().join("just-open-tests").join("settings.conf"));
-    }
-    let base = std::env::var_os("APPDATA")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))?;
-    Some(base.join("just-open").join("settings.conf"))
 }
 
 impl Settings {
@@ -142,19 +140,6 @@ impl Settings {
     /// is clamped where it is parsed, so `repeat` cannot be asked for a line-length amount.
     pub(crate) fn indent_unit(&self) -> String {
         if self.indent_tabs { "\t".to_owned() } else { " ".repeat(usize::from(self.tab_width)) }
-    }
-
-    pub fn load() -> Self {
-        let Some(path) = path() else {
-            return Self::default();
-        };
-        let Ok(text) = fs::read_to_string(path) else {
-            return Self::default();
-        };
-        let mut settings = Settings::parse(&text);
-        // Mounted profiles are laid over the reader's own file, never into it.
-        crate::layers::apply(&mut settings);
-        settings
     }
 
     /// Read settings from a text block: what `load` does, without the file.
@@ -198,6 +183,9 @@ impl Settings {
                 "adapter" => {
                     settings.software_adapter = value.trim().eq_ignore_ascii_case("software")
                 }
+                // A comma list of tool names; an empty value means "no tools", which is a real
+                // choice rather than "unset", so it is written and honoured.
+                "tools" => settings.tools = tool_names(value),
                 "font_file" => settings.font_file = Some(value.to_owned()),
                 // The mount list is the reader's decision about layers, so it lives in their
                 // file; a profile may not mount another profile (`layers::apply` skips it).
@@ -259,16 +247,6 @@ impl Settings {
             }
         }
         settings
-    }
-
-    pub fn save(&self) {
-        let Some(path) = path() else {
-            return;
-        };
-        if let Some(parent) = path.parent() {
-            let _ = fs::create_dir_all(parent);
-        }
-        let _ = fs::write(path, self.render());
     }
 
     /// The reader's own file: what `save` writes, and what the next launch will read before any

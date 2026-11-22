@@ -39,6 +39,10 @@ impl crate::settings::Settings {
         }
         text.push_str(&format!("sidebar_open = {}\n", self.sidebar_open));
         text.push_str(&format!("sidebar_width = {}\n", self.sidebar_width));
+        // Only when it is not the default row of four, so the file stays as short as the decision.
+        if self.tools != crate::settings::default_tools() {
+            text.push_str(&format!("tools = {}\n", self.tools.join(", ")));
+        }
         text.push_str("\n[session]\n");
         for tab in &self.session {
             text.push_str(&format!("session = {tab}\n"));

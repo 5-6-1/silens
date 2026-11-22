@@ -39,10 +39,20 @@ fn what_render_writes_is_what_parse_reads() {
     assert!(settings.set("typography.rs", "size=15"));
     assert!(settings.set("config_for.txt", "Markdown"));
     assert!(settings.set("auto_load_large", "false"));
+    assert!(settings.set("tools", "save, goto, no_such_tool"));
     let back = Settings::parse(&settings.render());
     assert_eq!(back.get("typography.rs").as_deref(), Some("size=15"));
     assert_eq!(back.get("config_for.txt").as_deref(), Some("Markdown"));
     assert!(!back.auto_load_large);
+    // The list keeps the reader's order, and a name this build does not know is kept rather than
+    // silently dropped: the bar skips it, so a settings file shared with a later build survives
+    // a save here.
+    assert_eq!(back.tools, vec!["save".to_owned(), "goto".to_owned(), "no_such_tool".to_owned()]);
+    assert!(crate::app::toolbar::Tool::parse("no_such_tool").is_none());
+    assert_eq!(
+        crate::app::toolbar::Tool::parse("goto").map(crate::app::toolbar::Tool::name),
+        Some("goto")
+    );
 }
 
 /// The settings file stores typography per configuration name; this pins the format.

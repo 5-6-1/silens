@@ -38,6 +38,8 @@ pub(crate) enum Glyph {
     Fullscreen,
     Pin,
     Keyboard,
+    /// A tick: a setting that is on, and a tool that sits in the bar.
+    Check,
 }
 use super::icons_ink::ink;
 

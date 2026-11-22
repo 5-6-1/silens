@@ -280,5 +280,11 @@ pub(super) fn ink(glyph: Glyph) -> Ink {
             circles: NO_CIRCLES,
             boxes: &[(2.4, 5.6, 11.2, 7.6)],
         },
+        // A tick: two strokes, no box, so it reads as a mark rather than a button.
+        Glyph::Check => Ink {
+            lines: &[&[(2.8, 8.4), (6.6, 12.0), (13.2, 4.0)]],
+            circles: NO_CIRCLES,
+            boxes: &[],
+        },
     }
 }
