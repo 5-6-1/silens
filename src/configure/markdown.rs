@@ -90,15 +90,23 @@ impl Render for MarkdownRender {
         });
 
         let (markdown, directory) = {
-            let Data::Text(text) = view.doc.data() else {
-                ui.label("not a text document");
-                return;
-            };
             let directory = match view.doc.source() {
                 Source::Direct(path) => path.parent().map(|parent| parent.to_path_buf()),
                 _ => None,
             };
-            (text.text.clone(), directory)
+            // The buffer wins over the file: the page and its source are one document, and the
+            // bytes on disk are what the reader last saved, not what they are looking at.
+            let text = super::markdown_page::published_source(ui.ctx()).or_else(|| {
+                match view.doc.data() {
+                    Data::Text(text) => Some(text.text.clone()),
+                    _ => None,
+                }
+            });
+            let Some(text) = text else {
+                ui.label("not a text document");
+                return;
+            };
+            (text, directory)
         };
         // A document's own folder is the base for its relative images: without this, every
         // `![](images/a.png)` looked in the process's working directory and came up blank.

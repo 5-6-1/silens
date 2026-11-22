@@ -193,6 +193,27 @@ fn ctrl_b_bolds_the_selection_and_one_undo_takes_it_back() {
     assert_eq!(text, "one two three\n", "one command, one undo step");
 }
 
+/// The page draws the buffer, not the bytes on disk: the file still says `old`, the source now
+/// says `live`, and 已编排 must show what the reader is looking at.
+#[test]
+fn the_page_draws_the_buffer_and_not_the_file() {
+    let mut app = app_with_markdown("sides-live.md", "old\n");
+    let ctx = egui::Context::default();
+    app.run(crate::app::control::op::Op::Config("Markdown".to_owned()));
+    app.settings.markdown_page = true;
+    // The app notices the fixture is newer than the session and reloads it; let that settle first,
+    // or the reload would replace the buffer this case is about.
+    window_texts(&ctx, &mut app);
+    window_texts(&ctx, &mut app);
+    // The buffer's own text, written the way an edit would leave it; the `Document` still holds
+    // what the fixture wrote to disk.
+    app.state[0].edit.editor = Some(crate::app::doc::Doc::new("live\n".to_owned()));
+    app.set_markdown_side(true);
+    let texts = window_texts(&ctx, &mut app);
+    assert!(texts.iter().any(|text| text == "live"), "the page shows the buffer: {texts:?}");
+    assert!(!texts.iter().any(|text| text == "old"), "not the file on disk: {texts:?}");
+}
+
 /// The active tab's text, read the way the editor holds it.
 fn whole(app: &App) -> String {
     let doc = app.state[0].edit.editor.as_ref().expect("a source side");

@@ -40,6 +40,29 @@ fn tap_id() -> egui::Id {
     egui::Id::unique("just-open/markdown-tap")
 }
 
+/// Publish the text the page should draw: the live buffer, never the bytes on disk.
+///
+/// The page and its source are one document, so a page reading `Document` would show what was
+/// saved rather than what the reader typed. `App` writes the snapshot every frame before the
+/// renderer runs; the configuration has no way to reach the buffer itself.
+pub(crate) fn publish_source(ctx: &egui::Context, text: Option<String>) {
+    if let Some(text) = text {
+        ctx.data_mut(|data| data.insert_temp(source_id(), text));
+    } else {
+        ctx.data_mut(|data| data.remove_temp::<String>(source_id()));
+    }
+}
+
+/// The snapshot `publish_source` left, if any. A renderer with a buffer in front of it reads this
+/// instead of the file's text; without one it falls back to the document.
+pub(crate) fn published_source(ctx: &egui::Context) -> Option<String> {
+    ctx.data(|data| data.get_temp::<String>(source_id()))
+}
+
+fn source_id() -> egui::Id {
+    egui::Id::unique("just-open/markdown-source")
+}
+
 /// Draw the page and report the byte a click landed on.
 pub(crate) fn page(
     ui: &mut egui::Ui, source: &str, size: f32, palette: &crate::theme::Palette,

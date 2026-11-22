@@ -73,6 +73,9 @@ impl App {
 
     /// The renderer path: give the configuration a view and drain its commands.
     pub(crate) fn render_body(&mut self, ui: &mut egui::Ui) {
+        // A page drawn from the file on disk would show the reader yesterday's text: the buffer
+        // is the truth, so hand the renderer what it holds before anything is painted.
+        self.publish_markdown_source(ui.ctx());
         let index = self.active;
         let config = self.resolved_config();
         let width = ui.available_width();
