@@ -1,0 +1,165 @@
+//! What the rendered page says, and where each word of it came from.
+//!
+//! The rendered side is drawn by `egui_commonmark`, which lays text out but keeps no link back to
+//! the source. Editing inside the page needs exactly that link, so this module builds it from the
+//! parser: every visible run of characters carries the byte range it was written from, and a
+//! position inside the drawn text resolves to a byte offset in the document.
+//!
+//! The rule that makes this honest: **a run's range covers only the characters the reader sees**.
+//! `**bold**` is drawn as `bold`, so its range is the four letters, not the asterisks; a code span
+//! loses its backticks the same way. Clicking the middle of a word therefore lands in the word, and
+//! a later edit never eats a marker it did not show.
+
+// The consumer is the editable rendered page, which is the next step of this phase; until it
+// lands, the only callers are this module's own tests. Drop this the moment a non-test caller
+// exists — the dead-code lint is what keeps a half-built layer honest.
+#![allow(dead_code)]
+
+use std::ops::Range;
+
+use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
+
+/// What a block of the page is, in the terms editing cares about.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Kind {
+    Heading(u8),
+    Paragraph,
+    Item,
+    TableCell,
+    Code,
+    Quote,
+}
+
+/// One run of visible characters and the source bytes behind them.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub(crate) struct Run {
+    pub(crate) text: String,
+    pub(crate) source: Range<usize>,
+}
+
+/// A block of the page: what it is, where it sits in the source, and its text run by run.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub(crate) struct Block {
+    pub(crate) kind: Kind,
+    pub(crate) source: Range<usize>,
+    pub(crate) runs: Vec<Run>,
+}
+
+impl Block {
+    /// The source byte behind the `offset`-th visible character of this block.
+    ///
+    /// A position past the last character clamps to the end of the last run, which is where a click
+    /// past a line's words belongs.
+    pub(crate) fn source_at(&self, offset: usize) -> usize {
+        let mut seen = 0;
+        for run in &self.runs {
+            let chars = run.text.chars().count();
+            if offset < seen + chars {
+                let within: usize = run.text.chars().take(offset - seen).map(char::len_utf8).sum();
+                return run.source.start + within;
+            }
+            seen += chars;
+        }
+        self.runs.last().map_or(self.source.start, |run| run.source.end)
+    }
+
+    /// Every character the block draws, run together — what a hit test measures against.
+    pub(crate) fn text(&self) -> String {
+        self.runs.iter().map(|run| run.text.as_str()).collect()
+    }
+}
+
+/// Parse `text` into the blocks the page draws, with their source ranges.
+pub(crate) fn blocks(text: &str) -> Vec<Block> {
+    let mut blocks: Vec<Block> = Vec::new();
+    // The block whose runs are being collected, and the kinds still open around it.
+    let mut open: Vec<Kind> = Vec::new();
+    for (event, range) in Parser::new_ext(text, Options::all()).into_offset_iter() {
+        match event {
+            Event::Start(tag) => {
+                let kind = match tag {
+                    Tag::Heading { level, .. } => Some(Kind::Heading(heading_level(level))),
+                    Tag::Paragraph => Some(Kind::Paragraph),
+                    Tag::Item => Some(Kind::Item),
+                    Tag::TableCell => Some(Kind::TableCell),
+                    Tag::CodeBlock(_) => Some(Kind::Code),
+                    Tag::BlockQuote(_) => Some(Kind::Quote),
+                    _ => None,
+                };
+                if let Some(kind) = kind {
+                    open.push(kind);
+                    blocks.push(Block { kind, source: range.clone(), runs: Vec::new() });
+                }
+            }
+            Event::End(tag) => {
+                let closes = matches!(
+                    tag,
+                    TagEnd::Heading(_)
+                        | TagEnd::Paragraph
+                        | TagEnd::Item
+                        | TagEnd::TableCell
+                        | TagEnd::CodeBlock
+                        | TagEnd::BlockQuote(_)
+                );
+                if closes {
+                    open.pop();
+                }
+            }
+            Event::Text(text) => {
+                if !open.is_empty() {
+                    push(&mut blocks, Run { source: range.clone(), text: text.into_string() });
+                }
+            }
+            Event::Code(code) => {
+                // A code span's event covers the backticks; the reader sees only what is between.
+                let source = trim_ticks(text, range.clone());
+                if !open.is_empty() {
+                    push(&mut blocks, Run { source, text: code.into_string() });
+                }
+            }
+            _ => {}
+        }
+    }
+    // A block with nothing visible (an empty paragraph, a fence of blank lines) has no place to
+    // click, and keeping it would only make indices ambiguous.
+    blocks.retain(|block| !block.runs.is_empty());
+    blocks
+}
+
+/// Hand a run to the innermost open block.
+fn push(blocks: &mut [Block], run: Run) {
+    if let Some(block) = blocks.last_mut() {
+        block.runs.push(run);
+    }
+}
+
+/// Drop the backticks a code span's range includes.
+fn trim_ticks(text: &str, range: Range<usize>) -> Range<usize> {
+    let slice = &text[range.clone()];
+    let lead = slice.len() - slice.trim_start_matches('`').len();
+    let tail = slice.len() - slice.trim_end_matches('`').len();
+    let start = range.start + lead;
+    let end = (range.end - tail).max(start);
+    start..end
+}
+
+fn heading_level(level: pulldown_cmark::HeadingLevel) -> u8 {
+    use pulldown_cmark::HeadingLevel as Level;
+    match level {
+        Level::H1 => 1,
+        Level::H2 => 2,
+        Level::H3 => 3,
+        Level::H4 => 4,
+        Level::H5 => 5,
+        Level::H6 => 6,
+    }
+}
+
+/// The source byte behind a click that landed on `offset` characters into `block`.
+pub(crate) fn caret_at(blocks: &[Block], block: usize, offset: usize) -> Option<usize> {
+    blocks.get(block).map(|block| block.source_at(offset))
+}
+
+#[cfg(test)]
+#[path = "markdown_map_tests.rs"]
+mod tests;

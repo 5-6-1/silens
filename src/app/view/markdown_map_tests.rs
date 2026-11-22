@@ -1,0 +1,89 @@
+//! The mapping layer's own cases: what the page shows, and which source bytes it came from.
+//!
+//! Every case here is written the way the rule is stated in `markdown_map`: a run's range covers
+//! only the characters the reader sees, so a click in the middle of a word lands in that word and
+//! never on a marker.
+
+use crate::app::view::markdown_map::{Kind, blocks, caret_at};
+
+/// The runs of the first block of a document, as `(text, source start, source end)`.
+fn runs(text: &str, index: usize) -> Vec<(String, usize, usize)> {
+    blocks(text)[index]
+        .runs
+        .iter()
+        .map(|run| (run.text.clone(), run.source.start, run.source.end))
+        .collect()
+}
+
+#[test]
+fn a_bold_word_maps_to_its_letters_and_not_to_its_markers() {
+    let text = "see **bold** here\n";
+    assert_eq!(
+        runs(text, 0),
+        vec![("see ".to_owned(), 0, 4), ("bold".to_owned(), 6, 10), (" here".to_owned(), 12, 17),]
+    );
+    // A click after the word's second character is inside `bold`, not at an asterisk.
+    let block = &blocks(text)[0];
+    assert_eq!(block.source_at(6), 8, "two characters into the run");
+    assert_eq!(text.as_bytes()[block.source_at(6)] as char, 'l');
+}
+
+#[test]
+fn a_code_span_loses_its_backticks() {
+    let text = "run `cargo test` now\n";
+    let block = &blocks(text)[0];
+    let code = block.runs.iter().find(|run| run.text == "cargo test").expect("the span");
+    assert_eq!(&text[code.source.clone()], "cargo test");
+}
+
+#[test]
+fn a_table_cell_maps_inside_its_cell() {
+    let text = "| name | age |\n| --- | --- |\n| Ada | 36 |\n";
+    let found = blocks(text);
+    let cells: Vec<&str> = found
+        .iter()
+        .filter(|block| block.kind == Kind::TableCell)
+        .flat_map(|block| block.runs.iter().map(|run| run.text.as_str()))
+        .collect();
+    assert_eq!(cells, vec!["name", "age", "Ada", "36"]);
+    let ada = found
+        .iter()
+        .find(|block| block.kind == Kind::TableCell && block.text() == "Ada")
+        .expect("the cell");
+    // The cell block spans the pipes; the *run* is the word, so the second character of the block
+    // is the word's second byte.
+    let start = text.find("Ada").expect("the word in the source");
+    let run = ada.runs.iter().find(|run| run.text == "Ada").expect("the cell's word");
+    assert_eq!(run.source, start..start + 3);
+    assert_eq!(ada.source_at(1), start + 1);
+}
+
+#[test]
+fn a_heading_keeps_its_level_and_its_words() {
+    let text = "## Title\ntext\n";
+    let found = blocks(text);
+    assert_eq!(found[0].kind, Kind::Heading(2));
+    assert_eq!(&text[found[0].runs[0].source.clone()], "Title");
+    assert_eq!(found[1].kind, Kind::Paragraph);
+}
+
+#[test]
+fn a_position_past_the_words_stays_at_the_end_of_the_block() {
+    let text = "one two\n";
+    let block = &blocks(text)[0];
+    assert_eq!(block.source_at(99), 7, "the end of `one two`");
+}
+
+#[test]
+fn a_click_resolves_through_the_block_index() {
+    let text = "alpha\n\nbeta\n";
+    let found = blocks(text);
+    assert_eq!(caret_at(&found, 1, 0), Some(7), "the first letter of `beta`");
+    assert_eq!(caret_at(&found, 9, 0), None, "no such block");
+}
+
+#[test]
+fn an_empty_paragraph_has_nothing_to_click() {
+    // A document of blank lines draws nothing, so it offers no blocks.
+    assert!(blocks("\n\n\n").is_empty());
+}
