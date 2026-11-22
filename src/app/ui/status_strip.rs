@@ -9,7 +9,7 @@ use crate::{App, CONFIGURES, theme};
 /// shade with a hairline at each edge. `prompt` is absent outside helix mode, where nothing is ever
 /// typed on that row.
 pub(crate) fn paint_bars(painter: &egui::Painter, status: egui::Rect, prompt: Option<egui::Rect>) {
-    painter.rect_filled(status, 0.0, theme::chrome());
+    painter.rect_filled(status, 0.0, theme::band());
     painter.hline(status.x_range(), status.top(), egui::Stroke::new(1.0, theme::border()));
     let Some(prompt) = prompt else {
         return;

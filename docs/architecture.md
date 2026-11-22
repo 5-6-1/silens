@@ -825,3 +825,17 @@ CPU 外壳自己要接的东西：窗口创建、视口命令（关闭/拖动/�
 - 一个标签的代价从「读头 + 读窗 + 可能整篇读」降到一次 `fs::metadata`。
 - 填充走的是 `open()` 同一条路：命中的 `unread` 标签不清除、不新建标签，读完把内容换回它原来的槽位。
 - `unread` 的标签跳过外部改动轮询、崩溃备份、关标签时记位置——它没有正文，也没有光标。
+
+## 窗口自己的那几条带子：Mica 只借背景，不动正文
+
+Mica（Windows 11 的 `DWMWA_SYSTEMBACKDROP_TYPE`）是**窗口属性**，不是画出来的滤镜。只借给
+窗口自己的带子——标题行、菜单行、标签行、状态行——正文仍是调色板的纸色，所以阅读区的对比度
+一点没变，选区色带和光标也照旧是实色。
+
+- `src/theme/theme/mica.rs` 只做一件事：第一次要窗口时调一次 DWM，成功就把 `active()` 置真；
+  不是 Windows 11、DWM 拒绝、或者设置里没开，就一直假，带子照旧用不透明的 `chrome`。
+- 带子的颜色只有一个入口 `theme::band()`：Mica 生效时是 `chrome` 加 `VEIL_ALPHA`（205）的透明，
+  否则就是 `chrome` 本身。四个画带子的地方（`ui/frame.rs`、`ui/menu.rs`、`ui/status_strip.rs`、
+  `ui/tabs.rs`）都调它，谁也不判断 Mica 开没开。
+- 窗口本身要 `.with_transparent(true)`，并且 `clear_color` 在 Mica 生效时返回全透明，否则带子底下
+  是一层不透明的交换链，看起来和没开一样。

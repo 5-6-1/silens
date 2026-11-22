@@ -13,6 +13,9 @@ impl crate::settings::Settings {
         text.push_str(&format!("font_size = {}\n", self.font_size));
         text.push_str(&format!("wrap = {}\n", self.wrap));
         text.push_str(&format!("auto_load_large = {}\n", self.auto_load_large));
+        if self.mica {
+            text.push_str("mica = true\n");
+        }
         // Only written once they differ from what Tab did before there was a setting, so the
         // file stays as short as the decision.
         if self.tab_width != 4 {

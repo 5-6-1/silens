@@ -253,13 +253,15 @@ pub fn radius_sm() -> CornerRadius {
     CornerRadius::same(6)
 }
 
-// One place for the three chrome surfaces; see the module for why they exist.
+// The chrome surfaces, the five surface levels, and whether Mica may show through the bands.
 mod chrome;
-pub(crate) use self::chrome::{chip, floating, paint_chip, paint_surface};
-
-// The five surface levels, so the depth rule lives next to the colours it derives from.
+pub(crate) use self::chrome::{band, chip, floating, paint_chip, paint_surface};
 mod surfaces;
 pub use self::surfaces::{Surface, surface};
+mod mica;
+pub(crate) use self::mica::{active as mica, enable as enable_mica};
+#[cfg(test)]
+pub(crate) use self::mica::{forget as forget_mica, pretend as pretend_mica};
 
 /// Frame for a text input: a hairline border and a card background, so a
 /// focused field never draws egui's accent ring around the whole box.

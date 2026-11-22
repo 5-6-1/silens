@@ -14,6 +14,7 @@ impl Settings {
             "font_size" => self.font_size.to_string(),
             "wrap" => self.wrap.to_string(),
             "auto_load_large" => self.auto_load_large.to_string(),
+            "mica" => self.mica.to_string(),
             "tab_width" => self.tab_width.to_string(),
             "indent_tabs" => self.indent_tabs.to_string(),
             "theme" => self.theme.clone(),
@@ -65,6 +66,7 @@ impl Settings {
             }
             "wrap" => self.wrap = value == "true",
             "auto_load_large" => self.auto_load_large = value != "false",
+            "mica" => self.mica = value != "false",
             "tab_width" => {
                 let Ok(width) = value.parse::<u8>() else {
                     return false;

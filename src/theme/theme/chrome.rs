@@ -60,3 +60,20 @@ pub(crate) fn paint_surface(painter: &egui::Painter, rect: egui::Rect, at: Surfa
 pub(crate) fn paint_chip(painter: &egui::Painter, rect: egui::Rect, fill: egui::Color32) {
     painter.rect_filled(rect, radius_sm(), fill);
 }
+/// How much of the backdrop a band lets through: enough to read as glass, opaque enough that
+/// 13 px text keeps its contrast on it.
+pub(crate) const VEIL_ALPHA: u8 = 205;
+
+/// The colour of a band the window itself paints (caption, menu bar, tab strip, status strip).
+///
+/// Opaque normally; a veil once Mica lets the wallpaper through, so the backdrop reads as depth
+/// and the text on the band keeps its contrast. One switch decides for every band, which is why
+/// the callers never ask whether Mica is on.
+pub(crate) fn band() -> egui::Color32 {
+    let chrome = super::chrome();
+    if super::mica() {
+        egui::Color32::from_rgba_unmultiplied(chrome.r(), chrome.g(), chrome.b(), VEIL_ALPHA)
+    } else {
+        chrome
+    }
+}

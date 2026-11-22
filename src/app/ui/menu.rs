@@ -15,7 +15,7 @@ impl App {
         let mut action = None;
         self.recent_menu = self.places.recent(10);
         let rect = ui.max_rect();
-        ui.painter().rect_filled(rect, 0.0, theme::chrome());
+        ui.painter().rect_filled(rect, 0.0, theme::band());
 
         ui.horizontal_centered(|ui| {
             ui.add_space(8.0);

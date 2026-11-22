@@ -43,6 +43,11 @@ pub struct Settings {
     pub last_path: Option<PathBuf>,
     /// Read a big file whole in the background after the first paint (on unless turned off).
     pub auto_load_large: bool,
+    /// Let the Windows 11 backdrop show through the window's own bands (Mica, design A).
+    ///
+    /// Off by default and harmless when on: a build that is not Windows 11, or a DWM that
+    /// refuses, leaves every band at its opaque palette colour.
+    pub mica: bool,
     /// Sidebar visibility and width (persisted so the layout is stable).
     pub sidebar_open: bool,
     pub sidebar_width: f32,
@@ -109,6 +114,7 @@ impl Default for Settings {
             font_file: None,
             wrap: false,
             auto_load_large: true,
+            mica: false,
             last_path: None,
             sidebar_open: true,
             sidebar_width: 240.0,

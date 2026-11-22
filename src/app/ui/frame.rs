@@ -2,38 +2,8 @@
 
 use crate::*;
 
-impl eframe::App for App {
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        super::viewport_watch::note(self, ui.ctx());
-        self.frames.begin();
-        let started = std::time::Instant::now();
-        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            self.frame_body(ui);
-        }));
-        self.frames.end();
-        // The last frame's real cost: a resize that cannot keep up is what the spinner is for.
-        self.frame_ms = started.elapsed().as_secs_f32() * 1000.0;
-        if result.is_err() {
-            self.notice_error("内部错误：这一帧被跳过（详情见 %TEMP%\\just-open-panic.log）");
-        }
-        if !self.timed_first_frame {
-            self.timed_first_frame = true;
-            crate::timing("first frame");
-            // The window is created hidden so a reader never watches an empty frame while the
-            // first one is laid out; this is the moment it has something to show.
-            if std::mem::take(&mut self.hidden_until_painted) {
-                ui.ctx().send_viewport_cmd(egui::ViewportCommand::Visible(true));
-            }
-        }
-        for target in crate::app::links::drain(ui.ctx()) {
-            match target {
-                crate::app::links::Target::Web(url) => crate::app::links::open_web(&url),
-                crate::app::links::Target::File(path) => self.follow_file_link(&path),
-                crate::app::links::Target::Ignored => {}
-            }
-        }
-    }
-}
+// The eframe shell (the entry point and the window properties) lives next to the drawing loop.
+mod shell;
 
 impl App {
     pub(crate) fn frame_body(&mut self, ui: &mut egui::Ui) {
@@ -90,7 +60,7 @@ impl App {
         }
         ctx.all_styles_mut(|style| style.interaction.tooltip_delay = TOOLTIP_DELAY);
         let full = ctx.content_rect();
-        ui.painter().rect_filled(full, 0.0, theme::chrome());
+        ui.painter().rect_filled(full, 0.0, theme::band());
         // A message stays until the reader clicks; clearing on key release erased it at once.
         if ctx.input(|input| input.pointer.any_pressed()) {
             self.notice = None;

@@ -1,6 +1,7 @@
 //! The palette's own invariants: the tokens resolve, a blend moves every channel, and a hit is a
 //! selection in the same family.
 
+use super::chrome::VEIL_ALPHA;
 use super::*;
 
 #[test]
@@ -68,4 +69,28 @@ fn a_higher_surface_moves_away_from_the_paper_in_the_m3_direction() {
             assert!(high < low, "a light paper must settle: {low} -> {high}");
         }
     }
+}
+
+#[test]
+fn the_bands_are_opaque_until_mica_is_accepted() {
+    // The veil is what makes Mica visible, so it has to be a property of the band colour and not
+    // of each caller: an accepted backdrop turns every band into glass, a refused one leaves the
+    // look exactly as it was.
+    forget_mica();
+    pretend_mica(false);
+    let opaque = band();
+    assert_eq!(opaque, chrome(), "no Mica must mean the opaque chrome");
+    assert_eq!(opaque.a(), 255);
+
+    pretend_mica(true);
+    let veil = band();
+    // `Color32` stores premultiplied bytes, so the veil is compared with the same constructor
+    // rather than with the raw channels of the opaque colour.
+    let glass =
+        Color32::from_rgba_unmultiplied(chrome().r(), chrome().g(), chrome().b(), VEIL_ALPHA);
+    assert_eq!(veil, glass);
+    assert_eq!(veil.a(), VEIL_ALPHA, "an accepted backdrop must let it through");
+
+    forget_mica();
+    assert_eq!(band(), chrome(), "forgetting must restore the opaque look");
 }

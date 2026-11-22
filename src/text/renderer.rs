@@ -191,6 +191,9 @@ pub(crate) fn native_options(settings: &Settings) -> eframe::NativeOptions {
             .with_decorations(false)
             // Shown by the first painted frame, not before it (see `open`).
             .with_visible(false)
+            // Mica needs the desktop to show through what the window does not paint; without
+            // this the bands would be drawn over an opaque swap chain.
+            .with_transparent(settings.mica)
             .with_title("just-open"),
         renderer: chosen(settings),
         ..Default::default()

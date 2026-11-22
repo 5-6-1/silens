@@ -7,7 +7,7 @@ impl App {
     /// right; dragging the empty part moves the window.
     pub(crate) fn caption(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         let rect = ui.max_rect();
-        ui.painter().rect_filled(rect, 0.0, theme::chrome());
+        ui.painter().rect_filled(rect, 0.0, theme::band());
 
         // Product mark on the left: a placeholder badge until a real icon lands.
         let logo = egui::Rect::from_center_size(
