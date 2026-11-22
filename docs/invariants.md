@@ -474,3 +474,15 @@ Helix 模式下「光标在哪、哪些字节被选中」只有一个答案，�
 
 守卫：`src/gui_band_tests.rs::no_pair_underline_is_painted_while_helix_mode_is_on`
 （画面上不允许出现 alpha=44 的填充或 2 px 的括号下划线）。
+
+## 28. 鼠标指针的形状 —— 真相源：`viewer_input::dragging_text` 与画布几何
+
+一个 pass 一份 `PlatformOutput`，谁也不保证这一 pass 画过正文；因此指针形状不能只在
+「画正文的那一帧」里决定，否则拖选时 I 形与箭头会一帧一帧交替（m17923 报了两次）。
+
+- 悬停：只认**几何**（`canvas.clip.contains(点)` 且不在行号槽），不要用
+  `Response::contains_pointer()` —— 按钮抬起后的那一帧它会是 false，又是一次闪动；
+- 拖选：按下落在文字上就记一个标记（`egui::Id::unique("just-open/text-drag")`），直到
+  松开都算拖选，不管指针跑到哪；
+- 兜底：`frame_body` 结尾再问一次这个标记，命中就 `set_cursor_icon(Text)` —— 最后一次
+  设置生效，所以任何跳过正文的 pass 也保持 I 形。

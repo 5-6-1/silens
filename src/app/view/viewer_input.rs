@@ -30,23 +30,24 @@ pub(crate) fn pointer(
     // rectangle would take the primary clicks away from this one, and the caret would stop
     // moving.
     let menu = super::context_menu::attach(&response);
-    let Some(pointer) = ui.input(|input| input.pointer.interact_pos()) else {
-        return (None, menu);
-    };
-    let shift = ui.input(|input| input.modifiers.shift);
     let down = response.is_pointer_button_down_on();
-    // Over text the pointer is an I-beam; that is how a reader knows it can be placed.
-    // The gutter is not text: a click there folds (the fold gutter sets its own cursor) and must
-    // leave the caret where the reader put it last.
-    //
-    // `contains_pointer` rather than `hovered`, and the held button counts as being over the text:
-    // egui stops reporting a hovered widget while a drag is in flight, so a selection was drawn
-    // with the arrow blinking back in between I-beams (m17923).
-    let in_gutter = pointer.x < canvas.gutter;
-    if shows_text_cursor(response.contains_pointer(), down, in_gutter) {
+    // Over text the pointer is an I-beam; the gutter is not text (it folds, with its own cursor). A
+    // drag that began on the text keeps it until the button comes up (see `dragging_text`).
+    let drag_id = egui::Id::unique("just-open/text-drag");
+    let held = ui.ctx().data(|data| data.get_temp::<bool>(drag_id).unwrap_or(false));
+    let pointer = ui.input(|input| input.pointer.interact_pos().or(input.pointer.latest_pos()));
+    // Geometry, not egui's hover bookkeeping: `contains_pointer` goes false for a frame after a
+    // button comes up, which is one more arrow blink per selection.
+    let over_the_text = pointer.is_some_and(|at| canvas.clip.contains(at) && at.x >= canvas.gutter);
+    let pressed = ui.input(|input| input.pointer.primary_pressed());
+    let dragging = down && (held || (pressed && over_the_text));
+    ui.ctx().data_mut(|data| data.insert_temp(drag_id, dragging));
+    if shows_text_cursor(over_the_text, dragging, pointer.is_some_and(|at| at.x < canvas.gutter)) {
         ui.ctx().set_cursor_icon(egui::CursorIcon::Text);
     }
-    if in_gutter {
+    let Some(pointer) = pointer else { return (None, menu) };
+    let shift = ui.input(|input| input.modifiers.shift);
+    if pointer.x < canvas.gutter {
         return (None, menu);
     }
     if response.double_clicked() {
@@ -89,6 +90,12 @@ pub(crate) fn pointer(
 /// frames while a selection was being dragged.
 fn shows_text_cursor(over_the_text: bool, held: bool, in_gutter: bool) -> bool {
     (over_the_text || held) && !in_gutter
+}
+
+/// Whether a selection is being dragged right now: the frame then keeps the I-beam even on passes
+/// that never reach the body (each pass has its own platform output, so a skipped body blinked).
+pub(crate) fn dragging_text(ctx: &egui::Context) -> bool {
+    ctx.data(|data| data.get_temp::<bool>(egui::Id::unique("just-open/text-drag")).unwrap_or(false))
 }
 pub(crate) use super::viewer_ime::ime;
 
