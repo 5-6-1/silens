@@ -126,9 +126,13 @@ fn draw_block(
 ) -> Option<usize> {
     // An image is drawn as a picture, so there is no text to hit.
     if let Some(path) = image_path(block, directory) {
+        // A URI, not a Windows path: the loader wants forward slashes and three of them after the
+        // scheme for an absolute path.
+        let uri = format!("file:///{}", path.display().to_string().replace('\\', "/"));
         ui.add(
-            egui::Image::new(format!("file://{}", path.display()))
+            egui::Image::new(uri)
                 .max_width(crate::configure::markdown::PAGE_MEASURE)
+                .max_height(size * 24.0)
                 .corner_radius(crate::theme::radius_sm()),
         );
         return None;
