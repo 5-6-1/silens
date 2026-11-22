@@ -141,3 +141,31 @@ fn only_an_existing_picture_is_drawn() {
     );
     std::fs::remove_file(&picture).ok();
 }
+
+/// The page is drawn beside the outline, i.e. inside a horizontal row, and it has to open its own
+/// column there: drawn straight into the row every block would sit to the right of the last one.
+#[test]
+fn the_page_takes_one_column_inside_a_horizontal_row() {
+    let ctx = egui::Context::default();
+    let input = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0))),
+        ..Default::default()
+    };
+    let mut sizes = Vec::new();
+    crate::test_frame::run(&ctx, input, |ui| {
+        let column = egui::Rect::from_min_size(ui.cursor().min, egui::vec2(300.0, 600.0));
+        ui.scope_builder(egui::UiBuilder::new().max_rect(column), |ui| {
+            ui.horizontal_top(|ui| {
+                let page = ui
+                    .scope(|ui| {
+                        super::page(ui, "one\n\ntwo\n\nthree\n", 14.0, crate::theme::active(), None)
+                    })
+                    .response
+                    .rect;
+                sizes.push(page.width());
+            });
+        });
+    });
+    let width = sizes[0];
+    assert!(width <= 320.0, "three paragraphs stacked inside one 300px column: {width}");
+}

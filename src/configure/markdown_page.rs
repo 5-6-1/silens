@@ -59,6 +59,16 @@ pub(crate) fn page(
     ui: &mut egui::Ui, source: &str, size: f32, palette: &crate::theme::Palette,
     directory: Option<&std::path::Path>,
 ) -> Option<usize> {
+    // The caller puts the page beside the outline, in a *horizontal* row, and a block list drawn
+    // straight into that row lays every block out to the right of the last one. The page owns its
+    // own column, so it opens one however narrow the parent's remaining space is.
+    ui.vertical(|ui| blocks_ui(ui, source, size, palette, directory)).inner
+}
+
+fn blocks_ui(
+    ui: &mut egui::Ui, source: &str, size: f32, palette: &crate::theme::Palette,
+    directory: Option<&std::path::Path>,
+) -> Option<usize> {
     let blocks = markdown_map::blocks(source);
     let mut tapped = None;
     let mut cells: Vec<&Block> = Vec::new();
