@@ -48,6 +48,11 @@ pub struct Settings {
     /// Off by default and harmless when on: a build that is not Windows 11, or a DWM that
     /// refuses, leaves every band at its opaque palette colour.
     pub mica: bool,
+    /// Draw the rendered Markdown side as the editable page instead of the library preview.
+    ///
+    /// The editable page trades some typography for the link from a painted block back to its
+    /// source bytes, which is what lets a click on the page become a caret in the text.
+    pub markdown_page: bool,
     /// Sidebar visibility and width (persisted so the layout is stable).
     pub sidebar_open: bool,
     pub sidebar_width: f32,
@@ -115,6 +120,7 @@ impl Default for Settings {
             wrap: false,
             auto_load_large: true,
             mica: false,
+            markdown_page: false,
             last_path: None,
             sidebar_open: true,
             sidebar_width: 240.0,
@@ -171,6 +177,7 @@ impl Settings {
                 "wrap" => settings.wrap = value == "true",
                 "auto_load_large" => settings.auto_load_large = value != "false",
                 "mica" => settings.mica = value == "true",
+                "markdown_page" => settings.markdown_page = value == "true",
                 "tab_width" => {
                     if let Ok(width) = value.parse::<u8>() {
                         settings.tab_width = width.clamp(1, 16);

@@ -202,4 +202,32 @@ impl App {
             self.focus_editor = true;
         }
     }
+
+    /// A click on the editable page names a source byte: put the caret there and show the source.
+    ///
+    /// The page and the source are two views of one document, so the caret is written where the
+    /// selection lives — `helix_state` when the key map is Helix's, the buffer otherwise — and the
+    /// tab then flips to the side that can be typed in.
+    pub(crate) fn markdown_tapped(&mut self, ctx: &egui::Context, at: usize) {
+        if !self.is_markdown() {
+            return;
+        }
+        let index = self.active;
+        let Some(state) = self.state.get_mut(index) else {
+            return;
+        };
+        let Some(doc) = state.edit.editor.as_mut() else {
+            return;
+        };
+        let at = at.min(doc.len());
+        if crate::app::helix::Mode::Normal == crate::app::helix_run::current_mode(ctx) {
+            // The helix selection is the truth the band and the block are drawn from; the buffer's
+            // caret is only its mirror, so both are written and the mirror is written last.
+            crate::app::helix::helix_state::place_caret(ctx, doc, at);
+        } else {
+            doc.move_caret(at, false);
+        }
+        self.set_markdown_side(false);
+        self.focus_editor = true;
+    }
 }

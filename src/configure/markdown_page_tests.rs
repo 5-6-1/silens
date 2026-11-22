@@ -1,0 +1,70 @@
+//! What a point on the drawn page means: the byte behind it.
+//!
+//! These build the galley the page builds and ask `byte_at` about points inside it, which is the
+//! half of "click to edit" a headless test can prove — the other half (a real pointer) needs a
+//! window, and the frame that receives one is covered by `gui_markdown_tests`.
+//!
+//! Everything runs inside one frame: egui has no fonts before the first pass, so a galley cannot be
+//! built outside `ui`.
+
+use egui::text::LayoutJob;
+use egui::{FontFamily, FontId, TextFormat};
+
+use crate::app::view::markdown_map::blocks;
+use crate::configure::markdown_page::byte_at;
+
+fn galley(ui: &egui::Ui, text: &str) -> std::sync::Arc<egui::Galley> {
+    let mut job = LayoutJob::default();
+    job.append(
+        text,
+        0.0,
+        TextFormat {
+            font_id: FontId::new(14.0, FontFamily::Monospace),
+            color: egui::Color32::WHITE,
+            ..Default::default()
+        },
+    );
+    ui.ctx().fonts_mut(|fonts| fonts.layout_job(job))
+}
+
+fn at(galley: &egui::Galley, index: usize) -> egui::Vec2 {
+    let pos = galley.pos_from_cursor(egui::text::CCursor::new(index));
+    egui::vec2(pos.center().x, pos.center().y)
+}
+
+/// Ask the page what a point means, inside a frame that has fonts.
+fn byte_at_character(source: &str, drawn_prefix: &str, index: usize) -> usize {
+    let ctx = egui::Context::default();
+    let input = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0))),
+        ..Default::default()
+    };
+    let mut got = None;
+    crate::test_frame::run(&ctx, input, |ui| {
+        let block = &blocks(source)[0];
+        let drawn = galley(ui, &format!("{drawn_prefix}{}", block.text()));
+        got = Some(byte_at(block, &drawn, at(&drawn, index)));
+    });
+    got.expect("the frame ran")
+}
+
+#[test]
+fn a_point_on_a_letter_names_the_byte_behind_it() {
+    // A heading's four letters sit at characters 0..4; the `# ` before them is markup.
+    assert_eq!(byte_at_character("# Head\n", "", 0), 2);
+    assert_eq!(byte_at_character("# Head\n", "", 1), 3);
+    assert_eq!(byte_at_character("# Head\n", "", 3), 5);
+}
+
+#[test]
+fn a_point_inside_bold_lands_in_the_word_not_the_markers() {
+    // "a bold run" is what the page draws; character 2 is the `b` of "bold", byte 4 of the source.
+    assert_eq!(byte_at_character("a **bold** run\n", "", 2), 4);
+    assert_eq!(byte_at_character("a **bold** run\n", "", 5), 7);
+}
+
+#[test]
+fn a_list_bullet_is_not_part_of_the_text() {
+    // The bullet the page draws in front of the text is two characters the block does not own.
+    assert_eq!(byte_at_character("- item\n", "• ", 2), 2);
+}

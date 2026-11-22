@@ -52,6 +52,14 @@ impl App {
                         ui.close();
                     }
                 }
+                // The library page is prettier; this one can be clicked, and a click lands on a
+                // source byte. The choice is the reader's because the typography is better there.
+                let mark = if self.settings.markdown_page { "●" } else { "" };
+                if Self::menu_row_icon(ui, None, "可编辑页面", mark) {
+                    self.settings.markdown_page = !self.settings.markdown_page;
+                    self.settings.save();
+                    ui.close();
+                }
             });
         }
         // Folding hides a block's body; the folded row says how many lines went.

@@ -121,6 +121,22 @@ pub(crate) fn publish_caret(ctx: &egui::Context, doc: &Doc) {
     ctx.data_mut(|data| data.insert_temp(state_id(), state));
 }
 
+/// Put the one selection on `at` and move the buffer's mirror to match.
+///
+/// The other direction of [`publish_caret`]: a click on the Markdown page names a source byte, and
+/// the truth is the selection, so it is written first and the buffer is synced from it.
+pub(crate) fn place_caret(ctx: &egui::Context, doc: &mut Doc, at: usize) {
+    let Some(mut state) = ctx.data(|data| data.get_temp::<Helix>(state_id())) else {
+        doc.move_caret(at, false);
+        return;
+    };
+    state.range = Range::point(at);
+    state.others.clear();
+    let range = state.range;
+    super::helix_apply::sync(doc, range);
+    ctx.data_mut(|data| data.insert_temp(state_id(), state));
+}
+
 /// The keys waiting for the rest of their command, for the prompt line under the status strip.
 pub(crate) fn pending_text(ctx: &egui::Context) -> Option<String> {
     ctx.data(|data| data.get_temp::<Helix>(state_id())).and_then(|state| state.pending_text())

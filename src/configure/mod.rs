@@ -8,6 +8,7 @@ mod mappings;
 mod markdown;
 mod markdown_outline;
 mod markdown_outline_panel;
+pub(crate) mod markdown_page;
 mod svg;
 mod text;
 

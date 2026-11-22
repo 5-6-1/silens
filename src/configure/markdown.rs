@@ -20,6 +20,7 @@ use just_open::types::document::{Data, Document, Source};
 /// The widest the text column gets, in points. A measure of roughly 70–90 characters is what
 /// every reader, and every quick-look preview, settles on.
 const MEASURE: f32 = 780.0;
+pub(crate) const PAGE_MEASURE: f32 = MEASURE;
 
 pub struct MarkdownRender {
     pub(super) cache: CommonMarkCache,
@@ -230,7 +231,16 @@ impl Render for MarkdownRender {
                     // builds its own children; setting the surface here is what reaches them.
                     ui.style_mut().visuals.extreme_bg_color = palette.code_surface();
                     ui.style_mut().visuals.text_edit_bg_color = Some(palette.code_surface());
-                    viewer.show_with_id(page, ui, &mut self.cache, &markdown);
+                    // The editable page draws from the same run list the byte map was built from,
+                    // which is the only way a click on the page can become a caret in the source.
+                    if super::markdown_page::wanted(ui.ctx()) {
+                        if let Some(at) = super::markdown_page::page(ui, &markdown, size, &palette)
+                        {
+                            super::markdown_page::tap(ui.ctx(), at);
+                        }
+                    } else {
+                        viewer.show_with_id(page, ui, &mut self.cache, &markdown);
+                    }
                 });
             });
             scrolled = scroll.state.clamped_offset().y;

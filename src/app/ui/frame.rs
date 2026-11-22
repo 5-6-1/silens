@@ -8,6 +8,12 @@ mod shell;
 impl App {
     pub(crate) fn frame_body(&mut self, ui: &mut egui::Ui) {
         theme::begin_frame();
+        // The Markdown configuration draws whichever page the reader asked for; it has no settings
+        // of its own, so the choice is published every frame, and a tap it made is taken back here.
+        crate::configure::markdown_page::set_wanted(ui.ctx(), self.settings.markdown_page);
+        if let Some(at) = crate::configure::markdown_page::take_tap(ui.ctx()) {
+            self.markdown_tapped(ui.ctx(), at);
+        }
         // A command changed something on the server's thread: the window has to be told, or it
         // keeps the pixels from before the command.
         if self.drain_control(ui.ctx()) {

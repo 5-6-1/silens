@@ -41,11 +41,13 @@ fn what_render_writes_is_what_parse_reads() {
     assert!(settings.set("auto_load_large", "false"));
     assert!(settings.set("tools", "save, goto, no_such_tool"));
     assert!(settings.set("mica", "true"));
+    assert!(settings.set("markdown_page", "true"));
     let back = Settings::parse(&settings.render());
     assert_eq!(back.get("typography.rs").as_deref(), Some("size=15"));
     assert_eq!(back.get("config_for.txt").as_deref(), Some("Markdown"));
     assert!(!back.auto_load_large);
     assert!(back.mica, "a setting that is written but not read is a setting that does nothing");
+    assert!(back.markdown_page, "the editable page has to survive a write and a read");
     // The list keeps the reader's order, and a name this build does not know is kept rather than
     // silently dropped: the bar skips it, so a settings file shared with a later build survives
     // a save here.
