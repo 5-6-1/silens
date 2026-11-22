@@ -20,7 +20,7 @@ impl App {
         let active = self.active;
         let Some(doc) = self.state.get_mut(active).and_then(|state| state.edit.editor.as_mut())
         else {
-            return Reply::error("没有打开的标签");
+            return Reply::error("这一侧没有源码缓冲——先切到语法");
         };
         let end = end.min(doc.len());
         let start = start.min(end);
@@ -33,7 +33,7 @@ impl App {
         let active = self.active;
         let Some(doc) = self.state.get_mut(active).and_then(|state| state.edit.editor.as_mut())
         else {
-            return Reply::error("没有打开的标签");
+            return Reply::error("这一侧没有源码缓冲——先切到语法");
         };
         // A 1-based row, as `find` and `goto` report it.
         let offset = doc.index_of(row.saturating_sub(1), column);
@@ -56,7 +56,7 @@ impl App {
         let active = self.active;
         let Some(doc) = self.state.get_mut(active).and_then(|state| state.edit.editor.as_mut())
         else {
-            return Reply::error("没有打开的标签");
+            return Reply::error("这一侧没有源码缓冲——先切到语法");
         };
         if doc.mapped_arc().is_some() {
             return Reply::error("这个文件是只读的（大文件），不能用 replace");
