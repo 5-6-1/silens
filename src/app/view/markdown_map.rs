@@ -35,6 +35,19 @@ pub(crate) enum Kind {
 pub(crate) struct Run {
     pub(crate) text: String,
     pub(crate) source: Range<usize>,
+    pub(crate) style: Style,
+}
+
+/// How a run is drawn. It travels with the range because the page has to be *both* styled and
+/// mapped from the same run list: two lists would be two truths about what the reader sees.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub(crate) enum Style {
+    #[default]
+    Plain,
+    Bold,
+    Italic,
+    Strike,
+    Code,
 }
 
 /// A block of the page: what it is, where it sits in the source, and its text run by run.
@@ -74,9 +87,20 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
     let mut blocks: Vec<Block> = Vec::new();
     // The block whose runs are being collected, and the kinds still open around it.
     let mut open: Vec<Kind> = Vec::new();
+    // Inline emphasis still open around the text being read: `**a *b* c**` needs both.
+    let mut inline: Vec<Style> = Vec::new();
     for (event, range) in Parser::new_ext(text, Options::all()).into_offset_iter() {
         match event {
             Event::Start(tag) => {
+                let style = match tag {
+                    Tag::Strong => Some(Style::Bold),
+                    Tag::Emphasis => Some(Style::Italic),
+                    Tag::Strikethrough => Some(Style::Strike),
+                    _ => None,
+                };
+                if let Some(style) = style {
+                    inline.push(style);
+                }
                 let kind = match tag {
                     Tag::Heading { level, .. } => Some(Kind::Heading(heading_level(level))),
                     Tag::Paragraph => Some(Kind::Paragraph),
@@ -92,6 +116,9 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
                 }
             }
             Event::End(tag) => {
+                if matches!(tag, TagEnd::Strong | TagEnd::Emphasis | TagEnd::Strikethrough) {
+                    inline.pop();
+                }
                 let closes = matches!(
                     tag,
                     TagEnd::Heading(_)
@@ -107,14 +134,18 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
             }
             Event::Text(text) => {
                 if !open.is_empty() {
-                    push(&mut blocks, Run { source: range.clone(), text: text.into_string() });
+                    let style = style_of(&inline);
+                    push(
+                        &mut blocks,
+                        Run { source: range.clone(), text: text.into_string(), style },
+                    );
                 }
             }
             Event::Code(code) => {
                 // A code span's event covers the backticks; the reader sees only what is between.
                 let source = trim_ticks(text, range.clone());
                 if !open.is_empty() {
-                    push(&mut blocks, Run { source, text: code.into_string() });
+                    push(&mut blocks, Run { source, text: code.into_string(), style: Style::Code });
                 }
             }
             _ => {}
@@ -131,6 +162,12 @@ fn push(blocks: &mut [Block], run: Run) {
     if let Some(block) = blocks.last_mut() {
         block.runs.push(run);
     }
+}
+
+/// The emphasis a run is drawn in: the innermost marker wins, and a code span overrides both — it
+/// is drawn in the code face, not in bold code.
+fn style_of(inline: &[Style]) -> Style {
+    inline.last().copied().unwrap_or(Style::Plain)
 }
 
 /// Drop the backticks a code span's range includes.

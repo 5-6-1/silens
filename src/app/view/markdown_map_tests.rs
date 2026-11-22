@@ -4,7 +4,7 @@
 //! only the characters the reader sees, so a click in the middle of a word lands in that word and
 //! never on a marker.
 
-use crate::app::view::markdown_map::{Kind, blocks, caret_at};
+use crate::app::view::markdown_map::{Kind, Style, blocks, caret_at};
 
 /// The runs of the first block of a document, as `(text, source start, source end)`.
 fn runs(text: &str, index: usize) -> Vec<(String, usize, usize)> {
@@ -86,4 +86,28 @@ fn a_click_resolves_through_the_block_index() {
 fn an_empty_paragraph_has_nothing_to_click() {
     // A document of blank lines draws nothing, so it offers no blocks.
     assert!(blocks("\n\n\n").is_empty());
+}
+
+#[test]
+fn emphasis_travels_with_the_run_it_styles() {
+    let text = "a **bold** and *it* plus ~~gone~~ end\n";
+    let block = &blocks(text)[0];
+    let styled: Vec<(String, Style)> =
+        block.runs.iter().map(|run| (run.text.clone(), run.style)).collect();
+    assert_eq!(
+        styled,
+        vec![
+            ("a ".to_owned(), Style::Plain),
+            ("bold".to_owned(), Style::Bold),
+            (" and ".to_owned(), Style::Plain),
+            ("it".to_owned(), Style::Italic),
+            (" plus ".to_owned(), Style::Plain),
+            ("gone".to_owned(), Style::Strike),
+            (" end".to_owned(), Style::Plain),
+        ]
+    );
+    // Nested emphasis: the innermost marker decides how the run looks.
+    let nested = blocks("**bold with *slanted* inside**\n");
+    let styles: Vec<Style> = nested[0].runs.iter().map(|run| run.style).collect();
+    assert!(styles.contains(&Style::Bold) && styles.contains(&Style::Italic));
 }
