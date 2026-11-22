@@ -58,7 +58,7 @@ pub(crate) fn panel(
         .show(ui.ctx(), |ui| {
             // `card` over a page is invisible: it *is* the page. A lifted surface plus a border is
             // what makes a panel read as floating on both themes.
-            theme::surface().inner_margin(egui::Margin::symmetric(PAD_X, PAD_Y)).show(ui, |ui| {
+            theme::floating().inner_margin(egui::Margin::symmetric(PAD_X, PAD_Y)).show(ui, |ui| {
                 ui.set_width(inner.width().max(80.0));
                 // The blank part of the card belongs to the panel too: without a widget here a
                 // click on it would fall through and move the caret of the text underneath.

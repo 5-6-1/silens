@@ -62,7 +62,7 @@ impl crate::App {
         let painter = ui.painter().with_clip_rect(body);
         // A card on the page is not a signal by itself: the shadow is what makes the reader see
         // that something is happening without dimming the text they are reading.
-        crate::theme::paint_surface(&painter, card);
+        crate::theme::paint_surface(&painter, card, crate::theme::Surface::Highest);
         let centre = pos2(card.left() + 28.0, card.center().y);
         self.busy_arc(&painter, centre, 10.0);
         let text_at = pos2(centre.x + 18.0, card.center().y - galley.size().y * 0.5);

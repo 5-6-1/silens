@@ -8,7 +8,7 @@
 //! existed — `radius_sm` (6) for panel corners and pills, `radius_md` (8) for floating cards —
 //! and the palette decides every colour.
 
-use super::{border, card, hover, is_dark, radius_md, radius_sm};
+use super::{Surface, border, hover, is_dark, radius_md, radius_sm, surface as level};
 
 /// The shadow a floating surface casts. One value for all of them: the depth is the message.
 fn shadow() -> egui::epaint::Shadow {
@@ -20,12 +20,12 @@ fn shadow() -> egui::epaint::Shadow {
     }
 }
 
-/// A floating card: card fill, a hairline border, rounded corners, and the shadow.
+/// A floating card: the high surface, a hairline border, rounded corners, and the shadow.
 ///
 /// The caller adds its own padding, because how roomy a card is follows what is inside it.
-pub(crate) fn surface() -> egui::Frame {
+pub(crate) fn floating() -> egui::Frame {
     egui::Frame::new()
-        .fill(card())
+        .fill(level(Surface::High))
         .stroke(egui::Stroke::new(1.0, border()))
         .corner_radius(radius_md())
         .shadow(shadow())
@@ -36,14 +36,15 @@ pub(crate) fn chip() -> egui::Frame {
     egui::Frame::new().fill(hover()).corner_radius(radius_sm())
 }
 
-/// Paints a floating card straight onto a painter.
+/// Paints a floating card straight onto a painter, at the given elevation.
 ///
 /// The helix cards and the busy overlay place their contents themselves (rows on fixed heights,
 /// a label written over the border), so they cannot use a `Frame`; this is the same surface as
-/// [`surface`] in painter form.
-pub(crate) fn paint_surface(painter: &egui::Painter, rect: egui::Rect) {
+/// [`floating`] in painter form, with the level named because the busy overlay floats one step
+/// higher than a card that answers a key.
+pub(crate) fn paint_surface(painter: &egui::Painter, rect: egui::Rect, at: Surface) {
     painter.add(shadow().as_shape(rect, radius_md()));
-    painter.rect_filled(rect, radius_md(), card());
+    painter.rect_filled(rect, radius_md(), level(at));
     painter.rect_stroke(
         rect,
         radius_md(),

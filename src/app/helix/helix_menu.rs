@@ -191,7 +191,7 @@ pub(crate) fn show(ctx: &egui::Context, menu: &mut Menu) -> Option<Action> {
         .show(ctx, |ui| {
             let (rect, _) = ui.allocate_exact_size(vec2(width, height), egui::Sense::hover());
             let painter = card_painter(ui, rect);
-            theme::paint_surface(&painter, rect);
+            theme::paint_surface(&painter, rect, theme::Surface::High);
             frame_label(
                 ui,
                 &menu.title,

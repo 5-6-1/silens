@@ -255,13 +255,17 @@ pub fn radius_sm() -> CornerRadius {
 
 // One place for the three chrome surfaces; see the module for why they exist.
 mod chrome;
-pub(crate) use self::chrome::{chip, paint_chip, paint_surface, surface};
+pub(crate) use self::chrome::{chip, floating, paint_chip, paint_surface};
+
+// The five surface levels, so the depth rule lives next to the colours it derives from.
+mod surfaces;
+pub use self::surfaces::{Surface, surface};
 
 /// Frame for a text input: a hairline border and a card background, so a
 /// focused field never draws egui's accent ring around the whole box.
 pub fn field() -> egui::Frame {
     egui::Frame::new()
-        .fill(card())
+        .fill(surface(Surface::Low))
         .stroke(Stroke::new(1.0, border()))
         .corner_radius(radius_sm())
         .inner_margin(Margin::symmetric(6, 3))

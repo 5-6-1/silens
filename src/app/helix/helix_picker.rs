@@ -202,7 +202,7 @@ pub(crate) fn show(ctx: &egui::Context) {
         .show(ctx, |ui| {
             let (rect, _) = ui.allocate_exact_size(vec2(width, height), egui::Sense::hover());
             let painter = super::helix_menu::card_painter(ui, rect);
-            theme::paint_surface(&painter, rect);
+            theme::paint_surface(&painter, rect, theme::Surface::High);
             let title = format!("Files · {}", picker.root.display());
             super::helix_menu::frame_label(
                 ui,

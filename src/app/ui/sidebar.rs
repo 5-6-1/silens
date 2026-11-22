@@ -127,7 +127,7 @@ impl App {
 
     /// Left panel: lazily listed folder tree, click a file to open it.
     pub(crate) fn sidebar_ui(&mut self, ui: &mut egui::Ui, rect: egui::Rect) {
-        ui.painter().rect_filled(rect, 0.0, theme::chrome());
+        ui.painter().rect_filled(rect, 0.0, theme::surface(theme::Surface::Base));
         // A folder search spends a slice of this frame; the results below are what it has.
         if let Some(sidebar) = self.sidebar.as_mut() {
             sidebar.step_search();

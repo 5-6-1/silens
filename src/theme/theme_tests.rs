@@ -31,3 +31,41 @@ fn a_hit_and_a_selection_are_the_same_family() {
     assert_eq!(palette.find_current(), palette.selection);
     assert_ne!(palette.find_hit(), palette.selection);
 }
+
+fn luma(colour: egui::Color32) -> f32 {
+    0.299 * colour.r() as f32 + 0.587 * colour.g() as f32 + 0.114 * colour.b() as f32
+}
+
+#[test]
+fn each_surface_step_stands_apart_from_the_one_below_it() {
+    // Five levels, five colours: the busy overlay must not read as the paper, and a card must not
+    // read as a panel. The lowest level is the paper itself, by definition.
+    for dark in [false, true] {
+        set_dark(dark);
+        begin_frame();
+        let steps = [Surface::Lowest, Surface::Low, Surface::Base, Surface::High, Surface::Highest];
+        assert_eq!(surface(Surface::Lowest), card());
+        for pair in steps.windows(2) {
+            let (below, above) = (surface(pair[0]), surface(pair[1]));
+            assert_ne!(below, above, "{pair:?} shares one colour");
+        }
+    }
+}
+
+#[test]
+fn a_higher_surface_moves_away_from_the_paper_in_the_m3_direction() {
+    // M3's elevation tint is the primary over the surface, so on a dark paper a higher panel is
+    // lighter and on a light paper it is darker. The test states the direction rather than a hex,
+    // because the direction is the rule every pack has to satisfy.
+    for dark in [false, true] {
+        set_dark(dark);
+        begin_frame();
+        let low = luma(surface(Surface::Low));
+        let high = luma(surface(Surface::Highest));
+        if dark {
+            assert!(high > low, "a dark paper must lift: {low} -> {high}");
+        } else {
+            assert!(high < low, "a light paper must settle: {low} -> {high}");
+        }
+    }
+}

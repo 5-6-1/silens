@@ -65,7 +65,7 @@ fn card(ui: &egui::Ui, popup: &Popup, anchor: egui::Pos2) {
         .order(egui::Order::Foreground)
         .fixed_pos(egui::pos2(x, y))
         .show(ui.ctx(), |ui| {
-            theme::surface().inner_margin(egui::Margin::symmetric(6, 5)).show(ui, |ui| {
+            theme::floating().inner_margin(egui::Margin::symmetric(6, 5)).show(ui, |ui| {
                 ui.set_width(width);
                 let painter = ui.painter();
                 for (row, item) in popup.items[start..start + rows].iter().enumerate() {

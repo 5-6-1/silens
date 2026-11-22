@@ -14,7 +14,7 @@ pub(crate) fn paint_bars(painter: &egui::Painter, status: egui::Rect, prompt: Op
     let Some(prompt) = prompt else {
         return;
     };
-    painter.rect_filled(prompt, 0.0, theme::card());
+    painter.rect_filled(prompt, 0.0, theme::surface(theme::Surface::Low));
     for y in [prompt.top(), prompt.bottom()] {
         painter.hline(prompt.x_range(), y, egui::Stroke::new(1.0, theme::border()));
     }

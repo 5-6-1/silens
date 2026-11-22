@@ -112,7 +112,11 @@ impl App {
                             ui.allocate_exact_size(egui::vec2(width, 28.0), egui::Sense::click());
 
                         if active {
-                            theme::paint_chip(ui.painter(), rect, theme::card());
+                            theme::paint_chip(
+                                ui.painter(),
+                                rect,
+                                theme::surface(theme::Surface::High),
+                            );
                             ui.painter().rect_stroke(
                                 rect,
                                 theme::radius_sm(),

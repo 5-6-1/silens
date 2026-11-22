@@ -177,7 +177,7 @@ impl App {
                 if helixing { prompt.top() - theme::PROMPT_GAP } else { status.top() },
             ),
         );
-        ui.painter().rect_filled(body, 0.0, theme::card());
+        ui.painter().rect_filled(body, 0.0, theme::surface(theme::Surface::Lowest));
 
         // Sidebar: a resizable left panel holding the folder tree.
         if self.sidebar_open && self.sidebar_has_content() {
