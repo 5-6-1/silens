@@ -170,6 +170,7 @@ impl Settings {
                 }
                 "wrap" => settings.wrap = value == "true",
                 "auto_load_large" => settings.auto_load_large = value != "false",
+                "mica" => settings.mica = value == "true",
                 "tab_width" => {
                     if let Ok(width) = value.parse::<u8>() {
                         settings.tab_width = width.clamp(1, 16);
