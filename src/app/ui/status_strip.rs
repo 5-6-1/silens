@@ -100,6 +100,17 @@ impl App {
             {
                 self.cycle_config();
             }
+            // Which of a Markdown document's two sides is showing. The word is Notepad's, so a
+            // reader who knows that editor already knows what this pill means.
+            if let Some(pill) = self.markdown_pill()
+                && ui
+                    .add(egui::Button::new(egui::RichText::new(pill).size(10.5)).frame(false))
+                    .on_hover_text("点击在「语法」和「已编排」之间切换")
+                    .clicked()
+            {
+                let rendered = !self.markdown_rendered();
+                self.set_markdown_side(rendered);
+            }
             ui.label(egui::RichText::new(right_text).size(11.5).color(theme::text3()));
             // hx counts the selections on its status line, and `C` can make that more than one.
             // Its own spelling (`helix-term/src/ui/statusline.rs::render_selections`): `1 sel`

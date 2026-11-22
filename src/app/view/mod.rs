@@ -10,6 +10,7 @@ pub(crate) mod binary_body;
 pub(crate) mod coords;
 pub(crate) mod geometry;
 pub(crate) mod links;
+pub(crate) mod markdown_side;
 pub(crate) mod places;
 pub(crate) mod rainbow;
 pub(crate) mod render;

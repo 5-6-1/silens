@@ -37,6 +37,10 @@ mod gui_card_tests;
 mod gui_helix_tests;
 
 #[cfg(test)]
+#[path = "gui_markdown_tests.rs"]
+mod gui_markdown_tests;
+
+#[cfg(test)]
 #[path = "gui_chord_tests.rs"]
 mod gui_chord_tests;
 
