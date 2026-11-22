@@ -152,10 +152,13 @@ fn job_for(block: &Block, size: f32, palette: &crate::theme::Palette, cell: bool
     }
     for run in &block.runs {
         let code = run.style == Style::Code;
-        let family = if code || block.kind == Kind::Code {
-            FontFamily::Monospace
-        } else {
-            FontFamily::Proportional
+        let family = match run.style {
+            // Emphasis is a face, not a colour: a bold word has to look bold, or the page and the
+            // source disagree about what the reader is looking at.
+            _ if code || block.kind == Kind::Code => FontFamily::Monospace,
+            Style::Bold => FontFamily::Name("bold".into()),
+            Style::Italic => FontFamily::Name("italic".into()),
+            _ => FontFamily::Proportional,
         };
         let colour = match (code, block.kind) {
             (true, _) => palette.accent,

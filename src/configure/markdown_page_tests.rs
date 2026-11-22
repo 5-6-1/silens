@@ -49,6 +49,38 @@ fn byte_at_character(source: &str, drawn_prefix: &str, index: usize) -> usize {
 }
 
 #[test]
+fn a_bold_run_is_drawn_in_a_bold_face() {
+    // Emphasis in the source is emphasis on the page: the run gets the bold family, so the reader
+    // sees the same words the source says. A colour change alone reads as a different word.
+    let ctx = egui::Context::default();
+    let input = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0))),
+        ..Default::default()
+    };
+    let mut faces = Vec::new();
+    crate::test_frame::run(&ctx, input, |_ui| {
+        let block = &blocks("a **bold** and *soft* word\n")[0];
+        let job = super::job_for(block, 14.0, crate::theme::active(), false);
+        for section in &job.sections {
+            let start = section.byte_range.start.0;
+            let end = section.byte_range.end.0;
+            let text = job.text[start..end].to_owned();
+            faces.push((text, section.format.font_id.family.clone()));
+        }
+    });
+    let bold = egui::FontFamily::Name("bold".into());
+    let italic = egui::FontFamily::Name("italic".into());
+    assert!(faces.iter().any(|(text, family)| text == "bold" && *family == bold), "{faces:?}");
+    assert!(faces.iter().any(|(text, family)| text == "soft" && *family == italic), "{faces:?}");
+    assert!(
+        faces
+            .iter()
+            .any(|(text, family)| text == "a " && *family == egui::FontFamily::Proportional),
+        "plain text keeps the body face: {faces:?}"
+    );
+}
+
+#[test]
 fn a_point_on_a_letter_names_the_byte_behind_it() {
     // A heading's four letters sit at characters 0..4; the `# ` before them is markup.
     assert_eq!(byte_at_character("# Head\n", "", 0), 2);

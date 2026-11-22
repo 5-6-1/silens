@@ -36,6 +36,21 @@ pub(crate) fn install_fonts(ctx: &egui::Context, custom: Option<&str>) {
             .insert("custom".to_owned(), std::sync::Arc::new(egui::FontData::from_owned(bytes)));
     }
 
+    // Emphasis faces. egui has one weight per family, so a bold word on the rendered page needs
+    // a real bold face of its own — colour alone reads as a different word, not a stronger one.
+    for (key, path) in [
+        ("bold", "C:/Windows/Fonts/segoeuib.ttf"),
+        ("italic", "C:/Windows/Fonts/segoeuiit.ttf"),
+        ("bolditalic", "C:/Windows/Fonts/segoeuiz.ttf"),
+        ("cjk-bold", "C:/Windows/Fonts/msyhbd.ttc"),
+    ] {
+        if let Ok(bytes) = std::fs::read(path) {
+            fonts
+                .font_data
+                .insert(key.to_owned(), std::sync::Arc::new(egui::FontData::from_owned(bytes)));
+        }
+    }
+
     const CJK: [&str; 3] =
         ["C:/Windows/Fonts/msyh.ttc", "C:/Windows/Fonts/msyh.ttf", "C:/Windows/Fonts/simhei.ttf"];
     if let Some(bytes) = CJK.iter().find_map(|path| std::fs::read(path).ok()) {
@@ -90,6 +105,33 @@ pub(crate) fn install_fonts(ctx: &egui::Context, custom: Option<&str>) {
         "custom",
         if fonts.font_data.contains_key("custom") { vec!["custom".to_owned()] } else { Vec::new() },
     );
+    // Emphasis chains: the bold/italic face first, then the bold CJK face for 中文 words, then
+    // the symbol fallbacks every chain keeps.
+    let emphasis: Vec<(&str, bool)> =
+        [("bold", "bold"), ("italic", "italic"), ("bolditalic", "bolditalic")]
+            .into_iter()
+            .map(|(name, face)| (name, fonts.font_data.contains_key(face)))
+            .collect();
+    let has_bold_cjk = fonts.font_data.contains_key("cjk-bold");
+    for (name, loaded) in emphasis {
+        let mut chain = Vec::new();
+        if loaded {
+            chain.push(name.to_owned());
+        }
+        if has_bold_cjk {
+            chain.push("cjk-bold".to_owned());
+        }
+        if has_cjk {
+            chain.push("cjk".to_owned());
+        }
+        if has_symbol {
+            chain.push("symbol".to_owned());
+        }
+        if has_emoji {
+            chain.push("NotoEmoji-Regular".to_owned());
+        }
+        fonts.families.insert(egui::FontFamily::Name(name.into()), chain);
+    }
 
     ctx.set_fonts(fonts);
 }
