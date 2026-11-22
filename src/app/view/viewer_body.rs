@@ -49,6 +49,9 @@ impl crate::App {
         // Asked before the document is borrowed: whether this tab paints a mapping.
         let read_only = CONFIGURES[self.resolved_config()].read_only();
         let wrap_on = self.body_wrap();
+        // Whether this tab is a rendered Markdown page, read before the document is borrowed: the
+        // mode's keys are for plain text, and a rendered surface edits the way every editor does.
+        let rendered_markdown = CONFIGURES[self.resolved_config()].name() == "Markdown";
         // Borrowed grammars paint their own keywords, not this language's; the word list comes
         // from the suffix, because a `.mojo` file and a `.py` file share the Python grammar.
         let overlay =
@@ -180,10 +183,9 @@ impl crate::App {
             state.view.cached_dark = crate::theme::snapshot_is_dark();
             state.view.rows.clear();
         }
-        // Which keys move and which keys type is a setting, not a per-view fact.
         super::helix_run::publish(
             ui.ctx(),
-            self.settings.key_mode == crate::settings::KeyMode::Helix,
+            self.settings.key_mode == crate::settings::KeyMode::Helix && !rendered_markdown,
         );
         let settings = &mut ViewSettings {
             font_size,

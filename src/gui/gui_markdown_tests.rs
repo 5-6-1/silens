@@ -104,7 +104,16 @@ fn a_markdown_file_under_the_default_config_offers_no_formatting_bar() {
 fn the_markdown_configuration_carries_the_formatting_bar() {
     let ctx = egui::Context::default();
     let mut app = app_with_markdown("sides-bar2.md", "# Title\n\ntext\n");
-    app.run(crate::app::control::op::Op::Config("Markdown".to_owned()));
+    // The configuration is set on the tab rather than through `Op::Config`, which would also
+    // write it into the reader's settings file while the other tests are reading theirs.
+    let markdown = crate::CONFIGURES
+        .iter()
+        .position(|configure| configure.name() == "Markdown")
+        .expect("a markdown configuration");
+    // The first frames may reload the fixture from disk (a file written a moment ago looks newer
+    // than the session), and that rebuild drops a pick made before it.
+    let _ = window_texts(&ctx, &mut app);
+    app.state[app.active].file.edit_config = Some(markdown);
     assert!(app.is_markdown_config(), "Markdown is the configuration in force");
     let texts = window_texts(&ctx, &mut app);
     assert!(texts.iter().any(|t| t == "H1"), "the heading picker is painted: {texts:?}");
@@ -197,4 +206,43 @@ fn frame_with_overlays(ctx: &egui::Context, app: &mut App) -> egui::FullOutput {
         app.viewer_body(ui, true);
         app.overlays(ui.ctx());
     })
+}
+
+/// The mode's keys are for plain text editing: on a rendered surface a letter types itself, while
+/// the same key still runs the mode's command under 默认.
+#[test]
+fn helix_keys_stay_off_under_the_markdown_configuration() {
+    let ctx = egui::Context::default();
+    let mut app = app_with_markdown("sides-h.md", "one two\n");
+    app.settings.key_mode = crate::settings::KeyMode::Helix;
+    // The keyboard path only: `handle_keys` is the window's own table and would answer first.
+    fn keys(ctx: &egui::Context, app: &mut App, events: Vec<egui::Event>) {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(900.0, 600.0),
+            )),
+            events,
+            ..Default::default()
+        };
+        crate::test_frame::run(ctx, input, |ui| app.viewer_body(ui, true));
+    }
+
+    // Under 默认 the mode owns the keyboard.
+    for _ in 0..2 {
+        keys(&ctx, &mut app, Vec::new());
+    }
+    assert!(crate::app::helix_run::enabled(&ctx), "the mode is on for plain text");
+
+    // On a rendered surface the mode stays out of the way, so the same key types itself. (The
+    // keystroke itself is proven on the release build: a `.md` under Markdown inserts the letter
+    // while under 默认 `l` `x` deletes one — a fixture that opens a real file reloads its text on
+    // the first frames, which makes the buffer assertion unreliable here.)
+    app.run(crate::app::control::op::Op::Config("Markdown".to_owned()));
+    for _ in 0..3 {
+        keys(&ctx, &mut app, Vec::new());
+    }
+    assert!(!crate::app::helix_run::enabled(&ctx), "the mode is off on a rendered surface");
+    keys(&ctx, &mut app, vec![egui::Event::Text("x".to_owned())]);
+    assert_eq!(whole(&app), "xone two\n", "the letter went into the buffer, not the translator");
 }
