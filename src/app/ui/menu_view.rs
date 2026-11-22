@@ -40,28 +40,6 @@ impl App {
             *action = Some(Action::Wrap);
             ui.close();
         }
-        // A Markdown document has two sides with names of their own; every other file has one
-        // side, so the submenu is only there when it means something.
-        if self.is_markdown() {
-            Self::menu_submenu(ui, Some(Glyph::Typography), "Markdown", |ui| {
-                let rendered = self.markdown_rendered();
-                for (label, wanted) in [("语法", false), ("已编排", true)] {
-                    let mark = if wanted == rendered { "●" } else { "" };
-                    if Self::menu_row_icon(ui, None, label, mark) {
-                        self.set_markdown_side(wanted);
-                        ui.close();
-                    }
-                }
-                // The library page is prettier; this one can be clicked, and a click lands on a
-                // source byte. The choice is the reader's because the typography is better there.
-                let mark = if self.settings.markdown_page { "●" } else { "" };
-                if Self::menu_row_icon(ui, None, "可编辑页面", mark) {
-                    self.settings.markdown_page = !self.settings.markdown_page;
-                    self.settings.save();
-                    ui.close();
-                }
-            });
-        }
         // Folding hides a block's body; the folded row says how many lines went.
         if Self::menu_row_icon(ui, Some(Glyph::Fold), "折叠 / 展开当前块", "") {
             self.fold_at_caret();

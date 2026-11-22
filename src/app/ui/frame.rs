@@ -79,9 +79,6 @@ impl App {
         }
         let trace = std::env::var_os("JUST_OPEN_TIMING").is_some();
         let phase = std::time::Instant::now();
-        // Before the key table runs: a character typed on the rendered page belongs to the buffer,
-        // and the table would otherwise swallow it on the way past.
-        self.markdown_typed(&ctx);
         self.handle_keys(&ctx);
         let keys_ms = phase.elapsed().as_secs_f64() * 1000.0;
         let phase = std::time::Instant::now();

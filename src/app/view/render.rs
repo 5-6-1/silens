@@ -120,7 +120,6 @@ impl App {
                 source: source.as_deref(),
                 font: body_font,
                 find_advance,
-                query: &self.find.query,
                 doc,
                 width,
                 scroll_offset: offset,

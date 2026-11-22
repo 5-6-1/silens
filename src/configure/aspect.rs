@@ -4,9 +4,9 @@
 /// window. `纯文本` is how you *edit*, `Markdown` how you *read*; a type with no renderer
 /// has no render side at all.
 ///
-/// [`Aspect::Both`] is for a type that presents both at once — Markdown has a page to read and
-/// a source to edit, and they are the same document, so one configuration owns the two sides
-/// instead of handing the source to another name and splitting the truth.
+/// [`Aspect::Both`] is for a type that presents both at once — Markdown's page *is* its editing
+/// surface, so one configuration owns it instead of splitting the truth between a renderer and
+/// another name that would edit the same bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Aspect {
     Render,
@@ -19,7 +19,9 @@ impl Aspect {
         match self {
             Self::Render => "渲染",
             Self::Edit => "编辑",
-            Self::Both => "渲染+编辑",
+            // A type that presents both is still *one* editing surface: the page and the bytes are
+            // the same document, so the name the reader picks reads as 编辑, not as two things.
+            Self::Both => "编辑",
         }
     }
 

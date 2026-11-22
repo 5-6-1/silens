@@ -99,9 +99,9 @@ gui/mod.rs                 所有帧级测试的唯一登记处（测试模块�
 
 - 问"能不能呈现某一侧"一律用 `aspect().presents(side)` / `edits()` / `renders()`，
   **不要再写 `aspect() == Aspect::Edit`**：`Both` 在两侧都能呈现，等号比较会把它当成"不能编辑"。
-- 自动解析仍把源码交给只编辑的配置：`.md` 打开在 语法 时是 `默认`，读者点了 Markdown 才把
-  Markdown 记进标签的 `edit_config`，此后 语法 与 已编排 同名同源。
-- `--cmd select/insert/replace` 因此可以作用在 Markdown 的 语法 侧；已编排 侧没有缓冲区时
+- 自动解析仍把源码交给只编辑的配置：`.md` 打开时是 `默认`，读者点了 Markdown 才把 Markdown
+  记进标签的 `edit_config`，此后那份文档只有一个名字、一个真值。
+- `--cmd select/insert/replace` 作用在 Markdown 的缓冲区上；页面没有缓冲区时
   报错说的是"这一侧没有源码缓冲——先切到语法"，而不是"没有打开的标签"。
 
 字号、字体族、折行不是全局设置，而是**每个配置的三个参数**（`configure::typography`）。
@@ -851,14 +851,14 @@ Mica（Windows 11 的 `DWMWA_SYSTEMBACKDROP_TYPE`）是**窗口属性**，不是
 - 窗口本身要 `.with_transparent(true)`，并且 `clear_color` 在 Mica 生效时返回全透明，否则带子底下
   是一层不透明的交换链，看起来和没开一样。
 
-## Markdown：先改源码，再改页面
+## Markdown：一个编辑面，页面是它的投影
 
-Markdown 被当成**两个视图**，不是所见即所得：`语法` 是源码，`已编排` 是渲染页。状态栏的
-`Aa` 胶囊写的是当前那一侧（`Aa 语法` / `Aa 已编排格式`），点它或走 `视图 → Markdown` 切换。
+Markdown 配置只有**一个**编辑面，没有「语法 / 已编排」两个视图，也没有 `Aa` 胶囊。
+页面就是编辑面：它按 `markdown_map` 把缓冲区的字节画成块，读者看到的就是缓冲区。
 判定在 `src/app/view/markdown_side.rs::is_markdown`：解析出的配置叫 Markdown，**或者**存在一个
-叫 Markdown 的配置收这个后缀——`.md` 打开在源码侧，此时解析出的名字还是「默认」。
+叫 Markdown 的配置收这个后缀——`.md` 打开时仍是「默认」，读者选了 Markdown 才归它。
 
-第一阶段（本文件写作时已实现）的全部格式化命令都落在源码上：
+格式化命令都落在缓冲区上（页面画的是同一份字节，所以命令的结果下一帧就在页面上）：
 
 - 命令在 `src/app/edit/markdown_format.rs`，`Format` 枚举是唯一的名字表（粗体、斜体、删除线、
   行内代码、链接、标题 1–6、项目符号、编号、表格）。
@@ -867,13 +867,14 @@ Markdown 被当成**两个视图**，不是所见即所得：`语法` 是源码�
 - 行级命令（标题、列表）把选区**放回它刚改的那几行**，所以再按一次是「把同一块去掉标记」，而不是
   只作用于一行；跨行选区落在行首的那一行不算被碰过。
 - 两个入口共用同一份命令：菜单行的格式条（`src/app/ui/markdown_toolbar.rs`）与键位
-  `Ctrl+B` / `Ctrl+I`（`markdown_side::markdown_chords`，在经典快捷键表之前取键，否则 `Ctrl+B`
-  会同时打开侧栏）。
+  `Ctrl+B` / `Ctrl+I` / `Ctrl+Shift+X` / `Ctrl+E` / `Ctrl+K`
+  （`markdown_side::markdown_chords`，在经典快捷键表之前取键，否则 `Ctrl+B` 会同时打开侧栏）。
+- Helix 键位只在「默认」配置生效；Markdown 配置是插入式编辑，`Esc` 只提交当前块。
 
 ## Markdown：页面上的每个字都知道自己从哪个字节来
 
-`已编排` 侧目前由 `egui_commonmark` 画，它只排版、不保留源区间，所以「在页面里点着改」没法直接做。
-第一步是**映射层** `src/app/view/markdown_map.rs`：用已经直接依赖的 `pulldown-cmark` 解析，
+页面由我们自己画，因为 `egui_commonmark` 只排版、不保留源区间，「在页面里点着改」就没法直接做。
+基础是**映射层** `src/app/view/markdown_map.rs`：用已经直接依赖的 `pulldown-cmark` 解析，
 把页面拆成块（标题/段落/列表项/表格单元格/代码块/引用），每块里再拆成「可见字符的 run」，
 每个 run 带上它的源码字节区间。
 
@@ -885,13 +886,10 @@ Markdown 被当成**两个视图**，不是所见即所得：`语法` 是源码�
 `caret_at(blocks, block, offset)` 是对外的入口。测试就按这条规矩写：粗体词、行内代码、表格单元格、
 标题层级、超出末尾的点击、空段落（不产出块，因为没有可点的地方）。
 
-消费者是 `src/configure/markdown_page.rs`：设置项 `markdown_page` 为真时，`已编排` 侧不再交给
-`egui_commonmark`，而是用同一份块表自己画（标题/段落/列表/引用/代码/表格行），每块一个 galley，
-命中走 `byte_at(block, galley, 指针)` —— 块的字符索引直接由 galley 给出，列表项再扣掉那两个
-不属于正文的 `• ` 字符，于是「点到哪个字」和「源码第几个字节」是同一个事实。
-点击后 `App::markdown_tapped` 把那个字节写成选区（Helix 键位下写 `helix_state::place_caret`，
-其余写缓冲区光标），并切回 `语法` 侧供继续输入。
+画它的是 `src/configure/markdown_page.rs`：用同一份块表（标题/段落/列表/引用/代码/表格行），
+每块一个 galley，命中走 `byte_at(block, galley, 指针)` —— 块的字符索引直接由 galley 给出，
+列表项再扣掉那两个不属于正文的 `• ` 字符，于是「点到哪个字」和「源码第几个字节」是同一个事实。
+粗体与斜体用真实字面（`src/app/ui/fonts.rs` 注册 `bold` / `italic` / `bolditalic` 家族）。
 
-代价与边界：粗体/斜体没有合成字面（egui 没有粗体），页面只有字号、等宽与引用底色；
-图片、任务列表、围栏内高亮暂时仍只在库页面里有。因此这是**读者可选的开关**，不是默认。
-下一步是表格单元格的就地编辑（在页面上改字、写回源码），最后才是加删行列。
+下一步是块会话：点一块就把那一块换成原始 `TextEdit`，离开时写回缓冲区——页面其余部分照旧画，
+所以「在页面上改字」与「在源码里改字」写的是同一份字节。

@@ -125,6 +125,9 @@ pub(crate) fn publish_caret(ctx: &egui::Context, doc: &Doc) {
 ///
 /// The other direction of [`publish_caret`]: a click on the Markdown page names a source byte, and
 /// the truth is the selection, so it is written first and the buffer is synced from it.
+// The page's click path lands here once the block session names the byte; until then its own test
+// is the only caller.
+#[allow(dead_code)]
 pub(crate) fn place_caret(ctx: &egui::Context, doc: &mut Doc, at: usize) {
     let Some(mut state) = ctx.data(|data| data.get_temp::<Helix>(state_id())) else {
         doc.move_caret(at, false);

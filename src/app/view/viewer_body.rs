@@ -10,13 +10,6 @@ impl crate::App {
     /// Draw the active tab through the unified viewer.
     pub(crate) fn viewer_body(&mut self, ui: &mut egui::Ui, editable: bool) {
         let index = self.active;
-        // The Markdown configuration draws whichever page the reader asked for, and it has no
-        // settings of its own: the choice is published here — the one draw path — and a tap it made
-        // is taken back before any key is read.
-        crate::configure::markdown_page::set_wanted(ui.ctx(), self.settings.markdown_page);
-        if let Some(at) = crate::configure::markdown_page::take_tap(ui.ctx()) {
-            self.markdown_tapped(ui.ctx(), at);
-        }
         // `Ctrl-c` needs the file's comment token, and the keys run during this frame's apply,
         // so publish it before the viewer takes the keys.
         super::helix_comment::publish(ui.ctx(), self.active_path().as_deref());

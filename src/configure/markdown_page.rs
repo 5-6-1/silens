@@ -7,52 +7,13 @@
 //! what a run carries here is its *position* and its code/quote colouring.
 //!
 //! Drawn: headings, paragraphs, list items (with their task boxes), quotes, code blocks, images
-//! and table rows. Tapping a block returns the source byte under the pointer.
+//! and table rows. A click on a word reports the source byte behind it, which is what makes the
+//! page an editing surface rather than a picture.
 
 use egui::text::LayoutJob;
 use egui::{FontFamily, FontId, TextFormat};
 
 use crate::app::view::markdown_map::{self, Block, Kind, Style};
-
-/// Whether the reader asked for this page instead of the library one. It lives in temp data
-/// because the configuration that draws has no settings of its own; `App` sets it every frame.
-pub(crate) fn set_wanted(ctx: &egui::Context, wanted: bool) {
-    ctx.data_mut(|data| data.insert_temp(wanted_id(), wanted));
-}
-pub(crate) fn wanted(ctx: &egui::Context) -> bool {
-    ctx.data(|data| data.get_temp::<bool>(wanted_id()).unwrap_or(false))
-}
-
-/// The byte a tap landed on, waiting for `App` to act on it this frame.
-pub(crate) fn tap(ctx: &egui::Context, at: usize) {
-    ctx.data_mut(|data| data.insert_temp(tap_id(), at));
-}
-
-pub(crate) fn take_tap(ctx: &egui::Context) -> Option<usize> {
-    ctx.data_mut(|data| data.remove_temp::<usize>(tap_id()))
-}
-
-fn wanted_id() -> egui::Id {
-    egui::Id::unique("just-open/markdown-page")
-}
-
-fn tap_id() -> egui::Id {
-    egui::Id::unique("just-open/markdown-tap")
-}
-
-/// A cheap fingerprint of the text a page is about to draw.
-///
-/// The viewer keys its parse cache by an id, and that id used to carry the *document's* size —
-/// the file's, which does not move when the buffer is edited. Keying it by the text instead is
-/// what makes the page follow the buffer.
-pub(crate) fn fingerprint(text: &str) -> u64 {
-    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
-    for byte in text.as_bytes() {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    hash
-}
 
 /// Draw the page and report the byte a click landed on.
 pub(crate) fn page(
