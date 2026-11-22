@@ -86,6 +86,65 @@ fn frame(ctx: &egui::Context, app: &mut App, events: Vec<egui::Event>) -> egui::
     })
 }
 
+/// Every string the window really painted, one entry per galley.
+fn painted_texts(output: &egui::FullOutput) -> Vec<String> {
+    fn walk(shape: &egui::Shape, out: &mut Vec<String>) {
+        match shape {
+            egui::Shape::Text(text) => out.push(text.galley.text().to_owned()),
+            egui::Shape::Vec(shapes) => {
+                for shape in shapes {
+                    walk(shape, out);
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    for clipped in &output.shapes {
+        walk(&clipped.shape, &mut out);
+    }
+    out
+}
+
+/// Two frames of the whole window (menu bar, body, status), because the menu bar lays itself out
+/// one frame before it paints.
+fn window_texts(ctx: &egui::Context, app: &mut App) -> Vec<String> {
+    let input = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 600.0))),
+        ..Default::default()
+    };
+    let first = crate::test_frame::run(ctx, input.clone(), |ui| app.frame_body(ui));
+    let mut texts = painted_texts(&first);
+    let second = crate::test_frame::run(ctx, input, |ui| app.frame_body(ui));
+    texts.extend(painted_texts(&second));
+    texts
+}
+
+/// The formatting bar belongs to the Markdown configuration, not to the `.md` suffix: under 默认
+/// this file is an ordinary text file and must not offer Markdown commands.
+#[test]
+fn a_markdown_file_under_the_default_config_offers_no_formatting_bar() {
+    let ctx = egui::Context::default();
+    let mut app = app_with_markdown("sides-bar.md", "# Title\n\ntext\n");
+    assert!(!app.is_markdown_config(), "默认 is the configuration in force");
+    let texts = window_texts(&ctx, &mut app);
+    assert!(!texts.iter().any(|t| t == "H1"), "no heading picker under 默认: {texts:?}");
+    assert!(!texts.iter().any(|t| t == "B"), "no bold button under 默认: {texts:?}");
+}
+
+/// …and the other way round: the Markdown configuration carries the bar even while it shows the
+/// rendered page, which is the pairing the reader expects.
+#[test]
+fn the_markdown_configuration_carries_the_formatting_bar() {
+    let ctx = egui::Context::default();
+    let mut app = app_with_markdown("sides-bar2.md", "# Title\n\ntext\n");
+    app.run(crate::app::control::op::Op::Config("Markdown".to_owned()));
+    assert!(app.is_markdown_config(), "Markdown is the configuration in force");
+    let texts = window_texts(&ctx, &mut app);
+    assert!(texts.iter().any(|t| t == "H1"), "the heading picker is painted: {texts:?}");
+    assert!(texts.iter().any(|t| t == "B"), "the bold button is painted: {texts:?}");
+}
+
 /// A Ctrl chord as the platform delivers it: the modifier event first, then the key.
 fn chord(key: egui::Key) -> Vec<egui::Event> {
     let command = egui::Modifiers::CTRL.plus(egui::Modifiers::COMMAND);
@@ -105,6 +164,9 @@ fn chord(key: egui::Key) -> Vec<egui::Event> {
 fn ctrl_b_bolds_the_selection_and_one_undo_takes_it_back() {
     let mut app = app_with_markdown("sides-d.md", "one two three\n");
     let ctx = egui::Context::default();
+    // The chords belong to the Markdown configuration, so choose it the way a reader does; the
+    // suffix alone no longer enables them.
+    app.run(crate::app::control::op::Op::Config("Markdown".to_owned()));
     // Opening a file fills the tab over the following frames, so wait for the source side to
     // exist before touching it.
     for _ in 0..60 {
@@ -138,6 +200,7 @@ fn whole(app: &App) -> String {
 fn ctrl_k_asks_for_the_address_instead_of_writing_an_empty_link() {
     let mut app = app_with_markdown("sides-e.md", "see more\n");
     let ctx = egui::Context::default();
+    app.run(crate::app::control::op::Op::Config("Markdown".to_owned()));
     for _ in 0..60 {
         if app.state[0].edit.editor.is_some() {
             break;

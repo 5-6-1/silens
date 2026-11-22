@@ -40,6 +40,16 @@ impl App {
         self.is_markdown() && matches!(self.mode, Mode::View)
     }
 
+    /// Whether the configuration in force is Markdown itself.
+    ///
+    /// The formatting bar and its chords belong to the Markdown configuration, not to a file
+    /// written with a `.md` suffix: a `.md` opened under 默认 is an ordinary text file and must
+    /// not offer Markdown commands, while a `.md` opened under Markdown must offer them even
+    /// while it shows its rendered side.
+    pub(crate) fn is_markdown_config(&self) -> bool {
+        CONFIGURES[self.resolved_config()].name() == "Markdown"
+    }
+
     /// The word the status strip shows: `None` when this document has no Markdown sides.
     ///
     /// The renderer's own name for that state is what Notepad prints (`Aa 已编排格式`); the source
@@ -67,6 +77,12 @@ impl App {
     /// `u` takes back the markers and the inserted text together — the same rule `ms` and `>`
     /// follow.
     pub(crate) fn markdown_format(&mut self, format: crate::app::edit::markdown_format::Format) {
+        // A command pressed on the rendered page edits the source, so show the source: the reader
+        // asked for the change and has to be able to see it. Moving the side first matters,
+        // because the rendered side is not editable and would otherwise refuse the command.
+        if self.markdown_rendered() {
+            self.set_markdown_side(false);
+        }
         if !self.editable() {
             return;
         }
@@ -90,7 +106,7 @@ impl App {
     /// listed yet.
     pub(crate) fn markdown_chords(&mut self, ctx: &egui::Context) -> bool {
         use crate::app::edit::markdown_format::Format;
-        if self.mode != crate::Mode::Edit || !self.is_markdown() {
+        if !self.is_markdown_config() {
             return false;
         }
         let command = ctx.input(|input| input.modifiers.command);
@@ -116,6 +132,11 @@ impl App {
 
     /// Ask for a link's address (and, when nothing is selected, its words).
     pub(crate) fn open_link_dialog(&mut self) {
+        // Same rule as a formatting command: a link written from the rendered page edits the
+        // source, so the source is what the reader is shown.
+        if self.markdown_rendered() {
+            self.set_markdown_side(false);
+        }
         if !self.editable() || !self.is_markdown() {
             return;
         }
