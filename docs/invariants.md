@@ -487,3 +487,14 @@ Helix 模式下「光标在哪、哪些字节被选中」只有一个答案，�
   松开都算拖选，不管指针跑到哪；
 - 兜底：`frame_body` 结尾再问一次这个标记，命中就 `set_cursor_icon(Text)` —— 最后一次
   设置生效，所以任何跳过正文的 pass 也保持 I 形。
+
+## 页面上的小控件要单独登记，不能靠外层 Response
+
+Markdown 页面的正文块自己就是一个 `Sense::click()` 区域，任务框在它内部又登记了更小的
+`ui.interact(...)`。egui 把点击交给**后登记的**那个区域，所以 `draw_block` 里外层的
+`response.clicked()` 对「点在框上」是 false —— 只问外层，点方框永远没反应。
+
+规则：块内的可点区域各自登记（id 用 `block.source.start` 之类稳定值，不用内容哈希），
+命中判断用**几何**（`in_box` / `box_rect`），写操作不在绘制里做，而是给 shell 抛一个
+`configure::Command`（如 `Command::ToggleTask(at)`），由 `App` 在 `doc.session(true/false)`
+里改字节，从而一次点击恰好一步 undo。

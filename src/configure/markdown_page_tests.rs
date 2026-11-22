@@ -222,3 +222,32 @@ fn a_code_fence_is_drawn_in_the_editor_s_colours() {
     assert_eq!(text, "fn main() {}\n", "the job has to carry the block's own text");
     assert!(colours >= 2, "a Rust fence should not be one colour, sections: {colours}");
 }
+
+/// The box is the two characters a bullet stands in for, so a point anywhere on them is a box
+/// click and a point on the words is not.
+#[test]
+fn the_box_is_painted_in_the_bullet_s_two_cells() {
+    let ctx = egui::Context::default();
+    let input = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0))),
+        ..Default::default()
+    };
+    let mut got = Vec::new();
+    crate::test_frame::run(&ctx, input, |ui| {
+        let block = &blocks("- [ ] todo\n")[0];
+        let drawn = galley(ui, &format!("\u{2610} {}", block.text()));
+        let rect = super::box_rect(&drawn, egui::Pos2::ZERO);
+        got.push((
+            rect.min.x,
+            rect.max.x,
+            drawn.size().x,
+            super::in_box(&drawn, egui::vec2(4.0, 4.0)),
+            super::in_box(&drawn, egui::vec2(rect.max.x + 40.0, 4.0)),
+        ));
+    });
+    let (left, right, width, on_box, past) = got.pop().expect("the frame ran");
+    assert_eq!(left, 0.0, "the box starts at the bullet");
+    assert!(right > left && right < width, "the box ends before the words: {right} of {width}");
+    assert!(on_box, "a point on the box is a box click");
+    assert!(!past, "a point after the box is a text click");
+}

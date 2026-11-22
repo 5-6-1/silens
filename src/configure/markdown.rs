@@ -9,7 +9,7 @@
 use egui::Ui;
 
 use super::markdown_outline::{resolve_relative_targets, with_outline};
-use super::{Identity, Parameter, Render, RenderConfigure, View};
+use super::{Command, Identity, Parameter, Render, RenderConfigure, View};
 use just_open::types::document::{Data, Document, Source};
 
 /// The widest the text column gets, in points. A measure of roughly 70–90 characters is what
@@ -167,14 +167,23 @@ impl Render for MarkdownRender {
                     ui.style_mut().visuals.extreme_bg_color = palette.code_surface();
                     ui.style_mut().visuals.text_edit_bg_color = Some(palette.code_surface());
                     // The page draws from the same run list the byte map was built from, which is
-                    // what lets a click on a word name the source byte behind it.
-                    let _ = super::markdown_page::page(
+                    // what lets a click on a word name the source byte behind it. A click on a task
+                    // box is a write, so it leaves as a command instead of happening in the draw.
+                    let tap = super::markdown_page::page(
                         ui,
                         &markdown,
                         size,
                         &palette,
                         directory.as_deref(),
                     );
+                    match tap {
+                        Some(super::markdown_page::Tap::Task(at)) => {
+                            view.commands.push(Command::ToggleTask(at));
+                        }
+                        // A click on a word is the block session's business; until that exists it
+                        // moves nothing.
+                        Some(super::markdown_page::Tap::Text(_)) | None => {}
+                    }
                 });
             });
             scrolled = scroll.state.clamped_offset().y;

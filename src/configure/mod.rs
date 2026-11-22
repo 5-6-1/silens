@@ -74,6 +74,8 @@ pub enum Command {
     Find,
     Goto,
     CloseTab,
+    /// A click on a task list item's box: flip `[ ]`/`[x]` on the line starting at this byte.
+    ToggleTask(usize),
     /// Ask the shell to move the active configuration's zoom, the same way `Ctrl+=` does.
     Zoom(Zoom),
 }

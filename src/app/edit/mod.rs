@@ -26,6 +26,7 @@ pub(crate) mod fold_tags;
 pub(crate) mod folds;
 pub(crate) mod markdown_format;
 pub(crate) mod markdown_table;
+pub(crate) mod markdown_task;
 pub(crate) mod readonly_notice;
 pub(crate) mod save;
 pub(crate) mod session;

@@ -15,11 +15,22 @@ use egui::{FontFamily, FontId, TextFormat};
 
 use crate::app::view::markdown_map::{self, Block, Kind, Style};
 
-/// Draw the page and report the byte a click landed on.
+/// What a click on the page asked for.
+///
+/// A click on a letter names the source byte behind it (the page is an editing surface, not a
+/// picture); a click on a task box asks for the box to be flipped, which is a write and therefore
+/// travels to the shell as a command instead of happening here.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Tap {
+    Text(usize),
+    Task(usize),
+}
+
+/// Draw the page and report what a click on it asked for.
 pub(crate) fn page(
     ui: &mut egui::Ui, source: &str, size: f32, palette: &crate::theme::Palette,
     directory: Option<&std::path::Path>,
-) -> Option<usize> {
+) -> Option<Tap> {
     // The caller puts the page beside the outline, in a *horizontal* row, and a block list drawn
     // straight into that row lays every block out to the right of the last one. The page owns its
     // own column, so it opens one however narrow the parent's remaining space is.
@@ -29,7 +40,7 @@ pub(crate) fn page(
 fn blocks_ui(
     ui: &mut egui::Ui, source: &str, size: f32, palette: &crate::theme::Palette,
     directory: Option<&std::path::Path>,
-) -> Option<usize> {
+) -> Option<Tap> {
     let blocks = markdown_map::blocks(source);
     let mut tapped = None;
     let mut cells: Vec<&Block> = Vec::new();
@@ -56,7 +67,7 @@ fn blocks_ui(
 /// A row of table cells: one wrapped line of small chips, each clickable on its own.
 fn flush_cells(
     ui: &mut egui::Ui, cells: &mut Vec<&Block>, size: f32, palette: &crate::theme::Palette,
-) -> Option<usize> {
+) -> Option<Tap> {
     if cells.is_empty() {
         return None;
     }
@@ -73,7 +84,7 @@ fn flush_cells(
 
 fn draw_cell(
     ui: &mut egui::Ui, cell: &Block, size: f32, palette: &crate::theme::Palette,
-) -> Option<usize> {
+) -> Option<Tap> {
     let job = job_for(cell, size * 0.9, palette, true);
     let galley = ui.ctx().fonts_mut(|fonts| fonts.layout_job(job));
     let pad = egui::vec2(size * 0.4, size * 0.15);
@@ -86,13 +97,13 @@ fn draw_cell(
         return None;
     }
     let pointer = response.interact_pointer_pos()?;
-    Some(byte_at(cell, &galley, pointer - inner.min))
+    Some(Tap::Text(byte_at(cell, &galley, pointer - inner.min)))
 }
 
 fn draw_block(
     ui: &mut egui::Ui, block: &Block, size: f32, palette: &crate::theme::Palette,
     directory: Option<&std::path::Path>,
-) -> Option<usize> {
+) -> Option<Tap> {
     // An image is drawn as a picture, so there is no text to hit.
     if let Some(path) = image_path(block, directory) {
         // A URI, not a Windows path: the loader wants forward slashes and three of them after the
@@ -118,13 +129,50 @@ fn draw_block(
         ui.painter().rect_filled(bar, 0.0, palette.border);
     }
     let origin = egui::pos2(rect.min.x + left, rect.min.y);
+    // A task item's box is interactive: hover says so, and a click asks the shell to flip the
+    // brackets in the source. Nothing is painted at rest, so the page looks the same as before.
+    let task = block.kind == Kind::Item && block.task.is_some();
+    let mut boxed_clicked = false;
+    if task {
+        let hit = box_rect(&galley, origin);
+        let boxed = ui.interact(
+            hit,
+            ui.scope_id().with(("markdown-task", block.source.start)),
+            egui::Sense::click(),
+        );
+        if boxed.hovered() {
+            ui.painter().rect_filled(hit, crate::theme::radius_sm(), crate::theme::hover());
+        }
+        // The box is registered after the block, so it is the widget the pointer lands on; asking
+        // the block's own response would leave a click on the box unanswered.
+        boxed_clicked = boxed.clicked();
+    }
     ui.painter().galley(origin, galley.clone(), palette.text);
+    if boxed_clicked {
+        return Some(Tap::Task(block.source.start));
+    }
     if !response.clicked() {
         return None;
     }
     let pointer = response.interact_pointer_pos()?;
+    let inside = pointer - origin;
+    if task && in_box(&galley, inside) {
+        return Some(Tap::Task(block.source.start));
+    }
     // A list item draws a bullet that is not part of its text, so the character index shifts.
-    Some(byte_at(block, &galley, pointer - origin))
+    Some(Tap::Text(byte_at(block, &galley, inside)))
+}
+
+/// The two cells a task box occupies, in page coordinates.
+pub(crate) fn box_rect(galley: &egui::Galley, min: egui::Pos2) -> egui::Rect {
+    let left = galley.pos_from_cursor(egui::text::CCursor::new(0)).left();
+    let right = galley.pos_from_cursor(egui::text::CCursor::new(2)).left();
+    egui::Rect::from_min_max(min + egui::vec2(left, 0.0), min + egui::vec2(right, galley.size().y))
+}
+
+/// Whether a point inside the block falls on the box rather than on its text.
+pub(crate) fn in_box(galley: &egui::Galley, inside: egui::Vec2) -> bool {
+    inside.x <= galley.pos_from_cursor(egui::text::CCursor::new(2)).left()
 }
 
 /// The source byte a point inside a drawn block names.

@@ -71,6 +71,24 @@ impl App {
     }
 
     /// Take the formatting chords while the Markdown configuration is in force.
+    /// Flip the task box of the item whose line starts at `at`.
+    ///
+    /// The page reports a click on the box; the write happens here, on the buffer, inside one undo
+    /// step, and the page redraws from the new bytes like it does after any other edit.
+    pub(crate) fn toggle_task(&mut self, at: usize) {
+        let index = self.active;
+        let Some(state) = self.state.get_mut(index) else {
+            return;
+        };
+        let Some(doc) = state.edit.editor.as_mut() else {
+            return;
+        };
+        if crate::app::edit::markdown_task::toggle(doc, at) {
+            state.edit.dirty = true;
+        }
+    }
+
+    /// Take the formatting chords while the Markdown configuration is in force.
     ///
     /// Returns `true` when a chord fired, so the caller stops and the same press cannot also open
     /// the sidebar (Ctrl+B). Ctrl+K waits for the link dialog and is listed last so a dialog that
