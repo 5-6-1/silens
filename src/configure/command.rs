@@ -1,0 +1,40 @@
+//! What a renderer may ask the shell to do.
+//!
+//! A renderer owns the input of its surface, so anything that changes the document or the window
+//! leaves as a value here and the shell executes it: the painter never writes bytes, and a click
+//! on the page (a task box, a table button) is therefore a command and not a side effect.
+
+use super::Zoom;
+
+/// How a table column lines its cells up, as the alignment row spells it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Align {
+    Left,
+    Center,
+    Right,
+}
+
+/// Something the renderer wants the shell to do, because the renderer owns the
+/// input (a WebView) or because the action belongs to the application.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[allow(dead_code)]
+pub enum Command {
+    Save,
+    Find,
+    Goto,
+    CloseTab,
+    /// A click on a task list item's box: flip `[ ]`/`[x]` on the line starting at this byte.
+    /// Put the active tab's caret on this byte (a click on the page names a byte, not a pixel).
+    /// Add (`true`) or remove the row the caret sits in, inside its table.
+    TableRow {
+        add: bool,
+    },
+    /// Add (`true`) or remove the column the caret sits in, inside its table.
+    TableColumn {
+        add: bool,
+    },
+    /// Set the caret column's alignment cell inside its table.
+    TableAlign(Align),
+    /// Ask the shell to move the active configuration's zoom, the same way `Ctrl+=` does.
+    Zoom(Zoom),
+}

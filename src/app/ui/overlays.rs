@@ -309,7 +309,15 @@ impl App {
                 let index = self.active;
                 self.request_close(index);
             }
-            configure::Command::ToggleTask(at) => self.toggle_task(at),
+            configure::Command::TableRow { add } => {
+                self.table_command(crate::app::edit::markdown_format::Format::TableRow { add });
+            }
+            configure::Command::TableColumn { add } => {
+                self.table_command(crate::app::edit::markdown_format::Format::TableColumn { add });
+            }
+            configure::Command::TableAlign(to) => {
+                self.table_command(crate::app::edit::markdown_format::Format::TableAlign(to));
+            }
             configure::Command::Zoom(zoom) => self.zoom(configure::Action::Zoom(zoom)),
         }
     }

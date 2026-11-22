@@ -8,7 +8,6 @@ mod mappings;
 mod markdown;
 mod markdown_outline;
 mod markdown_outline_panel;
-pub(crate) mod markdown_page;
 mod svg;
 mod text;
 
@@ -65,20 +64,9 @@ pub enum Mode {
 mod cache;
 pub(crate) use cache::{Artifact, Cache};
 
-/// Something the renderer wants the shell to do, because the renderer owns the
-/// input (a WebView) or because the action belongs to the application.
-#[derive(Clone, Copy, Debug, PartialEq)]
-#[allow(dead_code)]
-pub enum Command {
-    Save,
-    Find,
-    Goto,
-    CloseTab,
-    /// A click on a task list item's box: flip `[ ]`/`[x]` on the line starting at this byte.
-    ToggleTask(usize),
-    /// Ask the shell to move the active configuration's zoom, the same way `Ctrl+=` does.
-    Zoom(Zoom),
-}
+mod command;
+pub(crate) use command::{Align, Command};
+
 /// Everything a renderer may touch for one frame.
 pub struct View<'a> {
     pub doc: &'a mut Document,
@@ -110,11 +98,15 @@ pub struct View<'a> {
     /// A renderer must draw this instead of the document's own text, or the page shows what was
     /// last read from disk while the source shows what was typed. `None` means there is no buffer
     /// (a read-only or routed document) and the document's text is the only text there is.
+    #[allow(dead_code)]
     pub source: Option<&'a str>,
     /// A nonce bumped when the reader asks for the next/previous match, and the direction.
     /// A renderer with its own layout moves its own active match with it.
     #[allow(dead_code)]
     pub find_advance: (u64, i32),
+    /// The search query in force this frame; a renderer that highlights its own text needs it.
+    #[allow(dead_code)]
+    pub query: String,
     pub cache: &'a mut Cache,
     /// The frame's palette. Configurations must draw with these colours; that is
     /// what makes a configuration correct in both appearances without knowing

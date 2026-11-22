@@ -128,6 +128,7 @@ impl App {
                 edited: false,
                 params: &params,
                 highlights: &[],
+                query: String::new(),
                 cache,
                 palette,
                 commands: &mut commands,

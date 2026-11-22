@@ -171,6 +171,38 @@ pub(crate) fn column(doc: &mut Doc, add: bool) -> bool {
     }
 }
 
+/// Set the alignment of the caret's column: `:---`, `:---:` or `---:`.
+///
+/// GFM keeps alignment in the row after the header, so only that cell changes and every other
+/// byte of the table is written back exactly as the padding rule would have written it.
+pub(crate) fn align(doc: &mut Doc, to: crate::configure::Align) -> bool {
+    let caret = doc.caret();
+    let (line, column) = doc.line_col(caret);
+    let Some(table) = table_at(doc, line) else {
+        return false;
+    };
+    let index = line - table.first;
+    let text = doc.line_text(line);
+    let bars = text.chars().take(column.min(text.chars().count())).filter(|ch| *ch == '|').count();
+    let at = bars.saturating_sub(1).min(table.columns().saturating_sub(1));
+    let Some(header) =
+        table.rows.iter().position(|row| !row.is_empty() && row.iter().all(|cell| is_align(cell)))
+    else {
+        return false;
+    };
+    let mut rows = table.rows.clone();
+    if at >= rows[header].len() {
+        return false;
+    }
+    rows[header][at] = match to {
+        crate::configure::Align::Left => ":---",
+        crate::configure::Align::Center => ":---:",
+        crate::configure::Align::Right => "---:",
+    }
+    .to_owned();
+    rewrite(doc, &table, &rows, index)
+}
+
 #[cfg(test)]
 #[path = "markdown_table_tests.rs"]
 mod tests;

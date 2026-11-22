@@ -28,6 +28,7 @@ pub(crate) enum Kind {
     TableCell,
     Code,
     Quote,
+    Rule,
 }
 
 /// One run of visible characters and the source bytes behind them.
@@ -62,6 +63,9 @@ pub(crate) struct Block {
     pub(crate) task: Option<bool>,
     /// Which row of a table the cell is in; `0` for everything that is not a cell.
     pub(crate) row: usize,
+    /// Which column of its row a cell is in, and how that column lines up.
+    pub(crate) column: usize,
+    pub(crate) align: crate::configure::Align,
     /// The language a fence names (```` ```rust ````), which the page colours the block with.
     pub(crate) lang: Option<String>,
 }
@@ -101,6 +105,10 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
     let mut urls: Vec<String> = Vec::new();
     // Table rows count up as they open, so the page can break a table back into lines.
     let mut row = 0;
+    // And each cell counts across, so the page can lay a table out as a grid.
+    let mut column = 0usize;
+    // The alignments the table's own tag carries (`| ---: |` is right), one per column.
+    let mut aligns: Vec<crate::configure::Align> = Vec::new();
     for (event, range) in Parser::new_ext(text, Options::all()).into_offset_iter() {
         match event {
             Event::Start(tag) => {
@@ -118,9 +126,19 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
                 }
                 if matches!(tag, Tag::TableHead | Tag::TableRow) {
                     row += 1;
+                    column = 0;
+                }
+                if let Tag::Table(cols) = &tag {
+                    aligns = cols.iter().map(|side| alignment(*side)).collect();
+                }
+                if let Tag::TableCell = tag {
+                    column += 1;
                 }
                 let kind = match tag {
                     Tag::Heading { level, .. } => Some(Kind::Heading(heading_level(level))),
+                    // A paragraph inside a quote is the quote's text: drawing it as a plain
+                    // paragraph would lose the bar that says it is quoted.
+                    Tag::Paragraph if open.contains(&Kind::Quote) => Some(Kind::Quote),
                     Tag::Paragraph => Some(Kind::Paragraph),
                     Tag::Item => Some(Kind::Item),
                     Tag::TableCell => Some(Kind::TableCell),
@@ -143,6 +161,13 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
                         runs: Vec::new(),
                         task: None,
                         row,
+                        // `column` was already advanced for this cell, so the cell's own index is
+                        // the one before it.
+                        column: column.saturating_sub(1),
+                        align: aligns
+                            .get(column.saturating_sub(1))
+                            .copied()
+                            .unwrap_or(crate::configure::Align::Left),
                         lang,
                     });
                 }
@@ -193,13 +218,36 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
                     block.task = Some(checked);
                 }
             }
+            // A rule is an event with no tag around it: the page draws the line the source wrote.
+            Event::Rule => blocks.push(Block {
+                kind: Kind::Rule,
+                source: range.clone(),
+                runs: Vec::new(),
+                task: None,
+                row: 0,
+                column: 0,
+                align: crate::configure::Align::Left,
+                lang: None,
+            }),
             _ => {}
         }
     }
     // A block with nothing visible (an empty paragraph, a fence of blank lines) has no place to
     // click, and keeping it would only make indices ambiguous.
-    blocks.retain(|block| !block.runs.is_empty());
+    // A rule has nothing to click but still has something to draw, so it survives the prune that
+    // drops every other empty block.
+    blocks.retain(|block| !block.runs.is_empty() || block.kind == Kind::Rule);
     blocks
+}
+
+/// `| ---: |` and friends, as the page thinks of them. A column with no colons is left-aligned.
+fn alignment(side: pulldown_cmark::Alignment) -> crate::configure::Align {
+    use pulldown_cmark::Alignment as Side;
+    match side {
+        Side::Center => crate::configure::Align::Center,
+        Side::Right => crate::configure::Align::Right,
+        Side::Left | Side::None => crate::configure::Align::Left,
+    }
 }
 
 /// Hand a run to the innermost open block.

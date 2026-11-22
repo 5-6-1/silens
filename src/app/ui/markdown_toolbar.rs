@@ -59,6 +59,10 @@ fn list_menu(ui: &mut egui::Ui, action: &mut Option<Format>) {
             *action = Some(Format::Ordered);
             ui.close();
         }
+        if ui.button("切换待办勾选").clicked() {
+            *action = Some(Format::TaskToggle);
+            ui.close();
+        }
     });
 }
 

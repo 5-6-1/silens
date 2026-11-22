@@ -1,29 +1,40 @@
-//! The Markdown configuration: one page, drawn from the document's own bytes.
+//! Markdown rendering through `egui_commonmark`, which renders CommonMark with
+//! `pulldown-cmark` for parsing and egui for layout.
 //!
-//! The page is a projection — `markdown_map` turns the source into blocks and runs, and
-//! `markdown_page` paints them — so there is no second copy of the text anywhere: an edit to the
-//! buffer is what the next frame draws. What the configuration adds on top is what makes the page
-//! readable: a reading measure, an outline column, document-relative images, and code fences
-//! themed by the appearance.
+//! This replaces a hand-written block parser and painter: task lists, tables
+//! with alignment, nested lists, code fences with syntax highlighting, footnotes
+//! and inline emphasis all come from the library.
+//!
+//! What the configuration adds on top is what makes a preview readable rather than merely
+//! correct: a reading measure (text that spans a 1900-point window is not a page), a toolbar
+//! with an outline, document-relative images, in-page search that matches the drawn text, and
+//! code fences themed to the appearance.
 
 use egui::Ui;
+use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
 
 use super::markdown_outline::{resolve_relative_targets, with_outline};
-use super::{Command, Identity, Parameter, Render, RenderConfigure, View};
+use super::{Identity, Parameter, Render, RenderConfigure, View};
 use just_open::types::document::{Data, Document, Source};
 
 /// The widest the text column gets, in points. A measure of roughly 70–90 characters is what
 /// every reader, and every quick-look preview, settles on.
 const MEASURE: f32 = 780.0;
-pub(crate) const PAGE_MEASURE: f32 = MEASURE;
 
 pub struct MarkdownRender {
-    /// A heading the reader picked from the outline. The page does not register anchor positions
-    /// yet, so the block session's jump lands here when it grows one.
-    #[allow(dead_code)]
+    pub(super) cache: CommonMarkCache,
+    /// A heading the reader picked from the outline, applied on the next frame.
     pub(super) pending_jump: Option<String>,
+    /// The last find-advance nonce acted on, so one key press moves one match.
+    last_find_nonce: u64,
     /// A width the reader dragged the outline to, in points.
     outline_width: Option<f32>,
+    /// The query and document size the last search scan ran for: a full regex scan per frame
+    /// would be wasteful on a large document.
+    last_search: Option<(String, u64)>,
+    /// Which appearance the editor's syntax theme was installed for, if any: a window can be
+    /// switched between light and dark while a document is open.
+    theme_for_dark: Option<bool>,
 }
 
 impl Render for MarkdownRender {
@@ -78,19 +89,21 @@ impl Render for MarkdownRender {
         });
 
         let (markdown, directory) = {
+            // The buffer is the truth: `view.source` carries the tab's live text, so the page shows
+            // what was typed rather than what was last read from disk. Only a document with no
+            // buffer falls back to the file's own text.
+            let live = view.source.map(str::to_owned);
+            let text = match (live, view.doc.data()) {
+                (Some(text), _) => text,
+                (None, Data::Text(text)) => text.text.clone(),
+                (None, _) => {
+                    ui.label("not a text document");
+                    return;
+                }
+            };
             let directory = match view.doc.source() {
                 Source::Direct(path) => path.parent().map(|parent| parent.to_path_buf()),
                 _ => None,
-            };
-            // The buffer wins over the file: the page and its source are one document, and the
-            // bytes on disk are what the reader last saved, not what they are looking at.
-            let text = view.source.map(str::to_owned).or_else(|| match view.doc.data() {
-                Data::Text(text) => Some(text.text.clone()),
-                _ => None,
-            });
-            let Some(text) = text else {
-                ui.label("not a text document");
-                return;
             };
             (text, directory)
         };
@@ -103,11 +116,46 @@ impl Render for MarkdownRender {
         // The outline needs ids, and the viewer needs those same ids to scroll to them.
         let (markdown, outline) = with_outline(&markdown);
 
+        let query = view.query.to_owned();
+        let page = ui.make_persistent_id(("markdown", view.doc.size()));
+        let search_key = (query.clone(), view.doc.size());
+        if query.is_empty() {
+            self.last_search = None;
+        } else if self.last_search.as_ref() != Some(&search_key) {
+            // `update_search_matches(id, content)` searches the cache's own `search_query`
+            // *inside* `content`. Passing the query as the content — what this used to do —
+            // searches the query for itself: one match, a plausible count, no navigation.
+            let stored = self.cache.search_query_mut(&page);
+            if *stored != query {
+                *stored = query.clone();
+            }
+            self.cache.update_search_matches(&page, &markdown);
+            self.last_search = Some(search_key);
+        }
+        // Enter / Shift+Enter in the find bar: move the *visible* match, which is what makes
+        // finding feel like finding rather than just counting. The library scrolls to it.
+        let (nonce, delta) = view.find_advance;
+        if nonce != self.last_find_nonce {
+            self.last_find_nonce = nonce;
+            if delta != 0 {
+                self.cache.go_to_match(&page, delta as isize);
+            }
+        }
+        if let Some(id) = self.pending_jump.take() {
+            self.cache.scroll_to_heading(&page, Some(id));
+        }
+
         // The outline takes the left margin, the way a preview does it: the space is no
         // longer wasted, and the text keeps its reading measure.
-        // The page does not register anchor positions yet, so which heading is current is not
-        // known here; the outline still lists them and still takes the margin.
-        let current: Option<String> = None;
+        // `offset` is last frame's scroll; the wheel delta of this frame closes the gap.
+        let look_ahead = ui.input(|input| input.smooth_scroll_delta.y);
+        let current = self.cache.heading_positions(&page).and_then(|positions| {
+            let ys: Vec<f32> = outline
+                .iter()
+                .map(|heading| positions.get(&heading.id).copied().unwrap_or(f32::MAX))
+                .collect();
+            chapter_index(&ys, offset - look_ahead).map(|index| outline[index].id.clone())
+        });
         let total = ui.available_width();
         let default_width =
             if outline.len() > 1 { (total * 0.24).clamp(150.0, 260.0) } else { 0.0 };
@@ -117,6 +165,30 @@ impl Render for MarkdownRender {
         }
         let column = MEASURE.min((total - outline_width - 40.0).max(280.0));
         let pad = ((total - outline_width - column) / 2.0).max(0.0);
+
+        let mut viewer = CommonMarkViewer::new()
+            // `default_width` is what paragraphs wrap at; the ui's own width is not enough,
+            // which is why a 780-point column still produced full-width paragraphs.
+            .default_width(Some(column as usize))
+            .max_image_width(Some(column as usize))
+            .show_alt_text_on_hover(true)
+            .enable_scroll_to_heading(true)
+            .search_match_color(palette.find_hit())
+            .search_active_match_color(palette.find_current());
+        // A fence is code, so it is highlighted the way the editor highlights a file: the very
+        // theme the default configuration uses, not a second palette chosen for the preview.
+        let dark = crate::theme::is_dark();
+        if self.theme_for_dark != Some(dark) {
+            let themes = two_face::theme::extra();
+            let name = if dark {
+                two_face::theme::EmbeddedThemeName::MonokaiExtended
+            } else {
+                two_face::theme::EmbeddedThemeName::MonokaiExtendedLight
+            };
+            self.cache.add_syntax_theme("just-open", themes.get(name).clone());
+            self.theme_for_dark = Some(dark);
+        }
+        viewer = viewer.syntax_theme_dark("just-open").syntax_theme_light("just-open");
 
         let mut area = egui::ScrollArea::vertical().id_salt("markdown-view");
         if pending {
@@ -166,24 +238,7 @@ impl Render for MarkdownRender {
                     // builds its own children; setting the surface here is what reaches them.
                     ui.style_mut().visuals.extreme_bg_color = palette.code_surface();
                     ui.style_mut().visuals.text_edit_bg_color = Some(palette.code_surface());
-                    // The page draws from the same run list the byte map was built from, which is
-                    // what lets a click on a word name the source byte behind it. A click on a task
-                    // box is a write, so it leaves as a command instead of happening in the draw.
-                    let tap = super::markdown_page::page(
-                        ui,
-                        &markdown,
-                        size,
-                        &palette,
-                        directory.as_deref(),
-                    );
-                    match tap {
-                        Some(super::markdown_page::Tap::Task(at)) => {
-                            view.commands.push(Command::ToggleTask(at));
-                        }
-                        // A click on a word is the block session's business; until that exists it
-                        // moves nothing.
-                        Some(super::markdown_page::Tap::Text(_)) | None => {}
-                    }
+                    viewer.show_with_id(page, ui, &mut self.cache, &markdown);
                 });
             });
             scrolled = scroll.state.clamped_offset().y;
@@ -199,11 +254,6 @@ impl Render for MarkdownRender {
 
 /// The last heading at or above the viewport top; an unknown position is `f32::MAX` and cannot
 /// be current. Before the first heading the document's own title answers, hence index 0.
-/// Which heading is current for a scroll offset: the last one at or above it.
-///
-/// Kept for the outline column, which will ask it once the page registers anchor positions; until
-/// then only its own case uses it.
-#[cfg(test)]
 pub(crate) fn chapter_index(heading_ys: &[f32], scroll: f32) -> Option<usize> {
     if heading_ys.is_empty() {
         return None;
@@ -226,8 +276,8 @@ impl Identity for MarkdownConfigure {
         "Markdown"
     }
 
-    /// Markdown reads as a page and edits as its own source: one configuration, two sides, so
-    /// the bar, the chords and the page's bytes all belong to the same name.
+    /// Both sides of a Markdown file are this one document: the page is a projection of the source,
+    /// so the same name owns the editing side and the rendering side.
     fn aspect(&self) -> crate::configure::Aspect {
         crate::configure::Aspect::Both
     }
@@ -239,7 +289,14 @@ impl Identity for MarkdownConfigure {
 
 impl RenderConfigure for MarkdownConfigure {
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
-        Some(Box::new(MarkdownRender { pending_jump: None, outline_width: None }))
+        Some(Box::new(MarkdownRender {
+            cache: CommonMarkCache::default(),
+            pending_jump: None,
+            last_find_nonce: 0,
+            outline_width: None,
+            last_search: None,
+            theme_for_dark: None,
+        }))
     }
 
     fn parameters(&self) -> Vec<Parameter> {

@@ -19,6 +19,8 @@ pub(crate) enum Format {
     Heading(u8),
     Bullet,
     Ordered,
+    /// Flip the `[ ]` / `[x]` of the caret's line: the click on a box in the page lands here.
+    TaskToggle,
     /// A `rows × cols` table skeleton, inserted below the caret's line.
     Table {
         rows: usize,
@@ -32,6 +34,8 @@ pub(crate) enum Format {
     TableColumn {
         add: bool,
     },
+    /// The alignment of the caret's column, written into the table's alignment row.
+    TableAlign(crate::configure::Align),
 }
 
 impl Format {
@@ -59,9 +63,11 @@ pub(crate) fn apply(doc: &mut Doc, format: Format, url: Option<&str>) -> bool {
         Format::Heading(level) => lines(doc, from, to, &|text| heading(text, level)),
         Format::Bullet => lines(doc, from, to, &|text| prefixed(text, "- ")),
         Format::Ordered => lines(doc, from, to, &|text| prefixed(text, "1. ")),
+        Format::TaskToggle => super::markdown_task::toggle(doc, doc.caret()),
         Format::Table { rows, cols } => table(doc, to, rows, cols),
         Format::TableRow { add } => super::markdown_table::row(doc, add),
         Format::TableColumn { add } => super::markdown_table::column(doc, add),
+        Format::TableAlign(to) => super::markdown_table::align(doc, to),
         _ => wrap(doc, from, to, format.wrap().unwrap_or("")),
     };
     doc.session(false);

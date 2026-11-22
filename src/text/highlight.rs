@@ -45,19 +45,6 @@ pub fn highlighter() -> &'static Highlighter {
     built
 }
 
-/// One job for a block of code, coloured only when `palette` is the one the highlighter holds.
-///
-/// The cache is keyed per palette, so asking for another pack's colours would hand back the wrong
-/// ones; a caller that gets `None` draws the block without them.
-pub(crate) fn fence_job(
-    text: &str, lang: Option<&str>, font: FontId, palette: &crate::theme::Palette,
-) -> Option<LayoutJob> {
-    if syntect_theme::Key::of(palette) != syntect_theme::Key::of(crate::theme::active()) {
-        return None;
-    }
-    Some(highlighter().job(text, lang, font))
-}
-
 pub struct Highlighter {
     /// Shared, not owned: the set is built once and the light and dark highlighters both read it.
     syntaxes: &'static SyntaxSet,

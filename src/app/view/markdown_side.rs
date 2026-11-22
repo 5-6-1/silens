@@ -70,12 +70,8 @@ impl App {
         }
     }
 
-    /// Take the formatting chords while the Markdown configuration is in force.
-    /// Flip the task box of the item whose line starts at `at`.
-    ///
-    /// The page reports a click on the box; the write happens here, on the buffer, inside one undo
-    /// step, and the page redraws from the new bytes like it does after any other edit.
-    pub(crate) fn toggle_task(&mut self, at: usize) {
+    /// The three table buttons: a row, a column, an alignment — all for the caret's own cell.
+    pub(crate) fn table_command(&mut self, format: crate::app::edit::markdown_format::Format) {
         let index = self.active;
         let Some(state) = self.state.get_mut(index) else {
             return;
@@ -83,7 +79,9 @@ impl App {
         let Some(doc) = state.edit.editor.as_mut() else {
             return;
         };
-        if crate::app::edit::markdown_task::toggle(doc, at) {
+        // `apply` takes the rows/columns from the caret, so the caret has to be where the reader
+        // clicked; the page put it there before asking.
+        if crate::app::edit::markdown_format::apply(doc, format, None) {
             state.edit.dirty = true;
         }
     }

@@ -94,3 +94,34 @@ fn a_table_without_an_alignment_row_is_left_alone() {
     assert!(!super::row(&mut doc, true));
     assert_eq!(text(&doc), "| just | some | text |\n| here |\n");
 }
+
+#[test]
+fn the_caret_s_column_takes_the_alignment_it_was_given() {
+    let mut doc = doc();
+    on_ada(&mut doc);
+    assert!(super::align(&mut doc, crate::configure::Align::Center));
+    let lines: Vec<String> = text(&doc).split('\n').map(str::to_owned).collect();
+    // Only the second column's alignment cell changed; the first one is still plain `---`.
+    assert!(lines[1].contains(":---:"), "{lines:?}");
+    assert_eq!(lines[1].matches("---").count(), 2, "both cells kept their dashes: {lines:?}");
+    let first = lines[1].split('|').nth(1).unwrap_or("").trim();
+    assert_eq!(first, "---", "the first column stayed left: {lines:?}");
+
+    assert!(super::align(&mut doc, crate::configure::Align::Right));
+    let lines: Vec<String> = text(&doc).split('\n').map(str::to_owned).collect();
+    assert!(lines[1].contains("---:"), "{lines:?}");
+
+    assert!(super::align(&mut doc, crate::configure::Align::Left));
+    let lines: Vec<String> = text(&doc).split('\n').map(str::to_owned).collect();
+    assert!(lines[1].contains(":---"), "{lines:?}");
+    assert_eq!(lines.len(), 4, "no extra break: {lines:?}");
+    assert!(lines[2].contains("Ada"), "the body row is untouched: {lines:?}");
+}
+
+#[test]
+fn alignment_outside_a_table_does_nothing() {
+    let mut doc = Doc::new("plain words\n".to_owned());
+    doc.move_caret(2, false);
+    assert!(!super::align(&mut doc, crate::configure::Align::Center));
+    assert_eq!(text(&doc), "plain words\n");
+}
