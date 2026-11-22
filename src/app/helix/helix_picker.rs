@@ -217,13 +217,17 @@ pub(crate) fn show(ctx: &egui::Context) {
                 let entry = &picker.entries[index];
                 let top = rect.top() + 4.0 + row as f32 * row_h;
                 if row == picker.chosen {
-                    painter.rect_filled(
+                    // The chosen row is a chosen row, not a selection: same chip as the menu
+                    // cards, so the two pickers cannot drift apart again.
+                    // The chosen row is a chosen row, not a selection: same chip as the menu
+                    // cards, so the two pickers cannot drift apart again.
+                    theme::paint_chip(
+                        &painter,
                         egui::Rect::from_min_size(
                             egui::pos2(rect.left() + 2.0, top),
                             vec2(width - 4.0, row_h),
                         ),
-                        2.0,
-                        palette.selection,
+                        theme::hover(),
                     );
                 }
                 let name =

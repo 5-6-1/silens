@@ -214,13 +214,15 @@ pub(crate) fn show(ctx: &egui::Context, menu: &mut Menu) -> Option<Action> {
             for (index, (key, what)) in menu.rows.iter().enumerate() {
                 let top = rect.top() + 7.0 + index as f32 * row_h;
                 if index == menu.chosen {
-                    painter.rect_filled(
+                    // One recipe for every chosen row in every card: the same chip the rest of
+                    // the chrome uses, so a change to the chip lands here too.
+                    theme::paint_chip(
+                        &painter,
                         egui::Rect::from_min_size(
                             egui::pos2(rect.left() + 4.0, top - 1.0),
                             vec2(width - 8.0, row_h),
                         ),
-                        theme::radius_sm(),
-                        palette.hover,
+                        theme::hover(),
                     );
                 }
                 let colour = if index == menu.chosen { palette.text } else { palette.text2 };
