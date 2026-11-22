@@ -132,6 +132,11 @@ fn only_an_existing_picture_is_drawn() {
     let drawn = super::image_path(&found[0], Some(&directory));
     assert_eq!(drawn.as_deref(), Some(picture.as_path()));
 
+    // The page is handed file URIs: the source's relative targets are rewritten before it draws.
+    let uri = format!("![shot]({})\n", picture.to_string_lossy().replace('\\', "/"));
+    let as_uri = blocks(&uri);
+    assert_eq!(super::image_path(&as_uri[0], None).as_deref(), Some(picture.as_path()));
+
     let missing = blocks("![shot](gone.png)\n");
     assert!(super::image_path(&missing[0], Some(&directory)).is_none(), "no file, no picture");
     let not_a_picture = blocks("[docs](notes.txt)\n");

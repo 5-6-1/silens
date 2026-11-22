@@ -171,6 +171,13 @@ pub(crate) fn byte_at(block: &Block, galley: &egui::Galley, inside: egui::Vec2) 
 /// its pictures beside it renders.
 fn image_path(block: &Block, directory: Option<&std::path::Path>) -> Option<std::path::PathBuf> {
     let url = block.runs.iter().find_map(|run| run.url.as_deref())?;
+    // The page is handed the source with its relative targets already rewritten to file URIs
+    // (`file:///D:/docs/a.png`), which is not a path on its own.
+    let url = url.strip_prefix("file://").unwrap_or(url);
+    let url = match url.strip_prefix('/') {
+        Some(rest) if rest.get(1..2) == Some(":") => rest,
+        _ => url,
+    };
     let lower = url.to_ascii_lowercase();
     if !matches!(
         lower.rsplit('.').next()?,
