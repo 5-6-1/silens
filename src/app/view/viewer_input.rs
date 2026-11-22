@@ -34,11 +34,16 @@ pub(crate) fn pointer(
         return (None, menu);
     };
     let shift = ui.input(|input| input.modifiers.shift);
+    let down = response.is_pointer_button_down_on();
     // Over text the pointer is an I-beam; that is how a reader knows it can be placed.
     // The gutter is not text: a click there folds (the fold gutter sets its own cursor) and must
     // leave the caret where the reader put it last.
+    //
+    // `contains_pointer` rather than `hovered`, and the held button counts as being over the text:
+    // egui stops reporting a hovered widget while a drag is in flight, so a selection was drawn
+    // with the arrow blinking back in between I-beams (m17923).
     let in_gutter = pointer.x < canvas.gutter;
-    if response.hovered() && !in_gutter {
+    if shows_text_cursor(response.contains_pointer(), down, in_gutter) {
         ui.ctx().set_cursor_icon(egui::CursorIcon::Text);
     }
     if in_gutter {
@@ -63,7 +68,6 @@ pub(crate) fn pointer(
         }
     }
     let pressed_now = ui.input(|input| input.pointer.primary_pressed());
-    let down = response.is_pointer_button_down_on();
     if let Some(step) = pointer_move(shift, pressed_now && response.contains_pointer(), down) {
         response.request_focus();
         let index = canvas.index_at(ui, doc, map, pointer.y, pointer.x);
@@ -77,6 +81,15 @@ pub(crate) fn pointer(
 }
 
 // The IME path lives in `viewer_ime`, beside the document hooks it calls.
+
+/// Whether the pointer over the text surface should look like a text cursor.
+///
+/// A held button counts as being over the text: egui stops calling a widget hovered while a drag
+/// is in flight, so checking the hover alone made the cursor flip back to the arrow between
+/// frames while a selection was being dragged.
+fn shows_text_cursor(over_the_text: bool, held: bool, in_gutter: bool) -> bool {
+    (over_the_text || held) && !in_gutter
+}
 pub(crate) use super::viewer_ime::ime;
 
 /// Copy, cut and paste.

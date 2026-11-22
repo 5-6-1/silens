@@ -20,3 +20,14 @@ fn shift_extends_from_the_press_and_a_release_does_nothing() {
         "a press always anchors"
     );
 }
+
+#[test]
+fn the_text_cursor_is_an_i_beam_even_mid_drag() {
+    // egui stops calling the widget hovered while a drag is in flight, so reading the hover alone
+    // made the I-beam blink back to the arrow during a selection (m17923).
+    assert!(shows_text_cursor(true, false, false), "over the text: I-beam");
+    assert!(shows_text_cursor(false, true, false), "dragging a selection: still I-beam");
+    assert!(shows_text_cursor(true, true, false), "both: I-beam");
+    assert!(!shows_text_cursor(false, false, false), "away from the text: the arrow");
+    assert!(!shows_text_cursor(true, true, true), "the gutter folds, so no I-beam there");
+}
