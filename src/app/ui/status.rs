@@ -1,6 +1,5 @@
 //! The status strip: position, file facts, and the two clickable pills.
 
-use crate::configure::Aspect;
 use crate::{App, CONFIGURES, Data, Mode};
 
 impl App {
@@ -60,7 +59,7 @@ impl App {
         }
         // Picking an editing configuration on a big file is a request for the whole text: start it
         // here, so the wait has a face, instead of waiting out the automatic delay.
-        if !chosen && CONFIGURES[index].aspect() == Aspect::Edit {
+        if !chosen && CONFIGURES[index].aspect().edits() {
             self.start_the_reader_load(self.active);
         }
         index
@@ -78,10 +77,10 @@ impl App {
                 state.view.pending_load = None;
             }
         }
-        self.set_mode(match CONFIGURES[index].aspect() {
-            Aspect::Render => Mode::View,
-            Aspect::Edit => Mode::Edit,
-        });
+        // A configuration that renders opens on its page; one that only edits has nothing else
+        // to show. `Aspect::Both` renders, so picking Markdown lands on 已编排.
+        let aspect = CONFIGURES[index].aspect();
+        self.set_mode(if aspect.renders() { Mode::View } else { Mode::Edit });
         self.focus_editor = matches!(self.mode, Mode::Edit);
         self.render = None;
         // A suffix rule is the tab's own values, recomputed here because a switch can move the
@@ -93,9 +92,14 @@ impl App {
             // The side lives on the tab: `self.mode` is only the active tab's view of it, and a
             // report or a tab switch has to be able to ask each tab for its own. `set_mode`
             // wrote that copy above.
-            match CONFIGURES[index].aspect() {
-                Aspect::Render => state.file.view_config = Some(index),
-                Aspect::Edit => state.file.edit_config = Some(index),
+            // A configuration owning both sides is recorded on both, so the source a `.md`
+            // reopens on is still Markdown rather than falling back to 默认.
+            let aspect = CONFIGURES[index].aspect();
+            if aspect.renders() {
+                state.file.view_config = Some(index);
+            }
+            if aspect.edits() {
+                state.file.edit_config = Some(index);
             }
             state.file.values = values;
             // A block is spelled differently per language, so the tab folds by its suffix's rule.
@@ -110,7 +114,7 @@ impl App {
     /// Returns the configuration that applies afterwards: a refused switch hands back 只读.
     pub(crate) fn reload_for_config(&mut self, index: usize) -> usize {
         let read_only = CONFIGURES[index].read_only();
-        let editing = CONFIGURES[index].aspect() == Aspect::Edit;
+        let editing = CONFIGURES[index].aspect().edits();
         let mut hint = None;
         let effective = index;
         if editing && !read_only {
@@ -158,7 +162,7 @@ impl App {
         let choices: Vec<usize> = (0..CONFIGURES.len())
             .filter(|index| {
                 (self.mappings.admits(*index, suffix.as_deref()) || CONFIGURES[*index].any_suffix())
-                    && (!editing || CONFIGURES[*index].aspect() == Aspect::Edit)
+                    && (!editing || CONFIGURES[*index].aspect().edits())
             })
             .collect();
         if choices.len() < 2 {

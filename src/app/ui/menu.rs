@@ -7,7 +7,6 @@ mod view;
 
 use super::icons::Glyph;
 use super::menu_badge::badge_button;
-use crate::configure::Aspect;
 use crate::*;
 
 impl App {
@@ -195,8 +194,7 @@ impl App {
             if !parameters.is_empty() {
                 ui.separator();
                 ui.label(egui::RichText::new("配置参数").size(11.0).color(theme::text3()));
-                if !CONFIGURES[current].read_only() && CONFIGURES[current].aspect() == Aspect::Edit
-                {
+                if !CONFIGURES[current].read_only() && CONFIGURES[current].aspect().edits() {
                     let suffix = self.active_suffix();
                     self.syntax_row(ui, suffix.as_deref());
                 }

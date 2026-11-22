@@ -13,9 +13,9 @@ impl App {
     /// Whether any configuration of `aspect` presents this file's suffix.
     pub(crate) fn has_config(&self, aspect: Aspect) -> bool {
         let suffix = self.active_suffix();
-        CONFIGURES
-            .iter()
-            .any(|configure| configure.aspect() == aspect && configure.admits(suffix.as_deref()))
+        CONFIGURES.iter().any(|configure| {
+            configure.aspect().presents(aspect) && configure.admits(suffix.as_deref())
+        })
     }
 
     /// Keep the side honest: a file with no render configuration has no render side, so a tab
@@ -27,7 +27,7 @@ impl App {
         // "does any render config admit this suffix" threw that choice away and dropped the tab
         // back to 默认 the next time it was opened.
         if matches!(self.mode, Mode::View)
-            && CONFIGURES[self.resolved_config()].aspect() != Aspect::Render
+            && !CONFIGURES[self.resolved_config()].aspect().renders()
             // A binary file has no side to be on: its configuration may say edit, and yet
             // there is nothing to put a caret in.
             && !self.state.get(self.active).is_some_and(|state| state.file.binary == Some(true))
@@ -59,7 +59,8 @@ impl App {
     /// side is exactly "a text document with an edit configuration".
     pub(crate) fn draws_text_in_place(&self) -> bool {
         self.tabs.get(self.active).is_some_and(|doc| matches!(doc.data(), Data::Text(_)))
-            && self.active_aspect() == Aspect::Edit
+            && matches!(self.mode, Mode::Edit)
+            && self.active_aspect().edits()
     }
 
     /// The text body: one viewer, read-only on the render side.
@@ -234,13 +235,13 @@ impl App {
         // for *automatic* resolution, and gating a manual pick by it silently switched a .txt
         // set to Markdown back to 默认 — the picker offered it, then ignored it.
         if let Some(index) = stored
-            && CONFIGURES[index].aspect() == wanted
+            && CONFIGURES[index].aspect().presents(wanted)
         {
             return index;
         }
         // A user mapping wins over the built-in order: that is the point of writing one.
         if let Some(mapping) = self.mappings.get(suffix.as_deref())
-            && CONFIGURES[mapping.engine].aspect() == wanted
+            && CONFIGURES[mapping.engine].aspect().presents(wanted)
         {
             return mapping.engine;
         }
@@ -252,14 +253,25 @@ impl App {
             self.tabs.get(index).map_or(0, |doc| doc.size()),
             &self.settings.config_for,
         );
-        if CONFIGURES[offered].aspect() == wanted {
+        if CONFIGURES[offered].aspect().presents(wanted) {
+            // A type that owns both sides must not take the source away from the configuration
+            // that only edits: `.md` still opens on 语法 under 默认, and Markdown's own source is
+            // used once the reader picks Markdown (which stores it as the tab's edit choice).
+            if editing
+                && CONFIGURES[offered].aspect() == crate::configure::Aspect::Both
+                && let Some(plain) = CONFIGURES
+                    .iter()
+                    .position(|c| c.admits(suffix.as_deref()) && c.aspect() == Aspect::Edit)
+            {
+                return plain;
+            }
             return offered;
         }
         // The side and the resolved configuration disagree; fall back to this side's default.
         CONFIGURES
             .iter()
             .position(|configure| {
-                configure.admits(suffix.as_deref()) && configure.aspect() == wanted
+                configure.admits(suffix.as_deref()) && configure.aspect().presents(wanted)
             })
             .unwrap_or(PLAIN_CONFIG)
     }

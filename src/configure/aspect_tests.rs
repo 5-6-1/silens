@@ -26,7 +26,7 @@ fn every_render_configuration_supplies_a_renderer() {
     // side's name.
     let doc = Document::untitled();
     for configure in CONFIGURES.iter() {
-        if configure.aspect() != Aspect::Render {
+        if !configure.aspect().renders() {
             continue;
         }
         assert!(
@@ -46,7 +46,50 @@ fn the_plain_text_configuration_is_the_edit_side() {
     assert!(
         !CONFIGURES
             .iter()
-            .any(|configure| configure.aspect() == Aspect::Render && configure.admits(Some("txt"))),
+            .any(|configure| configure.aspect().renders() && configure.admits(Some("txt"))),
         "plain text must not offer a render configuration"
     );
+}
+
+#[test]
+fn a_both_configuration_presents_each_side_and_owns_neither_by_accident() {
+    // `Both` is not "matches everything": a stored pick of it is only accepted on a side it
+    // really has, or a slide would open as a Markdown page.
+    assert!(Aspect::Both.renders() && Aspect::Both.edits());
+    assert!(Aspect::Both.presents(Aspect::Render) && Aspect::Both.presents(Aspect::Edit));
+    assert!(Aspect::Both.presents(Aspect::Both));
+    assert!(!Aspect::Render.presents(Aspect::Both) && !Aspect::Edit.presents(Aspect::Both));
+    assert!(Aspect::Render.renders() && !Aspect::Render.edits());
+    assert!(Aspect::Edit.edits() && !Aspect::Edit.renders());
+}
+
+#[test]
+fn markdown_owns_both_sides_of_a_markdown_file() {
+    // One name for the page and the source: that is what lets the formatting bar belong to the
+    // configuration while the command rewrites the same document's bytes.
+    let (markdown, plain) = ("Markdown", CONFIGURES[PLAIN_CONFIG].name());
+    let markdown = CONFIGURES
+        .iter()
+        .position(|configure| configure.name() == markdown)
+        .expect("the markdown configuration");
+    assert_eq!(CONFIGURES[markdown].aspect(), Aspect::Both);
+    // A `.md` still opens on its source under the configuration that only edits, so the reader
+    // is not dropped into a page they did not ask for.
+    let dir = std::env::temp_dir().join("just-open-aspect");
+    std::fs::create_dir_all(&dir).expect("a place for the fixture");
+    let path = dir.join("aspect.md");
+    std::fs::write(&path, "# t\n").expect("the fixture");
+    let mut app = crate::App::new();
+    app.tabs.clear();
+    app.state.clear();
+    app.tabs.push(Document::open(path).expect("a fixture to open"));
+    assert_eq!(app.mode, crate::Mode::Edit);
+    assert_eq!(CONFIGURES[app.resolved_config()].name(), plain);
+    // Picking Markdown records it on both sides, so the page and the source carry one name.
+    let chosen = CONFIGURES
+        .iter()
+        .position(|configure| configure.name() == "Markdown")
+        .expect("the markdown configuration");
+    let index = app.reload_for_config(chosen);
+    assert!(CONFIGURES[index].aspect().edits() && CONFIGURES[index].aspect().renders());
 }

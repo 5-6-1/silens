@@ -199,6 +199,40 @@ fn whole(app: &App) -> String {
     doc.slice(0, doc.len())
 }
 
+/// 语法 and 已编排 are two sides of one configuration, so the source under Markdown is a real
+/// editable buffer with the same name as the page — not another configuration's text view.
+#[test]
+fn the_markdown_source_side_edits_under_the_same_name() {
+    let mut app = app_with_markdown("sides-src.md", "one two\n");
+    let ctx = egui::Context::default();
+    app.run(crate::app::control::op::Op::Config("Markdown".to_owned()));
+    assert!(app.markdown_rendered(), "picking Markdown shows its page");
+    app.set_markdown_side(false);
+    assert_eq!(app.mode, Mode::Edit);
+    assert_eq!(CONFIGURES[app.resolved_config()].name(), "Markdown");
+    // The source buffer is filled by the first frame that draws the side, so ask the model only
+    // after one.
+    frame(&ctx, &mut app, Vec::new());
+    assert!(app.editable(), "the source of the page is editable");
+    assert!(
+        app.draws_text_in_place(),
+        "and it is drawn by the text viewer; data={:?} mode={:?} aspect={:?}",
+        std::mem::discriminant(app.tabs[0].data()),
+        app.mode,
+        app.active_aspect()
+    );
+    assert!(app.can_format(), "so a formatting command has bytes to rewrite");
+    // A keystroke reaches the buffer through the ordinary key path.
+    {
+        let doc = app.state[0].edit.editor.as_mut().expect("a source side");
+        // Before the final break, so the character lands inside the last line.
+        let end = doc.len().saturating_sub(1);
+        doc.move_caret(end, false);
+    }
+    frame(&ctx, &mut app, vec![egui::Event::Text("!".to_owned())]);
+    assert_eq!(whole(&app), "one two!\n", "typing went into the source");
+}
+
 #[test]
 fn ctrl_k_asks_for_the_address_instead_of_writing_an_empty_link() {
     let mut app = app_with_markdown("sides-e.md", "see more\n");

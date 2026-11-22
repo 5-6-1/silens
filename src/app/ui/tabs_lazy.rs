@@ -5,7 +5,6 @@
 //! bytes arrive the first time the tab comes to the front — the same path a fresh open takes,
 //! so a big file still opens read-only and reads itself in the background.
 
-use crate::configure::Aspect;
 use crate::{App, CONFIGURES, Document, Mode, Source, TabState};
 
 impl App {
@@ -29,7 +28,7 @@ impl App {
             crate::app::startup::resolve_config(suffix.as_deref(), size, &self.settings.config_for);
         let has_editor = CONFIGURES.iter().any(|configure| {
             (configure.admits(suffix.as_deref()) || configure.any_suffix())
-                && configure.aspect() == Aspect::Edit
+                && configure.aspect().edits()
                 && configure.loads_text()
         });
         self.mode = if has_editor { Mode::Edit } else { Mode::View };

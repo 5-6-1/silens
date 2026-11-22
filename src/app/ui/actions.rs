@@ -291,10 +291,7 @@ impl App {
         if !self.has_config(wanted) {
             return;
         }
-        self.mode = match wanted {
-            Aspect::Render => Mode::View,
-            Aspect::Edit => Mode::Edit,
-        };
+        self.mode = if matches!(wanted, Aspect::Render) { Mode::View } else { Mode::Edit };
         // The mode belongs to the tab: record it there too, or the per-tab restore
         // silently undoes this switch on the next frame.
         let index = self.active;

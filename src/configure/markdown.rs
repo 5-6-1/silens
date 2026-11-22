@@ -278,6 +278,12 @@ impl Identity for MarkdownConfigure {
         "Markdown"
     }
 
+    /// Markdown reads as a page and edits as its own source: one configuration, two sides, so
+    /// the bar, the chords and the page's bytes all belong to the same name.
+    fn aspect(&self) -> crate::configure::Aspect {
+        crate::configure::Aspect::Both
+    }
+
     fn suit(&self) -> &'static [&'static str] {
         &["md", "markdown", "mdx"]
     }

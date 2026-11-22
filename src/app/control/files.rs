@@ -1,6 +1,5 @@
 //! Opening, saving, and renaming documents.
 
-use crate::configure::Aspect;
 use std::path::PathBuf;
 
 use crate::{
@@ -123,7 +122,7 @@ impl App {
                         let suffix = self.active_suffix();
                         let has_editor = CONFIGURES.iter().any(|configure| {
                             (configure.admits(suffix.as_deref()) || configure.any_suffix())
-                                && configure.aspect() == Aspect::Edit
+                                && configure.aspect().edits()
                                 && configure.loads_text()
                         });
                         self.mode =

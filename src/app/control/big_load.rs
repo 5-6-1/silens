@@ -5,7 +5,6 @@
 //! reports how far it got, and hands the text back when it is done. The tab stays read-only until
 //! then — the switch happens when there is something to switch to.
 
-use crate::configure::Aspect;
 use crate::{CONFIGURES, Data, Mode};
 
 /// One load in flight, for one tab.
@@ -268,7 +267,7 @@ impl crate::App {
             0,
             &self.settings.config_for,
         );
-        if CONFIGURES[own].aspect() != Aspect::Edit || CONFIGURES[own].read_only() {
+        if !CONFIGURES[own].aspect().edits() || CONFIGURES[own].read_only() {
             return;
         }
         let encoding = self

@@ -181,23 +181,8 @@ pub trait Identity: Send + Sync {
     }
 }
 
-/// Which side a configuration belongs to: a property of the configuration, not of the
-/// window. `纯文本` is how you *edit*, `Markdown` how you *read*; a type with no renderer
-/// has no render side at all.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Aspect {
-    Render,
-    Edit,
-}
-impl Aspect {
-    /// The name shown in the interface.
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Render => "渲染",
-            Self::Edit => "编辑",
-        }
-    }
-}
+mod aspect;
+pub use self::aspect::Aspect;
 
 /// Which way a zoom goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
