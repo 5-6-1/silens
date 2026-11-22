@@ -58,58 +58,48 @@ pub(crate) fn panel(
         .show(ui.ctx(), |ui| {
             // `card` over a page is invisible: it *is* the page. A lifted surface plus a border is
             // what makes a panel read as floating on both themes.
-            egui::Frame::new()
-                .fill(theme::chrome())
-                .stroke(egui::Stroke::new(1.0, theme::border()))
-                .corner_radius(egui::CornerRadius::same(6))
-                .inner_margin(egui::Margin::symmetric(PAD_X, PAD_Y))
-                .show(ui, |ui| {
-                    ui.set_width(inner.width().max(80.0));
-                    // The blank part of the card belongs to the panel too: without a widget here a
-                    // click on it would fall through and move the caret of the text underneath.
-                    ui.interact(inner, egui::Id::unique(id).with("surface"), egui::Sense::click());
-                    ui.allocate_ui_with_layout(
-                        egui::vec2(inner.width(), HEADER_H),
-                        egui::Layout::left_to_right(egui::Align::Center),
-                        |ui| {
-                            ui.label(egui::RichText::new(title).size(12.0).color(theme::text2()));
-                            ui.with_layout(
-                                egui::Layout::right_to_left(egui::Align::Center),
-                                |ui| {
-                                    let cross = egui::Button::new(
-                                        egui::RichText::new("×").size(13.0).color(theme::text3()),
-                                    )
-                                    .frame(false);
-                                    if ui.add(cross).on_hover_text("关闭").clicked() {
-                                        reply.close = true;
-                                    }
-                                    // Right-to-left layout: add the actions in reverse so they
-                                    // still read left-to-right on screen.
-                                    for (index, label) in actions.iter().enumerate().rev() {
-                                        let button = egui::Button::new(
-                                            egui::RichText::new(*label)
-                                                .size(11.0)
-                                                .color(theme::text3()),
-                                        )
-                                        .frame(false);
-                                        if ui.add(button).clicked() {
-                                            reply.action = Some(index);
-                                        }
-                                    }
-                                },
-                            );
-                        },
-                    );
-                    ui.separator();
-                    let tall = (inner.height() - HEADER_H - 8.0).max(40.0);
-                    egui::ScrollArea::vertical()
-                        .id_salt(id)
-                        // Full width, but only as tall as the list: an empty panel is a header and
-                        // one line, not a column of nothing down the page.
-                        .auto_shrink([false, true])
-                        .max_height(tall)
-                        .show(ui, |ui| body(ui));
-                });
+            theme::surface().inner_margin(egui::Margin::symmetric(PAD_X, PAD_Y)).show(ui, |ui| {
+                ui.set_width(inner.width().max(80.0));
+                // The blank part of the card belongs to the panel too: without a widget here a
+                // click on it would fall through and move the caret of the text underneath.
+                ui.interact(inner, egui::Id::unique(id).with("surface"), egui::Sense::click());
+                ui.allocate_ui_with_layout(
+                    egui::vec2(inner.width(), HEADER_H),
+                    egui::Layout::left_to_right(egui::Align::Center),
+                    |ui| {
+                        ui.label(egui::RichText::new(title).size(12.0).color(theme::text2()));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            let cross = egui::Button::new(
+                                egui::RichText::new("×").size(13.0).color(theme::text3()),
+                            )
+                            .frame(false);
+                            if ui.add(cross).on_hover_text("关闭").clicked() {
+                                reply.close = true;
+                            }
+                            // Right-to-left layout: add the actions in reverse so they
+                            // still read left-to-right on screen.
+                            for (index, label) in actions.iter().enumerate().rev() {
+                                let button = egui::Button::new(
+                                    egui::RichText::new(*label).size(11.0).color(theme::text3()),
+                                )
+                                .frame(false);
+                                if ui.add(button).clicked() {
+                                    reply.action = Some(index);
+                                }
+                            }
+                        });
+                    },
+                );
+                ui.separator();
+                let tall = (inner.height() - HEADER_H - 8.0).max(40.0);
+                egui::ScrollArea::vertical()
+                    .id_salt(id)
+                    // Full width, but only as tall as the list: an empty panel is a header and
+                    // one line, not a column of nothing down the page.
+                    .auto_shrink([false, true])
+                    .max_height(tall)
+                    .show(ui, |ui| body(ui));
+            });
         });
     reply
 }
@@ -128,7 +118,7 @@ pub(crate) fn row(
     // `rect_contains_pointer` ignores widgets of this layer, which is what a hover fill wants: the
     // label painted on top of the row must not switch the highlight off.
     if ui.rect_contains_pointer(rect) {
-        ui.painter().rect_filled(rect, 4.0, theme::hover());
+        theme::paint_chip(ui.painter(), rect, theme::hover());
         if clickable {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         }

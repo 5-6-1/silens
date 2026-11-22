@@ -60,22 +60,9 @@ impl crate::App {
         let card =
             Rect::from_center_size(body.center(), vec2(galley.size().x.max(120.0) + 96.0, 34.0));
         let painter = ui.painter().with_clip_rect(body);
-        // A white card on a white page is not a signal: the shadow is what makes the reader see
+        // A card on the page is not a signal by itself: the shadow is what makes the reader see
         // that something is happening without dimming the text they are reading.
-        let shadow = egui::epaint::Shadow {
-            offset: [0, 3],
-            blur: 12,
-            spread: 0,
-            color: egui::Color32::from_black_alpha(if crate::theme::is_dark() { 120 } else { 60 }),
-        };
-        painter.add(shadow.as_shape(card, egui::CornerRadius::same(8)));
-        painter.rect_filled(card, 8.0, crate::theme::card());
-        painter.rect_stroke(
-            card,
-            8.0,
-            Stroke::new(1.0, crate::theme::border()),
-            egui::StrokeKind::Inside,
-        );
+        crate::theme::paint_surface(&painter, card);
         let centre = pos2(card.left() + 28.0, card.center().y);
         self.busy_arc(&painter, centre, 10.0);
         let text_at = pos2(centre.x + 18.0, card.center().y - galley.size().y * 0.5);

@@ -21,17 +21,17 @@ pub(crate) fn draw_tree_row(
         let row = rect.shrink2(egui::vec2(3.0, 1.0));
         let selected = active == Some(entry.path.as_path());
         if selected {
-            ui.painter().rect_filled(row, theme::radius_sm(), theme::accent_soft());
-            ui.painter().rect_filled(
+            theme::paint_chip(ui.painter(), row, theme::accent_soft());
+            theme::paint_chip(
+                ui.painter(),
                 egui::Rect::from_min_max(
                     row.left_top(),
                     egui::pos2(row.left() + 2.5, row.bottom()),
                 ),
-                theme::radius_sm(),
                 theme::accent(),
             );
         } else if response.hovered() {
-            ui.painter().rect_filled(row, theme::radius_sm(), theme::hover());
+            theme::paint_chip(ui.painter(), row, theme::hover());
         }
 
         let expanded = sidebar.expanded.contains(&entry.path);

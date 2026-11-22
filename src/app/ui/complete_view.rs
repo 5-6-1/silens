@@ -65,40 +65,35 @@ fn card(ui: &egui::Ui, popup: &Popup, anchor: egui::Pos2) {
         .order(egui::Order::Foreground)
         .fixed_pos(egui::pos2(x, y))
         .show(ui.ctx(), |ui| {
-            egui::Frame::new()
-                .fill(ui.visuals().extreme_bg_color)
-                .stroke(egui::Stroke::new(1.0, theme::hover()))
-                .corner_radius(6.0)
-                .inner_margin(egui::Margin::symmetric(6, 5))
-                .show(ui, |ui| {
-                    ui.set_width(width);
-                    let painter = ui.painter();
-                    for (row, item) in popup.items[start..start + rows].iter().enumerate() {
-                        let selected = start + row == popup.selected;
-                        let top = ui.cursor().top() + row as f32 * ROW_H;
-                        let rect = egui::Rect::from_min_size(
-                            egui::pos2(ui.cursor().left(), top),
-                            egui::vec2(width, ROW_H),
-                        );
-                        if selected {
-                            painter.rect_filled(rect, 4.0, theme::accent());
-                        }
-                        painter.text(
-                            rect.left_center() + egui::vec2(6.0, 0.0),
-                            egui::Align2::LEFT_CENTER,
-                            &item.text,
-                            egui::FontId::proportional(13.0),
-                            if selected { Color32::WHITE } else { theme::text() },
-                        );
-                        painter.text(
-                            rect.right_center() - egui::vec2(6.0, 0.0),
-                            egui::Align2::RIGHT_CENTER,
-                            item.kind.label(),
-                            egui::FontId::proportional(11.0),
-                            if selected { Color32::from_white_alpha(200) } else { theme::text3() },
-                        );
+            theme::surface().inner_margin(egui::Margin::symmetric(6, 5)).show(ui, |ui| {
+                ui.set_width(width);
+                let painter = ui.painter();
+                for (row, item) in popup.items[start..start + rows].iter().enumerate() {
+                    let selected = start + row == popup.selected;
+                    let top = ui.cursor().top() + row as f32 * ROW_H;
+                    let rect = egui::Rect::from_min_size(
+                        egui::pos2(ui.cursor().left(), top),
+                        egui::vec2(width, ROW_H),
+                    );
+                    if selected {
+                        theme::paint_chip(painter, rect, theme::accent());
                     }
-                    ui.allocate_space(egui::vec2(width, rows as f32 * ROW_H));
-                });
+                    painter.text(
+                        rect.left_center() + egui::vec2(6.0, 0.0),
+                        egui::Align2::LEFT_CENTER,
+                        &item.text,
+                        egui::FontId::proportional(13.0),
+                        if selected { Color32::WHITE } else { theme::text() },
+                    );
+                    painter.text(
+                        rect.right_center() - egui::vec2(6.0, 0.0),
+                        egui::Align2::RIGHT_CENTER,
+                        item.kind.label(),
+                        egui::FontId::proportional(11.0),
+                        if selected { Color32::from_white_alpha(200) } else { theme::text3() },
+                    );
+                }
+                ui.allocate_space(egui::vec2(width, rows as f32 * ROW_H));
+            });
         });
 }

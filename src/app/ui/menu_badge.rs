@@ -30,11 +30,7 @@ pub(crate) fn badge_button(
         let painter = ui.painter();
         if selected {
             // Behind the text, which is why the widget paints it rather than the caller.
-            painter.rect_filled(
-                rect.expand2(egui::vec2(4.0, 3.0)),
-                egui::CornerRadius::same(6),
-                theme::hover(),
-            );
+            theme::paint_chip(painter, rect.expand2(egui::vec2(4.0, 3.0)), theme::hover());
         }
         let y = rect.center().y;
         painter.galley(
@@ -46,7 +42,7 @@ pub(crate) fn badge_button(
             egui::pos2(rect.left() + name_galley.size().x + gap + badge.x / 2.0, y),
             badge,
         );
-        painter.rect_filled(badge_rect, egui::CornerRadius::same(9), theme::hover());
+        theme::paint_chip(painter, badge_rect, theme::hover());
         painter.galley(badge_rect.min + pad, badge_galley, theme::text3());
         if caret {
             let at = egui::pos2(badge_rect.right() + 4.0, y);

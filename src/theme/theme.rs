@@ -253,6 +253,10 @@ pub fn radius_sm() -> CornerRadius {
     CornerRadius::same(6)
 }
 
+// One place for the three chrome surfaces; see the module for why they exist.
+mod chrome;
+pub(crate) use self::chrome::{chip, paint_chip, paint_surface, surface};
+
 /// Frame for a text input: a hairline border and a card background, so a
 /// focused field never draws egui's accent ring around the whole box.
 pub fn field() -> egui::Frame {

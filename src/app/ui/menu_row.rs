@@ -51,7 +51,7 @@ impl App {
         let (rect, response) =
             ui.allocate_exact_size(egui::vec2(width, 26.0), egui::Sense::click());
         if response.hovered() {
-            ui.painter().rect_filled(rect, theme::radius_sm(), theme::hover());
+            theme::paint_chip(ui.painter(), rect, theme::hover());
         }
         if let Some(glyph) = glyph {
             super::icons::paint(

@@ -93,7 +93,7 @@ fn button(ui: &mut egui::Ui, glyph: Glyph, label: &str, keys: &str) -> egui::Res
     let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 24.0), egui::Sense::click());
     if ui.is_rect_visible(rect) {
         if response.hovered() {
-            ui.painter().rect_filled(rect, crate::theme::radius_sm(), crate::theme::hover());
+            crate::theme::paint_chip(ui.painter(), rect, crate::theme::hover());
         }
         icons::paint(ui.painter(), icons::slot(rect, 6.0), glyph, crate::theme::text2());
         ui.painter().text(

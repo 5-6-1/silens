@@ -260,7 +260,7 @@ fn picker_row(ui: &mut egui::Ui, name: &str, selected: bool, width: f32) -> bool
         } else {
             ui.visuals().widgets.hovered.bg_fill
         };
-        ui.painter().rect_filled(rect, 3.0, colour);
+        theme::paint_chip(ui.painter(), rect, colour);
     }
     let text = if selected { ui.visuals().strong_text_color() } else { ui.visuals().text_color() };
     ui.painter().text(

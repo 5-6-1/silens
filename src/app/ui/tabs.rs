@@ -14,7 +14,7 @@ impl App {
             egui::pos2(rect.left() + 22.0, rect.center().y),
             egui::vec2(24.0, 24.0),
         );
-        ui.painter().rect_filled(logo, theme::radius_sm(), theme::accent());
+        theme::paint_chip(ui.painter(), logo, theme::accent());
         ui.painter().text(
             logo.center(),
             egui::Align2::CENTER_CENTER,
@@ -112,15 +112,15 @@ impl App {
                             ui.allocate_exact_size(egui::vec2(width, 28.0), egui::Sense::click());
 
                         if active {
-                            ui.painter().rect_filled(rect, theme::radius_md(), theme::card());
+                            theme::paint_chip(ui.painter(), rect, theme::card());
                             ui.painter().rect_stroke(
                                 rect,
-                                theme::radius_md(),
+                                theme::radius_sm(),
                                 egui::Stroke::new(1.0, theme::border()),
                                 egui::StrokeKind::Inside,
                             );
                         } else if response.hovered() {
-                            ui.painter().rect_filled(rect, theme::radius_md(), theme::hover());
+                            theme::paint_chip(ui.painter(), rect, theme::hover());
                         }
 
                         if response.double_clicked() {
@@ -245,7 +245,7 @@ impl App {
                     let (plus, plus_response) =
                         ui.allocate_exact_size(egui::vec2(26.0, 28.0), egui::Sense::click());
                     if plus_response.hovered() {
-                        ui.painter().rect_filled(plus, theme::radius_md(), theme::hover());
+                        theme::paint_chip(ui.painter(), plus, theme::hover());
                     }
                     ui.painter().text(
                         plus.center(),

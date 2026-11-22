@@ -57,11 +57,7 @@ impl App {
             .movable(true)
             .constrain(true)
             .show(ctx, |ui| {
-                let frame = egui::Frame::new()
-                    .fill(theme::card())
-                    .stroke(egui::Stroke::new(1.0, theme::border()))
-                    .corner_radius(theme::radius_md())
-                    .inner_margin(egui::Margin::symmetric(8, 6));
+                let frame = theme::surface().inner_margin(egui::Margin::symmetric(8, 6));
                 frame.show(ui, |ui| {
                     ui.spacing_mut().item_spacing = egui::vec2(4.0, 3.0);
                     ui.horizontal(|ui| {

@@ -7,7 +7,7 @@
 //! `docs/helix-parity.md` records as a deliberate simplification.
 use std::path::{Path, PathBuf};
 
-use egui::{Align2, Id, Order, Stroke, vec2};
+use egui::{Align2, Id, Order, vec2};
 
 use crate::theme;
 
@@ -202,13 +202,7 @@ pub(crate) fn show(ctx: &egui::Context) {
         .show(ctx, |ui| {
             let (rect, _) = ui.allocate_exact_size(vec2(width, height), egui::Sense::hover());
             let painter = super::helix_menu::card_painter(ui, rect);
-            painter.rect_filled(rect, theme::radius_md(), palette.card);
-            painter.rect_stroke(
-                rect,
-                theme::radius_md(),
-                Stroke::new(1.0, palette.border),
-                egui::StrokeKind::Inside,
-            );
+            theme::paint_surface(&painter, rect);
             let title = format!("Files · {}", picker.root.display());
             super::helix_menu::frame_label(
                 ui,

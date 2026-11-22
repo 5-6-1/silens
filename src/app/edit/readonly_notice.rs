@@ -61,9 +61,8 @@ impl App {
         let megabytes = doc.size() as f64 / 1_048_576.0;
         let text = format!("大文件（{megabytes:.0} MB）以只读方式打开 · 需要编辑请点右侧配置");
         // Grey, not accent: it is a footnote about the badge beside it, not a call to action.
-        egui::Frame::new()
+        theme::chip()
             .fill(theme::hover().gamma_multiply(alpha))
-            .corner_radius(theme::radius_sm())
             .inner_margin(egui::Margin::symmetric(7, 2))
             .show(ui, |ui| {
                 ui.label(

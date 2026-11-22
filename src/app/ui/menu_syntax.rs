@@ -82,7 +82,7 @@ impl App {
             colour,
         );
         if enabled && response.hovered() {
-            ui.painter().rect_filled(rect, 3.0, theme::hover());
+            theme::paint_chip(ui.painter(), rect, theme::hover());
         }
         enabled && response.clicked()
     }
