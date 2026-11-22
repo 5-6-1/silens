@@ -50,6 +50,14 @@ impl App {
         CONFIGURES[self.resolved_config()].name() == "Markdown"
     }
 
+    /// Whether a formatting command may touch the active document: it needs the Markdown
+    /// configuration and a text buffer to rewrite, and the rendered page is a legitimate place to
+    /// ask from (the page and the source are two sides of one document).
+    pub(crate) fn can_format(&self) -> bool {
+        self.is_markdown_config()
+            && self.state.get(self.active).is_some_and(|state| state.edit.editor.is_some())
+    }
+
     /// The word the status strip shows: `None` when this document has no Markdown sides.
     ///
     /// The renderer's own name for that state is what Notepad prints (`Aa 已编排格式`); the source
@@ -77,13 +85,10 @@ impl App {
     /// `u` takes back the markers and the inserted text together — the same rule `ms` and `>`
     /// follow.
     pub(crate) fn markdown_format(&mut self, format: crate::app::edit::markdown_format::Format) {
-        // A command pressed on the rendered page edits the source, so show the source: the reader
-        // asked for the change and has to be able to see it. Moving the side first matters,
-        // because the rendered side is not editable and would otherwise refuse the command.
-        if self.markdown_rendered() {
-            self.set_markdown_side(false);
-        }
-        if !self.editable() {
+        // Formatting rewrites the source but leaves the reader where they are: the bar belongs to
+        // the configuration, and a command that also threw the reader to the other side (and so
+        // took the bar away) would make a second command impossible.
+        if !self.can_format() {
             return;
         }
         let index = self.active;

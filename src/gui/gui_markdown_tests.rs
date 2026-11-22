@@ -184,6 +184,9 @@ fn ctrl_b_bolds_the_selection_and_one_undo_takes_it_back() {
     frame(&ctx, &mut app, chord(egui::Key::B));
     let text = whole(&app);
     assert_eq!(text, "one **two** three\n");
+    // The page keeps the reader where it is, and the keyboard stays quiet on it, so the step is
+    // taken back from the side that owns undo.
+    app.set_markdown_side(false);
 
     frame(&ctx, &mut app, chord(egui::Key::Z));
     let text = whole(&app);
