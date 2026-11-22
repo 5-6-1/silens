@@ -118,6 +118,7 @@ impl App {
                 self.goto_open = false;
             }
         }
+        self.link_modal(ctx);
         if self.show_shortcuts {
             // A modal closes on Escape and on a click outside, which is what a
             // help sheet should do.

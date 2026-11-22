@@ -93,6 +93,25 @@ fn link(doc: &mut Doc, from: usize, to: usize, url: &str) -> bool {
     true
 }
 
+/// Write `[text](url)` where the caret is, for the link dialog, which already asked both questions.
+///
+/// One editor session, so the whole link is one undo step like every other formatting command.
+pub(crate) fn apply_link(doc: &mut Doc, text: &str, url: &str) -> bool {
+    let (from, to) = doc.selection().unwrap_or((doc.caret(), doc.caret()));
+    let text = if text.trim().is_empty() { doc.slice(from, to) } else { text.to_owned() };
+    let url = url.trim();
+    if url.is_empty() {
+        return false;
+    }
+    doc.session(true);
+    let written = format!("[{text}]({url})");
+    doc.replace_range(from, to, &written);
+    doc.move_caret(from + 1, false);
+    doc.move_caret(from + 1 + text.len(), true);
+    doc.session(false);
+    true
+}
+
 /// Rewrite every line the selection touches, bottom-up so the offsets below stay valid.
 fn lines<F>(doc: &mut Doc, from: usize, to: usize, rewrite: &F) -> bool
 where

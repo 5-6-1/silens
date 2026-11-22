@@ -90,6 +90,8 @@ pub(crate) struct App {
     pub(crate) renaming: Option<(usize, String)>,
     /// Whether the rename field grabbed focus already.
     pub(crate) rename_focused: bool,
+    /// The link dialog's answer so far: what the link says, and where it points.
+    pub(crate) linking: Option<crate::app::view::markdown_side::LinkAsk>,
     /// Close that is waiting for the unsaved-changes answer.
     pub(crate) pending: Option<Pending>,
     pub(crate) timed_first_frame: bool,
@@ -188,6 +190,7 @@ impl App {
             outline_open: false,
             renaming: None,
             rename_focused: false,
+            linking: None,
             pending: None,
             notice: None,
             notices: app::notice_log::NoticeLog::default(),

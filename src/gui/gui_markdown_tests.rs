@@ -58,16 +58,16 @@ fn a_document_that_is_not_markdown_has_no_pill() {
 }
 
 /// One frame of the real key path: the shortcut table, then the body.
-fn frame(ctx: &egui::Context, app: &mut App, events: Vec<egui::Event>) {
+fn frame(ctx: &egui::Context, app: &mut App, events: Vec<egui::Event>) -> egui::FullOutput {
     let input = egui::RawInput {
         screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 600.0))),
         events,
         ..Default::default()
     };
-    let _ = crate::test_frame::run(ctx, input, |ui| {
+    crate::test_frame::run(ctx, input, |ui| {
         app.handle_keys(ui.ctx());
         app.viewer_body(ui, true);
-    });
+    })
 }
 
 /// A Ctrl chord as the platform delivers it: the modifier event first, then the key.
@@ -116,4 +116,46 @@ fn ctrl_b_bolds_the_selection_and_one_undo_takes_it_back() {
 fn whole(app: &App) -> String {
     let doc = app.state[0].edit.editor.as_ref().expect("a source side");
     doc.slice(0, doc.len())
+}
+
+#[test]
+fn ctrl_k_asks_for_the_address_instead_of_writing_an_empty_link() {
+    let mut app = app_with_markdown("sides-e.md", "see more\n");
+    let ctx = egui::Context::default();
+    for _ in 0..60 {
+        if app.state[0].edit.editor.is_some() {
+            break;
+        }
+        frame(&ctx, &mut app, Vec::new());
+    }
+    {
+        let doc = app.state[0].edit.editor.as_mut().expect("a source side");
+        doc.move_caret(4, false);
+        doc.move_caret(8, true);
+    }
+    frame(&ctx, &mut app, chord(egui::Key::K));
+    let ask = app.linking.clone().expect("the dialog is up");
+    assert_eq!(ask.text, "more", "the selection becomes the link's words");
+    assert!(ask.url.is_empty());
+    // The dialog is on screen, not just in the state. It lives in the overlay pass, and an
+    // `egui::Area` lands in the shapes one frame after it is laid out, so the frame that shows its
+    // title is the second one that draws the overlays.
+    frame_with_overlays(&ctx, &mut app);
+    let out = frame_with_overlays(&ctx, &mut app);
+    let painted = out.shapes.iter().any(
+        |shape| matches!(&shape.shape, egui::Shape::Text(text) if text.galley.text() == "链接"),
+    );
+    assert!(painted, "the link dialog has to be drawn");
+}
+
+/// One frame of the real window: the body, then the modal pass the dialog is drawn in.
+fn frame_with_overlays(ctx: &egui::Context, app: &mut App) -> egui::FullOutput {
+    let input = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 600.0))),
+        ..Default::default()
+    };
+    crate::test_frame::run(ctx, input, |ui| {
+        app.viewer_body(ui, true);
+        app.overlays(ui.ctx());
+    })
 }

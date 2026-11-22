@@ -7,6 +7,16 @@
 
 use crate::*;
 
+/// What the link dialog is asking: the words the link shows, and where it points.
+///
+/// The words start as the selection, which is why the dialog has a field for them at all — Notepad
+/// does the same, and a reader who runs `Ctrl+K` on nothing needs somewhere to type.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct LinkAsk {
+    pub(crate) text: String,
+    pub(crate) url: String,
+}
+
 impl App {
     /// Whether the active document is a Markdown page, i.e. whether the pair of sides means
     /// 语法 / 已编排 for it at all.
@@ -95,6 +105,101 @@ impl App {
                 taken = true;
             }
         }
+        // Ctrl+K asks instead of inserting an empty link: the address is the one thing the source
+        // cannot supply.
+        if !taken && ctx.input(|input| input.key_pressed(egui::Key::K)) {
+            self.open_link_dialog();
+            taken = true;
+        }
         taken
+    }
+
+    /// Ask for a link's address (and, when nothing is selected, its words).
+    pub(crate) fn open_link_dialog(&mut self) {
+        if !self.editable() || !self.is_markdown() {
+            return;
+        }
+        let selection = self
+            .state
+            .get(self.active)
+            .and_then(|state| state.edit.editor.as_ref())
+            .and_then(|doc| doc.selection())
+            .map(|(from, to)| {
+                self.state[self.active]
+                    .edit
+                    .editor
+                    .as_ref()
+                    .map(|doc| doc.slice(from, to))
+                    .unwrap_or_default()
+            })
+            .unwrap_or_default();
+        self.linking = Some(LinkAsk { text: selection, url: String::new() });
+    }
+
+    /// Draw the link dialog and apply its answer. One command, one undo step: the insertion goes
+    /// through `markdown_format::apply`, which opens its own editor session.
+    pub(crate) fn link_modal(&mut self, ctx: &egui::Context) {
+        let Some(mut ask) = self.linking.clone() else {
+            return;
+        };
+        let title = egui::RichText::new("链接").size(15.0);
+        let mut insert = false;
+        let mut cancel = false;
+        let response = egui::Modal::new(egui::Id::unique("link-modal")).show(ctx, |ui| {
+            ui.set_min_width(360.0);
+            ui.label(title);
+            ui.add_space(6.0);
+            ui.label(egui::RichText::new("显示文本").size(12.0).color(theme::text2()));
+            ui.add(egui::TextEdit::singleline(&mut ask.text).desired_width(f32::INFINITY));
+            ui.add_space(4.0);
+            ui.label(egui::RichText::new("地址").size(12.0).color(theme::text2()));
+            let url = ui.add(
+                egui::TextEdit::singleline(&mut ask.url)
+                    .hint_text("链接到现有网页")
+                    .desired_width(f32::INFINITY),
+            );
+            if url.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)) {
+                insert = true;
+            }
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                // 插入 stays disabled while the address is empty, the way Notepad's does.
+                if ui.add_enabled(!ask.url.trim().is_empty(), egui::Button::new("插入")).clicked()
+                {
+                    insert = true;
+                }
+                if ui.button("取消").clicked() {
+                    cancel = true;
+                }
+            });
+        });
+        if insert && !ask.url.trim().is_empty() {
+            self.apply_link(&ask);
+            self.linking = None;
+            return;
+        }
+        if cancel || response.should_close() {
+            self.linking = None;
+            return;
+        }
+        self.linking = Some(ask);
+    }
+
+    /// Write `[text](url)` over the selection through the formatting layer.
+    fn apply_link(&mut self, ask: &LinkAsk) {
+        if !self.editable() {
+            return;
+        }
+        let index = self.active;
+        let Some(state) = self.state.get_mut(index) else {
+            return;
+        };
+        let Some(doc) = state.edit.editor.as_mut() else {
+            return;
+        };
+        if crate::app::edit::markdown_format::apply_link(doc, &ask.text, &ask.url) {
+            state.edit.dirty = true;
+            self.focus_editor = true;
+        }
     }
 }
