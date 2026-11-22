@@ -8,7 +8,7 @@ use crate::*;
 
 /// A real `.md` file opened through the application's own path, so the configuration is resolved
 /// from the suffix the way it is for a reader.
-fn app_with_markdown(name: &str, text: &str) -> App {
+pub(crate) fn app_with_markdown(name: &str, text: &str) -> App {
     let dir = std::env::temp_dir().join("just-open-markdown-sides");
     std::fs::create_dir_all(&dir).expect("a place for the fixture");
     let path = dir.join(name);
@@ -75,7 +75,7 @@ fn a_document_that_is_not_markdown_has_no_pill() {
 
 /// One frame of the real key path: the shortcut table, then the body.
 /// One typed character through the window's own frame, so the page's input path really runs.
-fn frame_typed(ctx: &egui::Context, app: &mut App, text: &str) {
+pub(crate) fn frame_typed(ctx: &egui::Context, app: &mut App, text: &str) {
     let input = egui::RawInput {
         screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 600.0))),
         events: vec![egui::Event::Text(text.to_owned())],
@@ -118,7 +118,7 @@ fn painted_texts(output: &egui::FullOutput) -> Vec<String> {
 
 /// Two frames of the whole window (menu bar, body, status), because the menu bar lays itself out
 /// one frame before it paints.
-fn window_texts(ctx: &egui::Context, app: &mut App) -> Vec<String> {
+pub(crate) fn window_texts(ctx: &egui::Context, app: &mut App) -> Vec<String> {
     let input = egui::RawInput {
         screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 600.0))),
         ..Default::default()
@@ -203,51 +203,9 @@ fn ctrl_b_bolds_the_selection_and_one_undo_takes_it_back() {
     assert_eq!(text, "one two three\n", "one command, one undo step");
 }
 
-/// A key pressed on the page edits the buffer instead of being dropped, and the window steps to
-/// the side that draws the caret.
-#[test]
-fn a_keystroke_on_the_page_edits_the_buffer() {
-    let mut app = app_with_markdown("sides-typed.md", "one two\n");
-    let ctx = egui::Context::default();
-    app.run(crate::app::control::op::Op::Config("Markdown".to_owned()));
-    app.settings.markdown_page = false;
-    app.set_markdown_side(true);
-    assert!(app.markdown_rendered(), "the case starts on the page");
-    let texts = window_texts(&ctx, &mut app);
-    assert!(texts.iter().any(|text| text == "one two"), "the page is up: {texts:?}");
-    // Put the caret after `one` the way a click on the page would, then come back to the page.
-    app.markdown_tapped(&ctx, 3);
-    app.set_markdown_side(true);
-    window_texts(&ctx, &mut app);
-    // One character while the page has focus.
-    frame_typed(&ctx, &mut app, "!");
-    assert!(!app.markdown_rendered(), "typing takes the reader to the source side");
-    assert_eq!(whole(&app), "one! two\n");
-}
-
-/// The page draws the buffer, not the bytes on disk: the file still says `old`, the source now
-/// says `live`, and 已编排 must show what the reader is looking at.
-#[test]
-fn the_page_draws_the_buffer_and_not_the_file() {
-    let mut app = app_with_markdown("sides-live.md", "old\n");
-    let ctx = egui::Context::default();
-    app.run(crate::app::control::op::Op::Config("Markdown".to_owned()));
-    app.settings.markdown_page = true;
-    // The app notices the fixture is newer than the session and reloads it; let that settle first,
-    // or the reload would replace the buffer this case is about.
-    window_texts(&ctx, &mut app);
-    window_texts(&ctx, &mut app);
-    // The buffer's own text, written the way an edit would leave it; the `Document` still holds
-    // what the fixture wrote to disk.
-    app.state[0].edit.editor = Some(crate::app::doc::Doc::new("live\n".to_owned()));
-    app.set_markdown_side(true);
-    let texts = window_texts(&ctx, &mut app);
-    assert!(texts.iter().any(|text| text == "live"), "the page shows the buffer: {texts:?}");
-    assert!(!texts.iter().any(|text| text == "old"), "not the file on disk: {texts:?}");
-}
-
-/// The active tab's text, read the way the editor holds it.
-fn whole(app: &App) -> String {
+/// The same, with the library renderer: the page must follow the buffer whichever of the two
+/// painters is drawing it.
+pub(crate) fn whole(app: &App) -> String {
     let doc = app.state[0].edit.editor.as_ref().expect("a source side");
     doc.slice(0, doc.len())
 }

@@ -36,6 +36,8 @@ mod gui_card_tests;
 #[path = "gui_helix_tests.rs"]
 mod gui_helix_tests;
 
+#[path = "gui_markdown_page_tests.rs"]
+mod gui_markdown_page_tests;
 #[cfg(test)]
 #[path = "gui_markdown_tests.rs"]
 mod gui_markdown_tests;

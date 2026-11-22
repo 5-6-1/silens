@@ -40,6 +40,20 @@ fn tap_id() -> egui::Id {
     egui::Id::unique("just-open/markdown-tap")
 }
 
+/// A cheap fingerprint of the text a page is about to draw.
+///
+/// The viewer keys its parse cache by an id, and that id used to carry the *document's* size —
+/// the file's, which does not move when the buffer is edited. Keying it by the text instead is
+/// what makes the page follow the buffer.
+pub(crate) fn fingerprint(text: &str) -> u64 {
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
+    for byte in text.as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    hash
+}
+
 /// Draw the page and report the byte a click landed on.
 pub(crate) fn page(
     ui: &mut egui::Ui, source: &str, size: f32, palette: &crate::theme::Palette,

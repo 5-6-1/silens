@@ -116,8 +116,12 @@ impl Render for MarkdownRender {
         let (markdown, outline) = with_outline(&markdown);
 
         let query = view.query.to_owned();
-        let page = ui.make_persistent_id(("markdown", view.doc.size()));
-        let search_key = (query.clone(), view.doc.size());
+        // Keyed by the text, not by the file: the page and the source share one buffer, so an edit
+        // has to reach the page in the same frame. With the document's size in the id a bold word
+        // typed into the source never appeared on the page until the file itself changed.
+        let content = super::markdown_page::fingerprint(&markdown);
+        let page = ui.make_persistent_id(("markdown", content));
+        let search_key = (query.clone(), content);
         if query.is_empty() {
             self.last_search = None;
         } else if self.last_search.as_ref() != Some(&search_key) {
