@@ -104,6 +104,11 @@ pub struct View<'a> {
     /// Search hits as byte ranges of the document text (empty when not searching).
     #[allow(dead_code)]
     pub highlights: &'a [(usize, usize)],
+    /// The live text of the tab, when it has a buffer: the one model the reader is looking at.
+    /// A renderer must draw this instead of the document's own text, or the page shows what was
+    /// last read from disk while the source shows what was typed. `None` means there is no buffer
+    /// (a read-only or routed document) and the document's text is the only text there is.
+    pub source: Option<&'a str>,
     /// A nonce bumped when the reader asks for the next/previous match, and the direction.
     /// A renderer with its own layout moves its own active match with it.
     #[allow(dead_code)]

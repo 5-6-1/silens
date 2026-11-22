@@ -96,11 +96,9 @@ impl Render for MarkdownRender {
             };
             // The buffer wins over the file: the page and its source are one document, and the
             // bytes on disk are what the reader last saved, not what they are looking at.
-            let text = super::markdown_page::published_source(ui.ctx()).or_else(|| {
-                match view.doc.data() {
-                    Data::Text(text) => Some(text.text.clone()),
-                    _ => None,
-                }
+            let text = view.source.map(str::to_owned).or_else(|| match view.doc.data() {
+                Data::Text(text) => Some(text.text.clone()),
+                _ => None,
             });
             let Some(text) = text else {
                 ui.label("not a text document");

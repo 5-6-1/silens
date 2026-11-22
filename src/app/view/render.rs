@@ -73,9 +73,14 @@ impl App {
 
     /// The renderer path: give the configuration a view and drain its commands.
     pub(crate) fn render_body(&mut self, ui: &mut egui::Ui) {
-        // A page drawn from the file on disk would show the reader yesterday's text: the buffer
-        // is the truth, so hand the renderer what it holds before anything is painted.
-        self.publish_markdown_source(ui.ctx());
+        // A page drawn from the file on disk would show the reader yesterday's text. The buffer is
+        // the truth, so hand the renderer what it holds — one source, not a copy of it.
+        let source = self.tabs.get(self.active).and_then(|_| {
+            self.state
+                .get(self.active)
+                .and_then(|state| state.edit.editor.as_ref())
+                .map(|doc| doc.text().into_owned())
+        });
         let index = self.active;
         let config = self.resolved_config();
         let width = ui.available_width();
@@ -110,6 +115,7 @@ impl App {
         let scroll;
         let (reached_end, edited) = {
             let mut view = configure::View {
+                source: source.as_deref(),
                 font: body_font,
                 find_advance,
                 query: &self.find.query,

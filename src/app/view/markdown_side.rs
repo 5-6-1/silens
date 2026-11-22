@@ -104,21 +104,6 @@ impl App {
         }
     }
 
-    /// Hand the renderer the text the reader sees: the tab's buffer when it has one.
-    ///
-    /// The page used to be drawn from `Document` — the bytes last read from disk — so a page open
-    /// beside an edited source showed the old text. The buffer is the truth for the bytes, so it
-    /// is what gets published, and the renderer keeps no model of its own.
-    pub(crate) fn publish_markdown_source(&self, ctx: &egui::Context) {
-        let text = self
-            .state
-            .get(self.active)
-            .and_then(|state| state.edit.editor.as_ref())
-            .filter(|_| self.is_markdown())
-            .map(|doc| doc.text().into_owned());
-        crate::configure::markdown_page::publish_source(ctx, text);
-    }
-
     /// Take Notepad's three formatting chords when a Markdown source is on screen.
     ///
     /// Returns `true` when a chord fired, so the caller stops and the same press cannot also open
