@@ -73,6 +73,19 @@ fn table_menu(ui: &mut egui::Ui, action: &mut Option<Format>) {
                 ui.close();
             }
         }
+        ui.separator();
+        // Rows and columns act on the table the caret is in, so the labels say "current".
+        for (label, format) in [
+            ("在下方加一行", Format::TableRow { add: true }),
+            ("删掉这一行", Format::TableRow { add: false }),
+            ("在左侧加一列", Format::TableColumn { add: true }),
+            ("删掉这一列", Format::TableColumn { add: false }),
+        ] {
+            if ui.button(label).clicked() {
+                *action = Some(format);
+                ui.close();
+            }
+        }
     });
 }
 

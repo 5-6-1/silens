@@ -24,6 +24,14 @@ pub(crate) enum Format {
         rows: usize,
         cols: usize,
     },
+    /// A row added below the caret's row, or the caret's row removed.
+    TableRow {
+        add: bool,
+    },
+    /// A column added left of the caret's column, or that column removed.
+    TableColumn {
+        add: bool,
+    },
 }
 
 impl Format {
@@ -52,6 +60,8 @@ pub(crate) fn apply(doc: &mut Doc, format: Format, url: Option<&str>) -> bool {
         Format::Bullet => lines(doc, from, to, &|text| prefixed(text, "- ")),
         Format::Ordered => lines(doc, from, to, &|text| prefixed(text, "1. ")),
         Format::Table { rows, cols } => table(doc, to, rows, cols),
+        Format::TableRow { add } => super::markdown_table::row(doc, add),
+        Format::TableColumn { add } => super::markdown_table::column(doc, add),
         _ => wrap(doc, from, to, format.wrap().unwrap_or("")),
     };
     doc.session(false);
