@@ -100,3 +100,44 @@ fn a_list_bullet_is_not_part_of_the_text() {
     // The bullet the page draws in front of the text is two characters the block does not own.
     assert_eq!(byte_at_character("- item\n", "• ", 2), 2);
 }
+
+/// A task item draws a box where a plain item draws a bullet, and both are two characters wide, so
+/// a click still lands on the item's own text.
+#[test]
+fn a_task_box_takes_the_bullet_s_place() {
+    let ctx = egui::Context::default();
+    let input = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0))),
+        ..Default::default()
+    };
+    let mut drawn = Vec::new();
+    crate::test_frame::run(&ctx, input, |_ui| {
+        for source in ["- [x] done\n", "- [ ] todo\n", "- plain\n"] {
+            let block = &blocks(source)[0];
+            let job = super::job_for(block, 14.0, crate::theme::active(), false);
+            drawn.push(job.text.clone());
+        }
+    });
+    assert_eq!(drawn, vec!["☑ done", "☐ todo", "• plain"]);
+}
+
+/// A picture is drawn as a picture, and only when the file is really beside the document.
+#[test]
+fn only_an_existing_picture_is_drawn() {
+    let directory = std::env::temp_dir().join("just-open-page-image");
+    std::fs::create_dir_all(&directory).expect("a place for the probe");
+    let picture = directory.join("shot.png");
+    std::fs::write(&picture, b"\x89PNG\r\n\x1a\n").expect("a byte-identical stub");
+    let found = blocks("![shot](shot.png)\n");
+    let drawn = super::image_path(&found[0], Some(&directory));
+    assert_eq!(drawn.as_deref(), Some(picture.as_path()));
+
+    let missing = blocks("![shot](gone.png)\n");
+    assert!(super::image_path(&missing[0], Some(&directory)).is_none(), "no file, no picture");
+    let not_a_picture = blocks("[docs](notes.txt)\n");
+    assert!(
+        super::image_path(&not_a_picture[0], Some(&directory)).is_none(),
+        "a link is not a picture"
+    );
+    std::fs::remove_file(&picture).ok();
+}

@@ -48,10 +48,12 @@ pub struct Settings {
     /// Off by default and harmless when on: a build that is not Windows 11, or a DWM that
     /// refuses, leaves every band at its opaque palette colour.
     pub mica: bool,
-    /// Draw the rendered Markdown side as the editable page instead of the library preview.
+    /// Draw the rendered Markdown side as the editable page rather than the library preview.
     ///
-    /// The editable page trades some typography for the link from a painted block back to its
-    /// source bytes, which is what lets a click on the page become a caret in the text.
+    /// On by default: this page is the one that shows emphasis as real bold and italic, draws the
+    /// buffer rather than the file, and knows which source byte every painted word came from. The
+    /// library preview stays reachable as `markdown_page = false` while it still offers pictures
+    /// the page's own block list does not.
     pub markdown_page: bool,
     /// Sidebar visibility and width (persisted so the layout is stable).
     pub sidebar_open: bool,
@@ -120,7 +122,7 @@ impl Default for Settings {
             wrap: false,
             auto_load_large: true,
             mica: false,
-            markdown_page: false,
+            markdown_page: true,
             last_path: None,
             sidebar_open: true,
             sidebar_width: 240.0,

@@ -244,8 +244,13 @@ impl Render for MarkdownRender {
                     // The editable page draws from the same run list the byte map was built from,
                     // which is the only way a click on the page can become a caret in the source.
                     if super::markdown_page::wanted(ui.ctx()) {
-                        if let Some(at) = super::markdown_page::page(ui, &markdown, size, &palette)
-                        {
+                        if let Some(at) = super::markdown_page::page(
+                            ui,
+                            &markdown,
+                            size,
+                            &palette,
+                            directory.as_deref(),
+                        ) {
                             super::markdown_page::tap(ui.ctx(), at);
                         }
                     } else {

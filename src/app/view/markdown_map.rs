@@ -36,6 +36,8 @@ pub(crate) struct Run {
     pub(crate) text: String,
     pub(crate) source: Range<usize>,
     pub(crate) style: Style,
+    /// The address the run points at, when it is the word of a link or the text of an image.
+    pub(crate) url: Option<String>,
 }
 
 /// How a run is drawn. It travels with the range because the page has to be *both* styled and
@@ -56,6 +58,8 @@ pub(crate) struct Block {
     pub(crate) kind: Kind,
     pub(crate) source: Range<usize>,
     pub(crate) runs: Vec<Run>,
+    /// `Some(checked)` for a task list item: the page draws a box, the source wrote `[x]` or `[ ]`.
+    pub(crate) task: Option<bool>,
 }
 
 impl Block {
@@ -89,6 +93,8 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
     let mut open: Vec<Kind> = Vec::new();
     // Inline emphasis still open around the text being read: `**a *b* c**` needs both.
     let mut inline: Vec<Style> = Vec::new();
+    // Addresses still open around the text being read: a link's word, an image's description.
+    let mut urls: Vec<String> = Vec::new();
     for (event, range) in Parser::new_ext(text, Options::all()).into_offset_iter() {
         match event {
             Event::Start(tag) => {
@@ -101,6 +107,9 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
                 if let Some(style) = style {
                     inline.push(style);
                 }
+                if let Tag::Link { dest_url, .. } | Tag::Image { dest_url, .. } = &tag {
+                    urls.push(dest_url.to_string());
+                }
                 let kind = match tag {
                     Tag::Heading { level, .. } => Some(Kind::Heading(heading_level(level))),
                     Tag::Paragraph => Some(Kind::Paragraph),
@@ -112,12 +121,20 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
                 };
                 if let Some(kind) = kind {
                     open.push(kind);
-                    blocks.push(Block { kind, source: range.clone(), runs: Vec::new() });
+                    blocks.push(Block {
+                        kind,
+                        source: range.clone(),
+                        runs: Vec::new(),
+                        task: None,
+                    });
                 }
             }
             Event::End(tag) => {
                 if matches!(tag, TagEnd::Strong | TagEnd::Emphasis | TagEnd::Strikethrough) {
                     inline.pop();
+                }
+                if matches!(tag, TagEnd::Link | TagEnd::Image) {
+                    urls.pop();
                 }
                 let closes = matches!(
                     tag,
@@ -135,9 +152,10 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
             Event::Text(text) => {
                 if !open.is_empty() {
                     let style = style_of(&inline);
+                    let url = urls.last().cloned();
                     push(
                         &mut blocks,
-                        Run { source: range.clone(), text: text.into_string(), style },
+                        Run { source: range.clone(), text: text.into_string(), style, url },
                     );
                 }
             }
@@ -145,7 +163,16 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
                 // A code span's event covers the backticks; the reader sees only what is between.
                 let source = trim_ticks(text, range.clone());
                 if !open.is_empty() {
-                    push(&mut blocks, Run { source, text: code.into_string(), style: Style::Code });
+                    let url = urls.last().cloned();
+                    push(
+                        &mut blocks,
+                        Run { source, text: code.into_string(), style: Style::Code, url },
+                    );
+                }
+            }
+            Event::TaskListMarker(checked) => {
+                if let Some(block) = blocks.last_mut() {
+                    block.task = Some(checked);
                 }
             }
             _ => {}

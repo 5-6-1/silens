@@ -111,3 +111,25 @@ fn emphasis_travels_with_the_run_it_styles() {
     let styles: Vec<Style> = nested[0].runs.iter().map(|run| run.style).collect();
     assert!(styles.contains(&Style::Bold) && styles.contains(&Style::Italic));
 }
+
+#[test]
+fn a_link_carries_its_address_and_its_words_still_map() {
+    let text = "see [docs](https://example.com) now\n";
+    let block = &blocks(text)[0];
+    let link = block.runs.iter().find(|run| run.text == "docs").expect("the link's word");
+    assert_eq!(link.url.as_deref(), Some("https://example.com"));
+    assert_eq!(&text[link.source.clone()], "docs", "the word, not the brackets");
+    assert_eq!(block.runs[0].url, None, "the plain text stays plain");
+}
+
+#[test]
+fn a_task_item_remembers_its_box() {
+    let text = "- [x] done\n- [ ] todo\n- plain\n";
+    let found = blocks(text);
+    let tasks: Vec<Option<bool>> =
+        found.iter().filter(|block| block.kind == Kind::Item).map(|block| block.task).collect();
+    assert_eq!(tasks, vec![Some(true), Some(false), None]);
+    // The box is drawn, so the first character of an item's text is still its own word.
+    let item = found.iter().find(|block| block.task == Some(true)).expect("the checked item");
+    assert_eq!(&text[item.runs[0].source.clone()], "done");
+}

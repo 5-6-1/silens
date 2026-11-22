@@ -6,8 +6,8 @@
 //! range behind it are one fact. Bold and italic are not synthesised — egui ships no bold face — so
 //! what a run carries here is its *position* and its code/quote colouring.
 //!
-//! Drawn: headings, paragraphs, list items, quotes, code blocks and table rows. Tapping a block
-//! returns the source byte under the pointer.
+//! Drawn: headings, paragraphs, list items (with their task boxes), quotes, code blocks, images
+//! and table rows. Tapping a block returns the source byte under the pointer.
 
 use egui::text::LayoutJob;
 use egui::{FontFamily, FontId, TextFormat};
@@ -57,6 +57,7 @@ pub(crate) fn fingerprint(text: &str) -> u64 {
 /// Draw the page and report the byte a click landed on.
 pub(crate) fn page(
     ui: &mut egui::Ui, source: &str, size: f32, palette: &crate::theme::Palette,
+    directory: Option<&std::path::Path>,
 ) -> Option<usize> {
     let blocks = markdown_map::blocks(source);
     let mut tapped = None;
@@ -67,7 +68,7 @@ pub(crate) fn page(
             continue;
         }
         tapped = tapped.or(flush_cells(ui, &mut cells, size, palette));
-        tapped = tapped.or(draw_block(ui, block, size, palette));
+        tapped = tapped.or(draw_block(ui, block, size, palette, directory));
         ui.add_space(air(block.kind, size));
     }
     flush_cells(ui, &mut cells, size, palette).or(tapped)
@@ -111,7 +112,17 @@ fn draw_cell(
 
 fn draw_block(
     ui: &mut egui::Ui, block: &Block, size: f32, palette: &crate::theme::Palette,
+    directory: Option<&std::path::Path>,
 ) -> Option<usize> {
+    // An image is drawn as a picture, so there is no text to hit.
+    if let Some(path) = image_path(block, directory) {
+        ui.add(
+            egui::Image::new(format!("file://{}", path.display()))
+                .max_width(crate::configure::markdown::PAGE_MEASURE)
+                .corner_radius(crate::theme::radius_sm()),
+        );
+        return None;
+    }
     let job = job_for(block, size, palette, false);
     let galley = ui.ctx().fonts_mut(|fonts| fonts.layout_job(job));
     let left = if block.kind == Kind::Quote { size * 0.6 } else { 0.0 };
@@ -144,6 +155,24 @@ pub(crate) fn byte_at(block: &Block, galley: &egui::Galley, inside: egui::Vec2) 
     block.source_at(offset)
 }
 
+/// The picture a block stands for, when its first run is an image that exists on disk.
+///
+/// A relative address is resolved against the page's own directory: that is how a document with
+/// its pictures beside it renders.
+fn image_path(block: &Block, directory: Option<&std::path::Path>) -> Option<std::path::PathBuf> {
+    let url = block.runs.iter().find_map(|run| run.url.as_deref())?;
+    let lower = url.to_ascii_lowercase();
+    if !matches!(
+        lower.rsplit('.').next()?,
+        "png" | "jpg" | "jpeg" | "gif" | "bmp" | "webp" | "ico" | "svg"
+    ) {
+        return None;
+    }
+    let path = std::path::Path::new(url);
+    let path = if path.is_absolute() { path.to_path_buf() } else { directory?.join(path) };
+    path.is_file().then_some(path)
+}
+
 /// One block as one job, run by run, so the galley's character positions are the block's.
 fn job_for(block: &Block, size: f32, palette: &crate::theme::Palette, cell: bool) -> LayoutJob {
     let mut job = LayoutJob::default();
@@ -154,8 +183,15 @@ fn job_for(block: &Block, size: f32, palette: &crate::theme::Palette, cell: bool
     };
     let plain = palette.text;
     if block.kind == Kind::Item {
+        // A task item's box is drawn in the bullet's place, and both are two characters wide, so
+        // the character index a click produces still lines up with the block's text.
+        let bullet = match block.task {
+            Some(true) => "☑ ",
+            Some(false) => "☐ ",
+            None => "• ",
+        };
         job.append(
-            "• ",
+            bullet,
             0.0,
             TextFormat {
                 font_id: FontId::new(body, FontFamily::Proportional),

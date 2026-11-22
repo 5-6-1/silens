@@ -16,8 +16,9 @@ impl crate::settings::Settings {
         if self.mica {
             text.push_str("mica = true\n");
         }
-        if self.markdown_page {
-            text.push_str("markdown_page = true\n");
+        // Written only when it differs from the default, like every other switch here.
+        if !self.markdown_page {
+            text.push_str("markdown_page = false\n");
         }
         // Only written once they differ from what Tab did before there was a setting, so the
         // file stays as short as the decision.
