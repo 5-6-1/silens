@@ -19,7 +19,6 @@ use crate::app::view::markdown_map::{self, Block, Kind, Style};
 pub(crate) fn set_wanted(ctx: &egui::Context, wanted: bool) {
     ctx.data_mut(|data| data.insert_temp(wanted_id(), wanted));
 }
-
 pub(crate) fn wanted(ctx: &egui::Context) -> bool {
     ctx.data(|data| data.get_temp::<bool>(wanted_id()).unwrap_or(false))
 }

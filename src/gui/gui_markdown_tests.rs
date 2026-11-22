@@ -14,7 +14,23 @@ fn app_with_markdown(name: &str, text: &str) -> App {
     let path = dir.join(name);
     std::fs::write(&path, text).expect("the fixture");
     let mut app = crate::App::new();
-    app.open(path);
+    // Built by hand rather than through `open`: a case must start from the file it just wrote, and
+    // `App::new` brings the reader's own session (and its tabs) with it.
+    app.tabs.clear();
+    app.state.clear();
+    let document = crate::Document::open(path.clone()).expect("a fixture to open");
+
+    app.tabs.push(document);
+    app.state.push(crate::TabState {
+        edit: crate::TabEdit {
+            editor: Some(crate::app::doc::Doc::new(text.to_owned())),
+            saved: crate::Snapshot::of(text, false),
+            ..crate::TabEdit::default()
+        },
+        ..crate::TabState::default()
+    });
+    app.active = 0;
+    app.settings.markdown_page = false;
     app
 }
 
@@ -158,4 +174,20 @@ fn frame_with_overlays(ctx: &egui::Context, app: &mut App) -> egui::FullOutput {
         app.viewer_body(ui, true);
         app.overlays(ui.ctx());
     })
+}
+
+#[test]
+fn a_tap_on_the_page_puts_the_caret_where_the_byte_is() {
+    let ctx = egui::Context::default();
+    let mut app = app_with_markdown("sides-t.md", "# Title\n\nsome **bold** text\n");
+    app.settings.markdown_page = true;
+    app.set_markdown_side(true);
+    assert!(app.markdown_rendered(), "the page is the side being drawn");
+    // What the page reports when a block is clicked: a source byte. The page's own hit test is
+    // covered by `configure::markdown_page`'s tests, which build the galley it builds.
+    app.markdown_tapped(&ctx, 9);
+    assert!(!app.markdown_rendered(), "a tap shows the source it landed in");
+    assert_eq!(app.markdown_pill(), Some("Aa 语法"));
+    let caret = app.state[0].edit.editor.as_ref().map(|doc| doc.caret());
+    assert_eq!(caret, Some(9), "the caret lands on the byte the page named");
 }
