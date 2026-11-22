@@ -11,7 +11,7 @@ T     0.0,  266.4    51.1x 16.0 [prop@14.0#5f5f5fff prop@14.0#1b1b1bff ] "• ne
 T     0.0,  287.1    32.0x 16.0 [prop@14.0#5f5f5fff prop@14.0#1b1b1bff ] "• one"
 T     0.0,  307.8    32.7x 16.0 [prop@14.0#5f5f5fff prop@14.0#1b1b1bff ] "• two"
 T     0.0,  328.4    71.2x 16.0 [prop@14.0#1b1b1bff ] "quoted line"
-T     0.0,  354.4    96.1x 30.0 [mono@13.3#1b1b1bff ] "fn main() {}\n"
+T     0.0,  354.4    96.1x 30.0 [mono@13.3#945eb8ff mono@13.3#1b1b1bff mono@13.3#6182b8ff mono@13.3#1b1b1bff ] "fn main() {}\n"
 R    -0.0,  395.3    30.9x 18.2 #f5f5f5ff r6.0
 T     5.6,  397.4    19.7x 14.0 [prop@12.6#1b1b1bff ] "left"
 R    45.9,  395.3    32.4x 18.2 #f5f5f5ff r6.0

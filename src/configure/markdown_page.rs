@@ -165,6 +165,13 @@ fn image_path(block: &Block, directory: Option<&std::path::Path>) -> Option<std:
 
 /// One block as one job, run by run, so the galley's character positions are the block's.
 fn job_for(block: &Block, size: f32, palette: &crate::theme::Palette, cell: bool) -> LayoutJob {
+    // A fence is the one place the page knows its own grammar: the editor already colours code, so
+    // the block is drawn with that same job instead of one flat monospace run.
+    if block.kind == Kind::Code
+        && let Some(job) = fence_job(block, size, palette)
+    {
+        return job;
+    }
     let mut job = LayoutJob::default();
     let body = match block.kind {
         Kind::Heading(level) => size * (1.45 - 0.12 * f32::from(level.clamp(1, 4) - 1)),
@@ -217,6 +224,25 @@ fn job_for(block: &Block, size: f32, palette: &crate::theme::Palette, cell: bool
         crate::configure::markdown::PAGE_MEASURE
     };
     job
+}
+
+/// A code fence, coloured by the highlighter the editor uses for the same palette.
+///
+/// The job has to keep the block's own text byte for byte, or a click would still map to the source
+/// through a galley that no longer matches it: syntect is asked for the text as one buffer and every
+/// section keeps its colour, with the page's own line height and face forced back on.
+fn fence_job(block: &Block, size: f32, palette: &crate::theme::Palette) -> Option<LayoutJob> {
+    let font = FontId::new(size * 0.95, FontFamily::Monospace);
+    let mut job = crate::highlight::fence_job(&block.text(), block.lang.as_deref(), font, palette)?;
+    if job.text != block.text() {
+        return None;
+    }
+    for section in &mut job.sections {
+        section.format.line_height = None;
+        section.format.font_id = FontId::new(size * 0.95, FontFamily::Monospace);
+    }
+    job.wrap.max_width = f32::INFINITY;
+    Some(job)
 }
 
 #[cfg(test)]

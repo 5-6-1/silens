@@ -17,7 +17,7 @@
 
 use std::ops::Range;
 
-use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
+use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
 
 /// What a block of the page is, in the terms editing cares about.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -62,6 +62,8 @@ pub(crate) struct Block {
     pub(crate) task: Option<bool>,
     /// Which row of a table the cell is in; `0` for everything that is not a cell.
     pub(crate) row: usize,
+    /// The language a fence names (```` ```rust ````), which the page colours the block with.
+    pub(crate) lang: Option<String>,
 }
 
 impl Block {
@@ -127,6 +129,13 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
                     _ => None,
                 };
                 if let Some(kind) = kind {
+                    // Only a fence carries a language word; an indented block has none.
+                    let lang = match &tag {
+                        Tag::CodeBlock(CodeBlockKind::Fenced(info)) => {
+                            info.split_whitespace().next().map(str::to_owned)
+                        }
+                        _ => None,
+                    };
                     open.push(kind);
                     blocks.push(Block {
                         kind,
@@ -134,6 +143,7 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
                         runs: Vec::new(),
                         task: None,
                         row,
+                        lang,
                     });
                 }
             }

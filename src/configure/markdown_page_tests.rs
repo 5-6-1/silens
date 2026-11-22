@@ -195,3 +195,30 @@ fn a_tap_on_a_cell_lands_in_that_cell_s_word() {
     let start = source.find("Ada").expect("the word in the source");
     assert_eq!(bytes, vec![start + 1]);
 }
+
+/// A fence is drawn with the editor's own colours, and its text is still the block's text: the
+/// colouring must be a face on the same characters, or a click would map through a different galley.
+#[test]
+fn a_code_fence_is_drawn_in_the_editor_s_colours() {
+    let source = "```rust\nfn main() {}\n```\n";
+    let ctx = egui::Context::default();
+    let input = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0))),
+        ..Default::default()
+    };
+    let mut drawn = Vec::new();
+    crate::test_frame::run(&ctx, input, |_ui| {
+        let block = blocks(source)
+            .into_iter()
+            .find(|block| block.kind == crate::app::view::markdown_map::Kind::Code)
+            .expect("the fence is a code block");
+        assert_eq!(block.lang.as_deref(), Some("rust"), "the fence names its language");
+        let job = super::job_for(&block, 14.0, crate::theme::active(), false);
+        let colours: std::collections::BTreeSet<[u8; 4]> =
+            job.sections.iter().map(|section| section.format.color.to_array()).collect();
+        drawn.push((job.text, colours.len()));
+    });
+    let (text, colours) = drawn.pop().expect("the frame ran");
+    assert_eq!(text, "fn main() {}\n", "the job has to carry the block's own text");
+    assert!(colours >= 2, "a Rust fence should not be one colour, sections: {colours}");
+}
