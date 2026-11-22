@@ -177,7 +177,9 @@ pub(crate) fn show(ctx: &egui::Context, menu: &mut Menu) -> Option<Action> {
     let key_width = 34.0;
     let width = 252.0;
     let row_h = 21.0;
-    let height = 14.0 + menu.rows.len() as f32 * row_h;
+    // Seven for the label that hangs over the top border, seven for the first row's breathing
+    // room, and four under the last row so its descenders are not shaved by the border.
+    let height = 18.0 + menu.rows.len() as f32 * row_h;
     let anchor = card_anchor(screen, width, height);
     let font = egui::FontId::proportional(12.5);
     let small = egui::FontId::proportional(11.0);
@@ -293,7 +295,16 @@ pub(crate) fn frame_label(
     colour: egui::Color32, font: &egui::FontId, align: Align2,
 ) {
     let galley = ui.ctx().fonts_mut(|f| f.layout_no_wrap(text.to_owned(), font.clone(), colour));
-    let rect = align.anchor_size(at, galley.size());
+    // The label straddles a border, and the painter handed in is clipped to the card — so a label
+    // anchored on the border loses half its height, which is what the reader saw. Keep the
+    // straddle, but pull the box inside the clip when it would be cut.
+    let mut rect = align.anchor_size(at, galley.size());
+    let clip = painter.clip_rect();
+    if !clip.contains_rect(rect) {
+        let half = rect.height() * 0.5;
+        let y = at.y.clamp(clip.top() + half + 1.0, clip.bottom() - half - 1.0);
+        rect = egui::Rect::from_center_size(egui::pos2(at.x, y), rect.size());
+    }
     painter.rect_filled(rect.expand2(vec2(3.0, 0.0)), 2.0, fill);
     painter.galley(rect.min, galley, colour);
 }

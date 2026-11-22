@@ -108,3 +108,58 @@ fn the_card_follows_the_arrow_keys() {
     });
     assert_eq!(menu.chosen, 2, "two downs from the first row");
 }
+
+/// The label straddles the top border, so a painter clipped to the card would cut its upper half —
+/// which is what the reader saw as "space 没显示全". The shape carries the clip it was drawn
+/// under, so this can check the geometry instead of trusting the eye.
+#[test]
+fn the_card_label_is_drawn_whole_across_the_border() {
+    let ctx = egui::Context::default();
+    let mut app = app_with("alpha beta\n");
+    crate::test_frame::run(
+        &ctx,
+        egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 600.0))),
+            ..Default::default()
+        },
+        |ui| app.viewer_body(ui, true),
+    );
+    crate::test_frame::run(
+        &ctx,
+        egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 600.0))),
+            events: vec![typed(" ")],
+            ..Default::default()
+        },
+        |ui| app.viewer_body(ui, true),
+    );
+    let output = crate::test_frame::run(
+        &ctx,
+        egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 600.0))),
+            ..Default::default()
+        },
+        |ui| app.viewer_body(ui, true),
+    );
+    let mut seen = 0;
+    for clipped in &output.shapes {
+        if let egui::Shape::Text(text) = &clipped.shape {
+            // The card is titled by its key, and the label is the only text on the card that is
+            // not a row key or a row's description.
+            if !text.galley.text().eq_ignore_ascii_case("space") {
+                continue;
+            }
+            seen += 1;
+            let drawn = egui::Rect::from_min_size(text.pos, text.galley.size());
+            // What the reader saw was the upper half of the word cut by the card's top border, so
+            // the guard is the vertical extent: the label may hang a little past a side.
+            assert!(
+                drawn.top() >= clipped.clip_rect.top() - 1.0
+                    && drawn.bottom() <= clipped.clip_rect.bottom() + 1.0,
+                "the card label is cut: drawn {drawn:?} under clip {:?}",
+                clipped.clip_rect
+            );
+        }
+    }
+    assert_eq!(seen, 1, "the Space card draws its title once");
+}
