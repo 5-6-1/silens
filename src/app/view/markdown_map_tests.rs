@@ -133,3 +133,17 @@ fn a_task_item_remembers_its_box() {
     let item = found.iter().find(|block| block.task == Some(true)).expect("the checked item");
     assert_eq!(&text[item.runs[0].source.clone()], "done");
 }
+
+#[test]
+fn a_table_remembers_which_row_each_cell_is_in() {
+    let text = "| name | age |\n| --- | --- |\n| Ada | 36 |\n| Bo | 7 |\n";
+    let rows: Vec<usize> = blocks(text)
+        .iter()
+        .filter(|block| block.kind == Kind::TableCell)
+        .map(|block| block.row)
+        .collect();
+    // Three cells' worth of lines: the header row, then two body rows. The alignment row has no
+    // cells of its own.
+    assert_eq!(rows, vec![1, 1, 2, 2, 3, 3]);
+    assert!(blocks("plain\n")[0].row == 0, "a paragraph belongs to no row");
+}

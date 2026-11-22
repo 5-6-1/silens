@@ -60,6 +60,8 @@ pub(crate) struct Block {
     pub(crate) runs: Vec<Run>,
     /// `Some(checked)` for a task list item: the page draws a box, the source wrote `[x]` or `[ ]`.
     pub(crate) task: Option<bool>,
+    /// Which row of a table the cell is in; `0` for everything that is not a cell.
+    pub(crate) row: usize,
 }
 
 impl Block {
@@ -95,6 +97,8 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
     let mut inline: Vec<Style> = Vec::new();
     // Addresses still open around the text being read: a link's word, an image's description.
     let mut urls: Vec<String> = Vec::new();
+    // Table rows count up as they open, so the page can break a table back into lines.
+    let mut row = 0;
     for (event, range) in Parser::new_ext(text, Options::all()).into_offset_iter() {
         match event {
             Event::Start(tag) => {
@@ -109,6 +113,9 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
                 }
                 if let Tag::Link { dest_url, .. } | Tag::Image { dest_url, .. } = &tag {
                     urls.push(dest_url.to_string());
+                }
+                if matches!(tag, Tag::TableHead | Tag::TableRow) {
+                    row += 1;
                 }
                 let kind = match tag {
                     Tag::Heading { level, .. } => Some(Kind::Heading(heading_level(level))),
@@ -126,6 +133,7 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
                         source: range.clone(),
                         runs: Vec::new(),
                         task: None,
+                        row,
                     });
                 }
             }

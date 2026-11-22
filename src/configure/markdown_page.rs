@@ -72,12 +72,20 @@ fn blocks_ui(
     let blocks = markdown_map::blocks(source);
     let mut tapped = None;
     let mut cells: Vec<&Block> = Vec::new();
+    let mut row = 0;
     for block in &blocks {
         if block.kind == Kind::TableCell {
+            // A new row flushes the one before it, so a table keeps its lines instead of running
+            // every cell of the table together.
+            if row != block.row && !cells.is_empty() {
+                tapped = tapped.or(flush_cells(ui, &mut cells, size, palette));
+            }
+            row = block.row;
             cells.push(block);
             continue;
         }
         tapped = tapped.or(flush_cells(ui, &mut cells, size, palette));
+        row = 0;
         tapped = tapped.or(draw_block(ui, block, size, palette, directory));
         ui.add_space(air(block.kind, size));
     }
