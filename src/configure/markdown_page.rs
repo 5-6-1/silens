@@ -223,6 +223,10 @@ fn job_for(block: &Block, size: f32, palette: &crate::theme::Palette, cell: bool
 #[path = "markdown_page_tests.rs"]
 mod tests;
 
+#[cfg(test)]
+#[path = "markdown_golden_tests.rs"]
+mod golden_tests;
+
 fn air(kind: Kind, size: f32) -> f32 {
     match kind {
         Kind::Heading(_) => size * 0.75,

@@ -1,0 +1,29 @@
+T     0.0,    0.0   114.4x 23.0 [prop@20.3#1b1b1bff ] "Heading one"
+T     0.0,   36.5   105.8x 21.0 [prop@18.6#1b1b1bff ] "Heading two"
+T     0.0,   71.0   107.8x 19.0 [prop@16.9#1b1b1bff ] "Heading three"
+T     0.0,  103.5    89.1x 18.0 [prop@15.3#1b1b1bff ] "Heading four"
+T     0.0,  135.0    85.2x 18.0 [prop@15.3#1b1b1bff ] "Heading five"
+T     0.0,  166.5    77.9x 18.0 [prop@15.3#1b1b1bff ] "Heading six"
+T     0.0,  198.0   262.6x 17.0 [prop@14.0#1b1b1bff bold@14.0#1b1b1bff prop@14.0#1b1b1bff italic@14.0#1b1b1bff prop@14.0#1b1b1bff bold@14.0#1b1b1bff prop@14.0#1b1b1bff mono@14.0#0067c0ff prop@14.0#1b1b1bff ] "plain bold italic both gone code link"
+T     0.0,  225.0    33.5x 16.0 [prop@14.0#5f5f5fff prop@14.0#1b1b1bff ] "• first"
+T     0.0,  245.7    52.6x 16.0 [prop@14.0#5f5f5fff prop@14.0#1b1b1bff ] "• second"
+T     0.0,  266.4    51.1x 16.0 [prop@14.0#5f5f5fff prop@14.0#1b1b1bff ] "• nested"
+T     0.0,  287.1    32.0x 16.0 [prop@14.0#5f5f5fff prop@14.0#1b1b1bff ] "• one"
+T     0.0,  307.8    32.7x 16.0 [prop@14.0#5f5f5fff prop@14.0#1b1b1bff ] "• two"
+T     0.0,  328.4    71.2x 16.0 [prop@14.0#1b1b1bff ] "quoted line"
+T     0.0,  354.4    96.1x 30.0 [mono@13.3#1b1b1bff ] "fn main() {}\n"
+R    -0.0,  395.3    30.9x 18.2 #f5f5f5ff r6.0
+T     5.6,  397.4    19.7x 14.0 [prop@12.6#1b1b1bff ] "left"
+R    45.9,  395.3    32.4x 18.2 #f5f5f5ff r6.0
+T    51.5,  397.4    21.2x 14.0 [prop@12.6#1b1b1bff ] "mid"
+R    93.3,  395.3    38.2x 18.2 #f5f5f5ff r6.0
+T    98.9,  397.4    27.0x 14.0 [prop@12.6#1b1b1bff ] "right"
+R    -0.0,  418.3    17.6x 18.2 #f5f5f5ff r6.0
+T     5.6,  420.4     6.4x 14.0 [prop@12.6#1b1b1bff ] "a"
+R    32.6,  417.8    19.2x 19.2 #f5f5f5ff r6.0
+T    38.2,  419.9     8.0x 15.0 [bold@12.6#1b1b1bff ] "b"
+R    66.8,  418.3    18.3x 18.2 #f5f5f5ff r6.0
+T    72.4,  420.4     7.1x 14.0 [prop@12.6#1b1b1bff ] "3"
+T     0.0,  440.4    42.1x 16.0 [prop@14.0#5f5f5fff prop@14.0#1b1b1bff ] "☑ done"
+T     0.0,  461.1    40.1x 16.0 [prop@14.0#5f5f5fff prop@14.0#1b1b1bff ] "☐ todo"
+T     0.0,  481.8    16.1x 16.0 [prop@14.0#1b1b1bff ] "alt"
