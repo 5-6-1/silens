@@ -57,22 +57,6 @@ impl App {
         }
     }
 
-    /// Whether the active document is text drawn in place by the shared viewer: the edit
-    /// side is exactly "a text document with an edit configuration".
-    pub(crate) fn draws_text_in_place(&self) -> bool {
-        self.tabs.get(self.active).is_some_and(|doc| matches!(doc.data(), Data::Text(_)))
-            && matches!(self.mode, Mode::Edit)
-            && self.active_aspect().edits()
-    }
-
-    /// The text body: one viewer, read-only on the render side.
-    pub(crate) fn text_body(&mut self, ui: &mut egui::Ui) {
-        // Reaching here means the resolved configuration is an edit configuration; the side
-        // only says whether its input is live.
-        let editable = matches!(self.mode, Mode::Edit) && self.editable();
-        self.viewer_body(ui, editable);
-    }
-
     /// Forget what was shaped and repaint: a colour change has to show on the next frame.
     pub(crate) fn refresh_highlight(&mut self) {
         self.next_gen = self.next_gen.wrapping_add(1);
@@ -126,9 +110,6 @@ impl App {
         }
         if self.body_from_the_configuration(ui) {
             // The configuration drew the body itself: it asked for the host.
-        } else if self.draws_text_in_place() {
-            // One viewer draws and edits text, at any size.
-            self.text_body(ui);
         } else if matches!(self.mode, Mode::Edit) {
             self.editor_body(ui);
         } else {

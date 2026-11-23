@@ -1,14 +1,11 @@
-//! Markdown rendering through `egui_commonmark`, which renders CommonMark with
-//! `pulldown-cmark` for parsing and egui for layout.
+//! Markdown rendering through `egui_commonmark`: `pulldown-cmark` parses, egui lays it out.
 //!
 //! This replaces a hand-written block parser and painter: task lists, tables
 //! with alignment, nested lists, code fences with syntax highlighting, footnotes
 //! and inline emphasis all come from the library.
 //!
-//! What the configuration adds on top is what makes a preview readable rather than merely
-//! correct: a reading measure (text that spans a 1900-point window is not a page), a toolbar
-//! with an outline, document-relative images, in-page search that matches the drawn text, and
-//! code fences themed to the appearance.
+//! What the configuration adds is what makes a preview readable: a reading measure, a toolbar with
+//! an outline, document-relative images, in-page search on the drawn text, fences themed to the look.
 
 use egui::Ui;
 use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
@@ -45,6 +42,15 @@ pub struct MarkdownRender {
 }
 
 impl Render for MarkdownRender {
+    /// The source side is the plain text body, the page side is drawn below; the frame says which.
+    fn body(&mut self, ui: &mut Ui, host: &mut dyn crate::configure::Host) -> bool {
+        if !host.frame().editable {
+            return false;
+        }
+        host.plain_text_body(ui);
+        true
+    }
+
     fn draw(&mut self, ui: &mut Ui, view: &mut View<'_>) {
         let offset = view.scroll_offset;
         let pending = view.scroll_pending;
@@ -297,6 +303,11 @@ impl Identity for MarkdownConfigure {
 // One trait implementation per configuration: everything else is the default, so this
 // configuration renders and does not edit.
 impl crate::configure::Configure for MarkdownConfigure {
+    /// A Markdown file is edited, not merely shown: both sides are one document.
+    fn editable(&self) -> bool {
+        true
+    }
+
     /// The formatting strip is the document's own commands, so the configuration draws it: the shell
     /// only reserves the slot and runs whatever command comes back.
     fn document_tools(&self, ui: &mut egui::Ui) -> Option<crate::configure::Command> {
