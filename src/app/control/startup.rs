@@ -32,6 +32,22 @@ pub(crate) fn startup_size() -> [f32; 2] {
     }
 }
 
+/// The path this launch opens: the first argument that is not a flag.
+///
+/// A relaunch puts its flag before the file (`--software <path>`), and a launch that read the
+/// first argument would try to open a file called `--software` — the reader's document silently
+/// replaced by the start page.
+pub(crate) fn startup_path() -> Option<std::path::PathBuf> {
+    path_argument(std::env::args_os().skip(1))
+}
+
+/// The first argument a program can open, given the ones it was started with.
+fn path_argument(args: impl IntoIterator<Item = std::ffi::OsString>) -> Option<std::path::PathBuf> {
+    args.into_iter()
+        .find(|argument| !argument.to_string_lossy().starts_with("--"))
+        .map(std::path::PathBuf::from)
+}
+
 /// Configurations offered on the render side, in menu order.
 /// Which configuration a suffix opens with.
 ///
@@ -285,5 +301,36 @@ mod resolve_tests {
         let mut settings = crate::settings::Settings::default();
         assert!(settings.set("rule.log.zoom", "2"));
         assert_eq!(crate::app::startup::rule_values(Some("log"), PLAIN_CONFIG, &settings), None);
+    }
+}
+
+#[cfg(test)]
+mod path_tests {
+    use super::path_argument;
+    use std::ffi::OsString;
+    use std::path::PathBuf;
+
+    fn args(list: &[&str]) -> Vec<OsString> {
+        list.iter().map(OsString::from).collect()
+    }
+
+    #[test]
+    fn a_flag_before_the_file_does_not_hide_the_file() {
+        // The CPU shell is reached by a relaunch that puts `--software` first.
+        assert_eq!(
+            path_argument(args(&["--software", "notes.txt"])),
+            Some(PathBuf::from("notes.txt"))
+        );
+    }
+
+    #[test]
+    fn a_path_without_flags_is_the_first_argument() {
+        assert_eq!(path_argument(args(&["a.txt"])), Some(PathBuf::from("a.txt")));
+    }
+
+    #[test]
+    fn a_launch_of_only_flags_opens_nothing() {
+        assert_eq!(path_argument(args(&["--software"])), None);
+        assert_eq!(path_argument(args(&[])), None);
     }
 }

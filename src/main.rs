@@ -15,6 +15,7 @@ mod theme;
 pub(crate) use self::theme::*;
 mod settings;
 pub(crate) use self::settings::*;
+mod software_present;
 mod software_shell;
 pub(crate) use snapshot::Snapshot;
 
@@ -263,7 +264,7 @@ fn main() -> eframe::Result {
     let mut app = App::new();
     // Startup order: an explicit path, else the previous session, else the
     // last address. Restoring first would open duplicates of the same file.
-    let startup = std::env::args_os().nth(1).map(PathBuf::from);
+    let startup = app::startup::startup_path();
     if let Some(path) = startup {
         app.open(path);
     } else if !app.settings.session.is_empty() {

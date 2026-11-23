@@ -32,7 +32,7 @@ struct Shell {
     ctx: egui::Context,
     state: Option<egui_winit::State>,
     window: Option<Arc<Window>>,
-    surface: Option<softbuffer::Surface<Arc<Window>, Arc<Window>>>,
+    surface: Option<crate::software_present::Surface>,
     paint: EguiSoftwareRender,
     pixels: Vec<[u8; 4]>,
     size: (u32, u32),
@@ -72,6 +72,13 @@ impl Shell {
             }
         }
         let (Some(window), Some(state)) = (self.window.clone(), self.state.as_mut()) else {
+            // A paint that arrives before the window is remembered must not be the last one: the
+            // picture would never appear, and a hidden window would look like a failure to open.
+            if let Some(window) = self.window.clone() {
+                window.request_redraw();
+            } else {
+                self.repaint_at = Some(std::time::Instant::now());
+            }
             return;
         };
         let size = window.inner_size();
@@ -160,7 +167,9 @@ impl Shell {
         let mut target = BufferMutRef::new(&mut self.pixels, width as usize, height as usize);
         self.paint.render(&mut target, &primitives, &out.textures_delta, out.pixels_per_point);
 
-        self.blit();
+        if let Some(surface) = self.surface.as_mut() {
+            crate::software_present::blit(surface, &self.pixels);
+        }
         // The first blit is the moment there is something to show; until then the window stayed
         // hidden (see `resumed`).
         if std::mem::take(&mut self.app.hidden_until_painted)
@@ -168,61 +177,6 @@ impl Shell {
         {
             window.set_visible(true);
         }
-    }
-
-    /// Hand the pixels already computed to the window.
-    ///
-    /// `RedrawRequested` must end with a present, or Windows keeps the paint pending and asks
-    /// again immediately — which is a busy loop that never draws. So a frame that is not due yet
-    /// still presents the last one.
-    fn blit(&mut self) {
-        let Some(surface) = self.surface.as_mut() else { return };
-        let Ok(mut buffer) = surface.buffer_mut() else {
-            if std::env::var_os("JUST_OPEN_TIMING").is_some() {
-                eprintln!("[cpu] blit: no buffer");
-            }
-            return;
-        };
-        // The painter writes B, G, R, A; softbuffer wants 0x00RRGGBB.
-        for (dst, src) in buffer.iter_mut().zip(self.pixels.iter()) {
-            *dst = (u32::from(src[2]) << 16) | (u32::from(src[1]) << 8) | u32::from(src[0]);
-        }
-        if let Err(error) = buffer.present()
-            && std::env::var_os("JUST_OPEN_TIMING").is_some()
-        {
-            eprintln!("[cpu] blit: present failed: {error}");
-        }
-    }
-}
-
-/// Declare the window's update region empty.
-///
-/// Windows re-posts `WM_PAINT` for as long as any part of a window is still invalid, and winit
-/// hands each one to the application as a `RedrawRequested` event. A window whose picture has
-/// not changed therefore costs a full core doing nothing in particular: this call is what tells
-/// the system the pixels are fine as they are.
-fn validate_window(window: &Window) {
-    #[cfg(target_os = "windows")]
-    {
-        use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
-
-        unsafe extern "system" {
-            fn ValidateRect(hwnd: *mut std::ffi::c_void, rect: *const std::ffi::c_void) -> i32;
-        }
-        let Ok(handle) = window.window_handle() else {
-            return;
-        };
-        if let RawWindowHandle::Win32(win32) = handle.as_raw() {
-            // SAFETY: the handle belongs to a live window owned by this process, and validating
-            // a region touches nothing the caller can observe.
-            unsafe {
-                ValidateRect(win32.hwnd.get() as *mut std::ffi::c_void, std::ptr::null());
-            }
-        }
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        let _ = window;
     }
 }
 
@@ -234,9 +188,11 @@ impl ApplicationHandler for Shell {
         let attributes = Window::default_attributes()
             .with_title("just-open")
             .with_decorations(false)
-            // Hidden until the first frame is painted, so nobody watches an empty window while
-            // a big file's first rows are being laid out.
-            .with_visible(false)
+            // Shown at once, unlike the GPU shells. A hidden window is not painted on Windows:
+            // its redraw requests are dropped, so "hide it until the first frame arrives" would
+            // wait for a frame that can never come. The CPU paints a screenful in a few
+            // milliseconds, so there is no empty window to spare the reader anyway.
+            .with_visible(true)
             .with_min_inner_size(winit::dpi::LogicalSize::new(520.0, 340.0))
             .with_inner_size({
                 let size = crate::app::startup::startup_size();
@@ -268,8 +224,13 @@ impl ApplicationHandler for Shell {
             None,
             None,
         ));
-        window.request_redraw();
+        // Remember the window BEFORE asking for the first paint: the redraw event can arrive
+        // inside this same iteration, and a paint that finds no window paints nothing and asks
+        // for nothing — a hidden window that never appears.
         self.window = Some(window);
+        if let Some(window) = self.window.as_ref() {
+            window.request_redraw();
+        }
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
@@ -310,7 +271,7 @@ impl ApplicationHandler for Shell {
                     // paint loop: Windows keeps posting WM_PAINT while a region stays dirty,
                     // and winit turns every one of them into an event — tens of thousands a
                     // second, for a window whose picture has not changed.
-                    validate_window(&window);
+                    crate::software_present::validate_window(&window);
                 }
             }
             WindowEvent::Resized(size) => {
@@ -327,6 +288,14 @@ impl ApplicationHandler for Shell {
     }
 
     fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
+        // A window that has never been painted must keep asking: it stays hidden until the first
+        // blit, so nothing else would show the reader that the program opened at all.
+        if self.app.hidden_until_painted
+            && let Some(window) = self.window.clone()
+        {
+            window.request_redraw();
+            self.repaint_at = Some(std::time::Instant::now());
+        }
         // Paint when the frame asked for it, never in a spin: an idle window costs no CPU beyond
         // the command poll above.
         let due = self.repaint_at.is_some_and(|at| at <= std::time::Instant::now());
