@@ -108,11 +108,8 @@ impl App {
         if CONFIGURES[self.resolved_config()].editable() {
             self.ensure_buffer();
         }
-        if self.body_from_the_configuration(ui) {
-            // The configuration drew the body itself: it asked for the host.
-        } else if matches!(self.mode, Mode::Edit) {
-            self.editor_body(ui);
-        } else {
+        if !self.body_from_the_configuration(ui) {
+            // A configuration that paints but does not draw through the host: the page path.
             self.render_body(ui);
         }
     }

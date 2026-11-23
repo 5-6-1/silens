@@ -132,8 +132,11 @@ impl Identity for ReadOnlyConfigure {
 impl crate::configure::Configure for ReadOnlyConfigure {}
 
 impl RenderConfigure for ReadOnlyConfigure {
-    fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
-        None
+    fn render(&self, t: &Document) -> Option<Box<dyn Render>> {
+        // The same body as plain text, with every write refused by `read_only()`: read-only is a
+        // property of the configuration, not a different kind of body.
+        matches!(t.data(), Data::Text(_))
+            .then(|| Box::new(crate::configure::plain::PlainRender) as Box<dyn Render>)
     }
 
     fn parameters(&self) -> Vec<Parameter> {

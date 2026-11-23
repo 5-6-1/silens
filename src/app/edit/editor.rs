@@ -14,18 +14,6 @@ impl App {
         self.active_aspect().edits() && !CONFIGURES[self.resolved_config()].read_only()
     }
 
-    /// Draw the active text document.
-    pub(crate) fn editor_body(&mut self, ui: &mut egui::Ui) {
-        let editable = self.editable();
-        if !editable {
-            ui.add_space(24.0);
-            ui.label(
-                egui::RichText::new("该类型只能渲染查看，不能编辑源码")
-                    .size(13.0)
-                    .color(theme::text2()),
-            );
-            return;
-        }
-        self.viewer_body(ui, editable);
-    }
+    // The body is the configuration's: this file keeps only what the shell still answers for it,
+    // which is whether the bytes may change at all.
 }

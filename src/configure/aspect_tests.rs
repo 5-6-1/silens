@@ -114,6 +114,17 @@ fn the_text_body_does_not_know_any_configuration_by_name() {
     assert!(!body.contains("\"Markdown\""), "the body must ask the trait, not the name");
 }
 
+#[test]
+fn the_shell_has_one_body_path() {
+    // One dispatch: the configuration draws, and the shell keeps only the empty state, a directory
+    // and the page fallback. `editor_body`/`text_body` were the second and third paths.
+    let dispatch = include_str!("../app/view/render.rs");
+    assert!(dispatch.contains("body_from_the_configuration"), "the configuration draws the body");
+    assert!(!dispatch.contains("editor_body"), "no second body path in the dispatch");
+    let editor = include_str!("../app/edit/editor.rs");
+    assert!(!editor.contains("fn editor_body"), "the editor no longer picks a body");
+}
+
 /// The renderer path draws whatever the configuration handed it; whether the tab has a buffer is a
 /// property of the configuration being editable, and the shell settles it before it picks a body.
 #[test]
