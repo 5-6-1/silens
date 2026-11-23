@@ -65,6 +65,14 @@ impl Host for crate::App {
         crate::App::set_parameter(self, key, value);
     }
 
+    fn format_link(&mut self, text: &str, url: &str) {
+        let ask = crate::configure::markdown::side::LinkAsk {
+            text: text.to_owned(),
+            url: url.to_owned(),
+        };
+        self.apply_link(&ask);
+    }
+
     fn space_action(
         &mut self, ctx: &egui::Context, action: crate::configure::plain::keys::helix_menu::Action,
     ) {

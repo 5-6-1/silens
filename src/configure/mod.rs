@@ -25,6 +25,8 @@ pub(crate) use image::ImageConfigure;
 pub(crate) use json::JsonConfigure;
 pub(crate) use mappings::Mappings;
 pub(crate) use markdown::MarkdownConfigure;
+// Phase 3 puts a layer on top of a page with this; today the cards draw their own areas.
+#[allow(unused_imports)]
 pub(crate) use overlay::OverlayScope;
 pub(crate) use svg::SvgConfigure;
 pub(crate) use text::syntax_hint;

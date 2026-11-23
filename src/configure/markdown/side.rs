@@ -173,12 +173,12 @@ impl App {
         set_ask(ctx, Some(LinkAsk { text: selection, url: String::new() }));
     }
 
-    /// Draw the link dialog and apply its answer. One command, one undo step: the insertion goes
-    /// through `format_selection::apply_link`, which opens its own editor session.
-    pub(crate) fn link_modal(&mut self, ctx: &egui::Context) {
-        let Some(mut ask) = ask(ctx) else {
-            return;
-        };
+    /// Draw the link dialog and answer what the reader asked for.
+    ///
+    /// Returns the words and the address when 插入 was pressed; the caller writes them, because
+    /// only it can reach the document. The dialog itself keeps no state of its own.
+    pub(crate) fn link_modal(ctx: &egui::Context) -> Option<(String, String)> {
+        let mut ask = ask(ctx)?;
         let title = egui::RichText::new("链接").size(15.0);
         let mut insert = false;
         let mut cancel = false;
@@ -211,19 +211,19 @@ impl App {
             });
         });
         if insert && !ask.url.trim().is_empty() {
-            self.apply_link(&ask);
             set_ask(ctx, None);
-            return;
+            return Some((ask.text, ask.url));
         }
         if cancel || response.should_close() {
             set_ask(ctx, None);
-            return;
+            return None;
         }
         set_ask(ctx, Some(ask));
+        None
     }
 
     /// Write `[text](url)` over the selection through the formatting layer.
-    fn apply_link(&mut self, ask: &LinkAsk) {
+    pub(crate) fn apply_link(&mut self, ask: &LinkAsk) {
         if !self.editable() {
             return;
         }
@@ -239,4 +239,9 @@ impl App {
             self.focus_editor = true;
         }
     }
+}
+
+/// The link dialog, as the trait sees it: drawn here, answered by whoever has the document.
+pub(crate) fn modal(ctx: &egui::Context) -> Option<(String, String)> {
+    App::link_modal(ctx)
 }

@@ -202,9 +202,10 @@ fn frame_with_overlays(ctx: &egui::Context, app: &mut App) -> egui::FullOutput {
         screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 600.0))),
         ..Default::default()
     };
+    // The configuration's layers are drawn inside `frame_body`, before the body: that is the order
+    // the window uses, so a test that wants the dialog has to run the same path.
     crate::test_frame::run(ctx, input, |ui| {
-        app.viewer_body(ui, true);
-        app.overlays(ui.ctx());
+        app.frame_body(ui);
     })
 }
 

@@ -77,6 +77,12 @@ pub(crate) trait Host {
     /// Set a typography parameter the way the `视图` menu does.
     fn set_parameter(&mut self, key: &'static str, value: f32);
 
+    /// Write `[text](url)` over the selection as one undo step.
+    ///
+    /// A floating layer that asks the reader for something has to be able to act on the answer;
+    /// this is that door, and it is the only one a layer gets to the document.
+    fn format_link(&mut self, text: &str, url: &str);
+
     /// Carry out the row a prefix card chose.
     fn space_action(&mut self, ctx: &egui::Context, action: super::plain::keys::helix_menu::Action);
 

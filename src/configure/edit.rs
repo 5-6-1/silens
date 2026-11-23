@@ -10,7 +10,7 @@
 
 #![allow(dead_code)]
 
-use super::{Command, OverlayScope, RenderConfigure};
+use super::{Command, RenderConfigure};
 
 /// One tool a configuration puts in the menu-bar strip.
 #[derive(Clone, Copy)]
@@ -64,7 +64,10 @@ pub trait Configure: RenderConfigure {
     }
     /// Draw this configuration's own floating layers for this frame, and answer whether one of
     /// them is a modal that must keep the body out of the way.
-    fn overlays(&self, _ctx: &egui::Context, _scope: &mut OverlayScope<'_>) -> bool {
+    ///
+    /// The host is handed over because a layer may *answer* something — a dialog that writes a link
+    /// needs a way to write it — and only the host can reach the document.
+    fn overlays(&self, _ctx: &egui::Context, _host: &mut dyn super::Host) -> bool {
         false
     }
 

@@ -15,8 +15,7 @@ impl App {
             return false;
         }
         let configuration = CONFIGURES[self.resolved_config()];
-        let mut scope = crate::configure::OverlayScope::new(ctx, configuration.name());
-        configuration.overlays(ctx, &mut scope)
+        configuration.overlays(ctx, self)
     }
 
     pub(crate) fn frame_body(&mut self, ui: &mut egui::Ui) {

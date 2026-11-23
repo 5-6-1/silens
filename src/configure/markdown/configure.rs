@@ -1,0 +1,61 @@
+//! The trait implementation: what the Markdown configuration asks the shell for.
+
+use super::*;
+
+// One trait implementation per configuration: everything else is the default, so this
+// configuration renders and does not edit.
+impl crate::configure::Configure for MarkdownConfigure {
+    /// A Markdown file is edited, not merely shown: both sides are one document.
+    fn editable(&self) -> bool {
+        true
+    }
+
+    /// The formatting strip is the document's own commands, so the configuration draws it: the shell
+    /// only reserves the slot and runs whatever command comes back.
+    fn document_tools(&self, ui: &mut egui::Ui) -> Option<crate::configure::Command> {
+        let mut format = None;
+        toolbar::bar(ui, &mut format);
+        format.map(crate::configure::Command::Format)
+    }
+
+    /// A rendered page edits the way every editor does: the mode's normal-state keys are for plain
+    /// text, so this configuration asks the shell for the ordinary key table whatever the setting
+    /// says.
+    fn key_mode(&self) -> Option<crate::settings::KeyMode> {
+        Some(crate::settings::KeyMode::Normal)
+    }
+
+    /// The link dialog is this configuration's own layer: it draws it here, and the host writes the
+    /// answer, because a layer can reach the document no other way.
+    fn overlays(&self, ctx: &egui::Context, host: &mut dyn crate::configure::Host) -> bool {
+        if let Some((text, url)) = side::modal(ctx) {
+            host.format_link(&text, &url);
+        }
+        // A dialog is drawn over the body, not instead of it.
+        false
+    }
+}
+impl RenderConfigure for MarkdownConfigure {
+    fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
+        Some(Box::new(MarkdownRender {
+            cache: CommonMarkCache::default(),
+            pending_jump: None,
+            last_find_nonce: 0,
+            outline_width: None,
+            last_search: None,
+            theme_for_dark: None,
+        }))
+    }
+
+    fn parameters(&self) -> Vec<Parameter> {
+        // Prose in the interface's proportional face, the way OchrePad's preview does it
+        // (`egui_commonmark` shown with the app's own style), and code in the monospace
+        // face the reader picked. A body set in that monospace face is what made the
+        // preview look like a terminal; a serif default read as a document from 2003.
+        let mut parameters = crate::configure::typography_parameters();
+        if let Some(font) = parameters.iter_mut().find(|parameter| parameter.key == "font") {
+            font.default = crate::app::typography::Family::Sans.code();
+        }
+        parameters
+    }
+}
