@@ -76,9 +76,16 @@ impl App {
             // The place is asked for last: a configuration switch rebuilds the tab, and the
             // request would be overwritten by the empty model it leaves behind.
             self.land_where_left(index);
-            // A restore is not a request to look at a rendered page: the tab comes back on its
-            // editing configuration, so the reader can type without hunting for a switch.
-            self.set_mode(Mode::Edit);
+            // A restore is not a request to look at a rendered page: the tab comes back the way
+            // an open would put it, so the reader can type without hunting for a switch. A
+            // configuration that is written *through* its page still comes back as that page —
+            // that is its face, not a read-only stand-in.
+            let side = self.state.get(index).map_or(Mode::Edit, |state| {
+                let choice = state.file.edit_config.or(state.file.view_config);
+                let opens_editing = choice.is_none_or(|choice| CONFIGURES[choice].opens_editing());
+                if opens_editing { Mode::Edit } else { Mode::View }
+            });
+            self.set_mode(side);
         }
         // The tab that was active stays active.
         self.mode = self.state.get(self.active).map_or(Mode::Edit, |state| state.file.mode);
@@ -174,19 +181,47 @@ mod session_tests {
 
     /// A session line written by a build that still recorded the mode must not make the tab
     /// read-only: the mode belongs to the window, so a restore always comes back editable.
+    ///
+    /// The side it comes back on is the configuration's own: `默认` edits, so it lands on the
+    /// source.
     #[test]
     fn a_restored_tab_comes_back_editable() {
         let dir = std::env::temp_dir().join("just-open-session-mode");
         std::fs::create_dir_all(&dir).expect("temp directory");
-        let path = dir.join("back.md");
-        std::fs::write(&path, "# Head\n\nbody\n").expect("fixture");
+        let path = dir.join("back.txt");
+        std::fs::write(&path, "plain body\n").expect("fixture");
         let mut app = crate::App::new();
-        app.settings.session = vec![format_session_line(&path, Mode::View, "Markdown", "Markdown")];
+        app.settings.session = vec![format_session_line(&path, Mode::View, "", "")];
         app.restore_session();
         assert_eq!(app.tabs.len(), 1, "the tab came back");
         assert_eq!(app.state[0].file.mode, Mode::Edit, "the tab is not read-only");
         assert_eq!(app.mode, Mode::Edit, "the window is not read-only");
         assert!(app.editable(), "a restored tab must take an edit");
+    }
+
+    /// A restored Markdown tab comes back as its page, still editable: the page is the face of
+    /// that configuration, not a read-only stand-in.
+    #[test]
+    fn a_restored_page_comes_back_as_its_page() {
+        let dir = std::env::temp_dir().join("just-open-session-mode");
+        std::fs::create_dir_all(&dir).expect("temp directory");
+        let path = dir.join("restored-page.md");
+        std::fs::write(&path, "# Head\n\nbody\n").expect("fixture");
+        let mut app = crate::App::new();
+        app.settings.session = vec![format_session_line(&path, Mode::View, "Markdown", "Markdown")];
+        app.restore_session();
+        assert_eq!(app.tabs.len(), 1, "the tab came back");
+        assert_eq!(app.mode, Mode::View, "the page, not the source");
+        assert_eq!(
+            app.state[0].file.edit_config,
+            crate::configure::by_name("Markdown"),
+            "the tab is still edited as Markdown (got {:?})",
+            app.state[0].file.edit_config
+        );
+        // Turned over, the same tab is the source and takes a keystroke: opening on the page
+        // costs nothing in editability.
+        app.set_mode(Mode::Edit);
+        assert!(app.editable(), "a restored page is still edited as a text");
     }
 
     /// Choosing a configuration says what the tab is, not that it is finished with.
