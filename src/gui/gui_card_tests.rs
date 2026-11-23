@@ -13,7 +13,7 @@
 
 use egui::{Pos2, Rect, vec2};
 
-use crate::app::helix::{helix_command, helix_menu, helix_picker};
+use crate::app::{helix_command, helix_menu, helix_picker};
 
 /// An app on one buffer with helix mode on, the way the tutor harness builds one.
 fn app_with(text: &str) -> crate::App {
@@ -70,32 +70,32 @@ fn every_card_closes_on_escape_without_touching_the_document() {
     frame(&ctx, &mut app, Vec::new());
 
     // The menu card.
-    crate::app::helix::helix_state::set_menu(&ctx, helix_menu::Menu::space());
-    assert!(crate::app::helix::helix_state::menu(&ctx).is_some(), "the menu card should be up");
+    crate::app::helix_state::set_menu(&ctx, helix_menu::Menu::space());
+    assert!(crate::app::helix_state::menu(&ctx).is_some(), "the menu card should be up");
     frame(&ctx, &mut app, vec![escape()]);
-    assert!(crate::app::helix::helix_state::menu(&ctx).is_none(), "Esc must close the menu card");
+    assert!(crate::app::helix_state::menu(&ctx).is_none(), "Esc must close the menu card");
 
     // The command card.
-    crate::app::helix::helix_command::keys(&ctx, &[':'], false, false, false);
+    crate::app::helix_command::keys(&ctx, &[':'], false, false, false);
     assert!(helix_command::is_open(&ctx), "the command card should be up");
-    crate::app::helix::helix_command::keys(&ctx, &[], false, false, true);
+    crate::app::helix_command::keys(&ctx, &[], false, false, true);
     assert!(!helix_command::is_open(&ctx), "Esc must close the command card");
 
     // The picker, on a directory that exists.
     helix_picker::open(&ctx, std::env::temp_dir());
     assert!(helix_picker::is_open(&ctx), "the picker should be up");
-    crate::app::helix::helix_picker::keys(&ctx, &[], false, false, true);
+    crate::app::helix_picker::keys(&ctx, &[], false, false, true);
     assert!(!helix_picker::is_open(&ctx), "Esc must close the picker");
 
     // The register card takes one letter; Esc gives up. It is only up after `"` opened it.
-    let mut registers = crate::app::helix::helix_register::Registers::default();
+    let mut registers = crate::app::helix_register::Registers::default();
     assert_eq!(
-        crate::app::helix::helix_register::keys(&mut registers, &['"'], false),
+        crate::app::helix_register::keys(&mut registers, &['"'], false),
         Some(false),
         "`\"` must open the register card"
     );
     assert_eq!(
-        crate::app::helix::helix_register::keys(&mut registers, &[], true),
+        crate::app::helix_register::keys(&mut registers, &[], true),
         Some(false),
         "Esc must be taken by the register card"
     );
@@ -112,13 +112,13 @@ fn the_arrows_move_the_chosen_row_and_the_opposite_arrow_undoes_it() {
     let mut app = app_with("alpha beta\n");
     frame(&ctx, &mut app, Vec::new());
 
-    crate::app::helix::helix_state::set_menu(&ctx, helix_menu::Menu::space());
-    let before = crate::app::helix::helix_state::menu(&ctx).expect("a menu").chosen;
+    crate::app::helix_state::set_menu(&ctx, helix_menu::Menu::space());
+    let before = crate::app::helix_state::menu(&ctx).expect("a menu").chosen;
     frame(&ctx, &mut app, vec![arrow(egui::Key::ArrowDown)]);
-    let down = crate::app::helix::helix_state::menu(&ctx).expect("a menu").chosen;
+    let down = crate::app::helix_state::menu(&ctx).expect("a menu").chosen;
     assert_eq!(down, before + 1, "Down must move the chosen row");
     frame(&ctx, &mut app, vec![arrow(egui::Key::ArrowUp)]);
-    let up = crate::app::helix::helix_state::menu(&ctx).expect("a menu").chosen;
+    let up = crate::app::helix_state::menu(&ctx).expect("a menu").chosen;
     assert_eq!(up, before, "Up must put it back");
 }
 
@@ -155,12 +155,12 @@ fn every_card_draws_its_chosen_row_with_the_same_chip() {
     let mut app = app_with("alpha beta\n");
     frame(&ctx, &mut app, Vec::new());
 
-    crate::app::helix::helix_state::set_menu(&ctx, helix_menu::Menu::space());
+    crate::app::helix_state::set_menu(&ctx, helix_menu::Menu::space());
     // An `Area` reaches `FullOutput.shapes` on the frame after it is laid out.
     frame(&ctx, &mut app, Vec::new());
     let menu_band = band(&frame(&ctx, &mut app, Vec::new()));
 
-    crate::app::helix::helix_state::close_menu(&ctx);
+    crate::app::helix_state::close_menu(&ctx);
     helix_picker::open(&ctx, std::env::temp_dir());
     frame(&ctx, &mut app, Vec::new());
     let picker_band = band(&frame(&ctx, &mut app, Vec::new()));

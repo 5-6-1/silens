@@ -1,17 +1,18 @@
 //! Helix mode: the model (`helix`), the steps it produces, and the modules that carry them out.
 //!
-//! The group re-exports its parent so a file here keeps saying `super::doc` and `super::viewer`, and
-//! the parent re-exports the group so the rest of the crate keeps saying `crate::app::helix_state`.
-//! That is what lets files move into a tree without rewriting every path around them.
+//! This is the plain text configuration's keyboard, so it lives with that configuration. A file
+//! here still says `super::doc` and `super::viewer`, which is why the group imports the app's names
+//! below; the plain group re-exports these modules so the rest of the crate keeps saying
+//! `crate::configure::plain::keys::…`.
 //!
 //! The files ending in `_tests.rs` are not declared here: each one is a `#[path]` child of the
 //! module it tests, which is why it travels with that module.
 
-/// The parent's names, so a file here keeps saying `super::doc` and `super::viewer`.
+/// The rest of the crate's names, so a file here keeps saying `super::doc` and `super::viewer`.
 ///
-/// This import is private on purpose: the group declares its own modules, and the parent
-/// re-exports those. Re-exporting this glob too would hand the parent its own names twice.
-use super::*;
+/// The body, the input gate and the key table all use the same library of text drawing; this glob
+/// is what makes the move a move instead of a rewrite of every path inside it.
+use crate::app::*;
 
 /// The model keeps the name the group has: `helix::helix` reads as "the helix model", and every
 /// caller already says `app::helix::Mode`.
@@ -55,6 +56,5 @@ pub(crate) mod helix_tabs;
 pub(crate) mod helix_trim;
 pub(crate) mod helix_word;
 
-/// `app::helix` used to be the file `helix.rs`, so `crate::app::helix::Mode` must keep working now
-/// that the name belongs to this directory.
-pub(crate) use self::helix::*;
+// The model is `helix::helix`; callers say `crate::app::helix_state` through the re-export in
+// `src/app/mod.rs`, so this directory does not need to hand its own names out again.

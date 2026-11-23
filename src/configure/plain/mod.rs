@@ -12,6 +12,7 @@ mod apply;
 mod body;
 mod hints;
 mod input;
+pub(crate) mod keys;
 pub(crate) mod render;
 pub(crate) mod strip;
 
