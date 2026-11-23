@@ -21,7 +21,10 @@ impl App {
                 .map_or_else(String::new, |choice| CONFIGURES[choice].name().to_owned());
             // One configuration per tab, so both columns carry it: the file's shape has a reader in
             // the field, and a session written by an older build still parses.
-            out.push(format_session_line(path, state.file.mode, &edit, &edit));
+            // The mode is a per-window state ("may change this time"), not something a tab owns:
+            // writing it down made every restored tab come back read-only when the last session
+            // ended on a rendered one. The column stays so old files still parse.
+            out.push(format_session_line(path, Mode::Edit, &edit, &edit));
         }
         out
     }
@@ -42,21 +45,20 @@ impl App {
         let of = entries.len();
         let in_front = entries.pop();
         let mut restored = 0usize;
-        for (path, mode, view, edit) in entries {
+        for (path, _mode, view, edit) in entries {
             self.add_shell(
                 path,
-                mode,
                 crate::configure::by_name(&view),
                 crate::configure::by_name(&edit),
             );
             restored += 1;
         }
-        if let Some((path, mode, view, edit)) = in_front {
+        if let Some((path, _mode, view, edit)) = in_front {
             self.open(path);
             restored += 1;
             let index = self.active;
             if let Some(state) = self.state.get_mut(index) {
-                state.file.mode = mode;
+                state.file.mode = Mode::Edit;
             }
             // Size first, then the recorded choice, and both through the one switch. A big file
             // keeps whatever `open` resolved: it is read-only for its first screen and reads
@@ -65,8 +67,6 @@ impl App {
             let big = self.tabs.get(index).is_some_and(|doc| doc.size() >= crate::READ_ONLY_BYTES);
             let wanted = if big {
                 None
-            } else if matches!(mode, Mode::View) {
-                crate::configure::by_name(&view).or_else(|| crate::configure::by_name(&edit))
             } else {
                 crate::configure::by_name(&edit).or_else(|| crate::configure::by_name(&view))
             };
@@ -76,6 +76,9 @@ impl App {
             // The place is asked for last: a configuration switch rebuilds the tab, and the
             // request would be overwritten by the empty model it leaves behind.
             self.land_where_left(index);
+            // A restore is not a request to look at a rendered page: the tab comes back on its
+            // editing configuration, so the reader can type without hunting for a switch.
+            self.set_mode(Mode::Edit);
         }
         // The tab that was active stays active.
         self.mode = self.state.get(self.active).map_or(Mode::Edit, |state| state.file.mode);
@@ -167,6 +170,23 @@ mod session_tests {
         let (_, mode, view, edit) = parse_session_line(&line).expect("parse");
         assert_eq!(mode, Mode::Edit);
         assert!(view.is_empty() && edit.is_empty());
+    }
+
+    /// A session line written by a build that still recorded the mode must not make the tab
+    /// read-only: the mode belongs to the window, so a restore always comes back editable.
+    #[test]
+    fn a_restored_tab_comes_back_editable() {
+        let dir = std::env::temp_dir().join("just-open-session-mode");
+        std::fs::create_dir_all(&dir).expect("temp directory");
+        let path = dir.join("back.md");
+        std::fs::write(&path, "# Head\n\nbody\n").expect("fixture");
+        let mut app = crate::App::new();
+        app.settings.session = vec![format_session_line(&path, Mode::View, "Markdown", "Markdown")];
+        app.restore_session();
+        assert_eq!(app.tabs.len(), 1, "the tab came back");
+        assert_eq!(app.state[0].file.mode, Mode::Edit, "the tab is not read-only");
+        assert_eq!(app.mode, Mode::Edit, "the window is not read-only");
+        assert!(app.editable(), "a restored tab must take an edit");
     }
 
     /// The settings file must start empty of typography: nothing was changed yet.

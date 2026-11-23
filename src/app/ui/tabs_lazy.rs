@@ -13,7 +13,7 @@ impl App {
     /// The configuration is resolved exactly as `open` resolves it (suffix, then size, then the
     /// reader's table); the recorded choice is applied on top unless the size rule has a say.
     pub(crate) fn add_shell(
-        &mut self, path: std::path::PathBuf, mode: Mode, view: Option<usize>, edit: Option<usize>,
+        &mut self, path: std::path::PathBuf, view: Option<usize>, edit: Option<usize>,
     ) {
         let Ok(doc) = Document::open(&path) else {
             return;
@@ -38,7 +38,7 @@ impl App {
         let choice = edit.or(view);
         if let Some(state) = self.state.get_mut(index) {
             state.file.unread = true;
-            state.file.mode = mode;
+            state.file.mode = Mode::Edit;
             if !by_size {
                 state.file.edit_config = choice;
             }
@@ -46,7 +46,8 @@ impl App {
             state.file.mtime = stamp.as_ref().and_then(|meta| meta.modified().ok());
             state.file.disk_len = stamp.as_ref().map_or(0, std::fs::Metadata::len);
         }
-        self.set_mode(mode);
+        // A restored tab comes back editable: the mode describes this window, not the file.
+        self.set_mode(Mode::Edit);
         self.land_where_left(index);
         self.persist();
     }
