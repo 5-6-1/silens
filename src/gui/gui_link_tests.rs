@@ -86,3 +86,24 @@ fn the_link_dialog_takes_the_keyboard() {
     assert!(crate::configure::markdown::side::ask(&ctx).is_none(), "插入关掉对话框");
     assert_eq!(whole(&app), "[more](https://e.com)see more\n", "链接写在光标处");
 }
+/// The layer goes first and the body second: with the dialog closed the very same keystroke reaches
+/// the page, so the interception above is the layer's doing and not the body being deaf.
+#[test]
+fn the_body_takes_the_keys_only_when_no_layer_is_up() {
+    let mut app = app_with_markdown("sides-o.md", "see more\n");
+    let ctx = egui::Context::default();
+    let settle = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 600.0))),
+        focused: true,
+        ..Default::default()
+    };
+    crate::test_frame::run(&ctx, settle, |ui| app.frame_body(ui));
+    let typed = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 600.0))),
+        focused: true,
+        events: vec![egui::Event::Text("Z".to_owned())],
+        ..Default::default()
+    };
+    crate::test_frame::run(&ctx, typed, |ui| app.frame_body(ui));
+    assert_ne!(whole(&app), "see more\n", "没有浮层时，字符进正文");
+}
