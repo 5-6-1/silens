@@ -9,6 +9,8 @@ use super::*;
 pub(crate) mod binary_body;
 pub(crate) mod buffer_seed;
 pub(crate) mod coords;
+mod host;
+
 pub(crate) mod geometry;
 pub(crate) mod links;
 pub(crate) mod markdown_map;
