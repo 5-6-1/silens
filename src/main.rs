@@ -261,6 +261,13 @@ fn main() -> eframe::Result {
         return Ok(());
     }
     app::startup::install_panic_log();
+    // The colouring grammar set is a few hundred kilobytes of syntax definitions and takes about
+    // half a second to load, which would otherwise be paid inside the first frame that paints a
+    // file with syntax. Loading it here, on a thread of its own, lets that work overlap the window
+    // being created; the first frame then either finds it ready or waits for what is left.
+    std::thread::spawn(|| {
+        let _ = crate::syntax_packs::set();
+    });
     let mut app = App::new();
     // Startup order: an explicit path, else the previous session, else the
     // last address. Restoring first would open duplicates of the same file.
