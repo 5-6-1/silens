@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use winit::window::ResizeDirection;
 use winit::window::Window;
 
 /// A softbuffer surface over our own window.
@@ -57,5 +58,75 @@ pub(crate) fn validate_window(window: &Window) {
     #[cfg(not(target_os = "windows"))]
     {
         let _ = window;
+    }
+}
+
+/// The edge under the pointer, when it is close enough to one to mean "resize".
+///
+/// The CPU window carries no decorations, so Windows has no border of its own to grab: the shell
+/// has to notice the grip and start the resize itself (`drag_resize_window`), or a reader can only
+/// use the title-bar buttons and never change the size again.
+pub(crate) fn edge(
+    size: (u32, u32), pointer: winit::dpi::PhysicalPosition<f64>,
+) -> Option<ResizeDirection> {
+    /// How close to the edge counts as the grip, in physical pixels.
+    const GRIP: f64 = 6.0;
+    let (width, height) = (size.0 as f64, size.1 as f64);
+    let left = pointer.x >= 0.0 && pointer.x < GRIP;
+    let right = pointer.x > width - GRIP;
+    let top = pointer.y >= 0.0 && pointer.y < GRIP;
+    let bottom = pointer.y > height - GRIP;
+    match (left || right, top || bottom) {
+        (true, true) => Some(match (left, top) {
+            (true, true) => ResizeDirection::NorthWest,
+            (true, false) => ResizeDirection::SouthWest,
+            (false, true) => ResizeDirection::NorthEast,
+            (false, false) => ResizeDirection::SouthEast,
+        }),
+        (true, false) => Some(if left { ResizeDirection::West } else { ResizeDirection::East }),
+        (false, true) => Some(if top { ResizeDirection::North } else { ResizeDirection::South }),
+        (false, false) => None,
+    }
+}
+
+#[cfg(test)]
+mod edge_tests {
+    use super::edge;
+    use winit::dpi::PhysicalPosition;
+    use winit::window::ResizeDirection;
+
+    const SIZE: (u32, u32) = (800, 600);
+
+    fn at(x: f64, y: f64) -> Option<ResizeDirection> {
+        edge(SIZE, PhysicalPosition::new(x, y))
+    }
+
+    #[test]
+    fn the_four_corners_resize_both_ways() {
+        assert_eq!(at(1.0, 1.0), Some(ResizeDirection::NorthWest));
+        assert_eq!(at(799.0, 1.0), Some(ResizeDirection::NorthEast));
+        assert_eq!(at(1.0, 599.0), Some(ResizeDirection::SouthWest));
+        assert_eq!(at(799.0, 599.0), Some(ResizeDirection::SouthEast));
+    }
+
+    #[test]
+    fn the_four_edges_resize_one_way() {
+        assert_eq!(at(1.0, 300.0), Some(ResizeDirection::West));
+        assert_eq!(at(799.0, 300.0), Some(ResizeDirection::East));
+        assert_eq!(at(400.0, 1.0), Some(ResizeDirection::North));
+        assert_eq!(at(400.0, 599.0), Some(ResizeDirection::South));
+    }
+
+    #[test]
+    fn the_inside_is_text_and_not_a_grip() {
+        assert_eq!(at(400.0, 300.0), None);
+        assert_eq!(at(7.0, 300.0), None);
+        assert_eq!(at(400.0, 7.0), None);
+    }
+
+    #[test]
+    fn a_pointer_outside_the_window_is_not_a_grip() {
+        assert_eq!(at(-5.0, 300.0), None);
+        assert_eq!(at(900.0, 300.0), Some(ResizeDirection::East));
     }
 }

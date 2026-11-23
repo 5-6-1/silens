@@ -16,7 +16,7 @@ use std::sync::Arc;
 
 use egui_software_backend::{BufferMutRef, ColorFieldOrder, EguiSoftwareRender};
 use winit::application::ApplicationHandler;
-use winit::event::WindowEvent;
+use winit::event::{ElementState, MouseButton, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::{Window, WindowId};
 
@@ -39,6 +39,8 @@ struct Shell {
     /// When to paint next. egui says how long it can wait; the control server has no way to wake
     /// a winit loop, so this is also the poll interval for commands that arrive from outside.
     repaint_at: Option<std::time::Instant>,
+    /// Where the pointer was, in physical pixels of the window.
+    pointer: winit::dpi::PhysicalPosition<f64>,
 }
 
 impl Shell {
@@ -57,6 +59,7 @@ impl Shell {
             pixels: Vec::new(),
             size: (0, 0),
             repaint_at: None,
+            pointer: winit::dpi::PhysicalPosition::new(-1.0, -1.0),
         }
     }
 
@@ -98,7 +101,7 @@ impl Shell {
         let ctx = self.ctx.clone();
         let app = &mut self.app;
         let started = std::time::Instant::now();
-        let out = ctx.run_ui(input, |ui| app.frame_body(ui));
+        let mut out = ctx.run_ui(input, |ui| app.frame_body(ui));
         self.app.frame_ms = started.elapsed().as_secs_f32() * 1000.0;
         crate::app::viewport_watch::note(&mut self.app, &ctx);
         state.handle_platform_output(&window, out.platform_output.clone());
@@ -166,6 +169,10 @@ impl Shell {
         }
         let mut target = BufferMutRef::new(&mut self.pixels, width as usize, height as usize);
         self.paint.render(&mut target, &primitives, &out.textures_delta, out.pixels_per_point);
+        // The backend has now uploaded every texture it was handed, so the delta must be emptied:
+        // epaint asserts on a non-empty one when it drops (a debug build panics outright), and the
+        // next frame would otherwise re-upload textures that are already there.
+        out.textures_delta.clear();
 
         if let Some(surface) = self.surface.as_mut() {
             crate::software_present::blit(surface, &self.pixels);
@@ -235,6 +242,24 @@ impl ApplicationHandler for Shell {
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
         let Some(window) = self.window.clone() else { return };
+        // The window carries no decorations, so Windows has no border to grab and would hand every
+        // press to the text underneath. A press on the grip starts the resize instead, and never
+        // reaches egui: a grip click must not also become a selection or a caret move.
+        if let WindowEvent::CursorMoved { position, .. } = &event {
+            self.pointer = *position;
+        }
+        if matches!(
+            event,
+            WindowEvent::MouseInput { state: ElementState::Pressed, button: MouseButton::Left, .. }
+        ) {
+            let size = window.inner_size();
+            if let Some(direction) =
+                crate::software_present::edge((size.width, size.height), self.pointer)
+            {
+                let _ = window.drag_resize_window(direction);
+                return;
+            }
+        }
         if let Some(state) = self.state.as_mut() {
             let response = state.on_window_event(&window, &event);
             // A paint that asks for a repaint must not ask for another paint directly: egui
