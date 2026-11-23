@@ -212,6 +212,7 @@ impl App {
                 }
             });
         });
+
         if insert && !ask.url.trim().is_empty() {
             set_ask(ctx, None);
             return Some((ask.text, ask.url));
