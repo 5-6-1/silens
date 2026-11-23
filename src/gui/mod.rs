@@ -98,6 +98,9 @@ mod gui_repeat_tests;
 #[path = "gui_tests.rs"]
 mod gui_tests;
 
+#[path = "gui_click_tests.rs"]
+mod gui_click_tests;
+
 #[cfg(test)]
 #[path = "gui_undo_tests.rs"]
 mod gui_undo_tests;

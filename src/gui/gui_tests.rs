@@ -7,7 +7,7 @@
 
 use egui::{Event, PointerButton, Pos2, Rect, vec2};
 
-fn app_with(text: &str) -> crate::App {
+pub(crate) fn app_with(text: &str) -> crate::App {
     let mut app = crate::App::new();
     app.tabs.push(crate::Document::untitled());
     app.state.push(crate::TabState {
@@ -23,11 +23,11 @@ fn app_with(text: &str) -> crate::App {
 }
 
 /// Line row height at the default font size, and the padding above the first row.
-const ROW: f32 = 13.0 * 1.5;
-const PAD: f32 = 6.0;
+pub(crate) const ROW: f32 = 13.0 * 1.5;
+pub(crate) const PAD: f32 = 6.0;
 
 /// Run one frame of the viewer inside a panel of known size, handing it `events`.
-fn frame(ctx: &egui::Context, app: &mut crate::App, events: Vec<Event>) {
+pub(crate) fn frame(ctx: &egui::Context, app: &mut crate::App, events: Vec<Event>) {
     let input = egui::RawInput {
         screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 600.0))),
         events,
@@ -47,7 +47,7 @@ fn sized_frame(ctx: &egui::Context, app: &mut crate::App, width: f32) {
 
 /// Lay the page out once, then click `at`: two frames, because a widget is clicked against the
 /// rect the previous frame gave it.
-fn click_mode(app: &mut crate::App, at: Pos2, button: PointerButton) {
+pub(crate) fn click_mode(app: &mut crate::App, at: Pos2, button: PointerButton) {
     let ctx = egui::Context::default();
     frame(&ctx, app, Vec::new());
     let event =
@@ -59,12 +59,25 @@ fn left_click(app: &mut crate::App, at: Pos2) {
     click_mode(app, at, PointerButton::Primary);
 }
 
+/// Press a button and leave it down for the frame, so the frame sees `is_pointer_button_down_on`.
+///
+/// A press and its release inside one frame's event list never looks like a drag: egui has already
+/// cleared the button by the time the application reads it. The right-click bug only shows up in
+/// the frame that holds the button down, which is why the older tests missed it.
+pub(crate) fn press_mode(app: &mut crate::App, at: Pos2, button: PointerButton) {
+    let ctx = egui::Context::default();
+    frame(&ctx, app, Vec::new());
+    let event =
+        |pressed| Event::PointerButton { pos: at, button, pressed, modifiers: Default::default() };
+    frame(&ctx, app, vec![Event::PointerMoved(at), event(true)]);
+}
+
 /// The centre of row `row` (0 based) in the gutter: two pixels left of the text.
 fn gutter(row: usize) -> Pos2 {
     Pos2::new(2.0, PAD + ROW * row as f32 + ROW / 2.0)
 }
 
-const FUNCTIONS: &str = "use std::fmt;\n\nfn alpha(n: usize) -> usize {\n    let a = n * 2;\n    let b = a + 1;\n    b\n}\n";
+pub(crate) const FUNCTIONS: &str = "use std::fmt;\n\nfn alpha(n: usize) -> usize {\n    let a = n * 2;\n    let b = a + 1;\n    b\n}\n";
 
 #[test]
 fn a_click_in_the_gutter_folds_the_block_and_leaves_the_caret_alone() {

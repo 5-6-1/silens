@@ -16,28 +16,25 @@ pub(crate) fn pointer(
         ui.make_persistent_id(("view-click", id)),
         egui::Sense::click_and_drag(),
     );
-    // Tab belongs to the text, not to egui's walk between widgets. egui decides to move focus on
-    // Tab before any application code runs, so filtering the event later is too late: the surface
-    // lost the keyboard and the reader had to click back in before indenting a line. The filter
-    // has to be re-set every frame, and it only sticks while this widget holds the focus.
+    // Tab belongs to the text, not to egui's walk between widgets, and egui decides to move focus
+    // before any application code runs. The filter must be re-set every frame, while we hold focus.
     ui.memory_mut(|memory| {
         memory.set_focus_lock_filter(
             response.id,
             egui::EventFilter { tab: true, ..Default::default() },
         );
     });
-    // The menu hangs off the widget that already owns the text: a second widget over the same
-    // rectangle would take the primary clicks away from this one, and the caret would stop
-    // moving.
+    // The menu hangs off the widget that owns the text: a second one over the same rectangle would
+    // take the primary clicks away and the caret would stop moving.
     let menu = super::context_menu::attach(&response);
-    let down = response.is_pointer_button_down_on();
-    // Over text the pointer is an I-beam; the gutter is not text (it folds, with its own cursor). A
-    // drag that began on the text keeps it until the button comes up (see `dragging_text`).
+    // Only the primary button drags text: `is_pointer_button_down_on` is true for any button.
+    let down =
+        response.is_pointer_button_down_on() && ui.input(|input| input.pointer.primary_down());
+    // Over text the pointer is an I-beam; the gutter is not text, and a drag keeps it while held.
     let drag_id = egui::Id::unique("just-open/text-drag");
     let held = ui.ctx().data(|data| data.get_temp::<bool>(drag_id).unwrap_or(false));
     let pointer = ui.input(|input| input.pointer.interact_pos().or(input.pointer.latest_pos()));
-    // Geometry, not egui's hover bookkeeping: `contains_pointer` goes false for a frame after a
-    // button comes up, which is one more arrow blink per selection.
+    // Geometry, not hover bookkeeping: `contains_pointer` blinks false for a frame after release.
     let over_the_text = pointer.is_some_and(|at| canvas.clip.contains(at) && at.x >= canvas.gutter);
     let pressed = ui.input(|input| input.pointer.primary_pressed());
     let dragging = down && (held || (pressed && over_the_text));
@@ -67,6 +64,9 @@ pub(crate) fn pointer(
         if !inside {
             doc.move_caret(index, false);
         }
+        // The click did all the placing it was going to do. Falling through to the extend branch
+        // below made every right click select from the old caret to the pointer.
+        return (None, menu);
     }
     let pressed_now = ui.input(|input| input.pointer.primary_pressed());
     if let Some(step) = pointer_move(shift, pressed_now && response.contains_pointer(), down) {
