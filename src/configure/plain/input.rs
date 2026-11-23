@@ -1,15 +1,16 @@
 //! The keyboard, the clipboard, and the IME: everything that types into a document.
 
-use super::doc::Doc;
+use crate::app::doc::Doc;
 // The canvas is the geometry a click resolves against; it lives in `viewer_hit`.
-pub(crate) use super::viewer_hit::Canvas;
+pub(crate) use crate::app::view::viewer_hit::Canvas;
 
 /// Where the rows are on screen, so a click can be turned into a caret position.
 ///
 /// Click, drag, and double-click, plus the right-click menu. The first answer is how many rows
 /// to scroll for a drag that left the view; the second is the menu item the reader picked.
 pub(crate) fn pointer(
-    ui: &egui::Ui, doc: &mut Doc, canvas: &Canvas, map: super::mapping::Mapping<'_>, id: usize,
+    ui: &egui::Ui, doc: &mut Doc, canvas: &Canvas, map: crate::app::find::mapping::Mapping<'_>,
+    id: usize,
 ) -> (Option<i32>, Option<crate::Action>) {
     let response = ui.interact(
         canvas.clip,
@@ -26,7 +27,7 @@ pub(crate) fn pointer(
     });
     // The menu hangs off the widget that owns the text: a second one over the same rectangle would
     // take the primary clicks away and the caret would stop moving.
-    let menu = super::context_menu::attach(&response);
+    let menu = crate::app::ui::context_menu::attach(&response);
     // Only the primary button drags text: `is_pointer_button_down_on` is true for any button.
     let down =
         response.is_pointer_button_down_on() && ui.input(|input| input.pointer.primary_down());
@@ -55,8 +56,7 @@ pub(crate) fn pointer(
         }
         return (None, menu);
     }
-    // A right click picks the place it happened, the way it does in an editor: the menu then acts
-    // on the word under the pointer rather than on wherever the caret was left.
+    // A right click picks the place it happened, so the menu acts on the word under the pointer.
     if response.secondary_clicked() {
         let index = canvas.index_at(ui, doc, map, pointer.y, pointer.x);
         // Right-clicking inside a selection keeps it: the menu's copy and cut are about that text.
@@ -76,7 +76,7 @@ pub(crate) fn pointer(
     }
     // A drag that leaves the view keeps scrolling: the further out, the faster.
     if response.dragged() {
-        return (super::viewer_hit::scroll_rows(canvas, pointer.y), menu);
+        return (crate::app::view::viewer_hit::scroll_rows(canvas, pointer.y), menu);
     }
     (None, menu)
 }
@@ -97,7 +97,7 @@ fn shows_text_cursor(over_the_text: bool, held: bool, in_gutter: bool) -> bool {
 pub(crate) fn dragging_text(ctx: &egui::Context) -> bool {
     ctx.data(|data| data.get_temp::<bool>(egui::Id::unique("just-open/text-drag")).unwrap_or(false))
 }
-pub(crate) use super::viewer_ime::ime;
+pub(crate) use crate::app::view::viewer_ime::ime;
 
 /// Copy, cut and paste.
 ///
@@ -162,12 +162,12 @@ pub(crate) fn keyboard(
 
     // Decide before feeding (the key that switches to inserting must not also be typed): in
     // normal mode the translator owns the keys, in insert mode it only watches for Escape.
-    if super::helix_run::enabled(ui.ctx()) {
-        let normal = super::helix_run::modal(ui.ctx());
-        changed |= super::helix_run::keys(ui, doc);
+    if crate::app::helix_run::enabled(ui.ctx()) {
+        let normal = crate::app::helix_run::modal(ui.ctx());
+        changed |= crate::app::helix_run::keys(ui, doc);
         if normal {
             // hx's `C-b`/`C-f` page the cursor, `C-u`/`C-d` half a page.
-            changed |= super::helix_page::keys(ui, doc, page);
+            changed |= crate::app::helix_page::keys(ui, doc, page);
             return changed;
         }
     }
@@ -192,15 +192,15 @@ pub(crate) fn keyboard(
         if editable {
             // hx types at every selection; with one selection this falls through to the ordinary
             // single-caret path, which is what the rest of the editor expects.
-            if !super::helix_insert::typing(ui.ctx(), doc, &text) {
+            if !crate::app::helix_insert::typing(ui.ctx(), doc, &text) {
                 // A closing bracket typed at the margin gives one level back before it lands.
-                super::auto_indent::before_typing(doc, &text, indent);
-                super::auto_pair::type_text(doc, &text);
+                crate::app::auto_indent::before_typing(doc, &text, indent);
+                crate::app::auto_pair::type_text(doc, &text);
             }
             // `.` types this again, so it has to be remembered while insert mode is open.
-            super::helix_insert::typed(ui.ctx(), &text);
+            crate::app::helix_insert::typed(ui.ctx(), &text);
             // A recording keeps the same characters, so a replayed `c …` types them again.
-            super::helix_macro::record_text(ui.ctx(), &text);
+            crate::app::helix_macro::record_text(ui.ctx(), &text);
             changed = true;
         }
     }
@@ -214,8 +214,8 @@ pub(crate) fn keyboard(
         // `Ctrl-w` deletes a word instead of closing the window, `Ctrl-d` deletes a character
         // instead of paging. Read before the classic `command` skip for exactly that reason.
         if editable
-            && super::helix_run::current_mode(ui.ctx()) == super::helix::Mode::Insert
-            && super::helix_insert_keys::chord(ui.ctx(), doc, key, spelled, indent)
+            && crate::app::helix_run::current_mode(ui.ctx()) == crate::app::helix::Mode::Insert
+            && crate::app::helix_insert_keys::chord(ui.ctx(), doc, key, spelled, indent)
         {
             changed = true;
             continue;
@@ -231,11 +231,11 @@ pub(crate) fn keyboard(
         match key {
             // hx edits at every selection; one selection falls back to the single-caret helpers.
             egui::Key::Backspace | egui::Key::Delete if editable => {
-                changed |= super::helix_insert::key(ui.ctx(), doc, key, indent);
+                changed |= crate::app::helix_insert::key(ui.ctx(), doc, key, indent);
             }
             egui::Key::Enter if !block_enter && editable => {
-                if !super::helix_insert::enter(ui.ctx(), doc, indent) {
-                    super::auto_indent::enter(doc, indent);
+                if !crate::app::helix_insert::enter(ui.ctx(), doc, indent) {
+                    crate::app::auto_indent::enter(doc, indent);
                 }
                 changed = true;
             }
@@ -273,7 +273,7 @@ pub(crate) fn keyboard(
     }
     // Insert-mode edits move the buffer's caret; publishing it here keeps the one selection the
     // drawing side reads saying exactly what the buffer says, so the block cannot freeze.
-    super::helix_run::publish_caret(ui.ctx(), doc);
+    crate::app::helix_run::publish_caret(ui.ctx(), doc);
     changed
 }
 
@@ -346,5 +346,5 @@ fn a_mapped_document_reaches_its_last_row() {
 
 // The tests live beside this file: the input surface is large enough to fill it.
 #[cfg(test)]
-#[path = "viewer_input_tests.rs"]
+#[path = "input_tests.rs"]
 mod tests;

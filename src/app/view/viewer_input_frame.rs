@@ -5,9 +5,9 @@
 //! reads them, then typing is measured after the editor has run, because "the document changed"
 //! is what opens the list.
 
-use super::viewer_apply::Applied;
 use super::viewer_settings::ViewSettings;
 use crate::app::doc::Doc;
+use crate::configure::plain::{Applied, apply};
 
 /// Where the text is this frame, in screen points.
 #[derive(Clone, Copy)]
@@ -82,10 +82,10 @@ pub(crate) fn run(
             super::complete_keys::Action::Nothing => {}
         }
     }
-    let applied = super::viewer_apply::apply(
+    let applied = apply(
         ui,
         doc,
-        &super::viewer_apply::Frame {
+        &crate::configure::plain::Frame {
             clip: geometry.clip,
             gutter: geometry.gutter,
             row_h: geometry.row_h,

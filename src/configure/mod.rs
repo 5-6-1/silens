@@ -11,6 +11,7 @@ mod markdown;
 mod markdown_outline;
 mod markdown_outline_panel;
 mod overlay;
+pub(crate) mod plain;
 mod svg;
 mod text;
 

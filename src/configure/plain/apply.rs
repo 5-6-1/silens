@@ -11,7 +11,7 @@
 
 use egui::Rect;
 
-use super::doc::Doc;
+use crate::app::doc::Doc;
 
 /// What the input handlers need to know about the frame they are arriving in.
 pub(crate) struct Frame<'a> {
@@ -28,7 +28,7 @@ pub(crate) struct Frame<'a> {
     /// Whether this side is allowed to change the document at all.
     pub(crate) editable: bool,
     /// The first visible row and the padding above it, so a row's y is relative.
-    pub(crate) first: super::coords::Visual,
+    pub(crate) first: crate::app::view::coords::Visual,
     pub(crate) top_pad: f32,
     /// Enter and Tab belong to the find bar while it is open.
     pub(crate) block_enter: bool,
@@ -53,8 +53,8 @@ pub(crate) struct Applied {
 /// Apply this frame's input to `doc`. Call once per frame, on the first pass only.
 impl Frame<'_> {
     /// Where rows sit on this page, so a y here is the same y the painter used.
-    fn place(&self) -> super::text_util::Place {
-        super::text_util::Place {
+    fn place(&self) -> crate::app::view::text_util::Place {
+        crate::app::view::text_util::Place {
             clip_top: self.clip.top(),
             pad: self.top_pad,
             first: self.first,
@@ -65,7 +65,8 @@ impl Frame<'_> {
 }
 
 pub(crate) fn apply(
-    ui: &egui::Ui, doc: &mut Doc, frame: &Frame, map: super::mapping::Mapping<'_>, id: usize,
+    ui: &egui::Ui, doc: &mut Doc, frame: &Frame, map: crate::app::find::mapping::Mapping<'_>,
+    id: usize,
 ) -> Applied {
     let mut applied = Applied::default();
     // Read-only is a restriction, not a different viewer: the pointer still places the
@@ -79,7 +80,7 @@ pub(crate) fn apply(
     // so the keyboard handler below knows the platform's duplicate text event is not new input.
     if frame.editable {
         {}
-        applied.changed |= super::viewer_input::ime(ui, doc, caret_rect(ui, doc, frame, map));
+        applied.changed |= super::input::ime(ui, doc, caret_rect(ui, doc, frame, map));
     }
     // A composition belongs to the document only while the document has the keyboard: an IME
     // dismissed without a commit would otherwise leave its text in the buffer.
@@ -89,7 +90,7 @@ pub(crate) fn apply(
 
     if !elsewhere {
         {}
-        super::viewer_input::keyboard(
+        super::input::keyboard(
             ui,
             doc,
             frame.row_h,
@@ -97,7 +98,7 @@ pub(crate) fn apply(
             frame.editable,
             frame.indent,
         );
-        let canvas = super::viewer_input::Canvas {
+        let canvas = super::input::Canvas {
             clip: frame.clip,
             gutter: frame.gutter,
             row_h: frame.row_h,
@@ -111,7 +112,7 @@ pub(crate) fn apply(
             long: frame.long,
         };
         {}
-        let (rows, menu) = super::viewer_input::pointer(ui, doc, &canvas, map, id);
+        let (rows, menu) = super::input::pointer(ui, doc, &canvas, map, id);
         applied.menu = menu;
         if let Some(rows) = rows {
             applied.scroll = rows as f32 * frame.row_h;
@@ -124,7 +125,7 @@ pub(crate) fn apply(
             } else {
                 frame.clip.top() + frame.row_h * 0.5
             };
-            let edge = super::geometry::row_at(
+            let edge = crate::app::view::geometry::row_at(
                 frame.clip.top(),
                 frame.top_pad,
                 frame.first,
@@ -134,7 +135,8 @@ pub(crate) fn apply(
             )
             .get();
             let column = doc.line_col(doc.caret()).1;
-            let visual = super::coords::Visual::of(edge.min(frame.lines.saturating_sub(1)));
+            let visual =
+                crate::app::view::coords::Visual::of(edge.min(frame.lines.saturating_sub(1)));
             let index = doc.index_of(map.row(visual).get(), column);
             doc.move_caret(index, true);
         }
@@ -149,7 +151,9 @@ pub(crate) fn apply(
 }
 
 /// Where the IME should put its candidate window: at the caret, measured with the real font.
-fn caret_rect(ui: &egui::Ui, doc: &Doc, frame: &Frame, map: super::mapping::Mapping<'_>) -> Rect {
+fn caret_rect(
+    ui: &egui::Ui, doc: &Doc, frame: &Frame, map: crate::app::find::mapping::Mapping<'_>,
+) -> Rect {
     let (line, column) = doc.line_col(doc.caret());
     // A prefix, not the row: a 500 MB line would otherwise be copied for one character. And from
     // where the row is drawn, not from its start: the caret sits a million columns in, and
@@ -170,12 +174,16 @@ fn caret_rect(ui: &egui::Ui, doc: &Doc, frame: &Frame, map: super::mapping::Mapp
         } else {
             doc.row_chunk(line, base_byte, column_in.saturating_add(1)).0
         };
-        frame.gutter + base_px - frame.x_offset + super::viewer_metrics::width(ui, &prefix, &font)
+        frame.gutter + base_px - frame.x_offset
+            + crate::app::view::viewer_metrics::width(ui, &prefix, &font)
     };
     // Through the same geometry the rows are drawn with: at row 4 million an absolute product
     // would be off by whole rows.
-    let visual =
-        map.visual_of_doc(doc, super::coords::Row::of(line), super::coords::Column::of(column));
+    let visual = map.visual_of_doc(
+        doc,
+        crate::app::view::coords::Row::of(line),
+        crate::app::view::coords::Column::of(column),
+    );
     let y = frame.place().y(visual);
     Rect::from_min_size(egui::pos2(x, y), egui::vec2(1.5, frame.row_h))
 }

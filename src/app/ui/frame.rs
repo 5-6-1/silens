@@ -246,7 +246,7 @@ impl App {
         self.resize_zones(ui, &ctx, full);
         // The last word on the pointer: a pass that skipped the body still has to keep the I-beam
         // while a selection is dragged, or the cursor blinks between passes (m17923).
-        if crate::app::view::viewer_input::dragging_text(&ctx) {
+        if crate::configure::plain::dragging_text(&ctx) {
             ctx.set_cursor_icon(egui::CursorIcon::Text);
         }
     }

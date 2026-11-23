@@ -8,7 +8,7 @@ use egui::{Painter, Rect, Stroke, pos2, vec2};
 use super::coords::Visual;
 use super::doc::Doc;
 use super::viewer::ViewSettings;
-use super::viewer_input::Canvas;
+use crate::configure::plain::Canvas;
 use crate::theme;
 
 /// Most characters measured to place the caret in one frame. A screen holds a few hundred; a
@@ -91,7 +91,7 @@ pub(crate) fn indent_guides(
 
 /// A band behind every visible search hit; the current one is drawn warmer.
 pub(crate) fn draw_matches(
-    ui: &egui::Ui, painter: &egui::Painter, doc: &Doc, canvas: &super::viewer_input::Canvas,
+    ui: &egui::Ui, painter: &egui::Painter, doc: &Doc, canvas: &Canvas,
     settings: &ViewSettings<'_>, first: Visual, last: Visual,
 ) {
     let (first, last) = (first.get(), last.get());
