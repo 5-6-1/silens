@@ -13,16 +13,14 @@ mod body;
 mod hints;
 mod input;
 pub(crate) mod keys;
+pub(crate) mod overlays;
 pub(crate) mod render;
 pub(crate) mod strip;
 
 // The body was written against `app::view` and still says `super::…`; one alias block keeps the
 // move a move. These names are what the body reads, and Phase 2.3 rewrites it into plain names.
 pub(crate) use crate::app::view::{binary_body, viewer, wrap_map};
-pub(crate) use crate::app::{
-    doc, helix_command, helix_command_run, helix_comment, helix_indent, helix_jump, helix_menu,
-    helix_picker, helix_register, helix_run, helix_tabs, job,
-};
+pub(crate) use crate::app::{doc, job};
 
 pub(crate) use self::apply::{Applied, Frame, apply};
 pub(crate) use self::input::{Canvas, dragging_text};

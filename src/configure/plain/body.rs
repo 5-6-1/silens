@@ -12,10 +12,10 @@ impl crate::App {
         let index = self.active;
         // `Ctrl-c` needs the file's comment token, and the keys run during this frame's apply,
         // so publish it before the viewer takes the keys.
-        super::helix_comment::publish(ui.ctx(), self.active_path().as_deref());
+        super::keys::helix_comment::publish(ui.ctx(), self.active_path().as_deref());
         // `>` and `<` indent by the file's own unit (Rust four spaces, data two, unknown one),
         // which only this frame knows because only it knows the path.
-        super::helix_indent::publish(ui.ctx(), self.active_path().as_deref());
+        super::keys::helix_indent::publish(ui.ctx(), self.active_path().as_deref());
         // A binary file under a text configuration has no text to draw: the notice takes the
         // place of the body. Checked before anything is measured, because there is nothing to
         // measure — and the image configuration (or any other renderer) never reaches here.
@@ -184,7 +184,7 @@ impl crate::App {
             state.view.cached_dark = crate::theme::snapshot_is_dark();
             state.view.rows.clear();
         }
-        super::helix_run::publish(ui.ctx(), key_mode == crate::settings::KeyMode::Helix);
+        super::keys::helix_run::publish(ui.ctx(), key_mode == crate::settings::KeyMode::Helix);
         let settings = &mut ViewSettings {
             font_size,
             font,
@@ -284,36 +284,9 @@ impl crate::App {
                 super::wrap_map::LINE_CAP
             ));
         }
-        // A prefix key opens the list of keys that may follow it, as Helix does; the card owns
-        // the arrows, Enter and Escape while it is up.
-        if let Some(mut menu) = super::helix_run::menu(ui.ctx()) {
-            match super::helix_menu::show(ui.ctx(), &mut menu) {
-                Some(action) => self.space_action(ui.ctx(), action),
-                None => super::helix_run::set_menu(ui.ctx(), menu),
-            }
-        }
-        // `"` opens the list of registers while it waits for its name, the way hx's
-        // `select_register` shows its "Select register" card.
-        super::helix_register::set_path(ui.ctx(), self.active_path());
-        super::helix_register::show(ui.ctx());
-        super::helix_command::show(ui.ctx());
-        super::helix_command_run::run(self, ui.ctx());
-        // hx's `<space>f`: the picker card, and the file it hands back.
-        super::helix_picker::show(ui.ctx());
-        if let Some(path) = super::helix_picker::take(ui.ctx()) {
-            self.open(path);
-        }
-        // `gn` / `gp`: the buffer switch the keys parked while the translator ran.
-        match super::helix_tabs::take(ui.ctx()) {
-            Some(true) => self.next_tab(),
-            Some(false) => self.previous_tab(),
-            None => {}
-        }
-        // A jump out of `Ctrl-o` / `Ctrl-i` can land in another tab, and this is where tabs live.
-        super::helix_jump::set_tab(ui.ctx(), self.active);
-        if let Some(tab) = super::helix_jump::take_tab(ui.ctx()) {
-            self.active = tab.min(self.tabs.len().saturating_sub(1));
-            self.render = None;
-        }
+        // The cards are the plain body's own furniture, drawn by the configuration that owns them.
+        super::keys::helix_register::set_path(ui.ctx(), self.active_path());
+        super::overlays::draw(ui, self);
+        super::keys::helix_command_run::run(self, ui.ctx());
     }
 }

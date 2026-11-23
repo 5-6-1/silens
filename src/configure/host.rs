@@ -77,6 +77,15 @@ pub(crate) trait Host {
     /// Set a typography parameter the way the `视图` menu does.
     fn set_parameter(&mut self, key: &'static str, value: f32);
 
+    /// Carry out the row a prefix card chose.
+    fn space_action(&mut self, ctx: &egui::Context, action: super::plain::keys::helix_menu::Action);
+
+    /// Make the tab at `index` the one the window shows, clamped to the tabs that exist.
+    fn activate_tab(&mut self, index: usize);
+
+    /// How many tabs the window has.
+    fn tab_count(&self) -> usize;
+
     /// Draw the plain text body, read-only when the frame says the side is not editable.
     ///
     /// The plain configuration's renderer calls this from its own `body`, which is what makes the

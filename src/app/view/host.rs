@@ -65,6 +65,21 @@ impl Host for crate::App {
         crate::App::set_parameter(self, key, value);
     }
 
+    fn space_action(
+        &mut self, ctx: &egui::Context, action: crate::configure::plain::keys::helix_menu::Action,
+    ) {
+        crate::App::space_action(self, ctx, action);
+    }
+
+    fn activate_tab(&mut self, index: usize) {
+        self.active = index.min(self.tabs.len().saturating_sub(1));
+        self.render = None;
+    }
+
+    fn tab_count(&self) -> usize {
+        self.tabs.len()
+    }
+
     fn plain_text_body(&mut self, ui: &mut egui::Ui) {
         // The same call the shell made until now, with the same boolean: the side says whether the
         // input is live, the configuration says whether it can be edited at all.
