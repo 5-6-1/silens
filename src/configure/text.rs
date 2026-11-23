@@ -79,7 +79,12 @@ impl Identity for DefaultConfigure {
 
 // One trait implementation per configuration: everything else is the default, so this
 // configuration renders and does not edit.
-impl crate::configure::Configure for DefaultConfigure {}
+impl crate::configure::Configure for DefaultConfigure {
+    /// The plain text side is the one place the reader types into a file byte for byte.
+    fn editable(&self) -> bool {
+        true
+    }
+}
 impl RenderConfigure for DefaultConfigure {
     fn render(&self, _t: &Document) -> Option<Box<dyn Render>> {
         None

@@ -19,7 +19,7 @@ pub(crate) use edit::Configure;
 // Phase 2 gives both a caller: the tool strip and the bottom strip read them off `Configure`.
 #[allow(unused_imports)]
 pub(crate) use edit::{StripPiece, Tool};
-pub(crate) use host::{Host, TabRef};
+pub(crate) use host::{Frame, Host, TabRef};
 pub(crate) use image::ImageConfigure;
 pub(crate) use json::JsonConfigure;
 pub(crate) use mappings::Mappings;

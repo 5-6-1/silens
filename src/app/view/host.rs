@@ -4,17 +4,41 @@
 //! Nothing here branches on which configuration is open — that is the point. If a body needs a new
 //! capability, it belongs in `configure::Host` and gets one implementation here.
 
-use crate::configure::{Host, TabRef};
+use crate::configure::{Frame, Host, TabRef};
 
 impl Host for crate::App {
     fn tab(&mut self) -> Option<TabRef<'_>> {
         let index = self.active;
+        let doc = self.tabs.get_mut(index)?;
         let state = self.state.get_mut(index)?;
-        Some(TabRef { index, state })
+        Some(TabRef { index, doc, state })
     }
 
     fn index(&self) -> usize {
         self.active
+    }
+
+    /// Filled from the accessors the text viewer already reads, so the snapshot and the frame
+    /// cannot disagree about the typography or the grammar.
+    fn frame(&mut self) -> Frame {
+        let font_size = self.body_size();
+        let highlight = self.active_highlight_suffix();
+        let indent = highlight.as_ref().map(|_| self.settings.indent_unit());
+        let config = self.resolved_config();
+        Frame {
+            font: self.body_font(),
+            font_size,
+            wrap: self.body_wrap(),
+            matches: self.current_matches().to_vec(),
+            current_match: self.find.current,
+            block_enter: self.find.open,
+            indent,
+            read_only: crate::CONFIGURES[config].read_only(),
+            editable: matches!(self.mode, crate::Mode::Edit)
+                && crate::CONFIGURES[config].editable(),
+            suffix: self.suffix_of(self.active),
+            highlight,
+        }
     }
 
     fn apply(&mut self, action: crate::Action, ctx: &egui::Context) {

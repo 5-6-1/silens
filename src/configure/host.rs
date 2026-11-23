@@ -19,7 +19,35 @@
 /// mark, the snapshot and the per-tab caches live, and splitting them would make two truths.
 pub(crate) struct TabRef<'a> {
     pub(crate) index: usize,
+    /// The file itself: its bytes, its name, where it came from.
+    pub(crate) doc: &'a mut crate::Document,
+    /// Its per-tab state, with the text model inside `state.edit.editor`.
     pub(crate) state: &'a mut crate::TabState,
+}
+
+/// What a body reads about the frame it is drawing into, taken before it borrows the tab.
+///
+/// A body needs the typography, the search results and the grammar *while* it holds the tab
+/// mutably, and a `&App` would be a second borrow of the same struct. This snapshot is that
+/// answer: one owned value, filled by the shell, so the two borrows never overlap.
+pub(crate) struct Frame {
+    pub(crate) font: egui::FontId,
+    pub(crate) font_size: f32,
+    pub(crate) wrap: bool,
+    /// The grammar the tab is coloured with, which is also whether Enter indents.
+    pub(crate) highlight: Option<String>,
+    /// Search hits as byte ranges, and which of them is the current one.
+    pub(crate) matches: Vec<(usize, usize)>,
+    /// Index into `matches`; it only means anything while that list is not empty.
+    pub(crate) current_match: usize,
+    /// Whether Enter belongs to the find bar this frame.
+    pub(crate) block_enter: bool,
+    /// The indent Enter writes, or `None` where the file is prose.
+    pub(crate) indent: Option<String>,
+    pub(crate) read_only: bool,
+    pub(crate) editable: bool,
+    /// The tab's suffix, for the word list and the borrowed grammars.
+    pub(crate) suffix: Option<String>,
 }
 
 /// Everything a body may do outside its own rectangle.
@@ -29,6 +57,9 @@ pub(crate) trait Host {
 
     /// Which tab is active, for an id that has to stay stable across frames.
     fn index(&self) -> usize;
+
+    /// The read-only half of the frame, taken before `tab()` borrows it mutably.
+    fn frame(&mut self) -> Frame;
 
     /// Run an action the way the menu bar does, with the frame's context for dialogs.
     fn apply(&mut self, action: crate::Action, ctx: &egui::Context);

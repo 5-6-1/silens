@@ -59,3 +59,36 @@ fn the_port_walks_the_ring_and_reports_through_the_strip() {
     }
     assert_eq!(app.notice_text(), Some("从配置里说的"), "the notice lands in the strip");
 }
+
+#[test]
+fn the_frame_snapshot_comes_from_the_accessors_the_viewer_uses() {
+    let mut app = app_with_a_tab();
+    let (size, font, wrap) = (app.body_size(), app.body_font(), app.body_wrap());
+    let host: &mut dyn Host = &mut app;
+    let frame = host.frame();
+    assert!((frame.font_size - size).abs() < f32::EPSILON, "the size is the viewer's");
+    assert_eq!(frame.font, font, "and so is the face");
+    assert_eq!(frame.wrap, wrap, "and the wrap");
+    assert!(!frame.read_only, "a text tab is writable");
+    assert!(frame.editable, "and the reader is on the editing side");
+    assert!(frame.indent.is_none(), "prose has no indent unit");
+    assert!(frame.highlight.is_none(), "and no grammar");
+    assert!(frame.matches.is_empty(), "no search has run");
+}
+
+#[test]
+fn a_configuration_that_cannot_be_edited_says_so_in_the_frame() {
+    let mut app = app_with_a_tab();
+    let plain = crate::CONFIGURES.iter().position(|c| c.name() == "默认").expect("默认");
+    let read_only = crate::CONFIGURES.iter().position(|c| c.name() == "只读").expect("只读");
+    app.state[0].file.edit_config = Some(read_only);
+    assert_eq!(app.resolved_config(), read_only, "the tab opens read-only");
+    let host: &mut dyn Host = &mut app;
+    let frame = host.frame();
+    assert!(frame.read_only, "the configuration refuses writes");
+    assert!(!frame.editable, "so the frame is not editable");
+    // And the plain one, for contrast, on the same tab.
+    app.state[0].file.edit_config = Some(plain);
+    let host: &mut dyn Host = &mut app;
+    assert!(host.frame().editable, "默认 is where the reader types");
+}
