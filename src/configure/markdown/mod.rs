@@ -18,6 +18,7 @@ use super::{Identity, Parameter, Render, RenderConfigure, View};
 use just_open::types::document::{Data, Document, Source};
 
 pub(crate) mod format;
+pub(crate) mod map;
 pub(crate) mod table;
 pub(crate) mod task;
 

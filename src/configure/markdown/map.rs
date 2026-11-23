@@ -291,5 +291,5 @@ pub(crate) fn caret_at(blocks: &[Block], block: usize, offset: usize) -> Option<
 }
 
 #[cfg(test)]
-#[path = "markdown_map_tests.rs"]
+#[path = "map_tests.rs"]
 mod tests;

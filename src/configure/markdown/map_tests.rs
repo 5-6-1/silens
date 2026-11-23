@@ -1,10 +1,10 @@
 //! The mapping layer's own cases: what the page shows, and which source bytes it came from.
 //!
-//! Every case here is written the way the rule is stated in `markdown_map`: a run's range covers
+//! Every case here is written the way the rule is stated in `map`: a run's range covers
 //! only the characters the reader sees, so a click in the middle of a word lands in that word and
 //! never on a marker.
 
-use crate::app::view::markdown_map::{Kind, Style, blocks, caret_at};
+use crate::configure::markdown::map::{Kind, Style, blocks, caret_at};
 
 /// The runs of the first block of a document, as `(text, source start, source end)`.
 fn runs(text: &str, index: usize) -> Vec<(String, usize, usize)> {
