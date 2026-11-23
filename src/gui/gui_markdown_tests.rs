@@ -246,3 +246,25 @@ fn helix_keys_stay_off_under_the_markdown_configuration() {
     keys(&ctx, &mut app, vec![egui::Event::Text("x".to_owned())]);
     assert_eq!(whole(&app), "xone two\n", "the letter went into the buffer, not the translator");
 }
+
+/// The mode the strip names is the one the body is in, not the one the setting remembers: a page
+/// edits the way every editor does, so a Helix setting must leave no `NOR`, no pending key and no
+/// selection count on the bar while a Markdown page is on screen.
+#[test]
+fn a_markdown_page_names_no_mode_on_the_strip() {
+    let ctx = egui::Context::default();
+    let mut app = app_with_markdown("sides-mode.md", "# Title\n\ntext\n");
+    app.settings.key_mode = crate::settings::KeyMode::Helix;
+    let markdown = crate::CONFIGURES
+        .iter()
+        .position(|configure| configure.name() == "Markdown")
+        .expect("a markdown configuration");
+    let _ = window_texts(&ctx, &mut app);
+    app.state[app.active].file.edit_config = Some(markdown);
+    let texts = window_texts(&ctx, &mut app);
+    assert!(!texts.iter().any(|t| t == "NOR"), "the page is not in the mode: {texts:?}");
+    assert!(
+        !texts.iter().any(|t| t == "1 sel" || t.ends_with(" sels")),
+        "the page does not count selections: {texts:?}"
+    );
+}

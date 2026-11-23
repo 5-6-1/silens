@@ -74,7 +74,9 @@ impl App {
         // The buffer: the count and the prefix key a command is still waiting for. It sits in the
         // middle of the bar, between the position on the left and the facts on the right, because
         // a reader typing `3w` looks at the bar while both hands are on the keys.
-        if self.settings.key_mode == crate::settings::KeyMode::Helix
+        // Whether the mode is on is the configuration's answer, published once per frame; the
+        // strip reads that and never the setting, or it would name a mode the body is not in.
+        if crate::app::helix_run::enabled(ctx)
             && let Some(pending) = crate::app::helix_gate::prompt_pending(ctx)
         {
             status_ui.painter().text(
@@ -106,7 +108,7 @@ impl App {
             // hx counts the selections on its status line, and `C` can make that more than one.
             // Its own spelling (`helix-term/src/ui/statusline.rs::render_selections`): `1 sel`
             // while there is one, else `2/3 sels` — the primary's place first, the total second.
-            if self.settings.key_mode == crate::settings::KeyMode::Helix {
+            if crate::app::helix_run::enabled(ctx) {
                 let (primary, total) = crate::app::helix_run::selection_positions(ctx);
                 let text =
                     if total == 1 { "1 sel".to_owned() } else { format!("{primary}/{total} sels") };
