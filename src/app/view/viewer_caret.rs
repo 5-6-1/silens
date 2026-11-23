@@ -86,7 +86,7 @@ pub(crate) fn caret(
     let x = caret_x(ui, doc, cursor, settings, long, origin, font);
     // hx's normal mode has no thin line: the cursor is a block over the character it sits on,
     // and at the end of a line it is a half block.
-    if settings.editable {
+    if settings.caret {
         let visual = settings.mapping().visual_of_doc(
             doc,
             super::coords::Row::of(line),

@@ -30,6 +30,7 @@ fn frame(doc: &mut Doc, rows: &mut RowCache, events: Vec<Event>, editable: bool)
             offset: 0.0,
             x_offset: 0.0,
             editable,
+            caret: editable,
             highlight: None,
             matches: &[],
             current_match: 0,

@@ -51,7 +51,7 @@ pub(crate) fn caret_band(
     ui: &egui::Ui, painter: &Painter, canvas: &Canvas, settings: &ViewSettings<'_>, doc: &Doc,
     page: (super::coords::Visual, super::coords::Visual),
 ) {
-    if !settings.editable {
+    if !settings.caret {
         return;
     }
     let (row, column) = doc.line_col(super::helix_state::caret(ui.ctx(), doc));

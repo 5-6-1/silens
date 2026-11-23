@@ -192,6 +192,9 @@ impl crate::App {
             offset: state.view.edit_offset,
             x_offset: state.view.x_offset,
             editable,
+            // Read-only refuses the change, not the cursor: the reader still has to see where
+            // they are before deciding what to do about it.
+            caret: editable || read_only,
             highlight,
             matches: &matches,
             current_match,

@@ -21,6 +21,11 @@ pub(crate) struct ViewSettings<'a> {
     /// Horizontal scroll of the text, in points.
     pub(crate) x_offset: f32,
     pub(crate) editable: bool,
+    /// Whether this frame draws the caret and its row band.
+    ///
+    /// Not the same question as `editable`: a read-only configuration refuses the change but
+    /// still says where the reader is, so the caret is drawn on a page that cannot be typed on.
+    pub(crate) caret: bool,
     /// Whether to colour the rows by syntax, and which syntax.
     pub(crate) highlight: Option<String>,
     /// Search hits as byte ranges, and which one is current.
