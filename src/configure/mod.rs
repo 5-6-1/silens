@@ -146,6 +146,16 @@ impl View<'_> {
 pub trait Render {
     fn draw(&mut self, ui: &mut Ui, view: &mut View<'_>);
 
+    /// Draw a body that needs the shell as well as the view.
+    ///
+    /// A renderer that only paints is handed everything it may read through `View` and overrides
+    /// nothing here. A body that also *acts* — moving a tab, saving, noticing a file it hears from
+    /// a card — needs the host, and `View` cannot carry it because the view already borrows the
+    /// document. Such a body answers `true` here, and the shell then leaves the drawing to it.
+    fn body(&mut self, _ui: &mut Ui, _host: &mut dyn Host) -> bool {
+        false
+    }
+
     /// Whether it can switch to the other form, given the document.
     fn switch_mode(&mut self, _doc: &Document) -> bool {
         false

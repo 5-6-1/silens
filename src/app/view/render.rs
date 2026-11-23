@@ -4,6 +4,8 @@ use crate::*;
 
 use crate::configure::Aspect;
 
+mod renderer;
+
 impl App {
     /// Which side the active configuration belongs to.
     pub(crate) fn active_aspect(&self) -> Aspect {
@@ -71,93 +73,6 @@ impl App {
         self.viewer_body(ui, editable);
     }
 
-    /// The renderer path: give the configuration a view and drain its commands.
-    pub(crate) fn render_body(&mut self, ui: &mut egui::Ui) {
-        // The page and the source are one document: the buffer exists on both sides.
-        self.ensure_buffer();
-        // A page drawn from the file on disk would show the reader yesterday's text. The buffer is
-        // the truth, so hand the renderer what it holds — one source, not a copy of it.
-        let source = self.tabs.get(self.active).and_then(|_| {
-            self.state
-                .get(self.active)
-                .and_then(|state| state.edit.editor.as_ref())
-                .map(|doc| doc.text().into_owned())
-        });
-        let index = self.active;
-        let config = self.resolved_config();
-        let width = ui.available_width();
-        let params = self.config_values.get(config).cloned().unwrap_or_default();
-        let palette = theme::active();
-
-        if self.render.is_none() {
-            let Some(doc) = self.tabs.get(index) else {
-                return;
-            };
-            self.render = CONFIGURES[config].render(doc);
-        }
-
-        let (offset, pending) = self
-            .state
-            .get(index)
-            .map_or((0.0, false), |state| (state.view.render_offset, state.view.render_pending));
-        if let Some(state) = self.state.get_mut(index) {
-            state.view.render_pending = false;
-        }
-
-        // The renderer, the document, and the cache live in different fields, so the
-        // borrows are split by hand instead of fighting the borrow checker.
-        // Read what `&self` can give before the borrow split.
-        let body_font = self.body_font();
-        let find_advance = self.find_advance;
-        // The one boolean a renderer may use to decide whether a keystroke changes the
-        // document: the shell's mode, and whether the configuration is an editing one.
-        let editable = matches!(self.mode, Mode::Edit) && self.active_aspect().edits();
-        let App { tabs, state, render, cache, .. } = self;
-        let (Some(doc), Some(renderer)) = (tabs.get_mut(index), render.as_mut()) else {
-            return;
-        };
-        let mut commands = Vec::new();
-        let scroll;
-        let (reached_end, edited) = {
-            let mut view = configure::View {
-                source: source.as_deref(),
-                font: body_font,
-                find_advance,
-                doc,
-                width,
-                scroll_offset: offset,
-                scroll_pending: pending,
-                reached_end: false,
-                edited: false,
-                editable,
-                params: &params,
-                highlights: &[],
-                query: String::new(),
-                cache,
-                palette,
-                commands: &mut commands,
-            };
-            renderer.draw(ui, &mut view);
-            scroll = view.scroll_offset;
-            (view.reached_end, view.edited)
-        };
-
-        if let Some(state) = state.get_mut(index) {
-            state.view.render_offset = scroll;
-            if edited {
-                state.edit.dirty = true;
-            }
-        }
-        if reached_end {
-            let source = tabs.get(index).map(|doc| doc.source().clone());
-            if let Some(source) = source {
-                self.maybe_extend(index, &source);
-            }
-        }
-        for command in commands {
-            self.run_command(command);
-        }
-    }
     /// Forget what was shaped and repaint: a colour change has to show on the next frame.
     pub(crate) fn refresh_highlight(&mut self) {
         self.next_gen = self.next_gen.wrapping_add(1);
@@ -201,6 +116,8 @@ impl App {
         }
         if self.active_is_dir() {
             self.folder_body(ui);
+        } else if self.body_from_the_configuration(ui) {
+            // The configuration drew the body itself: it asked for the host.
         } else if self.draws_text_in_place() {
             // One viewer draws and edits text, at any size.
             self.text_body(ui);
@@ -209,6 +126,22 @@ impl App {
         } else {
             self.render_body(ui);
         }
+    }
+
+    /// Let the active configuration draw the body when it needs the host to do it.
+    ///
+    /// Every renderer that only paints answers `false` and the body falls through to the branches
+    /// below it, so this costs one `render()` call per frame and changes nothing else until a
+    /// configuration overrides `Render::body`.
+    fn body_from_the_configuration(&mut self, ui: &mut egui::Ui) -> bool {
+        let Some(mut renderer) = self
+            .tabs
+            .get(self.active)
+            .and_then(|doc| CONFIGURES[self.resolved_config()].render(doc))
+        else {
+            return false;
+        };
+        renderer.body(ui, self)
     }
     pub(crate) fn active_path(&self) -> Option<PathBuf> {
         self.tabs.get(self.active).and_then(|doc| match doc.source() {
