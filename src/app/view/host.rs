@@ -64,6 +64,13 @@ impl Host for crate::App {
     fn set_parameter(&mut self, key: &'static str, value: f32) {
         crate::App::set_parameter(self, key, value);
     }
+
+    fn plain_text_body(&mut self, ui: &mut egui::Ui) {
+        // The same call the shell made until now, with the same boolean: the side says whether the
+        // input is live, the configuration says whether it can be edited at all.
+        let editable = matches!(self.mode, crate::Mode::Edit) && self.editable();
+        crate::App::viewer_body(self, ui, editable);
+    }
 }
 
 #[cfg(test)]

@@ -76,4 +76,10 @@ pub(crate) trait Host {
 
     /// Set a typography parameter the way the `视图` menu does.
     fn set_parameter(&mut self, key: &'static str, value: f32);
+
+    /// Draw the plain text body, read-only when the frame says the side is not editable.
+    ///
+    /// The plain configuration's renderer calls this from its own `body`, which is what makes the
+    /// shell stop choosing a body by name: it asks the configuration for one and hands it the host.
+    fn plain_text_body(&mut self, ui: &mut egui::Ui);
 }

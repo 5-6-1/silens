@@ -10,9 +10,11 @@
 
 mod apply;
 mod input;
+pub(crate) mod render;
 
 pub(crate) use self::apply::{Applied, Frame, apply};
 pub(crate) use self::input::{Canvas, dragging_text};
+pub(crate) use self::render::PlainRender;
 
 #[cfg(test)]
 mod tests {
@@ -25,5 +27,21 @@ mod tests {
         assert!(root.join("src/configure/plain/apply.rs").is_file());
         assert!(!root.join("src/app/view/viewer_input.rs").exists(), "the gate moved out");
         assert!(!root.join("src/app/view/viewer_apply.rs").exists(), "and so did its apply");
+    }
+
+    /// The plain body is offered by the configuration, not chosen by the shell. Before this hook
+    /// existed `DefaultConfigure::render` answered `None` and the shell fell through to a branch of
+    /// its own; the renderer being `Some` here is what lets that branch go.
+    #[test]
+    fn the_plain_configuration_offers_its_own_body() {
+        let plain = crate::CONFIGURES
+            .iter()
+            .position(|configure| configure.name() == "默认")
+            .expect("the registry names the plain configuration");
+        let text = crate::Document::untitled();
+        assert!(
+            crate::CONFIGURES[plain].render(&text).is_some(),
+            "a text file is drawn by a renderer the configuration hands out"
+        );
     }
 }

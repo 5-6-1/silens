@@ -86,8 +86,12 @@ impl crate::configure::Configure for DefaultConfigure {
     }
 }
 impl RenderConfigure for DefaultConfigure {
-    fn render(&self, _t: &Document) -> Option<Box<dyn Render>> {
-        None
+    /// The plain body is the configuration's own renderer now: it is the one configuration that
+    /// shows the bytes themselves, and the shell no longer guesses that from a name. A binary file
+    /// has no bytes to draw as text, so it gets nothing and the shell explains the file instead.
+    fn render(&self, t: &Document) -> Option<Box<dyn Render>> {
+        matches!(t.data(), Data::Text(_))
+            .then(|| Box::new(crate::configure::plain::PlainRender) as Box<dyn Render>)
     }
 
     fn parameters(&self) -> Vec<Parameter> {
