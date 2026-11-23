@@ -1,0 +1,69 @@
+//! The write half of a configuration: what an *editing* configuration adds to its rendering.
+//!
+//! Editing is not the renderer's business — a `.md` renders as CommonMark and is edited as
+//! text, a `.csv` renders as a table and is edited as text — so an editing configuration is a
+//! rendering one that says `editable()` and then asks the shell for what only the shell can
+//! give it: a place in the menu bar, the words in the bottom strip, the key mode it wants, and
+//! its own floating layers. Everything else it draws and edits itself.
+//!
+//! No caller yet: Phase 2 moves the editors onto this trait, so it is declared empty on purpose.
+
+#![allow(dead_code)]
+
+use super::{OverlayScope, Parameter, RenderConfigure};
+
+/// One tool a configuration puts in the menu-bar strip.
+#[derive(Clone, Copy)]
+pub struct Tool {
+    pub label: &'static str,
+    pub hint: &'static str,
+    pub action: crate::Action,
+}
+
+/// One piece of the bottom strip, in the order the configuration wants them.
+#[derive(Clone)]
+pub struct StripPiece {
+    pub text: String,
+    /// Drawn quieter: a hint rather than a fact.
+    pub dim: bool,
+}
+
+impl StripPiece {
+    pub fn new(text: impl Into<String>) -> Self {
+        Self { text: text.into(), dim: false }
+    }
+    pub fn dim(text: impl Into<String>) -> Self {
+        Self { text: text.into(), dim: true }
+    }
+}
+
+/// How a document of this kind is edited.
+pub trait EditConfigure: RenderConfigure {
+    /// Whether this editor can handle the document at all.
+    fn editable(&self) -> bool {
+        true
+    }
+    /// Knobs the writer can tune for this editor.
+    fn parameters(&self) -> Vec<Parameter> {
+        Vec::new()
+    }
+    /// Tools this editing configuration puts in the menu bar. The shell draws them after its
+    /// own; a configuration that wants none leaves this empty and the bar is unchanged.
+    fn tools(&self) -> Vec<Tool> {
+        Vec::new()
+    }
+    /// What this configuration wants said in the bottom strip, left to right.
+    fn strip(&self) -> Vec<StripPiece> {
+        Vec::new()
+    }
+    /// The key mode this configuration is edited in. `None` means "whatever the reader chose",
+    /// which is right for anything that is not a modal editor.
+    fn key_mode(&self) -> Option<crate::settings::KeyMode> {
+        None
+    }
+    /// Draw this configuration's own floating layers for this frame, and answer whether one of
+    /// them is a modal that must keep the body out of the way.
+    fn overlays(&self, _ctx: &egui::Context, _scope: &mut OverlayScope<'_>) -> bool {
+        false
+    }
+}

@@ -109,6 +109,9 @@ impl App {
         // Read what `&self` can give before the borrow split.
         let body_font = self.body_font();
         let find_advance = self.find_advance;
+        // The one boolean a renderer may use to decide whether a keystroke changes the
+        // document: the shell's mode, and whether the configuration is an editing one.
+        let editable = matches!(self.mode, Mode::Edit) && self.active_aspect().edits();
         let App { tabs, state, render, cache, .. } = self;
         let (Some(doc), Some(renderer)) = (tabs.get_mut(index), render.as_mut()) else {
             return;
@@ -126,6 +129,7 @@ impl App {
                 scroll_pending: pending,
                 reached_end: false,
                 edited: false,
+                editable,
                 params: &params,
                 highlights: &[],
                 query: String::new(),

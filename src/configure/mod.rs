@@ -1,6 +1,7 @@
 //! Configurations: the traits a renderer implements, and the registry that lists them.
 
 mod csv;
+mod edit;
 mod grammars;
 mod image;
 mod json;
@@ -8,14 +9,19 @@ mod mappings;
 mod markdown;
 mod markdown_outline;
 mod markdown_outline_panel;
+mod overlay;
 mod svg;
 mod text;
 
 pub(crate) use csv::CsvConfigure;
+// No caller yet: Phase 2 moves the editors, the strip and the cards onto this trait.
+#[allow(unused_imports)]
+pub(crate) use edit::EditConfigure;
 pub(crate) use image::ImageConfigure;
 pub(crate) use json::JsonConfigure;
 pub(crate) use mappings::Mappings;
 pub(crate) use markdown::MarkdownConfigure;
+pub(crate) use overlay::OverlayScope;
 pub(crate) use svg::SvgConfigure;
 pub(crate) use text::syntax_hint;
 pub(crate) use text::{DefaultConfigure, ReadOnlyConfigure};
@@ -86,6 +92,11 @@ pub struct View<'a> {
     /// Set by a renderer that changed the document (e.g. a Markdown task box),
     /// so the shell can mark the tab modified.
     pub edited: bool,
+    /// Whether this frame may change the document: the shell's mode says "editing", and the
+    /// configuration says it is an editing one. A renderer reads it instead of guessing from
+    /// the mode, and no body is chosen from it.
+    #[allow(dead_code)]
+    pub editable: bool,
     /// Values of the active configuration's parameters.
     pub params: &'a ParameterValues,
     /// The body font of the active configuration: family and size together. A renderer that
@@ -145,6 +156,22 @@ pub trait Render {
 
     /// Which source line is at the top of the viewport, when knowable.
     fn current_line(&self) -> Option<usize> {
+        None
+    }
+
+    /// The source byte under a point of this renderer's own surface.
+    ///
+    /// A renderer that can say which byte it drew at a point can also be edited in place; one
+    /// that cannot (a PDF, a foreign page) leaves this at `None` and stays read-only there.
+    /// No caller yet: the in-place editing of a rendered page uses it from Phase 2 on.
+    fn byte_at(&self, _pos: egui::Pos2) -> Option<usize> {
+        None
+    }
+
+    /// Where a source byte sits on this renderer's surface, so a caret can be drawn on it.
+    ///
+    /// The mirror of [`Render::byte_at`], and `None` for the same reason. No caller yet.
+    fn pos_of(&self, _byte: usize) -> Option<egui::Pos2> {
         None
     }
 }
@@ -275,23 +302,6 @@ pub trait RenderConfigure: Identity {
     /// though it is not the default there.
     fn any_suffix(&self) -> bool {
         false
-    }
-}
-
-/// The write half: how a document of this kind is edited.
-///
-/// Editing is not the renderer's business: a `.md` renders as CommonMark yet is
-/// edited as source text, and a `.csv` renders as a table yet is edited as text
-/// too. Keeping the two halves apart is what lets each be chosen on its own.
-#[allow(dead_code, reason = "the UI picks editors up in the next stage")]
-pub trait EditConfigure: Identity {
-    /// Whether this editor can handle the document at all.
-    fn editable(&self) -> bool {
-        true
-    }
-    /// Knobs the writer can tune for this editor.
-    fn parameters(&self) -> Vec<Parameter> {
-        Vec::new()
     }
 }
 
