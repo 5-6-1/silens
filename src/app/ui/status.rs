@@ -95,12 +95,12 @@ impl App {
             // A configuration owning both sides is recorded on both, so the source a `.md`
             // reopens on is still Markdown rather than falling back to 默认.
             let aspect = CONFIGURES[index].aspect();
-            if aspect.renders() {
-                state.file.view_config = Some(index);
-            }
             if aspect.edits() {
                 state.file.edit_config = Some(index);
             }
+            // The picker is one choice for one tab, so a picked configuration names the tab. The
+            // old per-side field is left untouched from here on; it is only read for sessions
+            // written before the two were one.
             state.file.values = values;
             // A block is spelled differently per language, so the tab folds by its suffix's rule.
             state.view.folds.use_rule(rule);
@@ -174,11 +174,7 @@ impl App {
             .position(|choice| *choice == current)
             .map_or(choices[0], |position| choices[(position + 1) % choices.len()]);
         if let Some(state) = self.state.get_mut(self.active) {
-            if editing {
-                state.file.edit_config = Some(next);
-            } else {
-                state.file.view_config = Some(next);
-            }
+            state.file.edit_config = Some(next);
         }
         self.render = None;
         // A read-only configuration only needs the window in memory; an editing one needs the

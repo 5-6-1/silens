@@ -144,13 +144,9 @@ impl App {
             })
             .collect();
 
-        let automatic = self.state.get(self.active).is_none_or(|state| {
-            if matches!(self.mode, Mode::Edit) {
-                state.file.edit_config.is_none()
-            } else {
-                state.file.view_config.is_none()
-            }
-        });
+        // One choice per tab: the mode no longer decides which stored field is "the" pick.
+        let automatic =
+            self.state.get(self.active).is_none_or(|state| state.file.edit_config.is_none());
         let name = CONFIGURES[current].name();
 
         let mut pick: Option<Option<usize>> = None;

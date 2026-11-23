@@ -15,15 +15,13 @@ impl App {
                 continue;
             };
 
-            let view = state
-                .file
-                .view_config
-                .map_or_else(String::new, |choice| CONFIGURES[choice].name().to_owned());
             let edit = state
                 .file
                 .edit_config
                 .map_or_else(String::new, |choice| CONFIGURES[choice].name().to_owned());
-            out.push(format_session_line(path, state.file.mode, &view, &edit));
+            // One configuration per tab, so both columns carry it: the file's shape has a reader in
+            // the field, and a session written by an older build still parses.
+            out.push(format_session_line(path, state.file.mode, &edit, &edit));
         }
         out
     }
