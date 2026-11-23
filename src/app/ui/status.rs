@@ -146,7 +146,14 @@ impl App {
             // helix selection is re-synced onto the new model by `sync` on the next frame. There is
             // no way to ask for the one caret here, and no need: nothing is drawn from it.
             state.view.keep_caret = state.edit.editor.as_ref().map(|doc| doc.line_col(doc.caret()));
-            if !(mapped && read_only) {
+            // A configuration switch changes the rules the text is drawn under, not the text:
+            // a buffer that belongs to this tab is kept, so unsaved words survive the switch.
+            let keeps_buffer = state.edit.editor.is_some()
+                && self
+                    .tabs
+                    .get(self.active)
+                    .is_some_and(|doc| matches!(doc.data(), Data::Text(_)));
+            if !(mapped && read_only) && !keeps_buffer {
                 state.edit.editor = None;
             }
             state.view.edit_pending = true;

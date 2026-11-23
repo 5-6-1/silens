@@ -3,6 +3,8 @@
 #[cfg(test)]
 #[path = "gui_caret_tests.rs"]
 mod gui_caret_tests;
+#[path = "gui_readonly_tests.rs"]
+mod gui_readonly_tests;
 
 #[cfg(test)]
 #[path = "gui_band_tests.rs"]
