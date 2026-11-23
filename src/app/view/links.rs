@@ -8,7 +8,7 @@
 //! Two answers, because there are two kinds of link:
 //!
 //! * `http`/`https`/`mailto` belong to the browser, so they are handed to the system;
-//! * `file:` points at a document next to the one being read — `markdown_outline::uri_for` turns
+//! * `file:` points at a document next to the one being read — the page turns a relative path into
 //!   relative targets into exactly that — so it opens in a tab of this viewer, the way any other
 //!   file does. Handing a local file to the shell would leave the viewer for no reason.
 

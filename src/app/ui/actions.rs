@@ -130,7 +130,7 @@ impl App {
         let classic = |key: egui::Key| plain && command && pressed(key);
         // Formatting owns its chords while a Markdown source is on screen; the check lives beside
         // the command it runs, so this file stays a table of window shortcuts.
-        if self.markdown_chords(ctx) {
+        if self.format_chords(ctx) {
             return;
         }
         // A key the reader bound runs before any built-in shortcut: that is how one takes a key

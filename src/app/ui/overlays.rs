@@ -321,7 +321,7 @@ impl App {
             configure::Command::Zoom(zoom) => self.zoom(configure::Action::Zoom(zoom)),
             // A document command from the configuration's own strip: it formats one of its runs, and
             // the shell only knows that it has to hand it back to the configuration.
-            configure::Command::Format(format) => self.markdown_format(format),
+            configure::Command::Format(format) => self.format_selection(format),
         }
     }
 }

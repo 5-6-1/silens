@@ -50,10 +50,10 @@ impl App {
 
     /// Run one formatting command on the active Markdown source.
     ///
-    /// The command edits the buffer inside one editor session (`markdown_format::apply`), so one
+    /// The command edits the buffer inside one editor session (`format_selection::apply`), so one
     /// `u` takes back the markers and the inserted text together — the same rule `ms` and `>`
     /// follow.
-    pub(crate) fn markdown_format(&mut self, format: crate::configure::markdown::format::Format) {
+    pub(crate) fn format_selection(&mut self, format: crate::configure::markdown::format::Format) {
         if !self.can_format() {
             return;
         }
@@ -91,7 +91,7 @@ impl App {
     /// Returns `true` when a chord fired, so the caller stops and the same press cannot also open
     /// the sidebar (Ctrl+B). Ctrl+K waits for the link dialog and is listed last so a dialog that
     /// opens this frame does not also read the next key.
-    pub(crate) fn markdown_chords(&mut self, ctx: &egui::Context) -> bool {
+    pub(crate) fn format_chords(&mut self, ctx: &egui::Context) -> bool {
         use crate::configure::markdown::format::Format;
         if !self.is_markdown_config() {
             return false;
@@ -104,7 +104,7 @@ impl App {
         if shift {
             // Ctrl+Shift+X strikes the selection through.
             if ctx.input(|input| input.key_pressed(egui::Key::X)) {
-                self.markdown_format(Format::Strike);
+                self.format_selection(Format::Strike);
                 return true;
             }
             return false;
@@ -112,12 +112,12 @@ impl App {
         let mut taken = false;
         for (key, format) in [(egui::Key::B, Format::Bold), (egui::Key::I, Format::Italic)] {
             if ctx.input(|input| input.key_pressed(key)) {
-                self.markdown_format(format);
+                self.format_selection(format);
                 taken = true;
             }
         }
         if !taken && ctx.input(|input| input.key_pressed(egui::Key::E)) {
-            self.markdown_format(Format::Code);
+            self.format_selection(Format::Code);
             taken = true;
         }
         // Ctrl+K asks instead of inserting an empty link: the address is the one thing the source
@@ -152,7 +152,7 @@ impl App {
     }
 
     /// Draw the link dialog and apply its answer. One command, one undo step: the insertion goes
-    /// through `markdown_format::apply_link`, which opens its own editor session.
+    /// through `format_selection::apply_link`, which opens its own editor session.
     pub(crate) fn link_modal(&mut self, ctx: &egui::Context) {
         let Some(mut ask) = self.linking.clone() else {
             return;

@@ -125,6 +125,39 @@ fn the_shell_has_one_body_path() {
     assert!(!editor.contains("fn editor_body"), "the editor no longer picks a body");
 }
 
+/// The shell must not know one configuration by name or by module: a capability is on the trait, so
+/// `app/` may not mention Markdown at all. Test modules inside a file are exempt — they name the
+/// configuration to check it, which is exactly what a test is for.
+#[test]
+fn the_shell_names_no_configuration_module() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/app");
+    let mut offenders = Vec::new();
+    let mut stack = vec![root];
+    while let Some(directory) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&directory) else { continue };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                stack.push(path);
+                continue;
+            }
+            let name = path.file_name().and_then(|name| name.to_str()).unwrap_or_default();
+            if !name.ends_with(".rs") || name.ends_with("_tests.rs") {
+                continue;
+            }
+            let Ok(text) = std::fs::read_to_string(&path) else { continue };
+            let code = match text.find("#[cfg(test)]") {
+                Some(at) => &text[..at],
+                None => text.as_str(),
+            };
+            if code.contains("\"Markdown\"") || code.contains("markdown_") {
+                offenders.push(path.display().to_string());
+            }
+        }
+    }
+    assert!(offenders.is_empty(), "the shell names Markdown in: {offenders:?}");
+}
+
 /// The renderer path draws whatever the configuration handed it; whether the tab has a buffer is a
 /// property of the configuration being editable, and the shell settles it before it picks a body.
 #[test]
