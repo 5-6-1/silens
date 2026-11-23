@@ -13,6 +13,7 @@ mod body;
 mod hints;
 mod input;
 pub(crate) mod render;
+pub(crate) mod strip;
 
 // The body was written against `app::view` and still says `super::…`; one alias block keeps the
 // move a move. These names are what the body reads, and Phase 2.3 rewrites it into plain names.
@@ -53,5 +54,14 @@ mod tests {
             crate::CONFIGURES[plain].render(&text).is_some(),
             "a text file is drawn by a renderer the configuration hands out"
         );
+    }
+
+    /// The bottom strip belongs to the body that writes the facts in it: plain text shows the
+    /// position, the encoding and the mode. It lives beside that body, not in the shell.
+    #[test]
+    fn the_strip_lives_with_the_plain_configuration() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        assert!(root.join("src/configure/plain/strip.rs").is_file());
+        assert!(!root.join("src/app/ui/status_strip.rs").exists(), "the strip moved out");
     }
 }

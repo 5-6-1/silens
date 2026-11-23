@@ -151,7 +151,11 @@ impl App {
         // Only helix mode has a prompt row: the ordinary editor never types there, and reserving
         // it left a blank band under the text.
         let helixing = self.settings.key_mode == crate::settings::KeyMode::Helix;
-        super::status_strip::paint_bars(ui.painter(), status, helixing.then_some(prompt));
+        crate::configure::plain::strip::paint_bars(
+            ui.painter(),
+            status,
+            helixing.then_some(prompt),
+        );
 
         let mut body = egui::Rect::from_min_max(
             egui::pos2(full.left(), menubar.bottom()),
