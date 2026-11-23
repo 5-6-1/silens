@@ -152,3 +152,19 @@ fn the_formatting_strip_lives_with_the_markdown_configuration() {
         "the strip moved out of the shell"
     );
 }
+
+/// The link dialog and the formatting commands belong to the configuration that owns links and
+/// formats; the shell keeps no `markdown_` module and no name test of its own.
+#[test]
+fn the_link_dialog_lives_with_the_markdown_configuration() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    assert!(root.join("src/configure/markdown/side.rs").is_file());
+    assert!(
+        !root.join("src/app/view/markdown_side.rs").exists(),
+        "the dialog moved out of the shell"
+    );
+    assert!(
+        !root.join("src/app/ui/markdown_toolbar.rs").exists(),
+        "the shell keeps no markdown toolbar"
+    );
+}

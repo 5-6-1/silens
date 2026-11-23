@@ -19,6 +19,7 @@ use just_open::types::document::{Data, Document, Source};
 
 pub(crate) mod format;
 pub(crate) mod map;
+pub(crate) mod side;
 pub(crate) mod table;
 pub(crate) mod task;
 pub(crate) mod toolbar;

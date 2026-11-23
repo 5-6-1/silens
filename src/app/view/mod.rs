@@ -13,7 +13,6 @@ mod host;
 
 pub(crate) mod geometry;
 pub(crate) mod links;
-pub(crate) mod markdown_side;
 pub(crate) mod places;
 pub(crate) mod rainbow;
 pub(crate) mod render;
