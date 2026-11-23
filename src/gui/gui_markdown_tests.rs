@@ -270,38 +270,3 @@ fn a_markdown_page_names_no_mode_on_the_strip() {
         "the page does not count selections: {texts:?}"
     );
 }
-
-/// The dialog's answer reaches the document, and the dialog keeps its keys to itself.
-#[test]
-fn the_dialogs_answer_is_written_into_the_document() {
-    let mut app = app_with_markdown("sides-h.md", "see more\n");
-    let ctx = egui::Context::default();
-    // One real window frame first: the buffer is filled while the body draws, and an answer that
-    // arrives before the tab has one has nowhere to be written.
-    let settle = egui::RawInput {
-        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 600.0))),
-        ..Default::default()
-    };
-    crate::test_frame::run(&ctx, settle, |ui| app.frame_body(ui));
-    crate::configure::markdown::side::set_ask(
-        &ctx,
-        Some(crate::configure::markdown::side::LinkAsk {
-            text: "more".to_owned(),
-            url: "https://e.com".to_owned(),
-        }),
-    );
-    let input = egui::RawInput {
-        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 600.0))),
-        events: vec![egui::Event::Key {
-            key: egui::Key::Enter,
-            physical_key: None,
-            pressed: true,
-            repeat: false,
-            modifiers: egui::Modifiers::NONE,
-        }],
-        ..Default::default()
-    };
-    crate::test_frame::run(&ctx, input, |ui| app.frame_body(ui));
-    assert!(crate::configure::markdown::side::ask(&ctx).is_none(), "插入关掉对话框");
-    assert_eq!(whole(&app), "[more](https://e.com)see more\n", "链接写在光标处");
-}

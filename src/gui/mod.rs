@@ -42,6 +42,9 @@ mod gui_markdown_page_tests;
 #[path = "gui_markdown_tests.rs"]
 mod gui_markdown_tests;
 
+#[path = "gui_link_tests.rs"]
+mod gui_link_tests;
+
 #[cfg(test)]
 #[path = "gui_chord_tests.rs"]
 mod gui_chord_tests;

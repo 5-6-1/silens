@@ -24,6 +24,12 @@ fn ask_id() -> egui::Id {
     egui::Id::unique("markdown/link-ask")
 }
 
+/// Where the dialog sits: the middle of the window, offset so the card hangs around the centre.
+fn centre(ctx: &egui::Context) -> egui::Pos2 {
+    let screen = ctx.content_rect();
+    egui::pos2(screen.center().x - 190.0, screen.center().y - 100.0)
+}
+
 /// What the reader has typed so far, if the dialog is open.
 pub(crate) fn ask(ctx: &egui::Context) -> Option<LinkAsk> {
     ctx.data(|data| data.get_temp::<LinkAsk>(ask_id()))
@@ -182,34 +188,51 @@ impl App {
         let title = egui::RichText::new("链接").size(15.0);
         let mut insert = false;
         let mut cancel = false;
-        let response = egui::Modal::new(egui::Id::unique("link-modal")).show(ctx, |ui| {
+        // A card of our own rather than `egui::Modal`: the modal opens in a new layer that does not
+        // take the focus the dialog hands out, so the reader's first keystroke went to the body.
+        let area = egui::Area::new(egui::Id::unique("link-modal"))
+            .order(egui::Order::Foreground)
+            .fixed_pos(centre(ctx));
+        let response = area.show(ctx, |ui| {
             // Read the key before any widget can consume it: a single-line field swallows Enter.
             let enter = ui.input(|input| input.key_pressed(egui::Key::Enter));
-            ui.set_min_width(360.0);
-            ui.label(title);
-            ui.add_space(6.0);
-            ui.label(egui::RichText::new("显示文本").size(12.0).color(theme::text2()));
-            ui.add(egui::TextEdit::singleline(&mut ask.text).desired_width(f32::INFINITY));
-            ui.add_space(4.0);
-            ui.label(egui::RichText::new("地址").size(12.0).color(theme::text2()));
-            ui.add(
-                egui::TextEdit::singleline(&mut ask.url)
+            let card = egui::Frame::new()
+                .fill(theme::surface(theme::Surface::High))
+                .stroke(egui::Stroke::new(1.0, theme::border()))
+                .corner_radius(theme::radius_md())
+                .inner_margin(10.0);
+            card.show(ui, |ui| {
+                ui.set_min_width(360.0);
+                ui.label(title);
+                ui.add_space(6.0);
+                ui.label(egui::RichText::new("显示文本").size(12.0).color(theme::text2()));
+                ui.add(egui::TextEdit::singleline(&mut ask.text).desired_width(f32::INFINITY));
+                ui.add_space(4.0);
+                ui.label(egui::RichText::new("地址").size(12.0).color(theme::text2()));
+                let url = egui::TextEdit::singleline(&mut ask.url)
                     .hint_text("链接到现有网页")
-                    .desired_width(f32::INFINITY),
-            );
-            if enter && !ask.url.trim().is_empty() {
-                insert = true;
-            }
-            ui.add_space(8.0);
-            ui.horizontal(|ui| {
-                // 插入 stays disabled while the address is empty, the way Notepad's does.
-                if ui.add_enabled(!ask.url.trim().is_empty(), egui::Button::new("插入")).clicked()
-                {
+                    .desired_width(f32::INFINITY);
+                let url = ui.add(url);
+                // The card is the only thing on screen that wants the keyboard while it is up.
+                if !url.has_focus() && !url.lost_focus() {
+                    url.request_focus();
+                }
+                if enter && !ask.url.trim().is_empty() {
                     insert = true;
                 }
-                if ui.button("取消").clicked() {
-                    cancel = true;
-                }
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    // 插入 stays disabled while the address is empty, the way Notepad's does.
+                    if ui
+                        .add_enabled(!ask.url.trim().is_empty(), egui::Button::new("插入"))
+                        .clicked()
+                    {
+                        insert = true;
+                    }
+                    if ui.button("取消").clicked() {
+                        cancel = true;
+                    }
+                });
             });
         });
 
@@ -217,7 +240,10 @@ impl App {
             set_ask(ctx, None);
             return Some((ask.text, ask.url));
         }
-        if cancel || response.should_close() {
+        let escape = ctx.input(|input| input.key_pressed(egui::Key::Escape));
+        let clicked_outside =
+            ctx.input(|input| input.pointer.any_click()) && !response.response.contains_pointer();
+        if cancel || escape || clicked_outside {
             set_ask(ctx, None);
             return None;
         }
