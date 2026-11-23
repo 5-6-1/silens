@@ -140,3 +140,15 @@ fn the_menu_bar_asks_the_configuration_for_its_commands() {
         "the shell must not match a configuration by name"
     );
 }
+
+/// The formatting strip belongs to the configuration that has the formats: it draws its own buttons
+/// where its own `format` module lives, and the shell keeps no copy of it.
+#[test]
+fn the_formatting_strip_lives_with_the_markdown_configuration() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    assert!(root.join("src/configure/markdown/toolbar.rs").is_file());
+    assert!(
+        !root.join("src/app/ui/markdown_toolbar.rs").exists(),
+        "the strip moved out of the shell"
+    );
+}

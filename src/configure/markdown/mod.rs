@@ -21,6 +21,7 @@ pub(crate) mod format;
 pub(crate) mod map;
 pub(crate) mod table;
 pub(crate) mod task;
+pub(crate) mod toolbar;
 
 /// The widest the text column gets, in points. A measure of roughly 70–90 characters is what
 /// every reader, and every quick-look preview, settles on.
@@ -299,7 +300,7 @@ impl crate::configure::Configure for MarkdownConfigure {
     /// only reserves the slot and runs whatever command comes back.
     fn document_tools(&self, ui: &mut egui::Ui) -> Option<crate::configure::Command> {
         let mut format = None;
-        crate::app::ui::markdown_toolbar::bar(ui, &mut format);
+        toolbar::bar(ui, &mut format);
         format.map(crate::configure::Command::Format)
     }
 

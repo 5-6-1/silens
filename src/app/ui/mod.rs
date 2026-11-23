@@ -22,7 +22,6 @@ pub(crate) mod icons;
 pub(crate) mod icons_ink;
 pub(crate) mod keymap;
 pub(crate) mod layers_cmd;
-pub(crate) mod markdown_toolbar;
 pub(crate) mod menu;
 pub(crate) mod menu_badge;
 pub(crate) mod menu_recent;
