@@ -253,9 +253,11 @@ impl ApplicationHandler for Shell {
             WindowEvent::MouseInput { state: ElementState::Pressed, button: MouseButton::Left, .. }
         ) {
             let size = window.inner_size();
-            if let Some(direction) =
-                crate::software_present::edge((size.width, size.height), self.pointer)
-            {
+            if let Some(direction) = crate::software_present::edge(
+                (size.width, size.height),
+                self.pointer,
+                window.scale_factor(),
+            ) {
                 let _ = window.drag_resize_window(direction);
                 return;
             }

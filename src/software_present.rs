@@ -65,17 +65,20 @@ pub(crate) fn validate_window(window: &Window) {
 ///
 /// The CPU window carries no decorations, so Windows has no border of its own to grab: the shell
 /// has to notice the grip and start the resize itself (`drag_resize_window`), or a reader can only
-/// use the title-bar buttons and never change the size again.
+/// use the title-bar buttons and never change the size again. The grip is measured in logical
+/// pixels, so it keeps the same reach on a scaled display: six physical pixels at 200 % would be
+/// three pixels of grab.
 pub(crate) fn edge(
-    size: (u32, u32), pointer: winit::dpi::PhysicalPosition<f64>,
+    size: (u32, u32), pointer: winit::dpi::PhysicalPosition<f64>, scale: f64,
 ) -> Option<ResizeDirection> {
-    /// How close to the edge counts as the grip, in physical pixels.
+    /// How close to the edge counts as the grip, in logical pixels.
     const GRIP: f64 = 6.0;
+    let grip = GRIP * scale.max(1.0);
     let (width, height) = (size.0 as f64, size.1 as f64);
-    let left = pointer.x >= 0.0 && pointer.x < GRIP;
-    let right = pointer.x > width - GRIP;
-    let top = pointer.y >= 0.0 && pointer.y < GRIP;
-    let bottom = pointer.y > height - GRIP;
+    let left = pointer.x >= 0.0 && pointer.x < grip;
+    let right = pointer.x > width - grip;
+    let top = pointer.y >= 0.0 && pointer.y < grip;
+    let bottom = pointer.y > height - grip;
     match (left || right, top || bottom) {
         (true, true) => Some(match (left, top) {
             (true, true) => ResizeDirection::NorthWest,
@@ -98,7 +101,7 @@ mod edge_tests {
     const SIZE: (u32, u32) = (800, 600);
 
     fn at(x: f64, y: f64) -> Option<ResizeDirection> {
-        edge(SIZE, PhysicalPosition::new(x, y))
+        edge(SIZE, PhysicalPosition::new(x, y), 1.0)
     }
 
     #[test]
@@ -128,5 +131,13 @@ mod edge_tests {
     fn a_pointer_outside_the_window_is_not_a_grip() {
         assert_eq!(at(-5.0, 300.0), None);
         assert_eq!(at(900.0, 300.0), Some(ResizeDirection::East));
+    }
+
+    #[test]
+    fn a_scaled_display_keeps_the_same_reach() {
+        // 800 logical px wide at 200 %: 1600 physical, and the grip is twelve physical px.
+        let scaled = |x: f64| edge((1600, 1200), PhysicalPosition::new(x, 600.0), 2.0);
+        assert_eq!(scaled(1589.0), Some(ResizeDirection::East));
+        assert_eq!(scaled(1587.0), None);
     }
 }
