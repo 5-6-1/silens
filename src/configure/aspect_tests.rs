@@ -117,3 +117,14 @@ fn the_text_body_does_not_know_any_configuration_by_name() {
     let body = include_str!("plain/body.rs");
     assert!(!body.contains("\"Markdown\""), "the body must ask the trait, not the name");
 }
+
+/// The renderer path draws whatever the configuration handed it; whether the tab has a buffer is a
+/// property of the configuration being editable, and the shell settles it before it picks a body.
+#[test]
+fn the_renderer_path_has_no_buffer_knowledge() {
+    let renderer = include_str!("../app/view/render/renderer.rs");
+    assert!(
+        !renderer.contains("ensure_buffer"),
+        "the buffer belongs to the edit side, not to the renderer"
+    );
+}

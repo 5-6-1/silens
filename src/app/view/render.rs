@@ -116,7 +116,15 @@ impl App {
         }
         if self.active_is_dir() {
             self.folder_body(ui);
-        } else if self.body_from_the_configuration(ui) {
+            return;
+        }
+        // An editing configuration always has a buffer, whichever body it draws: the page and the
+        // source are one document. This used to sit in the renderer path, where it read as though
+        // only a rendered page needed a buffer.
+        if CONFIGURES[self.resolved_config()].editable() {
+            self.ensure_buffer();
+        }
+        if self.body_from_the_configuration(ui) {
             // The configuration drew the body itself: it asked for the host.
         } else if self.draws_text_in_place() {
             // One viewer draws and edits text, at any size.
