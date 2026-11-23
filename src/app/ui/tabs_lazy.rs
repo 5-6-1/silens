@@ -34,12 +34,13 @@ impl App {
         self.mode = if has_editor { Mode::Edit } else { Mode::View };
         self.switch_config(chosen);
         let by_size = size >= crate::READ_ONLY_BYTES;
+        // One configuration per tab: an older session carried the choice in the view column too.
+        let choice = edit.or(view);
         if let Some(state) = self.state.get_mut(index) {
             state.file.unread = true;
             state.file.mode = mode;
             if !by_size {
-                state.file.view_config = view;
-                state.file.edit_config = edit;
+                state.file.edit_config = choice;
             }
             let stamp = std::fs::metadata(&path).ok();
             state.file.mtime = stamp.as_ref().and_then(|meta| meta.modified().ok());
@@ -64,6 +65,9 @@ impl App {
             return;
         };
         let (mode, view, edit) = (state.file.mode, state.file.view_config, state.file.edit_config);
+        // One configuration per tab: a session written before that carried the choice in the view
+        // column, so read the pair as one answer.
+        let choice = edit.or(view);
         let Source::Direct(path) = self.tabs[index].source().clone() else {
             return;
         };
@@ -87,7 +91,7 @@ impl App {
         // Same rule as `restore_session`: for a big file the size decides, and re-applying a
         // recorded 只读 would stop the read `open` has just started.
         let big = self.tabs.get(index).is_some_and(|doc| doc.size() >= crate::READ_ONLY_BYTES);
-        if let Some(choice) = edit.or(view)
+        if let Some(choice) = choice
             && !big
         {
             self.switch_config(choice);
