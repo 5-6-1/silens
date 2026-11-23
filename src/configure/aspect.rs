@@ -17,7 +17,7 @@ impl Aspect {
     /// The name shown in the interface.
     pub fn label(self) -> &'static str {
         match self {
-            Self::Render => "渲染",
+            Self::Render => "只读",
             Self::Edit => "编辑",
             // A type that presents both is still *one* editing surface: the page and the bytes are
             // the same document, so the name the reader picks reads as 编辑, not as two things.
