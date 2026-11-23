@@ -93,3 +93,27 @@ fn markdown_owns_both_sides_of_a_markdown_file() {
     let index = app.reload_for_config(chosen);
     assert!(CONFIGURES[index].aspect().edits() && CONFIGURES[index].aspect().renders());
 }
+#[test]
+fn a_configuration_that_renders_asks_for_the_plain_key_table() {
+    // The mode's normal-state keys are for plain text, so a configuration that paints its own page
+    // says so through the trait instead of the shell matching its name.
+    let markdown = CONFIGURES.iter().position(|c| c.name() == "Markdown").expect("markdown entry");
+    assert_eq!(
+        CONFIGURES[markdown].key_mode(),
+        Some(crate::settings::KeyMode::Normal),
+        "a rendered page edits the way every editor does"
+    );
+    assert_eq!(
+        CONFIGURES[PLAIN_CONFIG].key_mode(),
+        None,
+        "the plain configuration leaves the choice to the reader's setting"
+    );
+}
+
+#[test]
+fn the_text_body_does_not_know_any_configuration_by_name() {
+    // Phase 2 turns this into a registry-wide guard; until the Markdown page moves into its own
+    // module, holding the line here is what keeps the shell from matching a name again.
+    let body = include_str!("../app/view/viewer_body.rs");
+    assert!(!body.contains("\"Markdown\""), "the body must ask the trait, not the name");
+}

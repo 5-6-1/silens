@@ -289,7 +289,14 @@ impl Identity for MarkdownConfigure {
 
 // One trait implementation per configuration: everything else is the default, so this
 // configuration renders and does not edit.
-impl crate::configure::Configure for MarkdownConfigure {}
+impl crate::configure::Configure for MarkdownConfigure {
+    /// A rendered page edits the way every editor does: the mode's normal-state keys are for plain
+    /// text, so this configuration asks the shell for the ordinary key table whatever the setting
+    /// says.
+    fn key_mode(&self) -> Option<crate::settings::KeyMode> {
+        Some(crate::settings::KeyMode::Normal)
+    }
+}
 impl RenderConfigure for MarkdownConfigure {
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
         Some(Box::new(MarkdownRender {
