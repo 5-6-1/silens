@@ -30,6 +30,9 @@ impl App {
         // back to 默认 the next time it was opened.
         if matches!(self.mode, Mode::View)
             && !CONFIGURES[self.resolved_config()].aspect().renders()
+            // A configuration that opens on its page is allowed to sit there even though its
+            // aspect is the editing one: the page is its face, not a renderer's stand-in.
+            && CONFIGURES[self.resolved_config()].opens_editing()
             // A binary file has no side to be on: its configuration may say edit, and yet
             // there is nothing to put a caret in.
             && !self.state.get(self.active).is_some_and(|state| state.file.binary == Some(true))
