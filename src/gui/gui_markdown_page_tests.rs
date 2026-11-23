@@ -20,3 +20,15 @@ fn the_page_draws_the_buffer_and_not_the_file() {
     assert!(texts.iter().any(|text| text == "live"), "the page shows the buffer: {texts:?}");
     assert!(!texts.iter().any(|text| text == "old"), "not the file on disk: {texts:?}");
 }
+
+/// A Markdown file opens as the page, not as the source it was typed in: the same buffer, drawn.
+#[test]
+fn a_markdown_file_opens_as_the_page() {
+    let mut app = app_with_markdown("opens-as-page.md", "# 标题\n\nplain words\n");
+    let ctx = egui::Context::default();
+    app.run(crate::app::control::op::Op::Config("Markdown".to_owned()));
+    let texts = window_texts(&ctx, &mut app);
+    assert_ne!(app.mode, crate::Mode::Edit, "the page, not the source: {texts:?}");
+    assert!(texts.iter().any(|text| text == "标题"), "the heading is drawn: {texts:?}");
+    assert!(!texts.iter().any(|text| text.contains('#')), "no source markers: {texts:?}");
+}

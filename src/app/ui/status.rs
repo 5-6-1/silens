@@ -81,7 +81,10 @@ impl App {
         // changed at all lands on the view side. Every configuration renders something, so
         // `renders` says nothing about where a switch should put the reader.
         let aspect = CONFIGURES[index].aspect();
-        self.set_mode(if aspect.edits() { Mode::Edit } else { Mode::View });
+        // The side the configuration opens on, which for a page written through its rendered
+        // face is the page: it edits, but it opens turned over.
+        let editing = aspect.edits() && CONFIGURES[index].opens_editing();
+        self.set_mode(if editing { Mode::Edit } else { Mode::View });
         self.focus_editor = matches!(self.mode, Mode::Edit);
         self.render = None;
         // A suffix rule is the tab's own values, recomputed here because a switch can move the

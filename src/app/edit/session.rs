@@ -190,16 +190,20 @@ mod session_tests {
     }
 
     /// Choosing a configuration says what the tab is, not that it is finished with.
+    ///
+    /// `默认` is the case: it edits, so a switch to it lands on the editing side. A configuration
+    /// that opens turned over — Markdown shows its page first — is still editable, and its own
+    /// case pins that side.
     #[test]
     fn choosing_a_configuration_leaves_the_tab_editable() {
         let dir = std::env::temp_dir().join("just-open-session-mode");
         std::fs::create_dir_all(&dir).expect("temp directory");
-        let path = dir.join("switch.md");
-        std::fs::write(&path, "# Head\n").expect("fixture");
+        let path = dir.join("switch.txt");
+        std::fs::write(&path, "plain words\n").expect("fixture");
         let mut app = crate::App::new();
         app.open(path);
-        let markdown = crate::configure::by_name("Markdown").expect("a markdown configuration");
-        app.switch_config(markdown);
+        let plain = crate::configure::by_name("默认").expect("the plain configuration");
+        app.switch_config(plain);
         assert_eq!(
             app.mode,
             Mode::Edit,

@@ -48,6 +48,14 @@ pub trait Configure: RenderConfigure {
     fn editable(&self) -> bool {
         false
     }
+    /// Which side a tab of this configuration opens on when the switch lands on it.
+    ///
+    /// A configuration that edits opens on its editing side, because that is what the reader
+    /// came to do. One that is written *through* its rendered face — a page that has to be
+    /// turned over before it can be typed on — says `false` and shows the page first.
+    fn opens_editing(&self) -> bool {
+        true
+    }
     /// Tools this editing configuration puts in the menu bar. The shell draws them after its
     /// own; a configuration that wants none leaves this empty and the bar is unchanged.
     fn tools(&self) -> Vec<Tool> {

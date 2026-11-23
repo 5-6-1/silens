@@ -2,12 +2,17 @@
 
 use super::*;
 
-// One trait implementation per configuration: everything else is the default, so this
-// configuration renders and does not edit.
+// One trait implementation per configuration: everything else is the default.
 impl crate::configure::Configure for MarkdownConfigure {
     /// A Markdown file is edited, not merely shown: both sides are one document.
     fn editable(&self) -> bool {
         true
+    }
+
+    /// A Markdown file opens as the page it describes. The source is one turn of the side
+    /// switch away, which is what makes writing prose here feel like writing prose.
+    fn opens_editing(&self) -> bool {
+        false
     }
 
     /// The formatting strip is the document's own commands, so the configuration draws it: the shell
