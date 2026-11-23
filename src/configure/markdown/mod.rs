@@ -295,6 +295,14 @@ impl Identity for MarkdownConfigure {
 // One trait implementation per configuration: everything else is the default, so this
 // configuration renders and does not edit.
 impl crate::configure::Configure for MarkdownConfigure {
+    /// The formatting strip is the document's own commands, so the configuration draws it: the shell
+    /// only reserves the slot and runs whatever command comes back.
+    fn document_tools(&self, ui: &mut egui::Ui) -> Option<crate::configure::Command> {
+        let mut format = None;
+        crate::app::ui::markdown_toolbar::bar(ui, &mut format);
+        format.map(crate::configure::Command::Format)
+    }
+
     /// A rendered page edits the way every editor does: the mode's normal-state keys are for plain
     /// text, so this configuration asks the shell for the ordinary key table whatever the setting
     /// says.

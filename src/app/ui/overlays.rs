@@ -319,6 +319,9 @@ impl App {
                 self.table_command(crate::configure::markdown::format::Format::TableAlign(to));
             }
             configure::Command::Zoom(zoom) => self.zoom(configure::Action::Zoom(zoom)),
+            // A document command from the configuration's own strip: it formats one of its runs, and
+            // the shell only knows that it has to hand it back to the configuration.
+            configure::Command::Format(format) => self.markdown_format(format),
         }
     }
 }

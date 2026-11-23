@@ -10,7 +10,7 @@
 
 #![allow(dead_code)]
 
-use super::{OverlayScope, RenderConfigure};
+use super::{Command, OverlayScope, RenderConfigure};
 
 /// One tool a configuration puts in the menu-bar strip.
 #[derive(Clone, Copy)]
@@ -66,5 +66,14 @@ pub trait Configure: RenderConfigure {
     /// them is a modal that must keep the body out of the way.
     fn overlays(&self, _ctx: &egui::Context, _scope: &mut OverlayScope<'_>) -> bool {
         false
+    }
+
+    /// The document commands this configuration puts in the menu bar's middle slot.
+    ///
+    /// A configuration with nothing to say there draws nothing and the slot stays as it was. The
+    /// buttons are its own business; the shell only runs the command that comes back, so it never
+    /// needs to know what a "bold" is.
+    fn document_tools(&self, _ui: &mut egui::Ui) -> Option<Command> {
+        None
     }
 }

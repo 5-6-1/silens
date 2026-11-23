@@ -104,12 +104,8 @@ impl App {
             // A Markdown source gets its own formatting strip, in the same middle slot: the tools
             // are window commands, these are document commands, and the reader asked for the
             // keyboard to stay quiet about things that only make sense on a page.
-            if self.is_markdown_config() {
-                let mut format = None;
-                super::markdown_toolbar::bar(ui, &mut format);
-                if let Some(format) = format {
-                    self.markdown_format(format);
-                }
+            if let Some(command) = CONFIGURES[self.resolved_config()].document_tools(ui) {
+                self.run_command(command);
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.add_space(8.0);

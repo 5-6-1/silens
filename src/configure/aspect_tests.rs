@@ -128,3 +128,15 @@ fn the_renderer_path_has_no_buffer_knowledge() {
         "the buffer belongs to the edit side, not to the renderer"
     );
 }
+
+/// The menu bar reserves the middle slot and runs what comes back; it must not decide which
+/// configuration has document commands.
+#[test]
+fn the_menu_bar_asks_the_configuration_for_its_commands() {
+    let menu = include_str!("../app/ui/menu.rs");
+    assert!(menu.contains("document_tools"), "the slot comes from the trait");
+    assert!(
+        !menu.contains("is_markdown_config"),
+        "the shell must not match a configuration by name"
+    );
+}

@@ -37,4 +37,9 @@ pub enum Command {
     TableAlign(Align),
     /// Ask the shell to move the active configuration's zoom, the same way `Ctrl+=` does.
     Zoom(Zoom),
+    /// A document command the configuration put in the menu bar: format one of its runs.
+    ///
+    /// The shell does not know what a format is; it forwards the command to whichever
+    /// configuration raised it, which is the whole point of the middle slot being theirs.
+    Format(crate::configure::markdown::format::Format),
 }
