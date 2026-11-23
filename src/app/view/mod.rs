@@ -22,7 +22,6 @@ pub(crate) mod scroll_look;
 pub(crate) mod syntax_rows;
 pub(crate) mod view_snapshot;
 pub(crate) mod viewer;
-pub(crate) mod viewer_body;
 pub(crate) mod viewer_cache;
 pub(crate) mod viewer_caret;
 pub(crate) mod viewer_cues;

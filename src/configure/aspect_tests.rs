@@ -114,6 +114,6 @@ fn a_configuration_that_renders_asks_for_the_plain_key_table() {
 fn the_text_body_does_not_know_any_configuration_by_name() {
     // Phase 2 turns this into a registry-wide guard; until the Markdown page moves into its own
     // module, holding the line here is what keeps the shell from matching a name again.
-    let body = include_str!("../app/view/viewer_body.rs");
+    let body = include_str!("plain/body.rs");
     assert!(!body.contains("\"Markdown\""), "the body must ask the trait, not the name");
 }
