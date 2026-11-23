@@ -168,3 +168,43 @@ fn the_link_dialog_lives_with_the_markdown_configuration() {
         "the shell keeps no markdown toolbar"
     );
 }
+
+/// The law in one test: the shell may not ask which configuration it is looking at. A name test is
+/// how every regression in this area started, so the guard looks for the shape rather than the word.
+#[test]
+fn the_shell_never_compares_a_configuration_name() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut offenders = Vec::new();
+    collect(&root.join("src/app"), &mut offenders);
+    assert!(
+        offenders.is_empty(),
+        "the shell must not branch on a configuration name: {offenders:?}"
+    );
+
+    fn collect(dir: &std::path::Path, offenders: &mut Vec<String>) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                collect(&path, offenders);
+                continue;
+            }
+            if path.extension().and_then(|e| e.to_str()) != Some("rs") {
+                continue;
+            }
+            if path.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.ends_with("_tests.rs")) {
+                continue;
+            }
+            let Ok(text) = std::fs::read_to_string(&path) else {
+                continue;
+            };
+            for (line, body) in text.lines().enumerate() {
+                if body.contains("== \"Markdown\"") || body.contains("!= \"Markdown\"") {
+                    offenders.push(format!("{}:{}", path.display(), line + 1));
+                }
+            }
+        }
+    }
+}
