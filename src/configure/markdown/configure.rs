@@ -28,11 +28,13 @@ impl crate::configure::Configure for MarkdownConfigure {
     /// The link dialog is this configuration's own layer: it draws it here, and the host writes the
     /// answer, because a layer can reach the document no other way.
     fn overlays(&self, ctx: &egui::Context, host: &mut dyn crate::configure::Host) -> bool {
+        // Asked before the modal runs: inserting closes it in the same frame, and the body must
+        // still stay out of the way while the keys that closed it are around.
+        let was_up = side::ask(ctx).is_some();
         if let Some((text, url)) = side::modal(ctx) {
             host.format_link(&text, &url);
         }
-        // A dialog is drawn over the body, not instead of it.
-        false
+        was_up
     }
 }
 impl RenderConfigure for MarkdownConfigure {

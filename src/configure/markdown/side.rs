@@ -183,6 +183,8 @@ impl App {
         let mut insert = false;
         let mut cancel = false;
         let response = egui::Modal::new(egui::Id::unique("link-modal")).show(ctx, |ui| {
+            // Read the key before any widget can consume it: a single-line field swallows Enter.
+            let enter = ui.input(|input| input.key_pressed(egui::Key::Enter));
             ui.set_min_width(360.0);
             ui.label(title);
             ui.add_space(6.0);
@@ -190,12 +192,12 @@ impl App {
             ui.add(egui::TextEdit::singleline(&mut ask.text).desired_width(f32::INFINITY));
             ui.add_space(4.0);
             ui.label(egui::RichText::new("地址").size(12.0).color(theme::text2()));
-            let url = ui.add(
+            ui.add(
                 egui::TextEdit::singleline(&mut ask.url)
                     .hint_text("链接到现有网页")
                     .desired_width(f32::INFINITY),
             );
-            if url.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)) {
+            if enter && !ask.url.trim().is_empty() {
                 insert = true;
             }
             ui.add_space(8.0);
