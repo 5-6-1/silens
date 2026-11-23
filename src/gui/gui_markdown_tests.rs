@@ -182,7 +182,7 @@ fn ctrl_k_asks_for_the_address_instead_of_writing_an_empty_link() {
         doc.move_caret(8, true);
     }
     frame(&ctx, &mut app, chord(egui::Key::K));
-    let ask = app.linking.clone().expect("the dialog is up");
+    let ask = crate::configure::markdown::side::ask(&ctx).expect("the dialog is up");
     assert_eq!(ask.text, "more", "the selection becomes the link's words");
     assert!(ask.url.is_empty());
     // The dialog is on screen, not just in the state. It lives in the overlay pass, and an

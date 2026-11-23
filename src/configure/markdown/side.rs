@@ -16,6 +16,28 @@ pub(crate) struct LinkAsk {
     pub(crate) url: String,
 }
 
+/// Where the dialog keeps what the reader has typed.
+///
+/// It lives in the context's temporary store rather than on `App`: the shell must not own a
+/// configuration's dialog, and a configuration has no place of its own to keep it between frames.
+fn ask_id() -> egui::Id {
+    egui::Id::unique("markdown/link-ask")
+}
+
+/// What the reader has typed so far, if the dialog is open.
+pub(crate) fn ask(ctx: &egui::Context) -> Option<LinkAsk> {
+    ctx.data(|data| data.get_temp::<LinkAsk>(ask_id()))
+}
+
+/// Open, update, or (`None`) close the dialog.
+pub(crate) fn set_ask(ctx: &egui::Context, ask: Option<LinkAsk>) {
+    if let Some(ask) = ask {
+        ctx.data_mut(|data| data.insert_temp::<LinkAsk>(ask_id(), ask));
+    } else {
+        ctx.data_mut(|data| data.remove_temp::<LinkAsk>(ask_id()));
+    }
+}
+
 impl App {
     /// Whether a suffix this document could be rendered from is the Markdown renderer's.
     ///
@@ -123,14 +145,14 @@ impl App {
         // Ctrl+K asks instead of inserting an empty link: the address is the one thing the source
         // cannot supply.
         if !taken && ctx.input(|input| input.key_pressed(egui::Key::K)) {
-            self.open_link_dialog();
+            self.open_link_dialog(ctx);
             taken = true;
         }
         taken
     }
 
     /// Ask for a link's address (and, when nothing is selected, its words).
-    pub(crate) fn open_link_dialog(&mut self) {
+    pub(crate) fn open_link_dialog(&mut self, ctx: &egui::Context) {
         if !self.editable() || !self.is_markdown() {
             return;
         }
@@ -148,13 +170,13 @@ impl App {
                     .unwrap_or_default()
             })
             .unwrap_or_default();
-        self.linking = Some(LinkAsk { text: selection, url: String::new() });
+        set_ask(ctx, Some(LinkAsk { text: selection, url: String::new() }));
     }
 
     /// Draw the link dialog and apply its answer. One command, one undo step: the insertion goes
     /// through `format_selection::apply_link`, which opens its own editor session.
     pub(crate) fn link_modal(&mut self, ctx: &egui::Context) {
-        let Some(mut ask) = self.linking.clone() else {
+        let Some(mut ask) = ask(ctx) else {
             return;
         };
         let title = egui::RichText::new("链接").size(15.0);
@@ -190,14 +212,14 @@ impl App {
         });
         if insert && !ask.url.trim().is_empty() {
             self.apply_link(&ask);
-            self.linking = None;
+            set_ask(ctx, None);
             return;
         }
         if cancel || response.should_close() {
-            self.linking = None;
+            set_ask(ctx, None);
             return;
         }
-        self.linking = Some(ask);
+        set_ask(ctx, Some(ask));
     }
 
     /// Write `[text](url)` over the selection through the formatting layer.
