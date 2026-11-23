@@ -39,7 +39,6 @@ pub(crate) mod shortcuts;
 pub(crate) mod sidebar;
 pub(crate) mod sidebar_tree;
 pub(crate) mod status;
-pub(crate) mod status_hints;
 pub(crate) mod status_place;
 pub(crate) mod status_strip;
 pub(crate) mod tab_keys;

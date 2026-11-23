@@ -12,7 +12,9 @@ use crate::{App, theme};
 
 impl App {
     pub(crate) fn hints_strip(&mut self, ctx: &egui::Context, prompt_row: egui::Rect) {
-        if self.settings.key_mode != crate::settings::KeyMode::Helix {
+        // The row belongs to the body that is in the mode, not to the setting the reader stored: a
+        // configuration that answers the keyboard itself says so through the trait.
+        if !crate::app::helix_run::enabled(ctx) {
             return;
         }
         let Some((text, typed)) = line(ctx) else {
