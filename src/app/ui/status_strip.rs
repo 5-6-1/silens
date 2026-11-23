@@ -50,7 +50,9 @@ impl App {
         status_ui.label(egui::RichText::new(left_text).size(11.5).color(theme::text3()));
         // A mode the reader cannot see is a trap: in Helix, typing does not type, and the only
         // honest place to say why is beside the caret's position.
-        if self.settings.key_mode == crate::settings::KeyMode::Helix {
+        // The code names the mode that owns the keyboard, so it follows the same gate the keys
+        // do: a rendered page has no Helix mode even when the setting is on.
+        if crate::app::helix_run::enabled(ctx) {
             let mode = crate::app::helix_run::current_mode(ctx);
             // hx spells the three modes in three characters at the far left of its status line;
             // the Chinese name rides along in the hover text, where it costs no width.

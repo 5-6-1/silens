@@ -89,6 +89,12 @@ fn the_strip_says_which_mode_the_keys_are_in() {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 700.0))),
             ..Default::default()
         };
+        // The body publishes whether the mode owns the keyboard; the strip reads that, so the
+        // test has to publish the same way a frame does.
+        crate::app::helix_run::publish(
+            &ctx,
+            app.settings.key_mode == crate::settings::KeyMode::Helix,
+        );
         let output = crate::test_frame::run(&ctx, input, |ui| {
             let rect = ui.max_rect();
             app.status_strip(ui.ctx(), rect);
