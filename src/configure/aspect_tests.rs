@@ -22,16 +22,16 @@ fn every_configuration_has_a_unique_name() {
 
 #[test]
 fn every_render_configuration_supplies_a_renderer() {
-    // A render configuration with no renderer would show an empty body under the render
-    // side's name.
+    // Every configuration draws a body, except the read-only text name, which still goes through the
+    // shell's text body until Phase 2.3 gives it its own renderer.
     let doc = Document::untitled();
     for configure in CONFIGURES.iter() {
-        if !configure.aspect().renders() {
+        if configure.name() == "只读" {
             continue;
         }
         assert!(
             configure.render(&doc).is_some(),
-            "{} claims the render side but returns no renderer",
+            "{} returns no renderer, so it has no body",
             configure.name()
         );
     }
@@ -39,28 +39,27 @@ fn every_render_configuration_supplies_a_renderer() {
 
 #[test]
 fn the_plain_text_configuration_is_the_edit_side() {
-    // `.txt` has no renderer, so it has no render side: that is the case the whole
-    // aspect model exists for.
+    // Plain text is edited in place; the body is the shared text viewer.
     assert_eq!(CONFIGURES[PLAIN_CONFIG].aspect(), Aspect::Edit);
     assert!(CONFIGURES[PLAIN_CONFIG].admits(Some("txt")));
     assert!(
-        !CONFIGURES
+        CONFIGURES
             .iter()
-            .any(|configure| configure.aspect().renders() && configure.admits(Some("txt"))),
-        "plain text must not offer a render configuration"
+            .filter(|configure| configure.admits(Some("txt")))
+            .all(|configure| configure.aspect().edits()),
+        "a text file is always an editable document"
     );
 }
 
 #[test]
-fn a_both_configuration_presents_each_side_and_owns_neither_by_accident() {
-    // `Both` is not "matches everything": a stored pick of it is only accepted on a side it
-    // really has, or a slide would open as a Markdown page.
-    assert!(Aspect::Both.renders() && Aspect::Both.edits());
-    assert!(Aspect::Both.presents(Aspect::Render) && Aspect::Both.presents(Aspect::Edit));
-    assert!(Aspect::Both.presents(Aspect::Both));
-    assert!(!Aspect::Render.presents(Aspect::Both) && !Aspect::Edit.presents(Aspect::Both));
+fn an_editable_configuration_also_renders_and_a_read_only_one_does_not_edit() {
+    // Two properties and no third: every configuration draws a body, and only an editable one can
+    // be changed.
     assert!(Aspect::Render.renders() && !Aspect::Render.edits());
-    assert!(Aspect::Edit.edits() && !Aspect::Edit.renders());
+    assert!(Aspect::Edit.renders() && Aspect::Edit.edits());
+    assert!(Aspect::Render.presents(Aspect::Render));
+    assert!(!Aspect::Render.presents(Aspect::Edit));
+    assert!(Aspect::Edit.presents(Aspect::Render) && Aspect::Edit.presents(Aspect::Edit));
 }
 
 #[test]
@@ -72,7 +71,7 @@ fn markdown_owns_both_sides_of_a_markdown_file() {
         .iter()
         .position(|configure| configure.name() == markdown)
         .expect("the markdown configuration");
-    assert_eq!(CONFIGURES[markdown].aspect(), Aspect::Both);
+    assert_eq!(CONFIGURES[markdown].aspect(), Aspect::Edit);
     // A `.md` still opens on its source under the configuration that only edits, so the reader
     // is not dropped into a page they did not ask for.
     let dir = std::env::temp_dir().join("just-open-aspect");
@@ -84,14 +83,11 @@ fn markdown_owns_both_sides_of_a_markdown_file() {
     app.state.clear();
     app.tabs.push(Document::open(path).expect("a fixture to open"));
     assert_eq!(app.mode, crate::Mode::Edit);
-    assert_eq!(CONFIGURES[app.resolved_config()].name(), plain);
-    // Picking Markdown records it on both sides, so the page and the source carry one name.
-    let chosen = CONFIGURES
-        .iter()
-        .position(|configure| configure.name() == "Markdown")
-        .expect("the markdown configuration");
-    let index = app.reload_for_config(chosen);
-    assert!(CONFIGURES[index].aspect().edits() && CONFIGURES[index].aspect().renders());
+    // A `.md` resolves to the configuration that admits it: one name, and it is an editor.
+    let resolved = CONFIGURES[app.resolved_config()];
+    assert_eq!(resolved.name(), CONFIGURES[markdown].name());
+    assert!(resolved.aspect().edits() && resolved.aspect().renders());
+    assert_ne!(resolved.name(), plain);
 }
 #[test]
 fn a_configuration_that_renders_asks_for_the_plain_key_table() {

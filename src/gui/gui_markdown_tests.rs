@@ -87,16 +87,16 @@ pub(crate) fn window_texts(ctx: &egui::Context, app: &mut App) -> Vec<String> {
     texts
 }
 
-/// The formatting bar belongs to the Markdown configuration, not to the `.md` suffix: under 默认
-/// this file is an ordinary text file and must not offer Markdown commands.
+/// The formatting bar belongs to the Markdown configuration, so a document that resolves to some
+/// other configuration must not offer Markdown commands.
 #[test]
-fn a_markdown_file_under_the_default_config_offers_no_formatting_bar() {
+fn a_text_file_offers_no_formatting_bar() {
     let ctx = egui::Context::default();
-    let mut app = app_with_markdown("sides-bar.md", "# Title\n\ntext\n");
-    assert!(!app.is_markdown_config(), "默认 is the configuration in force");
+    let mut app = app_with_markdown("sides-bar.txt", "# Title\n\ntext\n");
+    assert!(!app.is_markdown_config(), "a text file is not Markdown");
     let texts = window_texts(&ctx, &mut app);
-    assert!(!texts.iter().any(|t| t == "H1"), "no heading picker under 默认: {texts:?}");
-    assert!(!texts.iter().any(|t| t == "B"), "no bold button under 默认: {texts:?}");
+    assert!(!texts.iter().any(|t| t == "H1"), "no heading picker on text: {texts:?}");
+    assert!(!texts.iter().any(|t| t == "B"), "no bold button on text: {texts:?}");
 }
 
 /// …and the other way round: the Markdown configuration carries the bar.
@@ -228,23 +228,24 @@ fn helix_keys_stay_off_under_the_markdown_configuration() {
         crate::test_frame::run(ctx, input, |ui| app.viewer_body(ui, true));
     }
 
-    // Under 默认 the mode owns the keyboard.
-    for _ in 0..2 {
-        keys(&ctx, &mut app, Vec::new());
-    }
-    assert!(crate::app::helix_run::enabled(&ctx), "the mode is on for plain text");
-
-    // On a rendered surface the mode stays out of the way, so the same key types itself. (The
-    // keystroke itself is proven on the release build: a `.md` under Markdown inserts the letter
-    // while under 默认 `l` `x` deletes one — a fixture that opens a real file reloads its text on
-    // the first frames, which makes the buffer assertion unreliable here.)
-    app.run(crate::app::control::op::Op::Config("Markdown".to_owned()));
+    // A `.md` resolves to Markdown, whose body edits the way every editor does: the mode stays out
+    // of the way, so a letter types itself. (The keystroke itself is proven on the release build: a
+    // `.md` under Markdown inserts the letter while under 默认 `l` `x` deletes one — a fixture that
+    // opens a real file reloads its text on the first frames, which makes the buffer assertion
+    // unreliable here.)
     for _ in 0..3 {
         keys(&ctx, &mut app, Vec::new());
     }
     assert!(!crate::app::helix_run::enabled(&ctx), "the mode is off on a rendered surface");
     keys(&ctx, &mut app, vec![egui::Event::Text("x".to_owned())]);
     assert_eq!(whole(&app), "xone two\n", "the letter went into the buffer, not the translator");
+
+    // Under 默认 the mode owns the keyboard again.
+    app.run(crate::app::control::op::Op::Config("默认".to_owned()));
+    for _ in 0..3 {
+        keys(&ctx, &mut app, Vec::new());
+    }
+    assert!(crate::app::helix_run::enabled(&ctx), "the mode is on for plain text");
 }
 
 /// The mode the strip names is the one the body is in, not the one the setting remembers: a page

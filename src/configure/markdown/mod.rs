@@ -289,10 +289,10 @@ impl Identity for MarkdownConfigure {
         "Markdown"
     }
 
-    /// Both sides of a Markdown file are this one document: the page is a projection of the source,
-    /// so the same name owns the editing side and the rendering side.
+    /// A Markdown file is edited: its body is a page, which is a rendering of the same bytes, and an
+    /// editable configuration always renders. Two properties, no third.
     fn aspect(&self) -> crate::configure::Aspect {
-        crate::configure::Aspect::Both
+        crate::configure::Aspect::Edit
     }
 
     fn suit(&self) -> &'static [&'static str] {

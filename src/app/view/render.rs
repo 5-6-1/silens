@@ -191,17 +191,6 @@ impl App {
             &self.settings.config_for,
         );
         if CONFIGURES[offered].aspect().presents(wanted) {
-            // A type that owns both sides must not take the source away from the configuration
-            // that only edits: `.md` still opens on 语法 under 默认, and Markdown's own source is
-            // used once the reader picks Markdown (which stores it as the tab's edit choice).
-            if editing
-                && CONFIGURES[offered].aspect() == crate::configure::Aspect::Both
-                && let Some(plain) = CONFIGURES
-                    .iter()
-                    .position(|c| c.admits(suffix.as_deref()) && c.aspect() == Aspect::Edit)
-            {
-                return plain;
-            }
             return offered;
         }
         // The side and the resolved configuration disagree; fall back to this side's default.

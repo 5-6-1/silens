@@ -1,17 +1,19 @@
-//! Which side a configuration belongs to.
+//! The one property a configuration has: read-only or editable.
 
-/// Which side a configuration belongs to: a property of the configuration, not of the
-/// window. `纯文本` is how you *edit*, `Markdown` how you *read*; a type with no renderer
-/// has no render side at all.
+/// Two properties and no third: a read-only configuration can only be looked at, an editable one
+/// can also be changed.
 ///
-/// [`Aspect::Both`] is for a type that presents both at once — Markdown's page *is* its editing
-/// surface, so one configuration owns it instead of splitting the truth between a renderer and
-/// another name that would edit the same bytes.
+/// An editable configuration always renders as well — it has to, or it would have no body — so
+/// "editing" means `render + edit`. That is why [`Aspect::Edit`] answers `true` to both questions
+/// below: the shell asks "can this be edited" and "does this draw itself", and an editor answers yes
+/// to both. What a body *is* (text, a rendered page, anything else) is the configuration's business,
+/// never the shell's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Aspect {
+    /// Read-only: draws, cannot be changed.
     Render,
+    /// Editable: draws and can be changed.
     Edit,
-    Both,
 }
 impl Aspect {
     /// The name shown in the interface.
@@ -19,29 +21,23 @@ impl Aspect {
         match self {
             Self::Render => "只读",
             Self::Edit => "编辑",
-            // A type that presents both is still *one* editing surface: the page and the bytes are
-            // the same document, so the name the reader picks reads as 编辑, not as two things.
-            Self::Both => "编辑",
         }
     }
 
     /// Whether a configuration of this aspect can present the given side.
     pub fn presents(self, side: Aspect) -> bool {
         match side {
-            Self::Render => matches!(self, Self::Render | Self::Both),
-            Self::Edit => matches!(self, Self::Edit | Self::Both),
-            // A side that is itself "both" is never asked for; asking anyway must not match
-            // everything, or a stored pick would win on any slide.
-            Self::Both => self == Self::Both,
+            Self::Render => true,
+            Self::Edit => self == Self::Edit,
         }
     }
 
-    /// Whether this aspect can draw the text in place (the edit side exists).
+    /// Whether this aspect can be edited.
     pub fn edits(self) -> bool {
         self.presents(Self::Edit)
     }
 
-    /// Whether this aspect can render a page (the render side exists).
+    /// Whether this aspect draws a body. Both do: a configuration with no body has nothing to show.
     pub fn renders(self) -> bool {
         self.presents(Self::Render)
     }

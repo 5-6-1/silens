@@ -142,13 +142,33 @@ impl RenderConfigure for ReadOnlyConfigure {
 }
 
 #[test]
-fn the_text_side_has_one_configuration_named_default() {
-    let names: Vec<&str> = crate::configure::CONFIGURES
-        .iter()
-        .filter(|configure| configure.aspect() == Aspect::Edit)
-        .map(|configure| configure.name())
-        .collect();
-    assert_eq!(names, vec!["只读", "默认"], "read-only first, then the fallback");
+fn the_two_properties_cover_the_registry() {
+    // Two properties and no third. A configuration that can be changed is an editing one; one that
+    // only paints a type (csv, json, svg, image) is read-only. `只读` is the read-only *editor*: it
+    // draws the shared text body and refuses the change.
+    let names: Vec<&str> =
+        crate::configure::CONFIGURES.iter().map(|configure| configure.name()).collect();
+    assert_eq!(names.iter().filter(|name| **name == "默认").count(), 1, "one fallback");
+    assert_eq!(names.iter().filter(|name| **name == "只读").count(), 1, "one read-only editor");
+    for configure in crate::configure::CONFIGURES.iter() {
+        if configure.editable() {
+            assert!(
+                configure.aspect().edits(),
+                "{} is editable so it is an editing one",
+                configure.name()
+            );
+        }
+        if !configure.aspect().edits() {
+            assert!(
+                !configure.editable(),
+                "{} paints only, so nothing may change it",
+                configure.name()
+            );
+        }
+    }
+    let plain = &crate::configure::CONFIGURES[PLAIN_CONFIG];
+    assert!(plain.editable() && plain.aspect().edits());
+    assert!(crate::configure::CONFIGURES.iter().any(|c| c.read_only()));
 }
 
 #[test]
