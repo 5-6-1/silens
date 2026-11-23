@@ -151,32 +151,28 @@ impl App {
     /// The configuration that governs the active tab: a manual pick, else the
     /// first configuration admitting the suffix, else plain text.
     pub(crate) fn resolved_config(&self) -> usize {
-        self.resolved_config_for(self.active, self.mode)
+        self.resolved_config_for(self.active)
     }
 
-    /// The configuration for one tab on one side, so a report can describe a tab that is not
-    /// active without pretending it is.
-    pub(crate) fn resolved_config_for(&self, index: usize, mode: Mode) -> usize {
+    /// The configuration for one tab, so a report can describe a tab that is not active without
+    /// pretending it is.
+    ///
+    /// There is one answer per tab: the window's mode says whether the reader may change the text
+    /// this time, and never which configuration describes it.
+    pub(crate) fn resolved_config_for(&self, index: usize) -> usize {
         let suffix = self.suffix_of(index);
-        let editing = matches!(mode, Mode::Edit);
-        let stored = self.state.get(index).and_then(|state| {
-            if editing { state.file.edit_config } else { state.file.view_config }
-        });
-        // The side and the configuration's aspect must agree; a stored choice that belongs
-        // to the other side is ignored rather than shown under the wrong name.
-        let wanted = if editing { Aspect::Edit } else { Aspect::Render };
+        let stored = self
+            .state
+            .get(index)
+            .and_then(|state| state.file.edit_config.or(state.file.view_config));
         // A stored choice is the reader's, so only the aspect is checked: `admits` is the rule
         // for *automatic* resolution, and gating a manual pick by it silently switched a .txt
         // set to Markdown back to 默认 — the picker offered it, then ignored it.
-        if let Some(index) = stored
-            && CONFIGURES[index].aspect().presents(wanted)
-        {
+        if let Some(index) = stored {
             return index;
         }
         // A user mapping wins over the built-in order: that is the point of writing one.
-        if let Some(mapping) = self.mappings.get(suffix.as_deref())
-            && CONFIGURES[mapping.engine].aspect().presents(wanted)
-        {
+        if let Some(mapping) = self.mappings.get(suffix.as_deref()) {
             return mapping.engine;
         }
         // No usable choice: ask the resolver the open path uses, so the size rule (a file over
@@ -187,15 +183,13 @@ impl App {
             self.tabs.get(index).map_or(0, |doc| doc.size()),
             &self.settings.config_for,
         );
-        if CONFIGURES[offered].aspect().presents(wanted) {
+        if CONFIGURES[offered].admits(suffix.as_deref()) {
             return offered;
         }
-        // The side and the resolved configuration disagree; fall back to this side's default.
+        // Nothing admits the suffix: fall back to the plain text configuration.
         CONFIGURES
             .iter()
-            .position(|configure| {
-                configure.admits(suffix.as_deref()) && configure.aspect().presents(wanted)
-            })
+            .position(|configure| configure.admits(suffix.as_deref()))
             .unwrap_or(PLAIN_CONFIG)
     }
 

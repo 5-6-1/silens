@@ -102,9 +102,8 @@ impl crate::App {
         // Every tab resolves its rule values and folding rules again: a profile may have moved a
         // suffix to another configuration, and the tab is holding the old answer.
         for index in 0..self.tabs.len() {
-            let mode = self.state.get(index).map_or(self.mode, |state| state.file.mode);
             let suffix = self.suffix_of(index);
-            let config = self.resolved_config_for(index, mode);
+            let config = self.resolved_config_for(index);
             let values =
                 crate::app::startup::rule_values(suffix.as_deref(), config, &self.settings);
             let rule = crate::app::fold_rule::Rule::of(suffix.as_deref());
