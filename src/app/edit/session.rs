@@ -189,6 +189,25 @@ mod session_tests {
         assert!(app.editable(), "a restored tab must take an edit");
     }
 
+    /// Choosing a configuration says what the tab is, not that it is finished with.
+    #[test]
+    fn choosing_a_configuration_leaves_the_tab_editable() {
+        let dir = std::env::temp_dir().join("just-open-session-mode");
+        std::fs::create_dir_all(&dir).expect("temp directory");
+        let path = dir.join("switch.md");
+        std::fs::write(&path, "# Head\n").expect("fixture");
+        let mut app = crate::App::new();
+        app.open(path);
+        let markdown = crate::configure::by_name("Markdown").expect("a markdown configuration");
+        app.switch_config(markdown);
+        assert_eq!(
+            app.mode,
+            Mode::Edit,
+            "choosing an editable configuration must not make the tab read-only"
+        );
+        assert!(app.editable(), "the reader can still type after a switch");
+    }
+
     /// The settings file must start empty of typography: nothing was changed yet.
     #[test]
     fn an_untouched_install_writes_no_typography() {

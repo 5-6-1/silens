@@ -65,7 +65,7 @@ impl App {
         let Some(state) = self.state.get(index) else {
             return;
         };
-        let (mode, view, edit) = (state.file.mode, state.file.view_config, state.file.edit_config);
+        let (view, edit) = (state.file.view_config, state.file.edit_config);
         // One configuration per tab: a session written before that carried the choice in the view
         // column, so read the pair as one answer.
         let choice = edit.or(view);
@@ -86,9 +86,12 @@ impl App {
         }
         if let Some(state) = self.state.get_mut(index) {
             state.file.unread = false;
-            state.file.mode = mode;
+            // A recorded mode describes the window that saved it, not what this tab is for: coming
+            // back to a tab hands it over ready to be changed, and a switch below says otherwise
+            // only when the configuration itself cannot be edited.
+            state.file.mode = Mode::Edit;
         }
-        self.set_mode(mode);
+        self.set_mode(Mode::Edit);
         // Same rule as `restore_session`: for a big file the size decides, and re-applying a
         // recorded 只读 would stop the read `open` has just started.
         let big = self.tabs.get(index).is_some_and(|doc| doc.size() >= crate::READ_ONLY_BYTES);

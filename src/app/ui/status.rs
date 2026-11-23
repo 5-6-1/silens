@@ -77,10 +77,11 @@ impl App {
                 state.view.pending_load = None;
             }
         }
-        // A configuration that renders opens on its page; one that only edits has nothing else
-        // to show. `Aspect::Both` renders, so picking Markdown lands on 已编排.
+        // A configuration that can be changed lands on its editing side; only one that cannot be
+        // changed at all lands on the view side. Every configuration renders something, so
+        // `renders` says nothing about where a switch should put the reader.
         let aspect = CONFIGURES[index].aspect();
-        self.set_mode(if aspect.renders() { Mode::View } else { Mode::Edit });
+        self.set_mode(if aspect.edits() { Mode::Edit } else { Mode::View });
         self.focus_editor = matches!(self.mode, Mode::Edit);
         self.render = None;
         // A suffix rule is the tab's own values, recomputed here because a switch can move the
