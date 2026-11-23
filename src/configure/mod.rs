@@ -14,9 +14,10 @@ mod svg;
 mod text;
 
 pub(crate) use csv::CsvConfigure;
-// No caller yet: Phase 2 moves the editors, the strip and the cards onto this trait.
+pub(crate) use edit::Configure;
+// Phase 2 gives both a caller: the tool strip and the bottom strip read them off `Configure`.
 #[allow(unused_imports)]
-pub(crate) use edit::EditConfigure;
+pub(crate) use edit::{StripPiece, Tool};
 pub(crate) use image::ImageConfigure;
 pub(crate) use json::JsonConfigure;
 pub(crate) use mappings::Mappings;
@@ -304,10 +305,6 @@ pub trait RenderConfigure: Identity {
         false
     }
 }
-
-/// Backwards-compatible alias: every renderer is also a configuration.
-pub trait Configure: RenderConfigure {}
-impl<T: RenderConfigure + ?Sized> Configure for T {}
 
 /// One adjustable knob of a configuration.
 #[derive(Clone)]

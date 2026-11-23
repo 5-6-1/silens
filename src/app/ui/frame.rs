@@ -6,6 +6,19 @@ use crate::*;
 mod shell;
 
 impl App {
+    /// The active configuration's own floating layers, and whether one of them is a modal.
+    ///
+    /// The shell knows neither the cards nor who draws them: it asks the active tab's
+    /// configuration, which owns them, and keeps its own layers for last.
+    fn configuration_overlays(&mut self, ctx: &egui::Context) -> bool {
+        if self.tabs.is_empty() {
+            return false;
+        }
+        let configuration = CONFIGURES[self.resolved_config()];
+        let mut scope = crate::configure::OverlayScope::new(ctx, configuration.name());
+        configuration.overlays(ctx, &mut scope)
+    }
+
     pub(crate) fn frame_body(&mut self, ui: &mut egui::Ui) {
         theme::begin_frame();
         // A command changed something on the server's thread: the window has to be told, or it
@@ -193,7 +206,13 @@ impl App {
         );
         body_ui.set_clip_rect(body);
         let phase = std::time::Instant::now();
-        self.body(&mut body_ui, &ctx);
+        // The order a frame is built in: the configuration's own floating layers first, then its
+        // body, then the shell's layers below. A configuration that raises a modal keeps the body
+        // out of the way — and that is the only thing the shell needs to know about it.
+        let modal = self.configuration_overlays(&ctx);
+        if !modal {
+            self.body(&mut body_ui, &ctx);
+        }
         let body_ms = phase.elapsed().as_secs_f64() * 1000.0;
         if trace && body_ms > 20.0 {
             eprintln!("[frame] body={body_ms:.1}");

@@ -237,6 +237,9 @@ impl Identity for JsonConfigure {
     }
 }
 
+// One trait implementation per configuration: everything else is the default, so this
+// configuration renders and does not edit.
+impl crate::configure::Configure for JsonConfigure {}
 impl RenderConfigure for JsonConfigure {
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
         Some(Box::new(JsonRender { parsed: None }))

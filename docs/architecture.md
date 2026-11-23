@@ -893,3 +893,28 @@ Markdown 配置只有**一个**编辑面，没有「语法 / 已编排」两个�
 
 下一步是块会话：点一块就把那一块换成原始 `TextEdit`，离开时写回缓冲区——页面其余部分照旧画，
 所以「在页面上改字」与「在源码里改字」写的是同一份字节。
+
+## 框架：配置就是一个 trait 实现
+
+`configure::Configure` 是唯一的能力面。它默认什么都不要求：`editable()` 为假，`tools()`/`strip()`
+为空，`key_mode()` 为 `None`，`overlays()` 为假。**渲染配置就是什么都不覆盖的那个**；编辑配置只是把
+`editable()` 说成真，再覆盖它需要外壳配合的几项（菜单条工具、底部条内容、键位模式、自己的浮层）。
+外壳不读配置名，也不为某个配置开特例——名字只出现在注册表和菜单文字里。
+
+一帧的顺位固定为三段：**配置自己的浮层 → 配置的身体 → 外壳的浮层**（`app/ui/frame.rs` 的
+`configuration_overlays` 先跑，返回「有模态」时身体这一帧不画）。外壳保留的浮层只有两类，因为它们
+讲的是窗口本身而不是文档：未保存确认、快捷键总览。
+
+### 身体为什么留在 `app/view`（不搬进配置）
+
+阶段 1 的清点：`viewer_body` 一共只读 13 个 `App` 成员 — `tabs`、`state`、`active`、`active_path`、
+`settings`、`find`、`current_matches`、`resolved_config`、`suffix_of`、`active_highlight_suffix`、
+`body_font`、`body_size`、`body_wrap`。其中字体、参数、命中范围已经在 `configure::View` 里，剩下的
+是"这一帧看哪一页、什么语法"。所以阶段 2 选择**扩 `View`**，而不是把文本视图从 `App` 里拆出去：
+文本绘制（行、光标、选区、折行、横向窗口、度量）继续当 `app/view` 的库用，`Configure::render()`
+返回的渲染器去调它——这也让 `body()` 只剩一条路径。
+
+### 视觉基准
+
+阶段 0 在 release 构建上截的 `%TEMP%\baseline\page-top.png`（把 `page-frozen.md` 渲染成页）是这一轮
+重构**唯一**的观感准绳：阶段 1 与阶段 2 的每一步都要与它逐像素一致，唯一登记过的差异只有代码栏着色。

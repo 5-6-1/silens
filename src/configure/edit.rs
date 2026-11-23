@@ -10,7 +10,7 @@
 
 #![allow(dead_code)]
 
-use super::{OverlayScope, Parameter, RenderConfigure};
+use super::{OverlayScope, RenderConfigure};
 
 /// One tool a configuration puts in the menu-bar strip.
 #[derive(Clone, Copy)]
@@ -37,15 +37,16 @@ impl StripPiece {
     }
 }
 
-/// How a document of this kind is edited.
-pub trait EditConfigure: RenderConfigure {
-    /// Whether this editor can handle the document at all.
+/// What a configuration asks the shell for, beyond drawing its own body.
+///
+/// A configuration is one trait implementation: it renders, and — when it says `editable()` —
+/// it edits too. Rendering configurations leave every hook below at its default, which is what
+/// "a rendering configuration is not editable" means in practice. The shell reads these and
+/// never asks a configuration for its name.
+pub trait Configure: RenderConfigure {
+    /// Whether this configuration edits the document rather than only showing it.
     fn editable(&self) -> bool {
-        true
-    }
-    /// Knobs the writer can tune for this editor.
-    fn parameters(&self) -> Vec<Parameter> {
-        Vec::new()
+        false
     }
     /// Tools this editing configuration puts in the menu bar. The shell draws them after its
     /// own; a configuration that wants none leaves this empty and the bar is unchanged.

@@ -159,6 +159,9 @@ impl Identity for SvgConfigure {
     }
 }
 
+// One trait implementation per configuration: everything else is the default, so this
+// configuration renders and does not edit.
+impl crate::configure::Configure for SvgConfigure {}
 impl RenderConfigure for SvgConfigure {
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
         Some(Box::new(SvgRender))

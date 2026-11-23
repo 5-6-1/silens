@@ -77,6 +77,9 @@ impl Identity for DefaultConfigure {
     }
 }
 
+// One trait implementation per configuration: everything else is the default, so this
+// configuration renders and does not edit.
+impl crate::configure::Configure for DefaultConfigure {}
 impl RenderConfigure for DefaultConfigure {
     fn render(&self, _t: &Document) -> Option<Box<dyn Render>> {
         None
@@ -116,6 +119,8 @@ impl Identity for ReadOnlyConfigure {
         false
     }
 }
+
+impl crate::configure::Configure for ReadOnlyConfigure {}
 
 impl RenderConfigure for ReadOnlyConfigure {
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {

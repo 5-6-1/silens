@@ -287,6 +287,9 @@ impl Identity for MarkdownConfigure {
     }
 }
 
+// One trait implementation per configuration: everything else is the default, so this
+// configuration renders and does not edit.
+impl crate::configure::Configure for MarkdownConfigure {}
 impl RenderConfigure for MarkdownConfigure {
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
         Some(Box::new(MarkdownRender {

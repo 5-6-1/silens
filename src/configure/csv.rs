@@ -242,6 +242,9 @@ impl Identity for CsvConfigure {
     }
 }
 
+// One trait implementation per configuration: everything else is the default, so this
+// configuration renders and does not edit.
+impl crate::configure::Configure for CsvConfigure {}
 impl RenderConfigure for CsvConfigure {
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
         Some(Box::new(CsvRender { sort: None, selected: None, parsed: None }))
