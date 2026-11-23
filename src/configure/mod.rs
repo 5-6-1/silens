@@ -7,7 +7,7 @@ mod host;
 mod image;
 mod json;
 mod mappings;
-mod markdown;
+pub(crate) mod markdown;
 mod markdown_outline;
 mod markdown_outline_panel;
 mod overlay;

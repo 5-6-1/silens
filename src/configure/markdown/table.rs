@@ -5,7 +5,7 @@
 //! table Markdown requires to exist. Rewriting the whole run keeps every row the same width, so the
 //! file stays readable and a later edit does not have to guess where a cell ended.
 //!
-//! The caller owns the undo step (`markdown_format::apply` wraps each command in one session).
+//! The caller owns the undo step (`format::apply` wraps each command in one session).
 
 use crate::app::doc::Doc;
 
@@ -204,5 +204,5 @@ pub(crate) fn align(doc: &mut Doc, to: crate::configure::Align) -> bool {
 }
 
 #[cfg(test)]
-#[path = "markdown_table_tests.rs"]
+#[path = "table_tests.rs"]
 mod tests;

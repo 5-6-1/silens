@@ -63,11 +63,11 @@ pub(crate) fn apply(doc: &mut Doc, format: Format, url: Option<&str>) -> bool {
         Format::Heading(level) => lines(doc, from, to, &|text| heading(text, level)),
         Format::Bullet => lines(doc, from, to, &|text| prefixed(text, "- ")),
         Format::Ordered => lines(doc, from, to, &|text| prefixed(text, "1. ")),
-        Format::TaskToggle => super::markdown_task::toggle(doc, doc.caret()),
+        Format::TaskToggle => super::task::toggle(doc, doc.caret()),
         Format::Table { rows, cols } => table(doc, to, rows, cols),
-        Format::TableRow { add } => super::markdown_table::row(doc, add),
-        Format::TableColumn { add } => super::markdown_table::column(doc, add),
-        Format::TableAlign(to) => super::markdown_table::align(doc, to),
+        Format::TableRow { add } => super::table::row(doc, add),
+        Format::TableColumn { add } => super::table::column(doc, add),
+        Format::TableAlign(to) => super::table::align(doc, to),
         _ => wrap(doc, from, to, format.wrap().unwrap_or("")),
     };
     doc.session(false);
@@ -245,5 +245,5 @@ fn table(doc: &mut Doc, at: usize, rows: usize, cols: usize) -> bool {
 }
 
 #[cfg(test)]
-#[path = "markdown_format_tests.rs"]
+#[path = "format_tests.rs"]
 mod tests;

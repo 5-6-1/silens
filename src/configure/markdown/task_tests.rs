@@ -5,7 +5,7 @@
 //! change.
 
 use crate::app::doc::Doc;
-use crate::app::edit::markdown_task::{box_in, toggle};
+use crate::configure::markdown::task::{box_in, toggle};
 
 fn text(doc: &Doc) -> String {
     doc.slice(0, doc.len())

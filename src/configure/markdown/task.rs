@@ -28,7 +28,7 @@ pub(crate) fn toggle(doc: &mut Doc, at: usize) -> bool {
 }
 
 #[cfg(test)]
-#[path = "markdown_task_tests.rs"]
+#[path = "task_tests.rs"]
 mod tests;
 
 /// The byte range of `[...]` on a task line, brackets included.

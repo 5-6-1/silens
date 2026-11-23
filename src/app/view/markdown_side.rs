@@ -53,7 +53,7 @@ impl App {
     /// The command edits the buffer inside one editor session (`markdown_format::apply`), so one
     /// `u` takes back the markers and the inserted text together — the same rule `ms` and `>`
     /// follow.
-    pub(crate) fn markdown_format(&mut self, format: crate::app::edit::markdown_format::Format) {
+    pub(crate) fn markdown_format(&mut self, format: crate::configure::markdown::format::Format) {
         if !self.can_format() {
             return;
         }
@@ -64,14 +64,14 @@ impl App {
         let Some(doc) = state.edit.editor.as_mut() else {
             return;
         };
-        if crate::app::edit::markdown_format::apply(doc, format, None) {
+        if crate::configure::markdown::format::apply(doc, format, None) {
             state.edit.dirty = true;
             self.focus_editor = true;
         }
     }
 
     /// The three table buttons: a row, a column, an alignment — all for the caret's own cell.
-    pub(crate) fn table_command(&mut self, format: crate::app::edit::markdown_format::Format) {
+    pub(crate) fn table_command(&mut self, format: crate::configure::markdown::format::Format) {
         let index = self.active;
         let Some(state) = self.state.get_mut(index) else {
             return;
@@ -81,7 +81,7 @@ impl App {
         };
         // `apply` takes the rows/columns from the caret, so the caret has to be where the reader
         // clicked; the page put it there before asking.
-        if crate::app::edit::markdown_format::apply(doc, format, None) {
+        if crate::configure::markdown::format::apply(doc, format, None) {
             state.edit.dirty = true;
         }
     }
@@ -92,7 +92,7 @@ impl App {
     /// the sidebar (Ctrl+B). Ctrl+K waits for the link dialog and is listed last so a dialog that
     /// opens this frame does not also read the next key.
     pub(crate) fn markdown_chords(&mut self, ctx: &egui::Context) -> bool {
-        use crate::app::edit::markdown_format::Format;
+        use crate::configure::markdown::format::Format;
         if !self.is_markdown_config() {
             return false;
         }
@@ -212,7 +212,7 @@ impl App {
         let Some(doc) = state.edit.editor.as_mut() else {
             return;
         };
-        if crate::app::edit::markdown_format::apply_link(doc, &ask.text, &ask.url) {
+        if crate::configure::markdown::format::apply_link(doc, &ask.text, &ask.url) {
             state.edit.dirty = true;
             self.focus_editor = true;
         }

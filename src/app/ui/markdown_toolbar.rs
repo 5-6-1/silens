@@ -1,13 +1,13 @@
 //! The Markdown formatting strip: what a source side shows in the menu bar.
 //!
 //! Every button here produces one [`Format`] and nothing else — the command itself lives in
-//! `app::edit::markdown_format`, the same code the chords and (later) the toolbar of the rendered
+//! `configure::markdown::format`, the same code the chords and (later) the toolbar of the rendered
 //! side call. Keeping the buttons free of editing logic is what makes "one command, one undo step"
 //! true for every entry point at once.
 
 use egui::RichText;
 
-use crate::app::edit::markdown_format::Format;
+use crate::configure::markdown::format::Format;
 
 /// Draw the strip. Returns nothing: it writes the chosen command into `action`.
 pub(crate) fn bar(ui: &mut egui::Ui, action: &mut Option<Format>) {

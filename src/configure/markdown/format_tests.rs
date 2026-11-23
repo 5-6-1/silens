@@ -1,7 +1,7 @@
 //! The formatting commands, on the source text: what the toolbar and the chords do.
 
 use crate::app::doc::Doc;
-use crate::app::edit::markdown_format::{Format, apply, apply_link};
+use crate::configure::markdown::format::{Format, apply, apply_link};
 
 /// `Doc` has no `text()` in non-test builds; the tests read the buffer through the editor.
 fn text(doc: &Doc) -> String {

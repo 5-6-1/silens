@@ -17,6 +17,10 @@ use super::markdown_outline::{resolve_relative_targets, with_outline};
 use super::{Identity, Parameter, Render, RenderConfigure, View};
 use just_open::types::document::{Data, Document, Source};
 
+pub(crate) mod format;
+pub(crate) mod table;
+pub(crate) mod task;
+
 /// The widest the text column gets, in points. A measure of roughly 70–90 characters is what
 /// every reader, and every quick-look preview, settles on.
 const MEASURE: f32 = 780.0;
