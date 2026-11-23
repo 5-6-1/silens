@@ -48,12 +48,31 @@ pub(crate) struct WrapMap {
     rows: usize,
     /// The row that made the index give up, if any.
     long_row: LongRow,
+    /// The width the view offered last frame.
+    seen: f32,
+    /// How many frames in a row offered this width. A drag changes it every frame, and an index
+    /// measured for a width that is still moving is thrown away by the next pixel — so the map
+    /// waits for the width to hold still instead of rebuilding per frame.
+    steady: u8,
 }
 
 impl WrapMap {
     /// An empty index for a document of `rows` rows.
     pub(crate) fn new(usable: f32, metrics: wrap::Metrics, rows: usize) -> Self {
-        Self { starts: vec![0], usable, metrics, rows, long_row: None }
+        Self { starts: vec![0], usable, metrics, rows, long_row: None, seen: usable, steady: 2 }
+    }
+
+    /// Whether the view's width is still moving, so this index should stay as it is.
+    ///
+    /// Called once a frame with the width the view offers now. A width that keeps changing is a
+    /// window edge under the pointer: the index on screen is the one for the old width, and the
+    /// rows are drawn with it until the drag stops. Two frames at the same width (about 33 ms at
+    /// sixty frames a second) count as stopped.
+    pub(crate) fn settling(&mut self, usable: f32) -> bool {
+        let same = (self.seen - usable).abs() < 0.5;
+        self.seen = usable;
+        self.steady = if same { self.steady.saturating_add(1) } else { 0 };
+        self.steady < 2 && (self.usable - usable).abs() >= 0.5
     }
 
     /// The row that stopped the index for being longer than [`LINE_CAP`], if any.

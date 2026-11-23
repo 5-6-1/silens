@@ -28,6 +28,29 @@ fn without_wrapped_rows_every_visual_line_is_a_row() {
 }
 
 #[test]
+fn a_width_that_keeps_moving_keeps_the_index() {
+    // A window edge under the pointer: every frame brings a new width, and an index measured
+    // for the last one would be thrown away by the next pixel. Two frames at one width (about
+    // 33 ms at sixty a second) are what "the drag stopped" looks like.
+    let mut map = measured(&["one", "two"]);
+    for step in 1..=6 {
+        assert!(map.settling(WIDTH + step as f32), "a moving width rebuilds nothing");
+    }
+    // The drag stopped: the frame that first sees the resting width still holds the old index,
+    // and the next one is free to rebuild it — one rebuild, not one per pixel.
+    assert!(map.settling(WIDTH + 6.0), "the first frame at a resting width still holds");
+    assert!(!map.settling(WIDTH + 6.0), "the second frame may rebuild");
+    assert!(!map.settling(WIDTH + 6.0), "and it stays steady");
+}
+
+#[test]
+fn a_width_that_never_moved_does_not_rebuild() {
+    let mut map = measured(&["one", "two"]);
+    assert!(!map.settling(WIDTH));
+    assert!(!map.settling(WIDTH));
+}
+
+#[test]
 fn a_wrapped_row_owns_several_visual_lines() {
     let long = "a".repeat(25);
     let map = measured(&["one", &long, "three"]);

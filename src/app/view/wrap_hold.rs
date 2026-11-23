@@ -68,13 +68,13 @@ pub(crate) fn step(
     ui: &egui::Ui, doc: &Doc, settings: &mut ViewSettings<'_>, usable: f32, metrics: Metrics,
     top_row: Option<usize>,
 ) -> Hold {
-    // Three fields, borrowed one at a time so the frame can still read the rest of the view.
-    let width = *settings.wrap_width;
     *settings.wrap_width = usable;
     let elsewhere = settings.wrap_measured_elsewhere;
     // A first sight has nothing to protect: the map is built straight away, and only a map that
-    // already exists is kept across a width that is still moving.
-    if (width - usable).abs() >= 0.5 && settings.wrap_cache.is_some() {
+    // already exists is kept across a width that is still moving. Asking the map itself (rather
+    // than comparing one frame with the last) is what keeps a drag from rebuilding the index on
+    // every pixel: a rebuild costs a slice of measurement, and the next pixel discards it.
+    if settings.wrap_cache.as_mut().is_some_and(|map| map.settling(usable)) {
         return Hold { phase: Phase::Moving, offset: None };
     }
     let stale = settings
