@@ -6,6 +6,11 @@
 //! [`THRESHOLD`] is appended to `%TEMP%\just-open-stalls.log` with what the app was doing: was a
 //! button held, how big the window was, how many frames were painted and how many size changes
 //! arrived while it lasted. `JUST_OPEN_STALLS=off` turns it off; any other value is the file.
+//!
+//! A gap only counts while the window manager is resizing the window. An idle window does not ask
+//! for frames, so the gap from the last frame of the previous drag to the first frame of the next
+//! one is five seconds of nothing happening — useful to report only as noise, and it was mistaken
+//! for a freeze twice before this gate existed.
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -24,6 +29,8 @@ pub(crate) struct Stalls {
     paints: u64,
     /// Size changes since the last report, so a gap can say it happened during a drag.
     moved: u64,
+    /// Whether the previous frame ended inside the window manager's resize loop.
+    moving: bool,
     /// How long the previous frame's own drawing took, and what eframe measured as its CPU time.
     ///
     /// A gap whose `ui` is milliseconds but whose `outside` is seconds says the thread was not
@@ -43,15 +50,19 @@ impl Stalls {
     ///
     /// `held` is a mouse button, which is what tells a drag from an idle window, and `size` is the
     /// window in points at this frame, so a stall that only happens while resizing says so.
-    pub(crate) fn note(&mut self, held: bool, size: egui::Vec2) {
+    pub(crate) fn note(&mut self, held: bool, moving: bool, size: egui::Vec2) {
         let now = Instant::now();
         let Some(last) = self.entry.replace(now) else {
+            self.moving = moving;
             return;
         };
         let painted = std::mem::take(&mut self.paints);
         let moved = std::mem::take(&mut self.moved);
         let gap = now.duration_since(last);
-        if gap < THRESHOLD {
+        let was_moving = std::mem::replace(&mut self.moving, moving);
+        // Outside a resize, a long gap is the app waiting on purpose: nothing is owed, so nothing
+        // is late.
+        if gap < THRESHOLD || !(was_moving || moving) {
             return;
         }
         // Split the gap the only way that matters: what the frame itself did (`inside`), and what
@@ -121,9 +132,9 @@ mod tests {
     #[test]
     fn a_gap_shorter_than_the_threshold_is_not_a_stall() {
         let mut stalls = Stalls::default();
-        stalls.note(false, egui::Vec2::ZERO);
+        stalls.note(false, false, egui::Vec2::ZERO);
         // The second note happens microseconds later: nothing is written, and no path is set.
-        stalls.note(true, egui::Vec2::new(800.0, 600.0));
+        stalls.note(true, true, egui::Vec2::new(800.0, 600.0));
         assert!(stalls.log.is_none());
         assert!(stalls.entry.is_some());
     }
@@ -131,7 +142,7 @@ mod tests {
     #[test]
     fn a_frame_that_never_asked_for_itself_starts_the_clock_without_reporting() {
         let mut stalls = Stalls::new();
-        stalls.note(false, egui::Vec2::new(640.0, 480.0));
+        stalls.note(false, false, egui::Vec2::new(640.0, 480.0));
         assert!(stalls.entry.is_some(), "the first frame only starts the clock");
         stalls.leave(4.0, Some(6.0));
         assert!(stalls.exit.is_some(), "the end of a frame is what splits the next gap");
@@ -143,11 +154,36 @@ mod tests {
     #[test]
     fn a_size_change_is_counted_between_reports() {
         let mut stalls = Stalls::default();
-        stalls.note(false, egui::Vec2::new(640.0, 480.0));
+        stalls.note(false, true, egui::Vec2::new(640.0, 480.0));
         stalls.moved();
         stalls.moved();
         assert_eq!(stalls.moved, 2);
-        stalls.note(false, egui::Vec2::new(640.0, 480.0));
+        stalls.note(false, true, egui::Vec2::new(640.0, 480.0));
         assert_eq!(stalls.moved, 0, "a report takes the count with it");
+    }
+
+    #[test]
+    fn a_gap_between_two_idle_frames_is_not_a_stall() {
+        let mut stalls = Stalls::default();
+        stalls.note(false, false, egui::Vec2::new(640.0, 480.0));
+        stalls.leave(2.0, Some(3.0));
+        // Step the clock past the threshold the way a five second pause would.
+        stalls.entry = Some(std::time::Instant::now() - std::time::Duration::from_secs(5));
+        stalls.note(false, false, egui::Vec2::new(640.0, 480.0));
+        assert!(stalls.log.is_none(), "an idle wait is not a stall");
+    }
+
+    #[test]
+    fn a_gap_inside_the_resize_loop_is_a_stall() {
+        let mut stalls = Stalls::default();
+        stalls.note(false, true, egui::Vec2::new(640.0, 480.0));
+        stalls.leave(2.0, Some(3.0));
+        stalls.entry = Some(std::time::Instant::now() - std::time::Duration::from_secs(5));
+        let path = std::env::temp_dir().join(format!("just-open-stall-{}.log", std::process::id()));
+        stalls.log = Some(path.clone());
+        stalls.note(false, true, egui::Vec2::new(640.0, 480.0));
+        let written = std::fs::read_to_string(&path).unwrap_or_default();
+        let _ = std::fs::remove_file(&path);
+        assert!(written.contains("stall"), "a gap inside the loop is what a stall is: {written:?}");
     }
 }

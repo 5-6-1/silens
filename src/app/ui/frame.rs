@@ -25,7 +25,7 @@ impl App {
             let size = input.viewport().inner_rect.map_or(egui::Vec2::ZERO, |rect| rect.size());
             (input.pointer.any_down(), size)
         });
-        self.stalls.note(held, size);
+        self.stalls.note(held, crate::text::window_edges::resizing(), size);
         // The heartbeat asks a different question: while a resize keeps asking for frames, does
         // the UI thread keep reaching them, and does a second thread stay alive meanwhile?
         self.watch.tick(size.x, size.y);

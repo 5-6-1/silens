@@ -65,6 +65,10 @@ unsafe extern "system" {
     fn IsZoomed(hwnd: Hwnd) -> i32;
 
     fn GetDpiForWindow(hwnd: Hwnd) -> u32;
+
+    fn SetTimer(hwnd: Hwnd, id: usize, millis: u32, callback: *mut c_void) -> usize;
+    fn KillTimer(hwnd: Hwnd, id: usize) -> i32;
+    fn InvalidateRect(hwnd: Hwnd, rect: *const Rect, erase: i32) -> i32;
 }
 
 /// Which border the point is on, if any.
@@ -103,6 +107,7 @@ const SUBCLASS_ID: usize = 0x6a6f_6564_6765;
 pub(crate) fn install(hwnd: isize) {
     use std::sync::atomic::{AtomicIsize, Ordering};
     static INSTALLED: AtomicIsize = AtomicIsize::new(0);
+    THROTTLE.store(std::env::var_os("JUST_OPEN_THROTTLE_PAINT").is_some(), Ordering::Relaxed);
     if INSTALLED.swap(hwnd, Ordering::SeqCst) == hwnd {
         return;
     }
@@ -161,13 +166,115 @@ unsafe extern "system" fn border(
         }
     }
     trace(msg, lparam);
+    if msg == WM_ENTERSIZEMOVE {
+        RESIZING.store(true, Ordering::Relaxed);
+        if THROTTLE.load(Ordering::Relaxed) {
+            // The window manager is about to send one resize per mouse movement; a paint per timer
+            // tick instead keeps the frame rate steady and leaves the message loop free to read
+            // the next movement.
+            // SAFETY: `hwnd` is the live window this subclass is installed on.
+            unsafe {
+                SetTimer(hwnd, TIMER_ID, TIMER_MS, std::ptr::null_mut());
+            }
+        }
+    } else if msg == WM_EXITSIZEMOVE {
+        RESIZING.store(false, Ordering::Relaxed);
+        if THROTTLE.load(Ordering::Relaxed) {
+            // Flush the size the drag ended on, or the window would keep the last one it replayed
+            // and the app would draw into a viewport that no longer matches the window.
+            // SAFETY: the timer was set on this window; killing it late is harmless.
+            unsafe {
+                KillTimer(hwnd, TIMER_ID);
+                let pending = PENDING.lock().ok().and_then(|mut slot| slot.take());
+                if let Some(size) = pending {
+                    DefSubclassProc(hwnd, WM_SIZE, 0, size);
+                }
+                let _ = InvalidateRect(hwnd, std::ptr::null(), 0);
+            }
+        }
+    } else if THROTTLE.load(Ordering::Relaxed) && resizing() {
+        if msg == WM_TIMER && wparam == TIMER_ID {
+            // A tick replays the newest size and then asks for the one paint this interval is
+            // allowed. The replay goes through the previous procedure with the original message, so
+            // winit sees the same size it would have seen immediately.
+            let pending = PENDING.lock().ok().and_then(|mut slot| slot.take());
+            if let Some(size) = pending {
+                // SAFETY: the same window and the message its own procedure expects.
+                unsafe {
+                    DefSubclassProc(hwnd, WM_SIZE, 0, size);
+                }
+            }
+            // SAFETY: the rectangle is null, which means the whole client area.
+            unsafe {
+                let _ = InvalidateRect(hwnd, std::ptr::null(), 0);
+            }
+            return 0;
+        }
+        if msg == WM_SIZE {
+            // Keep the newest size, act on it at the next tick.
+            if let Ok(mut slot) = PENDING.lock() {
+                *slot = Some(lparam);
+            }
+            return 0;
+        }
+        if msg == WM_PAINT {
+            // Every size message asks for a paint of its own; dropping them until the next tick is
+            // the whole point of the timer.
+            return 0;
+        }
+    }
+    let started = std::time::Instant::now();
     // SAFETY: everything else belongs to the previous procedure in the chain.
-    unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) }
+    let result = unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) };
+    // A message that takes long enough to feel says where the freeze is: inside the window
+    // procedure (winit → eframe → present), rather than Windows sitting on the message.
+    let spent = started.elapsed();
+    if spent >= std::time::Duration::from_millis(200) {
+        trace_slow(msg, spent);
+    }
+    result
 }
 
 const WM_SIZE: Uint = 0x0005;
+const WM_PAINT: Uint = 0x000F;
+const WM_TIMER: Uint = 0x0113;
 const WM_ENTERSIZEMOVE: Uint = 0x0231;
 const WM_EXITSIZEMOVE: Uint = 0x0232;
+
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// Whether Windows is inside its own resize loop right now.
+///
+/// The modal loop runs inside `DefSubclassProc(WM_NCLBUTTONDOWN)`, so from out here the only way to
+/// see it is the pair of messages it brackets: a gap between frames means something quite
+/// different inside that loop (the window was being dragged) than outside it (the reader simply
+/// was not typing).
+static RESIZING: AtomicBool = AtomicBool::new(false);
+
+/// Whether the window manager is currently moving or sizing the window.
+pub(crate) fn resizing() -> bool {
+    RESIZING.load(Ordering::Relaxed)
+}
+
+/// Whether paints are coalesced onto a timer while the window is being dragged.
+///
+/// Off by default and switched per run through `JUST_OPEN_THROTTLE_PAINT`: it changes how often the
+/// window is allowed to present during a resize, which is the knob that decides whether a drag
+/// feels smooth or pays for every message Windows sends.
+static THROTTLE: AtomicBool = AtomicBool::new(false);
+
+/// The size Windows last asked for while a drag was in flight, held instead of acted on.
+///
+/// A resize message makes eframe paint, and that paint presents: on this machine a present can take
+/// seconds, and because the message is delivered synchronously the whole drag waits with it. Holding
+/// the size and replaying only the latest one from the timer means the loop never presents more often
+/// than once per tick.
+static PENDING: std::sync::Mutex<Option<Lparam>> = std::sync::Mutex::new(None);
+
+/// The timer that stands in for the resize messages while a drag is in progress.
+const TIMER_ID: usize = 0x6a6f_6472;
+/// One frame per timer tick; the same `USER_TIMER_MINIMUM` GPUI asks for.
+const TIMER_MS: u32 = 10;
 
 /// Write the resize messages to `%TEMP%\edges.log` when `JUST_OPEN_EDGES_LOG` is set.
 ///
@@ -176,7 +283,7 @@ const WM_EXITSIZEMOVE: Uint = 0x0232;
 /// window manager is waiting for us".
 fn trace(msg: Uint, lparam: Lparam) {
     if std::env::var_os("JUST_OPEN_EDGES_LOG").is_none()
-        || !matches!(msg, WM_SIZE | WM_ENTERSIZEMOVE | WM_EXITSIZEMOVE)
+        || !matches!(msg, WM_SIZE | WM_PAINT | WM_ENTERSIZEMOVE | WM_EXITSIZEMOVE)
     {
         return;
     }
@@ -189,6 +296,21 @@ fn trace(msg: Uint, lparam: Lparam) {
     let path = std::env::temp_dir().join("edges.log");
     if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
         let _ = writeln!(file, "{millis} msg 0x{msg:04X} {width}x{height}");
+    }
+}
+
+/// Write a message whose handling alone took longer than the eye can miss.
+fn trace_slow(msg: Uint, spent: std::time::Duration) {
+    if std::env::var_os("JUST_OPEN_EDGES_LOG").is_none() {
+        return;
+    }
+    use std::io::Write;
+    use std::time::{SystemTime, UNIX_EPOCH};
+    let millis =
+        SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |elapsed| elapsed.as_millis());
+    let path = std::env::temp_dir().join("edges.log");
+    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(file, "{millis} slow 0x{msg:04X} {}ms", spent.as_millis());
     }
 }
 
