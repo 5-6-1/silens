@@ -5,8 +5,12 @@
 //! because then a repaint was wanted and did not happen. And the cause of such a gap is either
 //! the UI thread being blocked (our code, or a driver call inside our code) or the whole process
 //! being starved — so a second thread keeps ticking, and the log records whether it kept ticking
-//! through the gap. `JUST_OPEN_WATCH` turns it on; nothing is written without it.
+//! through the gap. It is on by default and writes `%TEMP%\just-open-watch.log`: a window that is
+//! open has no console to read, and a stall the reader can feel should leave a record even when it
+//! was started by a double click. `JUST_OPEN_WATCH=off` turns it off.
 
+use std::io::Write;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
@@ -27,7 +31,7 @@ pub(crate) struct Watch {
 }
 
 impl Watch {
-    /// Start the heartbeat, if the environment asked for one.
+    /// Start the heartbeat unless the environment turns it off.
     pub(crate) fn start() -> Self {
         let watch = Watch {
             frames: Arc::new(AtomicU64::new(0)),
@@ -35,9 +39,9 @@ impl Watch {
             size: Arc::new(AtomicU64::new(0)),
             started: Instant::now(),
         };
-        if std::env::var_os("JUST_OPEN_WATCH").is_none() {
+        let Some(path) = chosen_path() else {
             return watch;
-        }
+        };
         let frames = watch.frames.clone();
         let moving_until = watch.moving_until.clone();
         let started = watch.started;
@@ -61,7 +65,13 @@ impl Watch {
                 quiet += TICK.as_millis() as u64;
                 if quiet >= QUIET && quiet / QUIET > reported {
                     reported = quiet / QUIET;
-                    eprintln!("[watch] ui quiet {quiet}ms while resizing; heartbeat alive");
+                    let at = now();
+                    let line = format!("{at:>8} ui quiet {quiet}ms heartbeat alive\n");
+                    if let Ok(mut file) =
+                        std::fs::OpenOptions::new().create(true).append(true).open(&path)
+                    {
+                        let _ = file.write_all(line.as_bytes());
+                    }
                 }
             }
         });
@@ -86,4 +96,18 @@ impl Watch {
     fn remember(&self, size: u64) {
         self.size.store(size, Ordering::Relaxed);
     }
+}
+
+/// Where the heartbeat writes: `%TEMP%\just-open-watch.log` unless the environment says otherwise.
+fn chosen_path() -> Option<PathBuf> {
+    match std::env::var_os("JUST_OPEN_WATCH") {
+        Some(value) if value == "off" => None,
+        Some(value) if value == "on" => Some(default_path()),
+        Some(value) => Some(PathBuf::from(value)),
+        None => Some(default_path()),
+    }
+}
+
+fn default_path() -> PathBuf {
+    std::env::temp_dir().join("just-open-watch.log")
 }

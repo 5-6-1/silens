@@ -1,10 +1,11 @@
-//! Watches for the frames that never came, on demand.
+//! Watches for the frames that never came.
 //!
 //! A frame that takes long is measured by [`super::perf::Frames`]; a stall is the other shape of
 //! the same complaint: no frame arrives at all for a while, because the shell is stuck somewhere
-//! outside `frame_body` — resizing the window, uploading a texture, waking the event loop. Set
-//! `JUST_OPEN_STALLS=<path>` and every gap over [`THRESHOLD`] is appended with what the app was
-//! doing: whether a button was held, and how big the window was at both ends of the gap.
+//! outside `frame_body` — presenting, resizing the window, waking the event loop. A gap over
+//! [`THRESHOLD`] is appended to `%TEMP%\just-open-stalls.log` with what the app was doing: was a
+//! button held, how big the window was, how many frames were painted and how many size changes
+//! arrived while it lasted. `JUST_OPEN_STALLS=off` turns it off; any other value is the file.
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -19,12 +20,17 @@ pub(crate) struct Stalls {
     entry: Option<Instant>,
     exit: Option<Instant>,
     log: Option<PathBuf>,
+    /// Frames painted since the last report, so a gap can say whether the thread was busy.
+    paints: u64,
+    /// Size changes since the last report, so a gap can say it happened during a drag.
+    moved: u64,
 }
 
 impl Stalls {
-    /// Start watching when the environment asks for it.
+    /// Start watching. On by default: a stall is worth a line on disk, and a line only appears
+    /// when one happened.
     pub(crate) fn new() -> Self {
-        Self { log: std::env::var_os("JUST_OPEN_STALLS").map(PathBuf::from), ..Self::default() }
+        Self { log: chosen_path(), ..Self::default() }
     }
 
     /// Note the start of a frame; a long gap since the last one is written out.
@@ -36,6 +42,8 @@ impl Stalls {
         let Some(last) = self.entry.replace(now) else {
             return;
         };
+        let painted = std::mem::take(&mut self.paints);
+        let moved = std::mem::take(&mut self.moved);
         let gap = now.duration_since(last);
         if gap < THRESHOLD {
             return;
@@ -52,7 +60,8 @@ impl Stalls {
             return;
         };
         let line = format!(
-            "stall {gap_ms:.0} held={held} size={:.0}x{:.0} inside={inside_ms:.0} outside={:.0}",
+            "stall {gap_ms:.0} held={held} size={:.0}x{:.0} inside={inside_ms:.0} outside={:.0} \
+             paints={painted} moved={moved}",
             size.x,
             size.y,
             gap_ms - inside_ms
@@ -66,8 +75,28 @@ impl Stalls {
     pub(crate) fn leave(&mut self) {
         if self.entry.is_some() {
             self.exit = Some(Instant::now());
+            self.paints += 1;
         }
     }
+
+    /// Note a change of window size, so a stall can say whether the window was being dragged.
+    pub(crate) fn moved(&mut self) {
+        self.moved += 1;
+    }
+}
+
+/// Where stalls go: `%TEMP%\just-open-stalls.log` unless the environment says otherwise.
+fn chosen_path() -> Option<PathBuf> {
+    match std::env::var_os("JUST_OPEN_STALLS") {
+        Some(value) if value == "off" => None,
+        Some(value) if value == "on" => Some(default_path()),
+        Some(value) => Some(PathBuf::from(value)),
+        None => Some(default_path()),
+    }
+}
+
+fn default_path() -> PathBuf {
+    std::env::temp_dir().join("just-open-stalls.log")
 }
 
 #[cfg(test)]
@@ -91,5 +120,17 @@ mod tests {
         assert!(stalls.entry.is_some(), "the first frame only starts the clock");
         stalls.leave();
         assert!(stalls.exit.is_some(), "the end of a frame is what splits the next gap");
+        assert_eq!(stalls.paints, 1);
+    }
+
+    #[test]
+    fn a_size_change_is_counted_between_reports() {
+        let mut stalls = Stalls::default();
+        stalls.note(false, egui::Vec2::new(640.0, 480.0));
+        stalls.moved();
+        stalls.moved();
+        assert_eq!(stalls.moved, 2);
+        stalls.note(false, egui::Vec2::new(640.0, 480.0));
+        assert_eq!(stalls.moved, 0, "a report takes the count with it");
     }
 }

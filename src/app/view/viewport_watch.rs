@@ -1,14 +1,13 @@
-//! How often the window changes size, one line a second while `JUST_OPEN_TIMING` is on.
+//! How often the window changes size, and the count a stall report uses.
 
-/// Count size changes and report them once a second.
+/// Count size changes, and report them once a second while `JUST_OPEN_TIMING` is on.
 ///
 /// Resizing is the one thing that makes the swap chain be recreated, and a display driver that
 /// faults while doing it is why this number is worth knowing: a drag is a burst of numbers like
-/// `resize 47/s`, and a quiet window is `resize 0/s`.
+/// `resize 47/s`, and a quiet window is `resize 0/s`. The count itself runs always (it is an
+/// integer compare): a stall report says how many size changes happened while the frame was late,
+/// which is what tells a drag from an idle window.
 pub(crate) fn note(app: &mut crate::App, ctx: &egui::Context) {
-    if std::env::var_os("JUST_OPEN_TIMING").is_none() {
-        return;
-    }
     let size = ctx.input(|input| input.viewport().inner_rect.map(|rect| rect.size()));
     let Some(size) = size else {
         return;
@@ -17,6 +16,10 @@ pub(crate) fn note(app: &mut crate::App, ctx: &egui::Context) {
     if app.viewport_size != Some(size) {
         app.viewport_size = Some(size);
         app.resizes += 1;
+        app.stalls.moved();
+    }
+    if std::env::var_os("JUST_OPEN_TIMING").is_none() {
+        return;
     }
     let now = std::time::Instant::now();
     let since = *app.resize_since.get_or_insert(now);
