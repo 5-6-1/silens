@@ -211,26 +211,22 @@ pub(crate) fn native_options(settings: &Settings) -> eframe::NativeOptions {
         return options;
     }
     let mut wgpu = eframe::WgpuConfiguration::default();
-    // Two frames of queue, not one. A window being dragged resizes its swap chain on every
-    // frame, and DXGI cannot resize while a presented image is still in flight: with one frame
-    // of slack there is nothing to wait on, and wgpu 30 answers that with a validation panic —
-    // "Failed to wait for GPU to come idle before reconfiguring the Surface" (see
-    // `%TEMP%\just-open-panic.log`), which is the crash a drag used to cause. Two frames is also
-    // wgpu's own default and what Chromium asks for, and it is the same reason egui-wgpu gives
-    // macOS three drawables while a window is being resized (`configure_surface`,
-    // macos-window-resize-jitter-fix).
+    // The same surface the other editor on this machine asks for: vsynced, one frame of latency.
     //
-    // Present mode stays unthrottled: a software adapter (WARP) is what a failed display driver
-    // leaves behind, and there a vsynced queue is where milliseconds turn into seconds. Nothing
-    // is waiting for a display that is already working. `JUST_OPEN_PRESENT` exists to measure
-    // the other one.
+    // A queue that presents as fast as it can is not what a display driver in a failed state
+    // wants, and the frame it buys back is invisible next to a 16 ms frame budget. One frame of
+    // latency with vsync also means DXGI reconfigures a swap chain whose presented image has
+    // already retired; the validation panic this used to cause
+    // ("Failed to wait for GPU to come idle before reconfiguring the Surface") is logged now
+    // instead of ending the process (see `app::gpu`), and the unthrottled mode is still one
+    // environment variable away when it has to be measured (`JUST_OPEN_PRESENT`).
     let present_mode = if unthrottled {
         eframe::wgpu::PresentMode::AutoNoVsync
     } else {
         eframe::wgpu::PresentMode::AutoVsync
     };
     wgpu.surface =
-        eframe::egui_wgpu::SurfaceConfig { present_mode, desired_maximum_frame_latency: Some(2) };
+        eframe::egui_wgpu::SurfaceConfig { present_mode, desired_maximum_frame_latency: Some(1) };
     if let eframe::egui_wgpu::WgpuSetup::CreateNew(setup) = &mut wgpu.wgpu_setup {
         setup.native_adapter_selector = Some(std::sync::Arc::new(any_working_adapter));
     }
