@@ -189,7 +189,13 @@ pub(crate) fn native_options(settings: &Settings) -> eframe::NativeOptions {
     // resize storm, and a queue that presents as fast as it can is not what a driver in that state
     // needs. `JUST_OPEN_PRESENT` measures the other one.
     let unthrottled = std::env::var("JUST_OPEN_PRESENT").map_or(true, |asked| asked != "vsync");
-    let options = eframe::NativeOptions {
+    // A present that waits for a vertical blank runs inside the message loop Windows owns while
+    // the reader drags a window edge. If the compositor is waiting for that resize to finish, the
+    // wait is a deadlock, and it shows up as a freeze of a second or two in the middle of a drag —
+    // the frame handed over one blank later costs 16 ms, the freeze costs two seconds.
+    // `JUST_OPEN_VSYNC=on` asks for the wait back.
+    let vsync = std::env::var_os("JUST_OPEN_VSYNC").is_some_and(|asked| asked == "on");
+    let mut options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size(crate::app::startup::startup_size())
             .with_min_inner_size([520.0, 340.0])
@@ -205,6 +211,7 @@ pub(crate) fn native_options(settings: &Settings) -> eframe::NativeOptions {
         renderer: chosen(settings),
         ..Default::default()
     };
+    options.glow_options.vsync = vsync;
     if options.renderer != eframe::Renderer::Wgpu {
         return options;
     }
