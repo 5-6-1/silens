@@ -122,6 +122,15 @@ pub(crate) fn open(app: crate::App) -> eframe::Result<()> {
         Box::new(move |cc| {
             crate::theme::apply(&cc.egui_ctx);
             app::fonts::install_fonts(&cc.egui_ctx, app::fonts::chosen_face().as_deref());
+            // A swap chain cannot be reconfigured while an image is still in flight, and wgpu's
+            // default answer to that is a panic that took the window down in the middle of a
+            // drag ("Failed to wait for GPU to come idle before reconfiguring the Surface").
+            // Capturing the error makes it a log line: the next frame configures again.
+            if let Some(state) = cc.wgpu_render_state.as_ref() {
+                state.device.on_uncaptured_error(std::sync::Arc::new(|error| {
+                    crate::app::gpu::record(&format!("{error}"));
+                }));
+            }
             // Markdown images go through egui's image loaders; without this call every
             // `![](…)` stays blank no matter what the renderer asks for.
             egui_extras::install_image_loaders(&cc.egui_ctx);
@@ -180,11 +189,15 @@ pub(crate) fn native_options(settings: &Settings) -> eframe::NativeOptions {
     // resize storm, and a queue that presents as fast as it can is not what a driver in that state
     // needs. `JUST_OPEN_PRESENT` measures the other one.
     let unthrottled = std::env::var("JUST_OPEN_PRESENT").map_or(true, |asked| asked != "vsync");
+    // `JUST_OPEN_DECORATED` asks Windows to draw the frame instead of us. The only reason to want
+    // that is to find out whether the stalls a resize causes belong to a frameless window: a
+    // decorated window's present path goes through DWM's own resize handling.
+    let decorated = std::env::var_os("JUST_OPEN_DECORATED").is_some();
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size(crate::app::startup::startup_size())
             .with_min_inner_size([520.0, 340.0])
-            .with_decorations(false)
+            .with_decorations(!decorated)
             // Shown by the first painted frame, not before it (see `open`).
             .with_visible(false)
             // Mica needs the desktop to show through what the window does not paint; without
