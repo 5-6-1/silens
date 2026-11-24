@@ -27,6 +27,10 @@ type SubclassProc =
     Option<unsafe extern "system" fn(Hwnd, Uint, Wparam, Lparam, usize, usize) -> Lresult>;
 
 const WM_NCHITTEST: Uint = 0x0084;
+/// Sent when the window manager starts its own loop for an interactive move or resize.
+const WM_ENTERSIZEMOVE: Uint = 0x0231;
+/// Sent when that loop ends.
+const WM_EXITSIZEMOVE: Uint = 0x0232;
 const HTLEFT: Lresult = 10;
 const HTRIGHT: Lresult = 11;
 const HTTOP: Lresult = 12;
@@ -120,9 +124,73 @@ pub(crate) fn install(hwnd: isize) {
     }
 }
 
+/// Whether the window manager is inside its interactive resize loop right now.
+///
+/// Windows runs that loop itself: while it lasts, a repaint we merely ask for is not delivered
+/// until the loop's next timer, which on this machine showed up as one-frame-per-tick gaps of a
+/// second or more. A frame that knows it is being resized can ask for the next one at once.
+static RESIZING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Whether the user is dragging a window edge, as the window manager told us.
+pub(crate) fn resizing() -> bool {
+    RESIZING.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// How close to the window's border a drag can begin, in logical pixels.
+pub(crate) const REACH: f32 = 12.0;
+
+/// Whether a pointer is within [`REACH`] of a border, where a drag is the next thing it can do.
+pub(crate) fn near_edge(pointer: egui::Pos2, rect: egui::Rect) -> bool {
+    let left = (pointer.x - rect.left()).abs();
+    let right = (rect.right() - pointer.x).abs();
+    let top = (pointer.y - rect.top()).abs();
+    let bottom = (rect.bottom() - pointer.y).abs();
+    left.min(right).min(top).min(bottom) < REACH
+}
+
+#[cfg(test)]
+mod near_edge_tests {
+    use super::{REACH, near_edge};
+
+    fn rect() -> egui::Rect {
+        egui::Rect::from_min_max(egui::pos2(100.0, 50.0), egui::pos2(900.0, 650.0))
+    }
+
+    #[test]
+    fn every_border_is_within_reach() {
+        assert!(near_edge(egui::pos2(100.0, 300.0), rect()), "left");
+        assert!(near_edge(egui::pos2(900.0, 300.0), rect()), "right");
+        assert!(near_edge(egui::pos2(400.0, 50.0), rect()), "top");
+        assert!(near_edge(egui::pos2(400.0, 650.0), rect()), "bottom");
+    }
+
+    #[test]
+    fn a_corner_is_within_reach_from_either_side() {
+        assert!(near_edge(egui::pos2(101.0, 51.0), rect()));
+        assert!(near_edge(egui::pos2(899.0, 649.0), rect()));
+    }
+
+    #[test]
+    fn the_middle_of_the_window_is_away_from_every_border() {
+        assert!(!near_edge(egui::pos2(500.0, 350.0), rect()));
+        assert!(!near_edge(egui::pos2(100.0 + REACH, 350.0), rect()));
+    }
+}
+
 unsafe extern "system" fn border(
     hwnd: Hwnd, msg: Uint, wparam: Wparam, lparam: Lparam, _id: usize, _data: usize,
 ) -> Lresult {
+    match msg {
+        // The window manager enters its own message loop for the drag: remember it, so the frame
+        // loop can keep painting instead of waiting for a timer it does not control.
+        WM_ENTERSIZEMOVE => {
+            RESIZING.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+        WM_EXITSIZEMOVE => {
+            RESIZING.store(false, std::sync::atomic::Ordering::Relaxed);
+        }
+        _ => {}
+    }
     if msg == WM_NCHITTEST {
         // SAFETY: the calls below only read geometry of a live window and the cursor.
         unsafe {
