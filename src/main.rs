@@ -101,6 +101,9 @@ pub(crate) struct App {
     pub(crate) frames: crate::app::perf::Frames,
     /// Gaps between frames, running only when `JUST_OPEN_STALLS` names a file.
     pub(crate) stalls: crate::app::stall::Stalls,
+    /// A second thread that keeps ticking, so a stall can be blamed on us or on the machine
+    /// (running only when `JUST_OPEN_WATCH` is set).
+    pub(crate) watch: crate::app::watch::Watch,
     /// How long the last frame really took, in milliseconds: a resize the view cannot keep up
     /// with shows the busy arc, one that stays smooth shows nothing.
     pub(crate) frame_ms: f32,
@@ -205,6 +208,7 @@ impl App {
             hidden_until_painted: false,
             frames: crate::app::perf::Frames::new(),
             stalls: crate::app::stall::Stalls::new(),
+            watch: crate::app::watch::Watch::start(),
             frame_ms: 0.0,
             viewport_size: None,
             resizes: 0,

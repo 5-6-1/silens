@@ -26,6 +26,9 @@ impl App {
             (input.pointer.any_down(), size)
         });
         self.stalls.note(held, size);
+        // The heartbeat asks a different question: while a resize keeps asking for frames, does
+        // the UI thread keep reaching them, and does a second thread stay alive meanwhile?
+        self.watch.tick(size.x, size.y);
         // A command changed something on the server's thread: the window has to be told, or it
         // keeps the pixels from before the command.
         if self.drain_control(ui.ctx()) {
