@@ -255,26 +255,6 @@ impl App {
         self.hints_strip(&ctx, prompt);
 
         self.overlays(&ctx);
-        // While the window manager is dragging an edge it owns the message loop, and a repaint we
-        // merely ask for waits for its timer: ask again from inside each frame instead, so the
-        // window keeps up with the edge instead of moving in one-second steps.
-        if crate::text::window_edges::resizing() {
-            ctx.request_repaint();
-        }
-        // An idle window still has to notice a drag starting: one frame a quarter of a second keeps
-        // the wait from being longer than that without painting at a rate a text viewer cannot use.
-        ctx.request_repaint_after(std::time::Duration::from_millis(250));
-        // A pointer moving along an edge is about to start a drag: keep the loop warm so the first
-        // resize lands on the frame the drag starts, not a quarter of a second in. A parked mouse
-        // must not keep it awake, so this needs movement as well as proximity.
-        let pointer = ctx.input(|input| input.pointer.hover_pos());
-        let moving = ctx.input(|input| input.pointer.delta() != egui::Vec2::ZERO);
-        if moving
-            && pointer
-                .is_some_and(|at| crate::text::window_edges::near_edge(at, ctx.content_rect()))
-        {
-            ctx.request_repaint();
-        }
         // The last word on the pointer: a pass that skipped the body still has to keep the I-beam
         // while a selection is dragged, or the cursor blinks between passes (m17923).
         if crate::configure::plain::dragging_text(&ctx) {
