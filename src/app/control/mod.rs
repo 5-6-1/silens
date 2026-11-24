@@ -21,4 +21,5 @@ pub(crate) mod op;
 pub(crate) mod op_body;
 pub(crate) mod op_run;
 pub(crate) mod perf;
+pub(crate) mod stall;
 pub(crate) mod startup;

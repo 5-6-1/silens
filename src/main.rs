@@ -99,6 +99,8 @@ pub(crate) struct App {
     pub(crate) hidden_until_painted: bool,
     /// Frame clock, running only when `JUST_OPEN_FRAMES` names a file.
     pub(crate) frames: crate::app::perf::Frames,
+    /// Gaps between frames, running only when `JUST_OPEN_STALLS` names a file.
+    pub(crate) stalls: crate::app::stall::Stalls,
     /// How long the last frame really took, in milliseconds: a resize the view cannot keep up
     /// with shows the busy arc, one that stays smooth shows nothing.
     pub(crate) frame_ms: f32,
@@ -202,6 +204,7 @@ impl App {
             timed_first_frame: false,
             hidden_until_painted: false,
             frames: crate::app::perf::Frames::new(),
+            stalls: crate::app::stall::Stalls::new(),
             frame_ms: 0.0,
             viewport_size: None,
             resizes: 0,

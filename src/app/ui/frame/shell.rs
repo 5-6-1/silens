@@ -17,6 +17,7 @@ impl eframe::App for App {
             self.frame_body(ui);
         }));
         self.frames.end();
+        self.stalls.leave();
         // The last frame's real cost: a resize that cannot keep up is what the spinner is for.
         self.frame_ms = started.elapsed().as_secs_f32() * 1000.0;
         if result.is_err() {

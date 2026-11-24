@@ -20,6 +20,12 @@ impl App {
 
     pub(crate) fn frame_body(&mut self, ui: &mut egui::Ui) {
         theme::begin_frame();
+        // A stall is a gap between frames, so it is noted before anything else in the frame runs.
+        let (held, size) = ui.ctx().input(|input| {
+            let size = input.viewport().inner_rect.map_or(egui::Vec2::ZERO, |rect| rect.size());
+            (input.pointer.any_down(), size)
+        });
+        self.stalls.note(held, size);
         // A command changed something on the server's thread: the window has to be told, or it
         // keeps the pixels from before the command.
         if self.drain_control(ui.ctx()) {
