@@ -175,6 +175,11 @@ pub(crate) fn open(app: crate::App) -> eframe::Result<()> {
 
 /// The window options, with the backend and a wgpu setup that will take the software device.
 pub(crate) fn native_options(settings: &Settings) -> eframe::NativeOptions {
+    // The unthrottled present mode exists for wgpu (see below). The OpenGL path keeps eframe's
+    // default of one present per vertical blank: this machine's display driver bugchecks under a
+    // resize storm, and a queue that presents as fast as it can is not what a driver in that state
+    // needs. `JUST_OPEN_PRESENT` measures the other one.
+    let unthrottled = std::env::var("JUST_OPEN_PRESENT").map_or(true, |asked| asked != "vsync");
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size(crate::app::startup::startup_size())
@@ -206,7 +211,6 @@ pub(crate) fn native_options(settings: &Settings) -> eframe::NativeOptions {
     // leaves behind, and there a vsynced queue is where milliseconds turn into seconds. Nothing
     // is waiting for a display that is already working. `JUST_OPEN_PRESENT` exists to measure
     // the other one.
-    let unthrottled = std::env::var("JUST_OPEN_PRESENT").map_or(true, |asked| asked != "vsync");
     let present_mode = if unthrottled {
         eframe::wgpu::PresentMode::AutoNoVsync
     } else {
