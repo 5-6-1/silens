@@ -18,3 +18,16 @@ pub(crate) fn ime(ctx: &egui::Context, doc: &Doc) {
         eprintln!("[input] buffer chars={} caret={line}:{column}", doc.text().chars().count());
     }
 }
+
+/// `JUST_OPEN_OFFSET_LOG`: why the view sits where it sits this frame.
+pub(crate) fn offset(
+    offset: f32, held: Option<f32>, max_offset: f32, lines: usize, viewport_h: f32, scroll: f32,
+    follow: bool,
+) {
+    if std::env::var_os("JUST_OPEN_OFFSET_LOG").is_some() {
+        eprintln!(
+            "[offset] {offset:.1} held={held:?} max={max_offset:.1} lines={lines} \
+             vh={viewport_h:.1} scroll={scroll:.1} follow={follow}"
+        );
+    }
+}

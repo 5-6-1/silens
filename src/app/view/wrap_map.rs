@@ -118,11 +118,27 @@ impl WrapMap {
 
     /// Visual lines in the whole document, as far as the index can tell.
     ///
-    /// Rows the walk has not reached yet count as one line each. Without this the scroll range
-    /// grew from the top as the index filled in, so a jump to row 3 000 000 of a half-walked
-    /// file was clamped to the row the walk had reached.
+    /// Rows the walk has not reached yet are counted at the density it has measured so far: a
+    /// file whose rows wrap three times is three times as tall everywhere, so assuming one line
+    /// per unmeasured row made the scroll range grow from the top as the walk filled in. A jump
+    /// to the middle of a half-walked file was then clamped to the walked part, and the reader's
+    /// page moved under them every time the index was rebuilt for a new width.
     pub(crate) fn total_estimate(&self) -> usize {
-        self.total() + self.rows.saturating_sub(self.measured())
+        let measured = self.measured();
+        let rest = self.rows.saturating_sub(measured);
+        if measured == 0 || rest == 0 {
+            return self.total() + rest;
+        }
+        // The rows still to be walked are counted at the density the walk has already seen:
+        // assuming one line per row collapsed the scroll range of a wrapped file to a quarter
+        // of its real height, which pulled the page up on every rebuild.
+        let density = self.total() as f64 / measured as f64;
+        self.total() + (rest as f64 * density).ceil() as usize
+    }
+
+    /// The visual line a row starts on, if the walk has measured it.
+    pub(crate) fn measured_visual(&self, row: usize) -> Option<usize> {
+        if row < self.measured() { self.starts.get(row).copied() } else { None }
     }
 
     /// Append visual-line counts measured on another thread.
@@ -235,13 +251,21 @@ impl WrapMap {
 
     /// The first visual line of a row, as far as the index knows it.
     ///
-    /// Rows past the measured part are assumed to hold one visual line each — the same
-    /// assumption `total` makes. Used to keep the top row pinned while a fresh index fills in:
-    /// the estimate only grows, and each frame it grows the view moves by exactly the lines the
-    /// new measurements revealed above it.
+    /// Rows past the measured part are counted at the density measured so far, the same way
+    /// [`WrapMap::total_estimate`] is. Assuming one line per unmeasured row instead put the top of
+    /// a file that wraps three times almost three times too far down: the page painted rows
+    /// hundreds away from the reader's place until the walk reached it.
     pub(crate) fn first_visual_estimate(&self, row: usize) -> usize {
         let measured = self.measured();
-        if row < measured { self.starts[row] } else { self.total() + (row - measured) }
+        if row < measured {
+            return self.starts[row];
+        }
+        let rest = row - measured;
+        if measured == 0 {
+            return self.total() + rest;
+        }
+        let density = self.total() as f64 / measured as f64;
+        self.total() + (rest as f64 * density).ceil() as usize
     }
 
     /// The visual line that holds `column` of `row`.
@@ -311,7 +335,6 @@ pub(crate) fn measure_mapping(
     }
 }
 
-#[cfg(test)]
 #[cfg(test)]
 #[path = "wrap_map_tests.rs"]
 mod tests;

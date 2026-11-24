@@ -59,6 +59,30 @@ pub(crate) fn top_row(settings: &ViewSettings<'_>, doc: &Doc, viewport_h: f32) -
     Some(mapping.row(first).get())
 }
 
+/// `JUST_OPEN_OFFSET_LOG`: what the index did this frame.
+fn probe(
+    usable: f32, settling: bool, stale: bool, map: Option<(usize, usize, usize)>,
+    top_row: Option<usize>,
+) {
+    if std::env::var_os("JUST_OPEN_OFFSET_LOG").is_none() {
+        return;
+    }
+    let (total, measured, rows) = map.unwrap_or((0, 0, 0));
+    eprintln!(
+        "[wrap] usable={usable:.1} settling={settling} stale={stale} total={total} \
+        measured={measured}/{rows} top_row={top_row:?}"
+    );
+}
+
+/// The bottom of the scroll range while an index is still being walked.
+///
+/// A half-walked index cannot describe the height of the file: its guess may be shorter than
+/// the place the reader is already at, and clamping to that guess pulled the page up every
+/// time a new width threw the index away.
+pub(crate) fn lowest_max(max_offset: f32, phase: Phase, offset: f32) -> f32 {
+    if phase == Phase::Idle { max_offset } else { max_offset.max(offset) }
+}
+
 /// Step the index for this frame, if the width is worth measuring yet.
 ///
 /// `top_row` is the document row at the top of the view before this frame's layout, so a rebuild
@@ -74,7 +98,15 @@ pub(crate) fn step(
     // already exists is kept across a width that is still moving. Asking the map itself (rather
     // than comparing one frame with the last) is what keeps a drag from rebuilding the index on
     // every pixel: a rebuild costs a slice of measurement, and the next pixel discards it.
-    if settings.wrap_cache.as_mut().is_some_and(|map| map.settling(usable)) {
+    let settling = settings.wrap_cache.as_mut().is_some_and(|map| map.settling(usable));
+    if settling {
+        probe(
+            usable,
+            true,
+            false,
+            settings.wrap_cache.as_ref().map(|map| (map.total(), map.measured(), map.rows())),
+            None,
+        );
         return Hold { phase: Phase::Moving, offset: None };
     }
     let stale = settings
@@ -83,24 +115,38 @@ pub(crate) fn step(
         .is_none_or(|map| !map.matches(usable, metrics) || map.rows() != doc.line_count());
     if stale {
         *settings.wrap_cache = Some(WrapMap::new(usable, metrics, doc.line_count()));
-        // The row the reader was looking at goes back to the top of the new layout.
-        if let Some(pin) = settings.wrap_pin.take() {
+        // The row the reader was looking at goes back to the top of the new layout. A row from an
+        // index that has not been walked is no row at all, so a pin already held outlives it.
+        if let Some(pin) = settings.wrap_pin.take()
+            && top_row.is_some()
+        {
             *pin = top_row;
         }
     }
-    // While a fresh index is still missing rows, the top row is held there: rows measured later
-    // may turn out to hold more than one visual line, and that pushes the text *up* by exactly
-    // those lines instead of scrolling the reader somewhere else.
+    probe(
+        usable,
+        false,
+        stale,
+        settings.wrap_cache.as_ref().map(|map| (map.total(), map.measured(), map.rows())),
+        top_row,
+    );
+    // The row the reader was on goes back to the top. The estimate is counted at the density the
+    // walk has measured, so it lands within a line or two of the row's real place and is replaced
+    // by the exact start as soon as the walk reaches the row.
     let mut held = None;
     if let Some(slot) = settings.wrap_pin.as_mut()
         && let Some(row) = **slot
     {
-        let complete = settings.wrap_cache.as_ref().is_some_and(|map| map.is_complete());
-        if complete {
+        let map = settings.wrap_cache.as_ref();
+        if let Some(map) = map {
+            // The exact start once the walk has reached the row, the estimate before that: either
+            // way the pinned row goes back to the top, which is what "the top did not move" means.
+            held = Some(map.first_visual_estimate(row) as f32 * row_height(settings.font_size));
+        }
+        // Once the walk has reached that row, or covered the file, the place on screen is the
+        // truth and the pin has nothing left to say.
+        if map.is_some_and(|map| map.is_complete() || map.measured_visual(row).is_some()) {
             **slot = None;
-        } else if let Some(map) = settings.wrap_cache.as_ref() {
-            let visual = map.first_visual_estimate(row);
-            held = Some(visual as f32 * row_height(settings.font_size));
         }
     }
     // A mapping is measured by a worker at full speed; stepping here as well would interleave two
@@ -117,3 +163,7 @@ pub(crate) fn step(
     }
     Hold { phase, offset: held }
 }
+
+#[cfg(test)]
+#[path = "wrap_hold_tests.rs"]
+mod tests;

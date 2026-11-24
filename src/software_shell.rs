@@ -99,10 +99,12 @@ impl Shell {
 
         let input = state.take_egui_input(&window);
         let ctx = self.ctx.clone();
-        let app = &mut self.app;
         let started = std::time::Instant::now();
-        let mut out = ctx.run_ui(input, |ui| app.frame_body(ui));
+        // The same frame clock eframe's loop runs, so `JUST_OPEN_FRAMES` measures this shell too.
+        self.app.frames.begin();
+        let mut out = ctx.run_ui(input, |ui| self.app.frame_body(ui));
         self.app.frame_ms = started.elapsed().as_secs_f32() * 1000.0;
+        self.app.frames.end();
         crate::app::viewport_watch::note(&mut self.app, &ctx);
         state.handle_platform_output(&window, out.platform_output.clone());
         // The window has no decorations, so the title bar the reader sees is drawn by egui and

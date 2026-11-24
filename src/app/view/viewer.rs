@@ -40,7 +40,7 @@ pub(crate) fn view(
     let gutter = clip.left() + gutter_width;
 
     // Soft wrap needs the width available for text, which is only known here.
-    let usable = (clip.width() - gutter_width - 6.0).max(40.0);
+    let usable = super::viewer_metrics::usable_width(clip, gutter_width, &metrics);
     // Which document row is at the top right now: a width change re-lays out the pixels under it,
     // so the row — not the pixel offset — is what the rebuild puts back at the top.
     let top_row = super::wrap_hold::top_row(settings, doc, viewport_h);
@@ -54,11 +54,11 @@ pub(crate) fn view(
 
     // f64: a 47-million-row file would lose 8 px per row in f32.
     let content_height = lines as f64 * row_h as f64;
-    // A page of slack past the end, so the last line can be brought up to the top of the
-    // window instead of being glued to the bottom edge — reading the last lines of a file is
-    // the one place a reader cannot scroll any further, so it is exactly where they need room.
+    // A page of slack past the end, so the last line can reach the top of the window instead of
+    // being glued to the bottom edge — the one place a reader cannot scroll any further.
     let slack = viewport_h - row_h;
     let max_offset = (content_height + slack as f64 - viewport_h as f64).max(0.0) as f32;
+    let max_offset = super::wrap_hold::lowest_max(max_offset, hold.phase, settings.offset);
 
     let mut offset = settings.offset.clamp(0.0, max_offset);
     if let Some(wanted) = hold.offset {
@@ -171,7 +171,8 @@ pub(crate) fn view(
         offset,
         super::viewer_follow::Wanted {
             follow,
-            holding: hold.offset.is_some(),
+            // A rebuild restores the top row; the caret did not move, so it does not pull back.
+            holding: false,
             scroll,
             viewport_h,
             row_h,
@@ -186,6 +187,7 @@ pub(crate) fn view(
         *settings.followed = caret;
     }
 
+    super::viewer_debug::offset(offset, hold.offset, max_offset, lines, viewport_h, scroll, follow);
     super::viewer_debug::xscroll(x_offset, max_x);
     let painter = ui.painter().clone();
     // Input and caret-following may have moved the view; the painter needs the new range.

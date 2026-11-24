@@ -106,3 +106,57 @@ pub(crate) fn wrap_metrics(ui: &egui::Ui, font: &egui::FontId) -> super::wrap::M
     }
     super::wrap::Metrics { narrow, wide: wide.max(narrow) }
 }
+
+/// The width text is laid out in, snapped to whole character columns.
+///
+/// A drag moves the window edge one pixel at a time, and wrapping to a pixel grid rebuilt the
+/// index and re-shaped every visible row for a change the text cannot even see — which is what
+/// made a resize cost a frame per pixel. One narrow advance is the grid the layout already uses,
+/// so a resize that stays inside a column changes nothing at all.
+pub(crate) fn usable_width(clip: egui::Rect, gutter: f32, metrics: &super::wrap::Metrics) -> f32 {
+    let raw = (clip.width() - gutter - 6.0).max(40.0);
+    let cell = metrics.narrow.max(1.0);
+    ((raw / cell).floor() * cell).max(cell)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::usable_width;
+
+    fn metrics() -> super::super::wrap::Metrics {
+        super::super::wrap::Metrics { narrow: 8.0, wide: 16.0 }
+    }
+
+    fn window(width: f32) -> egui::Rect {
+        egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width, 400.0))
+    }
+
+    #[test]
+    fn a_drag_that_stays_inside_one_column_leaves_the_width_alone() {
+        let metrics = metrics();
+        let (base, gutter) = (894.0, 40.0);
+        let start = usable_width(window(base), gutter, &metrics);
+        let raw = base - gutter - 6.0;
+        // Pixels left before the bucket the start window sits in is full.
+        let left = (start + metrics.narrow - raw - 1.0).max(0.0);
+        assert!(left >= 4.0, "the fixture must start well inside a column, got {left}");
+        for extra in 1..=(left as u32) {
+            assert_eq!(
+                usable_width(window(base + extra as f32), gutter, &metrics),
+                start,
+                "a drag of {extra} px must not re-wrap: the text grid cannot see it"
+            );
+        }
+    }
+
+    #[test]
+    fn a_drag_onto_the_next_column_moves_the_width_by_that_column() {
+        let metrics = metrics();
+        let start = usable_width(window(900.0), 40.0, &metrics);
+        let next = usable_width(window(900.0 + metrics.narrow), 40.0, &metrics);
+        assert!(
+            (next - start - metrics.narrow).abs() < 1e-3,
+            "{next} should be one column past {start}"
+        );
+    }
+}

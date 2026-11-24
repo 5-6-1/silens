@@ -51,6 +51,27 @@ fn a_width_that_never_moved_does_not_rebuild() {
 }
 
 #[test]
+fn a_half_walked_index_counts_the_rest_at_the_measured_density() {
+    // Every row wraps four times at this width: two rows measured, four lines each.
+    let mut map = WrapMap::new(WIDTH, wrap::Metrics::estimate(SIZE), 4_000);
+    map.starts = vec![0, 4, 8];
+    assert_eq!(map.measured(), 2);
+    assert_eq!(map.total(), 8);
+    // Assuming one line per unmeasured row said 4 000 for a file that is about 16 000 lines
+    // tall, so the scroll range of a rebuilt index collapsed and the page was pulled up.
+    assert_eq!(map.total_estimate(), 16_000);
+    // And a row past the walk sits where it really is, not a quarter of the way there.
+    assert_eq!(map.first_visual_estimate(1_999), 8 + 1_997 * 4);
+}
+
+#[test]
+fn an_index_that_measured_nothing_makes_no_promise_about_density() {
+    let map = WrapMap::new(WIDTH, wrap::Metrics::estimate(SIZE), 40);
+    assert_eq!(map.total_estimate(), 40, "one line per row until something is measured");
+    assert_eq!(map.first_visual_estimate(7), 7);
+}
+
+#[test]
 fn a_wrapped_row_owns_several_visual_lines() {
     let long = "a".repeat(25);
     let map = measured(&["one", &long, "three"]);
