@@ -189,15 +189,13 @@ pub(crate) fn native_options(settings: &Settings) -> eframe::NativeOptions {
     // resize storm, and a queue that presents as fast as it can is not what a driver in that state
     // needs. `JUST_OPEN_PRESENT` measures the other one.
     let unthrottled = std::env::var("JUST_OPEN_PRESENT").map_or(true, |asked| asked != "vsync");
-    // `JUST_OPEN_DECORATED` asks Windows to draw the frame instead of us. The only reason to want
-    // that is to find out whether the stalls a resize causes belong to a frameless window: a
-    // decorated window's present path goes through DWM's own resize handling.
-    let decorated = std::env::var_os("JUST_OPEN_DECORATED").is_some();
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size(crate::app::startup::startup_size())
             .with_min_inner_size([520.0, 340.0])
-            .with_decorations(!decorated)
+            // No title bar of Windows': the window draws its own, and a decorated window would
+            // resize through DWM's path instead of our own present.
+            .with_decorations(false)
             // Shown by the first painted frame, not before it (see `open`).
             .with_visible(false)
             // Mica needs the desktop to show through what the window does not paint; without
