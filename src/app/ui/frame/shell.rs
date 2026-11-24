@@ -8,6 +8,9 @@ use crate::*;
 
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        // The window's borders belong to the window manager again, so a drag never asks this loop
+        // to resize the window from inside a frame.
+        self.own_edges(frame);
         // Mica is a window property, so it is asked for once, from the frame that owns the window.
         self.ask_for_mica(frame, ui.ctx());
         super::super::viewport_watch::note(self, ui.ctx());
@@ -63,6 +66,36 @@ impl eframe::App for App {
 }
 
 impl App {
+    /// Ask the window manager to own the resize borders, once.
+    fn own_edges(&self, frame: &eframe::Frame) {
+        let trace = std::env::var_os("JUST_OPEN_EDGES_LOG").is_some();
+        let log = |line: String| {
+            if trace {
+                use std::io::Write;
+                let path = std::env::temp_dir().join("edges.log");
+                if let Ok(mut file) =
+                    std::fs::OpenOptions::new().create(true).append(true).open(path)
+                {
+                    let _ = writeln!(file, "{line}");
+                }
+            }
+        };
+        let Some(window) = frame.winit_window() else {
+            log("[edges] no winit window".to_owned());
+            return;
+        };
+        use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+        let Ok(handle) = window.window_handle() else {
+            log("[edges] no window handle".to_owned());
+            return;
+        };
+        log(format!("[edges] handle {:?}", handle.as_raw()));
+        if let RawWindowHandle::Win32(win32) = handle.as_raw() {
+            crate::text::window_edges::install(win32.hwnd.get());
+            log(format!("[edges] asked to install on {:#x}", win32.hwnd.get()));
+        }
+    }
+
     /// Ask DWM for Mica once, if the settings want it. A refusal leaves the opaque look alone.
     fn ask_for_mica(&self, frame: &eframe::Frame, ctx: &egui::Context) {
         if !self.settings.mica {

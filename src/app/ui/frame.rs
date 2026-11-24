@@ -3,7 +3,6 @@
 use crate::*;
 
 // The eframe shell (the entry point and the window properties) lives next to the drawing loop.
-mod resize;
 mod shell;
 
 impl App {
@@ -256,7 +255,6 @@ impl App {
         self.hints_strip(&ctx, prompt);
 
         self.overlays(&ctx);
-        self.resize_zones(ui, &ctx, full);
         // The last word on the pointer: a pass that skipped the body still has to keep the I-beam
         // while a selection is dragged, or the cursor blinks between passes (m17923).
         if crate::configure::plain::dragging_text(&ctx) {

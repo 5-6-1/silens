@@ -9,3 +9,4 @@ pub(crate) mod layers;
 pub(crate) mod renderer;
 pub(crate) mod snapshot;
 pub(crate) mod syntax_packs;
+pub(crate) mod window_edges;

@@ -215,6 +215,13 @@ impl ApplicationHandler for Shell {
                 return;
             }
         };
+        // The window is frameless on this path too, so the resize borders are ours to declare.
+        if let Ok(handle) =
+            winit::raw_window_handle::HasWindowHandle::window_handle(window.as_ref())
+            && let winit::raw_window_handle::RawWindowHandle::Win32(win32) = handle.as_raw()
+        {
+            crate::text::window_edges::install(win32.hwnd.get());
+        }
         let ok = softbuffer::Context::new(window.clone())
             .and_then(|context| softbuffer::Surface::new(&context, window.clone()));
         match ok {
