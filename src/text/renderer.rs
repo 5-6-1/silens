@@ -1,10 +1,16 @@
 //! Which GPU backend draws the window, and what happens when one cannot.
 //!
-//! `wgpu` is the default, because it is eframe's default too: on Windows it reaches the screen
-//! through D3D12, and Windows always keeps a software device (WARP) behind the hardware one, so
-//! a display driver that fails to start still leaves a way to draw. `glow` (OpenGL) is the other
-//! way round: OpenGL comes from the display driver itself and has no software fallback above
-//! 1.1, so it is only tried when wgpu cannot find any adapter at all.
+//! `glow` (OpenGL) draws the window by default. `wgpu` reaches the screen through D3D12, and a
+//! window being dragged resizes its swap chain on every frame; DXGI cannot resize while an image
+//! is in flight, and wgpu 30 answers that with a validation panic — "Failed to wait for GPU to
+//! come idle before reconfiguring the Surface" (see `%TEMP%\just-open-panic.log`), which takes
+//! the whole window down mid-drag. OpenGL resizes the default framebuffer instead of a swap
+//! chain, so there is no such wait. `renderer = wgpu` still asks for it by name.
+//!
+//! Neither backend can draw without a display driver: OpenGL above 1.1 comes from the driver
+//! itself and Windows has no software OpenGL, and with the driver in a failed state the only
+//! wgpu adapter left is WARP, which draws a big window at half a second a frame. That is what
+//! the CPU shell is for, and both backends fall back to it.
 //!
 //! A window cannot be opened twice in one process here (the event loop is created once), which
 //! is why the fallback is a relaunch and not a second `run_native` call.
@@ -26,8 +32,8 @@ pub(crate) fn on_software() -> bool {
 pub(crate) fn chosen(settings: &Settings) -> eframe::Renderer {
     let asked = std::env::var("JUST_OPEN_RENDERER").unwrap_or_else(|_| settings.renderer.clone());
     match asked.trim().to_ascii_lowercase().as_str() {
-        "glow" => eframe::Renderer::Glow,
-        _ => eframe::Renderer::Wgpu,
+        "wgpu" => eframe::Renderer::Wgpu,
+        _ => eframe::Renderer::Glow,
     }
 }
 
@@ -44,30 +50,16 @@ fn says_no_context(report: &str) -> bool {
         .any(|needle| text.contains(needle))
 }
 
-/// Whether this launch may still try the other backend.
+/// Whether this launch may still try the CPU shell when no GPU window can start.
 ///
 /// Only when the reader has not picked one and nothing in the environment asked for this one:
 /// a hard choice is a choice, and a relaunch loop would be worse than a clear message.
-pub(crate) fn may_fall_back(settings: &Settings) -> bool {
+pub(crate) fn may_paint_on_cpu(settings: &Settings) -> bool {
     // `JUST_OPEN_FALLBACK` marks the child of a fallback: it must not fall back again, or a
     // settings file that cannot be written would turn this into a relaunch loop.
     std::env::var_os("JUST_OPEN_FALLBACK").is_none()
         && std::env::var_os("JUST_OPEN_RENDERER").is_none()
-        && chosen(settings) == eframe::Renderer::Wgpu
         && settings.renderer.trim() == "auto"
-}
-
-/// Remember `glow` in the settings file, so the next launch does not walk into the same wall.
-pub(crate) fn remember_glow() {
-    let mut settings = Settings::load();
-    settings.renderer = "glow".to_owned();
-    settings.save();
-}
-
-/// Start this program again with the same arguments and leave; the new process reads the
-/// settings file and picks the backend that was just written.
-pub(crate) fn relaunch() -> Result<(), String> {
-    relaunch_with(&[])
 }
 
 /// Start this program again with `extra` added to its arguments.
@@ -118,8 +110,8 @@ pub(crate) fn open(app: crate::App) -> eframe::Result<()> {
             .map_err(|reason| eframe::Error::AppCreation(Box::new(std::io::Error::other(reason))));
     }
 
-    // Read before the app moves into the closure: a failed launch falls back to the other one.
-    let may_fall_back = may_fall_back(&app.settings);
+    // Read before the app moves into the closure: a failed launch may still paint on the CPU.
+    let may_paint_on_cpu = may_paint_on_cpu(&app.settings);
     // Set inside the closure when it finds a software adapter, read here after the window is
     // gone: a window cannot be opened twice in one process, so the CPU shell is a relaunch.
     let swapped = std::sync::Arc::new(AtomicBool::new(false));
@@ -168,14 +160,13 @@ pub(crate) fn open(app: crate::App) -> eframe::Result<()> {
             Err(reason) => eprintln!("改用 CPU 绘制失败：{reason}"),
         }
     }
-    if may_fall_back && no_context(error) {
-        remember_glow();
-        match relaunch() {
+    if may_paint_on_cpu && no_context(error) {
+        match relaunch_with(&["--software"]) {
             Ok(()) => {
-                eprintln!("这个后端打不开窗口，已改用 OpenGL 后端重新打开。");
+                eprintln!("这个后端打不开窗口，已改用 CPU 绘制重新打开（不依赖显卡驱动）。");
                 return Ok(());
             }
-            Err(reason) => eprintln!("改用 OpenGL 后端失败：{reason}"),
+            Err(reason) => eprintln!("改用 CPU 绘制失败：{reason}"),
         }
     }
     crate::app::startup::explain_launch_failure(error);
@@ -279,13 +270,16 @@ mod tests {
     #[test]
     fn a_reader_who_named_a_backend_is_not_second_guessed() {
         let mut settings = Settings::default();
-        assert_eq!(chosen(&settings), eframe::Renderer::Wgpu, "auto follows eframe: wgpu");
-        assert!(may_fall_back(&settings), "auto may still fall back to OpenGL");
+        // `auto` is OpenGL: a D3D12 swap chain cannot be resized while an image is in flight,
+        // and wgpu 30 answers that with a validation panic mid-drag. eframe's own default is
+        // the same, which is why the editors that never name a backend feel smooth.
+        assert_eq!(chosen(&settings), eframe::Renderer::Glow, "auto draws through OpenGL");
+        assert!(may_paint_on_cpu(&settings), "auto may still paint on the CPU");
         settings.renderer = "wgpu".to_owned();
         assert_eq!(chosen(&settings), eframe::Renderer::Wgpu);
-        assert!(!may_fall_back(&settings), "wgpu was asked for by name");
+        assert!(!may_paint_on_cpu(&settings), "wgpu was asked for by name");
         settings.renderer = "glow".to_owned();
         assert_eq!(chosen(&settings), eframe::Renderer::Glow);
-        assert!(!may_fall_back(&settings), "a hard choice is a choice");
+        assert!(!may_paint_on_cpu(&settings), "a hard choice is a choice");
     }
 }

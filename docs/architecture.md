@@ -698,23 +698,28 @@ Windows 的 `.lnk` 是一个小二进制文件，不是符号链接：`fs::metad
 
 ## 安装器就是同一个 exe 的一个窗口
 
-## 两套渲染后端：D3D12 先走，OpenGL 兜底
+## 两套渲染后端：OpenGL 先走，CPU 兜底
 
-egui 只生成绘制指令，真正把像素放到窗口上的是 GPU 后端。默认走 `wgpu`，这不是我们的发明：
-eframe 0.37 的默认 feature 集里就是 `wgpu`，`glow` 是可选项。Windows 上 wgpu 落到 D3D12，而
-Windows 永远有一个软件 D3D12 设备（WARP），所以"显示驱动起不来"与"程序打不开"被分开了。
+egui 只生成绘制指令，真正把像素放到窗口上的是 GPU 后端。默认走 `glow`（OpenGL），理由是
+**拖窗口**：wgpu 落到 D3D12，而一个正在被拖动大小的窗口每帧都要重配交换链，DXGI 不允许在还有
+图像在飞的时候重配，wgpu 30 对此直接抛校验错误 ——
+`Failed to wait for GPU to come idle before reconfiguring the Surface`（见
+`%TEMP%\just-open-panic.log`），整个窗口在拖动中消失。OpenGL 走的是默认帧缓冲的 resize，
+没有这个等待。eframe 自己的 `Renderer::default()` 也是"有 glow feature 就用 glow"，所以
+从不点名后端的编辑器（Notepad、OchrePad）自然走 GL，这也是它们拖得顺的原因之一。
+`renderer = wgpu` 仍然可以点名要 D3D12。
 
-反过来的那个后端是 `glow`（OpenGL）。它在 Windows 上由显卡驱动自己提供，**没有 2.0 以上的
-软件实现**：驱动一进 Code 43，报的就是 `egui_glow requires opengl 2.0+.`，一个像素都画不出来。
-2026-11-13 这台机器上的 Intel Arc 驱动三次进 Code 43 期间，只装 glow 的构建完全打不开，只装
-wgpu 的构建能开（WARP，慢但能用）。所以顺序是 wgpu 先，glow 只在 wgpu 连一个适配器都找不到时
-才试。
+另一个后端 `wgpu` 的价值不在快，而在"还有一口气"：Windows 永远有一个软件 D3D12 设备（WARP），
+所以驱动进 Code 43 时它还能把窗口画出来（慢）。OpenGL 在 Windows 上由驱动自己提供，**没有
+2.0 以上的软件实现**：驱动一坏，报的就是 `egui_glow requires opengl 2.0+.`，一个像素都画不出来。
+2026-11-13 这台机器的 Intel Arc 驱动三次进 Code 43 期间，只装 glow 的构建完全打不开。
+所以"没有 GL 上下文"不是终点，而是落到 CPU 外壳的那一步。
 
 启动顺序写在一个地方（`src/renderer.rs`）：
 
 | 情形 | 做什么 |
 |---|---|
-| `renderer = auto`（默认） | 先用 wgpu；失败且理由是"没有绘图上下文/没有适配器"→ 写 `renderer = glow`，**另起进程**再开一次 |
+| `renderer = auto`（默认） | 先用 `glow`；失败且理由是"没有绘图上下文/没有适配器"→ **另起进程**换 CPU 外壳（`--software`） |
 | `renderer = wgpu` / `glow` | 用点名的那个，失败就报错，不再回退（选择就是选择，来回重拉比报错更糟） |
 | `JUST_OPEN_RENDERER=glow` | 临时覆盖设置文件，供测试用 |
 
@@ -739,7 +744,7 @@ WARP 能让窗口出现，但那是一只按像素计费的钟。同一份 500 M
 
 | 情形 | 打开哪个窗口 |
 |---|---|
-| `renderer = auto` 且上次启动拿到硬件适配器 | wgpu（D3D12），3–4 ms 一帧 |
+| `renderer = auto` 且上次启动拿到硬件适配器 | `glow`（OpenGL），3–4 ms 一帧 |
 | `renderer = auto` 且上次启动只剩软件适配器 | CPU 外壳，一次启动直达（`adapter = software` 记在设置里） |
 | `renderer = software` 或 `--software` | CPU 外壳，无论有没有硬件 |
 | `renderer = wgpu` / `glow` | 点名的那个，不再改主意 |
