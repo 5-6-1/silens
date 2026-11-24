@@ -19,6 +19,11 @@ pub(crate) fn path() -> std::path::PathBuf {
     std::env::temp_dir().join("just-open-gpu.log")
 }
 
+/// The stall log, so a freeze and a rejected surface land on one timeline.
+fn stall_path() -> std::path::PathBuf {
+    std::env::temp_dir().join("just-open-stalls.log")
+}
+
 /// The line one error is written as, or nothing once the limit is reached.
 pub(crate) fn line(seen: usize, report: &str) -> Option<String> {
     (seen < LIMIT).then(|| format!("[gpu] #{seen}: {report}"))
@@ -29,6 +34,15 @@ pub(crate) fn record(report: &str) {
     let seen = SEEN.fetch_add(1, Ordering::Relaxed);
     if let Some(text) = line(seen, report) {
         append(&text);
+        // Beside the stall log as well: "the window froze for two seconds" and "the surface could
+        // not be reconfigured" are the same event, and they are only provable in one file.
+        let first = report.lines().find(|line| !line.trim().is_empty()).unwrap_or(report);
+        if let Ok(mut file) =
+            std::fs::OpenOptions::new().create(true).append(true).open(stall_path())
+        {
+            use std::io::Write;
+            let _ = writeln!(file, "gpu-reject {} {first}", seen);
+        }
     }
     if seen + 1 == LIMIT {
         append("[gpu] further errors of this launch are not written");
