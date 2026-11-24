@@ -103,11 +103,22 @@ pub(crate) fn open(app: crate::App) -> eframe::Result<()> {
     // `auto` follows what the last launch found, so a machine whose only adapter is the software
     // one opens the CPU shell instead of a window that takes 477 ms a frame. Slower than a GPU,
     // faster than WARP, and it needs no driver at all.
-    let asked_cpu = std::env::args().any(|argument| argument == "--software");
-    let cpu = match app.settings.renderer.as_str() {
-        "software" => true,
-        "glow" | "wgpu" => false,
-        _ => app.settings.software_adapter,
+    //
+    // `JUST_OPEN_RENDERER` outranks the settings file in every respect, including this one: it is
+    // how a single launch is compared against another, and a settings file that says `software`
+    // must not silently turn that comparison into the CPU shell it was trying to escape.
+    let forced =
+        std::env::var("JUST_OPEN_RENDERER").ok().map(|asked| asked.trim().to_ascii_lowercase());
+    let asked_cpu = std::env::args().any(|argument| argument == "--software")
+        || forced.as_deref() == Some("software");
+    let cpu = match forced.as_deref() {
+        Some("software") => true,
+        Some("glow" | "wgpu") => false,
+        _ => match app.settings.renderer.as_str() {
+            "software" => true,
+            "glow" | "wgpu" => false,
+            _ => app.settings.software_adapter,
+        },
     };
     if asked_cpu || cpu {
         return crate::software_shell::run(app)
@@ -238,8 +249,16 @@ pub(crate) fn native_options(settings: &Settings) -> eframe::NativeOptions {
     // put the window UI thread inside DXGI's "wait for the GPU to come idle" whenever a dragged
     // edge asked for a new swap chain: `Surface::configure` blocked for one to three seconds
     // (`%TEMP%\just-open-gpu.log`). A second frame gives that wait something to retire.
-    wgpu.surface =
-        eframe::egui_wgpu::SurfaceConfig { present_mode, desired_maximum_frame_latency: Some(2) };
+    // `JUST_OPEN_LATENCY=<n>` measures a wider queue without a rebuild.
+    let latency = std::env::var("JUST_OPEN_LATENCY")
+        .ok()
+        .and_then(|asked| asked.trim().parse::<u32>().ok())
+        .unwrap_or(2)
+        .max(1);
+    wgpu.surface = eframe::egui_wgpu::SurfaceConfig {
+        present_mode,
+        desired_maximum_frame_latency: Some(latency),
+    };
     if let eframe::egui_wgpu::WgpuSetup::CreateNew(setup) = &mut wgpu.wgpu_setup {
         setup.native_adapter_selector = Some(std::sync::Arc::new(any_working_adapter));
     }
