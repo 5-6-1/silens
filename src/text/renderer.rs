@@ -1,8 +1,8 @@
 //! Which GPU backend draws the window, and what happens when one cannot.
 //!
-//! `wgpu` (D3D12) draws the window by default, presenting one frame per vertical blank with a
-//! single frame of latency — the same surface the other editor on this machine configures, and the
-//! only one that came out of a dragged edge without freezing the window for seconds here.
+//! `wgpu` (D3D12) draws the window by default, presenting one frame per vertical blank with two
+//! frames in flight — the only configuration that came out of a dragged edge here without
+//! freezing the window for seconds.
 //!
 //! `glow` (OpenGL) can still be asked for by name (`renderer = glow`). It is the backend that froze
 //! for 1–3 s per drag on this machine: every present goes through `SwapBuffers` on the UI thread,
@@ -220,7 +220,7 @@ pub(crate) fn native_options(settings: &Settings) -> eframe::NativeOptions {
         return options;
     }
     let mut wgpu = eframe::WgpuConfiguration::default();
-    // The same surface the other editor on this machine asks for: vsynced, one frame of latency.
+    // The same surface the other editor on this machine asks for: vsynced, and two frames in flight.
     //
     // A queue that presents as fast as it can is not what a display driver in a failed state
     // wants, and the frame it buys back is invisible next to a 16 ms frame budget. One frame of
@@ -234,8 +234,12 @@ pub(crate) fn native_options(settings: &Settings) -> eframe::NativeOptions {
     } else {
         eframe::wgpu::PresentMode::AutoVsync
     };
+    // Two frames may be in flight, not one. One frame is the tighter queue, and on this machine it
+    // put the window UI thread inside DXGI's "wait for the GPU to come idle" whenever a dragged
+    // edge asked for a new swap chain: `Surface::configure` blocked for one to three seconds
+    // (`%TEMP%\just-open-gpu.log`). A second frame gives that wait something to retire.
     wgpu.surface =
-        eframe::egui_wgpu::SurfaceConfig { present_mode, desired_maximum_frame_latency: Some(1) };
+        eframe::egui_wgpu::SurfaceConfig { present_mode, desired_maximum_frame_latency: Some(2) };
     if let eframe::egui_wgpu::WgpuSetup::CreateNew(setup) = &mut wgpu.wgpu_setup {
         setup.native_adapter_selector = Some(std::sync::Arc::new(any_working_adapter));
     }
@@ -292,7 +296,7 @@ mod tests {
     #[test]
     fn a_reader_who_named_a_backend_is_not_second_guessed() {
         let mut settings = Settings::default();
-        // `auto` is D3D12 with one frame of latency: the configuration that survived a dragged
+        // `auto` is D3D12 with two frames in flight: the configuration that survived a dragged
         // window edge here (OpenGL presented through `SwapBuffers` on the UI thread and froze).
         assert_eq!(chosen(&settings), eframe::Renderer::Wgpu, "auto draws through D3D12");
         assert!(may_paint_on_cpu(&settings), "auto may still paint on the CPU");
