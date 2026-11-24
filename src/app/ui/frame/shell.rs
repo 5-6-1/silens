@@ -17,9 +17,13 @@ impl eframe::App for App {
             self.frame_body(ui);
         }));
         self.frames.end();
-        self.stalls.leave();
+        // What this frame itself took, and what eframe says the previous one cost: a stall whose
+        // `ui` is small and whose `outside` is seconds was not our drawing.
+        let ui_ms = started.elapsed().as_secs_f32() * 1000.0;
+        let cpu_ms = frame.info().cpu_usage.map(|used| used * 1000.0);
+        self.stalls.leave(ui_ms, cpu_ms);
         // The last frame's real cost: a resize that cannot keep up is what the spinner is for.
-        self.frame_ms = started.elapsed().as_secs_f32() * 1000.0;
+        self.frame_ms = ui_ms;
         if result.is_err() {
             self.notice_error("内部错误：这一帧被跳过（详情见 %TEMP%\\just-open-panic.log）");
         }

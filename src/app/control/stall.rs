@@ -24,6 +24,12 @@ pub(crate) struct Stalls {
     paints: u64,
     /// Size changes since the last report, so a gap can say it happened during a drag.
     moved: u64,
+    /// How long the previous frame's own drawing took, and what eframe measured as its CPU time.
+    ///
+    /// A gap whose `ui` is milliseconds but whose `outside` is seconds says the thread was not
+    /// working on our frame at all; a gap whose `cpu` is large says the cost was in the pipeline.
+    ui_ms: f32,
+    cpu_ms: Option<f32>,
 }
 
 impl Stalls {
@@ -61,10 +67,12 @@ impl Stalls {
         };
         let line = format!(
             "stall {gap_ms:.0} held={held} size={:.0}x{:.0} inside={inside_ms:.0} outside={:.0} \
-             paints={painted} moved={moved}",
+             paints={painted} moved={moved} ui={:.0} cpu={}",
             size.x,
             size.y,
-            gap_ms - inside_ms
+            gap_ms - inside_ms,
+            self.ui_ms,
+            self.cpu_ms.map_or_else(|| "?".to_owned(), |cpu| format!("{cpu:.0}")),
         );
         if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
             let _ = writeln!(file, "{line}");
@@ -72,10 +80,12 @@ impl Stalls {
     }
 
     /// Note the end of a frame, so the next stall can say how much of it the frame itself took.
-    pub(crate) fn leave(&mut self) {
+    pub(crate) fn leave(&mut self, ui_ms: f32, cpu_ms: Option<f32>) {
         if self.entry.is_some() {
             self.exit = Some(Instant::now());
             self.paints += 1;
+            self.ui_ms = ui_ms;
+            self.cpu_ms = cpu_ms;
         }
     }
 
@@ -118,9 +128,11 @@ mod tests {
         let mut stalls = Stalls::new();
         stalls.note(false, egui::Vec2::new(640.0, 480.0));
         assert!(stalls.entry.is_some(), "the first frame only starts the clock");
-        stalls.leave();
+        stalls.leave(4.0, Some(6.0));
         assert!(stalls.exit.is_some(), "the end of a frame is what splits the next gap");
         assert_eq!(stalls.paints, 1);
+        assert_eq!(stalls.ui_ms, 4.0);
+        assert_eq!(stalls.cpu_ms, Some(6.0));
     }
 
     #[test]
