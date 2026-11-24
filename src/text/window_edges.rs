@@ -160,8 +160,36 @@ unsafe extern "system" fn border(
             }
         }
     }
+    trace(msg, lparam);
     // SAFETY: everything else belongs to the previous procedure in the chain.
     unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) }
+}
+
+const WM_SIZE: Uint = 0x0005;
+const WM_ENTERSIZEMOVE: Uint = 0x0231;
+const WM_EXITSIZEMOVE: Uint = 0x0232;
+
+/// Write the resize messages to `%TEMP%\edges.log` when `JUST_OPEN_EDGES_LOG` is set.
+///
+/// The frame stall log says the UI thread stopped for seconds; this says whether Windows was
+/// still sending resize messages during that time, which separates "we are blocked" from "the
+/// window manager is waiting for us".
+fn trace(msg: Uint, lparam: Lparam) {
+    if std::env::var_os("JUST_OPEN_EDGES_LOG").is_none()
+        || !matches!(msg, WM_SIZE | WM_ENTERSIZEMOVE | WM_EXITSIZEMOVE)
+    {
+        return;
+    }
+    use std::io::Write;
+    use std::time::{SystemTime, UNIX_EPOCH};
+    let millis =
+        SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |elapsed| elapsed.as_millis());
+    let width = (lparam as i32) & 0xFFFF;
+    let height = ((lparam as i32) >> 16) & 0xFFFF;
+    let path = std::env::temp_dir().join("edges.log");
+    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(file, "{millis} msg 0x{msg:04X} {width}x{height}");
+    }
 }
 
 #[cfg(test)]

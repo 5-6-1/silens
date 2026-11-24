@@ -29,6 +29,13 @@ impl App {
         // The heartbeat asks a different question: while a resize keeps asking for frames, does
         // the UI thread keep reaching them, and does a second thread stay alive meanwhile?
         self.watch.tick(size.x, size.y);
+        // A bisect of the freeze on a dragged edge: paint one label and nothing else, with the
+        // window, the borders and the event loop untouched. A gap that survives this is not the
+        // drawing; a gap that goes away is.
+        if std::env::var_os("JUST_OPEN_TRIVIAL_FRAME").is_some() {
+            ui.label("probe");
+            return;
+        }
         // A command changed something on the server's thread: the window has to be told, or it
         // keeps the pixels from before the command.
         if self.drain_control(ui.ctx()) {

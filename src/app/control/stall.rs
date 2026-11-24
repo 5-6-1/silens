@@ -66,13 +66,18 @@ impl Stalls {
             return;
         };
         let line = format!(
-            "stall {gap_ms:.0} held={held} size={:.0}x{:.0} inside={inside_ms:.0} outside={:.0} \
+            "{stamp} stall {gap_ms:.0} held={held} size={:.0}x{:.0} inside={inside_ms:.0} outside={:.0} \
              paints={painted} moved={moved} ui={:.0} cpu={}",
             size.x,
             size.y,
             gap_ms - inside_ms,
             self.ui_ms,
             self.cpu_ms.map_or_else(|| "?".to_owned(), |cpu| format!("{cpu:.0}")),
+            // The same clock the window-edge trace uses, so a stall can be placed between two
+            // resize messages instead of guessed at.
+            stamp = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |elapsed| elapsed.as_millis()),
         );
         if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
             let _ = writeln!(file, "{line}");
