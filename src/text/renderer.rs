@@ -1,11 +1,15 @@
 //! Which GPU backend draws the window, and what happens when one cannot.
 //!
-//! `glow` (OpenGL) draws the window by default. `wgpu` reaches the screen through D3D12, and a
-//! window being dragged resizes its swap chain on every frame; DXGI cannot resize while an image
-//! is in flight, and wgpu 30 answers that with a validation panic — "Failed to wait for GPU to
-//! come idle before reconfiguring the Surface" (see `%TEMP%\just-open-panic.log`), which takes
-//! the whole window down mid-drag. OpenGL resizes the default framebuffer instead of a swap
-//! chain, so there is no such wait. `renderer = wgpu` still asks for it by name.
+//! `wgpu` (D3D12) draws the window by default, presenting one frame per vertical blank with a
+//! single frame of latency — the same surface the other editor on this machine configures, and the
+//! only one that came out of a dragged edge without freezing the window for seconds here.
+//!
+//! `glow` (OpenGL) can still be asked for by name (`renderer = glow`). It is the backend that froze
+//! for 1–3 s per drag on this machine: every present goes through `SwapBuffers` on the UI thread,
+//! and inside Windows' modal resize loop that wait starves both painting and input. A D3D12 swap
+//! chain can instead error with "Failed to wait for GPU to come idle before reconfiguring the
+//! Surface"; that error is logged to `%TEMP%\just-open-gpu.log` (see `app::gpu`) rather than ending
+//! the process, and the frame after it retries.
 //!
 //! Neither backend can draw without a display driver: OpenGL above 1.1 comes from the driver
 //! itself and Windows has no software OpenGL, and with the driver in a failed state the only
@@ -32,8 +36,8 @@ pub(crate) fn on_software() -> bool {
 pub(crate) fn chosen(settings: &Settings) -> eframe::Renderer {
     let asked = std::env::var("JUST_OPEN_RENDERER").unwrap_or_else(|_| settings.renderer.clone());
     match asked.trim().to_ascii_lowercase().as_str() {
-        "wgpu" => eframe::Renderer::Wgpu,
-        _ => eframe::Renderer::Glow,
+        "glow" => eframe::Renderer::Glow,
+        _ => eframe::Renderer::Wgpu,
     }
 }
 
@@ -184,11 +188,11 @@ pub(crate) fn open(app: crate::App) -> eframe::Result<()> {
 
 /// The window options, with the backend and a wgpu setup that will take the software device.
 pub(crate) fn native_options(settings: &Settings) -> eframe::NativeOptions {
-    // The unthrottled present mode exists for wgpu (see below). The OpenGL path keeps eframe's
-    // default of one present per vertical blank: this machine's display driver bugchecks under a
-    // resize storm, and a queue that presents as fast as it can is not what a driver in that state
-    // needs. `JUST_OPEN_PRESENT` measures the other one.
-    let unthrottled = std::env::var("JUST_OPEN_PRESENT").map_or(true, |asked| asked != "vsync");
+    // One present per vertical blank, which is what the other editor on this machine asks for and
+    // the only configuration that survives a dragged window edge here (a queue that presents as
+    // fast as it can is not what a driver in a failed state needs). `JUST_OPEN_PRESENT=novsync`
+    // measures the other one.
+    let unthrottled = std::env::var("JUST_OPEN_PRESENT").is_ok_and(|asked| asked == "novsync");
     // A present that waits for a vertical blank runs inside the message loop Windows owns while
     // the reader drags a window edge. If the compositor is waiting for that resize to finish, the
     // wait is a deadlock, and it shows up as a freeze of a second or two in the middle of a drag —
@@ -288,16 +292,15 @@ mod tests {
     #[test]
     fn a_reader_who_named_a_backend_is_not_second_guessed() {
         let mut settings = Settings::default();
-        // `auto` is OpenGL: a D3D12 swap chain cannot be resized while an image is in flight,
-        // and wgpu 30 answers that with a validation panic mid-drag. eframe's own default is
-        // the same, which is why the editors that never name a backend feel smooth.
-        assert_eq!(chosen(&settings), eframe::Renderer::Glow, "auto draws through OpenGL");
+        // `auto` is D3D12 with one frame of latency: the configuration that survived a dragged
+        // window edge here (OpenGL presented through `SwapBuffers` on the UI thread and froze).
+        assert_eq!(chosen(&settings), eframe::Renderer::Wgpu, "auto draws through D3D12");
         assert!(may_paint_on_cpu(&settings), "auto may still paint on the CPU");
-        settings.renderer = "wgpu".to_owned();
-        assert_eq!(chosen(&settings), eframe::Renderer::Wgpu);
-        assert!(!may_paint_on_cpu(&settings), "wgpu was asked for by name");
         settings.renderer = "glow".to_owned();
         assert_eq!(chosen(&settings), eframe::Renderer::Glow);
         assert!(!may_paint_on_cpu(&settings), "a hard choice is a choice");
+        settings.renderer = "wgpu".to_owned();
+        assert_eq!(chosen(&settings), eframe::Renderer::Wgpu);
+        assert!(!may_paint_on_cpu(&settings), "wgpu was asked for by name");
     }
 }
