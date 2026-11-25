@@ -32,3 +32,39 @@ fn a_markdown_file_opens_as_the_page() {
     assert!(texts.iter().any(|text| text == "标题"), "the heading is drawn: {texts:?}");
     assert!(!texts.iter().any(|text| text.contains('#')), "no source markers: {texts:?}");
 }
+
+/// Editing one block replaces that block's bytes and nothing around them.
+#[test]
+fn a_block_edit_replaces_only_that_block() {
+    let mut app = app_with_markdown("block-edit.md", "alpha beta\n\ngamma\n");
+    let span = 6..10;
+    app.edit_span(span.clone(), "BETA");
+    assert_eq!(super::gui_markdown_tests::whole(&app), "alpha BETA\n\ngamma\n");
+    assert!(app.state[0].edit.dirty, "an edit makes the tab dirty");
+}
+
+/// A block session is one undo step, so `Ctrl+Z` takes back the block and not half of it.
+#[test]
+fn a_block_edit_undoes_in_one_step() {
+    let mut app = app_with_markdown("block-undo.md", "alpha beta\n\ngamma\n");
+    app.edit_span(6..10, "BETA");
+    let doc = app.state[0].edit.editor.as_mut().expect("a buffer");
+    doc.undo();
+    assert_eq!(super::gui_markdown_tests::whole(&app), "alpha beta\n\ngamma\n");
+}
+
+/// Clicking in and out of a block without typing must not dirty the tab or spend an undo step.
+#[test]
+fn an_unchanged_block_costs_nothing() {
+    let mut app = app_with_markdown("block-same.md", "alpha beta\n");
+    app.edit_span(0..10, "alpha beta");
+    assert!(!app.state[0].edit.dirty, "no change, no modification");
+}
+
+/// A range the document does not have is refused instead of clamped: a page must not guess.
+#[test]
+fn a_span_past_the_end_is_refused() {
+    let mut app = app_with_markdown("block-past.md", "alpha\n");
+    app.edit_span(0..99, "nope");
+    assert_eq!(super::gui_markdown_tests::whole(&app), "alpha\n");
+}

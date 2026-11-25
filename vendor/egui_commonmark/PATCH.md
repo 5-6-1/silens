@@ -33,6 +33,9 @@
 
 3. **`List::start_item`（标记列宽）**：删掉原来那句 `ui.add_space(4.0)`。标记列现在由 backend 自己
    算成一个 em（含布局间距），这里再加一笔就会变成约 1.4 em，看上去像两个汉字宽。
+4. **`viewer_cache` / `SplitPoint` 无条件导出**：页面要在「点中的那一块」上盖一个编辑器，需要
+   viewer 已经记录的块边界。上游把这两个名字藏在 `macros` 特性后面（本文件下方那句
+   `#[cfg(feature = "macros")] pub use egui_commonmark_backend`），这里无条件再导出一遍。
 
 ## 配套改动
 

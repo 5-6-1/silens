@@ -1,0 +1,212 @@
+//! Editing a block where it is rendered: the page keeps its look, and one block turns into text.
+//!
+//! The page is drawn by `egui_commonmark`, which lays text out but hands nothing back. The block
+//! boundaries it *does* record (one per top-level paragraph, heading or fence, in the cache it
+//! fills for search and viewport culling) are enough to know which block a click landed in, so
+//! that the block's own source text can be put in its place — same rectangle, same font, an
+//! editor instead of a picture.
+//!
+//! What this module owns is the geometry and the editing state. The bytes go back through
+//! `View::commands` as a `Command::Edit`, so the painter still never writes the document.
+
+use std::ops::Range;
+
+use egui::{Pos2, Rect};
+
+/// One top-level block of the page, in screen points.
+///
+/// `span` is the block's byte range in the document — the text that is replaced when the reader
+/// commits, and therefore also the text the editor starts with.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct BlockBox {
+    pub(crate) span: Range<usize>,
+    pub(crate) rect: Rect,
+}
+
+/// Build the blocks of one frame from what the viewer recorded.
+///
+/// `points` are the viewer's own block boundaries: a virtual start and end position relative to
+/// the page origin, in document order. A block whose end is above its start (`vend.y` before
+/// `vstart.y` after a re-layout) falls back to the next block's top, so a bad boundary shortens a
+/// block instead of swallowing the page.
+pub(crate) fn blocks(origin: Pos2, points: &[(Range<usize>, Pos2, Pos2)]) -> Vec<BlockBox> {
+    let mut blocks = Vec::with_capacity(points.len());
+    for (index, (span, start, end)) in points.iter().enumerate() {
+        let top = origin.y + start.y;
+        let mut bottom = origin.y + end.y;
+        if bottom <= top + 1.0 {
+            // The recorded end is unreliable; the next block's top is not.
+            bottom = match points.get(index + 1) {
+                Some((_, next, _)) => origin.y + next.y,
+                None => top + 1.0,
+            };
+        }
+        let left = origin.x + start.x.min(end.x);
+        let right = origin.x + start.x.max(end.x);
+        blocks.push(BlockBox {
+            span: span.clone(),
+            rect: Rect::from_min_max(
+                egui::pos2(left, top),
+                egui::pos2(right.max(left + 1.0), bottom),
+            ),
+        });
+    }
+    blocks
+}
+
+/// The block a click landed in, or `None` when it landed between blocks.
+///
+/// Overlapping blocks are possible (a list item's paragraph inside its item), so the smallest
+/// rectangle wins: the one the reader can actually see the characters of.
+pub(crate) fn hit(blocks: &[BlockBox], point: Pos2) -> Option<usize> {
+    blocks
+        .iter()
+        .enumerate()
+        .filter(|(_, block)| block.rect.contains(point))
+        .min_by(|(_, left), (_, right)| {
+            let left = left.rect.width() * left.rect.height();
+            let right = right.rect.width() * right.rect.height();
+            left.total_cmp(&right)
+        })
+        .map(|(index, _)| index)
+}
+
+/// A block being edited: the range it will replace and the text in the editor.
+#[derive(Clone, Debug)]
+pub(crate) struct Editing {
+    pub(crate) span: Range<usize>,
+    pub(crate) text: String,
+    /// Where the block sits, so the editor can be drawn over it while the page scrolls.
+    pub(crate) rect: Rect,
+    /// Set once the field has been given focus, so the first click does not fight the focus.
+    pub(crate) focused: bool,
+}
+
+/// What the editor decided this frame.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Outcome {
+    /// Still editing.
+    Nothing,
+    /// The reader finished: the span is replaced by the text.
+    Commit,
+    /// The reader pressed Escape: the document does not change.
+    Cancel,
+}
+
+impl Editing {
+    /// Start editing `block`, with the block's own source text (trailing breaks removed: the
+    /// break belongs to the block after it, and replacing it would join two blocks).
+    pub(crate) fn start(source: &str, block: &BlockBox) -> Self {
+        let span = trim_break(source, block.span.clone());
+        let text = source[span.clone()].to_owned();
+        Self { span, text, rect: block.rect, focused: false }
+    }
+}
+
+/// What the viewer recorded about one frame: the page's origin and its block boundaries.
+pub(crate) type Recorded = Option<(Pos2, Vec<(Range<usize>, Pos2, Pos2)>)>;
+
+/// Fill `blocks` for this frame, or empty it when the two parsers disagree.
+///
+/// The boundaries come from the drawn text and the source ranges from the parser, so they are
+/// paired by index and only when both lists have the same length: a guess here would edit the
+/// wrong bytes, and painting without block editing is the safe side of that trade.
+pub(crate) fn track(blocks: &mut Vec<BlockBox>, source: &str, recorded: &Recorded) {
+    blocks.clear();
+    let Some((origin, points)) = recorded.as_ref() else {
+        return;
+    };
+    let top = super::map::top_blocks(source);
+    if top.len() != points.len() {
+        return;
+    }
+    *blocks = self::blocks(*origin, points);
+    for (block, source_block) in blocks.iter_mut().zip(top) {
+        block.span = source_block.source;
+    }
+}
+
+/// A click inside a block puts that block's own text in place of the drawn one.
+///
+/// The page draws when the side is not editable for typing, so the view's `editable` cannot gate
+/// this: what a block session needs is a buffer to write into, which is what `source` is.
+pub(crate) fn click(
+    blocks: &[BlockBox], editing: &mut Option<Editing>, ui: &egui::Ui, source: Option<&str>,
+) {
+    if editing.is_some() || blocks.is_empty() {
+        return;
+    }
+    let clicked = ui.input(|input| {
+        input.pointer.primary_clicked().then(|| input.pointer.interact_pos()).flatten()
+    });
+    let Some(point) = clicked else {
+        return;
+    };
+    let Some(index) = hit(blocks, point) else {
+        return;
+    };
+    let Some(source) = source else {
+        return;
+    };
+    *editing = Some(Editing::start(source, &blocks[index]));
+}
+
+/// The range without the line break that ends it.
+fn trim_break(source: &str, mut span: Range<usize>) -> Range<usize> {
+    let bytes = source.as_bytes();
+    while span.end > span.start && matches!(bytes.get(span.end - 1), Some(b'\n' | b'\r')) {
+        span.end -= 1;
+    }
+    span
+}
+
+/// Draw the editor over the block it replaces and report what the reader did.
+///
+/// The surface is the page's own colour and the block's own font, so what is under the editor
+/// disappears and the text does not move: the block looks edited, not replaced by a form.
+pub(crate) fn show(
+    ui: &mut egui::Ui, editing: &mut Editing, palette: &crate::theme::Palette, font: egui::FontId,
+) -> Outcome {
+    let mut outcome = Outcome::Nothing;
+    let area = egui::Area::new(egui::Id::unique("just-open/markdown-block"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(editing.rect.min)
+        .show(ui.ctx(), |ui| {
+            let frame = egui::Frame::new()
+                .fill(palette.card)
+                .stroke(egui::Stroke::new(1.0, palette.accent))
+                .inner_margin(egui::Margin::symmetric(4, 2));
+            frame.show(ui, |ui| {
+                ui.set_max_width(editing.rect.width().max(120.0));
+                let mut text = std::mem::take(&mut editing.text);
+                let field = egui::TextEdit::multiline(&mut text)
+                    .font(font)
+                    .desired_width(editing.rect.width().max(120.0))
+                    .text_color(palette.text);
+                let response = ui.add(field);
+                if !editing.focused {
+                    response.request_focus();
+                    editing.focused = true;
+                }
+                editing.text = text;
+                if response.lost_focus() && !ui.input(|input| input.key_pressed(egui::Key::Escape))
+                {
+                    outcome = Outcome::Commit;
+                }
+                if ui.input(|input| input.key_pressed(egui::Key::Escape)) {
+                    outcome = Outcome::Cancel;
+                }
+                let commit = ui
+                    .input(|input| input.key_pressed(egui::Key::Enter) && input.modifiers.command);
+                if commit {
+                    outcome = Outcome::Commit;
+                }
+            });
+        });
+    let _ = area;
+    outcome
+}
+
+#[cfg(test)]
+#[path = "session_tests.rs"]
+mod tests;

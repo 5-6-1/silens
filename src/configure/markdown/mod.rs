@@ -17,6 +17,7 @@ use just_open::types::document::{Data, Document, Source};
 mod configure;
 pub(crate) mod format;
 pub(crate) mod map;
+pub(crate) mod session;
 pub(crate) mod side;
 pub(crate) mod table;
 pub(crate) mod task;
@@ -40,6 +41,10 @@ pub struct MarkdownRender {
     /// Which appearance the editor's syntax theme was installed for, if any: a window can be
     /// switched between light and dark while a document is open.
     theme_for_dark: Option<bool>,
+    /// The page's top-level blocks this frame, in screen points, paired with their source bytes.
+    blocks: Vec<session::BlockBox>,
+    /// The block the reader is editing, if any.
+    editing: Option<session::Editing>,
 }
 
 impl Render for MarkdownRender {
@@ -121,6 +126,9 @@ impl Render for MarkdownRender {
             };
             (text, directory)
         };
+        // The bytes the page's blocks are ranges of: the live text, before any rewriting below
+        // (`resolve_relative_targets`, `with_outline`) that would shift every offset.
+        let blocks_of = markdown.clone();
         // A document's own folder is the base for its relative images: without this, every
         // `![](images/a.png)` looked in the process's working directory and came up blank.
         let markdown = match &directory {
@@ -209,6 +217,10 @@ impl Render for MarkdownRender {
             area = area.vertical_scroll_offset(offset);
         }
         let mut scrolled = 0.0;
+        // Where the page's content starts and what the viewer recorded about its blocks. The
+        // boundaries are virtual (relative to the content origin), so the origin is what turns
+        // them into screen rectangles a click can be tested against.
+        let mut captured: session::Recorded = None;
         ui.horizontal_top(|ui| {
             if outline_width > 0.0 {
                 self.outline_panel(ui, outline_width, &palette, &outline, current.as_deref());
@@ -252,11 +264,38 @@ impl Render for MarkdownRender {
                     // builds its own children; setting the surface here is what reaches them.
                     ui.style_mut().visuals.extreme_bg_color = palette.code_surface();
                     ui.style_mut().visuals.text_edit_bg_color = Some(palette.code_surface());
+                    let origin = ui.next_widget_position();
                     viewer.show_with_id(page, ui, &mut self.cache, &markdown);
+                    let points = egui_commonmark::viewer_cache(&mut self.cache, &page)
+                        .split_points
+                        .iter()
+                        .map(|point| (point.src_span.clone(), point.vstart, point.vend))
+                        .collect::<Vec<_>>();
+                    captured = Some((origin, points));
                 });
             });
             scrolled = scroll.state.clamped_offset().y;
         });
+        session::track(&mut self.blocks, &blocks_of, &captured);
+        session::click(&self.blocks, &mut self.editing, ui, view.source);
+        if let Some(editing) = self.editing.as_mut() {
+            let font = egui::FontId::new(size, view.font.family.clone());
+            match session::show(ui, editing, &palette, font) {
+                session::Outcome::Commit => {
+                    let editing = self.editing.take().expect("checked just above");
+                    let changed =
+                        blocks_of.get(editing.span.clone()) != Some(editing.text.as_str());
+                    if changed {
+                        view.commands.push(crate::configure::Command::Edit {
+                            span: editing.span,
+                            text: editing.text,
+                        });
+                    }
+                }
+                session::Outcome::Cancel => self.editing = None,
+                session::Outcome::Nothing => {}
+            }
+        }
         view.scroll_offset = scrolled;
         view.reached_end = true;
     }

@@ -59,6 +59,11 @@ pub(crate) struct Block {
     pub(crate) kind: Kind,
     pub(crate) source: Range<usize>,
     pub(crate) runs: Vec<Run>,
+    /// Whether this block starts at the top level of the document.
+    ///
+    /// The page's own block boundaries are recorded only for blocks that no list or quote wraps,
+    /// so editing has to see the same set: `top_blocks` is what pairs a click with a source range.
+    pub(crate) top: bool,
     /// `Some(checked)` for a task list item: the page draws a box, the source wrote `[x]` or `[ ]`.
     pub(crate) task: Option<bool>,
     /// Which row of a table the cell is in; `0` for everything that is not a cell.
@@ -159,6 +164,7 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
                         kind,
                         source: range.clone(),
                         runs: Vec::new(),
+                        top: open.len() == 1,
                         task: None,
                         row,
                         // `column` was already advanced for this cell, so the cell's own index is
@@ -223,6 +229,7 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
                 kind: Kind::Rule,
                 source: range.clone(),
                 runs: Vec::new(),
+                top: open.is_empty(),
                 task: None,
                 row: 0,
                 column: 0,
@@ -238,6 +245,21 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
     // drops every other empty block.
     blocks.retain(|block| !block.runs.is_empty() || block.kind == Kind::Rule);
     blocks
+}
+
+/// The blocks a click on the page can land in, in document order.
+///
+/// This is the same set the viewer records boundaries for — headings, paragraphs and fences that
+/// no list or quote wraps — so `top_blocks(source)` and the viewer's boundaries can be paired by
+/// index. A block inside a list or a quote is drawn, but its text is not one range a click can
+/// edit yet, and saying so here keeps the pairing honest.
+pub(crate) fn top_blocks(text: &str) -> Vec<Block> {
+    blocks(text)
+        .into_iter()
+        .filter(|block| {
+            block.top && matches!(block.kind, Kind::Heading(_) | Kind::Paragraph | Kind::Code)
+        })
+        .collect()
 }
 
 /// `| ---: |` and friends, as the page thinks of them. A column with no colons is left-aligned.

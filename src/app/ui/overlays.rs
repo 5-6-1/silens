@@ -321,6 +321,8 @@ impl App {
             // A document command from the configuration's own strip: it formats one of its runs, and
             // the shell only knows that it has to hand it back to the configuration.
             configure::Command::Format(format) => self.format_selection(format),
+            // A block edited where the page draws it: one splice of the buffer, one undo step.
+            configure::Command::Edit { span, text } => self.edit_span(span, &text),
         }
     }
 }

@@ -16,7 +16,7 @@ pub enum Align {
 
 /// Something the renderer wants the shell to do, because the renderer owns the
 /// input (a WebView) or because the action belongs to the application.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 #[allow(dead_code)]
 pub enum Command {
     Save,
@@ -42,4 +42,12 @@ pub enum Command {
     /// The shell does not know what a format is; it forwards the command to whichever
     /// configuration raised it, which is the whole point of the middle slot being theirs.
     Format(crate::configure::markdown::format::Format),
+    /// Replace a byte range of the active buffer: a block edited where the page draws it.
+    ///
+    /// The page cannot write the document itself — it only paints — so the text a block session
+    /// committed travels here and the shell makes the one undo step.
+    Edit {
+        span: std::ops::Range<usize>,
+        text: String,
+    },
 }

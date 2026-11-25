@@ -84,6 +84,12 @@ pub use egui_commonmark_backend::misc::SearchOptions;
 #[cfg(feature = "better_syntax_highlighting")]
 pub use egui_commonmark_backend::syntect;
 
+// PATCH(just-open): the page puts an editor over the block a click lands in, which needs the
+// block boundaries the viewer already records. Upstream keeps these behind the `macros` feature
+// (see the `pub use egui_commonmark_backend` below), so they are re-exported here unconditionally.
+pub use egui_commonmark_backend::misc::viewer_cache;
+pub use egui_commonmark_backend::pulldown::SplitPoint;
+
 #[cfg(feature = "macros")]
 pub use egui_commonmark_macros::*;
 

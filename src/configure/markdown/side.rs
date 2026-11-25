@@ -114,6 +114,34 @@ impl App {
         }
     }
 
+    /// Replace `span` of the active Markdown buffer with `text`: one block session, one undo step.
+    ///
+    /// This is the page's only way into the document. It refuses anything it cannot do exactly —
+    /// a range past the end, an inverted range, or text that is already there — because a click
+    /// in and out of a block must not make the tab dirty or spend an undo step.
+    pub(crate) fn edit_span(&mut self, span: std::ops::Range<usize>, text: &str) {
+        if !self.can_format() {
+            return;
+        }
+        let index = self.active;
+        let Some(state) = self.state.get_mut(index) else {
+            return;
+        };
+        let Some(doc) = state.edit.editor.as_mut() else {
+            return;
+        };
+        if span.start > span.end || span.end > doc.len() {
+            return;
+        }
+        if doc.slice(span.start, span.end) == text {
+            return;
+        }
+        doc.session(true);
+        doc.replace_range(span.start, span.end, text);
+        doc.session(false);
+        state.edit.dirty = true;
+    }
+
     /// Take the formatting chords while the Markdown configuration is in force.
     ///
     /// Returns `true` when a chord fired, so the caller stops and the same press cannot also open
