@@ -276,10 +276,10 @@ impl Render for MarkdownRender {
             });
             scrolled = scroll.state.clamped_offset().y;
         });
+        let font = egui::FontId::new(size, view.font.family.clone());
         session::track(&mut self.blocks, &blocks_of, &captured);
-        session::click(&self.blocks, &mut self.editing, ui, view.source);
+        session::click(&self.blocks, &mut self.editing, ui, view.source, font.clone());
         if let Some(editing) = self.editing.as_mut() {
-            let font = egui::FontId::new(size, view.font.family.clone());
             match session::show(ui, editing, &palette, font) {
                 session::Outcome::Commit => {
                     let editing = self.editing.take().expect("checked just above");

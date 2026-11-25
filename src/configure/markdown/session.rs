@@ -78,6 +78,10 @@ pub(crate) struct Editing {
     pub(crate) text: String,
     /// Where the block sits, so the editor can be drawn over it while the page scrolls.
     pub(crate) rect: Rect,
+    /// The character the reader pointed at, counted in characters of `text`, not bytes.
+    pub(crate) caret: usize,
+    /// The caret still has to be placed, which needs the field to hold the focus first.
+    pub(crate) place: bool,
     /// Set once the field has been given focus, so the first click does not fight the focus.
     pub(crate) focused: bool,
 }
@@ -99,7 +103,7 @@ impl Editing {
     pub(crate) fn start(source: &str, block: &BlockBox) -> Self {
         let span = trim_break(source, block.span.clone());
         let text = source[span.clone()].to_owned();
-        Self { span, text, rect: block.rect, focused: false }
+        Self { span, text, rect: block.rect, caret: 0, place: true, focused: false }
     }
 }
 
@@ -147,6 +151,7 @@ pub(crate) fn last_blocks() -> Vec<BlockBox> {
 /// this: what a block session needs is a buffer to write into, which is what `source` is.
 pub(crate) fn click(
     blocks: &[BlockBox], editing: &mut Option<Editing>, ui: &egui::Ui, source: Option<&str>,
+    font: egui::FontId,
 ) {
     if editing.is_some() || blocks.is_empty() {
         return;
@@ -163,7 +168,35 @@ pub(crate) fn click(
     let Some(source) = source else {
         return;
     };
-    *editing = Some(Editing::start(source, &blocks[index]));
+    let mut started = Editing::start(source, &blocks[index]);
+    started.caret = caret_at(ui, &started, point, font);
+    *editing = Some(started);
+}
+
+/// The character the reader pointed at, in the block's own laid-out text.
+///
+/// Laid out at the block's width, so a wrapped block maps like an unwrapped one, and the row
+/// nearest the click is aimed at first: `cursor_from_pos` reads a point above the first row as
+/// the very start, and a block's rectangle includes the spacing around its text.
+fn caret_at(ui: &egui::Ui, editing: &Editing, point: Pos2, font: egui::FontId) -> usize {
+    let job = egui::text::LayoutJob::simple(
+        editing.text.clone(),
+        font,
+        ui.visuals().text_color(),
+        editing.rect.width().max(40.0),
+    );
+    let galley = ui.ctx().fonts_mut(|fonts| fonts.layout_job(job));
+    let local = egui::vec2(point.x - editing.rect.left(), point.y - editing.rect.top());
+    let row = galley
+        .rows
+        .iter()
+        .min_by(|left, right| {
+            let left = (left.min_y() + left.max_y()) / 2.0 - local.y;
+            let right = (right.min_y() + right.max_y()) / 2.0 - local.y;
+            left.abs().total_cmp(&right.abs())
+        })
+        .map_or(0.0, |row| (row.min_y() + row.max_y()) / 2.0);
+    galley.cursor_from_pos(egui::vec2(local.x, row)).index.0.min(editing.text.chars().count())
 }
 
 /// The range without the line break that ends it.
@@ -193,11 +226,24 @@ pub(crate) fn show(
                 .inner_margin(egui::Margin::symmetric(4, 2));
             frame.show(ui, |ui| {
                 ui.set_max_width(editing.rect.width().max(120.0));
+                let field_id = egui::Id::unique("just-open/markdown-block-field");
+                // Put the caret where the reader pointed. The field loads its state as `ui.add`
+                // starts and a field that is only now being focused overwrites the range it was
+                // given, so the write has to happen before the widget runs and only once the
+                // focus is already ours.
+                if editing.place && editing.focused {
+                    let mut state =
+                        egui::TextEdit::load_state(ui.ctx(), field_id).unwrap_or_default();
+                    let caret = egui::text::CCursor::new(editing.caret);
+                    state.cursor.set_char_range(Some(egui::text::CCursorRange::one(caret)));
+                    state.store(ui.ctx(), field_id);
+                    editing.place = false;
+                }
                 let mut text = std::mem::take(&mut editing.text);
                 let field = egui::TextEdit::multiline(&mut text)
+                    .id(field_id)
                     .font(font)
                     .desired_width(editing.rect.width().max(120.0))
-                    .cursor_at_end(true)
                     .text_color(palette.text);
                 let response = ui.add(field);
                 if !editing.focused {

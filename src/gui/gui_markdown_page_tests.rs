@@ -144,3 +144,22 @@ fn typing_in_a_block_changes_the_document() {
     click_at(&ctx, &mut app, away);
     assert_eq!(super::gui_markdown_tests::whole(&app), "# Title!\n\nbody\n");
 }
+
+/// A block opens with the caret where the reader pointed, so typing goes there and not to an end.
+#[test]
+fn typing_lands_where_the_reader_clicked() {
+    let mut app = app_with_markdown("block-caret.md", "body\n");
+    let ctx = egui::Context::default();
+    app.run(crate::app::control::op::Op::Config("Markdown".to_owned()));
+    super::gui_markdown_tests::window_texts(&ctx, &mut app);
+    let blocks = crate::configure::markdown::session::last_blocks();
+    assert!(!blocks.is_empty(), "the page recorded where its blocks are");
+    // The left end of the line: a caret that goes to the block's end would read `bodyX`, and the
+    // block rectangle spans the whole column, so the point has to sit on its first glyph.
+    let point = blocks[0].rect.left_top() + egui::vec2(1.0, blocks[0].rect.height() / 2.0);
+    click_at(&ctx, &mut app, point);
+    paint(&ctx, &mut app, vec![egui::Event::Text("X".to_owned())]);
+    let away = blocks[0].rect.left_bottom() + egui::vec2(4.0, 80.0);
+    click_at(&ctx, &mut app, away);
+    assert_eq!(super::gui_markdown_tests::whole(&app), "Xbody\n");
+}
