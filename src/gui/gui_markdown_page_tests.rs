@@ -1,6 +1,6 @@
 //! The rendered page and the buffer: one document, so what the buffer says is what is drawn.
 
-use super::gui_markdown_tests::{app_with_markdown, window_texts};
+use super::gui_markdown_tests::{app_with_markdown, painted_texts, window_texts};
 
 /// The page draws the buffer, not the bytes on disk: the file still says `old`, the buffer now says
 /// `live`, and the page must show what the reader is looking at.
@@ -67,4 +67,59 @@ fn a_span_past_the_end_is_refused() {
     let mut app = app_with_markdown("block-past.md", "alpha\n");
     app.edit_span(0..99, "nope");
     assert_eq!(super::gui_markdown_tests::whole(&app), "alpha\n");
+}
+
+/// One frame with the given pointer events, returning every string the window painted.
+fn paint(ctx: &egui::Context, app: &mut crate::App, events: Vec<egui::Event>) -> Vec<String> {
+    let mut texts = Vec::new();
+    // Events go into the first frame only: replaying a click closes the editor it just opened.
+    let mut pending = Some(events);
+    for _ in 0..2 {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(900.0, 600.0),
+            )),
+            events: pending.take().unwrap_or_default(),
+            ..Default::default()
+        };
+        let output = crate::test_frame::run(ctx, input, |ui| app.frame_body(ui));
+        texts.extend(painted_texts(&output));
+    }
+    texts
+}
+
+fn click_at(ctx: &egui::Context, app: &mut crate::App, point: egui::Pos2) -> Vec<String> {
+    let press = egui::Event::PointerButton {
+        pos: point,
+        button: egui::PointerButton::Primary,
+        pressed: true,
+        modifiers: egui::Modifiers::default(),
+    };
+    let release = egui::Event::PointerButton {
+        pos: point,
+        button: egui::PointerButton::Primary,
+        pressed: false,
+        modifiers: egui::Modifiers::default(),
+    };
+    let events = vec![egui::Event::PointerMoved(point), press, release];
+    paint(ctx, app, events)
+}
+
+/// A click inside a block opens that block's own source over it, where it was drawn.
+#[test]
+fn a_click_on_a_block_opens_its_source() {
+    let mut app = app_with_markdown("click-block.md", "# 标题\n\nplain words\n");
+    let ctx = egui::Context::default();
+    app.run(crate::app::control::op::Op::Config("Markdown".to_owned()));
+    let texts = super::gui_markdown_tests::window_texts(&ctx, &mut app);
+    assert!(!texts.iter().any(|text| text.contains('#')), "starts as the page: {texts:?}");
+    let blocks = crate::configure::markdown::session::last_blocks();
+    assert!(!blocks.is_empty(), "the page recorded where its blocks are: {texts:?}");
+    let point = blocks[0].rect.center();
+    let texts = click_at(&ctx, &mut app, point);
+    assert!(
+        texts.iter().any(|text| text.contains("# 标题")),
+        "the block opens as the source it was typed as: {texts:?}"
+    );
 }

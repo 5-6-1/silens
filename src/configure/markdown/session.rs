@@ -124,6 +124,21 @@ pub(crate) fn track(blocks: &mut Vec<BlockBox>, source: &str, recorded: &Recorde
     for (block, source_block) in blocks.iter_mut().zip(top) {
         block.span = source_block.source;
     }
+    #[cfg(test)]
+    LAST.with(|last| *last.borrow_mut() = blocks.clone());
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The blocks of the last tracked frame, so a frame test has a point to click.
+    ///
+    /// Test-only: the page itself reads the blocks from the renderer that tracks them.
+    static LAST: std::cell::RefCell<Vec<BlockBox>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+#[cfg(test)]
+pub(crate) fn last_blocks() -> Vec<BlockBox> {
+    LAST.with(|last| last.borrow().clone())
 }
 
 /// A click inside a block puts that block's own text in place of the drawn one.

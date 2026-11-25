@@ -54,7 +54,7 @@ pub(crate) fn frame(
 }
 
 /// Every string the window really painted, one entry per galley.
-fn painted_texts(output: &egui::FullOutput) -> Vec<String> {
+pub(crate) fn painted_texts(output: &egui::FullOutput) -> Vec<String> {
     fn walk(shape: &egui::Shape, out: &mut Vec<String>) {
         match shape {
             egui::Shape::Text(text) => out.push(text.galley.text().to_owned()),
