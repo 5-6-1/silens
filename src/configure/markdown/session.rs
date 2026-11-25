@@ -21,6 +21,8 @@ use egui::{Pos2, Rect};
 pub(crate) struct BlockBox {
     pub(crate) span: Range<usize>,
     pub(crate) rect: Rect,
+    /// Set for a code block, which is edited in the monospace face it is drawn in.
+    pub(crate) code: bool,
 }
 
 /// Build the blocks of one frame from what the viewer recorded.
@@ -49,6 +51,7 @@ pub(crate) fn blocks(origin: Pos2, points: &[(Range<usize>, Pos2, Pos2)]) -> Vec
                 egui::pos2(left, top),
                 egui::pos2(right.max(left + 1.0), bottom),
             ),
+            code: false,
         });
     }
     blocks
@@ -78,6 +81,8 @@ pub(crate) struct Editing {
     pub(crate) text: String,
     /// Where the block sits, so the editor can be drawn over it while the page scrolls.
     pub(crate) rect: Rect,
+    /// A code block keeps the monospace face it is drawn in while it is edited.
+    pub(crate) code: bool,
     /// The character the reader pointed at, counted in characters of `text`, not bytes.
     pub(crate) caret: usize,
     /// The caret still has to be placed, which needs the field to hold the focus first.
@@ -103,7 +108,15 @@ impl Editing {
     pub(crate) fn start(source: &str, block: &BlockBox) -> Self {
         let span = trim_break(source, block.span.clone());
         let text = source[span.clone()].to_owned();
-        Self { span, text, rect: block.rect, caret: 0, place: true, focused: false }
+        Self {
+            span,
+            text,
+            rect: block.rect,
+            code: block.code,
+            caret: 0,
+            place: true,
+            focused: false,
+        }
     }
 }
 
@@ -127,6 +140,7 @@ pub(crate) fn track(blocks: &mut Vec<BlockBox>, source: &str, recorded: &Recorde
     *blocks = self::blocks(*origin, points);
     for (block, source_block) in blocks.iter_mut().zip(top) {
         block.span = source_block.source;
+        block.code = matches!(source_block.kind, super::map::Kind::Code);
     }
     #[cfg(test)]
     LAST.with(|last| *last.borrow_mut() = blocks.clone());
@@ -151,7 +165,7 @@ pub(crate) fn last_blocks() -> Vec<BlockBox> {
 /// this: what a block session needs is a buffer to write into, which is what `source` is.
 pub(crate) fn click(
     blocks: &[BlockBox], editing: &mut Option<Editing>, ui: &egui::Ui, source: Option<&str>,
-    font: egui::FontId,
+    font: egui::FontId, mono: egui::FontId,
 ) {
     if editing.is_some() || blocks.is_empty() {
         return;
@@ -169,7 +183,8 @@ pub(crate) fn click(
         return;
     };
     let mut started = Editing::start(source, &blocks[index]);
-    started.caret = caret_at(ui, &started, point, font);
+    let face = if started.code { mono } else { font };
+    started.caret = caret_at(ui, &started, point, face);
     *editing = Some(started);
 }
 
@@ -214,7 +229,9 @@ fn trim_break(source: &str, mut span: Range<usize>) -> Range<usize> {
 /// disappears and the text does not move: the block looks edited, not replaced by a form.
 pub(crate) fn show(
     ui: &mut egui::Ui, editing: &mut Editing, palette: &crate::theme::Palette, font: egui::FontId,
+    mono: egui::FontId,
 ) -> Outcome {
+    let face = if editing.code { mono } else { font };
     let mut outcome = Outcome::Nothing;
     let area = egui::Area::new(egui::Id::unique("just-open/markdown-block"))
         .order(egui::Order::Foreground)
@@ -242,7 +259,7 @@ pub(crate) fn show(
                 let mut text = std::mem::take(&mut editing.text);
                 let field = egui::TextEdit::multiline(&mut text)
                     .id(field_id)
-                    .font(font)
+                    .font(face)
                     .desired_width(editing.rect.width().max(120.0))
                     .text_color(palette.text);
                 let response = ui.add(field);

@@ -163,3 +163,21 @@ fn typing_lands_where_the_reader_clicked() {
     click_at(&ctx, &mut app, away);
     assert_eq!(super::gui_markdown_tests::whole(&app), "Xbody\n");
 }
+
+/// A fenced code block opens as the source it was written as, in the monospace face it kept.
+#[test]
+fn a_code_block_opens_as_its_source() {
+    let mut app = app_with_markdown("block-code.md", "```rust\nlet n = 1;\n```\n");
+    let ctx = egui::Context::default();
+    app.run(crate::app::control::op::Op::Config("Markdown".to_owned()));
+    super::gui_markdown_tests::window_texts(&ctx, &mut app);
+    let blocks = crate::configure::markdown::session::last_blocks();
+    assert_eq!(blocks.len(), 1, "the fence is one block");
+    assert!(blocks[0].code, "the block knows it is code");
+    let point = blocks[0].rect.left_top() + egui::vec2(6.0, blocks[0].rect.height() / 2.0);
+    let texts = click_at(&ctx, &mut app, point);
+    assert!(
+        texts.iter().any(|text| text.contains("let n = 1;")),
+        "the code opens as its own text: {texts:?}"
+    );
+}
