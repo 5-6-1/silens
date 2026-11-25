@@ -197,6 +197,7 @@ pub(crate) fn show(
                 let field = egui::TextEdit::multiline(&mut text)
                     .font(font)
                     .desired_width(editing.rect.width().max(120.0))
+                    .cursor_at_end(true)
                     .text_color(palette.text);
                 let response = ui.add(field);
                 if !editing.focused {

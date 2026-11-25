@@ -116,10 +116,31 @@ fn a_click_on_a_block_opens_its_source() {
     assert!(!texts.iter().any(|text| text.contains('#')), "starts as the page: {texts:?}");
     let blocks = crate::configure::markdown::session::last_blocks();
     assert!(!blocks.is_empty(), "the page recorded where its blocks are: {texts:?}");
-    let point = blocks[0].rect.center();
+    // The right end of the block: the click should land past the last character, so the typed
+    // `!` goes to the end of the heading.
+    let point = egui::pos2(blocks[0].rect.right() - 2.0, blocks[0].rect.center().y);
     let texts = click_at(&ctx, &mut app, point);
     assert!(
         texts.iter().any(|text| text.contains("# 标题")),
         "the block opens as the source it was typed as: {texts:?}"
     );
+}
+
+/// Typing into an open block and clicking away writes the block back to the document.
+#[test]
+fn typing_in_a_block_changes_the_document() {
+    let mut app = app_with_markdown("block-type.md", "# Title\n\nbody\n");
+    let ctx = egui::Context::default();
+    app.run(crate::app::control::op::Op::Config("Markdown".to_owned()));
+    super::gui_markdown_tests::window_texts(&ctx, &mut app);
+    let blocks = crate::configure::markdown::session::last_blocks();
+    assert!(!blocks.is_empty(), "the page recorded where its blocks are");
+    let point = blocks[0].rect.center();
+    click_at(&ctx, &mut app, point);
+    // The field has the focus, so the next frame's text event lands in it.
+    paint(&ctx, &mut app, vec![egui::Event::Text("!".to_owned())]);
+    // A click outside the editor finishes the session.
+    let away = blocks.last().expect("a block").rect.left_bottom() + egui::vec2(4.0, 60.0);
+    click_at(&ctx, &mut app, away);
+    assert_eq!(super::gui_markdown_tests::whole(&app), "# Title!\n\nbody\n");
 }
