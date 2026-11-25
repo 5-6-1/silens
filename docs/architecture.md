@@ -698,16 +698,24 @@ Windows 的 `.lnk` 是一个小二进制文件，不是符号链接：`fs::metad
 
 ## 安装器就是同一个 exe 的一个窗口
 
-## 两套渲染后端：OpenGL 先走，CPU 兜底
+## 两套渲染后端：D3D12 先走，CPU 兜底
 
-egui 只生成绘制指令，真正把像素放到窗口上的是 GPU 后端。默认走 `glow`（OpenGL），理由是
-**拖窗口**：wgpu 落到 D3D12，而一个正在被拖动大小的窗口每帧都要重配交换链，DXGI 不允许在还有
-图像在飞的时候重配，wgpu 30 对此直接抛校验错误 ——
-`Failed to wait for GPU to come idle before reconfiguring the Surface`（见
-`%TEMP%\just-open-panic.log`），整个窗口在拖动中消失。OpenGL 走的是默认帧缓冲的 resize，
-没有这个等待。eframe 自己的 `Renderer::default()` 也是"有 glow feature 就用 glow"，所以
-从不点名后端的编辑器（Notepad、OchrePad）自然走 GL，这也是它们拖得顺的原因之一。
-`renderer = wgpu` 仍然可以点名要 D3D12。
+egui 只生成绘制指令，真正把像素放到窗口上的是 GPU 后端。默认走 `wgpu`（D3D12），理由是
+**拖窗口**：在这台机器的 Intel Arc 上，GL 的 `swap_buffers` 会在 Windows 的模态缩放循环里
+等一个垂直同步，而这个循环是同步投递消息的，于是一次 present 慢就把整个拖拽按住几秒。
+D3D12 用 `AutoVsync` + 一帧延迟（`desired_maximum_frame_latency = Some(1)`）把前提变成
+"最多慢一帧"。之前 D3D12 那次校验错误 ——
+`Failed to wait for GPU to come idle before reconfiguring the Surface` —— 现在被
+`on_uncaptured_error` 记进 `%TEMP%\just-open-gpu.log`，不再让进程消失。
+`renderer = glow` 仍然可以点名要 OpenGL。
+
+**拖动期间把尺寸消息攒起来。** 一次 resize 会让 eframe 当场 paint、当场 present；Windows 又是
+同步投递 `WM_SIZE` 的，所以 present 一慢，拖拽就停在那里（实测抓到的是一条
+`WM_SIZE` 处理了 2172 ms）。`src/text/window_edges.rs` 因此照 GPUI 的 Windows 事件循环做：
+`WM_ENTERSIZEMOVE` 起一个 10 ms 定时器，拖动期间只记下最新的尺寸、丢掉别的 `WM_PAINT`，
+每个 tick 回放一次尺寸并 `InvalidateRect`，`WM_EXITSIZEMOVE` 时补上最后那条尺寸再收尾。
+效果是"一个 tick 一次 present"，而不是"一条消息一次"。默认打开，
+`JUST_OPEN_THROTTLE_PAINT=off` 只是把它关掉用来对照。
 
 另一个后端 `wgpu` 的价值不在快，而在"还有一口气"：Windows 永远有一个软件 D3D12 设备（WARP），
 所以驱动进 Code 43 时它还能把窗口画出来（慢）。OpenGL 在 Windows 上由驱动自己提供，**没有
@@ -719,7 +727,7 @@ egui 只生成绘制指令，真正把像素放到窗口上的是 GPU 后端。�
 
 | 情形 | 做什么 |
 |---|---|
-| `renderer = auto`（默认） | 先用 `glow`；失败且理由是"没有绘图上下文/没有适配器"→ **另起进程**换 CPU 外壳（`--software`） |
+| `renderer = auto`（默认） | 先用 `wgpu`（D3D12）；失败且理由是"没有绘图上下文/没有适配器"→ **另起进程**换 CPU 外壳（`--software`） |
 | `renderer = wgpu` / `glow` | 用点名的那个，失败就报错，不再回退（选择就是选择，来回重拉比报错更糟） |
 | `JUST_OPEN_RENDERER=glow` | 临时覆盖设置文件，供测试用 |
 
@@ -744,7 +752,7 @@ WARP 能让窗口出现，但那是一只按像素计费的钟。同一份 500 M
 
 | 情形 | 打开哪个窗口 |
 |---|---|
-| `renderer = auto` 且上次启动拿到硬件适配器 | `glow`（OpenGL），3–4 ms 一帧 |
+| `renderer = auto` 且上次启动拿到硬件适配器 | `wgpu`（D3D12），2–6 ms 一帧 |
 | `renderer = auto` 且上次启动只剩软件适配器 | CPU 外壳，一次启动直达（`adapter = software` 记在设置里） |
 | `renderer = software` 或 `--software` | CPU 外壳，无论有没有硬件 |
 | `renderer = wgpu` / `glow` | 点名的那个，不再改主意 |

@@ -107,7 +107,10 @@ const SUBCLASS_ID: usize = 0x6a6f_6564_6765;
 pub(crate) fn install(hwnd: isize) {
     use std::sync::atomic::{AtomicIsize, Ordering};
     static INSTALLED: AtomicIsize = AtomicIsize::new(0);
-    THROTTLE.store(std::env::var_os("JUST_OPEN_THROTTLE_PAINT").is_some(), Ordering::Relaxed);
+    // On unless the environment turns it off: the old path is a measuring stick, not a preference.
+    let asked_off =
+        std::env::var_os("JUST_OPEN_THROTTLE_PAINT").is_some_and(|value| value == "off");
+    THROTTLE.store(!asked_off, Ordering::Relaxed);
     if INSTALLED.swap(hwnd, Ordering::SeqCst) == hwnd {
         return;
     }
@@ -115,13 +118,7 @@ pub(crate) fn install(hwnd: isize) {
     // lives for the program and passes everything it does not handle to the previous procedure.
     unsafe {
         let installed = SetWindowSubclass(hwnd as Hwnd, Some(border), SUBCLASS_ID, 0);
-        if std::env::var_os("JUST_OPEN_EDGES_LOG").is_some() {
-            use std::io::Write;
-            let path = std::env::temp_dir().join("edges.log");
-            if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
-                let _ = writeln!(file, "[edges] subclass on {hwnd:#x} -> {installed}");
-            }
-        }
+        super::window_trace::line(&format!("[edges] subclass on {hwnd:#x} -> {installed}"));
     }
 }
 
@@ -143,20 +140,9 @@ unsafe extern "system" fn border(
                             let scale = GetDpiForWindow(hwnd).max(96) as i32;
                             let grip = GRIP * scale / 96;
                             if let Some(hit) = edge(size, point, grip) {
-                                if std::env::var_os("JUST_OPEN_EDGES_LOG").is_some() {
-                                    use std::io::Write;
-                                    let path = std::env::temp_dir().join("edges.log");
-                                    if let Ok(mut file) = std::fs::OpenOptions::new()
-                                        .create(true)
-                                        .append(true)
-                                        .open(path)
-                                    {
-                                        let _ = writeln!(
-                                            file,
-                                            "[edges] hit {hit} at {point:?} of {size:?}"
-                                        );
-                                    }
-                                }
+                                super::window_trace::line(&format!(
+                                    "[edges] hit {hit} at {point:?} of {size:?}"
+                                ));
                                 return hit;
                             }
                         }
@@ -165,7 +151,7 @@ unsafe extern "system" fn border(
             }
         }
     }
-    trace(msg, lparam);
+    super::window_trace::msg(msg, lparam);
     if msg == WM_ENTERSIZEMOVE {
         RESIZING.store(true, Ordering::Relaxed);
         if THROTTLE.load(Ordering::Relaxed) {
@@ -230,16 +216,13 @@ unsafe extern "system" fn border(
     // procedure (winit → eframe → present), rather than Windows sitting on the message.
     let spent = started.elapsed();
     if spent >= std::time::Duration::from_millis(200) {
-        trace_slow(msg, spent);
+        super::window_trace::slow(msg, spent);
     }
     result
 }
 
-const WM_SIZE: Uint = 0x0005;
-const WM_PAINT: Uint = 0x000F;
 const WM_TIMER: Uint = 0x0113;
-const WM_ENTERSIZEMOVE: Uint = 0x0231;
-const WM_EXITSIZEMOVE: Uint = 0x0232;
+use super::window_trace::{WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE, WM_PAINT, WM_SIZE};
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -258,10 +241,10 @@ pub(crate) fn resizing() -> bool {
 
 /// Whether paints are coalesced onto a timer while the window is being dragged.
 ///
-/// Off by default and switched per run through `JUST_OPEN_THROTTLE_PAINT`: it changes how often the
-/// window is allowed to present during a resize, which is the knob that decides whether a drag
-/// feels smooth or pays for every message Windows sends.
-static THROTTLE: AtomicBool = AtomicBool::new(false);
+/// On by default: one present per timer tick instead of one per resize message is what keeps a drag
+/// from waiting on the swap chain every time Windows reports a new size. `JUST_OPEN_THROTTLE_PAINT=off`
+/// restores the old behaviour, which is only useful for measuring it.
+static THROTTLE: AtomicBool = AtomicBool::new(true);
 
 /// The size Windows last asked for while a drag was in flight, held instead of acted on.
 ///
@@ -275,44 +258,6 @@ static PENDING: std::sync::Mutex<Option<Lparam>> = std::sync::Mutex::new(None);
 const TIMER_ID: usize = 0x6a6f_6472;
 /// One frame per timer tick; the same `USER_TIMER_MINIMUM` GPUI asks for.
 const TIMER_MS: u32 = 10;
-
-/// Write the resize messages to `%TEMP%\edges.log` when `JUST_OPEN_EDGES_LOG` is set.
-///
-/// The frame stall log says the UI thread stopped for seconds; this says whether Windows was
-/// still sending resize messages during that time, which separates "we are blocked" from "the
-/// window manager is waiting for us".
-fn trace(msg: Uint, lparam: Lparam) {
-    if std::env::var_os("JUST_OPEN_EDGES_LOG").is_none()
-        || !matches!(msg, WM_SIZE | WM_PAINT | WM_ENTERSIZEMOVE | WM_EXITSIZEMOVE)
-    {
-        return;
-    }
-    use std::io::Write;
-    use std::time::{SystemTime, UNIX_EPOCH};
-    let millis =
-        SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |elapsed| elapsed.as_millis());
-    let width = (lparam as i32) & 0xFFFF;
-    let height = ((lparam as i32) >> 16) & 0xFFFF;
-    let path = std::env::temp_dir().join("edges.log");
-    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
-        let _ = writeln!(file, "{millis} msg 0x{msg:04X} {width}x{height}");
-    }
-}
-
-/// Write a message whose handling alone took longer than the eye can miss.
-fn trace_slow(msg: Uint, spent: std::time::Duration) {
-    if std::env::var_os("JUST_OPEN_EDGES_LOG").is_none() {
-        return;
-    }
-    use std::io::Write;
-    use std::time::{SystemTime, UNIX_EPOCH};
-    let millis =
-        SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |elapsed| elapsed.as_millis());
-    let path = std::env::temp_dir().join("edges.log");
-    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
-        let _ = writeln!(file, "{millis} slow 0x{msg:04X} {}ms", spent.as_millis());
-    }
-}
 
 #[cfg(test)]
 mod test {
