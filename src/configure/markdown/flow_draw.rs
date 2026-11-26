@@ -49,7 +49,22 @@ pub(crate) fn laid(
         table_base = None;
         let shape = Shape::of(block);
         y += shape.gap;
+        let mut block_origin = origin.x;
+        let mut block_width = width;
+        if block.kind == map::Kind::Code {
+            let anchor = super::flow_code::start(ui, block, index, egui::pos2(origin.x, y), width);
+            y += anchor.rect.height() + 8.0;
+            block_origin += 10.0;
+            block_width = (block_width - 20.0).max(40.0);
+            placed.push(anchor);
+        }
+        if block.kind == map::Kind::Quote {
+            placed.push(super::flow_quote::start(index, egui::pos2(origin.x, y), width));
+            block_origin += 14.0;
+            block_width = (block_width - 22.0).max(40.0);
+        }
         let top = y;
+        let list_indent = block.list.as_ref().map_or(0.0, |list| list.indent as f32 * 8.0);
         let indent = match super::flow::marker(block) {
             Some(text) => galley_of_text(ui.ctx(), text, &family, shape.size).size().x,
             None => 0.0,
@@ -57,7 +72,7 @@ pub(crate) fn laid(
         if let Some(text) = super::flow::marker(block) {
             let galley = galley_of_text(ui.ctx(), text, &family, shape.size);
             let rect = egui::Rect::from_min_size(
-                egui::pos2(origin.x, y),
+                egui::pos2(origin.x + list_indent, y),
                 egui::vec2(indent, shape.size.max(galley.size().y)),
             );
             // The marker is a bullet or a task box, so it has to be painted, not only recorded.
@@ -77,8 +92,8 @@ pub(crate) fn laid(
         }
         if block.runs.is_empty() {
             let rect = egui::Rect::from_min_size(
-                egui::pos2(origin.x + indent, y),
-                egui::vec2(width - indent, shape.size),
+                egui::pos2(origin.x + list_indent + indent, y),
+                egui::vec2(width - list_indent - indent, shape.size),
             );
             placed.push(Drawn {
                 run: map::Run {
@@ -98,8 +113,8 @@ pub(crate) fn laid(
         // The runs of a block are handed to a wrapping line, so egui breaks the line and reports
         // the rectangle of every run it placed; the height of the block is what the line took.
         let area = egui::Rect::from_min_size(
-            egui::pos2(origin.x + indent, y),
-            egui::vec2((width - indent).max(40.0), f32::INFINITY),
+            egui::pos2(block_origin + list_indent + indent, y),
+            egui::vec2((block_width - list_indent - indent).max(40.0), f32::INFINITY),
         );
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
         let mut here = Vec::new();

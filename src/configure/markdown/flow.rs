@@ -60,6 +60,7 @@ impl Shape {
                 Self { size, gap: 24.0 }
             }
             map::Kind::Code => Self { size: 13.0, gap: 12.0 },
+            map::Kind::Item => Self { size: 16.0, gap: 3.0 },
             _ => Self { size: 16.0, gap: 12.0 },
         }
     }
@@ -133,7 +134,8 @@ pub(crate) fn drawn(
             }
             None => 0.0,
         };
-        let mut x = origin.x + indent;
+        let list_indent = block.list.as_ref().map_or(0.0, |list| list.indent as f32 * 8.0);
+        let mut x = origin.x + list_indent + indent;
         if let Some(text) = marker(block) {
             // The marker sits in the gap left for it and claims no bytes: a click on the bullet
             // belongs to the item's first byte, which is where the text starts.
@@ -145,7 +147,7 @@ pub(crate) fn drawn(
             );
             let galley = ctx.fonts_mut(|fonts| fonts.layout_job(job));
             let rect = egui::Rect::from_min_size(
-                egui::pos2(origin.x, y),
+                egui::pos2(origin.x + list_indent, y),
                 egui::vec2(indent, shape.size.max(galley.size().y)),
             );
             let run = map::Run {
@@ -197,15 +199,8 @@ pub(crate) fn drawn(
 }
 
 /// the parser does not hand over yet.
-pub(crate) fn marker(block: &map::Block) -> Option<&'static str> {
-    match block.kind {
-        map::Kind::Item => Some(match block.task {
-            Some(true) => "☑ ",
-            Some(false) => "☐ ",
-            None => "• ",
-        }),
-        _ => None,
-    }
+pub(crate) fn marker(block: &map::Block) -> Option<&str> {
+    block.list.as_ref().map(|list| list.marker.as_str())
 }
 
 /// The runs whose rectangles fall inside a band, which is what a selection paints.
@@ -289,20 +284,14 @@ pub(crate) fn chrome(
             area = area.union(*rect);
         }
         match block.kind {
-            map::Kind::Code => furniture.push((
-                egui::Rect::from_min_max(
-                    egui::pos2(area.left() - 8.0, area.top() - 4.0),
-                    egui::pos2(area.right() + 8.0, area.bottom() + 4.0),
-                ),
-                palette.code_surface(),
-            )),
-            map::Kind::Quote => furniture.push((
-                egui::Rect::from_min_size(
-                    egui::pos2(area.left() - 6.0, area.top()),
-                    egui::vec2(3.0, area.height().max(area.bottom() - area.top())),
-                ),
-                palette.border,
-            )),
+            map::Kind::Code => {
+                let anchor = drawn.iter().find(|run| run.block == index && run.galley.is_none());
+                furniture.extend(super::flow_code::chrome(anchor, area, palette));
+            }
+            map::Kind::Quote => {
+                let anchor = drawn.iter().find(|run| run.block == index && run.galley.is_none());
+                furniture.extend(super::flow_quote::chrome(anchor, area, palette));
+            }
             map::Kind::Rule => furniture.push((
                 egui::Rect::from_min_size(
                     egui::pos2(area.left(), area.center().y),

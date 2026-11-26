@@ -52,18 +52,19 @@
 5. 更新策略：命令后立即局部重投影；手动打字不重绘（不跳动）；显式刷新/离开块/保存/切标签/切配置才重绘；过期页面在状态栏显示 `未刷新`。
 6. vendor 整页路径已删：`MarkdownRender::draw` 现在只调 `flow::furnish` → `flow_draw::laid` → `page.place`；`src/configure/markdown/session.rs` 及其测试已 `git rm`。
 7. 饰面几何已统一：`flow::furnish` 改为消费 `page.rects()` 保存的上一帧真实矩形，不再自行估算；`flow_table::chrome` 已补表头底色与逐行 1px 分隔线。饰面仍在 `flow_draw::laid` 之前画，保证位于文字下方；首帧无饰面是可接受的瞬时状态。
+8. 代码块语言行已恢复：`flow_code.rs` 用真实整宽 anchor 记录语言行，保留旧版 `small + 4` 行高、1px 分隔线、左右 10pt 代码 inset 和右侧复制按钮；复制内容只取代码本文，不把语言名写入源文件。
+9. 列表与引用已按实机复查修正：`map_list.rs` 保留源有序编号、嵌套空心圆点和缩进，列表项间距回到约 5pt；`flow_quote.rs` 恢复整宽引用底面、上下 5pt inset、3px 竖条，强调色与旧版同为 `text.gamma_multiply(0.40)`。
 
 当前下一步：
 
-- 逐块对照 `%TEMP%\baseline\page-top.png`（每块 top/height/left ≤1px），实机确认表格饰面与旧观感一致。
-- 补代码块语言行（参考 `vendor/egui_commonmark_backend/src/elements.rs:256-285`）。
+- 继续逐块对照旧基线（每块 top/height/left ≤1px），重点补代码块语法着色，并确认表格饰面与任务框细节；不同 DPI 统一按逻辑点对照。
 - 图片按源区间编辑（`map::Run::picture` 已带整段 `![alt](src)` 区间）。
 
 已知观感差距（用户口径 m33805「风格相比原来的变化太大了」）：
 
 - 块间距偏松（已按库数值两轮调整：`4d189bd`、`72c7180`）。
-- 表格表头底色与行线已恢复，待实机逐块对照。
-- 代码块缺语言标题行。
+- 表格表头底色与行线已恢复；代码块语言行、列表编号/嵌套 marker、整宽引用底面也已在软件渲染实机确认。
+- 代码块目前仍缺旧版语法着色；不同 DPI 的截图不能直接比较物理像素，需按逻辑点或固定同一缩放级别对照。
 
 ## 三、原 Markdown 渲染（用户认可的旧观感）
 
@@ -80,13 +81,13 @@
 当前替换到什么程度：
 
 - 结构、文本、粗斜体/删除线/等宽、列表、引用、代码块底纹、分隔线、任务框标记、表格分列与列左沿对齐，都已经由新流产出并在实机确认（`167a052`）。
-- 表头底色、行分隔线已接入真实矩形；仍缺代码块语言行，并需与基线逐块对齐。
+- 表头底色、行分隔线、代码块语言行和引用底面已接入真实矩形；实机截图 `%TEMP%\baseline\current-quote-accent.png` 中引用底面 RGB 为 `(222,236,236)`，与旧基线一致。
 - vendor 里仍保留少量绘制辅助（`block_gap`/`blockquote`/`bullet_point`/`code_block`/`newline`/`number_point`/`rule`/`viewer_cache`/`SplitPoint` 等已 `pub use` 出来复用），待与基线逐块对齐后再决定是否连同 `PATCH` 一起删除。
 
 ## 四、当前状态与继续方式
 
 - 本次接手从 `ca33532` 接续，真实矩形与表格饰面修复见 `fc717ff`。
 - 另存为修复见 `142f0a7`：标签页采用目标路径，保留 CRLF，同步 saved/mtime/disk_len，失败时保留 dirty；新增 2 个回归测试。
-- 门禁：7 lib + 1020 bin 通过，2 ignored；`cargo fmt --check` 与 `cargo clippy --all-targets --locked -- -D warnings` 通过。
+- 门禁：7 lib + 1024 bin 通过，2 ignored；`cargo fmt --check` 与 `cargo clippy --all-targets --locked -- -D warnings` 通过。
 - release：包含 `142f0a7` 的 release 构建通过，已复制到 `target/release/just-open.exe`。
-- 继续方式：与 `%TEMP%\baseline\page-top.png` 逐块比对，随后补代码块语言行。每步 `cargo fmt --check` / `clippy -D warnings` / `test` 全绿后提交，达标后再考虑删除 vendor 剩余整页辅助并交用户验收。
+- 继续方式：与 `%TEMP%\baseline\page-top.png` 逐块比对，随后补代码块语法着色与图片源区间编辑。每步 `cargo fmt --check` / `clippy -D warnings` / `test` 全绿后提交，达标后再考虑删除 vendor 剩余整页辅助并交用户验收。

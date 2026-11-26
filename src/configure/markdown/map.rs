@@ -19,6 +19,9 @@ use std::ops::Range;
 
 use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
 
+#[path = "map_list.rs"]
+mod list;
+
 /// What a block of the page is, in the terms editing cares about.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Kind {
@@ -69,6 +72,8 @@ pub(crate) struct Block {
     pub(crate) top: bool,
     /// `Some(checked)` for a task list item: the page draws a box, the source wrote `[x]` or `[ ]`.
     pub(crate) task: Option<bool>,
+    /// The source's own list marker and indentation, when this block is an item.
+    pub(crate) list: Option<list::List>,
     /// Which row of a table the cell is in; `0` for everything that is not a cell.
     pub(crate) row: usize,
     /// Which column of its row a cell is in, and how that column lines up.
@@ -174,6 +179,7 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
                         runs: Vec::new(),
                         top: open.len() == 1,
                         task: None,
+                        list: None,
                         row,
                         // `column` was already advanced for this cell, so the cell's own index is
                         // the one before it.
@@ -250,6 +256,7 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
                 runs: Vec::new(),
                 top: open.is_empty(),
                 task: None,
+                list: None,
                 row: 0,
                 column: 0,
                 align: crate::configure::Align::Left,
@@ -263,6 +270,7 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
     // A rule has nothing to click but still has something to draw, so it survives the prune that
     // drops every other empty block.
     blocks.retain(|block| !block.runs.is_empty() || block.kind == Kind::Rule);
+    list::metadata(text, &mut blocks);
     blocks
 }
 

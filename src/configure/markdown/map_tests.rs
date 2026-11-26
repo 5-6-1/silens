@@ -135,6 +135,15 @@ fn a_task_item_remembers_its_box() {
 }
 
 #[test]
+fn a_list_item_keeps_its_number_and_its_nesting() {
+    let found = blocks("- one\n- two\n  - nested\n\n3. three\n4. four\n");
+    let items: Vec<_> = found.iter().filter_map(|block| block.list.as_ref()).collect();
+    let markers: Vec<&str> = items.iter().map(|item| item.marker.as_str()).collect();
+    assert_eq!(markers, vec!["• ", "• ", "◦ ", "3. ", "4. "]);
+    assert_eq!(items[2].indent, 2, "the nested item keeps its source indentation");
+}
+
+#[test]
 fn a_table_remembers_which_row_each_cell_is_in() {
     let text = "| name | age |\n| --- | --- |\n| Ada | 36 |\n| Bo | 7 |\n";
     let rows: Vec<usize> = blocks(text)

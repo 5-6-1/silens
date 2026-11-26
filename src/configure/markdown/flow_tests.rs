@@ -68,6 +68,15 @@ fn a_list_item_leaves_room_for_its_marker() {
 }
 
 #[test]
+fn neighbouring_list_items_stay_tight() {
+    let drawn = drawn_runs("- one\n- two\n");
+    let one = drawn.iter().find(|run| run.run.text == "one").expect("first item");
+    let two = drawn.iter().find(|run| run.run.text == "two").expect("second item");
+    let gap = two.rect.top() - one.rect.bottom();
+    assert!((0.0..=6.0).contains(&gap), "the inter-item gap is {gap}");
+}
+
+#[test]
 fn a_heading_is_drawn_larger_than_a_paragraph() {
     let heading = map::blocks("# Title\n").into_iter().next().expect("heading");
     let paragraph = map::blocks("plain\n").into_iter().next().expect("paragraph");
