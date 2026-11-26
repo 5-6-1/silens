@@ -1,4 +1,4 @@
-use super::{Shape, blocks_touching, in_band};
+use super::{Shape, blocks_touching, chrome, in_band};
 use crate::configure::markdown::flow;
 use crate::configure::markdown::map;
 
@@ -27,6 +27,33 @@ fn every_run_of_the_page_gets_a_rectangle() {
     for run in &drawn {
         assert!(run.rect.width() > 0.0 && run.rect.height() > 0.0, "{run:?}");
     }
+}
+
+/// A fence sits on its own paper, as it does in the library's page.
+#[test]
+fn a_code_block_gets_a_surface_behind_it() {
+    let source = "```\nfn main() {}\n```\n";
+    let blocks = map::blocks(source);
+    let drawn = drawn_runs(source);
+    let palette = crate::theme::active();
+    let furniture = chrome(&blocks, &drawn, palette);
+    assert_eq!(furniture.len(), 1, "{furniture:?}");
+    assert_eq!(furniture[0].1, palette.code_surface());
+    assert!(furniture[0].0.width() > 0.0 && furniture[0].0.height() > 0.0);
+}
+
+/// A rule is drawn as a line, which is the one block that carries no text.
+#[test]
+fn a_rule_is_drawn_as_a_line() {
+    let source = "above\n\n---\n\nbelow\n";
+    let blocks = map::blocks(source);
+    let drawn = drawn_runs(source);
+    let palette = crate::theme::active();
+    let furniture = chrome(&blocks, &drawn, palette);
+    assert!(
+        furniture.iter().any(|(rect, _)| rect.height() <= 1.0 && rect.width() > 0.0),
+        "{furniture:?}"
+    );
 }
 
 #[test]

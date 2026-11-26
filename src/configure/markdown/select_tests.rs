@@ -67,7 +67,7 @@ fn a_point_inside_two_runs_uses_the_smaller_one() {
         .map(|run| {
             let width = run.text.chars().count() as f32 * 8.0;
             let rect = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(width, 20.0));
-            crate::configure::markdown::flow::Drawn { run, rect, galley: None }
+            crate::configure::markdown::flow::Drawn { run, rect, block: 0, galley: None }
         })
         .collect();
     let point = egui::pos2(3.0, 10.0);

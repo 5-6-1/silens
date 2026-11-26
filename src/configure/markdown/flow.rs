@@ -19,6 +19,8 @@ use super::map;
 pub(crate) struct Drawn {
     pub(crate) run: map::Run,
     pub(crate) rect: egui::Rect,
+    /// Which block of the source this run belongs to.
+    pub(crate) block: usize,
     /// The laid-out text, when this rectangle came from a real layout, so a point can be turned
     /// back into the character it sits over.
     pub(crate) galley: Option<std::sync::Arc<egui::Galley>>,
@@ -72,11 +74,22 @@ pub(crate) fn drawn(
 ) -> Vec<Drawn> {
     let mut placed = Vec::new();
     let mut y = origin.y;
-    for block in blocks {
+    for (index, block) in blocks.iter().enumerate() {
         let shape = Shape::of(block);
         y += shape.gap;
         let font = egui::FontId::new(shape.size, family.clone());
         let mut x = origin.x;
+        if block.runs.is_empty() {
+            // A rule carries no text, but it still occupies a line: a zero-height run places it.
+            let rect = egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(width, 0.0));
+            let run = map::Run {
+                text: String::new(),
+                source: block.source.clone(),
+                style: map::Style::Plain,
+                url: None,
+            };
+            placed.push(Drawn { run, rect, block: index, galley: None });
+        }
         for run in &block.runs {
             let job = egui::text::LayoutJob::simple(
                 run.text.clone(),
@@ -91,7 +104,7 @@ pub(crate) fn drawn(
                 x = origin.x;
             }
             let rect = egui::Rect::from_min_size(egui::pos2(x, y), size);
-            placed.push(Drawn { run: run.clone(), rect, galley: Some(galley) });
+            placed.push(Drawn { run: run.clone(), rect, block: index, galley: Some(galley) });
             x += size.x;
         }
         y += shape.size;
@@ -126,6 +139,9 @@ pub(crate) fn paint(
     let blocks = map::blocks(source);
     let drawn = drawn(ui.ctx(), &blocks, width, family, origin);
     let painter = ui.painter().clone();
+    for (rect, colour) in chrome(&blocks, &drawn, palette) {
+        painter.rect_filled(rect, 3.0, colour);
+    }
     for run in &drawn {
         let Some(galley) = run.galley.as_ref() else { continue };
         let colour = match run.run.style {
@@ -143,6 +159,50 @@ pub(crate) fn paint(
         }
     }
     drawn
+}
+
+/// The block furniture the page draws behind its text: a fence's paper, a quote's bar, a rule.
+///
+/// It is computed from the source and the laid-out runs, never from the screen, so the same call
+/// answers "what does this block look like" in a test as in a pass.
+pub(crate) fn chrome(
+    blocks: &[map::Block], drawn: &[Drawn], palette: &crate::theme::Palette,
+) -> Vec<(egui::Rect, egui::Color32)> {
+    let mut furniture = Vec::new();
+    for (index, block) in blocks.iter().enumerate() {
+        let rects: Vec<egui::Rect> =
+            drawn.iter().filter(|run| run.block == index).map(|run| run.rect).collect();
+        let Some(first) = rects.first() else { continue };
+        let mut area = *first;
+        for rect in &rects {
+            area = area.union(*rect);
+        }
+        match block.kind {
+            map::Kind::Code => furniture.push((
+                egui::Rect::from_min_max(
+                    egui::pos2(area.left() - 8.0, area.top() - 4.0),
+                    egui::pos2(area.right() + 8.0, area.bottom() + 4.0),
+                ),
+                palette.code_surface(),
+            )),
+            map::Kind::Quote => furniture.push((
+                egui::Rect::from_min_size(
+                    egui::pos2(area.left() - 6.0, area.top()),
+                    egui::vec2(3.0, area.height().max(area.bottom() - area.top())),
+                ),
+                palette.border,
+            )),
+            map::Kind::Rule => furniture.push((
+                egui::Rect::from_min_size(
+                    egui::pos2(area.left(), area.center().y),
+                    egui::vec2(area.width(), 1.0),
+                ),
+                palette.border,
+            )),
+            _ => {}
+        }
+    }
+    furniture
 }
 
 #[cfg(test)]
