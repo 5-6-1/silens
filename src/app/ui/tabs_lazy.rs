@@ -91,7 +91,9 @@ impl App {
             // only when the configuration itself cannot be edited.
             state.file.mode = Mode::Edit;
         }
-        self.set_mode(Mode::Edit);
+        // `open` already put the tab on the side its configuration opens on; forcing the edit
+        // side here turned a restored markdown page back into its source.
+        self.ensure_side();
         // Same rule as `restore_session`: for a big file the size decides, and re-applying a
         // recorded 只读 would stop the read `open` has just started.
         let big = self.tabs.get(index).is_some_and(|doc| doc.size() >= crate::READ_ONLY_BYTES);

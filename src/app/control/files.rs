@@ -180,8 +180,18 @@ impl App {
                         // image, a renderer-only format) has no edit side to open on.
                         // Not text at all means no edit side, whatever the suffix claims: a PNG
                         // is looked at, never typed into.
-                        let mode =
-                            if has_editor && !huge && !binary { Mode::Edit } else { Mode::View };
+                        // A configuration that edits opens on the side it opens on: a page
+                        // written through its rendered face opens turned over. Forcing the edit
+                        // side here is what showed a markdown page as its source.
+                        let mode = if has_editor
+                            && !huge
+                            && !binary
+                            && CONFIGURES[config_index].opens_editing()
+                        {
+                            Mode::Edit
+                        } else {
+                            Mode::View
+                        };
                         self.set_mode(mode);
                         self.ensure_side();
                         self.force_mode();

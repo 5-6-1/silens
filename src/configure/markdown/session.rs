@@ -201,6 +201,12 @@ pub(crate) fn click(
     let Some(point) = clicked else {
         return Click::Nothing;
     };
+    // A click belongs to this page only when it landed on it: the toolbar sits above the page and
+    // the configuration button beside it, and a press that switched the page on must not also
+    // open a block in the same frame.
+    if !ui.max_rect().contains(point) {
+        return Click::Nothing;
+    }
     let Some(index) = hit(blocks, point) else {
         return Click::Nothing;
     };
@@ -265,39 +271,39 @@ pub(crate) fn show(
 ) -> Outcome {
     let face = if editing.code { mono } else { font };
     let mut outcome = Outcome::Nothing;
+    let width = editing.rect.width().max(120.0);
     let area = egui::Area::new(egui::Id::unique("just-open/markdown-block"))
         .order(egui::Order::Foreground)
         .fixed_pos(editing.rect.min)
         .show(ui.ctx(), |ui| {
-            let frame = egui::Frame::new()
-                .fill(palette.card)
-                .stroke(egui::Stroke::new(1.0, palette.accent))
-                .inner_margin(egui::Margin::symmetric(4, 2));
+            // Nothing marks the editor: no fill, no border, no padding, so the block's own text
+            // turns into the editable one instead of being covered by a form.
+            let frame = egui::Frame::NONE;
             frame.show(ui, |ui| {
-                ui.set_max_width(editing.rect.width().max(120.0));
+                ui.set_max_width(width);
                 let field_id = egui::Id::unique("just-open/markdown-block-field");
-                // Put the caret where the reader pointed. The field loads its state as `ui.add`
-                // starts and a field that is only now being focused overwrites the range it was
-                // given, so the write has to happen before the widget runs and only once the
-                // focus is already ours.
-                if editing.place && editing.focused {
-                    let mut state =
-                        egui::TextEdit::load_state(ui.ctx(), field_id).unwrap_or_default();
-                    let caret = egui::text::CCursor::new(editing.caret);
-                    state.cursor.set_char_range(Some(egui::text::CCursorRange::one(caret)));
-                    state.store(ui.ctx(), field_id);
-                    editing.place = false;
-                }
                 let mut text = std::mem::take(&mut editing.text);
                 let field = egui::TextEdit::multiline(&mut text)
                     .id(field_id)
                     .font(face)
-                    .desired_width(editing.rect.width().max(120.0))
+                    .frame(egui::Frame::NONE)
+                    .margin(egui::vec2(0.0, 0.0))
+                    .desired_width(width)
                     .text_color(palette.text);
-                let response = ui.add(field);
+                let mut output = field.show(ui);
+                let response = output.response.clone();
                 if !editing.focused {
                     response.request_focus();
                     editing.focused = true;
+                }
+                // Put the caret where the reader pointed. A newly focused field hands itself the
+                // range it decided on, so the range is written after the widget ran and then
+                // stored, which is the order a text edit is meant to be steered in.
+                if editing.place && editing.focused {
+                    let caret = egui::text::CCursor::new(editing.caret);
+                    output.state.cursor.set_char_range(Some(egui::text::CCursorRange::one(caret)));
+                    output.state.store(ui.ctx(), field_id);
+                    editing.place = false;
                 }
                 editing.text = text;
                 if response.lost_focus() && !ui.input(|input| input.key_pressed(egui::Key::Escape))
