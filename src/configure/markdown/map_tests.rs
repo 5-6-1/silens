@@ -147,3 +147,16 @@ fn a_table_remembers_which_row_each_cell_is_in() {
     assert_eq!(rows, vec![1, 1, 2, 2, 3, 3]);
     assert!(blocks("plain\n")[0].row == 0, "a paragraph belongs to no row");
 }
+
+#[test]
+fn an_image_keeps_its_url_and_maps_to_its_alt_text() {
+    let text = "see ![the picture](image.png) here\n";
+    let blocks = blocks(text);
+    let run = blocks
+        .iter()
+        .flat_map(|block| block.runs.iter())
+        .find(|run| run.text == "the picture")
+        .expect("the alt text is a run");
+    assert_eq!(run.url.as_deref(), Some("image.png"), "the URL stays on the alt run");
+    assert_eq!(&text[run.source.clone()], "the picture", "only the reader's text claims bytes");
+}
