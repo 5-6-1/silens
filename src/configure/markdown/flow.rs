@@ -76,7 +76,10 @@ pub(crate) fn drawn(
     let mut y = origin.y;
     for (index, block) in blocks.iter().enumerate() {
         let shape = Shape::of(block);
+        // The gap about a block is added on both sides of it, so a heading is separated from the
+        // paragraph above and below rather than only from the one that follows.
         y += shape.gap;
+        let top = y;
         let font = egui::FontId::new(shape.size, family.clone());
         // A list item leaves room for the marker drawn in that gap, so a click on the text lands
         // on the text and a click on the bullet does not.
@@ -146,7 +149,12 @@ pub(crate) fn drawn(
             placed.push(Drawn { run: run.clone(), rect, block: index, galley: Some(galley) });
             x += size.x;
         }
-        y += shape.size;
+        let bottom = placed
+            .iter()
+            .filter(|run| run.block == index)
+            .map(|run| run.rect.bottom())
+            .fold(top + shape.size, f32::max);
+        y = bottom + shape.gap * 0.6;
     }
     placed
 }

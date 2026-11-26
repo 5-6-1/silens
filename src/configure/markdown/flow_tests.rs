@@ -114,3 +114,14 @@ fn the_page_is_drawn_from_the_source_alone() {
     }
     assert!(!painted.contains('#'), "markers are not drawn: {painted}");
 }
+
+/// A heading is separated from the paragraph under it, not glued to it.
+#[test]
+fn a_heading_is_followed_by_a_gap() {
+    let source = "# Title\n\nbody\n";
+    let drawn = drawn_runs(source);
+    let head = drawn.iter().find(|run| run.run.text == "Title").expect("heading");
+    let body = drawn.iter().find(|run| run.run.text == "body").expect("paragraph");
+    let gap = body.rect.top() - head.rect.bottom();
+    assert!(gap > 6.0, "the gap under a heading is {gap}");
+}
