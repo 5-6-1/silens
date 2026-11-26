@@ -317,7 +317,27 @@ impl CommonMarkViewerInternal {
         // locate search matches without a fresh full render).
         let mut block_start_src: Option<usize> = None;
 
+        // PATCH(just-open): a list item consumes its own inner events, so its `End(Item)` never
+        // reaches this loop. An item is closed as soon as the next event is not its successor,
+        // which is where its content finished.
+        let mut open_item: Option<(usize, Pos2, usize)> = None;
+
         while let Some((index, (e, src_span))) = events.next() {
+            if let Some((item_index, start, item_src)) = open_item
+                && index != item_index + 1
+            {
+                if let Some(source_id) = record_id {
+                    let end = ui.next_widget_position();
+                    let vc = viewer_cache(cache, &source_id);
+                    vc.split_points.push(SplitPoint {
+                        event_index: item_index,
+                        vstart: egui::pos2(start.x, start.y - content_origin_y),
+                        vend: egui::pos2(end.x, end.y - content_origin_y),
+                        src_span: item_src..src_span.start.max(item_src),
+                    });
+                }
+                open_item = None;
+            }
             // A margin requested from a nested ui is laid out here, where the width is the
             // document's, so it becomes vertical space instead of widening the page.
             if let Some(gap) = self.pending_block_gap.take() {
@@ -327,15 +347,28 @@ impl CommonMarkViewerInternal {
             }
             let start_position = ui.next_widget_position();
 
-            let is_safe_block_start = !self.list.is_inside_a_list()
-                && matches!(
-                    e,
-                    pulldown_cmark::Event::Start(
-                        pulldown_cmark::Tag::Paragraph
-                            | pulldown_cmark::Tag::Heading { .. }
-                            | pulldown_cmark::Tag::CodeBlock(_)
-                    )
-                );
+            // PATCH(just-open): a list item and a table cell are blocks too. The page puts an
+            // editor over the block a click lands in, and a task marker or a cell cannot be hit
+            // without its rectangle. They nest, so the top-level rule below does not cover them.
+            let nested_block = matches!(
+                e,
+                pulldown_cmark::Event::Start(
+                    pulldown_cmark::Tag::Item | pulldown_cmark::Tag::TableCell
+                )
+            );
+            let is_safe_block_start = nested_block
+                || (!self.list.is_inside_a_list()
+                    && matches!(
+                        e,
+                        pulldown_cmark::Event::Start(
+                            pulldown_cmark::Tag::Paragraph
+                                | pulldown_cmark::Tag::Heading { .. }
+                                | pulldown_cmark::Tag::CodeBlock(_)
+                        )
+                    ));
+            if nested_block && matches!(e, pulldown_cmark::Event::Start(pulldown_cmark::Tag::Item)) {
+                open_item = Some((index, start_position, src_span.start));
+            }
             if is_safe_block_start {
                 block_start_position = Some(start_position);
                 block_start_src = Some(src_span.start);
@@ -355,7 +388,12 @@ impl CommonMarkViewerInternal {
 
             // Only record split points at clean, top-level block boundaries
             // where the renderer has no pending state and can restart safely.
-            let is_safe_block_end = !self.list.is_inside_a_list()
+            let is_safe_block_end = matches!(
+                e,
+                pulldown_cmark::Event::End(
+                    pulldown_cmark::TagEnd::Item | pulldown_cmark::TagEnd::TableCell
+                )
+            ) || (!self.list.is_inside_a_list()
                 && matches!(
                     e,
                     pulldown_cmark::Event::End(
@@ -363,7 +401,7 @@ impl CommonMarkViewerInternal {
                             | pulldown_cmark::TagEnd::Heading { .. }
                             | pulldown_cmark::TagEnd::CodeBlock
                     )
-                );
+                ));
 
             if events.peek().is_none() {
                 self.line.should_end_newline_forced = false;
@@ -410,7 +448,7 @@ impl CommonMarkViewerInternal {
                         event_index: index,
                         vstart,
                         vend,
-                        src_span,
+                        src_span: src_span.clone(),
                     });
                 }
             }

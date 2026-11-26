@@ -24,6 +24,9 @@ pub enum Command {
     Goto,
     CloseTab,
     /// A click on a task list item's box: flip `[ ]`/`[x]` on the line starting at this byte.
+    Task {
+        at: usize,
+    },
     /// Put the active tab's caret on this byte (a click on the page names a byte, not a pixel).
     /// Add (`true`) or remove the row the caret sits in, inside its table.
     TableRow {

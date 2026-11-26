@@ -250,14 +250,17 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
 /// The blocks a click on the page can land in, in document order.
 ///
 /// This is the same set the viewer records boundaries for — headings, paragraphs and fences that
-/// no list or quote wraps — so `top_blocks(source)` and the viewer's boundaries can be paired by
-/// index. A block inside a list or a quote is drawn, but its text is not one range a click can
-/// edit yet, and saying so here keeps the pairing honest.
+/// no list or quote wraps, plus every list item and every table cell (the viewer records those
+/// too, so a task marker and a cell have rectangles a click can land on) — so `top_blocks(source)`
+/// and the viewer's boundaries can be paired by index.
 pub(crate) fn top_blocks(text: &str) -> Vec<Block> {
     blocks(text)
         .into_iter()
         .filter(|block| {
-            block.top && matches!(block.kind, Kind::Heading(_) | Kind::Paragraph | Kind::Code)
+            let nested = matches!(block.kind, Kind::Item | Kind::TableCell);
+            nested
+                || (block.top
+                    && matches!(block.kind, Kind::Heading(_) | Kind::Paragraph | Kind::Code))
         })
         .collect()
 }

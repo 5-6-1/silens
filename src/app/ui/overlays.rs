@@ -323,6 +323,8 @@ impl App {
             configure::Command::Format(format) => self.format_selection(format),
             // A block edited where the page draws it: one splice of the buffer, one undo step.
             configure::Command::Edit { span, text } => self.edit_span(span, &text),
+            // A click on a task box: one character, one undo step, no editor.
+            configure::Command::Task { at } => self.toggle_task(at),
         }
     }
 }

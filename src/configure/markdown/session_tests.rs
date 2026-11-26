@@ -7,7 +7,12 @@ use super::{BlockBox, Editing, blocks, hit, trim_break};
 use egui::{Rect, pos2};
 
 fn block(start: f32, end: f32, span: std::ops::Range<usize>) -> BlockBox {
-    BlockBox { span, rect: Rect::from_min_max(pos2(0.0, start), pos2(400.0, end)), code: false }
+    BlockBox {
+        span,
+        rect: Rect::from_min_max(pos2(0.0, start), pos2(400.0, end)),
+        code: false,
+        task: None,
+    }
 }
 
 /// A block covers the text between its own boundaries, not the space around it.
@@ -53,6 +58,7 @@ fn the_smaller_of_two_overlapping_blocks_wins() {
         span: 0..40,
         rect: Rect::from_min_max(pos2(0.0, 0.0), pos2(400.0, 200.0)),
         code: false,
+        task: None,
     };
     let inner = block(20.0, 40.0, 8..20);
     let blocks = [outer, inner];

@@ -142,6 +142,26 @@ impl App {
         state.edit.dirty = true;
     }
 
+    /// Flip the task box of the item whose line holds `at`.
+    ///
+    /// The box is one character in the source and one undo step, so a page whose boxes are
+    /// clickable behaves like a page whose text is: what is drawn is what is stored.
+    pub(crate) fn toggle_task(&mut self, at: usize) {
+        if !self.can_format() {
+            return;
+        }
+        let index = self.active;
+        let Some(state) = self.state.get_mut(index) else {
+            return;
+        };
+        let Some(doc) = state.edit.editor.as_mut() else {
+            return;
+        };
+        if super::task::toggle(doc, at) {
+            state.edit.dirty = true;
+        }
+    }
+
     /// Take the formatting chords while the Markdown configuration is in force.
     ///
     /// Returns `true` when a chord fired, so the caller stops and the same press cannot also open

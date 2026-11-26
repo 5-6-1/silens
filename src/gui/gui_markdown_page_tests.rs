@@ -181,3 +181,20 @@ fn a_code_block_opens_as_its_source() {
         "the code opens as its own text: {texts:?}"
     );
 }
+
+/// A click on a task box flips it in the document instead of opening the item for editing.
+#[test]
+fn a_click_on_a_task_box_flips_it() {
+    let mut app = app_with_markdown("block-task.md", "- [ ] buy milk\n- plain\n");
+    let ctx = egui::Context::default();
+    app.run(crate::app::control::op::Op::Config("Markdown".to_owned()));
+    super::gui_markdown_tests::window_texts(&ctx, &mut app);
+    let blocks = crate::configure::markdown::session::last_blocks();
+    let task =
+        blocks.iter().find(|block| block.task.is_some()).expect("the page recorded the task item");
+    assert_eq!(task.task, Some(false), "the box starts empty");
+    let point = task.rect.left_top() + egui::vec2(4.0, task.rect.height() / 2.0);
+    click_at(&ctx, &mut app, point);
+    assert_eq!(super::gui_markdown_tests::whole(&app), "- [x] buy milk\n- plain\n");
+    assert!(app.state[0].edit.dirty, "ticking a box is a change");
+}

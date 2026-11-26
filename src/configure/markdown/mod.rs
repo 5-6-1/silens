@@ -279,7 +279,7 @@ impl Render for MarkdownRender {
         let font = egui::FontId::new(size, view.font.family.clone());
         let mono = egui::FontId::monospace(size);
         session::track(&mut self.blocks, &blocks_of, &captured);
-        session::click(
+        let clicked = session::click(
             &self.blocks,
             &mut self.editing,
             ui,
@@ -287,6 +287,7 @@ impl Render for MarkdownRender {
             font.clone(),
             mono.clone(),
         );
+        view.commands.extend(session::command(&clicked));
         if let Some(editing) = self.editing.as_mut() {
             match session::show(ui, editing, &palette, font, mono) {
                 session::Outcome::Commit => {

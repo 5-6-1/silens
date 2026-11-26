@@ -23,6 +23,8 @@ pub(crate) struct BlockBox {
     pub(crate) rect: Rect,
     /// Set for a code block, which is edited in the monospace face it is drawn in.
     pub(crate) code: bool,
+    /// `Some(checked)` for a task item: its marker is a box a click flips instead of editing.
+    pub(crate) task: Option<bool>,
 }
 
 /// Build the blocks of one frame from what the viewer recorded.
@@ -52,6 +54,7 @@ pub(crate) fn blocks(origin: Pos2, points: &[(Range<usize>, Pos2, Pos2)]) -> Vec
                 egui::pos2(right.max(left + 1.0), bottom),
             ),
             code: false,
+            task: None,
         });
     }
     blocks
@@ -141,6 +144,7 @@ pub(crate) fn track(blocks: &mut Vec<BlockBox>, source: &str, recorded: &Recorde
     for (block, source_block) in blocks.iter_mut().zip(top) {
         block.span = source_block.source;
         block.code = matches!(source_block.kind, super::map::Kind::Code);
+        block.task = source_block.task;
     }
     #[cfg(test)]
     LAST.with(|last| *last.borrow_mut() = blocks.clone());
@@ -159,6 +163,27 @@ pub(crate) fn last_blocks() -> Vec<BlockBox> {
     LAST.with(|last| last.borrow().clone())
 }
 
+/// What a click on the page asked for.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Click {
+    Nothing,
+    /// Open this block's own text over it.
+    Edit,
+    /// Flip the task box of the item that starts at this source byte.
+    Task(usize),
+}
+
+/// The command a click asks the shell to run, when it asks for one at all.
+pub(crate) fn command(clicked: &Click) -> Option<crate::configure::Command> {
+    match clicked {
+        Click::Task(at) => Some(crate::configure::Command::Task { at: *at }),
+        Click::Nothing | Click::Edit => None,
+    }
+}
+
+/// The marker of a task item, measured from the item's left edge.
+const TASK_MARKER: f32 = 20.0;
+
 /// A click inside a block puts that block's own text in place of the drawn one.
 ///
 /// The page draws when the side is not editable for typing, so the view's `editable` cannot gate
@@ -166,26 +191,33 @@ pub(crate) fn last_blocks() -> Vec<BlockBox> {
 pub(crate) fn click(
     blocks: &[BlockBox], editing: &mut Option<Editing>, ui: &egui::Ui, source: Option<&str>,
     font: egui::FontId, mono: egui::FontId,
-) {
+) -> Click {
     if editing.is_some() || blocks.is_empty() {
-        return;
+        return Click::Nothing;
     }
     let clicked = ui.input(|input| {
         input.pointer.primary_clicked().then(|| input.pointer.interact_pos()).flatten()
     });
     let Some(point) = clicked else {
-        return;
+        return Click::Nothing;
     };
     let Some(index) = hit(blocks, point) else {
-        return;
+        return Click::Nothing;
     };
     let Some(source) = source else {
-        return;
+        return Click::Nothing;
     };
+    let block = &blocks[index];
+    // The box is the item's marker, left of its text: flipping it must not open an editor, which
+    // would make ticking a box a two-step operation.
+    if block.task.is_some() && point.x <= block.rect.left() + TASK_MARKER {
+        return Click::Task(block.span.start);
+    }
     let mut started = Editing::start(source, &blocks[index]);
     let face = if started.code { mono } else { font };
     started.caret = caret_at(ui, &started, point, face);
     *editing = Some(started);
+    Click::Edit
 }
 
 /// The character the reader pointed at, in the block's own laid-out text.
