@@ -34,3 +34,10 @@ Markdown 配置不是"渲染视图 + 源码视图"两套东西，而是**同一�
 - 打字时不重排、不跳动；离开块、命令、显式刷新后重投；
 - 每次编辑一步可撤销；
 - 全程 `cargo fmt --check`、`cargo clippy --all-targets --locked -D warnings`、`cargo test --locked` 绿，自有 `.rs` ≤350 行。
+
+## 进展记录
+
+- 表格已按网格排布：`flow_table::laid` 两趟量列宽/行高，`flow::drawn` 的每个 run 有独立矩形，列在多行之间左边界一致（`7fe81b2`，实机截图确认）。
+- 点格子即得到该格字节：`a_click_inside_a_table_cell_names_a_byte_of_that_cell` 断言 `page::offset_at` 落在该格源区间内（`14e3f24`）。
+- 绘制原语已从 vendor 导出（`block_gap`/`newline`/`bullet_point`/`code_block`/`blockquote`/`rule`，`606742a`），下一步让 `flow::drawn` 直接调用它们并回填真实矩形。
+- 尚未完成：观感 ≤1px 基线测试、图片按源区间、删除 vendor 全页路径。
