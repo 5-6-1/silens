@@ -68,7 +68,7 @@ impl App {
     }
 
     pub(crate) fn save_as(&mut self) {
-        let Some((path, text)) = self.active_text() else {
+        let Some((path, _)) = self.active_text() else {
             return;
         };
         let name = if self.state.get(self.active).is_some_and(|state| state.file.untitled) {
@@ -83,29 +83,101 @@ impl App {
         let Some(target) = rfd::FileDialog::new().set_file_name(name).save_file() else {
             return;
         };
-        match std::fs::write(&target, text.as_bytes()) {
+        self.save_as_to(&target);
+    }
+
+    /// Write the active text and make the tab belong to the chosen file.
+    fn save_as_to(&mut self, target: &std::path::Path) {
+        let Some((_, text)) = self.active_text() else {
+            return;
+        };
+        let crlf = matches!(
+            self.tabs.get(self.active).map(|doc| doc.data()),
+            Some(Data::Text(window)) if window.crlf
+        );
+        let written = super::status::convert_line_endings(&text, crlf);
+        // Saving over the current file needs the same unmapping as an ordinary save on Windows.
+        if let Some(state) = self.state.get_mut(self.active) {
+            state.file.mapped = None;
+        }
+        match std::fs::write(target, written.as_bytes()) {
             Ok(()) => {
-                // An untitled tab adopts the chosen file from now on.
-                if self.state.get(self.active).is_some_and(|state| state.file.untitled) {
-                    if let Ok(mut doc) = Document::open(&target)
-                        && doc
-                            .load_text_window(0, super::files_window::first_window_bytes())
-                            .is_ok()
-                    {
+                let adopted = Document::open(target).and_then(|mut doc| {
+                    doc.load_text_window(0, super::files_window::first_window_bytes())?;
+                    Ok(doc)
+                });
+                match adopted {
+                    Ok(doc) => {
                         self.tabs[self.active] = doc;
                         if let Some(state) = self.state.get_mut(self.active) {
                             state.file.untitled = false;
                             state.edit.dirty = false;
+                            state.edit.saved = crate::Snapshot::of(&text, crlf);
+                            state.edit.hash_job = None;
+                            if let Ok(meta) = std::fs::metadata(target) {
+                                state.file.mtime = meta.modified().ok();
+                                state.file.disk_len = meta.len();
+                            }
                         }
+                        self.conflicts.remove(&self.active);
+                        // The text has a file now; the crash copy it used to need is in the way.
+                        self.forget_backup(self.active);
+                        self.notice_info(format!("已保存 {}", target.display()));
                     }
-                } else if let Some(state) = self.state.get_mut(self.active) {
-                    state.edit.dirty = false;
+                    Err(error) => self.notice_error(format!("另存失败：{error}")),
                 }
-                // The text has a file now; the crash copy it used to need is in the way.
-                self.forget_backup(self.active);
-                self.notice_info(format!("已保存 {}", target.display()));
             }
             Err(error) => self.notice_error(format!("另存失败：{error}")),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    fn directory(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("jo-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("a save-as fixture directory");
+        dir
+    }
+
+    #[test]
+    fn save_as_adopts_the_target_and_keeps_tracking_new_edits() {
+        let dir = directory("save-as-adopt");
+        let source = dir.join("source.txt");
+        let target = dir.join("target.txt");
+        std::fs::write(&source, b"old\r\ntext\r\n").expect("the source fixture");
+        let mut app = crate::App::new();
+        app.open(source);
+        app.state[0].edit.editor = Some(crate::app::doc::Doc::new("new\ntext\n".to_owned()));
+        app.state[0].edit.dirty = true;
+
+        app.save_as_to(&target);
+
+        assert_eq!(app.active_text().expect("an active file").0, target);
+        assert_eq!(std::fs::read(&target).expect("the saved copy"), b"new\r\ntext\r\n");
+        assert!(!app.state[0].edit.dirty, "the save-as target is the saved baseline");
+        assert_eq!(app.state[0].edit.saved, crate::Snapshot::of("new\ntext\n", true));
+        app.state[0].edit.editor.as_mut().expect("the editor").insert("!");
+        app.recompute_dirty(0);
+        assert!(app.state[0].edit.dirty, "a later edit is unsaved again");
+        std::fs::remove_dir_all(dir).expect("clean up the save-as fixture");
+    }
+
+    #[test]
+    fn a_failed_save_as_leaves_the_original_tab_dirty() {
+        let dir = directory("save-as-failure");
+        let source = dir.join("source.txt");
+        std::fs::write(&source, "old").expect("the source fixture");
+        let mut app = crate::App::new();
+        app.open(source.clone());
+        app.state[0].edit.editor = Some(crate::app::doc::Doc::new("new".to_owned()));
+        app.state[0].edit.dirty = true;
+
+        app.save_as_to(&dir.join("missing").join("target.txt"));
+
+        assert_eq!(app.active_text().expect("the original file").0, source);
+        assert!(app.state[0].edit.dirty, "a failed write must not discard the unsaved mark");
+        std::fs::remove_dir_all(dir).expect("clean up the save-as fixture");
     }
 }
