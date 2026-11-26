@@ -90,6 +90,14 @@ pub use egui_commonmark_backend::syntect;
 pub use egui_commonmark_backend::misc::viewer_cache;
 pub use egui_commonmark_backend::pulldown::SplitPoint;
 
+// PATCH(just-open): the page's own flow draws each block with the same primitives this crate's
+// viewer uses, so its rhythm cannot drift from the approved one. The backend crate is only a
+// `[patch.crates-io]` entry, so the primitives have to pass through here.
+pub use egui_commonmark_backend::elements::{
+    block_gap, blockquote, bullet_point, bullet_point_hollow, code_block, newline, number_point,
+    rule,
+};
+
 #[cfg(feature = "macros")]
 pub use egui_commonmark_macros::*;
 

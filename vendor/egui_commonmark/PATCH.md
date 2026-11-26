@@ -36,6 +36,10 @@
 4. **`viewer_cache` / `SplitPoint` 无条件导出**：页面要在「点中的那一块」上盖一个编辑器，需要
    viewer 已经记录的块边界。上游把这两个名字藏在 `macros` 特性后面（本文件下方那句
    `#[cfg(feature = "macros")] pub use egui_commonmark_backend`），这里无条件再导出一遍。
+5. **绘制原语再导出**：页面自己的流程要用 viewer 的那几个原语（`block_gap`、`newline`、
+   `bullet_point`、`bullet_point_hollow`、`number_point`、`code_block`、`blockquote`、`rule`）
+   画每一块，这样节奏不可能与已认可的观感跑偏。`egui_commonmark_backend` 只是
+   `[patch.crates-io]` 的一条，名字在本 crate 里不可见，所以从这里再过一遍。
 
 ## 配套改动
 
