@@ -78,7 +78,46 @@ pub(crate) fn drawn(
         let shape = Shape::of(block);
         y += shape.gap;
         let font = egui::FontId::new(shape.size, family.clone());
-        let mut x = origin.x;
+        // A list item leaves room for the marker drawn in that gap, so a click on the text lands
+        // on the text and a click on the bullet does not.
+        let indent = match marker(block) {
+            Some(text) => {
+                ctx.fonts_mut(|fonts| {
+                    fonts.layout_job(egui::text::LayoutJob::simple(
+                        text.to_owned(),
+                        font.clone(),
+                        egui::Color32::PLACEHOLDER,
+                        f32::INFINITY,
+                    ))
+                })
+                .size()
+                .x
+            }
+            None => 0.0,
+        };
+        let mut x = origin.x + indent;
+        if let Some(text) = marker(block) {
+            // The marker sits in the gap left for it and claims no bytes: a click on the bullet
+            // belongs to the item's first byte, which is where the text starts.
+            let job = egui::text::LayoutJob::simple(
+                text.to_owned(),
+                font.clone(),
+                egui::Color32::PLACEHOLDER,
+                f32::INFINITY,
+            );
+            let galley = ctx.fonts_mut(|fonts| fonts.layout_job(job));
+            let rect = egui::Rect::from_min_size(
+                egui::pos2(origin.x, y),
+                egui::vec2(indent, shape.size.max(galley.size().y)),
+            );
+            let run = map::Run {
+                text: text.to_owned(),
+                source: block.source.start..block.source.start,
+                style: map::Style::Plain,
+                url: None,
+            };
+            placed.push(Drawn { run, rect, block: index, galley: Some(galley) });
+        }
         if block.runs.is_empty() {
             // A rule carries no text, but it still occupies a line: a zero-height run places it.
             let rect = egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(width, 0.0));
@@ -101,7 +140,7 @@ pub(crate) fn drawn(
             let size = egui::vec2(galley.size().x.min(width), galley.size().y.max(shape.size));
             if x > origin.x && x + size.x > origin.x + width {
                 y += size.y;
-                x = origin.x;
+                x = origin.x + indent;
             }
             let rect = egui::Rect::from_min_size(egui::pos2(x, y), size);
             placed.push(Drawn { run: run.clone(), rect, block: index, galley: Some(galley) });
@@ -110,6 +149,21 @@ pub(crate) fn drawn(
         y += shape.size;
     }
     placed
+}
+
+/// What stands in the gutter before a list item's text: a task box or a bullet.
+///
+/// Ordered lists keep the bullet until the flow can number them, which needs the sibling count
+/// the parser does not hand over yet.
+pub(crate) fn marker(block: &map::Block) -> Option<&'static str> {
+    match block.kind {
+        map::Kind::Item => Some(match block.task {
+            Some(true) => "☑ ",
+            Some(false) => "☐ ",
+            None => "• ",
+        }),
+        _ => None,
+    }
 }
 
 /// The runs whose rectangles fall inside a band, which is what a selection paints.

@@ -56,6 +56,17 @@ fn a_rule_is_drawn_as_a_line() {
     );
 }
 
+/// A bullet sits in its own gap, so the text of an item starts further right than a paragraph's.
+#[test]
+fn a_list_item_leaves_room_for_its_marker() {
+    let source = "word\n\n- item\n";
+    let drawn = drawn_runs(source);
+    let paragraph = drawn.iter().find(|run| run.run.text == "word").expect("paragraph");
+    let item = drawn.iter().find(|run| run.run.text == "item").expect("item");
+    assert!(item.rect.left() > paragraph.rect.left(), "{item:?} {paragraph:?}");
+    assert!(drawn.iter().any(|run| run.run.text == "• "), "{drawn:?}");
+}
+
 #[test]
 fn a_heading_is_drawn_larger_than_a_paragraph() {
     let heading = map::blocks("# Title\n").into_iter().next().expect("heading");
