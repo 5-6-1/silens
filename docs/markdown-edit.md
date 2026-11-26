@@ -41,3 +41,9 @@ Markdown 配置不是"渲染视图 + 源码视图"两套东西，而是**同一�
 - 点格子即得到该格字节：`a_click_inside_a_table_cell_names_a_byte_of_that_cell` 断言 `page::offset_at` 落在该格源区间内（`14e3f24`）。
 - 绘制原语已从 vendor 导出（`block_gap`/`newline`/`bullet_point`/`code_block`/`blockquote`/`rule`，`606742a`），下一步让 `flow::drawn` 直接调用它们并回填真实矩形。
 - 尚未完成：观感 ≤1px 基线测试、图片按源区间、删除 vendor 全页路径。
+## 现状（2026-11-26 18:50，`167a052`）
+
+页面已由 `flow_draw::laid`（widget 版）绘制，vendor 全页分支已删除；点击/选区/光标/`未刷新` 都走源码字节区间。
+标记（`•`/`☐`/`☑`）已落笔，表格 run 按自身文本宽度放置，三行三列实测按列对齐。
+
+**下一处改动**：`src/configure/markdown/mod.rs:237-253` 先 `flow_draw::laid` 再画饰面，并把 `flow::furnish` 改成吃 `(&[map::Block], &[Drawn], &Palette)`；饰面要低于文字，用 `Page` 保存的上一帧矩形（加 `rects()` 访问器），首帧无饰面可接受。之后才能做表头底色、行线、代码块语言行，再逐块对照 `%TEMP%\baseline\page-top.png`。
