@@ -4,7 +4,7 @@
 //! Everything here asks a real `Ui` to place a run; the answer is recorded for pointing at,
 //! selecting and editing, which is the whole reason the flow exists.
 
-use super::flow::{Drawn, Shape};
+use super::flow::{Drawn, Shape, Sheet};
 use super::map;
 
 /// Lay the page out by handing every run to egui, and record where egui put it.
@@ -12,10 +12,12 @@ use super::map;
 /// This is the same answer `flow::drawn` gives, obtained the way the page itself works: each run
 /// becomes a widget, so its rectangle is the one egui allocated rather than one we predicted, and
 /// the height of a block is what the line actually took.
-pub(crate) fn laid(
-    ui: &mut egui::Ui, blocks: &[map::Block], width: f32, family: egui::FontFamily,
-    origin: egui::Pos2, palette: &crate::theme::Palette,
-) -> Vec<Drawn> {
+pub(crate) fn laid(ui: &mut egui::Ui, sheet: &Sheet, blocks: &[map::Block]) -> Vec<Drawn> {
+    // Bound once, so the body below reads as it did before the page's facts travelled as a sheet.
+    let width = sheet.width;
+    let family = sheet.family.clone();
+    let origin = sheet.origin;
+    let palette = sheet.palette;
     let mut placed = Vec::new();
     let mut y = origin.y;
     let table = super::flow_table::laid(ui.ctx(), blocks, &family, 13.0);
@@ -49,6 +51,13 @@ pub(crate) fn laid(
         table_base = None;
         let shape = Shape::of(block);
         y += shape.gap;
+        if let Some((picture, bottom)) =
+            super::flow_picture::draw(ui, sheet, block, index, egui::pos2(origin.x, y))
+        {
+            placed.push(picture);
+            y = bottom + shape.gap * 0.6;
+            continue;
+        }
         let mut block_origin = origin.x;
         let mut block_width = width;
         if block.kind == map::Kind::Code {

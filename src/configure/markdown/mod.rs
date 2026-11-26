@@ -20,6 +20,7 @@ mod configure;
 pub(crate) mod flow;
 pub(crate) mod flow_code;
 pub(crate) mod flow_draw;
+pub(crate) mod flow_picture;
 pub(crate) mod flow_quote;
 pub(crate) mod flow_table;
 pub(crate) mod format;
@@ -241,14 +242,15 @@ impl Render for MarkdownRender {
                     flow::furnish(ui, &blocks, self.page.rects(), &palette);
                     // Our own flow draws the page: every run is a widget, so its rectangle is the
                     // one egui allocated, and a point on the page is a byte of the file.
-                    let laid = flow_draw::laid(
-                        ui,
-                        &blocks,
-                        column,
-                        view.font.family.clone(),
+                    let sheet = flow::Sheet {
+                        source: &blocks_of,
+                        width: column,
+                        family: view.font.family.clone(),
                         origin,
-                        &palette,
-                    );
+                        palette: &palette,
+                        directory: directory.as_deref(),
+                    };
+                    let laid = flow_draw::laid(ui, &sheet, &blocks);
                     self.page.place(laid);
                     origin_seen = Some(origin);
                 });

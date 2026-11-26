@@ -1,4 +1,4 @@
-use super::{Page, bands, caret, offset_at};
+use super::{Page, bands, caret, offset_at, picture_at, selection_is_current};
 use crate::configure::markdown::flow;
 use crate::configure::markdown::map;
 
@@ -88,4 +88,34 @@ fn a_stale_picture_says_so_while_the_reader_types() {
     page.typing.focused = false;
     assert_eq!(page.marker("one two\n"), None, "leaving the page reprojects it");
     assert_eq!(page.marker("one\n"), None, "a picture that matches says nothing");
+}
+
+#[test]
+fn a_painted_picture_selects_its_whole_markdown_construct() {
+    let source = "![alt](pic.png)\n";
+    let span = 0..15;
+    let run = map::Run {
+        text: source[..15].to_owned(),
+        source: span.clone(),
+        style: map::Style::Plain,
+        url: Some("pic.png".into()),
+        picture: Some(span.clone()),
+    };
+    let drawn = flow::Drawn {
+        run,
+        rect: egui::Rect::from_min_size(egui::pos2(10.0, 10.0), egui::vec2(120.0, 80.0)),
+        block: 0,
+        galley: None,
+    };
+    let point = egui::pos2(50.0, 50.0);
+    assert_eq!(offset_at(source, std::slice::from_ref(&drawn), point), Some(0));
+    assert_eq!(picture_at(std::slice::from_ref(&drawn), point), Some(span));
+}
+
+#[test]
+fn a_selection_from_an_older_source_is_not_current() {
+    assert!(selection_is_current("same", "same", &(0..4)));
+    assert!(!selection_is_current("new!", "same", &(0..4)));
+    assert!(!selection_is_current("short", "same", &(0..99)));
+    assert!(selection_is_current("new!", "same", &(0..0)));
 }

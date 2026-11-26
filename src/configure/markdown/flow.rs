@@ -37,6 +37,24 @@ impl Drawn {
     }
 }
 
+/// Where the page is drawn, what it is drawn from, and in what face.
+///
+/// The layout needs all of these at nearly every clause, so they travel as one value instead of
+/// as five arguments that only ever appear together.
+pub(crate) struct Sheet<'a> {
+    /// The bytes the blocks are ranges of: a picture carries its own Markdown construct from here.
+    pub(crate) source: &'a str,
+    /// The column the page is laid out in.
+    pub(crate) width: f32,
+    /// The face the body is drawn in; a heading takes a size of its own.
+    pub(crate) family: egui::FontFamily,
+    /// Where the page starts on screen.
+    pub(crate) origin: egui::Pos2,
+    pub(crate) palette: &'a crate::theme::Palette,
+    /// The document's folder, which a relative picture resolves against.
+    pub(crate) directory: Option<&'a std::path::Path>,
+}
+
 /// How a block's text is laid out: the font it is drawn in and the gap above it.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Shape {

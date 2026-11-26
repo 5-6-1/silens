@@ -13,6 +13,7 @@ use super::{apply, flow, map, typing};
 /// The page's cursor: the byte in the file, and what this frame laid out around it.
 pub(crate) struct Page {
     pub(crate) cursor: usize,
+    selection: Range<usize>,
     drawn: Vec<Drawn>,
     typing: typing::Typing,
     /// The text this page last laid out. Typing does not touch it: the picture keeps the shape the
@@ -27,6 +28,7 @@ impl Page {
     pub(crate) fn new() -> Self {
         Self {
             cursor: 0,
+            selection: 0..0,
             drawn: Vec::new(),
             typing: typing::Typing::new(),
             shown: String::new(),
@@ -49,6 +51,7 @@ impl Page {
     /// Ask the next frame to project the file again, which is what a command or a refresh does.
     pub(crate) fn refresh(&mut self) {
         self.asked = true;
+        self.selection = self.cursor..self.cursor;
     }
 
     /// Whether the picture in front of the reader is older than the file.
@@ -101,11 +104,18 @@ impl Page {
             && let Some(at) = offset_at(&shown, &self.drawn, point)
         {
             self.cursor = at;
+            self.selection = picture_at(&self.drawn, point).unwrap_or(at..at);
             self.typing.focus();
         }
         let action = self.typing.frame(ui);
-        let command = apply::command(source, &mut self.cursor, action);
-        paint(ui.painter(), &self.drawn, &shown, self.cursor..self.cursor, palette);
+        let current = selection_is_current(source, &shown, &self.selection);
+        let command = current
+            .then(|| apply::command_in(source, &mut self.cursor, action, self.selection.clone()))
+            .flatten();
+        if command.is_some() || !current {
+            self.selection = self.cursor..self.cursor;
+        }
+        paint(ui.painter(), &self.drawn, &shown, self.selection.clone(), palette);
         if let Some(note) = self.marker(source) {
             // The reader has to know the picture is behind the file while typing continues.
             let at = ui.max_rect().right_top() + egui::vec2(-4.0, 4.0);
@@ -126,12 +136,31 @@ pub(crate) type Selection = Range<usize>;
 
 /// The file offset under a point of the page, if that point is over text.
 pub(crate) fn offset_at(source: &str, drawn: &[Drawn], point: egui::Pos2) -> Option<usize> {
-    let hit = drawn.iter().filter(|run| run.rect.contains(point)).min_by(|left, right| {
+    let hit = hit_at(drawn, point)?;
+    select::byte_of_char(source, &hit.run, hit.char_at(point))
+}
+
+fn hit_at(drawn: &[Drawn], point: egui::Pos2) -> Option<&Drawn> {
+    drawn.iter().filter(|run| run.rect.contains(point)).min_by(|left, right| {
         let left = left.rect.width() * left.rect.height();
         let right = right.rect.width() * right.rect.height();
         left.total_cmp(&right)
-    })?;
-    select::byte_of_char(source, &hit.run, hit.char_at(point))
+    })
+}
+
+/// A painted image has no character cells: clicking it selects its entire Markdown construct.
+fn picture_at(drawn: &[Drawn], point: egui::Pos2) -> Option<Range<usize>> {
+    let hit = hit_at(drawn, point)?;
+    hit.galley.is_none().then(|| hit.run.picture.clone()).flatten()
+}
+
+/// A range captured from an older frame must still denote the same source text.
+fn selection_is_current(source: &str, shown: &str, selection: &Range<usize>) -> bool {
+    selection.is_empty()
+        || matches!(
+            (source.get(selection.clone()), shown.get(selection.clone())),
+            (Some(current), Some(painted)) if current == painted
+        )
 }
 
 /// The rectangles a selection covers, one per line of the runs it touches.

@@ -6,11 +6,21 @@ use super::typing::Action;
 ///
 /// The edit travels to the shell as one range replacement, which is what makes typing on the page
 /// the same thing as typing on the source side: one undo step, the same dirty marking, no copy of
-/// the text kept anywhere but the file.
-pub(crate) fn command(
-    source: &str, cursor: &mut usize, action: Action,
+/// the text kept anywhere but the file. An empty `selection` is the caret, which is the ordinary
+/// case; a non-empty one replaces or deletes the range it names.
+pub(crate) fn command_in(
+    source: &str, cursor: &mut usize, action: Action, selection: std::ops::Range<usize>,
 ) -> Option<crate::configure::Command> {
-    let at = (*cursor).min(source.len());
+    let caret = (*cursor).min(source.len());
+    let valid = selection.start <= selection.end
+        && selection.end <= source.len()
+        && source.is_char_boundary(selection.start)
+        && source.is_char_boundary(selection.end);
+    if !valid {
+        return None;
+    }
+    let selected = (!selection.is_empty()).then_some(selection);
+    let at = selected.as_ref().map_or(caret, |span| span.start);
     let edit =
         |span: std::ops::Range<usize>, text: String| crate::configure::Command::Edit { span, text };
     match action {
@@ -19,10 +29,15 @@ pub(crate) fn command(
             if text.is_empty() {
                 return None;
             }
-            *cursor = at + text.len();
-            Some(edit(at..at, text))
+            let span = selected.unwrap_or(at..at);
+            *cursor = span.start + text.len();
+            Some(edit(span, text))
         }
         Action::Backspace => {
+            if let Some(span) = selected {
+                *cursor = span.start;
+                return Some(edit(span, String::new()));
+            }
             let from = previous(source, at);
             if from == at {
                 return None;
@@ -31,6 +46,10 @@ pub(crate) fn command(
             Some(edit(from..at, String::new()))
         }
         Action::Delete => {
+            if let Some(span) = selected {
+                *cursor = span.start;
+                return Some(edit(span, String::new()));
+            }
             let to = next(source, at);
             if to == at {
                 return None;
