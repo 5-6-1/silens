@@ -55,10 +55,12 @@ impl Shape {
                     3 => 20.0,
                     _ => 17.0,
                 };
-                Self { size, gap: size * 0.5 }
+                // The rhythm the page already has: a heading takes body-size × 1.5 of air, which
+                // is what the library's `block_gap` puts around it.
+                Self { size, gap: 24.0 }
             }
-            map::Kind::Code => Self { size: 13.0, gap: 8.0 },
-            _ => Self { size: 16.0, gap: 6.0 },
+            map::Kind::Code => Self { size: 13.0, gap: 12.0 },
+            _ => Self { size: 16.0, gap: 12.0 },
         }
     }
 }
