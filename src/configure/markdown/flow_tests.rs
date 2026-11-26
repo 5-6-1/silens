@@ -135,3 +135,37 @@ fn cells_of_one_row_share_a_line_and_differ_across() {
     assert!((first.rect.min.y - second.rect.min.y).abs() < 0.5, "{first:?} {second:?}");
     assert!(second.rect.min.x > first.rect.max.x, "{first:?} {second:?}");
 }
+
+#[test]
+fn a_column_keeps_its_left_edge_on_every_row() {
+    let source = "| 左 | 中 | 右 |\n|:--|:-:|--:|\n| a | b | 3 |\n| 长一点的格 | x | 9 |\n";
+    let ctx = egui::Context::default();
+    let laid = std::cell::RefCell::new(Vec::new());
+    let _ = crate::test_frame::run(&ctx, egui::RawInput::default(), |ui| {
+        let blocks = crate::configure::markdown::map::blocks(source);
+        let runs = super::drawn(
+            ui.ctx(),
+            &blocks,
+            600.0,
+            egui::FontFamily::Proportional,
+            egui::pos2(0.0, 0.0),
+        );
+        *laid.borrow_mut() = runs
+            .iter()
+            .map(|run| (blocks[run.block].row, blocks[run.block].column, run.rect.min.x))
+            .collect();
+    });
+    let runs = laid.borrow();
+    for column in 0..3usize {
+        let first =
+            runs.iter().find(|(_, c, _)| *c == column).map(|(_, _, x)| *x).unwrap_or(f32::NAN);
+        for (_, c, x) in runs.iter() {
+            if *c == column {
+                assert!(
+                    (*x - first).abs() <= 1.0,
+                    "column {column} starts at {first} but also at {x}: {runs:?}"
+                );
+            }
+        }
+    }
+}

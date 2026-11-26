@@ -84,6 +84,9 @@ pub(crate) fn drawn(
             let base = *table_base.get_or_insert(y + Shape::of(block).gap);
             if let Some(cell) = table.cells.get(index).and_then(|cell| *cell) {
                 let rect = cell.translate(egui::vec2(origin.x, base));
+                // A cell's runs sit side by side inside it, and its row keeps the column it was
+                // planned for: a cell that overflows must not push the next row's columns aside.
+                let mut x = rect.min.x;
                 for run in &block.runs {
                     let job = egui::text::LayoutJob::simple(
                         run.text.clone(),
@@ -92,9 +95,12 @@ pub(crate) fn drawn(
                         f32::INFINITY,
                     );
                     let galley = ctx.fonts_mut(|fonts| fonts.layout_job(job));
+                    let size = egui::vec2(galley.size().x, galley.size().y.max(13.0));
+                    let placed_run = egui::Rect::from_min_size(egui::pos2(x, rect.min.y), size);
+                    x = placed_run.max.x;
                     placed.push(Drawn {
                         run: run.clone(),
-                        rect,
+                        rect: placed_run,
                         block: index,
                         galley: Some(galley),
                     });
