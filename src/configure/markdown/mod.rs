@@ -17,6 +17,7 @@ use just_open::types::document::{Data, Document, Source};
 mod configure;
 pub(crate) mod format;
 pub(crate) mod map;
+pub(crate) mod select;
 pub(crate) mod session;
 pub(crate) mod side;
 pub(crate) mod table;
@@ -217,9 +218,8 @@ impl Render for MarkdownRender {
             area = area.vertical_scroll_offset(offset);
         }
         let mut scrolled = 0.0;
-        // Where the page's content starts and what the viewer recorded about its blocks. The
-        // boundaries are virtual (relative to the content origin), so the origin is what turns
-        // them into screen rectangles a click can be tested against.
+        // The page's content origin and the block boundaries the viewer recorded, which are
+        // virtual: the origin turns them into rectangles a click can be tested against.
         let mut captured: session::Recorded = None;
         ui.horizontal_top(|ui| {
             if outline_width > 0.0 {
