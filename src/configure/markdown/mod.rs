@@ -15,6 +15,7 @@ use super::markdown_outline::{resolve_relative_targets, with_outline};
 use super::{Identity, Parameter, Render, RenderConfigure, View};
 use just_open::types::document::{Data, Document, Source};
 
+pub(crate) mod apply;
 mod configure;
 pub(crate) mod flow;
 pub(crate) mod format;
@@ -26,6 +27,7 @@ pub(crate) mod side;
 pub(crate) mod table;
 pub(crate) mod task;
 pub(crate) mod toolbar;
+pub(crate) mod typing;
 
 /// The widest the text column gets, in points: a measure of roughly 70–90 characters.
 const MEASURE: f32 = 780.0;
@@ -49,8 +51,7 @@ pub struct MarkdownRender {
     /// The block the reader is editing, if any.
     editing: Option<session::Editing>,
     /// Where the page's caret sits in the file, and where this frame laid the runs out.
-    cursor: usize,
-    drawn: Vec<flow::Drawn>,
+    page: page::Page,
 }
 
 impl Render for MarkdownRender {
@@ -97,15 +98,13 @@ impl Render for MarkdownRender {
             // glyph). Block spacing is what makes the page read as a page: a paragraph
             // breathes 0.75 em from the next, and a heading is separated from the block
             // above it by the space its rule already provides.
-            // Blocks carry their own margins now (paragraph, heading, list, code block), so the
-            // flow adds no vertical gap of its own.
+            // Blocks carry their own margins, so the flow adds no vertical gap of its own.
             style.spacing.item_spacing = egui::vec2(size * 0.35, 0.0);
             // Grid rows (tables) take their minimum height from interact_size.
             style.spacing.interact_size.y = size * 0.82;
         }
 
-        // The fence's painter reads the surface from the context rather than from the style:
-        // the ambient style a block is drawn with is not the one the scope above edited.
+        // The fence's painter reads the surface from the context, not from the style above.
         ui.ctx().data_mut(|data| {
             data.insert_temp(egui::Id::unique("just-open/code-surface"), palette.code_surface());
         });
@@ -283,15 +282,17 @@ impl Render for MarkdownRender {
             && let Some((origin, _)) = captured.as_ref()
         {
             // The page's own geometry, so a click and the caret speak file bytes.
-            let laid = map::blocks(&blocks_of);
-            self.drawn = flow::drawn(ui.ctx(), &laid, column, view.font.family.clone(), *origin);
-            if ui.input(|input| input.pointer.primary_clicked())
-                && let Some(point) = ui.input(|input| input.pointer.interact_pos())
-                && let Some(at) = page::offset_at(&blocks_of, &self.drawn, point)
-            {
-                self.cursor = at;
+            let typed = self.page.frame(
+                ui,
+                &blocks_of,
+                column,
+                view.font.family.clone(),
+                *origin,
+                &palette,
+            );
+            if let Some(command) = typed {
+                view.commands.push(command);
             }
-            page::paint(ui.painter(), &self.drawn, &blocks_of, self.cursor..self.cursor, &palette);
         }
         let clicked = session::click(
             &self.blocks,

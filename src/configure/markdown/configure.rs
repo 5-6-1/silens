@@ -52,8 +52,7 @@ impl RenderConfigure for MarkdownConfigure {
             last_search: None,
             theme_for_dark: None,
             blocks: Vec::new(),
-            cursor: 0,
-            drawn: Vec::new(),
+            page: page::Page::new(),
             editing: None,
         }))
     }

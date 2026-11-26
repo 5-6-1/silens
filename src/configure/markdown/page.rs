@@ -8,6 +8,45 @@ use std::ops::Range;
 
 use super::flow::Drawn;
 use super::select;
+use super::{apply, flow, map, typing};
+
+/// The page's cursor: the byte in the file, and what this frame laid out around it.
+pub(crate) struct Page {
+    pub(crate) cursor: usize,
+    drawn: Vec<Drawn>,
+    typing: typing::Typing,
+}
+
+impl Page {
+    pub(crate) fn new() -> Self {
+        Self { cursor: 0, drawn: Vec::new(), typing: typing::Typing::new() }
+    }
+
+    /// Point, type and paint: the whole per-frame life of the page's cursor.
+    ///
+    /// Returns whether the file changed. A click puts the cursor on the byte it landed on and
+    /// hands the focus to the invisible field; keys then edit that byte of the source, so the
+    /// page never holds a copy of the text.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn frame(
+        &mut self, ui: &mut egui::Ui, source: &str, column: f32, family: egui::FontFamily,
+        origin: egui::Pos2, palette: &crate::theme::Palette,
+    ) -> Option<crate::configure::Command> {
+        let laid = map::blocks(source);
+        self.drawn = flow::drawn(ui.ctx(), &laid, column, family, origin);
+        if ui.input(|input| input.pointer.primary_clicked())
+            && let Some(point) = ui.input(|input| input.pointer.interact_pos())
+            && let Some(at) = offset_at(source, &self.drawn, point)
+        {
+            self.cursor = at;
+            self.typing.focus();
+        }
+        let action = self.typing.frame(ui);
+        let command = apply::command(source, &mut self.cursor, action);
+        paint(ui.painter(), &self.drawn, source, self.cursor..self.cursor, palette);
+        command
+    }
+}
 
 /// The byte range of the file the page currently shows as selected.
 pub(crate) type Selection = Range<usize>;
