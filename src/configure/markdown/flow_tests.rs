@@ -125,3 +125,13 @@ fn a_heading_is_followed_by_a_gap() {
     let gap = body.rect.top() - head.rect.bottom();
     assert!(gap > 6.0, "the gap under a heading is {gap}");
 }
+
+#[test]
+fn cells_of_one_row_share_a_line_and_differ_across() {
+    let source = "| a | b |\n|---|---|\n| c | d |\n";
+    let drawn = drawn_runs(source);
+    let first = drawn.first().expect("a cell");
+    let second = drawn.iter().find(|run| run.run.text == "b").expect("the next cell");
+    assert!((first.rect.min.y - second.rect.min.y).abs() < 0.5, "{first:?} {second:?}");
+    assert!(second.rect.min.x > first.rect.max.x, "{first:?} {second:?}");
+}

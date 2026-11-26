@@ -76,7 +76,34 @@ pub(crate) fn drawn(
 ) -> Vec<Drawn> {
     let mut placed = Vec::new();
     let mut y = origin.y;
+    // A table's cells share their rows, so they are placed from one plan rather than stacked.
+    let table = super::flow_table::laid(ctx, blocks, &family, 13.0);
+    let mut table_base: Option<f32> = None;
     for (index, block) in blocks.iter().enumerate() {
+        if matches!(block.kind, map::Kind::TableCell) {
+            let base = *table_base.get_or_insert(y + Shape::of(block).gap);
+            if let Some(cell) = table.cells.get(index).and_then(|cell| *cell) {
+                let rect = cell.translate(egui::vec2(origin.x, base));
+                for run in &block.runs {
+                    let job = egui::text::LayoutJob::simple(
+                        run.text.clone(),
+                        egui::FontId::new(13.0, family.clone()),
+                        egui::Color32::PLACEHOLDER,
+                        f32::INFINITY,
+                    );
+                    let galley = ctx.fonts_mut(|fonts| fonts.layout_job(job));
+                    placed.push(Drawn {
+                        run: run.clone(),
+                        rect,
+                        block: index,
+                        galley: Some(galley),
+                    });
+                }
+            }
+            y = base + table.height;
+            continue;
+        }
+        table_base = None;
         let shape = Shape::of(block);
         // The gap about a block is added on both sides of it, so a heading is separated from the
         // paragraph above and below rather than only from the one that follows.

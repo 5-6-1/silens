@@ -18,6 +18,7 @@ use just_open::types::document::{Data, Document, Source};
 pub(crate) mod apply;
 mod configure;
 pub(crate) mod flow;
+pub(crate) mod flow_table;
 pub(crate) mod format;
 pub(crate) mod map;
 pub(crate) mod page;
