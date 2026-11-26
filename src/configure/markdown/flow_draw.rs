@@ -27,13 +27,13 @@ pub(crate) fn laid(
                 let rect = cell.translate(egui::vec2(origin.x, base));
                 let mut x = rect.min.x;
                 for run in &block.runs {
-                    let put = egui::Rect::from_min_size(egui::pos2(x, rect.min.y), rect.size());
-                    let response = ui.put(put, label_for(run, &family, 13.0, palette));
+                    // A run is placed at its own measured width, not the whole cell: a wide cell
+                    // then cannot move the columns of the row under it.
                     let galley = galley_of(ui.ctx(), run, &family, 13.0);
-                    let placed_run = egui::Rect::from_min_size(
-                        egui::pos2(x, response.rect.min.y),
-                        egui::vec2(galley.size().x, response.rect.height()),
-                    );
+                    let size = egui::vec2(galley.size().x, rect.height());
+                    let put = egui::Rect::from_min_size(egui::pos2(x, rect.min.y), size);
+                    ui.put(put, label_for(run, &family, 13.0, palette));
+                    let placed_run = put;
                     x = placed_run.max.x;
                     placed.push(Drawn {
                         run: run.clone(),
@@ -60,6 +60,8 @@ pub(crate) fn laid(
                 egui::pos2(origin.x, y),
                 egui::vec2(indent, shape.size.max(galley.size().y)),
             );
+            // The marker is a bullet or a task box, so it has to be painted, not only recorded.
+            ui.painter().galley(rect.min, galley.clone(), palette.text3);
             placed.push(Drawn {
                 run: map::Run {
                     text: text.to_owned(),
