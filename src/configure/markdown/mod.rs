@@ -232,19 +232,16 @@ impl Render for MarkdownRender {
                     ui.style_mut().visuals.extreme_bg_color = palette.code_surface();
                     ui.style_mut().visuals.text_edit_bg_color = Some(palette.code_surface());
                     let origin = ui.next_widget_position();
+                    let blocks = map::blocks(&blocks_of);
+                    // Furniture belongs below the labels. The previous pass has the rectangles
+                    // egui really allocated; estimating a second layout here would put a table's
+                    // band and rules somewhere other than its cells.
+                    flow::furnish(ui, &blocks, self.page.rects(), &palette);
                     // Our own flow draws the page: every run is a widget, so its rectangle is the
                     // one egui allocated, and a point on the page is a byte of the file.
-                    flow::furnish(
-                        ui,
-                        &blocks_of,
-                        column,
-                        view.font.family.clone(),
-                        origin,
-                        &palette,
-                    );
                     let laid = flow_draw::laid(
                         ui,
-                        &map::blocks(&blocks_of),
+                        &blocks,
                         column,
                         view.font.family.clone(),
                         origin,

@@ -43,6 +43,73 @@ pub(crate) fn laid(
     Plan { cells, height: height.max(size) }
 }
 
+/// A table's tinted header and one rule per row, using the rectangles the drawing pass allocated.
+pub(crate) fn chrome(
+    blocks: &[super::map::Block], drawn: &[super::flow::Drawn], palette: &crate::theme::Palette,
+) -> Vec<(egui::Rect, egui::Color32)> {
+    let mut furniture = Vec::new();
+    let mut start = 0;
+    while start < blocks.len() {
+        if !matches!(blocks[start].kind, super::map::Kind::TableCell) {
+            start += 1;
+            continue;
+        }
+        let mut end = start + 1;
+        while end < blocks.len() && matches!(blocks[end].kind, super::map::Kind::TableCell) {
+            end += 1;
+        }
+        let table =
+            area(drawn.iter().filter(|run| (start..end).contains(&run.block)).map(|run| run.rect));
+        let Some(table) = table else {
+            start = end;
+            continue;
+        };
+        let header = blocks[start].row;
+        let mut row = start;
+        while row < end {
+            let number = blocks[row].row;
+            let bounds = area(
+                drawn
+                    .iter()
+                    .filter(|run| {
+                        (start..end).contains(&run.block)
+                            && blocks.get(run.block).is_some_and(|block| block.row == number)
+                    })
+                    .map(|run| run.rect),
+            );
+            if let Some(bounds) = bounds {
+                if number == header {
+                    furniture.push((
+                        egui::Rect::from_min_max(
+                            egui::pos2(table.left(), bounds.top()),
+                            egui::pos2(table.right(), bounds.bottom()),
+                        ),
+                        palette.code_surface(),
+                    ));
+                }
+                let strength = if number == header { 0.35 } else { 0.22 };
+                furniture.push((
+                    egui::Rect::from_min_size(
+                        egui::pos2(table.left(), bounds.bottom() - 1.0),
+                        egui::vec2(table.width(), 1.0),
+                    ),
+                    palette.text.gamma_multiply(strength),
+                ));
+            }
+            row += 1;
+            while row < end && blocks[row].row == number {
+                row += 1;
+            }
+        }
+        start = end;
+    }
+    furniture
+}
+
+fn area(rects: impl Iterator<Item = egui::Rect>) -> Option<egui::Rect> {
+    rects.reduce(|left, right| left.union(right))
+}
+
 /// The widest run of a cell and the tallest one, which is what the cell has to hold.
 fn measure(
     ctx: &egui::Context, block: &super::map::Block, family: &egui::FontFamily, size: f32,

@@ -192,3 +192,34 @@ fn a_click_inside_a_table_cell_names_a_byte_of_that_cell() {
     let span = &blocks[cell.block].source;
     assert!(span.contains(&hit), "byte {hit} sits in {span:?}, the cell the click landed in");
 }
+
+#[test]
+fn a_table_gets_a_tinted_header_and_one_rule_per_row() {
+    let source = "| a | b |\n|---|---|\n| c | d |\n| e | f |\n";
+    let blocks = map::blocks(source);
+    let drawn = drawn_runs(source);
+    let palette = crate::theme::active();
+    let furniture = chrome(&blocks, &drawn, palette);
+    let header = furniture.iter().find(|(_, colour)| *colour == palette.code_surface());
+    let header = header.expect("a tinted table header").0;
+    let rules: Vec<_> = furniture.iter().filter(|(rect, _)| rect.height() == 1.0).collect();
+    assert_eq!(rules.len(), 3, "header plus two body rows: {furniture:?}");
+    assert!(rules.iter().all(|(rect, _)| rect.width() == header.width()));
+    assert!(rules.iter().all(|(rect, _)| rect.left() == header.left()));
+}
+
+#[test]
+fn table_furniture_uses_the_rectangles_it_is_given() {
+    let source = "| a | b |\n|---|---|\n| c | d |\n";
+    let blocks = map::blocks(source);
+    let mut drawn = drawn_runs(source);
+    let before = chrome(&blocks, &drawn, crate::theme::active());
+    for run in &mut drawn {
+        run.rect = run.rect.translate(egui::vec2(137.0, 79.0));
+    }
+    let after = chrome(&blocks, &drawn, crate::theme::active());
+    assert_eq!(before.len(), after.len());
+    for ((old, _), (new, _)) in before.iter().zip(&after) {
+        assert_eq!(*new, old.translate(egui::vec2(137.0, 79.0)));
+    }
+}

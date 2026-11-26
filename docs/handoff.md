@@ -46,25 +46,23 @@
 已完成：
 
 1. `select.rs`：选区模型只存 `{anchor, head}` 字节区间，`visible` 把区间换算成「每个 run 内的字符范围」（所以 `**bold**` 只选 `bold`）。
-2. `page.rs`：屏幕点 → 偏移（`offset_at`）、选区带（`bands`）、页面级光标、`Page` 保存上一帧绘制结果，并提供 `refresh`/`stale`/`settle`/`place`。
+2. `page.rs`：屏幕点 → 偏移（`offset_at`）、选区带（`bands`）、页面级光标、`Page` 保存上一帧绘制结果，并提供 `refresh`/`stale`/`settle`/`place`/`rects`。
 3. `flow.rs` + `flow_draw.rs` + `flow_table.rs`：自建页面流。块级输出（heading/code/quote/list/table/task/rule），每个 run 一个矩形；真正的绘制放在 `flow_draw::laid` 的 widget pass 里，保证矩形就是 egui 分配的矩形。
 4. `typing.rs` + `apply.rs`：零尺寸无边框 `TextEdit` 持焦点与 IME，输入变成 `Command::Edit{span, text}`，按源码区间一次替换（一次 undo）。
 5. 更新策略：命令后立即局部重投影；手动打字不重绘（不跳动）；显式刷新/离开块/保存/切标签/切配置才重绘；过期页面在状态栏显示 `未刷新`。
 6. vendor 整页路径已删：`MarkdownRender::draw` 现在只调 `flow::furnish` → `flow_draw::laid` → `page.place`；`src/configure/markdown/session.rs` 及其测试已 `git rm`。
+7. 饰面几何已统一：`flow::furnish` 改为消费 `page.rects()` 保存的上一帧真实矩形，不再自行估算；`flow_table::chrome` 已补表头底色与逐行 1px 分隔线。饰面仍在 `flow_draw::laid` 之前画，保证位于文字下方；首帧无饰面是可接受的瞬时状态。
 
-未完成（当前阻塞点）：
+当前下一步：
 
-- **饰面画不出来**。`flow::furnish` 目前吃的是估算版 `flow::drawn` 的矩形，而表格格子的真实矩形只在 `flow_draw::laid` 里，导致 `flow::chrome` 的表格分支拿到错几何，表头底色与行分隔线不可见（代码块底纹、引用竖条、分隔线是可见的）。
-- 修法（已定位到行）：
-  1. `src/configure/markdown/page.rs`：加 `pub(crate) fn rects(&self) -> &[Drawn]`，暴露上一帧真实矩形。
-  2. `src/configure/markdown/flow.rs`：`furnish` 改成 `furnish(ui, blocks: &[map::Block], drawn: &[Drawn], palette)`，`chrome` 用传入矩形而不是自己估算。
-  3. `src/configure/markdown/mod.rs:237-253`：先 `let blocks = map::blocks(&blocks_of); let laid = flow_draw::laid(ui, &blocks, column, family.clone(), origin, &palette);`，再用 `self.page.rects()`（上一帧）画饰面，最后 `self.page.place(laid);`。饰面必须在文字下，所以借上一帧矩形（首帧无饰面，可接受）。
-- 之后：逐块对照 `%TEMP%\baseline\page-top.png`（每块 top/height/left ≤1px）；补代码块语言行；图片按源区间编辑（`map::Run::picture` 已带整段 `![alt](src)` 区间）；最后重建 release 交给用户验收。
+- 逐块对照 `%TEMP%\baseline\page-top.png`（每块 top/height/left ≤1px），实机确认表格饰面与旧观感一致。
+- 补代码块语言行（参考 `vendor/egui_commonmark_backend/src/elements.rs:256-285`）。
+- 图片按源区间编辑（`map::Run::picture` 已带整段 `![alt](src)` 区间）。
 
 已知观感差距（用户口径 m33805「风格相比原来的变化太大了」）：
 
 - 块间距偏松（已按库数值两轮调整：`4d189bd`、`72c7180`）。
-- 表格缺表头底色与行线（即上面的阻塞点）。
+- 表格表头底色与行线已恢复，待实机逐块对照。
 - 代码块缺语言标题行。
 
 ## 三、原 Markdown 渲染（用户认可的旧观感）
@@ -82,12 +80,12 @@
 当前替换到什么程度：
 
 - 结构、文本、粗斜体/删除线/等宽、列表、引用、代码块底纹、分隔线、任务框标记、表格分列与列左沿对齐，都已经由新流产出并在实机确认（`167a052`）。
-- 仍缺：表头底色、行分隔线、代码块语言行——这三项都依赖「真实矩形」，也就是第二节的阻塞点。
+- 表头底色、行分隔线已接入真实矩形；仍缺代码块语言行，并需与基线逐块对齐。
 - vendor 里仍保留少量绘制辅助（`block_gap`/`blockquote`/`bullet_point`/`code_block`/`newline`/`number_point`/`rule`/`viewer_cache`/`SplitPoint` 等已 `pub use` 出来复用），待与基线逐块对齐后再决定是否连同 `PATCH` 一起删除。
 
 ## 四、当前状态与继续方式
 
-- 工作树干净，HEAD 为 `155b52e docs: record the flow page's state and the next step`（前一提交 `167a052 fix: paint a list marker and size a table cell by its text`）。
-- 门禁：7 lib + 1016 bin 通过，2 ignored。
-- release：18:41 那次构建，含标记与表格对齐，不含饰面。
-- 继续方式：按第二节「修法」三步走，每步 `cargo fmt --check` / `clippy -D warnings` / `test` 全绿后提交；饰面完成后重建 release，与 `%TEMP%\baseline\page-top.png` 逐块比对，达标后再考虑删除 vendor 剩余整页辅助并交用户验收。
+- 本次接手从 `ca33532` 接续，真实矩形与表格饰面修复见最新提交。
+- 门禁：7 lib + 1018 bin 通过，2 ignored；`cargo fmt --check` 与 `cargo clippy --all-targets --locked -- -D warnings` 通过。
+- release：`just-open` release 构建通过，已复制到 `target/release/just-open.exe`；完整门禁为 7 个 lib + 1018 个 bin 测试通过、2 个忽略，fmt/clippy 全绿。
+- 继续方式：与 `%TEMP%\baseline\page-top.png` 逐块比对，随后补代码块语言行。每步 `cargo fmt --check` / `clippy -D warnings` / `test` 全绿后提交，达标后再考虑删除 vendor 剩余整页辅助并交用户验收。

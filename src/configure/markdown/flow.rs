@@ -233,13 +233,10 @@ pub(crate) fn blocks_touching(blocks: &[map::Block], range: Range<usize>) -> Vec
 /// The page draws its text as real labels, which egui paints in the order they are added; the
 /// fence surface, the quote bar and the rule therefore have to be laid down first.
 pub(crate) fn furnish(
-    ui: &egui::Ui, source: &str, width: f32, family: egui::FontFamily, origin: egui::Pos2,
-    palette: &crate::theme::Palette,
+    ui: &egui::Ui, blocks: &[map::Block], drawn: &[Drawn], palette: &crate::theme::Palette,
 ) {
-    let blocks = map::blocks(source);
-    let measured = drawn(ui.ctx(), &blocks, width, family, origin);
     let painter = ui.painter().clone();
-    for (rect, colour) in chrome(&blocks, &measured, palette) {
+    for (rect, colour) in chrome(blocks, drawn, palette) {
         painter.rect_filled(rect, 3.0, colour);
     }
 }
@@ -282,7 +279,7 @@ pub(crate) fn paint(
 pub(crate) fn chrome(
     blocks: &[map::Block], drawn: &[Drawn], palette: &crate::theme::Palette,
 ) -> Vec<(egui::Rect, egui::Color32)> {
-    let mut furniture = Vec::new();
+    let mut furniture = super::flow_table::chrome(blocks, drawn, palette);
     for (index, block) in blocks.iter().enumerate() {
         let rects: Vec<egui::Rect> =
             drawn.iter().filter(|run| run.block == index).map(|run| run.rect).collect();

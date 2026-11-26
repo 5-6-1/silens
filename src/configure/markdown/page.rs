@@ -41,6 +41,11 @@ impl Page {
         self.given = true;
     }
 
+    /// The rectangles the previous drawing pass allocated, for furniture that must sit below text.
+    pub(crate) fn rects(&self) -> &[Drawn] {
+        &self.drawn
+    }
+
     /// Ask the next frame to project the file again, which is what a command or a refresh does.
     pub(crate) fn refresh(&mut self) {
         self.asked = true;
