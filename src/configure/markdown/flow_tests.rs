@@ -169,3 +169,26 @@ fn a_column_keeps_its_left_edge_on_every_row() {
         }
     }
 }
+
+#[test]
+fn a_click_inside_a_table_cell_names_a_byte_of_that_cell() {
+    let source = "| a | b |\n|:--|--:|\n| c | d |\n";
+    let blocks = crate::configure::markdown::map::blocks(source);
+    let ctx = egui::Context::default();
+    let laid = std::cell::RefCell::new(Vec::new());
+    let _ = crate::test_frame::run(&ctx, egui::RawInput::default(), |ui| {
+        *laid.borrow_mut() = super::drawn(
+            ui.ctx(),
+            &blocks,
+            400.0,
+            egui::FontFamily::Proportional,
+            egui::pos2(0.0, 0.0),
+        );
+    });
+    let drawn = laid.borrow();
+    let cell = drawn.iter().find(|run| run.run.text == "d").expect("the d cell");
+    let hit = crate::configure::markdown::page::offset_at(source, &drawn, cell.rect.center())
+        .expect("a byte under a cell");
+    let span = &blocks[cell.block].source;
+    assert!(span.contains(&hit), "byte {hit} sits in {span:?}, the cell the click landed in");
+}
