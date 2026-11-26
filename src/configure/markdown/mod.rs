@@ -87,18 +87,13 @@ impl Render for MarkdownRender {
             style.text_styles.insert(egui::TextStyle::Monospace, egui::FontId::new(size, family));
             // Links need to look like something you can touch, in both appearances.
             style.visuals.hyperlink_color = palette.accent;
-            // The fence is the one block that has to look like a surface of its own; egui's
-            // `extreme_bg_color` is a darker card, which on a dark palette is the page again.
+            // The fence has to look like a surface of its own, so it takes the code colour.
             style.visuals.extreme_bg_color = palette.code_surface();
-            // A fence is drawn by a `TextEdit`, and that one reads `text_edit_bg_color` — which
-            // defaults to `extreme_bg_color` but only if nobody has set it. Say it outright so the
-            // surface survives a theme pack that sets the other one.
+            // A fence is drawn by a `TextEdit`, which prefers `text_edit_bg_color`: say it so a
+            // theme pack that sets the other one cannot lose the surface.
             style.visuals.text_edit_bg_color = Some(palette.code_surface());
-            // 1.5 line height, as measured off Zed and Quick Look (48 px pitch on a 32 px
-            // glyph). Block spacing is what makes the page read as a page: a paragraph
-            // breathes 0.75 em from the next, and a heading is separated from the block
-            // above it by the space its rule already provides.
-            // Blocks carry their own margins, so the flow adds no vertical gap of its own.
+            // 1.5 line height, measured off Zed and Quick Look; block margins carry the gap,
+            // so the flow adds no vertical spacing of its own.
             style.spacing.item_spacing = egui::vec2(size * 0.35, 0.0);
             // Grid rows (tables) take their minimum height from interact_size.
             style.spacing.interact_size.y = size * 0.82;
@@ -291,8 +286,15 @@ impl Render for MarkdownRender {
         });
         let font = egui::FontId::new(size, view.font.family.clone());
         let mono = egui::FontId::monospace(size);
-        session::track(&mut self.blocks, &blocks_of, &captured);
-        if self.editing.is_none()
+        // The flow page edits itself; the block editor belongs to the library's page, whose
+        // rectangles are the only ones it knows.
+        let ourselves = std::env::var_os("JUST_OPEN_FLOW_DRAW").is_some();
+        if ourselves {
+            self.editing = None;
+        } else {
+            session::track(&mut self.blocks, &blocks_of, &captured);
+        }
+        if (ourselves || self.editing.is_none())
             && let Some((origin, _)) = captured.as_ref()
         {
             // The page's own geometry, so a click and the caret speak file bytes.
@@ -308,15 +310,17 @@ impl Render for MarkdownRender {
                 view.commands.push(command);
             }
         }
-        let clicked = session::click(
-            &self.blocks,
-            &mut self.editing,
-            ui,
-            view.source,
-            font.clone(),
-            mono.clone(),
-        );
-        view.commands.extend(session::command(&clicked));
+        if !ourselves {
+            let clicked = session::click(
+                &self.blocks,
+                &mut self.editing,
+                ui,
+                view.source,
+                font.clone(),
+                mono.clone(),
+            );
+            view.commands.extend(session::command(&clicked));
+        }
         if let Some(editing) = self.editing.as_mut() {
             match session::show(ui, editing, &palette, font, mono) {
                 session::Outcome::Commit => {
