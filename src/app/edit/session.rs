@@ -247,6 +247,29 @@ mod session_tests {
         assert!(app.editable(), "the reader can still type after a switch");
     }
 
+    /// Opening a page from the sidebar is the same question as restoring one.
+    ///
+    /// The directory path used to force the edit side, so a markdown file the strip called
+    /// `Markdown` came up as its source; the side belongs to the configuration, not to the door
+    /// the file came through.
+    #[test]
+    fn a_file_opened_from_the_directory_comes_up_as_its_page() {
+        let dir = std::env::temp_dir().join("just-open-open-side");
+        std::fs::create_dir_all(&dir).expect("temp directory");
+        let path = dir.join("opened-page.md");
+        std::fs::write(&path, "# Head\n\nbody\n").expect("fixture");
+        let mut app = crate::App::new();
+        app.settings.config_for.insert("md".to_owned(), "Markdown".to_owned());
+        app.open(path);
+        assert_eq!(app.mode, Mode::View, "the page, not the source");
+        assert_eq!(
+            app.state[0].file.edit_config,
+            crate::configure::by_name("Markdown"),
+            "the tab is edited as Markdown (got {:?})",
+            app.state[0].file.edit_config
+        );
+    }
+
     /// The settings file must start empty of typography: nothing was changed yet.
     #[test]
     fn an_untouched_install_writes_no_typography() {
