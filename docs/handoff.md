@@ -85,7 +85,8 @@
 
 ## 四、当前状态与继续方式
 
-- 本次接手从 `ca33532` 接续，真实矩形与表格饰面修复见最新提交。
-- 门禁：7 lib + 1018 bin 通过，2 ignored；`cargo fmt --check` 与 `cargo clippy --all-targets --locked -- -D warnings` 通过。
-- release：`just-open` release 构建通过，已复制到 `target/release/just-open.exe`；完整门禁为 7 个 lib + 1018 个 bin 测试通过、2 个忽略，fmt/clippy 全绿。
+- 本次接手从 `ca33532` 接续，真实矩形与表格饰面修复见 `fc717ff`。
+- 另存为修复见 `142f0a7`：标签页采用目标路径，保留 CRLF，同步 saved/mtime/disk_len，失败时保留 dirty；新增 2 个回归测试。
+- 门禁：7 lib + 1020 bin 通过，2 ignored；`cargo fmt --check` 与 `cargo clippy --all-targets --locked -- -D warnings` 通过。
+- release：包含 `142f0a7` 的 release 构建通过，已复制到 `target/release/just-open.exe`。
 - 继续方式：与 `%TEMP%\baseline\page-top.png` 逐块比对，随后补代码块语言行。每步 `cargo fmt --check` / `clippy -D warnings` / `test` 全绿后提交，达标后再考虑删除 vendor 剩余整页辅助并交用户验收。
