@@ -116,6 +116,21 @@ fn has_uri_scheme(target: &str) -> bool {
         })
 }
 
+/// The last heading at or above the viewport top; an unknown position is `f32::MAX` and cannot be
+/// current. Before the first heading the document's own title answers, hence index 0.
+pub(crate) fn chapter_index(heading_ys: &[f32], scroll: f32) -> Option<usize> {
+    if heading_ys.is_empty() {
+        return None;
+    }
+    let mut index = 0;
+    for (position, y) in heading_ys.iter().enumerate() {
+        if *y <= scroll {
+            index = position;
+        }
+    }
+    Some(index)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

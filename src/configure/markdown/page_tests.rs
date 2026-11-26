@@ -1,0 +1,63 @@
+use super::{bands, caret, offset_at};
+use crate::configure::markdown::flow;
+use crate::configure::markdown::map;
+
+fn page(source: &str) -> Vec<flow::Drawn> {
+    let blocks = map::blocks(source);
+    let ctx = egui::Context::default();
+    let mut drawn = Vec::new();
+    crate::test_frame::run(&ctx, egui::RawInput::default(), |ui| {
+        drawn = flow::drawn(
+            ui.ctx(),
+            &blocks,
+            600.0,
+            egui::FontFamily::Proportional,
+            egui::pos2(10.0, 5.0),
+        );
+    });
+    drawn
+}
+
+/// A click on the page answers with the byte it points at, so the cursor lives in the file.
+#[test]
+fn a_click_on_the_page_lands_on_a_byte_of_the_file() {
+    let source = "plain **bold** tail\n";
+    let drawn = page(source);
+    let run = drawn.iter().find(|run| run.run.text.contains("bold")).expect("the bold run");
+    let point = egui::pos2(run.rect.min.x + 4.0, run.rect.center().y);
+    let at = offset_at(source, &drawn, point).expect("a point over text answers");
+    let bold = source.find("bold").expect("the word");
+    assert!(at >= bold && at <= bold + 4, "{at} is inside the word at {bold}");
+}
+
+/// A point past the text answers with nothing rather than the nearest block.
+#[test]
+fn a_click_below_the_page_lands_nowhere() {
+    let source = "one\ntwo\n";
+    let drawn = page(source);
+    assert_eq!(offset_at(source, &drawn, egui::pos2(10.0, 10_000.0)), None);
+}
+
+/// A selection paints the runs it covers, and the caret sits at its head.
+#[test]
+fn a_selection_paints_its_runs_and_its_caret() {
+    let source = "plain **bold** tail\n";
+    let drawn = page(source);
+    let bold = source.find("bold").expect("the word");
+    let selection = bold..bold + 4;
+    let filled = bands(&drawn, source, selection.clone());
+    assert_eq!(filled.len(), 1, "one line, one band: {filled:?}");
+    assert!(filled[0].width() > 0.0);
+    let head = caret(&drawn, source, selection.end).expect("a caret at the head");
+    assert!(head.width() > 0.0 && head.height() > 0.0);
+}
+
+/// A caret at the very start of a word still has somewhere to be drawn.
+#[test]
+fn a_caret_at_the_start_of_a_run_is_placed() {
+    let source = "alpha beta\n";
+    let drawn = page(source);
+    let at = source.find("beta").expect("the word");
+    let head = caret(&drawn, source, at).expect("a caret at the start of a run");
+    assert!(head.min.x >= 0.0);
+}

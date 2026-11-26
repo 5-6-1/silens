@@ -62,12 +62,12 @@ fn a_click_lands_on_the_byte_it_points_at() {
 #[test]
 fn a_point_inside_two_runs_uses_the_smaller_one() {
     let source = "plain **bold** tail\n";
-    let drawn: Vec<super::Drawn> = runs()
+    let drawn: Vec<crate::configure::markdown::flow::Drawn> = runs()
         .into_iter()
         .map(|run| {
             let width = run.text.chars().count() as f32 * 8.0;
             let rect = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(width, 20.0));
-            super::Drawn { run, rect }
+            crate::configure::markdown::flow::Drawn { run, rect, galley: None }
         })
         .collect();
     let point = egui::pos2(3.0, 10.0);

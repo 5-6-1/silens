@@ -13,7 +13,27 @@
 use std::ops::Range;
 
 use super::map;
-use super::select::Drawn;
+
+/// A run as the page drew it: its own text, the file range behind it, and where it landed.
+#[derive(Clone, Debug)]
+pub(crate) struct Drawn {
+    pub(crate) run: map::Run,
+    pub(crate) rect: egui::Rect,
+    /// The laid-out text, when this rectangle came from a real layout, so a point can be turned
+    /// back into the character it sits over.
+    pub(crate) galley: Option<std::sync::Arc<egui::Galley>>,
+}
+
+impl Drawn {
+    /// The character of this run under a page point.
+    pub(crate) fn char_at(&self, point: egui::Pos2) -> usize {
+        let local = egui::vec2(point.x - self.rect.min.x, point.y - self.rect.min.y);
+        match self.galley.as_ref() {
+            Some(galley) => galley.cursor_from_pos(local).index.0,
+            None => 0,
+        }
+    }
+}
 
 /// How a block's text is laid out: the font it is drawn in and the gap above it.
 #[derive(Clone, Copy, Debug)]
@@ -71,7 +91,7 @@ pub(crate) fn drawn(
                 x = origin.x;
             }
             let rect = egui::Rect::from_min_size(egui::pos2(x, y), size);
-            placed.push(Drawn { run: run.clone(), rect });
+            placed.push(Drawn { run: run.clone(), rect, galley: Some(galley) });
             x += size.x;
         }
         y += shape.size;

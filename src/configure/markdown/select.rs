@@ -13,6 +13,7 @@
 
 use std::ops::Range;
 
+use super::flow::Drawn;
 use super::map;
 
 /// A selection in the file: where it started, and where the caret is now.
@@ -72,13 +73,6 @@ fn chars_before(text: &str, bytes: usize) -> Option<usize> {
         return None;
     }
     Some(text[..bytes].chars().count())
-}
-
-/// A run as the page drew it: its own text, the file range behind it, and where it landed.
-#[derive(Clone, Debug)]
-pub(crate) struct Drawn {
-    pub(crate) run: map::Run,
-    pub(crate) rect: egui::Rect,
 }
 
 /// The file offset under a point, reading each run through its own laid-out text.

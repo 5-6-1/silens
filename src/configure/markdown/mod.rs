@@ -10,6 +10,7 @@
 use egui::Ui;
 use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
 
+pub(crate) use super::markdown_outline::chapter_index;
 use super::markdown_outline::{resolve_relative_targets, with_outline};
 use super::{Identity, Parameter, Render, RenderConfigure, View};
 use just_open::types::document::{Data, Document, Source};
@@ -18,6 +19,7 @@ mod configure;
 pub(crate) mod flow;
 pub(crate) mod format;
 pub(crate) mod map;
+pub(crate) mod page;
 pub(crate) mod select;
 pub(crate) mod session;
 pub(crate) mod side;
@@ -25,8 +27,7 @@ pub(crate) mod table;
 pub(crate) mod task;
 pub(crate) mod toolbar;
 
-/// The widest the text column gets, in points. A measure of roughly 70–90 characters is what
-/// every reader, and every quick-look preview, settles on.
+/// The widest the text column gets, in points: a measure of roughly 70–90 characters.
 const MEASURE: f32 = 780.0;
 
 pub struct MarkdownRender {
@@ -47,6 +48,9 @@ pub struct MarkdownRender {
     blocks: Vec<session::BlockBox>,
     /// The block the reader is editing, if any.
     editing: Option<session::Editing>,
+    /// Where the page's caret sits in the file, and where this frame laid the runs out.
+    cursor: usize,
+    drawn: Vec<flow::Drawn>,
 }
 
 impl Render for MarkdownRender {
@@ -65,12 +69,9 @@ impl Render for MarkdownRender {
         let size = view.params.get("size").copied().unwrap_or(14.0);
         let palette = *view.palette;
 
-        // The library follows the ambient text styles, so scaling them is all the "body size"
-        // parameter has to do. Same size as the editor, so switching sides does not resize.
+        // The library follows the ambient text styles; same size as the editor, so no resize.
         {
-            // The family comes from the configuration (the 排版 sheet), the size from the
-            // parameter: pinning `proportional` here is why the font picker did nothing on the
-            // render side.
+            // The family comes from the 排版 sheet, the size from the parameter.
             let family = view.font.family.clone();
             let style = ui.style_mut();
             style
@@ -253,8 +254,7 @@ impl Render for MarkdownRender {
             }
             ui.add_space(pad);
             let scroll = area.auto_shrink([false, false]).show(ui, |ui| {
-                // The measure is the child's `max_rect`: that rectangle, not the allocated
-                // size, is what a label wraps against.
+                // The measure is the child's `max_rect`; that is what a label wraps against.
                 let column_rect = egui::Rect::from_min_size(
                     ui.cursor().min,
                     egui::vec2(column, ui.available_height().max(1600.0)),
@@ -279,6 +279,20 @@ impl Render for MarkdownRender {
         let font = egui::FontId::new(size, view.font.family.clone());
         let mono = egui::FontId::monospace(size);
         session::track(&mut self.blocks, &blocks_of, &captured);
+        if self.editing.is_none()
+            && let Some((origin, _)) = captured.as_ref()
+        {
+            // The page's own geometry, so a click and the caret speak file bytes.
+            let laid = map::blocks(&blocks_of);
+            self.drawn = flow::drawn(ui.ctx(), &laid, column, view.font.family.clone(), *origin);
+            if ui.input(|input| input.pointer.primary_clicked())
+                && let Some(point) = ui.input(|input| input.pointer.interact_pos())
+                && let Some(at) = page::offset_at(&blocks_of, &self.drawn, point)
+            {
+                self.cursor = at;
+            }
+            page::paint(ui.painter(), &self.drawn, &blocks_of, self.cursor..self.cursor, &palette);
+        }
         let clicked = session::click(
             &self.blocks,
             &mut self.editing,
@@ -312,21 +326,6 @@ impl Render for MarkdownRender {
     fn switch_mode(&mut self, _doc: &Document) -> bool {
         false
     }
-}
-
-/// The last heading at or above the viewport top; an unknown position is `f32::MAX` and cannot
-/// be current. Before the first heading the document's own title answers, hence index 0.
-pub(crate) fn chapter_index(heading_ys: &[f32], scroll: f32) -> Option<usize> {
-    if heading_ys.is_empty() {
-        return None;
-    }
-    let mut index = 0;
-    for (position, y) in heading_ys.iter().enumerate() {
-        if *y <= scroll {
-            index = position;
-        }
-    }
-    Some(index)
 }
 
 /// Claims the Markdown suffixes.
