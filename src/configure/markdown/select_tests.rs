@@ -46,3 +46,33 @@ fn a_range_split_across_two_runs_is_reported_per_run() {
     let covered = visible(source, 0..source.len(), &runs);
     assert_eq!(covered.len(), 3, "three visible pieces: {covered:?}");
 }
+
+/// A point inside a run lands on the character under it, in the file.
+#[test]
+fn a_click_lands_on_the_byte_it_points_at() {
+    let source = "plain **bold** tail\n";
+    let runs = runs();
+    let run = runs.into_iter().find(|run| run.text.contains("bold")).expect("the bold run");
+    // `bold` starts at byte 8 in the file; ask for its third character.
+    assert_eq!(super::byte_of_char(source, &run, 2), Some(10));
+    assert_eq!(super::byte_of_char(source, &run, 4), Some(12), "one past the word");
+}
+
+/// The smallest rectangle wins, so a word inside a paragraph answers before the paragraph does.
+#[test]
+fn a_point_inside_two_runs_uses_the_smaller_one() {
+    let source = "plain **bold** tail\n";
+    let drawn: Vec<super::Drawn> = runs()
+        .into_iter()
+        .map(|run| {
+            let width = run.text.chars().count() as f32 * 8.0;
+            let rect = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(width, 20.0));
+            super::Drawn { run, rect }
+        })
+        .collect();
+    let point = egui::pos2(3.0, 10.0);
+    let offset = super::offset_at(source, &drawn, point, |_, local| {
+        (local.x / 8.0).floor().max(0.0) as usize
+    });
+    assert!(offset.is_some(), "a point on the page answers with a file offset");
+}

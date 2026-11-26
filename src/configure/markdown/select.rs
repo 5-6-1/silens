@@ -74,6 +74,48 @@ fn chars_before(text: &str, bytes: usize) -> Option<usize> {
     Some(text[..bytes].chars().count())
 }
 
+/// A run as the page drew it: its own text, the file range behind it, and where it landed.
+#[derive(Clone, Debug)]
+pub(crate) struct Drawn {
+    pub(crate) run: map::Run,
+    pub(crate) rect: egui::Rect,
+}
+
+/// The file offset under a point, reading each run through its own laid-out text.
+///
+/// `char_at` answers "which character of this run is at this local point" and is the only part
+/// that needs a layout; everything else — which run was hit, and how its characters map back to
+/// bytes of the file — is arithmetic here, so the mapping is testable without painting.
+pub(crate) fn offset_at(
+    source: &str, drawn: &[Drawn], point: egui::Pos2,
+    char_at: impl Fn(&map::Run, egui::Pos2) -> usize,
+) -> Option<usize> {
+    let hit = drawn.iter().filter(|run| run.rect.contains(point)).min_by(|left, right| {
+        let left = left.rect.width() * left.rect.height();
+        let right = right.rect.width() * right.rect.height();
+        left.total_cmp(&right)
+    })?;
+    let local = egui::pos2(point.x - hit.rect.min.x, point.y - hit.rect.min.y);
+    let index = char_at(&hit.run, local);
+    byte_of_char(source, &hit.run, index)
+}
+
+/// Where the `index`-th visible character of a run sits in the file.
+///
+/// The run's source range holds exactly its characters — no markers — so walking both sides
+/// together lands on the byte the projection was drawn from.
+pub(crate) fn byte_of_char(source: &str, run: &map::Run, index: usize) -> Option<usize> {
+    let text = source.get(run.source.clone())?;
+    let mut seen = 0;
+    for (offset, _) in text.char_indices() {
+        if seen == index {
+            return Some(run.source.start + offset);
+        }
+        seen += 1;
+    }
+    (seen == index).then_some(run.source.end)
+}
+
 #[cfg(test)]
 #[path = "select_tests.rs"]
 mod tests;
