@@ -153,6 +153,7 @@ pub(crate) fn drawn(
                 source: block.source.start..block.source.start,
                 style: map::Style::Plain,
                 url: None,
+                picture: None,
             };
             placed.push(Drawn { run, rect, block: index, galley: Some(galley) });
         }
@@ -164,6 +165,7 @@ pub(crate) fn drawn(
                 source: block.source.clone(),
                 style: map::Style::Plain,
                 url: None,
+                picture: None,
             };
             placed.push(Drawn { run, rect, block: index, galley: None });
         }

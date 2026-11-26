@@ -39,6 +39,9 @@ pub(crate) struct Run {
     pub(crate) style: Style,
     /// The address the run points at, when it is the word of a link or the text of an image.
     pub(crate) url: Option<String>,
+    /// For an image's text, the bytes of the whole `![alt](src)` construct: the alt is what the
+    /// reader sees and edits, but the path and the brackets belong to the same picture.
+    pub(crate) picture: Option<Range<usize>>,
 }
 
 /// How a run is drawn. It travels with the range because the page has to be *both* styled and
@@ -108,6 +111,8 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
     let mut inline: Vec<Style> = Vec::new();
     // Addresses still open around the text being read: a link's word, an image's description.
     let mut urls: Vec<String> = Vec::new();
+    // The span of the picture whose description is being read, so its path can be reached too.
+    let mut pictures: Vec<Range<usize>> = Vec::new();
     // Table rows count up as they open, so the page can break a table back into lines.
     let mut row = 0;
     // And each cell counts across, so the page can lay a table out as a grid.
@@ -128,6 +133,9 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
                 }
                 if let Tag::Link { dest_url, .. } | Tag::Image { dest_url, .. } = &tag {
                     urls.push(dest_url.to_string());
+                }
+                if matches!(tag, Tag::Image { .. }) {
+                    pictures.push(range.clone());
                 }
                 if matches!(tag, Tag::TableHead | Tag::TableRow) {
                     row += 1;
@@ -185,6 +193,9 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
                 if matches!(tag, TagEnd::Link | TagEnd::Image) {
                     urls.pop();
                 }
+                if matches!(tag, TagEnd::Image) {
+                    pictures.pop();
+                }
                 let closes = matches!(
                     tag,
                     TagEnd::Heading(_)
@@ -202,9 +213,16 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
                 if !open.is_empty() {
                     let style = style_of(&inline);
                     let url = urls.last().cloned();
+                    let picture = pictures.last().cloned();
                     push(
                         &mut blocks,
-                        Run { source: range.clone(), text: text.into_string(), style, url },
+                        Run {
+                            source: range.clone(),
+                            text: text.into_string(),
+                            style,
+                            url,
+                            picture,
+                        },
                     );
                 }
             }
@@ -213,9 +231,10 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
                 let source = trim_ticks(text, range.clone());
                 if !open.is_empty() {
                     let url = urls.last().cloned();
+                    let picture = pictures.last().cloned();
                     push(
                         &mut blocks,
-                        Run { source, text: code.into_string(), style: Style::Code, url },
+                        Run { source, text: code.into_string(), style: Style::Code, url, picture },
                     );
                 }
             }

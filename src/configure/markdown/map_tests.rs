@@ -159,4 +159,9 @@ fn an_image_keeps_its_url_and_maps_to_its_alt_text() {
         .expect("the alt text is a run");
     assert_eq!(run.url.as_deref(), Some("image.png"), "the URL stays on the alt run");
     assert_eq!(&text[run.source.clone()], "the picture", "only the reader's text claims bytes");
+    let picture = run.picture.clone().expect("the picture's own bytes");
+    assert_eq!(
+        &text[picture], "![the picture](image.png)",
+        "the whole construct is reachable, so its path can be changed too"
+    );
 }
