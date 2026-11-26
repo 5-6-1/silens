@@ -114,6 +114,37 @@ pub(crate) fn blocks_touching(blocks: &[map::Block], range: Range<usize>) -> Vec
         .collect()
 }
 
+/// Draw the page from the source: the flow this module lays out is what paints it.
+///
+/// The look follows the same rules the rest of the app uses — the configuration's font family and
+/// size, the palette's text and code surface — so a block drawn here is the same shape and the same
+/// colour as the one the page showed before, and only the code that draws it has changed.
+pub(crate) fn paint(
+    ui: &egui::Ui, source: &str, width: f32, family: egui::FontFamily, origin: egui::Pos2,
+    palette: &crate::theme::Palette,
+) -> Vec<Drawn> {
+    let blocks = map::blocks(source);
+    let drawn = drawn(ui.ctx(), &blocks, width, family, origin);
+    let painter = ui.painter().clone();
+    for run in &drawn {
+        let Some(galley) = run.galley.as_ref() else { continue };
+        let colour = match run.run.style {
+            map::Style::Code => palette.text,
+            map::Style::Strike => palette.text3,
+            _ => palette.text,
+        };
+        painter.galley(run.rect.min, galley.clone(), colour);
+        if run.run.style == map::Style::Strike {
+            let line = run.rect.center().y;
+            painter.line_segment(
+                [egui::pos2(run.rect.left(), line), egui::pos2(run.rect.right(), line)],
+                (1.0, palette.text3),
+            );
+        }
+    }
+    drawn
+}
+
 #[cfg(test)]
 #[path = "flow_tests.rs"]
 mod tests;

@@ -264,13 +264,27 @@ impl Render for MarkdownRender {
                     ui.style_mut().visuals.extreme_bg_color = palette.code_surface();
                     ui.style_mut().visuals.text_edit_bg_color = Some(palette.code_surface());
                     let origin = ui.next_widget_position();
-                    viewer.show_with_id(page, ui, &mut self.cache, &markdown);
-                    let points = egui_commonmark::viewer_cache(&mut self.cache, &page)
-                        .split_points
-                        .iter()
-                        .map(|point| (point.src_span.clone(), point.vstart, point.vend))
-                        .collect::<Vec<_>>();
-                    captured = Some((origin, points));
+                    // `JUST_OPEN_FLOW_DRAW=1` draws the page from our own flow instead of the
+                    // library's: the switch exists until the port reaches the same look.
+                    if std::env::var_os("JUST_OPEN_FLOW_DRAW").is_some() {
+                        flow::paint(
+                            ui,
+                            &blocks_of,
+                            column,
+                            view.font.family.clone(),
+                            origin,
+                            &palette,
+                        );
+                        captured = Some((origin, Vec::new()));
+                    } else {
+                        viewer.show_with_id(page, ui, &mut self.cache, &markdown);
+                        let points = egui_commonmark::viewer_cache(&mut self.cache, &page)
+                            .split_points
+                            .iter()
+                            .map(|point| (point.src_span.clone(), point.vstart, point.vend))
+                            .collect::<Vec<_>>();
+                        captured = Some((origin, points));
+                    }
                 });
             });
             scrolled = scroll.state.clamped_offset().y;
@@ -329,22 +343,4 @@ impl Render for MarkdownRender {
     }
 }
 
-/// Claims the Markdown suffixes.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct MarkdownConfigure;
-
-impl Identity for MarkdownConfigure {
-    fn name(&self) -> &'static str {
-        "Markdown"
-    }
-
-    /// A Markdown file is edited: its body is a page, which is a rendering of the same bytes, and an
-    /// editable configuration always renders. Two properties, no third.
-    fn aspect(&self) -> crate::configure::Aspect {
-        crate::configure::Aspect::Edit
-    }
-
-    fn suit(&self) -> &'static [&'static str] {
-        &["md", "markdown", "mdx"]
-    }
-}
+pub use self::configure::MarkdownConfigure;

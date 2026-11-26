@@ -2,6 +2,25 @@
 
 use super::*;
 
+/// Claims the Markdown suffixes.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct MarkdownConfigure;
+
+impl Identity for MarkdownConfigure {
+    fn name(&self) -> &'static str {
+        "Markdown"
+    }
+
+    /// A Markdown file is edited: its body is a page, a rendering of the same bytes.
+    fn aspect(&self) -> crate::configure::Aspect {
+        crate::configure::Aspect::Edit
+    }
+
+    fn suit(&self) -> &'static [&'static str] {
+        &["md", "markdown", "mdx"]
+    }
+}
+
 // One trait implementation per configuration: everything else is the default.
 impl crate::configure::Configure for MarkdownConfigure {
     /// A Markdown file is edited, not merely shown: both sides are one document.

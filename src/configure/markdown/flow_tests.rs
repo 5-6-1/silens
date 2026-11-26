@@ -1,4 +1,5 @@
 use super::{Shape, blocks_touching, in_band};
+use crate::configure::markdown::flow;
 use crate::configure::markdown::map;
 
 fn drawn_runs(source: &str) -> Vec<super::Drawn> {
@@ -51,4 +52,27 @@ fn a_range_of_the_file_names_the_blocks_it_touches() {
     let touched = blocks_touching(&blocks, source.find("body").expect("body")..source.len());
     assert_eq!(touched.len(), 1, "only the paragraph: {touched:?}");
     assert_eq!(blocks_touching(&blocks, 0..source.len()).len(), blocks.len());
+}
+
+/// The page can be drawn from the source alone: every visible word reaches the painter.
+#[test]
+fn the_page_is_drawn_from_the_source_alone() {
+    let source = "# Head\n\nplain words and **bold**\n";
+    let ctx = egui::Context::default();
+    let mut painted = String::new();
+    crate::test_frame::run(&ctx, egui::RawInput::default(), |ui| {
+        let drawn = flow::paint(
+            ui,
+            source,
+            600.0,
+            egui::FontFamily::Proportional,
+            ui.next_widget_position(),
+            crate::theme::active(),
+        );
+        painted = drawn.iter().map(|run| run.run.text.clone()).collect::<Vec<_>>().join("");
+    });
+    for word in ["Head", "plain words", "bold"] {
+        assert!(painted.contains(word), "{word} missing from {painted}");
+    }
+    assert!(!painted.contains('#'), "markers are not drawn: {painted}");
 }
