@@ -1,6 +1,6 @@
 //! Tutor chapters 1–6 (1.1–6.3), one case per exercise the tutor asks the reader to perform.
 
-use crate::gui::gui_tutor_tests::{Case, run_lists};
+use crate::gui::gui_tutor_tests::{Case, app_on, frame, frame_with, run_lists};
 
 pub(crate) const CASES: &[Case] = &[
     Case {
@@ -21,7 +21,6 @@ pub(crate) const CASES: &[Case] = &[
         keys: "g h l a is Esc g h 5l a en Esc g h 8l a en Esc g h 14l i is Space Esc g h 19l a sin Esc g h 26l a me Space text Esc",
         want: "This sentence is missing some text.\n",
     },
-    Case { name: "1.5 save the file", text: "abc\n", keys: ": w Enter", want: "abc\n" },
     Case {
         name: "2.1 more insert commands",
         text: "This sentence is miss\n",
@@ -159,4 +158,26 @@ pub(crate) const CASES2: &[Case] = &[
 #[test]
 fn the_tutor_chapters_one_to_six_pass() {
     run_lists(&[CASES, CASES2]);
+}
+
+/// 1.5 save the file: `:w` writes the buffer where the tab came from.
+///
+/// This one is not in the table. `:w` on a tab with no file behind it asks the reader where to put
+/// the file, and there is nobody to ask in a test; the harness's untitled tab therefore wrote a
+/// stray `未命名` into whatever folder the tests ran in. A real file says the same thing — and
+/// says it about the disk, which the table cannot check.
+#[test]
+fn chapter_one_saves_the_file_it_came_from() {
+    let path = std::env::temp_dir().join(format!("just-open-tutor-1.5-{}.txt", std::process::id()));
+    std::fs::write(&path, "abc\n").expect("the case's starting file");
+    let ctx = egui::Context::default();
+    let mut app = app_on(&path);
+    frame(&ctx, &mut app);
+    // One event per frame, like the table: the `:` prompt needs a frame of its own.
+    for event in crate::app::control_keys::parse("i Z Esc : w Enter").expect("the keys parse") {
+        frame_with(&ctx, &mut app, vec![event]);
+    }
+    let written = std::fs::read_to_string(&path).expect("the file is still there");
+    std::fs::remove_file(&path).ok();
+    assert_eq!(written, "Zabc\n", "`:w` must write the buffer to the tab's file");
 }

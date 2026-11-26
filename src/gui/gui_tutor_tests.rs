@@ -34,7 +34,15 @@ pub(crate) fn app_with(text: &str) -> crate::App {
     app
 }
 
-fn frame(ctx: &egui::Context, app: &mut crate::App) {
+/// The same app, with `path` behind the tab: a save has somewhere to go.
+pub(crate) fn app_on(path: &std::path::Path) -> crate::App {
+    let text = std::fs::read_to_string(path).unwrap_or_default();
+    let mut app = app_with(&text);
+    app.tabs[0] = crate::Document::open(path).expect("the case file");
+    app
+}
+
+pub(crate) fn frame(ctx: &egui::Context, app: &mut crate::App) {
     frame_with(ctx, app, Vec::new());
 }
 
