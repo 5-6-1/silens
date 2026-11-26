@@ -54,6 +54,11 @@ impl Page {
         }
     }
 
+    /// What the page has to admit while the picture is older than the file.
+    pub(crate) fn marker(&self, source: &str) -> Option<&'static str> {
+        (self.stale(source) && self.focused()).then_some("未刷新")
+    }
+
     /// Point, type and paint: the whole per-frame life of the page's cursor.
     ///
     /// Returns whether the file changed. A click puts the cursor on the byte it landed on and
@@ -81,6 +86,17 @@ impl Page {
         let action = self.typing.frame(ui);
         let command = apply::command(source, &mut self.cursor, action);
         paint(ui.painter(), &self.drawn, &shown, self.cursor..self.cursor, palette);
+        if let Some(note) = self.marker(source) {
+            // The reader has to know the picture is behind the file while typing continues.
+            let at = ui.max_rect().right_top() + egui::vec2(-4.0, 4.0);
+            ui.painter().text(
+                at,
+                egui::Align2::RIGHT_TOP,
+                note,
+                egui::FontId::proportional(11.0),
+                palette.text3,
+            );
+        }
         command
     }
 }

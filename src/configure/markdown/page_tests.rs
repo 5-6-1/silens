@@ -77,3 +77,15 @@ fn a_typed_change_keeps_the_picture_until_a_refresh() {
 fn a_page_that_never_painted_is_stale() {
     assert!(Page::new().stale("anything\n"));
 }
+
+/// The page admits it is behind only while the reader is still typing in it.
+#[test]
+fn a_stale_picture_says_so_while_the_reader_types() {
+    let mut page = Page::new();
+    page.shown = "one\n".to_owned();
+    page.typing.focused = true;
+    assert_eq!(page.marker("one two\n"), Some("未刷新"));
+    page.typing.focused = false;
+    assert_eq!(page.marker("one two\n"), None, "leaving the page reprojects it");
+    assert_eq!(page.marker("one\n"), None, "a picture that matches says nothing");
+}
