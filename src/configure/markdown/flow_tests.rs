@@ -1,0 +1,54 @@
+use super::{Shape, blocks_touching, in_band};
+use crate::configure::markdown::map;
+
+fn drawn_runs(source: &str) -> Vec<super::Drawn> {
+    let blocks = map::blocks(source);
+    let ctx = egui::Context::default();
+    // Fonts are only available inside a pass, which is also when a real page lays its runs out.
+    let mut placed = Vec::new();
+    crate::test_frame::run(&ctx, egui::RawInput::default(), |ui| {
+        placed = super::drawn(
+            ui.ctx(),
+            &blocks,
+            600.0,
+            egui::FontFamily::Proportional,
+            egui::pos2(10.0, 5.0),
+        );
+    });
+    placed
+}
+
+#[test]
+fn every_run_of_the_page_gets_a_rectangle() {
+    let source = "a **b** c\n";
+    let drawn = drawn_runs(source);
+    assert_eq!(drawn.len(), 3, "three runs: {drawn:?}");
+    for run in &drawn {
+        assert!(run.rect.width() > 0.0 && run.rect.height() > 0.0, "{run:?}");
+    }
+}
+
+#[test]
+fn a_heading_is_drawn_larger_than_a_paragraph() {
+    let heading = map::blocks("# Title\n").into_iter().next().expect("heading");
+    let paragraph = map::blocks("plain\n").into_iter().next().expect("paragraph");
+    assert!(Shape::of(&heading).size > Shape::of(&paragraph).size);
+    assert!(Shape::of(&paragraph).gap > 0.0);
+}
+
+#[test]
+fn a_band_answers_with_the_runs_it_covers() {
+    let drawn = drawn_runs("one\ntwo\n");
+    let band = in_band(&drawn, 0.0, 10_000.0);
+    assert_eq!(band.len(), drawn.len(), "a band over the whole page sees everything");
+    assert!(in_band(&drawn, -1000.0, -900.0).is_empty());
+}
+
+#[test]
+fn a_range_of_the_file_names_the_blocks_it_touches() {
+    let source = "# Head\n\nbody\n";
+    let blocks = map::blocks(source);
+    let touched = blocks_touching(&blocks, source.find("body").expect("body")..source.len());
+    assert_eq!(touched.len(), 1, "only the paragraph: {touched:?}");
+    assert_eq!(blocks_touching(&blocks, 0..source.len()).len(), blocks.len());
+}
