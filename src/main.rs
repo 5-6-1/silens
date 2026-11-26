@@ -280,7 +280,13 @@ fn main() -> eframe::Result {
     // last address. Restoring first would open duplicates of the same file.
     let startup = app::startup::startup_path();
     if let Some(path) = startup {
-        app.open(path);
+        // A path that is not there used to land on the start page without a word, which looks
+        // exactly like the reader's file having been lost. Say which path could not be opened.
+        if path.exists() {
+            app.open(path);
+        } else {
+            app.notice_error(format!("{} 打不开：文件不存在", path.display()));
+        }
     } else if !app.settings.session.is_empty() {
         app.restore_session();
     } else if let Some(last) = app.settings.last_path.clone() {
