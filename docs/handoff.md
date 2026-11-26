@@ -54,17 +54,18 @@
 7. 饰面几何已统一：`flow::furnish` 改为消费 `page.rects()` 保存的上一帧真实矩形，不再自行估算；`flow_table::chrome` 已补表头底色与逐行 1px 分隔线。饰面仍在 `flow_draw::laid` 之前画，保证位于文字下方；首帧无饰面是可接受的瞬时状态。
 8. 代码块语言行已恢复：`flow_code.rs` 用真实整宽 anchor 记录语言行，保留旧版 `small + 4` 行高、1px 分隔线、左右 10pt 代码 inset 和右侧复制按钮；复制内容只取代码本文，不把语言名写入源文件。
 9. 列表与引用已按实机复查修正：`map_list.rs` 保留源有序编号、嵌套空心圆点和缩进，列表项间距回到约 5pt；`flow_quote.rs` 恢复整宽引用底面、上下 5pt inset、3px 竖条，强调色与旧版同为 `text.gamma_multiply(0.40)`。
+10. 代码块语法着色已接回：`flow_code::body` 复用 `text::highlight` 的 syntect 高亮，将整段代码作为一个 galley 与连续源码区间；实机已确认 `fn`/宏/字符串等着色，并有第二行点击映射回归测试。
 
 当前下一步：
 
-- 继续逐块对照旧基线（每块 top/height/left ≤1px），重点补代码块语法着色，并确认表格饰面与任务框细节；不同 DPI 统一按逻辑点对照。
+- 继续逐块对照旧基线（每块 top/height/left ≤1px），确认表格饰面、任务框和剩余几何细节；不同 DPI 统一按逻辑点对照。
 - 图片按源区间编辑（`map::Run::picture` 已带整段 `![alt](src)` 区间）。
 
 已知观感差距（用户口径 m33805「风格相比原来的变化太大了」）：
 
 - 块间距偏松（已按库数值两轮调整：`4d189bd`、`72c7180`）。
 - 表格表头底色与行线已恢复；代码块语言行、列表编号/嵌套 marker、整宽引用底面也已在软件渲染实机确认。
-- 代码块目前仍缺旧版语法着色；不同 DPI 的截图不能直接比较物理像素，需按逻辑点或固定同一缩放级别对照。
+- 代码块语法着色已恢复；`current-highlight.png` 已在 1100×720 逻辑点、200% DPI 的软件渲染窗口中实际检查。不同 DPI 的截图不能直接比较物理像素，需按逻辑点或固定同一缩放级别对照。
 
 ## 三、原 Markdown 渲染（用户认可的旧观感）
 
@@ -88,6 +89,6 @@
 
 - 本次接手从 `ca33532` 接续，真实矩形与表格饰面修复见 `fc717ff`。
 - 另存为修复见 `142f0a7`：标签页采用目标路径，保留 CRLF，同步 saved/mtime/disk_len，失败时保留 dirty；新增 2 个回归测试。
-- 门禁：7 lib + 1024 bin 通过，2 ignored；`cargo fmt --check` 与 `cargo clippy --all-targets --locked -- -D warnings` 通过。
-- release：包含 `142f0a7` 的 release 构建通过，已复制到 `target/release/just-open.exe`。
-- 继续方式：与 `%TEMP%\baseline\page-top.png` 逐块比对，随后补代码块语法着色与图片源区间编辑。每步 `cargo fmt --check` / `clippy -D warnings` / `test` 全绿后提交，达标后再考虑删除 vendor 剩余整页辅助并交用户验收。
+- 门禁：7 lib + 1026 bin 通过，2 ignored；`cargo fmt --check` 与 `cargo clippy --all-targets --locked -- -D warnings` 通过。
+- release：包含 `83bbbca` 的 release 构建通过，已复制到 `target/release/just-open.exe`。
+- 继续方式：与 `%TEMP%\baseline\page-top.png` 逐块比对，随后补图片源区间编辑。每步 `cargo fmt --check` / `clippy -D warnings` / `test` 全绿后提交，达标后再考虑删除 vendor 剩余整页辅助并交用户验收。

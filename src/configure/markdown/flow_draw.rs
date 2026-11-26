@@ -57,6 +57,17 @@ pub(crate) fn laid(
             block_origin += 10.0;
             block_width = (block_width - 20.0).max(40.0);
             placed.push(anchor);
+            let (body, bottom) = super::flow_code::body(
+                ui,
+                block,
+                index,
+                egui::pos2(block_origin, y),
+                block_width,
+                shape.size,
+            );
+            placed.push(body);
+            y = bottom + shape.gap * 0.6;
+            continue;
         }
         if block.kind == map::Kind::Quote {
             placed.push(super::flow_quote::start(index, egui::pos2(origin.x, y), width));

@@ -64,6 +64,42 @@ fn copy_button(ui: &mut egui::Ui, block: &map::Block, row: egui::Rect) {
     }
 }
 
+/// Lay out the code as one highlighted galley. Splitting it into parser events would lose the
+/// grammar state between rows; one run also keeps every glyph connected to its source byte.
+pub(crate) fn body(
+    ui: &mut egui::Ui, block: &map::Block, index: usize, origin: egui::Pos2, width: f32, size: f32,
+) -> (Drawn, f32) {
+    let area = egui::Rect::from_min_size(origin, egui::vec2(width.max(40.0), f32::INFINITY));
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
+    let response = child.add(
+        egui::Label::new(job(block, size)).wrap_mode(egui::TextWrapMode::Extend).selectable(false),
+    );
+    let run = source_run(block);
+    let galley = ui.ctx().fonts_mut(|fonts| fonts.layout_job(job(block, size)));
+    let bottom = response.rect.bottom();
+    (Drawn { run, rect: response.rect, block: index, galley: Some(galley) }, bottom)
+}
+
+fn job(block: &map::Block, size: f32) -> egui::text::LayoutJob {
+    crate::text::highlight::highlighter().job(
+        &block.text(),
+        block.lang.as_deref(),
+        egui::FontId::monospace(size - 1.0),
+    )
+}
+
+fn source_run(block: &map::Block) -> map::Run {
+    let start = block.runs.first().map_or(block.source.start, |run| run.source.start);
+    let end = block.runs.last().map_or(start, |run| run.source.end);
+    map::Run {
+        text: block.text(),
+        source: start..end,
+        style: map::Style::Code,
+        url: None,
+        picture: None,
+    }
+}
+
 /// Paint the surface and the language row's separator below the code. The real flow provides an
 /// anchor; the source-only estimator keeps its older, text-sized fallback for caret tests.
 pub(crate) fn chrome(
@@ -134,5 +170,42 @@ mod tests {
             egui::Shape::Vec(shapes) => shapes.iter().any(|shape| has_text(shape, needle)),
             _ => false,
         }
+    }
+
+    #[test]
+    fn highlighted_code_keeps_its_text_and_source_range() {
+        let source = "```rust\nfn main() {\n    println!(\"hi\");\n}\n```\n";
+        let blocks = map::blocks(source);
+        let job = job(&blocks[0], 13.0);
+        assert_eq!(job.text, blocks[0].text());
+        let first = job.sections.first().expect("a code section").format.color;
+        assert!(job.sections.iter().any(|section| section.format.color != first));
+        let run = source_run(&blocks[0]);
+        assert_eq!(&source[run.source], job.text);
+    }
+
+    #[test]
+    fn a_hit_on_a_highlighted_second_line_finds_its_source_byte() {
+        let source = "```rust\nfn main() {\n    println!(\"hi\");\n}\n```\n";
+        let blocks = map::blocks(source);
+        let context = egui::Context::default();
+        let mut body = None;
+        crate::test_frame::run(&context, Default::default(), |ui| {
+            body = Some(body_ui(ui, &blocks[0]));
+        });
+        let drawn = body.expect("a highlighted body");
+        let character = blocks[0].text().find("println").expect("the macro");
+        let cursor = drawn
+            .galley
+            .as_ref()
+            .expect("a galley")
+            .pos_from_cursor(egui::text::CCursor::new(character));
+        let point = drawn.rect.min + cursor.center().to_vec2();
+        let expected = source.find("println").expect("the source macro");
+        assert_eq!(super::super::page::offset_at(source, &[drawn], point), Some(expected));
+    }
+
+    fn body_ui(ui: &mut egui::Ui, block: &map::Block) -> Drawn {
+        body(ui, block, 0, egui::pos2(20.0, 30.0), 400.0, 13.0).0
     }
 }
