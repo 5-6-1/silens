@@ -276,9 +276,10 @@ pub(crate) fn show(
         .order(egui::Order::Foreground)
         .fixed_pos(editing.rect.min)
         .show(ui.ctx(), |ui| {
-            // Nothing marks the editor: no fill, no border, no padding, so the block's own text
+            // The page's own colour, no border and no padding: the field hides the drawn block
+            // underneath it with the background the block was already standing on, so the text
             // turns into the editable one instead of being covered by a form.
-            let frame = egui::Frame::NONE;
+            let frame = egui::Frame::new().fill(palette.card);
             frame.show(ui, |ui| {
                 ui.set_max_width(width);
                 let field_id = egui::Id::unique("just-open/markdown-block-field");
