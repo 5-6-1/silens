@@ -196,9 +196,6 @@ pub(crate) fn drawn(
     placed
 }
 
-/// What stands in the gutter before a list item's text: a task box or a bullet.
-///
-/// Ordered lists keep the bullet until the flow can number them, which needs the sibling count
 /// the parser does not hand over yet.
 pub(crate) fn marker(block: &map::Block) -> Option<&'static str> {
     match block.kind {
@@ -231,6 +228,24 @@ pub(crate) fn blocks_touching(blocks: &[map::Block], range: Range<usize>) -> Vec
 /// The look follows the same rules the rest of the app uses — the configuration's font family and
 /// size, the palette's text and code surface — so a block drawn here is the same shape and the same
 /// colour as the one the page showed before, and only the code that draws it has changed.
+/// Paint what stands behind the text of every block, so widgets can be drawn on top of it.
+///
+/// The page draws its text as real labels, which egui paints in the order they are added; the
+/// fence surface, the quote bar and the rule therefore have to be laid down first.
+pub(crate) fn furnish(
+    ui: &egui::Ui, source: &str, width: f32, family: egui::FontFamily, origin: egui::Pos2,
+    palette: &crate::theme::Palette,
+) {
+    let blocks = map::blocks(source);
+    let measured = drawn(ui.ctx(), &blocks, width, family, origin);
+    let painter = ui.painter().clone();
+    for (rect, colour) in chrome(&blocks, &measured, palette) {
+        painter.rect_filled(rect, 3.0, colour);
+    }
+}
+
+/// The page painted straight onto a painter, for tests that only need the rectangles.
+#[cfg(test)]
 pub(crate) fn paint(
     ui: &egui::Ui, source: &str, width: f32, family: egui::FontFamily, origin: egui::Pos2,
     palette: &crate::theme::Palette,

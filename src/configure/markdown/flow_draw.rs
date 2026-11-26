@@ -1,0 +1,170 @@
+//! The page laid out by egui itself, so a rectangle is what the window allocated and not what a
+//! prediction said it would be.
+//!
+//! Everything here asks a real `Ui` to place a run; the answer is recorded for pointing at,
+//! selecting and editing, which is the whole reason the flow exists.
+
+use super::flow::{Drawn, Shape};
+use super::map;
+
+/// Lay the page out by handing every run to egui, and record where egui put it.
+///
+/// This is the same answer `flow::drawn` gives, obtained the way the page itself works: each run
+/// becomes a widget, so its rectangle is the one egui allocated rather than one we predicted, and
+/// the height of a block is what the line actually took.
+pub(crate) fn laid(
+    ui: &mut egui::Ui, blocks: &[map::Block], width: f32, family: egui::FontFamily,
+    origin: egui::Pos2, palette: &crate::theme::Palette,
+) -> Vec<Drawn> {
+    let mut placed = Vec::new();
+    let mut y = origin.y;
+    let table = super::flow_table::laid(ui.ctx(), blocks, &family, 13.0);
+    let mut table_base: Option<f32> = None;
+    for (index, block) in blocks.iter().enumerate() {
+        if matches!(block.kind, map::Kind::TableCell) {
+            let base = *table_base.get_or_insert(y + Shape::of(block).gap);
+            if let Some(cell) = table.cells.get(index).and_then(|cell| *cell) {
+                let rect = cell.translate(egui::vec2(origin.x, base));
+                let mut x = rect.min.x;
+                for run in &block.runs {
+                    let put = egui::Rect::from_min_size(egui::pos2(x, rect.min.y), rect.size());
+                    let response = ui.put(put, label_for(run, &family, 13.0, palette));
+                    let galley = galley_of(ui.ctx(), run, &family, 13.0);
+                    let placed_run = egui::Rect::from_min_size(
+                        egui::pos2(x, response.rect.min.y),
+                        egui::vec2(galley.size().x, response.rect.height()),
+                    );
+                    x = placed_run.max.x;
+                    placed.push(Drawn {
+                        run: run.clone(),
+                        rect: placed_run,
+                        block: index,
+                        galley: Some(galley),
+                    });
+                }
+            }
+            y = base + table.height;
+            continue;
+        }
+        table_base = None;
+        let shape = Shape::of(block);
+        y += shape.gap;
+        let top = y;
+        let indent = match super::flow::marker(block) {
+            Some(text) => galley_of_text(ui.ctx(), text, &family, shape.size).size().x,
+            None => 0.0,
+        };
+        if let Some(text) = super::flow::marker(block) {
+            let galley = galley_of_text(ui.ctx(), text, &family, shape.size);
+            let rect = egui::Rect::from_min_size(
+                egui::pos2(origin.x, y),
+                egui::vec2(indent, shape.size.max(galley.size().y)),
+            );
+            placed.push(Drawn {
+                run: map::Run {
+                    text: text.to_owned(),
+                    source: block.source.start..block.source.start,
+                    style: map::Style::Plain,
+                    url: None,
+                    picture: None,
+                },
+                rect,
+                block: index,
+                galley: Some(galley),
+            });
+        }
+        if block.runs.is_empty() {
+            let rect = egui::Rect::from_min_size(
+                egui::pos2(origin.x + indent, y),
+                egui::vec2(width - indent, shape.size),
+            );
+            placed.push(Drawn {
+                run: map::Run {
+                    text: String::new(),
+                    source: block.source.clone(),
+                    style: map::Style::Plain,
+                    url: None,
+                    picture: None,
+                },
+                rect,
+                block: index,
+                galley: None,
+            });
+            y += shape.size + shape.gap * 0.6;
+            continue;
+        }
+        // The runs of a block are handed to a wrapping line, so egui breaks the line and reports
+        // the rectangle of every run it placed; the height of the block is what the line took.
+        let area = egui::Rect::from_min_size(
+            egui::pos2(origin.x + indent, y),
+            egui::vec2((width - indent).max(40.0), f32::INFINITY),
+        );
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
+        let mut here = Vec::new();
+        let line = child.horizontal_wrapped(|ui| {
+            for run in &block.runs {
+                let response = ui.add(label_for(run, &family, shape.size, palette));
+                here.push((run.clone(), response.rect));
+            }
+        });
+        for (run, rect) in here {
+            let galley = galley_of(ui.ctx(), &run, &family, shape.size);
+            placed.push(Drawn { run, rect, block: index, galley: Some(galley) });
+        }
+        let bottom = line.response.rect.bottom().max(top + shape.size);
+        y = bottom + shape.gap * 0.6;
+    }
+    placed
+}
+
+/// A run as a label in the face its style asks for.
+fn label_for(
+    run: &map::Run, family: &egui::FontFamily, size: f32, palette: &crate::theme::Palette,
+) -> egui::Label {
+    let face = match run.style {
+        map::Style::Code => egui::FontId::monospace(size - 1.0),
+        _ => egui::FontId::new(size, family.clone()),
+    };
+    let colour = match run.style {
+        map::Style::Strike => palette.text3,
+        _ => palette.text,
+    };
+    let mut text = egui::RichText::new(run.text.clone()).font(face).color(colour);
+    match run.style {
+        map::Style::Bold => text = text.strong(),
+        map::Style::Italic => text = text.italics(),
+        map::Style::Strike => text = text.strikethrough(),
+        _ => {}
+    }
+    egui::Label::new(text).wrap_mode(egui::TextWrapMode::Extend).selectable(false)
+}
+
+pub(crate) fn galley_of(
+    ctx: &egui::Context, run: &map::Run, family: &egui::FontFamily, size: f32,
+) -> std::sync::Arc<egui::Galley> {
+    let face = match run.style {
+        map::Style::Code => egui::FontId::monospace(size - 1.0),
+        _ => egui::FontId::new(size, family.clone()),
+    };
+    ctx.fonts_mut(|fonts| {
+        fonts.layout_job(egui::text::LayoutJob::simple(
+            run.text.clone(),
+            face,
+            egui::Color32::PLACEHOLDER,
+            f32::INFINITY,
+        ))
+    })
+}
+
+fn galley_of_text(
+    ctx: &egui::Context, text: &str, family: &egui::FontFamily, size: f32,
+) -> std::sync::Arc<egui::Galley> {
+    ctx.fonts_mut(|fonts| {
+        fonts.layout_job(egui::text::LayoutJob::simple(
+            text.to_owned(),
+            egui::FontId::new(size, family.clone()),
+            egui::Color32::PLACEHOLDER,
+            f32::INFINITY,
+        ))
+    })
+}

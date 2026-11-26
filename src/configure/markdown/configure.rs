@@ -70,9 +70,7 @@ impl RenderConfigure for MarkdownConfigure {
             outline_width: None,
             last_search: None,
             theme_for_dark: None,
-            blocks: Vec::new(),
             page: page::Page::new(),
-            editing: None,
         }))
     }
 

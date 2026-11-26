@@ -131,6 +131,27 @@ pub(crate) fn chapter_index(heading_ys: &[f32], scroll: f32) -> Option<usize> {
     Some(index)
 }
 
+/// Install the fence theme the editor itself uses, once per light/dark switch.
+///
+/// The viewer borrows the cache, so this has to happen before it is built; the theme name is the
+/// one the viewer is then told to read.
+pub(crate) fn fence_theme(
+    cache: &mut egui_commonmark::CommonMarkCache, installed: &mut Option<bool>,
+) {
+    let dark = crate::theme::is_dark();
+    if *installed == Some(dark) {
+        return;
+    }
+    let themes = two_face::theme::extra();
+    let name = if dark {
+        two_face::theme::EmbeddedThemeName::MonokaiExtended
+    } else {
+        two_face::theme::EmbeddedThemeName::MonokaiExtendedLight
+    };
+    cache.add_syntax_theme("just-open", themes.get(name).clone());
+    *installed = Some(dark);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

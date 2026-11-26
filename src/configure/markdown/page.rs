@@ -19,6 +19,8 @@ pub(crate) struct Page {
     /// reader is looking at until something asks for a new projection.
     shown: String,
     asked: bool,
+    /// Whether this frame's rectangles were handed over by the drawing pass instead of measured.
+    given: bool,
 }
 
 impl Page {
@@ -29,7 +31,14 @@ impl Page {
             typing: typing::Typing::new(),
             shown: String::new(),
             asked: true,
+            given: false,
         }
+    }
+
+    /// Hand the page the rectangles this frame drew, so the caret sits on what is on screen.
+    pub(crate) fn place(&mut self, drawn: Vec<Drawn>) {
+        self.drawn = drawn;
+        self.given = true;
     }
 
     /// Ask the next frame to project the file again, which is what a command or a refresh does.
@@ -75,7 +84,13 @@ impl Page {
         }
         let shown = self.shown.clone();
         let laid = map::blocks(&shown);
-        self.drawn = flow::drawn(ui.ctx(), &laid, column, family, origin);
+        // The page was already drawn by whoever had a `Ui` in hand; only a page that was not
+        // placed has to measure itself here.
+        if std::mem::take(&mut self.given) {
+            // keep the rectangles the frame was drawn with
+        } else {
+            self.drawn = flow::drawn(ui.ctx(), &laid, column, family, origin);
+        }
         if ui.input(|input| input.pointer.primary_clicked())
             && let Some(point) = ui.input(|input| input.pointer.interact_pos())
             && let Some(at) = offset_at(&shown, &self.drawn, point)
