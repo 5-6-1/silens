@@ -81,11 +81,9 @@ impl Render for MarkdownRender {
             style
                 .text_styles
                 .insert(egui::TextStyle::Small, egui::FontId::new(size * 0.85, family.clone()));
-            // Code uses the same family as the body: with a monospace body that is a
-            // monospace fence, with a serif body it is a serif one. The reader chose a
-            // face for this configuration; the code block is part of the page.
+            // Code keeps the body's family: the reader chose one face for this configuration.
             style.text_styles.insert(egui::TextStyle::Monospace, egui::FontId::new(size, family));
-            // Links need to look like something you can touch, in both appearances.
+            // A link has to look like something you can touch.
             style.visuals.hyperlink_color = palette.accent;
             // The fence has to look like a surface of its own, so it takes the code colour.
             style.visuals.extreme_bg_color = palette.code_surface();
@@ -309,6 +307,7 @@ impl Render for MarkdownRender {
             if let Some(command) = typed {
                 view.commands.push(command);
             }
+            self.page.settle(&blocks_of);
         }
         if !ourselves {
             let clicked = session::click(

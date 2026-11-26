@@ -15,11 +15,43 @@ pub(crate) struct Page {
     pub(crate) cursor: usize,
     drawn: Vec<Drawn>,
     typing: typing::Typing,
+    /// The text this page last laid out. Typing does not touch it: the picture keeps the shape the
+    /// reader is looking at until something asks for a new projection.
+    shown: String,
+    asked: bool,
 }
 
 impl Page {
     pub(crate) fn new() -> Self {
-        Self { cursor: 0, drawn: Vec::new(), typing: typing::Typing::new() }
+        Self {
+            cursor: 0,
+            drawn: Vec::new(),
+            typing: typing::Typing::new(),
+            shown: String::new(),
+            asked: true,
+        }
+    }
+
+    /// Ask the next frame to project the file again, which is what a command or a refresh does.
+    pub(crate) fn refresh(&mut self) {
+        self.asked = true;
+    }
+
+    /// Whether the picture in front of the reader is older than the file.
+    pub(crate) fn stale(&self, source: &str) -> bool {
+        self.shown != source
+    }
+
+    /// Whether the invisible field holds the keyboard, i.e. the reader is still typing here.
+    pub(crate) fn focused(&self) -> bool {
+        self.typing.focused
+    }
+
+    /// Leaving the page projects the file again; typing alone never reshapes the picture.
+    pub(crate) fn settle(&mut self, source: &str) {
+        if self.stale(source) && !self.focused() {
+            self.refresh();
+        }
     }
 
     /// Point, type and paint: the whole per-frame life of the page's cursor.
@@ -32,18 +64,23 @@ impl Page {
         &mut self, ui: &mut egui::Ui, source: &str, column: f32, family: egui::FontFamily,
         origin: egui::Pos2, palette: &crate::theme::Palette,
     ) -> Option<crate::configure::Command> {
-        let laid = map::blocks(source);
+        if self.asked || self.shown.is_empty() {
+            self.shown = source.to_owned();
+            self.asked = false;
+        }
+        let shown = self.shown.clone();
+        let laid = map::blocks(&shown);
         self.drawn = flow::drawn(ui.ctx(), &laid, column, family, origin);
         if ui.input(|input| input.pointer.primary_clicked())
             && let Some(point) = ui.input(|input| input.pointer.interact_pos())
-            && let Some(at) = offset_at(source, &self.drawn, point)
+            && let Some(at) = offset_at(&shown, &self.drawn, point)
         {
             self.cursor = at;
             self.typing.focus();
         }
         let action = self.typing.frame(ui);
         let command = apply::command(source, &mut self.cursor, action);
-        paint(ui.painter(), &self.drawn, source, self.cursor..self.cursor, palette);
+        paint(ui.painter(), &self.drawn, &shown, self.cursor..self.cursor, palette);
         command
     }
 }

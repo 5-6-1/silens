@@ -1,4 +1,4 @@
-use super::{bands, caret, offset_at};
+use super::{Page, bands, caret, offset_at};
 use crate::configure::markdown::flow;
 use crate::configure::markdown::map;
 
@@ -60,4 +60,20 @@ fn a_caret_at_the_start_of_a_run_is_placed() {
     let at = source.find("beta").expect("the word");
     let head = caret(&drawn, source, at).expect("a caret at the start of a run");
     assert!(head.min.x >= 0.0);
+}
+
+/// Typing changes the file, not the picture: nothing is projected again until asked.
+#[test]
+fn a_typed_change_keeps_the_picture_until_a_refresh() {
+    let mut page = Page::new();
+    page.shown = "one\ntwo\n".to_owned();
+    assert!(page.stale("one\ntwo three\n"), "the file moved on");
+    page.refresh();
+    assert!(page.asked, "a refresh is a request for a new projection");
+}
+
+/// A page that was never laid out counts as stale, so the first frame always projects.
+#[test]
+fn a_page_that_never_painted_is_stale() {
+    assert!(Page::new().stale("anything\n"));
 }
