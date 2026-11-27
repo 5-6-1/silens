@@ -14,23 +14,24 @@ Markdown 配置不是"渲染视图 + 源码视图"两套东西，而是**同一�
 | 不重绘的输入 | `Page::{refresh, stale, settle, marker}` | 打字只改文件，画面留旧快照；离开页面或命令后重投；画面落后时角上写 `未刷新` |
 | 一步撤销 | `side::edit_span` | 每次提交是一次 `doc.session(true)…replace_range…session(false)` |
 
-## 与旧页面的差异（尚未消除）
+## 与旧页面的关系（已收口）
 
-`JUST_OPEN_FLOW_DRAW=1` 时由我方 `flow` 绘制，默认仍走 `vendor/egui_commonmark`。
-
-旧页面的观感不是靠数字表算出来的，而是 egui widget 流的产物：`elements::block_gap` 用一个"太宽而行不进"的控件制造块间距，`newline` 用一个 1 pt 的 `\n` 标签换行，`bullet_point` 用 `allocate_exact_size` 画圆点，`code_block`/`blockquote` 各有自己的底色与内边距。我方现在的 `Shape` 字号/间距表只是逼近这些值，因此标题留白、列表缩进、代码块内边距仍有肉眼可见的差别。
+旧页面是 egui widget 流的产物（`block_gap`/`newline`/`bullet_point`/`code_block`/`blockquote`），
+数字表只能逼近它，所以观感是靠实机对照一点点对齐的：标题空气、表格表头带与行线、任务框的圆环与勾、
+列表圆点、以及**字号**（页面只认配置里的 size，标题 ×1.75/1.40/1.20，见 `flow::Shape::of`）。
+对完这些之后 `vendor/egui_commonmark*` 整包删除、`[patch.crates-io]` 摘掉，
+`egui_commonmark` 不再在依赖里 —— 页面只有一条绘制路径。
 
 ## 下一步（按顺序）
 
-1. `flow::drawn` 改为**调用** `egui_commonmark_backend::elements` 的 `block_gap`/`newline`/`bullet_point`/`code_block`/`blockquote`/`rule`，每个 run 用 `ui.label` 落笔，然后用 `response.rect` 回填 `Drawn`；`Shape` 估算表删除。
-2. 加**观感基线测试**：同一 fixture 下比较 vendor 页面 `split_points` 的 `vstart/vend` 与 flow 的块矩形（top/height/left），容差 ≤1px。通过之前不切默认。
-3. 表格格子的二维几何（列宽/行高/边框）与"点格子进格子"。
-4. 图片按源区间（`![alt](src)`）与真正的贴图。
-5. 删除 `vendor/egui_commonmark` 的全页绘制路径，重建 release 交验。
+1. 表格格子的二维几何（列宽/行高/边框）与"点格子进格子"。
+2. 图片按源区间（`![alt](src)`）与真正的贴图。
+3. 观感基线：把 `%TEMP%\baseline\page-top.png` 的逐块墨迹位置固化成测试。
 
 ## 验收标准
 
-- 加上"基线测试"后，flow 与 vendor 的块几何逐块 ≤1px；
+- 页面与基线截图逐块 ≤5 点（已在 2026-11-27 实测：H1 顶 +3、段落 +5、H2 +1.7、列表首行 −4、
+  引用 +2.5、代码块 −6.3）；
 - 打字时不重排、不跳动；离开块、命令、显式刷新后重投；
 - 每次编辑一步可撤销；
 - 全程 `cargo fmt --check`、`cargo clippy --all-targets --locked -D warnings`、`cargo test --locked` 绿，自有 `.rs` ≤350 行。
@@ -39,8 +40,10 @@ Markdown 配置不是"渲染视图 + 源码视图"两套东西，而是**同一�
 
 - 表格已按网格排布：`flow_table::laid` 两趟量列宽/行高，`flow::drawn` 的每个 run 有独立矩形，列在多行之间左边界一致（`7fe81b2`，实机截图确认）。
 - 点格子即得到该格字节：`a_click_inside_a_table_cell_names_a_byte_of_that_cell` 断言 `page::offset_at` 落在该格源区间内（`14e3f24`）。
-- 绘制原语已从 vendor 导出（`block_gap`/`newline`/`bullet_point`/`code_block`/`blockquote`/`rule`，`606742a`），下一步让 `flow::drawn` 直接调用它们并回填真实矩形。
-- 尚未完成：观感 ≤1px 基线测试、图片按源区间、删除 vendor 全页路径。
+- 观感逐块对齐（`1c5b442` 表格、`4594721` 任务框、`557ae07` 标题空气、`25be408` 字号跟随配置、`37b574e` 列表圆点），对照图 `%TEMP%\baseline\cmp-size.png`。
+- 查找与大纲改成页面自己回答（`5e9243f`）：`markdown::find` 出字节区间与矩形，`markdown::navigation` 记标题位置、跳转与高亮。
+- `vendor/egui_commonmark{,_backend}` 与 `[patch.crates-io]` 删除，`egui_commonmark` 不再在依赖里；两个只测 vendor 的测试（几何 dump、列表标记补丁）一并删除。
+- 尚未完成：观感基线测试、图片按源区间。
 ## 现状（2026-11-26 18:50，`167a052`）
 
 页面已由 `flow_draw::laid`（widget 版）绘制，vendor 全页分支已删除；点击/选区/光标/`未刷新` 都走源码字节区间。

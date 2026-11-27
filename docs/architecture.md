@@ -272,8 +272,8 @@ gutter 里时直接返回，光标还停在读者上一次放的地方。指针�
 ## Markdown 观感基线（先量，再改）
 
 这些数字来自**对照渲染**：同一份 `tests/fixtures/markdown-features.md` 在 Zed 的预览与
-macOS Quick Look 里各截一张，按"字高 / 正文字高"的比例量出来；我们自己的实现再用
-`vendor/` 里的补丁对齐到这些比例。
+macOS Quick Look 里各截一张，按"字高 / 正文字高"的比例量出来；页面按这些比例画，
+再用 `%TEMP%\baseline\page-top.png`（用户认可的那一版）逐块量墨迹对齐。
 
 | 项目 | 参考值 | 我们的做法 |
 |---|---|---|
@@ -295,11 +295,11 @@ macOS Quick Look 里各截一张，按"字高 / 正文字高"的比例量出来�
 两条断言把最容易退化的数字钉住（`configure/markdown_layout_tests.rs`）：文字列必须相同、
 标题倍率必须在 ±0.12 内。改观感时先跑它们，再看截图。
 
-## 打过补丁的渲染库
+## 页面不依赖渲染库
 
-`egui_commonmark_backend` 收在 `vendor/egui_commonmark_backend`，只改 `src/elements.rs` 的两处列表标记：
-圆点与序号都右对齐到同一个标记框边缘。上游是圆点居中、序号右对齐，同级两种列表的文字起始 x 差一截，
-这是我们自己的代码改不了、又直接影响观感的地方。补丁细节见该目录的 `PATCH.md`。
+Markdown 页面由 `src/configure/markdown/flow*` 自己画，`egui_commonmark` 与其 vendored 补丁
+（圆点对齐、悬挂缩进）在观感对齐完成后整体删除，`[patch.crates-io]` 也一并摘掉 —— 规则是
+「一个页面只有一条绘制路径」，不需要第二套渲染器来作为参照物。
 
 ## 用户映射（`mappings.conf`）
 
@@ -886,7 +886,7 @@ Markdown 配置只有**一个**编辑面，没有「语法 / 已编排」两个�
 
 ## Markdown：页面上的每个字都知道自己从哪个字节来
 
-页面由我们自己画，因为 `egui_commonmark` 只排版、不保留源区间，「在页面里点着改」就没法直接做。
+页面由我们自己画，因为通用渲染库只排版、不保留源区间，「在页面里点着改」就没法直接做。
 基础是**映射层** `src/app/view/markdown_map.rs`：用已经直接依赖的 `pulldown-cmark` 解析，
 把页面拆成块（标题/段落/列表项/表格单元格/代码块/引用），每块里再拆成「可见字符的 run」，
 每个 run 带上它的源码字节区间。

@@ -23,11 +23,10 @@
 ## 已开启的非默认 feature
 
 - **图片解码**（PNG / JPEG / GIF / WebP / BMP / ICO / AVIF）没有单独的依赖：它来自
-  `egui_commonmark` 默认开启的 `load-images`（→ `egui_extras` → `image`）。启动时必须调用
-  `egui_extras::install_image_loaders`，否则解码器在树里却不生效 —— Markdown 图片与
-  `图片` 配置都依赖这一步。
-- `egui_commonmark` 的 `better_syntax_highlighting`：让 Markdown 的代码围栏用上我们已经在用的
-  syntect（不是新依赖）。代价是 exe 12.60 → 13.05 MB。
+  `egui_extras` 的默认 `image` 特性。启动时必须调用 `egui_extras::install_image_loaders`，
+  否则解码器在树里却不生效 —— Markdown 图片与 `图片` 配置都依赖这一步。
+- 代码围栏的高亮直接走 `syntect` + `two-face`（`src/text/syntax_packs.rs`、`src/configure/text.rs`），
+  与 Markdown 页面同一套语法集。
 - `arboard`（`default-features = false`）：右键菜单的「粘贴」需要自己向系统要剪贴板文本；
   egui 只在平台送来粘贴事件时才有文本可读，菜单项没有事件可读。关掉默认 feature 是为了不
   拖进图片编解码 —— 这个查看器不粘贴图片。实测 exe 12.70 → 12.75 MB。
@@ -54,8 +53,6 @@
 
 | crate | 版本 | 补丁 | 为什么 |
 |---|---|---|---|
-| `egui_commonmark_backend` | 0.26.0 | 圆点与序号都右对齐到标记框边缘，序号与文字同基线（`vendor/egui_commonmark_backend/PATCH.md`） | 上游把圆点居中、序号画在盒子里居中，标记与文字既错位又不对基线 |
-| `egui_commonmark` | 0.26.0 | 列表项折行改成悬挂缩进（`vendor/egui_commonmark/PATCH.md`） | 上游折行回到列表左边距，第二行跑到标记下方 |
 | `text` / `rope` / `clock` | Zed `db43f05` | 无，只借源码与 Cargo.toml | 见 `vendor/zed/README.md` |
 
 规则：补丁只改到能修好这一处为止，每处用 `PATCH(just-open)` 注释标出，升级时按注释重新对照。

@@ -27,7 +27,7 @@
 | `src/configure/markdown/` | 源码锚定投影编辑器（见第三节） |
 | `src/text/` | 文档模型、窗口边缘命中、窗口消息工具 |
 | `src/theme/` | 配色、Mica、chrome（卡片/浮层统一配方）、Material 色板 |
-| `vendor/` | `egui_commonmark` 等以 `[patch.crates-io]` 引入，改动处标 `PATCH(just-open)` |
+| `vendor/` | 只剩 `zed/`（`text`/`rope`/`clock`，只借源码）；渲染库及其补丁已删 |
 
 ### 硬性规则（务必遵守）
 
@@ -73,7 +73,7 @@
 
 旧实现怎么画的：
 
-- 用 `egui_commonmark`（vendored，`[patch.crates-io]`）的 `CommonMarkViewer` 直接输出整页：真实 `<table>`（表头有底色、每行有分隔线）、标题按级放大、列表带悬挂缩进、引用左侧竖条、代码块带底色与语言行、任务框 `☐`/`☑`、图片按宽度缩放。
+- 用 `egui_commonmark`（当时是 vendored，配 `[patch.crates-io]`；**2026-11-27 已整体删除**）的 `CommonMarkViewer` 直接输出整页：真实 `<table>`（表头有底色、每行有分隔线）、标题按级放大、列表带悬挂缩进、引用左侧竖条、代码块带底色与语言行、任务框 `☐`/`☑`、图片按宽度缩放。
 - 渲染配置下的编辑：每个块是一个「活动块」，用真实 `TextEdit` 覆盖在原位，块被点击/焦点进入后变成原始文本编辑，提交时机是切换块、空行、Enter、Esc、失焦、切标签、保存。
 - 失败尝试（已删）：自建 `markdown_page.rs` 页面画笔（用户当场否决 m23437「整体观感必须回到那个旧版本…专门设计的渲染样式」），以及后来的「带边框 Area + 每块 TextEdit」块会话（m32758 三张截图否决）。
 
@@ -83,7 +83,7 @@
 
 - 结构、文本、粗斜体/删除线/等宽、列表、引用、代码块底纹、分隔线、任务框标记、表格分列与列左沿对齐，都已经由新流产出并在实机确认（`167a052`）。
 - 表头底色、行分隔线、代码块语言行和引用底面已接入真实矩形；实机截图 `%TEMP%\baseline\current-quote-accent.png` 中引用底面 RGB 为 `(222,236,236)`，与旧基线一致。
-- vendor 里仍保留少量绘制辅助（`block_gap`/`blockquote`/`bullet_point`/`code_block`/`newline`/`number_point`/`rule`/`viewer_cache`/`SplitPoint` 等已 `pub use` 出来复用），待与基线逐块对齐后再决定是否连同 `PATCH` 一起删除。
+- ~~vendor 里仍保留少量绘制辅助~~（2026-11-27 已完成：`vendor/egui_commonmark{,_backend}` 整包删除，`[patch.crates-io]` 与两个只测 vendor 的测试一并删除，`egui_commonmark` 不再在依赖里）。
 
 ## 四、当前状态与继续方式
 
@@ -125,7 +125,7 @@
 1. 先只读核对 `git status`、`git log --oneline -5` 和本说明，不要重写已提交的图片实现。
 2. 下一个独立任务是表格/任务框的逐块几何对照：与 `%TEMP%\\baseline\\page-top.png` 逐块比 top/height/left（≤1px），统一按逻辑点或同一 DPI 对照；它不该混进图片相关改动。
 3. 每步 `cargo fmt --check` / `clippy -D warnings` / `test` 全绿后提交；实机操作前后按第一节的硬性规则收尾：关进程、删 `未命名`、用 `%TEMP%\\settings.conf.bak` 还原 settings、清临时目录。
-4. vendor 里剩余的 `block_gap`/`blockquote`/`bullet_point`/`code_block`/`newline`/`number_point`/`rule`/`viewer_cache`/`SplitPoint` 等辅助，要等几何全部对齐再连同 `PATCH` 一起删，届时交用户验收。
+4. ~~vendor 剩余的整页辅助~~（2026-11-27 已删，见第六节末尾）。
 
 ### 关于本轮异常中断
 
@@ -196,4 +196,5 @@
 - H2→列表的 5 点差距（见上）。
 - `src/configure/markdown/mod.rs:37` 的 `MEASURE = 780.0`：**用户已裁决保持 780 居中**，不要再改。
 - 页面文字颜色：基线接近黑、现在整页是主题的青（`src/theme/theme.rs:262` 的 `visuals.override_text_color = Some(p.text)`）。**用户已说颜色不重要、现在这颜色没问题**，不必动。
-- 全部对齐后再按第三节末尾删 vendor 剩余整页辅助（`block_gap`/`blockquote`/`bullet_point`/`code_block`/`newline`/`number_point`/`rule`/`viewer_cache`/`SplitPoint`）并交用户验收。
+- ~~全部对齐后再按第三节末尾删 vendor 剩余整页辅助~~ **已做（`5e9243f` + 删除提交）**：页面自己回答查找与大纲（`markdown/find.rs`、`markdown/navigation.rs`），`vendor/egui_commonmark{,_backend}`、`[patch.crates-io]`、`markdown_geometry.rs`、`markdown_layout_tests.rs` 全部删除。
+- 剩下的收尾：观感基线测试（把 `page-top.png` 的逐块墨迹固化成断言）、图片按源区间与真正贴图。
