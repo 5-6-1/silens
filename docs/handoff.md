@@ -89,7 +89,7 @@
 
 - 本次接手从 `ca33532` 接续，真实矩形与表格饰面修复见 `fc717ff`。
 - 另存为修复见 `142f0a7`：标签页采用目标路径，保留 CRLF，同步 saved/mtime/disk_len，失败时保留 dirty；新增 2 个回归测试。
-- 门禁：7 lib + 1035 bin 通过，2 ignored；`cargo fmt --check` 与 `cargo clippy --all-targets --locked -- -D warnings` 通过。
+- 门禁：7 lib + 1040 bin 通过，2 ignored；`cargo fmt --check` 与 `cargo clippy --all-targets --locked -- -D warnings` 通过。
 - release：图片功能之后的源码已重建 release 并复制到 `target/release/just-open.exe`（18,480,128 字节）。
 - 继续方式：与 `%TEMP%\baseline\page-top.png` 逐块比对，图片接续先读第五节。每步 `cargo fmt --check` / `clippy -D warnings` / `test` 全绿后提交，达标后再考虑删除 vendor 剩余整页辅助并交用户验收。
 
@@ -131,3 +131,50 @@
 
 - 图片实机操作期间多次出现模型回合异常中止/无关拒绝文本，用户怀疑与某些实机命令文本有关，但具体触发原因无法确认，不能把它当成项目代码故障。
 - 恢复时以工作树、命令退出码、截图和临时文件内容为准，不依赖中断前的口头进度；已经成功的步骤不要重复。实机操作保持短命令、小窗口、软件渲染，不做 GPU 压测或大范围拖动。
+
+## 六、2026-11-27 几何对齐（已提交）
+
+这一轮做的是第三节推荐的第 2 项：与 `%TEMP%\baseline\page-top.png` 逐块对照表格、任务框与标题节奏。四个提交：
+
+1. `e81daf5 fix: give the markdown page a scroll range`
+2. `1c5b442 fix: draw a markdown table the way the page did`
+3. `4594721 fix: draw a markdown task box as a ring`
+4. `557ae07 fix: give a markdown heading the air the page had`
+
+### 对照前先修掉的真 bug：页面根本不滚
+
+- 症状：滚轮只能滚一次，之后滚轮、`PageDown`、点击全都不动；进程 `Responding=True`，点大纲还能改高亮，所以不是死锁。
+- 根因：`ScrollArea` 的内容尺寸是 0。`mod.rs` 的页面用 `scope_builder` + `flow_draw::laid` 里的 `ui.put` 按绝对矩形摆放，这些嵌套 scope 的矩形不会被内容 ui 吸收，`content_ui.min_size()` 永远是 `[[60,82]-[60,82]]`，于是 egui `scroll_area.rs:1315` 的 `max_offset = content_size - inner_rect.size()` 为负，滚轮与滚动条一起失效。
+- 修法：在 ScrollArea 的内容 ui 上显式上报页面高度——闭包里取 `let start = ui.cursor().min;`，画完把 `laid` 的 `rect.bottom()` 最大值减去 `start.y` 得到 `used`，再 `ui.allocate_exact_size(vec2(ui.available_width(), used), Sense::hover())`。
+- 调试手法（下次还用它）：临时在 `mod.rs` 打 `page: content=.. inner=.. offset=.. clamped=..`，`scroll.state.offset()` 已 deprecated，用 `clamped_offset()`。脚手架与打印都已删。
+
+### 表格
+
+- 字号从硬编码 13 改回正文 16（`flow_table::SIZE`），行高 `size*1.5 + 12 + INSET*2 = 42`，单元格内边距 `PAD = 12`、列间距 `GAP = 10`、行内上下 `INSET = 3`；列左沿 `sum(widest[..col]) + col*(PAD*2+GAP) + PAD`，行上沿 `sum(tallest[..row]) + INSET`（行必须首尾相接，之前的 `row*2*INSET` 让表格压到后面的任务行）。
+- 表头带改为 `palette.faint_surface()`（浅色 `#FAFAFA` / 深色 `#222222`，派生色从 `src/theme/theme.rs` 搬到 `src/theme/theme_derived.rs` 以守住 350 行），范围取 `Drawn::cell` 的并集，所以跨整表宽；行线颜色仍是 `text.gamma_multiply(0.35)` / `0.22`。
+- 对齐按 `block.align`：`flow_table::place(content, width, align)` 让 `Center`/`Right` 在单元格内摆正，纵向仍取 `content.top()`。
+- 实测量（逻辑点）：基线表头墨迹起点 429/479/528、列距 49.5–50、表头带 417..555；改造前当前是 225.5/258.5/289.5（列距约 32），现在是 460/519/578（列距约 29.5→50 视觉等价，截图 `t3.png`）。
+
+### 任务框
+
+- 基线是**圆圈 + 圈内深色勾**，旧实现把 `☐`/`☑` 当文字画，字体回退成方框。
+- 新增 `src/configure/markdown/flow_task.rs`：`shapes(rect, checked, palette)` 出 `Shape::circle_stroke(ring.center(), side/2, Stroke::new(1.2, palette.text3))`，勾选时再一条 `Stroke::new(1.6, palette.text)` 的折线；`side = (rect.height()*0.9).min(rect.width()-4).max(10)`，留出两点的呼吸。`flow_draw::laid` 的 marker 分支改为 `match block.task { Some(checked) => flow_task::draw(..), None => painter.galley(..) }`。
+- 3 个测试：开口只有环、勾选多一条三点折线且折点在环内、宽 bullet 里仍是圆且居中。
+
+### 标题节奏
+
+- 基线（逻辑点）间隔：H1→段落 36、段落→H2 50、H2→列表 36、列表行距 10；改造前分别是 34 / 39.5 / 24.5 / 11。
+- 修法：`Shape::of` 里一级标题仍取 24，二级及以下取 `size * 1.45`（H2 = 34.8）。改后：34 / 50.5 / 31 / 11，前两项与基线一致，H2→列表仍差 5，属可接受残差；若用户要求更贴近，就把标题的下方空气从 `gap * 0.6` 单独调大（`flow.rs:203`、`flow_draw.rs:69/89/169` 四处同改，别只改一处，否则命中与绘制会错位）。
+
+### 环境与手法
+
+- 本机屏幕 1560×1040 物理、DPI 192（逻辑 780×520），**复现不出基线的 1500×982 逻辑窗口**；因此对照一律换算成逻辑点逐块比，不做整图叠图。辅助脚本：`target/capture-just-open.ps1`（按窗口矩形截图）、`target/click-just-open.ps1 -X -Y [-Wheel -720]`（Win32 SendInput，坐标是物理像素）。
+- `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
+- 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1040 bin 通过、2 ignored。
+- 收尾已做：关进程、删 `未命名`、用 `%TEMP%\settings.conf.bak` 还原 `%APPDATA%\just-open\settings.conf`、删 `%TEMP%\baseline\geo\` 与 `/tmp/*.ps1`。
+
+### 仍未对齐 / 下一步
+
+- H2→列表的 5 点差距（见上）。
+- `src/configure/markdown/mod.rs:37` 的 `MEASURE = 780.0` 把阅读栏限制在 780 点并居中；旧渲染用满可用宽度。宽窗口下这是「风格变化大」的剩余来源之一，改它属于观感决策，**先问用户**。
+- 全部对齐后再按第三节末尾删 vendor 剩余整页辅助（`block_gap`/`blockquote`/`bullet_point`/`code_block`/`newline`/`number_point`/`rule`/`viewer_cache`/`SplitPoint`）并交用户验收。
