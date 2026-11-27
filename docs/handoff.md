@@ -196,5 +196,18 @@
 - H2→列表的 5 点差距（见上）。
 - `src/configure/markdown/mod.rs:37` 的 `MEASURE = 780.0`：**用户已裁决保持 780 居中**，不要再改。
 - 页面文字颜色：基线接近黑、现在整页是主题的青（`src/theme/theme.rs:262` 的 `visuals.override_text_color = Some(p.text)`）。**用户已说颜色不重要、现在这颜色没问题**，不必动。
-- ~~全部对齐后再按第三节末尾删 vendor 剩余整页辅助~~ **已做（`5e9243f` + 删除提交）**：页面自己回答查找与大纲（`markdown/find.rs`、`markdown/navigation.rs`），`vendor/egui_commonmark{,_backend}`、`[patch.crates-io]`、`markdown_geometry.rs`、`markdown_layout_tests.rs` 全部删除。
+- ~~全部对齐后再按第三节末尾删 vendor 剩余整页辅助~~ **已做（`5e9243f` + `075fd87`）**：页面自己回答查找与大纲（`markdown/find.rs`、`markdown/navigation.rs`），`vendor/egui_commonmark{,_backend}`、`[patch.crates-io]`、`markdown_geometry.rs`、`markdown_layout_tests.rs` 全部删除。
 - 剩下的收尾：观感基线测试（把 `page-top.png` 的逐块墨迹固化成断言）、图片按源区间与真正贴图。
+
+### 渲染库删除（`075fd87`）
+
+- 前置：页面从 2026-11-26 起就由 `flow_draw::laid` 绘制，`egui_commonmark` 只剩两个测试在用
+  （几何 dump、列表标记补丁）。
+- 一起改的地方：`src/configure/markdown/mod.rs` 不再持有 `CommonMarkCache`；查找/大纲/跳转/正文色带
+  都由 `markdown::find`（字节区间 → run 矩形并集）与 `markdown::navigation`（标题 y、当前章节、
+  当前匹配、跳转偏移）回答；`src/app/view/render/renderer.rs` 把 `find.query` 真的交给 `View`。
+- 删除：`vendor/egui_commonmark`、`vendor/egui_commonmark_backend`、`[patch.crates-io]`、
+  `Cargo.toml` 里的 `egui_commonmark`、`src/configure/markdown_geometry.rs`、
+  `src/configure/markdown_layout_tests.rs`（29 文件、-7283 行）。`egui_extras`（图片加载与 CSV 表）
+  和 `two-face`/`syntect`（代码高亮）留在依赖里。
+- 教训：删除依赖后第一次不能带 `--locked`（`Cargo.lock` 要重写），之后恢复 `--locked` 门禁。
