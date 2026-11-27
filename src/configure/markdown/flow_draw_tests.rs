@@ -1,0 +1,71 @@
+use super::laid;
+use crate::configure::markdown::flow::Sheet;
+use crate::configure::markdown::map;
+
+fn sheet<'a>(source: &'a str, directory: Option<&'a std::path::Path>) -> Sheet<'a> {
+    Sheet {
+        source,
+        width: 600.0,
+        family: egui::FontFamily::Proportional,
+        body: 13.0,
+        origin: egui::pos2(10.0, 5.0),
+        palette: crate::theme::active(),
+        directory,
+    }
+}
+
+fn fixtures() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
+}
+
+fn placed(source: &str) -> Vec<crate::configure::markdown::flow::Drawn> {
+    let blocks = map::blocks(source);
+    let folder = fixtures();
+    let sheet = sheet(source, Some(&folder));
+    let ctx = egui::Context::default();
+    let mut placed = Vec::new();
+    // A picture is decoded between frames, so the frame that first asks for it only has a
+    // placeholder: the page settles when the texture arrives.
+    for _ in 0..3 {
+        crate::test_frame::run(&ctx, egui::RawInput::default(), |ui| {
+            egui_extras::install_image_loaders(ui.ctx());
+            placed = laid(ui, &sheet, &blocks);
+        });
+    }
+    placed
+}
+
+#[test]
+fn an_image_inside_a_line_takes_room_in_the_line() {
+    let drawn = placed("before ![alt](picture.png) after\n");
+    let picture =
+        drawn.iter().find(|run| run.run.picture.is_some()).expect("the picture run is drawn");
+    assert!(picture.galley.is_none(), "a picture has no text to point into");
+    // The picture's own size arrives with its texture (checked on screen); a headless context
+    // never decodes one, so the rectangle here is the placeholder the loader leaves behind.
+    assert!(
+        picture.rect.width() > 0.0 && picture.rect.height() > 0.0,
+        "the picture claims room in the line: {:?}",
+        picture.rect
+    );
+    let after = drawn
+        .iter()
+        .find(|run| run.run.text.contains("after"))
+        .expect("the word after the picture is drawn");
+    assert!(
+        after.rect.min.x >= picture.rect.max.x - 1.0,
+        "the words after the picture start past it: {:?} then {:?}",
+        picture.rect,
+        after.rect
+    );
+    assert!(after.galley.is_some(), "words keep their text");
+}
+
+#[test]
+fn a_picture_that_is_not_there_leaves_the_words_alone() {
+    let drawn = placed("before ![alt](gone.png) after\n");
+    assert!(
+        drawn.iter().all(|run| run.galley.is_some()),
+        "nothing to draw, so the alt text stays a word: {drawn:?}"
+    );
+}

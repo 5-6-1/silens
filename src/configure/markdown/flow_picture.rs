@@ -1,4 +1,7 @@
-//! A block-level picture keeps its whole Markdown construct as the editable source range.
+//! A picture keeps its whole Markdown construct as the editable source range.
+//!
+//! A paragraph that is nothing but an image is drawn as one picture of its own; an image inside a
+//! line of prose is drawn where the line reaches it, so the words on either side keep their places.
 
 use std::ops::Range;
 use std::path::Path;
@@ -15,13 +18,7 @@ pub(crate) fn draw(
     let uri = uri(&url, directory)?;
     let area = egui::Rect::from_min_size(origin, egui::vec2(width.max(40.0), f32::INFINITY));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
-    let response = child.add(
-        egui::Image::new(uri)
-            .fit_to_original_size(1.0)
-            .max_width(width)
-            .corner_radius(crate::theme::radius_sm())
-            .sense(egui::Sense::click()),
-    );
+    let response = child.add(image(uri, width));
     let run = map::Run {
         text: source.get(span.clone())?.to_owned(),
         source: span.clone(),
@@ -31,6 +28,29 @@ pub(crate) fn draw(
     };
     let bottom = response.rect.bottom();
     Some((Drawn { run, rect: response.rect, block: index, galley: None, cell: None }, bottom))
+}
+
+/// A picture met inside a line of prose, drawn at its own size in the room the line has left.
+pub(crate) fn inline(
+    ui: &mut egui::Ui, run: &map::Run, sheet: &Sheet, room: f32,
+) -> Option<egui::Rect> {
+    let uri = picture_uri(run, sheet)?;
+    Some(ui.add(image(uri, room.max(40.0))).rect)
+}
+
+/// Where a picture run points, when the file it names is there to be read.
+pub(crate) fn picture_uri(run: &map::Run, sheet: &Sheet) -> Option<String> {
+    run.picture.as_ref()?;
+    uri(run.url.as_deref()?, sheet.directory)
+}
+
+/// The image widget both ways of drawing a picture use: its own size, never larger than the room.
+fn image(uri: String, width: f32) -> egui::Image<'static> {
+    egui::Image::new(uri)
+        .fit_to_original_size(1.0)
+        .max_width(width)
+        .corner_radius(crate::theme::radius_sm())
+        .sense(egui::Sense::click())
 }
 
 /// One image construct, only when no surrounding prose would be hidden by drawing it.
@@ -75,5 +95,46 @@ mod tests {
         assert!(uri.starts_with("file:///"));
         assert!(uri.ends_with("/pic.png"));
         std::fs::remove_dir_all(folder).expect("remove the temporary folder");
+    }
+
+    fn sheet<'a>(source: &'a str, directory: Option<&'a Path>) -> Sheet<'a> {
+        Sheet {
+            source,
+            width: 600.0,
+            family: egui::FontFamily::Proportional,
+            body: 13.0,
+            origin: egui::pos2(10.0, 5.0),
+            palette: crate::theme::active(),
+            directory,
+        }
+    }
+
+    #[test]
+    fn a_picture_inside_a_line_points_at_its_own_file() {
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+        let source = "see ![alt](picture.png) here\n";
+        let sheet = sheet(source, Some(&folder));
+        let blocks = map::blocks(source);
+        let run = blocks[0].runs.iter().find(|run| run.picture.is_some()).expect("the image run");
+        let uri = picture_uri(run, &sheet).expect("a file URI for the picture");
+        assert!(uri.ends_with("/picture.png"), "{uri}");
+    }
+
+    #[test]
+    fn a_picture_whose_file_is_missing_is_not_drawn() {
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+        let source = "see ![alt](gone.png) here\n";
+        let sheet = sheet(source, Some(&folder));
+        let blocks = map::blocks(source);
+        let run = blocks[0].runs.iter().find(|run| run.picture.is_some()).expect("the image run");
+        assert!(picture_uri(run, &sheet).is_none(), "no file, nothing to draw");
+    }
+
+    #[test]
+    fn a_run_of_prose_is_not_a_picture() {
+        let source = "just words\n";
+        let sheet = sheet(source, None);
+        let blocks = map::blocks(source);
+        assert!(picture_uri(&blocks[0].runs[0], &sheet).is_none());
     }
 }

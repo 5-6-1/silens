@@ -166,15 +166,24 @@ pub(crate) fn laid(ui: &mut egui::Ui, sheet: &Sheet, blocks: &[map::Block]) -> V
         );
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
         let mut here = Vec::new();
+        let room = (block_width - list_indent - indent).max(40.0);
         let line = child.horizontal_wrapped(|ui| {
             for run in &block.runs {
+                // A picture in the middle of a sentence takes its own room in the line, so the
+                // words around it are placed after it instead of over it.
+                if let Some(rect) = super::flow_picture::inline(ui, run, sheet, room) {
+                    here.push((run.clone(), rect, true));
+                    continue;
+                }
                 let response = ui.add(label_for(run, &family, shape.size, palette));
-                here.push((run.clone(), response.rect));
+                here.push((run.clone(), response.rect, false));
             }
         });
-        for (run, rect) in here {
-            let galley = galley_of(ui.ctx(), &run, &family, shape.size);
-            placed.push(Drawn { run, rect, block: index, galley: Some(galley), cell: None });
+        for (run, rect, picture) in here {
+            // A picture has no text to point into: its rectangle is what a click lands on, and the
+            // whole construct is what gets selected.
+            let galley = (!picture).then(|| galley_of(ui.ctx(), &run, &family, shape.size));
+            placed.push(Drawn { run, rect, block: index, galley, cell: None });
         }
         let bottom = line.response.rect.bottom().max(top + shape.size);
         y = bottom + shape.gap * 0.6;
@@ -233,3 +242,7 @@ fn galley_of_text(
         ))
     })
 }
+
+#[cfg(test)]
+#[path = "flow_draw_tests.rs"]
+mod tests;
