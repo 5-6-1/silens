@@ -161,7 +161,10 @@ fn a_column_keeps_its_left_edge_on_every_row() {
         );
         *laid.borrow_mut() = runs
             .iter()
-            .map(|run| (blocks[run.block].row, blocks[run.block].column, run.rect.min.x))
+            .map(|run| {
+                let cell = run.cell.expect("a cell box").min.x;
+                (blocks[run.block].row, blocks[run.block].column, cell)
+            })
             .collect();
     });
     let runs = laid.borrow();
@@ -203,13 +206,52 @@ fn a_click_inside_a_table_cell_names_a_byte_of_that_cell() {
 }
 
 #[test]
+fn a_cell_keeps_its_text_off_its_edges_and_obeys_its_alignment() {
+    let source = "| 左 | 中 | 右 |\n|:-:|:-:|--:|\n| a | b | 3 |\n";
+    let blocks = map::blocks(source);
+    let ctx = egui::Context::default();
+    let laid = std::cell::RefCell::new(Vec::new());
+    let _ = crate::test_frame::run(&ctx, egui::RawInput::default(), |ui| {
+        *laid.borrow_mut() = super::drawn(
+            ui.ctx(),
+            &blocks,
+            600.0,
+            egui::FontFamily::Proportional,
+            egui::pos2(0.0, 0.0),
+        );
+    });
+    let drawn = laid.borrow();
+    let pad = super::super::flow_table::PAD;
+    for run in drawn.iter() {
+        let cell = run.cell.expect("a cell box");
+        assert!(cell.contains_rect(run.rect), "{} leaves its cell: {run:?}", run.run.text);
+        assert!(
+            run.rect.left() - cell.left() >= pad - 0.5,
+            "{} touches the left edge",
+            run.run.text
+        );
+        assert!(
+            cell.right() - run.rect.right() >= pad - 0.5,
+            "{} touches the right edge",
+            run.run.text
+        );
+    }
+    let centred = drawn.iter().find(|run| run.run.text == "b").expect("the b cell");
+    let cell = centred.cell.expect("a cell box");
+    assert!((cell.center().x - centred.rect.center().x).abs() <= 0.5, "{centred:?}");
+    let right = drawn.iter().find(|run| run.run.text == "3").expect("the 3 cell");
+    let cell = right.cell.expect("a cell box");
+    assert!((cell.right() - pad - right.rect.right()).abs() <= 0.5, "{right:?}");
+}
+
+#[test]
 fn a_table_gets_a_tinted_header_and_one_rule_per_row() {
     let source = "| a | b |\n|---|---|\n| c | d |\n| e | f |\n";
     let blocks = map::blocks(source);
     let drawn = drawn_runs(source);
     let palette = crate::theme::active();
     let furniture = chrome(&blocks, &drawn, palette);
-    let header = furniture.iter().find(|(_, colour)| *colour == palette.code_surface());
+    let header = furniture.iter().find(|(_, colour)| *colour == palette.faint_surface());
     let header = header.expect("a tinted table header").0;
     let rules: Vec<_> = furniture.iter().filter(|(rect, _)| rect.height() == 1.0).collect();
     assert_eq!(rules.len(), 3, "header plus two body rows: {furniture:?}");
@@ -223,12 +265,14 @@ fn table_furniture_uses_the_rectangles_it_is_given() {
     let blocks = map::blocks(source);
     let mut drawn = drawn_runs(source);
     let before = chrome(&blocks, &drawn, crate::theme::active());
+    let shift = egui::vec2(137.0, 79.0);
     for run in &mut drawn {
-        run.rect = run.rect.translate(egui::vec2(137.0, 79.0));
+        run.rect = run.rect.translate(shift);
+        run.cell = run.cell.map(|cell| cell.translate(shift));
     }
     let after = chrome(&blocks, &drawn, crate::theme::active());
     assert_eq!(before.len(), after.len());
     for ((old, _), (new, _)) in before.iter().zip(&after) {
-        assert_eq!(*new, old.translate(egui::vec2(137.0, 79.0)));
+        assert_eq!(*new, old.translate(shift));
     }
 }

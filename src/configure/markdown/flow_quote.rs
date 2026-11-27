@@ -16,6 +16,7 @@ pub(crate) fn start(index: usize, origin: egui::Pos2, width: f32) -> Drawn {
         rect: egui::Rect::from_min_size(origin, egui::vec2(width, 0.0)),
         block: index,
         galley: None,
+        cell: None,
     }
 }
 

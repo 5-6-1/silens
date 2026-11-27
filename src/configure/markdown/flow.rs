@@ -24,6 +24,11 @@ pub(crate) struct Drawn {
     /// The laid-out text, when this rectangle came from a real layout, so a point can be turned
     /// back into the character it sits over.
     pub(crate) galley: Option<std::sync::Arc<egui::Galley>>,
+    /// The cell a table run sits in, insets included, when the run is a cell's text.
+    ///
+    /// A cell's text is inset from the cell's own edge, so the rectangle of the text cannot say
+    /// where the table starts: the band and the rules have to reach the cell, not the glyph.
+    pub(crate) cell: Option<egui::Rect>,
 }
 
 impl Drawn {
@@ -96,35 +101,13 @@ pub(crate) fn drawn(
     let mut placed = Vec::new();
     let mut y = origin.y;
     // A table's cells share their rows, so they are placed from one plan rather than stacked.
-    let table = super::flow_table::laid(ctx, blocks, &family, 13.0);
+    let table = super::flow_table::laid(ctx, blocks, &family, super::flow_table::SIZE);
     let mut table_base: Option<f32> = None;
     for (index, block) in blocks.iter().enumerate() {
         if matches!(block.kind, map::Kind::TableCell) {
             let base = *table_base.get_or_insert(y + Shape::of(block).gap);
-            if let Some(cell) = table.cells.get(index).and_then(|cell| *cell) {
-                let rect = cell.translate(egui::vec2(origin.x, base));
-                // A cell's runs sit side by side inside it, and its row keeps the column it was
-                // planned for: a cell that overflows must not push the next row's columns aside.
-                let mut x = rect.min.x;
-                for run in &block.runs {
-                    let job = egui::text::LayoutJob::simple(
-                        run.text.clone(),
-                        egui::FontId::new(13.0, family.clone()),
-                        egui::Color32::PLACEHOLDER,
-                        f32::INFINITY,
-                    );
-                    let galley = ctx.fonts_mut(|fonts| fonts.layout_job(job));
-                    let size = egui::vec2(galley.size().x, galley.size().y.max(13.0));
-                    let placed_run = egui::Rect::from_min_size(egui::pos2(x, rect.min.y), size);
-                    x = placed_run.max.x;
-                    placed.push(Drawn {
-                        run: run.clone(),
-                        rect: placed_run,
-                        block: index,
-                        galley: Some(galley),
-                    });
-                }
-            }
+            let offset = egui::vec2(origin.x, base);
+            placed.extend(super::flow_table::lay(ctx, &table, block, index, offset, &family));
             y = base + table.height;
             continue;
         }
@@ -175,7 +158,7 @@ pub(crate) fn drawn(
                 url: None,
                 picture: None,
             };
-            placed.push(Drawn { run, rect, block: index, galley: Some(galley) });
+            placed.push(Drawn { run, rect, block: index, galley: Some(galley), cell: None });
         }
         if block.runs.is_empty() {
             // A rule carries no text, but it still occupies a line: a zero-height run places it.
@@ -187,7 +170,7 @@ pub(crate) fn drawn(
                 url: None,
                 picture: None,
             };
-            placed.push(Drawn { run, rect, block: index, galley: None });
+            placed.push(Drawn { run, rect, block: index, galley: None, cell: None });
         }
         for run in &block.runs {
             let job = egui::text::LayoutJob::simple(
@@ -203,7 +186,13 @@ pub(crate) fn drawn(
                 x = origin.x + indent;
             }
             let rect = egui::Rect::from_min_size(egui::pos2(x, y), size);
-            placed.push(Drawn { run: run.clone(), rect, block: index, galley: Some(galley) });
+            placed.push(Drawn {
+                run: run.clone(),
+                rect,
+                block: index,
+                galley: Some(galley),
+                cell: None,
+            });
             x += size.x;
         }
         let bottom = placed

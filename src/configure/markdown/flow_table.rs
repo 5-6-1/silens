@@ -5,13 +5,36 @@
 
 /// Where every cell of a table sits, in the table's own coordinates.
 pub(crate) struct Plan {
-    /// One entry per block: the cell's rectangle when that block is a table cell.
+    /// One entry per block: the room a cell keeps for its text, insets taken off.
     pub(crate) cells: Vec<Option<egui::Rect>>,
+    /// One entry per block: the cell itself, insets included, which is what a band and a rule have
+    /// to reach when a column is wider than the word in it.
+    pub(crate) boxes: Vec<Option<egui::Rect>>,
     /// How tall the whole table is, so the flow can move past it.
     pub(crate) height: f32,
 }
 
-const PAD: f32 = 8.0;
+/// The room a cell keeps on either side of its text.
+///
+/// Columns are as wide as their widest word, so without this the words of two columns touch and a
+/// table reads as a run of words rather than as a table.
+pub(crate) const PAD: f32 = 12.0;
+
+/// The room a cell keeps above and below its text, and the air a row carries besides its line.
+const INSET: f32 = 3.0;
+
+/// The air between two columns, on top of the room each of them keeps: two columns that touch
+/// read as one long column, which is what a narrow cell next to a wide one looked like.
+const GAP: f32 = 10.0;
+
+/// The size a cell's text is drawn in: a table is text on the page, not a caption under it, so it
+/// takes the size the body text takes.
+pub(crate) const SIZE: f32 = 16.0;
+
+/// The shortest a row may be: a line and a half of the page's text, the way the page drew rows.
+fn row_height() -> f32 {
+    SIZE * 1.5 + 12.0 + INSET * 2.0
+}
 
 /// Lay a table out: columns share the width of their widest cell, rows share their tallest.
 pub(crate) fn laid(
@@ -23,24 +46,35 @@ pub(crate) fn laid(
         if !matches!(block.kind, super::map::Kind::TableCell) {
             continue;
         }
-        let height = measure(ctx, block, family, size).1;
-        grow(&mut widest, block.column + 1, |slot| slot.max(measure(ctx, block, family, size).0));
+        let (width, height) = measure(ctx, block, family, size);
+        grow(&mut widest, block.column + 1, |slot| slot.max(width));
         grow(&mut tallest, block.row + 1, |slot| slot.max(height));
     }
+    // A row is the text it holds or the floor, and a column is its widest word plus the air on
+    // both sides of it: the box the band and the rules measure has to hold all of that.
+    for height in &mut tallest {
+        *height = height.max(row_height());
+    }
     let mut cells = vec![None; blocks.len()];
+    let mut boxes = vec![None; blocks.len()];
     for (index, block) in blocks.iter().enumerate() {
         if !matches!(block.kind, super::map::Kind::TableCell) {
             continue;
         }
-        let left = widest.iter().take(block.column).sum::<f32>() + block.column as f32 * PAD;
-        let top = tallest.iter().take(block.row).sum::<f32>() + block.row as f32 * PAD;
+        let left = widest.iter().take(block.column).sum::<f32>()
+            + block.column as f32 * (PAD * 2.0 + GAP)
+            + PAD;
+        // Rows sit one on the next: a row's box starts where the one above it ends, and its text
+        // starts an inset below that, so the table's height is the sum of the rows and nothing else.
+        let top = tallest.iter().take(block.row).sum::<f32>() + INSET;
         let width = widest.get(block.column).copied().unwrap_or(0.0).max(size);
-        let height = tallest.get(block.row).copied().unwrap_or(size).max(size);
-        cells[index] =
-            Some(egui::Rect::from_min_size(egui::pos2(left, top), egui::vec2(width, height)));
+        let height = (tallest.get(block.row).copied().unwrap_or(size) - INSET * 2.0).max(size);
+        let content = egui::Rect::from_min_size(egui::pos2(left, top), egui::vec2(width, height));
+        cells[index] = Some(content);
+        boxes[index] = Some(content.expand2(egui::vec2(PAD, INSET)));
     }
-    let height = tallest.iter().sum::<f32>() + tallest.len().saturating_sub(1) as f32 * PAD;
-    Plan { cells, height: height.max(size) }
+    let height = tallest.iter().sum::<f32>();
+    Plan { cells, boxes, height: height.max(size) }
 }
 
 /// A table's tinted header and one rule per row, using the rectangles the drawing pass allocated.
@@ -58,8 +92,11 @@ pub(crate) fn chrome(
         while end < blocks.len() && matches!(blocks[end].kind, super::map::Kind::TableCell) {
             end += 1;
         }
-        let table =
-            area(drawn.iter().filter(|run| (start..end).contains(&run.block)).map(|run| run.rect));
+        // The furniture measures the cells, not the words in them: a band that stops at the last
+        // glyph of a wide column leaves the table looking cut in half.
+        let table = area(
+            drawn.iter().filter(|run| (start..end).contains(&run.block)).filter_map(|run| run.cell),
+        );
         let Some(table) = table else {
             start = end;
             continue;
@@ -75,7 +112,7 @@ pub(crate) fn chrome(
                         (start..end).contains(&run.block)
                             && blocks.get(run.block).is_some_and(|block| block.row == number)
                     })
-                    .map(|run| run.rect),
+                    .filter_map(|run| run.cell),
             );
             if let Some(bounds) = bounds {
                 if number == header {
@@ -84,7 +121,7 @@ pub(crate) fn chrome(
                             egui::pos2(table.left(), bounds.top()),
                             egui::pos2(table.right(), bounds.bottom()),
                         ),
-                        palette.code_surface(),
+                        palette.faint_surface(),
                     ));
                 }
                 let strength = if number == header { 0.35 } else { 0.22 };
@@ -108,6 +145,62 @@ pub(crate) fn chrome(
 
 fn area(rects: impl Iterator<Item = egui::Rect>) -> Option<egui::Rect> {
     rects.reduce(|left, right| left.union(right))
+}
+
+/// Lay one cell's runs out in the room its plan gave it, and record where each one landed.
+///
+/// A cell's runs sit side by side inside it, and its row keeps the column it was planned for, so a
+/// cell that overflows cannot push the next row's columns aside.
+pub(crate) fn lay(
+    ctx: &egui::Context, plan: &Plan, block: &super::map::Block, index: usize, offset: egui::Vec2,
+    family: &egui::FontFamily,
+) -> Vec<super::flow::Drawn> {
+    let mut placed = Vec::new();
+    let Some(content) = plan.cells.get(index).and_then(|cell| *cell) else {
+        return placed;
+    };
+    let content = content.translate(offset);
+    let cell = plan.boxes.get(index).and_then(|cell| *cell).map(|cell| cell.translate(offset));
+    let font = egui::FontId::new(SIZE, family.clone());
+    let mut laid = Vec::new();
+    for run in &block.runs {
+        let job = egui::text::LayoutJob::simple(
+            run.text.clone(),
+            font.clone(),
+            egui::Color32::PLACEHOLDER,
+            f32::INFINITY,
+        );
+        laid.push((run, ctx.fonts_mut(|fonts| fonts.layout_job(job))));
+    }
+    let total = laid.iter().map(|(_, galley)| galley.size().x).sum::<f32>();
+    let mut at = place(content, total, block.align);
+    for (run, galley) in laid {
+        let size = egui::vec2(galley.size().x, galley.size().y.max(SIZE));
+        let placed_run = egui::Rect::from_min_size(at, size);
+        at.x = placed_run.max.x;
+        placed.push(super::flow::Drawn {
+            run: run.clone(),
+            rect: placed_run,
+            block: index,
+            galley: Some(galley),
+            cell,
+        });
+    }
+    placed
+}
+
+/// Where a cell's text starts: the column aligns it across, the row starts it at its top.
+///
+/// A markdown cell can ask for its own side, and the page is what a reader compares a table
+/// against, so the alignment has to survive the trip through the flow. A row is not centred: its
+/// floor is air below the line, the way the page drew a row of a table.
+pub(crate) fn place(content: egui::Rect, width: f32, align: crate::configure::Align) -> egui::Pos2 {
+    let x = match align {
+        crate::configure::Align::Center => content.center().x - width / 2.0,
+        crate::configure::Align::Right => content.right() - width,
+        _ => content.left(),
+    };
+    egui::pos2(x, content.top())
 }
 
 /// The widest run of a cell and the tallest one, which is what the cell has to hold.

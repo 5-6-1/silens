@@ -20,28 +20,39 @@ pub(crate) fn laid(ui: &mut egui::Ui, sheet: &Sheet, blocks: &[map::Block]) -> V
     let palette = sheet.palette;
     let mut placed = Vec::new();
     let mut y = origin.y;
-    let table = super::flow_table::laid(ui.ctx(), blocks, &family, 13.0);
+    let table = super::flow_table::laid(ui.ctx(), blocks, &family, super::flow_table::SIZE);
     let mut table_base: Option<f32> = None;
     for (index, block) in blocks.iter().enumerate() {
         if matches!(block.kind, map::Kind::TableCell) {
             let base = *table_base.get_or_insert(y + Shape::of(block).gap);
-            if let Some(cell) = table.cells.get(index).and_then(|cell| *cell) {
-                let rect = cell.translate(egui::vec2(origin.x, base));
-                let mut x = rect.min.x;
+            let offset = egui::vec2(origin.x, base);
+            if let Some(content) = table.cells.get(index).and_then(|cell| *cell) {
+                let content = content.translate(offset);
+                let cell = table
+                    .boxes
+                    .get(index)
+                    .and_then(|cell| *cell)
+                    .map(|cell| cell.translate(offset));
+                let size = super::flow_table::SIZE;
+                // A run is placed at its own measured width, not the whole cell: a wide cell then
+                // cannot move the columns of the row under it, and the alignment of the cell is
+                // what decides where inside the column that width starts.
+                let mut laid = Vec::new();
                 for run in &block.runs {
-                    // A run is placed at its own measured width, not the whole cell: a wide cell
-                    // then cannot move the columns of the row under it.
-                    let galley = galley_of(ui.ctx(), run, &family, 13.0);
-                    let size = egui::vec2(galley.size().x, rect.height());
-                    let put = egui::Rect::from_min_size(egui::pos2(x, rect.min.y), size);
-                    ui.put(put, label_for(run, &family, 13.0, palette));
-                    let placed_run = put;
-                    x = placed_run.max.x;
+                    laid.push((run, galley_of(ui.ctx(), run, &family, size)));
+                }
+                let total = laid.iter().map(|(_, galley)| galley.size().x).sum::<f32>();
+                let mut at = super::flow_table::place(content, total, block.align);
+                for (run, galley) in laid {
+                    let put = egui::Rect::from_min_size(at, galley.size());
+                    ui.put(put, label_for(run, &family, size, palette));
+                    at.x = put.max.x;
                     placed.push(Drawn {
                         run: run.clone(),
-                        rect: placed_run,
+                        rect: put,
                         block: index,
                         galley: Some(galley),
+                        cell,
                     });
                 }
             }
@@ -108,6 +119,7 @@ pub(crate) fn laid(ui: &mut egui::Ui, sheet: &Sheet, blocks: &[map::Block]) -> V
                 rect,
                 block: index,
                 galley: Some(galley),
+                cell: None,
             });
         }
         if block.runs.is_empty() {
@@ -126,6 +138,7 @@ pub(crate) fn laid(ui: &mut egui::Ui, sheet: &Sheet, blocks: &[map::Block]) -> V
                 rect,
                 block: index,
                 galley: None,
+                cell: None,
             });
             y += shape.size + shape.gap * 0.6;
             continue;
@@ -146,7 +159,7 @@ pub(crate) fn laid(ui: &mut egui::Ui, sheet: &Sheet, blocks: &[map::Block]) -> V
         });
         for (run, rect) in here {
             let galley = galley_of(ui.ctx(), &run, &family, shape.size);
-            placed.push(Drawn { run, rect, block: index, galley: Some(galley) });
+            placed.push(Drawn { run, rect, block: index, galley: Some(galley), cell: None });
         }
         let bottom = line.response.rect.bottom().max(top + shape.size);
         y = bottom + shape.gap * 0.6;

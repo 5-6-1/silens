@@ -34,6 +34,7 @@ pub(crate) fn start(
         rect,
         block: index,
         galley: None,
+        cell: None,
     }
 }
 
@@ -77,7 +78,7 @@ pub(crate) fn body(
     let run = source_run(block);
     let galley = ui.ctx().fonts_mut(|fonts| fonts.layout_job(job(block, size)));
     let bottom = response.rect.bottom();
-    (Drawn { run, rect: response.rect, block: index, galley: Some(galley) }, bottom)
+    (Drawn { run, rect: response.rect, block: index, galley: Some(galley), cell: None }, bottom)
 }
 
 fn job(block: &map::Block, size: f32) -> egui::text::LayoutJob {

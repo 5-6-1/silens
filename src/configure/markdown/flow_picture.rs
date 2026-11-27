@@ -30,7 +30,7 @@ pub(crate) fn draw(
         picture: Some(span),
     };
     let bottom = response.rect.bottom();
-    Some((Drawn { run, rect: response.rect, block: index, galley: None }, bottom))
+    Some((Drawn { run, rect: response.rect, block: index, galley: None, cell: None }, bottom))
 }
 
 /// One image construct, only when no surrounding prose would be hidden by drawing it.

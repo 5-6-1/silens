@@ -12,6 +12,10 @@ use egui::{Color32, CornerRadius, Margin, Stroke};
 #[path = "theme_packs.rs"]
 mod packs;
 
+/// The colours a palette derives from its own paper: they cannot be a pack's to forget.
+#[path = "theme_derived.rs"]
+mod derived;
+
 pub use packs::{
     BRIGHTNESS_MAX, BRIGHTNESS_MIN, Choice, active, begin_frame, is_dark, pack_is_dark, pack_names,
     set_dark, snapshot_is_dark, use_choice, use_theme,
@@ -69,33 +73,6 @@ pub struct Syntax {
 }
 
 impl Palette {
-    /// A search hit: the selection's colour, softened, so the two read as one family.
-    pub fn find_hit(&self) -> Color32 {
-        blend(self.selection, self.card, 0.45)
-    }
-
-    /// The hit the reader is on: the selection itself, which is what the caret selects with.
-    pub fn find_current(&self) -> Color32 {
-        self.selection
-    }
-
-    /// The paper a code fence sits on.
-    ///
-    /// `extreme_bg_color` inherited from egui is a darker *card*, which on a dark palette lands
-    /// five points away from the page — a fence drawn in it reads as no fence at all. A surface
-    /// is derived from the paper instead: on a dark paper it lifts, on a light one it settles,
-    /// so both read as "a panel on the page" and a theme pack cannot forget to bring one.
-    pub fn code_surface(&self) -> Color32 {
-        let luma = 0.299 * self.card.r() as f32
-            + 0.587 * self.card.g() as f32
-            + 0.114 * self.card.b() as f32;
-        if luma < 128.0 {
-            blend(self.card, Color32::from_rgb(255, 255, 255), 0.07)
-        } else {
-            blend(self.card, self.text, 0.04)
-        }
-    }
-
     /// The Windows Notepad look: one continuous chrome band, one accent blue.
     pub const fn light() -> Self {
         Self {
@@ -281,8 +258,7 @@ pub fn apply(ctx: &egui::Context) {
     visuals.panel_fill = p.chrome;
     visuals.window_fill = p.card;
     visuals.extreme_bg_color = p.card;
-    visuals.faint_bg_color =
-        if dark { Color32::from_rgb(34, 34, 34) } else { Color32::from_rgb(250, 250, 250) };
+    visuals.faint_bg_color = p.faint_surface();
     visuals.override_text_color = Some(p.text);
     visuals.selection.bg_fill = p.selection;
     visuals.selection.stroke = Stroke::new(1.0, p.accent);

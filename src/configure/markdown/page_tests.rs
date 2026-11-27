@@ -106,6 +106,7 @@ fn a_painted_picture_selects_its_whole_markdown_construct() {
         rect: egui::Rect::from_min_size(egui::pos2(10.0, 10.0), egui::vec2(120.0, 80.0)),
         block: 0,
         galley: None,
+        cell: None,
     };
     let point = egui::pos2(50.0, 50.0);
     assert_eq!(offset_at(source, std::slice::from_ref(&drawn), point), Some(0));
