@@ -20,6 +20,7 @@ mod configure;
 pub(crate) mod flow;
 pub(crate) mod flow_code;
 pub(crate) mod flow_draw;
+pub(crate) mod flow_marker;
 pub(crate) mod flow_picture;
 pub(crate) mod flow_quote;
 pub(crate) mod flow_table;

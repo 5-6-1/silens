@@ -115,7 +115,13 @@ pub(crate) fn laid(ui: &mut egui::Ui, sheet: &Sheet, blocks: &[map::Block]) -> V
             // A task box is drawn rather than typed: its character falls back to a square.
             match block.task {
                 Some(checked) => super::flow_task::draw(ui, rect, checked, palette),
-                None => ui.painter().galley(rect.min, galley.clone(), palette.text3),
+                None => match super::flow::marker(block) {
+                    // A bullet is a dot the page draws: `•` is whatever the font carries, which is
+                    // smaller and dimmer than the dot the approved page showed.
+                    Some("• ") => super::flow_marker::draw(ui, rect, false, palette),
+                    Some("◦ ") => super::flow_marker::draw(ui, rect, true, palette),
+                    _ => ui.painter().galley(rect.min, galley.clone(), palette.text3),
+                },
             }
             placed.push(Drawn {
                 run: map::Run {
