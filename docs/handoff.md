@@ -175,8 +175,18 @@
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1040 bin 通过、2 ignored。
 - 收尾已做：关进程、删 `未命名`、用 `%TEMP%\settings.conf.bak` 还原 `%APPDATA%\just-open\settings.conf`、删 `%TEMP%\baseline\geo\` 与 `/tmp/*.ps1`。
 
+### 字号：页面用的是配置里的字号（`25be408`）
+
+- 用户的判断是「这个大小绝对是偏大的」，并让去看 Helix 模式改造期间的提交。查下来确实是回归：`src/configure/markdown/mod.rs` 把配置参数 `size`（`src/configure/typography.rs:11`，默认 13，实际值来自 `src/app/view/render.rs:244` 的 `active_value("size")`）设进了 egui 的 `TextStyle::Body`，可 `flow::Shape::of` 自己**硬编码**了 16 / 30 / 24 / 20，与配置无关——正文比配置大 23%，标题大 30%。
+- 旧页面的配方（`git show 767ce23:src/configure/markdown.rs`，配 `vendor/egui_commonmark_backend/src/misc.rs:176-199` 的 PATCH）：`Body` = 配置字号，标题用 Body 的 **1.75 / 1.40 / 1.20 / 1.00 / 0.875 / 0.85** 倍（注释说倍数量自 Zed 的预览与 macOS Quick Look）。配置 13 时旧页面是正文 13、H1 22.75、H2 18.2、H3 15.6。
+- 现在 `Shape::of(block, body)` 只认 `body`：正文 = body，标题按上面六个倍数，Code/Item/默认都用 body；`flow::drawn(.., body)`、`flow::Sheet.body`、`page::Page::frame(.., body)`、`flow_table::{pad, gap, row_height}` 全部按 body 缩放（`pad = body*0.75`、`gap = body*0.625`、`row_height = body*1.5 + 12`），`mod.rs` 里 `unwrap_or(14.0)` 也改成与参数默认一致的 13.0。
+- 表格后补了块间距（`y += body * 0.9`，`flow.rs` 与 `flow_draw.rs` 两处同改）：行高缩到 31.5 以后，表格最后一条横线会贴住下面的待办列表，读成列表的下划线。
+- 实测（逻辑点，相对页面顶）：基线 H1 32..56、段落 84.8、H2 140.8、列表 188、引用 296、代码 348.8；现在 35、90、142.5、184、298.5、342.5，逐块差 ≤5 点。基线截图是 125% 缩放下抓的（同一套逻辑尺寸下标签栏 40、工具栏 36，与现在完全一致），所以**外壳没变，变的只有页面字号**。
+- 两个新测试：`the_page_takes_its_sizes_from_the_configuration`、`a_table_cell_grows_with_the_text_it_holds`。
+
 ### 仍未对齐 / 下一步
 
 - H2→列表的 5 点差距（见上）。
-- `src/configure/markdown/mod.rs:37` 的 `MEASURE = 780.0` 把阅读栏限制在 780 点并居中；旧渲染用满可用宽度。宽窗口下这是「风格变化大」的剩余来源之一，改它属于观感决策，**先问用户**。
+- `src/configure/markdown/mod.rs:37` 的 `MEASURE = 780.0`：**用户已裁决保持 780 居中**，不要再改。
+- 页面文字颜色：基线接近黑、现在整页是主题的青（`src/theme/theme.rs:262` 的 `visuals.override_text_color = Some(p.text)`）。**用户已说颜色不重要、现在这颜色没问题**，不必动。
 - 全部对齐后再按第三节末尾删 vendor 剩余整页辅助（`block_gap`/`blockquote`/`bullet_point`/`code_block`/`newline`/`number_point`/`rule`/`viewer_cache`/`SplitPoint`）并交用户验收。
