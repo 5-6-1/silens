@@ -13,6 +13,7 @@ fn page(source: &str) -> Vec<flow::Drawn> {
             600.0,
             egui::FontFamily::Proportional,
             egui::pos2(10.0, 5.0),
+            13.0,
         );
     });
     drawn

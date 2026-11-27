@@ -84,7 +84,7 @@ impl Page {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn frame(
         &mut self, ui: &mut egui::Ui, source: &str, column: f32, family: egui::FontFamily,
-        origin: egui::Pos2, palette: &crate::theme::Palette,
+        origin: egui::Pos2, palette: &crate::theme::Palette, body: f32,
     ) -> Option<crate::configure::Command> {
         if self.asked || self.shown.is_empty() {
             self.shown = source.to_owned();
@@ -97,7 +97,7 @@ impl Page {
         if std::mem::take(&mut self.given) {
             // keep the rectangles the frame was drawn with
         } else {
-            self.drawn = flow::drawn(ui.ctx(), &laid, column, family, origin);
+            self.drawn = flow::drawn(ui.ctx(), &laid, column, family, origin, body);
         }
         if ui.input(|input| input.pointer.primary_clicked())
             && let Some(point) = ui.input(|input| input.pointer.interact_pos())

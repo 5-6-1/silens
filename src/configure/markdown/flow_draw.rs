@@ -16,15 +16,16 @@ pub(crate) fn laid(ui: &mut egui::Ui, sheet: &Sheet, blocks: &[map::Block]) -> V
     // Bound once, so the body below reads as it did before the page's facts travelled as a sheet.
     let width = sheet.width;
     let family = sheet.family.clone();
+    let body = sheet.body;
     let origin = sheet.origin;
     let palette = sheet.palette;
     let mut placed = Vec::new();
     let mut y = origin.y;
-    let table = super::flow_table::laid(ui.ctx(), blocks, &family, super::flow_table::SIZE);
+    let table = super::flow_table::laid(ui.ctx(), blocks, &family, body);
     let mut table_base: Option<f32> = None;
     for (index, block) in blocks.iter().enumerate() {
         if matches!(block.kind, map::Kind::TableCell) {
-            let base = *table_base.get_or_insert(y + Shape::of(block).gap);
+            let base = *table_base.get_or_insert(y + Shape::of(block, body).gap);
             let offset = egui::vec2(origin.x, base);
             if let Some(content) = table.cells.get(index).and_then(|cell| *cell) {
                 let content = content.translate(offset);
@@ -33,7 +34,7 @@ pub(crate) fn laid(ui: &mut egui::Ui, sheet: &Sheet, blocks: &[map::Block]) -> V
                     .get(index)
                     .and_then(|cell| *cell)
                     .map(|cell| cell.translate(offset));
-                let size = super::flow_table::SIZE;
+                let size = body;
                 // A run is placed at its own measured width, not the whole cell: a wide cell then
                 // cannot move the columns of the row under it, and the alignment of the cell is
                 // what decides where inside the column that width starts.
@@ -59,8 +60,12 @@ pub(crate) fn laid(ui: &mut egui::Ui, sheet: &Sheet, blocks: &[map::Block]) -> V
             y = base + table.height;
             continue;
         }
-        table_base = None;
-        let shape = Shape::of(block);
+        if table_base.take().is_some() {
+            // A table ends with a rule; the block under it keeps the air every block keeps from
+            // its neighbour, or that rule reads as an underline of the list below.
+            y += body * 0.9;
+        }
+        let shape = Shape::of(block, body);
         y += shape.gap;
         if let Some((picture, bottom)) =
             super::flow_picture::draw(ui, sheet, block, index, egui::pos2(origin.x, y))

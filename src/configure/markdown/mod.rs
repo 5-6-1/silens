@@ -70,7 +70,9 @@ impl Render for MarkdownRender {
     fn draw(&mut self, ui: &mut Ui, view: &mut View<'_>) {
         let offset = view.scroll_offset;
         let pending = view.scroll_pending;
-        let size = view.params.get("size").copied().unwrap_or(14.0);
+        // The size the configuration asks for is the page's body size: every other size on the
+        // page is a multiple of it, so a reader who picks 13 gets the page the approved one showed.
+        let size = view.params.get("size").copied().unwrap_or(13.0);
         let palette = *view.palette;
 
         // The library follows the ambient text styles; same size as the editor, so no resize.
@@ -249,6 +251,7 @@ impl Render for MarkdownRender {
                             source: &blocks_of,
                             width: column,
                             family: view.font.family.clone(),
+                            body: size,
                             origin,
                             palette: &palette,
                             directory: directory.as_deref(),
@@ -276,8 +279,15 @@ impl Render for MarkdownRender {
         });
         if let Some(origin) = origin_seen {
             // The page's own geometry, so a click and the caret speak file bytes.
-            let typed =
-                self.page.frame(ui, &blocks_of, column, view.font.family.clone(), origin, &palette);
+            let typed = self.page.frame(
+                ui,
+                &blocks_of,
+                column,
+                view.font.family.clone(),
+                origin,
+                &palette,
+                size,
+            );
             if let Some(command) = typed {
                 view.commands.push(command);
             }

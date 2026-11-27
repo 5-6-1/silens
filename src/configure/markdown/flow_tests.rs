@@ -14,6 +14,7 @@ fn drawn_runs(source: &str) -> Vec<super::Drawn> {
             600.0,
             egui::FontFamily::Proportional,
             egui::pos2(10.0, 5.0),
+            13.0,
         );
     });
     placed
@@ -80,8 +81,8 @@ fn neighbouring_list_items_stay_tight() {
 fn a_heading_is_drawn_larger_than_a_paragraph() {
     let heading = map::blocks("# Title\n").into_iter().next().expect("heading");
     let paragraph = map::blocks("plain\n").into_iter().next().expect("paragraph");
-    assert!(Shape::of(&heading).size > Shape::of(&paragraph).size);
-    assert!(Shape::of(&paragraph).gap > 0.0);
+    assert!(Shape::of(&heading, 13.0).size > Shape::of(&paragraph, 13.0).size);
+    assert!(Shape::of(&paragraph, 13.0).gap > 0.0);
 }
 
 #[test]
@@ -115,6 +116,7 @@ fn the_page_is_drawn_from_the_source_alone() {
             egui::FontFamily::Proportional,
             ui.next_widget_position(),
             crate::theme::active(),
+            13.0,
         );
         painted = drawn.iter().map(|run| run.run.text.clone()).collect::<Vec<_>>().join("");
     });
@@ -158,6 +160,7 @@ fn a_column_keeps_its_left_edge_on_every_row() {
             600.0,
             egui::FontFamily::Proportional,
             egui::pos2(0.0, 0.0),
+            13.0,
         );
         *laid.borrow_mut() = runs
             .iter()
@@ -195,6 +198,7 @@ fn a_click_inside_a_table_cell_names_a_byte_of_that_cell() {
             400.0,
             egui::FontFamily::Proportional,
             egui::pos2(0.0, 0.0),
+            13.0,
         );
     });
     let drawn = laid.borrow();
@@ -218,10 +222,11 @@ fn a_cell_keeps_its_text_off_its_edges_and_obeys_its_alignment() {
             600.0,
             egui::FontFamily::Proportional,
             egui::pos2(0.0, 0.0),
+            13.0,
         );
     });
     let drawn = laid.borrow();
-    let pad = super::super::flow_table::PAD;
+    let pad = super::super::flow_table::pad(13.0);
     for run in drawn.iter() {
         let cell = run.cell.expect("a cell box");
         assert!(cell.contains_rect(run.rect), "{} leaves its cell: {run:?}", run.run.text);
@@ -275,4 +280,25 @@ fn table_furniture_uses_the_rectangles_it_is_given() {
     for ((old, _), (new, _)) in before.iter().zip(&after) {
         assert_eq!(*new, old.translate(shift));
     }
+}
+
+/// The configuration says how large the page's text is; nothing on the page may outgrow it.
+#[test]
+fn the_page_takes_its_sizes_from_the_configuration() {
+    let heading = map::blocks("# Title\n").into_iter().next().expect("heading");
+    let paragraph = map::blocks("plain\n").into_iter().next().expect("paragraph");
+    assert!((Shape::of(&paragraph, 13.0).size - 13.0).abs() < 0.01, "the body is the size asked");
+    assert!((Shape::of(&heading, 13.0).size - 13.0 * 1.75).abs() < 0.01, "a title is 1.75 times");
+    assert!(
+        Shape::of(&heading, 20.0).size > Shape::of(&heading, 13.0).size,
+        "a larger body makes a larger title"
+    );
+}
+
+/// A table's cells keep their room as a share of the text, so a larger font gets a larger cell.
+#[test]
+fn a_table_cell_grows_with_the_text_it_holds() {
+    let small = super::super::flow_table::pad(13.0);
+    let large = super::super::flow_table::pad(20.0);
+    assert!(large > small, "{large} should be more room than {small}");
 }

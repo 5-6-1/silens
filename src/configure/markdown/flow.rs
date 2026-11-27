@@ -53,6 +53,8 @@ pub(crate) struct Sheet<'a> {
     pub(crate) width: f32,
     /// The face the body is drawn in; a heading takes a size of its own.
     pub(crate) family: egui::FontFamily,
+    /// The size the body is drawn in; every other size is a multiple of it.
+    pub(crate) body: f32,
     /// Where the page starts on screen.
     pub(crate) origin: egui::Pos2,
     pub(crate) palette: &'a crate::theme::Palette,
@@ -69,25 +71,33 @@ pub(crate) struct Shape {
 
 impl Shape {
     /// The shape a block is drawn in, by kind: a heading grows with its level.
-    pub(crate) fn of(block: &map::Block) -> Self {
+    ///
+    /// Everything is a multiple of `body`, the size the configuration asks for, so a reader who
+    /// picks 13 sees the page the approved one showed and a reader who picks 20 sees it larger.
+    /// The heading steps are the ones the page always used, measured off Zed's preview and Quick
+    /// Look: a title 1.75 times the body, then 1.40, 1.20, and headings below that only slightly
+    /// larger than the text they introduce.
+    pub(crate) fn of(block: &map::Block, body: f32) -> Self {
         match block.kind {
             map::Kind::Heading(level) => {
-                let size = match level {
-                    1 => 30.0,
-                    2 => 24.0,
-                    3 => 20.0,
-                    _ => 17.0,
+                let step = match level {
+                    1 => 1.75,
+                    2 => 1.40,
+                    3 => 1.20,
+                    4 => 1.00,
+                    5 => 0.875,
+                    _ => 0.85,
                 };
-                // The air the approved page showed: a section heading keeps 35 points on both
-                // sides of itself at size 24, while the document's own title stays close to the
-                // paragraph underneath it (the approved page put 36 points between the two, and
-                // a title that size still leaves that once the paragraph's own air is counted).
-                let gap = if level == 1 { 24.0 } else { size * 1.45 };
+                let size = body * step;
+                // The air the approved page showed: a section heading keeps half as much again on
+                // both sides of itself, while the document's own title stays close to the
+                // paragraph underneath it.
+                let gap = if level == 1 { body * 1.85 } else { size * 1.45 };
                 Self { size, gap }
             }
-            map::Kind::Code => Self { size: 13.0, gap: 12.0 },
-            map::Kind::Item => Self { size: 16.0, gap: 3.0 },
-            _ => Self { size: 16.0, gap: 12.0 },
+            map::Kind::Code => Self { size: body, gap: body * 0.92 },
+            map::Kind::Item => Self { size: body, gap: body * 0.23 },
+            _ => Self { size: body, gap: body * 0.92 },
         }
     }
 }
@@ -99,23 +109,27 @@ impl Shape {
 /// of the drawing work.
 pub(crate) fn drawn(
     ctx: &egui::Context, blocks: &[map::Block], width: f32, family: egui::FontFamily,
-    origin: egui::Pos2,
+    origin: egui::Pos2, body: f32,
 ) -> Vec<Drawn> {
     let mut placed = Vec::new();
     let mut y = origin.y;
     // A table's cells share their rows, so they are placed from one plan rather than stacked.
-    let table = super::flow_table::laid(ctx, blocks, &family, super::flow_table::SIZE);
+    let table = super::flow_table::laid(ctx, blocks, &family, body);
     let mut table_base: Option<f32> = None;
     for (index, block) in blocks.iter().enumerate() {
         if matches!(block.kind, map::Kind::TableCell) {
-            let base = *table_base.get_or_insert(y + Shape::of(block).gap);
+            let base = *table_base.get_or_insert(y + Shape::of(block, body).gap);
             let offset = egui::vec2(origin.x, base);
-            placed.extend(super::flow_table::lay(ctx, &table, block, index, offset, &family));
+            placed.extend(super::flow_table::lay(ctx, &table, block, index, offset, &family, body));
             y = base + table.height;
             continue;
         }
-        table_base = None;
-        let shape = Shape::of(block);
+        if table_base.take().is_some() {
+            // A table ends with a rule; the block under it keeps the air every block keeps from
+            // its neighbour, or that rule reads as an underline of the list below.
+            y += body * 0.9;
+        }
+        let shape = Shape::of(block, body);
         // The gap about a block is added on both sides of it, so a heading is separated from the
         // paragraph above and below rather than only from the one that follows.
         y += shape.gap;
@@ -250,10 +264,10 @@ pub(crate) fn furnish(
 #[cfg(test)]
 pub(crate) fn paint(
     ui: &egui::Ui, source: &str, width: f32, family: egui::FontFamily, origin: egui::Pos2,
-    palette: &crate::theme::Palette,
+    palette: &crate::theme::Palette, body: f32,
 ) -> Vec<Drawn> {
     let blocks = map::blocks(source);
-    let drawn = drawn(ui.ctx(), &blocks, width, family, origin);
+    let drawn = drawn(ui.ctx(), &blocks, width, family, origin, body);
     let painter = ui.painter().clone();
     for (rect, colour) in chrome(&blocks, &drawn, palette) {
         painter.rect_filled(rect, 3.0, colour);
