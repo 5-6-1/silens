@@ -23,6 +23,7 @@ pub(crate) mod flow_draw;
 pub(crate) mod flow_picture;
 pub(crate) mod flow_quote;
 pub(crate) mod flow_table;
+pub(crate) mod flow_task;
 pub(crate) mod format;
 pub(crate) mod map;
 pub(crate) mod page;

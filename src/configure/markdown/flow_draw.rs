@@ -107,7 +107,11 @@ pub(crate) fn laid(ui: &mut egui::Ui, sheet: &Sheet, blocks: &[map::Block]) -> V
                 egui::vec2(indent, shape.size.max(galley.size().y)),
             );
             // The marker is a bullet or a task box, so it has to be painted, not only recorded.
-            ui.painter().galley(rect.min, galley.clone(), palette.text3);
+            // A task box is drawn rather than typed: its character falls back to a square.
+            match block.task {
+                Some(checked) => super::flow_task::draw(ui, rect, checked, palette),
+                None => ui.painter().galley(rect.min, galley.clone(), palette.text3),
+            }
             placed.push(Drawn {
                 run: map::Run {
                     text: text.to_owned(),
