@@ -64,12 +64,10 @@ impl crate::configure::Configure for MarkdownConfigure {
 impl RenderConfigure for MarkdownConfigure {
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
         Some(Box::new(MarkdownRender {
-            cache: CommonMarkCache::default(),
             pending_jump: None,
             last_find_nonce: 0,
+            nav: super::navigation::Navigation::default(),
             outline_width: None,
-            last_search: None,
-            theme_for_dark: None,
             page: page::Page::new(),
         }))
     }

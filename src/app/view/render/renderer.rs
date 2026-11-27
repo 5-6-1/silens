@@ -42,6 +42,13 @@ impl App {
         // Read what `&self` can give before the borrow split.
         let body_font = self.body_font();
         let find_advance = self.find_advance;
+        // What the find card is looking for, so a renderer with its own layout can mark it. A card
+        // that has been closed keeps its query for the next time it opens; an empty one is the
+        // honest answer once it is gone.
+        let query = match self.find.open {
+            true => self.find.query.clone(),
+            false => String::new(),
+        };
         // The one boolean a renderer may use to decide whether a keystroke changes the
         // document: the shell's mode, and whether the configuration is an editing one.
         let editable = matches!(self.mode, Mode::Edit) && self.active_aspect().edits();
@@ -64,8 +71,7 @@ impl App {
                 edited: false,
                 editable,
                 params: &params,
-                highlights: &[],
-                query: String::new(),
+                query,
                 cache,
                 palette,
                 commands: &mut commands,

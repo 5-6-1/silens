@@ -12,21 +12,32 @@ pub(crate) struct Heading {
     pub(crate) id: String,
 }
 
-/// Split the source into the text to draw and the outline.
+/// The outline: every heading's level, name and anchor, in the order the document lists them.
 ///
-/// A heading that already carries `{#id}` keeps it; one that does not gets a generated id. The
-/// injection is what lets the outline scroll: the library only remembers headings with an explicit
-/// anchor, and rewriting the heading attributes is the supported way to give it one.
-pub(crate) fn with_outline(markdown: &str) -> (String, Vec<Heading>) {
-    let mut out = String::with_capacity(markdown.len() + 64);
+/// A heading that already carries `{#id}` keeps it; one that does not is given an anchor of its own,
+/// because that anchor is what the outline scrolls by.
+pub(crate) fn outline(markdown: &str) -> Vec<Heading> {
+    walk(markdown, None)
+}
+
+/// Walk the source once: the outline, and — when `out` is given — the text with anchors injected.
+fn walk(markdown: &str, mut out: Option<&mut String>) -> Vec<Heading> {
+    fn emit(out: &mut Option<&mut String>, text: &str) {
+        if let Some(out) = out.as_deref_mut() {
+            out.push_str(text);
+        }
+    }
+    fn emit_line(out: &mut Option<&mut String>, line: &str) {
+        emit(out, line);
+        emit(out, "\n");
+    }
     let mut headings: Vec<Heading> = Vec::new();
     let mut in_fence = false;
     for line in markdown.lines() {
         let trimmed = line.trim_start();
         if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
             in_fence = !in_fence;
-            out.push_str(line);
-            out.push('\n');
+            emit_line(&mut out, line);
             continue;
         }
         // A `#` inside a fence is a comment in someone's language, not a heading.
@@ -36,22 +47,19 @@ pub(crate) fn with_outline(markdown: &str) -> (String, Vec<Heading>) {
             trimmed.chars().take_while(|character| *character == '#').count()
         };
         if level == 0 || level > 6 || !trimmed[level..].starts_with(' ') {
-            out.push_str(line);
-            out.push('\n');
+            emit_line(&mut out, line);
             continue;
         }
         let text = trimmed[level..].trim();
         if text.is_empty() {
-            out.push_str(line);
-            out.push('\n');
+            emit_line(&mut out, line);
             continue;
         }
         match text.split_once("{#") {
             // Already anchored: keep the line exactly as written.
             Some((text, rest)) => {
                 let id = rest.split('}').next().unwrap_or("").trim().to_owned();
-                out.push_str(line);
-                out.push('\n');
+                emit_line(&mut out, line);
                 headings.push(Heading { level, text: text.trim_end().to_owned(), id });
             }
             // No anchor: append one, and remember it.
@@ -59,13 +67,13 @@ pub(crate) fn with_outline(markdown: &str) -> (String, Vec<Heading>) {
                 let id =
                     format!("h{}-{}", headings.len(), text.chars().take(16).collect::<String>())
                         .replace([' ', '\t', '{', '}', '(', ')', '[', ']'], "-");
-                out.push_str(trimmed);
-                out.push_str(&format!(" {{#{id}}}\n"));
+                emit(&mut out, trimmed);
+                emit(&mut out, &format!(" {{#{id}}}\n"));
                 headings.push(Heading { level, text: text.to_owned(), id });
             }
         }
     }
-    (out, headings)
+    headings
 }
 
 /// Turn relative image and link targets into `file://` URIs under `directory`.
@@ -131,27 +139,6 @@ pub(crate) fn chapter_index(heading_ys: &[f32], scroll: f32) -> Option<usize> {
     Some(index)
 }
 
-/// Install the fence theme the editor itself uses, once per light/dark switch.
-///
-/// The viewer borrows the cache, so this has to happen before it is built; the theme name is the
-/// one the viewer is then told to read.
-pub(crate) fn fence_theme(
-    cache: &mut egui_commonmark::CommonMarkCache, installed: &mut Option<bool>,
-) {
-    let dark = crate::theme::is_dark();
-    if *installed == Some(dark) {
-        return;
-    }
-    let themes = two_face::theme::extra();
-    let name = if dark {
-        two_face::theme::EmbeddedThemeName::MonokaiExtended
-    } else {
-        two_face::theme::EmbeddedThemeName::MonokaiExtendedLight
-    };
-    cache.add_syntax_theme("just-open", themes.get(name).clone());
-    *installed = Some(dark);
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -194,30 +181,26 @@ mod tests {
     }
 
     #[test]
-    fn an_outline_gets_an_id_for_every_heading() {
-        let (text, outline) = with_outline("# One\n\nbody\n\n## Two\n\n### Three\n");
+    fn an_outline_names_every_heading_with_an_anchor_of_its_own() {
+        let outline = outline("# One\n\nbody\n\n## Two\n\n### Three\n");
         assert_eq!(outline.len(), 3);
         assert_eq!(outline[0].level, 1);
         assert_eq!(outline[1].text, "Two");
-        for heading in &outline {
-            assert!(
-                text.contains(&format!("{{#{}}}", heading.id)),
-                "{} missing its id",
-                heading.text
-            );
-        }
+        let ids: std::collections::HashSet<&str> =
+            outline.iter().map(|heading| heading.id.as_str()).collect();
+        assert_eq!(ids.len(), 3, "one anchor each: {ids:?}");
     }
 
     #[test]
-    fn an_existing_anchor_is_kept_and_not_duplicated() {
-        let (text, outline) = with_outline("## 二级标题 {#second}\n");
+    fn an_existing_anchor_is_kept() {
+        let outline = outline("## 二级标题 {#second}\n");
         assert_eq!(outline[0].id, "second");
-        assert_eq!(text.matches("{#").count(), 1, "{text}");
+        assert_eq!(outline[0].text, "二级标题", "the anchor is not part of the name");
     }
 
     #[test]
     fn a_hash_inside_code_is_not_a_heading() {
-        let (_, outline) = with_outline("#include <stdio.h>\n```\n# not a heading\n```\n");
+        let outline = outline("#include <stdio.h>\n```\n# not a heading\n```\n");
         assert!(outline.is_empty(), "{:?}", outline.iter().map(|h| &h.text).collect::<Vec<_>>());
     }
 }

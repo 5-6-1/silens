@@ -7,16 +7,14 @@
 //! What the configuration adds is what makes a preview readable: a reading measure, a toolbar with
 //! an outline, document-relative images, in-page search on the drawn text, fences themed to the look.
 
-use egui::Ui;
-use egui_commonmark::CommonMarkCache;
-
-pub(crate) use super::markdown_outline::chapter_index;
-use super::markdown_outline::{resolve_relative_targets, with_outline};
+use super::markdown_outline::{outline, resolve_relative_targets};
 use super::{Identity, Parameter, Render, RenderConfigure, View};
+use egui::Ui;
 use just_open::types::document::{Data, Document, Source};
 
 pub(crate) mod apply;
 mod configure;
+pub(crate) mod find;
 pub(crate) mod flow;
 pub(crate) mod flow_code;
 pub(crate) mod flow_draw;
@@ -27,6 +25,7 @@ pub(crate) mod flow_table;
 pub(crate) mod flow_task;
 pub(crate) mod format;
 pub(crate) mod map;
+pub(crate) mod navigation;
 pub(crate) mod page;
 pub(crate) mod select;
 pub(crate) mod side;
@@ -39,19 +38,14 @@ pub(crate) mod typing;
 const MEASURE: f32 = 780.0;
 
 pub struct MarkdownRender {
-    pub(super) cache: CommonMarkCache,
     /// A heading the reader picked from the outline, applied on the next frame.
     pub(super) pending_jump: Option<String>,
     /// The last find-advance nonce acted on, so one key press moves one match.
     last_find_nonce: u64,
+    /// What a find matched and how far down the page each heading sits.
+    nav: navigation::Navigation,
     /// A width the reader dragged the outline to, in points.
     outline_width: Option<f32>,
-    /// The query and document size the last search scan ran for: a full regex scan per frame
-    /// would be wasteful on a large document.
-    last_search: Option<(String, u64)>,
-    /// Which appearance the editor's syntax theme was installed for, if any: a window can be
-    /// switched between light and dark while a document is open.
-    theme_for_dark: Option<bool>,
     /// The page's top-level blocks this frame, in screen points, paired with their source bytes.
     /// The block the reader is editing, if any.
     /// Where the page's caret sits in the file, and where this frame laid the runs out.
@@ -69,8 +63,8 @@ impl Render for MarkdownRender {
     }
 
     fn draw(&mut self, ui: &mut Ui, view: &mut View<'_>) {
-        let offset = view.scroll_offset;
-        let pending = view.scroll_pending;
+        let mut offset = view.scroll_offset;
+        let mut pending = view.scroll_pending;
         // The size the configuration asks for is the page's body size: every other size on the
         // page is a multiple of it, so a reader who picks 13 gets the page the approved one showed.
         let size = view.params.get("size").copied().unwrap_or(13.0);
@@ -136,49 +130,53 @@ impl Render for MarkdownRender {
             Some(directory) => resolve_relative_targets(&markdown, directory),
             None => markdown,
         };
-        // The outline needs ids, and the viewer needs those same ids to scroll to them.
-        let (markdown, outline) = with_outline(&markdown);
+        // The outline needs each heading's name and anchor; the page itself is laid out from the
+        // bytes above, so nothing is rewritten to carry anchors into the text.
+        let outline = outline(&markdown);
 
         let query = view.query.to_owned();
-        let page = ui.make_persistent_id(("markdown", view.doc.size()));
-        let search_key = (query.clone(), view.doc.size());
-        if query.is_empty() {
-            self.last_search = None;
-        } else if self.last_search.as_ref() != Some(&search_key) {
-            // `update_search_matches(id, content)` searches the cache's own `search_query`
-            // *inside* `content`. Passing the query as the content — what this used to do —
-            // searches the query for itself: one match, a plausible count, no navigation.
-            let stored = self.cache.search_query_mut(&page);
-            if *stored != query {
-                *stored = query.clone();
-            }
-            self.cache.update_search_matches(&page, &markdown);
-            self.last_search = Some(search_key);
-        }
+        // The page answers its own find: a match is a byte range of the file, and the runs covering
+        // that range are where it was drawn. The library that used to record matches no longer
+        // draws this page, so its record could never be shown.
+        let fresh_search = self.nav.search(&blocks_of, &query);
+        // Where the reader asked to be taken this frame, if anywhere.
+        let mut wanted: Option<f32> = match fresh_search {
+            true => self.nav.match_offset(self.page.rects()),
+            false => None,
+        };
         // Enter / Shift+Enter in the find bar: move the *visible* match, which is what makes
-        // finding feel like finding rather than just counting. The library scrolls to it.
+        // finding feel like finding rather than just counting.
         let (nonce, delta) = view.find_advance;
         if nonce != self.last_find_nonce {
             self.last_find_nonce = nonce;
             if delta != 0 {
-                self.cache.go_to_match(&page, delta as isize);
+                self.nav.advance(delta);
+            }
+            if self.nav.found() {
+                wanted = self.nav.match_offset(self.page.rects());
             }
         }
-        if let Some(id) = self.pending_jump.take() {
-            self.cache.scroll_to_heading(&page, Some(id));
+        if let Some(y) = self.pending_jump.take().and_then(|id| {
+            outline
+                .iter()
+                .position(|heading| heading.id == id)
+                .and_then(|index| self.nav.heading(index))
+        }) {
+            wanted = Some(y);
+        }
+        if let Some(y) = wanted {
+            offset = y.max(0.0);
+            pending = true;
         }
 
         // The outline takes the left margin, the way a preview does it: the space is no
         // longer wasted, and the text keeps its reading measure.
         // `offset` is last frame's scroll; the wheel delta of this frame closes the gap.
         let look_ahead = ui.input(|input| input.smooth_scroll_delta.y);
-        let current = self.cache.heading_positions(&page).and_then(|positions| {
-            let ys: Vec<f32> = outline
-                .iter()
-                .map(|heading| positions.get(&heading.id).copied().unwrap_or(f32::MAX))
-                .collect();
-            chapter_index(&ys, offset - look_ahead).map(|index| outline[index].id.clone())
-        });
+        let current = self
+            .nav
+            .chapter(offset - look_ahead)
+            .and_then(|index| outline.get(index).map(|heading| heading.id.clone()));
         let total = ui.available_width();
         let default_width =
             if outline.len() > 1 { (total * 0.24).clamp(150.0, 260.0) } else { 0.0 };
@@ -188,8 +186,6 @@ impl Render for MarkdownRender {
         }
         let column = MEASURE.min((total - outline_width - 40.0).max(280.0));
         let pad = ((total - outline_width - column) / 2.0).max(0.0);
-
-        super::markdown_outline::fence_theme(&mut self.cache, &mut self.theme_for_dark);
 
         let mut area = egui::ScrollArea::vertical().id_salt("markdown-view");
         if pending {
@@ -246,6 +242,15 @@ impl Render for MarkdownRender {
                         // egui really allocated; estimating a second layout here would put a table's
                         // band and rules somewhere other than its cells.
                         flow::furnish(ui, &blocks, self.page.rects(), &palette);
+                        // The matches go under the text for the same reason the furniture does:
+                        // a band has to be behind the glyphs it marks, never over them.
+                        for (rect, current) in self.nav.bands(self.page.rects()) {
+                            let colour = match current {
+                                true => palette.find_current(),
+                                false => palette.find_hit(),
+                            };
+                            ui.painter().rect_filled(rect.expand(1.0), 2.0, colour);
+                        }
                         // Our own flow draws the page: every run is a widget, so its rectangle is the
                         // one egui allocated, and a point on the page is a byte of the file.
                         let sheet = flow::Sheet {
@@ -260,6 +265,7 @@ impl Render for MarkdownRender {
                         let laid = flow_draw::laid(ui, &sheet, &blocks);
                         let bottom =
                             laid.iter().map(|drawn| drawn.rect.bottom()).fold(origin.y, f32::max);
+                        self.nav.record(&blocks, &laid, origin);
                         self.page.place(laid);
                         origin_seen = Some(origin);
                         bottom
@@ -295,6 +301,7 @@ impl Render for MarkdownRender {
             self.page.settle(&blocks_of);
         }
         view.scroll_offset = scrolled;
+        self.nav.scrolled(scrolled);
         view.reached_end = true;
     }
 

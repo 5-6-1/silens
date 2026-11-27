@@ -108,9 +108,6 @@ pub struct View<'a> {
     /// The body font of the active configuration: family and size together. A renderer that
     /// lays text out itself (Markdown, HTML) needs this, or the font picker does nothing here.
     pub font: egui::FontId,
-    /// Search hits as byte ranges of the document text (empty when not searching).
-    #[allow(dead_code)]
-    pub highlights: &'a [(usize, usize)],
     /// The live text of the tab, when it has a buffer: the one model the reader is looking at.
     /// A renderer must draw this instead of the document's own text, or the page shows what was
     /// last read from disk while the source shows what was typed. `None` means there is no buffer
@@ -122,7 +119,6 @@ pub struct View<'a> {
     #[allow(dead_code)]
     pub find_advance: (u64, i32),
     /// The search query in force this frame; a renderer that highlights its own text needs it.
-    #[allow(dead_code)]
     pub query: String,
     pub cache: &'a mut Cache,
     /// The frame's palette. Configurations must draw with these colours; that is
@@ -343,8 +339,6 @@ mod aspect_tests;
 mod markdown_geometry;
 #[cfg(test)]
 mod markdown_layout_tests;
-#[cfg(test)]
-mod markdown_search_tests;
 #[cfg(test)]
 #[path = "name_tests.rs"]
 mod name_tests;
