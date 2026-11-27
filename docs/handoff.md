@@ -1,4 +1,4 @@
-# just-open 交接说明（2026-11-26）
+# just-open 交接说明（2026-11-26 至 2026-11-27）
 
 ## 一、项目是什么
 
@@ -59,7 +59,7 @@
 当前下一步：
 
 - 继续逐块对照旧基线（每块 top/height/left ≤1px），确认表格饰面、任务框和剩余几何细节；不同 DPI 统一按逻辑点对照。
-- 图片按源区间编辑（`map::Run::picture` 已带整段 `![alt](src)` 区间）。
+- 图片绘制与源区间编辑已完成并提交（`7305794`），行为、实机证据和撤销结论见第五节；不要重写一套。
 
 已知观感差距（用户口径 m33805「风格相比原来的变化太大了」）：
 
@@ -89,6 +89,45 @@
 
 - 本次接手从 `ca33532` 接续，真实矩形与表格饰面修复见 `fc717ff`。
 - 另存为修复见 `142f0a7`：标签页采用目标路径，保留 CRLF，同步 saved/mtime/disk_len，失败时保留 dirty；新增 2 个回归测试。
-- 门禁：7 lib + 1026 bin 通过，2 ignored；`cargo fmt --check` 与 `cargo clippy --all-targets --locked -- -D warnings` 通过。
-- release：包含 `83bbbca` 的 release 构建通过，已复制到 `target/release/just-open.exe`。
-- 继续方式：与 `%TEMP%\baseline\page-top.png` 逐块比对，随后补图片源区间编辑。每步 `cargo fmt --check` / `clippy -D warnings` / `test` 全绿后提交，达标后再考虑删除 vendor 剩余整页辅助并交用户验收。
+- 门禁：7 lib + 1035 bin 通过，2 ignored；`cargo fmt --check` 与 `cargo clippy --all-targets --locked -- -D warnings` 通过。
+- release：图片功能之后的源码已重建 release 并复制到 `target/release/just-open.exe`（18,480,128 字节）。
+- 继续方式：与 `%TEMP%\baseline\page-top.png` 逐块比对，图片接续先读第五节。每步 `cargo fmt --check` / `clippy -D warnings` / `test` 全绿后提交，达标后再考虑删除 vendor 剩余整页辅助并交用户验收。
+
+## 五、2026-11-27 图片交接（已提交）
+
+### 仓库与验证状态
+
+- 图片功能提交为 `7305794 feat: edit markdown pictures as one span`，随后 `ddfb249 test: save the tutor case to its own file`。此前的提交链：`fc717ff`（真实矩形/表格）→ `142f0a7`（另存为）→ `c1b2860`（交接）→ `83bbbca`（语言行/列表/引用）→ `b5c3324`（代码高亮）。
+- 提交前的完整门禁全绿：`cargo fmt --check` 无输出、`cargo clippy --all-targets --locked -- -D warnings` 通过、`cargo test --locked` 为 7 lib + 1035 bin 通过、2 ignored。`.rs` ≤350 行由 `src/limits_tests.rs` 在测试里保证。
+- 提交前修掉 3 个 clippy 错误：`apply.rs` 多余的 `return`；`flow_draw::laid` 8/7 个参数（改为传 `flow::Sheet`，把 `source/width/family/origin/palette/directory` 打成一个值，绘制语义不变）；`apply_tests.rs` 的空区间字面量（改用 `Range { start: 3, end: 1 }`）。
+- `ddfb249` 修掉一个测试卫生问题：tutor 第 1.5 条（`:w` 保存）原先跑在未命名标签上，会把 `未命名` 写进跑测试的目录。现在它是单独测试，先写临时 `.txt`、用 `Document::open` 挂上真实路径，断言磁盘内容为 `Zabc\n`；跑完整测试后仓库根不再出现 `未命名`。
+- release 已按上述源码重建（`CARGO_TARGET_DIR=%TEMP%\jo-build`，再复制覆盖 `target/release/just-open.exe`）。
+- 当前工作树除本说明外干净；没有运行中的 just-open 进程。`target/capture-just-open.ps1` 与 `target/click-just-open.ps1` 是未跟踪的实机辅助脚本，不属于交付源码。
+
+### 已实现的行为
+
+1. `flow_picture.rs` 只接管独占段落的图片；混合文字仍走原 inline alt 文本流。相对路径按文档目录解析，本地文件用 `file:///`，远程/data URI 交给原 loader。
+2. 图片使用 `egui::Image::fit_to_original_size(1.0)` + `max_width`：egui 0.37 默认会把小图放大到可用宽度，只写 `max_width` 不够。实机已确认 160×96 的 `pic.png` 以原始尺寸显示。
+3. 图片 `Drawn` 的 `run.source` 与 `run.picture` 都指向完整 `![alt](src)`，`galley=None`；`page.rs` 的最小面积命中后，点击图片会选中整个源区间并画出整图选区。
+4. `apply.rs` 新增 `command_in`：Insert 替换整个选区，Backspace/Delete 删除整个选区，仍复用 `Command::Edit`，不新增外壳分支或命令类型。普通空选区保持原光标行为。
+5. 非法、倒序、越界、UTF-8 非字符边界的选区直接返回 `None`，不能退化成光标编辑；`page.rs` 还会比较 live source 与上一帧 shown 的对应切片，文本已变化时旧选区不执行编辑。
+
+### 已实际看到的证据
+
+- `%TEMP%\\baseline\\current-picture-original.png`：短文档里的图片按原始尺寸显示。
+- `%TEMP%\\baseline\\current-picture-selected.png`：点击图片后整个图片矩形被选中。
+- 在一次性临时文档中点击图片并输入 `replacement`，保存后完整图片语法被替换为该文本，没有残留括号或误删相邻行。
+- 单字符撤销验证（2026-11-27，独立夹具 `%TEMP%\\baseline\\undo-check\\`，用后已删）：`doc.md` 为 `# 图片测试` + 空行 + `![pic](pic.png)`；真实点击图片后整图出现选区（`%TEMP%\\baseline\\current-undo-selected.png`）；`--cmd keys x` 后保存，磁盘变成 `# 图片测试\n\nx\n`（18 字节）；`--cmd keys C-z` 一次再保存，磁盘完整恢复 `![pic](pic.png)`，选区内收为图片行行首光标（`current-undo-after.png`）。**结论：整段替换只占一次 undo。**
+- 更正旧结论：「连续输入 11 个字符后一次 Ctrl-Z 只撤销最后一个字符」是逐按键 undo 的既有行为，不是整段替换的缺陷，不能再当失败证据。
+
+### 下一位 AI 的推荐顺序
+
+1. 先只读核对 `git status`、`git log --oneline -5` 和本说明，不要重写已提交的图片实现。
+2. 下一个独立任务是表格/任务框的逐块几何对照：与 `%TEMP%\\baseline\\page-top.png` 逐块比 top/height/left（≤1px），统一按逻辑点或同一 DPI 对照；它不该混进图片相关改动。
+3. 每步 `cargo fmt --check` / `clippy -D warnings` / `test` 全绿后提交；实机操作前后按第一节的硬性规则收尾：关进程、删 `未命名`、用 `%TEMP%\\settings.conf.bak` 还原 settings、清临时目录。
+4. vendor 里剩余的 `block_gap`/`blockquote`/`bullet_point`/`code_block`/`newline`/`number_point`/`rule`/`viewer_cache`/`SplitPoint` 等辅助，要等几何全部对齐再连同 `PATCH` 一起删，届时交用户验收。
+
+### 关于本轮异常中断
+
+- 图片实机操作期间多次出现模型回合异常中止/无关拒绝文本，用户怀疑与某些实机命令文本有关，但具体触发原因无法确认，不能把它当成项目代码故障。
+- 恢复时以工作树、命令退出码、截图和临时文件内容为准，不依赖中断前的口头进度；已经成功的步骤不要重复。实机操作保持短命令、小窗口、软件渲染，不做 GPU 压测或大范围拖动。
