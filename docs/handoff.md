@@ -172,7 +172,8 @@
 - 本机屏幕 1560×1040 物理、DPI 192（逻辑 780×520），**复现不出基线的 1500×982 逻辑窗口**；因此对照一律换算成逻辑点逐块比，不做整图叠图。辅助脚本：`target/capture-just-open.ps1`（按窗口矩形截图）、`target/click-just-open.ps1 -X -Y [-Wheel -720]`（Win32 SendInput，坐标是物理像素）。
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
-- 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1040 bin 通过、2 ignored。
+- 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1045 bin 通过、2 ignored。
+- 现行 release：`target/release/just-open.exe` 18,493,440 字节（2026-11-27 10:32），sha256 `096701365e8d75129a7932902f0966f5cc7e0e3cb1255f68872c5e27da243686`。
 - 收尾已做：关进程、删 `未命名`、用 `%TEMP%\settings.conf.bak` 还原 `%APPDATA%\just-open\settings.conf`、删 `%TEMP%\baseline\geo\` 与 `/tmp/*.ps1`。
 
 ### 字号：页面用的是配置里的字号（`25be408`）
@@ -183,6 +184,12 @@
 - 表格后补了块间距（`y += body * 0.9`，`flow.rs` 与 `flow_draw.rs` 两处同改）：行高缩到 31.5 以后，表格最后一条横线会贴住下面的待办列表，读成列表的下划线。
 - 实测（逻辑点，相对页面顶）：基线 H1 32..56、段落 84.8、H2 140.8、列表 188、引用 296、代码 348.8；现在 35、90、142.5、184、298.5、342.5，逐块差 ≤5 点。基线截图是 125% 缩放下抓的（同一套逻辑尺寸下标签栏 40、工具栏 36，与现在完全一致），所以**外壳没变，变的只有页面字号**。
 - 两个新测试：`the_page_takes_its_sizes_from_the_configuration`、`a_table_cell_grows_with_the_text_it_holds`。
+
+### 列表点（`37b574e`）
+
+- 列表项目符号原先当文字画（`marker` 的 `• ` / `◦ `），字体回退的小点又小又淡；基线是页面自己画的圆点，顶层实心、嵌套空心。
+- 新增 `src/configure/markdown/flow_marker.rs`：`shapes(rect, nested, palette)` 出 `Shape::circle_filled(centre, radius, palette.text)` 或 `circle_stroke(centre, radius*1.25, Stroke::new(1.1, palette.text))`，`radius = (rect.height()*0.19).max(2.0)`；`flow_draw::laid` 的 marker 分支按 `flow::marker(block)` 是 `"• "` / `"◦ "` 分别走实心/空心，数字编号仍画文字。
+- 3 个测试：实心点用文字色且半径是行高的五分之一、嵌套是空心环、点随行高变大。
 
 ### 仍未对齐 / 下一步
 
