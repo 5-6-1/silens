@@ -224,36 +224,50 @@ impl Render for MarkdownRender {
             }
             ui.add_space(pad);
             let scroll = area.auto_shrink([false, false]).show(ui, |ui| {
+                let start = ui.cursor().min;
                 // The measure is the child's `max_rect`; that is what a label wraps against.
                 let column_rect = egui::Rect::from_min_size(
                     ui.cursor().min,
                     egui::vec2(column, ui.available_height().max(1600.0)),
                 );
-                ui.scope_builder(egui::UiBuilder::new().max_rect(column_rect), |ui| {
-                    // The fence reads the style of the ui it is drawn into, and the viewer
-                    // builds its own children; setting the surface here is what reaches them.
-                    ui.style_mut().visuals.extreme_bg_color = palette.code_surface();
-                    ui.style_mut().visuals.text_edit_bg_color = Some(palette.code_surface());
-                    let origin = ui.next_widget_position();
-                    let blocks = map::blocks(&blocks_of);
-                    // Furniture belongs below the labels. The previous pass has the rectangles
-                    // egui really allocated; estimating a second layout here would put a table's
-                    // band and rules somewhere other than its cells.
-                    flow::furnish(ui, &blocks, self.page.rects(), &palette);
-                    // Our own flow draws the page: every run is a widget, so its rectangle is the
-                    // one egui allocated, and a point on the page is a byte of the file.
-                    let sheet = flow::Sheet {
-                        source: &blocks_of,
-                        width: column,
-                        family: view.font.family.clone(),
-                        origin,
-                        palette: &palette,
-                        directory: directory.as_deref(),
-                    };
-                    let laid = flow_draw::laid(ui, &sheet, &blocks);
-                    self.page.place(laid);
-                    origin_seen = Some(origin);
-                });
+                let bottom = ui
+                    .scope_builder(egui::UiBuilder::new().max_rect(column_rect), |ui| {
+                        // The fence reads the style of the ui it is drawn into, and the viewer
+                        // builds its own children; setting the surface here is what reaches them.
+                        ui.style_mut().visuals.extreme_bg_color = palette.code_surface();
+                        ui.style_mut().visuals.text_edit_bg_color = Some(palette.code_surface());
+                        let origin = ui.next_widget_position();
+                        let blocks = map::blocks(&blocks_of);
+                        // Furniture belongs below the labels. The previous pass has the rectangles
+                        // egui really allocated; estimating a second layout here would put a table's
+                        // band and rules somewhere other than its cells.
+                        flow::furnish(ui, &blocks, self.page.rects(), &palette);
+                        // Our own flow draws the page: every run is a widget, so its rectangle is the
+                        // one egui allocated, and a point on the page is a byte of the file.
+                        let sheet = flow::Sheet {
+                            source: &blocks_of,
+                            width: column,
+                            family: view.font.family.clone(),
+                            origin,
+                            palette: &palette,
+                            directory: directory.as_deref(),
+                        };
+                        let laid = flow_draw::laid(ui, &sheet, &blocks);
+                        let bottom =
+                            laid.iter().map(|drawn| drawn.rect.bottom()).fold(origin.y, f32::max);
+                        self.page.place(laid);
+                        origin_seen = Some(origin);
+                        bottom
+                    })
+                    .inner;
+                // A scroll area measures the height its content asks for, and this page asks for
+                // none: it is placed by absolute rectangles. Nothing here would report a size, so
+                // the range to scroll over would be empty and the page could not move at all.
+                let used = (bottom - start.y).max(1.0);
+                ui.allocate_exact_size(
+                    egui::vec2(ui.available_width(), used),
+                    egui::Sense::hover(),
+                );
             });
             scrolled = scroll.state.clamped_offset().y;
         });

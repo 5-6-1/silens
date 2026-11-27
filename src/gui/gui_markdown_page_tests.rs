@@ -68,3 +68,59 @@ fn a_span_past_the_end_is_refused() {
     app.edit_span(0..99, "nope");
     assert_eq!(super::gui_markdown_tests::whole(&app), "alpha\n");
 }
+
+/// The wheel must keep moving the page: one notch used to work, and the ones after it did not.
+#[test]
+fn the_wheel_keeps_scrolling_the_page() {
+    let ctx = egui::Context::default();
+    let long: String = (0..40).map(|n| format!("段落 {n} 的一句话。\n\n")).collect();
+    let mut app = app_with_markdown("wheel.md", &long);
+    // The first frame may reload the fixture from disk, and that reload drops a pick made before it.
+    let markdown = crate::CONFIGURES
+        .iter()
+        .position(|configure| configure.name() == "Markdown")
+        .expect("a markdown configuration");
+    for _ in 0..4 {
+        app.state[app.active].file.edit_config = Some(markdown);
+        app.state[app.active].file.mode = crate::Mode::View;
+        app.mode = crate::Mode::View;
+        window_texts(&ctx, &mut app);
+        if app.is_markdown_config() {
+            break;
+        }
+    }
+    assert!(app.is_markdown_config(), "the page, not the source, must be in force");
+    let mut last = app.state[0].view.render_offset;
+    for notch in 0..3 {
+        let moved = wheel(&ctx, &mut app, -120.0);
+        assert!(moved > last + 1.0, "notch {notch} must move the page: {last} -> {moved}");
+        last = moved;
+    }
+}
+
+/// One wheel notch over the page, then the frames egui spends smoothing it into the offset.
+fn wheel(ctx: &egui::Context, app: &mut crate::App, delta: f32) -> f32 {
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 600.0));
+    let event = egui::RawInput {
+        screen_rect: Some(screen),
+        events: vec![
+            egui::Event::PointerMoved(egui::pos2(450.0, 300.0)),
+            egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: egui::vec2(0.0, delta),
+                phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Unknown,
+                modifiers: egui::Modifiers::default(),
+            },
+        ],
+        ..Default::default()
+    };
+    crate::test_frame::run(ctx, event, |ui| app.frame_body(ui));
+    let mut offset = app.state[0].view.render_offset;
+    for _ in 0..8 {
+        let idle = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+        crate::test_frame::run(ctx, idle, |ui| app.frame_body(ui));
+        offset = offset.max(app.state[0].view.render_offset);
+    }
+    offset
+}
