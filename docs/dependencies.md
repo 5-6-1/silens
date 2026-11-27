@@ -23,8 +23,12 @@
 ## 已开启的非默认 feature
 
 - **图片解码**（PNG / JPEG / GIF / WebP / BMP / ICO / AVIF）没有单独的依赖：它来自
-  `egui_extras` 的默认 `image` 特性。启动时必须调用 `egui_extras::install_image_loaders`，
-  否则解码器在树里却不生效 —— Markdown 图片与 `图片` 配置都依赖这一步。
+  `egui_extras` 显式打开的 `image` + `file` 特性（2026-11-27 之前这两项是经
+  `egui_commonmark` 的 `load-images` 带进来的，删掉那个库后页面上的图片一度全变成警告三角）。
+  启动时必须调用 `egui_extras::install_image_loaders`，否则解码器在树里却不生效 ——
+  Markdown 图片与 `图片` 配置都依赖这一步。
+- **`data:` 图片**由本项目自己的 `src/text/data_images.rs` 解码（base64 或明文 + mime），
+  与上面那个加载器一起注册在 `src/text/renderer.rs`；不依赖任何第三方。
 - 代码围栏的高亮直接走 `syntect` + `two-face`（`src/text/syntax_packs.rs`、`src/configure/text.rs`），
   与 Markdown 页面同一套语法集。
 - `arboard`（`default-features = false`）：右键菜单的「粘贴」需要自己向系统要剪贴板文本；

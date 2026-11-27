@@ -173,7 +173,7 @@
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1045 bin 通过、2 ignored。
-- 现行 release：`target/release/just-open.exe` 18,493,440 字节（2026-11-27 10:32），sha256 `096701365e8d75129a7932902f0966f5cc7e0e3cb1255f68872c5e27da243686`。
+- 现行 release：`target/release/just-open.exe` 17,805,312 字节（2026-11-27 22:29），sha256 `2b5c0714345bb9eab5fba5a0a1801c927f177c6eed9a060cdf944795c0c094b8`（行内图片 + `data:` 加载器 + 观感基线测试之后）。
 - 收尾已做：关进程、删 `未命名`、用 `%TEMP%\settings.conf.bak` 还原 `%APPDATA%\just-open\settings.conf`、删 `%TEMP%\baseline\geo\` 与 `/tmp/*.ps1`。
 
 ### 字号：页面用的是配置里的字号（`25be408`）
@@ -197,7 +197,26 @@
 - `src/configure/markdown/mod.rs:37` 的 `MEASURE = 780.0`：**用户已裁决保持 780 居中**，不要再改。
 - 页面文字颜色：基线接近黑、现在整页是主题的青（`src/theme/theme.rs:262` 的 `visuals.override_text_color = Some(p.text)`）。**用户已说颜色不重要、现在这颜色没问题**，不必动。
 - ~~全部对齐后再按第三节末尾删 vendor 剩余整页辅助~~ **已做（`5e9243f` + `075fd87`）**：页面自己回答查找与大纲（`markdown/find.rs`、`markdown/navigation.rs`），`vendor/egui_commonmark{,_backend}`、`[patch.crates-io]`、`markdown_geometry.rs`、`markdown_layout_tests.rs` 全部删除。
-- 剩下的收尾：观感基线测试（把 `page-top.png` 的逐块墨迹固化成断言）、图片按源区间与真正贴图。
+- ~~剩下的收尾：观感基线测试、图片按源区间与真正贴图~~ **已做（`497504b` / `7378dc2` / `09eead9`，见下节）**。
+
+### 图片与观感基线（`497504b`、`7378dc2`、`09eead9`）
+
+- 行内图片：`![pic](src)` 出现在句子里时不再由 alt 文字顶替，`flow_picture::inline` 在行内给它自己的位置
+  （`room = (block_width - list_indent - indent).max(40.0)`），`flow_draw::laid` 命中后 `Drawn.galley` 为
+  `None` —— 点击因此仍然选中整个 `![alt](src)` 并由 `apply.rs` 一次替换。
+- **删库留下的两个空洞**（都已补）：① 图片加载器的 `egui_extras` 的 `image`/`file` 特性原先由
+  `egui_commonmark` 的 `load-images` 带进来，删库后页面所有图片变成红三角 —— `Cargo.toml` 改成显式
+  `features = ["image", "file"]`；② `data:` 图片的解码器随 vendor 一起没了，新增
+  `src/text/data_images.rs`（`BytesLoader`，base64 或明文 + mime）并在 `src/text/renderer.rs` 注册。
+- 观感基线：`tests/fixtures/markdown-page.md` 是被认可的那张页面，`src/configure/markdown/page_rhythm_tests.rs`
+  用 `flow::drawn`（列宽 780、正文 13）量出每块的位置并逐条断言，容差 1 点：`the_page_keeps_the_rhythm_it_was_approved_with`、
+  `a_heading_keeps_the_air_it_was_given`（H1→段落 52.5、段落→H2 48.5、H2→列表 40.0）、
+  `list_items_keep_a_line_between_them`（19.75）、`a_table_row_keeps_its_height`（31.5）、
+  `the_furniture_stands_on_its_text`（引用条、代码面、横线）。
+  - 与基线截图的对应：页面自己还有顶部留白，所以测试里的是内容坐标（H1 在 24.0），比截图里的墨迹位置
+    （32.0）高十几个点；**块与块之间的距离**与截图一致，实测逐块差 ≤6.2 点（页面相对墨迹：+4.0、+6.2、+2.7、
+    −3.0、−2.6、−0.9、−2.1、−0.4、+3.5、−5.3）。
+  - 图片这一块没法在无头里钉：headless 不解码纹理，fixture 里的图片画的是 alt 文字；尺寸靠实机截图验。
 
 ### 渲染库删除（`075fd87`）
 
