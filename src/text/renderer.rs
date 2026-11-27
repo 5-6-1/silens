@@ -149,6 +149,8 @@ pub(crate) fn open(app: crate::App) -> eframe::Result<()> {
             // Markdown images go through egui's image loaders; without this call every
             // `![](…)` stays blank no matter what the renderer asks for.
             egui_extras::install_image_loaders(&cc.egui_ctx);
+            // `data:` addresses carry their own bytes; the loaders above leave those alone.
+            cc.egui_ctx.add_bytes_loader(std::sync::Arc::new(crate::text::data_images::DataImages));
             let mut app = app;
             // The verdict about the adapter is worth keeping: the next launch can go straight to
             // the CPU shell instead of opening a WARP window first.
