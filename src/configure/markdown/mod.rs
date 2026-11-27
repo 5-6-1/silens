@@ -311,3 +311,7 @@ impl Render for MarkdownRender {
 }
 
 pub use self::configure::MarkdownConfigure;
+
+#[cfg(test)]
+#[path = "page_rhythm_tests.rs"]
+mod rhythm_tests;
