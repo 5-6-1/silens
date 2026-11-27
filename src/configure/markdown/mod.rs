@@ -264,7 +264,9 @@ impl Render for MarkdownRender {
                 // A scroll area measures the height its content asks for, and this page asks for
                 // none: it is placed by absolute rectangles. Nothing here would report a size, so
                 // the range to scroll over would be empty and the page could not move at all.
-                let used = (bottom - start.y).max(1.0);
+                // The last line keeps a hand's width of air below it, so scrolling to the end
+                // leaves it whole instead of flush against the edge of the window.
+                let used = (bottom - start.y).max(1.0) + 12.0;
                 ui.allocate_exact_size(
                     egui::vec2(ui.available_width(), used),
                     egui::Sense::hover(),
