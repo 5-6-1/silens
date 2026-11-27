@@ -78,9 +78,12 @@ impl Shape {
                     3 => 20.0,
                     _ => 17.0,
                 };
-                // The rhythm the page already has: a heading takes body-size × 1.5 of air, which
-                // is what the library's `block_gap` puts around it.
-                Self { size, gap: 24.0 }
+                // The air the approved page showed: a section heading keeps 35 points on both
+                // sides of itself at size 24, while the document's own title stays close to the
+                // paragraph underneath it (the approved page put 36 points between the two, and
+                // a title that size still leaves that once the paragraph's own air is counted).
+                let gap = if level == 1 { 24.0 } else { size * 1.45 };
+                Self { size, gap }
             }
             map::Kind::Code => Self { size: 13.0, gap: 12.0 },
             map::Kind::Item => Self { size: 16.0, gap: 3.0 },
