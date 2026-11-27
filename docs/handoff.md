@@ -140,6 +140,7 @@
 2. `1c5b442 fix: draw a markdown table the way the page did`
 3. `4594721 fix: draw a markdown task box as a ring`
 4. `557ae07 fix: give a markdown heading the air the page had`
+5. `bc1f6ff fix: keep the last line whole at the end of a page`（滚动到末尾时最后一行曾被视口切掉半个字：`used` 加 12 点底部空气）
 
 ### 对照前先修掉的真 bug：页面根本不滚
 
@@ -170,6 +171,7 @@
 
 - 本机屏幕 1560×1040 物理、DPI 192（逻辑 780×520），**复现不出基线的 1500×982 逻辑窗口**；因此对照一律换算成逻辑点逐块比，不做整图叠图。辅助脚本：`target/capture-just-open.ps1`（按窗口矩形截图）、`target/click-just-open.ps1 -X -Y [-Wheel -720]`（Win32 SendInput，坐标是物理像素）。
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
+- **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1040 bin 通过、2 ignored。
 - 收尾已做：关进程、删 `未命名`、用 `%TEMP%\settings.conf.bak` 还原 `%APPDATA%\just-open\settings.conf`、删 `%TEMP%\baseline\geo\` 与 `/tmp/*.ps1`。
 
