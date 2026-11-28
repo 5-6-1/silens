@@ -178,7 +178,7 @@
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1063 bin 通过、2 ignored。
-- 现行 release：`target/release/just-open.exe` 17,861,632 字节（2026-11-28 18:00），sha256 `6022117247f5dee84e6c74e7eae2acbf116891de66acd2f31e25f046b81491a6`（页面只在被要求时才重新排版之后）。
+- 现行 release：`target/release/just-open.exe` 17,868,288 字节（2026-11-29 04:58），sha256 `ee9a50243a2c71537c4c78293946f8edc42f4de7127084850d156e7c4d69c334`（打字即见字、Enter 续列表之后）。
 
 ### 页面是一个按需重投影（`caddb37`）
 
@@ -192,6 +192,14 @@
 落后时页面右上角写「未刷新」，光标与选区都按旧投影的字符边界夹一遍再画（`clamp`），所以打字时光标留在原处、不会跳。
 
 工具栏的顺序是「刷新 / H1 / ≡ / B I S」，链接与表格收在 `≡` 里：750 逻辑宽的窗口里格式条本来就会顶到右端的「Markdown 编辑」上，`toolbar::bar` 现在按 `available_width() - RESERVED(190)` 逐项递减，放不下的不画（命令仍在菜单里）。
+
+打字与刷新各自管什么（`4edbcc2`）：**打字会立刻重排**，但光标所在的那个块按字面画——`**abc**` 写下去就是 `**abc**` 六个字符，光标跟在后面；点「刷新」才让标记变成它要的样子。原因：真按「打字不重排」做，新字没有自己的矩形，读者无论等多久都看不到自己打的字（这就是上一版整页冻住的由来）。
+
+一帧两件事（`4f59143`）：命令是在这一帧画完之后才跑的，所以投影发起的「下一帧再画」必须由 shell 兑现——`Render::wants_repaint` 返回真时 `src/app/view/render/renderer.rs` 调 `ui.ctx().request_repaint()`；否则窗口空闲，页面停在按键之前的画面，状态栏却说它过期了。
+
+空列表项要自己合成一个块（`4f59143`）：pulldown-cmark 丢掉空 bullet，`- ` 这样一行在块表里根本不存在，页面对它无事可画；`page_keys::literal_block(blocks: &mut Vec<Block>, source, caret)` 在「没有块包含光标」时按光标所在行合成一个 `Kind::Paragraph` 并插进按 `source.start` 排好序的位置。
+
+Enter 续列表（`4f59143`）：`page_keys::continuation` 看光标前那行的标记——`- ` / `* ` / `+ ` 原样续，`1. ` 递增，`- [x] ` 续成 `- [ ] `，缩进保留；行里只有标记时回车删掉它、结束列表。整件事是一次 `Command::Edit`，一次撤销。
 - 收尾已做：关进程、删 `未命名`、用 `%TEMP%\settings.conf.bak` 还原 `%APPDATA%\just-open\settings.conf`、删 `%TEMP%\baseline\geo\` 与 `/tmp/*.ps1`。
 
 ### Markdown 编辑：页面和缓冲共用一个光标（`12c217a`）
