@@ -7,21 +7,23 @@
 use std::ops::Range;
 
 use super::flow::Drawn;
-use super::select;
 use super::{apply, caret, flow, map, typing};
+use crate::configure::Command;
 
 /// How long the caret stays lit, and then stays dark, before it comes back.
 const BLINK: f64 = 0.53;
 
-/// The page's cursor: the byte in the file, and what this frame laid out around it.
+/// The page's cursor: what this frame laid out, and where the editor's caret falls on it.
+///
+/// The caret itself is not kept here. It lives in the editor (`app::doc::Doc`), which is what the
+/// status bar, undo and typing already use; the page reads it every frame and asks for it to move
+/// by [`crate::Command::Caret`]. One source, one cursor.
 pub(crate) struct Page {
-    caret: select::Selection,
     drawn: Vec<Drawn>,
     typing: typing::Typing,
     /// The text this page last laid out. Typing does not touch it: the picture keeps the shape the
     /// reader is looking at until something asks for a new projection.
     shown: String,
-    asked: bool,
     /// Whether this frame's rectangles were handed over by the drawing pass instead of measured.
     given: bool,
     /// Whether the reader is holding the button down after a press on the text.
@@ -33,11 +35,9 @@ pub(crate) struct Page {
 impl Page {
     pub(crate) fn new() -> Self {
         Self {
-            caret: select::Selection::default(),
             drawn: Vec::new(),
             typing: typing::Typing::new(),
             shown: String::new(),
-            asked: true,
             given: false,
             dragging: false,
             blinked: 0.0,
@@ -56,36 +56,10 @@ impl Page {
     }
 
     /// What the reader has selected, in bytes of the file.
-    pub(crate) fn selection(&self) -> Range<usize> {
-        self.caret.range()
-    }
-
-    /// Ask the next frame to project the file again, which is what a command or a refresh does.
-    pub(crate) fn refresh(&mut self) {
-        self.asked = true;
-        self.caret = select::Selection::caret(self.caret.head);
-    }
-
-    /// Whether the picture in front of the reader is older than the file.
-    pub(crate) fn stale(&self, source: &str) -> bool {
-        self.shown != source
-    }
-
-    /// Whether the invisible field holds the keyboard, i.e. the reader is still typing here.
-    pub(crate) fn focused(&self) -> bool {
-        self.typing.focused
-    }
-
-    /// Leaving the page projects the file again; typing alone never reshapes the picture.
-    pub(crate) fn settle(&mut self, source: &str) {
-        if self.stale(source) && !self.focused() {
-            self.refresh();
-        }
-    }
-
-    /// What the page has to admit while the picture is older than the file.
-    pub(crate) fn marker(&self, source: &str) -> Option<&'static str> {
-        (self.stale(source) && self.focused()).then_some("未刷新")
+    pub(crate) fn selection(
+        &self, caret: usize, selection: Option<(usize, usize)>,
+    ) -> Range<usize> {
+        span(caret, selection)
     }
 
     /// Point, type and paint: the whole per-frame life of the page's cursor.
@@ -96,11 +70,14 @@ impl Page {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn frame(
         &mut self, ui: &mut egui::Ui, source: &str, column: f32, family: egui::FontFamily,
-        origin: egui::Pos2, palette: &crate::theme::Palette, body: f32,
-    ) -> Option<crate::configure::Command> {
-        if self.asked || self.shown.is_empty() {
+        origin: egui::Pos2, palette: &crate::theme::Palette, body: f32, caret: usize,
+        selection: Option<(usize, usize)>,
+    ) -> Vec<crate::configure::Command> {
+        // The picture is the file. A projection that lags would answer the caret from the wrong
+        // rectangles — that is what made a cursor land at the start of a line after typing — so a
+        // page that is behind lays itself out again before anything is drawn from it.
+        if self.shown != source {
             self.shown = source.to_owned();
-            self.asked = false;
         }
         let shown = self.shown.clone();
         let laid = map::blocks(&shown);
@@ -109,42 +86,33 @@ impl Page {
         if !std::mem::take(&mut self.given) {
             self.drawn = flow::drawn(ui.ctx(), &laid, column, family, origin, body);
         }
-        self.point_and_select(ui, &shown);
+        let mut commands = Vec::new();
+        self.point_and_select(ui, &shown, &mut commands);
         let action = self.typing.frame(ui);
         if self.typing.focused {
-            self.move_caret(ui, &shown);
+            self.move_caret(ui, &shown, caret, &mut commands);
         }
-        let current = selection_is_current(source, &shown, &self.caret.range());
-        let selected = self.caret.range();
-        let command = current
-            .then(|| apply::command_in(source, &mut self.caret.head, action, selected))
-            .flatten();
-        if command.is_some() || !current {
-            self.caret = select::Selection::caret(self.caret.head);
+        let selected = span(caret, selection);
+        let current = selection_is_current(source, &shown, &selected);
+        let mut head = caret;
+        if let Some(command) = current
+            .then(|| apply::command_in(source, &mut head, action, selected.clone()))
+            .flatten()
+        {
+            commands.push(command);
             self.blinked = ui.input(|input| input.time);
         }
         let lit = self.caret_is_lit(ui);
-        caret::paint(ui.painter(), &self.drawn, &shown, self.caret.range(), palette, lit);
+        caret::paint(ui.painter(), &self.drawn, &shown, selected, palette, lit);
         if self.typing.focused {
             // The caret blinks on its own clock; nothing else would ask for those frames.
             ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(BLINK));
         }
-        if let Some(note) = self.marker(source) {
-            // The reader has to know the picture is behind the file while typing continues.
-            let at = ui.max_rect().right_top() + egui::vec2(-4.0, 4.0);
-            ui.painter().text(
-                at,
-                egui::Align2::RIGHT_TOP,
-                note,
-                egui::FontId::proportional(11.0),
-                palette.text3,
-            );
-        }
-        command
+        commands
     }
 
     /// Press, drag, double and triple click: everything the pointer does to the selection.
-    fn point_and_select(&mut self, ui: &egui::Ui, shown: &str) {
+    fn point_and_select(&mut self, ui: &egui::Ui, shown: &str, commands: &mut Vec<Command>) {
         let (pressed, released, double, triple, shift, point, down, now) = ui.input(|input| {
             let pointer = &input.pointer;
             (
@@ -172,16 +140,16 @@ impl Page {
             ui.ctx().request_repaint();
             self.blinked = now;
             self.dragging = true;
-            self.caret = match (shift, picture_at(&self.drawn, point)) {
-                (true, _) => self.caret.stretched_to(at),
-                (false, Some(picture)) => select::Selection::span(picture.start, picture.end),
-                (false, None) => select::Selection::caret(at),
-            };
+            commands.push(match (shift, picture_at(&self.drawn, point)) {
+                (true, _) => Command::Caret { at, extend: true },
+                (false, Some(picture)) => Command::Select { span: picture },
+                (false, None) => Command::Caret { at, extend: false },
+            });
         } else if self.dragging
             && down
             && let Some(at) = caret::near(&self.drawn, shown, point)
         {
-            self.caret = self.caret.stretched_to(at);
+            commands.push(Command::Caret { at, extend: true });
             self.blinked = now;
         }
         if released {
@@ -191,13 +159,16 @@ impl Page {
                 false => triple.then(|| caret::run_at(&self.drawn, shown, point)).flatten(),
             };
             if let Some(whole) = whole {
-                self.caret = select::Selection::span(whole.start, whole.end);
+                commands.push(Command::Select { span: whole });
             }
         }
     }
 
     /// Arrow keys, Home, End and Ctrl+A, with Shift reaching the whole way.
-    fn move_caret(&mut self, ui: &egui::Ui, shown: &str) {
+    fn move_caret(
+        &mut self, ui: &egui::Ui, shown: &str, caret: usize,
+        commands: &mut Vec<crate::configure::Command>,
+    ) {
         let (left, right, up, down, home, end, all, shift, now) = ui.input(|input| {
             let held = |key| input.key_pressed(key);
             (
@@ -213,10 +184,10 @@ impl Page {
             )
         });
         if all {
-            self.caret = select::Selection::span(0, shown.len());
+            commands.push(Command::Select { span: 0..shown.len() });
             return;
         }
-        let at = self.caret.head;
+        let at = caret;
         let target = if left {
             Some(caret::left(shown, at))
         } else if right {
@@ -233,10 +204,7 @@ impl Page {
             None
         };
         if let Some(target) = target {
-            self.caret = match shift {
-                true => self.caret.stretched_to(target),
-                false => select::Selection::caret(target),
-            };
+            commands.push(Command::Caret { at: target, extend: shift });
             self.blinked = now;
         }
     }
@@ -254,6 +222,14 @@ impl Page {
     }
 }
 
+/// The bytes the editor is showing as selected, or the caret alone when it has no selection.
+fn span(caret: usize, selection: Option<(usize, usize)>) -> Range<usize> {
+    match selection {
+        Some((anchor, head)) => anchor.min(head)..anchor.max(head),
+        None => caret..caret,
+    }
+}
+
 /// The file offset under a point, if that point is over a run.
 ///
 /// A click on the page itself goes through [`caret::near`], which also answers for the empty
@@ -261,7 +237,7 @@ impl Page {
 #[cfg(test)]
 pub(crate) fn offset_at(source: &str, drawn: &[Drawn], point: egui::Pos2) -> Option<usize> {
     let hit = hit_at(drawn, point)?;
-    select::byte_of_char(source, &hit.run, hit.char_at(point))
+    super::select::byte_of_char(source, &hit.run, hit.char_at(point))
 }
 
 fn hit_at(drawn: &[Drawn], point: egui::Pos2) -> Option<&Drawn> {

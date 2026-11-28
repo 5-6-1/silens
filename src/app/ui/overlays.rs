@@ -323,6 +323,10 @@ impl App {
             configure::Command::Format(format) => self.format_selection(format),
             // A block edited where the page draws it: one splice of the buffer, one undo step.
             configure::Command::Edit { span, text } => self.edit_span(span, &text),
+            // A page that edits in place names bytes, and the editor moves its own caret: one
+            // cursor, shared by the page, the status bar, typing and undo.
+            configure::Command::Caret { at, extend } => self.move_caret(at, extend),
+            configure::Command::Select { span } => self.select_span(span),
             // A click on a task box: one character, one undo step, no editor.
             configure::Command::Task { at } => self.toggle_task(at),
         }

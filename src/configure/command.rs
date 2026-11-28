@@ -27,6 +27,19 @@ pub enum Command {
     Task {
         at: usize,
     },
+    /// Put the editor's caret on this byte. A page that edits in place names the byte a click
+    /// landed on and the shell moves the one caret the application has, instead of the page
+    /// keeping a second one.
+    Caret {
+        at: usize,
+        /// Keep the far end where it is, so the caret drags a selection with it.
+        extend: bool,
+    },
+    /// Select a span the page knows as a whole: a word under a double click, a line under a
+    /// triple click, the whole `![alt](src)` of a picture.
+    Select {
+        span: std::ops::Range<usize>,
+    },
     /// Put the active tab's caret on this byte (a click on the page names a byte, not a pixel).
     /// Add (`true`) or remove the row the caret sits in, inside its table.
     TableRow {

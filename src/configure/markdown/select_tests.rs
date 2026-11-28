@@ -1,4 +1,4 @@
-use super::{Selection, visible};
+use super::visible;
 use crate::configure::markdown::map;
 
 /// A paragraph whose bold word sits between markers, as the parser hands it to the page.
@@ -27,16 +27,7 @@ fn a_selection_over_the_markers_covers_only_the_word() {
 fn a_caret_covers_nothing() {
     let source = "plain words\n";
     let runs = runs();
-    let caret = Selection::caret(4);
-    assert!(caret.range().is_empty());
-    assert!(visible(source, caret.range(), &runs).is_empty());
-}
-
-#[test]
-fn a_backwards_drag_is_the_same_range_as_a_forwards_one() {
-    let forwards = Selection { anchor: 2, head: 9 };
-    let backwards = Selection { anchor: 9, head: 2 };
-    assert_eq!(forwards.range(), backwards.range());
+    assert!(visible(source, 4..4, &runs).is_empty());
 }
 
 #[test]

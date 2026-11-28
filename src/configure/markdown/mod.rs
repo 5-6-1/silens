@@ -268,7 +268,7 @@ impl Render for MarkdownRender {
                             ui.painter(),
                             self.page.rects(),
                             &blocks_of,
-                            self.page.selection(),
+                            self.page.selection(view.caret, view.selection),
                             &palette,
                         );
                         let laid = flow_draw::laid(ui, &sheet, &blocks);
@@ -303,11 +303,11 @@ impl Render for MarkdownRender {
                 origin,
                 &palette,
                 size,
+                view.caret,
+                view.selection,
             );
-            if let Some(command) = typed {
-                view.commands.push(command);
-            }
-            self.page.settle(&blocks_of);
+            // The page asks for the editor's caret to move; it never moves one of its own.
+            view.commands.extend(typed);
         }
         view.scroll_offset = scrolled;
         self.nav.scrolled(scrolled);

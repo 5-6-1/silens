@@ -53,6 +53,28 @@ fn a_block_edit_undoes_in_one_step() {
     assert_eq!(super::gui_markdown_tests::whole(&app), "alpha beta\n\ngamma\n");
 }
 
+/// The page draws the editor's caret, so an edit has to leave that caret at the end of the words it
+/// wrote. It used to stay where it was, which drew the visible caret back at the start of the block.
+#[test]
+fn an_edit_leaves_the_caret_after_what_it_wrote() {
+    let mut app = app_with_markdown("block-caret.md", "alpha beta\n");
+    app.edit_span(6..10, "BETA");
+    let doc = app.state[0].edit.editor.as_ref().expect("a buffer");
+    assert_eq!(doc.caret(), 10, "the caret stands after the new word");
+}
+
+/// A caret command from the page moves the buffer's caret and nothing else: one caret, two readers.
+#[test]
+fn a_caret_command_moves_the_buffer_caret() {
+    let mut app = app_with_markdown("caret-command.md", "alpha beta\n");
+    app.run_command(crate::configure::Command::Caret { at: 3, extend: false });
+    let doc = app.state[0].edit.editor.as_ref().expect("a buffer");
+    assert_eq!(doc.caret(), 3);
+    app.run_command(crate::configure::Command::Select { span: 2..5 });
+    let doc = app.state[0].edit.editor.as_ref().expect("a buffer");
+    assert_eq!(doc.selection(), Some((2, 5)));
+}
+
 /// Clicking in and out of a block without typing must not dirty the tab or spend an undo step.
 #[test]
 fn an_unchanged_block_costs_nothing() {

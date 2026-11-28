@@ -138,6 +138,11 @@ impl App {
         }
         doc.session(true);
         doc.replace_range(span.start, span.end, text);
+        // The caret belongs to the editor, and an edit made from the page is still an edit the
+        // reader watches: leave it after what was just written, not at the far end of the old
+        // selection.
+        let head = span.start + text.len();
+        doc.move_caret(head, false);
         doc.session(false);
         state.edit.dirty = true;
     }

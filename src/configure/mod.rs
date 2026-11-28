@@ -125,6 +125,11 @@ pub struct View<'a> {
     /// what makes a configuration correct in both appearances without knowing
     /// they exist.
     pub palette: &'a crate::theme::Palette,
+    /// Where the editor's caret is, in bytes. A page that edits in place draws *this* caret, so
+    /// the one the reader sees is the one typing, undo and the status bar already use.
+    pub caret: usize,
+    /// The editor's selection, as the two ends of a byte range, when it has one.
+    pub selection: Option<(usize, usize)>,
     /// Commands raised by the renderer this frame; the shell drains them.
     #[allow(dead_code)]
     pub commands: &'a mut Vec<Command>,

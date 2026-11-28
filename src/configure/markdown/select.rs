@@ -10,35 +10,6 @@ use std::ops::Range;
 
 use super::map;
 
-/// A selection in the file: where it started, and where the caret is now.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Selection {
-    pub(crate) anchor: usize,
-    pub(crate) head: usize,
-}
-
-impl Selection {
-    pub(crate) fn caret(at: usize) -> Self {
-        Self { anchor: at, head: at }
-    }
-
-    /// The same selection with its far end moved, which is what Shift and dragging do.
-    pub(crate) fn stretched_to(self, at: usize) -> Self {
-        Self { anchor: self.anchor, head: at }
-    }
-
-    /// A selection given both of its ends, which is what a double or triple click makes.
-    pub(crate) fn span(start: usize, end: usize) -> Self {
-        Self { anchor: start, head: end }
-    }
-
-    /// The range it covers, whichever way it was dragged.
-    pub(crate) fn range(self) -> Range<usize> {
-        let (start, end) = (self.anchor.min(self.head), self.anchor.max(self.head));
-        start..end
-    }
-}
-
 /// The characters of each run the selection covers, as indices into that run's own text.
 ///
 /// A run's text is exactly the characters its source range holds — markers belong to no run — so

@@ -16,6 +16,13 @@ impl App {
                 .and_then(|state| state.edit.editor.as_ref())
                 .map(|doc| doc.text().into_owned())
         });
+        // The caret the reader sees is the editor's, not a second one a page keeps: read it here,
+        // before the borrows are split, and hand it to whatever draws this tab.
+        let (caret, selection) = self
+            .state
+            .get(self.active)
+            .and_then(|state| state.edit.editor.as_ref())
+            .map_or((0, None), |doc| (doc.caret(), doc.selection()));
         let index = self.active;
         let config = self.resolved_config();
         let width = ui.available_width();
@@ -74,6 +81,8 @@ impl App {
                 query,
                 cache,
                 palette,
+                caret,
+                selection,
                 commands: &mut commands,
             };
             renderer.draw(ui, &mut view);

@@ -1,4 +1,4 @@
-use super::{Page, offset_at, picture_at, selection_is_current};
+use super::{offset_at, picture_at, selection_is_current};
 use crate::configure::markdown::caret;
 use crate::configure::markdown::flow;
 use crate::configure::markdown::map;
@@ -65,32 +65,12 @@ fn a_caret_at_the_start_of_a_run_is_placed() {
     assert!(head.min.x >= 0.0);
 }
 
-/// Typing changes the file, not the picture: nothing is projected again until asked.
+/// The page paints the editor's selection, whichever way it was dragged.
 #[test]
-fn a_typed_change_keeps_the_picture_until_a_refresh() {
-    let mut page = Page::new();
-    page.shown = "one\ntwo\n".to_owned();
-    assert!(page.stale("one\ntwo three\n"), "the file moved on");
-    page.refresh();
-    assert!(page.asked, "a refresh is a request for a new projection");
-}
-
-/// A page that was never laid out counts as stale, so the first frame always projects.
-#[test]
-fn a_page_that_never_painted_is_stale() {
-    assert!(Page::new().stale("anything\n"));
-}
-
-/// The page admits it is behind only while the reader is still typing in it.
-#[test]
-fn a_stale_picture_says_so_while_the_reader_types() {
-    let mut page = Page::new();
-    page.shown = "one\n".to_owned();
-    page.typing.focused = true;
-    assert_eq!(page.marker("one two\n"), Some("未刷新"));
-    page.typing.focused = false;
-    assert_eq!(page.marker("one two\n"), None, "leaving the page reprojects it");
-    assert_eq!(page.marker("one\n"), None, "a picture that matches says nothing");
+fn the_editor_selection_is_what_the_page_paints() {
+    assert_eq!(super::span(4, None), 4..4, "a caret alone covers nothing");
+    assert_eq!(super::span(9, Some((2, 9))), 2..9);
+    assert_eq!(super::span(2, Some((9, 2))), 2..9, "either direction is the same range");
 }
 
 #[test]
