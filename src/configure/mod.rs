@@ -176,6 +176,10 @@ pub trait Render {
         None
     }
 
+    /// A command the shell just ran changed the document: a page that projects the file may now
+    /// have to project it again. A renderer that reads the file each frame does nothing here.
+    fn refreshed(&mut self) {}
+
     /// The source byte under a point of this renderer's own surface.
     ///
     /// A renderer that can say which byte it drew at a point can also be edited in place; one

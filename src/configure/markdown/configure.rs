@@ -38,7 +38,10 @@ impl crate::configure::Configure for MarkdownConfigure {
     /// only reserves the slot and runs whatever command comes back.
     fn document_tools(&self, ui: &mut egui::Ui) -> Option<crate::configure::Command> {
         let mut format = None;
-        toolbar::bar(ui, &mut format);
+        if toolbar::bar(ui, &mut format) {
+            // The page is a projection and only asks for a new one when told: this is the telling.
+            return Some(crate::configure::Command::Refresh);
+        }
         // The link button asks for an address before it writes anything: a link without one is
         // not a link, and the address is the only part the source cannot supply.
         if format == Some(crate::configure::markdown::format::Format::Link) {

@@ -26,6 +26,8 @@ pub(crate) mod format;
 pub(crate) mod map;
 pub(crate) mod navigation;
 pub(crate) mod page;
+pub(crate) mod page_frame;
+pub(crate) mod page_input;
 pub(crate) mod page_keys;
 pub(crate) mod select;
 pub(crate) mod side;
@@ -53,6 +55,11 @@ pub struct MarkdownRender {
 }
 
 impl Render for MarkdownRender {
+    /// A command changed the file, so the page owes the reader a new projection of it.
+    fn refreshed(&mut self) {
+        self.page.refresh();
+    }
+
     /// The source side is the plain text body, the page side is drawn below; the frame says which.
     fn body(&mut self, ui: &mut Ui, host: &mut dyn crate::configure::Host) -> bool {
         if !host.frame().editable {
@@ -273,25 +280,34 @@ impl Render for MarkdownRender {
                             self.page.selection(view.caret, view.selection),
                             &palette,
                         );
-                        let laid = flow_draw::laid(ui, &sheet, &blocks);
+                        // Two passes, one page: a projection laid out again when something asked
+                        // for it, and a plain repaint of the shapes the last one made while the
+                        // reader is only typing. Re-laying out on every keystroke reflowed the
+                        // page under the caret, which is what made typing feel unlike a notebook.
+                        let projected = self.page.wants_layout();
+                        let laid = match projected {
+                            true => flow_draw::laid(ui, &sheet, &blocks),
+                            false => {
+                                flow_draw::paint(ui, self.page.rects(), &sheet);
+                                self.page.rects().to_vec()
+                            }
+                        };
                         let bottom =
                             laid.iter().map(|drawn| drawn.rect.bottom()).fold(origin.y, f32::max);
                         self.nav.record(&blocks, &laid, origin);
-                        self.page.place(laid);
+                        // Only a real projection becomes what the page believes it is showing. A
+                        // repaint hands the same rectangles back; claiming the file's new text on
+                        // top of them is what would hide that the picture is out of date.
+                        if projected {
+                            self.page.place(laid, &blocks_of);
+                        } else {
+                            self.page.keep(laid);
+                        }
                         origin_seen = Some(origin);
                         bottom
                     })
                     .inner;
-                // A scroll area measures the height its content asks for, and this page asks for
-                // none: it is placed by absolute rectangles. Nothing here would report a size, so
-                // the range to scroll over would be empty and the page could not move at all.
-                // The last line keeps a hand's width of air below it, so scrolling to the end
-                // leaves it whole instead of flush against the edge of the window.
-                let used = (bottom - start.y).max(1.0) + 12.0;
-                ui.allocate_exact_size(
-                    egui::vec2(ui.available_width(), used),
-                    egui::Sense::hover(),
-                );
+                page_frame::report(ui, &self.page, &blocks_of, start, bottom, &palette);
             });
             scrolled = scroll.state.clamped_offset().y;
         });

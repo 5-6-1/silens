@@ -1,11 +1,12 @@
-//! The rendered page and the buffer: one document, so what the buffer says is what is drawn.
+//! The rendered page and the buffer: one document, projected when the reader asks for it.
 
 use super::gui_markdown_tests::{app_with_markdown, window_texts};
 
-/// The page draws the buffer, not the bytes on disk: the file still says `old`, the buffer now says
-/// `live`, and the page must show what the reader is looking at.
+/// The page keeps drawing the text it last laid out: a buffer that changed underneath it is shown
+/// when the reader asks for a fresh projection, not before. Typing is what makes the difference —
+/// re-laying out on every keystroke reflows the page under the caret.
 #[test]
-fn the_page_draws_the_buffer_and_not_the_file() {
+fn the_page_shows_what_it_last_projected() {
     let mut app = app_with_markdown("sides-live.md", "old\n");
     let ctx = egui::Context::default();
     app.run(crate::app::control::op::Op::Config("Markdown".to_owned()));
@@ -17,8 +18,12 @@ fn the_page_draws_the_buffer_and_not_the_file() {
     // what the fixture wrote to disk.
     app.state[0].edit.editor = Some(crate::app::doc::Doc::new("live\n".to_owned()));
     let texts = window_texts(&ctx, &mut app);
-    assert!(texts.iter().any(|text| text == "live"), "the page shows the buffer: {texts:?}");
-    assert!(!texts.iter().any(|text| text == "old"), "not the file on disk: {texts:?}");
+    assert!(texts.iter().any(|text| text == "old"), "the picture is still the old one: {texts:?}");
+    assert!(!texts.iter().any(|text| text == "live"), "not until it is asked: {texts:?}");
+    app.run_command(crate::configure::Command::Refresh);
+    let texts = window_texts(&ctx, &mut app);
+    assert!(texts.iter().any(|text| text == "live"), "a refresh lays it out again: {texts:?}");
+    assert!(!texts.iter().any(|text| text == "old"), "and the old picture is gone: {texts:?}");
 }
 
 /// A Markdown file opens as the page, not as the source it was typed in: the same buffer, drawn.

@@ -196,7 +196,7 @@ fn a_press_then_a_key_types_where_the_press_landed() {
     let palette = *crate::theme::active();
     let ctx = egui::Context::default();
     let mut page = super::Page::new();
-    page.place(drawn.clone());
+    page.place(drawn.clone(), source);
     let frame = |page: &mut super::Page, input: egui::RawInput, caret: usize| {
         let mut out = Vec::new();
         crate::test_frame::run(&ctx, input, |ui| {

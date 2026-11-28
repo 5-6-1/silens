@@ -194,6 +194,34 @@ pub(crate) fn laid(ui: &mut egui::Ui, sheet: &Sheet, blocks: &[map::Block]) -> V
     placed
 }
 
+/// Draw a page that was already laid out, without measuring anything again.
+///
+/// Typing does not re-project the page: the reader keeps looking at the shape the last projection
+/// gave them, and the caret moves over it. This is the pass that keeps that shape on screen — it
+/// puts the galleys the layout already made, and redraws the boxes, dots and pictures the same
+/// rectangles asked for.
+pub(crate) fn paint(ui: &mut egui::Ui, drawn: &[Drawn], sheet: &Sheet) {
+    let palette = sheet.palette;
+    for run in drawn {
+        if run.run.text.starts_with(['☐', '☑']) {
+            let checked = run.run.text.starts_with('☑');
+            super::flow_task::draw(ui, run.rect, checked, palette);
+            continue;
+        }
+        if run.run.text == "• " || run.run.text == "◦ " {
+            super::flow_marker::draw(ui, run.rect, run.run.text == "◦ ", palette);
+            continue;
+        }
+        if run.run.picture.is_some() {
+            super::flow_picture::cached(ui, run, sheet);
+            continue;
+        }
+        if let Some(galley) = &run.galley {
+            ui.put(run.rect, egui::Label::new(galley.clone()).selectable(false));
+        }
+    }
+}
+
 /// A run as a label in the face its style asks for.
 fn label_for(
     run: &map::Run, family: &egui::FontFamily, size: f32, palette: &crate::theme::Palette,

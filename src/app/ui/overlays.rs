@@ -291,11 +291,15 @@ impl App {
 
     /// Execute a command a renderer raised (WebView shortcuts arrive this way).
     pub(crate) fn run_command(&mut self, command: configure::Command) {
+        let structural = command.structural();
         match command {
             configure::Command::Save => {
                 let index = self.active;
                 self.save_tab(index);
             }
+            // Nothing to write: the command exists so that the page is laid out again, which the
+            // tail of this function does for every structural command.
+            configure::Command::Refresh => {}
             configure::Command::Find => {
                 self.find.open = true;
             }
@@ -329,6 +333,9 @@ impl App {
             configure::Command::Select { span } => self.select_span(span),
             // A click on a task box: one character, one undo step, no editor.
             configure::Command::Task { at } => self.toggle_task(at),
+        }
+        if structural && let Some(render) = self.render.as_mut() {
+            render.refreshed();
         }
     }
 }

@@ -1,0 +1,115 @@
+//! What the pointer and the keys do to the page's selection and caret.
+//!
+//! Kept beside `page` rather than inside it: the page's job is to draw what a projection found,
+//! and these are the two ways the reader asks for a different byte to be the caret.
+
+use super::page::{Page, hit_at, picture_at, task_at};
+use crate::configure::Command;
+use crate::configure::markdown::caret;
+
+impl Page {
+    /// Press, drag, double and triple click: everything the pointer does to the selection.
+    pub(super) fn point_and_select(
+        &mut self, ui: &egui::Ui, page: egui::Rect, shown: &str, commands: &mut Vec<Command>,
+    ) {
+        let (pressed, released, double, triple, shift, point, down) = ui.input(|input| {
+            let pointer = &input.pointer;
+            (
+                pointer.button_pressed(egui::PointerButton::Primary),
+                pointer.button_released(egui::PointerButton::Primary),
+                pointer.button_double_clicked(egui::PointerButton::Primary),
+                pointer.button_triple_clicked(egui::PointerButton::Primary),
+                input.modifiers.shift,
+                pointer.interact_pos(),
+                pointer.any_down(),
+            )
+        });
+        let Some(point) = point else {
+            self.dragging &= !released;
+            return;
+        };
+        if !page.contains(point) {
+            self.dragging &= !released;
+            return;
+        }
+        if hit_at(&self.drawn, point).is_some() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Text);
+        }
+        if pressed && let Some(at) = caret::near(&self.drawn, shown, point) {
+            self.typing.focus();
+            // The focus arrives on the next frame, and nothing else would ask for that frame, so
+            // the caret asked for here would never be painted.
+            ui.ctx().request_repaint();
+            self.dragging = true;
+            // The box in front of a task line is a thing to press, not a place to put a caret:
+            // a reader who clicks it wants the task to change, the way a box on paper does.
+            if let Some(boxed) = task_at(&self.drawn, point) {
+                commands.push(Command::Task { at: boxed });
+                return;
+            }
+            commands.push(match (shift, picture_at(&self.drawn, point)) {
+                (true, _) => Command::Caret { at, extend: true },
+                (false, Some(picture)) => Command::Select { span: picture },
+                (false, None) => Command::Caret { at, extend: false },
+            });
+        } else if self.dragging
+            && down
+            && let Some(at) = caret::near(&self.drawn, shown, point)
+        {
+            commands.push(Command::Caret { at, extend: true });
+        }
+        if released {
+            self.dragging = false;
+            let whole = match double {
+                true => caret::word_at(&self.drawn, shown, point),
+                false => triple.then(|| caret::run_at(&self.drawn, shown, point)).flatten(),
+            };
+            if let Some(whole) = whole {
+                commands.push(Command::Select { span: whole });
+            }
+        }
+    }
+
+    /// Arrow keys, Home, End and Ctrl+A, with Shift reaching the whole way.
+    pub(super) fn move_caret(
+        &mut self, ui: &egui::Ui, shown: &str, caret: usize,
+        commands: &mut Vec<crate::configure::Command>,
+    ) {
+        let (left, right, up, down, home, end, all, shift) = ui.input(|input| {
+            let held = |key| input.key_pressed(key);
+            (
+                held(egui::Key::ArrowLeft),
+                held(egui::Key::ArrowRight),
+                held(egui::Key::ArrowUp),
+                held(egui::Key::ArrowDown),
+                held(egui::Key::Home),
+                held(egui::Key::End),
+                held(egui::Key::A) && input.modifiers.command,
+                input.modifiers.shift,
+            )
+        });
+        if all {
+            commands.push(Command::Select { span: 0..shown.len() });
+            return;
+        }
+        let at = caret;
+        let target = if left {
+            Some(caret::left(shown, at))
+        } else if right {
+            Some(caret::right(shown, at))
+        } else if up {
+            caret::above(&self.drawn, shown, at)
+        } else if down {
+            caret::below(&self.drawn, shown, at)
+        } else if home {
+            caret::line_start(&self.drawn, shown, at)
+        } else if end {
+            caret::line_end(&self.drawn, shown, at)
+        } else {
+            None
+        };
+        if let Some(target) = target {
+            commands.push(Command::Caret { at: target, extend: shift });
+        }
+    }
+}

@@ -44,6 +44,19 @@ pub(crate) fn picture_uri(run: &map::Run, sheet: &Sheet) -> Option<String> {
     uri(run.url.as_deref()?, sheet.directory)
 }
 
+/// Put a picture back where the last projection put it, without asking for its size again.
+///
+/// The page keeps its shape while the reader types; a picture is a widget, so keeping the shape
+/// means adding the same widget at the same rectangle.
+pub(crate) fn cached(ui: &mut egui::Ui, run: &super::flow::Drawn, sheet: &Sheet) {
+    let Some(uri) = picture_uri(&run.run, sheet) else {
+        return;
+    };
+    let rect = run.rect;
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+    child.add_sized(rect.size(), image(uri, rect.width()));
+}
+
 /// The image widget both ways of drawing a picture use: its own size, never larger than the room.
 fn image(uri: String, width: f32) -> egui::Image<'static> {
     egui::Image::new(uri)

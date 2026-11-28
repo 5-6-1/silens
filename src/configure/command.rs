@@ -23,6 +23,10 @@ pub enum Command {
     Find,
     Goto,
     CloseTab,
+    /// Lay the rendered page out again from the file it projects. The page does not follow every
+    /// keystroke — a projection that reflows under the caret is not a page one can type on — so
+    /// the reader asks for it, from the strip.
+    Refresh,
     /// A click on a task list item's box: flip `[ ]`/`[x]` on the line starting at this byte.
     Task {
         at: usize,
@@ -66,4 +70,24 @@ pub enum Command {
         span: std::ops::Range<usize>,
         text: String,
     },
+}
+
+impl Command {
+    /// Whether running it makes the file say something a projecting page has to show at once.
+    ///
+    /// Typing is not in here on purpose: every keystroke is an `Edit` too, and a page that laid
+    /// itself out again on every keystroke reflows under the caret. Those wait for the reader to
+    /// ask, with [`Command::Refresh`].
+    pub(crate) fn structural(&self) -> bool {
+        matches!(
+            self,
+            Self::Format(_)
+                | Self::Refresh
+                | Self::Task { .. }
+                | Self::TableRow { .. }
+                | Self::TableColumn { .. }
+                | Self::TableAlign(_)
+                | Self::Save
+        )
+    }
 }

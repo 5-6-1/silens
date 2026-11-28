@@ -9,14 +9,39 @@ use egui::RichText;
 
 use crate::configure::markdown::format::Format;
 
-/// Draw the strip. Returns nothing: it writes the chosen command into `action`.
-pub(crate) fn bar(ui: &mut egui::Ui, action: &mut Option<Format>) {
+/// Width the shell needs at the right end of this row for the configuration's name and the edit
+/// switch. The strip measures itself against what is left over.
+const RESERVED: f32 = 190.0;
+
+/// Draw the strip: it writes the chosen command into `action`, and says whether the reader asked
+/// for the page to be laid out again. A refresh is not a `Format` — it changes nothing in the file.
+pub(crate) fn bar(ui: &mut egui::Ui, action: &mut Option<Format>) -> bool {
     ui.add_space(10.0);
-    heading_menu(ui, action);
-    list_menu(ui, action);
+    // The refresh comes first: it is the one control that is about the page rather than the text,
+    // and at a narrow window the strip runs out of room before the right-hand side does — the
+    // controls at the end are the ones that would be pushed under the configuration's name.
+    let refreshed =
+        chip(ui, RichText::new("刷新")).on_hover_text("按现在的文件重新排版页面").clicked();
+    // The shell draws the configuration's name and the edit switch at the right end of this same
+    // row. Anything the strip adds past that point is drawn underneath them, so the strip stops
+    // short of it rather than over it: the controls it cannot fit are the ones it leaves out.
+    let mut room = ui.available_width() - RESERVED;
+    let fits = |room: &mut f32, width: f32| {
+        *room -= width;
+        *room > 0.0
+    };
+    if fits(&mut room, 40.0) {
+        heading_menu(ui, action);
+    }
+    if fits(&mut room, 34.0) {
+        structure_menu(ui, action);
+    }
     for (label, format) in
         [("B", Format::Bold), ("I", Format::Italic), ("S", Format::Strike), ("`", Format::Code)]
     {
+        if !fits(&mut room, 26.0) {
+            break;
+        }
         let rich = match format {
             Format::Bold => RichText::new(label).strong(),
             Format::Italic => RichText::new(label).italics(),
@@ -26,11 +51,15 @@ pub(crate) fn bar(ui: &mut egui::Ui, action: &mut Option<Format>) {
             *action = Some(format);
         }
     }
-    if chip(ui, RichText::new("链接")).on_hover_text("把选区变成链接（Ctrl+K）").clicked()
+    if fits(&mut room, 46.0)
+        && chip(ui, RichText::new("链接")).on_hover_text("把选区变成链接（Ctrl+K）").clicked()
     {
         *action = Some(Format::Link);
     }
-    table_menu(ui, action);
+    if fits(&mut room, 30.0) {
+        table_menu(ui, action);
+    }
+    refreshed
 }
 
 /// `H1` — the block a line belongs to, with 正文 to take the marker off again.
@@ -47,9 +76,12 @@ fn heading_menu(ui: &mut egui::Ui, action: &mut Option<Format>) {
     });
 }
 
-/// The list dropdown: bullet, ordered, and the two indent rows Notepad greys out (we leave them
-/// out rather than showing buttons that would lie).
-fn list_menu(ui: &mut egui::Ui, action: &mut Option<Format>) {
+/// The structure dropdown: lists, tasks, links and tables.
+///
+/// It carries everything the strip cannot always show. A window narrow enough to hide the link
+/// and table buttons would otherwise hide the commands themselves, and the strip is 750 points
+/// wide on the machine this is written on, so that window is the ordinary one.
+fn structure_menu(ui: &mut egui::Ui, action: &mut Option<Format>) {
     ui.menu_button(RichText::new("≡"), |ui| {
         if ui.button("项目符号列表").clicked() {
             *action = Some(Format::Bullet);
@@ -63,6 +95,29 @@ fn list_menu(ui: &mut egui::Ui, action: &mut Option<Format>) {
             *action = Some(Format::TaskToggle);
             ui.close();
         }
+        ui.separator();
+        if ui.button("链接…").clicked() {
+            *action = Some(Format::Link);
+            ui.close();
+        }
+        ui.menu_button("表格", |ui| {
+            if ui.button("插入 2 行 × 2 列").clicked() {
+                *action = Some(Format::Table { rows: 2, cols: 2 });
+                ui.close();
+            }
+            ui.separator();
+            for (label, format) in [
+                ("在下方加一行", Format::TableRow { add: true }),
+                ("删掉这一行", Format::TableRow { add: false }),
+                ("在左侧加一列", Format::TableColumn { add: true }),
+                ("删掉这一列", Format::TableColumn { add: false }),
+            ] {
+                if ui.button(label).clicked() {
+                    *action = Some(format);
+                    ui.close();
+                }
+            }
+        });
     });
 }
 

@@ -9,7 +9,6 @@ use std::ops::Range;
 use super::flow::Drawn;
 use super::page_keys::{keystrokes, note, take, verbose};
 use super::{apply, caret, flow, map, typing};
-use crate::configure::Command;
 
 /// The page's cursor: what this frame laid out, and where the editor's caret falls on it.
 ///
@@ -17,15 +16,18 @@ use crate::configure::Command;
 /// status bar, undo and typing already use; the page reads it every frame and asks for it to move
 /// by [`crate::Command::Caret`]. One source, one cursor.
 pub(crate) struct Page {
-    drawn: Vec<Drawn>,
-    typing: typing::Typing,
+    pub(super) drawn: Vec<Drawn>,
+    pub(super) typing: typing::Typing,
     /// The text this page last laid out. Typing does not touch it: the picture keeps the shape the
     /// reader is looking at until something asks for a new projection.
     shown: String,
+    /// Whether the next drawing pass has to lay the page out again. Set by the things that count
+    /// as asking for a new projection — a command, leaving a block, saving, switching.
+    fresh: bool,
     /// Whether this frame's rectangles were handed over by the drawing pass instead of measured.
     given: bool,
     /// Whether the reader is holding the button down after a press on the text.
-    dragging: bool,
+    pub(super) dragging: bool,
 }
 
 impl Page {
@@ -34,13 +36,37 @@ impl Page {
             drawn: Vec::new(),
             typing: typing::Typing::new(),
             shown: String::new(),
+            fresh: true,
             given: false,
             dragging: false,
         }
     }
 
+    /// Whether the page has to be laid out again before it can be drawn.
+    pub(crate) fn wants_layout(&self) -> bool {
+        self.fresh || self.drawn.is_empty()
+    }
+
+    /// Ask for a new projection: the command that just ran changed what the page should look like.
+    pub(crate) fn refresh(&mut self) {
+        self.fresh = true;
+    }
+
+    /// Whether what is on screen still came from a different text than the file's.
+    pub(crate) fn stale(&self, source: &str) -> bool {
+        !self.drawn.is_empty() && self.shown != source
+    }
+
     /// Hand the page the rectangles this frame drew, so the caret sits on what is on screen.
-    pub(crate) fn place(&mut self, drawn: Vec<Drawn>) {
+    pub(crate) fn place(&mut self, drawn: Vec<Drawn>, source: &str) {
+        self.drawn = drawn;
+        self.shown = source.to_owned();
+        self.fresh = false;
+        self.given = true;
+    }
+
+    /// Hand back the rectangles a repaint just drew, without claiming they came from the file.
+    pub(crate) fn keep(&mut self, drawn: Vec<Drawn>) {
         self.drawn = drawn;
         self.given = true;
     }
@@ -68,13 +94,14 @@ impl Page {
         origin: egui::Pos2, palette: &crate::theme::Palette, body: f32, caret: usize,
         selection: Option<(usize, usize)>,
     ) -> Vec<crate::configure::Command> {
-        // The picture is the file. A projection that lags would answer the caret from the wrong
-        // rectangles — that is what made a cursor land at the start of a line after typing — so a
-        // page that is behind lays itself out again before anything is drawn from it.
-        if self.shown != source {
-            self.shown = source.to_owned();
-        }
+        // The page keeps the shape it was last projected with. Typing moves bytes and the caret
+        // over that shape; the shape is only rebuilt when something asks for it (a command, a move
+        // to another block, a save), which is what keeps a keystroke from re-flowing the page.
         let shown = self.shown.clone();
+        // The caret lives in the file, the rectangles come from the last projection. While the two
+        // disagree the caret is drawn at the last byte the page can speak for, so typing keeps a
+        // caret on the line being typed instead of jumping back to the start of the page.
+        let caret_on_page = clamp(&shown, caret);
         let laid = map::blocks(&shown);
         // The page was already drawn by whoever had a `Ui` in hand; only a page that was not
         // placed has to measure itself here.
@@ -132,7 +159,7 @@ impl Page {
             (input.pointer.any_pressed(), keys)
         });
         let typed = match typing_here {
-            true => keystrokes(ui, &shown, selected.clone(), caret),
+            true => keystrokes(ui, &shown, selected.clone(), caret_on_page),
             false => Vec::new(),
         };
         // A frame that saw keys the page did not take is a bug the reader cannot describe: they
@@ -150,7 +177,7 @@ impl Page {
         let action = self.typing.frame(ui);
         commands.extend(typed);
         if typing_here {
-            self.move_caret(ui, &shown, caret, &mut commands);
+            self.move_caret(ui, &shown, caret_on_page, &mut commands);
         }
         let current = selection_is_current(source, &shown, &selected);
         let mut head = caret;
@@ -163,113 +190,12 @@ impl Page {
         // A caret that blinks out reads as "gone" the moment a reader looks for it, and one that
         // only shows while the invisible field happens to hold the focus vanishes whenever a
         // click lands anywhere else. The page is the editor's view, so its caret is simply there.
-        caret::paint(ui.painter(), &self.drawn, &shown, selected, palette, true);
+        let lit = span(
+            caret_on_page,
+            selection.map(|(anchor, head)| (clamp(&shown, anchor), clamp(&shown, head))),
+        );
+        caret::paint(ui.painter(), &self.drawn, &shown, lit, palette, true);
         commands
-    }
-
-    /// Press, drag, double and triple click: everything the pointer does to the selection.
-    fn point_and_select(
-        &mut self, ui: &egui::Ui, page: egui::Rect, shown: &str, commands: &mut Vec<Command>,
-    ) {
-        let (pressed, released, double, triple, shift, point, down) = ui.input(|input| {
-            let pointer = &input.pointer;
-            (
-                pointer.button_pressed(egui::PointerButton::Primary),
-                pointer.button_released(egui::PointerButton::Primary),
-                pointer.button_double_clicked(egui::PointerButton::Primary),
-                pointer.button_triple_clicked(egui::PointerButton::Primary),
-                input.modifiers.shift,
-                pointer.interact_pos(),
-                pointer.any_down(),
-            )
-        });
-        let Some(point) = point else {
-            self.dragging &= !released;
-            return;
-        };
-        if !page.contains(point) {
-            self.dragging &= !released;
-            return;
-        }
-        if hit_at(&self.drawn, point).is_some() {
-            ui.ctx().set_cursor_icon(egui::CursorIcon::Text);
-        }
-        if pressed && let Some(at) = caret::near(&self.drawn, shown, point) {
-            self.typing.focus();
-            // The focus arrives on the next frame, and nothing else would ask for that frame, so
-            // the caret asked for here would never be painted.
-            ui.ctx().request_repaint();
-            self.dragging = true;
-            // The box in front of a task line is a thing to press, not a place to put a caret:
-            // a reader who clicks it wants the task to change, the way a box on paper does.
-            if let Some(boxed) = task_at(&self.drawn, point) {
-                commands.push(Command::Task { at: boxed });
-                return;
-            }
-            commands.push(match (shift, picture_at(&self.drawn, point)) {
-                (true, _) => Command::Caret { at, extend: true },
-                (false, Some(picture)) => Command::Select { span: picture },
-                (false, None) => Command::Caret { at, extend: false },
-            });
-        } else if self.dragging
-            && down
-            && let Some(at) = caret::near(&self.drawn, shown, point)
-        {
-            commands.push(Command::Caret { at, extend: true });
-        }
-        if released {
-            self.dragging = false;
-            let whole = match double {
-                true => caret::word_at(&self.drawn, shown, point),
-                false => triple.then(|| caret::run_at(&self.drawn, shown, point)).flatten(),
-            };
-            if let Some(whole) = whole {
-                commands.push(Command::Select { span: whole });
-            }
-        }
-    }
-
-    /// Arrow keys, Home, End and Ctrl+A, with Shift reaching the whole way.
-    fn move_caret(
-        &mut self, ui: &egui::Ui, shown: &str, caret: usize,
-        commands: &mut Vec<crate::configure::Command>,
-    ) {
-        let (left, right, up, down, home, end, all, shift) = ui.input(|input| {
-            let held = |key| input.key_pressed(key);
-            (
-                held(egui::Key::ArrowLeft),
-                held(egui::Key::ArrowRight),
-                held(egui::Key::ArrowUp),
-                held(egui::Key::ArrowDown),
-                held(egui::Key::Home),
-                held(egui::Key::End),
-                held(egui::Key::A) && input.modifiers.command,
-                input.modifiers.shift,
-            )
-        });
-        if all {
-            commands.push(Command::Select { span: 0..shown.len() });
-            return;
-        }
-        let at = caret;
-        let target = if left {
-            Some(caret::left(shown, at))
-        } else if right {
-            Some(caret::right(shown, at))
-        } else if up {
-            caret::above(&self.drawn, shown, at)
-        } else if down {
-            caret::below(&self.drawn, shown, at)
-        } else if home {
-            caret::line_start(&self.drawn, shown, at)
-        } else if end {
-            caret::line_end(&self.drawn, shown, at)
-        } else {
-            None
-        };
-        if let Some(target) = target {
-            commands.push(Command::Caret { at: target, extend: shift });
-        }
     }
 }
 
@@ -291,7 +217,7 @@ pub(crate) fn offset_at(source: &str, drawn: &[Drawn], point: egui::Pos2) -> Opt
     super::select::byte_of_char(source, &hit.run, hit.char_at(point))
 }
 
-fn hit_at(drawn: &[Drawn], point: egui::Pos2) -> Option<&Drawn> {
+pub(super) fn hit_at(drawn: &[Drawn], point: egui::Pos2) -> Option<&Drawn> {
     drawn.iter().filter(|run| run.rect.contains(point)).min_by(|left, right| {
         let left = left.rect.width() * left.rect.height();
         let right = right.rect.width() * right.rect.height();
@@ -299,8 +225,18 @@ fn hit_at(drawn: &[Drawn], point: egui::Pos2) -> Option<&Drawn> {
     })
 }
 
+/// A byte of the file that the page can also speak for: the last character boundary at or before
+/// it inside the text the page was last laid out with.
+fn clamp(shown: &str, at: usize) -> usize {
+    let mut at = at.min(shown.len());
+    while at > 0 && !shown.is_char_boundary(at) {
+        at -= 1;
+    }
+    at
+}
+
 /// The line whose task box sits under `point`: the box is a thing to press, not a caret place.
-fn task_at(drawn: &[Drawn], point: egui::Pos2) -> Option<usize> {
+pub(super) fn task_at(drawn: &[Drawn], point: egui::Pos2) -> Option<usize> {
     drawn
         .iter()
         .find(|run| run.run.text.starts_with(['☐', '☑']) && run.rect.contains(point))
@@ -308,7 +244,7 @@ fn task_at(drawn: &[Drawn], point: egui::Pos2) -> Option<usize> {
 }
 
 /// A painted image has no character cells: clicking it selects its entire Markdown construct.
-fn picture_at(drawn: &[Drawn], point: egui::Pos2) -> Option<Range<usize>> {
+pub(super) fn picture_at(drawn: &[Drawn], point: egui::Pos2) -> Option<Range<usize>> {
     let hit = hit_at(drawn, point)?;
     hit.galley.is_none().then(|| hit.run.picture.clone()).flatten()
 }
