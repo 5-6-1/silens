@@ -126,23 +126,24 @@ impl Page {
                 .count();
             (input.pointer.any_pressed(), keys)
         });
-        let typed = typing_here.then(|| keystrokes(ui, &shown, selected.clone(), caret)).flatten();
+        let typed = match typing_here {
+            true => keystrokes(ui, &shown, selected.clone(), caret),
+            false => Vec::new(),
+        };
         // A frame that saw keys the page did not take is a bug the reader cannot describe: they
         // press a letter and nothing happens. Write those down always, and every frame only when
         // asked, so the report can be answered from a file instead of a guess.
-        if keys > 0 && !typing_here || verbose() && (presses || keys > 0 || typed.is_some()) {
+        if keys > 0 && !typing_here || verbose() && (presses || keys > 0 || !typed.is_empty()) {
             let focus = ui.ctx().memory(|memory| memory.focused());
             note(&format!(
                 "frame: press={presses} elsewhere={elsewhere} focus={focus:?} typing={} \
                  typing_here={typing_here} keys={keys} typed={} caret={caret}",
                 self.typing.id().short_debug_format(),
-                typed.is_some()
+                typed.len()
             ));
         }
         let action = self.typing.frame(ui);
-        if let Some(command) = typed {
-            commands.push(command);
-        }
+        commands.extend(typed);
         if typing_here {
             self.move_caret(ui, &shown, caret, &mut commands);
         }

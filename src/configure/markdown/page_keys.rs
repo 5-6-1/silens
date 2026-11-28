@@ -39,46 +39,91 @@ pub(super) fn take(
     Some((text.to_owned(), edit))
 }
 
+/// What the keyboard asked for, in the order the events arrived.
+enum Op {
+    Insert(String),
+    Backspace,
+    Delete,
+}
+
 /// The typing the page takes for itself this frame: text, paste, Enter, Backspace and Delete, each
 /// turned into one edit of the file. Taking the events (rather than leaving them to a focused
 /// field) is what lets a reader click and type.
+///
+/// Every event of the frame is answered, not just the first: two letters can share a frame, and
+/// taking one of them is how a word arrives with letters missing.
 pub(super) fn keystrokes(
     ui: &egui::Ui, shown: &str, selected: Range<usize>, caret_at: usize,
-) -> Option<crate::configure::Command> {
-    let replace = |text: &str| crate::configure::Command::Edit {
-        span: selected.clone(),
-        text: text.to_owned(),
-    };
-    let erase = |span: Range<usize>| crate::configure::Command::Edit { span, text: String::new() };
+) -> Vec<crate::configure::Command> {
+    let mut ops: Vec<Op> = Vec::new();
+    let mut composed = false;
     ui.input_mut(|input| {
-        let mut taken = None;
-        input.events.retain(|event| {
-            if taken.is_some() {
-                return true;
+        // A composed word arrives as an IME commit, not as text, and its pre-edit changes with
+        // every key. The field underneath would keep that pre-edit in its own buffer and hand it
+        // back each frame, which is how "ceshi" once landed as "ccece'sce'sh...测试". So the
+        // pre-edit is dropped and only the commit is taken.
+        input.events.retain(|event| match event {
+            egui::Event::Ime(egui::ImeEvent::Commit(text)) => {
+                composed = true;
+                if !text.is_empty() {
+                    ops.push(Op::Insert(text.clone()));
+                }
+                false
             }
-            let command = match event {
-                egui::Event::Text(text) if !text.is_empty() => Some(replace(text)),
-                egui::Event::Paste(text) if !text.is_empty() => Some(replace(text)),
+            egui::Event::Ime(egui::ImeEvent::Preedit { .. }) => false,
+            _ => true,
+        });
+        if composed {
+            return;
+        }
+        input.events.retain(|event| {
+            match event {
+                egui::Event::Text(text) if !text.is_empty() => ops.push(Op::Insert(text.clone())),
+                egui::Event::Paste(text) if !text.is_empty() => ops.push(Op::Insert(text.clone())),
                 egui::Event::Key { key: egui::Key::Enter, pressed: true, .. } => {
-                    Some(replace("\n"))
+                    ops.push(Op::Insert("\n".to_owned()))
                 }
                 egui::Event::Key { key: egui::Key::Backspace, pressed: true, .. } => {
-                    Some(erase(match selected.is_empty() {
-                        true => caret::left(shown, caret_at)..caret_at,
-                        false => selected.clone(),
-                    }))
+                    ops.push(Op::Backspace)
                 }
                 egui::Event::Key { key: egui::Key::Delete, pressed: true, .. } => {
-                    Some(erase(match selected.is_empty() {
-                        true => caret_at..caret::right(shown, caret_at),
-                        false => selected.clone(),
-                    }))
+                    ops.push(Op::Delete)
                 }
-                _ => None,
-            };
-            taken = command;
-            taken.is_none()
+                _ => return true,
+            }
+            false
         });
-        taken
-    })
+    });
+    let mut commands = Vec::new();
+    let mut at = caret_at;
+    // The reader's selection is replaced once, by whatever comes first.
+    let mut selected = selected;
+    for op in ops {
+        let (span, text) = match op {
+            Op::Insert(text) => {
+                let span = match selected.is_empty() {
+                    true => at..at,
+                    false => std::mem::take(&mut selected),
+                };
+                (span, text)
+            }
+            Op::Backspace => (
+                match selected.is_empty() {
+                    true => caret::left(shown, at)..at,
+                    false => std::mem::take(&mut selected),
+                },
+                String::new(),
+            ),
+            Op::Delete => (
+                match selected.is_empty() {
+                    true => at..caret::right(shown, at),
+                    false => std::mem::take(&mut selected),
+                },
+                String::new(),
+            ),
+        };
+        at = span.start + text.len();
+        commands.push(crate::configure::Command::Edit { span, text });
+    }
+    commands
 }

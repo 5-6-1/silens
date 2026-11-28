@@ -124,26 +124,64 @@ fn a_selection_from_an_older_source_is_not_current() {
 fn a_keystroke_lands_in_the_file_once() {
     let ctx = egui::Context::default();
     let run = |events: Vec<egui::Event>| {
-        let mut taken = None;
+        let mut taken = Vec::new();
         crate::test_frame::run(&ctx, egui::RawInput { events, ..Default::default() }, |ui| {
             taken = super::keystrokes(ui, "abc\n", 1..1, 1);
         });
         taken
     };
-    let typed = run(vec![egui::Event::Text("x".into())]).expect("text becomes an edit");
-    assert!(matches!(typed, crate::configure::Command::Edit { span, ref text }
-        if span == (1..1) && text == "x"));
+    let typed = run(vec![egui::Event::Text("x".into())]);
+    assert_eq!(typed.len(), 1, "text becomes one edit: {typed:?}");
+    assert!(matches!(typed[0], crate::configure::Command::Edit { ref span, ref text }
+        if *span == (1..1) && text == "x"));
     let deleted = run(vec![egui::Event::Key {
         key: egui::Key::Backspace,
         physical_key: None,
         pressed: true,
         repeat: false,
         modifiers: egui::Modifiers::NONE,
-    }])
-    .expect("backspace becomes an edit");
-    assert!(matches!(deleted, crate::configure::Command::Edit { span, ref text }
-        if span == (0..1) && text.is_empty()));
-    assert!(run(Vec::new()).is_none(), "an idle frame edits nothing");
+    }]);
+    assert_eq!(deleted.len(), 1, "backspace becomes one edit");
+    assert!(matches!(deleted[0], crate::configure::Command::Edit { ref span, ref text }
+        if *span == (0..1) && text.is_empty()));
+    assert!(run(Vec::new()).is_empty(), "an idle frame edits nothing");
+    // Two letters can share a frame, and both of them are typed, in order.
+    let shared = run(vec![egui::Event::Text("x".into()), egui::Event::Text("y".into())]);
+    assert_eq!(shared.len(), 2, "each event is answered: {shared:?}");
+    assert!(matches!(shared[0], crate::configure::Command::Edit { ref span, ref text }
+            if *span == (1..1) && text == "x"));
+    assert!(matches!(shared[1], crate::configure::Command::Edit { ref span, ref text }
+            if *span == (2..2) && text == "y"));
+}
+
+/// A composed word is one insertion. The pre-edit of an input method changes every few keys, and
+/// taking each of those as text is what turned `ceshi` into `ccece'sce'sh...测试`.
+#[test]
+fn a_composed_word_arrives_once() {
+    let ctx = egui::Context::default();
+    let frame = |events: Vec<egui::Event>| {
+        let mut taken = Vec::new();
+        crate::test_frame::run(&ctx, egui::RawInput { events, ..Default::default() }, |ui| {
+            taken = super::keystrokes(ui, "abc\n", 3..3, 3);
+        });
+        taken
+    };
+    let preedit = |text: &str| {
+        egui::Event::Ime(egui::ImeEvent::Preedit {
+            text: text.to_owned(),
+            active_range_chars: None,
+        })
+    };
+    assert!(frame(vec![preedit("c")]).is_empty(), "a half-composed word inserts nothing");
+    assert!(frame(vec![preedit("ce")]).is_empty(), "nor does a longer one");
+    let committed =
+        frame(vec![preedit("ceshi"), egui::Event::Ime(egui::ImeEvent::Commit("测试".into()))]);
+    assert_eq!(committed.len(), 1, "the commit becomes one edit");
+    assert!(
+        matches!(committed[0], crate::configure::Command::Edit { ref span, ref text }
+            if *span == (3..3) && text == "测试"),
+        "{committed:?}"
+    );
 }
 
 /// A press on the page, then a key: the word that lands is the one the reader clicked, not the
