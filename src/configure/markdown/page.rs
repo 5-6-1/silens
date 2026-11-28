@@ -7,6 +7,7 @@
 use std::ops::Range;
 
 use super::flow::Drawn;
+use super::page_keys::{keystrokes, note, take, verbose};
 use super::{apply, caret, flow, map, typing};
 use crate::configure::Command;
 
@@ -25,9 +26,6 @@ pub(crate) struct Page {
     given: bool,
     /// Whether the reader is holding the button down after a press on the text.
     dragging: bool,
-    /// Whether the page takes the keyboard: set by a press on the page, cleared by a press
-    /// anywhere else. A text editor does not need a focused field to hear the keys.
-    active: bool,
 }
 
 impl Page {
@@ -38,9 +36,6 @@ impl Page {
             shown: String::new(),
             given: false,
             dragging: false,
-            // A page that opens is the thing the reader means to type into, the way a document
-            // opens in an editor; a press anywhere else takes the keyboard away again.
-            active: true,
         }
     }
 
@@ -87,13 +82,6 @@ impl Page {
             self.drawn = flow::drawn(ui.ctx(), &laid, column, family, origin, body);
         }
         let mut commands = Vec::new();
-        // A press decides who owns the keyboard: the page, or whatever else was clicked.
-        let page_rect = egui::Rect::from_min_size(origin, egui::vec2(column, 10_000.0));
-        if let Some(point) = ui.input(|input| {
-            input.pointer.any_pressed().then(|| input.pointer.interact_pos()).flatten()
-        }) {
-            self.active = page_rect.contains(point);
-        }
         self.point_and_select(ui, &shown, &mut commands);
         let selected = span(caret, selection);
         // egui turns the copy and cut chords into `Event::Copy` / `Event::Cut` rather than key
@@ -119,8 +107,38 @@ impl Page {
         // are taken before the field runs, so a keystroke is one edit and not two.
         let elsewhere =
             ui.ctx().memory(|memory| memory.focused().is_some_and(|id| id != self.typing.id()));
-        let typing_here = self.active && !elsewhere;
+        // The page owns the keyboard whenever no other widget has claimed it. Deciding that from
+        // where the last press landed was wrong: a press in the margin, on a title bar or on any
+        // wording that is not a field still means "I am reading and editing this document", and
+        // nothing typed at all when the press was judged to be elsewhere.
+        let typing_here = !elsewhere;
+        if typing_here {
+            // Kept focused so the IME has a caret to compose against, never so that keys arrive.
+            self.typing.focus();
+        }
+        let (presses, keys) = ui.input(|input| {
+            let keys = input
+                .events
+                .iter()
+                .filter(|event| {
+                    matches!(event, egui::Event::Text(_) | egui::Event::Key { pressed: true, .. })
+                })
+                .count();
+            (input.pointer.any_pressed(), keys)
+        });
         let typed = typing_here.then(|| keystrokes(ui, &shown, selected.clone(), caret)).flatten();
+        // A frame that saw keys the page did not take is a bug the reader cannot describe: they
+        // press a letter and nothing happens. Write those down always, and every frame only when
+        // asked, so the report can be answered from a file instead of a guess.
+        if keys > 0 && !typing_here || verbose() && (presses || keys > 0 || typed.is_some()) {
+            let focus = ui.ctx().memory(|memory| memory.focused());
+            note(&format!(
+                "frame: press={presses} elsewhere={elsewhere} focus={focus:?} typing={} \
+                 typing_here={typing_here} keys={keys} typed={} caret={caret}",
+                self.typing.id().short_debug_format(),
+                typed.is_some()
+            ));
+        }
         let action = self.typing.frame(ui);
         if let Some(command) = typed {
             commands.push(command);
@@ -243,64 +261,6 @@ fn span(caret: usize, selection: Option<(usize, usize)>) -> Range<usize> {
         Some((anchor, head)) => anchor.min(head)..anchor.max(head),
         None => caret..caret,
     }
-}
-
-/// What a copy or a cut takes: the bytes for the clipboard, and (for a cut) the edit that
-/// removes them, so the words can come back with one undo.
-pub(super) fn take(
-    shown: &str, span: Range<usize>, cut: bool,
-) -> Option<(String, Option<crate::configure::Command>)> {
-    let text = shown.get(span.clone())?;
-    if text.is_empty() {
-        return None;
-    }
-    let edit =
-        cut.then(|| crate::configure::Command::Edit { span: span.clone(), text: String::new() });
-    Some((text.to_owned(), edit))
-}
-
-/// The typing the page takes for itself this frame: text, paste, Enter, Backspace and Delete, each
-/// turned into one edit of the file. Taking the events (rather than leaving them to a focused
-/// field) is what lets a reader click and type.
-fn keystrokes(
-    ui: &egui::Ui, shown: &str, selected: Range<usize>, caret: usize,
-) -> Option<crate::configure::Command> {
-    let replace = |text: &str| crate::configure::Command::Edit {
-        span: selected.clone(),
-        text: text.to_owned(),
-    };
-    let erase = |span: Range<usize>| crate::configure::Command::Edit { span, text: String::new() };
-    ui.input_mut(|input| {
-        let mut taken = None;
-        input.events.retain(|event| {
-            if taken.is_some() {
-                return true;
-            }
-            let command = match event {
-                egui::Event::Text(text) if !text.is_empty() => Some(replace(text)),
-                egui::Event::Paste(text) if !text.is_empty() => Some(replace(text)),
-                egui::Event::Key { key: egui::Key::Enter, pressed: true, .. } => {
-                    Some(replace("\n"))
-                }
-                egui::Event::Key { key: egui::Key::Backspace, pressed: true, .. } => {
-                    Some(erase(match selected.is_empty() {
-                        true => caret::left(shown, caret)..caret,
-                        false => selected.clone(),
-                    }))
-                }
-                egui::Event::Key { key: egui::Key::Delete, pressed: true, .. } => {
-                    Some(erase(match selected.is_empty() {
-                        true => caret..caret::right(shown, caret),
-                        false => selected.clone(),
-                    }))
-                }
-                _ => None,
-            };
-            taken = command;
-            taken.is_none()
-        });
-        taken
-    })
 }
 
 /// The file offset under a point, if that point is over a run.
