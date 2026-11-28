@@ -37,6 +37,22 @@ fn the_named_keys_are_spelled_out() {
     assert_eq!(parse("Space").expect("Space parses"), vec![Event::Text(" ".to_owned())]);
 }
 
+#[test]
+fn the_arrows_can_be_named() {
+    assert!(matches!(
+        parse("Right").expect("Right parses").as_slice(),
+        [Event::Key { key: Key::ArrowRight, modifiers, .. }] if modifiers.is_none()
+    ));
+    assert!(matches!(
+        parse("S-ArrowLeft").expect("a shifted arrow parses").as_slice(),
+        [Event::Key { key: Key::ArrowLeft, modifiers, .. }] if modifiers.shift
+    ));
+    assert!(matches!(
+        parse("Home End").expect("both parses").as_slice(),
+        [Event::Key { key: Key::Home, .. }, Event::Key { key: Key::End, .. }]
+    ));
+}
+
 /// `Cut` and `Copy` name the events the platform sends for `Ctrl-x` and `Ctrl-c`, so the two
 /// chords that never arrive as keys can still be driven through the control channel.
 #[test]

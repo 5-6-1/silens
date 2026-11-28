@@ -32,6 +32,13 @@ fn one(token: &str) -> Result<Vec<Event>, String> {
         // the control channel is to name the event they arrive as.
         "Cut" => return Ok(vec![Event::Cut]),
         "Copy" => return Ok(vec![Event::Copy]),
+        // Multi-character names that have no single-character spelling: the arrows and the line
+        // ends. A bare `a` must stay text, so only these spelled-out names take this path.
+        "Left" | "ArrowLeft" | "Right" | "ArrowRight" | "Up" | "ArrowUp" | "Down" | "ArrowDown"
+        | "Home" | "End" | "PageUp" | "PageDown" => {
+            let key = named(token).expect("every arm above names a key");
+            return Ok(vec![chord(key, Modifiers::NONE)]);
+        }
         _ => {}
     }
     // `C-a`, `A-;`, `S-C-A-x`: every part but the last names a modifier.
@@ -73,6 +80,16 @@ fn named(part: &str) -> Option<Key> {
         "Backspace" => return Some(Key::Backspace),
         "Delete" => return Some(Key::Delete),
         "Space" => return Some(Key::Space),
+        // The arrows and the line ends have no single-character spelling, and a caret that cannot
+        // be walked from the control channel cannot be tested from it either.
+        "Left" | "ArrowLeft" => return Some(Key::ArrowLeft),
+        "Right" | "ArrowRight" => return Some(Key::ArrowRight),
+        "Up" | "ArrowUp" => return Some(Key::ArrowUp),
+        "Down" | "ArrowDown" => return Some(Key::ArrowDown),
+        "Home" => return Some(Key::Home),
+        "End" => return Some(Key::End),
+        "PageUp" => return Some(Key::PageUp),
+        "PageDown" => return Some(Key::PageDown),
         _ => {}
     }
     let mut chars = part.chars();
