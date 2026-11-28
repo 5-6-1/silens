@@ -44,7 +44,8 @@ Markdown 配置不是"渲染视图 + 源码视图"两套东西，而是**同一�
 - 观感逐块对齐（`1c5b442` 表格、`4594721` 任务框、`557ae07` 标题空气、`25be408` 字号跟随配置、`37b574e` 列表圆点），对照图 `%TEMP%\baseline\cmp-size.png`。
 - 查找与大纲改成页面自己回答（`5e9243f`）：`markdown::find` 出字节区间与矩形，`markdown::navigation` 记标题位置、跳转与高亮。
 - `vendor/egui_commonmark{,_backend}` 与 `[patch.crates-io]` 删除，`egui_commonmark` 不再在依赖里；两个只测 vendor 的测试（几何 dump、列表标记补丁）一并删除。
-- 尚未完成：观感基线测试、图片按源区间。
+- 图片按源区间（`ab1402f`）：双击图片弹出「说明 / 地址」卡片，替换时把整个 `![alt](src)` 换掉，一步撤销；卡片是 `picture.rs` 的浮动层，写文档走 `host.format_picture`，之后自己请求一次重投影。
+- 尚未完成：表格单元格就地编辑、`5.4` 渲染态替换。
 ## 现状（2026-11-26 18:50，`167a052`）
 
 页面已由 `flow_draw::laid`（widget 版）绘制，vendor 全页分支已删除；点击/选区/光标/`未刷新` 都走源码字节区间。
