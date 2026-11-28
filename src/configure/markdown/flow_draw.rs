@@ -168,6 +168,9 @@ pub(crate) fn laid(ui: &mut egui::Ui, sheet: &Sheet, blocks: &[map::Block]) -> V
         let mut here = Vec::new();
         let room = (block_width - list_indent - indent).max(40.0);
         let line = child.horizontal_wrapped(|ui| {
+            // The runs of one sentence are drawn as separate labels; egui would otherwise put its
+            // item spacing between them and every style change would read as a space in the text.
+            ui.spacing_mut().item_spacing.x = 0.0;
             for run in &block.runs {
                 // A picture in the middle of a sentence takes its own room in the line, so the
                 // words around it are placed after it instead of over it.
@@ -195,31 +198,36 @@ pub(crate) fn laid(ui: &mut egui::Ui, sheet: &Sheet, blocks: &[map::Block]) -> V
 fn label_for(
     run: &map::Run, family: &egui::FontFamily, size: f32, palette: &crate::theme::Palette,
 ) -> egui::Label {
-    let face = match run.style {
-        map::Style::Code => egui::FontId::monospace(size - 1.0),
-        _ => egui::FontId::new(size, family.clone()),
-    };
+    let face = face_of(run, family, size);
     let colour = match run.style {
         map::Style::Strike => palette.text3,
         _ => palette.text,
     };
     let mut text = egui::RichText::new(run.text.clone()).font(face).color(colour);
-    match run.style {
-        map::Style::Bold => text = text.strong(),
-        map::Style::Italic => text = text.italics(),
-        map::Style::Strike => text = text.strikethrough(),
-        _ => {}
+    if run.style == map::Style::Strike {
+        text = text.strikethrough();
     }
     egui::Label::new(text).wrap_mode(egui::TextWrapMode::Extend).selectable(false)
+}
+
+/// The face a run is set in.
+///
+/// egui has one weight per family, so `strong()` only asks for a stronger colour — a bold word
+/// needs a family of its own. `src/app/ui/fonts.rs` registers `bold` / `italic` as real faces with
+/// the bold CJK face behind them, which is what keeps 中文 bold inside a sentence.
+fn face_of(run: &map::Run, family: &egui::FontFamily, size: f32) -> egui::FontId {
+    match run.style {
+        map::Style::Code => egui::FontId::monospace(size - 1.0),
+        map::Style::Bold => egui::FontId::new(size, egui::FontFamily::Name("bold".into())),
+        map::Style::Italic => egui::FontId::new(size, egui::FontFamily::Name("italic".into())),
+        _ => egui::FontId::new(size, family.clone()),
+    }
 }
 
 pub(crate) fn galley_of(
     ctx: &egui::Context, run: &map::Run, family: &egui::FontFamily, size: f32,
 ) -> std::sync::Arc<egui::Galley> {
-    let face = match run.style {
-        map::Style::Code => egui::FontId::monospace(size - 1.0),
-        _ => egui::FontId::new(size, family.clone()),
-    };
+    let face = face_of(run, family, size);
     ctx.fonts_mut(|fonts| {
         fonts.layout_job(egui::text::LayoutJob::simple(
             run.text.clone(),
