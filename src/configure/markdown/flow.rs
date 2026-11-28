@@ -224,7 +224,13 @@ pub(crate) fn drawn(
 
 /// the parser does not hand over yet.
 pub(crate) fn marker(block: &map::Block) -> Option<&str> {
-    block.list.as_ref().map(|list| list.marker.as_str())
+    match &block.list {
+        Some(list) => Some(list.marker.as_str()),
+        // A task item separated from its neighbour by a blank line opens a list of its own, and
+        // the parser reports no list around it while still reporting the box: it is still a task,
+        // so it still gets the box it says it has.
+        None => block.task.map(|checked| if checked { "☑ " } else { "☐ " }),
+    }
 }
 
 /// The runs whose rectangles fall inside a band, which is what a selection paints.

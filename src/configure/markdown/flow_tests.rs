@@ -302,3 +302,13 @@ fn a_table_cell_grows_with_the_text_it_holds() {
     let large = super::super::flow_table::pad(20.0);
     assert!(large > small, "{large} should be more room than {small}");
 }
+
+/// A blank line splits a list in two, and the parser stops reporting a list around the second
+/// item; the box it says it has is still drawn, or the reader sees a task that lost its box.
+#[test]
+fn a_task_item_keeps_its_box_across_a_blank_line() {
+    let drawn = drawn_runs("- [ ] 一\n\n- [x] 二\n");
+    let empty = drawn.iter().filter(|run| run.run.text == "☐ ").count();
+    let done = drawn.iter().filter(|run| run.run.text == "☑ ").count();
+    assert_eq!((empty, done), (1, 1), "{drawn:?}");
+}
