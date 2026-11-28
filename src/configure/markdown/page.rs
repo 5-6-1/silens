@@ -278,3 +278,13 @@ fn selection_is_current(source: &str, shown: &str, selection: &Range<usize>) -> 
 #[cfg(test)]
 #[path = "page_tests.rs"]
 mod tests;
+
+/// The address of the link that holds the source byte `at`: a click on a link is a click on the
+/// link's own text, so the caret says which one the reader meant, even when the pointer landed a
+/// pixel above or below the tight box the letters were given.
+pub(super) fn link_at(drawn: &[Drawn], at: usize) -> Option<String> {
+    drawn
+        .iter()
+        .find(|run| run.run.url.is_some() && at >= run.run.source.start && at <= run.run.source.end)
+        .and_then(|run| run.run.url.clone())
+}

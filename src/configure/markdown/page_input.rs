@@ -3,7 +3,7 @@
 //! Kept beside `page` rather than inside it: the page's job is to draw what a projection found,
 //! and these are the two ways the reader asks for a different byte to be the caret.
 
-use super::page::{Page, hit_at, picture_at, task_at};
+use super::page::{Page, hit_at, link_at, picture_at, task_at};
 use crate::configure::Command;
 use crate::configure::markdown::caret;
 
@@ -40,6 +40,12 @@ impl Page {
             // The focus arrives on the next frame, and nothing else would ask for that frame, so
             // the caret asked for here would never be painted.
             ui.ctx().request_repaint();
+            if let Some(address) = link_at(&self.drawn, at) {
+                // A link is something to follow, not a place to put a caret: the reader clicked
+                // the address the file wrote, so hand it to the shell that opens addresses.
+                ui.ctx().open_url(egui::OpenUrl::new_tab(address));
+                return;
+            }
             self.dragging = true;
             // The box in front of a task line is a thing to press, not a place to put a caret:
             // a reader who clicks it wants the task to change, the way a box on paper does.

@@ -337,3 +337,7 @@ pub use self::configure::MarkdownConfigure;
 #[cfg(test)]
 #[path = "page_rhythm_tests.rs"]
 mod rhythm_tests;
+
+#[cfg(test)]
+#[path = "page_link_tests.rs"]
+mod link_tests;
