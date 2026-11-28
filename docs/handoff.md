@@ -173,7 +173,7 @@
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1045 bin 通过、2 ignored。
-- 现行 release：`target/release/just-open.exe` 17,805,312 字节（2026-11-27 22:29），sha256 `2b5c0714345bb9eab5fba5a0a1801c927f177c6eed9a060cdf944795c0c094b8`（行内图片 + `data:` 加载器 + 观感基线测试之后）。
+- 现行 release：`target/release/just-open.exe` 17,816,576 字节（2026-11-28 09:30），sha256 `1164394232c6956c69a800658ddc9c8c403c6297ccf967845a010437976a9c07`（光标与选择之后）。
 - 收尾已做：关进程、删 `未命名`、用 `%TEMP%\settings.conf.bak` 还原 `%APPDATA%\just-open\settings.conf`、删 `%TEMP%\baseline\geo\` 与 `/tmp/*.ps1`。
 
 ### 字号：页面用的是配置里的字号（`25be408`）
@@ -230,3 +230,28 @@
   `src/configure/markdown_layout_tests.rs`（29 文件、-7283 行）。`egui_extras`（图片加载与 CSV 表）
   和 `two-face`/`syntect`（代码高亮）留在依赖里。
 - 教训：删除依赖后第一次不能带 `--locked`（`Cargo.lock` 要重写），之后恢复 `--locked` 门禁。
+
+### Markdown 编辑：光标与选择（`a512b35`）
+
+用户的要求是「如记事本般的体感」：可见的光标、鼠标反馈、能选、选中要有底纹。现在都走一条路——
+**点击落到文件的一个字节上，再把那个字节画回覆盖它的 run**。
+
+- `src/configure/markdown/caret.rs`（292 行）只做几何，不持有状态：`near`（点 → 最近 run 的最近字符）、
+  `caret`/`at_char`（字节 → 屏幕矩形）、`left/right/above/below/line_start/line_end`、
+  `word_at`（双击）、`run_at`（三击）、`bands`（选区分成每行一块）、`underlay`/`paint`。
+- `src/configure/markdown/page.rs`（292 行）持有 `select::Selection { anchor, head }` 与 `blinked`，
+  每一个输入都在这里落下：`button_pressed`（落光标，Shift 用 `stretched_to`）、拖动中 `stretched_to`、
+  `button_double_clicked`/`button_triple_clicked`（只在 **Released** 帧为真）、方向键/Home/End/Ctrl+A。
+  悬停在文字上时 `ui.ctx().set_cursor_icon(egui::CursorIcon::Text)`（I 形光标）。
+- **两个坑**：① `Galley::pos_from_cursor` 返回的是**零宽矩形**，照抄画不出光标，得自己补 1.5 点宽；
+  ② 按下时只 `typing.focus()` 不够——焦点要下一帧才到，没有下一帧就永远不画光标，必须在按下的那一帧
+  `ui.ctx().request_repaint()`。光标闪烁靠 `request_repaint_after(BLINK)`（0.53 秒亮/暗）。
+- **底纹要画在字下面**：`caret::paint` 一开始把色带画在 run 之后，结果选中的正是被挡住的那几行字。
+  现在 `caret::underlay` 在 `flow_draw::laid` **之前**用上一帧的矩形铺色带（`mod.rs` 里调用），
+  文字随后画在上面；图片是 widget，色带在它下面看不见，所以选中的图片改用描边（`rect_stroke`）。
+- 打字时不重新投影（页面保持读者正看着的形状），`Page::marker` 在右上角提示「画面落后于文件」；
+  离开页面（`settle`）才重新投影。
+- 验证手法：`target/drag-just-open.ps1`（`-FromX/-FromY/-ToX/-ToY/-Double/-Triple`，`SetCursorPos` +
+  `mouse_event`）与 `target/keys-just-open.ps1`（`-Key/-Shift/-Ctrl/-Times`，`keybd_event`）。
+  **`--cmd keys` 不能发方向键**：`src/app/control/control_keys.rs` 的 `named()` 只认单字符与
+  Enter/Esc/Tab/Backspace/Delete/Space，`S-Right` 会报 `unknown key`；真键盘注入才能测方向键。
