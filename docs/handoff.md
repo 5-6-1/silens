@@ -173,7 +173,7 @@
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1063 bin 通过、2 ignored。
-- 现行 release：`target/release/just-open.exe` 17,820,672 字节（2026-11-28 11:34），sha256 `bbfc6044671e3a4f821a6b0af5f2e94497cd38ec4a6e3f736035a571cb2e18e0`（复制/剪切之后）。
+- 现行 release：`target/release/just-open.exe` 17,821,184 字节（2026-11-28 12:06），sha256 `1b2ed1bbe77e3e7def4a715054883962d7247812c7a44392d68449ba8f32e5d7`（页面自己收键之后）。
 - 收尾已做：关进程、删 `未命名`、用 `%TEMP%\settings.conf.bak` 还原 `%APPDATA%\just-open\settings.conf`、删 `%TEMP%\baseline\geo\` 与 `/tmp/*.ps1`。
 
 ### Markdown 编辑：页面和缓冲共用一个光标（`12c217a`）
@@ -190,6 +190,8 @@
 - 新增测试：`gui_markdown_page_tests.rs` 的 `an_edit_leaves_the_caret_after_what_it_wrote`、`a_caret_command_moves_the_buffer_caret`。
 - 光标是**常驻**的（`acb8be9`）：早先它按 0.53 秒闪，而且只在隐藏 `TextEdit` 拿着焦点时才画，于是点一下别处就消失、眨眼的那半秒也像消失。现在页面每帧都画（`caret::paint(..., true)`），不再有 `BLINK`/`blinked`/`caret_is_lit`，也不再为闪烁请求重绘。
 - 用 Windows computer-use 插件做过实机验收（本机唯一可靠的键盘注入方式，见下）：单击落光标 → 打字（含中文剪贴板粘贴）→ 退格 → Shift+→ 扩选（色带在字下、光标在右缘）→ Ctrl+A 全选 → Ctrl+Z 撤销，状态栏 `3:11`/`3:13`/`3:15` 与页面一致。
+- 页面自己收键（`f86f28f`）：早先键盘只在隐藏 `TextEdit` 拿着焦点时才进页面，而点击落在页面（不是 widget）上时 egui 会把焦点丢掉，于是「点一下、光标出来了、按字没反应」，只有先选中一段才像能编辑。现在 `Page` 有一个 `active` 闸门（打开即为真，点在页面外即假，别的控件拿到焦点也暂停），`page.rs::keystrokes` 直接从 `input.events` 里取 `Event::Text`/`Paste`/`Enter`/`Backspace`/`Delete`，每个都变成一次 `Command::Edit`；隐藏的 `TextEdit` 只留给 IME。**顺序很重要**：这些事件必须在 `typing.frame(ui)` **之前**取走，否则 `TextEdit` 与页面各插一次（实测出现过 `kxykk` 这种重复）。
+- 回归测试：`page_tests.rs` 的 `a_press_then_a_key_types_where_the_press_landed`（按下 → 取到 `Command::Caret` → 按键 → `Edit` 的 span 就是那个光标）与 `a_keystroke_lands_in_the_file_once`。
 - 环境坑（下次别再花时间）：本机的 `powershell -NoProfile -Command` 每次都是新进程，它自己的控制台会抢前台，所以 `SetForegroundWindow` 与 `keybd_event` 必须在**同一个** powershell 里连着做；`--cmd keys` 的注入要等窗口真的出帧。**可靠的做法是 Windows computer-use 插件**（`windows_computer_use_click` + `windows_computer_use_type_text` + `windows_computer_use_keypress`，按 `nativeWindowHandle` 定位窗口），它点得进去、也打得进去。
 - 一个偶发：`gui_caret_tests::every_caret_sits_on_the_glyph_it_covers` 在全量并行跑时偶有一次失败，单跑与连续两次全量都通过；下次若再现，先查字体/主题的并行初始化，而不是断言本身。
 - 复制与剪切（`79df3d8`）：egui 把 Ctrl+C / Ctrl+X 合成 `Event::Copy` / `Event::Cut`（**不是** `Key::C` 按下），而隐藏 `TextEdit` 会用它们复制自己那份空文本。所以 `page.rs` 在 `typing.frame(ui)` **之前**从 `input.events` 里取走这两个事件：复制把选中字节交给 `ui.ctx().copy_text(...)`，剪切再推一条 `Command::Edit { span, text: "" }`（一次替换 = 一次撤销）。粘贴不用自己写：`Event::Paste` 仍由隐藏 `TextEdit` 变成 `Action::Insert`，同样替换整个选区。
