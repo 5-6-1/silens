@@ -13,10 +13,11 @@
 
 ## 二、Phase 2 剩余（按落地顺序，整块做，不再切片）
 
-> 2026-11-28 现状：1–3 已完成（`Aspect::Both` 与 `presents/edits/renders` 已删；`body()` 里没有
-> `editor_body` 这一岔；`renderer.rs` 不再自己攒缓冲文本，`View.source` 只在有编辑缓冲时给出）。
-> 4–8 未做：底部条归位、`app/helix/*` 迁入 `configure/plain/keys/`、Helix 卡片归位、链接对话框改浮层、
-> 守卫补齐。Markdown 页面本身已收口（见 `docs/markdown-edit.md`）。
+> 2026-11-28 现状：**本节 1–8 全部已落地**，逐条对照过代码：`Aspect::Both` 与 `presents/edits/renders`
+> 已删；`body()` 里没有 `editor_body` 这一岔；`src/app/helix/` 目录已不存在（键表在
+> `configure/plain/keys/`）；底部条与输入行在 `configure/plain/strip.rs`；卡片在
+> `configure/plain/overlays.rs`；链接对话框由 `MarkdownConfigure::overlays` 画（`markdown/side.rs`）；
+> `src/app/` 下已无 `markdown_*` 模块。下文保留为当时的落地说明，勿当待办。
 
 ### 1. 属性两值化
 
