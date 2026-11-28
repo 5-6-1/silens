@@ -112,7 +112,7 @@ impl Page {
         // wording that is not a field still means "I am reading and editing this document", and
         // nothing typed at all when the press was judged to be elsewhere.
         let typing_here = !elsewhere;
-        if typing_here {
+        if typing_here && !self.typing.focused {
             // Kept focused so the IME has a caret to compose against, never so that keys arrive.
             self.typing.focus();
         }

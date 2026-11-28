@@ -63,6 +63,7 @@ impl Render for MarkdownRender {
     }
 
     fn draw(&mut self, ui: &mut Ui, view: &mut View<'_>) {
+        let phase = std::time::Instant::now();
         let mut offset = view.scroll_offset;
         let mut pending = view.scroll_pending;
         // The size the configuration asks for is the page's body size: every other size on the
@@ -313,6 +314,10 @@ impl Render for MarkdownRender {
         view.scroll_offset = scrolled;
         self.nav.scrolled(scrolled);
         view.reached_end = true;
+        let ms = phase.elapsed().as_secs_f64() * 1000.0;
+        if std::env::var_os("JUST_OPEN_TIMING").is_some() && ms > 3.0 {
+            eprintln!("[markdown] draw={ms:.1} ms runs={}", self.page.rects().len());
+        }
     }
 
     fn switch_mode(&mut self, _doc: &Document) -> bool {
