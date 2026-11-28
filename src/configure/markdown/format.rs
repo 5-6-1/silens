@@ -81,10 +81,17 @@ fn wrap(doc: &mut Doc, from: usize, to: usize, marker: &str) -> bool {
         return false;
     }
     // A whole-line selection carries the break with it; markers belong around the words, not
-    // around the newline, or the next line starts bold too.
+    // around the newline, or the next line starts bold too. The break is found one character at
+    // a time: asking the rope for the byte before `to` splits a CJK glyph and panics.
     let mut to = to;
-    while to > from && doc.slice(to.saturating_sub(1), to).ends_with(['\n', '\r']) {
-        to -= 1;
+    while to > from {
+        let previous = doc.prev_char(to);
+        let last = doc.bytes_in(previous, to);
+        if last == "\n" || last == "\r" {
+            to = previous;
+        } else {
+            break;
+        }
     }
     let inner = doc.slice(from, to);
     let width = marker.len();
@@ -115,6 +122,9 @@ fn link(doc: &mut Doc, from: usize, to: usize, url: &str) -> bool {
 pub(crate) fn apply_link(doc: &mut Doc, text: &str, url: &str) -> bool {
     let (from, to) = doc.selection().unwrap_or((doc.caret(), doc.caret()));
     let text = if text.trim().is_empty() { doc.slice(from, to) } else { text.to_owned() };
+    // Nothing selected and nothing typed: leave the words the reader can type over, the same
+    // placeholder the plain `Format::Link` path uses.
+    let text = if text.is_empty() { "链接文本".to_owned() } else { text };
     let url = url.trim();
     if url.is_empty() {
         return false;
@@ -136,7 +146,9 @@ where
     let first = doc.line_col(from).0;
     // A selection that ends exactly at a line start does not touch that line: `0..4` on "a\nb\nc"
     // is `a\nb`, not `a\nb\nc`. Without this the last row grew a marker of its own.
-    let last = if to > from { doc.line_col(to.saturating_sub(1)).0 } else { first };
+    // The byte before the end is found by walking to the previous character: `to - 1` lands in
+    // the middle of a CJK glyph and the rope refuses it.
+    let last = if to > from { doc.line_col(doc.prev_char(to)).0 } else { first };
     let mut changed = false;
     for row in (first..=last).rev() {
         let start = doc.row_start(row);
