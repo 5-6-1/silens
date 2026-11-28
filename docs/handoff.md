@@ -173,7 +173,7 @@
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1063 bin 通过、2 ignored。
-- 现行 release：`target/release/just-open.exe` 17,823,744 字节（2026-11-28 13:11），sha256 `41297913e12292d458635c2ff4a25c62492ff7e4e9df22a0dd75f39c04800f12`（焦点只在丢失时才请求之后）。
+- 现行 release：`target/release/just-open.exe` 17,825,280 字节（2026-11-28 15:32），sha256 `1c1bba79ab145360a85926eddbe137223b18a93de63842492dade33d5f77f830`（一帧的每个键都收、输入法只收 commit 之后）。
 - 收尾已做：关进程、删 `未命名`、用 `%TEMP%\settings.conf.bak` 还原 `%APPDATA%\just-open\settings.conf`、删 `%TEMP%\baseline\geo\` 与 `/tmp/*.ps1`。
 
 ### Markdown 编辑：页面和缓冲共用一个光标（`12c217a`）
@@ -194,6 +194,8 @@
 - 回归测试：`page_tests.rs` 的 `a_press_then_a_key_types_where_the_press_landed`（按下 → 取到 `Command::Caret` → 按键 → `Edit` 的 span 就是那个光标）与 `a_keystroke_lands_in_the_file_once`。
 - 键盘归属不再看「上次按在哪里」（`dbfff19`）：那个闸门让「点在页边空白」变成页面失聪，只有再点一次正文才恢复。现在只要没有别的控件拿走键盘，页面就收键；每帧还给隐藏输入框续焦点，只为 IME 有东西可组合。
 - 页面收键的排错口子：凡是有按键进了事件流而页面没拿（读者会说「按了没反应」），就往 `%TEMP%\just-open-edit.log` 写一行 `frame:` 记录（`elsewhere`、焦点 id、`typing_here`、事件数、光标）。设 `JUST_OPEN_EDIT_LOG=1` 可记每帧。
+- 一帧里可以有好几个键（实测 `keys=2`），早先只答第一个、其余随帧丢弃，所以「打快了掉字母」。`page_keys::keystrokes` 现在返回 `Vec<Command>`，按到达顺序逐个算 span（插入后光标顺延、删除后回到 span 起点），第一个 op 吃掉选区。
+- 输入法：`egui-winit` 把组字送成 `Event::Ime(Preedit {..})`、上屏送成 `Event::Ime(Commit(text))`（不会再发 `Text`）。页面前先把 `Preedit` 丢掉、只收 `Commit`；若让底下那个 `TextEdit` 收着 Preedit，它每帧会把半成品交回来，中文就会变成「ccece'sce'sh…测试」。
 - 卡顿的一个真原因（`2896c7f`）：页面每帧都向隐藏输入框**重新请求焦点**，这会让 egui 把窗口当脏的，于是空闲时也在满速重画。改成只在丢掉焦点时才请求，五秒空闲 CPU 从 156 ms 降到 31–47 ms（200% 缩放、3000×1964 物理像素的窗口）。页面一次绘制 3 ms 量级（`JUST_OPEN_TIMING=1` 会打印 `[markdown] draw=`），所以按键手感若仍发涩，下一次应从「每次按键重排整页」入手，而不是渲染后端。
 - 环境坑（下次别再花时间）：本机的 `powershell -NoProfile -Command` 每次都是新进程，它自己的控制台会抢前台，所以 `SetForegroundWindow` 与 `keybd_event` 必须在**同一个** powershell 里连着做；`--cmd keys` 的注入要等窗口真的出帧。**可靠的做法是 Windows computer-use 插件**（`windows_computer_use_click` + `windows_computer_use_type_text` + `windows_computer_use_keypress`，按 `nativeWindowHandle` 定位窗口），它点得进去、也打得进去。
 - 一个偶发：`gui_caret_tests::every_caret_sits_on_the_glyph_it_covers` 在全量并行跑时偶有一次失败，单跑与连续两次全量都通过；下次若再现，先查字体/主题的并行初始化，而不是断言本身。

@@ -13,6 +13,11 @@
 
 ## 二、Phase 2 剩余（按落地顺序，整块做，不再切片）
 
+> 2026-11-28 现状：1–3 已完成（`Aspect::Both` 与 `presents/edits/renders` 已删；`body()` 里没有
+> `editor_body` 这一岔；`renderer.rs` 不再自己攒缓冲文本，`View.source` 只在有编辑缓冲时给出）。
+> 4–8 未做：底部条归位、`app/helix/*` 迁入 `configure/plain/keys/`、Helix 卡片归位、链接对话框改浮层、
+> 守卫补齐。Markdown 页面本身已收口（见 `docs/markdown-edit.md`）。
+
 ### 1. 属性两值化
 
 - 删 `Aspect::Both` 与 `presents/edits/renders`；`Aspect` 只剩 `只读`（`Render`）/ `编辑`（`Edit`）+ 标签。

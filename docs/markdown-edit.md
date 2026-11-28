@@ -6,12 +6,12 @@ Markdown 配置不是"渲染视图 + 源码视图"两套东西，而是**同一�
 
 | 构件 | 位置 | 作用 |
 | --- | --- | --- |
-| 选区 | `src/configure/markdown/select.rs` | `Selection { anchor, head }` 只存字节；`visible()` 把选区翻译成每个 run 的字符区间 |
+| 选区 | 编辑器 `Doc::selection()` + `src/configure/markdown/select.rs` | 选区只存字节，页面每次 `frame` 从 `View.selection` 读；`visible()` 把选区翻译成每个 run 的字符区间 |
 | 屏幕点 → 字节 | `page::offset_at` / `flow::Drawn::char_at` | 最小面积 run 命中，再用 galley 的 `cursor_from_pos` 换成字符，最后加 run 的源偏移 |
 | 页面流 | `src/configure/markdown/flow.rs` | `map::blocks` → `Drawn { run, rect, block, galley }`，块级家具（围栏底面、引用竖条、分隔线）由源码算出 |
-| 页面光标/底纹 | `src/configure/markdown/page.rs` | `bands`/`caret` 用真实 galley 画，不估宽度 |
-| 隐形输入汇 | `typing.rs` + `apply.rs` | 零尺寸无边框 `TextEdit` 持焦点与 IME；按键变成 `Command::Edit { span, text }` |
-| 不重绘的输入 | `Page::{refresh, stale, settle, marker}` | 打字只改文件，画面留旧快照；离开页面或命令后重投；画面落后时角上写 `未刷新` |
+| 页面光标/底纹 | `src/configure/markdown/caret.rs` + `page.rs` | `caret::bands`/`caret::paint` 用真实 galley 画；光标就是编辑器的 `caret()`，页面只发 `Command::Caret`/`Select` |
+| 键盘 | `page_keys.rs` + `typing.rs` | 页面自己从事件流收键（`Text`/`Paste`/`Enter`/`Backspace`/`Delete`/`Copy`/`Cut`/IME commit）；零尺寸 `TextEdit` 只留给 IME |
+| 一步撤销 | `side::edit_span` | 每次提交是一次 `doc.session(true)…replace_range…session(false)`，并把光标移到插入点之后 |
 | 一步撤销 | `side::edit_span` | 每次提交是一次 `doc.session(true)…replace_range…session(false)` |
 
 ## 与旧页面的关系（已收口）
@@ -24,9 +24,9 @@ Markdown 配置不是"渲染视图 + 源码视图"两套东西，而是**同一�
 
 ## 下一步（按顺序）
 
-1. 表格格子的二维几何（列宽/行高/边框）与"点格子进格子"。
-2. 图片按源区间（`![alt](src)`）与真正的贴图。
-3. 观感基线：把 `%TEMP%\baseline\page-top.png` 的逐块墨迹位置固化成测试。
+1. 单元格就地编辑（`+行/+列/对齐` 的工具条与 `TableRow`/`TableColumn`/`TableAlign` 命令已就位）。
+2. 块会话：点击任意块 → 该块换成 raw `TextEdit`，提交仍走一步 undo。
+3. 拖选到视口边缘时自动滚动；`Esc` 收起页面焦点。
 
 ## 验收标准
 
