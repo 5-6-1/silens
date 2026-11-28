@@ -1,8 +1,6 @@
-//! Markdown rendering through `egui_commonmark`: `pulldown-cmark` parses, egui lays it out.
-//!
-//! This replaces a hand-written block parser and painter: task lists, tables
-//! with alignment, nested lists, code fences with syntax highlighting, footnotes
-//! and inline emphasis all come from the library.
+//! Markdown as a projection of the file: `pulldown-cmark` parses, and this module lays the
+//! result out itself, one run of text at a time, so that every pixel on the page still knows
+//! which bytes of the file it came from.
 //!
 //! What the configuration adds is what makes a preview readable: a reading measure, a toolbar with
 //! an outline, document-relative images, in-page search on the drawn text, fences themed to the look.
@@ -13,6 +11,7 @@ use egui::Ui;
 use just_open::types::document::{Data, Document, Source};
 
 pub(crate) mod apply;
+pub(crate) mod caret;
 mod configure;
 pub(crate) mod find;
 pub(crate) mod flow;
@@ -262,6 +261,16 @@ impl Render for MarkdownRender {
                             palette: &palette,
                             directory: directory.as_deref(),
                         };
+                        // The selection is laid under the words: a band painted after the runs
+                        // hides the text it selects. Its rectangles are last frame's, which is
+                        // what the runs of this frame are about to cover.
+                        caret::underlay(
+                            ui.painter(),
+                            self.page.rects(),
+                            &blocks_of,
+                            self.page.selection(),
+                            &palette,
+                        );
                         let laid = flow_draw::laid(ui, &sheet, &blocks);
                         let bottom =
                             laid.iter().map(|drawn| drawn.rect.bottom()).fold(origin.y, f32::max);

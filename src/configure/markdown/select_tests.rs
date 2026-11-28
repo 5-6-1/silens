@@ -28,8 +28,8 @@ fn a_caret_covers_nothing() {
     let source = "plain words\n";
     let runs = runs();
     let caret = Selection::caret(4);
-    assert!(caret.is_empty());
-    assert!(visible(source, caret.range(), &runs).is_empty() || caret.range().is_empty());
+    assert!(caret.range().is_empty());
+    assert!(visible(source, caret.range(), &runs).is_empty());
 }
 
 #[test]
@@ -77,8 +77,7 @@ fn a_point_inside_two_runs_uses_the_smaller_one() {
         })
         .collect();
     let point = egui::pos2(3.0, 10.0);
-    let offset = super::offset_at(source, &drawn, point, |_, local| {
-        (local.x / 8.0).floor().max(0.0) as usize
-    });
-    assert!(offset.is_some(), "a point on the page answers with a file offset");
+    let bold = drawn.iter().find(|run| run.run.text.contains("bold")).expect("the bold run");
+    let offset = crate::configure::markdown::caret::near(&drawn, source, point);
+    assert_eq!(offset, Some(bold.run.source.start), "the smaller rectangle answers first");
 }

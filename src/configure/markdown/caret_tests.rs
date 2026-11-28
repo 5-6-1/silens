@@ -1,0 +1,132 @@
+use super::*;
+use crate::configure::markdown::{flow, map};
+
+fn page(source: &str) -> Vec<flow::Drawn> {
+    let blocks = map::blocks(source);
+    let ctx = egui::Context::default();
+    let mut drawn = Vec::new();
+    crate::test_frame::run(&ctx, egui::RawInput::default(), |ui| {
+        drawn = flow::drawn(
+            ui.ctx(),
+            &blocks,
+            600.0,
+            egui::FontFamily::Proportional,
+            egui::pos2(10.0, 5.0),
+            13.0,
+        );
+    });
+    drawn
+}
+
+/// The middle of the caret at a byte: a point that is certainly over that character.
+fn point_of(drawn: &[flow::Drawn], source: &str, at: usize) -> egui::Pos2 {
+    caret(drawn, source, at).unwrap_or_else(|| panic!("a caret at {at}")).center()
+}
+
+#[test]
+fn a_point_over_a_word_lands_inside_it() {
+    let source = "plain **bold** tail\n";
+    let drawn = page(source);
+    let word = source.find("bold").expect("the word");
+    let at = near(&drawn, source, point_of(&drawn, source, word + 2)).expect("a byte over text");
+    assert!(at >= word && at <= word + 4, "{at} is inside {word}..{}", word + 4);
+}
+
+#[test]
+fn a_point_in_the_margin_lands_on_the_nearest_line() {
+    let source = "one\n\ntwo\n";
+    let drawn = page(source);
+    let at = near(&drawn, source, egui::pos2(10_000.0, 10_000.0)).expect("the last line");
+    let two = source.find("two").expect("the word");
+    assert!(at >= two, "{at} should be on the line holding {two}");
+}
+
+#[test]
+fn left_and_right_step_one_character_at_a_time() {
+    let source = "一二级标题\n";
+    let middle = "一".len();
+    assert_eq!(left(source, middle), 0);
+    assert_eq!(right(source, 0), middle);
+    assert_eq!(right(source, source.len() - 1), source.len(), "the end stays put");
+}
+
+#[test]
+fn a_line_down_keeps_the_column() {
+    let source = "alpha\n\nbeta\n";
+    let drawn = page(source);
+    let two = source.find("beta").expect("the word");
+    let at = below(&drawn, source, 0).expect("a line below");
+    assert!(at >= two, "landed at {at}, expected the line at {two}");
+    let up = above(&drawn, source, at).expect("a line above");
+    assert!(up < two, "came back to {up}, expected above {two}");
+}
+
+#[test]
+fn home_and_end_hold_the_two_ends_of_a_line() {
+    let source = "alpha beta\n\nsecond\n";
+    let drawn = page(source);
+    let middle = source.find("beta").expect("the word");
+    assert_eq!(line_start(&drawn, source, middle), Some(0));
+    assert_eq!(line_end(&drawn, source, middle), Some(source.find("\n\n").expect("the break")));
+}
+
+#[test]
+fn a_line_with_no_text_still_answers_on_the_line_it_is() {
+    let source = "alpha\n\nbeta\n";
+    let drawn = page(source);
+    let at = source.find("beta").expect("the word");
+    assert!(line_start(&drawn, source, at).is_some());
+    assert!(line_end(&drawn, source, at).is_some());
+}
+
+#[test]
+fn a_selection_paints_a_band_for_each_line_it_covers() {
+    let text = "word ".repeat(60);
+    let drawn = page(&text);
+    let bands = bands(&drawn, &text, 0..text.len());
+    assert!(bands.len() > 3, "a wrapped paragraph is several lines: {}", bands.len());
+    for band in &bands {
+        assert!(band.width() > 1.0 && band.height() > 1.0);
+    }
+}
+
+#[test]
+fn a_picture_is_selected_as_its_whole_rectangle() {
+    let source = "![alt](pic.png)\n";
+    let span = 0..15;
+    let drawn = vec![flow::Drawn {
+        run: map::Run {
+            text: source[..15].to_owned(),
+            source: span.clone(),
+            style: map::Style::Plain,
+            url: Some("pic.png".into()),
+            picture: Some(span),
+        },
+        rect: egui::Rect::from_min_size(egui::pos2(10.0, 10.0), egui::vec2(120.0, 80.0)),
+        block: 0,
+        galley: None,
+        cell: None,
+    }];
+    assert_eq!(bands(&drawn, source, 0..15), vec![drawn[0].rect]);
+    let caret = caret(&drawn, source, 15).expect("a caret beside the picture");
+    assert!(caret.width() > 0.0 && caret.height() > 0.0);
+}
+
+#[test]
+fn a_double_click_takes_the_word_under_the_pointer() {
+    let source = "alpha beta\n";
+    let drawn = page(source);
+    let word = source.find("beta").expect("the word");
+    let taken = word_at(&drawn, source, point_of(&drawn, source, word + 1)).expect("a word");
+    assert_eq!(taken, word..word + 4);
+}
+
+#[test]
+fn a_triple_click_takes_the_run_under_the_pointer() {
+    let source = "## 二级标题\n";
+    let drawn = page(source);
+    let word = source.find("二级标题").expect("the heading");
+    let taken = run_at(&drawn, source, point_of(&drawn, source, word + 1)).expect("a run");
+    assert!(taken.contains(&word), "{taken:?} should hold {word}");
+    assert_eq!(&source[taken.clone()], "二级标题");
+}

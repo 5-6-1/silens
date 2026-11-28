@@ -8,12 +8,14 @@ use std::ops::Range;
 
 use super::flow::Drawn;
 use super::select;
-use super::{apply, flow, map, typing};
+use super::{apply, caret, flow, map, typing};
+
+/// How long the caret stays lit, and then stays dark, before it comes back.
+const BLINK: f64 = 0.53;
 
 /// The page's cursor: the byte in the file, and what this frame laid out around it.
 pub(crate) struct Page {
-    pub(crate) cursor: usize,
-    selection: Range<usize>,
+    caret: select::Selection,
     drawn: Vec<Drawn>,
     typing: typing::Typing,
     /// The text this page last laid out. Typing does not touch it: the picture keeps the shape the
@@ -22,18 +24,23 @@ pub(crate) struct Page {
     asked: bool,
     /// Whether this frame's rectangles were handed over by the drawing pass instead of measured.
     given: bool,
+    /// Whether the reader is holding the button down after a press on the text.
+    dragging: bool,
+    /// When the caret was last put down, so that it is lit the moment it arrives.
+    blinked: f64,
 }
 
 impl Page {
     pub(crate) fn new() -> Self {
         Self {
-            cursor: 0,
-            selection: 0..0,
+            caret: select::Selection::default(),
             drawn: Vec::new(),
             typing: typing::Typing::new(),
             shown: String::new(),
             asked: true,
             given: false,
+            dragging: false,
+            blinked: 0.0,
         }
     }
 
@@ -48,10 +55,15 @@ impl Page {
         &self.drawn
     }
 
+    /// What the reader has selected, in bytes of the file.
+    pub(crate) fn selection(&self) -> Range<usize> {
+        self.caret.range()
+    }
+
     /// Ask the next frame to project the file again, which is what a command or a refresh does.
     pub(crate) fn refresh(&mut self) {
         self.asked = true;
-        self.selection = self.cursor..self.cursor;
+        self.caret = select::Selection::caret(self.caret.head);
     }
 
     /// Whether the picture in front of the reader is older than the file.
@@ -94,28 +106,29 @@ impl Page {
         let laid = map::blocks(&shown);
         // The page was already drawn by whoever had a `Ui` in hand; only a page that was not
         // placed has to measure itself here.
-        if std::mem::take(&mut self.given) {
-            // keep the rectangles the frame was drawn with
-        } else {
+        if !std::mem::take(&mut self.given) {
             self.drawn = flow::drawn(ui.ctx(), &laid, column, family, origin, body);
         }
-        if ui.input(|input| input.pointer.primary_clicked())
-            && let Some(point) = ui.input(|input| input.pointer.interact_pos())
-            && let Some(at) = offset_at(&shown, &self.drawn, point)
-        {
-            self.cursor = at;
-            self.selection = picture_at(&self.drawn, point).unwrap_or(at..at);
-            self.typing.focus();
-        }
+        self.point_and_select(ui, &shown);
         let action = self.typing.frame(ui);
-        let current = selection_is_current(source, &shown, &self.selection);
+        if self.typing.focused {
+            self.move_caret(ui, &shown);
+        }
+        let current = selection_is_current(source, &shown, &self.caret.range());
+        let selected = self.caret.range();
         let command = current
-            .then(|| apply::command_in(source, &mut self.cursor, action, self.selection.clone()))
+            .then(|| apply::command_in(source, &mut self.caret.head, action, selected))
             .flatten();
         if command.is_some() || !current {
-            self.selection = self.cursor..self.cursor;
+            self.caret = select::Selection::caret(self.caret.head);
+            self.blinked = ui.input(|input| input.time);
         }
-        paint(ui.painter(), &self.drawn, &shown, self.selection.clone(), palette);
+        let lit = self.caret_is_lit(ui);
+        caret::paint(ui.painter(), &self.drawn, &shown, self.caret.range(), palette, lit);
+        if self.typing.focused {
+            // The caret blinks on its own clock; nothing else would ask for those frames.
+            ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(BLINK));
+        }
         if let Some(note) = self.marker(source) {
             // The reader has to know the picture is behind the file while typing continues.
             let at = ui.max_rect().right_top() + egui::vec2(-4.0, 4.0);
@@ -129,12 +142,123 @@ impl Page {
         }
         command
     }
+
+    /// Press, drag, double and triple click: everything the pointer does to the selection.
+    fn point_and_select(&mut self, ui: &egui::Ui, shown: &str) {
+        let (pressed, released, double, triple, shift, point, down, now) = ui.input(|input| {
+            let pointer = &input.pointer;
+            (
+                pointer.button_pressed(egui::PointerButton::Primary),
+                pointer.button_released(egui::PointerButton::Primary),
+                pointer.button_double_clicked(egui::PointerButton::Primary),
+                pointer.button_triple_clicked(egui::PointerButton::Primary),
+                input.modifiers.shift,
+                pointer.interact_pos(),
+                pointer.any_down(),
+                input.time,
+            )
+        });
+        let Some(point) = point else {
+            self.dragging &= !released;
+            return;
+        };
+        if hit_at(&self.drawn, point).is_some() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Text);
+        }
+        if pressed && let Some(at) = caret::near(&self.drawn, shown, point) {
+            self.typing.focus();
+            // The focus arrives on the next frame, and nothing else would ask for that frame, so
+            // the caret asked for here would never be painted.
+            ui.ctx().request_repaint();
+            self.blinked = now;
+            self.dragging = true;
+            self.caret = match (shift, picture_at(&self.drawn, point)) {
+                (true, _) => self.caret.stretched_to(at),
+                (false, Some(picture)) => select::Selection::span(picture.start, picture.end),
+                (false, None) => select::Selection::caret(at),
+            };
+        } else if self.dragging
+            && down
+            && let Some(at) = caret::near(&self.drawn, shown, point)
+        {
+            self.caret = self.caret.stretched_to(at);
+            self.blinked = now;
+        }
+        if released {
+            self.dragging = false;
+            let whole = match double {
+                true => caret::word_at(&self.drawn, shown, point),
+                false => triple.then(|| caret::run_at(&self.drawn, shown, point)).flatten(),
+            };
+            if let Some(whole) = whole {
+                self.caret = select::Selection::span(whole.start, whole.end);
+            }
+        }
+    }
+
+    /// Arrow keys, Home, End and Ctrl+A, with Shift reaching the whole way.
+    fn move_caret(&mut self, ui: &egui::Ui, shown: &str) {
+        let (left, right, up, down, home, end, all, shift, now) = ui.input(|input| {
+            let held = |key| input.key_pressed(key);
+            (
+                held(egui::Key::ArrowLeft),
+                held(egui::Key::ArrowRight),
+                held(egui::Key::ArrowUp),
+                held(egui::Key::ArrowDown),
+                held(egui::Key::Home),
+                held(egui::Key::End),
+                held(egui::Key::A) && input.modifiers.command,
+                input.modifiers.shift,
+                input.time,
+            )
+        });
+        if all {
+            self.caret = select::Selection::span(0, shown.len());
+            return;
+        }
+        let at = self.caret.head;
+        let target = if left {
+            Some(caret::left(shown, at))
+        } else if right {
+            Some(caret::right(shown, at))
+        } else if up {
+            caret::above(&self.drawn, shown, at)
+        } else if down {
+            caret::below(&self.drawn, shown, at)
+        } else if home {
+            caret::line_start(&self.drawn, shown, at)
+        } else if end {
+            caret::line_end(&self.drawn, shown, at)
+        } else {
+            None
+        };
+        if let Some(target) = target {
+            self.caret = match shift {
+                true => self.caret.stretched_to(target),
+                false => select::Selection::caret(target),
+            };
+            self.blinked = now;
+        }
+    }
+
+    /// Whether the caret is in the lit half of its blink this frame.
+    fn caret_is_lit(&self, ui: &egui::Ui) -> bool {
+        if !self.typing.focused {
+            return false;
+        }
+        if self.dragging {
+            return true;
+        }
+        let now = ui.input(|input| input.time);
+        ((now - self.blinked) % (BLINK * 2.0)) < BLINK
+    }
 }
 
-/// The byte range of the file the page currently shows as selected.
-pub(crate) type Selection = Range<usize>;
-
-/// The file offset under a point of the page, if that point is over text.
+/// The file offset under a point, if that point is over a run.
+///
+/// A click on the page itself goes through [`caret::near`], which also answers for the empty
+/// space beside a line; this strict form is what the tests ask for.
+#[cfg(test)]
 pub(crate) fn offset_at(source: &str, drawn: &[Drawn], point: egui::Pos2) -> Option<usize> {
     let hit = hit_at(drawn, point)?;
     select::byte_of_char(source, &hit.run, hit.char_at(point))
@@ -161,75 +285,6 @@ fn selection_is_current(source: &str, shown: &str, selection: &Range<usize>) -> 
             (source.get(selection.clone()), shown.get(selection.clone())),
             (Some(current), Some(painted)) if current == painted
         )
-}
-
-/// The rectangles a selection covers, one per line of the runs it touches.
-pub(crate) fn bands(drawn: &[Drawn], source: &str, selection: Selection) -> Vec<egui::Rect> {
-    let mut rects = Vec::new();
-    for run in drawn {
-        let covered = select::visible(source, selection.clone(), std::slice::from_ref(&run.run));
-        let Some(chars) = covered.into_iter().next() else { continue };
-        rects.extend(between(run, chars));
-    }
-    rects
-}
-
-/// The caret's rectangle at a byte of the file, as tall as the run it sits in.
-pub(crate) fn caret(drawn: &[Drawn], source: &str, at: usize) -> Option<egui::Rect> {
-    let run = drawn
-        .iter()
-        .find(|run| run.run.source.start <= at && at <= run.run.source.end)
-        .or_else(|| drawn.iter().find(|run| run.run.source.start >= at))?;
-    let index =
-        select::visible(source, at..at.max(run.run.source.start), std::slice::from_ref(&run.run));
-    let index = if index.is_empty() { char_of_byte(source, run, at) } else { index[0].start };
-    let height = run.rect.height().max(1.0);
-    let x = column(run, index).map_or(run.rect.min.x, |x| run.rect.min.x + x);
-    Some(egui::Rect::from_min_size(egui::pos2(x, run.rect.min.y), egui::vec2(1.5, height)))
-}
-
-/// Which character of a run a file byte sits at.
-fn char_of_byte(source: &str, run: &Drawn, at: usize) -> usize {
-    let Some(text) = source.get(run.run.source.clone()) else { return 0 };
-    let bytes = at.saturating_sub(run.run.source.start).min(text.len());
-    text.get(..bytes).map_or(0, |seen| seen.chars().count())
-}
-
-/// The x a character starts at inside its run, from the run's own layout.
-fn column(run: &Drawn, index: usize) -> Option<f32> {
-    let galley = run.galley.as_ref()?;
-    Some(galley.pos_from_cursor(egui::text::CCursor::new(index)).min.x)
-}
-
-/// The rectangles a character range covers, one per line it spans.
-fn between(run: &Drawn, chars: Range<usize>) -> Vec<egui::Rect> {
-    let (Some(start), Some(end)) =
-        (column(run, chars.start), column(run, chars.end.max(chars.start)))
-    else {
-        return vec![run.rect];
-    };
-    if chars.end <= chars.start {
-        return Vec::new();
-    }
-    let top = run.rect.min.y;
-    let bottom = run.rect.max.y;
-    vec![egui::Rect::from_min_max(
-        egui::pos2(run.rect.min.x + start.min(end), top),
-        egui::pos2(run.rect.min.x + start.max(end), bottom),
-    )]
-}
-
-/// Paint the selection and the caret onto the page.
-pub(crate) fn paint(
-    painter: &egui::Painter, drawn: &[Drawn], source: &str, selection: Selection,
-    palette: &crate::theme::Palette,
-) {
-    for rect in bands(drawn, source, selection.clone()) {
-        painter.rect_filled(rect, 0.0, palette.selection);
-    }
-    if let Some(rect) = caret(drawn, source, selection.end) {
-        painter.rect_filled(rect, 0.0, palette.accent);
-    }
 }
 
 #[cfg(test)]

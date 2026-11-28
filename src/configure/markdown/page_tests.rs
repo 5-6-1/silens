@@ -1,4 +1,5 @@
-use super::{Page, bands, caret, offset_at, picture_at, selection_is_current};
+use super::{Page, offset_at, picture_at, selection_is_current};
+use crate::configure::markdown::caret;
 use crate::configure::markdown::flow;
 use crate::configure::markdown::map;
 
@@ -31,12 +32,13 @@ fn a_click_on_the_page_lands_on_a_byte_of_the_file() {
     assert!(at >= bold && at <= bold + 4, "{at} is inside the word at {bold}");
 }
 
-/// A point past the text answers with nothing rather than the nearest block.
+/// A point past the last line still lands on the last line, the way a text editor does it.
 #[test]
-fn a_click_below_the_page_lands_nowhere() {
-    let source = "one\ntwo\n";
+fn a_click_below_the_page_lands_on_the_last_line() {
+    let source = "one\n\ntwo\n";
     let drawn = page(source);
-    assert_eq!(offset_at(source, &drawn, egui::pos2(10.0, 10_000.0)), None);
+    let at = caret::near(&drawn, source, egui::pos2(10.0, 10_000.0)).expect("the last line");
+    assert!(at >= source.find("two").expect("the word"), "{at} is on the last line");
 }
 
 /// A selection paints the runs it covers, and the caret sits at its head.
@@ -46,10 +48,10 @@ fn a_selection_paints_its_runs_and_its_caret() {
     let drawn = page(source);
     let bold = source.find("bold").expect("the word");
     let selection = bold..bold + 4;
-    let filled = bands(&drawn, source, selection.clone());
+    let filled = caret::bands(&drawn, source, selection.clone());
     assert_eq!(filled.len(), 1, "one line, one band: {filled:?}");
     assert!(filled[0].width() > 0.0);
-    let head = caret(&drawn, source, selection.end).expect("a caret at the head");
+    let head = caret::caret(&drawn, source, selection.end).expect("a caret at the head");
     assert!(head.width() > 0.0 && head.height() > 0.0);
 }
 
@@ -59,7 +61,7 @@ fn a_caret_at_the_start_of_a_run_is_placed() {
     let source = "alpha beta\n";
     let drawn = page(source);
     let at = source.find("beta").expect("the word");
-    let head = caret(&drawn, source, at).expect("a caret at the start of a run");
+    let head = caret::caret(&drawn, source, at).expect("a caret at the start of a run");
     assert!(head.min.x >= 0.0);
 }
 

@@ -6,14 +6,8 @@
 //! that range the page happens to be showing. Selecting `**bold**` selects the four letters, and
 //! formatting then wraps a range whose ends are already inside the brackets.
 //!
-//! The page consumes this in the step after it: until then nothing constructs a selection, which
-//! is why the module is allowed to sit here unused rather than being wired to a temporary caller.
-
-#![allow(dead_code)]
-
 use std::ops::Range;
 
-use super::flow::Drawn;
 use super::map;
 
 /// A selection in the file: where it started, and where the caret is now.
@@ -28,14 +22,20 @@ impl Selection {
         Self { anchor: at, head: at }
     }
 
+    /// The same selection with its far end moved, which is what Shift and dragging do.
+    pub(crate) fn stretched_to(self, at: usize) -> Self {
+        Self { anchor: self.anchor, head: at }
+    }
+
+    /// A selection given both of its ends, which is what a double or triple click makes.
+    pub(crate) fn span(start: usize, end: usize) -> Self {
+        Self { anchor: start, head: end }
+    }
+
     /// The range it covers, whichever way it was dragged.
     pub(crate) fn range(self) -> Range<usize> {
         let (start, end) = (self.anchor.min(self.head), self.anchor.max(self.head));
         start..end
-    }
-
-    pub(crate) fn is_empty(self) -> bool {
-        self.anchor == self.head
     }
 }
 
@@ -73,25 +73,6 @@ fn chars_before(text: &str, bytes: usize) -> Option<usize> {
         return None;
     }
     Some(text[..bytes].chars().count())
-}
-
-/// The file offset under a point, reading each run through its own laid-out text.
-///
-/// `char_at` answers "which character of this run is at this local point" and is the only part
-/// that needs a layout; everything else — which run was hit, and how its characters map back to
-/// bytes of the file — is arithmetic here, so the mapping is testable without painting.
-pub(crate) fn offset_at(
-    source: &str, drawn: &[Drawn], point: egui::Pos2,
-    char_at: impl Fn(&map::Run, egui::Pos2) -> usize,
-) -> Option<usize> {
-    let hit = drawn.iter().filter(|run| run.rect.contains(point)).min_by(|left, right| {
-        let left = left.rect.width() * left.rect.height();
-        let right = right.rect.width() * right.rect.height();
-        left.total_cmp(&right)
-    })?;
-    let local = egui::pos2(point.x - hit.rect.min.x, point.y - hit.rect.min.y);
-    let index = char_at(&hit.run, local);
-    byte_of_char(source, &hit.run, index)
 }
 
 /// Where the `index`-th visible character of a run sits in the file.
