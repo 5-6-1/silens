@@ -172,19 +172,19 @@ pub trait Render {
         None
     }
 
-    /// A command the shell just ran changed the document: a page that projects the file may now
-    /// have to project it again. A renderer that reads the file each frame does nothing here.
+    /// The shell ran a command that changed the document: project the file again.
     fn refreshed(&mut self) {}
 
-    /// The reader typed into the document. A projection still has to show the words that arrived,
-    /// but it need not render the marks around them until something asks for that.
+    /// The reader typed: show the words now, render the marks when asked.
     fn typed(&mut self) {}
 
-    /// The source byte under a point of this renderer's own surface.
-    ///
-    /// A renderer that can say which byte it drew at a point can also be edited in place; one
-    /// that cannot (a PDF, a foreign page) leaves this at `None` and stays read-only there.
-    /// No caller yet: the in-place editing of a rendered page uses it from Phase 2 on.
+    /// Whether a projection still wants the frame it asked for after the last one was drawn.
+    fn wants_repaint(&self) -> bool {
+        false
+    }
+
+    /// The source byte under a point of this renderer's own surface, for in-place editing.
+    /// Renderers that cannot answer (a PDF, a foreign page) leave it at `None` and stay read-only.
     fn byte_at(&self, _pos: egui::Pos2) -> Option<usize> {
         None
     }

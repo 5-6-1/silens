@@ -42,8 +42,18 @@ pub(super) fn take(
 /// What the keyboard asked for, in the order the events arrived.
 enum Op {
     Insert(String),
+    /// Enter: a new line, or a new item of the list the reader is writing in.
+    Break(Break),
     Backspace,
     Delete,
+}
+
+/// What Enter does where the caret stands.
+struct Break {
+    /// The list marker the new line starts with, empty in ordinary prose.
+    next: String,
+    /// The marker the reader finished with, removed when Enter ends the list.
+    finished: Option<std::ops::Range<usize>>,
 }
 
 /// The typing the page takes for itself this frame: text, paste, Enter, Backspace and Delete, each
@@ -81,7 +91,7 @@ pub(super) fn keystrokes(
                 egui::Event::Text(text) if !text.is_empty() => ops.push(Op::Insert(text.clone())),
                 egui::Event::Paste(text) if !text.is_empty() => ops.push(Op::Insert(text.clone())),
                 egui::Event::Key { key: egui::Key::Enter, pressed: true, .. } => {
-                    ops.push(Op::Insert("\n".to_owned()))
+                    ops.push(Op::Break(continuation(shown, caret_at)))
                 }
                 egui::Event::Key { key: egui::Key::Backspace, pressed: true, .. } => {
                     ops.push(Op::Backspace)
@@ -107,6 +117,16 @@ pub(super) fn keystrokes(
                 };
                 (span, text)
             }
+            // Enter first takes whatever list marker the reader finished with, then opens the next
+            // line with the marker the list expects. Doing it as one edit keeps it one undo.
+            Op::Break(step) => {
+                let span = match (step.finished, selected.is_empty()) {
+                    (_, false) => std::mem::take(&mut selected),
+                    (Some(done), true) => done,
+                    (None, true) => at..at,
+                };
+                (span, format!("\n{}", step.next))
+            }
             Op::Backspace => (
                 match selected.is_empty() {
                     true => caret::left(shown, at)..at,
@@ -128,25 +148,103 @@ pub(super) fn keystrokes(
     commands
 }
 
+/// What Enter means on the line the caret is on.
+///
+/// A reader writing a list expects Enter to start the next item, and expects Enter on an empty
+/// item to end the list — the two things that make a list something you type rather than something
+/// you build with a menu afterwards.
+fn continuation(source: &str, caret: usize) -> Break {
+    let caret = caret.min(source.len());
+    let start = source[..caret].rfind('\n').map_or(0, |at| at + 1);
+    let head = &source[start..caret];
+    let Some((written, next)) = marker_of(head) else {
+        return Break { next: String::new(), finished: None };
+    };
+    // Nothing but the marker: the reader is done with this list.
+    if head.trim_end() == written.trim_end() {
+        return Break { next: String::new(), finished: Some(start..caret) };
+    }
+    Break { next, finished: None }
+}
+
+/// The list marker `head` starts with, as written and as the next item should say it.
+fn marker_of(head: &str) -> Option<(String, String)> {
+    let indent_len = head.len() - head.trim_start_matches([' ', '\t']).len();
+    let indent = &head[..indent_len];
+    let rest = &head[indent_len..];
+    for sign in ['-', '*', '+'] {
+        let open = format!("{sign} [ ] ");
+        let done = format!("{sign} [x] ");
+        if rest.starts_with(&open) {
+            return Some((format!("{indent}{open}"), format!("{indent}{open}")));
+        }
+        if rest.starts_with(&done) {
+            return Some((format!("{indent}{done}"), format!("{indent}{open}")));
+        }
+        let bullet = format!("{sign} ");
+        if rest.starts_with(&bullet) {
+            return Some((format!("{indent}{bullet}"), format!("{indent}{bullet}")));
+        }
+    }
+    let digits = rest.len() - rest.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+    if digits > 0 && rest[digits + 1..].starts_with(' ') {
+        let number: u64 = rest[..digits].parse().ok()?;
+        let dot = &rest[digits..digits + 1];
+        if dot != "." && dot != ")" {
+            return None;
+        }
+        return Some((format!("{indent}{number}{dot} "), format!("{indent}{}{dot} ", number + 1)));
+    }
+    None
+}
+
 /// Draw the block the caret is in as the characters the reader typed.
 ///
 /// The page is a projection, and a projection that rendered every mark the instant it was typed
 /// would turn `**a**` bold while the reader was still deciding. The words still have to appear, so
 /// the block keeps its place and its wrapping: only its runs are folded into one plain run of the
 /// source it covers.
-pub(crate) fn literal_block(blocks: &mut [super::map::Block], source: &str, caret: usize) {
-    let Some(block) = blocks.iter_mut().find(|block| block.source.contains(&caret)) else {
+pub(crate) fn literal_block(blocks: &mut Vec<super::map::Block>, source: &str, caret: usize) {
+    if let Some(block) = blocks.iter_mut().find(|block| block.source.contains(&caret)) {
+        literal(block, source);
         return;
+    }
+    // An empty list item has no block of its own: the parser drops a bullet with nothing after
+    // it, so the line the reader just opened would have no rectangles at all and stay invisible
+    // until the page was asked to render it. The line under the caret is therefore painted as
+    // words even when the map has nothing to say about it.
+    let start = source[..caret.min(source.len())].rfind('\n').map_or(0, |at| at + 1);
+    let end = source[start..].find('\n').map_or(source.len(), |at| start + at);
+    if end <= start {
+        return;
+    }
+    let span = start..end;
+    let mut block = super::map::Block {
+        kind: super::map::Kind::Paragraph,
+        source: span.clone(),
+        runs: Vec::new(),
+        top: true,
+        task: None,
+        list: None,
+        row: 0,
+        column: 0,
+        align: crate::configure::Align::Left,
+        lang: None,
     };
+    literal(&mut block, source);
+    let at = blocks.partition_point(|block| block.source.start < start);
+    blocks.insert(at, block);
+}
+
+/// Paint one block's own line as the words the file holds, marks and all.
+fn literal(block: &mut super::map::Block, source: &str) {
     // A fence, a picture or a task box is a shape the page draws rather than a line of prose; the
     // reader typing next to one is not asking for that shape to become text.
     if block.task.is_some() || block.lang.is_some() || block.source.is_empty() {
         return;
     }
     let span = block.source.clone();
-    let Some(text) = source.get(span.clone()) else {
-        return;
-    };
+    let Some(text) = source.get(span.clone()) else { return };
     let text = text.trim_end_matches(['\n', '\r']).to_owned();
     block.runs = vec![super::map::Run {
         text,
@@ -155,4 +253,39 @@ pub(crate) fn literal_block(blocks: &mut [super::map::Block], source: &str, care
         url: None,
         picture: None,
     }];
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn break_at(source: &str, caret: usize) -> (String, Option<std::ops::Range<usize>>) {
+        let step = continuation(source, caret);
+        (step.next, step.finished)
+    }
+
+    #[test]
+    fn enter_continues_a_bullet() {
+        assert_eq!(break_at("- one", 5).0, "- ");
+    }
+
+    #[test]
+    fn enter_on_an_empty_bullet_ends_the_list() {
+        assert_eq!(break_at("- ", 2), (String::new(), Some(0..2)));
+    }
+
+    #[test]
+    fn enter_counts_an_ordered_list_up() {
+        assert_eq!(break_at("3. x", 4).0, "4. ");
+    }
+
+    #[test]
+    fn enter_opens_a_fresh_task_box() {
+        assert_eq!(break_at("- [x] done", 10).0, "- [ ] ");
+    }
+
+    #[test]
+    fn the_indent_of_the_item_is_kept() {
+        assert_eq!(break_at("  - deep", 8).0, "  - ");
+    }
 }

@@ -105,5 +105,12 @@ impl App {
         for command in commands {
             self.run_command(command);
         }
+        // A command can ask the page for a new projection, and that request lands after this
+        // frame has been drawn. Ask for the frame that will honour it: an idle window does not
+        // paint on its own, so without this the page keeps the picture from before the keystroke.
+        let wants = self.render.as_ref().is_some_and(|render| render.wants_repaint());
+        if wants {
+            ui.ctx().request_repaint();
+        }
     }
 }

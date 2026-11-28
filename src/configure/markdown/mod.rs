@@ -64,6 +64,11 @@ impl Render for MarkdownRender {
         self.page.typed();
     }
 
+    /// The page owes a projection it has not been able to draw yet.
+    fn wants_repaint(&self) -> bool {
+        self.page.wants_layout()
+    }
+
     /// The source side is the plain text body, the page side is drawn below; the frame says which.
     fn body(&mut self, ui: &mut Ui, host: &mut dyn crate::configure::Host) -> bool {
         if !host.frame().editable {
