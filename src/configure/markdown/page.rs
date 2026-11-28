@@ -10,9 +10,6 @@ use super::flow::Drawn;
 use super::{apply, caret, flow, map, typing};
 use crate::configure::Command;
 
-/// How long the caret stays lit, and then stays dark, before it comes back.
-const BLINK: f64 = 0.53;
-
 /// The page's cursor: what this frame laid out, and where the editor's caret falls on it.
 ///
 /// The caret itself is not kept here. It lives in the editor (`app::doc::Doc`), which is what the
@@ -28,8 +25,6 @@ pub(crate) struct Page {
     given: bool,
     /// Whether the reader is holding the button down after a press on the text.
     dragging: bool,
-    /// When the caret was last put down, so that it is lit the moment it arrives.
-    blinked: f64,
 }
 
 impl Page {
@@ -40,7 +35,6 @@ impl Page {
             shown: String::new(),
             given: false,
             dragging: false,
-            blinked: 0.0,
         }
     }
 
@@ -100,20 +94,17 @@ impl Page {
             .flatten()
         {
             commands.push(command);
-            self.blinked = ui.input(|input| input.time);
         }
-        let lit = self.caret_is_lit(ui);
-        caret::paint(ui.painter(), &self.drawn, &shown, selected, palette, lit);
-        if self.typing.focused {
-            // The caret blinks on its own clock; nothing else would ask for those frames.
-            ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(BLINK));
-        }
+        // A caret that blinks out reads as "gone" the moment a reader looks for it, and one that
+        // only shows while the invisible field happens to hold the focus vanishes whenever a
+        // click lands anywhere else. The page is the editor's view, so its caret is simply there.
+        caret::paint(ui.painter(), &self.drawn, &shown, selected, palette, true);
         commands
     }
 
     /// Press, drag, double and triple click: everything the pointer does to the selection.
     fn point_and_select(&mut self, ui: &egui::Ui, shown: &str, commands: &mut Vec<Command>) {
-        let (pressed, released, double, triple, shift, point, down, now) = ui.input(|input| {
+        let (pressed, released, double, triple, shift, point, down) = ui.input(|input| {
             let pointer = &input.pointer;
             (
                 pointer.button_pressed(egui::PointerButton::Primary),
@@ -123,7 +114,6 @@ impl Page {
                 input.modifiers.shift,
                 pointer.interact_pos(),
                 pointer.any_down(),
-                input.time,
             )
         });
         let Some(point) = point else {
@@ -138,7 +128,6 @@ impl Page {
             // The focus arrives on the next frame, and nothing else would ask for that frame, so
             // the caret asked for here would never be painted.
             ui.ctx().request_repaint();
-            self.blinked = now;
             self.dragging = true;
             commands.push(match (shift, picture_at(&self.drawn, point)) {
                 (true, _) => Command::Caret { at, extend: true },
@@ -150,7 +139,6 @@ impl Page {
             && let Some(at) = caret::near(&self.drawn, shown, point)
         {
             commands.push(Command::Caret { at, extend: true });
-            self.blinked = now;
         }
         if released {
             self.dragging = false;
@@ -169,7 +157,7 @@ impl Page {
         &mut self, ui: &egui::Ui, shown: &str, caret: usize,
         commands: &mut Vec<crate::configure::Command>,
     ) {
-        let (left, right, up, down, home, end, all, shift, now) = ui.input(|input| {
+        let (left, right, up, down, home, end, all, shift) = ui.input(|input| {
             let held = |key| input.key_pressed(key);
             (
                 held(egui::Key::ArrowLeft),
@@ -180,7 +168,6 @@ impl Page {
                 held(egui::Key::End),
                 held(egui::Key::A) && input.modifiers.command,
                 input.modifiers.shift,
-                input.time,
             )
         });
         if all {
@@ -205,20 +192,7 @@ impl Page {
         };
         if let Some(target) = target {
             commands.push(Command::Caret { at: target, extend: shift });
-            self.blinked = now;
         }
-    }
-
-    /// Whether the caret is in the lit half of its blink this frame.
-    fn caret_is_lit(&self, ui: &egui::Ui) -> bool {
-        if !self.typing.focused {
-            return false;
-        }
-        if self.dragging {
-            return true;
-        }
-        let now = ui.input(|input| input.time);
-        ((now - self.blinked) % (BLINK * 2.0)) < BLINK
     }
 }
 
