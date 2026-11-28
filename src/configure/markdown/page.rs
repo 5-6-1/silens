@@ -82,7 +82,10 @@ impl Page {
             self.drawn = flow::drawn(ui.ctx(), &laid, column, family, origin, body);
         }
         let mut commands = Vec::new();
-        self.point_and_select(ui, &shown, &mut commands);
+        // Only a press on the page itself moves the caret. The toolbar, the outline and the menu
+        // bar are all part of the same window, and a press there is not a request to move a cursor.
+        let page = ui.max_rect();
+        self.point_and_select(ui, page, &shown, &mut commands);
         let selected = span(caret, selection);
         // egui turns the copy and cut chords into `Event::Copy` / `Event::Cut` rather than key
         // presses, and they are taken here before the invisible field sees them: it would
@@ -163,7 +166,9 @@ impl Page {
     }
 
     /// Press, drag, double and triple click: everything the pointer does to the selection.
-    fn point_and_select(&mut self, ui: &egui::Ui, shown: &str, commands: &mut Vec<Command>) {
+    fn point_and_select(
+        &mut self, ui: &egui::Ui, page: egui::Rect, shown: &str, commands: &mut Vec<Command>,
+    ) {
         let (pressed, released, double, triple, shift, point, down) = ui.input(|input| {
             let pointer = &input.pointer;
             (
@@ -180,6 +185,10 @@ impl Page {
             self.dragging &= !released;
             return;
         };
+        if !page.contains(point) {
+            self.dragging &= !released;
+            return;
+        }
         if hit_at(&self.drawn, point).is_some() {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Text);
         }
