@@ -82,11 +82,28 @@ impl Page {
         }
         let mut commands = Vec::new();
         self.point_and_select(ui, &shown, &mut commands);
+        let selected = span(caret, selection);
+        // egui turns the copy and cut chords into `Event::Copy` / `Event::Cut` rather than key
+        // presses, and they are taken here before the invisible field sees them: it would
+        // otherwise answer a copy of its own (empty) text, because it is not the document.
+        let (copied, cut) = ui.input_mut(|input| {
+            let copied = input.events.contains(&egui::Event::Copy);
+            let cut = input.events.contains(&egui::Event::Cut);
+            if copied || cut {
+                input.events.retain(|event| !matches!(event, egui::Event::Copy | egui::Event::Cut));
+            }
+            (copied, cut)
+        });
+        if let Some((text, edit)) =
+            (copied || cut).then(|| take(&shown, selected.clone(), cut)).flatten()
+        {
+            ui.ctx().copy_text(text);
+            commands.extend(edit);
+        }
         let action = self.typing.frame(ui);
         if self.typing.focused {
             self.move_caret(ui, &shown, caret, &mut commands);
         }
-        let selected = span(caret, selection);
         let current = selection_is_current(source, &shown, &selected);
         let mut head = caret;
         if let Some(command) = current
@@ -202,6 +219,20 @@ fn span(caret: usize, selection: Option<(usize, usize)>) -> Range<usize> {
         Some((anchor, head)) => anchor.min(head)..anchor.max(head),
         None => caret..caret,
     }
+}
+
+/// What a copy or a cut takes: the bytes for the clipboard, and (for a cut) the edit that
+/// removes them, so the words can come back with one undo.
+pub(super) fn take(
+    shown: &str, span: Range<usize>, cut: bool,
+) -> Option<(String, Option<crate::configure::Command>)> {
+    let text = shown.get(span.clone())?;
+    if text.is_empty() {
+        return None;
+    }
+    let edit =
+        cut.then(|| crate::configure::Command::Edit { span: span.clone(), text: String::new() });
+    Some((text.to_owned(), edit))
 }
 
 /// The file offset under a point, if that point is over a run.

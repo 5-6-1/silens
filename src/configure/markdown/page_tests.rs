@@ -20,6 +20,21 @@ fn page(source: &str) -> Vec<flow::Drawn> {
     drawn
 }
 
+/// A copy takes the selected bytes and changes nothing; a cut takes them and replaces them with
+/// nothing, so one undo brings the words back.
+#[test]
+fn a_copy_takes_the_bytes_and_a_cut_also_removes_them() {
+    let source = "alpha beta\n";
+    let copied = super::take(source, 0..5, false).expect("a selection copies");
+    assert_eq!(copied.0, "alpha");
+    assert!(copied.1.is_none(), "a copy edits nothing");
+    let cut = super::take(source, 0..5, true).expect("a selection cuts");
+    assert_eq!(cut.0, "alpha");
+    assert!(matches!(cut.1, Some(crate::configure::Command::Edit { span, ref text })
+        if span == (0..5) && text.is_empty()));
+    assert!(super::take(source, 3..3, true).is_none(), "nothing selected, nothing taken");
+}
+
 /// A click on the page answers with the byte it points at, so the cursor lives in the file.
 #[test]
 fn a_click_on_the_page_lands_on_a_byte_of_the_file() {
