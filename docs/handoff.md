@@ -178,7 +178,7 @@
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1063 bin 通过、2 ignored。
-- 现行 release：`target/release/just-open.exe` 17,868,288 字节（2026-11-29 04:58），sha256 `ee9a50243a2c71537c4c78293946f8edc42f4de7127084850d156e7c4d69c334`（打字即见字、Enter 续列表之后）。
+- 现行 release：`target/release/just-open.exe` 17,869,312 字节（2026-11-29 05:31），sha256 `eef8dcf7630fa4cb54825825e13f7fd28a1bae1ab90bdf68734fe66b375c2d0e`（Tab/Shift+Tab 缩进之后）。
 
 ### 页面是一个按需重投影（`caddb37`）
 
@@ -200,6 +200,8 @@
 空列表项要自己合成一个块（`4f59143`）：pulldown-cmark 丢掉空 bullet，`- ` 这样一行在块表里根本不存在，页面对它无事可画；`page_keys::literal_block(blocks: &mut Vec<Block>, source, caret)` 在「没有块包含光标」时按光标所在行合成一个 `Kind::Paragraph` 并插进按 `source.start` 排好序的位置。
 
 Enter 续列表（`4f59143`）：`page_keys::continuation` 看光标前那行的标记——`- ` / `* ` / `+ ` 原样续，`1. ` 递增，`- [x] ` 续成 `- [ ] `，缩进保留；行里只有标记时回车删掉它、结束列表。整件事是一次 `Command::Edit`，一次撤销。
+
+Tab 缩进（`0f2a6d2`）：`src/configure/markdown/page_indent.rs` 的 `indentation` 把光标所在行加/减两个空格，再用一个 `Command::Caret` 把光标放回去。**关键在谁先拿到这个键**：`src/app/ui/tab_keys.rs` 原来把「渲染型表面」当视图，在视图里把 Tab 直接从 `input.events` 里删掉（"视图没有可缩进的东西，键也不该往后传"），于是页面根本收不到它——打字正常、Tab 完全没反应。改法：`active_aspect().edits()` 为真的渲染型表面（Markdown 页）不走 `Mode::View` 那条删除分支，键留给页面自己。
 - 收尾已做：关进程、删 `未命名`、用 `%TEMP%\settings.conf.bak` 还原 `%APPDATA%\just-open\settings.conf`、删 `%TEMP%\baseline\geo\` 与 `/tmp/*.ps1`。
 
 ### Markdown 编辑：页面和缓冲共用一个光标（`12c217a`）
