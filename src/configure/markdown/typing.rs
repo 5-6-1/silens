@@ -34,6 +34,11 @@ impl Typing {
         self.wanted = true;
     }
 
+    /// The field's id, so the page can tell whether some other widget has taken the keyboard.
+    pub(crate) fn id(&self) -> egui::Id {
+        self.id
+    }
+
     /// Draw the field and answer what the keyboard asked for.
     pub(crate) fn frame(&mut self, ui: &mut egui::Ui) -> Action {
         self.text.clear();

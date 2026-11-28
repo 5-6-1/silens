@@ -118,3 +118,95 @@ fn a_selection_from_an_older_source_is_not_current() {
     assert!(!selection_is_current("short", "same", &(0..99)));
     assert!(selection_is_current("new!", "same", &(0..0)));
 }
+
+/// A keystroke becomes one edit of the file, and the event is taken so nothing types it twice.
+#[test]
+fn a_keystroke_lands_in_the_file_once() {
+    let ctx = egui::Context::default();
+    let run = |events: Vec<egui::Event>| {
+        let mut taken = None;
+        crate::test_frame::run(&ctx, egui::RawInput { events, ..Default::default() }, |ui| {
+            taken = super::keystrokes(ui, "abc\n", 1..1, 1);
+        });
+        taken
+    };
+    let typed = run(vec![egui::Event::Text("x".into())]).expect("text becomes an edit");
+    assert!(matches!(typed, crate::configure::Command::Edit { span, ref text }
+        if span == (1..1) && text == "x"));
+    let deleted = run(vec![egui::Event::Key {
+        key: egui::Key::Backspace,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    }])
+    .expect("backspace becomes an edit");
+    assert!(matches!(deleted, crate::configure::Command::Edit { span, ref text }
+        if span == (0..1) && text.is_empty()));
+    assert!(run(Vec::new()).is_none(), "an idle frame edits nothing");
+}
+
+/// A press on the page, then a key: the word that lands is the one the reader clicked, not the
+/// start of the file. This is the whole point of the page taking the keys itself — no focus means
+/// no "the click did not take".
+#[test]
+fn a_press_then_a_key_types_where_the_press_landed() {
+    let source = "alpha beta\n";
+    let drawn = page(source);
+    let run = drawn.iter().find(|run| run.run.text.contains("beta")).expect("the word");
+    let point = egui::pos2(run.rect.left() + 3.0, run.rect.center().y);
+    let palette = *crate::theme::active();
+    let ctx = egui::Context::default();
+    let mut page = super::Page::new();
+    page.place(drawn.clone());
+    let frame = |page: &mut super::Page, input: egui::RawInput, caret: usize| {
+        let mut out = Vec::new();
+        crate::test_frame::run(&ctx, input, |ui| {
+            out = page.frame(
+                ui,
+                source,
+                600.0,
+                egui::FontFamily::Proportional,
+                egui::pos2(10.0, 5.0),
+                &palette,
+                13.0,
+                caret,
+                None,
+            );
+        });
+        out
+    };
+    let press = egui::RawInput {
+        events: vec![
+            egui::Event::PointerMoved(point),
+            egui::Event::PointerButton {
+                pos: point,
+                button: egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: egui::Modifiers::NONE,
+            },
+        ],
+        ..Default::default()
+    };
+    let commands = frame(&mut page, press, 0);
+    let caret = commands
+        .iter()
+        .find_map(|command| match command {
+            crate::configure::Command::Caret { at, .. } => Some(*at),
+            _ => None,
+        })
+        .expect("the press moves the caret");
+    assert!(run.run.source.contains(&caret), "the press landed in the word: {caret}");
+    let typed = frame(
+        &mut page,
+        egui::RawInput { events: vec![egui::Event::Text("X".into())], ..Default::default() },
+        caret,
+    );
+    let edit = typed.iter().find_map(|command| match command {
+        crate::configure::Command::Edit { span, text } => Some((span.clone(), text.clone())),
+        _ => None,
+    });
+    let (span, text) = edit.expect("the key becomes an edit");
+    assert_eq!(span, caret..caret, "it types where the press put the caret");
+    assert_eq!(text, "X");
+}
