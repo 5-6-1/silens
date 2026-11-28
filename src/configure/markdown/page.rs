@@ -266,6 +266,30 @@ pub(super) fn picture_at(drawn: &[Drawn], point: egui::Pos2) -> Option<Range<usi
     hit.galley.is_none().then(|| hit.run.picture.clone()).flatten()
 }
 
+/// The words and the address of the picture under `point`, with the span they are written in.
+///
+/// One run of the page is the whole `![description](address)`, so asking it is enough: the reader
+/// edits the two things it holds, and the answer rewrites the span.
+pub(super) fn picture_ask(
+    drawn: &[Drawn], shown: &str, point: egui::Pos2,
+) -> Option<(Range<usize>, String, String)> {
+    let hit = hit_at(drawn, point)?;
+    if hit.galley.is_some() {
+        return None;
+    }
+    let span = hit.run.picture.clone()?;
+    let url = hit.run.url.clone().unwrap_or_default();
+    // A block picture keeps the whole `![description](address)` as its run, because that is the
+    // text a reader edits; the description is the part between the brackets.
+    let raw = shown.get(span.clone()).unwrap_or_default();
+    let alt = raw
+        .strip_prefix("![")
+        .and_then(|rest| rest.split_once("]("))
+        .map(|(alt, _)| alt.to_owned())
+        .unwrap_or_default();
+    Some((span, alt, url))
+}
+
 /// A range captured from an older frame must still denote the same source text.
 fn selection_is_current(source: &str, shown: &str, selection: &Range<usize>) -> bool {
     selection.is_empty()

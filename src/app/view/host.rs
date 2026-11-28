@@ -74,6 +74,10 @@ impl Host for crate::App {
         self.apply_link(&ask);
     }
 
+    fn format_picture(&mut self, span: std::ops::Range<usize>, alt: &str, url: &str) {
+        self.apply_picture(span, alt, url);
+    }
+
     fn space_action(
         &mut self, ctx: &egui::Context, action: crate::configure::plain::keys::helix_menu::Action,
     ) {

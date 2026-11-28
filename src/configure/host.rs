@@ -83,6 +83,9 @@ pub(crate) trait Host {
     /// this is that door, and it is the only one a layer gets to the document.
     fn format_link(&mut self, text: &str, url: &str);
 
+    /// Write `![alt](url)` over the span a picture occupied, as one undo step.
+    fn format_picture(&mut self, span: std::ops::Range<usize>, alt: &str, url: &str);
+
     /// Carry out the row a prefix card chose.
     fn space_action(&mut self, ctx: &egui::Context, action: super::plain::keys::helix_menu::Action);
 

@@ -30,6 +30,7 @@ pub(crate) mod page_frame;
 pub(crate) mod page_indent;
 pub(crate) mod page_input;
 pub(crate) mod page_keys;
+pub(crate) mod picture;
 pub(crate) mod select;
 pub(crate) mod side;
 pub(crate) mod style;
@@ -80,6 +81,10 @@ impl Render for MarkdownRender {
     }
 
     fn draw(&mut self, ui: &mut Ui, view: &mut View<'_>) {
+        // The dialog writes through the host, not a command: nothing else would tell the page.
+        if picture::take_refresh(ui.ctx()) {
+            self.page.refresh();
+        }
         let phase = std::time::Instant::now();
         let mut offset = view.scroll_offset;
         let mut pending = view.scroll_pending;
@@ -90,7 +95,7 @@ impl Render for MarkdownRender {
 
         style::apply(ui, size, &view.font.family, &palette);
 
-        // The fence's painter reads the surface from the context, not from the style above.
+        // The fence's painter reads its surface from the context, not from the style above.
         ui.ctx().data_mut(|data| {
             data.insert_temp(egui::Id::unique("just-open/code-surface"), palette.code_surface());
         });
@@ -137,8 +142,7 @@ impl Render for MarkdownRender {
             true => self.nav.match_offset(self.page.rects()),
             false => None,
         };
-        // Enter / Shift+Enter in the find bar: move the *visible* match, which is what makes
-        // finding feel like finding rather than just counting.
+        // Enter / Shift+Enter in the find bar moves the *visible* match, not just the count.
         let (nonce, delta) = view.find_advance;
         if nonce != self.last_find_nonce {
             self.last_find_nonce = nonce;
@@ -341,3 +345,6 @@ mod rhythm_tests;
 #[cfg(test)]
 #[path = "page_link_tests.rs"]
 mod link_tests;
+#[cfg(test)]
+#[path = "page_picture_tests.rs"]
+mod picture_tests;

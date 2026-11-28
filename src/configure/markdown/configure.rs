@@ -73,7 +73,15 @@ impl crate::configure::Configure for MarkdownConfigure {
         if let Some((text, url)) = side::modal(ctx) {
             host.format_link(&text, &url);
         }
-        was_up
+        // The picture dialog answers with a span, not a link: the page's own picture is one run of
+        // `![alt](src)`, and changing either half is one replacement of that run.
+        let picture_up = super::picture::ask(ctx).is_some();
+        if let Some((span, alt, url)) = super::picture::modal(ctx) {
+            host.format_picture(span, &alt, &url);
+            super::picture::set_refresh(ctx);
+            ctx.request_repaint();
+        }
+        was_up || picture_up
     }
 }
 impl RenderConfigure for MarkdownConfigure {

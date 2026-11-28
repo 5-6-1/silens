@@ -3,7 +3,7 @@
 //! Kept beside `page` rather than inside it: the page's job is to draw what a projection found,
 //! and these are the two ways the reader asks for a different byte to be the caret.
 
-use super::page::{Page, hit_at, link_at, picture_at, task_at};
+use super::page::{Page, hit_at, link_at, picture_ask, picture_at, task_at};
 use crate::configure::Command;
 use crate::configure::markdown::caret;
 
@@ -34,6 +34,19 @@ impl Page {
         }
         if hit_at(&self.drawn, point).is_some() {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Text);
+        }
+        // A double click on a picture asks what it should show: the description a reader hears and
+        // the file it reads from are both in its source, so the answer replaces that one span.
+        if released
+            && double
+            && let Some((span, alt, url)) = picture_ask(&self.drawn, shown, point)
+        {
+            super::picture::set_ask(
+                ui.ctx(),
+                Some(super::picture::PictureAsk { alt, url, span, opened: 0.0 }),
+            );
+            ui.ctx().request_repaint();
+            return;
         }
         if pressed && let Some(at) = caret::near(&self.drawn, shown, point) {
             self.typing.focus();
