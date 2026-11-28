@@ -178,7 +178,7 @@
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1063 bin 通过、2 ignored。
-- 现行 release：`target/release/just-open.exe` 17,880,064 字节（2026-11-29 06:20），sha256 `758ea800b8753c7d9d3f72e27a7db31f3edae9a3316c7c027bbce4467d1471da`（图片说明与地址可改之后）。
+- 现行 release：`target/release/just-open.exe` 17,880,576 字节（2026-11-29 06:33），sha256 `5e39da7acb26d597177bd34f6519a59de41630ecf1138549b1593fd2eb1a24e1`（空行隔开的任务项也有框之后）。
 
 ### 页面是一个按需重投影（`caddb37`）
 
@@ -204,6 +204,10 @@
 Tab 缩进（`0f2a6d2`）：`src/app/ui/tab_keys.rs` 里 `Mode::View` 会把 Tab 从事件流里**删掉**（它当那是"切换视图"的键），而 Markdown 页的 aspect 是渲染型 → `mode = View`，所以 Tab 在页面代码跑之前就没了（日志 `keys: 0 events`）。修法不是绕开而是加一条 `Mode::View if edits => {}`：可编辑的视图页把 Tab 留下来，纯文本页仍走 `reindent`（4 空格）。页面的 `page_indent::indentation` 在行首加/删两个空格并让光标跟着走。
 
 图片的说明与地址（`ab1402f`）：块级图片在页面里是**一条 run**，`text` 就是整个 `![说明](地址)`、`source` 就是它占的字节——所以"改图片"就是换掉这一段。双击图片（`page::picture_ask` 只认 `galley.is_none()` 的 run）弹出 `src/configure/markdown/picture.rs` 的卡片，说明由 `shown[span]` 里 `strip_prefix("![")` + `split_once("](")` 取（不能拿 `run.text`，那是整段），回车或「替换」→ `host.format_picture(span, alt, url)` → `edit_span` 一次替换、一次撤销。对话框写的是文档而不是命令，所以它自己 `set_refresh` + `request_repaint`，`draw` 开头 `take_refresh` 时 `page.refresh()`。
+
+空行隔开的任务项（`0d180b2`）：一行空行会把一个列表切成两个，pulldown-cmark 报第二项时**不再报列表**，而页面是从 `block.list.marker` 决定画不画方框的，于是第二项的字还在、框没了。`flow::marker` 现在在没有列表但 `block.task` 有时按勾选状态给出 `☐ `/`☑ `，框和勾都回来了（`a_task_item_keeps_its_box_across_a_blank_line` 钉住两种状态）。
+
+表格单元格与渲染态替换本来就走同一条路：光标落在格子里那个字节上，打字就是替换那段区间（`| ab | cd |` 里点 ab 后面打 X → `| abX | cd |`，表格仍是表格）；拖选一段再打字就是替换选中的字节（`第一段 你好 世界。` 选中 `好 世` 打 AB → `第一段 你AB界。`）。所以这两条不需要新的浮层，需要的是"光标就是文档的光标"这一条一直成立。
 
 Enter 续列表（`4f59143`）：`page_keys::continuation` 看光标前那行的标记——`- ` / `* ` / `+ ` 原样续，`1. ` 递增，`- [x] ` 续成 `- [ ] `，缩进保留；行里只有标记时回车删掉它、结束列表。整件事是一次 `Command::Edit`，一次撤销。
 
