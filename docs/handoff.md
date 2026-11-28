@@ -178,7 +178,20 @@
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1063 bin 通过、2 ignored。
-- 现行 release：`target/release/just-open.exe` 17,825,280 字节（2026-11-28 15:32），sha256 `1c1bba79ab145360a85926eddbe137223b18a93de63842492dade33d5f77f830`（一帧的每个键都收、输入法只收 commit 之后）。
+- 现行 release：`target/release/just-open.exe` 17,861,632 字节（2026-11-28 18:00），sha256 `6022117247f5dee84e6c74e7eae2acbf116891de66acd2f31e25f046b81491a6`（页面只在被要求时才重新排版之后）。
+
+### 页面是一个按需重投影（`caddb37`）
+
+页面不是文件的实时镜像：它记住上一次排好的几何，打字时不重排、点到别处也不重排，只在
+
+- 工具栏「刷新」（`Command::Refresh`），
+- 改结构的命令（`Format` / `Task` / 表格增删与对齐 / `Save`），
+
+这两种时候才用当前文件重新排一遍。中间那些帧是纯重绘：`flow_draw::paint` 把上一次投影算好的 `Galley` 放回原矩形（`flow_picture::cached` 重画图片、`flow_task`/`flow_marker` 重画笔与圆点），失败点一个不留——`Page::keep` 只换矩形，不改「我正在显示哪份文本」。
+
+落后时页面右上角写「未刷新」，光标与选区都按旧投影的字符边界夹一遍再画（`clamp`），所以打字时光标留在原处、不会跳。
+
+工具栏的顺序是「刷新 / H1 / ≡ / B I S」，链接与表格收在 `≡` 里：750 逻辑宽的窗口里格式条本来就会顶到右端的「Markdown 编辑」上，`toolbar::bar` 现在按 `available_width() - RESERVED(190)` 逐项递减，放不下的不画（命令仍在菜单里）。
 - 收尾已做：关进程、删 `未命名`、用 `%TEMP%\settings.conf.bak` 还原 `%APPDATA%\just-open\settings.conf`、删 `%TEMP%\baseline\geo\` 与 `/tmp/*.ps1`。
 
 ### Markdown 编辑：页面和缓冲共用一个光标（`12c217a`）
