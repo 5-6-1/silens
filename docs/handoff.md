@@ -178,7 +178,7 @@
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1063 bin 通过、2 ignored。
-- 现行 release：`target/release/just-open.exe` 17,869,312 字节（2026-11-29 05:31），sha256 `eef8dcf7630fa4cb54825825e13f7fd28a1bae1ab90bdf68734fe66b375c2d0e`（Tab/Shift+Tab 缩进之后）。
+- 现行 release：`target/release/just-open.exe` 17,869,824 字节（2026-11-29 05:48），sha256 `2565ca2fcc0dd5e8cffcc626864fabf36580e1e43a802866d819af7f8f28da78`（Tab 缩进与点链接之后）。
 
 ### 页面是一个按需重投影（`caddb37`）
 
@@ -198,6 +198,10 @@
 一帧两件事（`4f59143`）：命令是在这一帧画完之后才跑的，所以投影发起的「下一帧再画」必须由 shell 兑现——`Render::wants_repaint` 返回真时 `src/app/view/render/renderer.rs` 调 `ui.ctx().request_repaint()`；否则窗口空闲，页面停在按键之前的画面，状态栏却说它过期了。
 
 空列表项要自己合成一个块（`4f59143`）：pulldown-cmark 丢掉空 bullet，`- ` 这样一行在块表里根本不存在，页面对它无事可画；`page_keys::literal_block(blocks: &mut Vec<Block>, source, caret)` 在「没有块包含光标」时按光标所在行合成一个 `Kind::Paragraph` 并插进按 `source.start` 排好序的位置。
+
+点链接（`dd788e4`）：**用光标判命中，不用矩形**。`page::link_at(drawn, at)` 看哪条带 `url` 的 run 的 `source` 盖住了光标那个字节（末端也算），命中就 `ctx.open_url` 并 `return`——不移动光标。原因：`run.rect` 是字形的紧框，指针高一点低一点就落到段落上，`hit_at` 直接返回 None（实机日志 `press: point=[290.0 160.5] hit=None`），而 `caret::near` 有「取最近矩形」的兜底，所以按光标判即可。去向由 `src/app/view/links.rs` 定：`http(s)`/`mailto` → 系统浏览器（Windows `explorer.exe`），`file:` → 本程序开一个标签，其余忽略。
+
+Tab 缩进（`0f2a6d2`）：`src/app/ui/tab_keys.rs` 里 `Mode::View` 会把 Tab 从事件流里**删掉**（它当那是"切换视图"的键），而 Markdown 页的 aspect 是渲染型 → `mode = View`，所以 Tab 在页面代码跑之前就没了（日志 `keys: 0 events`）。修法不是绕开而是加一条 `Mode::View if edits => {}`：可编辑的视图页把 Tab 留下来，纯文本页仍走 `reindent`（4 空格）。页面的 `page_indent::indentation` 在行首加/删两个空格并让光标跟着走。
 
 Enter 续列表（`4f59143`）：`page_keys::continuation` 看光标前那行的标记——`- ` / `* ` / `+ ` 原样续，`1. ` 递增，`- [x] ` 续成 `- [ ] `，缩进保留；行里只有标记时回车删掉它、结束列表。整件事是一次 `Command::Edit`，一次撤销。
 
