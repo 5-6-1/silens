@@ -69,6 +69,7 @@ impl Host for crate::App {
         let ask = crate::configure::markdown::side::LinkAsk {
             text: text.to_owned(),
             url: url.to_owned(),
+            opened: 0.0,
         };
         self.apply_link(&ask);
     }

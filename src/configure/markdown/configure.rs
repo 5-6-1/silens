@@ -39,6 +39,18 @@ impl crate::configure::Configure for MarkdownConfigure {
     fn document_tools(&self, ui: &mut egui::Ui) -> Option<crate::configure::Command> {
         let mut format = None;
         toolbar::bar(ui, &mut format);
+        // The link button asks for an address before it writes anything: a link without one is
+        // not a link, and the address is the only part the source cannot supply.
+        if format == Some(crate::configure::markdown::format::Format::Link) {
+            side::set_ask(
+                ui.ctx(),
+                Some(side::LinkAsk { text: String::new(), url: String::new(), opened: 0.0 }),
+            );
+            // The dialog is drawn by the next frame's overlays; without a repaint there is no
+            // next frame and the button would look dead.
+            ui.ctx().request_repaint();
+            return None;
+        }
         format.map(crate::configure::Command::Format)
     }
 

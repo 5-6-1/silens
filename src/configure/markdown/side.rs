@@ -14,6 +14,10 @@ use crate::*;
 pub(crate) struct LinkAsk {
     pub(crate) text: String,
     pub(crate) url: String,
+    /// When the card went up. The click that opened it is still in the frame's input while the
+    /// card first draws, and without this grace that same click reads as a click outside and
+    /// closes the dialog in the frame it appeared.
+    pub(crate) opened: f64,
 }
 
 /// Where the dialog keeps what the reader has typed.
@@ -37,7 +41,11 @@ pub(crate) fn ask(ctx: &egui::Context) -> Option<LinkAsk> {
 
 /// Open, update, or (`None`) close the dialog.
 pub(crate) fn set_ask(ctx: &egui::Context, ask: Option<LinkAsk>) {
-    if let Some(ask) = ask {
+    if let Some(mut ask) = ask {
+        // The first call stamps when the card went up; the per-frame updates keep that stamp.
+        if ask.opened == 0.0 {
+            ask.opened = ctx.input(|input| input.time);
+        }
         ctx.data_mut(|data| data.insert_temp::<LinkAsk>(ask_id(), ask));
     } else {
         ctx.data_mut(|data| data.remove_temp::<LinkAsk>(ask_id()));
@@ -229,7 +237,7 @@ impl App {
                     .unwrap_or_default()
             })
             .unwrap_or_default();
-        set_ask(ctx, Some(LinkAsk { text: selection, url: String::new() }));
+        set_ask(ctx, Some(LinkAsk { text: selection, url: String::new(), opened: 0.0 }));
     }
 
     /// Draw the link dialog and answer what the reader asked for.
@@ -294,8 +302,10 @@ impl App {
             return Some((ask.text, ask.url));
         }
         let escape = ctx.input(|input| input.key_pressed(egui::Key::Escape));
-        let clicked_outside =
-            ctx.input(|input| input.pointer.any_click()) && !response.response.contains_pointer();
+        let now = ctx.input(|input| input.time);
+        let clicked_outside = now > ask.opened + 0.1
+            && ctx.input(|input| input.pointer.any_click())
+            && !response.response.contains_pointer();
         if cancel || escape || clicked_outside {
             set_ask(ctx, None);
             return None;

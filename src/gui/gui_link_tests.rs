@@ -18,6 +18,7 @@ fn the_dialogs_answer_is_written_into_the_document() {
         Some(crate::configure::markdown::side::LinkAsk {
             text: "more".to_owned(),
             url: "https://e.com".to_owned(),
+            opened: 0.0,
         }),
     );
     let input = egui::RawInput {
@@ -52,6 +53,7 @@ fn the_link_dialog_takes_the_keyboard() {
         Some(crate::configure::markdown::side::LinkAsk {
             text: "more".to_owned(),
             url: String::new(),
+            opened: 0.0,
         }),
     );
     let show = egui::RawInput {
