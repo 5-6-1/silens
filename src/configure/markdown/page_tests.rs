@@ -1,4 +1,4 @@
-use super::{offset_at, picture_at, selection_is_current};
+use super::{offset_at, picture_at, selection_is_current, task_at};
 use crate::configure::markdown::caret;
 use crate::configure::markdown::flow;
 use crate::configure::markdown::map;
@@ -247,4 +247,22 @@ fn a_press_then_a_key_types_where_the_press_landed() {
     let (span, text) = edit.expect("the key becomes an edit");
     assert_eq!(span, caret..caret, "it types where the press put the caret");
     assert_eq!(text, "X");
+}
+
+#[test]
+fn a_press_on_a_task_box_asks_for_a_toggle() {
+    let source = "- [ ] 待办\n- [x] 完成\n";
+    let drawn = page(source);
+    let boxed = drawn
+        .iter()
+        .find(|run| run.run.text.starts_with(['☐', '☑']))
+        .expect("the page draws a box for a task line");
+    assert_eq!(
+        task_at(&drawn, boxed.rect.center()),
+        Some(boxed.run.source.start),
+        "the box answers with the byte the toggle starts from"
+    );
+    let words =
+        drawn.iter().find(|run| run.run.text.contains("待办")).expect("the words follow the box");
+    assert_eq!(task_at(&drawn, words.rect.center()), None, "the words are text, not a box");
 }

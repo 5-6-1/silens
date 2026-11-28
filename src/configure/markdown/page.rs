@@ -84,7 +84,9 @@ impl Page {
         let mut commands = Vec::new();
         // Only a press on the page itself moves the caret. The toolbar, the outline and the menu
         // bar are all part of the same window, and a press there is not a request to move a cursor.
-        let page = ui.max_rect();
+        // The page reaches as far as what it drew: a task box and a picture hang outside the
+        // column the text sits in, and a press on either of them is still a press on the page.
+        let page = self.drawn.iter().fold(ui.max_rect(), |rect, run| rect.union(run.rect));
         self.point_and_select(ui, page, &shown, &mut commands);
         let selected = span(caret, selection);
         // egui turns the copy and cut chords into `Event::Copy` / `Event::Cut` rather than key
@@ -198,6 +200,12 @@ impl Page {
             // the caret asked for here would never be painted.
             ui.ctx().request_repaint();
             self.dragging = true;
+            // The box in front of a task line is a thing to press, not a place to put a caret:
+            // a reader who clicks it wants the task to change, the way a box on paper does.
+            if let Some(boxed) = task_at(&self.drawn, point) {
+                commands.push(Command::Task { at: boxed });
+                return;
+            }
             commands.push(match (shift, picture_at(&self.drawn, point)) {
                 (true, _) => Command::Caret { at, extend: true },
                 (false, Some(picture)) => Command::Select { span: picture },
@@ -289,6 +297,14 @@ fn hit_at(drawn: &[Drawn], point: egui::Pos2) -> Option<&Drawn> {
         let right = right.rect.width() * right.rect.height();
         left.total_cmp(&right)
     })
+}
+
+/// The line whose task box sits under `point`: the box is a thing to press, not a caret place.
+fn task_at(drawn: &[Drawn], point: egui::Pos2) -> Option<usize> {
+    drawn
+        .iter()
+        .find(|run| run.run.text.starts_with(['☐', '☑']) && run.rect.contains(point))
+        .map(|run| run.run.source.start)
 }
 
 /// A painted image has no character cells: clicking it selects its entire Markdown construct.
