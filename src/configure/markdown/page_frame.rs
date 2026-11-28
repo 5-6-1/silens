@@ -15,9 +15,10 @@ pub(super) fn report(
 ) {
     let used = (bottom - start.y).max(1.0) + 12.0;
     ui.allocate_exact_size(egui::vec2(ui.available_width(), used), egui::Sense::hover());
-    // The page is a projection, so it can lag: while the file says something the page has not
-    // drawn yet, say so instead of passing the old picture off as the file.
-    if page.stale(source) {
+    // The page is a projection, so it can lag twice over: the file may say something the page has
+    // not drawn yet, and the reader may have typed marks the page has not rendered yet. Both are
+    // "this is not the page you would get from the file", so both say so.
+    if page.stale(source) || page.typing_marks() {
         ui.painter().text(
             ui.max_rect().right_top() + egui::vec2(-10.0, 24.0),
             egui::Align2::RIGHT_TOP,

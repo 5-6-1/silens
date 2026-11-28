@@ -31,6 +31,7 @@ pub(crate) mod page_input;
 pub(crate) mod page_keys;
 pub(crate) mod select;
 pub(crate) mod side;
+pub(crate) mod style;
 pub(crate) mod table;
 pub(crate) mod task;
 pub(crate) mod toolbar;
@@ -48,9 +49,7 @@ pub struct MarkdownRender {
     nav: navigation::Navigation,
     /// A width the reader dragged the outline to, in points.
     outline_width: Option<f32>,
-    /// The page's top-level blocks this frame, in screen points, paired with their source bytes.
-    /// The block the reader is editing, if any.
-    /// Where the page's caret sits in the file, and where this frame laid the runs out.
+    /// The last projection: its runs, where they landed, and the text it was made from.
     page: page::Page,
 }
 
@@ -58,6 +57,11 @@ impl Render for MarkdownRender {
     /// A command changed the file, so the page owes the reader a new projection of it.
     fn refreshed(&mut self) {
         self.page.refresh();
+    }
+
+    /// Typing shows the words at once; the markup they spell out waits for 「刷新」.
+    fn typed(&mut self) {
+        self.page.typed();
     }
 
     /// The source side is the plain text body, the page side is drawn below; the frame says which.
@@ -78,32 +82,7 @@ impl Render for MarkdownRender {
         let size = view.params.get("size").copied().unwrap_or(13.0);
         let palette = *view.palette;
 
-        // The library follows the ambient text styles; same size as the editor, so no resize.
-        {
-            // The family comes from the 排版 sheet, the size from the parameter.
-            let family = view.font.family.clone();
-            let style = ui.style_mut();
-            style
-                .text_styles
-                .insert(egui::TextStyle::Body, egui::FontId::new(size, family.clone()));
-            style
-                .text_styles
-                .insert(egui::TextStyle::Small, egui::FontId::new(size * 0.85, family.clone()));
-            // Code keeps the body's family: the reader chose one face for this configuration.
-            style.text_styles.insert(egui::TextStyle::Monospace, egui::FontId::new(size, family));
-            // A link has to look like something you can touch.
-            style.visuals.hyperlink_color = palette.accent;
-            // The fence has to look like a surface of its own, so it takes the code colour.
-            style.visuals.extreme_bg_color = palette.code_surface();
-            // A fence is drawn by a `TextEdit`, which prefers `text_edit_bg_color`: say it so a
-            // theme pack that sets the other one cannot lose the surface.
-            style.visuals.text_edit_bg_color = Some(palette.code_surface());
-            // 1.5 line height, measured off Zed and Quick Look; block margins carry the gap,
-            // so the flow adds no vertical spacing of its own.
-            style.spacing.item_spacing = egui::vec2(size * 0.35, 0.0);
-            // Grid rows (tables) take their minimum height from interact_size.
-            style.spacing.interact_size.y = size * 0.82;
-        }
+        style::apply(ui, size, &view.font.family, &palette);
 
         // The fence's painter reads the surface from the context, not from the style above.
         ui.ctx().data_mut(|data| {
@@ -245,7 +224,13 @@ impl Render for MarkdownRender {
                         ui.style_mut().visuals.extreme_bg_color = palette.code_surface();
                         ui.style_mut().visuals.text_edit_bg_color = Some(palette.code_surface());
                         let origin = ui.next_widget_position();
-                        let blocks = map::blocks(&blocks_of);
+                        let mut blocks = map::blocks(&blocks_of);
+                        // While the reader is typing, the block the caret is in is drawn as the
+                        // characters that were typed: `**a**` stays four characters until 「刷新」
+                        // renders it. Every other block is the file's own rendering, unchanged.
+                        if self.page.typing_marks() {
+                            page_keys::literal_block(&mut blocks, &blocks_of, view.caret);
+                        }
                         // Furniture belongs below the labels. The previous pass has the rectangles
                         // egui really allocated; estimating a second layout here would put a table's
                         // band and rules somewhere other than its cells.

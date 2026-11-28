@@ -28,6 +28,10 @@ pub(crate) struct Page {
     given: bool,
     /// Whether the reader is holding the button down after a press on the text.
     pub(super) dragging: bool,
+    /// Whether the reader has typed since the page was last asked to render the markup. While it
+    /// is set the page still lays itself out — the words have to appear — but the marks the reader
+    /// typed stay marks: `**a**` is four characters until 「刷新」 renders it.
+    typed: bool,
 }
 
 impl Page {
@@ -39,6 +43,7 @@ impl Page {
             fresh: true,
             given: false,
             dragging: false,
+            typed: false,
         }
     }
 
@@ -50,6 +55,18 @@ impl Page {
     /// Ask for a new projection: the command that just ran changed what the page should look like.
     pub(crate) fn refresh(&mut self) {
         self.fresh = true;
+        self.typed = false;
+    }
+
+    /// The reader typed: show the words, but do not render the markup they typed yet.
+    pub(crate) fn typed(&mut self) {
+        self.fresh = true;
+        self.typed = true;
+    }
+
+    /// Whether the marks on screen are what the reader typed rather than what the page rendered.
+    pub(crate) fn typing_marks(&self) -> bool {
+        self.typed
     }
 
     /// Whether what is on screen still came from a different text than the file's.

@@ -292,6 +292,7 @@ impl App {
     /// Execute a command a renderer raised (WebView shortcuts arrive this way).
     pub(crate) fn run_command(&mut self, command: configure::Command) {
         let structural = command.structural();
+        let typed = matches!(command, configure::Command::Edit { .. });
         match command {
             configure::Command::Save => {
                 let index = self.active;
@@ -336,6 +337,9 @@ impl App {
         }
         if structural && let Some(render) = self.render.as_mut() {
             render.refreshed();
+        } else if typed && let Some(render) = self.render.as_mut() {
+            // The words have to appear as they are typed; only the marks around them wait.
+            render.typed();
         }
     }
 }

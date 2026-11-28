@@ -127,3 +127,32 @@ pub(super) fn keystrokes(
     }
     commands
 }
+
+/// Draw the block the caret is in as the characters the reader typed.
+///
+/// The page is a projection, and a projection that rendered every mark the instant it was typed
+/// would turn `**a**` bold while the reader was still deciding. The words still have to appear, so
+/// the block keeps its place and its wrapping: only its runs are folded into one plain run of the
+/// source it covers.
+pub(crate) fn literal_block(blocks: &mut [super::map::Block], source: &str, caret: usize) {
+    let Some(block) = blocks.iter_mut().find(|block| block.source.contains(&caret)) else {
+        return;
+    };
+    // A fence, a picture or a task box is a shape the page draws rather than a line of prose; the
+    // reader typing next to one is not asking for that shape to become text.
+    if block.task.is_some() || block.lang.is_some() || block.source.is_empty() {
+        return;
+    }
+    let span = block.source.clone();
+    let Some(text) = source.get(span.clone()) else {
+        return;
+    };
+    let text = text.trim_end_matches(['\n', '\r']).to_owned();
+    block.runs = vec![super::map::Run {
+        text,
+        source: span,
+        style: super::map::Style::Plain,
+        url: None,
+        picture: None,
+    }];
+}

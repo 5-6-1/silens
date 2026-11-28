@@ -43,14 +43,12 @@ pub(crate) static CONFIGURES: [&dyn Configure; 7] = [
     &DefaultConfigure,
 ];
 
-/// Index of the universal fallback inside [`CONFIGURES`].
+/// Index of the universal fallback inside [`CONFIGURES`], and of the read-only one a large file
+/// opens with.
 pub(crate) const PLAIN_CONFIG: usize = 6;
-
-/// Index of the read-only configuration, which a large file opens with.
 pub(crate) const READ_ONLY_CONFIG: usize = 5;
 
-/// The index of a configuration by name, resolving the names that were merged away: a
-/// `settings.conf` or session line that still says 纯文本 or 高亮 has to keep working.
+/// Index by name, resolving names that were merged away (纯文本/高亮 still have to work).
 pub(crate) fn by_name(name: &str) -> Option<usize> {
     let name = match name {
         "纯文本" | "高亮" => "默认",
@@ -82,10 +80,8 @@ pub(crate) use command::{Align, Command};
 /// Everything a renderer may touch for one frame.
 pub struct View<'a> {
     pub doc: &'a mut Document,
-    /// Content width in points; rasterising renderers target this.
+    /// Content width in points; rasterising renderers target this, 1.0 meaning 100%.
     pub width: f32,
-    /// 1.0 = 100%.
-
     /// Scroll position for this tab, in points. Text renderers own the scrolling
     /// and write the resulting offset back here so switching modes keeps the place.
     pub scroll_offset: f32,
@@ -179,6 +175,10 @@ pub trait Render {
     /// A command the shell just ran changed the document: a page that projects the file may now
     /// have to project it again. A renderer that reads the file each frame does nothing here.
     fn refreshed(&mut self) {}
+
+    /// The reader typed into the document. A projection still has to show the words that arrived,
+    /// but it need not render the marks around them until something asks for that.
+    fn typed(&mut self) {}
 
     /// The source byte under a point of this renderer's own surface.
     ///
