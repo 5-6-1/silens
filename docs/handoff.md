@@ -173,7 +173,7 @@
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1063 bin 通过、2 ignored。
-- 现行 release：`target/release/just-open.exe` 17,816,576 字节（2026-11-28 11:04），sha256 `79454fd357bcbaca047a573f4ee0948ea415d67c830bb1d617b03b4d7680d4e1`（光标常驻之后）。
+- 现行 release：`target/release/just-open.exe` 17,820,672 字节（2026-11-28 11:34），sha256 `bbfc6044671e3a4f821a6b0af5f2e94497cd38ec4a6e3f736035a571cb2e18e0`（复制/剪切之后）。
 - 收尾已做：关进程、删 `未命名`、用 `%TEMP%\settings.conf.bak` 还原 `%APPDATA%\just-open\settings.conf`、删 `%TEMP%\baseline\geo\` 与 `/tmp/*.ps1`。
 
 ### Markdown 编辑：页面和缓冲共用一个光标（`12c217a`）
@@ -192,6 +192,7 @@
 - 用 Windows computer-use 插件做过实机验收（本机唯一可靠的键盘注入方式，见下）：单击落光标 → 打字（含中文剪贴板粘贴）→ 退格 → Shift+→ 扩选（色带在字下、光标在右缘）→ Ctrl+A 全选 → Ctrl+Z 撤销，状态栏 `3:11`/`3:13`/`3:15` 与页面一致。
 - 环境坑（下次别再花时间）：本机的 `powershell -NoProfile -Command` 每次都是新进程，它自己的控制台会抢前台，所以 `SetForegroundWindow` 与 `keybd_event` 必须在**同一个** powershell 里连着做；`--cmd keys` 的注入要等窗口真的出帧。**可靠的做法是 Windows computer-use 插件**（`windows_computer_use_click` + `windows_computer_use_type_text` + `windows_computer_use_keypress`，按 `nativeWindowHandle` 定位窗口），它点得进去、也打得进去。
 - 一个偶发：`gui_caret_tests::every_caret_sits_on_the_glyph_it_covers` 在全量并行跑时偶有一次失败，单跑与连续两次全量都通过；下次若再现，先查字体/主题的并行初始化，而不是断言本身。
+- 复制与剪切（`79df3d8`）：egui 把 Ctrl+C / Ctrl+X 合成 `Event::Copy` / `Event::Cut`（**不是** `Key::C` 按下），而隐藏 `TextEdit` 会用它们复制自己那份空文本。所以 `page.rs` 在 `typing.frame(ui)` **之前**从 `input.events` 里取走这两个事件：复制把选中字节交给 `ui.ctx().copy_text(...)`，剪切再推一条 `Command::Edit { span, text: "" }`（一次替换 = 一次撤销）。粘贴不用自己写：`Event::Paste` 仍由隐藏 `TextEdit` 变成 `Action::Insert`，同样替换整个选区。
 
 ### 字号：页面用的是配置里的字号（`25be408`）
 
