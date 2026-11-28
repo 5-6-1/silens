@@ -173,7 +173,7 @@
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1045 bin 通过、2 ignored。
-- 现行 release：`target/release/just-open.exe` 17,816,576 字节（2026-11-28 09:30），sha256 `1164394232c6956c69a800658ddc9c8c403c6297ccf967845a010437976a9c07`（光标与选择之后）。
+- 现行 release：`target/release/just-open.exe` 17,817,600 字节（2026-11-28 09:38），sha256 `d36bc2a3ad6fde4a6deb9c4204de6bdf9a1d1aee3de25ddb2ed77a5b70075e6b`（光标、选择与可命名的方向键之后）。
 - 收尾已做：关进程、删 `未命名`、用 `%TEMP%\settings.conf.bak` 还原 `%APPDATA%\just-open\settings.conf`、删 `%TEMP%\baseline\geo\` 与 `/tmp/*.ps1`。
 
 ### 字号：页面用的是配置里的字号（`25be408`）
@@ -253,5 +253,6 @@
   离开页面（`settle`）才重新投影。
 - 验证手法：`target/drag-just-open.ps1`（`-FromX/-FromY/-ToX/-ToY/-Double/-Triple`，`SetCursorPos` +
   `mouse_event`）与 `target/keys-just-open.ps1`（`-Key/-Shift/-Ctrl/-Times`，`keybd_event`）。
-  **`--cmd keys` 不能发方向键**：`src/app/control/control_keys.rs` 的 `named()` 只认单字符与
-  Enter/Esc/Tab/Backspace/Delete/Space，`S-Right` 会报 `unknown key`；真键盘注入才能测方向键。
+  `--cmd keys` 原先发不了方向键（`control_keys::named()` 只认单字符与 Enter/Esc/Tab/Backspace/
+  Delete/Space，`S-Right` 报 `unknown key`）；已补 `Left/Right/Up/Down/Home/End/PageUp/PageDown`
+  与 `ArrowLeft` 这类长名（`8f1d96e`），现在 `--cmd keys S-Right S-Right` 就能驱动光标。
