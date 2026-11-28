@@ -172,9 +172,23 @@
 - 本机屏幕 1560×1040 物理、DPI 192（逻辑 780×520），**复现不出基线的 1500×982 逻辑窗口**；因此对照一律换算成逻辑点逐块比，不做整图叠图。辅助脚本：`target/capture-just-open.ps1`（按窗口矩形截图）、`target/click-just-open.ps1 -X -Y [-Wheel -720]`（Win32 SendInput，坐标是物理像素）。
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
-- 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1045 bin 通过、2 ignored。
-- 现行 release：`target/release/just-open.exe` 17,817,600 字节（2026-11-28 09:38），sha256 `d36bc2a3ad6fde4a6deb9c4204de6bdf9a1d1aee3de25ddb2ed77a5b70075e6b`（光标、选择与可命名的方向键之后）。
+- 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1063 bin 通过、2 ignored。
+- 现行 release：`target/release/just-open.exe` 17,817,600 字节（2026-11-28 10:25），sha256 `885477a3fee53b285ff2aa8447187d5cb83d02cb681337cf47d617e42db88245`（页面与缓冲共用一个光标之后）。
 - 收尾已做：关进程、删 `未命名`、用 `%TEMP%\settings.conf.bak` 还原 `%APPDATA%\just-open\settings.conf`、删 `%TEMP%\baseline\geo\` 与 `/tmp/*.ps1`。
+
+### Markdown 编辑：页面和缓冲共用一个光标（`12c217a`）
+
+- 症状（用户报的）：点击光标常常不生效、光标乱动、编辑完视觉光标跳回块首，并且「视觉光标与实际光标」是两个。
+- 根因：页面自己养了一份光标。`src/configure/markdown/page.rs` 曾有 `caret: select::Selection`，而真正的光标在 `crate::app::doc::Doc`（`state.edit.editor`），状态栏、撤销、保存、其它配置全读后者。于是点击要先让隐藏 `TextEdit` 拿到焦点才「生效」（焦点下一帧才到 → 常常不生效）、`Page::new()` 从 0 开始、`refresh()` 把选区塌成 head。
+- 修法：页面只**请求**移动，不自己存。
+  - `src/configure/command.rs` 增 `Caret { at: usize, extend: bool }` 与 `Select { span: Range<usize> }`；
+  - `src/configure/mod.rs` 的 `View` 增 `pub caret: usize` / `pub selection: Option<(usize, usize)>`，由 `src/app/view/render/renderer.rs` 在拆分借用前从 `state.edit.editor` 读出填进去；
+  - `src/app/ui/overlays.rs` 的 `run_command` 分派到新文件 `src/app/ui/overlays_caret.rs` 的 `App::move_caret(at, extend)` / `App::select_span(span)`（拆文件是因为 `overlays.rs` 涨到 357 行触了 350 预算）；
+  - `src/configure/markdown/side.rs::edit_span` 在 `replace_range` 之后 `doc.move_caret(span.start + text.len(), false)`——这一句修掉「编辑完光标跳回块首」；
+  - `page.rs` 删掉 `caret`/`asked` 字段与 `stale`/`marker`/`settle`/`refresh`/`focused`，`frame(...)` 多收 `caret`/`selection`，所有手势（单击、拖拽、双击、三击、Shift、方向键、Home/End、Ctrl+A）都变成一条命令。
+- 另一个必须一起改的地方：`frame` 现在**每帧都与文件同步重投影**。旧设计「打字时不重投影」会让新字节落不进旧矩形，于是光标被画回行首；代价是每次按键重排一遍页面（记事本也这样）。
+- 新增测试：`gui_markdown_page_tests.rs` 的 `an_edit_leaves_the_caret_after_what_it_wrote`、`a_caret_command_moves_the_buffer_caret`。
+- 环境坑（下次别再花时间）：本机的 `powershell -NoProfile -Command` 每次都是新进程，它自己的控制台会抢前台，所以 `SetForegroundWindow` 与 `keybd_event` 必须在**同一个** powershell 里连着做；`--cmd keys` 的注入要等窗口真的出帧（页面只有聚焦时每 0.53 秒请求一帧）。自动化键盘注入在本机不可靠，人工键盘正常。
 
 ### 字号：页面用的是配置里的字号（`25be408`）
 
