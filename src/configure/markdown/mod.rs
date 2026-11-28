@@ -27,6 +27,7 @@ pub(crate) mod map;
 pub(crate) mod navigation;
 pub(crate) mod page;
 pub(crate) mod page_frame;
+pub(crate) mod page_indent;
 pub(crate) mod page_input;
 pub(crate) mod page_keys;
 pub(crate) mod select;

@@ -11,6 +11,7 @@
 use std::ops::Range;
 
 use super::caret;
+use super::page_indent::indentation;
 
 /// Write a line to `%TEMP%\just-open-edit.log`.
 pub(super) fn note(message: &str) {
@@ -67,6 +68,9 @@ pub(super) fn keystrokes(
 ) -> Vec<crate::configure::Command> {
     let mut ops: Vec<Op> = Vec::new();
     let mut composed = false;
+    // Tab is not a character: it either makes the line deeper or shallower, and that is one edit
+    // plus a caret, not something to mix with the letters of the same frame.
+    let mut indent: Option<bool> = None;
     ui.input_mut(|input| {
         // A composed word arrives as an IME commit, not as text, and its pre-edit changes with
         // every key. The field underneath would keep that pre-edit in its own buffer and hand it
@@ -99,11 +103,17 @@ pub(super) fn keystrokes(
                 egui::Event::Key { key: egui::Key::Delete, pressed: true, .. } => {
                     ops.push(Op::Delete)
                 }
+                egui::Event::Key { key: egui::Key::Tab, pressed: true, modifiers, .. } => {
+                    indent = Some(!modifiers.shift);
+                }
                 _ => return true,
             }
             false
         });
     });
+    if let Some(more) = indent {
+        return indentation(shown, caret_at, more);
+    }
     let mut commands = Vec::new();
     let mut at = caret_at;
     // The reader's selection is replaced once, by whatever comes first.

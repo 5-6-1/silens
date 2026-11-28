@@ -16,6 +16,10 @@ impl crate::App {
         if command || !ctx.input(|input| input.key_pressed(egui::Key::Tab)) {
             return;
         }
+        // A surface that renders the file *and* edits it is a page of its own: it takes Tab where
+        // the caret is, in the same edit that types the words. Eating the key here indented
+        // nothing, because this handler edits rows the page does not have.
+        let edits = self.active_aspect().edits();
         // egui walks the widget tree on Tab *before* any application code runs, and the first
         // widget that wants focus takes it. A focused widget makes `wants_keyboard_input` true, the
         // surface then stops reading keys — arrows and typing alike — and the reader had to click
@@ -46,6 +50,8 @@ impl crate::App {
                 let unit = self.settings.indent_unit();
                 self.reindent(if shift { -1 } else { 1 }, &unit);
             }
+            // An editable page draws the file itself and answers keys from the caret it shows.
+            Mode::View if edits => {}
             // A view has nothing to indent, and nothing past this point may see the key.
             Mode::View => ctx.input_mut(|input| {
                 input
