@@ -178,7 +178,7 @@
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1063 bin 通过、2 ignored。
-- 现行 release：`target/release/just-open.exe` 17,886,720 字节（2026-11-29 19:15），sha256 `2af9d4059fda995c48097648932b6ee351a4a506982104eb4a40f8f4a0ce252d`（悬停光标成为可测函数之后）。
+- 现行 release：`target/release/just-open.exe` 17,886,720 字节（2026-11-29 23:12），sha256 `fa2a7344a95b7e6918be33e7653533f449f1dfc3f444dbeb8152eac1cd7dfebc`（斜体面与链接命中修好之后）。
 
 ### 大纲是一栏，不是一张卡片（`e329ade`）
 
@@ -191,6 +191,26 @@
 `outline_rect` / `View.blocked` / `Page.blocked` 这套「浮层遮住页面」的补丁随分栏一起删掉了——页面和栏不再重叠，就不需要躲。
 
 ### 页面是一个按需重投影（`caddb37`）
+
+### 斜体面与链接的可点范围（`c5d5c2a`）
+
+`src/app/ui/fonts.rs` 的 emphasis 表里斜体路径写成了 `C:/Windows/Fonts/segoeuiit.ttf`——多了一个
+`t`，磁盘上只有 `segoeuii.ttf`，所以 italic 面从未加载成功，`italic` 家族的链退化成
+`cjk-bold → cjk → …`，于是"斜体"用粗体 CJK 面画出来，读者看到的就是粗体。
+
+修法：路径改成 `segoeuii.ttf`；`emphasis` 由 `Vec<(&str, bool)>` 变成 `Vec<(&str, bool, bool)>`，
+第三位说"这条链要不要 `cjk-bold`"——`bold`/`bolditalic` 要，`italic` 不要（正立读作强调，粗体读作粗体）。
+`map::Style` 补 `BoldItalic`，`style_of` 由"取最内层一个方向"改成"栈里同时有 Bold 与 Italic →
+`BoldItalic`"，`face_of` 相应多一条分支。中文没有斜体字面，因此中文"斜体"是常规字重、正立；
+拉丁字面是真斜体。
+
+链接：以前用 `caret::near(…)` 找"最近的 run"，于是链接上下几行同一列都会被判成那条链接。
+`page::link_under(drawn, point)` 只认 `run.rect.expand2(vec2(1.0, 1.0)).contains(point)`，
+光标与按下都改用它，`link_at(byte)` 删除；`page_link_tests.rs` 四条断言（命中/两侧不算/
+隔几行不算/最后一像素仍算）。
+
+工具栏：`chip` 的按钮是 `frame(false)`，egui 不再替它猜光标，所以显式
+`.on_hover_cursor(PointingHand)`。
 
 ### 悬停时显示什么（`e06f06a`）
 
