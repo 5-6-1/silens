@@ -49,6 +49,29 @@ fn a_click_lands_on_the_byte_it_points_at() {
     assert_eq!(super::byte_of_char(source, &run, 4), Some(12), "one past the word");
 }
 
+/// A link's run carries its whole construct, but only its text is drawn: a click on the second
+/// glyph has to land on the second character of that text, not inside the address.
+#[test]
+fn a_click_on_a_link_lands_inside_its_text() {
+    let source = "see [ab](https://x.y) end\n";
+    let run = map::blocks(source)
+        .into_iter()
+        .next()
+        .expect("one paragraph")
+        .runs
+        .into_iter()
+        .find(|run| run.url.is_some())
+        .expect("the link run");
+    let open = source.find('[').expect("the bracket");
+    assert_eq!(super::byte_of_char(source, &run, 0), Some(open + 1));
+    assert_eq!(super::byte_of_char(source, &run, 1), Some(open + 2));
+    assert_eq!(
+        super::byte_of_char(source, &run, 2),
+        Some(open + 3),
+        "one past the text stays before the closing bracket"
+    );
+}
+
 /// The smallest rectangle wins, so a word inside a paragraph answers before the paragraph does.
 #[test]
 fn a_point_inside_two_runs_uses_the_smaller_one() {

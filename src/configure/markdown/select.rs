@@ -51,15 +51,24 @@ fn chars_before(text: &str, bytes: usize) -> Option<usize> {
 /// The run's source range holds exactly its characters — no markers — so walking both sides
 /// together lands on the byte the projection was drawn from.
 pub(crate) fn byte_of_char(source: &str, run: &map::Run, index: usize) -> Option<usize> {
-    let text = source.get(run.source.clone())?;
+    let whole = source.get(run.source.clone())?;
+    // A link's run carries its whole construct but only its text is drawn, so the characters the
+    // reader sees start past the opening bracket and stop before the closing one.
+    let (skip, text) = match (run.url.is_some(), whole.strip_prefix('[')) {
+        (true, Some(rest)) => match rest.split_once("](") {
+            Some((body, _)) => (1, body),
+            None => (0, whole),
+        },
+        _ => (0, whole),
+    };
     let mut seen = 0;
     for (offset, _) in text.char_indices() {
         if seen == index {
-            return Some(run.source.start + offset);
+            return Some(run.source.start + skip + offset);
         }
         seen += 1;
     }
-    (seen == index).then_some(run.source.end)
+    (seen == index).then_some(run.source.start + skip + text.len())
 }
 
 #[cfg(test)]

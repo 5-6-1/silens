@@ -103,9 +103,21 @@ pub(crate) fn row(drawn: &[Drawn], point: egui::Pos2) -> Option<&Drawn> {
         }
     };
     let nearest = drawn.iter().map(|run| down(run.rect)).fold(f32::INFINITY, f32::min);
-    drawn
-        .iter()
-        .filter(|run| down(run.rect) <= nearest + 0.5)
+    let row: Vec<&Drawn> = drawn.iter().filter(|run| down(run.rect) <= nearest + 0.5).collect();
+    // A word inside a paragraph is drawn over the paragraph's own rectangle, so the run under the
+    // point is the smallest one that holds it: a link's text answers before the whole line does.
+    // A run without a layout cannot say which character sits under a point, so it never answers
+    // for one: it would send every click along the line to the same byte.
+    let under = row.iter().filter(|run| run.galley.is_some() && run.rect.contains(point)).min_by(
+        |left, right| {
+            (left.rect.width() * left.rect.height())
+                .total_cmp(&(right.rect.width() * right.rect.height()))
+        },
+    );
+    if let Some(run) = under {
+        return Some(run);
+    }
+    row.into_iter()
         .min_by(|left, right| cross(left.rect, point).total_cmp(&cross(right.rect, point)))
 }
 
