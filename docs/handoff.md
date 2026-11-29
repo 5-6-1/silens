@@ -178,7 +178,7 @@
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1063 bin 通过、2 ignored。
-- 现行 release：`target/release/just-open.exe` 17,886,208 字节（2026-11-29 16:44），sha256 `dd79157f11cbd8d0be2d3db61c26ec52a443741fb56dade0a512efa212c853a5`（大纲收回了自己的点击之后）。
+- 现行 release：`target/release/just-open.exe` 17,887,744 字节（2026-11-29 19:03），sha256 `bca674163492fe090eb9514f19ab9c497e1bd41e90f9c0d1355662c0f0c9c2e6`（标记对齐、任务框整环可点、松散列表保住标记之后）。
 
 ### 大纲是一栏，不是一张卡片（`e329ade`）
 
@@ -191,6 +191,21 @@
 `outline_rect` / `View.blocked` / `Page.blocked` 这套「浮层遮住页面」的补丁随分栏一起删掉了——页面和栏不再重叠，就不需要躲。
 
 ### 页面是一个按需重投影（`caddb37`）
+
+### 标记与文本对齐、框先于光标（`a35f321`、`346bde3`）
+
+有序项的 `1.` 与无序项的圆点、任务项的环，三者左缘齐平，文本同列：`flow::gutter` 给出标记列宽度，
+`flow_draw` 用同一个起点画标记（`flow_marker` 的圆心是 `rect.left() + radius`），run 的矩形也用这个方框。
+
+点任务环的任意位置都切换：`page_input` 先回答 `task_at`（`task_at` 把标记框左右各放宽 14 点、上下 5 点），
+再考虑光标；之前它嵌在 `caret::near` 之后，而环比字形高，指针落在环上时 `near` 返回 None，于是永远走不到。
+
+光标重新闪烁（`(time / 0.53).fract() < 0.5`，`typing_here` 时 `request_repaint_after(60ms)`），
+选择的色带上下各多出 1 点并带 2 点圆角。
+
+空行会把列表变成松散列表，解析器此时把每一项的文字包进自己的段落；`map.rs` 原来会剪掉那个空的
+`Item` 块，标记随之消失。现在段落开块时若上一个块是空 `Item`，就让 `Item` 收下这些 run，标记与列位都还在
+（`a_loose_item_keeps_its_marker_on_its_own_text` 钉住）。
 
 ### 打字写下的字节就是字面（`5984678`）
 
