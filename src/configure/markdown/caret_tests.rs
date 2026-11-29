@@ -130,3 +130,43 @@ fn a_triple_click_takes_the_run_under_the_pointer() {
     assert!(taken.contains(&word), "{taken:?} should hold {word}");
     assert_eq!(&source[taken.clone()], "二级标题");
 }
+
+#[test]
+fn a_press_beside_a_quote_stays_on_the_quote_row() {
+    // The bug this pins: clicking in the margin beside a quote used to take the nearest run
+    // anywhere in the page, which is the heading at the top of the file.
+    let source = "# 标题\n\n> 引用文字\n\n末段。\n";
+    let drawn = page(source);
+    let quote = source.find("引用").expect("the quote");
+    let run =
+        drawn.iter().find(|run| run.run.source.contains(&quote)).expect("a run for the quote");
+    let beside = egui::pos2(run.rect.left() - 80.0, run.rect.center().y);
+    let picked = row(&drawn, beside).expect("a row");
+    assert!(
+        (picked.rect.center().y - run.rect.center().y).abs() < 1.0,
+        "the press went to another row: {:?}",
+        picked.rect
+    );
+}
+
+#[test]
+fn a_press_below_every_row_stays_on_the_last_one() {
+    let source = "# 标题\n\n最后一段。\n";
+    let drawn = page(source);
+    let last = drawn.last().expect("a run");
+    let picked =
+        row(&drawn, egui::pos2(last.rect.center().x, last.rect.bottom() + 200.0)).expect("a row");
+    assert_eq!(picked.rect, last.rect);
+}
+
+#[test]
+fn a_press_off_the_text_still_lands_on_its_own_row_byte() {
+    let source = "# 标题\n\n> 引用文字\n";
+    let drawn = page(source);
+    let quote = source.find("引用").expect("the quote");
+    let run =
+        drawn.iter().find(|run| run.run.source.contains(&quote)).expect("a run for the quote");
+    let at = near_row(&drawn, source, egui::pos2(run.rect.left() - 80.0, run.rect.center().y))
+        .expect("a byte");
+    assert!(at >= quote - 2, "the caret fell outside the quote line: {at}");
+}

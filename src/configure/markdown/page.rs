@@ -10,9 +10,8 @@ use super::flow::Drawn;
 use super::page_keys::{keystrokes, note, take, verbose};
 use super::{apply, caret, flow, map, typing};
 
-/// The page's cursor: what this frame laid out, and where the editor's caret falls on it. The
-/// caret itself lives in the editor (`app::doc::Doc`), which status, undo and typing already use;
-/// the page reads it every frame and asks for it to move by [`crate::Command::Caret`].
+/// The page's cursor: what this frame laid out, and where the editor's caret falls on it. The caret
+/// itself lives in the editor (`app::doc::Doc`); the page reads it every frame and asks it to move.
 pub(crate) struct Page {
     pub(super) drawn: Vec<Drawn>,
     pub(super) typing: typing::Typing,
@@ -163,7 +162,8 @@ impl Page {
         // two answers to one press. The page is its column plus whatever hangs outside it.
         let bottom = self.drawn.iter().map(|run| run.rect.bottom()).fold(origin.y, f32::max);
         let column = egui::Rect::from_min_size(origin, egui::vec2(body, bottom - origin.y + 24.0));
-        let page = self.drawn.iter().fold(column, |rect, run| rect.union(run.rect));
+        let mut page = self.drawn.iter().fold(column, |rect, run| rect.union(run.rect));
+        page.min.x -= 48.0; // a press beside a line means that line: its markers sit left of it
         self.point_and_select(ui, page, &shown, &mut commands);
         let selected = span(caret, selection);
         // egui turns the copy and cut chords into `Event::Copy` / `Event::Cut` rather than key

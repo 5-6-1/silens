@@ -76,6 +76,44 @@ pub(crate) fn near(drawn: &[Drawn], source: &str, point: egui::Pos2) -> Option<u
     byte_of(source, run, run.char_at(inside))
 }
 
+/// The byte under a point, staying on the row the point is nearest.
+///
+/// `near` falls back to the closest run anywhere in the page, which turns a click in the margin
+/// beside a quote into a caret at the top of the file. A press belongs to the line it lands
+/// beside: pick the row first (smallest vertical distance), and only then the character along it.
+pub(crate) fn near_row(drawn: &[Drawn], source: &str, point: egui::Pos2) -> Option<usize> {
+    let run = row(drawn, point)?;
+    let inside = egui::pos2(
+        point.x.clamp(run.rect.left(), run.rect.right()),
+        point.y.clamp(run.rect.top(), run.rect.bottom()),
+    );
+    byte_of(source, run, run.char_at(inside))
+}
+
+/// The run on the row a point is beside: the row is chosen by vertical distance, the run along it
+/// by horizontal distance. Never another row, which is what `near` will do when off the text.
+pub(crate) fn row(drawn: &[Drawn], point: egui::Pos2) -> Option<&Drawn> {
+    let down = |rect: egui::Rect| {
+        if point.y < rect.top() {
+            rect.top() - point.y
+        } else if point.y > rect.bottom() {
+            point.y - rect.bottom()
+        } else {
+            0.0
+        }
+    };
+    let nearest = drawn.iter().map(|run| down(run.rect)).fold(f32::INFINITY, f32::min);
+    drawn
+        .iter()
+        .filter(|run| down(run.rect) <= nearest + 0.5)
+        .min_by(|left, right| cross(left.rect, point).total_cmp(&cross(right.rect, point)))
+}
+
+/// How far sideways a point is from a rectangle: the tie-breaker inside one row.
+fn cross(rect: egui::Rect, point: egui::Pos2) -> f32 {
+    (rect.left() - point.x).max(point.x - rect.right()).max(0.0)
+}
+
 /// The byte one character to the left.
 pub(crate) fn left(source: &str, at: usize) -> usize {
     source[..at.min(source.len())].char_indices().last().map_or(0, |(index, _)| index)

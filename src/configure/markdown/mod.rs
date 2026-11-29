@@ -184,10 +184,12 @@ impl Render for MarkdownRender {
             .chapter(offset - look_ahead)
             .and_then(|index| outline.get(index).map(|heading| heading.id.clone()));
         let total = ui.available_width();
-        let default_width =
-            if outline.len() > 1 { (total * 0.24).clamp(150.0, 260.0) } else { 0.0 };
-        let mut outline_width = self.outline_width.unwrap_or(default_width);
-        if outline.is_empty() || outline.len() < 2 {
+        // A part of the page, not a panel that appears: one heading is worth showing, and a
+        // document whose headings were edited away keeps the column the reader dragged.
+        let mut outline_width = self.outline_width.unwrap_or_else(|| {
+            if outline.is_empty() { 0.0 } else { (total * 0.24).clamp(150.0, 260.0) }
+        });
+        if outline.is_empty() && self.outline_width.is_none() {
             outline_width = 0.0;
         }
         // The reading measure keeps a margin on both sides once the outline has taken its column:

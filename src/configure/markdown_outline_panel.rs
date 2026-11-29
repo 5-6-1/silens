@@ -57,6 +57,9 @@ impl super::markdown::MarkdownRender {
             let (rule, _) = ui.allocate_exact_size(egui::vec2(width, 1.0), egui::Sense::hover());
             ui.painter().rect_filled(rule, 0.0, palette.border);
             ui.add_space(8.0);
+            if outline.is_empty() {
+                ui.label(egui::RichText::new("无标题").size(body).color(palette.text3));
+            }
 
             egui::ScrollArea::vertical()
                 .id_salt("markdown-outline")

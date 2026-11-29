@@ -81,7 +81,7 @@ impl Page {
             ui.ctx().open_url(egui::OpenUrl::new_tab(address));
             return;
         }
-        if pressed && let Some(at) = caret::near(&self.drawn, shown, anchor_point) {
+        if pressed && let Some(at) = caret::near_row(&self.drawn, shown, anchor_point) {
             self.typing.focus();
             // The focus arrives on the next frame, and nothing else would ask for that frame, so
             // the caret asked for here would never be painted.
@@ -95,7 +95,7 @@ impl Page {
             });
         } else if self.dragging
             && down
-            && let Some(at) = caret::near(&self.drawn, shown, point)
+            && let Some(at) = caret::near_row(&self.drawn, shown, point)
         {
             commands.push(Command::Caret { at, extend: true });
         }
