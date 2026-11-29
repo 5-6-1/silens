@@ -49,7 +49,7 @@
 2. `page.rs`：屏幕点 → 偏移（`offset_at`）、选区带（`bands`）、页面级光标、`Page` 保存上一帧绘制结果，并提供 `refresh`/`stale`/`settle`/`place`/`rects`。
 3. `flow.rs` + `flow_draw.rs` + `flow_table.rs`：自建页面流。块级输出（heading/code/quote/list/table/task/rule），每个 run 一个矩形；真正的绘制放在 `flow_draw::laid` 的 widget pass 里，保证矩形就是 egui 分配的矩形。
 4. `typing.rs` + `apply.rs`：零尺寸无边框 `TextEdit` 持焦点与 IME，输入变成 `Command::Edit{span, text}`，按源码区间一次替换（一次 undo）。
-5. 更新策略：命令后立即局部重投影；手动打字不重绘（不跳动）；显式刷新/离开块/保存/切标签/切配置才重绘；过期页面在状态栏显示 `未刷新`。
+5. 更新策略：命令后立即重投影；打字时页面照样按源重排，只有刚写下的那几个字节按字面画；「刷新」把新写的标记解析成排版。
 6. vendor 整页路径已删：`MarkdownRender::draw` 现在只调 `flow::furnish` → `flow_draw::laid` → `page.place`；`src/configure/markdown/session.rs` 及其测试已 `git rm`。
 7. 饰面几何已统一：`flow::furnish` 改为消费 `page.rects()` 保存的上一帧真实矩形，不再自行估算；`flow_table::chrome` 已补表头底色与逐行 1px 分隔线。饰面仍在 `flow_draw::laid` 之前画，保证位于文字下方；首帧无饰面是可接受的瞬时状态。
 8. 代码块语言行已恢复：`flow_code.rs` 用真实整宽 anchor 记录语言行，保留旧版 `small + 4` 行高、1px 分隔线、左右 10pt 代码 inset 和右侧复制按钮；复制内容只取代码本文，不把语言名写入源文件。
@@ -199,11 +199,13 @@
 
 这两种时候才用当前文件重新排一遍。中间那些帧是纯重绘：`flow_draw::paint` 把上一次投影算好的 `Galley` 放回原矩形（`flow_picture::cached` 重画图片、`flow_task`/`flow_marker` 重画笔与圆点），失败点一个不留——`Page::keep` 只换矩形，不改「我正在显示哪份文本」。
 
-落后时页面右上角写「未刷新」，光标与选区都按旧投影的字符边界夹一遍再画（`clamp`），所以打字时光标留在原处、不会跳。
+页面不再有「过期」这个状态（`575d396`）：任何不是「正在打的这几个字节」的变化都当场重投影，所以右上角不再挂「未刷新」的牌子，`Page::stale` 也被删掉了。
 
 工具栏的顺序是「刷新 / H1 / ≡ / B I S」，链接与表格收在 `≡` 里：750 逻辑宽的窗口里格式条本来就会顶到右端的「Markdown 编辑」上，`toolbar::bar` 现在按 `available_width() - RESERVED(190)` 逐项递减，放不下的不画（命令仍在菜单里）。
 
-打字与刷新各自管什么（`4edbcc2`）：**打字会立刻重排**，但光标所在的那个块按字面画——`**abc**` 写下去就是 `**abc**` 六个字符，光标跟在后面；点「刷新」才让标记变成它要的样子。原因：真按「打字不重排」做，新字没有自己的矩形，读者无论等多久都看不到自己打的字（这就是上一版整页冻住的由来）。
+打字与刷新各自管什么（`4edbcc2` + `575d396`）：**打字会立刻重排**，而按字面画的只有这一次写下的那几个字节——周围已有的标记（比如刚按 `B` 加出来的 `**`）保持它排版时的样子；点「刷新」才让新写的标记变成它要的样子。原因：真按「打字不重排」做，新字没有自己的矩形，读者无论等多久都看不到自己打的字（这就是上一版整页冻住的由来）；而按整块字面化，在有粗体的段里打个字就会把周围的 `**` 全变回字符——这是 `575d396` 修掉的。
+
+只有刚写的字节是字面（`575d396`）：`Page` 把 `typed: bool` 换成 `lit: Option<Range<usize>>`，`typed(span)` 在 `lit.end == span.start` 时把新 span 并进同一段（连续打字不留一串单字符字面），`refresh()` 清空它；`overlays::run_command` 从 `Command::Edit { span, text }` 取出 `span.start .. span.start + text.len()` 交给 `render.typed(span)`。投影时 `page_keys::literal_span(blocks, source, lit)` 只切开与 `lit` 相交、且不是任务/代码块的 run：run 的 `text == source[run.source]` 时按 `lit` 切成 head/lit/tail 三段（中间段 `Style::Plain`、`url: None`），否则（解析器改写过的 run，例如链接文字）整条回退成它的源码，保证刚写的字可见。`page_frame` 只剩 `allocate_exact_size`，牌子与 `stale()`/`typing_marks()` 一起删掉。
 
 一帧两件事（`4f59143`）：命令是在这一帧画完之后才跑的，所以投影发起的「下一帧再画」必须由 shell 兑现——`Render::wants_repaint` 返回真时 `src/app/view/render/renderer.rs` 调 `ui.ctx().request_repaint()`；否则窗口空闲，页面停在按键之前的画面，状态栏却说它过期了。
 

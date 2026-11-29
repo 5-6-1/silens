@@ -208,77 +208,6 @@ fn marker_of(head: &str) -> Option<(String, String)> {
     None
 }
 
-/// Draw the bytes the reader just typed as characters, and render everything else.
-///
-/// The page is a projection of the file, and a projection that rendered a mark the instant it was
-/// typed would decide what the reader was still writing: `**a` would turn into half a bold word.
-/// So the characters of one edit are shown as they are. Only them: an earlier `**粗体**` is already
-/// a bold word on this page, and it must stay one while the reader types somewhere else.
-///
-/// A run whose text is its own source (prose, code) is split at the edit's edges, so the literal
-/// part is exactly the typed bytes. A run the parser rewrote (`**a**` → `a`) cannot be split by
-/// source offset; it falls back to its source text, which keeps the reader's characters visible.
-pub(crate) fn literal_span(
-    blocks: &mut [super::map::Block], source: &str, lit: std::ops::Range<usize>,
-) {
-    if lit.is_empty() {
-        return;
-    }
-    for block in blocks.iter_mut() {
-        if block.source.end < lit.start || block.source.start > lit.end {
-            continue;
-        }
-        if block.task.is_some() || block.lang.is_some() {
-            continue;
-        }
-        let mut runs = Vec::with_capacity(block.runs.len() + 2);
-        for run in block.runs.drain(..) {
-            let span = run.source.clone();
-            let plain = source.get(span.clone()).is_some_and(|text| text == run.text);
-            if span.end <= lit.start || span.start >= lit.end || !plain {
-                // Outside the edit, or a run the parser rewrote: keep it rendered, or as its own
-                // source when it is the run the reader is typing into.
-                if !plain && span.start < lit.end && span.end > lit.start {
-                    runs.push(super::map::Run {
-                        text: source.get(span.clone()).unwrap_or("").to_owned(),
-                        source: span,
-                        style: super::map::Style::Plain,
-                        url: None,
-                        picture: None,
-                    });
-                } else {
-                    runs.push(run);
-                }
-                continue;
-            }
-            let head = span.start..lit.start.min(span.end);
-            let tail = lit.end.max(span.start).min(span.end)..span.end;
-            for piece in [head.clone(), lit.start.max(span.start)..lit.end.min(span.end), tail] {
-                if piece.is_empty() {
-                    continue;
-                }
-                let text = source.get(piece.clone()).unwrap_or("").to_owned();
-                runs.push(super::map::Run {
-                    text,
-                    source: piece.clone(),
-                    style: if piece.start >= lit.start && piece.end <= lit.end {
-                        super::map::Style::Plain
-                    } else {
-                        run.style
-                    },
-                    url: if piece.start >= lit.start && piece.end <= lit.end {
-                        None
-                    } else {
-                        run.url.clone()
-                    },
-                    picture: None,
-                });
-            }
-        }
-        block.runs = runs;
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -319,7 +248,7 @@ mod tests {
         let source = "一 **粗** 二xy";
         let mut blocks = super::super::map::blocks(source);
         let at = source.len() - 2;
-        literal_span(&mut blocks, source, at..source.len());
+        crate::configure::markdown::literal::literal_span(&mut blocks, source, at..source.len());
         let runs: Vec<_> = blocks.iter().flat_map(|block| block.runs.iter()).collect();
         assert!(
             runs.iter().any(|run| run.text == "粗" && run.style == super::super::map::Style::Bold)
@@ -338,7 +267,7 @@ mod tests {
         let source = "[链x接](u)";
         let mut blocks = super::super::map::blocks(source);
         let at = source.find('x').expect("the typed byte");
-        literal_span(&mut blocks, source, at..at + 1);
+        crate::configure::markdown::literal::literal_span(&mut blocks, source, at..at + 1);
         let runs: Vec<_> = blocks.iter().flat_map(|block| block.runs.iter()).collect();
         let typed = runs.iter().find(|run| run.text == "x").expect("the typed character");
         assert_eq!(typed.url, None, "the typo is not a link yet");

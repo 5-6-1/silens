@@ -23,6 +23,7 @@ pub(crate) mod flow_quote;
 pub(crate) mod flow_table;
 pub(crate) mod flow_task;
 pub(crate) mod format;
+pub(crate) mod literal;
 pub(crate) mod map;
 pub(crate) mod navigation;
 pub(crate) mod page;
@@ -236,10 +237,9 @@ impl Render for MarkdownRender {
                         let origin = ui.next_widget_position();
                         self.page.fit(ui.available_width());
                         let mut blocks = map::blocks(&blocks_of);
-                        // The characters just typed are drawn as characters; every other mark on the
-                        // page stays rendered, so an earlier bold word never turns back into `**`.
+                        // Typed characters are drawn as characters; every other mark stays rendered.
                         if let Some(lit) = self.page.literal() {
-                            page_keys::literal_span(&mut blocks, &blocks_of, lit);
+                            literal::literal_span(&mut blocks, &blocks_of, lit);
                         }
                         // Furniture belongs below the labels. The previous pass has the rectangles
                         // egui really allocated; estimating a second layout here would put a table's
