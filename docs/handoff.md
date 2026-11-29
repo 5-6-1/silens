@@ -178,7 +178,7 @@
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1063 bin 通过、2 ignored。
-- 现行 release：`target/release/just-open.exe` 17,881,600 字节（2026-11-29 14:11），sha256 `1844d26e9c6608f70e6e2a24a89a4b5ee64b4f4754ecca35596f7e2d54671145`（字面化粒度收到单次插入之后）。
+- 现行 release：`target/release/just-open.exe` 17,879,040 字节（2026-11-29 15:21），sha256 `330c61ad2869f9a67363ae4b301d7f1dc69387fb149685b275cfa5a4e3ecb592`（打字写下的字节一律是字面之后）。
 
 ### 大纲是一栏，不是一张卡片（`e329ade`）
 
@@ -191,6 +191,24 @@
 `outline_rect` / `View.blocked` / `Page.blocked` 这套「浮层遮住页面」的补丁随分栏一起删掉了——页面和栏不再重叠，就不需要躲。
 
 ### 页面是一个按需重投影（`caddb37`）
+
+### 打字写下的字节就是字面（`5984678`）
+
+读者打下 `**a**` 时，这四个字节必须是四个字符。「刷新」才让它们变成粗体——这一条现在由
+`literal_span` 保证：与这次编辑相交的 run **全部丢掉**，换成一条 `text = source[lit ∩ block]`、
+`Style::Plain`、`url: None` 的 run。之前只是"在边界切开"，于是解析器已经解析出的 Bold run 仍留在
+`lit` 里面，一打完就看见粗体。
+
+同一个提交里删掉了 `MarkdownRender` 自己画的那一份 Contents 列（`configure/markdown_outline_panel.rs`
+整份、`MarkdownRender.outline_width`、`mod.rs` 里推导 `column`/`pad` 的那段分支），以及只为它服务的
+`Navigation::chapter`、`markdown_outline::chapter_index`、`Heading.level/text`：开着「目录」时界面上
+曾有**两份大纲**，正文被挤窄、滚动与点击都乱。现在只有 shell 的「符号大纲」一栏。
+
+页面还加了自己的左右留白（`MARGIN = 28`），字号列宽不再由「有没有滚动条」决定
+（`Page::fit(column)` 用的是页面自己选定的列宽，不是 `ui.available_width()`）。
+
+已知未解决：真实窗口里页面滚轮滚不动——headless 的 `the_wheel_keeps_scrolling_the_page` 通过，
+日志显示 ScrollArea 的 `offset` 恒为 0（内容高度 940、视口约 490），滚轮事件没有进到它。
 
 ### 字面化的是这一次的字节，不是整块（`575d396`）
 
