@@ -164,7 +164,15 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
                     Tag::BlockQuote(_) => Some(Kind::Quote),
                     _ => None,
                 };
-                if let Some(kind) = kind {
+                if let Some(kind) = kind
+                    && kind == Kind::Paragraph
+                    && blocks
+                        .last()
+                        .is_some_and(|block| block.kind == Kind::Item && block.runs.is_empty())
+                {
+                    // A loose item wraps its text in a paragraph: the marker belongs to that text.
+                    open.push(kind);
+                } else if let Some(kind) = kind {
                     // Only a fence carries a language word; an indented block has none.
                     let lang = match &tag {
                         Tag::CodeBlock(CodeBlockKind::Fenced(info)) => {
@@ -266,9 +274,7 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
         }
     }
     // A block with nothing visible (an empty paragraph, a fence of blank lines) has no place to
-    // click, and keeping it would only make indices ambiguous.
-    // A rule has nothing to click but still has something to draw, so it survives the prune that
-    // drops every other empty block.
+    // click; a rule has nothing to click but still draws, so it survives the prune.
     blocks.retain(|block| !block.runs.is_empty() || block.kind == Kind::Rule);
     list::metadata(text, &mut blocks);
     blocks
@@ -276,10 +282,7 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
 
 /// The blocks a click on the page can land in, in document order.
 ///
-/// This is the same set the viewer records boundaries for — headings, paragraphs and fences that
-/// no list or quote wraps, plus every list item and every table cell (the viewer records those
-/// too, so a task marker and a cell have rectangles a click can land on) — so `top_blocks(source)`
-/// and the viewer's boundaries can be paired by index.
+/// The same set the viewer records boundaries for, so the two can be paired by index.
 pub(crate) fn top_blocks(text: &str) -> Vec<Block> {
     blocks(text)
         .into_iter()

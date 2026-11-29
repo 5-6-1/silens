@@ -174,3 +174,19 @@ fn an_image_keeps_its_url_and_maps_to_its_alt_text() {
         "the whole construct is reachable, so its path can be changed too"
     );
 }
+
+#[test]
+fn a_loose_item_keeps_its_marker_on_its_own_text() {
+    // A blank line makes the list loose: the item's text then arrives as a paragraph of its own.
+    let text = "1. one\n\n- two\n\n- three\n";
+    let blocks = blocks(text);
+    for wanted in ["two", "three"] {
+        let block = blocks
+            .iter()
+            .find(|block| block.runs.iter().any(|run| run.text == wanted))
+            .expect("the item's text is a block");
+        let list = block.list.as_ref().expect("the item still knows its marker");
+        assert_eq!(list.marker, "• ", "{wanted} keeps its dot");
+        assert!(block.runs.iter().all(|run| !run.text.is_empty()), "the text is not empty");
+    }
+}
