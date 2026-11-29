@@ -35,6 +35,9 @@ pub(crate) struct Page {
     /// everything else on the page stays rendered — the reader's words have to appear, and an
     /// earlier bold word must not turn back into its `**` while they keep typing.
     lit: Option<Range<usize>>,
+    /// Where the last projection was drawn. A scroll moves the column, and the rectangles kept
+    /// from before would paint the old screen over the new offset.
+    origin: Option<egui::Pos2>,
 }
 
 impl Page {
@@ -48,12 +51,25 @@ impl Page {
             given: false,
             dragging: false,
             lit: None,
+            origin: None,
         }
     }
 
     /// Whether the page has to be laid out again before it can be drawn.
     pub(crate) fn wants_layout(&self) -> bool {
         self.fresh || self.drawn.is_empty()
+    }
+
+    /// The page starts drawing somewhere else this frame: a scroll moved the column, and the
+    /// rectangles kept from the last pass are where the text used to be. Reusing them would paint
+    /// the old screen over the new offset, which is a page that cannot be scrolled.
+    pub(crate) fn moved_to(&mut self, origin: egui::Pos2) -> bool {
+        let moved = self.origin.is_some_and(|seen| seen != origin);
+        if moved {
+            self.refresh();
+        }
+        self.origin = Some(origin);
+        moved
     }
 
     /// Ask for a new projection: the command that just ran changed what the page should look like.

@@ -242,6 +242,9 @@ impl Render for MarkdownRender {
                         // for it, and a plain repaint of the shapes the last one made while the
                         // reader is only typing. Re-laying out on every keystroke reflowed the
                         // page under the caret, which is what made typing feel unlike a notebook.
+                        // A scroll moves the column, and the kept rectangles belong to the old
+                        // offset: repainting them is a page that cannot be scrolled.
+                        let _ = self.page.moved_to(origin);
                         let projected = self.page.wants_layout();
                         let laid = match projected {
                             true => flow_draw::laid(ui, &sheet, &blocks),

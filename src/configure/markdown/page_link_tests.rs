@@ -42,3 +42,14 @@ fn the_end_of_a_link_still_belongs_to_it() {
         "a caret that sits just after the last letter is still on the link"
     );
 }
+
+/// A scroll moves the column the page is drawn in, and the rectangles kept from the last pass are
+/// where the text used to be. Reusing them is a page the reader cannot scroll: the offset moves
+/// and the picture does not.
+#[test]
+fn a_scrolled_page_lays_itself_out_again() {
+    let mut page = super::page::Page::new();
+    assert!(!page.moved_to(egui::pos2(40.0, 100.0)), "the first frame only records where it is");
+    assert!(!page.moved_to(egui::pos2(40.0, 100.0)), "the same place has nothing to redraw");
+    assert!(page.moved_to(egui::pos2(40.0, 60.0)), "a scroll asks for a new projection");
+}
