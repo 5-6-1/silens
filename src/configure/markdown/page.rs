@@ -21,10 +21,9 @@ pub(crate) struct Page {
     /// Width the current projection was laid out at. A column opening, or the window changing
     /// size, moves the right edge; keeping the old line breaks would clip the text at the new edge.
     laid_width: f32,
-    /// Whether the next drawing pass has to lay the page out again. Set by the things that count
-    /// as asking for a new projection — a command, leaving a block, saving, switching.
+    /// Whether the next pass has to lay the page out again: a command asked for a new projection.
     fresh: bool,
-    /// Whether this frame's rectangles were handed over by the drawing pass instead of measured.
+    /// Rectangles handed over by the drawing pass instead of measured this frame.
     given: bool,
     /// Whether the reader is holding the button down after a press on the text.
     pub(super) dragging: bool,
@@ -60,9 +59,8 @@ impl Page {
         self.fresh || self.drawn.is_empty()
     }
 
-    /// The page starts drawing somewhere else this frame: a scroll moved the column, and the
-    /// rectangles kept from the last pass are where the text used to be. Reusing them would paint
-    /// the old screen over the new offset, which is a page that cannot be scrolled.
+    /// The page starts somewhere else this frame: the kept rectangles are where the text used to be,
+    /// and painting them over the new offset is a page that cannot be scrolled.
     pub(crate) fn moved_to(&mut self, origin: egui::Pos2) -> bool {
         let moved = self.origin.is_some_and(|seen| seen != origin);
         if moved {
@@ -209,7 +207,9 @@ impl Page {
             (input.pointer.any_pressed(), keys)
         });
         let typed = match typing_here {
-            true => keystrokes(ui, &shown, source, caret, selected.clone(), caret_on_page),
+            true => {
+                keystrokes(ui, &self.drawn, &shown, source, caret, selected.clone(), caret_on_page)
+            }
             false => Vec::new(),
         };
         // A frame that saw keys the page did not take is a bug the reader cannot describe: they

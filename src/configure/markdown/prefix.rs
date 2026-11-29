@@ -5,6 +5,7 @@
 //! reached on purpose. Pressing Backspace at the content start is that purpose for a list — the
 //! marker is kept as text and the item stops being a list, which is what `- a` → `-a` says.
 
+use super::flow::Drawn;
 use super::map::{self, Kind};
 use std::ops::Range;
 
@@ -115,4 +116,31 @@ pub(super) fn degrade(shown: &str, at: usize) -> Option<(Range<usize>, String)> 
 /// Whether this marker is a list's, rather than a heading's or a quote's.
 fn is_list(marker: &str) -> bool {
     marker.starts_with(['-', '*', '+']) || marker.starts_with(|c: char| c.is_ascii_digit())
+}
+
+/// What a Backspace at `at` turns back into text, whether that is a list's marker or a link's
+/// brackets, or whether it removes a picture whole.
+///
+/// A picture goes in one piece: its address can be a `data:` blob of thousands of characters, and
+/// surfacing that as text would pour the base64 into the reader's page.
+pub(super) fn backspace(
+    source: &str, drawn: &[Drawn], at: usize,
+) -> Option<(Range<usize>, String)> {
+    if let Some(edit) = degrade(source, at) {
+        return Some(edit);
+    }
+    // The caret sits at the start of the run's own text, which for a link is the byte after its
+    // opening bracket: accept a caret anywhere inside the run, whichever side of it the parser
+    // started counting from.
+    let run =
+        drawn.iter().find(|drawn| drawn.run.source.start <= at && at <= drawn.run.source.end)?;
+    if let Some(picture) = &run.run.picture {
+        return Some((picture.clone(), String::new()));
+    }
+    let bracket = at.checked_sub(1)?;
+    if run.run.url.is_some() && source.get(bracket..at) == Some("[") {
+        // The bracket stops being syntax and becomes the character it was written as.
+        return Some((bracket..bracket, "\\".to_owned()));
+    }
+    None
 }
