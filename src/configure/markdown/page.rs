@@ -207,9 +207,7 @@ impl Page {
             (input.pointer.any_pressed(), keys)
         });
         let typed = match typing_here {
-            true => {
-                keystrokes(ui, &self.drawn, &shown, source, caret, selected.clone(), caret_on_page)
-            }
+            true => keystrokes(ui, &shown, source, caret, selected.clone(), caret_on_page),
             false => Vec::new(),
         };
         // A frame that saw keys the page did not take is a bug the reader cannot describe: they

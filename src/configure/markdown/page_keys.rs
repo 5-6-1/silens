@@ -65,8 +65,8 @@ struct Break {
 /// Every event of the frame is answered, not just the first: two letters can share a frame, and
 /// taking one of them is how a word arrives with letters missing.
 pub(super) fn keystrokes(
-    ui: &egui::Ui, drawn: &[super::flow::Drawn], shown: &str, source: &str, caret_in_source: usize,
-    selected: Range<usize>, caret_at: usize,
+    ui: &egui::Ui, shown: &str, source: &str, caret_in_source: usize, selected: Range<usize>,
+    caret_at: usize,
 ) -> Vec<crate::configure::Command> {
     let mut ops: Vec<Op> = Vec::new();
     let mut composed = false;
@@ -142,7 +142,7 @@ pub(super) fn keystrokes(
             // In front of the content the marker turns back into the text it was written from, so
             // the line stops being a list instead of losing a character.
             Op::Backspace => {
-                match (selected.is_empty(), prefix::backspace(source, drawn, caret_in_source)) {
+                match (selected.is_empty(), prefix::backspace(source, caret_in_source)) {
                     (true, Some((span, text))) => (span, text),
                     (true, None) => (caret::left(shown, at)..at, String::new()),
                     (false, _) => (std::mem::take(&mut selected), String::new()),

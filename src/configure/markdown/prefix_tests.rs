@@ -1,8 +1,6 @@
 //! The marker in front of a block: where it ends, and what it turns into when it stops being one.
 
 use super::{backspace, degrade, marker, surface};
-use crate::configure::markdown::flow::Drawn;
-use crate::configure::markdown::map::{Run, Style};
 
 fn shown_of(prefix: &str, rest: &str) -> String {
     format!("{prefix}{rest}\n")
@@ -67,34 +65,12 @@ fn backspace_at_the_content_start_degrades_a_list_only() {
     assert_eq!(degrade(heading, 2), None, "a heading keeps its hashes");
 }
 
-/// One drawn run, enough for the backspace rules: they read the source range, the address and the
-/// picture, and nothing about the pixels.
-fn run(
-    text: &str, source: std::ops::Range<usize>, url: Option<&str>,
-    picture: Option<std::ops::Range<usize>>,
-) -> Drawn {
-    Drawn {
-        run: Run {
-            text: text.to_owned(),
-            source,
-            style: Style::Plain,
-            url: url.map(str::to_owned),
-            picture,
-        },
-        rect: egui::Rect::NOTHING,
-        block: 0,
-        galley: None,
-        cell: None,
-    }
-}
-
 #[test]
 fn a_backspace_before_a_link_gives_the_bracket_back() {
     let source = "点这里：[例子](https://example.com) 结束。\n";
     let bracket = source.find('[').expect("an opening bracket");
     let open = bracket + 1;
-    let link = run("例子", open..open + 6, Some("https://example.com"), None);
-    let (span, text) = backspace(source, &[link], open).expect("a bracket escape");
+    let (span, text) = backspace(source, open).expect("a bracket escape");
     assert_eq!((span.clone(), text.as_str()), (bracket..bracket, "\\"));
     // The bracket stops being syntax, and the text that follows stays exactly as written.
     assert_eq!(
@@ -107,13 +83,12 @@ fn a_backspace_before_a_link_gives_the_bracket_back() {
 fn a_backspace_before_a_picture_removes_the_whole_picture() {
     let source = "![说明](a.png)\n";
     let picture = 0..source.trim_end().len();
-    let drawn = run("![说明](a.png)", 0..picture.end, None, Some(picture.clone()));
-    let (span, text) = backspace(source, &[drawn], 0).expect("a picture goes whole");
+    let (span, text) = backspace(source, 0).expect("a picture goes whole");
     assert_eq!((span, text.as_str()), (picture, ""));
 }
 
 #[test]
 fn a_backspace_inside_a_word_only_takes_a_character() {
     let source = "abc def\n";
-    assert_eq!(backspace(source, &[run("abc", 0..3, None, None)], 2), None);
+    assert_eq!(backspace(source, 2), None);
 }

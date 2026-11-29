@@ -5,7 +5,6 @@
 //! reached on purpose. Pressing Backspace at the content start is that purpose for a list — the
 //! marker is kept as text and the item stops being a list, which is what `- a` → `-a` says.
 
-use super::flow::Drawn;
 use super::map::{self, Kind};
 use std::ops::Range;
 
@@ -123,24 +122,35 @@ fn is_list(marker: &str) -> bool {
 ///
 /// A picture goes in one piece: its address can be a `data:` blob of thousands of characters, and
 /// surfacing that as text would pour the base64 into the reader's page.
-pub(super) fn backspace(
-    source: &str, drawn: &[Drawn], at: usize,
-) -> Option<(Range<usize>, String)> {
+///
+/// The answer comes from the source alone, never from the projected runs: a block that is being
+/// edited is drawn literally, and its runs then carry no address to recognise.
+pub(super) fn backspace(source: &str, at: usize) -> Option<(Range<usize>, String)> {
     if let Some(edit) = degrade(source, at) {
         return Some(edit);
     }
-    // The caret sits at the start of the run's own text, which for a link is the byte after its
-    // opening bracket: accept a caret anywhere inside the run, whichever side of it the parser
-    // started counting from.
-    let run =
-        drawn.iter().find(|drawn| drawn.run.source.start <= at && at <= drawn.run.source.end)?;
-    if let Some(picture) = &run.run.picture {
-        return Some((picture.clone(), String::new()));
+    if let Some(picture) = picture_at(source, at) {
+        return Some((picture, String::new()));
     }
     let bracket = at.checked_sub(1)?;
-    if run.run.url.is_some() && source.get(bracket..at) == Some("[") {
+    if source.get(bracket..at) == Some("[") && source[at..].contains("](") {
         // The bracket stops being syntax and becomes the character it was written as.
         return Some((bracket..bracket, "\\".to_owned()));
+    }
+    None
+}
+
+/// The whole `![alt](address)` the caret sits inside or just after, if there is one.
+fn picture_at(source: &str, at: usize) -> Option<Range<usize>> {
+    let mut search = 0;
+    while let Some(found) = source[search..].find("![") {
+        let start = search + found;
+        search = start + 1;
+        let close = source[start..].find("](").map(|gap| start + gap)?;
+        let end = source[close..].find(')').map(|gap| close + gap + 1)?;
+        if (start..end).contains(&at) || at == end {
+            return Some(start..end);
+        }
     }
     None
 }
