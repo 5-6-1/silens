@@ -2,6 +2,7 @@
 //! which no longer draws this page.
 
 use super::*;
+use crate::configure::markdown_outline::chapter_index;
 
 fn drawn(source: std::ops::Range<usize>, rect: egui::Rect) -> flow::Drawn {
     flow::Drawn {
@@ -67,4 +68,20 @@ fn a_match_is_converted_to_a_page_offset_through_the_frame_it_was_drawn_in() {
     let runs = vec![drawn(0..5, line(160.0))];
     let offset = nav.match_offset(&runs).expect("the match is on the page");
     assert_eq!(offset, 240.0, "40 of origin, 120 of scroll, 80 of its own y");
+}
+
+#[test]
+fn the_current_chapter_is_the_last_heading_above_the_viewport() {
+    let ys = [10.0, 50.0, 90.0];
+    // Before anything has scrolled the document title is the chapter, not "none".
+    assert_eq!(chapter_index(&ys, 0.0), Some(0));
+    assert_eq!(chapter_index(&ys, 49.0), Some(0));
+    // Crossing a heading switches the mark exactly at its position.
+    assert_eq!(chapter_index(&ys, 50.0), Some(1));
+    assert_eq!(chapter_index(&ys, 89.0), Some(1));
+    assert_eq!(chapter_index(&ys, 90.0), Some(2));
+    assert_eq!(chapter_index(&ys, 10_000.0), Some(2), "the last chapter sticks");
+    // A heading whose position is not known yet can never be current.
+    assert_eq!(chapter_index(&[f32::MAX, 40.0], 60.0), Some(1));
+    assert_eq!(chapter_index(&[], 0.0), None);
 }

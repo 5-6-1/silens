@@ -157,10 +157,12 @@ impl Page {
         }
         let mut commands = Vec::new();
         // Only a press on the page itself moves the caret. The toolbar, the outline and the menu
-        // bar are all part of the same window, and a press there is not a request to move a cursor.
-        // The page reaches as far as what it drew: a task box and a picture hang outside the
-        // column the text sits in, and a press on either of them is still a press on the page.
-        let page = self.drawn.iter().fold(ui.max_rect(), |rect, run| rect.union(run.rect));
+        // bar are all part of the same window, and a press there is not a request to move a cursor
+        // — the outline's own rows are links, and a click that both jumps and moves the caret is
+        // two answers to one press. The page is its column plus whatever hangs outside it.
+        let bottom = self.drawn.iter().map(|run| run.rect.bottom()).fold(origin.y, f32::max);
+        let column = egui::Rect::from_min_size(origin, egui::vec2(body, bottom - origin.y + 24.0));
+        let page = self.drawn.iter().fold(column, |rect, run| rect.union(run.rect));
         self.point_and_select(ui, page, &shown, &mut commands);
         let selected = span(caret, selection);
         // egui turns the copy and cut chords into `Event::Copy` / `Event::Cut` rather than key

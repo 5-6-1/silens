@@ -52,8 +52,17 @@ pub struct MarkdownRender {
     last_find_nonce: u64,
     /// What a find matched and how far down the page each heading sits.
     nav: navigation::Navigation,
+    /// A width the reader dragged the outline to, in points.
+    outline_width: Option<f32>,
     /// The last projection: its runs, where they landed, and the text it was made from.
     page: page::Page,
+}
+
+impl MarkdownRender {
+    /// Remember the width the reader dragged the outline to.
+    pub(super) fn set_outline_width(&mut self, width: f32) {
+        self.outline_width = Some(width);
+    }
 }
 
 impl Render for MarkdownRender {
@@ -167,11 +176,24 @@ impl Render for MarkdownRender {
             pending = true;
         }
 
+        // The outline takes the left margin, the way a preview does it: the shape of the document
+        // is visible without opening anything, and a click jumps to the heading.
+        let look_ahead = ui.input(|input| input.smooth_scroll_delta.y);
+        let current = self
+            .nav
+            .chapter(offset - look_ahead)
+            .and_then(|index| outline.get(index).map(|heading| heading.id.clone()));
         let total = ui.available_width();
-        // The reading measure keeps a margin on both sides: a page whose text starts at the window
-        // edge reads like a text box, not like a page.
-        let column = MEASURE.min((total - MARGIN * 2.0).max(280.0));
-        let pad = ((total - column) / 2.0).max(0.0);
+        let default_width =
+            if outline.len() > 1 { (total * 0.24).clamp(150.0, 260.0) } else { 0.0 };
+        let mut outline_width = self.outline_width.unwrap_or(default_width);
+        if outline.is_empty() || outline.len() < 2 {
+            outline_width = 0.0;
+        }
+        // The reading measure keeps a margin on both sides once the outline has taken its column:
+        // a page whose text starts at the window edge reads like a text box, not like a page.
+        let column = MEASURE.min((total - outline_width - MARGIN * 2.0).max(280.0));
+        let pad = ((total - outline_width - column) / 2.0).max(0.0);
 
         let mut area = egui::ScrollArea::vertical().id_salt("markdown-view");
         if pending {
@@ -180,6 +202,16 @@ impl Render for MarkdownRender {
         let mut scrolled = 0.0;
         let mut origin_seen: Option<egui::Pos2> = None;
         ui.horizontal_top(|ui| {
+            if outline_width > 0.0 {
+                self.outline_column(
+                    ui,
+                    outline_width,
+                    &palette,
+                    &outline,
+                    current.as_deref(),
+                    total,
+                );
+            }
             ui.add_space(pad);
             let scroll = area.auto_shrink([false, false]).show(ui, |ui| {
                 let start = ui.cursor().min;

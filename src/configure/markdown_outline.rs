@@ -5,10 +5,10 @@
 //! relative image and link targets into `file://` URIs under the document's own folder.
 
 /// One heading of the outline.
-///
-/// Only the anchor is kept: the page scrolls by it, and drawing the row is the outline's own job.
 #[derive(Debug)]
 pub(crate) struct Heading {
+    pub(crate) level: usize,
+    pub(crate) text: String,
     pub(crate) id: String,
 }
 
@@ -57,10 +57,10 @@ fn walk(markdown: &str, mut out: Option<&mut String>) -> Vec<Heading> {
         }
         match text.split_once("{#") {
             // Already anchored: keep the line exactly as written.
-            Some((_, rest)) => {
+            Some((text, rest)) => {
                 let id = rest.split('}').next().unwrap_or("").trim().to_owned();
                 emit_line(&mut out, line);
-                headings.push(Heading { id });
+                headings.push(Heading { level, text: text.trim_end().to_owned(), id });
             }
             // No anchor: append one, and remember it.
             None => {
@@ -69,7 +69,7 @@ fn walk(markdown: &str, mut out: Option<&mut String>) -> Vec<Heading> {
                         .replace([' ', '\t', '{', '}', '(', ')', '[', ']'], "-");
                 emit(&mut out, trimmed);
                 emit(&mut out, &format!(" {{#{id}}}\n"));
-                headings.push(Heading { id });
+                headings.push(Heading { level, text: text.to_owned(), id });
             }
         }
     }
@@ -124,6 +124,21 @@ fn has_uri_scheme(target: &str) -> bool {
         })
 }
 
+/// The last heading at or above the viewport top; an unknown position is `f32::MAX` and cannot be
+/// current. Before the first heading the document's own title answers, hence index 0.
+pub(crate) fn chapter_index(heading_ys: &[f32], scroll: f32) -> Option<usize> {
+    if heading_ys.is_empty() {
+        return None;
+    }
+    let mut index = 0;
+    for (position, y) in heading_ys.iter().enumerate() {
+        if *y <= scroll {
+            index = position;
+        }
+    }
+    Some(index)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -169,6 +184,8 @@ mod tests {
     fn an_outline_names_every_heading_with_an_anchor_of_its_own() {
         let outline = outline("# One\n\nbody\n\n## Two\n\n### Three\n");
         assert_eq!(outline.len(), 3);
+        assert_eq!(outline[0].level, 1);
+        assert_eq!(outline[1].text, "Two");
         let ids: std::collections::HashSet<&str> =
             outline.iter().map(|heading| heading.id.as_str()).collect();
         assert_eq!(ids.len(), 3, "one anchor each: {ids:?}");
@@ -178,12 +195,12 @@ mod tests {
     fn an_existing_anchor_is_kept() {
         let outline = outline("## 二级标题 {#second}\n");
         assert_eq!(outline[0].id, "second");
-        assert!(!outline[0].id.contains("二级标题"), "the anchor is not part of the name");
+        assert_eq!(outline[0].text, "二级标题", "the anchor is not part of the name");
     }
 
     #[test]
     fn a_hash_inside_code_is_not_a_heading() {
         let outline = outline("#include <stdio.h>\n```\n# not a heading\n```\n");
-        assert!(outline.is_empty(), "{:?}", outline.iter().map(|h| &h.id).collect::<Vec<_>>());
+        assert!(outline.is_empty(), "{:?}", outline.iter().map(|h| &h.text).collect::<Vec<_>>());
     }
 }

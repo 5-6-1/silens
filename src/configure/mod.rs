@@ -9,6 +9,7 @@ mod json;
 mod mappings;
 pub(crate) mod markdown;
 mod markdown_outline;
+mod markdown_outline_panel;
 mod overlay;
 pub(crate) mod plain;
 mod svg;
