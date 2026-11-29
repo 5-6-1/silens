@@ -90,6 +90,17 @@ pub(crate) fn prev_char(doc: &Doc, offset: usize) -> usize {
     0
 }
 
+/// The nearest character boundary at or before `offset`: what an offset from outside the program
+/// has to become before the caret can sit on it.
+pub(crate) fn snap(doc: &Doc, offset: usize) -> usize {
+    let text = doc.slice(0, doc.len());
+    let mut at = offset.min(text.len());
+    while at > 0 && !text.is_char_boundary(at) {
+        at -= 1;
+    }
+    at
+}
+
 /// The next character boundary, skipping continuation bytes.
 pub(crate) fn next_char(doc: &Doc, offset: usize) -> usize {
     let len = doc.len();
@@ -107,6 +118,21 @@ pub(crate) fn next_char(doc: &Doc, offset: usize) -> usize {
 mod tests {
     use super::Doc;
     use crate::app::mapped::Mapped;
+    #[test]
+    fn an_offset_inside_a_character_snaps_back_to_its_start() {
+        // A byte offset from outside the program can cut a character in half, and the editor has
+        // no caret to put there: it moves to the boundary before it instead of panicking.
+        let doc = Doc::new("点这里：例子\n".to_owned());
+        let text = &doc;
+        let inside = doc.slice(0, doc.len());
+        let mid = inside.find('子').expect("the second character") + 1;
+        assert!(!inside.is_char_boundary(mid), "the sample is cut inside a character");
+        let snapped = super::snap(text, mid);
+        assert!(inside.is_char_boundary(snapped));
+        assert_eq!(snapped, mid - 1, "the boundary before the cut");
+        assert_eq!(super::snap(text, doc.len() + 99), doc.len(), "past the end is the end");
+    }
+
     #[test]
     fn a_search_reaches_the_last_bytes_of_a_mapping() {
         // The reader's complaint: the line was on screen and the search said nothing. The query

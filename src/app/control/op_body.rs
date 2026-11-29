@@ -22,8 +22,11 @@ impl App {
         else {
             return Reply::error("这一侧没有源码缓冲——先切到语法");
         };
-        let end = end.min(doc.len());
-        let start = start.min(end);
+        // A byte offset from outside the program can land inside a character, and the editor has
+        // no caret to put there: snap to the nearest boundary before it moves.
+        let snap = |at: usize| crate::app::edit::doc_mapped::snap(doc, at);
+        let end = snap(end);
+        let start = snap(start).min(end);
         doc.move_caret(start, false);
         doc.move_caret(end, true);
         Reply::ok(format!("selected {start}..{end}"))
