@@ -62,8 +62,8 @@ impl Render for MarkdownRender {
     }
 
     /// Typing shows the words at once; the markup they spell out waits for 「刷新」.
-    fn typed(&mut self) {
-        self.page.typed();
+    fn typed(&mut self, span: std::ops::Range<usize>) {
+        self.page.typed(span);
     }
 
     /// The page owes a projection it has not been able to draw yet.
@@ -236,10 +236,10 @@ impl Render for MarkdownRender {
                         let origin = ui.next_widget_position();
                         self.page.fit(ui.available_width());
                         let mut blocks = map::blocks(&blocks_of);
-                        // While the reader is typing, the caret's block is drawn as the characters that
-                        // were typed: `**a**` stays four characters until 「刷新」 renders it.
-                        if self.page.typing_marks() {
-                            page_keys::literal_block(&mut blocks, &blocks_of, view.caret);
+                        // The characters just typed are drawn as characters; every other mark on the
+                        // page stays rendered, so an earlier bold word never turns back into `**`.
+                        if let Some(lit) = self.page.literal() {
+                            page_keys::literal_span(&mut blocks, &blocks_of, lit);
                         }
                         // Furniture belongs below the labels. The previous pass has the rectangles
                         // egui really allocated; estimating a second layout here would put a table's
@@ -302,7 +302,7 @@ impl Render for MarkdownRender {
                         bottom
                     })
                     .inner;
-                page_frame::report(ui, &self.page, &blocks_of, start, bottom, &palette);
+                page_frame::report(ui, start, bottom);
             });
             scrolled = scroll.state.clamped_offset().y;
         });

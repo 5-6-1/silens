@@ -208,61 +208,75 @@ fn marker_of(head: &str) -> Option<(String, String)> {
     None
 }
 
-/// Draw the block the caret is in as the characters the reader typed.
+/// Draw the bytes the reader just typed as characters, and render everything else.
 ///
-/// The page is a projection, and a projection that rendered every mark the instant it was typed
-/// would turn `**a**` bold while the reader was still deciding. The words still have to appear, so
-/// the block keeps its place and its wrapping: only its runs are folded into one plain run of the
-/// source it covers.
-pub(crate) fn literal_block(blocks: &mut Vec<super::map::Block>, source: &str, caret: usize) {
-    if let Some(block) = blocks.iter_mut().find(|block| block.source.contains(&caret)) {
-        literal(block, source);
+/// The page is a projection of the file, and a projection that rendered a mark the instant it was
+/// typed would decide what the reader was still writing: `**a` would turn into half a bold word.
+/// So the characters of one edit are shown as they are. Only them: an earlier `**粗体**` is already
+/// a bold word on this page, and it must stay one while the reader types somewhere else.
+///
+/// A run whose text is its own source (prose, code) is split at the edit's edges, so the literal
+/// part is exactly the typed bytes. A run the parser rewrote (`**a**` → `a`) cannot be split by
+/// source offset; it falls back to its source text, which keeps the reader's characters visible.
+pub(crate) fn literal_span(
+    blocks: &mut [super::map::Block], source: &str, lit: std::ops::Range<usize>,
+) {
+    if lit.is_empty() {
         return;
     }
-    // An empty list item has no block of its own: the parser drops a bullet with nothing after
-    // it, so the line the reader just opened would have no rectangles at all and stay invisible
-    // until the page was asked to render it. The line under the caret is therefore painted as
-    // words even when the map has nothing to say about it.
-    let start = source[..caret.min(source.len())].rfind('\n').map_or(0, |at| at + 1);
-    let end = source[start..].find('\n').map_or(source.len(), |at| start + at);
-    if end <= start {
-        return;
+    for block in blocks.iter_mut() {
+        if block.source.end < lit.start || block.source.start > lit.end {
+            continue;
+        }
+        if block.task.is_some() || block.lang.is_some() {
+            continue;
+        }
+        let mut runs = Vec::with_capacity(block.runs.len() + 2);
+        for run in block.runs.drain(..) {
+            let span = run.source.clone();
+            let plain = source.get(span.clone()).is_some_and(|text| text == run.text);
+            if span.end <= lit.start || span.start >= lit.end || !plain {
+                // Outside the edit, or a run the parser rewrote: keep it rendered, or as its own
+                // source when it is the run the reader is typing into.
+                if !plain && span.start < lit.end && span.end > lit.start {
+                    runs.push(super::map::Run {
+                        text: source.get(span.clone()).unwrap_or("").to_owned(),
+                        source: span,
+                        style: super::map::Style::Plain,
+                        url: None,
+                        picture: None,
+                    });
+                } else {
+                    runs.push(run);
+                }
+                continue;
+            }
+            let head = span.start..lit.start.min(span.end);
+            let tail = lit.end.max(span.start).min(span.end)..span.end;
+            for piece in [head.clone(), lit.start.max(span.start)..lit.end.min(span.end), tail] {
+                if piece.is_empty() {
+                    continue;
+                }
+                let text = source.get(piece.clone()).unwrap_or("").to_owned();
+                runs.push(super::map::Run {
+                    text,
+                    source: piece.clone(),
+                    style: if piece.start >= lit.start && piece.end <= lit.end {
+                        super::map::Style::Plain
+                    } else {
+                        run.style
+                    },
+                    url: if piece.start >= lit.start && piece.end <= lit.end {
+                        None
+                    } else {
+                        run.url.clone()
+                    },
+                    picture: None,
+                });
+            }
+        }
+        block.runs = runs;
     }
-    let span = start..end;
-    let mut block = super::map::Block {
-        kind: super::map::Kind::Paragraph,
-        source: span.clone(),
-        runs: Vec::new(),
-        top: true,
-        task: None,
-        list: None,
-        row: 0,
-        column: 0,
-        align: crate::configure::Align::Left,
-        lang: None,
-    };
-    literal(&mut block, source);
-    let at = blocks.partition_point(|block| block.source.start < start);
-    blocks.insert(at, block);
-}
-
-/// Paint one block's own line as the words the file holds, marks and all.
-fn literal(block: &mut super::map::Block, source: &str) {
-    // A fence, a picture or a task box is a shape the page draws rather than a line of prose; the
-    // reader typing next to one is not asking for that shape to become text.
-    if block.task.is_some() || block.lang.is_some() || block.source.is_empty() {
-        return;
-    }
-    let span = block.source.clone();
-    let Some(text) = source.get(span.clone()) else { return };
-    let text = text.trim_end_matches(['\n', '\r']).to_owned();
-    block.runs = vec![super::map::Run {
-        text,
-        source: span,
-        style: super::map::Style::Plain,
-        url: None,
-        picture: None,
-    }];
 }
 
 #[cfg(test)]
@@ -297,5 +311,40 @@ mod tests {
     #[test]
     fn the_indent_of_the_item_is_kept() {
         assert_eq!(break_at("  - deep", 8).0, "  - ");
+    }
+
+    #[test]
+    fn typing_into_prose_shows_only_the_typed_bytes_as_characters() {
+        // The reader typed `xy` at the end of this line: the bold word must keep being bold.
+        let source = "一 **粗** 二xy";
+        let mut blocks = super::super::map::blocks(source);
+        let at = source.len() - 2;
+        literal_span(&mut blocks, source, at..source.len());
+        let runs: Vec<_> = blocks.iter().flat_map(|block| block.runs.iter()).collect();
+        assert!(
+            runs.iter().any(|run| run.text == "粗" && run.style == super::super::map::Style::Bold)
+        );
+        assert!(
+            runs.iter().any(|run| run.text == "xy" && run.style == super::super::map::Style::Plain)
+        );
+        // And the marks that were already rendered are still not on screen.
+        assert!(!runs.iter().any(|run| run.text.contains("**")));
+    }
+
+    #[test]
+    fn the_character_typed_inside_a_link_is_not_part_of_it_yet() {
+        // The reader is in the middle of a link's text. The character they just wrote has to show,
+        // and it is not a link until 「刷新」 makes it one.
+        let source = "[链x接](u)";
+        let mut blocks = super::super::map::blocks(source);
+        let at = source.find('x').expect("the typed byte");
+        literal_span(&mut blocks, source, at..at + 1);
+        let runs: Vec<_> = blocks.iter().flat_map(|block| block.runs.iter()).collect();
+        let typed = runs.iter().find(|run| run.text == "x").expect("the typed character");
+        assert_eq!(typed.url, None, "the typo is not a link yet");
+        assert!(
+            runs.iter().any(|run| run.text == "链" && run.url.is_some()),
+            "its neighbours still are"
+        );
     }
 }

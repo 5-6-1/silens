@@ -31,10 +31,10 @@ pub(crate) struct Page {
     given: bool,
     /// Whether the reader is holding the button down after a press on the text.
     pub(super) dragging: bool,
-    /// Whether the reader has typed since the page was last asked to render the markup. While it
-    /// is set the page still lays itself out — the words have to appear — but the marks the reader
-    /// typed stay marks: `**a**` is four characters until 「刷新」 renders it.
-    typed: bool,
+    /// The bytes the reader typed since the last projection. They are drawn as characters while
+    /// everything else on the page stays rendered — the reader's words have to appear, and an
+    /// earlier bold word must not turn back into its `**` while they keep typing.
+    lit: Option<Range<usize>>,
 }
 
 impl Page {
@@ -47,7 +47,7 @@ impl Page {
             fresh: true,
             given: false,
             dragging: false,
-            typed: false,
+            lit: None,
         }
     }
 
@@ -59,7 +59,7 @@ impl Page {
     /// Ask for a new projection: the command that just ran changed what the page should look like.
     pub(crate) fn refresh(&mut self) {
         self.fresh = true;
-        self.typed = false;
+        self.lit = None;
     }
 
     /// A new width for the page. The line breaks belong to the width they were laid out at, so a
@@ -72,20 +72,20 @@ impl Page {
         self.refresh();
     }
 
-    /// The reader typed: show the words, but do not render the markup they typed yet.
-    pub(crate) fn typed(&mut self) {
+    /// The reader typed: `span` is what the edit put into the file, in bytes.
+    pub(crate) fn typed(&mut self, span: Range<usize>) {
         self.fresh = true;
-        self.typed = true;
+        // Typing is a burst of small inserts at the same place: keep one span covering the run so a
+        // word typed key by key does not leave a trail of single-character literals behind.
+        self.lit = match self.lit.take() {
+            Some(lit) if lit.end == span.start => Some(lit.start..span.end),
+            _ => Some(span),
+        };
     }
 
-    /// Whether the marks on screen are what the reader typed rather than what the page rendered.
-    pub(crate) fn typing_marks(&self) -> bool {
-        self.typed
-    }
-
-    /// Whether what is on screen still came from a different text than the file's.
-    pub(crate) fn stale(&self, source: &str) -> bool {
-        !self.drawn.is_empty() && self.shown != source
+    /// The bytes to draw as characters rather than as the marks they spell out.
+    pub(crate) fn literal(&self) -> Option<Range<usize>> {
+        self.lit.clone()
     }
 
     /// Hand the page the rectangles this frame drew, so the caret sits on what is on screen.

@@ -292,7 +292,12 @@ impl App {
     /// Execute a command a renderer raised (WebView shortcuts arrive this way).
     pub(crate) fn run_command(&mut self, command: configure::Command) {
         let structural = command.structural();
-        let typed = matches!(command, configure::Command::Edit { .. });
+        // The bytes an edit put into the file: the page draws those as characters and renders the
+        // rest of itself, so what the reader just wrote appears without unrendering the page.
+        let typed = match &command {
+            configure::Command::Edit { span, text } => Some(span.start..span.start + text.len()),
+            _ => None,
+        };
         match command {
             configure::Command::Save => {
                 let index = self.active;
@@ -326,10 +331,8 @@ impl App {
             // A document command from the configuration's own strip: it formats one of its runs, and
             // the shell only knows that it has to hand it back to the configuration.
             configure::Command::Format(format) => self.format_selection(format),
-            // A block edited where the page draws it: one splice of the buffer, one undo step.
             configure::Command::Edit { span, text } => self.edit_span(span, &text),
-            // A page that edits in place names bytes, and the editor moves its own caret: one
-            // cursor, shared by the page, the status bar, typing and undo.
+            // The page names bytes and the editor moves its own caret: one cursor for both.
             configure::Command::Caret { at, extend } => self.move_caret(at, extend),
             configure::Command::Select { span } => self.select_span(span),
             // A click on a task box: one character, one undo step, no editor.
@@ -337,9 +340,11 @@ impl App {
         }
         if structural && let Some(render) = self.render.as_mut() {
             render.refreshed();
-        } else if typed && let Some(render) = self.render.as_mut() {
+        } else if let Some(span) = typed
+            && let Some(render) = self.render.as_mut()
+        {
             // The words have to appear as they are typed; only the marks around them wait.
-            render.typed();
+            render.typed(span);
         }
     }
 }
