@@ -1,0 +1,118 @@
+//! The structural marker in front of a block, and how it turns back into text.
+//!
+//! A heading's `#`, a quote's `>`, a list's `- ` or `1. ` are bytes in the file like any other,
+//! but they are not what the reader is reading: the caret stays in the content, and the marker is
+//! reached on purpose. Pressing Backspace at the content start is that purpose for a list — the
+//! marker is kept as text and the item stops being a list, which is what `- a` → `-a` says.
+
+use super::map::{self, Kind};
+use std::ops::Range;
+
+#[cfg(test)]
+#[path = "prefix_tests.rs"]
+mod prefix_tests;
+
+/// The marker in front of `at`'s line: indentation, the marker itself and the spaces after it.
+pub(super) fn marker(shown: &str, at: usize) -> Option<Range<usize>> {
+    let mut at = at.min(shown.len());
+    // A press is told to the page in bytes, which can land inside a character; the line it means
+    // is the one that character belongs to.
+    while !shown.is_char_boundary(at) {
+        at -= 1;
+    }
+    let start = shown[..at].rfind('\n').map_or(0, |newline| newline + 1);
+    let line_end = shown[start..].find('\n').map_or(shown.len(), |newline| start + newline);
+    let line = &shown[start..line_end];
+    let indent = line.len() - line.trim_start_matches([' ', '\t']).len();
+    let body = &line[indent..];
+    let end = heading_end(body).or_else(|| quote_end(body)).or_else(|| list_end(body))?;
+    Some(start..start + indent + end)
+}
+
+/// `### ` — the hashes a heading opens with and the space that follows them.
+fn heading_end(body: &str) -> Option<usize> {
+    let hashes = body.len() - body.trim_start_matches('#').len();
+    if hashes == 0 {
+        return None;
+    }
+    let rest = &body[hashes..];
+    match rest.is_empty() || rest.starts_with(' ') {
+        true => Some(hashes + rest.len() - rest.trim_start_matches(' ').len()),
+        false => None,
+    }
+}
+
+/// `> > ` — every bar of a nested quote and the spaces between them.
+fn quote_end(body: &str) -> Option<usize> {
+    let mut at = 0;
+    while body[at..].starts_with('>') {
+        at += 1;
+        at += body[at..].len() - body[at..].trim_start_matches(' ').len();
+    }
+    (at > 0).then_some(at)
+}
+
+/// `- `, `* `, `1. `, `- [ ] ` — what a list item is written with.
+fn list_end(body: &str) -> Option<usize> {
+    let sign = body.starts_with(['-', '*', '+']);
+    let ordered = body.split_whitespace().next().is_some_and(|word| {
+        word.ends_with(['.', ')'])
+            && word != "."
+            && word != ")"
+            && word[..word.len() - 1].bytes().all(|byte| byte.is_ascii_digit())
+    });
+    if !sign && !ordered {
+        return None;
+    }
+    let task = ["- [ ] ", "- [x] ", "* [ ] ", "* [x] ", "+ [ ] ", "+ [x] "]
+        .iter()
+        .find(|open| body.starts_with(*open))
+        .map(|open| open.len());
+    task.or_else(|| body.find(' ').map(|space| space + 1))
+}
+
+/// What the marker becomes when the reader presses Backspace in front of the content.
+///
+/// The marker's own characters stay — they are what the reader wrote — and only the spaces that
+/// separated them from the text go, so the line reads as one run of text. When that still parses
+/// as the same structure (`>a` is a quote, `- [ ]a` is an item) the first character is escaped,
+/// which renders as itself and leaves the line a paragraph.
+pub(super) fn surface(marker: &str, rest: &str) -> String {
+    let text = marker.trim_end();
+    let mut escaped = String::from("\\");
+    escaped.push_str(text);
+    match structured(&format!("{text}{rest}")) {
+        true => escaped,
+        false => text.to_owned(),
+    }
+}
+
+/// Whether `text` — one line, without its newline — still carries a marker of its own.
+fn structured(text: &str) -> bool {
+    map::blocks(&format!("{text}\n"))
+        .first()
+        .is_some_and(|block| block.list.is_some() || matches!(block.kind, Kind::Item | Kind::Quote))
+}
+
+/// The edit that turns a list marker into text, when a Backspace at `at` asks for it.
+///
+/// Only a list does this. A quote keeps its bar (`>a` is still a quote, so the whole block would
+/// jump), and a heading is the document's skeleton: both are changed on purpose instead.
+pub(super) fn degrade(shown: &str, at: usize) -> Option<(Range<usize>, String)> {
+    let prefix = marker(shown, at)?;
+    if at != prefix.end || heading_end(&shown[prefix.clone()]).is_some() {
+        return None;
+    }
+    let text = &shown[prefix.clone()];
+    if !is_list(text) {
+        return None;
+    }
+    let line_end =
+        shown[prefix.end..].find('\n').map_or(shown.len(), |newline| prefix.end + newline);
+    Some((prefix.clone(), surface(text, &shown[prefix.end..line_end])))
+}
+
+/// Whether this marker is a list's, rather than a heading's or a quote's.
+fn is_list(marker: &str) -> bool {
+    marker.starts_with(['-', '*', '+']) || marker.starts_with(|c: char| c.is_ascii_digit())
+}

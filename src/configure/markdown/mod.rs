@@ -2,8 +2,7 @@
 //! result out itself, one run of text at a time, so that every pixel on the page still knows
 //! which bytes of the file it came from.
 //!
-//! What the configuration adds is what makes a preview readable: a reading measure, a toolbar with
-//! an outline, document-relative images, in-page search on the drawn text, fences themed to the look.
+//! What the configuration adds: a reading measure, an outline, document-relative images, in-page search on the drawn text, fences themed to the look.
 
 use super::markdown_outline::{outline, resolve_relative_targets};
 use super::{Identity, Parameter, Render, RenderConfigure, View};
@@ -32,6 +31,7 @@ pub(crate) mod page_indent;
 pub(crate) mod page_input;
 pub(crate) mod page_keys;
 pub(crate) mod picture;
+pub(crate) mod prefix;
 pub(crate) mod select;
 pub(crate) mod side;
 pub(crate) mod style;
