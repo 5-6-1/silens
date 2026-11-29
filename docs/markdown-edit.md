@@ -14,6 +14,8 @@ Markdown 配置不是"渲染视图 + 源码视图"两套东西，而是**同一�
 | 一步撤销 | `side::edit_span` | 每次提交是一次 `doc.session(true)…replace_range…session(false)`，并把光标移到插入点之后 |
 | 链接 | `page::link_at` + `page_input.rs` + `src/app/view/links.rs` | 点在链接的文字上 → 用光标判定命中哪条链接 → `ctx.open_url`；`links::classify` 决定去向：`http(s)`/`mailto` 交给系统（Windows 走 `explorer.exe`），`file:` 在本程序里开一个标签。点链接**不动光标** |
 | Tab 缩进 | `page_keys::keystrokes` → `page_indent::indentation` | Tab 在行首加两个空格、Shift+Tab 退两个，光标跟着走；纯文本页仍是 4 空格缩进（`src/app/ui/tab_keys.rs` 的 `Mode::View if edits` 分支把 Tab 留给页面） |
+| 大纲 | `src/app/ui/outline_panel.rs::outline_side` + `frame.rs` | 右侧一栏而不是浮卡：宽度先从正文里扣掉，正文按剩余宽度重排（`Page::fit`），分隔线可拖；栏在正文之后注册，行点击不会被页面吃掉（`e329ade`） |
+| 撤销 | `src/app/ui/actions.rs::undo_in_model` | 撤销/重做推动了缓冲就 `render.refreshed()`，当场回到渲染态，不等「刷新」（`e329ade`） |
 
 ## 与旧页面的关系（已收口）
 

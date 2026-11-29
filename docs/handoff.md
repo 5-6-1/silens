@@ -178,7 +178,17 @@
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1063 bin 通过、2 ignored。
-- 现行 release：`target/release/just-open.exe` 17,880,576 字节（2026-11-29 06:33），sha256 `5e39da7acb26d597177bd34f6519a59de41630ecf1138549b1593fd2eb1a24e1`（空行隔开的任务项也有框之后）。
+- 现行 release：`target/release/just-open.exe` 17,880,064 字节（2026-11-29 13:11），sha256 `61c8d3816f3dc6ce66cb7ba81a970c7679f3b6912abf3c1f91bca7d01059ae8c`（大纲改成真分栏之后）。
+
+### 大纲是一栏，不是一张卡片（`e329ade`）
+
+大纲曾经是浮在正文上的 `egui::Area`（`Order::Middle`）：它的边拖不动，被它盖住的字也还在——只是看不见；同一次点击还会既跳大纲行又移动页面光标。
+
+现在它是右侧一栏：`frame.rs` 先把宽度从 `body` 里扣掉（`outline_width`，160..520，且不超过正文 60%），再画正文，最后才画这一栏——**后注册的控件赢得命中测试**，所以行点击不会再被下面的页面吃掉；分隔线左右 5 点是可以拖的把手（拖动改 `outline_width`）。宽度一变，`Page::fit(width)` 发现和上次排版用的宽度不同就重新投影，正文按剩下的宽度重排。
+
+顺带修好两件事：① `outline_panel::panel` 那张卡上原本有一层 «挡住落到页面» 的 `ui.interact`，它注册在行之前，把每一行的点击全吞了——大纲行点击从来没生效过，现在删掉了（页面不再压在栏底下，不需要挡）；② `undo_in_model` 在撤销真的推动缓冲后调 `render.refreshed()`：撤销不是打字，不该等「刷新」，读者看到的应当是他已经见过的渲染态。
+
+`outline_rect` / `View.blocked` / `Page.blocked` 这套「浮层遮住页面」的补丁随分栏一起删掉了——页面和栏不再重叠，就不需要躲。
 
 ### 页面是一个按需重投影（`caddb37`）
 
