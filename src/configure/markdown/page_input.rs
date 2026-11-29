@@ -12,7 +12,7 @@ impl Page {
     pub(super) fn point_and_select(
         &mut self, ui: &egui::Ui, page: egui::Rect, shown: &str, commands: &mut Vec<Command>,
     ) {
-        let (pressed, released, double, triple, shift, point, down) = ui.input(|input| {
+        let (pressed, released, double, triple, shift, point, down, press) = ui.input(|input| {
             let pointer = &input.pointer;
             (
                 pointer.button_pressed(egui::PointerButton::Primary),
@@ -22,6 +22,10 @@ impl Page {
                 input.modifiers.shift,
                 pointer.interact_pos(),
                 pointer.any_down(),
+                // Where the button went down, not where the finger is now: a press and a move can
+                // arrive in the same frame, and then the anchor would land on the character the
+                // reader dragged onto rather than the one they started from.
+                pointer.press_origin(),
             )
         });
         let Some(point) = point else {
@@ -48,7 +52,8 @@ impl Page {
             ui.ctx().request_repaint();
             return;
         }
-        if pressed && let Some(at) = caret::near(&self.drawn, shown, point) {
+        let anchor_point = press.unwrap_or(point);
+        if pressed && let Some(at) = caret::near(&self.drawn, shown, anchor_point) {
             self.typing.focus();
             // The focus arrives on the next frame, and nothing else would ask for that frame, so
             // the caret asked for here would never be painted.
@@ -60,6 +65,7 @@ impl Page {
                 return;
             }
             self.dragging = true;
+            self.anchor = Some(at);
             // The box in front of a task line is a thing to press, not a place to put a caret:
             // a reader who clicks it wants the task to change, the way a box on paper does.
             if let Some(boxed) = task_at(&self.drawn, point) {
@@ -79,6 +85,9 @@ impl Page {
         }
         if released {
             self.dragging = false;
+            // The drag itself already built the selection frame by frame; the anchor only says
+            // where it began, so a release with no motion keeps the caret where it is.
+            self.anchor = None;
             let whole = match double {
                 true => caret::word_at(&self.drawn, shown, point),
                 false => triple.then(|| caret::run_at(&self.drawn, shown, point)).flatten(),

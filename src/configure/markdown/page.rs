@@ -31,6 +31,8 @@ pub(crate) struct Page {
     given: bool,
     /// Whether the reader is holding the button down after a press on the text.
     pub(super) dragging: bool,
+    /// The byte the reader pressed on, so a drag that spans no frame still knows where it began.
+    pub(super) anchor: Option<usize>,
     /// The bytes the reader typed since the last projection. They are drawn as characters while
     /// everything else on the page stays rendered — the reader's words have to appear, and an
     /// earlier bold word must not turn back into its `**` while they keep typing.
@@ -50,6 +52,7 @@ impl Page {
             fresh: true,
             given: false,
             dragging: false,
+            anchor: None,
             lit: None,
             origin: None,
         }
