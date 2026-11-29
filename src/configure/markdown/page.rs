@@ -257,10 +257,8 @@ fn span(caret: usize, selection: Option<(usize, usize)>) -> Range<usize> {
     }
 }
 
-/// The file offset under a point, if that point is over a run.
-///
-/// A click on the page itself goes through [`caret::near`], which also answers for the empty
-/// space beside a line; this strict form is what the tests ask for.
+/// The file offset under a point, if that point is over a run: the strict form the tests ask
+/// for, where [`caret::near`] would also answer for the empty space beside a line.
 #[cfg(test)]
 pub(crate) fn offset_at(source: &str, drawn: &[Drawn], point: egui::Pos2) -> Option<usize> {
     let hit = hit_at(drawn, point)?;
@@ -338,11 +336,15 @@ fn selection_is_current(source: &str, shown: &str, selection: &Range<usize>) -> 
 #[path = "page_tests.rs"]
 mod tests;
 
-/// The address of the link holding the source byte `at`: a click on a link is a click on its
-/// text, so the caret says which one the reader meant.
-pub(super) fn link_at(drawn: &[Drawn], at: usize) -> Option<String> {
+/// The address of the link under the pointer, if the pointer is on the link's own text.
+///
+/// [`caret::near`] answers for the nearest run even when nothing is under the pointer, which made
+/// a click several lines away land on a link in the same column. A link is clickable where it is
+/// drawn, so this only looks at the rectangles themselves.
+pub(super) fn link_under(drawn: &[Drawn], point: egui::Pos2) -> Option<String> {
+    let slack = egui::vec2(1.0, 1.0);
     drawn
         .iter()
-        .find(|run| run.run.url.is_some() && at >= run.run.source.start && at <= run.run.source.end)
+        .find(|run| run.run.url.is_some() && run.rect.expand2(slack).contains(point))
         .and_then(|run| run.run.url.clone())
 }

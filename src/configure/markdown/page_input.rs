@@ -3,18 +3,16 @@
 //! Kept beside `page` rather than inside it: the page's job is to draw what a projection found,
 //! and these are the two ways the reader asks for a different byte to be the caret.
 
-use super::page::{Page, hit_at, link_at, picture_ask, picture_at, task_at};
+use super::page::{Page, hit_at, link_under, picture_ask, picture_at, task_at};
 use crate::configure::Command;
 use crate::configure::markdown::caret;
 
 /// What the pointer should look like over `point`: a box, a link and a picture are things to act
 /// on, so they show the hand; text shows the text cursor; nothing shows the arrow.
-pub(super) fn cursor_at(
-    drawn: &[super::flow::Drawn], shown: &str, point: egui::Pos2,
-) -> egui::CursorIcon {
+pub(super) fn cursor_at(drawn: &[super::flow::Drawn], point: egui::Pos2) -> egui::CursorIcon {
     if task_at(drawn, point).is_some()
         || picture_at(drawn, point).is_some()
-        || caret::near(drawn, shown, point).and_then(|at| link_at(drawn, at)).is_some()
+        || link_under(drawn, point).is_some()
     {
         egui::CursorIcon::PointingHand
     } else if hit_at(drawn, point).is_some() {
@@ -53,7 +51,7 @@ impl Page {
             self.dragging &= !released;
             return;
         }
-        ui.ctx().set_cursor_icon(cursor_at(&self.drawn, shown, point));
+        ui.ctx().set_cursor_icon(cursor_at(&self.drawn, point));
         // A double click on a picture asks what it should show: the description a reader hears and
         // the file it reads from are both in its source, so the answer replaces that one span.
         if released
@@ -77,17 +75,17 @@ impl Page {
             commands.push(Command::Task { at: boxed });
             return;
         }
+        // A link is followed where it is drawn, not where the nearest text happens to be.
+        if pressed && let Some(address) = link_under(&self.drawn, anchor_point) {
+            ui.ctx().request_repaint();
+            ui.ctx().open_url(egui::OpenUrl::new_tab(address));
+            return;
+        }
         if pressed && let Some(at) = caret::near(&self.drawn, shown, anchor_point) {
             self.typing.focus();
             // The focus arrives on the next frame, and nothing else would ask for that frame, so
             // the caret asked for here would never be painted.
             ui.ctx().request_repaint();
-            if let Some(address) = link_at(&self.drawn, at) {
-                // A link is something to follow, not a place to put a caret: the reader clicked
-                // the address the file wrote, so hand it to the shell that opens addresses.
-                ui.ctx().open_url(egui::OpenUrl::new_tab(address));
-                return;
-            }
             self.dragging = true;
             self.anchor = Some(at);
             commands.push(match (shift, picture_at(&self.drawn, point)) {

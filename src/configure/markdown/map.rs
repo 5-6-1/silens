@@ -1,18 +1,11 @@
 //! What the rendered page says, and where each word of it came from.
 //!
-//! The rendered side is drawn by `egui_commonmark`, which lays text out but keeps no link back to
-//! the source. Editing inside the page needs exactly that link, so this module builds it from the
-//! parser: every visible run of characters carries the byte range it was written from, and a
-//! position inside the drawn text resolves to a byte offset in the document.
-//!
-//! The rule that makes this honest: **a run's range covers only the characters the reader sees**.
-//! `**bold**` is drawn as `bold`, so its range is the four letters, not the asterisks; a code span
-//! loses its backticks the same way. Clicking the middle of a word therefore lands in the word, and
-//! a later edit never eats a marker it did not show.
+//! The parser gives no link back to the source, so this module builds one: every visible run
+//! carries the byte range it was written from, and a position in the drawn text resolves to a
+//! byte offset. **A run's range covers only the characters the reader sees**: `**bold**` is drawn
+//! as `bold`, so its range is those four letters; a code span loses its backticks the same way.
 
-// The consumer is the editable rendered page, which is the next step of this phase; until it
-// lands, the only callers are this module's own tests. Drop this the moment a non-test caller
-// exists — the dead-code lint is what keeps a half-built layer honest.
+// The consumer is the editable rendered page; drop this the moment a non-test caller exists.
 #![allow(dead_code)]
 
 use std::ops::Range;
@@ -42,19 +35,19 @@ pub(crate) struct Run {
     pub(crate) style: Style,
     /// The address the run points at, when it is the word of a link or the text of an image.
     pub(crate) url: Option<String>,
-    /// For an image's text, the bytes of the whole `![alt](src)` construct: the alt is what the
-    /// reader sees and edits, but the path and the brackets belong to the same picture.
+    /// For an image the bytes of the whole `![alt](src)`: the alt is what is read and edited,
+    /// but the path and the brackets belong to the same picture.
     pub(crate) picture: Option<Range<usize>>,
 }
 
-/// How a run is drawn. It travels with the range because the page has to be *both* styled and
-/// mapped from the same run list: two lists would be two truths about what the reader sees.
+/// How a run is drawn; it travels with the range so styling and mapping share one list.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub(crate) enum Style {
     #[default]
     Plain,
     Bold,
     Italic,
+    BoldItalic,
     Strike,
     Code,
 }
@@ -67,8 +60,7 @@ pub(crate) struct Block {
     pub(crate) runs: Vec<Run>,
     /// Whether this block starts at the top level of the document.
     ///
-    /// The page's own block boundaries are recorded only for blocks that no list or quote wraps,
-    /// so editing has to see the same set: `top_blocks` is what pairs a click with a source range.
+    /// Recorded only for blocks no list or quote wraps: `top_blocks` pairs a click with a range.
     pub(crate) top: bool,
     /// `Some(checked)` for a task list item: the page draws a box, the source wrote `[x]` or `[ ]`.
     pub(crate) task: Option<bool>,
@@ -313,9 +305,15 @@ fn push(blocks: &mut [Block], run: Run) {
 }
 
 /// The emphasis a run is drawn in: the innermost marker wins, and a code span overrides both — it
-/// is drawn in the code face, not in bold code.
+/// is drawn in the code face, not in bold code. A word written both bold and italic gets the face
+/// for both: one marker alone would drop half of what the source asks for.
 fn style_of(inline: &[Style]) -> Style {
-    inline.last().copied().unwrap_or(Style::Plain)
+    let bold = inline.contains(&Style::Bold);
+    let italic = inline.contains(&Style::Italic);
+    match (bold, italic) {
+        (true, true) => Style::BoldItalic,
+        _ => inline.last().copied().unwrap_or(Style::Plain),
+    }
 }
 
 /// Drop the backticks a code span's range includes.

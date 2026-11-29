@@ -106,10 +106,10 @@ fn emphasis_travels_with_the_run_it_styles() {
             (" end".to_owned(), Style::Plain),
         ]
     );
-    // Nested emphasis: the innermost marker decides how the run looks.
+    // Both markers on one word: the run is bold and slanted, not one of the two.
     let nested = blocks("**bold with *slanted* inside**\n");
     let styles: Vec<Style> = nested[0].runs.iter().map(|run| run.style).collect();
-    assert!(styles.contains(&Style::Bold) && styles.contains(&Style::Italic));
+    assert!(styles.contains(&Style::Bold) && styles.contains(&Style::BoldItalic));
 }
 
 #[test]

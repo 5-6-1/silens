@@ -40,7 +40,7 @@ pub(crate) fn install_fonts(ctx: &egui::Context, custom: Option<&str>) {
     // a real bold face of its own — colour alone reads as a different word, not a stronger one.
     for (key, path) in [
         ("bold", "C:/Windows/Fonts/segoeuib.ttf"),
-        ("italic", "C:/Windows/Fonts/segoeuiit.ttf"),
+        ("italic", "C:/Windows/Fonts/segoeuii.ttf"),
         ("bolditalic", "C:/Windows/Fonts/segoeuiz.ttf"),
         ("cjk-bold", "C:/Windows/Fonts/msyhbd.ttc"),
     ] {
@@ -105,20 +105,21 @@ pub(crate) fn install_fonts(ctx: &egui::Context, custom: Option<&str>) {
         "custom",
         if fonts.font_data.contains_key("custom") { vec!["custom".to_owned()] } else { Vec::new() },
     );
-    // Emphasis chains: the bold/italic face first, then the bold CJK face for 中文 words, then
-    // the symbol fallbacks every chain keeps.
-    let emphasis: Vec<(&str, bool)> =
-        [("bold", "bold"), ("italic", "italic"), ("bolditalic", "bolditalic")]
+    // Emphasis chains: the bold/italic face first, then the CJK face for 中文 words, then the
+    // symbol fallbacks every chain keeps. The plain CJK face comes before the bold one on the
+    // italic chains: an upright word reads as emphasis, a bold one reads as bold.
+    let emphasis: Vec<(&str, bool, bool)> =
+        [("bold", "bold", true), ("italic", "italic", false), ("bolditalic", "bolditalic", true)]
             .into_iter()
-            .map(|(name, face)| (name, fonts.font_data.contains_key(face)))
+            .map(|(name, face, heaviest)| (name, fonts.font_data.contains_key(face), heaviest))
             .collect();
     let has_bold_cjk = fonts.font_data.contains_key("cjk-bold");
-    for (name, loaded) in emphasis {
+    for (name, loaded, heaviest) in emphasis {
         let mut chain = Vec::new();
         if loaded {
             chain.push(name.to_owned());
         }
-        if has_bold_cjk {
+        if heaviest && has_bold_cjk {
             chain.push("cjk-bold".to_owned());
         }
         if has_cjk {

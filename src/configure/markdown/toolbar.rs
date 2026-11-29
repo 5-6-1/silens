@@ -149,7 +149,9 @@ fn table_menu(ui: &mut egui::Ui, action: &mut Option<Format>) {
 }
 
 /// One word-shaped button, in the strip's own rhythm.
+///
+/// A frame-less button draws no chrome, so egui does not guess a pointer: the strip says it.
 fn chip(ui: &mut egui::Ui, text: RichText) -> egui::Response {
     let button = egui::Button::new(text.size(12.0)).frame(false).min_size(egui::vec2(22.0, 22.0));
-    ui.add(button)
+    ui.add(button).on_hover_cursor(egui::CursorIcon::PointingHand)
 }

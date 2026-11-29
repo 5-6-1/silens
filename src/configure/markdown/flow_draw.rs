@@ -252,6 +252,9 @@ fn face_of(run: &map::Run, family: &egui::FontFamily, size: f32) -> egui::FontId
         map::Style::Code => egui::FontId::monospace(size - 1.0),
         map::Style::Bold => egui::FontId::new(size, egui::FontFamily::Name("bold".into())),
         map::Style::Italic => egui::FontId::new(size, egui::FontFamily::Name("italic".into())),
+        map::Style::BoldItalic => {
+            egui::FontId::new(size, egui::FontFamily::Name("bolditalic".into()))
+        }
         _ => egui::FontId::new(size, family.clone()),
     }
 }
