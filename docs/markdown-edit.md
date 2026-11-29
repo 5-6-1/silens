@@ -51,7 +51,7 @@ Markdown 配置不是"渲染视图 + 源码视图"两套东西，而是**同一�
 - 全部清单项已过：投影契约、Enter 续列表、Tab/Shift+Tab 缩进、链接点击、图片 alt/src、表格单元格、空行隔开的任务框、渲染态替换。
 ## 现状（2026-11-26 18:50，`167a052`）
 
-页面已由 `flow_draw::laid`（widget 版）绘制，vendor 全页分支已删除；点击/选区/光标/`未刷新` 都走源码字节区间。
+页面已由 `flow_draw::laid`（widget 版）绘制，vendor 全页分支已删除；点击/选区/光标都走源码字节区间；打字时只有这一次写下的字节按字面画。
 标记（`•`/`☐`/`☑`）已落笔，表格 run 按自身文本宽度放置，三行三列实测按列对齐。
 
 **下一处改动**：`src/configure/markdown/mod.rs:237-253` 先 `flow_draw::laid` 再画饰面，并把 `flow::furnish` 改成吃 `(&[map::Block], &[Drawn], &Palette)`；饰面要低于文字，用 `Page` 保存的上一帧矩形（加 `rects()` 访问器），首帧无饰面可接受。之后才能做表头底色、行线、代码块语言行，再逐块对照 `%TEMP%\baseline\page-top.png`。

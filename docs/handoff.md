@@ -178,7 +178,7 @@
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1063 bin 通过、2 ignored。
-- 现行 release：`target/release/just-open.exe` 17,880,064 字节（2026-11-29 13:11），sha256 `61c8d3816f3dc6ce66cb7ba81a970c7679f3b6912abf3c1f91bca7d01059ae8c`（大纲改成真分栏之后）。
+- 现行 release：`target/release/just-open.exe` 17,881,600 字节（2026-11-29 14:11），sha256 `1844d26e9c6608f70e6e2a24a89a4b5ee64b4f4754ecca35596f7e2d54671145`（字面化粒度收到单次插入之后）。
 
 ### 大纲是一栏，不是一张卡片（`e329ade`）
 
@@ -191,6 +191,16 @@
 `outline_rect` / `View.blocked` / `Page.blocked` 这套「浮层遮住页面」的补丁随分栏一起删掉了——页面和栏不再重叠，就不需要躲。
 
 ### 页面是一个按需重投影（`caddb37`）
+
+### 字面化的是这一次的字节，不是整块（`575d396`）
+
+上一版按「光标所在的那个块」字面化，于是在有粗体的段里打一个字，整段的 `**` 都变回字符，页面还要挂个「未刷新」的牌子说自己过期了。现在只有**这一次编辑写下的字节**是字面：`Page` 存 `lit: Option<Range<usize>>`，`typed(span)` 在 `lit.end == span.start` 时把新 span 并进同一段（连着打字不留一串单字符字面），`refresh()` 清空；`overlays::run_command` 从 `Command::Edit { span, text }` 取出 `span.start .. span.start + text.len()` 交给 `render.typed(span)`。
+
+投影时 `src/configure/markdown/literal.rs::literal_span(blocks, source, lit)` 只切开与 `lit` 相交、且不是任务/代码块的 run：run 的 `text == source[run.source]`（散文、代码）时按 `lit` 切成 head/lit/tail 三段，中间段 `Style::Plain`、`url: None`；解析器改写过的 run（例如链接文字）整条回退成它的源码，保证刚写的字看得见。切点如果落在字符中间（`source.get` 取不出来），这一条 run 就整条保留——否则布局会拿到空串，占去一行的高度却一个字也不画（`81c5a92`）。
+
+`page_frame` 只剩下 `allocate_exact_size`：牌子、`Page::stale`、`typing_marks()` 一起删掉了。刷新现在只有一个意思——把新写的标记解析成排版。
+
+已知限制：在列表项末按 Enter，源里多了 `- ` 这一行，但页面对它没有 run 可画（`- ` 没有内容），光标会停在下一项的行首；开始打第一个字，它立刻出现在正确的位置上。
 
 页面不是文件的实时镜像：它记住上一次排好的几何，打字时不重排、点到别处也不重排，只在
 
