@@ -178,7 +178,7 @@
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1063 bin 通过、2 ignored。
-- 现行 release：`target/release/just-open.exe` 17,887,744 字节（2026-11-29 19:03），sha256 `bca674163492fe090eb9514f19ab9c497e1bd41e90f9c0d1355662c0f0c9c2e6`（标记对齐、任务框整环可点、松散列表保住标记之后）。
+- 现行 release：`target/release/just-open.exe` 17,886,720 字节（2026-11-29 19:15），sha256 `2af9d4059fda995c48097648932b6ee351a4a506982104eb4a40f8f4a0ce252d`（悬停光标成为可测函数之后）。
 
 ### 大纲是一栏，不是一张卡片（`e329ade`）
 
@@ -191,6 +191,13 @@
 `outline_rect` / `View.blocked` / `Page.blocked` 这套「浮层遮住页面」的补丁随分栏一起删掉了——页面和栏不再重叠，就不需要躲。
 
 ### 页面是一个按需重投影（`caddb37`）
+
+### 悬停时显示什么（`e06f06a`）
+
+指针图标原来是在 `page_input` 里就地决定的，没法测，也没法读。现在它是一个函数
+`cursor_at(drawn, shown, point) -> egui::CursorIcon`：任务框、图片、链接给出 `PointingHand`，
+正文给出 `Text`，其它地方是箭头。`page_cursor_tests.rs` 四条测试钉住这四种情况，
+`page_input` 只负责 `ui.ctx().set_cursor_icon(cursor_at(..))`。
 
 ### 标记与文本对齐、框先于光标（`a35f321`、`346bde3`）
 
