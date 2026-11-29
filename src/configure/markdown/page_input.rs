@@ -36,9 +36,35 @@ impl Page {
             self.dragging &= !released;
             return;
         }
-        if hit_at(&self.drawn, point).is_some() {
-            ui.ctx().set_cursor_icon(egui::CursorIcon::Text);
+        // What is under the pointer decides what pressing there would do: a box, a link and a
+        // picture are things to act on, so they show the hand; text shows the text cursor.
+        if std::env::var("JUST_OPEN_TASK_DEBUG").is_ok() && (pressed || released) {
+            eprintln!(
+                "ps: point={point:?} pressed={pressed} released={released} in_page={} runs={} near={:?} task={:?}",
+                page.contains(point),
+                self.drawn.len(),
+                caret::near(&self.drawn, shown, point),
+                task_at(&self.drawn, point)
+            );
+            for run in &self.drawn {
+                if run.run.text.starts_with(['☐', '☑', '•']) {
+                    eprintln!("  marker {:?} rect={:?}", run.run.text, run.rect);
+                }
+            }
         }
+        let icon = if task_at(&self.drawn, point).is_some()
+            || picture_at(&self.drawn, point).is_some()
+            || caret::near(&self.drawn, shown, point)
+                .and_then(|at| link_at(&self.drawn, at))
+                .is_some()
+        {
+            egui::CursorIcon::PointingHand
+        } else if hit_at(&self.drawn, point).is_some() {
+            egui::CursorIcon::Text
+        } else {
+            egui::CursorIcon::Default
+        };
+        ui.ctx().set_cursor_icon(icon);
         // A double click on a picture asks what it should show: the description a reader hears and
         // the file it reads from are both in its source, so the answer replaces that one span.
         if released
@@ -53,6 +79,15 @@ impl Page {
             return;
         }
         let anchor_point = press.unwrap_or(point);
+        // A box in front of a task line is a thing to press, not a place to put a caret: a reader
+        // who clicks it wants the task to change, the way a box on paper does. The box is answered
+        // before a caret is asked for, because the ring is drawn a little above the line's own box.
+        if pressed && let Some(boxed) = task_at(&self.drawn, point) {
+            self.typing.focus();
+            ui.ctx().request_repaint();
+            commands.push(Command::Task { at: boxed });
+            return;
+        }
         if pressed && let Some(at) = caret::near(&self.drawn, shown, anchor_point) {
             self.typing.focus();
             // The focus arrives on the next frame, and nothing else would ask for that frame, so
@@ -66,12 +101,6 @@ impl Page {
             }
             self.dragging = true;
             self.anchor = Some(at);
-            // The box in front of a task line is a thing to press, not a place to put a caret:
-            // a reader who clicks it wants the task to change, the way a box on paper does.
-            if let Some(boxed) = task_at(&self.drawn, point) {
-                commands.push(Command::Task { at: boxed });
-                return;
-            }
             commands.push(match (shift, picture_at(&self.drawn, point)) {
                 (true, _) => Command::Caret { at, extend: true },
                 (false, Some(picture)) => Command::Select { span: picture },

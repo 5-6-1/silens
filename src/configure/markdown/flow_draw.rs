@@ -101,26 +101,30 @@ pub(crate) fn laid(ui: &mut egui::Ui, sheet: &Sheet, blocks: &[map::Block]) -> V
         }
         let top = y;
         let list_indent = block.list.as_ref().map_or(0.0, |list| list.indent as f32 * 8.0);
-        let indent = match super::flow::marker(block) {
-            Some(text) => galley_of_text(ui.ctx(), text, &family, shape.size).size().x,
-            None => 0.0,
-        };
+        let indent = super::flow::gutter(block, shape.size);
         if let Some(text) = super::flow::marker(block) {
             let galley = galley_of_text(ui.ctx(), text, &family, shape.size);
             let rect = egui::Rect::from_min_size(
                 egui::pos2(origin.x + list_indent, y),
-                egui::vec2(indent, shape.size.max(galley.size().y)),
+                egui::vec2(galley.size().x, shape.size.max(galley.size().y)),
+            );
+            // The dot and the ring are drawn in a square at the gutter's start, so their left
+            // edge lines up with the `1` of an ordered item; the recorded run keeps the glyph's
+            // own box, which is what a click is measured against.
+            let boxed = egui::Rect::from_min_size(
+                egui::pos2(origin.x + list_indent, y),
+                egui::vec2(shape.size, shape.size.max(galley.size().y)),
             );
             // The marker is a bullet or a task box, so it has to be painted, not only recorded.
             // A task box is drawn rather than typed: its character falls back to a square.
             match block.task {
-                Some(checked) => super::flow_task::draw(ui, rect, checked, palette),
+                Some(checked) => super::flow_task::draw(ui, boxed, checked, palette),
                 None => match super::flow::marker(block) {
                     // A bullet is a dot the page draws: `•` is whatever the font carries, which is
                     // smaller and dimmer than the dot the approved page showed.
-                    Some("• ") => super::flow_marker::draw(ui, rect, false, palette),
-                    Some("◦ ") => super::flow_marker::draw(ui, rect, true, palette),
-                    _ => ui.painter().galley(rect.min, galley.clone(), palette.text3),
+                    Some("• ") => super::flow_marker::draw(ui, boxed, false, palette),
+                    Some("◦ ") => super::flow_marker::draw(ui, boxed, true, palette),
+                    _ => ui.painter().galley(boxed.min, galley.clone(), palette.text3),
                 },
             }
             placed.push(Drawn {

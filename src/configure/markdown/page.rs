@@ -10,11 +10,9 @@ use super::flow::Drawn;
 use super::page_keys::{keystrokes, note, take, verbose};
 use super::{apply, caret, flow, map, typing};
 
-/// The page's cursor: what this frame laid out, and where the editor's caret falls on it.
-///
-/// The caret itself is not kept here. It lives in the editor (`app::doc::Doc`), which is what the
-/// status bar, undo and typing already use; the page reads it every frame and asks for it to move
-/// by [`crate::Command::Caret`]. One source, one cursor.
+/// The page's cursor: what this frame laid out, and where the editor's caret falls on it. The
+/// caret itself lives in the editor (`app::doc::Doc`), which status, undo and typing already use;
+/// the page reads it every frame and asks for it to move by [`crate::Command::Caret`].
 pub(crate) struct Page {
     pub(super) drawn: Vec<Drawn>,
     pub(super) typing: typing::Typing,
@@ -277,8 +275,7 @@ pub(super) fn hit_at(drawn: &[Drawn], point: egui::Pos2) -> Option<&Drawn> {
     })
 }
 
-/// A byte of the file that the page can also speak for: the last character boundary at or before
-/// it inside the text the page was last laid out with.
+/// A byte of the file the page can speak for: the last character boundary at or before it.
 fn clamp(shown: &str, at: usize) -> usize {
     let mut at = at.min(shown.len());
     while at > 0 && !shown.is_char_boundary(at) {
@@ -288,14 +285,18 @@ fn clamp(shown: &str, at: usize) -> usize {
 }
 
 /// The line whose task box sits under `point`: the box is a thing to press, not a caret place.
+/// How far past the box a press still counts: the ring is drawn outside the glyph.
+const BOX: egui::Vec2 = egui::vec2(14.0, 5.0);
+
 pub(super) fn task_at(drawn: &[Drawn], point: egui::Pos2) -> Option<usize> {
     drawn
         .iter()
-        .find(|run| run.run.text.starts_with(['☐', '☑']) && run.rect.contains(point))
+        // The ring is wider than the glyph: the whole leading gutter counts as the box.
+        .find(|run| run.run.text.starts_with(['☐', '☑']) && run.rect.expand2(BOX).contains(point))
         .map(|run| run.run.source.start)
 }
 
-/// A painted image has no character cells: clicking it selects its entire Markdown construct.
+/// A painted image has no cells: clicking it selects its whole Markdown construct.
 pub(super) fn picture_at(drawn: &[Drawn], point: egui::Pos2) -> Option<Range<usize>> {
     let hit = hit_at(drawn, point)?;
     hit.galley.is_none().then(|| hit.run.picture.clone()).flatten()
@@ -303,8 +304,7 @@ pub(super) fn picture_at(drawn: &[Drawn], point: egui::Pos2) -> Option<Range<usi
 
 /// The words and the address of the picture under `point`, with the span they are written in.
 ///
-/// One run of the page is the whole `![description](address)`, so asking it is enough: the reader
-/// edits the two things it holds, and the answer rewrites the span.
+/// One run is the whole `![description](address)`: the reader edits the two things it holds.
 pub(super) fn picture_ask(
     drawn: &[Drawn], shown: &str, point: egui::Pos2,
 ) -> Option<(Range<usize>, String, String)> {
@@ -338,9 +338,8 @@ fn selection_is_current(source: &str, shown: &str, selection: &Range<usize>) -> 
 #[path = "page_tests.rs"]
 mod tests;
 
-/// The address of the link that holds the source byte `at`: a click on a link is a click on the
-/// link's own text, so the caret says which one the reader meant, even when the pointer landed a
-/// pixel above or below the tight box the letters were given.
+/// The address of the link holding the source byte `at`: a click on a link is a click on its
+/// text, so the caret says which one the reader meant.
 pub(super) fn link_at(drawn: &[Drawn], at: usize) -> Option<String> {
     drawn
         .iter()

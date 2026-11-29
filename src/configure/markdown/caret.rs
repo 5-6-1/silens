@@ -240,9 +240,10 @@ fn rows_of(run: &Drawn, galley: &egui::Galley, chars: Range<usize>, out: &mut Ve
             let left = placed.row.x_offset(egui::text::CharIndex(from - start));
             let right = placed.row.x_offset(egui::text::CharIndex(to - start));
             let top = run.rect.min.y + placed.pos.y;
+            // A band a hair taller than the glyphs reads as a selection and not as a rule.
             out.push(egui::Rect::from_min_max(
-                egui::pos2(run.rect.min.x + placed.pos.x + left, top),
-                egui::pos2(run.rect.min.x + placed.pos.x + right, top + placed.row.height()),
+                egui::pos2(run.rect.min.x + placed.pos.x + left, top - 1.0),
+                egui::pos2(run.rect.min.x + placed.pos.x + right, top + placed.row.height() + 1.0),
             ));
         }
         start += count + usize::from(placed.ends_with_newline);
@@ -283,7 +284,7 @@ pub(crate) fn underlay(
     palette: &crate::theme::Palette,
 ) {
     for rect in bands(drawn, source, selection) {
-        painter.rect_filled(rect, 1.0, palette.selection);
+        painter.rect_filled(rect, 2.0, palette.selection);
     }
 }
 

@@ -15,7 +15,9 @@ pub(crate) fn draw(ui: &egui::Ui, rect: egui::Rect, nested: bool, palette: &Pale
 pub(crate) fn shapes(rect: egui::Rect, nested: bool, palette: &Palette) -> Vec<egui::Shape> {
     // A fifth of the line: the approved page's dots were 2.5 points across at the body size.
     let radius = (rect.height() * 0.19).max(2.0);
-    let centre = egui::pos2(rect.left() + radius * 1.7, rect.center().y);
+    // The dot's own left edge sits on the gutter's edge, which is where the `1` of an ordered
+    // item starts, so bullets and numbers line up.
+    let centre = egui::pos2(rect.left() + radius, rect.center().y);
     if nested {
         // A ring has to show its hole, so it is drawn a little wider than the dot and thin: at the
         // dot's own size the stroke fills the middle and the ring reads as a filled dot.

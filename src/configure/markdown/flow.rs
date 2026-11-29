@@ -137,21 +137,7 @@ pub(crate) fn drawn(
         let font = egui::FontId::new(shape.size, family.clone());
         // A list item leaves room for the marker drawn in that gap, so a click on the text lands
         // on the text and a click on the bullet does not.
-        let indent = match marker(block) {
-            Some(text) => {
-                ctx.fonts_mut(|fonts| {
-                    fonts.layout_job(egui::text::LayoutJob::simple(
-                        text.to_owned(),
-                        font.clone(),
-                        egui::Color32::PLACEHOLDER,
-                        f32::INFINITY,
-                    ))
-                })
-                .size()
-                .x
-            }
-            None => 0.0,
-        };
+        let indent = gutter(block, shape.size);
         let list_indent = block.list.as_ref().map_or(0.0, |list| list.indent as f32 * 8.0);
         let mut x = origin.x + list_indent + indent;
         if let Some(text) = marker(block) {
@@ -164,9 +150,14 @@ pub(crate) fn drawn(
                 f32::INFINITY,
             );
             let galley = ctx.fonts_mut(|fonts| fonts.layout_job(job));
-            let rect = egui::Rect::from_min_size(
+            // Every marker starts at the same x in its gutter: the bullet, the number and the
+            // task box then line up with each other, and the text after them starts at the
+            // gutter's end.
+            // The marker's box starts where the gutter starts, so a bullet lines up with the `1`
+            // of an ordered item; the square is wider than the dot, which is what a click finds.
+            let boxed = egui::Rect::from_min_size(
                 egui::pos2(origin.x + list_indent, y),
-                egui::vec2(indent, shape.size.max(galley.size().y)),
+                egui::vec2(shape.size, shape.size.max(galley.size().y)),
             );
             let run = map::Run {
                 text: text.to_owned(),
@@ -175,7 +166,7 @@ pub(crate) fn drawn(
                 url: None,
                 picture: None,
             };
-            placed.push(Drawn { run, rect, block: index, galley: Some(galley), cell: None });
+            placed.push(Drawn { run, rect: boxed, block: index, galley: Some(galley), cell: None });
         }
         if block.runs.is_empty() {
             // A rule carries no text, but it still occupies a line: a zero-height run places it.
@@ -223,7 +214,21 @@ pub(crate) fn drawn(
 }
 
 /// the parser does not hand over yet.
+/// The room a list item leaves before its text. One width for every marker, so the first
+/// character of `1.` and of `•` sit in the same column.
+pub(crate) fn gutter(block: &map::Block, size: f32) -> f32 {
+    match marker(block) {
+        Some(_) => (size * 1.9).max(15.0),
+        None => 0.0,
+    }
+}
+
 pub(crate) fn marker(block: &map::Block) -> Option<&str> {
+    // A task item says what it is with its box, not with the bullet the parser also reports: the
+    // box is what the page draws and what a click has to find.
+    if let Some(checked) = block.task {
+        return Some(if checked { "☑ " } else { "☐ " });
+    }
     match &block.list {
         Some(list) => Some(list.marker.as_str()),
         // A task item separated from its neighbour by a blank line opens a list of its own, and
