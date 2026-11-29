@@ -7,6 +7,23 @@ use super::page::{Page, hit_at, link_at, picture_ask, picture_at, task_at};
 use crate::configure::Command;
 use crate::configure::markdown::caret;
 
+/// What the pointer should look like over `point`: a box, a link and a picture are things to act
+/// on, so they show the hand; text shows the text cursor; nothing shows the arrow.
+pub(super) fn cursor_at(
+    drawn: &[super::flow::Drawn], shown: &str, point: egui::Pos2,
+) -> egui::CursorIcon {
+    if task_at(drawn, point).is_some()
+        || picture_at(drawn, point).is_some()
+        || caret::near(drawn, shown, point).and_then(|at| link_at(drawn, at)).is_some()
+    {
+        egui::CursorIcon::PointingHand
+    } else if hit_at(drawn, point).is_some() {
+        egui::CursorIcon::Text
+    } else {
+        egui::CursorIcon::Default
+    }
+}
+
 impl Page {
     /// Press, drag, double and triple click: everything the pointer does to the selection.
     pub(super) fn point_and_select(
@@ -36,35 +53,7 @@ impl Page {
             self.dragging &= !released;
             return;
         }
-        // What is under the pointer decides what pressing there would do: a box, a link and a
-        // picture are things to act on, so they show the hand; text shows the text cursor.
-        if std::env::var("JUST_OPEN_TASK_DEBUG").is_ok() && (pressed || released) {
-            eprintln!(
-                "ps: point={point:?} pressed={pressed} released={released} in_page={} runs={} near={:?} task={:?}",
-                page.contains(point),
-                self.drawn.len(),
-                caret::near(&self.drawn, shown, point),
-                task_at(&self.drawn, point)
-            );
-            for run in &self.drawn {
-                if run.run.text.starts_with(['☐', '☑', '•']) {
-                    eprintln!("  marker {:?} rect={:?}", run.run.text, run.rect);
-                }
-            }
-        }
-        let icon = if task_at(&self.drawn, point).is_some()
-            || picture_at(&self.drawn, point).is_some()
-            || caret::near(&self.drawn, shown, point)
-                .and_then(|at| link_at(&self.drawn, at))
-                .is_some()
-        {
-            egui::CursorIcon::PointingHand
-        } else if hit_at(&self.drawn, point).is_some() {
-            egui::CursorIcon::Text
-        } else {
-            egui::CursorIcon::Default
-        };
-        ui.ctx().set_cursor_icon(icon);
+        ui.ctx().set_cursor_icon(cursor_at(&self.drawn, shown, point));
         // A double click on a picture asks what it should show: the description a reader hears and
         // the file it reads from are both in its source, so the answer replaces that one span.
         if released

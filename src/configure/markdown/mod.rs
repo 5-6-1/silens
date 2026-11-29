@@ -333,16 +333,16 @@ impl Render for MarkdownRender {
         false
     }
 }
-
 pub use self::configure::MarkdownConfigure;
-
 #[cfg(test)]
-#[path = "page_rhythm_tests.rs"]
-mod rhythm_tests;
-
+#[path = "page_cursor_tests.rs"]
+mod cursor_tests;
 #[cfg(test)]
 #[path = "page_link_tests.rs"]
 mod link_tests;
 #[cfg(test)]
 #[path = "page_picture_tests.rs"]
 mod picture_tests;
+#[cfg(test)]
+#[path = "page_rhythm_tests.rs"]
+mod rhythm_tests;
