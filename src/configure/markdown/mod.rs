@@ -234,10 +234,10 @@ impl Render for MarkdownRender {
                         ui.style_mut().visuals.extreme_bg_color = palette.code_surface();
                         ui.style_mut().visuals.text_edit_bg_color = Some(palette.code_surface());
                         let origin = ui.next_widget_position();
+                        self.page.fit(ui.available_width());
                         let mut blocks = map::blocks(&blocks_of);
-                        // While the reader is typing, the block the caret is in is drawn as the
-                        // characters that were typed: `**a**` stays four characters until 「刷新」
-                        // renders it. Every other block is the file's own rendering, unchanged.
+                        // While the reader is typing, the caret's block is drawn as the characters that
+                        // were typed: `**a**` stays four characters until 「刷新」 renders it.
                         if self.page.typing_marks() {
                             page_keys::literal_block(&mut blocks, &blocks_of, view.caret);
                         }

@@ -218,6 +218,19 @@ impl App {
             }
             body = egui::Rect::from_min_max(egui::pos2(side.right() + 1.0, body.top()), body.max);
         }
+        // Outline: a column on the right that takes its width out of the body, so the text reflows
+        // into what is left instead of disappearing under a card. The width is taken here, but the
+        // column is drawn after the body: a widget registered later wins the hit test, and a row
+        // that lost its click to the page underneath would jump nowhere.
+        let outline_side = self.outline_open.then(|| {
+            let width = self.outline_width.clamp(160.0, 520.0).min(body.width() * 0.6);
+            let side = egui::Rect::from_min_size(
+                egui::pos2(body.right() - width, body.top()),
+                egui::vec2(width, body.height()),
+            );
+            body = egui::Rect::from_min_max(body.min, egui::pos2(side.left() - 1.0, body.max.y));
+            side
+        });
         let mut body_ui = egui::Ui::new(
             ctx.clone(),
             egui::Id::unique("body"),
@@ -250,7 +263,27 @@ impl App {
             self.persist();
         }
         self.conflict_banner(ui, body);
-        self.outline_panel(ui, body);
+        if let Some(side) = outline_side {
+            self.outline_side(ui, side);
+            let handle = egui::Rect::from_min_max(
+                egui::pos2(side.left() - 5.0, side.top()),
+                egui::pos2(side.left() + 5.0, side.bottom()),
+            );
+            let response =
+                ui.interact(handle, egui::Id::unique("outline-resize"), egui::Sense::drag());
+            if response.hovered() || response.dragged() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+            }
+            if response.dragged() {
+                self.outline_width =
+                    (self.outline_width - response.drag_delta().x).clamp(160.0, 520.0);
+            }
+            ui.painter().vline(
+                side.left(),
+                side.y_range(),
+                egui::Stroke::new(1.0, theme::border()),
+            );
+        }
         self.notice_panel(ui, body);
         self.busy_overlay(ui, body);
         if self.busy().is_some() {

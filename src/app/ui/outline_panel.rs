@@ -60,9 +60,9 @@ pub(crate) fn panel(
             // what makes a panel read as floating on both themes.
             theme::floating().inner_margin(egui::Margin::symmetric(PAD_X, PAD_Y)).show(ui, |ui| {
                 ui.set_width(inner.width().max(80.0));
-                // The blank part of the card belongs to the panel too: without a widget here a
-                // click on it would fall through and move the caret of the text underneath.
-                ui.interact(inner, egui::Id::unique(id).with("surface"), egui::Sense::click());
+                // No blanket interaction over the card: a surface registered before the rows wins
+                // every hit test, which made the rows unclickable. The page itself now leaves
+                // presses over this rectangle alone, so falling through costs nothing.
                 ui.allocate_ui_with_layout(
                     egui::vec2(inner.width(), HEADER_H),
                     egui::Layout::left_to_right(egui::Align::Center),
@@ -217,46 +217,61 @@ impl App {
         }
     }
 
-    /// Draw the outline list over the body; rows jump to their line.
-    pub(crate) fn outline_panel(&mut self, ui: &mut egui::Ui, body: egui::Rect) {
-        if !self.outline_open {
-            return;
-        }
+    /// Draw the outline as a real column beside the body; rows jump to their line.
+    ///
+    /// A column, not a floating card: a card lies *over* the text, so its edge cannot be dragged and
+    /// the lines beneath it are still there — just hidden. A column takes its width out of the body
+    /// and the text reflows into what is left, which also means every character under the pointer is
+    /// the one the reader can see.
+    pub(crate) fn outline_side(&mut self, ui: &mut egui::Ui, side: egui::Rect) {
         self.poll_outline();
         self.request_outline();
         let entries = self.active_outline();
-        let width = 320.0_f32.min(body.width() * 0.4);
-        // Messages open on the same anchor, so the outline steps aside to its left instead of
-        // being covered by it.
-        let shift = if self.notices.open {
-            (420.0_f32.min(body.width() * 0.6) + 8.0).min(body.width() * 0.45)
-        } else {
-            0.0
-        };
-        let rect = egui::Rect::from_min_size(
-            egui::pos2(body.right() - width - 12.0 - shift, body.top() + 8.0),
-            egui::vec2(width, (body.height() - 40.0).max(140.0)),
-        );
         let title = format!("符号大纲 · {} 项", entries.len());
+        let inner = side.shrink2(egui::vec2(f32::from(PAD_X), 6.0));
+        let mut column = ui.new_child(
+            egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::top_down(egui::Align::Min)),
+        );
+        column.set_clip_rect(inner);
         let mut jump = None;
-        let reply = panel(ui, "outline-panel", rect, &title, &[], |ui| {
-            if entries.is_empty() {
-                ui.label(
-                    egui::RichText::new("这个文件里没有可列出的声明")
-                        .size(12.0)
-                        .color(theme::text3()),
-                );
-                return;
-            }
-            for entry in &entries {
-                let line = format!("{} 行", entry.line);
-                let kind = entry.kind.label();
-                if row(ui, true, Some(kind), &entry.text, Some(&line), theme::text()) {
-                    jump = Some(entry.line);
+        let mut close = false;
+        column.allocate_ui_with_layout(
+            egui::vec2(inner.width(), HEADER_H),
+            egui::Layout::left_to_right(egui::Align::Center),
+            |ui| {
+                ui.label(egui::RichText::new(&title).size(12.0).color(theme::text2()));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let cross = egui::Button::new(
+                        egui::RichText::new("×").size(13.0).color(theme::text3()),
+                    )
+                    .frame(false);
+                    close = ui.add(cross).on_hover_text("关闭").clicked();
+                });
+            },
+        );
+        let rule = inner.top() + HEADER_H;
+        column.painter().hline(inner.x_range(), rule, egui::Stroke::new(1.0, theme::border()));
+        egui::ScrollArea::vertical().id_salt("outline-side").auto_shrink([false, false]).show(
+            &mut column,
+            |ui| {
+                if entries.is_empty() {
+                    ui.label(
+                        egui::RichText::new("这个文件里没有可列出的声明")
+                            .size(12.0)
+                            .color(theme::text3()),
+                    );
+                    return;
                 }
-            }
-        });
-        if reply.close {
+                for entry in &entries {
+                    let line = format!("{} 行", entry.line);
+                    let kind = entry.kind.label();
+                    if row(ui, true, Some(kind), &entry.text, Some(&line), theme::text()) {
+                        jump = Some(entry.line);
+                    }
+                }
+            },
+        );
+        if close {
             self.outline_open = false;
         }
         if let Some(line) = jump {

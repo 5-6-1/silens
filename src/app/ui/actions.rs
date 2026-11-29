@@ -322,6 +322,12 @@ impl App {
         }
         if moved {
             self.recompute_dirty(self.active);
+            // Undo hands the buffer back to a state the reader has already seen, so the picture
+            // must come with it: an undo is not typing, and nothing about it should wait for
+            // 「刷新」. A page that renders marks re-projects on the spot.
+            if let Some(render) = self.render.as_mut() {
+                render.refreshed();
+            }
         }
     }
 

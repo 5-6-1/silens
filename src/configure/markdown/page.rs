@@ -21,6 +21,9 @@ pub(crate) struct Page {
     /// The text this page last laid out. Typing does not touch it: the picture keeps the shape the
     /// reader is looking at until something asks for a new projection.
     shown: String,
+    /// Width the current projection was laid out at. A column opening, or the window changing
+    /// size, moves the right edge; keeping the old line breaks would clip the text at the new edge.
+    laid_width: f32,
     /// Whether the next drawing pass has to lay the page out again. Set by the things that count
     /// as asking for a new projection — a command, leaving a block, saving, switching.
     fresh: bool,
@@ -40,6 +43,7 @@ impl Page {
             drawn: Vec::new(),
             typing: typing::Typing::new(),
             shown: String::new(),
+            laid_width: 0.0,
             fresh: true,
             given: false,
             dragging: false,
@@ -56,6 +60,16 @@ impl Page {
     pub(crate) fn refresh(&mut self) {
         self.fresh = true;
         self.typed = false;
+    }
+
+    /// A new width for the page. The line breaks belong to the width they were laid out at, so a
+    /// column opening or the window changing size asks for a new projection, as 「刷新」 does.
+    pub(crate) fn fit(&mut self, width: f32) {
+        if (width - self.laid_width).abs() <= 0.5 {
+            return;
+        }
+        self.laid_width = width;
+        self.refresh();
     }
 
     /// The reader typed: show the words, but do not render the markup they typed yet.

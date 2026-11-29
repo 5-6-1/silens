@@ -87,6 +87,9 @@ pub(crate) struct App {
     pub(crate) chip: Option<(usize, std::time::Instant)>,
     pub(crate) notice_shown: std::collections::BTreeSet<usize>,
     pub(crate) outline_open: bool,
+    /// Width of the outline column. Not persisted: an outline is opened per session, and a width
+    /// remembered for a panel nobody opened again would only surprise the next reader.
+    pub(crate) outline_width: f32,
     /// Tab being renamed in place: (index, buffer).
     pub(crate) renaming: Option<(usize, String)>,
     /// Whether the rename field grabbed focus already.
@@ -197,6 +200,7 @@ impl App {
             loads: Vec::new(),
             notice_shown: std::collections::BTreeSet::new(),
             outline_open: false,
+            outline_width: 260.0,
             renaming: None,
             rename_focused: false,
             pending: None,
