@@ -26,53 +26,72 @@ pub(crate) fn literal_span(blocks: &mut [Block], source: &str, lit: Range<usize>
     }
 }
 
-/// One block's runs, cut at the edges of the edit: the typed bytes become plain characters, the runs
-/// around them keep the style they were laid out with.
+/// One block's runs, with the edit's own bytes taken out of whatever the parser made of them.
+///
+/// A run that covers any of those bytes is dropped there — even a `Bold` one: the reader is still
+/// writing `**a**`, so the word is not bold until they ask for a new projection.
 fn split(block: &mut Block, source: &str, lit: &Range<usize>) {
-    let mut runs = Vec::with_capacity(block.runs.len() + 2);
+    let typed = block.source.start.max(lit.start)..block.source.end.min(lit.end);
+    if typed.is_empty() || !fits(source, &typed) {
+        return;
+    }
+    let mut runs: Vec<Run> = Vec::with_capacity(block.runs.len() + 1);
+    let mut inserted = false;
     for run in block.runs.drain(..) {
         let span = run.source.clone();
-        let plain = source.get(span.clone()).is_some_and(|text| text == run.text);
-        if span.end <= lit.start || span.start >= lit.end || !plain {
-            // Outside the edit, or a run the parser rewrote: keep it rendered, or as its own source
-            // when it is the run the reader is typing into.
-            if !plain && span.start < lit.end && span.end > lit.start {
-                runs.push(Run {
-                    text: source.get(span.clone()).unwrap_or("").to_owned(),
-                    source: span,
-                    style: Style::Plain,
-                    url: None,
-                    picture: None,
-                });
-            } else {
-                runs.push(run);
-            }
-            continue;
+        if span.start >= typed.end && !inserted {
+            runs.push(plain(source, typed.clone()));
+            inserted = true;
         }
-        let head = span.start..lit.start.min(span.end);
-        let tail = lit.end.max(span.start).min(span.end)..span.end;
-        let middle = lit.start.max(span.start)..lit.end.min(span.end);
-        // The edit's edges are byte offsets into text; a cut that lands inside a character would
-        // hand the layout an empty string, so a run that cannot be cut is kept whole.
-        if !fits(source, &head) || !fits(source, &middle) || !fits(source, &tail) {
+        if span.end <= typed.start || span.start >= typed.end {
             runs.push(run);
             continue;
         }
-        for piece in [head, middle, tail] {
-            if piece.is_empty() {
-                continue;
+        let covered = source.get(span.clone()).is_some_and(|text| text == run.text);
+        if covered {
+            let head = span.start..typed.start.clamp(span.start, span.end);
+            if !head.is_empty() && fits(source, &head) {
+                runs.push(styled(source, &head, &run));
             }
-            let typed = piece.start >= lit.start && piece.end <= lit.end;
-            runs.push(Run {
-                text: source.get(piece.clone()).unwrap_or("").to_owned(),
-                source: piece,
-                style: if typed { Style::Plain } else { run.style },
-                url: if typed { None } else { run.url.clone() },
-                picture: None,
-            });
+        }
+        if !inserted {
+            runs.push(plain(source, typed.clone()));
+            inserted = true;
+        }
+        if covered {
+            let tail = typed.end.clamp(span.start, span.end)..span.end;
+            if !tail.is_empty() && fits(source, &tail) {
+                runs.push(styled(source, &tail, &run));
+            }
         }
     }
+    if !inserted {
+        runs.push(plain(source, typed));
+    }
+    runs.sort_by_key(|run| run.source.start);
     block.runs = runs;
+}
+
+/// A run of typed bytes: the characters as written, with no mark of their own.
+fn plain(source: &str, span: Range<usize>) -> Run {
+    Run {
+        text: source.get(span.clone()).unwrap_or("").to_owned(),
+        source: span,
+        style: Style::Plain,
+        url: None,
+        picture: None,
+    }
+}
+
+/// The part of `run` that lies outside the edit: same style, same target, its own bytes.
+fn styled(source: &str, span: &Range<usize>, run: &Run) -> Run {
+    Run {
+        text: source.get(span.clone()).unwrap_or("").to_owned(),
+        source: span.clone(),
+        style: run.style,
+        url: run.url.clone(),
+        picture: None,
+    }
 }
 
 /// Whether a range can be read out of `source` at all — its ends are on character boundaries.

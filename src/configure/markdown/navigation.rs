@@ -93,11 +93,6 @@ impl Navigation {
     pub(crate) fn heading(&self, index: usize) -> Option<f32> {
         self.outline_ys.get(index).copied()
     }
-
-    /// Which heading the reader is under, given how far the page is scrolled.
-    pub(crate) fn chapter(&self, scroll: f32) -> Option<usize> {
-        crate::configure::markdown_outline::chapter_index(&self.outline_ys, scroll)
-    }
 }
 
 /// How far each heading sits below the top of the page, in the order the document lists them.

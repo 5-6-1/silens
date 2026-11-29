@@ -276,4 +276,38 @@ mod tests {
             "its neighbours still are"
         );
     }
+
+    #[test]
+    fn the_marks_of_a_word_being_typed_are_characters() {
+        // The reader just wrote `**a**` in one go. It is not bold yet: 「刷新」 decides that, and
+        // rendering it early would decide a sentence they are still writing.
+        let source = "**a**";
+        let mut blocks = super::super::map::blocks(source);
+        crate::configure::markdown::literal::literal_span(&mut blocks, source, 0..source.len());
+        let runs: Vec<_> = blocks.iter().flat_map(|block| block.runs.iter()).collect();
+        assert!(
+            runs.iter()
+                .any(|run| run.text == "**a**" && run.style == super::super::map::Style::Plain),
+            "the typed bytes are drawn as written: {runs:?}"
+        );
+        assert!(
+            !runs.iter().any(|run| run.style == super::super::map::Style::Bold),
+            "nothing of it is bold yet: {runs:?}"
+        );
+    }
+
+    #[test]
+    fn a_word_written_before_the_edit_is_still_bold() {
+        // A bold word the reader already wrote stays a bold word while they type after it.
+        let source = "**粗体** 和x";
+        let mut blocks = super::super::map::blocks(source);
+        let at = source.len() - 1;
+        crate::configure::markdown::literal::literal_span(&mut blocks, source, at..source.len());
+        let runs: Vec<_> = blocks.iter().flat_map(|block| block.runs.iter()).collect();
+        assert!(
+            runs.iter()
+                .any(|run| run.text == "粗体" && run.style == super::super::map::Style::Bold),
+            "the earlier word keeps its style: {runs:?}"
+        );
+    }
 }

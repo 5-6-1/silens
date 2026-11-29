@@ -42,6 +42,8 @@ pub(crate) mod typing;
 
 /// The widest the text column gets, in points: a measure of roughly 70–90 characters.
 const MEASURE: f32 = 780.0;
+/// The least the page keeps between its text and the window's edges, in points.
+const MARGIN: f32 = 28.0;
 
 pub struct MarkdownRender {
     /// A heading the reader picked from the outline, applied on the next frame.
@@ -50,8 +52,6 @@ pub struct MarkdownRender {
     last_find_nonce: u64,
     /// What a find matched and how far down the page each heading sits.
     nav: navigation::Navigation,
-    /// A width the reader dragged the outline to, in points.
-    outline_width: Option<f32>,
     /// The last projection: its runs, where they landed, and the text it was made from.
     page: page::Page,
 }
@@ -167,23 +167,11 @@ impl Render for MarkdownRender {
             pending = true;
         }
 
-        // The outline takes the left margin, the way a preview does it: the space is no
-        // longer wasted, and the text keeps its reading measure.
-        // `offset` is last frame's scroll; the wheel delta of this frame closes the gap.
-        let look_ahead = ui.input(|input| input.smooth_scroll_delta.y);
-        let current = self
-            .nav
-            .chapter(offset - look_ahead)
-            .and_then(|index| outline.get(index).map(|heading| heading.id.clone()));
         let total = ui.available_width();
-        let default_width =
-            if outline.len() > 1 { (total * 0.24).clamp(150.0, 260.0) } else { 0.0 };
-        let mut outline_width = self.outline_width.unwrap_or(default_width);
-        if outline.is_empty() || outline.len() < 2 {
-            outline_width = 0.0;
-        }
-        let column = MEASURE.min((total - outline_width - 40.0).max(280.0));
-        let pad = ((total - outline_width - column) / 2.0).max(0.0);
+        // The reading measure keeps a margin on both sides: a page whose text starts at the window
+        // edge reads like a text box, not like a page.
+        let column = MEASURE.min((total - MARGIN * 2.0).max(280.0));
+        let pad = ((total - column) / 2.0).max(0.0);
 
         let mut area = egui::ScrollArea::vertical().id_salt("markdown-view");
         if pending {
@@ -192,34 +180,6 @@ impl Render for MarkdownRender {
         let mut scrolled = 0.0;
         let mut origin_seen: Option<egui::Pos2> = None;
         ui.horizontal_top(|ui| {
-            if outline_width > 0.0 {
-                self.outline_panel(ui, outline_width, &palette, &outline, current.as_deref());
-                // A divider the reader can drag: the panel is a column, not a modal.
-                let (rect, response) = ui.allocate_exact_size(
-                    egui::vec2(7.0, ui.available_height().max(400.0)),
-                    egui::Sense::drag(),
-                );
-                let mid = rect.center().x;
-                ui.painter().rect_filled(
-                    egui::Rect::from_min_size(
-                        egui::pos2(mid - 0.5, rect.top()),
-                        egui::vec2(1.0, rect.height()),
-                    ),
-                    0.0,
-                    if response.hovered() || response.dragged() {
-                        palette.accent
-                    } else {
-                        palette.border
-                    },
-                );
-                if response.hovered() || response.dragged() {
-                    ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
-                }
-                if response.dragged() {
-                    let width = (outline_width + response.drag_delta().x).clamp(120.0, total * 0.5);
-                    self.outline_width = Some(width);
-                }
-            }
             ui.add_space(pad);
             let scroll = area.auto_shrink([false, false]).show(ui, |ui| {
                 let start = ui.cursor().min;
@@ -235,7 +195,10 @@ impl Render for MarkdownRender {
                         ui.style_mut().visuals.extreme_bg_color = palette.code_surface();
                         ui.style_mut().visuals.text_edit_bg_color = Some(palette.code_surface());
                         let origin = ui.next_widget_position();
-                        self.page.fit(ui.available_width());
+                        // The column we chose, not the space left after a scroll bar appeared:
+                        // a layout keyed on the latter changes its mind every other frame, and a
+                        // page that re-lays out every frame cannot be scrolled.
+                        self.page.fit(column);
                         let mut blocks = map::blocks(&blocks_of);
                         // Typed characters are drawn as characters; every other mark stays rendered.
                         if let Some(lit) = self.page.literal() {

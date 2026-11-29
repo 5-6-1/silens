@@ -90,7 +90,6 @@ impl RenderConfigure for MarkdownConfigure {
             pending_jump: None,
             last_find_nonce: 0,
             nav: super::navigation::Navigation::default(),
-            outline_width: None,
             page: page::Page::new(),
         }))
     }
