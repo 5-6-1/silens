@@ -108,12 +108,16 @@ pub(crate) fn row(drawn: &[Drawn], point: egui::Pos2) -> Option<&Drawn> {
     // point is the smallest one that holds it: a link's text answers before the whole line does.
     // A run without a layout cannot say which character sits under a point, so it never answers
     // for one: it would send every click along the line to the same byte.
-    let under = row.iter().filter(|run| run.galley.is_some() && run.rect.contains(point)).min_by(
-        |left, right| {
+    // The glyph boxes are ink-tight, so a press in the line's leading would fall through to the
+    // nearest run sideways; a few points of slack keeps it on the run under the pointer.
+    let slack = egui::vec2(2.0, 6.0);
+    let under = row
+        .iter()
+        .filter(|run| run.galley.is_some() && run.rect.expand2(slack).contains(point))
+        .min_by(|left, right| {
             (left.rect.width() * left.rect.height())
                 .total_cmp(&(right.rect.width() * right.rect.height()))
-        },
-    );
+        });
     if let Some(run) = under {
         return Some(run);
     }
