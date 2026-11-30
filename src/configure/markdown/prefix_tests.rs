@@ -84,11 +84,36 @@ fn a_backspace_before_a_picture_removes_the_whole_picture() {
     let source = "![说明](a.png)\n";
     let picture = 0..source.trim_end().len();
     let (span, text) = backspace(source, 0).expect("a picture goes whole");
-    assert_eq!((span, text.as_str()), (picture, ""));
+    assert_eq!(text, "");
+    assert_eq!(
+        format!("{}{}", &source[..span.start], &source[span.end..]),
+        "",
+        "the whole line goes with the picture: {span:?}"
+    );
+    let _ = picture;
 }
 
 #[test]
 fn a_backspace_inside_a_word_only_takes_a_character() {
     let source = "abc def\n";
     assert_eq!(backspace(source, 2), None);
+}
+
+#[test]
+fn a_picture_alone_on_its_line_takes_the_break_with_it() {
+    let source = "# 图\n\n![说明](pic.png)\n\n正文\n";
+    let at = source.find('!').expect("the picture") + 1;
+    let (span, text) = super::backspace(source, at).expect("a picture edit");
+    assert_eq!(text, "");
+    let left = format!("{}{}", &source[..span.start], &source[span.end..]);
+    assert_eq!(left, "# 图\n\n正文\n", "no blank line stays behind");
+}
+
+#[test]
+fn a_picture_inside_a_sentence_only_goes_itself() {
+    let source = "看 ![说明](pic.png) 结束\n";
+    let at = source.find('!').expect("the picture") + 1;
+    let (span, _) = super::backspace(source, at).expect("a picture edit");
+    let left = format!("{}{}", &source[..span.start], &source[span.end..]);
+    assert_eq!(left, "看  结束\n");
 }

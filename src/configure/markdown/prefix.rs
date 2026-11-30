@@ -130,7 +130,22 @@ pub(super) fn backspace(source: &str, at: usize) -> Option<(Range<usize>, String
         return Some(edit);
     }
     if let Some(picture) = picture_at(source, at) {
-        return Some((picture, String::new()));
+        // A picture alone on its line is a block: taking it away should not leave a blank line
+        // behind, so the break that ended it goes too - and one of the two around it, or the
+        // paragraph gap survives the deletion.
+        let line = source[..picture.start].rfind('\n').map_or(0, |at| at + 1);
+        let alone = source[line..picture.start].trim().is_empty()
+            && source[picture.end..].split('\n').next().is_some_and(|rest| rest.trim().is_empty());
+        if !alone {
+            return Some((picture, String::new()));
+        }
+        let after =
+            source[picture.end..].find('\n').map_or(picture.end, |gap| picture.end + gap + 1);
+        let start = match source[..line].ends_with("\n\n") {
+            true => line - 1,
+            false => line,
+        };
+        return Some((start..after, String::new()));
     }
     let bracket = at.checked_sub(1)?;
     if source.get(bracket..at) == Some("[") && source[at..].contains("](") {
