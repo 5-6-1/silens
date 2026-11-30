@@ -38,3 +38,10 @@ fn a_tab_outside_a_table_still_deepens_the_line() {
     let source = "- 一项\n";
     assert!(!tab(false, source, 2).is_empty(), "the list gets two spaces");
 }
+
+#[test]
+fn a_tab_on_the_last_cell_of_the_last_row_changes_nothing() {
+    let source = "| ab | cd |\n| --- | --- |\n| ef | gh |\n";
+    let at = source.find("gh").expect("the last cell");
+    assert!(tab(false, source, at).is_empty(), "no indent, no edit");
+}

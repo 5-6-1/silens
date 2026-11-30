@@ -278,3 +278,8 @@ pub(super) fn whole_row(source: &str, selected: &Range<usize>) -> Option<Range<u
     }
     Some(start..end)
 }
+
+/// Whether the caret sits in a table row, even at the last cell of the last row.
+pub(super) fn in_a_row(source: &str, at: usize) -> bool {
+    row_at(source, at).is_some()
+}

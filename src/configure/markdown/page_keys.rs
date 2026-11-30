@@ -122,6 +122,10 @@ pub(super) fn keystrokes(
         if let Some(at) = cell {
             return vec![crate::configure::Command::Caret { at, extend: false }];
         }
+        // The last cell has nowhere to go, and two spaces inside a table would break its shape.
+        if prefix::in_a_row(source, caret_in_source) {
+            return Vec::new();
+        }
         return indentation(shown, caret_at, more);
     }
     let mut commands = Vec::new();
