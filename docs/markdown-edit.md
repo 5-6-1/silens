@@ -71,3 +71,13 @@ Markdown 配置不是"渲染视图 + 源码视图"两套东西，而是**同一�
   sentence only goes itself.
 - A backspace on a cell's first character does nothing: the bar belongs to the table.
 - Quotes and headings never degrade: the caret stops at the content start instead.
+
+## A table's own keys
+
+- Tab walks the cells of a row; on the row's last cell it moves to the next row's first cell and
+  skips the `| --- |` separator.
+- Shift+Tab walks back a cell.
+- On the last cell of the last row Tab does nothing: two spaces inside a table would break its
+  shape, and a new row is a separate edit the reader asks for.
+- Deleting a selection that covers a whole row deletes the row, break included.
+
