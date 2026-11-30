@@ -11,7 +11,15 @@ use super::map::{Block, Run, Style};
 
 /// Draw the bytes of one edit as characters and render everything else.
 pub(crate) fn literal_span(blocks: &mut [Block], source: &str, lit: Range<usize>) {
+    // An empty range is a deletion at that byte: the reader took a character away and the marks
+    // around what is left must not close up over it. `**a**` backspaced to `**a*` stays `**a*` on
+    // screen, so the block that holds it is drawn as written, from `lit.start` on.
     if lit.is_empty() {
+        let at = lit.start.min(source.len());
+        let start = source.get(..at).and_then(|head| head.rfind('\n')).map_or(0, |i| i + 1);
+        let end =
+            source.get(at..).and_then(|tail| tail.find('\n')).map_or(source.len(), |i| at + i);
+        literal_span(blocks, source, start..end);
         return;
     }
     for block in blocks.iter_mut() {
@@ -98,3 +106,7 @@ fn styled(source: &str, span: &Range<usize>, run: &Run) -> Run {
 fn fits(source: &str, span: &Range<usize>) -> bool {
     source.get(span.clone()).is_some()
 }
+
+#[cfg(test)]
+#[path = "literal_tests.rs"]
+mod tests;

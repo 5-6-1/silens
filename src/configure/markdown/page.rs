@@ -100,6 +100,8 @@ impl Page {
         // word typed key by key does not leave a trail of single-character literals behind.
         self.lit = match self.lit.take() {
             Some(lit) if lit.end == span.start => Some(lit.start..span.end),
+            // A deletion lands where the last keystroke did: the window grows back over the byte.
+            Some(lit) if span.is_empty() && lit.contains(&span.start) => Some(lit),
             _ => Some(span),
         };
     }
