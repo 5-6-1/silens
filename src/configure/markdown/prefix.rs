@@ -185,3 +185,72 @@ fn at_a_cell_start(source: &str, at: usize) -> bool {
     let before = source[line..at].trim_end();
     before.ends_with('|') && row.matches('|').count() > 1
 }
+
+/// The first character of the next cell, when the caret sits in a table row.
+///
+/// A row is a line that starts with a bar and holds at least two of them; the caret moves to the
+/// character after the next bar. On the row's last cell it moves to the next row's first cell,
+/// because that is where a reader typing a table expects the caret to be.
+pub(super) fn cell_after(source: &str, at: usize) -> Option<usize> {
+    let (line, row) = row_at(source, at)?;
+    if let Some(offset) = next_cell(row, at - line)? {
+        return Some(line + offset);
+    }
+    // The row is done: the caret goes to the first cell of the next row that holds one.
+    let mut next = line + row.len() + 1;
+    while next < source.len() {
+        let (line, row) = row_at(source, next)?;
+        if !is_separator(row) {
+            return Some(line + next_cell(row, 0)?.unwrap_or(0));
+        }
+        next = line + row.len() + 1;
+    }
+    None
+}
+
+/// The first character of the cell before the caret's own, inside a table row.
+pub(super) fn cell_before(source: &str, at: usize) -> Option<usize> {
+    let (line, row) = row_at(source, at)?;
+    let here = (at - line).min(row.len());
+    let bars: Vec<usize> = row.match_indices('|').map(|(index, _)| index).collect();
+    let opening = *bars.iter().rev().find(|index| **index < here)?;
+    if opening == 0 {
+        return None;
+    }
+    let previous = *bars.iter().rev().find(|index| **index < opening)?;
+    let cell = &row[previous + 1..opening];
+    let lead = cell.len() - cell.trim_start().len();
+    Some(line + previous + 1 + lead)
+}
+
+/// Whether a table row is the `| --- | --- |` line that only sets the columns.
+fn is_separator(row: &str) -> bool {
+    row.chars().any(|glyph| glyph == '-')
+        && row.chars().all(|glyph| matches!(glyph, '|' | '-' | ':' | ' ' | '\t'))
+}
+
+/// The line the caret is on, if that line is a table row: its start byte and its text.
+fn row_at(source: &str, at: usize) -> Option<(usize, &str)> {
+    // A caret asked for mid-character still has to answer: fall back to that character's start.
+    let mut at = at.min(source.len());
+    while at > 0 && !source.is_char_boundary(at) {
+        at -= 1;
+    }
+    let line = source[..at].rfind('\n').map_or(0, |end| end + 1);
+    let row = source[line..].split('\n').next().unwrap_or("");
+    let trimmed = row.trim_start();
+    (trimmed.starts_with('|') && row.matches('|').count() > 1).then_some((line, row))
+}
+
+/// The offset of the next cell's first character inside one row, or `None` on its last cell.
+fn next_cell(row: &str, from: usize) -> Option<Option<usize>> {
+    let from = from.min(row.len());
+    let bar = row[from..].find('|')? + from;
+    let after = &row[bar + 1..];
+    let cell = after.split('|').next().unwrap_or("");
+    if cell.is_empty() && !after.contains('|') {
+        return Some(None);
+    }
+    let lead = cell.len() - cell.trim_start().len();
+    Some(Some(bar + 1 + lead))
+}

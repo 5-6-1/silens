@@ -132,3 +132,38 @@ fn a_backspace_inside_a_cell_still_takes_a_character() {
     let at = source.find("b").expect("inside the cell");
     assert_eq!(super::backspace(source, at), None);
 }
+
+#[test]
+fn tab_moves_to_the_next_cell_of_the_row() {
+    let source = "| ab | cd |\n";
+    let at = source.find("ab").expect("the first cell");
+    assert_eq!(super::cell_after(source, at), Some(source.find("cd").expect("the second cell")));
+}
+
+#[test]
+fn tab_on_the_last_cell_moves_to_the_next_row() {
+    let source = "| ab | cd |\n| ef | gh |\n";
+    let at = source.find("cd").expect("the last cell");
+    assert_eq!(super::cell_after(source, at), Some(source.find("ef").expect("the next row")));
+}
+
+#[test]
+fn shift_tab_goes_back_a_cell() {
+    let source = "| ab | cd |\n";
+    let at = source.find("cd").expect("the second cell");
+    assert_eq!(super::cell_before(source, at), Some(source.find("ab").expect("the first cell")));
+}
+
+#[test]
+fn tab_skips_the_separator_row() {
+    let source = "| ab | cd |\n| --- | --- |\n| ef | gh |\n";
+    let at = source.find("cd").expect("the last cell of the header");
+    assert_eq!(super::cell_after(source, at), Some(source.find("ef").expect("past the separator")));
+}
+
+#[test]
+fn tab_outside_a_table_is_not_a_cell_move() {
+    let source = "- 一项\n";
+    assert_eq!(super::cell_after(source, 3), None);
+    assert_eq!(super::cell_before(source, 3), None);
+}

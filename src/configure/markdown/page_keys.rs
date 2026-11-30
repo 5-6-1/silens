@@ -114,6 +114,14 @@ pub(super) fn keystrokes(
         });
     });
     if let Some(more) = indent {
+        // Inside a table a tab walks the cells; everywhere else it deepens the line.
+        let cell = match more {
+            true => prefix::cell_after(source, caret_in_source),
+            false => prefix::cell_before(source, caret_in_source),
+        };
+        if let Some(at) = cell {
+            return vec![crate::configure::Command::Caret { at, extend: false }];
+        }
         return indentation(shown, caret_at, more);
     }
     let mut commands = Vec::new();
@@ -315,3 +323,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "page_keys_tab_tests.rs"]
+mod tab_tests;
