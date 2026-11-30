@@ -130,8 +130,8 @@ pub(crate) fn drawn(
             y += body * 0.9;
         }
         let shape = Shape::of(block, body);
-        // The gap about a block is added on both sides of it, so a heading is separated from the
-        // paragraph above and below rather than only from the one that follows.
+        // The gap about a block is added on both sides, so a heading is separated from the
+        // paragraph above it as well as the one below.
         y += shape.gap;
         let top = y;
         let font = egui::FontId::new(shape.size, family.clone());
@@ -150,11 +150,8 @@ pub(crate) fn drawn(
                 f32::INFINITY,
             );
             let galley = ctx.fonts_mut(|fonts| fonts.layout_job(job));
-            // Every marker starts at the same x in its gutter: the bullet, the number and the
-            // task box then line up with each other, and the text after them starts at the
-            // gutter's end.
-            // The marker's box starts where the gutter starts, so a bullet lines up with the `1`
-            // of an ordered item; the square is wider than the dot, which is what a click finds.
+            // Every marker starts at the same x in its gutter — the bullet, the number and the task
+            // box line up, and the marker's box starts where the gutter does so a click finds it.
             let boxed = egui::Rect::from_min_size(
                 egui::pos2(origin.x + list_indent, y),
                 egui::vec2(shape.size, shape.size.max(galley.size().y)),
@@ -181,6 +178,15 @@ pub(crate) fn drawn(
             placed.push(Drawn { run, rect, block: index, galley: None, cell: None });
         }
         for run in &block.runs {
+            // A line break ends the line the source ended: the estimator measures the same break
+            // the drawing pass takes, so a page's height does not depend on which one ran.
+            if super::breaks::place(&mut placed, run, egui::pos2(x, y), shape.size, index) {
+                // The next line starts below the tallest glyph of the one just closed, not a
+                // nominal line below its top: a CJK run is taller than the body size.
+                y = super::breaks::below(&placed, index, y + shape.size);
+                x = origin.x + indent;
+                continue;
+            }
             let job = egui::text::LayoutJob::simple(
                 run.text.clone(),
                 font.clone(),
@@ -213,7 +219,6 @@ pub(crate) fn drawn(
     placed
 }
 
-/// the parser does not hand over yet.
 /// The room a list item leaves before its text. One width for every marker, so the first
 /// character of `1.` and of `•` sit in the same column.
 pub(crate) fn gutter(block: &map::Block, size: f32) -> f32 {

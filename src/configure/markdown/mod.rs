@@ -8,6 +8,7 @@ use egui::Ui;
 use just_open::types::document::{Data, Document, Source};
 
 pub(crate) mod apply;
+pub(crate) mod breaks;
 pub(crate) mod caret;
 mod configure;
 pub(crate) mod find;
@@ -239,9 +240,8 @@ impl Render for MarkdownRender {
                         if let Some(lit) = self.page.literal() {
                             literal::literal_span(&mut blocks, &blocks_of, lit);
                         }
-                        // Furniture belongs below the labels. The previous pass has the rectangles
-                        // egui really allocated; estimating a second layout here would put a table's
-                        // band and rules somewhere other than its cells.
+                        // Furniture belongs below the labels: the previous pass has the rectangles
+                        // egui really allocated, where estimating them would miss the cells.
                         flow::furnish(ui, &blocks, self.page.rects(), &palette);
                         // The matches go under the text for the same reason the furniture does:
                         // a band has to be behind the glyphs it marks, never over them.

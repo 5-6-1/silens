@@ -177,6 +177,15 @@ pub(crate) fn laid(ui: &mut egui::Ui, sheet: &Sheet, blocks: &[map::Block]) -> V
             // item spacing between them and every style change would read as a space in the text.
             ui.spacing_mut().item_spacing.x = 0.0;
             for run in &block.runs {
+                // A line break the source wrote ends the line here: the next run starts a new one,
+                // and the break itself keeps a rectangle at the end of the line it closed.
+                if super::breaks::is_break(run) {
+                    let at = ui.next_widget_position();
+                    let rect = egui::Rect::from_min_size(at, egui::vec2(0.0, shape.size));
+                    ui.end_row();
+                    here.push((run.clone(), rect, false));
+                    continue;
+                }
                 // A picture in the middle of a sentence takes its own room in the line, so the
                 // words around it are placed after it instead of over it.
                 if let Some(rect) = super::flow_picture::inline(ui, run, sheet, room) {
@@ -199,7 +208,9 @@ pub(crate) fn laid(ui: &mut egui::Ui, sheet: &Sheet, blocks: &[map::Block]) -> V
         for (run, rect, picture) in here {
             // A picture has no text to point into: its rectangle is what a click lands on, and the
             // whole construct is what gets selected.
-            let galley = (!picture).then(|| galley_of(ui.ctx(), &run, &family, shape.size));
+            // A line break has no glyph either: its rectangle is where the line ended.
+            let galley = (!picture && !super::breaks::is_break(&run))
+                .then(|| galley_of(ui.ctx(), &run, &family, shape.size));
             placed.push(Drawn { run, rect, block: index, galley, cell: None });
         }
         let bottom = line.response.rect.bottom().max(top + shape.size);

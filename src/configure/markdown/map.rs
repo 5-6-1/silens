@@ -102,13 +102,12 @@ impl Block {
 /// Parse `text` into the blocks the page draws, with their source ranges.
 pub(crate) fn blocks(text: &str) -> Vec<Block> {
     let mut blocks: Vec<Block> = Vec::new();
-    // The block collecting runs, and the kinds still open around it.
+    // The block collecting runs and the kinds still open around it; emphasis still open
+    // (`**a *b* c**` needs both); addresses open around the text (a link's word, an image's
+    // description); and the span of the picture whose description is being read.
     let mut open: Vec<Kind> = Vec::new();
-    // Emphasis still open: `**a *b* c**` needs both.
     let mut inline: Vec<Style> = Vec::new();
-    // Addresses still open around the text being read: a link's word, an image's description.
     let mut urls: Vec<String> = Vec::new();
-    // The span of the picture whose description is being read, so its path can be reached too.
     let mut pictures: Vec<Range<usize>> = Vec::new();
     // Table rows count up as they open, so the page can break a table back into lines.
     let mut row = 0;
@@ -248,19 +247,14 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
                     block.task = Some(checked);
                 }
             }
+            // A trailing backslash, two spaces, `<br>` and a bare newline all end the line here;
+            // the parser reports the first three as events, and `<br>` as inline HTML.
+            Event::HardBreak | Event::SoftBreak => super::breaks::add(&mut blocks, &open, range),
+            Event::InlineHtml(html) if super::breaks::tagged(&html) => {
+                super::breaks::add(&mut blocks, &open, range);
+            }
             // A rule is an event with no tag around it: the page draws the line the source wrote.
-            Event::Rule => blocks.push(Block {
-                kind: Kind::Rule,
-                source: range.clone(),
-                runs: Vec::new(),
-                top: open.is_empty(),
-                task: None,
-                list: None,
-                row: 0,
-                column: 0,
-                align: crate::configure::Align::Left,
-                lang: None,
-            }),
+            Event::Rule => blocks.push(rule(range.clone(), open.is_empty())),
             _ => {}
         }
     }
@@ -274,9 +268,8 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
     blocks
 }
 
-/// The blocks a click on the page can land in, in document order.
-///
-/// The same set the viewer records boundaries for, so the two can be paired by index.
+/// The blocks a click on the page can land in, in document order — the same set the viewer records
+/// boundaries for, so the two can be paired by index.
 pub(crate) fn top_blocks(text: &str) -> Vec<Block> {
     blocks(text)
         .into_iter()
@@ -289,7 +282,7 @@ pub(crate) fn top_blocks(text: &str) -> Vec<Block> {
         .collect()
 }
 
-/// `| ---: |` and friends, as the page thinks of them. A column with no colons is left-aligned.
+/// `| ---: |` and friends; a column with no colons is left-aligned.
 fn alignment(side: pulldown_cmark::Alignment) -> crate::configure::Align {
     use pulldown_cmark::Alignment as Side;
     match side {
@@ -306,9 +299,24 @@ fn push(blocks: &mut [Block], run: Run) {
     }
 }
 
-/// The emphasis a run is drawn in: the innermost marker wins, and a code span overrides both — it
-/// is drawn in the code face, not in bold code. A word written both bold and italic gets the face
-/// for both: one marker alone would drop half of what the source asks for.
+/// A horizontal rule: no runs, but a line the page draws where the source wrote it.
+fn rule(source: std::ops::Range<usize>, top: bool) -> Block {
+    Block {
+        kind: Kind::Rule,
+        source,
+        runs: Vec::new(),
+        top,
+        task: None,
+        list: None,
+        row: 0,
+        column: 0,
+        align: crate::configure::Align::Left,
+        lang: None,
+    }
+}
+
+/// The emphasis a run is drawn in: a code span overrides both markers, and a word written bold and
+/// italic gets the face for both — one marker alone would drop half of what the source asks for.
 fn style_of(inline: &[Style]) -> Style {
     let bold = inline.contains(&Style::Bold);
     let italic = inline.contains(&Style::Italic);
@@ -329,15 +337,7 @@ fn trim_ticks(text: &str, range: Range<usize>) -> Range<usize> {
 }
 
 fn heading_level(level: pulldown_cmark::HeadingLevel) -> u8 {
-    use pulldown_cmark::HeadingLevel as Level;
-    match level {
-        Level::H1 => 1,
-        Level::H2 => 2,
-        Level::H3 => 3,
-        Level::H4 => 4,
-        Level::H5 => 5,
-        Level::H6 => 6,
-    }
+    level as u8
 }
 
 /// The source byte behind a click that landed on `offset` characters into `block`.
