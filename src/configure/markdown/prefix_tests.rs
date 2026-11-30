@@ -117,3 +117,18 @@ fn a_picture_inside_a_sentence_only_goes_itself() {
     let left = format!("{}{}", &source[..span.start], &source[span.end..]);
     assert_eq!(left, "看  结束\n");
 }
+
+#[test]
+fn a_backspace_at_a_cell_start_leaves_the_bar_alone() {
+    let source = "| ab | cd |\n| --- | --- |\n| ef | gh |\n";
+    let at = source.find("ab").expect("the first cell");
+    let (span, text) = super::backspace(source, at).expect("handled, not deleted");
+    assert_eq!((span, text.as_str()), (at..at, ""));
+}
+
+#[test]
+fn a_backspace_inside_a_cell_still_takes_a_character() {
+    let source = "| ab | cd |\n";
+    let at = source.find("b").expect("inside the cell");
+    assert_eq!(super::backspace(source, at), None);
+}

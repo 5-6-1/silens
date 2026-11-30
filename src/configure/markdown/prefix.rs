@@ -147,6 +147,11 @@ pub(super) fn backspace(source: &str, at: usize) -> Option<(Range<usize>, String
         };
         return Some((start..after, String::new()));
     }
+    if at_a_cell_start(source, at) {
+        // The bar belongs to the table, not to the cell: taking it away would take a column with
+        // it, so nothing happens here - the cell's own text is edited instead.
+        return Some((at..at, String::new()));
+    }
     let bracket = at.checked_sub(1)?;
     if source.get(bracket..at) == Some("[") && source[at..].contains("](") {
         // The bracket stops being syntax and becomes the character it was written as.
@@ -168,4 +173,15 @@ fn picture_at(source: &str, at: usize) -> Option<Range<usize>> {
         }
     }
     None
+}
+
+/// Whether the caret sits on the first character of a table cell.
+fn at_a_cell_start(source: &str, at: usize) -> bool {
+    let line = source[..at].rfind('\n').map_or(0, |end| end + 1);
+    let row = &source[line..];
+    if !row.starts_with('|') && !row.trim_start().starts_with('|') {
+        return false;
+    }
+    let before = source[line..at].trim_end();
+    before.ends_with('|') && row.matches('|').count() > 1
 }
