@@ -66,11 +66,15 @@ pub(crate) fn body(
 ) -> (Drawn, f32) {
     let area = egui::Rect::from_min_size(origin, egui::vec2(width.max(40.0), f32::INFINITY));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
-    let response = child.add(
-        egui::Label::new(job(block, size)).wrap_mode(egui::TextWrapMode::Extend).selectable(false),
-    );
+    // A line longer than the column wraps rather than running off the paper: the source keeps its
+    // own line, the page shows it in as many rows as the width needs. Breaking anywhere is what a
+    // reader of code expects — an identifier has no space to break at.
+    let mut job = job(block, size);
+    job.wrap.max_width = area.width();
+    job.wrap.break_anywhere = true;
+    let galley = ui.ctx().fonts_mut(|fonts| fonts.layout_job(job));
+    let response = child.add(egui::Label::new(galley.clone()).selectable(false));
     let run = source_run(block);
-    let galley = ui.ctx().fonts_mut(|fonts| fonts.layout_job(job(block, size)));
     let bottom = response.rect.bottom();
     (Drawn { run, rect: response.rect, block: index, galley: Some(galley), cell: None }, bottom)
 }
@@ -200,6 +204,25 @@ mod tests {
         let point = drawn.rect.min + cursor.center().to_vec2();
         let expected = source.find("println").expect("the source macro");
         assert_eq!(super::super::page::offset_at(source, &[drawn], point), Some(expected));
+    }
+
+    #[test]
+    fn a_line_too_long_for_the_column_is_wrapped_inside_it() {
+        let long = "let answer = some_function(alpha, beta, gamma, delta, epsilon, zeta);";
+        let source = format!("```rust\n{long}\n```\n");
+        let blocks = map::blocks(&source);
+        let context = egui::Context::default();
+        let mut drawn = None;
+        crate::test_frame::run(&context, Default::default(), |ui| {
+            drawn = Some(body(ui, &blocks[0], 0, egui::pos2(20.0, 30.0), 220.0, 13.0).0);
+        });
+        let drawn = drawn.expect("a wrapped body");
+        let galley = drawn.galley.as_ref().expect("a galley");
+        assert!(galley.rows.len() > 1, "the line should take more than one row");
+        assert!(galley.size().x <= 221.0, "no row may run past the column");
+        // The source keeps one line; only the page splits it.
+        assert!(!blocks[0].text().trim_end().contains('\n'));
+        assert_eq!(drawn.run.text, blocks[0].text());
     }
 
     fn body_ui(ui: &mut egui::Ui, block: &map::Block) -> Drawn {
