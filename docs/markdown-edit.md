@@ -89,3 +89,12 @@ their own rendering: a bar or a heading is a mode, not a word, so an empty one s
 At the very start of a line that carries a marker, Backspace does nothing: joining the two lines
 would take the marker with them, and structure is what the edit must not touch.
 
+
+## The slanted Chinese
+
+No Chinese face on Windows carries an italic cut, so `*中文*` used to fall back to the bold CJK
+face and read as emphasis by weight. It is now drawn slanted instead: the galley's glyphs are
+turned into one `epaint::Mesh` with every vertex shifted by `(baseline - y) * tan 12°`, and that
+mesh is painted in both places the page draws text — the laying-out pass and the repaint that
+puts the old galley back at its old rectangle. Bold italic is the bold face with the same slant.
+Latin keeps its own italic face; only a run with no italic face is slanted.
