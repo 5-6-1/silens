@@ -167,3 +167,20 @@ fn tab_outside_a_table_is_not_a_cell_move() {
     assert_eq!(super::cell_after(source, 3), None);
     assert_eq!(super::cell_before(source, 3), None);
 }
+
+#[test]
+fn a_selected_row_is_deleted_with_its_break() {
+    let source = "| ab | cd |\n| ef | gh |\n";
+    let row = source.find("| ef").expect("the second row");
+    let row_text = &source[row..];
+    let span =
+        super::whole_row(source, &(row..row + row_text.trim_end().len())).expect("a row selection");
+    assert_eq!(format!("{}{}", &source[..span.start], &source[span.end..]), "| ab | cd |\n");
+}
+
+#[test]
+fn a_selection_of_one_cell_is_not_a_row() {
+    let source = "| ab | cd |\n";
+    let cell = source.find("ab").expect("the cell");
+    assert!(super::whole_row(source, &(cell..cell + 2)).is_none());
+}

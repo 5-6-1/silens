@@ -254,3 +254,27 @@ fn next_cell(row: &str, from: usize) -> Option<Option<usize>> {
     let lead = cell.len() - cell.trim_start().len();
     Some(Some(bar + 1 + lead))
 }
+
+/// The whole lines a selection of table rows covers, so deleting it takes the rows away.
+///
+/// A reader who selects a row means the row, not the characters in it: the span grows to its
+/// lines and keeps the break, or the table would be left with an empty row.
+pub(super) fn whole_row(source: &str, selected: &Range<usize>) -> Option<Range<usize>> {
+    if selected.is_empty() || selected.end > source.len() {
+        return None;
+    }
+    let start = source[..selected.start].rfind('\n').map_or(0, |end| end + 1);
+    let end = source[selected.end..].find('\n').map_or(source.len(), |gap| selected.end + gap + 1);
+    let rows = &source[start..end];
+    let lines: Vec<&str> = rows.lines().collect();
+    if lines.is_empty() || !lines.iter().all(|line| row_at(line, 0).is_some()) {
+        return None;
+    }
+    // Only what is left outside the selection may be whitespace: half a row is a text edit.
+    let before = &source[start..selected.start];
+    let after = source[selected.end..end].trim_end_matches('\n');
+    if !before.trim().is_empty() || !after.trim().is_empty() {
+        return None;
+    }
+    Some(start..end)
+}

@@ -153,7 +153,13 @@ pub(super) fn keystrokes(
                 match (selected.is_empty(), prefix::backspace(source, caret_in_source)) {
                     (true, Some((span, text))) => (span, text),
                     (true, None) => (caret::left(shown, at)..at, String::new()),
-                    (false, _) => (std::mem::take(&mut selected), String::new()),
+                    // A selected table row means the row: the span grows to its lines so the
+                    // table loses a row instead of keeping an empty one.
+                    (false, _) => (
+                        prefix::whole_row(source, &selected)
+                            .unwrap_or_else(|| std::mem::take(&mut selected)),
+                        String::new(),
+                    ),
                 }
             }
             Op::Delete => (
