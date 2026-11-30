@@ -170,3 +170,27 @@ fn a_press_off_the_text_still_lands_on_its_own_row_byte() {
         .expect("a byte");
     assert!(at >= quote - 2, "the caret fell outside the quote line: {at}");
 }
+
+#[test]
+fn a_press_on_a_link_lands_inside_its_text_not_on_the_line() {
+    let source = "see [ab](https://x.y) end\n";
+    let drawn = page(source);
+    let link = source.find("[ab]").expect("the link");
+    // The middle of the link's own characters, so the widest rectangle cannot win.
+    let over = point_of(&drawn, source, link + 2);
+    let at = near_row(&drawn, source, over).expect("a byte under the press");
+    assert!(
+        (link + 1..link + 3).contains(&at),
+        "{at} sits in the link's text {}, not on the line",
+        &source[link..link + 4]
+    );
+}
+
+#[test]
+fn two_presses_along_one_line_land_on_different_bytes() {
+    let source = "see [ab](https://x.y) end\n";
+    let drawn = page(source);
+    let left = near_row(&drawn, source, point_of(&drawn, source, 1)).expect("a byte");
+    let right = near_row(&drawn, source, point_of(&drawn, source, 17)).expect("a byte");
+    assert!(left < right, "{left} sits left of {right}");
+}
