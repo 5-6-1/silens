@@ -190,3 +190,19 @@ fn a_loose_item_keeps_its_marker_on_its_own_text() {
         assert!(block.runs.iter().all(|run| !run.text.is_empty()), "the text is not empty");
     }
 }
+
+#[test]
+fn an_item_with_nothing_left_shows_its_marker() {
+    // The line is still there: an empty bullet would say the file holds an item it does not.
+    let blocks = blocks("- \n");
+    assert_eq!(blocks.len(), 1);
+    assert_eq!(blocks[0].kind, Kind::Paragraph);
+    assert_eq!(blocks[0].runs.len(), 1);
+    assert_eq!(blocks[0].runs[0].text, "-");
+}
+
+#[test]
+fn an_empty_ordered_item_keeps_its_number_as_text() {
+    let blocks = blocks("1. \n");
+    assert_eq!(blocks[0].runs[0].text, "1.");
+}

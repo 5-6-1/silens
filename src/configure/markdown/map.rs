@@ -102,9 +102,9 @@ impl Block {
 /// Parse `text` into the blocks the page draws, with their source ranges.
 pub(crate) fn blocks(text: &str) -> Vec<Block> {
     let mut blocks: Vec<Block> = Vec::new();
-    // The block whose runs are being collected, and the kinds still open around it.
+    // The block collecting runs, and the kinds still open around it.
     let mut open: Vec<Kind> = Vec::new();
-    // Inline emphasis still open around the text being read: `**a *b* c**` needs both.
+    // Emphasis still open: `**a *b* c**` needs both.
     let mut inline: Vec<Style> = Vec::new();
     // Addresses still open around the text being read: a link's word, an image's description.
     let mut urls: Vec<String> = Vec::new();
@@ -146,8 +146,7 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
                 }
                 let kind = match tag {
                     Tag::Heading { level, .. } => Some(Kind::Heading(heading_level(level))),
-                    // A paragraph inside a quote is the quote's text: drawing it as a plain
-                    // paragraph would lose the bar that says it is quoted.
+                    // A paragraph inside a quote is the quote's text: plain would lose the bar.
                     Tag::Paragraph if open.contains(&Kind::Quote) => Some(Kind::Quote),
                     Tag::Paragraph => Some(Kind::Paragraph),
                     Tag::Item => Some(Kind::Item),
@@ -267,6 +266,9 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
     }
     // A block with nothing visible (an empty paragraph, a fence of blank lines) has no place to
     // click; a rule has nothing to click but still draws, so it survives the prune.
+    for block in blocks.iter_mut().filter(|b| b.kind == Kind::Item && b.runs.is_empty()) {
+        super::prefix::surface_item(block, text);
+    }
     blocks.retain(|block| !block.runs.is_empty() || block.kind == Kind::Rule);
     list::metadata(text, &mut blocks);
     blocks

@@ -283,3 +283,22 @@ pub(super) fn whole_row(source: &str, selected: &Range<usize>) -> Option<Range<u
 pub(super) fn in_a_row(source: &str, at: usize) -> bool {
     row_at(source, at).is_some()
 }
+
+/// An item whose content is gone shows its marker as text: the line is still in the file, and a
+/// bullet alone would say the file holds an item that it no longer does.
+pub(super) fn surface_item(block: &mut super::map::Block, source: &str) {
+    let Some(marker) = marker(source, block.source.start) else {
+        return;
+    };
+    // No escape check here: it would parse the text again, and an empty item would parse to
+    // itself forever. A marker alone is not structure, so nothing needs escaping.
+    let text = source[marker.clone()].trim_end().replacen(' ', "", 1);
+    block.kind = super::map::Kind::Paragraph;
+    block.runs.push(super::map::Run {
+        text,
+        source: marker,
+        style: crate::configure::markdown::map::Style::Plain,
+        url: None,
+        picture: None,
+    });
+}
