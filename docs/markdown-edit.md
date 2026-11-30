@@ -81,3 +81,9 @@ Markdown 配置不是"渲染视图 + 源码视图"两套东西，而是**同一�
   shape, and a new row is a separate edit the reader asks for.
 - Deleting a selection that covers a whole row deletes the row, break included.
 
+## An item with nothing left
+
+When a list or task item's text is gone, the marker is what the file still holds, so the page
+shows it as text — `-`, `1.`, `- [ ]` — instead of an empty bullet. Headings and quotes keep
+their own rendering: a bar or a heading is a mode, not a word, so an empty one stays a mode.
+
