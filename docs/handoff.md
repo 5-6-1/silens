@@ -178,7 +178,7 @@
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1063 bin 通过、2 ignored。
-- 现行 release：`target/release/just-open.exe` 17,886,720 字节（2026-11-29 23:12），sha256 `fa2a7344a95b7e6918be33e7653533f449f1dfc3f444dbeb8152eac1cd7dfebc`（斜体面与链接命中修好之后）。
+- 现行 release：`target/release/just-open.exe` 17,898,496 字节（2026-11-30 12:08），sha256 `af3dd75bd1426820132f4c3b8b4a74e63fa5d9bdbed2cd0156fa14207c0978bf`（结构保护：行内吸附、大纲常驻、列表现形、图片整块删、单元格起点不吃 `|`、所选的字体族带自己的粗斜面之后）。
 
 ### 大纲是一栏，不是一张卡片（`e329ade`）
 

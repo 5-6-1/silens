@@ -57,3 +57,17 @@ Markdown 配置不是"渲染视图 + 源码视图"两套东西，而是**同一�
 标记（`•`/`☐`/`☑`）已落笔，表格 run 按自身文本宽度放置，三行三列实测按列对齐。
 
 **下一处改动**：`src/configure/markdown/mod.rs:237-253` 先 `flow_draw::laid` 再画饰面，并把 `flow::furnish` 改成吃 `(&[map::Block], &[Drawn], &Palette)`；饰面要低于文字，用 `Page` 保存的上一帧矩形（加 `rects()` 访问器），首帧无饰面可接受。之后才能做表头底色、行线、代码块语言行，再逐块对照 `%TEMP%\baseline\page-top.png`。
+
+## Backspace inside a block
+
+- A press beside a line means that line: the page widens its own hit band by 48 points to the
+  left, because markers are drawn outside the text they belong to.
+- A caret outside every block snaps to the nearest character boundary before it is asked for,
+  so a byte in the middle of a character can no longer take a frame down.
+- A list marker at the content start loses only its separating space (`- a` becomes `-a`), and a
+  marker that would still parse as structure gets a backslash (`- [ ]` becomes `\- [ ]`).
+- A link loses its bracket's syntax, not its text: `[a](b)` becomes `\[a](b)`.
+- A picture alone on its line goes whole, with one of the breaks around it; a picture inside a
+  sentence only goes itself.
+- A backspace on a cell's first character does nothing: the bar belongs to the table.
+- Quotes and headings never degrade: the caret stops at the content start instead.
