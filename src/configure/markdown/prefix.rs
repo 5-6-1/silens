@@ -129,6 +129,12 @@ pub(super) fn backspace(source: &str, at: usize) -> Option<(Range<usize>, String
     if let Some(edit) = degrade(source, at) {
         return Some(edit);
     }
+    // At the very start of a line that carries a marker, a Backspace would join the two lines and
+    // eat the marker with them: structure survives, so nothing happens.
+    let line = source[..at].rfind('\n').map_or(0, |break_at| break_at + 1);
+    if at == line && marker(source, at).is_some() {
+        return Some((at..at, String::new()));
+    }
     if let Some(picture) = picture_at(source, at) {
         // A picture alone on its line is a block: taking it away should not leave a blank line
         // behind, so the break that ended it goes too - and one of the two around it, or the

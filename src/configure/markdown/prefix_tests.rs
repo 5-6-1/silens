@@ -184,3 +184,17 @@ fn a_selection_of_one_cell_is_not_a_row() {
     let cell = source.find("ab").expect("the cell");
     assert!(super::whole_row(source, &(cell..cell + 2)).is_none());
 }
+
+#[test]
+fn a_backspace_before_a_marker_keeps_the_line_where_it_is() {
+    let source = "- 第一项\n- 第二项\n";
+    let at = source.find("- 第二项").expect("the second line");
+    assert_eq!(backspace(source, at), Some((at..at, String::new())));
+}
+
+#[test]
+fn a_backspace_at_the_start_of_prose_still_joins() {
+    let source = "第一段。\n第二段。\n";
+    let at = source.find("第二段").expect("the second line");
+    assert_eq!(backspace(source, at), None);
+}
