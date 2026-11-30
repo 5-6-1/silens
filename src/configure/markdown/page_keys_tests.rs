@@ -1,35 +1,3 @@
-use super::*;
-
-fn break_at(source: &str, caret: usize) -> (String, Option<std::ops::Range<usize>>) {
-    let step = continuation(source, caret);
-    (step.next, step.finished)
-}
-
-#[test]
-fn enter_continues_a_bullet() {
-    assert_eq!(break_at("- one", 5).0, "- ");
-}
-
-#[test]
-fn enter_on_an_empty_bullet_ends_the_list() {
-    assert_eq!(break_at("- ", 2), (String::new(), Some(0..2)));
-}
-
-#[test]
-fn enter_counts_an_ordered_list_up() {
-    assert_eq!(break_at("3. x", 4).0, "4. ");
-}
-
-#[test]
-fn enter_opens_a_fresh_task_box() {
-    assert_eq!(break_at("- [x] done", 10).0, "- [ ] ");
-}
-
-#[test]
-fn the_indent_of_the_item_is_kept() {
-    assert_eq!(break_at("  - deep", 8).0, "  - ");
-}
-
 #[test]
 fn typing_into_prose_shows_only_the_typed_bytes_as_characters() {
     // The reader typed `xy` at the end of this line: the bold word must keep being bold.

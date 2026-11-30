@@ -12,6 +12,7 @@ use std::ops::Range;
 
 use super::caret;
 use super::marks;
+use super::page_enter;
 use super::page_indent::indentation;
 use super::prefix;
 
@@ -46,17 +47,9 @@ pub(super) fn take(
 enum Op {
     Insert(String),
     /// Enter: a new line, or a new item of the list the reader is writing in.
-    Break(Break),
+    Enter(bool),
     Backspace,
     Delete,
-}
-
-/// What Enter does where the caret stands.
-struct Break {
-    /// The list marker the new line starts with, empty in ordinary prose.
-    next: String,
-    /// The marker the reader finished with, removed when Enter ends the list.
-    finished: Option<std::ops::Range<usize>>,
 }
 
 /// The typing the page takes for itself this frame: text, paste, Enter, Backspace and Delete, each
@@ -97,8 +90,8 @@ pub(super) fn keystrokes(
             match event {
                 egui::Event::Text(text) if !text.is_empty() => ops.push(Op::Insert(text.clone())),
                 egui::Event::Paste(text) if !text.is_empty() => ops.push(Op::Insert(text.clone())),
-                egui::Event::Key { key: egui::Key::Enter, pressed: true, .. } => {
-                    ops.push(Op::Break(continuation(shown, caret_at)))
+                egui::Event::Key { key: egui::Key::Enter, pressed: true, modifiers, .. } => {
+                    ops.push(Op::Enter(modifiers.shift))
                 }
                 egui::Event::Key { key: egui::Key::Backspace, pressed: true, .. } => {
                     ops.push(Op::Backspace)
@@ -142,15 +135,21 @@ pub(super) fn keystrokes(
                 };
                 (span, text)
             }
-            // Enter first takes whatever list marker the reader finished with, then opens the next
-            // line with the marker the list expects. Doing it as one edit keeps it one undo.
-            Op::Break(step) => {
-                let span = match (step.finished, selected.is_empty()) {
-                    (_, false) => std::mem::take(&mut selected),
-                    (Some(done), true) => done,
-                    (None, true) => at..at,
-                };
-                (span, format!("\n{}", step.next))
+            // Enter asks the line what it means: a list continues itself, a heading ends, prose
+            // writes the break the source spells. Whatever it answers is one edit.
+            Op::Enter(shift) => {
+                if !selected.is_empty() {
+                    let span = std::mem::take(&mut selected);
+                    (span, String::new())
+                } else {
+                    match page_enter::enter(source, caret_in_source, shift) {
+                        page_enter::Answer::Edit(span, text) => (span, text),
+                        page_enter::Answer::Nothing => {
+                            at = caret_in_source;
+                            continue;
+                        }
+                    }
+                }
             }
             // In front of the content the marker turns back into the text it was written from, so
             // the line stops being a list instead of losing a character.
@@ -203,56 +202,6 @@ pub(super) fn keystrokes(
         commands.push(crate::configure::Command::Edit { span, text });
     }
     commands
-}
-
-/// What Enter means on the line the caret is on.
-///
-/// A reader writing a list expects Enter to start the next item, and expects Enter on an empty
-/// item to end the list — the two things that make a list something you type rather than something
-/// you build with a menu afterwards.
-fn continuation(source: &str, caret: usize) -> Break {
-    let caret = caret.min(source.len());
-    let start = source[..caret].rfind('\n').map_or(0, |at| at + 1);
-    let head = &source[start..caret];
-    let Some((written, next)) = marker_of(head) else {
-        return Break { next: String::new(), finished: None };
-    };
-    // Nothing but the marker: the reader is done with this list.
-    if head.trim_end() == written.trim_end() {
-        return Break { next: String::new(), finished: Some(start..caret) };
-    }
-    Break { next, finished: None }
-}
-
-/// The list marker `head` starts with, as written and as the next item should say it.
-fn marker_of(head: &str) -> Option<(String, String)> {
-    let indent_len = head.len() - head.trim_start_matches([' ', '\t']).len();
-    let indent = &head[..indent_len];
-    let rest = &head[indent_len..];
-    for sign in ['-', '*', '+'] {
-        let open = format!("{sign} [ ] ");
-        let done = format!("{sign} [x] ");
-        if rest.starts_with(&open) {
-            return Some((format!("{indent}{open}"), format!("{indent}{open}")));
-        }
-        if rest.starts_with(&done) {
-            return Some((format!("{indent}{done}"), format!("{indent}{open}")));
-        }
-        let bullet = format!("{sign} ");
-        if rest.starts_with(&bullet) {
-            return Some((format!("{indent}{bullet}"), format!("{indent}{bullet}")));
-        }
-    }
-    let digits = rest.len() - rest.trim_start_matches(|c: char| c.is_ascii_digit()).len();
-    if digits > 0 && rest[digits + 1..].starts_with(' ') {
-        let number: u64 = rest[..digits].parse().ok()?;
-        let dot = &rest[digits..digits + 1];
-        if dot != "." && dot != ")" {
-            return None;
-        }
-        return Some((format!("{indent}{number}{dot} "), format!("{indent}{}{dot} ", number + 1)));
-    }
-    None
 }
 
 #[cfg(test)]

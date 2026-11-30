@@ -1,6 +1,6 @@
 //! Markdown as a projection of the file: `pulldown-cmark` parses, and this module lays it out one
-//! run at a time, so that every pixel knows the source bytes behind it: a reading measure, an
-//! outline, in-page search on the drawn text, and fences themed to the look.
+//! run at a time, so every pixel knows the source bytes behind it: a measure, an outline, in-page
+//! search on the drawn text, and fences themed to the look.
 
 use super::markdown_outline::{outline, resolve_relative_targets};
 use super::{Identity, Parameter, Render, RenderConfigure, View};
@@ -27,6 +27,7 @@ pub(crate) mod map;
 mod marks;
 pub(crate) mod navigation;
 pub(crate) mod page;
+pub(crate) mod page_enter;
 pub(crate) mod page_frame;
 pub(crate) mod page_indent;
 pub(crate) mod page_input;
@@ -264,8 +265,7 @@ impl Render for MarkdownRender {
                             directory: directory.as_deref(),
                         };
                         // The selection is laid under the words: a band painted after the runs
-                        // hides the text it selects. Its rectangles are last frame's, which is
-                        // what the runs of this frame are about to cover.
+                        // hides what it selects. Its rectangles are last frame's.
                         caret::underlay(
                             ui.painter(),
                             self.page.rects(),

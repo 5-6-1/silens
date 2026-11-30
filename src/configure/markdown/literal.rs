@@ -78,6 +78,64 @@ fn split(block: &mut Block, source: &str, lit: &Range<usize>) {
     }
     runs.sort_by_key(|run| run.source.start);
     block.runs = runs;
+    hide_breaks(block, source);
+}
+
+/// A break written as a trailing backslash is not a character the reader reads: while the line is
+/// drawn as written, the backslash that makes the break stays off the page, and the line it ends
+/// is drawn as a line of its own instead of a newline inside one run.
+fn hide_breaks(block: &mut Block, source: &str) {
+    let mut runs: Vec<Run> = Vec::with_capacity(block.runs.len() + 2);
+    for run in block.runs.drain(..) {
+        // The backslash that spells a break is syntax, not a character: a run that ends with one
+        // and is followed by the newline it makes is drawn without it.
+        let mut run = run;
+        let ends_the_line = source.get(run.source.end..).is_some_and(|rest| rest.starts_with('\n'))
+            || run.source.end == source.len();
+        if run.text.ends_with('\\') && ends_the_line {
+            run.text.pop();
+            run.source.end -= 1;
+            if run.text.is_empty() {
+                continue;
+            }
+        }
+        // Only a run whose text is exactly its source bytes can be cut apart by byte offset. A
+        // break the parser made is already a break, and its text is not what the file says there.
+        let written = source.get(run.source.clone()).is_some_and(|text| text == run.text);
+        if !written || !run.text.contains('\n') {
+            runs.push(run);
+            continue;
+        }
+        // A run drawn as written is its own source text, so a byte offset in the text is the same
+        // offset in the file: the break and the backslash that spells it can be cut apart.
+        let mut from = run.source.start;
+        let mut piece = String::new();
+        for (offset, letter) in run.text.char_indices() {
+            let at = run.source.start + offset;
+            if letter != '\n' {
+                piece.push(letter);
+                continue;
+            }
+            let spelled = piece.ends_with('\\');
+            if spelled {
+                piece.pop();
+            }
+            let end = match spelled {
+                true => at - 1,
+                false => at,
+            };
+            if !piece.is_empty() {
+                let text = std::mem::take(&mut piece);
+                runs.push(Run { text, source: from..end, ..run.clone() });
+            }
+            runs.push(super::breaks::run(at..at + 1));
+            from = at + 1;
+        }
+        if !piece.is_empty() {
+            runs.push(Run { text: piece, source: from..run.source.end, ..run.clone() });
+        }
+    }
+    block.runs = runs;
 }
 
 /// A run of typed bytes: the characters as written, with no mark of their own.

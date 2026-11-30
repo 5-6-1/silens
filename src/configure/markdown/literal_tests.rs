@@ -36,3 +36,14 @@ fn a_deletion_leaves_another_line_rendered() {
         .collect();
     assert_eq!(second, vec![Style::Italic], "the line below is untouched");
 }
+
+#[test]
+fn the_backslash_of_a_written_break_stays_off_the_page() {
+    // The reader pressed Enter at the end of a line: the source holds `abc\`, the page shows `abc`.
+    let source = "abc\\\ndef";
+    let mut blocks = map::blocks(source);
+    literal_span(&mut blocks, source, 4..4);
+    let texts: Vec<&str> = blocks.iter().flat_map(|b| &b.runs).map(|r| r.text.as_str()).collect();
+    assert!(texts.contains(&"abc"), "the break is not a character: {texts:?}");
+    assert!(!texts.iter().any(|text| text.ends_with('\\')), "no backslash on screen: {texts:?}");
+}
