@@ -182,7 +182,16 @@ pub(crate) fn laid(ui: &mut egui::Ui, sheet: &Sheet, blocks: &[map::Block]) -> V
                     here.push((run.clone(), rect, true));
                     continue;
                 }
-                let response = ui.add(label_for(run, &family, shape.size, palette));
+                let response = match super::skew::needs(run) {
+                    true => {
+                        let galley = galley_of(ui.ctx(), run, &family, shape.size);
+                        let (rect, response) =
+                            ui.allocate_exact_size(galley.size(), egui::Sense::hover());
+                        super::skew::paint_at(ui, rect, &galley, palette);
+                        response
+                    }
+                    false => ui.add(label_for(run, &family, shape.size, palette)),
+                };
                 here.push((run.clone(), response.rect, false));
             }
         });
@@ -221,7 +230,12 @@ pub(crate) fn paint(ui: &mut egui::Ui, drawn: &[Drawn], sheet: &Sheet) {
             continue;
         }
         if let Some(galley) = &run.galley {
-            ui.put(run.rect, egui::Label::new(galley.clone()).selectable(false));
+            match super::skew::needs(&run.run) {
+                true => super::skew::paint_at(ui, run.rect, galley, palette),
+                false => {
+                    ui.put(run.rect, egui::Label::new(galley.clone()).selectable(false));
+                }
+            }
         }
     }
 }

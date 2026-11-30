@@ -1,6 +1,5 @@
-//! Markdown as a projection of the file: `pulldown-cmark` parses, and this module lays the
-//! result out itself, one run of text at a time, so that every pixel on the page still knows
-//! which bytes of the file it came from.
+//! Markdown as a projection of the file: `pulldown-cmark` parses, and this module lays the result
+//! out itself, one run of text at a time, so that every pixel on the page knows its source bytes.
 //!
 //! What the configuration adds: a reading measure, an outline, document-relative images, in-page search on the drawn text, fences themed to the look.
 
@@ -34,6 +33,7 @@ pub(crate) mod picture;
 pub(crate) mod prefix;
 pub(crate) mod select;
 pub(crate) mod side;
+mod skew;
 pub(crate) mod style;
 pub(crate) mod table;
 pub(crate) mod task;
