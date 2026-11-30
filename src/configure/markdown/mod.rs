@@ -28,6 +28,7 @@ mod marks;
 pub(crate) mod navigation;
 pub(crate) mod page;
 pub(crate) mod page_enter;
+pub(crate) mod page_follow;
 pub(crate) mod page_frame;
 pub(crate) mod page_indent;
 pub(crate) mod page_input;
@@ -232,17 +233,15 @@ impl Render for MarkdownRender {
                         ui.style_mut().visuals.extreme_bg_color = palette.code_surface();
                         ui.style_mut().visuals.text_edit_bg_color = Some(palette.code_surface());
                         let origin = ui.next_widget_position();
-                        // The column we chose, not the space left after a scroll bar appeared:
-                        // a layout keyed on the latter changes its mind every other frame, and a
-                        // page that re-lays out every frame cannot be scrolled.
+                        // The column we chose, not the space left after a scroll bar appeared: a
+                        // layout keyed on that changes its mind every other frame, and scrolls not.
                         self.page.fit(column);
                         let mut blocks = map::blocks(&blocks_of);
                         // Typed characters are drawn as characters; every other mark stays rendered.
                         if let Some(lit) = self.page.literal() {
                             literal::literal_span(&mut blocks, &blocks_of, lit);
                         }
-                        // Furniture belongs below the labels: the previous pass has the rectangles
-                        // egui really allocated, where estimating them would miss the cells.
+                        // Furniture below the labels: the previous pass has the real rectangles.
                         flow::furnish(ui, &blocks, self.page.rects(), &palette);
                         // The matches go under the text for the same reason the furniture does:
                         // a band has to be behind the glyphs it marks, never over them.
@@ -275,7 +274,6 @@ impl Render for MarkdownRender {
                         );
                         // Two passes, one page: a projection when something asked for it, and a
                         // plain repaint of the shapes the last one made while the reader types.
-                        // Kept rectangles belong to their offset, so a scroll must project again.
                         let _ = self.page.moved_to(origin);
                         let projected = self.page.wants_layout();
                         let laid = match projected {
@@ -288,14 +286,16 @@ impl Render for MarkdownRender {
                         let bottom =
                             laid.iter().map(|drawn| drawn.rect.bottom()).fold(origin.y, f32::max);
                         self.nav.record(&blocks, &laid, origin);
-                        // Only a real projection becomes what the page believes it is showing. A
-                        // repaint hands the same rectangles back; claiming the file's new text on
-                        // top of them is what would hide that the picture is out of date.
+                        // Only a real projection becomes what the page believes it is showing: a
+                        // repaint hands the same rectangles back, so claiming the new text on top
+                        // of them is what would hide that the picture is out of date.
                         if projected {
                             self.page.place(laid, &blocks_of);
                         } else {
                             self.page.keep(laid);
                         }
+                        // A caret that walks past the window edge takes the page with it.
+                        page_follow::follow(ui, self.page.rects(), &blocks_of, view.caret, size);
                         origin_seen = Some(origin);
                         bottom
                     })
