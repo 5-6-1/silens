@@ -1,7 +1,6 @@
-//! Markdown as a projection of the file: `pulldown-cmark` parses, and this module lays the result
-//! out itself, one run of text at a time, so that every pixel on the page knows its source bytes.
-//!
-//! What the configuration adds: a reading measure, an outline, document-relative images, in-page search on the drawn text, fences themed to the look.
+//! Markdown as a projection of the file: `pulldown-cmark` parses, and this module lays it out one
+//! run at a time, so that every pixel knows the source bytes behind it: a reading measure, an
+//! outline, in-page search on the drawn text, and fences themed to the look.
 
 use super::markdown_outline::{outline, resolve_relative_targets};
 use super::{Identity, Parameter, Render, RenderConfigure, View};
@@ -23,6 +22,7 @@ pub(crate) mod flow_task;
 pub(crate) mod format;
 pub(crate) mod literal;
 pub(crate) mod map;
+mod marks;
 pub(crate) mod navigation;
 pub(crate) mod page;
 pub(crate) mod page_frame;

@@ -11,6 +11,7 @@
 use std::ops::Range;
 
 use super::caret;
+use super::marks;
 use super::page_indent::indentation;
 use super::prefix;
 
@@ -137,7 +138,7 @@ pub(super) fn keystrokes(
             Op::Insert(text) => {
                 let span = match selected.is_empty() {
                     true => at..at,
-                    false => std::mem::take(&mut selected),
+                    false => marks::selection(source, &std::mem::take(&mut selected)),
                 };
                 (span, text)
             }
@@ -154,25 +155,49 @@ pub(super) fn keystrokes(
             // In front of the content the marker turns back into the text it was written from, so
             // the line stops being a list instead of losing a character.
             Op::Backspace => {
-                match (selected.is_empty(), prefix::backspace(source, caret_in_source)) {
-                    (true, Some((span, text))) => (span, text),
-                    (true, None) => (caret::left(shown, at)..at, String::new()),
+                // A mark is not on screen, so a key aimed at one is answered by the word it belongs
+                // to rather than by the bytes beside it: `**bold**` loses a letter, not a star.
+                let mark = match selected.is_empty() {
+                    true => marks::backspace(source, caret_in_source),
+                    false => marks::Answer::Ordinary,
+                };
+                match (selected.is_empty(), mark, prefix::backspace(source, caret_in_source)) {
+                    (_, marks::Answer::Edit(span, text), _) => (span, text),
+                    (_, marks::Answer::Nothing, _) => {
+                        at = caret_in_source;
+                        continue;
+                    }
+                    (true, _, Some((span, text))) => (span, text),
+                    (true, _, None) => (caret::left(shown, at)..at, String::new()),
                     // A selected table row means the row: the span grows to its lines so the
                     // table loses a row instead of keeping an empty one.
-                    (false, _) => (
+                    (false, _, _) => (
                         prefix::whole_row(source, &selected)
-                            .unwrap_or_else(|| std::mem::take(&mut selected)),
+                            .unwrap_or_else(|| marks::selection(source, &selected)),
                         String::new(),
                     ),
                 }
             }
-            Op::Delete => (
-                match selected.is_empty() {
-                    true => at..caret::right(shown, at),
-                    false => std::mem::take(&mut selected),
-                },
-                String::new(),
-            ),
+            Op::Delete => {
+                let mark = match selected.is_empty() {
+                    true => marks::delete(source, caret_in_source),
+                    false => marks::Answer::Ordinary,
+                };
+                match mark {
+                    marks::Answer::Edit(span, text) => (span, text),
+                    marks::Answer::Nothing => {
+                        at = caret_in_source;
+                        continue;
+                    }
+                    marks::Answer::Ordinary => (
+                        match selected.is_empty() {
+                            true => at..caret::right(shown, at),
+                            false => marks::selection(source, &selected),
+                        },
+                        String::new(),
+                    ),
+                }
+            }
         };
         at = span.start + text.len();
         commands.push(crate::configure::Command::Edit { span, text });
@@ -231,108 +256,8 @@ fn marker_of(head: &str) -> Option<(String, String)> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn break_at(source: &str, caret: usize) -> (String, Option<std::ops::Range<usize>>) {
-        let step = continuation(source, caret);
-        (step.next, step.finished)
-    }
-
-    #[test]
-    fn enter_continues_a_bullet() {
-        assert_eq!(break_at("- one", 5).0, "- ");
-    }
-
-    #[test]
-    fn enter_on_an_empty_bullet_ends_the_list() {
-        assert_eq!(break_at("- ", 2), (String::new(), Some(0..2)));
-    }
-
-    #[test]
-    fn enter_counts_an_ordered_list_up() {
-        assert_eq!(break_at("3. x", 4).0, "4. ");
-    }
-
-    #[test]
-    fn enter_opens_a_fresh_task_box() {
-        assert_eq!(break_at("- [x] done", 10).0, "- [ ] ");
-    }
-
-    #[test]
-    fn the_indent_of_the_item_is_kept() {
-        assert_eq!(break_at("  - deep", 8).0, "  - ");
-    }
-
-    #[test]
-    fn typing_into_prose_shows_only_the_typed_bytes_as_characters() {
-        // The reader typed `xy` at the end of this line: the bold word must keep being bold.
-        let source = "一 **粗** 二xy";
-        let mut blocks = super::super::map::blocks(source);
-        let at = source.len() - 2;
-        crate::configure::markdown::literal::literal_span(&mut blocks, source, at..source.len());
-        let runs: Vec<_> = blocks.iter().flat_map(|block| block.runs.iter()).collect();
-        assert!(
-            runs.iter().any(|run| run.text == "粗" && run.style == super::super::map::Style::Bold)
-        );
-        assert!(
-            runs.iter().any(|run| run.text == "xy" && run.style == super::super::map::Style::Plain)
-        );
-        // And the marks that were already rendered are still not on screen.
-        assert!(!runs.iter().any(|run| run.text.contains("**")));
-    }
-
-    #[test]
-    fn the_character_typed_inside_a_link_is_not_part_of_it_yet() {
-        // The reader is in the middle of a link's text. The character they just wrote has to show,
-        // and it is not a link until 「刷新」 makes it one.
-        let source = "[链x接](u)";
-        let mut blocks = super::super::map::blocks(source);
-        let at = source.find('x').expect("the typed byte");
-        crate::configure::markdown::literal::literal_span(&mut blocks, source, at..at + 1);
-        let runs: Vec<_> = blocks.iter().flat_map(|block| block.runs.iter()).collect();
-        let typed = runs.iter().find(|run| run.text == "x").expect("the typed character");
-        assert_eq!(typed.url, None, "the typo is not a link yet");
-        assert!(
-            runs.iter().any(|run| run.text == "链" && run.url.is_some()),
-            "its neighbours still are"
-        );
-    }
-
-    #[test]
-    fn the_marks_of_a_word_being_typed_are_characters() {
-        // The reader just wrote `**a**` in one go. It is not bold yet: 「刷新」 decides that, and
-        // rendering it early would decide a sentence they are still writing.
-        let source = "**a**";
-        let mut blocks = super::super::map::blocks(source);
-        crate::configure::markdown::literal::literal_span(&mut blocks, source, 0..source.len());
-        let runs: Vec<_> = blocks.iter().flat_map(|block| block.runs.iter()).collect();
-        assert!(
-            runs.iter()
-                .any(|run| run.text == "**a**" && run.style == super::super::map::Style::Plain),
-            "the typed bytes are drawn as written: {runs:?}"
-        );
-        assert!(
-            !runs.iter().any(|run| run.style == super::super::map::Style::Bold),
-            "nothing of it is bold yet: {runs:?}"
-        );
-    }
-
-    #[test]
-    fn a_word_written_before_the_edit_is_still_bold() {
-        // A bold word the reader already wrote stays a bold word while they type after it.
-        let source = "**粗体** 和x";
-        let mut blocks = super::super::map::blocks(source);
-        let at = source.len() - 1;
-        crate::configure::markdown::literal::literal_span(&mut blocks, source, at..source.len());
-        let runs: Vec<_> = blocks.iter().flat_map(|block| block.runs.iter()).collect();
-        assert!(
-            runs.iter()
-                .any(|run| run.text == "粗体" && run.style == super::super::map::Style::Bold),
-            "the earlier word keeps its style: {runs:?}"
-        );
-    }
-}
+#[path = "page_keys_tests.rs"]
+mod tests;
 
 #[cfg(test)]
 #[path = "page_keys_tab_tests.rs"]
