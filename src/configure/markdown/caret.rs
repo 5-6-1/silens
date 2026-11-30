@@ -44,7 +44,9 @@ pub(crate) fn at_char(run: &Drawn, index: usize) -> Option<egui::Rect> {
     // The galley answers with a zero-width rectangle — a position, not a mark — so the caret is
     // given a stroke of its own before it is moved onto the page.
     let rect = galley.pos_from_cursor(egui::text::CCursor::new(index));
-    let size = egui::vec2(1.5, rect.height().max(run.rect.height()));
+    // As tall as the row the caret is on, not as the run: a code block is one run for many rows,
+    // and a caret the height of the whole fence looks like a selection of the entire block.
+    let size = egui::vec2(1.5, rect.height());
     Some(egui::Rect::from_min_size(rect.min, size).translate(run.rect.min.to_vec2()))
 }
 

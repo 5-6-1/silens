@@ -36,6 +36,11 @@ pub(crate) struct Page {
     /// Where the last projection was drawn. A scroll moves the column, and the rectangles kept
     /// from before would paint the old screen over the new offset.
     origin: Option<egui::Pos2>,
+    /// When the caret was last put somewhere: solid for half a blink after that, so a keystroke
+    /// is never hidden by the dark half.
+    woken: Option<f64>,
+    /// The byte the caret was on last frame, so a move can wake it.
+    woken_at: Option<usize>,
 }
 
 impl Page {
@@ -51,6 +56,8 @@ impl Page {
             anchor: None,
             lit: None,
             origin: None,
+            woken: None,
+            woken_at: None,
         }
     }
 
@@ -223,6 +230,7 @@ impl Page {
             ));
         }
         let action = self.typing.frame(ui);
+        let typed_something = !typed.is_empty();
         commands.extend(typed);
         if typing_here {
             self.move_caret(ui, &shown, caret_on_page, &mut commands);
@@ -235,91 +243,30 @@ impl Page {
         {
             commands.push(command);
         }
-        // A caret that blinks out reads as "gone" the moment a reader looks for it, and one that
-        // only shows while the invisible field happens to hold the focus vanishes whenever a
-        // click lands anywhere else. The page is the editor's view, so its caret is simply there.
+        // A caret blinks, the way every editor's does, and typing or moving brings it back solid:
+        // a caret that is dark at the moment a key is pressed makes the reader think the keystroke
+        // was lost. The half second is the beat Windows itself uses.
+        let now = ui.input(|input| input.time);
+        if typed_something || self.woken_at != Some(caret) {
+            self.woken = Some(now);
+        }
+        self.woken_at = Some(caret);
+        let (lit_again, left) = blink(now - self.woken.unwrap_or(now));
+        ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(left));
         let lit = span(
             caret_on_page,
             selection.map(|(anchor, head)| (clamp(&shown, anchor), clamp(&shown, head))),
         );
-        caret::paint(ui.painter(), &self.drawn, &shown, lit, palette, true);
+        caret::paint(ui.painter(), &self.drawn, &shown, lit, palette, lit_again);
         commands
     }
 }
 
-/// The bytes the editor is showing as selected, or the caret alone when it has no selection.
-fn span(caret: usize, selection: Option<(usize, usize)>) -> Range<usize> {
-    match selection {
-        Some((anchor, head)) => anchor.min(head)..anchor.max(head),
-        None => caret..caret,
-    }
-}
+pub(super) mod hit;
 
-/// The file offset under a point, if that point is over a run: the strict form the tests ask
-/// for, where [`caret::near`] would also answer for the empty space beside a line.
 #[cfg(test)]
-pub(crate) fn offset_at(source: &str, drawn: &[Drawn], point: egui::Pos2) -> Option<usize> {
-    let hit = hit_at(drawn, point)?;
-    super::select::byte_of_char(source, &hit.run, hit.char_at(point))
-}
-
-pub(super) fn hit_at(drawn: &[Drawn], point: egui::Pos2) -> Option<&Drawn> {
-    drawn.iter().filter(|run| run.rect.contains(point)).min_by(|left, right| {
-        let left = left.rect.width() * left.rect.height();
-        let right = right.rect.width() * right.rect.height();
-        left.total_cmp(&right)
-    })
-}
-
-/// A byte of the file the page can speak for: the last character boundary at or before it.
-fn clamp(shown: &str, at: usize) -> usize {
-    let mut at = at.min(shown.len());
-    while at > 0 && !shown.is_char_boundary(at) {
-        at -= 1;
-    }
-    at
-}
-
-/// The line whose task box sits under `point`: the box is a thing to press, not a caret place.
-/// How far past the box a press still counts: the ring is drawn outside the glyph.
-const BOX: egui::Vec2 = egui::vec2(14.0, 5.0);
-
-pub(super) fn task_at(drawn: &[Drawn], point: egui::Pos2) -> Option<usize> {
-    drawn
-        .iter()
-        // The ring is wider than the glyph: the whole leading gutter counts as the box.
-        .find(|run| run.run.text.starts_with(['☐', '☑']) && run.rect.expand2(BOX).contains(point))
-        .map(|run| run.run.source.start)
-}
-
-/// A painted image has no cells: clicking it selects its whole Markdown construct.
-pub(super) fn picture_at(drawn: &[Drawn], point: egui::Pos2) -> Option<Range<usize>> {
-    let hit = hit_at(drawn, point)?;
-    hit.galley.is_none().then(|| hit.run.picture.clone()).flatten()
-}
-
-/// The words and the address of the picture under `point`, with the span they are written in.
-///
-/// One run is the whole `![description](address)`: the reader edits the two things it holds.
-pub(super) fn picture_ask(
-    drawn: &[Drawn], shown: &str, point: egui::Pos2,
-) -> Option<(Range<usize>, String, String)> {
-    let hit = hit_at(drawn, point)?;
-    if hit.galley.is_some() {
-        return None;
-    }
-    let span = hit.run.picture.clone()?;
-    let url = hit.run.url.clone().unwrap_or_default();
-    // A block picture keeps the whole `![description](address)` as its run, because that is the
-    // text a reader edits; the description is the part between the brackets.
-    let raw = shown.get(span.clone()).unwrap_or_default();
-    let alt = raw
-        .strip_prefix("![")
-        .and_then(|rest| rest.split_once("]("))
-        .map(|(alt, _)| alt.to_owned())
-        .unwrap_or_default();
-    Some((span, alt, url))
-}
+pub(crate) use hit::offset_at;
+pub(super) use hit::{blink, clamp, hit_at, link_under, picture_ask, picture_at, span, task_at};
 
 /// A range captured from an older frame must still denote the same source text.
 fn selection_is_current(source: &str, shown: &str, selection: &Range<usize>) -> bool {
@@ -333,16 +280,3 @@ fn selection_is_current(source: &str, shown: &str, selection: &Range<usize>) -> 
 #[cfg(test)]
 #[path = "page_tests.rs"]
 mod tests;
-
-/// The address of the link under the pointer, if the pointer is on the link's own text.
-///
-/// [`caret::near`] answers for the nearest run even when nothing is under the pointer, which made
-/// a click several lines away land on a link in the same column. A link is clickable where it is
-/// drawn, so this only looks at the rectangles themselves.
-pub(super) fn link_under(drawn: &[Drawn], point: egui::Pos2) -> Option<String> {
-    let slack = egui::vec2(1.0, 1.0);
-    drawn
-        .iter()
-        .find(|run| run.run.url.is_some() && run.rect.expand2(slack).contains(point))
-        .and_then(|run| run.run.url.clone())
-}
