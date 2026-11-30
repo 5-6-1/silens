@@ -30,10 +30,14 @@ pub(crate) fn install_fonts(ctx: &egui::Context, custom: Option<&str>) {
 
     // A face the reader picked out of the system's own folder, under a fixed key so
     // switching it is just another call to this function.
-    if let Some(bytes) = custom.and_then(|name| std::fs::read(font_path(name)).ok()) {
+    let mut chosen: Option<std::path::PathBuf> = None;
+    if let Some((path, bytes)) =
+        custom.and_then(|name| std::fs::read(font_path(name)).ok().map(|b| (font_path(name), b)))
+    {
         fonts
             .font_data
             .insert("custom".to_owned(), std::sync::Arc::new(egui::FontData::from_owned(bytes)));
+        chosen = Some(std::path::PathBuf::from(path));
     }
 
     // Emphasis faces. egui has one weight per family, so a bold word on the rendered page needs
@@ -44,7 +48,10 @@ pub(crate) fn install_fonts(ctx: &egui::Context, custom: Option<&str>) {
         ("bolditalic", "C:/Windows/Fonts/segoeuiz.ttf"),
         ("cjk-bold", "C:/Windows/Fonts/msyhbd.ttc"),
     ] {
-        if let Ok(bytes) = std::fs::read(path) {
+        // A family the reader picked usually ships its own emphases; only when it does not does
+        // the stack fall back on the faces Windows brought.
+        let near = chosen.as_deref().and_then(|face| sibling(face, key));
+        if let Ok(bytes) = near.map_or_else(|| std::fs::read(path), std::fs::read) {
             fonts
                 .font_data
                 .insert(key.to_owned(), std::sync::Arc::new(egui::FontData::from_owned(bytes)));
@@ -237,3 +244,32 @@ mod tests {
         }
     }
 }
+
+/// File names a font family usually gives its emphasis faces, most likely first.
+///
+/// Families name them after the upright face: `segoeui.ttf` brings `segoeuib.ttf`,
+/// `segoeuii.ttf` and `segoeuiz.ttf`, while several free families write `-Bold` instead of `b`.
+fn emphasis_names(face: &str, key: &str) -> Vec<String> {
+    let (stem, ext) = face.rsplit_once('.').unwrap_or((face, "ttf"));
+    let suffixes: &[&str] = match key {
+        "bold" => &["b", "bd", "-Bold", "_Bold"],
+        "italic" => &["i", "it", "-Italic", "_Italic"],
+        "bolditalic" => &["z", "bi", "-BoldItalic", "_BoldItalic"],
+        _ => &[],
+    };
+    suffixes.iter().map(|suffix| format!("{stem}{suffix}.{ext}")).collect()
+}
+
+/// The emphasis face of the chosen family, if the file sits beside the upright one.
+fn sibling(face: &std::path::Path, key: &str) -> Option<std::path::PathBuf> {
+    let name = face.file_name()?.to_str()?;
+    let folder = face.parent()?;
+    emphasis_names(name, key)
+        .into_iter()
+        .map(|candidate| folder.join(candidate))
+        .find(|path| path.is_file())
+}
+
+#[cfg(test)]
+#[path = "fonts_tests.rs"]
+mod fonts_tests;
