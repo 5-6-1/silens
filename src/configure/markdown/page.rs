@@ -200,7 +200,10 @@ impl Page {
         // where the last press landed was wrong: a press in the margin, on a title bar or on any
         // wording that is not a field still means "I am reading and editing this document", and
         // nothing typed at all when the press was judged to be elsewhere.
-        let typing_here = !elsewhere;
+        // A language row keeps the keyboard to itself, including the frame it commits or cancels on:
+        // that frame the field has already given the focus up, and the same Enter would otherwise
+        // also be taken as an edit of the document.
+        let typing_here = !elsewhere && !super::flow_code_row::busy(ui.ctx());
         if typing_here && !self.typing.focused {
             // Kept focused so the IME has a caret to compose against, never so that keys arrive.
             self.typing.focus();

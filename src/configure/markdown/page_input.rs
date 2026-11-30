@@ -66,6 +66,11 @@ impl Page {
             return;
         }
         let anchor_point = press.unwrap_or(point);
+        // A language row is a field of its own: a press on it belongs to that field, and the page
+        // must keep its hands off, or the keyboard would go back to the document behind it.
+        if pressed && super::flow_code_row::hit(ui.ctx(), point) {
+            return;
+        }
         // A box in front of a task line is a thing to press, not a place to put a caret: a reader
         // who clicks it wants the task to change, the way a box on paper does. The box is answered
         // before a caret is asked for, because the ring is drawn a little above the line's own box.

@@ -78,6 +78,7 @@ pub(crate) fn laid(ui: &mut egui::Ui, sheet: &Sheet, blocks: &[map::Block]) -> V
         let mut block_width = width;
         if block.kind == map::Kind::Code {
             let anchor = super::flow_code::start(ui, block, index, egui::pos2(origin.x, y), width);
+            super::flow_code_row::row(ui, block, anchor.rect, sheet.source, sheet.palette);
             y += anchor.rect.height() + 8.0;
             block_origin += 10.0;
             block_width = (block_width - 20.0).max(40.0);
@@ -213,9 +214,18 @@ pub(crate) fn laid(ui: &mut egui::Ui, sheet: &Sheet, blocks: &[map::Block]) -> V
 /// gave them, and the caret moves over it. This is the pass that keeps that shape on screen — it
 /// puts the galleys the layout already made, and redraws the boxes, dots and pictures the same
 /// rectangles asked for.
-pub(crate) fn paint(ui: &mut egui::Ui, drawn: &[Drawn], sheet: &Sheet) {
+pub(crate) fn paint(ui: &mut egui::Ui, drawn: &[Drawn], blocks: &[map::Block], sheet: &Sheet) {
     let palette = sheet.palette;
     for run in drawn {
+        if let Some(block) = blocks.get(run.block)
+            && block.kind == map::Kind::Code
+            && run.galley.is_none()
+            && run.run.picture.is_none()
+            && run.rect.height() > 0.0
+        {
+            super::flow_code_row::row(ui, block, run.rect, sheet.source, palette);
+            continue;
+        }
         if run.run.text.starts_with(['☐', '☑']) {
             let checked = run.run.text.starts_with('☑');
             super::flow_task::draw(ui, run.rect, checked, palette);

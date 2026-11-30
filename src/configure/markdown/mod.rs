@@ -13,6 +13,7 @@ mod configure;
 pub(crate) mod find;
 pub(crate) mod flow;
 pub(crate) mod flow_code;
+pub(crate) mod flow_code_row;
 pub(crate) mod flow_draw;
 pub(crate) mod flow_marker;
 pub(crate) mod flow_picture;
@@ -272,18 +273,15 @@ impl Render for MarkdownRender {
                             self.page.selection(view.caret, view.selection),
                             &palette,
                         );
-                        // Two passes, one page: a projection laid out again when something asked
-                        // for it, and a plain repaint of the shapes the last one made while the
-                        // reader is only typing. Re-laying out on every keystroke reflowed the
-                        // page under the caret, which is what made typing feel unlike a notebook.
-                        // A scroll moves the column, and the kept rectangles belong to the old
-                        // offset: repainting them is a page that cannot be scrolled.
+                        // Two passes, one page: a projection when something asked for it, and a
+                        // plain repaint of the shapes the last one made while the reader types.
+                        // Kept rectangles belong to their offset, so a scroll must project again.
                         let _ = self.page.moved_to(origin);
                         let projected = self.page.wants_layout();
                         let laid = match projected {
                             true => flow_draw::laid(ui, &sheet, &blocks),
                             false => {
-                                flow_draw::paint(ui, self.page.rects(), &sheet);
+                                flow_draw::paint(ui, self.page.rects(), &blocks, &sheet);
                                 self.page.rects().to_vec()
                             }
                         };
@@ -307,7 +305,7 @@ impl Render for MarkdownRender {
             scrolled = scroll.state.clamped_offset().y;
         });
         if let Some(origin) = origin_seen {
-            // The page's own geometry, so a click and the caret speak file bytes.
+            // The page's geometry, so a click and the caret speak file bytes.
             let typed = self.page.frame(
                 ui,
                 &blocks_of,
@@ -319,8 +317,10 @@ impl Render for MarkdownRender {
                 view.caret,
                 view.selection,
             );
-            // The page asks for the editor's caret to move; it never moves one of its own.
+            // The page asks for the caret to move, never moves one; a language row commits from
+            // inside the scrolling area, so it is handed over here.
             view.commands.extend(typed);
+            view.commands.extend(flow_code_row::take(ui.ctx()));
         }
         view.scroll_offset = scrolled;
         self.nav.scrolled(scrolled);

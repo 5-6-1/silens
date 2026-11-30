@@ -10,19 +10,13 @@ pub(crate) fn start(
 ) -> Drawn {
     let language = block.lang.as_deref().filter(|language| !language.is_empty());
     let small = egui::TextStyle::Small.resolve(ui.style());
-    let height = language.map_or(0.0, |_| small.size + 4.0);
+    // The row is always there: a fence with no language still has a place to name one, and the
+    // separator under it is what tells the code apart from the row that describes it.
+    let height = small.size + 4.0;
     let rect = egui::Rect::from_min_size(origin, egui::vec2(width, height));
-    if let Some(language) = language {
-        let monospace = egui::TextStyle::Monospace.resolve(ui.style());
-        ui.painter().text(
-            egui::pos2(rect.left() + 10.0, rect.center().y),
-            egui::Align2::LEFT_CENTER,
-            language,
-            egui::FontId::new(small.size, monospace.family),
-            ui.visuals().weak_text_color(),
-        );
-        copy_button(ui, block, rect);
-    }
+    // Nothing is painted here. The word on this row is a field and the button beside it is a
+    // widget, and both have to exist on every frame — a repaint hands these rectangles back
+    // without laying the page out again, so anything painted only in the layout pass vanishes.
     Drawn {
         run: map::Run {
             text: language.unwrap_or_default().to_owned(),
@@ -39,7 +33,7 @@ pub(crate) fn start(
 }
 
 /// The reference fence's copy button lives on the language row and copies the visible code.
-fn copy_button(ui: &mut egui::Ui, block: &map::Block, row: egui::Rect) {
+pub(super) fn copy_button(ui: &mut egui::Ui, block: &map::Block, row: egui::Rect) {
     let spacing = ui.spacing();
     let position = egui::pos2(
         row.right() - spacing.icon_width * 0.5 - spacing.button_padding.x,
@@ -162,7 +156,9 @@ mod tests {
         assert_eq!(furniture[0].0.bottom(), code.bottom() + 8.0);
         assert_eq!(furniture[1].0.top(), anchor.rect.bottom());
         assert_eq!(furniture[1].0.width(), 300.0);
-        assert!(output.shapes.iter().any(|shape| has_text(&shape.shape, "rust")));
+        // The word itself is a text field, so the layout pass does not paint it: the field is
+        // created by `flow_code_row::row`, which draws it on every frame including repaints.
+        assert!(!output.shapes.iter().any(|shape| has_text(&shape.shape, "rust")));
     }
 
     fn has_text(shape: &egui::Shape, needle: &str) -> bool {
