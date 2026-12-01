@@ -258,8 +258,8 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
             _ => {}
         }
     }
-    // A block with nothing visible (an empty paragraph, a fence of blank lines) has no place to
-    // click; a rule has nothing to click but still draws, so it survives the prune.
+    // A block with nothing visible has no place to click; a rule draws, so it survives the prune.
+    super::breaks::trailing(&mut blocks, text);
     for block in blocks.iter_mut().filter(|b| b.kind == Kind::Item && b.runs.is_empty()) {
         super::prefix::surface_item(block, text);
     }

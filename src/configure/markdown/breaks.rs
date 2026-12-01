@@ -36,6 +36,41 @@ pub(super) fn add(blocks: &mut [map::Block], open: &[map::Kind], source: Range<u
     }
 }
 
+/// A backslash at the very end of a paragraph spells a break the parser did not report.
+///
+/// `abc\` at the end of the file, or just before the blank line that ends the paragraph, is a hard
+/// break in Markdown — but the parser only hands one over when another line follows it. The
+/// backslash then stays inside the text, where the page would draw it as a character.
+pub(super) fn trailing(blocks: &mut [map::Block], source: &str) {
+    for block in blocks.iter_mut() {
+        // Inside a fence a backslash is a character of the code; a heading and a cell hold one
+        // line, so neither can end on a break.
+        if matches!(block.kind, map::Kind::Code | map::Kind::Heading(_) | map::Kind::TableCell) {
+            continue;
+        }
+        let Some(last) = block.runs.last_mut() else { continue };
+        if !last.text.ends_with('\\') {
+            continue;
+        }
+        // `abc\\` ends with a backslash the reader escaped: only an odd run of them spells a break.
+        let written = source.get(..last.source.end).unwrap_or("");
+        if written.chars().rev().take_while(|letter| *letter == '\\').count() % 2 == 0 {
+            continue;
+        }
+        let after = source.get(last.source.end..).unwrap_or("");
+        if !after.is_empty() && !after.starts_with('\n') {
+            continue;
+        }
+        let at = last.source.end - 1;
+        last.text.pop();
+        last.source.end -= 1;
+        if last.text.is_empty() {
+            block.runs.pop();
+        }
+        block.runs.push(run(at..at + 1));
+    }
+}
+
 /// Where the line after a break starts: below the tallest glyph of the line just closed.
 pub(super) fn below(placed: &[Drawn], block: usize, fallback: f32) -> f32 {
     placed

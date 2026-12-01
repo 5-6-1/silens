@@ -56,3 +56,35 @@ fn the_estimator_puts_the_second_line_below_the_first() {
     assert!(brk.rect.height() > 0.0, "a break is one line tall");
     assert_eq!(brk.rect.width(), 0.0, "and has no width of its own");
 }
+
+#[test]
+fn a_backslash_that_ends_the_paragraph_is_a_break() {
+    // `abc\` with nothing after it is still a break in Markdown, but the parser reports one only
+    // when another line follows: without this the page draws the backslash as a character.
+    for source in ["abc\\", "abc\\\n", "abc\\\n\n## next\n"] {
+        let blocks = super::super::map::blocks(source);
+        let texts: Vec<&str> =
+            blocks.iter().flat_map(|block| &block.runs).map(|run| run.text.as_str()).collect();
+        assert!(texts.contains(&"\n"), "the break is a run of its own in {source:?}: {texts:?}");
+        assert!(!texts.iter().any(|text| text.ends_with('\\')), "no backslash in {source:?}");
+    }
+}
+
+#[test]
+fn a_backslash_inside_a_fence_stays_a_character() {
+    let source = "```\nabc\\\n```\n";
+    let blocks = super::super::map::blocks(source);
+    let texts: Vec<&str> =
+        blocks.iter().flat_map(|block| &block.runs).map(|run| run.text.as_str()).collect();
+    assert!(texts.iter().any(|text| text.contains('\\')), "code keeps its backslash: {texts:?}");
+}
+
+#[test]
+fn an_escaped_backslash_at_the_end_is_a_character() {
+    // `abc\\` is one literal backslash: it ends nothing, and the page must draw it.
+    let source = "abc\\\\\n";
+    let blocks = super::super::map::blocks(source);
+    let texts: Vec<&str> =
+        blocks.iter().flat_map(|block| &block.runs).map(|run| run.text.as_str()).collect();
+    assert!(!texts.contains(&"\n"), "no break in {source:?}: {texts:?}");
+}
