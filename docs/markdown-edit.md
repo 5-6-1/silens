@@ -28,7 +28,8 @@ Markdown 配置不是"渲染视图 + 源码视图"两套东西，而是**同一�
 ## 下一步（按顺序）
 
 1. 拖选到视口边缘时自动滚动；`Esc` 收起页面焦点。
-2. 表格的 `+行/+列/对齐` 工具条（`TableRow`/`TableColumn`/`TableAlign` 命令已就位，只差界面）。
+2. 表格对齐的界面入口：`TableRow`/`TableColumn` 已在工具栏的「▦」菜单里，`TableAlign` 只有命令
+   （`table::align` 已实现，`Command::TableAlign` 也已接通），但没有任何按钮发出它——左/中/右三个按钮即可。
 3. 代码块的语言行与正文之间的空隙再对一次基线（见 `docs/handoff.md` 第六节「仍未对齐」）。
 
 块会话（点块 → raw `TextEdit`）已被投影编辑器取代，不再做。

@@ -23,12 +23,15 @@ Phase 2 那八条（属性两值化、`body()` 单路径、渲染路径去 Markd
 ## 三、待做
 
 Markdown 页面自身的功能不再是本文件的范围——它在 [markdown-edit.md](markdown-edit.md) 里逐项记录。
-这里只留跨配置的边界：
+这一节只记跨配置的边界，以及**本文件曾经列过、现在可以划掉**的条目，免得后来人把它当待办：
 
-- 块会话：点击任意块 → 该块换成 raw `TextEdit`（`BlockId = (tab, source_epoch, start_line)`，不用内容哈希）
-  → 提交进 `doc.session(true/false)` 一步 undo。**已被页面投影编辑器取代**，不再做。
-- 表格单元格编辑（原地、不浮层）、任务框点击翻转（`markdown_task::toggle` 已有实现）、
-  代码栏着色（`syntect` 的 `theme_for(palette)` + `Palette::syntax`）：都在页面里做，见 markdown-edit.md。
+- 块会话（点块 → raw `TextEdit`）：**已被页面投影编辑器取代**，不再做。
+- 表格单元格编辑（原地、不浮层）：**已可用，无需新代码**——光标落在格子上，打字就是替换那段字节。
+- 任务框点击翻转：**已可用**（`Command::Task` → `markdown::task::toggle`）。
+- 代码栏着色：**已可用**（`flow_code.rs` 走 `text::highlight::highlighter().job(...)`，主题取自 `Palette::syntax`）。
+
+真正还没做的只有三项，都在页面里，见 markdown-edit.md 的「下一步」：拖选到视口边缘时自动滚动、
+表格对齐（`TableAlign` 有命令与 `table::align`，**没有界面入口**）、代码块语言行与正文之间的空隙再对一次基线。
 
 ## 四、每次提交的流程
 
