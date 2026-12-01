@@ -37,6 +37,12 @@ pub(super) fn backspace(source: &str, at: usize) -> Answer {
     if !is_mark(&blocks, target) || bordered_by_a_link(&blocks, target) {
         return Answer::Ordinary;
     }
+    // The space of a list's marker is a mark by the same test, but it is not one of the marks that
+    // carry a word: turning `- a` into `-a` is the marker's own job, and answering here first would
+    // swallow the key.
+    if super::prefix::degrade(source, at).is_some() {
+        return Answer::Ordinary;
+    }
     let Some(block) = block_of(&blocks, at) else { return Answer::Nothing };
     let last = block
         .runs

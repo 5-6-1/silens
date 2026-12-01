@@ -69,3 +69,10 @@ fn a_link_keeps_its_brackets_for_the_reader_to_edit() {
     // `[a](b)`: the bracket after the word is the link's own syntax, revealed rather than eaten.
     assert!(matches!(backspace("[a](b)", 3), Answer::Ordinary));
 }
+
+#[test]
+fn the_space_of_a_list_marker_belongs_to_the_marker() {
+    // `- abc` with the caret after the marker: the key is the marker's, and answering here first
+    // would swallow it, leaving `- abc` unchanged.
+    assert!(matches!(backspace("- abc", 2), Answer::Ordinary), "the marker keeps its own key");
+}
