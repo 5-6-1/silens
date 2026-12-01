@@ -98,3 +98,51 @@ turned into one `epaint::Mesh` with every vertex shifted by `(baseline - y) * ta
 mesh is painted in both places the page draws text — the laying-out pass and the repaint that
 puts the old galley back at its old rectangle. Bold italic is the bold face with the same slant.
 Latin keeps its own italic face; only a run with no italic face is slanted.
+
+## The marks a reader cannot see
+
+A run's `source` is bytes; what it draws is `text`. For `**bold**` the two differ by two asterisks,
+and those two bytes must never be deleted by a backspace that looks like it deletes a letter.
+`marks.rs` answers the three keys that could:
+
+- `backspace(source, at)` at the start of a run deletes the **previous visible character**; if that
+  character was the word's only letter, the whole pair of marks goes with it (`construct` swallows
+  the adjacent non-blank mark bytes on both sides).
+- `delete(source, at)` at the end of a run deletes the **first visible character** of the next one,
+  with the same "last letter takes the marks" rule.
+- `selection(source, span)` keeps the marks the reader can see: deleting `abcd` out of `**abcdef**`
+  leaves `**ef**`, while deleting `ef` takes the pair too.
+
+Links and pictures are exempt: their brackets must show, or the reader cannot edit the address.
+`Answer::Ordinary` means "this key is not about marks" and the ordinary path runs.
+
+## The language row is a field
+
+`flow_code_row.rs` draws the fence's info string as a real one-line `TextEdit` — no language and it
+still draws, with a grey hint — and replaces the info span on Enter, or nothing on Escape. Two
+pieces of state make it work: `hit()` (the page must not take a press on the row, or the keyboard
+goes back to the document behind it) and `busy()` (on the frame a field commits, `memory.focused()`
+is already empty, so the same Enter would also be taken as an edit of the document).
+
+The copy button next to it copies the code body, not the info string.
+
+## A line break is a run
+
+`breaks.rs` turns every kind of hard break — a trailing backslash, two trailing spaces, `<br>`,
+`<br/>` — into one run whose text is `"\n"`, zero width and no galley. Both drawing paths know it:
+the laying-out pass calls `ui.end_row()`, and the estimator places it with `breaks::place` and then
+starts the next line at `breaks::below` (the tallest glyph of the line just closed, not a nominal
+line below its top). A bare newline (`SoftBreak`) is a break too.
+
+When a line is being drawn as written (`literal::hide_breaks`), a run that contains a newline is cut
+into one run per line and the trailing `\` is dropped: the backslash is syntax, not a character.
+
+## Enter writes what the file must say
+
+`page_enter.rs` owns the key. At the end of prose it writes `\`+newline; in the middle it splits the
+line; a second Enter on the line just opened replaces `\`+newline with a blank line, in one edit and
+one undo. A heading always ends: the next line is prose. A list continues its marker (`1.` counts
+up, a task box comes back empty, indentation is kept), a quote continues its `>`, and Shift+Enter
+inside either stays on the same item with an indented, backslashed continuation. Above the first
+line of a block it opens a new one (a blank line for prose, a sibling marker for a list). Tables and
+the language row answer nothing: Enter there belongs to them.

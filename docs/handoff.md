@@ -177,8 +177,8 @@
 - 本机屏幕 1560×1040 物理、DPI 192（逻辑 780×520），**复现不出基线的 1500×982 逻辑窗口**；因此对照一律换算成逻辑点逐块比，不做整图叠图。辅助脚本：`target/capture-just-open.ps1`（按窗口矩形截图）、`target/click-just-open.ps1 -X -Y [-Wheel -720]`（Win32 SendInput，坐标是物理像素）。
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
-- 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1063 bin 通过、2 ignored。
-- 现行 release：`target/release/just-open.exe` 17,905,664 字节（2026-11-30 14:24），sha256 `8a3d830248da3a11cc960942f143aeeeabdb4a95b18f1fcd8ba8ee96b371eec7`（中文斜体改为 12° 合成斜切，排版与重绘两条路径都走 mesh；其余同上一版）。
+- 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1177 bin 通过、2 ignored。
+- 现行 release：`target/release/just-open.exe` 17,934,848 字节（2026-12-01 12:18），sha256 `22b3e27abf4654499436d8c12d0ec3e805f88ae543d8a214074b0c7e9536cea9`（闪烁光标、行内标记不可删、可编辑语言条、三种硬换行、Enter 全套、代码软折行、跟随滚动、工具栏精简、字号 13/12/13）。
 
 ### 大纲是一栏，不是一张卡片（`e329ade`）
 
@@ -403,3 +403,44 @@ Tab 缩进（`0f2a6d2`）：`src/configure/markdown/page_indent.rs` 的 `indenta
   `--cmd keys` 原先发不了方向键（`control_keys::named()` 只认单字符与 Enter/Esc/Tab/Backspace/
   Delete/Space，`S-Right` 报 `unknown key`）；已补 `Left/Right/Up/Down/Home/End/PageUp/PageDown`
   与 `ArrowLeft` 这类长名（`8f1d96e`），现在 `--cmd keys S-Right S-Right` 就能驱动光标。
+
+## 六、2026-11-30 ～ 12-01 编辑体感第二轮（已提交）
+
+用户一口气列了十一条「页面与文件对不上」的地方，逐条落地，每条都有实机截图。提交链：
+`4df9de8`（闪烁与光标高度）→ `b6b404f`（删除后的字面窗）→ `6e20944`（行内标记不可删）→
+`2250f66`（可编辑语言条）→ `735c593`（三种硬换行）→ `bbaf046`（Enter/Shift+Enter 全套）→
+`e41d488`（代码软折行）→ `aef1767`（跟随滚动）→ `17b7ac3`（删四个工具栏按钮）→ `bc3088e`（字号 13/12/13）。
+
+- **光标**：`caret::at_char` 的高度从 `rect.height().max(run.rect.height())` 改成 `rect.height()`——代码块是一个
+  run 跨多行，旧写法让光标整块高。闪烁回来了：`Page.woken`/`woken_at` 记「上次被打断的时刻」，
+  `page::hit::blink(since) -> (bool, f64)` 给出「这一刻亮不亮」与「还有多久换」，`request_repaint_after` 只等那点时间；
+  打字与移动光标都强制点亮。
+- **删除的字面窗**：`overlays.rs` 把 `Command::Edit` 折算成 `span.start..span.start + text.len()`，删除时是零宽区间，
+  而 `literal::literal_span` 见到空区间直接 return——于是退格让整块重新排版（`**ab**` 变成斜体）。现在空区间取
+  **该字节所在的整行**再递归；`Page::typed` 另外记住「删除落在上次输入窗里时窗不缩」。
+- **行内标记不可删**（`marks.rs`）：`**`/`*`/`***`/`~~`/`` ` `` 这些不占字形的字节不能被退格/Delete 吃掉。光标在标记前按
+  退格 → 删**前一个可见字符**；那个字符是这个词唯一的可见字时连整对标记一起删（`construct` 向两侧吞相邻非空白标记字节）；
+  选区删除只删可见字符，标记按视觉保留，失去全部字母的词的标记一并消失；链接与图片例外，必须显形（`\[a](b)`）。
+- **可编辑语言条**（`flow_code_row.rs`）：围栏的语言行是真正的单行 `TextEdit`，无语言也画（灰占位「语言」），
+  回车提交只替换信息串（空串 = 去掉语言），Esc 放弃；右边的 `🗐` 复制代码正文。两个坑：① 页面在字段之后跑
+  `point_and_select`，会 `typing.focus()` 把焦点抢回隐形 field（`hit()` 先判），② 提交那一帧字段已交还焦点，
+  同一个 Enter 会被当成对文档的编辑（`busy()` 记住这一帧）。
+- **三种硬换行**（`breaks.rs`）：`\`+换行、两空格+换行、`<br>`/`<br/>` 都产生一个 `"\n"` run（`Style::Plain`、宽 0、
+  `galley: None`），排版路径 `ui.end_row()`、估算器用 `breaks::place`/`below`（**必须取该块最大 `rect.bottom()`**，
+  否则 CJK 行高大于字号时下一行压上一行）。裸换行（`SoftBreak`）也当换行。写侧统一写 `\`。
+- **Enter/Shift+Enter**（`page_enter.rs`）：段落行末写 `\`+换行、行中拆行、块首在上方开行（段落插裸 `\n`、列表/引用插同标记空项）、
+  标题下必为正文、列表续标记（`1.` 递增、任务框复原、缩进保留）、引用续 `>`、列表/引用内 Shift+Enter 是段内换行（带缩进 +
+  `\`）、连按两次 Enter 把上一行的 `\`+`\n` 换成 `\n\n`（一次撤销）、表格与语言条不响应。字面态里行尾 `\` 不画
+  （`literal::hide_breaks` 把含换行的 run 逐字符切开）。
+- **代码软折行**：`flow_code::body` 先造 job 再设 `job.wrap.max_width = area.width()` 与 `break_anywhere = true`，
+  `Label::new(galley)` 走 `WidgetText::Galley` 分支原样用这份 galley（不会被 label 重排），标识符没有空格也能断。
+- **跟随滚动**（`page_follow.rs`）：光标出可视区（上下各留一行的余量，余量不超过可用空间的一半）就滚，且**只在光标移动过时**
+  滚（否则滚轮滚走后下一帧被拽回）。`ui.scroll_to_rect` 默认带动画，动画只在持续重绘时推进，安静下来就停在半路——必须用
+  `scroll_to_rect_animation(..., ScrollAnimation::none())` 一次到位。
+- **工具栏**：保存/撤销/回滚/查找四个按钮删掉（快捷键都在），`settings::tools::default_tools()` 返回空表；每个图标是一句承诺，
+  说它值这份宽度。
+- **字号**：代码正文与行内代码都是正文号（13），语言条比正文小一号（12）；原来代码是 `size - 1.0`、语言条 `size * 0.85`。
+- **实机教训**：`/tmp/click2.ps1 x y` 的坐标是**物理像素**，且要先 `SetProcessDpiAwarenessContext(-4)`，
+  否则 `SetCursorPos` 与窗口坐标不在一个尺度上（本机 DPI 192，错一倍就点空）；窗口用 `SetWindowPos(..., 0,0,1400,900)` 就够看，
+  不要撑满屏。`--cmd keys` 里大写字母不作文本输入。改源码前必须 `Stop-Process just-open`（否则 `cargo build` 报 `os error 5`）。
+  `Start-Process -ArgumentList '"%TEMP%\x.md"'` 的 `%TEMP%` 不展开，要写绝对路径。
