@@ -8,10 +8,11 @@
 use egui::RichText;
 
 use crate::configure::markdown::format::Format;
+use crate::{app::icons, app::icons::Glyph};
 
 /// Width the shell needs at the right end of this row for the configuration's name and the edit
 /// switch. The strip measures itself against what is left over.
-const RESERVED: f32 = 190.0;
+pub(crate) const RESERVED: f32 = 190.0;
 
 /// Draw the strip: it writes the chosen command into `action`, and says whether the reader asked
 /// for the page to be laid out again. A refresh is not a `Format` — it changes nothing in the file.
@@ -20,8 +21,7 @@ pub(crate) fn bar(ui: &mut egui::Ui, action: &mut Option<Format>) -> bool {
     // The refresh comes first: it is the one control that is about the page rather than the text,
     // and at a narrow window the strip runs out of room before the right-hand side does — the
     // controls at the end are the ones that would be pushed under the configuration's name.
-    let refreshed =
-        chip(ui, RichText::new("刷新")).on_hover_text("按现在的文件重新排版页面").clicked();
+    let refreshed = refresh_chip(ui);
     // The shell draws the configuration's name and the edit switch at the right end of this same
     // row. Anything the strip adds past that point is drawn underneath them, so the strip stops
     // short of it rather than over it: the controls it cannot fit are the ones it leaves out.
@@ -154,4 +154,24 @@ fn table_menu(ui: &mut egui::Ui, action: &mut Option<Format>) {
 fn chip(ui: &mut egui::Ui, text: RichText) -> egui::Response {
     let button = egui::Button::new(text.size(12.0)).frame(false).min_size(egui::vec2(22.0, 22.0));
     ui.add(button).on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+/// The refresh control: an icon rather than a word, because it is the one command here that is
+/// about the page and not about the text, and it sits apart from the formatting at the head of
+/// the strip.
+///
+/// Drawn the way the window's own tool buttons are drawn, so the two strips in this bar look like
+/// one bar: the same 22-point target, a chip under the pointer, and the icon in the text colour.
+fn refresh_chip(ui: &mut egui::Ui) -> bool {
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(22.0, 22.0), egui::Sense::click());
+    let hovered = response.hovered();
+    if hovered {
+        crate::theme::paint_chip(ui.painter(), rect, crate::theme::hover());
+    }
+    let colour = if hovered { crate::theme::text() } else { crate::theme::text2() };
+    icons::paint(ui.painter(), icons::slot(rect, 3.0), Glyph::Refresh, colour);
+    response
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text("按现在的文件重新排版页面")
+        .clicked()
 }

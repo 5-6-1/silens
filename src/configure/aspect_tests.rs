@@ -174,9 +174,15 @@ fn the_renderer_path_has_no_buffer_knowledge() {
 #[test]
 fn the_menu_bar_asks_the_configuration_for_its_commands() {
     let menu = include_str!("../app/ui/menu.rs");
-    assert!(menu.contains("document_tools"), "the slot comes from the trait");
+    // The slot moved into its own file when the strip was centred; both halves are still the
+    // shell asking the trait rather than naming a configuration.
+    let strip = include_str!("../app/ui/menu_strip.rs");
     assert!(
-        !menu.contains("is_markdown_config"),
+        menu.contains("document_tools") || strip.contains("document_tools"),
+        "the slot comes from the trait"
+    );
+    assert!(
+        !menu.contains("is_markdown_config") && !strip.contains("is_markdown_config"),
         "the shell must not match a configuration by name"
     );
 }

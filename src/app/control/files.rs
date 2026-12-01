@@ -268,23 +268,24 @@ impl App {
         true
     }
 
-    /// Rename in place: the buffer is kept (unsaved edits survive) and the
-    /// configuration choice is re-evaluated because the suffix may have changed.
+    /// Rename in place: the buffer is kept (unsaved edits survive) and the configuration the tab
+    /// is shown in is kept with it. A rename is not a request to change the page — see
+    /// [`super::rename`] for what the suffix is still allowed to do.
     pub(crate) fn apply_rename(&mut self, index: usize, name: String) {
         let name = name.trim().to_owned();
         if name.is_empty() {
             return;
         }
+        let before = self.suffix_of(index);
+        let shown = self.resolved_config_for(index);
         if self.state.get(index).is_some_and(|state| state.file.untitled) {
             if let Some(doc) = self.tabs.get_mut(index) {
                 doc.rename_to(PathBuf::from(&name));
             }
             if let Some(state) = self.state.get_mut(index) {
                 state.edit.dirty = true;
-                state.file.view_config = None;
-                state.file.edit_config = None;
             }
-            self.render = None;
+            self.keep_config(index, before, shown);
             return;
         }
         let old = match self.tabs.get(index).map(|doc| doc.source().clone()) {
@@ -303,11 +304,7 @@ impl App {
                 if let Some(doc) = self.tabs.get_mut(index) {
                     doc.rename_to(target);
                 }
-                if let Some(state) = self.state.get_mut(index) {
-                    state.file.view_config = None;
-                    state.file.edit_config = None;
-                }
-                self.render = None;
+                self.keep_config(index, before, shown);
                 self.notice_info(format!("已重命名为 {name}"));
             }
             Err(error) => self.notice_error(format!("重命名失败：{error}")),

@@ -26,6 +26,7 @@ pub(crate) mod menu;
 pub(crate) mod menu_badge;
 pub(crate) mod menu_recent;
 pub(crate) mod menu_row;
+pub(crate) mod menu_strip;
 pub(crate) mod menu_syntax;
 pub(crate) mod notice;
 pub(crate) mod notice_log;

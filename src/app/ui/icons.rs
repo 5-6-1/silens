@@ -40,6 +40,8 @@ pub(crate) enum Glyph {
     Keyboard,
     /// A tick: a setting that is on, and a tool that sits in the bar.
     Check,
+    /// A circular arrow: lay the page out again from the file.
+    Refresh,
 }
 use super::icons_ink::ink;
 
@@ -122,5 +124,7 @@ mod tests {
         Glyph::Fullscreen,
         Glyph::Pin,
         Glyph::Keyboard,
+        Glyph::Check,
+        Glyph::Refresh,
     ];
 }

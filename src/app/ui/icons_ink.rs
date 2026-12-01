@@ -286,5 +286,29 @@ pub(super) fn ink(glyph: Glyph) -> Ink {
             circles: NO_CIRCLES,
             boxes: &[],
         },
+        // An arrow that goes round: the page, laid out again.
+        Glyph::Refresh => Ink {
+            lines: &[
+                &[
+                    (12.0, 10.3),
+                    (10.6, 11.8),
+                    (8.8, 12.5),
+                    (6.8, 12.4),
+                    (5.0, 11.5),
+                    (3.8, 9.9),
+                    (3.4, 8.0),
+                    (3.8, 6.1),
+                    (5.0, 4.5),
+                    (6.8, 3.6),
+                    (8.8, 3.5),
+                    (10.6, 4.2),
+                    (12.0, 5.7),
+                ],
+                &[(12.0, 5.7), (12.9, 2.3)],
+                &[(12.0, 5.7), (8.6, 4.6)],
+            ],
+            circles: NO_CIRCLES,
+            boxes: NO_BOXES,
+        },
     }
 }
