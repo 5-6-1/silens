@@ -185,3 +185,19 @@ it answers `Nothing`, otherwise `- abc` swallows the key and the line never come
 `flow_code_row::row` submits on Enter and on losing focus, whichever comes first: a reader who
 clicks back into the page meant to keep the language they wrote. While the field holds the focus the
 page draws no caret of its own, so there is only ever one caret on screen.
+
+## A backslash that ends the paragraph still ends the line
+
+Markdown writes a hard break as a trailing backslash, but the parser only reports one when another
+line follows it. `abc\` at the end of the file, or just before the blank line that closes the
+paragraph, arrives as ordinary text and the page drew the backslash as a character.
+
+`breaks::trailing` runs over every block after parsing: if the last run ends with a backslash and
+the bytes after it are empty or a newline, the backslash is taken out of the text and out of the
+run's source range, and a break run is pushed in its place. Two guards matter:
+
+- an **odd** run of backslashes spells a break; `abc\\` is one escaped backslash and stays a
+  character (`source.get(..run.source.end)` is counted backwards, not the run's own text, because
+  the parser already collapsed the pair);
+- a fence, a heading and a table cell are skipped — a backslash inside them is a character of the
+  code, and neither a heading nor a cell holds more than one line.
