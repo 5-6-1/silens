@@ -150,3 +150,38 @@ the language row answer nothing: Enter there belongs to them.
 The two bytes above the line are compared as bytes, not as a slice of the text: a line can start
 inside a Chinese character, and slicing there panics (the caret is a byte offset that the page clamps
 to whatever it has drawn, so it can land mid-character).
+
+Opening a line above needs one more thing than an edit: the caret has to end up on the line that was
+opened, not on the line the edit pushed down. `Command::Edit` always leaves the caret after the text
+it wrote, so `Answer::Open(span, text, caret)` says where the caret belongs and `page_keys` follows
+the edit with a `Command::Caret`. Without it the next keystroke lands at the start of the pushed-down
+line — the reader sees a stray marker in front of the old text.
+
+## The literal window is one block, never one line
+
+`literal_span` with an empty range means "a deletion happened at this byte, draw the block it belongs
+to as written". It used to widen to the whole line, which broke twice: a line that ended in a blank
+one spilled the window over the break and drew the heading below it as `##`, and a block with no
+bytes left (`start == end`, what a deletion at the end of the document leaves) recursed on itself
+forever — 100% CPU, a window that never answers again. Take the block, and return when it is empty.
+
+`split` also starts the written window after the block's marker (`prefix::marker(...).end`): the
+marker is structure, so a bullet whose text is being drawn as written still shows its dot rather
+than a literal `- `.
+
+## A visible mark is a character
+
+`marks::backspace` deletes a one-letter emphasis word together with its marks — the reader sees `a`
+in bold and means the word. That reasoning only holds while the marks are hidden. When the block is
+being drawn as written, the reader sees `**a**` and expects one keystroke to take one character, so
+`keystrokes` takes the page's literal window as a parameter and skips `marks::` entirely inside it.
+The same window is why a deletion no longer reaches the heading below.
+
+The space of a list marker belongs to the marker: `marks::backspace` asks `prefix::degrade` before
+it answers `Nothing`, otherwise `- abc` swallows the key and the line never comes back to `-abc`.
+
+## Leaving the language row keeps what was typed
+
+`flow_code_row::row` submits on Enter and on losing focus, whichever comes first: a reader who
+clicks back into the page meant to keep the language they wrote. While the field holds the focus the
+page draws no caret of its own, so there is only ever one caret on screen.

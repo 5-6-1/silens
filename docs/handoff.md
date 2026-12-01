@@ -177,8 +177,8 @@
 - 本机屏幕 1560×1040 物理、DPI 192（逻辑 780×520），**复现不出基线的 1500×982 逻辑窗口**；因此对照一律换算成逻辑点逐块比，不做整图叠图。辅助脚本：`target/capture-just-open.ps1`（按窗口矩形截图）、`target/click-just-open.ps1 -X -Y [-Wheel -720]`（Win32 SendInput，坐标是物理像素）。
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
-- 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1180 bin 通过、2 ignored。
-- 现行 release：`target/release/just-open.exe` 17,934,848 字节（2026-12-01 14:00），sha256 `75dd02fbcae91607d8a2b6c4c403c1e789102c3973ff68a3f30f486664e040fa`（闪烁光标、行内标记不可删、可编辑语言条、三种硬换行、Enter 全套、代码软折行、跟随滚动、工具栏精简、字号 13/12/13、选中描边只给图片、中文列表项上方开行不 panic）。
+- 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1192 bin 通过、2 ignored。
+- 现行 release：`target/release/just-open.exe` 17,935,872 字节（2026-12-01 20:02），sha256 `aeaf7e8a781f3626239082e52a90cf947f6253f6e3765c79b66facc3ef162fc1`（闪烁光标、行内标记不可删、可编辑语言条、三种硬换行、Enter 全套、代码软折行、跟随滚动、工具栏精简、字号 13/12/13、选中描边只给图片、中文列表项上方开行不 panic，另加：行首开行后光标落在新行、字面态退格只吃一个字节、退格吃掉硬换行、状态栏字节数跟着缓冲走）。
 
 ### 大纲是一栏，不是一张卡片（`e329ade`）
 
@@ -417,7 +417,8 @@ Tab 缩进（`0f2a6d2`）：`src/configure/markdown/page_indent.rs` 的 `indenta
   打字与移动光标都强制点亮。
 - **删除的字面窗**：`overlays.rs` 把 `Command::Edit` 折算成 `span.start..span.start + text.len()`，删除时是零宽区间，
   而 `literal::literal_span` 见到空区间直接 return——于是退格让整块重新排版（`**ab**` 变成斜体）。现在空区间取
-  **该字节所在的整行**再递归；`Page::typed` 另外记住「删除落在上次输入窗里时窗不缩」。
+  **该字节所在的块**再递归（曾取整行，见第七节：整行窗会跨过换行把下面的标题画成 `##`，空块还会无限递归）；
+  `Page::typed` 另外记住「删除落在上次输入窗里时窗不缩」。
 - **行内标记不可删**（`marks.rs`）：`**`/`*`/`***`/`~~`/`` ` `` 这些不占字形的字节不能被退格/Delete 吃掉。光标在标记前按
   退格 → 删**前一个可见字符**；那个字符是这个词唯一的可见字时连整对标记一起删（`construct` 向两侧吞相邻非空白标记字节）；
   选区删除只删可见字符，标记按视觉保留，失去全部字母的词的标记一并消失；链接与图片例外，必须显形（`\[a](b)`）。
@@ -444,3 +445,36 @@ Tab 缩进（`0f2a6d2`）：`src/configure/markdown/page_indent.rs` 的 `indenta
   否则 `SetCursorPos` 与窗口坐标不在一个尺度上（本机 DPI 192，错一倍就点空）；窗口用 `SetWindowPos(..., 0,0,1400,900)` 就够看，
   不要撑满屏。`--cmd keys` 里大写字母不作文本输入。改源码前必须 `Stop-Process just-open`（否则 `cargo build` 报 `os error 5`）。
   `Start-Process -ArgumentList '"%TEMP%\x.md"'` 的 `%TEMP%` 不展开，要写绝对路径。
+
+## 七、2026-12-01 用户实测六条（已提交）
+
+用户拿真实键盘用了半小时，列出六条「手感不对」的地方，逐条定位并修掉，每条都有实机证据。提交链：
+`cac3ab4`（编辑守住页面的承诺）→ `722b1a0`（光标落在换行开出的那行）→ `0fc228c`（一个退格吃掉写下的换行）→
+`fc230ae`（光标落在 Enter 刚开出的行）→ `900d4d0`（状态栏数缓冲的字节）→ `e60f52b`（列表标记自己回答那个键）。
+
+- **卡死（②）**：`literal_span` 的空区间分支原来取「该字节所在整行」再递归。删掉文档最后一行的唯一字符后该块变空
+  （`block.source.start == block.source.end`），整行窗仍落在同一块上——**无限递归**，主线程 100%，窗口再也不响应。
+  现在取「该字节所在的块」，并且空块直接 return。复现夹具 `abc\nx` + 光标 5 + 退格：修前 `--cmd status` 报
+  `error: the window did not answer`、CPU 3 秒涨 3.08，修后正常 5 B。
+- **行首开行（⑤）**：在行首按 Enter 时 `page_enter::above()` 返回 `Edit(start..start, "- \n")`，而 `Command::Edit`
+  把光标放在插入文本**之后**——也就是被下推那一行的行首，于是接着打的字跑到 `- 2无序` 前面，屏幕上就成了
+  「多出来一个 `-`」。`Answer` 因此加了第三个变体 `Open(span, text, caret)`：一次编辑，光标落在 `caret`，
+  `page_keys` 在 `Edit` 之后再补一个 `Command::Caret`。
+- **换行后的光标（③）**：`flow_draw` 的 break 分支原来先取 `next_widget_position()` 再 `ui.end_row()`，那个宽 0 的矩形
+  落在**旧行末**，光标就画在旧行。现在先 `end_row()` 再取位置；`flow::drawn` 的估算器同步改成「先 `below()` 下移、再放矩形」。
+  两遍必须一致，否则命中与绘制会错开一行。
+- **退格吃掉硬换行（④）**：上一行写了 `\`+换行 / 两空格 / `<br>` 时，在下一行行首退格应当撤掉这个换行，而不是把两行
+  并起来留下一个孤零零的 `\`。`prefix::backspace` 里新增 `written_break(source, at)`，命中就删掉那段标记本身。
+  另外 `marks::backspace` 原来在列表标记后的空格上先答 `Nothing`，`prefix::degrade` 永远轮不到，`- abc` 退格毫无反应；
+  现在先问 `degrade`。修后 `- abc` → `-abc`。
+- **字面态退格（⑥）**：`**a**` 被解析成 `Bold` run、`run.text == "a"`，`sole_letter` 一命中就把整对标记连字母一起删。
+  可当标记正显示在屏幕上（字面态）时，读者看见的是 `**a**` 四个字符，一个退格只该吃掉一个。`keystrokes` 因此多接一个
+  `literal: Option<Range<usize>>`：落在字面窗里的退格/Delete 跳过 `marks::`，逐字节删。整行窗改成整块窗之后，
+  删字面态的一行也不会再把下面的二级标题拉成 `##`。
+- **语言条（①）**：`flow_code_row::row` 原来 `else if !focused { text = current.clone() }`——光标一离开字段就把刚打的字
+  丢掉，表现是「改完挪开就还原」。现在失焦时若缓冲与源文本不同就**提交**（等同 Enter）。页面也不再在字段获焦时画自己的
+  光标（`page.rs` 末尾 `lit_again && !in_field`），两个光标不会同时出现。
+- **状态栏**：`facts_text()` 原来用 `doc.size()`（磁盘长度），打字后一直显示旧字节数；改用 `editor.len()`。
+- **实机教训**：`mcp__wincu__windows_computer_use_type_text` 走剪贴板粘贴，egui 的 `TextEdit` 收不到（日志 `keys=1 typed=0`），
+  必须用 `keypress` 逐键输入；`--cmd read` 用 1 基行号，`--cmd select` 是字节偏移且会被 clamp 到已投影的 run；
+  多个 `just-open.exe` 并存时 `--cmd` 会打错进程，先 `Get-Process just-open | Stop-Process -Force` 并确认计数 0。
