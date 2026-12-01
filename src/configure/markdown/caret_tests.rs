@@ -194,3 +194,77 @@ fn two_presses_along_one_line_land_on_different_bytes() {
     let right = near_row(&drawn, source, point_of(&drawn, source, 17)).expect("a byte");
     assert!(left < right, "{left} sits left of {right}");
 }
+
+/// Shapes drawn by one paint pass over `drawn` with `selection`, as the screen would get them.
+fn painted(
+    drawn: &[flow::Drawn], source: &str, selection: std::ops::Range<usize>,
+) -> Vec<egui::Shape> {
+    let palette = crate::theme::active();
+    let ctx = egui::Context::default();
+    let out = crate::test_frame::run(&ctx, egui::RawInput::default(), |ui| {
+        paint(ui.painter(), drawn, source, selection.clone(), palette, false);
+    });
+    out.shapes.into_iter().map(|clipped| clipped.shape).collect()
+}
+
+/// The runs a quote block leaves behind: an anchor with no text, no galley, and the whole column.
+fn quote_anchor() -> flow::Drawn {
+    flow::Drawn {
+        run: map::Run {
+            text: String::new(),
+            source: 0..0,
+            style: map::Style::Plain,
+            url: None,
+            picture: None,
+        },
+        rect: egui::Rect::from_min_size(egui::pos2(10.0, 40.0), egui::vec2(600.0, 0.0)),
+        block: 0,
+        galley: None,
+        cell: None,
+    }
+}
+
+fn picture_run() -> flow::Drawn {
+    flow::Drawn {
+        run: map::Run {
+            text: "![alt](pic.png)".to_owned(),
+            source: 0..15,
+            style: map::Style::Plain,
+            url: Some("pic.png".into()),
+            picture: Some(0..15),
+        },
+        rect: egui::Rect::from_min_size(egui::pos2(10.0, 10.0), egui::vec2(120.0, 80.0)),
+        block: 0,
+        galley: None,
+        cell: None,
+    }
+}
+
+fn outlined(shapes: &[egui::Shape]) -> bool {
+    shapes.iter().any(|shape| match shape {
+        egui::Shape::Rect(rect) => rect.stroke.width > 0.0,
+        egui::Shape::Vec(shapes) => outlined(shapes),
+        _ => false,
+    })
+}
+
+#[test]
+fn a_quote_anchor_is_never_outlined() {
+    // The bug this pins: a quote's anchor has no galley and its source is `0..0`, so the picture
+    // outline fired on every frame where the caret sat at the start of the file and drew a rule
+    // across the top of the quote.
+    let drawn = [quote_anchor()];
+    for selection in [0..0, 0..12, 3..3] {
+        let shapes = painted(&drawn, "> 引用一行\n", selection.clone());
+        assert!(!outlined(&shapes), "{selection:?} outlined a quote: {shapes:?}");
+    }
+}
+
+#[test]
+fn a_picture_inside_the_selection_is_still_outlined() {
+    let drawn = [picture_run()];
+    let shapes = painted(&drawn, "![alt](pic.png)\n", 0..15);
+    assert!(outlined(&shapes), "a selected picture keeps its outline: {shapes:?}");
+    let outside = painted(&drawn, "![alt](pic.png)\n", 15..15);
+    assert!(!outlined(&outside), "a caret beside it draws no box: {outside:?}");
+}

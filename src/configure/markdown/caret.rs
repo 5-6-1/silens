@@ -312,8 +312,9 @@ pub(crate) fn paint(
     palette: &crate::theme::Palette, caret_shown: bool,
 ) {
     // A picture is a widget: a band under it would be hidden by the picture itself, so a selected
-    // picture is outlined over the top instead.
-    for run in drawn.iter().filter(|run| run.galley.is_none()) {
+    // picture is outlined over the top instead. Pictures alone: a quote's anchor and a fence's
+    // language row have no galley either, and they span the column, so outlining them drew a rule.
+    for run in drawn.iter().filter(|run| run.run.picture.is_some()) {
         let covered =
             selection.start <= run.run.source.start && run.run.source.end <= selection.end;
         if covered {
