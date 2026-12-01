@@ -58,9 +58,17 @@ enum Op {
 ///
 /// Every event of the frame is answered, not just the first: two letters can share a frame, and
 /// taking one of them is how a word arrives with letters missing.
+/// Whether the block the caret is in is drawn as its source text this frame.
+///
+/// A block being typed in shows its marks, so a Backspace there is aimed at a character the reader
+/// can see: `**a**` loses one star, and the word it spells is not swallowed whole.
+fn shown_as_written(literal: &Option<Range<usize>>, at: usize) -> bool {
+    literal.as_ref().is_some_and(|lit| lit.start <= at && at <= lit.end)
+}
+
 pub(super) fn keystrokes(
     ui: &egui::Ui, shown: &str, source: &str, caret_in_source: usize, selected: Range<usize>,
-    caret_at: usize,
+    caret_at: usize, literal: Option<Range<usize>>,
 ) -> Vec<crate::configure::Command> {
     let mut ops: Vec<Op> = Vec::new();
     let mut composed = false;
@@ -156,9 +164,12 @@ pub(super) fn keystrokes(
             Op::Backspace => {
                 // A mark is not on screen, so a key aimed at one is answered by the word it belongs
                 // to rather than by the bytes beside it: `**bold**` loses a letter, not a star.
-                let mark = match selected.is_empty() {
-                    true => marks::backspace(source, caret_in_source),
-                    false => marks::Answer::Ordinary,
+                // A block being typed in is drawn as written, so there the stars *are* on screen and
+                // one key takes one of them.
+                let mark = match (selected.is_empty(), shown_as_written(&literal, caret_in_source))
+                {
+                    (true, false) => marks::backspace(source, caret_in_source),
+                    _ => marks::Answer::Ordinary,
                 };
                 match (selected.is_empty(), mark, prefix::backspace(source, caret_in_source)) {
                     (_, marks::Answer::Edit(span, text), _) => (span, text),
@@ -178,9 +189,10 @@ pub(super) fn keystrokes(
                 }
             }
             Op::Delete => {
-                let mark = match selected.is_empty() {
-                    true => marks::delete(source, caret_in_source),
-                    false => marks::Answer::Ordinary,
+                let mark = match (selected.is_empty(), shown_as_written(&literal, caret_in_source))
+                {
+                    (true, false) => marks::delete(source, caret_in_source),
+                    _ => marks::Answer::Ordinary,
                 };
                 match mark {
                     marks::Answer::Edit(span, text) => (span, text),

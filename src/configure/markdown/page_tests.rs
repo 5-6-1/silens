@@ -126,7 +126,7 @@ fn a_keystroke_lands_in_the_file_once() {
     let run = |events: Vec<egui::Event>| {
         let mut taken = Vec::new();
         crate::test_frame::run(&ctx, egui::RawInput { events, ..Default::default() }, |ui| {
-            taken = super::keystrokes(ui, "abc\n", "abc\n", 1, 1..1, 1);
+            taken = super::keystrokes(ui, "abc\n", "abc\n", 1, 1..1, 1, None);
         });
         taken
     };
@@ -162,7 +162,7 @@ fn a_composed_word_arrives_once() {
     let frame = |events: Vec<egui::Event>| {
         let mut taken = Vec::new();
         crate::test_frame::run(&ctx, egui::RawInput { events, ..Default::default() }, |ui| {
-            taken = super::keystrokes(ui, "abc\n", "abc\n", 3, 3..3, 3);
+            taken = super::keystrokes(ui, "abc\n", "abc\n", 3, 3..3, 3, None);
         });
         taken
     };

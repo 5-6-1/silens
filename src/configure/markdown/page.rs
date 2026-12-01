@@ -219,7 +219,15 @@ impl Page {
             (input.pointer.any_pressed(), keys)
         });
         let typed = match typing_here {
-            true => keystrokes(ui, &shown, source, caret, selected.clone(), caret_on_page),
+            true => keystrokes(
+                ui,
+                &shown,
+                source,
+                caret,
+                selected.clone(),
+                caret_on_page,
+                self.literal(),
+            ),
             false => Vec::new(),
         };
         // A frame that saw keys the page did not take is a bug the reader cannot describe: they
@@ -262,7 +270,10 @@ impl Page {
             caret_on_page,
             selection.map(|(anchor, head)| (clamp(&shown, anchor), clamp(&shown, head))),
         );
-        caret::paint(ui.painter(), &self.drawn, &shown, lit, palette, lit_again);
+        // One caret at a time: while a language row holds the keyboard, the field draws its own,
+        // and a second one blinking on the page would say the typing lands in two places.
+        let in_field = super::flow_code_row::busy(ui.ctx());
+        caret::paint(ui.painter(), &self.drawn, &shown, lit, palette, lit_again && !in_field);
         commands
     }
 }

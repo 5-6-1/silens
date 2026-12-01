@@ -143,14 +143,14 @@ pub(super) fn row(
     if escape {
         text = current.clone();
         ui.memory_mut(|memory| memory.surrender_focus(id));
-    } else if entered {
+    } else if entered || (!focused && text != current) {
+        // Leaving the row keeps what was typed: a reader who clicks back into the page meant to
+        // keep the language they wrote, and losing it on the way out is the field forgetting.
         let wanted = text.trim().to_owned();
         if wanted != current {
             push(ui.ctx(), Command::Edit { span: span.clone(), text: wanted.clone() });
             text = wanted;
         }
-    } else if !focused {
-        text = current.clone();
     }
     ui.memory_mut(|memory| {
         memory.data.insert_temp(buffer_id(start), text.clone());

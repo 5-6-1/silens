@@ -47,3 +47,30 @@ fn the_backslash_of_a_written_break_stays_off_the_page() {
     assert!(texts.contains(&"abc"), "the break is not a character: {texts:?}");
     assert!(!texts.iter().any(|text| text.ends_with('\\')), "no backslash on screen: {texts:?}");
 }
+
+#[test]
+fn a_deletion_at_the_end_of_the_document_draws_only_its_own_block() {
+    // Deleting the last character left an empty paragraph behind: nothing there to draw as
+    // written, and asking again with the same empty block would never come back.
+    let source = "abc\n";
+    let mut blocks = map::blocks(source);
+    literal_span(&mut blocks, source, 4..4);
+    let texts: Vec<&str> = blocks.iter().flat_map(|b| &b.runs).map(|r| r.text.as_str()).collect();
+    assert_eq!(texts.concat(), "abc\n", "the line is drawn once, not over and over: {texts:?}");
+}
+
+#[test]
+fn a_deletion_does_not_reach_the_heading_below_it() {
+    // The window used to be the whole line, so deleting inside a paragraph could pull the next
+    // heading into it and show its `##`.
+    let source = "段落一\n\n## 二级标题\n";
+    let mut blocks = map::blocks(source);
+    let end = source.find("\n\n").expect("the paragraph ends") + 1;
+    literal_span(&mut blocks, source, end..end);
+    let heading = blocks.iter().find(|b| b.source.start > 3).expect("the heading");
+    assert!(
+        !heading.runs.iter().any(|run| run.text.contains('#')),
+        "the heading keeps its hashes to itself: {:?}",
+        heading.runs.iter().map(|run| &run.text).collect::<Vec<_>>()
+    );
+}

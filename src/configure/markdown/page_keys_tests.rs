@@ -62,3 +62,53 @@ fn a_word_written_before_the_edit_is_still_bold() {
         "the earlier word keeps its style: {runs:?}"
     );
 }
+
+fn key(
+    key: egui::Key, source: &str, caret: usize, literal: Option<std::ops::Range<usize>>,
+) -> Vec<crate::configure::Command> {
+    let ctx = egui::Context::default();
+    let input = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 700.0))),
+        events: vec![egui::Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::default(),
+        }],
+        ..Default::default()
+    };
+    let mut out = Vec::new();
+    crate::test_frame::run(&ctx, input, |ui| {
+        out = super::keystrokes(ui, source, source, caret, caret..caret, caret, literal.clone());
+    });
+    out
+}
+
+#[test]
+fn a_backspace_inside_a_word_drawn_as_written_takes_one_star() {
+    // `**a**` is on screen as characters because it is being typed, so the stars are visible and
+    // one key takes one of them — not the whole word.
+    let source = "**a**";
+    match key(egui::Key::Backspace, source, 5, Some(0..5)).as_slice() {
+        [crate::configure::Command::Edit { span, text }] => {
+            assert_eq!(span, &(4..5));
+            assert_eq!(text, "");
+        }
+        other => panic!("one star, not the word: {other:?}"),
+    }
+}
+
+#[test]
+fn a_backspace_outside_the_word_drawn_as_written_still_takes_its_marks() {
+    // The same word, once rendered: the stars are gone from the page, so the key takes a letter
+    // and the marks go with it.
+    let source = "**a**";
+    match key(egui::Key::Backspace, source, 5, None).as_slice() {
+        [crate::configure::Command::Edit { span, text }] => {
+            assert_eq!(span, &(0..5));
+            assert_eq!(text, "");
+        }
+        other => panic!("the whole mark goes with its only letter: {other:?}"),
+    }
+}

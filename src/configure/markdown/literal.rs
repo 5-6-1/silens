@@ -16,10 +16,19 @@ pub(crate) fn literal_span(blocks: &mut [Block], source: &str, lit: Range<usize>
     // screen, so the block that holds it is drawn as written, from `lit.start` on.
     if lit.is_empty() {
         let at = lit.start.min(source.len());
-        let start = source.get(..at).and_then(|head| head.rfind('\n')).map_or(0, |i| i + 1);
-        let end =
-            source.get(at..).and_then(|tail| tail.find('\n')).map_or(source.len(), |i| at + i);
-        literal_span(blocks, source, start..end);
+        // A deletion belongs to one block, not to the line it happens to sit on: a window that
+        // grew to the whole line spilled over the break and drew the heading below it as `##`.
+        let held =
+            blocks.iter().find(|block| block.source.start < at && at <= block.source.end).or_else(
+                || blocks.iter().find(|block| block.source.start <= at && at < block.source.end),
+            );
+        let Some(block) = held else { return };
+        let span = block.source.clone();
+        // An empty block has no bytes to draw as written, and recursing on it would never stop.
+        if span.is_empty() {
+            return;
+        }
+        literal_span(blocks, source, span);
         return;
     }
     for block in blocks.iter_mut() {
@@ -39,7 +48,11 @@ pub(crate) fn literal_span(blocks: &mut [Block], source: &str, lit: Range<usize>
 /// A run that covers any of those bytes is dropped there — even a `Bold` one: the reader is still
 /// writing `**a**`, so the word is not bold until they ask for a new projection.
 fn split(block: &mut Block, source: &str, lit: &Range<usize>) {
-    let typed = block.source.start.max(lit.start)..block.source.end.min(lit.end);
+    // A marker is structure, not text: the line drawn as written still shows its bullet or its
+    // hashes as the marker it is, so the run of typed bytes starts after it.
+    let content = super::prefix::marker(source, block.source.start)
+        .map_or(block.source.start, |marker| marker.end);
+    let typed = block.source.start.max(lit.start).max(content)..block.source.end.min(lit.end);
     if typed.is_empty() || !fits(source, &typed) {
         return;
     }

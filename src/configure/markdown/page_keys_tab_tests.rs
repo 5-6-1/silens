@@ -16,7 +16,7 @@ fn tab(shift: bool, source: &str, caret: usize) -> Vec<Command> {
     };
     let mut out = Vec::new();
     crate::test_frame::run(&ctx, input, |ui| {
-        out = keystrokes(ui, source, source, caret, caret..caret, caret);
+        out = keystrokes(ui, source, source, caret, caret..caret, caret, None);
     });
     out
 }
