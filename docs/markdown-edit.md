@@ -146,3 +146,7 @@ up, a task box comes back empty, indentation is kept), a quote continues its `>`
 inside either stays on the same item with an indented, backslashed continuation. Above the first
 line of a block it opens a new one (a blank line for prose, a sibling marker for a list). Tables and
 the language row answer nothing: Enter there belongs to them.
+
+The two bytes above the line are compared as bytes, not as a slice of the text: a line can start
+inside a Chinese character, and slicing there panics (the caret is a byte offset that the page clamps
+to whatever it has drawn, so it can land mid-character).
