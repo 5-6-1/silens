@@ -201,3 +201,27 @@ run's source range, and a break run is pushed in its place. Two guards matter:
   the parser already collapsed the pair);
 - a fence, a heading and a table cell are skipped — a backslash inside them is a character of the
   code, and neither a heading nor a cell holds more than one line.
+
+## The literal window is one line
+
+A deletion does not belong to a block, it belongs to the line it happens on. `paragraph **bold**\`
+followed by a newline and `1` is **one** paragraph in Markdown — the `\` is a break run inside the
+block — so a window taken from `block.source` would turn the whole paragraph back into source when
+the reader deletes the lone `1` on the second line. `literal_span` therefore finds the block, then
+takes the line inside it (`line_at`), and only that line is drawn as written.
+
+The empty-block guard stays: a block whose source range is empty has no bytes to draw, and
+recursing on it never stops (that was a 100% CPU hang).
+
+## A task with nothing left keeps no box
+
+`- [ ] ` with the text deleted is turned into a paragraph carrying the literal `-[ ]` by
+`prefix::surface_item`, but the block's `task` field outlived the item, so `flow::marker` still
+answered `"☐ "` and the page drew a ring over the literal marker. `surface_item` clears it.
+
+## Leaving the language row
+
+The row submits on the frame the field loses focus, and only then. An earlier version submitted on
+every frame while the field was unfocused, which meant a buffer holding `ruast` typed the old value
+back one frame after `Ctrl+Z` restored `rust` — the edit could not be undone. Out of the row, the
+field follows the document; it does not lead it.

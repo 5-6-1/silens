@@ -177,8 +177,8 @@
 - 本机屏幕 1560×1040 物理、DPI 192（逻辑 780×520），**复现不出基线的 1500×982 逻辑窗口**；因此对照一律换算成逻辑点逐块比，不做整图叠图。辅助脚本：`target/capture-just-open.ps1`（按窗口矩形截图）、`target/click-just-open.ps1 -X -Y [-Wheel -720]`（Win32 SendInput，坐标是物理像素）。
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
-- 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1195 bin 通过、2 ignored。
-- 现行 release：`target/release/just-open.exe` 17,936,384 字节（2026-12-01 21:04），sha256 `e7741858620eab26232f2450a8115bee313e5729a3b328f053b40a69614c5269`（闪烁光标、行内标记不可删、可编辑语言条、三种硬换行、Enter 全套、代码软折行、跟随滚动、工具栏精简、字号 13/12/13、选中描边只给图片、中文列表项上方开行不 panic，另加：行首开行后光标落在新行、字面态退格只吃一个字节、退格吃掉硬换行、状态栏字节数跟着缓冲走、段落末尾的反斜杠不再画成字符）。
+- 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1197 bin 通过、2 ignored。
+- 现行 release：`target/release/just-open.exe` 17,936,384 字节（2026-12-01 21:55），sha256 `d0e01259ab495c55ff7341af61d1bd705cb675f092414474473e448b25f6e9ca`（闪烁光标、行内标记不可删、可编辑语言条、三种硬换行、Enter 全套、代码软折行、跟随滚动、工具栏精简、字号 13/12/13、选中描边只给图片、中文列表项上方开行不 panic，另加：行首开行后光标落在新行、字面态退格只吃一个字节、退格吃掉硬换行、状态栏字节数跟着缓冲走、段落末尾的反斜杠不再画成字符）。
 
 ### 大纲是一栏，不是一张卡片（`e329ade`）
 
@@ -478,3 +478,26 @@ Tab 缩进（`0f2a6d2`）：`src/configure/markdown/page_indent.rs` 的 `indenta
 - **实机教训**：`mcp__wincu__windows_computer_use_type_text` 走剪贴板粘贴，egui 的 `TextEdit` 收不到（日志 `keys=1 typed=0`），
   必须用 `keypress` 逐键输入；`--cmd read` 用 1 基行号，`--cmd select` 是字节偏移且会被 clamp 到已投影的 run；
   多个 `just-open.exe` 并存时 `--cmd` 会打错进程，先 `Get-Process just-open | Stop-Process -Force` 并确认计数 0。
+
+## 八、2026-12-01 读者第二轮实测的四类问题（已提交）
+
+提交 `77ce4a0 Keep an edit on the line it touches`。四条都出自同一句判断：**屏幕上看得见什么，键盘就只该动什么。**
+
+- **字面窗是一行，不是一个块**（`literal.rs`）：`literal_span` 的空区间分支原来取「该字节所在整块」。可
+  `段落……。\` + 换行 + `1` 在 Markdown 里是**一个段落**（`\` 是块内的 break run），于是删掉第二行那个 `1`
+  时整段都散成源码，读者看到粗体、斜体一起变回 `**粗体**`。现在先找块、再在块里取「该字节所在的那一行」
+  （`line_at`），只让这一行散开。同时保住「空块直接 return」——那是上一轮修掉 100% CPU 卡死的那一刀。
+- **空任务项不再画框**（`prefix::surface_item`）：`- [ ] ` 内容被删光后 `map.rs` 会把块改成 `Kind::Paragraph`
+  并塞一条 `-[ ]` 的字面 run，但 `block.task` 没清掉，`flow::marker()` 仍返回 `"☐ "`——圆圈和 `-[ ]` 同屏。
+  现在 `surface_item` 顺手 `block.task = None`。
+- **语言条不再把撤销覆盖回去**（`flow_code_row::row`）：上一版为了「挪开不丢字」改成「失焦且缓冲不同就提交」，
+  于是**每一帧**失焦都会重新提交；`Ctrl+Z` 把文档改回去，下一帧缓冲又把旧值写回，表现是「语言条改不回去」。
+  现在只在 `response.lost_focus()` 那一帧提交，其余失焦帧让缓冲跟随文档。
+- **段落末尾的反斜杠**（`breaks::trailing`，上一轮已修，这里复核）：`abc\` 位于文件末或段落末（后接空行）时
+  pulldown 不报 HardBreak，`\` 留在文本里被当字符画。`trailing` 在解析后扫一遍：最后一个 run 以 `\` 结尾、
+  其后为空或 `\n`、且源字节里连续反斜杠为**奇数**时，把它从 text 与 source 上摘掉并补一条 break run；
+  fence / 标题 / 单元格跳过。
+
+**实机**（debug、880×620 窗口 topmost (120,80)、截图 1760×1240 即 2×）：`段落……。\` + `1` 删掉 `1` 后第一行仍是
+渲染态（粗体、斜体在）；`- [ ] 待办一 / - [ ] / - [x] 已完成` 的第二行只有 `-[ ]`、没有圆圈；语言条改 `rust`→`ruast`、
+点回页面后 `Ctrl+Z` 文档回到 `rust` 且**不再被写回**。
