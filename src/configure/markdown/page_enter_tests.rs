@@ -3,6 +3,7 @@ use super::*;
 fn at(source: &str, caret: usize) -> (Range<usize>, String) {
     match enter(source, caret, false) {
         Answer::Edit(span, text) => (span, text),
+        Answer::Open(span, text, _) => (span, text),
         Answer::Nothing => panic!("Enter was not taken here"),
     }
 }
@@ -14,6 +15,20 @@ fn typed(source: &str, caret: usize, shift: bool) -> String {
             out.replace_range(span, &text);
             out
         }
+        Answer::Open(span, text, _) => {
+            let mut out = source.to_owned();
+            out.replace_range(span, &text);
+            out
+        }
+        Answer::Nothing => panic!("Enter was not taken here"),
+    }
+}
+
+/// Where the caret ends up after `enter` at `caret`: the edit's own end, or the place it names.
+fn where_it_lands(source: &str, caret: usize) -> usize {
+    match enter(source, caret, false) {
+        Answer::Edit(span, text) => span.start + text.len(),
+        Answer::Open(_, _, place) => place,
         Answer::Nothing => panic!("Enter was not taken here"),
     }
 }
@@ -79,6 +94,18 @@ fn a_heading_ends_and_the_next_line_is_prose() {
 #[test]
 fn enter_above_an_item_opens_an_item() {
     assert_eq!(typed("- x", 0, false), "- \n- x");
+}
+
+/// The line Enter opens is the reader's line: they stand after its marker, not on the old one.
+#[test]
+fn a_line_opened_above_an_item_takes_the_caret() {
+    assert_eq!(where_it_lands("- x", 0), 2);
+    assert_eq!(where_it_lands("- 第一项\n- 第二项", 12), 14);
+}
+
+#[test]
+fn a_blank_line_opened_above_prose_takes_the_caret() {
+    assert_eq!(where_it_lands("abc", 0), 0);
 }
 
 #[test]

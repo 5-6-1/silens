@@ -135,23 +135,26 @@ pub(super) fn keystrokes(
     // The reader's selection is replaced once, by whatever comes first.
     let mut selected = selected;
     for op in ops {
-        let (span, text) = match op {
+        // Where the caret should end up, when the edit itself cannot say: a line opened above an
+        // item leaves it after the new marker rather than at the start of the line pushed down.
+        let (span, text, place) = match op {
             Op::Insert(text) => {
                 let span = match selected.is_empty() {
                     true => at..at,
                     false => marks::selection(source, &std::mem::take(&mut selected)),
                 };
-                (span, text)
+                (span, text, None)
             }
             // Enter asks the line what it means: a list continues itself, a heading ends, prose
             // writes the break the source spells. Whatever it answers is one edit.
             Op::Enter(shift) => {
                 if !selected.is_empty() {
                     let span = std::mem::take(&mut selected);
-                    (span, String::new())
+                    (span, String::new(), None)
                 } else {
                     match page_enter::enter(source, caret_in_source, shift) {
-                        page_enter::Answer::Edit(span, text) => (span, text),
+                        page_enter::Answer::Edit(span, text) => (span, text, None),
+                        page_enter::Answer::Open(span, text, caret) => (span, text, Some(caret)),
                         page_enter::Answer::Nothing => {
                             at = caret_in_source;
                             continue;
@@ -172,19 +175,20 @@ pub(super) fn keystrokes(
                     _ => marks::Answer::Ordinary,
                 };
                 match (selected.is_empty(), mark, prefix::backspace(source, caret_in_source)) {
-                    (_, marks::Answer::Edit(span, text), _) => (span, text),
+                    (_, marks::Answer::Edit(span, text), _) => (span, text, None),
                     (_, marks::Answer::Nothing, _) => {
                         at = caret_in_source;
                         continue;
                     }
-                    (true, _, Some((span, text))) => (span, text),
-                    (true, _, None) => (caret::left(shown, at)..at, String::new()),
+                    (true, _, Some((span, text))) => (span, text, None),
+                    (true, _, None) => (caret::left(shown, at)..at, String::new(), None),
                     // A selected table row means the row: the span grows to its lines so the
                     // table loses a row instead of keeping an empty one.
                     (false, _, _) => (
                         prefix::whole_row(source, &selected)
                             .unwrap_or_else(|| marks::selection(source, &selected)),
                         String::new(),
+                        None,
                     ),
                 }
             }
@@ -195,7 +199,7 @@ pub(super) fn keystrokes(
                     _ => marks::Answer::Ordinary,
                 };
                 match mark {
-                    marks::Answer::Edit(span, text) => (span, text),
+                    marks::Answer::Edit(span, text) => (span, text, None),
                     marks::Answer::Nothing => {
                         at = caret_in_source;
                         continue;
@@ -206,12 +210,17 @@ pub(super) fn keystrokes(
                             false => marks::selection(source, &selected),
                         },
                         String::new(),
+                        None,
                     ),
                 }
             }
         };
         at = span.start + text.len();
         commands.push(crate::configure::Command::Edit { span, text });
+        if let Some(place) = place {
+            at = place;
+            commands.push(crate::configure::Command::Caret { at: place, extend: false });
+        }
     }
     commands
 }

@@ -16,6 +16,11 @@ pub(super) enum Answer {
     Nothing,
     /// One edit: this span becomes this text.
     Edit(Range<usize>, String),
+    /// One edit, with the caret left at `caret` instead of after the text it wrote.
+    ///
+    /// A line opened above an item is the reader's new line: they stand after its marker, not at
+    /// the start of the line the edit pushed down.
+    Open(Range<usize>, String, usize),
 }
 
 /// The edit Enter makes at `caret`, `shift` meaning "stay inside this item".
@@ -94,10 +99,10 @@ fn above(source: &str, start: usize, marker: Option<Range<usize>>) -> Answer {
     let open = marker.as_ref().map(|span| &source[span.clone()]);
     match open {
         // A heading keeps its own line: the line opened above it is blank.
-        Some(written) if heading(written) => Answer::Edit(start..start, "\n".to_owned()),
+        Some(written) if heading(written) => Answer::Open(start..start, "\n".to_owned(), start),
         // An item opens above with a marker of its own, so the list is not broken in two.
-        Some(written) => Answer::Edit(start..start, format!("{written}\n")),
-        None => Answer::Edit(start..start, "\n".to_owned()),
+        Some(written) => Answer::Open(start..start, format!("{written}\n"), start + written.len()),
+        None => Answer::Open(start..start, "\n".to_owned(), start),
     }
 }
 
