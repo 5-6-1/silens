@@ -178,7 +178,7 @@
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1197 bin 通过、2 ignored。
-- 现行 release：`target/release/just-open.exe` 17,936,384 字节（2026-12-01 21:55），sha256 `d0e01259ab495c55ff7341af61d1bd705cb675f092414474473e448b25f6e9ca`（闪烁光标、行内标记不可删、可编辑语言条、三种硬换行、Enter 全套、代码软折行、跟随滚动、工具栏精简、字号 13/12/13、选中描边只给图片、中文列表项上方开行不 panic，另加：行首开行后光标落在新行、字面态退格只吃一个字节、退格吃掉硬换行、状态栏字节数跟着缓冲走、段落末尾的反斜杠不再画成字符）。
+- 现行 release：`target/release/just-open.exe` 17,936,384 字节（2026-12-01 22:56），sha256 `16f2a914d0a27c42b22856a0af04661424cb8bc31c5c8ec321610ba0b3181cbe`（闪烁光标、行内标记不可删、可编辑语言条、三种硬换行、Enter 全套、代码软折行、跟随滚动、工具栏精简、字号 13/12/13、选中描边只给图片、中文列表项上方开行不 panic，另加：行首开行后光标落在新行、字面态退格只吃一个字节、退格吃掉硬换行、状态栏字节数跟着缓冲走、段落末尾的反斜杠不再画成字符、删除不再把渲染中的强调打回字面态）。
 
 ### 大纲是一栏，不是一张卡片（`e329ade`）
 
@@ -501,3 +501,21 @@ Tab 缩进（`0f2a6d2`）：`src/configure/markdown/page_indent.rs` 的 `indenta
 **实机**（debug、880×620 窗口 topmost (120,80)、截图 1760×1240 即 2×）：`段落……。\` + `1` 删掉 `1` 后第一行仍是
 渲染态（粗体、斜体在）；`- [ ] 待办一 / - [ ] / - [x] 已完成` 的第二行只有 `-[ ]`、没有圆圈；语言条改 `rust`→`ruast`、
 点回页面后 `Ctrl+Z` 文档回到 `rust` 且**不再被写回**。
+
+## 九、2026-12-01 读者第三轮实测：强调里的删除与输入（已提交 `6a38f39`）
+
+- **问题**：`**abc**` 里删掉 `b`，屏上是 `**ac**`；在加粗的 `a` 后打 `1` 再退格，星号越积越多。斜体、删除线、
+  行内代码同样。
+- **根因一**：`src/app/ui/overlays.rs` 把 `Command::Edit { span, text }` 折算成 `span.start..span.start + text.len()`
+  ——删除时 `text` 为空，窗口零宽；`Page::typed` 又把它当作「落在窗内」保留，`literal_span` 于是把整行切成字面态。
+- **根因二**：`literal.rs::split` 用 `covered = source.get(span) == run.text` 判断，而加粗 run 的 `source` 含
+  `**`、`text` 不含，`covered` 恒假，head/tail 全丢，只剩字面段。
+- **修法**：
+  - `Page::typed(span, len)` 走新的 `typed_window(previous, span, len)`：**删除不再打开字面窗**，只让已有的窗
+    跟着移动、缩短，缩到空即关闭；插入仍按「窗内扩、窗前移、窗外新开」。
+  - `literal.rs::split` 改为按 run 自己的可见文本切：`locate(source, &run)` 找出 `run.text` 在源里的起点
+    （`bytes == run.text` 直接用 `source.start`，否则 `find`），再用 `sliced(run, text, part)` 保留 style/url。
+- **实机**（release、880×620 窗口）：`**abc**` 删 `b` → 粗体 `ac`；`**a**` 后打 `1` → 加粗 `a` + 普通 `1`，
+  退格回 `**a**`；`111` 再退格两次 → `**a11**` → `**a1**`。行内代码 `` `abc` `` 删 `b` → `` `ac` ``，
+  删除线 `~~abc~~` 删 `b` → `~~ac~~`。
+- **判据**：读者删的是屏幕上看得见的字母，不是标记；标记只在「它已经被显示出来」时才该被键盘动到。

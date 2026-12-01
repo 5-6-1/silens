@@ -225,3 +225,18 @@ The row submits on the frame the field loses focus, and only then. An earlier ve
 every frame while the field was unfocused, which meant a buffer holding `ruast` typed the old value
 back one frame after `Ctrl+Z` restored `rust` — the edit could not be undone. Out of the row, the
 field follows the document; it does not lead it.
+
+## A deletion never opens the written view
+
+`Command::Edit` carries an empty `text` for a deletion, so the span it covers has zero width, and an
+earlier `Page::typed` kept that zero-width window as "inside the window" — which made the whole line
+fall back to its source and printed the marks of a word the reader was still editing. `typed_window`
+now treats a deletion as an edit that only moves or shrinks the window that is already open, and
+closes it when it would become empty. Insertions still open, extend, or shift it.
+
+## Cutting a styled run on its own text
+
+`literal::split` used to ask whether a run's source bytes equalled its text (`covered`), which is
+false for every run carrying marks: `**` is in the range but not in the text. It now finds where the
+run's visible text starts (`locate`) and slices that, so the halves keep their style — a bold `abc`
+minus `b` is a bold `ac`, not three literal fragments.
