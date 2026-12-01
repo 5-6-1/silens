@@ -115,9 +115,13 @@ impl App {
                 _ => format!("{dirty}{} B", doc.size()),
             };
         };
+        // The model knows how long the document is now; the file on disk still has the length it
+        // was loaded at. Typing one letter made those two disagree, and the strip kept quoting the
+        // old number as if the edit had not happened.
+        let bytes = state.edit.editor.as_ref().map_or(doc.size(), |doc| doc.len() as u64);
         // A big file is worth naming: the reader needs to know the number is proportionate.
-        let partial = if doc.size() >= 1_048_576 {
-            format!("{:.1} MB  ·  ", doc.size() as f64 / 1_048_576.0)
+        let partial = if bytes >= 1_048_576 {
+            format!("{:.1} MB  ·  ", bytes as f64 / 1_048_576.0)
         } else {
             String::new()
         };
@@ -139,7 +143,7 @@ impl App {
             // The model decoded the whole file; the window's label is only the slice it reads,
             // which for a large file may not have been decoded at all.
             state.edit.editor.as_ref().map_or(text.encoding, |doc| doc.encoding()),
-            doc.size(),
+            bytes,
         )
     }
 }
