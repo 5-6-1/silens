@@ -198,3 +198,24 @@ fn a_backspace_at_the_start_of_prose_still_joins() {
     let at = source.find("第二段").expect("the second line");
     assert_eq!(backspace(source, at), None);
 }
+
+#[test]
+fn a_backspace_after_a_written_break_takes_the_break_away() {
+    let source = "abc\\\ndef\n";
+    let at = source.find("def").expect("the second line");
+    assert_eq!(backspace(source, at), Some((3..5, String::new())));
+}
+
+#[test]
+fn a_backspace_after_two_spaces_takes_both_of_them() {
+    let source = "abc  \ndef\n";
+    let at = source.find("def").expect("the second line");
+    assert_eq!(backspace(source, at), Some((3..6, String::new())));
+}
+
+#[test]
+fn a_backspace_after_a_break_tag_takes_the_tag() {
+    let source = "abc<br>\ndef\n";
+    let at = source.find("def").expect("the second line");
+    assert_eq!(backspace(source, at), Some((3..8, String::new())));
+}

@@ -135,6 +135,12 @@ pub(super) fn backspace(source: &str, at: usize) -> Option<(Range<usize>, String
     if at == line && marker(source, at).is_some() {
         return Some((at..at, String::new()));
     }
+    if let Some(break_at) = written_break(source, at) {
+        // The line above ended with a written break: taking the break away is what a reader means,
+        // and it takes the backslash (or the two spaces, or the `<br>`) with it instead of leaving
+        // it behind at the end of the joined line.
+        return Some((break_at..at, String::new()));
+    }
     if let Some(picture) = picture_at(source, at) {
         // A picture alone on its line is a block: taking it away should not leave a blank line
         // behind, so the break that ended it goes too - and one of the two around it, or the
@@ -162,6 +168,32 @@ pub(super) fn backspace(source: &str, at: usize) -> Option<(Range<usize>, String
     if source.get(bracket..at) == Some("[") && source[at..].contains("](") {
         // The bracket stops being syntax and becomes the character it was written as.
         return Some((bracket..bracket, "\\".to_owned()));
+    }
+    None
+}
+
+/// Where the written break that ended the line above starts, if the line above ended with one.
+///
+/// A backslash, two spaces, or a `<br>` are all the same break to a reader, so a Backspace at the
+/// start of the line they opened takes the break away rather than joining the two lines around it.
+fn written_break(source: &str, at: usize) -> Option<usize> {
+    let line_end = at.checked_sub(1)?;
+    if source.get(line_end..at)? != "\n" {
+        return None;
+    }
+    if line_end >= 1 && source.get(line_end - 1..line_end)? == "\\" {
+        return Some(line_end - 1);
+    }
+    let line = source[..line_end].rfind('\n').map_or(0, |break_at| break_at + 1);
+    let text = &source[line..line_end];
+    let trimmed = text.trim_end();
+    if text.len() >= trimmed.len() + 2 {
+        return Some(line + trimmed.len());
+    }
+    for tag in ["<br/>", "<br>"] {
+        if let Some(head) = trimmed.strip_suffix(tag) {
+            return Some(line + head.len());
+        }
     }
     None
 }
