@@ -6,7 +6,11 @@
 
 | 文档 | 回答什么问题 | 什么时候改 |
 |---|---|---|
+| [handoff.md](handoff.md) | 现在做到哪、下一步做什么、每次实机验证看到了什么 | 每轮实机验证与提交之后 |
+| [markdown-edit.md](markdown-edit.md) | Markdown 页面编辑器的契约与已实现行为 | Markdown 页面行为变化时 |
 | [architecture.md](architecture.md) | 谁负责什么、边界在哪、哪些是刻意的 | 模块或边界变化时 |
+| [framework.md](framework.md) | 配置 trait、六个契约、守卫清单 | 契约或守卫变化时 |
+| [plan.md](plan.md) | Phase 0–2 的收口记录、跨配置的待做边界 | 阶段推进时 |
 | [conventions.md](conventions.md) | 怎么写、怎么测、怎么提交 | 工具链或流程变化时 |
 | [invariants.md](invariants.md) | 哪些事实只有一个出处，改一处要连带改哪里 | 状态流向或出处变化时 |
 | [control.md](control.md) | `--cmd` 有哪些子命令、各自的输入输出 | 命令表变化时 |

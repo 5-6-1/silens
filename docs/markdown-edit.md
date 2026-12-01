@@ -12,7 +12,7 @@ Markdown 配置不是"渲染视图 + 源码视图"两套东西，而是**同一�
 | 页面光标/底纹 | `src/configure/markdown/caret.rs` + `page.rs` | `caret::bands`/`caret::paint` 用真实 galley 画；光标就是编辑器的 `caret()`，页面只发 `Command::Caret`/`Select` |
 | 键盘 | `page_keys.rs` + `typing.rs` | 页面自己从事件流收键（`Text`/`Paste`/`Enter`/`Backspace`/`Delete`/`Copy`/`Cut`/IME commit）；零尺寸 `TextEdit` 只留给 IME |
 | 一步撤销 | `side::edit_span` | 每次提交是一次 `doc.session(true)…replace_range…session(false)`，并把光标移到插入点之后 |
-| 链接 | `page::link_at` + `page_input.rs` + `src/app/view/links.rs` | 点在链接的文字上 → 用光标判定命中哪条链接 → `ctx.open_url`；`links::classify` 决定去向：`http(s)`/`mailto` 交给系统（Windows 走 `explorer.exe`），`file:` 在本程序里开一个标签。点链接**不动光标** |
+| 链接 | `page::link_under` + `page_input.rs` + `src/app/view/links.rs` | 指针必须落在链接那个 run 的矩形里（`expand2(vec2(1.0, 1.0))`），上下几行同列不算 → `ctx.open_url`；`links::classify` 决定去向：`http(s)`/`mailto` 交给系统（Windows 走 `explorer.exe`），`file:` 在本程序里开一个标签。点链接**不动光标** |
 | Tab 缩进 | `page_keys::keystrokes` → `page_indent::indentation` | Tab 在行首加两个空格、Shift+Tab 退两个，光标跟着走；纯文本页仍是 4 空格缩进（`src/app/ui/tab_keys.rs` 的 `Mode::View if edits` 分支把 Tab 留给页面） |
 | 大纲 | `src/app/ui/outline_panel.rs::outline_side` + `frame.rs` | 右侧一栏而不是浮卡：宽度先从正文里扣掉，正文按剩余宽度重排（`Page::fit`），分隔线可拖；栏在正文之后注册，行点击不会被页面吃掉（`e329ade`） |
 | 撤销 | `src/app/ui/actions.rs::undo_in_model` | 撤销/重做推动了缓冲就 `render.refreshed()`，当场回到渲染态，不等「刷新」（`e329ade`） |
@@ -27,15 +27,17 @@ Markdown 配置不是"渲染视图 + 源码视图"两套东西，而是**同一�
 
 ## 下一步（按顺序）
 
-1. 单元格就地编辑（`+行/+列/对齐` 的工具条与 `TableRow`/`TableColumn`/`TableAlign` 命令已就位）。
-2. 块会话：点击任意块 → 该块换成 raw `TextEdit`，提交仍走一步 undo。
-3. 拖选到视口边缘时自动滚动；`Esc` 收起页面焦点。
+1. 拖选到视口边缘时自动滚动；`Esc` 收起页面焦点。
+2. 表格的 `+行/+列/对齐` 工具条（`TableRow`/`TableColumn`/`TableAlign` 命令已就位，只差界面）。
+3. 代码块的语言行与正文之间的空隙再对一次基线（见 `docs/handoff.md` 第六节「仍未对齐」）。
+
+块会话（点块 → raw `TextEdit`）已被投影编辑器取代，不再做。
 
 ## 验收标准
 
 - 页面与基线截图逐块 ≤5 点（已在 2026-11-27 实测：H1 顶 +3、段落 +5、H2 +1.7、列表首行 −4、
   引用 +2.5、代码块 −6.3）；
-- 打字时不重排、不跳动；离开块、命令、显式刷新后重投；
+- 打字立刻重排，但只有这一次写下的字节按字面画；点「刷新」才把它们解析成排版；
 - 每次编辑一步可撤销；
 - 全程 `cargo fmt --check`、`cargo clippy --all-targets --locked -D warnings`、`cargo test --locked` 绿，自有 `.rs` ≤350 行。
 
@@ -50,14 +52,6 @@ Markdown 配置不是"渲染视图 + 源码视图"两套东西，而是**同一�
 - 表格单元格就地编辑与渲染态替换（已实测，无需新代码）：光标落在格子/选区上，打字就是替换那段字节——`| ab | cd |` 里点 ab 后面打 X 得 `| abX | cd |`，表格仍是表格；拖选 `好 世` 打 AB 得 `第一段 你AB界。`。
 - 全部清单项已过：投影契约、Enter 续列表、Tab/Shift+Tab 缩进、链接点击、图片 alt/src、表格单元格、空行隔开的任务框、渲染态替换。
 - 结构前缀的第一条规则落地（`b6592c0`）：`src/configure/markdown/prefix.rs` 认出一行开头的标记（`#`、`>`、`- `、`1. `、`- [ ] `），内容起点按退格时**标记一个字符都不删**、只去掉分隔空格，于是 `- 第一项` 变成 `-第一项`；拼出来仍是列表/引用时才加反斜杠（`- [ ]a` → `\- [ ]a`）。判据在**源码**上做（`keystrokes` 现在同时拿 `shown` 与 `source`，退格用源码光标），因为渲染态里标记根本不在 `shown` 里。标题与引用不降级。`prefix_tests.rs` 8 条钉住这些。
-## 现状（2026-11-26 18:50，`167a052`）
-
-页内大纲（Contents）先扣宽度再排版，点一行是跳转、不动光标；它与 shell 的「符号大纲」是两件事。页面已由 `flow_draw::laid`（widget 版）绘制，vendor 全页分支已删除；点击/选区/光标都走源码字节区间；打字时只有这一次写下的字节按字面画（`literal_span` 丢掉与这次编辑相交的 run，换成一条 Plain run），点「刷新」才渲染成排版。
-列表的标记（`1.`、圆点、任务环）与正文首字同列；点任务环任意位置切换；松散列表（空行隔开）也保住自己的标记。
-标记（`•`/`☐`/`☑`）已落笔，表格 run 按自身文本宽度放置，三行三列实测按列对齐。
-
-**下一处改动**：`src/configure/markdown/mod.rs:237-253` 先 `flow_draw::laid` 再画饰面，并把 `flow::furnish` 改成吃 `(&[map::Block], &[Drawn], &Palette)`；饰面要低于文字，用 `Page` 保存的上一帧矩形（加 `rects()` 访问器），首帧无饰面可接受。之后才能做表头底色、行线、代码块语言行，再逐块对照 `%TEMP%\baseline\page-top.png`。
-
 ## Backspace inside a block
 
 - A press beside a line means that line: the page widens its own hit band by 48 points to the
@@ -157,17 +151,11 @@ it wrote, so `Answer::Open(span, text, caret)` says where the caret belongs and 
 the edit with a `Command::Caret`. Without it the next keystroke lands at the start of the pushed-down
 line — the reader sees a stray marker in front of the old text.
 
-## The literal window is one block, never one line
+## The written window starts after the marker
 
-`literal_span` with an empty range means "a deletion happened at this byte, draw the block it belongs
-to as written". It used to widen to the whole line, which broke twice: a line that ended in a blank
-one spilled the window over the break and drew the heading below it as `##`, and a block with no
-bytes left (`start == end`, what a deletion at the end of the document leaves) recursed on itself
-forever — 100% CPU, a window that never answers again. Take the block, and return when it is empty.
-
-`split` also starts the written window after the block's marker (`prefix::marker(...).end`): the
-marker is structure, so a bullet whose text is being drawn as written still shows its dot rather
-than a literal `- `.
+`split` starts the written window after the block's marker (`prefix::marker(...).end`): the marker
+is structure, so a bullet whose text is being drawn as written still shows its dot rather than a
+literal `- `.
 
 ## A visible mark is a character
 

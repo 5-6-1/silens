@@ -1,4 +1,4 @@
-# just-open 交接说明（2026-11-26 至 2026-11-27）
+# just-open 交接说明（2026-11-26 至 2026-12-02）
 
 ## 一、项目是什么
 
@@ -24,7 +24,7 @@
 | `src/app/view/` | 绘制：行排版、光标、选区、换行索引（`wrap_map`、`wrap_hold`） |
 | `src/app/control/` | `--cmd` 控制通道、MCP、卡顿探针（`stall`/`watch`/`gpu`） |
 | `src/configure/` | 每个配置一份实现；`plain/` 与 `markdown/` 是两套 |
-| `src/configure/markdown/` | 源码锚定投影编辑器（见第三节） |
+| `src/configure/markdown/` | 源码锚定投影编辑器（见第二节） |
 | `src/text/` | 文档模型、窗口边缘命中、窗口消息工具 |
 | `src/theme/` | 配色、Mica、chrome（卡片/浮层统一配方）、Material 色板 |
 | `vendor/` | 只剩 `zed/`（`text`/`rope`/`clock`，只借源码）；渲染库及其补丁已删 |
@@ -39,64 +39,44 @@
 - 每次实机验证后：关进程、删 `未命名`、用 `%TEMP%\settings.conf.bak` 还原 `%APPDATA%\just-open\settings.conf`、清理临时目录。
 - 用户约束：不要更新 Intel 显卡驱动；未经同意不做 GPU 压测/大范围拖动；实验前先说明。
 
-## 二、进行中的任务（Markdown 投影编辑器）
+## 二、Markdown 页面是什么形态
 
-目标：Markdown 配置 =「源锚定的投影编辑器」——页面上任何一个选择/光标都对应文件的字节区间，删除 vendor 的整页绘制路径。
+一句话：Markdown 配置是**源锚定的投影编辑器**——页面上任何一个选择/光标都对应文件的字节区间，
+每一次操作都是对字节区间的替换。投影怎么搭起来的、每个构件在哪个文件，见
+[markdown-edit.md](markdown-edit.md) 的「已实现」表；这里只记形态与边界。
 
-已完成：
+- 绘制只有一条路：`flow::furnish` → `flow_draw::laid` → `page.place`。块级家具（围栏底面、引用竖条、
+  表头带、行线、分隔线）由 `flow::furnish` 消费 `page.rects()` 保存的**上一帧真实矩形**来画，
+  且画在 `flow_draw::laid` 之前，保证在文字下方；首帧没有饰面是允许的瞬时状态。
+- 输入只有一扇门：零尺寸无边框 `TextEdit` 只留给 IME，键盘由页面自己从 `input.events` 收，
+  每条输入变成一次 `Command::Edit{span, text}`，按源码区间一次替换 = 一次撤销。
+- 投影的时机：打字立刻重排，但只有**这次写下的字节**按字面画（`Page.lit`）；「刷新」才把它们
+  解析成排版。撤销不是打字，`undo_in_model` 推动缓冲后当场 `refreshed()`。
+- 几何只有一个出处：字号来自配置的 `size`（正文 13），标题 ×1.75/1.40/1.20，表格
+  `PAD 12 / GAP 10 / 行高 size*1.5+12`，列宽取最宽单元格。任何一处硬编码字号都是回归。
 
-1. `select.rs`：选区模型只存 `{anchor, head}` 字节区间，`visible` 把区间换算成「每个 run 内的字符范围」（所以 `**bold**` 只选 `bold`）。
-2. `page.rs`：屏幕点 → 偏移（`offset_at`）、选区带（`bands`）、页面级光标、`Page` 保存上一帧绘制结果，并提供 `refresh`/`stale`/`settle`/`place`/`rects`。
-3. `flow.rs` + `flow_draw.rs` + `flow_table.rs`：自建页面流。块级输出（heading/code/quote/list/table/task/rule），每个 run 一个矩形；真正的绘制放在 `flow_draw::laid` 的 widget pass 里，保证矩形就是 egui 分配的矩形。
-4. `typing.rs` + `apply.rs`：零尺寸无边框 `TextEdit` 持焦点与 IME，输入变成 `Command::Edit{span, text}`，按源码区间一次替换（一次 undo）。
-5. 更新策略：命令后立即重投影；打字时页面照样按源重排，只有刚写下的那几个字节按字面画；「刷新」把新写的标记解析成排版。
-6. vendor 整页路径已删：`MarkdownRender::draw` 现在只调 `flow::furnish` → `flow_draw::laid` → `page.place`；`src/configure/markdown/session.rs` 及其测试已 `git rm`。
-7. 饰面几何已统一：`flow::furnish` 改为消费 `page.rects()` 保存的上一帧真实矩形，不再自行估算；`flow_table::chrome` 已补表头底色与逐行 1px 分隔线。饰面仍在 `flow_draw::laid` 之前画，保证位于文字下方；首帧无饰面是可接受的瞬时状态。
-8. 代码块语言行已恢复：`flow_code.rs` 用真实整宽 anchor 记录语言行，保留旧版 `small + 4` 行高、1px 分隔线、左右 10pt 代码 inset 和右侧复制按钮；复制内容只取代码本文，不把语言名写入源文件。
-9. 列表与引用已按实机复查修正：`map_list.rs` 保留源有序编号、嵌套空心圆点和缩进，列表项间距回到约 5pt；`flow_quote.rs` 恢复整宽引用底面、上下 5pt inset、3px 竖条，强调色与旧版同为 `text.gamma_multiply(0.40)`。
-10. 代码块语法着色已接回：`flow_code::body` 复用 `text::highlight` 的 syntect 高亮，将整段代码作为一个 galley 与连续源码区间；实机已确认 `fn`/宏/字符串等着色，并有第二行点击映射回归测试。
+## 三、旧观感从哪来（历史，已收口）
 
-当前下一步：
+Markdown 曾经有两个视图（源码 / 渲染），被否决（m22146「蠢货，谁看两个视图」）后改成单一可编辑渲染面；
+那一版的外观就是用户认可的样子，基线截图在 `%TEMP%\baseline\page-top.png`（同目录有 `page.md` 与 `pic.png` 夹具）。
 
-> 2026-11-28 更正：上面第 2 条（`refresh`/`stale`/`settle`/`marker`）与第 5 条（打字不重绘）已被
-> `f86f28f`、`2896c7f`、`bf08e99` 取代——页面每帧从文件重投影，键盘由页面自己从事件流收（不再依赖焦点），
-> 输入法只收 `Commit`。下面「继续逐块对照基线」与「图片」两条也都已完成（`1c5b442`/`4594721`/
-> `557ae07`/`25be408`/`37b574e` 与 `7305794`）。Markdown 页面现在的规矩见 `docs/markdown-edit.md`。
+那版是 `egui_commonmark`（vendored）的 `CommonMarkViewer` 直接输出整页：真实 `<table>`、标题按级放大、
+列表悬挂缩进、引用竖条、代码块底色与语言行、任务框、图片按宽度缩放；编辑靠「每个块一个覆盖在原位的
+`TextEdit`」。它只能整页重绘，选区与光标对应不到文件字节，所以做不到原地编辑——这才是换掉它的理由。
 
-- 继续逐块对照旧基线（每块 top/height/left ≤1px），确认表格饰面、任务框和剩余几何细节；不同 DPI 统一按逻辑点对照。
-- 图片绘制与源区间编辑已完成并提交（`7305794`），行为、实机证据和撤销结论见第五节；不要重写一套。
-
-已知观感差距（用户口径 m33805「风格相比原来的变化太大了」）：
-
-- 块间距偏松（已按库数值两轮调整：`4d189bd`、`72c7180`）。
-- 表格表头底色与行线已恢复；代码块语言行、列表编号/嵌套 marker、整宽引用底面也已在软件渲染实机确认。
-- 代码块语法着色已恢复；`current-highlight.png` 已在 1100×720 逻辑点、200% DPI 的软件渲染窗口中实际检查。不同 DPI 的截图不能直接比较物理像素，需按逻辑点或固定同一缩放级别对照。
-
-## 三、原 Markdown 渲染（用户认可的旧观感）
-
-背景：Markdown 渲染最初用「两个视图」（源码 / 渲染）被用户否决（m22146「蠢货，谁看两个视图」），随后改为单一可编辑渲染面；这一版的外观就是用户认可的样子，基线截图在 `%TEMP%\baseline\page-top.png`（同目录有 `page.md` 与 `pic.png` 夹具）。
-
-旧实现怎么画的：
-
-- 用 `egui_commonmark`（当时是 vendored，配 `[patch.crates-io]`；**2026-11-27 已整体删除**）的 `CommonMarkViewer` 直接输出整页：真实 `<table>`（表头有底色、每行有分隔线）、标题按级放大、列表带悬挂缩进、引用左侧竖条、代码块带底色与语言行、任务框 `☐`/`☑`、图片按宽度缩放。
-- 渲染配置下的编辑：每个块是一个「活动块」，用真实 `TextEdit` 覆盖在原位，块被点击/焦点进入后变成原始文本编辑，提交时机是切换块、空行、Enter、Esc、失焦、切标签、保存。
-- 失败尝试（已删）：自建 `markdown_page.rs` 页面画笔（用户当场否决 m23437「整体观感必须回到那个旧版本…专门设计的渲染样式」），以及后来的「带边框 Area + 每块 TextEdit」块会话（m32758 三张截图否决）。
-
-为什么后来要替换：旧路径只能「整页重绘」，选区与光标无法对应文件字节，做不到原地编辑；新路径把绘制搬到自己的流里，同时尽量沿用 vendor 的几何参数（字号 24/13+12/16+12、块间距、列表悬挂缩进、表格列宽 = 最宽单元格）来保观感。
-
-当前替换到什么程度：
-
-- 结构、文本、粗斜体/删除线/等宽、列表、引用、代码块底纹、分隔线、任务框标记、表格分列与列左沿对齐，都已经由新流产出并在实机确认（`167a052`）。
-- 表头底色、行分隔线、代码块语言行和引用底面已接入真实矩形；实机截图 `%TEMP%\baseline\current-quote-accent.png` 中引用底面 RGB 为 `(222,236,236)`，与旧基线一致。
-- ~~vendor 里仍保留少量绘制辅助~~（2026-11-27 已完成：`vendor/egui_commonmark{,_backend}` 整包删除，`[patch.crates-io]` 与两个只测 vendor 的测试一并删除，`egui_commonmark` 不再在依赖里）。
+现在的页面沿用它的几何配方（正文 13、标题 ×1.75/1.40/1.20、表格列宽取最宽单元格、`PAD 12 / GAP 10 /
+行高 size*1.5+12`），但绘制只有 `flow_draw::laid` 一条路。`vendor/egui_commonmark{,_backend}` 与
+`[patch.crates-io]` 已于 2026-11-27 整体删除（`075fd87`），页面自己回答查找与大纲（`5e9243f`）。
+两次被当场否决的弯路不必重走：自建 `markdown_page.rs` 画笔（m23437）、带边框 Area + 每块 `TextEdit` 的
+块会话（m32758）。
 
 ## 四、当前状态与继续方式
 
-- 本次接手从 `ca33532` 接续，真实矩形与表格饰面修复见 `fc717ff`。
-- 另存为修复见 `142f0a7`：标签页采用目标路径，保留 CRLF，同步 saved/mtime/disk_len，失败时保留 dirty；新增 2 个回归测试。
-- 门禁：7 lib + 1040 bin 通过，2 ignored；`cargo fmt --check` 与 `cargo clippy --all-targets --locked -- -D warnings` 通过。
-- release：图片功能之后的源码已重建 release 并复制到 `target/release/just-open.exe`（18,480,128 字节）。
-- 继续方式：与 `%TEMP%\baseline\page-top.png` 逐块比对，图片接续先读第五节。每步 `cargo fmt --check` / `clippy -D warnings` / `test` 全绿后提交，达标后再考虑删除 vendor 剩余整页辅助并交用户验收。
+本节只写「现在是什么样」；历史取舍在第五至第十节，读的时候按提交号查。
+
+- 门禁：`cargo test --locked` = 7 lib + 1207 bin 通过、2 ignored；`cargo fmt --check` 与 `cargo clippy --all-targets --locked -- -D warnings` 通过。
+- 现行 release 见第六节「环境与手法」里那一行（字节数、sha256、日期与功能摘要都在那里，每次重建后改那一行）。
+- 继续方式：先读 `docs/markdown-edit.md` 的「已实现」表与「下一步」，那里是 Markdown 页面的现行规矩；观感对照仍以 `%TEMP%\baseline\page-top.png` 为基准。每步 `cargo fmt --check` / `clippy -D warnings` / `test` 全绿后提交。
 
 ## 五、2026-11-27 图片交接（已提交）
 
@@ -139,7 +119,7 @@
 
 ## 六、2026-11-27 几何对齐（已提交）
 
-这一轮做的是第三节推荐的第 2 项：与 `%TEMP%\baseline\page-top.png` 逐块对照表格、任务框与标题节奏。四个提交：
+这一轮做的是第五节「下一位 AI 的推荐顺序」的第 2 项：与 `%TEMP%\baseline\page-top.png` 逐块对照表格、任务框与标题节奏。五个提交：
 
 1. `e81daf5 fix: give the markdown page a scroll range`
 2. `1c5b442 fix: draw a markdown table the way the page did`
@@ -177,8 +157,8 @@
 - 本机屏幕 1560×1040 物理、DPI 192（逻辑 780×520），**复现不出基线的 1500×982 逻辑窗口**；因此对照一律换算成逻辑点逐块比，不做整图叠图。辅助脚本：`target/capture-just-open.ps1`（按窗口矩形截图）、`target/click-just-open.ps1 -X -Y [-Wheel -720]`（Win32 SendInput，坐标是物理像素）。
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
-- 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1197 bin 通过、2 ignored。
-- 现行 release：`target/release/just-open.exe` 17,936,384 字节（2026-12-01 22:56），sha256 `16f2a914d0a27c42b22856a0af04661424cb8bc31c5c8ec321610ba0b3181cbe`（闪烁光标、行内标记不可删、可编辑语言条、三种硬换行、Enter 全套、代码软折行、跟随滚动、工具栏精简、字号 13/12/13、选中描边只给图片、中文列表项上方开行不 panic，另加：行首开行后光标落在新行、字面态退格只吃一个字节、退格吃掉硬换行、状态栏字节数跟着缓冲走、段落末尾的反斜杠不再画成字符、删除不再把渲染中的强调打回字面态）。
+- 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1207 bin 通过、2 ignored（这是 `5c5042f` 那一版的数）。
+- 现行 release：`target/release/just-open.exe` 17,938,944 字节（2026-12-02 00:57），sha256 `831e9e0627b56d0a40e170001d00c60be2e538dace99392fdb911fc3db7216c7`（在 17,936,384 那一版之上：工具栏格式条按窗口中心居中、刷新从文字改成画的圆形箭头图标、改名后保留原来的配置而不是退回默认解析）。
 
 ### 大纲是一栏，不是一张卡片（`e329ade`）
 
@@ -190,9 +170,7 @@
 
 `outline_rect` / `View.blocked` / `Page.blocked` 这套「浮层遮住页面」的补丁随分栏一起删掉了——页面和栏不再重叠，就不需要躲。
 
-### 页面是一个按需重投影（`caddb37`）
-
-### 斜体面与链接的可点范围（`c5d5c2a`）
+### 斜体面（`c5d5c2a`）
 
 `src/app/ui/fonts.rs` 的 emphasis 表里斜体路径写成了 `C:/Windows/Fonts/segoeuiit.ttf`——多了一个
 `t`，磁盘上只有 `segoeuii.ttf`，所以 italic 面从未加载成功，`italic` 家族的链退化成
@@ -201,13 +179,16 @@
 修法：路径改成 `segoeuii.ttf`；`emphasis` 由 `Vec<(&str, bool)>` 变成 `Vec<(&str, bool, bool)>`，
 第三位说"这条链要不要 `cjk-bold`"——`bold`/`bolditalic` 要，`italic` 不要（正立读作强调，粗体读作粗体）。
 `map::Style` 补 `BoldItalic`，`style_of` 由"取最内层一个方向"改成"栈里同时有 Bold 与 Italic →
-`BoldItalic`"，`face_of` 相应多一条分支。中文没有斜体字面，因此中文"斜体"是常规字重、正立；
-拉丁字面是真斜体。
+`BoldItalic`"，`face_of` 相应多一条分支。
 
-链接：以前用 `caret::near(…)` 找"最近的 run"，于是链接上下几行同一列都会被判成那条链接。
-`page::link_under(drawn, point)` 只认 `run.rect.expand2(vec2(1.0, 1.0)).contains(point)`，
-光标与按下都改用它，`link_at(byte)` 删除；`page_link_tests.rs` 四条断言（命中/两侧不算/
-隔几行不算/最后一像素仍算）。
+中文没有斜体字面（`msyh` 只有正体），所以中文的「斜体」由页面自己斜切：
+`src/configure/markdown/skew.rs` 把这条 run 的 galley 顶点按 `(baseline - y) * tan(12°)` 平移成
+一个 `epaint::Mesh` 再画，两条绘制路径（排版那一趟、把旧 galley 放回旧矩形的重绘）都要走它。
+粗斜体是粗面加同样的斜切；拉丁字面有自己的真斜体，只在**没有斜体字面**的 run 上斜切。
+矩形、光标、选区都不斜——斜的只有画出来的字形。
+
+链接的命中范围后来也收紧过（`link_under`，见下「页面回答的几处命中」）；`page_link_tests.rs` 四条断言
+（命中/两侧不算/隔几行不算/最后一像素仍算）。
 
 工具栏：`chip` 的按钮是 `frame(false)`，egui 不再替它猜光标，所以显式
 `.on_hover_cursor(PointingHand)`。
@@ -256,47 +237,61 @@
 
 ### 字面化的是这一次的字节，不是整块（`575d396`）
 
-上一版按「光标所在的那个块」字面化，于是在有粗体的段里打一个字，整段的 `**` 都变回字符，页面还要挂个「未刷新」的牌子说自己过期了。现在只有**这一次编辑写下的字节**是字面：`Page` 存 `lit: Option<Range<usize>>`，`typed(span)` 在 `lit.end == span.start` 时把新 span 并进同一段（连着打字不留一串单字符字面），`refresh()` 清空；`overlays::run_command` 从 `Command::Edit { span, text }` 取出 `span.start .. span.start + text.len()` 交给 `render.typed(span)`。
+只有**这一次编辑写下的字节**按字面画，周围已有的标记保持排版时的样子。`Page` 存
+`lit: Option<Range<usize>>`：`typed(span)` 在 `lit.end == span.start` 时把新 span 并进同一段
+（连着打字不留一串单字符字面），`refresh()` 清空；`overlays::run_command` 从
+`Command::Edit { span, text }` 折出 `span.start .. span.start + text.len()` 交给 `render.typed`。
 
-投影时 `src/configure/markdown/literal.rs::literal_span(blocks, source, lit)` 只切开与 `lit` 相交、且不是任务/代码块的 run：run 的 `text == source[run.source]`（散文、代码）时按 `lit` 切成 head/lit/tail 三段，中间段 `Style::Plain`、`url: None`；解析器改写过的 run（例如链接文字）整条回退成它的源码，保证刚写的字看得见。切点如果落在字符中间（`source.get` 取不出来），这一条 run 就整条保留——否则布局会拿到空串，占去一行的高度却一个字也不画（`81c5a92`）。
+投影时 `src/configure/markdown/literal.rs::literal_span(blocks, source, lit)` 只切开与 `lit` 相交、
+且不是任务/代码块的 run：`run.text == source[run.source]`（散文、代码）时按 `lit` 切成 head/lit/tail
+三段，中间段 `Style::Plain`、`url: None`；解析器改写过的 run（例如链接文字）整条回退成它的源码，
+保证刚写的字看得见。切点落在字符中间（`source.get` 取不出来）时这一条 run 整条保留——否则布局会
+拿到空串，占去一行的高度却一个字也不画（`81c5a92`）。
 
-`page_frame` 只剩下 `allocate_exact_size`：牌子、`Page::stale`、`typing_marks()` 一起删掉了。刷新现在只有一个意思——把新写的标记解析成排版。
+「刷新」（`Command::Refresh`）只有一个意思：把新写的标记解析成排版。改结构的命令
+（`Format`/`Task`/表格增删与对齐/`Save`）也当场重投影；其余帧是纯重绘，`flow_draw::paint` 把上一次
+投影的 `Galley` 放回原矩形（`flow_picture::cached`、`flow_task`/`flow_marker` 重画笔与圆点）。
+页面不再有「过期」这个状态，`Page::stale` 与「未刷新」牌子都已删除，`page_frame` 只剩
+`allocate_exact_size`。
 
-已知限制：在列表项末按 Enter，源里多了 `- ` 这一行，但页面对它没有 run 可画（`- ` 没有内容），光标会停在下一项的行首；开始打第一个字，它立刻出现在正确的位置上。
+已知限制：在列表项末按 Enter，源里多了 `- ` 这一行，但页面对它没有 run 可画（`- ` 没有内容），
+光标会停在下一项的行首；开始打第一个字，它立刻出现在正确的位置上。
 
-页面不是文件的实时镜像：它记住上一次排好的几何，打字时不重排、点到别处也不重排，只在
+一帧两件事（`4f59143`）：命令是在这一帧画完之后才跑的，所以投影发起的「下一帧再画」必须由 shell
+兑现——`Render::wants_repaint` 返回真时 `src/app/view/render/renderer.rs` 调
+`ui.ctx().request_repaint()`；否则窗口空闲，页面停在按键之前的画面。
 
-- 工具栏「刷新」（`Command::Refresh`），
-- 改结构的命令（`Format` / `Task` / 表格增删与对齐 / `Save`），
+### 页面自己回答的那几个键
 
-这两种时候才用当前文件重新排一遍。中间那些帧是纯重绘：`flow_draw::paint` 把上一次投影算好的 `Galley` 放回原矩形（`flow_picture::cached` 重画图片、`flow_task`/`flow_marker` 重画笔与圆点），失败点一个不留——`Page::keep` 只换矩形，不改「我正在显示哪份文本」。
+- **Enter 续列表**（`4f59143`）：`page_keys::continuation` 看光标前那行的标记——`- ` / `* ` / `+ ` 原样续，
+  `1. ` 递增，`- [x] ` 续成 `- [ ] `，缩进保留；行里只有标记时回车删掉它、结束列表。整件事是一次
+  `Command::Edit`，一次撤销。
+- **空列表项要自己合成一个块**（`4f59143`）：pulldown-cmark 丢掉空 bullet，`- ` 这样一行在块表里根本不存在；
+  `page_keys::literal_block(&mut Vec<Block>, source, caret)` 在「没有块包含光标」时按光标所在行合成一个
+  `Kind::Paragraph` 并插进按 `source.start` 排好序的位置。
+- **Tab 缩进**（`0f2a6d2`）：`page_indent::indentation` 把光标所在行加/减两个空格，再用一个
+  `Command::Caret` 把光标放回去。关键是**谁先拿到这个键**：`src/app/ui/tab_keys.rs` 的 `Mode::View` 分支
+  会把 Tab 从 `input.events` 里删掉，而 Markdown 页的 aspect 是渲染型 → `mode = View`，于是页面根本收不到
+  （日志 `keys: 0 events`）。修法是 `Mode::View if edits => {}`：可编辑的渲染型表面把 Tab 留下来，
+  纯文本页仍走 `reindent`（4 空格）。
+- **图片的说明与地址**（`ab1402f`）：块级图片在页面里是一条 run，`text` 是整个 `![说明](地址)`、
+  `source` 是它占的字节——改图片就是换掉这一段。双击（`page::picture_ask` 只认 `galley.is_none()` 的 run）
+  弹出 `picture.rs` 的卡片，说明由 `shown[span]` 里 `strip_prefix("![")` + `split_once("](")` 取
+  （不能拿 `run.text`，那是整段），提交 → `host.format_picture` → `edit_span` 一次替换、一次撤销；
+  卡片写的是文档不是命令，所以它自己 `set_refresh` + `request_repaint`。
+- **表格单元格与渲染态替换**走的是同一条路，不需要新浮层：光标落在格子里那个字节上，打字就是替换那段
+  区间（`| ab | cd |` 里点 ab 后打 X → `| abX | cd |`，表格仍是表格）；拖选再打字就是替换选中的字节。
 
-页面不再有「过期」这个状态（`575d396`）：任何不是「正在打的这几个字节」的变化都当场重投影，所以右上角不再挂「未刷新」的牌子，`Page::stale` 也被删掉了。
+### 页面回答的几处命中
 
-工具栏的顺序是「刷新 / H1 / ≡ / B I S」，链接与表格收在 `≡` 里：750 逻辑宽的窗口里格式条本来就会顶到右端的「Markdown 编辑」上，`toolbar::bar` 现在按 `available_width() - RESERVED(190)` 逐项递减，放不下的不画（命令仍在菜单里）。
-
-打字与刷新各自管什么（`4edbcc2` + `575d396`）：**打字会立刻重排**，而按字面画的只有这一次写下的那几个字节——周围已有的标记（比如刚按 `B` 加出来的 `**`）保持它排版时的样子；点「刷新」才让新写的标记变成它要的样子。原因：真按「打字不重排」做，新字没有自己的矩形，读者无论等多久都看不到自己打的字（这就是上一版整页冻住的由来）；而按整块字面化，在有粗体的段里打个字就会把周围的 `**` 全变回字符——这是 `575d396` 修掉的。
-
-只有刚写的字节是字面（`575d396`）：`Page` 把 `typed: bool` 换成 `lit: Option<Range<usize>>`，`typed(span)` 在 `lit.end == span.start` 时把新 span 并进同一段（连续打字不留一串单字符字面），`refresh()` 清空它；`overlays::run_command` 从 `Command::Edit { span, text }` 取出 `span.start .. span.start + text.len()` 交给 `render.typed(span)`。投影时 `page_keys::literal_span(blocks, source, lit)` 只切开与 `lit` 相交、且不是任务/代码块的 run：run 的 `text == source[run.source]` 时按 `lit` 切成 head/lit/tail 三段（中间段 `Style::Plain`、`url: None`），否则（解析器改写过的 run，例如链接文字）整条回退成它的源码，保证刚写的字可见。`page_frame` 只剩 `allocate_exact_size`，牌子与 `stale()`/`typing_marks()` 一起删掉。
-
-一帧两件事（`4f59143`）：命令是在这一帧画完之后才跑的，所以投影发起的「下一帧再画」必须由 shell 兑现——`Render::wants_repaint` 返回真时 `src/app/view/render/renderer.rs` 调 `ui.ctx().request_repaint()`；否则窗口空闲，页面停在按键之前的画面，状态栏却说它过期了。
-
-空列表项要自己合成一个块（`4f59143`）：pulldown-cmark 丢掉空 bullet，`- ` 这样一行在块表里根本不存在，页面对它无事可画；`page_keys::literal_block(blocks: &mut Vec<Block>, source, caret)` 在「没有块包含光标」时按光标所在行合成一个 `Kind::Paragraph` 并插进按 `source.start` 排好序的位置。
-
-点链接（`dd788e4`）：**用光标判命中，不用矩形**。`page::link_at(drawn, at)` 看哪条带 `url` 的 run 的 `source` 盖住了光标那个字节（末端也算），命中就 `ctx.open_url` 并 `return`——不移动光标。原因：`run.rect` 是字形的紧框，指针高一点低一点就落到段落上，`hit_at` 直接返回 None（实机日志 `press: point=[290.0 160.5] hit=None`），而 `caret::near` 有「取最近矩形」的兜底，所以按光标判即可。去向由 `src/app/view/links.rs` 定：`http(s)`/`mailto` → 系统浏览器（Windows `explorer.exe`），`file:` → 本程序开一个标签，其余忽略。
-
-Tab 缩进（`0f2a6d2`）：`src/app/ui/tab_keys.rs` 里 `Mode::View` 会把 Tab 从事件流里**删掉**（它当那是"切换视图"的键），而 Markdown 页的 aspect 是渲染型 → `mode = View`，所以 Tab 在页面代码跑之前就没了（日志 `keys: 0 events`）。修法不是绕开而是加一条 `Mode::View if edits => {}`：可编辑的视图页把 Tab 留下来，纯文本页仍走 `reindent`（4 空格）。页面的 `page_indent::indentation` 在行首加/删两个空格并让光标跟着走。
-
-图片的说明与地址（`ab1402f`）：块级图片在页面里是**一条 run**，`text` 就是整个 `![说明](地址)`、`source` 就是它占的字节——所以"改图片"就是换掉这一段。双击图片（`page::picture_ask` 只认 `galley.is_none()` 的 run）弹出 `src/configure/markdown/picture.rs` 的卡片，说明由 `shown[span]` 里 `strip_prefix("![")` + `split_once("](")` 取（不能拿 `run.text`，那是整段），回车或「替换」→ `host.format_picture(span, alt, url)` → `edit_span` 一次替换、一次撤销。对话框写的是文档而不是命令，所以它自己 `set_refresh` + `request_repaint`，`draw` 开头 `take_refresh` 时 `page.refresh()`。
-
-空行隔开的任务项（`0d180b2`）：一行空行会把一个列表切成两个，pulldown-cmark 报第二项时**不再报列表**，而页面是从 `block.list.marker` 决定画不画方框的，于是第二项的字还在、框没了。`flow::marker` 现在在没有列表但 `block.task` 有时按勾选状态给出 `☐ `/`☑ `，框和勾都回来了（`a_task_item_keeps_its_box_across_a_blank_line` 钉住两种状态）。
-
-表格单元格与渲染态替换本来就走同一条路：光标落在格子里那个字节上，打字就是替换那段区间（`| ab | cd |` 里点 ab 后面打 X → `| abX | cd |`，表格仍是表格）；拖选一段再打字就是替换选中的字节（`第一段 你好 世界。` 选中 `好 世` 打 AB → `第一段 你AB界。`）。所以这两条不需要新的浮层，需要的是"光标就是文档的光标"这一条一直成立。
-
-Enter 续列表（`4f59143`）：`page_keys::continuation` 看光标前那行的标记——`- ` / `* ` / `+ ` 原样续，`1. ` 递增，`- [x] ` 续成 `- [ ] `，缩进保留；行里只有标记时回车删掉它、结束列表。整件事是一次 `Command::Edit`，一次撤销。
-
-Tab 缩进（`0f2a6d2`）：`src/configure/markdown/page_indent.rs` 的 `indentation` 把光标所在行加/减两个空格，再用一个 `Command::Caret` 把光标放回去。**关键在谁先拿到这个键**：`src/app/ui/tab_keys.rs` 原来把「渲染型表面」当视图，在视图里把 Tab 直接从 `input.events` 里删掉（"视图没有可缩进的东西，键也不该往后传"），于是页面根本收不到它——打字正常、Tab 完全没反应。改法：`active_aspect().edits()` 为真的渲染型表面（Markdown 页）不走 `Mode::View` 那条删除分支，键留给页面自己。
-- 收尾已做：关进程、删 `未命名`、用 `%TEMP%\settings.conf.bak` 还原 `%APPDATA%\just-open\settings.conf`、删 `%TEMP%\baseline\geo\` 与 `/tmp/*.ps1`。
+- **点链接**（`c5d5c2a` 之后的形态）：`page::link_under(drawn, point)` 只认
+  `run.url.is_some() && run.rect.expand2(vec2(1.0, 1.0)).contains(point)`——`run.rect` 是字形的紧框，
+  指针高一点低一点就落到段落上，而 `caret::near` 有「取最近矩形」的兜底，早先它让链接上下几行同列都算链接。
+  命中就 `ctx.open_url` 并 `return`，不移动光标。去向由 `src/app/view/links.rs::classify` 定：
+  `http(s)`/`mailto` → 系统浏览器（Windows `explorer.exe`），`file:` → 本程序开一个标签，其余忽略。
+- **空行隔开的任务项**（`0d180b2`）：一行空行把列表切成两个，pulldown-cmark 报第二项时不再报列表，
+  而页面是从 `block.list.marker` 决定画不画方框的，于是字还在、框没了。`flow::marker` 在没有列表但
+  `block.task` 有时按勾选状态给出 `☐ `/`☑ `（`a_task_item_keeps_its_box_across_a_blank_line` 钉住两种状态）。
 
 ### Markdown 编辑：页面和缓冲共用一个光标（`12c217a`）
 
@@ -343,7 +338,7 @@ Tab 缩进（`0f2a6d2`）：`src/configure/markdown/page_indent.rs` 的 `indenta
 - H2→列表的 5 点差距（见上）。
 - `src/configure/markdown/mod.rs:37` 的 `MEASURE = 780.0`：**用户已裁决保持 780 居中**，不要再改。
 - 页面文字颜色：基线接近黑、现在整页是主题的青（`src/theme/theme.rs:262` 的 `visuals.override_text_color = Some(p.text)`）。**用户已说颜色不重要、现在这颜色没问题**，不必动。
-- ~~全部对齐后再按第三节末尾删 vendor 剩余整页辅助~~ **已做（`5e9243f` + `075fd87`）**：页面自己回答查找与大纲（`markdown/find.rs`、`markdown/navigation.rs`），`vendor/egui_commonmark{,_backend}`、`[patch.crates-io]`、`markdown_geometry.rs`、`markdown_layout_tests.rs` 全部删除。
+- ~~全部对齐后再按第五节「推荐顺序」第 4 条删 vendor 剩余整页辅助~~ **已做（`5e9243f` + `075fd87`）**：页面自己回答查找与大纲（`markdown/find.rs`、`markdown/navigation.rs`），`vendor/egui_commonmark{,_backend}`、`[patch.crates-io]`、`markdown_geometry.rs`、`markdown_layout_tests.rs` 全部删除。
 - ~~剩下的收尾：观感基线测试、图片按源区间与真正贴图~~ **已做（`497504b` / `7378dc2` / `09eead9`，见下节）**。
 
 ### 图片与观感基线（`497504b`、`7378dc2`、`09eead9`）
@@ -386,25 +381,26 @@ Tab 缩进（`0f2a6d2`）：`src/configure/markdown/page_indent.rs` 的 `indenta
 - `src/configure/markdown/caret.rs`（292 行）只做几何，不持有状态：`near`（点 → 最近 run 的最近字符）、
   `caret`/`at_char`（字节 → 屏幕矩形）、`left/right/above/below/line_start/line_end`、
   `word_at`（双击）、`run_at`（三击）、`bands`（选区分成每行一块）、`underlay`/`paint`。
-- `src/configure/markdown/page.rs`（292 行）持有 `select::Selection { anchor, head }` 与 `blinked`，
-  每一个输入都在这里落下：`button_pressed`（落光标，Shift 用 `stretched_to`）、拖动中 `stretched_to`、
-  `button_double_clicked`/`button_triple_clicked`（只在 **Released** 帧为真）、方向键/Home/End/Ctrl+A。
-  悬停在文字上时 `ui.ctx().set_cursor_icon(egui::CursorIcon::Text)`（I 形光标）。
+- `src/configure/markdown/page.rs` 每一个输入都在这里落下：`button_pressed`（落光标，Shift 用
+  `stretched_to`）、拖动中 `stretched_to`、`button_double_clicked`/`button_triple_clicked`
+  （只在 **Released** 帧为真）、方向键/Home/End/Ctrl+A。悬停的光标由 `page_input` 的 `cursor_at`
+  决定（`e06f06a`）。
 - **两个坑**：① `Galley::pos_from_cursor` 返回的是**零宽矩形**，照抄画不出光标，得自己补 1.5 点宽；
   ② 按下时只 `typing.focus()` 不够——焦点要下一帧才到，没有下一帧就永远不画光标，必须在按下的那一帧
-  `ui.ctx().request_repaint()`。光标闪烁靠 `request_repaint_after(BLINK)`（0.53 秒亮/暗）。
+  `ui.ctx().request_repaint()`。0.53 秒闪烁与 `blinked` 后来都删了，光标常驻（`acb8be9`）。
 - **底纹要画在字下面**：`caret::paint` 一开始把色带画在 run 之后，结果选中的正是被挡住的那几行字。
   现在 `caret::underlay` 在 `flow_draw::laid` **之前**用上一帧的矩形铺色带（`mod.rs` 里调用），
   文字随后画在上面；图片是 widget，色带在它下面看不见，所以选中的图片改用描边（`rect_stroke`）。
-- 打字时不重新投影（页面保持读者正看着的形状），`Page::marker` 在右上角提示「画面落后于文件」；
-  离开页面（`settle`）才重新投影。
+- 打字时的投影契约后来改过两次，现行的是 `575d396`：**打字立刻重排，但只有这一次写下的字节
+  按字面画**（`Page.lit`），其余块保持渲染态；点「刷新」才把这一块也解析成排版。`Page.marker` 的
+  「画面落后于文件」标牌与「离开页面才重投影」都已删除（见上「字面化的是这一次的字节」）。
 - 验证手法：`target/drag-just-open.ps1`（`-FromX/-FromY/-ToX/-ToY/-Double/-Triple`，`SetCursorPos` +
   `mouse_event`）与 `target/keys-just-open.ps1`（`-Key/-Shift/-Ctrl/-Times`，`keybd_event`）。
   `--cmd keys` 原先发不了方向键（`control_keys::named()` 只认单字符与 Enter/Esc/Tab/Backspace/
   Delete/Space，`S-Right` 报 `unknown key`）；已补 `Left/Right/Up/Down/Home/End/PageUp/PageDown`
   与 `ArrowLeft` 这类长名（`8f1d96e`），现在 `--cmd keys S-Right S-Right` 就能驱动光标。
 
-## 六、2026-11-30 ～ 12-01 编辑体感第二轮（已提交）
+## 七、2026-11-30 ～ 12-01 编辑体感第二轮（已提交）
 
 用户一口气列了十一条「页面与文件对不上」的地方，逐条落地，每条都有实机截图。提交链：
 `4df9de8`（闪烁与光标高度）→ `b6b404f`（删除后的字面窗）→ `6e20944`（行内标记不可删）→
@@ -417,7 +413,7 @@ Tab 缩进（`0f2a6d2`）：`src/configure/markdown/page_indent.rs` 的 `indenta
   打字与移动光标都强制点亮。
 - **删除的字面窗**：`overlays.rs` 把 `Command::Edit` 折算成 `span.start..span.start + text.len()`，删除时是零宽区间，
   而 `literal::literal_span` 见到空区间直接 return——于是退格让整块重新排版（`**ab**` 变成斜体）。现在空区间取
-  **该字节所在的块**再递归（曾取整行，见第七节：整行窗会跨过换行把下面的标题画成 `##`，空块还会无限递归）；
+  **该字节所在的块**再递归（曾取整行，见第八节：整行窗会跨过换行把下面的标题画成 `##`，空块还会无限递归）；
   `Page::typed` 另外记住「删除落在上次输入窗里时窗不缩」。
 - **行内标记不可删**（`marks.rs`）：`**`/`*`/`***`/`~~`/`` ` `` 这些不占字形的字节不能被退格/Delete 吃掉。光标在标记前按
   退格 → 删**前一个可见字符**；那个字符是这个词唯一的可见字时连整对标记一起删（`construct` 向两侧吞相邻非空白标记字节）；
@@ -446,7 +442,7 @@ Tab 缩进（`0f2a6d2`）：`src/configure/markdown/page_indent.rs` 的 `indenta
   不要撑满屏。`--cmd keys` 里大写字母不作文本输入。改源码前必须 `Stop-Process just-open`（否则 `cargo build` 报 `os error 5`）。
   `Start-Process -ArgumentList '"%TEMP%\x.md"'` 的 `%TEMP%` 不展开，要写绝对路径。
 
-## 七、2026-12-01 用户实测六条（已提交）
+## 八、2026-12-01 用户实测六条（已提交）
 
 用户拿真实键盘用了半小时，列出六条「手感不对」的地方，逐条定位并修掉，每条都有实机证据。提交链：
 `cac3ab4`（编辑守住页面的承诺）→ `722b1a0`（光标落在换行开出的那行）→ `0fc228c`（一个退格吃掉写下的换行）→
@@ -479,7 +475,7 @@ Tab 缩进（`0f2a6d2`）：`src/configure/markdown/page_indent.rs` 的 `indenta
   必须用 `keypress` 逐键输入；`--cmd read` 用 1 基行号，`--cmd select` 是字节偏移且会被 clamp 到已投影的 run；
   多个 `just-open.exe` 并存时 `--cmd` 会打错进程，先 `Get-Process just-open | Stop-Process -Force` 并确认计数 0。
 
-## 八、2026-12-01 读者第二轮实测的四类问题（已提交）
+## 九、2026-12-01 读者第二轮实测的四类问题（已提交）
 
 提交 `77ce4a0 Keep an edit on the line it touches`。四条都出自同一句判断：**屏幕上看得见什么，键盘就只该动什么。**
 
@@ -502,7 +498,7 @@ Tab 缩进（`0f2a6d2`）：`src/configure/markdown/page_indent.rs` 的 `indenta
 渲染态（粗体、斜体在）；`- [ ] 待办一 / - [ ] / - [x] 已完成` 的第二行只有 `-[ ]`、没有圆圈；语言条改 `rust`→`ruast`、
 点回页面后 `Ctrl+Z` 文档回到 `rust` 且**不再被写回**。
 
-## 九、2026-12-01 读者第三轮实测：强调里的删除与输入（已提交 `6a38f39`）
+## 十、2026-12-01 读者第三轮实测：强调里的删除与输入（已提交 `6a38f39`）
 
 - **问题**：`**abc**` 里删掉 `b`，屏上是 `**ac**`；在加粗的 `a` 后打 `1` 再退格，星号越积越多。斜体、删除线、
   行内代码同样。
@@ -519,3 +515,20 @@ Tab 缩进（`0f2a6d2`）：`src/configure/markdown/page_indent.rs` 的 `indenta
   退格回 `**a**`；`111` 再退格两次 → `**a11**` → `**a1**`。行内代码 `` `abc` `` 删 `b` → `` `ac` ``，
   删除线 `~~abc~~` 删 `b` → `~~ac~~`。
 - **判据**：读者删的是屏幕上看得见的字母，不是标记；标记只在「它已经被显示出来」时才该被键盘动到。
+
+## 十一、2026-12-02 工具栏居中、刷新图标、改名保留配置（已提交 `5c5042f`）
+
+用户提的三件事，一个提交做完。
+
+- **格式条按窗口中心居中**：新增 `src/app/ui/menu_strip.rs`（`middle_strip` / `strip_width` / `strip`），
+  `menu.rs` 里原来的两段绘制收成一句 `self.middle_strip(ui, &mut action)`。居中按**窗口中心**算，
+  不按「左菜单组与右状态组之间的空隙」——后者会因为左组更宽而视觉偏右。量宽用一次
+  `ui.new_child(...).invisible()` 的空画（既不画像素也不吃命令），再 `add_space` 到该到的位置。
+  实测截图（2×，逻辑 880×620）：菜单条非底色像素 x∈[614, 1154]，中心 884，窗口中心 880。
+- **刷新是画的图标**：`src/app/ui/icons.rs` 的 `Glyph` 加 `Refresh`，`icons_ink.rs` 用一段 300° 圆弧
+  （开口朝右上）加两根箭头须画成圆形箭头；`toolbar.rs` 的 `refresh_chip` 是 22×22 的 `allocate_exact_size`
+  + hover chip，替代原来的文字「刷新」。
+- **改名不退回默认配置**：新增 `src/app/control/rename.rs`（`kept(shown, before, after)`）与
+  `App::keep_config`。规则：后缀没变 → 保留当前配置；后缀变了 → 在**同名**配置里找 `admits(new_suffix)`
+  的那一个；找不到才退回默认解析。`rename_tests.rs` 四条钉住这四种情形。
+  实机：`未命名` 打 `hello` 后改名 `note.md` 仍是 `默认`（不再跳 Markdown）；`.md` 改名 `.txt` → `默认`。
