@@ -18,6 +18,24 @@ fn page(source: &str) -> Vec<flow::Drawn> {
     drawn
 }
 
+#[test]
+fn the_caret_after_a_written_break_is_on_the_line_it_opened() {
+    let source = "abc\\\ndef\n";
+    let drawn = page(source);
+    let first = drawn.iter().find(|run| run.run.text == "abc").expect("the first line");
+    let second = drawn.iter().find(|run| run.run.text == "def").expect("the second line");
+    // The break is written at the caret, so the caret ends up two bytes later: the start of `def`.
+    let rect = caret(&drawn, source, 5).expect("the caret sits at the start of the second line");
+    assert!(
+        rect.min.y >= first.rect.max.y - 1.0,
+        "the caret left the line it broke: {rect:?} against {first:?}"
+    );
+    assert!(
+        (rect.min.y - second.rect.min.y).abs() < 1.0,
+        "the caret is on the second line: {rect:?} against {second:?}"
+    );
+}
+
 /// The middle of the caret at a byte: a point that is certainly over that character.
 fn point_of(drawn: &[flow::Drawn], source: &str, at: usize) -> egui::Pos2 {
     caret(drawn, source, at).unwrap_or_else(|| panic!("a caret at {at}")).center()

@@ -178,11 +178,12 @@ pub(crate) fn laid(ui: &mut egui::Ui, sheet: &Sheet, blocks: &[map::Block]) -> V
             ui.spacing_mut().item_spacing.x = 0.0;
             for run in &block.runs {
                 // A line break the source wrote ends the line here: the next run starts a new one,
-                // and the break itself keeps a rectangle at the end of the line it closed.
+                // and the break itself keeps a rectangle at the start of the line it opened, so the
+                // caret that sits just after it is drawn on that line rather than on the old one.
                 if super::breaks::is_break(run) {
+                    ui.end_row();
                     let at = ui.next_widget_position();
                     let rect = egui::Rect::from_min_size(at, egui::vec2(0.0, shape.size));
-                    ui.end_row();
                     here.push((run.clone(), rect, false));
                     continue;
                 }

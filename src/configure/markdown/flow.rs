@@ -178,13 +178,12 @@ pub(crate) fn drawn(
             placed.push(Drawn { run, rect, block: index, galley: None, cell: None });
         }
         for run in &block.runs {
-            // A line break ends the line the source ended: the estimator measures the same break
-            // the drawing pass takes, so a page's height does not depend on which one ran.
-            if super::breaks::place(&mut placed, run, egui::pos2(x, y), shape.size, index) {
-                // The next line starts below the tallest glyph of the one just closed, not a
-                // nominal line below its top: a CJK run is taller than the body size.
+            // A break ends the line it closed and keeps its rectangle at the start of the next one,
+            // where the caret that follows it is drawn: the two passes must agree about both.
+            if super::breaks::is_break(run) {
                 y = super::breaks::below(&placed, index, y + shape.size);
                 x = origin.x + indent;
+                placed.push(super::breaks::drawn(run.clone(), egui::pos2(x, y), shape.size, index));
                 continue;
             }
             let job = egui::text::LayoutJob::simple(

@@ -51,22 +51,6 @@ pub(super) fn drawn(run: Run, at: egui::Pos2, height: f32, block: usize) -> Draw
     Drawn { run, rect, block, galley: None, cell: None }
 }
 
-/// Record a break where the estimator put it, and say whether the run was one.
-///
-/// The estimator and the drawing pass must agree about where a line ends, or the page's height
-/// depends on which of them ran last.
-pub(super) fn place(
-    placed: &mut Vec<Drawn>, run: &Run, at: egui::Pos2, height: f32, block: usize,
-) -> bool {
-    match is_break(run) {
-        true => {
-            placed.push(drawn(run.clone(), at, height, block));
-            true
-        }
-        false => false,
-    }
-}
-
 #[cfg(test)]
 #[path = "breaks_tests.rs"]
 mod tests;

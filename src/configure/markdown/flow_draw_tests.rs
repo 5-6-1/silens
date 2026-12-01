@@ -69,3 +69,23 @@ fn a_picture_that_is_not_there_leaves_the_words_alone() {
         "nothing to draw, so the alt text stays a word: {drawn:?}"
     );
 }
+
+#[test]
+fn the_break_of_a_line_sits_where_the_next_line_starts() {
+    let drawn = placed("abc\\\ndef\n");
+    let first = drawn.iter().find(|run| run.run.text == "abc").expect("the first line");
+    let brk = drawn.iter().find(|run| run.run.text == "\n").expect("the break");
+    let second = drawn.iter().find(|run| run.run.text == "def").expect("the second line");
+    assert!(
+        brk.rect.min.y >= first.rect.max.y - 1.0,
+        "the break is on the line it opened, not the one it closed: {:?} then {:?}",
+        first.rect,
+        brk.rect
+    );
+    assert!(
+        (brk.rect.min.y - second.rect.min.y).abs() < 1.0,
+        "the break shares its line with the words that follow it: {:?} then {:?}",
+        brk.rect,
+        second.rect
+    );
+}
