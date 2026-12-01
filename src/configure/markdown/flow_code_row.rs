@@ -139,11 +139,11 @@ pub(super) fn row(
         ui.ctx().data_mut(|data| data.insert_temp(busy_id(), frame));
     }
     let escape = focused && ui.input(|input| input.key_pressed(egui::Key::Escape));
-    let entered = response.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
+    let left = response.lost_focus();
     if escape {
         text = current.clone();
         ui.memory_mut(|memory| memory.surrender_focus(id));
-    } else if entered || (!focused && text != current) {
+    } else if left {
         // Leaving the row keeps what was typed: a reader who clicks back into the page meant to
         // keep the language they wrote, and losing it on the way out is the field forgetting.
         let wanted = text.trim().to_owned();
@@ -151,6 +151,10 @@ pub(super) fn row(
             push(ui.ctx(), Command::Edit { span: span.clone(), text: wanted.clone() });
             text = wanted;
         }
+    } else if !focused {
+        // Out of the row, the field follows the document instead of the other way round: an undo
+        // that takes the language back would otherwise be typed over again by a stale buffer.
+        text = current.clone();
     }
     ui.memory_mut(|memory| {
         memory.data.insert_temp(buffer_id(start), text.clone());

@@ -206,3 +206,13 @@ fn an_empty_ordered_item_keeps_its_number_as_text() {
     let blocks = blocks("1. \n");
     assert_eq!(blocks[0].runs[0].text, "1.");
 }
+
+#[test]
+fn a_task_with_nothing_left_keeps_no_box() {
+    // `- [ ]` typed and left empty is a line of text, not a task: a box beside the `-[ ]` it was
+    // written from would say the line is both at once.
+    let blocks = blocks("- [ ] \n");
+    assert_eq!(blocks[0].kind, Kind::Paragraph);
+    assert_eq!(blocks[0].task, None);
+    assert_eq!(blocks[0].runs[0].text, "-[ ]");
+}

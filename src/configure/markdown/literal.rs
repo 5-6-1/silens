@@ -28,7 +28,14 @@ pub(crate) fn literal_span(blocks: &mut [Block], source: &str, lit: Range<usize>
         if span.is_empty() {
             return;
         }
-        literal_span(blocks, source, span);
+        // One line, not the whole block: a paragraph with a hard break in it is two lines on
+        // screen, and a reader who deleted a character on the second one did not ask to see the
+        // first one's marks.
+        let line = line_at(source, &span, at);
+        if line.is_empty() {
+            return;
+        }
+        literal_span(blocks, source, line);
         return;
     }
     for block in blocks.iter_mut() {
@@ -41,6 +48,14 @@ pub(crate) fn literal_span(blocks: &mut [Block], source: &str, lit: Range<usize>
         }
         split(block, source, &lit);
     }
+}
+
+/// The bytes of the line `at` sits on, kept inside `block`: a break splits what the reader sees.
+fn line_at(source: &str, block: &Range<usize>, at: usize) -> Range<usize> {
+    let at = at.min(source.len());
+    let start = source[..at].rfind('\n').map_or(block.start, |break_at| break_at + 1);
+    let end = source[at..].find('\n').map_or(block.end, |break_at| at + break_at);
+    start.max(block.start)..end.min(block.end)
 }
 
 /// One block's runs, with the edit's own bytes taken out of whatever the parser made of them.

@@ -56,7 +56,20 @@ fn a_deletion_at_the_end_of_the_document_draws_only_its_own_block() {
     let mut blocks = map::blocks(source);
     literal_span(&mut blocks, source, 4..4);
     let texts: Vec<&str> = blocks.iter().flat_map(|b| &b.runs).map(|r| r.text.as_str()).collect();
-    assert_eq!(texts.concat(), "abc\n", "the line is drawn once, not over and over: {texts:?}");
+    assert_eq!(texts.concat(), "abc", "the line is drawn once, not over and over: {texts:?}");
+}
+
+#[test]
+fn a_deletion_on_the_second_line_leaves_the_first_one_rendered() {
+    // A hard break makes two lines of one block; deleting a character on the second one must not
+    // put the first one's marks back on screen.
+    let source = "段落 **粗体**\\\n1\n";
+    let mut blocks = map::blocks(source);
+    let at = source.find('1').expect("the second line");
+    literal_span(&mut blocks, source, at..at);
+    let first: Vec<Style> =
+        blocks[0].runs.iter().filter(|run| run.source.end <= at).map(|r| r.style).collect();
+    assert!(first.contains(&Style::Bold), "the first line keeps its bold: {first:?}");
 }
 
 #[test]

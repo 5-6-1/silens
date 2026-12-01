@@ -332,6 +332,9 @@ pub(super) fn surface_item(block: &mut super::map::Block, source: &str) {
     // itself forever. A marker alone is not structure, so nothing needs escaping.
     let text = source[marker.clone()].trim_end().replacen(' ', "", 1);
     block.kind = super::map::Kind::Paragraph;
+    // The box goes with the item it belonged to: `- [ ]` with nothing after it is a line of text
+    // again, and a box drawn beside the `-[ ]` it was written from would say the line is both.
+    block.task = None;
     block.runs.push(super::map::Run {
         text,
         source: marker,
