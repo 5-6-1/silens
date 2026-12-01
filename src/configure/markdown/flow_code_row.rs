@@ -114,7 +114,8 @@ pub(super) fn row(
     let Some((span, current)) = info(source, block) else {
         return;
     };
-    let small = egui::TextStyle::Small.resolve(ui.style());
+    // One step under the body, the same step the row's height was measured with.
+    let label = egui::TextStyle::Body.resolve(ui.style()).size - 1.0;
     let start = block.source.start;
     let id = field_id(start);
     let mut text = ui.memory_mut(|memory| {
@@ -125,7 +126,7 @@ pub(super) fn row(
         .frame(egui::Frame::NONE)
         .desired_width(f32::INFINITY)
         .margin(egui::Margin::symmetric(10, 0))
-        .font(egui::FontId::new(small.size, egui::FontFamily::Monospace))
+        .font(egui::FontId::new(label, egui::FontFamily::Monospace))
         .text_color(palette.text3)
         .hint_text("语言");
     let room =

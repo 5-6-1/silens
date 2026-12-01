@@ -9,10 +9,12 @@ pub(crate) fn start(
     ui: &mut egui::Ui, block: &map::Block, index: usize, origin: egui::Pos2, width: f32,
 ) -> Drawn {
     let language = block.lang.as_deref().filter(|language| !language.is_empty());
-    let small = egui::TextStyle::Small.resolve(ui.style());
+    // The row names the language in one step less than the code it describes, and it is that
+    // step — not a fraction of the body size — that the reference viewer's row is measured by.
+    let label = egui::TextStyle::Body.resolve(ui.style()).size - 1.0;
     // The row is always there: a fence with no language still has a place to name one, and the
     // separator under it is what tells the code apart from the row that describes it.
-    let height = small.size + 4.0;
+    let height = label + 4.0;
     let rect = egui::Rect::from_min_size(origin, egui::vec2(width, height));
     // Nothing is painted here. The word on this row is a field and the button beside it is a
     // widget, and both have to exist on every frame — a repaint hands these rectangles back
@@ -83,7 +85,9 @@ fn job(block: &map::Block, size: f32) -> egui::text::LayoutJob {
     crate::text::highlight::highlighter().job(
         &block.text(),
         block.lang.as_deref(),
-        egui::FontId::monospace(size - 1.0),
+        // Code is the body's own size: a reader who picked 13 to read at should not find the one
+        // part of the page they must read most carefully set a point smaller.
+        egui::FontId::monospace(size),
     )
 }
 
@@ -144,12 +148,12 @@ mod tests {
             anchor = Some(start(ui, &blocks[0], 0, egui::pos2(20.0, 30.0), 300.0));
         });
         let anchor = anchor.expect("a fence anchor");
-        let small = egui::TextStyle::Small.resolve(&egui::Style::default());
+        let label = egui::TextStyle::Body.resolve(&egui::Style::default()).size - 1.0;
         assert_eq!(anchor.run.text, "rust");
         assert!(anchor.run.source.is_empty());
         assert_eq!(
             anchor.rect,
-            egui::Rect::from_min_size(egui::pos2(20.0, 30.0), egui::vec2(300.0, small.size + 4.0),)
+            egui::Rect::from_min_size(egui::pos2(20.0, 30.0), egui::vec2(300.0, label + 4.0))
         );
         let code = egui::Rect::from_min_size(egui::pos2(30.0, 54.0), egui::vec2(100.0, 20.0));
         let furniture = chrome(Some(&anchor), anchor.rect.union(code), crate::theme::active());

@@ -284,7 +284,9 @@ fn label_for(
 /// the bold CJK face behind them, which is what keeps 中文 bold inside a sentence.
 fn face_of(run: &map::Run, family: &egui::FontFamily, size: f32) -> egui::FontId {
     match run.style {
-        map::Style::Code => egui::FontId::monospace(size - 1.0),
+        // Inline code is the body size: the monospace face already sets it apart from the
+        // sentence around it, and shrinking it only made the one word worth reading hardest.
+        map::Style::Code => egui::FontId::monospace(size),
         map::Style::Bold => egui::FontId::new(size, egui::FontFamily::Name("bold".into())),
         map::Style::Italic => egui::FontId::new(size, egui::FontFamily::Name("italic".into())),
         map::Style::BoldItalic => {
