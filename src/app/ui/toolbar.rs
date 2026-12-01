@@ -2,11 +2,13 @@
 //!
 //! The middle of the bar was empty, and it is the one strip that is always on screen and never
 //! scrolls away, so it is where a handful of one-press commands belong. Which ones is the
-//! reader's choice (`tools = save, undo, find` in the settings file, or the 视图 menu), and an
+//! reader's choice (`tools = goto` in the settings file, or the 视图 menu), and an
 //! unknown name is simply not drawn — a settings file shared with a later build must not break.
 //!
 //! The row stays short on purpose: every icon is a promise that the command is worth its width,
-//! so a tool only exists here when it has an `Action` behind it and a key in the menus.
+//! so a tool only exists here when it has an `Action` behind it and a key in the menus. Save,
+//! undo, redo and find are not among them: they are keys the hand already knows, and a button
+//! for each of them only crowded out the ones that are not.
 
 use super::icons::Glyph;
 use crate::*;
@@ -14,24 +16,16 @@ use crate::*;
 /// One tool the reader can put in the bar.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Tool {
-    Save,
-    Undo,
-    Redo,
-    Find,
     Goto,
 }
 
 impl Tool {
     /// Every tool, in the order the 视图 menu lists them.
-    pub(crate) const ALL: [Self; 5] = [Self::Save, Self::Undo, Self::Redo, Self::Find, Self::Goto];
+    pub(crate) const ALL: [Self; 1] = [Self::Goto];
 
     /// The name the settings file uses.
     pub(crate) fn name(self) -> &'static str {
         match self {
-            Self::Save => "save",
-            Self::Undo => "undo",
-            Self::Redo => "redo",
-            Self::Find => "find",
             Self::Goto => "goto",
         }
     }
@@ -39,10 +33,6 @@ impl Tool {
     /// What the row is called in the menu.
     pub(crate) fn label(self) -> &'static str {
         match self {
-            Self::Save => "保存",
-            Self::Undo => "撤销",
-            Self::Redo => "重做",
-            Self::Find => "查找",
             Self::Goto => "跳行",
         }
     }
@@ -50,20 +40,12 @@ impl Tool {
     /// The chord the menu row already shows, so the bar and the menu cannot disagree.
     pub(crate) fn shortcut(self) -> &'static str {
         match self {
-            Self::Save => "Ctrl+S",
-            Self::Undo => "Ctrl+Z",
-            Self::Redo => "Ctrl+Shift+Z",
-            Self::Find => "Ctrl+F",
             Self::Goto => "Ctrl+G / F4",
         }
     }
 
     pub(crate) fn glyph(self) -> Glyph {
         match self {
-            Self::Save => Glyph::Save,
-            Self::Undo => Glyph::Undo,
-            Self::Redo => Glyph::Redo,
-            Self::Find => Glyph::Find,
             Self::Goto => Glyph::Goto,
         }
     }
@@ -71,10 +53,6 @@ impl Tool {
     /// The action a press runs: the same one the menu row runs.
     pub(crate) fn action(self) -> Action {
         match self {
-            Self::Save => Action::Save,
-            Self::Undo => Action::Undo,
-            Self::Redo => Action::Redo,
-            Self::Find => Action::Find,
             Self::Goto => Action::Goto,
         }
     }

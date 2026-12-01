@@ -36,14 +36,14 @@ fn an_empty_tool_list_draws_nothing() {
 /// Every configured tool takes a button, and an unknown name takes none.
 #[test]
 fn every_configured_tool_draws_a_button() {
-    let one = width_for(&["save"]);
-    let four = width_for(&["save", "undo", "redo", "find"]);
+    let one = width_for(&["goto"]);
     assert!(one > 20.0, "one tool should be about a button wide, was {one}");
-    // Four buttons instead of one: three more 24 px squares and their spacing.
-    assert!(four > one + 3.0 * 20.0, "four tools should be wider than one, {one} vs {four}");
     // A name this build does not know is skipped rather than drawn blank.
     assert!(
-        (width_for(&["save", "no_such_tool"]) - one).abs() < 0.5,
+        (width_for(&["goto", "no_such_tool"]) - one).abs() < 0.5,
         "an unknown name must take no room"
     );
+    // Save, undo, redo and find are keys, not buttons: a settings file that still names them
+    // must draw nothing rather than a row of icons the reader asked to be rid of.
+    assert_eq!(width_for(&["save", "undo", "redo", "find"]), 0.0);
 }
