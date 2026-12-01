@@ -266,3 +266,50 @@ fn a_press_on_a_task_box_asks_for_a_toggle() {
         drawn.iter().find(|run| run.run.text.contains("待办")).expect("the words follow the box");
     assert_eq!(task_at(&drawn, words.rect.center()), None, "the words are text, not a box");
 }
+
+/// A letter taken out of a word the page already renders leaves the word rendered: the reader
+/// deleted something they could see, so no mark appears on screen because of it.
+#[test]
+fn a_deletion_inside_a_rendered_word_opens_no_window() {
+    let source = "**abc**\n";
+    let at = source.find('b').expect("the letter") + 1;
+    assert_eq!(super::typed_window(None, at..at, 0), None, "nothing was typed");
+    let mut page = super::Page::new();
+    page.typed(at..at, 0);
+    assert_eq!(page.literal(), None, "the bold word stays bold");
+}
+
+/// Typing `1` after a bold `a` shows the `1` as written and keeps the bold `a` bold; the window
+/// sits on the new byte, not on the word before it.
+#[test]
+fn typing_after_a_rendered_word_opens_the_window_on_the_new_byte() {
+    let source = "**a1**\n";
+    let at = source.find('1').expect("the typed byte");
+    let lit = super::typed_window(None, at..at, 1).expect("the byte typed");
+    assert_eq!(lit, at..at + 1);
+}
+
+/// A window already open follows the reader's deletions: the marks they are looking at are the
+/// marks they are editing, and the window shrinks with the text instead of swallowing its marks.
+#[test]
+fn a_deletion_inside_an_open_window_shrinks_it() {
+    // `**a*` is on screen as written after the backspace; the next one takes the star.
+    let lit = super::typed_window(Some(0..4), 3..4, 0).expect("the window is still open");
+    assert_eq!(lit, 0..3, "the star goes, the window stays on the word");
+    assert_eq!(super::typed_window(Some(0..3), 2..3, 0), Some(0..2));
+}
+
+/// When the last byte a window held is deleted the window closes, and the page renders again.
+#[test]
+fn deleting_the_last_byte_of_a_window_closes_it() {
+    assert_eq!(super::typed_window(Some(0..1), 0..1, 0), None);
+    assert_eq!(super::typed_window(Some(4..5), 4..5, 0), None);
+}
+
+/// Typing on after a deletion keeps the same window, so a word written over a deleted one is drawn
+/// as written from where the reader began.
+#[test]
+fn typing_into_an_open_window_extends_it() {
+    let lit = super::typed_window(Some(0..3), 2..2, 1).expect("the window stays open");
+    assert_eq!(lit, 0..4);
+}

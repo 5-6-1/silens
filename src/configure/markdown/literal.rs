@@ -60,8 +60,9 @@ fn line_at(source: &str, block: &Range<usize>, at: usize) -> Range<usize> {
 
 /// One block's runs, with the edit's own bytes taken out of whatever the parser made of them.
 ///
-/// A run that covers any of those bytes is dropped there — even a `Bold` one: the reader is still
-/// writing `**a**`, so the word is not bold until they ask for a new projection.
+/// The bytes just written are drawn as characters; the rest of the run keeps its style. A bold
+/// word is cut by its **own** text, not by its source bytes: `**a**` holds `a` at offset two, and
+/// cutting it at a byte offset would take the marks with it and put them back on screen.
 fn split(block: &mut Block, source: &str, lit: &Range<usize>) {
     // A marker is structure, not text: the line drawn as written still shows its bullet or its
     // hashes as the marker it is, so the run of typed bytes starts after it.
@@ -83,22 +84,21 @@ fn split(block: &mut Block, source: &str, lit: &Range<usize>) {
             runs.push(run);
             continue;
         }
-        let covered = source.get(span.clone()).is_some_and(|text| text == run.text);
-        if covered {
-            let head = span.start..typed.start.clamp(span.start, span.end);
-            if !head.is_empty() && fits(source, &head) {
-                runs.push(styled(source, &head, &run));
-            }
+        // Where the run's own text sits inside the bytes it was parsed from. A run that cannot be
+        // located keeps nothing: it is all marks and no word, and the typed bytes replace it.
+        let Some(text) = locate(source, &run) else { continue };
+        let text_end = text + run.text.len();
+        let head_end = typed.start.clamp(text, text_end);
+        if head_end > text {
+            runs.push(sliced(&run, text, text..head_end));
         }
         if !inserted {
             runs.push(plain(source, typed.clone()));
             inserted = true;
         }
-        if covered {
-            let tail = typed.end.clamp(span.start, span.end)..span.end;
-            if !tail.is_empty() && fits(source, &tail) {
-                runs.push(styled(source, &tail, &run));
-            }
+        let tail_start = typed.end.clamp(text, text_end);
+        if tail_start < text_end {
+            runs.push(sliced(&run, text, tail_start..text_end));
         }
     }
     if !inserted {
@@ -107,6 +107,18 @@ fn split(block: &mut Block, source: &str, lit: &Range<usize>) {
     runs.sort_by_key(|run| run.source.start);
     block.runs = runs;
     hide_breaks(block, source);
+}
+
+/// Where the run's visible text starts inside the bytes the parser gave it.
+///
+/// A plain run is its own text. A bold or italic one is not: the marks around the word belong to
+/// the run's source range and are not part of what the reader sees, so the text has to be found.
+fn locate(source: &str, run: &Run) -> Option<usize> {
+    let bytes = source.get(run.source.clone())?;
+    if bytes == run.text {
+        return Some(run.source.start);
+    }
+    bytes.find(run.text.as_str()).map(|at| run.source.start + at)
 }
 
 /// A break written as a trailing backslash is not a character the reader reads: while the line is
@@ -178,10 +190,15 @@ fn plain(source: &str, span: Range<usize>) -> Run {
 }
 
 /// The part of `run` that lies outside the edit: same style, same target, its own bytes.
-fn styled(source: &str, span: &Range<usize>, run: &Run) -> Run {
+///
+/// `text` is where the run's visible text begins in the file; `part` is the slice of that text to
+/// keep, so a bold word cut in half keeps its style on the half that is left.
+fn sliced(run: &Run, text: usize, part: Range<usize>) -> Run {
+    let from = part.start - text;
+    let to = part.end - text;
     Run {
-        text: source.get(span.clone()).unwrap_or("").to_owned(),
-        source: span.clone(),
+        text: run.text.get(from..to).unwrap_or("").to_owned(),
+        source: part,
         style: run.style,
         url: run.url.clone(),
         picture: None,

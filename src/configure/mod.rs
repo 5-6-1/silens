@@ -175,8 +175,8 @@ pub trait Render {
     /// The shell ran a command that changed the document: project the file again.
     fn refreshed(&mut self) {}
 
-    /// The reader typed `span` bytes into the file: show those characters now, render the rest.
-    fn typed(&mut self, _span: std::ops::Range<usize>) {}
+    /// The reader typed: `span` is the range the edit covered, `len` the bytes it wrote there.
+    fn typed(&mut self, _span: std::ops::Range<usize>, _len: usize) {}
 
     /// Whether a projection still wants the frame it asked for after the last one was drawn.
     fn wants_repaint(&self) -> bool {

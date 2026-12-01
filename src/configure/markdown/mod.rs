@@ -76,8 +76,8 @@ impl Render for MarkdownRender {
     }
 
     /// Typing shows the words at once; the markup they spell out waits for 「刷新」.
-    fn typed(&mut self, span: std::ops::Range<usize>) {
-        self.page.typed(span);
+    fn typed(&mut self, span: std::ops::Range<usize>, len: usize) {
+        self.page.typed(span, len);
     }
 
     /// The page owes a projection it has not been able to draw yet.

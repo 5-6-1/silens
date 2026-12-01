@@ -60,6 +60,26 @@ fn a_deletion_at_the_end_of_the_document_draws_only_its_own_block() {
 }
 
 #[test]
+fn a_window_inside_a_code_span_keeps_the_code_on_both_sides() {
+    // The marks of every inline style are source bytes the reader never sees, so cutting a run in
+    // half has to be done on its own text, not on the bytes of its range.
+    let source = "`abc`";
+    let mut blocks = map::blocks(source);
+    literal_span(&mut blocks, source, 2..3);
+    let runs: Vec<(String, Style)> =
+        blocks.iter().flat_map(|b| &b.runs).map(|r| (r.text.clone(), r.style)).collect();
+    assert_eq!(
+        runs,
+        vec![
+            ("a".to_owned(), Style::Code),
+            ("b".to_owned(), Style::Plain),
+            ("c".to_owned(), Style::Code),
+        ],
+        "the code around the typed letter stays code"
+    );
+}
+
+#[test]
 fn a_deletion_on_the_second_line_leaves_the_first_one_rendered() {
     // A hard break makes two lines of one block; deleting a character on the second one must not
     // put the first one's marks back on screen.

@@ -292,10 +292,10 @@ impl App {
     /// Execute a command a renderer raised (WebView shortcuts arrive this way).
     pub(crate) fn run_command(&mut self, command: configure::Command) {
         let structural = command.structural();
-        // The bytes an edit put into the file: the page draws those as characters and renders the
-        // rest of itself, so what the reader just wrote appears without unrendering the page.
+        // What an edit covered and what it wrote: the page draws those bytes as characters and
+        // renders the rest of itself, so what the reader just wrote appears without unrendering it.
         let typed = match &command {
-            configure::Command::Edit { span, text } => Some(span.start..span.start + text.len()),
+            configure::Command::Edit { span, text } => Some((span.clone(), text.len())),
             _ => None,
         };
         match command {
@@ -340,11 +340,11 @@ impl App {
         }
         if structural && let Some(render) = self.render.as_mut() {
             render.refreshed();
-        } else if let Some(span) = typed
+        } else if let Some((span, len)) = typed
             && let Some(render) = self.render.as_mut()
         {
             // The words have to appear as they are typed; only the marks around them wait.
-            render.typed(span);
+            render.typed(span, len);
         }
     }
 }
