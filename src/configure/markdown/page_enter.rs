@@ -87,7 +87,8 @@ fn prose(source: &str, start: usize, end: usize, caret: usize) -> &'static str {
 fn above(source: &str, start: usize, marker: Option<Range<usize>>) -> Answer {
     // Two Enters make a paragraph: the break the first one wrote becomes the blank line between
     // paragraphs, in one edit, so the pair is still one undo.
-    if start >= 2 && &source[start - 2..start] == "\\\n" {
+    // Bytes, not characters: `start` can sit inside a character, and a slice there panics.
+    if start >= 2 && &source.as_bytes()[start - 2..start] == b"\\\n" {
         return Answer::Edit(start - 2..start, "\n\n".to_owned());
     }
     let open = marker.as_ref().map(|span| &source[span.clone()]);

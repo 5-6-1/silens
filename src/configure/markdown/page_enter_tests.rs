@@ -87,6 +87,13 @@ fn enter_above_a_paragraph_opens_a_blank_line() {
 }
 
 #[test]
+fn a_line_above_a_chinese_item_opens_an_item_of_its_own() {
+    // Two bytes before this line fall inside the `项` of the line above: read as text they panic.
+    let source = "- 第一项\n- 第二项";
+    assert_eq!(typed(source, 12, false), "- 第一项\n- \n- 第二项");
+}
+
+#[test]
 fn a_quote_continues_its_bar() {
     assert_eq!(typed("> q", 3, false), "> q\n> ");
 }
