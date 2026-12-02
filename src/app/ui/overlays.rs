@@ -39,6 +39,7 @@ impl App {
                 self.answer_pending(choice, ctx);
             }
         }
+        self.rename_card(ctx);
         if self.goto_open {
             let mut open = true;
             let mut jump = None;

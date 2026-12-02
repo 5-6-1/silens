@@ -80,7 +80,6 @@ impl App {
 
     pub(crate) fn tabs_ui(&mut self, ui: &mut egui::Ui) {
         let mut switch_to = None;
-        let mut rename_done: Option<(usize, String)> = None;
         let mut close = None;
         let mut plus_clicked = false;
 
@@ -143,36 +142,10 @@ impl App {
                             }
                         });
 
-                        let renaming =
-                            self.renaming.as_ref().is_some_and(|(target, _)| *target == index);
-                        if renaming {
-                            if let Some((_, buffer)) = self.renaming.as_mut() {
-                                let edit_rect = egui::Rect::from_min_max(
-                                    rect.left_top() + egui::vec2(8.0, 3.0),
-                                    rect.right_bottom() - egui::vec2(34.0, 3.0),
-                                );
-                                let edit = ui.put(
-                                    edit_rect,
-                                    egui::TextEdit::singleline(buffer)
-                                        .font(egui::FontId::proportional(12.5))
-                                        .frame(egui::Frame::NONE)
-                                        .margin(egui::Margin::symmetric(2, 2)),
-                                );
-                                if !self.rename_focused {
-                                    edit.request_focus();
-                                    self.rename_focused = true;
-                                }
-                                let enter = ui.input(|input| input.key_pressed(egui::Key::Enter));
-                                let escape = ui.input(|input| input.key_pressed(egui::Key::Escape));
-                                if enter {
-                                    rename_done = Some((index, buffer.clone()));
-                                } else if escape {
-                                    rename_done = Some((index, String::new()));
-                                } else if edit.lost_focus() {
-                                    rename_done = Some((index, buffer.clone()));
-                                }
-                            }
-                        } else {
+                        // Renaming happens on a card of its own (`rename_card`): the field that
+                        // used to live here was invisible on the chip and let every key through to
+                        // the document behind it.
+                        {
                             // The type bar, then the title, then the extension: a
                             // glance tells code from prose without reading the name.
                             let kind = extension.as_deref().map_or_else(theme::text3, type_colour);
@@ -267,12 +240,6 @@ impl App {
 
         if plus_clicked {
             self.new_untitled();
-        }
-        if let Some((index, name)) = rename_done {
-            self.renaming = None;
-            if !name.trim().is_empty() {
-                self.apply_rename(index, name);
-            }
         }
         if let Some(index) = switch_to {
             self.activate(index);

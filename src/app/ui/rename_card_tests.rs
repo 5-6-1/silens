@@ -1,0 +1,65 @@
+//! The rename card: it is visible, it owns the keyboard, and Enter commits.
+
+use egui::{Event, Key, Modifiers};
+
+fn frame(events: Vec<Event>, mut step: impl FnMut(&egui::Context)) {
+    let ctx = egui::Context::default();
+    let input = egui::RawInput { events, ..Default::default() };
+    let _ = crate::test_frame::run(&ctx, input, |ui| step(ui.ctx()));
+}
+
+fn key(key: Key) -> Event {
+    Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE }
+}
+
+/// While the card is up, every key is taken: renaming used to type into the document as well.
+#[test]
+fn renaming_takes_the_keys() {
+    let mut app = crate::App::new();
+    app.tabs.push(crate::Document::untitled());
+    app.state.push(crate::TabState {
+        edit: crate::TabEdit {
+            editor: Some(crate::app::doc::Doc::new("text".to_owned())),
+            ..crate::TabEdit::default()
+        },
+        ..crate::TabState::default()
+    });
+    app.active = 0;
+    app.renaming = Some((0, "text".to_owned()));
+    let mut left = 0;
+    frame(vec![Event::Text("x".to_owned()), key(Key::Enter)], |ctx| {
+        assert!(app.rename_keys(ctx), "the card takes the keyboard");
+        left = ctx.input(|input| {
+            input.events.iter().filter(|event| !matches!(event, Event::WindowFocused(_))).count()
+        });
+    });
+    assert_eq!(left, 0, "nothing is left for the body: {left}");
+    assert_eq!(app.rename_go, Some(true), "Enter says commit");
+}
+
+/// Esc says cancel, and the document is untouched either way.
+#[test]
+fn escape_cancels_a_rename() {
+    let mut app = crate::App::new();
+    app.tabs.push(crate::Document::untitled());
+    app.state.push(crate::TabState::default());
+    app.active = 0;
+    app.renaming = Some((0, "old".to_owned()));
+    frame(vec![key(Key::Escape)], |ctx| {
+        app.rename_keys(ctx);
+    });
+    assert_eq!(app.rename_go, Some(false), "Esc says cancel");
+    assert!(app.renaming.is_some(), "the card waits for its answer to be applied");
+}
+
+/// Without a card the keys are left exactly as they are.
+#[test]
+fn no_card_means_no_interference() {
+    let mut app = crate::App::new();
+    let mut left = 0;
+    frame(vec![Event::Text("x".to_owned())], |ctx| {
+        assert!(!app.rename_keys(ctx));
+        left = ctx.input(|input| input.events.len());
+    });
+    assert_eq!(left, 1, "the text stays for the document");
+}

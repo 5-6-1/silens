@@ -94,6 +94,8 @@ pub(crate) struct App {
     pub(crate) renaming: Option<(usize, String)>,
     /// Whether the rename field grabbed focus already.
     pub(crate) rename_focused: bool,
+    /// What the reader answered on the rename card, read before the body sees the keys.
+    pub(crate) rename_go: Option<bool>,
     /// The link dialog's answer so far: what the link says, and where it points.
     /// Close that is waiting for the unsaved-changes answer.
     pub(crate) pending: Option<Pending>,
@@ -203,6 +205,7 @@ impl App {
             outline_width: 260.0,
             renaming: None,
             rename_focused: false,
+            rename_go: None,
             pending: None,
             notice: None,
             notices: app::notice_log::NoticeLog::default(),
