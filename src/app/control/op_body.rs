@@ -175,6 +175,11 @@ impl App {
         let Some(doc) = state.edit.editor.as_mut() else {
             return Reply::error("没有打开的标签");
         };
+        // Line numbers start at 1; `0` used to underflow and be reported as a command that does
+        // not exist.
+        if line == Some(0) {
+            return Reply::error("行号从 1 开始");
+        }
         let row = match line {
             Some(line) => line - 1,
             None => doc.line_col(doc.caret()).0,

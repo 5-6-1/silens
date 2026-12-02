@@ -161,3 +161,16 @@ fn only_the_row_under_the_pointer_and_the_folded_headers_own_the_arrow_slot() {
     assert!(super::super::fold_gutter::takes_the_number(Some(&folds), None, 2, 2));
     assert!(!super::super::fold_gutter::takes_the_number(Some(&folds), None, 0, 0));
 }
+
+/// A row inside a folded block is not on screen: asking to fold it must not open the block that
+/// hides it.
+#[test]
+fn folding_a_hidden_row_leaves_the_folds_alone() {
+    let mut folds = Folds::default();
+    folds.fold(1, 10);
+    assert_eq!(folds.len(), 1, "the block is folded");
+    let doc = crate::app::doc::Doc::new("x\n".repeat(20));
+    folds.toggle(&doc, 5);
+    assert_eq!(folds.len(), 1, "the outer fold is still there");
+    assert!(folds.is_header(1));
+}

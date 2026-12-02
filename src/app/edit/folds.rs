@@ -276,8 +276,9 @@ impl Folds {
             self.unfold(row);
             return;
         }
-        if let Some(fold) = self.covering(row) {
-            self.unfold(fold.start);
+        // A row inside a folded block is not on screen, so there is nothing to fold: this used
+        // to unfold the outer block instead, which read as "asking to fold threw my folds away".
+        if self.covering(row).is_some() {
             return;
         }
         if let Some(end) = self.block_end(doc, row) {
