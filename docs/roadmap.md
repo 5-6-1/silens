@@ -3,10 +3,15 @@
 Markdown 页面的清单已经清空（见 [markdown-edit.md](markdown-edit.md)）。这份文件记的是**离开 Markdown
 之后往哪走**：每一条都先写代码里的依据，再写要动哪里、代价多大，最后写我的判断。
 
-结论先行：**先修编码，再补多光标，然后是十六进制配置；CSV 与跨文件替换排队；Markdown 方言只补到
-「读得对」为止，不追新语法。**
+结论先行：**先修编码（已做完），再补多光标，然后是十六进制配置；CSV 与跨文件替换排队；Markdown 方言
+只补到「读得对」为止，不追新语法。**
 
-## 一、保存保持原编码（先做，这是 bug 不是功能）
+## 一、保存保持原编码（**已完成**，2026-12-03，`42bb7b0`）
+
+落地情况：`src/encoding.rs` 有了 `encode(text, label)`（UTF-8 / UTF-8 BOM / UTF-16 LE / UTF-16 BE / GBK），
+`src/app/edit/save.rs` 的 `save()` 与 `save_as_to()` 都按读进来的 label 编回去，并在
+`state.file.binary == Some(true)` 时拒绝写盘（以前二进制页的文本窗口是空的，`save` 会把文件写成 0 字节）。
+下面保留原先的判断依据，作为这段历史与「为什么这样排第一」的记录。
 
 现状：`src/app/edit/save.rs` 的 `save()` 只把行尾转成 `convert_line_endings(&text, line_ending_expanded)`，
 然后 `std::fs::write(&path, written.as_bytes())`。`save_as_to()` 同样只转行尾。全仓库除了

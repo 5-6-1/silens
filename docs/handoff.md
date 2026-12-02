@@ -581,3 +581,31 @@ Markdown 曾经有两个视图（源码 / 渲染），被否决（m22146「蠢�
 `self.aspect().edits() && !self.editable()`——「有编辑侧却不许写」就是只读，别的一律不是。
 三个回答从此出自两个事实，无法再互相打架；`the_two_properties_cover_the_registry` 补上了
 原先缺的反向断言。**没有**把只读配置改成 `Aspect::Render`：它是编辑器，要有光标、选区、查找与行数。
+
+## 十三、2026-12-03 保存写回原编码、二进制页拒写、控制文件自愈
+
+测试报告里最危险的一条是 `--cmd save` 把一个 12 B 的 PNG 写成 0 字节还回「已保存」。根因不是
+`active_text()` 返回空串那么简单：二进制页在 `src/app/control/files.rs` 里只把文本窗口的 `eof`
+置真，文档仍然是 `Data::Text`，于是 `active_text()` 照样给出 `Some((path, ""))`，`fs::write`
+就把空串落了盘。现在 `src/app/edit/save.rs` 的 `save()` / `save_as_to()` 在
+`state.file.binary == Some(true)` 时先答两行（`已保存` 的相反面：`error: 这个文件不是文本，没有可保存的内容`）
+直接返回，一个字节都不写。
+
+同一处还补上了编码：`crate::encoding::encode(text, label)` 与 `decode` 用同一张表（UTF-8 / UTF-8 BOM /
+UTF-16 LE / UTF-16 BE / GBK），`saved_encoding()` 优先取模型记下的 label，其次取文本窗口的。
+以前 GBK 文件读进来再存就变成 UTF-8 —— 再存一次每个中文字都翻倍。两条教训写进注释：
+`encoding_rs` 的 UTF-16 只有解码没有编码（`output_encoding()` 会答 UTF-8），所以 UTF-16 是自己拼字节；
+`encode_from_utf8` 吃 `&mut [u8]`，传 `&mut Vec<u8>` 会被强转成空 slice 而永远 `OutputFull`，
+一路翻倍到 112 GB 后 abort —— 必须用 `encode_from_utf8_to_vec`。
+
+控制文件那条（报告 B40）：第二个实例启动会把它自己的端口写进 `control.txt`，第一个实例从此永远
+不可达；实例被杀掉时又留下一个死端口。现在 `src/control.rs`：`Drop` 只删除**仍然写着本实例**的那份
+广告（按内容比对），`readvertise` 每 2 秒看一次文件，发现端口没人应答（`connect_timeout` 150 ms）
+就把自己的写回去。于是被杀窗口的死端口两秒内被活着的那一个接管，而活着的窗口不会互相抢。
+
+关于报告 B37「打开文件凭空多一个换行」：**它不是缺陷**。查到了物证——`%APPDATA%\just-open\backup`
+里留着测试员自己 `--cmd insert` 留下的崩溃备份：`demo_fresh.md` 的备份正文在偏移 32 处多出字面量
+`4CX`，`demo.md` 的备份在偏移 168 处多一个 `\n`（743→744 B，与他 `od -c` 看到的尾行换行一致）。
+也就是说那是他早先测试插入时写脏的缓冲区，进程被结束后备份留了下来，下次打开按设计「从崩溃备份
+恢复」并标为未保存。顺带修了一个真实的小毛病：备份正文与磁盘正文完全相同时直接丢弃（`take()` 里
+比对），免得「什么都没改」也弹一个未保存的标签。
