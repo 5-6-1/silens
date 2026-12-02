@@ -14,6 +14,21 @@ use super::helix::Range;
 use super::helix_word::{WordMotionTarget, word_move};
 use egui::{Context, Key, Modifiers};
 
+/// Whether one of hx's insert-mode chords is on this key.
+///
+/// The classic table asks this before it acts, so an insert-mode chord cannot also fire a window
+/// shortcut. `Ctrl-s` is left out on purpose: hx's checkpoint on it still runs, and the save runs
+/// too (`helix_owns` says why).
+pub(crate) fn owns(key: Key, modifiers: Modifiers) -> bool {
+    let ctrl = modifiers.ctrl || modifiers.command;
+    match key {
+        Key::W | Key::U | Key::K | Key::H | Key::D | Key::J | Key::R | Key::X if ctrl => true,
+        Key::Backspace => modifiers.alt || modifiers.shift,
+        Key::Delete => modifiers.alt,
+        _ => false,
+    }
+}
+
 /// Handle one of hx's insert-mode keys, and say whether it was one.
 pub(crate) fn chord(
     ctx: &Context, doc: &mut Doc, key: Key, modifiers: Modifiers, indent: Option<&str>,

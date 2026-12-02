@@ -121,13 +121,14 @@ impl App {
         let command = ctx.input(|input| input.modifiers.command);
         let shift = ctx.input(|input| input.modifiers.shift);
         let pressed = |key| ctx.input(|input| input.key_pressed(key));
-        // The Ctrl table belongs to the plain editor. hx gives most of these chords a meaning of
-        // its own (`C-f`/`C-b` page, `C-u`/`C-d` half-page, `C-a`/`C-x` step a number, `C-c`
-        // comments, `C-o`/`C-i` walk the jumplist), so in helix mode none of them fire: the keys
-        // reach the translator instead, and file work is on `:` and on the menus. Zoom and the
-        // function keys stay, because hx binds no verb to them.
-        let plain = !super::helix_run::enabled(ctx);
-        let classic = |key: egui::Key| plain && command && pressed(key);
+        // The Ctrl row is shared with hx, and sharing it key by key is the only way both tables
+        // can live: hx keeps the chords it binds (`helix_owns` lists them), and every other chord
+        // here — save, find, quick open, the tabs, undo — keeps working in both modes. Switching
+        // the whole row off is what this line used to do, and it left a helix user unable to save.
+        let helix = super::helix_run::enabled(ctx);
+        let classic = |key: egui::Key| {
+            command && pressed(key) && !(helix && super::helix_owns::owns(ctx, key))
+        };
         // Formatting owns its chords while a Markdown source is on screen; the check lives beside
         // the command it runs, so this file stays a table of window shortcuts.
         if self.format_chords(ctx) {

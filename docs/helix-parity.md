@@ -179,10 +179,15 @@ Ctrl-A / Ctrl-X——它们不携带文本，翻译器的字符表看不到，�
 以普通键事件到达）。现在这两类事件也进 chord 表：`Event::Cut` 是 `Ctrl-x`，`Event::Copy` 是
 `Ctrl-c`。
 
-同一件事的另一半：经典编辑器的 Ctrl 快捷键表（`Ctrl-F` 查找、`Ctrl-B` 侧栏、`Ctrl-S` 保存……）
-只在非 helix 模式下匹配（`src/app/actions.rs::handle_keys` 里的 `classic(...)`）。hx 自己占用了其中
-大半的键（`C-f`/`C-b` 翻页、`C-u`/`C-d` 半页、`C-o`/`C-i` 跳转表、`C-a`/`C-x` 数字），若两层都
-响应，一次按键会做两件事。helix 模式下的保存、退出、打开、新标签走 `:` 与菜单。
+同一件事的另一半：经典编辑器的 Ctrl 快捷键表在 helix 模式下不再整行关闭，而是逐键让出
+（`src/app/ui/actions.rs::handle_keys` 的 `classic(...)` 问 `src/configure/plain/keys/helix_owns.rs`）。
+hx 自己绑定过的键归 hx——`C-f`/`C-b` 翻页、`C-u`/`C-d` 半页、`C-o`/`C-i` 跳转表、`C-a`/`C-x` 数字、
+`C-c` 注释，插入态另有 `C-w`/`C-d`/`C-r` 一组——其余的保存、快速打开、新建、重命名、关闭、撤销
+照常生效。整行关掉的那段时间里 helix 用户连保存键都没有，保存、打开、新标签只能走 `:` 与菜单，
+那是陷阱不是模式。
+
+唯一被两边共用的是 `Ctrl-S`：hx 的 `save_selection` 仍然把当前选区压进跳转表，窗口的保存同时
+发生——一个只记位置，一个只写字节，不会互相破坏。`C-o` 因此仍能回到 `gg`、`G`、`:行` 推入的点。
 
 两处刻意的取舍：
 

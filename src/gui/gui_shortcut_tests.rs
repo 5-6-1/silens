@@ -119,6 +119,36 @@ fn the_ctrl_table_does_not_shadow_hx() {
     assert!(app.find.open, "Ctrl-F no longer opens the find bar in the plain editor");
 }
 
+/// `Ctrl-S` is the one chord that keeps saving in helix mode. hx spells `save_selection` on it
+/// and that still runs, but a window nobody can save from is a trap rather than a mode.
+#[test]
+fn control_s_still_saves_in_helix_mode() {
+    let path = std::env::temp_dir().join("just-open-shortcut-save.md");
+    std::fs::write(&path, "one\ntwo\n").expect("a temp file");
+    let mut app = crate::App::new();
+    app.tabs.push(crate::Document::open(&path).expect("a document"));
+    app.state.push(crate::TabState {
+        edit: crate::TabEdit {
+            editor: Some(crate::app::doc::Doc::new("one\ntwo\n".to_owned())),
+            saved: crate::Snapshot::of("one\ntwo\n", false),
+            ..crate::TabEdit::default()
+        },
+        ..crate::TabState::default()
+    });
+    app.active = 0;
+    app.settings.key_mode = crate::settings::KeyMode::Helix;
+    app.mode = crate::configure::Mode::Edit;
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut app, Vec::new());
+    // One typed character leaves the tab dirty, which is all the chord needs to act on.
+    frame(&ctx, &mut app, vec![Event::Text("Z".to_owned())]);
+    assert!(app.state[0].edit.dirty, "the inserted line left the tab dirty");
+    frame_with(&ctx, &mut app, vec![ctrl(egui::Key::S)], command_modifiers());
+    assert!(!app.state[0].edit.dirty, "`Ctrl-s` reached the window's save");
+    let written = std::fs::read_to_string(&path).expect("the file was written");
+    assert_eq!(written, "Zone\ntwo\n", "the typed character reached the disk");
+}
+
 /// Tab is hx's while helix keeps the keys: `A` then `Shift-tab` types ONE indent unit. The
 /// classic indent-the-line step used to run first, so the line got four spaces *and* the unit —
 /// five in front of the text, which is what the reader saw in the release build.

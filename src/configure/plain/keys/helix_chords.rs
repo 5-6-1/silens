@@ -39,6 +39,17 @@ impl Chords {
     }
 }
 
+/// Whether hx's chord table binds this Ctrl key, whatever the frame ends up doing with it.
+///
+/// `Ctrl-c` is comments, `Ctrl-o`/`Ctrl-i` the jumplist, `Ctrl-a`/`Ctrl-x` the number step. The
+/// classic table asks before it acts, so one press never means two things here.
+///
+/// `Ctrl-s` is not in this set even though `read` binds it: hx spells `save_selection` on that
+/// chord and it keeps running, but the window's save runs as well (`helix_owns` says why).
+pub(crate) fn owns(key: egui::Key) -> bool {
+    matches!(key, egui::Key::A | egui::Key::X | egui::Key::C | egui::Key::O | egui::Key::I)
+}
+
 /// Read this frame's chords. While inserting, the editor owns the keys and none of these run.
 pub(crate) fn read(ui: &egui::Ui, inserting: bool) -> Chords {
     let mut chords = Chords::default();
