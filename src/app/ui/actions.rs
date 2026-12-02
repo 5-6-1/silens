@@ -94,6 +94,12 @@ impl App {
     }
 
     pub(crate) fn handle_keys(&mut self, ctx: &egui::Context) {
+        // A card that asks about unsaved work owns the keyboard until it is answered: it used to
+        // ignore every key, so the card could only be answered with the mouse *and* the keys meant
+        // for the card were typed into the document behind it.
+        if self.pending_keys(ctx) {
+            return;
+        }
         // Render mode still selects text, so the widget stays interactive; the
         // keyboard is what has to stay quiet, otherwise a keystroke would edit a
         // document the reader is only looking at.

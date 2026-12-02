@@ -35,6 +35,7 @@ pub(crate) mod outline;
 pub(crate) mod outline_panel;
 pub(crate) mod overlays;
 pub(crate) mod overlays_caret;
+pub(crate) mod pending_card;
 pub(crate) mod probe;
 pub(crate) mod quick;
 pub(crate) mod shortcut;

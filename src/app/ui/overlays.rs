@@ -9,12 +9,7 @@ impl App {
         if let Some(pending) = self.pending {
             // Closing one tab names that tab only; closing the window lists every
             // document whose edits are still unsaved.
-            let targets: Vec<usize> = match pending {
-                Pending::CloseTab(index) => vec![index],
-                Pending::Quit => {
-                    (0..self.tabs.len()).filter(|index| self.state[*index].edit.dirty).collect()
-                }
-            };
+            let targets = self.pending_targets(pending);
             let names: Vec<String> = targets
                 .iter()
                 .filter_map(|index| self.tabs.get(*index).map(|doc| doc.name().to_owned()))
@@ -29,44 +24,19 @@ impl App {
                 }
                 ui.add_space(12.0);
                 ui.horizontal(|ui| {
-                    if ui.button("保存").clicked() {
+                    if ui.button("保存 (S)").clicked() {
                         choice = 1;
                     }
-                    if ui.button("不保存").clicked() {
+                    if ui.button("不保存 (D)").clicked() {
                         choice = 2;
                     }
-                    if ui.button("取消").clicked() {
+                    if ui.button("取消 (Esc)").clicked() {
                         choice = 3;
                     }
                 });
             });
-            match choice {
-                1 => {
-                    let saved = match pending {
-                        Pending::CloseTab(index) => self.save_tab(index),
-                        Pending::Quit => self.save_all_dirty(),
-                    };
-                    if saved {
-                        self.pending = None;
-                        self.finish_pending(pending, ctx);
-                    }
-                }
-                2 => {
-                    // Discarding must clear the marks, otherwise the close guard
-                    // cancels the very close the reader just confirmed.
-                    for index in &targets {
-                        // Forget the backup too, or the next launch offers the
-                        // discarded buffer again.
-                        self.forget_backup(*index);
-                        if let Some(state) = self.state.get_mut(*index) {
-                            state.edit.dirty = false;
-                        }
-                    }
-                    self.pending = None;
-                    self.finish_pending(pending, ctx);
-                }
-                3 => self.pending = None,
-                _ => {}
+            if choice != 0 {
+                self.answer_pending(choice, ctx);
             }
         }
         if self.goto_open {
