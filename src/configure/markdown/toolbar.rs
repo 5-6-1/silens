@@ -7,6 +7,7 @@
 
 use egui::RichText;
 
+use crate::configure::Align;
 use crate::configure::markdown::format::Format;
 use crate::{app::icons, app::icons::Glyph};
 
@@ -117,6 +118,15 @@ fn structure_menu(ui: &mut egui::Ui, action: &mut Option<Format>) {
                     ui.close();
                 }
             }
+            ui.separator();
+            for (label, align) in
+                [("左对齐", Align::Left), ("居中", Align::Center), ("右对齐", Align::Right)]
+            {
+                if ui.button(label).clicked() {
+                    *action = Some(Format::TableAlign(align));
+                    ui.close();
+                }
+            }
         });
     });
 }
@@ -142,6 +152,17 @@ fn table_menu(ui: &mut egui::Ui, action: &mut Option<Format>) {
         ] {
             if ui.button(label).clicked() {
                 *action = Some(format);
+                ui.close();
+            }
+        }
+        ui.separator();
+        // GFM keeps alignment in the row under the header, and the page reads it from there; the
+        // three answers are all a column can give, so they are three buttons rather than a menu.
+        for (label, align) in
+            [("左对齐", Align::Left), ("居中", Align::Center), ("右对齐", Align::Right)]
+        {
+            if ui.button(label).clicked() {
+                *action = Some(Format::TableAlign(align));
                 ui.close();
             }
         }

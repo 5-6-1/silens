@@ -60,11 +60,14 @@ fn cells(line: &str) -> Vec<String> {
 }
 
 /// `---`, `:---`, `---:` or `:---:` — the alignment row's cell.
+///
+/// GFM asks for one dash or more (`:?-+:?`), not three: a table written `| :-- | :-: |` is a table,
+/// and demanding three made those tables invisible to every command here.
 fn is_align(cell: &str) -> bool {
     let cell = cell.trim();
     let cell = cell.strip_prefix(':').unwrap_or(cell);
     let cell = cell.strip_suffix(':').unwrap_or(cell);
-    cell.len() >= 3 && cell.chars().all(|ch| ch == '-')
+    !cell.is_empty() && cell.chars().all(|ch| ch == '-')
 }
 
 /// One row as source text, padded so every column lines up with the widest cell in it.

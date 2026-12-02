@@ -125,3 +125,23 @@ fn alignment_outside_a_table_does_nothing() {
     assert!(!super::align(&mut doc, crate::configure::Align::Center));
     assert_eq!(text(&doc), "plain words\n");
 }
+
+#[test]
+fn a_short_dash_alignment_row_still_makes_a_table() {
+    // GFM asks for one dash, and tables written by hand often carry `:--` rather than `:---`.
+    let mut doc = Doc::new("| a | b |\n| :-- | :-: |\n| 1 | 2 |\n".to_owned());
+    // Past the second pipe, so the caret is in the second column.
+    doc.move_caret(doc.index_of(2, 6), false);
+    assert!(super::align(&mut doc, crate::configure::Align::Right));
+    let lines: Vec<String> = text(&doc).split('\n').map(str::to_owned).collect();
+    assert!(lines[1].contains("---:"), "{lines:?}");
+    assert!(lines[1].contains(":--"), "the first column kept its own alignment: {lines:?}");
+}
+
+#[test]
+fn a_row_of_plain_dashes_is_not_an_alignment_row() {
+    // `| - | - |` is a table; `| | |` is prose, and a run of pipes without dashes is not a table.
+    let mut doc = Doc::new("| a | b |\n| | |\n| 1 | 2 |\n".to_owned());
+    doc.move_caret(doc.index_of(2, 2), false);
+    assert!(!super::row(&mut doc, true), "no alignment row, so no table");
+}
