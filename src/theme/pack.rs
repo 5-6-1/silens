@@ -31,11 +31,11 @@ impl Pack {
 pub(crate) fn parse(text: &str) -> Result<Pack, String> {
     let json: serde_json::Value =
         serde_json::from_str(text).map_err(|error| format!("不是合法的 JSON：{error}"))?;
-    let object = json.as_object().ok_or("配置包的最外层应该是一个对象")?;
+    let object = json.as_object().ok_or("包的最外层应该是一个对象")?;
     let name =
         object.get("name").and_then(|value| value.as_str()).unwrap_or_default().trim().to_owned();
     if name.is_empty() {
-        return Err("配置包需要一个 name".to_owned());
+        return Err("包需要一个 name".to_owned());
     }
     let about = object.get("about").and_then(|value| value.as_str()).unwrap_or_default().to_owned();
     let mut pack = Pack { name, about, profiles: BTreeMap::new(), syntaxes: BTreeMap::new() };
@@ -109,13 +109,12 @@ pub(crate) fn installed() -> Vec<Pack> {
 
 /// Import a pack: its files land in the reader's folders, and the pack itself becomes the record.
 pub(crate) fn import(from: &Path) -> Result<String, String> {
-    let text =
-        std::fs::read_to_string(from).map_err(|error| format!("读不出这个配置包：{error}"))?;
+    let text = std::fs::read_to_string(from).map_err(|error| format!("读不出这个包：{error}"))?;
     let pack = parse(&text)?;
     let root = root().ok_or("找不到设置文件所在的位置")?;
     for (folder, file, _) in pack.files() {
         if shipped(folder, file) {
-            return Err(format!("{file} 是随程序提供的，配置包不能覆盖它"));
+            return Err(format!("{file} 是随程序提供的，包不能覆盖它"));
         }
     }
     for (folder, file, body) in pack.files() {
@@ -126,7 +125,7 @@ pub(crate) fn import(from: &Path) -> Result<String, String> {
     let dir = root.join("manifests");
     std::fs::create_dir_all(&dir).map_err(|error| format!("建不了 manifests：{error}"))?;
     std::fs::write(dir.join(format!("{}.justopen-pack", pack.name)), text)
-        .map_err(|error| format!("记不下这个配置包：{error}"))?;
+        .map_err(|error| format!("记不下这个包：{error}"))?;
     Ok(format!(
         "imported {}: {} profiles, {} syntaxes",
         pack.name,
@@ -138,7 +137,7 @@ pub(crate) fn import(from: &Path) -> Result<String, String> {
 /// Copy an imported pack back out, so it can be handed to somebody else.
 pub(crate) fn export(name: &str, to: &Path) -> Result<String, String> {
     let path = manifest_of(name).ok_or("找不到设置文件所在的位置")?;
-    let text = std::fs::read_to_string(&path).map_err(|_| format!("没有这个配置包：{name}"))?;
+    let text = std::fs::read_to_string(&path).map_err(|_| format!("没有这个包：{name}"))?;
     std::fs::write(to, text).map_err(|error| format!("写不进 {}：{error}", to.display()))?;
     Ok(format!("exported {name} to {}", to.display()))
 }
@@ -146,7 +145,7 @@ pub(crate) fn export(name: &str, to: &Path) -> Result<String, String> {
 /// Remove a pack and exactly the files it put on disk.
 pub(crate) fn remove(name: &str) -> Result<String, String> {
     let path = manifest_of(name).ok_or("找不到设置文件所在的位置")?;
-    let text = std::fs::read_to_string(&path).map_err(|_| format!("没有这个配置包：{name}"))?;
+    let text = std::fs::read_to_string(&path).map_err(|_| format!("没有这个包：{name}"))?;
     let pack = parse(&text)?;
     let Some(root) = root() else {
         return Err("找不到设置文件所在的位置".to_owned());
@@ -154,7 +153,7 @@ pub(crate) fn remove(name: &str) -> Result<String, String> {
     for (folder, file, _) in pack.files() {
         let _ = std::fs::remove_file(root.join(folder).join(file));
     }
-    std::fs::remove_file(&path).map_err(|error| format!("删不掉这个配置包：{error}"))?;
+    std::fs::remove_file(&path).map_err(|error| format!("删不掉这个包：{error}"))?;
     Ok(format!("removed {}", pack.name))
 }
 

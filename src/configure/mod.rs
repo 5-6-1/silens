@@ -207,12 +207,6 @@ pub trait Identity: Send + Sync {
         Aspect::Render
     }
 
-    /// Whether this configuration only reads. A read-only configuration shows the text (and
-    /// may highlight it), but typing, pasting and deleting leave the document alone: that is
-    /// what makes a very large file safe to open without loading it whole.
-    fn read_only(&self) -> bool {
-        false
-    }
     /// Suffixes this configuration presents. An empty list means "not by suffix".
     fn suit(&self) -> &'static [&'static str];
     /// Whether it may present a document with this suffix, so a file is only

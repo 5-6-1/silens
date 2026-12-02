@@ -48,6 +48,19 @@ pub trait Configure: RenderConfigure {
     fn editable(&self) -> bool {
         false
     }
+
+    /// Whether this configuration shows the text but refuses every change: an editing
+    /// configuration without the write half.
+    ///
+    /// Derived, never declared. It used to be a third flag beside `aspect()` and `editable()`,
+    /// and the read-only configuration answered "editing" to one and "not editable" to the
+    /// other — a contradiction no test caught, because a configuration could state all three
+    /// independently. Now the answer is computed from those two, so it cannot disagree with
+    /// them: a configuration that presents an editing side and does not edit is read-only, and
+    /// nothing else is.
+    fn read_only(&self) -> bool {
+        self.aspect().edits() && !self.editable()
+    }
     /// Which side a tab of this configuration opens on when the switch lands on it.
     ///
     /// A configuration that edits opens on its editing side, because that is what the reader

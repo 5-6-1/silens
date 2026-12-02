@@ -562,3 +562,22 @@ Markdown 曾经有两个视图（源码 / 渲染），被否决（m22146「蠢�
   `App::keep_config`。规则：后缀没变 → 保留当前配置；后缀变了 → 在**同名**配置里找 `admits(new_suffix)`
   的那一个；找不到才退回默认解析。`rename_tests.rs` 四条钉住这四种情形。
   实机：`未命名` 打 `hello` 后改名 `note.md` 仍是 `默认`（不再跳 Markdown）；`.md` 改名 `.txt` → `默认`。
+
+## 十二、2026-12-03 名词收口与只读开关合并
+
+界面里曾有三样东西都叫「配置」，读者无从分辨。现在定名并落到每一处文案（代码、MCP 工具描述、文档）：
+
+- **配置** = `src/configure/mod.rs:35` 的 `CONFIGURES: [&dyn Configure; 7]` 里登记的一份 trait 实现，
+  即一种文件怎么被显示/编辑的引擎。数量编译期固定，加一种就是加一个 struct 再排进数组。每个配置
+  自己声明覆盖哪些后缀（`默认`/`只读` 全收，`Markdown` 认 md/markdown/mdx，其余认自己的），
+  后缀只是它默认认领的范围，不是配置的定义。
+- **预设** = `profiles/*.conf` 与 exe 旁 `packs/*.conf`，靠设置文件里的 `mount` 叠加，是「取什么值」。
+- **主题包** = `themes/*.conf`，只装调色板。
+- **包** = `manifests/*.justopen-pack`，装「预设 + 语法」，用来分发。
+
+只读那条的自相矛盾也一并拆掉：`ReadOnlyConfigure` 原先 `aspect()` 答 `Aspect::Edit`（我是编辑器）、
+`read_only()` 答 `true`（别写）、`editable()` 默认 `false`（不可编辑），三个开关各说各话。
+现在 `read_only()` 不再是可覆写的开关，而是 `Configure` 上的派生方法：
+`self.aspect().edits() && !self.editable()`——「有编辑侧却不许写」就是只读，别的一律不是。
+三个回答从此出自两个事实，无法再互相打架；`the_two_properties_cover_the_registry` 补上了
+原先缺的反向断言。**没有**把只读配置改成 `Aspect::Render`：它是编辑器，要有光标、选区、查找与行数。

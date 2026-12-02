@@ -3,8 +3,8 @@
 
 use egui::Color32;
 
-use super::packs::{self, BRIGHTNESS_MAX, BRIGHTNESS_MIN, Choice};
 use super::Palette;
+use super::packs::{self, BRIGHTNESS_MAX, BRIGHTNESS_MIN, Choice};
 
 fn luma(colour: Color32) -> f32 {
     0.299 * colour.r() as f32 + 0.587 * colour.g() as f32 + 0.114 * colour.b() as f32
@@ -65,7 +65,8 @@ fn the_block_cursor_keeps_the_selections_hue() {
     // recognisably related: closer to the selection than to its own paper on every palette.
     for (name, palette) in every_palette() {
         let ink = palette.cursor();
-        let (to_selection, to_paper) = (distance(ink, palette.selection), distance(ink, palette.card));
+        let (to_selection, to_paper) =
+            (distance(ink, palette.selection), distance(ink, palette.card));
         assert!(
             to_selection < to_paper,
             "{name}: the cursor is {to_selection:.0} from the selection and {to_paper:.0} from the paper"

@@ -30,7 +30,7 @@ impl crate::App {
     /// Mount `name`, last in the list so it corrects what is already there.
     pub(crate) fn attach(&mut self, name: &str) -> String {
         if crate::layers::find(name).is_none() {
-            return format!("error: 没有这个配置包：{name}\n");
+            return format!("error: 没有这个预设：{name}\n");
         }
         if self.settings.mount.iter().any(|mounted| mounted == name) {
             return format!("already mounted {name}\n");
@@ -59,7 +59,7 @@ impl crate::App {
     /// it comes back with the next install, so removing it would be a lie.
     pub(crate) fn remove(&mut self, name: &str) -> String {
         let Some(profile) = crate::layers::find(name) else {
-            return format!("error: 没有这个配置包：{name}\n");
+            return format!("error: 没有这个预设：{name}\n");
         };
         if profile.shipped {
             return format!("error: {name} 是随程序提供的，只能卸载不能删除\n");

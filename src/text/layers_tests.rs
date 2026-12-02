@@ -140,7 +140,7 @@ fn the_layer_commands_mount_unmount_and_remove() {
 
     assert_eq!(
         app.attach("nothing-of-the-sort").trim_end(),
-        "error: 没有这个配置包：nothing-of-the-sort"
+        "error: 没有这个预设：nothing-of-the-sort"
     );
     let removed = app.remove("cli-layer");
     assert_eq!(removed.trim_end(), "removed cli-layer");

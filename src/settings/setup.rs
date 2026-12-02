@@ -73,13 +73,11 @@ impl eframe::App for Window {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         egui::CentralPanel::default().show(ui, |ui| {
-            ui.heading("选择要挂载的配置");
+            ui.heading("选择要挂载的预设");
             ui.label("打勾的配置会写进你的设置文件的 mount 列表，下次启动就生效。");
             ui.add_space(8.0);
             if self.offers.is_empty() {
-                ui.weak(
-                    "（旁边没有配置包。把 .conf 放进 exe 旁边的 packs 目录，就会出现在这里。）",
-                );
+                ui.weak("（旁边没有预设。把 .conf 放进 exe 旁边的 packs 目录，就会出现在这里。）");
             }
             for offer in &mut self.offers {
                 ui.horizontal(|ui| {

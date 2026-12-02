@@ -104,7 +104,8 @@ impl RenderConfigure for DefaultConfigure {
 /// Read-only text, with highlighting: what a file too large to load opens with.
 ///
 /// It admits no suffix — it is chosen by size (see `startup::resolve_config`) or by hand — and
-/// it has no renderer: the text side is the view. Editing is refused by `read_only()`.
+/// it has no renderer: the text side is the view. It presents an editing side but leaves
+/// `editable()` alone, so `read_only()` — derived from those two — comes out true.
 pub(crate) struct ReadOnlyConfigure;
 
 impl Identity for ReadOnlyConfigure {
@@ -114,10 +115,6 @@ impl Identity for ReadOnlyConfigure {
 
     fn aspect(&self) -> Aspect {
         Aspect::Edit
-    }
-
-    fn read_only(&self) -> bool {
-        true
     }
 
     fn suit(&self) -> &'static [&'static str] {
@@ -133,8 +130,8 @@ impl crate::configure::Configure for ReadOnlyConfigure {}
 
 impl RenderConfigure for ReadOnlyConfigure {
     fn render(&self, t: &Document) -> Option<Box<dyn Render>> {
-        // The same body as plain text, with every write refused by `read_only()`: read-only is a
-        // property of the configuration, not a different kind of body.
+        // The same body as plain text, with every write refused because `editable()` is false:
+        // read-only is a property of the configuration, not a different kind of body.
         matches!(t.data(), Data::Text(_))
             .then(|| Box::new(crate::configure::plain::PlainRender) as Box<dyn Render>)
     }
@@ -172,6 +169,23 @@ fn the_two_properties_cover_the_registry() {
     let plain = &crate::configure::CONFIGURES[PLAIN_CONFIG];
     assert!(plain.editable() && plain.aspect().edits());
     assert!(crate::configure::CONFIGURES.iter().any(|c| c.read_only()));
+    // The two directions that used to be untested, and the contradiction they hid: the answer
+    // "read-only" and the pair (editing side, not editable) are now one and the same fact.
+    for configure in crate::configure::CONFIGURES.iter() {
+        assert_eq!(
+            configure.read_only(),
+            configure.aspect().edits() && !configure.editable(),
+            "{} disagrees with itself about being read-only",
+            configure.name()
+        );
+        if configure.read_only() {
+            assert!(
+                !configure.editable(),
+                "{} shows an editing side but says it may be changed",
+                configure.name()
+            );
+        }
+    }
 }
 
 #[test]
