@@ -89,3 +89,19 @@ fn the_break_of_a_line_sits_where_the_next_line_starts() {
         second.rect
     );
 }
+
+/// The fence's first line of code follows the row that names it, with no air between: the row's
+/// hairline is the whole separation, and anything else pushed the code away from its label.
+#[test]
+fn the_code_starts_where_the_language_row_ends() {
+    let drawn = placed("```rust\nfn main() {}\n```\n");
+    let row = drawn.iter().find(|run| run.galley.is_none()).expect("the language row");
+    let code =
+        drawn.iter().find(|run| run.run.style == map::Style::Code).expect("the code below the row");
+    assert!(
+        (code.rect.top() - row.rect.bottom()).abs() < 1.0,
+        "the code starts at the row's edge: row ends {:?}, code starts {:?}",
+        row.rect,
+        code.rect
+    );
+}

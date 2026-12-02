@@ -15,6 +15,15 @@ fn buffer_id(start: usize) -> egui::Id {
     egui::Id::unique(("markdown-lang-buffer", start))
 }
 
+/// The info string the field was showing the last time it looked at the document.
+///
+/// Undo, a second window, or anything else that writes the fence changes the file under a focused
+/// field. Comparing against what it saw last frame is how the field notices: the document wins, and
+/// the buffer goes back to what the fence actually says instead of typing the old name over it.
+fn seen_id(start: usize) -> egui::Id {
+    egui::Id::unique(("markdown-lang-seen", start))
+}
+
 /// Where a fence's info string lives, and what it says now.
 ///
 /// An indented code block has no fence and therefore no info string: it answers `None`, and the
@@ -115,12 +124,20 @@ pub(super) fn row(
         return;
     };
     // One step under the body, the same step the row's height was measured with.
-    let label = egui::TextStyle::Body.resolve(ui.style()).size - 1.0;
+    let label = super::flow_code::label_size(ui.style());
     let start = block.source.start;
     let id = field_id(start);
+    let changed = ui.memory_mut(|memory| {
+        let seen = memory.data.get_temp::<String>(seen_id(start));
+        memory.data.insert_temp(seen_id(start), current.clone());
+        seen.as_deref() != Some(current.as_str())
+    });
     let mut text = ui.memory_mut(|memory| {
         memory.data.get_temp_mut_or_insert_with(buffer_id(start), || current.clone()).clone()
     });
+    if changed {
+        text = current.clone();
+    }
     let field = egui::TextEdit::singleline(&mut text)
         .id(id)
         .frame(egui::Frame::NONE)

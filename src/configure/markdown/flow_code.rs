@@ -5,13 +5,22 @@ use super::map;
 
 /// Start a fence at `y`. The returned run records the whole surface's width; it is not source
 /// text, so its empty source range can never select or edit the fence's delimiters.
+/// The size the fence's language row is set at: one text step under the code it names.
+///
+/// Both the row's height and the field drawn on it are measured with this, so the two cannot
+/// disagree about how tall the row is — a field a fraction larger than its row spills past the
+/// hairline under it.
+pub(super) fn label_size(style: &egui::Style) -> f32 {
+    egui::TextStyle::Small.resolve(style).size
+}
+
 pub(crate) fn start(
     ui: &mut egui::Ui, block: &map::Block, index: usize, origin: egui::Pos2, width: f32,
 ) -> Drawn {
     let language = block.lang.as_deref().filter(|language| !language.is_empty());
     // The row names the language in one step less than the code it describes, and it is that
     // step — not a fraction of the body size — that the reference viewer's row is measured by.
-    let label = egui::TextStyle::Body.resolve(ui.style()).size - 1.0;
+    let label = label_size(ui.style());
     // The row is always there: a fence with no language still has a place to name one, and the
     // separator under it is what tells the code apart from the row that describes it.
     let height = label + 4.0;
@@ -148,7 +157,7 @@ mod tests {
             anchor = Some(start(ui, &blocks[0], 0, egui::pos2(20.0, 30.0), 300.0));
         });
         let anchor = anchor.expect("a fence anchor");
-        let label = egui::TextStyle::Body.resolve(&egui::Style::default()).size - 1.0;
+        let label = label_size(&egui::Style::default());
         assert_eq!(anchor.run.text, "rust");
         assert!(anchor.run.source.is_empty());
         assert_eq!(
