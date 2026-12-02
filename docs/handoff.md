@@ -635,3 +635,74 @@ were in both modes」。文档对了，代码错了。
 测试：`src/configure/plain/keys/helix_owns_tests.rs`（三张表 + 关掉 helix 时一律不让）
 与 `src/gui/gui_shortcut_tests.rs::control_s_still_saves_in_helix_mode`（整帧：helix 下 `C-s` 真写盘）。
 同一个文件里的 `the_ctrl_table_does_not_shadow_hx` 继续钉住 `C-f` 在两种模式下的归属。
+
+## 十五、2026-12-03 键盘与卡片的十七个提交（C 阶段前半）
+
+这一批全部来自测试报告，按「先安全、再键盘、再观感」排。每条都说清根因，因为报告里好几条的
+机制描述与代码不符，照抄会修错地方。
+
+**控制通道不再默默丢东西。**
+
+- `cc471ed` 脏标签：`--cmd close` 以前 `self.close(self.active)` 一关了之，未保存的修改就此消失。
+  现在回 `error: 这个标签有未保存的修改；先 save 再关`。CLI 调用者无法回答 GUI 模态，所以不弹卡；
+  GUI 的 `C-w` 本来就问（`request_close`）。
+- `cc471ed` `--cmd syntax` 无参：以前静默 `settings.syntax.remove(&suffix)`——一次手误就把一个后缀的
+  语言设置删掉，还不写盘、不回话。现在无参只报告（`{suffix} -> {当前}`，缺省「自动」），清除要显式
+  `syntax clear`。
+- `cc471ed` `--cmd keys` 无法表达减号：`named()` 只有字母数字名，`C--` 会被拆成空串报错。补
+  `"Minus"`，并让空串在 chord 里当作减号。`Ctrl+Shift+Tab` 也补了 `previous_tab()`。
+
+**三张卡片终于能只用键盘答。**
+
+- `d9227db` 未保存模态：自绘窗口不取焦点，`Esc` 与字母全落进正文。新增
+  `src/app/ui/pending_card.rs`：`Enter`/`S` 存、`D` 不存、`Esc`/`C` 取消，且把本帧的输入全部吞掉。
+- `38820c1` 重命名：以前编辑框藏在标签 chip 里，没有框、没有底、没有自己的焦点——看不见自己打什么，
+  每个键还漏进文档。改成 `egui::Modal` + 可见 `TextEdit`（id `rename-field`）+ 按钮。
+- `328323c` 卡片自己的框必须收到字：第一版把本帧的 `Event::Text` 也吞了，于是「输入 n 回车」什么
+  也没改（实机验收时才发现）。现在只在字段还没拿到焦点的帧里吞（那几帧的键会漏向文档），拿到焦点后
+  交给字段，页面本身在「别的控件有焦点」时就不收键了。
+- `2925a0f` 跳行：`egui::Window` 改 `egui::Modal`；`0` 或非数字给红字「请输入一个大于 0 的整数行号」。
+
+**键盘归属。**
+
+- `c6b73be` 快速打开：`all` 随 `quick` 一起存回，候选列表永不重算（新存的文件搜不到）；焦点只在
+  首帧用掉一次（第二次打开打不进字）。现在每次打开重算列表，`field.has_focus()` 才清标志，并新增
+  `quick_take_typing` 把首帧的 `Event::Text` 直接追加进查询串。
+- `34d11f8` Markdown 的 `Ctrl+E` 既格式化又打进一个 `e`：`format_chords` 只用 `key_pressed` 看，
+  从不 `consume_key`。新增 `src/configure/markdown/side_chords.rs`：`take()` 先 `consume_key`，
+  命中后再把同字母的 `Event::Text` 摘掉；Shift 形式先问 `COMMAND|SHIFT`（`consume_key` 的
+  `matches_logically` 会忽略多余的 Shift）。
+- `9e5d6a0` 折叠：在已经折叠（看不见）的行上再折，会把外层折开。`toggle` 改为「行已被覆盖就什么
+  也不做」；`op_fold(0)` 由下溢导致的「不认识这条命令」改成 `行号从 1 开始`。
+- `8f04b24` Helix 卡片（`Space` 菜单）鼠标点不动：`Area` 是 `.interactable(false)`。现在每行
+  `ui.interact(row_rect, …)` 命中后直接 `return Some(menu.action(index))`；卡片锚点也从前一版的右下
+  改到**左下**（`screen.left() + 14.0`），因为右下会盖住状态条与提示行。
+
+**只读页面不再无声。**
+
+- `f7ec7ca` 只读视图里打字一片安静，读者以为程序坏了。现在 View 分支吞键时先记下「有没有真吞掉
+  文本/退格/回车/Tab」，吞了且不可编辑就 `say_read_only()`：小文件说「这个视图是只读的」，过
+  `READ_ONLY_BYTES` 的说「大文件以只读方式打开」，两句都带「要编辑请用左边的配置换成可编辑的」。
+  同时状态栏只在真·大文件时写「只读 · 大文件（N MB）」，小文件的只读不再冒充大文件。
+
+**标签与侧栏。**
+
+- `cca6899` 图片标签被裁成一条色带：标题取 `Document::name()`，图片没有名字 → 空串，宽度掉到下限
+  也只剩左边 8 像素。标题空时退回路径的文件名，宽度按真实文字宽度量（`layout_no_wrap`）再加余量，
+  滚轮在标签条上改成横滚。
+- `79b1387` 非文本页的状态只说「24 B」：新增 `page_name()`（压缩包 / 二进制 / 配置名 / 文本），
+  状态栏与 `--cmd view` 的 `{"page":…}` 都用它；页面名一变就丢掉上一次的绘制快照，免得把表格的行
+  当成文本的行报出去。顺带把会话恢复上限从 16 提到 200（shell 标签只花一个路径），并在少标签时说
+  清少了几个、为什么。
+- `72f1a58` 侧栏「在文件夹里找」搜不到文件名（只搜内容）。`folder_search` 现在先按文件名命中记一条
+  `line == 0` 的命中，侧栏把它显示成不带行号的文件名；空态文案改「内容和文件名里都没有「…」」。
+- `a770e2b` `--setup` 保存不写挂载：`save()` 只在 `mount` 变了才写，勾选框在暗色下也看不见。拆出
+  `write()` 无条件写挂载并用自绘 `☑/☐`。
+- `e44fe41` 排版面板没有退路：打开时留一份 `typography_backup`，「取消」放回去、「完成」丢弃；
+  副标题也改成实情——「改这里会写入全部文件类型：渲染侧与编辑侧共用同一组值」（报告以为它只改
+  当前配置，实际一直是全局，是文案在说谎，不是行为）。
+
+**报告里不成立的三条**（都实测过，记下来免得以后重查）：B7 `u` 一次只退一键（一次就退完整段插入，
+模型层测试早就钉住）、B10 普通模式按 `z` 进插入并打出 `z`（`--cmd keys z` 后正文与光标都不变）、
+B23 折叠没有视觉标记（`src/app/edit/fold_gutter.rs::marker` 一直在画「⋯ N 行」和三角，报告用的是
+旧二进制）。
