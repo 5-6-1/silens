@@ -112,23 +112,31 @@ impl App {
         // A text field on the render side — the find bar, the font picker's search box — must
         // still receive typing, so the editing keys are only swallowed when nothing has focus.
         if !matches!(self.mode, Mode::Edit) && !ctx.egui_wants_keyboard_input() {
+            let mut swallowed = false;
             ctx.input_mut(|input| {
+                let before = input.events.len();
                 input.events.retain(|event| {
-                    !matches!(
-                        event,
-                        egui::Event::Text(_)
-                            | egui::Event::Paste(_)
-                            | egui::Event::Cut
-                            | egui::Event::Key {
-                                key: egui::Key::Backspace
-                                    | egui::Key::Delete
-                                    | egui::Key::Enter
-                                    | egui::Key::Tab,
-                                ..
-                            }
-                    )
+                    let typed = match event {
+                        egui::Event::Text(text) => !text.is_empty(),
+                        egui::Event::Paste(_) | egui::Event::Cut => true,
+                        egui::Event::Key { key, .. } => matches!(
+                            key,
+                            egui::Key::Backspace
+                                | egui::Key::Delete
+                                | egui::Key::Enter
+                                | egui::Key::Tab
+                        ),
+                        _ => false,
+                    };
+                    !typed
                 });
+                swallowed = input.events.len() != before;
             });
+            // Keys leave no trace on a page that cannot take them, and the reader reads that as
+            // "the program is broken". Say which page it is and what to do about it.
+            if swallowed && !self.editable() {
+                self.say_read_only();
+            }
         }
         let command = ctx.input(|input| input.modifiers.command);
         let shift = ctx.input(|input| input.modifiers.shift);

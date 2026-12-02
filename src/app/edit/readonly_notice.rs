@@ -23,6 +23,22 @@ fn linger() -> std::time::Duration {
 const FADE: f32 = 0.5;
 
 impl App {
+    /// A key was refused: say why, in the place the reader will look for the answer.
+    pub(crate) fn say_read_only(&mut self) {
+        let reason = self.read_only_reason();
+        self.notice_info(format!("{reason}：要编辑请用左边的配置换成可编辑的"));
+    }
+
+    /// Why this tab refuses input, in words that hold for the file in front of the reader.
+    ///
+    /// The strip used to call every read-only tab a big file — a 24-byte log came out as
+    /// 「大文件（0 MB）」.
+    pub(crate) fn read_only_reason(&self) -> &'static str {
+        let big =
+            self.tabs.get(self.active).is_some_and(|doc| doc.size() >= crate::READ_ONLY_BYTES);
+        if big { "大文件以只读方式打开" } else { "这个视图是只读的" }
+    }
+
     /// Note that this tab opened read-only, once per tab.
     fn notice_first_read_only(&mut self) {
         let Some(doc) = self.tabs.get(self.active) else {
@@ -80,5 +96,25 @@ impl App {
         if clicked || keyed {
             self.chip = None;
         }
+    }
+}
+
+#[cfg(test)]
+mod readonly_tests {
+    /// A small file on the read-only configuration is read-only, but it is not a big file.
+    #[test]
+    fn a_small_file_is_not_called_big() {
+        let dir = std::env::temp_dir().join("just-open-readonly-small");
+        std::fs::create_dir_all(&dir).expect("temp directory");
+        let path = dir.join("app.log");
+        std::fs::write(&path, "one line\n").expect("fixture");
+        let mut app = crate::App::new();
+        app.open(path);
+        let index = crate::configure::by_name("只读").expect("the read-only configuration");
+        app.chose_config(index);
+        let facts = app.facts_text();
+        assert!(facts.contains("只读"), "the facts still say read-only: {facts}");
+        assert!(!facts.contains("大文件"), "a 9-byte file is not large: {facts}");
+        assert_eq!(app.read_only_reason(), "这个视图是只读的");
     }
 }

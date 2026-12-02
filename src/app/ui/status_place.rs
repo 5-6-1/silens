@@ -128,8 +128,14 @@ impl App {
         // A read-only configuration shows the text but refuses input, so say why: the reader
         // otherwise presses a key and concludes the viewer is broken.
         let read_only = if CONFIGURES[self.resolved_config()].read_only() && binary.is_empty() {
-            let megabytes = doc.size() as f64 / 1_048_576.0;
-            format!("只读 · 大文件（{megabytes:.0} MB）  ·  ")
+            // Only a file over the threshold is read-only *for its size*; a 24-byte file on the
+            // 只读 configuration used to be called 「大文件（0 MB）」.
+            if doc.size() >= crate::READ_ONLY_BYTES {
+                let megabytes = doc.size() as f64 / 1_048_576.0;
+                format!("只读 · 大文件（{megabytes:.0} MB）  ·  ")
+            } else {
+                "只读  ·  ".to_owned()
+            }
         } else {
             String::new()
         };
