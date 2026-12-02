@@ -74,7 +74,7 @@ Markdown 曾经有两个视图（源码 / 渲染），被否决（m22146「蠢�
 
 本节只写「现在是什么样」；历史取舍在第五至第十节，读的时候按提交号查。
 
-- 门禁：`cargo test --locked` = 7 lib + 1207 bin 通过、2 ignored；`cargo fmt --check` 与 `cargo clippy --all-targets --locked -- -D warnings` 通过。
+- 门禁：`cargo test --locked` = 7 lib + 1218 bin 通过、2 ignored；`cargo fmt --check` 与 `cargo clippy --all-targets --locked -- -D warnings` 通过。
 - 现行 release 见第六节「环境与手法」里那一行（字节数、sha256、日期与功能摘要都在那里，每次重建后改那一行）。
 - 继续方式：先读 `docs/markdown-edit.md` 的「已实现」表与「下一步」，那里是 Markdown 页面的现行规矩；观感对照仍以 `%TEMP%\baseline\page-top.png` 为基准。每步 `cargo fmt --check` / `clippy -D warnings` / `test` 全绿后提交。
 
@@ -157,8 +157,8 @@ Markdown 曾经有两个视图（源码 / 渲染），被否决（m22146「蠢�
 - 本机屏幕 1560×1040 物理、DPI 192（逻辑 780×520），**复现不出基线的 1500×982 逻辑窗口**；因此对照一律换算成逻辑点逐块比，不做整图叠图。辅助脚本：`target/capture-just-open.ps1`（按窗口矩形截图）、`target/click-just-open.ps1 -X -Y [-Wheel -720]`（Win32 SendInput，坐标是物理像素）。
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
-- 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1207 bin 通过、2 ignored（这是 `5c5042f` 那一版的数）。
-- 现行 release：`target/release/just-open.exe` 17,938,944 字节（2026-12-02 00:57），sha256 `831e9e0627b56d0a40e170001d00c60be2e538dace99392fdb911fc3db7216c7`（在 17,936,384 那一版之上：工具栏格式条按窗口中心居中、刷新从文字改成画的圆形箭头图标、改名后保留原来的配置而不是退回默认解析）。
+- 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1218 bin 通过、2 ignored（这是 `d1a356b` 那一版的数）。
+- 现行 release：`target/release/just-open.exe` 17,942,528 字节（2026-12-02 11:46），sha256 `a1c7cd3c60ba1903c9453b409aa64c2353f95f144bf7efe7dde0d2beacb3c297`（在 17,938,944 那一版之上：代码紧贴语言行、拖选到边缘自动翻页、表格对齐三个按钮且短横线对齐行也算表格、删到刚打的字就关字面窗、语言条跟文档走、空列表项留住圆环）。
 
 ### 大纲是一栏，不是一张卡片（`e329ade`）
 
@@ -340,6 +340,36 @@ Markdown 曾经有两个视图（源码 / 渲染），被否决（m22146「蠢�
 - 页面文字颜色：基线接近黑、现在整页是主题的青（`src/theme/theme.rs:262` 的 `visuals.override_text_color = Some(p.text)`）。**用户已说颜色不重要、现在这颜色没问题**，不必动。
 - ~~全部对齐后再按第五节「推荐顺序」第 4 条删 vendor 剩余整页辅助~~ **已做（`5e9243f` + `075fd87`）**：页面自己回答查找与大纲（`markdown/find.rs`、`markdown/navigation.rs`），`vendor/egui_commonmark{,_backend}`、`[patch.crates-io]`、`markdown_geometry.rs`、`markdown_layout_tests.rs` 全部删除。
 - ~~剩下的收尾：观感基线测试、图片按源区间与真正贴图~~ **已做（`497504b` / `7378dc2` / `09eead9`，见下节）**。
+
+### 2026-12-02 收尾的四件事（`d9cb613`、`7b7f9b8`、`f258bff`、`52a5d31`、`d1a356b`）
+
+- **代码紧贴语言行**（`d9cb613`）：语言行量字号原来用 `Body - 1.0`（13→12），旧 vendor 页面用的是
+  `TextStyle::Small`（13×0.85=11.05）；`flow_draw.rs` 的 Code 分支还多加了 8 点空气，旧页面没有。
+  现在字号统一走 `flow_code::label_size(style)`，8 点去掉，`the_code_starts_where_the_language_row_ends`
+  钉住「代码顶边 = 语言行底边 ±1 点」。
+- **拖选走到边缘就翻页**（`7b7f9b8`）：`page_follow::{dragged, walk, remember, keep_walking}`。
+  `dragged(pointer, clip)` 只在指针越过 `clip` 上下各 24 点的内边时给值，越远越快，最快每帧 24 点；
+  `page_input` 在页面矩形判断**之前**调用 `keep_walking`（拖到窗口外时指针不在任何行上，正是页面
+  必须动的时刻），`mod.rs` 在 ScrollArea 闭包第一行 `walk(ui)` 把请求花掉。5 条单测；实机把指针拖到
+  窗口底边并按住，页面从第 1 段一路走到第 60 段，选区连续。
+- **表格对齐按钮**（`f258bff`）：`table::is_align` 原来要求至少 3 个短横线，GFM 是 `:?-+:?`（1 个即可），
+  于是手写 `| :-- | :-: | --: |` 整张表被判「不是表格」，`table_at` 返回 `None`，`align`/`row`/`column`
+  全部静默失败。改成非空且全是 `-` 即可。「▦」菜单与「≡ → 表格」子菜单都补了左/中/右三个按钮
+  （`Format::TableAlign` 之前只有命令、没有任何界面入口）。
+- **浮层拥有指针**（`f258bff` 同批）：`page_input::point_and_select` 开头加
+  `if ui.ctx().layer_id_at(point).is_some_and(|layer| layer != ui.layer_id()) { return; }`——
+  菜单打开时点菜单项，页面若仍按那一下移动光标，读者点的是菜单、落下的却是光标。
+- **删到刚打的字就把字面窗关掉**（`52a5d31`）：`Page::typed_window` 的删除分支原来让窗口随删除收缩，
+  于是逐字打出 `**a**` 再退格，页面继续把 `**a*` 当字面画，看起来像「删了 b 却出现 `**ac**`」。
+  现在删除落在窗口内部一律返回 `None`（关窗、重新按标记渲染），落在窗口之前整窗左移，之后不动。
+- **语言条跟文档走**（`52a5d31`）：`flow_code_row` 加 `seen_id`，文档里的 info 串变了就把字段 buffer
+  拉回 `current`。此前焦点在字段里按 Ctrl+Z，文件回到 `rust`、字段仍显示 `js`，失焦时又把 `js` 写回去。
+- **空列表项留住标记**（`d1a356b`）：`map::blocks` 的 retain 原来把 `runs` 为空的块（`Rule` 除外）全删，
+  而 pulldown-cmark 对 `- [ ] ` 这种空项**根本不产生 `Item`**（只给一个文本是 `-[ ]` 的 `Paragraph`）。
+  现在空的 `Kind::Item` 保留（marker 由 `list::metadata` 照常写，`flow_draw` 的 `runs.is_empty()` 分支
+  画圆环），空项的可点 run 也从整行改成 `content..content`（标记之后），否则光标落在行首、在那里打字
+  会把 `- [ ] ` 变成文本前缀。空项上按 Backspace 现在**整个标记一起删**（`prefix::degrade` 的
+  `rest.trim().is_empty()` 分支），不再是 `\- [ ]`。
 
 ### 图片与观感基线（`497504b`、`7378dc2`、`09eead9`）
 
