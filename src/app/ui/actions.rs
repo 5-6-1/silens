@@ -184,8 +184,14 @@ impl App {
         if classic(egui::Key::W) {
             self.request_close(self.active);
         }
+        // Shift walks the ring backwards. Without it `Ctrl+Shift+Tab` went forward again, which
+        // is the one direction a reader who overshot never wants.
         if command && pressed(egui::Key::Tab) {
-            self.next_tab();
+            if shift {
+                self.previous_tab();
+            } else {
+                self.next_tab();
+            }
         }
         if classic(egui::Key::B) && self.sidebar.is_some() {
             self.sidebar_open = !self.sidebar_open;
@@ -231,33 +237,8 @@ impl App {
             self.goto_focus = true;
             self.goto_line.clear();
         }
-        if self.find.open {
-            let query_id = egui::Id::unique("find-query");
-            let focused = ctx.memory(|memory| memory.has_focus(query_id));
-            if focused && ctx.input(|input| input.key_pressed(egui::Key::Enter)) {
-                let backwards = ctx.input(|input| input.modifiers.shift);
-                self.step_match(!backwards);
-            }
-            if ctx.input(|input| input.key_pressed(egui::Key::Escape)) {
-                self.close_find();
-            }
-        }
-
-        if self.active_is_dir() {
-            if pressed(egui::Key::ArrowDown)
-                && let Some(state) = self.state.get_mut(self.active)
-            {
-                state.view.cursor = state.view.cursor.saturating_add(1);
-            }
-            if pressed(egui::Key::ArrowUp)
-                && let Some(state) = self.state.get_mut(self.active)
-            {
-                state.view.cursor = state.view.cursor.saturating_sub(1);
-            }
-            if pressed(egui::Key::Space) {
-                self.open_selected();
-            }
-        }
+        self.find_keys(ctx);
+        self.folder_keys(ctx);
     }
 
     /// Inject a key chord so the focused text editor handles it as if pressed.

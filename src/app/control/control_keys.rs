@@ -51,6 +51,8 @@ fn one(token: &str) -> Result<Vec<Event>, String> {
         let mut modifiers = Modifiers::NONE;
         for part in parts {
             modifiers |= match part {
+                // `C--` leaves an empty part between the two dashes; it names no modifier.
+                "" => Modifiers::NONE,
                 // The platform reports a real Ctrl chord with `command` set as well (egui-winit does on
                 // Windows), and the classic shortcut table asks for `command`. A probe without it typed
                 // into the editor and then wondered why Ctrl-Z did nothing.
@@ -60,7 +62,13 @@ fn one(token: &str) -> Result<Vec<Event>, String> {
                 other => return Err(format!("keys: unknown modifier `{other}`")),
             };
         }
-        let key = named(last).ok_or_else(|| format!("keys: unknown key `{last}`"))?;
+        // `C--` leaves nothing between the two dashes, and the minus key has no
+        // single-character spelling in `named`: both mean `Key::Minus`.
+        let key = if last.is_empty() {
+            Key::Minus
+        } else {
+            named(last).ok_or_else(|| format!("keys: unknown key `{last}`"))?
+        };
         return Ok(vec![chord(key, modifiers)]);
     }
     // Anything else is text: one event per character, exactly what typing it sends.
@@ -90,6 +98,9 @@ fn named(part: &str) -> Option<Key> {
         "End" => return Some(Key::End),
         "PageUp" => return Some(Key::PageUp),
         "PageDown" => return Some(Key::PageDown),
+        // The minus has a single character, but a single `-` token is text (`keys -` types a
+        // dash), so the chord form needs the spelled-out name.
+        "Minus" => return Some(Key::Minus),
         _ => {}
     }
     let mut chars = part.chars();

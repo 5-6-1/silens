@@ -98,17 +98,24 @@ impl App {
         let Some(suffix) = self.active_suffix() else {
             return Reply::error("这个标签没有后缀，无法指定语法");
         };
+        // No argument asks a question; it used to answer one by silently deleting the setting,
+        // which is the same shape of accident as `close` throwing a tab away. Clearing is now
+        // spelled out, and a query writes nothing.
         if language.is_empty() {
-            self.settings.syntax.remove(&suffix);
-        } else {
-            self.settings.syntax.insert(suffix.clone(), language.to_owned());
+            let current =
+                self.settings.syntax.get(&suffix).cloned().unwrap_or_else(|| "自动".to_owned());
+            return Reply::ok(format!("{suffix} -> {current}"));
         }
+        if language == "clear" {
+            self.settings.syntax.remove(&suffix);
+            self.settings.save();
+            self.refresh_highlight();
+            return Reply::ok(format!("{suffix} -> 自动"));
+        }
+        self.settings.syntax.insert(suffix.clone(), language.to_owned());
         self.settings.save();
         self.refresh_highlight();
-        Reply::ok(format!(
-            "{suffix} -> {}",
-            if language.is_empty() { "自动".to_owned() } else { language.to_owned() }
-        ))
+        Reply::ok(format!("{suffix} -> {language}"))
     }
 
     pub(super) fn op_typography(&mut self, change: Option<(String, f32)>) -> Reply {

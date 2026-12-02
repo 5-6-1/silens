@@ -1,0 +1,77 @@
+//! The control channel's destructive commands: what they refuse, and what they no longer do
+//! behind the caller's back.
+//!
+//! A caller on `--cmd` cannot answer the window's cards, so a command that would throw work away
+//! has to refuse instead of asking — and it must never answer "done" while doing nothing.
+
+use crate::app::control::op::{Op, Reply};
+
+fn directory(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("jo-op-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a fixture directory");
+    dir
+}
+
+fn line(reply: &Reply) -> String {
+    reply.to_line().trim_end().to_owned()
+}
+
+/// `close` on a dirty tab used to drop the tab, and the unsaved text with it, while answering
+/// "closed". The caller has no way to answer a card, so it must be told no.
+#[test]
+fn closing_a_dirty_tab_is_refused_and_the_tab_stays() {
+    let dir = directory("close-dirty");
+    let file = dir.join("notes.txt");
+    std::fs::write(&file, "one\n").expect("the fixture");
+    let mut app = crate::App::new();
+    app.open(file.clone());
+    app.ensure_buffer();
+    app.state[0].edit.editor.as_mut().expect("an editor").insert("two");
+    app.state[0].edit.dirty = true;
+
+    let answer = app.run(Op::Close);
+
+    assert!(line(&answer).starts_with("error: "), "a refusal says so: {}", line(&answer));
+    assert_eq!(app.tabs.len(), 1, "the tab is still open");
+    std::fs::remove_dir_all(dir).expect("clean up");
+}
+
+/// A clean tab still closes: the refusal is about unsaved work, not about `close` itself.
+#[test]
+fn closing_a_clean_tab_still_works() {
+    let dir = directory("close-clean");
+    let file = dir.join("notes.txt");
+    std::fs::write(&file, "one\n").expect("the fixture");
+    let mut app = crate::App::new();
+    app.open(file);
+
+    let answer = app.run(Op::Close);
+
+    assert_eq!(line(&answer), "closed");
+    assert!(app.tabs.is_empty(), "the clean tab is gone");
+    std::fs::remove_dir_all(dir).expect("clean up");
+}
+
+/// `syntax` with no argument asked nothing and deleted the setting instead. It now reports, and
+/// clearing is spelled `syntax clear`.
+#[test]
+fn syntax_without_an_argument_only_reports() {
+    let dir = directory("syntax-query");
+    let file = dir.join("script.rs");
+    std::fs::write(&file, "fn main() {}\n").expect("the fixture");
+    let mut app = crate::App::new();
+    app.open(file);
+    app.settings.syntax.insert("rs".to_owned(), "rust".to_owned());
+
+    let answer = app.run(Op::Syntax(String::new()));
+
+    assert_eq!(line(&answer), "rs -> rust", "a bare `syntax` reads the setting back");
+    assert_eq!(app.settings.syntax.get("rs").map(String::as_str), Some("rust"), "and keeps it");
+
+    let answer = app.run(Op::Syntax("clear".to_owned()));
+
+    assert_eq!(line(&answer), "rs -> 自动", "clearing says what it did");
+    assert!(!app.settings.syntax.contains_key("rs"), "and now it is gone");
+    std::fs::remove_dir_all(dir).expect("clean up");
+}

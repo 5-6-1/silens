@@ -65,6 +65,13 @@ impl App {
                 if self.tabs.is_empty() {
                     return Reply::error("没有打开的标签");
                 }
+                // A caller on the control channel cannot answer the window's
+                // "unsaved changes" card, so the only honest reply is a refusal: the old code
+                // closed the tab and threw the unsaved text away, which is the one thing a
+                // file viewer must never do quietly.
+                if self.state.get(self.active).is_some_and(|state| state.edit.dirty) {
+                    return Reply::error("这个标签有未保存的修改；先 save 再关");
+                }
                 self.close(self.active);
                 Reply::ok("closed")
             }
@@ -75,3 +82,7 @@ impl App {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "op_safety_tests.rs"]
+mod tests;

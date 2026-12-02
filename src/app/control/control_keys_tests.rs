@@ -95,3 +95,18 @@ fn a_chord_may_name_a_digit() {
         [Event::Key { modifiers, .. }] if modifiers.alt
     ));
 }
+
+/// The minus key has a single character, so a bare `-` is text; a chord that needs the key
+/// itself spells it `Minus`, and `C--` (which leaves nothing between the dashes) means the same.
+#[test]
+fn the_minus_can_be_named_in_a_chord() {
+    assert!(matches!(
+        parse("C-Minus").expect("`C-Minus` parses").as_slice(),
+        [Event::Key { key: Key::Minus, modifiers, .. }] if modifiers.ctrl
+    ));
+    assert!(matches!(
+        parse("C--").expect("`C--` parses").as_slice(),
+        [Event::Key { key: Key::Minus, modifiers, .. }] if modifiers.ctrl
+    ));
+    assert_eq!(parse("-").expect("a bare dash is text"), vec![Event::Text("-".to_owned())]);
+}
