@@ -289,21 +289,20 @@ fn typing_after_a_rendered_word_opens_the_window_on_the_new_byte() {
     assert_eq!(lit, at..at + 1);
 }
 
-/// A window already open follows the reader's deletions: the marks they are looking at are the
-/// marks they are editing, and the window shrinks with the text instead of swallowing its marks.
+/// A deletion inside a window closes it: the reader took out a character they could see, and what
+/// is left is the file's markup, which the page draws as markup. Keeping the window open would show
+/// them `**ac**` where they expect a bold `ac`.
 #[test]
-fn a_deletion_inside_an_open_window_shrinks_it() {
-    // `**a*` is on screen as written after the backspace; the next one takes the star.
-    let lit = super::typed_window(Some(0..4), 3..4, 0).expect("the window is still open");
-    assert_eq!(lit, 0..3, "the star goes, the window stays on the word");
-    assert_eq!(super::typed_window(Some(0..3), 2..3, 0), Some(0..2));
-}
-
-/// When the last byte a window held is deleted the window closes, and the page renders again.
-#[test]
-fn deleting_the_last_byte_of_a_window_closes_it() {
+fn a_deletion_inside_an_open_window_closes_it() {
+    assert_eq!(super::typed_window(Some(0..4), 3..4, 0), None, "the star goes with the window");
     assert_eq!(super::typed_window(Some(0..1), 0..1, 0), None);
     assert_eq!(super::typed_window(Some(4..5), 4..5, 0), None);
+}
+
+/// A deletion before the window is not inside it: the window keeps its bytes and moves along.
+#[test]
+fn a_deletion_before_an_open_window_moves_it_along() {
+    assert_eq!(super::typed_window(Some(4..7), 0..2, 0), Some(2..5));
 }
 
 /// Typing on after a deletion keeps the same window, so a word written over a deleted one is drawn

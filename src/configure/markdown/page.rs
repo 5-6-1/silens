@@ -292,10 +292,10 @@ fn selection_is_current(source: &str, shown: &str, selection: &Range<usize>) -> 
 /// Typing opens the window on the characters just written and keeps it open while the reader goes
 /// on typing, so a word spelled key by key does not leave a trail of one-character windows behind.
 /// A deletion never opens one: a word the page is already rendering stays rendered when a letter
-/// inside it goes — the reader deleted a letter they could see, not a mark. Only a window that was
-/// already open is carried along, because the marks they are looking at are the marks they are
-/// editing; once a deletion takes the last byte the window held, it closes and the page renders
-/// again.
+/// inside it goes — the reader deleted a letter they could see, not a mark. A deletion that reaches
+/// into an open window closes it, and the page renders again: the bytes they just took out were the
+/// ones on screen as characters, so what is left is the file's own markup, drawn as markup. Keeping
+/// the window open there is what turned `**abc**` into `**ac**` on screen after one backspace.
 fn typed_window(
     previous: Option<Range<usize>>, span: Range<usize>, len: usize,
 ) -> Option<Range<usize>> {
@@ -313,19 +313,15 @@ fn typed_window(
     }
     let lit = previous?;
     let (start, end) = (span.start, span.end.max(span.start));
-    let taken = end - start;
-    if taken == 0 || start >= lit.end {
+    if start >= lit.end {
         return Some(lit);
     }
-    // Every byte the window keeps moves left by what was taken out before it.
-    let (low, high) = if end <= lit.start {
-        (lit.start - taken, lit.end - taken)
-    } else {
-        let low = lit.start.min(start);
-        let high = if lit.end > end { lit.end - taken } else { start };
-        (low, high)
-    };
-    (low < high).then_some(low..high)
+    if end <= lit.start {
+        // Every byte the window keeps moves left by what was taken out before it.
+        let taken = end - start;
+        return Some(lit.start - taken..lit.end - taken);
+    }
+    None
 }
 
 #[cfg(test)]
