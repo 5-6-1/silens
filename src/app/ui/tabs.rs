@@ -92,6 +92,15 @@ impl App {
             egui::UiBuilder::new().max_rect(full),
         );
         strip.set_clip_rect(full);
+        // A horizontal strip under a mouse wheel: egui only gives the wheel to a horizontal area
+        // with Shift held, so on an ordinary wheel the tabs past the edge were unreachable.
+        if strip.rect_contains_pointer(full) {
+            let wheel = ui.input(|input| input.smooth_scroll_delta);
+            let across = wheel.x + wheel.y;
+            if across != 0.0 {
+                strip.scroll_with_delta(egui::vec2(-across, 0.0));
+            }
+        }
         egui::ScrollArea::horizontal().id_salt("tab-scroll").auto_shrink([false, false]).show(
             &mut strip,
             |ui| {
@@ -99,14 +108,33 @@ impl App {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 4.0;
                     for index in 0..self.tabs.len() {
-                        let title = self.tabs[index].name().to_owned();
                         let path = self.path_of(index);
+                        // An image names itself with an empty string, so the tab used to draw a
+                        // colour bar and nothing else. The file name is what the reader wants.
+                        let mut title = self.tabs[index].name().to_owned();
+                        if title.is_empty() {
+                            title =
+                                path.rsplit(['/', '\\']).next().unwrap_or(path.as_str()).to_owned();
+                        }
                         let active = index == self.active;
                         let dirty = self.state.get(index).is_some_and(|state| state.edit.dirty);
                         let extension = path
                             .rsplit_once('.')
                             .map(|(_, extension)| extension.to_ascii_lowercase());
-                        let width = (title.chars().count() as f32 * 7.6 + 82.0).clamp(120.0, 240.0);
+                        // Measured, not guessed from the character count: 7.6 points per
+                        // character is a Latin average, so a name with CJK in it ran under the
+                        // close button and the type badge.
+                        let title_w = ui.ctx().fonts_mut(|fonts| {
+                            fonts
+                                .layout_no_wrap(
+                                    title.clone(),
+                                    egui::FontId::proportional(12.5),
+                                    egui::Color32::WHITE,
+                                )
+                                .size()
+                                .x
+                        });
+                        let width = (title_w + 82.0).clamp(96.0, 260.0);
                         let (rect, response) =
                             ui.allocate_exact_size(egui::vec2(width, 28.0), egui::Sense::click());
 
