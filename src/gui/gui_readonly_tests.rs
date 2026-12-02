@@ -41,7 +41,7 @@ fn a_read_only_page_still_shows_where_the_caret_is() {
     // rectangle in the caret's colour, and both must appear on a page that refuses edits.
     let palette = crate::theme::active();
     let caret = painted.iter().any(|(rect, fill)| {
-        (*fill == palette.accent || *fill == palette.text)
+        (*fill == palette.cursor() || *fill == palette.text)
             && rect.width() >= 1.0
             && rect.width() <= 14.0
             && rect.height() > 12.0

@@ -58,20 +58,20 @@ pub(crate) fn shapes(out: &egui::FullOutput) -> (Vec<egui::Rect>, Vec<Drawn>) {
 
 /// The caret blocks a frame painted, told apart from selection bands by their colour.
 ///
-/// `viewer_caret` fills the primary block with `palette.accent` and an extra selection's block with
-/// `accent.gamma_multiply(0.4)`; a band uses the selection colour. Width alone cannot tell them
-/// apart: a reverse range (hx's `T a`) paints a two-column band AND a one-column block.
+/// `viewer_caret` fills the primary block with `palette.cursor()` and an extra selection's block
+/// with `cursor().gamma_multiply(0.4)`; a band uses the selection colour. Width alone cannot tell
+/// them apart: a reverse range (hx's `T a`) paints a two-column band AND a one-column block.
 pub(crate) fn carets(out: &egui::FullOutput, row_h: f32) -> Vec<egui::Rect> {
-    let accent = crate::theme::active().accent;
-    let extra = accent.gamma_multiply(0.4);
+    let ink = crate::theme::active().cursor();
+    let extra = ink.gamma_multiply(0.4);
     let mut found = Vec::new();
     for clipped in &out.shapes {
         if let egui::Shape::Rect(rect) = &clipped.shape
             && (rect.rect.height() - row_h).abs() < 0.5
         {
             // A block in normal/select mode, a thin bar in insert mode: the insert caret is a bar
-            // the way hx's is, and it takes the text colour rather than the accent one.
-            let block = rect.fill == accent || rect.fill == extra;
+            // the way hx's is, and it takes the text colour rather than the block's ink.
+            let block = rect.fill == ink || rect.fill == extra;
             let bar = rect.rect.width() < 2.5 && rect.fill == crate::theme::active().text;
             if block || bar {
                 found.push(rect.rect);

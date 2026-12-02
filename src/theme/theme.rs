@@ -321,5 +321,9 @@ fn blend(base: Color32, over: Color32, amount: f32) -> Color32 {
 #[cfg(test)]
 #[path = "theme_tests.rs"]
 mod palette_tests;
+
+#[cfg(test)]
+#[path = "theme_cursor_tests.rs"]
+mod cursor_tests;
 #[path = "theme_readable.rs"]
 mod readable;

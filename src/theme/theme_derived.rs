@@ -19,6 +19,36 @@ impl Palette {
         self.selection
     }
 
+    /// The block cursor: the selection's own hue, stepped away from the paper until it is ink.
+    ///
+    /// hx's cursor *is* the one-character selection, so the block and the band a range paints
+    /// have to read as one colour at two strengths. Taking it from `accent` broke that pair —
+    /// Sky Blue's accent is `#272727` and Oceanic's `#FFCC00`, so the block came out a colour
+    /// belonging to no selection anywhere (and on Sky Blue, a black block on near-white paper).
+    ///
+    /// What still tells the two apart is how they are used, not how far apart they are: a band is
+    /// a wash with the text left on top of it, a block is ink with the text knocked out. So the
+    /// block keeps the selection's hue and only moves *away from the paper* — towards black on a
+    /// light page, towards white on a dark one — far enough that it reads as ink. The distance is
+    /// measured on the paper, because that is what every pack changes: Sky Blue's paper is
+    /// `#F1FFFE`, Volcano's is `#200000`, and one fixed shade cannot be right on both.
+    pub fn cursor(&self) -> Color32 {
+        const APART: f32 = 130.0;
+        let paper = luma(self.card);
+        let away = if paper >= 128.0 { Color32::BLACK } else { Color32::WHITE };
+        let mut colour = self.selection;
+        for step in 1..=8 {
+            colour = blend(self.selection, away, step as f32 * 0.12);
+            if (luma(colour) - paper).abs() >= APART {
+                break;
+            }
+        }
+        // A selection already sitting far from the paper needs no step at all, and one that
+        // cannot be moved far enough falls back to the colour the palette defines against its
+        // own paper.
+        if (luma(colour) - paper).abs() < APART { self.text } else { colour }
+    }
+
     /// The paper a code fence sits on.
     ///
     /// `extreme_bg_color` inherited from egui is a darker *card*, which on a dark palette lands

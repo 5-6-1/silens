@@ -102,11 +102,8 @@ pub(crate) fn caret(
             ui.fonts_mut(|fonts| fonts.glyph_width(font, ch))
         };
         let (width, colour) = if block {
-            if glyph > 0.5 {
-                (glyph, settings.palette.accent)
-            } else {
-                (place.row_h * 0.5, settings.palette.accent)
-            }
+            let ink = settings.palette.cursor();
+            if glyph > 0.5 { (glyph, ink) } else { (place.row_h * 0.5, ink) }
         } else {
             (1.5, settings.palette.text)
         };
@@ -150,11 +147,11 @@ pub(crate) fn caret(
             let rect = egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(glyph, place.row_h));
             // The copies are a shade lighter than the primary cursor: hx keeps one selection
             // primary, and the reader needs to see which block a lone command will use.
-            painter.rect_filled(rect, 1.0, settings.palette.accent.gamma_multiply(0.4));
+            painter.rect_filled(rect, 1.0, settings.palette.cursor().gamma_multiply(0.4));
             painter.rect_stroke(
                 rect,
                 1.0,
-                egui::Stroke::new(1.0, settings.palette.accent.gamma_multiply(0.6)),
+                egui::Stroke::new(1.0, settings.palette.cursor().gamma_multiply(0.6)),
                 egui::StrokeKind::Inside,
             );
         }
