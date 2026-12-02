@@ -39,3 +39,35 @@ fn a_window_barely_taller_than_the_caret_keeps_only_the_room_it_has() {
     assert!(shown(caret_at(102.0), tight, LINE));
     assert!(!shown(caret_at(100.0), tight, LINE));
 }
+
+#[test]
+fn a_pointer_in_the_middle_does_not_move_the_page() {
+    assert_eq!(super::dragged(pos2(200.0, 200.0), clip()), 0.0);
+}
+
+#[test]
+fn a_pointer_past_the_bottom_edge_walks_the_page_down() {
+    // Negative, because `scroll_with_delta` moves the content up for a negative value.
+    assert!(super::dragged(pos2(200.0, 299.0), clip()) < 0.0);
+    assert_eq!(super::dragged(pos2(200.0, 310.0), clip()), -24.0);
+}
+
+#[test]
+fn a_pointer_above_the_top_edge_walks_the_page_up() {
+    assert!(super::dragged(pos2(200.0, 101.0), clip()) > 0.0);
+    assert_eq!(super::dragged(pos2(200.0, 90.0), clip()), 24.0);
+}
+
+#[test]
+fn the_further_past_the_edge_the_pointer_goes_the_faster_it_walks() {
+    let edge = super::dragged(pos2(200.0, 299.0), clip()).abs();
+    let beyond = super::dragged(pos2(200.0, 320.0), clip()).abs();
+    assert!(beyond > edge);
+}
+
+#[test]
+fn a_window_with_no_middle_to_stand_in_never_walks() {
+    let flat = Rect::from_min_max(pos2(0.0, 100.0), pos2(400.0, 140.0));
+    assert_eq!(super::dragged(pos2(200.0, 101.0), flat), 0.0);
+    assert_eq!(super::dragged(pos2(200.0, 139.0), flat), 0.0);
+}

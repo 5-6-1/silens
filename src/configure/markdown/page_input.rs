@@ -47,7 +47,20 @@ impl Page {
             self.dragging &= !released;
             return;
         };
+        // A drag that has reached the edge of the window asks the page to keep walking, and it
+        // asks before the page decides whether the pointer is still on it: the pointer held past
+        // the edge is on no line at all, and that is exactly when the page has to move.
+        if self.dragging && down {
+            super::page_follow::keep_walking(ui, point);
+        }
         if !page.contains(point) {
+            self.dragging &= !released;
+            return;
+        }
+        // A menu, a dialog or any other floating layer over the page owns the pointer while it is
+        // there: taking the press anyway would put the caret behind the menu and act on that cell
+        // instead of the menu item the reader pressed.
+        if ui.ctx().layer_id_at(point).is_some_and(|layer| layer != ui.layer_id()) {
             self.dragging &= !released;
             return;
         }

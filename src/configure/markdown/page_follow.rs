@@ -8,6 +8,12 @@
 
 use super::flow::Drawn;
 
+/// How wide the band at each edge of the window is that asks the page to keep walking.
+///
+/// It is also the fastest the page walks: the pointer has to leave the band before it can go any
+/// quicker, so a reader holding still on the edge gets a slow crawl rather than a jump.
+const EDGE: f32 = 24.0;
+
 /// Whether the caret already sits inside what the reader can see, with a line to spare.
 ///
 /// The line is what the reader gets to keep in view, so it is capped at half of
@@ -15,6 +21,76 @@ use super::flow::Drawn;
 pub(super) fn shown(rect: egui::Rect, clip: egui::Rect, line: f32) -> bool {
     let margin = line.min((clip.height() - rect.height()) * 0.5).max(0.0);
     clip.shrink2(egui::vec2(0.0, margin)).contains_rect(rect)
+}
+
+/// How far the page should walk this frame while a selection is being dragged.
+///
+/// A drag only ever reaches the bytes it can see: the page answers a pointer inside its own
+/// column, and past the edge of the window there is no column left to answer with. The band
+/// inside each edge is therefore a request to keep walking, and how far past the edge the
+/// pointer has gone sets the pace — resting on the edge creeps, dragging beyond the window runs.
+///
+/// The sign is the one `Ui::scroll_with_delta` wants: a positive value moves the content down,
+/// which is what a pointer held above the top edge is asking for. Zero means "the pointer is
+/// somewhere in the middle, leave the page where it is".
+pub(super) fn dragged(pointer: egui::Pos2, clip: egui::Rect) -> f32 {
+    // A window no taller than the two bands has no middle to be in, and no room to walk in.
+    if clip.height() <= EDGE * 2.0 {
+        return 0.0;
+    }
+    let past = if pointer.y < clip.top() + EDGE {
+        pointer.y - (clip.top() + EDGE)
+    } else if pointer.y > clip.bottom() - EDGE {
+        pointer.y - (clip.bottom() - EDGE)
+    } else {
+        return 0.0;
+    };
+    (-past).clamp(-EDGE, EDGE)
+}
+
+/// Where the scrolling area's window was this frame.
+///
+/// The page answers presses after the scrolling area has closed, so it cannot read the viewport
+/// from its own `Ui`: the rectangle is left here by the drawing pass for it to pick up.
+fn viewport_id() -> egui::Id {
+    egui::Id::unique("markdown-viewport")
+}
+
+/// How far the drag asked the page to walk, waiting for the next drawing pass to move it.
+fn walk_id() -> egui::Id {
+    egui::Id::unique("markdown-walk")
+}
+
+/// Record the window the page is drawn into, for the press handling that runs after it.
+pub(super) fn remember(ctx: &egui::Context, viewport: egui::Rect) {
+    ctx.data_mut(|data| data.insert_temp(viewport_id(), viewport));
+}
+
+/// Take what the last frame's drag asked for, and move the page by it.
+///
+/// The scrolling area reads this before it draws, so the request is one frame old: the press
+/// that asked for it was answered after the page had already been laid out.
+pub(super) fn walk(ui: &egui::Ui) {
+    let delta = ui.ctx().data_mut(|data| data.remove_temp::<f32>(walk_id())).unwrap_or(0.0);
+    if delta != 0.0 {
+        ui.scroll_with_delta(egui::vec2(0.0, delta));
+    }
+}
+
+/// A drag that has reached the edge of the window asks the page to keep walking.
+///
+/// Nothing else would: the pointer is holding still, so no event arrives and no frame is drawn,
+/// and the selection would stop at the last line that happened to be on screen.
+pub(super) fn keep_walking(ui: &egui::Ui, pointer: egui::Pos2) {
+    let Some(viewport) = ui.ctx().data(|data| data.get_temp::<egui::Rect>(viewport_id())) else {
+        return;
+    };
+    let delta = dragged(pointer, viewport);
+    if delta == 0.0 {
+        return;
+    }
+    ui.ctx().data_mut(|data| data.insert_temp(walk_id(), delta));
+    ui.ctx().request_repaint();
 }
 
 /// Scroll the page the least it can, so the caret is a line away from either edge.

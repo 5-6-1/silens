@@ -5,7 +5,29 @@
 use super::markdown_outline::Heading;
 use egui::Ui;
 
+/// The reading measure of the page, in points: the widest a line of text is allowed to get.
+pub(super) const MEASURE: f32 = 780.0;
+/// The air the page keeps at its own edges once the outline has taken its column.
+pub(super) const MARGIN: f32 = 28.0;
+
 impl super::markdown::MarkdownRender {
+    /// The outline's share of the width, and the column the text gets once it is taken.
+    ///
+    /// The page keeps a margin on both sides: a page whose text starts at the window edge reads
+    /// like a text box, not like a page. It lives here, beside the column it is measured against,
+    /// so the two cannot disagree about how wide the outline is.
+    pub(super) fn widths(&self, total: f32, outline: &[Heading]) -> (f32, f32, f32) {
+        let mut outline_width = self.outline_width.unwrap_or_else(|| {
+            if outline.is_empty() { 0.0 } else { (total * 0.24).clamp(150.0, 260.0) }
+        });
+        if outline.is_empty() && self.outline_width.is_none() {
+            outline_width = 0.0;
+        }
+        let column = MEASURE.min((total - outline_width - MARGIN * 2.0).max(280.0));
+        let pad = ((total - outline_width - column) / 2.0).max(0.0);
+        (outline_width, column, pad)
+    }
+
     /// The outline column and the divider the reader drags to resize it.
     ///
     /// A column, not a modal: the space comes out of the page's width, and the page re-lays itself

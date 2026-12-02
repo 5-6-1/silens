@@ -44,11 +44,6 @@ pub(crate) mod task;
 pub(crate) mod toolbar;
 pub(crate) mod typing;
 
-/// The widest the text column gets, in points: a measure of roughly 70–90 characters.
-const MEASURE: f32 = 780.0;
-/// The least the page keeps between its text and the window's edges, in points.
-const MARGIN: f32 = 28.0;
-
 pub struct MarkdownRender {
     /// A heading the reader picked from the outline, applied on the next frame.
     pub(super) pending_jump: Option<String>,
@@ -57,7 +52,7 @@ pub struct MarkdownRender {
     /// What a find matched and how far down the page each heading sits.
     nav: navigation::Navigation,
     /// A width the reader dragged the outline to, in points.
-    outline_width: Option<f32>,
+    pub(super) outline_width: Option<f32>,
     /// The last projection: its runs, where they landed, and the text it was made from.
     page: page::Page,
 }
@@ -188,18 +183,7 @@ impl Render for MarkdownRender {
             .chapter(offset - look_ahead)
             .and_then(|index| outline.get(index).map(|heading| heading.id.clone()));
         let total = ui.available_width();
-        // A part of the page, not a panel that appears: one heading is worth showing, and a
-        // document whose headings were edited away keeps the column the reader dragged.
-        let mut outline_width = self.outline_width.unwrap_or_else(|| {
-            if outline.is_empty() { 0.0 } else { (total * 0.24).clamp(150.0, 260.0) }
-        });
-        if outline.is_empty() && self.outline_width.is_none() {
-            outline_width = 0.0;
-        }
-        // The reading measure keeps a margin on both sides once the outline has taken its column:
-        // a page whose text starts at the window edge reads like a text box, not like a page.
-        let column = MEASURE.min((total - outline_width - MARGIN * 2.0).max(280.0));
-        let pad = ((total - outline_width - column) / 2.0).max(0.0);
+        let (outline_width, column, pad) = self.widths(total, &outline);
 
         let mut area = egui::ScrollArea::vertical().id_salt("markdown-view");
         if pending {
@@ -220,6 +204,10 @@ impl Render for MarkdownRender {
             }
             ui.add_space(pad);
             let scroll = area.auto_shrink([false, false]).show(ui, |ui| {
+                // A drag that reached the edge asked for this frame to walk the page; the request
+                // is taken here, inside the area, because that is the only place it can be spent.
+                page_follow::walk(ui);
+                page_follow::remember(ui.ctx(), ui.clip_rect());
                 let start = ui.cursor().min;
                 // The measure is the child's `max_rect`; that is what a label wraps against.
                 let column_rect = egui::Rect::from_min_size(
