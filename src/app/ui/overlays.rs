@@ -41,34 +41,45 @@ impl App {
         }
         self.rename_card(ctx);
         if self.goto_open {
-            let mut open = true;
+            // A card, not a floating window: it used to stay on screen when the reader clicked
+            // the page behind it, and it said nothing about a line number that could not be read.
             let mut jump = None;
-            egui::Window::new("跳行")
-                .open(&mut open)
-                .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
-                .resizable(false)
-                .collapsible(false)
-                .show(ctx, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.label("行号");
-                        let response = ui.add(
-                            egui::TextEdit::singleline(&mut self.goto_line)
-                                .id(egui::Id::unique("goto-input"))
-                                .desired_width(90.0),
-                        );
-                        if self.goto_focus {
-                            response.request_focus();
-                            self.goto_focus = false;
-                        }
-                        let entered = ui.input(|input| input.key_pressed(egui::Key::Enter));
-                        if (ui.button("跳转").clicked() || entered)
-                            && let Ok(line) = self.goto_line.trim().parse::<usize>()
-                        {
-                            jump = Some(line);
-                        }
-                    });
+            let mut typed = String::new();
+            let response = egui::Modal::new(egui::Id::unique("goto-modal")).show(ctx, |ui| {
+                ui.set_min_width(260.0);
+                ui.label(egui::RichText::new("跳行").size(14.0));
+                ui.horizontal(|ui| {
+                    ui.label("行号");
+                    let field = ui.add(
+                        egui::TextEdit::singleline(&mut self.goto_line)
+                            .id(egui::Id::unique("goto-input"))
+                            .desired_width(90.0),
+                    );
+                    if self.goto_focus {
+                        field.request_focus();
+                        self.goto_focus = false;
+                    }
+                    typed = self.goto_line.trim().to_owned();
+                    let entered = ui.input(|input| input.key_pressed(egui::Key::Enter));
+                    if ui.button("跳转").clicked() || entered {
+                        jump = match typed.parse::<usize>() {
+                            Ok(line) if line > 0 => Some(line),
+                            _ => None,
+                        };
+                    }
                 });
-            self.goto_open = open;
+                // Say what is wrong where the reader is looking, rather than doing nothing.
+                if !typed.is_empty() && typed.parse::<usize>().map(|n| n == 0).unwrap_or(true) {
+                    ui.label(
+                        egui::RichText::new("请输入一个大于 0 的整数行号")
+                            .size(11.5)
+                            .color(theme::error()),
+                    );
+                }
+            });
+            if response.should_close() {
+                self.goto_open = false;
+            }
             if let Some(line) = jump {
                 // A renderer without line identity (foreign HTML, PDF) says so
                 // instead of scrolling to a guessed place.
