@@ -9,6 +9,8 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 /// One place a query was found: a file, a 1-based line number, and the line itself.
+///
+/// `line == 0` means the file's *name* matched rather than one of its lines.
 #[derive(Clone)]
 pub(crate) struct SearchHit {
     pub(crate) path: PathBuf,
@@ -112,6 +114,11 @@ impl Walk {
             self.stack.push((path, depth));
             return;
         }
+        // The name counts as a match too: typing `demo` used to answer "nothing found" beside a
+        // listing that showed `demo.md`, because only the contents were read.
+        if self.matcher.is_match(&name) && self.hits.len() < MAX_HITS {
+            self.hits.push(SearchHit { path: path.clone(), line: 0, text: String::new() });
+        }
         let Ok(meta) = entry.metadata() else {
             return;
         };
@@ -188,6 +195,18 @@ mod tests {
         assert!(lines.contains(&("a.txt".to_owned(), 2)), "{lines:?}");
         assert!(lines.contains(&("b.txt".to_owned(), 1)), "{lines:?}");
         assert_eq!(walk.files_scanned(), 2);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_name_matches_though_no_line_does() {
+        let root = scratch("names");
+        std::fs::write(root.join("demo.md"), "nothing of interest\n").expect("write");
+        let mut walk = plain(root.clone(), "demo");
+        while !walk.step(Duration::from_millis(50)) {}
+        assert_eq!(walk.hits().len(), 1, "the file name is a hit");
+        assert_eq!(walk.hits()[0].line, 0, "a name hit has no line");
+        assert_eq!(walk.hits()[0].path.file_name().unwrap().to_string_lossy(), "demo.md");
         let _ = std::fs::remove_dir_all(root);
     }
 

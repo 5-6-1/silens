@@ -212,7 +212,7 @@ impl App {
                     let header = if running {
                         format!("{} 处匹配 · 搜索中…", results.len())
                     } else if results.is_empty() {
-                        format!("没有找到「{query}」")
+                        format!("内容和文件名里都没有「{query}」")
                     } else {
                         format!("{} 处匹配 · {} 个文件", results.len(), scanned)
                     };
@@ -222,7 +222,9 @@ impl App {
                             .file_name()
                             .map(|name| name.to_string_lossy().into_owned())
                             .unwrap_or_default();
-                        let label = format!("{name}:{line}");
+                        // A name hit has no line to print.
+                        let label =
+                            if *line == 0 { name.clone() } else { format!("{name}:{line}") };
                         let (row, response) = ui.allocate_exact_size(
                             egui::vec2(ui.available_width(), 34.0),
                             egui::Sense::click(),
@@ -314,37 +316,5 @@ impl App {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn temp_dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("just-open-sidebar-{name}"));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).expect("a temp folder");
-        dir
-    }
-
-    #[test]
-    fn a_shortcut_to_a_folder_lists_as_that_folder() {
-        let root = temp_dir("link");
-        let real = root.join("real");
-        std::fs::create_dir_all(&real).expect("a folder");
-        std::fs::write(real.join("note.txt"), "hello").expect("a file");
-        let link = root.join("alias.lnk");
-        let target = real.to_string_lossy().into_owned();
-        std::fs::write(&link, super::super::shortcut::sample_link(&target)).expect("a link");
-
-        let entries = Sidebar::list(&root);
-        let alias = entries.iter().find(|entry| entry.path == link).expect("listed");
-        assert!(alias.is_dir, "a shortcut to a folder is a folder in the tree");
-        assert_eq!(alias.name, "alias", "the folder row shows the folder's name");
-
-        let mut sidebar = Sidebar::new(root.clone());
-        sidebar.ensure(&link);
-        let children = sidebar.listings.get(&link).expect("a listing for the shortcut");
-        assert!(
-            children.iter().any(|child| child.name == "note.txt"),
-            "the target's children are listed under the shortcut"
-        );
-    }
-}
+#[path = "sidebar_tests.rs"]
+mod tests;
