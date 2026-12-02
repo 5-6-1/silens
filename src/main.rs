@@ -57,6 +57,9 @@ pub(crate) struct App {
     pub(crate) mode: Mode,
     pub(crate) last_active: Option<usize>,
     pub(crate) config_values: Vec<configure::ParameterValues>,
+    /// The values as they were when the 排版 sheet opened, so 取消 can put them back. The sheet
+    /// writes as it goes (the page behind it is the preview), and it used to have no way back.
+    pub(crate) typography_backup: Option<Vec<configure::ParameterValues>>,
     pub(crate) find_advance: (u64, i32),
     pub(crate) mappings: configure::Mappings,
     pub(crate) render: Option<Box<dyn Render>>,
@@ -178,6 +181,7 @@ impl App {
             mappings,
             find_advance: (0, 0),
             config_values,
+            typography_backup: None,
             render: None,
             focus_editor: true,
             notice_since: std::time::Instant::now(),

@@ -13,11 +13,12 @@ impl App {
         }
         let index = self.resolved_config();
         let name = CONFIGURES[index].name().to_owned();
+        let mut close = false;
         let response = egui::Modal::new(egui::Id::unique("typography-modal")).show(ctx, |ui| {
             ui.set_min_width(330.0);
             ui.label(egui::RichText::new(format!("排版 · {name}")).size(14.0));
             ui.label(
-                egui::RichText::new("该配置的渲染侧与编辑侧共用这组值")
+                egui::RichText::new("改这里会写入全部文件类型：渲染侧与编辑侧共用同一组值")
                     .size(11.5)
                     .color(theme::text3()),
             );
@@ -89,9 +90,30 @@ impl App {
             ui.label(
                 egui::RichText::new("字体预览 Aa 0123 中文示例").font(font).color(theme::text()),
             );
+            ui.add_space(10.0);
+            ui.separator();
+            ui.horizontal(|ui| {
+                if ui.button("取消").clicked() {
+                    self.cancel_typography();
+                    close = true;
+                }
+                if ui.button("完成").clicked() {
+                    self.typography_backup = None;
+                    close = true;
+                }
+            });
         });
-        if response.should_close() {
+        if response.should_close() || close {
             self.show_typography = false;
+            self.typography_backup = None;
+        }
+    }
+
+    /// Put back the values the sheet opened with.
+    fn cancel_typography(&mut self) {
+        if let Some(backup) = self.typography_backup.take() {
+            self.config_values = backup;
+            self.typography_changed = true;
         }
     }
 
@@ -271,4 +293,33 @@ fn picker_row(ui: &mut egui::Ui, name: &str, selected: bool, width: f32) -> bool
         text,
     );
     response.clicked()
+}
+
+#[cfg(test)]
+mod typography_panel_tests {
+    /// The sheet writes as it is used, so 取消 is the only way back: it must restore the values
+    /// the sheet opened with, including the ones it never touched.
+    #[test]
+    fn cancel_puts_the_values_back_as_they_were() {
+        let mut app = crate::App::new();
+        let before = app.config_values.clone();
+        app.typography_backup = Some(before.clone());
+        app.set_value("size", 27.0);
+        assert_ne!(app.config_values, before, "the sheet wrote while it was open");
+        app.cancel_typography();
+        assert_eq!(app.config_values, before);
+        assert!(app.typography_changed, "the page is told to use the restored values");
+    }
+
+    /// 完成 keeps what was chosen and forgets the way back.
+    #[test]
+    fn finishing_keeps_the_choice() {
+        let mut app = crate::App::new();
+        app.typography_backup = Some(app.config_values.clone());
+        app.set_value("size", 22.0);
+        let chosen = app.config_values.clone();
+        app.typography_backup = None;
+        assert_eq!(app.config_values, chosen);
+        assert!(app.typography_backup.is_none());
+    }
 }

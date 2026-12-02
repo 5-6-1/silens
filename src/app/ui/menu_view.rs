@@ -23,6 +23,7 @@ impl App {
     pub(crate) fn view_menu(&mut self, ui: &mut egui::Ui, action: &mut Option<Action>) {
         ui.set_width(Self::MENU_W);
         if Self::menu_row_icon(ui, Some(Glyph::Typography), "排版…", "") {
+            self.typography_backup = Some(self.config_values.clone());
             self.show_typography = true;
             ui.close();
         }
