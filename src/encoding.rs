@@ -131,6 +131,75 @@ pub fn decode_owned(bytes: Vec<u8>, encoding: &str) -> String {
     }
 }
 
+/// Encode text back into the bytes it came from.
+///
+/// The whole point of naming the encoding on the way in is to use the same name on the way out:
+/// [`decode`] reported "GBK" or "UTF-16 LE" for this file, so a save that wrote UTF-8 would
+/// change the file's bytes behind the reader's back and the next open would show mojibake.
+/// A byte-order mark is part of the answer too — it was taken off before the text reached the
+/// model, so it has to be put back here or the mark silently disappears from a file that had one.
+pub fn encode(text: &str, encoding: &str) -> Vec<u8> {
+    match encoding {
+        // The label says the mark was there. Restore it; the body is plain UTF-8.
+        "UTF-8 BOM" => {
+            let mut bytes = Vec::with_capacity(text.len() + 3);
+            bytes.extend_from_slice(&[0xEF, 0xBB, 0xBF]);
+            bytes.extend_from_slice(text.as_bytes());
+            bytes
+        }
+        "UTF-16 LE" => with_mark(&utf16_body(text, true), &[0xFF, 0xFE]),
+        "UTF-16 BE" => with_mark(&utf16_body(text, false), &[0xFE, 0xFF]),
+        "GBK" => encode_through(text, encoding_rs::GB18030, &[]),
+        // "UTF-8 有损" means the original bytes never decoded cleanly; UTF-8 is the only honest
+        // answer left, and the label has already told the reader the content was damaged.
+        _ => text.as_bytes().to_vec(),
+    }
+}
+
+/// UTF-16 is decode-only in `encoding_rs` — its `output_encoding()` answers UTF-8, so asking it
+/// for UTF-16 bytes silently produces UTF-8. The standard library's `encode_utf16` is the exact
+/// answer, and a mark is added by the caller.
+fn utf16_body(text: &str, little: bool) -> Vec<u8> {
+    let mut bytes = Vec::with_capacity(text.len() * 2);
+    for unit in text.encode_utf16() {
+        let pair = if little { unit.to_le_bytes() } else { unit.to_be_bytes() };
+        bytes.extend_from_slice(&pair);
+    }
+    bytes
+}
+
+/// Encode `text` *into* `table`.
+///
+/// `Encoding::encode` is not this: it encodes into whichever encoding avoids the identity case,
+/// so asking UTF-16 for the bytes gave back UTF-8. The encoder is the one call that means "the
+/// bytes as this encoding spells them".
+fn encode_through(text: &str, table: &'static encoding_rs::Encoding, mark: &[u8]) -> Vec<u8> {
+    // `encode_from_utf8` writes into a *slice*; handing it a `Vec` passes an empty slice and it
+    // answers `OutputFull` forever, which grew the buffer to 112 GB and aborted the test. The
+    // `_to_vec` form uses the vector's spare capacity, so a reserve is a real grow.
+    let mut encoder = table.new_encoder();
+    let mut body = Vec::with_capacity(text.len() * 4 + 16);
+    let mut consumed = 0;
+    loop {
+        let (result, read, _) = encoder.encode_from_utf8_to_vec(&text[consumed..], &mut body, true);
+        consumed += read;
+        if result == encoding_rs::CoderResult::InputEmpty {
+            return with_mark(&body, mark);
+        }
+        body.reserve(body.len() + 64);
+    }
+}
+
+fn with_mark(body: &[u8], mark: &[u8]) -> Vec<u8> {
+    if mark.is_empty() {
+        return body.to_vec();
+    }
+    let mut bytes = Vec::with_capacity(mark.len() + body.len());
+    bytes.extend_from_slice(mark);
+    bytes.extend_from_slice(body);
+    bytes
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -190,5 +259,30 @@ mod tests {
         bytes.push(0);
         bytes.extend_from_slice(b"world");
         assert!(!looks_binary(&bytes));
+    }
+
+    #[test]
+    fn a_file_written_back_keeps_the_encoding_it_was_read_in() {
+        // GBK in, GBK out: the point of naming the encoding is not to change it on save.
+        let gbk = [0xD6, 0xD0, 0xCE, 0xC4];
+        let decoded = decode(&gbk);
+        assert_eq!(decoded.label, "GBK");
+        assert_eq!(encode(&decoded.text, decoded.label), gbk, "GBK must round-trip byte for byte");
+        // A mark that was taken off on the way in is put back on the way out.
+        let mut bom = vec![0xEF, 0xBB, 0xBF];
+        bom.extend_from_slice("中文".as_bytes());
+        let decoded = decode(&bom);
+        assert_eq!(decoded.label, "UTF-8 BOM");
+        assert_eq!(encode(&decoded.text, decoded.label), bom, "the mark belongs in the file");
+        // UTF-16 in either byte order comes back with its own mark.
+        for (mark, label) in [(&[0xFFu8, 0xFE][..], "UTF-16 LE"), (&[0xFE, 0xFF][..], "UTF-16 BE")]
+        {
+            let mut bytes = mark.to_vec();
+            bytes.extend_from_slice(&[0x2D, 0x4E, 0x87, 0x65]);
+            let decoded = decode(&bytes);
+            assert_eq!(decoded.label, label);
+            assert_eq!(encode(&decoded.text, decoded.label), bytes, "{label} must round-trip");
+        }
+        assert_eq!(encode("plain", "UTF-8"), b"plain".to_vec());
     }
 }

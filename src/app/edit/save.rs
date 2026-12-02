@@ -3,7 +3,33 @@
 use crate::*;
 
 impl App {
+    /// The encoding the tab's bytes were read in.
+    ///
+    /// The editor keeps the label `decode` gave the file; a tab with no editor (a window that
+    /// was never made editable) still carries it on its text window. Both answer here so the
+    /// write uses the same table the read did.
+    fn saved_encoding(&self) -> &'static str {
+        if let Some(doc) = self.state.get(self.active).and_then(|state| state.edit.editor.as_ref())
+        {
+            return doc.encoding();
+        }
+        match self.tabs.get(self.active).map(|doc| doc.data()) {
+            Some(Data::Text(window)) => window.encoding,
+            _ => "UTF-8",
+        }
+    }
+
     pub(crate) fn save(&mut self) {
+        // A binary page holds no text: its bytes were never decoded, so the window is empty and
+        // writing it would erase the file. `--cmd save` reached this path and turned a 12-byte
+        // PNG into 0 bytes while answering "已保存"; a save that cannot mean anything has to
+        // say so instead of writing an empty string.
+        if self.state.get(self.active).is_some_and(|state| state.file.binary == Some(true)) {
+            let message = "这个文件不是文本，没有可保存的内容".to_owned();
+            self.notice_info(message.clone());
+            self.notice_error(message);
+            return;
+        }
         if self.state.get(self.active).is_some_and(|state| state.file.untitled) {
             self.save_as();
             return;
@@ -34,12 +60,15 @@ impl App {
         let baseline = text_hash(&text);
         let length = text.len();
         let written = super::status::convert_line_endings(&text, line_ending_expanded);
+        // Back into the bytes it came from: GBK stays GBK, UTF-16 keeps its mark.
+        let encoding = self.saved_encoding();
+        let encoded = crate::encoding::encode(&written, encoding);
         // Windows refuses to write a file this process has mapped (os error 1224). A tab keeps
         // its mapping so a configuration switch can hand it back; for the write it has to go.
         if let Some(state) = self.state.get_mut(self.active) {
             state.file.mapped = None;
         }
-        match std::fs::write(&path, written.as_bytes()) {
+        match std::fs::write(&path, &encoded) {
             Ok(()) => {
                 self.notice_info(format!("已保存 {}", path.display()));
                 if let Some(state) = self.state.get_mut(self.active) {
@@ -88,6 +117,12 @@ impl App {
 
     /// Write the active text and make the tab belong to the chosen file.
     fn save_as_to(&mut self, target: &std::path::Path) {
+        if self.state.get(self.active).is_some_and(|state| state.file.binary == Some(true)) {
+            let message = "这个文件不是文本，没有可保存的内容".to_owned();
+            self.notice_info(message.clone());
+            self.notice_error(message);
+            return;
+        }
         let Some((_, text)) = self.active_text() else {
             return;
         };
@@ -96,11 +131,13 @@ impl App {
             Some(Data::Text(window)) if window.crlf
         );
         let written = super::status::convert_line_endings(&text, crlf);
+        let encoding = self.saved_encoding();
+        let encoded = crate::encoding::encode(&written, encoding);
         // Saving over the current file needs the same unmapping as an ordinary save on Windows.
         if let Some(state) = self.state.get_mut(self.active) {
             state.file.mapped = None;
         }
-        match std::fs::write(target, written.as_bytes()) {
+        match std::fs::write(target, &encoded) {
             Ok(()) => {
                 let adopted = Document::open(target).and_then(|mut doc| {
                     doc.load_text_window(0, super::files_window::first_window_bytes())?;
@@ -179,5 +216,70 @@ mod tests {
         assert_eq!(app.active_text().expect("the original file").0, source);
         assert!(app.state[0].edit.dirty, "a failed write must not discard the unsaved mark");
         std::fs::remove_dir_all(dir).expect("clean up the save-as fixture");
+    }
+
+    #[test]
+    fn a_binary_page_is_never_written_back() {
+        // The bytes were never decoded, so the window is empty. Writing it erased the file while
+        // the command line answered "已保存"; a save with nothing to save must refuse instead.
+        let dir = directory("save-binary");
+        let file = dir.join("picture.png");
+        let bytes = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR\0\0\0\0IEND".to_vec();
+        std::fs::write(&file, &bytes).expect("the binary fixture");
+        let mut app = crate::App::new();
+        app.open(file.clone());
+        assert_eq!(app.state[0].file.binary, Some(true), "the head says these bytes are not text");
+
+        app.save();
+
+        assert_eq!(
+            std::fs::read(&file).expect("the file is still there"),
+            bytes,
+            "a binary page must never be erased"
+        );
+        let answer = crate::app::ui::notice::answer_for(app.notice.as_ref());
+        assert!(answer.starts_with("error: "), "the command line must not claim success: {answer}");
+        std::fs::remove_dir_all(dir).expect("clean up the binary fixture");
+    }
+
+    #[test]
+    fn a_gbk_file_is_written_back_as_gbk() {
+        // "中文" in GBK: the label the tab carries decides the table the save uses.
+        let dir = directory("save-gbk");
+        let file = dir.join("gbk.txt");
+        std::fs::write(&file, [0xD6, 0xD0, 0xCE, 0xC4]).expect("the GBK fixture");
+        let mut app = crate::App::new();
+        app.open(file.clone());
+        app.ensure_buffer();
+        let editor = app.state[0].edit.editor.as_mut().expect("a GBK text tab is editable");
+        assert_eq!(editor.encoding(), "GBK", "the tab must remember what it was read as");
+        editor.insert("测试");
+        app.state[0].edit.dirty = true;
+
+        app.save();
+
+        // The caret sits at 0, so the typed text lands in front: 「测试中文」, still as GBK.
+        assert_eq!(
+            std::fs::read(&file).expect("the saved file"),
+            [0xB2, 0xE2, 0xCA, 0xD4, 0xD6, 0xD0, 0xCE, 0xC4],
+            "a save must keep the file in the encoding it was read in"
+        );
+        std::fs::remove_dir_all(dir).expect("clean up the GBK fixture");
+    }
+
+    #[test]
+    fn a_save_does_not_add_a_trailing_newline() {
+        // A file with no final newline must come back byte for byte. A save that appends one
+        // turns a tidy 743-byte file into 744 bytes and grows a line the reader never wrote.
+        let dir = directory("save-no-final-newline");
+        let file = dir.join("plain.txt");
+        std::fs::write(&file, b"one\ntwo").expect("the fixture");
+        let mut app = crate::App::new();
+        app.open(file.clone());
+        app.ensure_buffer();
+        app.save();
+
+        assert_eq!(std::fs::read(&file).expect("the saved file"), b"one\ntwo", "no newline added");
+        std::fs::remove_dir_all(dir).expect("clean up the fixture");
     }
 }
