@@ -83,6 +83,30 @@ impl App {
         format!("{}:{}  ·  {total_lines} 行{indexing}{scanning}{finding}", line + 1, column + 1)
     }
 
+    /// What this tab is showing, in the words the picker uses.
+    ///
+    /// A rendered page has no line and column, so `--cmd status` used to answer with a bare byte
+    /// count: a caller could not tell a table from a picture from a directory listing.
+    pub(crate) fn page_name(&self) -> &'static str {
+        if self.tabs.get(self.active).is_some_and(|doc| matches!(doc.data(), Data::Container(_))) {
+            return "压缩包";
+        }
+        let config = CONFIGURES[self.resolved_config()];
+        let bytes_only =
+            self.state.get(self.active).is_some_and(|state| state.file.binary == Some(true));
+        // Bytes nothing draws are just bytes, and saying so is the whole answer.
+        if bytes_only && !config.renders_binary() {
+            return "二进制";
+        }
+        // A configuration that draws a page of its own names that page; plain text is not a page
+        // of its own, so it keeps the old word.
+        let on_the_page = self.mode == Mode::View || config.renders_binary();
+        if config.aspect().renders() && on_the_page && config.name() != "默认" {
+            return config.name();
+        }
+        "文本"
+    }
+
     /// The facts about the file: size, encoding, line endings, and the two flags.
     pub(crate) fn facts_text(&self) -> String {
         let Some(doc) = self.tabs.get(self.active) else {
@@ -109,10 +133,19 @@ impl App {
         } else {
             String::new()
         };
+        // More than one tab is worth showing: it answers "how many".
+        let tabs = if self.tabs.len() > 1 {
+            format!("标签 {}  ·  ", self.tabs.len())
+        } else {
+            String::new()
+        };
         let Data::Text(text) = doc.data() else {
+            let page = self.page_name();
             return match doc.data() {
-                Data::Container(_) => dirty.to_owned(),
-                _ => format!("{dirty}{} B", doc.size()),
+                Data::Container(container) => {
+                    format!("{page} · {} 项  ·  {tabs}{} B", container.members.len(), doc.size())
+                }
+                _ => format!("{dirty}{page}  ·  {tabs}{} B", doc.size()),
             };
         };
         // The model knows how long the document is now; the file on disk still has the length it
@@ -125,16 +158,11 @@ impl App {
         } else {
             String::new()
         };
-        // More than one tab is worth showing: it answers "how many".
-        let tabs = if self.tabs.len() > 1 {
-            format!("标签 {}  ·  ", self.tabs.len())
-        } else {
-            String::new()
-        };
         // A binary file has no encoding and no line endings: naming them would be a lie about
         // what the numbers mean.
         if state.file.binary == Some(true) {
-            return format!("{dirty}{binary}{tabs}{} B", doc.size());
+            let page = self.page_name();
+            return format!("{dirty}{page}  ·  {tabs}{} B", doc.size(), page = page);
         }
         // No line ending here: the strip already shows it as a clickable pill, and printing it in
         // both places read as two different facts about one file.

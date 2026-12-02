@@ -2,6 +2,11 @@
 
 use crate::{App, CONFIGURES, Mode, Source};
 
+use super::session_line::{format_session_line, parse_session_line};
+
+/// How many tabs one restore will open; see [`App::restore_session`].
+const MAX_RESTORED: usize = 200;
+
 impl App {
     /// Every file worth offering: the sidebar's cached listings plus open tabs.
     /// The tabs to reopen next time: path, mode, and the configuration of each side.
@@ -30,14 +35,37 @@ impl App {
     }
 
     /// Reopen the tabs of the previous session, in order.
+    ///
+    /// A shell costs a path, a configuration and a place — not a byte of the file — so the old
+    /// limit of sixteen was pure loss: a reader with twenty files open came back to sixteen of
+    /// them and was never told. The cap now only guards a hand-edited session file, and anything
+    /// dropped on the way (over the cap, no longer on disk) is said out loud.
     pub(crate) fn restore_session(&mut self) {
         let entries = self.settings.session.clone();
-        let mut entries: Vec<_> = entries
+        let offered = entries.len();
+        let parsed: Vec<_> = entries
             .iter()
-            .take(16)
+            .take(MAX_RESTORED)
             .filter_map(|entry| parse_session_line(entry))
-            .filter(|(path, ..)| path.is_file())
             .collect();
+        let listed = parsed.len();
+        let mut entries: Vec<_> = parsed.into_iter().filter(|(path, ..)| path.is_file()).collect();
+        let missing = listed - entries.len();
+        let over = offered - offered.min(MAX_RESTORED);
+        let mut losses = Vec::new();
+        if over > 0 {
+            losses.push(format!("{over} 个标签超出 {MAX_RESTORED} 的上限"));
+        }
+        if missing > 0 {
+            losses.push(format!("{missing} 个标签的文件已经不在了"));
+        }
+        if !losses.is_empty() {
+            self.notice_info(format!(
+                "上次的会话少了 {} 个标签：{}",
+                over + missing,
+                losses.join("，")
+            ));
+        }
         // The tab that was in front is the last one the session recorded, and it comes back the
         // way a normal open comes back: read, read-only when it is big, filled in the background.
         // The rest are shells — a path, a configuration, a place, and not one byte read — until
@@ -96,30 +124,6 @@ impl App {
     }
 }
 
-/// One line of the session file: path, mode, and the configuration of each side.
-pub(crate) fn format_session_line(
-    path: &std::path::Path, mode: Mode, view: &str, edit: &str,
-) -> String {
-    let mode = match mode {
-        Mode::Edit => "edit",
-        Mode::View => "view",
-    };
-    format!("{}\t{mode}\t{view}\t{edit}", path.display())
-}
-
-/// The inverse of [`format_session_line`]; a missing side configuration is empty.
-fn parse_session_line(entry: &str) -> Option<(std::path::PathBuf, Mode, String, String)> {
-    let mut parts = entry.split('\t');
-    let path = parts.next().filter(|part| !part.is_empty())?;
-    let mode = match parts.next() {
-        Some("view") => Mode::View,
-        _ => Mode::Edit,
-    };
-    let view = parts.next().unwrap_or_default().to_owned();
-    let edit = parts.next().unwrap_or_default().to_owned();
-    Some((std::path::PathBuf::from(path), mode, view, edit))
-}
-
 impl App {
     /// Each configuration's typography as `字体码,字号,折行`, for the settings file.
     ///
@@ -160,30 +164,31 @@ impl App {
 mod session_tests {
     use super::*;
 
-    #[test]
-    fn a_session_line_round_trips() {
-        let path = std::path::PathBuf::from(r"D:\spike\one-task.md");
-        let line = format_session_line(&path, Mode::View, "Markdown", "高亮");
-        let (parsed, mode, view, edit) = parse_session_line(&line).expect("parse");
-        assert_eq!(parsed, path);
-        assert_eq!(mode, Mode::View);
-        assert_eq!(view, "Markdown");
-        assert_eq!(edit, "高亮");
-    }
-
-    #[test]
-    fn a_line_without_configurations_still_parses() {
-        let line = format_session_line(std::path::Path::new("x.txt"), Mode::Edit, "", "");
-        let (_, mode, view, edit) = parse_session_line(&line).expect("parse");
-        assert_eq!(mode, Mode::Edit);
-        assert!(view.is_empty() && edit.is_empty());
-    }
-
     /// A session line written by a build that still recorded the mode must not make the tab
     /// read-only: the mode belongs to the window, so a restore always comes back editable.
     ///
     /// The side it comes back on is the configuration's own: `默认` edits, so it lands on the
     /// source.
+    /// A tab whose file has gone is dropped, and the reader is told instead of counting silently.
+    #[test]
+    fn a_tab_whose_file_is_gone_is_reported() {
+        let dir = std::env::temp_dir().join("just-open-session-missing");
+        std::fs::create_dir_all(&dir).expect("temp directory");
+        let there = dir.join("there.txt");
+        std::fs::write(&there, "body\n").expect("fixture");
+        let gone = dir.join("gone.txt");
+        let _ = std::fs::remove_file(&gone);
+        let mut app = crate::App::new();
+        app.settings.session = vec![
+            format_session_line(&there, Mode::Edit, "", ""),
+            format_session_line(&gone, Mode::Edit, "", ""),
+        ];
+        app.restore_session();
+        assert_eq!(app.tabs.len(), 1, "only the file that is still there came back");
+        let said = app.notice.as_ref().map(|notice| notice.text.clone()).unwrap_or_default();
+        assert!(said.contains("1 个标签"), "the loss is said out loud: {said:?}");
+    }
+
     #[test]
     fn a_restored_tab_comes_back_editable() {
         let dir = std::env::temp_dir().join("just-open-session-mode");

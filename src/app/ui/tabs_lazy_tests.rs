@@ -20,8 +20,8 @@ fn app_with_two_tabs(name: &str) -> (App, std::path::PathBuf, std::path::PathBuf
     std::fs::write(&second, "gamma\ndelta\n").expect("write");
     let mut app = App::new();
     app.settings.session = vec![
-        crate::app::session::format_session_line(&first, Mode::Edit, "", ""),
-        crate::app::session::format_session_line(&second, Mode::Edit, "", ""),
+        crate::app::edit::session_line::format_session_line(&first, Mode::Edit, "", ""),
+        crate::app::edit::session_line::format_session_line(&second, Mode::Edit, "", ""),
     ];
     (app, first, second)
 }
@@ -83,15 +83,15 @@ fn a_big_shell_keeps_the_read_it_scheduled() {
     }
     let mut app = App::new();
     app.settings.session =
-        vec![crate::app::session::format_session_line(&big, Mode::View, "只读", "只读")];
+        vec![crate::app::edit::session_line::format_session_line(&big, Mode::View, "只读", "只读")];
     app.restore_session();
     assert!(app.state[0].view.pending_load.is_some(), "the read must survive the restore");
 
     // And the same when the tab is a shell that comes to the front later.
     let mut app = App::new();
     app.settings.session = vec![
-        crate::app::session::format_session_line(&big, Mode::Edit, "", ""),
-        crate::app::session::format_session_line(
+        crate::app::edit::session_line::format_session_line(&big, Mode::Edit, "", ""),
+        crate::app::edit::session_line::format_session_line(
             &big.with_file_name("small.txt"),
             Mode::Edit,
             "",

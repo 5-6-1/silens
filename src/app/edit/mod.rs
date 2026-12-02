@@ -27,4 +27,5 @@ pub(crate) mod folds;
 pub(crate) mod readonly_notice;
 pub(crate) mod save;
 pub(crate) mod session;
+pub(crate) mod session_line;
 pub(crate) mod tab_state;

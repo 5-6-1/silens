@@ -23,3 +23,29 @@ fn a_range_covers_the_rows_it_spans() {
 fn text_is_json_escaped() {
     assert_eq!(serde_text("a\tb\"c\\d"), r#""a\tb\"c\\d""#);
 }
+
+/// A rendered page says what it is instead of handing back the previous text tab's rows.
+#[test]
+fn a_rendered_page_names_itself_and_keeps_no_rows() {
+    let ctx = egui::Context::default();
+    ctx.data_mut(|data| {
+        data.insert_temp(id(), Snapshot { row_h: 12.0, ..Snapshot::default() });
+    });
+    note_page(&ctx, "表格");
+    let answer = json(&ctx);
+    assert!(answer.contains(r#""page":"表格""#), "the page is named: {answer}");
+    assert!(!answer.contains(r#""rows":[{""#), "no rows are invented: {answer}");
+}
+
+/// Naming the same page twice keeps the frame that was captured under it.
+#[test]
+fn the_same_page_keeps_its_frame() {
+    let ctx = egui::Context::default();
+    note_page(&ctx, "文本");
+    ctx.data_mut(|data| {
+        data.insert_temp(id(), Snapshot { row_h: 12.0, ..Snapshot::default() });
+    });
+    note_page(&ctx, "文本");
+    let answer = json(&ctx);
+    assert!(answer.contains(r#""rows":["#), "the frame is still there: {answer}");
+}

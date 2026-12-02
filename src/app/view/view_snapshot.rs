@@ -44,6 +44,25 @@ fn id() -> egui::Id {
     egui::Id::unique("just-open/view")
 }
 
+fn page_id() -> egui::Id {
+    egui::Id::unique("just-open/view-page")
+}
+
+/// Name the page the frame is about to draw.
+///
+/// A rendered page paints rows no text snapshot can describe, so the rows of the text tab that
+/// was there before are dropped: `--cmd view` on a table used to hand back a picture of a
+/// different document, which is worse than no picture.
+pub(crate) fn note_page(ctx: &egui::Context, page: &str) {
+    ctx.data_mut(|data| {
+        let changed = data.get_temp::<String>(page_id()).as_deref() != Some(page);
+        data.insert_temp(page_id(), page.to_owned());
+        if changed {
+            data.remove::<Snapshot>(id());
+        }
+    });
+}
+
 /// The character a range's cursor sits on, hx's `Range::cursor`.
 fn cursor_of(doc: &Doc, anchor: usize, head: usize) -> usize {
     if head > anchor { doc.prev_char(head) } else { head }
@@ -126,12 +145,18 @@ pub(crate) fn capture(
 
 /// The snapshot as JSON, one object per line so a reader can grep it.
 pub(crate) fn json(ctx: &egui::Context) -> String {
+    let page =
+        ctx.data(|data| data.get_temp::<String>(page_id())).unwrap_or_else(|| "文本".to_owned());
     let Some(snapshot) = ctx.data(|data| data.get_temp::<Snapshot>(id())) else {
+        if page != "文本" {
+            return format!("{{\"page\":{},\"rows\":[]}}\n", serde_text(&page));
+        }
         return "error: no frame has been drawn yet\n".to_owned();
     };
     let mut out = String::new();
     out.push_str(&format!(
-        "{{\"mode\":\"{}\",\"row_h\":{},\"caret\":{},\"rows\":[\n",
+        "{{\"page\":{},\"mode\":\"{}\",\"row_h\":{},\"caret\":{},\"rows\":[\n",
+        serde_text(&page),
         snapshot.mode,
         snapshot.row_h,
         match snapshot.caret {

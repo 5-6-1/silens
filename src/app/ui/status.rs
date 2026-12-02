@@ -217,6 +217,42 @@ mod status_tests {
         assert_eq!(convert_line_endings("a\r\nb\r\n", true), "a\r\nb\r\n");
     }
 
+    /// A page that is not text says what it is: a bare byte count could be a table or a picture.
+    #[test]
+    fn a_page_that_is_not_text_names_itself() {
+        let dir = std::env::temp_dir().join("just-open-status-page");
+        std::fs::create_dir_all(&dir).expect("temp directory");
+        let image = dir.join("pic.png");
+        std::fs::write(&image, b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR\0\0\0\0IEND").expect("fixture");
+        let mut app = crate::App::new();
+        app.open(image.clone());
+        assert_eq!(app.page_name(), "图片", "a picture names its page, not just its size");
+        let facts = app.facts_text();
+        assert!(facts.contains("图片"), "the facts name the page: {facts}");
+
+        let blob = dir.join("blob.bin");
+        std::fs::write(&blob, b"\x00\x01\x02\x03\x00\x00\x10\x20\x30\x40\x00\x00")
+            .expect("fixture");
+        let mut app = crate::App::new();
+        app.open(blob);
+        assert_eq!(app.page_name(), "二进制", "bytes nothing can draw are just bytes");
+        let facts = app.facts_text();
+        assert!(facts.contains("二进制"), "the facts name it: {facts}");
+
+        let mut app = crate::App::new();
+        app.open(dir.clone());
+        let zip = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/container/sample.zip");
+        let mut app = crate::App::new();
+        app.open(zip);
+        // Until archives get a listing of their own (the container stage), a zip is bytes like
+        // any other — but it says so, which is what a caller could not learn before.
+        let page = app.page_name();
+        assert!(page == "二进制" || page == "压缩包", "an archive says what it is: {page}");
+        let facts = app.facts_text();
+        assert!(facts.contains(page), "the facts agree with the page name: {facts}");
+    }
+
     #[test]
     fn a_message_keeps_its_own_slot_beside_the_position() {
         let mut app = crate::App::new();
