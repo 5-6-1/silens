@@ -30,8 +30,8 @@ Markdown 页面自身的功能不再是本文件的范围——它在 [markdown-
 - 任务框点击翻转：**已可用**（`Command::Task` → `markdown::task::toggle`）。
 - 代码栏着色：**已可用**（`flow_code.rs` 走 `text::highlight::highlighter().job(...)`，主题取自 `Palette::syntax`）。
 
-真正还没做的只有三项，都在页面里，见 markdown-edit.md 的「下一步」：拖选到视口边缘时自动滚动、
-表格对齐（`TableAlign` 有命令与 `table::align`，**没有界面入口**）、代码块语言行与正文之间的空隙再对一次基线。
+页面里的三项收尾已在 2026-12-02 做完（拖选到边缘自动翻页、表格对齐三个按钮、代码紧贴语言行），
+见 markdown-edit.md 的「进展记录」。Markdown 清单目前是空的。
 
 ## 四、每次提交的流程
 
