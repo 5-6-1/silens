@@ -63,3 +63,23 @@ fn no_card_means_no_interference() {
     });
     assert_eq!(left, 1, "the text stays for the document");
 }
+
+/// Once the field holds the focus, the letters must reach it: a rename that swallowed the
+/// reader's typing looked like a card that ignored them.
+#[test]
+fn a_focused_card_lets_the_letters_reach_its_field() {
+    let mut app = crate::App::new();
+    app.tabs.push(crate::Document::untitled());
+    app.state.push(crate::TabState::default());
+    app.active = 0;
+    app.renaming = Some((0, "old".to_owned()));
+    app.rename_focused = true;
+    let mut left = 0;
+    frame(vec![Event::Text("n".to_owned())], |ctx| {
+        app.rename_keys(ctx);
+        left = ctx.input(|input| {
+            input.events.iter().filter(|event| matches!(event, Event::Text(_))).count()
+        });
+    });
+    assert_eq!(left, 1, "the field's letters are left for the field");
+}

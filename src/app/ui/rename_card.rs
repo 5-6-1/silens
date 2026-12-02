@@ -66,7 +66,14 @@ impl crate::App {
         } else if escape {
             self.rename_go = Some(false);
         }
-        ctx.input_mut(|input| input.events.retain(|event| !is_typing(event)));
+        // The field has to see the letters and the backspaces it is given, or the card would show
+        // the old name while the reader types a new one. Only the frames before the field holds
+        // the focus are stopped here: those keys would otherwise fall through to the document,
+        // and once it holds the focus the page stops taking the keyboard by itself (it owns it
+        // only while no other widget has claimed it).
+        if !self.rename_focused {
+            ctx.input_mut(|input| input.events.retain(|event| !is_typing(event)));
+        }
         true
     }
 }
