@@ -178,3 +178,21 @@ fn tab_still_indents_the_line_outside_helix() {
     frame(&ctx, &mut app, vec![key(egui::Key::Tab)]);
     assert_eq!(text(&app), "    ab\n", "Tab no longer indents the line in the plain editor");
 }
+
+/// Ctrl+E wraps the selection in backticks and stops there: the chord used to be noticed without
+/// being taken, so the page read the same press too and typed an `e` inside the new code span.
+#[test]
+fn a_markdown_chord_is_taken_and_not_typed() {
+    let ctx = egui::Context::default();
+    let mut app = app_with("word", crate::settings::KeyMode::Normal);
+    let index = crate::configure::by_name("Markdown").expect("the Markdown configuration");
+    app.chose_config(index);
+    app.state[0].edit.editor.as_mut().expect("an editor").select_all();
+    frame_with(
+        &ctx,
+        &mut app,
+        vec![ctrl(egui::Key::E), Event::Text("e".to_owned())],
+        command_modifiers(),
+    );
+    assert_eq!(text(&app), "`word`", "the selection is code, and nothing else was typed");
+}

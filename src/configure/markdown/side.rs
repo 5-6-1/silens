@@ -175,49 +175,6 @@ impl App {
         }
     }
 
-    /// Take the formatting chords while the Markdown configuration is in force.
-    ///
-    /// Returns `true` when a chord fired, so the caller stops and the same press cannot also open
-    /// the sidebar (Ctrl+B). Ctrl+K waits for the link dialog and is listed last so a dialog that
-    /// opens this frame does not also read the next key.
-    pub(crate) fn format_chords(&mut self, ctx: &egui::Context) -> bool {
-        use crate::configure::markdown::format::Format;
-        if !self.is_markdown_config() {
-            return false;
-        }
-        let command = ctx.input(|input| input.modifiers.command);
-        let shift = ctx.input(|input| input.modifiers.shift);
-        if !command {
-            return false;
-        }
-        if shift {
-            // Ctrl+Shift+X strikes the selection through.
-            if ctx.input(|input| input.key_pressed(egui::Key::X)) {
-                self.format_selection(Format::Strike);
-                return true;
-            }
-            return false;
-        }
-        let mut taken = false;
-        for (key, format) in [(egui::Key::B, Format::Bold), (egui::Key::I, Format::Italic)] {
-            if ctx.input(|input| input.key_pressed(key)) {
-                self.format_selection(format);
-                taken = true;
-            }
-        }
-        if !taken && ctx.input(|input| input.key_pressed(egui::Key::E)) {
-            self.format_selection(Format::Code);
-            taken = true;
-        }
-        // Ctrl+K asks instead of inserting an empty link: the address is the one thing the source
-        // cannot supply.
-        if !taken && ctx.input(|input| input.key_pressed(egui::Key::K)) {
-            self.open_link_dialog(ctx);
-            taken = true;
-        }
-        taken
-    }
-
     /// Ask for a link's address (and, when nothing is selected, its words).
     pub(crate) fn open_link_dialog(&mut self, ctx: &egui::Context) {
         if !self.editable() || !self.is_markdown() {

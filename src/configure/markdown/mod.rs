@@ -37,6 +37,7 @@ pub(crate) mod picture;
 pub(crate) mod prefix;
 pub(crate) mod select;
 pub(crate) mod side;
+pub(crate) mod side_chords;
 mod skew;
 pub(crate) mod style;
 pub(crate) mod table;
