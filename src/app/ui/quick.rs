@@ -39,11 +39,42 @@ impl App {
         files
     }
 
+    /// Read the first characters of a palette that has only just appeared.
+    ///
+    /// The field takes the keyboard a frame late, and a reader types in the same breath as they
+    /// press the chord: those characters used to be typed into the document behind the palette.
+    /// They are read into the query here, out of the events the body would have seen.
+    pub(crate) fn quick_take_typing(&mut self, ctx: &egui::Context) {
+        if !self.quick.as_ref().is_some_and(|quick| quick.focus) {
+            return;
+        }
+        let typed: String = ctx.input(|input| {
+            input
+                .events
+                .iter()
+                .filter_map(|event| match event {
+                    egui::Event::Text(text) => Some(text.clone()),
+                    _ => None,
+                })
+                .collect()
+        });
+        if typed.is_empty() {
+            return;
+        }
+        if let Some(quick) = self.quick.as_mut() {
+            quick.query.push_str(&typed);
+        }
+        ctx.input_mut(|input| input.events.retain(|event| !matches!(event, egui::Event::Text(_))));
+    }
+
     pub(crate) fn quick_open_overlay(&mut self, ctx: &egui::Context) {
         let Some(mut quick) = self.quick.take() else {
             return;
         };
-        if quick.all.is_empty() {
+        // The list is read again every time the palette opens: a file created while the editor
+        // was running used to be invisible until the process restarted, which made the palette
+        // disagree with the folder the reader was looking at.
+        if quick.all.is_empty() || quick.focus {
             quick.all = self.known_files();
         }
         let mut open_this: Option<std::path::PathBuf> = None;
@@ -74,9 +105,15 @@ impl App {
                         .desired_width(f32::INFINITY)
                         .frame(theme::field()),
                 );
+                // Keep asking until the field actually holds the focus. Asking once was not
+                // enough: the palette appears and the reader types in the same breath, and the
+                // first frame is not always the frame the field takes the keyboard.
                 if quick.focus {
-                    field.request_focus();
-                    quick.focus = false;
+                    if field.has_focus() {
+                        quick.focus = false;
+                    } else {
+                        field.request_focus();
+                    }
                 }
                 let moves = ui.input(|input| {
                     (
@@ -222,6 +259,61 @@ mod quick_tests {
         assert!(quick_rank("kitchen", &path).is_some(), "kitchen should match");
         assert!(quick_rank("ks", &path).is_some(), "initials should match");
         assert!(quick_rank("zzz", &path).is_none(), "zzz should not match");
+    }
+
+    /// The list is read again each time the palette opens: a file written while the editor was
+    /// running has to be findable without a restart.
+    #[test]
+    fn the_candidates_are_read_again_on_every_open() {
+        let dir = std::env::temp_dir().join("jo-quick-refresh");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("a folder");
+        let first = dir.join("first.txt");
+        std::fs::write(&first, b"a").expect("the first file");
+        let mut app = crate::App::new();
+        app.tabs.push(crate::Document::open(&first).expect("a document"));
+        app.state.push(crate::TabState::default());
+        app.active = 0;
+        // The palette remembers a list from before; the folder has a new file in it.
+        app.quick =
+            Some(QuickOpen { all: vec![first.clone()], focus: true, ..QuickOpen::default() });
+        let later = dir.join("later.txt");
+        std::fs::write(&later, b"b").expect("the later file");
+        let ctx = egui::Context::default();
+        let _ = crate::test_frame::run(&ctx, egui::RawInput::default(), |ui| {
+            app.quick_open_overlay(ui.ctx())
+        });
+        let all = app.quick.as_ref().expect("the palette is still up").all.clone();
+        assert!(all.contains(&later), "the new file is a candidate: {all:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Typing in the same breath as pressing the chord must reach the query, not the document.
+    #[test]
+    fn the_first_keystrokes_land_in_the_query() {
+        let mut app = crate::App::new();
+        app.tabs.push(crate::Document::untitled());
+        app.state.push(crate::TabState {
+            edit: crate::TabEdit {
+                editor: Some(crate::app::doc::Doc::new("text".to_owned())),
+                ..crate::TabEdit::default()
+            },
+            ..crate::TabState::default()
+        });
+        app.active = 0;
+        app.quick = Some(QuickOpen { focus: true, ..QuickOpen::default() });
+        let ctx = egui::Context::default();
+        let input = egui::RawInput {
+            events: vec![egui::Event::Text("ab".to_owned())],
+            ..Default::default()
+        };
+        let _ = crate::test_frame::run(&ctx, input, |ui| app.handle_keys(ui.ctx()));
+        assert_eq!(app.quick.as_ref().expect("still open").query, "ab", "the query takes them");
+        assert_eq!(
+            app.state[0].edit.editor.as_ref().expect("an editor").text().as_ref(),
+            "text",
+            "and the document does not"
+        );
     }
 
     #[test]

@@ -100,6 +100,8 @@ impl App {
         if self.pending_keys(ctx) {
             return;
         }
+        // The palette takes the keyboard on the frame it appears; see `quick_take_typing`.
+        self.quick_take_typing(ctx);
         // Render mode still selects text, so the widget stays interactive; the
         // keyboard is what has to stay quiet, otherwise a keystroke would edit a
         // document the reader is only looking at.
