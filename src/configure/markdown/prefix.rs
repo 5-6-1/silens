@@ -78,12 +78,13 @@ fn list_end(body: &str) -> Option<usize> {
 /// as the same structure (`>a` is a quote, `- [ ]a` is an item) the first character is escaped,
 /// which renders as itself and leaves the line a paragraph.
 pub(super) fn surface(marker: &str, rest: &str) -> String {
-    let text = marker.trim_end();
-    let mut escaped = String::from("\\");
-    escaped.push_str(text);
-    match structured(&format!("{text}{rest}")) {
-        true => escaped,
-        false => text.to_owned(),
+    // The indentation is the reader's own, not the marker's: an escape written in front of it
+    // would land on a space and leave the marker itself unescaped.
+    let indent = &marker[..marker.len() - marker.trim_start_matches([' ', '\t']).len()];
+    let text = marker[indent.len()..].trim_end();
+    match structured(&format!("{indent}{text}{rest}")) {
+        true => format!("{indent}\\{text}"),
+        false => format!("{indent}{text}"),
     }
 }
 
@@ -109,12 +110,20 @@ pub(super) fn degrade(shown: &str, at: usize) -> Option<(Range<usize>, String)> 
     }
     let line_end =
         shown[prefix.end..].find('\n').map_or(shown.len(), |newline| prefix.end + newline);
-    Some((prefix.clone(), surface(text, &shown[prefix.end..line_end])))
+    let rest = &shown[prefix.end..line_end];
+    // An item with nothing written in it has no text to keep the marker as: the whole marker goes,
+    // and the line the reader is left on is plain text, ready to be written as prose.
+    if rest.trim().is_empty() {
+        let indent = text.len() - text.trim_start_matches([' ', '\t']).len();
+        return Some((prefix.start + indent..prefix.end, String::new()));
+    }
+    Some((prefix.clone(), surface(text, rest)))
 }
 
 /// Whether this marker is a list's, rather than a heading's or a quote's.
 fn is_list(marker: &str) -> bool {
-    marker.starts_with(['-', '*', '+']) || marker.starts_with(|c: char| c.is_ascii_digit())
+    let body = marker.trim_start_matches([' ', '\t']);
+    body.starts_with(['-', '*', '+']) || body.starts_with(|c: char| c.is_ascii_digit())
 }
 
 /// What a Backspace at `at` turns back into text, whether that is a list's marker or a link's
@@ -320,26 +329,4 @@ pub(super) fn whole_row(source: &str, selected: &Range<usize>) -> Option<Range<u
 /// Whether the caret sits in a table row, even at the last cell of the last row.
 pub(super) fn in_a_row(source: &str, at: usize) -> bool {
     row_at(source, at).is_some()
-}
-
-/// An item whose content is gone shows its marker as text: the line is still in the file, and a
-/// bullet alone would say the file holds an item that it no longer does.
-pub(super) fn surface_item(block: &mut super::map::Block, source: &str) {
-    let Some(marker) = marker(source, block.source.start) else {
-        return;
-    };
-    // No escape check here: it would parse the text again, and an empty item would parse to
-    // itself forever. A marker alone is not structure, so nothing needs escaping.
-    let text = source[marker.clone()].trim_end().replacen(' ', "", 1);
-    block.kind = super::map::Kind::Paragraph;
-    // The box goes with the item it belonged to: `- [ ]` with nothing after it is a line of text
-    // again, and a box drawn beside the `-[ ]` it was written from would say the line is both.
-    block.task = None;
-    block.runs.push(super::map::Run {
-        text,
-        source: marker,
-        style: crate::configure::markdown::map::Style::Plain,
-        url: None,
-        picture: None,
-    });
 }

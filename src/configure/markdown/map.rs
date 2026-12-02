@@ -260,10 +260,9 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
     }
     // A block with nothing visible has no place to click; a rule draws, so it survives the prune.
     super::breaks::trailing(&mut blocks, text);
-    for block in blocks.iter_mut().filter(|b| b.kind == Kind::Item && b.runs.is_empty()) {
-        super::prefix::surface_item(block, text);
-    }
-    blocks.retain(|block| !block.runs.is_empty() || block.kind == Kind::Rule);
+    // An item whose text is gone keeps its line: the marker is what says the file holds a list
+    // there, and the page draws it rather than the characters it was written with.
+    blocks.retain(|block| !block.runs.is_empty() || matches!(block.kind, Kind::Rule | Kind::Item));
     list::metadata(text, &mut blocks);
     blocks
 }

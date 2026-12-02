@@ -192,27 +192,48 @@ fn a_loose_item_keeps_its_marker_on_its_own_text() {
 }
 
 #[test]
-fn an_item_with_nothing_left_shows_its_marker() {
-    // The line is still there: an empty bullet would say the file holds an item it does not.
+fn an_empty_bullet_keeps_its_line_and_its_marker() {
+    // The marker is the file's own: the page draws a dot rather than the `-` it was written with,
+    // and the line keeps its height so a caret can stand on it.
     let blocks = blocks("- \n");
     assert_eq!(blocks.len(), 1);
-    assert_eq!(blocks[0].kind, Kind::Paragraph);
-    assert_eq!(blocks[0].runs.len(), 1);
-    assert_eq!(blocks[0].runs[0].text, "-");
+    assert_eq!(blocks[0].kind, Kind::Item);
+    assert_eq!(blocks[0].list.as_ref().expect("the item knows its marker").marker, "• ");
+    assert!(blocks[0].runs.is_empty(), "there is no text to draw");
 }
 
 #[test]
-fn an_empty_ordered_item_keeps_its_number_as_text() {
+fn an_empty_ordered_item_keeps_its_number() {
     let blocks = blocks("1. \n");
-    assert_eq!(blocks[0].runs[0].text, "1.");
+    assert_eq!(blocks[0].kind, Kind::Item);
+    assert_eq!(blocks[0].list.as_ref().expect("a marker").marker, "1. ");
 }
 
 #[test]
-fn a_task_with_nothing_left_keeps_no_box() {
-    // `- [ ]` typed and left empty is a line of text, not a task: a box beside the `-[ ]` it was
-    // written from would say the line is both at once.
+fn an_empty_task_keeps_its_box() {
+    // `- [ ]` left with no text is still a task: a box beside the `-[ ]` it was written from would
+    // say the line is both at once, so the page draws only the box.
     let blocks = blocks("- [ ] \n");
-    assert_eq!(blocks[0].kind, Kind::Paragraph);
-    assert_eq!(blocks[0].task, None);
-    assert_eq!(blocks[0].runs[0].text, "-[ ]");
+    assert_eq!(blocks.len(), 1);
+    assert_eq!(blocks[0].kind, Kind::Item);
+    assert_eq!(blocks[0].task, Some(false));
+    assert_eq!(blocks[0].list.as_ref().expect("a marker").marker, "☐ ");
+}
+
+#[test]
+fn a_checked_task_with_no_text_keeps_its_box_checked() {
+    let blocks = blocks("- [x] \n");
+    assert_eq!(blocks[0].task, Some(true));
+    assert_eq!(blocks[0].list.as_ref().expect("a marker").marker, "☑ ");
+}
+
+#[test]
+fn an_empty_item_between_two_full_ones_stays_in_order() {
+    let blocks = blocks("- a\n- \n- b\n");
+    assert_eq!(blocks.len(), 3);
+    let markers: Vec<&str> = blocks
+        .iter()
+        .filter_map(|block| block.list.as_ref().map(|list| list.marker.as_str()))
+        .collect();
+    assert_eq!(markers, ["• ", "• ", "• "]);
 }

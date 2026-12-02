@@ -66,6 +66,21 @@ fn backspace_at_the_content_start_degrades_a_list_only() {
 }
 
 #[test]
+fn an_empty_item_gives_its_whole_marker_back() {
+    // Nothing is written after the marker, so there is no text for it to stay with: the line
+    // becomes plain prose instead of keeping a `\- [ ]` nobody asked for.
+    let shown = shown_of("- [ ] ", "");
+    let (span, text) = degrade(&shown, 6).expect("a downgrade");
+    assert_eq!((span.clone(), text.as_str()), (0..6, ""));
+    assert_eq!(&shown[..span.start], "");
+
+    let indented = "  - \n";
+    let (span, text) = degrade(indented, 4).expect("a downgrade");
+    assert_eq!((&indented[span.clone()], text.as_str()), ("- ", ""));
+    assert_eq!(span.start, 2, "the indent the reader wrote is kept");
+}
+
+#[test]
 fn a_backspace_before_a_link_gives_the_bracket_back() {
     let source = "点这里：[例子](https://example.com) 结束。\n";
     let bracket = source.find('[').expect("an opening bracket");

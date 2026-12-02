@@ -79,7 +79,9 @@ pub(crate) fn laid(ui: &mut egui::Ui, sheet: &Sheet, blocks: &[map::Block]) -> V
         if block.kind == map::Kind::Code {
             let anchor = super::flow_code::start(ui, block, index, egui::pos2(origin.x, y), width);
             super::flow_code_row::row(ui, block, anchor.rect, sheet.source, sheet.palette);
-            y += anchor.rect.height() + 8.0;
+            // The code sits directly under the row that names it: the fence's own padding is what
+            // separates them, and adding air here pushed the first line down away from its label.
+            y += anchor.rect.height();
             block_origin += 10.0;
             block_width = (block_width - 20.0).max(40.0);
             placed.push(anchor);
@@ -147,10 +149,15 @@ pub(crate) fn laid(ui: &mut egui::Ui, sheet: &Sheet, blocks: &[map::Block]) -> V
                 egui::pos2(origin.x + list_indent + indent, y),
                 egui::vec2(width - list_indent - indent, shape.size),
             );
+            // An item with no text is still a line the reader can type on, and what they type
+            // belongs after the marker: a caret at the start of the line would write in front of
+            // the bullet and turn the item back into plain text.
+            let content = super::prefix::marker(sheet.source, block.source.start)
+                .map_or(block.source.start, |marker| marker.end);
             placed.push(Drawn {
                 run: map::Run {
                     text: String::new(),
-                    source: block.source.clone(),
+                    source: content..content,
                     style: map::Style::Plain,
                     url: None,
                     picture: None,
