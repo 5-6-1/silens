@@ -11,6 +11,7 @@
 | [architecture.md](architecture.md) | 谁负责什么、边界在哪、哪些是刻意的 | 模块或边界变化时 |
 | [framework.md](framework.md) | 配置 trait、六个契约、守卫清单 | 契约或守卫变化时 |
 | [plan.md](plan.md) | Phase 0–2 的收口记录、跨配置的待做边界 | 阶段推进时 |
+| [roadmap.md](roadmap.md) | 离开 Markdown 之后往哪走：六个方向的依据、代价与排序 | 方向变了或某一项开工/落地时 |
 | [conventions.md](conventions.md) | 怎么写、怎么测、怎么提交 | 工具链或流程变化时 |
 | [invariants.md](invariants.md) | 哪些事实只有一个出处，改一处要连带改哪里 | 状态流向或出处变化时 |
 | [control.md](control.md) | `--cmd` 有哪些子命令、各自的输入输出 | 命令表变化时 |

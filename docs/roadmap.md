@@ -1,0 +1,137 @@
+# 路线：横向拓展的六个方向
+
+Markdown 页面的清单已经清空（见 [markdown-edit.md](markdown-edit.md)）。这份文件记的是**离开 Markdown
+之后往哪走**：每一条都先写代码里的依据，再写要动哪里、代价多大，最后写我的判断。
+
+结论先行：**先修编码，再补多光标，然后是十六进制配置；CSV 与跨文件替换排队；Markdown 方言只补到
+「读得对」为止，不追新语法。**
+
+## 一、保存保持原编码（先做，这是 bug 不是功能）
+
+现状：`src/app/edit/save.rs` 的 `save()` 只把行尾转成 `convert_line_endings(&text, line_ending_expanded)`，
+然后 `std::fs::write(&path, written.as_bytes())`。`save_as_to()` 同样只转行尾。全仓库除了
+`src/app/control/load_stream_tests.rs` 里的测试，**没有任何一处调用 `encode()` 或 `encode_from_utf8()`**。
+
+后果：一个 GBK 文件打开、看一眼、按 Ctrl+S，编码就被永久改成 UTF-8；文件里原有的 GBK 内容从此对别的
+程序是乱码。这是唯一一个「已经在损坏用户文件」的问题，所以排第一。
+
+材料都是现成的：
+- `src/encoding.rs` 的 `Decoded { text, label, binary }` 已经把识别结果带出来了（`"UTF-8 BOM"`、`"GBK"`）；
+- `src/types/document/data.rs` 的 `TextData.encoding: &'static str` 一直存着它，`ensure_window` 里写入；
+- `decode_with(bytes, encoding)` 的反方向就是 `encoding_rs` 的 `encode()`，`GB18030.encode(&text)` 一行。
+
+要做的：`save()` 写盘前按 `doc.encoding()` 编回去（`"GBK"` → `GB18030.encode`，`"UTF-8 BOM"` → 补 BOM，
+其余原样），编码失败（目标编码表示不了的字符）时**不许静默丢字符**——要么报错让读者另存为 UTF-8，要么
+明确提示。验收：GBK 夹具打开、改一个字、保存、用 `iconv -f gbk` 读回，编码不变。
+
+## 二、普通模式的多光标
+
+现状：多光标是**有的**，但只服务 Helix 键位。
+- 数据：`src/configure/plain/keys/helix.rs:120` 的 `Helix::others: Vec<Range>`；
+- 编辑：`helix_multi.rs:101` 的 `C` 向下复制、`helix_insert.rs:27` 的 `all = Vec::with_capacity(1 + helix.others.len())`
+  让 `d`/`c`/插入在每个光标上执行；
+- 绘制：`src/app/view/viewer_caret.rs:130` 与 `viewer_selection.rs::draw_others` 已经把次级光标和选区画出来了。
+
+闸门只有一处：`src/configure/plain/body.rs:187` 的
+`super::keys::helix_run::publish(ui.ctx(), key_mode == crate::settings::KeyMode::Helix)`。
+默认的普通编辑模式因此没有 `Ctrl+D`、也没有 `Ctrl+点击加光标`——`src/configure/plain/input.rs` 的点击处理
+只有 `double_clicked` 与 `secondary_clicked` 两个分支。
+
+要做的：把 `others` 从 Helix 的私有状态提到普通编辑也看得到的地方，补两个入口（`Ctrl+D` 选下一个
+同词、`Ctrl+点击` 加一个光标），并让普通模式的插入/删除对每个光标执行一次。绘制不用改。
+代价：中等，风险在于「编辑命令要遍历光标」这条路径现在是 Helix 专用的，普通模式的 `apply` 得改成同样的形状。
+
+## 三、二进制 / 十六进制配置
+
+现状：`本项目.md` 第 49 行的「不是什么」表与第 233 行的「明确不做」都写着「不做二进制/十六进制视图」，
+但那句话是产品决定，不是技术限制——通路全是通的：
+- `RenderConfigure::renders_binary()` 已经是现成钩子，`src/configure/image.rs` 就是先例；
+- `src/app/control/files.rs:93` 的 `let binary_page = binary && !CONFIGURES[config_index].renders_binary();`
+  会在配置声明能渲染二进制时放行，不把它当「没有文本」；
+- `View.doc.source()` 给得出 `Source`，`src/types/document/source.rs:61` 的 `read_range(offset, len)` 按页读字节；
+- `View.scroll_offset` 与 `reached_end` 就是翻页接口，和 Markdown 页面用的是同一套。
+
+要做的：新增 `src/configure/hex.rs`（一个文件，`CONFIGURES` 加一行，`admits` 不认后缀、只认
+`renders_binary()`），画 16 字节一行 + 偏移 + ASCII 列，按 `scroll_offset` 读窗口。**只读**，不进编辑模式。
+代价：小。它真正的价值不是十六进制本身，而是证明「一个格式一个文件、shell 不知道格式」这条架构承诺还成立。
+
+## 四、CSV 单元格编辑
+
+现状：`src/configure/csv.rs` 是只读渲染（`impl crate::configure::Configure for CsvConfigure {}` 是空的），
+有 `MAX_ROWS = 5_000`、`HEADER_HEIGHT = 24.0`、表头点击排序、自带的引号/`""`/CRLF 解析器。
+
+要做的：把 Markdown 表格那一套搬过来——单元格矩形 → 点中即把光标放到那段字节 → 打字即替换。
+`flow_table.rs` 与 `page/hit.rs` 的 `cell` 字段是现成模板。
+代价：大。CSV 的字节与显示不是一一对应（引号、转义、换行在引号里），「点哪改哪」需要一层
+「显示列 ↔ 文件字节」的映射，这层在 Markdown 表格里是靠 `|` 分隔的简单规则做的，CSV 没这么简单。
+所以排在后面，而且真做之前要先决定：**改一个格子是重写整行还是只替换那段字节**。
+
+## 五、跨文件查找替换
+
+现状：`src/app/control/folder_search.rs` 只有查找——`MAX_DEPTH = 12`、`MAX_FILE_BYTES = 1 MB`、
+`MAX_HITS = 200`，每帧 `Walk::step(Duration::from_millis(6))` 分片，`SearchHit { path, line, text }`。
+
+要做的：加替换。真正的工作量不在替换本身，在**确认与撤销**：
+- 替换前要给出「哪些文件、多少处」的清单，让人能取消；
+- 替换要能整体撤销（现在 undo 是单文档的 `Doc` 会话，跨文件没有事务）；
+- 要处理编码（第 1 条没做完之前，替换会把 GBK 文件写坏）。
+
+所以它排在第 1 条之后，而且最好等第 1 条落地再做。
+
+## 六、Markdown 方言：只补到「读得对」为止
+
+`src/configure/markdown/map.rs:118` 用的是 `Parser::new_ext(text, Options::all())`，**所有扩展都开着**；
+但 `map.rs` 只给下面这些 Tag 建了块：`Heading`、`Paragraph`、`Item`、`TableCell`、`CodeBlock`、
+`BlockQuote`，行内只有 `Strong`、`Emphasis`、`Strikethrough`、`Link`、`Image`、`Code`。
+开了却没人接的扩展，结果是**内容直接消失**，而不是显示成原文。
+
+### 6.1 实测：现在这些写法会画出什么
+
+用 `map::blocks` 逐条跑过（探针已删）：
+
+| 源码 | 页面画出 | 问题 |
+|---|---|---|
+| `He said "hi" and it's fine.` | `He said “hi” and it’s fine.` | 智能标点改写字符；光标映射仍正确（run 的 source 就是那个引号），但**看到的不是文件里的字符** |
+| `Inline $x^2$ math.` | `Inline  math.` | 整个公式消失，且**点不到、改不了** |
+| `A footnote here[^1].` + 定义 | `A footnote here.` + 定义行变成普通段落 | 引用标记消失；定义行的 `[^1]:` 前缀被吞 |
+| `Term` / `: Definition` | **什么都不画** | 定义列表整段消失 |
+| `Super^script` / `sub~script` | 原样字面 | 这两个扩展没开，反而正常 |
+| `A [[wikilink]] here.` | `A wikilink here.` | 方括号被吞，且 `url` 是 `None`，点了没反应 |
+| `---` / `title: hi` / `---` | 整段消失，只剩正文 | YAML front matter 被当成元数据丢掉 |
+
+### 6.2 会引进来什么
+
+- **消失的内容不可点**：`$x^2$` 的 run 根本不产生，页面上那块是空白，光标跳过去也没有落点。这和
+  「页面就是文件」的契约冲突——文件里有、页面上没有，读者改不了。
+- **字节与显示不再是 1:1**：智能标点最轻（1 字节 ↔ 1 字符），`[[wikilink]]` 最重（`[[` 与 `]]` 四个字节
+  换成零个字符）。`select.rs::byte_of_char` 现在只对链接（`[` 开头、`](` 结尾）做了特判，再多几种就得
+  变成一张表。
+- **每种语法都要两套几何**：行内（进 `flow_draw` 的 run 排版）与块级（进 `flow.rs` 的 `Shape` 步长表）。
+  数学还要一个排版器——这是唯一一个「引入一个新依赖」的选项（`katex` 类库在 Rust 里不成熟），
+  或者只做「等宽原样显示」的降级。
+
+### 6.3 分三档
+
+- **第一档（半天）**：关掉 `ENABLE_SMART_PUNCTUATION`（一个 flag，让页面显示文件里的字符）；
+  给所有「开了但没接」的事件一个兜底——`InlineMath`/`DisplayMath`/`FootnoteReference`/`Html`/
+  `HtmlBlock`/`DefinitionList*`/`MetadataBlock` 一律按**原文**画成一个普通 run，而不是丢掉。
+  结果：方言不再吞内容，只是有些地方显示成源码。这一档不需要任何新几何。
+- **第二档（每项一到两天）**：脚注（块级 `Kind::Footnote` + 页脚区 + 引用上标可点跳转）、
+  数学（只做等宽原样 + 一个「看起来是公式」的底色，不做真排版）。这两项是实际文档里最常见的。
+- **第三档（看需求）**：定义列表、上标下标、wikilink（`[[a]]` 要指向另一个文件，需要跨文件跳转，
+  这会牵出「打开相对路径」的策略，比看起来重）。
+
+### 6.4 我的建议：停在第一档
+
+理由：第一档解决的是**正确性**（内容不许消失），代价是半天；第二档起解决的是**好看**，而好看的部分
+（公式真排版）恰恰是投入产出比最差、最容易引入依赖和几何 bug 的地方。第一档做完之后，读者看到 `$x^2$`
+是源码，可以改；这比看到一片空白好得多，也不欠任何债。真有人抱怨公式不好看时再上第二档。
+
+## 七、明确不做
+
+| 方向 | 为什么不做 |
+|---|---|
+| 外部程序接管 | `本项目.md:161` 承诺「为某类文件配置外部程序」，但 Windows 资源管理器本来就有「打开方式」。内建进程启动收益小、风险大（任意路径启动进程），且与「只管纯文本」冲突。**那句承诺应当删掉，而不是实现它。** |
+| 分屏 / 双栏 | 当前是单页 + 侧栏；分屏要改整个 `frame.rs` 的宽度分配，收益不确定。 |
+| 插件市场 / 云同步 / 多端 | `本项目.md` 已明确不做，且与「一个纯 Rust 的小程序」的定位冲突。 |
+| Office / PDF 渲染 | 同上。真需要时交给系统默认程序。 |

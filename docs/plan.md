@@ -33,6 +33,9 @@ Markdown 页面自身的功能不再是本文件的范围——它在 [markdown-
 页面里的三项收尾已在 2026-12-02 做完（拖选到边缘自动翻页、表格对齐三个按钮、代码紧贴语言行），
 见 markdown-edit.md 的「进展记录」。Markdown 清单目前是空的。
 
+离开 Markdown 之后往哪走，见 [roadmap.md](roadmap.md)：编码保真、普通模式多光标、十六进制配置、
+CSV 单元格编辑、跨文件替换、Markdown 方言补到「读得对」为止。本文件不再重复那些方向。
+
 ## 四、每次提交的流程
 
 `cargo fmt --check` → `cargo clippy --all-targets --locked -- -D warnings` → `cargo test --locked` 全绿 →
