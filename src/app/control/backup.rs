@@ -92,6 +92,13 @@ impl Backup {
         }
         let caret = lines.next()?.parse().ok()?;
         let text = std::fs::read_to_string(self.path_of(key, "txt")?).ok()?;
+        // A backup that says exactly what the file already says is nothing to recover. It used
+        // to come back as a "未保存" tab all the same — the reader pressed nothing, and the file
+        // was not changed, so the only thing the recovery produced was a doubt about the file.
+        if std::fs::read_to_string(path).is_ok_and(|on_disk| on_disk == text) {
+            self.clear(key);
+            return None;
+        }
         Some(Entry { text, caret, title: String::new() })
     }
 

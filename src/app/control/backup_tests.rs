@@ -34,6 +34,19 @@ fn a_backup_comes_back_with_its_text_and_caret() {
     assert!(backup.take(&key, path).is_none(), "cleared means gone");
 }
 
+/// A backup that matches the file on disk is not a recovery: it only made the tab look dirty.
+#[test]
+fn a_backup_saying_what_the_file_says_is_dropped() {
+    let backup = backup_in("jo-backup-same");
+    let path = fixture("jo-backup-same", "same.txt", "one\ntwo\n");
+    let key = Backup::key(&path);
+    backup
+        .write(&key, &path.display().to_string(), "one\ntwo\n", 0)
+        .expect("the same text is written down");
+    assert!(backup.take(&key, &path).is_none(), "nothing to recover means nothing comes back");
+    assert!(!backup.path_of(&key, "txt").expect("a path").exists(), "and it is cleared away");
+}
+
 #[test]
 fn a_backup_for_another_file_is_not_offered() {
     let backup = backup_in("jo-backup-other");
