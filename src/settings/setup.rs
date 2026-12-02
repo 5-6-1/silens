@@ -58,14 +58,21 @@ impl Window {
         Self { offers, settings, wrote: false }
     }
 
+    /// Write the ticked offers, whatever they are.
+    ///
+    /// It used to write only when the list differed from the one it had just read, and the
+    /// checkbox it read was drawn in the theme's own colours — nearly invisible on the dark
+    /// themes, so a reader could tick nothing, press 保存, and be told nothing happened.
     fn save(&mut self, ctx: &egui::Context) {
-        let mount = mount_list(&self.settings, &self.offers);
-        if self.settings.mount != mount {
-            self.settings.mount = mount;
-            self.settings.save();
-            self.wrote = true;
-        }
+        self.write();
         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+    }
+
+    /// Remember the ticks without needing a window, so the writing itself can be tested.
+    fn write(&mut self) {
+        self.settings.mount = mount_list(&self.settings, &self.offers);
+        self.settings.save();
+        self.wrote = true;
     }
 }
 
@@ -81,7 +88,16 @@ impl eframe::App for Window {
             }
             for offer in &mut self.offers {
                 ui.horizontal(|ui| {
-                    ui.checkbox(&mut offer.mounted, offer.name.as_str());
+                    // A box we draw ourselves: egui's checkbox takes its colours from a widget
+                    // style this window does not set, and on a dark theme it was a black square
+                    // on a black panel.
+                    let tick = if offer.mounted { "☑" } else { "☐" };
+                    if ui
+                        .selectable_label(offer.mounted, format!("{tick} {}", offer.name))
+                        .clicked()
+                    {
+                        offer.mounted = !offer.mounted;
+                    }
                     if offer.shipped {
                         ui.weak("随程序提供");
                     } else {

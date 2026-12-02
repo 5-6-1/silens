@@ -53,3 +53,17 @@ fn a_mount_line_naming_a_file_that_is_gone_is_dropped() {
         "and what is there, and ticked, is what gets mounted"
     );
 }
+
+/// Pressing 保存 writes the ticks even when they happen to be the ones already stored — the old
+/// code compared and then returned, so a reader who had ticked nothing new saw nothing happen.
+#[test]
+fn saving_writes_the_ticks_that_were_already_there() {
+    let mut window = Window {
+        offers: offers(&["alpha", "gamma"]),
+        settings: settings_with(&["alpha"]),
+        wrote: false,
+    };
+    window.write();
+    assert!(window.wrote);
+    assert_eq!(window.settings.mount, vec!["alpha".to_owned(), "gamma".to_owned()]);
+}
