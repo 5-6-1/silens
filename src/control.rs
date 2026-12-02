@@ -41,7 +41,16 @@ pub(crate) struct Server {
     handle: PathBuf,
     /// The text the handle file holds, so it can be restored if something deletes it.
     advert: String,
+    /// When the handle file was last looked at, so the check costs a clock read per frame
+    /// instead of a file read and a probe.
+    checked: std::cell::Cell<std::time::Instant>,
 }
+
+/// How often the handle file is looked at again.
+const RECHECK: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// How long a probe of another instance's port is given before it counts as gone.
+const PROBE: std::time::Duration = std::time::Duration::from_millis(150);
 
 impl Server {
     /// Give the server the window it should wake, once the app has one.
@@ -56,19 +65,54 @@ impl Server {
     /// Advertised once at start-up, a deleted file made the running instance unreachable for the
     /// rest of its life, with no way to notice from inside.
     pub(crate) fn readvertise(&self) {
-        if !self.handle.exists() {
-            if let Some(parent) = self.handle.parent() {
-                let _ = std::fs::create_dir_all(parent);
-            }
-            let _ = std::fs::write(&self.handle, &self.advert);
+        if self.checked.get().elapsed() < RECHECK {
+            return;
         }
+        self.checked.set(std::time::Instant::now());
+        match std::fs::read_to_string(&self.handle) {
+            // Still ours: nothing to do.
+            Ok(text) if text == self.advert => {}
+            // Somebody else owns the file. A second window is a newer window, so its claim
+            // stands while its port answers — and only a dead one (a window that was killed
+            // before it could clean up) is taken back.
+            Ok(text) => {
+                if !advertised_port_answers(&text) {
+                    self.write_advert();
+                }
+            }
+            Err(_) => self.write_advert(),
+        }
+    }
+
+    /// Put our own advertisement in the handle file.
+    fn write_advert(&self) {
+        if let Some(parent) = self.handle.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let _ = std::fs::write(&self.handle, &self.advert);
     }
 }
 
 impl Drop for Server {
     fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.handle);
+        // Only the file that still names us. A second instance writes its own port and token
+        // there, and removing that on the way out would leave the surviving window with no
+        // advertisement at all — the way a `--cmd` used to start answering "实例可能已经退出"
+        // while a perfectly good window was on screen.
+        let ours = std::fs::read_to_string(&self.handle).is_ok_and(|text| text == self.advert);
+        if ours {
+            let _ = std::fs::remove_file(&self.handle);
+        }
     }
+}
+
+/// Whether the port in a handle file still has a listener behind it.
+fn advertised_port_answers(text: &str) -> bool {
+    let Some(port) = text.lines().next().and_then(|line| line.parse::<u16>().ok()) else {
+        return false;
+    };
+    let address = std::net::SocketAddr::from(([127, 0, 0, 1], port));
+    std::net::TcpStream::connect_timeout(&address, PROBE).is_ok()
 }
 
 /// Where the port and token are advertised.
@@ -134,7 +178,8 @@ pub(crate) fn start() -> Option<Server> {
             let _ = stream.write_all(answer.as_bytes());
         }
     });
-    Some(Server { requests, waker, handle, advert })
+    let checked = std::cell::Cell::new(std::time::Instant::now());
+    Some(Server { requests, waker, handle, advert, checked })
 }
 
 fn read_line(stream: &TcpStream) -> std::io::Result<String> {

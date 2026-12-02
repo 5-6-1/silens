@@ -72,3 +72,16 @@ fn every_tool_the_parser_knows_is_in_the_table() {
         assert!(TOOLS.iter().any(|tool| tool.name == verb), "{verb} has no tool entry");
     }
 }
+
+/// The advertisement names a port; whether anybody is still listening is what tells a live
+/// second window from a dead one that a crash left behind.
+#[test]
+fn a_port_is_answered_while_its_window_lives() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("a free port");
+    let port = listener.local_addr().expect("an address").port();
+    let advert = format!("{port}\n0123456789abcdef\n");
+    assert!(super::advertised_port_answers(&advert), "a listening port answers");
+    drop(listener);
+    assert!(!super::advertised_port_answers(&advert), "a port nobody listens on does not");
+    assert!(!super::advertised_port_answers("not a port\n"), "garbage is not answered either");
+}
