@@ -35,6 +35,7 @@ pub(crate) mod helix_lines;
 pub(crate) mod helix_macro;
 pub(crate) mod helix_match;
 pub(crate) mod helix_menu;
+pub(crate) mod helix_menu_keys;
 pub(crate) mod helix_motion;
 pub(crate) mod helix_multi;
 pub(crate) mod helix_number;

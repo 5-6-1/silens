@@ -152,10 +152,11 @@ impl Menu {
     }
 }
 
-/// Static rows become owned ones so a card can also list names the reader owns (tabs).
-fn pair_rows(rows: &[(&'static str, &'static str)]) -> Vec<(String, String)> {
-    rows.iter().map(|(key, what)| ((*key).to_owned(), (*what).to_owned())).collect()
-}
+/// Paints the menu and answers the keys it owns this frame.
+///
+/// Arrow keys, Enter and Escape are taken here; every other key falls through to the translator,
+/// which closes the list when a key arrives (see `helix_run::keys`).
+use super::helix_menu_keys::{pair_rows, take_keys};
 
 /// Paints the menu and answers the keys it owns this frame.
 ///
@@ -184,10 +185,13 @@ pub(crate) fn show(ctx: &egui::Context, menu: &mut Menu) -> Option<Action> {
     let font = egui::FontId::proportional(12.5);
     let small = egui::FontId::proportional(11.0);
 
+    // The card takes the mouse as well as the keys: hx's card is a picker, and a row the reader
+    // can see but not click reads as a broken card.
+    let mut clicked = None;
     egui::Area::new(Id::unique("helix-menu"))
         .order(Order::Foreground)
         .fixed_pos(anchor)
-        .interactable(false)
+        .interactable(true)
         .show(ctx, |ui| {
             let (rect, _) = ui.allocate_exact_size(vec2(width, height), egui::Sense::hover());
             let painter = card_painter(ui, rect);
@@ -213,6 +217,18 @@ pub(crate) fn show(ctx: &egui::Context, menu: &mut Menu) -> Option<Action> {
 
             for (index, (key, what)) in menu.rows.iter().enumerate() {
                 let top = rect.top() + 7.0 + index as f32 * row_h;
+                let row_rect = egui::Rect::from_min_size(
+                    egui::pos2(rect.left() + 4.0, top - 1.0),
+                    vec2(width - 8.0, row_h),
+                );
+                let row = ui.interact(
+                    row_rect,
+                    egui::Id::unique(("helix-menu-row", index)),
+                    egui::Sense::click(),
+                );
+                if row.clicked() {
+                    clicked = Some(index);
+                }
                 if index == menu.chosen {
                     // One recipe for every chosen row in every card: the same chip the rest of
                     // the chrome uses, so a change to the chip lands here too.
@@ -248,6 +264,9 @@ pub(crate) fn show(ctx: &egui::Context, menu: &mut Menu) -> Option<Action> {
             }
         });
 
+    if let Some(index) = clicked {
+        return Some(menu.action(index));
+    }
     if escape {
         return Some(Action::Close);
     }
@@ -306,35 +325,17 @@ pub(crate) fn frame_label(
 }
 
 /// Where a card hangs: above the status strip and the prompt row, so neither is covered by it.
-pub(crate) fn card_anchor(screen: egui::Rect, width: f32, height: f32) -> egui::Pos2 {
+pub(crate) fn card_anchor(screen: egui::Rect, _width: f32, height: f32) -> egui::Pos2 {
+    // Bottom left, where reading starts: the card used to hang in the far corner of the window,
+    // and the eye had to leave the line it was on to read it.
     let below = theme::STRIPS_H + 8.0;
-    egui::pos2(screen.right() - width - 14.0, (screen.bottom() - height - below).max(screen.top()))
+    egui::pos2(screen.left() + 14.0, (screen.bottom() - height - below).max(screen.top()))
 }
 
 /// A painter that cannot draw outside the card it belongs to: a row too long to fit is cut at the
 /// border instead of running out of the window.
 pub(crate) fn card_painter(ui: &egui::Ui, rect: egui::Rect) -> egui::Painter {
     ui.painter().with_clip_rect(rect)
-}
-
-/// Removes the keys `pick` claims from this frame and folds them into one number.
-fn take_keys(ctx: &egui::Context, pick: impl Fn(egui::Key) -> Option<i32>) -> i32 {
-    ctx.input_mut(|input| {
-        let mut sum = 0;
-        input.events.retain(|event| match event {
-            egui::Event::Key { key, pressed: true, modifiers, .. } if !modifiers.command => {
-                match pick(*key) {
-                    Some(value) => {
-                        sum += value;
-                        false
-                    }
-                    None => true,
-                }
-            }
-            _ => true,
-        });
-        sum
-    })
 }
 
 #[cfg(test)]
