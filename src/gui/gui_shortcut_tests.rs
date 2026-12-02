@@ -196,3 +196,28 @@ fn a_markdown_chord_is_taken_and_not_typed() {
     );
     assert_eq!(text(&app), "`word`", "the selection is code, and nothing else was typed");
 }
+
+#[test]
+fn one_u_takes_back_the_whole_helix_insert() {
+    // B7 said five characters took five presses of `u`. Typed one frame apart, the session is
+    // still one step: this guards the grouping that makes `i … Escape` a single change.
+    let ctx = egui::Context::default();
+    let mut app = app_with("", crate::settings::KeyMode::Helix);
+    for ch in ["i", "H", "E", "L", "L", "O"] {
+        frame(&ctx, &mut app, vec![Event::Text(ch.to_owned())]);
+    }
+    frame(
+        &ctx,
+        &mut app,
+        vec![Event::Key {
+            key: egui::Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        }],
+    );
+    assert_eq!(text(&app), "HELLO", "the characters were typed");
+    frame(&ctx, &mut app, vec![Event::Text("u".to_owned())]);
+    assert_eq!(text(&app), "", "one `u` takes the whole session back");
+}
