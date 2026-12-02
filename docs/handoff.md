@@ -609,3 +609,29 @@ UTF-16 LE / UTF-16 BE / GBK），`saved_encoding()` 优先取模型记下的 lab
 也就是说那是他早先测试插入时写脏的缓冲区，进程被结束后备份留了下来，下次打开按设计「从崩溃备份
 恢复」并标为未保存。顺带修了一个真实的小毛病：备份正文与磁盘正文完全相同时直接丢弃（`take()` 里
 比对），免得「什么都没改」也弹一个未保存的标签。
+
+## 十四、2026-12-03 helix 模式下逐键让出 Ctrl 表
+
+测试报告 B30「helix 模式下 Ctrl 全失效」是真的，但根因不是移植没做，而是 2026-11-19 的一次取舍
+写反了：`28fd4a9` 为了「一按不能做两件事」，把整张经典 Ctrl 表在 helix 模式下关掉
+（`let plain = !helix_run::enabled(ctx);`），于是保存、查找、快速打开、新建、关闭、撤销一起消失；
+而 `src/settings/settings.rs` 的注释一直写着「saving, finding, the menus — stay what they always
+were in both modes」。文档对了，代码错了。
+
+现在改成**逐键让出**：新文件 `src/configure/plain/keys/helix_owns.rs` 回答「这个键此刻归谁」，
+`actions.rs::handle_keys` 的 `classic(...)` 先问它。归 hx 的是 hx 自己表里真绑过的键——
+`helix_chords::owns`（`C-a`/`C-x`/`C-c`/`C-o`/`C-i`）、`helix_page::owns`（`C-b`/`C-f`/`C-u`/`C-d`）、
+插入态 `helix_insert_keys::owns`（`C-w`/`C-u`/`C-k`/`C-h`/`C-d`/`C-j`/`C-r`/`C-x`、`A-Backspace`、
+`A-Delete`）；其余照常生效。
+
+两个要点：
+
+- **拥有权必须在动作之前问**，不能事后看「有没有动」：`C-f` 在最后一页不动，却仍不能落到经典表的
+  find 上。三个 `owns` 函数都为此写在 `read`/`keys` 之前。
+- **`Ctrl-S` 是刻意的例外**：hx 的 `save_selection` 仍然压跳转点，窗口的保存同时发生（一个只记
+  位置、一个只写字节，互不破坏）。因此 `helix_chords::owns` 与 `helix_insert_keys::owns` 都不含
+  `S`——否则经典表会让步，保存键又死。丢掉文件不能撤销，而 `save_selection` 只是便利。
+
+测试：`src/configure/plain/keys/helix_owns_tests.rs`（三张表 + 关掉 helix 时一律不让）
+与 `src/gui/gui_shortcut_tests.rs::control_s_still_saves_in_helix_mode`（整帧：helix 下 `C-s` 真写盘）。
+同一个文件里的 `the_ctrl_table_does_not_shadow_hx` 继续钉住 `C-f` 在两种模式下的归属。
