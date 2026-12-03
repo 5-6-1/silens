@@ -12,8 +12,14 @@ use std::ops::Range;
 
 use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
 
+#[path = "map_emit.rs"]
+mod emit;
 #[path = "map_list.rs"]
 mod list;
+#[path = "map_raw.rs"]
+mod raw;
+
+use emit::{alignment, push, rule, style_of, trim_ticks};
 
 /// What a block of the page is, in the terms editing cares about.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -115,7 +121,9 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
     let mut column = 0usize;
     // The alignments the table's own tag carries (`| ---: |` is right), one per column.
     let mut aligns: Vec<crate::configure::Align> = Vec::new();
-    for (event, range) in Parser::new_ext(text, Options::all()).into_offset_iter() {
+    // The byte the page has drawn literally; events that start before it are already on the page.
+    let mut literal_until = 0usize;
+    for (event, range) in Parser::new_ext(text, options()).into_offset_iter() {
         match event {
             Event::Start(tag) => {
                 let style = match tag {
@@ -152,8 +160,19 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
                     Tag::TableCell => Some(Kind::TableCell),
                     Tag::CodeBlock(_) => Some(Kind::Code),
                     Tag::BlockQuote(_) => Some(Kind::Quote),
+                    // Front matter is a block of literal text; a footnote's body and a definition
+                    // list are paragraphs the page can show without a shape of their own.
+                    Tag::MetadataBlock(_) => Some(Kind::Code),
+                    Tag::FootnoteDefinition(_) | Tag::DefinitionListTitle => Some(Kind::Paragraph),
+                    Tag::DefinitionListDefinition => Some(Kind::Paragraph),
+                    Tag::HtmlBlock => Some(Kind::Paragraph),
                     _ => None,
                 };
+                // A paragraph inside a footnote is the footnote's text, not a block of its own:
+                // the definition already made the block that its body joins.
+                let nested_paragraph = kind == Some(Kind::Paragraph)
+                    && matches!(tag, Tag::Paragraph)
+                    && open.contains(&Kind::Paragraph);
                 if let Some(kind) = kind
                     && kind == Kind::Paragraph
                     && blocks
@@ -162,6 +181,8 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
                 {
                     // A loose item wraps its text in a paragraph: the marker belongs to that text.
                     open.push(kind);
+                } else if nested_paragraph {
+                    open.push(Kind::Paragraph);
                 } else if let Some(kind) = kind {
                     // Only a fence carries a language word; an indented block has none.
                     let lang = match &tag {
@@ -189,6 +210,20 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
                         lang,
                     });
                 }
+                // What has no shape of its own is drawn as the source wrote it, markers and all.
+                literal_until = match &tag {
+                    Tag::MetadataBlock(_) => raw::literal(&mut blocks, text, range.clone()),
+                    Tag::FootnoteDefinition(_) => {
+                        raw::literal(&mut blocks, text, raw::footnote_prefix(text, range.clone()))
+                    }
+                    Tag::DefinitionListDefinition => {
+                        raw::literal(&mut blocks, text, raw::definition_prefix(text, range.clone()))
+                    }
+                    Tag::Link { link_type: pulldown_cmark::LinkType::WikiLink { .. }, .. } => {
+                        raw::literal(&mut blocks, text, range.clone())
+                    }
+                    _ => literal_until,
+                };
             }
             Event::End(tag) => {
                 if matches!(tag, TagEnd::Strong | TagEnd::Emphasis | TagEnd::Strikethrough) {
@@ -208,13 +243,18 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
                         | TagEnd::TableCell
                         | TagEnd::CodeBlock
                         | TagEnd::BlockQuote(_)
+                        | TagEnd::FootnoteDefinition
+                        | TagEnd::DefinitionListTitle
+                        | TagEnd::DefinitionListDefinition
+                        | TagEnd::MetadataBlock(_)
+                        | TagEnd::HtmlBlock
                 );
                 if closes {
                     open.pop();
                 }
             }
-            Event::Text(text) => {
-                if !open.is_empty() {
+            Event::Text(part) => {
+                if range.start >= literal_until && !open.is_empty() {
                     let style = style_of(&inline);
                     let url = urls.last().cloned();
                     let picture = pictures.last().cloned();
@@ -222,7 +262,7 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
                         &mut blocks,
                         Run {
                             source: range.clone(),
-                            text: text.into_string(),
+                            text: part.into_string(),
                             style,
                             url,
                             picture,
@@ -233,7 +273,7 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
             Event::Code(code) => {
                 // A code span's event covers the backticks; the reader sees only what is between.
                 let source = trim_ticks(text, range.clone());
-                if !open.is_empty() {
+                if range.start >= literal_until && !open.is_empty() {
                     let url = urls.last().cloned();
                     let picture = pictures.last().cloned();
                     push(
@@ -253,9 +293,15 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
             Event::InlineHtml(html) if super::breaks::tagged(&html) => {
                 super::breaks::add(&mut blocks, &open, range);
             }
+            // Everything else the parser names is still the file's own text, so it is drawn.
+            Event::InlineMath(_) | Event::DisplayMath(_) => {
+                literal_until = raw::literal(&mut blocks, text, range.clone());
+            }
+            Event::FootnoteReference(_) | Event::InlineHtml(_) | Event::Html(_) => {
+                literal_until = raw::literal(&mut blocks, text, range.clone());
+            }
             // A rule is an event with no tag around it: the page draws the line the source wrote.
             Event::Rule => blocks.push(rule(range.clone(), open.is_empty())),
-            _ => {}
         }
     }
     // A block with nothing visible has no place to click; a rule draws, so it survives the prune.
@@ -265,6 +311,15 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
     blocks.retain(|block| !block.runs.is_empty() || matches!(block.kind, Kind::Rule | Kind::Item));
     list::metadata(text, &mut blocks);
     blocks
+}
+
+/// The parser's switches: every extension, except the one that rewrites the reader's characters.
+///
+/// Smart punctuation turns `"` into `“` and `--` into `—` on the page, so the page stops showing
+/// what the file holds — and a page that shows something else cannot be trusted when the reader
+/// edits it.
+fn options() -> Options {
+    Options::all() & !Options::ENABLE_SMART_PUNCTUATION
 }
 
 /// The blocks a click on the page can land in, in document order — the same set the viewer records
@@ -279,60 +334,6 @@ pub(crate) fn top_blocks(text: &str) -> Vec<Block> {
                     && matches!(block.kind, Kind::Heading(_) | Kind::Paragraph | Kind::Code))
         })
         .collect()
-}
-
-/// `| ---: |` and friends; a column with no colons is left-aligned.
-fn alignment(side: pulldown_cmark::Alignment) -> crate::configure::Align {
-    use pulldown_cmark::Alignment as Side;
-    match side {
-        Side::Center => crate::configure::Align::Center,
-        Side::Right => crate::configure::Align::Right,
-        Side::Left | Side::None => crate::configure::Align::Left,
-    }
-}
-
-/// Hand a run to the innermost open block.
-fn push(blocks: &mut [Block], run: Run) {
-    if let Some(block) = blocks.last_mut() {
-        block.runs.push(run);
-    }
-}
-
-/// A horizontal rule: no runs, but a line the page draws where the source wrote it.
-fn rule(source: std::ops::Range<usize>, top: bool) -> Block {
-    Block {
-        kind: Kind::Rule,
-        source,
-        runs: Vec::new(),
-        top,
-        task: None,
-        list: None,
-        row: 0,
-        column: 0,
-        align: crate::configure::Align::Left,
-        lang: None,
-    }
-}
-
-/// The emphasis a run is drawn in: a code span overrides both markers, and a word written bold and
-/// italic gets the face for both — one marker alone would drop half of what the source asks for.
-fn style_of(inline: &[Style]) -> Style {
-    let bold = inline.contains(&Style::Bold);
-    let italic = inline.contains(&Style::Italic);
-    match (bold, italic) {
-        (true, true) => Style::BoldItalic,
-        _ => inline.last().copied().unwrap_or(Style::Plain),
-    }
-}
-
-/// Drop the backticks a code span's range includes.
-fn trim_ticks(text: &str, range: Range<usize>) -> Range<usize> {
-    let slice = &text[range.clone()];
-    let lead = slice.len() - slice.trim_start_matches('`').len();
-    let tail = slice.len() - slice.trim_end_matches('`').len();
-    let start = range.start + lead;
-    let end = (range.end - tail).max(start);
-    start..end
 }
 
 fn heading_level(level: pulldown_cmark::HeadingLevel) -> u8 {
