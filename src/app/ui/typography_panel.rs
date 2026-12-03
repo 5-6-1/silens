@@ -53,13 +53,20 @@ impl App {
             }
             ui.horizontal(|ui| {
                 ui.label(egui::RichText::new("字号").size(12.0).color(theme::text2()));
-                if ui.button("−").clicked() {
-                    let size = self.value("size");
+                // The same drawn stepper the theme popup uses: a bare `ui.button("−")` gave a
+                // twelve-point glyph a twelve-point target, and the two ends moved about as the
+                // number between them grew and shrank.
+                let size = self.value("size");
+                if Self::step_button(ui, "−", size > 10.0) {
                     self.set_value("size", (size - 1.0).clamp(10.0, 28.0));
                 }
-                ui.label(format!("{}", self.value("size").round() as i32));
-                if ui.button("+").clicked() {
-                    let size = self.value("size");
+                ui.add_sized(
+                    [18.0, 22.0],
+                    egui::Label::new(
+                        egui::RichText::new(format!("{}", size.round() as i32)).size(12.0),
+                    ),
+                );
+                if Self::step_button(ui, "+", size < 28.0) {
                     self.set_value("size", (size + 1.0).clamp(10.0, 28.0));
                 }
                 let mut wrap = self.value("wrap") >= 0.5;
@@ -75,7 +82,15 @@ impl App {
                 ui.label(egui::RichText::new("界面亮度").size(12.0).color(theme::text2()));
                 let mut value = self.settings.brightness as f32;
                 let bounds = (theme::BRIGHTNESS_MIN as f32, theme::BRIGHTNESS_MAX as f32);
-                if Self::stepper(ui, &mut value, bounds.0, bounds.1) {
+                let changed = Self::stepper(ui, &mut value, bounds.0, bounds.1);
+                // A stepper with no scale says "somewhere between dim and bright"; the range is
+                // what tells a reader whether two presses is most of it or none of it.
+                ui.label(
+                    egui::RichText::new(format!("{}–{}", bounds.0 as i32, bounds.1 as i32))
+                        .size(10.5)
+                        .color(theme::text3()),
+                );
+                if changed {
                     self.settings.brightness = value.round() as i32;
                     self.settings.save();
                     let choice = theme::Choice::from_settings(&self.settings);

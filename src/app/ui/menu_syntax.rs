@@ -70,7 +70,7 @@ impl App {
     /// One end of a stepper: drawn here rather than with `small_button`, because a real button
     /// inside a menu closes the menu on click — one press of `+` and the whole theme popup was
     /// gone, so nudging brightness by two meant opening the menu twice.
-    fn step_button(ui: &mut egui::Ui, glyph: &str, enabled: bool) -> bool {
+    pub(crate) fn step_button(ui: &mut egui::Ui, glyph: &str, enabled: bool) -> bool {
         // A glyph needs a target a hand can hit: 18 points of text was easy to miss by a pixel,
         // which read as a dead button.
         let size = egui::vec2(24.0, 22.0);
