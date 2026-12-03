@@ -158,7 +158,7 @@ Markdown 曾经有两个视图（源码 / 渲染），被否决（m22146「蠢�
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1218 bin 通过、2 ignored（这是 `d1a356b` 那一版的数）。
-- 现行 release：`target/release/just-open.exe` 18,057,216 字节（2026-12-03 17:36），sha256 `1F0462ED84E34225B35709E9DDA40AA24C371CC3F6185C38D8873942CECF1206`（在 18,049,024 那一版之上：表格行号与更清楚的选中格、快速打开卡片的位置与父目录长度）；上一版 18,049,024 字节（2026-12-03 16:22）sha256 `DD0D737251570211020B9388A211839FB1A78D664E0B3043D139B457DE06AEE9`（Markdown 方言第一档）；再上一版 18,048,000 字节（2026-12-03 15:45）sha256 `1CE2C3A72942D0CF239A109C0B6D0FC2D6DDF096E2404F2023896C99DC15DC69`（表格单元格就地编辑、表格/十六进制/图片居中并留白）。
+- 现行 release：`target/release/just-open.exe` 18,064,384 字节（2026-12-03 19:01），sha256 `818E57A12DD11EF23D4A2EC7AA49FFDC2D8027F798B8EC6CE2022FE599B0506A`（在 18,057,216 那一版之上：SVG 有了缩放条并按自身尺寸居中、图片状态栏报像素尺寸、暗色对比与行号竖线）；上一版 18,057,216 字节（2026-12-03 17:36）sha256 `1F0462ED84E34225B35709E9DDA40AA24C371CC3F6185C38D8873942CECF1206`（表格行号与更清楚的选中格、快速打开卡片的位置与父目录长度）；上一版 18,049,024 字节（2026-12-03 16:22）sha256 `DD0D737251570211020B9388A211839FB1A78D664E0B3043D139B457DE06AEE9`（Markdown 方言第一档）；再上一版 18,048,000 字节（2026-12-03 15:45）sha256 `1CE2C3A72942D0CF239A109C0B6D0FC2D6DDF096E2404F2023896C99DC15DC69`（表格单元格就地编辑、表格/十六进制/图片居中并留白）。
 
 ### 大纲是一栏，不是一张卡片（`e329ade`）
 
@@ -870,3 +870,21 @@ B23 折叠没有视觉标记（`src/app/edit/fold_gutter.rs::marker` 一直在�
 验证：debug 与 release 都看过三份夹具——表格四列全显示、行号 1–3、摘要「3 行 × 4 列」；Ctrl+P 卡片
 让开菜单栏、父目录紧跟文件名、底部有键位提示。测试 +4 条（`tail_of` 一条、其余走既有断言），门禁
 `8 lib + 1308 bin`。
+
+## 二十一、2026-12-03 一张图能说出自己多大，暗色看得清，SVG 与照片一个习惯（`fb87f17`）
+
+用户交的是「报告里剩下的观感问题」，五项（A5/A29/A13/A15/A16）其实是同一件事的三个面：**同一个"看图"，png 与 svg 不是同一个程序**；**静音色的层级在暗底上塌了**；**没人量过行的边界**。
+
+**缩放条不再是图片的私产。** 原来那行 `100% − ＋ 原始大小` 写死在 `src/configure/image.rs` 里，SVG 只能去排版面板改 `zoom` 参数——一个看图的动作藏在排字的地方。现在它是 `src/configure/zoom_row.rs::row(ui, view, percent, left_air)`，两个看图配置都调它；每个控件都有 hover 说清自己做什么（`−`：每次四分之一，最小 10%；`原始大小`：一个图像像素对一个点），于是「`1:1` 与 `100%` 含义重叠」这个问题不存在了——标签是**现在的比例**，按钮是**要去的比例**。
+
+**SVG 的 100% 曾经是"和面板一样宽"。** `target_width` 一直是 `view.width * zoom`，所以 100% 只是"铺满"，`原始大小` 是句空话。现在 `rasterize` 除了画好的位图，还把 `tree.size()`（文件自己的尺寸）交出来，`SvgRender.natural` 记住它并按 `natural * zoom` 请求光栅；第一帧还不知道尺寸时先按面板宽画一帧（`request_repaint` 立刻补第二帧）。同一处顺手把图放到窗口中间——照片早就是居中的（`air = (space - size) * 0.5`），SVG 却贴着左上角。
+
+**"图多大"要能回答。** `src/configure/image_size.rs` 只读文件头（`HEAD = 128 KiB`）就拿得到尺寸：PNG 的 IHDR、GIF 的逻辑屏幕、BMP 的 `biWidth`、WebP 的 VP8X/VP8/VP8L 三种头、JPEG 走 marker 段到 SOF。`RenderConfigure::pixel_size` 默认 `None`，只有图片配置覆盖它，于是状态栏写成 `图片 · 200 × 120 · 939 B`——`939 B` 单独站着时，读者分不出这是图标还是 600 dpi 的扫描。**解码整张图去量尺寸是浪费**，头里就有。
+
+**非文本的标签不该谈行尾。** PNG 的标签其实是 `Data::Text` + `state.file.binary == Some(true)`（字节被当成"文本"读进来了一点点），所以三处都要看这个标志：`facts_text` 的二进制早退分支、`position_text` 的同等分支、以及 `App::active_has_text()`（`status.rs`）——最后这个决定 EOL 药丸出不出，`strip.rs` 只问它。
+
+**暗色对比：三条都是"没人量过"。** `Palette::dark().text3` 从 `122` 到 `138`（3.6:1 → 4.9:1，仍明显比 `text2` 安静）；标签页的类型色不再直接用 `type_colour`（`#8b5cf6` 在 `#161b1f` 上像荧光），而是经 `theme::tab_colour` 向 `158,164,174` 混 42%；状态栏左段（行列位置）从 `text3` 提到 `text2`，把「层级」还给右段；行号列与正文之间的那条竖线以前**根本没有画**（不是"暗色下消失"），现在 `viewer_rows.rs` 在 `canvas.gutter - 4.0` 画一条 `palette.border`。
+
+**渲染型配置没有光标，就别报行列。** `position_text` 加了「配置不能编辑就返回空」——`1:1 · 4 行` 出现在一张图上，是在报一个屏幕上没有的文本光标。
+
+**这一轮的踩坑**：① `rasterize` 返回的是**光栅**尺寸，第一次改动把它当"文件尺寸"存下来，于是 100% 永远等于面板宽，改了等于没改——必须专门把 `tree.size()` 带出来；② `SvgRender` 是 unit struct，要记住尺寸就得变成带字段的结构，`render()` 里要写 `SvgRender { natural: None }`；③ 暗色验证要在 `%APPDATA%\just-open\settings.conf` 里**删掉 `theme_name`** 才生效——留着 `theme_name = Material Sky Blue`（亮色包）会把 `theme = dark` 盖掉，这一条值得记进测试手册；④ `cargo build` 前必须先 `Stop-Process -Name just-open`，否则 `failed to remove file target\debug\just-open.exe`（`拒绝访问 (os error 5)`）。
