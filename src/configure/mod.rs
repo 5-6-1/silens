@@ -3,6 +3,7 @@
 mod csv;
 mod edit;
 mod grammars;
+pub(crate) mod hex;
 mod host;
 mod image;
 mod json;
@@ -20,6 +21,7 @@ pub(crate) use edit::Configure;
 // Phase 2 gives both a caller: the tool strip and the bottom strip read them off `Configure`.
 #[allow(unused_imports)]
 pub(crate) use edit::{StripPiece, Tool};
+pub(crate) use hex::HexConfigure;
 pub(crate) use host::{Frame, Host, TabRef};
 pub(crate) use image::ImageConfigure;
 pub(crate) use json::JsonConfigure;
@@ -33,7 +35,7 @@ pub(crate) use text::syntax_hint;
 pub(crate) use text::{DefaultConfigure, ReadOnlyConfigure};
 
 /// In match order: the first configuration admitting a suffix wins.
-pub(crate) static CONFIGURES: [&dyn Configure; 7] = [
+pub(crate) static CONFIGURES: [&dyn Configure; 8] = [
     &MarkdownConfigure,
     &CsvConfigure,
     &JsonConfigure,
@@ -41,6 +43,7 @@ pub(crate) static CONFIGURES: [&dyn Configure; 7] = [
     &ImageConfigure,
     &ReadOnlyConfigure,
     &DefaultConfigure,
+    &HexConfigure,
 ];
 
 /// Index of the universal fallback inside [`CONFIGURES`], and of the read-only one a large file

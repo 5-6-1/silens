@@ -29,7 +29,18 @@ impl crate::App {
                 Source::Direct(path) => Some(path.clone()),
                 _ => None,
             };
-            super::binary_body::binary_body(ui, path.as_deref(), doc.size());
+            let choice =
+                crate::app::view::binary_body::binary_body(ui, path.as_deref(), doc.size());
+            // The page offered the two doors; the shell is the only place that can open them.
+            match choice {
+                crate::app::view::binary_body::BinaryChoice::Hex => {
+                    if let Some(index) = crate::configure::hex::index() {
+                        self.chose_config(index);
+                    }
+                }
+                crate::app::view::binary_body::BinaryChoice::Choose => self.show_config = true,
+                crate::app::view::binary_body::BinaryChoice::Nothing => {}
+            }
             return;
         }
         let font_size = self.body_size();

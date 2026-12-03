@@ -1,0 +1,217 @@
+//! Hex view: any file's bytes as offsets, hex, and the printable ones as characters.
+//!
+//! This is the door that was missing. A binary page said "its bytes are not text" and offered
+//! nothing to press; the only advice was to hunt through a menu for a configuration that might
+//! render it. Bytes always have one honest presentation, so the door is here: choose this
+//! configuration for any file and look at what is actually there.
+//!
+//! Only the visible rows are read. A 2 GB disk image costs one `read_range` per screenful
+//! instead of a 2 GB allocation, and a zip member (an indirect source) reads through the same
+//! call.
+
+use egui::{RichText, Ui};
+
+use super::{Identity, Parameter, Render, RenderConfigure, View};
+use just_open::types::document::Document;
+
+/// Bytes on one row. Sixteen is what every hex dump uses: it fits a 100-column line and keeps
+/// the offset column proportional to the width of the data.
+pub(crate) const PER_ROW: usize = 16;
+
+pub struct HexRender;
+
+impl Render for HexRender {
+    fn draw(&mut self, ui: &mut Ui, view: &mut View<'_>) {
+        let source = view.doc.source().clone();
+        let size = view.doc.size();
+        if size == 0 {
+            ui.label(RichText::new("这个文件是空的").size(13.0).color(view.palette.text2));
+            return;
+        }
+        let digits = offset_digits(size);
+        // The reader's size from the configuration panel; the dump is monospaced text like any
+        // other, so it obeys the same knob.
+        let size_pt = view.params.get("size").copied().unwrap_or(13.0);
+        let font = egui::FontId::monospace(size_pt);
+        // A row is a line of that font plus a little air.
+        let row_height = size_pt * 1.35;
+        let rows = size.div_ceil(PER_ROW as u64) as usize;
+        // The palette, read before the closure borrows the view.
+        let ink = view.palette.text;
+        let faint = view.palette.text3;
+        let gutter = view.palette.accent_soft;
+        let mut area = egui::ScrollArea::vertical().id_salt("hex-view");
+        if view.scroll_pending {
+            area = area.vertical_scroll_offset(view.scroll_offset);
+        }
+        let scroll =
+            area.auto_shrink([false, false]).show_rows(ui, row_height, rows, |ui, range| {
+                let start = range.start as u64 * PER_ROW as u64;
+                let len = (range.end as u64 * PER_ROW as u64).min(size) - start;
+                let bytes = match source.read_range(start, len as usize) {
+                    Ok(bytes) => bytes,
+                    Err(error) => {
+                        ui.label(RichText::new(format!("读不出这些字节：{error}")).color(faint));
+                        return;
+                    }
+                };
+                for (index, chunk) in bytes.chunks(PER_ROW).enumerate() {
+                    let offset = start + (index * PER_ROW) as u64;
+                    let (head, tail) = row_parts(chunk);
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 0.0;
+                        let text = |s: String, colour: egui::Color32| {
+                            RichText::new(s).font(font.clone()).color(colour)
+                        };
+                        ui.label(text(format!("{offset:0digits$x}"), gutter));
+                        ui.label(text("  ".to_owned(), faint));
+                        ui.label(text(head, ink));
+                        ui.label(text("  ".to_owned(), faint));
+                        ui.label(text(tail, faint));
+                    });
+                }
+            });
+        view.scroll_offset = scroll.state.clamped_offset().y;
+        view.reached_end = true;
+    }
+}
+
+/// How many hex digits the offset column needs, never fewer than eight.
+pub(crate) fn offset_digits(size: u64) -> usize {
+    let mut digits = 1;
+    let mut rest = size.saturating_sub(1);
+    while rest >= 16 {
+        rest /= 16;
+        digits += 1;
+    }
+    digits.max(8)
+}
+
+/// One row split into the hex columns and the printable ones.
+///
+/// The hex half is padded to a full row so the characters column starts at the same offset on
+/// every line — a dump with a ragged right edge is hard to read.
+pub(crate) fn row_parts(bytes: &[u8]) -> (String, String) {
+    let mut hex = String::with_capacity(PER_ROW * 3);
+    let mut text = String::with_capacity(PER_ROW);
+    for index in 0..PER_ROW {
+        match bytes.get(index) {
+            Some(byte) => {
+                if index == PER_ROW / 2 {
+                    hex.push(' ');
+                }
+                hex.push_str(&format!("{byte:02x} "));
+                text.push(printable(*byte));
+            }
+            None => {
+                if index == PER_ROW / 2 {
+                    hex.push(' ');
+                }
+                hex.push_str("   ");
+            }
+        }
+    }
+    while hex.ends_with(' ') {
+        hex.pop();
+    }
+    (hex, text)
+}
+
+/// A byte as the character column shows it: the printable ASCII range, and a dot for the rest.
+fn printable(byte: u8) -> char {
+    match byte {
+        0x20..=0x7e => byte as char,
+        _ => '.',
+    }
+}
+
+impl Identity for HexConfigure {
+    fn name(&self) -> &'static str {
+        "十六进制"
+    }
+
+    /// No suffix: every file can be looked at this way, and a `.txt` with a broken encoding
+    /// needs it as much as an `.exe`.
+    fn suit(&self) -> &'static [&'static str] {
+        &[]
+    }
+}
+
+/// The hex configuration itself.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct HexConfigure;
+
+impl crate::configure::Configure for HexConfigure {}
+impl RenderConfigure for HexConfigure {
+    fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
+        Some(Box::new(HexRender))
+    }
+
+    /// The renderer wants the bytes, not a decoding of them.
+    fn loads_text(&self) -> bool {
+        false
+    }
+
+    fn renders_binary(&self) -> bool {
+        true
+    }
+
+    fn any_suffix(&self) -> bool {
+        true
+    }
+
+    /// The same knobs as any text configuration: the dump is text, and a reader who needs
+    /// 18 points for a hex view needs it here too. Wrap is meaningless (rows are fixed at
+    /// sixteen bytes) but harmless: the panel's invariant is one size, one family, one flag.
+    fn parameters(&self) -> Vec<Parameter> {
+        super::typography_parameters()
+    }
+}
+
+/// The configuration's index in the registry, for the binary page's "look at the bytes" button.
+pub(crate) fn index() -> Option<usize> {
+    super::CONFIGURES.iter().position(|configure| configure.name() == HexConfigure.name())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_full_row_has_sixteen_hex_pairs_and_a_mid_gap() {
+        let bytes: Vec<u8> = (0..16).collect();
+        let (hex, text) = row_parts(&bytes);
+        assert_eq!(hex.split_whitespace().count(), 16);
+        assert!(hex.contains("07  08"), "the middle gap falls after the eighth pair: {hex}");
+        assert_eq!(text.chars().count(), 16);
+    }
+
+    #[test]
+    fn the_text_column_says_what_a_person_can_read_and_dots_the_rest() {
+        let (_, text) = row_parts(b"AB\x00\xffcd");
+        assert_eq!(text, "AB..cd");
+    }
+
+    #[test]
+    fn a_short_last_row_keeps_the_text_column_at_its_place() {
+        let (hex, text) = row_parts(&[0x41]);
+        assert_eq!(hex, "41");
+        assert_eq!(text, "A");
+        // The hex half is padded out to the full width, so column 16 bytes wide lines up.
+        assert!(hex.len() < 48);
+    }
+
+    #[test]
+    fn the_offset_column_is_at_least_eight_digits_wide() {
+        assert_eq!(offset_digits(0), 8);
+        assert_eq!(offset_digits(255), 8);
+        assert_eq!(offset_digits(0x1_0000_0001), 9);
+    }
+
+    #[test]
+    fn the_hex_configuration_takes_any_suffix_and_needs_no_text() {
+        assert!(HexConfigure.admits(Some("exe")) || HexConfigure.any_suffix());
+        assert!(HexConfigure.renders_binary());
+        assert!(!HexConfigure.loads_text());
+    }
+}

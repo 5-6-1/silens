@@ -7,8 +7,22 @@
 
 use crate::theme;
 
+/// What the reader pressed on a binary page.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum BinaryChoice {
+    #[default]
+    Nothing,
+    /// Look at the bytes themselves.
+    Hex,
+    /// Open the configuration picker: something else may render this file.
+    Choose,
+}
+
 /// The body of a tab whose file is not text: what it is, how big, and what could show it.
-pub(crate) fn binary_body(ui: &mut egui::Ui, path: Option<&std::path::Path>, size: u64) {
+pub(crate) fn binary_body(
+    ui: &mut egui::Ui, path: Option<&std::path::Path>, size: u64,
+) -> BinaryChoice {
+    let mut choice = BinaryChoice::Nothing;
     ui.vertical_centered(|ui| {
         // A third of the way down, like the empty workspace: centred on the eye line rather
         // than the exact middle of a window that may be very tall.
@@ -30,11 +44,26 @@ pub(crate) fn binary_body(ui: &mut egui::Ui, path: Option<&std::path::Path>, siz
         );
         ui.add_space(2.0);
         ui.label(
-            egui::RichText::new("如果有能渲染它的配置（比如图片），在「视图 → 配置」里换过去。")
+            egui::RichText::new("可以按十六进制看它的字节，或者换个能渲染它的配置。")
                 .size(12.5)
                 .color(theme::text3()),
         );
+        // Advice the reader cannot act on is not advice: these are the two doors.
+        ui.add_space(12.0);
+        ui.horizontal(|ui| {
+            let centre = ui.available_width() * 0.5;
+            let buttons = 150.0;
+            ui.add_space((centre - buttons * 0.5).max(0.0));
+            if ui.button(egui::RichText::new("十六进制查看").size(13.0)).clicked() {
+                choice = BinaryChoice::Hex;
+            }
+            ui.add_space(8.0);
+            if ui.button(egui::RichText::new("选择配置…").size(13.0)).clicked() {
+                choice = BinaryChoice::Choose;
+            }
+        });
     });
+    choice
 }
 
 fn name(path: Option<&std::path::Path>) -> String {
