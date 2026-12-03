@@ -310,6 +310,8 @@ GUI 上 Ctrl+B 切侧栏；`--cmd keys "C-b"` 返回 `ok 1` 但 `sidebar_open` �
 `actions.rs:129-130` `let plain = !super::helix_run::enabled(ctx); let classic = |key| plain && command && pressed(key);`
 这解释了测试中期大量"快捷键没反应"的困惑。`settings.rs:18-31` 的注释说「Chords that carry Ctrl — saving, finding, the menus — stay what they always were in both modes」—— **与实现相反**。
 
+> **已修（2026-12-03 复核）**：`src/app/ui/actions.rs:141-146` 现在改成逐键共享 Ctrl 行 —— `let classic = |key| command && pressed(key) && !(helix && super::helix_owns::owns(ctx, key));`，`helix_owns::owns` 只认 hx 真正绑定的键（普通模式 `A/X/C/O/I`，插入模式 `W/U/K/H/D/J/R/X`），其余全部落回窗口快捷键。实机（debug，`key.mode = helix`）逐条验过：`C-p` 弹出快速打开卡片（截图确认）、`C-s` 写盘（39 → 40 B）、`C-n`/`C-o` 按 hx/窗口各自的含义工作。`C-r`（插入模式=寄存器）与 `C-o`（jumplist）仍是 hx 独占，这是设计，不是失效。
+
 Helix 逐键实测（真键盘输入，用 `--cmd view` / `--cmd read` 交叉验证）：
 
 | 键 | 期望（hx） | 实测 | 判定 |
@@ -353,6 +355,8 @@ Helix 逐键实测（真键盘输入，用 `--cmd view` / `--cmd read` 交叉验
 
 **B40（严重，多实例）**：同时跑两个 just-open 时 `control.txt` 被第二个覆盖。`Stop-Process` 杀掉第二个后，**`control.txt` 仍写着死掉的端口**，`--cmd` 报「连接不上（端口 54428）」exit 2，**第一个实例（仍然健康）从此完全不可达**，等 5 s 不自愈。手工删掉 `control.txt` 后 2 s 内 `readvertise()` 用新端口重建，立刻恢复 —— 即**自愈只在文件不存在时触发，内容被抢写则不触发**（`control.rs:68-71` 的 Drop 只删"自己的"文件）。
 
+> **已修（2026-12-03 复核）**：`src/control.rs:60-84` 的 `readvertise()` 每 2 秒（`RECHECK`）重读 `control.txt`，若文件写的是别人的端口就去探一下（`PROBE = 150ms`，`advertised_port_answers`），**只有对方的端口已经死了才把文件抢回来**；`Drop` 也只删仍然写着自己的那份。实机复现原步骤：起两个实例（pid 10220 / 30604）→ 杀掉后起的 30604 → 4 秒内 `control.txt` 回到幸存者名下，`--cmd status` / `--cmd tabs` 立刻正常。`src/control_tests.rs:81-86` 有端口探测的测试。
+
 **B32**：只要 rfd 原生对话框（选择文件夹/打开文件）开着，**`--cmd` 控制通道就整体不可用**。Esc 关掉对话框后立即恢复。
 
 **启动路径坑（非产品 bug，但值得记）**：`cmd //c start` 与 `(exe &)` 在本机 MSYS 下都拿不到窗口；必须 `powershell -NoProfile -Command "Start-Process -FilePath '...'"`。实例启动约需 6–9 s 才写 `control.txt`，提前调用得到 exit 2。
@@ -361,6 +365,8 @@ Helix 逐键实测（真键盘输入，用 `--cmd view` / `--cmd read` 交叉验
 
 **B41（确定，会让人以为文件丢了）**：会话恢复**静默截断到 16 个标签**。`session.rs:38-42` `.take(16)`。33 个标签时 `quit` → 重启后只有 16 个，第 33 个 dirty 的 `restore_probe.txt` **完全消失**，`settings` 里 `grep -c restore_probe` = 0，**没有任何提示说"只恢复最近 16 个"**。
 
+> **已修（2026-12-03 复核）**：`src/app/edit/session.rs:8` 现在是 `const MAX_RESTORED: usize = 200;`，并且 `:43-68` 的 `restore_session` 会把丢掉的标签数报出来：`上次的会话少了 {over + missing} 个标签：{over} 个标签超出 200 的上限，{missing} 个标签的文件已经不在了`。静默消失这条不再成立。
+
 **恢复后 dirty 标记丢失（复现）**：恢复前 `*32 dirty`，恢复后该标签虽仍 dirty 但其余 dirty 变 clean；恢复的 `16 个未保存的缓冲区` 内容确实来自备份（正面：8,000 处替换结果被完整恢复）。
 
 **B37（最隐蔽）**：**打开即补尾换行**。
@@ -368,6 +374,8 @@ Helix 逐键实测（真键盘输入，用 `--cmd view` / `--cmd read` 交叉验
 - 同一内容新拷一份 `demo_fresh.md`（743 B）打开 → `34 行 · 743 B`、`clean` —— 差异跟着标签/会话走，不是文件本身。
 - `od -c` 确认缓冲区尾是 `…溢出。\n`，磁盘是 `…溢出。`（无换行）。
 - **用户可感知后果**：① 从未编辑的文件打开就带脏点；② 关标签会弹「有未保存的修改」；③ `save` 一次就把磁盘从 743 B 写成 744 B，**git diff 出现无意义变更**。
+
+> **不再复现（2026-12-03 复核）**：按四条路径实测都没有多出字节——① 直接打开一个结尾无换行的 37 B 文件：`1:1 · 2 行 UTF-8 · 37 B`、clean；② 编辑一个字符再 `save`：磁盘 38 B，与原文件同形（无尾换行）；③ 编辑后 `quit`（写崩溃备份）再带文件重启：`已从崩溃备份恢复`，文本仍是原样、`save` 后 39 B 无尾换行；④ 不带参数重启走会话恢复：同上。`Doc::new` → `Editor::from_text` → `crate::encoding::normalise_endings`（`src/encoding.rs:64-69`）只把 CRLF 换成 LF，不补尾换行；`src/app/control/backup.rs::write` 写 `doc.text()` 原样，`take` 还会把「与磁盘逐字节相同」的备份直接丢掉。结论：这条是当年某个构建的产物，当前代码不存。
 
 ---
 
@@ -529,14 +537,14 @@ Helix 逐键实测（真键盘输入，用 `--cmd view` / `--cmd read` 交叉验
 | 缺陷 | 一句话 |
 |---|---|
 | **B45** | 未保存模态键盘无法操作，Esc 反而往文档里打字 |
-| **B30** | Helix 模式下所有 Ctrl 快捷键失效（与设计注释相反） |
-| **B37** | 打开未编辑的文件就变成"未保存"，保存还改磁盘字节 |
+| **B30** | Helix 模式下所有 Ctrl 快捷键失效（与设计注释相反）—— **已修**，Ctrl 行逐键共享 |
+| **B37** | 打开未编辑的文件就变成"未保存"，保存还改磁盘字节 —— **不再复现**（当前构建四条路径实测都不多字节） |
 | **B5** | 图片标签渲染成无名紫色小条 |
 | **B25/B26** | Ctrl+P 列表永不刷新；打开后打字落进正文 |
 | **B29** | Ctrl+R 输入框看不见，按键继续污染文档 |
 | **B48** | Ctrl+Tab 无反向；quit 的「取消」真的退出 |
-| **B40** | 第二个实例抢走控制通道，退出后不回退 |
-| **B41** | 会话恢复静默截断到 16 个标签 |
+| **B40** | 第二个实例抢走控制通道，退出后不回退 —— **已修**，`readvertise` 每 2 s 探活并抢回 |
+| **B41** | 会话恢复静默截断到 16 个标签 —— **已修**，上限 200 且会报告丢了几个 |
 | **B13** | 排版面板改一份配置，实际改全部 |
 | **B49** | `syntax` 无参数静默清除配置 |
 | **B50** | 没有文件拖拽 |
