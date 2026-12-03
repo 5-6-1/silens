@@ -158,7 +158,7 @@ Markdown 曾经有两个视图（源码 / 渲染），被否决（m22146「蠢�
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1218 bin 通过、2 ignored（这是 `d1a356b` 那一版的数）。
-- 现行 release：`target/release/just-open.exe` 18,122,752 字节（2026-12-04 01:31），sha256 `08B08233AE635FCE60F79E6BA65B5950A98192E396231D7D785E72B34A1FE920`（在 18,103,808 那一版之上：普通键位也有了多光标——`Ctrl+D` 逐个选同词、`Ctrl+点击` 加一个光标，打字/Enter/Backspace/Delete 同时落在每个光标上，`Esc` 或普通点击收回一个；实现是新文件 `src/configure/plain/keys/multi.rs`，绘制复用 hx 那一份）；上一版 18,103,808 字节（2026-12-04 00:24），sha256 `66B954CF37A5020F32535F25B7F970AF48E7629BCECA5DB3F5338F338B29DFBF`（在 18,110,464 那一版之上：`--setup` 不再开第二个窗口，它和「文件 → 打开设置文件…」都只是把 `settings.conf` 交给编辑器打开，保存即 `reload_settings()` 立刻生效；同时修掉「外部改动」警告清不掉、第二次保存永远来不了的死锁）；上一版 18,110,464 字节（2026-12-03 23:13），sha256 `e8343e757d7226f2260315bf77344074e9400bdccf5646d4407fabdf991bffb3`（在 18,104,832 那一版之上：`--setup` 安装器窗口换成主窗口的语言——同一枚 J 标记、同一张纸、预设放在卡片里、主按钮用强调色、Enter/Esc 可用）；上一版 18,104,832 字节（2026-12-03 22:38），sha256 `3688abdbef733077825fa5e59cea30003ddfbe2035b9bb701f261304f6caf997`（在 18,101,760 那一版之上：关窗口的卡片列全每个标签与它的目录、写明关闭的代价，批量保存失败会报出文件名并留住窗口，没读进来的标签不再被写成空文件）；上一版 18,101,760 字节（2026-12-03 21:56），sha256 `e9ccd6ca37f97b6f7596549cdcf68ecc9890bd9492113a8a8a483835473131f9`（在 18,101,248 那一版之上：工具栏多了查找与自动折行，状态栏的长消息不再挤掉行/列）；上一版 18,101,248 字节（2026-12-03 21:20）sha256 `4AF63188E9AAD3AD83A30DB581F709F6DB1C014D9FEAC036D68B3D55668EF76C`（消息历史把等级写成字、整条可复制、卡片按窗口取高并真能滚，大纲长行悬停可读全）；上一版 18,065,920 字节（2026-12-03 20:14）sha256 `317779E33097EF77EBDBC7FE947C679084FB9B90D584F83DC54F8EF4B5889A38`（窗口关闭键与标签关闭键不再同形同色）；上一版 18,064,896 字节（2026-12-03 19:24）sha256 `8FD7D7752C692B85F511DBBDB7E21BDE0FA397AC0FA2DE62533B7C49116402565`（SVG 有了缩放条并按自身尺寸居中、图片状态栏报像素尺寸、暗色对比与行号竖线、表格自称表格）；上一版 18,064,384 字节（2026-12-03 19:01）sha256 `818E57A12DD11EF23D4A2EC7AA49FFDC2D8027F798B8EC6CE2022FE599B0506A`（同一批的第一次构建，缺 B31）；上一版 18,057,216 字节（2026-12-03 17:36）sha256 `1F0462ED84E34225B35709E9DDA40AA24C371CC3F6185C38D8873942CECF1206`（表格行号与更清楚的选中格、快速打开卡片的位置与父目录长度）；上一版 18,049,024 字节（2026-12-03 16:22）sha256 `DD0D737251570211020B9388A211839FB1A78D664E0B3043D139B457DE06AEE9`（Markdown 方言第一档）；再上一版 18,048,000 字节（2026-12-03 15:45）sha256 `1CE2C3A72942D0CF239A109C0B6D0FC2D6DDF096E2404F2023896C99DC15DC69`（表格单元格就地编辑、表格/十六进制/图片居中并留白）。
+- 现行 release：`target/release/just-open.exe` 18,141,696 字节（2026-12-04 02:54），sha256 `cdd0732dad2b6c51dd356cb12258a2325d7739ac2ba542be18f42dce4f2aec32`（在 18,122,752 那一版之上：侧栏搜索现在能跨文件替换——搜索框下方多一行替换框，「全部替换」先出计划卡片（几个文件、几处、逐文件计数，并写明写入不能整体撤销、有未保存改动的文件已跳过），确认后才写，且每个文件保持原编码；顺带修好 GBK 文件搜不到（`folder_search::visit` 原用 `str::from_utf8` 失败即 `return`）与 `Matcher::ranges` 在小写字形上切错偏移）；上一版 18,122,752 字节（2026-12-04 01:31），sha256 `08B08233AE635FCE60F79E6BA65B5950A98192E396231D7D785E72B34A1FE920`（在 18,103,808 那一版之上：普通键位也有了多光标——`Ctrl+D` 逐个选同词、`Ctrl+点击` 加一个光标，打字/Enter/Backspace/Delete 同时落在每个光标上，`Esc` 或普通点击收回一个；实现是新文件 `src/configure/plain/keys/multi.rs`，绘制复用 hx 那一份）；上一版 18,103,808 字节（2026-12-04 00:24），sha256 `66B954CF37A5020F32535F25B7F970AF48E7629BCECA5DB3F5338F338B29DFBF`（在 18,110,464 那一版之上：`--setup` 不再开第二个窗口，它和「文件 → 打开设置文件…」都只是把 `settings.conf` 交给编辑器打开，保存即 `reload_settings()` 立刻生效；同时修掉「外部改动」警告清不掉、第二次保存永远来不了的死锁）；上一版 18,110,464 字节（2026-12-03 23:13），sha256 `e8343e757d7226f2260315bf77344074e9400bdccf5646d4407fabdf991bffb3`（在 18,104,832 那一版之上：`--setup` 安装器窗口换成主窗口的语言——同一枚 J 标记、同一张纸、预设放在卡片里、主按钮用强调色、Enter/Esc 可用）；上一版 18,104,832 字节（2026-12-03 22:38），sha256 `3688abdbef733077825fa5e59cea30003ddfbe2035b9bb701f261304f6caf997`（在 18,101,760 那一版之上：关窗口的卡片列全每个标签与它的目录、写明关闭的代价，批量保存失败会报出文件名并留住窗口，没读进来的标签不再被写成空文件）；上一版 18,101,760 字节（2026-12-03 21:56），sha256 `e9ccd6ca37f97b6f7596549cdcf68ecc9890bd9492113a8a8a483835473131f9`（在 18,101,248 那一版之上：工具栏多了查找与自动折行，状态栏的长消息不再挤掉行/列）；上一版 18,101,248 字节（2026-12-03 21:20）sha256 `4AF63188E9AAD3AD83A30DB581F709F6DB1C014D9FEAC036D68B3D55668EF76C`（消息历史把等级写成字、整条可复制、卡片按窗口取高并真能滚，大纲长行悬停可读全）；上一版 18,065,920 字节（2026-12-03 20:14）sha256 `317779E33097EF77EBDBC7FE947C679084FB9B90D584F83DC54F8EF4B5889A38`（窗口关闭键与标签关闭键不再同形同色）；上一版 18,064,896 字节（2026-12-03 19:24）sha256 `8FD7D7752C692B85F511DBBDB7E21BDE0FA397AC0FA2DE62533B7C49116402565`（SVG 有了缩放条并按自身尺寸居中、图片状态栏报像素尺寸、暗色对比与行号竖线、表格自称表格）；上一版 18,064,384 字节（2026-12-03 19:01）sha256 `818E57A12DD11EF23D4A2EC7AA49FFDC2D8027F798B8EC6CE2022FE599B0506A`（同一批的第一次构建，缺 B31）；上一版 18,057,216 字节（2026-12-03 17:36）sha256 `1F0462ED84E34225B35709E9DDA40AA24C371CC3F6185C38D8873942CECF1206`（表格行号与更清楚的选中格、快速打开卡片的位置与父目录长度）；上一版 18,049,024 字节（2026-12-03 16:22）sha256 `DD0D737251570211020B9388A211839FB1A78D664E0B3043D139B457DE06AEE9`（Markdown 方言第一档）；再上一版 18,048,000 字节（2026-12-03 15:45）sha256 `1CE2C3A72942D0CF239A109C0B6D0FC2D6DDF096E2404F2023896C99DC15DC69`（表格单元格就地编辑、表格/十六进制/图片居中并留白）。
 
 ### 大纲是一栏，不是一张卡片（`e329ade`）
 
@@ -1000,3 +1000,43 @@ B23 折叠没有视觉标记（`src/app/edit/fold_gutter.rs::marker` 一直在�
 门禁：`cargo fmt --check`、clippy `-D warnings`、`cargo test --locked` = **8 lib + 1326 bin / 2 ignored**。
 
 **已知遗留**：粘贴仍只走单光标路径；多光标粘贴要按光标切分文本，留给以后。
+
+## 二十九、2026-12-04 跨文件替换：先出计划，再问要不要写（`22b53e3`）
+
+侧栏搜索过去只能找。`src/app/control/folder_search.rs` 走 `Walk::step(6ms)` 分片，`MAX_DEPTH = 12`、
+`MAX_FILE_BYTES = 1 MB`、`MAX_HITS = 200`，命中只是 `SearchHit { path, line, text }`——写不回任何文件。
+
+现在搜索框下面多一行替换框（`src/app/ui/sidebar_replace.rs` 的 `sidebar_replace_ui`，仅在 `query` 非空时画，
+占 `search_rect.bottom() + 4`、高 26），点「全部替换」**不直接写**：
+
+1. `sidebar_replace::plan_replace` 从 `sidebar.results` 里取 `hit.line > 0` 的路径（文件名命中不算），
+   `Matcher::new(&query, self.find_options())` 失败就 `notice_error("搜索式有误：{error}")`；
+   脏标签集合来自 `self.state[i].edit.dirty` 与 `doc.source()` 的 `Source::Direct(path)`。
+2. `folder_replace::plan(paths, matcher, with, busy) -> Plan` 只读数：按序去重、`busy` 命中推
+   `skipped.push((path, "有未保存的改动"))`、`binary` 跳过、`MAX_FILES = 200` 越界置 `truncated`；
+   `Plan::files()` / `places()` / `sample()`（前 4 个 `(&Path, usize)`）供卡片用。
+3. `replace_card`（`egui::Modal`，`Id::unique("replace-modal")`）把「N 个文件里的 M 处」与逐文件计数摊开，
+   超过 200 文件报红字，跳过的文件点名，下注**「写入后不能整体撤销；打开着且有未保存改动的文件已跳过」**。
+   确认才 `Pending::plan.commit() -> (usize, Vec<(PathBuf, String)>)`，成功后重开这次搜索
+   （`sidebar.set_options(...)` + `sidebar.restart_search()`），否则结果会陈旧。
+
+三条当初列在 `docs/roadmap.md` 的难点，答案分别是：确认靠这张卡片；撤销做不到（undo 仍是单文档 `Doc`
+会话），所以明说不做并把脏文件跳过；编码靠 `crate::encoding::decode` / `encode(&text, label)` 逐个保原样。
+
+顺带补的两个洞：
+
+- `folder_search::visit` 原来 `str::from_utf8(&bytes)` 失败就 `return`，于是**页面上看得见的 GBK 文件搜不到、
+  替换也够不着**；改成 `crate::encoding::decode` 后看 `binary` 才跳过。测试
+  `a_gbk_file_is_searched_and_a_binary_file_is_not`（GBK 命中、4 KB 全零 `blob.bin` 不算文本）。
+- `Matcher::ranges` 原来是「整段小写再 `find`」，返回的是**小写副本**的偏移，`İ` 这类会切进字符中间；
+  现在敏感走 `text[from..].starts_with(&self.needle)`，不敏感走 `ends_ignoring_case`（逐字符 `to_lowercase`
+  比对、`at += character.len_utf8()`），步进一字符用 `char::len_utf8`。测试
+  `ranges_point_into_the_text_that_was_searched`。
+
+实机（debug，`%TEMP%\f13` 三个文件：UTF-8 `a.txt`、GBK `c.txt`、4 KB 全零 `blob.bin`）：搜 `needle` 报
+「2 处匹配 · 2 个文件」并列出 `c.txt:1 中文 needle 结尾`（GBK 修复前这一条根本不出现）；替换成 `pin` 的卡片写
+「把 2 个文件里的 2 处「needle」换成「pin」· a.txt：1 处 · c.txt：1 处」；确认后盘上 `a.txt` 变
+`pin one\nkeep this\n`，`c.txt` 仍是 **GBK 字节** `b'\xd6\xd0\xce\xc4 pin \xbd\xe1\xce\xb2\n'`，`blob.bin` 一字未动。
+门禁：`cargo fmt --check`、clippy `-D warnings`、`cargo test --locked` = **8 lib + 1333 bin / 2 ignored**。
+
+**已知遗留**：替换不可整体撤销（卡片已声明）；一次最多 200 个文件；替换只按字面匹配，没有正则。
