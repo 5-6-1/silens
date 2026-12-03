@@ -158,7 +158,7 @@ Markdown 曾经有两个视图（源码 / 渲染），被否决（m22146「蠢�
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1218 bin 通过、2 ignored（这是 `d1a356b` 那一版的数）。
-- 现行 release：`target/release/just-open.exe` 18,142,720 字节（2026-12-04 03:43），sha256 `18d615ff2b77ff3f207ffa918a4c16f1f7f1231c7c97f22f8032be21c7b9f7f2`（在 18,141,696 那一版之上：菜单里的开关只用一种写法——左边一枚勾，不再有「关闭自动换行」这种会变字，也不再有一列「开/关」；配置弹窗的「跟随文件类型」常驻并带勾，参数区抬头改成「只作用于「Markdown」」，底下多一个「排版…（全部文件类型）」的门；顺带修掉点「跟随文件类型」毫无反应的真 bug——标签自己的 `edit_config` 压过后缀映射，现在会把两者都清掉再重新解析）；上一版 18,141,696 字节（2026-12-04 02:54），sha256 `cdd0732dad2b6c51dd356cb12258a2325d7739ac2ba542be18f42dce4f2aec32`（在 18,122,752 那一版之上：侧栏搜索现在能跨文件替换——搜索框下方多一行替换框，「全部替换」先出计划卡片（几个文件、几处、逐文件计数，并写明写入不能整体撤销、有未保存改动的文件已跳过），确认后才写，且每个文件保持原编码；顺带修好 GBK 文件搜不到（`folder_search::visit` 原用 `str::from_utf8` 失败即 `return`）与 `Matcher::ranges` 在小写字形上切错偏移）；上一版 18,122,752 字节（2026-12-04 01:31），sha256 `08B08233AE635FCE60F79E6BA65B5950A98192E396231D7D785E72B34A1FE920`（在 18,103,808 那一版之上：普通键位也有了多光标——`Ctrl+D` 逐个选同词、`Ctrl+点击` 加一个光标，打字/Enter/Backspace/Delete 同时落在每个光标上，`Esc` 或普通点击收回一个；实现是新文件 `src/configure/plain/keys/multi.rs`，绘制复用 hx 那一份）；上一版 18,103,808 字节（2026-12-04 00:24），sha256 `66B954CF37A5020F32535F25B7F970AF48E7629BCECA5DB3F5338F338B29DFBF`（在 18,110,464 那一版之上：`--setup` 不再开第二个窗口，它和「文件 → 打开设置文件…」都只是把 `settings.conf` 交给编辑器打开，保存即 `reload_settings()` 立刻生效；同时修掉「外部改动」警告清不掉、第二次保存永远来不了的死锁）；上一版 18,110,464 字节（2026-12-03 23:13），sha256 `e8343e757d7226f2260315bf77344074e9400bdccf5646d4407fabdf991bffb3`（在 18,104,832 那一版之上：`--setup` 安装器窗口换成主窗口的语言——同一枚 J 标记、同一张纸、预设放在卡片里、主按钮用强调色、Enter/Esc 可用）；上一版 18,104,832 字节（2026-12-03 22:38），sha256 `3688abdbef733077825fa5e59cea30003ddfbe2035b9bb701f261304f6caf997`（在 18,101,760 那一版之上：关窗口的卡片列全每个标签与它的目录、写明关闭的代价，批量保存失败会报出文件名并留住窗口，没读进来的标签不再被写成空文件）；上一版 18,101,760 字节（2026-12-03 21:56），sha256 `e9ccd6ca37f97b6f7596549cdcf68ecc9890bd9492113a8a8a483835473131f9`（在 18,101,248 那一版之上：工具栏多了查找与自动折行，状态栏的长消息不再挤掉行/列）；上一版 18,101,248 字节（2026-12-03 21:20）sha256 `4AF63188E9AAD3AD83A30DB581F709F6DB1C014D9FEAC036D68B3D55668EF76C`（消息历史把等级写成字、整条可复制、卡片按窗口取高并真能滚，大纲长行悬停可读全）；上一版 18,065,920 字节（2026-12-03 20:14）sha256 `317779E33097EF77EBDBC7FE947C679084FB9B90D584F83DC54F8EF4B5889A38`（窗口关闭键与标签关闭键不再同形同色）；上一版 18,064,896 字节（2026-12-03 19:24）sha256 `8FD7D7752C692B85F511DBBDB7E21BDE0FA397AC0FA2DE62533B7C49116402565`（SVG 有了缩放条并按自身尺寸居中、图片状态栏报像素尺寸、暗色对比与行号竖线、表格自称表格）；上一版 18,064,384 字节（2026-12-03 19:01）sha256 `818E57A12DD11EF23D4A2EC7AA49FFDC2D8027F798B8EC6CE2022FE599B0506A`（同一批的第一次构建，缺 B31）；上一版 18,057,216 字节（2026-12-03 17:36）sha256 `1F0462ED84E34225B35709E9DDA40AA24C371CC3F6185C38D8873942CECF1206`（表格行号与更清楚的选中格、快速打开卡片的位置与父目录长度）；上一版 18,049,024 字节（2026-12-03 16:22）sha256 `DD0D737251570211020B9388A211839FB1A78D664E0B3043D139B457DE06AEE9`（Markdown 方言第一档）；再上一版 18,048,000 字节（2026-12-03 15:45）sha256 `1CE2C3A72942D0CF239A109C0B6D0FC2D6DDF096E2404F2023896C99DC15DC69`（表格单元格就地编辑、表格/十六进制/图片居中并留白）。
+- 现行 release：`target/release/just-open.exe` 18,149,888 字节（2026-12-04 05:00），sha256 `f1692880f31936352559136a0886190a235e931f7e473a87301585fb0a04717a`（在 18,142,720 那一版之上：控制通道不再说谎——`status` 变成制表符字段行并补 `磁盘 N B`，参数错改为「该怎么写」而不是「不认识这条命令」，`goto` 夹进真实行数并说明停在哪，`view` 对没有文本的标签报错而不再重复上一帧，空态改中文，`places.txt` 一个文件只留一种写法，`settings` 注明哪些值来自预设；MCP 侧补上 `settings_get`/`outline_on`/`outline_off`，可选参数不再被要求必填，退出码只看答复是不是 `error:`）；上一版 18,142,720 字节（2026-12-04 03:43），sha256 `18d615ff2b77ff3f207ffa918a4c16f1f7f1231c7c97f22f8032be21c7b9f7f2`（在 18,141,696 那一版之上：菜单里的开关只用一种写法——左边一枚勾，不再有「关闭自动换行」这种会变字，也不再有一列「开/关」；配置弹窗的「跟随文件类型」常驻并带勾，参数区抬头改成「只作用于「Markdown」」，底下多一个「排版…（全部文件类型）」的门；顺带修掉点「跟随文件类型」毫无反应的真 bug——标签自己的 `edit_config` 压过后缀映射，现在会把两者都清掉再重新解析）；上一版 18,141,696 字节（2026-12-04 02:54），sha256 `cdd0732dad2b6c51dd356cb12258a2325d7739ac2ba542be18f42dce4f2aec32`（在 18,122,752 那一版之上：侧栏搜索现在能跨文件替换——搜索框下方多一行替换框，「全部替换」先出计划卡片（几个文件、几处、逐文件计数，并写明写入不能整体撤销、有未保存改动的文件已跳过），确认后才写，且每个文件保持原编码；顺带修好 GBK 文件搜不到（`folder_search::visit` 原用 `str::from_utf8` 失败即 `return`）与 `Matcher::ranges` 在小写字形上切错偏移）；上一版 18,122,752 字节（2026-12-04 01:31），sha256 `08B08233AE635FCE60F79E6BA65B5950A98192E396231D7D785E72B34A1FE920`（在 18,103,808 那一版之上：普通键位也有了多光标——`Ctrl+D` 逐个选同词、`Ctrl+点击` 加一个光标，打字/Enter/Backspace/Delete 同时落在每个光标上，`Esc` 或普通点击收回一个；实现是新文件 `src/configure/plain/keys/multi.rs`，绘制复用 hx 那一份）；上一版 18,103,808 字节（2026-12-04 00:24），sha256 `66B954CF37A5020F32535F25B7F970AF48E7629BCECA5DB3F5338F338B29DFBF`（在 18,110,464 那一版之上：`--setup` 不再开第二个窗口，它和「文件 → 打开设置文件…」都只是把 `settings.conf` 交给编辑器打开，保存即 `reload_settings()` 立刻生效；同时修掉「外部改动」警告清不掉、第二次保存永远来不了的死锁）；上一版 18,110,464 字节（2026-12-03 23:13），sha256 `e8343e757d7226f2260315bf77344074e9400bdccf5646d4407fabdf991bffb3`（在 18,104,832 那一版之上：`--setup` 安装器窗口换成主窗口的语言——同一枚 J 标记、同一张纸、预设放在卡片里、主按钮用强调色、Enter/Esc 可用）；上一版 18,104,832 字节（2026-12-03 22:38），sha256 `3688abdbef733077825fa5e59cea30003ddfbe2035b9bb701f261304f6caf997`（在 18,101,760 那一版之上：关窗口的卡片列全每个标签与它的目录、写明关闭的代价，批量保存失败会报出文件名并留住窗口，没读进来的标签不再被写成空文件）；上一版 18,101,760 字节（2026-12-03 21:56），sha256 `e9ccd6ca37f97b6f7596549cdcf68ecc9890bd9492113a8a8a483835473131f9`（在 18,101,248 那一版之上：工具栏多了查找与自动折行，状态栏的长消息不再挤掉行/列）；上一版 18,101,248 字节（2026-12-03 21:20）sha256 `4AF63188E9AAD3AD83A30DB581F709F6DB1C014D9FEAC036D68B3D55668EF76C`（消息历史把等级写成字、整条可复制、卡片按窗口取高并真能滚，大纲长行悬停可读全）；上一版 18,065,920 字节（2026-12-03 20:14）sha256 `317779E33097EF77EBDBC7FE947C679084FB9B90D584F83DC54F8EF4B5889A38`（窗口关闭键与标签关闭键不再同形同色）；上一版 18,064,896 字节（2026-12-03 19:24）sha256 `8FD7D7752C692B85F511DBBDB7E21BDE0FA397AC0FA2DE62533B7C49116402565`（SVG 有了缩放条并按自身尺寸居中、图片状态栏报像素尺寸、暗色对比与行号竖线、表格自称表格）；上一版 18,064,384 字节（2026-12-03 19:01）sha256 `818E57A12DD11EF23D4A2EC7AA49FFDC2D8027F798B8EC6CE2022FE599B0506A`（同一批的第一次构建，缺 B31）；上一版 18,057,216 字节（2026-12-03 17:36）sha256 `1F0462ED84E34225B35709E9DDA40AA24C371CC3F6185C38D8873942CECF1206`（表格行号与更清楚的选中格、快速打开卡片的位置与父目录长度）；上一版 18,049,024 字节（2026-12-03 16:22）sha256 `DD0D737251570211020B9388A211839FB1A78D664E0B3043D139B457DE06AEE9`（Markdown 方言第一档）；再上一版 18,048,000 字节（2026-12-03 15:45）sha256 `1CE2C3A72942D0CF239A109C0B6D0FC2D6DDF096E2404F2023896C99DC15DC69`（表格单元格就地编辑、表格/十六进制/图片居中并留白）。
 
 ### 大纲是一栏，不是一张卡片（`e329ade`）
 
@@ -1078,3 +1078,46 @@ B23 折叠没有视觉标记（`src/app/edit/fold_gutter.rs::marker` 一直在�
 实机四条（debug，夹具 `# 一 / 正文 / ## 二 / 更多`）：视图菜单里四行各带勾且无开/关字；弹窗显示
 `✓ 跟随文件类型` 与「按后缀自动选，现在是「Markdown」」；点 `只读` 后徽标变「只读 编辑」、
 `settings.conf` 多出 `config_for.md = 只读`；再点那一行，徽标回 `Markdown`、`config_for.md` 消失。
+
+### 控制通道不再说谎（`009a75b` + `41341f8`）
+
+测试报告里「能跑但说谎」这一簇（§N 六条、§C 二十一条）都是同一个形状：命令做了事、答复却描述成另一件事。
+两笔提交把它们按源头分开修：`009a75b` 管"宿主拿不到"的部分，`41341f8` 管"答复在骗人"的部分。
+
+**宿主那一半。** `src/mcp/mcp.rs` 的 `tool_specs()` 以前把所有参数名都塞进 `required`，于是 `read 10` 这种合法调用会被按 schema 校验的宿主拒掉；现在 `OPTIONAL`（`to`/`count`/`key`/`value`）只进描述不进 `required`。`--cmd` 早就有、MCP 却没有的三条命令补成工具：`settings_get`、`outline_on`、`outline_off`；`typography` 从"一个字符串参数"改成 `key` + `value` 两个可省参数。`justopen://tabs` 返回 `{"tabs":[…]}`（与 `matches` 一致）。`open` 不存在的路径以前报成功并开一个空标签，现在先查存在性、报「没有这个文件：path」。退出码以前取决于最新一条通知的级别（`history` 里最新是 `error` 就 exit 1），现在抽成 `src/control.rs::exit_code(answer)`：只有答复以 `error:` 开头才算失败——`history` 行里的 `error` 是数据，不是运行结果。
+
+**答复那一半。** 三个新做法：
+
+1. `Command::Usage(String)`。以前"动词对、参数错"一律落进 `Unknown`，答复是「不认识这条命令：read 0」，把人指向拼写；现在每个臂自己给出该怎么写：`error: read 的行号从 1 起：read 10 20`、`error: typography 需要一个键和一个数字：typography body 14`。`config` 不带参数也从 `Unknown` 变成**查询**（返回当前配置名），和 `syntax` 早就有的做法一致。
+2. `status` 变成制表符字段行。以前是一条混着字面 TAB 与 ` · ` 的句子，且不报换行符；现在 `src/app/ui/status_place.rs::status_row()` 先拼 `status`、位置、`N 行`、`LF|CRLF`、编码、`N B`，再在**模型字节与磁盘字节不同**时补一个 `磁盘 N B`（`disk_bytes_differ()`）——GBK 文件读成 `31 B 磁盘 24 B`，CRLF 文件 `4 B 磁盘 6 B`，同一个字段不再有两个含义。拆段靠 `push_parts()`：先按 `"  ·  "` 再按 `" · "` 切，所以原来的排版不必重写。
+3. `goto` 夹到真实行数里并说出来：`goto 99` → `line 3（99 超出 1–3 行）`；`view` 在非文本标签上不再重复上一帧，而是 `error: 这个标签不是文本，view 没有内容；用 tabs 或 status 看它是什么`（`active_has_text()` 守卫）。空态也一并说中文：`0\t没有预设`、`0\t没有语法包`、`0\t没有导入的包`；`packs` 的每行改成 `<名字>\t<路径>\tN 个预设，M 个语法` 并补上尾换行。
+
+**`places.txt` 三条**（`src/app/view/places.rs::one_spelling`）：同一个文件从对话框来是 `C:\a.txt`、从命令行来是 `D:/a.txt`，以前记两条；现在 Windows 一律 `\`，`get`/`folds`/`record` 三个入口都先归一，同一文件只留一条，光标在起点且没有折叠的条目**不写**（那条 `0\t0` 记录什么也没说）。
+
+另外 `settings` 现在会附一段 `# 来自预设：` 注释，逐行写 `<键> 来自 <预设>`——挂载层给的值以前只有 `settings get` 才说得清来自哪里。
+
+门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked`
+= 8 lib + 1344 bin / 2 ignored。新测试：`only_a_refusal_is_a_failed_run`、
+`an_optional_argument_is_described_but_not_demanded`、`the_channel_commands_only_mcp_knew_are_now_tools`、
+`opening_a_missing_path_is_refused_and_opens_nothing`、`a_bad_argument_says_how_the_verb_is_spelled`、
+`status_is_fields_a_script_can_split`、`a_goto_past_the_end_says_where_it_stopped`、
+`a_view_of_a_tab_with_no_text_is_a_refusal`、`one_file_spelled_two_ways_is_one_entry`、
+`a_place_at_the_start_is_not_written_down`。
+
+实机（debug，夹具是一份 GBK 文本、一个 4 KB 全零的 `blob.bin`、一份 CRLF 文本）：
+
+| 命令 | 答复 |
+|---|---|
+| `status`（GBK 文本） | `status	1:1	3 行	LF	GBK	31 B	磁盘 24 B` |
+| `status`（二进制标签） | `status	二进制	标签 2	4096 B` |
+| `view`（二进制标签） | `error: 这个标签不是文本，view 没有内容；用 tabs 或 status 看它是什么` |
+| `goto 99` | `line 3（99 超出 1–3 行）` |
+| `goto 0` | `line 1（0 超出 1–3 行）` |
+| `typography body` | `error: typography 需要一个键和一个数字：typography body 14` |
+| `config` | `默认` |
+| `packs` | `0	没有导入的包` |
+| `read 2 2` | `第二行`（带尾换行，与文档一致） |
+
+**顺带一条构建教训**：`%TEMP%\jo-build` 被中断过一次之后会出现
+`couldn't find file ...\jo-build\release\build\serde_core-*\out\private.rs` 这类错误——增量目录里的 build script 产物没了，
+重跑也不会补。整目录删掉重编即可（`rm -rf "$TEMP/jo-build"` 后约 5 分钟）。
