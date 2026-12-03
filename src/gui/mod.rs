@@ -23,6 +23,10 @@ mod gui_binary_tests;
 mod gui_complete_tests;
 
 #[cfg(test)]
+#[path = "gui_member_tests.rs"]
+mod gui_member_tests;
+
+#[cfg(test)]
 #[path = "gui_menu_tests.rs"]
 mod gui_menu_tests;
 
@@ -47,6 +51,7 @@ mod gui_markdown_tests;
 #[path = "gui_link_tests.rs"]
 mod gui_link_tests;
 
+mod gui_choose_tests;
 #[cfg(test)]
 #[path = "gui_chord_tests.rs"]
 mod gui_chord_tests;

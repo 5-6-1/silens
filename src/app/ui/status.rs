@@ -99,9 +99,12 @@ impl App {
             // A configuration owning both sides is recorded on both, so the source a `.md`
             // reopens on is still Markdown rather than falling back to 默认.
             let aspect = CONFIGURES[index].aspect();
-            if aspect.edits() {
-                state.file.edit_config = Some(index);
-            }
+            // A page configuration owns no editing side, so its pick has to be written where
+            // resolution looks for it: `resolved_config_for` reads `edit_config.or(view_config)`,
+            // and leaving both empty for 十六进制 fell straight back to 默认 — the banner offered
+            // the page, the picker accepted it, and the tab kept drawing the text.
+            state.file.view_config = Some(index);
+            state.file.edit_config = if aspect.edits() { Some(index) } else { None };
             // The picker is one choice for one tab, so a picked configuration names the tab. The
             // old per-side field is left untouched from here on; it is only read for sessions
             // written before the two were one.
@@ -128,12 +131,15 @@ impl App {
                 hint = super::edit_budget::message(&super::edit_budget::plan(size, whole));
             }
         } else if read_only
+            && self.tabs.get(self.active).is_some_and(|doc| matches!(doc.data(), Data::Text(_)))
             && !self
                 .tabs
                 .get(self.active)
                 .is_some_and(|doc| matches!(doc.data(), Data::Text(text) if text.eof))
             && !self.state.get(self.active).is_some_and(|state| state.file.mapped.is_some())
         {
+            // Only a text window that is not whole needs the warning: an archive has no text to
+            // load at all, and saying "只保留已载入的窗口" about it describes nothing.
             hint = Some("只读视图：只保留已载入的窗口".to_owned());
         } // The model is rebuilt either way: its text just changed length, or its rules did.
         if let Some(state) = self.state.get_mut(self.active) {
