@@ -41,8 +41,13 @@ impl App {
         // where the body would be, instead of a page of replacement characters. Only the head is
         // read: reading the whole file here cost about a second per gigabyte, on every open,
         // before anything was mapped.
-        let binary = super::files_window::read_head(&path)
-            .is_some_and(|head| crate::encoding::decode(&head).binary);
+        // The suffix decides for the formats nothing here can decode: a PDF whose bytes happen
+        // to be printable ASCII is still a PDF, and used to open as text while the same PDF with
+        // a compressed stream opened as binary — one suffix, two answers.
+        let by_name = Kind::from(&path);
+        let binary = matches!(by_name, Kind::Binary)
+            || super::files_window::read_head(&path)
+                .is_some_and(|head| crate::encoding::decode(&head).binary);
         // A file already open switches to its tab: a second view of the same file is two caret
         // positions and two undo histories for one buffer, and the reader asked for neither.
         let mut reuse = None;
@@ -76,7 +81,15 @@ impl App {
             return;
         }
 
-        match Document::open(&path) {
+        // An archive is walked into, so it has to be built as what it is. `Document::open` is the
+        // text-only door and always answers `Text`, which is why every zip arrived as a binary
+        // page instead of a member list.
+        let opened = if matches!(by_name, Kind::Container) {
+            Document::new(&path)
+        } else {
+            Document::open(&path)
+        };
+        match opened {
             Ok(mut doc) => {
                 // Resolve the configuration from the suffix before touching the
                 // bytes: binary formats (PDF, images) must not be decoded as text.
