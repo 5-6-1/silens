@@ -1,5 +1,6 @@
 //! The Ctrl+P palette: candidates, fuzzy ranking, and the overlay.
 
+use super::quick_rank;
 use crate::{App, Source, theme};
 
 impl App {
@@ -84,8 +85,19 @@ impl App {
         let mut hits: Vec<(u32, std::path::PathBuf)> = quick
             .all
             .iter()
-            .filter_map(|path| quick_rank(&quick.query, path).map(|score| (score, path.clone())))
+            .filter_map(|path| {
+                quick_rank::rank(&quick.query, path).map(|score| (score, path.clone()))
+            })
             .collect();
+        // A typed path is a file the reader already knows about: offering it beats ranking it.
+        // The palette used to answer 「没有匹配的文件」 for a full path it could not find in the
+        // cached folders, so pasting one in and pressing Enter did nothing.
+        if !quick.query.trim().is_empty() {
+            let typed = std::path::PathBuf::from(quick.query.trim());
+            if typed.is_file() && !hits.iter().any(|(_, path)| path == &typed) {
+                hits.insert(0, (0, typed));
+            }
+        }
         hits.sort_by(|left, right| left.0.cmp(&right.0).then_with(|| left.1.cmp(&right.1)));
         quick.selected = quick.selected.min(hits.len().saturating_sub(1));
 
@@ -206,39 +218,6 @@ impl App {
     }
 }
 
-/// Cheap subsequence score for the quick-open palette: 0 is a perfect match,
-/// higher is worse. `None` means the query does not fit the path at all.
-fn quick_rank(query: &str, path: &std::path::Path) -> Option<u32> {
-    if query.is_empty() {
-        return Some(0);
-    }
-    let name = path
-        .file_name()
-        .map_or_else(String::new, |name| name.to_string_lossy().to_ascii_lowercase());
-    let needle = query.to_ascii_lowercase();
-    // A name hit always beats a directory-only hit.
-    let mut position = 0usize;
-    let mut score = 0u32;
-    let mut previous_hit = None;
-    for character in name.chars() {
-        if let Some(next) = needle[position..].chars().next()
-            && next == character
-        {
-            score += match previous_hit {
-                Some(last) if last + 1 == position => 0,
-                _ => 4,
-            };
-            previous_hit = Some(position);
-            position += character.len_utf8();
-            if position >= needle.len() {
-                return Some(score + name.len() as u32);
-            }
-        }
-    }
-    let haystack = path.to_string_lossy().to_ascii_lowercase();
-    haystack.contains(&needle).then_some(score + 1000 + haystack.len() as u32)
-}
-
 /// A keyboard-first file picker: the query, the matches, and the highlighted one.
 #[derive(Default)]
 pub(crate) struct QuickOpen {
@@ -250,83 +229,4 @@ pub(crate) struct QuickOpen {
 }
 
 #[cfg(test)]
-mod quick_tests {
-    use super::*;
-
-    #[test]
-    fn rank_finds_a_subsequence() {
-        let path = std::path::PathBuf::from(r"D:\spike\kitchen-sink.md");
-        assert!(quick_rank("kitchen", &path).is_some(), "kitchen should match");
-        assert!(quick_rank("ks", &path).is_some(), "initials should match");
-        assert!(quick_rank("zzz", &path).is_none(), "zzz should not match");
-    }
-
-    /// The list is read again each time the palette opens: a file written while the editor was
-    /// running has to be findable without a restart.
-    #[test]
-    fn the_candidates_are_read_again_on_every_open() {
-        let dir = std::env::temp_dir().join("jo-quick-refresh");
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).expect("a folder");
-        let first = dir.join("first.txt");
-        std::fs::write(&first, b"a").expect("the first file");
-        let mut app = crate::App::new();
-        app.tabs.push(crate::Document::open(&first).expect("a document"));
-        app.state.push(crate::TabState::default());
-        app.active = 0;
-        // The palette remembers a list from before; the folder has a new file in it.
-        app.quick =
-            Some(QuickOpen { all: vec![first.clone()], focus: true, ..QuickOpen::default() });
-        let later = dir.join("later.txt");
-        std::fs::write(&later, b"b").expect("the later file");
-        let ctx = egui::Context::default();
-        let _ = crate::test_frame::run(&ctx, egui::RawInput::default(), |ui| {
-            app.quick_open_overlay(ui.ctx())
-        });
-        let all = app.quick.as_ref().expect("the palette is still up").all.clone();
-        assert!(all.contains(&later), "the new file is a candidate: {all:?}");
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    /// Typing in the same breath as pressing the chord must reach the query, not the document.
-    #[test]
-    fn the_first_keystrokes_land_in_the_query() {
-        let mut app = crate::App::new();
-        app.tabs.push(crate::Document::untitled());
-        app.state.push(crate::TabState {
-            edit: crate::TabEdit {
-                editor: Some(crate::app::doc::Doc::new("text".to_owned())),
-                ..crate::TabEdit::default()
-            },
-            ..crate::TabState::default()
-        });
-        app.active = 0;
-        app.quick = Some(QuickOpen { focus: true, ..QuickOpen::default() });
-        let ctx = egui::Context::default();
-        let input = egui::RawInput {
-            events: vec![egui::Event::Text("ab".to_owned())],
-            ..Default::default()
-        };
-        let _ = crate::test_frame::run(&ctx, input, |ui| app.handle_keys(ui.ctx()));
-        assert_eq!(app.quick.as_ref().expect("still open").query, "ab", "the query takes them");
-        assert_eq!(
-            app.state[0].edit.editor.as_ref().expect("an editor").text().as_ref(),
-            "text",
-            "and the document does not"
-        );
-    }
-
-    #[test]
-    fn ranks_a_real_folder() {
-        let dir = std::env::temp_dir().join("just-open-quick-test");
-        let _ = std::fs::create_dir_all(&dir);
-        let plain = dir.join("alpha.txt");
-        let task = dir.join("one-task.md");
-        let _ = std::fs::write(&plain, b"a");
-        let _ = std::fs::write(&task, b"t");
-        let files = [plain, task];
-        let hits: Vec<_> = files.iter().filter(|path| quick_rank("task", path).is_some()).collect();
-        assert_eq!(hits.len(), 1, "only the task file should match");
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-}
+mod quick_tests;
