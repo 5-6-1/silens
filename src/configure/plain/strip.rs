@@ -70,8 +70,16 @@ impl App {
                 ));
         }
         // The message keeps its own slot, so the position beside it stays readable.
+        // It is truncated rather than wrapped: a save prints the whole path, and a path longer
+        // than the strip used to push the line and column off the end of the row.
         if let Some(message) = message {
-            status_ui.label(egui::RichText::new(message).size(11.5).color(colour));
+            let said = message.to_owned();
+            status_ui
+                .add(
+                    egui::Label::new(egui::RichText::new(message).size(11.5).color(colour))
+                        .truncate(),
+                )
+                .on_hover_text(said);
         }
         // The buffer: the count and the prefix key a command is still waiting for. It sits in the
         // middle of the bar, between the position on the left and the facts on the right, because
