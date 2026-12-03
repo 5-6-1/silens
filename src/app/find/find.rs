@@ -147,11 +147,17 @@ impl App {
                 return;
             }
             let count = hits.len();
+            // One undo group for the whole sweep. Each replacement used to open its own
+            // transaction, and every transaction keeps the text it replaced — twenty thousand
+            // hits meant twenty thousand copies, which is the freeze. One group is also what
+            // the reader means by "undo the replace all".
+            model.session(true);
             // Back to front, so earlier offsets stay valid.
             for (start, end) in hits.iter().rev() {
                 let (from, to) = (model.char_of_byte(*start), model.char_of_byte(*end));
                 model.replace_range(from, to, &replacement);
             }
+            model.session(false);
             if let Some(state) = self.state.get_mut(index) {
                 state.edit.dirty = true;
             }
@@ -299,3 +305,7 @@ impl crate::FindState {
         find
     }
 }
+
+#[cfg(test)]
+#[path = "find_replace_tests.rs"]
+mod find_replace_tests;
