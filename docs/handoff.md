@@ -815,3 +815,32 @@ B23 折叠没有视觉标记（`src/app/edit/fold_gutter.rs::marker` 一直在�
   量宽与那句说明在 `measure.rs`（`impl CsvRender { fn wanted_width }` 也能写在子模块里，字段私有但
   子模块看得见），解析与指纹在 `parse.rs`（**照抄原来的 `csv` crate 实现与 FNV-1a 指纹，不要
   手写解析器**）。
+
+## 十九、2026-12-03 页面不再吞掉文件里有的东西（Markdown 方言第一档）
+
+两处「页面说的和文件写的不一样」，一起修掉：
+
+- **智能标点**：`Options::all()` 里含 `ENABLE_SMART_PUNCTUATION`，于是 `"hi"` 画成 “hi”、`--` 画成破折号，
+  读者看到的不是文件里的字符（改起来还是对着这堆字符）。`map.rs::options()` 现在等于
+  `Options::all() & !Options::ENABLE_SMART_PUNCTUATION`，一字节一字符重新对上。
+- **开了却没人接的方言直接把内容吞掉**：行内公式、脚注引用与脚注定义、定义列表、wikilink、YAML front
+  matter、原始 HTML —— 这些事件以前落到 `_ => {}`，**内容从页面上消失**。消失的 run 没有矩形，也就点不到、
+  改不了，等于文件里有而页面没有，违反「页面就是文件」这条契约。
+
+做法（`src/configure/markdown/map_raw.rs`）：把「名字认得出、样子还没有」的东西**按原文**画成普通 run，
+连标记一起显示，并记下已画到哪个字节（`literal_until`），同一段字节里的 `Text` 事件不再重复画一遍。
+- 公式 `$x^2$`、脚注引用 `[^1]`、行内 HTML、`<div>` 整块：整段原文一个 run；
+- 脚注定义：`[^1]: ` 这个前缀自己画（`footnote_prefix` 找 `]:`），正文进同一个段落块（`nested_paragraph`
+  不再另建块）；
+- 定义列表：`Term` 一段、`: Definition` 一段（`definition_prefix` 取 `: `）；
+- front matter：整块走 `Kind::Code`（就是等宽的一块文字，不假装是 YAML 高亮）；
+- wikilink：`[[a]]` 原样画，不再只剩中间那截、也不再是一个点不动的链接。
+
+`src/configure/markdown/map_emit.rs` 把 `alignment`/`push`/`rule`/`style_of`/`trim_ticks` 从 `map.rs` 搬出来
+（`map.rs` 已经 350 行，一滴都加不进去）。新块类型全部复用现有 `Kind`，没有新增几何，`flow*` 一行没动。
+
+八条测试在 `map_raw.rs` 末尾：公式、脚注（引用与定义两半）、定义列表、front matter、wikilink、原始 HTML、
+直引号不被卷曲、普通段落一字不差。
+
+代价说清楚：这些地方**看到的是源码**（`$x^2$` 就是 `$x^2$`），不排版。第二档（真脚注区、公式底色、
+定义列表缩进）记在 `docs/roadmap.md` 6.3，等有人抱怨再上。

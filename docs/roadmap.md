@@ -3,8 +3,8 @@
 Markdown 页面的清单已经清空（见 [markdown-edit.md](markdown-edit.md)）。这份文件记的是**离开 Markdown
 之后往哪走**：每一条都先写代码里的依据，再写要动哪里、代价多大，最后写我的判断。
 
-结论先行：**先修编码（已做完），再补多光标，然后是十六进制配置；CSV 与跨文件替换排队；Markdown 方言
-只补到「读得对」为止，不追新语法。**
+结论先行：**编码、十六进制视图、CSV 单元格编辑、Markdown 方言第一档都已落地（2026-12-03）；
+接下来是多光标（第二条）与跨文件替换（第五条）；方言只补到「读得对」为止，不追新语法。**
 
 ## 一、保存保持原编码（**已完成**，2026-12-03，`42bb7b0`）
 
@@ -46,7 +46,12 @@ Markdown 页面的清单已经清空（见 [markdown-edit.md](markdown-edit.md)�
 同词、`Ctrl+点击` 加一个光标），并让普通模式的插入/删除对每个光标执行一次。绘制不用改。
 代价：中等，风险在于「编辑命令要遍历光标」这条路径现在是 Helix 专用的，普通模式的 `apply` 得改成同样的形状。
 
-## 三、二进制 / 十六进制配置
+## 三、二进制 / 十六进制配置（**已完成**，2026-12-03，`f6ff49d`）
+
+落地情况：`src/configure/hex.rs` 是一个独立文件加 `CONFIGURES` 里一行，`renders_binary()` 为真、不认
+后缀；偏移列 + 16 组十六进制 + ASCII 列，按 `ScrollArea` 滚动读窗口（zip 成员也读得出）；二进制页
+给了「十六进制查看 / 选择配置…」两个入口。下面保留原先的判断依据。
+
 
 现状：`本项目.md` 第 49 行的「不是什么」表与第 233 行的「明确不做」都写着「不做二进制/十六进制视图」，
 但那句话是产品决定，不是技术限制——通路全是通的：
@@ -60,7 +65,13 @@ Markdown 页面的清单已经清空（见 [markdown-edit.md](markdown-edit.md)�
 `renders_binary()`），画 16 字节一行 + 偏移 + ASCII 列，按 `scroll_offset` 读窗口。**只读**，不进编辑模式。
 代价：小。它真正的价值不是十六进制本身，而是证明「一个格式一个文件、shell 不知道格式」这条架构承诺还成立。
 
-## 四、CSV 单元格编辑
+## 四、CSV 单元格编辑（**已完成**，2026-12-03，`2253b8a`）
+
+落地情况：双击单元格原地变单行输入，Enter 写回、Esc 取消，写的是**字节区间**
+（`src/configure/csv_cells.rs::field_span` / `encode_field`：引号里的分隔符与换行不断行，需要时加引号
+并双写 `"`），一次修改一次撤销；`Command::Edit` 的门从「Markdown 专用」改成
+`side::can_write_through()`，否则表格的提交会被静默丢掉。下面保留原先的判断依据。
+
 
 现状：`src/configure/csv.rs` 是只读渲染（`impl crate::configure::Configure for CsvConfigure {}` 是空的），
 有 `MAX_ROWS = 5_000`、`HEADER_HEIGHT = 24.0`、表头点击排序、自带的引号/`""`/CRLF 解析器。
@@ -117,16 +128,26 @@ Markdown 页面的清单已经清空（见 [markdown-edit.md](markdown-edit.md)�
 
 ### 6.3 分三档
 
-- **第一档（半天）**：关掉 `ENABLE_SMART_PUNCTUATION`（一个 flag，让页面显示文件里的字符）；
+- **第一档（半天）· 已完成**（2026-12-03，`b9f7a65`）：关掉 `ENABLE_SMART_PUNCTUATION`（一个 flag，让页面显示文件里的字符）；
   给所有「开了但没接」的事件一个兜底——`InlineMath`/`DisplayMath`/`FootnoteReference`/`Html`/
   `HtmlBlock`/`DefinitionList*`/`MetadataBlock` 一律按**原文**画成一个普通 run，而不是丢掉。
   结果：方言不再吞内容，只是有些地方显示成源码。这一档不需要任何新几何。
+
+  实际落地：`src/configure/markdown/map_raw.rs`（`literal` 把一个字节区间按原文画成普通 run，并回答
+  「画到哪了」好让里面的 Text 事件不重画；`footnote_prefix` 取 `[^1]: `、`definition_prefix` 取 `: `），
+  `src/configure/markdown/map_emit.rs`（`alignment`/`push`/`rule`/`style_of`/`trim_ticks` 从 `map.rs` 搬出，
+  给 350 行腾地方）；`map.rs` 里 `options()` 关智能标点，新块类型只复用现有 `Kind`（front matter 与
+  原始 HTML 走 `Kind::Code`/`Kind::Paragraph`）；wikilink 按 `[[a]]` 原样画。八条测试在
+  `map_raw.rs` 末尾（`inline_maths_is_drawn_as_it_was_written`、`a_footnote_keeps_its_label_and_its_note`、
+  `a_definition_list_is_drawn_rather_than_dropped`、`front_matter_is_shown_as_the_text_it_is`、
+  `a_wiki_link_is_drawn_with_its_brackets`、`raw_html_is_drawn_rather_than_swallowed`、
+  `straight_quotes_are_not_curled`、`a_plain_paragraph_is_unchanged`）。
 - **第二档（每项一到两天）**：脚注（块级 `Kind::Footnote` + 页脚区 + 引用上标可点跳转）、
   数学（只做等宽原样 + 一个「看起来是公式」的底色，不做真排版）。这两项是实际文档里最常见的。
 - **第三档（看需求）**：定义列表、上标下标、wikilink（`[[a]]` 要指向另一个文件，需要跨文件跳转，
   这会牵出「打开相对路径」的策略，比看起来重）。
 
-### 6.4 我的建议：停在第一档
+### 6.4 我的建议：停在第一档（照此执行）
 
 理由：第一档解决的是**正确性**（内容不许消失），代价是半天；第二档起解决的是**好看**，而好看的部分
 （公式真排版）恰恰是投入产出比最差、最容易引入依赖和几何 bug 的地方。第一档做完之后，读者看到 `$x^2$`
