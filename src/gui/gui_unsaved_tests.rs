@@ -73,3 +73,31 @@ fn a_tab_that_was_never_read_in_is_not_written_over() {
         "an unread tab must not be written as nothing"
     );
 }
+
+/// The report's case: one of the batch is a read-only file on disk, not a tab this program
+/// refuses for its own reasons. `save` writes into the file and the write fails, so the batch has
+/// to stop, name it, and leave its edits marked dirty.
+#[cfg(windows)]
+#[allow(clippy::permissions_set_readonly_false)] // Putting the fixture's own attribute back.
+#[test]
+fn a_read_only_file_stops_the_batch_and_is_named() {
+    let path = fixture("readonly", "notes.txt");
+    let mut doc = crate::Document::open(&path).expect("a text document");
+    doc.load_text_window(0, 4096).expect("its first bytes");
+    let mut app = crate::App::new();
+    app.tabs.push(doc);
+    app.state.push(crate::TabState::default());
+    app.active = 0;
+    app.state[0].edit.dirty = true;
+    let mut rights = std::fs::metadata(&path).expect("its metadata").permissions();
+    rights.set_readonly(true);
+    std::fs::set_permissions(&path, rights).expect("a read-only fixture");
+    let saved = app.save_all_dirty();
+    let mut rights = std::fs::metadata(&path).expect("its metadata").permissions();
+    rights.set_readonly(false);
+    std::fs::set_permissions(&path, rights).expect("a fixture it can clean up");
+    assert!(!saved, "a file that cannot be written must stop the batch");
+    assert!(app.state[0].edit.dirty, "the edits must still be here");
+    let said = app.notice_text().unwrap_or_default().to_owned();
+    assert!(said.contains("notes.txt"), "the file must be named, said {said}");
+}

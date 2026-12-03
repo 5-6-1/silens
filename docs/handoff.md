@@ -928,3 +928,17 @@ B23 折叠没有视觉标记（`src/app/edit/fold_gutter.rs::marker` 一直在�
 **A4 是另一处同类的错位**：保存成功会把整条路径写进状态栏，而这条消息和「行/列」共用一行左段，路径一长，位置就只剩开头几个字。消息本来就有自己的槽位（`status_text()` 返回三元组，位置永远在第一个），真正的问题是那条 label 会换行、会撑宽。现在 `src/configure/plain/strip.rs` 的消息用 `egui::Label::new(...).truncate()`，超宽以省略号收尾，全文进 tooltip；位置文字在它之前画，不再被推。消息自己会走（`notice::life`：Info 8 秒、Error 15 秒），日志里留全文。
 
 **验证**：`cargo fmt --check`、clippy `-D warnings`、`cargo test --locked`（**8 lib + 1316 bin / 2 ignored**）全过；`src/gui/gui_toolbar_tests.rs::every_configured_tool_draws_a_button` 原来断言 `find` 不画东西，改成「save/undo/redo 不画、find 与 goto 同宽、wrap 也是按钮」。实机（debug，`1000×700`，`tools = goto,find,wrap`）：菜单栏中间出现三个图标（跳行、查找、折行）；`C-s` 之后状态栏是 `1:1 · 6 行　已保存 C:\\Users\\yanho\\AppData\\Local\\Temp\\f9\\a.md`，位置在最左没有被挤；再打开一条 110 字符长路径的文件保存，整行仍是一行、右侧 `默认 LF` 与 `UTF-8` 不受影响。release 重建：18,101,760 字节，sha256 `e9ccd6ca37f97b6f7596549cdcf68ecc9890bd9492113a8a8a483835473131f9`（2026-12-03 21:56）。
+
+## 二十五、2026-12-03 那张问「要不要保存」的卡片，现在说清楚会丢什么（`9e8b5e6`）
+
+报告 A36 说关窗口时那张卡片只列文件名，12.5px 的灰字，没有分组、没有图标，标题只有「有未保存的修改」——**一句「关掉窗口会丢掉这几个文件的修改」都没有**。更糟的是它的「保存」：批量保存里只要有一个失败（只读文件、压缩包成员、不是文本），`save_all_dirty` 立刻返回，卡片把窗口关掉，那一个文件的修改就这么没了，而读者不知道是哪一个。
+
+三处一起改：
+
+1. `src/app/ui/unsaved_card.rs`（从 `src/app/ui/overlays.rs` 搬出来的一整块，`overlays.rs` 375 → 309 行）：每行是「圆点 + 名字 + 目录」（`Source::Direct` 取 `path.parent().file_name()`，压缩包成员写「压缩包内」），列表进 `ScrollArea::max_height(260)`，标签多的时候不会把卡片撑出屏幕；关窗口时多一行代价说明「关闭窗口会丢掉这 N 个文件的修改。」，单标签时是「关闭这个标签会丢掉它的修改。」；按钮在窗口态写「全部保存 (S)」而不是「保存」。
+2. `src/app/control/save_all.rs`（从 `src/app/control/files.rs` 搬出，`files.rs` 354 → 319 行）：每存完一个就回看 `state.edit.dirty`，还脏就把 `name` 与 `notice_text()` 里的原因拼成「`<名字>` 没有保存：`<原因>`；窗口没有关闭」，以 `notice_error` 报出并返回 `false`。这样失败的文件名一定在屏幕上，窗口也不会自己走掉。
+3. `src/app/edit/save.rs` 补一道同类的守卫：`Document::open` 并不读文本，一个还没载入的标签（例如会话恢复后还在等 `pending_load`）模型是空的，此时保存会把真实文件写成 0 字节——和「二进制页保存」是同一种事故。现在 `Data::Text` 为空、`!eof`、磁盘上又有字节、且没有编辑器模型时，拒绝保存并说「这个文件还没读进来，等它载入后再保存」。注意「有编辑器模型」要算已读进来，`Doc::new` 的模型就是全文，否则 `:w` 与 Helix 下 `Ctrl-s` 的既有测试会跟着一起失败（这一版就是这样被测试逮到的）。
+
+**验证**：`cargo fmt --check`、clippy `-D warnings`、`cargo test --locked`（**8 lib + 1319 bin / 2 ignored**）全过；新增 `src/gui/gui_unsaved_tests.rs` 三条：批量里有一个写不了的文件时返回 `false`、报 `Error`、报出文件名与「窗口没有关闭」、该标签仍脏、另一个文件内容不动；全都写得进去时返回 `true` 且脏点清掉；没读进来的标签不被写成空文件。实机（debug，`1000×700`，两个不同目录的脏标签）点窗口的 ×：卡片写「关闭窗口会丢掉这 2 个文件的修改。」，下面「• a.md  f9」「• long_file_name_here_for_truncation.md  with_a_long_name」，按钮是「全部保存 (S) 不保存 (D) 取消 (Esc)」。
+
+**同批的门禁记录**：改这个守卫时 `gui_shortcut_tests::control_s_still_saves_in_helix_mode` 与 `gui_tutor_a_tests::chapter_one_saves_the_file_it_came_from` 先红了一次——它们用 `state.edit.editor` 直接摆模型、从不 `load_text_window`，正好是「空窗口但有模型」；把「有模型算已读」补进条件后全绿。这也说明守卫的边界只有一条：**没有模型、窗口又空、磁盘又不是空文件**才是「没读进来」。
