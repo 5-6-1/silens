@@ -158,7 +158,7 @@ Markdown 曾经有两个视图（源码 / 渲染），被否决（m22146「蠢�
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1218 bin 通过、2 ignored（这是 `d1a356b` 那一版的数）。
-- 现行 release：`target/release/just-open.exe` 18,064,896 字节（2026-12-03 19:24），sha256 `8FD7D7752C692B85F511DBBDB7E21BDE0FA397AC0FA2DE62533B7C49116402565`（在 18,057,216 那一版之上：SVG 有了缩放条并按自身尺寸居中、图片状态栏报像素尺寸、暗色对比与行号竖线、表格自称表格）；上一版 18,064,384 字节（2026-12-03 19:01）sha256 `818E57A12DD11EF23D4A2EC7AA49FFDC2D8027F798B8EC6CE2022FE599B0506A`（同一批的第一次构建，缺 B31）；上一版 18,057,216 字节（2026-12-03 17:36）sha256 `1F0462ED84E34225B35709E9DDA40AA24C371CC3F6185C38D8873942CECF1206`（表格行号与更清楚的选中格、快速打开卡片的位置与父目录长度）；上一版 18,049,024 字节（2026-12-03 16:22）sha256 `DD0D737251570211020B9388A211839FB1A78D664E0B3043D139B457DE06AEE9`（Markdown 方言第一档）；再上一版 18,048,000 字节（2026-12-03 15:45）sha256 `1CE2C3A72942D0CF239A109C0B6D0FC2D6DDF096E2404F2023896C99DC15DC69`（表格单元格就地编辑、表格/十六进制/图片居中并留白）。
+- 现行 release：`target/release/just-open.exe` 18,065,920 字节（2026-12-03 20:14），sha256 `317779E33097EF77EBDBC7FE947C679084FB9B90D584F83DC54F8EF4B5889A38`（在 18,064,896 那一版之上：窗口关闭键与标签关闭键不再同形同色）；上一版 18,064,896 字节（2026-12-03 19:24）sha256 `8FD7D7752C692B85F511DBBDB7E21BDE0FA397AC0FA2DE62533B7C49116402565`（SVG 有了缩放条并按自身尺寸居中、图片状态栏报像素尺寸、暗色对比与行号竖线、表格自称表格）；上一版 18,064,384 字节（2026-12-03 19:01）sha256 `818E57A12DD11EF23D4A2EC7AA49FFDC2D8027F798B8EC6CE2022FE599B0506A`（同一批的第一次构建，缺 B31）；上一版 18,057,216 字节（2026-12-03 17:36）sha256 `1F0462ED84E34225B35709E9DDA40AA24C371CC3F6185C38D8873942CECF1206`（表格行号与更清楚的选中格、快速打开卡片的位置与父目录长度）；上一版 18,049,024 字节（2026-12-03 16:22）sha256 `DD0D737251570211020B9388A211839FB1A78D664E0B3043D139B457DE06AEE9`（Markdown 方言第一档）；再上一版 18,048,000 字节（2026-12-03 15:45）sha256 `1CE2C3A72942D0CF239A109C0B6D0FC2D6DDF096E2404F2023896C99DC15DC69`（表格单元格就地编辑、表格/十六进制/图片居中并留白）。
 
 ### 大纲是一栏，不是一张卡片（`e329ade`）
 
@@ -890,3 +890,21 @@ B23 折叠没有视觉标记（`src/app/edit/fold_gutter.rs::marker` 一直在�
 **这一轮的踩坑**：① `rasterize` 返回的是**光栅**尺寸，第一次改动把它当"文件尺寸"存下来，于是 100% 永远等于面板宽，改了等于没改——必须专门把 `tree.size()` 带出来；② `SvgRender` 是 unit struct，要记住尺寸就得变成带字段的结构，`render()` 里要写 `SvgRender { natural: None }`；③ 暗色验证要在 `%APPDATA%\just-open\settings.conf` 里**删掉 `theme_name`** 才生效——留着 `theme_name = Material Sky Blue`（亮色包）会把 `theme = dark` 盖掉，这一条值得记进测试手册；④ `cargo build` 前必须先 `Stop-Process -Name just-open`，否则 `failed to remove file target\debug\just-open.exe`（`拒绝访问 (os error 5)`）。
 
 **顺手补上 B31（`6346673`）**：`--cmd status` 对表格回 `1:1 · 4 行`（屏幕上没有的光标），`--cmd view` 直接回 `error: no frame has been drawn yet`。原因是 `page_name()` 只在「开启在只读侧的配置」或 `renders_binary()` 时给配置名，而表格**就在编辑侧就地改**，于是掉到 `"文本"`。新加的 `RenderConfigure::is_page()` 标记「自己画一页」的配置（现在只有表格），`position_text`、`page_name`、`view_snapshot::note_page` 三处都用它：现在 `--cmd status` 回 `表格\tUTF-8  ·  43 B`，`--cmd view` 回 `{"page":"表格","rows":[]}`（表格的行不是文本行，rows 空着比给一份别的文档的旧帧诚实）。测试 `src/gui/gui_csv_tests.rs::a_table_says_it_is_a_table_not_a_line_and_column`。
+
+## 二十二、2026-12-03 报告的旧账先对一遍，再让两个叉不再像（`9c0116e`）
+
+用户这一轮没有报新 bug，问的是「报告里那些旧问题还在不在」。先把最容易误导人的四条（B30、B37、B40、B41）逐条对照当前代码**并实机复验**，结论是三条早已修好、一条不再复现，全部写回 `docs/user-test-report.md`（每段末尾加一个引用块，标注「已修 / 不再复现」与证据，汇总表同步加注）。
+
+**B30（Helix 下 Ctrl 全失效）**：`src/app/ui/actions.rs:141-146` 已经是逐键共享的写法 —— `let classic = |key| command && pressed(key) && !(helix && super::helix_owns::owns(ctx, key));`，`helix_owns::owns` 只认 hx 真正绑定的键（普通模式 `A/X/C/O/I`，插入模式 `W/U/K/H/D/J/R/X`）。实机把 `key.mode` 设成 helix 后，`C-p` 弹出快速打开卡片、`C-s` 真的写盘（39 → 40 B）。`C-r`（插入模式=寄存器）、`C-o`（jumplist）仍是 hx 独占，是设计不是失效。
+
+**B40（第二实例抢 `control.txt` 后幸存者失联）**：`src/control.rs:60-84` 的 `readvertise()` 每 2 秒（`RECHECK`）重读文件，写的若是别人的端口就探一下（`PROBE = 150 ms`，`advertised_port_answers`），**只有对方端口死了才抢回来**；`Drop` 也只删仍写着自己的那份。实机：起两个实例（pid 10220 / 30604）→ 杀掉后起的 30604 → 4 秒内 `control.txt` 回到幸存者名下，`--cmd status` / `--cmd tabs` 立刻正常。
+
+**B41（会话恢复静默截断 16 个标签）**：`src/app/edit/session.rs:8` 现在是 `const MAX_RESTORED: usize = 200;`，且 `restore_session` 会报「上次的会话少了 N 个标签：… 个标签超出 200 的上限，… 个标签的文件已经不在了」。
+
+**B37（打开即补尾换行）不再复现**：四条路径实测都不多字节 —— ① 直接打开结尾无换行的 37 B 文件（`1:1 · 2 行 UTF-8 · 37 B`、clean）；② 编辑一个字符再 `save`（38 B，无尾换行）；③ 编辑后 `quit`（写崩溃备份）再带文件重启（`已从崩溃备份恢复`，`save` 后 39 B）；④ 不带参数重启走会话恢复（同上）。`Doc::new` → `Editor::from_text` → `crate::encoding::normalise_endings`（`src/encoding.rs:64-69`）只把 CRLF 换成 LF；`src/app/control/backup.rs::write` 原样写 `doc.text()`，`take` 还会把「与磁盘逐字节相同」的备份直接丢掉。
+
+**顺手把 A6 做了（`9c0116e`）**：标签的 `×` 与窗口的 `×` 原来同样 13 px、同样灰、只差 90 点距离，而代价是「关一个文件」对「关掉所有文件」。现在 `src/app/ui/tabs.rs:36-78` 把窗口三键收成独立一组：左侧一条 `theme::border()` 细竖线把它们与标签分开，图标放大到 **15 px**，关闭键常驻用最亮的 `theme::text()`，悬停底色是圆角 6 的块；标签的 `×` 反向收到 **11.5 px** 并留在 `text3()`。三键各带 hover 说明（「关闭程序（所有标签都会关闭）」/「最大化 / 还原」/「最小化」），标签 `×` 带「关闭这个标签」。
+
+**A17 是上一批就修好的**：查找卡右侧 `⋯ ↑ ↓ ×` 四个图标早已是 `theme::text2()`（`ca5a739`，注释写明原先是 egui 无框按钮的 widget grey，在暗色卡片上等于底色）。
+
+**验证**：`cargo fmt --check`、clippy `-D warnings`、`cargo test --locked`（**8 lib + 1316 bin / 2 ignored**）全过；debug 实机截图确认标题栏三个键明显大于、深于标签的叉。release 重建：18,065,920 字节，sha256 `317779E33097EF77EBDBC7FE947C679084FB9B90D584F83DC54F8EF4B5889A38`（2026-12-03 20:14:42）。
