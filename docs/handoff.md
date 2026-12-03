@@ -779,3 +779,39 @@ B23 折叠没有视觉标记（`src/app/edit/fold_gutter.rs::marker` 一直在�
   传了进去，于是路径成了 `pack.zip!/data.csv!/data.csv`，读的时候拿 12 字节的 CSV 当压缩包开，
   报 `invalid Zip archive: Could not find EOCD`。教训：这类错误先看 `Source::display()` 里出现了
   几次 `!/`，比读堆栈快。
+
+## 十八、2026-12-03 表格能改字了，块内容不再贴着左上角（G 阶段）
+
+**G 阶段主项：表格（CSV/TSV）就地编辑。**
+
+- 双击一个单元格就在原地变成单行 `TextEdit`（不是浮层卡片），Enter 确认、Esc 取消、失焦也算
+  放弃；写回的是**字节区间**，不是整段文本：`src/configure/csv_cells.rs::field_span(input, row,
+  column, delimiter)` 按字节走、引号里的分隔符与换行不算断行、返回区间含引号；
+  `encode_field(value, delimiter)` 只在含分隔符/引号/CR/LF 时才加引号并把 `"` 双写成 `""`。提交走
+  `Command::Edit { span, text }`，所以一次修改一次撤销。
+- **泛化的一步**：`Command::Edit` 原来只对 Markdown 生效（`side.rs::edit_span` 的门是
+  `can_format()`）。新增 `can_write_through()` = `editable() && 编辑器已就绪`，`edit_span` 改用它——
+  否则表格的提交会被静默丢掉，看得见改字但文件不变。
+- 排序后的表格是只读的（行会移位，行号会指错）；`CsvConfigure` 现在 `aspect() = Edit`、
+  `Configure::editable() = true`，所以它出现在编辑侧，`render()` 从缓冲区读文本（磁盘上的不是真相）。
+- 测试：`csv_cells` 六条（普通格、带引号、跨行、末行末列、按需加引号、写回再解析一致）、
+  `src/gui/gui_csv_tests.rs` 三条（是编辑型配置、提交只改那些字节、含逗号的值写回带引号）。
+
+**观感：块内容居中，不再挤在左上角（用户 m27598）。**
+
+- 新文件 `src/configure/centred.rs`：`fit(available, wanted)`、`left(available, width)`、
+  `column(ui, wanted, air, add)`——把一块内容放进「自己宽度」的列，水平居中，上方留 `AIR`（18）。
+  超过可用宽度的块不缩、直接占满（该滚就滚）。
+- 表格（`csv.rs` + `csv/measure.rs`）：列宽由单元格文字量出来（`layout_no_wrap`，只量前
+  `MEASURE_ROWS = 120` 行，按 `(fingerprint, size)` 缓存），列宽合计 + 内边距 + 拖拽柄就是
+  `wanted`；**最后一列用 `Column::remainder()`** 吃掉剩余，于是表格正好填满居中列、左右留白相等。
+  行数那句说明也搬进同一列，和表格左缘对齐。
+- 十六进制（`hex.rs`）：用一行满宽度（偏移 + 16 组 + ASCII）量出 `wanted` 再居中。
+- 图片（`image.rs`）：`ImageRender` 记住上一帧画出来的尺寸（首帧不知道，`request_repaint`
+  补一帧），按尺寸水平、垂直都居中；缩放行也跟着图片左缘走，读起来是一块而不是「一句散行」。
+- 教训：`ui.fonts(|f| f.layout_no_wrap(...))` 拿的是 `&Fonts`，要 `&mut`，编译不过；用
+  `ui.painter().layout_no_wrap(...)` 即可（`csv/measure.rs`、`hex.rs`）。
+- 350 行上限又把 `csv.rs` 顶到 417 行，拆成 `src/configure/csv/{measure,parse,tests}.rs`：
+  量宽与那句说明在 `measure.rs`（`impl CsvRender { fn wanted_width }` 也能写在子模块里，字段私有但
+  子模块看得见），解析与指纹在 `parse.rs`（**照抄原来的 `csv` crate 实现与 FNV-1a 指纹，不要
+  手写解析器**）。

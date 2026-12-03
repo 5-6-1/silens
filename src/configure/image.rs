@@ -17,7 +17,13 @@ use just_open::types::document::{Document, Source};
 const SUFFIXES: &[&str] =
     &["png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "avif", "tif", "tiff"];
 
-pub struct ImageRender;
+/// A picture is a block too: the size it was last drawn at is kept, so the next frame can put it
+/// in the middle of the window instead of against the top-left corner.
+#[derive(Default)]
+pub struct ImageRender {
+    drawn: egui::Vec2,
+    drawn_at: f32,
+}
 
 impl Render for ImageRender {
     fn draw(&mut self, ui: &mut Ui, view: &mut View<'_>) {
@@ -33,10 +39,17 @@ impl Render for ImageRender {
             return;
         };
         let zoom = zoom_scale(view.params.get("zoom").copied().unwrap_or(100.0));
+        // The size it was drawn at last frame, rescaled to the zoom of this one: a picture is
+        // centred by its own size, and measuring it before drawing it would mean decoding twice.
+        let size =
+            if self.drawn_at > 0.0 { self.drawn * (zoom / self.drawn_at) } else { self.drawn };
+        let width_air = ((ui.available_size().x - size.x) * 0.5).max(0.0);
 
         // A zoom row, because a picture you cannot enlarge is a thumbnail: no shortcut to
-        // guess, and the wheel means scrolling everywhere else in the app.
+        // guess, and the wheel means scrolling everywhere else in the app. It starts where the
+        // picture starts, so the two read as one block rather than a caption and a stray row.
         ui.horizontal(|ui| {
+            ui.add_space(width_air);
             ui.label(
                 RichText::new(format!("{:.0}%", zoom * 100.0)).size(12.0).color(view.palette.text2),
             );
@@ -51,11 +64,28 @@ impl Render for ImageRender {
         if pending {
             area = area.vertical_scroll_offset(offset);
         }
+        let space = ui.available_size();
+        let air = egui::vec2(width_air, ((space.y - size.y) * 0.5).max(0.0));
+        if self.drawn == egui::Vec2::ZERO {
+            // The first frame cannot know the size yet; ask for the frame that can put it right.
+            ui.ctx().request_repaint();
+        }
         let scroll = area.auto_shrink([false, false]).show(ui, |ui| {
+            ui.add_space(air.y);
             // `fit_to_original_size` keeps the picture at its own resolution and scales from
             // there, so 100% is one image pixel per point.
             let response = ui
-                .add(egui::Image::new(&uri).fit_to_original_size(zoom).sense(egui::Sense::drag()));
+                .horizontal(|ui| {
+                    ui.add_space(air.x);
+                    ui.add(
+                        egui::Image::new(&uri)
+                            .fit_to_original_size(zoom)
+                            .sense(egui::Sense::drag()),
+                    )
+                })
+                .inner;
+            self.drawn = response.rect.size();
+            self.drawn_at = zoom;
             if response.hovered() {
                 // Ctrl+wheel zooms, single wheel scrolls: the convention on every image viewer.
                 let wheel = ui.input(|input| {
@@ -117,7 +147,7 @@ pub(crate) fn zoom_step(current: f32, action: Action) -> f32 {
 impl crate::configure::Configure for ImageConfigure {}
 impl RenderConfigure for ImageConfigure {
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
-        Some(Box::new(ImageRender))
+        Some(Box::new(ImageRender::default()))
     }
 
     /// A picture is bytes from beginning to end, and the renderer wants exactly that — this is

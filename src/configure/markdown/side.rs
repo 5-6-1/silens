@@ -80,7 +80,16 @@ impl App {
     /// Whether a formatting command may touch the active document: it needs the Markdown
     /// configuration and a buffer to rewrite.
     pub(crate) fn can_format(&self) -> bool {
-        self.is_markdown_config()
+        self.is_markdown_config() && self.can_write_through()
+    }
+
+    /// Whether the active tab can be written through the face it is drawn on.
+    ///
+    /// A page draws its own cells and blocks, so the edit comes back as a byte range; that is
+    /// only honest when the configuration edits and the tab has a buffer to write into. It used
+    /// to be spelled "is Markdown", which silently dropped every other page's edit.
+    pub(crate) fn can_write_through(&self) -> bool {
+        self.editable()
             && self.state.get(self.active).is_some_and(|state| state.edit.editor.is_some())
     }
 
@@ -128,7 +137,7 @@ impl App {
     /// a range past the end, an inverted range, or text that is already there — because a click
     /// in and out of a block must not make the tab dirty or spend an undo step.
     pub(crate) fn edit_span(&mut self, span: std::ops::Range<usize>, text: &str) {
-        if !self.can_format() {
+        if !self.can_write_through() {
             return;
         }
         let index = self.active;

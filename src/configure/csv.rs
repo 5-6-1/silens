@@ -6,7 +6,13 @@
 use egui::{RichText, Ui};
 
 use super::{Identity, Parameter, Render, RenderConfigure, View};
+use crate::configure::Command;
 use just_open::types::document::{Data, Document, Ty};
+use measure::summary;
+use parse::{fingerprint, parse};
+
+mod measure;
+mod parse;
 
 /// Keep the table responsive: a Grid lays out every cell it is given.
 const MAX_ROWS: usize = 5_000;
@@ -17,6 +23,13 @@ pub struct CsvRender {
     /// The cell under the pointer's last click, in *display* order so a copy matches
     /// what the reader sees.
     selected: Option<(usize, usize)>,
+    /// The cell opened for typing, in display order, with the text being typed.
+    editing: Option<(usize, usize, String)>,
+    /// The width the cells ask for, kept until the text (or the chosen size) changes: measuring
+    /// every cell of a long table on every frame would cost more than drawing it.
+    measured: Option<((u64, u32), f32)>,
+    /// Give the cell editor the keyboard on the frame after it opens.
+    focus: bool,
     /// The parse is the expensive part of a frame: keep it until the text changes.
     parsed: Option<(u64, Vec<Vec<String>>)>,
 }
@@ -38,17 +51,27 @@ impl Render for CsvRender {
             Ty::Suffix(suffix) if matches!(suffix.as_str(), "tsv" | "tab" | "psv") => b'\t',
             _ => b',',
         };
-        let Data::Text(text) = view.doc.data() else {
-            ui.label("not a text document");
-            return;
+        // The buffer is the truth when there is one: cells are written back into it, and a
+        // table drawn from the file on disk would hide the reader's own edit.
+        let text = match view.source {
+            Some(source) => source.to_owned(),
+            None => match view.doc.data() {
+                Data::Text(text) => text.text.clone(),
+                _ => {
+                    ui.label("not a text document");
+                    return;
+                }
+            },
         };
+        let editable = view.editable;
 
-        let version = fingerprint(&text.text);
+        let version = fingerprint(&text);
         let cached = self.parsed.as_ref().is_some_and(|(seen, _)| *seen == version);
         if !cached {
-            self.parsed = Some((version, parse(&text.text, delimiter)));
+            self.parsed = Some((version, parse(&text, delimiter)));
             // Row order changed underneath the selection, so drop it.
             self.selected = None;
+            self.editing = None;
         }
         let mut rows = self.parsed.as_ref().map(|(_, rows)| rows.clone()).unwrap_or_default();
         if let Some((column, ascending)) = self.sort
@@ -75,104 +98,175 @@ impl Render for CsvRender {
 
         let mut sort_click: Option<(usize, bool)> = None;
         let mut pick: Option<(usize, usize, String)> = None;
+        let mut open_edit: Option<(usize, usize, String)> = None;
+        let mut commit: Option<(usize, usize)> = None;
+        let mut cancel_edit = false;
         let mut area = egui::ScrollArea::vertical().id_salt("csv-view");
         if pending {
             area = area.vertical_scroll_offset(offset);
         }
         let scroll = area.auto_shrink([false, false]).show(ui, |ui| {
-            let mut summary = if truncated {
-                format!("{total} 行 × {columns} 列（只显示前 {MAX_ROWS} 行）")
-            } else {
-                format!("{total} 行 × {columns} 列")
-            };
-            if let Some((row, column)) = self.selected {
-                summary.push_str(&format!("　·　第 {row} 行第 {} 列，Ctrl+C 复制", column + 1));
-            }
-            ui.label(RichText::new(summary).size(11.5).color(view.palette.text2));
-            ui.add_space(4.0);
-
             // egui_extras' table virtualises rows, keeps the header on top and
             // lets the reader resize columns: no hand-rolled grid needed.
-            let mut table = egui_extras::TableBuilder::new(ui)
-                .striped(true)
-                .resizable(true)
-                .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
-                .column(egui_extras::Column::auto().at_least(column_min_width(0)));
-            for _ in 1..columns.max(1) {
-                table = table.column(egui_extras::Column::auto().at_least(column_min_width(1)));
-            }
+            // A table is a block, not a page: it hangs in the middle of the window at the width
+            // its own cells ask for, instead of stretching across a wide screen and starting in
+            // its top-left corner.
+            let wanted = self.wanted_width(ui, &rows, columns, scale, version);
+            super::centred::column(ui, wanted, 12.0, |ui| {
+                // The caption sits in the same column as the table, so it starts where the table
+                // does instead of hanging on the window's left edge.
+                let typing = self.editing.is_some();
+                let caption = summary(total, columns, truncated, typing, self.selected);
+                ui.label(RichText::new(caption).size(11.5).color(view.palette.text2));
+                ui.add_space(4.0);
+                let last = columns.max(1) - 1;
+                let first = if last == 0 {
+                    egui_extras::Column::remainder().at_least(column_min_width(0))
+                } else {
+                    egui_extras::Column::auto().at_least(column_min_width(0))
+                };
+                let mut table = egui_extras::TableBuilder::new(ui)
+                    .striped(true)
+                    .resizable(true)
+                    .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
+                    .column(first);
+                for index in 1..=last {
+                    // The last column takes what is left of the centred column, so the table
+                    // fills it edge to edge and the margins on its two sides are equal.
+                    let column = if index == last {
+                        egui_extras::Column::remainder().at_least(column_min_width(1))
+                    } else {
+                        egui_extras::Column::auto().at_least(column_min_width(1))
+                    };
+                    table = table.column(column);
+                }
 
-            table
-                .header(HEADER_HEIGHT, |mut header| {
-                    for column in 0..columns {
-                        header.col(|ui| {
-                            let cell = rows
-                                .first()
-                                .and_then(|row| row.get(column))
-                                .map(String::as_str)
-                                .unwrap_or("");
-                            let marker = match self.sort {
-                                Some((sorted, ascending)) if sorted == column => {
-                                    if ascending {
-                                        " ▲"
-                                    } else {
-                                        " ▼"
-                                    }
-                                }
-                                _ => "",
-                            };
-                            let clicked = ui
-                                .add(
-                                    egui::Button::new(
-                                        RichText::new(format!("{cell}{marker}"))
-                                            .size(13.0 * scale)
-                                            .strong()
-                                            .color(view.palette.text),
-                                    )
-                                    .frame(false),
-                                )
-                                .on_hover_text("点击按此列排序")
-                                .clicked();
-                            if clicked {
-                                sort_click = Some(match self.sort {
-                                    Some((sorted, ascending)) if sorted == column => {
-                                        (column, !ascending)
-                                    }
-                                    _ => (column, true),
-                                });
-                            }
-                        });
-                    }
-                })
-                .body(|body| {
-                    let data = rows.len().saturating_sub(1);
-                    body.rows(22.0, data, |mut row| {
-                        let index = row.index() + 1;
+                table
+                    .header(HEADER_HEIGHT, |mut header| {
                         for column in 0..columns {
-                            let cell = rows
-                                .get(index)
-                                .and_then(|line| line.get(column))
-                                .map(String::as_str)
-                                .unwrap_or("");
-                            row.col(|ui| {
-                                let chosen = self.selected == Some((index, column));
-                                let label = ui.selectable_label(
-                                    chosen,
-                                    RichText::new(cell).size(13.0 * scale).color(view.palette.text),
-                                );
-                                if label.clicked() {
-                                    pick = Some((index, column, cell.to_owned()));
+                            header.col(|ui| {
+                                let cell = rows
+                                    .first()
+                                    .and_then(|row| row.get(column))
+                                    .map(String::as_str)
+                                    .unwrap_or("");
+                                let marker = match self.sort {
+                                    Some((sorted, ascending)) if sorted == column => {
+                                        if ascending {
+                                            " ▲"
+                                        } else {
+                                            " ▼"
+                                        }
+                                    }
+                                    _ => "",
+                                };
+                                let clicked = ui
+                                    .add(
+                                        egui::Button::new(
+                                            RichText::new(format!("{cell}{marker}"))
+                                                .size(13.0 * scale)
+                                                .strong()
+                                                .color(view.palette.text),
+                                        )
+                                        .frame(false),
+                                    )
+                                    .on_hover_text("点击按此列排序")
+                                    .clicked();
+                                if clicked {
+                                    sort_click = Some(match self.sort {
+                                        Some((sorted, ascending)) if sorted == column => {
+                                            (column, !ascending)
+                                        }
+                                        _ => (column, true),
+                                    });
                                 }
                             });
                         }
+                    })
+                    .body(|body| {
+                        let data = rows.len().saturating_sub(1);
+                        body.rows(22.0, data, |mut row| {
+                            let index = row.index() + 1;
+                            for column in 0..columns {
+                                let cell = rows
+                                    .get(index)
+                                    .and_then(|line| line.get(column))
+                                    .map(String::as_str)
+                                    .unwrap_or("");
+                                row.col(|ui| {
+                                    if self.editing.as_ref().is_some_and(
+                                        |(at_row, at_column, _)| {
+                                            *at_row == index && *at_column == column
+                                        },
+                                    ) {
+                                        let Some((_, _, draft)) = self.editing.as_mut() else {
+                                            return;
+                                        };
+                                        let response = ui.add_sized(
+                                            [ui.available_width(), 20.0],
+                                            egui::TextEdit::singleline(draft)
+                                                .desired_width(f32::INFINITY)
+                                                .font(egui::TextStyle::Body),
+                                        );
+                                        if std::mem::take(&mut self.focus) {
+                                            response.request_focus();
+                                        }
+                                        let entered = response.lost_focus()
+                                            && ui
+                                                .input(|input| input.key_pressed(egui::Key::Enter));
+                                        if entered {
+                                            commit = Some((index, column));
+                                        } else if ui
+                                            .input(|input| input.key_pressed(egui::Key::Escape))
+                                        {
+                                            cancel_edit = true;
+                                        }
+                                        return;
+                                    }
+                                    let chosen = self.selected == Some((index, column));
+                                    let label = ui.selectable_label(
+                                        chosen,
+                                        RichText::new(cell)
+                                            .size(13.0 * scale)
+                                            .color(view.palette.text),
+                                    );
+                                    // A table cell is edited where it is drawn: double-click opens it
+                                    // as text, and the commit travels back to the bytes it came from.
+                                    // Sorting moves rows, so a sorted table stays read-only.
+                                    if label.double_clicked() && editable && self.sort.is_none() {
+                                        pick = Some((index, column, cell.to_owned()));
+                                        open_edit = Some((index, column, cell.to_owned()));
+                                    } else if label.clicked() {
+                                        pick = Some((index, column, cell.to_owned()));
+                                    }
+                                });
+                            }
+                        });
                     });
-                });
+            });
         });
 
         if let Some(sort) = sort_click {
             self.sort = Some(sort);
             // The rows move, so the old row index would point at another record.
             self.selected = None;
+        }
+        if let Some((row, column, cell)) = open_edit {
+            self.editing = Some((row, column, cell));
+            self.focus = true;
+        }
+        if cancel_edit {
+            self.editing = None;
+        }
+        if let Some((row, column)) = commit
+            && let Some((_, _, value)) = self.editing.take()
+            && let Some(span) = super::csv_cells::field_span(&text, row, column, delimiter)
+        {
+            let written = super::csv_cells::encode_field(&value, delimiter);
+            if text.get(span.clone()) != Some(written.as_str()) {
+                view.commands.push(Command::Edit { span, text: written });
+                view.edited = true;
+            }
         }
         let mut copied = None;
         if let Some((row, column, cell)) = pick {
@@ -200,34 +294,6 @@ impl Render for CsvRender {
     }
 }
 
-/// A cheap version stamp for the parsed text.
-///
-/// FNV-1a over the bytes: one pass, no allocation, and any edit moves it — so the parse
-/// cache cannot serve a stale table.
-fn fingerprint(text: &str) -> u64 {
-    let mut hash = 0xcbf2_9ce4_8422_2325u64;
-    for byte in text.as_bytes() {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    hash
-}
-
-/// Parse with the `csv` crate: it handles quotes, escaped quotes, embedded
-/// newlines and CRLF, which is exactly the part that is easy to get wrong.
-fn parse(input: &str, delimiter: u8) -> Vec<Vec<String>> {
-    let mut reader = csv::ReaderBuilder::new()
-        .has_headers(false)
-        .flexible(true)
-        .delimiter(delimiter)
-        .from_reader(input.as_bytes());
-    reader
-        .records()
-        .filter_map(Result::ok)
-        .map(|record| record.iter().map(str::to_owned).collect())
-        .collect()
-}
-
 /// Claims the delimiter-separated suffixes.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct CsvConfigure;
@@ -240,14 +306,31 @@ impl Identity for CsvConfigure {
     fn suit(&self) -> &'static [&'static str] {
         &["csv", "tsv", "tab", "psv"]
     }
+
+    /// The table edits, so a tab of it opens on its editing side.
+    fn aspect(&self) -> crate::configure::Aspect {
+        crate::configure::Aspect::Edit
+    }
 }
 
-// One trait implementation per configuration: everything else is the default, so this
-// configuration renders and does not edit.
-impl crate::configure::Configure for CsvConfigure {}
+// The table is the editing side: a cell is changed where it is drawn, and the shell makes the
+// one undo step out of the bytes that come back.
+impl crate::configure::Configure for CsvConfigure {
+    fn editable(&self) -> bool {
+        true
+    }
+}
+
 impl RenderConfigure for CsvConfigure {
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
-        Some(Box::new(CsvRender { sort: None, selected: None, parsed: None }))
+        Some(Box::new(CsvRender {
+            sort: None,
+            selected: None,
+            editing: None,
+            measured: None,
+            focus: false,
+            parsed: None,
+        }))
     }
 
     fn opens_rendered(&self) -> bool {
@@ -260,34 +343,4 @@ impl RenderConfigure for CsvConfigure {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_first_column_is_wider_and_the_header_keeps_its_height() {
-        assert!(column_min_width(0) > column_min_width(1), "a label column needs more room");
-        assert!((column_min_width(1) - column_min_width(9)).abs() < 1e-6);
-        assert!((HEADER_HEIGHT - 24.0).abs() < 1e-6);
-    }
-
-    #[test]
-    fn the_fingerprint_moves_when_the_text_does() {
-        // The cache is keyed on this: a stale key would show the previous file's table.
-        assert_eq!(fingerprint("a,b\n1,2"), fingerprint("a,b\n1,2"));
-        assert_ne!(fingerprint("a,b\n1,2"), fingerprint("a,b\n1,3"));
-        assert_ne!(fingerprint("ab"), fingerprint("ba"), "order must matter");
-    }
-
-    #[test]
-    fn a_quoted_field_keeps_its_delimiter() {
-        let rows = parse("name,note\n\"a,b\",\"say \"\"hi\"\"\"", b',');
-        assert_eq!(rows[1], vec!["a,b", "say \"hi\""]);
-    }
-
-    #[test]
-    fn a_ragged_row_is_kept_longer_than_it_is_wide() {
-        let rows = parse("a,b,c\n1\n", b',');
-        assert_eq!(rows.len(), 2);
-        assert_eq!(rows[1], vec!["1"]);
-    }
-}
+mod tests;

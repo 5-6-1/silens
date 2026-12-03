@@ -1,6 +1,8 @@
 //! Configurations: the traits a renderer implements, and the registry that lists them.
 
+pub(crate) mod centred;
 mod csv;
+pub(crate) mod csv_cells;
 mod edit;
 mod grammars;
 pub(crate) mod hex;

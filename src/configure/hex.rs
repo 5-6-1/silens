@@ -40,38 +40,49 @@ impl Render for HexRender {
         let ink = view.palette.text;
         let faint = view.palette.text3;
         let gutter = view.palette.accent_soft;
-        let mut area = egui::ScrollArea::vertical().id_salt("hex-view");
-        if view.scroll_pending {
-            area = area.vertical_scroll_offset(view.scroll_offset);
-        }
-        let scroll =
-            area.auto_shrink([false, false]).show_rows(ui, row_height, rows, |ui, range| {
-                let start = range.start as u64 * PER_ROW as u64;
-                let len = (range.end as u64 * PER_ROW as u64).min(size) - start;
-                let bytes = match source.read_range(start, len as usize) {
-                    Ok(bytes) => bytes,
-                    Err(error) => {
-                        ui.label(RichText::new(format!("读不出这些字节：{error}")).color(faint));
-                        return;
+        // A dump is a block of fixed-width text: it sits in the middle of the window at the width
+        // of one full row, rather than hugging the top-left corner of a wide screen.
+        let sample = format!("{:0digits$}  {} {}", "0", "aa ".repeat(PER_ROW), ".".repeat(PER_ROW));
+        let wanted =
+            ui.painter().layout_no_wrap(sample, font.clone(), egui::Color32::WHITE).size().x;
+        let mut next = 0.0;
+        super::centred::column(ui, wanted, super::centred::AIR, |ui| {
+            let mut area = egui::ScrollArea::vertical().id_salt("hex-view");
+            if view.scroll_pending {
+                area = area.vertical_scroll_offset(view.scroll_offset);
+            }
+            let scroll =
+                area.auto_shrink([false, false]).show_rows(ui, row_height, rows, |ui, range| {
+                    let start = range.start as u64 * PER_ROW as u64;
+                    let len = (range.end as u64 * PER_ROW as u64).min(size) - start;
+                    let bytes = match source.read_range(start, len as usize) {
+                        Ok(bytes) => bytes,
+                        Err(error) => {
+                            ui.label(
+                                RichText::new(format!("读不出这些字节：{error}")).color(faint),
+                            );
+                            return;
+                        }
+                    };
+                    for (index, chunk) in bytes.chunks(PER_ROW).enumerate() {
+                        let offset = start + (index * PER_ROW) as u64;
+                        let (head, tail) = row_parts(chunk);
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 0.0;
+                            let text = |s: String, colour: egui::Color32| {
+                                RichText::new(s).font(font.clone()).color(colour)
+                            };
+                            ui.label(text(format!("{offset:0digits$x}"), gutter));
+                            ui.label(text("  ".to_owned(), faint));
+                            ui.label(text(head, ink));
+                            ui.label(text("  ".to_owned(), faint));
+                            ui.label(text(tail, faint));
+                        });
                     }
-                };
-                for (index, chunk) in bytes.chunks(PER_ROW).enumerate() {
-                    let offset = start + (index * PER_ROW) as u64;
-                    let (head, tail) = row_parts(chunk);
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 0.0;
-                        let text = |s: String, colour: egui::Color32| {
-                            RichText::new(s).font(font.clone()).color(colour)
-                        };
-                        ui.label(text(format!("{offset:0digits$x}"), gutter));
-                        ui.label(text("  ".to_owned(), faint));
-                        ui.label(text(head, ink));
-                        ui.label(text("  ".to_owned(), faint));
-                        ui.label(text(tail, faint));
-                    });
-                }
-            });
-        view.scroll_offset = scroll.state.clamped_offset().y;
+                });
+            next = scroll.state.clamped_offset().y;
+        });
+        view.scroll_offset = next;
         view.reached_end = true;
     }
 }
