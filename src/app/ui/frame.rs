@@ -243,7 +243,8 @@ impl App {
             let height = crate::app::ui::find_bar::card_height(self.find.replace_open);
             let height = height.min((body.height() * 0.5).max(0.0));
             let band = egui::Rect::from_min_size(body.min, egui::vec2(body.width(), height));
-            body = egui::Rect::from_min_max(band.max, body.max);
+            // The page starts under the row: `band.bottom()`, not the band's right-bottom corner.
+            body = egui::Rect::from_min_max(egui::pos2(body.left(), band.bottom()), body.max);
             ui.painter().hline(
                 band.x_range(),
                 band.bottom(),
