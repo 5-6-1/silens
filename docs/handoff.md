@@ -158,7 +158,7 @@ Markdown 曾经有两个视图（源码 / 渲染），被否决（m22146「蠢�
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1218 bin 通过、2 ignored（这是 `d1a356b` 那一版的数）。
-- 现行 release：`target/release/just-open.exe` 18,065,920 字节（2026-12-03 20:14），sha256 `317779E33097EF77EBDBC7FE947C679084FB9B90D584F83DC54F8EF4B5889A38`（在 18,064,896 那一版之上：窗口关闭键与标签关闭键不再同形同色）；上一版 18,064,896 字节（2026-12-03 19:24）sha256 `8FD7D7752C692B85F511DBBDB7E21BDE0FA397AC0FA2DE62533B7C49116402565`（SVG 有了缩放条并按自身尺寸居中、图片状态栏报像素尺寸、暗色对比与行号竖线、表格自称表格）；上一版 18,064,384 字节（2026-12-03 19:01）sha256 `818E57A12DD11EF23D4A2EC7AA49FFDC2D8027F798B8EC6CE2022FE599B0506A`（同一批的第一次构建，缺 B31）；上一版 18,057,216 字节（2026-12-03 17:36）sha256 `1F0462ED84E34225B35709E9DDA40AA24C371CC3F6185C38D8873942CECF1206`（表格行号与更清楚的选中格、快速打开卡片的位置与父目录长度）；上一版 18,049,024 字节（2026-12-03 16:22）sha256 `DD0D737251570211020B9388A211839FB1A78D664E0B3043D139B457DE06AEE9`（Markdown 方言第一档）；再上一版 18,048,000 字节（2026-12-03 15:45）sha256 `1CE2C3A72942D0CF239A109C0B6D0FC2D6DDF096E2404F2023896C99DC15DC69`（表格单元格就地编辑、表格/十六进制/图片居中并留白）。
+- 现行 release：`target/release/just-open.exe` 18,101,248 字节（2026-12-03 21:20），sha256 `4AF63188E9AAD3AD83A30DB581F709F6DB1C014D9FEAC036D68B3D55668EF76C`（在 18,065,920 那一版之上：消息历史把等级写成字、整条可复制、卡片按窗口取高并真能滚，大纲长行悬停可读全）；上一版 18,065,920 字节（2026-12-03 20:14）sha256 `317779E33097EF77EBDBC7FE947C679084FB9B90D584F83DC54F8EF4B5889A38`（窗口关闭键与标签关闭键不再同形同色）；上一版 18,064,896 字节（2026-12-03 19:24）sha256 `8FD7D7752C692B85F511DBBDB7E21BDE0FA397AC0FA2DE62533B7C49116402565`（SVG 有了缩放条并按自身尺寸居中、图片状态栏报像素尺寸、暗色对比与行号竖线、表格自称表格）；上一版 18,064,384 字节（2026-12-03 19:01）sha256 `818E57A12DD11EF23D4A2EC7AA49FFDC2D8027F798B8EC6CE2022FE599B0506A`（同一批的第一次构建，缺 B31）；上一版 18,057,216 字节（2026-12-03 17:36）sha256 `1F0462ED84E34225B35709E9DDA40AA24C371CC3F6185C38D8873942CECF1206`（表格行号与更清楚的选中格、快速打开卡片的位置与父目录长度）；上一版 18,049,024 字节（2026-12-03 16:22）sha256 `DD0D737251570211020B9388A211839FB1A78D664E0B3043D139B457DE06AEE9`（Markdown 方言第一档）；再上一版 18,048,000 字节（2026-12-03 15:45）sha256 `1CE2C3A72942D0CF239A109C0B6D0FC2D6DDF096E2404F2023896C99DC15DC69`（表格单元格就地编辑、表格/十六进制/图片居中并留白）。
 
 ### 大纲是一栏，不是一张卡片（`e329ade`）
 
@@ -908,3 +908,15 @@ B23 折叠没有视觉标记（`src/app/edit/fold_gutter.rs::marker` 一直在�
 **A17 是上一批就修好的**：查找卡右侧 `⋯ ↑ ↓ ×` 四个图标早已是 `theme::text2()`（`ca5a739`，注释写明原先是 egui 无框按钮的 widget grey，在暗色卡片上等于底色）。
 
 **验证**：`cargo fmt --check`、clippy `-D warnings`、`cargo test --locked`（**8 lib + 1316 bin / 2 ignored**）全过；debug 实机截图确认标题栏三个键明显大于、深于标签的叉。release 重建：18,065,920 字节，sha256 `317779E33097EF77EBDBC7FE947C679084FB9B90D584F83DC54F8EF4B5889A38`（2026-12-03 20:14:42）。
+
+## 二十三、2026-12-03 消息说出来是什么级别，也让人把它带走（`bce766f`）
+
+报告 A20 说「消息历史只显示约 8 条、无滚动、路径硬截断不可复制、级别不区分」。前三条是同一个毛病：`src/app/ui/notice_log.rs` 的卡片高度取的是**正文**的高度（`body.height()`），算出来只有三行，于是既挤又不可滚——改成按窗口量（`ui.ctx().content_rect()`，宽 `480.min(窗口宽 × 0.7)`，从 `body.top() + 8` 一直到底部留 48），现在一屏 13 行、右侧能滚。
+
+「级别不区分」是真问题，而且不只是颜色淡：红与灰对分不清两种灰的读者就是同一件事，而「保存失败」最不该和「已保存」长得一样。每一行开头现在是一个 34×14 的圆角小牌子，**写「错误」或「提示」**（`theme::error()` / `theme::text2()` 底 30% 透明度），再是正文——色盲、暗色、贴很近看都分得开。
+
+「不可复制」查下去还有一层：原来那行是 `egui::Label::new(...).truncate().selectable(true)`。`selectable` 让 label 自己吃掉左键与右键，于是**双击只能选中一个词、右键菜单根本打不开**——不是文字画得太长，是那行上没有菜单。现在文字用 `ui.painter().with_clip_rect(room).text(...)` 直接画（与工具栏其它列表行一致），右键菜单挂在这行的 `Response` 上：上面显全文，下面「复制这一条」写进剪贴板（写法照 `src/configure/json.rs` 的 `copy_menu`），点完再报一句「已复制这一条消息」。路径过长时悬停显全文，行高不变。
+
+**A19 的另一半**也在同一次里补上：大纲与其它列表行的长文本原来硬截断、没有下半句，现在 `src/app/ui/outline_panel.rs::row` 用 `layout_no_wrap` 量出宽度，超出就 `on_hover_text(text)`——行高仍是一行，但声明写得再长也能读完。（A19 的「固定 320 px 不可拖」早前已修：`frame.rs` 的 `outline_width.clamp(160.0, 520.0)` + 5 点拖拽柄。）
+
+**验证**：`cargo fmt --check`、clippy `-D warnings`、`cargo test --locked`（**8 lib + 1316 bin / 2 ignored**）全过；debug 实机在 `1000×700` 窗口里造了 15 条消息，确认一屏 13 行、可滚、`错误` 与 `提示` 两行一眼分开、右键「复制这一条」后 `Get-Clipboard` 拿到的正是完整那句 `C:\Users\yanho\AppData\Local\Temp\f9\nope.md: 系统找不到指定的文件。 (os error 2)`。release 重建：18,101,248 字节，sha256 `4AF63188E9AAD3AD83A30DB581F709F6DB1C014D9FEAC036D68B3D55668EF76C`（2026-12-03 21:20）。
