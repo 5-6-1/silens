@@ -128,11 +128,15 @@ impl Walk {
         let Ok(bytes) = std::fs::read(&path) else {
             return;
         };
-        let Ok(text) = std::str::from_utf8(&bytes) else {
+        // The bytes are read with the same detector the editor opens files with. Asking
+        // `from_utf8` here meant a GBK file was not searched at all: a word plainly visible in
+        // the page answered "nothing found", and a replace-all could not reach it either.
+        let decoded = crate::encoding::decode(&bytes);
+        if decoded.binary {
             return;
-        };
+        }
         self.files += 1;
-        hits_in(&path, text, &self.matcher, &mut self.hits);
+        hits_in(&path, &decoded.text, &self.matcher, &mut self.hits);
     }
     pub(crate) fn hits(&self) -> &[SearchHit] {
         &self.hits
@@ -246,6 +250,26 @@ mod tests {
         let mut walk = plain(root.clone(), "   ");
         assert!(walk.step(Duration::from_millis(50)));
         assert!(walk.hits().is_empty());
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_gbk_file_is_searched_and_a_binary_file_is_not() {
+        // A GBK file is text the editor opens as text; refusing it here made a word the page
+        // shows plainly unsearchable, and a replace-all could never reach it.
+        let root = scratch("gbk");
+        let gbk = crate::encoding::encode("中文 needle 结尾\n", "GBK");
+        std::fs::write(root.join("gbk.txt"), &gbk).expect("write");
+        std::fs::write(root.join("blob.bin"), [0u8; 4096]).expect("write");
+        let mut walk = plain(root.clone(), "needle");
+        while !walk.step(Duration::from_millis(50)) {}
+        let names: Vec<String> = walk
+            .hits()
+            .iter()
+            .map(|hit| hit.path.file_name().unwrap().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(names, vec!["gbk.txt"], "the binary file is not read as text");
+        assert_eq!(walk.files_scanned(), 1, "a binary file is not a file scanned");
         let _ = std::fs::remove_dir_all(root);
     }
     #[test]

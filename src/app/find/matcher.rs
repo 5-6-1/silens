@@ -78,7 +78,6 @@ impl Matcher {
     ///
     /// The document path still asks its configuration (a table searches its cells, a document its
     /// body), so this half is used by the tests today and by that path when it is unified.
-    #[allow(dead_code)]
     pub(crate) fn ranges(&self, text: &str) -> Vec<(usize, usize)> {
         if self.is_empty() {
             return Vec::new();
@@ -86,21 +85,24 @@ impl Matcher {
         if let Some(compiled) = &self.compiled {
             return compiled.find_iter(text).map(|found| (found.start(), found.end())).collect();
         }
-        let haystack;
-        let haystack: &str = if self.options.case {
-            text
-        } else {
-            haystack = text.to_lowercase();
-            &haystack
-        };
         let mut hits = Vec::new();
         let mut from = 0;
-        while let Some(offset) = haystack[from..].find(&self.needle) {
-            let start = from + offset;
-            let end = start + self.needle.len();
-            from = end.max(start + 1);
-            if !self.options.whole || !continues_word(haystack, start, end) {
-                hits.push((start, end));
+        while from < text.len() {
+            let found = if self.options.case {
+                text[from..].starts_with(&self.needle).then(|| from + self.needle.len())
+            } else {
+                ends_ignoring_case(text, from, &self.needle)
+            };
+            match found {
+                Some(end) => {
+                    if !self.options.whole || !continues_word(text, from, end) {
+                        hits.push((from, end));
+                    }
+                    from = end.max(from + 1);
+                }
+                // One character forward, not one byte: a byte into a character is where a
+                // replacement would slice a CJK word in half.
+                None => from += text[from..].chars().next().map_or(1, char::len_utf8),
             }
             if hits.len() > 20_000 {
                 break;
@@ -108,6 +110,24 @@ impl Matcher {
         }
         hits
     }
+}
+
+/// Where a case-insensitive match of `needle` ends, if one starts at `start`.
+///
+/// The offsets are the *original* text's. Searching a lowercased copy and reusing its offsets is
+/// what makes a match land inside a character once the text is not ASCII ("İ" lowers to two
+/// chars), so the comparison walks both sides character by character instead.
+fn ends_ignoring_case(text: &str, start: usize, needle: &str) -> Option<usize> {
+    let mut at = start;
+    for wanted in needle.chars() {
+        let character = text[at..].chars().next()?;
+        let mut lowered = character.to_lowercase();
+        if lowered.next() != Some(wanted) || lowered.next().is_some() {
+            return None;
+        }
+        at += character.len_utf8();
+    }
+    Some(at)
 }
 
 /// Whether the text just before `start` or just after `end` continues the same word.
@@ -155,6 +175,26 @@ mod tests {
         assert_eq!(matcher.ranges("ab cab ab"), vec![(0, 2), (7, 9)]);
         assert!(matcher.is_match("ab cab ab"));
         assert!(!matcher.is_match("abcs"));
+    }
+
+    #[test]
+    fn ranges_point_into_the_text_that_was_searched() {
+        // A case-insensitive hit reports the original offsets, so slicing with them gives the
+        // matched word back — the check a replacement depends on.
+        let matcher = Matcher::new("needle", options(false, false, false)).expect("ok");
+        let text = "a NEEDLE and a needle";
+        let ranges = matcher.ranges(text);
+        assert_eq!(ranges.len(), 2);
+        let words: Vec<&str> = ranges.iter().map(|(start, end)| &text[*start..*end]).collect();
+        assert_eq!(words, vec!["NEEDLE", "needle"]);
+
+        // `İ` lowers to two chars; offsets taken from the lowered copy would land mid-character.
+        let dotted = Matcher::new("i", options(false, false, false)).expect("ok");
+        let text = "İstanbul i";
+        // Only the standalone `i` matches: `İ` lowers to two chars, so the one-char comparison
+        // refuses it — and the offsets it does report are boundaries of the original text.
+        assert_eq!(dotted.ranges(text), vec![(10, 11)]);
+        assert_eq!(&text[10..11], "i");
     }
 
     #[test]

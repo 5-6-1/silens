@@ -8,6 +8,9 @@ impl App {
         self.quick_open_overlay(ctx);
         self.unsaved_card(ctx);
         self.rename_card(ctx);
+        // The replace-all confirmation sits with the others: it is a question about every file
+        // the search found, not a panel.
+        self.replace_card(ctx);
         if self.goto_open {
             // A card, not a floating window: it used to stay on screen when the reader clicked
             // the page behind it, and it said nothing about a line number that could not be read.

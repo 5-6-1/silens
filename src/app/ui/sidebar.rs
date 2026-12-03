@@ -12,8 +12,12 @@ pub(crate) struct TreeNode {
 #[derive(Default)]
 pub(crate) struct Sidebar {
     root: PathBuf,
-    query: String,
-    results: Vec<super::folder_search::SearchHit>,
+    pub(crate) query: String,
+    /// What the second field says: the text a replace-all writes over every match.
+    pub(crate) replace: String,
+    /// A replace-all worked out and waiting for a yes.
+    pub(crate) pending: Option<super::sidebar_replace::Pending>,
+    pub(crate) results: Vec<super::folder_search::SearchHit>,
     /// The search in progress, if any.
     walk: Option<super::folder_search::Walk>,
     /// When the field last changed, so a pause starts the search.
@@ -28,7 +32,7 @@ pub(crate) struct Sidebar {
 
 impl Sidebar {
     /// Start (or restart) the folder search for the current query.
-    fn restart_search(&mut self) {
+    pub(crate) fn restart_search(&mut self) {
         self.results.clear();
         // The find bar's switches are the app's definition of a match, so a folder search uses
         // them too instead of lowercasing and calling `contains`.
@@ -49,6 +53,9 @@ impl Sidebar {
         let done = walk.step(std::time::Duration::from_millis(6));
         self.results = walk.hits().to_vec();
         if done {
+            // The header says how many files the search looked at; without this the last value
+            // stayed 0 forever and a finished search reported "N 处匹配 · 0 个文件".
+            self.last_files = walk.files_scanned();
             self.walk = None;
         }
     }
@@ -194,8 +201,18 @@ impl App {
             })
             .unwrap_or_default();
 
-        let body_rect =
-            egui::Rect::from_min_max(egui::pos2(rect.left(), search_rect.bottom() + 4.0), rect.max);
+        // The replace field only means something beside a query, so it appears with one.
+        let replace_rect = egui::Rect::from_min_size(
+            egui::pos2(rect.left() + 6.0, search_rect.bottom() + 4.0),
+            egui::vec2(rect.width() - 12.0, 26.0),
+        );
+        let replacing = !query.is_empty();
+        if replacing {
+            self.sidebar_replace_ui(ui, replace_rect);
+        }
+        let body_top =
+            if replacing { replace_rect.bottom() + 4.0 } else { search_rect.bottom() + 4.0 };
+        let body_rect = egui::Rect::from_min_max(egui::pos2(rect.left(), body_top), rect.max);
 
         if !query.is_empty() {
             let mut open_hit: Option<(PathBuf, usize)> = None;

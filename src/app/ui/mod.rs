@@ -44,6 +44,7 @@ pub(crate) mod rename_card;
 pub(crate) mod shortcut;
 pub(crate) mod shortcuts;
 pub(crate) mod sidebar;
+pub(crate) mod sidebar_replace;
 pub(crate) mod sidebar_tree;
 pub(crate) mod status;
 pub(crate) mod status_place;

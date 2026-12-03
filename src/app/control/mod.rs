@@ -14,6 +14,7 @@ pub(crate) mod control_keys;
 pub(crate) mod control_read;
 pub(crate) mod external;
 pub(crate) mod files;
+pub(crate) mod folder_replace;
 pub(crate) mod folder_search;
 pub(crate) mod gpu;
 pub(crate) mod job;
