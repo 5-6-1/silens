@@ -33,6 +33,17 @@ impl App {
             ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!maximized));
         }
 
+        // The window's own three buttons sit in a group of their own: a hairline separates them
+        // from the tab strip, and their glyph is a size larger than a tab's `×`. A window close
+        // and a tab close used to look alike in every respect while costing very different
+        // mistakes — one file against every open file — so the pair is now told apart by place,
+        // size and ink, not only by a hover tint.
+        let group_left = rect.right() - theme::WINDOW_BTN_W * 3.0;
+        ui.painter().vline(
+            group_left,
+            (rect.top() + 10.0)..=(rect.bottom() - 10.0),
+            egui::Stroke::new(1.0, theme::border()),
+        );
         let mut x = rect.right();
         for (icon, command, close) in [
             ("×", egui::ViewportCommand::Close, true),
@@ -48,15 +59,30 @@ impl App {
                 ui.interact(button, egui::Id::unique(("winbtn", icon)), egui::Sense::click());
             if response.hovered() {
                 let fill = if close { theme::close_hover() } else { theme::hover() };
-                ui.painter().rect_filled(button, 0.0, fill);
+                ui.painter().rect_filled(
+                    button.shrink2(egui::vec2(2.0, 4.0)),
+                    theme::radius_sm(),
+                    fill,
+                );
             }
             ui.painter().text(
                 button.center(),
                 egui::Align2::CENTER_CENTER,
                 icon,
-                egui::FontId::proportional(13.0),
-                if response.hovered() && close { theme::card() } else { theme::text2() },
+                egui::FontId::proportional(15.0),
+                if response.hovered() && close {
+                    theme::card()
+                } else if close {
+                    theme::text()
+                } else {
+                    theme::text2()
+                },
             );
+            let response = response.on_hover_text(match (close, icon) {
+                (true, _) => "关闭程序（所有标签都会关闭）",
+                (false, "□") => "最大化 / 还原",
+                _ => "最小化",
+            });
             if response.clicked() {
                 ctx.send_viewport_cmd(command);
             }
@@ -230,9 +256,10 @@ impl App {
                             close_rect.center(),
                             egui::Align2::CENTER_CENTER,
                             "×",
-                            egui::FontId::proportional(13.0),
+                            egui::FontId::proportional(11.5),
                             if close_response.hovered() { theme::card() } else { theme::text3() },
                         );
+                        close_response.clone().on_hover_text("关闭这个标签");
                         if !path.is_empty() {
                             response.clone().on_hover_ui(|ui| {
                                 ui.label(egui::RichText::new(&path).size(11.5).monospace());
