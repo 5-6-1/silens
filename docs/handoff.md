@@ -158,7 +158,7 @@ Markdown 曾经有两个视图（源码 / 渲染），被否决（m22146「蠢�
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1218 bin 通过、2 ignored（这是 `d1a356b` 那一版的数）。
-- 现行 release：`target/release/just-open.exe` 18,037,760 字节（2026-12-03 13:40），sha256 `72F6EF24F822D5AB5E9280C7F9214E9D75713441F96AC82EF871D844DF03FC4A`（在 17,942,528 那一版之上：十六进制查看配置、只读配置选择落地、按后缀认文件、压缩包成员单独开标签、二进制页两个入口），sha256 `a1c7cd3c60ba1903c9453b409aa64c2353f95f144bf7efe7dde0d2beacb3c297`（在 17,938,944 那一版之上：代码紧贴语言行、拖选到边缘自动翻页、表格对齐三个按钮且短横线对齐行也算表格、删到刚打的字就关字面窗、语言条跟文档走、空列表项留住圆环）。
+- 现行 release：`target/release/just-open.exe` 18,048,000 字节（2026-12-03 15:45），sha256 `1CE2C3A72942D0CF239A109C0B6D0FC2D6DDF096E2404F2023896C99DC15DC69`（在 18,037,760 那一版之上：表格单元格就地编辑、表格/十六进制/图片居中并留白），sha256 `72F6EF24F822D5AB5E9280C7F9214E9D75713441F96AC82EF871D844DF03FC4A`（在 17,942,528 那一版之上：十六进制查看配置、只读配置选择落地、按后缀认文件、压缩包成员单独开标签、二进制页两个入口），sha256 `a1c7cd3c60ba1903c9453b409aa64c2353f95f144bf7efe7dde0d2beacb3c297`（在 17,938,944 那一版之上：代码紧贴语言行、拖选到边缘自动翻页、表格对齐三个按钮且短横线对齐行也算表格、删到刚打的字就关字面窗、语言条跟文档走、空列表项留住圆环）。
 
 ### 大纲是一栏，不是一张卡片（`e329ade`）
 
