@@ -24,6 +24,12 @@ impl App {
     pub(crate) fn run(&mut self, op: Op) -> Reply {
         match op {
             Op::Open(path) => {
+                // Opening something that is not there used to answer `ok` and leave an empty tab:
+                // a caller could not tell a typo from a file, and the tab list said 4 where the
+                // reader had 3. A path that does not exist did not open.
+                if !path.exists() {
+                    return Reply::error(format!("没有这个文件：{}", path.display()));
+                }
                 self.open(path);
                 Reply::ok(format!("{} tabs", self.tabs.len()))
             }

@@ -53,6 +53,21 @@ fn closing_a_clean_tab_still_works() {
     std::fs::remove_dir_all(dir).expect("clean up");
 }
 
+/// `open` on a path that is not there answered `ok` with a tab count and left an empty tab
+/// behind: a typo looked like a file, and the count lied about what was open.
+#[test]
+fn opening_a_missing_path_is_refused_and_opens_nothing() {
+    let dir = directory("open-missing");
+    let mut app = crate::App::new();
+
+    let answer = app.run(Op::Open(dir.join("nope.txt")));
+
+    assert!(line(&answer).starts_with("error: "), "a refusal says so: {}", line(&answer));
+    assert!(line(&answer).contains("nope.txt"), "it names the path: {}", line(&answer));
+    assert!(app.tabs.is_empty(), "no tab was created");
+    std::fs::remove_dir_all(dir).expect("clean up");
+}
+
 /// `syntax` with no argument asked nothing and deleted the setting instead. It now reports, and
 /// clearing is spelled `syntax clear`.
 #[test]

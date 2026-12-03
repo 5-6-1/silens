@@ -73,6 +73,20 @@ fn every_tool_the_parser_knows_is_in_the_table() {
     }
 }
 
+/// Reading a list that happens to hold an error is not a failed command. The exit code is how a
+/// script tells the two apart, and `history` rows begin with the message's level.
+#[test]
+fn only_a_refusal_is_a_failed_run() {
+    assert_eq!(super::exit_code("error: 没有这个文件：x.txt\n"), 1);
+    assert_eq!(
+        super::exit_code("error\t保存失败：拒绝访问\n"),
+        0,
+        "a history row is not a refusal"
+    );
+    assert_eq!(super::exit_code("4 tabs\n"), 0);
+    assert_eq!(super::exit_code("matches\t3\n"), 0);
+}
+
 /// The advertisement names a port; whether anybody is still listening is what tells a live
 /// second window from a dead one that a crash left behind.
 #[test]

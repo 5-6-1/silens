@@ -21,7 +21,7 @@ impl Tool {
 /// Arguments a caller may leave out. The command line already gives "not given" a meaning
 /// (`read 10` is "from line ten on", `history` is the default count), so the schema must not
 /// demand them; a missing one arrives as an empty string.
-pub(crate) const OPTIONAL: &[&str] = &["to", "count"];
+pub(crate) const OPTIONAL: &[&str] = &["to", "count", "key", "value"];
 
 /// The command table as text: the same entries `tools/list` publishes.
 ///
@@ -94,9 +94,21 @@ pub(crate) const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "outline",
-        description: "列出当前文件的声明与标题",
+        description: "列出当前文件的声明与标题（只读；要开关大纲用 outline_on / outline_off）",
         args: &[],
         line: |_| "outline".to_owned(),
+    },
+    Tool {
+        name: "outline_on",
+        description: "打开左侧大纲栏",
+        args: &[],
+        line: |_| "outline on".to_owned(),
+    },
+    Tool {
+        name: "outline_off",
+        description: "收起左侧大纲栏",
+        args: &[],
+        line: |_| "outline off".to_owned(),
     },
     Tool {
         name: "history",
@@ -129,6 +141,12 @@ pub(crate) const TOOLS: &[Tool] = &[
         description: "设置文件的全文（分节，可直接写回 settings.conf）",
         args: &[],
         line: |_| "settings".to_owned(),
+    },
+    Tool {
+        name: "settings_get",
+        description: "读一个设置值；值后面跟一个 TAB 与它来自哪里（设置文件还是某个预设）",
+        args: &[("key", "string")],
+        line: |args| format!("settings get {}", args[0]),
     },
     Tool {
         name: "settings_set",
@@ -238,9 +256,17 @@ pub(crate) const TOOLS: &[Tool] = &[
     Tool { name: "redo", description: "重做一步", args: &[], line: |_| "redo".to_owned() },
     Tool {
         name: "typography",
-        description: "报告当前配置的字号与折行；给出 key value 时改为设置",
-        args: &[("setting", "string")],
-        line: |args| format!("typography {}", args[0]),
+        description: "报告当前配置的字号与折行；给出 key（size / wrap）与 value 时改为设置",
+        args: &[("key", "string"), ("value", "integer")],
+        line: |args| {
+            // Empty key asks without changing anything; a key alone asks that one setting, which
+            // is the `typography size` form the command line accepts.
+            match (args[0].is_empty(), args[1].is_empty()) {
+                (true, _) => "typography".to_owned(),
+                (false, true) => format!("typography {}", args[0]),
+                (false, false) => format!("typography {} {}", args[0], args[1]),
+            }
+        },
     },
     Tool {
         name: "fold",

@@ -33,9 +33,9 @@
 ```json
 {"id":1,"jsonrpc":"2.0","result":{"capabilities":{"resources":{},"tools":{}},"protocolVersion":"2024-11-05","serverInfo":{"name":"just-open","version":"0.1.0"}}}
 {"id":2,"jsonrpc":"2.0","result":{"content":[{"text":"1:1  ·  175 行\tUTF-8  ·  LF  ·  6359 B\n","type":"text"}],"isError":false}}
-{"id":3,"jsonrpc":"2.0","result":{"content":[{"text":"ok line 10\n","type":"text"}],"isError":false}}
+{"id":3,"jsonrpc":"2.0","result":{"content":[{"text":"line 10\n","type":"text"}],"isError":false}}
 {"id":4,"jsonrpc":"2.0","result":{"content":[{"text":"10:1  ·  175 行\tUTF-8  ·  LF  ·  6359 B\n","type":"text"}],"isError":false}}
-{"id":5,"jsonrpc":"2.0","result":{"contents":[{"mimeType":"text/plain","text":"*0\tclean\t默认\tD:\\CS\\Rust\\just-open\\src\\app\\outline.rs\n","uri":"justopen://tabs"}]}}
+{"id":5,"jsonrpc":"2.0","result":{"contents":[{"mimeType":"application/json","text":"{\"tabs\":[{\"index\":0,\"active\":true,\"dirty\":false,\"config\":\"默认\",\"path\":\"D:\\\\CS\\\\Rust\\\\just-open\\\\src\\\\app\\\\outline.rs\"}]}","uri":"justopen://tabs"}]}}
 {"error":{"code":-32602,"message":"没有这个工具：nope"},"id":6,"jsonrpc":"2.0"}
 {"error":{"code":-32601,"message":"不支持的方法：nonsense"},"id":7,"jsonrpc":"2.0"}
 ```

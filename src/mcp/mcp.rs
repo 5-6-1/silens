@@ -165,7 +165,12 @@ fn tool_specs() -> Vec<Value> {
                     (*name).to_owned(),
                     json!({"type": kind, "description": name.to_string()}),
                 );
-                required.push(Value::String((*name).to_owned()));
+                // An optional argument is described but not demanded: a host that validates
+                // against this schema must not refuse `read 10`, which the command line reads
+                // as "from line ten on".
+                if !OPTIONAL.contains(name) {
+                    required.push(Value::String((*name).to_owned()));
+                }
             }
             json!({
                 "name": tool.name,

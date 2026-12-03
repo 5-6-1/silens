@@ -7,7 +7,9 @@ use serde_json::{Value, json};
 
 /// The `tabs` answer as objects, in the order the window reports them.
 pub(crate) fn tabs_of(answer: &str) -> Value {
-    Value::Array(answer.lines().filter_map(row_of).collect())
+    // An object with one named list, not a bare array: `matches` already answers with an object,
+    // and a host that iterates `tabs` should not have to know which resources are arrays today.
+    json!({"tabs": answer.lines().filter_map(row_of).collect::<Vec<Value>>()})
 }
 
 /// The active tab alone, or `null` when nothing is open.
@@ -53,11 +55,12 @@ mod tests {
     fn a_tab_row_becomes_fields_instead_of_a_table() {
         let answer = "*1\tdirty\tMarkdown\tC:\\notes\\a b.md\n0\tclean\t默认\t\n";
         let tabs = tabs_of(answer);
-        assert_eq!(tabs[0]["path"], "C:\\notes\\a b.md", "a path with a space stays whole");
-        assert_eq!(tabs[0]["config"], "Markdown");
-        assert_eq!(tabs[0]["active"], true);
-        assert_eq!(tabs[1]["active"], false);
-        assert_eq!(tabs[1]["dirty"], false);
+        assert!(tabs["tabs"].is_array(), "the list is named: {tabs}");
+        assert_eq!(tabs["tabs"][0]["path"], "C:\\notes\\a b.md", "a path with a space stays whole");
+        assert_eq!(tabs["tabs"][0]["config"], "Markdown");
+        assert_eq!(tabs["tabs"][0]["active"], true);
+        assert_eq!(tabs["tabs"][1]["active"], false);
+        assert_eq!(tabs["tabs"][1]["dirty"], false);
         assert_eq!(active_tab(answer)["index"], 1);
         assert_eq!(active_tab("0\tclean\t默认\t\n"), Value::Null, "nothing open");
     }

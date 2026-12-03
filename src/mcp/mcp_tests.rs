@@ -47,6 +47,36 @@ mod tests {
     }
 
     #[test]
+    fn an_optional_argument_is_described_but_not_demanded() {
+        // A host validates tool arguments against this schema. Listing `to` as required made a
+        // legal `read 10` — "from line ten on" — refusable before it ever reached the window.
+        let specs = tool_specs();
+        let read = specs.iter().find(|spec| spec["name"] == json!("read")).expect("the read tool");
+        assert_eq!(read["inputSchema"]["required"], json!(["from"]));
+        assert!(read["inputSchema"]["properties"].get("to").is_some(), "still described");
+        let history =
+            specs.iter().find(|spec| spec["name"] == json!("history")).expect("the history tool");
+        assert_eq!(history["inputSchema"]["required"], json!([]));
+    }
+
+    #[test]
+    fn the_channel_commands_only_mcp_knew_are_now_tools() {
+        // `outline on|off` and `settings get` existed on `--cmd` and nowhere else, so a host could
+        // not reach them at all.
+        for name in ["outline_on", "outline_off", "settings_get"] {
+            assert!(TOOLS.iter().any(|tool| tool.name == name), "{name} has no tool entry");
+        }
+        let specs = tool_specs();
+        let outline_on =
+            specs.iter().find(|spec| spec["name"] == json!("outline_on")).expect("outline_on");
+        assert!(
+            outline_on["inputSchema"]["properties"]
+                .as_object()
+                .is_some_and(|properties| properties.is_empty())
+        );
+    }
+
+    #[test]
     fn an_unknown_method_is_a_jsonrpc_error_not_a_silent_drop() {
         let reply = dispatch("nonsense", &json!({}), &json!(7), &nobody()).expect("a reply");
         assert_eq!(reply["error"]["code"], -32601);

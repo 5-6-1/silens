@@ -212,13 +212,22 @@ pub(crate) fn run(args: &[String]) -> i32 {
     match send(&args.join(" ")) {
         Ok(answer) => {
             print!("{answer}");
-            if answer.starts_with("error") { 1 } else { 0 }
+            exit_code(&answer)
         }
         Err(message) => {
             eprintln!("{message}");
             2
         }
     }
+}
+
+/// Whether an answer is a refusal.
+///
+/// Only the colon counts. `history` prints one row per message and a message may itself be an
+/// error (`error\t保存失败`), so testing for the bare word made *reading* the history exit 1
+/// whenever its newest entry happened to be a failure.
+fn exit_code(answer: &str) -> i32 {
+    if answer.starts_with("error:") { 1 } else { 0 }
 }
 
 /// One command line to the running instance, one answer back.
