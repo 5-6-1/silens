@@ -8,7 +8,9 @@
 //! The row stays short on purpose: every icon is a promise that the command is worth its width,
 //! so a tool only exists here when it has an `Action` behind it and a key in the menus. Save,
 //! undo, redo and find are not among them: they are keys the hand already knows, and a button
-//! for each of them only crowded out the ones that are not.
+//! for each of them only crowded out the ones that are not. Find is the one exception the reader
+//! asked for: a bar with a single tool and a "hide all" row underneath is not a bar, it is a menu
+//! with one entry, and finding something is the command a hand away from the keyboard reaches for.
 
 use super::icons::Glyph;
 use crate::*;
@@ -17,16 +19,20 @@ use crate::*;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Tool {
     Goto,
+    Find,
+    Wrap,
 }
 
 impl Tool {
     /// Every tool, in the order the 视图 menu lists them.
-    pub(crate) const ALL: [Self; 1] = [Self::Goto];
+    pub(crate) const ALL: [Self; 3] = [Self::Goto, Self::Find, Self::Wrap];
 
     /// The name the settings file uses.
     pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Goto => "goto",
+            Self::Find => "find",
+            Self::Wrap => "wrap",
         }
     }
 
@@ -34,6 +40,8 @@ impl Tool {
     pub(crate) fn label(self) -> &'static str {
         match self {
             Self::Goto => "跳行",
+            Self::Find => "查找",
+            Self::Wrap => "自动折行",
         }
     }
 
@@ -41,12 +49,16 @@ impl Tool {
     pub(crate) fn shortcut(self) -> &'static str {
         match self {
             Self::Goto => "Ctrl+G / F4",
+            Self::Find => "Ctrl+F",
+            Self::Wrap => "Alt+Z",
         }
     }
 
     pub(crate) fn glyph(self) -> Glyph {
         match self {
             Self::Goto => Glyph::Goto,
+            Self::Find => Glyph::Find,
+            Self::Wrap => Glyph::Wrap,
         }
     }
 
@@ -54,6 +66,8 @@ impl Tool {
     pub(crate) fn action(self) -> Action {
         match self {
             Self::Goto => Action::Goto,
+            Self::Find => Action::Find,
+            Self::Wrap => Action::Wrap,
         }
     }
 

@@ -43,7 +43,11 @@ fn every_configured_tool_draws_a_button() {
         (width_for(&["goto", "no_such_tool"]) - one).abs() < 0.5,
         "an unknown name must take no room"
     );
-    // Save, undo, redo and find are keys, not buttons: a settings file that still names them
-    // must draw nothing rather than a row of icons the reader asked to be rid of.
-    assert_eq!(width_for(&["save", "undo", "redo", "find"]), 0.0);
+    // Save, undo and redo are keys, not buttons: a settings file that still names them must draw
+    // nothing rather than a row of icons the reader asked to be rid of. Find is a tool now (the
+    // bar had exactly one, which made the 视图 submenu a menu with one entry), so it draws one.
+    assert_eq!(width_for(&["save", "undo", "redo"]), 0.0);
+    let find = width_for(&["find"]);
+    assert!((find - one).abs() < 0.5, "find is one button wide, was {find}");
+    assert!(width_for(&["wrap"]) > 20.0, "wrap is a button too");
 }
