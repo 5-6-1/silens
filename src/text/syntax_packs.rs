@@ -83,7 +83,7 @@ fn build() -> SyntaxSet {
 pub(crate) fn report() -> String {
     let files = files();
     if files.is_empty() {
-        return "no syntax packs\n".to_owned();
+        return "0\t没有语法包\n".to_owned();
     }
     let mut out = String::new();
     for (path, shipped) in files {

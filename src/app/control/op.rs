@@ -112,6 +112,8 @@ impl Op {
             | Command::View
             // Answered where it arrives: the keys are queued for the window, not applied here.
             | Command::Keys(_)
+            // Answered where it arrives: the sentence is the whole answer, nothing moves.
+            | Command::Usage(_)
             | Command::Unknown(_) => return None,
         })
     }

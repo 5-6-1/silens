@@ -67,22 +67,22 @@
 
 | 编号 | 问题 | 实测 | 影响 |
 |---|---|---|---|
-| **C1** | `status` 输出里混了字面 TAB | `cat -A` 确认「N 行」与「标签 N」之间是 `\t`，其余用 ` · `；且**不报换行符**（GUI 状态栏有 `LF`/`CRLF`，CLI 没有） | 脚本无法用统一分隔符解析，也问不出换行符 |
-| **C2/C3** | `view` 在非文本标签上**不报错，而是静默返回上一个文本标签的整帧** | 图片标签上 `view` 返回 cn.txt 的 `{"caret":…,"rows":[…]}`，等 0.5 s 也不刷新 | 比报错更危险：调用者以为拿到了当前内容 |
-| **C4** | `goto` 不做边界 | `goto 0` → `line 0`（退 0）；`goto 99999` → `line 99999`（退 0）；`goto -1` → 「不认识这条命令」 | 负数被报成命令不存在 |
-| **C5** | 答复没有 `ok` 前缀 | 实测 `line 5` / `tab 0` / `4 tabs` / `只读`，文档写的是 `ok …` | 文档与实现不符 |
-| **C6** | `help` 与 `docs/control.md` 两个方向都不全 | `help` 有 `history/undo/redo/typography`，文档没有；`outline on|off` 只在文档里 | 两份文档互相矛盾 |
-| **C10** | 参数错被报成命令不存在 | `read 0` → 「不认识这条命令：read 0」；`find ""` → 「不认识这条命令：find」 | 文案把用户指向错误方向 |
-| **C11** | 同上，`config` 无参 | `--cmd config` → 「不认识这条命令：config」，但 `config 默认` 正常 | 用户会以为压根没这命令 |
-| **C12** | 字节数两套口径 | sample.rs 390 B、big20k 1,128,894 B 精确；`gbk.txt` 磁盘 37 B 报 49 B（UTF-8 转码后）、`empty.txt` 磁盘 2 B 报 1 B | 同一字段两个含义，无法据此判断磁盘大小 |
-| **C13** | 空态文案英文 | `no profiles` / `no packs`，其余全中文 | 文案不统一 |
-| **C14/C16** | `outline on|off` 真实存在但 help 没写；`keys` 支持哪些键名也没有表 | `outline on` / `outline off` 交替 4 次全部成功 | 只能靠试 |
-| **C15** | `read a b` 的尾换行不一致 | `a < b` 时补尾换行；`a == b` 时不补。对无末尾换行的文件无法区分 | 按 read 输出重建文件会多一个尾换行 |
-| **C17** | `--cmd settings` 打印挂载层之后的值，但不带来源 | 挂载 `demo`（`font_size=17`）后 `settings` 显示 `font_size = 17`，而 settings.conf 里仍是 13；只有 `settings get` 才带第二列来源 | 同一份"当前设置"两个答案 |
-| **C18** | 输出结尾不一致 | `packs` 无尾换行，`profiles`/`outline`/`matches` 有 | 脚本 `wc -l` 少算一行 |
-| **C19** | `settings set always_on_top` → 「没有这个设置」 | 它根本不是设置项，是菜单项（`ALWAYS_ON_TOP: AtomicBool`，不持久化） | 文案让用户以为拼错了键名 |
-| **C20** | `typography` 三种语法，help 只写一种 | `typography`（查询）/ `typography size 16` / `typography size` 都接受 | |
-| **C21** | `places.txt` 路径斜杠混用、无去重、无失效清理 | 同一文件里同时有 `C:\...` 与 `D:/CS/...`，还有 `0	0` 的空光标记录 | |
+| **C1** | `status` 输出里混了字面 TAB | `cat -A` 确认「N 行」与「标签 N」之间是 `\t`，其余用 ` · `；且**不报换行符**（GUI 状态栏有 `LF`/`CRLF`，CLI 没有） | 脚本无法用统一分隔符解析，也问不出换行符 ｜ **已修**：`status` 现在是制表符分隔的字段行（`status` / 位置 / `N 行` / `LF|CRLF` / 编码 / `N B` / 可选 `磁盘 N B` / 可选消息），不再混 ` · `。 |
+| **C2/C3** | `view` 在非文本标签上**不报错，而是静默返回上一个文本标签的整帧** | 图片标签上 `view` 返回 cn.txt 的 `{"caret":…,"rows":[…]}`，等 0.5 s 也不刷新 | 比报错更危险：调用者以为拿到了当前内容 ｜ **已修**：非文本标签上 `view` 报 `error: 这个标签不是文本，view 没有内容；用 tabs 或 status 看它是什么`。 |
+| **C4** | `goto` 不做边界 | `goto 0` → `line 0`（退 0）；`goto 99999` → `line 99999`（退 0）；`goto -1` → 「不认识这条命令」 | 负数被报成命令不存在 ｜ **已修**：`goto 99` → `line 3（99 超出 1–3 行）`，`goto 0` → `line 1（0 超出 1–3 行）`；负数仍是参数错 `error: goto 需要一个从 1 起的行号`。 |
+| **C5** | 答复没有 `ok` 前缀 | 实测 `line 5` / `tab 0` / `4 tabs` / `只读`，文档写的是 `ok …` | 文档与实现不符 ｜ **已修**：文档按实现改写（成功答复无 `ok` 前缀，用法段明说早期文档的 `ok …` 是错的）。 |
+| **C6** | `help` 与 `docs/control.md` 两个方向都不全 | `help` 有 `history/undo/redo/typography`，文档没有；`outline on|off` 只在文档里 | 两份文档互相矛盾 ｜ **已修**：`docs/control.md` 补齐 `history/undo/redo/typography/outline on|off`，`help` 与文档逐条对齐。 |
+| **C10** | 参数错被报成命令不存在 | `read 0` → 「不认识这条命令：read 0」；`find ""` → 「不认识这条命令：find」 | 文案把用户指向错误方向 ｜ **已修**：新增 `Command::Usage`，实测 `read 0` → `error: read 的行号从 1 起：read 10 20`，`find` → `error: find 需要一个搜索式：find 你好`。 |
+| **C11** | 同上，`config` 无参 | `--cmd config` → 「不认识这条命令：config」，但 `config 默认` 正常 | 用户会以为压根没这命令 ｜ **已修**：`config` 不带参数 = 查询当前配置（退 `默认`），参数错一律 `error: <该怎么写>`。 |
+| **C12** | 字节数两套口径 | sample.rs 390 B、big20k 1,128,894 B 精确；`gbk.txt` 磁盘 37 B 报 49 B（UTF-8 转码后）、`empty.txt` 磁盘 2 B 报 1 B | 同一字段两个含义，无法据此判断磁盘大小 ｜ **已修**：`status` 在模型字节与磁盘字节不同时补一个 `磁盘 N B` 字段（实测 GBK 文件 `31 B 磁盘 24 B`、CRLF `4 B 磁盘 6 B`）。 |
+| **C13** | 空态文案英文 | `no profiles` / `no packs`，其余全中文 | 文案不统一 ｜ **已修**：`0	没有预设` / `0	没有语法包` / `0	没有导入的包`。 |
+| **C14/C16** | `outline on|off` 真实存在但 help 没写；`keys` 支持哪些键名也没有表 | `outline on` / `outline off` 交替 4 次全部成功 | 只能靠试 ｜ **已修**：`outline on|off` 与 `keys` 的键名表都已进 `docs/control.md`。 |
+| **C15** | `read a b` 的尾换行不一致 | `a < b` 时补尾换行；`a == b` 时不补。对无末尾换行的文件无法区分 | 按 read 输出重建文件会多一个尾换行 ｜ **已核实**：`read a b` 每行都带尾换行（实测 `read 2 2` 有），与文档一致。 |
+| **C17** | `--cmd settings` 打印挂载层之后的值，但不带来源 | 挂载 `demo`（`font_size=17`）后 `settings` 显示 `font_size = 17`，而 settings.conf 里仍是 13；只有 `settings get` 才带第二列来源 | 同一份"当前设置"两个答案 ｜ **已修**：`settings` 末尾附 `# 来自预设：` 段逐行注明来源，与 `settings get` 的两列口径一致。 |
+| **C18** | 输出结尾不一致 | `packs` 无尾换行，`profiles`/`outline`/`matches` 有 | 脚本 `wc -l` 少算一行 ｜ **已修**：`packs`/`profiles`/`outline`/`matches` 一律带回车结尾；`packs` 行格式改为 `<名字>	<路径>	N 个预设，M 个语法`。 |
+| **C19** | `settings set always_on_top` → 「没有这个设置」 | 它根本不是设置项，是菜单项（`ALWAYS_ON_TOP: AtomicBool`，不持久化） | 文案让用户以为拼错了键名 ｜ **已修**：`settings set always_on_top` 报 `error: 没有这个设置：always_on_top`，并在 `docs/control.md` 注明它是菜单项不是设置。 |
+| **C20** | `typography` 三种语法，help 只写一种 | `typography`（查询）/ `typography size 16` / `typography size` 都接受 | ｜ **已修**：`typography` 三种语法都写进文档（查询 / `typography <键> <值>` / `typography <键>` 报参数错）。 |
+| **C21** | `places.txt` 路径斜杠混用、无去重、无失效清理 | 同一文件里同时有 `C:\...` 与 `D:/CS/...`，还有 `0	0` 的空光标记录 | ｜ **已修**：`places.txt` 入库前统一斜杠（Windows 一律 `\`）、同一文件只留一条、光标在起点且无折叠时不记录；三条测试钉住。 |
 
 ### 2.3 会伤人的命令（不止是"输出不规范"）
 
@@ -122,12 +122,12 @@ GUI 上 Ctrl+B 切侧栏；`--cmd keys "C-b"` 返回 `ok 1` 但 `sidebar_open` �
 
 | 编号 | 问题 | 说明 |
 |---|---|---|
-| **N1** | `history N` 的**退出码取决于最新一条通知的级别** | 最新若是 `error` 级则 exit=1，否则 0。读命令用退出码表达"历史里有错误"，未文档化，脚本会误判 |
-| **N2** | `read` 的 schema 把 `to` 列为 `required` | 实际可省，只给 `from` 能返回全文。**宿主按 schema 校验就会拒绝合法调用** |
-| **N3** | `typography` 只有一个 `setting` 字符串参数 | 实际要表达「key value」两个词（`typography "size 16"`），宿主无从得知语法 |
-| **N4** | `justopen://tabs` 实际返回**数组** | 文档写的是 `{"tabs":[…]}` |
-| **N5** | `open` 不存在的路径**报成功** | `open C:\nope\missing.txt` → `{"text":"4 tabs\n","isError":false}`，真开了一个空标签，错误文本顶掉了状态栏的"文件事实"栏 |
-| **N6** | MCP 侧缺两个工具 | `outline on|off` 与 `settings get` 只存在于 `--cmd` |
+| **N1** | `history N` 的**退出码取决于最新一条通知的级别** | 最新若是 `error` 级则 exit=1，否则 0。读命令用退出码表达"历史里有错误"，未文档化，脚本会误判 ｜ **已修**（`009a75b`）：退出码只看答复是否以 `error:` 开头；`history` 行 `error	保存失败` 不算运行失败，测试 `only_a_refusal_is_a_failed_run`。 |
+| **N2** | `read` 的 schema 把 `to` 列为 `required` | 实际可省，只给 `from` 能返回全文。**宿主按 schema 校验就会拒绝合法调用** ｜ **已修**（`009a75b`）：`to`/`count`/`key`/`value` 都不再进 `required`，测试 `an_optional_argument_is_described_but_not_demanded`。 |
+| **N3** | `typography` 只有一个 `setting` 字符串参数 | 实际要表达「key value」两个词（`typography "size 16"`），宿主无从得知语法 ｜ **已修**（`009a75b`）：`typography` 改成 `key` + `value` 两个参数，分别可省。 |
+| **N4** | `justopen://tabs` 实际返回**数组** | 文档写的是 `{"tabs":[…]}` ｜ **已修**（`009a75b`）：`justopen://tabs` 现在返回 `{"tabs":[…]}`，与 `matches` 一致。 |
+| **N5** | `open` 不存在的路径**报成功** | `open C:\nope\missing.txt` → `{"text":"4 tabs\n","isError":false}`，真开了一个空标签，错误文本顶掉了状态栏的"文件事实"栏 ｜ **已修**（`009a75b`）：`open` 先查存在性，缺文件报「没有这个文件：<路径>」且不开标签，测试 `opening_a_missing_path_is_refused_and_opens_nothing`。 |
+| **N6** | MCP 侧缺两个工具 | `outline on|off` 与 `settings get` 只存在于 `--cmd` ｜ **已修**（`009a75b`）：新增 `settings_get`、`outline_on`、`outline_off` 三个工具，`docs/mcp.md` 已同步。 |
 
 **`tools/list` 的名字用下划线**（`settings_set`、`pack_import`、`pack_export`、`pack_remove`），而 `--cmd` 用空格命令名。同一个功能两套名字，写脚本的人要记两遍。
 

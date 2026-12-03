@@ -81,9 +81,16 @@ pub(crate) enum Command {
     Quit,
     /// `keys <spec>`: type into the window as if the reader had pressed these keys.
     Keys(String),
+    /// A verb that exists, given arguments it cannot use: the text says what shape it wants.
+    /// Reporting these as `Unknown` told a caller its spelling was wrong when the verb was
+    /// right, and left it to guess the syntax (#C10, #C11, #C19).
+    Usage(String),
     /// Something the parser did not understand.
     Unknown(String),
 }
+
+/// The shape a `settings` line wants, said once and asked for from three places.
+const SETTINGS_SHAPE: &str = "settings 的用法：settings / settings get 键 / settings set 键 值";
 
 impl Command {
     /// Parse one command line.
@@ -97,13 +104,16 @@ impl Command {
             "tabs" => Self::Tabs,
             "status" => Self::Status,
             "open" if !rest.is_empty() => Self::Open(PathBuf::from(rest)),
+            "open" => Self::Usage("open 需要一个文件路径：open notes.md".to_owned()),
             "goto" => rest
                 .parse::<usize>()
                 .map(Self::Goto)
-                .unwrap_or_else(|_| Self::Unknown(line.to_owned())),
+                .unwrap_or_else(|_| Self::Usage("goto 需要一个从 1 起的行号：goto 12".to_owned())),
             "find" if !rest.is_empty() => Self::Find(rest.to_owned()),
+            "find" => Self::Usage("find 需要一个搜索式：find 你好".to_owned()),
             "matches" => Self::Matches,
             "view" if rest.is_empty() => Self::View,
+            "view" => Self::Usage("view 不带参数".to_owned()),
             "select" => {
                 // Two numbers, both byte offsets.
                 let mut parts = rest.split_whitespace();
@@ -112,7 +122,7 @@ impl Command {
                     parts.next().and_then(|end| end.parse().ok()),
                 ) {
                     (Some(start), Some(end)) => Self::Select(start, end),
-                    _ => Self::Unknown(line.to_owned()),
+                    _ => Self::Usage("select 需要两个字节偏移：select 0 5".to_owned()),
                 }
             }
             "insert" => {
@@ -126,26 +136,27 @@ impl Command {
                     (Some(row), Some(column), Some(text)) if !text.is_empty() => {
                         Self::Insert(row, column, text.to_owned())
                     }
-                    _ => Self::Unknown(line.to_owned()),
+                    _ => Self::Usage("insert 需要行号、列号和文本：insert 3 1 你好".to_owned()),
                 }
             }
             "replace" => match rest.split_once(char::is_whitespace) {
                 Some((query, text)) => Self::Replace(query.to_owned(), text.to_owned()),
-                None => Self::Unknown(line.to_owned()),
+                None => Self::Usage("replace 需要搜索式和替换文本：replace 旧 新".to_owned()),
             },
-            "config" if !rest.is_empty() => Self::Config(rest.to_owned()),
+            // No name asks which configuration is in force, instead of looking like a typo.
+            "config" => Self::Config(rest.to_owned()),
             "syntax" => Self::Syntax(rest.to_owned()),
             "outline" if rest.is_empty() => Self::Outline,
             "outline" => match rest {
                 "on" => Self::OutlinePanel(true),
                 "off" => Self::OutlinePanel(false),
-                _ => Self::Unknown(line.to_owned()),
+                _ => Self::Usage("outline 只能带 on 或 off：outline off".to_owned()),
             },
             "history" if rest.is_empty() => Self::History(None),
             "history" => rest
                 .parse::<usize>()
                 .map(|count| Self::History(Some(count)))
-                .unwrap_or_else(|_| Self::Unknown(line.to_owned())),
+                .unwrap_or_else(|_| Self::Usage("history 需要一个条数：history 3".to_owned())),
             "settings" => match rest.split_once(char::is_whitespace) {
                 None if rest.is_empty() => Self::Settings,
                 Some(("get", key)) if !key.trim().is_empty() => {
@@ -159,9 +170,9 @@ impl Command {
                     None if !pair.trim().is_empty() => {
                         Self::SettingsSet(pair.trim().to_owned(), String::new())
                     }
-                    None => Self::Unknown(line.to_owned()),
+                    None => Self::Usage(SETTINGS_SHAPE.to_owned()),
                 },
-                _ => Self::Unknown(line.to_owned()),
+                _ => Self::Usage(SETTINGS_SHAPE.to_owned()),
             },
             "undo" => Self::Undo,
             "redo" => Self::Redo,
@@ -173,19 +184,26 @@ impl Command {
                     (None, None) => Self::Read(None, None),
                     (Some(Ok(from)), None) if from > 0 => Self::Read(Some(from), None),
                     (Some(Ok(from)), Some(Ok(to))) if from > 0 => Self::Read(Some(from), Some(to)),
-                    _ => Self::Unknown(line.to_owned()),
+                    _ => Self::Usage("read 的行号从 1 起：read 10 20".to_owned()),
                 }
             }
             "tab" => rest
                 .parse::<usize>()
                 .map(Self::Tab)
-                .unwrap_or_else(|_| Self::Unknown(line.to_owned())),
+                .unwrap_or_else(|_| Self::Usage("tab 需要一个从 1 起的编号：tab 2".to_owned())),
             "typography" => match rest.split_once(' ') {
                 Some((key, value)) => match value.trim().parse() {
                     Ok(value) => Self::Typography(Some((key.trim().to_owned(), value))),
-                    Err(_) => Self::Unknown(line.to_owned()),
+                    Err(_) => {
+                        Self::Usage("typography 的值需要一个数字：typography body 14".to_owned())
+                    }
                 },
-                None => Self::Typography(None),
+                // A bare `typography` asks for every value; `typography body` without a number
+                // used to be answered as that same question, dropping the key (#C11).
+                None if rest.is_empty() => Self::Typography(None),
+                None => {
+                    Self::Usage("typography 需要一个键和一个数字：typography body 14".to_owned())
+                }
             },
             "save" => Self::Save,
             "close" => Self::Close,
@@ -200,20 +218,26 @@ impl Command {
                 Some(("remove", name)) => Self::PackRemove(name.trim().to_owned()),
                 Some(("export", both)) => match both.trim().split_once(' ') {
                     Some((name, path)) => Self::PackExport(name.to_owned(), path.to_owned()),
-                    None => Self::Unknown(line.to_owned()),
+                    None => Self::Usage(
+                        "pack export 需要名字和路径：pack export 我的 x.json".to_owned(),
+                    ),
                 },
-                _ => Self::Unknown(line.to_owned()),
+                _ => Self::Usage(
+                    "pack 的用法：pack import 路径 / pack export 名字 路径 / pack remove 名字"
+                        .to_owned(),
+                ),
             },
             "fold" => match rest {
                 "" => Self::Fold(None),
                 rest => match rest.parse::<usize>() {
                     Ok(line) if line > 0 => Self::Fold(Some(line)),
-                    _ => Self::Unknown(line.to_owned()),
+                    _ => Self::Usage("fold 只带一个从 1 起的行号：fold 12".to_owned()),
                 },
             },
             "unfold" => Self::Unfold,
             "quit" => Self::Quit,
             "keys" if !rest.is_empty() => Self::Keys(rest.to_owned()),
+            "keys" => Self::Usage("keys 需要键位：keys \"Ctrl+S\"".to_owned()),
             _ => Self::Unknown(line.to_owned()),
         }
     }
@@ -241,10 +265,38 @@ mod tests {
 
     #[test]
     fn a_malformed_command_is_reported_not_guessed() {
-        assert!(matches!(Command::parse("goto abc"), Command::Unknown(_)));
-        assert!(matches!(Command::parse("open"), Command::Unknown(_)));
-        assert!(matches!(Command::parse("find"), Command::Unknown(_)));
         assert!(matches!(Command::parse(""), Command::Unknown(_)));
         assert!(matches!(Command::parse("nonsense"), Command::Unknown(_)));
+    }
+
+    /// A verb the parser knows, given arguments it cannot use, must say how it is spelled:
+    /// "不认识这条命令" made the reader doubt the verb, which was spelled right (#C10).
+    #[test]
+    fn a_bad_argument_says_how_the_verb_is_spelled() {
+        for (line, verb) in [
+            ("goto abc", "goto"),
+            ("goto", "goto"),
+            ("open", "open"),
+            ("find", "find"),
+            ("select 3", "select"),
+            ("insert 3", "insert"),
+            ("replace 旧", "replace"),
+            ("tab x", "tab"),
+            ("history x", "history"),
+            ("outline sideways", "outline"),
+            ("typography body", "typography"),
+            ("pack", "pack"),
+            ("keys", "keys"),
+            ("settings set", "settings"),
+        ] {
+            match Command::parse(line) {
+                Command::Usage(text) => {
+                    assert!(text.starts_with(verb), "{line} 的建议没提到动词：{text}")
+                }
+                other => panic!("{line} 应报用法，实际是 {other:?}"),
+            }
+        }
+        // A bare `config` asks which configuration is in force, the way a bare `syntax` does.
+        assert_eq!(Command::parse("config"), Command::Config(String::new()));
     }
 }

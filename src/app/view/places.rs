@@ -30,6 +30,19 @@ impl Caret {
     }
 }
 
+/// One spelling of a path, so one file is one entry: the same file arrives as `C:\\a.txt` from
+/// a dialog and `D:/a.txt` from a command line, and both spellings made two entries (#C21).
+fn one_spelling(file: &str) -> String {
+    #[cfg(windows)]
+    {
+        file.replace('/', "\\")
+    }
+    #[cfg(not(windows))]
+    {
+        file.to_owned()
+    }
+}
+
 /// One remembered file: where it was left, which blocks were folded, and its path.
 struct Remembered {
     file: String,
@@ -72,6 +85,7 @@ impl Places {
 
     /// The place remembered for a file, if the reader has been there before.
     pub(crate) fn get(&self, file: &str) -> Option<Caret> {
+        let file = one_spelling(file);
         self.entries.iter().rev().find(|entry| entry.file == file).map(|entry| entry.caret)
     }
 
@@ -82,6 +96,7 @@ impl Places {
 
     /// The blocks the reader had folded in a file, as `(start, end)` rows.
     pub(crate) fn folds(&self, file: &str) -> Vec<(usize, usize)> {
+        let file = one_spelling(file);
         self.entries
             .iter()
             .rev()
@@ -93,8 +108,9 @@ impl Places {
     /// Remember where a file was left and which blocks were folded, and move it to the front of
     /// forgetting.
     pub(crate) fn record(&mut self, file: &str, caret: Caret, folds: Vec<(usize, usize)>) {
+        let file = one_spelling(file);
         self.entries.retain(|entry| entry.file != file);
-        self.entries.push_back(Remembered { file: file.to_owned(), caret, folds });
+        self.entries.push_back(Remembered { file, caret, folds });
         while self.entries.len() > MAX {
             self.entries.pop_front();
         }
@@ -129,6 +145,10 @@ impl Places {
     fn render(&self) -> String {
         let mut text = String::new();
         for entry in &self.entries {
+            // `0 TAB 0` with nothing folded says nothing: the reader had not moved (#C21).
+            if entry.caret.is_start() && entry.folds.is_empty() {
+                continue;
+            }
             let folds = entry
                 .folds
                 .iter()
@@ -304,5 +324,27 @@ mod tests {
     fn a_caret_at_the_top_is_recognised_as_no_place_at_all() {
         assert!(Caret { row: 0, column: 0 }.is_start());
         assert!(!Caret { row: 0, column: 3 }.is_start());
+    }
+
+    /// One file spelled two ways is one entry, and asks its place either way (#C21).
+    #[test]
+    fn one_file_spelled_two_ways_is_one_entry() {
+        let mut places = Places::default();
+        record(&mut places, "D:/CS/x.txt", 5, 2);
+        record(&mut places, "D:\\CS\\x.txt", 9, 1);
+        assert_eq!(places.render().lines().count(), 1, "{}", places.render());
+        assert_eq!(places.get("D:/CS/x.txt"), Some(Caret { row: 9, column: 1 }));
+        assert_eq!(places.get("D:\\CS\\x.txt"), Some(Caret { row: 9, column: 1 }));
+    }
+
+    /// A place at the very start, with nothing folded, is not a place: it is a file name (#C21).
+    #[test]
+    fn a_place_at_the_start_is_not_written_down() {
+        let mut places = Places::default();
+        record(&mut places, "a.txt", 0, 0);
+        record(&mut places, "b.txt", 4, 0);
+        let text = places.render();
+        assert!(!text.contains("a.txt"), "the empty place is left out: {text}");
+        assert!(text.contains("b.txt"), "{text}");
     }
 }

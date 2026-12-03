@@ -22,7 +22,7 @@ impl crate::App {
             ));
         }
         if out.is_empty() {
-            out.push_str("no profiles\n");
+            out.push_str("0\t没有预设\n");
         }
         out
     }

@@ -10,40 +10,50 @@ just-open --cmd goto 1200       # 跳到第 1200 行
 just-open --cmd find TARGET     # 在当前文件里查找，读回命中行号与列
 ```
 
-一条命令、若干行回复、制表符分隔；`error:` 开头表示失败，退出码非 0。
+一条命令、若干行回复、制表符分隔，每行以换行结尾；`error:` 开头表示失败，退出码非 0。
+成功答复**没有** `ok` 前缀（本文件早期版本写成了 `ok …`，照它写脚本会匹配不到）。
 
 ## 命令
 
 | 命令 | 回复 |
 |---|---|
-| `status` | `<行>:<列>  ·  <总行数> 行  ·  <编码>  ·  <BOM/CRLF>  ·  <大小>` 后接一列文件事实 |
-| `tabs` | 每个标签一行：`序号  脏/净  配置  路径` |
-| `open <path>` | `ok <标签数>`；已打开的文件会切过去 |
-| `goto <line>` | `ok line <n>`（1 基） |
-| `find <text>` | `matches  <数量>[  搜索中]`，其后每行一个 `行号  列`（最多 50 条） |
-| `matches` | 同上，但不重新搜索——长文件还在扫时用它接着问 |
-| `select <start> <end>` | `ok selected <start>..<end>`（字节偏移，与 `find` 同一坐标系） |
-| `insert <row> <column> <text>` | `ok inserted at <byte>, caret <byte>`；行号 1 基，列是字符列 |
-| `replace <query> <text>` | `ok replaced <n>`（字面量替换全部） |
-| `config <name>` | `ok <规范名>`；不认识的名字报 `error:` |
-| `syntax <lang>` | `ok <后缀> -> <语言>`；空语言清除设置并回到自动 |
-| `save` | `ok saved` |
-| `fold [line]` | `ok folds <n> rows hidden <m>`；1 基行，省略用光标行，已折叠则该块展开。块的边界按后缀的规则算：Rust/JSON 数花括号，Python/YAML 按缩进，Ruby/Lua/Elixir 认 `def`…`end` |
-| `unfold` | `ok unfolded <n>`（打开的折叠数） |
+| `status` | 制表符分隔的字段：`status`、`<行>:<列>`（页面上没有行列时是 `表格`/`二进制`/`就绪`）、`<总行数> 行`、`LF` 或 `CRLF`、`<编码>`、`<字节> B`，模型与磁盘字节数不同时再跟 `磁盘 <字节> B`，最后是当前消息（载入进度、错误等）。字段之间只有制表符，界面状态栏里的 `·` 不会出现 |
+| `tabs` | 每个标签一行：`序号\t脏/净\t配置\t路径`；当前标签的序号前面有一个 `*` |
+| `open <path>` | `<标签数> tabs`；已打开的文件会切过去；路径不存在报 `error: 没有这个文件：…` |
+| `goto <line>` | `line <n>`（1 基）；超出范围时给 `line <n>（<原值> 超出 1–<总行数> 行）`，n 是真正落到的行 |
+| `find <text>` | `matches\t<数量>`（还在扫时后面多一列 `搜索中`），其后每行 `行号\t列`（最多 50 条） |
+| `matches` | 同上（`matches\t<数量>` + 每行 `行号\t列`），但不重新搜索——长文件还在扫时用它接着问 |
+| `select <start> <end>` | `selected <start>..<end>`（字节偏移，与 `find` 同一坐标系） |
+| `insert <row> <column> <text>` | `inserted at <byte>, caret <byte>`；行号 1 基，列是字符列 |
+| `replace <query> <text>` | `replaced <n>`（字面量替换全部） |
+| `config [name]` | `<规范名>`；不带名字是查询当前配置；不认识的名字报 `error: 没有这个配置：…` |
+| `syntax [lang]` | `<后缀> -> <语言>`；不带语言是查询，`syntax 自动` 清除设置并回到自动 |
+| `save` | `saved` |
+| `fold [line]` | `folds <n> rows hidden <m>`；1 基行，省略用光标行，已折叠则该块展开。块的边界按后缀的规则算：Rust/JSON 数花括号，Python/YAML 按缩进，Ruby/Lua/Elixir 认 `def`…`end` |
+| `unfold` | `unfolded <n>`（打开的折叠数） |
 | `read [from] [to]` | 文本本身：从第 `from` 行（1 基）到第 `to` 行，省略就是读到末尾。一次最多 4000 行，截断时末行是 `[已截断：只给了第 a–b 行，共 n 行]`；越界报 `error: 没有第 n 行` |
-| `tab <index>` | `ok tab <index>`；0 基，与 `tabs` 的序号一致，越界报 `error:` |
-| `profiles` | 每个预设一行：`名称  已挂载/可挂载  随程序提供/自己写的  键数  说明` |
+| `tab <index>` | `tab <index>`；0 基，与 `tabs` 的序号一致，越界报 `error:` |
+| `profiles` | 每个预设一行：`名称\t已挂载/可挂载\t随程序提供/自己写的\t键数\t说明`；没有就答 `0\t没有预设` |
 | `attach <name>` | `mounted: a, b`（新挂的排最后，因此可覆盖先前挂的值），立即生效 |
 | `detach <name>` | `mounted: …`；只从挂载表里去掉，文件保留 |
 | `remove <name>` | `removed <name>`；删除自己写的预设并卸载。随程序提供的只能 `detach` |
-| `syntaxes` | 每个语法包一行：`语法名  随程序提供/自己放的  路径`；解析失败的名字是 `—` |
-| `packs` | 每个导入过的包一行：`名字  说明  N profiles, M syntaxes`；没有就答 `no packs` |
-| `pack import <路径>` | `imported <名字>: N profiles, M syntaxes`。配置落到 `profiles/`，语法落到 `syntaxes/`，包本身留在 `manifests/` 里作记录 |
+| `syntaxes` | 每个语法包一行：`语法名\t随程序提供/自己放的\t路径`；解析失败的名字是 `—`；没有就答 `0\t没有语法包` |
+| `packs` | 每个导入过的包一行：`名字\t说明\tN 个预设，M 个语法`；没有就答 `0\t没有导入的包` |
+| `pack import <路径>` | `已导入 <名字>：N 个预设，M 个语法`。配置落到 `profiles/`，语法落到 `syntaxes/`，包本身留在 `manifests/` 里作记录 |
 | `pack export <名字> <路径>` | 把导入过的包原样写回一个文件，可以交给别人 |
 | `pack remove <名字>` | 删掉这个包以及它放下的那些文件（只删它自己在清单里写过的） |
-| `close` | `ok closed` |
-| `quit` | `ok bye`，窗口在下一帧关闭（有未保存内容时照例先问） |
-| `keys <spec>` | `ok <n>`：把 `spec` 排成的按键送进窗口，一帧一个，像读者亲手按。裸字符逐个输入（`4C` 是 `4` 再 `C`），组合键写 `C-x` `A-x` `S-x`，名字键写 `Enter` `Esc` `Tab` `Space` `Backspace` `Delete`；认不出的键报 `error:` |
+| `undo` | `undo caret <字节> dirty`（或 `clean`） |
+| `redo` | `redo caret <字节> dirty`（或 `clean`） |
+| `typography` | `<配置名> size <数> wrap <数>`（不带参数时就是查询） |
+| `typography <键> <值>` | 同上，改完再报一遍；键只有 `size`、`wrap`，其它报 `error: 没有这个参数：…` |
+| `history [n]` | 每个通知一行 `error`/`info` + 制表符 + 文本；没有就答 `0\t还没有消息` |
+| `outline` | 符号大纲，见下文「符号大纲」 |
+| `settings` | 整个设置文件的文本（含各预设层叠加后的有效值）；末尾另附 `# 来自预设：` 注释段，逐行写 `# <键> 来自 <预设>`，说清哪些值是挂载层给的 |
+| `settings get <键>` | `<值>`，值后面跟一个制表符与它来自哪里（哪个预设）；没有这个键报 `error:` |
+| `settings set <键> <值>` | `<键> = <值>`；不带值就是清除；没有这个键报 `error: 没有这个设置：…` |
+| `close` | `closed` |
+| `quit` | `bye`，窗口在下一帧关闭（有未保存内容时照例先问） |
+| `keys <spec>` | `<n>`：把 `spec` 排成的按键送进窗口，一帧一个，像读者亲手按。裸字符逐个输入（`4C` 是 `4` 再 `C`），组合键写 `C-x` `A-x` `S-x`，名字键写 `Enter` `Esc` `Tab` `Space` `Backspace` `Delete`；认不出的键报 `error:` |
 | `view` | JSON：界面最近一帧画了什么——可见行的文字、被选中的列段（`sel`/`other_sel`）、主光标与其他光标所在的行列（`caret`/`other_caret`）。它和绘制用的是同一套映射，所以"实际对、显示错"这类问题可以直接断言 |
 
 旧名字照常可用：`config 纯文本` 与 `config 高亮` 都落到「默认」。
@@ -56,22 +66,22 @@ just-open --cmd find TARGET     # 在当前文件里查找，读回命中行号�
 
 ```
 $ just-open --cmd status
-1:1  ·  3 行  ·  UTF-8  ·  CRLF  ·  32 B
+status	1:1	3 行	CRLF	UTF-8	32 B
 $ just-open --cmd goto 2
-ok line 2
+line 2
 $ just-open --cmd status
-2:1  ·  3 行  ·  UTF-8  ·  CRLF  ·  32 B
+status	2:1	3 行	CRLF	UTF-8	32 B
 $ just-open --cmd find TARGET
 matches	1
 2	6
 $ just-open --cmd insert 1 0 ">> "
-ok inserted at 0, caret 2
+inserted at 0, caret 2
 $ just-open --cmd save
-ok saved
+saved
 $ just-open --cmd config 只读
-ok 只读
+只读
 $ just-open --cmd syntax rust
-ok txt -> rust
+txt -> rust
 ```
 
 ## 失败路径
@@ -82,6 +92,8 @@ ok txt -> rust
 | 端口已死 | `连接不上 just-open（端口 …）；实例可能已经退出` | 2 |
 | 令牌不对 | 服务端回 `error: bad token` | 1 |
 | 命令不认识 | `error: 不认识这条命令：…` | 1 |
+| 命令认识、参数不对 | `error: <这个动词该怎么写>`，例如 `error: goto 需要一个从 1 起的行号：goto 12` | 1 |
+| `view` 的标签不是文本 | `error: 这个标签不是文本，view 没有内容；用 tabs 或 status 看它是什么` | 1 |
 | 窗口 20 s 未回答 | `error: the window did not answer` | 1 |
 | 对只读大文件 `insert`/`replace` | `error: 这个文件是只读的（大文件）…` | 1 |
 

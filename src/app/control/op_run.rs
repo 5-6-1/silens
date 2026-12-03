@@ -20,6 +20,20 @@ fn pack_reply(result: Result<String, String>) -> Reply {
 }
 
 impl App {
+    /// How many lines the active tab has, so `goto` can say when it could not go there.
+    fn active_rows(&self) -> Option<usize> {
+        let doc = self.tabs.get(self.active)?;
+        let state = self.state.get(self.active)?;
+        if state.file.binary == Some(true) {
+            return None;
+        }
+        let Data::Text(text) = doc.data() else {
+            return None;
+        };
+        // The model may hold the whole file; the window's count is only the loaded part.
+        Some(state.edit.editor.as_ref().map_or_else(|| text.line_count(), |doc| doc.line_count()))
+    }
+
     /// Do what the op asks, and say what happened. Every adapter (menu, `--cmd`, MCP) comes here.
     pub(crate) fn run(&mut self, op: Op) -> Reply {
         match op {
@@ -37,8 +51,19 @@ impl App {
                 if self.tabs.is_empty() {
                     return Reply::error("没有打开的标签");
                 }
-                self.jump_to_line(line);
-                Reply::ok(format!("line {line}"))
+                // A line past the end used to be echoed back as if the window had gone there:
+                // `goto 99999` answered `line 99999` and moved to the last line (#C4). Say what
+                // was actually done.
+                let Some(rows) = self.active_rows() else {
+                    return Reply::error("这个标签没有行号，goto 无从下手");
+                };
+                let target = line.clamp(1, rows.max(1));
+                self.jump_to_line(target);
+                if target == line {
+                    Reply::ok(format!("line {target}"))
+                } else {
+                    Reply::ok(format!("line {target}（{line} 超出 1–{rows} 行）"))
+                }
             }
             Op::Select { start, end } => self.op_select(start, end),
             Op::Insert { row, column, text } => self.op_insert(row, column, &text),

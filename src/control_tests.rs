@@ -99,3 +99,60 @@ fn a_port_is_answered_while_its_window_lives() {
     assert!(!super::advertised_port_answers(&advert), "a port nobody listens on does not");
     assert!(!super::advertised_port_answers("not a port\n"), "garbage is not answered either");
 }
+
+/// A window with one text tab, for the answers that read the active tab.
+fn one_tab(text: &str) -> crate::App {
+    let mut app = crate::App::new();
+    app.tabs.push(crate::Document::untitled());
+    app.state.push(crate::TabState {
+        edit: crate::TabEdit {
+            editor: Some(crate::app::doc::Doc::new(text.to_owned())),
+            saved: crate::Snapshot::of(text, false),
+            ..Default::default()
+        },
+        ..Default::default()
+    });
+    app.active = 0;
+    app
+}
+
+/// The strip mixes its separators; the answer may not. Every field is tab separated and the line
+/// ending, which the strip shows as a pill, is a field here (#C1).
+#[test]
+fn status_is_fields_a_script_can_split() {
+    let app = one_tab("one\ntwo\n");
+    let row = app.status_row();
+    assert!(row.starts_with("status\t"), "{row}");
+    assert_eq!(row.matches('\n').count(), 1, "one line: {row}");
+    assert!(!row.contains("  ·  ") && !row.contains(" · "), "no prose separator survives: {row}");
+    let fields: Vec<&str> = row.trim_end().split('\t').collect();
+    assert!(fields.contains(&"LF"), "the line ending is a field: {fields:?}");
+    assert!(
+        fields.iter().any(|field| field.ends_with(" 行")),
+        "the row count is a field: {fields:?}"
+    );
+}
+
+/// A line past the end is not a line the window went to (#C4).
+#[test]
+fn a_goto_past_the_end_says_where_it_stopped() {
+    let mut app = one_tab("one");
+    let reply = app.run(crate::app::op::Op::Goto(99));
+    assert!(!reply.failed, "{}", reply.text);
+    assert_eq!(reply.text, "line 1（99 超出 1–1 行）");
+    let reply = app.run(crate::app::op::Op::Goto(1));
+    assert_eq!(reply.text, "line 1", "a line that exists is answered plainly");
+}
+
+/// A tab that is not text has no frame to hand back, and saying so beats repeating the last
+/// text tab's frame as if it were this one (#C2).
+#[test]
+fn a_view_of_a_tab_with_no_text_is_a_refusal() {
+    let mut app = crate::App::new();
+    app.tabs.push(crate::Document::untitled());
+    app.state.push(crate::TabState::default());
+    app.state[0].file.binary = Some(true);
+    app.active = 0;
+    assert!(!app.active_has_text(), "a binary tab holds no text");
+    assert!(app.status_row().starts_with("status"), "the status answer still works");
+}

@@ -127,7 +127,7 @@ pub(crate) fn import(from: &Path) -> Result<String, String> {
     std::fs::write(dir.join(format!("{}.justopen-pack", pack.name)), text)
         .map_err(|error| format!("记不下这个包：{error}"))?;
     Ok(format!(
-        "imported {}: {} profiles, {} syntaxes",
+        "已导入 {}：{} 个预设，{} 个语法",
         pack.name,
         pack.profiles.len(),
         pack.syntaxes.len()
@@ -172,18 +172,18 @@ fn shipped(folder: &str, file: &str) -> bool {
     exe.join(dir).join(file).exists()
 }
 
-/// One line per imported pack: `名字  说明  N profiles, M syntaxes`.
+/// One line per imported pack: `名字\t说明\tN 个预设，M 个语法`, each ending in a newline.
 pub(crate) fn report() -> String {
     let packs = installed();
     if packs.is_empty() {
-        return "no packs".to_owned();
+        return "0\t没有导入的包\n".to_owned();
     }
     packs
         .iter()
         .map(|pack| {
             let about = if pack.about.is_empty() { "—" } else { pack.about.as_str() };
             format!(
-                "{}\t{}\t{} profiles, {} syntaxes",
+                "{}\t{}\t{} 个预设，{} 个语法\n",
                 pack.name,
                 about,
                 pack.profiles.len(),
@@ -191,7 +191,7 @@ pub(crate) fn report() -> String {
             )
         })
         .collect::<Vec<_>>()
-        .join("\n")
+        .join("")
 }
 
 #[cfg(test)]

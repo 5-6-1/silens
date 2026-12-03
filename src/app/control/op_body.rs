@@ -86,6 +86,11 @@ impl App {
     }
 
     pub(super) fn op_config(&mut self, name: &str) -> Reply {
+        // No name asks which configuration is in force, the way a bare `syntax` asks which
+        // grammar is: it used to answer "没有这个配置：" for an empty name, a riddle (#C11).
+        if name.is_empty() {
+            return Reply::ok(crate::CONFIGURES[self.resolved_config()].name());
+        }
         let Some(index) = configure::by_name(name) else {
             return Reply::error(format!("没有这个配置：{name}"));
         };

@@ -194,6 +194,47 @@ impl App {
         )
     }
 
+    /// `--cmd status`, as fields a script can split on tabs.
+    ///
+    /// The strip mixes its separators — a middle dot inside the facts, a tab between its columns
+    /// — so a caller could not tell where a field ended, and it never names the line ending
+    /// because the strip has a clickable pill for that (#C1). These are the strip's own words,
+    /// every separator a tab, the line ending added and the file's size named when the model's
+    /// byte count is not the file's (#C12).
+    pub(crate) fn status_row(&self) -> String {
+        let (left, message, right) = self.status_text();
+        let mut fields = vec!["status".to_owned()];
+        push_parts(&mut fields, &left);
+        if self.active_has_text() {
+            // A script has no pill to click, so the line ending has to be a field here.
+            fields.push(if self.active_uses_crlf() { "CRLF" } else { "LF" }.to_owned());
+        }
+        push_parts(&mut fields, &right);
+        // A file read through an encoding has a different length on disk than its text has in
+        // memory; quoting only one number claimed the file was a size it is not (#C12).
+        if let Some(disk) = self.disk_bytes_differ() {
+            fields.push(format!("磁盘 {disk} B"));
+        }
+        if let Some(message) = message {
+            fields.push(message);
+        }
+        fields.join("\t") + "\n"
+    }
+
+    /// The file's own size, when the model's byte count has stopped matching it.
+    fn disk_bytes_differ(&self) -> Option<u64> {
+        let doc = self.tabs.get(self.active)?;
+        let state = self.state.get(self.active)?;
+        if state.file.binary == Some(true) {
+            return None;
+        }
+        let Data::Text(_) = doc.data() else {
+            return None;
+        };
+        let model = state.edit.editor.as_ref().map_or(doc.size(), |doc| doc.len() as u64);
+        (model != doc.size()).then(|| doc.size())
+    }
+
     /// `200 × 120 · `, when the configuration shows a picture and its header says how big it is.
     ///
     /// `736 B` alone does not tell a 200×120 icon from a page scanned at 600 dpi, and decoding
@@ -207,5 +248,16 @@ impl App {
             .pixel_size(path)
             .map(|(width, height)| format!("{width} × {height}  ·  "))
             .unwrap_or_default()
+    }
+}
+
+/// Split the strip's text into fields: `  ·  ` separates columns, ` · ` separates the flags
+/// inside one column, and neither belongs in what a script splits on.
+fn push_parts(fields: &mut Vec<String>, text: &str) {
+    for part in text.split("  ·  ").flat_map(|part| part.split(" · ")) {
+        let part = part.trim();
+        if !part.is_empty() {
+            fields.push(part.to_owned());
+        }
     }
 }

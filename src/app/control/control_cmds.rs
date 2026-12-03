@@ -63,7 +63,18 @@ impl App {
         match command {
             // The window as the last frame drew it: visible rows, what is selected, where the
             // cursors are. A drawing bug is a `view` away from being a failing test.
-            Command::View => crate::app::view_snapshot::json(ctx),
+            Command::View => {
+                // A tab that is not text has no frame worth handing back. The old answer
+                // repeated whatever the last text tab had drawn, which read as success (#C2).
+                if self.tabs.get(self.active).is_none() {
+                    "error: 没有打开的标签\n".to_owned()
+                } else if !self.active_has_text() {
+                    "error: 这个标签不是文本，view 没有内容；用 tabs 或 status 看它是什么\n"
+                        .to_owned()
+                } else {
+                    crate::app::view_snapshot::json(ctx)
+                }
+            }
             Command::Tabs => {
                 let mut out = String::new();
                 for (index, tab) in self.tabs.iter().enumerate() {
@@ -90,11 +101,7 @@ impl App {
                 }
                 out
             }
-            Command::Status => {
-                let (left, message, right) = self.status_text();
-                let message = message.map_or(String::new(), |text| format!("\t{text}"));
-                format!("{left}{message}\t{right}\n")
-            }
+            Command::Status => self.status_row(),
             Command::History(count) => {
                 // Newest first, and the same list the panel draws: one source for both readers.
                 let limit = count.unwrap_or(20);
@@ -113,7 +120,19 @@ impl App {
             }
             // The effective text, layers included: a host asking what the window is doing should
             // see the values in force, not just the reader's own half of them.
-            Command::Settings => self.settings.render_effective(),
+            Command::Settings => {
+                // The effective text, plus the one fact the render leaves out: which of these
+                // values a mounted layer supplied (#C17). Written as comments so a `key = value`
+                // line still parses.
+                let mut out = self.settings.render_effective();
+                if !self.settings.sources.is_empty() {
+                    out.push_str("\n# 来自预设：\n");
+                    for (key, from) in &self.settings.sources {
+                        out.push_str(&format!("# {key} 来自 {from}\n"));
+                    }
+                }
+                out
+            }
             Command::Profiles => self.profiles_text(),
             Command::Syntaxes => crate::syntax_packs::report(),
             Command::Packs => crate::pack::report(),
@@ -158,6 +177,7 @@ impl App {
                 }
                 out
             }
+            Command::Usage(text) => format!("error: {text}\n"),
             Command::Unknown(line) => format!("error: 不认识这条命令：{line}\n"),
             // Typing is not a state change: the keys are queued and fed one per frame, so a key
             // that opens a prompt has its next key land in the next frame, like a reader's.
