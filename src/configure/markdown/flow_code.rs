@@ -14,6 +14,12 @@ pub(super) fn label_size(style: &egui::Style) -> f32 {
     egui::TextStyle::Small.resolve(style).size
 }
 
+/// Air inside the paper above the row's word.
+///
+/// The row used to start exactly on the paper's top edge, so the word sat on the rounded corner and
+/// read as clipped, with the first line of code right under it. This pad is what makes the row a row.
+pub(super) const TOP: f32 = 6.0;
+
 pub(crate) fn start(
     ui: &mut egui::Ui, block: &map::Block, index: usize, origin: egui::Pos2, width: f32,
 ) -> Drawn {
@@ -24,7 +30,8 @@ pub(crate) fn start(
     // The row is always there: a fence with no language still has a place to name one, and the
     // separator under it is what tells the code apart from the row that describes it.
     let height = label + 4.0;
-    let rect = egui::Rect::from_min_size(origin, egui::vec2(width, height));
+    let rect =
+        egui::Rect::from_min_size(egui::pos2(origin.x, origin.y + TOP), egui::vec2(width, height));
     // Nothing is painted here. The word on this row is a field and the button beside it is a
     // widget, and both have to exist on every frame — a repaint hands these rectangles back
     // without laying the page out again, so anything painted only in the layout pass vanishes.
@@ -127,7 +134,7 @@ pub(crate) fn chrome(
         )];
     };
     let surface = egui::Rect::from_min_max(
-        anchor.rect.min,
+        egui::pos2(anchor.rect.left(), anchor.rect.top() - TOP),
         egui::pos2(anchor.rect.right(), area.bottom() + 8.0),
     );
     let mut furniture = vec![(surface, palette.code_surface())];
@@ -162,7 +169,7 @@ mod tests {
         assert!(anchor.run.source.is_empty());
         assert_eq!(
             anchor.rect,
-            egui::Rect::from_min_size(egui::pos2(20.0, 30.0), egui::vec2(300.0, label + 4.0))
+            egui::Rect::from_min_size(egui::pos2(20.0, 30.0 + TOP), egui::vec2(300.0, label + 4.0))
         );
         let code = egui::Rect::from_min_size(egui::pos2(30.0, 54.0), egui::vec2(100.0, 20.0));
         let furniture = chrome(Some(&anchor), anchor.rect.union(code), crate::theme::active());

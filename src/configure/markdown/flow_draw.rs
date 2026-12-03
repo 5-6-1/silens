@@ -81,7 +81,8 @@ pub(crate) fn laid(ui: &mut egui::Ui, sheet: &Sheet, blocks: &[map::Block]) -> V
             super::flow_code_row::row(ui, block, anchor.rect, sheet.source, sheet.palette);
             // The code sits directly under the row that names it: the fence's own padding is what
             // separates them, and adding air here pushed the first line down away from its label.
-            y += anchor.rect.height();
+            // The row sits `TOP` points down inside its paper; the code follows its bottom edge.
+            y += anchor.rect.height() + super::flow_code::TOP;
             block_origin += 10.0;
             block_width = (block_width - 20.0).max(40.0);
             placed.push(anchor);
