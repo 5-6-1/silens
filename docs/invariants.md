@@ -401,10 +401,12 @@ Windows 的 `.lnk` 不是符号链接，文件系统只会把它当普通文件�
 
 断言见 `pack::pack_tests`：导入写下文件与清单、删除只带走自己的文件（`removing_a_pack_leaves_files_it_did_not_write`）、
 导出回到原样、不存在的包报错。
-## 24. 安装器 —— 真相源：`setup::mount_list`
+## 24. 挂载 —— 真相源：`settings.conf` 的 `mount` 行
 
-`--setup` 只写一件事：`mount` 列表。列表的算法是纯函数（`setup::mount_list`），
-所以它能被断言，而不必先有个窗口：
+设置就是一个文本文件，`--setup`／「文件 → 打开设置文件…」把它交给编辑器打开，保存即
+`reload_settings()`。挂载没有第二个真相源：读者看的那一行 `mount = a, b` 就是全部，
+`--cmd profiles/attach/detach` 与它读写同一个列表（`layers_cmd::set_mount`）。
+列表的语义如下（同名读者优先、后挂覆盖先挂）：
 
 | 情况 | 结果 |
 |---|---|

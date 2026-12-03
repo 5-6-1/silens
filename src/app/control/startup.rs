@@ -38,6 +38,12 @@ pub(crate) fn startup_size() -> [f32; 2] {
 /// first argument would try to open a file called `--software` — the reader's document silently
 /// replaced by the start page.
 pub(crate) fn startup_path() -> Option<std::path::PathBuf> {
+    // `--setup` used to open a second window that ticked packs into the `mount` line. The settings
+    // file is the interface: this flag opens that file in this editor, where saving it reloads the
+    // settings at once. A window that only wrote one line of a text file was a second product.
+    if std::env::args().any(|argument| argument == "--setup") {
+        return crate::settings::path();
+    }
     path_argument(std::env::args_os().skip(1))
 }
 

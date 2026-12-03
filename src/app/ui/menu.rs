@@ -50,6 +50,10 @@ impl App {
                     action = Some(Action::OpenFolder);
                     ui.close();
                 }
+                if Self::menu_row_icon(ui, Some(Glyph::SaveAs), "打开设置文件…", "") {
+                    action = Some(Action::OpenSettings);
+                    ui.close();
+                }
                 Self::menu_submenu(ui, Some(Glyph::Recent), "最近打开", |ui| {
                     if let Some(pick) = super::menu_recent::recent(ui, &self.recent_menu) {
                         action = Some(pick);

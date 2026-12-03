@@ -2,6 +2,11 @@
 
 use crate::*;
 
+/// Whether this path is the settings file, whose save has to be put into force at once.
+fn is_settings(path: &std::path::Path) -> bool {
+    crate::settings::path().as_deref() == Some(path)
+}
+
 impl App {
     /// The encoding the tab's bytes were read in.
     ///
@@ -77,6 +82,19 @@ impl App {
             );
         }
         if self.conflicts.remove(&self.active) {
+            // Take the disk as it is now: the reader has been told the file changed and that the
+            // next save overwrites it. Without this the half-second watch re-flagged the same
+            // change the moment the flag was cleared — the warning repeated forever and the
+            // second save never got its turn, because the save that would refresh `mtime` is the
+            // one the warning stops.
+            if let Some(state) = self.state.get_mut(self.active)
+                && let Some(Source::Direct(path)) =
+                    self.tabs.get(self.active).map(|doc| doc.source().clone())
+                && let Ok(meta) = std::fs::metadata(&path)
+            {
+                state.file.mtime = meta.modified().ok();
+                state.file.disk_len = meta.len();
+            }
             self.notice_info("文件在磁盘上被修改过；再按一次保存将覆盖外部改动".to_owned());
             return;
         }
@@ -117,6 +135,13 @@ impl App {
                 self.conflicts.remove(&self.active);
                 // The text is on disk now: the copy kept for a crash is the older one.
                 self.forget_backup(self.active);
+                // The settings file is a file like any other, so it is edited here rather than in
+                // a window of its own: saving it has to put it into force now, or "change it in the
+                // editor and it takes effect" would only be true after a restart.
+                if is_settings(&path) {
+                    self.reload_settings();
+                    self.notice_info("设置已重新载入".to_owned());
+                }
             }
             Err(error) => {
                 // A hint, not just `status`: a failed save that only touches the status line is
@@ -314,3 +339,7 @@ mod tests {
         std::fs::remove_dir_all(dir).expect("clean up the fixture");
     }
 }
+
+#[cfg(test)]
+#[path = "save_tests.rs"]
+mod save_tests;

@@ -14,7 +14,6 @@ pub(crate) use self::mcp::*;
 mod theme;
 pub(crate) use self::theme::*;
 mod settings;
-pub(crate) use self::settings::*;
 mod software_present;
 mod software_shell;
 pub(crate) use snapshot::Snapshot;
@@ -269,10 +268,6 @@ fn main() -> eframe::Result {
     if std::env::args().any(|argument| argument == "--mcp") {
         mcp::serve();
         return Ok(());
-    }
-    // `--setup`: the same exe, one window, choosing which packs beside it to mount.
-    if std::env::args().any(|argument| argument == "--setup") {
-        return setup::run();
     }
     // Stage 0: numbers before features. Without a window, no GL context is needed.
     if app::bench::run_if_requested() {

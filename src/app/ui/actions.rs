@@ -30,6 +30,7 @@ impl App {
                     self.open(path);
                 }
             }
+            Action::OpenSettings => self.open_settings(),
             // Nothing in a read-only document can change, so there is nothing to save either.
             // `run` is the menu's door into the same intent `--cmd save` and the MCP adapter use,
             // so both show the same message (a failed save used to say `ok saved` remotely).

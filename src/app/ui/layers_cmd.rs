@@ -88,6 +88,14 @@ impl crate::App {
         }
     }
 
+    /// Open the settings file in this editor: the file is the interface, and saving it reloads.
+    pub(crate) fn open_settings(&mut self) {
+        match crate::settings::path() {
+            Some(path) => self.open(path),
+            None => self.notice_info("这台机器上没有设置文件可开".to_owned()),
+        }
+    }
+
     /// Read the settings file again, profiles and all, and rebuild what depends on it.
     pub(crate) fn reload_settings(&mut self) {
         self.settings = Settings::load();
