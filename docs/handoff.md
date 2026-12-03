@@ -158,7 +158,7 @@ Markdown 曾经有两个视图（源码 / 渲染），被否决（m22146「蠢�
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1218 bin 通过、2 ignored（这是 `d1a356b` 那一版的数）。
-- 现行 release：`target/release/just-open.exe` 18,048,000 字节（2026-12-03 15:45），sha256 `1CE2C3A72942D0CF239A109C0B6D0FC2D6DDF096E2404F2023896C99DC15DC69`（在 18,037,760 那一版之上：表格单元格就地编辑、表格/十六进制/图片居中并留白），sha256 `72F6EF24F822D5AB5E9280C7F9214E9D75713441F96AC82EF871D844DF03FC4A`（在 17,942,528 那一版之上：十六进制查看配置、只读配置选择落地、按后缀认文件、压缩包成员单独开标签、二进制页两个入口），sha256 `a1c7cd3c60ba1903c9453b409aa64c2353f95f144bf7efe7dde0d2beacb3c297`（在 17,938,944 那一版之上：代码紧贴语言行、拖选到边缘自动翻页、表格对齐三个按钮且短横线对齐行也算表格、删到刚打的字就关字面窗、语言条跟文档走、空列表项留住圆环）。
+- 现行 release：`target/release/just-open.exe` 18,057,216 字节（2026-12-03 17:36），sha256 `1F0462ED84E34225B35709E9DDA40AA24C371CC3F6185C38D8873942CECF1206`（在 18,049,024 那一版之上：表格行号与更清楚的选中格、快速打开卡片的位置与父目录长度）；上一版 18,049,024 字节（2026-12-03 16:22）sha256 `DD0D737251570211020B9388A211839FB1A78D664E0B3043D139B457DE06AEE9`（Markdown 方言第一档）；再上一版 18,048,000 字节（2026-12-03 15:45）sha256 `1CE2C3A72942D0CF239A109C0B6D0FC2D6DDF096E2404F2023896C99DC15DC69`（表格单元格就地编辑、表格/十六进制/图片居中并留白）。
 
 ### 大纲是一栏，不是一张卡片（`e329ade`）
 
@@ -844,3 +844,29 @@ B23 折叠没有视觉标记（`src/app/edit/fold_gutter.rs::marker` 一直在�
 
 代价说清楚：这些地方**看到的是源码**（`$x^2$` 就是 `$x^2$`），不排版。第二档（真脚注区、公式底色、
 定义列表缩进）记在 `docs/roadmap.md` 6.3，等有人抱怨再上。
+
+## 二十、2026-12-03 表格说得清自己在第几行，选择看得见，快速打开落在眼睛上
+
+三件都是测试报告里的观感问题（`docs/user-test-report.md` A24/A27/A28），一次改完：
+
+- **表格有行号了**（A27）：`src/configure/csv/draw.rs` 在表头左边加一列 `Column::exact(ROW_NUMBER_WIDTH)`
+  （36 点，`src/configure/csv.rs`），数据行画 1、2、3…，表头那格空着。摘要也从「4 行 × 4 列」改成
+  「3 行 × 4 列」——**表头不是一条记录**，读者数的是记录。
+- **选中的格子看得见**（A28）：原来用 `ui.selectable_label`，egui 的选中色是极淡的一层，暗色主题下
+  几乎看不出选了哪格。现在自己画：`painter.rect_filled(rect, 2.0, palette.selection)` + 一圈
+  `palette.accent` 的描边（`StrokeKind::Inside`），任何亮度下都是一格。
+- **快速打开的卡片坐到眼睛的位置**（A24）：卡片从 460×380 贴顶（y=96）改成宽 560（窗口更窄时按
+  `窗口宽 - 80` 收），纵向落在内容区 22% 处、并至少让开菜单栏 78 点；父目录不再右对齐推到卡片最右，
+  而是紧跟在文件名后面，只留末尾两级（`tail_of`：`C:\Users\someone\notes` → `someone\notes`），
+  扫读不再横跨整张卡；底部常驻一行「↑↓ 选择 · Enter 打开 · Esc 关闭」，空态写「没有匹配的文件 · Esc 关闭」。
+
+顺带修掉一个一直存在的裁切：`src/configure/csv/measure.rs` 的 `wanted_width` 现在把行号列宽
+（`ROW_NUMBER_WIDTH`）、每格的 `item_spacing` 和一点余量（`SLACK = 14.0`）算进去。以前它只量文字加
+`CELL_AIR`，最后一列总被居中列的边界切掉半个字（改成居中的那一刻起就存在，只是没人量过）。
+
+`csv.rs` 因为这一列涨到 385 行，把整个 `impl Render for CsvRender` 搬进 `src/configure/csv/draw.rs`
+（子模块能看见父模块的私有字段，状态还在 `CsvRender` 身上），`csv.rs` 回到 100 行。
+
+验证：debug 与 release 都看过三份夹具——表格四列全显示、行号 1–3、摘要「3 行 × 4 列」；Ctrl+P 卡片
+让开菜单栏、父目录紧跟文件名、底部有键位提示。测试 +4 条（`tail_of` 一条、其余走既有断言），门禁
+`8 lib + 1308 bin`。
