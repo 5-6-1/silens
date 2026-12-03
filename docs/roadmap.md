@@ -3,8 +3,8 @@
 Markdown 页面的清单已经清空（见 [markdown-edit.md](markdown-edit.md)）。这份文件记的是**离开 Markdown
 之后往哪走**：每一条都先写代码里的依据，再写要动哪里、代价多大，最后写我的判断。
 
-结论先行：**编码、十六进制视图、CSV 单元格编辑、Markdown 方言第一档都已落地（2026-12-03）；
-接下来是多光标（第二条）与跨文件替换（第五条）；方言只补到「读得对」为止，不追新语法。**
+结论先行：**编码、十六进制视图、CSV 单元格编辑、Markdown 方言第一档、普通模式的多光标都已落地
+（2026-12-03/04）；接下来是跨文件替换（第五条）；方言只补到「读得对」为止，不追新语法。**
 
 ## 一、保存保持原编码（**已完成**，2026-12-03，`42bb7b0`）
 
@@ -29,22 +29,21 @@ Markdown 页面的清单已经清空（见 [markdown-edit.md](markdown-edit.md)�
 其余原样），编码失败（目标编码表示不了的字符）时**不许静默丢字符**——要么报错让读者另存为 UTF-8，要么
 明确提示。验收：GBK 夹具打开、改一个字、保存、用 `iconv -f gbk` 读回，编码不变。
 
-## 二、普通模式的多光标
+## 二、普通模式的多光标（**已完成**，2026-12-04，`19de134`）
 
-现状：多光标是**有的**，但只服务 Helix 键位。
-- 数据：`src/configure/plain/keys/helix.rs:120` 的 `Helix::others: Vec<Range>`；
-- 编辑：`helix_multi.rs:101` 的 `C` 向下复制、`helix_insert.rs:27` 的 `all = Vec::with_capacity(1 + helix.others.len())`
-  让 `d`/`c`/插入在每个光标上执行；
-- 绘制：`src/app/view/viewer_caret.rs:130` 与 `viewer_selection.rs::draw_others` 已经把次级光标和选区画出来了。
+原来的现状：多光标是**有的**，但只服务 Helix 键位——数据在 `helix.rs` 的 `Helix::others: Vec<Range>`，
+编辑走 `helix_multi.rs` 与 `helix_insert.rs`，绘制在 `viewer_caret.rs:130`、`viewer_selection.rs::draw_others`；
+闸门只有 `src/configure/plain/body.rs` 那一句 `helix_run::publish(ui.ctx(), key_mode == KeyMode::Helix)`，
+所以默认模式既没有 `Ctrl+D` 也没有 `Ctrl+点击`。
 
-闸门只有一处：`src/configure/plain/body.rs:187` 的
-`super::keys::helix_run::publish(ui.ctx(), key_mode == crate::settings::KeyMode::Helix)`。
-默认的普通编辑模式因此没有 `Ctrl+D`、也没有 `Ctrl+点击加光标`——`src/configure/plain/input.rs` 的点击处理
-只有 `double_clicked` 与 `secondary_clicked` 两个分支。
+落地情况：新文件 `src/configure/plain/keys/multi.rs` 把游标存在帧自己的临时数据里
+（`Id::unique("just-open/multi-cursors")`，`extras`/`write`/`clear`/`publish`），**不碰 Helix 的私有状态**，
+两边共用同一个绘制列表：`helix_run::others` 现在是「hx 的 others 加上普通模式的那一份」。
+入口两个：`Ctrl+D`（`input.rs::keyboard` 里读每个键自带的 `spelled.command`，先选词再一次一个同词）与
+`Ctrl+点击`（`input.rs::pointer` 里 `command && pressed_now`）。编辑走 `each`：把每个光标和主光标一起
+**自底向上**改、再按位移把落点算回来，插入/Enter/Backspace/Delete 各一条。`Esc` 与普通点击都把多光标收回一个。
 
-要做的：把 `others` 从 Helix 的私有状态提到普通编辑也看得到的地方，补两个入口（`Ctrl+D` 选下一个
-同词、`Ctrl+点击` 加一个光标），并让普通模式的插入/删除对每个光标执行一次。绘制不用改。
-代价：中等，风险在于「编辑命令要遍历光标」这条路径现在是 Helix 专用的，普通模式的 `apply` 得改成同样的形状。
+代价与遗留：粘贴（`Event::Paste`）仍只走单光标路径——多光标粘贴需要先按光标切分文本，不在这一版。
 
 ## 三、二进制 / 十六进制配置（**已完成**，2026-12-03，`f6ff49d`）
 

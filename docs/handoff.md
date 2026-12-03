@@ -158,7 +158,7 @@ Markdown 曾经有两个视图（源码 / 渲染），被否决（m22146「蠢�
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1218 bin 通过、2 ignored（这是 `d1a356b` 那一版的数）。
-- 现行 release：`target/release/just-open.exe` 18,103,808 字节（2026-12-04 00:24），sha256 `66B954CF37A5020F32535F25B7F970AF48E7629BCECA5DB3F5338F338B29DFBF`（在 18,110,464 那一版之上：`--setup` 不再开第二个窗口，它和「文件 → 打开设置文件…」都只是把 `settings.conf` 交给编辑器打开，保存即 `reload_settings()` 立刻生效；同时修掉「外部改动」警告清不掉、第二次保存永远来不了的死锁）；上一版 18,110,464 字节（2026-12-03 23:13），sha256 `e8343e757d7226f2260315bf77344074e9400bdccf5646d4407fabdf991bffb3`（在 18,104,832 那一版之上：`--setup` 安装器窗口换成主窗口的语言——同一枚 J 标记、同一张纸、预设放在卡片里、主按钮用强调色、Enter/Esc 可用）；上一版 18,104,832 字节（2026-12-03 22:38），sha256 `3688abdbef733077825fa5e59cea30003ddfbe2035b9bb701f261304f6caf997`（在 18,101,760 那一版之上：关窗口的卡片列全每个标签与它的目录、写明关闭的代价，批量保存失败会报出文件名并留住窗口，没读进来的标签不再被写成空文件）；上一版 18,101,760 字节（2026-12-03 21:56），sha256 `e9ccd6ca37f97b6f7596549cdcf68ecc9890bd9492113a8a8a483835473131f9`（在 18,101,248 那一版之上：工具栏多了查找与自动折行，状态栏的长消息不再挤掉行/列）；上一版 18,101,248 字节（2026-12-03 21:20）sha256 `4AF63188E9AAD3AD83A30DB581F709F6DB1C014D9FEAC036D68B3D55668EF76C`（消息历史把等级写成字、整条可复制、卡片按窗口取高并真能滚，大纲长行悬停可读全）；上一版 18,065,920 字节（2026-12-03 20:14）sha256 `317779E33097EF77EBDBC7FE947C679084FB9B90D584F83DC54F8EF4B5889A38`（窗口关闭键与标签关闭键不再同形同色）；上一版 18,064,896 字节（2026-12-03 19:24）sha256 `8FD7D7752C692B85F511DBBDB7E21BDE0FA397AC0FA2DE62533B7C49116402565`（SVG 有了缩放条并按自身尺寸居中、图片状态栏报像素尺寸、暗色对比与行号竖线、表格自称表格）；上一版 18,064,384 字节（2026-12-03 19:01）sha256 `818E57A12DD11EF23D4A2EC7AA49FFDC2D8027F798B8EC6CE2022FE599B0506A`（同一批的第一次构建，缺 B31）；上一版 18,057,216 字节（2026-12-03 17:36）sha256 `1F0462ED84E34225B35709E9DDA40AA24C371CC3F6185C38D8873942CECF1206`（表格行号与更清楚的选中格、快速打开卡片的位置与父目录长度）；上一版 18,049,024 字节（2026-12-03 16:22）sha256 `DD0D737251570211020B9388A211839FB1A78D664E0B3043D139B457DE06AEE9`（Markdown 方言第一档）；再上一版 18,048,000 字节（2026-12-03 15:45）sha256 `1CE2C3A72942D0CF239A109C0B6D0FC2D6DDF096E2404F2023896C99DC15DC69`（表格单元格就地编辑、表格/十六进制/图片居中并留白）。
+- 现行 release：`target/release/just-open.exe` 18,122,752 字节（2026-12-04 01:31），sha256 `08B08233AE635FCE60F79E6BA65B5950A98192E396231D7D785E72B34A1FE920`（在 18,103,808 那一版之上：普通键位也有了多光标——`Ctrl+D` 逐个选同词、`Ctrl+点击` 加一个光标，打字/Enter/Backspace/Delete 同时落在每个光标上，`Esc` 或普通点击收回一个；实现是新文件 `src/configure/plain/keys/multi.rs`，绘制复用 hx 那一份）；上一版 18,103,808 字节（2026-12-04 00:24），sha256 `66B954CF37A5020F32535F25B7F970AF48E7629BCECA5DB3F5338F338B29DFBF`（在 18,110,464 那一版之上：`--setup` 不再开第二个窗口，它和「文件 → 打开设置文件…」都只是把 `settings.conf` 交给编辑器打开，保存即 `reload_settings()` 立刻生效；同时修掉「外部改动」警告清不掉、第二次保存永远来不了的死锁）；上一版 18,110,464 字节（2026-12-03 23:13），sha256 `e8343e757d7226f2260315bf77344074e9400bdccf5646d4407fabdf991bffb3`（在 18,104,832 那一版之上：`--setup` 安装器窗口换成主窗口的语言——同一枚 J 标记、同一张纸、预设放在卡片里、主按钮用强调色、Enter/Esc 可用）；上一版 18,104,832 字节（2026-12-03 22:38），sha256 `3688abdbef733077825fa5e59cea30003ddfbe2035b9bb701f261304f6caf997`（在 18,101,760 那一版之上：关窗口的卡片列全每个标签与它的目录、写明关闭的代价，批量保存失败会报出文件名并留住窗口，没读进来的标签不再被写成空文件）；上一版 18,101,760 字节（2026-12-03 21:56），sha256 `e9ccd6ca37f97b6f7596549cdcf68ecc9890bd9492113a8a8a483835473131f9`（在 18,101,248 那一版之上：工具栏多了查找与自动折行，状态栏的长消息不再挤掉行/列）；上一版 18,101,248 字节（2026-12-03 21:20）sha256 `4AF63188E9AAD3AD83A30DB581F709F6DB1C014D9FEAC036D68B3D55668EF76C`（消息历史把等级写成字、整条可复制、卡片按窗口取高并真能滚，大纲长行悬停可读全）；上一版 18,065,920 字节（2026-12-03 20:14）sha256 `317779E33097EF77EBDBC7FE947C679084FB9B90D584F83DC54F8EF4B5889A38`（窗口关闭键与标签关闭键不再同形同色）；上一版 18,064,896 字节（2026-12-03 19:24）sha256 `8FD7D7752C692B85F511DBBDB7E21BDE0FA397AC0FA2DE62533B7C49116402565`（SVG 有了缩放条并按自身尺寸居中、图片状态栏报像素尺寸、暗色对比与行号竖线、表格自称表格）；上一版 18,064,384 字节（2026-12-03 19:01）sha256 `818E57A12DD11EF23D4A2EC7AA49FFDC2D8027F798B8EC6CE2022FE599B0506A`（同一批的第一次构建，缺 B31）；上一版 18,057,216 字节（2026-12-03 17:36）sha256 `1F0462ED84E34225B35709E9DDA40AA24C371CC3F6185C38D8873942CECF1206`（表格行号与更清楚的选中格、快速打开卡片的位置与父目录长度）；上一版 18,049,024 字节（2026-12-03 16:22）sha256 `DD0D737251570211020B9388A211839FB1A78D664E0B3043D139B457DE06AEE9`（Markdown 方言第一档）；再上一版 18,048,000 字节（2026-12-03 15:45）sha256 `1CE2C3A72942D0CF239A109C0B6D0FC2D6DDF096E2404F2023896C99DC15DC69`（表格单元格就地编辑、表格/十六进制/图片居中并留白）。
 
 ### 大纲是一栏，不是一张卡片（`e329ade`）
 
@@ -974,3 +974,29 @@ B23 折叠没有视觉标记（`src/app/edit/fold_gutter.rs::marker` 一直在�
 **文档跟着改**：`docs/architecture.md` 那段「需要一个让人挑的地方」改成「设置是一个文件，不是一个窗口」（并保留挂载的三条语义：不复制文件、顺序有含义、消失的包静默退场）；`docs/invariants.md` 第二十四条从「安装器 —— 真相源：`setup::mount_list`」改成「挂载 —— 真相源：`settings.conf` 的 `mount` 行」。
 
 **教训**：读者说「为什么要额外搞那么多东西」时，先问「这个东西能不能不存在」，而不是「怎么把它做得更好看」。上一版刚花了一小时把这个窗口画成主窗口的样子（`c61f2f0`），下一版就把它删了——那一个小时不是白花的，它证明了这件事只有「不要」这一个正确答案。
+
+## 二十八、2026-12-04 普通键位也能在多处打字（`19de134`）
+
+多光标过去是 hx 的私产：`helix.rs` 的 `Helix::others`，`helix_insert.rs` 的逐光标编辑，`viewer_caret.rs`
+与 `viewer_selection.rs` 的绘制，而 `configure/plain/body.rs` 那句
+`helix_run::publish(ui.ctx(), key_mode == KeyMode::Helix)` 就是闸门——默认键位一次也没用上那张画好的图。
+
+现在 `src/configure/plain/keys/multi.rs` 把「普通键位的额外光标」存进帧自己的临时数据
+（`Id::unique("just-open/multi-cursors")`；`extras` / `write` / `clear` / `publish`），
+`helix_run::others` 改成两边合流，于是**绘制零改动**：
+
+- `Ctrl+D`：先选中光标下的词，再一次一个同词（`Doc::word_at`、`Doc::find_within`，预算 8 MB）。
+- `Ctrl+点击`：在按下那一帧、`response.contains_pointer()` 时加一个光标；同一点再来一次就取消。
+- 打字 / Enter / Backspace / Delete：`each` 把每个光标与主光标一起**自底向上**改，再按「上面改了多长」把落点逐个算回来；主光标用 `Doc::move_caret`，其余写回 `Range::point`。
+- `Esc` 或普通点击（`PointerMove::Anchor`）：收回一个光标，和别的编辑器一致。
+
+两个坑值得记：**`Ctrl+D` 必须读每个键自带的 `spelled.command`**，不能只读 `input.modifiers`——测试的
+`RawInput` 没有 `ModifiersChanged`，读全局修饰键的话测试里按什么都像没按；而 `input.rs` 的 `Ctrl+A` 那条
+用的正是全局修饰键，两边不一致时先怀疑这个。另一处是 350 行预算：`input.rs` 涨到 394 行，把点击那一块
+搬进新文件 `configure/plain/pointer.rs`（`PointerMove` 与 `pointer_move` 留在原处，改成 `pub(super)`）。
+
+实机（debug，1000×700）：点击 `two`、`Ctrl+D` 两次 → 三个光标；按 `x` → 三处同时变成 `one x` / `three x` /
+`four x` 里的前两处（第二、三行各一个光标），`Ctrl+S` 落盘 23 字节；`Esc` 后按 `y` 只落在主光标处。
+门禁：`cargo fmt --check`、clippy `-D warnings`、`cargo test --locked` = **8 lib + 1326 bin / 2 ignored**。
+
+**已知遗留**：粘贴仍只走单光标路径；多光标粘贴要按光标切分文本，留给以后。
