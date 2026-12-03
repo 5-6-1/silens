@@ -69,10 +69,14 @@ impl App {
             return Reply::ok("replaced 0");
         }
         let count = hits.len();
+        // One undo group for the whole sweep: a transaction per hit keeps a copy of the text it
+        // replaced, so thousands of hits used to cost gigabytes.
+        doc.session(true);
         // Back to front, so earlier offsets stay valid.
         for (start, end) in hits.iter().rev() {
             doc.replace_range(*start, *end, text);
         }
+        doc.session(false);
         if let Some(state) = self.state.get_mut(active) {
             state.edit.dirty = true;
             state.view.edit_pending = true;
