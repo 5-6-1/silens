@@ -158,7 +158,7 @@ Markdown 曾经有两个视图（源码 / 渲染），被否决（m22146「蠢�
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1218 bin 通过、2 ignored（这是 `d1a356b` 那一版的数）。
-- 现行 release：`target/release/just-open.exe` 17,942,528 字节（2026-12-02 11:46），sha256 `a1c7cd3c60ba1903c9453b409aa64c2353f95f144bf7efe7dde0d2beacb3c297`（在 17,938,944 那一版之上：代码紧贴语言行、拖选到边缘自动翻页、表格对齐三个按钮且短横线对齐行也算表格、删到刚打的字就关字面窗、语言条跟文档走、空列表项留住圆环）。
+- 现行 release：`target/release/just-open.exe` 18,037,760 字节（2026-12-03 13:40），sha256 `72F6EF24F822D5AB5E9280C7F9214E9D75713441F96AC82EF871D844DF03FC4A`（在 17,942,528 那一版之上：十六进制查看配置、只读配置选择落地、按后缀认文件、压缩包成员单独开标签、二进制页两个入口），sha256 `a1c7cd3c60ba1903c9453b409aa64c2353f95f144bf7efe7dde0d2beacb3c297`（在 17,938,944 那一版之上：代码紧贴语言行、拖选到边缘自动翻页、表格对齐三个按钮且短横线对齐行也算表格、删到刚打的字就关字面窗、语言条跟文档走、空列表项留住圆环）。
 
 ### 大纲是一栏，不是一张卡片（`e329ade`）
 
@@ -747,3 +747,35 @@ B23 折叠没有视觉标记（`src/app/edit/fold_gutter.rs::marker` 一直在�
 
 **测试写法。** 帧外调用卡片类函数（`rename_card` 等）会 panic 在 `egui::Context` 的 `context.rs:1387`，
 必须放进 `crate::test_frame::run` 的闭包里。
+
+
+## 十七、2026-12-03 不只是「二进制」：十六进制、按名字认文件、压缩包成员（F 阶段）
+
+**A26 / B21 / B44 三条说的是同一件事：页面只会说「这个文件看起来是二进制文件」，然后没有下一步。**
+
+- **十六进制就是一页文本**（`f6ff49d`）。新文件 `src/configure/hex.rs`：`HexRender` 用
+  `ScrollArea::vertical().show_rows(...)`，只 `source.read_range` 屏幕上的那些行——一个 4 GB 的文件
+  也只读一屏。每行 `偏移 / 16 组十六进制 / ASCII`，纯函数 `offset_digits(size)`（至少 8 位）、
+  `row_parts(bytes) -> (String, String)`（第 8 组前多一个空格，短行补齐再 trim）、`printable(byte)`
+  都有测试。它是 `renders_binary() = true`、`any_suffix()` 的只读配置，`parameters()` 直接复用
+  `typography_parameters()`——面板的不变量是「有 size 就必须有 wrap 和 font」。
+- **只读配置选不中**（`e7b3dde`）。`switch_config` 原来只在 `aspect.edits()` 时写
+  `state.file.edit_config`；十六进制没有编辑侧，于是一个字段都没记，`resolved_config_for` 的
+  `edit_config.or(view_config)` 全空 → 回退「默认」，点按钮像没反应。现在记 view 槽并清掉 edit 槽
+  （否则旧配置继续胜出）。`src/gui/gui_choose_tests.rs` 两条钉住。
+- **二进制页的两个入口**：`binary_body` 返回 `BinaryChoice { Nothing, Hex, Choose }`，正文给出
+  「十六进制查看」和「选择配置…」；`plain/body.rs` 把前者接到 `chose_config(hex::index())`，后者
+  打开配置菜单。
+- **按名字认文件**（`ddc7e37`）。`control/files.rs` 原来只看内容嗅探：纯 ASCII 的 PDF 被当文本，
+  zip 永远到不了容器页（`Document::open` 硬写 `Kind::Text`，`Data::Container` 成了死路）。现在
+  `Kind::from(path)` 先定；容器走 `Document::new`，二进制名不解码。
+- **压缩包成员单独开一个标签**（`8b33c9b`）。新文件 `src/app/edit/members.rs`（`documents.rs` 到
+  350 行上限后拆出来的）。`open_selected` 按父源分派：目录 → `open(dir.join(name))`，压缩包 →
+  `open_member`，成员源是 `Source::Indirect(parent, name)`，只读、`active_text()` 返 None、
+  `save` 直接说「这是压缩包里的成员，不能单独保存」而不是静默成功；成员本身是压缩包时照常
+  `load_container`，`Source::members` 本来就顺着父链走。列表支持光标、Space 和双击
+  （`overlays.rs::folder_body` 的 `row.double_clicked()`）。
+  **踩到的坑**：`Document::from_member(parent, member, size)` 收的是「父源」，我把已经拼好的成员源
+  传了进去，于是路径成了 `pack.zip!/data.csv!/data.csv`，读的时候拿 12 字节的 CSV 当压缩包开，
+  报 `invalid Zip archive: Could not find EOCD`。教训：这类错误先看 `Source::display()` 里出现了
+  几次 `!/`，比读堆栈快。
