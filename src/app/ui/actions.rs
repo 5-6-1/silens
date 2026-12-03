@@ -12,7 +12,7 @@ impl App {
                 if let Some(doc) = self.tabs.get(self.active) {
                     let name = doc.name().to_owned();
                     self.renaming = Some((self.active, name));
-                    self.rename_focused = false;
+                    self.rename_fresh = true;
                     self.notice_info("输入新文件名，回车确认（Esc 取消）".to_owned());
                 }
             }

@@ -4,13 +4,19 @@
 //! focus of its own: the text was invisible against the chip, and every key went on into the
 //! document. A card is the honest shape — the reader can see what they type, and nothing else
 //! moves while they type it.
+//!
+//! The letters are put into the name here rather than left to the field's own focus. A drawn page
+//! keeps asking for the keyboard every frame it is the one on screen, so a field inside a card can
+//! lose the focus between two frames without anyone pressing anything — and then the card swallowed
+//! every letter and Enter committed the old name unchanged. The card already takes every event;
+//! it may as well be the one that applies them.
 
-use egui::{Key, Modal, RichText, TextEdit};
+use egui::{Key, Modal, RichText};
 
 impl crate::App {
     /// Draw the card and answer it. Enter commits, Esc cancels, the two buttons do the same.
     pub(crate) fn rename_card(&mut self, ctx: &egui::Context) {
-        let Some((index, mut name)) = self.renaming.take() else {
+        let Some((index, name)) = self.renaming.take() else {
             return;
         };
         // The keys were read at the top of the frame, before the body could see them.
@@ -21,19 +27,13 @@ impl crate::App {
             ui.set_min_width(320.0);
             ui.label(RichText::new("重命名").size(15.0));
             ui.add_space(6.0);
-            let field = ui.add(
-                TextEdit::singleline(&mut name)
-                    .id(egui::Id::unique("rename-field"))
-                    .font(egui::FontId::proportional(13.0))
-                    .desired_width(f32::INFINITY),
-            );
-            // Ask again every frame until the field holds the focus: one request was not enough
-            // on the frame the card appears.
-            if field.has_focus() {
-                self.rename_focused = true;
-            } else if !self.rename_focused {
-                field.request_focus();
-            }
+            // A drawn box, not a live field: the card applies the keys itself (see `rename_keys`),
+            // and a field here would be a second place where the same letter could be typed.
+            egui::Frame::group(ui.style()).show(ui, |ui| {
+                ui.set_min_width(296.0);
+                let shown = if name.is_empty() { "…".to_owned() } else { name.clone() };
+                ui.label(RichText::new(shown).size(13.0));
+            });
             ui.add_space(10.0);
             ui.horizontal(|ui| {
                 if ui.button("重命名 (Enter)").clicked() {
@@ -45,10 +45,9 @@ impl crate::App {
             });
         });
         if commit && !name.trim().is_empty() {
-            self.rename_focused = false;
             self.apply_rename(index, name);
         } else if cancel {
-            self.rename_focused = false;
+            self.rename_fresh = false;
         } else {
             self.renaming = Some((index, name));
         }
@@ -56,24 +55,52 @@ impl crate::App {
 
     /// Whether the card is up, and if so take every key: nothing may reach the document.
     pub(crate) fn rename_keys(&mut self, ctx: &egui::Context) -> bool {
-        if self.renaming.is_none() {
+        let Some((index, mut name)) = self.renaming.take() else {
             return false;
+        };
+        let (enter, escape, typed, backspaces, deletes) = ctx.input(|input| {
+            let typed: String = input
+                .events
+                .iter()
+                .filter_map(|event| match event {
+                    egui::Event::Text(text) => Some(text.as_str()),
+                    _ => None,
+                })
+                .collect();
+            let count = |key: Key| {
+                input
+                    .events
+                    .iter()
+                    .filter(|event| {
+                        matches!(event, egui::Event::Key { key: other, pressed: true, .. } if *other == key)
+                    })
+                    .count()
+            };
+            (
+                input.key_pressed(Key::Enter),
+                input.key_pressed(Key::Escape),
+                typed,
+                count(Key::Backspace),
+                count(Key::Delete),
+            )
+        });
+        if self.rename_fresh && (!typed.is_empty() || backspaces > 0) {
+            // The old name is a placeholder: the first thing typed replaces it, the way a rename
+            // field in a file manager works.
+            name.clear();
+            self.rename_fresh = false;
         }
-        let (enter, escape) =
-            ctx.input(|input| (input.key_pressed(Key::Enter), input.key_pressed(Key::Escape)));
+        name.push_str(&typed);
+        for _ in 0..backspaces.saturating_sub(deletes) {
+            name.pop();
+        }
+        self.renaming = Some((index, name));
         if enter {
             self.rename_go = Some(true);
         } else if escape {
             self.rename_go = Some(false);
         }
-        // The field has to see the letters and the backspaces it is given, or the card would show
-        // the old name while the reader types a new one. Only the frames before the field holds
-        // the focus are stopped here: those keys would otherwise fall through to the document,
-        // and once it holds the focus the page stops taking the keyboard by itself (it owns it
-        // only while no other widget has claimed it).
-        if !self.rename_focused {
-            ctx.input_mut(|input| input.events.retain(|event| !is_typing(event)));
-        }
+        ctx.input_mut(|input| input.events.retain(|event| !is_typing(event)));
         true
     }
 }

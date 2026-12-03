@@ -96,7 +96,7 @@ pub(crate) struct App {
     /// Tab being renamed in place: (index, buffer).
     pub(crate) renaming: Option<(usize, String)>,
     /// Whether the rename field grabbed focus already.
-    pub(crate) rename_focused: bool,
+    pub(crate) rename_fresh: bool,
     /// What the reader answered on the rename card, read before the body sees the keys.
     pub(crate) rename_go: Option<bool>,
     /// The link dialog's answer so far: what the link says, and where it points.
@@ -208,7 +208,7 @@ impl App {
             outline_open: false,
             outline_width: 260.0,
             renaming: None,
-            rename_focused: false,
+            rename_fresh: false,
             rename_go: None,
             pending: None,
             notice: None,

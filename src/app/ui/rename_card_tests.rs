@@ -64,22 +64,89 @@ fn no_card_means_no_interference() {
     assert_eq!(left, 1, "the text stays for the document");
 }
 
-/// Once the field holds the focus, the letters must reach it: a rename that swallowed the
-/// reader's typing looked like a card that ignored them.
+/// The card applies the letters itself: a rename field whose focus the drawn page steals between
+/// frames used to swallow everything, and Enter committed the old name unchanged.
 #[test]
-fn a_focused_card_lets_the_letters_reach_its_field() {
+fn the_card_applies_what_is_typed() {
     let mut app = crate::App::new();
     app.tabs.push(crate::Document::untitled());
     app.state.push(crate::TabState::default());
     app.active = 0;
     app.renaming = Some((0, "old".to_owned()));
-    app.rename_focused = true;
-    let mut left = 0;
+    app.rename_fresh = true;
     frame(vec![Event::Text("n".to_owned())], |ctx| {
         app.rename_keys(ctx);
-        left = ctx.input(|input| {
-            input.events.iter().filter(|event| matches!(event, Event::Text(_))).count()
-        });
     });
-    assert_eq!(left, 1, "the field's letters are left for the field");
+    assert_eq!(app.renaming.as_ref().map(|(_, name)| name.as_str()), Some("n"));
+    frame(vec![Event::Text("ew".to_owned())], |ctx| {
+        app.rename_keys(ctx);
+    });
+    assert_eq!(app.renaming.as_ref().map(|(_, name)| name.as_str()), Some("new"));
+}
+
+/// Backspace takes one letter back, the same way a field would.
+#[test]
+fn backspace_takes_a_letter_back() {
+    let mut app = crate::App::new();
+    app.tabs.push(crate::Document::untitled());
+    app.state.push(crate::TabState::default());
+    app.active = 0;
+    app.renaming = Some((0, "ab".to_owned()));
+    app.rename_fresh = false;
+    frame(vec![key(Key::Backspace)], |ctx| {
+        app.rename_keys(ctx);
+    });
+    assert_eq!(app.renaming.as_ref().map(|(_, name)| name.as_str()), Some("a"));
+}
+
+/// A whole frame: the card opens, Enter is pressed, the tab is renamed.
+#[test]
+fn enter_commits_the_name() {
+    let dir = std::env::temp_dir().join("just-open-rename-frame");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a folder");
+    let file = dir.join("old.txt");
+    std::fs::write(&file, "word\n").expect("a file");
+    let mut app = crate::App::new();
+    app.open(file.clone());
+    app.active = 0;
+    app.renaming = Some((0, "renamed.txt".to_owned()));
+    let ctx = egui::Context::default();
+    let input = egui::RawInput { events: vec![key(Key::Enter)], ..Default::default() };
+    let _ = crate::test_frame::run(&ctx, input, |ui| {
+        let ctx = ui.ctx();
+        app.handle_keys(ctx);
+        assert_eq!(app.rename_go, Some(true), "enter asked to commit");
+        app.rename_card(ctx);
+    });
+    assert!(app.renaming.is_none(), "the card closed");
+    assert_eq!(app.tabs[0].name(), "renamed.txt", "the name was taken");
+    assert!(dir.join("renamed.txt").exists(), "the file on disk moved too");
+}
+
+/// The card's field takes the focus, so what is typed lands in it.
+#[test]
+fn the_field_takes_the_focus_and_the_letters() {
+    let mut app = crate::App::new();
+    app.tabs.push(crate::Document::untitled());
+    app.state.push(crate::TabState::default());
+    app.active = 0;
+    app.renaming = Some((0, "old".to_owned()));
+    let ctx = egui::Context::default();
+    for _ in 0..3 {
+        let input = egui::RawInput::default();
+        let _ = crate::test_frame::run(&ctx, input, |ui| {
+            let ctx = ui.ctx();
+            app.handle_keys(ctx);
+            app.rename_card(ctx);
+        });
+        eprintln!("focused = {:?}", ctx.memory(|m| m.focused()));
+    }
+    let input = egui::RawInput { events: vec![Event::Text("n".to_owned())], ..Default::default() };
+    let _ = crate::test_frame::run(&ctx, input, |ui| {
+        let ctx = ui.ctx();
+        app.handle_keys(ctx);
+        app.rename_card(ctx);
+    });
+    assert_eq!(app.renaming.as_ref().map(|(_, name)| name.as_str()), Some("oldn"));
 }

@@ -156,12 +156,12 @@ impl App {
 
                         if response.double_clicked() {
                             self.renaming = Some((index, title.clone()));
-                            self.rename_focused = false;
+                            self.rename_fresh = true;
                         }
                         response.context_menu(|ui| {
                             if ui.button("重命名").clicked() {
                                 self.renaming = Some((index, title.clone()));
-                                self.rename_focused = false;
+                                self.rename_fresh = true;
                                 ui.close();
                             }
                             if ui.button("关闭").clicked() {
