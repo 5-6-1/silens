@@ -150,3 +150,26 @@ fn the_field_takes_the_focus_and_the_letters() {
     });
     assert_eq!(app.renaming.as_ref().map(|(_, name)| name.as_str()), Some("oldn"));
 }
+
+/// The extension rides along: typing a bare stem keeps the tab a Markdown note.
+#[test]
+fn the_extension_stays_unless_a_new_one_is_typed() {
+    let dir = std::env::temp_dir().join("just-open-rename-ext");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a folder");
+    let file = dir.join("note.md");
+    std::fs::write(&file, "word\n").expect("a file");
+    let mut app = crate::App::new();
+    app.open(file);
+    app.active = 0;
+    app.begin_rename(0);
+    assert_eq!(app.renaming.as_ref().map(|(_, name)| name.as_str()), Some("note"));
+    frame(vec![Event::Text("other".to_owned())], |ctx| {
+        app.rename_keys(ctx);
+    });
+    frame(vec![key(Key::Enter)], |ctx| {
+        app.handle_keys(ctx);
+        app.rename_card(ctx);
+    });
+    assert!(dir.join("other.md").exists(), "the note kept its suffix");
+}

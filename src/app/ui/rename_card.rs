@@ -14,6 +14,32 @@
 use egui::{Key, Modal, RichText};
 
 impl crate::App {
+    /// Start renaming a tab: the field holds the stem, and the extension rides along unless the
+    /// reader types a new one — the way a file manager's rename field behaves.
+    pub(crate) fn begin_rename(&mut self, index: usize) {
+        let Some(doc) = self.tabs.get(index) else {
+            return;
+        };
+        let full = doc.name().to_owned();
+        let path = std::path::Path::new(&full);
+        let stem = path
+            .file_stem()
+            .map(|stem| stem.to_string_lossy().into_owned())
+            .filter(|stem| !stem.is_empty())
+            .unwrap_or_else(|| full.clone());
+        self.rename_ext = path.extension().map(|ext| ext.to_string_lossy().into_owned());
+        self.renaming = Some((index, stem));
+        self.rename_fresh = true;
+    }
+
+    /// The name the card means, with the extension put back when none was typed.
+    fn rename_target(&self, name: &str) -> String {
+        match (&self.rename_ext, name.contains('.')) {
+            (Some(ext), false) => format!("{name}.{ext}"),
+            _ => name.to_owned(),
+        }
+    }
+
     /// Draw the card and answer it. Enter commits, Esc cancels, the two buttons do the same.
     pub(crate) fn rename_card(&mut self, ctx: &egui::Context) {
         let Some((index, name)) = self.renaming.take() else {
@@ -45,7 +71,7 @@ impl crate::App {
             });
         });
         if commit && !name.trim().is_empty() {
-            self.apply_rename(index, name);
+            self.apply_rename(index, self.rename_target(name.trim()));
         } else if cancel {
             self.rename_fresh = false;
         } else {

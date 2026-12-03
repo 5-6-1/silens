@@ -155,13 +155,11 @@ impl App {
                         }
 
                         if response.double_clicked() {
-                            self.renaming = Some((index, title.clone()));
-                            self.rename_fresh = true;
+                            self.begin_rename(index);
                         }
                         response.context_menu(|ui| {
                             if ui.button("重命名").clicked() {
-                                self.renaming = Some((index, title.clone()));
-                                self.rename_fresh = true;
+                                self.begin_rename(index);
                                 ui.close();
                             }
                             if ui.button("关闭").clicked() {
