@@ -141,12 +141,19 @@ impl App {
             })
             .collect();
 
-        // One choice per tab: the mode no longer decides which stored field is "the" pick.
-        let automatic =
-            self.state.get(self.active).is_none_or(|state| state.file.edit_config.is_none());
+        // Whether this suffix has a choice of its own on record. The tab's stored field cannot
+        // answer that: `switch_config` writes it for every configuration it lands on, including
+        // the one the rule picked, so the tab always looked hand-chosen and the 跟随文件类型 row
+        // could never show as followed.
+        let remembered =
+            suffix.as_deref().and_then(|suffix| self.settings.config_for.get(suffix)).cloned();
+        let following = remembered.is_none();
         let name = CONFIGURES[current].name();
 
         let mut pick: Option<Option<usize>> = None;
+        // The door to the 排版 sheet closes the popup: leaving it open put the sheet behind a
+        // menu that was still drawn on top of it.
+        let mut opened_sheet = false;
         let button = ui.add(badge_button(name, CONFIGURES[current].aspect(), true, false));
         if button.clicked() {
             self.show_config = !self.show_config;
@@ -160,7 +167,10 @@ impl App {
             for index in &admitted {
                 // The aspect is a badge, so a row says which side it switches to without
                 // spelling it out in the name.
-                let chosen = *index == current;
+                // While following the suffix, the tick belongs to that row and not to the
+                // configuration it happens to resolve to: a tick here would read as a choice
+                // the reader never made.
+                let chosen = !following && *index == current;
                 let row = ui.horizontal(|ui| {
                     ui.add(badge_button(
                         CONFIGURES[*index].name(),
@@ -173,16 +183,31 @@ impl App {
                     pick = Some(Some(*index));
                 }
             }
-            if admitted.len() > 1 && !automatic {
+            // Shown even while following, because that is the only place the state can be read:
+            // the row used to disappear exactly when it was true, so nothing on screen said who
+            // outranked whom.
+            if admitted.len() > 1 {
                 ui.separator();
-                if ui.button("跟随文件类型").clicked() {
+                let said = match &remembered {
+                    Some(kept) => format!("「{kept}」是这个后缀记住的选择；点这一行交还给它"),
+                    None => format!("按后缀自动选，现在是「{name}」；点上面任一行改为手选"),
+                };
+                let mark = following.then_some(Glyph::Check);
+                if Self::menu_row_icon(ui, mark, "跟随文件类型", "") && !following {
                     pick = Some(None);
                 }
+                ui.label(egui::RichText::new(said).size(11.0).color(theme::text3()));
             }
             let parameters = CONFIGURES[current].parameters();
             if !parameters.is_empty() {
                 ui.separator();
-                ui.label(egui::RichText::new("配置参数").size(11.0).color(theme::text3()));
+                // Whose values these are, said out loud: 排版… writes every file type, and
+                // without the scope on both halves they read as the same screen twice.
+                ui.label(
+                    egui::RichText::new(format!("只作用于「{name}」"))
+                        .size(11.0)
+                        .color(theme::text3()),
+                );
                 if !CONFIGURES[current].read_only() && CONFIGURES[current].aspect().edits() {
                     let suffix = self.active_suffix();
                     self.syntax_row(ui, suffix.as_deref());
@@ -220,6 +245,15 @@ impl App {
                         }
                     },
                 );
+                // One door to the one sheet, instead of a second copy of it in a popup that
+                // closes on the first click: 排版… is the only place family, size, wrapping and
+                // brightness are edited, and it writes every file type.
+                ui.separator();
+                if Self::menu_row(ui, "排版…（全部文件类型）", "") {
+                    self.typography_backup = Some(self.config_values.clone());
+                    self.show_typography = true;
+                    opened_sheet = true;
+                }
             }
         });
         // Open while in use; Escape, a click outside, or a pick closes it.
@@ -229,7 +263,7 @@ impl App {
             );
             let escaped = ui.input(|input| input.key_pressed(egui::Key::Escape));
             let clicked_out = ui.input(|input| input.pointer.any_click()) && !inside;
-            pick.is_none() && !escaped && !clicked_out
+            pick.is_none() && !opened_sheet && !escaped && !clicked_out
         } else {
             false
         };
@@ -240,8 +274,22 @@ impl App {
             // `switch_config` sets the side as well, so the picker does not repeat it.
             // `picked` is the per-suffix memory; `choice` is what applies here (size may override).
             let picked = choice;
-            if let Some(index) = choice {
-                self.chose_config(index);
+            match picked {
+                Some(index) => {
+                    self.chose_config(index);
+                }
+                // Handing the tab back to the suffix: the tab's own stored pick outranks the
+                // rule, so it has to go too. Drop the rule's memory, forget the tab's choice,
+                // then let the resolver name the configuration again — clearing only the memory
+                // left the tab on its old configuration, so the row looked like it did nothing.
+                None => {
+                    if let Some(state) = self.state.get_mut(self.active) {
+                        state.file.edit_config = None;
+                        state.file.view_config = None;
+                    }
+                    let followed = self.resolved_config();
+                    self.switch_config(followed);
+                }
             }
             // Remember the choice for this suffix, so the next file of the same
             // kind opens the same way.

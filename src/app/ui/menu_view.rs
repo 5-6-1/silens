@@ -18,6 +18,16 @@ use crate::*;
 /// is the only record of it that this side of the window can read.
 static ALWAYS_ON_TOP: AtomicBool = AtomicBool::new(false);
 
+/// A toggle's icon slot: a tick while it is on, its own icon while it is off.
+///
+/// One popup used to say the same thing three ways — 自动换行 swapped its label for
+/// "关闭自动换行", 大文件自动载入 / 全屏 / 永远置顶 wrote 开/关 in the shortcut column, and
+/// 侧边栏 said nothing at all, so its state had to be inferred from the page. A tick is the
+/// Windows convention, and it is what the 工具栏 submenu already used.
+fn tick(glyph: Glyph, on: bool) -> Glyph {
+    if on { Glyph::Check } else { glyph }
+}
+
 impl App {
     /// The rows of the 视图 menu; `action` carries the ones the menu bar dispatches.
     pub(crate) fn view_menu(&mut self, ui: &mut egui::Ui, action: &mut Option<Action>) {
@@ -36,8 +46,7 @@ impl App {
             self.notices.open = !self.notices.open;
             ui.close();
         }
-        let wrap = if self.body_wrap() { "关闭自动换行" } else { "自动换行" };
-        if Self::menu_row_icon(ui, Some(Glyph::Wrap), wrap, "") {
+        if Self::menu_row_icon(ui, Some(tick(Glyph::Wrap, self.body_wrap())), "自动换行", "") {
             *action = Some(Action::Wrap);
             ui.close();
         }
@@ -52,8 +61,9 @@ impl App {
         }
         // On by default; turning it off cancels a read already in flight, because the reader
         // has just said they do not want the whole file.
-        let auto = if self.settings.auto_load_large { "开" } else { "关" };
-        if Self::menu_row_icon(ui, Some(Glyph::LargeFile), "大文件自动载入", auto) {
+        let auto = self.settings.auto_load_large;
+        if Self::menu_row_icon(ui, Some(tick(Glyph::LargeFile, auto)), "大文件自动载入", "")
+        {
             self.settings.auto_load_large = !self.settings.auto_load_large;
             if !self.settings.auto_load_large {
                 self.loads.clear();
@@ -146,7 +156,8 @@ impl App {
                 }
             }
         });
-        if Self::menu_row_icon(ui, Some(Glyph::Sidebar), "侧边栏", "Ctrl+B") {
+        let showing = self.sidebar.is_some() && self.sidebar_open;
+        if Self::menu_row_icon(ui, Some(tick(Glyph::Sidebar, showing)), "侧边栏", "Ctrl+B") {
             if self.sidebar.is_some() {
                 self.sidebar_open = !self.sidebar_open;
                 self.persist();
@@ -179,18 +190,12 @@ impl App {
         });
         ui.separator();
         let fullscreen = ui.input(|input| input.viewport().fullscreen).unwrap_or(false);
-        if Self::menu_row_icon(
-            ui,
-            Some(Glyph::Fullscreen),
-            "全屏",
-            if fullscreen { "开" } else { "关" },
-        ) {
+        if Self::menu_row_icon(ui, Some(tick(Glyph::Fullscreen, fullscreen)), "全屏", "") {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Fullscreen(!fullscreen));
             ui.close();
         }
         let on_top = ALWAYS_ON_TOP.load(Ordering::Relaxed);
-        if Self::menu_row_icon(ui, Some(Glyph::Pin), "永远置顶", if on_top { "开" } else { "关" })
-        {
+        if Self::menu_row_icon(ui, Some(tick(Glyph::Pin, on_top)), "永远置顶", "") {
             ALWAYS_ON_TOP.store(!on_top, Ordering::Relaxed);
             let level =
                 if on_top { egui::WindowLevel::Normal } else { egui::WindowLevel::AlwaysOnTop };

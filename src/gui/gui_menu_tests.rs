@@ -52,6 +52,19 @@ fn every_row_of_the_view_menu_starts_on_the_same_line() {
 /// The help sheet prints one line per key; both halves of a line must be painted, and the sheet
 /// must name the keys the mode actually uses.
 #[test]
+fn the_view_menu_states_a_toggle_one_way() {
+    // Three conventions lived in one popup: 自动换行 renamed itself to "关闭自动换行",
+    // 大文件自动载入 / 全屏 / 永远置顶 wrote 开/关 in the shortcut column, and 侧边栏 said
+    // nothing. Now every toggle ticks its icon slot, so no row may carry the old wording.
+    let mut app = crate::App::new();
+    let labels: Vec<String> = label_lefts(&mut app).into_iter().map(|(text, _)| text).collect();
+    for gone in ["关闭自动换行", "开", "关"] {
+        assert!(!labels.iter().any(|label| label == gone), "{gone} is gone: {labels:?}");
+    }
+    assert!(labels.iter().any(|label| label == "自动换行"), "{labels:?}");
+}
+
+#[test]
 fn the_help_sheet_lists_the_keys_the_code_answers() {
     use crate::app::shortcuts;
     let normal = shortcuts::sections(false);
