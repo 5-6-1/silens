@@ -13,6 +13,7 @@ pub(crate) mod complete_keys;
 pub(crate) mod complete_view;
 pub(crate) mod complete_words;
 pub(crate) mod context_menu;
+pub(crate) mod dropped;
 pub(crate) mod files_window;
 pub(crate) mod find_bar;
 pub(crate) mod font_names;

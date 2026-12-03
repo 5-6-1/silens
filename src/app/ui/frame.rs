@@ -41,6 +41,11 @@ impl App {
         if self.drain_control(ui.ctx()) {
             ui.ctx().request_repaint();
         }
+        // Files dragged onto the window open, which is how a reader opens a file in every other
+        // viewer. eframe hands them over in the frame's input; nobody was reading them.
+        if self.take_dropped_files(ui.ctx()) {
+            ui.ctx().request_repaint();
+        }
         if super::control_keys::feed(self, ui.ctx()) {
             ui.ctx().request_repaint();
         }
