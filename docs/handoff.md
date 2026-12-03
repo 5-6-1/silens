@@ -706,3 +706,44 @@ were in both modes」。文档对了，代码错了。
 模型层测试早就钉住）、B10 普通模式按 `z` 进插入并打出 `z`（`--cmd keys z` 后正文与光标都不变）、
 B23 折叠没有视觉标记（`src/app/edit/fold_gutter.rs::marker` 一直在画「⋯ N 行」和三角，报告用的是
 旧二进制）。
+
+## 十六、2026-12-03 替换全部重写、拖拽打开、查找卡（D 阶段）
+
+**替换全部不再逐命中改一次模型**（这一条是测试报告里最贵的问题：2 万命中假死、内存涨到 3 GB）。
+
+- `6fc5ba7` / `d203d55` 先把循环包进 `model.session(true)`…`model.session(false)`，让整次替换只留
+  一个撤销步。撤销确实变成一步，但慢的问题一点没动。
+- `scaling_probe` 量出来的曲线：1000 命中 130 ms、2000 398 ms、4000 **8.1 s**、8000 **273 s**。
+  平方项不在撤销事务上，在 `Doc::replace_range` → `Editor::apply` → `buffer.edit(...)`：每次编辑
+  的成本正比于文档长度，命中数翻倍 → 总时长翻四倍。
+- `5eda66e` 改成「先拼好整篇，再写一次」：新增 `pub(crate) fn spliced(text: &str, hits: &[(usize, usize)],
+  replacement: &str) -> String`（`src/app/find/find.rs:310`），整篇 `replace_range(0, len, &rebuilt)`
+  一次落盘，外层仍是一个 session。测后 8000 命中 635 µs、20000 命中 0.69 s。
+- `--cmd replace` 的 `op_replace`（`src/app/control/op_body.rs`）也走同一条路。
+- 实机（1.8 MB / 20002 行）`replace fox cat`：**0.44 s、`replaced 20000`、RSS 264 → 271 MB**
+  （此前 >5 分钟假死、5.7 GB）；`undo` 回到 `1:1 dirty`，`redo` 回到 `20002:1`。
+- **B19（3.68 GB）不是内存模型的问题**：空窗口 265 MB、1 KB 文件 252 MB、1.8 MB 文件 264 MB——
+  252 MB 是与内容无关的固定开销（字体、egui、wgpu 各自的一份）。测试员看到的几个 G 是上面那 2 万次
+  事务的残留，修掉替换就不再出现。这条记为「已解释，不必改内存模型」。
+
+**拖拽打开（B50）。**
+
+- `442a3d5` 新文件 `src/app/ui/dropped.rs`：`take_dropped_files(&mut self, ctx) -> bool` 读
+  `input.raw.dropped_files`（egui 0.37 里是 `Vec<Arc<dyn egui::DroppedFile + Send + Sync>>`，取路径用
+  `file.path().to_path_buf()`），逐个 `self.open(path)`，`notice_info` 报数量并丢掉旧快照；另有
+  `drop_hint`，拖到窗口上方时居中显示「松开即可打开这个文件」。
+- 挂在 `src/app/ui/frame.rs` 的 `drain_control` 之后，`request_repaint()`。
+- 测试 `src/app/ui/dropped_tests.rs` 自带 `struct Drop(PathBuf)` 实现 `egui::DroppedFile`（egui 没有
+  公开的现成结构体），输入用 `egui::RawInput { dropped_files: vec![…], ..Default::default() }`
+  ——clippy 的 `field_reassign_with_default` 不允许「先 `default()` 再赋值字段」。
+
+**查找卡（A17 + 查询词残留）。**
+
+- `ca5a739`：`⋯`/`↑`/`↓`/`×` 四个无框按钮的文字色改 `theme::text2()`；`close_find` 顺手清掉
+  `query`/`replace`/`history_at`，下次 `Ctrl+F` 不再带着上一次的词。
+
+**决定不做的一条。** B32（`rfd` 原生「打开」对话框弹着时 `--cmd` 不答）：把对话框搬到工作线程会失去
+属主窗口、可能弹到主窗后面，收益远小于代价，记作已知限制，不修。
+
+**测试写法。** 帧外调用卡片类函数（`rename_card` 等）会 panic 在 `egui::Context` 的 `context.rs:1387`，
+必须放进 `crate::test_frame::run` 的闭包里。
