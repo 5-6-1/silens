@@ -51,3 +51,12 @@ fn a_cell_with_a_comma_is_written_back_quoted() {
     let (_, after) = app.active_text().expect("the tab still has text");
     assert_eq!(after, "a,b\n1,\"x,y\"\n");
 }
+
+#[test]
+fn a_table_says_it_is_a_table_not_a_line_and_column() {
+    // `--cmd status` used to answer "1:1 · 3 行" for a table: a caret position the screen does
+    // not have. The page name is the honest answer, and `--cmd view` needs it too.
+    let app = open_table("a,b\n1,2\n");
+    assert_eq!(app.page_name(), "表格");
+    assert_eq!(app.position_text(), "表格");
+}

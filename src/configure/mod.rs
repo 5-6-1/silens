@@ -253,6 +253,15 @@ pub trait RenderConfigure: Identity {
     /// Whether this configuration can show a file whose bytes are not text at all. An image
     /// renderer can; a Markdown or text configuration cannot, and says so by leaving this false
     /// — the body then explains the file is binary instead of painting replacement characters.
+    /// Whether this configuration draws a page of its own rather than the document's text.
+    ///
+    /// A table, a picture, a hex dump: the name of such a page is the answer to "what is this
+    /// tab showing", and the status strip says it instead of a line and column that are not on
+    /// the screen. Plain text and the Markdown page stay text, so they keep their place.
+    fn is_page(&self) -> bool {
+        false
+    }
+
     fn renders_binary(&self) -> bool {
         false
     }

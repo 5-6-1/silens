@@ -76,6 +76,11 @@ impl crate::configure::Configure for CsvConfigure {
 }
 
 impl RenderConfigure for CsvConfigure {
+    // A table is a page: there is no line and column on the screen, only a cell.
+    fn is_page(&self) -> bool {
+        true
+    }
+
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
         Some(Box::new(CsvRender {
             sort: None,

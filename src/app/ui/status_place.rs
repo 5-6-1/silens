@@ -19,9 +19,14 @@ impl App {
         if state.file.binary == Some(true) {
             return String::new();
         }
-        // A configuration that cannot edit has no caret at all: "1:1 · 4 行" on a diagram claimed
-        // a text cursor that was not on the screen.
-        if !CONFIGURES[self.resolved_config()].aspect().edits() {
+        // A page of its own says which page it is: a table has no line and column on the screen,
+        // only a cell, and "1:1 · 4 行" claimed a text cursor that was not there.
+        let config = CONFIGURES[self.resolved_config()];
+        if config.is_page() {
+            return self.page_name().to_owned();
+        }
+        // A configuration that cannot edit has no caret at all.
+        if !config.aspect().edits() {
             return String::new();
         }
         let (mut line, mut column) = state.edit.caret;
@@ -105,7 +110,7 @@ impl App {
         }
         // A configuration that draws a page of its own names that page; plain text is not a page
         // of its own, so it keeps the old word.
-        let on_the_page = self.mode == Mode::View || config.renders_binary();
+        let on_the_page = self.mode == Mode::View || config.renders_binary() || config.is_page();
         if config.aspect().renders() && on_the_page && config.name() != "默认" {
             return config.name();
         }
