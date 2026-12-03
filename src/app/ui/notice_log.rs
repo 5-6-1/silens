@@ -10,7 +10,7 @@ use std::time::Instant;
 use crate::app::notice::Level;
 use crate::*;
 
-use super::outline_panel::{panel, row};
+use super::outline_panel::panel;
 
 /// How many messages are kept; older ones fall off the front.
 const MAX: usize = 50;
@@ -55,26 +55,38 @@ impl App {
         if !self.notices.open {
             return;
         }
-        let width = 420.0_f32.min(body.width() * 0.6);
+        // Wide enough that a save path fits whole: the log exists to be read again, and the
+        // thing it most often has to say is where a file went or why it did not.
+        // The height is measured against the window, not the text column: a card whose height came
+        // from the body was four rows tall on any window. The top still starts under the toolbar,
+        // where the body column begins, so the card never covers the menus it was opened from.
+        let room = ui.ctx().content_rect();
+        let width = 480.0_f32.min(room.width() * 0.7);
+        let top = body.top() + 8.0;
         let rect = egui::Rect::from_min_size(
-            egui::pos2(body.right() - width - 12.0, body.top() + 8.0),
-            egui::vec2(width, (body.height() - 40.0).max(140.0)),
+            egui::pos2(room.right() - width - 12.0, top),
+            egui::vec2(width, (room.bottom() - top - 48.0).max(160.0)),
         );
         let title = format!("消息历史 · {} 条", self.notices.len());
         let now = Instant::now();
+        // Answered after the card is drawn: a copy is a fact about the row that was clicked, and
+        // pushing the confirmation while the list is being walked would show it inside itself.
+        let mut copy: Option<String> = None;
         let reply = panel(ui, "notice-panel", rect, &title, &["清空"], |ui| {
             if self.notices.len() == 0 {
                 ui.label(egui::RichText::new("还没有消息").size(12.0).color(theme::text3()));
             }
             for entry in self.notices.newest_first() {
-                let colour = match entry.level {
-                    Level::Error => theme::error(),
-                    Level::Info => theme::text2(),
-                };
                 let age = ago(now.saturating_duration_since(entry.at).as_secs());
-                row(ui, false, Some(&age), &entry.text, None, colour);
+                if notice_row(ui, entry, &age) {
+                    copy = Some(entry.text.clone());
+                }
             }
         });
+        if let Some(text) = copy {
+            ui.ctx().copy_text(text);
+            self.notice_info("已复制这一条消息".to_owned());
+        }
         if reply.action == Some(0) {
             self.notices.clear();
         }
@@ -82,6 +94,82 @@ impl App {
             self.notices.open = false;
         }
     }
+}
+
+/// One message: its level spelled out, its words readable whole, its age on the right.
+///
+/// A row used to be the same grey line for both levels, cut off at the card's edge with no way to
+/// read or keep the rest — which is why the log was less useful than the command line that wrote
+/// the message. The level is a word, not only a colour: colour alone fails for a reader who cannot
+/// tell these two greys apart, and "保存失败" is the one thing that must never be mistaken for a
+/// confirmation. A double click copies the whole message.
+fn notice_row(ui: &mut egui::Ui, entry: &Entry, age: &str) -> bool {
+    let (level_text, level_colour) = match entry.level {
+        Level::Error => ("错误", theme::error()),
+        Level::Info => ("提示", theme::text2()),
+    };
+    let size = egui::vec2(ui.available_width(), 21.0);
+    let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
+    if ui.rect_contains_pointer(rect) {
+        theme::paint_chip(ui.painter(), rect, theme::hover());
+    }
+    // The level chip: a quiet wash of the level's own colour with the word on top of it.
+    let chip = egui::Rect::from_min_size(
+        egui::pos2(rect.left() + 6.0, rect.center().y - 7.0),
+        egui::vec2(34.0, 14.0),
+    );
+    let wash = egui::Color32::from_rgba_unmultiplied(
+        level_colour.r(),
+        level_colour.g(),
+        level_colour.b(),
+        30,
+    );
+    ui.painter().rect_filled(chip, 3.0, wash);
+    ui.painter().text(
+        chip.center(),
+        egui::Align2::CENTER_CENTER,
+        level_text,
+        egui::FontId::proportional(9.5),
+        level_colour,
+    );
+    // The age keeps its own column on the right, so the messages' left edges line up.
+    ui.painter().text(
+        egui::pos2(rect.right() - 6.0, rect.center().y),
+        egui::Align2::RIGHT_CENTER,
+        age,
+        egui::FontId::proportional(10.5),
+        theme::text3(),
+    );
+    let room = egui::Rect::from_min_max(
+        egui::pos2(chip.right() + 6.0, rect.top()),
+        egui::pos2(rect.right() - 54.0, rect.bottom()),
+    );
+    let font = egui::FontId::proportional(12.5);
+    let wide = ui.painter().layout_no_wrap(entry.text.clone(), font.clone(), level_colour).size().x;
+    // Painted rather than given to a label: a label over the row takes the right click for its own
+    // selection, so the row's menu never opened where the words are — which is everywhere the
+    // reader would try it.
+    ui.painter().with_clip_rect(room).text(
+        room.left_center(),
+        egui::Align2::LEFT_CENTER,
+        &entry.text,
+        font,
+        level_colour,
+    );
+    // Copying is what a log is for. A path too long for the card is the common case, and the tooltip
+    // is the only place its tail can be read without widening the card over the text.
+    let text = entry.text.clone();
+    let mut copied = false;
+    let response = if wide > room.width() { response.on_hover_text(&entry.text) } else { response };
+    response.context_menu(|ui| {
+        ui.label(egui::RichText::new(&text).size(12.0).color(theme::text2()));
+        if ui.button("复制这一条").clicked() {
+            ui.ctx().copy_text(text.clone());
+            ui.close();
+            copied = true;
+        }
+    });
+    copied
 }
 
 /// "刚刚 / 12 秒 / 3 分钟" — coarse on purpose: the exact second is never the point.

@@ -150,7 +150,17 @@ pub(crate) fn row(
             .max_rect(main)
             .layout(egui::Layout::left_to_right(egui::Align::Center)),
     );
-    line.add(egui::Label::new(egui::RichText::new(text).size(12.5).color(colour)).truncate());
+    let font = egui::FontId::proportional(12.5);
+    let wide = ui.painter().layout_no_wrap(text.to_owned(), font, colour).size().x;
+    let label =
+        line.add(egui::Label::new(egui::RichText::new(text).size(12.5).color(colour)).truncate());
+    // A declaration longer than the column used to be cut with no way to read the rest, which is
+    // exactly the "长一点就看不全" a reader of the outline runs into. The row keeps one line — a row
+    // that grows would stop lining up with the lines it points at — and the whole text is a hover
+    // away.
+    if wide > main.width() {
+        label.on_hover_text(text);
+    }
     response.clicked()
 }
 
