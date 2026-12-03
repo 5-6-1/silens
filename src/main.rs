@@ -19,6 +19,7 @@ mod software_present;
 mod software_shell;
 pub(crate) use snapshot::Snapshot;
 
+pub(crate) use just_open::types::document::Member;
 use just_open::types::document::{Data, Document, Source, Ty};
 use just_open::types::kind::Kind;
 use std::path::PathBuf;

@@ -24,6 +24,7 @@ pub(crate) mod fold_rule;
 pub(crate) mod fold_scan;
 pub(crate) mod fold_tags;
 pub(crate) mod folds;
+pub(crate) mod members;
 pub(crate) mod readonly_notice;
 pub(crate) mod save;
 pub(crate) mod session;

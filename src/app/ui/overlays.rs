@@ -250,6 +250,7 @@ impl App {
         };
         let cursor = self.state.get(self.active).map_or(0, |state| state.view.cursor);
         let mut clicked = None;
+        let mut opened = None;
 
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             for (index, member) in container.members.iter().enumerate() {
@@ -258,16 +259,24 @@ impl App {
                 } else {
                     format!("{}  ·  {} B", member.name, member.size)
                 };
-                if ui.selectable_label(index == cursor, label).clicked() {
+                let row = ui.selectable_label(index == cursor, label);
+                // A double click means the same as Space: walk into the member. A single click
+                // only moves the cursor, because a listing is read far more often than opened.
+                if row.double_clicked() {
+                    opened = Some(index);
+                } else if row.clicked() {
                     clicked = Some(index);
                 }
             }
         });
 
-        if let Some(index) = clicked
+        if let Some(index) = opened.or(clicked)
             && let Some(state) = self.state.get_mut(self.active)
         {
             state.view.cursor = index;
+        }
+        if opened.is_some() {
+            self.open_selected();
         }
     }
 

@@ -26,7 +26,7 @@ fn frame(ctx: &egui::Context, app: &mut crate::App, events: Vec<Event>) {
 
 #[test]
 fn a_binary_file_opens_and_says_what_it_is() {
-    let path = fixture_dir("just-open-binary").join("payload.zip");
+    let path = fixture_dir("just-open-binary").join("payload.bin");
     // A ZIP's local header: high bytes and NULs, which is what "not text" means.
     std::fs::write(&path, [b'P', b'K', 3, 4, 0, 0, 0, 0, 0x8f, 0xff, 0x00, 0x00])
         .expect("the fixture");

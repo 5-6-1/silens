@@ -30,6 +30,19 @@ impl App {
             self.notice_error(message);
             return;
         }
+        // A member of an archive is read through its parent: writing it would mean rewriting the
+        // whole archive, which nothing here can do. Say so instead of answering "已保存" to
+        // nothing at all (and instead of `active_text` silently returning `None`).
+        if self
+            .tabs
+            .get(self.active)
+            .is_some_and(|doc| matches!(doc.source(), Source::Indirect(..)))
+        {
+            let message = "这是压缩包里的成员，不能单独保存".to_owned();
+            self.notice_info(message.clone());
+            self.notice_error(message);
+            return;
+        }
         if self.state.get(self.active).is_some_and(|state| state.file.untitled) {
             self.save_as();
             return;

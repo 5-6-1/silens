@@ -49,25 +49,6 @@ impl App {
         self.tabs.get(self.active).is_some_and(|doc| doc.kind() == Kind::Container)
     }
 
-    pub(crate) fn open_selected(&mut self) {
-        let target = {
-            let Some(doc) = self.tabs.get(self.active) else {
-                return;
-            };
-            let Data::Container(container) = doc.data() else {
-                return;
-            };
-            let Some(member) = container.members.get(self.state[self.active].view.cursor) else {
-                return;
-            };
-            let Source::Direct(dir) = doc.source() else {
-                return;
-            };
-            dir.join(&member.name)
-        };
-        self.open(target);
-    }
-
     pub(crate) fn new_untitled(&mut self) {
         self.tabs.push(Document::untitled());
         let mut state = TabState::default();
