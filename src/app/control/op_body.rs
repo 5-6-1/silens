@@ -69,13 +69,13 @@ impl App {
             return Reply::ok("replaced 0");
         }
         let count = hits.len();
-        // One undo group for the whole sweep: a transaction per hit keeps a copy of the text it
-        // replaced, so thousands of hits used to cost gigabytes.
+        // One edit for the whole sweep: a `replace_range` per hit costs time in proportion to the
+        // document, so thousands of hits took minutes.
+        let whole = doc.text().to_string();
+        let rebuilt = crate::app::find::find::spliced(&whole, &hits, text);
+        let len = doc.len();
         doc.session(true);
-        // Back to front, so earlier offsets stay valid.
-        for (start, end) in hits.iter().rev() {
-            doc.replace_range(*start, *end, text);
-        }
+        doc.replace_range(0, len, &rebuilt);
         doc.session(false);
         if let Some(state) = self.state.get_mut(active) {
             state.edit.dirty = true;

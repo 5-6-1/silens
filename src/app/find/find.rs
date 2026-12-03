@@ -147,16 +147,15 @@ impl App {
                 return;
             }
             let count = hits.len();
-            // One undo group for the whole sweep. Each replacement used to open its own
-            // transaction, and every transaction keeps the text it replaced — twenty thousand
-            // hits meant twenty thousand copies, which is the freeze. One group is also what
-            // the reader means by "undo the replace all".
+            // One edit, not one per hit. Each `replace_range` costs time in proportion to the
+            // document, so twenty thousand of them took minutes and gigabytes; splicing the new
+            // text here and writing it once is linear, and it is also the single undo step the
+            // reader means by "undo the replace all".
+            let whole = model.text().to_string();
+            let rebuilt = spliced(&whole, &hits, &replacement);
+            let len = model.len();
             model.session(true);
-            // Back to front, so earlier offsets stay valid.
-            for (start, end) in hits.iter().rev() {
-                let (from, to) = (model.char_of_byte(*start), model.char_of_byte(*end));
-                model.replace_range(from, to, &replacement);
-            }
+            model.replace_range(0, len, &rebuilt);
             model.session(false);
             if let Some(state) = self.state.get_mut(index) {
                 state.edit.dirty = true;
@@ -304,6 +303,19 @@ impl crate::FindState {
         }
         find
     }
+}
+
+/// `text` with every hit in `hits` (byte ranges, ascending) swapped for `replacement`.
+pub(crate) fn spliced(text: &str, hits: &[(usize, usize)], replacement: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut last = 0;
+    for (start, end) in hits {
+        out.push_str(&text[last..*start]);
+        out.push_str(replacement);
+        last = *end;
+    }
+    out.push_str(&text[last..]);
+    out
 }
 
 #[cfg(test)]

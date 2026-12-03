@@ -67,3 +67,19 @@ fn many_hits_stay_fast_because_they_share_one_transaction() {
     assert_eq!(text_of(&app).matches('b').count(), 2_000);
     assert!(took.as_secs() < 10, "2000 hits took {took:?}");
 }
+
+#[test]
+fn twenty_thousand_hits_stay_instant() {
+    let mut text = String::new();
+    for _ in 0..20_000 {
+        text.push_str("the quick brown fox\n");
+    }
+    let mut app = app_with(&text);
+    app.find.query = "fox".to_owned();
+    app.find.replace = "cat".to_owned();
+    let started = std::time::Instant::now();
+    app.replace_all();
+    let took = started.elapsed();
+    assert_eq!(text_of(&app).matches("cat").count(), 20_000);
+    assert!(took.as_secs() < 5, "20 000 hits took {took:?}");
+}
