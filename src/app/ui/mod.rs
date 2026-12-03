@@ -39,6 +39,7 @@ pub(crate) mod overlays_caret;
 pub(crate) mod pending_card;
 pub(crate) mod probe;
 pub(crate) mod quick;
+pub(crate) mod quick_rank;
 pub(crate) mod rename_card;
 pub(crate) mod shortcut;
 pub(crate) mod shortcuts;

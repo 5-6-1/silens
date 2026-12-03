@@ -11,12 +11,12 @@ impl App {
         if !self.show_typography || self.show_font_picker {
             return;
         }
-        let index = self.resolved_config();
-        let name = CONFIGURES[index].name().to_owned();
         let mut close = false;
         let response = egui::Modal::new(egui::Id::unique("typography-modal")).show(ctx, |ui| {
             ui.set_min_width(330.0);
-            ui.label(egui::RichText::new(format!("排版 · {name}")).size(14.0));
+            // The sheet writes every configuration (`set_value`), so naming the one in front
+            // promised a per-file change it never made.
+            ui.label(egui::RichText::new("排版 · 全部文件类型").size(14.0));
             ui.label(
                 egui::RichText::new("改这里会写入全部文件类型：渲染侧与编辑侧共用同一组值")
                     .size(11.5)

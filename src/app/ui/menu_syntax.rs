@@ -71,8 +71,13 @@ impl App {
     /// inside a menu closes the menu on click — one press of `+` and the whole theme popup was
     /// gone, so nudging brightness by two meant opening the menu twice.
     fn step_button(ui: &mut egui::Ui, glyph: &str, enabled: bool) -> bool {
-        let size = egui::vec2(18.0, 18.0);
+        // A glyph needs a target a hand can hit: 18 points of text was easy to miss by a pixel,
+        // which read as a dead button.
+        let size = egui::vec2(24.0, 22.0);
         let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
+        if response.hovered() && enabled {
+            ui.painter().rect_filled(rect.shrink(1.0), 3.0, ui.visuals().widgets.hovered.bg_fill);
+        }
         let colour = if enabled { theme::text() } else { theme::text3() };
         ui.painter().text(
             rect.center(),
