@@ -19,6 +19,11 @@ impl App {
         if state.file.binary == Some(true) {
             return String::new();
         }
+        // A configuration that cannot edit has no caret at all: "1:1 · 4 行" on a diagram claimed
+        // a text cursor that was not on the screen.
+        if !CONFIGURES[self.resolved_config()].aspect().edits() {
+            return String::new();
+        }
         let (mut line, mut column) = state.edit.caret;
         if let Some(doc_state) = state.edit.editor.as_ref() {
             // Helix's cursor is a one-character selection; hx reports where that character is,
@@ -147,11 +152,12 @@ impl App {
         };
         let Data::Text(text) = doc.data() else {
             let page = self.page_name();
+            let shape = self.picture_size(doc);
             return match doc.data() {
                 Data::Container(container) => {
                     format!("{page} · {} 项  ·  {tabs}{} B", container.members.len(), doc.size())
                 }
-                _ => format!("{dirty}{page}  ·  {tabs}{} B", doc.size()),
+                _ => format!("{dirty}{page}  ·  {shape}{tabs}{} B", doc.size()),
             };
         };
         // The model knows how long the document is now; the file on disk still has the length it
@@ -167,8 +173,10 @@ impl App {
         // A binary file has no encoding and no line endings: naming them would be a lie about
         // what the numbers mean.
         if state.file.binary == Some(true) {
+            // A picture is bytes whose "text" is the PNG itself; its own size still belongs here.
             let page = self.page_name();
-            return format!("{dirty}{page}  ·  {tabs}{} B", doc.size(), page = page);
+            let shape = self.picture_size(doc);
+            return format!("{dirty}{page}  ·  {shape}{tabs}{} B", doc.size(), page = page);
         }
         // No line ending here: the strip already shows it as a clickable pill, and printing it in
         // both places read as two different facts about one file.
@@ -179,5 +187,20 @@ impl App {
             state.edit.editor.as_ref().map_or(text.encoding, |doc| doc.encoding()),
             bytes,
         )
+    }
+
+    /// `200 × 120 · `, when the configuration shows a picture and its header says how big it is.
+    ///
+    /// `736 B` alone does not tell a 200×120 icon from a page scanned at 600 dpi, and decoding
+    /// the whole image to measure it would cost more than the answer is worth (`image_size`).
+    fn picture_size(&self, doc: &just_open::types::document::Document) -> String {
+        let source = doc.source();
+        let just_open::types::document::Source::Direct(path) = source else {
+            return String::new();
+        };
+        CONFIGURES[self.resolved_config()]
+            .pixel_size(path)
+            .map(|(width, height)| format!("{width} × {height}  ·  "))
+            .unwrap_or_default()
     }
 }

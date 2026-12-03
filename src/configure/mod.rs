@@ -8,6 +8,7 @@ mod grammars;
 pub(crate) mod hex;
 mod host;
 mod image;
+pub(crate) mod image_size;
 mod json;
 mod mappings;
 pub(crate) mod markdown;
@@ -17,6 +18,7 @@ mod overlay;
 pub(crate) mod plain;
 mod svg;
 mod text;
+pub(crate) mod zoom_row;
 
 pub(crate) use csv::CsvConfigure;
 pub(crate) use edit::Configure;
@@ -227,27 +229,8 @@ pub trait Identity: Send + Sync {
 mod aspect;
 pub use self::aspect::Aspect;
 
-/// Which way a zoom goes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Zoom {
-    In,
-    Out,
-    Reset,
-}
-
-/// An action that only a configuration can interpret.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Action {
-    /// Scale the text, in either direction, or back to 100%.
-    Zoom(Zoom),
-}
-
-/// A parameter change a configuration decided on.
-#[derive(Clone, Copy, Debug)]
-pub struct ParamChange {
-    pub key: &'static str,
-    pub value: f32,
-}
+mod action;
+pub use self::action::{Action, ParamChange, Zoom};
 
 /// The read half: how a document of this kind is rendered.
 #[allow(dead_code)]
@@ -275,6 +258,11 @@ pub trait RenderConfigure: Identity {
     }
     fn opens_rendered(&self) -> bool {
         false
+    }
+    /// The picture's own size, when this configuration shows one: `736 B` does not tell a
+    /// 200×120 icon from a scan.
+    fn pixel_size(&self, _path: &std::path::Path) -> Option<(u32, u32)> {
+        None
     }
     /// Knobs the reader can tune for this renderer.
     fn parameters(&self) -> Vec<Parameter> {

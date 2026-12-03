@@ -6,7 +6,7 @@
 //!
 //! Formats follow what that loader decodes: PNG, JPEG, GIF (first frame), WebP, BMP, ICO, AVIF.
 
-use egui::{RichText, Ui};
+use egui::Ui;
 
 use super::{
     Action, Command, Identity, ParamChange, Parameter, Render, RenderConfigure, View, Zoom,
@@ -48,17 +48,8 @@ impl Render for ImageRender {
         // A zoom row, because a picture you cannot enlarge is a thumbnail: no shortcut to
         // guess, and the wheel means scrolling everywhere else in the app. It starts where the
         // picture starts, so the two read as one block rather than a caption and a stray row.
-        ui.horizontal(|ui| {
-            ui.add_space(width_air);
-            ui.label(
-                RichText::new(format!("{:.0}%", zoom * 100.0)).size(12.0).color(view.palette.text2),
-            );
-            for (label, step) in [("−", Zoom::Out), ("+", Zoom::In), ("1:1", Zoom::Reset)] {
-                if ui.small_button(label).clicked() {
-                    view.commands.push(Command::Zoom(step));
-                }
-            }
-        });
+        // The SVG shows the same row, so one viewer's habit works in the other.
+        super::zoom_row::row(ui, view, zoom * 100.0, width_air);
 
         let mut area = egui::ScrollArea::both().id_salt("image-view");
         if pending {
@@ -159,6 +150,10 @@ impl RenderConfigure for ImageConfigure {
     /// There is no text layer to read: the renderer works from the file itself.
     fn loads_text(&self) -> bool {
         false
+    }
+
+    fn pixel_size(&self, path: &std::path::Path) -> Option<(u32, u32)> {
+        super::image_size::of_file(path)
     }
 
     fn parameters(&self) -> Vec<Parameter> {

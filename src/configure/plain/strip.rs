@@ -47,7 +47,9 @@ impl App {
             self.load_spinner(&mut status_ui);
             status_ui.ctx().request_repaint_after(std::time::Duration::from_millis(60));
         }
-        status_ui.label(egui::RichText::new(left_text).size(11.5).color(theme::text3()));
+        // The position is the one thing a reader looks for while typing, so it is a step brighter
+        // than the facts on the right: with both at `text3` the strip had no hierarchy left.
+        status_ui.label(egui::RichText::new(left_text).size(11.5).color(theme::text2()));
         // A mode the reader cannot see is a trap: in Helix, typing does not type, and the only
         // honest place to say why is beside the caret's position.
         // The code names the mode that owns the keyboard, so it follows the same gate the keys
@@ -88,13 +90,17 @@ impl App {
             );
         }
         status_ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let eol_label = if self.active_uses_crlf() { "CRLF" } else { "LF" };
-            if ui
-                .add(egui::Button::new(egui::RichText::new(eol_label).size(10.5)).frame(false))
-                .on_hover_text("点击切换换行符")
-                .clicked()
-            {
-                self.toggle_line_endings();
+            // Only a text tab has a line ending to switch; on a picture or a zip the pill said
+            // `LF` about a file with no lines at all.
+            if self.active_has_text() {
+                let eol_label = if self.active_uses_crlf() { "CRLF" } else { "LF" };
+                if ui
+                    .add(egui::Button::new(egui::RichText::new(eol_label).size(10.5)).frame(false))
+                    .on_hover_text("点击切换换行符")
+                    .clicked()
+                {
+                    self.toggle_line_endings();
+                }
             }
             let config_name = CONFIGURES[self.resolved_config()].name();
             if ui

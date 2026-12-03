@@ -117,7 +117,9 @@ impl Palette {
             border_soft: Color32::from_rgb(48, 48, 48),
             text: Color32::from_rgb(214, 214, 214),
             text2: Color32::from_rgb(160, 160, 160),
-            text3: Color32::from_rgb(122, 122, 122),
+            // 122 was 3.6:1 on the chrome band — under the 4.5:1 the status strip needs to be
+            // read rather than glanced at. 138 is 4.9:1 and still clearly quieter than `text2`.
+            text3: Color32::from_rgb(138, 138, 138),
             accent: Color32::from_rgb(0, 120, 212),
             accent_soft: Color32::from_rgb(38, 79, 120),
             link: Color32::from_rgb(108, 180, 240),
@@ -195,6 +197,16 @@ token!(
     guide,
     error,
 );
+
+/// A tab's type colour, toned down for a dark band.
+///
+/// The same hex that reads as a friendly dot on white paper (`#9A6CB8`) reads as fluorescent
+/// against `#252526`. Text ink is softened by the pack itself; a *marker* has to live in the same
+/// softened world, so it is mixed toward the theme's own neutral and keeps its hue without the
+/// neon.
+pub(crate) fn tab_colour(colour: Color32) -> Color32 {
+    if is_dark() { blend(colour, Color32::from_rgb(158, 164, 174), 0.42) } else { colour }
+}
 
 /// The colour of the `depth`th bracket level, for rainbow brackets.
 ///

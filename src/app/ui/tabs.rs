@@ -174,7 +174,9 @@ impl App {
                         {
                             // The type bar, then the title, then the extension: a
                             // glance tells code from prose without reading the name.
-                            let kind = extension.as_deref().map_or_else(theme::text3, type_colour);
+                            let kind = extension.as_deref().map_or_else(theme::text3, |suffix| {
+                                theme::tab_colour(type_colour(suffix))
+                            });
                             ui.painter().rect_filled(
                                 egui::Rect::from_min_size(
                                     rect.left_center() + egui::vec2(8.0, -6.0),

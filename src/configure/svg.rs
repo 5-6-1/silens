@@ -11,10 +11,15 @@
 
 use egui::{RichText, Ui};
 
-use super::{Artifact, Identity, Parameter, Render, RenderConfigure, View};
+use super::{Action, Artifact, Identity, ParamChange, Parameter, Render, RenderConfigure, View};
 use just_open::types::document::{Document, Source};
 
-pub struct SvgRender;
+pub struct SvgRender {
+    /// The picture's own width in points, measured from its first raster, so that `100%` can mean
+    /// what it means for every other picture: one pixel of the file to one point on the screen.
+    /// Without it the raster was always as wide as the panel, and `原始大小` could not be truthful.
+    natural: Option<(std::path::PathBuf, egui::Vec2)>,
+}
 
 /// The width the rasteriser is asked for: the viewport at the requested zoom, with a floor so
 /// a collapsed panel does not rasterise a zero-width image.
@@ -26,14 +31,48 @@ impl Render for SvgRender {
     fn draw(&mut self, ui: &mut Ui, view: &mut View<'_>) {
         let offset = view.scroll_offset;
         let pending = view.scroll_pending;
-        let zoom = (view.params.get("zoom").copied().unwrap_or(100.0) / 100.0).clamp(0.25, 4.0);
+        let zoom = (view.params.get("zoom").copied().unwrap_or(100.0) / 100.0).clamp(0.10, 4.0);
         let pixels_per_point = ui.ctx().pixels_per_point();
-        let target_width = target_width(view.width, zoom);
         let source = match view.doc.source() {
             Source::Direct(path) => Some(path.clone()),
             _ => None,
         };
+        let natural = self
+            .natural
+            .as_ref()
+            .filter(|(path, _)| Some(path) == source.as_ref())
+            .map(|(_, size)| *size);
+        // The file's own size times the zoom; the panel's width only stands in for the one frame
+        // before the first raster has said how big the file is.
+        let target_width = match natural {
+            Some(size) => (size.x * zoom).max(32.0),
+            None => target_width(view.width, zoom),
+        };
+        // A picture is centred by its own size, the same way an image is: a 320×200 diagram in a
+        // 900 point window belongs in the middle, not against the top-left corner.
+        let size = natural.map(|size| size * zoom);
+        let width_air = size.map_or(0.0, |size| ((ui.available_size().x - size.x) * 0.5).max(0.0));
+        let space = ui.available_size();
+        let air = size.map_or(egui::Vec2::ZERO, |size| {
+            egui::vec2(width_air, ((space.y - size.y) * 0.5).max(0.0))
+        });
+        if natural.is_none() {
+            // The first frame has no size yet; ask for the frame that can centre it.
+            ui.ctx().request_repaint();
+        }
+        let mut measured = None;
+        // The same row the raster image has: "a picture you can enlarge" should not depend on
+        // which kind of picture it is. An SVG used to be zoomable only through the typography
+        // sheet, which is not where a reader looks when they want to see a diagram larger.
+        super::zoom_row::row(ui, view, zoom * 100.0, width_air);
 
+        let place = |ui: &mut Ui, image: (egui::TextureId, egui::Vec2)| {
+            ui.add_space(air.y);
+            ui.horizontal(|ui| {
+                ui.add_space(air.x);
+                pan_image(ui, image);
+            });
+        };
         let mut area = egui::ScrollArea::both().id_salt("svg-view");
         if pending {
             area = area.vertical_scroll_offset(offset);
@@ -52,17 +91,20 @@ impl Render for SvgRender {
             let cached = view.cache.entry(&key).and_then(|artifact| artifact.texture.clone());
             if let Some(texture) = cached {
                 let size = texture.size_vec2() / pixels_per_point;
-                pan_image(ui, (texture.id(), size));
+                place(ui, (texture.id(), size));
                 return;
             }
 
             match rasterize(path, target_width, pixels_per_point) {
-                Ok((image, width, height)) => {
+                Ok((image, drawn, own)) => {
+                    // The file's own size, not the raster's: the first raster is panel-wide, and
+                    // storing that would make 100% mean "as wide as the window" forever.
+                    measured = Some(own);
                     let handle = ui.ctx().load_texture(&key, image, egui::TextureOptions::LINEAR);
                     let bytes =
-                        (width * height * pixels_per_point * pixels_per_point * 4.0) as usize;
+                        (drawn.x * drawn.y * pixels_per_point * pixels_per_point * 4.0) as usize;
                     view.cache.put(key, Artifact { texture: Some(handle.clone()), bytes });
-                    pan_image(ui, (handle.id(), egui::vec2(width, height)));
+                    place(ui, (handle.id(), drawn));
                 }
                 Err(error) => {
                     ui.label(
@@ -74,6 +116,9 @@ impl Render for SvgRender {
             }
         });
 
+        if let (Some(size), Some(path)) = (measured, source) {
+            self.natural = Some((path, size));
+        }
         view.scroll_offset = scroll.state.clamped_offset().y;
         view.reached_end = true;
     }
@@ -118,7 +163,7 @@ fn cache_key(
 /// Rasterise to premultiplied RGBA for egui, at `width` points.
 fn rasterize(
     path: &std::path::Path, width: f32, pixels_per_point: f32,
-) -> Result<(egui::ColorImage, f32, f32), String> {
+) -> Result<(egui::ColorImage, egui::Vec2, egui::Vec2), String> {
     let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
 
     let mut options = resvg::usvg::Options::default();
@@ -142,7 +187,9 @@ fn rasterize(
         [pixel_width as usize, pixel_height as usize],
         pixmap.data(),
     );
-    Ok((image, pixel_width as f32 / pixels_per_point, pixel_height as f32 / pixels_per_point))
+    let drawn =
+        egui::vec2(pixel_width as f32 / pixels_per_point, pixel_height as f32 / pixels_per_point);
+    Ok((image, drawn, egui::vec2(size.width(), size.height())))
 }
 
 /// Claims the SVG suffix.
@@ -164,7 +211,7 @@ impl Identity for SvgConfigure {
 impl crate::configure::Configure for SvgConfigure {}
 impl RenderConfigure for SvgConfigure {
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
-        Some(Box::new(SvgRender))
+        Some(Box::new(SvgRender { natural: None }))
     }
 
     fn opens_rendered(&self) -> bool {
@@ -172,7 +219,15 @@ impl RenderConfigure for SvgConfigure {
     }
 
     fn parameters(&self) -> Vec<Parameter> {
-        vec![Parameter { key: "zoom", label: "缩放 %", min: 25.0, max: 400.0, default: 100.0 }]
+        vec![Parameter { key: "zoom", label: "缩放 %", min: 10.0, max: 400.0, default: 100.0 }]
+    }
+
+    fn act(&self, action: Action, values: &super::ParameterValues) -> Option<ParamChange> {
+        // A zoom percentage, not a font size: the default would step `size`, which this
+        // configuration does not read.
+        let current = values.get("zoom").copied().unwrap_or(100.0);
+        let value = super::image::zoom_step(current, action);
+        (value != current).then_some(ParamChange { key: "zoom", value })
     }
 }
 

@@ -27,6 +27,19 @@ impl App {
         })
     }
 
+    /// Whether this tab has text at all, so a fact about line endings means something.
+    ///
+    /// A picture's `LF` pill was a fact about a newline that does not exist: the strip read as
+    /// though the PNG had a line ending. Same for a zip and for bytes nothing decodes.
+    pub(crate) fn active_has_text(&self) -> bool {
+        let Some(doc) = self.tabs.get(self.active) else {
+            return false;
+        };
+        let binary =
+            self.state.get(self.active).is_some_and(|state| state.file.binary == Some(true));
+        matches!(doc.data(), Data::Text(_)) && !binary
+    }
+
     /// Switch the file's line endings; the next save writes the new style.
     pub(crate) fn toggle_line_endings(&mut self) {
         let to_crlf = !self.active_uses_crlf();
