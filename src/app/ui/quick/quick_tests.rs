@@ -63,6 +63,14 @@ fn the_first_keystrokes_land_in_the_query() {
 /// A plain query matches names, not the folders above them: 「rs」 used to list every file
 /// under `C:\Users` because the path itself contained the letters.
 #[test]
+fn the_folder_beside_a_name_is_short() {
+    assert_eq!(tail_of(r"C:\Users\someone\notes"), r"someone\notes");
+    assert_eq!(tail_of("/home/someone/notes"), r"someone\notes");
+    assert_eq!(tail_of(r"D:\spike"), r"D:\spike", "a drive root is part of the folder's name");
+    assert_eq!(tail_of(""), "");
+}
+
+#[test]
 fn a_plain_query_does_not_match_the_directory() {
     let path = std::path::PathBuf::from(r"C:\Users\someone\notes.md");
     assert!(quick_rank::rank("rs", &path).is_none(), "the name holds no r or s: {path:?}");

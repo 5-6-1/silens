@@ -101,16 +101,23 @@ impl App {
         hits.sort_by(|left, right| left.0.cmp(&right.0).then_with(|| left.1.cmp(&right.1)));
         quick.selected = quick.selected.min(hits.len().saturating_sub(1));
 
+        // The card is a reading surface, not a poster: wide enough to show a path beside its
+        // name, and high enough off the top edge that it sits where the eye already is instead
+        // of hanging from the title bar.
+        let room = ctx.content_rect();
+        let card_width = 560.0_f32.min((room.width() - 80.0).max(320.0));
+        // Clear the menu bar: the card is a layer over the page, not part of its title.
+        let card_top = room.top() + ((room.height() - 380.0) * 0.22).max(78.0);
         let window = egui::Window::new("快速打开")
             .id(egui::Id::unique("quick-open"))
             .title_bar(false)
             .resizable(false)
             .collapsible(false)
-            .fixed_size([460.0, 380.0])
-            .fixed_pos(egui::pos2((ctx.content_rect().center().x - 230.0).max(0.0), 96.0))
+            .fixed_size([card_width, 380.0])
+            .fixed_pos(egui::pos2((room.center().x - card_width / 2.0).max(room.left()), card_top))
             .interactable(true)
             .show(ctx, |ui| {
-                ui.set_min_width(460.0);
+                ui.set_min_width(card_width);
                 let field = ui.add(
                     egui::TextEdit::singleline(&mut quick.query)
                         .hint_text("输入文件名…")
@@ -170,15 +177,16 @@ impl App {
                                     egui::RichText::new(format!("{marked} {name}"))
                                 };
                                 let clicked = ui.selectable_label(selected, name_text).clicked();
-                                ui.with_layout(
-                                    egui::Layout::right_to_left(egui::Align::Center),
-                                    |ui| {
-                                        ui.label(
-                                            egui::RichText::new(parent)
-                                                .size(10.5)
-                                                .color(theme::text3()),
-                                        );
-                                    },
+                                // The folder follows its file instead of being pushed to the far
+                                // edge: a reader's eye travels a few points, not the whole card.
+                                // Two components are enough to tell two `notes.md` apart.
+                                ui.add(
+                                    egui::Label::new(
+                                        egui::RichText::new(format!("  {}", tail_of(&parent)))
+                                            .size(10.5)
+                                            .color(theme::text3()),
+                                    )
+                                    .truncate(),
                                 );
                                 clicked
                             })
@@ -189,10 +197,18 @@ impl App {
                     }
                     if hits.is_empty() {
                         ui.label(
-                            egui::RichText::new("没有匹配的文件").size(11.5).color(theme::text3()),
+                            egui::RichText::new("没有匹配的文件　·　Esc 关闭")
+                                .size(11.5)
+                                .color(theme::text3()),
                         );
                     }
                 });
+                ui.add_space(4.0);
+                ui.label(
+                    egui::RichText::new("↑↓ 选择　·　Enter 打开　·　Esc 关闭")
+                        .size(10.5)
+                        .color(theme::text3()),
+                );
             });
 
         // A click anywhere else is the reader leaving the palette: close it, but leave the click
@@ -226,6 +242,17 @@ pub(crate) struct QuickOpen {
     pub(crate) selected: usize,
     /// The field takes focus on the frame it appears.
     pub(crate) focus: bool,
+}
+
+/// The last two components of a folder: enough to tell two files of the same name apart, short
+/// enough to sit beside the name instead of a card's width away from it.
+fn tail_of(parent: &str) -> String {
+    let parts: Vec<&str> =
+        parent.rsplit(['\\', '/']).filter(|part| !part.is_empty()).take(2).collect();
+    if parts.is_empty() {
+        return String::new();
+    }
+    parts.into_iter().rev().collect::<Vec<_>>().join("\\")
 }
 
 #[cfg(test)]
