@@ -57,6 +57,7 @@ pub(crate) mod helix_surround;
 pub(crate) mod helix_tabs;
 pub(crate) mod helix_trim;
 pub(crate) mod helix_word;
+pub(crate) mod multi;
 
 // The model is `helix::helix`; callers say `crate::app::helix_state` through the re-export in
 // `src/app/mod.rs`, so this directory does not need to hand its own names out again.

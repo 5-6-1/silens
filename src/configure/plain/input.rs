@@ -4,82 +4,7 @@ use crate::app::doc::Doc;
 // The canvas is the geometry a click resolves against; it lives in `viewer_hit`.
 pub(crate) use crate::app::view::viewer_hit::Canvas;
 
-/// Where the rows are on screen, so a click can be turned into a caret position.
-///
-/// Click, drag, and double-click, plus the right-click menu. The first answer is how many rows
-/// to scroll for a drag that left the view; the second is the menu item the reader picked.
-pub(crate) fn pointer(
-    ui: &egui::Ui, doc: &mut Doc, canvas: &Canvas, map: crate::app::find::mapping::Mapping<'_>,
-    id: usize,
-) -> (Option<i32>, Option<crate::Action>) {
-    let response = ui.interact(
-        canvas.clip,
-        ui.make_persistent_id(("view-click", id)),
-        egui::Sense::click_and_drag(),
-    );
-    // Tab belongs to the text, not to egui's walk between widgets, and egui decides to move focus
-    // before any application code runs. The filter must be re-set every frame, while we hold focus.
-    ui.memory_mut(|memory| {
-        memory.set_focus_lock_filter(
-            response.id,
-            egui::EventFilter { tab: true, ..Default::default() },
-        );
-    });
-    // The menu hangs off the widget that owns the text: a second one over the same rectangle would
-    // take the primary clicks away and the caret would stop moving.
-    let menu = crate::app::ui::context_menu::attach(&response);
-    // Only the primary button drags text: `is_pointer_button_down_on` is true for any button.
-    let down =
-        response.is_pointer_button_down_on() && ui.input(|input| input.pointer.primary_down());
-    // Over text the pointer is an I-beam; the gutter is not text, and a drag keeps it while held.
-    let drag_id = egui::Id::unique("just-open/text-drag");
-    let held = ui.ctx().data(|data| data.get_temp::<bool>(drag_id).unwrap_or(false));
-    let pointer = ui.input(|input| input.pointer.interact_pos().or(input.pointer.latest_pos()));
-    // Geometry, not hover bookkeeping: `contains_pointer` blinks false for a frame after release.
-    let over_the_text = pointer.is_some_and(|at| canvas.clip.contains(at) && at.x >= canvas.gutter);
-    let pressed = ui.input(|input| input.pointer.primary_pressed());
-    let dragging = down && (held || (pressed && over_the_text));
-    ui.ctx().data_mut(|data| data.insert_temp(drag_id, dragging));
-    if shows_text_cursor(over_the_text, dragging, pointer.is_some_and(|at| at.x < canvas.gutter)) {
-        ui.ctx().set_cursor_icon(egui::CursorIcon::Text);
-    }
-    let Some(pointer) = pointer else { return (None, menu) };
-    let shift = ui.input(|input| input.modifiers.shift);
-    if pointer.x < canvas.gutter {
-        return (None, menu);
-    }
-    if response.double_clicked() {
-        let index = canvas.index_at(ui, doc, map, pointer.y, pointer.x);
-        if let Some((from, to)) = doc.word_at(index) {
-            doc.move_caret(from, false);
-            doc.move_caret(to, true);
-        }
-        return (None, menu);
-    }
-    // A right click picks the place it happened, so the menu acts on the word under the pointer.
-    if response.secondary_clicked() {
-        let index = canvas.index_at(ui, doc, map, pointer.y, pointer.x);
-        // Right-clicking inside a selection keeps it: the menu's copy and cut are about that text.
-        let inside = doc.selection().is_some_and(|(from, to)| from <= index && index <= to);
-        if !inside {
-            doc.move_caret(index, false);
-        }
-        // The click did all the placing it was going to do. Falling through to the extend branch
-        // below made every right click select from the old caret to the pointer.
-        return (None, menu);
-    }
-    let pressed_now = ui.input(|input| input.pointer.primary_pressed());
-    if let Some(step) = pointer_move(shift, pressed_now && response.contains_pointer(), down) {
-        response.request_focus();
-        let index = canvas.index_at(ui, doc, map, pointer.y, pointer.x);
-        doc.move_caret(index, matches!(step, PointerMove::Extend));
-    }
-    // A drag that leaves the view keeps scrolling: the further out, the faster.
-    if response.dragged() {
-        return (crate::app::view::viewer_hit::scroll_rows(canvas, pointer.y), menu);
-    }
-    (None, menu)
-}
+// Where a click lands lives in `pointer`, beside the pointer helpers it reads.
 
 // The IME path lives in `viewer_ime`, beside the document hooks it calls.
 
@@ -88,7 +13,7 @@ pub(crate) fn pointer(
 /// A held button counts as being over the text: egui stops calling a widget hovered while a drag
 /// is in flight, so checking the hover alone made the cursor flip back to the arrow between
 /// frames while a selection was being dragged.
-fn shows_text_cursor(over_the_text: bool, held: bool, in_gutter: bool) -> bool {
+pub(super) fn shows_text_cursor(over_the_text: bool, held: bool, in_gutter: bool) -> bool {
     (over_the_text || held) && !in_gutter
 }
 
@@ -160,6 +85,13 @@ pub(crate) fn keyboard(
         (texts, keys, input.modifiers, page)
     });
 
+    // Escape folds the ordinary table's extra cursors back into one. Nothing else in that table
+    // asks for Escape, and hx reads its own.
+    if !super::keys::multi::extras(ui.ctx()).is_empty()
+        && ui.input(|input| input.key_pressed(egui::Key::Escape))
+    {
+        super::keys::multi::clear(ui.ctx());
+    }
     // Decide before feeding (the key that switches to inserting must not also be typed): in
     // normal mode the translator owns the keys, in insert mode it only watches for Escape.
     if crate::app::helix_run::enabled(ui.ctx()) {
@@ -190,9 +122,12 @@ pub(crate) fn keyboard(
         }
 
         if editable {
+            // The ordinary table's own extra cursors type first; with none this is false and the
+            // single-caret path below runs exactly as it always did.
+            let done = super::keys::multi::type_text(ui.ctx(), doc, &text);
             // hx types at every selection; with one selection this falls through to the ordinary
             // single-caret path, which is what the rest of the editor expects.
-            if !crate::app::helix_insert::typing(ui.ctx(), doc, &text) {
+            if !done && !crate::app::helix_insert::typing(ui.ctx(), doc, &text) {
                 // A closing bracket typed at the margin gives one level back before it lands.
                 crate::app::auto_indent::before_typing(doc, &text, indent);
                 crate::app::auto_pair::type_text(doc, &text);
@@ -220,6 +155,18 @@ pub(crate) fn keyboard(
             changed = true;
             continue;
         }
+        // `Ctrl-d` takes the next occurrence of what is selected, once the table is not hx's. The
+        // chord is read off the key itself: a test's frame carries no `ModifiersChanged`, and the
+        // window's own table has no other use for this chord.
+        if key == egui::Key::D
+            && (spelled.command || modifiers.command)
+            && editable
+            && !crate::app::helix_run::enabled(ui.ctx())
+        {
+            super::keys::multi::select_next(ui.ctx(), doc);
+            changed = true;
+            continue;
+        }
         if modifiers.command {
             // Undo and redo belong to the action layer (`handle_keys`), which runs earlier in the
             // frame and already owns those keys; handling them here undid two transactions a press.
@@ -231,10 +178,21 @@ pub(crate) fn keyboard(
         match key {
             // hx edits at every selection; one selection falls back to the single-caret helpers.
             egui::Key::Backspace | egui::Key::Delete if editable => {
-                changed |= crate::app::helix_insert::key(ui.ctx(), doc, key, indent);
+                let many = if key == egui::Key::Backspace {
+                    super::keys::multi::backspace(ui.ctx(), doc)
+                } else {
+                    super::keys::multi::delete(ui.ctx(), doc)
+                };
+                if many {
+                    changed = true;
+                } else {
+                    changed |= crate::app::helix_insert::key(ui.ctx(), doc, key, indent);
+                }
             }
             egui::Key::Enter if !block_enter && editable => {
-                if !crate::app::helix_insert::enter(ui.ctx(), doc, indent) {
+                if !super::keys::multi::enter(ui.ctx(), doc)
+                    && !crate::app::helix_insert::enter(ui.ctx(), doc, indent)
+                {
                     crate::app::auto_indent::enter(doc, indent);
                 }
                 changed = true;
@@ -279,7 +237,7 @@ pub(crate) fn keyboard(
 
 /// What a pointer frame does to the selection.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum PointerMove {
+pub(super) enum PointerMove {
     /// Put the caret (and the anchor) where the pointer went, starting a new selection.
     Anchor,
     /// Take the selection's moving end to the pointer, keeping the anchor.
@@ -292,7 +250,7 @@ enum PointerMove {
 /// gesture a drag after six pixels. Extending from the second dragged frame on — the old rule —
 /// left nothing anchored at the press, so the selection started where the threshold passed and
 /// the character the reader pressed on was never in it.
-fn pointer_move(shift: bool, pressed: bool, down: bool) -> Option<PointerMove> {
+pub(super) fn pointer_move(shift: bool, pressed: bool, down: bool) -> Option<PointerMove> {
     if pressed {
         return Some(if shift { PointerMove::Extend } else { PointerMove::Anchor });
     }

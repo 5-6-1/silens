@@ -32,14 +32,15 @@ pub(crate) fn cursor_at(ctx: &egui::Context, doc: &Doc) -> Option<usize> {
 
 /// The extra selections, from the same place the primary comes from.
 pub(crate) fn others(ctx: &egui::Context) -> Vec<super::helix::Range> {
-    super::helix_state::selection(ctx).map(|sel| sel.others).unwrap_or_default()
+    let mut all = super::helix_state::selection(ctx).map(|sel| sel.others).unwrap_or_default();
+    all.extend(super::multi::extras(ctx)); // the ordinary table's cursors are drawn the same way
+    all
 }
 
 /// Feed this frame's keys to the translator. Returns whether the document changed.
 ///
 /// Text events carry the characters (`h`, `d`, `3`); named keys only matter for Escape. Chords
 /// such as Ctrl+S never reach here — the action layer runs earlier and consumes them.
-///
 pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc) -> bool {
     let mut changed = false;
     // One key press at a time: a frame can carry several when keys arrive faster than a repaint,

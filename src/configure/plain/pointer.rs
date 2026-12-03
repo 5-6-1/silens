@@ -1,0 +1,88 @@
+//! Where a click lands: press, drag, double-click, right click, and Ctrl-click's extra cursor.
+
+use super::input::{Canvas, PointerMove, pointer_move, shows_text_cursor};
+use crate::app::doc::Doc;
+
+pub(crate) fn pointer(
+    ui: &egui::Ui, doc: &mut Doc, canvas: &Canvas, map: crate::app::find::mapping::Mapping<'_>,
+    id: usize,
+) -> (Option<i32>, Option<crate::Action>) {
+    let response = ui.interact(
+        canvas.clip,
+        ui.make_persistent_id(("view-click", id)),
+        egui::Sense::click_and_drag(),
+    );
+    // Tab belongs to the text, not to egui's walk between widgets, and egui decides to move focus
+    // before any application code runs. The filter must be re-set every frame, while we hold focus.
+    ui.memory_mut(|memory| {
+        memory.set_focus_lock_filter(
+            response.id,
+            egui::EventFilter { tab: true, ..Default::default() },
+        );
+    });
+    // The menu hangs off the widget that owns the text: a second one over the same rectangle would
+    // take the primary clicks away and the caret would stop moving.
+    let menu = crate::app::ui::context_menu::attach(&response);
+    // Only the primary button drags text: `is_pointer_button_down_on` is true for any button.
+    let down =
+        response.is_pointer_button_down_on() && ui.input(|input| input.pointer.primary_down());
+    // Over text the pointer is an I-beam; the gutter is not text, and a drag keeps it while held.
+    let drag_id = egui::Id::unique("just-open/text-drag");
+    let held = ui.ctx().data(|data| data.get_temp::<bool>(drag_id).unwrap_or(false));
+    let pointer = ui.input(|input| input.pointer.interact_pos().or(input.pointer.latest_pos()));
+    // Geometry, not hover bookkeeping: `contains_pointer` blinks false for a frame after release.
+    let over_the_text = pointer.is_some_and(|at| canvas.clip.contains(at) && at.x >= canvas.gutter);
+    let pressed = ui.input(|input| input.pointer.primary_pressed());
+    let dragging = down && (held || (pressed && over_the_text));
+    ui.ctx().data_mut(|data| data.insert_temp(drag_id, dragging));
+    if shows_text_cursor(over_the_text, dragging, pointer.is_some_and(|at| at.x < canvas.gutter)) {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::Text);
+    }
+    let Some(pointer) = pointer else { return (None, menu) };
+    let shift = ui.input(|input| input.modifiers.shift);
+    if pointer.x < canvas.gutter {
+        return (None, menu);
+    }
+    if response.double_clicked() {
+        let index = canvas.index_at(ui, doc, map, pointer.y, pointer.x);
+        if let Some((from, to)) = doc.word_at(index) {
+            doc.move_caret(from, false);
+            doc.move_caret(to, true);
+        }
+        return (None, menu);
+    }
+    // A right click picks the place it happened, so the menu acts on the word under the pointer.
+    if response.secondary_clicked() {
+        let index = canvas.index_at(ui, doc, map, pointer.y, pointer.x);
+        // Right-clicking inside a selection keeps it: the menu's copy and cut are about that text.
+        let inside = doc.selection().is_some_and(|(from, to)| from <= index && index <= to);
+        if !inside {
+            doc.move_caret(index, false);
+        }
+        // The click did all the placing it was going to do. Falling through to the extend branch
+        // below made every right click select from the old caret to the pointer.
+        return (None, menu);
+    }
+    let pressed_now = ui.input(|input| input.pointer.primary_pressed());
+    let command = ui.input(|input| input.modifiers.command);
+    // `Ctrl-click` puts a cursor where the reader points instead of moving the one they have.
+    if command && pressed_now && response.contains_pointer() {
+        let index = canvas.index_at(ui, doc, map, pointer.y, pointer.x);
+        super::keys::multi::toggle(ui.ctx(), index);
+        return (None, menu);
+    }
+    if let Some(step) = pointer_move(shift, pressed_now && response.contains_pointer(), down) {
+        response.request_focus();
+        let index = canvas.index_at(ui, doc, map, pointer.y, pointer.x);
+        // A plain click is one cursor again, the way it is in every other editor.
+        if step == PointerMove::Anchor {
+            super::keys::multi::clear(ui.ctx());
+        }
+        doc.move_caret(index, matches!(step, PointerMove::Extend));
+    }
+    // A drag that leaves the view keeps scrolling: the further out, the faster.
+    if response.dragged() {
+        return (crate::app::view::viewer_hit::scroll_rows(canvas, pointer.y), menu);
+    }
+    (None, menu)
+}

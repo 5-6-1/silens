@@ -14,6 +14,7 @@ mod hints;
 mod input;
 pub(crate) mod keys;
 pub(crate) mod overlays;
+mod pointer;
 pub(crate) mod render;
 pub(crate) mod strip;
 

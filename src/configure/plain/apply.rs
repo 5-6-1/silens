@@ -112,7 +112,7 @@ pub(crate) fn apply(
             long: frame.long,
         };
         {}
-        let (rows, menu) = super::input::pointer(ui, doc, &canvas, map, id);
+        let (rows, menu) = super::pointer::pointer(ui, doc, &canvas, map, id);
         applied.menu = menu;
         if let Some(rows) = rows {
             applied.scroll = rows as f32 * frame.row_h;
