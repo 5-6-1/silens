@@ -236,6 +236,21 @@ impl App {
             body = egui::Rect::from_min_max(body.min, egui::pos2(side.left() - 1.0, body.max.y));
             side
         });
+        // A card floating over the first line hides the words a reader opened it to find: on a
+        // document whose first line is its title, that title was cut in half. While the card is
+        // open the page keeps a row at the top of its column and the card lives in that row.
+        let find_band = (self.find.open && !self.active_is_dir()).then(|| {
+            let height = crate::app::ui::find_bar::card_height(self.find.replace_open);
+            let height = height.min((body.height() * 0.5).max(0.0));
+            let band = egui::Rect::from_min_size(body.min, egui::vec2(body.width(), height));
+            body = egui::Rect::from_min_max(band.max, body.max);
+            ui.painter().hline(
+                band.x_range(),
+                band.bottom(),
+                egui::Stroke::new(1.0, theme::active().border_soft),
+            );
+            band
+        });
         let mut body_ui = egui::Ui::new(
             ctx.clone(),
             egui::Id::unique("body"),
@@ -255,7 +270,7 @@ impl App {
             eprintln!("[frame] body={body_ms:.1}");
         }
         // The find card floats over the page, so it is drawn after the text it sits on.
-        self.find_bar(&ctx, body);
+        self.find_bar(&ctx, body, find_band);
         self.typography_panel(&ctx);
         self.font_picker(&ctx);
         if std::mem::take(&mut self.fonts_dirty) {

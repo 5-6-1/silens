@@ -16,6 +16,7 @@ pub(crate) mod flow;
 pub(crate) mod flow_code;
 pub(crate) mod flow_code_row;
 pub(crate) mod flow_draw;
+pub(crate) mod flow_link;
 pub(crate) mod flow_marker;
 pub(crate) mod flow_picture;
 pub(crate) mod flow_quote;

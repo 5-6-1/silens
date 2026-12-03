@@ -38,6 +38,7 @@ pub(crate) fn brightened(palette: Palette, offset: i32) -> Palette {
         text3: adjust(palette.text3),
         accent: adjust(palette.accent),
         accent_soft: adjust(palette.accent_soft),
+        link: adjust(palette.link),
         selection: adjust(palette.selection),
         hover: adjust(palette.hover),
         pressed: adjust(palette.pressed),

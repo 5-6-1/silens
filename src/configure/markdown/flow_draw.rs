@@ -261,7 +261,16 @@ pub(crate) fn paint(ui: &mut egui::Ui, drawn: &[Drawn], blocks: &[map::Block], s
         }
         if let Some(galley) = &run.galley {
             match super::skew::needs(&run.run) {
-                true => super::skew::paint_at(ui, run.rect, galley, palette),
+                true => {
+                    super::skew::paint_at(ui, run.rect, galley, palette);
+                    if super::flow_link::opens_something(&run.run) {
+                        super::flow_link::underline(ui.painter(), run.rect, palette.link);
+                    }
+                }
+                false if super::flow_link::opens_something(&run.run) => {
+                    ui.painter().galley(run.rect.min, galley.clone(), palette.link);
+                    super::flow_link::underline(ui.painter(), run.rect, palette.link);
+                }
                 false => {
                     ui.put(run.rect, egui::Label::new(galley.clone()).selectable(false));
                 }
@@ -275,13 +284,13 @@ fn label_for(
     run: &map::Run, family: &egui::FontFamily, size: f32, palette: &crate::theme::Palette,
 ) -> egui::Label {
     let face = face_of(run, family, size);
-    let colour = match run.style {
-        map::Style::Strike => palette.text3,
-        _ => palette.text,
-    };
+    let colour = super::flow_link::ink(run, palette);
     let mut text = egui::RichText::new(run.text.clone()).font(face).color(colour);
     if run.style == map::Style::Strike {
         text = text.strikethrough();
+    }
+    if super::flow_link::opens_something(run) {
+        text = text.underline();
     }
     egui::Label::new(text).wrap_mode(egui::TextWrapMode::Extend).selectable(false)
 }

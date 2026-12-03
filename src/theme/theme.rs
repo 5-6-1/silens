@@ -36,6 +36,8 @@ pub struct Palette {
     /// Accent, used sparingly (active tab, selection, links).
     pub accent: Color32,
     pub accent_soft: Color32,
+    /// A link's ink: the one colour that says "this word opens something".
+    pub link: Color32,
     /// Selected text.
     pub selection: Color32,
     pub hover: Color32,
@@ -85,6 +87,7 @@ impl Palette {
             text3: Color32::from_rgb(138, 138, 138),
             accent: Color32::from_rgb(0, 103, 192),
             accent_soft: Color32::from_rgb(229, 241, 251),
+            link: Color32::from_rgb(11, 107, 203),
             selection: Color32::from_rgb(173, 214, 255),
             hover: Color32::from_rgb(237, 237, 237),
             pressed: Color32::from_rgb(229, 229, 229),
@@ -117,6 +120,7 @@ impl Palette {
             text3: Color32::from_rgb(122, 122, 122),
             accent: Color32::from_rgb(0, 120, 212),
             accent_soft: Color32::from_rgb(38, 79, 120),
+            link: Color32::from_rgb(108, 180, 240),
             selection: Color32::from_rgb(38, 79, 120),
             hover: Color32::from_rgb(52, 52, 54),
             pressed: Color32::from_rgb(64, 64, 66),

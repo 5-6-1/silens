@@ -33,6 +33,8 @@ impl Palette {
             }
             out
         };
+        // A link is text a reader must read, so it gets the same bar as a token.
+        self.link = lift(self.link);
         self.syntax.keyword = lift(self.syntax.keyword);
         self.syntax.string = lift(self.syntax.string);
         self.syntax.number = lift(self.syntax.number);

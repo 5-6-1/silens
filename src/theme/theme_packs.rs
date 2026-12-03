@@ -166,6 +166,7 @@ fn override_field(palette: &mut Palette, key: &str, value: Color32) {
         "pressed" => palette.pressed = value,
         "accent" => palette.accent = value,
         "accent_soft" => palette.accent_soft = value,
+        "link" => palette.link = value,
         "selection" => palette.selection = value,
         "close_hover" => palette.close_hover = value,
         "line_band" => palette.line_band = value,
