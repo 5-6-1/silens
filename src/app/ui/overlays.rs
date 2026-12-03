@@ -6,39 +6,7 @@ impl App {
     /// Modal frames: unsaved changes, help, about, and the palette.
     pub(crate) fn overlays(&mut self, ctx: &egui::Context) {
         self.quick_open_overlay(ctx);
-        if let Some(pending) = self.pending {
-            // Closing one tab names that tab only; closing the window lists every
-            // document whose edits are still unsaved.
-            let targets = self.pending_targets(pending);
-            let names: Vec<String> = targets
-                .iter()
-                .filter_map(|index| self.tabs.get(*index).map(|doc| doc.name().to_owned()))
-                .collect();
-            let mut choice = 0u8;
-            egui::Modal::new(egui::Id::unique("unsaved-modal")).show(ctx, |ui| {
-                ui.set_min_width(360.0);
-                ui.label(egui::RichText::new("有未保存的修改").size(15.0));
-                ui.add_space(6.0);
-                for name in &names {
-                    ui.label(egui::RichText::new(name).size(12.5).color(theme::text2()));
-                }
-                ui.add_space(12.0);
-                ui.horizontal(|ui| {
-                    if ui.button("保存 (S)").clicked() {
-                        choice = 1;
-                    }
-                    if ui.button("不保存 (D)").clicked() {
-                        choice = 2;
-                    }
-                    if ui.button("取消 (Esc)").clicked() {
-                        choice = 3;
-                    }
-                });
-            });
-            if choice != 0 {
-                self.answer_pending(choice, ctx);
-            }
-        }
+        self.unsaved_card(ctx);
         self.rename_card(ctx);
         if self.goto_open {
             // A card, not a floating window: it used to stay on screen when the reader clicked

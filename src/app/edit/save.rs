@@ -30,6 +30,24 @@ impl App {
             self.notice_error(message);
             return;
         }
+        // A tab whose text was never read in — a restored session still waiting for its
+        // `pending_load`, or a page the reader has not scrolled to yet — holds an empty model.
+        // Writing it would turn a real file into nothing, which is the same accident the binary
+        // case above was: "已保存" answering a file that no longer has its bytes.
+        // An editor model counts as read in: it holds the whole text the reader is working on.
+        let has_model =
+            self.state.get(self.active).is_some_and(|state| state.edit.editor.is_some());
+        let unread = !has_model
+            && self.tabs.get(self.active).is_some_and(|doc| {
+                doc.size() > 0
+                    && matches!(doc.data(), Data::Text(text) if text.text.is_empty() && !text.eof)
+            });
+        if unread {
+            let message = "这个文件还没读进来，等它载入后再保存".to_owned();
+            self.notice_info(message.clone());
+            self.notice_error(message);
+            return;
+        }
         // A member of an archive is read through its parent: writing it would mean rewriting the
         // whole archive, which nothing here can do. Say so instead of answering "已保存" to
         // nothing at all (and instead of `active_text` silently returning `None`).

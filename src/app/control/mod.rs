@@ -23,6 +23,7 @@ pub(crate) mod op_body;
 pub(crate) mod op_run;
 pub(crate) mod perf;
 pub(crate) mod rename;
+pub(crate) mod save_all;
 pub(crate) mod stall;
 pub(crate) mod startup;
 pub(crate) mod watch;

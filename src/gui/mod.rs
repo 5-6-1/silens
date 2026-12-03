@@ -56,6 +56,7 @@ mod gui_choose_tests;
 #[path = "gui_chord_tests.rs"]
 mod gui_chord_tests;
 mod gui_csv_tests;
+mod gui_unsaved_tests;
 
 #[cfg(test)]
 #[path = "gui_macro_tests.rs"]

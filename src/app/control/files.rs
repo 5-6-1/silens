@@ -257,30 +257,6 @@ impl App {
         !self.state.get(index).is_some_and(|state| state.edit.dirty)
     }
 
-    /// Save every dirty tab; alse when the reader cancels a save dialog.
-    pub(crate) fn save_all_dirty(&mut self) -> bool {
-        for index in 0..self.tabs.len() {
-            let (dirty, untitled) = match self.state.get(index) {
-                Some(state) => (state.edit.dirty, state.file.untitled),
-                None => continue,
-            };
-            if !dirty {
-                continue;
-            }
-            self.active = index;
-            self.render = None;
-            if untitled {
-                self.save_as();
-                if self.state.get(index).is_some_and(|state| state.edit.dirty) {
-                    return false;
-                }
-            } else {
-                self.save();
-            }
-        }
-        true
-    }
-
     /// Rename in place: the buffer is kept (unsaved edits survive) and the configuration the tab
     /// is shown in is kept with it. A rename is not a request to change the page — see
     /// [`super::rename`] for what the suffix is still allowed to do.

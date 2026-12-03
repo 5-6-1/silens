@@ -54,4 +54,5 @@ pub(crate) mod tabs_lazy;
 pub(crate) mod toolbar;
 pub(crate) mod typography;
 pub(crate) mod typography_panel;
+pub(crate) mod unsaved_card;
 pub(crate) mod window;
