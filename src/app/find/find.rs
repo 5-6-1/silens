@@ -19,6 +19,12 @@ impl App {
         self.find.open = false;
         self.find.replace_open = false;
         self.find.matches.clear();
+        // The word goes with the card. Left behind, it came back on the next Ctrl+F as a query
+        // nobody had typed this time, next to a counter reading 0/0 — which reads as "found
+        // nothing" when it only meant "nothing searched yet". The history keeps it one ↑ away.
+        self.find.query.clear();
+        self.find.replace.clear();
+        self.find.history_at = None;
         self.find.scan = None;
         self.find.stepped = None;
         self.find.pending = None;

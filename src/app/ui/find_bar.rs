@@ -123,25 +123,42 @@ impl App {
                             ),
                         );
                         // The options cost a click each, so they live behind one of them.
-                        ui.menu_button(egui::RichText::new("⋯").size(13.0), |ui| {
-                            self.find_option_menu(ui);
-                        });
+                        // The four icons carry the theme's second text colour: the frame-less
+                        // button took egui's widget grey, which on a dark card was the card.
+                        ui.menu_button(
+                            egui::RichText::new("⋯").size(13.0).color(theme::text2()),
+                            |ui| {
+                                self.find_option_menu(ui);
+                            },
+                        );
                         if ui
-                            .add_sized([24.0, ROW], egui::Button::new("↑").frame(false))
+                            .add_sized(
+                                [24.0, ROW],
+                                egui::Button::new(egui::RichText::new("↑").color(theme::text2()))
+                                    .frame(false),
+                            )
                             .on_hover_text("上一个")
                             .clicked()
                         {
                             action = 2;
                         }
                         if ui
-                            .add_sized([24.0, ROW], egui::Button::new("↓").frame(false))
+                            .add_sized(
+                                [24.0, ROW],
+                                egui::Button::new(egui::RichText::new("↓").color(theme::text2()))
+                                    .frame(false),
+                            )
                             .on_hover_text("下一个")
                             .clicked()
                         {
                             action = 1;
                         }
                         if ui
-                            .add_sized([24.0, ROW], egui::Button::new("×").frame(false))
+                            .add_sized(
+                                [24.0, ROW],
+                                egui::Button::new(egui::RichText::new("×").color(theme::text2()))
+                                    .frame(false),
+                            )
                             .on_hover_text("关闭")
                             .clicked()
                         {

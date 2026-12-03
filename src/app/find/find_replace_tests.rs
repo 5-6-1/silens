@@ -83,3 +83,16 @@ fn twenty_thousand_hits_stay_instant() {
     assert_eq!(text_of(&app).matches("cat").count(), 20_000);
     assert!(took.as_secs() < 5, "20 000 hits took {took:?}");
 }
+
+/// Closing the card forgets the word, so the next Ctrl+F starts from an empty field.
+#[test]
+fn closing_the_card_forgets_the_query() {
+    let mut app = app_with("a a\n");
+    app.find.open = true;
+    app.find.query = "配置".to_owned();
+    app.find.replace = "x".to_owned();
+    app.close_find();
+    assert!(app.find.query.is_empty());
+    assert!(app.find.replace.is_empty());
+    assert!(!app.find.open);
+}
