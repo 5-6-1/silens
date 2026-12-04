@@ -20,14 +20,6 @@ fn target(doc: &Doc, rows: usize, down: bool) -> usize {
     doc.index_of(line, column)
 }
 
-/// Whether the four page chords are hx's, whatever they end up doing.
-///
-/// Read before the frame acts: `C-f` on the last page moves nowhere, and it still must not fall
-/// through to the classic table, where `C-f` is find.
-pub(crate) fn owns(key: egui::Key) -> bool {
-    matches!(key, egui::Key::B | egui::Key::F | egui::Key::U | egui::Key::D)
-}
-
 /// Whether the chord this frame carries moves the caret, and by how far.
 ///
 /// `page` is the number of rows the view shows; `C-b`/`C-f` take all of them, `C-u`/`C-d` half.

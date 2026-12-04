@@ -44,6 +44,25 @@ fn the_keys_move_the_range_the_way_hx_does() {
 }
 
 #[test]
+fn a_find_reaches_past_the_end_of_the_line() {
+    let text = "ab\ncd\nef\n"; // hx's `find_char` walks the whole buffer
+    let (_, anchor, head, _) = run(text, "fd");
+    assert_eq!((anchor, head), (0, 5), "`f d` found the `d` on the next line");
+    let (_, _, head, _) = run(text, "ff");
+    assert_eq!(head, 8, "`f f` found the `f` two lines down");
+    let (_, _, head, _) = run(text, "fz");
+    assert_eq!(head, 0, "a character that is not there leaves the cursor alone");
+}
+
+#[test]
+fn ge_is_the_last_line_and_g_is_not_bound() {
+    let text = "one\ntwo\nthree\nfour\n";
+    assert_eq!(run(text, "ge").1, 14, "`ge` lands on the last line, at its first column");
+    assert_eq!(run(text, "G").1, 0, "`G` is not bound in hx");
+    assert_eq!(run(text, "2G").1, 0, "nor is a counted `G`");
+}
+
+#[test]
 fn a_short_line_does_not_lose_the_column() {
     // hx, from 1:10 of the line "0123456789": 2:3, 3:10, 4:10.
     let text = "0123456789\nab\n0123456789\nfour five\n0123456789\n";

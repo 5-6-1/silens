@@ -228,8 +228,8 @@ fn every_caret_sits_on_the_glyph_it_covers() {
         ("tab line end", "\tabc\n\tdef\n", "$"),
         ("empty line", "a\n\nb\n", "j"),
         ("empty line below", "a\n\nb\n", "j j"),
-        ("goto last line", "a\nb\nc\nd\n", "G"),
-        ("goto first line", "a\nb\nc\nd\n", "G g g"),
+        ("goto last line", "a\nb\nc\nd\n", "g e"),
+        ("goto first line", "a\nb\nc\nd\n", "g g"),
         ("two cursors", "one two three\nfour five six\n", "C"),
         ("two cursors typed", "one two three\nfour five six\n", "C w c X Esc"),
         ("match word", "one two three\nfour five six\n", "C A-k"),
@@ -246,7 +246,7 @@ fn every_caret_sits_on_the_glyph_it_covers() {
         ("page up", &paged(), "C-d C-d C-u"),
         ("select all", "alpha beta gamma\ndelta\n", "%"),
         ("select all long", &long_line(), "%"),
-        ("count goto", &paged(), "2 0 G"),
+        ("count goto", &paged(), "2 0 g g"),
         ("down to empty tail", "a\n\n", "j"),
         // The reader's "the caret does not follow what I type": in insert mode the block is drawn
         // from the helix selection, and single-caret typing never touched it, so the caret froze

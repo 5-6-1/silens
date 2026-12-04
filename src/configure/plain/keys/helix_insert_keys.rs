@@ -4,7 +4,8 @@
 //! the hx binding wins — `Ctrl-w` deletes the word before the cursor instead of closing the
 //! window, `Ctrl-d` deletes a character instead of paging. The table being ported is
 //! `helix-term/src/keymap/default.rs`'s `let insert = keymap!` block; what this port still does
-//! not have is listed in `docs/helix-parity.md`.
+//! not have is listed in `docs/helix-parity.md`. While inserting, the classic table is off
+//! altogether — helix mode has no window chords — so these need no "who owns this key" list.
 //!
 //! Every edit goes through `helix_insert::at_every_selection`, so it happens at each selection,
 //! which is what hx does with `delete_by_selection_insert_mode`.
@@ -13,21 +14,6 @@ use super::doc::Doc;
 use super::helix::Range;
 use super::helix_word::{WordMotionTarget, word_move};
 use egui::{Context, Key, Modifiers};
-
-/// Whether one of hx's insert-mode chords is on this key.
-///
-/// The classic table asks this before it acts, so an insert-mode chord cannot also fire a window
-/// shortcut. `Ctrl-s` is left out on purpose: hx's checkpoint on it still runs, and the save runs
-/// too (`helix_owns` says why).
-pub(crate) fn owns(key: Key, modifiers: Modifiers) -> bool {
-    let ctrl = modifiers.ctrl || modifiers.command;
-    match key {
-        Key::W | Key::U | Key::K | Key::H | Key::D | Key::J | Key::R | Key::X if ctrl => true,
-        Key::Backspace => modifiers.alt || modifiers.shift,
-        Key::Delete => modifiers.alt,
-        _ => false,
-    }
-}
 
 /// Handle one of hx's insert-mode keys, and say whether it was one.
 pub(crate) fn chord(

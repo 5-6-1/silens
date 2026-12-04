@@ -46,8 +46,12 @@ pub(crate) fn pointer(
     if response.double_clicked() {
         let index = canvas.index_at(ui, doc, map, pointer.y, pointer.x);
         if let Some((from, to)) = doc.word_at(index) {
-            doc.move_caret(from, false);
-            doc.move_caret(to, true);
+            // The selection is the truth the block is drawn from, so the pointer hands the span
+            // to the translator instead of moving the buffer's caret behind its back.
+            if !super::keys::helix_state::place_span(ui.ctx(), doc, from, to) {
+                doc.move_caret(from, false);
+                doc.move_caret(to, true);
+            }
         }
         return (None, menu);
     }
@@ -56,7 +60,7 @@ pub(crate) fn pointer(
         let index = canvas.index_at(ui, doc, map, pointer.y, pointer.x);
         // Right-clicking inside a selection keeps it: the menu's copy and cut are about that text.
         let inside = doc.selection().is_some_and(|(from, to)| from <= index && index <= to);
-        if !inside {
+        if !inside && !super::keys::helix_state::place_pointer(ui.ctx(), doc, index, false) {
             doc.move_caret(index, false);
         }
         // The click did all the placing it was going to do. Falling through to the extend branch
@@ -78,7 +82,10 @@ pub(crate) fn pointer(
         if step == PointerMove::Anchor {
             super::keys::multi::clear(ui.ctx());
         }
-        doc.move_caret(index, matches!(step, PointerMove::Extend));
+        let extend = matches!(step, PointerMove::Extend);
+        if !super::keys::helix_state::place_pointer(ui.ctx(), doc, index, extend) {
+            doc.move_caret(index, extend);
+        }
     }
     // A drag that leaves the view keeps scrolling: the further out, the faster.
     if response.dragged() {

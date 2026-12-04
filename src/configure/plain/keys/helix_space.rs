@@ -30,18 +30,6 @@ impl crate::App {
                     self.render = None;
                 }
             }
-            A::Undo => {
-                super::helix_run::close_menu(ctx);
-                self.run(super::op::Op::Undo);
-            }
-            A::Redo => {
-                super::helix_run::close_menu(ctx);
-                self.run(super::op::Op::Redo);
-            }
-            A::Save => {
-                super::helix_run::close_menu(ctx);
-                self.save();
-            }
             A::YankClipboard => {
                 super::helix_run::close_menu(ctx);
                 let text = self.state.get(self.active).and_then(|state| {

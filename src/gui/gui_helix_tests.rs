@@ -109,17 +109,6 @@ fn j_and_k_walk_the_cursor_down_and_up() {
     assert_eq!(doc.line_col(doc.caret()).0, 0, "k comes back up");
 }
 
-#[test]
-fn shift_g_reaches_the_last_line() {
-    let ctx = egui::Context::default();
-    let mut app = app_with("one\ntwo\nthree\n");
-    frame(&ctx, &mut app, Vec::new());
-    frame(&ctx, &mut app, vec![typed("G")]);
-    let doc = app.state[0].edit.editor.as_ref().expect("an editor");
-    let row = doc.line_col(doc.caret()).0;
-    assert!(row >= 3, "G lands on the last line, got row {row}");
-}
-
 fn app_with_two(text: &str) -> crate::App {
     let mut app = app_with(text);
     app.tabs.push(crate::Document::untitled());

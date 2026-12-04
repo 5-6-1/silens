@@ -140,14 +140,12 @@ impl App {
         let command = ctx.input(|input| input.modifiers.command);
         let shift = ctx.input(|input| input.modifiers.shift);
         let pressed = |key| ctx.input(|input| input.key_pressed(key));
-        // The Ctrl row is shared with hx, and sharing it key by key is the only way both tables
-        // can live: hx keeps the chords it binds (`helix_owns` lists them), and every other chord
-        // here — save, find, quick open, the tabs, undo — keeps working in both modes. Switching
-        // the whole row off is what this line used to do, and it left a helix user unable to save.
+        // In helix mode the whole Ctrl row belongs to hx: its keymap is self-contained, and a
+        // chord hx does not bind must do nothing rather than fall through to a window shortcut
+        // (`C-z` undoing, `C-w` closing a tab, `C-o` opening a file — none of those are hx).
+        // Saving, opening and the tabs are reached hx's way: `:w`, `Space f`, `Space b`, `:q`.
         let helix = super::helix_run::enabled(ctx);
-        let classic = |key: egui::Key| {
-            command && pressed(key) && !(helix && super::helix_owns::owns(ctx, key))
-        };
+        let classic = |key: egui::Key| command && pressed(key) && !helix;
         // Formatting owns its chords while a Markdown source is on screen; the check lives beside
         // the command it runs, so this file stays a table of window shortcuts.
         if self.format_chords(ctx) {
@@ -189,14 +187,15 @@ impl App {
         if classic(egui::Key::E) {
             self.toggle_mode();
         }
-        // Zoom belongs to the configuration: only it knows what scale means.
-        if command && (pressed(egui::Key::Plus) || pressed(egui::Key::Equals)) {
+        // Zoom belongs to the configuration: only it knows what scale means. It is a window
+        // chord, not an hx one, so helix mode leaves the row alone.
+        if !helix && command && (pressed(egui::Key::Plus) || pressed(egui::Key::Equals)) {
             self.zoom(configure::Action::Zoom(configure::Zoom::In));
         }
-        if command && pressed(egui::Key::Minus) {
+        if !helix && command && pressed(egui::Key::Minus) {
             self.zoom(configure::Action::Zoom(configure::Zoom::Out));
         }
-        if command && pressed(egui::Key::Num0) {
+        if !helix && command && pressed(egui::Key::Num0) {
             self.zoom(configure::Action::Zoom(configure::Zoom::Reset));
         }
         self.tab_key(ctx);
@@ -228,12 +227,12 @@ impl App {
         if classic(egui::Key::O) {
             self.apply(Action::OpenFile, ctx);
         }
-        if pressed(egui::Key::F4) {
+        if !helix && pressed(egui::Key::F4) {
             self.goto_open = true;
             self.goto_focus = true;
             self.goto_line.clear();
         }
-        if pressed(egui::Key::F1) {
+        if !helix && pressed(egui::Key::F1) {
             self.show_shortcuts = true;
         }
         if classic(egui::Key::F) {

@@ -212,13 +212,25 @@ fn alt_star_fills_the_search_register_from_the_selection() {
 }
 
 #[test]
+fn ge_reaches_the_last_line_and_g_does_nothing() {
+    // hx 25.07.1: the last-line jump is `ge`; `G` is `Debug` and moves nothing.
+    let ctx = egui::Context::default();
+    let mut app = app_with("one\ntwo\nthree\n");
+    frame(&ctx, &mut app, Vec::new());
+    frame(&ctx, &mut app, vec![typed("G")]);
+    assert_eq!(caret(&app), 0, "`G` is not bound in hx");
+    frame(&ctx, &mut app, vec![typed("ge")]);
+    assert_eq!(caret(&app), 8, "`ge` lands on the last line (its first column)");
+}
+
+#[test]
 fn control_o_goes_back_to_where_a_jump_started_and_control_i_forward_again() {
     let ctx = egui::Context::default();
     let mut app = app_with("one\ntwo\nthree\n");
     frame(&ctx, &mut app, Vec::new());
-    // `2G` jumps to the second line; hx's `goto_line_impl` is one of the three keys that push.
-    frame(&ctx, &mut app, vec![typed("2G")]);
-    assert_eq!(caret(&app), 4, "`2G` landed on the second line");
+    // `2gg` jumps to the second line; hx's `goto_line_impl` is one of the three keys that push.
+    frame(&ctx, &mut app, vec![typed("2gg")]);
+    assert_eq!(caret(&app), 4, "`2gg` landed on the second line");
     frame(&ctx, &mut app, vec![ctrl(egui::Key::O)]);
     assert_eq!(caret(&app), 0, "`Ctrl-o` came back to where the jump started");
     frame(&ctx, &mut app, vec![ctrl(egui::Key::I)]);

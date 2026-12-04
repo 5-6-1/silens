@@ -39,17 +39,6 @@ impl Chords {
     }
 }
 
-/// Whether hx's chord table binds this Ctrl key, whatever the frame ends up doing with it.
-///
-/// `Ctrl-c` is comments, `Ctrl-o`/`Ctrl-i` the jumplist, `Ctrl-a`/`Ctrl-x` the number step. The
-/// classic table asks before it acts, so one press never means two things here.
-///
-/// `Ctrl-s` is not in this set even though `read` binds it: hx spells `save_selection` on that
-/// chord and it keeps running, but the window's save runs as well (`helix_owns` says why).
-pub(crate) fn owns(key: egui::Key) -> bool {
-    matches!(key, egui::Key::A | egui::Key::X | egui::Key::C | egui::Key::O | egui::Key::I)
-}
-
 /// Read this frame's chords. While inserting, the editor owns the keys and none of these run.
 pub(crate) fn read(ui: &egui::Ui, inserting: bool) -> Chords {
     let mut chords = Chords::default();
@@ -82,8 +71,8 @@ pub(crate) fn read(ui: &egui::Ui, inserting: bool) -> Chords {
                 // hx's jumplist: `C-o` is `jump_backward`, `C-i` (and `tab`) `jump_forward`.
                 egui::Key::O if modifiers.ctrl => chords.jump = Some(false),
                 egui::Key::I if modifiers.ctrl => chords.jump = Some(true),
-                // `C-s` in normal mode is `save_selection` (`Ctrl-s` is not a save-file in hx):
-                // it pushes where the selection is, so `C-o` can come back to it.
+                // `C-s` in normal mode is hx's `save_selection`: it pushes where the selection
+                // is, so `C-o` can come back to it. Saving is hx's `:w`, on no chord at all.
                 egui::Key::S if modifiers.ctrl => chords.save_selection = true,
                 // hx's `C-c` is `toggle_comments`. (`A-c` is `change_selection_noyank` in normal
                 // mode; hx only spells `toggle_line_comments` on `A-c` inside select mode.)

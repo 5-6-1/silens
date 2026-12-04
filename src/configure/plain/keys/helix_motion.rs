@@ -34,7 +34,7 @@ pub(crate) fn apply(doc: &Doc, range: Range, motion: Motion, count: usize, exten
         }
         Motion::FileStart => place(doc, range, 0, extend),
         Motion::FileEnd => {
-            let at = doc.offset_of_last_row();
+            let at = last_line_start(doc);
             place(doc, range, at, extend)
         }
         Motion::GotoLine(row) => {
@@ -169,9 +169,8 @@ fn find(doc: &Doc, from: usize, target: char, forward: bool, till: bool, count: 
         }
         at = next;
         let ch = char_at(doc, at);
-        if is_eol(ch) {
-            break;
-        }
+        // No line limit: hx's `find_char` walks the whole buffer, so `f`/`t` reach the next line
+        // too (measured: in hx 25.07.1 `f` is not confined to the line the cursor is on).
         if ch == target {
             found += 1;
             if found == count {
@@ -180,4 +179,25 @@ fn find(doc: &Doc, from: usize, target: char, forward: bool, till: bool, count: 
         }
     }
     from
+}
+
+/// Where hx's `ge` lands: the start of the last line that holds a character.
+///
+/// A file ending in a line break has one more, empty line in the text model, and hx's
+/// `goto_last_line` does not stop there: measured in hx 25.07.1, `ge` then `xd` on `1⏎2⏎3⏎`
+/// leaves `1⏎2⏎`, so the cursor was on the `3` line, not on the empty line after it.
+fn last_line_start(doc: &Doc) -> usize {
+    let text = doc.text();
+    let bytes = text.as_ref().as_bytes();
+    let mut probe = bytes.len();
+    if probe > 0 && bytes[probe - 1] == b'\n' {
+        probe -= 1;
+        if probe > 0 && bytes[probe - 1] == b'\r' {
+            probe -= 1;
+        }
+    }
+    if probe == 0 {
+        return 0;
+    }
+    line_start(doc, probe.min(doc.len()))
 }

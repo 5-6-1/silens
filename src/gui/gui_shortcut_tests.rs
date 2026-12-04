@@ -119,34 +119,72 @@ fn the_ctrl_table_does_not_shadow_hx() {
     assert!(app.find.open, "Ctrl-F no longer opens the find bar in the plain editor");
 }
 
-/// `Ctrl-S` is the one chord that keeps saving in helix mode. hx spells `save_selection` on it
-/// and that still runs, but a window nobody can save from is a trap rather than a mode.
+/// `Ctrl-S` in helix mode is hx's `save_selection`, and nothing else: hx spells saving on `:w`,
+/// so the file must stay untouched. (The window's save used to run on this chord as well.)
 #[test]
-fn control_s_still_saves_in_helix_mode() {
-    let path = std::env::temp_dir().join("just-open-shortcut-save.md");
+fn control_s_is_hx_save_selection_and_not_a_save() {
+    // The tab is a `.txt`, so the plain configuration owns the frame and helix mode is live:
+    // a Markdown tab draws its page instead, and the plain chord reader never runs.
+    let path = std::env::temp_dir().join("just-open-shortcut-save.txt");
     std::fs::write(&path, "one\ntwo\n").expect("a temp file");
-    let mut app = crate::App::new();
-    app.tabs.push(crate::Document::open(&path).expect("a document"));
-    app.state.push(crate::TabState {
-        edit: crate::TabEdit {
-            editor: Some(crate::app::doc::Doc::new("one\ntwo\n".to_owned())),
-            saved: crate::Snapshot::of("one\ntwo\n", false),
-            ..crate::TabEdit::default()
-        },
-        ..crate::TabState::default()
-    });
-    app.active = 0;
-    app.settings.key_mode = crate::settings::KeyMode::Helix;
-    app.mode = crate::configure::Mode::Edit;
     let ctx = egui::Context::default();
+    let mut app = app_with("one two", crate::settings::KeyMode::Helix);
+    app.tabs[0] = crate::Document::open(&path).expect("a document");
     frame(&ctx, &mut app, Vec::new());
-    // One typed character leaves the tab dirty, which is all the chord needs to act on.
-    frame(&ctx, &mut app, vec![Event::Text("Z".to_owned())]);
-    assert!(app.state[0].edit.dirty, "the inserted line left the tab dirty");
+    for ch in ["i", "Z"] {
+        frame(&ctx, &mut app, vec![Event::Text(ch.to_owned())]);
+    }
+    frame(&ctx, &mut app, vec![key(egui::Key::Escape)]);
+    assert!(app.state[0].edit.dirty, "the insert left the tab dirty");
     frame_with(&ctx, &mut app, vec![ctrl(egui::Key::S)], command_modifiers());
-    assert!(!app.state[0].edit.dirty, "`Ctrl-s` reached the window's save");
-    let written = std::fs::read_to_string(&path).expect("the file was written");
-    assert_eq!(written, "Zone\ntwo\n", "the typed character reached the disk");
+    assert!(app.state[0].edit.dirty, "`Ctrl-s` saved the file; hx spells that `:w`");
+    let written = std::fs::read_to_string(&path).expect("the file is still readable");
+    assert_eq!(written, "one\ntwo\n", "the chord wrote to the disk");
+}
+
+/// `Ctrl-Z` is not in hx's keymap (undo is `u`), so in helix mode it must do nothing at all. It
+/// used to fall through to the window's undo, which is how a helix user found `C-z` undoing.
+#[test]
+fn control_z_does_not_undo_in_helix_mode() {
+    let ctx = egui::Context::default();
+    let mut app = app_with("one\n", crate::settings::KeyMode::Helix);
+    for ch in ["i", "X", "Y"] {
+        frame(&ctx, &mut app, vec![Event::Text(ch.to_owned())]);
+    }
+    frame(&ctx, &mut app, vec![key(egui::Key::Escape)]);
+    assert_eq!(text(&app), "XYone\n", "the typing landed");
+    frame_with(&ctx, &mut app, vec![ctrl(egui::Key::Z)], command_modifiers());
+    assert_eq!(text(&app), "XYone\n", "`Ctrl-z` undid in helix mode; hx spells that `u`");
+    // `u` is the chord that does undo, and it still does.
+    frame(&ctx, &mut app, vec![Event::Text("u".to_owned())]);
+    assert_eq!(text(&app), "one\n", "`u` no longer undoes");
+}
+
+/// `Ctrl-W` closes a tab in the window table and is hx's *window mode*; with no splits to manage
+/// here it must do nothing rather than close the reader's file.
+#[test]
+fn control_w_does_not_close_the_tab_in_helix_mode() {
+    let ctx = egui::Context::default();
+    let mut app = app_with("one\n", crate::settings::KeyMode::Helix);
+    app.tabs.push(crate::Document::untitled());
+    app.state.push(crate::TabState::default());
+    frame(&ctx, &mut app, Vec::new());
+    frame_with(&ctx, &mut app, vec![ctrl(egui::Key::W)], command_modifiers());
+    assert_eq!(app.tabs.len(), 2, "`Ctrl-w` closed a tab in helix mode");
+}
+
+/// `Ctrl-P`, `Ctrl-O` and `Ctrl-N` are window chords (quick open, open file, new tab). hx has no
+/// binding on any of them, so none may fire — `Ctrl-O` used to open a native file dialog, which
+/// also froze the control channel while it was up.
+#[test]
+fn the_window_chords_that_hx_does_not_bind_are_quiet() {
+    let ctx = egui::Context::default();
+    let mut app = app_with("one\n", crate::settings::KeyMode::Helix);
+    frame(&ctx, &mut app, Vec::new());
+    frame_with(&ctx, &mut app, vec![ctrl(egui::Key::P)], command_modifiers());
+    assert!(app.quick.is_none(), "`Ctrl-p` opened the palette in helix mode");
+    frame_with(&ctx, &mut app, vec![ctrl(egui::Key::N)], command_modifiers());
+    assert_eq!(app.tabs.len(), 1, "`Ctrl-n` opened a tab in helix mode");
 }
 
 /// Tab is hx's while helix keeps the keys: `A` then `Shift-tab` types ONE indent unit. The

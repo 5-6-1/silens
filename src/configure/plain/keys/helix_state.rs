@@ -121,23 +121,46 @@ pub(crate) fn publish_caret(ctx: &egui::Context, doc: &Doc) {
     ctx.data_mut(|data| data.insert_temp(state_id(), state));
 }
 
-/// Put the one selection on `at` and move the buffer's mirror to match.
+/// Put the one selection where a pointer press landed, and mirror it into the buffer.
 ///
-/// The other direction of [`publish_caret`]: a click on the Markdown page names a source byte, and
-/// the truth is the selection, so it is written first and the buffer is synced from it.
-// The page's click path lands here once the block session names the byte; until then its own test
-// is the only caller.
-#[allow(dead_code)]
-pub(crate) fn place_caret(ctx: &egui::Context, doc: &mut Doc, at: usize) {
-    let Some(mut state) = ctx.data(|data| data.get_temp::<Helix>(state_id())) else {
-        doc.move_caret(at, false);
-        return;
-    };
-    state.range = Range::point(at);
+/// The drawn block (and the status line, and the scroll follow) read the selection, not the
+/// buffer's caret, so a click that only moved `doc` left the block where it was: the reader saw
+/// the real cursor move while the visible one stood still, and the next `j` proved which was
+/// true. A click is the other direction of `publish_caret` — the pointer names a byte, so the
+/// selection is written first and the buffer is synced from it.
+///
+/// `extend` keeps the anchor, which is what a drag or a shifted click means. Returns false when
+/// helix mode is off, so the caller can do the plain move itself.
+pub(crate) fn place_pointer(ctx: &egui::Context, doc: &mut Doc, at: usize, extend: bool) -> bool {
+    if !enabled(ctx) {
+        return false;
+    }
+    let at = at.min(doc.len());
+    let mut state: Helix = ctx.data(|data| data.get_temp::<Helix>(state_id())).unwrap_or_default();
+    let anchor = if extend { state.range.anchor } else { at };
+    place(ctx, doc, &mut state, Range::new(anchor, at));
+    true
+}
+
+/// Put the one selection on a span the pointer chose (a double click names a word).
+pub(crate) fn place_span(ctx: &egui::Context, doc: &mut Doc, from: usize, to: usize) -> bool {
+    if !enabled(ctx) {
+        return false;
+    }
+    let from = from.min(doc.len());
+    let to = to.min(doc.len());
+    let mut state: Helix = ctx.data(|data| data.get_temp::<Helix>(state_id())).unwrap_or_default();
+    place(ctx, doc, &mut state, Range::new(from, to));
+    true
+}
+
+/// Write one range as the only selection, mirror it into the buffer, and store it.
+fn place(ctx: &egui::Context, doc: &mut Doc, state: &mut Helix, range: Range) {
+    state.range = range;
+    // A click is one cursor again, the way it is in hx: the extra selections go.
     state.others.clear();
-    let range = state.range;
     super::helix_apply::sync(doc, range);
-    ctx.data_mut(|data| data.insert_temp(state_id(), state));
+    ctx.data_mut(|data| data.insert_temp(state_id(), state.clone()));
 }
 
 /// The keys waiting for the rest of their command, for the prompt line under the status strip.

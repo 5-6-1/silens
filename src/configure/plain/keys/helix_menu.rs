@@ -20,9 +20,6 @@ pub(crate) enum Action {
     Buffers,
     /// Switch to the tab at this index.
     Buffer(usize),
-    Save,
-    Undo,
-    Redo,
     /// Copy what the selection covers to the system clipboard (Space y).
     YankClipboard,
     /// Put what the clipboard holds where the caret is (Space p).
@@ -60,12 +57,13 @@ impl Menu {
         Self {
             title: "Space".to_owned(),
             footer: "<space>".to_owned(),
+            // Only the rows this editor can carry out. hx's own card is longer (`e` file
+            // browser, `s` symbols, `d` diagnostics, `j` jump list, `?` palette), and its `w`
+            // opens the window menu rather than saving — hx saves with `:w`, which this editor
+            // keeps too, so there is no save row here.
             rows: pair_rows(&[
                 ("f", "打开文件…"),
                 ("b", "切换标签页…"),
-                ("w", "保存"),
-                ("u", "撤销"),
-                ("U", "重做"),
                 ("y", "复制到剪贴板"),
                 ("p", "从剪贴板粘贴"),
                 ("Esc", "关闭这份列表"),
@@ -84,7 +82,7 @@ impl Menu {
             footer: "<g>".to_owned(),
             rows: pair_rows(&[
                 ("g", "跳到文件开头"),
-                ("G", "跳到文件结尾"),
+                ("e", "跳到文件结尾"),
                 ("h", "跳到行首"),
                 ("l", "跳到行尾"),
                 ("s", "跳到第一个非空白字符"),
@@ -141,11 +139,8 @@ impl Menu {
         match (self.kind, row) {
             (Kind::Space, 0) => Action::PickFile,
             (Kind::Space, 1) => Action::Buffers,
-            (Kind::Space, 2) => Action::Save,
-            (Kind::Space, 3) => Action::Undo,
-            (Kind::Space, 4) => Action::Redo,
-            (Kind::Space, 5) => Action::YankClipboard,
-            (Kind::Space, 6) => Action::PasteClipboard,
+            (Kind::Space, 2) => Action::YankClipboard,
+            (Kind::Space, 3) => Action::PasteClipboard,
             (Kind::Buffers, index) => Action::Buffer(index),
             _ => Action::Close,
         }

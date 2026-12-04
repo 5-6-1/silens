@@ -113,6 +113,8 @@ mod gui_tests;
 
 #[path = "gui_click_tests.rs"]
 mod gui_click_tests;
+#[cfg(test)]
+mod gui_pointer_truth_tests;
 
 #[cfg(test)]
 #[path = "gui_undo_tests.rs"]

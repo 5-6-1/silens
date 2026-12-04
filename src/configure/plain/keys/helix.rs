@@ -213,8 +213,7 @@ impl Helix {
             'E' => self.simple(Motion::LongWordEnd, count),
             '0' => self.simple(Motion::LineStart, 1),
             '$' => self.simple(Motion::LineEnd, 1),
-            'G' if count > 1 => self.simple(Motion::GotoLine(count), 1),
-            'G' => self.simple(Motion::FileEnd, count),
+            // hx binds neither `G` nor `<n>G`: the last-line jump is `ge`, `G` is `Debug`.
             ';' => Some(Step::Collapse),
             'x' => Some(Step::Line { count }),
             'X' => Some(Step::LineBounds),
@@ -308,7 +307,9 @@ impl Helix {
                     'h' => self.simple(Motion::LineStart, 1),
                     'l' => self.simple(Motion::LineEnd, 1),
                     's' => self.simple(Motion::FirstNonBlank, 1),
-                    'e' => self.simple(Motion::WordEnd, 1),
+                    // hx's `ge` is `goto_last_line`, not a word motion: `e` alone is the word
+                    // end, `g e` goes to the end of the buffer.
+                    'e' => self.simple(Motion::FileEnd, 1),
                     'n' | 'p' => Some(Step::SwitchTab { forward: ch == 'n' }),
                     // `gw` labels the words on screen; hx binds it to `goto_word`.
                     'w' => Some(Step::GotoWord),

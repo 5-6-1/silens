@@ -5,16 +5,15 @@ use super::{Action, Menu};
 #[test]
 fn the_space_card_offers_the_document_commands() {
     let menu = Menu::space();
-    assert_eq!(menu.rows.len(), 8);
-    assert_eq!(menu.rows[0].0, "f");
+    let keys: Vec<&str> = menu.rows.iter().map(|(key, _)| key.as_str()).collect();
+    // hx's card has no save row (`w` there is the window menu; saving is `:w`), so neither
+    // does this one.
+    assert_eq!(keys, ["f", "b", "y", "p", "Esc"]);
     assert_eq!(menu.action(0), Action::PickFile);
     assert_eq!(menu.action(1), Action::Buffers);
-    assert_eq!(menu.action(2), Action::Save);
-    assert_eq!(menu.action(3), Action::Undo);
-    assert_eq!(menu.action(4), Action::Redo);
-    assert_eq!(menu.action(5), Action::YankClipboard);
-    assert_eq!(menu.action(6), Action::PasteClipboard);
-    assert_eq!(menu.action(7), Action::Close);
+    assert_eq!(menu.action(2), Action::YankClipboard);
+    assert_eq!(menu.action(3), Action::PasteClipboard);
+    assert_eq!(menu.action(4), Action::Close);
 }
 
 /// `Space b` is hx's buffer picker: one row per open tab, and the row the reader takes is the tab
@@ -33,7 +32,8 @@ fn the_buffer_card_lists_one_row_per_tab() {
 fn the_goto_card_lists_every_g_binding() {
     let menu = Menu::goto();
     let keys: Vec<&str> = menu.rows.iter().map(|(key, _)| key.as_str()).collect();
-    assert_eq!(keys, ["g", "G", "h", "l", "s"]);
+    // `ge` is hx's last-line jump; hx has no `G` at all.
+    assert_eq!(keys, ["g", "e", "h", "l", "s"]);
     assert!(menu.is_goto());
 }
 

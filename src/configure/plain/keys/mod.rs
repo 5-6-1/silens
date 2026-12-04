@@ -39,7 +39,6 @@ pub(crate) mod helix_menu_keys;
 pub(crate) mod helix_motion;
 pub(crate) mod helix_multi;
 pub(crate) mod helix_number;
-pub(crate) mod helix_owns;
 pub(crate) mod helix_page;
 pub(crate) mod helix_pairs;
 pub(crate) mod helix_picker;
