@@ -62,3 +62,20 @@ enum Companion {
 
 - `settings.compare`（读/写/默认/`settings get compare`/`--cmd compare on|off`）、视图 → 对照 勾选项、
   `Glyph::Compare` 图标。提交 `7db23a3 feat: give the source column a switch to live behind`。
+
+- 阶段 1（只读镜像）：`src/app/view/companion.rs` 的 `width`/`width_from`/`line_starts`/`show`，
+  `src/configure/markdown_compare.rs` 的 `source_width`/`source_strip`/`page_area`。
+  视图 → 对照打开后页面收窄，同一份字节以等宽 + 行号画在右侧。提交
+  `bc005f4 feat: show the source in a column beside the page`、`d54b78e fix: start the page where its margin ends`。
+- 阶段 2a（左文字 / 右渲染 / 中间可拖）：源码栏移到左边，中间 7 点宽的分隔条可拖，
+  宽度按标签记忆（`MarkdownRender.compare_width`）；页面自己的大纲列在对照打开时让位；
+  点击源码栏把光标放到那一行（`Command::Caret` + `page.refresh()`）。提交
+  `2214fc4 feat: put the source on the left, behind a divider`。
+
+## 还没做
+
+- 源码栏**还不能编辑**（现在是只读镜像）。要可写就得把 `src/configure/plain/` 的输入门
+  （`input.rs` 的点按/拖动、`pointer.rs` 的落点、`apply.rs` 的键处理）抽成能对任意 `Doc` 调用的函数，
+  再给 `TabView` 挂一个 `side: Option<Box<Pane>>` 放它的滚动/折行缓存。
+- 联动滚动与对位高亮（现在两边各滚各的）。
+- 表格 / JSON / SVG 的 `Companion::Source`、图片的 `Info`。

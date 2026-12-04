@@ -158,6 +158,7 @@ Markdown 曾经有两个视图（源码 / 渲染），被否决（m22146「蠢�
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1218 bin 通过、2 ignored（这是 `d1a356b` 那一版的数）。
+- 现行 release：`target/release/just-open.exe` 18,170,880 字节（2026-12-04 22:58），sha256 `ED4CEA1DD18F72F0B16AA8BA7E4C58168C9BD9594636B82D714B45E7AAD7A1C0`（在 18,160,128 那一版之上：**Markdown 的「对照」打开后，源码条坐在页面左边**，中间一条 7 点宽的分隔线可以拖、按标签记住宽度；页面自己那条大纲列在对照打开时让位；点源码条把页面光标放到那一行。源码条现在还是**只读镜像**，可编辑在下一阶段）
 - 现行 release：`target/release/just-open.exe` 18,160,128 字节（2026-12-04 20:00），sha256 `fd3902b575ea4b1557c548dba335ed5463c426bef23d05cd783f6398f953109d`（在 18,162,688 那一版之上：**`Ctrl-e`/`Ctrl-y` 撤掉了**——它们不是 hx 的键，官方 keymap 里 `C-e` 只在 Prompt 段；滚动改回 hx 的视图模式 `z j` / `z k`（`Pending::View` → `Step::ScrollView` → `viewer_scroll`），`z c/t/b/m` 这四个对齐键目前被吞掉不做；**`<n>G` 恢复了**——`G` 是 hx 的 `goto_line`，带计数才动、裸按什么都不做，`ge` 仍是末行）
 - 上一版 release：`target/release/just-open.exe` 18,162,688 字节（2026-12-04 19:10），sha256 `A28ECC00E93B6E404CD90662CF880F3349F125608F46B730EA0DBAF7BCC382AA`（在 18,159,104 那一版之上：hx 的 `Ctrl-e` / `Ctrl-y` 现在真滚一行而不动光标（请求按行发给画正文的那一帧，那里才知道行高，`src/app/view/viewer_scroll.rs`），`g.` 也补上了——翻译器记住上次改动的起点（`Helix::last_change`），前缀挂着时 `.` 不再抢着当成「重复上次插入」，所以 `g.` 真的回到改动处；为了让四个文件留在 350 行预算内，`Pending` 搬进 `helix_pending.rs`、和弦的执行搬进 `helix_run_chords.rs`、两条新测试搬进 `gui_chord_tests.rs`）
 - 现行 release：`target/release/just-open.exe` 18,159,104 字节（2026-12-04 17:53），sha256 `2c2cba958ebc4710faaaccbff43b1a5a704905451a84f7386db9da0de769b5b2`（在 18,157,056 那一版之上：helix 模式的 Ctrl 行整行归 hx，`C-z` 不再撤销、`C-w` 不再关标签、`C-o` 不再开文件，保存只剩 `:w`；`G` 不再跳末行（hx 里它是 Debug），末行是 `ge` 且落在最后一行有字的行首；`f/F/t/T` 不再受行尾限制；Space 与 `g` 两张卡按 hx 的行重排，卡片里不再有保存行；点鼠标时视觉光标的那个旧选区也跟着走（此前只动缓冲区的 caret，画面不动））
@@ -1332,3 +1333,23 @@ A9/A22/A23 是 `0ce9071`，A34 的命名早已落地（预设 / 主题包 / 包�
 测试：`helix_tests.rs::ge_is_the_last_line_and_g_needs_its_count`（`2G` → 第 2 行、裸 `G` 不动）、
 `gui_chord_tests.rs::view_mode_scrolls_a_row_and_leaves_the_caret`（`z j` 让 `edit_offset` 变大、
 `caret == 0`，`z k` 回到原位）。门禁 8 lib + 1361 bin / 2 ignored。
+
+## 三十七、源码条坐在页面左边，中间那条线能拖（`2214fc4`）
+
+「对照」原来只把源码贴在右边，页面自己还占满宽；这一版按用户的话改成「左文字右渲染，中间分界线可拖」。
+
+- `src/app/view/companion.rs`：`SHARE = 0.42` / `MIN_WIDTH = 260` / `MAX_WIDTH = 520` / `MAX_LINES = 4000`，
+  `width_from(total, picked)` 让读者拖出来的宽度说了算（但仍夹在 260..=min(520, total*0.7)），
+  `line_starts` 与 `show` 负责行号槽、等宽文本、`ScrollArea::id_salt("source-companion")`、超 4000 行时的截断说明，
+  以及「点在哪一行就返回哪一行的首字节」。
+- `src/configure/markdown_compare.rs`：`DIVIDER = 7.0`；`source_column` 先用
+  `ui.allocate_exact_size(vec2(width, avail_h.max(400.0)), Sense::hover())` 占位再 `new_child`
+  （不占位页面会压在源码上，这是踩过的坑）；`draw_divider` 把句柄放进
+  `egui::Area::new(...).order(egui::Order::Foreground)`，拖动改 `compare_width`。
+- `src/configure/markdown/mod.rs` 到 363 行超了预算，把「取本帧要画的字节」抽成
+  `src/configure/markdown/source_text.rs::page_text(view, ui)`，模组回到 344 行。
+- 实机口径（这台机器 DPI 2）：`物理 = 逻辑 × 2`、`截图图像 = 物理 × imageScale(0.6364)`，
+  于是 `逻辑 = 图像 / 0.6364 / 2`。我先按 `origin + 图像/0.6364` 算，落点偏右 36 点，
+  每次都点进页面而不是分隔线——**这是「分隔条拖不动」的真正原因，不是代码没生效**。
+  用逐帧日志打出 `rect=[[466.9 82.0] - [473.9 660.0]]` 才对上。
+- 顺带一条工具教训：python 改文件时 `str.replace` 不匹配也会「成功」，**必须先 `assert` 再替换**。
