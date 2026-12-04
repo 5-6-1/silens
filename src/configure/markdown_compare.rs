@@ -52,6 +52,16 @@ impl super::markdown::MarkdownRender {
             return;
         };
         let font = egui::FontId::monospace(12.0);
+        // The page drives this column: the line under the page's top edge comes to the top here,
+        // and that line is marked, so the two sides always show the same text in the same place.
+        // Only on a change, so a reader who scrolls this column keeps his place until the page moves.
+        let (anchor, band) = self.follow_row(editor, strip.top());
+        if self.compare_follow_row != anchor {
+            self.compare_follow_row = anchor;
+            if let Some(row) = anchor {
+                side.offset = row as f32 * crate::app::view::text_util::row_height(12.0);
+            }
+        }
         let mut settings = crate::app::viewer_settings::ViewSettings {
             font_size: 12.0,
             font,
@@ -61,7 +71,7 @@ impl super::markdown::MarkdownRender {
             editable: true,
             caret: true,
             highlight: None,
-            matches: &[],
+            matches: band.as_slice(),
             current_match: 0,
             rows: &mut side.rows,
             block_enter: false,
@@ -93,6 +103,29 @@ impl super::markdown::MarkdownRender {
             view.edited = true;
         }
         self.compare_divider_space(ui);
+    }
+
+    /// The source row the page's top edge is over, and that row's bytes, as the one mark to show.
+    ///
+    /// `None` when the page has not drawn anything yet (the first frame), which leaves the column
+    /// where it was instead of jumping to the top.
+    fn follow_row(
+        &self, editor: &crate::app::edit::doc::Doc, edge: f32,
+    ) -> (Option<usize>, Vec<(usize, usize)>) {
+        for drawn in self.page.rects() {
+            if drawn.rect.bottom() <= edge {
+                continue;
+            }
+            let at = drawn.run.source.start.min(editor.len());
+            let row = editor.line_col(at).0;
+            let start = editor.index_of(row, 0);
+            let end = match row + 1 < editor.line_count() {
+                true => editor.index_of(row + 1, 0),
+                false => editor.len(),
+            };
+            return (Some(row), vec![(start, end)]);
+        }
+        (None, Vec::new())
     }
 
     /// The cell the divider sits in: its space is taken here, but it is made draggable after the

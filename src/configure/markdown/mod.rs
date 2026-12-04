@@ -60,8 +60,10 @@ pub struct MarkdownRender {
     pub(super) compare_width: Option<f32>,
     /// Where the divider between the source and the page was laid this frame.
     pub(super) compare_divider: Option<egui::Rect>,
+    /// The source line this column was last put at, so the page only moves it when it moves.
+    pub(super) compare_follow_row: Option<usize>,
     /// The last projection: its runs, where they landed, and the text it was made from.
-    page: page::Page,
+    pub(super) page: page::Page,
 }
 
 impl MarkdownRender {

@@ -92,6 +92,7 @@ impl RenderConfigure for MarkdownConfigure {
             nav: super::navigation::Navigation::default(),
             outline_width: None,
             compare_width: None,
+            compare_follow_row: None,
             compare_divider: None,
             page: page::Page::new(),
         }))
