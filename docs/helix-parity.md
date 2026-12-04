@@ -767,12 +767,18 @@ hx 的前缀键会弹一张 bordered 卡片，列出"还能按哪些键"，每�
 |---|---|---|
 | `Space` | `f` | 文件选择器（见下） |
 | `Space` | `b` | 切换标签页…（再弹一张每标签一行的卡，回车切过去） |
-| `Space` | `w` `u` `U` | 保存、撤销、重做 |
 | `Space` | `y` `p` | 把选区写进系统剪贴板、把剪贴板贴到光标处 |
 | `Space` | `Esc` | 关掉卡片 |
-| `g` | `g` `G` `h` `l` `s` | 文件首/尾、行首/尾、第一个非空白字符 |
+| `g` | `g` `e` `h` `l` `s` | 文件首/尾、行首/尾、第一个非空白字符 |
 | `g` | `n` `p` | 下一个/上一个缓冲区（这版里缓冲区就是标签页，走到头会绕回来） |
 | `m` | `m` `s` `d` `r` `i` `a` | 跳到配对括号、加/删/换包围、选中括号里面/连括号一起选中（键仍交给翻译器，见「跳字」与包围两节） |
+
+**没有保存行**：hx 的 `Space w` 是窗口子菜单，不是保存；它保存要打 `:w`。这一版也一样——`Ctrl-s`
+在 helix 模式里是 hx 的 `save_selection`（把这个位置压进跳转列表），保存只走 `:w`。
+
+**`ge` 是末行，`G` 什么都没有**：hx 的 `G` 绑的是实验性的 `Debug`，实测什么都不做；末行是 `ge`。
+`ge` 落在**最后一行有字的那一行**的行首——文件以换行结尾时文本模型里还多一个空行，hx 不停在那儿
+（实测 `1⏎2⏎3⏎` 上 `ge` 再 `xd` 剩 `1⏎2⏎`）。这一版照此实现（`helix_motion.rs::last_line_start`）。
 
 取舍：
 
@@ -966,3 +972,32 @@ reach the abandoned branch and this port's cannot; walking the kept changes work
   was parked.
 - `src/app/helix_multi_tests.rs` — `C` copies onto the next line, `d` acts at every selection, and
   `,` drops the copies.
+
+## helix 模式的 Ctrl 行整行归 hx（`c1c2259`）
+
+hx 的键位是自成一体的：它没有「窗口快捷键」，`C-z` 不是撤销、`C-w` 不是关标签、`C-o` 不是开文件，
+保存也没有快捷键（`C-s` 是 `save_selection`，把当前位置压进跳转列表，保存要打 `:w`）。
+
+这一版此前把窗口快捷键整行接在后面，再用一张 `helix_owns` 名单给它挖洞，于是名单里漏掉的
+键就漏进了窗口：`C-z` 会撤销、`C-w` 会关掉正在读的文件、`C-o` 会弹打开文件、`C-s` 会落盘。
+现在 `src/app/ui/actions.rs` 的 `classic` 闭包在 helix 模式下整行关掉，`helix_owns.rs` 删除；
+hx 自己绑的键在 `helix_chords.rs` / `helix_page.rs` 里各自实现，本来就不走那条闭包：
+
+| 键 | hx 的命令 | 这里 |
+|---|---|---|
+| `C-a` / `C-x` | `increment` / `decrement` | `Chords::bump` |
+| `C-o` / `C-i` | `jump_backward` / `jump_forward` | `Chords::jump` |
+| `C-s` | `save_selection` | `Chords::save_selection` |
+| `C-c` | `toggle_comments` | `Chords::comment` |
+| `C-b` `C-f` `C-u` `C-d` | 整页/半页 | `helix_page.rs` |
+| `C-z` `C-w` `C-o`(文件) `C-s`(保存) `C-t` 等 | **没有** | 什么都不做 |
+
+`C-w` 在 hx 里是窗口模式；这一版没有分屏，所以它和其余没实现的键一样安静。
+
+## 点击与选区是同一真相（`c1c2259`）
+
+页面画的是 hx 的选区（`helix_state::caret`/`selection`），缓冲区的 caret 只是执行者的记事本。
+此前鼠标按下只动缓冲区，于是"点完光标没动、但按 `j` 却从点击处走"——视觉与实际分家。
+现在 `src/configure/plain/pointer.rs` 的三处入口（双击选词、右击落点、普通按下/拖动）都先请
+`helix_state::place_pointer` / `place_span` 改选区，只有 helix 翻译器不在时（非 helix 键位、
+或已渲染页）才回落到 `doc.move_caret`。用例在 `src/gui/gui_pointer_truth_tests.rs`。
