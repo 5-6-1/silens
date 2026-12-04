@@ -147,7 +147,7 @@ pub(crate) fn view(
         let outcome =
             super::viewer_input_frame::run(ui, doc, id, settings, geometry, follow, metrics);
         changed = outcome.applied.changed;
-        scroll = outcome.applied.scroll;
+        scroll = outcome.applied.scroll + super::viewer_scroll::take(ui.ctx(), row_h);
         menu = outcome.applied.menu;
         outcome.long
     } else {

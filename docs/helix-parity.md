@@ -794,7 +794,8 @@ hx 的前缀键会弹一张 bordered 卡片，列出"还能按哪些键"，每�
   （`src/app/helix_space.rs`）。
 - `g` 卡里还没做的六行，原因各不相同：`gt` `gc` `gb`（窗口顶/中/底）要分屏；`ga` `gm`（上次访问/上次改动的
   文件）要一份跨会话的路径表；`g|` 要 `count` 才有意义（没有 `count` 时 hx 也不动）；`gd` `gD` `gy` `gr` `gi`
-  要语言服务器；`g.` 要"最后一处改动"的位置，这版的撤销是线性的，记不住这个。`gk`/`gj` 在 hx 里就是
+  要语言服务器。`g.`（`goto_last_modification`）已经做了：翻译器记下上次改动的起点（`helix.last_change`），
+  `g.` 塌回那里（`Step::LastChange`）；前缀挂着时 `.` 不再抢先当成「重复上次插入」。`gk`/`gj` 在 hx 里就是
   `k`/`j` 的别名（`commands.rs:1205-1212`），所以这里不单独绑。
 
 实现在 `src/app/helix_menu.rs`（卡片的行、`Space b` 的标签卡、按行键选择）与 `src/app/viewer_body.rs`
@@ -990,6 +991,7 @@ hx 自己绑的键在 `helix_chords.rs` / `helix_page.rs` 里各自实现，本�
 | `C-s` | `save_selection` | `Chords::save_selection` |
 | `C-c` | `toggle_comments` | `Chords::comment` |
 | `C-b` `C-f` `C-u` `C-d` | 整页/半页 | `helix_page.rs` |
+| `C-e` / `C-y` | `scroll_down` / `scroll_up`（滚一行，光标不动） | `Chords::scroll` → `src/app/view/viewer_scroll.rs` |
 | `C-z` `C-w` `C-o`(文件) `C-s`(保存) `C-t` 等 | **没有** | 什么都不做 |
 
 `C-w` 在 hx 里是窗口模式；这一版没有分屏，所以它和其余没实现的键一样安静。

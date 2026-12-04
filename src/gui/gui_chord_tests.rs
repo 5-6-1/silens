@@ -262,3 +262,60 @@ fn control_c_comments_the_line_the_selection_covers() {
     assert_eq!(doc.bytes_in(0, doc.len()), "// one\ntwo\n", "the line is commented out");
     let _ = std::fs::remove_file(&path);
 }
+
+#[test]
+fn control_e_scrolls_the_view_a_row_and_leaves_the_caret() {
+    let ctx = egui::Context::default();
+    let text: String = (0..60).map(|row| format!("l{row:02}\n")).collect();
+    let mut app = app_with(&text);
+    frame(&ctx, &mut app, Vec::new());
+    let before = app.state[0].view.edit_offset;
+    frame(&ctx, &mut app, vec![ctrl(egui::Key::E)]);
+    let after = app.state[0].view.edit_offset;
+    assert!(after > before, "`C-e` moved the view down: {before} -> {after}");
+    assert_eq!(caret(&app), 0, "and the caret stayed where it was");
+    frame(&ctx, &mut app, vec![ctrl(egui::Key::Y)]);
+    let back = app.state[0].view.edit_offset;
+    assert!((back - before).abs() < 1.0, "`C-y` comes back to {before}, landed on {back}");
+}
+
+fn press(ctx: &egui::Context, app: &mut crate::App, keys: &str) {
+    for ch in keys.chars() {
+        frame(ctx, app, vec![typed(&ch.to_string())]);
+        for _ in 0..3 {
+            frame(ctx, app, Vec::new());
+        }
+    }
+}
+
+fn escape(app_app: &mut crate::App, ctx: &egui::Context) {
+    frame(
+        ctx,
+        app_app,
+        vec![Event::Key {
+            key: egui::Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::default(),
+        }],
+    );
+    frame(ctx, app_app, Vec::new());
+}
+
+#[test]
+fn g_dot_comes_back_to_where_the_change_started() {
+    let ctx = egui::Context::default();
+    let mut app = app_with("one\ntwo\nthree\n");
+    frame(&ctx, &mut app, Vec::new());
+    // A change on the second line: `j` then `i`, type `Z`, leave.
+    press(&ctx, &mut app, "ji");
+    frame(&ctx, &mut app, vec![typed("Z")]);
+    escape(&mut app, &ctx);
+    // Walk to the last line, then ask for the change: hx's `g.` lands where it started.
+    press(&ctx, &mut app, "jj");
+    press(&ctx, &mut app, "g.");
+    let doc = app.state[0].edit.editor.as_ref().expect("an editor");
+    assert_eq!(doc.line_col(doc.caret()).0, 1, "back on the line the change started at");
+    assert_eq!(doc.bytes_in(0, doc.len()), "one\nZtwo\nthree\n");
+}

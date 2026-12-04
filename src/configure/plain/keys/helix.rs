@@ -5,6 +5,7 @@
 //! and a motion that selects a word builds a range over that word alone. The block you see is
 //! the range drawn one character wide — not the range itself.
 use super::doc::Doc;
+use super::helix_pending::Pending;
 pub(crate) use super::helix_step::Step;
 
 /// One selection. `anchor` is where it started, `head` where it ends; equal means a cursor.
@@ -100,18 +101,6 @@ pub(crate) enum Key {
     Escape,
 }
 
-/// A key that waits for one more character: `g` for `gg`, `f` for a find target.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Pending {
-    Goto,
-    Find {
-        forward: bool,
-        till: bool,
-    },
-    /// `r`: the next character is what the selection is replaced with.
-    Replace,
-}
-
 #[derive(Clone, Debug)]
 pub(crate) struct Helix {
     pub(crate) mode: Mode,
@@ -124,6 +113,8 @@ pub(crate) struct Helix {
     pub(crate) paste: String,
     /// What `.` repeats: the insert command that was used last and the text typed under it.
     pub(crate) last_insert: Option<(InsertKind, String)>,
+    /// Where the last change started, for `g.` (hx's `goto_last_modification`).
+    pub(crate) last_change: Option<usize>,
 }
 
 impl Default for Helix {
@@ -136,6 +127,7 @@ impl Default for Helix {
             pending: None,
             paste: String::new(),
             last_insert: None,
+            last_change: None,
         }
     }
 }
@@ -311,6 +303,8 @@ impl Helix {
                     // end, `g e` goes to the end of the buffer.
                     'e' => self.simple(Motion::FileEnd, 1),
                     'n' | 'p' => Some(Step::SwitchTab { forward: ch == 'n' }),
+                    // hx's `g.` is `goto_last_modification`.
+                    '.' => Some(Step::LastChange),
                     // `gw` labels the words on screen; hx binds it to `goto_word`.
                     'w' => Some(Step::GotoWord),
                     _ => None,

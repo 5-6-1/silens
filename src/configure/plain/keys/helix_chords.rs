@@ -24,6 +24,9 @@ pub(crate) struct Chords {
     pub(crate) save_selection: bool,
     /// `Ctrl-c` / `Alt-c`: comment out the lines the selections cover, or take the comments back.
     pub(crate) comment: bool,
+    /// `Ctrl-e` / `Ctrl-y`: scroll the view one row down (`Some(1.0)`) or up (`Some(-1.0)`) without
+    /// moving the caret, the way hx's `scroll_down` / `scroll_up` do.
+    pub(crate) scroll: Option<f32>,
 }
 
 impl Chords {
@@ -36,6 +39,7 @@ impl Chords {
             && self.jump.is_none()
             && !self.save_selection
             && !self.comment
+            && self.scroll.is_none()
     }
 }
 
@@ -77,6 +81,9 @@ pub(crate) fn read(ui: &egui::Ui, inserting: bool) -> Chords {
                 // hx's `C-c` is `toggle_comments`. (`A-c` is `change_selection_noyank` in normal
                 // mode; hx only spells `toggle_line_comments` on `A-c` inside select mode.)
                 egui::Key::C if modifiers.ctrl => chords.comment = true,
+                // hx's `C-e` / `C-y` scroll the view one row, leaving the caret where it is.
+                egui::Key::E if modifiers.ctrl => chords.scroll = Some(1.0),
+                egui::Key::Y if modifiers.ctrl => chords.scroll = Some(-1.0),
                 // `Alt-.` is hx's `repeat_last_motion`.
                 egui::Key::Period if modifiers.alt => chords.repeat = true,
                 // `Alt-K` is hx's `remove_selections`, the `K` prompt the other way.

@@ -28,6 +28,8 @@ pub(crate) struct Done {
 
 pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Option<&str>) -> Done {
     let mut done = Done::default();
+    // `g.` wants the spot the change started at, so read the range before the step moves it.
+    let before = helix.range.from();
     match step {
         Step::Move { motion, count } => {
             helix.range = helix_motion::apply(doc, helix.range, motion, count, false);
@@ -195,6 +197,8 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
             sync(doc, helix.range);
             helix.set_mode(Mode::Insert);
             done.insert = true;
+            // Typing goes through the insert keys, not through a step, so the change starts here.
+            helix.last_change = Some(at);
         }
         Step::Join | Step::JoinSelections => {
             done.changed = join(doc, helix.range);
@@ -244,11 +248,22 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
         | Step::RotateBackward
         | Step::AlignSelections
         | Step::RotateSelections { .. } => {}
+        Step::LastChange => {
+            // hx's `goto_last_modification` collapses onto the point the change started at.
+            if let Some(at) = helix.last_change {
+                helix.range = Range::point(at.min(doc.len()));
+                sync(doc, helix.range);
+            }
+        }
         Step::Leave => doc.session(false),
     }
     // hx leaves SELECT mode as soon as a command edits the text; the range stays.
     if done.changed && helix.mode == Mode::Select {
         helix.set_mode(Mode::Normal);
+    }
+    // A change made in normal mode starts where its range was; the insert arm above set its own.
+    if done.changed && helix.mode == Mode::Normal {
+        helix.last_change = Some(before);
     }
     done
 }

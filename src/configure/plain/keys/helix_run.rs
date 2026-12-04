@@ -245,19 +245,7 @@ fn read_rest(
         set_search_state(ctx, search);
     }
 
-    if let Some(delta) = chords.bump {
-        changed |= super::helix_number::keys(doc, &mut state, delta);
-    }
-    if let Some(forward) = chords.jump {
-        changed |= super::helix_jump::keys(ctx, doc, &mut state, forward);
-    }
-    if chords.save_selection {
-        super::helix_jump::save(ctx, &state);
-        set_message(ctx, "Selection saved to jumplist".to_owned());
-    }
-    if chords.comment {
-        changed |= super::helix_comment::keys(ctx, doc, &mut state);
-    }
+    changed |= super::helix_run_chords::run(ctx, doc, &mut state, &chords);
     // The Alt- verbs: some reshape the selection, some touch text, `Alt-*` fills the search register.
     if let Some(step) = chords.step
         && !super::helix_search::chord(ctx, doc, &state, step)
@@ -296,7 +284,11 @@ fn read_rest(
             continue;
         }
         // `.` types the last insert again; it is not a transition the translator knows.
-        if ch == '.' && state.mode == Mode::Normal && state.last_insert.is_some() {
+        if ch == '.'
+            && state.mode == Mode::Normal
+            && state.last_insert.is_some()
+            && state.pending_text().is_none()
+        {
             changed |= super::helix_insert::repeat(ctx, doc);
             state = ctx.data_mut(|data| data.get_temp::<Helix>(state_id()).unwrap_or_default());
             continue;

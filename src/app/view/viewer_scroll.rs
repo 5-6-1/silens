@@ -25,6 +25,26 @@ pub(crate) enum Drag {
     Offset(f32),
 }
 
+/// Where a key asks the view to move to: rows, not pixels. The viewer knows the row height, and a
+/// request made during input is applied when the frame paints — one owner for "where the view is".
+fn by_rows() -> egui::Id {
+    egui::Id::unique("just-open/scroll-by-rows")
+}
+
+/// Ask the view to scroll this many rows next time it paints (`Ctrl-e` / `Ctrl-y`).
+pub(crate) fn ask(ctx: &egui::Context, rows: f32) {
+    ctx.data_mut(|data| data.insert_temp(by_rows(), rows));
+}
+
+/// The rows a key asked for this frame, if any. Read once: a request is spent when it is taken.
+/// Takes the pending request in points. The request is in rows because only the frame that draws
+/// the text knows the row height, and `Ctrl-e` / `Ctrl-y` (hx's `scroll_down` / `scroll_up`) move
+/// the view without moving the caret.
+pub(crate) fn take(ctx: &egui::Context, row_h: f32) -> f32 {
+    let rows = ctx.data_mut(|data| data.remove_temp::<f32>(by_rows())).unwrap_or(0.0);
+    rows * row_h
+}
+
 /// Draw the bar and answer the offset to paint with.
 ///
 /// The caller owns the scroll offset, so the bar returns the new one rather than writing it; the

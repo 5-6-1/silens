@@ -14,6 +14,8 @@ pub(crate) enum Step {
     },
     /// `;`: keep the head, drop the anchor.
     Collapse,
+    /// `g.`: hx's `goto_last_modification` — collapse onto the spot the last change started at.
+    LastChange,
     /// `v`: enter select mode, giving an empty range the one-character width hx already has.
     SelectMode,
     /// `x`: select the line, then the next one, and so on. The count is hx's `count`.
