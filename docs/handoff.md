@@ -158,7 +158,8 @@ Markdown 曾经有两个视图（源码 / 渲染），被否决（m22146「蠢�
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1218 bin 通过、2 ignored（这是 `d1a356b` 那一版的数）。
-- 现行 release：`target/release/just-open.exe` 18,170,880 字节（2026-12-04 22:58），sha256 `ED4CEA1DD18F72F0B16AA8BA7E4C58168C9BD9594636B82D714B45E7AAD7A1C0`（在 18,160,128 那一版之上：**Markdown 的「对照」打开后，源码条坐在页面左边**，中间一条 7 点宽的分隔线可以拖、按标签记住宽度；页面自己那条大纲列在对照打开时让位；点源码条把页面光标放到那一行。源码条现在还是**只读镜像**，可编辑在下一阶段）
+- 现行 release：`target/release/just-open.exe` 18,170,880 字节（2026-12-05 00:30），sha256 `D3B1CE6D01E12AD432B98FCB90AA98FDEB79799152AE0B7FB6ADCAC244539946`（在 `ED4CEA1D…` 那一版之上：**左边那一栏现在真能编**——它是同一个缓冲区上的第二个文本面（`src/app/edit/pane.rs` 的 `Pane` 存它自己的滚动、折行、折叠、语法行），在这一栏里打的字就是文件里的字，右边的页面当帧就跟着变；**页面带着源码栏走**：页面上沿压到哪一行，左边就把那一行顶到最上面，并给它一条对位色带（`compare_follow_row`，只在页面真的动了时才搬，读者自己滚左边不会被拽回去）；实机验过：滚动页面 → 左侧跟随并对位高亮；在源码栏打 `XY` → 页面标题立刻变成 `XY## 第 1 节的标题`、状态栏 `未保存`）
+- 上一版 release：`target/release/just-open.exe` 18,170,880 字节（2026-12-04 22:58），sha256 `ED4CEA1DD18F72F0B16AA8BA7E4C58168C9BD9594636B82D714B45E7AAD7A1C0`（在 18,160,128 那一版之上：**Markdown 的「对照」打开后，源码条坐在页面左边**，中间一条 7 点宽的分隔线可以拖、按标签记住宽度；页面自己那条大纲列在对照打开时让位；点源码条把页面光标放到那一行。源码条现在还是**只读镜像**，可编辑在下一阶段）
 - 现行 release：`target/release/just-open.exe` 18,160,128 字节（2026-12-04 20:00），sha256 `fd3902b575ea4b1557c548dba335ed5463c426bef23d05cd783f6398f953109d`（在 18,162,688 那一版之上：**`Ctrl-e`/`Ctrl-y` 撤掉了**——它们不是 hx 的键，官方 keymap 里 `C-e` 只在 Prompt 段；滚动改回 hx 的视图模式 `z j` / `z k`（`Pending::View` → `Step::ScrollView` → `viewer_scroll`），`z c/t/b/m` 这四个对齐键目前被吞掉不做；**`<n>G` 恢复了**——`G` 是 hx 的 `goto_line`，带计数才动、裸按什么都不做，`ge` 仍是末行）
 - 上一版 release：`target/release/just-open.exe` 18,162,688 字节（2026-12-04 19:10），sha256 `A28ECC00E93B6E404CD90662CF880F3349F125608F46B730EA0DBAF7BCC382AA`（在 18,159,104 那一版之上：hx 的 `Ctrl-e` / `Ctrl-y` 现在真滚一行而不动光标（请求按行发给画正文的那一帧，那里才知道行高，`src/app/view/viewer_scroll.rs`），`g.` 也补上了——翻译器记住上次改动的起点（`Helix::last_change`），前缀挂着时 `.` 不再抢着当成「重复上次插入」，所以 `g.` 真的回到改动处；为了让四个文件留在 350 行预算内，`Pending` 搬进 `helix_pending.rs`、和弦的执行搬进 `helix_run_chords.rs`、两条新测试搬进 `gui_chord_tests.rs`）
 - 现行 release：`target/release/just-open.exe` 18,159,104 字节（2026-12-04 17:53），sha256 `2c2cba958ebc4710faaaccbff43b1a5a704905451a84f7386db9da0de769b5b2`（在 18,157,056 那一版之上：helix 模式的 Ctrl 行整行归 hx，`C-z` 不再撤销、`C-w` 不再关标签、`C-o` 不再开文件，保存只剩 `:w`；`G` 不再跳末行（hx 里它是 Debug），末行是 `ge` 且落在最后一行有字的行首；`f/F/t/T` 不再受行尾限制；Space 与 `g` 两张卡按 hx 的行重排，卡片里不再有保存行；点鼠标时视觉光标的那个旧选区也跟着走（此前只动缓冲区的 caret，画面不动））
@@ -1353,3 +1354,28 @@ A9/A22/A23 是 `0ce9071`，A34 的命名早已落地（预设 / 主题包 / 包�
   每次都点进页面而不是分隔线——**这是「分隔条拖不动」的真正原因，不是代码没生效**。
   用逐帧日志打出 `rect=[[466.9 82.0] - [473.9 660.0]]` 才对上。
 - 顺带一条工具教训：python 改文件时 `str.replace` 不匹配也会「成功」，**必须先 `assert` 再替换**。
+
+## 三十八、源码栏能写，页面跟着走（2026-12-05）
+
+`45a299f feat: follow the page with the source column`（在 `950214d` 之上）。
+
+- **跟随与对位**：`markdown_compare::follow_row(editor, edge)` 在页面画完之后（`source_column`
+  是在页面之前画的，所以用的是**上一帧**的 `self.page.rects()`）找出第一个 `rect.bottom() > 条目顶边`
+  的 `Drawn`，取 `drawn.run.source.start` → `editor.line_col(..).0` 得行号，把 `side.offset`
+  设成 `row as f32 * text_util::row_height(12.0)`，并把该行的 `index_of(row,0)..index_of(row+1,0)`
+  作为**单元素 `matches`** 传给 `ViewSettings`——于是那一行被画成「当前命中」的色带。
+- **只在页面动了才搬**：`MarkdownRender::compare_follow_row: Option<usize>` 记住上次对到哪一行，
+  行号没变就不动 `side.offset`，所以读者自己用滚轮滚左边时不会被下一帧拽回原位。
+- **可编辑（`950214d`）**：`src/app/edit/pane.rs` 的 `Pane` 就是「第二个文本面的全部缓存」——
+  `offset`/`x_offset`/`rows`/`wrap_cache`/`wrap_width`/`wrap_pin`/`folds`/`syntax`/`row_width`/`brackets`/`followed`。
+  `TabView.side: Option<Box<Pane>>` 在第一次打开对照时建；`configure::View` 多 `editor`（本标签的活缓冲）
+  与 `side` 两个字段，`renderer.rs` 用一次 `state.get_mut(index)` 拆出 `edit.editor` 与 `view.side`
+  交给渲染器（两个 `&mut` 都从同一个 `state` 里拿，不然借用冲突）。`source_column` 用共享的
+  `viewer::view(&mut side_ui, editor, SOURCE_SURFACE, &mut settings)` 画，`editable: true` 收键，
+  `outcome.changed` 时置 `view.edited = true`——页面读的是同一份 `Doc`，所以不会出现两份文本。
+- **实测**（release，`%TEMP%\f30\doc.md` 80 行）：开对照后左源码 1–32 行 + 右渲染页 + 中间竖线；
+  在页面上滚一轮，页面从「第 1 节 第 1 段」滚到「第 1 节 第 4 段」，左侧同时把第 9 行顶上来并
+  给那条色带；点进源码第 1 行打 `XY`，右侧标题当帧变成 `XY## 第 1 节的标题`，状态栏转 `未保存`。
+- **代价与已知限制**：源码栏现在是**只读语义之外的普通文本面**，用的是普通键位（helix 键只在页面那侧）；
+  没有对位双向联动（页面 → 源码单向）；debug 构建里页面左上角会出现 egui 自己的 `Unaligned` 提示
+  （`Ui::new_child` 的调试绘制，release 不画，已确认）。
