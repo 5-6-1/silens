@@ -158,7 +158,7 @@ Markdown 曾经有两个视图（源码 / 渲染），被否决（m22146「蠢�
 - `Start-Process` 起 GUI 时不要带 `-RedirectStandardError`（bash 会挂住），并且**不要 kill 那个后台 job**，否则会连带杀掉 GUI 子进程。
 - **release 构建的路径坑（这一轮踩了两次）**：在 bash 里写 `CARGO_TARGET_DIR=/c/Users/.../jo-build` 不会生效——cargo 拿到的是 POSIX 路径，会当成别处的目录，于是 `jo-build` 里的 exe 仍是上一次的旧文件，`cp` 进去后 `target/release/just-open.exe` 看起来是新的（尺寸/时间都像），实际跑的还是旧代码，表现是「滚动只能滚两下」。正确做法：用 PowerShell 设 `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'` 再 `cargo build --release --locked`，构建后核对 `ls -l "$env:TEMP\jo-build\release\just-open.exe"` 的**时间戳是刚才**，并与 `target/release/just-open.exe` 比 sha256。
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 7 lib + 1218 bin 通过、2 ignored（这是 `d1a356b` 那一版的数）。
-- 现行 release：`target/release/just-open.exe` 18,170,880 字节（2026-12-05 00:30），sha256 `D3B1CE6D01E12AD432B98FCB90AA98FDEB79799152AE0B7FB6ADCAC244539946`（在 `ED4CEA1D…` 那一版之上：**左边那一栏现在真能编**——它是同一个缓冲区上的第二个文本面（`src/app/edit/pane.rs` 的 `Pane` 存它自己的滚动、折行、折叠、语法行），在这一栏里打的字就是文件里的字，右边的页面当帧就跟着变；**页面带着源码栏走**：页面上沿压到哪一行，左边就把那一行顶到最上面，并给它一条对位色带（`compare_follow_row`，只在页面真的动了时才搬，读者自己滚左边不会被拽回去）；实机验过：滚动页面 → 左侧跟随并对位高亮；在源码栏打 `XY` → 页面标题立刻变成 `XY## 第 1 节的标题`、状态栏 `未保存`）
+- 现行 release：`target/release/just-open.exe` 18,174,464 字节（2026-12-05 02:20），sha256 `2bd75d70ed30549797217eb38c7402581eb9367c58c491e8bb1d60d7192d0848`（在 18,170,880 那一版之上：**那条源码栏现在四个页面共用一份**（`src/configure/compare_column.rs`，JSON、表格、SVG 各自的 `compare_width` 记住宽度），**只读标签也看得见源码**（`renderer.rs` 给 ≤4 MiB 的文本借一个只活一帧的 `Doc`，`editable` 参数决定能不能写）；修掉表格页在 `horizontal_top` 里「标题与表头并排、表体一行不画」的真 bug（`centred::column` 现在强制 top-down 布局），CSV 的拖动上限也不再被源码栏宽度吃掉）（在 `ED4CEA1D…` 那一版之上：**左边那一栏现在真能编**——它是同一个缓冲区上的第二个文本面（`src/app/edit/pane.rs` 的 `Pane` 存它自己的滚动、折行、折叠、语法行），在这一栏里打的字就是文件里的字，右边的页面当帧就跟着变；**页面带着源码栏走**：页面上沿压到哪一行，左边就把那一行顶到最上面，并给它一条对位色带（`compare_follow_row`，只在页面真的动了时才搬，读者自己滚左边不会被拽回去）；实机验过：滚动页面 → 左侧跟随并对位高亮；在源码栏打 `XY` → 页面标题立刻变成 `XY## 第 1 节的标题`、状态栏 `未保存`）
 - 上一版 release：`target/release/just-open.exe` 18,170,880 字节（2026-12-04 22:58），sha256 `ED4CEA1DD18F72F0B16AA8BA7E4C58168C9BD9594636B82D714B45E7AAD7A1C0`（在 18,160,128 那一版之上：**Markdown 的「对照」打开后，源码条坐在页面左边**，中间一条 7 点宽的分隔线可以拖、按标签记住宽度；页面自己那条大纲列在对照打开时让位；点源码条把页面光标放到那一行。源码条现在还是**只读镜像**，可编辑在下一阶段）
 - 现行 release：`target/release/just-open.exe` 18,160,128 字节（2026-12-04 20:00），sha256 `fd3902b575ea4b1557c548dba335ed5463c426bef23d05cd783f6398f953109d`（在 18,162,688 那一版之上：**`Ctrl-e`/`Ctrl-y` 撤掉了**——它们不是 hx 的键，官方 keymap 里 `C-e` 只在 Prompt 段；滚动改回 hx 的视图模式 `z j` / `z k`（`Pending::View` → `Step::ScrollView` → `viewer_scroll`），`z c/t/b/m` 这四个对齐键目前被吞掉不做；**`<n>G` 恢复了**——`G` 是 hx 的 `goto_line`，带计数才动、裸按什么都不做，`ge` 仍是末行）
 - 上一版 release：`target/release/just-open.exe` 18,162,688 字节（2026-12-04 19:10），sha256 `A28ECC00E93B6E404CD90662CF880F3349F125608F46B730EA0DBAF7BCC382AA`（在 18,159,104 那一版之上：hx 的 `Ctrl-e` / `Ctrl-y` 现在真滚一行而不动光标（请求按行发给画正文的那一帧，那里才知道行高，`src/app/view/viewer_scroll.rs`），`g.` 也补上了——翻译器记住上次改动的起点（`Helix::last_change`），前缀挂着时 `.` 不再抢着当成「重复上次插入」，所以 `g.` 真的回到改动处；为了让四个文件留在 350 行预算内，`Pending` 搬进 `helix_pending.rs`、和弦的执行搬进 `helix_run_chords.rs`、两条新测试搬进 `gui_chord_tests.rs`）
@@ -1379,3 +1379,29 @@ A9/A22/A23 是 `0ce9071`，A34 的命名早已落地（预设 / 主题包 / 包�
 - **代价与已知限制**：源码栏现在是**只读语义之外的普通文本面**，用的是普通键位（helix 键只在页面那侧）；
   没有对位双向联动（页面 → 源码单向）；debug 构建里页面左上角会出现 egui 自己的 `Unaligned` 提示
   （`Ui::new_child` 的调试绘制，release 不画，已确认）。
+
+## 三十九、源码栏跟着走遍四个页面（2026-12-05）
+
+`5cbdebc refactor: share the source column between pages`、`0db1bef feat: put a source column beside three more pages`、
+`aec3529 feat: lend the source column to read-only pages`。
+
+- **一条列，四个页面**：`src/configure/compare_column.rs` 收下整条源码栏——`width`（按标签记忆的宽度，
+  夹在 200 与总宽的 70% 之间）、`column`（画 `viewer::view` 并回写 offset）、`divider_space`/`draw_divider`
+  （7 点阔的拖动条，注册在 `Order::Foreground` 的 `Area` 里，否则每次按下都落进正文）。Markdown 原来自带的
+  `source_strip`/`compare_divider`/`source_width` 全删，`markdown_compare.rs` 只剩「跟随 + 对位」那部分（101 行）。
+  JSON、CSV、SVG 三个页面各自的 `compare_width: Option<f32>`，`draw` 里先扣宽度、再 `horizontal_top` 摆列、
+  最后画分隔条。
+- **只读标签也借得到文字**：JSON/表格/SVG 是渲染型只读配置，`edit.editor` 是 `None`，源码栏原本只能写
+  「（这份文档没有可编辑的文本）」。`renderer.rs` 现在在该条件下（`Data::Text` 且 ≤ 4 MiB）**借一个只活一帧的
+  `Doc`**（`Doc::new(text.clone())`，不落盘）给源码栏画；`compare_column::column` 因此多一个 `editable`
+  参数——Markdown 传 `true`（页在只读态也收键），另外三个传 `view.editable`（只在「编辑」态可写）。
+- **表格的坑（真 bug，已修）**：`centred::column` 的 `new_child` 继承调用方的布局，页面一旦被塞进
+  `horizontal_top`，标题就和表头并排、表体一行都不画（`TableBody::rows` 按 `y_range` 算可见行，横向布局下算成 0 行）。
+  修法是让 `centred::column` 显式 `Layout::top_down(Align::Min)`；顺带 CSV 的 `draw_divider` 改成传扣宽度**之前**
+  的 `full`（原来传的是已经减过源码栏的宽度，拖动上限跟着缩水）。
+- **门禁与会话**：`cargo fmt --check`、`clippy --all-targets -- -D warnings` 0 条、`cargo test --locked`
+  = 8 lib + 1362 bin / 2 ignored；`markdown_compare` 101 行、`compare_column` 144、`csv/draw` 320、`json` 307、`svg` 301、
+  `configure/mod` 350（`limits_tests` 全过）。
+- **实测**（debug + release，`%TEMP%\f32\{data.json,table.csv,pic.svg}`）：JSON 左栏 6 行源码 + 右树；
+  表格左栏 3 行 + 右表「name/count」表头与两行中文、标题居中在表格一列上；SVG 左栏源码 + 右图（蓝底黄圆）
+  与缩放条 `100% − + 原始大小`。

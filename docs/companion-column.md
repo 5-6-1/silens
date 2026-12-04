@@ -86,8 +86,19 @@ enum Companion {
   并给那一行画对位色带；只在页面真的动了时才搬（`compare_follow_row`），读者自己滚左边不会被拽回。
   实机验过：滚页面 → 左侧跟随；在源码栏打 `XY` → 页面标题当帧变成 `XY## 第 1 节的标题`。
 
+- 阶段 3（一条列，四个页面）：`src/configure/compare_column.rs` 收下整条源码栏（宽度记忆 `width`、
+  画列 `column`、7 点拖动条 `divider_space`/`draw_divider`），Markdown 的 `source_strip`/`source_width`/
+  `compare_divider` 全删；JSON、CSV、SVG 各自 `compare_width: Option<f32>` 并接上同一条列。
+  提交 `5cbdebc refactor: share the source column between pages`、`0db1bef feat: put a source column beside three more pages`。
+
+- 只读标签的源码：渲染型标签没有活缓冲，`renderer.rs` 对 ≤4 MiB 的文本借一个只活一帧的 `Doc` 画源码栏，
+  `compare_column::column` 的 `editable` 参数决定这一栏能不能写（Markdown 恒真，其余只在「编辑」态）。
+  顺带修好 `centred::column` 在横向容器里不换行的 bug（标题与表头曾并排、表体一行不画）。
+  提交 `aec3529 feat: lend the source column to read-only pages`。
+
 ## 还没做
 
 - 源码栏里的 helix 键位（`keys::helix_*` 目前只认页面那一侧；源码栏走的是普通文本键）。
 - 反向联动（在源码栏滚动/移动光标时，让页面跳到对应块）。
-- 表格 / JSON / SVG 的 `Companion::Source`、图片的 `Info`。
+- 图片的 `Info` 栏（尺寸/色彩/路径）。
+- 表格页的分隔条位置与 Markdown 共用同一个 `Id`，两个标签同时开对照时分隔条会打架（已知，未修）。
