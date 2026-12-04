@@ -156,3 +156,60 @@ fn a_view_of_a_tab_with_no_text_is_a_refusal() {
     assert!(!app.active_has_text(), "a binary tab holds no text");
     assert!(app.status_row().starts_with("status"), "the status answer still works");
 }
+
+/// Does the parser recognise this verb, given some line that begins with it?
+///
+/// A documented verb only has to be known, not to work without its arguments: `open` with no
+/// path is a `Usage`, which is the parser saying "I know this word, you wrote it wrong".
+fn recognised(verb: &str) -> bool {
+    let lines = [
+        verb.to_owned(),
+        format!("{verb} 1"),
+        format!("{verb} x"),
+        format!("{verb} x y"),
+        format!("{verb} x y z"),
+    ];
+    lines.iter().any(|line| !matches!(Command::parse(line), Command::Unknown(_)))
+}
+
+/// The first word inside the backticks of a command-table row.
+fn verb_of(row: &str) -> Option<&str> {
+    let rest = row.strip_prefix("| `")?;
+    let end = rest.find('`')?;
+    rest[..end].split_whitespace().next()
+}
+
+/// Every command written down in `docs/control.md` must be one the parser knows.
+///
+/// The document is what a script writer reads, so a documented verb that comes back as
+/// `error: 不认识这条命令` is worse than an undocumented one. The *replies* are pinned by the
+/// behaviour tests beside this one (status fields, `goto` clamping, the refusal for a tab
+/// without text, and the exit code); this test pins the bond between the table and the parser,
+/// in both halves of the document — the command table and the worked example a reader copies.
+#[test]
+fn every_documented_command_is_one_the_parser_knows() {
+    let doc = include_str!("../docs/control.md");
+    let start = doc.find("## 命令").expect("control.md keeps its command section");
+    let tail = &doc[start..];
+    // Step over the heading line by its newline, not by its byte count: 命令 is not one byte.
+    let rest = tail.find('\n').map_or("", |at| &tail[at..]);
+    let end = rest.find("\n## ").unwrap_or(rest.len());
+    let verbs: Vec<&str> = rest[..end].lines().filter_map(verb_of).collect();
+    assert!(verbs.len() > 25, "the table yielded only {} rows", verbs.len());
+    for verb in &verbs {
+        assert!(recognised(verb), "control.md documents `{verb}`, which the parser rejects");
+    }
+    let examples = doc
+        .split("$ just-open --cmd ")
+        .skip(1)
+        .filter_map(|rest| rest.lines().next())
+        .map(str::trim)
+        .collect::<Vec<_>>();
+    assert!(examples.len() >= 5, "the worked example yielded {} lines", examples.len());
+    for example in &examples {
+        assert!(
+            !matches!(Command::parse(example), Command::Unknown(_)),
+            "the worked example uses `{example}`, which the parser rejects"
+        );
+    }
+}

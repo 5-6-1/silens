@@ -62,6 +62,11 @@ just-open --cmd find TARGET     # 在当前文件里查找，读回命中行号�
 命令要靠它们。一帧一个键是刻意的——开提示行的键要独占一帧，下一个键才会落到提示行里，
 和读者的手指一样。例：`just-open --cmd keys "x4C"` 让当前行被选中后往下复制四行。
 
+这张表不是注释，是被测试钉住的：`src/control_tests.rs` 的
+`every_documented_command_is_one_the_parser_knows` 会读这份文件，表里写的每个动词解析器都
+必须认识，下面「实测输出」里的每条命令也必须解析得了。改动词忘了改文档（或反过来），
+`cargo test` 就会红。
+
 ## 实测输出
 
 ```
