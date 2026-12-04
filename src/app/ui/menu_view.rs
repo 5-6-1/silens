@@ -50,6 +50,13 @@ impl App {
             *action = Some(Action::Wrap);
             ui.close();
         }
+        // The source beside the page it renders, in the same column the outline uses.
+        if Self::menu_row_icon(ui, Some(tick(Glyph::Compare, self.settings.compare)), "对照", "")
+        {
+            self.settings.compare = !self.settings.compare;
+            self.settings.save();
+            ui.close();
+        }
         // Folding hides a block's body; the folded row says how many lines went.
         if Self::menu_row_icon(ui, Some(Glyph::Fold), "折叠 / 展开当前块", "") {
             self.fold_at_caret();

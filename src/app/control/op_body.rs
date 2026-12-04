@@ -127,6 +127,13 @@ impl App {
         Reply::ok(format!("{suffix} -> {language}"))
     }
 
+    /// Turn the source companion on or off for the whole window.
+    pub(super) fn op_compare(&mut self, open: bool) -> Reply {
+        self.settings.compare = open;
+        self.persist();
+        Reply::ok(format!("compare {}", if open { "on" } else { "off" }))
+    }
+
     pub(super) fn op_typography(&mut self, change: Option<(String, f32)>) -> Reply {
         let index = self.resolved_config();
         if let Some((key, value)) = change {

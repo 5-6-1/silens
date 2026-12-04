@@ -77,6 +77,7 @@ impl App {
                 }
                 Reply::ok(format!("outline {}", if open { "on" } else { "off" }))
             }
+            Op::Compare(open) => self.op_compare(open),
             Op::Typography(change) => self.op_typography(change),
             Op::Save => self.op_save(),
             Op::Fold(line) => self.op_fold(line),

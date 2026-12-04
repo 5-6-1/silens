@@ -33,6 +33,8 @@ pub(crate) enum Command {
     Outline,
     /// `outline on|off`: show or hide the outline panel.
     OutlinePanel(bool),
+    /// `compare on|off`: show the source beside the page that renders it.
+    Compare(bool),
     /// `history [count]`: the last messages, newest first.
     History(Option<usize>),
     /// `settings`: the settings file as text.
@@ -152,6 +154,11 @@ impl Command {
                 "off" => Self::OutlinePanel(false),
                 _ => Self::Usage("outline 只能带 on 或 off：outline off".to_owned()),
             },
+            "compare" => match rest {
+                "on" => Self::Compare(true),
+                "off" => Self::Compare(false),
+                _ => Self::Usage("compare 只能带 on 或 off：compare on".to_owned()),
+            },
             "history" if rest.is_empty() => Self::History(None),
             "history" => rest
                 .parse::<usize>()
@@ -261,6 +268,8 @@ mod tests {
         );
         assert_eq!(Command::parse("find 中文 词"), Command::Find("中文 词".to_owned()));
         assert_eq!(Command::parse("keys 4C"), Command::Keys("4C".to_owned()));
+        assert_eq!(Command::parse("compare on"), Command::Compare(true));
+        assert_eq!(Command::parse("compare off"), Command::Compare(false));
     }
 
     #[test]
@@ -284,6 +293,7 @@ mod tests {
             ("tab x", "tab"),
             ("history x", "history"),
             ("outline sideways", "outline"),
+            ("compare sideways", "compare"),
             ("typography body", "typography"),
             ("pack", "pack"),
             ("keys", "keys"),
