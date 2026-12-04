@@ -91,6 +91,8 @@ impl RenderConfigure for MarkdownConfigure {
             last_find_nonce: 0,
             nav: super::navigation::Navigation::default(),
             outline_width: None,
+            compare_width: None,
+            compare_divider: None,
             page: page::Page::new(),
         }))
     }

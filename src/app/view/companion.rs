@@ -22,6 +22,17 @@ pub(crate) const MAX_WIDTH: f32 = 520.0;
 pub(crate) const MAX_LINES: usize = 4000;
 
 /// The width the source column takes out of the body.
+/// The width the reader dragged the column to, or the share a fresh column gets.
+///
+/// A dragged width is remembered as is (clamped to the same bounds) so that the divider does not
+/// spring back the moment it is released.
+pub(crate) fn width_from(total: f32, picked: Option<f32>) -> f32 {
+    match picked {
+        Some(width) => width.clamp(MIN_WIDTH, MAX_WIDTH.min(total * 0.7)),
+        None => width(total),
+    }
+}
+
 pub(crate) fn width(total: f32) -> f32 {
     (total * SHARE).clamp(MIN_WIDTH, MAX_WIDTH).min((total * 0.55).max(0.0))
 }

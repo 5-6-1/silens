@@ -5,7 +5,7 @@
 use super::markdown_outline::{outline, resolve_relative_targets};
 use super::{Identity, Parameter, Render, RenderConfigure, View};
 use egui::Ui;
-use just_open::types::document::{Data, Document, Source};
+use just_open::types::document::Document;
 
 pub(crate) mod apply;
 pub(crate) mod breaks;
@@ -40,6 +40,7 @@ pub(crate) mod select;
 pub(crate) mod side;
 pub(crate) mod side_chords;
 mod skew;
+mod source_text;
 pub(crate) mod style;
 pub(crate) mod table;
 pub(crate) mod task;
@@ -55,6 +56,10 @@ pub struct MarkdownRender {
     nav: navigation::Navigation,
     /// A width the reader dragged the outline to, in points.
     pub(super) outline_width: Option<f32>,
+    /// A width the reader dragged the source column to, in points.
+    pub(super) compare_width: Option<f32>,
+    /// Where the divider between the source and the page was laid this frame.
+    pub(super) compare_divider: Option<egui::Rect>,
     /// The last projection: its runs, where they landed, and the text it was made from.
     page: page::Page,
 }
@@ -111,24 +116,8 @@ impl Render for MarkdownRender {
             data.insert_temp(egui::Id::unique("just-open/code-surface"), palette.code_surface());
         });
 
-        let (markdown, directory) = {
-            // The buffer is the truth: `view.source` carries the tab's live text, so the page shows
-            // what was typed rather than what was last read from disk. Only a document with no
-            // buffer falls back to the file's own text.
-            let live = view.source.map(str::to_owned);
-            let text = match (live, view.doc.data()) {
-                (Some(text), _) => text,
-                (None, Data::Text(text)) => text.text.clone(),
-                (None, _) => {
-                    ui.label("not a text document");
-                    return;
-                }
-            };
-            let directory = match view.doc.source() {
-                Source::Direct(path) => path.parent().map(|parent| parent.to_path_buf()),
-                _ => None,
-            };
-            (text, directory)
+        let Some((markdown, directory)) = source_text::page_text(view, ui) else {
+            return;
         };
         // The bytes the page's blocks are ranges of: the live text, before any rewriting below
         // (`resolve_relative_targets`, `with_outline`) that would shift every offset.
@@ -198,7 +187,11 @@ impl Render for MarkdownRender {
         }
         let mut scrolled = 0.0;
         let mut origin_seen: Option<egui::Pos2> = None;
+        let mut clicked_source: Option<usize> = None;
         ui.horizontal_top(|ui| {
+            if source > 0.0 {
+                clicked_source = self.source_column(ui, source, &blocks_of, &palette);
+            }
             if outline_width > 0.0 {
                 self.outline_column(
                     ui,
@@ -210,7 +203,7 @@ impl Render for MarkdownRender {
                 );
             }
             ui.add_space(pad);
-            let mut page_ui = super::markdown_compare::page_area(ui, total, pad);
+            let mut page_ui = Self::page_area(ui, total, pad);
             let scroll = area.auto_shrink([false, false]).show(&mut page_ui, |ui| {
                 // A drag that reached the edge asked for this frame to walk the page; the request
                 // is taken here, inside the area, because that is the only place it can be spent.
@@ -299,10 +292,16 @@ impl Render for MarkdownRender {
                 page_frame::report(ui, start, bottom);
             });
             scrolled = scroll.state.clamped_offset().y;
-            if source > 0.0 {
-                self.source_strip(ui, source, &blocks_of, &palette);
-            }
         });
+        if source > 0.0 {
+            self.draw_divider(ui, source, total, &palette);
+        }
+        if let Some(at) = clicked_source {
+            // A click in the source is a click in the file: the caret goes there, on the page and
+            // in the buffer at once.
+            view.commands.push(crate::configure::Command::Caret { at, extend: false });
+            self.page.refresh();
+        }
         if let Some(origin) = origin_seen {
             // The page's geometry, so a click and the caret speak file bytes.
             let typed = self.page.frame(
