@@ -39,8 +39,10 @@ impl super::markdown::MarkdownRender {
 /// The child `Ui` the page draws into: its own measure, so the strip right of it keeps the
 /// scrollbar and the code to itself.
 pub(super) fn page_area(ui: &mut Ui, total: f32, pad: f32) -> Ui {
+    // From where the layout already stands (the left air has been spent), not from the row's edge:
+    // a page that ignored its own margin would start hard against the window.
     let rect = egui::Rect::from_min_size(
-        ui.max_rect().min,
+        ui.cursor().min,
         egui::vec2((total + pad).max(1.0), ui.max_rect().height()),
     );
     let mut page = ui.new_child(
