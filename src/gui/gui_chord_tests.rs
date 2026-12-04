@@ -264,19 +264,20 @@ fn control_c_comments_the_line_the_selection_covers() {
 }
 
 #[test]
-fn control_e_scrolls_the_view_a_row_and_leaves_the_caret() {
+fn view_mode_scrolls_a_row_and_leaves_the_caret() {
+    // hx scrolls in view mode (`z`), not with a ctrl chord: `z j` is `scroll_down`.
     let ctx = egui::Context::default();
     let text: String = (0..60).map(|row| format!("l{row:02}\n")).collect();
     let mut app = app_with(&text);
     frame(&ctx, &mut app, Vec::new());
     let before = app.state[0].view.edit_offset;
-    frame(&ctx, &mut app, vec![ctrl(egui::Key::E)]);
+    press(&ctx, &mut app, "zj");
     let after = app.state[0].view.edit_offset;
-    assert!(after > before, "`C-e` moved the view down: {before} -> {after}");
+    assert!(after > before, "`z j` moved the view down: {before} -> {after}");
     assert_eq!(caret(&app), 0, "and the caret stayed where it was");
-    frame(&ctx, &mut app, vec![ctrl(egui::Key::Y)]);
+    press(&ctx, &mut app, "zk");
     let back = app.state[0].view.edit_offset;
-    assert!((back - before).abs() < 1.0, "`C-y` comes back to {before}, landed on {back}");
+    assert!((back - before).abs() < 1.0, "`z k` comes back to {before}, landed on {back}");
 }
 
 fn press(ctx: &egui::Context, app: &mut crate::App, keys: &str) {

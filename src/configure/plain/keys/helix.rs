@@ -144,10 +144,7 @@ impl Helix {
     }
 
     /// The keys typed but not yet run, as hx spells them in its prompt line: the count first,
-    /// then the key of the prefix that is waiting for the rest of the command (`3`, `2g`, `f`).
-    ///
-    /// hx keeps this beside the count because the two are typed together: `2g` is a count and a
-    /// prefix, not two unrelated states.
+    /// then the prefix key (`3`, `2g`, `f`) — the two are typed together, not two states.
     pub(crate) fn pending_text(&self) -> Option<String> {
         let mut text = self.count.map(|count| count.to_string()).unwrap_or_default();
         if let Some(pending) = &self.pending {
@@ -158,6 +155,7 @@ impl Helix {
                 Pending::Find { forward: true, till: true } => 't',
                 Pending::Find { forward: false, till: true } => 'T',
                 Pending::Replace => 'r',
+                Pending::View => 'z',
             });
         }
         (!text.is_empty()).then_some(text)
@@ -242,11 +240,7 @@ impl Helix {
             'C' => Some(Step::CopyOnNextLine { count }),
             ',' => Some(Step::KeepPrimary),
             'v' => {
-                // hx's `select_mode` only switches mode, because its normal-mode selection is
-                // already one character wide; this port keeps a point, so the block is made here.
-                // A selection that already covers text stays as it is — an extending `v` ate the
-                // comma after a match in `A-*` + `v n c`. Measured on "abcdef": `ll v d` leaves
-                // "abdef" and `ll v l d` leaves "abef".
+                // hx's `select_mode` only switches mode; a point needs the block made here.
                 if self.mode == Mode::Select {
                     self.mode = Mode::Normal;
                     None
@@ -281,6 +275,14 @@ impl Helix {
                 self.pending = Some(Pending::Find { forward: false, till: true });
                 None
             }
+            'z' | 'Z' => {
+                // hx's view mode moves the window, not the selection; `Z` is its sticky twin,
+                // which this port treats as one-shot.
+                self.pending = Some(Pending::View);
+                None
+            }
+            // `G` is hx's `goto_line` and needs its count; bare `G` is nothing.
+            'G' if count > 1 => self.simple(Motion::GotoLine(count), 1),
             _ => {
                 self.count = None;
                 None
@@ -317,6 +319,10 @@ impl Helix {
             Pending::Replace => {
                 self.take_count();
                 Some(Step::ReplaceChar(ch))
+            }
+            Pending::View => {
+                self.take_count();
+                Some(super::helix_pending::view_step(ch))
             }
         }
     }

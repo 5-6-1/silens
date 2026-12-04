@@ -776,7 +776,9 @@ hx 的前缀键会弹一张 bordered 卡片，列出"还能按哪些键"，每�
 **没有保存行**：hx 的 `Space w` 是窗口子菜单，不是保存；它保存要打 `:w`。这一版也一样——`Ctrl-s`
 在 helix 模式里是 hx 的 `save_selection`（把这个位置压进跳转列表），保存只走 `:w`。
 
-**`ge` 是末行，`G` 什么都没有**：hx 的 `G` 绑的是实验性的 `Debug`，实测什么都不做；末行是 `ge`。
+**`ge` 是末行；`G` 是 `goto_line`，前面必须有计数**：官方 keymap 里 `G` 是 `goto_line`，
+裸按什么都不做（实测在 hx 25.07.1 上确实无动作，`D:\helix-learn\tutorial.md` 记的就是这一条）。
+这里 `2G` 跳第 2 行，裸 `G` 停在原地；`ge` 是 `goto_last_line`。
 `ge` 落在**最后一行有字的那一行**的行首——文件以换行结尾时文本模型里还多一个空行，hx 不停在那儿
 （实测 `1⏎2⏎3⏎` 上 `ge` 再 `xd` 剩 `1⏎2⏎`）。这一版照此实现（`helix_motion.rs::last_line_start`）。
 
@@ -991,8 +993,14 @@ hx 自己绑的键在 `helix_chords.rs` / `helix_page.rs` 里各自实现，本�
 | `C-s` | `save_selection` | `Chords::save_selection` |
 | `C-c` | `toggle_comments` | `Chords::comment` |
 | `C-b` `C-f` `C-u` `C-d` | 整页/半页 | `helix_page.rs` |
-| `C-e` / `C-y` | `scroll_down` / `scroll_up`（滚一行，光标不动） | `Chords::scroll` → `src/app/view/viewer_scroll.rs` |
+| `z j` / `z k`（视图模式） | `scroll_down` / `scroll_up`（滚一行，光标不动） | `Pending::View` → `Step::ScrollView` → `src/app/view/viewer_scroll.rs` |
+| `z c` `z t` `z b` `z m` | `align_view_center/top/bottom/middle` | 按键被吞掉，还不对齐（未做） |
 | `C-z` `C-w` `C-o`(文件) `C-s`(保存) `C-t` 等 | **没有** | 什么都不做 |
+
+**`C-e` / `C-y` 不是 hx 的键。** 官方 keymap 里 `C-e` 只出现在 Prompt 段（移到提示行尾），
+滚动归视图模式 `z`/`Z`；`Z` 是粘住不退出的一版，这里两种 prefix 都当一次性的（`Z` 的粘住未做）。
+这条是 2026-12-04 对照 `https://docs.helix-editor.com/keymap.html` 时发现的，早先那版把它当成
+`scroll_down`/`scroll_up` 实现错了，已撤回。
 
 `C-w` 在 hx 里是窗口模式；这一版没有分屏，所以它和其余没实现的键一样安静。
 

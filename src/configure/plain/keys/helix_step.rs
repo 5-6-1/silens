@@ -4,6 +4,9 @@ use super::helix::{InsertKind, Motion};
 /// One command the translator hands the document.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Step {
+    /// `z j` / `z k`: hx's view mode scrolls a row without moving the selection.
+    ScrollView(i32),
+
     Move {
         motion: Motion,
         count: usize,

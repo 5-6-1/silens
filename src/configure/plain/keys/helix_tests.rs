@@ -55,11 +55,12 @@ fn a_find_reaches_past_the_end_of_the_line() {
 }
 
 #[test]
-fn ge_is_the_last_line_and_g_is_not_bound() {
+fn ge_is_the_last_line_and_g_needs_its_count() {
+    // `ge` is `goto_last_line`; `G` is `goto_line` and wants a count before it.
     let text = "one\ntwo\nthree\nfour\n";
-    assert_eq!(run(text, "ge").1, 14, "`ge` lands on the last line, at its first column");
-    assert_eq!(run(text, "G").1, 0, "`G` is not bound in hx");
-    assert_eq!(run(text, "2G").1, 0, "nor is a counted `G`");
+    assert_eq!(run(text, "ge").1, 14, "`ge` lands on the last line, first column");
+    assert_eq!(run(text, "G").1, 0, "bare `G` stays put");
+    assert_eq!(run(text, "2G").1, 4, "`2G` is `goto_line 2`");
 }
 
 #[test]
@@ -330,8 +331,7 @@ fn a_join_keeps_the_trailing_blanks_and_drops_the_leading_ones() {
 
 #[test]
 fn a_vertical_extend_reaches_the_character_it_lands_on() {
-    // hx: `v j` on "a\nb\nc" covers "a\nb" (0..3) and `d` leaves "\nc"; a second `j` covers 0..5.
-    // `k` keeps the head and moves the anchor, so `jj v k d` on four lines leaves "a\n\nd".
+    // hx: `v j` on "a\nb\nc" covers 0..3, a second `j` 0..5; `k` keeps the head, moves the anchor.
     assert_eq!(run("a\nb\nc\n", "vjd").0, "\nc\n");
     assert_eq!(run("a\nb\nc\n", "vjjd").0, "\n");
     assert_eq!(run("a\nb\nc\nd\n", "jjvkd").0, "a\n\nd\n");

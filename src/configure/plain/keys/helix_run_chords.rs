@@ -22,9 +22,5 @@ pub(super) fn run(ctx: &egui::Context, doc: &mut Doc, state: &mut Helix, chords:
         changed |= super::helix_comment::keys(ctx, doc, state);
     }
     // `Ctrl-e` / `Ctrl-y`: the view moves a row, the caret keeps its seat.
-    if let Some(rows) = chords.scroll {
-        crate::app::view::viewer_scroll::ask(ctx, rows);
-        ctx.request_repaint();
-    }
     changed
 }
