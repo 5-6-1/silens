@@ -258,7 +258,13 @@ impl Page {
         }
         self.woken_at = Some(caret);
         let (lit_again, left) = blink(now - self.woken.unwrap_or(now));
-        ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(left));
+        // An unfocused window keeps the caret lit and stops asking for frames: only the window the
+        // reader is in needs a beat.
+        let focused = ui.input(|input| input.focused);
+        let lit_again = lit_again || !focused;
+        if focused {
+            ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(left));
+        }
         let lit = span(
             caret_on_page,
             selection.map(|(anchor, head)| (clamp(&shown, anchor), clamp(&shown, head))),

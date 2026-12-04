@@ -15,14 +15,11 @@ pub(crate) fn span(caret: usize, selection: Option<(usize, usize)>) -> Range<usi
 }
 
 /// Whether the caret is lit `since` seconds after it was last woken, and how long until the next
-/// change. Half a second lit, half a second dark — the beat Windows uses.
+/// change. The beat itself lives in one place for every configuration
+/// ([`crate::app::view::caret_blink`]): two copies of a half second drift apart, and the page would
+/// blink to a different clock than the text beside it.
 pub(crate) fn blink(since: f64) -> (bool, f64) {
-    const BEAT: f64 = 0.53;
-    let phase = since.rem_euclid(BEAT * 2.0);
-    match phase < BEAT {
-        true => (true, BEAT - phase),
-        false => (false, BEAT * 2.0 - phase),
-    }
+    crate::app::view::caret_blink::blink(since)
 }
 
 /// The file offset under a point, if that point is over a run: the strict form the tests ask

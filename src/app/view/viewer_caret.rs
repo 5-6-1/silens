@@ -84,9 +84,36 @@ pub(crate) fn caret(
     let (line, column) = doc.line_col(cursor);
     let origin = super::viewer_cues::Origin { gutter: place.gutter, x_offset: place.x_offset };
     let x = caret_x(ui, doc, cursor, settings, long, origin, font);
+    // A caret blinks, the way every editor's does, and a keystroke brings it back solid: one that
+    // is dark at the moment a key is pressed makes the reader think the key was lost. The Markdown
+    // page has done this for a while; drawing a steady one here meant two carets in one window
+    // depending on which configuration the file opened in (m32564).
+    let lit = if settings.caret {
+        let focused = ui.input(|input| input.focused);
+        let typed = ui.input(|input| {
+            input
+                .events
+                .iter()
+                .any(|event| matches!(event, egui::Event::Text(_) | egui::Event::Key { .. }))
+        });
+        match settings.woken {
+            // Only a focused window blinks: an unfocused one keeps the caret lit and stops asking
+            // to be repainted twice a second.
+            Some(_) if !focused => true,
+            Some(woken) => {
+                let now = ui.input(|input| input.time);
+                let (lit, left) = woken.beat(now, cursor, typed);
+                ui.ctx().request_repaint_after(left);
+                lit
+            }
+            None => true,
+        }
+    } else {
+        false
+    };
     // hx's normal mode has no thin line: the cursor is a block over the character it sits on,
     // and at the end of a line it is a half block.
-    if settings.caret {
+    if settings.caret && lit {
         let visual = settings.mapping().visual_of_doc(
             doc,
             super::coords::Row::of(line),

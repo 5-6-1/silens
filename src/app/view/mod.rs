@@ -11,6 +11,7 @@ pub(crate) mod buffer_seed;
 pub(crate) mod coords;
 mod host;
 
+pub(crate) mod caret_blink;
 pub(crate) mod geometry;
 pub(crate) mod links;
 pub(crate) mod places;

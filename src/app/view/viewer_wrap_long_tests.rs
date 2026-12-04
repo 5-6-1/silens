@@ -32,6 +32,7 @@ fn a_row_past_the_cap_leaves_the_page_unwrapped_and_says_which_row() {
             rows: &mut rows,
             block_enter: false,
             indent: None,
+            woken: None,
             followed: &mut followed,
             row_width: None,
             brackets: None,

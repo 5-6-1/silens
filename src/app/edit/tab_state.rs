@@ -76,6 +76,8 @@ pub(crate) struct TabView {
     pub(crate) render_offset: f32,
     /// The row the view last followed the caret to, so it does not fight the wheel.
     pub(crate) followed_caret: usize,
+    /// When this tab's caret was last woken, so it blinks on the beat every editor uses.
+    pub(crate) caret_woken: crate::app::view::caret_blink::Woken,
     pub(crate) edit_pending: bool,
     pub(crate) render_pending: bool,
     /// Measured row height of the editor galley (0 = not measured yet).

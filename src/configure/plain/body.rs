@@ -229,6 +229,7 @@ impl crate::App {
             folds: Some(&mut state.view.folds),
             syntax: Some(&mut state.view.syntax),
             followed: &mut state.view.followed_caret,
+            woken: Some(&state.view.caret_woken),
             row_width: Some(&mut state.view.row_width),
             // Rainbow brackets are built as the view walks down the file, so the index starts
             // empty and knows how many rows it is for on its first frame.

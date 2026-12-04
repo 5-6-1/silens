@@ -56,6 +56,9 @@ pub(crate) struct ViewSettings<'a> {
     /// The caret this tab last scrolled into view. A different caret is followed; the
     /// same caret is left alone, so the wheel and the scrollbar can move the view freely.
     pub(crate) followed: &'a mut usize,
+    /// When this tab's caret was last woken, so it blinks like every other editor's. `None` in a
+    /// test view, which draws a caret but has no frames to blink across.
+    pub(crate) woken: Option<&'a super::caret_blink::Woken>,
     /// The width table of a row too long to measure at once. `None` in a test view, and for
     /// every file whose rows are short enough to measure as they are drawn.
     pub(crate) row_width: Option<&'a mut Option<super::row_width::RowWidth>>,
