@@ -1,0 +1,144 @@
+//! The source column that any page configuration can show beside itself.
+//!
+//! It is one text surface per tab: the tab's live buffer drawn with the shared viewer, with its
+//! own scroll and wrap index in the tab's [`crate::app::edit::pane::Pane`], so typing here is
+//! typing in the file. Every configuration asks for it the same way, so the column looks and
+//! behaves the same whether the page beside it is Markdown, a table, JSON or a drawing.
+
+use egui::Ui;
+
+/// The width of the divider the reader drags, in points.
+pub(crate) const DIVIDER: f32 = 7.0;
+
+/// The widget id of the source surface: one per tab, so its focus and drag land in one place.
+pub(crate) const SURFACE: usize = 1;
+
+/// Where the divider between the source and the page was laid this frame.
+fn divider_id() -> egui::Id {
+    egui::Id::unique("just-open/compare-divider")
+}
+
+/// How much of the body the source column takes, or `0.0` when the reader has not asked for it.
+pub(crate) fn width(ctx: &egui::Context, stored: Option<f32>, total: f32) -> f32 {
+    match crate::app::view::companion::wanted(ctx) {
+        false => 0.0,
+        true => crate::app::view::companion::width_from(total, stored),
+    }
+}
+
+/// The source on the left, with the marks a page hands over for the line it is showing.
+///
+/// The column takes its space first: a child `Ui` draws but does not advance the row, and a page
+/// that started on top of the source would overlap every line of it.
+pub(crate) fn column(
+    ui: &mut Ui, view: &mut crate::configure::View<'_>, width: f32, marks: &[(usize, usize)],
+) {
+    let (strip, _) = ui.allocate_exact_size(
+        egui::vec2(width, ui.available_height().max(400.0)),
+        egui::Sense::hover(),
+    );
+    let mut side_ui = ui.new_child(
+        egui::UiBuilder::new().max_rect(strip).layout(egui::Layout::top_down(egui::Align::Min)),
+    );
+    side_ui.set_clip_rect(strip);
+    let palette = *view.palette;
+    let (Some(editor), Some(side)) = (view.editor.as_deref_mut(), view.side.as_deref_mut()) else {
+        // No buffer (a routed or read-only document): the column still exists, and says so.
+        side_ui.label(
+            egui::RichText::new("（这份文档没有可编辑的文本）").size(11.5).color(palette.text3),
+        );
+        divider_space(ui);
+        return;
+    };
+    let font = egui::FontId::monospace(12.0);
+    let mut settings = crate::app::viewer_settings::ViewSettings {
+        font_size: 12.0,
+        font,
+        palette: &palette,
+        offset: side.offset,
+        x_offset: side.x_offset,
+        editable: true,
+        caret: true,
+        highlight: None,
+        matches: marks,
+        current_match: 0,
+        rows: &mut side.rows,
+        block_enter: false,
+        indent: None,
+        // The source is read like a file, not reflowed: a long line scrolls sideways, and the
+        // columns of the page keep the same line numbers as the bytes.
+        wrap_enabled: false,
+        wrap_cache: &mut side.wrap_cache,
+        wrap_width: &mut side.wrap_width,
+        wrap_pin: Some(&mut side.wrap_pin),
+        wrap_measured_elsewhere: false,
+        folds: Some(&mut side.folds),
+        syntax: Some(&mut side.syntax),
+        followed: &mut side.followed,
+        woken: None,
+        row_width: Some(&mut side.row_width),
+        brackets: Some(side.brackets.get_or_insert_default()),
+        complete: None,
+        symbols: &[],
+        keywords: "",
+    };
+    let outcome = crate::app::view::viewer::view(&mut side_ui, editor, SURFACE, &mut settings);
+    side.offset = outcome.offset;
+    side.x_offset = outcome.x_offset;
+    if outcome.changed {
+        // The page reads its caret and text from the same buffer, so one flag is enough for the
+        // shell to know the tab is modified.
+        view.edited = true;
+    }
+    divider_space(ui);
+}
+
+/// The cell the divider sits in: its space is taken here, but it is made draggable after the
+/// page is drawn, because widgets register in order and an earlier one loses every press.
+pub(crate) fn divider_space(ui: &mut Ui) {
+    let (rect, _) = ui.allocate_exact_size(
+        egui::vec2(DIVIDER, ui.available_height().max(400.0)),
+        egui::Sense::hover(),
+    );
+    ui.ctx().data_mut(|data| data.insert_temp(divider_id(), rect));
+}
+
+/// Make the divider draggable once everything else is drawn, and paint its line.
+///
+/// It lives in its own area above the page: a handle registered in the row is behind every
+/// widget the page drew, so each press on it landed in the text instead.
+pub(crate) fn draw_divider(
+    ui: &mut Ui, width: f32, total: f32, palette: &crate::theme::Palette, stored: &mut Option<f32>,
+) {
+    let Some(rect) = ui.ctx().data(|data| data.get_temp::<egui::Rect>(divider_id())) else {
+        return;
+    };
+    let mut moved = None;
+    egui::Area::new(egui::Id::unique("just-open/compare-handle"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(rect.left_top())
+        .show(ui.ctx(), |ui| {
+            let (handle, response) =
+                ui.allocate_exact_size(rect.size(), egui::Sense::click_and_drag());
+            let hot = response.hovered() || response.dragged();
+            let mid = handle.center().x;
+            ui.painter().rect_filled(
+                egui::Rect::from_min_size(
+                    egui::pos2(mid - 0.5, handle.top()),
+                    egui::vec2(1.0, handle.height()),
+                ),
+                0.0,
+                if hot { palette.accent } else { palette.border },
+            );
+            if hot {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+            }
+            if response.dragged() {
+                moved =
+                    Some((width + response.drag_delta().x).clamp(200.0, (total * 0.7).max(200.0)));
+            }
+        });
+    if let Some(width) = moved {
+        *stored = Some(width);
+    }
+}

@@ -18,6 +18,8 @@ pub struct JsonRender {
     /// The tree, with the fingerprint of the text it came from: parsing a large file on
     /// every frame is the one thing that makes the JSON side feel slow.
     parsed: Option<(u64, Result<serde_json::Value, String>)>,
+    /// A width the reader dragged the source column to, in points.
+    compare_width: Option<f32>,
 }
 
 impl Render for JsonRender {
@@ -25,6 +27,7 @@ impl Render for JsonRender {
         let offset = view.scroll_offset;
         let pending = view.scroll_pending;
         let scale = view.params.get("size").copied().unwrap_or(13.0) / 13.0;
+        let palette = *view.palette;
         let Data::Text(text) = view.doc.data() else {
             ui.label("not a text document");
             return;
@@ -34,26 +37,46 @@ impl Render for JsonRender {
         if self.parsed.as_ref().is_none_or(|(seen, _)| *seen != version) {
             self.parsed = Some((version, parse(&text.text)));
         }
-        let parsed = self.parsed.as_ref().map(|(_, value)| value);
 
-        let mut area = egui::ScrollArea::vertical().id_salt("json-view");
-        if pending {
-            area = area.vertical_scroll_offset(offset);
-        }
-        let scroll = area.auto_shrink([false, false]).show(ui, |ui| match parsed {
-            Some(Ok(value)) => draw_value(ui, view.palette, None, value, "$", 0, scale),
-            Some(Err(error)) => {
-                ui.add_space(12.0);
-                ui.label(
-                    RichText::new(format!("JSON 解析失败：{error}"))
-                        .size(13.0)
-                        .color(view.palette.error),
-                );
+        // The source column sits to the left of the tree, the same way it does beside a page.
+        let total = ui.available_width();
+        let source = crate::configure::compare_column::width(ui.ctx(), self.compare_width, total);
+        let total = (total - source).max(1.0);
+        let mut scrolled = 0.0;
+        ui.horizontal_top(|ui| {
+            if source > 0.0 {
+                crate::configure::compare_column::column(ui, view, source, &[]);
             }
-            None => {}
+            let parsed = self.parsed.as_ref().map(|(_, value)| value);
+            let mut area = egui::ScrollArea::vertical().id_salt("json-view");
+            if pending {
+                area = area.vertical_scroll_offset(offset);
+            }
+            let scroll = area.auto_shrink([false, false]).show(ui, |ui| match parsed {
+                Some(Ok(value)) => draw_value(ui, &palette, None, value, "$", 0, scale),
+                Some(Err(error)) => {
+                    ui.add_space(12.0);
+                    ui.label(
+                        RichText::new(format!("JSON 解析失败：{error}"))
+                            .size(13.0)
+                            .color(palette.error),
+                    );
+                }
+                None => {}
+            });
+            scrolled = scroll.state.clamped_offset().y;
         });
+        if source > 0.0 {
+            crate::configure::compare_column::draw_divider(
+                ui,
+                source,
+                total,
+                &palette,
+                &mut self.compare_width,
+            );
+        }
 
-        view.scroll_offset = scroll.state.clamped_offset().y;
+        view.scroll_offset = scrolled;
         view.reached_end = true;
     }
 
@@ -242,7 +265,7 @@ impl Identity for JsonConfigure {
 impl crate::configure::Configure for JsonConfigure {}
 impl RenderConfigure for JsonConfigure {
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
-        Some(Box::new(JsonRender { parsed: None }))
+        Some(Box::new(JsonRender { parsed: None, compare_width: None }))
     }
 
     fn parameters(&self) -> Vec<Parameter> {

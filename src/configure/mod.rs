@@ -52,8 +52,7 @@ pub(crate) static CONFIGURES: [&dyn Configure; 8] = [
     &HexConfigure,
 ];
 
-/// Index of the universal fallback inside [`CONFIGURES`], and of the read-only one a large file
-/// opens with.
+/// Index of the fallback in [`CONFIGURES`], and of the read-only one a large file opens with.
 pub(crate) const PLAIN_CONFIG: usize = 6;
 pub(crate) const READ_ONLY_CONFIG: usize = 5;
 
@@ -81,6 +80,7 @@ pub enum Mode {
 
 /// Something a renderer produced and keeps around; `bytes` is the cache budget's unit.
 mod cache;
+mod compare_column;
 pub(crate) use cache::{Artifact, Cache};
 
 mod command;
