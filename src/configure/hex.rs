@@ -11,6 +11,7 @@
 
 use egui::{RichText, Ui};
 
+use super::hex_select::{Metrics, byte_at, offset_digits, row_parts};
 use super::{Identity, Parameter, Render, RenderConfigure, View};
 use just_open::types::document::Document;
 
@@ -18,10 +19,33 @@ use just_open::types::document::Document;
 /// the offset column proportional to the width of the data.
 pub(crate) const PER_ROW: usize = 16;
 
-pub struct HexRender;
+/// Where each part of a row starts, measured from the row's left edge.
+///
+/// One function for both the painter and the hit test: a band that disagrees with the glyphs by a
+/// pixel is worse than no band at all, and two copies of this arithmetic is how that happens.
+#[derive(Default)]
+pub struct HexRender {
+    /// Where the drag started; `None` until the reader selects a byte.
+    anchor: Option<u64>,
+    /// The byte the pointer last landed on.
+    focus: Option<u64>,
+}
+
+impl HexRender {
+    /// The selected bytes, as a byte range. A click is a one-byte selection.
+    fn selected(&self) -> Option<(u64, u64)> {
+        let anchor = self.anchor?;
+        let focus = self.focus?;
+        Some((anchor.min(focus), anchor.max(focus)))
+    }
+}
 
 impl Render for HexRender {
     fn draw(&mut self, ui: &mut Ui, view: &mut View<'_>) {
+        // A dump row is a drawing, not a run of text. Left to egui, one drag selects the offset,
+        // the hex and the characters as three labels of one text selection — the wrong unit, and
+        // the reason a press anywhere painted the whole row. A byte is the unit here.
+        ui.style_mut().interaction.selectable_labels = false;
         let source = view.doc.source().clone();
         let size = view.doc.size();
         if size == 0 {
@@ -40,6 +64,19 @@ impl Render for HexRender {
         let ink = view.palette.text;
         let faint = view.palette.text3;
         let gutter = view.palette.accent_soft;
+        let band = view.palette.selection;
+        // Every glyph of a dump is the same width, so one measurement lays out a row and answers
+        // the hit test alike.
+        // Measured by laying four glyphs out rather than asking the font: the painter's own answer
+        // is the one that will place the text, so the bands cannot drift from it.
+        let char_w = (ui
+            .painter()
+            .layout_no_wrap("0000".to_owned(), font.clone(), egui::Color32::WHITE)
+            .size()
+            .x
+            / 4.0)
+            .max(1.0);
+        let metrics = Metrics::new(digits, char_w);
         // A dump is a block of fixed-width text: it sits in the middle of the window at the width
         // of one full row, rather than hugging the top-left corner of a wide screen.
         let sample = format!("{:0digits$}  {} {}", "0", "aa ".repeat(PER_ROW), ".".repeat(PER_ROW));
@@ -51,88 +88,111 @@ impl Render for HexRender {
             if view.scroll_pending {
                 area = area.vertical_scroll_offset(view.scroll_offset);
             }
-            let scroll =
-                area.auto_shrink([false, false]).show_rows(ui, row_height, rows, |ui, range| {
-                    let start = range.start as u64 * PER_ROW as u64;
-                    let len = (range.end as u64 * PER_ROW as u64).min(size) - start;
-                    let bytes = match source.read_range(start, len as usize) {
-                        Ok(bytes) => bytes,
-                        Err(error) => {
-                            ui.label(
-                                RichText::new(format!("读不出这些字节：{error}")).color(faint),
-                            );
-                            return;
+            let scroll = area.auto_shrink([false, false]).show(ui, |ui| {
+                let (rect, response) = ui.allocate_exact_size(
+                    egui::vec2(wanted, rows as f32 * row_height),
+                    egui::Sense::click_and_drag(),
+                );
+                let origin = rect.min;
+                // A press sets the anchor, a drag moves the far end, a click selects that one byte.
+                if let Some(pos) = response.interact_pointer_pos() {
+                    let byte = byte_at(pos, origin, &metrics, row_height, rows, size);
+                    if response.drag_started() || response.clicked() {
+                        self.anchor = Some(byte);
+                        self.focus = Some(byte);
+                    } else if response.dragged() {
+                        self.focus = Some(byte);
+                    }
+                }
+                let selected = self.selected();
+                // A selection is only worth making if it can leave the window: `C-c` copies the
+                // chosen bytes as the same lowercase pairs the dump shows.
+                if let Some((from, to)) = selected {
+                    let asked = ui
+                        .input(|input| input.modifiers.command && input.key_pressed(egui::Key::C));
+                    if asked {
+                        let len = ((to - from + 1).min(1 << 20)) as usize;
+                        if let Ok(bytes) = source.read_range(from, len) {
+                            let hex =
+                                bytes.iter().map(|byte| format!("{byte:02x}")).collect::<Vec<_>>();
+                            ui.ctx().copy_text(hex.join(" "));
                         }
-                    };
-                    for (index, chunk) in bytes.chunks(PER_ROW).enumerate() {
-                        let offset = start + (index * PER_ROW) as u64;
-                        let (head, tail) = row_parts(chunk);
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing.x = 0.0;
-                            let text = |s: String, colour: egui::Color32| {
-                                RichText::new(s).font(font.clone()).color(colour)
-                            };
-                            ui.label(text(format!("{offset:0digits$x}"), gutter));
-                            ui.label(text("  ".to_owned(), faint));
-                            ui.label(text(head, ink));
-                            ui.label(text("  ".to_owned(), faint));
-                            ui.label(text(tail, faint));
+                        ui.input_mut(|input| {
+                            input.consume_key(egui::Modifiers::COMMAND, egui::Key::C);
                         });
                     }
-                });
+                }
+                let clip = ui.clip_rect();
+                let painter = ui.painter();
+                let first =
+                    (((clip.top() - origin.y) / row_height).floor().max(0.0) as usize).min(rows);
+                let last =
+                    (((clip.bottom() - origin.y) / row_height).ceil().max(0.0) as usize).min(rows);
+                for row in first..last {
+                    let y = origin.y + row as f32 * row_height;
+                    let start = row as u64 * PER_ROW as u64;
+                    let len = (size - start).min(PER_ROW as u64) as usize;
+                    let bytes = match source.read_range(start, len) {
+                        Ok(bytes) => bytes,
+                        Err(error) => {
+                            painter.text(
+                                egui::pos2(origin.x, y),
+                                egui::Align2::LEFT_TOP,
+                                format!("读不出这些字节：{error}"),
+                                font.clone(),
+                                faint,
+                            );
+                            continue;
+                        }
+                    };
+                    // The bands sit under the glyphs: the hex pair and its character, never the
+                    // offset column, so a reader can see which bytes are chosen.
+                    if let Some((from, to)) = selected {
+                        for index in 0..bytes.len() {
+                            let byte = start + index as u64;
+                            if byte < from || byte > to {
+                                continue;
+                            }
+                            let hex_cell = egui::Rect::from_min_size(
+                                egui::pos2(origin.x + metrics.hex_cell(index), y),
+                                egui::vec2(2.0 * char_w, row_height),
+                            );
+                            painter.rect_filled(hex_cell, 2.0, band);
+                            let char_cell = egui::Rect::from_min_size(
+                                egui::pos2(origin.x + metrics.ascii_cell(index), y),
+                                egui::vec2(char_w, row_height),
+                            );
+                            painter.rect_filled(char_cell, 2.0, band);
+                        }
+                    }
+                    let (head, tail) = row_parts(&bytes);
+                    painter.text(
+                        egui::pos2(origin.x, y),
+                        egui::Align2::LEFT_TOP,
+                        format!("{start:0digits$x}"),
+                        font.clone(),
+                        gutter,
+                    );
+                    painter.text(
+                        egui::pos2(origin.x + metrics.hex_start, y),
+                        egui::Align2::LEFT_TOP,
+                        head,
+                        font.clone(),
+                        ink,
+                    );
+                    painter.text(
+                        egui::pos2(origin.x + metrics.ascii_start, y),
+                        egui::Align2::LEFT_TOP,
+                        tail,
+                        font.clone(),
+                        faint,
+                    );
+                }
+            });
             next = scroll.state.clamped_offset().y;
         });
         view.scroll_offset = next;
         view.reached_end = true;
-    }
-}
-
-/// How many hex digits the offset column needs, never fewer than eight.
-pub(crate) fn offset_digits(size: u64) -> usize {
-    let mut digits = 1;
-    let mut rest = size.saturating_sub(1);
-    while rest >= 16 {
-        rest /= 16;
-        digits += 1;
-    }
-    digits.max(8)
-}
-
-/// One row split into the hex columns and the printable ones.
-///
-/// The hex half is padded to a full row so the characters column starts at the same offset on
-/// every line — a dump with a ragged right edge is hard to read.
-pub(crate) fn row_parts(bytes: &[u8]) -> (String, String) {
-    let mut hex = String::with_capacity(PER_ROW * 3);
-    let mut text = String::with_capacity(PER_ROW);
-    for index in 0..PER_ROW {
-        match bytes.get(index) {
-            Some(byte) => {
-                if index == PER_ROW / 2 {
-                    hex.push(' ');
-                }
-                hex.push_str(&format!("{byte:02x} "));
-                text.push(printable(*byte));
-            }
-            None => {
-                if index == PER_ROW / 2 {
-                    hex.push(' ');
-                }
-                hex.push_str("   ");
-            }
-        }
-    }
-    while hex.ends_with(' ') {
-        hex.pop();
-    }
-    (hex, text)
-}
-
-/// A byte as the character column shows it: the printable ASCII range, and a dot for the rest.
-fn printable(byte: u8) -> char {
-    match byte {
-        0x20..=0x7e => byte as char,
-        _ => '.',
     }
 }
 
@@ -155,7 +215,7 @@ pub struct HexConfigure;
 impl crate::configure::Configure for HexConfigure {}
 impl RenderConfigure for HexConfigure {
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
-        Some(Box::new(HexRender))
+        Some(Box::new(HexRender::default()))
     }
 
     /// The renderer wants the bytes, not a decoding of them.
@@ -187,37 +247,6 @@ pub(crate) fn index() -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_full_row_has_sixteen_hex_pairs_and_a_mid_gap() {
-        let bytes: Vec<u8> = (0..16).collect();
-        let (hex, text) = row_parts(&bytes);
-        assert_eq!(hex.split_whitespace().count(), 16);
-        assert!(hex.contains("07  08"), "the middle gap falls after the eighth pair: {hex}");
-        assert_eq!(text.chars().count(), 16);
-    }
-
-    #[test]
-    fn the_text_column_says_what_a_person_can_read_and_dots_the_rest() {
-        let (_, text) = row_parts(b"AB\x00\xffcd");
-        assert_eq!(text, "AB..cd");
-    }
-
-    #[test]
-    fn a_short_last_row_keeps_the_text_column_at_its_place() {
-        let (hex, text) = row_parts(&[0x41]);
-        assert_eq!(hex, "41");
-        assert_eq!(text, "A");
-        // The hex half is padded out to the full width, so column 16 bytes wide lines up.
-        assert!(hex.len() < 48);
-    }
-
-    #[test]
-    fn the_offset_column_is_at_least_eight_digits_wide() {
-        assert_eq!(offset_digits(0), 8);
-        assert_eq!(offset_digits(255), 8);
-        assert_eq!(offset_digits(0x1_0000_0001), 9);
-    }
 
     #[test]
     fn the_hex_configuration_takes_any_suffix_and_needs_no_text() {

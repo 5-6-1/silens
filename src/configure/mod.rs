@@ -6,6 +6,7 @@ pub(crate) mod csv_cells;
 mod edit;
 mod grammars;
 pub(crate) mod hex;
+pub(crate) mod hex_select;
 mod host;
 mod image;
 pub(crate) mod image_size;
