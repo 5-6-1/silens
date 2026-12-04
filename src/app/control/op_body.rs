@@ -148,9 +148,19 @@ impl App {
     }
 
     /// Change one value of the settings file, then make it true of the window right now.
-    pub(super) fn op_setting(&mut self, key: &str, value: &str) -> Reply {
-        if !self.settings.set(key, value) {
-            return Reply::error(format!("没有这个设置：{key}"));
+    pub(crate) fn op_setting(&mut self, key: &str, value: &str) -> Reply {
+        // A font that is not on this disk would be accepted and then silently not used, so refuse
+        // it before anything is written (#B47's other half).
+        if key == "font_file" && !value.trim().is_empty() && !std::path::Path::new(value).exists() {
+            return Reply::error(format!("没有这个字体文件：{value}"));
+        }
+        if let Err(why) = self.settings.set(key, value) {
+            return match why {
+                crate::settings::Unset::Unknown => Reply::error(format!("没有这个设置：{key}")),
+                crate::settings::Unset::Value => {
+                    Reply::error(format!("这个值不能用：{} = {}{}", key, value, hint_for(key)))
+                }
+            };
         }
         // The font may have changed size or family, and a text configuration has to re-lay out.
         self.fonts_dirty = true;
@@ -159,7 +169,16 @@ impl App {
             self.theme_pending = true;
         }
         self.persist();
-        Reply::ok(format!("{key} = {value}"))
+        // `font_size` is the fallback, not the answer, once a configuration carries its own size:
+        // saying "font_size = 60" while the page still draws at 13 would be exactly the kind of
+        // quiet lie this channel is supposed to have stopped telling (#B47).
+        let shadowed = (key == "font_size").then(|| self.active_value("size")).flatten();
+        Reply::ok(match shadowed {
+            Some(size) => format!(
+                "font_size = {value}（这个配置自己的字号是 {size}，界面仍按它画；改字号请用 typography <配置> size <数>）"
+            ),
+            None => format!("{key} = {value}"),
+        })
     }
 
     pub(super) fn op_save(&mut self) -> Reply {
@@ -240,6 +259,17 @@ impl App {
 /// reads the settings back: the file says `Material Palenight` while the page stays as it was.
 fn repaints_the_look(key: &str) -> bool {
     matches!(key, "theme" | "theme_name" | "brightness")
+}
+
+/// What a value this build can hold looks like, for the keys where a range is the whole story.
+fn hint_for(key: &str) -> &'static str {
+    match key {
+        "brightness" => "（-20 到 20）",
+        "font_size" => "（6 到 96）",
+        "tab_width" => "（1 到 16）",
+        "renderer" => "（auto / glow / wgpu / software）",
+        _ => "",
+    }
 }
 
 #[cfg(test)]

@@ -6,6 +6,19 @@
 
 use crate::settings::Settings;
 
+/// Why a write was refused.
+///
+/// The two used to be one `false`, and the command channel turned both into 「没有这个设置」 — so
+/// `settings set brightness 50` said the key does not exist, which sends a reader looking for a
+/// typo that is not there (#B46).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Unset {
+    /// This build has no such key.
+    Unknown,
+    /// The key exists; this value is not one it can hold.
+    Value,
+}
+
 impl Settings {
     /// One value, by the key the file uses.
     pub(crate) fn get(&self, key: &str) -> Option<String> {
@@ -53,15 +66,22 @@ impl Settings {
         Some(value)
     }
 
-    /// Set one value by the key the file uses; `false` when the key is not a setting.
-    pub(crate) fn set(&mut self, key: &str, value: &str) -> bool {
+    /// Set one value by the key the file uses.
+    ///
+    /// `Err(Unset::Unknown)` is "no such key", `Err(Unset::Value)` is "wrong value for a key that
+    /// exists". The settings loader ignores both (a file may come from another build); the command
+    /// channel reports them apart.
+    pub(crate) fn set(&mut self, key: &str, value: &str) -> Result<(), Unset> {
         let key = key.trim();
         let value = value.trim();
         match key {
             "font_size" => {
-                let Ok(size) = value.parse() else {
-                    return false;
+                let Ok(size) = value.parse::<f32>() else {
+                    return Err(Unset::Value);
                 };
+                if !(6.0..=96.0).contains(&size) {
+                    return Err(Unset::Value);
+                }
                 self.font_size = size;
             }
             "wrap" => self.wrap = value == "true",
@@ -69,7 +89,7 @@ impl Settings {
             "mica" => self.mica = value != "false",
             "tab_width" => {
                 let Ok(width) = value.parse::<u8>() else {
-                    return false;
+                    return Err(Unset::Value);
                 };
                 self.tab_width = width.clamp(1, 16);
             }
@@ -77,7 +97,7 @@ impl Settings {
             "theme" => self.theme = value.to_owned(),
             "renderer" => {
                 if !matches!(value, "auto" | "glow" | "wgpu" | "software") {
-                    return false;
+                    return Err(Unset::Value);
                 }
                 self.renderer = value.to_owned();
             }
@@ -90,10 +110,10 @@ impl Settings {
             "tools" => self.tools = crate::settings::tool_names(value),
             "brightness" => {
                 let Ok(offset) = value.parse::<i32>() else {
-                    return false;
+                    return Err(Unset::Value);
                 };
                 if !(-20..=20).contains(&offset) {
-                    return false;
+                    return Err(Unset::Value);
                 }
                 self.brightness = offset;
             }
@@ -101,13 +121,13 @@ impl Settings {
             "sidebar_open" => self.sidebar_open = value == "true",
             "sidebar_width" => {
                 let Ok(width) = value.parse() else {
-                    return false;
+                    return Err(Unset::Value);
                 };
                 self.sidebar_width = width;
             }
             key if key.starts_with("rule.") => {
                 let Some((suffix, field)) = key.trim_start_matches("rule.").rsplit_once('.') else {
-                    return false;
+                    return Err(Unset::Unknown);
                 };
                 if value.is_empty() {
                     if let Some(values) = self.rule.get_mut(suffix) {
@@ -116,41 +136,41 @@ impl Settings {
                             self.rule.remove(suffix);
                         }
                     }
-                    return true;
+                    return Ok(());
                 }
                 let Ok(number) = value.parse::<f32>() else {
-                    return false;
+                    return Err(Unset::Value);
                 };
                 self.rule.entry(suffix.to_owned()).or_default().insert(field.to_owned(), number);
             }
             key if key.starts_with("key.") => {
                 if key == "key.mode" {
                     self.key_mode = crate::settings::KeyMode::parse(value);
-                    return true;
+                    return Ok(());
                 }
                 // A binding may only name an action that exists: a typo would silently do nothing.
                 let action = key.trim_start_matches("key.");
                 if value.is_empty() {
                     self.keys.remove(action);
-                    return true;
+                    return Ok(());
                 }
                 if !crate::app::keymap::is_action(action) {
-                    return false;
+                    return Err(Unset::Unknown);
                 }
                 if crate::app::keymap::Chord::parse(value).is_none() {
-                    return false;
+                    return Err(Unset::Value);
                 }
                 self.keys.insert(action.to_owned(), value.to_owned());
             }
             _ => {
                 let Some((table, name)) = key.split_once('.') else {
-                    return false;
+                    return Err(Unset::Unknown);
                 };
                 let map = match table {
                     "typography" => &mut self.typography,
                     "config_for" => &mut self.config_for,
                     "syntax" => &mut self.syntax,
-                    _ => return false,
+                    _ => return Err(Unset::Unknown),
                 };
                 if value.is_empty() {
                     map.remove(name);
@@ -159,6 +179,6 @@ impl Settings {
                 }
             }
         }
-        true
+        Ok(())
     }
 }

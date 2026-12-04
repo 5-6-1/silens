@@ -278,7 +278,7 @@ mod resolve_tests {
         // `.log` opens as 默认; the rule adds a size for that kind of file only. The configuration
         // table itself is untouched, which is the whole point: the next `.txt` stays as it was.
         let mut settings = crate::settings::Settings::default();
-        assert!(settings.set("rule.log.size", "16"));
+        assert!(settings.set("rule.log.size", "16").is_ok());
         let values = crate::app::startup::rule_values(Some("log"), PLAIN_CONFIG, &settings)
             .expect("the rule names a parameter 默认 declares");
         assert_eq!(values.get("size"), Some(&16.0));
@@ -292,8 +292,8 @@ mod resolve_tests {
     #[test]
     fn a_rule_only_carries_parameters_the_configuration_declares() {
         let mut settings = crate::settings::Settings::default();
-        assert!(settings.set("rule.png.zoom", "2"));
-        assert!(settings.set("rule.png.nonsense", "3"));
+        assert!(settings.set("rule.png.zoom", "2").is_ok());
+        assert!(settings.set("rule.png.nonsense", "3").is_ok());
         let image = CONFIGURES.iter().position(|config| config.name() == "图片").expect("图片");
         let values = crate::app::startup::rule_values(Some("png"), image, &settings)
             .expect("zoom is declared by 图片");
@@ -305,7 +305,7 @@ mod resolve_tests {
     fn a_rule_for_a_key_the_open_configuration_lacks_gives_nothing() {
         // `zoom` belongs to the renderers; 默认 would not know what to do with it.
         let mut settings = crate::settings::Settings::default();
-        assert!(settings.set("rule.log.zoom", "2"));
+        assert!(settings.set("rule.log.zoom", "2").is_ok());
         assert_eq!(crate::app::startup::rule_values(Some("log"), PLAIN_CONFIG, &settings), None);
     }
 }

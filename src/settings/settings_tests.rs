@@ -2,6 +2,7 @@
 //! per-suffix rules that ride on both.
 
 use super::Settings;
+use crate::settings::Unset;
 
 /// A test binary loads and saves settings the way the app does, so it must not touch the file the
 /// reader's own window reads: an action that persists would otherwise change the next launch.
@@ -19,28 +20,44 @@ fn a_test_run_keeps_to_its_own_file() {
 #[test]
 fn a_value_set_by_key_reads_back_through_get() {
     let mut settings = Settings::default();
-    assert!(settings.set("font_size", "15"));
+    assert!(settings.set("font_size", "15").is_ok());
     assert_eq!(settings.get("font_size").as_deref(), Some("15"));
-    assert!(settings.set("wrap", "true"));
+    assert!(settings.set("wrap", "true").is_ok());
     assert_eq!(settings.get("wrap").as_deref(), Some("true"));
-    assert!(settings.set("config_for.rs", "Markdown"));
+    assert!(settings.set("config_for.rs", "Markdown").is_ok());
     assert_eq!(settings.get("config_for.rs").as_deref(), Some("Markdown"));
     // An empty value removes the per-suffix entry instead of storing "".
-    assert!(settings.set("config_for.rs", ""));
+    assert!(settings.set("config_for.rs", "").is_ok());
     assert_eq!(settings.get("config_for.rs"), None);
-    assert!(!settings.set("no_such_key", "1"));
-    assert!(!settings.set("font_size", "big"));
+    assert!(settings.set("no_such_key", "1").is_err());
+    assert!(settings.set("font_size", "big").is_err());
+}
+
+/// A key that does not exist and a value a key cannot hold are different failures, and a reader
+/// who typed `settings set brightness 50` must not be sent looking for a typo in the key.
+#[test]
+fn a_refusal_says_whether_the_key_or_the_value_was_wrong() {
+    let mut settings = Settings::default();
+    assert_eq!(settings.set("no_such_key", "1"), Err(Unset::Unknown));
+    assert_eq!(settings.set("brightness", "50"), Err(Unset::Value));
+    assert_eq!(settings.set("font_size", "big"), Err(Unset::Value));
+    assert_eq!(settings.set("font_size", "4"), Err(Unset::Value), "out of range, not absent");
+    assert_eq!(settings.set("renderer", "metal"), Err(Unset::Value));
+    assert_eq!(settings.set("brightness", "-3"), Ok(()));
+    // A binding must name an action this build knows; the action is the key, so that is Unknown.
+    assert_eq!(settings.set("key.no_such_action", "Ctrl+Q"), Err(Unset::Unknown));
+    assert_eq!(settings.set("key.save", "not-a-chord"), Err(Unset::Value));
 }
 
 /// The text `settings` prints is the text the next launch reads.
 #[test]
 fn what_render_writes_is_what_parse_reads() {
     let mut settings = Settings::default();
-    assert!(settings.set("typography.rs", "size=15"));
-    assert!(settings.set("config_for.txt", "Markdown"));
-    assert!(settings.set("auto_load_large", "false"));
-    assert!(settings.set("tools", "save, goto, no_such_tool"));
-    assert!(settings.set("mica", "true"));
+    assert!(settings.set("typography.rs", "size=15").is_ok());
+    assert!(settings.set("config_for.txt", "Markdown").is_ok());
+    assert!(settings.set("auto_load_large", "false").is_ok());
+    assert!(settings.set("tools", "save, goto, no_such_tool").is_ok());
+    assert!(settings.set("mica", "true").is_ok());
     let back = Settings::parse(&settings.render());
     assert_eq!(back.get("typography.rs").as_deref(), Some("size=15"));
     assert_eq!(back.get("config_for.txt").as_deref(), Some("Markdown"));
@@ -89,19 +106,19 @@ fn typography_round_trips_through_a_text_block() {
 #[test]
 fn a_rule_for_a_suffix_round_trips_through_the_file() {
     let mut settings = Settings::default();
-    assert!(settings.set("rule.log.size", "16"));
-    assert!(settings.set("rule.log.wrap", "1"));
+    assert!(settings.set("rule.log.size", "16").is_ok());
+    assert!(settings.set("rule.log.wrap", "1").is_ok());
     assert_eq!(settings.get("rule.log.size").as_deref(), Some("16"));
     // A suffix with a dot keeps its dots: only the last part names the parameter.
-    assert!(settings.set("rule.tar.gz.size", "11"));
+    assert!(settings.set("rule.tar.gz.size", "11").is_ok());
     let back = Settings::parse(&settings.render());
     assert_eq!(back.rule["log"]["size"], 16.0);
     assert_eq!(back.rule["log"]["wrap"], 1.0);
     assert_eq!(back.rule["tar.gz"]["size"], 11.0);
     // Clearing the field, then the last field, leaves nothing behind.
-    assert!(settings.set("rule.log.size", ""));
+    assert!(settings.set("rule.log.size", "").is_ok());
     assert_eq!(settings.get("rule.log.size"), None);
-    assert!(settings.set("rule.log.wrap", ""));
+    assert!(settings.set("rule.log.wrap", "").is_ok());
     assert!(!settings.rule.contains_key("log"), "an empty suffix is not written");
-    assert!(!settings.set("rule.log.size", "big"), "a rule holds a number");
+    assert!(settings.set("rule.log.size", "big").is_err(), "a rule holds a number");
 }

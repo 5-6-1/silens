@@ -157,6 +157,39 @@ fn a_view_of_a_tab_with_no_text_is_a_refusal() {
     assert!(app.status_row().starts_with("status"), "the status answer still works");
 }
 
+/// A value a setting cannot hold is not a missing setting; the two send a reader to different
+/// places, so the answer names which one it was (#B46).
+#[test]
+fn a_bad_value_is_not_reported_as_a_missing_setting() {
+    let mut app = one_tab("one");
+    let reply = app.op_setting("brightness", "50");
+    assert!(reply.failed, "50 is out of range, so this cannot succeed");
+    assert_eq!(reply.text, "这个值不能用：brightness = 50（-20 到 20）");
+    let reply = app.op_setting("no_such_key", "1");
+    assert_eq!(reply.text, "没有这个设置：no_such_key");
+    let reply = app.op_setting("font_file", "C:/no/such/font.ttf");
+    assert_eq!(reply.text, "没有这个字体文件：C:/no/such/font.ttf");
+}
+
+/// A font size written into the file while the configuration carries its own size is a value the
+/// window will not draw with; the answer has to say so instead of reporting a change that will
+/// not be visible (#B47).
+#[test]
+fn a_shadowed_font_size_says_what_still_draws() {
+    let mut app = one_tab("one");
+    let name = app.settings.config_for.values().next().cloned();
+    let config = name.unwrap_or_else(|| crate::configure::CONFIGURES[0].name().to_owned());
+    app.settings.set(&format!("typography.{config}"), "size=17").expect("a typography line");
+    let shadowing = app.active_value("size").expect("this configuration carries a size");
+    let reply = app.op_setting("font_size", "20");
+    assert!(reply.text.starts_with("font_size = 20（"), "{}", reply.text);
+    assert!(
+        reply.text.contains(&shadowing.to_string()),
+        "the size that still draws is named ({shadowing}): {}",
+        reply.text
+    );
+}
+
 /// Does the parser recognise this verb, given some line that begins with it?
 ///
 /// A documented verb only has to be known, not to work without its arguments: `open` with no

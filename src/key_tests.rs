@@ -110,7 +110,7 @@ fn a_key_the_reader_bound_runs_the_action_it_names() {
         ..crate::TabState::default()
     });
     app.active = 0;
-    assert!(app.settings.set("key.fold", "ctrl+shift+f"), "the binding is a setting");
+    assert!(app.settings.set("key.fold", "ctrl+shift+f").is_ok(), "the binding is a setting");
     assert!(app.state[0].view.folds.is_empty(), "nothing is folded to begin with");
     let ctx = egui::Context::default();
     press(&ctx, egui::Key::F, true, true);
@@ -122,8 +122,8 @@ fn a_key_the_reader_bound_runs_the_action_it_names() {
 fn a_binding_that_names_no_action_is_refused() {
     let mut app = crate::App::new();
     app.settings.keys.clear();
-    assert!(!app.settings.set("key.nonsense", "ctrl+j"));
-    assert!(!app.settings.set("key.save", "ctrl+"), "a chord needs a key");
+    assert!(app.settings.set("key.nonsense", "ctrl+j").is_err());
+    assert!(app.settings.set("key.save", "ctrl+").is_err(), "a chord needs a key");
     assert!(app.settings.get("key.nonsense").is_none(), "nothing half-written was kept");
     assert!(app.settings.get("key.save").is_none());
 }

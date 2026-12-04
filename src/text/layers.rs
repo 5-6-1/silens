@@ -96,7 +96,7 @@ pub(crate) fn apply(settings: &mut Settings) {
             if key == "mount" || key == "about" {
                 continue;
             }
-            if settings.set(&key, &value) {
+            if settings.set(&key, &value).is_ok() {
                 settings.sources.insert(key, profile.name.clone());
             }
         }

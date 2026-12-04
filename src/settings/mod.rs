@@ -15,3 +15,6 @@ pub(crate) use self::settings::*;
 
 /// The `tools` line's names, re-exported so `crate::settings::tool_names` keeps working.
 pub(crate) use self::settings::{default_tools, tool_names};
+
+/// Why a write was refused, so the command channel can tell "no such key" from "bad value".
+pub(crate) use self::settings_keys::Unset;
