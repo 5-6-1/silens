@@ -74,10 +74,17 @@ enum Companion {
 
 ![对照打开时的样子：左边是同一份字节，右边是渲染页，中间那条竖线可以拖](img/compare-left-source.png)
 
+- 阶段 2b（源码栏可写）：`src/app/edit/pane.rs` 的 `Pane`（滚动、折行索引、折叠、语法行、行宽、
+  括号深度、跟随点），`TabView.side: Option<Box<Pane>>`（读到 `settings.compare` 时才建），
+  `configure::View` 多两个字段 `editor`（本标签的活缓冲）与 `side`（这一栏的缓存），
+  `renderer.rs` 用一次 `get_mut` 拆出 `edit.editor` 与 `view.side` 交给渲染器。
+  `markdown_compare::source_column` 改成调 `viewer::view` 画、`editable: true` 收键，
+  于是「在源码栏里打字」就是「改这份文件」：同一份 `Doc`，页面读到的光标与文字立刻同步。
+  提交 `950214d feat: let the source column type into the file`。
+
 ## 还没做
 
-- 源码栏**还不能编辑**（现在是只读镜像）。要可写就得把 `src/configure/plain/` 的输入门
-  （`input.rs` 的点按/拖动、`pointer.rs` 的落点、`apply.rs` 的键处理）抽成能对任意 `Doc` 调用的函数，
-  再给 `TabView` 挂一个 `side: Option<Box<Pane>>` 放它的滚动/折行缓存。
-- 联动滚动与对位高亮（现在两边各滚各的）。
+- 联动滚动与对位高亮（现在两边各滚各的；`Pane.followed` 已经就绪，接页面滚动即可）。
+- 源码栏里的 helix 键位（`keys::helix_*` 目前只认页面那一侧；源码栏走的是普通文本键）。
+- 实机还没验过「在源码栏打字、看页面跟着变」这一段（2026-12-04 23:58 用户要先用电脑，暂停）。
 - 表格 / JSON / SVG 的 `Companion::Source`、图片的 `Info`。
