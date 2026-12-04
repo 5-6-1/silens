@@ -59,14 +59,31 @@ impl App {
         // The one boolean a renderer may use to decide whether a keystroke changes the
         // document: the shell's mode, and whether the configuration is an editing one.
         let editable = matches!(self.mode, Mode::Edit) && self.active_aspect().edits();
+        let compare = self.settings.compare;
         let App { tabs, state, render, cache, .. } = self;
         let (Some(doc), Some(renderer)) = (tabs.get_mut(index), render.as_mut()) else {
             return;
         };
         let mut commands = Vec::new();
         let scroll;
+        // The live buffer and the companion column's caches live on the same tab as the offsets,
+        // borrowed as two fields so one `get_mut` can hand out both.
+        let (editor, side) = match state.get_mut(index) {
+            Some(state) => {
+                // The companion column only exists while the reader asked for it: one `Pane` per
+                // tab, made on first use so a tab that never opens it pays nothing.
+                if compare {
+                    state.view.side.get_or_insert_with(Default::default);
+                }
+                let crate::app::edit::tab_state::TabState { edit, view, .. } = state;
+                (edit.editor.as_mut(), view.side.as_deref_mut())
+            }
+            None => (None, None),
+        };
         let (reached_end, edited) = {
             let mut view = configure::View {
+                editor,
+                side,
                 source: source.as_deref(),
                 font: body_font,
                 find_advance,

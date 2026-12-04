@@ -187,10 +187,9 @@ impl Render for MarkdownRender {
         }
         let mut scrolled = 0.0;
         let mut origin_seen: Option<egui::Pos2> = None;
-        let mut clicked_source: Option<usize> = None;
         ui.horizontal_top(|ui| {
             if source > 0.0 {
-                clicked_source = self.source_column(ui, source, &blocks_of, &palette);
+                self.source_column(ui, view, source);
             }
             if outline_width > 0.0 {
                 self.outline_column(
@@ -295,12 +294,6 @@ impl Render for MarkdownRender {
         });
         if source > 0.0 {
             self.draw_divider(ui, source, total, &palette);
-        }
-        if let Some(at) = clicked_source {
-            // A click in the source is a click in the file: the caret goes there, on the page and
-            // in the buffer at once.
-            view.commands.push(crate::configure::Command::Caret { at, extend: false });
-            self.page.refresh();
         }
         if let Some(origin) = origin_seen {
             // The page's geometry, so a click and the caret speak file bytes.

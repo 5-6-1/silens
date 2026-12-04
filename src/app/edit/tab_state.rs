@@ -122,4 +122,6 @@ pub(crate) struct TabView {
     /// When this tab first asked to be read whole: the load starts once the reader has had the
     /// first screen, and one tab's clock never cancels another's.
     pub(crate) pending_load: Option<std::time::Instant>,
+    /// The caches of the source column beside this tab's page, when it has one open.
+    pub(crate) side: Option<Box<crate::app::edit::pane::Pane>>,
 }

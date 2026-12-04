@@ -130,11 +130,14 @@ pub struct View<'a> {
     /// what makes a configuration correct in both appearances without knowing
     /// they exist.
     pub palette: &'a crate::theme::Palette,
-    /// Where the editor's caret is, in bytes. A page that edits in place draws *this* caret, so
-    /// the one the reader sees is the one typing, undo and the status bar already use.
+    /// Where the editor's caret is, in bytes: a page that edits in place draws *this* caret.
     pub caret: usize,
-    /// The editor's selection, as the two ends of a byte range, when it has one.
+    /// The editor's selection: the two ends of a byte range, when it has one.
     pub selection: Option<(usize, usize)>,
+    /// The tab's live buffer: a source column types into *this*, so page and bytes stay one model.
+    pub(crate) editor: Option<&'a mut crate::app::doc::Doc>,
+    /// Caches for a second text surface (its scroll, wrap index, folds).
+    pub(crate) side: Option<&'a mut crate::app::edit::pane::Pane>,
     /// Commands raised by the renderer this frame; the shell drains them.
     #[allow(dead_code)]
     pub commands: &'a mut Vec<Command>,

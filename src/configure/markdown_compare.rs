@@ -8,6 +8,9 @@ use egui::Ui;
 /// The width of the divider the reader drags, in points.
 const DIVIDER: f32 = 7.0;
 
+/// The widget id of the source surface: one per tab, so its focus and drag land in one place.
+const SOURCE_SURFACE: usize = 1;
+
 impl super::markdown::MarkdownRender {
     /// How much of the body the source column takes, or `0.0` when the reader has not asked for it.
     ///
@@ -22,13 +25,12 @@ impl super::markdown::MarkdownRender {
 
     /// The source on the left, then the divider the reader drags to trade width with the page.
     ///
-    /// The source read-only for now, answering the byte the reader clicked in it, if any.
-    ///
-    /// Typing in it needs a second set of the view's caches, which is the next step (see
-    /// `docs/companion-column.md`).
+    /// The column is a text surface of its own: it draws the tab's live buffer with the shared
+    /// viewer and takes its own input, so typing here is typing in the file. It keeps its own
+    /// scroll and wrap index in the tab's `Pane`, because two surfaces cannot share one offset.
     pub(super) fn source_column(
-        &mut self, ui: &mut Ui, width: f32, text: &str, palette: &crate::theme::Palette,
-    ) -> Option<usize> {
+        &mut self, ui: &mut Ui, view: &mut crate::configure::View<'_>, width: f32,
+    ) {
         // The column takes its space first: a child `Ui` draws but does not advance the row, and a
         // page that started on top of the source would overlap every line of it.
         let (strip, _) = ui.allocate_exact_size(
@@ -39,16 +41,68 @@ impl super::markdown::MarkdownRender {
             egui::UiBuilder::new().max_rect(strip).layout(egui::Layout::top_down(egui::Align::Min)),
         );
         side_ui.set_clip_rect(strip);
-        let clicked = crate::app::view::companion::show(&mut side_ui, width, text, palette);
-        // The divider's space is taken here, but it is made draggable after the page is drawn:
-        // widgets register in order, and a divider registered before the page loses every press
-        // to the text underneath it.
+        let palette = *view.palette;
+        let (Some(editor), Some(side)) = (view.editor.as_deref_mut(), view.side.as_deref_mut())
+        else {
+            // No buffer (a routed or read-only document): the column still exists, and says so.
+            side_ui.label(
+                egui::RichText::new("（这份文档没有可编辑的文本）").size(11.5).color(palette.text3),
+            );
+            self.compare_divider_space(ui);
+            return;
+        };
+        let font = egui::FontId::monospace(12.0);
+        let mut settings = crate::app::viewer_settings::ViewSettings {
+            font_size: 12.0,
+            font,
+            palette: &palette,
+            offset: side.offset,
+            x_offset: side.x_offset,
+            editable: true,
+            caret: true,
+            highlight: None,
+            matches: &[],
+            current_match: 0,
+            rows: &mut side.rows,
+            block_enter: false,
+            indent: None,
+            // The source is read like a file, not reflowed: a long line scrolls sideways, and the
+            // columns of the page keep the same line numbers as the bytes.
+            wrap_enabled: false,
+            wrap_cache: &mut side.wrap_cache,
+            wrap_width: &mut side.wrap_width,
+            wrap_pin: Some(&mut side.wrap_pin),
+            wrap_measured_elsewhere: false,
+            folds: Some(&mut side.folds),
+            syntax: Some(&mut side.syntax),
+            followed: &mut side.followed,
+            woken: None,
+            row_width: Some(&mut side.row_width),
+            brackets: Some(side.brackets.get_or_insert_default()),
+            complete: None,
+            symbols: &[],
+            keywords: "",
+        };
+        let outcome =
+            crate::app::view::viewer::view(&mut side_ui, editor, SOURCE_SURFACE, &mut settings);
+        side.offset = outcome.offset;
+        side.x_offset = outcome.x_offset;
+        if outcome.changed {
+            // The page reads its caret and text from the same buffer, so one flag is enough for the
+            // shell to know the tab is modified.
+            view.edited = true;
+        }
+        self.compare_divider_space(ui);
+    }
+
+    /// The cell the divider sits in: its space is taken here, but it is made draggable after the
+    /// page is drawn, because widgets register in order and an earlier one loses every press.
+    fn compare_divider_space(&mut self, ui: &mut Ui) {
         let (rect, _) = ui.allocate_exact_size(
             egui::vec2(DIVIDER, ui.available_height().max(400.0)),
             egui::Sense::hover(),
         );
         self.compare_divider = Some(rect);
-        clicked
     }
 
     /// Make the divider draggable once everything else is drawn, and paint its line.
