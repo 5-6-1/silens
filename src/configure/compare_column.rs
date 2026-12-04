@@ -94,6 +94,44 @@ pub(crate) fn column(
     divider_space(ui);
 }
 
+/// The facts column: label/value rows beside a page that has no text to mirror.
+///
+/// A picture is bytes from beginning to end — mirroring them would paint a header — so the
+/// column beside it says what the file is instead: its size on disk, its pixels, its path.
+pub(crate) fn info(
+    ui: &mut Ui, width: f32, rows: &[(&str, String)], palette: &crate::theme::Palette,
+) {
+    let (strip, _) = ui.allocate_exact_size(
+        egui::vec2(width, ui.available_height().max(400.0)),
+        egui::Sense::hover(),
+    );
+    let mut side_ui = ui.new_child(
+        egui::UiBuilder::new().max_rect(strip).layout(egui::Layout::top_down(egui::Align::Min)),
+    );
+    side_ui.set_clip_rect(strip);
+    egui::ScrollArea::vertical().id_salt("compare-info").auto_shrink([false, false]).show(
+        &mut side_ui,
+        |ui| {
+            ui.add_space(6.0);
+            for (label, value) in rows {
+                ui.add_space(4.0);
+                ui.add(
+                    egui::Label::new(egui::RichText::new(*label).size(10.5).color(palette.text3))
+                        .wrap(),
+                );
+                ui.add(
+                    egui::Label::new(
+                        egui::RichText::new(value).size(12.0).monospace().color(palette.text),
+                    )
+                    .wrap(),
+                );
+            }
+            ui.add_space(8.0);
+        },
+    );
+    divider_space(ui);
+}
+
 /// The cell the divider sits in: its space is taken here, but it is made draggable after the
 /// page is drawn, because widgets register in order and an earlier one loses every press.
 pub(crate) fn divider_space(ui: &mut Ui) {

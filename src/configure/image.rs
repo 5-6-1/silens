@@ -23,10 +23,31 @@ const SUFFIXES: &[&str] =
 pub struct ImageRender {
     drawn: egui::Vec2,
     drawn_at: f32,
+    /// How wide the reader dragged the facts column, remembered per tab.
+    compare_width: Option<f32>,
 }
 
 impl Render for ImageRender {
     fn draw(&mut self, ui: &mut Ui, view: &mut View<'_>) {
+        let total = ui.available_width();
+        let column = super::compare_column::width(ui.ctx(), self.compare_width, total);
+        if column <= 0.0 {
+            self.picture(ui, view);
+            return;
+        }
+        let palette = *view.palette;
+        let rows = info_rows(view);
+        ui.horizontal_top(|ui| {
+            super::compare_column::info(ui, column, &rows, &palette);
+            self.picture(ui, view);
+        });
+        super::compare_column::draw_divider(ui, column, total, &palette, &mut self.compare_width);
+    }
+}
+
+impl ImageRender {
+    /// The picture itself: the zoom row, the centred image, wheel to zoom and drag to scroll.
+    fn picture(&mut self, ui: &mut Ui, view: &mut View<'_>) {
         let offset = view.scroll_offset;
         let pending = view.scroll_pending;
         let Some(uri) = document_uri(view) else {
@@ -93,6 +114,47 @@ impl Render for ImageRender {
         });
         view.scroll_offset = scroll.state.clamped_offset().y;
         view.reached_end = true;
+    }
+}
+
+/// What the facts column says about a picture.
+fn info_rows(view: &View<'_>) -> Vec<(&'static str, String)> {
+    let Some(path) = direct_path(view) else {
+        return vec![("说明", "归档内的图片没有可读的路径".to_owned())];
+    };
+    let mut rows = Vec::new();
+    let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+    rows.push(("文件名", name));
+    let format = path.extension().map(|e| e.to_string_lossy().to_uppercase()).unwrap_or_default();
+    rows.push(("格式", format));
+    if let Some((width, height)) = super::image_size::of_file(&path) {
+        rows.push(("尺寸", format!("{width} × {height} 像素")));
+    }
+    if let Ok(meta) = std::fs::metadata(&path) {
+        rows.push(("大小", readable_size(meta.len())));
+    }
+    rows.push(("路径", path.display().to_string()));
+    rows
+}
+
+/// Bytes as a reader would say them: a whole number below a kilobyte, one decimal above.
+fn readable_size(bytes: u64) -> String {
+    const K: f64 = 1024.0;
+    let b = bytes as f64;
+    if b < K {
+        return format!("{bytes} 字节");
+    }
+    if b < K * K {
+        return format!("{:.1} KB", b / K);
+    }
+    format!("{:.1} MB", b / (K * K))
+}
+
+/// The file behind the picture, when it lives on disk.
+fn direct_path(view: &View<'_>) -> Option<std::path::PathBuf> {
+    match &view.doc.source() {
+        Source::Direct(path) => Some(path.clone()),
+        _ => None,
     }
 }
 
@@ -202,5 +264,14 @@ mod tests {
         use super::super::Aspect;
         assert_eq!(ImageConfigure.aspect(), Aspect::Render);
         assert!(ImageConfigure.render(&Document::untitled()).is_some());
+    }
+
+    #[test]
+    fn a_size_is_said_the_way_a_reader_says_it() {
+        assert_eq!(readable_size(0), "0 字节");
+        assert_eq!(readable_size(1023), "1023 字节");
+        assert_eq!(readable_size(1024), "1.0 KB");
+        assert_eq!(readable_size(1536), "1.5 KB");
+        assert_eq!(readable_size(3 * 1024 * 1024), "3.0 MB");
     }
 }
