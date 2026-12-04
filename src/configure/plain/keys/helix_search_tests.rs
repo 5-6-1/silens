@@ -56,6 +56,18 @@ fn the_query_is_a_regex_like_hx() {
 }
 
 #[test]
+fn a_pattern_may_match_across_a_line_break() {
+    let doc = doc("aa\nbb\n");
+    // `\\n` in the prompt is the regex escape for a newline: hx's `/` searches the buffer, not
+    // one line of it, so a pattern that spans the break is a match like any other. The cursor's
+    // one-character selection ends at byte 1, so the scan starts at 2 and this hit — which starts
+    // inside the selection — is only reached by wrapping.
+    assert_eq!(lands(&doc, Range::point(0), "a\\nb", true), Some((1, 4, true)));
+    // From a cursor with the break behind it, the same pattern is found without wrapping.
+    assert_eq!(lands(&doc, Range::new(0, 0), "b\\n", true), Some((4, 6, false)));
+}
+
+#[test]
 fn a_pattern_that_does_not_compile_is_reported() {
     let doc = doc("one two\n");
     let error = target(&doc, Range::point(0), "(", true).expect_err("`(` does not compile");
