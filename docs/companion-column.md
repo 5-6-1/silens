@@ -72,6 +72,8 @@ enum Companion {
   点击源码栏把光标放到那一行（`Command::Caret` + `page.refresh()`）。提交
   `2214fc4 feat: put the source on the left, behind a divider`。
 
+![对照打开时的样子：左边是同一份字节，右边是渲染页，中间那条竖线可以拖](img/compare-left-source.png)
+
 ## 还没做
 
 - 源码栏**还不能编辑**（现在是只读镜像）。要可写就得把 `src/configure/plain/` 的输入门
