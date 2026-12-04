@@ -1,0 +1,64 @@
+# 伴随列与源码对照
+
+给 agent 看的施工计划与取舍记录。用户能读到的版本在对话里，不在这个文件里。
+
+## 要做什么
+
+右侧那一列（今天叫「符号大纲」）改造成**可换内容的伴随列**：
+
+```rust
+enum Companion {
+    Outline, // 大纲：Markdown 标题 / 文本符号扫描
+    Source,  // 源码：等宽、行号、可编辑
+    Info,    // 信息：图片尺寸、格式、位深、大小
+}
+```
+
+每个配置声明自己能提供哪些伴随列；`settings.compare`（视图 → 对照，`--cmd compare on|off`）决定
+「在能提供 `Source` 的配置里，伴随列显示源码而不是大纲」。
+
+四个配置上源码对照：Markdown、表格（csv/tsv/tab/psv）、SVG、JSON。图片给 `Info`。默认与只读沿用
+`Outline`。十六进制不做。
+
+## 关键约束（架构事实，别再试错）
+
+- 绘制唯一入口：`src/app/view/viewer.rs::view(ui, doc, id, settings) -> ViewOutcome`；
+  设置结构 `ViewSettings`（`src/app/view/viewer_settings.rs`）里带 `&mut` 的缓存有：
+  `rows: &mut RowCache`、`wrap_cache: &mut Option<WrapMap>`、`wrap_width: &mut f32`、
+  `wrap_pin: Option<&mut Option<usize>>`、`folds`、`syntax`、`followed: &mut usize`、
+  `row_width`、`brackets`、`complete`。
+  **两个 pane 同帧绘制就必须各有一套这些缓存** —— 这是阶段 1 的全部工作量。
+- 输入门在配置侧：`src/configure/plain/input.rs`（指针）、`pointer.rs`、`apply.rs`、`keys/`。
+  纯文本绘制在 `crate::app::view` 是库，可直接复用；**输入要按 pane 归属**，否则一次按键插两次。
+- 纯文本 body 现在写死 `let index = self.active`（`src/configure/plain/body.rs`），
+  且读 `self.find.*`、`self.settings.*`。做 pane 化时先把它参数化成 `viewer_body_at(index, pane)`。
+- 版面顺序在 `src/app/ui/frame.rs::frame_body`：侧栏 → 大纲列（`outline_width` clamp 160–520、
+  ≤正文 60%）→ `find_band`。伴随列在这里扣宽度，**必须在正文之后注册命中测试**（后注册者赢）。
+- Markdown 自己的列在 `src/configure/markdown_outline_panel.rs::widths/outline_column`
+  （`MEASURE = 780.0`、`MARGIN = 28.0`），它的 `outline_width` 只在 `outline.len() > 1` 时非 0。
+
+## 阶段
+
+1. **Pane 抽取**：`TabView` 增加 `side: Option<Box<Pane>>`（只放两 pane 需要的缓存，主 pane 保持现有字段
+   不动，避免 249 处 `state.view.X` 全改）；`ViewSettings` 从 `Pane` 取值的那一半写成构造函数。
+2. **Markdown 源码栏**：`markdown/mod.rs::draw` 在 `compare && 有源码能力` 时分左右两半；
+   左 = 页面（宽度减半、隐藏它自己的大纲列），右 = 源码 pane（等宽、行号、可编辑）。
+   分隔条拖动改 `settings.source_width`。
+3. **联动**：两半共享同一个 `Doc`，选区天然共享（同一份字节）；滚动按行/块对位互相跟；
+   焦点在某半时另一半插入符画成细线不闪。
+4. **铺开**：表格 / JSON / SVG 各自只要「声明 `Source` 能力 + 提供不编辑时也能画的 body」。
+5. **收口**：`--cmd compare on|off` 回报里说明当前配置是否支持、窄窗（<1200 逻辑点）源码栏收窄到 260 并关行号、
+   文档与 release。
+
+## 每一阶段的定义
+
+- 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked`。
+- 提交：Conventional Commits 英文祈使句 ≤50 字符。
+- release：PowerShell `$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'jo-build'; cargo build --release --locked`
+  再复制到 `target/release/just-open.exe` 并核 sha256（`$TEMP/jo-build` 被中断过就整目录重删重编）。
+- 实机：窗口 topmost 1500×982、截图可能是 1× 或 2×；夹具必须 ≥2 个标题（`outline_width` 的出现条件）。
+
+## 已落地
+
+- `settings.compare`（读/写/默认/`settings get compare`/`--cmd compare on|off`）、视图 → 对照 勾选项、
+  `Glyph::Compare` 图标。提交 `7db23a3 feat: give the source column a switch to live behind`。
