@@ -38,7 +38,7 @@ impl super::markdown::MarkdownRender {
                 side.offset = row as f32 * row_height;
             }
         }
-        crate::configure::compare_column::column(ui, view, width, &band);
+        crate::configure::compare_column::column(ui, view, width, &band, true);
     }
 
     /// The source row the page's top edge is over, and that row's bytes, as the one mark to show.

@@ -66,14 +66,13 @@ impl Render for CsvRender {
         let mut commit: Option<(usize, usize)> = None;
         let mut cancel_edit = false;
         // The source column, when the reader asked for it, takes the left of the row.
-        let row_width = ui.available_width();
-        let source =
-            crate::configure::compare_column::width(ui.ctx(), self.compare_width, row_width);
-        let row_width = (row_width - source).max(1.0);
+        let full = ui.available_width();
+        let source = crate::configure::compare_column::width(ui.ctx(), self.compare_width, full);
         let mut scrolled = 0.0;
         ui.horizontal_top(|ui| {
             if source > 0.0 {
-                crate::configure::compare_column::column(ui, view, source, &[]);
+                let editable = view.editable;
+                crate::configure::compare_column::column(ui, view, source, &[], editable);
             }
             let mut area = egui::ScrollArea::vertical().id_salt("csv-view");
             if pending {
@@ -305,7 +304,7 @@ impl Render for CsvRender {
             crate::configure::compare_column::draw_divider(
                 ui,
                 source,
-                row_width,
+                full,
                 &palette,
                 &mut self.compare_width,
             );

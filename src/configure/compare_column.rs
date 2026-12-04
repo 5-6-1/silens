@@ -32,6 +32,7 @@ pub(crate) fn width(ctx: &egui::Context, stored: Option<f32>, total: f32) -> f32
 /// that started on top of the source would overlap every line of it.
 pub(crate) fn column(
     ui: &mut Ui, view: &mut crate::configure::View<'_>, width: f32, marks: &[(usize, usize)],
+    editable: bool,
 ) {
     let (strip, _) = ui.allocate_exact_size(
         egui::vec2(width, ui.available_height().max(400.0)),
@@ -57,7 +58,7 @@ pub(crate) fn column(
         palette: &palette,
         offset: side.offset,
         x_offset: side.x_offset,
-        editable: true,
+        editable,
         caret: true,
         highlight: None,
         matches: marks,

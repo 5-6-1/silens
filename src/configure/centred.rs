@@ -42,7 +42,11 @@ pub(crate) fn column(ui: &mut Ui, wanted: f32, air: f32, add: impl FnOnce(&mut U
         egui::pos2(ui.cursor().min.x + left(space.x, width), ui.cursor().min.y),
         egui::vec2(width, space.y),
     );
-    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+    // Top-down whatever the caller's layout is: a caption above a table has to stack, and a
+    // page wrapped in a horizontal row would otherwise put them side by side.
+    let mut child = ui.new_child(
+        egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::top_down(egui::Align::Min)),
+    );
     child.set_clip_rect(ui.clip_rect().intersect(rect));
     add(&mut child);
 }

@@ -68,6 +68,11 @@ impl App {
         let scroll;
         // The live buffer and the companion column's caches live on the same tab as the offsets,
         // borrowed as two fields so one `get_mut` can hand out both.
+        // A read-only tab (JSON, a table, a drawing) keeps its text in the document, not in an
+        // editor. The source column still has to show those bytes, so a thin buffer is made for
+        // the frame; a big one is left alone rather than cloned on every paint.
+        const LOAN_LIMIT: usize = 4 << 20;
+        let mut loaned: Option<crate::app::edit::doc::Doc> = None;
         let (editor, side) = match state.get_mut(index) {
             Some(state) => {
                 // The companion column only exists while the reader asked for it: one `Pane` per
@@ -80,6 +85,14 @@ impl App {
             }
             None => (None, None),
         };
+        if compare
+            && editor.is_none()
+            && let Data::Text(text) = doc.data()
+            && text.text.len() <= LOAN_LIMIT
+        {
+            loaned = Some(crate::app::edit::doc::Doc::new(text.text.clone()));
+        }
+        let editor = editor.or(loaned.as_mut());
         let (reached_end, edited) = {
             let mut view = configure::View {
                 editor,
