@@ -17,6 +17,13 @@ pub(crate) enum Unset {
     Unknown,
     /// The key exists; this value is not one it can hold.
     Value,
+    /// The key names a suffix with a dot in it.
+    ///
+    /// A suffix here is a file's *last* extension (`x.tar.gz` is `gz`), so `rule.tar.gz.size`
+    /// could be written, read back, and never match a file — the file would have to be called
+    /// `x.tar.gz` *and* the tab's suffix be `tar.gz`, which it never is. Refusing the dot is the
+    /// only honest answer.
+    Dotted,
 }
 
 impl Settings {
@@ -129,6 +136,9 @@ impl Settings {
                 let Some((suffix, field)) = key.trim_start_matches("rule.").rsplit_once('.') else {
                     return Err(Unset::Unknown);
                 };
+                if suffix.contains('.') {
+                    return Err(Unset::Dotted);
+                }
                 if value.is_empty() {
                     if let Some(values) = self.rule.get_mut(suffix) {
                         values.remove(field);
@@ -172,6 +182,9 @@ impl Settings {
                     "syntax" => &mut self.syntax,
                     _ => return Err(Unset::Unknown),
                 };
+                if table != "typography" && name.contains('.') {
+                    return Err(Unset::Dotted);
+                }
                 if value.is_empty() {
                     map.remove(name);
                 } else {

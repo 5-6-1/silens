@@ -109,16 +109,32 @@ fn a_rule_for_a_suffix_round_trips_through_the_file() {
     assert!(settings.set("rule.log.size", "16").is_ok());
     assert!(settings.set("rule.log.wrap", "1").is_ok());
     assert_eq!(settings.get("rule.log.size").as_deref(), Some("16"));
-    // A suffix with a dot keeps its dots: only the last part names the parameter.
-    assert!(settings.set("rule.tar.gz.size", "11").is_ok());
     let back = Settings::parse(&settings.render());
     assert_eq!(back.rule["log"]["size"], 16.0);
     assert_eq!(back.rule["log"]["wrap"], 1.0);
-    assert_eq!(back.rule["tar.gz"]["size"], 11.0);
     // Clearing the field, then the last field, leaves nothing behind.
     assert!(settings.set("rule.log.size", "").is_ok());
     assert_eq!(settings.get("rule.log.size"), None);
     assert!(settings.set("rule.log.wrap", "").is_ok());
     assert!(!settings.rule.contains_key("log"), "an empty suffix is not written");
     assert!(settings.set("rule.log.size", "big").is_err(), "a rule holds a number");
+}
+
+/// A suffix is a file's last extension, so a key may not spell two of them.
+///
+/// `rule.tar.gz.size` used to be accepted and written: it matched the tab suffix `tar.gz`, which
+/// no file has (`x.tar.gz` is `gz`), so the value was stored, read back, and never applied.
+#[test]
+fn a_key_may_not_spell_a_suffix_with_a_dot_in_it() {
+    let mut settings = Settings::default();
+    assert_eq!(settings.set("rule.tar.gz.size", "11"), Err(Unset::Dotted));
+    assert_eq!(settings.set("config_for.tar.gz", "只读"), Err(Unset::Dotted));
+    assert_eq!(settings.set("syntax.min.js", "javascript"), Err(Unset::Dotted));
+    assert!(!settings.rule.contains_key("tar.gz"), "a refused key writes nothing");
+    assert!(settings.config_for.is_empty() && settings.syntax.is_empty());
+    // The last segment on its own is the key that does match such a file.
+    assert!(settings.set("rule.gz.size", "11").is_ok());
+    assert!(settings.set("config_for.gz", "只读").is_ok());
+    // A configuration name is not a suffix and keeps its dots, if it ever has any.
+    assert!(settings.set("typography.默认", "1,15,1").is_ok());
 }

@@ -26,7 +26,7 @@ impl App {
                         .hint_text("自动"),
                 )
                 .on_hover_text(
-                    "留空：按后缀自动识别\n\
+                    "留空：按扩展名自动识别\n\
                      text：不上色\n\
                      语言：rs / rust / python / cpp …（扩展名或语法名都行）",
                 );

@@ -27,7 +27,7 @@ just-open --cmd find TARGET     # 在当前文件里查找，读回命中行号�
 | `insert <row> <column> <text>` | `inserted at <byte>, caret <byte>`；行号 1 基，列是字符列 |
 | `replace <query> <text>` | `replaced <n>`（字面量替换全部） |
 | `config [name]` | `<规范名>`；不带名字是查询当前配置；不认识的名字报 `error: 没有这个配置：…` |
-| `syntax [lang]` | `<后缀> -> <语言>`；不带语言是查询，`syntax 自动` 清除设置并回到自动 |
+| `syntax [lang]` | `<扩展名> -> <语言>`；不带语言是查询，`syntax 自动` 清除设置并回到自动 |
 | `save` | `saved` |
 | `fold [line]` | `folds <n> rows hidden <m>`；1 基行，省略用光标行，已折叠则该块展开。块的边界按后缀的规则算：Rust/JSON 数花括号，Python/YAML 按缩进，Ruby/Lua/Elixir 认 `def`…`end` |
 | `unfold` | `unfolded <n>`（打开的折叠数） |
@@ -157,8 +157,8 @@ false
 $ just-open --cmd settings set theme dark
 theme = dark
 $ just-open --cmd settings set config_for.txt Markdown
-$ just-open --cmd settings set config_for.txt     # 空值删掉这条后缀规则
-$ just-open --cmd settings set rule.log.size 16   # 所有 .log 用 16 号字
+$ just-open --cmd settings set config_for.txt     # 空值删掉这条扩展名规则
+$ just-open --cmd settings set rule.log.size 16   # 所有 .log 用 16 号字（这里是「扩展名」）
 $ just-open --cmd settings get rule.log.size
 16
 $ just-open --cmd settings set key.wrap ctrl+shift+w   # 换行改用自己习惯的键
@@ -167,7 +167,10 @@ error: 没有这个设置：nope     # 退出码 1
 ```
 
 `set` 立即对当前窗口生效（字号重建字体、主题重绘、换行参数重排），并写入文件。
-`rule.<后缀>.<参数>` 是后缀自己的排版规则，参数名与该配置面板上的键一致；写错参数名会被忽略。
+`rule.<扩展名>.<参数>` 是这种扩展名自己的排版规则，参数名与该配置面板上的键一致；
+写错参数名会被忽略，而扩展名里带句点（如 `rule.tar.gz.size`）会被当场拒绝并给出
+正确的写法 —— 这里的「扩展名」指文件名的**最后一段**，`x.tar.gz` 的扩展名是 `gz`，
+`config_for` 与 `syntax` 同样如此。
 `key.<动作> = <组合键>` 改绑一个已有动作的按键，写法如 `ctrl+shift+s`、`alt+left`、`f2`
 （`ctrl` / `cmd` / `mod` 是同一个修饰键）；动作名见 `--cmd help` 里列出的那些。写错的动作名或
 组合键会被 `set` 拒绝，不会留一个按了没反应的绑。自己绑的键先于内置快捷键判定，所以绑同键

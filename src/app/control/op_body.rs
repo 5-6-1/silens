@@ -105,7 +105,7 @@ impl App {
 
     pub(super) fn op_syntax(&mut self, language: &str) -> Reply {
         let Some(suffix) = self.active_suffix() else {
-            return Reply::error("这个标签没有后缀，无法指定语法");
+            return Reply::error("这个标签没有扩展名，无法指定语法");
         };
         // No argument asks a question; it used to answer one by silently deleting the setting,
         // which is the same shape of accident as `close` throwing a tab away. Clearing is now
@@ -160,6 +160,10 @@ impl App {
                 crate::settings::Unset::Value => {
                     Reply::error(format!("这个值不能用：{} = {}{}", key, value, hint_for(key)))
                 }
+                crate::settings::Unset::Dotted => Reply::error(format!(
+                    "扩展名里不能再有句点：{key}（这里说「扩展名」指文件名的最后一段，x.tar.gz 是 gz）{}",
+                    dotted_advice(key)
+                )),
             };
         }
         // The font may have changed size or family, and a text configuration has to re-lay out.
@@ -269,6 +273,27 @@ fn hint_for(key: &str) -> &'static str {
         "tab_width" => "（1 到 16）",
         "renderer" => "（auto / glow / wgpu / software）",
         _ => "",
+    }
+}
+
+/// The same key with only its last suffix segment kept, so the refusal comes with a way out.
+fn dotted_advice(key: &str) -> String {
+    // `rule.<suffix>.<field>` keeps its field, `config_for.<suffix>` / `syntax.<suffix>` do not.
+    let (scope, suffix, field) = if let Some(rest) = key.strip_prefix("rule.") {
+        match rest.rsplit_once('.') {
+            Some((suffix, field)) => ("rule", suffix, Some(field)),
+            None => return String::new(),
+        }
+    } else {
+        match key.split_once('.') {
+            Some((table, suffix)) if table != "typography" => (table, suffix, None),
+            _ => return String::new(),
+        }
+    };
+    let last = suffix.rsplit('.').next().unwrap_or(suffix);
+    match field {
+        Some(field) => format!("；想给这种文件用就写 {scope}.{last}.{field}"),
+        None => format!("；想给这种文件用就写 {scope}.{last}"),
     }
 }
 

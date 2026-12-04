@@ -189,8 +189,8 @@ impl App {
             if admitted.len() > 1 {
                 ui.separator();
                 let said = match &remembered {
-                    Some(kept) => format!("「{kept}」是这个后缀记住的选择；点这一行交还给它"),
-                    None => format!("按后缀自动选，现在是「{name}」；点上面任一行改为手选"),
+                    Some(kept) => format!("「{kept}」是这个扩展名记住的选择；点这一行交还给它"),
+                    None => format!("按扩展名自动选，现在是「{name}」；点上面任一行改为手选"),
                 };
                 let mark = following.then_some(Glyph::Check);
                 if Self::menu_row_icon(ui, mark, "跟随文件类型", "") && !following {
