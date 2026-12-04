@@ -19,6 +19,8 @@ pub struct SvgRender {
     /// what it means for every other picture: one pixel of the file to one point on the screen.
     /// Without it the raster was always as wide as the panel, and `原始大小` could not be truthful.
     natural: Option<(std::path::PathBuf, egui::Vec2)>,
+    /// A width the reader dragged the source column to, in points.
+    compare_width: Option<f32>,
 }
 
 /// The width the rasteriser is asked for: the viewport at the requested zoom, with a floor so
@@ -52,10 +54,6 @@ impl Render for SvgRender {
         // 900 point window belongs in the middle, not against the top-left corner.
         let size = natural.map(|size| size * zoom);
         let width_air = size.map_or(0.0, |size| ((ui.available_size().x - size.x) * 0.5).max(0.0));
-        let space = ui.available_size();
-        let air = size.map_or(egui::Vec2::ZERO, |size| {
-            egui::vec2(width_air, ((space.y - size.y) * 0.5).max(0.0))
-        });
         if natural.is_none() {
             // The first frame has no size yet; ask for the frame that can centre it.
             ui.ctx().request_repaint();
@@ -66,60 +64,90 @@ impl Render for SvgRender {
         // sheet, which is not where a reader looks when they want to see a diagram larger.
         super::zoom_row::row(ui, view, zoom * 100.0, width_air);
 
-        let place = |ui: &mut Ui, image: (egui::TextureId, egui::Vec2)| {
-            ui.add_space(air.y);
-            ui.horizontal(|ui| {
-                ui.add_space(air.x);
-                pan_image(ui, image);
+        // The source column, when the reader asked for it, takes the left of the row; the zoom
+        // row above it stays the full width, because it belongs to the picture.
+        let rows_width = ui.available_width();
+        let source_width =
+            crate::configure::compare_column::width(ui.ctx(), self.compare_width, rows_width);
+        let rows_width = (rows_width - source_width).max(1.0);
+        let palette = *view.palette;
+        let mut scrolled = 0.0;
+        ui.horizontal_top(|ui| {
+            if source_width > 0.0 {
+                crate::configure::compare_column::column(ui, view, source_width, &[]);
+            }
+            let space = ui.available_size();
+            let air = size.map_or(egui::Vec2::ZERO, |size| {
+                egui::vec2(((space.x - size.x) * 0.5).max(0.0), ((space.y - size.y) * 0.5).max(0.0))
             });
-        };
-        let mut area = egui::ScrollArea::both().id_salt("svg-view");
-        if pending {
-            area = area.vertical_scroll_offset(offset);
-        }
-        let scroll = area.auto_shrink([false, false]).show(ui, |ui| {
-            let Some(path) = source.as_ref() else {
-                ui.label(
-                    RichText::new("归档内的 SVG 暂不支持渲染").size(13.0).color(view.palette.text2),
-                );
-                return;
+            let place = |ui: &mut Ui, image: (egui::TextureId, egui::Vec2)| {
+                ui.add_space(air.y);
+                ui.horizontal(|ui| {
+                    ui.add_space(air.x);
+                    pan_image(ui, image);
+                });
             };
-
-            let modified = std::fs::metadata(path).and_then(|meta| meta.modified()).ok();
-            let key = cache_key(path, modified, target_width, pixels_per_point);
-
-            let cached = view.cache.entry(&key).and_then(|artifact| artifact.texture.clone());
-            if let Some(texture) = cached {
-                let size = texture.size_vec2() / pixels_per_point;
-                place(ui, (texture.id(), size));
-                return;
+            let mut area = egui::ScrollArea::both().id_salt("svg-view");
+            if pending {
+                area = area.vertical_scroll_offset(offset);
             }
-
-            match rasterize(path, target_width, pixels_per_point) {
-                Ok((image, drawn, own)) => {
-                    // The file's own size, not the raster's: the first raster is panel-wide, and
-                    // storing that would make 100% mean "as wide as the window" forever.
-                    measured = Some(own);
-                    let handle = ui.ctx().load_texture(&key, image, egui::TextureOptions::LINEAR);
-                    let bytes =
-                        (drawn.x * drawn.y * pixels_per_point * pixels_per_point * 4.0) as usize;
-                    view.cache.put(key, Artifact { texture: Some(handle.clone()), bytes });
-                    place(ui, (handle.id(), drawn));
-                }
-                Err(error) => {
+            let scroll = area.auto_shrink([false, false]).show(ui, |ui| {
+                let Some(path) = source.as_ref() else {
                     ui.label(
-                        RichText::new(format!("SVG 渲染失败：{error}"))
+                        RichText::new("归档内的 SVG 暂不支持渲染")
                             .size(13.0)
-                            .color(view.palette.error),
+                            .color(view.palette.text2),
                     );
+                    return;
+                };
+
+                let modified = std::fs::metadata(path).and_then(|meta| meta.modified()).ok();
+                let key = cache_key(path, modified, target_width, pixels_per_point);
+
+                let cached = view.cache.entry(&key).and_then(|artifact| artifact.texture.clone());
+                if let Some(texture) = cached {
+                    let size = texture.size_vec2() / pixels_per_point;
+                    place(ui, (texture.id(), size));
+                    return;
                 }
-            }
+
+                match rasterize(path, target_width, pixels_per_point) {
+                    Ok((image, drawn, own)) => {
+                        // The file's own size, not the raster's: the first raster is panel-wide, and
+                        // storing that would make 100% mean "as wide as the window" forever.
+                        measured = Some(own);
+                        let handle =
+                            ui.ctx().load_texture(&key, image, egui::TextureOptions::LINEAR);
+                        let bytes = (drawn.x * drawn.y * pixels_per_point * pixels_per_point * 4.0)
+                            as usize;
+                        view.cache.put(key, Artifact { texture: Some(handle.clone()), bytes });
+                        place(ui, (handle.id(), drawn));
+                    }
+                    Err(error) => {
+                        ui.label(
+                            RichText::new(format!("SVG 渲染失败：{error}"))
+                                .size(13.0)
+                                .color(view.palette.error),
+                        );
+                    }
+                }
+            });
+            scrolled = scroll.state.clamped_offset().y;
         });
+        if source_width > 0.0 {
+            crate::configure::compare_column::draw_divider(
+                ui,
+                source_width,
+                rows_width,
+                &palette,
+                &mut self.compare_width,
+            );
+        }
 
         if let (Some(size), Some(path)) = (measured, source) {
             self.natural = Some((path, size));
         }
-        view.scroll_offset = scroll.state.clamped_offset().y;
+        view.scroll_offset = scrolled;
         view.reached_end = true;
     }
 
@@ -211,7 +239,7 @@ impl Identity for SvgConfigure {
 impl crate::configure::Configure for SvgConfigure {}
 impl RenderConfigure for SvgConfigure {
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
-        Some(Box::new(SvgRender { natural: None }))
+        Some(Box::new(SvgRender { natural: None, compare_width: None }))
     }
 
     fn opens_rendered(&self) -> bool {

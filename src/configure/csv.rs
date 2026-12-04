@@ -32,6 +32,8 @@ pub struct CsvRender {
     focus: bool,
     /// The parse is the expensive part of a frame: keep it until the text changes.
     parsed: Option<(u64, Vec<Vec<String>>)>,
+    /// A width the reader dragged the source column to, in points.
+    compare_width: Option<f32>,
 }
 
 /// Height of the header row: a fixed number, so the first data row sits where it always did.
@@ -89,6 +91,7 @@ impl RenderConfigure for CsvConfigure {
             measured: None,
             focus: false,
             parsed: None,
+            compare_width: None,
         }))
     }
 
