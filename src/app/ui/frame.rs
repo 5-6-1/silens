@@ -112,6 +112,8 @@ impl App {
         }
         let trace = std::env::var_os("JUST_OPEN_TIMING").is_some();
         let phase = std::time::Instant::now();
+        // A window-level switch: the page that renders the file is the one that reads it back.
+        crate::app::view::companion::publish(&ctx, self.settings.compare);
         self.handle_keys(&ctx);
         let keys_ms = phase.elapsed().as_secs_f64() * 1000.0;
         let phase = std::time::Instant::now();

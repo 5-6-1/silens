@@ -185,6 +185,11 @@ impl Render for MarkdownRender {
             .chapter(offset - look_ahead)
             .and_then(|index| outline.get(index).map(|heading| heading.id.clone()));
         let total = ui.available_width();
+        // The source column takes its width before the page measures itself, and the page's own
+        // outline steps aside while it is shown: two side columns leave no page in the middle.
+        let source = self.source_width(ui.ctx(), total);
+        let total = (total - source).max(1.0);
+        let outline = if source > 0.0 { Vec::new() } else { outline };
         let (outline_width, column, pad) = self.widths(total, &outline);
 
         let mut area = egui::ScrollArea::vertical().id_salt("markdown-view");
@@ -205,7 +210,8 @@ impl Render for MarkdownRender {
                 );
             }
             ui.add_space(pad);
-            let scroll = area.auto_shrink([false, false]).show(ui, |ui| {
+            let mut page_ui = super::markdown_compare::page_area(ui, total, pad);
+            let scroll = area.auto_shrink([false, false]).show(&mut page_ui, |ui| {
                 // A drag that reached the edge asked for this frame to walk the page; the request
                 // is taken here, inside the area, because that is the only place it can be spent.
                 page_follow::walk(ui);
@@ -293,6 +299,9 @@ impl Render for MarkdownRender {
                 page_frame::report(ui, start, bottom);
             });
             scrolled = scroll.state.clamped_offset().y;
+            if source > 0.0 {
+                self.source_strip(ui, source, &blocks_of, &palette);
+            }
         });
         if let Some(origin) = origin_seen {
             // The page's geometry, so a click and the caret speak file bytes.

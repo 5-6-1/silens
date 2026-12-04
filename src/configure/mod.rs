@@ -13,6 +13,7 @@ pub(crate) mod image_size;
 mod json;
 mod mappings;
 pub(crate) mod markdown;
+mod markdown_compare;
 mod markdown_outline;
 mod markdown_outline_panel;
 mod overlay;
