@@ -11,7 +11,7 @@
 
 use egui::{RichText, Ui};
 
-use super::hex_select::{Metrics, byte_at, offset_digits, row_parts};
+use super::hex_select::{Column, Metrics, byte_at, column_at, offset_digits, row_parts, spelled};
 use super::{Identity, Parameter, Render, RenderConfigure, View};
 use just_open::types::document::Document;
 
@@ -29,6 +29,8 @@ pub struct HexRender {
     anchor: Option<u64>,
     /// The byte the pointer last landed on.
     focus: Option<u64>,
+    /// The column the drag started in: it decides whether a copy says `41 42` or `AB`.
+    spelling: Column,
 }
 
 impl HexRender {
@@ -98,24 +100,27 @@ impl Render for HexRender {
                 if let Some(pos) = response.interact_pointer_pos() {
                     let byte = byte_at(pos, origin, &metrics, row_height, rows, size);
                     if response.drag_started() || response.clicked() {
-                        self.anchor = Some(byte);
-                        self.focus = Some(byte);
+                        // The offset column is where a byte lives, not a spelling of it: a press
+                        // there starts nothing, so one click cannot paint the whole row.
+                        if let Some(column) = column_at(pos, origin, &metrics) {
+                            self.anchor = Some(byte);
+                            self.focus = Some(byte);
+                            self.spelling = column;
+                        }
                     } else if response.dragged() {
                         self.focus = Some(byte);
                     }
                 }
                 let selected = self.selected();
                 // A selection is only worth making if it can leave the window: `C-c` copies the
-                // chosen bytes as the same lowercase pairs the dump shows.
+                // chosen bytes the way the column it was dragged in spells them.
                 if let Some((from, to)) = selected {
                     let asked = ui
                         .input(|input| input.modifiers.command && input.key_pressed(egui::Key::C));
                     if asked {
                         let len = ((to - from + 1).min(1 << 20)) as usize;
                         if let Ok(bytes) = source.read_range(from, len) {
-                            let hex =
-                                bytes.iter().map(|byte| format!("{byte:02x}")).collect::<Vec<_>>();
-                            ui.ctx().copy_text(hex.join(" "));
+                            ui.ctx().copy_text(spelled(self.spelling, &bytes));
                         }
                         ui.input_mut(|input| {
                             input.consume_key(egui::Modifiers::COMMAND, egui::Key::C);

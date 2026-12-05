@@ -10,6 +10,19 @@ pub(crate) const HEX_CELLS: f32 = 3.0;
 /// The gap that splits a row into two halves of eight, as every dump does.
 pub(crate) const HALF_GAP_AT: usize = PER_ROW / 2;
 
+/// The part of a dump row a selection was made in.
+///
+/// A byte has two spellings on one row — the hex pair and the character — and copying is the one
+/// place where the choice matters: a reader who drags across `41 42` wants `41 42`, one who drags
+/// across `AB` wants `AB`. The offset column is not a spelling of the byte, it is where it lives,
+/// so it never starts a selection.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Column {
+    #[default]
+    Hex,
+    Text,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Metrics {
     pub(crate) char_w: f32,
@@ -60,6 +73,34 @@ pub(crate) fn byte_at(
     byte.min(size.saturating_sub(1))
 }
 
+/// Which column the pointer is over, or `None` in the offset gutter.
+///
+/// The gutter is left out on purpose: a press there is a press on the row, not on a spelling of a
+/// byte, and one press turning the whole row blue reads as "everything got selected".
+pub(crate) fn column_at(pos: egui::Pos2, origin: egui::Pos2, metrics: &Metrics) -> Option<Column> {
+    let x = pos.x - origin.x;
+    if x >= metrics.ascii_start {
+        Some(Column::Text)
+    } else if x >= metrics.hex_start {
+        Some(Column::Hex)
+    } else {
+        None
+    }
+}
+
+/// The character column's text for these bytes: what is drawn, so a copy says what was seen.
+pub(crate) fn text_of(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| printable(*byte)).collect()
+}
+
+/// The clipboard text for these bytes, spelled the way the column they were chosen in spells them.
+pub(crate) fn spelled(spelling: Column, bytes: &[u8]) -> String {
+    match spelling {
+        Column::Hex => bytes.iter().map(|byte| format!("{byte:02x}")).collect::<Vec<_>>().join(" "),
+        Column::Text => text_of(bytes),
+    }
+}
+
 /// How many hex digits the offset column needs, never fewer than eight.
 pub(crate) fn offset_digits(size: u64) -> usize {
     let mut digits = 1;
@@ -102,7 +143,7 @@ pub(crate) fn row_parts(bytes: &[u8]) -> (String, String) {
 }
 
 /// A byte as the character column shows it: the printable ASCII range, and a dot for the rest.
-fn printable(byte: u8) -> char {
+pub(crate) fn printable(byte: u8) -> char {
     match byte {
         0x20..=0x7e => byte as char,
         _ => '.',
@@ -183,5 +224,31 @@ mod tests {
         // Twenty bytes is two rows; a press on the far half of the second row is byte 19, not 31.
         let far = egui::pos2(metrics.ascii_start + 15.0 * 8.0, 9.0 * 18.0);
         assert_eq!(byte_at(far, origin, &metrics, 18.0, 2, 20), 19);
+    }
+
+    #[test]
+    fn the_column_a_press_was_made_in_is_read_back_from_the_same_metrics() {
+        let metrics = metrics();
+        let origin = egui::pos2(100.0, 50.0);
+        let hex = egui::pos2(origin.x + metrics.hex_start + 2.0, origin.y + 4.0);
+        assert_eq!(column_at(hex, origin, &metrics), Some(Column::Hex));
+        let text = egui::pos2(origin.x + metrics.ascii_start + 3.0 * 8.0, origin.y + 4.0);
+        assert_eq!(column_at(text, origin, &metrics), Some(Column::Text));
+        // The offset gutter spells no byte, so it starts no selection.
+        let gutter = egui::pos2(origin.x + 8.0, origin.y + 4.0);
+        assert_eq!(column_at(gutter, origin, &metrics), None);
+    }
+
+    #[test]
+    fn a_text_copy_says_what_the_reader_saw_in_the_text_column() {
+        assert_eq!(text_of(b"AB\x00\xffcd"), "AB..cd");
+        assert_eq!(text_of(&[0x20, 0x7e, 0x7f]), " ~.");
+    }
+
+    #[test]
+    fn a_copy_spells_the_bytes_the_way_its_column_does() {
+        let bytes = b"AB\x00";
+        assert_eq!(spelled(Column::Hex, bytes), "41 42 00");
+        assert_eq!(spelled(Column::Text, bytes), "AB.");
     }
 }

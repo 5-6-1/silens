@@ -124,6 +124,10 @@ mod gui_pointer_truth_tests;
 mod gui_undo_tests;
 
 #[cfg(test)]
+#[path = "gui_hex_tests.rs"]
+mod gui_hex_tests;
+
+#[cfg(test)]
 #[path = "gui_edit_group_tests.rs"]
 mod gui_edit_group_tests;
 
