@@ -52,6 +52,9 @@ mod gui_markdown_tests;
 #[path = "gui_link_tests.rs"]
 mod gui_link_tests;
 
+#[path = "gui_find_card_tests.rs"]
+mod gui_find_card_tests;
+
 mod gui_choose_tests;
 #[cfg(test)]
 #[path = "gui_chord_tests.rs"]

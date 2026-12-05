@@ -14,23 +14,9 @@ const ROW: f32 = 26.0;
 /// more than a query ever needs.
 const FIELD_W: f32 = 180.0;
 
-/// The height the card asks the page to keep for it.
-///
-/// A card that floats over the first line hides the very words a reader opened the card to find:
-/// on a document whose first line is its title, the title was cut to `Test Docume…`. So while the
-/// card is open the page gives up one row at the top of its column, and the card sits in it. Two
-/// rows when the replacement is showing.
-pub(crate) fn card_height(replace_open: bool) -> f32 {
-    // The frame's own margins (6 top + 6 bottom) plus one row per line the card shows.
-    let rows = if replace_open { 2.0 * ROW + 3.0 } else { ROW };
-    rows + 12.0
-}
-
 impl App {
     /// Draw the card, if it is open, in the top right of `body`.
-    pub(crate) fn find_bar(
-        &mut self, ctx: &egui::Context, body: egui::Rect, band: Option<egui::Rect>,
-    ) {
+    pub(crate) fn find_bar(&mut self, ctx: &egui::Context, body: egui::Rect) {
         // A pending search must produce a frame, or it waits for the next keystroke.
         if self.find.pending.is_some() {
             ctx.request_repaint_after(std::time::Duration::from_millis(160));
@@ -63,15 +49,13 @@ impl App {
 
         let mut action = 0u8;
         let mut toggle_replace = false;
-        // Docked in its own row, the card does not move: the row is where it lives. Without a row
-        // (a body too small to give one up) it floats and can be dragged away by its margin.
+        // The card floats over the page's top right corner and stays where a reader put it: it is
+        // a layer, not a row, so the page underneath keeps its full height and its first line.
         let card = egui::Area::new(egui::Id::unique("find-card"))
             .order(egui::Order::Foreground)
-            .pivot(egui::Align2::RIGHT_TOP);
-        let card = match band {
-            Some(band) => card.fixed_pos(egui::pos2(band.right() - 12.0, band.top() + 5.0)),
-            None => card.default_pos(body.right_top() + egui::vec2(-12.0, 8.0)).movable(true),
-        };
+            .pivot(egui::Align2::RIGHT_TOP)
+            .default_pos(body.right_top() + egui::vec2(-12.0, 8.0))
+            .movable(true);
         card.constrain(true).show(ctx, |ui| {
             let frame = theme::floating().inner_margin(egui::Margin::symmetric(8, 6));
             frame.show(ui, |ui| {
