@@ -96,9 +96,17 @@ enum Companion {
   顺带修好 `centred::column` 在横向容器里不换行的 bug（标题与表头曾并排、表体一行不画）。
   提交 `aec3529 feat: lend the source column to read-only pages`。
 
+- 阶段 4（图片的事实栏）：图片没有文字层可镜像（会画出二进制头），所以那一列说的是「这个文件是什么」——
+  文件名、格式、像素尺寸、磁盘大小、完整路径；用的是同一条列与同一条可拖分隔条。
+  `src/configure/compare_column.rs` 的 `info(ui, width, rows, palette)`，`src/configure/image.rs` 的
+  `info_rows`/`readable_size`。顺带修好图片在列里的排版：横向行里 `ui.available_size().y` 是 0，
+  图片区被整块裁掉（现在是显式给列的真实尺寸），居中改用可见视口宽度、并把 `item_spacing.x` 归零。
+  提交 `1ca4621 feat: put a picture's facts in the side column`、`88f7f24 fix: centre a picture in the column it is given`。
+
 ## 还没做
 
 - 源码栏里的 helix 键位（`keys::helix_*` 目前只认页面那一侧；源码栏走的是普通文本键）。
 - 反向联动（在源码栏滚动/移动光标时，让页面跳到对应块）。
-- 图片的 `Info` 栏（尺寸/色彩/路径）。
+- 图片 `Info` 栏现在还差「位深 / 色彩空间」（要解开像素格式，今天只报了尺寸、大小、路径）；
+  分隔条的 `Id` 仍按应用而不是按标签区分，两个标签同时开对照时分隔条会打架。
 - 表格页的分隔条位置与 Markdown 共用同一个 `Id`，两个标签同时开对照时分隔条会打架（已知，未修）。
