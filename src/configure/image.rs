@@ -37,9 +37,17 @@ impl Render for ImageRender {
         }
         let palette = *view.palette;
         let rows = info_rows(view);
+        // The picture is measured from the space it is given: inside a horizontal row the
+        // available height would be the row's own, which is nothing until something is in it.
+        let body = egui::vec2(
+            (total - column - super::compare_column::DIVIDER).max(1.0),
+            ui.available_height(),
+        );
         ui.horizontal_top(|ui| {
             super::compare_column::info(ui, column, &rows, &palette);
-            self.picture(ui, view);
+            ui.allocate_ui_with_layout(body, egui::Layout::top_down(egui::Align::Min), |ui| {
+                self.picture(ui, view)
+            });
         });
         super::compare_column::draw_divider(ui, column, total, &palette, &mut self.compare_width);
     }
@@ -76,19 +84,25 @@ impl ImageRender {
         if pending {
             area = area.vertical_scroll_offset(offset);
         }
-        let space = ui.available_size();
-        let air = egui::vec2(width_air, ((space.y - size.y) * 0.5).max(0.0));
         if self.drawn == egui::Vec2::ZERO {
             // The first frame cannot know the size yet; ask for the frame that can put it right.
             ui.ctx().request_repaint();
         }
         let scroll = area.auto_shrink([false, false]).show(ui, |ui| {
-            ui.add_space(air.y);
+            // Centre in the viewport the reader can see, not in the row's own idea of its
+            // width: the two differ by the scrollbar, and a picture centred in the wider one
+            // sits a few points right of where it looks centred.
+            let shown = ui.clip_rect();
+            let air_y = ((shown.height() - size.y) * 0.5).max(0.0);
+            ui.add_space(air_y);
             // `fit_to_original_size` keeps the picture at its own resolution and scales from
             // there, so 100% is one image pixel per point.
             let response = ui
                 .horizontal(|ui| {
-                    ui.add_space(air.x);
+                    // No gap between the air and the picture: the centring is arithmetic, and a
+                    // widget spacing added after it would push the picture off centre.
+                    ui.spacing_mut().item_spacing.x = 0.0;
+                    ui.add_space(((shown.width() - size.x) * 0.5).max(0.0));
                     ui.add(
                         egui::Image::new(&uri)
                             .fit_to_original_size(zoom)
