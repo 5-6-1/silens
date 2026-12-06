@@ -103,10 +103,30 @@ enum Companion {
   图片区被整块裁掉（现在是显式给列的真实尺寸），居中改用可见视口宽度、并把 `item_spacing.x` 归零。
   提交 `1ca4621 feat: put a picture's facts in the side column`、`88f7f24 fix: centre a picture in the column it is given`。
 
+- 阶段 5（反向联动）：读者自己滚源码栏（或走它的光标）时，页面跟着走到那一行。
+  `compare_column::column` 现在回答「这一栏自己走到了哪」——它把查看器回来的 `outcome.offset`
+  与交给它的 `side.offset` 比，超过半点才认为这一动不是页面干的，返回 `Some(offset)`；
+  只读页（JSON/SVG/表格）与无缓冲区的页返回 `None`。
+  `MarkdownRender::compare_pull` 把它存到下一帧开头（列画在页面之后，当帧的滚动区早已建好），
+  闭包里的 `pulled` 只在真有时才 `request_repaint()`。
+  防互推靠两件事：页面每次移动都把列**精确**放到那一行（不只换行时，`side.offset = row * row_height`），
+  并记下「我把列放在这」（`compare_follow_offset`）；`follow_row` 只在列离开这个值超过半行时
+  才判「读者动了它」，于是页面上沿落在两行之间不再被误读成读者滚了列。
+  `Navigation::offset_of_byte(drawn, at)` 回答字节画在哪（取起点 ≤ at 的最后一条 run：块内的行没有
+  自己的矩形），`Navigation::wanted(...)` 把三处「这一帧去哪」（新搜索 / 查找步进 / 大纲跳转）收在一处。
+  测试：`navigation_tests::a_byte_told_to_the_navigation_comes_back_as_where_it_was_drawn`、
+  `src/gui/gui_compare_tests.rs` 两条（滚左栏 → 页面跟着；滚页面 → 只往下、不回头、能落定）。
+  提交 `2c39de4 feat: let the source column take the page with it`。
+  **集成测试的坑**：`crate::test_frame::run` 里如果让 `app.body(ui, ctx)` 占掉根 `Ui` 的整块矩形，
+  下一帧 egui 会认为指针「在某个浮层上」（`root_ui_available_rect` 为空 → `is_pointer_over_egui()` 恒真），
+  `viewer.rs` 的 `let wheel = if !over_text && !over_bar || claimed { 0.0 }` 就把滚轮全吞掉，
+  测试里怎么滚都不动；必须走 `app.frame_body(ui)`（它只 new_child 自己的矩形，并自己 publish 对照开关）。
+
 ## 还没做
 
-- 源码栏里的 helix 键位（`keys::helix_*` 目前只认页面那一侧；源码栏走的是普通文本键）。
-- 反向联动（在源码栏滚动/移动光标时，让页面跳到对应块）。
-- 图片 `Info` 栏现在还差「位深 / 色彩空间」（要解开像素格式，今天只报了尺寸、大小、路径）；
-  分隔条的 `Id` 仍按应用而不是按标签区分，两个标签同时开对照时分隔条会打架。
-- 表格页的分隔条位置与 Markdown 共用同一个 `Id`，两个标签同时开对照时分隔条会打架（已知，未修）。
+- 源码栏里的 helix 键位（`keys::helix_*` 目前只认页面那一侧；源码栏走的是普通文本键）。用户 2026-12-05
+  明确叫停这一条（「helix 已经完工、体量也不适合现在搞」），不要再动。
+- 图片 `Info` 栏现在还差「位深 / 色彩空间」（要解开像素格式，今天只报了尺寸、大小、路径）。
+- 分隔条的 `Id` 仍按应用而不是按标签区分（`compare_column::divider_id()` 是
+  `Id::unique("just-open/compare-divider")`，`draw_divider` 另用 `Id::unique("just-open/compare-handle")`），
+  表格页与 Markdown 共用同一个 `Id`，两个标签同时开对照时分隔条会打架。
