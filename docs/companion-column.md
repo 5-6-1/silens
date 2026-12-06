@@ -47,8 +47,8 @@ enum Companion {
 3. **联动**：两半共享同一个 `Doc`，选区天然共享（同一份字节）；滚动按行/块对位互相跟；
    焦点在某半时另一半插入符画成细线不闪。
 4. **铺开**：表格 / JSON / SVG 各自只要「声明 `Source` 能力 + 提供不编辑时也能画的 body」。
-5. **收口**：`--cmd compare on|off` 回报里说明当前配置是否支持、窄窗（<1200 逻辑点）源码栏收窄到 260 并关行号、
-   文档与 release。
+5. **收口**（已落地，`6783b2b`）：`--cmd compare on|off` 回报里说明这一页把什么放在页边、
+   窄窗（<1200 逻辑点）源码栏收窄到 260 并关行号、文档与 release。
 
 ## 每一阶段的定义
 
@@ -122,6 +122,23 @@ enum Companion {
   `viewer.rs` 的 `let wheel = if !over_text && !over_bar || claimed { 0.0 }` 就把滚轮全吞掉，
   测试里怎么滚都不动；必须走 `app.frame_body(ui)`（它只 new_child 自己的矩形，并自己 publish 对照开关）。
 
+## 阶段 5 的收口（`6783b2b`）
+
+- **回报**：`--cmd compare on|off` 从只答 `compare on` 变成顺手说清这一页把什么放在页边，三种答案来自
+  `src/app/view/companion.rs` 的 `enum Companion { Outline, Source, Info }`（`said()` 给中文那一句）：
+  Markdown/表格/JSON/SVG → 「左边那一列是这份文件的源码」，图片 → 「左边那一列说的是这个文件」，
+  默认/只读/十六进制 → 「这一页没有伴随列」（这三个配置本来就没接列）。真值来自新的默认方法
+  `Configure::companion()`（`src/configure/edit.rs`），只有真接了列的那五个配置覆盖它——
+  这样以后新增只读配置不必记得补一行。视图 → 对照 的菜单项把同一句话写进状态栏。
+- **窄窗**：`companion::width(total)` 在 `total < NARROW`（`NARROW = 1200.0`）时直接给 `MIN_WIDTH` 260，
+  否则仍按 0.42 的份额与 520 上限；手拖过的宽度（`compare_width`）不受这条影响，那是读者的意思。
+- **关行号**：`ViewSettings` 加 `gutter: bool`，`compare_column` 传 `width >= SHOWN_GUTTER`（300 点），
+  `text_util::gutter_width(font_size, lines, shown)` 在 `!shown` 时只留 6 点左内边距，
+  `viewer_rows` 只在这个开关为真时画数字。行号在窄列里最占地方，且它说的是源码栏自己的行，页面那边本来就有。
+- 测试：`companion` 的宽度表加窄窗三行、`each_answer_says_what_it_put_beside_the_page`；
+  `src/app/control/op_safety_tests.rs` 的 `compare_says_what_this_page_puts_in_the_column`（Markdown 说源码、
+  纯文本说没有）；`geometry` 的 `gutter_width(13.0, 544, false) == 6.0`。
+
 ## 阶段 6（图片的事实栏补齐位深与色彩空间，`832e537`）
 
 图片那一列早先只会说「多大、多少字节、在哪」，说不出「里面装的是什么」。现在从取尺寸的同一个文件头里
@@ -149,6 +166,7 @@ BMP `8 位·RGB`、JPEG `8 位·YCbCr`、WebP `8 位·RGB + 透明`。
 - 源码栏里的 helix 键位（`keys::helix_*` 目前只认页面那一侧；源码栏走的是普通文本键）。用户 2026-12-05
   明确叫停这一条（「helix 已经完工、体量也不适合现在搞」），不要再动。
 - （图片 `Info` 栏的位深 / 色彩空间已落地，见下面「阶段 6」。）
-- 分隔条的 `Id` 仍按应用而不是按标签区分（`compare_column::divider_id()` 是
-  `Id::unique("just-open/compare-divider")`，`draw_divider` 另用 `Id::unique("just-open/compare-handle")`），
-  表格页与 Markdown 共用同一个 `Id`，两个标签同时开对照时分隔条会打架。
+- 分隔条的 `Id` 按应用而不是按标签区分，这一条**核实过不是缺陷**：`App.render` 是单实例
+  （`src/main.rs` 的 `render: Option<Box<dyn Render>>`，切标签/切配置都把它清掉），`src/app/ui/frame.rs`
+  每帧只画当前标签那一个页面，所以 `compare_column::divider_space` 写进 `Id::unique("just-open/compare-divider")`
+  的矩形永远在同一帧被同一页的那条分隔条读走，`Id::unique("just-open/compare-handle")` 同理；不存在两个页面同帧争同一个 Id。
