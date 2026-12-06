@@ -181,11 +181,39 @@ BMP `8 位·RGB`、JPEG `8 位·YCbCr`、WebP `8 位·RGB + 透明`。
   滚一下列跟着下去且只往下；滚到底列跟到一百多行。实机（`%TEMP%\f47\long.csv`）确认列顶那条记录与网格顶边一致、
   色带落在整条记录上。
 
-**已知的不对称**：JSON 与 SVG 没有「源码字节 → 屏幕矩形」的映射（一棵 `serde_json` 树、一张 resvg 的图），
-所以它们只有并排显示，没有对位色带与联动；要做需要先给这两页建映射，另起一轮。
+## 阶段 8（JSON 树的顶节点落在列的顶行，`19273df` + `3f0c90a`）
+
+JSON 页的树上没有字节，所以先给树建一层映射：`src/configure/json/scan.rs` 是手写的扫描器，
+`ranges(text) -> Vec<(路径, 字节区间)>`，路径与 `serde_json` 树的路径同一套写法（`$`、`$.a`、`$.b.c[0]`）；
+`line_of(text, offset)` 数 `\n` 定行。扫描器只跳反斜杠、返回原始未解码的字节，所以带转义的键名与树上
+解码后的名字对不上，那些节点找不到行（宁可找不到，也不要指错）。
+
+- `src/configure/json/tree.rs` 把原来 `json.rs` 里的 `draw_value` 搬出来，顺路把每个节点画出的
+  `Response` 收进 `Seen = Vec<(路径, Response)>`——容器的 `CollapsingHeader.show(...)` 交回的
+  `header_response` 也是节点自己那一条。
+- `JsonRender` 记 `rows`（上一帧各节点的屏幕矩形）、`top`（树的视口顶边）、`drawn`（那一帧的版本戳）、
+  `followed`（上一帧跟着谁）与 `forced`（上一帧把列强制放在哪个 y）。列画在树之前，所以总是差一帧，
+  与 Markdown 的 `compare_pull`、表格的 `note` 是同一手法。
+- `src/configure/json/follow.rs` 的 `JsonRender::follow` 回答两件事：树顶那条节点是哪个路径、它从源码哪一行开始。
+  **容器节点的区间是整棵子树**，把整段都染上会把读者能看见的每一行都点亮，所以色带只取节点的第一行。
+- 读者自己把列搬走了（`placed` 与上一帧 `forced` 差过半点）就尊重他，否则每帧都搬回树顶——
+  这条判据与 Markdown 的 `compare_follow_offset` 同一个意思。
+- `src/gui/gui_json_follow_tests.rs`（200 个键）钉住两条：树顶节点就是列顶那一行（滚一下列跟着下去、滚到底跟到一百多行）；
+  树不动时列不自己走。
+
+**行尾（`3f0c90a`）**：源码栏画的是 `Doc`，而 `Doc` 在 `src/app/edit/editor_model.rs` 里把 `\r\n` 改写成 `\n`
+（`crate::encoding::normalise_endings`）。表格与 JSON 都由 `view.doc.data()` 拿原始字节，于是每过一行，
+算出的字节偏移就比列里多一个字、列号多一列，二十行后整条色带偏了两行。现在两页都在扫描前做同样的改写
+（`csv/follow.rs` 的 `text_of(view)` 与 `json.rs` 的 `normalise_endings`），字节偏移在两边指同一处；
+两条新单测（`a_file_with_windows_endings_is_measured_after_they_are_rewritten`、
+`a_file_with_windows_endings_is_scanned_after_they_are_rewritten`）钉住这件事。
 
 ## 还没做
 
+## 还没做
+
+- SVG 页只有并排显示，没有对位色带与联动：它的画面是 resvg 画的，没有「源码字节 → 屏幕矩形」的映射，
+  要做需要先给这一页建映射，另起一轮。
 - 源码栏里的 helix 键位（`keys::helix_*` 目前只认页面那一侧；源码栏走的是普通文本键）。用户 2026-12-05
   明确叫停这一条（「helix 已经完工、体量也不适合现在搞」），不要再动。
 - （图片 `Info` 栏的位深 / 色彩空间已落地，见下面「阶段 6」。）
