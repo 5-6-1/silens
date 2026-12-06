@@ -14,6 +14,9 @@ use egui::{RichText, Ui};
 use super::{Action, Artifact, Identity, ParamChange, Parameter, Render, RenderConfigure, View};
 use just_open::types::document::{Document, Source};
 
+mod follow;
+mod scan;
+
 pub struct SvgRender {
     /// The picture's own width in points, measured from its first raster, so that `100%` can mean
     /// what it means for every other picture: one pixel of the file to one point on the screen.
@@ -21,6 +24,10 @@ pub struct SvgRender {
     natural: Option<(std::path::PathBuf, egui::Vec2)>,
     /// A width the reader dragged the source column to, in points.
     compare_width: Option<f32>,
+    /// The bytes and boxes of every named element, read again whenever the raster changes.
+    anchors: follow::Anchors,
+    /// Where the column was last told to go, so a reader who moved it is not pulled back.
+    following: follow::Following,
 }
 
 /// The width the rasteriser is asked for: the viewport at the requested zoom, with a floor so
@@ -72,22 +79,33 @@ impl Render for SvgRender {
         let rows_width = (rows_width - source_width).max(1.0);
         let palette = *view.palette;
         let mut scrolled = 0.0;
+        // Where the picture was drawn this frame, and the top edge it was looked at through. The
+        // column is drawn before the picture, so both are read by the next frame's column.
+        let mut picture: Option<egui::Rect> = None;
+        let mut top = ui.clip_rect().top();
         ui.horizontal_top(|ui| {
             if source_width > 0.0 {
                 let editable = view.editable;
-                let _ =
-                    crate::configure::compare_column::column(ui, view, source_width, &[], editable);
+                let _ = crate::configure::compare_column::column(
+                    ui,
+                    view,
+                    source_width,
+                    &self.following.band,
+                    editable,
+                );
             }
             let space = ui.available_size();
             let air = size.map_or(egui::Vec2::ZERO, |size| {
                 egui::vec2(((space.x - size.x) * 0.5).max(0.0), ((space.y - size.y) * 0.5).max(0.0))
             });
-            let place = |ui: &mut Ui, image: (egui::TextureId, egui::Vec2)| {
+            let place = |ui: &mut Ui, image: (egui::TextureId, egui::Vec2)| -> egui::Rect {
                 ui.add_space(air.y);
                 ui.horizontal(|ui| {
                     ui.add_space(air.x);
-                    pan_image(ui, image);
-                });
+                    pan_image(ui, image)
+                })
+                .inner
+                .rect
             };
             let mut area = egui::ScrollArea::both().id_salt("svg-view");
             if pending {
@@ -109,11 +127,15 @@ impl Render for SvgRender {
                 let cached = view.cache.entry(&key).and_then(|artifact| artifact.texture.clone());
                 if let Some(texture) = cached {
                     let size = texture.size_vec2() / pixels_per_point;
-                    place(ui, (texture.id(), size));
+                    picture = Some(place(ui, (texture.id(), size)));
+                    top = ui.clip_rect().top();
                     return;
                 }
 
-                match rasterize(path, target_width, pixels_per_point) {
+                // Both sides of the texture have to fit in what the painter accepts, and the
+                // margin keeps a border of the picture off the very edge of the limit.
+                let max_side = ui.ctx().input(|input| input.max_texture_side).max(256) as f32;
+                match rasterize(path, target_width, pixels_per_point, max_side * 0.9) {
                     Ok((image, drawn, own)) => {
                         // The file's own size, not the raster's: the first raster is panel-wide, and
                         // storing that would make 100% mean "as wide as the window" forever.
@@ -123,7 +145,8 @@ impl Render for SvgRender {
                         let bytes = (drawn.x * drawn.y * pixels_per_point * pixels_per_point * 4.0)
                             as usize;
                         view.cache.put(key, Artifact { texture: Some(handle.clone()), bytes });
-                        place(ui, (handle.id(), drawn));
+                        picture = Some(place(ui, (handle.id(), drawn)));
+                        top = ui.clip_rect().top();
                     }
                     Err(error) => {
                         ui.label(
@@ -146,8 +169,28 @@ impl Render for SvgRender {
             );
         }
 
-        if let (Some(size), Some(path)) = (measured, source) {
+        if let (Some(size), Some(path)) = (measured, source.clone()) {
             self.natural = Some((path, size));
+        }
+        // The element whose bytes are being read: the one nearest the top edge of the viewport.
+        // The column was drawn above, so moving it is the next frame's work, the same one-frame
+        // arrangement the table and the JSON tree have.
+        let row_height = crate::app::view::text_util::row_height(12.0);
+        if let (Some(drawn), Some((_, natural))) = (picture, self.natural.as_ref())
+            && let Some(path) = source.as_ref()
+        {
+            // The boxes are in the file's own units, so only the file decides them: a zoom or a
+            // DPI change repaints the raster but leaves every box the same.
+            let key = path.display().to_string();
+            self.anchors.refresh(&key, path);
+            let placed = view.side.as_deref().map_or(0.0, |side| side.offset);
+            let at = self.following.update(&self.anchors, drawn, *natural, top, row_height, placed);
+            if let Some(line) = at
+                && let Some(side) = view.side.as_deref_mut()
+                && (side.offset - line).abs() > 0.5
+            {
+                side.offset = line;
+            }
         }
         view.scroll_offset = scrolled;
         view.reached_end = true;
@@ -162,7 +205,7 @@ impl Render for SvgRender {
 ///
 /// A rasterised SVG is often larger than the window; dragging is what every other image
 /// viewer does, and reaching for a scrollbar to pan a diagram is worse.
-fn pan_image(ui: &mut Ui, image: (egui::TextureId, egui::Vec2)) {
+fn pan_image(ui: &mut Ui, image: (egui::TextureId, egui::Vec2)) -> egui::Response {
     let response = ui.add(egui::Image::new(image).sense(egui::Sense::drag()));
     if response.dragged() {
         // Scroll the view opposite to the pointer, so the picture follows the hand.
@@ -171,6 +214,7 @@ fn pan_image(ui: &mut Ui, image: (egui::TextureId, egui::Vec2)) {
     if response.hovered() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
     }
+    response
 }
 
 /// The raster cache key: the file, its version, the target width and the DPI.
@@ -191,8 +235,12 @@ fn cache_key(
 }
 
 /// Rasterise to premultiplied RGBA for egui, at `width` points.
+///
+/// A tall drawing at a panel-wide width would want more pixels down its side than the painter
+/// accepts, so the raster is shrunk until both sides fit: a file that is taller than it is wide
+/// shows smaller than the width asked for rather than crashing the window.
 fn rasterize(
-    path: &std::path::Path, width: f32, pixels_per_point: f32,
+    path: &std::path::Path, width: f32, pixels_per_point: f32, max_side: f32,
 ) -> Result<(egui::ColorImage, egui::Vec2, egui::Vec2), String> {
     let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
 
@@ -201,7 +249,10 @@ fn rasterize(
     let tree = resvg::usvg::Tree::from_data(&bytes, &options).map_err(|error| error.to_string())?;
 
     let size = tree.size();
-    let scale = (width * pixels_per_point) / size.width().max(1.0);
+    let asked = (width * pixels_per_point) / size.width().max(1.0);
+    let tallest = max_side.max(1.0) / size.height().max(1.0);
+    let widest = max_side.max(1.0) / size.width().max(1.0);
+    let scale = asked.min(tallest).min(widest);
     let pixel_width = (size.width() * scale).round().max(1.0) as u32;
     let pixel_height = (size.height() * scale).round().max(1.0) as u32;
 
@@ -246,7 +297,12 @@ impl crate::configure::Configure for SvgConfigure {
 }
 impl RenderConfigure for SvgConfigure {
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
-        Some(Box::new(SvgRender { natural: None, compare_width: None }))
+        Some(Box::new(SvgRender {
+            natural: None,
+            compare_width: None,
+            anchors: follow::Anchors::empty(),
+            following: follow::Following::default(),
+        }))
     }
 
     fn opens_rendered(&self) -> bool {
@@ -267,42 +323,5 @@ impl RenderConfigure for SvgConfigure {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_raster_width_follows_the_view_and_the_zoom() {
-        assert!((target_width(800.0, 1.0) - 800.0).abs() < 1e-4);
-        assert!((target_width(800.0, 2.0) - 1600.0).abs() < 1e-4);
-        // A collapsed panel still asks for something a rasteriser can produce.
-        assert!((target_width(4.0, 0.25) - 32.0).abs() < 1e-4, "floor of 32 points");
-    }
-
-    fn path() -> std::path::PathBuf {
-        std::path::PathBuf::from("D:/art/logo.svg")
-    }
-
-    #[test]
-    fn a_zoom_change_produces_a_different_raster() {
-        let base = cache_key(&path(), None, 800.0, 1.0);
-        assert_eq!(base, cache_key(&path(), None, 800.0, 1.0));
-        assert_ne!(base, cache_key(&path(), None, 1600.0, 1.0));
-    }
-
-    #[test]
-    fn the_dpi_and_the_file_are_part_of_the_key() {
-        let base = cache_key(&path(), None, 800.0, 1.0);
-        assert_ne!(base, cache_key(&path(), None, 800.0, 2.0));
-        assert_ne!(base, cache_key(std::path::Path::new("D:/art/other.svg"), None, 800.0, 1.0));
-    }
-
-    #[test]
-    fn a_new_mtime_invalidates_the_raster() {
-        let now = std::time::SystemTime::now();
-        let later = now + std::time::Duration::from_secs(30);
-        assert_ne!(
-            cache_key(&path(), Some(now), 800.0, 1.0),
-            cache_key(&path(), Some(later), 800.0, 1.0)
-        );
-    }
-}
+#[path = "svg_tests.rs"]
+mod tests;
