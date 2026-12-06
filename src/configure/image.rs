@@ -14,8 +14,12 @@ use super::{
 use just_open::types::document::{Document, Source};
 
 /// Suffixes the loader decodes.
-const SUFFIXES: &[&str] =
-    &["png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "avif", "tif", "tiff"];
+///
+/// This list and the `image` features in `Cargo.toml` are one fact told twice: a suffix here that
+/// the loader cannot decode opens a page with a red triangle instead of a picture. AVIF is in
+/// that state on purpose — its decoder needs an encoder-sized dependency tree, so an AVIF file
+/// opens as bytes rather than as a broken picture.
+const SUFFIXES: &[&str] = &["png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "tif", "tiff"];
 
 /// A picture is a block too: the size it was last drawn at is kept, so the next frame can put it
 /// in the middle of the window instead of against the top-left corner.

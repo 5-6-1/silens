@@ -43,6 +43,18 @@ pulldown-cmark = { version = "0.13", default-features = false }
 # `image` + `file` are what `install_image_loaders` needs to read a PNG off the disk; until the
 # vendored renderer left the tree they came in through its `load-images` feature.
 egui_extras = { version = "0.37", features = ["image", "file"] }
+# The loaders above only decode what `image` was built with, and its defaults bring PNG and BMP
+# alone — so a JPEG, GIF or WebP opened under this viewer's own suffix list drew a red triangle.
+# Name every codec the image configuration admits, or admit only what can be drawn.
+image = { version = "0.25", default-features = false, features = [
+    "png",
+    "jpeg",
+    "gif",
+    "webp",
+    "bmp",
+    "ico",
+    "tiff",
+] }
 syntect = { version = "5.3", features = ["yaml-load"] }
 # bat's syntax and theme collection: far newer grammars than syntect's bundled set.
 two-face = "0.5"
