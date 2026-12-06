@@ -4,6 +4,9 @@
 //! rendered with `CollapsingHeader`s whose ids come from the value path, so
 //! expanding state survives frames without extra bookkeeping.
 
+mod scan;
+mod tree;
+
 use egui::{FontId, RichText, Ui};
 
 use super::{Identity, Parameter, Render, RenderConfigure, View};
@@ -14,12 +17,29 @@ use just_open::types::document::{Data, Document};
 /// A 100k-element array would otherwise build 100k widgets in one frame.
 const MAX_CHILDREN: usize = 500;
 
+/// Where each path was written in the bytes: what the scan found.
+pub(crate) type Spans = Vec<(String, std::ops::Range<usize>)>;
+
 pub struct JsonRender {
     /// The tree, with the fingerprint of the text it came from: parsing a large file on
     /// every frame is the one thing that makes the JSON side feel slow.
     parsed: Option<(u64, Result<serde_json::Value, String>)>,
     /// A width the reader dragged the source column to, in points.
     compare_width: Option<f32>,
+    /// Where each node was drawn, and the fingerprint that named the paths in it.
+    ///
+    /// The column is drawn before the tree, so it is put at the line of a node drawn on the
+    /// previous frame — the same delay the table's column lives with.
+    rows: Vec<(String, egui::Rect)>,
+    drawn: u64,
+    /// The node whose line the column was last put at, so a reader who scrolls the column
+    /// himself is not dragged back by a tree that has not moved.
+    followed: Option<String>,
+    /// The viewport's top edge on the frame the tree was drawn: the node crossing it is the one
+    /// the reader sees first.
+    top: f32,
+    /// Each node's bytes in the text, with the version they were read from.
+    spans: Option<(u64, Spans)>,
 }
 
 impl Render for JsonRender {
@@ -28,14 +48,32 @@ impl Render for JsonRender {
         let pending = view.scroll_pending;
         let scale = view.params.get("size").copied().unwrap_or(13.0) / 13.0;
         let palette = *view.palette;
-        let Data::Text(text) = view.doc.data() else {
-            ui.label("not a text document");
-            return;
+        // The text the column shows is the text the tree is built from: the loaned source when the
+        // page came from an editor, the document's own bytes otherwise.
+        let text = match view.source {
+            Some(source) => source.to_owned(),
+            None => match view.doc.data() {
+                Data::Text(text) => text.text.clone(),
+                _ => {
+                    ui.label("not a text document");
+                    return;
+                }
+            },
         };
 
-        let version = fingerprint(&text.text);
+        let version = fingerprint(&text);
         if self.parsed.as_ref().is_none_or(|(seen, _)| *seen != version) {
-            self.parsed = Some((version, parse(&text.text)));
+            self.parsed = Some((version, parse(&text)));
+        }
+
+        // The node at the top of the tree is the line the source column is put at. The column is
+        // drawn first, so it moves on the frame after the tree told us where it is.
+        let row_height = crate::app::view::text_util::row_height(12.0);
+        let (band, at) = self.follow(&text, version, row_height);
+        if let (Some(line), Some(side)) = (at, view.side.as_deref_mut())
+            && (side.offset - line).abs() > 0.5
+        {
+            side.offset = line;
         }
 
         // The source column sits to the left of the tree, the same way it does beside a page.
@@ -43,10 +81,12 @@ impl Render for JsonRender {
         let source = crate::configure::compare_column::width(ui.ctx(), self.compare_width, total);
         let total = (total - source).max(1.0);
         let mut scrolled = 0.0;
+        let mut seen: Vec<(String, egui::Rect)> = Vec::new();
+        let mut tree_top = 0.0;
         ui.horizontal_top(|ui| {
             if source > 0.0 {
                 let editable = view.editable;
-                let _ = crate::configure::compare_column::column(ui, view, source, &[], editable);
+                let _ = crate::configure::compare_column::column(ui, view, source, &band, editable);
             }
             let parsed = self.parsed.as_ref().map(|(_, value)| value);
             let mut area = egui::ScrollArea::vertical().id_salt("json-view");
@@ -54,7 +94,12 @@ impl Render for JsonRender {
                 area = area.vertical_scroll_offset(offset);
             }
             let scroll = area.auto_shrink([false, false]).show(ui, |ui| match parsed {
-                Some(Ok(value)) => draw_value(ui, &palette, None, value, "$", 0, scale),
+                Some(Ok(value)) => {
+                    let mut rows = tree::Seen::new();
+                    let look = tree::Look { palette: &palette, scale };
+                    tree::draw_value(ui, &look, None, value, "$", 0, &mut rows);
+                    seen.extend(rows.into_iter().map(|(path, row)| (path, row.rect)));
+                }
                 Some(Err(error)) => {
                     ui.add_space(12.0);
                     ui.label(
@@ -66,7 +111,14 @@ impl Render for JsonRender {
                 None => {}
             });
             scrolled = scroll.state.clamped_offset().y;
+            tree_top = scroll.inner_rect.top();
         });
+        // The nodes are recorded as they finish, so they arrive child-first: sorting by the row
+        // each was drawn as is what makes "the first one still on screen" mean the top of the tree.
+        seen.sort_by(|(_, a), (_, b)| a.top().total_cmp(&b.top()));
+        self.rows = seen;
+        self.drawn = version;
+        self.top = tree_top;
         if source > 0.0 {
             crate::configure::compare_column::draw_divider(
                 ui,
@@ -86,6 +138,78 @@ impl Render for JsonRender {
     }
 }
 
+impl JsonRender {
+    /// The node a reader sees at the top of the tree, and where its line is in the column.
+    ///
+    /// The column is drawn before the tree, so this answers from the frame just gone: the first
+    /// node whose bottom is below the top of the tree is the one the eye lands on first. The line
+    /// is only asked for when the top node changes, so a reader who scrolls the column himself is
+    /// not dragged back while the tree stands still.
+    fn follow(
+        &mut self, text: &str, version: u64, row_height: f32,
+    ) -> (Vec<(usize, usize)>, Option<f32>) {
+        if self.drawn != version || self.rows.is_empty() {
+            self.followed = None;
+            return (Vec::new(), None);
+        }
+        let Some(path) = self
+            .rows
+            .iter()
+            .find(|(_, rect)| rect.bottom() > self.top)
+            .map(|(path, _)| path.clone())
+        else {
+            return (Vec::new(), None);
+        };
+        if self.spans.as_ref().is_none_or(|(seen, _)| *seen != version) {
+            self.spans = Some((version, scan::ranges(text)));
+        }
+        let Some(span) = self
+            .spans
+            .as_ref()
+            .and_then(|(_, spans)| spans.iter().find(|(name, _)| *name == path))
+            .map(|(_, span)| span.clone())
+        else {
+            return (Vec::new(), None);
+        };
+        let first = self.followed.as_deref() != Some(path.as_str());
+        let line = scan::line_of(text, span.start) as f32 * row_height;
+        self.followed = Some(path);
+        (vec![(span.start, span.end)], first.then_some(line))
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Pieces the tree borrows
+
+/// A container starts expanded when it is near the top and not enormous.
+pub(crate) fn opens_by_default(depth: usize, children: usize) -> bool {
+    depth < 2 && children <= MAX_CHILDREN
+}
+
+/// A node with too many children says how many it did not draw.
+pub(crate) fn more_label(ui: &mut Ui, hidden: usize, scale: f32, palette: &crate::theme::Palette) {
+    ui.label(
+        RichText::new(format!("… 其余 {hidden} 项未展开")).size(12.0 * scale).color(palette.text2),
+    );
+}
+
+/// Right-clicking a leaf offers its path and its value.
+pub(crate) fn copy_menu(
+    response: egui::Response, path: &str, value: &str, palette: &crate::theme::Palette,
+) {
+    response.context_menu(|ui| {
+        ui.label(RichText::new(path).size(12.0).color(palette.text2));
+        if ui.button("复制路径").clicked() {
+            ui.ctx().copy_text(path.to_owned());
+            ui.close();
+        }
+        if ui.button("复制值").clicked() {
+            ui.ctx().copy_text(value.to_owned());
+            ui.close();
+        }
+    });
+}
+
 // ---------------------------------------------------------------------------
 // Parsing (serde_json does the work; this file only draws)
 
@@ -101,104 +225,6 @@ fn parse(input: &str) -> Result<serde_json::Value, String> {
 // ---------------------------------------------------------------------------
 // Drawing
 
-/// A container starts expanded when it is near the top and small enough to be read: an
-/// automatic expansion of a huge array is what makes a JSON viewer freeze.
-pub(crate) fn opens_by_default(depth: usize, children: usize) -> bool {
-    depth < 2 && children <= MAX_CHILDREN
-}
-
-fn draw_value(
-    ui: &mut Ui, palette: &crate::theme::Palette, name: Option<&str>, value: &serde_json::Value,
-    path: &str, depth: usize, scale: f32,
-) {
-    let font = FontId::proportional(13.0 * scale);
-    match value {
-        serde_json::Value::Object(map) => {
-            let summary = format!("{{{} 项}}", map.len());
-            egui::CollapsingHeader::new(header_job(name, &summary, &font, palette))
-                .id_salt(path)
-                .default_open(opens_by_default(depth, map.len()))
-                .show_background(false)
-                .show(ui, |ui| {
-                    for (key, child) in map.iter().take(MAX_CHILDREN) {
-                        draw_value(
-                            ui,
-                            palette,
-                            Some(key),
-                            child,
-                            &format!("{path}.{key}"),
-                            depth + 1,
-                            scale,
-                        );
-                    }
-                    if map.len() > MAX_CHILDREN {
-                        more_label(ui, map.len() - MAX_CHILDREN, scale, palette);
-                    }
-                });
-        }
-        serde_json::Value::Array(items) => {
-            let summary = format!("[{} 项]", items.len());
-            egui::CollapsingHeader::new(header_job(name, &summary, &font, palette))
-                .id_salt(path)
-                .default_open(opens_by_default(depth, items.len()))
-                .show_background(false)
-                .show(ui, |ui| {
-                    for (index, child) in items.iter().take(MAX_CHILDREN).enumerate() {
-                        draw_value(
-                            ui,
-                            palette,
-                            Some(&format!("[{index}]")),
-                            child,
-                            &format!("{path}[{index}]"),
-                            depth + 1,
-                            scale,
-                        );
-                    }
-                    if items.len() > MAX_CHILDREN {
-                        more_label(ui, items.len() - MAX_CHILDREN, scale, palette);
-                    }
-                });
-        }
-        leaf => {
-            let response = ui
-                .horizontal(|ui| {
-                    if let Some(name) = name {
-                        ui.label(
-                            RichText::new(format!("{name}:"))
-                                .font(font.clone())
-                                .color(palette.accent),
-                        );
-                    }
-                    ui.label(leaf_text(leaf, &font, palette));
-                })
-                .response;
-            copy_menu(response, path, &leaf.to_string(), palette);
-        }
-    }
-}
-
-/// A node with too many children says how many it did not draw.
-fn more_label(ui: &mut Ui, hidden: usize, scale: f32, palette: &crate::theme::Palette) {
-    ui.label(
-        RichText::new(format!("… 其余 {hidden} 项未展开")).size(12.0 * scale).color(palette.text2),
-    );
-}
-
-/// Right-click menu: copy the JSON path or the value.
-fn copy_menu(response: egui::Response, path: &str, value: &str, palette: &crate::theme::Palette) {
-    response.context_menu(|ui| {
-        ui.label(RichText::new(path).size(12.0).color(palette.text2));
-        if ui.button("复制路径").clicked() {
-            ui.ctx().copy_text(path.to_owned());
-            ui.close();
-        }
-        if ui.button("复制值").clicked() {
-            ui.ctx().copy_text(value.to_owned());
-            ui.close();
-        }
-    });
-}
-
 /// A cheap version stamp, so the parse runs once per edit rather than once per frame.
 fn fingerprint(text: &str) -> u64 {
     let mut hash = 0xcbf2_9ce4_8422_2325u64;
@@ -210,7 +236,7 @@ fn fingerprint(text: &str) -> u64 {
 }
 
 /// Header row of a collapsible node: `name:` in the key colour, summary dimmed.
-fn header_job(
+pub(crate) fn header_job(
     name: Option<&str>, summary: &str, font: &FontId, palette: &crate::theme::Palette,
 ) -> egui::text::LayoutJob {
     let mut job = egui::text::LayoutJob::default();
@@ -228,7 +254,7 @@ fn header_job(
     job
 }
 
-fn leaf_text(
+pub(crate) fn leaf_text(
     value: &serde_json::Value, font: &FontId, palette: &crate::theme::Palette,
 ) -> RichText {
     match value {
@@ -271,7 +297,15 @@ impl crate::configure::Configure for JsonConfigure {
 }
 impl RenderConfigure for JsonConfigure {
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
-        Some(Box::new(JsonRender { parsed: None, compare_width: None }))
+        Some(Box::new(JsonRender {
+            parsed: None,
+            compare_width: None,
+            rows: Vec::new(),
+            drawn: 0,
+            followed: None,
+            top: 0.0,
+            spans: None,
+        }))
     }
 
     fn parameters(&self) -> Vec<Parameter> {
