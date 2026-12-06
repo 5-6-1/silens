@@ -220,7 +220,12 @@ pub(crate) fn zoom_step(current: f32, action: Action) -> f32 {
 
 // One trait implementation per configuration: everything else is the default, so this
 // configuration renders and does not edit.
-impl crate::configure::Configure for ImageConfigure {}
+impl crate::configure::Configure for ImageConfigure {
+    /// A picture has no text to mirror, so the column says what the file is instead.
+    fn companion(&self) -> crate::app::view::companion::Companion {
+        crate::app::view::companion::Companion::Info
+    }
+}
 impl RenderConfigure for ImageConfigure {
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
         Some(Box::new(ImageRender::default()))

@@ -263,7 +263,12 @@ impl Identity for JsonConfigure {
 
 // One trait implementation per configuration: everything else is the default, so this
 // configuration renders and does not edit.
-impl crate::configure::Configure for JsonConfigure {}
+impl crate::configure::Configure for JsonConfigure {
+    /// The tree is a reading of the text; the text is what a reader edits.
+    fn companion(&self) -> crate::app::view::companion::Companion {
+        crate::app::view::companion::Companion::Source
+    }
+}
 impl RenderConfigure for JsonConfigure {
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
         Some(Box::new(JsonRender { parsed: None, compare_width: None }))

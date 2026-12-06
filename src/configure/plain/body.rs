@@ -212,6 +212,7 @@ impl crate::App {
             // Read-only refuses the change, not the cursor: the reader still has to see where
             // they are before deciding what to do about it.
             caret: editable || read_only,
+            gutter: true,
             highlight,
             matches: &matches,
             current_match,

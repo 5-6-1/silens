@@ -100,7 +100,9 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
         if hover == Some(visual) && arrow_here {
             hover_folds = true;
         }
-        if chunk == 0 && !arrow_here {
+        // A column narrow enough to have given up its gutter draws no numbers either: the
+        // margin was kept, the digits were not.
+        if chunk == 0 && !arrow_here && settings.gutter {
             painter.text(
                 pos2(canvas.gutter - 6.0, y + canvas.row_h * 0.5),
                 Align2::RIGHT_CENTER,

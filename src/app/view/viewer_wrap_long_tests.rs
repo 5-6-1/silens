@@ -26,6 +26,7 @@ fn a_row_past_the_cap_leaves_the_page_unwrapped_and_says_which_row() {
             x_offset: 0.0,
             editable: true,
             caret: true,
+            gutter: true,
             highlight: None,
             matches: &[],
             current_match: 0,

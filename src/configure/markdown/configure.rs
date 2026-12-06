@@ -28,6 +28,11 @@ impl crate::configure::Configure for MarkdownConfigure {
         true
     }
 
+    /// The page renders the marks away, so the bytes beside it are the only way to check one.
+    fn companion(&self) -> crate::app::view::companion::Companion {
+        crate::app::view::companion::Companion::Source
+    }
+
     /// A Markdown file opens as the page it describes. The source is one turn of the side
     /// switch away, which is what makes writing prose here feel like writing prose.
     fn opens_editing(&self) -> bool {

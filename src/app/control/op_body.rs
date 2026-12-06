@@ -128,10 +128,16 @@ impl App {
     }
 
     /// Turn the source companion on or off for the whole window.
+    ///
+    /// The answer says what this page puts there: the switch is window-level, but whether it has
+    /// anything to show is the page's own business, and "on" with a blank column would read as a
+    /// failure of the switch.
     pub(super) fn op_compare(&mut self, open: bool) -> Reply {
         self.settings.compare = open;
         self.persist();
-        Reply::ok(format!("compare {}", if open { "on" } else { "off" }))
+        let companion = CONFIGURES[self.resolved_config()].companion();
+        let state = if open { "on" } else { "off" };
+        Reply::ok(format!("compare {state}{}", companion.said()))
     }
 
     pub(super) fn op_typography(&mut self, change: Option<(String, f32)>) -> Reply {

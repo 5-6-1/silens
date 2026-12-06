@@ -75,6 +75,11 @@ impl crate::configure::Configure for CsvConfigure {
     fn editable(&self) -> bool {
         true
     }
+
+    /// The grid drops the commas and the quotes; the bytes beside it still have them.
+    fn companion(&self) -> crate::app::view::companion::Companion {
+        crate::app::view::companion::Companion::Source
+    }
 }
 
 impl RenderConfigure for CsvConfigure {

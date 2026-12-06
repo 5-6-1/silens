@@ -50,11 +50,16 @@ impl App {
             *action = Some(Action::Wrap);
             ui.close();
         }
-        // The source beside the page it renders, in the same column the outline uses.
+        // The source beside the page it renders, in the same column the outline uses. Said the
+        // same way `--cmd compare` says it, so the menu and the command never disagree.
         if Self::menu_row_icon(ui, Some(tick(Glyph::Compare, self.settings.compare)), "对照", "")
         {
+            let companion = CONFIGURES[self.resolved_config()].companion();
             self.settings.compare = !self.settings.compare;
             self.settings.save();
+            let said = if self.settings.compare { companion.said() } else { "" };
+            let state = if self.settings.compare { "对照已开" } else { "对照已关" };
+            self.notice_info(format!("{state}{said}"));
             ui.close();
         }
         // Folding hides a block's body; the folded row says how many lines went.

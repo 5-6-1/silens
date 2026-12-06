@@ -238,7 +238,12 @@ impl Identity for SvgConfigure {
 
 // One trait implementation per configuration: everything else is the default, so this
 // configuration renders and does not edit.
-impl crate::configure::Configure for SvgConfigure {}
+impl crate::configure::Configure for SvgConfigure {
+    /// The picture is the bytes drawn; the bytes are what gets edited.
+    fn companion(&self) -> crate::app::view::companion::Companion {
+        crate::app::view::companion::Companion::Source
+    }
+}
 impl RenderConfigure for SvgConfigure {
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
         Some(Box::new(SvgRender { natural: None, compare_width: None }))

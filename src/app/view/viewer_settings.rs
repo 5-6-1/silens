@@ -26,6 +26,9 @@ pub(crate) struct ViewSettings<'a> {
     /// Not the same question as `editable`: a read-only configuration refuses the change but
     /// still says where the reader is, so the caret is drawn on a page that cannot be typed on.
     pub(crate) caret: bool,
+    /// Whether this frame draws the line numbers. A column too narrow for them spends the width
+    /// on the code instead: the number is a convenience, the code is the thing being compared.
+    pub(crate) gutter: bool,
     /// Whether to colour the rows by syntax, and which syntax.
     pub(crate) highlight: Option<String>,
     /// Search hits as byte ranges, and which one is current.

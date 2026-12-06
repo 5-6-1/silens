@@ -173,9 +173,10 @@ mod geometry_tests {
     fn the_gutter_is_the_same_width_for_the_same_file() {
         // Identical inputs must give an identical gutter, whatever the buffer holds.
         for lines in [3usize, 1_000, 1_000_000] {
-            assert_eq!(gutter_width(13.0, lines), gutter_width(13.0, lines));
+            assert_eq!(gutter_width(13.0, lines, true), gutter_width(13.0, lines, true));
             assert!(gutter_digits(lines) >= 2.0);
         }
+        assert_eq!(gutter_width(13.0, 544, false), 6.0, "a hidden gutter keeps only its margin");
         assert_eq!(gutter_digits(544), 3.0, "a 544-line file needs three digits");
         assert_eq!(gutter_digits(9), 2.0, "a short file keeps a two-digit minimum");
     }

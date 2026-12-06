@@ -138,7 +138,12 @@ pub(crate) fn row_height(font_size: f32) -> f32 {
 
 /// Width of the line-number gutter at this font size for a file of `bytes` bytes.
 /// Shared for the same reason as [`row_height`]: the text must start at one x.
-pub(crate) fn gutter_width(font_size: f32, lines: usize) -> f32 {
+pub(crate) fn gutter_width(font_size: f32, lines: usize, shown: bool) -> f32 {
+    // A column too narrow for numbers spends the width on the code: six points of margin stay,
+    // so the first character still has air around it.
+    if !shown {
+        return 6.0;
+    }
     6.0 + font_size * 0.62 * gutter_digits(lines)
 }
 

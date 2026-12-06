@@ -10,6 +10,10 @@ use egui::Ui;
 /// The width of the divider the reader drags, in points.
 pub(crate) const DIVIDER: f32 = 7.0;
 
+/// Below this the column is too narrow for line numbers: the digits would take the room the
+/// code needs, so the code keeps it.
+pub(crate) const SHOWN_GUTTER: f32 = 300.0;
+
 /// The widget id of the source surface: one per tab, so its focus and drag land in one place.
 pub(crate) const SURFACE: usize = 1;
 
@@ -60,6 +64,7 @@ pub(crate) fn column(
         x_offset: side.x_offset,
         editable,
         caret: true,
+        gutter: width >= SHOWN_GUTTER,
         highlight: None,
         matches: marks,
         current_match: 0,

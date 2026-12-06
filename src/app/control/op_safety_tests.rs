@@ -90,3 +90,30 @@ fn syntax_without_an_argument_only_reports() {
     assert!(!app.settings.syntax.contains_key("rs"), "and now it is gone");
     std::fs::remove_dir_all(dir).expect("clean up");
 }
+
+/// `compare on` used to answer "on" whatever was on screen, so a switch that had nothing to
+/// put in the column looked like it had failed. The answer now names what this page shows.
+#[test]
+fn compare_says_what_this_page_puts_in_the_column() {
+    let dir = directory("compare-says");
+    let page = dir.join("notes.md");
+    std::fs::write(&page, "# 一\n\n正文\n").expect("the fixture");
+    let mut app = crate::App::new();
+    app.open(page);
+
+    let answer = line(&app.run(Op::Compare(true)));
+
+    assert!(answer.starts_with("compare on"), "the switch says its state: {answer}");
+    assert!(answer.contains("源码"), "a rendered page mirrors its bytes: {answer}");
+
+    let plain = dir.join("notes.txt");
+    std::fs::write(&plain, "one\n").expect("the fixture");
+    app.open(plain);
+    app.state[app.active].file.view_config = None;
+    app.state[app.active].file.edit_config = None;
+
+    let answer = line(&app.run(Op::Compare(true)));
+
+    assert!(answer.contains("没有伴随列"), "plain text has nothing to mirror: {answer}");
+    std::fs::remove_dir_all(dir).expect("clean up");
+}

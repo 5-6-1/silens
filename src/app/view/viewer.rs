@@ -27,7 +27,7 @@ pub(crate) fn view(
     let font = settings.font.clone();
     let metrics = super::viewer_metrics::wrap_metrics(ui, &font);
     // No extra column for the fold arrows: the arrow takes the number's place for one frame.
-    let gutter_width = gutter_width(settings.font_size, doc.line_count());
+    let gutter_width = gutter_width(settings.font_size, doc.line_count(), settings.gutter);
     const TOP_PAD: f32 = 6.0;
     ui.add_space(TOP_PAD);
     let full = ui.clip_rect();
