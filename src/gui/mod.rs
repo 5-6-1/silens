@@ -154,3 +154,11 @@ mod gui_image_facts_tests;
 #[cfg(test)]
 #[path = "gui_table_follow_tests.rs"]
 mod gui_table_follow_tests;
+
+#[cfg(test)]
+#[path = "gui_json_follow_tests.rs"]
+mod gui_json_follow_tests;
+
+#[cfg(test)]
+#[path = "gui_switch_place_tests.rs"]
+mod gui_switch_place_tests;

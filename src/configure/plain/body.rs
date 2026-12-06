@@ -196,6 +196,20 @@ impl crate::App {
             state.view.rows.clear();
         }
         super::keys::helix_run::publish(ui.ctx(), key_mode == crate::settings::KeyMode::Helix);
+        // A byte asked to be shown — a jump, a search hit, the place a switch is about to land on.
+        // Only the buffer was moved before, and the drawn cursor is the helix selection, so the
+        // page stayed where it was while the status line already said otherwise: the note read
+        // "300:1" with line 1 on the screen. This runs *after* the publish above because the
+        // translator's state is written there: placed before it, the selection never took the byte.
+        if let Some(at) = state.view.reveal.take() {
+            let at = at.min(doc_state.len());
+            if !super::keys::helix_state::place_pointer(ui.ctx(), doc_state, at, false) {
+                // No translator: the buffer is the only truth, so move it and let the follow
+                // notice by clearing the row it last showed.
+                doc_state.move_caret(at, false);
+                state.view.followed_caret = usize::MAX;
+            }
+        }
         // Extra cursors belong to the ordinary key table; hx keeps its own, so a tab that types
         // with hx (or is read-only, or is not text at all) must not keep stale ones.
         super::keys::multi::publish(

@@ -224,6 +224,10 @@ impl App {
             doc.move_caret(caret, false);
             if let Some(state) = self.state.get_mut(index) {
                 state.view.edit_pending = true;
+                // The drawn cursor is the helix selection, not the buffer's caret, so moving the
+                // buffer alone left the page on line 1 while the status said otherwise. Handing
+                // the byte to the body is what moves both: it writes the selection and scrolls.
+                state.view.reveal = Some(start);
             }
             return;
         }
