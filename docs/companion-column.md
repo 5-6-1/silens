@@ -161,6 +161,29 @@ enum Companion {
 不提透明。实机（`%TEMP%\f44` 十张夹具）逐格式核对过：PNG `8 位·RGB + 透明`、GIF `1 位·索引色`、
 BMP `8 位·RGB`、JPEG `8 位·YCbCr`、WebP `8 位·RGB + 透明`。
 
+## 阶段 7（表格页的列跟着网格走，`34ac00f`）
+
+表格与源码栏的行高不同（网格每行 22 点，源码栏每行 18 点），两边没法同步滚动；它们共享的是**记录**：
+网格顶边压在哪条记录上，左边就把那条记录所在的源码行顶到最上面，并给整条记录一条色带。
+
+- 新文件 `src/configure/csv/follow.rs`：`ROW_HEIGHT = 22.0`（原来写死在 `body.rows(22.0, ...)`）、
+  `Followed { marks, line }`、`followed(note: Option<usize>, text, delimiter) -> Option<Followed>`。
+  记录号来自 `egui_extras` 给的 `row.index()`（0 基，表头算第 0 条），字节区间来自
+  `csv_cells::field_span(text, note + 1, 0, delimiter)`；**行号不等于记录号**——引号单元格可以含换行，
+  所以行号是把 `start` 之前的 `\n` 数一遍。`field_span` 越界时会把位置钳到末尾而不报错，
+  所以自己先挡 `start >= text.len()`。
+- `CsvRender` 加两个字段：`note`（上一帧网格画的第一条记录）与 `followed_line`（上一次把列放在哪一行），
+  只在行变了才搬列——读者自己滚左栏时不会被页面拽回。
+- `src/configure/csv/draw.rs` 在画列之前用上一帧的 `note` 算 `band`，列画完在 `body` 里记下本帧第一条可见记录。
+  列先画、网格后画，所以总是差一帧，这与 Markdown 那边的 `compare_pull` 是同一手法。
+- **排序后的网格不跟**：行序已被重排，记录号不再指向它来自的那一行。
+- `src/gui/gui_table_follow_tests.rs`（200 条记录，`frame_body` + `MouseWheel`）钉住三条：起始列在第一行；
+  滚一下列跟着下去且只往下；滚到底列跟到一百多行。实机（`%TEMP%\f47\long.csv`）确认列顶那条记录与网格顶边一致、
+  色带落在整条记录上。
+
+**已知的不对称**：JSON 与 SVG 没有「源码字节 → 屏幕矩形」的映射（一棵 `serde_json` 树、一张 resvg 的图），
+所以它们只有并排显示，没有对位色带与联动；要做需要先给这两页建映射，另起一轮。
+
 ## 还没做
 
 - 源码栏里的 helix 键位（`keys::helix_*` 目前只认页面那一侧；源码栏走的是普通文本键）。用户 2026-12-05
