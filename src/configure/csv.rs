@@ -7,7 +7,7 @@ use egui::{RichText, Ui};
 
 use super::{Identity, Parameter, Render, RenderConfigure, View};
 use crate::configure::Command;
-use just_open::types::document::{Data, Document, Ty};
+use just_open::types::document::{Document, Ty};
 use measure::summary;
 use parse::{fingerprint, parse};
 

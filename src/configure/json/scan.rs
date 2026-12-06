@@ -177,4 +177,20 @@ mod tests {
         assert!(ranges("").len() <= 1);
         assert!(ranges("   ").len() <= 1);
     }
+
+    #[test]
+    fn a_file_with_windows_endings_is_scanned_after_they_are_rewritten() {
+        // The column draws a `Doc`, and a `Doc` rewrites `\r\n` as `\n` on the way in. Scanning
+        // the raw bytes would name offsets two places off in the column for every line above the
+        // one it points at, so the text is rewritten first — and only then scanned.
+        let raw = "{\r\n  \"a\": 1,\r\n  \"b\": 2\r\n}\r\n";
+        let rewritten = crate::encoding::normalise_endings(raw.to_owned());
+        let range = range_of(&rewritten, "$.b").expect("the second key");
+        assert_eq!(&rewritten[range.clone()], "2");
+        assert_eq!(line_of(&rewritten, range.start), 2);
+        // The raw bytes would put the same key two bytes further along, and still on line 2, so
+        // only the rewritten text keeps a byte offset meaning the same place in both.
+        let raw_range = range_of(raw, "$.b").expect("the second key");
+        assert_eq!(raw_range.start, range.start + 2);
+    }
 }

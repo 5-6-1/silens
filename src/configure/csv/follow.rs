@@ -11,6 +11,28 @@
 //! The column is drawn before the table, so the answer is one frame old: the table notes where
 //! it was drawn, and the next frame spends that note.
 
+use super::View;
+use just_open::types::document::Data;
+
+/// The bytes the table is built from, with the endings the buffer itself would have written.
+///
+/// The buffer is the truth when there is one: cells are written back into it, and a table drawn
+/// from the file on disk would hide the reader's own edit. `None` says this document has no text
+/// to show at all.
+pub(super) fn text_of(view: &View<'_>) -> Option<String> {
+    let text = match view.source {
+        Some(source) => source.to_owned(),
+        None => match view.doc.data() {
+            Data::Text(text) => text.text.clone(),
+            _ => return None,
+        },
+    };
+    // A cell's bytes are written back through a span, and the buffer they land in rewrote `\r\n`
+    // as `\n` on the way in. Scanning the raw bytes would put every span after the first line two
+    // bytes too far, so the text is rewritten the same way the buffer was.
+    Some(crate::encoding::normalise_endings(text))
+}
+
 /// One table row's height, in points. Fixed, so a record can be placed from a row number.
 pub(crate) const ROW_HEIGHT: f32 = 22.0;
 
@@ -99,5 +121,18 @@ mod tests {
         let read = followed(Some(1), &text, b',').expect("a record");
         assert_eq!(read.line, 3);
         assert_eq!(&text[read.marks[0].0..read.marks[0].1], "plain");
+    }
+
+    #[test]
+    fn a_file_with_windows_endings_is_measured_after_they_are_rewritten() {
+        // The column draws a `Doc`, and a `Doc` rewrites `\r\n` as `\n` on the way in. A table
+        // measured over the raw bytes would point at a byte that is two places off in the column
+        // for every line above it, so the text is rewritten first — and only then measured.
+        let raw = String::from("name,count\r\napple,3\r\npear,5\r\n");
+        let read = followed(Some(1), &crate::encoding::normalise_endings(raw.clone()), b',')
+            .expect("a record");
+        assert_eq!(read.line, 2, "the record is on the third line of the buffer");
+        let rewritten = crate::encoding::normalise_endings(raw);
+        assert_eq!(&rewritten[read.marks[0].0..read.marks[0].1], "pear,5");
     }
 }

@@ -4,6 +4,7 @@
 //! rendered with `CollapsingHeader`s whose ids come from the value path, so
 //! expanding state survives frames without extra bookkeeping.
 
+mod follow;
 mod scan;
 mod tree;
 
@@ -35,6 +36,9 @@ pub struct JsonRender {
     /// The node whose line the column was last put at, so a reader who scrolls the column
     /// himself is not dragged back by a tree that has not moved.
     followed: Option<String>,
+    /// The offset the tree asked the column to take, so a column the reader moved himself is
+    /// left where he put it.
+    forced: Option<f32>,
     /// The viewport's top edge on the frame the tree was drawn: the node crossing it is the one
     /// the reader sees first.
     top: f32,
@@ -60,6 +64,10 @@ impl Render for JsonRender {
                 }
             },
         };
+        // The column draws a `Doc`, and a `Doc` rewrites `\r\n` as `\n` on the way in. A scan run
+        // over the raw bytes would count one column and two bytes too many per line, so the same
+        // rewriting happens here: a byte offset means the same place in both.
+        let text = crate::encoding::normalise_endings(text);
 
         let version = fingerprint(&text);
         if self.parsed.as_ref().is_none_or(|(seen, _)| *seen != version) {
@@ -69,7 +77,8 @@ impl Render for JsonRender {
         // The node at the top of the tree is the line the source column is put at. The column is
         // drawn first, so it moves on the frame after the tree told us where it is.
         let row_height = crate::app::view::text_util::row_height(12.0);
-        let (band, at) = self.follow(&text, version, row_height);
+        let placed = view.side.as_deref().map_or(0.0, |side| side.offset);
+        let (band, at) = self.follow(&text, version, row_height, placed);
         if let (Some(line), Some(side)) = (at, view.side.as_deref_mut())
             && (side.offset - line).abs() > 0.5
         {
@@ -135,46 +144,6 @@ impl Render for JsonRender {
 
     fn switch_mode(&mut self, _doc: &Document) -> bool {
         false
-    }
-}
-
-impl JsonRender {
-    /// The node a reader sees at the top of the tree, and where its line is in the column.
-    ///
-    /// The column is drawn before the tree, so this answers from the frame just gone: the first
-    /// node whose bottom is below the top of the tree is the one the eye lands on first. The line
-    /// is only asked for when the top node changes, so a reader who scrolls the column himself is
-    /// not dragged back while the tree stands still.
-    fn follow(
-        &mut self, text: &str, version: u64, row_height: f32,
-    ) -> (Vec<(usize, usize)>, Option<f32>) {
-        if self.drawn != version || self.rows.is_empty() {
-            self.followed = None;
-            return (Vec::new(), None);
-        }
-        let Some(path) = self
-            .rows
-            .iter()
-            .find(|(_, rect)| rect.bottom() > self.top)
-            .map(|(path, _)| path.clone())
-        else {
-            return (Vec::new(), None);
-        };
-        if self.spans.as_ref().is_none_or(|(seen, _)| *seen != version) {
-            self.spans = Some((version, scan::ranges(text)));
-        }
-        let Some(span) = self
-            .spans
-            .as_ref()
-            .and_then(|(_, spans)| spans.iter().find(|(name, _)| *name == path))
-            .map(|(_, span)| span.clone())
-        else {
-            return (Vec::new(), None);
-        };
-        let first = self.followed.as_deref() != Some(path.as_str());
-        let line = scan::line_of(text, span.start) as f32 * row_height;
-        self.followed = Some(path);
-        (vec![(span.start, span.end)], first.then_some(line))
     }
 }
 
@@ -303,6 +272,7 @@ impl RenderConfigure for JsonConfigure {
             rows: Vec::new(),
             drawn: 0,
             followed: None,
+            forced: None,
             top: 0.0,
             spans: None,
         }))

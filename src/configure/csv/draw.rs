@@ -14,17 +14,9 @@ impl Render for CsvRender {
             Ty::Suffix(suffix) if matches!(suffix.as_str(), "tsv" | "tab" | "psv") => b'\t',
             _ => b',',
         };
-        // The buffer is the truth when there is one: cells are written back into it, and a
-        // table drawn from the file on disk would hide the reader's own edit.
-        let text = match view.source {
-            Some(source) => source.to_owned(),
-            None => match view.doc.data() {
-                Data::Text(text) => text.text.clone(),
-                _ => {
-                    ui.label("not a text document");
-                    return;
-                }
-            },
+        let Some(text) = super::follow::text_of(view) else {
+            ui.label("not a text document");
+            return;
         };
         let editable = view.editable;
 
