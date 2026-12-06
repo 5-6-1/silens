@@ -146,3 +146,7 @@ mod gui_strip_tests;
 #[cfg(test)]
 #[path = "gui_compare_tests.rs"]
 mod gui_compare_tests;
+
+#[cfg(test)]
+#[path = "gui_image_facts_tests.rs"]
+mod gui_image_facts_tests;

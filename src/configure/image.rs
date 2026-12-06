@@ -144,6 +144,11 @@ fn info_rows(view: &View<'_>) -> Vec<(&'static str, String)> {
     if let Some((width, height)) = super::image_size::of_file(&path) {
         rows.push(("尺寸", format!("{width} × {height} 像素")));
     }
+    // The size says how much room a picture has; the depth says what is in each pixel.
+    if let Some(depth) = super::image_depth::of_file(&path) {
+        rows.push(("位深", depth.bits_said()));
+        rows.push(("色彩空间", depth.space_said()));
+    }
     if let Ok(meta) = std::fs::metadata(&path) {
         rows.push(("大小", readable_size(meta.len())));
     }

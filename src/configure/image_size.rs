@@ -17,7 +17,7 @@ pub(crate) fn of_file(path: &Path) -> Option<(u32, u32)> {
 }
 
 /// The head of the file, or nothing when it cannot be read (an unreadable file is not a size).
-fn read_head(path: &Path) -> Option<Vec<u8>> {
+pub(crate) fn read_head(path: &Path) -> Option<Vec<u8>> {
     use std::io::Read;
     let file = std::fs::File::open(path).ok()?;
     let mut bytes = Vec::with_capacity(HEAD);

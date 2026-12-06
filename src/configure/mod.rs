@@ -9,6 +9,7 @@ pub(crate) mod hex;
 pub(crate) mod hex_select;
 mod host;
 mod image;
+pub(crate) mod image_depth;
 pub(crate) mod image_size;
 mod json;
 mod mappings;
@@ -37,8 +38,7 @@ pub(crate) use markdown::MarkdownConfigure;
 #[allow(unused_imports)]
 pub(crate) use overlay::OverlayScope;
 pub(crate) use svg::SvgConfigure;
-pub(crate) use text::syntax_hint;
-pub(crate) use text::{DefaultConfigure, ReadOnlyConfigure};
+pub(crate) use text::{DefaultConfigure, ReadOnlyConfigure, syntax_hint};
 
 /// In match order: the first configuration admitting a suffix wins.
 pub(crate) static CONFIGURES: [&dyn Configure; 8] = [
