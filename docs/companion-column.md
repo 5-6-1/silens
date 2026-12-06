@@ -122,11 +122,33 @@ enum Companion {
   `viewer.rs` 的 `let wheel = if !over_text && !over_bar || claimed { 0.0 }` 就把滚轮全吞掉，
   测试里怎么滚都不动；必须走 `app.frame_body(ui)`（它只 new_child 自己的矩形，并自己 publish 对照开关）。
 
+## 阶段 6（图片的事实栏补齐位深与色彩空间，`832e537`）
+
+图片那一列早先只会说「多大、多少字节、在哪」，说不出「里面装的是什么」。现在从取尺寸的同一个文件头里
+再读两件事：每通道几位、通道是什么。新文件 `src/configure/image_depth.rs`：
+
+- `pub(crate) struct Depth { bits: u8, space: &'static str, alpha: bool }`，
+  `bits_said()` 给「8 位」，`space_said()` 给「RGB」/「RGB + 透明」——透明归色彩空间那一行，不混进位深。
+- PNG 读 `IHDR`（`bytes[24]` 位深只认 1/2/4/8/16，`bytes[25]` 色彩类型 0/2/3/4/6 才是真类型，其它一律不说）；
+  GIF 读逻辑屏幕描述符的 `packed`（全局色表存在时取低三位、否则取高三位，再 +1，恒为「索引色」）；
+  BMP 读 `biBitCount`（32/24→每通道 8，16→5，其余按总数封顶 8；`biCompression==0` 且 ≤8 位才算索引色）；
+  WebP 看 `VP8X`/`VP8 `/`VP8L` 三种布局（`VP8X` 的标志位 `0x10` 是有 alpha，`VP8L` 由 5 字节头的高位给出）；
+  JPEG 走到 `SOF` 段读精度与分量数（1 灰度 / 3 YCbCr / 4 CMYK）。
+- 头部不到那个字段就返回 `None`（「不知道」比猜一个好），`image_size::read_head` 因此从私有升为 `pub(crate)`。
+
+同一批还修了一件更硬的事：图片页认领 `png/jpg/jpeg/gif/webp/bmp/ico/tif/tiff`，可 `Cargo.toml` 里的 `image`
+只编进了 PNG 与 BMP，于是 jpg/gif/webp 全画成红三角。现在点名这些编解码器，**并把 avif 从认领的后缀里去掉**
+（它的解码器要拉进一整棵编码器量级的依赖树，宁可当字节页打开也不画破图）。`Cargo.lock` 只多 6 行。
+
+`src/gui/gui_image_facts_tests.rs` 用真帧钉住两条：8 位 alpha 的 PNG 说「RGB + 透明」，1 位扫描图说「灰度」且
+不提透明。实机（`%TEMP%\f44` 十张夹具）逐格式核对过：PNG `8 位·RGB + 透明`、GIF `1 位·索引色`、
+BMP `8 位·RGB`、JPEG `8 位·YCbCr`、WebP `8 位·RGB + 透明`。
+
 ## 还没做
 
 - 源码栏里的 helix 键位（`keys::helix_*` 目前只认页面那一侧；源码栏走的是普通文本键）。用户 2026-12-05
   明确叫停这一条（「helix 已经完工、体量也不适合现在搞」），不要再动。
-- 图片 `Info` 栏现在还差「位深 / 色彩空间」（要解开像素格式，今天只报了尺寸、大小、路径）。
+- （图片 `Info` 栏的位深 / 色彩空间已落地，见下面「阶段 6」。）
 - 分隔条的 `Id` 仍按应用而不是按标签区分（`compare_column::divider_id()` 是
   `Id::unique("just-open/compare-divider")`，`draw_divider` 另用 `Id::unique("just-open/compare-handle")`），
   表格页与 Markdown 共用同一个 `Id`，两个标签同时开对照时分隔条会打架。
