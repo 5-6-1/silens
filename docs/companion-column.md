@@ -208,12 +208,37 @@ JSON 页的树上没有字节，所以先给树建一层映射：`src/configure/
 两条新单测（`a_file_with_windows_endings_is_measured_after_they_are_rewritten`、
 `a_file_with_windows_endings_is_scanned_after_they_are_rewritten`）钉住这件事。
 
-## 还没做
+## 阶段 9（图形顶边那条元素落在列的顶行，`067bb1f`）
+
+SVG 的画是 resvg 光栅出来的，页面上没有任何「源码字节 → 屏幕矩形」的映射，所以这一页比 JSON 多一步：
+文件里每个形状在画面上占哪一块，必须先由文件自己说清楚。两者都靠元素的名字连起来。
+
+- `src/configure/svg/scan.rs`：手写扫描器，`elements(text) -> Vec<Element { id, span }>`，只认**带 `id=` 的元素**
+  （没有名字的形状一律不猜，宁可没有色带也不指错）；跳注释、CDATA、处理指令与 `<! >`，引号里的 `>` 不算结束，
+  自闭合靠「`>` 前面那个字符是 `/`」判定（原先写成倒数第二个字符，于是 `<rect .../>` 被当成没闭合、
+  区间一直吃到 `</svg>`，一条单测当场抓到）。
+- `src/configure/svg/follow.rs` 的 `Anchors`：按文件路径缓存「每个 `id` 的字节区间与起始行」和
+  「每个 `id` 在文件自身坐标系里的盒子」（`resvg::usvg::Tree` 走一遍 `walk`，取 `abs_bounding_box`）。
+  盒子只随文件变，缩放与 DPI 只重画光栅，所以缓存键就是路径。
+- `Following::update`：`scale = 画面宽 / 文件自身宽`，跳过「底边已经在视口顶边之上」的形状，取顶边最小的那个，
+  即**读者正在读的那一条**；把它起始行 `行 × 18 点` 作为列该去的位置，并把它的字节区间作为色带。
+  读者自己搬走的列被尊重（`forced` 与 `placed` 差过半点就返回 `None`），与 Markdown / 表格 / JSON 同一判据。
+- `src/configure/svg.rs`：`draw` 里记下画面矩形与视口顶边（`picture` / `top`），列画在画面之前，所以总是差一帧；
+  列调用改传 `&self.following.band`，闭包后用 `Following::update` 的答案搬 `side.offset`。
+- **高图会崩**：一张 300×2000 的图按面板宽（2192 像素）光栅成 2192×14613，超过 egui 的纹理上限（8192）就 panic。
+  现在 `rasterize` 多收一个 `max_side`，`scale` 取「要的宽度、竖着放得下、横着放得下」三者最小——图会小一点，
+  但不炸窗口；代价是此时 100% 不再是一点对一像素。单测 `a_drawing_taller_than_the_painter_accepts_is_shrunk_to_fit` 钉住。
+- `src/gui/gui_svg_follow_tests.rs`（20 个命名矩形）钉住两条：起步时列在第一块所在的第二行、滚一下列跟着下去；
+  整张图放得下时列不动。
+- 实机：`tall.svg`（20 块）——起步列顶 `<rect id="box00">`、色带整条；滚四格后画面顶边是 `box08`，
+  列顶就是 `<rect id="box08" ...>`、色带落在那一行。
 
 ## 还没做
 
-- SVG 页只有并排显示，没有对位色带与联动：它的画面是 resvg 画的，没有「源码字节 → 屏幕矩形」的映射，
-  要做需要先给这一页建映射，另起一轮。
+- SVG 页的对位只认**带 `id` 的元素**：没有名字的形状不会被猜（`svg_scan` 只读 `id=`），所以一张全无名
+  的图仍然只有并排显示，没有色带。
+- 高图：光栅两边都不能超过 `max_texture_side`，超了就整体缩小（`rasterize` 的 `max_side`），此时 100%
+  不再是「一点对一像素」，`原始大小` 也不再是真正的大小。要让高图既不崩也能按原始比例看，需要分块上屏。
 - 源码栏里的 helix 键位（`keys::helix_*` 目前只认页面那一侧；源码栏走的是普通文本键）。用户 2026-12-05
   明确叫停这一条（「helix 已经完工、体量也不适合现在搞」），不要再动。
 - （图片 `Info` 栏的位深 / 色彩空间已落地，见下面「阶段 6」。）
