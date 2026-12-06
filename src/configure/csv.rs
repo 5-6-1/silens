@@ -14,6 +14,8 @@ use parse::{fingerprint, parse};
 mod measure;
 mod parse;
 
+mod follow;
+
 /// Keep the table responsive: a Grid lays out every cell it is given.
 const MAX_ROWS: usize = 5_000;
 
@@ -34,6 +36,10 @@ pub struct CsvRender {
     parsed: Option<(u64, Vec<Vec<String>>)>,
     /// A width the reader dragged the source column to, in points.
     compare_width: Option<f32>,
+    /// The first row the table drew last frame: the record at its top edge, for the source column.
+    note: Option<usize>,
+    /// The line the column was last put at, so a page that has not moved does not push it back.
+    followed_line: Option<usize>,
 }
 
 /// Height of the header row: a fixed number, so the first data row sits where it always did.
@@ -97,6 +103,8 @@ impl RenderConfigure for CsvConfigure {
             focus: false,
             parsed: None,
             compare_width: None,
+            note: None,
+            followed_line: None,
         }))
     }
 
