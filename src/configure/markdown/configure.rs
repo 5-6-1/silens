@@ -93,6 +93,8 @@ impl RenderConfigure for MarkdownConfigure {
             outline_width: None,
             compare_width: None,
             compare_follow_row: None,
+            compare_follow_offset: None,
+            compare_pull: None,
             page: page::Page::new(),
         }))
     }

@@ -46,7 +46,7 @@ impl Render for JsonRender {
         ui.horizontal_top(|ui| {
             if source > 0.0 {
                 let editable = view.editable;
-                crate::configure::compare_column::column(ui, view, source, &[], editable);
+                let _ = crate::configure::compare_column::column(ui, view, source, &[], editable);
             }
             let parsed = self.parsed.as_ref().map(|(_, value)| value);
             let mut area = egui::ScrollArea::vertical().id_salt("json-view");

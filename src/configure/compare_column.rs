@@ -33,7 +33,7 @@ pub(crate) fn width(ctx: &egui::Context, stored: Option<f32>, total: f32) -> f32
 pub(crate) fn column(
     ui: &mut Ui, view: &mut crate::configure::View<'_>, width: f32, marks: &[(usize, usize)],
     editable: bool,
-) {
+) -> Option<f32> {
     let (strip, _) = ui.allocate_exact_size(
         egui::vec2(width, ui.available_height().max(400.0)),
         egui::Sense::hover(),
@@ -49,7 +49,7 @@ pub(crate) fn column(
             egui::RichText::new("（这份文档没有可编辑的文本）").size(11.5).color(palette.text3),
         );
         divider_space(ui);
-        return;
+        return None;
     };
     let font = egui::FontId::monospace(12.0);
     let mut settings = crate::app::viewer_settings::ViewSettings {
@@ -84,6 +84,9 @@ pub(crate) fn column(
         keywords: "",
     };
     let outcome = crate::app::view::viewer::view(&mut side_ui, editor, SURFACE, &mut settings);
+    // Where the column went on its own: the page above put it at a row, and anything else — the
+    // wheel, or a caret walked with the keys — is the reader asking the other side to follow.
+    let asked = (outcome.offset - side.offset).abs() > 0.5;
     side.offset = outcome.offset;
     side.x_offset = outcome.x_offset;
     if outcome.changed {
@@ -92,6 +95,7 @@ pub(crate) fn column(
         view.edited = true;
     }
     divider_space(ui);
+    asked.then_some(outcome.offset)
 }
 
 /// The facts column: label/value rows beside a page that has no text to mirror.

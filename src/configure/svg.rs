@@ -75,7 +75,8 @@ impl Render for SvgRender {
         ui.horizontal_top(|ui| {
             if source_width > 0.0 {
                 let editable = view.editable;
-                crate::configure::compare_column::column(ui, view, source_width, &[], editable);
+                let _ =
+                    crate::configure::compare_column::column(ui, view, source_width, &[], editable);
             }
             let space = ui.available_size();
             let air = size.map_or(egui::Vec2::ZERO, |size| {

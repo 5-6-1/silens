@@ -72,7 +72,7 @@ impl Render for CsvRender {
         ui.horizontal_top(|ui| {
             if source > 0.0 {
                 let editable = view.editable;
-                crate::configure::compare_column::column(ui, view, source, &[], editable);
+                let _ = crate::configure::compare_column::column(ui, view, source, &[], editable);
             }
             let mut area = egui::ScrollArea::vertical().id_salt("csv-view");
             if pending {

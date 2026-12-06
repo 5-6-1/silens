@@ -5,6 +5,7 @@
 //! facts about it: the bytes of the file a thing is, and the points below the page top it landed at.
 
 use crate::configure::markdown::{find, flow, map};
+use crate::configure::markdown_outline::Heading;
 use std::ops::Range;
 
 /// What the page knows about finding and chapter marks, frame to frame.
@@ -24,6 +25,43 @@ pub(crate) struct Navigation {
 }
 
 impl Navigation {
+    /// Where the reader asked to be taken this frame, in page points.
+    ///
+    /// Three things ask, and they all answer in the one currency the scrolling area takes: a fresh
+    /// search lands on its first match, Enter / Shift+Enter in the find card steps the visible
+    /// match, and a heading picked from the outline goes to that heading. Each asks with its own
+    /// words — a query, a nonce, a heading id — and all of them are read here, on purpose: one
+    /// place decides where the page is taken, so two of them can never disagree about it.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn wanted(
+        &mut self, source: &str, query: &str, advance: (u64, i32), last_nonce: &mut u64,
+        jump: Option<&str>, outline: &[Heading], drawn: &[flow::Drawn],
+    ) -> Option<f32> {
+        let mut wanted = match self.search(source, query) {
+            true => self.match_offset(drawn),
+            false => None,
+        };
+        let (nonce, delta) = advance;
+        if nonce != *last_nonce {
+            *last_nonce = nonce;
+            if delta != 0 {
+                self.advance(delta);
+            }
+            if self.found() {
+                wanted = self.match_offset(drawn);
+            }
+        }
+        if let Some(y) = jump.and_then(|id| {
+            outline
+                .iter()
+                .position(|heading| heading.id == id)
+                .and_then(|index| self.heading(index))
+        }) {
+            wanted = Some(y);
+        }
+        wanted
+    }
+
     /// Look for `query` in the bytes the page was laid out from, keeping the reader on their match.
     ///
     /// Answers whether this is a new search: the reader who just typed a query wants to be shown
@@ -74,6 +112,20 @@ impl Navigation {
         let origin = self.origin?;
         let band = find::band(drawn, self.hits.get(self.hit_at)?)?;
         Some((band.top() - origin.y + self.scrolled).max(0.0))
+    }
+
+    /// How far down the page the run holding `at` sits, in points from the top of the content.
+    ///
+    /// The source column asks this: a reader who scrolls the bytes himself wants the page to show
+    /// the picture of the line he moved to. The run is the last one to start at or before the byte,
+    /// because a line inside a paragraph has no run of its own — its block does.
+    pub(crate) fn offset_of_byte(&self, drawn: &[flow::Drawn], at: usize) -> Option<f32> {
+        let origin = self.origin?;
+        let run = drawn
+            .iter()
+            .filter(|run| run.run.source.start <= at)
+            .max_by_key(|run| run.run.source.start)?;
+        Some((run.rect.top() - origin.y + self.scrolled).max(0.0))
     }
 
     /// Take this frame's layout: how far down the page each heading sits.
