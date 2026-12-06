@@ -303,6 +303,35 @@ fn a_table_cell_grows_with_the_text_it_holds() {
     assert!(large > small, "{large} should be more room than {small}");
 }
 
+/// A page may hold several tables, and each one is as tall as its own rows: a table counted from
+/// the top of the file pushed every section under it down by the height of the tables before it.
+#[test]
+fn a_second_table_does_not_bury_the_page_under_the_first() {
+    let source =
+        "| h1 | h2 |\n|----|----|\n| a1 | a2 |\n\n段落\n\n| h3 | h4 |\n|----|----|\n| b1 | b2 |\n";
+    let drawn = drawn_runs(source);
+    let top = |text: &str| {
+        drawn
+            .iter()
+            .find(|run| run.run.text == text)
+            .unwrap_or_else(|| panic!("no run says {text:?}"))
+            .rect
+            .top()
+    };
+    // A row is 31.5 points at this size and the paragraph carries about a line of air either way;
+    // the failure this pins started the second table a whole table's worth of rows lower.
+    assert!(
+        top("段落") - top("a1") < 100.0,
+        "the paragraph after the first table sits {:.1} below its row",
+        top("段落") - top("a1")
+    );
+    assert!(
+        top("b1") - top("段落") < 100.0,
+        "the second table starts {:.1} below the paragraph",
+        top("b1") - top("段落")
+    );
+}
+
 /// A blank line splits a list in two, and the parser stops reporting a list around the second
 /// item; the box it says it has is still drawn, or the reader sees a task that lost its box.
 #[test]

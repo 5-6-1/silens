@@ -57,7 +57,7 @@ pub(crate) fn laid(ui: &mut egui::Ui, sheet: &Sheet, blocks: &[map::Block]) -> V
                     });
                 }
             }
-            y = base + table.height;
+            y = base + table.height_of(index);
             continue;
         }
         if table_base.take().is_some() {

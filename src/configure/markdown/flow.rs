@@ -121,7 +121,7 @@ pub(crate) fn drawn(
             let base = *table_base.get_or_insert(y + Shape::of(block, body).gap);
             let offset = egui::vec2(origin.x, base);
             placed.extend(super::flow_table::lay(ctx, &table, block, index, offset, &family, body));
-            y = base + table.height;
+            y = base + table.height_of(index);
             continue;
         }
         if table_base.take().is_some() {

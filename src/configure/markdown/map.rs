@@ -108,20 +108,17 @@ impl Block {
 /// Parse `text` into the blocks the page draws, with their source ranges.
 pub(crate) fn blocks(text: &str) -> Vec<Block> {
     let mut blocks: Vec<Block> = Vec::new();
-    // The block collecting runs and the kinds still open around it; emphasis still open
-    // (`**a *b* c**` needs both); addresses open around the text (a link's word, an image's
-    // description); and the span of the picture whose description is being read.
+    // What collects runs: open kinds, emphasis (`**a *b* c**` needs both), addresses around the
+    // text (a link's word, an image's description), and the picture being read.
     let mut open: Vec<Kind> = Vec::new();
     let mut inline: Vec<Style> = Vec::new();
     let mut urls: Vec<String> = Vec::new();
     let mut pictures: Vec<Range<usize>> = Vec::new();
-    // Table rows count up as they open, so the page can break a table back into lines.
-    let mut row = 0;
-    // And each cell counts across, so the page can lay a table out as a grid.
-    let mut column = 0usize;
-    // The alignments the table's own tag carries (`| ---: |` is right), one per column.
+    // Rows count up as they open (a table breaks back into lines) and cells count across a grid.
+    let (mut row, mut column) = (0usize, 0usize);
+    // The alignments the table's tag carries (`| ---: |` is right), one per column.
     let mut aligns: Vec<crate::configure::Align> = Vec::new();
-    // The byte the page has drawn literally; events that start before it are already on the page.
+    // The byte drawn literally; events that start before it are already on the page.
     let mut literal_until = 0usize;
     for (event, range) in Parser::new_ext(text, options()).into_offset_iter() {
         match event {
@@ -147,6 +144,9 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
                 }
                 if let Tag::Table(cols) = &tag {
                     aligns = cols.iter().map(|side| alignment(*side)).collect();
+                    // A cell's row means its row in its own table, so each table counts from zero:
+                    // one counter for the whole file laid a table out with every table under it.
+                    (row, column) = (0, 0);
                 }
                 if let Tag::TableCell = tag {
                     column += 1;

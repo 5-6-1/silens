@@ -3,6 +3,8 @@
 //! rectangles depend on each other. This computes those rectangles from the source alone, the same
 //! way the rest of the flow does, so a click can name the cell it lands in.
 
+use std::ops::Range;
+
 /// Where every cell of a table sits, in the table's own coordinates.
 pub(crate) struct Plan {
     /// One entry per block: the room a cell keeps for its text, insets taken off.
@@ -10,8 +12,29 @@ pub(crate) struct Plan {
     /// One entry per block: the cell itself, insets included, which is what a band and a rule have
     /// to reach when a column is wider than the word in it.
     pub(crate) boxes: Vec<Option<egui::Rect>>,
-    /// How tall the whole table is, so the flow can move past it.
-    pub(crate) height: f32,
+    /// One entry per block: how tall the table that block is a cell of is.
+    ///
+    /// Per block rather than one number for the file, because a page may hold several tables and
+    /// each one moves the flow past *itself*: one shared height made the second table's rows count
+    /// towards the first, and everything under a table was pushed down by the tables below it.
+    pub(crate) heights: Vec<f32>,
+}
+
+impl Plan {
+    /// How tall the table `index` is a cell of. Zero for a block outside every table.
+    pub(crate) fn height_of(&self, index: usize) -> f32 {
+        self.heights.get(index).copied().unwrap_or(0.0)
+    }
+}
+
+/// One table, measured on its own: which blocks are its cells, and the rows and columns it got.
+struct Grid {
+    /// The blocks that are this table's cells, in source order.
+    cells: Range<usize>,
+    /// The row number of this table's first row, which a cell's row is counted against.
+    first: usize,
+    widest: Vec<f32>,
+    tallest: Vec<f32>,
 }
 
 /// The room a cell keeps on either side of its text.
@@ -41,41 +64,76 @@ fn row_height(size: f32) -> f32 {
 pub(crate) fn laid(
     ctx: &egui::Context, blocks: &[super::map::Block], family: &egui::FontFamily, size: f32,
 ) -> Plan {
-    let mut widest: Vec<f32> = Vec::new();
-    let mut tallest: Vec<f32> = Vec::new();
-    for block in blocks {
-        if !matches!(block.kind, super::map::Kind::TableCell) {
+    let tables = tables(ctx, blocks, family, size);
+    let mut cells = vec![None; blocks.len()];
+    let mut boxes = vec![None; blocks.len()];
+    let mut heights = vec![0.0; blocks.len()];
+    for table in &tables {
+        let height = table.tallest.iter().sum::<f32>().max(size);
+        for index in table.cells.clone() {
+            heights[index] = height;
+        }
+        for index in table.cells.clone() {
+            let block = &blocks[index];
+            // This table's own row, not the file's: every table starts at row zero again.
+            let row = block.row - table.first;
+            let left = table.widest.iter().take(block.column).sum::<f32>()
+                + block.column as f32 * (pad(size) * 2.0 + gap(size))
+                + pad(size);
+            // Rows sit one on the next: a row's box starts where the one above it ends, and its text
+            // starts an inset below that, so the table's height is the sum of the rows and nothing else.
+            let top = table.tallest.iter().take(row).sum::<f32>() + INSET;
+            let width = table.widest.get(block.column).copied().unwrap_or(0.0).max(size);
+            let height = (table.tallest.get(row).copied().unwrap_or(size) - INSET * 2.0).max(size);
+            let content =
+                egui::Rect::from_min_size(egui::pos2(left, top), egui::vec2(width, height));
+            cells[index] = Some(content);
+            boxes[index] = Some(content.expand2(egui::vec2(pad(size), INSET)));
+        }
+    }
+    Plan { cells, boxes, heights }
+}
+
+/// Split the page into the tables it draws, one per run of touching cells, and measure each.
+fn tables(
+    ctx: &egui::Context, blocks: &[super::map::Block], family: &egui::FontFamily, size: f32,
+) -> Vec<Grid> {
+    let mut tables = Vec::new();
+    let mut start = 0;
+    while start < blocks.len() {
+        if !matches!(blocks[start].kind, super::map::Kind::TableCell) {
+            start += 1;
             continue;
         }
+        let mut end = start + 1;
+        while end < blocks.len() && matches!(blocks[end].kind, super::map::Kind::TableCell) {
+            end += 1;
+        }
+        tables.push(grid(ctx, blocks, start..end, family, size));
+        start = end;
+    }
+    tables
+}
+
+/// Measure one table: how wide each column has to be and how tall each of its rows.
+fn grid(
+    ctx: &egui::Context, blocks: &[super::map::Block], cells: Range<usize>,
+    family: &egui::FontFamily, size: f32,
+) -> Grid {
+    let first = blocks[cells.start].row;
+    let mut widest: Vec<f32> = Vec::new();
+    let mut tallest: Vec<f32> = Vec::new();
+    for block in &blocks[cells.clone()] {
         let (width, height) = measure(ctx, block, family, size);
         grow(&mut widest, block.column + 1, |slot| slot.max(width));
-        grow(&mut tallest, block.row + 1, |slot| slot.max(height));
+        grow(&mut tallest, block.row - first + 1, |slot| slot.max(height));
     }
     // A row is the text it holds or the floor, and a column is its widest word plus the air on
     // both sides of it: the box the band and the rules measure has to hold all of that.
     for height in &mut tallest {
         *height = height.max(row_height(size));
     }
-    let mut cells = vec![None; blocks.len()];
-    let mut boxes = vec![None; blocks.len()];
-    for (index, block) in blocks.iter().enumerate() {
-        if !matches!(block.kind, super::map::Kind::TableCell) {
-            continue;
-        }
-        let left = widest.iter().take(block.column).sum::<f32>()
-            + block.column as f32 * (pad(size) * 2.0 + gap(size))
-            + pad(size);
-        // Rows sit one on the next: a row's box starts where the one above it ends, and its text
-        // starts an inset below that, so the table's height is the sum of the rows and nothing else.
-        let top = tallest.iter().take(block.row).sum::<f32>() + INSET;
-        let width = widest.get(block.column).copied().unwrap_or(0.0).max(size);
-        let height = (tallest.get(block.row).copied().unwrap_or(size) - INSET * 2.0).max(size);
-        let content = egui::Rect::from_min_size(egui::pos2(left, top), egui::vec2(width, height));
-        cells[index] = Some(content);
-        boxes[index] = Some(content.expand2(egui::vec2(pad(size), INSET)));
-    }
-    let height = tallest.iter().sum::<f32>();
-    Plan { cells, boxes, height: height.max(size) }
+    Grid { cells, first, widest, tallest }
 }
 
 /// A table's tinted header and one rule per row, using the rectangles the drawing pass allocated.

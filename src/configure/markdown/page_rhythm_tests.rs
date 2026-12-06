@@ -91,11 +91,14 @@ fn the_page_keeps_the_rhythm_it_was_approved_with() {
     page.near("有序二", 244.0);
     page.near("引用一层", 272.5);
     page.near("fn main", 307.0);
-    page.near("左", 422.5);
-    page.near("a", 454.0);
-    page.near("待办", 497.5);
-    page.near("完成", 517.0);
-    page.near("收尾。", 580.0);
+    // A table is as tall as the rows it draws. These four used to sit 31.5 higher than they do
+    // now, because the rows were counted from the top of the file and the header's index left a
+    // row of air at the front that the table then reserved for itself.
+    page.near("左", 391.0);
+    page.near("a", 422.5);
+    page.near("待办", 466.0);
+    page.near("完成", 485.5);
+    page.near("收尾。", 548.5);
 }
 
 /// The air a heading gets is the one decision the owner made about spacing, so it is pinned
