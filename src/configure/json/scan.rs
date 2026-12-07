@@ -114,11 +114,7 @@ impl<'a> Scan<'a> {
     }
 }
 
-/// Which line of `text` the byte at `offset` is on, counted from zero.
-pub(crate) fn line_of(text: &str, offset: usize) -> usize {
-    let end = offset.min(text.len());
-    text.get(..end).map_or(0, |head| head.matches('\n').count())
-}
+pub(crate) use super::super::text_lines::line_of;
 
 #[cfg(test)]
 mod tests {

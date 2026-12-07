@@ -21,6 +21,7 @@ mod overlay;
 pub(crate) mod plain;
 mod svg;
 mod text;
+pub(crate) mod text_lines;
 pub(crate) mod zoom_row;
 
 pub(crate) use csv::CsvConfigure;
