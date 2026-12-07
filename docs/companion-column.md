@@ -151,7 +151,7 @@ enum Companion {
   BMP 读 `biBitCount`（32/24→每通道 8，16→5，其余按总数封顶 8；`biCompression==0` 且 ≤8 位才算索引色）；
   WebP 看 `VP8X`/`VP8 `/`VP8L` 三种布局（`VP8X` 的标志位 `0x10` 是有 alpha，`VP8L` 由 5 字节头的高位给出）；
   JPEG 走到 `SOF` 段读精度与分量数（1 灰度 / 3 YCbCr / 4 CMYK）。
-- 头部不到那个字段就返回 `None`（「不知道」比猜一个好），`image_size::read_head` 因此从私有升为 `pub(crate)`。
+- 头部不到那个字段就返回 `None`（「不知道」比猜一个好），读文件头的那几行因此从 `image_size` 搬进 `image_depth` 自己：尺寸后来改由解码器回答，而位深只有自己读才拿得到原值。
 
 同一批还修了一件更硬的事：图片页认领 `png/jpg/jpeg/gif/webp/bmp/ico/tif/tiff`，可 `Cargo.toml` 里的 `image`
 只编进了 PNG 与 BMP，于是 jpg/gif/webp 全画成红三角。现在点名这些编解码器，**并把 avif 从认领的后缀里去掉**
