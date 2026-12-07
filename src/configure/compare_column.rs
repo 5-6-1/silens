@@ -87,9 +87,10 @@ pub(crate) fn column(
         rows: &mut side.rows,
         block_enter: false,
         indent: None,
-        // The source is read like a file, not reflowed: a long line scrolls sideways, and the
-        // columns of the page keep the same line numbers as the bytes.
-        wrap_enabled: false,
+        // A long line takes whatever the reader chose for this file: the column is a text surface
+        // like the body, so the wrap switch that reflows the body has to reach it too. Off, it
+        // scrolls sideways and its rows keep the same line numbers as the bytes.
+        wrap_enabled: view.params.get("wrap").is_some_and(|value| *value >= 0.5),
         wrap_cache: &mut side.wrap_cache,
         wrap_width: &mut side.wrap_width,
         wrap_pin: Some(&mut side.wrap_pin),

@@ -33,6 +33,13 @@ pub(crate) fn draw(
     settings: &super::viewer_settings::ViewSettings<'_>, font: &FontId,
     first: super::coords::Visual, last: super::coords::Visual,
 ) {
+    // A surface with no cursor of its own has no selection of its own either. The one selection
+    // belongs to the page; a column beside it that read the same shared range painted that range
+    // onto its own bytes, which is why the first line of every source column looked selected when
+    // nothing had been selected there.
+    if !settings.caret {
+        return;
+    }
     // The one selection: in helix mode it comes from the translator's range, and only the plain
     // editor (which has no translator) falls back to the buffer's own. Reading the buffer's mirror
     // here is what let the band and the block come from two places.
