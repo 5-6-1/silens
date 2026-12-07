@@ -154,23 +154,10 @@ fn info_rows(view: &View<'_>) -> Vec<(&'static str, String)> {
         rows.push(("色彩空间", depth.space_said()));
     }
     if let Ok(meta) = std::fs::metadata(&path) {
-        rows.push(("大小", readable_size(meta.len())));
+        rows.push(("大小", crate::text_size::bytes(meta.len())));
     }
     rows.push(("路径", path.display().to_string()));
     rows
-}
-
-/// Bytes as a reader would say them: a whole number below a kilobyte, one decimal above.
-fn readable_size(bytes: u64) -> String {
-    const K: f64 = 1024.0;
-    let b = bytes as f64;
-    if b < K {
-        return format!("{bytes} 字节");
-    }
-    if b < K * K {
-        return format!("{:.1} KB", b / K);
-    }
-    format!("{:.1} MB", b / (K * K))
 }
 
 /// The file behind the picture, when it lives on disk.
@@ -295,14 +282,5 @@ mod tests {
         use super::super::Aspect;
         assert_eq!(ImageConfigure.aspect(), Aspect::Render);
         assert!(ImageConfigure.render(&Document::untitled()).is_some());
-    }
-
-    #[test]
-    fn a_size_is_said_the_way_a_reader_says_it() {
-        assert_eq!(readable_size(0), "0 字节");
-        assert_eq!(readable_size(1023), "1023 字节");
-        assert_eq!(readable_size(1024), "1.0 KB");
-        assert_eq!(readable_size(1536), "1.5 KB");
-        assert_eq!(readable_size(3 * 1024 * 1024), "3.0 MB");
     }
 }

@@ -32,7 +32,7 @@ pub(crate) fn binary_body(
         );
         ui.add_space(6.0);
         ui.label(
-            egui::RichText::new(format!("{}  ·  {}", name(path), size_text(size)))
+            egui::RichText::new(format!("{}  ·  {}", name(path), crate::text_size::bytes(size)))
                 .size(12.0)
                 .color(theme::text3()),
         );
@@ -69,27 +69,4 @@ pub(crate) fn binary_body(
 fn name(path: Option<&std::path::Path>) -> String {
     path.and_then(|path| path.file_name())
         .map_or_else(String::new, |name| name.to_string_lossy().into_owned())
-}
-
-/// Bytes as a reader reads them: megabytes past a megabyte, kilobytes below it.
-fn size_text(size: u64) -> String {
-    if size >= 1_048_576 {
-        format!("{:.1} MB", size as f64 / 1_048_576.0)
-    } else if size >= 1024 {
-        format!("{:.1} KB", size as f64 / 1024.0)
-    } else {
-        format!("{size} B")
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::size_text;
-
-    #[test]
-    fn a_size_reads_in_the_unit_a_person_would_use() {
-        assert_eq!(size_text(512), "512 B");
-        assert_eq!(size_text(2048), "2.0 KB");
-        assert_eq!(size_text(3 * 1_048_576), "3.0 MB");
-    }
 }

@@ -97,7 +97,7 @@ impl Following {
         let (_, element) = anchors.at_top(picture, natural, top)?;
         let (start, end) = (element.span.start, element.span.end);
         self.band = vec![(start, end)];
-        if self.forced.is_some_and(|forced| (placed - forced).abs() > 0.5) {
+        if crate::column_place::moved_by_reader(self.forced, placed) {
             // The reader moved the column by hand this frame; leave it where they put it.
             return None;
         }

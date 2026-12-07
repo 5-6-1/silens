@@ -48,7 +48,7 @@ impl JsonRender {
         // tree, so the column has to be placed on every frame, not only when the node changes.
         // It is left alone only when the reader put it somewhere else himself.
         let admitted = self.followed.as_deref() == Some(path.as_str())
-            && self.forced.is_some_and(|forced| (placed - forced).abs() > 0.5);
+            && crate::column_place::moved_by_reader(self.forced, placed);
         self.followed = Some(path);
         if admitted {
             return (vec![(span.start, end)], None);
