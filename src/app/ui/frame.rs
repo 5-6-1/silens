@@ -172,7 +172,7 @@ impl App {
         );
         // Only helix mode has a prompt row: the ordinary editor never types there, and reserving
         // it left a blank band under the text.
-        let helixing = self.settings.key_mode == crate::settings::KeyMode::Helix;
+        let helixing = self.active_key_mode() == crate::settings::KeyMode::Helix;
         crate::configure::plain::strip::paint_bars(
             ui.painter(),
             status,

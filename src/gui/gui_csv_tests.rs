@@ -60,3 +60,49 @@ fn a_table_says_it_is_a_table_not_a_line_and_column() {
     assert_eq!(app.page_name(), "表格");
     assert_eq!(app.position_text(), "表格");
 }
+
+/// A table types with the ordinary key table even when the reader picked Helix.
+///
+/// The failure this guards: `key_mode` defaulted to `None`, so every page but Markdown followed the
+/// setting — a Helix reader opening a `.csv` got `NOR` on the strip and a `d` that erased a cell
+/// character they never saw, because the grid draws cells, not characters.
+#[test]
+fn a_table_types_with_the_ordinary_keys_whatever_the_setting_says() {
+    let mut app = open_table("a,b\n1,2\n");
+    app.settings.key_mode = crate::settings::KeyMode::Helix;
+    assert_eq!(
+        app.active_key_mode(),
+        crate::settings::KeyMode::Normal,
+        "the table's own answer wins over the setting"
+    );
+    // The strip follows the same answer, so it names no mode over a table.
+    let ctx = egui::Context::default();
+    for _ in 0..3 {
+        crate::test_frame::run(
+            &ctx,
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(900.0, 600.0),
+                )),
+                ..Default::default()
+            },
+            |ui| app.frame_body(ui),
+        );
+    }
+    assert!(!crate::app::helix_run::enabled(&ctx), "the mode is off over a table");
+}
+
+/// Under 默认 the same setting puts the mode back in charge, so the gate is the configuration's and
+/// not a global refusal.
+#[test]
+fn the_plain_configuration_still_follows_the_helix_setting() {
+    let mut app = open_table("a,b\n1,2\n");
+    app.settings.key_mode = crate::settings::KeyMode::Helix;
+    app.run(crate::app::control::op::Op::Config("默认".to_owned()));
+    assert_eq!(
+        app.active_key_mode(),
+        crate::settings::KeyMode::Helix,
+        "plain text is the surface the mode was written for"
+    );
+}

@@ -90,15 +90,21 @@ fn markdown_owns_both_sides_of_a_markdown_file() {
     assert_ne!(resolved.name(), plain);
 }
 #[test]
-fn a_configuration_that_renders_asks_for_the_plain_key_table() {
-    // The mode's normal-state keys are for plain text, so a configuration that paints its own page
-    // says so through the trait instead of the shell matching its name.
-    let markdown = CONFIGURES.iter().position(|c| c.name() == "Markdown").expect("markdown entry");
-    assert_eq!(
-        CONFIGURES[markdown].key_mode(),
-        Some(crate::settings::KeyMode::Normal),
-        "a rendered page edits the way every editor does"
-    );
+fn only_the_plain_text_views_leave_the_key_mode_to_the_reader() {
+    // The mode's normal-state keys are for editing bytes. A page — a rendered document, a grid, a
+    // tree, a picture, a hex dump — cannot honour `d` or `x`, so it edits the way every editor does
+    // and says so here instead of the shell matching its name. Handing the mode to a page was the
+    // reason a Helix setting left `NOR` on the strip of a Markdown page and swallowed its letters.
+    for configure in CONFIGURES {
+        let plain = matches!(configure.name(), "默认" | "只读");
+        let expected = if plain { None } else { Some(crate::settings::KeyMode::Normal) };
+        assert_eq!(
+            configure.key_mode(),
+            expected,
+            "`{}` reports the wrong key mode",
+            configure.name()
+        );
+    }
     assert_eq!(
         CONFIGURES[PLAIN_CONFIG].key_mode(),
         None,

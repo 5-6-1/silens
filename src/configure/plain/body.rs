@@ -62,8 +62,7 @@ impl crate::App {
         let wrap_on = self.body_wrap();
         // The key table this tab types with: the configuration may own it, and when it says
         // nothing the reader's setting decides. Read before the document is borrowed.
-        let key_mode =
-            CONFIGURES[self.resolved_config()].key_mode().unwrap_or(self.settings.key_mode);
+        let key_mode = self.active_key_mode();
         // Borrowed grammars paint their own keywords, not this language's; the word list comes
         // from the suffix, because a `.mojo` file and a `.py` file share the Python grammar.
         let overlay =

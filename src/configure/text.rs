@@ -84,6 +84,13 @@ impl crate::configure::Configure for DefaultConfigure {
     fn editable(&self) -> bool {
         true
     }
+
+    /// The plain text body is the one surface the mode's keys were written for: here `d` erases the
+    /// character under the cursor, `x` takes the line, and a modal prompt makes sense, because what
+    /// is on screen is a row of bytes. Every other configuration declines this.
+    fn key_mode(&self) -> Option<crate::settings::KeyMode> {
+        None
+    }
 }
 impl RenderConfigure for DefaultConfigure {
     /// The plain body is the configuration's own renderer now: it is the one configuration that
@@ -126,7 +133,13 @@ impl Identity for ReadOnlyConfigure {
     }
 }
 
-impl crate::configure::Configure for ReadOnlyConfigure {}
+// Read-only is the same body, so it keeps the same keyboard: a reader who moves with hx keys while
+// looking at a large file is reading it, not editing it.
+impl crate::configure::Configure for ReadOnlyConfigure {
+    fn key_mode(&self) -> Option<crate::settings::KeyMode> {
+        None
+    }
+}
 
 impl RenderConfigure for ReadOnlyConfigure {
     fn render(&self, t: &Document) -> Option<Box<dyn Render>> {

@@ -33,7 +33,7 @@ impl App {
         if let Some(doc_state) = state.edit.editor.as_ref() {
             // Helix's cursor is a one-character selection; hx reports where that character is,
             // not where the selection ends.
-            let helix = self.settings.key_mode == crate::settings::KeyMode::Helix;
+            let helix = self.active_key_mode() == crate::settings::KeyMode::Helix;
             let at = match doc_state.selection() {
                 Some((from, to)) if helix => from.min(to),
                 _ => doc_state.caret(),

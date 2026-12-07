@@ -62,13 +62,6 @@ impl crate::configure::Configure for MarkdownConfigure {
         format.map(crate::configure::Command::Format)
     }
 
-    /// A rendered page edits the way every editor does: the mode's normal-state keys are for plain
-    /// text, so this configuration asks the shell for the ordinary key table whatever the setting
-    /// says.
-    fn key_mode(&self) -> Option<crate::settings::KeyMode> {
-        Some(crate::settings::KeyMode::Normal)
-    }
-
     /// The link dialog is this configuration's own layer: it draws it here, and the host writes the
     /// answer, because a layer can reach the document no other way.
     fn overlays(&self, ctx: &egui::Context, host: &mut dyn crate::configure::Host) -> bool {

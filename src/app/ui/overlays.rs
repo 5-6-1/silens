@@ -80,7 +80,9 @@ impl App {
                 ui.add_space(6.0);
                 // The sheet is a table in `shortcuts.rs`, not a list written here: the keys the
                 // code answers and the keys the reader is shown are then the same set.
-                let helix = self.settings.key_mode == crate::settings::KeyMode::Helix;
+                // Whichever table is in force on this tab: a page prints the ordinary keys, because
+                // those are the keys it answers.
+                let helix = self.active_key_mode() == crate::settings::KeyMode::Helix;
                 for section in super::shortcuts::sections(helix) {
                     ui.label(egui::RichText::new(section.title).size(12.0).color(theme::text2()));
                     ui.add_space(2.0);

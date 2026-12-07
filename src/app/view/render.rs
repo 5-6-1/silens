@@ -12,6 +12,16 @@ impl App {
         CONFIGURES[self.resolved_config()].aspect()
     }
 
+    /// The key mode the active tab is *typed* with: the configuration's answer, or the reader's
+    /// setting when it leaves the choice open.
+    ///
+    /// One place answers this, so the body that publishes the mode and the four places that draw
+    /// as though the mode decided cannot disagree — a strip reading `NOR` over a page whose keys
+    /// are ordinary is exactly that disagreement.
+    pub(crate) fn active_key_mode(&self) -> crate::settings::KeyMode {
+        CONFIGURES[self.resolved_config()].key_mode().unwrap_or(self.settings.key_mode)
+    }
+
     /// Whether any configuration of `aspect` presents this file's suffix.
     pub(crate) fn has_config(&self, aspect: Aspect) -> bool {
         let suffix = self.active_suffix();

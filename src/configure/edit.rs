@@ -87,10 +87,16 @@ pub trait Configure: RenderConfigure {
         Companion::Outline
     }
 
-    /// The key mode this configuration is edited in. `None` means "whatever the reader chose",
-    /// which is right for anything that is not a modal editor.
+    /// The key mode this configuration is edited in. `None` means "whatever the reader chose".
+    ///
+    /// Only the plain text view answers `None`: the mode's normal-state keys are a way of editing
+    /// *bytes*, and every other configuration paints something that is not a row of characters —
+    /// a page, a grid, a tree, a picture, a hex dump — where `d` deleting a character it cannot
+    /// show is a lie. Those edit the way every editor does, so the default is [`KeyMode::Normal`]
+    /// and only [`DefaultConfigure`](crate::configure::DefaultConfigure) and the read-only
+    /// text view hand the keyboard back to the reader's setting.
     fn key_mode(&self) -> Option<crate::settings::KeyMode> {
-        None
+        Some(crate::settings::KeyMode::Normal)
     }
     /// Draw this configuration's own floating layers for this frame, and answer whether one of
     /// them is a modal that must keep the body out of the way.
