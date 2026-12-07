@@ -248,10 +248,32 @@ SVG 的画是 resvg 光栅出来的，页面上没有任何「源码字节 → �
   整条都像被选。现在 `matches: &[]`，参数保留为 `_marks` 并在 doc 注释里写清它不再参与绘制。
 - **两个绿色小方块**：就是同一处 `marks` 色带在行尾、以及 `caret_band` 的残余；`caret: false` 后不再画。
   光标属于右边那一面——两边都画等于说有两处等着输入。
-- **没有换行**是刻意的（`wrap_enabled: false`）：源码栏读的是文件，不是重排过的段落，长行横向滚，
-  行号才和字节对得上。用户也明确要「左侧不受自动换行影响」。
+- **换行**：早先写死 `wrap_enabled: false`，理由是「源码栏读的是文件、长行横向滚、行号才和字节对得上」。
+  用户 2026-12-07 反过来问「左侧源码部分怎么不受自动换行等影响呢」——他要的是这一面也听那个开关。
+  所以现在 `wrap_enabled` 取本配置的 `wrap` 参数，和正文同一个来源。关掉时仍然是横向滚、行号对字节。
 - 试过「在行号槽里画一条 accent 竖条标出页面所在行」，实测看不见（截图左列 x=0..25 只有窗口边框与文字色），
   整段已删——**不要再加回来**。
+
+## 阶段 11：SVG 的字节用光栅器自己的解析器读，色带归页面不再串到左列（`c021349`、`609ed17`）
+
+- **SVG 扫描**：`src/configure/svg/scan.rs` 原来是一台手写的标签机器（注释 / CDATA / 引号 /
+  自闭合全靠 `bytes.get(end - 1) == Some(&b'/')` 自己判），还自带一份 `line_of`。`usvg` 的
+  `src/lib.rs:66` 就有 `pub use roxmltree;`，而光栅器吃的正是这个解析器，于是
+  `elements()` 改成 `resvg::usvg::roxmltree::Document::parse` + `descendants()` +
+  `node.attribute("id")` / `node.range()`：图片认识的那个元素和左列要带的字节来自同一次读文件，
+  不再可能各说各话。**解析不了的文件没有锚点**——同一份文件也画不出图，指过去只会指向没有形状的字节
+  （测试 `a_file_that_does_not_parse_has_nothing_to_point_at` 钉住这条）。
+- **合并的 `line_of`**：`src/configure/json/scan.rs` 与 `src/configure/svg/scan.rs` 里那份逐字相同的
+  行号计数，搬进 `src/configure/text_lines.rs`（一个实现 + 四条测试），两边各留一行
+  `pub(crate) use ... line_of;`，调用点（`json/follow.rs`、`svg/follow.rs`）不用改。
+- **「第一行总被选中」的真正来源**：不是 `marks` 色带。`src/app/view/viewer_selection.rs`
+  读的是**全局一份**选区（`helix_state::selection(ctx)`，没有 translator 才退回 `doc.selection()`），
+  所以一个自己根本没有光标的面，照样把页面上的那个选区画到了自己的字节上。修法是给
+  `viewer_selection::draw` 加一句 `if !settings.caret { return; }`——不画光标的面也不画选区。
+  `draw_matches` 不受影响（`viewer_parity_tests::filled_rects_of` 用 `caret: false` 验的正是查找色带）。
+- **为什么以前看着修好了**：`matches: &[]` + `caret: false` 只挡住了两条画法，第三条（选区）还在，
+  而它在 Markdown 页上不显，因为页面本身也有一个正好落在首行的光标；换成 SVG / JSON 这种
+  拿 `loaned` 副本当 editor 的页，选区是从别的标签串过来的，才露出来。
 
 ## 还没做
 
