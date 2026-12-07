@@ -25,4 +25,8 @@ pub(crate) fn apply(ui: &mut egui::Ui, size: f32, family: &egui::FontFamily, pal
     // adds no vertical spacing of its own. Grid rows (tables) take their minimum from interact_size.
     style.spacing.item_spacing = egui::vec2(size * 0.35, 0.0);
     style.spacing.interact_size.y = size * 0.82;
+    // A fence's painter reads its surface from the context, not from the style it was given.
+    ui.ctx().data_mut(|data| {
+        data.insert_temp(egui::Id::unique("just-open/code-surface"), palette.code_surface());
+    });
 }

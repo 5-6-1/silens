@@ -8,6 +8,7 @@ use egui::Ui;
 use just_open::types::document::Document;
 
 pub(crate) mod apply;
+mod blocks_cache;
 pub(crate) mod breaks;
 pub(crate) mod caret;
 mod configure;
@@ -20,6 +21,7 @@ pub(crate) mod flow_link;
 pub(crate) mod flow_marker;
 pub(crate) mod flow_picture;
 pub(crate) mod flow_quote;
+pub(crate) mod flow_runs;
 pub(crate) mod flow_table;
 pub(crate) mod flow_task;
 pub(crate) mod format;
@@ -68,6 +70,8 @@ pub struct MarkdownRender {
     pub(super) compare_pull: Option<f32>,
     /// The last projection: its runs, where they landed, and the text it was made from.
     pub(super) page: page::Page,
+    /// The blocks of the last text parsed, so a frame that changes no byte parses nothing.
+    pub(super) blocks: blocks_cache::Blocks,
 }
 
 impl MarkdownRender {
@@ -123,14 +127,7 @@ impl Render for MarkdownRender {
 
         style::apply(ui, size, &view.font.family, &palette);
 
-        // The fence's painter reads its surface from the context, not from the style above.
-        ui.ctx().data_mut(|data| {
-            data.insert_temp(egui::Id::unique("just-open/code-surface"), palette.code_surface());
-        });
-
-        let Some((markdown, directory)) = source_text::page_text(view, ui) else {
-            return;
-        };
+        let Some((markdown, directory)) = source_text::page_text(view, ui) else { return };
         // The bytes the page's blocks are ranges of: the live text, before any rewriting below
         // (`resolve_relative_targets`, `with_outline`) that would shift every offset.
         let blocks_of = markdown.clone();
@@ -222,11 +219,12 @@ impl Render for MarkdownRender {
                         // The column we chose, not the space left after a scroll bar appeared: a
                         // layout keyed on that changes its mind every other frame, and scrolls not.
                         self.page.fit(column);
-                        let mut blocks = map::blocks(&blocks_of);
-                        // Typed characters are drawn as characters; every other mark stays rendered.
-                        if let Some(lit) = self.page.literal() {
-                            literal::literal_span(&mut blocks, &blocks_of, lit);
-                        }
+                        // A scroll moves the column, not the text: the kept rectangles are moved
+                        // with it here, before anything this frame reads them.
+                        let _ = self.page.moved_to(origin);
+                        // Parsed once per text, not once per frame: a scroll or a blink changes no
+                        // byte, and this parse is three milliseconds of the wheel's budget.
+                        let blocks = self.blocks.drawn(&blocks_of, self.page.literal());
                         // Furniture below the labels: the previous pass has the real rectangles.
                         flow::furnish(ui, &blocks, self.page.rects(), &palette);
                         // The matches go under the text for the same reason the furniture does:
@@ -260,25 +258,31 @@ impl Render for MarkdownRender {
                         );
                         // Two passes, one page: a projection when something asked for it, and a
                         // plain repaint of the shapes the last one made while the reader types.
-                        let _ = self.page.moved_to(origin);
                         let projected = self.page.wants_layout();
                         let laid = match projected {
-                            true => flow_draw::laid(ui, &sheet, &blocks),
+                            true => Some(flow_draw::laid(ui, &sheet, &blocks)),
                             false => {
                                 flow_draw::paint(ui, self.page.rects(), &blocks, &sheet);
-                                self.page.rects().to_vec()
+                                None
                             }
                         };
-                        let bottom =
-                            laid.iter().map(|drawn| drawn.rect.bottom()).fold(origin.y, f32::max);
-                        self.nav.record(&blocks, &laid, origin);
-                        // Only a real projection becomes what the page believes it is showing: a
-                        // repaint hands the same rectangles back, so claiming the new text on top
-                        // of them is what would hide that the picture is out of date.
-                        if projected {
-                            self.page.place(laid, &blocks_of);
-                        } else {
-                            self.page.keep(laid);
+                        let bottom = laid
+                            .as_deref()
+                            .unwrap_or_else(|| self.page.rects())
+                            .iter()
+                            .map(|drawn| drawn.rect.bottom())
+                            .fold(origin.y, f32::max);
+                        match laid {
+                            Some(laid) => {
+                                self.nav.record(&blocks, &laid, origin);
+                                // Only a real projection becomes what the page believes it is
+                                // showing; a repaint drew the rectangles the page already had.
+                                self.page.place(laid, &blocks_of);
+                            }
+                            None => {
+                                self.nav.record(&blocks, self.page.rects(), origin);
+                                self.page.kept();
+                            }
                         }
                         // A caret that walks past the window edge takes the page with it.
                         page_follow::follow(ui, self.page.rects(), &blocks_of, view.caret, size);
@@ -321,10 +325,7 @@ impl Render for MarkdownRender {
         view.scroll_offset = scrolled;
         self.nav.scrolled(scrolled);
         view.reached_end = true;
-        let ms = phase.elapsed().as_secs_f64() * 1000.0;
-        if std::env::var_os("JUST_OPEN_TIMING").is_some() && ms > 3.0 {
-            eprintln!("[markdown] draw={ms:.1} ms runs={}", self.page.rects().len());
-        }
+        page_frame::slow(phase, self.page.rects().len());
     }
 
     fn switch_mode(&mut self, _doc: &Document) -> bool {

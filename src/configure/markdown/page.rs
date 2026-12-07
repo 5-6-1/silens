@@ -34,7 +34,7 @@ pub(crate) struct Page {
     /// earlier bold word must not turn back into its `**` while they keep typing.
     lit: Option<Range<usize>>,
     /// Where the last projection was drawn. A scroll moves the column, and the rectangles kept
-    /// from before would paint the old screen over the new offset.
+    /// from before are moved with it (`moved_to`), never laid out again.
     origin: Option<egui::Pos2>,
     /// When the caret was last put somewhere: solid for half a blink after that, so a keystroke
     /// is never hidden by the dark half.
@@ -66,12 +66,20 @@ impl Page {
         self.fresh || self.drawn.is_empty()
     }
 
-    /// The page starts somewhere else this frame: the kept rectangles are where the text used to be,
-    /// and painting them over the new offset is a page that cannot be scrolled.
+    /// The page starts somewhere else this frame: a scroll, or the column beside it changing width.
+    ///
+    /// Nothing about the text changed, only where it sits, so the kept rectangles are moved by the
+    /// same delta instead of being laid out again. Laying out again measured all 7 808 runs of a
+    /// 188 KB page to produce these same rectangles a few points lower: twenty milliseconds a frame
+    /// of the wheel. Moving them costs 7 808 additions and no font work at all.
     pub(crate) fn moved_to(&mut self, origin: egui::Pos2) -> bool {
         let moved = self.origin.is_some_and(|seen| seen != origin);
-        if moved {
-            self.refresh();
+        if let (true, Some(seen)) = (moved, self.origin) {
+            let delta = origin - seen;
+            for run in &mut self.drawn {
+                run.rect = run.rect.translate(delta);
+                run.cell = run.cell.map(|cell| cell.translate(delta));
+            }
         }
         self.origin = Some(origin);
         moved
@@ -112,9 +120,9 @@ impl Page {
         self.given = true;
     }
 
-    /// Hand back the rectangles a repaint just drew, without claiming they came from the file.
-    pub(crate) fn keep(&mut self, drawn: Vec<Drawn>) {
-        self.drawn = drawn;
+    /// A repaint drew the rectangles the page already had: only the fact that this frame drew them
+    /// has to be recorded, because that is what spares `frame` a layout of its own.
+    pub(crate) fn kept(&mut self) {
         self.given = true;
     }
 
@@ -149,10 +157,10 @@ impl Page {
         // disagree the caret is drawn at the last byte the page can speak for, so typing keeps a
         // caret on the line being typed instead of jumping back to the start of the page.
         let caret_on_page = clamp(&shown, caret);
-        let laid = map::blocks(&shown);
         // The page was already drawn by whoever had a `Ui` in hand; only a page that was not
-        // placed has to measure itself here.
+        // placed has to measure itself here, and only then does parsing the text earn its 3 ms.
         if !std::mem::take(&mut self.given) {
+            let laid = map::blocks(&shown);
             self.drawn = flow::drawn(ui.ctx(), &laid, column, family, origin, body);
         }
         let mut commands = Vec::new();
@@ -298,43 +306,7 @@ fn selection_is_current(source: &str, shown: &str, selection: &Range<usize>) -> 
         )
 }
 
-/// Where the bytes drawn as written sit after one edit: `span` is what the edit covered, `len` the
-/// bytes it wrote there.
-///
-/// Typing opens the window on the characters just written and keeps it open while the reader goes
-/// on typing, so a word spelled key by key does not leave a trail of one-character windows behind.
-/// A deletion never opens one: a word the page is already rendering stays rendered when a letter
-/// inside it goes — the reader deleted a letter they could see, not a mark. A deletion that reaches
-/// into an open window closes it, and the page renders again: the bytes they just took out were the
-/// ones on screen as characters, so what is left is the file's own markup, drawn as markup. Keeping
-/// the window open there is what turned `**abc**` into `**ac**` on screen after one backspace.
-fn typed_window(
-    previous: Option<Range<usize>>, span: Range<usize>, len: usize,
-) -> Option<Range<usize>> {
-    if len > 0 {
-        let written = span.start..span.start + len;
-        return match previous {
-            // Written inside the window or right at its end: it grows by what was written.
-            Some(lit) if lit.start <= written.start && written.start <= lit.end => {
-                Some(lit.start..lit.end + len)
-            }
-            // Written just before it: the window keeps its bytes and moves along with them.
-            Some(lit) if written.end == lit.start => Some(written.start..lit.end),
-            _ => Some(written),
-        };
-    }
-    let lit = previous?;
-    let (start, end) = (span.start, span.end.max(span.start));
-    if start >= lit.end {
-        return Some(lit);
-    }
-    if end <= lit.start {
-        // Every byte the window keeps moves left by what was taken out before it.
-        let taken = end - start;
-        return Some(lit.start - taken..lit.end - taken);
-    }
-    None
-}
+pub(super) use super::literal::typed_window;
 
 #[cfg(test)]
 #[path = "page_press_tests.rs"]

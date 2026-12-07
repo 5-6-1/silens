@@ -57,13 +57,18 @@ fn the_edge_of_a_link_still_belongs_to_it() {
     );
 }
 
-/// A scroll moves the column the page is drawn in, and the rectangles kept from the last pass are
-/// where the text used to be. Reusing them is a page the reader cannot scroll: the offset moves
-/// and the picture does not.
+/// A scroll moves the column the page is drawn in, and the rectangles kept from the last pass have
+/// to go with it. Laying them out again is a page the reader waits for: it measured all 7 808 runs
+/// of a 188 KB note to produce the same rectangles a few points lower.
 #[test]
-fn a_scrolled_page_lays_itself_out_again() {
+fn a_scrolled_page_carries_its_rectangles_along() {
     let mut page = super::page::Page::new();
+    page.place(vec![run(0..6, None, 0.0)], "abcdef");
+    assert!(!page.wants_layout(), "a page that was just placed is up to date");
     assert!(!page.moved_to(egui::pos2(40.0, 100.0)), "the first frame only records where it is");
-    assert!(!page.moved_to(egui::pos2(40.0, 100.0)), "the same place has nothing to redraw");
-    assert!(page.moved_to(egui::pos2(40.0, 60.0)), "a scroll asks for a new projection");
+    assert!(!page.moved_to(egui::pos2(40.0, 100.0)), "the same place has nothing to move");
+    assert!(page.moved_to(egui::pos2(40.0, 60.0)), "a scroll moves the picture");
+    let top = page.rects()[0].rect.top();
+    assert_eq!(top, -40.0, "the rectangle went up with the column");
+    assert!(!page.wants_layout(), "and the page was not laid out again to do it");
 }

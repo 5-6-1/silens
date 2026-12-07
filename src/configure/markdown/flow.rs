@@ -270,7 +270,13 @@ pub(crate) fn furnish(
     ui: &egui::Ui, blocks: &[map::Block], drawn: &[Drawn], palette: &crate::theme::Palette,
 ) {
     let painter = ui.painter().clone();
+    // A page keeps hundreds of fences and bands above and below the window, and painting those is
+    // work no reader sees. The band is the clip grown by a hair, as in `flow_draw::paint`.
+    let window = ui.clip_rect().expand(4.0);
     for (rect, colour) in chrome(blocks, drawn, palette) {
+        if !rect.intersects(window) {
+            continue;
+        }
         painter.rect_filled(rect, 3.0, colour);
     }
 }
@@ -313,23 +319,17 @@ pub(crate) fn paint(
 pub(crate) fn chrome(
     blocks: &[map::Block], drawn: &[Drawn], palette: &crate::theme::Palette,
 ) -> Vec<(egui::Rect, egui::Color32)> {
-    let mut furniture = super::flow_table::chrome(blocks, drawn, palette);
+    // One index for the whole page: every block's rectangles, in one pass over the runs.
+    let runs = super::flow_runs::Runs::of(drawn, blocks.len());
+    let mut furniture = super::flow_table::chrome(blocks, &runs, palette);
     for (index, block) in blocks.iter().enumerate() {
-        let rects: Vec<egui::Rect> =
-            drawn.iter().filter(|run| run.block == index).map(|run| run.rect).collect();
-        let Some(first) = rects.first() else { continue };
-        let mut area = *first;
-        for rect in &rects {
-            area = area.union(*rect);
-        }
+        let Some(area) = runs.area(index) else { continue };
         match block.kind {
             map::Kind::Code => {
-                let anchor = drawn.iter().find(|run| run.block == index && run.galley.is_none());
-                furniture.extend(super::flow_code::chrome(anchor, area, palette));
+                furniture.extend(super::flow_code::chrome(runs.anchor(index), area, palette));
             }
             map::Kind::Quote => {
-                let anchor = drawn.iter().find(|run| run.block == index && run.galley.is_none());
-                furniture.extend(super::flow_quote::chrome(anchor, area, palette));
+                furniture.extend(super::flow_quote::chrome(runs.anchor(index), area, palette));
             }
             map::Kind::Rule => furniture.push((
                 egui::Rect::from_min_size(

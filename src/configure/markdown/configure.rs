@@ -94,6 +94,7 @@ impl RenderConfigure for MarkdownConfigure {
             compare_follow_offset: None,
             compare_pull: None,
             page: page::Page::new(),
+            blocks: super::blocks_cache::Blocks::new(),
         }))
     }
 

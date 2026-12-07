@@ -9,6 +9,44 @@ use std::ops::Range;
 
 use super::map::{Block, Run, Style};
 
+/// Where the bytes drawn as written sit after one edit: `span` is what the edit covered, `len` the
+/// bytes it wrote there.
+///
+/// Typing opens the window on the characters just written and keeps it open while the reader goes
+/// on typing, so a word spelled key by key does not leave a trail of one-character windows behind.
+/// A deletion never opens one: a word the page is already rendering stays rendered when a letter
+/// inside it goes — the reader deleted a letter they could see, not a mark. A deletion that reaches
+/// into an open window closes it, and the page renders again: the bytes they just took out were the
+/// ones on screen as characters, so what is left is the file's own markup, drawn as markup. Keeping
+/// the window open there is what turned `**abc**` into `**ac**` on screen after one backspace.
+pub(super) fn typed_window(
+    previous: Option<Range<usize>>, span: Range<usize>, len: usize,
+) -> Option<Range<usize>> {
+    if len > 0 {
+        let written = span.start..span.start + len;
+        return match previous {
+            // Written inside the window or right at its end: it grows by what was written.
+            Some(lit) if lit.start <= written.start && written.start <= lit.end => {
+                Some(lit.start..lit.end + len)
+            }
+            // Written just before it: the window keeps its bytes and moves along with them.
+            Some(lit) if written.end == lit.start => Some(written.start..lit.end),
+            _ => Some(written),
+        };
+    }
+    let lit = previous?;
+    let (start, end) = (span.start, span.end.max(span.start));
+    if start >= lit.end {
+        return Some(lit);
+    }
+    if end <= lit.start {
+        // Every byte the window keeps moves left by what was taken out before it.
+        let taken = end - start;
+        return Some(lit.start - taken..lit.end - taken);
+    }
+    None
+}
+
 /// Draw the bytes of one edit as characters and render everything else.
 pub(crate) fn literal_span(blocks: &mut [Block], source: &str, lit: Range<usize>) {
     // An empty range is a deletion at that byte: the reader took a character away and the marks

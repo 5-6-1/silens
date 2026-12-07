@@ -138,7 +138,8 @@ fn grid(
 
 /// A table's tinted header and one rule per row, using the rectangles the drawing pass allocated.
 pub(crate) fn chrome(
-    blocks: &[super::map::Block], drawn: &[super::flow::Drawn], palette: &crate::theme::Palette,
+    blocks: &[super::map::Block], runs: &super::flow_runs::Runs<'_>,
+    palette: &crate::theme::Palette,
 ) -> Vec<(egui::Rect, egui::Color32)> {
     let mut furniture = Vec::new();
     let mut start = 0;
@@ -153,9 +154,7 @@ pub(crate) fn chrome(
         }
         // The furniture measures the cells, not the words in them: a band that stops at the last
         // glyph of a wide column leaves the table looking cut in half.
-        let table = area(
-            drawn.iter().filter(|run| (start..end).contains(&run.block)).filter_map(|run| run.cell),
-        );
+        let table = area((start..end).filter_map(|block| runs.cell(block)));
         let Some(table) = table else {
             start = end;
             continue;
@@ -164,15 +163,13 @@ pub(crate) fn chrome(
         let mut row = start;
         while row < end {
             let number = blocks[row].row;
-            let bounds = area(
-                drawn
-                    .iter()
-                    .filter(|run| {
-                        (start..end).contains(&run.block)
-                            && blocks.get(run.block).is_some_and(|block| block.row == number)
-                    })
-                    .filter_map(|run| run.cell),
-            );
+            // A row's cells are consecutive blocks, so its bounds are the blocks until the row
+            // changes — no scan of the page for each of the table's rows.
+            let mut last = row + 1;
+            while last < end && blocks[last].row == number {
+                last += 1;
+            }
+            let bounds = area((row..last).filter_map(|block| runs.cell(block)));
             if let Some(bounds) = bounds {
                 if number == header {
                     furniture.push((
@@ -192,10 +189,7 @@ pub(crate) fn chrome(
                     palette.text.gamma_multiply(strength),
                 ));
             }
-            row += 1;
-            while row < end && blocks[row].row == number {
-                row += 1;
-            }
+            row = last;
         }
         start = end;
     }
