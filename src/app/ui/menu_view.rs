@@ -1,11 +1,13 @@
-//! The 视图 menu: ways of looking at the file, and the two window toggles.
+//! The 视图 menu: ways of looking at the file, and the one window toggle that belongs here.
 //!
 //! Split out of `menu.rs`, which sits on its line budget; the appearance controls (主题, 亮度)
-//! and the window toggles (全屏, 永远置顶) grew this one past it.
+//! grew this one past it.
 //!
-//! Neither window toggle is a setting: a relaunch comes back windowed and not always on top,
-//! because a window that reappears over everything, with no visible reason for it, is a
-//! surprise rather than a remembered preference.
+//! 永远置顶 is not a setting: a relaunch comes back not always on top, because a window that
+//! reappears over everything, with no visible reason for it, is a surprise rather than a
+//! remembered preference. 侧边栏, 工具栏 and 全屏 used to sit here too and do not any more: the
+//! first two are window furniture with their own doors (目录 in the bar, the bar itself), and
+//! 全屏 belongs to the window title bar rather than to a file.
 
 use crate::app::icons::Glyph;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -168,44 +170,6 @@ impl App {
                 }
             }
         });
-        let showing = self.sidebar.is_some() && self.sidebar_open;
-        if Self::menu_row_icon(ui, Some(tick(Glyph::Sidebar, showing)), "侧边栏", "Ctrl+B") {
-            if self.sidebar.is_some() {
-                self.sidebar_open = !self.sidebar_open;
-                self.persist();
-            } else {
-                *action = Some(Action::OpenFolder);
-            }
-            ui.close();
-        }
-        // Which quick tools stand in the middle of the bar. A tick in the icon slot is the whole
-        // affordance: a menu row closes on the press, so one press per tool is what there is.
-        Self::menu_submenu(ui, Some(Glyph::Check), "工具栏", |ui| {
-            for tool in crate::app::toolbar::Tool::ALL {
-                let on = self.settings.tools.iter().any(|name| name == tool.name());
-                let glyph = on.then_some(Glyph::Check);
-                if Self::menu_row_icon(ui, glyph, tool.label(), tool.shortcut()) {
-                    let name = tool.name().to_owned();
-                    if on {
-                        self.settings.tools.retain(|kept| *kept != name);
-                    } else {
-                        self.settings.tools.push(name);
-                    }
-                    self.settings.save();
-                }
-            }
-            ui.separator();
-            if Self::menu_row(ui, "全部隐藏", "") {
-                self.settings.tools.clear();
-                self.settings.save();
-            }
-        });
-        ui.separator();
-        let fullscreen = ui.input(|input| input.viewport().fullscreen).unwrap_or(false);
-        if Self::menu_row_icon(ui, Some(tick(Glyph::Fullscreen, fullscreen)), "全屏", "") {
-            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Fullscreen(!fullscreen));
-            ui.close();
-        }
         let on_top = ALWAYS_ON_TOP.load(Ordering::Relaxed);
         if Self::menu_row_icon(ui, Some(tick(Glyph::Pin, on_top)), "永远置顶", "") {
             ALWAYS_ON_TOP.store(!on_top, Ordering::Relaxed);

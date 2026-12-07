@@ -247,23 +247,6 @@ pub(super) fn ink(glyph: Glyph) -> Ink {
             circles: &[(6.0, 6.0, 1.4), (10.0, 6.0, 1.4), (6.0, 10.5, 1.4)],
             boxes: NO_BOXES,
         },
-        // A page split in two: the sidebar.
-        Glyph::Sidebar => Ink {
-            lines: &[&[(7.5, 2.5), (7.5, 13.5)]],
-            circles: NO_CIRCLES,
-            boxes: &[(2.5, 2.5, 11.0, 11.0)],
-        },
-        // Four corners reaching out: full screen.
-        Glyph::Fullscreen => Ink {
-            lines: &[
-                &[(2.5, 6.0), (2.5, 2.5), (6.0, 2.5)],
-                &[(10.0, 2.5), (13.5, 2.5), (13.5, 6.0)],
-                &[(2.5, 10.0), (2.5, 13.5), (6.0, 13.5)],
-                &[(10.0, 13.5), (13.5, 13.5), (13.5, 10.0)],
-            ],
-            circles: NO_CIRCLES,
-            boxes: NO_BOXES,
-        },
         // A pin standing on its point.
         Glyph::Pin => Ink {
             lines: &[

@@ -36,8 +36,6 @@ pub(crate) enum Glyph {
     Compare,
     LargeFile,
     Theme,
-    Sidebar,
-    Fullscreen,
     Pin,
     Keyboard,
     /// A tick: a setting that is on, and a tool that sits in the bar.
@@ -122,8 +120,6 @@ mod tests {
         Glyph::Wrap,
         Glyph::LargeFile,
         Glyph::Theme,
-        Glyph::Sidebar,
-        Glyph::Fullscreen,
         Glyph::Pin,
         Glyph::Keyboard,
         Glyph::Check,
