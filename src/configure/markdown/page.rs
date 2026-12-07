@@ -164,6 +164,12 @@ impl Page {
         let column = egui::Rect::from_min_size(origin, egui::vec2(body, bottom - origin.y + 24.0));
         let mut page = self.drawn.iter().fold(column, |rect, run| rect.union(run.rect));
         page.min.x -= 48.0; // a press beside a line means that line: its markers sit left of it
+        // Only what the scroll area shows is the page. Laid out, the page reaches past the
+        // viewport in both directions: scrolled halfway, earlier lines sit above it, and the
+        // toolbar is drawn in the same layer and the same column. Without this bound a press on
+        // the toolbar lands on one of those unseeable lines — the caret moves there and the page
+        // scrolls to it, so pressing a menu looks like the page walking out from under the hand.
+        let page = page.intersect(ui.clip_rect());
         self.point_and_select(ui, page, &shown, &mut commands);
         let selected = span(caret, selection);
         // egui turns the copy and cut chords into `Event::Copy` / `Event::Cut` rather than key
@@ -330,6 +336,9 @@ fn typed_window(
     None
 }
 
+#[cfg(test)]
+#[path = "page_press_tests.rs"]
+mod press_tests;
 #[cfg(test)]
 #[path = "page_tests.rs"]
 mod tests;
