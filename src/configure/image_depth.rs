@@ -8,6 +8,23 @@
 
 use std::path::Path;
 
+/// How much of the file is read: enough for a JPEG that puts its tables before the frame header.
+const HEAD: usize = 128 * 1024;
+
+/// The head of the file, or nothing when it cannot be read (an unreadable file is not a depth).
+///
+/// The size comes from the decoder, which answers in words a reader can compare; the depth is
+/// the one thing a decoder will not say, because it converts every picture it opens into its own
+/// pixel type: a 1-bit scan and a 16-bit photograph both leave a PNG decoder as eight-bit grey,
+/// and a palette GIF leaves as RGB. So this still reads the field itself.
+fn read_head(path: &Path) -> Option<Vec<u8>> {
+    use std::io::Read;
+    let file = std::fs::File::open(path).ok()?;
+    let mut bytes = Vec::with_capacity(HEAD);
+    file.take(HEAD as u64).read_to_end(&mut bytes).ok()?;
+    Some(bytes)
+}
+
 /// What one pixel costs and what the channels mean, in the words a reader would use.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Depth {
@@ -36,7 +53,7 @@ impl Depth {
 
 /// The depth of an image file, when its format is one this can read a depth from.
 pub(crate) fn of_file(path: &Path) -> Option<Depth> {
-    depth_of(&super::image_size::read_head(path)?)
+    depth_of(&read_head(path)?)
 }
 
 /// The depth in the header, by format. `None` for a format this does not know, or a header that
