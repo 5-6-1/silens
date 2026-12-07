@@ -70,6 +70,42 @@ fn a_picture_that_is_not_there_leaves_the_words_alone() {
     );
 }
 
+/// A repaint puts back only what the window can see: a long page keeps thousands of runs below it,
+/// and drawing those is the whole cost of a scroll frame.
+///
+/// The boxes and dots are counted rather than the text, because egui drops out-of-clip text on its
+/// own and would hide a page that redrew everything.
+#[test]
+fn a_repaint_leaves_out_what_the_window_cannot_show() {
+    let source: String = (0..40).map(|n| format!("- [ ] item {n}\n")).collect();
+    let blocks = map::blocks(&source);
+    let folder = fixtures();
+    let sheet = sheet(&source, Some(&folder));
+    let ctx = egui::Context::default();
+    let mut drawn = Vec::new();
+    for _ in 0..3 {
+        crate::test_frame::run(&ctx, egui::RawInput::default(), |ui| {
+            drawn = laid(ui, &sheet, &blocks);
+        });
+    }
+    assert!(drawn.len() > 20, "the page has the runs to leave out: {}", drawn.len());
+    let top = drawn.first().expect("a first run").rect.top();
+    let paint_at = |top: f32| {
+        let out = crate::test_frame::run(&ctx, egui::RawInput::default(), |ui| {
+            ui.set_clip_rect(egui::Rect::from_min_size(
+                egui::pos2(0.0, top),
+                egui::vec2(600.0, 40.0),
+            ));
+            super::paint(ui, &drawn, &blocks, &sheet);
+        });
+        out.shapes.iter().filter(|c| !matches!(&c.shape, egui::Shape::Text(_))).count()
+    };
+    let near = paint_at(top);
+    let far = paint_at(top + 4_000.0);
+    assert!(near > 0, "the boxes of the runs on screen are drawn: {near}");
+    assert_eq!(far, 0, "nothing is drawn for a run the window cannot show: {far} from {near}");
+}
+
 #[test]
 fn the_break_of_a_line_sits_where_the_next_line_starts() {
     let drawn = placed("abc\\\ndef\n");

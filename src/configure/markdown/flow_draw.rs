@@ -13,7 +13,6 @@ use super::map;
 /// becomes a widget, so its rectangle is the one egui allocated rather than one we predicted, and
 /// the height of a block is what the line actually took.
 pub(crate) fn laid(ui: &mut egui::Ui, sheet: &Sheet, blocks: &[map::Block]) -> Vec<Drawn> {
-    // Bound once, so the body below reads as it did before the page's facts travelled as a sheet.
     let width = sheet.width;
     let family = sheet.family.clone();
     let body = sheet.body;
@@ -231,12 +230,17 @@ pub(crate) fn laid(ui: &mut egui::Ui, sheet: &Sheet, blocks: &[map::Block]) -> V
 /// Draw a page that was already laid out, without measuring anything again.
 ///
 /// Typing does not re-project the page: the reader keeps looking at the shape the last projection
-/// gave them, and the caret moves over it. This is the pass that keeps that shape on screen — it
-/// puts the galleys the layout already made, and redraws the boxes, dots and pictures the same
-/// rectangles asked for.
+/// gave them, and the caret moves over it. This pass puts the galleys the layout already made back
+/// on screen, and redraws the boxes, dots and pictures the same rectangles asked for.
 pub(crate) fn paint(ui: &mut egui::Ui, drawn: &[Drawn], blocks: &[map::Block], sheet: &Sheet) {
     let palette = sheet.palette;
+    // A long page keeps thousands of runs below the window, and drawing those is the whole cost of
+    // a repaint. The band is the clip grown by a hair so a run half over the edge still draws.
+    let window = ui.clip_rect().expand(4.0);
     for run in drawn {
+        if !run.rect.intersects(window) {
+            continue;
+        }
         if let Some(block) = blocks.get(run.block)
             && block.kind == map::Kind::Code
             && run.galley.is_none()
