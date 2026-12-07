@@ -27,6 +27,7 @@
   `egui_commonmark` 的 `load-images` 带进来的，删掉那个库后页面上的图片一度全变成警告三角）。
   启动时必须调用 `egui_extras::install_image_loaders`，否则解码器在树里却不生效 ——
   Markdown 图片与 `图片` 配置都依赖这一步。
+- **图片的尺寸直接向 `image` 要**：`src/configure/image_size.rs` 调 `image::ImageReader::open(..)?.with_guessed_format()?.into_dimensions()`，只读文件头、不读像素，所以 `Cargo.toml` 里那个 `image` 不只是 `egui_extras` 的间接依赖，也是代码直接用的 crate（位深/色彩空间仍自己读文件头：解码器只会报它转换之后的像素类型）。
 - **`data:` 图片**由本项目自己的 `src/text/data_images.rs` 解码（base64 或明文 + mime），
   与上面那个加载器一起注册在 `src/text/renderer.rs`；不依赖任何第三方。
 - 代码围栏的高亮直接走 `syntect` + `two-face`（`src/text/syntax_packs.rs`、`src/configure/text.rs`），
