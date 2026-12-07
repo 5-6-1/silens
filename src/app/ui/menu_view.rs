@@ -52,18 +52,9 @@ impl App {
             *action = Some(Action::Wrap);
             ui.close();
         }
-        // The source beside the page it renders, in the same column the outline uses. Said the
-        // same way `--cmd compare` says it, so the menu and the command never disagree.
-        if Self::menu_row_icon(ui, Some(tick(Glyph::Compare, self.settings.compare)), "对照", "")
-        {
-            let companion = CONFIGURES[self.resolved_config()].companion();
-            self.settings.compare = !self.settings.compare;
-            self.settings.save();
-            let said = if self.settings.compare { companion.said() } else { "" };
-            let state = if self.settings.compare { "对照已开" } else { "对照已关" };
-            self.notice_info(format!("{state}{said}"));
-            ui.close();
-        }
+        // The source column is not here: whether this page has anything to put beside itself is
+        // the page's own answer, so the switch sits among the configuration's own knobs and each
+        // file kind keeps its own. `--cmd compare on` still reaches it.
         // Folding hides a block's body; the folded row says how many lines went.
         if Self::menu_row_icon(ui, Some(Glyph::Fold), "折叠 / 展开当前块", "") {
             self.fold_at_caret();

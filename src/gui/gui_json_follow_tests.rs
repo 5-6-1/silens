@@ -30,12 +30,12 @@ fn open_json(text: &str) -> crate::App {
         ..Default::default()
     });
     app.active = 0;
-    app.settings.compare = true;
     let json = crate::CONFIGURES
         .iter()
         .position(|configure| configure.name() == "JSON")
         .expect("the JSON configuration");
     assert_eq!(app.chose_config(json), json, "the JSON was refused");
+    app.set_parameter("compare", 1.0);
     app
 }
 

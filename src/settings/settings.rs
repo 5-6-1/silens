@@ -39,12 +39,6 @@ pub struct Settings {
     /// The system face used by the `系统字体` family, e.g. `consola.ttf`.
     pub font_file: Option<String>,
     pub wrap: bool,
-    /// Show the source of a page beside the page itself (the companion column).
-    ///
-    /// A *view* switch, not a property of a file: the same Markdown document is the same
-    /// document whether it is read as a page or as a page and its source. It is remembered
-    /// because a reader who works this way works this way every time.
-    pub compare: bool,
     /// Last opened address, reopened when the app starts without arguments.
     pub last_path: Option<PathBuf>,
     /// Read a big file whole in the background after the first paint (on unless turned off).
@@ -119,7 +113,6 @@ impl Default for Settings {
             font_size: 13.0,
             font_file: None,
             wrap: false,
-            compare: false,
             auto_load_large: true,
             mica: false,
             last_path: None,
@@ -176,7 +169,6 @@ impl Settings {
                     }
                 }
                 "wrap" => settings.wrap = value == "true",
-                "compare" => settings.compare = value == "true",
                 "auto_load_large" => settings.auto_load_large = value != "false",
                 "mica" => settings.mica = value == "true",
                 "tab_width" => {

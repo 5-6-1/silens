@@ -32,8 +32,6 @@ pub(crate) enum Glyph {
     Outline,
     History,
     Wrap,
-    /// Two columns side by side: the page and the source it renders.
-    Compare,
     LargeFile,
     Theme,
     Pin,

@@ -34,7 +34,7 @@ fn open_svg(name: &str, text: &str) -> crate::App {
     std::fs::write(&path, text).expect("the fixture");
     let mut app = crate::App::new();
     app.open(path);
-    app.settings.compare = true;
+    app.set_parameter("compare", 1.0);
     app
 }
 

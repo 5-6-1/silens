@@ -127,13 +127,14 @@ impl App {
         Reply::ok(format!("{suffix} -> {language}"))
     }
 
-    /// Turn the source companion on or off for the whole window.
+    /// Turn the source companion on or off for the configuration this page is drawn by.
     ///
-    /// The answer says what this page puts there: the switch is window-level, but whether it has
-    /// anything to show is the page's own business, and "on" with a blank column would read as a
+    /// The switch belongs to the page, not the window: a document and a grid keep separate
+    /// answers, and the one being drawn is the one answering. Whether there is anything to put
+    /// in the column is still the page's own business — "on" with a blank column would read as a
     /// failure of the switch.
     pub(super) fn op_compare(&mut self, open: bool) -> Reply {
-        self.settings.compare = open;
+        self.set_parameter("compare", if open { 1.0 } else { 0.0 });
         self.persist();
         let companion = CONFIGURES[self.resolved_config()].companion();
         let state = if open { "on" } else { "off" };

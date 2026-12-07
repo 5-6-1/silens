@@ -125,37 +125,28 @@ impl App {
 }
 
 impl App {
-    /// Each configuration's typography as `字体码,字号,折行`, for the settings file.
+    /// Each configuration's saved parameters, as the settings file spells them.
     ///
-    /// Only a configuration that was actually changed is written. Writing all seven every time
-    /// turned the file into a full snapshot of the defaults, so a value the reader never touched
-    /// — wrap, usually — came back as if they had chosen it.
+    /// Only values that differ from *this* configuration's own defaults are written. Writing all
+    /// of them every time turned the file into a snapshot of the defaults, so a value the reader
+    /// never touched — wrap, usually — came back as if they had chosen it. The baseline is the
+    /// configuration's own defaults rather than one shared set, because a preview may start in a
+    /// serif face while the editor starts in the monospace one.
+    ///
+    /// The line is `key=value` pairs so a knob added later needs no new format: the column switch
+    /// a page offers would otherwise have had nowhere to live. Older builds wrote the positional
+    /// `字体码,字号,折行`, which reads back through the same parser.
     pub(crate) fn typography_lines(&self) -> std::collections::BTreeMap<String, String> {
         let mut out = std::collections::BTreeMap::new();
         for (index, configure) in CONFIGURES.iter().enumerate() {
             let Some(values) = self.config_values.get(index) else {
                 continue;
             };
-            // The baseline is *this* configuration's own defaults: a preview may start in a
-            // serif face while the editor starts in the monospace one, and comparing every
-            // file type against a single set of numbers would write down a choice the
-            // reader never made.
-            let parameters = configure.parameters();
-            let default_of = |key: &str| {
-                parameters
-                    .iter()
-                    .find(|parameter| parameter.key == key)
-                    .map_or(0.0, |parameter| parameter.default)
-            };
-            let (default_font, default_size, default_wrap) =
-                (default_of("font"), default_of("size"), default_of("wrap"));
-            let font = values.get("font").copied().unwrap_or(default_font);
-            let size = values.get("size").copied().unwrap_or(default_size);
-            let wrap = values.get("wrap").copied().unwrap_or(default_wrap);
-            if font == default_font && size == default_size && wrap == default_wrap {
-                continue;
+            if let Some(line) =
+                crate::configure::typography::saved_line(values, &configure.parameters())
+            {
+                out.insert(configure.name().to_owned(), line);
             }
-            out.insert(configure.name().to_owned(), format!("{font},{size},{wrap}"));
         }
         out
     }
@@ -295,7 +286,9 @@ mod session_tests {
         assert_eq!(written.len(), 1, "wrote {written:?}");
         let (name, value) = written.iter().next().expect("one entry");
         assert_eq!(name, CONFIGURES[app.resolved_config()].name());
-        assert_eq!(value, "0,16,0");
+        // Only what changed is written, and it says which knob it was: adding one later does not
+        // need a new format or a positional guess about which slot it sits in.
+        assert_eq!(value, "size=16");
     }
 
     /// Wrapping is a choice, and a choice is written even when it is the only change.
@@ -305,6 +298,6 @@ mod session_tests {
         app.set_parameter("wrap", 1.0);
         let written = app.typography_lines();
         let (_, value) = written.iter().next().expect("one entry");
-        assert_eq!(value, "0,13,1");
+        assert_eq!(value, "wrap=1");
     }
 }

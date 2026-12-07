@@ -33,7 +33,6 @@ impl Settings {
         let value = match key {
             "font_size" => self.font_size.to_string(),
             "wrap" => self.wrap.to_string(),
-            "compare" => self.compare.to_string(),
             "auto_load_large" => self.auto_load_large.to_string(),
             "mica" => self.mica.to_string(),
             "tab_width" => self.tab_width.to_string(),
@@ -93,7 +92,6 @@ impl Settings {
                 self.font_size = size;
             }
             "wrap" => self.wrap = value == "true",
-            "compare" => self.compare = value == "true",
             "auto_load_large" => self.auto_load_large = value != "false",
             "mica" => self.mica = value != "false",
             "tab_width" => {

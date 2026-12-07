@@ -27,12 +27,12 @@ fn open_table(text: &str) -> crate::App {
         ..Default::default()
     });
     app.active = 0;
-    app.settings.compare = true;
     let table = crate::CONFIGURES
         .iter()
         .position(|configure| configure.name() == "表格")
         .expect("the table configuration");
     assert_eq!(app.chose_config(table), table, "the table was refused");
+    app.set_parameter("compare", 1.0);
     app
 }
 

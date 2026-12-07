@@ -12,7 +12,6 @@ impl crate::settings::Settings {
         let mut text = String::from("# just-open settings\n\n[window]\n");
         text.push_str(&format!("font_size = {}\n", self.font_size));
         text.push_str(&format!("wrap = {}\n", self.wrap));
-        text.push_str(&format!("compare = {}\n", self.compare));
         text.push_str(&format!("auto_load_large = {}\n", self.auto_load_large));
         if self.mica {
             text.push_str("mica = true\n");

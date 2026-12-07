@@ -106,6 +106,7 @@ impl RenderConfigure for MarkdownConfigure {
         if let Some(font) = parameters.iter_mut().find(|parameter| parameter.key == "font") {
             font.default = crate::app::typography::Family::Sans.code();
         }
+        parameters.push(crate::configure::typography::compare_parameter());
         parameters
     }
 }

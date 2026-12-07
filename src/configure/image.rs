@@ -247,7 +247,10 @@ impl RenderConfigure for ImageConfigure {
     }
 
     fn parameters(&self) -> Vec<Parameter> {
-        vec![Parameter { key: "zoom", label: "缩放 %", min: 10.0, max: 400.0, default: 100.0 }]
+        vec![
+            Parameter { key: "zoom", label: "缩放 %", min: 10.0, max: 400.0, default: 100.0 },
+            super::typography::compare_parameter(),
+        ]
     }
 
     fn act(&self, action: Action, values: &super::ParameterValues) -> Option<ParamChange> {

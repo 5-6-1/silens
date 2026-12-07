@@ -212,19 +212,6 @@ pub(super) fn ink(glyph: Glyph) -> Ink {
             circles: NO_CIRCLES,
             boxes: NO_BOXES,
         },
-        // A page split down the middle: the page on the left, its source on the right.
-        Glyph::Compare => Ink {
-            lines: &[
-                &[(8.0, 3.0), (8.0, 13.0)],
-                &[(3.0, 5.0), (6.0, 5.0)],
-                &[(3.0, 8.0), (6.0, 8.0)],
-                &[(3.0, 11.0), (6.0, 11.0)],
-                &[(10.0, 5.0), (13.0, 5.0)],
-                &[(10.0, 8.0), (13.0, 8.0)],
-            ],
-            circles: NO_CIRCLES,
-            boxes: &[(2.0, 2.5, 12.0, 10.0)],
-        },
         // A page with an arrow going into it: load the whole thing.
         Glyph::LargeFile => Ink {
             lines: &[&[(8.0, 2.5), (8.0, 8.5)], &[(5.5, 6.0), (8.0, 8.5), (10.5, 6.0)]],

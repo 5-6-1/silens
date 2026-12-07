@@ -27,7 +27,7 @@ fn painted_facts(name: &str, bytes: Vec<u8>) -> Vec<String> {
 
     let mut app = crate::App::new();
     app.open(path);
-    app.settings.compare = true;
+    app.set_parameter("compare", 1.0);
     let ctx = egui::Context::default();
     let mut texts = Vec::new();
     for _ in 0..4 {

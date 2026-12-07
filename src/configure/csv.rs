@@ -113,7 +113,11 @@ impl RenderConfigure for CsvConfigure {
     }
 
     fn parameters(&self) -> Vec<Parameter> {
-        super::typography_parameters()
+        // The grid can be shown beside its own bytes, so the column is this configuration's
+        // switch to offer: the shell has no business deciding which pages can mirror a file.
+        let mut parameters = super::typography_parameters();
+        parameters.push(super::typography::compare_parameter());
+        parameters
     }
 }
 

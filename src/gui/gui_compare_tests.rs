@@ -37,7 +37,7 @@ fn page_with_source(ctx: &egui::Context, app: &mut crate::App) {
         app.state[app.active].file.edit_config = Some(markdown);
         app.state[app.active].file.mode = crate::Mode::View;
         app.mode = crate::Mode::View;
-        app.settings.compare = true;
+        app.set_parameter("compare", 1.0);
         frame(ctx, app, Vec::new());
         if app.is_markdown_config() {
             break;

@@ -24,8 +24,6 @@ fn a_value_set_by_key_reads_back_through_get() {
     assert_eq!(settings.get("font_size").as_deref(), Some("15"));
     assert!(settings.set("wrap", "true").is_ok());
     assert_eq!(settings.get("wrap").as_deref(), Some("true"));
-    assert!(settings.set("compare", "true").is_ok());
-    assert_eq!(settings.get("compare").as_deref(), Some("true"));
     assert!(settings.set("config_for.rs", "Markdown").is_ok());
     assert_eq!(settings.get("config_for.rs").as_deref(), Some("Markdown"));
     // An empty value removes the per-suffix entry instead of storing "".

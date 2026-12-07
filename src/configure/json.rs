@@ -279,7 +279,9 @@ impl RenderConfigure for JsonConfigure {
     }
 
     fn parameters(&self) -> Vec<Parameter> {
-        super::typography_parameters()
+        let mut parameters = super::typography_parameters();
+        parameters.push(super::typography::compare_parameter());
+        parameters
     }
 }
 

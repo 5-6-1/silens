@@ -59,7 +59,9 @@ impl App {
         // The one boolean a renderer may use to decide whether a keystroke changes the
         // document: the shell's mode, and whether the configuration is an editing one.
         let editable = matches!(self.mode, Mode::Edit) && self.active_aspect().edits();
-        let compare = self.settings.compare;
+        // The page's own answer, read from the same table every other knob of it comes from: a
+        // document and a grid each remember whether they mirror their bytes.
+        let compare = self.active_value("compare").is_some_and(|value| value >= 0.5);
         let App { tabs, state, render, cache, .. } = self;
         let (Some(doc), Some(renderer)) = (tabs.get_mut(index), render.as_mut()) else {
             return;
