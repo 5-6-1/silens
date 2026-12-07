@@ -72,9 +72,13 @@ pub(crate) fn apply(
     // Read-only is a restriction, not a different viewer: the pointer still places the
     // caret and drags a selection, and the clipboard still copies. Only the operations
     // that would change the text are refused (inside the handlers, by `editable`).
-    // A text field elsewhere (the find box, a rename field) owns the keyboard while it has
-    // focus. `wants_keyboard_input` is exactly that: buttons do not count.
-    let elsewhere = ui.ctx().egui_wants_keyboard_input();
+    // A text field elsewhere (the find box, a rename field, the hidden field a page keeps for its
+    // input method) owns the keyboard while it has focus. This surface owning it is not
+    // "elsewhere": it takes the keyboard when it is pressed, and from then on it is the one that
+    // types. Asking only "does anything have focus" made the surface answer no to itself.
+    let surface = ui.make_persistent_id(("view-click", id));
+    let elsewhere =
+        ui.ctx().memory(|memory| memory.focused().is_some_and(|focused| focused != surface));
 
     // The IME comes first: a commit carries the characters *and* marks the frame as IME-owned,
     // so the keyboard handler below knows the platform's duplicate text event is not new input.
@@ -98,6 +102,13 @@ pub(crate) fn apply(
             frame.editable,
             frame.indent,
         );
+    }
+    // The keyboard belongs to whoever holds it; the pointer does not. A press is how a surface
+    // takes the keyboard back, so it is answered even while a text field elsewhere has it — the
+    // page beside this column keeps a hidden field for its input method, and while that field
+    // holds the keyboard the column never saw a press, could not take focus, and could not get
+    // the keyboard back at all: reading it was all it could do.
+    {
         let canvas = super::input::Canvas {
             clip: frame.clip,
             gutter: frame.gutter,

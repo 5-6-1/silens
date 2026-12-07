@@ -60,6 +60,15 @@ pub(crate) fn column(
         return None;
     };
     let font = egui::FontId::monospace(12.0);
+    // Whether this column is the surface the reader is typing into. There is one caret per file,
+    // so the two surfaces cannot disagree about where it is; what they can disagree about is which
+    // of them shows it. Drawing it in both put a band across the first line of every source column
+    // — that read as a selection nobody made — and drawing it in neither left the reader typing
+    // into a column with no cursor in it at all. It is the surface that holds the keyboard that
+    // shows where the next character lands.
+    let typing_here = side_ui
+        .ctx()
+        .memory(|memory| memory.has_focus(side_ui.make_persistent_id(("view-click", SURFACE))));
     let mut settings = crate::app::viewer_settings::ViewSettings {
         font_size: 12.0,
         font,
@@ -71,10 +80,7 @@ pub(crate) fn column(
         // text, so a keystroke typed here would land in a copy nobody saves. Only a tab with a
         // buffer of its own may take typing from this side.
         editable,
-        // No caret band. The one caret belongs to the page beside this column, and drawing it here
-        // too put a highlight across the first line of every source column, which reads as a
-        // selection nobody made. The line the page is on gets a bar in the gutter instead.
-        caret: false,
+        caret: typing_here,
         gutter: width >= SHOWN_GUTTER,
         // The same grammar the body would wear: a source column that dropped the colours read like
         // a different file from the one the reader knows.

@@ -6,6 +6,7 @@
 //! without limit and the page would never say what it was showing.
 
 use super::gui_markdown_tests::app_with_markdown;
+use super::gui_markdown_tests::whole;
 
 /// One frame of the whole window, not just the plain body: the source column lives on the renderer
 /// path, which only the configuration's own `body` reaches.
@@ -13,6 +14,9 @@ fn frame(ctx: &egui::Context, app: &mut crate::App, events: Vec<egui::Event>) ->
     let input = egui::RawInput {
         screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 600.0))),
         events,
+        // A window that is not focused never gives a widget the keyboard, and the page's hidden
+        // input field is exactly the thing this file is about.
+        focused: true,
         ..Default::default()
     };
     // The whole window, not the body alone: it publishes the compare switch, and it leaves the
@@ -25,6 +29,19 @@ fn frame(ctx: &egui::Context, app: &mut crate::App, events: Vec<egui::Event>) ->
 /// A page long enough that both surfaces can scroll a good way.
 fn long_page() -> String {
     (0..40).map(|n| format!("段落 {n} 的一句话。\n\n")).collect()
+}
+
+/// One press or release of the left button, at one place.
+fn button(at: egui::Pos2, pressed: bool) -> Vec<egui::Event> {
+    vec![
+        egui::Event::PointerMoved(at),
+        egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::default(),
+        },
+    ]
 }
 
 /// Open the page with the source column showing, and settle the frames it takes to get there.
@@ -136,4 +153,29 @@ fn scrolling_the_page_does_not_make_the_column_push_it_back() {
         (peak - settled).abs() < 0.5,
         "nothing carried it further than the wheel asked: {peak} -> {settled}"
     );
+}
+
+/// A press in the source column takes the keyboard from a field elsewhere, and the caret goes
+/// where the press landed. Before this the page's own input field — or any widget that still held
+/// the focus, like a dialog that has just closed — made the column deaf: `apply` asked "does
+/// anything have focus" and answered for the whole window, so the column never saw the press,
+/// never took the focus and never drew a cursor. It could only be read.
+#[test]
+fn a_press_in_the_source_column_takes_the_keyboard_from_a_field_elsewhere() {
+    let ctx = egui::Context::default();
+    let mut app = app_with_markdown("press-in-source.md", &long_page());
+    page_with_source(&ctx, &mut app);
+    // A widget somewhere else holds the keyboard: a field the reader has just typed in, a dialog
+    // that has just closed. The column must answer a press anyway.
+    ctx.memory_mut(|memory| memory.request_focus(egui::Id::unique("a field elsewhere")));
+    let before = app.state[0].edit.editor.as_ref().expect("a buffer").caret();
+    let at = egui::pos2(100.0, 300.0);
+    frame(&ctx, &mut app, button(at, true));
+    frame(&ctx, &mut app, button(at, false));
+    let placed = app.state[0].edit.editor.as_ref().expect("a buffer").caret();
+    assert!(before != placed, "the press put the caret where it landed: {before} -> {placed}");
+    // And the key that follows lands where the press put it: the column has the keyboard now.
+    frame(&ctx, &mut app, vec![egui::Event::Text("x".to_owned())]);
+    let text = whole(&app);
+    assert!(text[placed..].starts_with('x'), "the key did not land at the press");
 }
