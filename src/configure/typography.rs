@@ -2,6 +2,15 @@
 
 use super::Parameter;
 
+/// The keys [`typography_parameters`] owns, in the order it declares them.
+///
+/// A configuration's own popup leaves these out. Family, size and wrapping are one window-wide
+/// choice with one door — 排版… — so a copy of their steppers in every configuration's popup said
+/// the same screen twice and implied the choice was made per file type.
+pub fn typography_keys() -> [&'static str; 3] {
+    ["size", "font", "wrap"]
+}
+
 /// The typography every configuration offers: size, family and wrapping.
 ///
 /// It lives here so a file type and the two sides of its view all read the same values —

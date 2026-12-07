@@ -144,9 +144,6 @@ impl App {
         let name = CONFIGURES[current].name();
 
         let mut pick: Option<usize> = None;
-        // The door to the 排版 sheet closes the popup: leaving it open put the sheet behind a
-        // menu that was still drawn on top of it.
-        let mut opened_sheet = false;
         let button = ui.add(badge_button(name, CONFIGURES[current].aspect(), true, false));
         if button.clicked() {
             self.show_config = !self.show_config;
@@ -177,61 +174,47 @@ impl App {
                     pick = Some(*index);
                 }
             }
-            let parameters = CONFIGURES[current].parameters();
-            if !parameters.is_empty() {
+            let parameters: Vec<_> = CONFIGURES[current]
+                .parameters()
+                .into_iter()
+                .filter(|parameter| !crate::configure::typography_keys().contains(&parameter.key))
+                .collect();
+            let syntax = CONFIGURES[current].syntax_field();
+            if !parameters.is_empty() || syntax {
                 ui.separator();
-                // Whose values these are, said out loud: 排版… writes every file type, and
-                // without the scope on both halves they read as the same screen twice.
-                ui.label(
-                    egui::RichText::new(format!("只作用于「{name}」"))
-                        .size(11.0)
-                        .color(theme::text3()),
-                );
-                if !CONFIGURES[current].read_only() && CONFIGURES[current].aspect().edits() {
+                if syntax {
                     let suffix = self.active_suffix();
                     self.syntax_row(ui, suffix.as_deref());
                 }
-                // Every row looks the same: label, a − value + stepper, nothing else. A slider at
-                // this width drew as a bare slot with the number parked far away.
-                egui::Grid::new("config-parameters").num_columns(2).spacing([12.0, 6.0]).show(
-                    ui,
-                    |ui| {
-                        for parameter in parameters {
-                            let mut value = self.config_values[current]
-                                .get(parameter.key)
-                                .copied()
-                                .unwrap_or(parameter.default);
-                            ui.label(egui::RichText::new(parameter.label).size(12.0));
-                            let changed = if (parameter.max - parameter.min) <= 1.0 {
-                                let mut on = value >= 0.5;
-                                let clicked = ui.checkbox(&mut on, "").changed();
-                                if clicked {
-                                    value = if on { 1.0 } else { 0.0 };
+                if !parameters.is_empty() {
+                    // Every row looks the same: label, a − value + stepper, nothing else. A slider
+                    // at this width drew as a bare slot with the number parked far away.
+                    egui::Grid::new("config-parameters").num_columns(2).spacing([12.0, 6.0]).show(
+                        ui,
+                        |ui| {
+                            for parameter in parameters {
+                                let mut value =
+                                    self.active_value(parameter.key).unwrap_or(parameter.default);
+                                ui.label(egui::RichText::new(parameter.label).size(12.0));
+                                let changed = if (parameter.max - parameter.min) <= 1.0 {
+                                    let mut on = value >= 0.5;
+                                    let clicked = ui.checkbox(&mut on, "").changed();
+                                    if clicked {
+                                        value = if on { 1.0 } else { 0.0 };
+                                    }
+                                    clicked
+                                } else {
+                                    Self::stepper(ui, &mut value, parameter.min, parameter.max)
+                                };
+                                ui.end_row();
+                                if changed {
+                                    self.set_parameter(parameter.key, value);
+                                    self.persist();
+                                    self.render = None;
                                 }
-                                clicked
-                            } else {
-                                Self::stepper(ui, &mut value, parameter.min, parameter.max)
-                            };
-                            ui.end_row();
-                            if changed {
-                                if let Some(values) = self.config_values.get_mut(current) {
-                                    values.insert(parameter.key, value);
-                                }
-                                self.typography_changed = true;
-                                self.persist();
-                                self.render = None;
                             }
-                        }
-                    },
-                );
-                // One door to the one sheet, instead of a second copy of it in a popup that
-                // closes on the first click: 排版… is the only place family, size, wrapping and
-                // brightness are edited, and it writes every file type.
-                ui.separator();
-                if Self::menu_row(ui, "排版…（全部文件类型）", "") {
-                    self.typography_backup = Some(self.config_values.clone());
-                    self.show_typography = true;
-                    opened_sheet = true;
+                        },
+                    );
                 }
             }
         });
@@ -242,7 +225,7 @@ impl App {
             );
             let escaped = ui.input(|input| input.key_pressed(egui::Key::Escape));
             let clicked_out = ui.input(|input| input.pointer.any_click()) && !inside;
-            pick.is_none() && !opened_sheet && !escaped && !clicked_out
+            pick.is_none() && !escaped && !clicked_out
         } else {
             false
         };

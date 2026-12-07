@@ -340,7 +340,7 @@ pub struct Parameter {
 /// Values for one configuration's parameters.
 pub type ParameterValues = HashMap<&'static str, f32>;
 pub(crate) mod typography;
-pub use typography::typography_parameters;
+pub use typography::{typography_keys, typography_parameters};
 
 #[cfg(test)]
 #[path = "aspect_tests.rs"]

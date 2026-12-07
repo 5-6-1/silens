@@ -98,6 +98,17 @@ pub trait Configure: RenderConfigure {
     fn key_mode(&self) -> Option<crate::settings::KeyMode> {
         Some(crate::settings::KeyMode::Normal)
     }
+    /// Whether this configuration's popup offers the syntax hint box.
+    ///
+    /// Highlighting is the plain text view's own business: it is the one body drawn as rows of
+    /// characters, so it is the one that can be told "read this file as rust". A page, a grid or a
+    /// tree paints its own shapes from its own parser, so a hint there would name a language
+    /// nothing reads. Asked as its own question rather than derived from `editable()`, because
+    /// Markdown and the table editor are editable and still have no use for it.
+    fn syntax_field(&self) -> bool {
+        false
+    }
+
     /// Draw this configuration's own floating layers for this frame, and answer whether one of
     /// them is a modal that must keep the body out of the way.
     ///

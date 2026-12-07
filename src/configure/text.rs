@@ -85,6 +85,11 @@ impl crate::configure::Configure for DefaultConfigure {
         true
     }
 
+    /// The body here is rows of characters, so naming a language is a thing that can be done.
+    fn syntax_field(&self) -> bool {
+        true
+    }
+
     /// The plain text body is the one surface the mode's keys were written for: here `d` erases the
     /// character under the cursor, `x` takes the line, and a modal prompt makes sense, because what
     /// is on screen is a row of bytes. Every other configuration declines this.
@@ -138,6 +143,11 @@ impl Identity for ReadOnlyConfigure {
 impl crate::configure::Configure for ReadOnlyConfigure {
     fn key_mode(&self) -> Option<crate::settings::KeyMode> {
         None
+    }
+
+    /// Read-only is the same body, so it is told a language the same way.
+    fn syntax_field(&self) -> bool {
+        true
     }
 }
 
