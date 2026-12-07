@@ -104,8 +104,7 @@ pub struct View<'a> {
     /// so the shell can mark the tab modified.
     pub edited: bool,
     /// Whether this frame may change the document: the shell's mode says "editing", and the
-    /// configuration says it is an editing one. A renderer reads it instead of guessing from
-    /// the mode, and no body is chosen from it.
+    /// configuration says it is an editing one. No body is chosen from it.
     #[allow(dead_code)]
     pub editable: bool,
     /// Values of the active configuration's parameters.
@@ -113,16 +112,16 @@ pub struct View<'a> {
     /// The body font of the active configuration: family and size together. A renderer that
     /// lays text out itself (Markdown, HTML) needs this, or the font picker does nothing here.
     pub font: egui::FontId,
-    /// The live text of the tab, when it has a buffer: the one model the reader is looking at.
-    /// A renderer must draw this instead of the document's own text, or the page shows what was
-    /// last read from disk while the source shows what was typed. `None` means there is no buffer
-    /// (a read-only or routed document) and the document's text is the only text there is.
+    /// The live text of the tab, when it has a buffer: the one model the reader is looking at, so
+    /// a renderer draws this and not what was last read from disk. `None` means there is no buffer.
     #[allow(dead_code)]
     pub source: Option<&'a str>,
-    /// A nonce bumped when the reader asks for the next/previous match, and the direction.
-    /// A renderer with its own layout moves its own active match with it.
+    /// A nonce bumped when the reader asks for the next/previous match, with its direction.
     #[allow(dead_code)]
     pub find_advance: (u64, i32),
+    /// The grammar the reader's configuration paints this file with, if any: a second text surface
+    /// beside a page shows the colours the body would.
+    pub grammar: Option<String>,
     /// The search query in force this frame; a renderer that highlights its own text needs it.
     pub query: String,
     pub cache: &'a mut Cache,

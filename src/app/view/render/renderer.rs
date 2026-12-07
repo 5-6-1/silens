@@ -49,6 +49,9 @@ impl App {
         // Read what `&self` can give before the borrow split.
         let body_font = self.body_font();
         let find_advance = self.find_advance;
+        // The grammar the reader's settings give this file, so the source column beside a page
+        // wears the same colours the plain body would.
+        let grammar = self.active_highlight_suffix();
         // What the find card is looking for, so a renderer with its own layout can mark it. A card
         // that has been closed keeps its query for the next time it opens; an empty one is the
         // honest answer once it is gone.
@@ -102,6 +105,7 @@ impl App {
                 source: source.as_deref(),
                 font: body_font,
                 find_advance,
+                grammar,
                 doc,
                 width,
                 scroll_offset: offset,

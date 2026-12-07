@@ -30,12 +30,16 @@ pub(crate) fn width(ctx: &egui::Context, stored: Option<f32>, total: f32) -> f32
     }
 }
 
-/// The source on the left, with the marks a page hands over for the line it is showing.
+/// The source on the left.
 ///
 /// The column takes its space first: a child `Ui` draws but does not advance the row, and a page
 /// that started on top of the source would overlap every line of it.
+///
+/// `_marks` is the line a page hands over for itself. It is not painted: a band behind that line
+/// read as text somebody had selected, which is exactly the complaint that the first row of every
+/// source column looked chosen. The page beside the column already shows where it is.
 pub(crate) fn column(
-    ui: &mut Ui, view: &mut crate::configure::View<'_>, width: f32, marks: &[(usize, usize)],
+    ui: &mut Ui, view: &mut crate::configure::View<'_>, width: f32, _marks: &[(usize, usize)],
     editable: bool,
 ) -> Option<f32> {
     let (strip, _) = ui.allocate_exact_size(
@@ -62,11 +66,23 @@ pub(crate) fn column(
         palette: &palette,
         offset: side.offset,
         x_offset: side.x_offset,
+        // Editable when the tab is. A page that only projects its file hands over the shell's
+        // answer, which is "no": the column beside JSON or a drawing has a borrowed copy of the
+        // text, so a keystroke typed here would land in a copy nobody saves. Only a tab with a
+        // buffer of its own may take typing from this side.
         editable,
-        caret: true,
+        // No caret band. The one caret belongs to the page beside this column, and drawing it here
+        // too put a highlight across the first line of every source column, which reads as a
+        // selection nobody made. The line the page is on gets a bar in the gutter instead.
+        caret: false,
         gutter: width >= SHOWN_GUTTER,
-        highlight: None,
-        matches: marks,
+        // The same grammar the body would wear: a source column that dropped the colours read like
+        // a different file from the one the reader knows.
+        highlight: view.grammar.clone(),
+        // No match bands. The page hands over the line it is showing, but a band behind that line
+        // reads as text somebody selected, which is what "the top line is always selected" was.
+        // The line gets a mark of its own below instead.
+        matches: &[],
         current_match: 0,
         rows: &mut side.rows,
         block_enter: false,
