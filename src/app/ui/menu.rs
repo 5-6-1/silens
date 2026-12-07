@@ -189,23 +189,38 @@ impl App {
                 if !parameters.is_empty() {
                     // Every row looks the same: label, a − value + stepper, nothing else. A slider
                     // at this width drew as a bare slot with the number parked far away.
+                    //
+                    // A switch on/off parameter is a tick row, the same one the 视图 menu uses.
+                    // It used to be an `egui::Checkbox`, which this theme made invisible: egui
+                    // paints the box with `widgets.inactive.bg_fill` and `bg_stroke`, and both
+                    // are transparent here, so an unticked box drew nothing at all and could not
+                    // be found, let alone clicked.
+                    let (flags, knobs): (Vec<_>, Vec<_>) = parameters
+                        .into_iter()
+                        .partition(|parameter| (parameter.max - parameter.min) <= 1.0);
+                    for parameter in flags {
+                        let on =
+                            self.active_value(parameter.key).unwrap_or(parameter.default) >= 0.5;
+                        if Self::menu_row_icon(ui, on.then_some(Glyph::Check), parameter.label, "")
+                        {
+                            let value = if on { 0.0 } else { 1.0 };
+                            self.set_parameter(parameter.key, value);
+                            self.persist();
+                            self.render = None;
+                        }
+                    }
+                    if knobs.is_empty() {
+                        return;
+                    }
                     egui::Grid::new("config-parameters").num_columns(2).spacing([12.0, 6.0]).show(
                         ui,
                         |ui| {
-                            for parameter in parameters {
+                            for parameter in knobs {
                                 let mut value =
                                     self.active_value(parameter.key).unwrap_or(parameter.default);
                                 ui.label(egui::RichText::new(parameter.label).size(12.0));
-                                let changed = if (parameter.max - parameter.min) <= 1.0 {
-                                    let mut on = value >= 0.5;
-                                    let clicked = ui.checkbox(&mut on, "").changed();
-                                    if clicked {
-                                        value = if on { 1.0 } else { 0.0 };
-                                    }
-                                    clicked
-                                } else {
-                                    Self::stepper(ui, &mut value, parameter.min, parameter.max)
-                                };
+                                let changed =
+                                    Self::stepper(ui, &mut value, parameter.min, parameter.max);
                                 ui.end_row();
                                 if changed {
                                     self.set_parameter(parameter.key, value);
