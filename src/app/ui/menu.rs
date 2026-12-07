@@ -141,16 +141,9 @@ impl App {
             })
             .collect();
 
-        // Whether this suffix has a choice of its own on record. The tab's stored field cannot
-        // answer that: `switch_config` writes it for every configuration it lands on, including
-        // the one the rule picked, so the tab always looked hand-chosen and the 跟随文件类型 row
-        // could never show as followed.
-        let remembered =
-            suffix.as_deref().and_then(|suffix| self.settings.config_for.get(suffix)).cloned();
-        let following = remembered.is_none();
         let name = CONFIGURES[current].name();
 
-        let mut pick: Option<Option<usize>> = None;
+        let mut pick: Option<usize> = None;
         // The door to the 排版 sheet closes the popup: leaving it open put the sheet behind a
         // menu that was still drawn on top of it.
         let mut opened_sheet = false;
@@ -163,14 +156,15 @@ impl App {
         // badge, Escape, or choosing a row is what closes it.
         let open = std::mem::take(&mut self.show_config);
         let popup = egui::Popup::from_response(&button).open(open).gap(4.0).show(|ui| {
-            ui.set_min_width(190.0);
+            ui.set_width(Self::MENU_W);
             for index in &admitted {
                 // The aspect is a badge, so a row says which side it switches to without
                 // spelling it out in the name.
-                // While following the suffix, the tick belongs to that row and not to the
-                // configuration it happens to resolve to: a tick here would read as a choice
-                // the reader never made.
-                let chosen = !following && *index == current;
+                // The tick is on the configuration this tab is actually on. It used to be
+                // withheld while the suffix was deciding, so that the state could be read off a
+                // 跟随文件类型 row — but that row said the same thing in words and could not be
+                // understood at a glance, and a picker with nothing ticked reads as broken.
+                let chosen = *index == current;
                 let row = ui.horizontal(|ui| {
                     ui.add(badge_button(
                         CONFIGURES[*index].name(),
@@ -180,23 +174,8 @@ impl App {
                     ))
                 });
                 if row.inner.clicked() {
-                    pick = Some(Some(*index));
+                    pick = Some(*index);
                 }
-            }
-            // Shown even while following, because that is the only place the state can be read:
-            // the row used to disappear exactly when it was true, so nothing on screen said who
-            // outranked whom.
-            if admitted.len() > 1 {
-                ui.separator();
-                let said = match &remembered {
-                    Some(kept) => format!("「{kept}」是这个扩展名记住的选择；点这一行交还给它"),
-                    None => format!("按扩展名自动选，现在是「{name}」；点上面任一行改为手选"),
-                };
-                let mark = following.then_some(Glyph::Check);
-                if Self::menu_row_icon(ui, mark, "跟随文件类型", "") && !following {
-                    pick = Some(None);
-                }
-                ui.label(egui::RichText::new(said).size(11.0).color(theme::text3()));
             }
             let parameters = CONFIGURES[current].parameters();
             if !parameters.is_empty() {
@@ -268,42 +247,17 @@ impl App {
             false
         };
 
-        if let Some(choice) = pick {
+        if let Some(index) = pick {
             // A render configuration puts the tab on the render side and an edit one on the
-            // edit side: the choice *is* the side.
-            // `switch_config` sets the side as well, so the picker does not repeat it.
-            // `picked` is the per-suffix memory; `choice` is what applies here (size may override).
-            let picked = choice;
-            match picked {
-                Some(index) => {
-                    self.chose_config(index);
-                }
-                // Handing the tab back to the suffix: the tab's own stored pick outranks the
-                // rule, so it has to go too. Drop the rule's memory, forget the tab's choice,
-                // then let the resolver name the configuration again — clearing only the memory
-                // left the tab on its old configuration, so the row looked like it did nothing.
-                None => {
-                    if let Some(state) = self.state.get_mut(self.active) {
-                        state.file.edit_config = None;
-                        state.file.view_config = None;
-                    }
-                    let followed = self.resolved_config();
-                    self.switch_config(followed);
-                }
-            }
-            // Remember the choice for this suffix, so the next file of the same
-            // kind opens the same way.
+            // edit side: the choice *is* the side. `switch_config` sets the side as well, so the
+            // picker does not repeat it.
+            self.chose_config(index);
+            // Remember the choice for this suffix, so the next file of the same kind opens the
+            // same way. There is no way back to "let the suffix decide" any more: the resolver
+            // is what the tab already followed before the first pick, and a row that undid a
+            // choice is a row most readers never need.
             if let Some(suffix) = self.active_suffix() {
-                match picked {
-                    Some(index) => {
-                        self.settings
-                            .config_for
-                            .insert(suffix, CONFIGURES[index].name().to_owned());
-                    }
-                    None => {
-                        self.settings.config_for.remove(&suffix);
-                    }
-                }
+                self.settings.config_for.insert(suffix, CONFIGURES[index].name().to_owned());
                 self.settings.save();
             }
             self.render = None;
