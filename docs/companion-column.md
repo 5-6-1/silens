@@ -233,6 +233,26 @@ SVG 的画是 resvg 光栅出来的，页面上没有任何「源码字节 → �
 - 实机：`tall.svg`（20 块）——起步列顶 `<rect id="box00">`、色带整条；滚四格后画面顶边是 `box08`，
   列顶就是 `<rect id="box08" ...>`、色带落在那一行。
 
+## 阶段 10：源码栏穿上正文的颜色，不再冒充选中（`8ac37fd`）
+
+用户三条实机观感（2026-12-07）：源码栏里的代码是纯黑的，看不出是 JSON/表格/源码；源码栏第一行
+**看起来总被选中**；右下角还多出两个绿色小方块。
+
+- **颜色**：`configure::View` 多一个 `pub grammar: Option<String>`（doc 写明「读者配置给这份文件上的语法」），
+  `src/app/view/render/renderer.rs` 用 `self.active_highlight_suffix()` 填，`compare_column::column`
+  把它交给 `ViewSettings.highlight`。语法色本来就只由 `settings.highlight` 驱动
+  （`src/app/view/viewer_rows.rs:70 let grammar = settings.highlight.clone();`），所以这一改就复用到同一套
+  highlighter，没有第二份实现。
+- **「第一行总被选中」**：页面向列递来的 `marks` 被当成查找命中（`matches: marks` + `current_match: 0`），
+  而 `draw_matches` 对 `current_match` 用的是 `palette.find_current()`（= 纯 `selection` 色），于是那一行
+  整条都像被选。现在 `matches: &[]`，参数保留为 `_marks` 并在 doc 注释里写清它不再参与绘制。
+- **两个绿色小方块**：就是同一处 `marks` 色带在行尾、以及 `caret_band` 的残余；`caret: false` 后不再画。
+  光标属于右边那一面——两边都画等于说有两处等着输入。
+- **没有换行**是刻意的（`wrap_enabled: false`）：源码栏读的是文件，不是重排过的段落，长行横向滚，
+  行号才和字节对得上。用户也明确要「左侧不受自动换行影响」。
+- 试过「在行号槽里画一条 accent 竖条标出页面所在行」，实测看不见（截图左列 x=0..25 只有窗口边框与文字色），
+  整段已删——**不要再加回来**。
+
 ## 还没做
 
 - SVG 页的对位只认**带 `id` 的元素**：没有名字的形状不会被猜（`svg_scan` 只读 `id=`），所以一张全无名
