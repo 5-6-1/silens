@@ -1,5 +1,9 @@
 //! Every frame-level test module, declared from one place so src/main.rs stays small.
 
+/// The one App and the one frame the modules below are driven by.
+#[cfg(test)]
+pub(crate) mod harness;
+
 #[cfg(test)]
 #[path = "gui_caret_tests.rs"]
 mod gui_caret_tests;

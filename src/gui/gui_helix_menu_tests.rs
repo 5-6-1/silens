@@ -8,31 +8,6 @@ use egui::{Event, Key, Modifiers, Pos2, Rect, vec2};
 
 use crate::app::helix_menu::Menu;
 
-fn app_with(text: &str) -> crate::App {
-    let mut app = crate::App::new();
-    app.tabs.push(crate::Document::untitled());
-    app.state.push(crate::TabState {
-        edit: crate::TabEdit {
-            editor: Some(crate::app::doc::Doc::new(text.to_owned())),
-            saved: crate::Snapshot::of(text, false),
-            ..crate::TabEdit::default()
-        },
-        ..crate::TabState::default()
-    });
-    app.active = 0;
-    app.settings.key_mode = crate::settings::KeyMode::Helix;
-    app
-}
-
-fn frame(ctx: &egui::Context, app: &mut crate::App, events: Vec<Event>) {
-    let input = egui::RawInput {
-        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 600.0))),
-        events,
-        ..Default::default()
-    };
-    let _ = crate::test_frame::run(ctx, input, |ui| app.viewer_body(ui, true));
-}
-
 fn typed(text: &str) -> Event {
     Event::Text(text.to_owned())
 }
@@ -40,6 +15,8 @@ fn typed(text: &str) -> Event {
 fn key(key: Key) -> Event {
     Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE }
 }
+
+use super::harness::{app_with, frame};
 
 #[test]
 fn space_opens_the_card_of_document_commands() {

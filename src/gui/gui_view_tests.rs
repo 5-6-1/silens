@@ -2,31 +2,9 @@
 //!
 //! Kept out of `gui_chord_tests` for the line budget; the test needs its own tiny fixture.
 
-use egui::{Event, Pos2, Rect, vec2};
+use egui::Event;
 
-fn app_with(text: &str) -> crate::App {
-    let mut app = crate::App::new();
-    app.tabs.push(crate::Document::untitled());
-    app.state.push(crate::TabState {
-        edit: crate::TabEdit {
-            editor: Some(crate::app::doc::Doc::new(text.to_owned())),
-            saved: crate::Snapshot::of(text, false),
-            ..Default::default()
-        },
-        ..Default::default()
-    });
-    app.settings.key_mode = crate::settings::KeyMode::Helix;
-    app
-}
-
-fn frame(ctx: &egui::Context, app: &mut crate::App, events: Vec<Event>) {
-    let input = egui::RawInput {
-        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 600.0))),
-        events,
-        ..Default::default()
-    };
-    let _ = crate::test_frame::run(ctx, input, |ui| app.viewer_body(ui, true));
-}
+use super::harness::{app_with, frame};
 
 #[test]
 fn the_view_snapshot_reports_the_place_the_caret_is_drawn() {

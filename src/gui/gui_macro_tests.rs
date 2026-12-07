@@ -8,31 +8,6 @@
 
 use egui::{Event, Pos2, Rect, vec2};
 
-fn app_with(text: &str) -> crate::App {
-    let mut app = crate::App::new();
-    app.tabs.push(crate::Document::untitled());
-    app.state.push(crate::TabState {
-        edit: crate::TabEdit {
-            editor: Some(crate::app::doc::Doc::new(text.to_owned())),
-            saved: crate::Snapshot::of(text, false),
-            ..crate::TabEdit::default()
-        },
-        ..crate::TabState::default()
-    });
-    app.active = 0;
-    app.settings.key_mode = crate::settings::KeyMode::Helix;
-    app
-}
-
-fn frame(ctx: &egui::Context, app: &mut crate::App, events: Vec<Event>) {
-    let input = egui::RawInput {
-        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 600.0))),
-        events,
-        ..Default::default()
-    };
-    let _ = crate::test_frame::run(ctx, input, |ui| app.viewer_body(ui, true));
-}
-
 fn typed(text: &str) -> Event {
     Event::Text(text.to_owned())
 }
@@ -50,6 +25,8 @@ fn ctrl(key: egui::Key) -> Event {
 fn caret(app: &crate::App) -> usize {
     app.state[0].edit.editor.as_ref().expect("an editor").caret()
 }
+
+use super::harness::{app_with, frame};
 
 #[test]
 fn a_macro_records_and_replays_through_the_window() {

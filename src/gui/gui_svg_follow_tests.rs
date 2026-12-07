@@ -38,22 +38,6 @@ fn open_svg(name: &str, text: &str) -> crate::App {
     app
 }
 
-/// One frame of the whole window.
-fn frame(ctx: &egui::Context, app: &mut crate::App, events: Vec<egui::Event>) -> egui::FullOutput {
-    let input = egui::RawInput {
-        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 600.0))),
-        events,
-        ..Default::default()
-    };
-    crate::test_frame::run(ctx, input, |ui| app.frame_body(ui))
-}
-
-fn settle(ctx: &egui::Context, app: &mut crate::App, count: usize) {
-    for _ in 0..count {
-        frame(ctx, app, Vec::new());
-    }
-}
-
 /// One wheel notch over the picture, then the frames it takes it to stop moving.
 fn wheel_over_picture(ctx: &egui::Context, app: &mut crate::App, delta: f32) {
     let events = vec![
@@ -69,6 +53,8 @@ fn wheel_over_picture(ctx: &egui::Context, app: &mut crate::App, delta: f32) {
     frame(ctx, app, events);
     settle(ctx, app, 10);
 }
+
+use super::harness::{settle, window_frame as frame};
 
 #[test]
 fn the_shape_at_the_top_of_the_drawing_is_the_line_the_column_shows() {

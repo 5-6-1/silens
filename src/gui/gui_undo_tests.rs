@@ -9,7 +9,7 @@
 //! step here is made of two edits with a pause between them — otherwise the two owners would be
 //! indistinguishable from one group.
 
-use egui::{Event, Key, Modifiers, Pos2, Rect, vec2};
+use egui::{Event, Key, Modifiers};
 use std::time::Duration;
 
 /// Longer than the buffer's 300 ms grouping interval, so the next keystroke starts a new group.
@@ -19,18 +19,6 @@ fn fixture_dir(name: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(name);
     std::fs::create_dir_all(&dir).expect("a place for the fixture");
     dir
-}
-
-fn frame(ctx: &egui::Context, app: &mut crate::App, events: Vec<Event>) {
-    let input = egui::RawInput {
-        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 600.0))),
-        events,
-        ..Default::default()
-    };
-    let _ = crate::test_frame::run(ctx, input, |ui| {
-        app.handle_keys(ui.ctx());
-        app.viewer_body(ui, true);
-    });
 }
 
 fn text_of(app: &crate::App) -> String {
@@ -70,6 +58,8 @@ fn opened(name: &str, text: &str, caret: usize) -> (egui::Context, crate::App) {
     app.state[0].edit.editor.as_mut().expect("a model").move_caret(caret, false);
     (ctx, app)
 }
+
+use super::harness::frame_after_keys as frame;
 
 #[test]
 fn one_ctrl_z_takes_back_one_group() {

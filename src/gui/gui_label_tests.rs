@@ -6,22 +6,6 @@
 
 use egui::{Event, Pos2, Rect, vec2};
 
-fn app_with(text: &str) -> crate::App {
-    let mut app = crate::App::new();
-    app.tabs.push(crate::Document::untitled());
-    app.state.push(crate::TabState {
-        edit: crate::TabEdit {
-            editor: Some(crate::app::doc::Doc::new(text.to_owned())),
-            saved: crate::Snapshot::of(text, false),
-            ..crate::TabEdit::default()
-        },
-        ..crate::TabState::default()
-    });
-    app.active = 0;
-    app.settings.key_mode = crate::settings::KeyMode::Helix;
-    app
-}
-
 fn frame(ctx: &egui::Context, app: &mut crate::App, events: Vec<Event>) {
     let _ = frame_output(ctx, app, events);
 }
@@ -62,6 +46,8 @@ fn escape(ctx: &egui::Context, app: &mut crate::App) {
         }],
     );
 }
+
+use super::harness::app_with;
 
 #[test]
 fn a_label_pair_jumps_to_its_word() {

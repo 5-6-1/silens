@@ -6,7 +6,7 @@
 //! "    use std::falpha" — the candidate went in at the wrong offset because the indentation had
 //! already moved the text under it.
 
-use egui::{Event, Key, Modifiers, Pos2, Rect, vec2};
+use egui::{Event, Key, Modifiers};
 
 /// A fixture directory that cannot collide with another test's.
 fn fixture_dir(name: &str) -> std::path::PathBuf {
@@ -17,18 +17,6 @@ fn fixture_dir(name: &str) -> std::path::PathBuf {
 
 /// One frame of the real window: the action layer's keys, then the body. The order matters —
 /// `handle_keys` runs before the body takes the completion list's keys out of the frame.
-fn frame(ctx: &egui::Context, app: &mut crate::App, events: Vec<Event>) {
-    let input = egui::RawInput {
-        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 600.0))),
-        events,
-        ..Default::default()
-    };
-    let _ = crate::test_frame::run(ctx, input, |ui| {
-        app.handle_keys(ui.ctx());
-        app.viewer_body(ui, true);
-    });
-}
-
 /// A press of one key, with no modifiers.
 fn press(key: Key) -> Event {
     Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE }
@@ -60,6 +48,8 @@ fn state(app: &crate::App) -> (String, usize) {
     let doc = app.state[0].edit.editor.as_ref().expect("a model");
     (doc.text().into_owned(), doc.caret())
 }
+
+use super::harness::frame_after_keys as frame;
 
 #[test]
 fn a_tab_takes_the_candidate_and_nothing_else() {

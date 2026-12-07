@@ -4,21 +4,6 @@
 
 use egui::{Pos2, Rect, vec2};
 
-fn app_with(text: &str) -> crate::App {
-    let mut app = crate::App::new();
-    app.tabs.push(crate::Document::untitled());
-    app.state.push(crate::TabState {
-        edit: crate::TabEdit {
-            editor: Some(crate::app::doc::Doc::new(text.to_owned())),
-            saved: crate::Snapshot::of(text, false),
-            ..Default::default()
-        },
-        ..Default::default()
-    });
-    app.settings.key_mode = crate::settings::KeyMode::Helix;
-    app
-}
-
 fn typed(ctx: &egui::Context, app: &mut crate::App, spec: &str) -> String {
     for event in crate::app::control_keys::parse(spec).expect("the spec parses") {
         let input = egui::RawInput {
@@ -31,6 +16,8 @@ fn typed(ctx: &egui::Context, app: &mut crate::App, spec: &str) -> String {
     let doc = app.state[0].edit.editor.as_ref().expect("an editor");
     doc.text().into_owned()
 }
+
+use super::harness::app_with;
 
 #[test]
 
