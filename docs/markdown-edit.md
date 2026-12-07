@@ -225,3 +225,23 @@ closes it when it would become empty. Insertions still open, extend, or shift it
 false for every run carrying marks: `**` is in the range but not in the text. It now finds where the
 run's visible text starts (`locate`) and slices that, so the halves keep their style — a bold `abc`
 minus `b` is a bold `ac`, not three literal fragments.
+
+## The column beside the page takes the keyboard
+
+The source column is a second surface of the same file, and it was read-only in practice though it
+was declared editable: pressing a line moved nothing, while the following keystroke did land — in
+the page's caret. `plain::apply` decided "elsewhere" with `egui_wants_keyboard_input()`, whose whole
+implementation is "does any widget in this window hold the focus", and it skipped the pointer along
+with the keyboard. Any leftover focus — the page's zero-sized field kept for the IME, a control in
+the configuration popup that had just closed — made every press on the column vanish: `ui.interact`
+never registered, so the column never took the focus, so it never got the keyboard back. Only the
+column broke, because a press on the page asks for the page's own field directly.
+
+"Elsewhere" now means another widget holds the focus (`memory.focused()` against this surface's
+`("view-click", id)`), the keyboard still belongs to whoever holds it, and the pointer is not gated
+at all: a press is how a surface takes the keyboard back. The column also shows its caret only while
+it holds the keyboard (`compare_column` asks `memory.has_focus` before setting `caret`) — one caret
+per file, so the two surfaces cannot disagree about where it is; they could only disagree about who
+draws it, and drawing it in both says two places are waiting for input.
+`gui_compare_tests::a_press_in_the_source_column_takes_the_keyboard_from_a_field_elsewhere` pins it
+(the caret stayed at 0 before the change).
