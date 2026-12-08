@@ -208,15 +208,15 @@ pub(crate) fn view(
         )
     };
     x_offset = x_offset.clamp(0.0, max_x);
-    // A drag that leaves the text area sideways keeps scrolling, like the vertical rule.
-    if let Some(pointer) = ui.input(|input| input.pointer.interact_pos())
-        && doc.selection().is_some()
-    {
-        let push = super::viewer_xscroll::drag_scroll(clip, pointer.x);
-        if push != 0.0 {
-            x_offset = (x_offset + push * 0.01).clamp(0.0, max_x);
-        }
-    }
+    // A drag that leaves the text area sideways keeps scrolling, like the vertical rule, but only
+    // while a button is held: a selection outlives the drag that made it.
+    let push = super::viewer_xscroll::drag_push(
+        ui.input(|i| i.pointer.interact_pos()),
+        ui.input(|i| i.pointer.any_down()),
+        doc.selection().is_some(),
+        clip,
+    );
+    x_offset = (x_offset + push * 0.01).clamp(0.0, max_x);
     // The horizontal scroll is decided here, before a single row is drawn.
     if follow {
         let follow =

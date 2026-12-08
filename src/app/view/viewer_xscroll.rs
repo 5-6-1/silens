@@ -101,6 +101,22 @@ pub(crate) fn drag_scroll(clip: Rect, x: f32) -> f32 {
     (overshoot * 0.5).clamp(-400.0, 400.0)
 }
 
+/// The push a sideways drag adds this frame.
+///
+/// A selection is not a drag: it stays after the button comes up, and reading it as "the reader
+/// is dragging" scrolled the view a pixel a frame for as long as a selection was in hand and the
+/// pointer happened to rest outside the text — a column beside the page drifted sideways while the
+/// reader read. The button that is still held is the honest answer, and the selection only says
+/// there is something to extend.
+pub(crate) fn drag_push(
+    pointer: Option<egui::Pos2>, held: bool, selection: bool, clip: Rect,
+) -> f32 {
+    if !held || !selection {
+        return 0.0;
+    }
+    pointer.map_or(0.0, |at| drag_scroll(clip, at.x))
+}
+
 /// Width of the widest visible row, by the same advance model the wrapping uses.
 ///
 /// How much of a row is walked for its width. A file can be one single line (`big_code_one_line.rs`
@@ -247,5 +263,14 @@ mod tests {
     fn a_pointer_past_the_edge_scrolls_right() {
         assert!(drag_scroll(clip(), 560.0) > 0.0);
         assert!(drag_scroll(clip(), 40.0) < 0.0);
+    }
+
+    #[test]
+    fn a_selection_nobody_is_dragging_pushes_nothing() {
+        let at = Some(egui::pos2(560.0, 10.0));
+        assert_eq!(drag_push(at, false, true, clip()), 0.0);
+        assert_eq!(drag_push(at, true, false, clip()), 0.0);
+        assert_eq!(drag_push(None, true, true, clip()), 0.0);
+        assert!(drag_push(at, true, true, clip()) > 0.0);
     }
 }
