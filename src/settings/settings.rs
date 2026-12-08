@@ -38,6 +38,11 @@ pub struct Settings {
     pub font_size: f32,
     /// The system face used by the `系统字体` family, e.g. `consola.ttf`.
     pub font_file: Option<String>,
+    /// The family code the window draws text in: `0` 等宽, `1` 衬线, `2` 无衬线, `3` 系统字体.
+    ///
+    /// Beside [`font_size`](Settings::font_size) the window's own choice. A configuration that
+    /// still declares `font` overrides it, which is what `rule.<后缀>.font` is for.
+    pub font: u8,
     pub wrap: bool,
     /// Last opened address, reopened when the app starts without arguments.
     pub last_path: Option<PathBuf>,
@@ -100,7 +105,7 @@ pub struct Settings {
     pub tab_width: u8,
     /// Insert a real tab character instead of that many spaces.
     pub indent_tabs: bool,
-    /// Each configuration's typography: `字体码,字号,折行` by configuration name.
+    /// Each configuration's typography: `字体码,字号` by configuration name.
     ///
     /// It belongs to the configuration so a Markdown page and a log file keep their own
     /// size and family, and both sides of one file read the same values.
@@ -112,6 +117,7 @@ impl Default for Settings {
         Self {
             font_size: 13.0,
             font_file: None,
+            font: 0,
             wrap: false,
             auto_load_large: true,
             mica: false,
@@ -151,6 +157,12 @@ impl Settings {
     /// Read settings from a text block: what `load` does, without the file.
     pub(crate) fn parse(text: &str) -> Self {
         let mut settings = Self::default();
+        // Whether `[window]` spoke for itself. An older build wrote the same size into every
+        // `typography.<配置>` line and that line outranked `[window]`, so a file written by it
+        // says the size twice; the migration below needs to know which half was the reader's
+        // decision and which half was the panel copying itself around.
+        let mut size_set = false;
+        let mut font_set = false;
         for line in text.lines() {
             let line = line.trim();
             // `[section]` headings group the keys for a human; the reader does not need them, and
@@ -166,6 +178,13 @@ impl Settings {
                 "font_size" => {
                     if let Ok(size) = value.parse() {
                         settings.font_size = size;
+                        size_set = true;
+                    }
+                }
+                "font" => {
+                    if let Ok(code) = value.parse::<u8>() {
+                        settings.font = code.min(3);
+                        font_set = true;
                     }
                 }
                 "wrap" => settings.wrap = value == "true",
@@ -253,6 +272,7 @@ impl Settings {
                 _ => {}
             }
         }
+        settings.migrate_typography(size_set, font_set);
         settings
     }
 

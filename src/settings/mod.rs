@@ -5,6 +5,7 @@
 
 pub(crate) mod settings_body;
 pub(crate) mod settings_keys;
+pub(crate) mod settings_typography;
 
 /// The parsed settings keep the group's name: `settings::settings` is "the settings file".
 #[allow(clippy::module_inception)]

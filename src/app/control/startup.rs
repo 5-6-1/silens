@@ -84,6 +84,10 @@ pub(crate) fn resolve_config(
 }
 
 /// Default parameter values for every configuration.
+///
+/// The window's own properties — size and family — are left out: their default is
+/// `[window] font_size` / `[window] font`, and a table seeded with `13` outranked the window,
+/// which is how a global property read back as a per-file one. A suffix rule may still set them.
 pub(crate) fn config_defaults() -> Vec<configure::ParameterValues> {
     CONFIGURES
         .iter()
@@ -91,6 +95,7 @@ pub(crate) fn config_defaults() -> Vec<configure::ParameterValues> {
             configure
                 .parameters()
                 .into_iter()
+                .filter(|parameter| !crate::configure::typography_keys().contains(&parameter.key))
                 .map(|parameter| (parameter.key, parameter.default))
                 .collect()
         })
@@ -245,23 +250,20 @@ mod resolve_tests {
 
     #[test]
     fn every_configuration_carries_the_view_settings_it_needs() {
-        // Size and family live in the configuration's parameters; the window's defaults are only
-        // a fallback. A configuration with neither is one whose panel would silently do nothing,
-        // and it is exactly how one number used to live in three places. Wrapping is not a
-        // configuration's parameter: it is one property of the window.
-        let mut typographic = 0;
+        // Size, family and wrapping are the window's, so no configuration's defaults may carry
+        // them: a table that did would outrank `[window]`, which is how one number used to live in
+        // three places. A renderer typesets nothing, so its one control is a zoom; a text page
+        // needs no default of its own.
         for (index, values) in crate::app::startup::config_defaults().iter().enumerate() {
             let name = CONFIGURES[index].name();
-            if values.contains_key("size") {
-                assert!(values.contains_key("font"), "{name} has a size but no family");
-                assert!(!values.contains_key("wrap"), "{name} still carries a wrap");
-                typographic += 1;
-            } else {
-                // A renderer typesets nothing: its one control is a zoom.
-                assert!(values.contains_key("zoom"), "{name} has neither size nor zoom");
-            }
+            assert!(!values.contains_key("size"), "{name} still carries a size");
+            assert!(!values.contains_key("font"), "{name} still carries a family");
+            assert!(!values.contains_key("wrap"), "{name} still carries a wrap");
+            assert!(
+                values.is_empty() || values.contains_key("zoom"),
+                "{name} carries something no window property covers: {values:?}"
+            );
         }
-        assert!(typographic >= 5, "the text configurations carry the type: {typographic}");
     }
 
     #[test]

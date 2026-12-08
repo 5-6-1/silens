@@ -13,6 +13,7 @@ mod gui_readonly_tests;
 #[cfg(test)]
 #[path = "gui_band_tests.rs"]
 mod gui_band_tests;
+mod gui_font_tests;
 
 #[cfg(test)]
 #[path = "gui_tutor_tests.rs"]

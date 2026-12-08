@@ -11,6 +11,9 @@ impl crate::settings::Settings {
         // the real configuration surface. Headings are read back as nothing.
         let mut text = String::from("# just-open settings\n\n[window]\n");
         text.push_str(&format!("font_size = {}\n", self.font_size));
+        if self.font > 0 {
+            text.push_str(&format!("font = {}\n", self.font));
+        }
         text.push_str(&format!("wrap = {}\n", self.wrap));
         text.push_str(&format!("auto_load_large = {}\n", self.auto_load_large));
         if self.mica {

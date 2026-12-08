@@ -1,9 +1,33 @@
-//! The 排版 sheet: the family, size and wrapping of one configuration.
+//! The 排版 sheet: the window's family, size and wrapping.
 //!
-//! Editing the configuration rather than the tab is what keeps the two sides identical: both
-//! read the same values, so a change here moves the render side and the edit side together.
+//! One choice for every page, written to `[window]`: both sides of a document read the same
+//! values, so a change here moves the render side and the edit side together.
 
 use crate::*;
+
+/// What the sheet can change, kept while it is open so 取消 can put it back.
+///
+/// Both halves are here because both can move: a suffix rule the sheet shadows (a hand-written
+/// override is dropped when the sheet names the value it was shadowing) and the window's own three.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct TypographyBackup {
+    pub(crate) values: Vec<configure::ParameterValues>,
+    pub(crate) font_size: f32,
+    pub(crate) font: u8,
+    pub(crate) wrap: bool,
+}
+
+impl TypographyBackup {
+    /// Everything the sheet may touch, as it is now.
+    pub(crate) fn of(app: &App) -> Self {
+        Self {
+            values: app.config_values.clone(),
+            font_size: app.settings.font_size,
+            font: app.settings.font,
+            wrap: app.settings.wrap,
+        }
+    }
+}
 
 impl App {
     /// The 排版 sheet: family, size and wrapping of the active configuration.
@@ -14,11 +38,11 @@ impl App {
         let mut close = false;
         let response = egui::Modal::new(egui::Id::unique("typography-modal")).show(ctx, |ui| {
             ui.set_min_width(330.0);
-            // The sheet writes every configuration (`set_value`), so naming the one in front
-            // promised a per-file change it never made.
-            ui.label(egui::RichText::new("排版 · 全部文件类型").size(14.0));
+            // The sheet writes the window, so naming the configuration in front would promise a
+            // per-file change it no longer makes.
+            ui.label(egui::RichText::new("排版 · 本窗口").size(14.0));
             ui.label(
-                egui::RichText::new("改这里会写入全部文件类型：渲染侧与编辑侧共用同一组值")
+                egui::RichText::new("改这里会写入窗口设置：全部文件类型共用同一组值")
                     .size(11.5)
                     .color(theme::text3()),
             );
@@ -69,7 +93,7 @@ impl App {
                 if Self::step_button(ui, "+", size < 28.0) {
                     self.set_value("size", (size + 1.0).clamp(10.0, 28.0));
                 }
-                let mut wrap = self.value("wrap") >= 0.5;
+                let mut wrap = self.settings.wrap;
                 if ui.checkbox(&mut wrap, "自动换行").changed() {
                     self.set_value("wrap", if wrap { 1.0 } else { 0.0 });
                 }
@@ -127,7 +151,10 @@ impl App {
     /// Put back the values the sheet opened with.
     fn cancel_typography(&mut self) {
         if let Some(backup) = self.typography_backup.take() {
-            self.config_values = backup;
+            self.config_values = backup.values;
+            self.settings.font_size = backup.font_size;
+            self.settings.font = backup.font;
+            self.settings.wrap = backup.wrap;
             self.typography_changed = true;
         }
     }
@@ -231,17 +258,17 @@ impl App {
             .map_or_else(|| file.to_owned(), |(name, _)| name.clone())
     }
 
-    /// The active configuration's value for a parameter, or its default.
+    /// The value this sheet shows: the one the page is actually drawn with.
+    ///
+    /// Size and family are the window's (`[window] font_size`, `[window] font`). A configuration
+    /// may still override them by hand, and then the override is what draws, so the override is
+    /// what the number has to say.
     fn value(&self, key: &'static str) -> f32 {
-        let index = self.resolved_config();
-        if let Some(value) = self.config_values.get(index).and_then(|values| values.get(key)) {
-            return *value;
+        match key {
+            "size" => self.body_size(),
+            "font" => self.active_value("font").unwrap_or(self.settings.font as f32),
+            _ => 0.0,
         }
-        CONFIGURES[index]
-            .parameters()
-            .into_iter()
-            .find(|parameter| parameter.key == key)
-            .map_or(0.0, |parameter| parameter.default)
     }
 
     /// Set it, clamped to the parameter's own range.
@@ -255,13 +282,21 @@ impl App {
             None => value,
         };
         // Typography is the reader's choice about the window, not about one file type: a size
-        // chosen in 排版 used to apply to the configuration that happened to be in front, so the
-        // next Markdown file came back at the old size. Writing every configuration keeps the two
-        // sides of one file identical and the next file the same as this one.
-        for values in &mut self.config_values {
-            values.insert(key, value);
+        // chosen in 排版 used to be copied into every configuration, so the line outranked
+        // `[window]` and a global property read back as a per-file one. The sheet writes the
+        // window, and an override written by hand goes with the value it was shadowing.
+        match key {
+            "size" => self.settings.font_size = value,
+            "font" => self.settings.font = value.round().clamp(0.0, 3.0) as u8,
+            "wrap" => self.settings.wrap = value >= 0.5,
+            _ => {}
+        }
+        let index = self.resolved_config();
+        if let Some(values) = self.config_values.get_mut(index) {
+            values.remove(key);
         }
         self.typography_changed = true;
+        self.settings.save();
     }
 
     /// Choose the system face, reloading the font stack so it takes effect at once.
@@ -311,30 +346,5 @@ fn picker_row(ui: &mut egui::Ui, name: &str, selected: bool, width: f32) -> bool
 }
 
 #[cfg(test)]
-mod typography_panel_tests {
-    /// The sheet writes as it is used, so 取消 is the only way back: it must restore the values
-    /// the sheet opened with, including the ones it never touched.
-    #[test]
-    fn cancel_puts_the_values_back_as_they_were() {
-        let mut app = crate::App::new();
-        let before = app.config_values.clone();
-        app.typography_backup = Some(before.clone());
-        app.set_value("size", 27.0);
-        assert_ne!(app.config_values, before, "the sheet wrote while it was open");
-        app.cancel_typography();
-        assert_eq!(app.config_values, before);
-        assert!(app.typography_changed, "the page is told to use the restored values");
-    }
-
-    /// 完成 keeps what was chosen and forgets the way back.
-    #[test]
-    fn finishing_keeps_the_choice() {
-        let mut app = crate::App::new();
-        app.typography_backup = Some(app.config_values.clone());
-        app.set_value("size", 22.0);
-        let chosen = app.config_values.clone();
-        app.typography_backup = None;
-        assert_eq!(app.config_values, chosen);
-        assert!(app.typography_backup.is_none());
-    }
-}
+#[path = "typography_panel_tests.rs"]
+mod typography_panel_tests;

@@ -91,15 +91,27 @@ fn the_syntax_choice_round_trips_through_a_text_block() {
 }
 
 #[test]
-fn typography_round_trips_through_a_text_block() {
-    let mut settings = Settings::default();
-    settings.typography.insert("纯文本".to_owned(), "1,16,1".to_owned());
-    settings.typography.insert("Markdown".to_owned(), "2,14,0".to_owned());
-    let text = settings.render();
-    let loaded = Settings::parse(&text);
-    assert_eq!(loaded.typography.len(), 2);
-    assert_eq!(loaded.typography["纯文本"], "1,16,1");
-    assert_eq!(loaded.typography["Markdown"], "2,14,0");
+fn a_typography_line_carries_only_what_the_window_does_not() {
+    // The oldest form was positional: family, size, then wrapping. Wrapping is the window's now,
+    // and the other two move to `[window]`, so a line that matched them is gone after a parse.
+    let settings = Settings::parse("font_size = 13\ntypography.纯文本 = 1,13,1\n");
+    assert_eq!(settings.font_size, 13.0, "[window] spoke for itself");
+    assert_eq!(settings.font, 1, "the family the old line named is the reader's choice");
+    assert!(
+        settings.typography.is_empty(),
+        "a copy of the window is not an override and must not outrank it: {:?}",
+        settings.typography
+    );
+    // A line that disagrees with the window is the reader's own choice, and it stays.
+    let settings = Settings::parse("font_size = 13\ntypography.Markdown = size=16\n");
+    assert_eq!(settings.typography["Markdown"], "size=16");
+    // With no `[window]` line at all the line is the only record of the choice, so it becomes the
+    // window's, and a configuration that says the same thing adds nothing.
+    let settings =
+        Settings::parse("typography.纯文本 = 1,16\ntypography.Markdown = font=1,size=16");
+    assert_eq!(settings.font_size, 16.0);
+    assert_eq!(settings.font, 1);
+    assert!(settings.typography.is_empty(), "{:?}", settings.typography);
 }
 
 /// A suffix's own parameter values: the file keeps them, the command line sets them.

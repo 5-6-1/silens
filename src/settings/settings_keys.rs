@@ -32,6 +32,7 @@ impl Settings {
         let key = key.trim();
         let value = match key {
             "font_size" => self.font_size.to_string(),
+            "font" => self.font.to_string(),
             "wrap" => self.wrap.to_string(),
             "auto_load_large" => self.auto_load_large.to_string(),
             "mica" => self.mica.to_string(),
@@ -90,6 +91,15 @@ impl Settings {
                     return Err(Unset::Value);
                 }
                 self.font_size = size;
+            }
+            "font" => {
+                let Ok(code) = value.parse::<u8>() else {
+                    return Err(Unset::Value);
+                };
+                if code > 3 {
+                    return Err(Unset::Value);
+                }
+                self.font = code;
             }
             "wrap" => self.wrap = value == "true",
             "auto_load_large" => self.auto_load_large = value != "false",

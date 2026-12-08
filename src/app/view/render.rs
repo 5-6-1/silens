@@ -245,7 +245,9 @@ impl App {
 
     /// The body font of the active configuration: family and size together.
     pub(crate) fn body_font(&self) -> egui::FontId {
-        let code = self.active_value("font").unwrap_or(0.0);
+        // The window names the family; a configuration that still declares `font` overrides it,
+        // the way `rule.<后缀>.font` writes one page's own choice.
+        let code = self.active_value("font").unwrap_or(self.settings.font as f32);
         super::typography::Family::from_code(code).font_id(self.body_size())
     }
 

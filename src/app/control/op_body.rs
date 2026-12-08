@@ -130,33 +130,27 @@ impl App {
     pub(super) fn op_typography(&mut self, change: Option<(String, f32)>) -> Reply {
         let index = self.resolved_config();
         if let Some((key, value)) = change {
-            // Size and family belong to the configuration; wrapping belongs to the window, so a
-            // script that says `wrap 1` flips the same value the toolbar does. The keys are
-            // `'static` because the parameters are declared at compile time.
-            let key = match key.as_str() {
-                "size" => "size",
-                "wrap" => {
-                    self.settings.wrap = value >= 0.5;
-                    self.typography_changed = true;
-                    self.persist();
-                    self.render = None;
-                    let get = |key: &str| self.active_value(key).unwrap_or(f32::NAN);
-                    return Reply::ok(format!(
-                        "{} size {} wrap {}",
-                        CONFIGURES[index].name(),
-                        get("size"),
-                        u8::from(self.settings.wrap)
-                    ));
-                }
+            // Size, family and wrapping are one choice for the window, so a script writes the
+            // same values the 排版… sheet and the toolbar write. A configuration override written
+            // by hand would keep the new value from drawing, so it goes with the value it
+            // shadowed. The keys are `'static` because the parameters are declared at compile
+            // time.
+            match key.as_str() {
+                "size" => self.settings.font_size = value.clamp(6.0, 96.0),
+                "font" => self.settings.font = value.round().clamp(0.0, 3.0) as u8,
+                "wrap" => self.settings.wrap = value >= 0.5,
                 other => return Reply::error(format!("没有这个参数：{other}")),
-            };
-            self.set_parameter(key, value);
+            }
+            if let Some(values) = self.config_values.get_mut(index) {
+                values.remove(key.as_str());
+            }
             self.typography_changed = true;
             self.persist();
             self.render = None;
         }
-        // Report what this tab actually draws with: a suffix rule outranks the table it sits on.
-        let size = self.active_value("size").unwrap_or(f32::NAN);
+        // Report what this tab actually draws with: the window's size, unless a suffix rule or a
+        // configuration override outranks it.
+        let size = self.body_size();
         let wrap = u8::from(self.settings.wrap);
         Reply::ok(format!("{} size {size} wrap {wrap}", CONFIGURES[index].name()))
     }
@@ -187,13 +181,13 @@ impl App {
             self.theme_pending = true;
         }
         self.persist();
-        // `font_size` is the fallback, not the answer, once a configuration carries its own size:
-        // saying "font_size = 60" while the page still draws at 13 would be exactly the kind of
+        // `font_size` is the window's own value, but a suffix rule still outranks it: saying
+        // "font_size = 60" while the page still draws at the rule's 17 would be exactly the kind of
         // quiet lie this channel is supposed to have stopped telling (#B47).
         let shadowed = (key == "font_size").then(|| self.active_value("size")).flatten();
         Reply::ok(match shadowed {
             Some(size) => format!(
-                "font_size = {value}（这个配置自己的字号是 {size}，界面仍按它画；改字号请用 typography <配置> size <数>）"
+                "font_size = {value}（这种文件自己的字号是 {size}，界面仍按它画；改字号请用 typography size <数>）"
             ),
             None => format!("{key} = {value}"),
         })

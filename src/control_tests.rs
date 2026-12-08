@@ -171,21 +171,20 @@ fn a_bad_value_is_not_reported_as_a_missing_setting() {
     assert_eq!(reply.text, "没有这个字体文件：C:/no/such/font.ttf");
 }
 
-/// A font size written into the file while the configuration carries its own size is a value the
-/// window will not draw with; the answer has to say so instead of reporting a change that will
-/// not be visible (#B47).
+/// A font size written into the file while a suffix rule names its own size is a value the window
+/// will not draw with; the answer has to say so instead of reporting a change that will not be
+/// visible (#B47). A suffix rule is the override that is left now.
 #[test]
 fn a_shadowed_font_size_says_what_still_draws() {
     let mut app = one_tab("one");
-    let name = app.settings.config_for.values().next().cloned();
-    let config = name.unwrap_or_else(|| crate::configure::CONFIGURES[0].name().to_owned());
-    app.settings.set(&format!("typography.{config}"), "size=17").expect("a typography line");
-    let shadowing = app.active_value("size").expect("this configuration carries a size");
+    let index = app.resolved_config();
+    app.config_values[index].insert("size", 17.0);
     let reply = app.op_setting("font_size", "20");
     assert!(reply.text.starts_with("font_size = 20（"), "{}", reply.text);
+    assert!(reply.text.contains("17"), "the size that still draws is named: {}", reply.text);
     assert!(
-        reply.text.contains(&shadowing.to_string()),
-        "the size that still draws is named ({shadowing}): {}",
+        reply.text.contains("typography size"),
+        "the way out must be the door that is really there: {}",
         reply.text
     );
 }

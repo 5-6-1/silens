@@ -1,12 +1,17 @@
-//! The typography parameters every configuration offers.
+//! The typography parameters a configuration may override.
+//!
+//! Size and family are the window's (`[window] font_size` / `[window] font`, see
+//! [`crate::settings::Settings`]); a configuration lists them only so `rule.<后缀>.size` keeps its
+//! meaning and so a saved line that disagrees with the window stays the override it was. Nothing
+//! here is a default the page falls back to — a table seeded with 13 outranked `[window]`, which
+//! is how one number came to live in three places.
 
 use super::{Parameter, ParameterValues};
 
 /// The keys [`typography_parameters`] owns, in the order it declares them.
 ///
-/// A configuration's own popup leaves these out. Family and size are one window-wide choice with
-/// one door — 排版… — so a copy of their steppers in every configuration's popup said the same
-/// screen twice and implied the choice was made per file type.
+/// A configuration's own popup leaves these out: family and size are one window-wide choice with
+/// two doors — 排版… and the `typography` command — and both write `[window]`.
 ///
 /// Wrapping is not here at all: it is one property of the window (`[window] wrap`), reached from
 /// the toolbar, the view menu and the same sheet. It used to be declared beside the other two,

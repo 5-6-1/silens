@@ -44,7 +44,7 @@ pub(crate) enum Command {
     /// `undo` / `redo`: the model's own history.
     Undo,
     Redo,
-    /// `typography [key value]`: the active configuration's size / wrap / family.
+    /// `typography [key value]`: the window's size / family / wrapping.
     Typography(Option<(String, f32)>),
     /// `fold [line]`: fold the block on a 1-based line (the caret's line when omitted), or
     /// unfold it when it is already folded.
