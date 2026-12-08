@@ -27,33 +27,11 @@ const SUFFIXES: &[&str] = &["png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "
 pub struct ImageRender {
     drawn: egui::Vec2,
     drawn_at: f32,
-    /// How wide the reader dragged the facts column, remembered per tab.
-    compare_width: Option<f32>,
 }
 
 impl Render for ImageRender {
     fn draw(&mut self, ui: &mut Ui, view: &mut View<'_>) {
-        let total = ui.available_width();
-        let column = super::compare_column::width(ui.ctx(), self.compare_width, total);
-        if column <= 0.0 {
-            self.picture(ui, view);
-            return;
-        }
-        let palette = *view.palette;
-        let rows = info_rows(view);
-        // The picture is measured from the space it is given: inside a horizontal row the
-        // available height would be the row's own, which is nothing until something is in it.
-        let body = egui::vec2(
-            (total - column - super::compare_column::DIVIDER).max(1.0),
-            ui.available_height(),
-        );
-        ui.horizontal_top(|ui| {
-            super::compare_column::info(ui, column, &rows, &palette);
-            ui.allocate_ui_with_layout(body, egui::Layout::top_down(egui::Align::Min), |ui| {
-                self.picture(ui, view)
-            });
-        });
-        super::compare_column::draw_divider(ui, column, total, &palette, &mut self.compare_width);
+        self.picture(ui, view);
     }
 }
 
@@ -135,39 +113,6 @@ impl ImageRender {
     }
 }
 
-/// What the facts column says about a picture.
-fn info_rows(view: &View<'_>) -> Vec<(&'static str, String)> {
-    let Some(path) = direct_path(view) else {
-        return vec![("说明", "归档内的图片没有可读的路径".to_owned())];
-    };
-    let mut rows = Vec::new();
-    let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-    rows.push(("文件名", name));
-    let format = path.extension().map(|e| e.to_string_lossy().to_uppercase()).unwrap_or_default();
-    rows.push(("格式", format));
-    if let Some((width, height)) = super::image_size::of_file(&path) {
-        rows.push(("尺寸", format!("{width} × {height} 像素")));
-    }
-    // The size says how much room a picture has; the depth says what is in each pixel.
-    if let Some(depth) = super::image_depth::of_file(&path) {
-        rows.push(("位深", depth.bits_said()));
-        rows.push(("色彩空间", depth.space_said()));
-    }
-    if let Ok(meta) = std::fs::metadata(&path) {
-        rows.push(("大小", crate::text_size::bytes(meta.len())));
-    }
-    rows.push(("路径", path.display().to_string()));
-    rows
-}
-
-/// The file behind the picture, when it lives on disk.
-fn direct_path(view: &View<'_>) -> Option<std::path::PathBuf> {
-    match &view.doc.source() {
-        Source::Direct(path) => Some(path.clone()),
-        _ => None,
-    }
-}
-
 /// The `file://` URI of the document, when it lives on disk.
 fn document_uri(view: &View<'_>) -> Option<String> {
     let Source::Direct(path) = &view.doc.source() else {
@@ -207,12 +152,7 @@ pub(crate) fn zoom_step(current: f32, action: Action) -> f32 {
 
 // One trait implementation per configuration: everything else is the default, so this
 // configuration renders and does not edit.
-impl crate::configure::Configure for ImageConfigure {
-    /// A picture has no text to mirror, so the column says what the file is instead.
-    fn companion(&self) -> crate::app::view::companion::Companion {
-        crate::app::view::companion::Companion::Info
-    }
-}
+impl crate::configure::Configure for ImageConfigure {}
 impl RenderConfigure for ImageConfigure {
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
         Some(Box::new(ImageRender::default()))
@@ -234,10 +174,7 @@ impl RenderConfigure for ImageConfigure {
     }
 
     fn parameters(&self) -> Vec<Parameter> {
-        vec![
-            Parameter { key: "zoom", label: "缩放 %", min: 10.0, max: 400.0, default: 100.0 },
-            super::typography::compare_parameter(),
-        ]
+        vec![Parameter { key: "zoom", label: "缩放 %", min: 10.0, max: 400.0, default: 100.0 }]
     }
 
     fn act(&self, action: Action, values: &super::ParameterValues) -> Option<ParamChange> {

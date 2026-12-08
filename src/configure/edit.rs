@@ -11,8 +11,6 @@
 #![allow(dead_code)]
 
 use super::{Command, RenderConfigure};
-use crate::app::view::companion::Companion;
-
 /// One tool a configuration puts in the menu-bar strip.
 #[derive(Clone, Copy)]
 pub struct Tool {
@@ -79,14 +77,6 @@ pub trait Configure: RenderConfigure {
     fn strip(&self) -> Vec<StripPiece> {
         Vec::new()
     }
-    /// What this configuration puts beside its body when the reader asks for the comparison.
-    ///
-    /// The answer is the configuration's, because only it knows whether its bytes are worth
-    /// mirroring. Most have nothing to put there, which is the default and also the truth.
-    fn companion(&self) -> Companion {
-        Companion::Outline
-    }
-
     /// The key mode this configuration is edited in. `None` means "whatever the reader chose".
     ///
     /// Only the plain text view answers `None`: the mode's normal-state keys are a way of editing

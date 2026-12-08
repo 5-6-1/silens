@@ -58,16 +58,6 @@ pub struct MarkdownRender {
     pub(super) nav: navigation::Navigation,
     /// A width the reader dragged the outline to, in points.
     pub(super) outline_width: Option<f32>,
-    /// A width the reader dragged the source column to, in points.
-    pub(super) compare_width: Option<f32>,
-    /// The source line this column was last put at, so the page only moves it when it moves.
-    pub(super) compare_follow_row: Option<usize>,
-    /// The offset the page last put the source column at: only a column that left it was moved
-    /// by the reader, because the page's top rarely lands on a row boundary.
-    pub(super) compare_follow_offset: Option<f32>,
-    /// Where the page goes because the reader moved the column: the column answers after this
-    /// frame's scrolling area is built, so it waits here for the next frame.
-    pub(super) compare_pull: Option<f32>,
     /// The last projection: its runs, where they landed, and the text it was made from.
     pub(super) page: page::Page,
     /// The blocks of the last text parsed, so a frame that changes no byte parses nothing.
@@ -78,6 +68,21 @@ impl MarkdownRender {
     /// Remember the width the reader dragged the outline to.
     pub(super) fn set_outline_width(&mut self, width: f32) {
         self.outline_width = Some(width);
+    }
+
+    /// The page's own area: what is left of the row after the outline and the margin.
+    fn page_area(ui: &mut Ui, total: f32, pad: f32) -> Ui {
+        // From where the layout already stands (the left air has been spent), not from the row's
+        // edge: a page that ignored its own margin would start hard against the window.
+        let rect = egui::Rect::from_min_size(
+            ui.cursor().min,
+            egui::vec2((total + pad).max(1.0), ui.max_rect().height()),
+        );
+        let mut page = ui.new_child(
+            egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::top_down(egui::Align::Min)),
+        );
+        page.set_clip_rect(rect);
+        page
     }
 }
 
@@ -114,12 +119,6 @@ impl Render for MarkdownRender {
         let phase = std::time::Instant::now();
         let mut offset = view.scroll_offset;
         let mut pending = view.scroll_pending;
-        // A page offset the source column asked for last frame: it was drawn after the scrolling
-        // area was built then, so this is the first frame that can act on it.
-        if let Some(y) = self.compare_pull.take() {
-            offset = y.max(0.0);
-            pending = true;
-        }
         // The size the configuration asks for is the page's body size: every other size on the
         // page is a multiple of it, so a reader who picks 13 gets the page the approved one showed.
         let size = view.params.get("size").copied().unwrap_or(13.0);
@@ -166,11 +165,6 @@ impl Render for MarkdownRender {
             .chapter(offset - look_ahead)
             .and_then(|index| outline.get(index).map(|heading| heading.id.clone()));
         let total = ui.available_width();
-        // The source column takes its width before the page measures itself, and the page's own
-        // outline steps aside while it is shown: two side columns leave no page in the middle.
-        let source = self.source_width(ui.ctx(), total);
-        let total = (total - source).max(1.0);
-        let outline = if source > 0.0 { Vec::new() } else { outline };
         let (outline_width, column, pad) = self.widths(total, &outline);
 
         let mut area = egui::ScrollArea::vertical().id_salt("markdown-view");
@@ -179,13 +173,7 @@ impl Render for MarkdownRender {
         }
         let mut scrolled = 0.0;
         let mut origin_seen: Option<egui::Pos2> = None;
-        // Where the reader took the source column this frame, if he did: the page follows him next
-        // frame, and the column is not asked again until the page has answered.
-        let mut pulled: Option<f32> = None;
         ui.horizontal_top(|ui| {
-            if source > 0.0 {
-                pulled = self.source_column(ui, view, source);
-            }
             if outline_width > 0.0 {
                 self.outline_column(
                     ui,
@@ -294,16 +282,6 @@ impl Render for MarkdownRender {
             });
             scrolled = scroll.state.clamped_offset().y;
         });
-        if source > 0.0 {
-            self.draw_divider(ui, source, total, &palette);
-        }
-        // The column is drawn before the page, so its answer arrives after this frame's scrolling
-        // area was already built: the offset waits for the next frame, and a repaint is asked for
-        // so that frame happens at once instead of at the next input.
-        if let Some(y) = pulled {
-            self.compare_pull = Some(y.max(0.0));
-            ui.ctx().request_repaint();
-        }
         if let Some(origin) = origin_seen {
             // The page's geometry, so a click and the caret speak file bytes.
             let typed = self.page.frame(

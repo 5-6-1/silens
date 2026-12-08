@@ -4,13 +4,11 @@
 //! rendered with `CollapsingHeader`s whose ids come from the value path, so
 //! expanding state survives frames without extra bookkeeping.
 
-mod follow;
-mod scan;
 mod tree;
 
 use egui::{FontId, RichText, Ui};
 
-use super::{Identity, Parameter, Render, RenderConfigure, View};
+use super::{Identity, Render, RenderConfigure, View};
 use just_open::types::document::{Data, Document};
 
 /// How many children of one node are drawn before the rest are announced.
@@ -18,32 +16,10 @@ use just_open::types::document::{Data, Document};
 /// A 100k-element array would otherwise build 100k widgets in one frame.
 const MAX_CHILDREN: usize = 500;
 
-/// Where each path was written in the bytes: what the scan found.
-pub(crate) type Spans = Vec<(String, std::ops::Range<usize>)>;
-
 pub struct JsonRender {
     /// The tree, with the fingerprint of the text it came from: parsing a large file on
     /// every frame is the one thing that makes the JSON side feel slow.
     parsed: Option<(u64, Result<serde_json::Value, String>)>,
-    /// A width the reader dragged the source column to, in points.
-    compare_width: Option<f32>,
-    /// Where each node was drawn, and the fingerprint that named the paths in it.
-    ///
-    /// The column is drawn before the tree, so it is put at the line of a node drawn on the
-    /// previous frame — the same delay the table's column lives with.
-    rows: Vec<(String, egui::Rect)>,
-    drawn: u64,
-    /// The node whose line the column was last put at, so a reader who scrolls the column
-    /// himself is not dragged back by a tree that has not moved.
-    followed: Option<String>,
-    /// The offset the tree asked the column to take, so a column the reader moved himself is
-    /// left where he put it.
-    forced: Option<f32>,
-    /// The viewport's top edge on the frame the tree was drawn: the node crossing it is the one
-    /// the reader sees first.
-    top: f32,
-    /// Each node's bytes in the text, with the version they were read from.
-    spans: Option<(u64, Spans)>,
 }
 
 impl Render for JsonRender {
@@ -52,8 +28,8 @@ impl Render for JsonRender {
         let pending = view.scroll_pending;
         let scale = view.params.get("size").copied().unwrap_or(13.0) / 13.0;
         let palette = *view.palette;
-        // The text the column shows is the text the tree is built from: the loaned source when the
-        // page came from an editor, the document's own bytes otherwise.
+        // The text the tree is built from: the loaned source when the page came from an editor,
+        // the document's own bytes otherwise.
         let text = match view.source {
             Some(source) => source.to_owned(),
             None => match view.doc.data() {
@@ -64,9 +40,8 @@ impl Render for JsonRender {
                 }
             },
         };
-        // The column draws a `Doc`, and a `Doc` rewrites `\r\n` as `\n` on the way in. A scan run
-        // over the raw bytes would count one column and two bytes too many per line, so the same
-        // rewriting happens here: a byte offset means the same place in both.
+        // A `Doc` rewrites `\r\n` as `\n` on the way in. A scan run over the raw bytes would
+        // count one column and two bytes too many per line, so the same rewriting happens here.
         let text = crate::encoding::normalise_endings(text);
 
         let version = fingerprint(&text);
@@ -74,69 +49,28 @@ impl Render for JsonRender {
             self.parsed = Some((version, parse(&text)));
         }
 
-        // The node at the top of the tree is the line the source column is put at. The column is
-        // drawn first, so it moves on the frame after the tree told us where it is.
-        let row_height = crate::app::view::text_util::row_height(12.0);
-        let placed = view.side.as_deref().map_or(0.0, |side| side.offset);
-        let (band, at) = self.follow(&text, version, row_height, placed);
-        if let (Some(line), Some(side)) = (at, view.side.as_deref_mut())
-            && (side.offset - line).abs() > 0.5
-        {
-            side.offset = line;
+        let parsed = self.parsed.as_ref().map(|(_, value)| value);
+        let mut area = egui::ScrollArea::vertical().id_salt("json-view");
+        if pending {
+            area = area.vertical_scroll_offset(offset);
         }
-
-        // The source column sits to the left of the tree, the same way it does beside a page.
-        let total = ui.available_width();
-        let source = crate::configure::compare_column::width(ui.ctx(), self.compare_width, total);
-        let total = (total - source).max(1.0);
-        let mut scrolled = 0.0;
-        let mut seen: Vec<(String, egui::Rect)> = Vec::new();
-        let mut tree_top = 0.0;
-        ui.horizontal_top(|ui| {
-            if source > 0.0 {
-                let editable = view.editable;
-                let _ = crate::configure::compare_column::column(ui, view, source, &band, editable);
+        let scroll = area.auto_shrink([false, false]).show(ui, |ui| match parsed {
+            Some(Ok(value)) => {
+                let mut rows = tree::Seen::new();
+                let look = tree::Look { palette: &palette, scale };
+                tree::draw_value(ui, &look, None, value, "$", 0, &mut rows);
             }
-            let parsed = self.parsed.as_ref().map(|(_, value)| value);
-            let mut area = egui::ScrollArea::vertical().id_salt("json-view");
-            if pending {
-                area = area.vertical_scroll_offset(offset);
+            Some(Err(error)) => {
+                ui.add_space(12.0);
+                ui.label(
+                    RichText::new(format!("JSON 解析失败：{error}"))
+                        .size(13.0)
+                        .color(palette.error),
+                );
             }
-            let scroll = area.auto_shrink([false, false]).show(ui, |ui| match parsed {
-                Some(Ok(value)) => {
-                    let mut rows = tree::Seen::new();
-                    let look = tree::Look { palette: &palette, scale };
-                    tree::draw_value(ui, &look, None, value, "$", 0, &mut rows);
-                    seen.extend(rows.into_iter().map(|(path, row)| (path, row.rect)));
-                }
-                Some(Err(error)) => {
-                    ui.add_space(12.0);
-                    ui.label(
-                        RichText::new(format!("JSON 解析失败：{error}"))
-                            .size(13.0)
-                            .color(palette.error),
-                    );
-                }
-                None => {}
-            });
-            scrolled = scroll.state.clamped_offset().y;
-            tree_top = scroll.inner_rect.top();
+            None => {}
         });
-        // The nodes are recorded as they finish, so they arrive child-first: sorting by the row
-        // each was drawn as is what makes "the first one still on screen" mean the top of the tree.
-        seen.sort_by(|(_, a), (_, b)| a.top().total_cmp(&b.top()));
-        self.rows = seen;
-        self.drawn = version;
-        self.top = tree_top;
-        if source > 0.0 {
-            crate::configure::compare_column::draw_divider(
-                ui,
-                source,
-                total,
-                &palette,
-                &mut self.compare_width,
-            );
-        }
+        let scrolled = scroll.state.clamped_offset().y;
 
         view.scroll_offset = scrolled;
         view.reached_end = true;
@@ -258,30 +192,10 @@ impl Identity for JsonConfigure {
 
 // One trait implementation per configuration: everything else is the default, so this
 // configuration renders and does not edit.
-impl crate::configure::Configure for JsonConfigure {
-    /// The tree is a reading of the text; the text is what a reader edits.
-    fn companion(&self) -> crate::app::view::companion::Companion {
-        crate::app::view::companion::Companion::Source
-    }
-}
+impl crate::configure::Configure for JsonConfigure {}
 impl RenderConfigure for JsonConfigure {
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
-        Some(Box::new(JsonRender {
-            parsed: None,
-            compare_width: None,
-            rows: Vec::new(),
-            drawn: 0,
-            followed: None,
-            forced: None,
-            top: 0.0,
-            spans: None,
-        }))
-    }
-
-    fn parameters(&self) -> Vec<Parameter> {
-        let mut parameters = super::typography_parameters();
-        parameters.push(super::typography::compare_parameter());
-        parameters
+        Some(Box::new(JsonRender { parsed: None }))
     }
 }
 

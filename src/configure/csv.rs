@@ -14,7 +14,7 @@ use parse::{fingerprint, parse};
 mod measure;
 mod parse;
 
-mod follow;
+mod text;
 
 /// Keep the table responsive: a Grid lays out every cell it is given.
 const MAX_ROWS: usize = 5_000;
@@ -34,12 +34,6 @@ pub struct CsvRender {
     focus: bool,
     /// The parse is the expensive part of a frame: keep it until the text changes.
     parsed: Option<(u64, Vec<Vec<String>>)>,
-    /// A width the reader dragged the source column to, in points.
-    compare_width: Option<f32>,
-    /// The first row the table drew last frame: the record at its top edge, for the source column.
-    note: Option<usize>,
-    /// The line the column was last put at, so a page that has not moved does not push it back.
-    followed_line: Option<usize>,
 }
 
 /// Height of the header row: a fixed number, so the first data row sits where it always did.
@@ -81,11 +75,6 @@ impl crate::configure::Configure for CsvConfigure {
     fn editable(&self) -> bool {
         true
     }
-
-    /// The grid drops the commas and the quotes; the bytes beside it still have them.
-    fn companion(&self) -> crate::app::view::companion::Companion {
-        crate::app::view::companion::Companion::Source
-    }
 }
 
 impl RenderConfigure for CsvConfigure {
@@ -102,9 +91,6 @@ impl RenderConfigure for CsvConfigure {
             measured: None,
             focus: false,
             parsed: None,
-            compare_width: None,
-            note: None,
-            followed_line: None,
         }))
     }
 
@@ -113,11 +99,7 @@ impl RenderConfigure for CsvConfigure {
     }
 
     fn parameters(&self) -> Vec<Parameter> {
-        // The grid can be shown beside its own bytes, so the column is this configuration's
-        // switch to offer: the shell has no business deciding which pages can mirror a file.
-        let mut parameters = super::typography_parameters();
-        parameters.push(super::typography::compare_parameter());
-        parameters
+        super::typography_parameters()
     }
 }
 

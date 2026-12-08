@@ -25,16 +25,6 @@ pub fn typography_parameters() -> Vec<Parameter> {
     ]
 }
 
-/// The switch a page configuration offers for the column beside itself.
-///
-/// A page is the only thing that knows whether its bytes are worth mirroring, so this knob is
-/// declared by the configurations that have something to put in the column rather than by the
-/// shell. It is a plain on/off `Parameter` so it lands in the same grid as every other knob of
-/// the configuration — its own popup, drawn by itself.
-pub fn compare_parameter() -> Parameter {
-    Parameter { key: "compare", label: "对照", min: 0.0, max: 1.0, default: 0.0 }
-}
-
 /// One configuration's saved parameters, as the settings file spells them: `size=16,wrap=1`.
 ///
 /// Only keys that differ from this configuration's own defaults are written, so a file that has
@@ -101,19 +91,25 @@ mod tests {
 
     #[test]
     fn a_knob_a_page_offers_is_saved_the_way_the_panel_writes_it() {
-        // And a knob a page offers its own line is written the same way, so a reader who turns
-        // the source column on for a grid gets it back for a grid and not for a document.
+        // A configuration may add a knob of its own (a picture's zoom), and it is written and read
+        // back through the same line as the body's knobs, not through a second format.
         let mut grid = typography_parameters();
-        grid.push(compare_parameter());
+        grid.push(Parameter {
+            key: "zoom",
+            label: "缩放 %",
+            min: 10.0,
+            max: 400.0,
+            default: 100.0,
+        });
         let mut values = ParameterValues::new();
         values.insert("size", 16.0);
-        values.insert("compare", 1.0);
+        values.insert("zoom", 250.0);
         let line = saved_line(&values, &grid).expect("a line for a changed table");
-        assert_eq!(line, "size=16,compare=1", "wrote {line}");
+        assert_eq!(line, "size=16,zoom=250", "wrote {line}");
         let mut back = ParameterValues::new();
         apply_saved(&line, &mut back, &grid);
         assert_eq!(back.get("size"), Some(&16.0));
-        assert_eq!(back.get("compare"), Some(&1.0));
+        assert_eq!(back.get("zoom"), Some(&250.0));
     }
 
     #[test]

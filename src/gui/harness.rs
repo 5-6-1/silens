@@ -47,25 +47,3 @@ pub(crate) fn frame_after_keys(
         app.viewer_body(ui, true);
     });
 }
-
-/// One frame of the whole window, handing back what it drew, for a test that needs the output.
-pub(crate) fn window_frame(
-    ctx: &egui::Context, app: &mut crate::App, events: Vec<egui::Event>,
-) -> egui::FullOutput {
-    let input = egui::RawInput {
-        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 600.0))),
-        events,
-        ..Default::default()
-    };
-    crate::test_frame::run(ctx, input, |ui| app.frame_body(ui))
-}
-
-/// `count` frames of the window with no input, so a page can finish whatever it was doing.
-///
-/// The whole window, not just the body: a table or a drawing beside its column only agrees on
-/// where it is after the page has drawn itself and been asked again.
-pub(crate) fn settle(ctx: &egui::Context, app: &mut crate::App, count: usize) {
-    for _ in 0..count {
-        let _ = window_frame(ctx, app, Vec::new());
-    }
-}

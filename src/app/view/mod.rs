@@ -43,5 +43,4 @@ pub(crate) mod wrap;
 pub(crate) mod wrap_hold;
 pub(crate) mod wrap_map;
 
-pub(crate) mod companion;
 pub(crate) mod text_util;

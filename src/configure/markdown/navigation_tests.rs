@@ -85,26 +85,3 @@ fn the_current_chapter_is_the_last_heading_above_the_viewport() {
     assert_eq!(chapter_index(&[f32::MAX, 40.0], 60.0), Some(1));
     assert_eq!(chapter_index(&[], 0.0), None);
 }
-
-#[test]
-fn a_byte_told_to_the_navigation_comes_back_as_where_it_was_drawn() {
-    let mut nav = Navigation::default();
-    nav.record(&[], &[], egui::pos2(100.0, 40.0));
-    nav.scrolled(120.0);
-    // Three runs: the first two lines of a paragraph, then the one after the blank line.
-    let runs = vec![drawn(0..5, line(40.0)), drawn(6..11, line(60.0)), drawn(20..25, line(200.0))];
-    assert_eq!(
-        nav.offset_of_byte(&runs, 0),
-        Some(120.0),
-        "40 of origin, 120 of scroll, none of its own"
-    );
-    // A byte in the middle of a run belongs to that run: only a block has a rectangle.
-    assert_eq!(nav.offset_of_byte(&runs, 8), Some(140.0), "the run holding it is the second line");
-    assert_eq!(nav.offset_of_byte(&runs, 22), Some(280.0), "the third block is 160 below the top");
-    assert_eq!(
-        nav.offset_of_byte(&runs, 1_000),
-        Some(280.0),
-        "a byte past the end keeps the last run"
-    );
-    assert_eq!(nav.offset_of_byte(&[], 0), None, "a page with nothing drawn has nowhere to go");
-}

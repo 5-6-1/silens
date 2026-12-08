@@ -14,20 +14,11 @@ use egui::{RichText, Ui};
 use super::{Action, Artifact, Identity, ParamChange, Parameter, Render, RenderConfigure, View};
 use just_open::types::document::{Document, Source};
 
-mod follow;
-mod scan;
-
 pub struct SvgRender {
     /// The picture's own width in points, measured from its first raster, so that `100%` can mean
     /// what it means for every other picture: one pixel of the file to one point on the screen.
     /// Without it the raster was always as wide as the panel, and `原始大小` could not be truthful.
     natural: Option<(std::path::PathBuf, egui::Vec2)>,
-    /// A width the reader dragged the source column to, in points.
-    compare_width: Option<f32>,
-    /// The bytes and boxes of every named element, read again whenever the raster changes.
-    anchors: follow::Anchors,
-    /// Where the column was last told to go, so a reader who moved it is not pulled back.
-    following: follow::Following,
 }
 
 /// The width the rasteriser is asked for: the viewport at the requested zoom, with a floor so
@@ -71,29 +62,8 @@ impl Render for SvgRender {
         // sheet, which is not where a reader looks when they want to see a diagram larger.
         super::zoom_row::row(ui, view, zoom * 100.0, width_air);
 
-        // The source column, when the reader asked for it, takes the left of the row; the zoom
-        // row above it stays the full width, because it belongs to the picture.
-        let rows_width = ui.available_width();
-        let source_width =
-            crate::configure::compare_column::width(ui.ctx(), self.compare_width, rows_width);
-        let rows_width = (rows_width - source_width).max(1.0);
-        let palette = *view.palette;
-        let mut scrolled = 0.0;
-        // Where the picture was drawn this frame, and the top edge it was looked at through. The
-        // column is drawn before the picture, so both are read by the next frame's column.
-        let mut picture: Option<egui::Rect> = None;
-        let mut top = ui.clip_rect().top();
-        ui.horizontal_top(|ui| {
-            if source_width > 0.0 {
-                let editable = view.editable;
-                let _ = crate::configure::compare_column::column(
-                    ui,
-                    view,
-                    source_width,
-                    &self.following.band,
-                    editable,
-                );
-            }
+        let scrolled;
+        {
             let space = ui.available_size();
             let air = size.map_or(egui::Vec2::ZERO, |size| {
                 egui::vec2(((space.x - size.x) * 0.5).max(0.0), ((space.y - size.y) * 0.5).max(0.0))
@@ -127,8 +97,7 @@ impl Render for SvgRender {
                 let cached = view.cache.entry(&key).and_then(|artifact| artifact.texture.clone());
                 if let Some(texture) = cached {
                     let size = texture.size_vec2() / pixels_per_point;
-                    picture = Some(place(ui, (texture.id(), size)));
-                    top = ui.clip_rect().top();
+                    place(ui, (texture.id(), size));
                     return;
                 }
 
@@ -145,8 +114,7 @@ impl Render for SvgRender {
                         let bytes = (drawn.x * drawn.y * pixels_per_point * pixels_per_point * 4.0)
                             as usize;
                         view.cache.put(key, Artifact { texture: Some(handle.clone()), bytes });
-                        picture = Some(place(ui, (handle.id(), drawn)));
-                        top = ui.clip_rect().top();
+                        place(ui, (handle.id(), drawn));
                     }
                     Err(error) => {
                         ui.label(
@@ -158,39 +126,10 @@ impl Render for SvgRender {
                 }
             });
             scrolled = scroll.state.clamped_offset().y;
-        });
-        if source_width > 0.0 {
-            crate::configure::compare_column::draw_divider(
-                ui,
-                source_width,
-                rows_width,
-                &palette,
-                &mut self.compare_width,
-            );
         }
 
         if let (Some(size), Some(path)) = (measured, source.clone()) {
             self.natural = Some((path, size));
-        }
-        // The element whose bytes are being read: the one nearest the top edge of the viewport.
-        // The column was drawn above, so moving it is the next frame's work, the same one-frame
-        // arrangement the table and the JSON tree have.
-        let row_height = crate::app::view::text_util::row_height(12.0);
-        if let (Some(drawn), Some((_, natural))) = (picture, self.natural.as_ref())
-            && let Some(path) = source.as_ref()
-        {
-            // The boxes are in the file's own units, so only the file decides them: a zoom or a
-            // DPI change repaints the raster but leaves every box the same.
-            let key = path.display().to_string();
-            self.anchors.refresh(&key, path);
-            let placed = view.side.as_deref().map_or(0.0, |side| side.offset);
-            let at = self.following.update(&self.anchors, drawn, *natural, top, row_height, placed);
-            if let Some(line) = at
-                && let Some(side) = view.side.as_deref_mut()
-                && (side.offset - line).abs() > 0.5
-            {
-                side.offset = line;
-            }
         }
         view.scroll_offset = scrolled;
         view.reached_end = true;
@@ -289,20 +228,10 @@ impl Identity for SvgConfigure {
 
 // One trait implementation per configuration: everything else is the default, so this
 // configuration renders and does not edit.
-impl crate::configure::Configure for SvgConfigure {
-    /// The picture is the bytes drawn; the bytes are what gets edited.
-    fn companion(&self) -> crate::app::view::companion::Companion {
-        crate::app::view::companion::Companion::Source
-    }
-}
+impl crate::configure::Configure for SvgConfigure {}
 impl RenderConfigure for SvgConfigure {
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
-        Some(Box::new(SvgRender {
-            natural: None,
-            compare_width: None,
-            anchors: follow::Anchors::empty(),
-            following: follow::Following::default(),
-        }))
+        Some(Box::new(SvgRender { natural: None }))
     }
 
     fn opens_rendered(&self) -> bool {
@@ -310,10 +239,7 @@ impl RenderConfigure for SvgConfigure {
     }
 
     fn parameters(&self) -> Vec<Parameter> {
-        vec![
-            Parameter { key: "zoom", label: "缩放 %", min: 10.0, max: 400.0, default: 100.0 },
-            super::typography::compare_parameter(),
-        ]
+        vec![Parameter { key: "zoom", label: "缩放 %", min: 10.0, max: 400.0, default: 100.0 }]
     }
 
     fn act(&self, action: Action, values: &super::ParameterValues) -> Option<ParamChange> {

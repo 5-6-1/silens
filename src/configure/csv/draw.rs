@@ -14,7 +14,7 @@ impl Render for CsvRender {
             Ty::Suffix(suffix) if matches!(suffix.as_str(), "tsv" | "tab" | "psv") => b'\t',
             _ => b',',
         };
-        let Some(text) = super::follow::text_of(view) else {
+        let Some(text) = super::text::text_of(view) else {
             ui.label("not a text document");
             return;
         };
@@ -28,7 +28,6 @@ impl Render for CsvRender {
             self.selected = None;
             self.editing = None;
         }
-        let palette = *view.palette;
         let mut rows = self.parsed.as_ref().map(|(_, rows)| rows.clone()).unwrap_or_default();
         if let Some((column, ascending)) = self.sort
             && rows.len() > 1
@@ -52,45 +51,13 @@ impl Render for CsvRender {
         rows.truncate(MAX_ROWS);
         let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
 
-        // The record at the top of the table is the line the source column is put at. The column
-        // is drawn first, so it moves on the frame after the table learned where it is; a sorted
-        // table has moved its rows, so the record no longer names the line it came from.
-        let row_height = crate::app::view::text_util::row_height(12.0);
-        let read = match self.sort {
-            None => super::follow::followed(self.note, &text, delimiter),
-            Some(_) => None,
-        };
-        let band: Vec<(usize, usize)> =
-            read.as_ref().map(|read| read.marks.clone()).unwrap_or_default();
-        // Only a record the page just scrolled to moves the column: the reader may walk the
-        // column himself, and then the page has not moved and must not push him back.
-        if let Some(read) = &read
-            && Some(read.line) != self.followed_line
-            && let Some(side) = view.side.as_deref_mut()
-        {
-            let want = read.line as f32 * row_height;
-            if (side.offset - want).abs() > 0.5 {
-                side.offset = want;
-            }
-            self.followed_line = Some(read.line);
-        }
-
         let mut sort_click: Option<(usize, bool)> = None;
         let mut pick: Option<(usize, usize, String)> = None;
         let mut open_edit: Option<(usize, usize, String)> = None;
         let mut commit: Option<(usize, usize)> = None;
         let mut cancel_edit = false;
-        // The source column, when the reader asked for it, takes the left of the row.
-        let full = ui.available_width();
-        let source = crate::configure::compare_column::width(ui.ctx(), self.compare_width, full);
-        let mut scrolled = 0.0;
-        // The first row the table draws, noted for the next frame's column.
-        let mut seen: Option<usize> = None;
-        ui.horizontal_top(|ui| {
-            if source > 0.0 {
-                let editable = view.editable;
-                let _ = crate::configure::compare_column::column(ui, view, source, &band, editable);
-            }
+        let scrolled;
+        {
             let mut area = egui::ScrollArea::vertical().id_salt("csv-view");
             if pending {
                 area = area.vertical_scroll_offset(offset);
@@ -181,11 +148,8 @@ impl Render for CsvRender {
                         })
                         .body(|body| {
                             let data = rows.len().saturating_sub(1);
-                            body.rows(super::follow::ROW_HEIGHT, data, |mut row| {
+                            body.rows(super::text::ROW_HEIGHT, data, |mut row| {
                                 let index = row.index() + 1;
-                                if seen.is_none() {
-                                    seen = Some(index - 1);
-                                }
                                 row.col(|ui| {
                                     ui.label(
                                         RichText::new(index.to_string())
@@ -277,9 +241,6 @@ impl Render for CsvRender {
                 });
             });
 
-            // The note the next frame's column reads.
-            self.note = seen;
-
             if let Some(sort) = sort_click {
                 self.sort = Some(sort);
                 // The rows move, so the old row index would point at another record.
@@ -322,15 +283,6 @@ impl Render for CsvRender {
                 ui.ctx().copy_text(cell);
             }
             scrolled = scroll.state.clamped_offset().y;
-        });
-        if source > 0.0 {
-            crate::configure::compare_column::draw_divider(
-                ui,
-                source,
-                full,
-                &palette,
-                &mut self.compare_width,
-            );
         }
         view.scroll_offset = scrolled;
         view.reached_end = true;

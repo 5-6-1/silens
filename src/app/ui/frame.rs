@@ -112,11 +112,6 @@ impl App {
         }
         let trace = std::env::var_os("JUST_OPEN_TIMING").is_some();
         let phase = std::time::Instant::now();
-        // A page's own switch, read off the configuration that is drawing: a Markdown page and a
-        // grid each keep their own answer, so opening a table does not turn the source column on
-        // under a document.
-        let compare = self.active_value("compare").is_some_and(|value| value >= 0.5);
-        crate::app::view::companion::publish(&ctx, compare);
         self.handle_keys(&ctx);
         let keys_ms = phase.elapsed().as_secs_f64() * 1000.0;
         let phase = std::time::Instant::now();

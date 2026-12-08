@@ -9,19 +9,16 @@ pub(crate) mod hex;
 pub(crate) mod hex_select;
 mod host;
 mod image;
-pub(crate) mod image_depth;
 pub(crate) mod image_size;
 mod json;
 mod mappings;
 pub(crate) mod markdown;
-mod markdown_compare;
 mod markdown_outline;
 mod markdown_outline_panel;
 mod overlay;
 pub(crate) mod plain;
 mod svg;
 mod text;
-pub(crate) mod text_lines;
 pub(crate) mod zoom_row;
 
 pub(crate) use csv::CsvConfigure;
@@ -81,7 +78,6 @@ pub enum Mode {
 
 /// Something a renderer produced and keeps around; `bytes` is the cache budget's unit.
 mod cache;
-mod compare_column;
 pub(crate) use cache::{Artifact, Cache};
 
 mod command;
@@ -120,9 +116,6 @@ pub struct View<'a> {
     /// A nonce bumped when the reader asks for the next/previous match, with its direction.
     #[allow(dead_code)]
     pub find_advance: (u64, i32),
-    /// The grammar the reader's configuration paints this file with, if any: a second text surface
-    /// beside a page shows the colours the body would.
-    pub grammar: Option<String>,
     /// The search query in force this frame; a renderer that highlights its own text needs it.
     pub query: String,
     pub cache: &'a mut Cache,
@@ -134,10 +127,6 @@ pub struct View<'a> {
     pub caret: usize,
     /// The editor's selection: the two ends of a byte range, when it has one.
     pub selection: Option<(usize, usize)>,
-    /// The tab's live buffer: a source column types into *this*, so page and bytes stay one model.
-    pub(crate) editor: Option<&'a mut crate::app::doc::Doc>,
-    /// Caches for a second text surface (its scroll, wrap index, folds).
-    pub(crate) side: Option<&'a mut crate::app::edit::pane::Pane>,
     /// Commands raised by the renderer this frame; the shell drains them.
     #[allow(dead_code)]
     pub commands: &'a mut Vec<Command>,

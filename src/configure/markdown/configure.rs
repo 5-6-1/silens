@@ -28,11 +28,6 @@ impl crate::configure::Configure for MarkdownConfigure {
         true
     }
 
-    /// The page renders the marks away, so the bytes beside it are the only way to check one.
-    fn companion(&self) -> crate::app::view::companion::Companion {
-        crate::app::view::companion::Companion::Source
-    }
-
     /// A Markdown file opens as the page it describes. The source is one turn of the side
     /// switch away, which is what makes writing prose here feel like writing prose.
     fn opens_editing(&self) -> bool {
@@ -89,10 +84,6 @@ impl RenderConfigure for MarkdownConfigure {
             last_find_nonce: 0,
             nav: super::navigation::Navigation::default(),
             outline_width: None,
-            compare_width: None,
-            compare_follow_row: None,
-            compare_follow_offset: None,
-            compare_pull: None,
             page: page::Page::new(),
             blocks: super::blocks_cache::Blocks::new(),
         }))
@@ -107,7 +98,6 @@ impl RenderConfigure for MarkdownConfigure {
         if let Some(font) = parameters.iter_mut().find(|parameter| parameter.key == "font") {
             font.default = crate::app::typography::Family::Sans.code();
         }
-        parameters.push(crate::configure::typography::compare_parameter());
         parameters
     }
 }

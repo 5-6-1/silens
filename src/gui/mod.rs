@@ -148,25 +148,5 @@ mod gui_vertical_tests;
 mod gui_strip_tests;
 
 #[cfg(test)]
-#[path = "gui_compare_tests.rs"]
-mod gui_compare_tests;
-
-#[cfg(test)]
-#[path = "gui_image_facts_tests.rs"]
-mod gui_image_facts_tests;
-
-#[cfg(test)]
-#[path = "gui_table_follow_tests.rs"]
-mod gui_table_follow_tests;
-
-#[cfg(test)]
-#[path = "gui_json_follow_tests.rs"]
-mod gui_json_follow_tests;
-
-#[cfg(test)]
 #[path = "gui_switch_place_tests.rs"]
 mod gui_switch_place_tests;
-
-#[cfg(test)]
-#[path = "gui_svg_follow_tests.rs"]
-mod gui_svg_follow_tests;

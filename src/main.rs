@@ -3,7 +3,6 @@ mod action;
 mod app;
 use app::text_util::{text_hash, type_colour};
 use app::{QuickOpen, sidebar::Sidebar};
-mod column_place;
 mod command;
 mod configure;
 mod control;

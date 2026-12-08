@@ -127,20 +127,6 @@ impl App {
         Reply::ok(format!("{suffix} -> {language}"))
     }
 
-    /// Turn the source companion on or off for the configuration this page is drawn by.
-    ///
-    /// The switch belongs to the page, not the window: a document and a grid keep separate
-    /// answers, and the one being drawn is the one answering. Whether there is anything to put
-    /// in the column is still the page's own business — "on" with a blank column would read as a
-    /// failure of the switch.
-    pub(super) fn op_compare(&mut self, open: bool) -> Reply {
-        self.set_parameter("compare", if open { 1.0 } else { 0.0 });
-        self.persist();
-        let companion = CONFIGURES[self.resolved_config()].companion();
-        let state = if open { "on" } else { "off" };
-        Reply::ok(format!("compare {state}{}", companion.said()))
-    }
-
     pub(super) fn op_typography(&mut self, change: Option<(String, f32)>) -> Reply {
         let index = self.resolved_config();
         if let Some((key, value)) = change {

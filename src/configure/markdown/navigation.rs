@@ -114,20 +114,6 @@ impl Navigation {
         Some((band.top() - origin.y + self.scrolled).max(0.0))
     }
 
-    /// How far down the page the run holding `at` sits, in points from the top of the content.
-    ///
-    /// The source column asks this: a reader who scrolls the bytes himself wants the page to show
-    /// the picture of the line he moved to. The run is the last one to start at or before the byte,
-    /// because a line inside a paragraph has no run of its own — its block does.
-    pub(crate) fn offset_of_byte(&self, drawn: &[flow::Drawn], at: usize) -> Option<f32> {
-        let origin = self.origin?;
-        let run = drawn
-            .iter()
-            .filter(|run| run.run.source.start <= at)
-            .max_by_key(|run| run.run.source.start)?;
-        Some((run.rect.top() - origin.y + self.scrolled).max(0.0))
-    }
-
     /// Take this frame's layout: how far down the page each heading sits.
     pub(crate) fn record(
         &mut self, blocks: &[map::Block], drawn: &[flow::Drawn], origin: egui::Pos2,
