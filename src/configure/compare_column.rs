@@ -60,15 +60,14 @@ pub(crate) fn column(
         return None;
     };
     let font = egui::FontId::monospace(12.0);
-    // Whether this column is the surface the reader is typing into. There is one caret per file,
-    // so the two surfaces cannot disagree about where it is; what they can disagree about is which
-    // of them shows it. Drawing it in both put a band across the first line of every source column
-    // — that read as a selection nobody made — and drawing it in neither left the reader typing
-    // into a column with no cursor in it at all. It is the surface that holds the keyboard that
-    // shows where the next character lands.
-    let typing_here = side_ui
-        .ctx()
-        .memory(|memory| memory.has_focus(side_ui.make_persistent_id(("view-click", SURFACE))));
+    // The caret is one place in one file, so this column shows that place: whatever the page has
+    // as a caret or a selection, the column bands those very bytes. That is the reason to put the
+    // two side by side — the reader can see which source line the paragraph being written in came
+    // from, and which lines a selection covers. It used to draw only while the keyboard was here,
+    // because a band across the first line read as a selection nobody had made; what made it read
+    // that way was the page's range arriving with nothing to give it scale. Both surfaces now show
+    // the same range, so it reads as what it is.
+    let caret = true;
     let mut settings = crate::app::viewer_settings::ViewSettings {
         font_size: 12.0,
         font,
@@ -80,7 +79,7 @@ pub(crate) fn column(
         // text, so a keystroke typed here would land in a copy nobody saves. Only a tab with a
         // buffer of its own may take typing from this side.
         editable,
-        caret: typing_here,
+        caret,
         gutter: width >= SHOWN_GUTTER,
         // The same grammar the body would wear: a source column that dropped the colours read like
         // a different file from the one the reader knows.
