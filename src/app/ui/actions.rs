@@ -67,10 +67,13 @@ impl App {
             Action::FoldBlock => self.fold_at_caret(),
             Action::UnfoldAll => self.unfold_all(),
             Action::Wrap => {
-                // Wrapping is a property of the configuration now, so toggling it here must
-                // not touch the global default the other configurations fall back to.
-                let wrap = self.body_wrap();
-                self.set_parameter("wrap", if wrap { 0.0 } else { 1.0 });
+                // Wrapping belongs to the window: the toolbar, the view menu and the sheet all
+                // flip one value, so the switch cannot mean three different things. Asking for it
+                // on also clears the one per-tab exception (a row too long to measure).
+                if !self.body_wrap() {
+                    self.state[self.active].view.nowrap = false;
+                }
+                self.settings.wrap = !self.body_wrap();
                 self.typography_changed = true;
                 self.persist();
             }

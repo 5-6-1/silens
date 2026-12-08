@@ -312,7 +312,9 @@ impl crate::App {
         // horizontal scrolling and the reader is told which row made that necessary — the
         // alternative was a page that quietly ended mid-row.
         if let Some(row) = long_row {
-            self.set_parameter("wrap", 0.0);
+            // The window's switch is the reader's; one row too long for the index only turns this
+            // tab sideways, and asking for wrapping again clears it.
+            self.state[self.active].view.nowrap = true;
             self.notice_error(format!(
                 "第 {} 行太长（超过 {} 个字符），这一页改用横向滚动",
                 row + 1,

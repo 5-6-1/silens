@@ -249,9 +249,15 @@ impl App {
         super::typography::Family::from_code(code).font_id(self.body_size())
     }
 
-    /// Whether rows wrap for the active configuration.
+    /// Whether rows wrap: one property of the window, the same for every page.
+    ///
+    /// It used to be a configuration parameter as well, so `[window] wrap` was only a fallback
+    /// and a saved `typography.<配置> = wrap=1` silently outranked the switch the reader pressed.
+    ///
+    /// The one per-tab exception is a row the index cannot cover: that tab scrolls sideways until
+    /// the reader turns wrapping on again, and the window's own switch is left as it was.
     pub(crate) fn body_wrap(&self) -> bool {
-        self.active_value("wrap").map_or(self.settings.wrap, |value| value >= 0.5)
+        self.settings.wrap && !self.state[self.active].view.nowrap
     }
 
     pub(crate) fn body_size(&self) -> f32 {

@@ -130,11 +130,24 @@ impl App {
     pub(super) fn op_typography(&mut self, change: Option<(String, f32)>) -> Reply {
         let index = self.resolved_config();
         if let Some((key, value)) = change {
-            // The configuration's parameter is the truth; nothing else is written. The keys are
+            // Size and family belong to the configuration; wrapping belongs to the window, so a
+            // script that says `wrap 1` flips the same value the toolbar does. The keys are
             // `'static` because the parameters are declared at compile time.
             let key = match key.as_str() {
                 "size" => "size",
-                "wrap" => "wrap",
+                "wrap" => {
+                    self.settings.wrap = value >= 0.5;
+                    self.typography_changed = true;
+                    self.persist();
+                    self.render = None;
+                    let get = |key: &str| self.active_value(key).unwrap_or(f32::NAN);
+                    return Reply::ok(format!(
+                        "{} size {} wrap {}",
+                        CONFIGURES[index].name(),
+                        get("size"),
+                        u8::from(self.settings.wrap)
+                    ));
+                }
                 other => return Reply::error(format!("没有这个参数：{other}")),
             };
             self.set_parameter(key, value);
@@ -143,8 +156,9 @@ impl App {
             self.render = None;
         }
         // Report what this tab actually draws with: a suffix rule outranks the table it sits on.
-        let get = |key: &str| self.active_value(key).unwrap_or(f32::NAN);
-        Reply::ok(format!("{} size {} wrap {}", CONFIGURES[index].name(), get("size"), get("wrap")))
+        let size = self.active_value("size").unwrap_or(f32::NAN);
+        let wrap = u8::from(self.settings.wrap);
+        Reply::ok(format!("{} size {size} wrap {wrap}", CONFIGURES[index].name()))
     }
 
     /// Change one value of the settings file, then make it true of the window right now.

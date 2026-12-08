@@ -4,14 +4,20 @@ use super::{Parameter, ParameterValues};
 
 /// The keys [`typography_parameters`] owns, in the order it declares them.
 ///
-/// A configuration's own popup leaves these out. Family, size and wrapping are one window-wide
-/// choice with one door — 排版… — so a copy of their steppers in every configuration's popup said
-/// the same screen twice and implied the choice was made per file type.
-pub fn typography_keys() -> [&'static str; 3] {
-    ["size", "font", "wrap"]
+/// A configuration's own popup leaves these out. Family and size are one window-wide choice with
+/// one door — 排版… — so a copy of their steppers in every configuration's popup said the same
+/// screen twice and implied the choice was made per file type.
+///
+/// Wrapping is not here at all: it is one property of the window (`[window] wrap`), reached from
+/// the toolbar, the view menu and the same sheet. It used to be declared beside the other two,
+/// which gave it three scopes at once (a suffix's rule, a configuration's table, the window) and
+/// two doors that wrote different ones: the toolbar wrote the configuration and 排版… wrote the
+/// window, so the same switch moved different things depending on where it was pressed.
+pub fn typography_keys() -> [&'static str; 2] {
+    ["size", "font"]
 }
 
-/// The typography every configuration offers: size, family and wrapping.
+/// The typography every configuration offers: size and family.
 ///
 /// It lives here so a file type and the two sides of its view all read the same values —
 /// changing the body font of Markdown must not change how the edit side draws it.
@@ -21,7 +27,6 @@ pub fn typography_parameters() -> Vec<Parameter> {
         // Three families plus "a face from the system": the range must cover the codes
         // the picker writes, or choosing a system face is clamped back to sans.
         Parameter { key: "font", label: "字体", min: 0.0, max: 3.0, default: 0.0 },
-        Parameter { key: "wrap", label: "折行", min: 0.0, max: 1.0, default: 0.0 },
     ]
 }
 
@@ -42,11 +47,12 @@ pub fn saved_line(values: &ParameterValues, parameters: &[Parameter]) -> Option<
 
 /// Read a saved line back into one configuration's table.
 ///
-/// Two spellings are understood: `size=16,wrap=1`, and the older positional `0,16,1` meaning
-/// family, size, wrapping. Only keys the configuration declares are kept, the same bargain
+/// Two spellings are understood: `size=16`, and the older positional `0,16,1` meaning
+/// family, size and wrapping (the third number is dropped now that wrapping belongs to the
+/// window). Only keys the configuration declares are kept, the same bargain
 /// `rule.<suffix>.<key>` makes: a name nothing reads is dropped rather than stored.
 pub fn apply_saved(saved: &str, values: &mut ParameterValues, parameters: &[Parameter]) {
-    let positional = ["font", "size", "wrap"];
+    let positional = ["font", "size"];
     for (index, part) in saved.split(',').enumerate() {
         let part = part.trim();
         let (key, text) = match part.split_once('=') {
@@ -115,13 +121,26 @@ mod tests {
     #[test]
     fn a_positional_line_from_an_older_build_still_reads() {
         // Files written before the key=value spelling say `字体码,字号,折行`: three numbers with
-        // no names. Losing them would silently reset the reader's face and size on upgrade.
+        // no names. Losing the first two would silently reset the reader's face and size on
+        // upgrade; the third named wrapping, which the window owns now.
         let parameters = typography_parameters();
         let mut values = ParameterValues::new();
         apply_saved("2,14,1", &mut values, &parameters);
         assert_eq!(values.get("font"), Some(&2.0));
         assert_eq!(values.get("size"), Some(&14.0));
-        assert_eq!(values.get("wrap"), Some(&1.0));
+        assert!(!values.contains_key("wrap"), "wrapping is the window's: {values:?}");
+    }
+
+    #[test]
+    fn wrapping_is_not_a_configurations_business() {
+        // The switch went three ways at once (a suffix rule, a configuration, the window) and
+        // the two doors wrote different ones. It belongs to the window alone.
+        let keys: Vec<&str> =
+            typography_parameters().iter().map(|parameter| parameter.key).collect();
+        assert!(!keys.contains(&"wrap"), "declared {keys:?}");
+        let mut values = ParameterValues::new();
+        apply_saved("wrap=1", &mut values, &typography_parameters());
+        assert!(!values.contains_key("wrap"), "kept {values:?}");
     }
 
     #[test]

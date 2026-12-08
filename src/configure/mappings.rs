@@ -197,9 +197,9 @@ mod tests {
 
     #[test]
     fn a_bad_parameter_does_not_cost_the_rest_of_the_file() {
-        let maps = Mappings::parse("log.engine = 纯文本\nlog.size = big\nlog.wrap = 1\n");
+        let maps = Mappings::parse("log.engine = 纯文本\nlog.size = big\nlog.font = 2\n");
         let map = maps.get(Some("log")).expect("the engine still applies");
-        assert_eq!(map.values.get("wrap"), Some(&1.0));
+        assert_eq!(map.values.get("font"), Some(&2.0));
         assert!(maps.warnings()[0].contains("不是数字"));
     }
 

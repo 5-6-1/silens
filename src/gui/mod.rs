@@ -97,6 +97,8 @@ mod gui_tutor_b_tests;
 #[cfg(test)]
 #[path = "gui_view_tests.rs"]
 mod gui_view_tests;
+/// Wrapping is one property of the window, not a knob of a file type.
+mod gui_wrap_tests;
 
 #[cfg(test)]
 #[path = "gui_helix_menu_tests.rs"]

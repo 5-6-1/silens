@@ -227,7 +227,7 @@ fn a_width_change_keeps_the_row_at_the_top() {
         .map(|row| format!("row {row} with enough words to wrap once the window is narrow\n"))
         .collect();
     let mut app = app_with(&text);
-    app.set_parameter("wrap", 1.0);
+    app.settings.wrap = true;
     app.state[0].view.edit_offset = ROW * 120.0;
     let ctx = egui::Context::default();
 
@@ -272,7 +272,7 @@ fn settled(ctx: &egui::Context, app: &mut crate::App, width: f32) {
 fn a_fresh_index_reports_how_far_it_has_come() {
     let text: String = (0..400).map(|row| format!("row {row}\n")).collect();
     let mut app = app_with(&text);
-    app.set_parameter("wrap", 1.0);
+    app.settings.wrap = true;
     let ctx = egui::Context::default();
     sized_frame(&ctx, &mut app, 900.0);
 

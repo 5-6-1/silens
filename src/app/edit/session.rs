@@ -291,13 +291,14 @@ mod session_tests {
         assert_eq!(value, "size=16");
     }
 
-    /// Wrapping is a choice, and a choice is written even when it is the only change.
+    /// Wrapping is the window's, so it is not written into a configuration's line at all.
     #[test]
-    fn wrapping_on_is_a_choice_worth_writing() {
+    fn wrapping_is_not_written_into_a_configurations_line() {
         let mut app = crate::App::new();
         app.set_parameter("wrap", 1.0);
         let written = app.typography_lines();
-        let (_, value) = written.iter().next().expect("one entry");
-        assert_eq!(value, "wrap=1");
+        for (name, value) in &written {
+            assert!(!value.contains("wrap"), "{name} wrote {value}");
+        }
     }
 }

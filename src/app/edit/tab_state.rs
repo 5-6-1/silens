@@ -101,6 +101,10 @@ pub(crate) struct TabView {
     pub(crate) wrap_tail: Option<crate::app::job::Batch<crate::app::wrap_map::Measured>>,
     /// The width of one row too long to measure at once, walked a step per frame.
     pub(crate) row_width: Option<crate::app::row_width::RowWidth>,
+    /// This tab was found to hold a row the wrap index cannot cover, so it scrolls sideways
+    /// until the reader turns wrapping on again. A property of the tab, not of the window: the
+    /// window's switch is the reader's, and one over-long row must not rewrite it for every page.
+    pub(crate) nowrap: bool,
     /// How deep the code is at the start of each row, for rainbow brackets. Built as the reader
     /// scrolls: a row whose depth is not known yet paints its brackets in the syntax colours.
     pub(crate) brackets: Option<crate::app::brackets::Depths>,

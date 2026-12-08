@@ -298,15 +298,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_text_configuration_offers_size_family_and_wrap() {
+    fn every_text_configuration_offers_size_and_family() {
         // This is the bug that made the font picker do nothing on 纯文本: the panel finds a
-        // parameter by key, so an undeclared one cannot be read or written.
+        // parameter by key, so an undeclared one cannot be read or written. Wrapping is not
+        // among them: it is one property of the window, not a knob per file type.
         for configure in [&DefaultConfigure as &dyn RenderConfigure, &ReadOnlyConfigure] {
             let keys: Vec<&str> =
                 configure.parameters().iter().map(|parameter| parameter.key).collect();
-            for wanted in ["size", "font", "wrap"] {
+            for wanted in ["size", "font"] {
                 assert!(keys.contains(&wanted), "{} lacks {wanted}: {keys:?}", configure.name());
             }
+            assert!(
+                !keys.contains(&"wrap"),
+                "{} still declares wrapping: {keys:?}",
+                configure.name()
+            );
         }
     }
 }
