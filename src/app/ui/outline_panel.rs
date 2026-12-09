@@ -20,7 +20,7 @@ const PAD_X: i8 = 10;
 const PAD_Y: i8 = 8;
 
 /// Height kept for a panel's header row, so titles line up across panels.
-const HEADER_H: f32 = 30.0;
+const HEADER_H: f32 = 26.0;
 
 /// Height of one row in a panel list.
 const ROW_H: f32 = 21.0;
@@ -67,12 +67,16 @@ pub(crate) fn panel(
                     egui::vec2(inner.width(), HEADER_H),
                     egui::Layout::left_to_right(egui::Align::Center),
                     |ui| {
-                        ui.label(egui::RichText::new(title).size(12.0).color(theme::text2()));
+                        ui.label(egui::RichText::new(title).size(11.0).color(theme::text3()));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            let cross = egui::Button::new(
-                                egui::RichText::new("×").size(13.0).color(theme::text3()),
-                            )
-                            .frame(false);
+                            // A cross that is always at full strength is furniture. One that is
+                            // quiet until the pointer is on the card is a way out.
+                            let lifted = ui.rect_contains_pointer(ui.max_rect());
+                            let cross =
+                                egui::Button::new(egui::RichText::new("×").size(13.0).color(
+                                    theme::text3().gamma_multiply(if lifted { 1.0 } else { 0.55 }),
+                                ))
+                                .frame(false);
                             if ui.add(cross).on_hover_text("关闭").clicked() {
                                 reply.close = true;
                             }
@@ -90,8 +94,7 @@ pub(crate) fn panel(
                         });
                     },
                 );
-                ui.separator();
-                let tall = (inner.height() - HEADER_H - 8.0).max(40.0);
+                let tall = (inner.height() - HEADER_H - 4.0).max(40.0);
                 egui::ScrollArea::vertical()
                     .id_salt(id)
                     // Full width, but only as tall as the list: an empty panel is a header and

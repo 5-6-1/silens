@@ -113,48 +113,38 @@ fn notice_row(ui: &mut egui::Ui, entry: &Entry, age: &str) -> bool {
     if ui.rect_contains_pointer(rect) {
         theme::paint_chip(ui.painter(), rect, theme::hover());
     }
-    // The level chip: a quiet wash of the level's own colour with the word on top of it.
-    let chip = egui::Rect::from_min_size(
-        egui::pos2(rect.left() + 6.0, rect.center().y - 7.0),
-        egui::vec2(34.0, 14.0),
-    );
-    let wash = egui::Color32::from_rgba_unmultiplied(
-        level_colour.r(),
-        level_colour.g(),
-        level_colour.b(),
-        30,
-    );
-    ui.painter().rect_filled(chip, 3.0, wash);
+    // Two grey columns and one sentence: the age says when, the word says how bad, and the word's
+    // colour is the only colour on the row. A wash behind the word was a third grey saying less.
     ui.painter().text(
-        chip.center(),
-        egui::Align2::CENTER_CENTER,
-        level_text,
-        egui::FontId::proportional(9.5),
-        level_colour,
-    );
-    // The age keeps its own column on the right, so the messages' left edges line up.
-    ui.painter().text(
-        egui::pos2(rect.right() - 6.0, rect.center().y),
-        egui::Align2::RIGHT_CENTER,
+        egui::pos2(rect.left() + 6.0, rect.center().y),
+        egui::Align2::LEFT_CENTER,
         age,
         egui::FontId::proportional(10.5),
         theme::text3(),
     );
+    ui.painter().text(
+        egui::pos2(rect.right() - 6.0, rect.center().y),
+        egui::Align2::RIGHT_CENTER,
+        level_text,
+        egui::FontId::proportional(10.5),
+        level_colour,
+    );
     let room = egui::Rect::from_min_max(
-        egui::pos2(chip.right() + 6.0, rect.top()),
-        egui::pos2(rect.right() - 54.0, rect.bottom()),
+        egui::pos2(rect.left() + 52.0, rect.top()),
+        egui::pos2(rect.right() - 34.0, rect.bottom()),
     );
     let font = egui::FontId::proportional(12.5);
     let wide = ui.painter().layout_no_wrap(entry.text.clone(), font.clone(), level_colour).size().x;
     // Painted rather than given to a label: a label over the row takes the right click for its own
     // selection, so the row's menu never opened where the words are — which is everywhere the
     // reader would try it.
+    let ink = if entry.level == Level::Error { level_colour } else { theme::text() };
     ui.painter().with_clip_rect(room).text(
         room.left_center(),
         egui::Align2::LEFT_CENTER,
         &entry.text,
         font,
-        level_colour,
+        ink,
     );
     // Copying is what a log is for. A path too long for the card is the common case, and the tooltip
     // is the only place its tail can be read without widening the card over the text.
