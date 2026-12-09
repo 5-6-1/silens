@@ -320,10 +320,11 @@ pub fn apply(ctx: &egui::Context) {
         style.spacing.menu_margin = Margin::same(8);
         style.spacing.interact_size = egui::vec2(48.0, 26.0);
         style.interaction.tooltip_delay = 0.6;
-        // egui outlines "unaligned" widgets in debug builds only (the red box a heading got in
-        // the debug binary). It is egui's own overlay, not something this program drew, and it
-        // should not appear even there.
-        style.debug.show_unaligned = false;
+        // egui's own red "unaligned" overlay; the field exists only in debug builds.
+        #[cfg(debug_assertions)]
+        {
+            style.debug.show_unaligned = false;
+        }
     });
 }
 
