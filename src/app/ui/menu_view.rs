@@ -34,11 +34,23 @@ impl App {
     /// The rows of the 视图 menu; `action` carries the ones the menu bar dispatches.
     pub(crate) fn view_menu(&mut self, ui: &mut egui::Ui, action: &mut Option<Action>) {
         ui.set_width(Self::MENU_W);
-        if Self::menu_row_icon(ui, Some(Glyph::Typography), "排版…", "") {
-            self.typography_backup =
-                Some(crate::app::ui::typography_panel::TypographyBackup::of(self));
-            self.show_typography = true;
+        // The three things that make a page readable, in the order a reader thinks of them: the
+        // face, its size, and how bright the paper is. 字体 names its answer in the grey column
+        // and opens the sheet of specimens; the two steppers stay usable because this popup does
+        // not close on a press inside it.
+        let family = self.family_label();
+        if Self::menu_row_icon(ui, Some(Glyph::Typography), "字体", &family) {
+            self.show_font_sheet = true;
             ui.close();
+        }
+        let mut size = self.body_size();
+        if Self::menu_step_row(ui, None, "字号", &mut size, 10.0, 28.0) {
+            self.set_body_size(size);
+        }
+        let mut brightness = self.settings.brightness as f32;
+        let (dim, bright) = (theme::BRIGHTNESS_MIN as f32, theme::BRIGHTNESS_MAX as f32);
+        if Self::menu_step_row(ui, None, "页面亮度", &mut brightness, dim, bright) {
+            self.set_brightness(brightness.round() as i32, ui.ctx());
         }
         if Self::menu_row_icon(ui, Some(Glyph::Outline), "符号大纲", "") {
             self.toggle_outline();
@@ -120,8 +132,8 @@ impl App {
                     }
                 }
             }
-            // Brightness is not here: a menu closes on any click inside it, so a stepper that
-            // needs two presses cannot live in one. It is the first control in 排版… instead.
+            // Brightness is not here: it is a stepper, and two presses of one is what the 视图
+            // popup itself provides now, one row below. A list of modes is a list of answers.
             if picked {
                 // A pack carries its own idea of light or dark; picking a dark pack while the
                 // mode still says 跟随系统 would tint a light page with dark colours, which is
@@ -136,6 +148,8 @@ impl App {
                 self.settings.save();
                 theme::use_choice(ui.ctx(), &choice);
                 self.render = None;
+                // The popup stays open for its steppers, so a choice has to close it itself.
+                egui::Popup::close_all(ui.ctx());
             }
         });
         // The key map is a choice, not a hidden setting: 常规 types as it always did, Helix
@@ -159,6 +173,7 @@ impl App {
                         }
                         .to_owned(),
                     );
+                    egui::Popup::close_all(ui.ctx());
                 }
             }
         });

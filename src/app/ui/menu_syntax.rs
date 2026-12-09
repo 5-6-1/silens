@@ -49,8 +49,8 @@ impl App {
 impl App {
     /// One parameter value: `− n +`, clamped to the parameter's own range.
     ///
-    /// Returns whether the value changed. The typography sheet already works this way; the
-    /// configuration popup had sliders instead, which read as an empty slot at that width.
+    /// Returns whether the value changed. The number itself is a `DragValue`: it drags, and it
+    /// takes a typed answer, because stepping 10 → 28 one press at a time is not an edit.
     pub(crate) fn stepper(ui: &mut egui::Ui, value: &mut f32, min: f32, max: f32) -> bool {
         let mut changed = false;
         ui.horizontal(|ui| {
@@ -58,7 +58,12 @@ impl App {
                 *value = (*value - 1.0).max(min);
                 changed = true;
             }
-            ui.label(egui::RichText::new(format!("{}", value.round() as i32)).size(12.0));
+            let response =
+                ui.add(egui::DragValue::new(value).speed(0.25).range(min..=max).max_decimals(0));
+            if response.changed() {
+                *value = value.round().clamp(min, max);
+                changed = true;
+            }
             if Self::step_button(ui, "+", *value < max) {
                 *value = (*value + 1.0).min(max);
                 changed = true;

@@ -7,6 +7,7 @@
 use super::*;
 
 pub(crate) mod actions;
+pub(crate) mod appearance;
 pub(crate) mod busy;
 pub(crate) mod complete;
 pub(crate) mod complete_keys;
@@ -54,6 +55,5 @@ pub(crate) mod tabs;
 pub(crate) mod tabs_lazy;
 pub(crate) mod toolbar;
 pub(crate) mod typography;
-pub(crate) mod typography_panel;
 pub(crate) mod unsaved_card;
 pub(crate) mod window;

@@ -102,7 +102,14 @@ impl App {
                     ui.close();
                 }
             });
-            ui.menu_button("视图", |ui| self.view_menu(ui, &mut action));
+            // 视图 holds steppers (字号, 页面亮度), so it must survive a press inside itself;
+            // every row that acts closes the popup by hand instead.
+            egui::containers::menu::MenuButton::new("视图")
+                .config(
+                    egui::containers::menu::MenuConfig::new()
+                        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
+                )
+                .ui(ui, |ui| self.view_menu(ui, &mut action));
             self.middle_strip(ui, &mut action);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.add_space(8.0);

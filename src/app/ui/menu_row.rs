@@ -128,4 +128,85 @@ impl App {
             },
         );
     }
+
+    /// One row whose answer is a stepper: the label on the left, `− n +` on the right.
+    ///
+    /// The number in the middle is a `DragValue`, so it can be dragged *or* clicked and typed —
+    /// a size that only steps by one is three presses from 13 to 16 for no reason. A row like
+    /// this is why 视图 keeps itself open when a press lands inside it: a menu that closes on
+    /// every click turns two presses into two openings.
+    pub(crate) fn menu_step_row(
+        ui: &mut egui::Ui, glyph: Option<super::icons::Glyph>, label: &str, value: &mut f32,
+        min: f32, max: f32,
+    ) -> bool {
+        let width = row_width(ui);
+        let (rect, _) = ui.allocate_exact_size(egui::vec2(width, 26.0), egui::Sense::hover());
+        if let Some(glyph) = glyph {
+            super::icons::paint(
+                ui.painter(),
+                super::icons::slot(rect, TEXT_INSET),
+                glyph,
+                theme::text2(),
+            );
+        }
+        ui.painter().text(
+            rect.left_center() + egui::vec2(TEXT_INSET + SLOT, 0.0),
+            egui::Align2::LEFT_CENTER,
+            label,
+            egui::FontId::proportional(12.5),
+            theme::text(),
+        );
+        // Laid out from the right edge, so the control does not move as the number grows.
+        let plus = egui::Rect::from_center_size(
+            egui::pos2(rect.right() - 12.0, rect.center().y),
+            egui::vec2(24.0, 22.0),
+        );
+        let minus = egui::Rect::from_center_size(
+            egui::pos2(plus.left() - 26.0, rect.center().y),
+            egui::vec2(24.0, 22.0),
+        );
+        let number = egui::Rect::from_min_max(
+            egui::pos2(minus.left() - 36.0, rect.top() + 2.0),
+            egui::pos2(minus.left() - 4.0, rect.bottom() - 2.0),
+        );
+        // The label salts the widget ids: two rows on one popup both have a `+` and a `−`, and
+        // an id made of the glyph alone collided with the other row's (egui painted
+        // "First/Second use of Widget ID" over both buttons and the click went to the first).
+        let mut changed = false;
+        if Self::step_at(ui, plus, "+", label, *value < max) {
+            *value = (*value + 1.0).min(max);
+            changed = true;
+        }
+        if Self::step_at(ui, minus, "−", label, *value > min) {
+            *value = (*value - 1.0).max(min);
+            changed = true;
+        }
+        let response = ui
+            .put(number, egui::DragValue::new(value).speed(0.25).range(min..=max).max_decimals(0));
+        if response.changed() {
+            *value = value.round().clamp(min, max);
+            changed = true;
+        }
+        changed
+    }
+
+    /// One drawn end of a stepper, at a rect this row computed; `true` on a press.
+    pub(crate) fn step_at(
+        ui: &mut egui::Ui, rect: egui::Rect, glyph: &str, salt: &str, enabled: bool,
+    ) -> bool {
+        let id = ui.scope_id().with(("step", salt, glyph));
+        let response = ui.interact(rect, id, egui::Sense::click());
+        if response.hovered() && enabled {
+            ui.painter().rect_filled(rect.shrink(1.0), 3.0, ui.visuals().widgets.hovered.bg_fill);
+        }
+        let colour = if enabled { theme::text() } else { theme::text3() };
+        ui.painter().text(
+            rect.center(),
+            egui::Align2::CENTER_CENTER,
+            glyph,
+            egui::FontId::proportional(13.0),
+            colour,
+        );
+        enabled && response.clicked()
+    }
 }

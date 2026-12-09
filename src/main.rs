@@ -58,9 +58,6 @@ pub(crate) struct App {
     pub(crate) mode: Mode,
     pub(crate) last_active: Option<usize>,
     pub(crate) config_values: Vec<configure::ParameterValues>,
-    /// The values as they were when the 排版 sheet opened, so 取消 can put them back. The sheet
-    /// writes as it goes (the page behind it is the preview), and it used to have no way back.
-    pub(crate) typography_backup: Option<crate::app::ui::typography_panel::TypographyBackup>,
     pub(crate) find_advance: (u64, i32),
     pub(crate) mappings: configure::Mappings,
     pub(crate) render: Option<Box<dyn Render>>,
@@ -70,7 +67,8 @@ pub(crate) struct App {
     pub(crate) show_config: bool,
     pub(crate) control: Option<control::Server>,
     pub(crate) quit_requested: bool,
-    pub(crate) show_typography: bool,
+    /// The 字体 sheet: family specimens, opened from 视图's 字体 row.
+    pub(crate) show_font_sheet: bool,
     pub(crate) typography_changed: bool,
     pub(crate) font_file: Option<String>,
     /// Set when the font stack must be rebuilt (a new face was chosen).
@@ -170,8 +168,7 @@ impl App {
         // A development affordance: open a sheet directly, for screenshots and for
         // checking a face without hunting through the menu.
         let panel = std::env::var("JUST_OPEN_PANEL").unwrap_or_default();
-        let (show_typography, show_font_picker) =
-            (panel == "typography" || panel == "fonts", panel == "fonts");
+        let (show_font_sheet, show_font_picker) = (panel == "sheet", panel == "fonts");
         let show_config = panel == "config";
         Self {
             tabs: Vec::new(),
@@ -184,12 +181,11 @@ impl App {
             mappings,
             find_advance: (0, 0),
             config_values,
-            typography_backup: None,
             render: None,
             focus_editor: true,
             notice_since: std::time::Instant::now(),
             notice_seen: None,
-            show_typography,
+            show_font_sheet,
             show_config,
             control: control::start(),
             quit_requested: false,

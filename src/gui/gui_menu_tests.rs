@@ -64,6 +64,46 @@ fn the_view_menu_states_a_toggle_one_way() {
     assert!(labels.iter().any(|label| label == "自动换行"), "{labels:?}");
 }
 
+/// Every word a frame of the 视图 menu painted, whatever size it was drawn at.
+fn all_words(app: &mut crate::App) -> Vec<String> {
+    let ctx = egui::Context::default();
+    let input = egui::RawInput {
+        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 700.0))),
+        ..Default::default()
+    };
+    let mut action = None;
+    let output = crate::test_frame::run(&ctx, input, |ui| app.view_menu(ui, &mut action));
+    output
+        .shapes
+        .iter()
+        .filter_map(|clipped| match &clipped.shape {
+            egui::epaint::Shape::Text(text) => Some(text.galley.text().to_owned()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// 视图 states its three appearance answers in place: the family by name in the grey column,
+/// and each stepper's number between its two ends.
+#[test]
+fn the_view_menu_states_the_family_and_the_two_numbers() {
+    let mut app = crate::App::new();
+    let words = all_words(&mut app);
+    for wanted in ["字体", "字号", "页面亮度"] {
+        assert!(words.iter().any(|word| word == wanted), "{wanted} is missing: {words:?}");
+    }
+    // The family's answer sits in the row's grey column, not in the label.
+    assert!(words.iter().any(|word| word == "等宽"), "the family should name itself: {words:?}");
+    assert!(
+        words.iter().any(|word| word == &format!("{}", app.settings.font_size.round() as i32)),
+        "the size should be stated: {words:?}"
+    );
+    assert!(
+        words.iter().any(|word| word == &app.settings.brightness.to_string()),
+        "the brightness should be stated: {words:?}"
+    );
+}
+
 #[test]
 fn the_help_sheet_lists_the_keys_the_code_answers() {
     use crate::app::shortcuts;
@@ -145,7 +185,16 @@ fn a_submenu_label_is_painted_by_the_same_code_as_a_row() {
     let menu = include_str!("../app/ui/menu.rs");
     assert_eq!(
         menu.matches("ui.menu_button(").count(),
-        3,
-        "only the menu bar's top-level entries may be egui menu buttons"
+        2,
+        "two top-level entries are plain menu buttons"
     );
+    // 视图 is the exception, and for a reason a number can hold: it carries steppers, so it is
+    // built with `MenuButton` and `CloseOnClickOutside` — a popup that closes on the first of
+    // two presses turns one nudge of 字号 into two openings.
+    assert_eq!(
+        menu.matches("MenuButton::new(\"视图\")").count(),
+        1,
+        "视图 must stay open while a stepper in it is used"
+    );
+    assert!(menu.contains("CloseOnClickOutside"), "视图 is built to survive a press inside itself");
 }
