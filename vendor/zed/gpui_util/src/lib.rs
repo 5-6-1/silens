@@ -38,18 +38,10 @@ pub fn get_powershell() -> Option<String> {
 
     fn find_pwsh_in_programfiles(find_alternate: bool, find_preview: bool) -> Option<PathBuf> {
         #[cfg(target_pointer_width = "64")]
-        let env_var = if find_alternate {
-            "ProgramFiles(x86)"
-        } else {
-            "ProgramFiles"
-        };
+        let env_var = if find_alternate { "ProgramFiles(x86)" } else { "ProgramFiles" };
 
         #[cfg(target_pointer_width = "32")]
-        let env_var = if find_alternate {
-            "ProgramW6432"
-        } else {
-            "ProgramFiles"
-        };
+        let env_var = if find_alternate { "ProgramW6432" } else { "ProgramFiles" };
 
         let install_base_dir = PathBuf::from(std::env::var_os(env_var)?).join("PowerShell");
         install_base_dir
@@ -72,11 +64,7 @@ pub fn get_powershell() -> Option<String> {
                 };
 
                 let exe_path = entry.path().join("pwsh.exe");
-                if exe_path.is_file() {
-                    Some((version, exe_path))
-                } else {
-                    None
-                }
+                if exe_path.is_file() { Some((version, exe_path)) } else { None }
             })
             .max_by_key(|(version, _)| *version)
             .map(|(_, path)| path)
@@ -304,9 +292,7 @@ where
 
 #[inline(never)]
 fn log_error_with_caller(
-    caller: core::panic::Location<'_>,
-    arguments: fmt::Arguments<'_>,
-    level: log::Level,
+    caller: core::panic::Location<'_>, arguments: fmt::Arguments<'_>, level: log::Level,
 ) {
     #[cfg(not(windows))]
     let file = caller.file();
@@ -339,11 +325,7 @@ fn log_error_with_caller(
 
 #[track_caller]
 pub fn log_err<E: std::fmt::Display>(error: &E) {
-    log_error_with_caller(
-        *Location::caller(),
-        format_args!("{error:#}"),
-        log::Level::Error,
-    );
+    log_error_with_caller(*Location::caller(), format_args!("{error:#}"), log::Level::Error);
 }
 
 // Forces `{:?}` formatting through a `Display`-bounded logging helper so `anyhow::Error` emits a
@@ -381,8 +363,7 @@ pub trait TryFutureExtBacktrace {
         Self: Sized;
 
     fn log_tracked_err_with_backtrace(
-        self,
-        location: core::panic::Location<'static>,
+        self, location: core::panic::Location<'static>,
     ) -> LogErrorWithBacktraceFuture<Self>
     where
         Self: Sized;
@@ -441,8 +422,7 @@ where
     }
 
     fn log_tracked_err_with_backtrace(
-        self,
-        location: core::panic::Location<'static>,
+        self, location: core::panic::Location<'static>,
     ) -> LogErrorWithBacktraceFuture<Self>
     where
         Self: Sized,
@@ -641,9 +621,8 @@ mod logging_tests {
     #[test]
     fn logging_preserves_diagnostics_and_callers() {
         log::set_logger(&TestLogger).expect("failed to install test logger");
-        let error = anyhow::anyhow!("root failure")
-            .context("inner context")
-            .context("outer context");
+        let error =
+            anyhow::anyhow!("root failure").context("inner context").context("outer context");
         let display = "outer context: inner context: root failure";
         let debug = format!("{error:?}");
         let line = line!() + 1;

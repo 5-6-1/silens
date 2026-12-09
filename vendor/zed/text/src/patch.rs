@@ -106,10 +106,7 @@ where
 
                     let old_end = old_start + old_edit.old_len();
                     let new_end = new_start + old_edit.new_len();
-                    composed.push(Edit {
-                        old: old_start..old_end,
-                        new: new_start..new_end,
-                    });
+                    composed.push(Edit { old: old_start..old_end, new: new_start..new_end });
                     old_start = old_end;
                     new_start = new_end;
                     old_edits_iter.next();
@@ -127,10 +124,7 @@ where
 
                     let old_end = old_start + new_edit.old_len();
                     let new_end = new_start + new_edit.new_len();
-                    composed.push(Edit {
-                        old: old_start..old_end,
-                        new: new_start..new_end,
-                    });
+                    composed.push(Edit { old: old_start..old_end, new: new_start..new_end });
                     old_start = old_end;
                     new_start = new_end;
                     new_edits_iter.next();
@@ -148,10 +142,7 @@ where
                     let overshoot = new_edit.old.start - old_edit.new.start;
                     let old_end = cmp::min(old_start + overshoot, old_edit.old.end);
                     let new_end = new_start + overshoot;
-                    composed.push(Edit {
-                        old: old_start..old_end,
-                        new: new_start..new_end,
-                    });
+                    composed.push(Edit { old: old_start..old_end, new: new_start..new_end });
 
                     old_edit.old.start = old_end;
                     old_edit.new.start += overshoot;
@@ -165,10 +156,7 @@ where
                     let overshoot = old_edit.new.start - new_edit.old.start;
                     let old_end = old_start + overshoot;
                     let new_end = cmp::min(new_start + overshoot, new_edit.new.end);
-                    composed.push(Edit {
-                        old: old_start..old_end,
-                        new: new_start..new_end,
-                    });
+                    composed.push(Edit { old: old_start..old_end, new: new_start..new_end });
 
                     new_edit.old.start += overshoot;
                     new_edit.new.start = new_end;
@@ -179,10 +167,7 @@ where
                 if old_edit.new.end > new_edit.old.end {
                     let old_end = old_start + cmp::min(old_edit.old_len(), new_edit.old_len());
                     let new_end = new_start + new_edit.new_len();
-                    composed.push(Edit {
-                        old: old_start..old_end,
-                        new: new_start..new_end,
-                    });
+                    composed.push(Edit { old: old_start..old_end, new: new_start..new_end });
 
                     old_edit.old.start = old_end;
                     old_edit.new.start = new_edit.old.end;
@@ -192,10 +177,7 @@ where
                 } else {
                     let old_end = old_start + old_edit.old_len();
                     let new_end = new_start + cmp::min(old_edit.new_len(), new_edit.new_len());
-                    composed.push(Edit {
-                        old: old_start..old_end,
-                        new: new_start..new_end,
-                    });
+                    composed.push(Edit { old: old_start..old_end, new: new_start..new_end });
 
                     new_edit.old.start = old_edit.new.end;
                     new_edit.new.start = new_end;
@@ -223,11 +205,7 @@ where
             }
         };
         if let Some(edit) = self.0.get(ix) {
-            if old >= edit.old.end {
-                edit.new.end + (old - edit.old.end)
-            } else {
-                edit.new.start
-            }
+            if old >= edit.old.end { edit.new.end + (old - edit.old.end) } else { edit.new.start }
         } else {
             old
         }
@@ -245,10 +223,7 @@ where
             Ok(ix) => ix,
             Err(ix) => {
                 if ix == 0 {
-                    return Edit {
-                        old: old..old,
-                        new: old..old,
-                    };
+                    return Edit { old: old..old, new: old..old };
                 } else {
                     ix - 1
                 }
@@ -258,18 +233,12 @@ where
         if let Some(edit) = edits.get(ix) {
             if old > edit.old.end {
                 let translated = edit.new.end + (old - edit.old.end);
-                Edit {
-                    new: translated..translated,
-                    old: old..old,
-                }
+                Edit { new: translated..translated, old: old..old }
             } else {
                 edit.clone()
             }
         } else {
-            Edit {
-                old: old..old,
-                new: old..old,
-            }
+            Edit { old: old..old, new: old..old }
         }
     }
 }
@@ -319,216 +288,69 @@ mod tests {
     #[gpui::test]
     fn test_one_disjoint_edit() {
         assert_patch_composition(
-            Patch(vec![Edit {
-                old: 1..3,
-                new: 1..4,
-            }]),
-            Patch(vec![Edit {
-                old: 0..0,
-                new: 0..4,
-            }]),
-            Patch(vec![
-                Edit {
-                    old: 0..0,
-                    new: 0..4,
-                },
-                Edit {
-                    old: 1..3,
-                    new: 5..8,
-                },
-            ]),
+            Patch(vec![Edit { old: 1..3, new: 1..4 }]),
+            Patch(vec![Edit { old: 0..0, new: 0..4 }]),
+            Patch(vec![Edit { old: 0..0, new: 0..4 }, Edit { old: 1..3, new: 5..8 }]),
         );
 
         assert_patch_composition(
-            Patch(vec![Edit {
-                old: 1..3,
-                new: 1..4,
-            }]),
-            Patch(vec![Edit {
-                old: 5..9,
-                new: 5..7,
-            }]),
-            Patch(vec![
-                Edit {
-                    old: 1..3,
-                    new: 1..4,
-                },
-                Edit {
-                    old: 4..8,
-                    new: 5..7,
-                },
-            ]),
+            Patch(vec![Edit { old: 1..3, new: 1..4 }]),
+            Patch(vec![Edit { old: 5..9, new: 5..7 }]),
+            Patch(vec![Edit { old: 1..3, new: 1..4 }, Edit { old: 4..8, new: 5..7 }]),
         );
     }
 
     #[gpui::test]
     fn test_one_overlapping_edit() {
         assert_patch_composition(
-            Patch(vec![Edit {
-                old: 1..3,
-                new: 1..4,
-            }]),
-            Patch(vec![Edit {
-                old: 3..5,
-                new: 3..6,
-            }]),
-            Patch(vec![Edit {
-                old: 1..4,
-                new: 1..6,
-            }]),
+            Patch(vec![Edit { old: 1..3, new: 1..4 }]),
+            Patch(vec![Edit { old: 3..5, new: 3..6 }]),
+            Patch(vec![Edit { old: 1..4, new: 1..6 }]),
         );
     }
 
     #[gpui::test]
     fn test_two_disjoint_and_overlapping() {
         assert_patch_composition(
-            Patch(vec![
-                Edit {
-                    old: 1..3,
-                    new: 1..4,
-                },
-                Edit {
-                    old: 8..12,
-                    new: 9..11,
-                },
-            ]),
-            Patch(vec![
-                Edit {
-                    old: 0..0,
-                    new: 0..4,
-                },
-                Edit {
-                    old: 3..10,
-                    new: 7..9,
-                },
-            ]),
-            Patch(vec![
-                Edit {
-                    old: 0..0,
-                    new: 0..4,
-                },
-                Edit {
-                    old: 1..12,
-                    new: 5..10,
-                },
-            ]),
+            Patch(vec![Edit { old: 1..3, new: 1..4 }, Edit { old: 8..12, new: 9..11 }]),
+            Patch(vec![Edit { old: 0..0, new: 0..4 }, Edit { old: 3..10, new: 7..9 }]),
+            Patch(vec![Edit { old: 0..0, new: 0..4 }, Edit { old: 1..12, new: 5..10 }]),
         );
     }
 
     #[gpui::test]
     fn test_two_new_edits_overlapping_one_old_edit() {
         assert_patch_composition(
-            Patch(vec![Edit {
-                old: 0..0,
-                new: 0..3,
-            }]),
-            Patch(vec![
-                Edit {
-                    old: 0..0,
-                    new: 0..1,
-                },
-                Edit {
-                    old: 1..2,
-                    new: 2..2,
-                },
-            ]),
-            Patch(vec![Edit {
-                old: 0..0,
-                new: 0..3,
-            }]),
+            Patch(vec![Edit { old: 0..0, new: 0..3 }]),
+            Patch(vec![Edit { old: 0..0, new: 0..1 }, Edit { old: 1..2, new: 2..2 }]),
+            Patch(vec![Edit { old: 0..0, new: 0..3 }]),
         );
 
         assert_patch_composition(
-            Patch(vec![Edit {
-                old: 2..3,
-                new: 2..4,
-            }]),
-            Patch(vec![
-                Edit {
-                    old: 0..2,
-                    new: 0..1,
-                },
-                Edit {
-                    old: 3..3,
-                    new: 2..5,
-                },
-            ]),
-            Patch(vec![Edit {
-                old: 0..3,
-                new: 0..6,
-            }]),
+            Patch(vec![Edit { old: 2..3, new: 2..4 }]),
+            Patch(vec![Edit { old: 0..2, new: 0..1 }, Edit { old: 3..3, new: 2..5 }]),
+            Patch(vec![Edit { old: 0..3, new: 0..6 }]),
         );
 
         assert_patch_composition(
-            Patch(vec![Edit {
-                old: 0..0,
-                new: 0..2,
-            }]),
-            Patch(vec![
-                Edit {
-                    old: 0..0,
-                    new: 0..2,
-                },
-                Edit {
-                    old: 2..5,
-                    new: 4..4,
-                },
-            ]),
-            Patch(vec![Edit {
-                old: 0..3,
-                new: 0..4,
-            }]),
+            Patch(vec![Edit { old: 0..0, new: 0..2 }]),
+            Patch(vec![Edit { old: 0..0, new: 0..2 }, Edit { old: 2..5, new: 4..4 }]),
+            Patch(vec![Edit { old: 0..3, new: 0..4 }]),
         );
     }
 
     #[gpui::test]
     fn test_two_new_edits_touching_one_old_edit() {
         assert_patch_composition(
-            Patch(vec![
-                Edit {
-                    old: 2..3,
-                    new: 2..4,
-                },
-                Edit {
-                    old: 7..7,
-                    new: 8..11,
-                },
-            ]),
-            Patch(vec![
-                Edit {
-                    old: 2..3,
-                    new: 2..2,
-                },
-                Edit {
-                    old: 4..4,
-                    new: 3..4,
-                },
-            ]),
-            Patch(vec![
-                Edit {
-                    old: 2..3,
-                    new: 2..4,
-                },
-                Edit {
-                    old: 7..7,
-                    new: 8..11,
-                },
-            ]),
+            Patch(vec![Edit { old: 2..3, new: 2..4 }, Edit { old: 7..7, new: 8..11 }]),
+            Patch(vec![Edit { old: 2..3, new: 2..2 }, Edit { old: 4..4, new: 3..4 }]),
+            Patch(vec![Edit { old: 2..3, new: 2..4 }, Edit { old: 7..7, new: 8..11 }]),
         );
     }
 
     #[gpui::test]
     fn test_old_to_new() {
-        let patch = Patch(vec![
-            Edit {
-                old: 2..4,
-                new: 2..4,
-            },
-            Edit {
-                old: 7..8,
-                new: 7..11,
-            },
-        ]);
+        let patch = Patch(vec![Edit { old: 2..4, new: 2..4 }, Edit { old: 7..8, new: 7..11 }]);
         assert_eq!(patch.old_to_new(0), 0);
         assert_eq!(patch.old_to_new(1), 1);
         assert_eq!(patch.old_to_new(2), 2);
@@ -578,9 +400,8 @@ mod tests {
 
                 last_edit_end = start + new_len + 1;
 
-                let new_chars = (0..new_len)
-                    .map(|_| rng.random_range(b'A'..=b'Z') as char)
-                    .collect::<Vec<_>>();
+                let new_chars =
+                    (0..new_len).map(|_| rng.random_range(b'A'..=b'Z') as char).collect::<Vec<_>>();
                 log::info!(
                     "  editing {:?}: {:?}",
                     start..end,
@@ -612,9 +433,7 @@ mod tests {
         for edit in composed.0 {
             actual_chars.splice(
                 edit.new.start as usize..edit.new.start as usize + edit.old.len(),
-                expected_chars[edit.new.start as usize..edit.new.end as usize]
-                    .iter()
-                    .copied(),
+                expected_chars[edit.new.start as usize..edit.new.end as usize].iter().copied(),
             );
         }
 
@@ -646,9 +465,7 @@ mod tests {
         for edit in patch.0.iter().rev() {
             text.splice(
                 edit.old.start as usize..edit.old.end as usize,
-                new_text[edit.new.start as usize..edit.new.end as usize]
-                    .iter()
-                    .copied(),
+                new_text[edit.new.start as usize..edit.new.end as usize].iter().copied(),
             );
         }
     }

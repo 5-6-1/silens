@@ -58,7 +58,11 @@ impl Render for CsvRender {
         let mut cancel_edit = false;
         let scrolled;
         {
-            let mut area = egui::ScrollArea::vertical().id_salt("csv-view");
+            let mut area = super::super::scroll_rail::area(
+                ui,
+                "csv-view",
+                egui::ScrollArea::vertical().id_salt("csv-view"),
+            );
             if pending {
                 area = area.vertical_scroll_offset(offset);
             }
@@ -282,6 +286,13 @@ impl Render for CsvRender {
             if let Some(cell) = copied {
                 ui.ctx().copy_text(cell);
             }
+            super::super::scroll_rail::show(
+                ui,
+                "csv-view",
+                ui.clip_rect(),
+                scroll.state.clamped_offset().y,
+                scroll.content_size.y,
+            );
             scrolled = scroll.state.clamped_offset().y;
         }
         view.scroll_offset = scrolled;

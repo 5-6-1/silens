@@ -28,9 +28,7 @@ extern "C" {
 
     #[wasm_bindgen(catch, method, js_class = "Performance", js_name = measure)]
     fn measure_with_options(
-        this: &PerformanceMeasureApi,
-        measure_name: &str,
-        options: &JsValue,
+        this: &PerformanceMeasureApi, measure_name: &str, options: &JsValue,
     ) -> Result<JsValue, JsValue>;
 }
 
@@ -45,24 +43,10 @@ pub struct PerformanceReporter {
 }
 
 enum Event {
-    NewSpan {
-        span_id: u64,
-        target: &'static str,
-        name: &'static str,
-    },
-    Enter {
-        span_id: u64,
-        source_thread_id: u32,
-        timestamp: f64,
-    },
-    Exit {
-        span_id: u64,
-        source_thread_id: u32,
-        timestamp: f64,
-    },
-    Close {
-        span_id: u64,
-    },
+    NewSpan { span_id: u64, target: &'static str, name: &'static str },
+    Enter { span_id: u64, source_thread_id: u32, timestamp: f64 },
+    Exit { span_id: u64, source_thread_id: u32, timestamp: f64 },
+    Close { span_id: u64 },
 }
 
 struct SpanState {
@@ -86,14 +70,8 @@ pub fn performance_layer() -> (PerformanceLayer, PerformanceReporter) {
     let (event_sender, event_receiver) = async_channel::bounded(EVENT_BUFFER_CAPACITY);
     let dropped_event_count = Arc::new(AtomicUsize::new(0));
     (
-        PerformanceLayer {
-            event_sender,
-            dropped_event_count: dropped_event_count.clone(),
-        },
-        PerformanceReporter {
-            event_receiver,
-            dropped_event_count,
-        },
+        PerformanceLayer { event_sender, dropped_event_count: dropped_event_count.clone() },
+        PerformanceReporter { event_receiver, dropped_event_count },
     )
 }
 
@@ -114,9 +92,7 @@ where
     S: Subscriber + for<'lookup> LookupSpan<'lookup>,
 {
     fn on_new_span(
-        &self,
-        _attributes: &Attributes<'_>,
-        id: &Id,
+        &self, _attributes: &Attributes<'_>, id: &Id,
         context: tracing_subscriber::layer::Context<'_, S>,
     ) {
         let Some(span) = context.span(id) else {
@@ -153,9 +129,7 @@ where
     }
 
     fn on_close(&self, id: Id, _context: tracing_subscriber::layer::Context<'_, S>) {
-        self.send(Event::Close {
-            span_id: id.into_u64(),
-        });
+        self.send(Event::Close { span_id: id.into_u64() });
     }
 }
 
@@ -202,11 +176,7 @@ impl PerformanceReporter {
 impl ReporterState {
     fn process(&mut self, event: Event, completed_measures: &mut Vec<CompletedMeasure>) {
         match event {
-            Event::NewSpan {
-                span_id,
-                target,
-                name,
-            } => {
+            Event::NewSpan { span_id, target, name } => {
                 self.spans.insert(
                     span_id,
                     SpanState {
@@ -215,24 +185,13 @@ impl ReporterState {
                     },
                 );
             }
-            Event::Enter {
-                span_id,
-                source_thread_id,
-                timestamp,
-            } => {
+            Event::Enter { span_id, source_thread_id, timestamp } => {
                 let Some(span) = self.spans.get_mut(&span_id) else {
                     return;
                 };
-                span.active_entries
-                    .entry(source_thread_id)
-                    .or_default()
-                    .push(timestamp);
+                span.active_entries.entry(source_thread_id).or_default().push(timestamp);
             }
-            Event::Exit {
-                span_id,
-                source_thread_id,
-                timestamp,
-            } => {
+            Event::Exit { span_id, source_thread_id, timestamp } => {
                 let Some(span) = self.spans.get_mut(&span_id) else {
                     return;
                 };
@@ -303,11 +262,9 @@ fn report_measure(performance: &Performance, reporter_time_origin: f64, measure:
     }
 
     let options = js_sys::Object::new();
-    if let Err(error) = js_sys::Reflect::set(
-        &options,
-        &JsValue::from_str("start"),
-        &JsValue::from_f64(start),
-    ) {
+    if let Err(error) =
+        js_sys::Reflect::set(&options, &JsValue::from_str("start"), &JsValue::from_f64(start))
+    {
         log_performance_error("set measure start", error);
         return;
     }
@@ -357,27 +314,15 @@ mod tests {
         let mut completed_measures = Vec::new();
 
         state.process(
-            Event::NewSpan {
-                span_id: 1,
-                target: "editor",
-                name: "layout",
-            },
+            Event::NewSpan { span_id: 1, target: "editor", name: "layout" },
             &mut completed_measures,
         );
         state.process(
-            Event::Enter {
-                span_id: 1,
-                source_thread_id: 2,
-                timestamp: 10.0,
-            },
+            Event::Enter { span_id: 1, source_thread_id: 2, timestamp: 10.0 },
             &mut completed_measures,
         );
         state.process(
-            Event::Exit {
-                span_id: 1,
-                source_thread_id: 2,
-                timestamp: 15.0,
-            },
+            Event::Exit { span_id: 1, source_thread_id: 2, timestamp: 15.0 },
             &mut completed_measures,
         );
 
@@ -397,30 +342,18 @@ mod tests {
         let mut completed_measures = Vec::new();
 
         state.process(
-            Event::NewSpan {
-                span_id: 1,
-                target: "editor",
-                name: "layout",
-            },
+            Event::NewSpan { span_id: 1, target: "editor", name: "layout" },
             &mut completed_measures,
         );
         for timestamp in [10.0, 12.0] {
             state.process(
-                Event::Enter {
-                    span_id: 1,
-                    source_thread_id: 2,
-                    timestamp,
-                },
+                Event::Enter { span_id: 1, source_thread_id: 2, timestamp },
                 &mut completed_measures,
             );
         }
         for timestamp in [14.0, 16.0] {
             state.process(
-                Event::Exit {
-                    span_id: 1,
-                    source_thread_id: 2,
-                    timestamp,
-                },
+                Event::Exit { span_id: 1, source_thread_id: 2, timestamp },
                 &mut completed_measures,
             );
         }

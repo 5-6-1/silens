@@ -77,7 +77,11 @@ impl Render for SvgRender {
                 .inner
                 .rect
             };
-            let mut area = egui::ScrollArea::both().id_salt("svg-view");
+            let mut area = super::scroll_rail::area(
+                ui,
+                "svg-view",
+                egui::ScrollArea::both().id_salt("svg-view"),
+            );
             if pending {
                 area = area.vertical_scroll_offset(offset);
             }
@@ -125,6 +129,13 @@ impl Render for SvgRender {
                     }
                 }
             });
+            super::scroll_rail::show(
+                ui,
+                "svg-view",
+                ui.clip_rect(),
+                scroll.state.clamped_offset().y,
+                scroll.content_size.y,
+            );
             scrolled = scroll.state.clamped_offset().y;
         }
 

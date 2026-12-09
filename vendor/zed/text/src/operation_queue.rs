@@ -49,12 +49,7 @@ impl<T: Operation> OperationQueue<T> {
     pub fn insert(&mut self, mut ops: Vec<T>) {
         ops.sort_unstable_by_key(|op| op.lamport_timestamp());
         ops.dedup_by_key(|op| op.lamport_timestamp());
-        self.0.edit(
-            ops.into_iter()
-                .map(|op| Edit::Insert(OperationItem(op)))
-                .collect(),
-            (),
-        );
+        self.0.edit(ops.into_iter().map(|op| Edit::Insert(OperationItem(op))).collect(), ());
     }
 
     pub fn drain(&mut self) -> Self {
@@ -70,10 +65,7 @@ impl<T: Operation> OperationQueue<T> {
 
 impl ContextLessSummary for OperationSummary {
     fn zero() -> Self {
-        OperationSummary {
-            key: OperationKey::new(Lamport::MIN),
-            len: 0,
-        }
+        OperationSummary { key: OperationKey::new(Lamport::MIN), len: 0 }
     }
 
     fn add_summary(&mut self, other: &Self) {
@@ -88,10 +80,7 @@ impl Add<&Self> for OperationSummary {
 
     fn add(self, other: &Self) -> Self {
         assert!(self.key < other.key);
-        OperationSummary {
-            key: other.key,
-            len: self.len + other.len,
-        }
+        OperationSummary { key: other.key, len: self.len + other.len }
     }
 }
 
@@ -110,10 +99,7 @@ impl<T: Operation> Item for OperationItem<T> {
     type Summary = OperationSummary;
 
     fn summary(&self, _cx: ()) -> Self::Summary {
-        OperationSummary {
-            key: OperationKey::new(self.0.lamport_timestamp()),
-            len: 1,
-        }
+        OperationSummary { key: OperationKey::new(self.0.lamport_timestamp()), len: 1 }
     }
 }
 
@@ -138,10 +124,7 @@ mod tests {
         let mut queue = OperationQueue::new();
         assert_eq!(queue.len(), 0);
 
-        queue.insert(vec![
-            TestOperation(clock.tick()),
-            TestOperation(clock.tick()),
-        ]);
+        queue.insert(vec![TestOperation(clock.tick()), TestOperation(clock.tick())]);
         assert_eq!(queue.len(), 2);
 
         queue.insert(vec![TestOperation(clock.tick())]);

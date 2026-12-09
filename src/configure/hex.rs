@@ -86,7 +86,11 @@ impl Render for HexRender {
             ui.painter().layout_no_wrap(sample, font.clone(), egui::Color32::WHITE).size().x;
         let mut next = 0.0;
         super::centred::column(ui, wanted, super::centred::AIR, |ui| {
-            let mut area = egui::ScrollArea::vertical().id_salt("hex-view");
+            let mut area = super::scroll_rail::area(
+                ui,
+                "hex-view",
+                egui::ScrollArea::vertical().id_salt("hex-view"),
+            );
             if view.scroll_pending {
                 area = area.vertical_scroll_offset(view.scroll_offset);
             }
@@ -194,6 +198,13 @@ impl Render for HexRender {
                     );
                 }
             });
+            super::scroll_rail::show(
+                ui,
+                "hex-view",
+                ui.clip_rect(),
+                scroll.state.clamped_offset().y,
+                scroll.content_size.y,
+            );
             next = scroll.state.clamped_offset().y;
         });
         view.scroll_offset = next;

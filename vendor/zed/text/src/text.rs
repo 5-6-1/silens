@@ -173,26 +173,17 @@ struct InsertionSlice {
 
 impl Ord for InsertionSlice {
     fn cmp(&self, other: &Self) -> Ordering {
-        Lamport {
-            value: self.edit_id_value,
-            replica_id: self.edit_id_replica_id,
-        }
-        .cmp(&Lamport {
-            value: other.edit_id_value,
-            replica_id: other.edit_id_replica_id,
-        })
-        .then_with(|| {
-            Lamport {
-                value: self.insertion_id_value,
-                replica_id: self.insertion_id_replica_id,
-            }
-            .cmp(&Lamport {
-                value: other.insertion_id_value,
-                replica_id: other.insertion_id_replica_id,
+        Lamport { value: self.edit_id_value, replica_id: self.edit_id_replica_id }
+            .cmp(&Lamport { value: other.edit_id_value, replica_id: other.edit_id_replica_id })
+            .then_with(|| {
+                Lamport { value: self.insertion_id_value, replica_id: self.insertion_id_replica_id }
+                    .cmp(&Lamport {
+                        value: other.insertion_id_value,
+                        replica_id: other.insertion_id_replica_id,
+                    })
             })
-        })
-        .then_with(|| self.range.start.cmp(&other.range.start))
-        .then_with(|| self.range.end.cmp(&other.range.end))
+            .then_with(|| self.range.start.cmp(&other.range.start))
+            .then_with(|| self.range.end.cmp(&other.range.end))
     }
 }
 
@@ -236,20 +227,13 @@ impl History {
     }
 
     fn start_transaction(
-        &mut self,
-        start: clock::Global,
-        now: Instant,
-        clock: &mut clock::Lamport,
+        &mut self, start: clock::Global, now: Instant, clock: &mut clock::Lamport,
     ) -> Option<TransactionId> {
         self.transaction_depth += 1;
         if self.transaction_depth == 1 {
             let id = clock.tick();
             self.undo_stack.push(HistoryEntry {
-                transaction: Transaction {
-                    id,
-                    start,
-                    edit_ids: Default::default(),
-                },
+                transaction: Transaction { id, start, edit_ids: Default::default() },
                 first_edit_at: now,
                 last_edit_at: now,
                 suppress_grouping: false,
@@ -264,14 +248,7 @@ impl History {
         assert_ne!(self.transaction_depth, 0);
         self.transaction_depth -= 1;
         if self.transaction_depth == 0 {
-            if self
-                .undo_stack
-                .last()
-                .unwrap()
-                .transaction
-                .edit_ids
-                .is_empty()
-            {
+            if self.undo_stack.last().unwrap().transaction.edit_ids.is_empty() {
                 self.undo_stack.pop();
                 None
             } else {
@@ -366,18 +343,11 @@ impl History {
     /// `end_transaction` methods and merging the resulting transactions into
     /// the transaction created by this method
     fn push_empty_transaction(
-        &mut self,
-        start: clock::Global,
-        now: Instant,
-        clock: &mut clock::Lamport,
+        &mut self, start: clock::Global, now: Instant, clock: &mut clock::Lamport,
     ) -> TransactionId {
         assert_eq!(self.transaction_depth, 0);
         let id = clock.tick();
-        let transaction = Transaction {
-            id,
-            start,
-            edit_ids: Vec::new(),
-        };
+        let transaction = Transaction { id, start, edit_ids: Vec::new() };
         self.undo_stack.push(HistoryEntry {
             transaction,
             first_edit_at: now,
@@ -408,10 +378,8 @@ impl History {
     fn remove_from_undo(&mut self, transaction_id: TransactionId) -> Option<&HistoryEntry> {
         assert_eq!(self.transaction_depth, 0);
 
-        let entry_ix = self
-            .undo_stack
-            .iter()
-            .rposition(|entry| entry.transaction.id == transaction_id)?;
+        let entry_ix =
+            self.undo_stack.iter().rposition(|entry| entry.transaction.id == transaction_id)?;
         let entry = self.undo_stack.remove(entry_ix);
         self.redo_stack.push(entry);
         self.redo_stack.last()
@@ -421,29 +389,22 @@ impl History {
         assert_eq!(self.transaction_depth, 0);
 
         let redo_stack_start_len = self.redo_stack.len();
-        if let Some(entry_ix) = self
-            .undo_stack
-            .iter()
-            .rposition(|entry| entry.transaction.id == transaction_id)
+        if let Some(entry_ix) =
+            self.undo_stack.iter().rposition(|entry| entry.transaction.id == transaction_id)
         {
-            self.redo_stack
-                .extend(self.undo_stack.drain(entry_ix..).rev());
+            self.redo_stack.extend(self.undo_stack.drain(entry_ix..).rev());
         }
         &self.redo_stack[redo_stack_start_len..]
     }
 
     fn forget(&mut self, transaction_id: TransactionId) -> Option<Transaction> {
         assert_eq!(self.transaction_depth, 0);
-        if let Some(entry_ix) = self
-            .undo_stack
-            .iter()
-            .rposition(|entry| entry.transaction.id == transaction_id)
+        if let Some(entry_ix) =
+            self.undo_stack.iter().rposition(|entry| entry.transaction.id == transaction_id)
         {
             Some(self.undo_stack.remove(entry_ix).transaction)
-        } else if let Some(entry_ix) = self
-            .redo_stack
-            .iter()
-            .rposition(|entry| entry.transaction.id == transaction_id)
+        } else if let Some(entry_ix) =
+            self.redo_stack.iter().rposition(|entry| entry.transaction.id == transaction_id)
         {
             Some(self.redo_stack.remove(entry_ix).transaction)
         } else {
@@ -452,15 +413,10 @@ impl History {
     }
 
     fn transaction(&self, transaction_id: TransactionId) -> Option<&Transaction> {
-        let entry = self
-            .undo_stack
-            .iter()
-            .rfind(|entry| entry.transaction.id == transaction_id)
-            .or_else(|| {
-                self.redo_stack
-                    .iter()
-                    .rfind(|entry| entry.transaction.id == transaction_id)
-            })?;
+        let entry =
+            self.undo_stack.iter().rfind(|entry| entry.transaction.id == transaction_id).or_else(
+                || self.redo_stack.iter().rfind(|entry| entry.transaction.id == transaction_id),
+            )?;
         Some(&entry.transaction)
     }
 
@@ -470,9 +426,7 @@ impl History {
             .iter_mut()
             .rfind(|entry| entry.transaction.id == transaction_id)
             .or_else(|| {
-                self.redo_stack
-                    .iter_mut()
-                    .rfind(|entry| entry.transaction.id == transaction_id)
+                self.redo_stack.iter_mut().rfind(|entry| entry.transaction.id == transaction_id)
             })?;
         Some(&mut entry.transaction)
     }
@@ -499,13 +453,10 @@ impl History {
         assert_eq!(self.transaction_depth, 0);
 
         let undo_stack_start_len = self.undo_stack.len();
-        if let Some(entry_ix) = self
-            .redo_stack
-            .iter()
-            .rposition(|entry| entry.transaction.id == transaction_id)
+        if let Some(entry_ix) =
+            self.redo_stack.iter().rposition(|entry| entry.transaction.id == transaction_id)
         {
-            self.undo_stack
-                .extend(self.redo_stack.drain(entry_ix..).rev());
+            self.undo_stack.extend(self.redo_stack.drain(entry_ix..).rev());
         }
         &self.undo_stack[undo_stack_start_len..]
     }
@@ -553,14 +504,8 @@ where
 impl<D1, D2> Edit<(D1, D2)> {
     pub fn flatten(self) -> (Edit<D1>, Edit<D2>) {
         (
-            Edit {
-                old: self.old.start.0..self.old.end.0,
-                new: self.new.start.0..self.new.end.0,
-            },
-            Edit {
-                old: self.old.start.1..self.old.end.1,
-                new: self.new.start.1..self.new.end.1,
-            },
+            Edit { old: self.old.start.0..self.old.end.0, new: self.new.start.0..self.new.end.0 },
+            Edit { old: self.old.start.1..self.old.end.1, new: self.new.start.1..self.new.end.1 },
         )
     }
 }
@@ -667,29 +612,17 @@ impl LineIndent {
             chunks.next();
         }
 
-        Self {
-            tabs,
-            spaces,
-            line_blank,
-        }
+        Self { tabs, spaces, line_blank }
     }
 
     /// Constructs a new `LineIndent` which only contains spaces.
     pub fn spaces(spaces: u32) -> Self {
-        Self {
-            tabs: 0,
-            spaces,
-            line_blank: true,
-        }
+        Self { tabs: 0, spaces, line_blank: true }
     }
 
     /// Constructs a new `LineIndent` which only contains tabs.
     pub fn tabs(tabs: u32) -> Self {
-        Self {
-            tabs,
-            spaces: 0,
-            line_blank: true,
-        }
+        Self { tabs, spaces: 0, line_blank: true }
     }
 
     /// Indicates whether the line is empty.
@@ -736,11 +669,7 @@ impl FromIterator<char> for LineIndent {
                 break;
             }
         }
-        Self {
-            tabs,
-            spaces,
-            line_blank,
-        }
+        Self { tabs, spaces, line_blank }
     }
 }
 
@@ -753,10 +682,7 @@ impl Buffer {
     }
 
     pub fn new_normalized(
-        replica_id: ReplicaId,
-        remote_id: BufferId,
-        line_ending: LineEnding,
-        normalized: Rope,
+        replica_id: ReplicaId, remote_id: BufferId, line_ending: LineEnding, normalized: Rope,
     ) -> Buffer {
         let history = History::new(normalized);
         let mut fragments = SumTree::new(&None);
@@ -874,9 +800,7 @@ impl Buffer {
         S: ToOffset,
         T: Into<Arc<str>>,
     {
-        let edits = edits
-            .into_iter()
-            .map(|(range, new_text)| (range, new_text.into()));
+        let edits = edits.into_iter().map(|(range, new_text)| (range, new_text.into()));
 
         self.start_transaction();
         let timestamp = self.lamport_clock.tick();
@@ -890,13 +814,10 @@ impl Buffer {
     }
 
     fn apply_local_edit<S: ToOffset, T: Into<Arc<str>>>(
-        &mut self,
-        edits: impl ExactSizeIterator<Item = (Range<S>, T)>,
-        timestamp: clock::Lamport,
+        &mut self, edits: impl ExactSizeIterator<Item = (Range<S>, T)>, timestamp: clock::Lamport,
     ) -> EditOperation {
-        let edits: Vec<_> = edits
-            .map(|(range, new_text)| (range.to_offset(&*self), new_text.into()))
-            .collect();
+        let edits: Vec<_> =
+            edits.map(|(range, new_text)| (range.to_offset(&*self), new_text.into())).collect();
         let (edit_op, edits_patch) = self.snapshot.apply_edit_internal(edits, timestamp);
         self.subscriptions.publish_mut(&edits_patch);
         edit_op
@@ -955,10 +876,7 @@ impl Buffer {
     }
 
     fn apply_remote_edit(
-        &mut self,
-        version: &clock::Global,
-        ranges: &[Range<FullOffset>],
-        new_text: &[Arc<str>],
+        &mut self, version: &clock::Global, ranges: &[Range<FullOffset>], new_text: &[Arc<str>],
         timestamp: clock::Lamport,
     ) {
         if ranges.is_empty() {
@@ -973,9 +891,8 @@ impl Buffer {
         let mut insertion_offset: u32 = 0;
         let mut new_ropes =
             RopeBuilder::new(self.visible_text.cursor(0), self.deleted_text.cursor(0));
-        let mut old_fragments = self
-            .fragments
-            .cursor::<Dimensions<VersionedFullOffset, usize>>(&cx);
+        let mut old_fragments =
+            self.fragments.cursor::<Dimensions<VersionedFullOffset, usize>>(&cx);
         let mut new_fragments = FragmentBuilder::new(
             old_fragments.slice(&VersionedFullOffset::Offset(ranges[0].start), Bias::Left),
         );
@@ -1150,8 +1067,7 @@ impl Buffer {
     }
 
     fn fragment_ids_for_edits<'a>(
-        &'a self,
-        edit_ids: impl Iterator<Item = &'a clock::Lamport>,
+        &'a self, edit_ids: impl Iterator<Item = &'a clock::Lamport>,
     ) -> Vec<&'a Locator> {
         // Get all of the insertion slices changed by the given edits.
         let mut insertion_slices = Vec::new();
@@ -1163,24 +1079,16 @@ impl Buffer {
                 insertion_id_replica_id: Lamport::MIN.replica_id,
                 range: 0..0,
             };
-            let slices = self
-                .snapshot
-                .insertion_slices
-                .iter_from(&insertion_slice)
-                .take_while(|slice| {
-                    Lamport {
-                        value: slice.edit_id_value,
-                        replica_id: slice.edit_id_replica_id,
-                    } == *edit_id
+            let slices =
+                self.snapshot.insertion_slices.iter_from(&insertion_slice).take_while(|slice| {
+                    Lamport { value: slice.edit_id_value, replica_id: slice.edit_id_replica_id }
+                        == *edit_id
                 });
             insertion_slices.extend(slices)
         }
         insertion_slices.sort_unstable_by_key(|s| {
             (
-                Lamport {
-                    value: s.insertion_id_value,
-                    replica_id: s.insertion_id_replica_id,
-                },
+                Lamport { value: s.insertion_id_value, replica_id: s.insertion_id_replica_id },
                 s.range.start,
                 Reverse(s.range.end),
             )
@@ -1222,9 +1130,7 @@ impl Buffer {
         self.snapshot.undo_map.insert(undo);
 
         let mut edits = Patch::default();
-        let mut old_fragments = self
-            .fragments
-            .cursor::<Dimensions<Option<&Locator>, usize>>(&None);
+        let mut old_fragments = self.fragments.cursor::<Dimensions<Option<&Locator>, usize>>(&None);
         let mut new_fragments = SumTree::new(&None);
         let mut new_ropes =
             RopeBuilder::new(self.visible_text.cursor(0), self.deleted_text.cursor(0));
@@ -1315,8 +1221,7 @@ impl Buffer {
     }
 
     pub fn start_transaction_at(&mut self, now: Instant) -> Option<TransactionId> {
-        self.history
-            .start_transaction(self.version.clone(), now, &mut self.lamport_clock)
+        self.history.start_transaction(self.version.clone(), now, &mut self.lamport_clock)
     }
 
     pub fn end_transaction(&mut self) -> Option<(TransactionId, clock::Global)> {
@@ -1361,11 +1266,7 @@ impl Buffer {
     }
 
     pub fn undo_transaction(&mut self, transaction_id: TransactionId) -> Option<Operation> {
-        let transaction = self
-            .history
-            .remove_from_undo(transaction_id)?
-            .transaction
-            .clone();
+        let transaction = self.history.remove_from_undo(transaction_id)?.transaction.clone();
         Some(self.undo_or_redo(transaction))
     }
 
@@ -1377,10 +1278,7 @@ impl Buffer {
             .map(|entry| entry.transaction.clone())
             .collect::<Vec<_>>();
 
-        transactions
-            .into_iter()
-            .map(|transaction| self.undo_or_redo(transaction))
-            .collect()
+        transactions.into_iter().map(|transaction| self.undo_or_redo(transaction)).collect()
     }
 
     pub fn forget_transaction(&mut self, transaction_id: TransactionId) -> Option<Transaction> {
@@ -1414,10 +1312,7 @@ impl Buffer {
             .map(|entry| entry.transaction.clone())
             .collect::<Vec<_>>();
 
-        transactions
-            .into_iter()
-            .map(|transaction| self.undo_or_redo(transaction))
-            .collect()
+        transactions.into_iter().map(|transaction| self.undo_or_redo(transaction)).collect()
     }
 
     fn undo_or_redo(&mut self, transaction: Transaction) -> Operation {
@@ -1435,11 +1330,7 @@ impl Buffer {
         let timestamp = self.lamport_clock.tick();
         let version = self.version();
         self.snapshot.version.observe(timestamp);
-        let undo = UndoOperation {
-            timestamp,
-            version,
-            counts,
-        };
+        let undo = UndoOperation { timestamp, version, counts };
         self.apply_undo(&undo);
         Operation::Undo(undo)
     }
@@ -1462,13 +1353,11 @@ impl Buffer {
     /// `end_transaction` methods and merging the resulting transactions into
     /// the transaction created by this method
     pub fn push_empty_transaction(&mut self, now: Instant) -> TransactionId {
-        self.history
-            .push_empty_transaction(self.version.clone(), now, &mut self.lamport_clock)
+        self.history.push_empty_transaction(self.version.clone(), now, &mut self.lamport_clock)
     }
 
     pub fn edited_ranges_for_transaction_id<D>(
-        &self,
-        transaction_id: TransactionId,
+        &self, transaction_id: TransactionId,
     ) -> impl '_ + Iterator<Item = Range<D>>
     where
         D: TextDimension,
@@ -1480,16 +1369,13 @@ impl Buffer {
     }
 
     pub fn edited_ranges_for_edit_ids<'a, D>(
-        &'a self,
-        edit_ids: impl IntoIterator<Item = &'a clock::Lamport>,
+        &'a self, edit_ids: impl IntoIterator<Item = &'a clock::Lamport>,
     ) -> impl 'a + Iterator<Item = Range<D>>
     where
         D: TextDimension,
     {
         // get fragment ranges
-        let mut cursor = self
-            .fragments
-            .cursor::<Dimensions<Option<&Locator>, usize>>(&None);
+        let mut cursor = self.fragments.cursor::<Dimensions<Option<&Locator>, usize>>(&None);
         let offset_ranges = self
             .fragment_ids_for_edits(edit_ids.into_iter())
             .into_iter()
@@ -1497,31 +1383,24 @@ impl Buffer {
                 cursor.seek_forward(&Some(fragment_id), Bias::Left);
                 let fragment = cursor.item()?;
                 let start_offset = cursor.start().1;
-                let end_offset = start_offset
-                    + if fragment.visible {
-                        fragment.len as usize
-                    } else {
-                        0
-                    };
+                let end_offset =
+                    start_offset + if fragment.visible { fragment.len as usize } else { 0 };
                 Some(start_offset..end_offset)
             });
 
         // combine adjacent ranges
         let mut prev_range: Option<Range<usize>> = None;
-        let disjoint_ranges = offset_ranges
-            .map(Some)
-            .chain([None])
-            .filter_map(move |range| {
-                if let Some((range, prev_range)) = range.as_ref().zip(prev_range.as_mut())
-                    && prev_range.end == range.start
-                {
-                    prev_range.end = range.end;
-                    return None;
-                }
-                let result = prev_range.clone();
-                prev_range = range;
-                result
-            });
+        let disjoint_ranges = offset_ranges.map(Some).chain([None]).filter_map(move |range| {
+            if let Some((range, prev_range)) = range.as_ref().zip(prev_range.as_mut())
+                && prev_range.end == range.start
+            {
+                prev_range.end = range.end;
+                return None;
+            }
+            let result = prev_range.clone();
+            prev_range = range;
+            result
+        });
 
         // convert to the desired text dimension.
         let mut position = D::zero(());
@@ -1536,8 +1415,7 @@ impl Buffer {
     }
 
     pub fn edited_ranges_for_transaction<'a, D>(
-        &'a self,
-        transaction: &'a Transaction,
+        &'a self, transaction: &'a Transaction,
     ) -> impl 'a + Iterator<Item = Range<D>>
     where
         D: TextDimension,
@@ -1550,8 +1428,7 @@ impl Buffer {
     }
 
     pub fn wait_for_edits<It: IntoIterator<Item = clock::Lamport>>(
-        &mut self,
-        edit_ids: It,
+        &mut self, edit_ids: It,
     ) -> impl 'static + Future<Output = Result<()>> + use<It> {
         let mut futures = Vec::new();
         for edit_id in edit_ids {
@@ -1573,17 +1450,13 @@ impl Buffer {
     }
 
     pub fn wait_for_anchors<It: IntoIterator<Item = Anchor>>(
-        &mut self,
-        anchors: It,
+        &mut self, anchors: It,
     ) -> impl 'static + Future<Output = Result<()>> + use<It> {
         let mut futures = Vec::new();
         for anchor in anchors {
             if !self.version.observed(anchor.timestamp()) && !anchor.is_max() && !anchor.is_min() {
                 let (tx, rx) = oneshot::channel();
-                self.edit_id_resolvers
-                    .entry(anchor.timestamp())
-                    .or_default()
-                    .push(tx);
+                self.edit_id_resolvers.entry(anchor.timestamp()).or_default().push(tx);
                 futures.push(rx);
             }
         }
@@ -1599,8 +1472,7 @@ impl Buffer {
     }
 
     pub fn wait_for_version(
-        &mut self,
-        version: clock::Global,
+        &mut self, version: clock::Global,
     ) -> impl Future<Output = Result<()>> + use<> {
         let mut rx = None;
         if !self.snapshot.version.observed_all(&version) {
@@ -1624,12 +1496,7 @@ impl Buffer {
     }
 
     fn resolve_edit(&mut self, edit_id: clock::Lamport) {
-        for mut tx in self
-            .edit_id_resolvers
-            .remove(&edit_id)
-            .into_iter()
-            .flatten()
-        {
+        for mut tx in self.edit_id_resolvers.remove(&edit_id).into_iter().flatten() {
             tx.try_send(()).ok();
         }
     }
@@ -1651,20 +1518,12 @@ impl Buffer {
             .map(|(range, new_text)| (range.to_offset(&snapshot), new_text.into()))
             .collect();
         if edits.is_empty() {
-            return EditedBufferSnapshot {
-                base_version,
-                snapshot,
-                did_edit: false,
-            };
+            return EditedBufferSnapshot { base_version, snapshot, did_edit: false };
         }
         let timestamp = self.lamport_clock.tick();
         snapshot.apply_edit_internal(edits, timestamp);
         snapshot.version.observe(timestamp);
-        EditedBufferSnapshot {
-            base_version,
-            snapshot,
-            did_edit: true,
-        }
+        EditedBufferSnapshot { base_version, snapshot, did_edit: true }
     }
 
     pub fn fast_forward(&mut self, edited: EditedBufferSnapshot) {
@@ -1700,11 +1559,7 @@ impl Buffer {
             ranges.push(0..new_text.len());
         }
 
-        assert_eq!(
-            old_text[..ranges[0].start],
-            new_text[..ranges[0].start],
-            "invalid edit"
-        );
+        assert_eq!(old_text[..ranges[0].start], new_text[..ranges[0].start], "invalid edit");
 
         let mut delta = 0;
         let mut edits = Vec::new();
@@ -1721,20 +1576,14 @@ impl Buffer {
             };
 
             let inserted_len = inserted_range.len();
-            let deleted_len = old_text[old_start..]
-                .find(following_text)
-                .expect("invalid edit");
+            let deleted_len = old_text[old_start..].find(following_text).expect("invalid edit");
 
             let old_range = old_start..old_start + deleted_len;
             edits.push((old_range, new_text[inserted_range].to_string()));
             delta += inserted_len as isize - deleted_len as isize;
         }
 
-        assert_eq!(
-            old_text.len() as isize + delta,
-            new_text.len() as isize,
-            "invalid edit"
-        );
+        assert_eq!(old_text.len() as isize + delta, new_text.len() as isize, "invalid edit");
 
         edits
     }
@@ -1774,14 +1623,8 @@ impl Buffer {
         }
 
         let fragment_summary = self.snapshot.fragments.summary();
-        assert_eq!(
-            fragment_summary.text.visible,
-            self.snapshot.visible_text.len()
-        );
-        assert_eq!(
-            fragment_summary.text.deleted,
-            self.snapshot.deleted_text.len()
-        );
+        assert_eq!(fragment_summary.text.visible, self.snapshot.visible_text.len());
+        assert_eq!(fragment_summary.text.deleted, self.snapshot.deleted_text.len());
 
         assert!(!self.text().contains("\r\n"));
     }
@@ -1793,9 +1636,7 @@ impl Buffer {
     }
 
     pub fn get_random_edits<T>(
-        &self,
-        rng: &mut T,
-        edit_count: usize,
+        &self, rng: &mut T, edit_count: usize,
     ) -> Vec<(Range<usize>, Arc<str>)>
     where
         T: rand::Rng,
@@ -1819,9 +1660,7 @@ impl Buffer {
     }
 
     pub fn randomly_edit<T>(
-        &mut self,
-        rng: &mut T,
-        edit_count: usize,
+        &mut self, rng: &mut T, edit_count: usize,
     ) -> (Vec<(Range<usize>, Arc<str>)>, Operation)
     where
         T: rand::Rng,
@@ -1849,11 +1688,7 @@ impl Buffer {
         for _ in 0..rng.random_range(1..=5) {
             if let Some(entry) = self.history.undo_stack.choose(rng) {
                 let transaction = entry.transaction.clone();
-                log::info!(
-                    "undoing buffer {:?} transaction {:?}",
-                    self.replica_id,
-                    transaction
-                );
+                log::info!("undoing buffer {:?} transaction {:?}", self.replica_id, transaction);
                 ops.push(self.undo_or_redo(transaction));
             }
         }
@@ -1862,15 +1697,11 @@ impl Buffer {
 }
 
 fn push_fragments_for_insertion(
-    new_text: &str,
-    timestamp: clock::Lamport,
-    insertion_offset: &mut u32,
+    new_text: &str, timestamp: clock::Lamport, insertion_offset: &mut u32,
     new_fragments: &mut FragmentBuilder,
     new_insertions: &mut Vec<sum_tree::Edit<InsertionFragment>>,
-    insertion_slices: &mut Vec<InsertionSlice>,
-    new_ropes: &mut RopeBuilder,
-    next_fragment_id: &Locator,
-    edit_timestamp: clock::Lamport,
+    insertion_slices: &mut Vec<InsertionSlice>, new_ropes: &mut RopeBuilder,
+    next_fragment_id: &Locator, edit_timestamp: clock::Lamport,
 ) {
     let mut text_offset = 0;
     while text_offset < new_text.len() {
@@ -1914,9 +1745,7 @@ impl Deref for Buffer {
 
 impl BufferSnapshot {
     fn apply_edit_internal(
-        &mut self,
-        edits: Vec<(Range<usize>, Arc<str>)>,
-        timestamp: clock::Lamport,
+        &mut self, edits: Vec<(Range<usize>, Arc<str>)>, timestamp: clock::Lamport,
     ) -> (EditOperation, Patch<usize>) {
         let mut edits_patch = Patch::default();
         let mut edit_op = EditOperation {
@@ -2076,11 +1905,9 @@ impl BufferSnapshot {
     pub fn rope_for_version(&self, version: &clock::Global) -> Rope {
         let mut rope = Rope::new();
 
-        let mut cursor = self
-            .fragments
-            .filter::<_, FragmentTextSummary>(&None, move |summary| {
-                !version.observed_all(&summary.max_version)
-            });
+        let mut cursor = self.fragments.filter::<_, FragmentTextSummary>(&None, move |summary| {
+            !version.observed_all(&summary.max_version)
+        });
         cursor.next();
 
         let mut visible_cursor = self.visible_text.cursor(0);
@@ -2145,11 +1972,9 @@ impl BufferSnapshot {
     }
 
     pub fn reversed_chars_for_range<T: ToOffset>(
-        &self,
-        range: Range<T>,
+        &self, range: Range<T>,
     ) -> impl Iterator<Item = char> + '_ {
-        self.reversed_chunks_in_range(range)
-            .flat_map(|chunk| chunk.chars().rev())
+        self.reversed_chunks_in_range(range).flat_map(|chunk| chunk.chars().rev())
     }
 
     pub fn contains_str_at<T>(&self, position: T, needle: &str) -> bool
@@ -2177,9 +2002,7 @@ impl BufferSnapshot {
             .chain([needle.len()])
             .take_while(|&len| len <= offset)
             .filter(|&len| {
-                let left = self
-                    .chars_for_range(offset - len..offset)
-                    .flat_map(char::to_lowercase);
+                let left = self.chars_for_range(offset - len..offset).flat_map(char::to_lowercase);
                 let right = needle[..len].chars().flat_map(char::to_lowercase);
                 left.eq(right)
             })
@@ -2320,12 +2143,7 @@ impl BufferSnapshot {
         let row = row.min(self.max_point().row);
         let start = Point::new(row, 0);
         let end = self.clip_point(
-            Point::new(
-                row,
-                characters
-                    .saturating_mul(MAX_BYTES_IN_UTF_8)
-                    .saturating_add(1),
-            ),
+            Point::new(row, characters.saturating_mul(MAX_BYTES_IN_UTF_8).saturating_add(1)),
             Bias::Right,
         );
         let range = start..end;
@@ -2345,8 +2163,7 @@ impl BufferSnapshot {
     }
 
     pub fn line_indents_in_row_range(
-        &self,
-        row_range: Range<u32>,
+        &self, row_range: Range<u32>,
     ) -> impl Iterator<Item = (u32, LineIndent)> + '_ {
         let start = Point::new(row_range.start, 0).to_offset(self);
         let end = Point::new(row_range.end, self.line_len(row_range.end)).to_offset(self);
@@ -2368,8 +2185,7 @@ impl BufferSnapshot {
 
     /// Returns the line indents in the given row range, exclusive of end row, in reversed order.
     pub fn reversed_line_indents_in_row_range(
-        &self,
-        row_range: Range<u32>,
+        &self, row_range: Range<u32>,
     ) -> impl Iterator<Item = (u32, LineIndent)> + '_ {
         let start = Point::new(row_range.start, 0).to_offset(self);
 
@@ -2424,9 +2240,7 @@ impl BufferSnapshot {
     where
         D: TextDimension,
     {
-        self.visible_text
-            .cursor(range.start.to_offset(self))
-            .summary(range.end.to_offset(self))
+        self.visible_text.cursor(range.start.to_offset(self)).summary(range.end.to_offset(self))
     }
 
     pub fn summaries_for_anchors<'a, D, A>(&'a self, anchors: A) -> impl 'a + Iterator<Item = D>
@@ -2435,13 +2249,11 @@ impl BufferSnapshot {
         A: 'a + IntoIterator<Item = Anchor>,
     {
         let anchors = anchors.into_iter();
-        self.summaries_for_anchors_with_payload::<D, _, ()>(anchors.map(|a| (a, ())))
-            .map(|d| d.0)
+        self.summaries_for_anchors_with_payload::<D, _, ()>(anchors.map(|a| (a, ()))).map(|d| d.0)
     }
 
     pub fn summaries_for_anchors_with_payload<'a, D, A, T>(
-        &'a self,
-        anchors: A,
+        &'a self, anchors: A,
     ) -> impl 'a + Iterator<Item = (D, T)>
     where
         D: 'a + TextDimension,
@@ -2451,8 +2263,7 @@ impl BufferSnapshot {
     }
 
     pub fn summaries_for_anchors_unordered<'a, D, A>(
-        &'a self,
-        anchors: A,
+        &'a self, anchors: A,
     ) -> impl 'a + Iterator<Item = D>
     where
         D: 'a + TextDimension,
@@ -2465,17 +2276,15 @@ impl BufferSnapshot {
     }
 
     fn summaries_for_anchors_with_payload_impl<'a, D, A, T, const ALLOW_BACKWARDS: bool>(
-        &'a self,
-        anchors: A,
+        &'a self, anchors: A,
     ) -> impl 'a + Iterator<Item = (D, T)>
     where
         D: 'a + TextDimension,
         A: 'a + IntoIterator<Item = (Anchor, T)>,
     {
         let anchors = anchors.into_iter();
-        let mut fragment_cursor = self
-            .fragments
-            .cursor::<Dimensions<Option<&Locator>, usize>>(&None);
+        let mut fragment_cursor =
+            self.fragments.cursor::<Dimensions<Option<&Locator>, usize>>(&None);
         let mut text_cursor = self.visible_text.cursor(0);
         let mut position = D::zero(());
 
@@ -2561,13 +2370,11 @@ impl BufferSnapshot {
                 self.panic_bad_anchor(anchor);
             };
 
-            let (start, _, item) = self
-                .fragments
-                .find::<Dimensions<Option<&Locator>, usize>, _>(
-                    &None,
-                    &Some(&insertion.fragment_id),
-                    Bias::Left,
-                );
+            let (start, _, item) = self.fragments.find::<Dimensions<Option<&Locator>, usize>, _>(
+                &None,
+                &Some(&insertion.fragment_id),
+                Bias::Left,
+            );
             let fragment = item.unwrap();
             let mut fragment_offset = start.1;
             if fragment.visible {
@@ -2598,8 +2405,7 @@ impl BufferSnapshot {
     }
 
     fn fragment_id_for_anchor(&self, anchor: &Anchor) -> &Locator {
-        self.try_fragment_id_for_anchor(anchor)
-            .unwrap_or_else(|| self.panic_bad_anchor(anchor))
+        self.try_fragment_id_for_anchor(anchor).unwrap_or_else(|| self.panic_bad_anchor(anchor))
     }
 
     fn try_fragment_id_for_anchor(&self, anchor: &Anchor) -> Option<&Locator> {
@@ -2617,10 +2423,8 @@ impl BufferSnapshot {
     }
 
     fn try_find_fragment(&self, anchor: &Anchor) -> Option<&InsertionFragment> {
-        let anchor_key = InsertionFragmentKey {
-            timestamp: anchor.timestamp(),
-            split_offset: anchor.offset,
-        };
+        let anchor_key =
+            InsertionFragmentKey { timestamp: anchor.timestamp(), split_offset: anchor.offset };
         match self.insertions.find_with_prev::<InsertionFragmentKey, _>(
             (),
             &anchor_key,
@@ -2674,10 +2478,7 @@ impl BufferSnapshot {
         {
             Anchor::max_for_buffer(self.remote_id)
         } else {
-            if !self
-                .visible_text
-                .assert_char_boundary::<{ cfg!(debug_assertions) }>(offset)
-            {
+            if !self.visible_text.assert_char_boundary::<{ cfg!(debug_assertions) }>(offset) {
                 offset = match bias {
                     Bias::Left => self.visible_text.floor_char_boundary(offset),
                     Bias::Right => self.visible_text.ceil_char_boundary(offset),
@@ -2686,11 +2487,7 @@ impl BufferSnapshot {
             let (start, _, item) = self.fragments.find::<usize, _>(&None, &offset, bias);
             let Some(fragment) = item else {
                 // We got a bad offset, likely out of bounds
-                debug_panic!(
-                    "Failed to find fragment at offset {} (len: {})",
-                    offset,
-                    self.len()
-                );
+                debug_panic!("Failed to find fragment at offset {} (len: {})", offset, self.len());
                 return Anchor::max_for_buffer(self.remote_id);
             };
             let overshoot = offset - start;
@@ -2725,8 +2522,7 @@ impl BufferSnapshot {
     }
 
     pub fn edits_since<'a, D>(
-        &'a self,
-        since: &'a clock::Global,
+        &'a self, since: &'a clock::Global,
     ) -> impl 'a + Iterator<Item = Edit<D>>
     where
         D: TextDimension + Ord,
@@ -2738,8 +2534,7 @@ impl BufferSnapshot {
     }
 
     pub fn anchored_edits_since<'a, D>(
-        &'a self,
-        since: &'a clock::Global,
+        &'a self, since: &'a clock::Global,
     ) -> impl 'a + Iterator<Item = (Edit<D>, Range<Anchor>)>
     where
         D: TextDimension + Ord,
@@ -2751,21 +2546,16 @@ impl BufferSnapshot {
     }
 
     pub fn edits_since_in_range<'a, D>(
-        &'a self,
-        since: &'a clock::Global,
-        range: Range<Anchor>,
+        &'a self, since: &'a clock::Global, range: Range<Anchor>,
     ) -> impl 'a + Iterator<Item = Edit<D>>
     where
         D: TextDimension + Ord,
     {
-        self.anchored_edits_since_in_range(since, range)
-            .map(|item| item.0)
+        self.anchored_edits_since_in_range(since, range).map(|item| item.0)
     }
 
     pub fn anchored_edits_since_in_range<'a, D>(
-        &'a self,
-        since: &'a clock::Global,
-        range: Range<Anchor>,
+        &'a self, since: &'a clock::Global, range: Range<Anchor>,
     ) -> impl 'a + Iterator<Item = (Edit<D>, Range<Anchor>)>
     where
         D: TextDimension + Ord,
@@ -2773,15 +2563,13 @@ impl BufferSnapshot {
         if *since == self.version {
             return None.into_iter().flatten();
         }
-        let mut cursor = self.fragments.filter(&None, move |summary| {
-            !since.observed_all(&summary.max_version)
-        });
+        let mut cursor =
+            self.fragments.filter(&None, move |summary| !since.observed_all(&summary.max_version));
         cursor.next();
         let fragments_cursor = Some(cursor);
         let start_fragment_id = self.fragment_id_for_anchor(&range.start);
-        let (start, _, item) = self
-            .fragments
-            .find::<Dimensions<Option<&Locator>, FragmentTextSummary>, _>(
+        let (start, _, item) =
+            self.fragments.find::<Dimensions<Option<&Locator>, FragmentTextSummary>, _>(
                 &None,
                 &Some(start_fragment_id),
                 Bias::Left,
@@ -2864,9 +2652,7 @@ impl BufferSnapshot {
     /// Converts the given sequence of offsets into their corresponding offsets
     /// at a prior version of this buffer.
     pub fn offsets_to_version<'a>(
-        &'a self,
-        offsets: impl 'a + IntoIterator<Item = usize>,
-        version: &'a clock::Global,
+        &'a self, offsets: impl 'a + IntoIterator<Item = usize>, version: &'a clock::Global,
     ) -> impl 'a + Iterator<Item = usize> {
         let mut edits = self.edits_since(version).peekable();
         let mut last_old_end = 0;
@@ -2955,8 +2741,7 @@ impl FragmentBuilder {
         }
     }
     fn push(&mut self, fragment: Fragment, cx: &Option<clock::Global>) {
-        self.summary
-            .add_summary(&sum_tree::Item::summary(&fragment, cx), cx);
+        self.summary.add_summary(&sum_tree::Item::summary(&fragment, cx), cx);
         match self.chunks.last_mut() {
             Some(FragmentChunk::Loose(fragments)) => fragments.push(fragment),
             _ => self.chunks.push(FragmentChunk::Loose(vec![fragment])),
@@ -3016,11 +2801,9 @@ impl<'a> RopeBuilder<'a> {
 
     fn push(&mut self, len: usize, was_visible: bool, is_visible: bool) {
         let text = if was_visible {
-            self.old_visible_cursor
-                .slice(self.old_visible_cursor.offset() + len)
+            self.old_visible_cursor.slice(self.old_visible_cursor.offset() + len)
         } else {
-            self.old_deleted_cursor
-                .slice(self.old_deleted_cursor.offset() + len)
+            self.old_deleted_cursor.slice(self.old_deleted_cursor.offset() + len)
         };
         if is_visible {
             self.new_visible.append(text);
@@ -3061,10 +2844,7 @@ impl<D: TextDimension + Ord, F: FnMut(&FragmentSummary) -> bool> Iterator for Ed
                 self.new_end.add_assign(&summary);
             }
 
-            if pending_edit
-                .as_ref()
-                .is_some_and(|(change, _)| change.new.end < self.new_end)
-            {
+            if pending_edit.as_ref().is_some_and(|(change, _)| change.new.end < self.new_end) {
                 break;
             }
 
@@ -3099,10 +2879,7 @@ impl<D: TextDimension + Ord, F: FnMut(&FragmentSummary) -> bool> Iterator for Ed
                     range.end = end_anchor;
                 } else {
                     pending_edit = Some((
-                        Edit {
-                            old: self.old_end..self.old_end,
-                            new: self.new_end..new_end,
-                        },
+                        Edit { old: self.old_end..self.old_end, new: self.new_end..new_end },
                         start_anchor..end_anchor,
                     ));
                 }
@@ -3129,10 +2906,7 @@ impl<D: TextDimension + Ord, F: FnMut(&FragmentSummary) -> bool> Iterator for Ed
                     range.end = end_anchor;
                 } else {
                     pending_edit = Some((
-                        Edit {
-                            old: self.old_end..old_end,
-                            new: self.new_end..self.new_end,
-                        },
+                        Edit { old: self.old_end..old_end, new: self.new_end..self.new_end },
                         start_anchor..end_anchor,
                     ));
                 }
@@ -3154,10 +2928,7 @@ impl Fragment {
 
     fn was_visible(&self, version: &clock::Global, undos: &UndoMap) -> bool {
         (version.observed(self.timestamp) && !undos.was_undone(self.timestamp, version))
-            && self
-                .deletions
-                .iter()
-                .all(|d| !version.observed(*d) || undos.was_undone(*d, version))
+            && self.deletions.iter().all(|d| !version.observed(*d) || undos.was_undone(*d, version))
     }
 }
 
@@ -3178,10 +2949,7 @@ impl sum_tree::Item for Fragment {
         if self.visible {
             FragmentSummary {
                 max_id: self.id.clone(),
-                text: FragmentTextSummary {
-                    visible: self.len as usize,
-                    deleted: 0,
-                },
+                text: FragmentTextSummary { visible: self.len as usize, deleted: 0 },
                 max_version,
                 min_insertion_version,
                 max_insertion_version,
@@ -3189,10 +2957,7 @@ impl sum_tree::Item for Fragment {
         } else {
             FragmentSummary {
                 max_id: self.id.clone(),
-                text: FragmentTextSummary {
-                    visible: 0,
-                    deleted: self.len as usize,
-                },
+                text: FragmentTextSummary { visible: 0, deleted: self.len as usize },
                 max_version,
                 min_insertion_version,
                 max_insertion_version,
@@ -3213,10 +2978,8 @@ impl sum_tree::Summary for FragmentSummary {
         self.text.visible += &other.text.visible;
         self.text.deleted += &other.text.deleted;
         self.max_version.join(&other.max_version);
-        self.min_insertion_version
-            .meet(&other.min_insertion_version);
-        self.max_insertion_version
-            .join(&other.max_insertion_version);
+        self.min_insertion_version.meet(&other.min_insertion_version);
+        self.max_insertion_version.join(&other.max_insertion_version);
     }
 }
 
@@ -3236,10 +2999,7 @@ impl sum_tree::Item for InsertionFragment {
     type Summary = InsertionFragmentKey;
 
     fn summary(&self, _cx: ()) -> Self::Summary {
-        InsertionFragmentKey {
-            timestamp: self.timestamp,
-            split_offset: self.split_offset,
-        }
+        InsertionFragmentKey { timestamp: self.timestamp, split_offset: self.split_offset }
     }
 }
 
@@ -3267,10 +3027,7 @@ impl InsertionFragment {
 
 impl sum_tree::ContextLessSummary for InsertionFragmentKey {
     fn zero() -> Self {
-        InsertionFragmentKey {
-            timestamp: Lamport::MIN,
-            split_offset: 0,
-        }
+        InsertionFragmentKey { timestamp: Lamport::MIN, split_offset: 0 }
     }
 
     fn add_summary(&mut self, summary: &Self) {
@@ -3336,9 +3093,7 @@ impl<'a> sum_tree::Dimension<'a, FragmentSummary> for Option<&'a Locator> {
 
 impl sum_tree::SeekTarget<'_, FragmentSummary, FragmentTextSummary> for usize {
     fn cmp(
-        &self,
-        cursor_location: &FragmentTextSummary,
-        _: &Option<clock::Global>,
+        &self, cursor_location: &FragmentTextSummary, _: &Option<clock::Global>,
     ) -> cmp::Ordering {
         Ord::cmp(self, &cursor_location.visible)
     }
@@ -3352,11 +3107,7 @@ enum VersionedFullOffset {
 
 impl VersionedFullOffset {
     fn full_offset(&self) -> FullOffset {
-        if let Self::Offset(position) = self {
-            *position
-        } else {
-            panic!("invalid version")
-        }
+        if let Self::Offset(position) = self { *position } else { panic!("invalid version") }
     }
 }
 
@@ -3430,15 +3181,11 @@ pub trait ToOffset {
     fn to_offset(&self, snapshot: &BufferSnapshot) -> usize;
     /// Turns this point into the next offset in the buffer that comes after this, respecting utf8 boundaries.
     fn to_next_offset(&self, snapshot: &BufferSnapshot) -> usize {
-        snapshot
-            .visible_text
-            .ceil_char_boundary(self.to_offset(snapshot) + 1)
+        snapshot.visible_text.ceil_char_boundary(self.to_offset(snapshot) + 1)
     }
     /// Turns this point into the previous offset in the buffer that comes before this, respecting utf8 boundaries.
     fn to_previous_offset(&self, snapshot: &BufferSnapshot) -> usize {
-        snapshot
-            .visible_text
-            .floor_char_boundary(self.to_offset(snapshot).saturating_sub(1))
+        snapshot.visible_text.floor_char_boundary(self.to_offset(snapshot).saturating_sub(1))
     }
 }
 
@@ -3452,10 +3199,7 @@ impl ToOffset for Point {
 impl ToOffset for usize {
     #[track_caller]
     fn to_offset(&self, snapshot: &BufferSnapshot) -> usize {
-        if !snapshot
-            .as_rope()
-            .assert_char_boundary::<{ cfg!(debug_assertions) }>(*self)
-        {
+        if !snapshot.as_rope().assert_char_boundary::<{ cfg!(debug_assertions) }>(*self) {
             snapshot.as_rope().floor_char_boundary(*self)
         } else {
             *self
@@ -3650,11 +3394,7 @@ impl LineEnding {
         }
 
         if let Some(ix) = text[..max_ix].find(['\n']) {
-            if ix > 0 && text.as_bytes()[ix - 1] == b'\r' {
-                Self::Windows
-            } else {
-                Self::Unix
-            }
+            if ix > 0 && text.as_bytes()[ix - 1] == b'\r' { Self::Windows } else { Self::Unix }
         } else {
             Self::default()
         }
@@ -3709,11 +3449,7 @@ pub fn chunks_with_line_ending(rope: &Rope, line_ending: LineEnding) -> impl Ite
         chunk
             .lines()
             .flat_map(move |line| {
-                let ending = if newline {
-                    Some(line_ending.as_str())
-                } else {
-                    None
-                };
+                let ending = if newline { Some(line_ending.as_str()) } else { None };
                 newline = true;
                 ending.into_iter().chain([line])
             })
@@ -3767,34 +3503,21 @@ pub mod debug {
         }
 
         pub fn insert<K: Hash + 'static>(
-            &mut self,
-            key: &K,
-            ranges: Vec<Range<Anchor>>,
-            value: Arc<str>,
+            &mut self, key: &K, ranges: Vec<Range<Anchor>>, value: Arc<str>,
         ) {
-            let occurrence_index = *self
-                .key_to_occurrence_index
-                .entry(Key::new(key))
-                .or_insert_with(|| {
+            let occurrence_index =
+                *self.key_to_occurrence_index.entry(Key::new(key)).or_insert_with(|| {
                     let occurrence_index = self.next_occurrence_index;
                     self.next_occurrence_index += 1;
                     occurrence_index
                 });
             let key = Key::new(key);
-            let existing = self
-                .ranges
-                .iter()
-                .enumerate()
-                .rfind(|(_, existing)| existing.key == key);
+            let existing =
+                self.ranges.iter().enumerate().rfind(|(_, existing)| existing.key == key);
             if let Some((existing_ix, _)) = existing {
                 self.ranges.remove(existing_ix);
             }
-            self.ranges.push(DebugRange {
-                ranges,
-                key,
-                value,
-                occurrence_index,
-            });
+            self.ranges.push(DebugRange { ranges, key, value, occurrence_index });
         }
 
         pub fn remove<K: Hash + 'static>(&mut self, key: &K) {
@@ -3802,19 +3525,15 @@ pub mod debug {
         }
 
         fn remove_impl(&mut self, key: &Key) {
-            let existing = self
-                .ranges
-                .iter()
-                .enumerate()
-                .rfind(|(_, existing)| &existing.key == key);
+            let existing =
+                self.ranges.iter().enumerate().rfind(|(_, existing)| &existing.key == key);
             if let Some((existing_ix, _)) = existing {
                 self.ranges.remove(existing_ix);
             }
         }
 
         pub fn remove_all_with_key_type<K: 'static>(&mut self) {
-            self.ranges
-                .retain(|item| item.key.type_id != TypeId::of::<K>());
+            self.ranges.retain(|item| item.key.type_id != TypeId::of::<K>());
         }
     }
 
@@ -3823,10 +3542,7 @@ pub mod debug {
             let type_id = TypeId::of::<K>();
             let mut hasher = collections::FxHasher::default();
             key.hash(&mut hasher);
-            Key {
-                type_id,
-                hash: hasher.finish(),
-            }
+            Key { type_id, hash: hasher.finish() }
         }
     }
 

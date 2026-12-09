@@ -77,9 +77,7 @@ impl Clone for Global {
     fn clone(&self) -> Self {
         // We manually implement clone to avoid the overhead of SmallVec's clone implementation.
         // Using `from_slice` is faster than `clone` for SmallVec as we can use our `Copy` implementation of u32.
-        Self {
-            values: SmallVec::from_slice(&self.values),
-        }
+        Self { values: SmallVec::from_slice(&self.values) }
     }
 
     fn clone_from(&mut self, source: &Self) {
@@ -171,18 +169,12 @@ impl Global {
         if self.values.len() < other.values.len() {
             return false;
         }
-        self.iter()
-            .zip(other.iter())
-            .all(|(left, right)| left.value >= right.value)
+        self.iter().zip(other.iter()).all(|(left, right)| left.value >= right.value)
     }
 
     pub fn changed_since(&self, other: &Self) -> bool {
         self.values.len() > other.values.len()
-            || self
-                .values
-                .iter()
-                .zip(other.values.iter())
-                .any(|(left, right)| left > right)
+            || self.values.iter().zip(other.values.iter()).any(|(left, right)| left > right)
     }
 
     pub fn most_recent(&self) -> Option<Lamport> {
@@ -191,13 +183,10 @@ impl Global {
 
     /// Iterates all replicas observed by this global as well as any unobserved replicas whose ID is lower than the highest observed replica.
     pub fn iter(&self) -> impl Iterator<Item = Lamport> + '_ {
-        self.values
-            .iter()
-            .enumerate()
-            .map(|(replica_id, seq)| Lamport {
-                replica_id: ReplicaId(replica_id as u16),
-                value: *seq,
-            })
+        self.values.iter().enumerate().map(|(replica_id, seq)| Lamport {
+            replica_id: ReplicaId(replica_id as u16),
+            value: *seq,
+        })
     }
 }
 
@@ -214,9 +203,7 @@ impl FromIterator<Lamport> for Global {
 impl Ord for Lamport {
     fn cmp(&self, other: &Self) -> Ordering {
         // Use the replica id to break ties between concurrent events.
-        self.value
-            .cmp(&other.value)
-            .then_with(|| self.replica_id.cmp(&other.replica_id))
+        self.value.cmp(&other.value).then_with(|| self.replica_id.cmp(&other.replica_id))
     }
 }
 
@@ -227,21 +214,12 @@ impl PartialOrd for Lamport {
 }
 
 impl Lamport {
-    pub const MIN: Self = Self {
-        replica_id: ReplicaId(u16::MIN),
-        value: Seq::MIN,
-    };
+    pub const MIN: Self = Self { replica_id: ReplicaId(u16::MIN), value: Seq::MIN };
 
-    pub const MAX: Self = Self {
-        replica_id: ReplicaId(u16::MAX),
-        value: Seq::MAX,
-    };
+    pub const MAX: Self = Self { replica_id: ReplicaId(u16::MAX), value: Seq::MAX };
 
     pub fn new(replica_id: ReplicaId) -> Self {
-        Self {
-            value: 1,
-            replica_id,
-        }
+        Self { value: 1, replica_id }
     }
 
     pub fn as_u64(self) -> u64 {

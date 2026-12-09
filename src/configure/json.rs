@@ -50,7 +50,11 @@ impl Render for JsonRender {
         }
 
         let parsed = self.parsed.as_ref().map(|(_, value)| value);
-        let mut area = egui::ScrollArea::vertical().id_salt("json-view");
+        let mut area = super::scroll_rail::area(
+            ui,
+            "json-view",
+            egui::ScrollArea::vertical().id_salt("json-view"),
+        );
         if pending {
             area = area.vertical_scroll_offset(offset);
         }
@@ -70,6 +74,13 @@ impl Render for JsonRender {
             }
             None => {}
         });
+        super::scroll_rail::show(
+            ui,
+            "json-view",
+            ui.clip_rect(),
+            scroll.state.clamped_offset().y,
+            scroll.content_size.y,
+        );
         let scrolled = scroll.state.clamped_offset().y;
 
         view.scroll_offset = scrolled;

@@ -33,8 +33,7 @@ fn test_entry_or_insert_with() {
 fn test_entry_or_insert_with_not_called_when_occupied() {
     let mut map: VecMap<&str, i32> = VecMap::new();
     map.entry("a").or_insert(1);
-    map.entry("a")
-        .or_insert_with(|| panic!("should not be called"));
+    map.entry("a").or_insert_with(|| panic!("should not be called"));
     assert_eq!(map.iter().collect::<Vec<_>>(), vec![(&"a", &1)]);
 }
 
@@ -42,10 +41,7 @@ fn test_entry_or_insert_with_not_called_when_occupied() {
 fn test_entry_or_insert_with_key() {
     let mut map: VecMap<&str, String> = VecMap::new();
     map.entry("hello").or_insert_with_key(|k| k.to_uppercase());
-    assert_eq!(
-        map.iter().collect::<Vec<_>>(),
-        vec![(&"hello", &"HELLO".to_string())]
-    );
+    assert_eq!(map.iter().collect::<Vec<_>>(), vec![(&"hello", &"HELLO".to_string())]);
 }
 
 #[test]
@@ -77,10 +73,7 @@ fn test_insertion_order_preserved() {
     map.entry("b").or_insert(2);
     map.entry("a").or_insert(1);
     map.entry("c").or_insert(3);
-    assert_eq!(
-        map.iter().collect::<Vec<_>>(),
-        vec![(&"b", &2), (&"a", &1), (&"c", &3)]
-    );
+    assert_eq!(map.iter().collect::<Vec<_>>(), vec![(&"b", &2), (&"a", &1), (&"c", &3)]);
 }
 
 #[test]
@@ -109,10 +102,7 @@ struct CountedKey {
 impl Clone for CountedKey {
     fn clone(&self) -> Self {
         self.clone_count.set(self.clone_count.get() + 1);
-        CountedKey {
-            value: self.value.clone(),
-            clone_count: self.clone_count.clone(),
-        }
+        CountedKey { value: self.value.clone(), clone_count: self.clone_count.clone() }
     }
 }
 
@@ -137,10 +127,7 @@ fn test_entry_ref_occupied_or_insert_keeps_existing() {
 #[test]
 fn test_entry_ref_key_not_cloned_when_occupied() {
     let clone_count = Rc::new(Cell::new(0));
-    let key = CountedKey {
-        value: "a".to_string(),
-        clone_count: clone_count.clone(),
-    };
+    let key = CountedKey { value: "a".to_string(), clone_count: clone_count.clone() };
 
     let mut map: VecMap<CountedKey, i32> = VecMap::new();
     map.entry_ref(&key).or_insert(1);
@@ -154,10 +141,7 @@ fn test_entry_ref_key_not_cloned_when_occupied() {
 #[test]
 fn test_entry_ref_key_cloned_exactly_once_on_vacant_insert() {
     let clone_count = Rc::new(Cell::new(0));
-    let key = CountedKey {
-        value: "a".to_string(),
-        clone_count: clone_count.clone(),
-    };
+    let key = CountedKey { value: "a".to_string(), clone_count: clone_count.clone() };
 
     let mut map: VecMap<CountedKey, i32> = VecMap::new();
     map.entry_ref(&key).or_insert(1);
@@ -169,10 +153,7 @@ fn test_entry_ref_or_insert_with_key() {
     let mut map: VecMap<String, String> = VecMap::new();
     let key = "hello".to_string();
     map.entry_ref(&key).or_insert_with_key(|k| k.to_uppercase());
-    assert_eq!(
-        map.iter().collect::<Vec<_>>(),
-        vec![(&"hello".to_string(), &"HELLO".to_string())]
-    );
+    assert_eq!(map.iter().collect::<Vec<_>>(), vec![(&"hello".to_string(), &"HELLO".to_string())]);
 }
 
 #[test]
@@ -180,8 +161,7 @@ fn test_entry_ref_or_insert_with_not_called_when_occupied() {
     let mut map: VecMap<String, i32> = VecMap::new();
     let key = "a".to_string();
     map.entry_ref(&key).or_insert(1);
-    map.entry_ref(&key)
-        .or_insert_with(|| panic!("should not be called"));
+    map.entry_ref(&key).or_insert_with(|| panic!("should not be called"));
     assert_eq!(map.iter().collect::<Vec<_>>(), vec![(&key, &1)]);
 }
 

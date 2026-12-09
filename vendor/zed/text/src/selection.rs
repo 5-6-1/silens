@@ -26,20 +26,12 @@ pub struct Selection<T> {
 impl<T: Clone> Selection<T> {
     /// A place where the selection had stopped at.
     pub fn head(&self) -> T {
-        if self.reversed {
-            self.start.clone()
-        } else {
-            self.end.clone()
-        }
+        if self.reversed { self.start.clone() } else { self.end.clone() }
     }
 
     /// A place where selection was initiated from.
     pub fn tail(&self) -> T {
-        if self.reversed {
-            self.end.clone()
-        } else {
-            self.start.clone()
-        }
+        if self.reversed { self.end.clone() } else { self.start.clone() }
     }
 
     pub fn map<F, S>(&self, f: F) -> Selection<S>
@@ -139,13 +131,7 @@ impl<T: std::ops::Sub + Copy> Selection<T> {
 impl<T: Copy + Eq> Selection<T> {
     #[cfg(feature = "test-support")]
     pub fn from_offset(offset: T) -> Self {
-        Selection {
-            id: 0,
-            start: offset,
-            end: offset,
-            goal: SelectionGoal::None,
-            reversed: false,
-        }
+        Selection { id: 0, start: offset, end: offset, goal: SelectionGoal::None, reversed: false }
     }
 
     pub fn equals(&self, offset_range: &Range<T>) -> bool {
@@ -155,8 +141,7 @@ impl<T: Copy + Eq> Selection<T> {
 
 impl Selection<Anchor> {
     pub fn resolve<'a, D: 'a + TextDimension>(
-        &'a self,
-        snapshot: &'a BufferSnapshot,
+        &'a self, snapshot: &'a BufferSnapshot,
     ) -> Selection<D> {
         Selection {
             id: self.id,

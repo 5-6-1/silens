@@ -15,9 +15,7 @@ impl Clone for Locator {
     fn clone(&self) -> Self {
         // We manually implement clone to avoid the overhead of SmallVec's clone implementation.
         // Using `from_slice` is faster than `clone` for SmallVec as we can use our `Copy` implementation of u64.
-        Self {
-            0: SmallVec::from_slice(&self.0),
-        }
+        Self { 0: SmallVec::from_slice(&self.0) }
     }
 
     fn clone_from(&mut self, source: &Self) {
@@ -116,16 +114,10 @@ mod tests {
         let mut lhs = Default::default();
         let mut rhs = Default::default();
         while lhs == rhs {
-            lhs = Locator(
-                (0..rng.random_range(1..=5))
-                    .map(|_| rng.random_range(0..=100))
-                    .collect(),
-            );
-            rhs = Locator(
-                (0..rng.random_range(1..=5))
-                    .map(|_| rng.random_range(0..=100))
-                    .collect(),
-            );
+            lhs =
+                Locator((0..rng.random_range(1..=5)).map(|_| rng.random_range(0..=100)).collect());
+            rhs =
+                Locator((0..rng.random_range(1..=5)).map(|_| rng.random_range(0..=100)).collect());
         }
 
         if lhs > rhs {

@@ -22,16 +22,11 @@ pub struct VecMap<K, V> {
 
 impl<K, V> VecMap<K, V> {
     pub fn new() -> Self {
-        Self {
-            keys: Vec::new(),
-            values: Vec::new(),
-        }
+        Self { keys: Vec::new(), values: Vec::new() }
     }
 
     pub fn iter(&self) -> Iter<'_, K, V> {
-        Iter {
-            iter: self.keys.iter().zip(self.values.iter()),
-        }
+        Iter { iter: self.keys.iter().zip(self.values.iter()) }
     }
 }
 

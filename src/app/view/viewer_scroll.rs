@@ -71,6 +71,20 @@ pub(crate) fn show(
     if max_offset <= 0.0 {
         return Drag::None;
     }
+    let fraction = (visible_rows.max(1) as f32 / total_rows.max(1) as f32).clamp(0.0, 1.0);
+    draw(ui, painter, viewport, offset, max_offset, fraction, width)
+}
+
+/// The bar itself, for callers that measure the viewport in points rather than rows.
+///
+/// `fraction` is how much of the content is on screen (0..=1); the thumb is that share of the
+/// track, so a short document gets a long thumb. The scroll areas in `configure` use this: they
+/// know their own rect and content height, and the text viewer reaches it through [`show`].
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn draw(
+    ui: &egui::Ui, painter: &egui::Painter, viewport: Rect, offset: f32, max_offset: f32,
+    fraction: f32, width: f32,
+) -> Drag {
     // At rest the bar is a hairline; near the pointer it grows to the full track (`Look`).
     let width = width.clamp(super::scroll_look::IDLE, TRACK);
     let hot = width > super::scroll_look::IDLE + 1.0;
@@ -86,9 +100,6 @@ pub(crate) fn show(
     }
 
     // The thumb is proportional, but never thinner than a grabbable stub.
-    let visible = visible_rows.max(1) as f32;
-    let total = total_rows.max(1) as f32;
-    let fraction = (visible / total).clamp(0.0, 1.0);
     let thumb_h = (track.height() * fraction).max(THUMB_MIN).min(track.height());
     let travel = (track.height() - thumb_h).max(0.0);
     let position = if max_offset > 0.0 { (offset / max_offset).clamp(0.0, 1.0) } else { 0.0 };

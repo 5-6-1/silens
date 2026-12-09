@@ -92,9 +92,7 @@ impl Anchor {
         let fragment_id_comparison = if self.timestamp() == other.timestamp() {
             Ordering::Equal
         } else {
-            buffer
-                .fragment_id_for_anchor(self)
-                .cmp(buffer.fragment_id_for_anchor(other))
+            buffer.fragment_id_for_anchor(self).cmp(buffer.fragment_id_for_anchor(other))
         };
 
         fragment_id_comparison
@@ -103,19 +101,11 @@ impl Anchor {
     }
 
     pub fn min<'a>(&'a self, other: &'a Self, buffer: &BufferSnapshot) -> &'a Self {
-        if self.cmp(other, buffer).is_le() {
-            self
-        } else {
-            other
-        }
+        if self.cmp(other, buffer).is_le() { self } else { other }
     }
 
     pub fn max<'a>(&'a self, other: &'a Self, buffer: &BufferSnapshot) -> &'a Self {
-        if self.cmp(other, buffer).is_ge() {
-            self
-        } else {
-            other
-        }
+        if self.cmp(other, buffer).is_ge() { self } else { other }
     }
 
     pub fn bias(&self, bias: Bias, buffer: &BufferSnapshot) -> Anchor {
@@ -156,13 +146,11 @@ impl Anchor {
             let Some(fragment_id) = buffer.try_fragment_id_for_anchor(self) else {
                 return false;
             };
-            let (.., item) = buffer
-                .fragments
-                .find::<Dimensions<Option<&Locator>, usize>, _>(
-                    &None,
-                    &Some(fragment_id),
-                    Bias::Left,
-                );
+            let (.., item) = buffer.fragments.find::<Dimensions<Option<&Locator>, usize>, _>(
+                &None,
+                &Some(fragment_id),
+                Bias::Left,
+            );
             item.is_some_and(|fragment| fragment.visible)
         }
     }
@@ -181,10 +169,7 @@ impl Anchor {
 
     #[inline]
     pub fn timestamp(&self) -> clock::Lamport {
-        clock::Lamport {
-            replica_id: self.timestamp_replica_id,
-            value: self.timestamp_value,
-        }
+        clock::Lamport { replica_id: self.timestamp_replica_id, value: self.timestamp_value }
     }
 
     pub fn opaque_id(&self) -> [u8; 20] {

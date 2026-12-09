@@ -167,7 +167,14 @@ impl Render for MarkdownRender {
         let total = ui.available_width();
         let (outline_width, column, pad) = self.widths(total, &outline);
 
-        let mut area = egui::ScrollArea::vertical().id_salt("markdown-view");
+        // The body's own rect: the page may be drawn wider than the window, and the bar belongs
+        // on the edge of what is on screen.
+        let visible = ui.clip_rect();
+        let mut area = super::scroll_rail::area(
+            ui,
+            "markdown-view",
+            egui::ScrollArea::vertical().id_salt("markdown-view"),
+        );
         if pending {
             area = area.vertical_scroll_offset(offset);
         }
@@ -280,6 +287,13 @@ impl Render for MarkdownRender {
                     .inner;
                 page_frame::report(ui, start, bottom);
             });
+            super::scroll_rail::show(
+                &mut page_ui,
+                "markdown-view",
+                visible,
+                scroll.state.clamped_offset().y,
+                scroll.content_size.y,
+            );
             scrolled = scroll.state.clamped_offset().y;
         });
         if let Some(origin) = origin_seen {

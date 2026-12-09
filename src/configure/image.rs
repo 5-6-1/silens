@@ -62,7 +62,11 @@ impl ImageRender {
         // The SVG shows the same row, so one viewer's habit works in the other.
         super::zoom_row::row(ui, view, zoom * 100.0, width_air);
 
-        let mut area = egui::ScrollArea::both().id_salt("image-view");
+        let mut area = super::scroll_rail::area(
+            ui,
+            "image-view",
+            egui::ScrollArea::both().id_salt("image-view"),
+        );
         if pending {
             area = area.vertical_scroll_offset(offset);
         }
@@ -108,6 +112,13 @@ impl ImageRender {
                 ui.scroll_with_delta(-response.drag_delta());
             }
         });
+        super::scroll_rail::show(
+            ui,
+            "image-view",
+            ui.clip_rect(),
+            scroll.state.clamped_offset().y,
+            scroll.content_size.y,
+        );
         view.scroll_offset = scroll.state.clamped_offset().y;
         view.reached_end = true;
     }

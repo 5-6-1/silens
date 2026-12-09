@@ -16,11 +16,7 @@ struct Envelope<T: Clone> {
 
 impl<T: Clone, R: rand::Rng> Network<T, R> {
     pub fn new(rng: R) -> Self {
-        Network {
-            inboxes: BTreeMap::default(),
-            disconnected_peers: HashSet::default(),
-            rng,
-        }
+        Network { inboxes: BTreeMap::default(), disconnected_peers: HashSet::default(), rng }
     }
 
     pub fn add_peer(&mut self, id: ReplicaId) {
@@ -46,8 +42,7 @@ impl<T: Clone, R: rand::Rng> Network<T, R> {
     }
 
     pub fn replicate(&mut self, old_replica_id: ReplicaId, new_replica_id: ReplicaId) {
-        self.inboxes
-            .insert(new_replica_id, self.inboxes[&old_replica_id].clone());
+        self.inboxes.insert(new_replica_id, self.inboxes[&old_replica_id].clone());
     }
 
     pub fn is_idle(&self) -> bool {
@@ -67,12 +62,7 @@ impl<T: Clone, R: rand::Rng> Network<T, R> {
                     // message sent by this peer to simulate out-of-order delivery.
                     for _ in 0..self.rng.random_range(1..4) {
                         let insertion_index = self.rng.random_range(0..inbox.len() + 1);
-                        inbox.insert(
-                            insertion_index,
-                            Envelope {
-                                message: message.clone(),
-                            },
-                        );
+                        inbox.insert(insertion_index, Envelope { message: message.clone() });
                     }
                 }
             }
@@ -86,9 +76,6 @@ impl<T: Clone, R: rand::Rng> Network<T, R> {
     pub fn receive(&mut self, receiver: ReplicaId) -> Vec<T> {
         let inbox = self.inboxes.get_mut(&receiver).unwrap();
         let count = self.rng.random_range(0..inbox.len() + 1);
-        inbox
-            .drain(0..count)
-            .map(|envelope| envelope.message)
-            .collect()
+        inbox.drain(0..count).map(|envelope| envelope.message).collect()
     }
 }

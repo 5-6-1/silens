@@ -17,6 +17,7 @@ mod markdown_outline;
 mod markdown_outline_panel;
 mod overlay;
 pub(crate) mod plain;
+pub(crate) mod scroll_rail;
 mod svg;
 mod text;
 pub(crate) mod zoom_row;
