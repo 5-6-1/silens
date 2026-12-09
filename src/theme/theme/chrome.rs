@@ -13,10 +13,10 @@ use super::{Surface, border, hover, is_dark, radius_md, radius_sm, surface as le
 /// The shadow a floating surface casts. One value for all of them: the depth is the message.
 fn shadow() -> egui::epaint::Shadow {
     egui::epaint::Shadow {
-        offset: [0, 4],
-        blur: 16,
+        offset: [0, 6],
+        blur: 20,
         spread: 0,
-        color: egui::Color32::from_black_alpha(if is_dark() { 90 } else { 30 }),
+        color: egui::Color32::from_black_alpha(if is_dark() { 100 } else { 36 }),
     }
 }
 
@@ -25,7 +25,10 @@ fn shadow() -> egui::epaint::Shadow {
 /// The caller adds its own padding, because how roomy a card is follows what is inside it.
 pub(crate) fn floating() -> egui::Frame {
     egui::Frame::new()
-        .fill(level(Surface::High))
+        // The paper itself, lifted. A card that tinted itself upward used to read as a grey sticker
+        // on a white page; the hairline and the shadow already say "above", so the fill says
+        // nothing at all — which is the quieter thing for it to say.
+        .fill(level(Surface::Lowest))
         .stroke(egui::Stroke::new(1.0, border()))
         .corner_radius(radius_md())
         .shadow(shadow())
