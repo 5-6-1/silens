@@ -8,6 +8,9 @@
 use crate::app::typography::Family;
 use crate::*;
 
+use super::icons::{self, Glyph};
+use super::outline_panel::panel;
+
 impl App {
     /// The family the page is drawn with, as the 视图 popup names it in its grey column.
     pub(crate) fn family_label(&self) -> String {
@@ -59,60 +62,67 @@ impl App {
         }
     }
 
-    /// The 字体 sheet: every family drawn in itself, then the face the reader added.
-    pub(crate) fn font_sheet(&mut self, ctx: &egui::Context) {
+    /// The 字体 sheet: the four families, each drawn in itself, and the face the reader added.
+    ///
+    /// It is the card the outline and the message log float in — one header, one body — and the
+    /// header says which family is in force, so the answer is readable before the rows are.
+    pub(crate) fn font_sheet(&mut self, ui: &egui::Ui) {
         if !self.show_font_sheet {
             return;
         }
-        let mut open = true;
         let mut chosen: Option<Family> = None;
         let mut pick = false;
-        egui::Window::new("字体")
-            .open(&mut open)
-            .fixed_size([430.0, 268.0])
-            .resizable(false)
-            .collapsible(false)
-            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
-            .show(ctx, |ui| {
-                ui.label(
-                    egui::RichText::new("每一种都用自己的字画出名字")
-                        .size(11.5)
-                        .color(theme::text3()),
-                );
-                ui.add_space(6.0);
-                let code = self.active_value("font").unwrap_or(self.settings.font as f32);
-                let current = Family::from_code(code);
-                // Measured once: a row that allocates a wider chip than the last would otherwise
-                // widen the next row's `available_width`, and the four chips ended 6 px apart.
-                let width = ui.available_width();
-                for family in Family::ALL {
-                    if family_row(ui, family, current == family, width) {
-                        chosen = Some(family);
-                    }
+        let room = ui.ctx().content_rect();
+        let code = self.active_value("font").unwrap_or(self.settings.font as f32);
+        let current = Family::from_code(code);
+        // As tall as the rows it has: four, plus the face name when the fourth is the one in force.
+        // The card is the list, so an empty band under it would be the one thing meaning nothing.
+        let tall = if current == Family::Custom { 192.0 } else { 164.0 };
+        let rect = egui::Rect::from_center_size(
+            room.center(),
+            egui::vec2(380.0_f32.min(room.width() - 24.0), tall),
+        );
+        let reply = panel(ui, "font-sheet", rect, "字体", &[], |ui| {
+            // Measured once: a row that allocates a wider chip than the last would otherwise
+            // widen the next row's available width, and the four chips ended 6 px apart.
+            let width = ui.available_width();
+            for family in Family::ALL {
+                if family_row(ui, family, current == family, width) {
+                    chosen = Some(family);
                 }
-                ui.add_space(4.0);
-                ui.separator();
-                ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("自定义").size(12.0).color(theme::text2()));
-                    let label = self
-                        .font_file
-                        .as_deref()
-                        .map(Self::face_label)
-                        .unwrap_or_else(|| "（未选）".to_owned());
-                    ui.label(egui::RichText::new(label).size(12.0).color(theme::text3()));
-                    if ui.button("选择字体…").clicked() {
-                        pick = true;
-                    }
-                });
-                ui.add_space(4.0);
-                ui.separator();
-                let font = self.body_font();
-                ui.label(
-                    egui::RichText::new("字体预览 Aa 0123 中文示例")
-                        .font(font)
-                        .color(theme::text()),
+            }
+            if current == Family::Custom {
+                // The fourth row is the one with a face behind it: its name and the door to the
+                // picker belong under it, not in a fifth row that asks the same question again.
+                let (rect, response) =
+                    ui.allocate_exact_size(egui::vec2(width, 24.0), egui::Sense::click());
+                if ui.rect_contains_pointer(rect) {
+                    ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                }
+                let face = self
+                    .font_file
+                    .as_deref()
+                    .map(Self::face_label)
+                    .unwrap_or_else(|| "（未选）".to_owned());
+                ui.painter().text(
+                    egui::pos2(rect.left() + 26.0, rect.center().y),
+                    egui::Align2::LEFT_CENTER,
+                    face,
+                    egui::FontId::proportional(11.0),
+                    theme::text3(),
                 );
-            });
+                ui.painter().text(
+                    egui::pos2(rect.right() - 2.0, rect.center().y),
+                    egui::Align2::RIGHT_CENTER,
+                    "选择字体…",
+                    egui::FontId::proportional(11.0),
+                    theme::text3(),
+                );
+                if response.clicked() {
+                    pick = true;
+                }
+            }
+        });
         if let Some(family) = chosen {
             self.set_family(family);
         }
@@ -120,11 +130,10 @@ impl App {
             self.show_font_picker = true;
             self.font_query.clear();
         }
-        if !open {
+        if reply.close {
             self.show_font_sheet = false;
         }
     }
-
     /// Choose the system face, reloading the font stack so it takes effect at once.
     pub(crate) fn set_font_file(&mut self, face: Option<String>) {
         self.font_file = face;
@@ -156,147 +165,156 @@ impl App {
     }
 
     /// The face picker: a search box, the list of installed faces, and a specimen.
-    ///
     /// A click applies the face at once — the page behind already shows the real document, so a
     /// confirmation step would only add a state to forget about.
-    pub(crate) fn font_picker(&mut self, ctx: &egui::Context) {
+    pub(crate) fn font_picker(&mut self, ui: &egui::Ui) {
         if !self.show_font_picker {
             return;
         }
-        const WIDTH: f32 = 470.0;
-        const LIST: f32 = 260.0;
         let mut picked: Option<String> = None;
-        let mut close = false;
-        egui::Window::new("选择字体")
-            .fixed_size([WIDTH, LIST + 140.0])
-            .resizable(false)
-            .collapsible(false)
-            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
-            .show(ctx, |ui| {
-                // A bar you can grab: egui's default is three points wide.
-                ui.spacing_mut().scroll.bar_width = 12.0;
-                ui.spacing_mut().item_spacing.y = 0.0;
-                ui.horizontal(|ui| {
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.button("✕").clicked() {
-                            close = true;
-                        }
-                    });
+        let room = ui.ctx().content_rect();
+        let faces = crate::app::ui::font_names::installed();
+        let rect = egui::Rect::from_center_size(
+            room.center(),
+            egui::vec2(420.0_f32.min(room.width() - 24.0), (room.height() - 80.0).min(400.0)),
+        );
+        let title = format!("选择字体 · {} 种", faces.len());
+        let reply = panel(ui, "font-picker", rect, &title, &[], |ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            // No box: a field drawn as a rectangle inside a rectangle is two borders for one
+            // answer, and the glyph is the only thing a search line needs to say what it is.
+            ui.horizontal(|ui| {
+                let (mark, _) =
+                    ui.allocate_exact_size(egui::vec2(18.0, 18.0), egui::Sense::hover());
+                icons::paint(ui.painter(), mark.shrink(3.0), Glyph::Find, theme::text3());
+                // The field keeps its typing and loses its box: a rectangle drawn inside the card
+                // is a second border for one answer.
+                ui.scope(|ui| {
+                    let visuals = ui.visuals_mut();
+                    visuals.extreme_bg_color = egui::Color32::TRANSPARENT;
+                    visuals.widgets.inactive.bg_stroke = egui::Stroke::NONE;
+                    visuals.widgets.hovered.bg_stroke = egui::Stroke::NONE;
+                    visuals.widgets.active.bg_stroke = egui::Stroke::NONE;
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.font_query)
+                            .hint_text("搜索字体名")
+                            .desired_width(f32::INFINITY),
+                    );
                 });
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.font_query)
-                        .hint_text("搜索字体名")
-                        .desired_width(f32::INFINITY),
-                );
-                ui.add_space(6.0);
-                ui.separator();
-
-                let query = self.font_query.trim().to_lowercase();
-                let current = self.font_file.clone().unwrap_or_default();
-                egui::ScrollArea::vertical()
-                    .id_salt("font-list")
-                    .max_height(LIST)
-                    .min_scrolled_height(LIST)
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| {
-                        let width = ui.available_width();
-                        let mut shown = 0;
-                        for (name, file) in crate::app::font_names::installed() {
-                            if !query.is_empty() && !name.to_lowercase().contains(&query) {
-                                continue;
-                            }
-                            shown += 1;
-                            if picker_row(ui, name, *file == current, width) {
-                                picked = Some(file.clone());
-                            }
-                        }
-                        if shown == 0 {
-                            // Typing a name is also a question: "does this machine have this
-                            // font?". Answering it is the useful reply.
-                            let text = if query.is_empty() {
-                                "没有可用的字体".to_owned()
-                            } else {
-                                format!("本机没有安装「{}」", self.font_query.trim())
-                            };
-                            ui.label(egui::RichText::new(text).size(12.0).color(theme::text3()));
-                        }
-                    });
-
-                ui.separator();
-                let preview = self
-                    .font_file
-                    .as_deref()
-                    .map(Self::face_label)
-                    .unwrap_or_else(|| "（未选）".to_owned());
-                ui.label(
-                    egui::RichText::new(format!("预览 · {preview}"))
-                        .size(11.5)
-                        .color(theme::text3()),
-                );
-                let family = Family::Custom.font_id(16.0);
-                ui.label(egui::RichText::new("字体预览 Aa 0123 中文示例").font(family));
             });
-
+            ui.add_space(6.0);
+            let query = self.font_query.trim().to_lowercase();
+            let current = self.font_file.clone().unwrap_or_default();
+            let width = ui.available_width();
+            let mut shown = 0usize;
+            egui::ScrollArea::vertical()
+                .id_salt("font-list")
+                // The list is the scroller; the card's own body only has to hold it plus the
+                // search line and the specimen, so both stay on screen.
+                .max_height((rect.height() - 112.0).max(120.0))
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    for (name, file) in faces.iter() {
+                        if !query.is_empty() && !name.to_lowercase().contains(&query) {
+                            continue;
+                        }
+                        shown += 1;
+                        if picker_row(ui, name, file.as_str() == current.as_str(), width) {
+                            picked = Some(file.clone());
+                        }
+                    }
+                    if shown == 0 {
+                        let text = if query.is_empty() {
+                            "没有可用的字体".to_owned()
+                        } else {
+                            format!("本机没有安装「{}」", self.font_query.trim())
+                        };
+                        ui.label(egui::RichText::new(text).size(12.0).color(theme::text3()));
+                    }
+                });
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                // The specimen says what the choice would look like; the path says what it is.
+                ui.label(
+                    egui::RichText::new("Aa 0123 中文示例")
+                        .font(Family::Custom.font_id(15.0))
+                        .color(theme::text()),
+                );
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let face = self
+                        .font_file
+                        .as_deref()
+                        .map(Self::face_label)
+                        .unwrap_or_else(|| "未选择".to_owned());
+                    ui.label(egui::RichText::new(face).size(11.0).color(theme::text3()));
+                });
+            });
+        });
         if let Some(file) = picked {
             self.set_font_file(Some(file));
             self.set_family(Family::Custom);
-            self.show_font_picker = false;
-        } else if close {
+        }
+        if reply.close {
             self.show_font_picker = false;
         }
     }
 }
 
-/// One row of the font list: the whole width is the target and the label starts on the left.
+/// One row of the font list: the whole width is the target, and the tick marks the face in force.
 fn picker_row(ui: &mut egui::Ui, name: &str, selected: bool, width: f32) -> bool {
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 20.0), egui::Sense::click());
-    if selected || response.hovered() {
-        let colour = if selected {
-            ui.visuals().selection.bg_fill
-        } else {
-            ui.visuals().widgets.hovered.bg_fill
-        };
-        theme::paint_chip(ui.painter(), rect, colour);
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 22.0), egui::Sense::click());
+    if ui.is_rect_visible(rect) {
+        paint_row(ui, rect, response.hovered(), selected);
+        let painter = ui.painter();
+        painter.text(
+            egui::pos2(rect.left() + 26.0, rect.center().y),
+            egui::Align2::LEFT_CENTER,
+            name,
+            egui::FontId::proportional(12.5),
+            if selected { theme::text() } else { theme::text2() },
+        );
     }
-    let text = if selected { ui.visuals().strong_text_color() } else { ui.visuals().text_color() };
-    ui.painter().text(
-        rect.left_center() + egui::vec2(8.0, 0.0),
-        egui::Align2::LEFT_CENTER,
-        name,
-        egui::FontId::proportional(13.0),
-        text,
-    );
     response.clicked()
 }
 
-/// One family in the sheet, drawn in itself: a specimen is the only honest label.
+/// One family of the sheet: its name in the face it names, ticked when it is the one in force.
 fn family_row(ui: &mut egui::Ui, family: Family, selected: bool, width: f32) -> bool {
-    let width = width.max(200.0);
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 34.0), egui::Sense::click());
-    if selected || response.hovered() {
-        let colour = if selected {
-            ui.visuals().selection.bg_fill
-        } else {
-            ui.visuals().widgets.hovered.bg_fill
-        };
-        theme::paint_chip(ui.painter(), rect, colour);
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 26.0), egui::Sense::click());
+    if ui.is_rect_visible(rect) {
+        paint_row(ui, rect, response.hovered(), selected);
+        let painter = ui.painter();
+        painter.text(
+            egui::pos2(rect.left() + 26.0, rect.center().y),
+            egui::Align2::LEFT_CENTER,
+            family.label(),
+            family.font_id(15.0),
+            if selected { theme::text() } else { theme::text2() },
+        );
     }
-    let text = if selected { ui.visuals().strong_text_color() } else { ui.visuals().text_color() };
-    ui.painter().text(
-        rect.left_center() + egui::vec2(10.0, 0.0),
-        egui::Align2::LEFT_CENTER,
-        family.label(),
-        egui::FontId::proportional(12.5),
-        text,
-    );
-    ui.painter().text(
-        rect.right_center() - egui::vec2(12.0, 0.0),
-        egui::Align2::RIGHT_CENTER,
-        "Aa 0123 中文示例",
-        family.font_id(15.0),
-        text,
-    );
     response.clicked()
+}
+
+/// The chip behind a row and the tick in its gutter — the same pair the menus draw, so a sheet
+/// and a menu row look like they came from the same hand.
+fn paint_row(ui: &egui::Ui, rect: egui::Rect, hovered: bool, selected: bool) {
+    let painter = ui.painter();
+    if selected {
+        // A wash, not a slab: the tick already says which row it is, so the fill only has to put
+        // the eye in the right place. A solid accent bar was the loudest thing on the page.
+        let accent = theme::accent();
+        let faint = egui::Color32::from_rgba_unmultiplied(accent.r(), accent.g(), accent.b(), 22);
+        theme::paint_chip(painter, rect, faint);
+    } else if hovered {
+        theme::paint_chip(painter, rect, theme::hover());
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    if selected {
+        let box_ = egui::Rect::from_center_size(
+            egui::pos2(rect.left() + 14.0, rect.center().y),
+            egui::Vec2::splat(12.0),
+        );
+        icons::paint(painter, box_, Glyph::Check, theme::text());
+    }
 }
 
 #[cfg(test)]

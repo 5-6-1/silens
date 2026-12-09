@@ -260,8 +260,8 @@ impl App {
         }
         // The find card floats over the page, so it is drawn after the text it sits on.
         self.find_bar(&ctx, body);
-        self.font_sheet(&ctx);
-        self.font_picker(&ctx);
+        self.font_sheet(&body_ui);
+        self.font_picker(&body_ui);
         if std::mem::take(&mut self.fonts_dirty) {
             self.rebuild_fonts(&ctx);
         }
