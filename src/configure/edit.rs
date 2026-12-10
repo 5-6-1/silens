@@ -3,38 +3,15 @@
 //! Editing is not the renderer's business — a `.md` renders as CommonMark and is edited as
 //! text, a `.csv` renders as a table and is edited as text — so an editing configuration is a
 //! rendering one that says `editable()` and then asks the shell for what only the shell can
-//! give it: a place in the menu bar, the words in the bottom strip, the key mode it wants, and
-//! its own floating layers. Everything else it draws and edits itself.
+//! give it: the key mode it wants, its command slot in the menu bar, and its own floating
+//! layers. Everything else it draws and edits itself.
 //!
-//! No caller yet: Phase 2 moves the editors onto this trait, so it is declared empty on purpose.
-
-#![allow(dead_code)]
+//! Two hooks used to live here that nothing ever asked: a `tools()` list for the menu strip and
+//! a `strip()` of bottom-strip pieces. Neither had an implementation or a caller — the shell
+//! built the bar and the strip from its own state — so both are gone rather than left as a
+//! promise of a phase that did not come.
 
 use super::{Command, RenderConfigure};
-/// One tool a configuration puts in the menu-bar strip.
-#[derive(Clone, Copy)]
-pub struct Tool {
-    pub label: &'static str,
-    pub hint: &'static str,
-    pub action: crate::Action,
-}
-
-/// One piece of the bottom strip, in the order the configuration wants them.
-#[derive(Clone)]
-pub struct StripPiece {
-    pub text: String,
-    /// Drawn quieter: a hint rather than a fact.
-    pub dim: bool,
-}
-
-impl StripPiece {
-    pub fn new(text: impl Into<String>) -> Self {
-        Self { text: text.into(), dim: false }
-    }
-    pub fn dim(text: impl Into<String>) -> Self {
-        Self { text: text.into(), dim: true }
-    }
-}
 
 /// What a configuration asks the shell for, beyond drawing its own body.
 ///
@@ -67,15 +44,6 @@ pub trait Configure: RenderConfigure {
     /// turned over before it can be typed on — says `false` and shows the page first.
     fn opens_editing(&self) -> bool {
         true
-    }
-    /// Tools this editing configuration puts in the menu bar. The shell draws them after its
-    /// own; a configuration that wants none leaves this empty and the bar is unchanged.
-    fn tools(&self) -> Vec<Tool> {
-        Vec::new()
-    }
-    /// What this configuration wants said in the bottom strip, left to right.
-    fn strip(&self) -> Vec<StripPiece> {
-        Vec::new()
     }
     /// The key mode this configuration is edited in. `None` means "whatever the reader chose".
     ///

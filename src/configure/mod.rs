@@ -24,9 +24,7 @@ pub(crate) mod zoom_row;
 
 pub(crate) use csv::CsvConfigure;
 pub(crate) use edit::Configure;
-// Phase 2 gives both a caller: the tool strip and the bottom strip read them off `Configure`.
-#[allow(unused_imports)]
-pub(crate) use edit::{StripPiece, Tool};
+
 pub(crate) use hex::HexConfigure;
 pub(crate) use host::{Frame, Host, TabRef};
 pub(crate) use image::ImageConfigure;
@@ -188,13 +186,6 @@ pub trait Render {
     /// The source byte under a point of this renderer's own surface, for in-place editing.
     /// Renderers that cannot answer (a PDF, a foreign page) leave it at `None` and stay read-only.
     fn byte_at(&self, _pos: egui::Pos2) -> Option<usize> {
-        None
-    }
-
-    /// Where a source byte sits on this renderer's surface, so a caret can be drawn on it.
-    ///
-    /// The mirror of [`Render::byte_at`], and `None` for the same reason. No caller yet.
-    fn pos_of(&self, _byte: usize) -> Option<egui::Pos2> {
         None
     }
 }
