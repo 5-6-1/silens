@@ -252,7 +252,7 @@ mod tests {
         assert!(!app.state[0].edit.dirty, "the save-as target is the saved baseline");
         assert_eq!(app.state[0].edit.saved, crate::Snapshot::of("new\ntext\n", true));
         app.state[0].edit.editor.as_mut().expect("the editor").insert("!");
-        app.recompute_dirty(0);
+        app.note_edit_changed(0);
         assert!(app.state[0].edit.dirty, "a later edit is unsaved again");
         std::fs::remove_dir_all(dir).expect("clean up the save-as fixture");
     }

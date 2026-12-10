@@ -95,7 +95,7 @@ impl crate::App {
         } else {
             unindent_before(doc, caret, unit);
         }
-        self.recompute_dirty(self.active);
+        self.note_edit_changed(self.active);
     }
 }
 

@@ -24,7 +24,7 @@ fn a_mapped_body_is_never_unsaved_and_starts_no_hash() {
         Doc::from_mapped(std::sync::Arc::new(mapped)),
         crate::Snapshot::of("one\ntwo\n", false),
     );
-    app.recompute_dirty(0);
+    app.note_edit_changed(0);
     assert!(!app.state[0].edit.dirty, "a mapping cannot be edited");
     assert!(app.state[0].edit.hash_job.is_none(), "no whole-file hash on this thread");
     assert!(app.state[0].view.edit_pending, "the frame still repaints");
@@ -35,7 +35,7 @@ fn a_mapped_body_is_never_unsaved_and_starts_no_hash() {
 fn a_rope_that_matches_its_saved_text_is_clean() {
     let mut app =
         app_with(Doc::new("alpha\nbeta\n".to_owned()), crate::Snapshot::of("alpha\nbeta\n", false));
-    app.recompute_dirty(0);
+    app.note_edit_changed(0);
     assert!(!app.state[0].edit.dirty);
 }
 
@@ -43,7 +43,28 @@ fn a_rope_that_matches_its_saved_text_is_clean() {
 fn a_rope_of_a_different_length_is_dirty_without_hashing() {
     let mut app =
         app_with(Doc::new("alpha\n".to_owned()), crate::Snapshot::of("alpha\nbeta\n", false));
-    app.recompute_dirty(0);
+    app.note_edit_changed(0);
     assert!(app.state[0].edit.dirty, "a different length is proof");
     assert!(app.state[0].edit.hash_job.is_none(), "no hash needed to know");
+}
+
+/// The four paths that edit a buffer must all come through `note_edit_changed`, and none of them
+/// may write `edit.dirty` themselves: a site that decided on its own is how two answers to "未保存"
+/// appear for the same tab.
+#[test]
+fn every_editor_goes_through_the_one_door() {
+    for (name, source) in [
+        ("status.rs", include_str!("../ui/status.rs")),
+        ("actions.rs", include_str!("../ui/actions.rs")),
+        ("tab_keys.rs", include_str!("../ui/tab_keys.rs")),
+    ] {
+        assert!(
+            source.contains("note_edit_changed"),
+            "{name} edits a buffer without asking the one door"
+        );
+        assert!(
+            !source.contains(".edit.dirty ="),
+            "{name} writes the unsaved flag itself instead of asking `note_edit_changed`"
+        );
+    }
 }

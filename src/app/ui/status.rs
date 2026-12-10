@@ -57,7 +57,7 @@ impl App {
         } else {
             "换行符：LF（保存后生效）".to_owned()
         });
-        self.recompute_dirty(index);
+        self.note_edit_changed(index);
     }
     /// Switch the active tab to `index`: the one implementation behind picker, banner and CLI.
     /// Switch the tab in front to `index` because the reader asked for it.

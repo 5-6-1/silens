@@ -8,7 +8,13 @@ use super::job::Polled;
 use crate::*;
 
 impl App {
-    pub(crate) fn recompute_dirty(&mut self, index: usize) {
+    /// The one door that answers "the bytes of tab `index` changed".
+    ///
+    /// Every path that edits a buffer comes through here — typing, undo, the CRLF switch, the
+    /// indent commands — because the three questions behind it (is the tab unsaved now, is a hash
+    /// still running, does the page need a re-layout) must be answered the same way by all of
+    /// them. The judgement itself is the match below; the name says *when*, not how.
+    pub(crate) fn note_edit_changed(&mut self, index: usize) {
         let Some(state) = self.state.get_mut(index) else {
             return;
         };

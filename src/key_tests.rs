@@ -22,7 +22,7 @@ fn app_with_one_edited_tab() -> crate::App {
     if let Some(doc) = app.state[0].edit.editor.as_mut() {
         doc.insert("Z");
     }
-    app.recompute_dirty(0);
+    app.note_edit_changed(0);
     app
 }
 

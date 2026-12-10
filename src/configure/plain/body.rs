@@ -263,7 +263,7 @@ impl crate::App {
             ui.ctx().request_repaint();
         }
         if outcome.changed || doc_state.take_changed() {
-            // One judgement, shared with `App::recompute_dirty`; it is inline here because the
+            // One judgement, shared with `App::note_edit_changed`; it is inline here because the
             // model is already borrowed.
             // A different length is proof; the same length is settled by the worker.
             if doc_state.len() != saved.len {

@@ -324,7 +324,7 @@ impl App {
             eprintln!("[undo] undo={undo} moved={moved} len {before} -> {}", doc.len());
         }
         if moved {
-            self.recompute_dirty(self.active);
+            self.note_edit_changed(self.active);
             // Undo hands the buffer back to a state the reader has already seen, so the picture
             // must come with it: an undo is not typing, and nothing about it should wait for
             // 「刷新」. A page that renders marks re-projects on the spot.
