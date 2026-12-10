@@ -3,7 +3,7 @@ name = "just-open"
 version = "0.1.0"
 edition = "2024"
 description = "A lightweight native viewer and editor for text, containers and binaries."
-license = "MIT OR Apache-2.0"
+license = "GPL-3.0-or-later"
 readme = "README.md"
 publish = false
 

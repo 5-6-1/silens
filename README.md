@@ -99,9 +99,12 @@ The full set lives in [`docs/conventions.md`](./docs/conventions.md).
 
 ## License
 
-MIT OR Apache-2.0, at your option. See [`LICENSE-MIT`](./LICENSE-MIT) and
-[`LICENSE-APACHE`](./LICENSE-APACHE).
+GPL-3.0-or-later. See [`LICENSE-GPL`](./LICENSE-GPL).
 
+The text model (`vendor/zed/text`, `rope`, `clock`) is GPL-3.0-or-later, so a distributed build
+is a GPL work; this program says so instead of claiming otherwise. Our own source stays
+additionally available under MIT OR Apache-2.0 ([`LICENSE-MIT`](./LICENSE-MIT),
+[`LICENSE-APACHE`](./LICENSE-APACHE)) for anyone taking a piece of it out of the tree.
 
 
 
