@@ -117,7 +117,7 @@ impl App {
         if let Some(state) = self.state.get_mut(self.active) {
             state.file.mapped = None;
         }
-        match std::fs::write(&path, &encoded) {
+        match super::atomic::write_atomically(&path, &encoded) {
             Ok(()) => {
                 self.notice_info(format!("已保存 {}", path.display()));
                 if let Some(state) = self.state.get_mut(self.active) {
@@ -193,7 +193,7 @@ impl App {
         if let Some(state) = self.state.get_mut(self.active) {
             state.file.mapped = None;
         }
-        match std::fs::write(target, &encoded) {
+        match super::atomic::write_atomically(target, &encoded) {
             Ok(()) => {
                 let adopted = Document::open(target).and_then(|mut doc| {
                     doc.load_text_window(0, super::files_window::first_window_bytes())?;

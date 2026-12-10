@@ -6,6 +6,7 @@
 /// The parent's names, so a file here keeps the paths it was moved with.
 use super::*;
 
+pub(crate) mod atomic;
 pub(crate) mod auto_indent;
 pub(crate) mod auto_pair;
 pub(crate) mod brackets;
