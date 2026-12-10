@@ -218,6 +218,8 @@ let width = text.chars().count();
 **漂移条件**：一侧用 BOM 剥离后的文本建快照、另一侧用原始字节，会让"未修改"判定在同一次打开里翻面。
 **权威**：`ensure_buffer` 一处；`files.rs` 调它。
 
+**已做**（`bbc2d66`）：`src/app/edit/buffer.rs` 的 `build(path, loaded, crlf)` 是唯一构造——文件读成整篇 rope、无文件保留载入文本、基线一律 `Snapshot::of(&doc.text(), crlf)`；`ensure_buffer` 与 `files.rs` 都调它。还没有 buffer 的标签（大文件）用同文件的 `window_baseline()`，注释写明它是临时的、`ensure_buffer` 会用整篇替换，于是"窗口基线"与"整篇基线"的差别变成一处显式的、有名有姓的两个函数，而不是两份各写一遍的代码。`src/app/edit/buffer_tests.rs` 四条钉住。
+
 ### 3.5 光标/选区在 `Doc` 与 `App` 各有一份读法 [读码]
 
 `src/app/edit/doc.rs` 持有 `caret/selection`；而 `src/app/view/view_snapshot.rs:100-110` 又用
