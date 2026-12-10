@@ -24,7 +24,8 @@ impl Metrics {
     /// The fallback when no font has been measured: `0.6 em` and `1 em`, the proportions egui's
     /// default monospace face has.
     pub(crate) fn estimate(font_size: f32) -> Self {
-        Self { narrow: font_size * 0.6, wide: font_size }
+        let narrow = font_size * super::text_util::ADVANCE_EM;
+        Self { narrow, wide: font_size }
     }
 
     /// How far the cursor moves after this character.

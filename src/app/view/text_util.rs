@@ -137,6 +137,14 @@ pub(crate) fn row_height(font_size: f32) -> f32 {
 }
 
 /// Width of the line-number gutter at this font size for a file of `bytes` bytes.
+/// The advance of one character in a monospace face, in ems.
+///
+/// One number for every estimate made before a font has been measured: the row's character
+/// budget, the horizontal scroll's reach, and the caret's x when it is far past what is drawn.
+/// It had been written out four times, and the four were what let the caret and the ruler
+/// disagree about where a column was.
+pub(crate) const ADVANCE_EM: f32 = 0.6;
+
 /// Shared for the same reason as [`row_height`]: the text must start at one x.
 pub(crate) fn gutter_width(font_size: f32, lines: usize, shown: bool) -> f32 {
     // A column too narrow for numbers spends the width on the code: six points of margin stay,
@@ -153,7 +161,7 @@ pub(crate) fn gutter_width(font_size: f32, lines: usize, shown: bool) -> f32 {
 /// into view has to be shaped too; measuring by the viewport alone left the right part of a
 /// long row as blank paper.
 pub(crate) fn row_char_budget(usable_width: f32, font_size: f32) -> usize {
-    let advance = (font_size * 0.6).max(1.0);
+    let advance = (font_size * ADVANCE_EM).max(1.0);
     ((usable_width / advance).ceil() as usize + 8).max(64)
 }
 

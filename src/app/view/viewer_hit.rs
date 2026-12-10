@@ -12,6 +12,8 @@ use super::doc::Doc;
 /// A click needs the text under the pointer and nothing else; measuring a fixed 20 000 characters
 /// was a second limit on where a click could land, on top of the one the scroll bar had.
 fn window_chars(width: f32, font_size: f32) -> usize {
+    // Half an em, not the measured 0.6: this is a capacity bound, and it must over-count, or a
+    // click near the right edge would fall outside the window it was measured for.
     ((width / (font_size * 0.5)).max(1.0) as usize).saturating_add(64)
 }
 pub(crate) struct Canvas {

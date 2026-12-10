@@ -192,7 +192,7 @@ pub(crate) fn window_chars(
     // the part the reader was looking at. The bound that still applies is the row length at which
     // the step table takes over (`LONG_ROW_BYTES`), since past that the painter starts from a
     // boundary instead of from the row's first character.
-    let reach = LONG_ROW_BYTES as f32 * font_size * 0.6;
+    let reach = LONG_ROW_BYTES as f32 * font_size * super::text_util::ADVANCE_EM;
     let usable = (viewport + (x_offset - window_px) - gutter).clamp(0.0, reach);
     super::text_util::row_char_budget(usable, font_size)
 }

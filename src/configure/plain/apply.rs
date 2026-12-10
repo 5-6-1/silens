@@ -179,7 +179,8 @@ fn caret_rect(
     let x = if column_in > 4_096 {
         // Far past what is drawn: monospace advance is the answer, and asking for a hundred
         // million characters would copy the row on every frame.
-        frame.gutter + base_px - frame.x_offset + column_in as f32 * font.size * 0.6
+        frame.gutter + base_px - frame.x_offset
+            + column_in as f32 * font.size * crate::app::view::text_util::ADVANCE_EM
     } else {
         let prefix = if base == 0 || column < base {
             doc.line_prefix(line, column_in.saturating_add(1))
