@@ -58,8 +58,6 @@ impl<'a> Mapping<'a> {
             Some(map) => {
                 // The first row whose visible chunks run past `visual`. Bisection over rows keeps
                 // this O(log rows) even when the wrap index holds millions of chunks.
-                // The first row whose visible chunks run past `visual`. Bisection over rows keeps
-                // this O(log rows) even when the index holds millions of chunks.
                 let mut low = 0;
                 let mut high = map.rows() + 1;
                 while low < high {
@@ -113,13 +111,18 @@ impl<'a> Mapping<'a> {
         let Some(folds) = self.folds else {
             return 0;
         };
+        // Only a fold that starts above `row` can hide anything there, and the ranges are kept
+        // sorted, so the scan stops at the first fold at or below the query instead of walking
+        // every fold: `resolve` calls this once per bisection probe.
+        let ranges = folds.ranges();
+        let above = ranges.partition_point(|fold| fold.start < row);
         let mut hidden = 0;
-        for fold in folds.ranges() {
+        for fold in &ranges[..above] {
             let first_hidden = fold.start + 1;
-            if first_hidden >= row || fold.end <= first_hidden {
+            let last = fold.end.min(row);
+            if last <= first_hidden {
                 continue;
             }
-            let last = fold.end.min(row);
             let from = map.first_visual_estimate(first_hidden);
             let to = map.first_visual_estimate(last);
             hidden += to.saturating_sub(from);

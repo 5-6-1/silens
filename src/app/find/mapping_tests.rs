@@ -85,3 +85,39 @@ fn a_fold_that_hides_nothing_changes_nothing() {
     assert_eq!(mapping.total(Row::of(3)), 3);
     assert_eq!(mapping.resolve(Visual::of(1)), (Row::of(1), 0));
 }
+
+/// The bounded scan is only correct if it agrees with a row-by-row walk over every fold. This
+/// lays out a handful of uneven folds over uneven rows and compares `resolve` for every visual
+/// line against the naive answer.
+#[test]
+fn every_visual_line_agrees_with_a_row_by_row_walk() {
+    let counts = [2, 1, 3, 1, 1, 2, 1, 4, 1, 1];
+    let map = wrapped(&counts);
+    let mut folds = Folds::default();
+    folds.fold(1, 3);
+    folds.fold(5, 7);
+    folds.fold(8, 9);
+    let mapping = Mapping::new(Some(&map), Some(&folds));
+
+    // The naive model: for each row, its chunks minus the rows a fold hides.
+    let hidden = |row: usize| -> bool {
+        folds.ranges().iter().any(|fold| fold.start < row && row < fold.end)
+    };
+    let mut naive: Vec<(usize, usize)> = Vec::new();
+    for (row, chunks) in counts.iter().enumerate() {
+        if hidden(row) {
+            continue;
+        }
+        for chunk in 0..*chunks {
+            naive.push((row, chunk));
+        }
+    }
+    assert_eq!(mapping.total(Row::of(counts.len())), naive.len());
+    for (visual, expected) in naive.iter().enumerate() {
+        assert_eq!(
+            mapping.resolve(Visual::of(visual)),
+            (Row::of(expected.0), expected.1),
+            "visual {visual}"
+        );
+    }
+}
