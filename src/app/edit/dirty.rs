@@ -12,6 +12,16 @@ impl App {
         let Some(state) = self.state.get_mut(index) else {
             return;
         };
+        // A mapped body cannot be edited in place — every write method ignores it — so nothing
+        // of it can be unsaved. Asking anyway ran `Doc::spawn_hash`, which for a mapping is
+        // `Job::ready(self.hash())`: a decode, a copy and a hash of the whole file on this
+        // thread, which is the freeze the worker below exists to prevent.
+        if state.edit.editor.as_ref().is_some_and(|doc| doc.mapped_arc().is_some()) {
+            state.edit.dirty = false;
+            state.edit.hash_job = None;
+            state.view.edit_pending = true;
+            return;
+        }
         // A different length is proof. The same length is what an undo produces, and hashing
         // 150 MB is long enough to be felt, so that case goes to a worker and the frame keeps
         // painting; `poll_hash_jobs` applies the answer when it arrives.
@@ -63,3 +73,7 @@ impl App {
         running
     }
 }
+
+#[cfg(test)]
+#[path = "dirty_tests.rs"]
+mod dirty_tests;
