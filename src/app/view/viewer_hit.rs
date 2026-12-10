@@ -16,6 +16,7 @@ fn window_chars(width: f32, font_size: f32) -> usize {
     // click near the right edge would fall outside the window it was measured for.
     ((width / (font_size * 0.5)).max(1.0) as usize).saturating_add(64)
 }
+#[derive(Clone)]
 pub(crate) struct Canvas {
     pub(crate) clip: Rect,
     pub(crate) gutter: f32,

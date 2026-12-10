@@ -15,28 +15,15 @@ use crate::app::doc::Doc;
 
 /// What the input handlers need to know about the frame they are arriving in.
 pub(crate) struct Frame<'a> {
-    pub(crate) clip: Rect,
-    pub(crate) gutter: f32,
-    pub(crate) row_h: f32,
-    pub(crate) font_size: f32,
-    /// The body font of the active configuration.
-    pub(crate) font: egui::FontId,
-    pub(crate) offset: f32,
-    /// Horizontal scroll of the text, in points.
-    pub(crate) x_offset: f32,
-    pub(crate) lines: usize,
+    /// Where the text is on screen. The click, the painter and the keys all measure from this
+    /// one value, so a page cannot hold two opinions about which row is under the pointer.
+    pub(crate) canvas: crate::app::view::viewer_hit::Canvas,
     /// Whether this side is allowed to change the document at all.
     pub(crate) editable: bool,
-    /// The first visible row and the padding above it, so a row's y is relative.
-    pub(crate) first: crate::geometry::coords::Visual,
-    pub(crate) top_pad: f32,
     /// Enter and Tab belong to the find bar while it is open.
     pub(crate) block_enter: bool,
     /// The indentation one Enter step carries, when this tab is code.
     pub(crate) indent: Option<&'a str>,
-    /// The row drawn from part-way in, and where: `(row, start char, start byte, x)`.
-    /// A click is measured from the same place the text is drawn.
-    pub(crate) long: Option<(usize, usize, usize, f32)>,
 }
 
 /// What a frame's input did.
@@ -55,11 +42,11 @@ impl Frame<'_> {
     /// Where rows sit on this page, so a y here is the same y the painter used.
     fn place(&self) -> crate::app::view::text_util::Place {
         crate::app::view::text_util::Place {
-            clip_top: self.clip.top(),
-            pad: self.top_pad,
-            first: self.first,
-            row_h: self.row_h,
-            offset: self.offset,
+            clip_top: self.canvas.clip.top(),
+            pad: self.canvas.top_pad,
+            first: self.canvas.first,
+            row_h: self.canvas.row_h,
+            offset: self.canvas.offset,
         }
     }
 }
@@ -97,7 +84,7 @@ pub(crate) fn apply(
         super::input::keyboard(
             ui,
             doc,
-            frame.row_h,
+            frame.canvas.row_h,
             frame.block_enter,
             frame.editable,
             frame.indent,
@@ -109,46 +96,33 @@ pub(crate) fn apply(
     // holds the keyboard the column never saw a press, could not take focus, and could not get
     // the keyboard back at all: reading it was all it could do.
     {
-        let canvas = super::input::Canvas {
-            clip: frame.clip,
-            gutter: frame.gutter,
-            row_h: frame.row_h,
-            font_size: frame.font_size,
-            font: frame.font.clone(),
-            offset: frame.offset,
-            x_offset: frame.x_offset,
-            screen_top: frame.clip.top(),
-            first: frame.first,
-            top_pad: frame.top_pad,
-            lines: frame.lines,
-            long: frame.long,
-        };
+        let canvas = frame.canvas.clone();
         {}
         let (rows, menu) = super::pointer::pointer(ui, doc, &canvas, map, id);
         applied.menu = menu;
         if let Some(rows) = rows {
-            applied.scroll = rows as f32 * frame.row_h;
+            applied.scroll = rows as f32 * frame.canvas.row_h;
             // Take the selection to the edge the drag reached, so it keeps growing.
             // The edge row comes from the same geometry as painting: after the scroll the rows
             // have moved up, so ask where the clip's edge lands with the new offset.
-            let after = frame.offset + applied.scroll;
+            let after = frame.canvas.offset + applied.scroll;
             let y = if rows > 0 {
-                frame.clip.bottom() - frame.row_h * 0.5
+                frame.canvas.clip.bottom() - frame.canvas.row_h * 0.5
             } else {
-                frame.clip.top() + frame.row_h * 0.5
+                frame.canvas.clip.top() + frame.canvas.row_h * 0.5
             };
             let edge = crate::geometry::rows::row_at(
-                frame.clip.top(),
-                frame.top_pad,
-                frame.first,
+                frame.canvas.clip.top(),
+                frame.canvas.top_pad,
+                frame.canvas.first,
                 y,
-                frame.row_h,
+                frame.canvas.row_h,
                 after,
             )
             .get();
             let column = doc.line_col(doc.caret()).1;
             let visual =
-                crate::geometry::coords::Visual::of(edge.min(frame.lines.saturating_sub(1)));
+                crate::geometry::coords::Visual::of(edge.min(frame.canvas.lines.saturating_sub(1)));
             let index = doc.index_of(map.row(visual).get(), column);
             doc.move_caret(index, true);
         }
@@ -170,16 +144,16 @@ fn caret_rect(
     // A prefix, not the row: a 500 MB line would otherwise be copied for one character. And from
     // where the row is drawn, not from its start: the caret sits a million columns in, and
     // measuring from column 0 copied a gigabyte a frame.
-    let (base, base_byte, base_px) = match frame.long {
+    let (base, base_byte, base_px) = match frame.canvas.long {
         Some((long_row, chars, bytes, px)) if long_row == line => (chars, bytes, px),
         _ => (0, 0, 0.0),
     };
-    let font = frame.font.clone();
+    let font = frame.canvas.font.clone();
     let column_in = column.saturating_sub(base);
     let x = if column_in > 4_096 {
         // Far past what is drawn: monospace advance is the answer, and asking for a hundred
         // million characters would copy the row on every frame.
-        frame.gutter + base_px - frame.x_offset
+        frame.canvas.gutter + base_px - frame.canvas.x_offset
             + column_in as f32 * font.size * crate::app::view::text_util::ADVANCE_EM
     } else {
         let prefix = if base == 0 || column < base {
@@ -187,7 +161,7 @@ fn caret_rect(
         } else {
             doc.row_chunk(line, base_byte, column_in.saturating_add(1)).0
         };
-        frame.gutter + base_px - frame.x_offset
+        frame.canvas.gutter + base_px - frame.canvas.x_offset
             + crate::app::view::viewer_metrics::width(ui, &prefix, &font)
     };
     // Through the same geometry the rows are drawn with: at row 4 million an absolute product
@@ -198,5 +172,5 @@ fn caret_rect(
         crate::geometry::coords::Column::of(column),
     );
     let y = frame.place().y(visual);
-    Rect::from_min_size(egui::pos2(x, y), egui::vec2(1.5, frame.row_h))
+    Rect::from_min_size(egui::pos2(x, y), egui::vec2(1.5, frame.canvas.row_h))
 }
