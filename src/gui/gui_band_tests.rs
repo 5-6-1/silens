@@ -20,7 +20,7 @@ fn the_band_covers_exactly_the_characters_the_range_names() {
     for event in crate::app::control_keys::parse("l l l m i [").expect("a key spec") {
         out = frame(&ctx, &mut app, vec![event]);
     }
-    let row_h = 19.5;
+    let row_h = super::harness::row_h();
     let bands = bands(&out, row_h);
     assert_eq!(bands.len(), 1, "one band for the inside: {bands:?}");
     let band = bands[0];

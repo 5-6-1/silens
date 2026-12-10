@@ -6,6 +6,7 @@
 //! emitted and the galleys the rows emitted — and asserts every block sits exactly on the cell its
 //! character occupies, for a battery of motions.
 
+use super::caret_cell::assert_carets_land_on_glyphs;
 use egui::{Event, Pos2, Rect, vec2};
 
 pub(crate) fn app_with(text: &str) -> crate::App {
@@ -81,121 +82,12 @@ pub(crate) fn carets(out: &egui::FullOutput, row_h: f32) -> Vec<egui::Rect> {
     found
 }
 
-/// The glyph cell the caret rect covers, read from the painted galley of that row — not from the
-/// model.
-struct Cell {
-    ch: char,
-    left: f32,
-    right: f32,
-    /// Past the last glyph, where hx draws a half block: the cell is the line's end.
-    tail: bool,
-    /// The row's painted band, so the block can be checked vertically too.
-    top: f32,
-    height: f32,
-}
-
-fn cell_under(out: &egui::FullOutput, caret: egui::Rect, row_h: f32) -> Cell {
-    let (_, drawn) = shapes(out);
-    // The row's own galley: it starts left of the caret, carries the whole line, and its top is
-    // the caret's top. The gutter number sits on the same row but is not at that x.
-    let row = drawn.iter().find(|item| {
-        let rect = Rect::from_min_size(item.pos, item.galley.size());
-        (rect.top() - caret.top()).abs() < 0.6 && rect.left() <= caret.left() + 0.6
-    });
-    let Some(row) = row else {
-        // An empty row draws no galley at all, so borrow the text origin from the row next to it:
-        // the widest-left galley there is the line, not its gutter number.
-        let origin = drawn
-            .iter()
-            .filter(|item| {
-                let dy = (item.pos.y - (caret.top() - row_h)).abs();
-                let below = (item.pos.y - (caret.top() + row_h)).abs();
-                dy.min(below) < 1.5
-            })
-            .map(|item| item.pos.x)
-            .reduce(f32::max)
-            .unwrap_or_else(|| panic!("no row galley beside the caret at {caret:?}"));
-        return Cell {
-            ch: ' ',
-            left: origin,
-            right: origin + row_h * 0.5,
-            tail: true,
-            top: caret.top(),
-            height: caret.height(),
-        };
-    };
-
-    let row_right = row.pos.x + row.galley.size().x;
-    if caret.left() >= row_right - 0.6 {
-        // `A` puts the caret after the last character, where hx paints a half block.
-        return Cell {
-            ch: ' ',
-            left: row_right,
-            right: row_right + row_h * 0.5,
-            tail: true,
-            top: row.pos.y,
-            height: row.galley.size().y,
-        };
-    }
-    let inside = vec2(caret.left() - row.pos.x + 0.5, row.galley.size().y * 0.5);
-    let index: usize = row.galley.cursor_from_pos(inside).index.into();
-    let text = row.galley.text();
-    let count = text.chars().count();
-    let ch = text.chars().nth(index).unwrap_or(' ');
-    // The cell spans from this character's own insertion point to the next one's.
-    let left = row.pos.x + row.galley.pos_from_cursor(egui::text::CCursor::new(index)).left();
-    let right = if index + 1 < count {
-        row.pos.x + row.galley.pos_from_cursor(egui::text::CCursor::new(index + 1)).left()
-    } else {
-        row_right
-    };
-    Cell { ch, left, right, tail: false, top: row.pos.y, height: row.galley.size().y }
-}
-
-/// Every painted caret must sit on the left edge of the glyph it covers.
-fn assert_carets_land_on_glyphs(out: &egui::FullOutput, row_h: f32, what: &str) -> Vec<char> {
-    let blocks = carets(out, row_h);
-    assert!(!blocks.is_empty(), "{what}: a caret is painted");
-    let mut covered = Vec::new();
-    for block in blocks {
-        let Cell { ch, left, right, tail, top, height } = cell_under(out, block, row_h);
-        assert!(
-            (block.left() - left).abs() < 0.6,
-            "{what}: the block starts at {:.1} but its glyph '{ch}' starts at {left:.1}: {block:?}",
-            block.left()
-        );
-        // The block covers the row's whole band, so its top is the row's top and its height is the
-        // row height. A block that starts a few points higher than the text it covers is the
-        // reader's "the caret sits one step too high".
-        assert!(
-            (block.top() - top).abs() < 0.6,
-            "{what}: the block starts at y {:.1} but the row starts at y {top:.1}: {block:?}",
-            block.top()
-        );
-        assert!(
-            (block.height() - row_h).abs() < 0.6,
-            "{what}: the block is {:.1} tall, not the row height {row_h}",
-            block.height()
-        );
-        let _ = height;
-        // The cell is one glyph wide, unless it is the half block at the end of the line.
-        let widest = if tail { row_h * 0.5 } else { (right - left).max(row_h * 0.5) };
-        assert!(
-            block.right() <= left + widest + 0.6,
-            "{what}: the block ends at {:.1}, past its glyph '{ch}' at {right:.1}",
-            block.right()
-        );
-        covered.push(ch);
-    }
-    covered
-}
-
 #[test]
 fn every_caret_sits_on_the_glyph_it_covers() {
     // The reader's worry is the one thing a model-level test can never see: the block drawn
     // somewhere other than the character it is on. Each case here is a key sequence whose caret
     // earlier rounds got wrong, and each is checked against the painted galleys.
-    let row_h = 19.5;
+    let row_h = super::harness::row_h();
     let cases: &[(&str, &str, &str)] = &[
         ("plain start", "alpha beta gamma\ndelta\n", ""),
         ("three right", "alpha beta gamma\ndelta\n", "l l l"),
@@ -284,7 +176,8 @@ fn the_inverted_glyph_shares_the_rows_baseline() {
         .iter()
         .find(|item| item.galley.text().starts_with("alpha"))
         .expect("the row is painted");
-    let block = carets(&out, 19.5).into_iter().next().expect("a caret is painted");
+    let block =
+        carets(&out, super::harness::row_h()).into_iter().next().expect("a caret is painted");
     let inverted = drawn
         .iter()
         .find(|item| item.galley.text() == "a" && (item.pos.x - block.left()).abs() < 0.6)

@@ -5,6 +5,8 @@
 pub(crate) mod harness;
 
 #[cfg(test)]
+#[path = "caret_cell.rs"]
+mod caret_cell;
 #[path = "gui_caret_tests.rs"]
 mod gui_caret_tests;
 #[path = "gui_readonly_tests.rs"]

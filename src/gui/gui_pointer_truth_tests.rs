@@ -7,7 +7,8 @@
 
 use egui::{Event, PointerButton, Pos2};
 
-use super::gui_tests::{FUNCTIONS, PAD, ROW, app_with, frame};
+use super::gui_tests::{FUNCTIONS, PAD, app_with, frame};
+use super::harness::row_h;
 
 fn helix_app(text: &str) -> crate::App {
     let mut app = app_with(text);
@@ -35,7 +36,7 @@ fn a_click_moves_the_block_as_well_as_the_buffer() {
     frame(&ctx, &mut app, Vec::new());
     assert_eq!(drawn_caret(&ctx, &app), 0, "the block starts at the top");
 
-    let at = Pos2::new(120.0, PAD + ROW * 2.0 + ROW / 2.0);
+    let at = Pos2::new(120.0, PAD + row_h() * 2.0 + row_h() / 2.0);
     let event = |pressed| Event::PointerButton {
         pos: at,
         button: PointerButton::Primary,
@@ -60,7 +61,7 @@ fn a_click_before_the_translator_is_on_still_moves_the_buffer() {
     let mut app = app_with(FUNCTIONS);
     app.mode = crate::configure::Mode::Edit;
     frame(&ctx, &mut app, Vec::new());
-    let at = Pos2::new(120.0, PAD + ROW * 2.0 + ROW / 2.0);
+    let at = Pos2::new(120.0, PAD + row_h() * 2.0 + row_h() / 2.0);
     let event = |pressed| Event::PointerButton {
         pos: at,
         button: PointerButton::Primary,

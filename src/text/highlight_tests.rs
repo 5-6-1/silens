@@ -56,7 +56,7 @@ fn main() {
     #[test]
     fn colour_survives_a_grammar_stall() {
         let highlighter = highlighter();
-        let job = highlighter.job(SOURCE, Some("rs"), egui::FontId::monospace(14.0));
+        let job = highlighter.job(SOURCE, Some("rs"), egui::FontId::monospace(14.0), 21.0);
         let mut seen = std::collections::HashSet::new();
         for section in &job.sections {
             seen.insert(section.format.color.to_array());
@@ -89,7 +89,7 @@ mod overlay {
         let highlighter = highlighter();
         let overlay = crate::highlight_overlay::for_token(suffix);
         let mut cursor = highlighter.cursor_with(Some("py"), overlay);
-        highlighter.row_job(&mut cursor, text, egui::FontId::monospace(13.0))
+        highlighter.row_job(&mut cursor, text, egui::FontId::monospace(13.0), 19.5)
     }
 
     #[test]

@@ -3,7 +3,8 @@
 //! The state lives in the frame's own temp data, so every frame here shares one `egui::Context`:
 //! a fresh one per call would throw the extra cursors away between keystrokes and prove nothing.
 
-use super::gui_tests::{PAD, ROW, app_with, frame};
+use super::gui_tests::{PAD, app_with, frame};
+use super::harness::row_h;
 use egui::{Event, PointerButton, Pos2};
 
 fn doc_of(app: &crate::App) -> String {
@@ -61,7 +62,7 @@ fn a_click_without_ctrl_is_one_cursor_again() {
     assert_eq!(crate::configure::plain::keys::multi::extras(&ctx).len(), 1);
     // A plain click is one cursor again, the way it is in every other editor. Typing after it is
     // covered by the module's own tests; here the question is only what the pointer does.
-    click(&ctx, &mut app, Pos2::new(60.0, PAD + ROW * 2.0 + ROW / 2.0));
+    click(&ctx, &mut app, Pos2::new(60.0, PAD + row_h() * 2.0 + row_h() / 2.0));
     assert!(
         crate::configure::plain::keys::multi::extras(&ctx).is_empty(),
         "a click that places the caret must drop the other cursors"

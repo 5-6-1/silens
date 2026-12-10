@@ -124,9 +124,10 @@ impl Highlighter {
             .find(|syntax| syntax.file_extensions.iter().any(|ext| ext.eq_ignore_ascii_case(hint)))
     }
     /// One `LayoutJob` for the whole buffer.
-    pub fn job(&self, text: &str, extension: Option<&str>, font: FontId) -> LayoutJob {
+    pub fn job(
+        &self, text: &str, extension: Option<&str>, font: FontId, line_height: f32,
+    ) -> LayoutJob {
         let mut job = LayoutJob::default();
-        let line_height = font.size * 1.5;
         let mut highlighter = HighlightLines::new(self.syntax(extension), &self.theme);
         let mut uncoloured_lines = 0usize;
         for line in LinesWithEndings::from(text) {
@@ -151,7 +152,7 @@ impl Highlighter {
                         uncoloured_lines = 0;
                     }
                     for (index, (style, piece)) in ranges.into_iter().enumerate() {
-                        let mut format = format(style, &font);
+                        let mut format = format(style, &font, line_height);
                         format.line_height = Some(line_height);
                         if crlf
                             && index == last
@@ -192,8 +193,9 @@ impl Highlighter {
     }
 
     /// One row coloured from `cursor`, which is left standing at the start of the next row.
-    pub fn row_job(&self, cursor: &mut Cursor, text: &str, font: FontId) -> LayoutJob {
-        let line_height = font.size * 1.5;
+    pub fn row_job(
+        &self, cursor: &mut Cursor, text: &str, font: FontId, line_height: f32,
+    ) -> LayoutJob {
         let mut job = LayoutJob::default();
         let mut lines =
             HighlightLines::from_state(&self.theme, cursor.paint.clone(), cursor.parse.clone());
@@ -216,7 +218,7 @@ impl Highlighter {
             Ok(ranges) => {
                 let last = ranges.len().saturating_sub(1);
                 for (index, (style, piece)) in ranges.into_iter().enumerate() {
-                    let mut format = format(style, &font);
+                    let mut format = format(style, &font, line_height);
                     format.line_height = Some(line_height);
                     if index == last {
                         job.append(piece.strip_suffix('\n').unwrap_or(piece), 0.0, format.clone());
@@ -263,12 +265,12 @@ fn scope_colour(highlighter: &syntect::highlighting::Highlighter<'_>, path: &[&s
     Color32::from_rgb(style.foreground.r, style.foreground.g, style.foreground.b)
 }
 
-fn format(style: syntect::highlighting::Style, font: &FontId) -> TextFormat {
+fn format(style: syntect::highlighting::Style, font: &FontId, line_height: f32) -> TextFormat {
     TextFormat {
         font_id: font.clone(),
-        // A taller row keeps edit mode from looking cramped next to the
-        // renderers, which space their paragraphs out.
-        line_height: Some(font.size * 1.5),
+        // The row height the caller lays rows out at: the job's own line height has to match,
+        // or the glyphs sit off-centre in their row.
+        line_height: Some(line_height),
         color: Color32::from_rgb(style.foreground.r, style.foreground.g, style.foreground.b),
         italics: style.font_style.contains(FontStyle::ITALIC),
         ..Default::default()

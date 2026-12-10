@@ -151,7 +151,8 @@ fn phases(path: &std::path::Path) {
 /// together with the number of rows produced.
 fn layout_window(ctx: &egui::Context, text: &str) -> (Duration, usize) {
     let font = FontId::monospace(13.0);
-    let job = highlight::highlighter().job(text, Some("txt"), font);
+    let line_height = crate::app::view::viewer_metrics::row_metrics_at(ctx, &font).height;
+    let job = highlight::highlighter().job(text, Some("txt"), font, line_height);
     let started = Instant::now();
     let galley = ctx.fonts_mut(|fonts| fonts.layout_job(job));
     (started.elapsed(), galley.rows.len())

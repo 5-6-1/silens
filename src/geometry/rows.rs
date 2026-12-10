@@ -91,7 +91,7 @@ impl Place {
 #[cfg(test)]
 mod geometry_tests {
     use super::*;
-    use crate::app::text_util::{gutter_digits, gutter_width, row_char_budget, row_height};
+    use crate::app::text_util::{gutter_digits, gutter_width, row_char_budget};
 
     #[test]
     fn rows_keep_their_spacing_far_into_a_huge_document() {
@@ -141,14 +141,6 @@ mod geometry_tests {
         let place =
             Place { clip_top: 100.0, pad: 6.0, first: Visual::of(27), row_h: 19.5, offset: 534.0 };
         assert_eq!(place.row(0.0).get(), 27);
-    }
-
-    #[test]
-    fn a_page_holds_the_same_lines_in_both_paths() {
-        // One frame is one row height in both paths, so the count follows from it.
-        for size in [13.0, 16.0, 22.0] {
-            assert_eq!(row_height(size), (size * 1.5).max(1.0));
-        }
     }
 
     #[test]

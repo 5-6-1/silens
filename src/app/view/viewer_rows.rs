@@ -32,6 +32,8 @@ pub(crate) struct Rows<'a, 'b> {
     pub(crate) canvas: &'a Canvas,
     pub(crate) settings: &'a mut ViewSettings<'b>,
     pub(crate) font: &'a FontId,
+    /// The measured height of one row, which the colouring job has to lay its lines out at.
+    pub(crate) row_h: f32,
     pub(crate) first: super::coords::Visual,
     pub(crate) last: super::coords::Visual,
     pub(crate) wide_chars: usize,
@@ -44,8 +46,20 @@ pub(crate) struct Rows<'a, 'b> {
 
 /// Paint every visible visual line, plus its row number when it starts a row.
 pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
-    let Rows { ui, painter, doc, canvas, settings, font, first, last, wide_chars, metrics, long } =
-        rows;
+    let Rows {
+        ui,
+        painter,
+        doc,
+        canvas,
+        settings,
+        font,
+        row_h,
+        first,
+        last,
+        wide_chars,
+        metrics,
+        long,
+    } = rows;
     // Horizontal scrolling moves the text but not the row numbers, so the text is clipped at the
     // gutter: without that it slides over the numbers.
     let text_clip =
@@ -82,6 +96,8 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
     let mut hover_folds = false;
     // What one row is read for: the parser sees far past the screen, the painter only the window.
     let parse_chars = wide_chars.max(PARSE_CHARS);
+    // The height the colouring job lays its lines out at, read once: the loop shadows `rows`.
+    let line_height = row_h;
 
     for index in first.get()..last.get() {
         let visual = super::coords::Visual::of(index);
@@ -127,13 +143,19 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
                 doc.row_chunk(row, row_start.1, wide_chars).0
             };
             row_job = match (grammar.as_deref(), syntax.as_mut()) {
-                (Some(grammar), Some(rows)) => {
-                    Some(rows.job(grammar, doc, parse_chars, row, &row_text, font.clone()))
-                }
+                (Some(grammar), Some(rows)) => Some(rows.job(
+                    grammar,
+                    doc,
+                    parse_chars,
+                    row,
+                    &row_text,
+                    super::syntax_rows::Face { font: font.clone(), line_height },
+                )),
                 (Some(grammar), None) => Some(crate::highlight::highlighter().job(
                     &row_text,
                     Some(grammar),
                     font.clone(),
+                    line_height,
                 )),
                 _ => None,
             };

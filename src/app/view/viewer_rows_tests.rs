@@ -62,9 +62,23 @@ fn row_below(doc: &Doc, chars: usize) -> egui::Color32 {
     let font = egui::FontId::monospace(13.0);
     let mut rows = super::super::syntax_rows::SyntaxRows::default();
     let opening = doc.line_prefix(1, chars);
-    let _ = rows.job("rs", doc, chars, 1, &opening, font.clone());
+    let _ = rows.job(
+        "rs",
+        doc,
+        chars,
+        1,
+        &opening,
+        super::super::syntax_rows::Face { font: font.clone(), line_height: 19.5 },
+    );
     let below = doc.line_prefix(2, chars);
-    let job = rows.job("rs", doc, chars, 2, &below, font);
+    let job = rows.job(
+        "rs",
+        doc,
+        chars,
+        2,
+        &below,
+        super::super::syntax_rows::Face { font, line_height: 19.5 },
+    );
     colour_of(&job, "let")
 }
 
@@ -84,7 +98,8 @@ fn a_row_cut_inside_a_string_does_not_colour_the_row_below() {
             &crate::highlight::highlighter().job(
                 "    let a = 1;",
                 Some("rs"),
-                egui::FontId::monospace(13.0)
+                egui::FontId::monospace(13.0),
+                19.5
             ),
             "let"
         ),

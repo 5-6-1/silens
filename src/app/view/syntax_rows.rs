@@ -33,6 +33,17 @@ struct Anchor {
     cursor: Cursor,
 }
 
+/// The face a row is coloured in: the font, and the row height its lines must be laid out at.
+///
+/// One argument rather than two, because the colouring call already carries six and a wider
+/// signature stops being readable — and because these two always travel together: a job laid
+/// out at a height other than the row's would sit off-centre in it.
+#[derive(Clone, Debug)]
+pub(crate) struct Face {
+    pub(crate) font: FontId,
+    pub(crate) line_height: f32,
+}
+
 impl SyntaxRows {
     /// Forget the saved states: the text under them changed.
     pub(crate) fn clear(&mut self) {
@@ -57,9 +68,9 @@ impl SyntaxRows {
     /// `text` is the row as the painter will draw it; the rows walked over on the way are read
     /// from `doc`, so a jumped-to row still starts from a state that saw the rows above it.
     pub(crate) fn job(
-        &mut self, grammar: &str, doc: &Doc, wide_chars: usize, row: usize, text: &str,
-        font: FontId,
+        &mut self, grammar: &str, doc: &Doc, wide_chars: usize, row: usize, text: &str, face: Face,
     ) -> LayoutJob {
+        let Face { font, line_height } = face;
         if self.grammar.as_deref() != Some(grammar) {
             // A different grammar reads the same text differently; old states mean nothing.
             self.anchors.clear();
@@ -74,9 +85,9 @@ impl SyntaxRows {
         self.anchors.retain(|anchor| anchor.row <= start);
         for current in start..row {
             let line = doc.line_prefix(current, wide_chars);
-            let _ = highlighter.row_job(&mut cursor, &line, font.clone());
+            let _ = highlighter.row_job(&mut cursor, &line, font.clone(), line_height);
         }
-        let job = highlighter.row_job(&mut cursor, text, font);
+        let job = highlighter.row_job(&mut cursor, text, font, line_height);
 
         self.anchors.push(Anchor { row: row + 1, cursor });
         if self.anchors.len() > MAX {
@@ -97,7 +108,14 @@ mod tests {
     /// The colour `needle` gets on `row`, as egui will paint it.
     fn colour(rows: &mut SyntaxRows, doc: &Doc, row: usize, needle: &str) -> egui::Color32 {
         let text = doc.line_prefix(row, usize::MAX);
-        let job = rows.job("rs", doc, usize::MAX, row, &text, FontId::monospace(13.0));
+        let job = rows.job(
+            "rs",
+            doc,
+            usize::MAX,
+            row,
+            &text,
+            Face { font: FontId::monospace(13.0), line_height: 19.5 },
+        );
         painted(&job, needle)
     }
 

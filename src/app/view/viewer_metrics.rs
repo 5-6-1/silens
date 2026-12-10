@@ -99,17 +99,60 @@ fn prefix_widths(ui: &Ui, text: &str, font: &FontId) -> Vec<f32> {
     })
 }
 
-/// Measure the widths the wrap model needs, from the font that will draw the text.
+/// What the viewer needs to place one row of text: how tall the font draws a line, and how wide
+/// its two character classes are.
 ///
-/// One galley of narrow characters and one of wide ones, so a family change is picked up:
-/// the same size in a wider face must wrap earlier, or its lines run off the right edge.
-pub(crate) fn wrap_metrics(ui: &egui::Ui, font: &egui::FontId) -> super::wrap::Metrics {
-    let narrow = width(ui, "MMMMMMMMMM", font) / 10.0;
-    let wide = width(ui, "中中中中中", font) / 5.0;
-    if narrow <= 0.0 || wide <= 0.0 {
-        return super::wrap::Metrics::estimate(font.size);
+/// The height is measured rather than assumed as `1.5 × size`. That ratio is right only for the
+/// faces that happen to have that line gap: a reader's own face can be taller, and then a row's
+/// descenders reach into the row below, or shorter, and every second row looks over-spaced.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct RowMetrics {
+    /// How tall one line is, in points, as this font draws it.
+    pub(crate) height: f32,
+    /// Advance of ordinary (narrow) characters.
+    pub(crate) narrow: f32,
+    /// Advance of East-Asian wide characters.
+    pub(crate) wide: f32,
+}
+
+thread_local! {
+    /// The last measurement, keyed by font. One page asks for the same font several times a
+    /// frame (row height, wrap metrics, the caret), and each measurement lays out two galleys.
+    static ROWS: std::cell::RefCell<Option<(u64, RowMetrics)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// The row geometry of `font`, measured once per font per caller.
+pub(crate) fn row_metrics(ui: &egui::Ui, font: &egui::FontId) -> RowMetrics {
+    row_metrics_at(ui.ctx(), font)
+}
+
+/// `row_metrics` where only the context is at hand, as in the Markdown flow.
+pub(crate) fn row_metrics_at(ctx: &egui::Context, font: &egui::FontId) -> RowMetrics {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    font.size.to_bits().hash(&mut hasher);
+    font.family.hash(&mut hasher);
+    let key = hasher.finish();
+    if let Some((cached, metrics)) = ROWS.with(|slot| *slot.borrow())
+        && cached == key
+    {
+        return metrics;
     }
-    super::wrap::Metrics { narrow, wide: wide.max(narrow) }
+    let measured = ctx.fonts_mut(|fonts| {
+        let colour = Color32::PLACEHOLDER;
+        // A line with both a descender and a wide glyph: the tallest and the widest in one.
+        let line = fonts.layout_no_wrap("Ag国".to_owned(), font.clone(), colour);
+        // A single unwrapped line: the galley's own height is the row height.
+        let height = line.size().y.max(1.0);
+        let narrow =
+            fonts.layout_no_wrap("MMMMMMMMMM".to_owned(), font.clone(), colour).size().x / 10.0;
+        let wide =
+            fonts.layout_no_wrap("中中中中中".to_owned(), font.clone(), colour).size().x / 5.0;
+        RowMetrics { height, narrow, wide: wide.max(narrow) }
+    });
+    ROWS.with(|slot| *slot.borrow_mut() = Some((key, measured)));
+    measured
 }
 
 /// The width text is laid out in, snapped to whole character columns.

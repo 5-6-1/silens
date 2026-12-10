@@ -1,11 +1,11 @@
 //! The mouse path, driven with synthetic pointer events.
 //!
-//! The window has no automated test until now: every mouse behaviour was confirmed by taking a
-//! screenshot of a running window and looking at it, which is why "the click does nothing" reached
-//! the reader twice. A headless `egui::Context` runs the real `viewer_body`, so the events below go
-//! through the same hit test, the same response and the same `App` state as a real click.
+//! A headless `egui::Context` runs the real `viewer_body`, so these events go through the same
+//! hit test, the same response and the same `App` state as a real click.
 
 use egui::{Event, PointerButton, Pos2, Rect, vec2};
+
+use super::harness::row_h;
 
 pub(crate) fn app_with(text: &str) -> crate::App {
     let mut app = crate::App::new();
@@ -22,27 +22,25 @@ pub(crate) fn app_with(text: &str) -> crate::App {
     app
 }
 
-/// Line row height at the default font size, and the padding above the first row.
-pub(crate) const ROW: f32 = 13.0 * 1.5;
 pub(crate) const PAD: f32 = 6.0;
 
 /// Run one frame of the viewer inside a panel of known size, handing it `events`.
 pub(crate) fn frame(ctx: &egui::Context, app: &mut crate::App, events: Vec<Event>) {
+    frame_at(ctx, app, 900.0, events);
+}
+
+/// The same frame, in a panel of a given width: a resize without a window.
+fn frame_at(ctx: &egui::Context, app: &mut crate::App, width: f32, events: Vec<Event>) {
     let input = egui::RawInput {
-        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 600.0))),
+        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(width, 600.0))),
         events,
         ..Default::default()
     };
     let _ = crate::test_frame::run(ctx, input, |ui| app.viewer_body(ui, true));
 }
 
-/// Run one frame in a panel of a given width, so a resize can be acted out without a window.
 fn sized_frame(ctx: &egui::Context, app: &mut crate::App, width: f32) {
-    let input = egui::RawInput {
-        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(width, 600.0))),
-        ..Default::default()
-    };
-    let _ = crate::test_frame::run(ctx, input, |ui| app.viewer_body(ui, true));
+    frame_at(ctx, app, width, Vec::new());
 }
 
 /// Lay the page out once, then click `at`: two frames, because a widget is clicked against the
@@ -74,7 +72,7 @@ pub(crate) fn press_mode(app: &mut crate::App, at: Pos2, button: PointerButton) 
 
 /// The centre of row `row` (0 based) in the gutter: two pixels left of the text.
 fn gutter(row: usize) -> Pos2 {
-    Pos2::new(2.0, PAD + ROW * row as f32 + ROW / 2.0)
+    Pos2::new(2.0, PAD + row_h() * row as f32 + row_h() / 2.0)
 }
 
 pub(crate) const FUNCTIONS: &str = "use std::fmt;\n\nfn alpha(n: usize) -> usize {\n    let a = n * 2;\n    let b = a + 1;\n    b\n}\n";
@@ -103,7 +101,7 @@ fn a_click_in_the_gutter_folds_the_block_and_leaves_the_caret_alone() {
 fn a_click_in_the_text_puts_the_caret_where_the_pointer_is() {
     let mut app = app_with(FUNCTIONS);
     // Fourth row, past the indent: the caret should land inside `let a = n * 2;`.
-    left_click(&mut app, Pos2::new(60.0, PAD + ROW * 3.0 + ROW / 2.0));
+    left_click(&mut app, Pos2::new(60.0, PAD + row_h() * 3.0 + row_h() / 2.0));
 
     let doc = app.state[0].edit.editor.as_ref().expect("model");
     let (row, _column) = doc.line_col(doc.caret());
@@ -119,7 +117,7 @@ fn a_right_click_outside_the_selection_moves_the_caret_there() {
     let to = doc.index_of(0, 5);
     doc.move_caret(from, false);
     doc.move_caret(to, true);
-    left_click(&mut app, Pos2::new(60.0, PAD + ROW * 4.0 + ROW / 2.0));
+    left_click(&mut app, Pos2::new(60.0, PAD + row_h() * 4.0 + row_h() / 2.0));
     assert!(
         app.state[0].edit.editor.as_ref().expect("model").selection().is_none(),
         "a plain click clears it"
@@ -131,7 +129,11 @@ fn a_right_click_outside_the_selection_moves_the_caret_there() {
     let to = doc.index_of(2, 8);
     doc.move_caret(from, false);
     doc.move_caret(to, true);
-    click_mode(&mut app, Pos2::new(60.0, PAD + ROW * 5.0 + ROW / 2.0), PointerButton::Secondary);
+    click_mode(
+        &mut app,
+        Pos2::new(60.0, PAD + row_h() * 5.0 + row_h() / 2.0),
+        PointerButton::Secondary,
+    );
     let doc = app.state[0].edit.editor.as_ref().expect("model");
     assert_eq!(doc.line_col(doc.caret()).0, 5, "the right click put the caret on its row");
 }
@@ -143,7 +145,7 @@ fn a_right_click_opens_a_layer_over_the_text() {
     // reader sees: "right-click does nothing" was a missing popup, not a missing item.
     let mut app = app_with(FUNCTIONS);
     let ctx = egui::Context::default();
-    let at = Pos2::new(120.0, PAD + ROW * 2.0 + ROW / 2.0);
+    let at = Pos2::new(120.0, PAD + row_h() * 2.0 + row_h() / 2.0);
     frame(&ctx, &mut app, Vec::new());
     let before = ctx.layer_id_at(at);
     let event = |pressed| Event::PointerButton {
@@ -217,7 +219,7 @@ fn a_script_with_no_name_asks_its_first_line() {
 fn top_row(app: &crate::App) -> usize {
     let view = &app.state[0].view;
     let map = view.wrap_cache.as_ref().expect("an index");
-    let first = crate::app::geometry::row_of_offset(view.edit_offset, ROW).get();
+    let first = crate::app::geometry::row_of_offset(view.edit_offset, row_h()).get();
     map.resolve(first.min(map.total().saturating_sub(1))).0
 }
 
@@ -228,7 +230,7 @@ fn a_width_change_keeps_the_row_at_the_top() {
         .collect();
     let mut app = app_with(&text);
     app.settings.wrap = true;
-    app.state[0].view.edit_offset = ROW * 120.0;
+    app.state[0].view.edit_offset = row_h() * 120.0;
     let ctx = egui::Context::default();
 
     // Wide: the index covers the whole file before the position is read.
@@ -317,7 +319,7 @@ fn cpu_paint_cost() {
 
     for step in 0..16 {
         if let Some(state) = app.state.get_mut(app.active) {
-            state.view.edit_offset += ROW;
+            state.view.edit_offset += row_h();
         }
         app.render = None;
         let input = egui::RawInput {

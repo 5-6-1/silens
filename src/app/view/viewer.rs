@@ -7,7 +7,7 @@
 use egui::pos2;
 
 use super::doc::Doc;
-use super::text_util::{gutter_width, row_height, visible_rows};
+use super::text_util::{gutter_width, visible_rows};
 
 pub(crate) use super::viewer_settings::{ViewOutcome, ViewSettings};
 
@@ -23,9 +23,12 @@ pub(crate) fn view(
         static VIEWS: AtomicUsize = AtomicUsize::new(0);
         eprintln!("[input] view #{}", VIEWS.fetch_add(1, Ordering::Relaxed) + 1);
     }
-    let row_h = row_height(settings.font_size);
     let font = settings.font.clone();
-    let metrics = super::viewer_metrics::wrap_metrics(ui, &font);
+    // Measured, not `1.5 × size`: the reader's face decides how tall a line is, and rows have to
+    // be laid out at the height the glyphs are drawn at, or descenders reach into the row below.
+    let measured = super::viewer_metrics::row_metrics(ui, &font);
+    let row_h = measured.height;
+    let metrics = super::wrap::Metrics { narrow: measured.narrow, wide: measured.wide };
     // No extra column for the fold arrows: the arrow takes the number's place for one frame.
     let gutter_width = gutter_width(settings.font_size, doc.line_count(), settings.gutter);
     const TOP_PAD: f32 = 6.0;
@@ -43,11 +46,11 @@ pub(crate) fn view(
     let usable = super::viewer_metrics::usable_width(clip, gutter_width, &metrics);
     // Which document row is at the top right now: a width change re-lays out the pixels under it,
     // so the row — not the pixel offset — is what the rebuild puts back at the top.
-    let top_row = super::wrap_hold::top_row(settings, doc, viewport_h);
+    let top_row = super::wrap_hold::top_row(settings, doc, viewport_h, row_h);
     let mut hold = super::wrap_hold::Hold::default();
     if settings.wrap_enabled {
         // Measured a few rows a frame, and left alone while the window edge is still moving.
-        hold = super::wrap_hold::step(ui, doc, settings, usable, metrics, top_row);
+        hold = super::wrap_hold::step(ui, doc, settings, usable, metrics, top_row, row_h);
     }
     // With wrap on, the scroll range is measured in visual lines, not rows.
     let lines = settings.mapping().total(super::coords::Row::of(doc.line_count())).max(1);
@@ -274,6 +277,7 @@ pub(crate) fn view(
         canvas: &canvas,
         settings,
         font: &font,
+        row_h,
         first,
         last,
         wide_chars,

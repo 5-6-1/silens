@@ -56,6 +56,10 @@ fn gap(size: f32) -> f32 {
 }
 
 /// The shortest a row may be: a line and a half of the page's text, the way the page drew rows.
+///
+/// `1.5 × size` here is leading, not a measurement: a rendered page spaces its lines by a
+/// typographic ratio, and the rhythm test pins what that looks like. The plain viewer, which
+/// draws one file row per line, measures the face instead — that is where a wrong height clips.
 fn row_height(size: f32) -> f32 {
     size * 1.5 + 12.0
 }
@@ -130,8 +134,9 @@ fn grid(
     }
     // A row is the text it holds or the floor, and a column is its widest word plus the air on
     // both sides of it: the box the band and the rules measure has to hold all of that.
+    let floor = row_height(size);
     for height in &mut tallest {
-        *height = height.max(row_height(size));
+        *height = height.max(floor);
     }
     Grid { cells, first, widest, tallest }
 }

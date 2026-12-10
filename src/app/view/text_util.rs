@@ -130,12 +130,6 @@ pub(crate) fn type_colour(extension: &str) -> egui::Color32 {
     }
 }
 
-/// Height of one row at this font size. The editor and the rope viewer both use
-/// this, so a page holds the same number of lines in both modes.
-pub(crate) fn row_height(font_size: f32) -> f32 {
-    (font_size * 1.5).max(1.0)
-}
-
 /// Width of the line-number gutter at this font size for a file of `bytes` bytes.
 /// The advance of one character in a monospace face, in ems.
 ///

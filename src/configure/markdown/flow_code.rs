@@ -87,7 +87,9 @@ pub(crate) fn body(
     // A line longer than the column wraps rather than running off the paper: the source keeps its
     // own line, the page shows it in as many rows as the width needs. Breaking anywhere is what a
     // reader of code expects — an identifier has no space to break at.
-    let mut job = job(block, size);
+    // Leading for a rendered page, not the measured row height: a code block is typeset like the
+    // prose around it. The plain viewer measures instead, because there a row *is* one file line.
+    let mut job = job(block, size, size * 1.5);
     job.wrap.max_width = area.width();
     job.wrap.break_anywhere = true;
     let galley = ui.ctx().fonts_mut(|fonts| fonts.layout_job(job));
@@ -97,13 +99,14 @@ pub(crate) fn body(
     (Drawn { run, rect: response.rect, block: index, galley: Some(galley), cell: None }, bottom)
 }
 
-fn job(block: &map::Block, size: f32) -> egui::text::LayoutJob {
+fn job(block: &map::Block, size: f32, line_height: f32) -> egui::text::LayoutJob {
     crate::text::highlight::highlighter().job(
         &block.text(),
         block.lang.as_deref(),
         // Code is the body's own size: a reader who picked 13 to read at should not find the one
         // part of the page they must read most carefully set a point smaller.
         egui::FontId::monospace(size),
+        line_height,
     )
 }
 
@@ -197,7 +200,7 @@ mod tests {
     fn highlighted_code_keeps_its_text_and_source_range() {
         let source = "```rust\nfn main() {\n    println!(\"hi\");\n}\n```\n";
         let blocks = map::blocks(source);
-        let job = job(&blocks[0], 13.0);
+        let job = job(&blocks[0], 13.0, 19.5);
         assert_eq!(job.text, blocks[0].text());
         let first = job.sections.first().expect("a code section").format.color;
         assert!(job.sections.iter().any(|section| section.format.color != first));

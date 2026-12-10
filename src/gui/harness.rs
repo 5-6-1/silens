@@ -47,3 +47,32 @@ pub(crate) fn frame_after_keys(
         app.viewer_body(ui, true);
     });
 }
+
+/// The height one row is drawn at, measured from the font the app draws with.
+///
+/// The same measurement `viewer::view` makes, so a click's y lands on the row the app put
+/// there. A constant `13.0 * 1.5` in each test would pin every pointer test to an estimate the
+/// app no longer uses, and the two would then disagree by a fifth of a row.
+pub(crate) fn row_h() -> f32 {
+    use std::cell::OnceCell;
+    thread_local! {
+        static MEASURED: OnceCell<f32> = const { OnceCell::new() };
+    }
+    MEASURED.with(|slot| {
+        *slot.get_or_init(|| {
+            let ctx = egui::Context::default();
+            let mut measured = 0.0;
+            let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+                measured = crate::app::view::viewer_metrics::row_metrics_at(
+                    ui.ctx(),
+                    &egui::FontId::monospace(13.0),
+                )
+                .height;
+            });
+            // The frame handed out textures nobody will upload here.
+            out.textures_delta.clear();
+            assert!(measured > 0.0, "the test font must have a height");
+            measured
+        })
+    })
+}

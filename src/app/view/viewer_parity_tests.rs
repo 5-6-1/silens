@@ -189,7 +189,7 @@ fn the_bottom_of_the_bar_reveals_the_last_row_of_a_mapped_file() {
     // back. This pins the geometry instead: the maximum comes from the whole file's line count.
     use crate::app::doc::Doc;
     use crate::app::mapped::Mapped;
-    use crate::app::text_util::{row_height, visible_rows};
+    use crate::app::text_util::visible_rows;
 
     let dir = std::env::temp_dir().join("just-open-scroll-bottom");
     std::fs::create_dir_all(&dir).expect("temp dir");
@@ -200,7 +200,7 @@ fn the_bottom_of_the_bar_reveals_the_last_row_of_a_mapped_file() {
     mapped.wait();
     let doc = Doc::from_mapped(std::sync::Arc::new(mapped));
 
-    let row_h = row_height(13.0);
+    let row_h = 19.5;
     let viewport_h = 800.0;
     let total = doc.line_count();
     let content_height = total as f64 * row_h as f64;

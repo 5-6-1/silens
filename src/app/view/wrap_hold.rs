@@ -10,7 +10,6 @@
 //! before and after the width changes, even though the pixels it occupies changed underneath.
 
 use super::doc::Doc;
-use super::text_util::row_height;
 use super::viewer_settings::ViewSettings;
 use super::wrap::Metrics;
 use super::wrap_map::WrapMap;
@@ -48,12 +47,13 @@ pub(crate) struct Hold {
 }
 
 /// The document row at the top of the view, for keeping a reader's place across a width change.
-pub(crate) fn top_row(settings: &ViewSettings<'_>, doc: &Doc, viewport_h: f32) -> Option<usize> {
+pub(crate) fn top_row(
+    settings: &ViewSettings<'_>, doc: &Doc, viewport_h: f32, row_h: f32,
+) -> Option<usize> {
     if !settings.wrap_enabled {
         return None;
     }
     let mapping = settings.mapping();
-    let row_h = row_height(settings.font_size);
     let lines = mapping.total(super::coords::Row::of(doc.line_count())).max(1);
     let (first, _) = super::text_util::visible_rows(settings.offset, viewport_h, row_h, lines);
     Some(mapping.row(first).get())
@@ -90,7 +90,7 @@ pub(crate) fn lowest_max(max_offset: f32, phase: Phase, offset: f32) -> f32 {
 /// measure, so an idle view rests.
 pub(crate) fn step(
     ui: &egui::Ui, doc: &Doc, settings: &mut ViewSettings<'_>, usable: f32, metrics: Metrics,
-    top_row: Option<usize>,
+    top_row: Option<usize>, row_h: f32,
 ) -> Hold {
     *settings.wrap_width = usable;
     let elsewhere = settings.wrap_measured_elsewhere;
@@ -141,7 +141,7 @@ pub(crate) fn step(
         if let Some(map) = map {
             // The exact start once the walk has reached the row, the estimate before that: either
             // way the pinned row goes back to the top, which is what "the top did not move" means.
-            held = Some(map.first_visual_estimate(row) as f32 * row_height(settings.font_size));
+            held = Some(map.first_visual_estimate(row) as f32 * row_h);
         }
         // Once the walk has reached that row, or covered the file, the place on screen is the
         // truth and the pin has nothing left to say.
