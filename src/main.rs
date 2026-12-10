@@ -252,7 +252,10 @@ pub(crate) fn millis_since_start() -> f64 {
 }
 
 pub(crate) fn timing(what: &str) {
-    if std::env::var_os("JUST_OPEN_TIMING").is_some() {
+    // Read once: `timing` is called on the open path and on the first frame, and a per-call
+    // `std::env::var_os` takes the process environment lock.
+    static WANTED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if *WANTED.get_or_init(|| std::env::var_os("JUST_OPEN_TIMING").is_some()) {
         eprintln!("[timing] {what}: {:.1} ms", millis_since_start());
     }
 }
