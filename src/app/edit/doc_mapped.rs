@@ -114,6 +114,34 @@ pub(crate) fn next_char(doc: &Doc, offset: usize) -> usize {
     len
 }
 
+/// Row and character column of a byte offset inside a mapping.
+///
+/// Before the background scan has reached the row, `line_start` answers with the file's length;
+/// taking the smaller of the two keeps the slice well formed instead of counting nothing.
+pub(crate) fn line_col(mapped: &Mapped, index: usize) -> (usize, usize) {
+    let row = mapped.row_of(index as u64);
+    let start = (mapped.line_start(row) as usize).min(index);
+    // A 500 MB single-line file made a drag read all of it per frame; a column needs less.
+    const COLUMN_WINDOW: usize = 200_000;
+    let to = index.min(start.saturating_add(COLUMN_WINDOW));
+    let column =
+        mapped.slice(start as u64, to as u64).iter().filter(|byte| (**byte & 0xC0) != 0x80).count();
+    (row, column)
+}
+
+/// Byte offset of a row and character column inside a mapping.
+///
+/// Only the characters up to the column are needed. Asking for the row itself copied it whole,
+/// which on a 500 MB single line froze the window on a click.
+pub(crate) fn index_of(mapped: &Mapped, line: usize, column: usize) -> usize {
+    let start = mapped.line_start(line);
+    let head = mapped.line_prefix(line, column.saturating_add(1));
+    match head.char_indices().nth(column) {
+        Some((offset, _)) => start as usize + offset,
+        None => start as usize + head.len(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::Doc;

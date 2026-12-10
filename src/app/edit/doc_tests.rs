@@ -66,6 +66,24 @@ fn replace_range_swaps_a_whole_range() {
     assert_eq!(&*doc.text(), "abc xyz");
 }
 
+/// A mapping body decodes per row, and the column it reports must still be characters: the
+/// place file keeps exactly this answer, so a byte column here would resume a Chinese line
+/// several characters to the right of where the reader left it.
+#[test]
+fn a_mapped_line_reports_character_columns_too() {
+    let path =
+        std::env::temp_dir().join(format!("just-open-mapped-col-{}.txt", std::process::id()));
+    std::fs::write(&path, "第中文行\nab\n").expect("write the fixture");
+    let mapped = std::sync::Arc::new(crate::app::mapped::Mapped::open(&path).expect("map it"));
+    let doc = Doc::from_mapped(mapped);
+    // The newline index is built by a background scan; the columns below are the steady state.
+    doc.mapped_arc().unwrap().wait();
+    assert_eq!(doc.line_col(0), (0, 0), "the first character");
+    assert_eq!(doc.line_col(3), (0, 1), "after 第: one character, three bytes");
+    assert_eq!(doc.line_col(12), (0, 4), "after 第中文行: four characters, twelve bytes");
+    let _ = std::fs::remove_file(&path);
+}
+
 #[test]
 fn line_and_column_are_characters() {
     let doc = doc("第 1 行\n第 2 行\n");

@@ -230,19 +230,7 @@ impl Doc {
                 let (row, _) = editor.line_col(index);
                 (row, editor.char_column(row, index))
             }
-            Body::Mapped(mapped) => {
-                let row = mapped.row_of(index as u64);
-                let start = mapped.line_start(row) as usize;
-                // A 500 MB single-line file made a drag read all of it per frame; a column needs less.
-                const COLUMN_WINDOW: usize = 200_000;
-                let to = index.min(start.saturating_add(COLUMN_WINDOW));
-                let column = mapped
-                    .slice(start as u64, to as u64)
-                    .iter()
-                    .filter(|byte| (**byte & 0xC0) != 0x80)
-                    .count();
-                (row, column)
-            }
+            Body::Mapped(mapped) => super::doc_mapped::line_col(mapped, index),
         }
     }
 
@@ -259,14 +247,7 @@ impl Doc {
                 if line >= mapped.line_count() {
                     return self.offset_of_last_row();
                 }
-                let start = mapped.line_start(line);
-                // Only the characters up to the column are needed. Asking for the row itself
-                // copied it whole, which on a 500 MB single line froze the window on a click.
-                let head = mapped.line_prefix(line, column.saturating_add(1));
-                match head.char_indices().nth(column) {
-                    Some((offset, _)) => start as usize + offset,
-                    None => start as usize + head.len(),
-                }
+                super::doc_mapped::index_of(mapped, line, column)
             }
         }
     }
