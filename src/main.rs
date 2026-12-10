@@ -6,6 +6,7 @@ use app::{QuickOpen, sidebar::Sidebar};
 mod command;
 mod configure;
 mod control;
+mod geometry;
 mod text;
 mod text_size;
 pub(crate) use self::text::*;

@@ -8,11 +8,13 @@ use super::*;
 
 pub(crate) mod binary_body;
 pub(crate) mod buffer_seed;
-pub(crate) mod coords;
 mod host;
 
+// Geometry lives in `crate::geometry`; these names stay so the view's own paths keep reading
+// short. A re-export, not a second definition.
+pub(crate) use crate::geometry::{coords, rows as geometry};
+
 pub(crate) mod caret_blink;
-pub(crate) mod geometry;
 pub(crate) mod links;
 pub(crate) mod places;
 pub(crate) mod rainbow;

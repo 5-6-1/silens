@@ -28,7 +28,7 @@ pub(crate) struct Frame<'a> {
     /// Whether this side is allowed to change the document at all.
     pub(crate) editable: bool,
     /// The first visible row and the padding above it, so a row's y is relative.
-    pub(crate) first: crate::app::view::coords::Visual,
+    pub(crate) first: crate::geometry::coords::Visual,
     pub(crate) top_pad: f32,
     /// Enter and Tab belong to the find bar while it is open.
     pub(crate) block_enter: bool,
@@ -137,7 +137,7 @@ pub(crate) fn apply(
             } else {
                 frame.clip.top() + frame.row_h * 0.5
             };
-            let edge = crate::app::view::geometry::row_at(
+            let edge = crate::geometry::rows::row_at(
                 frame.clip.top(),
                 frame.top_pad,
                 frame.first,
@@ -148,7 +148,7 @@ pub(crate) fn apply(
             .get();
             let column = doc.line_col(doc.caret()).1;
             let visual =
-                crate::app::view::coords::Visual::of(edge.min(frame.lines.saturating_sub(1)));
+                crate::geometry::coords::Visual::of(edge.min(frame.lines.saturating_sub(1)));
             let index = doc.index_of(map.row(visual).get(), column);
             doc.move_caret(index, true);
         }
@@ -194,8 +194,8 @@ fn caret_rect(
     // would be off by whole rows.
     let visual = map.visual_of_doc(
         doc,
-        crate::app::view::coords::Row::of(line),
-        crate::app::view::coords::Column::of(column),
+        crate::geometry::coords::Row::of(line),
+        crate::geometry::coords::Column::of(column),
     );
     let y = frame.place().y(visual);
     Rect::from_min_size(egui::pos2(x, y), egui::vec2(1.5, frame.row_h))

@@ -66,8 +66,11 @@ fn only_the_geometry_module_turns_pixels_into_rows() {
 
     let mut found = Vec::new();
     for file in &files {
-        // The geometry owns the sum, and this file holds the list of spellings to look for.
-        if file.ends_with(Path::new("geometry.rs")) || file.ends_with(Path::new("limits_tests.rs"))
+        // The geometry owns the sum, and this file holds the list of spellings to look for. The
+        // whole module is exempt by directory, not by file name: the files inside it get renamed
+        // as it is tidied, and a name-based exemption silently stopped covering them.
+        if file.ends_with(Path::new("limits_tests.rs"))
+            || file.components().any(|part| part.as_os_str() == "geometry")
         {
             continue;
         }
