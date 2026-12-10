@@ -162,18 +162,14 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
                 ui.ctx().fonts_mut(|fonts| fonts.layout_job(sliced))
             }
             None => {
-                let text: String = row_text
-                    .chars()
-                    .skip(window.0)
-                    .take(window.1.saturating_sub(window.0))
-                    .collect();
+                let text = crate::text::columns::slice(&row_text, window.0, window.1);
                 if text.is_empty() {
                     continue;
                 }
                 settings.rows.galley(
                     ui,
                     visual.get(),
-                    &text,
+                    text,
                     font,
                     settings.palette.text,
                     canvas.row_h,
@@ -271,9 +267,7 @@ fn chunk_window(
 /// Section ranges are byte ranges over the job's own text, so this walks them and appends each
 /// overlap with that section's format; `LayoutJob::append` numbers the new job's sections itself.
 fn slice_job(job: &egui::text::LayoutJob, from: usize, to: usize) -> egui::text::LayoutJob {
-    let byte_of = |column: usize| {
-        job.text.char_indices().nth(column).map_or(job.text.len(), |(offset, _)| offset)
-    };
+    let byte_of = |column: usize| crate::text::columns::byte_of(&job.text, column);
     let (from, to) = (byte_of(from), byte_of(to));
     let mut sliced = egui::text::LayoutJob::default();
     sliced.wrap.max_width = f32::INFINITY;
