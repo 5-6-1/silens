@@ -1,0 +1,194 @@
+//! The traits a renderer implements: painting, identity, and the knobs it offers.
+
+use std::collections::HashMap;
+
+use egui::Ui;
+use just_open::types::document::{Data, Document};
+
+use super::aspect::Aspect;
+use super::typography::typography_parameters;
+use super::{Action, Host, ParamChange, View, Zoom};
+
+#[allow(dead_code)]
+pub trait Render {
+    fn draw(&mut self, ui: &mut Ui, view: &mut View<'_>);
+
+    /// Draw a body that needs the shell as well as the view.
+    ///
+    /// A renderer that only paints is handed everything it may read through `View` and overrides
+    /// nothing here. A body that also *acts* — moving a tab, saving, noticing a file it hears from
+    /// a card — needs the host, and `View` cannot carry it because the view already borrows the
+    /// document. Such a body answers `true` here, and the shell then leaves the drawing to it.
+    fn body(&mut self, _ui: &mut Ui, _host: &mut dyn Host) -> bool {
+        false
+    }
+
+    /// Whether it can switch to the other form, given the document.
+    fn switch_mode(&mut self, _doc: &Document) -> bool {
+        false
+    }
+
+    /// Scroll to a source line. Renderers that have no notion of lines (a
+    /// foreign HTML page, a PDF) leave this at the default and report `false`,
+    /// so the shell can say "not supported" instead of pretending.
+    fn goto_line(&mut self, _line: usize) -> bool {
+        false
+    }
+
+    /// Which source line is at the top of the viewport, when knowable.
+    fn current_line(&self) -> Option<usize> {
+        None
+    }
+
+    /// The shell ran a command that changed the document: project the file again.
+    fn refreshed(&mut self) {}
+
+    /// The reader typed: `span` is the range the edit covered, `len` the bytes it wrote there.
+    fn typed(&mut self, _span: std::ops::Range<usize>, _len: usize) {}
+
+    /// Whether a projection still wants the frame it asked for after the last one was drawn.
+    fn wants_repaint(&self) -> bool {
+        false
+    }
+
+    /// The source byte under a point of this renderer's own surface, for in-place editing.
+    /// Renderers that cannot answer (a PDF, a foreign page) leave it at `None` and stay read-only.
+    fn byte_at(&self, _pos: egui::Pos2) -> Option<usize> {
+        None
+    }
+}
+
+/// Identity both halves of a configuration share: what it is called and which
+/// suffixes it presents.
+pub trait Identity: Send + Sync {
+    fn name(&self) -> &'static str;
+    /// Which side this configuration belongs to. A renderer by default; a configuration
+    /// that edits text says [`Aspect::Edit`].
+    fn aspect(&self) -> Aspect {
+        Aspect::Render
+    }
+
+    /// Suffixes this configuration presents. An empty list means "not by suffix".
+    fn suit(&self) -> &'static [&'static str];
+    /// Whether it may present a document with this suffix, so a file is only
+    /// ever offered the configurations that actually apply to it.
+    fn admits(&self, suffix: Option<&str>) -> bool {
+        match suffix {
+            Some(suffix) => self.suit().contains(&suffix),
+            None => false,
+        }
+    }
+}
+
+/// The read half: how a document of this kind is rendered.
+#[allow(dead_code)]
+pub trait RenderConfigure: Identity {
+    fn render(&self, t: &Document) -> Option<Box<dyn Render>>;
+    /// The text a renderer presents, when it presents text at all.
+    fn text<'a>(&self, doc: &'a Document) -> Option<&'a str> {
+        match doc.data() {
+            Data::Text(text) => Some(text.text.as_str()),
+            _ => None,
+        }
+    }
+
+    /// Whether the document is text that should be read into memory. A PDF is not,
+    /// yet its renderer needs the text layer; a binary format returns false here
+    /// and is never decoded.
+    fn loads_text(&self) -> bool {
+        true
+    }
+    /// Whether this configuration can show a file whose bytes are not text at all. An image
+    /// renderer can; a Markdown or text configuration cannot, and says so by leaving this false
+    /// — the body then explains the file is binary instead of painting replacement characters.
+    /// Whether this configuration draws a page of its own rather than the document's text.
+    ///
+    /// A table, a picture, a hex dump: the name of such a page is the answer to "what is this
+    /// tab showing", and the status strip says it instead of a line and column that are not on
+    /// the screen. Plain text and the Markdown page stay text, so they keep their place.
+    fn is_page(&self) -> bool {
+        false
+    }
+
+    /// Whether the page lays text out from a copy of the document's text.
+    ///
+    /// The pages that do (a Markdown render, a CSV table, a JSON tree) are handed the text in
+    /// [`View::source`]; the plain viewer and the hex dump read the document directly. The shell
+    /// asks before it copies: a megabyte of text was being cloned every frame for pages that
+    /// never looked at it.
+    fn reads_source(&self) -> bool {
+        false
+    }
+
+    fn renders_binary(&self) -> bool {
+        false
+    }
+    fn opens_rendered(&self) -> bool {
+        false
+    }
+    /// The picture's own size, when this configuration shows one: `736 B` does not tell a
+    /// 200×120 icon from a scan.
+    fn pixel_size(&self, _path: &std::path::Path) -> Option<(u32, u32)> {
+        None
+    }
+    /// Knobs the reader can tune for this renderer.
+    fn parameters(&self) -> Vec<Parameter> {
+        typography_parameters()
+    }
+
+    /// Byte ranges that match `query` in `text`. The default is a plain
+    /// case-(in)sensitive substring scan; a configuration that renders something
+    /// structured can answer differently (a table searching its cells, a document
+    /// searching only its body).
+    fn search(&self, text: &str, query: &str, case: bool) -> Vec<(usize, usize)> {
+        if query.is_empty() {
+            return Vec::new();
+        }
+        let haystack = if case { text.to_owned() } else { text.to_lowercase() };
+        let needle = if case { query.to_owned() } else { query.to_lowercase() };
+        let mut hits = Vec::new();
+        let mut from = 0;
+        while let Some(offset) = haystack[from..].find(&needle) {
+            let start = from + offset;
+            hits.push((start, start + needle.len()));
+            from = start + needle.len().max(1);
+            if hits.len() > 20_000 {
+                break;
+            }
+        }
+        hits
+    }
+
+    /// Handle a semantic action. The default maps zoom onto a `size` parameter,
+    /// which is what most renderers need; a configuration overrides this when its
+    /// notion of scale is different.
+    fn act(&self, action: Action, values: &ParameterValues) -> Option<ParamChange> {
+        let size = self.parameters().into_iter().find(|parameter| parameter.key == "size")?;
+        let current = values.get(size.key).copied().unwrap_or(size.default);
+        let value = match action {
+            Action::Zoom(Zoom::In) => (current + 1.0).min(size.max),
+            Action::Zoom(Zoom::Out) => (current - 1.0).max(size.min),
+            Action::Zoom(Zoom::Reset) => size.default,
+        };
+        (value != current).then_some(ParamChange { key: size.key, value })
+    }
+
+    /// Still offered in the configuration menu for suffixes outside `suit`, even
+    /// though it is not the default there.
+    fn any_suffix(&self) -> bool {
+        false
+    }
+}
+
+/// One adjustable knob of a configuration.
+#[derive(Clone)]
+pub struct Parameter {
+    pub key: &'static str,
+    pub label: &'static str,
+    pub min: f32,
+    pub max: f32,
+    pub default: f32,
+}
+
+/// Values for one configuration's parameters.
+pub type ParameterValues = HashMap<&'static str, f32>;
