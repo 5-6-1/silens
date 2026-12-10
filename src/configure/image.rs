@@ -20,6 +20,8 @@ use just_open::types::document::{Document, Source};
 pub struct ImageRender {
     drawn: egui::Vec2,
     drawn_at: f32,
+    /// The `bytes://` URI for a suffix `egui_extras` refuses by name, made once per picture.
+    bytes: Option<String>,
 }
 
 impl Render for ImageRender {
@@ -29,11 +31,38 @@ impl Render for ImageRender {
 }
 
 impl ImageRender {
+    /// The URI egui should load for this picture.
+    ///
+    /// `egui_extras` decides support from the suffix, through `image::ImageFormat::from_extension`
+    /// — whose table has `jpg`, `jpeg` and `jfif`, and not `jpe`, although every image tool calls
+    /// `.jpe` a JPEG. Such a suffix is handed over as a `bytes://<name>.jpg` URI with the file's
+    /// bytes included once, so the same JPEG decoder runs and the reader sees the picture instead
+    /// of a refusal triangle.
+    fn loader_uri(&mut self, ctx: &egui::Context, view: &View<'_>, file_uri: String) -> String {
+        if !needs_bytes(&file_uri) {
+            return file_uri;
+        }
+        let Some(uri) = self.bytes.clone() else {
+            let Source::Direct(path) = &view.doc.source() else {
+                return file_uri;
+            };
+            let Ok(bytes) = std::fs::read(path) else {
+                return file_uri;
+            };
+            let stem = path.file_stem().map_or_else(String::new, |s| s.to_string_lossy().into());
+            let uri = format!("bytes://{stem}.jpg");
+            ctx.include_bytes(uri.clone(), bytes);
+            self.bytes = Some(uri.clone());
+            return uri;
+        };
+        uri
+    }
+
     /// The picture itself: the zoom row, the centred image, wheel to zoom and drag to scroll.
     fn picture(&mut self, ui: &mut Ui, view: &mut View<'_>) {
         let offset = view.scroll_offset;
         let pending = view.scroll_pending;
-        let Some(uri) = document_uri(view) else {
+        let Some(file_uri) = document_uri(view) else {
             // An image inside a container is not unpacked, so say so rather than showing nothing.
             ui.label(
                 egui::RichText::new("归档内的图片暂不支持显示")
@@ -42,6 +71,7 @@ impl ImageRender {
             );
             return;
         };
+        let uri = self.loader_uri(ui.ctx(), view, file_uri);
         let zoom = zoom_scale(view.params.get("zoom").copied().unwrap_or(100.0));
         // The size it was drawn at last frame, rescaled to the zoom of this one: a picture is
         // centred by its own size, and measuring it before drawing it would mean decoding twice.
@@ -123,6 +153,18 @@ fn document_uri(view: &View<'_>) -> Option<String> {
         return None;
     };
     Some(format!("file:///{}", path.display().to_string().replace('\\', "/")))
+}
+
+/// Whether `egui_extras` will refuse this URI by its suffix alone.
+///
+/// It asks `image::ImageFormat::from_extension`, so the answer is exactly that table's answer:
+/// `.png`/`.jpg`/`.gif` are known, `.jpe` is not.
+fn needs_bytes(uri: &str) -> bool {
+    let path = uri.split('#').next().unwrap_or(uri);
+    let Some(extension) = std::path::Path::new(path).extension() else {
+        return false;
+    };
+    image::ImageFormat::from_extension(extension).is_none()
 }
 
 /// Claims the raster image suffixes.
@@ -229,6 +271,16 @@ mod tests {
     #[test]
     fn a_jpe_file_opens_as_a_picture() {
         assert!(ImageConfigure.admits(Some("jpe")));
+    }
+
+    /// `egui_extras` accepts a suffix or refuses it by `image`'s table alone.
+    #[test]
+    fn a_suffix_image_does_not_know_is_handed_over_as_bytes() {
+        assert!(needs_bytes("file:///p/pic.jpe"), "`.jpe` is not in image's table");
+        assert!(!needs_bytes("file:///p/pic.jpg"));
+        assert!(!needs_bytes("file:///p/pic.jpeg"));
+        assert!(!needs_bytes("file:///p/pic.png"));
+        assert!(!needs_bytes("file:///p/pic.gif"));
     }
 
     #[test]
