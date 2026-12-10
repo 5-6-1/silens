@@ -10,6 +10,7 @@ pub(crate) mod atomic;
 pub(crate) mod auto_indent;
 pub(crate) mod auto_pair;
 pub(crate) mod brackets;
+pub(crate) mod buffer;
 pub(crate) mod dirty;
 pub(crate) mod doc;
 pub(crate) mod doc_hash;

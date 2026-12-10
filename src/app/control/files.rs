@@ -4,7 +4,6 @@ use std::path::PathBuf;
 
 use crate::{
     App, CONFIGURES, Data, Document, Kind, MAX_EDIT_BYTES, Mode, Sidebar, Source, TabState,
-    text_hash,
 };
 
 impl App {
@@ -158,9 +157,14 @@ impl App {
                         self.last_active = Some(self.active);
                         let generation = self.next_gen;
                         self.next_gen += 1;
-                        let baseline = match self.tabs[self.active].data() {
-                            Data::Text(text) => text_hash(&text.text),
-                            _ => 0,
+                        // The baseline comes from the same constructor the render side uses;
+                        // here only the loaded window is in hand, so it is the provisional one
+                        // that a buffer replaces when the tab is opened for editing.
+                        let saved = match self.tabs[self.active].data() {
+                            Data::Text(text) => {
+                                crate::app::edit::buffer::window_baseline(&text.text, text.crlf)
+                            }
+                            _ => crate::Snapshot::default(),
                         };
                         if let Some(state) = self.state.get_mut(self.active) {
                             // A read-only tab keeps the file mapped: the status bar can then report
@@ -176,11 +180,7 @@ impl App {
                             // is how a tab ends up on a configuration nobody chose.
                             state.edit.generation = generation;
                             state.file.binary = Some(binary);
-                            let (len, crlf) = match self.tabs[self.active].data() {
-                                Data::Text(text) => (text.text.len(), text.crlf),
-                                _ => (0, false),
-                            };
-                            state.edit.saved = crate::Snapshot { hash: baseline, len, crlf };
+                            state.edit.saved = saved;
                             state.view.edit_pending = true;
                             state.view.render_pending = true;
                             let stamp = std::fs::metadata(&path).ok();

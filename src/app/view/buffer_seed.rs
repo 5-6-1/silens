@@ -30,14 +30,11 @@ impl App {
         let Some(state) = self.state.get_mut(index) else {
             return;
         };
-        // Same construction as the edit side: a file becomes a rope over the whole file, and a
-        // buffer with no file (an untitled or routed document) keeps the loaded window.
-        let created = path
-            .as_deref()
-            .and_then(|path| crate::app::doc::Doc::load(path).ok())
-            .unwrap_or_else(|| crate::app::doc::Doc::new(loaded));
+        // One construction, shared with the open path: a file becomes a rope over the whole
+        // file, a buffer with no file (an untitled or routed document) keeps the loaded window.
+        let (created, saved) = crate::app::edit::buffer::build(path.as_deref(), loaded, crlf);
         if !state.edit.dirty {
-            state.edit.saved = Snapshot::of(&created.text(), crlf);
+            state.edit.saved = saved;
         }
         state.edit.editor = Some(created);
     }
