@@ -70,7 +70,12 @@ fn prefix_widths(ui: &Ui, text: &str, font: &FontId) -> Vec<f32> {
     }
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     text.hash(&mut hasher);
+    // The size alone is not the font: at one size the monospace face and a proportional one
+    // measure the same text differently, and a key that ignores the family handed the caret
+    // the widths of whichever face was measured first — the block sat where the monospace
+    // glyphs would have ended, not where the reader's font ended.
     font.size.to_bits().hash(&mut hasher);
+    font.family.hash(&mut hasher);
     let key = hasher.finish();
     PREFIXES.with(|cache| {
         if let Some((cached, _, widths)) = cache.borrow().as_ref()
@@ -129,6 +134,23 @@ mod tests {
 
     fn window(width: f32) -> egui::Rect {
         egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width, 400.0))
+    }
+
+    #[test]
+    fn a_family_at_the_same_size_is_measured_with_its_own_widths() {
+        let ctx = egui::Context::default();
+        let text = "WWWWWWWWWWWW";
+        let (mut mono, mut serif) = (0.0, 0.0);
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            mono = super::offset(ui, text, &egui::FontId::monospace(14.0), 12);
+            let face = egui::FontId::new(14.0, egui::FontFamily::Proportional);
+            serif = super::offset(ui, text, &face, 12);
+        });
+        out.textures_delta.clear();
+        assert!(
+            (mono - serif).abs() > 0.5,
+            "one size, two families, one cache entry: {mono} vs {serif}"
+        );
     }
 
     #[test]

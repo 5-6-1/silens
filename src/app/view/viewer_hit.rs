@@ -19,6 +19,9 @@ pub(crate) struct Canvas {
     pub(crate) gutter: f32,
     pub(crate) row_h: f32,
     pub(crate) font_size: f32,
+    /// The face the rows are painted in. A click is measured with it: measuring with the
+    /// monospace table put the click a few glyphs off on every other font.
+    pub(crate) font: egui::FontId,
     /// Scroll offset of the view, in pixels.
     pub(crate) offset: f32,
     /// Horizontal scroll of the text, in points.
@@ -47,6 +50,7 @@ impl Canvas {
             gutter,
             row_h,
             font_size: settings.font_size,
+            font: settings.font.clone(),
             offset: settings.offset,
             x_offset: settings.x_offset,
             screen_top: clip.top(),
@@ -122,8 +126,8 @@ impl Canvas {
             // mistake was invisible there.
             chunk = visual_window(chunk, base, end);
         }
-        // Measure with the size the row was drawn at: the configuration's, not a global copy.
-        let font = egui::FontId::monospace(self.font_size);
+        // Measure with the face and size the row was drawn at: the configuration's, not a copy.
+        let font = self.font.clone();
         // The text is painted `x_offset` to the left, so a click has to add it back; a long row is
         // painted from its boundary, whose own x is subtracted the same way.
         let start_px = match self.long {
@@ -171,6 +175,7 @@ mod tests {
             gutter: 30.0,
             row_h: 20.0,
             font_size: 13.0,
+            font: egui::FontId::monospace(13.0),
             offset: 0.0,
             x_offset: 0.0,
             screen_top: 100.0,
@@ -248,6 +253,30 @@ mod tests {
                     "visual line {visual} starts at character {expected}"
                 );
             }
+        });
+    }
+
+    /// The report: at a size the caret sat where the monospace glyphs ended, not where the
+    /// reader's font ended. The click was measured with a hardcoded monospace face while the
+    /// rows were painted in the configuration's own; on a proportional face that put the
+    /// clicked column a few characters off.
+    #[test]
+    fn a_click_is_measured_with_the_face_the_row_is_drawn_in() {
+        let doc = Doc::new("iiiiWWWWiiii".to_owned());
+        let ctx = egui::Context::default();
+        let face = egui::FontId::new(13.0, egui::FontFamily::Proportional);
+        let mut canvas = canvas();
+        canvas.font = face.clone();
+        let _ = crate::test_frame::run(&ctx, egui::RawInput::default(), |ui| {
+            let boundary = super::super::viewer_metrics::offset(ui, "iiiiWWWW", &face, 8);
+            let index = canvas.index_at(
+                ui,
+                &doc,
+                crate::app::mapping::Mapping::plain(),
+                canvas.screen_top + 2.0,
+                canvas.gutter + boundary + 0.5,
+            );
+            assert_eq!(doc.line_col(index).1, 8, "a click just past the eighth glyph is column 8");
         });
     }
 

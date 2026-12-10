@@ -280,7 +280,7 @@ pub(crate) fn view(
     });
 
     if settings.editable {
-        super::viewer_cues::indent_guides(&painter, doc, &canvas, first, last);
+        super::viewer_cues::indent_guides(ui, &painter, doc, &canvas, &font, first, last);
     }
     // What this frame put on the rows, for `--cmd view` to read back: the same mapping and the
     // same ranges the painters above used, so a script can assert the screen instead of the model.

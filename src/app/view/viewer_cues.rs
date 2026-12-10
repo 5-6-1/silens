@@ -28,9 +28,12 @@ fn drawn_from(canvas: &Canvas, row: usize) -> (usize, usize, f32) {
     }
 }
 
-/// One monospace cell, for the cases where measuring is not worth it.
-fn canvas_advance(font: &egui::FontId) -> f32 {
-    font.size * 0.6
+/// One character's advance in the reader's own font.
+///
+/// It used to be `size * 0.6`, the monospace table: at a hundred million columns the caret and
+/// the bands then snapped to a grid the drawn glyphs do not have.
+fn canvas_advance(ui: &egui::Ui, font: &egui::FontId) -> f32 {
+    super::viewer_metrics::width(ui, "0", font).max(1.0)
 }
 
 /// A soft band behind the caret's row.
@@ -67,11 +70,12 @@ pub(crate) fn caret_band(
 
 /// One hairline per indent level, drawn in the blank columns so no glyph is covered.
 pub(crate) fn indent_guides(
-    painter: &Painter, doc: &Doc, canvas: &Canvas, first: Visual, last: Visual,
+    ui: &egui::Ui, painter: &Painter, doc: &Doc, canvas: &Canvas, font: &egui::FontId,
+    first: Visual, last: Visual,
 ) {
     let (first, last) = (first.get(), last.get());
     let guide = theme::guide();
-    let advance = canvas.font_size * 0.6;
+    let advance = super::viewer_metrics::width(ui, " ", font).max(1.0);
     // A row can be a megabyte long, and this runs for every visible row every frame; the
     // indentation is at the front, so 64 characters settle it.
     for line in first..last {
@@ -107,8 +111,10 @@ pub(crate) fn draw_matches(
         Some(map) => (map.resolve(first).0, map.resolve(last.saturating_sub(1)).0),
         None => (first, last.saturating_sub(1)),
     };
-    let font_id = egui::FontId::monospace(settings.font_size);
-    let advance = settings.font_size * 0.6;
+    // The reader's own face: a band measured in the monospace table covered the wrong glyphs
+    // on every font but the default one.
+    let font_id = settings.font.clone();
+    let advance = super::viewer_metrics::width(ui, " ", &font_id).max(1.0);
 
     for (index, (start, end)) in settings.matches.iter().enumerate() {
         let (line, column) = doc.line_col(doc.char_of_byte(*start));
@@ -238,7 +244,7 @@ pub(crate) fn caret_x(
     if column_in > PLACE_CAP {
         // Far past what is drawn: the rows are monospace, so the advance is the whole answer,
         // and asking for a hundred million characters would copy the row every frame.
-        return gutter + base_px - x_offset + column_in as f32 * canvas_advance(font);
+        return gutter + base_px - x_offset + column_in as f32 * canvas_advance(ui, font);
     }
     let line_text = if base == 0 {
         doc.line_prefix(line, column.saturating_add(1))

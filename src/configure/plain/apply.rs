@@ -114,6 +114,7 @@ pub(crate) fn apply(
             gutter: frame.gutter,
             row_h: frame.row_h,
             font_size: frame.font_size,
+            font: frame.font.clone(),
             offset: frame.offset,
             x_offset: frame.x_offset,
             screen_top: frame.clip.top(),
