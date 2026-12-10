@@ -30,7 +30,6 @@ impl App {
             .and_then(|state| state.edit.editor.as_ref())
             .map_or((0, None), |doc| (doc.caret(), doc.selection()));
         let width = ui.available_width();
-        let params = self.config_values.get(config).cloned().unwrap_or_default();
         let palette = theme::active();
 
         if self.render.is_none() {
@@ -63,7 +62,11 @@ impl App {
         // The one boolean a renderer may use to decide whether a keystroke changes the
         // document: the shell's mode, and whether the configuration is an editing one.
         let editable = matches!(self.mode, Mode::Edit) && self.active_aspect().edits();
-        let App { tabs, state, render, cache, .. } = self;
+        let App { tabs, state, render, cache, config_values, .. } = self;
+        // The parameters are read, never written, by a renderer: hand them over by reference
+        // instead of cloning the table into a fresh map on every frame.
+        let none = crate::configure::ParameterValues::default();
+        let params = config_values.get(config).unwrap_or(&none);
         let (Some(doc), Some(renderer)) = (tabs.get_mut(index), render.as_mut()) else {
             return;
         };
@@ -81,7 +84,7 @@ impl App {
                 reached_end: false,
                 edited: false,
                 editable,
-                params: &params,
+                params,
                 query,
                 cache,
                 palette,
