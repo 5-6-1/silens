@@ -126,15 +126,15 @@ impl Render for MarkdownRender {
 
         style::apply(ui, size, &view.font.family, &palette);
 
-        let Some((markdown, directory)) = source_text::page_text(view, ui) else { return };
+        let Some((text, directory)) = source_text::page_text(view, ui) else { return };
         // The bytes the page's blocks are ranges of: the live text, before any rewriting below
         // (`resolve_relative_targets`, `with_outline`) that would shift every offset.
-        let blocks_of = markdown.clone();
+        let blocks_of: &str = &text;
         // A document's own folder is the base for its relative images: without this, every
         // `![](images/a.png)` looked in the process's working directory and came up blank.
-        let markdown = match &directory {
-            Some(directory) => resolve_relative_targets(&markdown, directory),
-            None => markdown,
+        let markdown: std::borrow::Cow<'_, str> = match &directory {
+            Some(directory) => resolve_relative_targets(blocks_of, directory),
+            None => std::borrow::Cow::Borrowed(blocks_of),
         };
         // The outline needs each heading's name and anchor; the page itself is laid out from the
         // bytes above, so nothing is rewritten to carry anchors into the text.
@@ -144,7 +144,7 @@ impl Render for MarkdownRender {
         // that range are where it was drawn. The library that used to record matches no longer
         // draws this page, so its record could never be shown.
         let wanted = self.nav.wanted(
-            &blocks_of,
+            blocks_of,
             &view.query,
             view.find_advance,
             &mut self.last_find_nonce,
@@ -219,7 +219,7 @@ impl Render for MarkdownRender {
                         let _ = self.page.moved_to(origin);
                         // Parsed once per text, not once per frame: a scroll or a blink changes no
                         // byte, and this parse is three milliseconds of the wheel's budget.
-                        let blocks = self.blocks.drawn(&blocks_of, self.page.literal());
+                        let blocks = self.blocks.drawn(blocks_of, self.page.literal());
                         // Furniture below the labels: the previous pass has the real rectangles.
                         flow::furnish(ui, &blocks, self.page.rects(), &palette);
                         // The matches go under the text for the same reason the furniture does:
@@ -234,7 +234,7 @@ impl Render for MarkdownRender {
                         // Our own flow draws the page: every run is a widget, so its rectangle is the
                         // one egui allocated, and a point on the page is a byte of the file.
                         let sheet = flow::Sheet {
-                            source: &blocks_of,
+                            source: blocks_of,
                             width: column,
                             family: view.font.family.clone(),
                             body: size,
@@ -247,7 +247,7 @@ impl Render for MarkdownRender {
                         caret::underlay(
                             ui.painter(),
                             self.page.rects(),
-                            &blocks_of,
+                            blocks_of,
                             self.page.selection(view.caret, view.selection),
                             &palette,
                         );
@@ -272,7 +272,7 @@ impl Render for MarkdownRender {
                                 self.nav.record(&blocks, &laid, origin);
                                 // Only a real projection becomes what the page believes it is
                                 // showing; a repaint drew the rectangles the page already had.
-                                self.page.place(laid, &blocks_of);
+                                self.page.place(laid, blocks_of);
                             }
                             None => {
                                 self.nav.record(&blocks, self.page.rects(), origin);
@@ -280,7 +280,7 @@ impl Render for MarkdownRender {
                             }
                         }
                         // A caret that walks past the window edge takes the page with it.
-                        page_follow::follow(ui, self.page.rects(), &blocks_of, view.caret, size);
+                        page_follow::follow(ui, self.page.rects(), blocks_of, view.caret, size);
                         origin_seen = Some(origin);
                         bottom
                     })
@@ -300,7 +300,7 @@ impl Render for MarkdownRender {
             // The page's geometry, so a click and the caret speak file bytes.
             let typed = self.page.frame(
                 ui,
-                &blocks_of,
+                blocks_of,
                 column,
                 view.font.family.clone(),
                 origin,

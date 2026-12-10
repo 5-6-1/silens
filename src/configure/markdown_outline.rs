@@ -80,7 +80,16 @@ fn walk(markdown: &str, mut out: Option<&mut String>) -> Vec<Heading> {
 ///
 /// Only targets that are plainly relative are touched: an `https:`, `mailto:`, `data:` or
 /// `#anchor` target is left exactly as written.
-pub(crate) fn resolve_relative_targets(markdown: &str, directory: &std::path::Path) -> String {
+///
+/// Borrowed when nothing needs rewriting, which is the usual case for a document whose images are
+/// already absolute or that has no images at all: the page is laid out every frame, and a copy of
+/// the whole file per frame only to return it unchanged is the cost this avoids.
+pub(crate) fn resolve_relative_targets<'a>(
+    markdown: &'a str, directory: &std::path::Path,
+) -> std::borrow::Cow<'a, str> {
+    if !any_target_needs_a_path(markdown, directory) {
+        return std::borrow::Cow::Borrowed(markdown);
+    }
     let mut out = String::with_capacity(markdown.len() + 64);
     let mut rest = markdown;
     while let Some(at) = rest.find("](") {
@@ -95,9 +104,25 @@ pub(crate) fn resolve_relative_targets(markdown: &str, directory: &std::path::Pa
         rest = &rest[end + 1..];
     }
     out.push_str(rest);
-    out
+    std::borrow::Cow::Owned(out)
 }
 
+/// Whether any `](target)` in `markdown` would be rewritten by [`resolve_relative_targets`].
+fn any_target_needs_a_path(markdown: &str, directory: &std::path::Path) -> bool {
+    let mut rest = markdown;
+    while let Some(at) = rest.find("](") {
+        rest = &rest[at + 2..];
+        let Some(end) = rest.find(')') else {
+            return false;
+        };
+        let target = &rest[..end];
+        if uri_for(target, directory) != target {
+            return true;
+        }
+        rest = &rest[end + 1..];
+    }
+    false
+}
 fn uri_for(target: &str, directory: &std::path::Path) -> String {
     let trimmed = target.trim();
     // An anchor, an empty target, anything with a URI scheme (`https:`, `mailto:`, `data:`,
@@ -151,6 +176,18 @@ mod tests {
     fn a_relative_image_becomes_a_file_uri() {
         let out = resolve_relative_targets("![alt](images/a.png)", &at());
         assert_eq!(out, "![alt](file:///D:/docs/images/a.png)");
+    }
+
+    /// A page is laid out every frame; a document with nothing to rewrite must not be copied.
+    #[test]
+    fn a_document_with_nothing_to_rewrite_is_borrowed() {
+        let source = "# Title\n\n![a](https://example.com/a.png) and [b](#anchor)";
+        assert!(matches!(
+            resolve_relative_targets(source, &at()),
+            std::borrow::Cow::Borrowed(text) if text == source
+        ));
+        let image = "![a](images/a.png)";
+        assert!(matches!(resolve_relative_targets(image, &at()), std::borrow::Cow::Owned(_)));
     }
 
     #[test]
