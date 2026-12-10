@@ -115,7 +115,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            font_size: 13.0,
+            font_size: crate::configure::typography::SIZE_DEFAULT,
             font_file: None,
             font: 0,
             wrap: false,

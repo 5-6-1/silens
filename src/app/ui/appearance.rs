@@ -18,6 +18,7 @@ impl App {
         let family = Family::from_code(code);
         if family == Family::Custom {
             return self
+                .settings
                 .font_file
                 .as_deref()
                 .map(Self::face_label)
@@ -36,7 +37,9 @@ impl App {
 
     /// Set the body size for the window.
     pub(crate) fn set_body_size(&mut self, size: f32) {
-        self.settings.font_size = size.clamp(10.0, 28.0);
+        let (smallest, largest) =
+            (crate::configure::typography::SIZE_MIN, crate::configure::typography::SIZE_MAX);
+        self.settings.font_size = size.clamp(smallest, largest);
         self.drop_override("size");
         self.typography_changed = true;
         self.settings.save();
@@ -100,6 +103,7 @@ impl App {
                     ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                 }
                 let face = self
+                    .settings
                     .font_file
                     .as_deref()
                     .map(Self::face_label)
@@ -136,7 +140,7 @@ impl App {
     }
     /// Choose the system face, reloading the font stack so it takes effect at once.
     pub(crate) fn set_font_file(&mut self, face: Option<String>) {
-        self.font_file = face;
+        self.settings.font_file = face;
         self.typography_changed = true;
         self.fonts_dirty = true;
     }
@@ -156,7 +160,7 @@ impl App {
     /// caches and the wrap maps are dropped: reusing them is what painted garbage after a
     /// face change, and only a size change used to shake the stale glyphs loose.
     pub(crate) fn rebuild_fonts(&mut self, ctx: &egui::Context) {
-        crate::app::fonts::install_fonts(ctx, self.font_file.as_deref());
+        crate::app::fonts::install_fonts(ctx, self.settings.font_file.as_deref());
         for state in &mut self.state {
             state.view.rows.clear();
             state.view.wrap_cache = None;
@@ -204,7 +208,7 @@ impl App {
             });
             ui.add_space(6.0);
             let query = self.font_query.trim().to_lowercase();
-            let current = self.font_file.clone().unwrap_or_default();
+            let current = self.settings.font_file.clone().unwrap_or_default();
             let width = ui.available_width();
             let mut shown = 0usize;
             egui::ScrollArea::vertical()
@@ -242,6 +246,7 @@ impl App {
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let face = self
+                        .settings
                         .font_file
                         .as_deref()
                         .map(Self::face_label)
@@ -279,10 +284,13 @@ fn picker_row(ui: &mut egui::Ui, name: &str, selected: bool, width: f32) -> bool
 
 /// One family of the sheet: its name in the face it names, ticked when it is the one in force.
 fn family_row(ui: &mut egui::Ui, family: Family, selected: bool, width: f32) -> bool {
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 26.0), egui::Sense::click());
+    let (rect, response) =
+        ui.allocate_exact_size(egui::vec2(width, super::menu_row::ROW_H), egui::Sense::click());
     if ui.is_rect_visible(rect) {
         paint_row(ui, rect, response.hovered(), selected);
         let painter = ui.painter();
+        // Two points further in than a menu row's label: the specimen is drawn at 15 pt, and at
+        // the menu's inset the taller glyphs crowd the tick.
         painter.text(
             egui::pos2(rect.left() + 26.0, rect.center().y),
             egui::Align2::LEFT_CENTER,
@@ -310,7 +318,7 @@ fn paint_row(ui: &egui::Ui, rect: egui::Rect, hovered: bool, selected: bool) {
     }
     if selected {
         let box_ = egui::Rect::from_center_size(
-            egui::pos2(rect.left() + 14.0, rect.center().y),
+            egui::pos2(rect.left() + super::menu_row::GUTTER_X, rect.center().y),
             egui::Vec2::splat(12.0),
         );
         icons::paint(painter, box_, Glyph::Check, theme::text());

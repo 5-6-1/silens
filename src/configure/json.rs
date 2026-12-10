@@ -26,7 +26,10 @@ impl Render for JsonRender {
     fn draw(&mut self, ui: &mut Ui, view: &mut View<'_>) {
         let offset = view.scroll_offset;
         let pending = view.scroll_pending;
-        let scale = view.params.get("size").copied().unwrap_or(13.0) / 13.0;
+        // The tree is drawn at 13 pt and scaled from there; both numbers are the shared default,
+        // so a page cannot be scaled against a size the reader never set.
+        let size = view.params.get("size").copied().unwrap_or(super::typography::SIZE_DEFAULT);
+        let scale = size / super::typography::SIZE_DEFAULT;
         let palette = *view.palette;
         // The text the tree is built from: the loaned source when the page came from an editor,
         // the document's own bytes otherwise.

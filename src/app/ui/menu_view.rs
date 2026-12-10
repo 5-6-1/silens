@@ -44,7 +44,9 @@ impl App {
             ui.close();
         }
         let mut size = self.body_size();
-        if Self::menu_step_row(ui, None, "字号", &mut size, 10.0, 28.0) {
+        let (smallest, largest) =
+            (crate::configure::typography::SIZE_MIN, crate::configure::typography::SIZE_MAX);
+        if Self::menu_step_row(ui, None, "字号", &mut size, smallest, largest) {
             self.set_body_size(size);
         }
         let mut brightness = self.settings.brightness as f32;

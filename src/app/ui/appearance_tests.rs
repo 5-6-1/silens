@@ -45,7 +45,7 @@ fn the_custom_family_says_which_face_it_uses() {
     let mut app = crate::App::new();
     app.set_family(Family::Custom);
     assert_eq!(app.family_label(), Family::Custom.label(), "no face yet");
-    app.font_file = Some("C:\\Windows\\Fonts\\simhei.ttf".to_owned());
+    app.settings.font_file = Some("C:\\Windows\\Fonts\\simhei.ttf".to_owned());
     assert!(
         app.family_label().contains("simhei") || app.family_label().contains("黑"),
         "the face names itself once chosen, got {:?}",

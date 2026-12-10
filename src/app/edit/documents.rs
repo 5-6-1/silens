@@ -77,7 +77,6 @@ impl App {
         self.settings.sidebar_width = self.sidebar_width;
         self.settings.session = self.session_lines();
         self.settings.typography = self.typography_lines();
-        self.settings.font_file = self.font_file.clone();
         self.settings.save();
     }
 

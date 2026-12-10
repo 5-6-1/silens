@@ -57,7 +57,7 @@ impl Render for HexRender {
         let digits = offset_digits(size);
         // The reader's size from the configuration panel; the dump is monospaced text like any
         // other, so it obeys the same knob.
-        let size_pt = view.params.get("size").copied().unwrap_or(13.0);
+        let size_pt = view.params.get("size").copied().unwrap_or(super::typography::SIZE_DEFAULT);
         let font = egui::FontId::monospace(size_pt);
         // A row is a line of that font plus a little air.
         let row_height = size_pt * 1.35;

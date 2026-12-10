@@ -70,7 +70,6 @@ pub(crate) struct App {
     /// The 字体 sheet: family specimens, opened from 视图's 字体 row.
     pub(crate) show_font_sheet: bool,
     pub(crate) typography_changed: bool,
-    pub(crate) font_file: Option<String>,
     /// Set when the font stack must be rebuilt (a new face was chosen).
     pub(crate) fonts_dirty: bool,
     pub(crate) show_font_picker: bool,
@@ -190,7 +189,6 @@ impl App {
             control: control::start(),
             quit_requested: false,
             typography_changed: false,
-            font_file: settings.font_file.clone(),
             fonts_dirty: false,
             show_font_picker,
             font_query: String::new(),

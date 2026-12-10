@@ -23,6 +23,14 @@ const TEXT_INSET: f32 = 4.0;
 /// labels of a popup all start on one line — the failure this file already fixed once.
 const SLOT: f32 = 20.0;
 
+/// The height of one row. A popup row and a 字体 sheet row are the same object to the eye, so
+/// the sheet reads this instead of writing 26 again.
+pub(crate) const ROW_H: f32 = 26.0;
+
+/// The centre of the gutter glyph, measured from a row's left edge — the tick that marks a
+/// chosen family and the icon that starts a menu row sit on the same axis.
+pub(crate) const GUTTER_X: f32 = TEXT_INSET + SLOT / 2.0;
+
 /// The row width that fills the popup, falling back to `MIN_ROW` when there is nothing to fill.
 fn row_width(ui: &egui::Ui) -> f32 {
     let available = ui.available_width();

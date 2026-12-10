@@ -8,6 +8,18 @@
 
 use super::{Parameter, ParameterValues};
 
+/// The body size a page is drawn at when nothing else says otherwise.
+///
+/// One constant, because this number had been written in five places — the settings default, the
+/// parameter's default, the stepper's range, the panel's clamp and the scale JSON derives from it
+/// — and a page drawn at a size the reader cannot pick is exactly what that produces.
+pub(crate) const SIZE_DEFAULT: f32 = 13.0;
+
+/// The narrowest and widest the 字号 stepper offers. A page laid out outside this range cannot be
+/// brought back with the knob that is supposed to control it.
+pub(crate) const SIZE_MIN: f32 = 10.0;
+pub(crate) const SIZE_MAX: f32 = 28.0;
+
 /// The keys [`typography_parameters`] owns, in the order it declares them.
 ///
 /// A configuration's own popup leaves these out: family and size are one window-wide choice with
@@ -28,7 +40,13 @@ pub fn typography_keys() -> [&'static str; 2] {
 /// changing the body font of Markdown must not change how the edit side draws it.
 pub fn typography_parameters() -> Vec<Parameter> {
     vec![
-        Parameter { key: "size", label: "字号", min: 10.0, max: 28.0, default: 13.0 },
+        Parameter {
+            key: "size",
+            label: "字号",
+            min: SIZE_MIN,
+            max: SIZE_MAX,
+            default: SIZE_DEFAULT,
+        },
         // Three families plus "a face from the system": the range must cover the codes
         // the picker writes, or choosing a system face is clamped back to sans.
         Parameter { key: "font", label: "字体", min: 0.0, max: 3.0, default: 0.0 },
@@ -80,6 +98,16 @@ pub fn apply_saved(saved: &str, values: &mut ParameterValues, parameters: &[Para
 mod tests {
     use super::*;
     use crate::app::typography::Family;
+
+    /// The size a page is drawn at and the range the 字号 stepper offers come from the same three
+    /// numbers; this pins that the panel, the parameter and the settings default cannot drift.
+    #[test]
+    fn the_size_parameter_and_the_settings_default_are_one_number() {
+        let parameters = typography_parameters();
+        let size = parameters.iter().find(|p| p.key == "size").expect("size is declared");
+        assert_eq!((size.min, size.max, size.default), (SIZE_MIN, SIZE_MAX, SIZE_DEFAULT));
+        assert_eq!(crate::settings::Settings::default().font_size, SIZE_DEFAULT);
+    }
 
     #[test]
     fn every_family_fits_the_parameter_range() {
