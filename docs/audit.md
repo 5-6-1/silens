@@ -257,15 +257,15 @@ let width = text.chars().count();
 | # | 复核结论 | 现在的位置 |
 |---|---|---|
 | 1 | **成立，且已按"代价可省"修掉**：映射体在脏判定里早退，不再整篇哈希 | `src/app/edit/dirty.rs:19-24`；测试 `a_mapped_body_is_never_unsaved_and_starts_no_hash` |
-| 2 | **仍是反例**：`blocks_cache` 的键是 `(len, digest)`，字体仍不在键里——今天不构成 bug（块几何不读字体），但它是一个"改字号会复用旧块"的定时炸弹 | `src/configure/markdown/blocks_cache.rs` |
-| 3 | **仍是反例，且是当前最可能的错位来源**：`places.rs` 把 `Editor::line_col` 的字节列装进按字符解释的 `Caret` | `src/app/view/places.rs:222` vs `src/app/edit/doc.rs:227` |
+| 2 | **今天不成立（前提安全）**：`blocks_cache` 的键仍是 `(len, digest)`，但 `map::Block` 只装字节区间与 `kind`，不含任何像素几何——块的大小由每帧的 `flow` 按当帧宽度算，所以字体不进键不会复用错的块。若将来 Block 开始装宽度，必须同时把字体写进键 | `src/configure/markdown/blocks_cache.rs`、`src/configure/markdown/blocks.rs` |
+| 3 | **核实为成立，并补了钉住**：`src/app/view/places.rs` 记的是 `Doc::line_col`（字符列），不是 `Editor` 的字节列——报告把两个同名函数看混了。新测试 `a_mapped_line_reports_character_columns_too` 钉住映射体也按字符算；同时修掉一个真实边角：行索引未就绪时 `line_start` 返回文件长度，列会算成 0，现在取 `min(index)` 保证切片合法 | `src/app/edit/doc_mapped.rs`（`line_col`/`index_of`，提交 `cd60c5f`） |
 | 4 | **已证并已修**：`ui.interact` 的命中被 `clip_rect` 裁掉，滚动条画得出、抓不住；修法是临时并上条的矩形 | `src/configure/scroll_rail.rs`（`set_clip_rect(clip.union(rect))`） |
-| 5 | **仍是反例**：行高 `1.5 × 字号` 硬编码，自选字体的实际行高不同 | `src/app/view/text_util.rs` 的 `row_height` |
+| 5 | **仍是反例，但不修**：行高 `1.5 × 字号` 是硬编码；按字体实测行高会改变所有页面的排版（行距、可见行数、点击落点），属于用户明确否决的「外观重排」 | `src/app/view/text_util.rs` 的 `row_height` |
 | 6 | **已缓解**：折叠扫描从"每次探测全扫"改成"先 partition_point 定界"，并加了一张按行走一遍的对照测试 | `src/app/find/mapping.rs` 的 `hidden_chunks_before`；测试 `every_visual_line_agrees_with_a_row_by_row_walk` |
 | 7 | **已修**：环境变量只在首帧读一次，存进 `OnceLock` | `src/main.rs` 的 `timing()` |
 | 8 | **已修**：保存先写同目录临时名再 `rename`，崩溃只会留下旧文件或新文件；失败路径删掉临时名 | `src/app/edit/atomic.rs`；测试 `a_write_replaces_the_file_and_leaves_no_temporary_behind` |
 | 9 | **成立（工程上）**：FNV-1a，只用于判定"是不是我刚写的那份"，不用于外来文件判等 | `src/app/edit/doc_hash.rs` / `save.rs` |
-| 10 | **仍是反例**：多光标时"一个光标"不成立，`view_snapshot` 要额外收 `helix_run::others`；`snap(doc, at)` 也承认字节偏移可能落在字符中间 | `src/app/view/view_snapshot.rs`、`src/app/control/op_body.rs` |
+| 10 | **是设计边界，不是缺陷**：多光标时主光标与其余光标分开记（`view_snapshot` 收 `helix_run::others`），`snap(doc, at)` 明确接受「字节偏移可能落在字符中间」并按字符边界回退——两处都写明了这个前提，不需要改 | `src/app/view/view_snapshot.rs`、`src/app/control/op_body.rs` |
 
 ---
 
@@ -298,11 +298,11 @@ let width = text.chars().count();
 | 3.6 脏状态入口 | `d303360` | 完成（统一为 `note_edit_changed`，并加源扫描测试） |
 | 2.5 `configure/mod.rs` 拆分 | `35eb4fe` | 完成（341 → 103 行，`view.rs` / `traits.rs`） |
 | 2.6 抽 `src/geometry/` | `48d85e7` | 完成（`configure` 不再经 `app::view` 拿几何） |
-| 2.1 几何结构合一 | `f498329` | **部分**：`input` 的 `Frame` 现在直接用绘制侧的 `Canvas`；`Mapping`/`Mapped`/`Rows` 未合 |
+| 2.1 几何结构合一 | `f498329`、`a7aeb0e` | 完成：`Canvas` 是唯一几何，`Geometry`/`Caret`/`Follow` 已删 |
 | 前提 8 保存原子性 | `a807d9d` | 完成 |
-| 3.4 基线快照三处 | — | **暂缓**，理由见下 |
+| 3.4 基线快照三处 | `bbc2d66` | 完成：`src/app/edit/buffer.rs::build` 是唯一构造 |
 
-2.1 没合完、3.4 没动的共同理由：两者都在"打开文件/绘制"的主流程上，错误代价是"打开即脏"或"点和画对不上"，而现有测试网对像素与真机交互的覆盖很薄。要合，必须先补能区分的回归测试（3.4：窗口文本 vs 整篇文本；2.1：同一帧里点击行 == 绘制行），再动代码。这一步留作单独一轮。
+2.1 与 3.4 原先暂缓的理由（主流程上、测试网薄）已经解除：3.4 由 `buffer_tests.rs` 四条钉住「窗口基线 == 整篇基线」；2.1 由 `caret_tests`（块与带在任意滚动下同高）与 `viewer_hit` 的点击测试钉住，合并后 1424 条全绿。
 
 ---
 
