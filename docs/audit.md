@@ -172,6 +172,7 @@ let width = text.chars().count();
 ### 3.1 一个后缀算不算"图片"——四张表，已分歧 [读码]
 
 **修订（2026-12-10）：已修（漂移反例 `.jpe` 已消失）。** 现在的单一来源是 `src/types/picture.rs::SUFFIXES`（`png jpg jpeg jpe gif webp bmp ico tif tiff`）：`kind` 在分派前先按它返回 `Binary`，`image` 配置的 `suit()` 直接返回它。交叉测试：`src/configure/image.rs::every_suffix_in_the_shared_list_is_admitted_and_binary`（逐项断言 `suit()` 里每个后缀既被配置接受、又被 `kind` 判为 `Binary`）与 `a_jpe_file_opens_as_a_picture`（具名回归）。`x.tab` 的反例也已消除（`kind` 现在认 `tab`）。
+另有一层是路由之外的：`egui_extras` 按后缀决定能不能解码，`image` 的表里没有 `jpe`，所以只改路由会让 `.jpe` 落到图片页却画红三角。`ImageRender::loader_uri` 现对这类后缀改走 `bytes://<名>.jpg` + `ctx.include_bytes`，解码器仍是同一个 JPEG 解码器。
 
 | 来源 | 位置 | 内容 |
 |---|---|---|
