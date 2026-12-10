@@ -83,6 +83,11 @@ impl RenderConfigure for CsvConfigure {
         true
     }
 
+    /// The table is built from `View::source`, so the shell has to hand it over.
+    fn reads_source(&self) -> bool {
+        true
+    }
+
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
         Some(Box::new(CsvRender {
             sort: None,

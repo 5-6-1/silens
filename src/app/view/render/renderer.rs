@@ -8,14 +8,20 @@ use crate::*;
 
 impl App {
     pub(crate) fn render_body(&mut self, ui: &mut egui::Ui) {
+        let index = self.active;
+        let config = self.resolved_config();
         // A page drawn from the file on disk would show the reader yesterday's text. The buffer is
-        // the truth, so hand the renderer what it holds — one source, not a copy of it.
-        let source = self.tabs.get(self.active).and_then(|_| {
+        // the truth, so hand the renderer what it holds — but only to a page that reads it: the
+        // plain viewer and the hex dump draw straight from the document, and copying a megabyte
+        // of text for them every frame was pure waste.
+        let source = if CONFIGURES[config].reads_source() {
             self.state
-                .get(self.active)
+                .get(index)
                 .and_then(|state| state.edit.editor.as_ref())
                 .map(|doc| doc.text().into_owned())
-        });
+        } else {
+            None
+        };
         // The caret the reader sees is the editor's, not a second one a page keeps: read it here,
         // before the borrows are split, and hand it to whatever draws this tab.
         let (caret, selection) = self
@@ -23,8 +29,6 @@ impl App {
             .get(self.active)
             .and_then(|state| state.edit.editor.as_ref())
             .map_or((0, None), |doc| (doc.caret(), doc.selection()));
-        let index = self.active;
-        let config = self.resolved_config();
         let width = ui.available_width();
         let params = self.config_values.get(config).cloned().unwrap_or_default();
         let palette = theme::active();

@@ -248,6 +248,16 @@ pub trait RenderConfigure: Identity {
         false
     }
 
+    /// Whether the page lays text out from a copy of the document's text.
+    ///
+    /// The pages that do (a Markdown render, a CSV table, a JSON tree) are handed the text in
+    /// [`View::source`]; the plain viewer and the hex dump read the document directly. The shell
+    /// asks before it copies: a megabyte of text was being cloned every frame for pages that
+    /// never looked at it.
+    fn reads_source(&self) -> bool {
+        false
+    }
+
     fn renders_binary(&self) -> bool {
         false
     }

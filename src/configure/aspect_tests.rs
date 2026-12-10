@@ -20,6 +20,19 @@ fn every_configuration_has_a_unique_name() {
     assert_eq!(names, unique, "duplicate configuration names: {names:?}");
 }
 
+/// The shell copies the tab's text for a configuration only when it says it reads it, so a page
+/// that starts reading `View::source` without saying so would render an empty page. The three
+/// pages below lay text out themselves; the rest draw the document.
+#[test]
+fn only_the_pages_that_lay_text_out_ask_for_a_copy() {
+    let asking: Vec<&str> = CONFIGURES
+        .iter()
+        .filter(|configure| configure.reads_source())
+        .map(|configure| configure.name())
+        .collect();
+    assert_eq!(asking, vec!["Markdown", "表格", "JSON"]);
+}
+
 #[test]
 fn every_render_configuration_supplies_a_renderer() {
     // Every configuration draws a body, except the read-only text name, which still goes through the

@@ -211,6 +211,11 @@ impl RenderConfigure for JsonConfigure {
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
         Some(Box::new(JsonRender { parsed: None }))
     }
+
+    /// The tree is built from `View::source`, so the shell has to hand it over.
+    fn reads_source(&self) -> bool {
+        true
+    }
 }
 
 #[cfg(test)]

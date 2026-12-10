@@ -89,6 +89,11 @@ impl RenderConfigure for MarkdownConfigure {
         }))
     }
 
+    /// The page is laid out from `View::source`, so the shell has to hand it over.
+    fn reads_source(&self) -> bool {
+        true
+    }
+
     fn parameters(&self) -> Vec<Parameter> {
         // Prose in the interface's proportional face, the way OchrePad's preview does it
         // (`egui_commonmark` shown with the app's own style), and code in the monospace
