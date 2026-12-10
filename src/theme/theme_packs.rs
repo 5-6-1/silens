@@ -206,9 +206,18 @@ const BASE_LIGHT: Palette = Palette::light();
 
 /// What the settings asked for. Written by `install` only.
 static ACTIVE: RwLock<Installed> = RwLock::new(Installed { palette: &BASE_LIGHT, dark: false });
-/// The same, resolved for the frame in progress: written by `begin_frame` only, which is why a
-/// frame can never mix two looks.
-static SNAPSHOT: RwLock<Installed> = RwLock::new(Installed { palette: &BASE_LIGHT, dark: false });
+
+thread_local! {
+    /// The same, resolved for the frame in progress: written by `begin_frame` only, which is why
+    /// a frame can never mix two looks.
+    ///
+    /// A plain cell rather than a lock: this is read once per drawer per frame — in practice
+    /// dozens of times a frame — while it changes only when the reader picks another theme. The
+    /// lock it replaced cost a `read()` on each of those reads for the same 8 bytes.
+    static FRAME: std::cell::Cell<Installed> = const {
+        std::cell::Cell::new(Installed { palette: &BASE_LIGHT, dark: false })
+    };
+}
 
 fn read(lock: &'static RwLock<Installed>) -> Installed {
     *lock.read().unwrap_or_else(PoisonError::into_inner)
@@ -224,7 +233,7 @@ fn install(choice: &Choice) {
 
 /// The palette of the current frame.
 pub fn active() -> &'static Palette {
-    read(&SNAPSHOT).palette
+    FRAME.with(|frame| frame.get().palette)
 }
 
 /// The installed palette and its mode, for the one caller that rebuilds the egui style before
@@ -241,13 +250,13 @@ pub fn is_dark() -> bool {
 
 /// Whether the current frame is dark (the snapshot, not the setting).
 pub fn snapshot_is_dark() -> bool {
-    read(&SNAPSHOT).dark
+    FRAME.with(|frame| frame.get().dark)
 }
 
 /// Resolve the palette for this frame. Called once, at the top of the frame.
 pub fn begin_frame() {
     let installed = read(&ACTIVE);
-    *SNAPSHOT.write().unwrap_or_else(PoisonError::into_inner) = installed;
+    FRAME.with(|frame| frame.set(installed));
 }
 
 /// Install the palette a settings file asks for, in the mode `dark` names.
