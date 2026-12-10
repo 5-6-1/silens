@@ -166,4 +166,4 @@ pub(crate) fn row_char_budget(usable_width: f32, font_size: f32) -> usize {
 }
 
 // The one geometry lives in its own file; these names stay here so callers keep one import.
-pub(crate) use super::geometry::{Place, row_y, visible_rows};
+pub(crate) use super::geometry::{Place, visible_rows};

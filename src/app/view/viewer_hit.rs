@@ -35,6 +35,8 @@ pub(crate) struct Canvas {
     /// relative to the viewport instead of from the document's top (f32 loses 8 px a row
     /// at 80 million points).
     pub(crate) first: super::coords::Visual,
+    /// Last visible row: the painter, the horizontal bound and the row loop all stop here.
+    pub(crate) last: super::coords::Visual,
     pub(crate) top_pad: f32,
     pub(crate) lines: usize,
     /// The row drawn from part-way in, and where: `(row, start char, start byte, x)`.
@@ -58,6 +60,7 @@ impl Canvas {
             x_offset: settings.x_offset,
             screen_top: clip.top(),
             first,
+            last: first,
             top_pad,
             lines,
             long: None,
@@ -183,6 +186,7 @@ mod tests {
             x_offset: 0.0,
             screen_top: 100.0,
             first: super::super::coords::Visual::ZERO,
+            last: super::super::coords::Visual::ZERO,
             top_pad: 0.0,
             lines: 1000,
             long: None,

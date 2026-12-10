@@ -9,19 +9,6 @@ use super::viewer_settings::ViewSettings;
 use crate::app::doc::Doc;
 use crate::configure::plain::{Applied, apply};
 
-/// Where the text is this frame, in screen points.
-#[derive(Clone, Copy)]
-pub(crate) struct Geometry {
-    pub(crate) clip: egui::Rect,
-    pub(crate) gutter: f32,
-    pub(crate) row_h: f32,
-    pub(crate) offset: f32,
-    pub(crate) x_offset: f32,
-    pub(crate) first: super::coords::Visual,
-    pub(crate) last: super::coords::Visual,
-    pub(crate) lines: usize,
-}
-
 /// What one frame of input did.
 pub(crate) struct Outcome {
     pub(crate) applied: Applied,
@@ -31,8 +18,8 @@ pub(crate) struct Outcome {
 
 /// Run this frame's input, and offer completion after it.
 pub(crate) fn run(
-    ui: &egui::Ui, doc: &mut Doc, id: usize, settings: &mut ViewSettings<'_>, geometry: Geometry,
-    follow: bool, metrics: super::wrap::Metrics,
+    ui: &egui::Ui, doc: &mut Doc, id: usize, settings: &mut ViewSettings<'_>,
+    geometry: &super::viewer_hit::Canvas, follow: bool, metrics: super::wrap::Metrics,
 ) -> Outcome {
     let long = super::row_width::long_row(
         settings,
@@ -86,20 +73,7 @@ pub(crate) fn run(
         ui,
         doc,
         &crate::configure::plain::Frame {
-            canvas: crate::app::view::viewer_hit::Canvas {
-                clip: geometry.clip,
-                gutter: geometry.gutter,
-                row_h: geometry.row_h,
-                font_size: settings.font_size,
-                font: settings.font.clone(),
-                offset: geometry.offset,
-                x_offset: geometry.x_offset,
-                screen_top: geometry.clip.top(),
-                first: geometry.first,
-                top_pad: 6.0,
-                lines: geometry.lines,
-                long,
-            },
+            canvas: crate::app::view::viewer_hit::Canvas { long, ..geometry.clone() },
             editable: settings.editable,
             block_enter: settings.block_enter,
             indent: settings.indent,

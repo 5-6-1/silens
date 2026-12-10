@@ -133,19 +133,16 @@ pub(crate) fn view(
     // the view snap back to the caret and made scrolling away impossible.
     let caret = super::helix_state::caret(ui.ctx(), doc);
     let follow = caret != *settings.followed;
-    let geometry = super::viewer_input_frame::Geometry {
-        clip,
-        gutter,
-        row_h,
-        offset,
-        x_offset,
-        first,
-        last: pre_input_last,
-        lines,
-    };
+    // The one geometry of this frame. Input reads it before it can move anything; the painter
+    // reads the same value again once the input's scrolling has landed.
+    let mut input_canvas =
+        super::viewer_hit::Canvas::new(clip, gutter, row_h, settings, first, TOP_PAD, lines);
+    input_canvas.last = pre_input_last;
+    input_canvas.offset = offset;
+    input_canvas.x_offset = x_offset;
     let long = if accept_input {
         let outcome =
-            super::viewer_input_frame::run(ui, doc, id, settings, geometry, follow, metrics);
+            super::viewer_input_frame::run(ui, doc, id, settings, &input_canvas, follow, metrics);
         changed = outcome.applied.changed;
         scroll = outcome.applied.scroll + super::viewer_scroll::take(ui.ctx(), row_h);
         menu = outcome.applied.menu;
@@ -208,6 +205,14 @@ pub(crate) fn view(
         )
     };
     x_offset = x_offset.clamp(0.0, max_x);
+    // Built once and completed as each decision lands: the pointer, the rows and the caret all
+    // read this one value, so a click cannot disagree with the glyph it lands on.
+    let mut canvas =
+        super::viewer_hit::Canvas::new(clip, gutter, row_h, settings, first, TOP_PAD, lines);
+    canvas.last = last;
+    canvas.long = long;
+    canvas.offset = offset;
+    canvas.x_offset = x_offset;
     // A drag that leaves the text area sideways keeps scrolling, like the vertical rule, but only
     // while a button is held: a selection outlives the drag that made it.
     let push = super::viewer_xscroll::drag_push(
@@ -216,17 +221,15 @@ pub(crate) fn view(
         doc.selection().is_some(),
         clip,
     );
-    x_offset = (x_offset + push * 0.01).clamp(0.0, max_x);
+    canvas.x_offset = (canvas.x_offset + push * 0.01).clamp(0.0, max_x);
     // The horizontal scroll is decided here, before a single row is drawn.
     if follow {
-        let follow =
-            super::viewer_caret::Follow { clip, gutter, x_offset, max_x, long, font: &font };
-        x_offset = super::viewer_caret::hscroll(ui, doc, settings, caret, follow);
+        canvas.x_offset = super::viewer_caret::hscroll(ui, doc, settings, caret, &canvas, max_x);
     }
     let window_px = long.map_or(0.0, |(_, _, _, px)| px);
     let wide_chars = super::viewer_xscroll::window_chars(
         clip.width(),
-        x_offset,
+        canvas.x_offset,
         window_px,
         gutter_width,
         settings.wrap_enabled,
@@ -239,14 +242,13 @@ pub(crate) fn view(
     // Both bars are a hairline at rest and grow when the pointer comes near their edge.
     let (thick_v, thick_h) =
         super::scroll_look::widths(ui, clip, ui.scope_id().with(("view-scroll", id)));
-    if let Some(next) = super::viewer_xscroll::bar(ui, &painter, clip, x_offset, max_x, thick_h) {
-        x_offset = next;
+    if let Some(next) =
+        super::viewer_xscroll::bar(ui, &painter, clip, canvas.x_offset, max_x, thick_h)
+    {
+        canvas.x_offset = next;
     }
-    let mut canvas =
-        super::viewer_hit::Canvas::new(clip, gutter, row_h, settings, first, TOP_PAD, lines);
-    // This frame's position, after the wheel and the clamp above had their say.
-    canvas.offset = offset;
-    canvas.x_offset = x_offset;
+    // This frame's position, after the wheel, the drag and the clamp above had their say.
+    let x_offset = canvas.x_offset;
 
     // The arrow is clicked, not typed into: the caret still lands on that row, which is where
     // the reader was going to read it anyway.
@@ -299,18 +301,9 @@ pub(crate) fn view(
         super::complete_view::paint(ui, popup, doc, settings.mapping(), place, last);
     }
 
-    let place = super::viewer_caret::Caret {
-        clip,
-        gutter,
-        row_h,
-        first,
-        top: clip.top() + TOP_PAD,
-        offset,
-        x_offset,
-    };
     // Labels last, so a jump's badges sit over the text they name.
-    super::helix_label::paint(ui, &painter, doc, settings, &font, &place, long);
-    super::viewer_caret::caret(ui, &painter, doc, settings, long, (place, &font));
+    super::helix_label::paint(ui, &painter, doc, settings, &font, &canvas, long);
+    super::viewer_caret::caret(ui, &painter, doc, settings, long, (&canvas, &font));
 
     super::viewer_cues::composition_underline(
         ui,

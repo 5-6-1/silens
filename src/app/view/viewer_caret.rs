@@ -6,73 +6,38 @@
 use super::doc::Doc;
 use super::viewer_cues::caret_x;
 
-/// Where the caret is drawn from this frame.
-pub(crate) struct Caret {
-    pub(crate) clip: egui::Rect,
-    pub(crate) gutter: f32,
-    pub(crate) row_h: f32,
-    pub(crate) first: super::coords::Visual,
-    pub(crate) top: f32,
-    pub(crate) offset: f32,
-    pub(crate) x_offset: f32,
-}
-
-impl Caret {
-    /// Screen y of a row, through the one geometry function the text and the band use.
-    ///
-    /// The block used to be placed as `top + (row - first) * row_h - offset`, which subtracts
-    /// the scroll *twice*: the band and the glyphs were right, and the caret floated up by a
-    /// whole page as soon as the reader scrolled — the further they scrolled, the further off.
-    pub(crate) fn row_y(&self, line: super::coords::Visual) -> f32 {
-        super::text_util::row_y(
-            self.clip.top(),
-            self.top - self.clip.top(),
-            self.first,
-            line,
-            self.row_h,
-            self.offset,
-        )
-    }
-}
-
 /// Draw the caret.
 ///
 /// The horizontal scroll it needs was already decided by the caller, before the rows were
 /// painted: revealing here drew the block over text from the old scroll position.
-///
-/// What the decision needs, gathered so the caller passes one value.
-pub(crate) struct Follow<'a> {
-    pub(crate) clip: egui::Rect,
-    pub(crate) gutter: f32,
-    pub(crate) x_offset: f32,
-    pub(crate) max_x: f32,
-    pub(crate) long: Option<(usize, usize, usize, f32)>,
-    pub(crate) font: &'a egui::FontId,
-}
-
-/// The horizontal scroll this frame wants, so the caret is on screen.
-///
-/// Decided before a single row is drawn: revealing the caret from inside the drawing left the rows
-/// painted at the old scroll position, so a jump to the end of a long line put the block over text
-/// that was no longer under it.
 pub(crate) fn hscroll(
     ui: &egui::Ui, doc: &Doc, settings: &super::viewer_settings::ViewSettings<'_>, caret: usize,
-    follow: Follow<'_>,
+    canvas: &super::viewer_hit::Canvas, max_x: f32,
 ) -> f32 {
-    let Follow { clip, gutter, x_offset, max_x, long, font } = follow;
+    // Decided before a single row is drawn: revealing the caret from inside the drawing left the
+    // rows painted at the old scroll position, so a jump to the end of a long line put the block
+    // over text that was no longer under it.
+    let x_offset = canvas.x_offset;
     if settings.wrap_enabled {
         return x_offset;
     }
     let at = super::helix_state::caret(ui.ctx(), doc).max(caret.min(doc.len()));
-    let wanted =
-        caret_x(ui, doc, at, settings, long, super::viewer_cues::Origin { gutter, x_offset }, font);
-    super::viewer_xscroll::reveal(clip, wanted, x_offset, max_x, 24.0)
+    let wanted = caret_x(
+        ui,
+        doc,
+        at,
+        settings,
+        canvas.long,
+        super::viewer_cues::Origin { gutter: canvas.gutter, x_offset },
+        &canvas.font,
+    );
+    super::viewer_xscroll::reveal(canvas.clip, wanted, x_offset, max_x, 24.0)
 }
 
 pub(crate) fn caret(
     ui: &egui::Ui, painter: &egui::Painter, doc: &Doc,
     settings: &super::viewer_settings::ViewSettings<'_>, long: Option<(usize, usize, usize, f32)>,
-    (place, font): (Caret, &egui::FontId),
+    (place, font): (&super::viewer_hit::Canvas, &egui::FontId),
 ) {
     // hx never draws the cursor at the range's exclusive end. `doc_selection_highlights` in
     // `helix-term/src/ui/editor.rs` splits every range into a selection span and a one-cell cursor
@@ -187,18 +152,22 @@ pub(crate) fn caret(
 
 #[cfg(test)]
 mod caret_tests {
-    use super::*;
-
-    fn place(first: usize, offset: f32) -> Caret {
+    fn place(first: usize, offset: f32) -> super::super::viewer_hit::Canvas {
         let clip = egui::Rect::from_min_max(egui::pos2(0.0, 100.0), egui::pos2(500.0, 600.0));
-        Caret {
+        super::super::viewer_hit::Canvas {
             clip,
             gutter: 30.0,
             row_h: 19.5,
+            font_size: 13.0,
+            font: egui::FontId::monospace(13.0),
             first: super::super::coords::Visual::of(first),
-            top: clip.top() + 6.0,
+            last: super::super::coords::Visual::of(first),
+            screen_top: clip.top(),
+            top_pad: 6.0,
             offset,
             x_offset: 0.0,
+            lines: 1_000,
+            long: None,
         }
     }
 
@@ -213,7 +182,7 @@ mod caret_tests {
             let place = place(first, offset);
             for row in first..first + 20 {
                 let block = place.row_y(super::super::coords::Visual::of(row));
-                let band = super::super::text_util::row_y(
+                let band = crate::geometry::rows::row_y(
                     place.clip.top(),
                     6.0,
                     place.first,

@@ -188,7 +188,7 @@ pub(crate) fn keys(
 pub(crate) fn paint(
     ui: &egui::Ui, painter: &egui::Painter, doc: &Doc,
     settings: &super::viewer_settings::ViewSettings<'_>, font: &egui::FontId,
-    place: &super::viewer_caret::Caret, long: Option<(usize, usize, usize, f32)>,
+    place: &crate::app::view::viewer_hit::Canvas, long: Option<(usize, usize, usize, f32)>,
 ) {
     let Some(mut labels) = read(ui.ctx()) else {
         return;
@@ -261,7 +261,8 @@ pub(crate) fn paint(
 /// The rows the screen shows, from the first visual line to the last: a wrapped row appears once,
 /// on whichever of its lines is on screen.
 fn label_rows(
-    settings: &super::viewer_settings::ViewSettings<'_>, place: &super::viewer_caret::Caret,
+    settings: &super::viewer_settings::ViewSettings<'_>,
+    place: &crate::app::view::viewer_hit::Canvas,
 ) -> std::ops::Range<usize> {
     // The canvas already knows how many rows fit: the clip's height over the row height, the same
     // arithmetic the caller uses for its last visual line.
