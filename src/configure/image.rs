@@ -4,7 +4,8 @@
 //! image loaders, which pull in the `image` crate — so this configuration is a viewer, not a
 //! decoder: it hands egui the file's URI and lets the loader do the work.
 //!
-//! Formats follow what that loader decodes: PNG, JPEG, GIF (first frame), WebP, BMP, ICO, AVIF.
+//! Formats follow what that loader decodes; the list itself lives in `types::picture`, with the
+//! reason each absence is absent.
 
 use egui::Ui;
 
@@ -12,14 +13,6 @@ use super::{
     Action, Command, Identity, ParamChange, Parameter, Render, RenderConfigure, View, Zoom,
 };
 use just_open::types::document::{Document, Source};
-
-/// Suffixes the loader decodes.
-///
-/// This list and the `image` features in `Cargo.toml` are one fact told twice: a suffix here that
-/// the loader cannot decode opens a page with a red triangle instead of a picture. AVIF is in
-/// that state on purpose — its decoder needs an encoder-sized dependency tree, so an AVIF file
-/// opens as bytes rather than as a broken picture.
-const SUFFIXES: &[&str] = &["png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "tif", "tiff"];
 
 /// A picture is a block too: the size it was last drawn at is kept, so the next frame can put it
 /// in the middle of the window instead of against the top-left corner.
@@ -142,7 +135,7 @@ impl Identity for ImageConfigure {
     }
 
     fn suit(&self) -> &'static [&'static str] {
-        SUFFIXES
+        just_open::types::picture::SUFFIXES
     }
 }
 
@@ -218,11 +211,24 @@ mod tests {
     }
 
     #[test]
-    fn the_common_raster_formats_are_claimed() {
-        for suffix in ["png", "jpg", "gif", "webp"] {
-            assert!(ImageConfigure.admits(Some(suffix)), "{suffix} should be admitted");
+    fn every_suffix_in_the_shared_list_is_admitted_and_binary() {
+        use just_open::types::{kind::Kind, picture};
+        assert_eq!(ImageConfigure.suit(), picture::SUFFIXES, "one list, not two");
+        for suffix in picture::SUFFIXES {
+            assert!(ImageConfigure.admits(Some(suffix)), "{suffix} is listed, so it is admitted");
+            assert_eq!(
+                Kind::from(*suffix),
+                Kind::Binary,
+                "{suffix} is presented as a picture, so `kind` must not call it text"
+            );
         }
         assert!(!ImageConfigure.admits(Some("txt")));
+    }
+
+    /// The suffix the two lists disagreed on: `.jpe` is a JPEG, and it opened as raw bytes.
+    #[test]
+    fn a_jpe_file_opens_as_a_picture() {
+        assert!(ImageConfigure.admits(Some("jpe")));
     }
 
     #[test]

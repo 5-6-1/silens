@@ -29,6 +29,13 @@ impl From<&str> for Kind {
         if ext.is_empty() {
             return Self::Unknown;
         }
+        // A picture is binary by the same list the image configuration presents, so a suffix
+        // added there cannot keep being routed as text here. This is exactly where the three
+        // lists used to disagree: `.jpe` was a picture to `kind` and unknown to the viewer, so
+        // it opened as a read-only page of its own bytes.
+        if crate::types::picture::SUFFIXES.contains(&ext.as_str()) {
+            return Self::Binary;
+        }
 
         match ext.as_str() {
             // -----------------------------------------------------------------
@@ -50,7 +57,7 @@ impl From<&str> for Kind {
 
             "json" | "jsonc" | "json5" | "jsonl" | "ndjson" | "yaml" | "yml" | "toml" | "ron"
             | "kdl" | "hjson" | "ini" | "cfg" | "conf" | "config" | "cnf" | "properties"
-            | "env" | "lock" | "csv" | "tsv" | "psv" | "plist" => Self::Text,
+            | "env" | "lock" | "csv" | "tsv" | "tab" | "psv" | "plist" => Self::Text,
 
             "xml" | "xsd" | "xsl" | "xslt" | "svg" | "html" | "htm" | "xhtml" | "sgml" | "xaml"
             | "axaml" | "razor" | "cshtml" | "xib" | "storyboard" | "resx" | "resw" => Self::Text,
