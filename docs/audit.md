@@ -126,6 +126,8 @@ let width = text.chars().count();
 `Frame`/`Rows` 变成它的别名或薄包装。**风险**：`src/limits_tests.rs:11` 的行数预算会因为合并而重新计算（这是好事）。
 **守卫**：合并后 `cargo test` 的 1439 条二进制测试必须全绿——它们覆盖了 caret、选择、命中、滚动。
 
+**已做**（`a7aeb0e`）：`Canvas` 成为唯一的一份——`Geometry`、`Caret`（含 `Follow`）删除，`Canvas` 补 `last`，一帧内先为输入建一次、输入落地后再建一次，指针、行、光标、标签、命中全读它；`hscroll` 的参数从 `Follow` 结构降成一个 `max_x`。净 −57 行（+64/−121），8 lib + 1423 bin 全绿。**顺带发现并修掉**：`Canvas.long` 从未赋值，超长行上的点击一直按第 0 列量；现在构建后写入。剩下的 `Rows` 是「借用束」（`ui`/`painter`/`doc`/`settings`），不是第二份几何，故保留。
+
 ### 2.2 三张 wide 表 / 三份 em 宽度常数 → 一份（净 −60 ~ −90 行）
 
 `src/app/view/wrap.rs:42 is_wide`（`0x2E80..=0xA4CF` 一整段）与 `src/app/view/visual_width.rs:26 wide`（拆成多段且含 `0x2329..=0x232A`）
