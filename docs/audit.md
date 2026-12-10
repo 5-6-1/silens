@@ -36,6 +36,8 @@
 
 ### 1.2 `view_snapshot::capture` 无开关，每帧为每可见行造一份 String [读码]
 
+**修订（2026-12-10）：降级为「不做」。** 两条理由都有代码依据：（一）开关没有可靠的判据——`src/control.rs:128 fn start()` 在**每次启动**都 `bind` 一个本地端口（`src/main.rs:190`），`--cmd` 只是连到同一个交互实例的客户端（`src/control.rs:191-202`），所以「没有客户端就不 capture」会让第一次 `view` 拿到空快照；（二）量级不对——成本是每可见行一个小 `String`（几十字节）加一次 `chars().count()`，相对 1.9–4.0 ms 的帧是噪声（几十 µs），不是报告里说的「与绘制同阶」。为几十 µs 引入一个会破坏 `--cmd view` 的开关，不划算。
+
 `src/app/view/viewer.rs:287` 无条件调用；`src/app/view/view_snapshot.rs:117-119`
 
 ```rust
@@ -142,6 +144,8 @@ let width = text.chars().count();
 
 ### 2.4 后缀/类型事实四份 → 一份（净 −40 行，消除一类漂移）
 
+**修订（2026-12-10）：已做图片这一族。** `src/types/picture.rs::SUFFIXES` 成为唯一声明点，`src/configure/image.rs` 的 `suit()` 与 `src/types/kind.rs` 的二进制判定都读它；`csv` 那一支只补了 `.tab`（它本就是 csv 的既有成员，只是 `kind` 不认）。`icns`/`avif`/`heic` 仍留在 `kind` 的二进制组而**不进** `picture::SUFFIXES`，因为 `image` 的 features 里没有它们的解码器——「是二进制」与「能当图片显示」本来就是两件事，现在两处都不再声称对方。
+
 见第三节 3.1。**替代**：`Identity::suit()` 是唯一声明点（`src/configure/mod.rs:213-222` 的默认 `admits` 已经这么用）；
 `src/types/kind.rs` 的 Text/Binary 分组由它派生（或反过来，让 kind 成为唯一表、suit 从 kind 过滤）；
 `src/text/syntax_packs.rs:103` 的 `covers` 也读同一张表。
@@ -166,6 +170,8 @@ let width = text.chars().count();
 判定标准：同一个事实有两处及以上各自维护，且存在一组输入让它们给出**不同**结果。
 
 ### 3.1 一个后缀算不算"图片"——四张表，已分歧 [读码]
+
+**修订（2026-12-10）：已修（漂移反例 `.jpe` 已消失）。** 现在的单一来源是 `src/types/picture.rs::SUFFIXES`（`png jpg jpeg jpe gif webp bmp ico tif tiff`）：`kind` 在分派前先按它返回 `Binary`，`image` 配置的 `suit()` 直接返回它。交叉测试：`src/configure/image.rs::every_suffix_in_the_shared_list_is_admitted_and_binary`（逐项断言 `suit()` 里每个后缀既被配置接受、又被 `kind` 判为 `Binary`）与 `a_jpe_file_opens_as_a_picture`（具名回归）。`x.tab` 的反例也已消除（`kind` 现在认 `tab`）。
 
 | 来源 | 位置 | 内容 |
 |---|---|---|
