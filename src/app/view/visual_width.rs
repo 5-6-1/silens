@@ -18,12 +18,18 @@ pub(crate) fn cells(ch: char) -> usize {
     match ch {
         '\t' => TAB_CELLS,
         _ if combining(ch) => 0,
-        _ if wide(ch) => 2,
+        _ if is_wide(ch) => 2,
         _ => 1,
     }
 }
 
-fn wide(ch: char) -> bool {
+/// Whether `ch` occupies two cells.
+///
+/// The one table for East-Asian width. `wrap` kept a second, coarser copy beside it, and the two
+/// disagreed on characters like 〈 and 〉 (0x2329–0x232A): the column arithmetic here counted them
+/// one cell while the wrap estimator counted two, so the two halves of the same line disagreed
+/// about where a column was.
+pub(crate) fn is_wide(ch: char) -> bool {
     let c = ch as u32;
     matches!(
         c,
@@ -85,6 +91,22 @@ mod tests {
         assert_eq!(width("中文测试"), 8);
         assert_eq!(width("abcdefgh"), 8);
         assert_eq!(width("中a"), 3);
+    }
+
+    /// The wrap estimator and the column arithmetic read one table; the two disagreed on the
+    /// angle brackets of a CJK quote, which is how a caret ended up inside the last glyph.
+    #[test]
+    fn the_wrap_estimator_agrees_with_the_cell_table() {
+        let metrics = crate::app::view::wrap::Metrics::estimate(13.0);
+        for ch in ['中', '〈', '〉', 'あ', 'a', ' ', '\u{FF01}'] {
+            let two = cells(ch) == 2;
+            let advance = metrics.advance(ch);
+            assert_eq!(
+                advance > metrics.advance('a'),
+                two,
+                "{ch:?}: cells says {two}, the estimator advances {advance}"
+            );
+        }
     }
 
     #[test]

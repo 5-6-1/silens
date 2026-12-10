@@ -29,27 +29,17 @@ impl Metrics {
 
     /// How far the cursor moves after this character.
     pub(crate) fn advance(&self, character: char) -> f32 {
-        if is_wide(character) { self.wide.max(self.narrow) } else { self.narrow }
+        if super::visual_width::is_wide(character) {
+            self.wide.max(self.narrow)
+        } else {
+            self.narrow
+        }
     }
 
     /// Whether two measurements would lay text out the same way.
     pub(crate) fn same_as(&self, other: &Self) -> bool {
         (self.narrow - other.narrow).abs() < 0.05 && (self.wide - other.wide).abs() < 0.05
     }
-}
-
-/// East-Asian wide characters: the ranges the viewer treats as two cells.
-pub(crate) fn is_wide(character: char) -> bool {
-    matches!(character as u32,
-        0x1100..=0x115F
-        | 0x2E80..=0xA4CF
-        | 0xAC00..=0xD7A3
-        | 0xF900..=0xFAFF
-        | 0xFE30..=0xFE4F
-        | 0xFF00..=0xFF60
-        | 0xFFE0..=0xFFE6
-        | 0x1F300..=0x1FAFF
-        | 0x20000..=0x3FFFD)
 }
 
 /// Where each visual line of `line` starts, as a **character** index.
