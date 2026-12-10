@@ -197,6 +197,13 @@ let width = text.chars().count();
 **漂移条件**：把 `typography.rs` 的默认改成 14，上面四个 `unwrap_or` 仍是 13——页面在"配置没给 size"时按 13 画，而其余按 14。
 **权威**：`render.rs:active_value("size")`；四处改成调它，不再各自 `unwrap_or`。
 
+**修订（2026-12-10，提交 `dc19b28`）**：已落地。`src/configure/typography.rs` 新增 `SIZE_DEFAULT` / `SIZE_MIN` / `SIZE_MAX`，
+`src/settings/settings.rs` 的默认值、`typography_parameters()` 的默认与范围、视图浮窗 `字号` 步进器的范围、
+`appearance::set_body_size` 的 clamp、`src/configure/hex.rs` 与 `src/configure/json.rs` 的 `unwrap_or` 与基准比例全部改读这三者，
+`the_size_parameter_and_the_settings_default_are_one_number` 钉住参数与设置默认相等。同一次提交还收掉两处同源：
+一、**`App.font_file` 删除**（它手工镜像 `Settings.font_file`，`src/app/edit/documents.rs` 的 `persist()` 再拷回一次），字体现在只存 `Settings.font_file`，`appearance` 各处直接读它；`chosen_face()` 保留，因为 `src/software_shell.rs:50` 与 `src/text/renderer.rs:139` 在 `App` 之前就要装字体，那是启动时唯一的一次读盘而不是第二份状态。
+二、**字体字样表与菜单行的行高/沟槽轴**改读 `src/app/ui/menu_row.rs` 的 `ROW_H`（26）与 `GUTTER_X`（`TEXT_INSET + SLOT/2` = 14），像素未变。**未做**：字样表的文字缩进 26 比菜单标签的 24 多 2 px 是刻意的（15 pt 字样要离沟槽更远才不会挤到对勾），合并会移动像素，因此保留并在 `family_row` 里写明理由。
+
 ### 3.3 「一个字符多宽」三个常数 [读码]
 
 `0.6`（`text_util.rs`、`viewer_xscroll.rs`、`wrap.rs`、`plain/apply.rs`）与 `0.5`（`viewer_hit.rs`）。
