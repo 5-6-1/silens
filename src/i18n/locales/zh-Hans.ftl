@@ -52,3 +52,44 @@ empty-subtitle = 纯文本工作区 · 渲染或编辑，随时切换
 empty-open-file = 打开文件…
 empty-open-folder = 打开文件夹…
 empty-pick-left = 从左侧选择文件
+
+# 字体浮窗与字体选择。
+font-sheet-title = 字体
+font-none = （未选）
+font-choose = 选择字体…
+font-sheet-count = 选择字体 · { $count } 种
+font-search = 搜索字体名
+font-none-available = 没有可用的字体
+font-not-installed = 本机没有安装「{ $name }」
+font-picked-none = 未选择
+font-sample = Aa 0123 中文示例
+
+# 跳行卡片与磁盘冲突条。
+goto-title = 跳行
+goto-line = 行号
+goto-go = 跳转
+goto-bad = 请输入一个大于 0 的整数行号
+goto-jumped = 跳到第 { $line } 行
+goto-jumped-renderer = 跳到第 { $line } 行（由渲染配置处理）
+goto-jumped-unsupported = 第 { $line } 行：当前渲染配置不支持按行定位
+conflict-title = { $name } 在磁盘上被修改了，本地有未保存的改动
+conflict-keep = 保留我的
+conflict-reload = 重新载入
+conflict-reloaded = 已重新载入磁盘上的版本
+
+# 查找条。
+find-browser = 浏览器查找
+find-count = { $at }/{ $total } · { $percent }%
+find-collapse = 收起替换
+find-expand = 展开替换
+find-what = 查找内容
+find-with = 替换为
+find-replace = 替换
+find-replace-all = 全部替换
+find-previous = 上一个
+find-next = 下一个
+find-close = 关闭
+find-regex = 正则表达式
+find-regex-hint = 把查找内容当作 .* 表达式
+find-whole-word = 只匹配整词
+find-case = 区分大小写

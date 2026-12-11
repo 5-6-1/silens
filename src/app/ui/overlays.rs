@@ -1,5 +1,6 @@
 //! Modal frames and the small bodies that are not a text view.
 
+use crate::i18n::Val;
 use crate::*;
 
 use crate::i18n;
@@ -20,9 +21,9 @@ impl App {
             let mut typed = String::new();
             let response = egui::Modal::new(egui::Id::unique("goto-modal")).show(ctx, |ui| {
                 ui.set_min_width(260.0);
-                ui.label(egui::RichText::new("跳行").size(14.0));
+                ui.label(egui::RichText::new(i18n::t("goto-title")).size(14.0));
                 ui.horizontal(|ui| {
-                    ui.label("行号");
+                    ui.label(i18n::t("goto-line"));
                     let field = ui.add(
                         egui::TextEdit::singleline(&mut self.goto_line)
                             .align(egui::Align2::LEFT_TOP)
@@ -35,7 +36,7 @@ impl App {
                     }
                     typed = self.goto_line.trim().to_owned();
                     let entered = ui.input(|input| input.key_pressed(egui::Key::Enter));
-                    if ui.button("跳转").clicked() || entered {
+                    if ui.button(i18n::t("goto-go")).clicked() || entered {
                         jump = match typed.parse::<usize>() {
                             Ok(line) if line > 0 => Some(line),
                             _ => None,
@@ -45,9 +46,7 @@ impl App {
                 // Say what is wrong where the reader is looking, rather than doing nothing.
                 if !typed.is_empty() && typed.parse::<usize>().map(|n| n == 0).unwrap_or(true) {
                     ui.label(
-                        egui::RichText::new("请输入一个大于 0 的整数行号")
-                            .size(11.5)
-                            .color(theme::error()),
+                        egui::RichText::new(i18n::t("goto-bad")).size(11.5).color(theme::error()),
                     );
                 }
             });
@@ -61,12 +60,13 @@ impl App {
                     Some(render) if self.mode == Mode::View => render.goto_line(line),
                     _ => false,
                 };
+                let at = |key: &str| i18n::tf(key, &[("line", Val::Num(line as f64))]);
                 self.notice_info(if handled {
-                    format!("跳到第 {line} 行（由渲染配置处理）")
+                    at("goto-jumped-renderer")
                 } else if self.mode == Mode::View {
-                    format!("第 {line} 行：当前渲染配置不支持按行定位")
+                    at("goto-jumped-unsupported")
                 } else {
-                    format!("跳到第 {line} 行")
+                    at("goto-jumped")
                 });
                 if !handled && self.mode != Mode::View {
                     self.jump_to_line(line);
@@ -140,12 +140,12 @@ impl App {
         );
         bar_ui.set_clip_rect(bar);
         bar_ui.label(
-            egui::RichText::new(format!("{name} 在磁盘上被修改了，本地有未保存的改动"))
+            egui::RichText::new(i18n::tf("conflict-title", &[("name", Val::Str(name.to_owned()))]))
                 .size(12.0)
                 .color(theme::text2()),
         );
         bar_ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.button("保留我的").clicked() {
+            if ui.button(i18n::t("conflict-keep")).clicked() {
                 if let Some(doc) = self.tabs.get(index) {
                     let stamp = match doc.source() {
                         Source::Direct(path) => std::fs::metadata(path).ok(),
@@ -158,7 +158,7 @@ impl App {
                 }
                 self.conflicts.remove(&index);
             }
-            if ui.button("重新载入").clicked() {
+            if ui.button(i18n::t("conflict-reload")).clicked() {
                 if let Some(doc) = self.tabs.get(index)
                     && let Source::Direct(path) = doc.source()
                 {
@@ -169,7 +169,7 @@ impl App {
                     self.reload_tab(index, &path, mtime);
                 }
                 self.conflicts.remove(&index);
-                self.notice_info("已重新载入磁盘上的版本".to_owned());
+                self.notice_info(i18n::t("conflict-reloaded"));
             }
         });
     }

@@ -6,6 +6,7 @@
 //! starts narrow enough to read at a glance. Ctrl+F opens it with the query alone, Ctrl+H with
 //! the replacement showing.
 
+use crate::i18n::Val;
 use crate::*;
 
 /// Height of one row of the card.
@@ -31,7 +32,7 @@ impl App {
             self.find.current = 0;
         }
         let counter = if self.browser_find {
-            "浏览器查找".to_owned()
+            i18n::t("find-browser")
         } else if total == 0 {
             "0/0".to_owned()
         } else {
@@ -41,7 +42,14 @@ impl App {
                 Some(scan) => {
                     let (scanned, bytes) = scan.progress();
                     let percent = (scanned * 100).checked_div(bytes).unwrap_or(100);
-                    format!("{}/{} · {percent}%", self.find.current + 1, total)
+                    i18n::tf(
+                        "find-count",
+                        &[
+                            ("at", Val::Num((self.find.current + 1) as f64)),
+                            ("total", Val::Num(total as f64)),
+                            ("percent", Val::Num(percent as f64)),
+                        ],
+                    )
                 }
                 None => format!("{}/{}", self.find.current + 1, total),
             }
@@ -65,7 +73,11 @@ impl App {
                     let arrow = if open { "▾" } else { "▸" };
                     if ui
                         .add_sized([18.0, ROW], egui::Button::new(arrow).frame(false))
-                        .on_hover_text(if open { "收起替换" } else { "展开替换" })
+                        .on_hover_text(if open {
+                            i18n::t("find-collapse")
+                        } else {
+                            i18n::t("find-expand")
+                        })
                         .clicked()
                     {
                         toggle_replace = true;
@@ -76,7 +88,7 @@ impl App {
                             .align(egui::Align2::LEFT_TOP)
                             .frame(theme::field())
                             .id(egui::Id::unique("find-query"))
-                            .hint_text("查找内容"),
+                            .hint_text(i18n::t("find-what")),
                     );
                     if self.find.focus_query {
                         query.request_focus();
@@ -136,7 +148,7 @@ impl App {
                             egui::Button::new(egui::RichText::new("↑").color(theme::text2()))
                                 .frame(false),
                         )
-                        .on_hover_text("上一个")
+                        .on_hover_text(i18n::t("find-previous"))
                         .clicked()
                     {
                         action = 2;
@@ -147,7 +159,7 @@ impl App {
                             egui::Button::new(egui::RichText::new("↓").color(theme::text2()))
                                 .frame(false),
                         )
-                        .on_hover_text("下一个")
+                        .on_hover_text(i18n::t("find-next"))
                         .clicked()
                     {
                         action = 1;
@@ -158,7 +170,7 @@ impl App {
                             egui::Button::new(egui::RichText::new("×").color(theme::text2()))
                                 .frame(false),
                         )
-                        .on_hover_text("关闭")
+                        .on_hover_text(i18n::t("find-close"))
                         .clicked()
                     {
                         action = 5;
@@ -173,12 +185,18 @@ impl App {
                             egui::TextEdit::singleline(&mut self.find.replace)
                                 .align(egui::Align2::LEFT_TOP)
                                 .frame(theme::field())
-                                .hint_text("替换为"),
+                                .hint_text(i18n::t("find-with")),
                         );
-                        if ui.add_sized([48.0, ROW], egui::Button::new("替换")).clicked() {
+                        if ui
+                            .add_sized([48.0, ROW], egui::Button::new(i18n::t("find-replace")))
+                            .clicked()
+                        {
                             action = 3;
                         }
-                        if ui.add_sized([76.0, ROW], egui::Button::new("全部替换")).clicked() {
+                        if ui
+                            .add_sized([76.0, ROW], egui::Button::new(i18n::t("find-replace-all")))
+                            .clicked()
+                        {
                             action = 4;
                         }
                     });
@@ -204,18 +222,18 @@ impl App {
         ui.set_width(150.0);
         let mut stale = false;
         if ui
-            .selectable_label(self.find.regex, "正则表达式")
-            .on_hover_text("把查找内容当作 .* 表达式")
+            .selectable_label(self.find.regex, i18n::t("find-regex"))
+            .on_hover_text(i18n::t("find-regex-hint"))
             .clicked()
         {
             self.find.regex = !self.find.regex;
             stale = true;
         }
-        if ui.selectable_label(self.find.whole_word, "只匹配整词").clicked() {
+        if ui.selectable_label(self.find.whole_word, i18n::t("find-whole-word")).clicked() {
             self.find.whole_word = !self.find.whole_word;
             stale = true;
         }
-        if ui.selectable_label(self.find.case, "区分大小写").clicked() {
+        if ui.selectable_label(self.find.case, i18n::t("find-case")).clicked() {
             self.find.case = !self.find.case;
         }
         if stale {

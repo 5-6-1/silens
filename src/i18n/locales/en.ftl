@@ -67,3 +67,44 @@ empty-subtitle = Plain-text workspace · render or edit, switch any time
 empty-open-file = Open file…
 empty-open-folder = Open folder…
 empty-pick-left = Pick a file on the left
+
+# The family sheet and the font picker.
+font-sheet-title = Font
+font-none = (none chosen)
+font-choose = Choose a font…
+font-sheet-count = Choose a font · { $count } available
+font-search = Search font names
+font-none-available = No fonts available
+font-not-installed = { $name } is not installed here
+font-picked-none = none chosen
+font-sample = Aa 0123 sample
+
+# The go-to-line card and the disk-conflict bar.
+goto-title = Go to line
+goto-line = Line
+goto-go = Go
+goto-bad = Type a line number above 0
+goto-jumped = Jumped to line { $line }
+goto-jumped-renderer = Jumped to line { $line } (handled by the renderer)
+goto-jumped-unsupported = Line { $line }: this renderer cannot find lines
+conflict-title = { $name } changed on disk; this tab has unsaved changes
+conflict-keep = Keep mine
+conflict-reload = Reload from disk
+conflict-reloaded = Reloaded the version on disk
+
+# The find bar.
+find-browser = Find in browser
+find-count = { $at }/{ $total } · { $percent }%
+find-collapse = Hide replace
+find-expand = Show replace
+find-what = Find
+find-with = Replace with
+find-replace = Replace
+find-replace-all = Replace all
+find-previous = Previous
+find-next = Next
+find-close = Close
+find-regex = Regular expression
+find-regex-hint = Read what you typed as a .* pattern
+find-whole-word = Whole word only
+find-case = Match case

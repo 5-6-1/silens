@@ -134,6 +134,8 @@ impl Locale {
 pub(crate) enum Val<'a> {
     Text(&'a str),
     Num(f64),
+    /// A name the window holds at run time — a font, a file — spliced into a sentence.
+    Str(String),
 }
 
 static CURRENT: RwLock<Option<Locale>> = RwLock::new(None);
@@ -234,6 +236,7 @@ pub(crate) fn tf<'a>(key: &str, args: &[(&'a str, Val<'a>)]) -> String {
         match value {
             Val::Text(text) => fluent.set(*name, *text),
             Val::Num(number) => fluent.set(*name, *number),
+            Val::Str(text) => fluent.set(*name, text.as_str()),
         }
     }
     let locale = current();
@@ -254,6 +257,7 @@ pub(crate) fn render_in<'a>(
         match value {
             Val::Text(text) => fluent.set(*name, *text),
             Val::Num(number) => fluent.set(*name, *number),
+            Val::Str(text) => fluent.set(*name, text.as_str()),
         }
     }
     render(locale, key, Some(&fluent))

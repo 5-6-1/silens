@@ -6,6 +6,7 @@
 //! typed — which is why that popup stays open when a press lands inside it.
 
 use crate::app::typography::Family;
+use crate::i18n::Val;
 use crate::*;
 
 use super::icons::{self, Glyph};
@@ -85,7 +86,7 @@ impl App {
             room.center(),
             egui::vec2(380.0_f32.min(room.width() - 24.0), tall),
         );
-        let reply = panel(ui, "font-sheet", rect, "字体", &[], |ui| {
+        let reply = panel(ui, "font-sheet", rect, &i18n::t("font-sheet-title"), &[], |ui| {
             // Measured once: a row that allocates a wider chip than the last would otherwise
             // widen the next row's available width, and the four chips ended 6 px apart.
             let width = ui.available_width();
@@ -107,7 +108,7 @@ impl App {
                     .font_file
                     .as_deref()
                     .map(Self::face_label)
-                    .unwrap_or_else(|| "（未选）".to_owned());
+                    .unwrap_or_else(|| i18n::t("font-none"));
                 ui.painter().text(
                     egui::pos2(rect.left() + 26.0, rect.center().y),
                     egui::Align2::LEFT_CENTER,
@@ -118,7 +119,7 @@ impl App {
                 ui.painter().text(
                     egui::pos2(rect.right() - 2.0, rect.center().y),
                     egui::Align2::RIGHT_CENTER,
-                    "选择字体…",
+                    i18n::t("font-choose"),
                     egui::FontId::proportional(11.0),
                     theme::text3(),
                 );
@@ -182,7 +183,7 @@ impl App {
             room.center(),
             egui::vec2(420.0_f32.min(room.width() - 24.0), (room.height() - 80.0).min(400.0)),
         );
-        let title = format!("选择字体 · {} 种", faces.len());
+        let title = i18n::tf("font-sheet-count", &[("count", Val::Num(faces.len() as f64))]);
         let reply = panel(ui, "font-picker", rect, &title, &[], |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             // No box: a field drawn as a rectangle inside a rectangle is two borders for one
@@ -202,7 +203,7 @@ impl App {
                     ui.add(
                         egui::TextEdit::singleline(&mut self.font_query)
                             .align(egui::Align2::LEFT_TOP)
-                            .hint_text("搜索字体名")
+                            .hint_text(i18n::t("font-search"))
                             .desired_width(f32::INFINITY),
                     );
                 });
@@ -230,9 +231,12 @@ impl App {
                     }
                     if shown == 0 {
                         let text = if query.is_empty() {
-                            "没有可用的字体".to_owned()
+                            i18n::t("font-none-available")
                         } else {
-                            format!("本机没有安装「{}」", self.font_query.trim())
+                            i18n::tf(
+                                "font-not-installed",
+                                &[("name", Val::Str(self.font_query.trim().into()))],
+                            )
                         };
                         ui.label(egui::RichText::new(text).size(12.0).color(theme::text3()));
                     }
@@ -241,7 +245,7 @@ impl App {
             ui.horizontal(|ui| {
                 // The specimen says what the choice would look like; the path says what it is.
                 ui.label(
-                    egui::RichText::new("Aa 0123 中文示例")
+                    egui::RichText::new(i18n::t("font-sample"))
                         .font(Family::Custom.font_id(15.0))
                         .color(theme::text()),
                 );
@@ -251,7 +255,7 @@ impl App {
                         .font_file
                         .as_deref()
                         .map(Self::face_label)
-                        .unwrap_or_else(|| "未选择".to_owned());
+                        .unwrap_or_else(|| i18n::t("font-picked-none"));
                     ui.label(egui::RichText::new(face).size(11.0).color(theme::text3()));
                 });
             });

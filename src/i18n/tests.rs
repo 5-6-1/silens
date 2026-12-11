@@ -83,3 +83,48 @@ fn a_language_without_a_catalogue_yet_reads_english() {
     assert_eq!(resolve("zh-Hans"), Locale::ZhHans);
     assert_eq!(resolve("en"), Locale::En);
 }
+
+#[test]
+fn english_carries_no_chinese_mark_or_character() {
+    use fluent_syntax::ast::{Entry, PatternElement};
+    // A Chinese bracket left in an English sentence is the tell of a string copied and half
+    // translated. The catalogue is the one place where the punctuation is part of the sentence,
+    // so the check belongs here rather than in a screenshot review.
+    let resource = match fluent_syntax::parser::parse::<&str>(Locale::En.source()) {
+        Ok(resource) => resource,
+        Err((_, errors)) => panic!("en.ftl does not parse: {errors:?}"),
+    };
+    let mut bad = Vec::new();
+    for entry in resource.body {
+        let Entry::Message(message) = entry else {
+            continue;
+        };
+        let Some(pattern) = message.value else {
+            continue;
+        };
+        for element in pattern.elements {
+            let PatternElement::TextElement { value } = element else {
+                continue;
+            };
+            if value.chars().any(|c| {
+                matches!(
+                    c,
+                    '「' | '」'
+                        | '【'
+                        | '】'
+                        | '、'
+                        | '。'
+                        | '；'
+                        | '：'
+                        | '！'
+                        | '？'
+                        | '（'
+                        | '）'
+                ) || ('\u{4E00}'..='\u{9FFF}').contains(&c)
+            }) {
+                bad.push(format!("{}: {value}", message.id.name));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "Chinese text or punctuation in English: {bad:?}");
+}
