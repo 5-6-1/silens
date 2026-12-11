@@ -94,3 +94,33 @@ fn levels_reverse_only_the_stretch_that_asks_for_it() {
     assert!((before.rows[0].size.x - after.rows[0].size.x).abs() < 0.01);
     assert_eq!(glyph_rects(&before), glyph_rects(&after));
 }
+
+#[test]
+fn drawn_runs_shape_each_run_from_its_own_logical_text() {
+    // The invariant that protects Arabic: every run handed to the shaper is a contiguous slice of
+    // the input, in logical order — never a reversed string. Only the position changes.
+    let ctx = context();
+    let text = "אבג abc דהו";
+    let mut parts = Vec::new();
+    let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+        parts = crate::app::view::viewer_mixed::drawn_runs(
+            ui,
+            text,
+            &FontId::monospace(14.0),
+            Color32::WHITE,
+            20.0,
+            100.0,
+        );
+    });
+    output.textures_delta.clear();
+    assert_eq!(parts.len(), crate::text::bidi::visual_runs(text).len());
+    for (at, galley) in &parts {
+        assert!(text.contains(galley.text()), "not a slice of the input: {:?}", galley.text());
+        assert!(*at >= 100.0);
+    }
+    // Placed in order, each starting where the previous one ended.
+    for pair in parts.windows(2) {
+        let (at, galley) = &pair[0];
+        assert!((at + galley.size().x - pair[1].0).abs() < 0.01);
+    }
+}

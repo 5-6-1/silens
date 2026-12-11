@@ -201,28 +201,37 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
         // Every visual line of a right-to-left row is mirrored and right-aligned, not just the
         // first: a wrapped row's later chunks are just as right-to-left as its first one.
         let rtl = super::viewer_rtl::pure(&row_text);
-        // A row that mixes directions is drawn as one string already in visual order, so the
-        // painter mirrors nothing: the reordering happened in `viewer_mixed`.
-        let mixed = if chunk == 0 && !rtl { super::viewer_mixed::visual(&row_text) } else { None };
-        let (galley, x) = if let Some(mixed) = mixed {
-            let galley = settings.rows.galley(
+        let left = canvas.gutter + row_start.2 - canvas.x_offset;
+        let galley_w = galley.size().x;
+        // A row that mixes directions is painted run by run, each shaped from its own logical
+        // text and placed in the order UAX #9 gives: the same positions as the reordered string,
+        // but Arabic keeps the joining forms it got when it was shaped in logical order.
+        let mixed = chunk == 0 && !rtl && super::viewer_mixed::visual(&row_text).is_some();
+        let (parts, width) = if mixed {
+            let parts = super::viewer_mixed::drawn_runs(
                 ui,
-                visual.get(),
-                &mixed.text,
+                &row_text,
                 font,
                 settings.palette.text,
                 canvas.row_h,
+                left,
             );
-            (galley, canvas.gutter + row_start.2 - canvas.x_offset)
+            let width = parts.last().map_or(0.0, |(at, galley)| at + galley.size().x - left);
+            (parts, width)
         } else if rtl {
             let shown = super::viewer_rtl::shown(galley);
             let x = canvas.clip.max.x - super::viewer_rtl::EDGE_MARGIN - shown.size().x;
-            (shown, x)
+            (vec![(x, shown)], galley_w)
         } else {
-            (galley, canvas.gutter + row_start.2 - canvas.x_offset)
+            (vec![(left, galley)], galley_w)
         };
-        let width = galley.size().x;
-        painter.with_clip_rect(text_clip).galley(pos2(x, y), galley, settings.palette.text);
+        for (at, part) in &parts {
+            painter.with_clip_rect(text_clip).galley(
+                pos2(*at, y),
+                part.clone(),
+                settings.palette.text,
+            );
+        }
         // A folded block says how much it is hiding, where its text stops.
         if chunk == 0
             && let Some(fold) = settings.folds.as_deref().and_then(|folds| folds.header(row))

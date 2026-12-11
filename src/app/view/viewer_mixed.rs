@@ -38,6 +38,49 @@ pub(crate) fn layout(text: &str, mut measure: impl FnMut(&str) -> f32) -> Vec<Pl
     out
 }
 
+/// The row's runs shaped one at a time, in the order they are drawn, each with the x it starts at.
+///
+/// Shaping each run from its own *logical* text is what keeps Arabic's joining forms: a run's
+/// characters are never reversed in the text handed to the shaper, only its place on the line
+/// changes. A right-to-left run is mirrored inside its own box, which reverses the order of its
+/// glyphs without re-shaping them.
+pub(crate) fn drawn_runs(
+    ui: &egui::Ui, text: &str, font: &egui::FontId, colour: egui::Color32, row_height: f32,
+    start: f32,
+) -> Vec<(f32, std::sync::Arc<egui::Galley>)> {
+    let mut out = Vec::new();
+    let mut at = start;
+    for run in bidi::visual_runs(text) {
+        let Some(slice) = text.get(run.range.clone()) else {
+            continue;
+        };
+        let mut job = egui::text::LayoutJob::default();
+        job.append(
+            slice,
+            0.0,
+            egui::TextFormat {
+                font_id: font.clone(),
+                color: colour,
+                line_height: Some(row_height),
+                ..Default::default()
+            },
+        );
+        job.wrap.max_width = f32::INFINITY;
+        let shaped = ui.ctx().fonts_mut(|fonts| fonts.layout_job(job));
+        let galley = if run.rtl() {
+            let mut mirrored = (*shaped).clone();
+            mirrored.mirror_rows();
+            std::sync::Arc::new(mirrored)
+        } else {
+            shaped
+        };
+        let width = galley.size().x;
+        out.push((at, galley));
+        at += width;
+    }
+    out
+}
+
 /// A row's characters in the order they are drawn, plus the map back to the logical text.
 ///
 /// The row is shaped once, from `text`; the map says which logical character each drawn one is,

@@ -1733,6 +1733,33 @@ release：18,696,704 字节，sha256
 测试 `src/text/bidi_galley_tests.rs::levels_reverse_only_the_stretch_that_asks_for_it` 用
 `"abcdef"` 加手写层级 `[0,0,1,1,0,0]`，只中间两个换位，行宽不变、图集矩形集合不变。
 
+**接进画家（同一轮的第二段）**：`viewer_mixed::drawn_runs` 把一行按 `visual_runs` 切成 run，**每个
+run 用自己的逻辑文本整形**（所以阿拉伯文拿到的是连写形，不是孤立形），右到左的 run 只在自己那个盒
+子里 `mirror_rows`，然后按视觉顺序首尾相接摆开。`viewer_rows` 的混排分支改成逐 run 画，位置与
+原来那个「一整串已重排字符串」完全一致，所以光标、命中、选区仍用 `visual()` 的字符串映射，不需要改。
+测试 `drawn_runs_shape_each_run_from_its_own_logical_text` 钉住两条不变量：每个交给整形器的
+run 都是输入的连续切片（绝不反序），以及各 run 首尾相接。
+
+**仍然存在的偏差**：混排行的基方向是右到左时（第一强字符是希伯来/阿拉伯文），整行仍从左缘开始
+排，没有像纯 RTL 行那样贴右缘。要修得让 `visual_runs` 的基方向参与摆放，留待下一段。
+
+**没走的那条路**：`apply_visual_levels` 仍留在 vendor 里，但按字形层级重排的前提是「一字符对应
+一字形」，用 egui 自带字体实测不成立（`"אבג abc"` 7 个字符落下 13 个字形，`glyph.chr` 序列是
+`cba גבא` + `בג abc`）。按 run 整形绕开了这个前提，所以这一轮不用它。
+
+release：18,696,704 字节，sha256
+`fcc7ae7753664a52faff3c2ff9ada94ea8ccebe453c45e8c1bc4d7d8d3ff2935`（上一版 18,693,632 字节、
+`f0302c6f407084aa609da8516fe31a379868e5173ae6774fd0c4f339a8c0e74f` 只含四类控件）。
+
+### 四十八、混排 run 的地基（P1.5b，未接线）
+
+`vendor/epaint` 里给 `Galley` 加了 `apply_visual_levels(&[Vec<u8>])`：UAX #9 的 L2——从最高层往下，
+把每一段「层级 ≥ 当前层」的连续字形反序，然后按视觉顺序重排每个字形的 `pos.x` 并把它的四个顶点
+一起挪。形状一个都没变，只换位置，所以阿拉伯文的连写在逻辑序整形时已经定好，不会被拆成孤立形。
+
+测试 `src/text/bidi_galley_tests.rs::levels_reverse_only_the_stretch_that_asks_for_it` 用
+`"abcdef"` 加手写层级 `[0,0,1,1,0,0]`，只中间两个换位，行宽不变、图集矩形集合不变。
+
 **为什么还没接进画家**：`levels` 表要按字形给层级，前提是「一字符对应一字形」——`Row.glyphs` 的
 文档就是这么写的，但用 egui 自带字体实测不成立：`"אבג abc דהו"` 11 个字符落下 **21 个字
 形**（等宽族没有希伯来文，回退字体把每个字符拆成了多个）。按字符计数推字形位置会错位，层级表
