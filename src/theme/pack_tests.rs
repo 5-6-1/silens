@@ -47,7 +47,20 @@ fn importing_writes_the_files_and_removing_takes_them_away() {
     let from = temp("import");
     std::fs::write(&from, sample("import-me", "importtag")).expect("the pack file");
     let answer = import(&from).expect("the import");
-    assert_eq!(answer, "已导入 import-me：1 个预设，1 个语法");
+    assert_eq!(
+        crate::i18n::render_in(
+            crate::i18n::Locale::ZhHans,
+            "pack-imported",
+            &[
+                ("name", crate::i18n::Val::Str("import-me".into())),
+                ("presets", crate::i18n::Val::Num(1.0)),
+                ("syntaxes", crate::i18n::Val::Num(1.0))
+            ]
+        )
+        .as_deref(),
+        Some("已导入 import-me：1 个预设，1 个语法")
+    );
+    assert!(answer.contains("import-me"), "{answer}");
 
     let root = root().expect("a settings folder");
     let profile = root.join("profiles").join("importtag.conf");

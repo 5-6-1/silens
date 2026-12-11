@@ -185,3 +185,20 @@ replace-go = 替换
 replace-cancel = 取消
 replace-done = 替换了 { $files } 个文件
 replace-failed = { $files } 个文件写不进去，第一个是 { $name }：{ $reason }
+
+# 主题与语法包。
+pack-bad-json = 不是合法的 JSON：{ $error }
+pack-not-object = 包的最外层应该是一个对象
+pack-needs-name = 包需要一个 name
+pack-field-object = { $field } 应该是一个对象
+pack-field-text = { $field }.{ $file } 应该是一段文本
+pack-unreadable = 读不出这个包：{ $error }
+pack-no-root = 找不到设置文件所在的位置
+pack-shipped = { $file } 是随程序提供的，包不能覆盖它
+pack-cannot-create = 建不了 { $folder }：{ $error }
+pack-cannot-write = 写不进 { $file }：{ $error }
+pack-cannot-record = 记不下这个包：{ $error }
+pack-imported = 已导入 { $name }：{ $presets } 个预设，{ $syntaxes } 个语法
+pack-missing = 没有这个包：{ $name }
+pack-cannot-write-to = 写不进 { $path }：{ $error }
+pack-cannot-delete = 删不掉这个包：{ $error }

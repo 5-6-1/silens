@@ -3,6 +3,7 @@
 //! Importing writes the files it carries into the reader's own folders and keeps the pack itself
 //! as the record: what the pack put on disk is exactly what removing it takes away.
 
+use crate::i18n::{self, Val};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -29,13 +30,13 @@ impl Pack {
 
 /// Read a pack from its file text.
 pub(crate) fn parse(text: &str) -> Result<Pack, String> {
-    let json: serde_json::Value =
-        serde_json::from_str(text).map_err(|error| format!("不是合法的 JSON：{error}"))?;
-    let object = json.as_object().ok_or("包的最外层应该是一个对象")?;
+    let json: serde_json::Value = serde_json::from_str(text)
+        .map_err(|error| i18n::tf("pack-bad-json", &[("error", Val::Str(error.to_string()))]))?;
+    let object = json.as_object().ok_or_else(|| i18n::t("pack-not-object"))?;
     let name =
         object.get("name").and_then(|value| value.as_str()).unwrap_or_default().trim().to_owned();
     if name.is_empty() {
-        return Err("包需要一个 name".to_owned());
+        return Err(i18n::t("pack-needs-name"));
     }
     let about = object.get("about").and_then(|value| value.as_str()).unwrap_or_default().to_owned();
     let mut pack = Pack { name, about, profiles: BTreeMap::new(), syntaxes: BTreeMap::new() };
@@ -43,9 +44,16 @@ pub(crate) fn parse(text: &str) -> Result<Pack, String> {
         let Some(table) = object.get(field) else {
             continue;
         };
-        let table = table.as_object().ok_or_else(|| format!("{field} 应该是一个对象"))?;
+        let table = table.as_object().ok_or_else(|| {
+            i18n::tf("pack-field-object", &[("field", Val::Str((*field).to_owned()))])
+        })?;
         for (file, body) in table {
-            let body = body.as_str().ok_or_else(|| format!("{field}.{file} 应该是一段文本"))?;
+            let body = body.as_str().ok_or_else(|| {
+                i18n::tf(
+                    "pack-field-text",
+                    &[("field", Val::Str((*field).to_owned())), ("file", Val::Str(file.clone()))],
+                )
+            })?;
             into.insert(file.clone(), body.to_owned());
         }
     }
@@ -109,51 +117,79 @@ pub(crate) fn installed() -> Vec<Pack> {
 
 /// Import a pack: its files land in the reader's folders, and the pack itself becomes the record.
 pub(crate) fn import(from: &Path) -> Result<String, String> {
-    let text = std::fs::read_to_string(from).map_err(|error| format!("读不出这个包：{error}"))?;
+    let text = std::fs::read_to_string(from)
+        .map_err(|error| i18n::tf("pack-unreadable", &[("error", Val::Str(error.to_string()))]))?;
     let pack = parse(&text)?;
-    let root = root().ok_or("找不到设置文件所在的位置")?;
+    let root = root().ok_or_else(|| i18n::t("pack-no-root"))?;
     for (folder, file, _) in pack.files() {
         if shipped(folder, file) {
-            return Err(format!("{file} 是随程序提供的，包不能覆盖它"));
+            return Err(i18n::tf("pack-shipped", &[("file", Val::Str(file.to_owned()))]));
         }
     }
     for (folder, file, body) in pack.files() {
         let dir = root.join(folder);
-        std::fs::create_dir_all(&dir).map_err(|error| format!("建不了 {folder}：{error}"))?;
-        std::fs::write(dir.join(file), body).map_err(|error| format!("写不进 {file}：{error}"))?;
+        std::fs::create_dir_all(&dir).map_err(|error| {
+            i18n::tf(
+                "pack-cannot-create",
+                &[("folder", Val::Str(folder.to_owned())), ("error", Val::Str(error.to_string()))],
+            )
+        })?;
+        std::fs::write(dir.join(file), body).map_err(|error| {
+            i18n::tf(
+                "pack-cannot-write",
+                &[("file", Val::Str(file.to_owned())), ("error", Val::Str(error.to_string()))],
+            )
+        })?;
     }
     let dir = root.join("manifests");
-    std::fs::create_dir_all(&dir).map_err(|error| format!("建不了 manifests：{error}"))?;
-    std::fs::write(dir.join(format!("{}.justopen-pack", pack.name)), text)
-        .map_err(|error| format!("记不下这个包：{error}"))?;
-    Ok(format!(
-        "已导入 {}：{} 个预设，{} 个语法",
-        pack.name,
-        pack.profiles.len(),
-        pack.syntaxes.len()
+    std::fs::create_dir_all(&dir).map_err(|error| {
+        i18n::tf(
+            "pack-cannot-create",
+            &[("folder", Val::Str("manifests".to_owned())), ("error", Val::Str(error.to_string()))],
+        )
+    })?;
+    std::fs::write(dir.join(format!("{}.justopen-pack", pack.name)), text).map_err(|error| {
+        i18n::tf("pack-cannot-record", &[("error", Val::Str(error.to_string()))])
+    })?;
+    Ok(i18n::tf(
+        "pack-imported",
+        &[
+            ("name", Val::Str(pack.name.clone())),
+            ("presets", Val::Num(pack.profiles.len() as f64)),
+            ("syntaxes", Val::Num(pack.syntaxes.len() as f64)),
+        ],
     ))
 }
 
 /// Copy an imported pack back out, so it can be handed to somebody else.
 pub(crate) fn export(name: &str, to: &Path) -> Result<String, String> {
-    let path = manifest_of(name).ok_or("找不到设置文件所在的位置")?;
-    let text = std::fs::read_to_string(&path).map_err(|_| format!("没有这个包：{name}"))?;
-    std::fs::write(to, text).map_err(|error| format!("写不进 {}：{error}", to.display()))?;
+    let path = manifest_of(name).ok_or_else(|| i18n::t("pack-no-root"))?;
+    let text = std::fs::read_to_string(&path)
+        .map_err(|_| i18n::tf("pack-missing", &[("name", Val::Str(name.to_owned()))]))?;
+    std::fs::write(to, text).map_err(|error| {
+        i18n::tf(
+            "pack-cannot-write-to",
+            &[("path", Val::Str(to.display().to_string())), ("error", Val::Str(error.to_string()))],
+        )
+    })?;
     Ok(format!("exported {name} to {}", to.display()))
 }
 
 /// Remove a pack and exactly the files it put on disk.
 pub(crate) fn remove(name: &str) -> Result<String, String> {
-    let path = manifest_of(name).ok_or("找不到设置文件所在的位置")?;
-    let text = std::fs::read_to_string(&path).map_err(|_| format!("没有这个包：{name}"))?;
+    let path = manifest_of(name).ok_or_else(|| i18n::t("pack-no-root"))?;
+    let text = std::fs::read_to_string(&path)
+        .map_err(|_| i18n::tf("pack-missing", &[("name", Val::Str(name.to_owned()))]))?;
     let pack = parse(&text)?;
     let Some(root) = root() else {
-        return Err("找不到设置文件所在的位置".to_owned());
+        return Err(i18n::t("pack-no-root"));
     };
     for (folder, file, _) in pack.files() {
         let _ = std::fs::remove_file(root.join(folder).join(file));
     }
-    std::fs::remove_file(&path).map_err(|error| format!("删不掉这个包：{error}"))?;
+    std::fs::remove_file(&path).map_err(|error| {
+        i18n::tf("pack-cannot-delete", &[("error", Val::Str(error.to_string()))])
+    })?;
     Ok(format!("removed {}", pack.name))
 }
 
@@ -172,18 +208,18 @@ fn shipped(folder: &str, file: &str) -> bool {
     exe.join(dir).join(file).exists()
 }
 
-/// One line per imported pack: `名字\t说明\tN 个预设，M 个语法`, each ending in a newline.
+/// One line per imported pack: `name\tabout\tN presets, M syntaxes`, each ending in a newline.
 pub(crate) fn report() -> String {
     let packs = installed();
     if packs.is_empty() {
-        return "0\t没有导入的包\n".to_owned();
+        return "0\tno imported packs\n".to_owned();
     }
     packs
         .iter()
         .map(|pack| {
             let about = if pack.about.is_empty() { "—" } else { pack.about.as_str() };
             format!(
-                "{}\t{}\t{} 个预设，{} 个语法\n",
+                "{}\t{}\t{} presets, {} syntaxes\n",
                 pack.name,
                 about,
                 pack.profiles.len(),

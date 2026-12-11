@@ -38,8 +38,8 @@ just-open --cmd find TARGET     # 在当前文件里查找，读回命中行号�
 | `detach <name>` | `mounted: …`；只从挂载表里去掉，文件保留 |
 | `remove <name>` | `removed <name>`；删除自己写的预设并卸载。随程序提供的只能 `detach` |
 | `syntaxes` | 每个语法包一行：`语法名\t随程序提供/自己放的\t路径`；解析失败的名字是 `—`；没有就答 `0\t没有语法包` |
-| `packs` | 每个导入过的包一行：`名字\t说明\tN 个预设，M 个语法`；没有就答 `0\t没有导入的包` |
-| `pack import <路径>` | `已导入 <名字>：N 个预设，M 个语法`。配置落到 `profiles/`，语法落到 `syntaxes/`，包本身留在 `manifests/` 里作记录 |
+| `packs` | 每个导入过的包一行：`名字\t说明\tN presets, M syntaxes`（固定英语，给脚本看）；没有就答 `0\tno imported packs` |
+| `pack import <路径>` | `pack-imported` 按界面语言作答。配置落到 `profiles/`，语法落到 `syntaxes/`，包本身留在 `manifests/` 里作记录 |
 | `pack export <名字> <路径>` | 把导入过的包原样写回一个文件，可以交给别人 |
 | `pack remove <名字>` | 删掉这个包以及它放下的那些文件（只删它自己在清单里写过的） |
 | `undo` | `undo caret <字节> dirty`（或 `clean`） |

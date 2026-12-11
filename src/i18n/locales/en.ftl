@@ -227,3 +227,26 @@ replace-failed = { $files ->
     [one] One file could not be written: { $name }: { $reason }
    *[other] { $files } files could not be written; the first is { $name }: { $reason }
 }
+
+# Theme and syntax packs.
+pack-bad-json = Not valid JSON: { $error }
+pack-not-object = The pack’s top level must be an object
+pack-needs-name = The pack needs a name
+pack-field-object = “{ $field }” must be an object
+pack-field-text = “{ $field }.{ $file }” must be text
+pack-unreadable = Cannot read the pack: { $error }
+pack-no-root = Cannot find where the settings live
+pack-shipped = “{ $file }” ships with the program; a pack may not overwrite it
+pack-cannot-create = Cannot create “{ $folder }”: { $error }
+pack-cannot-write = Cannot write “{ $file }”: { $error }
+pack-cannot-record = Cannot record the pack: { $error }
+pack-imported = Imported { $name }: { $presets ->
+    [one] { $presets } preset
+   *[other] { $presets } presets
+}, { $syntaxes ->
+    [one] { $syntaxes } syntax
+   *[other] { $syntaxes } syntaxes
+}
+pack-missing = No such pack: { $name }
+pack-cannot-write-to = Cannot write “{ $path }”: { $error }
+pack-cannot-delete = Cannot delete the pack: { $error }
