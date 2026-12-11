@@ -161,8 +161,8 @@ Markdown 曾经有两个视图（源码 / 渲染），被否决（m22146「蠢�
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 8 lib + 1432 bin 通过、2 ignored（下面「现行 release」是这一轮的产物）。
 - 测试脚手架只有一个出处：`src/gui/harness.rs` 的 `app_with` / `frame` / `frame_after_keys`，各测试模块写 `use super::harness::{app_with, frame};`，或按需改名（`frame_after_keys as frame`）。`window_frame`/`settle` 随「对照」的五个 follow 测试一起删了（它们是唯一用户，整窗加 `frame_body` 不再有调用者）。此前 16 份 `app_with`、25 份 `frame` 各有一点没打算的差别（有的多写一句 `active = 0`、有的少写、有的不设 Helix），`2c63a75` 收掉其中 11 个文件、净 −216 行；剩下的（`gui_caret_tests`/`gui_tests`/`gui_tutor_tests`/`gui_markdown_tests` 等）签名或内容真的不同，仍留在各自文件里。**注意 `settle` 画的是整窗（`app.frame_body`）而不是只有正文**：表格与图形那两页的「左列与主体互相认账」要它，只画正文会因为少了外壳那一层而永远不收敛（这一条改错过，三个用例红了）。
 - 上一版 release（`fc2e1ff` 记录的那一轮）当时以为未变：`target/release/just-open.exe` 18,748,416 字节、sha256 `3e107c23…` 与上一版逐字节相同。这一轮只做两件不产出新二进制的事：（一）**关掉 egui 的「Unaligned」调试叠加层**——读者在 debug 版里看到的、盖在标题上那个红框是 egui 自己的 `debug.show_unaligned`（默认 `cfg!(debug_assertions)`，见 `egui-0.37.0/src/ui.rs:3042`），不是本项目画的；`src/theme/theme.rs` 的 `apply` 里把它设为 `false`，release 里本来就是关的，所以二进制不变（提交 `9ab9d0e`）。（二）**量了滚动到底有多快**：用程序自带的 `JUST_OPEN_FRAMES=<文件>` 计时器（每 120 帧写一行 p50/p95/max，慢帧单独写一行），release、610 KB 的 Markdown（600 节标题＋段落＋表格＋代码块）、`PageDown` 连按 300 次：稳态 **p50 1.6–2.8 ms、p95 2.5–4.8 ms、最慢 5.7 ms**；只有启动后第一帧 190–200 ms，而 20 字节的 `tiny.md` 同样是 190 ms，可见那不是 Markdown 的解析成本，是窗口首帧本身（字体图集等）。（**更正**：这段说「二进制不变」是错的——那行 `style.debug` 只在 debug 构建里存在，`cargo build --release` 当场失败，见下一条。）
-- 现行 release：`target/release/just-open.exe` 18,903,040 字节（2026-12-12 04:56），sha256 `d974cf79778f962142b5ad19fa2424357df7f033c273855af964df45520b80f0`（**控制通道固定英语 + 文件/备份/会话提示、面板、查找条、二进制页进目录**，见第五十六节。8 lib + 1465 bin + 2 ignored 全绿，提交 `1198347`、`cc59cf7`、`a9e5356`）
-- 上一版 release：`target/release/just-open.exe` 18,903,040 字节（2026-12-12 04:37），sha256 `a91639e7158e55143767753a86a60ad31f2ec00acdd98de53960eb94dfbef217`
+- 现行 release：`target/release/just-open.exe` 18,914,304 字节（2026-12-12 05:28），sha256 `2e6834242131797090dbe916a41e938f5cae7a8fb0ce94aa8e643427ed3740ee`（**控制通道固定英语 + 文件/备份/会话提示、面板、查找条、二进制页进目录**，见第五十六节。8 lib + 1465 bin + 2 ignored 全绿，提交 `1198347`、`cc59cf7`、`a9e5356`）
+- 上一版 release：`target/release/just-open.exe` 18,903,040 字节（2026-12-12 04:56），sha256 `a91639e7158e55143767753a86a60ad31f2ec00acdd98de53960eb94dfbef217`
 - 更早：`target/release/just-open.exe` 18,892,288 字节（2026-12-12 03:45），sha256 `5625eb305ebfe1cdebab65f335f9f2913d9ad66eeba086bda411f6741051debb`
 - 上一版 release：`target/release/just-open.exe` 18,860,032 字节（2026-12-12 02:15），sha256 `09c390aa1858f0874cf29b14fc82244e2c2ad449588be433b1323509ac02b236`
 - 上一版 release：`target/release/just-open.exe` 18,856,448 字节（2026-12-12 01:53），sha256 `053f204a4f0f75daf0352b34e77c03523095eae5794ea4c7f40d63b65177dfae`
@@ -1897,6 +1897,7 @@ release：18,696,704 字节，sha256
 - 提示与面板进目录（`cc59cf7`、`a9e5356`）：文件/快捷方式/重命名失败、崩溃备份恢复、会话丢失（含 Fluent 复数与 `list-sep` 分隔符，中文用「，」、英语用 `, `）、文件夹替换的三条跳过原因、大纲面板、查找条的四种状态、二进制页、软件渲染提示。新增键 40 余条，en 与 zh-Hans 同步。
 - **`未命名` 变成哨兵**：`Document::UNTITLED` 是模型里的占位名，标签页用 `is_untitled()` 判断后取 `tab-untitled`，所以标签上的词跟着界面语言。数据（配置名 `默认`/`只读`、字体族名）仍不译，留给第五批的译名表。
 - 计数：非测试文件里的中文字面量从 340 处/102 个文件降到 **181 处/87 个文件**。
+- 释放构建的坑：`%TEMP%\jo-build` 这个共用 target 目录里，有两个构建脚本的 `out/` 被清空过（`rustversion`、`serde_core`），cargo 的指纹却还在，于是每帧都在编译期报 `couldn't find file .../out/private.rs`，而 `cargo clean -p` 对它无能为力（`Removed 0 files`）。删掉 `build/<pkg>-*` 与 `.fingerprint/<pkg>-*` 也没能救回来；改用仓库自带的 `target/` 构建即恢复。**结论：release 就用默认 `target/`，不要为了省时间把 target 挪到 %TEMP%。**
 - `--cmd status` 曾经把中文的「行」混进机器可读的那一行。现在 `status_row` 用新增的 `i18n::with_locale(Locale::En, …)` 把状态条那套词在**英语目录**下渲染一遍（`690f4bf`）：不重写词句，也不受界面语言影响。实机核验：`status\t1:1\t4 lines\tLF\tUTF-8\t17 B`，切到 `lang en` 后同一行不变。
 
 ## 五十五、2026-12-12 替换对话框、主题包与后缀映射
