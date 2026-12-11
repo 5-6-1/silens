@@ -1885,3 +1885,25 @@ release：18,696,704 字节，sha256
   （`{ $readonly } · { $large } ({ $mb } MB)`），容器页的「N 项」复用已有的 `status-items` 复数 key。
 - 由此状态条里只剩**数据**仍是中文：`默认`（配置名）与字体族名（`等宽` 等），它们是
   `CONFIGURES[].name()` / `Family::name()` 的返回值，属步骤⑤「给数据加译名表」的范围。
+
+## 五十五、2026-12-12 替换对话框、主题包与后缀映射
+
+- 替换（`sidebar_replace`，17 处）进目录。这里是**复数最多的一处**：一句话里同时出现文件数与
+  处数（`replace-summary` 按 `$files` 选 `[one]/[other]`，处数当普通数字穿过去），
+  每个文件的 `· 名称：N 处` 用 `replace-per-file` 复数，`……还有 N 个文件` 用
+  `replace-more-files` 复数。跳过原因（`{ $name }（{ $reason }）`）拆成占位符，
+  因为括号形状各语言不同——中文全角、英文半角加空格。
+- 主题包（`theme/pack`，18 处）分两类处理，依据是**谁读它**：导入/导出/删除的报错与
+  `已导入 N 个预设，M 个语法` 会以通知形式给读者看，进目录；`--cmd packs` 的表格
+  （`名字\t说明\tN presets, M syntaxes`、`0\tno imported packs`）给脚本看，**改成固定英语**，
+  `docs/control.md` 的命令表同步改。测试 `importing_writes_the_files_and_removing_takes_them_away`
+  改成按语言断言 `pack-imported`。
+- 后缀映射（`configure/mappings`）的警告走 `eprintln!`（`[config] 路径: …`），属日志通道，
+  **一律英语**：`line N has no =`、`suffix log: size is not a number: big`、
+  `unknown configuration X`。`startup.rs` 那行「N 个后缀映射已生效」也改成
+  `[config] …: N suffix mappings in effect`。这里刻意**不**进目录：日志是给开发与脚本的。
+
+本批提交：`7867d8c`（替换对话框）、`36aaedb`（主题包）、`8e717b2`（后缀映射日志）。
+release `target/release/just-open.exe` 18,870,784 字节 sha256
+`65df8d6dadc5ba18390609710432944d39e1725759988e320479b139aa39543c`；
+门禁 8 lib + 1465 bin + 2 ignored 全绿，clippy 零告警。
