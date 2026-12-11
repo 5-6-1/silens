@@ -15,13 +15,13 @@ impl App {
     /// that subscribed to the search can ask again while a long scan is still walking.
     fn matches_text(&mut self) -> String {
         if self.tabs.is_empty() {
-            return "error: 没有打开的标签\n".to_owned();
+            return "error: no open tab\n".to_owned();
         }
         let scanning = self.find.scan.as_ref().is_some_and(|scan| !scan.is_done())
             || self.find.stepped.as_ref().is_some_and(|step| !step.is_done());
         let hits: Vec<(usize, usize)> = self.current_matches().to_vec();
         let mut out =
-            format!("matches\t{}{}\n", hits.len(), if scanning { "\t搜索中" } else { "" });
+            format!("matches\t{}{}\n", hits.len(), if scanning { "\tsearching" } else { "" });
         let active = self.active;
         for (start, _) in hits.iter().take(50) {
             if let Some(state) = self.state.get(active)
@@ -67,9 +67,9 @@ impl App {
                 // A tab that is not text has no frame worth handing back. The old answer
                 // repeated whatever the last text tab had drawn, which read as success (#C2).
                 if self.tabs.get(self.active).is_none() {
-                    "error: 没有打开的标签\n".to_owned()
+                    "error: no open tab\n".to_owned()
                 } else if !self.active_has_text() {
-                    "error: 这个标签不是文本，view 没有内容；用 tabs 或 status 看它是什么\n"
+                    "error: this tab is not text, so view has nothing to show; use tabs or status to see what it is\n"
                         .to_owned()
                 } else {
                     crate::app::view_snapshot::json(ctx)
@@ -97,7 +97,7 @@ impl App {
                 }
                 // Always a first line: an empty answer is indistinguishable from a dead window.
                 if out.is_empty() {
-                    out.push_str("0\t没有打开的标签\n");
+                    out.push_str("0\tno open tab\n");
                 }
                 out
             }
@@ -114,7 +114,7 @@ impl App {
                     out.push_str(&format!("{level}\t{}\n", entry.text));
                 }
                 if out.is_empty() {
-                    out.push_str("0\t还没有消息\n");
+                    out.push_str("0\tno messages yet\n");
                 }
                 out
             }
@@ -126,9 +126,9 @@ impl App {
                 // line still parses.
                 let mut out = self.settings.render_effective();
                 if !self.settings.sources.is_empty() {
-                    out.push_str("\n# 来自预设：\n");
+                    out.push_str("\n# from presets:\n");
                     for (key, from) in &self.settings.sources {
-                        out.push_str(&format!("# {key} 来自 {from}\n"));
+                        out.push_str(&format!("# {key} from {from}\n"));
                     }
                 }
                 out
@@ -144,11 +144,11 @@ impl App {
                     Some(from) => format!("{value}\t{from}\n"),
                     None => format!("{value}\n"),
                 },
-                None => format!("error: 没有这个设置：{key}\n"),
+                None => format!("error: no such setting: {key}\n"),
             },
             Command::Find(query) => {
                 if self.tabs.is_empty() {
-                    return "error: 没有打开的标签\n".to_owned();
+                    return "error: no open tab\n".to_owned();
                 }
                 self.find.open = true;
                 self.find.query = query.clone();
@@ -178,7 +178,7 @@ impl App {
                 out
             }
             Command::Usage(text) => format!("error: {text}\n"),
-            Command::Unknown(line) => format!("error: 不认识这条命令：{line}\n"),
+            Command::Unknown(line) => format!("error: unknown command: {line}\n"),
             // Typing is not a state change: the keys are queued and fed one per frame, so a key
             // that opens a prompt has its next key land in the next frame, like a reader's.
             Command::Keys(spec) => match super::control_keys::parse(&spec) {
@@ -191,7 +191,7 @@ impl App {
             // Everything else changes the window, and it changes it where the menu does.
             other => match super::op::Op::from_command(&other) {
                 Some(op) => self.run(op).to_line(),
-                None => format!("error: {other:?} 没有答复\n"),
+                None => format!("error: {other:?} gave no reply\n"),
             },
         }
     }

@@ -16,16 +16,16 @@ use crate::highlight;
 /// Added when `JUST_OPEN_BENCH_HUGE` is set: the sizes a read-only mode has to cover, and
 /// the ones where laying the whole file out is no longer a fair per-frame comparison.
 const HUGE_SIZES: [(usize, Shape, &str); 4] = [
-    (32, Shape::LongLine, "32 MB 长行"),
-    (64, Shape::LongLine, "64 MB 长行"),
-    (128, Shape::LongLine, "128 MB 长行"),
-    (256, Shape::LongLine, "256 MB 长行"),
+    (32, Shape::LongLine, "32 MB long line"),
+    (64, Shape::LongLine, "64 MB long line"),
+    (128, Shape::LongLine, "128 MB long line"),
+    (256, Shape::LongLine, "256 MB long line"),
 ];
 
 const SIZES: [(usize, Shape, &str); 3] = [
-    (1, Shape::Cjk, "1 MB 中文行"),
-    (4, Shape::Code, "4 MB 代码行"),
-    (16, Shape::LongLine, "16 MB 长行"),
+    (1, Shape::Cjk, "1 MB CJK line"),
+    (4, Shape::Code, "4 MB code lines"),
+    (16, Shape::LongLine, "16 MB long line"),
 ];
 
 /// The three text shapes that matter: dense CJK, ordinary code, and very long lines.
@@ -230,11 +230,11 @@ fn sample(bytes: usize, shape: Shape) -> String {
         counter += 1;
         match shape {
             Shape::Cjk => {
-                out.push_str(&format!("第 {counter} 行：这是一个用于测量排版耗时的中文段落，包含标点、数字 123 和英文 abc。\n"));
+                out.push_str(&format!("Line {counter}: a CJK paragraph for measuring layout cost, with punctuation, digits 123 and ascii abc.\n"));
             }
             Shape::Code => {
                 out.push_str(&format!(
-                    "    let value_{counter}: usize = compute({counter}, &context)?; // 注释\n"
+                    "    let value_{counter}: usize = compute({counter}, &context)?; // note\n"
                 ));
             }
             Shape::LongLine => {

@@ -59,7 +59,7 @@ pub(crate) fn run<R: BufRead, W: Write + Send + 'static>(
             continue;
         }
         let Ok(request) = serde_json::from_str::<Value>(&line) else {
-            let reply = error(&Value::Null, -32700, "解析失败：不是合法的 JSON");
+            let reply = error(&Value::Null, -32700, "parse failed: not valid JSON");
             write_reply(&output, &reply);
             continue;
         };
@@ -70,7 +70,7 @@ pub(crate) fn run<R: BufRead, W: Write + Send + 'static>(
         if method == "initialize" {
             initialized = true;
         } else if !initialized && !is_notification {
-            let reply = error(&id, -32002, "还没有 initialize");
+            let reply = error(&id, -32002, "initialize has not been called");
             write_reply(&output, &reply);
             continue;
         }
@@ -109,7 +109,7 @@ fn dispatch(
         "resources/subscribe" => Some(remember(request, id, subscribed, true)),
         "resources/unsubscribe" => Some(remember(request, id, subscribed, false)),
         "ping" => Some(result(id, json!({}))),
-        other => Some(error(id, -32601, &format!("不支持的方法：{other}"))),
+        other => Some(error(id, -32601, &format!("unsupported method: {other}"))),
     }
 }
 
@@ -122,7 +122,7 @@ fn remember(request: &Value, id: &Value, subscribed: &Subscriptions, add: bool) 
         .and_then(Value::as_str)
         .map(str::to_owned)
     else {
-        return error(id, -32602, "缺少 uri");
+        return error(id, -32602, "uri is missing");
     };
     match if add { subscribed.add(&uri) } else { subscribed.remove(&uri) } {
         Ok(()) => result(id, json!({})),
@@ -135,10 +135,10 @@ fn remember(request: &Value, id: &Value, subscribed: &Subscriptions, add: bool) 
 /// it is.
 fn resources() -> Value {
     json!({"resources": [
-        {"uri": "justopen://tabs", "name": "标签", "mimeType": "application/json"},
-        {"uri": "justopen://active", "name": "当前标签", "mimeType": "application/json"},
-        {"uri": "justopen://text", "name": "当前标签的文本", "mimeType": "text/plain"},
-        {"uri": "justopen://matches", "name": "上次查找的结果", "mimeType": "application/json"},
+        {"uri": "justopen://tabs", "name": "tabs", "mimeType": "application/json"},
+        {"uri": "justopen://active", "name": "active tab", "mimeType": "application/json"},
+        {"uri": "justopen://text", "name": "text of the active tab", "mimeType": "text/plain"},
+        {"uri": "justopen://matches", "name": "results of the last search", "mimeType": "application/json"},
     ]})
 }
 
@@ -190,7 +190,7 @@ fn tool_call(request: &Value, id: &Value) -> Value {
     let params = request.get("params").cloned().unwrap_or(Value::Null);
     let name = params.get("name").and_then(Value::as_str).unwrap_or_default();
     let Some(tool) = TOOLS.iter().find(|tool| tool.name == name) else {
-        return error(id, -32602, &format!("没有这个工具：{name}"));
+        return error(id, -32602, &format!("no such tool: {name}"));
     };
     let arguments = params.get("arguments").cloned().unwrap_or(json!({}));
     let mut values = Vec::new();
@@ -200,17 +200,17 @@ fn tool_call(request: &Value, id: &Value) -> Value {
                 values.push(String::new());
                 continue;
             }
-            return error(id, -32602, &format!("缺少参数 {argument}"));
+            return error(id, -32602, &format!("missing argument {argument}"));
         };
         let text = if *kind == "string" {
             match value.as_str() {
                 Some(text) => text.to_owned(),
-                None => return error(id, -32602, &format!("{argument} 应该是字符串")),
+                None => return error(id, -32602, &format!("{argument} must be a string")),
             }
         } else {
             match value.as_i64() {
                 Some(number) => number.to_string(),
-                None => return error(id, -32602, &format!("{argument} 应该是整数")),
+                None => return error(id, -32602, &format!("{argument} must be an integer")),
             }
         };
         values.push(text);
@@ -244,7 +244,7 @@ fn resource_read(request: &Value, id: &Value) -> Value {
         "justopen://active" => ("tabs", Kind::Active),
         "justopen://text" => ("read 1", Kind::Text),
         "justopen://matches" => ("matches", Kind::Matches),
-        other => return error(id, -32602, &format!("没有这个资源：{other}")),
+        other => return error(id, -32602, &format!("no such resource: {other}")),
     };
     let answer = match crate::control::send(line) {
         Ok(answer) => answer,

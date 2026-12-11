@@ -42,27 +42,27 @@ impl App {
                 // a caller could not tell a typo from a file, and the tab list said 4 where the
                 // reader had 3. A path that does not exist did not open.
                 if !path.exists() {
-                    return Reply::error(format!("没有这个文件：{}", path.display()));
+                    return Reply::error(format!("no such file: {}", path.display()));
                 }
                 self.open(path);
                 Reply::ok(format!("{} tabs", self.tabs.len()))
             }
             Op::Goto(line) => {
                 if self.tabs.is_empty() {
-                    return Reply::error("没有打开的标签");
+                    return Reply::error("no open tab");
                 }
                 // A line past the end used to be echoed back as if the window had gone there:
                 // `goto 99999` answered `line 99999` and moved to the last line (#C4). Say what
                 // was actually done.
                 let Some(rows) = self.active_rows() else {
-                    return Reply::error("这个标签没有行号，goto 无从下手");
+                    return Reply::error("this tab has no line numbers, so goto has nowhere to go");
                 };
                 let target = line.clamp(1, rows.max(1));
                 self.jump_to_line(target);
                 if target == line {
                     Reply::ok(format!("line {target}"))
                 } else {
-                    Reply::ok(format!("line {target}（{line} 超出 1–{rows} 行）"))
+                    Reply::ok(format!("line {target} ({line} is outside 1–{rows})"))
                 }
             }
             Op::Select { start, end } => self.op_select(start, end),
@@ -95,14 +95,14 @@ impl App {
             Op::PackRemove(name) => pack_reply(crate::pack::remove(&name)),
             Op::Close => {
                 if self.tabs.is_empty() {
-                    return Reply::error("没有打开的标签");
+                    return Reply::error("no open tab");
                 }
                 // A caller on the control channel cannot answer the window's
                 // "unsaved changes" card, so the only honest reply is a refusal: the old code
                 // closed the tab and threw the unsaved text away, which is the one thing a
                 // file viewer must never do quietly.
                 if self.state.get(self.active).is_some_and(|state| state.edit.dirty) {
-                    return Reply::error("这个标签有未保存的修改；先 save 再关");
+                    return Reply::error("this tab has unsaved changes; save before closing");
                 }
                 self.close(self.active);
                 Reply::ok("closed")

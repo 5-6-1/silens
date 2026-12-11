@@ -92,7 +92,7 @@ pub(crate) enum Command {
 }
 
 /// The shape a `settings` line wants, said once and asked for from three places.
-const SETTINGS_SHAPE: &str = "settings 的用法：settings / settings get 键 / settings set 键 值";
+const SETTINGS_SHAPE: &str = "settings: settings / settings get KEY / settings set KEY VALUE";
 
 impl Command {
     /// Parse one command line.
@@ -226,12 +226,12 @@ impl Command {
                 Some(("export", both)) => match both.trim().split_once(' ') {
                     Some((name, path)) => Self::PackExport(name.to_owned(), path.to_owned()),
                     None => Self::Usage(
-                        "pack export 需要名字和路径：pack export 我的 x.json".to_owned(),
+                        "pack export needs a name and a path: pack export NAME FILE.json"
+                            .to_owned(),
                     ),
                 },
                 _ => Self::Usage(
-                    "pack 的用法：pack import 路径 / pack export 名字 路径 / pack remove 名字"
-                        .to_owned(),
+                    "pack: pack import PATH / pack export NAME PATH / pack remove NAME".to_owned(),
                 ),
             },
             "fold" => match rest {

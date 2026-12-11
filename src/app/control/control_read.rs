@@ -14,12 +14,12 @@ impl crate::App {
     /// `read [from] [to]`: lines of the active tab, 1-based and inclusive.
     pub(crate) fn read_lines(&self, from: Option<usize>, to: Option<usize>) -> String {
         let Some(state) = self.state.get(self.active) else {
-            return "error: 没有打开的标签\n".to_owned();
+            return "error: no open tab\n".to_owned();
         };
         // A binary tab holds no text by design, so an empty answer would read as "the file is
         // empty". The caller is told what the tab is instead.
         if state.file.binary == Some(true) {
-            return "error: 这个标签是二进制文件，没有可读的文本\n".to_owned();
+            return "error: this tab is a binary file and has no readable text\n".to_owned();
         }
         let mapped;
         let doc = match state.edit.editor.as_ref() {
@@ -29,7 +29,7 @@ impl crate::App {
                     mapped = Doc::from_mapped(std::sync::Arc::clone(mapped_body));
                     &mapped
                 }
-                None => return "error: 这个标签还没有可读的文本\n".to_owned(),
+                None => return "error: this tab has no readable text yet\n".to_owned(),
             },
         };
         lines_of(doc, from, to)
@@ -44,7 +44,7 @@ pub(crate) fn lines_of(doc: &Doc, from: Option<usize>, to: Option<usize>) -> Str
     let rows = if total > 1 && doc.line_text(total - 1).is_empty() { total - 1 } else { total };
     let first = (from.unwrap_or(1)).max(1) - 1;
     if first >= rows {
-        return format!("error: 没有第 {} 行（共 {rows} 行）\n", first + 1);
+        return format!("error: no line {} (the file has {rows} lines)\n", first + 1);
     }
     let last = to.unwrap_or(rows).max(first + 1).min(rows);
     let capped = (last - first).min(MAX_LINES);
@@ -56,7 +56,7 @@ pub(crate) fn lines_of(doc: &Doc, from: Option<usize>, to: Option<usize>) -> Str
     }
     if end < last || end < rows && to.is_none() {
         // Say what was left out, in a shape a caller can spot: it starts a line with `[`.
-        out.push_str(&format!("[已截断：只给了第 {}–{} 行，共 {rows} 行]\n", first + 1, end));
+        out.push_str(&format!("[truncated: only lines {}–{} of {rows}]\n", first + 1, end));
     }
     out
 }
@@ -85,7 +85,7 @@ mod tests {
     fn a_range_past_the_end_is_clamped_rather_than_refused() {
         assert_eq!(lines_of(&doc("a\nb\n"), Some(2), Some(99)), "b\n");
         let missing = lines_of(&doc("a\nb\n"), Some(9), None);
-        assert!(missing.starts_with("error: 没有第 9 行"), "{missing:?}");
+        assert!(missing.starts_with("error: no line 9"), "{missing:?}");
     }
 
     #[test]
@@ -93,6 +93,6 @@ mod tests {
         let text: String = (1..=5_000).map(|n| format!("line {n}\n")).collect();
         let answer = lines_of(&doc(&text), None, None);
         assert_eq!(answer.lines().count(), 4_001, "the slice plus its note");
-        assert!(answer.contains("[已截断：只给了第 1–4000 行，共 5000 行]"), "{answer:?}");
+        assert!(answer.contains("[truncated: only lines 1–4000 of 5000]"), "{answer:?}");
     }
 }

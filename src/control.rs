@@ -97,7 +97,7 @@ impl Drop for Server {
     fn drop(&mut self) {
         // Only the file that still names us. A second instance writes its own port and token
         // there, and removing that on the way out would leave the surviving window with no
-        // advertisement at all — the way a `--cmd` used to start answering "实例可能已经退出"
+        // advertisement at all — the way a `--cmd` used to start answering "the instance may have exited"
         // while a perfectly good window was on screen.
         let ours = std::fs::read_to_string(&self.handle).is_ok_and(|text| text == self.advert);
         if ours {
@@ -235,23 +235,25 @@ fn exit_code(answer: &str) -> i32 {
 /// Shared by `--cmd` and the MCP adapter: a second copy of the socket protocol is how the two
 /// would drift, and the adapter exists to expose the same commands, not better ones.
 pub(crate) fn send(line: &str) -> Result<String, String> {
-    let handle = handle_file().ok_or_else(|| "无法定位控制文件".to_owned())?;
+    let handle = handle_file().ok_or_else(|| "cannot locate the control file".to_owned())?;
     let text = std::fs::read_to_string(&handle)
-        .map_err(|_| format!("没有正在运行的 just-open 实例（{}）", handle.display()))?;
+        .map_err(|_| format!("no running just-open instance ({})", handle.display()))?;
     let mut lines = text.lines();
     let (Some(port), Some(token)) = (lines.next(), lines.next()) else {
-        return Err(format!("控制文件损坏：{}", handle.display()));
+        return Err(format!("the control file is damaged: {}", handle.display()));
     };
-    let mut stream = TcpStream::connect(format!("127.0.0.1:{port}"))
-        .map_err(|_| format!("连接不上 just-open（端口 {port}）；实例可能已经退出"))?;
-    stream.write_all(format!("{token} {line}\n").as_bytes()).map_err(|_| "发送失败".to_owned())?;
+    let mut stream = TcpStream::connect(format!("127.0.0.1:{port}")).map_err(|_| {
+        format!("cannot reach just-open (port {port}); the instance may have exited")
+    })?;
+    stream
+        .write_all(format!("{token} {line}\n").as_bytes())
+        .map_err(|_| "send failed".to_owned())?;
     // Read to the end: an answer may be several lines, and the server closes the connection
     // when it has written them all.
     let mut answer = String::new();
-    std::io::Read::read_to_string(&mut stream, &mut answer)
-        .map_err(|_| "没有收到回复".to_owned())?;
+    std::io::Read::read_to_string(&mut stream, &mut answer).map_err(|_| "no reply".to_owned())?;
     if answer.is_empty() {
-        return Err("没有收到回复".to_owned());
+        return Err("no reply".to_owned());
     }
     Ok(answer)
 }

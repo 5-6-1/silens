@@ -139,7 +139,7 @@ fn a_goto_past_the_end_says_where_it_stopped() {
     let mut app = one_tab("one");
     let reply = app.run(crate::app::op::Op::Goto(99));
     assert!(!reply.failed, "{}", reply.text);
-    assert_eq!(reply.text, "line 1（99 超出 1–1 行）");
+    assert_eq!(reply.text, "line 1 (99 is outside 1–1)");
     let reply = app.run(crate::app::op::Op::Goto(1));
     assert_eq!(reply.text, "line 1", "a line that exists is answered plainly");
 }
