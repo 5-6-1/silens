@@ -255,6 +255,7 @@ impl crate::App {
             keywords,
         };
         let outcome = view(ui, doc_state, index, settings);
+        super::document_node::show(ui, doc_state, path.as_deref());
         state.view.wrap_phase = outcome.wrap;
         // An action picked from the right-click menu, applied after the model is free again.
         let menu = outcome.menu;
