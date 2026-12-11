@@ -148,6 +148,20 @@ fn bands_one(
         let to_edge = hi >= columns && (row < end_row || hi >= window.1 && window.1 < columns);
         // A right-to-left row is drawn mirrored against the right edge, so its band is measured
         // from that edge too and runs the other way.
+        // A row that mixes directions is drawn in visual order: the band's edges are measured
+        // against that order, not by counting logical characters.
+        let mixed = super::viewer_mixed::visual(&text);
+        let width_to = |column: usize| -> f32 {
+            match &mixed {
+                Some(row) => super::viewer_metrics::offset(
+                    ui,
+                    &row.text,
+                    font,
+                    super::viewer_mixed::visual_prefix(&text, column).unwrap_or(column),
+                ),
+                None => prefix_width(ui, &text, window.0, column, font),
+            }
+        };
         let (x1, x2) = if super::viewer_rtl::pure(&text) {
             let right = canvas.clip.max.x - super::viewer_rtl::EDGE_MARGIN;
             let lo_w = prefix_width(ui, &text, window.0, lo, font);
@@ -158,12 +172,9 @@ fn bands_one(
             };
             (right - hi_w, right - lo_w)
         } else {
-            let x1 = canvas.gutter - canvas.x_offset + prefix_width(ui, &text, window.0, lo, font);
-            let x2 = if to_edge {
-                last_visible
-            } else {
-                canvas.gutter - canvas.x_offset + prefix_width(ui, &text, window.0, hi, font)
-            };
+            let x1 = canvas.gutter - canvas.x_offset + width_to(lo);
+            let x2 =
+                if to_edge { last_visible } else { canvas.gutter - canvas.x_offset + width_to(hi) };
             (x1, x2)
         };
         if x2 <= x1 {

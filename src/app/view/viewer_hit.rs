@@ -150,7 +150,15 @@ impl Canvas {
         } else {
             target
         };
-        let local = super::viewer_metrics::column_at(ui, &chunk, &font, target);
+        // A row that mixes directions is drawn in visual order: measure there, then come back to
+        // the logical column the document knows.
+        let local = match super::viewer_mixed::visual(&chunk) {
+            Some(row_visual) => {
+                let seen = super::viewer_metrics::column_at(ui, &row_visual.text, &font, target);
+                super::viewer_mixed::logical_column(&chunk, seen).unwrap_or(seen)
+            }
+            None => super::viewer_metrics::column_at(ui, &chunk, &font, target),
+        };
         doc.index_of(row, base + local)
     }
 }

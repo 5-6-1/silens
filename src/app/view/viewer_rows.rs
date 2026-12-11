@@ -199,7 +199,20 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
             }
         };
         let rtl = chunk == 0 && super::viewer_rtl::pure(&row_text);
-        let (galley, x) = if rtl {
+        // A row that mixes directions is drawn as one string already in visual order, so the
+        // painter mirrors nothing: the reordering happened in `viewer_mixed`.
+        let mixed = if chunk == 0 && !rtl { super::viewer_mixed::visual(&row_text) } else { None };
+        let (galley, x) = if let Some(mixed) = mixed {
+            let galley = settings.rows.galley(
+                ui,
+                visual.get(),
+                &mixed.text,
+                font,
+                settings.palette.text,
+                canvas.row_h,
+            );
+            (galley, canvas.gutter + row_start.2 - canvas.x_offset)
+        } else if rtl {
             let shown = super::viewer_rtl::shown(galley);
             let x = canvas.clip.max.x - super::viewer_rtl::EDGE_MARGIN - shown.size().x;
             (shown, x)

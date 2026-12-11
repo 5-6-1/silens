@@ -259,9 +259,18 @@ pub(crate) fn caret_x(
     // The drawn glyphs decide, not a sum of advances: egui rounds every glyph's position, so a
     // prefix's total width drifts from where its last glyph lands and the block sat beside the
     // character instead of on it. `offset` reads the same galley the row is painted from.
-    let drawn: String =
-        line_text.chars().skip(chunk_start).take(column_in - chunk_start + 1).collect();
-    let within = column_in - chunk_start;
+    // A row that mixes directions draws its characters in visual order, so the caret asks where
+    // the logical column lands there instead of counting characters.
+    let (drawn, within) = match super::viewer_mixed::visual_prefix(&line_text, column_in) {
+        Some(prefix) => (
+            super::viewer_mixed::visual(&line_text).map(|row| row.text).unwrap_or_default(),
+            prefix,
+        ),
+        None => (
+            line_text.chars().skip(chunk_start).take(column_in - chunk_start + 1).collect(),
+            column_in - chunk_start,
+        ),
+    };
     let start = gutter + base_px - x_offset;
     let x = start + super::viewer_metrics::offset(ui, &drawn, font, within);
     if super::viewer_rtl::pure(&line_text) {
