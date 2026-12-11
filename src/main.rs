@@ -295,7 +295,10 @@ fn main() -> eframe::Result {
         if path.exists() {
             app.open(path);
         } else {
-            app.notice_error(format!("{} 打不开：文件不存在", path.display()));
+            app.notice_error(i18n::tf(
+                "open-missing",
+                &[("path", i18n::Val::Str(path.display().to_string()))],
+            ));
         }
     } else if !app.settings.session.is_empty() {
         app.restore_session();

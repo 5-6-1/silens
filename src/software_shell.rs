@@ -210,7 +210,7 @@ impl ApplicationHandler for Shell {
         let window = match event_loop.create_window(attributes) {
             Ok(window) => Arc::new(window),
             Err(error) => {
-                eprintln!("打不开窗口：{error}");
+                crate::i18n::say("shell-no-window", error.to_string());
                 event_loop.exit();
                 return;
             }
@@ -227,7 +227,7 @@ impl ApplicationHandler for Shell {
         match ok {
             Ok(surface) => self.surface = Some(surface),
             Err(error) => {
-                eprintln!("这个窗口不能用软件绘制：{error}");
+                crate::i18n::say("shell-no-surface", error.to_string());
                 event_loop.exit();
                 return;
             }

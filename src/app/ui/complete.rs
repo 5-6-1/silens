@@ -10,6 +10,7 @@
 //! those bytes and nothing else.
 
 use crate::app::doc::Doc;
+use crate::i18n;
 
 /// Candidates offered at most: a list longer than a screen is not a list any more.
 pub(crate) const MAX_ITEMS: usize = 50;
@@ -33,11 +34,11 @@ pub(crate) enum Kind {
 }
 
 impl Kind {
-    pub(crate) fn label(self) -> &'static str {
+    pub(crate) fn label(self) -> String {
         match self {
-            Self::Symbol => "符号",
-            Self::Word => "词",
-            Self::Keyword => "关键字",
+            Self::Symbol => i18n::t("complete-symbol"),
+            Self::Word => i18n::t("complete-word"),
+            Self::Keyword => i18n::t("complete-keyword"),
         }
     }
 }

@@ -8,6 +8,7 @@
 use egui::{Rect, Stroke, pos2, vec2};
 
 use super::wrap_hold::Phase;
+use crate::i18n::{self, Val};
 
 /// What the view is waiting for, if anything.
 pub(crate) enum Busy {
@@ -31,12 +32,15 @@ impl crate::App {
         match phase {
             Phase::Building { measured, rows } => Some(Busy::Laying {
                 fraction: phase.fraction(),
-                text: format!("重新排版 {measured} / {rows} 行"),
+                text: i18n::tf(
+                    "busy-reflow",
+                    &[("done", Val::Num(measured as f64)), ("rows", Val::Num(rows as f64))],
+                ),
             }),
             // Only a resize that cannot keep up is worth a spinner: a view that stays smooth
             // must not flicker one at every pixel of the drag.
             Phase::Moving if self.frame_ms > 16.0 => {
-                Some(Busy::Laying { fraction: None, text: "正在调整版面…".to_owned() })
+                Some(Busy::Laying { fraction: None, text: i18n::t("busy-layout") })
             }
             _ => None,
         }
@@ -50,7 +54,10 @@ impl crate::App {
         let Some(busy) = self.busy() else { return };
         let (fraction, text) = match &busy {
             Busy::Whole { fraction, megabytes } => {
-                let text = format!("载入整篇 {megabytes:.0} MB · {:.0}%", fraction * 100.0);
+                let text = i18n::tf(
+                    "busy-loading",
+                    &[("mb", Val::Num(*megabytes)), ("pct", Val::Num((fraction * 100.0) as f64))],
+                );
                 (Some(*fraction), text)
             }
             Busy::Laying { fraction, text } => (*fraction, text.clone()),

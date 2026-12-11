@@ -79,7 +79,7 @@ impl App {
             // help sheet should do.
             let response = egui::Modal::new(egui::Id::unique("shortcuts-modal")).show(ctx, |ui| {
                 ui.set_min_width(360.0);
-                ui.label(egui::RichText::new("快捷键").size(15.0));
+                ui.label(egui::RichText::new(i18n::t("shortcuts")).size(15.0));
                 ui.add_space(6.0);
                 // The sheet is a table in `shortcuts.rs`, not a list written here: the keys the
                 // code answers and the keys the reader is shown are then the same set.

@@ -4,6 +4,7 @@
 //! inside the zip (`Source::Indirect`): it is read through its parent and can never be written
 //! back, which is why its tab is 只读 and `save` refuses it.
 
+use crate::i18n::{self, Val};
 use crate::*;
 
 impl App {
@@ -61,7 +62,7 @@ impl App {
             doc.load_text_window(0, crate::app::ui::files_window::first_window_bytes())
         };
         if let Err(error) = loaded {
-            let message = format!("读不出这个成员：{error}");
+            let message = i18n::tf("member-unreadable", &[("error", Val::Str(error.to_string()))]);
             self.notice_info(message.clone());
             self.notice_error(message);
             return;

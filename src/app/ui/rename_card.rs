@@ -11,6 +11,7 @@
 //! every letter and Enter committed the old name unchanged. The card already takes every event;
 //! it may as well be the one that applies them.
 
+use crate::i18n;
 use egui::{Key, Modal, RichText};
 
 impl crate::App {
@@ -51,7 +52,7 @@ impl crate::App {
         let mut cancel = asked == Some(false);
         Modal::new(egui::Id::unique("rename-card")).show(ctx, |ui| {
             ui.set_min_width(320.0);
-            ui.label(RichText::new("重命名").size(15.0));
+            ui.label(RichText::new(i18n::t("rename")).size(15.0));
             ui.add_space(6.0);
             // A drawn box, not a live field: the card applies the keys itself (see `rename_keys`),
             // and a field here would be a second place where the same letter could be typed.
@@ -62,10 +63,10 @@ impl crate::App {
             });
             ui.add_space(10.0);
             ui.horizontal(|ui| {
-                if ui.button("重命名 (Enter)").clicked() {
+                if ui.button(i18n::t("rename-enter")).clicked() {
                     commit = true;
                 }
-                if ui.button("取消 (Esc)").clicked() {
+                if ui.button(i18n::t("cancel-esc")).clicked() {
                     cancel = true;
                 }
             });

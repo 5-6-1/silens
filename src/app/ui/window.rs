@@ -1,6 +1,7 @@
 //! The editing window: only a slice of a big file is loaded for the render side, which
 //! saves nothing — the editor's model holds the whole file and is what gets written.
 
+use crate::i18n::{self, Val};
 use crate::{
     App, CHUNK_BYTES, Data, Document, MAX_LOADED_BYTES, Mode, Source, TabState, WINDOW_BYTES,
     text_hash,
@@ -70,10 +71,7 @@ impl App {
             ..TabState::default()
         };
         self.render = None;
-        self.notice_info(format!(
-            "窗口移至 {} 字节附近（大文件按窗口编辑，跳行/查找会自动移动窗口）",
-            start
-        ));
+        self.notice_info(i18n::tf("window-moved", &[("byte", Val::Num(start as f64))]));
     }
 
     /// Append the next window when the reader reaches the end of what is loaded.

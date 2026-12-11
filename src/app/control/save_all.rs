@@ -3,6 +3,7 @@
 //! Split out of `src/app/control/files.rs`, which sits on its line budget.
 
 use crate::App;
+use crate::i18n::{self, Val};
 
 impl App {
     /// Save every dirty tab; false when one of them could not be written.
@@ -31,9 +32,12 @@ impl App {
                     self.tabs.get(index).map(|doc| doc.name().to_owned()).unwrap_or_default();
                 let reason = self.notice_text().map(str::to_owned).unwrap_or_default();
                 let said = if reason.is_empty() {
-                    format!("{name} 没有保存成功；窗口没有关闭")
+                    i18n::tf("save-failed-unsaved", &[("name", Val::Str(name.clone()))])
                 } else {
-                    format!("{name} 没有保存：{reason}；窗口没有关闭")
+                    i18n::tf(
+                        "save-failed-reason",
+                        &[("name", Val::Str(name.clone())), ("reason", Val::Str(reason.clone()))],
+                    )
                 };
                 self.notice_error(said);
                 return false;

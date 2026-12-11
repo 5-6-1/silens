@@ -14,6 +14,7 @@ use egui::{Color32, Painter, Pos2, Shape, Stroke, pos2};
 use super::doc::Doc;
 use super::folds::Folds;
 use super::viewer_hit::Canvas;
+use crate::i18n::{self, Val};
 
 /// The visual line under the pointer when the pointer is over the gutter.
 pub(crate) fn hovered(ui: &egui::Ui, canvas: &Canvas) -> Option<super::coords::Visual> {
@@ -166,7 +167,7 @@ fn arrow(painter: &Painter, centre: Pos2, half: f32, down: bool, colour: Color32
 pub(crate) fn marker(
     painter: &Painter, at: Pos2, hidden: usize, font: egui::FontId, colour: Color32,
 ) {
-    let text = format!("⋯ {hidden} 行");
+    let text = i18n::tf("fold-marker", &[("hidden", Val::Num(hidden as f64))]);
     let galley = painter.layout_no_wrap(text, font, colour);
     let height = galley.size().y;
     painter.galley(pos2(at.x, at.y - height * 0.5), galley, colour);

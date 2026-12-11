@@ -223,7 +223,13 @@ fn folder(spec: &str) {
     let mut walk = match crate::app::folder_search::Walk::start(dir.into(), query, options) {
         Ok(walk) => walk,
         Err(error) => {
-            eprintln!("查询无法编译：{error}");
+            eprintln!(
+                "{}",
+                crate::i18n::tf(
+                    "probe-compile",
+                    &[("error", crate::i18n::Val::Str(error.to_string()))],
+                )
+            );
             return;
         }
     };

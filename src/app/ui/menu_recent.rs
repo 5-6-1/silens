@@ -3,6 +3,7 @@
 //! The list itself lives in `App::recent_menu`, filled once per frame from `places.txt`; a pick
 //! is reported as `Action::OpenRecent(index)`, which keeps the action a plain value.
 
+use crate::i18n;
 use crate::*;
 
 /// Draw the submenu; `Some` is the entry the reader picked.
@@ -10,7 +11,7 @@ pub(crate) fn recent(ui: &mut egui::Ui, files: &[String]) -> Option<Action> {
     let mut picked = None;
     ui.set_width(App::MENU_W);
     if files.is_empty() {
-        ui.add_enabled(false, egui::Label::new("（还没有打开过文件）"));
+        ui.add_enabled(false, egui::Label::new(i18n::t("recent-empty")));
     }
     for (index, path) in files.iter().enumerate() {
         let name = name_of(path);

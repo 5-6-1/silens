@@ -9,6 +9,7 @@ use super::coords::{Column, Row as DocRow, Visual};
 use super::doc::Doc;
 use super::viewer::ViewSettings;
 use super::viewer_hit::Canvas;
+use crate::i18n;
 
 /// One run of one row, in display columns.
 #[derive(Clone)]
@@ -146,9 +147,9 @@ pub(crate) fn capture(
 /// The snapshot as JSON, one object per line so a reader can grep it.
 pub(crate) fn json(ctx: &egui::Context) -> String {
     let page =
-        ctx.data(|data| data.get_temp::<String>(page_id())).unwrap_or_else(|| "文本".to_owned());
+        ctx.data(|data| data.get_temp::<String>(page_id())).unwrap_or_else(|| i18n::t("page-text"));
     let Some(snapshot) = ctx.data(|data| data.get_temp::<Snapshot>(id())) else {
-        if page != "文本" {
+        if page != i18n::t("page-text") {
             return format!("{{\"page\":{},\"rows\":[]}}\n", serde_text(&page));
         }
         return "error: no frame has been drawn yet\n".to_owned();

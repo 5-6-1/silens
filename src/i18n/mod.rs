@@ -196,6 +196,12 @@ pub(crate) fn current() -> Locale {
 /// The control channel answers in English whoever is reading the window, but it quotes the
 /// strip's own words (the line count, the facts). Rather than write those words twice, the
 /// reply is built with the catalogue switched to English for the length of the call.
+/// A sentence about the window going to stderr — a place no reader looks, and no script parses —
+/// said in the interface language, with one value spliced in.
+pub(crate) fn say(key: &str, error: String) {
+    eprintln!("{}", tf(key, &[("error", Val::Str(error))]));
+}
+
 pub(crate) fn with_locale<R>(locale: Locale, run: impl FnOnce() -> R) -> R {
     let saved = current();
     set_locale(locale);

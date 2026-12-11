@@ -11,6 +11,8 @@
 //!
 //! This module is the decision, in one place, so both can be tested without a window.
 
+use crate::i18n::{self, Val};
+
 /// Measured cost of loading: ~49 ms for 32 MB, and linear in size.
 const MS_PER_MB: f64 = 49.0 / 32.0;
 
@@ -44,8 +46,13 @@ pub(crate) fn plan(size: u64, whole: bool) -> Plan {
 pub(crate) fn message(plan: &Plan) -> Option<String> {
     match plan {
         Plan::Ready => None,
-        Plan::Load { megabytes, estimate_ms, memory_mb } => Some(format!(
-            "已可编辑：整篇载入 {megabytes:.0} MB（约 {estimate_ms:.0} ms，约占用 {memory_mb:.0} MB 内存）"
+        Plan::Load { megabytes, estimate_ms, memory_mb } => Some(i18n::tf(
+            "editable-now",
+            &[
+                ("mb", Val::Num(*megabytes)),
+                ("ms", Val::Num(*estimate_ms)),
+                ("mem", Val::Num(*memory_mb)),
+            ],
         )),
     }
 }

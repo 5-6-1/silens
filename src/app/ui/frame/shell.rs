@@ -4,6 +4,7 @@
 //! need to know about: the Mica backdrop (a window property, asked once) and the colour painted
 //! before the first shape.
 
+use crate::i18n;
 use crate::*;
 
 impl eframe::App for App {
@@ -28,7 +29,7 @@ impl eframe::App for App {
         // The last frame's real cost: a resize that cannot keep up is what the spinner is for.
         self.frame_ms = ui_ms;
         if result.is_err() {
-            self.notice_error("内部错误：这一帧被跳过（详情见 %TEMP%\\just-open-panic.log）");
+            self.notice_error(i18n::t("frame-skipped"));
         }
         if !self.timed_first_frame {
             self.timed_first_frame = true;
