@@ -51,3 +51,46 @@ fn a_hebrew_word_has_width_in_every_family() {
     out.textures_delta.clear();
     assert!(widths.iter().all(|w| *w > 0.0), "every family can draw Hebrew: {widths:?}");
 }
+
+#[test]
+fn each_language_names_its_own_cjk_face_first() {
+    use crate::i18n::Locale;
+    // The preference order is what decides which face a kana or a hanzi is drawn with; the file
+    // may be missing on a given machine, in which case the next one answers.
+    let faces = |locale: Locale| super::cjk_preference(locale).0[0];
+    assert_eq!(faces(Locale::ZhHans), "msyh.ttc");
+    assert_eq!(faces(Locale::ZhHant), "msjh.ttc");
+    assert_eq!(faces(Locale::Ja), "YuGothR.ttc");
+    assert_eq!(faces(Locale::Ko), "malgun.ttf");
+    // A Latin-script language has no CJK face of its own; any will do as a fallback.
+    assert_eq!(faces(Locale::De), "msyh.ttc");
+}
+
+#[test]
+fn the_reader_s_script_is_drawn_by_the_reader_s_face() {
+    use crate::i18n::Locale;
+    let name_of = |locale: Locale, sample: &str| {
+        crate::i18n::with_locale(locale, || {
+            let ctx = egui::Context::default();
+            super::install_fonts(&ctx, None);
+            let mut width = 0.0;
+            let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+                let galley = ui.ctx().fonts_mut(|fonts| {
+                    fonts.layout(
+                        sample.to_owned(),
+                        egui::FontId::proportional(13.0),
+                        egui::Color32::WHITE,
+                        15.0,
+                    )
+                });
+                width = galley.size().x;
+            });
+            out.textures_delta.clear();
+            width
+        })
+    };
+    // Korean is the sharpest test: Microsoft YaHei has no Hangul, so a stack that ignores the
+    // language draws nothing and the width is zero.
+    assert!(name_of(Locale::Ko, "한글") > 0.0);
+    assert!(name_of(Locale::Ja, "かな") > 0.0);
+}

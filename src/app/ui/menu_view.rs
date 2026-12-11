@@ -80,6 +80,9 @@ impl App {
                 ) {
                     self.settings.lang = "auto".to_owned();
                     i18n::set_locale(i18n::resolve(&self.settings.lang));
+                    // The CJK face follows the language: a Japanese window needs the Japanese
+                    // face for its kana, so the stack is rebuilt rather than reused.
+                    self.fonts_dirty = true;
                     self.persist();
                     ui.close();
                 }
@@ -89,6 +92,7 @@ impl App {
                     if Self::menu_row_icon(ui, Some(tick(Glyph::Check, on)), locale.name(), "") {
                         self.settings.lang = locale.code().to_owned();
                         i18n::set_locale(locale);
+                        self.fonts_dirty = true;
                         self.persist();
                         ui.close();
                     }

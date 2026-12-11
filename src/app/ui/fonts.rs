@@ -40,13 +40,19 @@ pub(crate) fn install_fonts(ctx: &egui::Context, custom: Option<&str>) {
         chosen = Some(std::path::PathBuf::from(path));
     }
 
+    // The CJK face has to be the *reader's* CJK face. One Chinese face draws Japanese kana with
+    // Chinese glyph shapes and Korean with nothing at all: the code points are shared, the shapes
+    // are not, and a reader notices a wrong 直 or a missing 한 before anything else. Each
+    // language names its own face first and keeps the others as a fallback, so a machine without
+    // it still draws something.
+    let (cjk_faces, bold_cjk) = cjk_preference(crate::i18n::current());
     // Emphasis faces. egui has one weight per family, so a bold word on the rendered page needs
     // a real bold face of its own — colour alone reads as a different word, not a stronger one.
     for (key, face) in [
         ("bold", "segoeuib.ttf"),
         ("italic", "segoeuii.ttf"),
         ("bolditalic", "segoeuiz.ttf"),
-        ("cjk-bold", "msyhbd.ttc"),
+        ("cjk-bold", bold_cjk[0]),
     ] {
         // A family the reader picked usually ships its own emphases; only when it does not does
         // the stack fall back on the faces Windows brought.
@@ -58,8 +64,7 @@ pub(crate) fn install_fonts(ctx: &egui::Context, custom: Option<&str>) {
         }
     }
 
-    const CJK: [&str; 3] = ["msyh.ttc", "msyh.ttf", "simhei.ttf"];
-    if let Some(bytes) = CJK.iter().find_map(|face| read_face(face)) {
+    if let Some(bytes) = cjk_faces.iter().find_map(|face| read_face(face)) {
         fonts
             .font_data
             .insert("cjk".to_owned(), std::sync::Arc::new(egui::FontData::from_owned(bytes)));
@@ -153,6 +158,38 @@ pub(crate) fn install_fonts(ctx: &egui::Context, custom: Option<&str>) {
     }
 
     ctx.set_fonts(fonts);
+}
+
+/// The faces to try for CJK glyphs, in order, and the bold face for emphasis.
+///
+/// One Chinese face draws Japanese kana with Chinese shapes and Korean with nothing at all: the
+/// code points are shared, the shapes are not. Each language names its own face first and keeps
+/// the others as a fallback, so a machine without it still draws something.
+pub(crate) fn cjk_preference(
+    locale: crate::i18n::Locale,
+) -> (&'static [&'static str], &'static [&'static str]) {
+    use crate::i18n::Locale;
+    match locale {
+        Locale::ZhHans => {
+            (&["msyh.ttc", "msyh.ttf", "simhei.ttf", "simsun.ttc"], &["msyhbd.ttc", "simhei.ttf"])
+        }
+        // `msjh` is Microsoft JhengHei, the face Windows uses for 繁體中文; it is a different
+        // file from `msyh`, and the two differ in the shapes a reader of either expects.
+        Locale::ZhHant => {
+            (&["msjh.ttc", "msjh.ttf", "mingliu.ttc", "msyh.ttc"], &["msjhbd.ttc", "msyhbd.ttc"])
+        }
+        // Yu Gothic is what Windows 10/11 sets for Japanese; Meiryo and MS Gothic are older
+        // installs. Kana come from this face, kanji from its own tables.
+        Locale::Ja => (
+            &["YuGothR.ttc", "YuGothM.ttc", "meiryo.ttc", "msgothic.ttc", "msyh.ttc"],
+            &["YuGothB.ttc", "meiryob.ttc", "msgothic.ttc"],
+        ),
+        // Malgun Gothic for Korean; Gulim for older installs.
+        Locale::Ko => (&["malgun.ttf", "gulim.ttc", "msyh.ttc"], &["malgunbd.ttf", "msyhbd.ttc"]),
+        // Cyrillic and Latin-script languages read Segoe UI; the CJK fallback is only there for
+        // a word quoted from another language, so any of them will do.
+        _ => (&["msyh.ttc", "msyh.ttf", "simhei.ttf"], &["msyhbd.ttc"]),
+    }
 }
 
 use super::font_files::read_face;

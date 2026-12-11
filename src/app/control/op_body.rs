@@ -208,6 +208,7 @@ impl App {
         }
         self.settings.lang = wanted.to_owned();
         crate::i18n::set_locale(crate::i18n::resolve(wanted));
+        self.fonts_dirty = true;
         self.persist();
         // Every menu row is drawn from the catalogue, so the window has to be drawn again.
         self.render = None;

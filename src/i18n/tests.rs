@@ -11,6 +11,10 @@ fn zh(key: &str) -> Option<String> {
     render(Locale::ZhHans, key, None)
 }
 
+fn hant(key: &str) -> Option<String> {
+    render(Locale::ZhHant, key, None)
+}
+
 fn plural(locale: Locale, count: f64) -> String {
     let mut args = FluentArgs::new();
     args.set("count", count);
@@ -79,7 +83,7 @@ fn windows_language_codes_map_onto_the_catalogues() {
 fn a_language_without_a_catalogue_yet_reads_english() {
     // Named in a settings file but not translated: English is better than half a window.
     assert_eq!(resolve("ja"), Locale::En);
-    assert_eq!(resolve("zh-Hant"), Locale::En);
+    assert_eq!(resolve("zh-Hant"), Locale::ZhHant);
     assert_eq!(resolve("zh-Hans"), Locale::ZhHans);
     assert_eq!(resolve("en"), Locale::En);
 }
@@ -127,4 +131,46 @@ fn english_carries_no_chinese_mark_or_character() {
         }
     }
     assert!(bad.is_empty(), "Chinese text or punctuation in English: {bad:?}");
+}
+
+#[test]
+fn traditional_chinese_is_its_own_vocabulary_not_a_character_map() {
+    // 檔案/資料夾/分頁/儲存/檢視/字型 are what a reader of 繁體中文 expects; a simplified string
+    // passed through a character table gives 文件/文件夹/标签/保存 and reads wrong.
+    assert_eq!(hant("menu-file").as_deref(), Some("檔案"));
+    assert_eq!(hant("menu-file-open_folder").as_deref(), Some("開啟資料夾…"));
+    assert_eq!(hant("menu-file-save").as_deref(), Some("儲存"));
+    assert_eq!(hant("menu-view").as_deref(), Some("檢視"));
+    assert_eq!(zh("menu-file").as_deref(), Some("文件"));
+}
+
+#[test]
+fn every_shipped_menu_bar_has_room_in_the_smallest_window() {
+    // The window can be 520 points wide; the logo and the chips at either end keep roughly 300
+    // for the four titles. A language whose menu does not fit is a language whose last menu is
+    // clipped, which no test would otherwise notice.
+    for &locale in ALL {
+        let mut total = 0.0_f32;
+        with_locale(locale, || {
+            let ctx = egui::Context::default();
+            crate::app::fonts::install_fonts(&ctx, None);
+            let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+                for key in ["menu-outline", "menu-file", "menu-edit", "menu-view"] {
+                    let text = t(key);
+                    let galley = ui.ctx().fonts_mut(|fonts| {
+                        fonts.layout(
+                            text,
+                            egui::FontId::proportional(13.0),
+                            egui::Color32::WHITE,
+                            15.0,
+                        )
+                    });
+                    // The bar spaces its items; a title is read with breathing room around it.
+                    total += galley.size().x + 24.0;
+                }
+            });
+            out.textures_delta.clear();
+        });
+        assert!(total <= 300.0, "{:?} menu bar is {total:.1} pt wide", locale.code());
+    }
 }
