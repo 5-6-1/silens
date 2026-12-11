@@ -99,6 +99,27 @@ pub(crate) fn visual(text: &str) -> Option<Visual> {
     Some(Visual { text: out, logical })
 }
 
+/// Where the character *before* logical `column` is drawn, for a row that needs reordering.
+///
+/// The result is a visual prefix length, the number the painter measures a galley with; `None`
+/// when the row needs no reordering or the column is past its end.
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) fn visual_prefix(text: &str, column: usize) -> Option<usize> {
+    let row = visual(text)?;
+    if column >= row.logical.len() {
+        return Some(row.logical.len());
+    }
+    let at = row.logical.iter().position(|logical| *logical == column)?;
+    Some(at)
+}
+
+/// The logical column a visual prefix length lands on: the inverse of `visual_prefix`.
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) fn logical_column(text: &str, prefix: usize) -> Option<usize> {
+    let row = visual(text)?;
+    Some(row.logical.get(prefix).copied().unwrap_or(row.logical.len()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::layout;
@@ -164,6 +185,30 @@ mod tests {
     fn numbers_inside_a_right_to_left_run_keep_reading_order() {
         let row = super::visual("שלום 123").expect("mixed");
         assert!(row.text.contains("123"), "drawn as {}", row.text);
+    }
+
+    #[test]
+    fn the_two_maps_are_inverses_of_each_other() {
+        let text = "שלום abc";
+        for column in 0..text.chars().count() {
+            let prefix = super::visual_prefix(text, column).expect("mixed");
+            let back = super::logical_column(text, prefix).expect("mixed");
+            assert_eq!(back, column, "column {column} came back as {back}");
+        }
+    }
+
+    #[test]
+    fn the_caret_after_the_latin_run_measures_that_run() {
+        // The space (logical 4) is drawn third, right after "abc": a caret before it measures 3.
+        assert_eq!(super::visual_prefix("שלום abc", 4), Some(3));
+        // And the caret at the row's end measures the whole drawn string.
+        assert_eq!(super::visual_prefix("שלום abc", 8), Some(8));
+    }
+
+    #[test]
+    fn a_row_that_needs_no_reordering_has_no_map() {
+        assert!(super::visual_prefix("abc", 1).is_none());
+        assert!(super::logical_column("abc", 1).is_none());
     }
 
     #[test]
