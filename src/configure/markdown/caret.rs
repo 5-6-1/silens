@@ -10,6 +10,9 @@ use std::ops::Range;
 use super::flow::Drawn;
 use super::select;
 
+/// The vertical movements live beside this file; the names stay reachable through `caret`.
+pub(crate) use super::caret_rows::{above, below, page};
+
 /// How far a point is from a rectangle, in points: zero when it is inside.
 fn gap(rect: egui::Rect, point: egui::Pos2) -> f32 {
     let dx = (rect.left() - point.x).max(point.x - rect.right()).max(0.0);
@@ -18,7 +21,7 @@ fn gap(rect: egui::Rect, point: egui::Pos2) -> f32 {
 }
 
 /// The run whose text covers `at`, or the next one after it.
-fn run_of(drawn: &[Drawn], at: usize) -> Option<&Drawn> {
+pub(super) fn run_of(drawn: &[Drawn], at: usize) -> Option<&Drawn> {
     drawn
         .iter()
         .find(|run| run.run.source.start <= at && at <= run.run.source.end)
@@ -34,7 +37,7 @@ fn index_of(source: &str, run: &Drawn, at: usize) -> usize {
 }
 
 /// The byte of the file a character of a run sits at.
-fn byte_of(source: &str, run: &Drawn, index: usize) -> Option<usize> {
+pub(super) fn byte_of(source: &str, run: &Drawn, index: usize) -> Option<usize> {
     select::byte_of_char(source, &run.run, index)
 }
 
@@ -141,63 +144,6 @@ pub(crate) fn left(source: &str, at: usize) -> usize {
 pub(crate) fn right(source: &str, at: usize) -> usize {
     let at = at.min(source.len());
     source[at..].chars().next().map_or(at, |ch| at + ch.len_utf8())
-}
-
-/// The character of a laid-out run at `x` on one of its rows.
-fn at_row(galley: &egui::Galley, row: usize, x: f32) -> Option<usize> {
-    let mut start = 0;
-    for (index, placed) in galley.rows.iter().enumerate() {
-        if index == row {
-            return Some(start + placed.row.char_at(x - placed.pos.x).0);
-        }
-        start +=
-            placed.row.char_count_excluding_newline().0 + usize::from(placed.ends_with_newline);
-    }
-    None
-}
-
-/// Which row of a laid-out run a y inside it falls on.
-fn row_of(galley: &egui::Galley, y: f32) -> Option<usize> {
-    galley
-        .rows
-        .iter()
-        .position(|placed| y >= placed.pos.y && y <= placed.pos.y + placed.row.height())
-}
-
-/// The byte a line up from the caret, keeping the column as well as the page allows.
-pub(crate) fn above(drawn: &[Drawn], source: &str, at: usize) -> Option<usize> {
-    let rect = caret(drawn, source, at)?;
-    let run = run_of(drawn, at)?;
-    let x = rect.center().x - run.rect.min.x;
-    if let Some(galley) = run.galley.as_ref()
-        && let Some(row) = row_of(galley, rect.center().y - run.rect.min.y)
-        && row > 0
-    {
-        return at_row(galley, row - 1, x).and_then(|index| byte_of(source, run, index));
-    }
-    let target = drawn
-        .iter()
-        .filter(|other| other.rect.bottom() <= run.rect.top() + 0.5)
-        .max_by(|left, right| left.rect.bottom().total_cmp(&right.rect.bottom()))?;
-    near(drawn, source, egui::pos2(rect.center().x, target.rect.center().y))
-}
-
-/// The byte a line down from the caret, keeping the column as well as the page allows.
-pub(crate) fn below(drawn: &[Drawn], source: &str, at: usize) -> Option<usize> {
-    let rect = caret(drawn, source, at)?;
-    let run = run_of(drawn, at)?;
-    let x = rect.center().x - run.rect.min.x;
-    if let Some(galley) = run.galley.as_ref()
-        && let Some(row) = row_of(galley, rect.center().y - run.rect.min.y)
-        && row + 1 < galley.rows.len()
-    {
-        return at_row(galley, row + 1, x).and_then(|index| byte_of(source, run, index));
-    }
-    let target = drawn
-        .iter()
-        .filter(|other| other.rect.top() >= run.rect.bottom() - 0.5)
-        .min_by(|left, right| left.rect.top().total_cmp(&right.rect.top()))?;
-    near(drawn, source, egui::pos2(rect.center().x, target.rect.center().y))
 }
 
 /// The runs that share the line `at` sits on, left to right.

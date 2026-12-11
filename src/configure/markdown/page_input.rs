@@ -132,24 +132,27 @@ impl Page {
         }
     }
 
-    /// Arrow keys, Home, End and Ctrl+A, with Shift reaching the whole way.
+    /// Arrow keys, Home, End, Page Up/Down and Ctrl+A, with Shift reaching the whole way.
     pub(super) fn move_caret(
         &mut self, ui: &egui::Ui, shown: &str, caret: usize,
         commands: &mut Vec<crate::configure::Command>,
     ) {
-        let (left, right, up, down, home, end, all, shift) = ui.input(|input| {
-            let held = |key| input.key_pressed(key);
-            (
-                held(egui::Key::ArrowLeft),
-                held(egui::Key::ArrowRight),
-                held(egui::Key::ArrowUp),
-                held(egui::Key::ArrowDown),
-                held(egui::Key::Home),
-                held(egui::Key::End),
-                held(egui::Key::A) && input.modifiers.command,
-                input.modifiers.shift,
-            )
-        });
+        let (left, right, up, down, home, end, page_up, page_down, all, shift) =
+            ui.input(|input| {
+                let held = |key| input.key_pressed(key);
+                (
+                    held(egui::Key::ArrowLeft),
+                    held(egui::Key::ArrowRight),
+                    held(egui::Key::ArrowUp),
+                    held(egui::Key::ArrowDown),
+                    held(egui::Key::Home),
+                    held(egui::Key::End),
+                    held(egui::Key::PageUp),
+                    held(egui::Key::PageDown),
+                    held(egui::Key::A) && input.modifiers.command,
+                    input.modifiers.shift,
+                )
+            });
         if all {
             commands.push(Command::Select { span: 0..shown.len() });
             return;
@@ -167,6 +170,9 @@ impl Page {
             caret::line_start(&self.drawn, shown, at)
         } else if end {
             caret::line_end(&self.drawn, shown, at)
+        } else if page_up || page_down {
+            let rows = rows_on_page(&self.drawn, ui.clip_rect());
+            Some(caret::page(&self.drawn, shown, at, rows, page_down))
         } else {
             None
         };
@@ -174,4 +180,20 @@ impl Page {
             commands.push(Command::Caret { at: target, extend: shift });
         }
     }
+}
+
+/// How many visual rows the page shows: the answer a page key steps by.
+///
+/// Counted from the drawn runs that intersect the page, distinct by top, rather than divided from
+/// an average height: a page of headings, code and text has no single row height, and a step that
+/// guessed one would land past the bottom on the first press.
+fn rows_on_page(drawn: &[super::flow::Drawn], page: egui::Rect) -> usize {
+    let mut tops: Vec<i32> = drawn
+        .iter()
+        .filter(|run| page.intersects(run.rect))
+        .map(|run| run.rect.top() as i32)
+        .collect();
+    tops.sort_unstable();
+    tops.dedup();
+    tops.len().max(1)
 }

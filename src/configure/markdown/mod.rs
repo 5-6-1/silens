@@ -11,6 +11,7 @@ pub(crate) mod apply;
 mod blocks_cache;
 pub(crate) mod breaks;
 pub(crate) mod caret;
+mod caret_rows;
 mod configure;
 pub(crate) mod find;
 pub(crate) mod flow;

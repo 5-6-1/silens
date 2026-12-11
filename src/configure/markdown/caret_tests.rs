@@ -286,3 +286,29 @@ fn a_picture_inside_the_selection_is_still_outlined() {
     let outside = painted(&drawn, "![alt](pic.png)\n", 15..15);
     assert!(!outlined(&outside), "a caret beside it draws no box: {outside:?}");
 }
+
+#[test]
+fn a_page_move_lands_several_rows_away_and_stops_at_the_ends() {
+    let source = "one\ntwo\nthree\nfour\nfive\nsix\n";
+    let drawn = page(source);
+    let step = |at: usize, rows: usize, down: bool| {
+        crate::configure::markdown::caret::page(&drawn, source, at, rows, down)
+    };
+    let three = source.find("three").expect("the third line");
+    let six = source.find("six").expect("the last line");
+    // Two rows down from the first line is the third line, byte for byte.
+    assert_eq!(step(0, 2, true), three, "two rows down from `one` is `three`");
+    // Asking for more rows than exist stops at the last line instead of running off it.
+    assert!(step(0, 99, true) >= six, "a long page down reaches the last line");
+    // And a page up from the third line clamps at the first.
+    assert_eq!(step(three, 99, false), 0, "a long page up stops at the first line");
+}
+
+#[test]
+fn a_page_move_of_one_row_is_the_arrow_key() {
+    let source = "one\ntwo\nthree\n";
+    let drawn = page(source);
+    let two = source.find("two").expect("the second line");
+    assert_eq!(crate::configure::markdown::caret::page(&drawn, source, 0, 1, true), two);
+    assert_eq!(crate::configure::markdown::caret::page(&drawn, source, two, 1, false), 0);
+}
