@@ -4,6 +4,7 @@
 //! input, so this only has to read them. Dropping several opens them all, in the order the window
 //! reports — which is the order the reader dragged them.
 
+use crate::i18n::{self, Val};
 use crate::*;
 
 impl App {
@@ -21,8 +22,8 @@ impl App {
                 theme::floating().inner_margin(egui::Margin::symmetric(16, 10)).show(ui, |ui| {
                     ui.label(
                         egui::RichText::new(match hovered {
-                            1 => "松开即可打开这个文件".to_owned(),
-                            more => format!("松开即可打开这 {more} 个文件"),
+                            1 => i18n::t("drop-one"),
+                            more => i18n::tf("drop-many", &[("count", Val::Num(more as f64))]),
                         })
                         .size(13.0)
                         .color(theme::text()),
@@ -45,8 +46,8 @@ impl App {
             self.open(path);
         }
         self.notice_info(match count {
-            1 => "已打开拖入的文件".to_owned(),
-            more => format!("已打开拖入的 {more} 个文件"),
+            1 => i18n::t("drop-opened-one"),
+            more => i18n::tf("drop-opened-many", &[("count", Val::Num(more as f64))]),
         });
         self.render = None;
         true

@@ -1,5 +1,6 @@
 //! Tab lifecycle, persistence, and the external-change watcher.
 
+use crate::i18n::{self, Val};
 use crate::*;
 
 impl App {
@@ -126,9 +127,15 @@ impl App {
         }
 
         if blocked > 0 {
-            self.notice_info(format!("{blocked} 个标签在磁盘上被修改；保存会覆盖外部改动"));
+            self.notice_info(i18n::tf(
+                "notice-external-changed",
+                &[("count", Val::Num(blocked as f64))],
+            ));
         } else if reloaded > 0 {
-            self.notice_info(format!("已重新载入 {reloaded} 个被外部修改的文件"));
+            self.notice_info(i18n::tf(
+                "notice-reloaded-external",
+                &[("count", Val::Num(reloaded as f64))],
+            ));
         }
     }
 
@@ -249,15 +256,18 @@ impl App {
                     // Say it once, in the one notice channel: a prefix search that stays silent
                     // reads as "no matches past here".
                     if !search.whole {
-                        self.notice_info(format!(
-                            "正则：已搜索前 {} MB，回车搜索全文",
-                            budget / (1024 * 1024)
+                        self.notice_info(i18n::tf(
+                            "find-regex-partial",
+                            &[("mb", Val::Num((budget / (1024 * 1024)) as f64))],
                         ));
                     }
                     search.hits
                 }
                 Err(error) => {
-                    self.notice_info(format!("正则无效：{error}"));
+                    self.notice_info(i18n::tf(
+                        "notice-bad-regex",
+                        &[("error", Val::Str(error.to_string()))],
+                    ));
                     Vec::new()
                 }
             };

@@ -1,6 +1,7 @@
 //! The Ctrl+P palette: candidates, fuzzy ranking, and the overlay.
 
 use super::quick_rank;
+use crate::i18n;
 use crate::{App, Source, theme};
 
 impl App {
@@ -108,7 +109,7 @@ impl App {
         let card_width = 560.0_f32.min((room.width() - 80.0).max(320.0));
         // Clear the menu bar: the card is a layer over the page, not part of its title.
         let card_top = room.top() + ((room.height() - 380.0) * 0.22).max(78.0);
-        let window = egui::Window::new("快速打开")
+        let window = egui::Window::new(i18n::t("quick-title"))
             .id(egui::Id::unique("quick-open"))
             .title_bar(false)
             .resizable(false)
@@ -121,7 +122,7 @@ impl App {
                 let field = ui.add(
                     egui::TextEdit::singleline(&mut quick.query)
                         .align(egui::Align2::LEFT_TOP)
-                        .hint_text("输入文件名…")
+                        .hint_text(i18n::t("quick-hint"))
                         .desired_width(f32::INFINITY)
                         .frame(theme::field()),
                 );
@@ -198,7 +199,7 @@ impl App {
                     }
                     if hits.is_empty() {
                         ui.label(
-                            egui::RichText::new("没有匹配的文件　·　Esc 关闭")
+                            egui::RichText::new(i18n::t("quick-none"))
                                 .size(11.5)
                                 .color(theme::text3()),
                         );
@@ -206,9 +207,7 @@ impl App {
                 });
                 ui.add_space(4.0);
                 ui.label(
-                    egui::RichText::new("↑↓ 选择　·　Enter 打开　·　Esc 关闭")
-                        .size(10.5)
-                        .color(theme::text3()),
+                    egui::RichText::new(i18n::t("quick-keys")).size(10.5).color(theme::text3()),
                 );
             });
 

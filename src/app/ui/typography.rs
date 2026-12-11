@@ -7,6 +7,7 @@
 //! The family is stored as a number because a configuration's parameters are numeric — the same
 //! mechanism that already carries the font size.
 
+use crate::i18n;
 use egui::FontId;
 
 /// The families offered for body text.
@@ -44,12 +45,12 @@ impl Family {
     }
 
     /// The name shown in the interface.
-    pub(crate) fn label(self) -> &'static str {
+    pub(crate) fn label(self) -> String {
         match self {
-            Family::Mono => "等宽",
-            Family::Serif => "衬线",
-            Family::Sans => "无衬线",
-            Family::Custom => "系统字体",
+            Family::Mono => i18n::t("family-mono"),
+            Family::Serif => i18n::t("family-serif"),
+            Family::Sans => i18n::t("family-sans"),
+            Family::Custom => i18n::t("family-custom"),
         }
     }
 

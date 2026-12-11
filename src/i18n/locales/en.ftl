@@ -429,3 +429,53 @@ binary-hex = Hex view
 binary-pick = Choose configuration…
 notice-no-settings-file = This machine has no settings file to open
 notice-software-render = No usable GPU driver; drawing in software with WARP (slow). Use --software or renderer = software
+
+# Tool labels, quick open, drops, replaces and the table shape line.
+family-mono = Monospace
+family-serif = Serif
+family-sans = Sans-serif
+family-custom = System font
+tool-goto = Go to line
+tool-find = Find
+tool-wrap = Wrap
+quick-title = Quick open
+quick-hint = Type a file name…
+quick-none = No matching file · Esc closes
+quick-keys = ↑↓ choose · Enter opens · Esc closes
+drop-one = Drop to open this file
+drop-many = Drop to open these { $count } files
+drop-opened-one = Opened the dropped file
+drop-opened-many = Opened { $count } dropped files
+rename-hint = Type a new file name and press Enter (Esc cancels)
+notice-read-only-view = Read-only view: switch to a configuration that can edit
+notice-no-zoom = This configuration has no zoom to adjust
+replace-one-left = Replaced one · { $left } left
+replace-count = Replaced { $count ->
+    [one] one
+   *[other] { $count }
+}
+replace-all-done = Replaced all { $count ->
+    [one] one
+   *[other] { $count }
+}
+find-file-lines = The file has only { $lines ->
+    [one] one line
+   *[other] { $lines } lines
+}
+csv-shape = { $rows } rows × { $columns } columns
+csv-shape-truncated = { $rows } rows × { $columns } columns (only the first { $max } rows are shown)
+csv-editing-cell =   ·  Editing this cell: Enter confirms, Esc cancels
+csv-cell-at =   ·  row { $row }, column { $column } · Ctrl+C copies
+tool-tip = { $name } ({ $keys })
+notice-external-changed = { $count ->
+    [one] One tab was changed on disk; saving would overwrite the outside change
+   *[other] { $count } tabs were changed on disk; saving would overwrite the outside changes
+}
+notice-reloaded-external = Reloaded { $count ->
+    [one] one file changed outside
+   *[other] { $count } files changed outside
+}
+find-regex-partial = Regex: searched the first { $mb } MB so far; Enter searches the whole file
+notice-bad-regex = Invalid regex: { $error }
+enc-binary = Binary
+enc-lossy = UTF-8 (lossy)

@@ -3,6 +3,7 @@
 //! Kept beside the renderer because both need the same numbers: the header height, the minimum
 //! width of a column, and the font the cells are drawn in.
 
+use crate::i18n::{self, Val};
 use egui::Ui;
 
 use super::{CsvRender, MAX_ROWS, ROW_NUMBER_WIDTH, column_min_width};
@@ -70,14 +71,27 @@ pub(super) fn summary(
     total: usize, columns: usize, truncated: bool, typing: bool, selected: Option<(usize, usize)>,
 ) -> String {
     let mut summary = if truncated {
-        format!("{total} 行 × {columns} 列（只显示前 {MAX_ROWS} 行）")
+        i18n::tf(
+            "csv-shape-truncated",
+            &[
+                ("rows", Val::Num(total as f64)),
+                ("columns", Val::Num(columns as f64)),
+                ("max", Val::Num(MAX_ROWS as f64)),
+            ],
+        )
     } else {
-        format!("{total} 行 × {columns} 列")
+        i18n::tf(
+            "csv-shape",
+            &[("rows", Val::Num(total as f64)), ("columns", Val::Num(columns as f64))],
+        )
     };
     if typing {
-        summary.push_str("　·　正在改这一格，Enter 确认，Esc 取消");
+        summary.push_str(&i18n::t("csv-editing-cell"));
     } else if let Some((row, column)) = selected {
-        summary.push_str(&format!("　·　第 {row} 行第 {} 列，Ctrl+C 复制", column + 1));
+        summary.push_str(&i18n::tf(
+            "csv-cell-at",
+            &[("row", Val::Num(row as f64)), ("column", Val::Num((column + 1) as f64))],
+        ));
     }
     summary
 }

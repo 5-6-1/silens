@@ -13,6 +13,7 @@
 //! with one entry, and finding something is the command a hand away from the keyboard reaches for.
 
 use super::icons::Glyph;
+use crate::i18n::{self, Val};
 use crate::*;
 
 /// One tool the reader can put in the bar.
@@ -37,11 +38,11 @@ impl Tool {
     }
 
     /// What the row is called in the menu.
-    pub(crate) fn label(self) -> &'static str {
+    pub(crate) fn label(self) -> String {
         match self {
-            Self::Goto => "跳行",
-            Self::Find => "查找",
-            Self::Wrap => "自动折行",
+            Self::Goto => i18n::t("tool-goto"),
+            Self::Find => i18n::t("tool-find"),
+            Self::Wrap => i18n::t("tool-wrap"),
         }
     }
 
@@ -90,7 +91,10 @@ fn button(ui: &mut egui::Ui, tool: Tool, action: &mut Option<Action>) {
     );
     // An icon button says nothing on its own: the glyph is a shape, not a word. The tooltip is
     // not read out by a screen reader, so the name goes in as the widget's own label.
-    let name = format!("{}（{}）", tool.label(), tool.shortcut());
+    let name = i18n::tf(
+        "tool-tip",
+        &[("name", Val::Str(tool.label())), ("keys", Val::Text(tool.shortcut()))],
+    );
     let response = response.on_hover_text(&name);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), &name));
     if response.clicked() {

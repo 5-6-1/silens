@@ -128,3 +128,17 @@ fn english_counts_its_lines_and_items() {
     let items = render_in(Locale::En, "status-items", &[("count", Val::Num(2.0))]).unwrap();
     assert_eq!(items, "2 items");
 }
+
+#[test]
+fn a_codec_name_passes_through_but_the_binary_state_is_a_word() {
+    // `UTF-8` and `GBK` are names a reader recognises and no translation should touch; "二进制"
+    // is a sentence about the file, so it changes with the interface language.
+    crate::i18n::with_locale(crate::i18n::Locale::En, || {
+        assert_eq!(crate::app::ui::status_place::label_of("UTF-8"), "UTF-8");
+        assert_eq!(crate::app::ui::status_place::label_of("GBK"), "GBK");
+        assert_eq!(crate::app::ui::status_place::label_of("二进制"), "Binary");
+    });
+    crate::i18n::with_locale(crate::i18n::Locale::ZhHans, || {
+        assert_eq!(crate::app::ui::status_place::label_of("二进制"), "二进制");
+    });
+}

@@ -1,4 +1,5 @@
 //! Find, replace, and jumping to a line.
+use crate::i18n::{self, Val};
 use crate::{App, Data};
 impl App {
     /// Row 3 (optional): find / replace bar.
@@ -136,7 +137,7 @@ impl App {
             if let Some(state) = self.state.get_mut(index) {
                 state.edit.dirty = true;
             }
-            self.notice_info(format!("已替换 1 处 · 剩余 {left}"));
+            self.notice_info(i18n::tf("replace-one-left", &[("left", Val::Num(left as f64))]));
         }
     }
 
@@ -166,7 +167,7 @@ impl App {
             if let Some(state) = self.state.get_mut(index) {
                 state.edit.dirty = true;
             }
-            self.notice_info(format!("已替换 {count} 处"));
+            self.notice_info(i18n::tf("replace-count", &[("count", Val::Num(count as f64))]));
             return;
         }
         let Some(doc) = self.tabs.get_mut(index) else {
@@ -193,7 +194,7 @@ impl App {
         if let Some(state) = self.state.get_mut(self.active) {
             state.edit.dirty = true;
         }
-        self.notice_info(format!("已全部替换 {count} 处"));
+        self.notice_info(i18n::tf("replace-all-done", &[("count", Val::Num(count as f64))]));
     }
 
     pub(crate) fn jump_to_line(&mut self, line: usize) {
@@ -201,7 +202,7 @@ impl App {
         // loaded window instead is why "go to line 1 000 000" did nothing on a big file.
         if let Some((byte, lines)) = self.line_byte(line) {
             if line > lines {
-                self.notice_info(format!("文件只有 {lines} 行"));
+                self.notice_info(i18n::tf("find-file-lines", &[("lines", Val::Num(lines as f64))]));
             }
             self.reveal_byte(byte);
             return;

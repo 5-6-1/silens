@@ -240,7 +240,7 @@ impl App {
             "{dirty}{binary}{read_only}{partial}{tabs}{direction}{}  ·  {} B",
             // The model decoded the whole file; the window's label is only the slice it reads,
             // which for a large file may not have been decoded at all.
-            state.edit.editor.as_ref().map_or(text.encoding, |doc| doc.encoding()),
+            label_of(state.edit.editor.as_ref().map_or(text.encoding, |doc| doc.encoding()),),
             bytes,
         )
     }
@@ -313,5 +313,16 @@ fn push_parts(fields: &mut Vec<String>, text: &str) {
         if !part.is_empty() {
             fields.push(part.to_owned());
         }
+    }
+}
+
+/// The label a window shows for a decoded file. The label the decoder stores is a *codec* name
+/// (`UTF-8`, `GBK`) or one of two states (`二进制`, `UTF-8 有损`); only the states are words a
+/// reader sees, so only they are translated, and the codec names pass through.
+pub(crate) fn label_of(label: &str) -> String {
+    match label {
+        "二进制" => i18n::t("enc-binary"),
+        "UTF-8 有损" => i18n::t("enc-lossy"),
+        other => other.to_owned(),
     }
 }

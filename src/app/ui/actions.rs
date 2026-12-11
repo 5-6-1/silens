@@ -11,7 +11,7 @@ impl App {
             Action::Rename => {
                 if self.tabs.get(self.active).is_some() {
                     self.begin_rename(self.active);
-                    self.notice_info("输入新文件名，回车确认（Esc 取消）".to_owned());
+                    self.notice_info(i18n::t("rename-hint"));
                 }
             }
             Action::OpenFile => {
@@ -38,9 +38,7 @@ impl App {
                 self.run(super::op::Op::Save);
             }
             Action::SaveAs if self.editable() => self.save_as(),
-            Action::Save | Action::SaveAs => {
-                self.notice_info("只读视图：先切到可编辑的配置".to_owned())
-            }
+            Action::Save | Action::SaveAs => self.notice_info(i18n::t("notice-read-only-view")),
             Action::CloseTab => self.request_close(self.active),
             Action::Quit => {
                 if self.any_dirty() {
@@ -338,7 +336,7 @@ impl App {
         let index = self.resolved_config();
         let values = self.config_values.get(index).cloned().unwrap_or_default();
         let Some(change) = CONFIGURES[index].act(action, &values) else {
-            self.notice_info("当前配置没有可调的缩放".to_owned());
+            self.notice_info(i18n::t("notice-no-zoom"));
             return;
         };
         self.set_parameter(change.key, change.value);
