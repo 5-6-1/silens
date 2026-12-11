@@ -130,7 +130,7 @@ impl App {
         // of its own, so it keeps the old word.
         let on_the_page = self.mode == Mode::View || config.renders_binary() || config.is_page();
         if config.aspect().renders() && on_the_page && config.name() != "默认" {
-            return config.name().to_owned();
+            return crate::configure::display_name(config.name());
         }
         i18n::t("page-text")
     }

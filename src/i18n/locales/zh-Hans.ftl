@@ -416,3 +416,14 @@ rename-enter = 重命名 (Enter)
 cancel-esc = 取消 (Esc)
 window-moved = 窗口移至 { $byte } 字节附近（大文件按窗口编辑，跳行/查找会自动移动窗口）
 frame-skipped = 内部错误：这一帧被跳过（详情见 %TEMP%\just-open-panic.log）
+
+config-default = 默认
+config-readonly = 只读
+config-table = 表格
+config-hex = 十六进制
+config-image = 图片
+aspect-render = 只读
+aspect-edit = 编辑
+json-parse-failed = JSON 解析失败：{ $error }
+outline-untitled = 无标题
+md-code-language = 语言

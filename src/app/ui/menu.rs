@@ -189,10 +189,10 @@ impl App {
             })
             .collect();
 
-        let name = CONFIGURES[current].name();
+        let name = crate::configure::display_name(CONFIGURES[current].name());
 
         let mut pick: Option<usize> = None;
-        let button = ui.add(badge_button(name, CONFIGURES[current].aspect(), true, false));
+        let button = ui.add(badge_button(&name, CONFIGURES[current].aspect(), true, false));
         if button.clicked() {
             self.show_config = !self.show_config;
         }
@@ -212,7 +212,7 @@ impl App {
                 let chosen = *index == current;
                 let row = ui.horizontal(|ui| {
                     ui.add(badge_button(
-                        CONFIGURES[*index].name(),
+                        &crate::configure::display_name(CONFIGURES[*index].name()),
                         CONFIGURES[*index].aspect(),
                         false,
                         chosen,

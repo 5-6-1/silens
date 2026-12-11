@@ -313,3 +313,19 @@ pub(crate) fn ids(locale: Locale) -> std::collections::BTreeSet<String> {
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;
+
+#[cfg(test)]
+mod display_name_tests {
+    /// The name a reader sees changes with the language; the name a settings file is written with
+    /// does not. Getting this backwards would rewrite `config_for.md = 默认` in a reader's file.
+    #[test]
+    fn a_configuration_is_shown_in_the_interface_language_and_parsed_in_its_own() {
+        let shown =
+            super::with_locale(super::Locale::En, || crate::configure::display_name("默认"));
+        assert_eq!(shown, "Default");
+        assert_eq!(crate::configure::by_name("默认"), Some(crate::configure::PLAIN_CONFIG));
+        let back =
+            super::with_locale(super::Locale::ZhHans, || crate::configure::display_name("默认"));
+        assert_eq!(back, "默认");
+    }
+}

@@ -71,9 +71,12 @@ impl Render for JsonRender {
             Some(Err(error)) => {
                 ui.add_space(12.0);
                 ui.label(
-                    RichText::new(format!("JSON 解析失败：{error}"))
-                        .size(13.0)
-                        .color(palette.error),
+                    RichText::new(crate::i18n::tf(
+                        "json-parse-failed",
+                        &[("error", crate::i18n::Val::Str(error.to_string()))],
+                    ))
+                    .size(13.0)
+                    .color(palette.error),
                 );
             }
             None => {}

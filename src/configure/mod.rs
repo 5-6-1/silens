@@ -62,6 +62,19 @@ pub(crate) fn by_name(name: &str) -> Option<usize> {
     CONFIGURES.iter().position(|configure| configure.name() == name)
 }
 
+/// The name a reader sees. The configuration's own name stays the key that settings files and
+/// suffix mappings are written with, so translating never rewrites a reader's file.
+pub(crate) fn display_name(name: &str) -> String {
+    match name {
+        "默认" => crate::i18n::t("config-default"),
+        "只读" => crate::i18n::t("config-readonly"),
+        "表格" => crate::i18n::t("config-table"),
+        "十六进制" => crate::i18n::t("config-hex"),
+        "图片" => crate::i18n::t("config-image"),
+        other => other.to_owned(),
+    }
+}
+
 /// The two forms a tab can be in: rendering (read) or editing (write).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Mode {

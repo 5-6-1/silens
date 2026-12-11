@@ -509,3 +509,14 @@ rename-enter = Rename (Enter)
 cancel-esc = Cancel (Esc)
 window-moved = Moved the window to near byte { $byte } (a large file is edited in a window; go-to-line and find move it for you)
 frame-skipped = Internal error: this frame was skipped (details in %TEMP%\just-open-panic.log)
+
+config-default = Default
+config-readonly = Read-only
+config-table = Table
+config-hex = Hex
+config-image = Image
+aspect-render = read-only
+aspect-edit = edit
+json-parse-failed = JSON could not be parsed: { $error }
+outline-untitled = Untitled
+md-code-language = Language

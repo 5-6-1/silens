@@ -109,9 +109,10 @@ impl App {
                     self.toggle_line_endings();
                 }
             }
-            let config_name = CONFIGURES[self.resolved_config()].name();
+            let config_name =
+                crate::configure::display_name(CONFIGURES[self.resolved_config()].name());
             if ui
-                .add(egui::Button::new(egui::RichText::new(config_name).size(10.5)).frame(false))
+                .add(egui::Button::new(egui::RichText::new(&config_name).size(10.5)).frame(false))
                 .on_hover_text(i18n::t("strip-config-hint"))
                 .clicked()
             {

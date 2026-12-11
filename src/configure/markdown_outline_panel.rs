@@ -80,7 +80,11 @@ impl super::markdown::MarkdownRender {
             ui.painter().rect_filled(rule, 0.0, palette.border);
             ui.add_space(8.0);
             if outline.is_empty() {
-                ui.label(egui::RichText::new("无标题").size(body).color(palette.text3));
+                ui.label(
+                    egui::RichText::new(crate::i18n::t("outline-untitled"))
+                        .size(body)
+                        .color(palette.text3),
+                );
             }
 
             egui::ScrollArea::vertical()

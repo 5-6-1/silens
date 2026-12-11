@@ -216,10 +216,8 @@ impl App {
         // whole file, up to the guard. Doing that here — once, at the switch — is what keeps
         // "open instantly, edit deliberately" true.
         self.reload_for_config(next);
-        self.notice_info(i18n::tf(
-            "status-config",
-            &[("name", Val::Text(CONFIGURES[next].name()))],
-        ));
+        let shown = crate::configure::display_name(CONFIGURES[next].name());
+        self.notice_info(i18n::tf("status-config", &[("name", Val::Text(&shown))]));
     }
 }
 

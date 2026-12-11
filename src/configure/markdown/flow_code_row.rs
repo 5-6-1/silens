@@ -146,7 +146,7 @@ pub(super) fn row(
         .margin(egui::Margin::symmetric(10, 0))
         .font(egui::FontId::new(label, egui::FontFamily::Monospace))
         .text_color(palette.text3)
-        .hint_text("语言");
+        .hint_text(crate::i18n::t("md-code-language"));
     let room =
         egui::Rect::from_min_max(anchor.min, egui::pos2(anchor.right() - 30.0, anchor.bottom()));
     remember(ui.ctx(), room);

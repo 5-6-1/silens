@@ -17,10 +17,10 @@ pub enum Aspect {
 }
 impl Aspect {
     /// The name shown in the interface.
-    pub fn label(self) -> &'static str {
+    pub fn label(self) -> String {
         match self {
-            Self::Render => "只读",
-            Self::Edit => "编辑",
+            Self::Render => crate::i18n::t("aspect-render"),
+            Self::Edit => crate::i18n::t("aspect-edit"),
         }
     }
 
