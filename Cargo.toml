@@ -19,8 +19,8 @@ clock = { path = "vendor/zed/clock" }
 # fallback for when the display driver is not there — Windows ships a software D3D12 adapter
 # (WARP), while OpenGL has no 2.0 software fallback at all. Without the second one a broken
 # display driver means no window at all.
-eframe = { version = "0.37", default-features = false, features = ["glow", "wgpu", "default_fonts"] }
-egui = "0.37"
+eframe = { version = "0.38", default-features = false, features = ["glow", "wgpu", "default_fonts"] }
+egui = "0.38"
 rfd = "0.17"
 
 # Read-only large files: map the file instead of reading it, so opening a 500 MB (or
@@ -42,7 +42,7 @@ csv = "1.3"
 pulldown-cmark = { version = "0.13", default-features = false }
 # `image` + `file` are what `install_image_loaders` needs to read a PNG off the disk; until the
 # vendored renderer left the tree they came in through its `load-images` feature.
-egui_extras = { version = "0.37", features = ["image", "file"] }
+egui_extras = { version = "0.38", features = ["image", "file"] }
 # The loaders above only decode what `image` was built with, and its defaults bring PNG and BMP
 # alone — so a JPEG, GIF or WebP opened under this viewer's own suffix list drew a red triangle.
 # Name every codec the image configuration admits, or admit only what can be drawn.
@@ -78,7 +78,7 @@ softbuffer = "0.4"
 winit = "0.30"
 # `clipboard` is what turns egui's copy/cut/paste into real clipboard traffic: without it the
 # CPU shell can select text but neither copy it out nor paste into it.
-egui-winit = { version = "0.37", default-features = false, features = ["clipboard"] }
+egui-winit = { version = "0.38", default-features = false, features = ["clipboard"] }
 
 # The Zed text model is vendored under `vendor/zed` and used as a path dependency.
 # It is excluded from the workspace so our stricter lint gate (clippy, zero warnings)
