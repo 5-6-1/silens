@@ -1,0 +1,655 @@
+file	line	class	text
+src/command.rs	93	D	settings 的用法：settings / settings get 键 / settings set 键 值
+src/command.rs	107	D	open 需要一个文件路径：open notes.md
+src/command.rs	111	D	goto 需要一个从 1 起的行号：goto 12
+src/command.rs	113	D	find 需要一个搜索式：find 你好
+src/command.rs	116	D	view 不带参数
+src/command.rs	125	D	select 需要两个字节偏移：select 0 5
+src/command.rs	139	D	insert 需要行号、列号和文本：insert 3 1 你好
+src/command.rs	144	D	replace 需要搜索式和替换文本：replace 旧 新
+src/command.rs	153	D	outline 只能带 on 或 off：outline off
+src/command.rs	159	D	history 需要一个条数：history 3
+src/command.rs	187	D	read 的行号从 1 起：read 10 20
+src/command.rs	193	D	tab 需要一个从 1 起的编号：tab 2
+src/command.rs	198	D	typography 的值需要一个数字：typography body 14
+src/command.rs	205	D	typography 需要一个键和一个数字：typography body 14
+src/command.rs	222	D	pack export 需要名字和路径：pack export 我的 x.json
+src/command.rs	226	D	pack 的用法：pack import 路径 / pack export 名字 路径 / pack remove 名字
+src/command.rs	234	D	fold 只带一个从 1 起的行号：fold 12
+src/command.rs	240	D	keys 需要键位：keys \"Ctrl+S\"
+src/control.rs	100	B	实例可能已经退出
+src/control.rs	238	B	无法定位控制文件
+src/control.rs	240	B	没有正在运行的 just-open 实例（{}）
+src/control.rs	243	B	控制文件损坏：{}
+src/control.rs	246	B	连接不上 just-open（端口 {port}）；实例可能已经退出
+src/control.rs	247	B	发送失败
+src/control.rs	252	B	没有收到回复
+src/control.rs	254	B	没有收到回复
+src/encoding.rs	27	B	二进制
+src/encoding.rs	56	B	UTF-8 有损
+src/encoding.rs	153	B	UTF-8 有损
+src/main.rs	297	B	{} 打不开：文件不存在
+src/software_shell.rs	213	B	打不开窗口：{error}
+src/software_shell.rs	230	B	这个窗口不能用软件绘制：{error}
+src/app/control/backup.rs	96	B	未保存
+src/app/control/backup.rs	191	B	已从崩溃备份恢复 {}
+src/app/control/backup.rs	220	B	未命名
+src/app/control/backup.rs	253	B	已恢复 {} 个未保存的缓冲区
+src/app/control/backup.rs	319	B	恢复的缓冲区
+src/app/control/backup.rs	321	B	恢复：{origin}
+src/app/control/bench.rs	19	D	32 MB 长行
+src/app/control/bench.rs	20	D	64 MB 长行
+src/app/control/bench.rs	21	D	128 MB 长行
+src/app/control/bench.rs	22	D	256 MB 长行
+src/app/control/bench.rs	26	D	1 MB 中文行
+src/app/control/bench.rs	27	D	4 MB 代码行
+src/app/control/bench.rs	28	D	16 MB 长行
+src/app/control/bench.rs	233	D	第 {counter} 行：这是一个用于测量排版耗时的中文段落，包含标点、数字 123 和英文 abc。\n
+src/app/control/bench.rs	237	D	    let value_{counter}: usize = compute({counter}, &context)?; // 注释\n
+src/app/control/big_load.rs	159	B	读线程没有返回
+src/app/control/big_load.rs	300	B	载入整篇失败：{error}
+src/app/control/big_load.rs	338	B	已载入整篇 · {}
+src/app/control/control_cmds.rs	18	D	error: 没有打开的标签\n
+src/app/control/control_cmds.rs	24	D	\t搜索中
+src/app/control/control_cmds.rs	70	D	error: 没有打开的标签\n
+src/app/control/control_cmds.rs	72	D	error: 这个标签不是文本，view 没有内容；用 tabs 或 status 看它是什么\n
+src/app/control/control_cmds.rs	100	D	0\t没有打开的标签\n
+src/app/control/control_cmds.rs	117	D	0\t还没有消息\n
+src/app/control/control_cmds.rs	129	D	\n# 来自预设：\n
+src/app/control/control_cmds.rs	131	D	# {key} 来自 {from}\n
+src/app/control/control_cmds.rs	147	D	error: 没有这个设置：{key}\n
+src/app/control/control_cmds.rs	151	D	error: 没有打开的标签\n
+src/app/control/control_cmds.rs	181	D	error: 不认识这条命令：{line}\n
+src/app/control/control_cmds.rs	194	D	error: {other:?} 没有答复\n
+src/app/control/control_read.rs	17	B	error: 没有打开的标签\n
+src/app/control/control_read.rs	22	B	error: 这个标签是二进制文件，没有可读的文本\n
+src/app/control/control_read.rs	32	B	error: 这个标签还没有可读的文本\n
+src/app/control/control_read.rs	47	B	error: 没有第 {} 行（共 {rows} 行）\n
+src/app/control/control_read.rs	59	B	[已截断：只给了第 {}–{} 行，共 {rows} 行]\n
+src/app/control/files.rs	15	B	链接指向的文件不存在：{}
+src/app/control/files.rs	26	B	快捷方式指向的位置不存在：{}
+src/app/control/files.rs	30	B	读不出这个快捷方式指向哪里：{}
+src/app/control/files.rs	79	B	已打开文件夹
+src/app/control/files.rs	298	B	已重命名为 {name}
+src/app/control/files.rs	300	B	重命名失败：{error}
+src/app/control/folder_replace.rs	85	B	有未保存的改动
+src/app/control/folder_replace.rs	89	B	读不出来
+src/app/control/folder_replace.rs	94	B	不是文本
+src/app/control/op_body.rs	13	D	没有第 {index} 个标签（共 {} 个）
+src/app/control/op_body.rs	23	D	这一侧没有源码缓冲——先切到语法
+src/app/control/op_body.rs	39	D	这一侧没有源码缓冲——先切到语法
+src/app/control/op_body.rs	44	D	这个文件是只读的（大文件），不能用 insert
+src/app/control/op_body.rs	62	D	这一侧没有源码缓冲——先切到语法
+src/app/control/op_body.rs	65	D	这个文件是只读的（大文件），不能用 replace
+src/app/control/op_body.rs	90	D	没有这个配置：
+src/app/control/op_body.rs	95	D	没有这个配置：{name}
+src/app/control/op_body.rs	108	D	这个标签没有扩展名，无法指定语法
+src/app/control/op_body.rs	115	D	自动
+src/app/control/op_body.rs	122	D	{suffix} -> 自动
+src/app/control/op_body.rs	142	D	没有这个参数：{other}
+src/app/control/op_body.rs	163	D	没有这个字体文件：{value}
+src/app/control/op_body.rs	167	D	没有这个设置：{key}
+src/app/control/op_body.rs	169	D	这个值不能用：{} = {}{}
+src/app/control/op_body.rs	172	D	扩展名里不能再有句点：{key}（这里说「扩展名」指文件名的最后一段，x.tar.gz 是 gz）{}
+src/app/control/op_body.rs	190	D	font_size = {value}（这种文件自己的字号是 {size}，界面仍按它画；改字号请用 typography size <数>）
+src/app/control/op_body.rs	213	D	没有打开的标签
+src/app/control/op_body.rs	216	D	没有打开的标签
+src/app/control/op_body.rs	221	D	行号从 1 开始
+src/app/control/op_body.rs	228	D	没有第 {} 行
+src/app/control/op_body.rs	241	D	没有打开的标签
+src/app/control/op_body.rs	279	D	（-20 到 20）
+src/app/control/op_body.rs	280	D	（6 到 96）
+src/app/control/op_body.rs	281	D	（1 到 16）
+src/app/control/op_body.rs	282	D	（auto / glow / wgpu / software）
+src/app/control/op_body.rs	303	D	；想给这种文件用就写 {scope}.{last}.{field}
+src/app/control/op_body.rs	304	D	；想给这种文件用就写 {scope}.{last}
+src/app/control/op_run.rs	45	B	没有这个文件：{}
+src/app/control/op_run.rs	52	B	没有打开的标签
+src/app/control/op_run.rs	58	B	这个标签没有行号，goto 无从下手
+src/app/control/op_run.rs	65	B	line {target}（{line} 超出 1–{rows} 行）
+src/app/control/op_run.rs	97	B	没有打开的标签
+src/app/control/op_run.rs	104	B	这个标签有未保存的修改；先 save 再关
+src/app/control/save_all.rs	1	B	有未保存的修改
+src/app/control/save_all.rs	34	B	{name} 没有保存成功；窗口没有关闭
+src/app/control/save_all.rs	36	B	{name} 没有保存：{reason}；窗口没有关闭
+src/app/control/startup.rs	144	B	[config] {}：{}
+src/app/control/startup.rs	147	B	[config] {}：{} 个后缀映射已生效
+src/app/control/startup.rs	192	B	无法创建 OpenGL 上下文：显卡驱动或当前显示输出不支持 OpenGL 2.0 以上。\n
+src/app/control/startup.rs	193	B	可以尝试：改用独立显卡输出；重新插拔/切换显示器；重启后稍等片刻再打开。
+src/app/edit/buffer.rs	5	B	未保存
+src/app/edit/dirty.rs	1	B	未保存
+src/app/edit/documents.rs	69	B	未命名
+src/app/edit/documents.rs	129	B	{blocked} 个标签在磁盘上被修改；保存会覆盖外部改动
+src/app/edit/documents.rs	131	B	已重新载入 {reloaded} 个被外部修改的文件
+src/app/edit/documents.rs	253	B	正则：已搜索前 {} MB，回车搜索全文
+src/app/edit/documents.rs	260	B	正则无效：{error}
+src/app/edit/doc_invariants.rs	43	B	中文
+src/app/edit/doc_invariants.rs	44	B	多字节汉字
+src/app/edit/edit_budget.rs	48	B	已可编辑：整篇载入 {megabytes:.0} MB（约 {estimate_ms:.0} ms，约占用 {memory_mb:.0} MB 内存）
+src/app/edit/fold_gutter.rs	169	B	⋯ {hidden} 行
+src/app/edit/fold_headings.rs	3	B	## 配置
+src/app/edit/members.rs	64	B	读不出这个成员：{error}
+src/app/edit/readonly_notice.rs	29	B	{reason}：要编辑请用左边的配置换成可编辑的
+src/app/edit/readonly_notice.rs	39	B	大文件以只读方式打开
+src/app/edit/readonly_notice.rs	39	B	这个视图是只读的
+src/app/edit/readonly_notice.rs	78	B	大文件（{megabytes:.0} MB）以只读方式打开 · 需要编辑请点右侧配置
+src/app/edit/save.rs	30	B	已保存
+src/app/edit/save.rs	33	B	这个文件不是文本，没有可保存的内容
+src/app/edit/save.rs	41	B	已保存
+src/app/edit/save.rs	51	B	这个文件还没读进来，等它载入后再保存
+src/app/edit/save.rs	57	B	已保存
+src/app/edit/save.rs	64	B	这是压缩包里的成员，不能单独保存
+src/app/edit/save.rs	98	B	文件在磁盘上被修改过；再按一次保存将覆盖外部改动
+src/app/edit/save.rs	122	B	已保存 {}
+src/app/edit/save.rs	143	B	设置已重新载入
+src/app/edit/save.rs	149	B	保存失败：{error}
+src/app/edit/save.rs	150	B	保存失败：{error}
+src/app/edit/save.rs	161	B	未命名
+src/app/edit/save.rs	177	B	这个文件不是文本，没有可保存的内容
+src/app/edit/save.rs	218	B	已保存 {}
+src/app/edit/save.rs	220	B	另存失败：{error}
+src/app/edit/save.rs	223	B	另存失败：{error}
+src/app/edit/session.rs	57	B	{over} 个标签超出 {MAX_RESTORED} 的上限
+src/app/edit/session.rs	60	B	{missing} 个标签的文件已经不在了
+src/app/edit/session.rs	64	B	上次的会话少了 {} 个标签：{}
+src/app/edit/session.rs	66	B	，
+src/app/edit/tab_state.rs	61	B	未保存
+src/app/find/find.rs	139	B	已替换 1 处 · 剩余 {left}
+src/app/find/find.rs	169	B	已替换 {count} 处
+src/app/find/find.rs	196	B	已全部替换 {count} 处
+src/app/find/find.rs	204	B	文件只有 {lines} 行
+src/app/ui/actions.rs	14	B	输入新文件名，回车确认（Esc 取消）
+src/app/ui/actions.rs	42	B	只读视图：先切到可编辑的配置
+src/app/ui/actions.rs	55	B	未保存
+src/app/ui/actions.rs	341	B	当前配置没有可调的缩放
+src/app/ui/appearance.rs	88	A	字体
+src/app/ui/appearance.rs	110	A	（未选）
+src/app/ui/appearance.rs	121	A	选择字体…
+src/app/ui/appearance.rs	185	A	选择字体 · {} 种
+src/app/ui/appearance.rs	205	A	搜索字体名
+src/app/ui/appearance.rs	233	A	没有可用的字体
+src/app/ui/appearance.rs	235	A	本机没有安装「{}」
+src/app/ui/appearance.rs	244	A	Aa 0123 中文示例
+src/app/ui/appearance.rs	254	A	未选择
+src/app/ui/busy.rs	34	B	重新排版 {measured} / {rows} 行
+src/app/ui/busy.rs	39	B	正在调整版面…
+src/app/ui/busy.rs	53	B	载入整篇 {megabytes:.0} MB · {:.0}%
+src/app/ui/complete.rs	38	B	符号
+src/app/ui/complete.rs	39	B	词
+src/app/ui/complete.rs	40	B	关键字
+src/app/ui/context_menu.rs	6	A	折叠当前块
+src/app/ui/context_menu.rs	26	A	撤销
+src/app/ui/context_menu.rs	27	A	重做
+src/app/ui/context_menu.rs	29	A	复制
+src/app/ui/context_menu.rs	30	A	剪切
+src/app/ui/context_menu.rs	31	A	粘贴
+src/app/ui/context_menu.rs	33	A	全选
+src/app/ui/context_menu.rs	35	A	折叠当前块
+src/app/ui/context_menu.rs	36	A	展开全部
+src/app/ui/context_menu.rs	38	A	保存
+src/app/ui/context_menu.rs	39	A	关闭标签
+src/app/ui/dropped.rs	24	B	松开即可打开这个文件
+src/app/ui/dropped.rs	25	B	松开即可打开这 {more} 个文件
+src/app/ui/dropped.rs	48	B	已打开拖入的文件
+src/app/ui/dropped.rs	49	B	已打开拖入的 {more} 个文件
+src/app/ui/find_bar.rs	34	A	浏览器查找
+src/app/ui/find_bar.rs	68	A	收起替换
+src/app/ui/find_bar.rs	68	A	展开替换
+src/app/ui/find_bar.rs	79	A	查找内容
+src/app/ui/find_bar.rs	139	A	上一个
+src/app/ui/find_bar.rs	150	A	下一个
+src/app/ui/find_bar.rs	161	A	关闭
+src/app/ui/find_bar.rs	176	A	替换为
+src/app/ui/find_bar.rs	178	A	替换
+src/app/ui/find_bar.rs	181	A	全部替换
+src/app/ui/find_bar.rs	207	A	正则表达式
+src/app/ui/find_bar.rs	208	A	把查找内容当作 .* 表达式
+src/app/ui/find_bar.rs	214	A	只匹配整词
+src/app/ui/find_bar.rs	218	A	区分大小写
+src/app/ui/font_names.rs	1	B	微软雅黑
+src/app/ui/keymap.rs	12	A	保存
+src/app/ui/keymap.rs	13	A	另存为
+src/app/ui/keymap.rs	14	A	打开文件
+src/app/ui/keymap.rs	15	A	打开文件夹
+src/app/ui/keymap.rs	16	A	关闭标签
+src/app/ui/keymap.rs	17	A	退出
+src/app/ui/keymap.rs	18	A	撤销
+src/app/ui/keymap.rs	19	A	重做
+src/app/ui/keymap.rs	20	A	复制
+src/app/ui/keymap.rs	21	A	剪切
+src/app/ui/keymap.rs	22	A	全选
+src/app/ui/keymap.rs	23	A	自动换行
+src/app/ui/keymap.rs	24	A	查找
+src/app/ui/keymap.rs	25	A	跳转到行
+src/app/ui/keymap.rs	26	A	折叠当前块
+src/app/ui/keymap.rs	27	A	展开全部
+src/app/ui/layers_cmd.rs	25	B	0\t没有预设\n
+src/app/ui/layers_cmd.rs	33	B	error: 没有这个预设：{name}\n
+src/app/ui/layers_cmd.rs	62	B	error: 没有这个预设：{name}\n
+src/app/ui/layers_cmd.rs	65	B	error: {name} 是随程序提供的，只能卸载不能删除\n
+src/app/ui/layers_cmd.rs	95	B	这台机器上没有设置文件可开
+src/app/ui/menu.rs	23	A	目录
+src/app/ui/menu.rs	24	A	侧边栏（Ctrl+B）
+src/app/ui/menu.rs	34	A	文件
+src/app/ui/menu.rs	36	A	新建
+src/app/ui/menu.rs	40	A	重命名当前标签…
+src/app/ui/menu.rs	45	A	打开文件…
+src/app/ui/menu.rs	49	A	打开文件夹…
+src/app/ui/menu.rs	53	A	打开设置文件…
+src/app/ui/menu.rs	57	A	最近打开
+src/app/ui/menu.rs	63	A	保存
+src/app/ui/menu.rs	67	A	另存为…
+src/app/ui/menu.rs	72	A	关闭标签
+src/app/ui/menu.rs	76	A	退出
+src/app/ui/menu.rs	81	A	编辑
+src/app/ui/menu.rs	83	A	撤销
+src/app/ui/menu.rs	87	A	重做
+src/app/ui/menu.rs	91	A	全选
+src/app/ui/menu.rs	96	A	查找 / 替换
+src/app/ui/menu.rs	100	A	跳行
+src/app/ui/menu.rs	107	A	视图
+src/app/ui/menu.rs	118	A	快捷键（F1）
+src/app/ui/menu_recent.rs	13	B	（还没有打开过文件）
+src/app/ui/menu_row.rs	90	B	隐藏侧栏
+src/app/ui/menu_syntax.rs	20	B	语法
+src/app/ui/menu_syntax.rs	27	B	自动
+src/app/ui/menu_view.rs	26	A	关闭自动换行
+src/app/ui/menu_view.rs	42	A	字体
+src/app/ui/menu_view.rs	49	A	字号
+src/app/ui/menu_view.rs	54	A	页面亮度
+src/app/ui/menu_view.rs	57	A	符号大纲
+src/app/ui/menu_view.rs	62	A	消息历史
+src/app/ui/menu_view.rs	66	A	自动换行
+src/app/ui/menu_view.rs	74	A	折叠 / 展开当前块
+src/app/ui/menu_view.rs	78	A	展开全部
+src/app/ui/menu_view.rs	85	A	大文件自动载入
+src/app/ui/menu_view.rs	104	A	主题
+src/app/ui/menu_view.rs	112	A	跟随系统
+src/app/ui/menu_view.rs	159	A	键位
+src/app/ui/menu_view.rs	161	A	常规
+src/app/ui/menu_view.rs	172	A	键位：Helix（i 插入，Esc 回普通）
+src/app/ui/menu_view.rs	174	A	键位：常规
+src/app/ui/menu_view.rs	183	A	永远置顶
+src/app/ui/notice_log.rs	4	B	载入整篇失败：拒绝访问
+src/app/ui/notice_log.rs	70	B	消息历史 · {} 条
+src/app/ui/notice_log.rs	75	B	清空
+src/app/ui/notice_log.rs	77	B	还没有消息
+src/app/ui/notice_log.rs	88	B	已复制这一条消息
+src/app/ui/notice_log.rs	104	B	保存失败
+src/app/ui/notice_log.rs	108	B	错误
+src/app/ui/notice_log.rs	109	B	提示
+src/app/ui/notice_log.rs	156	B	复制这一条
+src/app/ui/notice_log.rs	165	B	刚刚 / 12 秒 / 3 分钟
+src/app/ui/notice_log.rs	168	B	刚刚
+src/app/ui/notice_log.rs	169	B	{seconds} 秒
+src/app/ui/notice_log.rs	170	B	{} 分钟
+src/app/ui/notice_log.rs	171	B	{} 小时
+src/app/ui/outline_panel.rs	80	B	关闭
+src/app/ui/outline_panel.rs	161	B	长一点就看不全
+src/app/ui/outline_panel.rs	243	B	符号大纲 · {} 项
+src/app/ui/outline_panel.rs	261	B	关闭
+src/app/ui/outline_panel.rs	272	B	这个文件里没有可列出的声明
+src/app/ui/outline_panel.rs	279	B	{} 行
+src/app/ui/overlays.rs	21	A	跳行
+src/app/ui/overlays.rs	23	A	行号
+src/app/ui/overlays.rs	36	A	跳转
+src/app/ui/overlays.rs	46	A	请输入一个大于 0 的整数行号
+src/app/ui/overlays.rs	63	A	跳到第 {line} 行（由渲染配置处理）
+src/app/ui/overlays.rs	65	A	第 {line} 行：当前渲染配置不支持按行定位
+src/app/ui/overlays.rs	67	A	跳到第 {line} 行
+src/app/ui/overlays.rs	80	A	快捷键
+src/app/ui/overlays.rs	141	A	{name} 在磁盘上被修改了，本地有未保存的改动
+src/app/ui/overlays.rs	146	A	保留我的
+src/app/ui/overlays.rs	159	A	重新载入
+src/app/ui/overlays.rs	170	A	已重新载入磁盘上的版本
+src/app/ui/overlays.rs	181	A	从左侧选择文件
+src/app/ui/overlays.rs	183	A	打开一个文件或文件夹
+src/app/ui/overlays.rs	190	A	纯文本工作区 · 渲染或编辑，随时切换
+src/app/ui/overlays.rs	197	A	打开文件…
+src/app/ui/overlays.rs	205	A	打开文件夹…
+src/app/ui/probe.rs	226	B	查询无法编译：{error}
+src/app/ui/quick.rs	111	B	快速打开
+src/app/ui/quick.rs	124	B	输入文件名…
+src/app/ui/quick.rs	201	B	没有匹配的文件　·　Esc 关闭
+src/app/ui/quick.rs	209	B	↑↓ 选择　·　Enter 打开　·　Esc 关闭
+src/app/ui/rename_card.rs	54	B	重命名
+src/app/ui/rename_card.rs	65	B	重命名 (Enter)
+src/app/ui/rename_card.rs	68	B	取消 (Esc)
+src/app/ui/shortcuts.rs	21	B	文件
+src/app/ui/shortcuts.rs	23	B	打开文件
+src/app/ui/shortcuts.rs	24	B	按名字打开
+src/app/ui/shortcuts.rs	25	B	新建未命名
+src/app/ui/shortcuts.rs	26	B	保存
+src/app/ui/shortcuts.rs	27	B	关闭标签
+src/app/ui/shortcuts.rs	28	B	下一个标签
+src/app/ui/shortcuts.rs	29	B	重命名当前标签
+src/app/ui/shortcuts.rs	34	B	编辑
+src/app/ui/shortcuts.rs	36	B	撤销
+src/app/ui/shortcuts.rs	37	B	重做
+src/app/ui/shortcuts.rs	38	B	全选
+src/app/ui/shortcuts.rs	39	B	缩进 / 反缩进
+src/app/ui/shortcuts.rs	40	B	查找
+src/app/ui/shortcuts.rs	41	B	查找并替换
+src/app/ui/shortcuts.rs	42	B	跳到行
+src/app/ui/shortcuts.rs	47	B	视图
+src/app/ui/shortcuts.rs	49	B	渲染 / 编辑
+src/app/ui/shortcuts.rs	50	B	侧边栏
+src/app/ui/shortcuts.rs	51	B	放大 / 缩小
+src/app/ui/shortcuts.rs	52	B	恢复原大
+src/app/ui/shortcuts.rs	53	B	本窗口
+src/app/ui/shortcuts.rs	60	B	模式键（键位 = Helix）
+src/app/ui/shortcuts.rs	64	B	左 下 上 右（每次扩一格选区）
+src/app/ui/shortcuts.rs	65	B	选到下一个词首 / 上一个词首 / 词尾
+src/app/ui/shortcuts.rs	66	B	行首 / 行尾 / 第一个非空白字符
+src/app/ui/shortcuts.rs	67	B	文件首 / 文件尾 / 第 12 行
+src/app/ui/shortcuts.rs	68	B	f c / t c；;  ,
+src/app/ui/shortcuts.rs	68	B	行内找字符；重复 / 反向重复
+src/app/ui/shortcuts.rs	69	B	选中整行（再按 d 删行）
+src/app/ui/shortcuts.rs	70	B	删除 / 修改 / 复制当前选区
+src/app/ui/shortcuts.rs	71	B	选择模式：动作只扩展不重开
+src/app/ui/shortcuts.rs	72	B	粘贴到选区后 / 前
+src/app/ui/shortcuts.rs	73	B	在选区前 / 后 / 行首 / 行尾插入
+src/app/ui/shortcuts.rs	74	B	在下方 / 上方开新行插入
+src/app/ui/shortcuts.rs	75	B	撤销 / 重做
+src/app/ui/shortcuts.rs	76	B	全选
+src/app/ui/shortcuts.rs	77	B	回到普通模式（一个字符的选区）
+src/app/ui/shortcuts.rs	78	B	数字是次数或行号
+src/app/ui/sidebar.rs	57	B	N 处匹配 · 0 个文件
+src/app/ui/sidebar.rs	162	B	在文件夹中搜索
+src/app/ui/sidebar.rs	231	B	{} 处匹配 · 搜索中…
+src/app/ui/sidebar.rs	233	B	内容和文件名里都没有「{query}」
+src/app/ui/sidebar.rs	235	B	{} 处匹配 · {} 个文件
+src/app/ui/sidebar_replace.rs	39	A	替换为
+src/app/ui/sidebar_replace.rs	44	A	全部替换
+src/app/ui/sidebar_replace.rs	46	A	把搜索到的每一处都改成上面这段文字，一处都不猜
+src/app/ui/sidebar_replace.rs	69	A	搜索式有误：{error}
+src/app/ui/sidebar_replace.rs	87	A	没有可替换的地方
+src/app/ui/sidebar_replace.rs	89	A	{} 个文件被跳过，没有可替换的地方
+src/app/ui/sidebar_replace.rs	115	A	{}（{reason}）
+src/app/ui/sidebar_replace.rs	121	A	替换全部
+src/app/ui/sidebar_replace.rs	125	A	把 {files} 个文件里的 {places} 处「{query}」换成「{with}」
+src/app/ui/sidebar_replace.rs	131	A	· {name}：{count} 处
+src/app/ui/sidebar_replace.rs	138	A	……还有 {} 个文件
+src/app/ui/sidebar_replace.rs	145	A	搜索到的文件超过 200 个，这次只改前 200 个
+src/app/ui/sidebar_replace.rs	152	A	跳过 {line}
+src/app/ui/sidebar_replace.rs	157	A	写入后不能整体撤销；打开着且有未保存改动的文件已跳过
+src/app/ui/sidebar_replace.rs	163	A	替换
+src/app/ui/sidebar_replace.rs	166	A	取消
+src/app/ui/sidebar_replace.rs	183	A	替换了 {written} 个文件
+src/app/ui/sidebar_replace.rs	187	A	{} 个文件写不进去，第一个是 {}：{}
+src/app/ui/status.rs	13	B	载入整篇 {megabytes:.0} MB · {:.0}%
+src/app/ui/status.rs	56	B	换行符：CRLF（保存后生效）
+src/app/ui/status.rs	58	B	换行符：LF（保存后生效）
+src/app/ui/status.rs	155	B	只保留已载入的窗口
+src/app/ui/status.rs	156	B	只读视图：只保留已载入的窗口
+src/app/ui/status.rs	214	B	配置：{}
+src/app/ui/status_place.rs	13	B	就绪
+src/app/ui/status_place.rs	18	B	1:1 · 0 行
+src/app/ui/status_place.rs	23	B	1:1 · 4 行
+src/app/ui/status_place.rs	50	B	{} 项
+src/app/ui/status_place.rs	70	B	  ·  折行索引 {done}%
+src/app/ui/status_place.rs	79	B	  ·  搜索 {percent}%
+src/app/ui/status_place.rs	90	B	  ·  索引 {percent}%
+src/app/ui/status_place.rs	93	B	{}:{}  ·  {total_lines} 行{indexing}{scanning}{finding}
+src/app/ui/status_place.rs	102	B	压缩包
+src/app/ui/status_place.rs	109	B	二进制
+src/app/ui/status_place.rs	114	B	默认
+src/app/ui/status_place.rs	117	B	文本
+src/app/ui/status_place.rs	128	B	未保存  ·  
+src/app/ui/status_place.rs	134	B	二进制 · 只读  ·  
+src/app/ui/status_place.rs	145	B	只读 · 大文件（{megabytes:.0} MB）  ·  
+src/app/ui/status_place.rs	147	B	只读  ·  
+src/app/ui/status_place.rs	154	B	标签 {}  ·  
+src/app/ui/status_place.rs	163	B	{page} · {} 项  ·  {tabs}{} B
+src/app/ui/status_place.rs	225	B	磁盘 {disk} B
+src/app/ui/tabs.rs	82	B	关闭程序（所有标签都会关闭）
+src/app/ui/tabs.rs	83	B	最大化 / 还原
+src/app/ui/tabs.rs	84	B	最小化
+src/app/ui/tabs.rs	187	B	重命名
+src/app/ui/tabs.rs	191	B	关闭
+src/app/ui/tabs.rs	262	B	关闭这个标签
+src/app/ui/toolbar.rs	42	B	跳行
+src/app/ui/toolbar.rs	43	B	查找
+src/app/ui/toolbar.rs	44	B	自动折行
+src/app/ui/toolbar.rs	93	B	{}（{}）
+src/app/ui/typography.rs	49	B	等宽
+src/app/ui/typography.rs	50	B	衬线
+src/app/ui/typography.rs	51	B	无衬线
+src/app/ui/typography.rs	52	B	系统字体
+src/app/ui/unsaved_card.rs	1	B	有未保存的修改
+src/app/ui/unsaved_card.rs	27	B	压缩包内
+src/app/ui/unsaved_card.rs	38	B	有未保存的修改
+src/app/ui/unsaved_card.rs	41	B	关闭窗口会丢掉这 {count} 个文件的修改。
+src/app/ui/unsaved_card.rs	43	B	关闭这个标签会丢掉它的修改。
+src/app/ui/unsaved_card.rs	61	B	全部保存 (S)
+src/app/ui/unsaved_card.rs	61	B	保存 (S)
+src/app/ui/unsaved_card.rs	65	B	不保存 (D)
+src/app/ui/unsaved_card.rs	68	B	取消 (Esc)
+src/app/ui/window.rs	74	B	窗口移至 {} 字节附近（大文件按窗口编辑，跳行/查找会自动移动窗口）
+src/app/ui/frame/shell.rs	31	B	内部错误：这一帧被跳过（详情见 %TEMP%\\just-open-panic.log）
+src/app/view/binary_body.rs	31	B	这个文件看起来是二进制文件
+src/app/view/binary_body.rs	41	B	它的字节不是文字，所以这里没有可以编辑的内容。
+src/app/view/binary_body.rs	47	B	可以按十六进制看它的字节，或者换个能渲染它的配置。
+src/app/view/binary_body.rs	57	B	十六进制查看
+src/app/view/binary_body.rs	61	B	选择配置…
+src/app/view/viewer_metrics.rs	145	B	Ag国
+src/app/view/viewer_metrics.rs	151	B	中中中中中
+src/app/view/view_snapshot.rs	149	B	文本
+src/app/view/view_snapshot.rs	151	B	文本
+src/configure/aspect.rs	22	C	只读
+src/configure/aspect.rs	23	C	编辑
+src/configure/csv.rs	59	C	表格
+src/configure/hex.rs	54	C	这个文件是空的
+src/configure/hex.rs	150	C	读不出这些字节：{error}
+src/configure/hex.rs	217	C	十六进制
+src/configure/image.rs	68	C	归档内的图片暂不支持显示
+src/configure/image.rs	176	C	图片
+src/configure/image.rs	223	C	缩放 %
+src/configure/json.rs	73	C	JSON 解析失败：{error}
+src/configure/json.rs	109	C	… 其余 {hidden} 项未展开
+src/configure/json.rs	119	C	复制路径
+src/configure/json.rs	123	C	复制值
+src/configure/json.rs	138	C	第 {} 行第 {} 列：{reason}
+src/configure/mappings.rs	50	C	第 {} 行没有 `=`：{line}
+src/configure/mappings.rs	56	C	第 {} 行缺少 `后缀.` 前缀：{line}
+src/configure/mappings.rs	63	C	后缀 `{suffix}` 的 engine 写了两次，取第一次
+src/configure/mappings.rs	72	C	后缀 `{suffix}` 的 `{field}` 不是数字：{value}
+src/configure/mappings.rs	85	C	默认
+src/configure/mappings.rs	86	C	纯文本
+src/configure/mappings.rs	86	C	高亮
+src/configure/mappings.rs	86	C	默认
+src/configure/mappings.rs	91	C	未知配置 `{name}`（后缀 `{suffix}`），已忽略
+src/configure/mappings.rs	108	C	后缀 `{suffix}` 的 `{key}` 不是 {} 的参数（可用：{}）
+src/configure/mappings.rs	118	C	后缀 `{suffix}` 没有 engine，参数已忽略
+src/configure/markdown_outline_panel.rs	83	C	无标题
+src/configure/mod.rs	59	C	纯文本
+src/configure/mod.rs	59	C	高亮
+src/configure/mod.rs	59	C	默认
+src/configure/overlay.rs	34	C	默认
+src/configure/svg.rs	91	C	归档内的 SVG 暂不支持渲染
+src/configure/svg.rs	125	C	SVG 渲染失败：{error}
+src/configure/svg.rs	253	C	缩放 %
+src/configure/text.rs	17	C	无
+src/configure/text.rs	17	C	纯文本
+src/configure/text.rs	64	C	默认
+src/configure/text.rs	125	C	只读
+src/configure/text.rs	174	C	默认
+src/configure/text.rs	175	C	只读
+src/configure/text.rs	253	C	纯文本
+src/configure/typography.rs	45	C	字号
+src/configure/typography.rs	52	C	字体
+src/configure/zoom_row.rs	18	C	现在的缩放比例：100% 是一个图像像素对一个点
+src/configure/zoom_row.rs	19	C	缩小，每次四分之一，最小 10%
+src/configure/zoom_row.rs	23	C	＋
+src/configure/zoom_row.rs	23	C	放大，每次四分之一，最大 400%
+src/configure/zoom_row.rs	30	C	原始大小
+src/configure/zoom_row.rs	30	C	回到 100%：一个图像像素对一个点
+src/configure/csv/draw.rs	143	C	点击按此列排序
+src/configure/csv/measure.rs	73	C	{total} 行 × {columns} 列（只显示前 {MAX_ROWS} 行）
+src/configure/csv/measure.rs	75	C	{total} 行 × {columns} 列
+src/configure/csv/measure.rs	78	C	　·　正在改这一格，Enter 确认，Esc 取消
+src/configure/csv/measure.rs	80	C	　·　第 {row} 行第 {} 列，Ctrl+C 复制
+src/configure/json/tree.rs	30	C	{{{} 项}}
+src/configure/json/tree.rs	54	C	[{} 项]
+src/configure/markdown/flow_code_row.rs	149	C	语言
+src/configure/markdown/format.rs	108	C	链接文本
+src/configure/markdown/format.rs	127	C	链接文本
+src/configure/markdown/format.rs	233	C	 列{} |
+src/configure/markdown/page_keys.rs	81	C	ccece'sce'sh...测试
+src/configure/markdown/picture.rs	91	C	图片
+src/configure/markdown/picture.rs	93	C	说明
+src/configure/markdown/picture.rs	97	C	图片的说明文字
+src/configure/markdown/picture.rs	101	C	地址
+src/configure/markdown/picture.rs	104	C	图片文件的路径或网址
+src/configure/markdown/picture.rs	116	C	替换
+src/configure/markdown/picture.rs	121	C	取消
+src/configure/markdown/side.rs	215	C	链接
+src/configure/markdown/side.rs	235	C	显示文本
+src/configure/markdown/side.rs	242	C	地址
+src/configure/markdown/side.rs	245	C	链接到现有网页
+src/configure/markdown/side.rs	259	C	插入
+src/configure/markdown/side.rs	264	C	取消
+src/configure/markdown/toolbar.rs	56	A	链接
+src/configure/markdown/toolbar.rs	56	A	把选区变成链接（Ctrl+K）
+src/configure/markdown/toolbar.rs	70	A	正文
+src/configure/markdown/toolbar.rs	70	A	标题 {level}
+src/configure/markdown/toolbar.rs	87	A	项目符号列表
+src/configure/markdown/toolbar.rs	91	A	编号列表
+src/configure/markdown/toolbar.rs	95	A	切换待办勾选
+src/configure/markdown/toolbar.rs	100	A	链接…
+src/configure/markdown/toolbar.rs	104	A	表格
+src/configure/markdown/toolbar.rs	105	A	插入 2 行 × 2 列
+src/configure/markdown/toolbar.rs	111	A	在下方加一行
+src/configure/markdown/toolbar.rs	112	A	删掉这一行
+src/configure/markdown/toolbar.rs	113	A	在左侧加一列
+src/configure/markdown/toolbar.rs	114	A	删掉这一列
+src/configure/markdown/toolbar.rs	123	A	左对齐
+src/configure/markdown/toolbar.rs	123	A	居中
+src/configure/markdown/toolbar.rs	123	A	右对齐
+src/configure/markdown/toolbar.rs	139	A	{rows} 行 × {cols} 列
+src/configure/markdown/toolbar.rs	148	A	在下方加一行
+src/configure/markdown/toolbar.rs	149	A	删掉这一行
+src/configure/markdown/toolbar.rs	150	A	在左侧加一列
+src/configure/markdown/toolbar.rs	151	A	删掉这一列
+src/configure/markdown/toolbar.rs	162	A	左对齐
+src/configure/markdown/toolbar.rs	162	A	居中
+src/configure/markdown/toolbar.rs	162	A	右对齐
+src/configure/markdown/toolbar.rs	196	A	按现在的文件重新排版页面
+src/configure/markdown/toolbar.rs	199	A	按现在的文件重新排版页面
+src/configure/plain/apply.rs	9	C	测试
+src/configure/plain/apply.rs	9	C	测试测试
+src/configure/plain/body.rs	320	C	第 {} 行太长（超过 {} 个字符），这一页改用横向滚动
+src/configure/plain/document_node.rs	18	C	{name} · 第 {} 行：{head}
+src/configure/plain/document_node.rs	19	C	第 {} 行：{head}
+src/configure/plain/strip.rs	62	C	普通
+src/configure/plain/strip.rs	63	C	扩展
+src/configure/plain/strip.rs	64	C	插入
+src/configure/plain/strip.rs	69	C	键位：Helix，{name}模式。i 插入，Esc 回普通；见 帮助 → 快捷键
+src/configure/plain/strip.rs	107	C	点击切换换行符
+src/configure/plain/strip.rs	116	C	点击切换到下一个适用配置
+src/configure/plain/keys/helix_menu.rs	65	A	打开文件…
+src/configure/plain/keys/helix_menu.rs	66	A	切换标签页…
+src/configure/plain/keys/helix_menu.rs	67	A	复制到剪贴板
+src/configure/plain/keys/helix_menu.rs	68	A	从剪贴板粘贴
+src/configure/plain/keys/helix_menu.rs	69	A	关闭这份列表
+src/configure/plain/keys/helix_menu.rs	84	A	跳到文件开头
+src/configure/plain/keys/helix_menu.rs	85	A	跳到文件结尾
+src/configure/plain/keys/helix_menu.rs	86	A	跳到行首
+src/configure/plain/keys/helix_menu.rs	87	A	跳到行尾
+src/configure/plain/keys/helix_menu.rs	88	A	跳到第一个非空白字符
+src/configure/plain/keys/helix_menu.rs	116	A	跳到配对的括号
+src/configure/plain/keys/helix_menu.rs	117	A	给选区加一层包围
+src/configure/plain/keys/helix_menu.rs	118	A	删掉包围
+src/configure/plain/keys/helix_menu.rs	119	A	换掉包围
+src/configure/plain/keys/helix_menu.rs	120	A	选中括号里面
+src/configure/plain/keys/helix_menu.rs	121	A	连括号一起选中
+src/configure/plain/keys/helix_menu.rs	314	A	space 没显示全
+src/mcp/mcp.rs	62	D	解析失败：不是合法的 JSON
+src/mcp/mcp.rs	73	D	还没有 initialize
+src/mcp/mcp.rs	112	D	不支持的方法：{other}
+src/mcp/mcp.rs	125	D	缺少 uri
+src/mcp/mcp.rs	138	D	标签
+src/mcp/mcp.rs	139	D	当前标签
+src/mcp/mcp.rs	140	D	当前标签的文本
+src/mcp/mcp.rs	141	D	上次查找的结果
+src/mcp/mcp.rs	193	D	没有这个工具：{name}
+src/mcp/mcp.rs	203	D	缺少参数 {argument}
+src/mcp/mcp.rs	208	D	{argument} 应该是字符串
+src/mcp/mcp.rs	213	D	{argument} 应该是整数
+src/mcp/mcp.rs	247	D	没有这个资源：{other}
+src/mcp/mcp_json.rs	37	B	搜索中
+src/mcp/mcp_subscribe.rs	37	B	没有这个资源：{uri}
+src/mcp/mcp_subscribe.rs	40	B	订阅表被别的线程占着
+src/mcp/mcp_tools.rs	31	D	用法：just-open --cmd <命令> [参数...]\n\n
+src/mcp/mcp_tools.rs	49	D	状态栏内容：光标行列、行数、编码、换行符、大小
+src/mcp/mcp_tools.rs	55	D	每个标签一行：序号、是否未保存、配置、路径
+src/mcp/mcp_tools.rs	61	D	打开或切到一个文件
+src/mcp/mcp_tools.rs	67	D	把光标移到第 N 行（1 基）
+src/mcp/mcp_tools.rs	73	D	在窗口里按键，像读者亲手按一样；`4C` 是逐字输入，`C-a` `A-;` 是组合键
+src/mcp/mcp_tools.rs	79	D	在当前文件里查找，返回命中数量与行列
+src/mcp/mcp_tools.rs	85	D	窗口最近一帧画了什么：可见行的文字、被选中的列段、主光标和其他光标的位置
+src/mcp/mcp_tools.rs	91	D	再次查看上次查找的结果（长文件还在扫时用它接着问）
+src/mcp/mcp_tools.rs	97	D	列出当前文件的声明与标题（只读；要开关大纲用 outline_on / outline_off）
+src/mcp/mcp_tools.rs	103	D	打开左侧大纲栏
+src/mcp/mcp_tools.rs	109	D	收起左侧大纲栏
+src/mcp/mcp_tools.rs	115	D	最近的消息，新的在前（level<TAB>text）
+src/mcp/mcp_tools.rs	123	D	读当前标签的文本：从第 from 行（1 基）到第 to 行，省略 to 读到末尾或 4000 行
+src/mcp/mcp_tools.rs	135	D	把第 index 个标签（0 基，与 tabs 的序号一致）切为当前标签
+src/mcp/mcp_tools.rs	141	D	设置文件的全文（分节，可直接写回 settings.conf）
+src/mcp/mcp_tools.rs	147	D	读一个设置值；值后面跟一个 TAB 与它来自哪里（设置文件还是某个预设）
+src/mcp/mcp_tools.rs	153	D	改一个设置值，空值删除后缀项（如 wrap=true、theme=dark、config_for.txt=Markdown）
+src/mcp/mcp_tools.rs	159	D	列出可挂载的预设：名称、是否已挂载、随程序提供还是自己写的、键数、说明
+src/mcp/mcp_tools.rs	165	D	列出可用的语法包文件：语法名、随程序提供还是自己放的、路径；解析失败的名字是 —
+src/mcp/mcp_tools.rs	171	D	挂载一个预设（追加到最后，因此可覆盖先前挂载的值），立即生效
+src/mcp/mcp_tools.rs	177	D	卸载一个预设，文件保留
+src/mcp/mcp_tools.rs	183	D	删除一个自己写的预设并卸载它（随程序提供的只能卸载）
+src/mcp/mcp_tools.rs	189	D	列出已导入的包：名称、说明、各自带几个预设与几个语法
+src/mcp/mcp_tools.rs	195	D	导入一个 .justopen-pack：它的预设与语法落到读者的目录里，包本身留下作记录
+src/mcp/mcp_tools.rs	201	D	把一个导入过的包写回文件，交给别人
+src/mcp/mcp_tools.rs	207	D	删除一个导入的包，连同它放下的那些文件
+src/mcp/mcp_tools.rs	213	D	选中一段字节范围
+src/mcp/mcp_tools.rs	219	D	在第 row 行第 column 列插入文本（1 基行，0 基字符列）
+src/mcp/mcp_tools.rs	225	D	把字面量 query 全部替换为 text
+src/mcp/mcp_tools.rs	231	D	把当前标签切到某个配置（默认 / 只读 / Markdown …）
+src/mcp/mcp_tools.rs	237	D	指定当前后缀用什么语言高亮；空字符串恢复自动
+src/mcp/mcp_tools.rs	243	D	保存当前标签（外部改动未确认时会被拒绝一次）
+src/mcp/mcp_tools.rs	248	D	关闭当前标签
+src/mcp/mcp_tools.rs	252	D	撤销一步（走文档模型，不是控件）
+src/mcp/mcp_tools.rs	256	D	重做一步
+src/mcp/mcp_tools.rs	259	D	报告当前配置的字号与折行；给出 key（size / wrap）与 value 时改为设置
+src/mcp/mcp_tools.rs	273	D	折叠第 N 行（1 基）开头的块；已折叠则展开
+src/mcp/mcp_tools.rs	279	D	展开当前标签的所有折叠块
+src/mcp/mcp_tools.rs	283	D	退出 just-open
+src/text/renderer.rs	170	B	显卡驱动不可用，正在用 WARP 软件渲染（很慢）；可改用 --software 或 renderer = software
+src/text/renderer.rs	183	B	显卡驱动不可用，已改用 CPU 绘制重新打开（不依赖显卡驱动）。
+src/text/renderer.rs	186	B	改用 CPU 绘制失败：{reason}
+src/text/renderer.rs	192	B	这个后端打不开窗口，已改用 CPU 绘制重新打开（不依赖显卡驱动）。
+src/text/renderer.rs	195	B	改用 CPU 绘制失败：{reason}
+src/text/renderer.rs	301	B	这台机器上没有能画窗口的适配器
+src/text/snapshot.rs	3	B	未保存
+src/text/snapshot.rs	30	B	未保存
+src/text/syntax_packs.rs	86	B	0\t没有语法包\n
+src/theme/pack.rs	33	B	不是合法的 JSON：{error}
+src/theme/pack.rs	34	B	包的最外层应该是一个对象
+src/theme/pack.rs	38	B	包需要一个 name
+src/theme/pack.rs	46	B	{field} 应该是一个对象
+src/theme/pack.rs	48	B	{field}.{file} 应该是一段文本
+src/theme/pack.rs	112	B	读不出这个包：{error}
+src/theme/pack.rs	114	B	找不到设置文件所在的位置
+src/theme/pack.rs	117	B	{file} 是随程序提供的，包不能覆盖它
+src/theme/pack.rs	122	B	建不了 {folder}：{error}
+src/theme/pack.rs	123	B	写不进 {file}：{error}
+src/theme/pack.rs	126	B	建不了 manifests：{error}
+src/theme/pack.rs	128	B	记不下这个包：{error}
+src/theme/pack.rs	130	B	已导入 {}：{} 个预设，{} 个语法
+src/theme/pack.rs	139	B	找不到设置文件所在的位置
+src/theme/pack.rs	140	B	没有这个包：{name}
+src/theme/pack.rs	141	B	写不进 {}：{error}
+src/theme/pack.rs	147	B	找不到设置文件所在的位置
+src/theme/pack.rs	148	B	没有这个包：{name}
+src/theme/pack.rs	151	B	找不到设置文件所在的位置
+src/theme/pack.rs	156	B	删不掉这个包：{error}
+src/theme/pack.rs	179	B	0\t没有导入的包\n
+src/theme/pack.rs	186	B	{}\t{}\t{} 个预设，{} 个语法\n
+src/types/document.rs	48	B	未命名
+src/types/document.rs	49	B	未命名
