@@ -329,3 +329,42 @@ readonly-refused = { $reason }: to edit, pick an editable configuration on the l
 readonly-big = Opened read-only because the file is large
 readonly-view = This view is read-only
 readonly-big-chip = Large file ({ $megabytes } MB) opened read-only · click the configuration on the right to edit
+
+# Window buttons and tab menu.
+win-close-app = Close the program (every tab closes)
+win-maximize = Maximize / restore
+win-minimize = Minimize
+tab-rename = Rename
+tab-close = Close
+
+# JSON, images, the mode strip, links and zoom.
+json-bad-at = Line { $line }, column { $column }: { $reason }
+json-more-hidden = …and { $hidden ->
+    [one] one more item
+   *[other] { $hidden } more items
+} not expanded
+json-copy-path = Copy path
+json-copy-value = Copy value
+pic-image = Image
+pic-caption = Caption
+pic-caption-hint = What the image shows
+pic-url = Address
+pic-url-hint = The image’s path or web address
+dialog-replace = Replace
+dialog-insert = Insert
+dialog-cancel = Cancel
+strip-mode-normal = Normal
+strip-mode-extend = Extend
+strip-mode-insert = Insert
+strip-mode-hint = Keys: Helix, { $name } mode. i inserts, Esc returns to normal; see Help → Shortcuts
+strip-crlf-hint = Click to switch the line ending
+strip-config-hint = Click to switch to the next configuration that fits
+side-link = Link
+side-text = Text
+side-url = Address
+side-url-hint = Link to an existing web page
+zoom-hint = Current zoom: 100% is one image pixel per point
+zoom-out = Zoom out by a quarter, down to 10%
+zoom-in = Zoom in by a quarter, up to 400%
+zoom-fit = Actual size
+zoom-fit-hint = Back to 100%: one image pixel per point

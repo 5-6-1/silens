@@ -1,5 +1,6 @@
 //! The caption row and the tab strip.
 
+use crate::i18n;
 use crate::*;
 
 impl App {
@@ -79,9 +80,9 @@ impl App {
                 },
             );
             let response = response.on_hover_text(match (close, icon) {
-                (true, _) => "关闭程序（所有标签都会关闭）",
-                (false, "□") => "最大化 / 还原",
-                _ => "最小化",
+                (true, _) => i18n::t("win-close-app"),
+                (false, "□") => i18n::t("win-maximize"),
+                _ => i18n::t("win-minimize"),
             });
             if response.clicked() {
                 ctx.send_viewport_cmd(command);
@@ -184,11 +185,11 @@ impl App {
                             self.begin_rename(index);
                         }
                         response.context_menu(|ui| {
-                            if ui.button("重命名").clicked() {
+                            if ui.button(i18n::t("tab-rename")).clicked() {
                                 self.begin_rename(index);
                                 ui.close();
                             }
-                            if ui.button("关闭").clicked() {
+                            if ui.button(i18n::t("tab-close")).clicked() {
                                 close = Some(index);
                                 ui.close();
                             }
@@ -259,7 +260,7 @@ impl App {
                             egui::FontId::proportional(11.5),
                             if close_response.hovered() { theme::card() } else { theme::text3() },
                         );
-                        close_response.clone().on_hover_text("关闭这个标签");
+                        close_response.clone().on_hover_text(i18n::t("menu-close-tab"));
                         if !path.is_empty() {
                             response.clone().on_hover_ui(|ui| {
                                 ui.label(egui::RichText::new(&path).size(11.5).monospace());

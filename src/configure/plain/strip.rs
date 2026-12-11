@@ -3,6 +3,7 @@
 //! Split from the frame so that a message about a save no longer has to share a slot with the
 //! line and column: the reader who is watching a position keeps it while the note is up.
 
+use crate::i18n::{self, Val};
 use crate::{App, CONFIGURES, theme};
 
 /// The two bars' own paint: the readout keeps the chrome shade, the prompt row takes the paper
@@ -59,15 +60,13 @@ impl App {
             // hx spells the three modes in three characters at the far left of its status line;
             // the Chinese name rides along in the hover text, where it costs no width.
             let (code, name) = match mode {
-                crate::app::helix::Mode::Normal => ("NOR", "普通"),
-                crate::app::helix::Mode::Select => ("SEL", "扩展"),
-                crate::app::helix::Mode::Insert => ("INS", "插入"),
+                crate::app::helix::Mode::Normal => ("NOR", i18n::t("strip-mode-normal")),
+                crate::app::helix::Mode::Select => ("SEL", i18n::t("strip-mode-extend")),
+                crate::app::helix::Mode::Insert => ("INS", i18n::t("strip-mode-insert")),
             };
             status_ui
                 .label(egui::RichText::new(code).size(10.5).color(theme::accent()))
-                .on_hover_text(format!(
-                    "键位：Helix，{name}模式。i 插入，Esc 回普通；见 帮助 → 快捷键"
-                ));
+                .on_hover_text(i18n::tf("strip-mode-hint", &[("name", Val::Str(name.to_owned()))]));
         }
         // The message keeps its own slot, so the position beside it stays readable.
         // It is truncated rather than wrapped: a save prints the whole path, and a path longer
@@ -104,7 +103,7 @@ impl App {
                 let eol_label = if self.active_uses_crlf() { "CRLF" } else { "LF" };
                 if ui
                     .add(egui::Button::new(egui::RichText::new(eol_label).size(10.5)).frame(false))
-                    .on_hover_text("点击切换换行符")
+                    .on_hover_text(i18n::t("strip-crlf-hint"))
                     .clicked()
                 {
                     self.toggle_line_endings();
@@ -113,7 +112,7 @@ impl App {
             let config_name = CONFIGURES[self.resolved_config()].name();
             if ui
                 .add(egui::Button::new(egui::RichText::new(config_name).size(10.5)).frame(false))
-                .on_hover_text("点击切换到下一个适用配置")
+                .on_hover_text(i18n::t("strip-config-hint"))
                 .clicked()
             {
                 self.cycle_config();

@@ -6,6 +6,7 @@
 
 mod tree;
 
+use crate::i18n::{self, Val};
 use egui::{FontId, RichText, Ui};
 
 use super::{Identity, Render, RenderConfigure, View};
@@ -106,7 +107,9 @@ pub(crate) fn opens_by_default(depth: usize, children: usize) -> bool {
 /// A node with too many children says how many it did not draw.
 pub(crate) fn more_label(ui: &mut Ui, hidden: usize, scale: f32, palette: &crate::theme::Palette) {
     ui.label(
-        RichText::new(format!("… 其余 {hidden} 项未展开")).size(12.0 * scale).color(palette.text2),
+        RichText::new(i18n::tf("json-more-hidden", &[("hidden", Val::Num(hidden as f64))]))
+            .size(12.0 * scale)
+            .color(palette.text2),
     );
 }
 
@@ -116,11 +119,11 @@ pub(crate) fn copy_menu(
 ) {
     response.context_menu(|ui| {
         ui.label(RichText::new(path).size(12.0).color(palette.text2));
-        if ui.button("复制路径").clicked() {
+        if ui.button(i18n::t("json-copy-path")).clicked() {
             ui.ctx().copy_text(path.to_owned());
             ui.close();
         }
-        if ui.button("复制值").clicked() {
+        if ui.button(i18n::t("json-copy-value")).clicked() {
             ui.ctx().copy_text(value.to_owned());
             ui.close();
         }
@@ -135,7 +138,14 @@ fn parse(input: &str) -> Result<serde_json::Value, String> {
         // serde repeats the position in English at the end; the Chinese prefix says it.
         let reason = error.to_string();
         let reason = reason.split(" at line").next().unwrap_or(&reason);
-        format!("第 {} 行第 {} 列：{reason}", error.line(), error.column())
+        i18n::tf(
+            "json-bad-at",
+            &[
+                ("line", Val::Num(error.line() as f64)),
+                ("column", Val::Num(error.column() as f64)),
+                ("reason", Val::Str(reason.to_string())),
+            ],
+        )
     })
 }
 

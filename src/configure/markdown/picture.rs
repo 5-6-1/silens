@@ -4,6 +4,7 @@
 //! part is one replacement of that span — the page never holds a second copy of it. The dialog is
 //! drawn here and the answer is handed back, because only the host can reach the document.
 
+use crate::i18n;
 use crate::*;
 
 /// What the picture dialog is asking: the words a reader hears, and the file they name.
@@ -88,20 +89,22 @@ impl App {
                 .inner_margin(10.0);
             card.show(ui, |ui| {
                 ui.set_min_width(360.0);
-                ui.label(egui::RichText::new("图片").size(15.0));
+                ui.label(egui::RichText::new(i18n::t("pic-image")).size(15.0));
                 ui.add_space(6.0);
-                ui.label(egui::RichText::new("说明").size(12.0).color(theme::text2()));
+                ui.label(
+                    egui::RichText::new(i18n::t("pic-caption")).size(12.0).color(theme::text2()),
+                );
                 let alt = ui.add(
                     egui::TextEdit::singleline(&mut ask.alt)
                         .align(egui::Align2::LEFT_TOP)
-                        .hint_text("图片的说明文字")
+                        .hint_text(i18n::t("pic-caption-hint"))
                         .desired_width(f32::INFINITY),
                 );
                 ui.add_space(4.0);
-                ui.label(egui::RichText::new("地址").size(12.0).color(theme::text2()));
+                ui.label(egui::RichText::new(i18n::t("pic-url")).size(12.0).color(theme::text2()));
                 let url = egui::TextEdit::singleline(&mut ask.url)
                     .align(egui::Align2::LEFT_TOP)
-                    .hint_text("图片文件的路径或网址")
+                    .hint_text(i18n::t("pic-url-hint"))
                     .desired_width(f32::INFINITY);
                 let url = ui.add(url);
                 if !alt.has_focus() && !url.has_focus() && !url.lost_focus() {
@@ -113,12 +116,15 @@ impl App {
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
                     if ui
-                        .add_enabled(!ask.url.trim().is_empty(), egui::Button::new("替换"))
+                        .add_enabled(
+                            !ask.url.trim().is_empty(),
+                            egui::Button::new(i18n::t("dialog-replace")),
+                        )
                         .clicked()
                     {
                         replace = true;
                     }
-                    if ui.button("取消").clicked() {
+                    if ui.button(i18n::t("dialog-cancel")).clicked() {
                         cancel = true;
                     }
                 });

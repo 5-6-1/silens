@@ -4,6 +4,7 @@
 //! everything here reads and writes the buffer. The page is a projection of those bytes, never a
 //! second copy of them — a click edits the buffer, and the next frame redraws from it.
 
+use crate::i18n;
 use crate::*;
 
 /// What the link dialog is asking: the words the link shows, and where it points.
@@ -212,7 +213,7 @@ impl App {
     /// only it can reach the document. The dialog itself keeps no state of its own.
     pub(crate) fn link_modal(ctx: &egui::Context) -> Option<(String, String)> {
         let mut ask = ask(ctx)?;
-        let title = egui::RichText::new("链接").size(15.0);
+        let title = egui::RichText::new(i18n::t("side-link")).size(15.0);
         let mut insert = false;
         let mut cancel = false;
         // A card of our own rather than `egui::Modal`: the modal opens in a new layer that does not
@@ -232,17 +233,19 @@ impl App {
                 ui.set_min_width(360.0);
                 ui.label(title);
                 ui.add_space(6.0);
-                ui.label(egui::RichText::new("显示文本").size(12.0).color(theme::text2()));
+                ui.label(
+                    egui::RichText::new(i18n::t("side-text")).size(12.0).color(theme::text2()),
+                );
                 ui.add(
                     egui::TextEdit::singleline(&mut ask.text)
                         .align(egui::Align2::LEFT_TOP)
                         .desired_width(f32::INFINITY),
                 );
                 ui.add_space(4.0);
-                ui.label(egui::RichText::new("地址").size(12.0).color(theme::text2()));
+                ui.label(egui::RichText::new(i18n::t("side-url")).size(12.0).color(theme::text2()));
                 let url = egui::TextEdit::singleline(&mut ask.url)
                     .align(egui::Align2::LEFT_TOP)
-                    .hint_text("链接到现有网页")
+                    .hint_text(i18n::t("side-url-hint"))
                     .desired_width(f32::INFINITY);
                 let url = ui.add(url);
                 // The card is the only thing on screen that wants the keyboard while it is up.
@@ -256,12 +259,15 @@ impl App {
                 ui.horizontal(|ui| {
                     // 插入 stays disabled while the address is empty, the way Notepad's does.
                     if ui
-                        .add_enabled(!ask.url.trim().is_empty(), egui::Button::new("插入"))
+                        .add_enabled(
+                            !ask.url.trim().is_empty(),
+                            egui::Button::new(i18n::t("dialog-insert")),
+                        )
                         .clicked()
                     {
                         insert = true;
                     }
-                    if ui.button("取消").clicked() {
+                    if ui.button(i18n::t("dialog-cancel")).clicked() {
                         cancel = true;
                     }
                 });

@@ -278,3 +278,39 @@ readonly-refused = { $reason }：要编辑请用左边的配置换成可编辑�
 readonly-big = 大文件以只读方式打开
 readonly-view = 这个视图是只读的
 readonly-big-chip = 大文件（{ $megabytes } MB）以只读方式打开 · 需要编辑请点右侧配置
+
+# 窗口按钮与标签菜单。
+win-close-app = 关闭程序（所有标签都会关闭）
+win-maximize = 最大化 / 还原
+win-minimize = 最小化
+tab-rename = 重命名
+tab-close = 关闭
+
+# JSON、图片、模式条、链接与缩放。
+json-bad-at = 第 { $line } 行第 { $column } 列：{ $reason }
+json-more-hidden = … 其余 { $hidden } 项未展开
+json-copy-path = 复制路径
+json-copy-value = 复制值
+pic-image = 图片
+pic-caption = 说明
+pic-caption-hint = 图片的说明文字
+pic-url = 地址
+pic-url-hint = 图片文件的路径或网址
+dialog-replace = 替换
+dialog-insert = 插入
+dialog-cancel = 取消
+strip-mode-normal = 普通
+strip-mode-extend = 扩展
+strip-mode-insert = 插入
+strip-mode-hint = 键位：Helix，{ $name }模式。i 插入，Esc 回普通；见 帮助 → 快捷键
+strip-crlf-hint = 点击切换换行符
+strip-config-hint = 点击切换到下一个适用配置
+side-link = 链接
+side-text = 显示文本
+side-url = 地址
+side-url-hint = 链接到现有网页
+zoom-hint = 现在的缩放比例：100% 是一个图像像素对一个点
+zoom-out = 缩小，每次四分之一，最小 10%
+zoom-in = 放大，每次四分之一，最大 400%
+zoom-fit = 原始大小
+zoom-fit-hint = 回到 100%：一个图像像素对一个点
