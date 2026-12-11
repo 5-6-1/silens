@@ -160,7 +160,7 @@ Markdown 曾经有两个视图（源码 / 渲染），被否决（m22146「蠢�
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 8 lib + 1432 bin 通过、2 ignored（下面「现行 release」是这一轮的产物）。
 - 测试脚手架只有一个出处：`src/gui/harness.rs` 的 `app_with` / `frame` / `frame_after_keys`，各测试模块写 `use super::harness::{app_with, frame};`，或按需改名（`frame_after_keys as frame`）。`window_frame`/`settle` 随「对照」的五个 follow 测试一起删了（它们是唯一用户，整窗加 `frame_body` 不再有调用者）。此前 16 份 `app_with`、25 份 `frame` 各有一点没打算的差别（有的多写一句 `active = 0`、有的少写、有的不设 Helix），`2c63a75` 收掉其中 11 个文件、净 −216 行；剩下的（`gui_caret_tests`/`gui_tests`/`gui_tutor_tests`/`gui_markdown_tests` 等）签名或内容真的不同，仍留在各自文件里。**注意 `settle` 画的是整窗（`app.frame_body`）而不是只有正文**：表格与图形那两页的「左列与主体互相认账」要它，只画正文会因为少了外壳那一层而永远不收敛（这一条改错过，三个用例红了）。
 - 上一版 release（`fc2e1ff` 记录的那一轮）当时以为未变：`target/release/just-open.exe` 18,748,416 字节、sha256 `3e107c23…` 与上一版逐字节相同。这一轮只做两件不产出新二进制的事：（一）**关掉 egui 的「Unaligned」调试叠加层**——读者在 debug 版里看到的、盖在标题上那个红框是 egui 自己的 `debug.show_unaligned`（默认 `cfg!(debug_assertions)`，见 `egui-0.37.0/src/ui.rs:3042`），不是本项目画的；`src/theme/theme.rs` 的 `apply` 里把它设为 `false`，release 里本来就是关的，所以二进制不变（提交 `9ab9d0e`）。（二）**量了滚动到底有多快**：用程序自带的 `JUST_OPEN_FRAMES=<文件>` 计时器（每 120 帧写一行 p50/p95/max，慢帧单独写一行），release、610 KB 的 Markdown（600 节标题＋段落＋表格＋代码块）、`PageDown` 连按 300 次：稳态 **p50 1.6–2.8 ms、p95 2.5–4.8 ms、最慢 5.7 ms**；只有启动后第一帧 190–200 ms，而 20 字节的 `tiny.md` 同样是 190 ms，可见那不是 Markdown 的解析成本，是窗口首帧本身（字体图集等）。（**更正**：这段说「二进制不变」是错的——那行 `style.debug` 只在 debug 构建里存在，`cargo build --release` 当场失败，见下一条。）
-- 现行 release：`target/release/just-open.exe` 18,738,176 字节（2026-12-11 15:14），sha256 `7f72296c9dbb484b88147c3d266fe6f4ef2733507745ab50264f502f50c45109`（**RTL 行：绘制 + 光标 + 命中 + 选区**，见第四十四节。8 lib + 1439 bin + 2 ignored 全绿，提交 `64a1800`）
+- 现行 release：`target/release/just-open.exe` 18,704,896 字节（2026-12-11 21:59），sha256 `489425545e09c57c8b23c10e5d2cc0a1c25a76d8abeef2be60adb086b7d70255`（**混排 run 逐 run 整形 + RTL 基行贴右缘**，见第四十八节。8 lib + 1455 bin + 2 ignored 全绿，提交 `8c9b574`）
 - 上一版 release：`target/release/just-open.exe` 18,733,568 字节（2026-12-11 14:19），sha256 `896c5842489c5def6a4b984d10a3f492cfaae0a631e740fa0cef8973b85c17a0`（vendor epaint + `Galley::mirror_rows`，见第四十三节）
 - 上一版 release：`target/release/just-open.exe` 18,733,568 字节（2026-12-11 13:44），sha256 `03927e392395fcbf370af55b452d1a7309bc06e252e5819d292cbd9995883018`（**P1.5a 的 run 表** `text::bidi::visual_runs` + 5 例；见第四十二节）
 - 上一版 release：`target/release/just-open.exe` 18,733,568 字节（2026-12-11 13:08），sha256 `509f2513…`（P1.5a 第二步「真的画出来」试过并撤回，原委见第四十一节：码点反转对阿拉伯文错误、混排行有方框；绘制回退到 `cec0c09` 的状态，只保留 `fonts.rs` 的 Segoe 脚本兜底。8 lib + 1432 bin 全绿）
@@ -1740,8 +1740,10 @@ run 用自己的逻辑文本整形**（所以阿拉伯文拿到的是连写形�
 测试 `drawn_runs_shape_each_run_from_its_own_logical_text` 钉住两条不变量：每个交给整形器的
 run 都是输入的连续切片（绝不反序），以及各 run 首尾相接。
 
-**仍然存在的偏差**：混排行的基方向是右到左时（第一强字符是希伯来/阿拉伯文），整行仍从左缘开始
-排，没有像纯 RTL 行那样贴右缘。要修得让 `visual_runs` 的基方向参与摆放，留待下一段。
+**基方向已参与摆放（`8c9b574`）**：`viewer_mixed::shift(text, left, right, width)` 在首强字符为
+右到左时返回 `right - width - left`，绘制（`viewer_rows` 的 run 位移）、光标（`viewer_cues` 的 x）、
+命中（`viewer_hit` 的 target 反向减）、选区（`viewer_selection` 的 x1/x2）四处按同一增量平移，
+所以混排的 RTL 基行现在与纯 RTL 行一样贴右缘，而画与点仍取自同一份映射。
 
 **没走的那条路**：`apply_visual_levels` 仍留在 vendor 里，但按字形层级重排的前提是「一字符对应
 一字形」，用 egui 自带字体实测不成立（`"אבג abc"` 7 个字符落下 13 个字形，`glyph.chr` 序列是
@@ -1751,21 +1753,23 @@ release：18,696,704 字节，sha256
 `fcc7ae7753664a52faff3c2ff9ada94ea8ccebe453c45e8c1bc4d7d8d3ff2935`（上一版 18,693,632 字节、
 `f0302c6f407084aa609da8516fe31a379868e5173ae6774fd0c4f339a8c0e74f` 只含四类控件）。
 
-### 四十八、混排 run 的地基（P1.5b，未接线）
+### 四十九、RTL 基方向参与摆放，混排的最后一块拼上（`8c9b574`）
 
-`vendor/epaint` 里给 `Galley` 加了 `apply_visual_levels(&[Vec<u8>])`：UAX #9 的 L2——从最高层往下，
-把每一段「层级 ≥ 当前层」的连续字形反序，然后按视觉顺序重排每个字形的 `pos.x` 并把它的四个顶点
-一起挪。形状一个都没变，只换位置，所以阿拉伯文的连写在逻辑序整形时已经定好，不会被拆成孤立形。
+第四十八节留下的偏差——「混排行基方向是右到左时整行仍从左缘排」——现在没有了。
 
-测试 `src/text/bidi_galley_tests.rs::levels_reverse_only_the_stretch_that_asks_for_it` 用
-`"abcdef"` 加手写层级 `[0,0,1,1,0,0]`，只中间两个换位，行宽不变、图集矩形集合不变。
-
-**为什么还没接进画家**：`levels` 表要按字形给层级，前提是「一字符对应一字形」——`Row.glyphs` 的
-文档就是这么写的，但用 egui 自带字体实测不成立：`"אבג abc דהו"` 11 个字符落下 **21 个字
-形**（等宽族没有希伯来文，回退字体把每个字符拆成了多个）。按字符计数推字形位置会错位，层级表
-就会落错字形。接线的正确前提是先拿到 shaper 的「字形 → 字符」映射，或者让回退链里有一个真
-正覆盖该文字的字体；两件事都不是这一轮能安全落地的，所以本轮只提交可验证的地基，`viewer_mixed`
-的现有路径（按 run 重排字符串，顺序对、混排里的阿拉伯文用孤立形）保持不变。
-
-release：18,704,384 字节，sha256
-`22d1bf0ac2361e1473820179ef6c1ca46bff09308c2ae20a7bc784f7cff538d4`。
+- **为什么只需平移原点**：一行混排的 run 已按视觉序从左往右摆好，右到左的段落要做的只是把整行
+  的**起点**移到右缘，run 之间的相对位置不变。所以 `viewer_mixed::shift(text, left, right, width)`
+  在首强字符为 RTL 时返回 `right - width - left`，否则 0；`right` 一律是
+  `clip.max.x - viewer_rtl::EDGE_MARGIN`。
+- **四处同一增量**（这正是第四十四节强调「一处都不能少」的那四处）：绘制 `viewer_rows` 把每个 run
+  的 x 加 `delta`；光标 `viewer_cues` 加 `delta`；命中 `viewer_hit` 把 `target` 减 `delta`（它量的是
+  距行起点的距离，行起点右移等于目标左移）；选区 `viewer_selection` 的 `x1`/`x2` 各加 `delta`。
+  纯 RTL 行仍走自己的镜像路径，`shift` 只在「混排且基方向 RTL」时非零，两条快路径不受影响。
+- **测试**：`a_right_to_left_paragraph_is_moved_to_the_right_edge`——`שלום abc` 得 `83.0`
+  （`100 - 7 - 10`）、`abc שלום` 得 0、纯数字行（无强字符）得 0。
+- **实机**（release，`%TEMP%\r.txt` 四行）：`שלום abc עולם` 与 `رقم 123 عربي` 两行贴右缘、
+  阿拉伯文连写保持、`abc שלום` 与 `1234567890` 仍在左缘，状态栏 `RTL · UTF-8`。
+- 门禁 8 lib + **1455** bin + 2 ignored、clippy `-D warnings` 零告警、fmt 通过；release
+  **18,704,896 字节 sha256 `489425545e09c57c8b23c10e5d2cc0a1c25a76d8abeef2be60adb086b7d70255`**。
+- 顺带修掉文档自身的重复：第四十八节曾整段出现两次（一次写「未接线」、一次写「已接进画家」），
+  现在合成一节，并在末尾记上这次收口。
