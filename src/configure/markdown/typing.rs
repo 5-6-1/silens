@@ -44,6 +44,7 @@ impl Typing {
         self.text.clear();
         let (rect, _) = ui.allocate_exact_size(egui::Vec2::ZERO, egui::Sense::click());
         let field = egui::TextEdit::singleline(&mut self.text)
+            .align(egui::Align2::LEFT_TOP)
             .id(self.id)
             .frame(egui::Frame::NONE)
             .desired_width(0.0)

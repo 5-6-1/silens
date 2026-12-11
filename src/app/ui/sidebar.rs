@@ -155,6 +155,7 @@ impl App {
         if let Some(sidebar) = self.sidebar.as_mut() {
             let response = search_ui.add(
                 egui::TextEdit::singleline(&mut sidebar.query)
+                    .align(egui::Align2::LEFT_TOP)
                     .frame(theme::field())
                     .id(egui::Id::unique("sidebar-query"))
                     .desired_width(search_rect.width())

@@ -73,6 +73,7 @@ impl App {
                     let query = ui.add_sized(
                         [FIELD_W, ROW],
                         egui::TextEdit::singleline(&mut self.find.query)
+                            .align(egui::Align2::LEFT_TOP)
                             .frame(theme::field())
                             .id(egui::Id::unique("find-query"))
                             .hint_text("查找内容"),
@@ -170,6 +171,7 @@ impl App {
                         ui.add_sized(
                             [FIELD_W, ROW],
                             egui::TextEdit::singleline(&mut self.find.replace)
+                                .align(egui::Align2::LEFT_TOP)
                                 .frame(theme::field())
                                 .hint_text("替换为"),
                         );

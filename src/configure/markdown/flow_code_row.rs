@@ -139,6 +139,7 @@ pub(super) fn row(
         text = current.clone();
     }
     let field = egui::TextEdit::singleline(&mut text)
+        .align(egui::Align2::LEFT_TOP)
         .id(id)
         .frame(egui::Frame::NONE)
         .desired_width(f32::INFINITY)

@@ -93,12 +93,14 @@ impl App {
                 ui.label(egui::RichText::new("说明").size(12.0).color(theme::text2()));
                 let alt = ui.add(
                     egui::TextEdit::singleline(&mut ask.alt)
+                        .align(egui::Align2::LEFT_TOP)
                         .hint_text("图片的说明文字")
                         .desired_width(f32::INFINITY),
                 );
                 ui.add_space(4.0);
                 ui.label(egui::RichText::new("地址").size(12.0).color(theme::text2()));
                 let url = egui::TextEdit::singleline(&mut ask.url)
+                    .align(egui::Align2::LEFT_TOP)
                     .hint_text("图片文件的路径或网址")
                     .desired_width(f32::INFINITY);
                 let url = ui.add(url);

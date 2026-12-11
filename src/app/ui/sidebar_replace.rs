@@ -32,6 +32,7 @@ impl App {
             };
             ui.add(
                 egui::TextEdit::singleline(&mut sidebar.replace)
+                    .align(egui::Align2::LEFT_TOP)
                     .frame(theme::field())
                     .id(egui::Id::unique("sidebar-replace-text"))
                     .desired_width(field_width)

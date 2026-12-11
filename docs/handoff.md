@@ -1642,7 +1642,7 @@ feature-gate 掉它等于删掉软件渲染这条路，所以按计划 **vendor 
 **验证**：`cargo fmt --check`、`clippy --all-targets -D warnings`、`test` 全绿——
 **8 lib + 1450 bin + 2 ignored**，一个测试都没有改。这一点比截图更有说服力：
 `src/gui/` 里的几何测试用真实字体量位置并断言具体坐标，它们在 0.38 下全部通过，
-说明排版没有位移。release **18,473,984 字节 sha256 `b4eee055bc4803e6b23e3c7bd9644d76ff967b50556394095c5b2f07b3bd0b0a`**。
+说明排版没有位移。release **18,473,984 字节 sha256 `7ccfec10f14d108e4f57361c09716e1053bc02b98e5c5c53288270ea139354ee`**。
 实机用 `docs/handoff.md`（1,617 行、含行号、反引号着色、标题层级）看过一页，版面正常。
 
 **六页比对的数字**（同一台机器、同一份设置、窗口 1100×720 逻辑点／2200×1440 像素；0.37 基线由
@@ -1663,4 +1663,13 @@ feature-gate 掉它等于删掉软件渲染这条路，所以按计划 **vendor 
 `TableStyle`（默认 `Margin::symmetric(4, 2)`），`Column::auto()` 按新口径算宽，最后一列被截成
 `not`/`sec`/`thir`。按计划把它钉死为 `egui::Margin::ZERO`（`csv/draw.rs`），改后墨迹总量
 21,948 → 22,015（差 0.3%，即截断消失）、IoU 0.762 → 0.792。
+
+**单行输入框的垂直居中**：0.38 给 `TextEdit` 加了 `fn default_align(multiline)`，单行取
+`Align2::LEFT_CENTER`（`builder.rs:100`），`vertical_align` 同时被标为 deprecated 改叫 `align`。
+0.37 的 `align` 默认 `None`，落回 `LEFT_TOP`——0.37 自己的注释写着「The default `align` is
+`LEFT_TOP`, which keeps multi line text edits unchanged」。所以这会让单行输入框里的字整体下移
+约半个内边距。项目里单行输入框 15 处（改名/替换、查找栏、跳到行、快速打开、侧栏查找与替换、
+语法表、图片替换、CSV 单元格编辑、外观里的字体搜索、代码行内编辑），全部显式
+`.align(egui::Align2::LEFT_TOP)`，回到 0.37 的落点。
+
 

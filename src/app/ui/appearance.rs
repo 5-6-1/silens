@@ -201,6 +201,7 @@ impl App {
                     visuals.widgets.active.bg_stroke = egui::Stroke::NONE;
                     ui.add(
                         egui::TextEdit::singleline(&mut self.font_query)
+                            .align(egui::Align2::LEFT_TOP)
                             .hint_text("搜索字体名")
                             .desired_width(f32::INFINITY),
                     );

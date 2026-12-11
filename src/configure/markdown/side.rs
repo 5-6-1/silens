@@ -233,10 +233,15 @@ impl App {
                 ui.label(title);
                 ui.add_space(6.0);
                 ui.label(egui::RichText::new("显示文本").size(12.0).color(theme::text2()));
-                ui.add(egui::TextEdit::singleline(&mut ask.text).desired_width(f32::INFINITY));
+                ui.add(
+                    egui::TextEdit::singleline(&mut ask.text)
+                        .align(egui::Align2::LEFT_TOP)
+                        .desired_width(f32::INFINITY),
+                );
                 ui.add_space(4.0);
                 ui.label(egui::RichText::new("地址").size(12.0).color(theme::text2()));
                 let url = egui::TextEdit::singleline(&mut ask.url)
+                    .align(egui::Align2::LEFT_TOP)
                     .hint_text("链接到现有网页")
                     .desired_width(f32::INFINITY);
                 let url = ui.add(url);

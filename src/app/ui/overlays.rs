@@ -23,6 +23,7 @@ impl App {
                     ui.label("行号");
                     let field = ui.add(
                         egui::TextEdit::singleline(&mut self.goto_line)
+                            .align(egui::Align2::LEFT_TOP)
                             .id(egui::Id::unique("goto-input"))
                             .desired_width(90.0),
                     );

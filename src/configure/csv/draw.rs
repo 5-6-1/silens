@@ -182,6 +182,7 @@ impl Render for CsvRender {
                                             let response = ui.add_sized(
                                                 [ui.available_width(), 20.0],
                                                 egui::TextEdit::singleline(draft)
+                                                    .align(egui::Align2::LEFT_TOP)
                                                     .desired_width(f32::INFINITY)
                                                     .font(egui::TextStyle::Body),
                                             );

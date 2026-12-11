@@ -120,6 +120,7 @@ impl App {
                 ui.set_min_width(card_width);
                 let field = ui.add(
                     egui::TextEdit::singleline(&mut quick.query)
+                        .align(egui::Align2::LEFT_TOP)
                         .hint_text("输入文件名…")
                         .desired_width(f32::INFINITY)
                         .frame(theme::field()),

@@ -21,6 +21,7 @@ impl App {
             let edit = ui
                 .add(
                     egui::TextEdit::singleline(&mut value)
+                        .align(egui::Align2::LEFT_TOP)
                         .id(egui::Id::unique("syntax-hint"))
                         .desired_width(90.0)
                         .hint_text("自动"),
