@@ -1569,5 +1569,22 @@ RTL run 内 `x = run_x + (run_width - pos_from_cursor(offset))`，命中反过�
 **选区**：`viewer_selection::bands_one` 对纯 RTL 行改为从右缘量 `(right - hi_w, right - lo_w)`——选中逻辑前 3 个字
 得到的是最右侧那 3 个（实机 `1:4` 截图可见）。P1.5a 的单 run 部分到此闭合。
 
+### 混排（P1.5b）接下来要接的四处，一处都不能少
+
+顺序写在下面，是因为四处必须同一个提交：只接绘制会「画得对、点不准」，只接光标会「点得对、画不准」。
+
+1. **绘制**：`src/app/view/viewer_rows.rs` 的行绘制现在对整行 `viewer_rtl::shown(galley)` 调 `mirror_rows`。
+   混排行改为按 `viewer_mixed::layout` 的 `Placed` 逐个形状化（每个 run 单独 `fonts.layout` 自己的逻辑切片），
+   只有 `rtl` 的 run 走 `mirror_rows`，再按 `start` 依次 `galley` 落位；`gutter` 偏移照旧。
+2. **光标 x**：`viewer_rtl::caret_x`（vendor 侧在 `vendor/epaint/src/viewer_rs_rtl.rs`）现在假设「整行一个 run」。
+   混排要改成：先按逻辑光标字节找它落在哪个 `Placed`（`range.contains`），行内 x = `start + 行内偏移`，
+   `rtl` 的 run 用 `width - 行内偏移`。
+3. **命中**：`viewer_plain::index_at` 同一件事反过来——按屏幕 x 找 `Placed`，再在 run 内二分。
+4. **跨向选区带**：`viewer_selection::bands_one` 每个 run 各出一条带，LTR 用 `start..start+width`，RTL 用镜像；
+   一个选区跨过方向边界时就自然撕成两条（这正是「撕裂」）。
+
+`viewer_mixed::layout` 的 `measure` 回调就是第 1 步的形状化函数，测试里用「一字一点」的假 measure——
+接线时换成 `fonts.glyph_width`/`galley.size()`，所以布局逻辑本身不必改。
+
 **仍未做**：P1.5b 的多 run 混排。第一步已落地（`src/app/view/viewer_mixed.rs`：`layout(text, measure) -> Vec<Placed>`
 按 `bidi::visual_runs` 的视觉序逐 run 累加 x，4 条单测钉住顺序与无缝；尚未接线到绘制/光标/命中/选区，提交 `d1eba3b`）。
