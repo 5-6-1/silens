@@ -301,3 +301,14 @@ hx-surround-remove = Remove the surrounding pair
 hx-surround-replace = Replace the surrounding pair
 hx-select-inside = Select inside the brackets
 hx-select-around = Select the brackets too
+
+# Saving.
+save-not-text = This file is not text, so there is nothing to save
+save-not-loaded = This file has not finished loading; save it once it is in
+save-archive-member = This is a member of an archive and cannot be saved on its own
+save-changed-on-disk = The file changed on disk; save again to overwrite that change
+save-done = Saved { $path }
+save-settings-reloaded = Settings reloaded
+save-failed = Save failed: { $error }
+save-untitled = Untitled
+save-as-failed = Save as failed: { $error }

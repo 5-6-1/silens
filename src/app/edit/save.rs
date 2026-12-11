@@ -1,5 +1,6 @@
 //! Writing a tab back to disk: the one place a document becomes a file.
 
+use crate::i18n::{self, Val};
 use crate::*;
 
 /// Whether this path is the settings file, whose save has to be put into force at once.
@@ -25,43 +26,9 @@ impl App {
     }
 
     pub(crate) fn save(&mut self) {
-        // A binary page holds no text: its bytes were never decoded, so the window is empty and
-        // writing it would erase the file. `--cmd save` reached this path and turned a 12-byte
-        // PNG into 0 bytes while answering "已保存"; a save that cannot mean anything has to
-        // say so instead of writing an empty string.
-        if self.state.get(self.active).is_some_and(|state| state.file.binary == Some(true)) {
-            let message = "这个文件不是文本，没有可保存的内容".to_owned();
-            self.notice_info(message.clone());
-            self.notice_error(message);
-            return;
-        }
-        // A tab whose text was never read in — a restored session still waiting for its
-        // `pending_load`, or a page the reader has not scrolled to yet — holds an empty model.
-        // Writing it would turn a real file into nothing, which is the same accident the binary
-        // case above was: "已保存" answering a file that no longer has its bytes.
-        // An editor model counts as read in: it holds the whole text the reader is working on.
-        let has_model =
-            self.state.get(self.active).is_some_and(|state| state.edit.editor.is_some());
-        let unread = !has_model
-            && self.tabs.get(self.active).is_some_and(|doc| {
-                doc.size() > 0
-                    && matches!(doc.data(), Data::Text(text) if text.text.is_empty() && !text.eof)
-            });
-        if unread {
-            let message = "这个文件还没读进来，等它载入后再保存".to_owned();
-            self.notice_info(message.clone());
-            self.notice_error(message);
-            return;
-        }
-        // A member of an archive is read through its parent: writing it would mean rewriting the
-        // whole archive, which nothing here can do. Say so instead of answering "已保存" to
-        // nothing at all (and instead of `active_text` silently returning `None`).
-        if self
-            .tabs
-            .get(self.active)
-            .is_some_and(|doc| matches!(doc.source(), Source::Indirect(..)))
-        {
-            let message = "这是压缩包里的成员，不能单独保存".to_owned();
+        // Why a save would mean nothing is decided in `save_gate`, which is also where the tests
+        // that pin those refusals live.
+        if let Some(message) = super::save_gate::refusal(self) {
             self.notice_info(message.clone());
             self.notice_error(message);
             return;
@@ -95,7 +62,7 @@ impl App {
                 state.file.mtime = meta.modified().ok();
                 state.file.disk_len = meta.len();
             }
-            self.notice_info("文件在磁盘上被修改过；再按一次保存将覆盖外部改动".to_owned());
+            self.notice_info(i18n::t("save-changed-on-disk"));
             return;
         }
         let Some((path, text)) = self.active_text() else {
@@ -119,7 +86,10 @@ impl App {
         }
         match super::atomic::write_atomically(&path, &encoded) {
             Ok(()) => {
-                self.notice_info(format!("已保存 {}", path.display()));
+                self.notice_info(i18n::tf(
+                    "save-done",
+                    &[("path", Val::Str(path.display().to_string()))],
+                ));
                 if let Some(state) = self.state.get_mut(self.active) {
                     state.edit.dirty = false;
                     state.edit.saved =
@@ -140,14 +110,20 @@ impl App {
                 // editor and it takes effect" would only be true after a restart.
                 if is_settings(&path) {
                     self.reload_settings();
-                    self.notice_info("设置已重新载入".to_owned());
+                    self.notice_info(i18n::t("save-settings-reloaded"));
                 }
             }
             Err(error) => {
                 // A hint, not just `status`: a failed save that only touches the status line is
                 // invisible next to the position, and the `--cmd` answer said "ok saved".
-                self.notice_info(format!("保存失败：{error}"));
-                self.notice_error(format!("保存失败：{error}"));
+                self.notice_info(i18n::tf(
+                    "save-failed",
+                    &[("error", Val::Str(error.to_string()))],
+                ));
+                self.notice_error(i18n::tf(
+                    "save-failed",
+                    &[("error", Val::Str(error.to_string()))],
+                ));
             }
         }
     }
@@ -158,7 +134,7 @@ impl App {
         };
         let name = if self.state.get(self.active).is_some_and(|state| state.file.untitled) {
             // Untitled tabs default to the bare name; the extension is the user's choice.
-            "未命名".to_owned()
+            i18n::t("save-untitled")
         } else {
             path.file_name().map_or_else(
                 || "untitled.txt".to_owned(),
@@ -174,7 +150,7 @@ impl App {
     /// Write the active text and make the tab belong to the chosen file.
     fn save_as_to(&mut self, target: &std::path::Path) {
         if self.state.get(self.active).is_some_and(|state| state.file.binary == Some(true)) {
-            let message = "这个文件不是文本，没有可保存的内容".to_owned();
+            let message = i18n::t("save-not-text");
             self.notice_info(message.clone());
             self.notice_error(message);
             return;
@@ -215,12 +191,21 @@ impl App {
                         self.conflicts.remove(&self.active);
                         // The text has a file now; the crash copy it used to need is in the way.
                         self.forget_backup(self.active);
-                        self.notice_info(format!("已保存 {}", target.display()));
+                        self.notice_info(i18n::tf(
+                            "save-done",
+                            &[("path", Val::Str(target.display().to_string()))],
+                        ));
                     }
-                    Err(error) => self.notice_error(format!("另存失败：{error}")),
+                    Err(error) => self.notice_error(i18n::tf(
+                        "save-as-failed",
+                        &[("error", Val::Str(error.to_string()))],
+                    )),
                 }
             }
-            Err(error) => self.notice_error(format!("另存失败：{error}")),
+            Err(error) => self.notice_error(i18n::tf(
+                "save-as-failed",
+                &[("error", Val::Str(error.to_string()))],
+            )),
         }
     }
 }

@@ -253,3 +253,14 @@ hx-surround-remove = 删掉包围
 hx-surround-replace = 换掉包围
 hx-select-inside = 选中括号里面
 hx-select-around = 连括号一起选中
+
+# 保存。
+save-not-text = 这个文件不是文本，没有可保存的内容
+save-not-loaded = 这个文件还没读进来，等它载入后再保存
+save-archive-member = 这是压缩包里的成员，不能单独保存
+save-changed-on-disk = 文件在磁盘上被修改过；再按一次保存将覆盖外部改动
+save-done = 已保存 { $path }
+save-settings-reloaded = 设置已重新载入
+save-failed = 保存失败：{ $error }
+save-untitled = 未命名
+save-as-failed = 另存失败：{ $error }
