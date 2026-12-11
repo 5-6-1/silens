@@ -89,6 +89,9 @@ impl Render for CsvRender {
                     };
                     let mut table = egui_extras::TableBuilder::new(ui)
                         .striped(true)
+                        // egui 0.38 made the cell margin part of `TableStyle` (4, 2 by default);
+                        // pin it to zero so the columns keep the width 0.37 gave them.
+                        .cell_margin(egui::Margin::ZERO)
                         .resizable(true)
                         .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
                         // The record's number, so a reader can say "row 3" and be understood. The
