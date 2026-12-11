@@ -85,6 +85,13 @@ impl App {
                 theme::text3(),
             );
         }
+        // A row is painted, not built from a widget, so nothing describes it to a screen reader
+        // unless we say what it is. The shortcut goes in the label: it is how the row is reached
+        // without a mouse, and a reader that only hears "隐藏侧栏" cannot tell how.
+        let name =
+            if shortcut.is_empty() { label.to_owned() } else { format!("{label} ({shortcut})") };
+        response
+            .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), &name));
         response.clicked()
     }
 

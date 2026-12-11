@@ -88,7 +88,12 @@ fn button(ui: &mut egui::Ui, tool: Tool, action: &mut Option<Action>) {
         tool.glyph(),
         if response.hovered() { theme::text() } else { theme::text2() },
     );
-    if response.on_hover_text(format!("{}（{}）", tool.label(), tool.shortcut())).clicked() {
+    // An icon button says nothing on its own: the glyph is a shape, not a word. The tooltip is
+    // not read out by a screen reader, so the name goes in as the widget's own label.
+    let name = format!("{}（{}）", tool.label(), tool.shortcut());
+    let response = response.on_hover_text(&name);
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), &name));
+    if response.clicked() {
         *action = Some(tool.action());
     }
 }

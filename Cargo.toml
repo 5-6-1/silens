@@ -19,7 +19,7 @@ clock = { path = "vendor/zed/clock" }
 # fallback for when the display driver is not there — Windows ships a software D3D12 adapter
 # (WARP), while OpenGL has no 2.0 software fallback at all. Without the second one a broken
 # display driver means no window at all.
-eframe = { version = "0.38", default-features = false, features = ["glow", "wgpu", "default_fonts"] }
+eframe = { version = "0.38", default-features = false, features = ["glow", "wgpu", "default_fonts", "accesskit"] }
 egui = "0.38"
 rfd = "0.17"
 

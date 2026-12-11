@@ -191,8 +191,12 @@ fn refresh_chip(ui: &mut egui::Ui) -> bool {
     }
     let colour = if hovered { crate::theme::text() } else { crate::theme::text2() };
     icons::paint(ui.painter(), icons::slot(rect, 3.0), Glyph::Refresh, colour);
-    response
+    let response = response
         .on_hover_cursor(egui::CursorIcon::PointingHand)
-        .on_hover_text("按现在的文件重新排版页面")
-        .clicked()
+        .on_hover_text("按现在的文件重新排版页面");
+    // Painted, not built: without a name a screen reader meets an unnamed custom box.
+    response.widget_info(|| {
+        egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), "按现在的文件重新排版页面")
+    });
+    response.clicked()
 }

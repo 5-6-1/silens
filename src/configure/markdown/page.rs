@@ -163,6 +163,19 @@ impl Page {
             let laid = map::blocks(&shown);
             self.drawn = flow::drawn(ui.ctx(), &laid, column, family, origin, body);
         }
+        // The page paints its links and pictures rather than building them from widgets, so without
+        // this a screen reader hears one anonymous block of text and cannot reach the address.
+        // Each one gets an empty-sense node: it takes no click — the page's own hit test follows
+        // the address — and only says what it is.
+        for (index, item) in self.drawn.iter().enumerate() {
+            let Some(url) = &item.run.url else { continue };
+            let id = ui.scope_id().with(("page-target", index));
+            let pictured = item.run.picture.is_some();
+            ui.interact(item.rect, id, egui::Sense::click()).widget_info(|| {
+                let role = if pictured { egui::Role::Image } else { egui::Role::Link };
+                egui::WidgetInfo::labeled(role, true, format!("{}: {url}", item.run.text))
+            });
+        }
         let mut commands = Vec::new();
         // Only a press on the page itself moves the caret. The toolbar, the outline and the menu
         // bar are all part of the same window, and a press there is not a request to move a cursor
