@@ -7,7 +7,7 @@
 //! paragraph whose letters are all right to left. A paragraph that mixes directions is P1.5b's
 //! job; `direction_of` is what it will ask first, and `reorder` says no rather than guessing.
 
-use unicode_bidi::BidiClass;
+use unicode_bidi::{BidiClass, BidiInfo, Level};
 
 /// The direction a paragraph is laid out in.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -54,6 +54,43 @@ pub(crate) fn is_pure_rtl(text: &str) -> bool {
         }
     }
     strong
+}
+
+/// One stretch of a paragraph that is drawn as a unit: a byte range of the *logical* text at one
+/// embedding level.
+/// Not called outside the tests yet: the painter reads this once epaint lets a shaped run's glyphs
+/// be re-ordered (see `docs/handoff.md`, 第四十二节). The table is the half that does not depend on
+/// that, and it is tested.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) struct Run {
+    pub(crate) range: std::ops::Range<usize>,
+    pub(crate) level: Level,
+}
+
+impl Run {
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) fn rtl(&self) -> bool {
+        self.level.is_rtl()
+    }
+}
+
+/// UAX #9's reordering, as something a painter can use: the runs of one paragraph in the order
+/// they are drawn, left to right.
+///
+/// Each run names a range of the *logical* text, so the caller shapes the run's own substring and
+/// gets Arabic's joining forms right — the reason a whole-paragraph reversal could not work. A
+/// paragraph whose levels are all even comes back as one left-to-right run, which is the common
+/// case and costs one shaping call.
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) fn visual_runs(text: &str) -> Vec<Run> {
+    let info = BidiInfo::new(text, None);
+    let Some(paragraph) = info.paragraphs.first() else {
+        return Vec::new();
+    };
+    let line = paragraph.range.clone();
+    let (levels, runs) = info.visual_runs(paragraph, line);
+    runs.into_iter().map(|range| Run { level: levels[range.start], range }).collect()
 }
 
 /// Whether a character belongs to a number for reordering: digits and the separators that sit

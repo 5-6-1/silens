@@ -57,3 +57,54 @@ fn a_paragraph_with_a_latin_word_is_left_for_the_mixed_pass() {
     // Punctuation and digits are not strong, so they do not make a paragraph mixed.
     assert_eq!(reorder("123"), None, "a paragraph with no letters has nothing to reverse");
 }
+
+#[test]
+fn a_latin_line_is_one_left_to_right_run() {
+    let runs = visual_runs("hello world");
+    assert_eq!(runs.len(), 1);
+    assert_eq!(runs[0].range, 0..11);
+    assert!(!runs[0].rtl());
+}
+
+#[test]
+fn a_hebrew_line_is_one_right_to_left_run() {
+    let text = "שלום עולם";
+    let runs = visual_runs(text);
+    assert_eq!(runs.len(), 1);
+    assert!(runs[0].rtl());
+    assert_eq!(runs[0].range, 0..text.len());
+}
+
+#[test]
+fn arabic_is_one_right_to_left_run() {
+    let runs = visual_runs("مرحبا بالعالم");
+    assert_eq!(runs.len(), 1);
+    assert!(runs[0].rtl());
+}
+
+#[test]
+fn a_latin_word_inside_a_hebrew_line_is_drawn_first() {
+    // The paragraph runs right to left, so visually the Hebrew word is at the right and the
+    // Latin word to its left: the Latin word is the first run in drawing order.
+    let text = "שלום hello";
+    let runs = visual_runs(text);
+    assert!(runs.len() >= 2, "{runs:?}");
+    let first = &runs[0];
+    assert!(!first.rtl());
+    assert_eq!(text[first.range.clone()].trim(), "hello");
+    let hebrew = runs.iter().rev().find(|run| run.rtl()).expect("a Hebrew run");
+    assert!(text[hebrew.range.clone()].contains('ש'));
+}
+
+#[test]
+fn a_number_keeps_its_digits_in_reading_order() {
+    // Level 2 puts the number back left to right inside a right-to-left line, so "123" must not
+    // reach the shaper as "321".
+    let text = "שלום 123";
+    let runs = visual_runs(text);
+    let digits = runs
+        .iter()
+        .find(|run| text[run.range.clone()].contains("123"))
+        .expect("a run holding the number");
+    assert_eq!(text[digits.range.clone()].trim(), "123");
+}
