@@ -1923,3 +1923,22 @@ release：18,696,704 字节，sha256
 release `target/release/just-open.exe` 18,870,784 字节 sha256
 `65df8d6dadc5ba18390609710432944d39e1725759988e320479b139aa39543c`；
 门禁 8 lib + 1465 bin + 2 ignored 全绿，clippy 零告警。
+
+## 五十六、2026-12-12 视图菜单、卡片与外壳错误
+
+- 视图菜单（`3fa1d10`）与「打开/保存/未保存」相关卡片（`1ba26aa`）进目录，`shortcuts`、
+  `rename`、`page-text`、`busy-*`、`drop-*`、`csv-*` 一并归位。工具栏的 `label()` 从
+  `&'static str` 改为 `String`——同一个按钮在 `menu.rs` 与 `toolbar.rs` 两处取词，键只有一份。
+- 修掉本批自己造的三处伤，都是机械改写留下的，教训写在这里免得再犯：
+  - `use crate::i18n…` 被插在 `//!` 模块文档之前（`edit_budget.rs`）与多行 `use crate::{…}`
+    内部（`window.rs`）——插入点必须落在**第一个条目之后**，不能按「第一个空行」猜；
+  - 同一键在两个批次里各追加一次（`page-text`），目录在启动时报 `Overriding`，
+    表现是**所有**用到目录的测试一起红——一条重复键足以让 1460 条测试全灭，所以先跑
+    `grep -c '^page-text'` 再跑测试比读栈快；
+  - `software_shell.rs` 涨到 360 行、越过 350 预算：抽出 `i18n::say(key, value)` 把两个
+    `Err` 臂各缩一行，回到 348 行。
+
+本批提交：`3fa1d10`（视图菜单）、`1ba26aa`（卡片与外壳错误）。
+release `target/release/just-open.exe` 18,924,544 字节 sha256
+`815eb6cb14c01dd46f9a701d9d1ccfaf48e47123b5468d73c54592395214eddc`；
+门禁 8 lib + 1467 bin + 2 ignored 全绿，clippy 零告警。
