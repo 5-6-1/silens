@@ -141,6 +141,15 @@ impl Canvas {
             _ => 0.0,
         };
         let target = x - self.gutter + self.x_offset - start_px;
+        // A right-to-left row is drawn from the right edge, mirrored: measure from the other
+        // end, or a click lands where the text would have been, not where it is.
+        let target = if super::viewer_rtl::pure(&chunk) {
+            let end = super::viewer_metrics::offset(ui, &chunk, &font, chunk.chars().count());
+            let right = self.clip.max.x - super::viewer_rtl::EDGE_MARGIN;
+            end - (right - x - self.gutter + self.x_offset - start_px)
+        } else {
+            target
+        };
         let local = super::viewer_metrics::column_at(ui, &chunk, &font, target);
         doc.index_of(row, base + local)
     }

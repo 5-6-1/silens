@@ -262,5 +262,13 @@ pub(crate) fn caret_x(
     let drawn: String =
         line_text.chars().skip(chunk_start).take(column_in - chunk_start + 1).collect();
     let within = column_in - chunk_start;
-    gutter + base_px - x_offset + super::viewer_metrics::offset(ui, &drawn, font, within)
+    let start = gutter + base_px - x_offset;
+    let x = start + super::viewer_metrics::offset(ui, &drawn, font, within);
+    if super::viewer_rtl::pure(&line_text) {
+        // The row hangs off the right edge with its glyphs mirrored, so a caret this far into
+        // the row sits at the same distance back from that edge.
+        let right = ui.clip_rect().max.x - super::viewer_rtl::EDGE_MARGIN;
+        return right - (x - start);
+    }
+    x
 }
