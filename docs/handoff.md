@@ -160,7 +160,8 @@ Markdown 曾经有两个视图（源码 / 渲染），被否决（m22146「蠢�
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 8 lib + 1432 bin 通过、2 ignored（下面「现行 release」是这一轮的产物）。
 - 测试脚手架只有一个出处：`src/gui/harness.rs` 的 `app_with` / `frame` / `frame_after_keys`，各测试模块写 `use super::harness::{app_with, frame};`，或按需改名（`frame_after_keys as frame`）。`window_frame`/`settle` 随「对照」的五个 follow 测试一起删了（它们是唯一用户，整窗加 `frame_body` 不再有调用者）。此前 16 份 `app_with`、25 份 `frame` 各有一点没打算的差别（有的多写一句 `active = 0`、有的少写、有的不设 Helix），`2c63a75` 收掉其中 11 个文件、净 −216 行；剩下的（`gui_caret_tests`/`gui_tests`/`gui_tutor_tests`/`gui_markdown_tests` 等）签名或内容真的不同，仍留在各自文件里。**注意 `settle` 画的是整窗（`app.frame_body`）而不是只有正文**：表格与图形那两页的「左列与主体互相认账」要它，只画正文会因为少了外壳那一层而永远不收敛（这一条改错过，三个用例红了）。
 - 上一版 release（`fc2e1ff` 记录的那一轮）当时以为未变：`target/release/just-open.exe` 18,748,416 字节、sha256 `3e107c23…` 与上一版逐字节相同。这一轮只做两件不产出新二进制的事：（一）**关掉 egui 的「Unaligned」调试叠加层**——读者在 debug 版里看到的、盖在标题上那个红框是 egui 自己的 `debug.show_unaligned`（默认 `cfg!(debug_assertions)`，见 `egui-0.37.0/src/ui.rs:3042`），不是本项目画的；`src/theme/theme.rs` 的 `apply` 里把它设为 `false`，release 里本来就是关的，所以二进制不变（提交 `9ab9d0e`）。（二）**量了滚动到底有多快**：用程序自带的 `JUST_OPEN_FRAMES=<文件>` 计时器（每 120 帧写一行 p50/p95/max，慢帧单独写一行），release、610 KB 的 Markdown（600 节标题＋段落＋表格＋代码块）、`PageDown` 连按 300 次：稳态 **p50 1.6–2.8 ms、p95 2.5–4.8 ms、最慢 5.7 ms**；只有启动后第一帧 190–200 ms，而 20 字节的 `tiny.md` 同样是 190 ms，可见那不是 Markdown 的解析成本，是窗口首帧本身（字体图集等）。（**更正**：这段说「二进制不变」是错的——那行 `style.debug` 只在 debug 构建里存在，`cargo build --release` 当场失败，见下一条。）
-- 现行 release：`target/release/just-open.exe` 18,733,568 字节（2026-12-11 14:19），sha256 `896c5842489c5def6a4b984d10a3f492cfaae0a631e740fa0cef8973b85c17a0`（**vendor epaint + `Galley::mirror_rows`**，见第四十三节。8 lib + 1439 bin + 2 ignored 全绿，提交 `dde2a7c`）
+- 现行 release：`target/release/just-open.exe` 18,738,176 字节（2026-12-11 15:14），sha256 `0922fdd23671c55c7543a2ec0523a58d76c1e23bfbf5750eadd2b5ae35af3b59`（**单 run RTL 行从右缘绘制**，见第四十四节。8 lib + 1439 bin + 2 ignored 全绿，提交 `b840498`）
+- 上一版 release：`target/release/just-open.exe` 18,733,568 字节（2026-12-11 14:19），sha256 `896c5842489c5def6a4b984d10a3f492cfaae0a631e740fa0cef8973b85c17a0`（vendor epaint + `Galley::mirror_rows`，见第四十三节）
 - 上一版 release：`target/release/just-open.exe` 18,733,568 字节（2026-12-11 13:44），sha256 `03927e392395fcbf370af55b452d1a7309bc06e252e5819d292cbd9995883018`（**P1.5a 的 run 表** `text::bidi::visual_runs` + 5 例；见第四十二节）
 - 上一版 release：`target/release/just-open.exe` 18,733,568 字节（2026-12-11 13:08），sha256 `509f2513…`（P1.5a 第二步「真的画出来」试过并撤回，原委见第四十一节：码点反转对阿拉伯文错误、混排行有方框；绘制回退到 `cec0c09` 的状态，只保留 `fonts.rs` 的 Segoe 脚本兜底。8 lib + 1432 bin 全绿）
 - 上一版 release：`target/release/just-open.exe` 18,733,568 字节（2026-12-11 11:49），sha256 `9eaecf05a43627de15fffce934c63bcd97a96a156dcbf3633075b3f59c3a5db1`（**P1.5a 第一步：段落方向**。egui 自己不排 bidi（epaint 的 `text_layout` 里还是 `TODO(emilk): heed bidi characters`），所以 `src/text/bidi.rs` 按 UAX #9 的 P2/P3 判段落基准方向：**第一个强字符**说了算（`L` → LTR，`R`/`AL` → RTL），一个强字符都没有就按 P3 的默认 LTR；LRM/RLM 这类显式标记自然生效。方向类的真值来自 `unicode-bidi`（本来就在树里，经 usvg 引入），这条依赖只是显式声明。`is_pure_rtl` 与 `reorder`（1 级整体反转 + 2 级把数字串再反转回来，使 `1,234` 不会被读成 `432,1`）已写好并逐条测过，但**还没有接到绘制上**——按「纯 RTL 才反转、混排留给 P1.5b」的分界，接的那一半要同时改绘制、命中与光标三处。这一轮只把 `direction_of` 接进状态条：当前行是 RTL 时事实栏多一个 `RTL`（实机：希伯来/阿拉伯两行显示、第三行 Latin 不显示）。6 条 bidi 测试。8 lib + 1431 bin 全绿，提交 `4074243`）
@@ -1547,3 +1548,20 @@ LTR 基从左缘往右；光标/命中/选区共用 `Vec<(逻辑区间, 屏幕�
 **下一步（接绘制）**：`viewer_rtl` 建放置表——`visual_runs` 给出视觉序；每个 run 用**逻辑子串**整形（`RowCache`
 以「行 + run 起点」为键），只有 RTL run 才 `mirror_rows` 一份用于**绘制副本**；测量仍用未镜像的 galley：
 RTL run 内 `x = run_x + (run_width - pos_from_cursor(offset))`，命中反过来查。
+
+## 四十四、2026-12-11 单 run 右到左的行从右缘画起
+
+`src/app/view/viewer_rtl.rs`：`pure(text)` 只认「整行就是一个 RTL run」（先用 `text::bidi::may_be_rtl` 按字符类
+快速排除，避免每行都跑 `BidiInfo`）；`shown(galley)` 克隆后 `mirror_rows()`。`viewer_rows` 里命中时改画
+`right - shown.size().x`（`right = canvas.clip.max.x - EDGE_MARGIN`，8px 不贴边）。
+
+**实机**（`%TEMP%\rtl.txt`：希伯来 / 阿拉伯 / 英文各一段）：希伯来与阿拉伯两行靠右且**字母连写保持**，
+英文行仍在左。状态栏显示 `RTL · UTF-8`。
+
+**排查教训**（重要，别再踩）：先前几轮判「整行空白」全是我截图的错——`GetWindowRect` 在 DPI 虚拟化下给出
+1100×720，而窗口实际是 2200×1440（scale 0.6364），`CopyFromScreen` 只抓到了左上四分之一，右缘的 RTL 文字
+根本不在图里。判定位置类问题一律用 wincu 的 `screenshot`（返回 `bounds`/`imageScale`）或应用自己打印的坐标，
+不要用 PowerShell 抓屏后肉眼估裁剪带。
+
+**未做**：光标/命中/选区仍按左对齐算——RTL 行上光标的 x 应取 `right - x_i`，命中应 `x_i = right - x`，
+选区带应 `[right - x_end, right - x_start]`。这是 P1.5a 的剩余部分。
