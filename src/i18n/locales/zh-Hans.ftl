@@ -264,3 +264,17 @@ save-settings-reloaded = 设置已重新载入
 save-failed = 保存失败：{ $error }
 save-untitled = 未命名
 save-as-failed = 另存失败：{ $error }
+
+# 未保存的修改与只读视图。
+unsaved-title = 有未保存的修改
+unsaved-in-archive = 压缩包内
+unsaved-cost-window = 关闭窗口会丢掉这 { $count } 个文件的修改。
+unsaved-cost-tab = 关闭这个标签会丢掉它的修改。
+unsaved-save-all = 全部保存 (S)
+unsaved-save = 保存 (S)
+unsaved-dont-save = 不保存 (D)
+unsaved-cancel = 取消 (Esc)
+readonly-refused = { $reason }：要编辑请用左边的配置换成可编辑的
+readonly-big = 大文件以只读方式打开
+readonly-view = 这个视图是只读的
+readonly-big-chip = 大文件（{ $megabytes } MB）以只读方式打开 · 需要编辑请点右侧配置

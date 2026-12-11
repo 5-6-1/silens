@@ -6,6 +6,7 @@
 //! the thing it is explaining — and then gets out of the way: it fades after a couple of seconds,
 //! and a click or a key dismisses it sooner.
 
+use crate::i18n::{self, Val};
 use crate::*;
 
 /// How long the chip stays before it fades out.
@@ -26,17 +27,17 @@ impl App {
     /// A key was refused: say why, in the place the reader will look for the answer.
     pub(crate) fn say_read_only(&mut self) {
         let reason = self.read_only_reason();
-        self.notice_info(format!("{reason}：要编辑请用左边的配置换成可编辑的"));
+        self.notice_info(i18n::tf("readonly-refused", &[("reason", Val::Str(reason))]));
     }
 
     /// Why this tab refuses input, in words that hold for the file in front of the reader.
     ///
     /// The strip used to call every read-only tab a big file — a 24-byte log came out as
     /// 「大文件（0 MB）」.
-    pub(crate) fn read_only_reason(&self) -> &'static str {
+    pub(crate) fn read_only_reason(&self) -> String {
         let big =
             self.tabs.get(self.active).is_some_and(|doc| doc.size() >= crate::READ_ONLY_BYTES);
-        if big { "大文件以只读方式打开" } else { "这个视图是只读的" }
+        if big { i18n::t("readonly-big") } else { i18n::t("readonly-view") }
     }
 
     /// Note that this tab opened read-only, once per tab.
@@ -75,7 +76,7 @@ impl App {
             return;
         };
         let megabytes = doc.size() as f64 / 1_048_576.0;
-        let text = format!("大文件（{megabytes:.0} MB）以只读方式打开 · 需要编辑请点右侧配置");
+        let text = i18n::tf("readonly-big-chip", &[("megabytes", Val::Num(megabytes))]);
         // Grey, not accent: it is a footnote about the badge beside it, not a call to action.
         theme::chip()
             .fill(theme::hover().gamma_multiply(alpha))
@@ -115,6 +116,10 @@ mod readonly_tests {
         let facts = app.facts_text();
         assert!(facts.contains("只读"), "the facts still say read-only: {facts}");
         assert!(!facts.contains("大文件"), "a 9-byte file is not large: {facts}");
-        assert_eq!(app.read_only_reason(), "这个视图是只读的");
+        assert_eq!(
+            app.read_only_reason(),
+            crate::i18n::render_in(crate::i18n::Locale::ZhHans, "readonly-view", &[])
+                .expect("the key")
+        );
     }
 }

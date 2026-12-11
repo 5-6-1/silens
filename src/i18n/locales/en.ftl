@@ -312,3 +312,20 @@ save-settings-reloaded = Settings reloaded
 save-failed = Save failed: { $error }
 save-untitled = Untitled
 save-as-failed = Save as failed: { $error }
+
+# Unsaved changes and read-only views.
+unsaved-title = Unsaved changes
+unsaved-in-archive = in an archive
+unsaved-cost-window = { $count ->
+    [one] Closing the window loses the change in one file.
+   *[other] Closing the window loses the changes in { $count } files.
+}
+unsaved-cost-tab = Closing this tab loses its changes.
+unsaved-save-all = Save all (S)
+unsaved-save = Save (S)
+unsaved-dont-save = Don’t save (D)
+unsaved-cancel = Cancel (Esc)
+readonly-refused = { $reason }: to edit, pick an editable configuration on the left
+readonly-big = Opened read-only because the file is large
+readonly-view = This view is read-only
+readonly-big-chip = Large file ({ $megabytes } MB) opened read-only · click the configuration on the right to edit

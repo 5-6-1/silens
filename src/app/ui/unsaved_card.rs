@@ -2,6 +2,7 @@
 //!
 //! Split out of `src/app/ui/overlays.rs`, which sits on its line budget.
 
+use crate::i18n::{self, Val};
 use crate::*;
 
 impl App {
@@ -24,7 +25,7 @@ impl App {
                             .parent()
                             .and_then(|parent| parent.file_name())
                             .map(|name| name.to_string_lossy().into_owned()),
-                        Source::Indirect(..) => Some("压缩包内".to_owned()),
+                        Source::Indirect(..) => Some(i18n::t("unsaved-in-archive")),
                     };
                     (doc.name().to_owned(), folder)
                 })
@@ -35,12 +36,12 @@ impl App {
         let mut choice = 0u8;
         egui::Modal::new(egui::Id::unique("unsaved-modal")).show(ctx, |ui| {
             ui.set_min_width(380.0);
-            ui.label(egui::RichText::new("有未保存的修改").size(15.0));
+            ui.label(egui::RichText::new(i18n::t("unsaved-title")).size(15.0));
             // What happens next, in words: the list said nothing about what closing costs.
             let cost = if closing_window {
-                format!("关闭窗口会丢掉这 {count} 个文件的修改。")
+                i18n::tf("unsaved-cost-window", &[("count", Val::Num(count as f64))])
             } else {
-                "关闭这个标签会丢掉它的修改。".to_owned()
+                i18n::t("unsaved-cost-tab")
             };
             ui.label(egui::RichText::new(cost).size(12.0).color(theme::text2()));
             ui.add_space(6.0);
@@ -58,14 +59,18 @@ impl App {
             });
             ui.add_space(12.0);
             ui.horizontal(|ui| {
-                let save_label = if closing_window { "全部保存 (S)" } else { "保存 (S)" };
+                let save_label = if closing_window {
+                    i18n::t("unsaved-save-all")
+                } else {
+                    i18n::t("unsaved-save")
+                };
                 if ui.button(save_label).clicked() {
                     choice = 1;
                 }
-                if ui.button("不保存 (D)").clicked() {
+                if ui.button(i18n::t("unsaved-dont-save")).clicked() {
                     choice = 2;
                 }
-                if ui.button("取消 (Esc)").clicked() {
+                if ui.button(i18n::t("unsaved-cancel")).clicked() {
                     choice = 3;
                 }
             });
