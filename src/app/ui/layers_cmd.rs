@@ -4,6 +4,7 @@
 //! it: the window must show the result at once, or the reader would have to restart to see whether
 //! the layer did anything.
 
+use crate::i18n;
 use crate::settings::Settings;
 
 impl crate::App {
@@ -22,7 +23,7 @@ impl crate::App {
             ));
         }
         if out.is_empty() {
-            out.push_str("0\t没有预设\n");
+            out.push_str("0\tno presets\n");
         }
         out
     }
@@ -30,7 +31,7 @@ impl crate::App {
     /// Mount `name`, last in the list so it corrects what is already there.
     pub(crate) fn attach(&mut self, name: &str) -> String {
         if crate::layers::find(name).is_none() {
-            return format!("error: 没有这个预设：{name}\n");
+            return format!("error: no such preset: {name}\n");
         }
         if self.settings.mount.iter().any(|mounted| mounted == name) {
             return format!("already mounted {name}\n");
@@ -59,10 +60,12 @@ impl crate::App {
     /// it comes back with the next install, so removing it would be a lie.
     pub(crate) fn remove(&mut self, name: &str) -> String {
         let Some(profile) = crate::layers::find(name) else {
-            return format!("error: 没有这个预设：{name}\n");
+            return format!("error: no such preset: {name}\n");
         };
         if profile.shipped {
-            return format!("error: {name} 是随程序提供的，只能卸载不能删除\n");
+            return format!(
+                "error: {name} ships with the program; it can be uninstalled but not removed\n"
+            );
         }
         let _ = std::fs::remove_file(&profile.dir);
         let mount = self
@@ -92,7 +95,7 @@ impl crate::App {
     pub(crate) fn open_settings(&mut self) {
         match crate::settings::path() {
             Some(path) => self.open(path),
-            None => self.notice_info("这台机器上没有设置文件可开".to_owned()),
+            None => self.notice_info(i18n::t("notice-no-settings-file")),
         }
     }
 

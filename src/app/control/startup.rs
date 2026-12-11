@@ -189,8 +189,12 @@ pub(crate) fn rule_values(
 /// and the raw error says nothing a reader can act on.
 pub(crate) fn explain_launch_failure(error: &eframe::Error) {
     if format!("{error:?}").contains("opengl") {
-        eprintln!("无法创建 OpenGL 上下文：显卡驱动或当前显示输出不支持 OpenGL 2.0 以上。\n");
-        eprintln!("可以尝试：改用独立显卡输出；重新插拔/切换显示器；重启后稍等片刻再打开。");
+        eprintln!(
+            "cannot create an OpenGL context: the GPU driver or the current display output does not support OpenGL 2.0 or later.\n"
+        );
+        eprintln!(
+            "Things to try: switch to the discrete GPU output; reseat or switch the monitor; wait a moment after a restart."
+        );
     }
 }
 

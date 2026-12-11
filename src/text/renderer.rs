@@ -166,9 +166,7 @@ pub(crate) fn open(app: crate::App) -> eframe::Result<()> {
                 ));
             }
             if software {
-                app.notice_info(
-                    "显卡驱动不可用，正在用 WARP 软件渲染（很慢）；可改用 --software 或 renderer = software",
-                );
+                app.notice_info(crate::i18n::t("notice-software-render"));
             }
             Ok(Box::new(app) as Box<dyn eframe::App>)
         }),
@@ -180,19 +178,21 @@ pub(crate) fn open(app: crate::App) -> eframe::Result<()> {
     if swapped.load(Ordering::SeqCst) {
         match relaunch_with(&["--software"]) {
             Ok(()) => {
-                eprintln!("显卡驱动不可用，已改用 CPU 绘制重新打开（不依赖显卡驱动）。");
+                eprintln!("no usable GPU driver; reopened with CPU drawing (no GPU driver needed)");
                 return Ok(());
             }
-            Err(reason) => eprintln!("改用 CPU 绘制失败：{reason}"),
+            Err(reason) => eprintln!("switching to CPU drawing failed: {reason}"),
         }
     }
     if may_paint_on_cpu && no_context(error) {
         match relaunch_with(&["--software"]) {
             Ok(()) => {
-                eprintln!("这个后端打不开窗口，已改用 CPU 绘制重新打开（不依赖显卡驱动）。");
+                eprintln!(
+                    "this backend cannot open a window; reopened with CPU drawing (no GPU driver needed)"
+                );
                 return Ok(());
             }
-            Err(reason) => eprintln!("改用 CPU 绘制失败：{reason}"),
+            Err(reason) => eprintln!("switching to CPU drawing failed: {reason}"),
         }
     }
     crate::app::startup::explain_launch_failure(error);
@@ -298,7 +298,7 @@ fn any_working_adapter(
             .is_some_and(|adapter| adapter.get_info().device_type == eframe::wgpu::DeviceType::Cpu),
         Ordering::Relaxed,
     );
-    chosen.ok_or_else(|| "这台机器上没有能画窗口的适配器".to_owned())
+    chosen.ok_or_else(|| "this machine has no adapter that can draw a window".to_owned())
 }
 
 #[cfg(test)]
@@ -309,7 +309,7 @@ mod tests {
     fn a_missing_gl_context_is_the_shape_we_fall_back_from() {
         assert!(says_no_context(r#"OpenGL(PainterError("egui_glow requires opengl 2.0+. "))"#));
         assert!(says_no_context(
-            "无法创建 OpenGL 上下文：显卡驱动或当前显示输出不支持 OpenGL 2.0 以上。"
+            "cannot create an OpenGL context: the GPU driver or the current display output does not support OpenGL 2.0 or later."
         ));
         assert!(!says_no_context("IO(Os { code: 2, kind: NotFound })"));
     }

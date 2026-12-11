@@ -400,3 +400,32 @@ session-some-lost = The last session lost { $count ->
    *[other] { $count } tabs
 }: { $list }
 list-sep = { ", " }
+
+# Panels, the find bar, the binary page and the software-render notice.
+outline-close = Close
+outline-title = Symbols · { $count ->
+    [one] one entry
+   *[other] { $count } entries
+}
+outline-empty = This file has no declarations to list
+outline-line = line { $line }
+find-hint = Search in the folder
+find-scanning = { $count -> 
+    [one] 1 match
+   *[other] { $count } matches
+} · searching…
+find-none = Nothing in the text or the names matches “{ $query }”
+find-done = { $count ->
+    [one] 1 match
+   *[other] { $count } matches
+} · { $files ->
+    [one] one file
+   *[other] { $files } files
+}
+binary-title = This looks like a binary file
+binary-not-text = Its bytes are not text, so there is nothing here to edit.
+binary-hint = You can look at the bytes in hexadecimal, or pick a configuration that renders it.
+binary-hex = Hex view
+binary-pick = Choose configuration…
+notice-no-settings-file = This machine has no settings file to open
+notice-software-render = No usable GPU driver; drawing in software with WARP (slow). Use --software or renderer = software

@@ -334,3 +334,20 @@ session-over-limit = { $over } 个标签超出 { $max } 的上限
 session-missing-files = { $missing } 个标签的文件已经不在了
 session-some-lost = 上次的会话少了 { $count } 个标签：{ $list }
 list-sep = { "，" }
+
+# 面板、查找条、二进制页与软件渲染提示。
+outline-close = 关闭
+outline-title = 符号大纲 · { $count } 项
+outline-empty = 这个文件里没有可列出的声明
+outline-line = { $line } 行
+find-hint = 在文件夹中搜索
+find-scanning = { $count } 处匹配 · 搜索中…
+find-none = 内容和文件名里都没有「{ $query }」
+find-done = { $count } 处匹配 · { $files } 个文件
+binary-title = 这个文件看起来是二进制文件
+binary-not-text = 它的字节不是文字，所以这里没有可以编辑的内容。
+binary-hint = 可以按十六进制看它的字节，或者换个能渲染它的配置。
+binary-hex = 十六进制查看
+binary-pick = 选择配置…
+notice-no-settings-file = 这台机器上没有设置文件可开
+notice-software-render = 显卡驱动不可用，正在用 WARP 软件渲染（很慢）；可改用 --software 或 renderer = software

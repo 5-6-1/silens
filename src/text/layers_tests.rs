@@ -140,7 +140,7 @@ fn the_layer_commands_mount_unmount_and_remove() {
 
     assert_eq!(
         app.attach("nothing-of-the-sort").trim_end(),
-        "error: 没有这个预设：nothing-of-the-sort"
+        "error: no such preset: nothing-of-the-sort"
     );
     let removed = app.remove("cli-layer");
     assert_eq!(removed.trim_end(), "removed cli-layer");
@@ -150,7 +150,7 @@ fn the_layer_commands_mount_unmount_and_remove() {
     std::fs::create_dir_all(&shipped).expect("the shipped directory");
     std::fs::write(shipped.join("comes-with.conf"), "font_size = 12\n").expect("a shipped profile");
     assert!(
-        app.remove("comes-with").contains("只能卸载不能删除"),
+        app.remove("comes-with").contains("can be uninstalled but not removed"),
         "a shipped profile is not the reader's to delete"
     );
     std::fs::remove_file(shipped.join("comes-with.conf")).ok();

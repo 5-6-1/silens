@@ -9,6 +9,7 @@
 //! log draws the same list. Two surfaces hanging over the text have to read as one family, and one
 //! helper is the only way to keep them that way.
 
+use crate::i18n::{self, Val};
 use crate::*;
 
 /// How much of a file the outline looks at. Enough for any source file a person wrote; a bound is
@@ -77,7 +78,7 @@ pub(crate) fn panel(
                                     theme::text3().gamma_multiply(if lifted { 1.0 } else { 0.55 }),
                                 ))
                                 .frame(false);
-                            if ui.add(cross).on_hover_text("关闭").clicked() {
+                            if ui.add(cross).on_hover_text(i18n::t("outline-close")).clicked() {
                                 reply.close = true;
                             }
                             // Right-to-left layout: add the actions in reverse so they
@@ -240,7 +241,7 @@ impl App {
         self.poll_outline();
         self.request_outline();
         let entries = self.active_outline();
-        let title = format!("符号大纲 · {} 项", entries.len());
+        let title = i18n::tf("outline-title", &[("count", Val::Num(entries.len() as f64))]);
         let inner = side.shrink2(egui::vec2(f32::from(PAD_X), 6.0));
         let mut column = ui.new_child(
             egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::top_down(egui::Align::Min)),
@@ -258,7 +259,7 @@ impl App {
                         egui::RichText::new("×").size(13.0).color(theme::text3()),
                     )
                     .frame(false);
-                    close = ui.add(cross).on_hover_text("关闭").clicked();
+                    close = ui.add(cross).on_hover_text(i18n::t("outline-close")).clicked();
                 });
             },
         );
@@ -269,14 +270,14 @@ impl App {
             |ui| {
                 if entries.is_empty() {
                     ui.label(
-                        egui::RichText::new("这个文件里没有可列出的声明")
+                        egui::RichText::new(i18n::t("outline-empty"))
                             .size(12.0)
                             .color(theme::text3()),
                     );
                     return;
                 }
                 for entry in &entries {
-                    let line = format!("{} 行", entry.line);
+                    let line = i18n::tf("outline-line", &[("line", Val::Num(entry.line as f64))]);
                     let kind = entry.kind.label();
                     if row(ui, true, Some(kind), &entry.text, Some(&line), theme::text()) {
                         jump = Some(entry.line);

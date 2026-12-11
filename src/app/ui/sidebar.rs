@@ -1,5 +1,6 @@
 //! The folder sidebar: listings, search, and the tree rows.
 
+use crate::i18n::{self, Val};
 use crate::*;
 
 /// One row of the folder tree.
@@ -159,7 +160,7 @@ impl App {
                     .frame(theme::field())
                     .id(egui::Id::unique("sidebar-query"))
                     .desired_width(search_rect.width())
-                    .hint_text("在文件夹中搜索"),
+                    .hint_text(i18n::t("find-hint")),
             );
             if response.changed() {
                 sidebar.typed = Some(std::time::Instant::now());
@@ -228,11 +229,17 @@ impl App {
                 .auto_shrink([false, false])
                 .show(&mut results_ui, |ui| {
                     let header = if running {
-                        format!("{} 处匹配 · 搜索中…", results.len())
+                        i18n::tf("find-scanning", &[("count", Val::Num(results.len() as f64))])
                     } else if results.is_empty() {
-                        format!("内容和文件名里都没有「{query}」")
+                        i18n::tf("find-none", &[("query", Val::Str(query.to_owned()))])
                     } else {
-                        format!("{} 处匹配 · {} 个文件", results.len(), scanned)
+                        i18n::tf(
+                            "find-done",
+                            &[
+                                ("count", Val::Num(results.len() as f64)),
+                                ("files", Val::Num(scanned as f64)),
+                            ],
+                        )
                     };
                     ui.label(egui::RichText::new(header).size(11.0).color(theme::text3()));
                     for (path, line, text) in &results {
