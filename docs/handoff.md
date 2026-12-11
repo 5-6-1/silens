@@ -1942,3 +1942,24 @@ release `target/release/just-open.exe` 18,870,784 字节 sha256
 release `target/release/just-open.exe` 18,924,544 字节 sha256
 `815eb6cb14c01dd46f9a701d9d1ccfaf48e47123b5468d73c54592395214eddc`；
 门禁 8 lib + 1467 bin + 2 ignored 全绿，clippy 零告警。
+
+## 五十七、2026-12-12 配置名与界面语言
+
+- 配置的**解析键**与**显示名**分开：`Configure::name()` 仍是磁盘上的 `默认/只读/表格/十六进制/图片`
+  （`[configuration]`、`--cmd config`、`by_name` 都按它解析），新增
+  `configure::display_name(name)` 查目录（`config-default/readonly/table/hex/image`）。`Aspect::label()`
+  也改成返回 `String`（`aspect-render/aspect-edit`）。四处显示点都改为显示名：标题栏芯片、
+  切换列表、状态栏那枚可点击的配置药丸（`plain/strip.rs`，之前单独写死 `name()`，切英文后它
+  是唯一还露中文的地方）、页面名（`status_place.rs`）与切换提示（`status.rs`）。
+- `UTF-8 有损`、`二进制` 这类**状态的词**早就在 `status_place::label_of` 里翻过了，编解码器名
+  （`UTF-8`、`GBK`）按码名原样穿过——库层（`src/encoding.rs`）不知道界面语言，翻译只能发生在
+  显示处，这一条别倒过来做。
+- 剩在非测试源码里的中文字面量已基本是**数据**（配置名、`mappings` 的 `纯文本/高亮` 别名、
+  `#` 注释样例）与**注释**；再要「清零」就得连磁盘键一起改名，那是破坏格式的改动，不做。
+- 测试钉住这个分界：`src/i18n/mod.rs::display_name_tests` 断言英文界面下显示 `Default`、
+  `by_name("默认")` 仍是 `PLAIN_CONFIG`、切回简中又显示 `默认`。
+
+本批提交：`1ba26aa`（卡片与外壳错误）、`2e0e2a0`（配置显示名）。
+release `target/release/just-open.exe` 18,926,592 字节 sha256
+`eae1a30f3ae14d9e8e11fc380065eb8f85f818b2688176df5a6615c76503e565`；
+门禁 8 lib + 1468 bin + 2 ignored 全绿，clippy 零告警。
