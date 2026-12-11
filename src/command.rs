@@ -106,16 +106,15 @@ impl Command {
             "tabs" => Self::Tabs,
             "status" => Self::Status,
             "open" if !rest.is_empty() => Self::Open(PathBuf::from(rest)),
-            "open" => Self::Usage("open 需要一个文件路径：open notes.md".to_owned()),
-            "goto" => rest
-                .parse::<usize>()
-                .map(Self::Goto)
-                .unwrap_or_else(|_| Self::Usage("goto 需要一个从 1 起的行号：goto 12".to_owned())),
+            "open" => Self::Usage("open needs a file path: open notes.md".to_owned()),
+            "goto" => rest.parse::<usize>().map(Self::Goto).unwrap_or_else(|_| {
+                Self::Usage("goto needs a line number from 1: goto 12".to_owned())
+            }),
             "find" if !rest.is_empty() => Self::Find(rest.to_owned()),
-            "find" => Self::Usage("find 需要一个搜索式：find 你好".to_owned()),
+            "find" => Self::Usage("find needs a search term: find hello".to_owned()),
             "matches" => Self::Matches,
             "view" if rest.is_empty() => Self::View,
-            "view" => Self::Usage("view 不带参数".to_owned()),
+            "view" => Self::Usage("view takes no arguments".to_owned()),
             "select" => {
                 // Two numbers, both byte offsets.
                 let mut parts = rest.split_whitespace();
@@ -124,7 +123,7 @@ impl Command {
                     parts.next().and_then(|end| end.parse().ok()),
                 ) {
                     (Some(start), Some(end)) => Self::Select(start, end),
-                    _ => Self::Usage("select 需要两个字节偏移：select 0 5".to_owned()),
+                    _ => Self::Usage("select needs two byte offsets: select 0 5".to_owned()),
                 }
             }
             "insert" => {
@@ -138,12 +137,16 @@ impl Command {
                     (Some(row), Some(column), Some(text)) if !text.is_empty() => {
                         Self::Insert(row, column, text.to_owned())
                     }
-                    _ => Self::Usage("insert 需要行号、列号和文本：insert 3 1 你好".to_owned()),
+                    _ => Self::Usage(
+                        "insert needs a line, a column and text: insert 3 1 hello".to_owned(),
+                    ),
                 }
             }
             "replace" => match rest.split_once(char::is_whitespace) {
                 Some((query, text)) => Self::Replace(query.to_owned(), text.to_owned()),
-                None => Self::Usage("replace 需要搜索式和替换文本：replace 旧 新".to_owned()),
+                None => Self::Usage(
+                    "replace needs a search term and a replacement: replace old new".to_owned(),
+                ),
             },
             // No name asks which configuration is in force, instead of looking like a typo.
             "config" => Self::Config(rest.to_owned()),
@@ -152,15 +155,15 @@ impl Command {
             "outline" => match rest {
                 "on" => Self::OutlinePanel(true),
                 "off" => Self::OutlinePanel(false),
-                _ => Self::Usage("outline 只能带 on 或 off：outline off".to_owned()),
+                _ => Self::Usage("outline takes on or off: outline off".to_owned()),
             },
             "history" if rest.is_empty() => Self::History(None),
             "history" => rest
                 .parse::<usize>()
                 .map(|count| Self::History(Some(count)))
-                .unwrap_or_else(|_| Self::Usage("history 需要一个条数：history 3".to_owned())),
+                .unwrap_or_else(|_| Self::Usage("history needs a count: history 3".to_owned())),
             "lang" if !rest.is_empty() => Self::Lang(rest.trim().to_owned()),
-            "lang" => Self::Usage("lang 的用法：lang auto / lang en / lang zh-Hans".to_owned()),
+            "lang" => Self::Usage("lang auto | lang en | lang zh-Hans".to_owned()),
             "settings" => match rest.split_once(char::is_whitespace) {
                 None if rest.is_empty() => Self::Settings,
                 Some(("get", key)) if !key.trim().is_empty() => {
@@ -188,26 +191,26 @@ impl Command {
                     (None, None) => Self::Read(None, None),
                     (Some(Ok(from)), None) if from > 0 => Self::Read(Some(from), None),
                     (Some(Ok(from)), Some(Ok(to))) if from > 0 => Self::Read(Some(from), Some(to)),
-                    _ => Self::Usage("read 的行号从 1 起：read 10 20".to_owned()),
+                    _ => Self::Usage("read takes line numbers from 1: read 10 20".to_owned()),
                 }
             }
             "tab" => rest
                 .parse::<usize>()
                 .map(Self::Tab)
-                .unwrap_or_else(|_| Self::Usage("tab 需要一个从 1 起的编号：tab 2".to_owned())),
+                .unwrap_or_else(|_| Self::Usage("tab needs a number from 1: tab 2".to_owned())),
             "typography" => match rest.split_once(' ') {
                 Some((key, value)) => match value.trim().parse() {
                     Ok(value) => Self::Typography(Some((key.trim().to_owned(), value))),
                     Err(_) => {
-                        Self::Usage("typography 的值需要一个数字：typography body 14".to_owned())
+                        Self::Usage("typography needs a number: typography body 14".to_owned())
                     }
                 },
                 // A bare `typography` asks for every value; `typography body` without a number
                 // used to be answered as that same question, dropping the key (#C11).
                 None if rest.is_empty() => Self::Typography(None),
-                None => {
-                    Self::Usage("typography 需要一个键和一个数字：typography body 14".to_owned())
-                }
+                None => Self::Usage(
+                    "typography needs a key and a number: typography body 14".to_owned(),
+                ),
             },
             "save" => Self::Save,
             "close" => Self::Close,
@@ -235,13 +238,13 @@ impl Command {
                 "" => Self::Fold(None),
                 rest => match rest.parse::<usize>() {
                     Ok(line) if line > 0 => Self::Fold(Some(line)),
-                    _ => Self::Usage("fold 只带一个从 1 起的行号：fold 12".to_owned()),
+                    _ => Self::Usage("fold takes one line number from 1: fold 12".to_owned()),
                 },
             },
             "unfold" => Self::Unfold,
             "quit" => Self::Quit,
             "keys" if !rest.is_empty() => Self::Keys(rest.to_owned()),
-            "keys" => Self::Usage("keys 需要键位：keys \"Ctrl+S\"".to_owned()),
+            "keys" => Self::Usage("keys needs a chord: keys \"Ctrl+S\"".to_owned()),
             _ => Self::Unknown(line.to_owned()),
         }
     }
