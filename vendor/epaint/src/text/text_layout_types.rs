@@ -1119,6 +1119,61 @@ impl Galley {
         }
     }
 
+    /// Reorder each row's glyphs into visual order from per-glyph embedding levels.
+    ///
+    /// `mirror_rows` can only reverse a whole row, which is right for a paragraph of one
+    /// direction. A row that mixes directions needs UAX #9's L2 instead: at each level, highest
+    /// first, reverse every contiguous stretch of glyphs at or above it. `levels[row][glyph]`
+    /// comes from `unicode-bidi`; a row with no entry, or with a length that does not match its
+    /// glyphs, is left alone.
+    ///
+    /// Added for just-open (`vendor/epaint`, see `docs/handoff.md` 第四十二节).
+    pub fn apply_visual_levels(&mut self, levels: &[Vec<u8>]) {
+        for (index, placed) in self.rows.iter_mut().enumerate() {
+            let Some(row_levels) = levels.get(index) else {
+                continue;
+            };
+            let row: &mut Row = std::sync::Arc::make_mut(&mut placed.row);
+            let Row {
+                glyphs, visuals, ..
+            } = row;
+            if row_levels.len() != glyphs.len() {
+                continue;
+            }
+            let mut order: Vec<usize> = (0..glyphs.len()).collect();
+            let highest = row_levels.iter().copied().max().unwrap_or(0);
+            for level in (1..=highest).rev() {
+                let mut start = 0;
+                while start < order.len() {
+                    if row_levels[order[start]] >= level {
+                        let mut end = start;
+                        while end < order.len() && row_levels[order[end]] >= level {
+                            end += 1;
+                        }
+                        order[start..end].reverse();
+                        start = end;
+                    } else {
+                        start += 1;
+                    }
+                }
+            }
+            let mut cursor = 0.0;
+            for &which in &order {
+                let glyph = &mut glyphs[which];
+                let shift = cursor - glyph.pos.x;
+                glyph.pos.x = cursor;
+                cursor += glyph.advance_width;
+                if glyph.uv_rect.is_nothing() {
+                    continue;
+                }
+                let begin = glyph.first_vertex as usize;
+                for vertex in visuals.mesh.vertices.iter_mut().skip(begin).take(4) {
+                    vertex.pos.x += shift;
+                }
+            }
+        }
+    }
+
     #[inline]
     pub fn is_empty(&self) -> bool {
         self.job.is_empty()

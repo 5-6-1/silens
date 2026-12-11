@@ -66,3 +66,31 @@ fn mirroring_arabic_keeps_the_shaped_glyphs() {
     after.mirror_rows();
     assert_eq!(glyph_rects(&before), glyph_rects(&after));
 }
+
+/// The characters a row is drawn as, read off the glyphs left to right.
+fn drawn(galley: &egui::Galley) -> String {
+    let mut glyphs: Vec<(f32, char)> = galley
+        .rows
+        .iter()
+        .flat_map(|row| row.glyphs.iter().map(|glyph| (glyph.pos.x, glyph.chr)))
+        .collect();
+    glyphs.sort_by(|a, b| a.0.total_cmp(&b.0));
+    glyphs.into_iter().map(|(_, chr)| chr).collect()
+}
+
+#[test]
+fn levels_reverse_only_the_stretch_that_asks_for_it() {
+    // UAX #9 L2 on a row of six glyphs: the middle two carry level 1, the rest level 0, so only
+    // those two swap. Shaping is untouched — this is the geometry the painter will use when a
+    // row mixes directions.
+    let ctx = context();
+    let before = shape(&ctx, "abcdef");
+    let mut after = (*before).clone();
+    after.apply_visual_levels(&[vec![0, 0, 1, 1, 0, 0]]);
+
+    let order: Vec<char> = drawn(&after).chars().collect();
+    assert_eq!(order, vec!['a', 'b', 'd', 'c', 'e', 'f']);
+    // The row still fills the same width, and no glyph changed its shape.
+    assert!((before.rows[0].size.x - after.rows[0].size.x).abs() < 0.01);
+    assert_eq!(glyph_rects(&before), glyph_rects(&after));
+}
