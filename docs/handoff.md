@@ -1713,8 +1713,13 @@ enable 只需要在 `Cargo.toml` 的 eframe features 里加 `"accesskit"`；egui
 含 `Hyperlink | 链接: https://example.com` 与逐 run 的 `Text`；JSON 页 30 个节点，含
 `Button | 列表: [3 项]`、`Text | [0]: 1`；菜单为 `Button | 目录/文件/编辑/视图`。
 
-**已知缺口**：纯文本查看器整块没有可访问节点，正文本身讲述人读不到。这一条不在原计划的
-四类里，是复查时发现的，留给下一轮。
+**补上的缺口**：纯文本查看器整块没有可访问节点，正文本身讲述人读不到——这一条不在原计划的
+四类里，是复查时发现的。现在 `src/configure/plain/document_node.rs` 给正文区一个
+`Role::Document` 节点，名字是「文件名 · 第 N 行：该行前 80 字」，实机树里表现为
+`Document | p5b.md · 第 1 行：# 标题`。**Sense 必须是 `hover`**：查看器自己做命中判定，
+一个 `Sense::click()` 的整块方块会把右键菜单的点击抢走（三条右键测试因此红过）。节点抽成
+独立文件也是为了让 `body.rs` 留在 350 行预算内（它当时已经 352 行）。
 
-release：18,693,632 字节，sha256
-`f0302c6f407084aa609da8516fe31a379868e5173ae6774fd0c4f339a8c0e74f`。
+release：18,696,704 字节，sha256
+`fcc7ae7753664a52faff3c2ff9ada94ea8ccebe453c45e8c1bc4d7d8d3ff2935`（上一版 18,693,632 字节、
+`f0302c6f407084aa609da8516fe31a379868e5173ae6774fd0c4f339a8c0e74f` 只含四类控件）。
