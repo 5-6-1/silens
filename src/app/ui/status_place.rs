@@ -165,9 +165,15 @@ impl App {
             if doc.size() >= crate::READ_ONLY_BYTES {
                 let megabytes = doc.size() as f64 / 1_048_576.0;
                 format!(
-                    "{} · {}（{megabytes:.0} MB）{SEP}",
-                    i18n::t("status-read-only"),
-                    i18n::t("status-large-file")
+                    "{SEP}{}",
+                    i18n::tf(
+                        "status-read-only-size",
+                        &[
+                            ("readonly", Val::Str(i18n::t("status-read-only"))),
+                            ("large", Val::Str(i18n::t("status-large-file"))),
+                            ("mb", Val::Num(megabytes)),
+                        ]
+                    )
                 )
             } else {
                 format!("{}{SEP}", i18n::t("status-read-only"))
@@ -189,7 +195,14 @@ impl App {
             let shape = self.picture_size(doc);
             return match doc.data() {
                 Data::Container(container) => {
-                    format!("{page} · {} 项  ·  {tabs}{} B", container.members.len(), doc.size())
+                    format!(
+                        "{page} · {}  ·  {tabs}{} B",
+                        i18n::tf(
+                            "status-items",
+                            &[("count", Val::Num(container.members.len() as f64))]
+                        ),
+                        doc.size()
+                    )
                 }
                 _ => format!("{dirty}{page}  ·  {shape}{tabs}{} B", doc.size()),
             };

@@ -164,3 +164,4 @@ notice-ago-now = 刚刚
 notice-ago-seconds = { $count } 秒前
 notice-ago-minutes = { $count } 分钟前
 notice-ago-hours = { $count } 小时前
+status-read-only-size = { $readonly } · { $large }（{ $mb } MB）

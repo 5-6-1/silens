@@ -187,3 +187,5 @@ notice-ago-hours = { $count ->
     [one] { $count } hour ago
    *[other] { $count } hours ago
 }
+status-read-only-size =
+    { $readonly } · { $large } ({ $mb } MB)
