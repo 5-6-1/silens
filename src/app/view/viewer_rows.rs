@@ -198,12 +198,20 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
                 )
             }
         };
+        let rtl = chunk == 0 && super::viewer_rtl::pure(&row_text);
+        let (galley, x) = if rtl {
+            let shown = super::viewer_rtl::shown(galley);
+            let x = canvas.clip.max.x - super::viewer_rtl::EDGE_MARGIN - shown.size().x;
+            (shown, x)
+        } else {
+            (galley, canvas.gutter + row_start.2 - canvas.x_offset)
+        };
         let width = galley.size().x;
-        painter.with_clip_rect(text_clip).galley(
-            pos2(canvas.gutter + row_start.2 - canvas.x_offset, y),
-            galley,
-            settings.palette.text,
+        eprintln!(
+            "[paint] row={row} rtl={rtl} x={x} y={y} w={width} ty0={} ty1={}",
+            text_clip.min.x, text_clip.max.x
         );
+        painter.with_clip_rect(text_clip).galley(pos2(x, y), galley, settings.palette.text);
         // A folded block says how much it is hiding, where its text stops.
         if chunk == 0
             && let Some(fold) = settings.folds.as_deref().and_then(|folds| folds.header(row))

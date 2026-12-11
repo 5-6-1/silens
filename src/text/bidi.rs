@@ -137,3 +137,8 @@ pub(crate) fn reorder(text: &str) -> Option<String> {
 #[cfg(test)]
 #[path = "bidi_tests.rs"]
 mod tests;
+
+pub(crate) fn may_be_rtl(text: &str) -> bool {
+    use unicode_bidi::BidiClass;
+    text.chars().any(|c| matches!(unicode_bidi::bidi_class(c), BidiClass::R | BidiClass::AL))
+}
