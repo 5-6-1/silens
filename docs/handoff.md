@@ -160,7 +160,8 @@ Markdown 曾经有两个视图（源码 / 渲染），被否决（m22146「蠢�
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 8 lib + 1432 bin 通过、2 ignored（下面「现行 release」是这一轮的产物）。
 - 测试脚手架只有一个出处：`src/gui/harness.rs` 的 `app_with` / `frame` / `frame_after_keys`，各测试模块写 `use super::harness::{app_with, frame};`，或按需改名（`frame_after_keys as frame`）。`window_frame`/`settle` 随「对照」的五个 follow 测试一起删了（它们是唯一用户，整窗加 `frame_body` 不再有调用者）。此前 16 份 `app_with`、25 份 `frame` 各有一点没打算的差别（有的多写一句 `active = 0`、有的少写、有的不设 Helix），`2c63a75` 收掉其中 11 个文件、净 −216 行；剩下的（`gui_caret_tests`/`gui_tests`/`gui_tutor_tests`/`gui_markdown_tests` 等）签名或内容真的不同，仍留在各自文件里。**注意 `settle` 画的是整窗（`app.frame_body`）而不是只有正文**：表格与图形那两页的「左列与主体互相认账」要它，只画正文会因为少了外壳那一层而永远不收敛（这一条改错过，三个用例红了）。
 - 上一版 release（`fc2e1ff` 记录的那一轮）当时以为未变：`target/release/just-open.exe` 18,748,416 字节、sha256 `3e107c23…` 与上一版逐字节相同。这一轮只做两件不产出新二进制的事：（一）**关掉 egui 的「Unaligned」调试叠加层**——读者在 debug 版里看到的、盖在标题上那个红框是 egui 自己的 `debug.show_unaligned`（默认 `cfg!(debug_assertions)`，见 `egui-0.37.0/src/ui.rs:3042`），不是本项目画的；`src/theme/theme.rs` 的 `apply` 里把它设为 `false`，release 里本来就是关的，所以二进制不变（提交 `9ab9d0e`）。（二）**量了滚动到底有多快**：用程序自带的 `JUST_OPEN_FRAMES=<文件>` 计时器（每 120 帧写一行 p50/p95/max，慢帧单独写一行），release、610 KB 的 Markdown（600 节标题＋段落＋表格＋代码块）、`PageDown` 连按 300 次：稳态 **p50 1.6–2.8 ms、p95 2.5–4.8 ms、最慢 5.7 ms**；只有启动后第一帧 190–200 ms，而 20 字节的 `tiny.md` 同样是 190 ms，可见那不是 Markdown 的解析成本，是窗口首帧本身（字体图集等）。（**更正**：这段说「二进制不变」是错的——那行 `style.debug` 只在 debug 构建里存在，`cargo build --release` 当场失败，见下一条。）
-- 现行 release：`target/release/just-open.exe` 18,839,552 字节（2026-12-12 00:26），sha256 `758d507b646e89534cf2477711656ae11dee6dadd7493bc0d52c7337138caec2`（**状态条与空状态读目录**，见第五十节。8 lib + 1463 bin + 2 ignored 全绿，提交 `8c62048`）
+- 现行 release：`target/release/just-open.exe` 18,847,744 字节（2026-12-12 01:07），sha256 `43aba04d66acba50b31e803fbfed01c05b7bea58dd4e6e9f2df7a952044b7e18`（**浮窗/跳行/冲突条/查找条读目录，命令行改说英语**，见第五十一节。8 lib + 1464 bin + 2 ignored 全绿，提交 `11dbbe7`、`56adcb4`）
+- 上一版 release：`target/release/just-open.exe` 18,839,552 字节（2026-12-12 00:26），sha256 `758d507b646e89534cf2477711656ae11dee6dadd7493bc0d52c7337138caec2`
 - 上一版 release：`target/release/just-open.exe` 18,833,408 字节（2026-12-11 23:54），sha256 `838144ced0b552fa63860a46d9641c2019a540d1936226ff9b06676d2fae44b1`（**多语言基础设施：菜单与日志读 Fluent 目录，`lang` 设置与 `--cmd lang`**，见第四十九节。8 lib + 1462 bin + 2 ignored 全绿，提交 `62886ea`）
 - 上一版 release：`target/release/just-open.exe` 18,704,896 字节（2026-12-11 21:59），sha256 `489425545e09c57c8b23c10e5d2cc0a1c25a76d8abeef2be60adb086b7d70255`（**混排 run 逐 run 整形 + RTL 基行贴右缘**，见第四十八节。8 lib + 1455 bin + 2 ignored 全绿，提交 `8c9b574`）
 - 上一版 release：`target/release/just-open.exe` 18,733,568 字节（2026-12-11 14:19），sha256 `896c5842489c5def6a4b984d10a3f492cfaae0a631e740fa0cef8973b85c17a0`（vendor epaint + `Galley::mirror_rows`，见第四十三节）
@@ -1818,3 +1819,23 @@ release：18,696,704 字节，sha256
 - `status.rs` 又顶到 351 行，把它的 6 条测试整体搬到 `src/app/ui/status_tests.rs`。
 - 实机（debug，`--cmd lang en`）：菜单 `Outline/File/Edit/View`，状态条 **`1:1  ·  7 lines`**、
   右端 `UTF-8  ·  36 B`。
+
+## 五十一、2026-12-12 浮窗、查找条、跳行卡进目录；命令行固定英语
+
+- 迁入目录：字体浮窗（含 `font-sheet-count` 与新增 `Val::Str` 用于「本机没有安装『X』」这类运行时名字）、
+  跳行卡（`goto-*` 五条，含「由渲染配置处理」与「不支持按行定位」两个分支）、磁盘冲突条
+  （`conflict-*` 五条）、查找条（`find-*` 十四条，`find-count` 用三个占位符）。
+  `i18n::Val` 增 `Str(String)` 变体——名字来自运行时（字体名、文件名），不能靠静态文本。
+- **`Aa 0123 中文示例` 这类样本句不翻译**：英文 `Aa 0123 sample`，中文保留「中文示例」——
+  样本要展示的正是「本族文字的样子」，翻过去就成了另一件事。
+- **新增守卫测试 `english_carries_no_chinese_mark_or_character`**：逐个 message 扫 `en.ftl` 的
+  文本元素，出现 `「」【】、。；：！？（）` 或 CJK 字符即失败。它抓到的第一个真问题就是
+  `「` 漏在英文句子里。`·`（间隔号）**不**在禁区：它是两侧都用的排版分隔符（`UTF-8 · 36 B`）。
+- 步骤④落到代码：`src/command.rs` 里 16 条 `Usage(...)` 提示（`open 需要一个文件路径…`）
+  全部改成英语。它们走的是终端/AI 通道——**看得懂的是脚本，不是用户**，所以不进目录、不随语言变。
+  顺手撞出一条既有测试 `a_bad_argument_says_how_the_verb_is_spelled`：它要求提示以动词开头，
+  于是 `lang` 的提示写成 `lang auto | lang en | lang zh-Hans`（不能写 `usage: …`）。
+- 实机（debug，`--cmd lang en`）：菜单 `Outline/File/Edit/View`；状态条 `Unsaved · UTF-8 · 50 B`；
+  `--cmd find two` 打开查找条并显示 `1/1`；`--cmd` 的用法提示为英文。
+- **`--cmd keys "Ctrl+F"` 是把那段文字敲进文档**（它不做按键合成），调试时会把 `Ctrl+F` 留在文件里
+  ——想真按组合键要用系统输入（SendInput），别再拿 `keys` 当快捷键。
