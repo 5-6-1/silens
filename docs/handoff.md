@@ -160,7 +160,8 @@ Markdown 曾经有两个视图（源码 / 渲染），被否决（m22146「蠢�
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 8 lib + 1432 bin 通过、2 ignored（下面「现行 release」是这一轮的产物）。
 - 测试脚手架只有一个出处：`src/gui/harness.rs` 的 `app_with` / `frame` / `frame_after_keys`，各测试模块写 `use super::harness::{app_with, frame};`，或按需改名（`frame_after_keys as frame`）。`window_frame`/`settle` 随「对照」的五个 follow 测试一起删了（它们是唯一用户，整窗加 `frame_body` 不再有调用者）。此前 16 份 `app_with`、25 份 `frame` 各有一点没打算的差别（有的多写一句 `active = 0`、有的少写、有的不设 Helix），`2c63a75` 收掉其中 11 个文件、净 −216 行；剩下的（`gui_caret_tests`/`gui_tests`/`gui_tutor_tests`/`gui_markdown_tests` 等）签名或内容真的不同，仍留在各自文件里。**注意 `settle` 画的是整窗（`app.frame_body`）而不是只有正文**：表格与图形那两页的「左列与主体互相认账」要它，只画正文会因为少了外壳那一层而永远不收敛（这一条改错过，三个用例红了）。
 - 上一版 release（`fc2e1ff` 记录的那一轮）当时以为未变：`target/release/just-open.exe` 18,748,416 字节、sha256 `3e107c23…` 与上一版逐字节相同。这一轮只做两件不产出新二进制的事：（一）**关掉 egui 的「Unaligned」调试叠加层**——读者在 debug 版里看到的、盖在标题上那个红框是 egui 自己的 `debug.show_unaligned`（默认 `cfg!(debug_assertions)`，见 `egui-0.37.0/src/ui.rs:3042`），不是本项目画的；`src/theme/theme.rs` 的 `apply` 里把它设为 `false`，release 里本来就是关的，所以二进制不变（提交 `9ab9d0e`）。（二）**量了滚动到底有多快**：用程序自带的 `JUST_OPEN_FRAMES=<文件>` 计时器（每 120 帧写一行 p50/p95/max，慢帧单独写一行），release、610 KB 的 Markdown（600 节标题＋段落＋表格＋代码块）、`PageDown` 连按 300 次：稳态 **p50 1.6–2.8 ms、p95 2.5–4.8 ms、最慢 5.7 ms**；只有启动后第一帧 190–200 ms，而 20 字节的 `tiny.md` 同样是 190 ms，可见那不是 Markdown 的解析成本，是窗口首帧本身（字体图集等）。（**更正**：这段说「二进制不变」是错的——那行 `style.debug` 只在 debug 构建里存在，`cargo build --release` 当场失败，见下一条。）
-- 现行 release：`target/release/just-open.exe` 18,733,568 字节（2026-12-11 13:44），sha256 `03927e392395fcbf370af55b452d1a7309bc06e252e5819d292cbd9995883018`（**P1.5a 的 run 表**：`src/text/bidi.rs::visual_runs` 用 `unicode-bidi` 的 `BidiInfo::visual_runs` 给出**视觉序**的 run（逻辑字节区间 + 层级），5 条用例覆盖拉丁／希伯来／阿拉伯／希伯来行内的拉丁词排第一／数字 `123` 不倒。**绘制尚未接入**：阿拉伯文要求「逻辑序整形（连写才对）+ 字形反序」，而 `epaint 0.37` 的 `Galley` 含 `pub(crate) intrinsic_size`、`Row` 无公开构造器，crate 外部没法重排字形——须先 vendor epaint 并加 `mirror_rows` 与 `visual_x`，见第四十二节。8 lib + 1437 bin + 2 ignored 全绿，提交 `f1d889d`）
+- 现行 release：`target/release/just-open.exe` 18,733,568 字节（2026-12-11 14:19），sha256 `896c5842489c5def6a4b984d10a3f492cfaae0a631e740fa0cef8973b85c17a0`（**vendor epaint + `Galley::mirror_rows`**，见第四十三节。8 lib + 1439 bin + 2 ignored 全绿，提交 `dde2a7c`）
+- 上一版 release：`target/release/just-open.exe` 18,733,568 字节（2026-12-11 13:44），sha256 `03927e392395fcbf370af55b452d1a7309bc06e252e5819d292cbd9995883018`（**P1.5a 的 run 表** `text::bidi::visual_runs` + 5 例；见第四十二节）
 - 上一版 release：`target/release/just-open.exe` 18,733,568 字节（2026-12-11 13:08），sha256 `509f2513…`（P1.5a 第二步「真的画出来」试过并撤回，原委见第四十一节：码点反转对阿拉伯文错误、混排行有方框；绘制回退到 `cec0c09` 的状态，只保留 `fonts.rs` 的 Segoe 脚本兜底。8 lib + 1432 bin 全绿）
 - 上一版 release：`target/release/just-open.exe` 18,733,568 字节（2026-12-11 11:49），sha256 `9eaecf05a43627de15fffce934c63bcd97a96a156dcbf3633075b3f59c3a5db1`（**P1.5a 第一步：段落方向**。egui 自己不排 bidi（epaint 的 `text_layout` 里还是 `TODO(emilk): heed bidi characters`），所以 `src/text/bidi.rs` 按 UAX #9 的 P2/P3 判段落基准方向：**第一个强字符**说了算（`L` → LTR，`R`/`AL` → RTL），一个强字符都没有就按 P3 的默认 LTR；LRM/RLM 这类显式标记自然生效。方向类的真值来自 `unicode-bidi`（本来就在树里，经 usvg 引入），这条依赖只是显式声明。`is_pure_rtl` 与 `reorder`（1 级整体反转 + 2 级把数字串再反转回来，使 `1,234` 不会被读成 `432,1`）已写好并逐条测过，但**还没有接到绘制上**——按「纯 RTL 才反转、混排留给 P1.5b」的分界，接的那一半要同时改绘制、命中与光标三处。这一轮只把 `direction_of` 接进状态条：当前行是 RTL 时事实栏多一个 `RTL`（实机：希伯来/阿拉伯两行显示、第三行 Latin 不显示）。6 条 bidi 测试。8 lib + 1431 bin 全绿，提交 `4074243`）
 - 上一版 release：`target/release/just-open.exe` 18,732,544 字节（2026-12-11 11:27），sha256 `6fbc53116f174ec83057bb0f7c4eaa4290cf10470f33c78219347eab98f1426b`（一个压测撞出来的真缺陷：**Markdown 页面没有翻页键**。`↑↓ Home End` 都有，`PageUp`/`PageDown` 没绑，按下去什么也不发生——纯文本页正常，那一页在 `src/configure/plain/input.rs:221`。现在 `page_input::move_caret` 收下两键，按「这一页画出了多少行」步进：`caret_rows::rows_on_page` 数的是与页面矩形相交的 run 的去重顶边，`caret::page` 把 `above`/`below` 重复那么多次，到头自然停住；不用平均行高去除，因为一页里标题、代码、正文没有统一行高，猜一个就会在第一次按键冲过页底。顺带把 `caret.rs` 超预算（366 > 350）的纵向运动拆到 `src/configure/markdown/caret_rows.rs`，`caret` 用 `pub(crate) use` 转出去，调用点一字未改。两条测试：两行下正落第三行、超页高止于末行、上行止于首行、单行等于方向键。8 lib + 1425 bin 全绿，提交 `e6fa06a`）
@@ -1524,3 +1525,25 @@ LTR 基从左缘往右；光标/命中/选区共用 `Vec<(逻辑区间, 屏幕�
 
 **状态**：门禁 8 lib + 1437 bin + 2 ignored 全绿，clippy 干净；release 18,733,568 字节 sha256 `509f2513…`
 （引擎改动只加代码路径，二进制未重建，见下一条 release 行）。
+
+## 四十三、2026-12-11 vendor epaint：`mirror_rows`，让字形在整形之后才换位置
+
+**为什么必须动 epaint**：`Galley` 里有 `pub(crate) intrinsic_size`，crate 外部无法构造；`Row` 无公开构造器；
+而 tessellation 用的是 `row.visuals.mesh`（已经切好的网格），不是当场的 glyphs。所以「逻辑序整形、之后再把字形排成
+视觉序」在外部做不到。`vendor/epaint` 是本地 0.37.0 副本 + `Cargo.toml` 的 `[patch.crates-io] epaint = { path = "vendor/epaint" }`。
+
+**加的 API**：`Galley::mirror_rows()`——逐行把每个字形挪到镜像槽位（`w - 2*pos.x - advance`），并把该字形
+那四个网格顶点同样平移；没有像素的字形（空格）只挪位置；`mesh_bounds` 同时镜像。**glyph 向量顺序不动**——每个
+字形自带坐标，tessellation 只看坐标，所以画出来的顺序就是新的位置顺序，而字形位图一个都没被翻转。
+
+**证据**（`src/text/bidi_galley_tests.rs`，2 例）：
+
+- 逐字形断言落点等于 `w - (pos.x + advance)`，且 `abc` 反转后首字母在最右。
+- 阿拉伯 `مرحبا` 在 mirror 前后**图集矩形多重集完全相同**——说明没有重新整形，连接形得以保留；这正是之前
+  码点反转做不到的。
+
+（测试里 `Context` 需要先 `run_ui` 一次才有字体，`FullOutput.textures_delta` 要清空，否则 drop 时 panic。）
+
+**下一步（接绘制）**：`viewer_rtl` 建放置表——`visual_runs` 给出视觉序；每个 run 用**逻辑子串**整形（`RowCache`
+以「行 + run 起点」为键），只有 RTL run 才 `mirror_rows` 一份用于**绘制副本**；测量仍用未镜像的 galley：
+RTL run 内 `x = run_x + (run_width - pos_from_cursor(offset))`，命中反过来查。
