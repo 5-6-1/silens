@@ -1583,6 +1583,12 @@ RTL run 内 `x = run_x + (run_width - pos_from_cursor(offset))`，命中反过�
 4. **跨向选区带**：`viewer_selection::bands_one` 每个 run 各出一条带，LTR 用 `start..start+width`，RTL 用镜像；
    一个选区跨过方向边界时就自然撕成两条（这正是「撕裂」）。
 
+**这四处的确切位置**（`grep -rn "viewer_rtl::pure\|viewer_rtl::shown" src/`）：
+`src/app/view/viewer_rows.rs:201,203`（绘制）、`src/app/view/viewer_cues.rs:267`（光标 x）、
+`src/app/view/viewer_hit.rs:146`（命中）、`src/app/view/viewer_selection.rs:151`（选区带）。
+现在混排行就是在这四处都走「不镜像」的一致分支，所以**只改其中一处必然造成画与点的分歧**，
+这也是它必须一个提交做完的原因。
+
 `viewer_mixed::layout` 的 `measure` 回调就是第 1 步的形状化函数，测试里用「一字一点」的假 measure——
 接线时换成 `fonts.glyph_width`/`galley.size()`，所以布局逻辑本身不必改。
 
