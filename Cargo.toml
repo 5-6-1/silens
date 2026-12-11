@@ -79,6 +79,10 @@ winit = "0.30"
 # `clipboard` is what turns egui's copy/cut/paste into real clipboard traffic: without it the
 # CPU shell can select text but neither copy it out nor paste into it.
 egui-winit = { version = "0.38", default-features = false, features = ["clipboard"] }
+fluent-bundle = "0.16"
+fluent-syntax = "0.12"
+sys-locale = "0.3"
+unic-langid = "0.9"
 
 # The Zed text model is vendored under `vendor/zed` and used as a path dependency.
 # It is excluded from the workspace so our stricter lint gate (clippy, zero warnings)

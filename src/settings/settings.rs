@@ -75,6 +75,11 @@ pub struct Settings {
     /// A pack is overrides, not a whole palette, so a name whose file is gone falls back instead
     /// of leaving the window colourless.
     pub theme_name: Option<String>,
+    /// Interface language: `auto` (whatever the system asks for), or a tag like `zh-Hant`.
+    ///
+    /// One choice for the whole window, not per configuration: a reader reads the menus in one
+    /// language whatever file is open. `auto` is resolved at startup by `i18n::resolve`.
+    pub lang: String,
     /// How far to lighten (`+`) or darken (`-`) every colour of the palette.
     pub brightness: i32,
     /// Which GPU backend draws the window: `auto`, `glow` or `wgpu`.
@@ -133,6 +138,7 @@ impl Default for Settings {
             key_mode: KeyMode::Normal,
             theme: "system".to_owned(),
             theme_name: None,
+            lang: "auto".to_owned(),
             brightness: 0,
             renderer: "auto".to_owned(),
             software_adapter: false,
@@ -197,6 +203,7 @@ impl Settings {
                 }
                 "indent_tabs" => settings.indent_tabs = value == "true",
                 "theme" => settings.theme = value.to_owned(),
+                "lang" => settings.lang = value.to_owned(),
                 "theme_name" => {
                     settings.theme_name = (!value.is_empty()).then(|| value.to_owned());
                 }
@@ -297,52 +304,4 @@ impl Settings {
 mod settings_tests;
 
 #[cfg(test)]
-mod auto_load_tests {
-    use super::Settings;
-
-    #[test]
-    fn the_whole_file_load_is_on_unless_the_file_says_otherwise() {
-        assert!(Settings::default().auto_load_large, "the reader asked for it on by default");
-        assert!(Settings::parse("theme = system").auto_load_large);
-        assert!(!Settings::parse("auto_load_large = false").auto_load_large);
-    }
-
-    #[test]
-    fn section_headings_are_a_courtesy_the_reader_skips() {
-        // A file written by this version, and one written before sections existed, must load the
-        // same values: the headings are for a human reading the file, not for the parser.
-        let sectioned =
-            "[window]\nfont_size = 15\nwrap = true\n\n[session]\nlast_path = C:\\a.txt\n";
-        let flat = "font_size = 15\nwrap = true\nlast_path = C:\\a.txt\n";
-        let a = Settings::parse(sectioned);
-        let b = Settings::parse(flat);
-        assert_eq!(a.font_size, b.font_size);
-        assert!(a.wrap && b.wrap);
-        assert_eq!(a.last_path, b.last_path);
-    }
-}
-
-#[cfg(test)]
-mod appearance_tests {
-    use super::Settings;
-
-    #[test]
-    fn a_pack_and_an_offset_survive_a_round_trip() {
-        let settings = Settings {
-            theme_name: Some("dracula".to_owned()),
-            brightness: -7,
-            ..Settings::default()
-        };
-        let reread = Settings::parse(&settings.render());
-        assert_eq!(reread.theme_name.as_deref(), Some("dracula"));
-        assert_eq!(reread.brightness, -7);
-    }
-
-    #[test]
-    fn an_empty_pack_name_is_no_pack_and_the_plain_file_mentions_neither() {
-        assert_eq!(Settings::parse("theme_name = \n").theme_name, None);
-        let text = Settings::default().render();
-        assert!(!text.contains("theme_name"), "{text}");
-        assert!(!text.contains("brightness"), "{text}");
-    }
-}
+mod more_tests;

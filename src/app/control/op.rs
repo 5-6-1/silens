@@ -40,6 +40,8 @@ pub(crate) enum Op {
     Tab(usize),
     Undo,
     Redo,
+    /// `lang <code>`: the interface language; `auto` follows the system.
+    Lang(String),
     /// `settings set <key> <value>`: one value of the settings file.
     SettingsSet {
         key: String,
@@ -85,6 +87,7 @@ impl Op {
             Command::Tab(index) => Self::Tab(*index),
             Command::Undo => Self::Undo,
             Command::Redo => Self::Redo,
+            Command::Lang(code) => Self::Lang(code.clone()),
             Command::SettingsSet(key, value) => {
                 Self::SettingsSet { key: key.clone(), value: value.clone() }
             }

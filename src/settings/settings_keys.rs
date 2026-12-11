@@ -39,6 +39,7 @@ impl Settings {
             "tab_width" => self.tab_width.to_string(),
             "indent_tabs" => self.indent_tabs.to_string(),
             "theme" => self.theme.clone(),
+            "lang" => self.lang.clone(),
             "renderer" => self.renderer.clone(),
             "theme_name" => self.theme_name.clone()?,
             "tools" => self.tools.join(", "),
@@ -112,6 +113,15 @@ impl Settings {
             }
             "indent_tabs" => self.indent_tabs = value == "true",
             "theme" => self.theme = value.to_owned(),
+            "lang" => {
+                if !value.trim().is_empty()
+                    && value.trim() != "auto"
+                    && crate::i18n::Locale::from_code(value).is_none()
+                {
+                    return Err(Unset::Value);
+                }
+                self.lang = value.trim().to_owned();
+            }
             "renderer" => {
                 if !matches!(value, "auto" | "glow" | "wgpu" | "software") {
                     return Err(Unset::Value);

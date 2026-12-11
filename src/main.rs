@@ -7,6 +7,7 @@ mod command;
 mod configure;
 mod control;
 mod geometry;
+mod i18n;
 mod text;
 mod text_size;
 pub(crate) use self::text::*;

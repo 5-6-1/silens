@@ -28,6 +28,7 @@ impl crate::settings::Settings {
             text.push_str("indent_tabs = true\n");
         }
         text.push_str(&format!("theme = {}\n", self.theme));
+        text.push_str(&format!("lang = {}\n", self.lang));
         // Written only when they exist, so the plain file stays as short as the decision.
         if let Some(name) = &self.theme_name {
             text.push_str(&format!("theme_name = {name}\n"));

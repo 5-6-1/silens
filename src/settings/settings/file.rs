@@ -22,6 +22,19 @@ pub fn path() -> Option<PathBuf> {
 
 impl Settings {
     pub fn load() -> Self {
+        let settings = Self::read();
+        // The interface language is a fact about the machine, so it is resolved where the file is
+        // read. The menu and `--cmd lang` only write the tag; nothing else decides it.
+        //
+        // Not under test: the tests assert the Chinese labels, and would otherwise depend on the
+        // language of the machine that runs them.
+        if !cfg!(test) {
+            crate::i18n::set_locale(crate::i18n::resolve(&settings.lang));
+        }
+        settings
+    }
+
+    fn read() -> Self {
         let Some(path) = path() else {
             return Self::default();
         };

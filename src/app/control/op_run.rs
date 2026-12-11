@@ -83,6 +83,7 @@ impl App {
             Op::Unfold => self.op_unfold(),
             Op::Tab(index) => self.op_tab(index),
             op @ (Op::Undo | Op::Redo) => self.op_undo(matches!(op, Op::Undo)),
+            Op::Lang(code) => self.op_lang(&code),
             Op::SettingsSet { key, value } => self.op_setting(&key, &value),
             Op::Attach(name) => layer_reply(self.attach(&name)),
             Op::Detach(name) => layer_reply(self.detach(&name)),

@@ -58,6 +58,42 @@ impl App {
             self.toggle_outline();
             ui.close();
         }
+        // One language for the whole window: it sits with the other window-wide choices, not
+        // among the per-suffix ones in the configuration popup. Hidden until the catalogue covers
+        // every drawn string (see `i18n::READY`), because half a translation is worse than one.
+        if i18n::READY {
+            // The row names its answer, the way 字体 does: the question and the current answer in
+            // one line, so the submenu need not be opened to know.
+            let language = match i18n::Locale::from_code(&self.settings.lang) {
+                Some(locale) if self.settings.lang != "auto" => locale.name().to_owned(),
+                _ => i18n::t("view-language-auto"),
+            };
+            let label = format!("{} ({language})", i18n::t("view-language"));
+            Self::menu_submenu(ui, None, &label, |ui| {
+                let auto = self.settings.lang == "auto";
+                if Self::menu_row_icon(
+                    ui,
+                    Some(tick(Glyph::Check, auto)),
+                    &i18n::t("view-language-auto"),
+                    "",
+                ) {
+                    self.settings.lang = "auto".to_owned();
+                    i18n::set_locale(i18n::resolve(&self.settings.lang));
+                    self.persist();
+                    ui.close();
+                }
+                ui.separator();
+                for &locale in i18n::ALL {
+                    let on = !auto && i18n::Locale::from_code(&self.settings.lang) == Some(locale);
+                    if Self::menu_row_icon(ui, Some(tick(Glyph::Check, on)), locale.name(), "") {
+                        self.settings.lang = locale.code().to_owned();
+                        i18n::set_locale(locale);
+                        self.persist();
+                        ui.close();
+                    }
+                }
+            });
+        }
         // A message that scrolled away is not lost: the log keeps the last fifty.
         if Self::menu_row_icon(ui, Some(Glyph::History), "消息历史", "") {
             self.notices.open = !self.notices.open;

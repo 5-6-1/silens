@@ -67,7 +67,8 @@ impl App {
             egui::pos2(room.right() - width - 12.0, top),
             egui::vec2(width, (room.bottom() - top - 48.0).max(160.0)),
         );
-        let title = format!("消息历史 · {} 条", self.notices.len());
+        let title =
+            i18n::tf("notices-title", &[("count", i18n::Val::Num(self.notices.len() as f64))]);
         let now = Instant::now();
         // Answered after the card is drawn: a copy is a fact about the row that was clicked, and
         // pushing the confirmation while the list is being walked would show it inside itself.

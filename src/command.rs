@@ -46,6 +46,8 @@ pub(crate) enum Command {
     Redo,
     /// `typography [key value]`: the window's size / family / wrapping.
     Typography(Option<(String, f32)>),
+    /// `lang <code>`: the interface language (`auto` follows the system).
+    Lang(String),
     /// `fold [line]`: fold the block on a 1-based line (the caret's line when omitted), or
     /// unfold it when it is already folded.
     Fold(Option<usize>),
@@ -157,6 +159,8 @@ impl Command {
                 .parse::<usize>()
                 .map(|count| Self::History(Some(count)))
                 .unwrap_or_else(|_| Self::Usage("history 需要一个条数：history 3".to_owned())),
+            "lang" if !rest.is_empty() => Self::Lang(rest.trim().to_owned()),
+            "lang" => Self::Usage("lang 的用法：lang auto / lang en / lang zh-Hans".to_owned()),
             "settings" => match rest.split_once(char::is_whitespace) {
                 None if rest.is_empty() => Self::Settings,
                 Some(("get", key)) if !key.trim().is_empty() => {
@@ -261,6 +265,8 @@ mod tests {
         );
         assert_eq!(Command::parse("find 中文 词"), Command::Find("中文 词".to_owned()));
         assert_eq!(Command::parse("keys 4C"), Command::Keys("4C".to_owned()));
+        assert_eq!(Command::parse("lang en"), Command::Lang("en".to_owned()));
+        assert_eq!(Command::parse("lang auto"), Command::Lang("auto".to_owned()));
     }
 
     #[test]
@@ -288,6 +294,7 @@ mod tests {
             ("pack", "pack"),
             ("keys", "keys"),
             ("settings set", "settings"),
+            ("lang", "lang"),
         ] {
             match Command::parse(line) {
                 Command::Usage(text) => {

@@ -193,6 +193,21 @@ impl App {
         })
     }
 
+    /// The interface language. The answer is English like every other terminal reply: a script
+    /// that parses it must not break the moment the reader changes the menu.
+    pub(super) fn op_lang(&mut self, code: &str) -> Reply {
+        let wanted = code.trim();
+        if wanted != "auto" && crate::i18n::Locale::from_code(wanted).is_none() {
+            return Reply::error(format!("unknown language: {wanted}"));
+        }
+        self.settings.lang = wanted.to_owned();
+        crate::i18n::set_locale(crate::i18n::resolve(wanted));
+        self.persist();
+        // Every menu row is drawn from the catalogue, so the window has to be drawn again.
+        self.render = None;
+        Reply::ok(format!("lang = {}", crate::i18n::current().code()))
+    }
+
     pub(super) fn op_save(&mut self) -> Reply {
         // The save path can refuse once (an external change it has not been told about yet);
         // report its message rather than a canned success — that lie is how it went unseen.

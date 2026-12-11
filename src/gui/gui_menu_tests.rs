@@ -192,9 +192,10 @@ fn a_submenu_label_is_painted_by_the_same_code_as_a_row() {
     // built with `MenuButton` and `CloseOnClickOutside` — a popup that closes on the first of
     // two presses turns one nudge of 字号 into two openings.
     assert_eq!(
-        menu.matches("MenuButton::new(\"视图\")").count(),
+        menu.matches("MenuButton::new(").count(),
         1,
         "视图 must stay open while a stepper in it is used"
     );
+    assert!(menu.contains("menu-view"), "the one MenuButton is 视图");
     assert!(menu.contains("CloseOnClickOutside"), "视图 is built to survive a press inside itself");
 }
