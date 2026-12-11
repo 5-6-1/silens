@@ -253,7 +253,10 @@ impl App {
     /// every separator a tab, the line ending added and the file's size named when the model's
     /// byte count is not the file's (#C12).
     pub(crate) fn status_row(&self) -> String {
-        let (left, message, right) = self.status_text();
+        // Fixed English: a script parses this, so it must not change when the reader switches
+        // the interface language. The words are the strip's own, pinned to English here.
+        let (left, message, right) =
+            i18n::with_locale(crate::i18n::Locale::En, || self.status_text());
         let mut fields = vec!["status".to_owned()];
         push_parts(&mut fields, &left);
         if self.active_has_text() {

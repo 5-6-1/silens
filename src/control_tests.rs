@@ -128,8 +128,8 @@ fn status_is_fields_a_script_can_split() {
     let fields: Vec<&str> = row.trim_end().split('\t').collect();
     assert!(fields.contains(&"LF"), "the line ending is a field: {fields:?}");
     assert!(
-        fields.iter().any(|field| field.ends_with(" 行")),
-        "the row count is a field: {fields:?}"
+        fields.iter().any(|field| field.ends_with(" lines")),
+        "the row count is a field, in English whoever reads the window: {fields:?}"
     );
 }
 

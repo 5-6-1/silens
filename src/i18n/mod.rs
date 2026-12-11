@@ -180,6 +180,19 @@ pub(crate) fn current() -> Locale {
     CURRENT.read().ok().and_then(|slot| *slot).unwrap_or(Locale::ZhHans)
 }
 
+/// Run something with the catalogue pinned to another language, then put it back.
+///
+/// The control channel answers in English whoever is reading the window, but it quotes the
+/// strip's own words (the line count, the facts). Rather than write those words twice, the
+/// reply is built with the catalogue switched to English for the length of the call.
+pub(crate) fn with_locale<R>(locale: Locale, run: impl FnOnce() -> R) -> R {
+    let saved = current();
+    set_locale(locale);
+    let answer = run();
+    set_locale(saved);
+    answer
+}
+
 pub(crate) fn set_locale(locale: Locale) {
     if let Ok(mut slot) = CURRENT.write() {
         *slot = Some(locale);
