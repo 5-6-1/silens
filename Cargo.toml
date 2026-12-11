@@ -136,3 +136,6 @@ opt-level = 3
 # The text layout has no bidi and its `Galley` cannot be re-ordered from outside the crate, so
 # right-to-left rows need two small additions inside it: `mirror_rows` and `visual_x`.
 epaint = { path = "vendor/epaint" }
+# The CPU rasterizer ships compiled against egui 0.37 and has no 0.38 release, so it is vendored
+# here and ported (see docs/handoff.md 第四十五节).
+hdrshot-egui-backend = { path = "vendor/hdrshot-egui-backend" }

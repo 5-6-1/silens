@@ -100,7 +100,7 @@ impl Render for SvgRender {
 
                 let cached = view.cache.entry(&key).and_then(|artifact| artifact.texture.clone());
                 if let Some(texture) = cached {
-                    let size = texture.size_vec2() / pixels_per_point;
+                    let size = texture.resolution_vec2() / pixels_per_point;
                     place(ui, (texture.id(), size));
                     return;
                 }

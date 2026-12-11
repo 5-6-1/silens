@@ -32,6 +32,7 @@ pub(crate) fn apply(job: &mut LayoutJob, text: &str, marks: &[Mark]) {
                     format.color = crate::theme::bracket(mark.depth.max(0) as usize);
                     sections.push(LayoutSection {
                         leading_space: 0.0,
+                        wrap_indent: 0.0,
                         byte_range: ByteIndex(mark.at)..ByteIndex(mark.at + mark.len),
                         format,
                     });
@@ -51,6 +52,7 @@ pub(crate) fn apply(job: &mut LayoutJob, text: &str, marks: &[Mark]) {
 fn plain(section: &LayoutSection, from: usize, to: usize) -> LayoutSection {
     LayoutSection {
         leading_space: 0.0,
+        wrap_indent: 0.0,
         byte_range: ByteIndex(from)..ByteIndex(to),
         format: section.format.clone(),
     }

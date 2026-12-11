@@ -42,7 +42,7 @@ pub(super) fn paint(
     ui: &egui::Ui, galley: &std::sync::Arc<egui::Galley>, pos: egui::Pos2,
     palette: &crate::theme::Palette,
 ) {
-    let size = ui.ctx().fonts_mut(|fonts| fonts.font_image_size());
+    let size = ui.ctx().fonts_mut(|fonts| fonts.font_image_resolution());
     let uv = egui::vec2(1.0 / size[0] as f32, 1.0 / size[1] as f32);
     let mut mesh = egui::Mesh::with_texture(egui::TextureId::default());
     for row in &galley.rows {

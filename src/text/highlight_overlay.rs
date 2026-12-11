@@ -147,7 +147,7 @@ pub(crate) fn for_token(token: &str) -> Option<&'static Overlay> {
 /// A copy of `job` with the overlay's words painted.
 pub(crate) fn paint(job: &LayoutJob, overlay: &Overlay, colours: Colours) -> LayoutJob {
     let mut out = LayoutJob {
-        wrap: job.wrap.clone(),
+        wrap: job.wrap,
         break_on_newline: job.break_on_newline,
         halign: job.halign,
         justify: job.justify,
