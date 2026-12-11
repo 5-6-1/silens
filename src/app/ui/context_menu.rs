@@ -3,7 +3,7 @@
 //! It offers what the menu bar and the keyboard already own, in the order a reader expects: undo
 //! and redo, the clipboard, select all, folding, save, close. Nothing here is a new capability —
 //! the items pick an [`crate::Action`], which is the same vocabulary the menu bar uses, so the two
-//! can never disagree about what "折叠当前块" means.
+//! can never disagree about what “fold this block” means.
 //!
 //! Paste is here too: egui delivers Ctrl+V as an event carrying the clipboard text, but a menu row
 //! has no such event to read, so it asks the clipboard itself (`arboard`, text only).
@@ -23,20 +23,20 @@ const MIN_ROW: f32 = 180.0;
 /// One table, for the same reason the tool table is one: a label that says Ctrl+Shift+Z while the
 /// keymap parses something else is a lie a reader only discovers by pressing it.
 pub(crate) const ITEMS: &[Option<(Glyph, &str, &str, Action)>] = &[
-    Some((Glyph::Undo, "撤销", "Ctrl+Z", Action::Undo)),
-    Some((Glyph::Redo, "重做", "Ctrl+Shift+Z", Action::Redo)),
+    Some((Glyph::Undo, "menu-undo", "Ctrl+Z", Action::Undo)),
+    Some((Glyph::Redo, "menu-redo", "Ctrl+Shift+Z", Action::Redo)),
     None,
-    Some((Glyph::Copy, "复制", "Ctrl+C", Action::Copy)),
-    Some((Glyph::Cut, "剪切", "Ctrl+X", Action::Cut)),
-    Some((Glyph::Paste, "粘贴", "Ctrl+V", Action::Paste)),
+    Some((Glyph::Copy, "menu-copy", "Ctrl+C", Action::Copy)),
+    Some((Glyph::Cut, "menu-cut", "Ctrl+X", Action::Cut)),
+    Some((Glyph::Paste, "menu-paste", "Ctrl+V", Action::Paste)),
     None,
-    Some((Glyph::SelectAll, "全选", "Ctrl+A", Action::SelectAll)),
+    Some((Glyph::SelectAll, "menu-select-all", "Ctrl+A", Action::SelectAll)),
     None,
-    Some((Glyph::Fold, "折叠当前块", "", Action::FoldBlock)),
-    Some((Glyph::Unfold, "展开全部", "", Action::UnfoldAll)),
+    Some((Glyph::Fold, "menu-fold-block", "", Action::FoldBlock)),
+    Some((Glyph::Unfold, "menu-unfold-all", "", Action::UnfoldAll)),
     None,
-    Some((Glyph::Save, "保存", "Ctrl+S", Action::Save)),
-    Some((Glyph::Close, "关闭标签", "Ctrl+W", Action::CloseTab)),
+    Some((Glyph::Save, "menu-save", "Ctrl+S", Action::Save)),
+    Some((Glyph::Close, "menu-close-tab", "Ctrl+W", Action::CloseTab)),
 ];
 
 /// Show the menu when the reader right-clicks the text; answer with what they picked.
@@ -72,7 +72,7 @@ pub(crate) fn rows(ui: &mut egui::Ui) -> (Option<Action>, Vec<(Action, egui::Rec
                 ui.separator();
             }
             Some((glyph, label, keys, wanted)) => {
-                let response = button(ui, *glyph, label, keys);
+                let response = button(ui, *glyph, &crate::i18n::t(label), keys);
                 drawn.push((*wanted, response.rect));
                 if response.clicked() {
                     action = Some(*wanted);

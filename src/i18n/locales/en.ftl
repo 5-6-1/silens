@@ -250,3 +250,54 @@ pack-imported = Imported { $name }: { $presets ->
 pack-missing = No such pack: { $name }
 pack-cannot-write-to = Cannot write “{ $path }”: { $error }
 pack-cannot-delete = Cannot delete the pack: { $error }
+
+# Markdown editing toolbar.
+md-link = Link
+md-link-hint = Turn the selection into a link (Ctrl+K)
+md-body = Body text
+md-heading = Heading { $level }
+md-bullets = Bulleted list
+md-numbered = Numbered list
+md-task-toggle = Toggle task item
+md-link-menu = Link…
+md-table = Table
+md-insert-table = Insert a { $rows } × { $cols } table
+md-table-size = { $rows } × { $cols } table
+md-row-below = Add a row below
+md-row-remove = Delete this row
+md-col-left = Add a column on the left
+md-col-remove = Delete this column
+md-align-left = Align left
+md-align-center = Centre
+md-align-right = Align right
+md-reflow = Lay the page out again from what the file says now
+
+# Right-click menu on the text.
+menu-undo = Undo
+menu-redo = Redo
+menu-copy = Copy
+menu-cut = Cut
+menu-paste = Paste
+menu-select-all = Select all
+menu-fold-block = Fold this block
+menu-unfold-all = Unfold all
+menu-save = Save
+menu-close-tab = Close tab
+
+# Helix key hints.
+hx-file = Open a file…
+hx-buffers = Switch buffer…
+hx-yank = Copy to the clipboard
+hx-paste = Paste from the clipboard
+hx-close-list = Close this list
+hx-goto-start = Go to the start of the file
+hx-goto-end = Go to the end of the file
+hx-line-start = Go to the start of the line
+hx-line-end = Go to the end of the line
+hx-first-nonspace = Go to the first non-blank character
+hx-match = Jump to the matching bracket
+hx-surround-add = Surround the selection
+hx-surround-remove = Remove the surrounding pair
+hx-surround-replace = Replace the surrounding pair
+hx-select-inside = Select inside the brackets
+hx-select-around = Select the brackets too

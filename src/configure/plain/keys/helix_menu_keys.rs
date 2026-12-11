@@ -1,7 +1,7 @@
 //! The keys a helix card owns, kept apart so the drawing file stays readable.
 
 /// Static rows become owned ones so a card can also list names the reader owns (tabs).
-pub(super) fn pair_rows(rows: &[(&'static str, &'static str)]) -> Vec<(String, String)> {
+pub(super) fn pair_rows(rows: &[(&str, &str)]) -> Vec<(String, String)> {
     rows.iter().map(|(key, what)| ((*key).to_owned(), (*what).to_owned())).collect()
 }
 

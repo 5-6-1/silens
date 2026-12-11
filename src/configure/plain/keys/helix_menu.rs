@@ -9,6 +9,7 @@
 
 use egui::{Align2, Id, Order, vec2};
 
+use crate::i18n;
 use crate::theme;
 
 /// What the reader picked. The document ones are done by the menu's caller.
@@ -62,11 +63,11 @@ impl Menu {
             // opens the window menu rather than saving — hx saves with `:w`, which this editor
             // keeps too, so there is no save row here.
             rows: pair_rows(&[
-                ("f", "打开文件…"),
-                ("b", "切换标签页…"),
-                ("y", "复制到剪贴板"),
-                ("p", "从剪贴板粘贴"),
-                ("Esc", "关闭这份列表"),
+                ("f", &i18n::t("hx-file")),
+                ("b", &i18n::t("hx-buffers")),
+                ("y", &i18n::t("hx-yank")),
+                ("p", &i18n::t("hx-paste")),
+                ("Esc", &i18n::t("hx-close-list")),
             ]),
             chosen: 0,
             freshly: true,
@@ -81,11 +82,11 @@ impl Menu {
             title: "g".to_owned(),
             footer: "<g>".to_owned(),
             rows: pair_rows(&[
-                ("g", "跳到文件开头"),
-                ("e", "跳到文件结尾"),
-                ("h", "跳到行首"),
-                ("l", "跳到行尾"),
-                ("s", "跳到第一个非空白字符"),
+                ("g", &i18n::t("hx-goto-start")),
+                ("e", &i18n::t("hx-goto-end")),
+                ("h", &i18n::t("hx-line-start")),
+                ("l", &i18n::t("hx-line-end")),
+                ("s", &i18n::t("hx-first-nonspace")),
             ]),
             chosen: 0,
             freshly: true,
@@ -113,12 +114,12 @@ impl Menu {
             title: "m".to_owned(),
             footer: "<m>".to_owned(),
             rows: pair_rows(&[
-                ("m", "跳到配对的括号"),
-                ("s", "给选区加一层包围"),
-                ("d", "删掉包围"),
-                ("r", "换掉包围"),
-                ("i", "选中括号里面"),
-                ("a", "连括号一起选中"),
+                ("m", &i18n::t("hx-match")),
+                ("s", &i18n::t("hx-surround-add")),
+                ("d", &i18n::t("hx-surround-remove")),
+                ("r", &i18n::t("hx-surround-replace")),
+                ("i", &i18n::t("hx-select-inside")),
+                ("a", &i18n::t("hx-select-around")),
             ]),
             chosen: 0,
             freshly: true,

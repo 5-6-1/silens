@@ -5,6 +5,7 @@
 //! side call. Keeping the buttons free of editing logic is what makes "one command, one undo step"
 //! true for every entry point at once.
 
+use crate::i18n::{self, Val};
 use egui::RichText;
 
 use crate::configure::Align;
@@ -53,7 +54,9 @@ pub(crate) fn bar(ui: &mut egui::Ui, action: &mut Option<Format>) -> bool {
         }
     }
     if fits(&mut room, 46.0)
-        && chip(ui, RichText::new("链接")).on_hover_text("把选区变成链接（Ctrl+K）").clicked()
+        && chip(ui, RichText::new(i18n::t("md-link")))
+            .on_hover_text(i18n::t("md-link-hint"))
+            .clicked()
     {
         *action = Some(Format::Link);
     }
@@ -67,7 +70,11 @@ pub(crate) fn bar(ui: &mut egui::Ui, action: &mut Option<Format>) -> bool {
 fn heading_menu(ui: &mut egui::Ui, action: &mut Option<Format>) {
     ui.menu_button(RichText::new("H1"), |ui| {
         for level in 0..=6u8 {
-            let label = if level == 0 { "正文".to_owned() } else { format!("标题 {level}") };
+            let label = if level == 0 {
+                i18n::t("md-body")
+            } else {
+                i18n::tf("md-heading", &[("level", Val::Num(level as f64))])
+            };
             // Level 0 removes the marker; `heading` treats it as "no hashes".
             if ui.button(label).clicked() {
                 *action = Some(Format::Heading(level));
@@ -84,34 +91,40 @@ fn heading_menu(ui: &mut egui::Ui, action: &mut Option<Format>) {
 /// wide on the machine this is written on, so that window is the ordinary one.
 fn structure_menu(ui: &mut egui::Ui, action: &mut Option<Format>) {
     ui.menu_button(RichText::new("≡"), |ui| {
-        if ui.button("项目符号列表").clicked() {
+        if ui.button(i18n::t("md-bullets")).clicked() {
             *action = Some(Format::Bullet);
             ui.close();
         }
-        if ui.button("编号列表").clicked() {
+        if ui.button(i18n::t("md-numbered")).clicked() {
             *action = Some(Format::Ordered);
             ui.close();
         }
-        if ui.button("切换待办勾选").clicked() {
+        if ui.button(i18n::t("md-task-toggle")).clicked() {
             *action = Some(Format::TaskToggle);
             ui.close();
         }
         ui.separator();
-        if ui.button("链接…").clicked() {
+        if ui.button(i18n::t("md-link-menu")).clicked() {
             *action = Some(Format::Link);
             ui.close();
         }
-        ui.menu_button("表格", |ui| {
-            if ui.button("插入 2 行 × 2 列").clicked() {
+        ui.menu_button(i18n::t("md-table"), |ui| {
+            if ui
+                .button(i18n::tf(
+                    "md-insert-table",
+                    &[("rows", Val::Num(2.0)), ("cols", Val::Num(2.0))],
+                ))
+                .clicked()
+            {
                 *action = Some(Format::Table { rows: 2, cols: 2 });
                 ui.close();
             }
             ui.separator();
             for (label, format) in [
-                ("在下方加一行", Format::TableRow { add: true }),
-                ("删掉这一行", Format::TableRow { add: false }),
-                ("在左侧加一列", Format::TableColumn { add: true }),
-                ("删掉这一列", Format::TableColumn { add: false }),
+                (i18n::t("md-row-below"), Format::TableRow { add: true }),
+                (i18n::t("md-row-remove"), Format::TableRow { add: false }),
+                (i18n::t("md-col-left"), Format::TableColumn { add: true }),
+                (i18n::t("md-col-remove"), Format::TableColumn { add: false }),
             ] {
                 if ui.button(label).clicked() {
                     *action = Some(format);
@@ -119,9 +132,11 @@ fn structure_menu(ui: &mut egui::Ui, action: &mut Option<Format>) {
                 }
             }
             ui.separator();
-            for (label, align) in
-                [("左对齐", Align::Left), ("居中", Align::Center), ("右对齐", Align::Right)]
-            {
+            for (label, align) in [
+                (i18n::t("md-align-left"), Align::Left),
+                (i18n::t("md-align-center"), Align::Center),
+                (i18n::t("md-align-right"), Align::Right),
+            ] {
                 if ui.button(label).clicked() {
                     *action = Some(Format::TableAlign(align));
                     ui.close();
@@ -136,7 +151,10 @@ fn structure_menu(ui: &mut egui::Ui, action: &mut Option<Format>) {
 fn table_menu(ui: &mut egui::Ui, action: &mut Option<Format>) {
     ui.menu_button(RichText::new("▦"), |ui| {
         for (rows, cols) in [(2usize, 2usize), (2, 3), (3, 3), (4, 3)] {
-            let label = format!("{rows} 行 × {cols} 列");
+            let label = i18n::tf(
+                "md-table-size",
+                &[("rows", Val::Num(rows as f64)), ("cols", Val::Num(cols as f64))],
+            );
             if ui.button(label).clicked() {
                 *action = Some(Format::Table { rows, cols });
                 ui.close();
@@ -145,10 +163,10 @@ fn table_menu(ui: &mut egui::Ui, action: &mut Option<Format>) {
         ui.separator();
         // Rows and columns act on the table the caret is in, so the labels say "current".
         for (label, format) in [
-            ("在下方加一行", Format::TableRow { add: true }),
-            ("删掉这一行", Format::TableRow { add: false }),
-            ("在左侧加一列", Format::TableColumn { add: true }),
-            ("删掉这一列", Format::TableColumn { add: false }),
+            (i18n::t("md-row-below"), Format::TableRow { add: true }),
+            (i18n::t("md-row-remove"), Format::TableRow { add: false }),
+            (i18n::t("md-col-left"), Format::TableColumn { add: true }),
+            (i18n::t("md-col-remove"), Format::TableColumn { add: false }),
         ] {
             if ui.button(label).clicked() {
                 *action = Some(format);
@@ -158,9 +176,11 @@ fn table_menu(ui: &mut egui::Ui, action: &mut Option<Format>) {
         ui.separator();
         // GFM keeps alignment in the row under the header, and the page reads it from there; the
         // three answers are all a column can give, so they are three buttons rather than a menu.
-        for (label, align) in
-            [("左对齐", Align::Left), ("居中", Align::Center), ("右对齐", Align::Right)]
-        {
+        for (label, align) in [
+            (i18n::t("md-align-left"), Align::Left),
+            (i18n::t("md-align-center"), Align::Center),
+            (i18n::t("md-align-right"), Align::Right),
+        ] {
             if ui.button(label).clicked() {
                 *action = Some(Format::TableAlign(align));
                 ui.close();
@@ -193,10 +213,10 @@ fn refresh_chip(ui: &mut egui::Ui) -> bool {
     icons::paint(ui.painter(), icons::slot(rect, 3.0), Glyph::Refresh, colour);
     let response = response
         .on_hover_cursor(egui::CursorIcon::PointingHand)
-        .on_hover_text("按现在的文件重新排版页面");
+        .on_hover_text(i18n::t("md-reflow"));
     // Painted, not built: without a name a screen reader meets an unnamed custom box.
     response.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), "按现在的文件重新排版页面")
+        egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), i18n::t("md-reflow"))
     });
     response.clicked()
 }

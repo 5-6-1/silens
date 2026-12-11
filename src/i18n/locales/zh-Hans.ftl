@@ -202,3 +202,54 @@ pack-imported = 已导入 { $name }：{ $presets } 个预设，{ $syntaxes } 个
 pack-missing = 没有这个包：{ $name }
 pack-cannot-write-to = 写不进 { $path }：{ $error }
 pack-cannot-delete = 删不掉这个包：{ $error }
+
+# Markdown 编辑工具栏。
+md-link = 链接
+md-link-hint = 把选区变成链接（Ctrl+K）
+md-body = 正文
+md-heading = 标题 { $level }
+md-bullets = 项目符号列表
+md-numbered = 编号列表
+md-task-toggle = 切换待办勾选
+md-link-menu = 链接…
+md-table = 表格
+md-insert-table = 插入 { $rows } 行 × { $cols } 列
+md-table-size = { $rows } 行 × { $cols } 列
+md-row-below = 在下方加一行
+md-row-remove = 删掉这一行
+md-col-left = 在左侧加一列
+md-col-remove = 删掉这一列
+md-align-left = 左对齐
+md-align-center = 居中
+md-align-right = 右对齐
+md-reflow = 按现在的文件重新排版页面
+
+# 文本上的右键菜单。
+menu-undo = 撤销
+menu-redo = 重做
+menu-copy = 复制
+menu-cut = 剪切
+menu-paste = 粘贴
+menu-select-all = 全选
+menu-fold-block = 折叠当前块
+menu-unfold-all = 展开全部
+menu-save = 保存
+menu-close-tab = 关闭标签
+
+# Helix 键位提示。
+hx-file = 打开文件…
+hx-buffers = 切换标签页…
+hx-yank = 复制到剪贴板
+hx-paste = 从剪贴板粘贴
+hx-close-list = 关闭这份列表
+hx-goto-start = 跳到文件开头
+hx-goto-end = 跳到文件结尾
+hx-line-start = 跳到行首
+hx-line-end = 跳到行尾
+hx-first-nonspace = 跳到第一个非空白字符
+hx-match = 跳到配对的括号
+hx-surround-add = 给选区加一层包围
+hx-surround-remove = 删掉包围
+hx-surround-replace = 换掉包围
+hx-select-inside = 选中括号里面
+hx-select-around = 连括号一起选中

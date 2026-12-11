@@ -7,29 +7,30 @@
 
 use crate::{Action, App};
 
-/// Actions a binding may name, with the label the menu shows.
-pub(crate) const BINDABLE: &[(&str, &str)] = &[
-    ("save", "保存"),
-    ("save_as", "另存为"),
-    ("open_file", "打开文件"),
-    ("open_folder", "打开文件夹"),
-    ("close", "关闭标签"),
-    ("quit", "退出"),
-    ("undo", "撤销"),
-    ("redo", "重做"),
-    ("copy", "复制"),
-    ("cut", "剪切"),
-    ("select_all", "全选"),
-    ("wrap", "自动换行"),
-    ("find", "查找"),
-    ("goto", "跳转到行"),
-    ("fold", "折叠当前块"),
-    ("unfold_all", "展开全部"),
+/// Actions a binding may name. The words on screen come from the menu catalogue (`menu-*`), so
+/// this list holds names only: a second copy of the labels here is a second thing to keep in step.
+pub(crate) const BINDABLE: &[&str] = &[
+    "save",
+    "save_as",
+    "open_file",
+    "open_folder",
+    "close",
+    "quit",
+    "undo",
+    "redo",
+    "copy",
+    "cut",
+    "select_all",
+    "wrap",
+    "find",
+    "goto",
+    "fold",
+    "unfold_all",
 ];
 
 /// Whether a binding may name this action.
 pub(crate) fn is_action(name: &str) -> bool {
-    BINDABLE.iter().any(|(action, _)| *action == name)
+    BINDABLE.contains(&name)
 }
 
 fn action_named(name: &str) -> Option<Action> {
@@ -200,7 +201,7 @@ mod keymap_tests {
 
     #[test]
     fn every_bindable_action_has_a_menu_action() {
-        for (name, _) in BINDABLE {
+        for name in BINDABLE {
             assert!(action_named(name).is_some(), "{name} has no action");
             assert!(is_action(name));
         }
