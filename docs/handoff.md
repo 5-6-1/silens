@@ -160,7 +160,8 @@ Markdown 曾经有两个视图（源码 / 渲染），被否决（m22146「蠢�
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 8 lib + 1432 bin 通过、2 ignored（下面「现行 release」是这一轮的产物）。
 - 测试脚手架只有一个出处：`src/gui/harness.rs` 的 `app_with` / `frame` / `frame_after_keys`，各测试模块写 `use super::harness::{app_with, frame};`，或按需改名（`frame_after_keys as frame`）。`window_frame`/`settle` 随「对照」的五个 follow 测试一起删了（它们是唯一用户，整窗加 `frame_body` 不再有调用者）。此前 16 份 `app_with`、25 份 `frame` 各有一点没打算的差别（有的多写一句 `active = 0`、有的少写、有的不设 Helix），`2c63a75` 收掉其中 11 个文件、净 −216 行；剩下的（`gui_caret_tests`/`gui_tests`/`gui_tutor_tests`/`gui_markdown_tests` 等）签名或内容真的不同，仍留在各自文件里。**注意 `settle` 画的是整窗（`app.frame_body`）而不是只有正文**：表格与图形那两页的「左列与主体互相认账」要它，只画正文会因为少了外壳那一层而永远不收敛（这一条改错过，三个用例红了）。
 - 上一版 release（`fc2e1ff` 记录的那一轮）当时以为未变：`target/release/just-open.exe` 18,748,416 字节、sha256 `3e107c23…` 与上一版逐字节相同。这一轮只做两件不产出新二进制的事：（一）**关掉 egui 的「Unaligned」调试叠加层**——读者在 debug 版里看到的、盖在标题上那个红框是 egui 自己的 `debug.show_unaligned`（默认 `cfg!(debug_assertions)`，见 `egui-0.37.0/src/ui.rs:3042`），不是本项目画的；`src/theme/theme.rs` 的 `apply` 里把它设为 `false`，release 里本来就是关的，所以二进制不变（提交 `9ab9d0e`）。（二）**量了滚动到底有多快**：用程序自带的 `JUST_OPEN_FRAMES=<文件>` 计时器（每 120 帧写一行 p50/p95/max，慢帧单独写一行），release、610 KB 的 Markdown（600 节标题＋段落＋表格＋代码块）、`PageDown` 连按 300 次：稳态 **p50 1.6–2.8 ms、p95 2.5–4.8 ms、最慢 5.7 ms**；只有启动后第一帧 190–200 ms，而 20 字节的 `tiny.md` 同样是 190 ms，可见那不是 Markdown 的解析成本，是窗口首帧本身（字体图集等）。（**更正**：这段说「二进制不变」是错的——那行 `style.debug` 只在 debug 构建里存在，`cargo build --release` 当场失败，见下一条。）
-- 现行 release：`target/release/just-open.exe` 18,851,328 字节（2026-12-12 01:26），sha256 `56d24691926d2dd0d8f18fb83750c4af96673feba0d56328bb6e74550b4cbbe9`（**快捷键表读目录**，见第五十二节。8 lib + 1465 bin + 2 ignored 全绿，提交 `95b74b3`）
+- 现行 release：`target/release/just-open.exe` 18,856,448 字节（2026-12-12 01:53），sha256 `053f204a4f0f75daf0352b34e77c03523095eae5794ea4c7f40d63b65177dfae`（**视图菜单读目录、MCP/命令行改说英语**，见第五十三节。8 lib + 1465 bin + 2 ignored 全绿，提交 `3fa1d10`）
+- 上一版 release：`target/release/just-open.exe` 18,851,328 字节（2026-12-12 01:26），sha256 `56d24691926d2dd0d8f18fb83750c4af96673feba0d56328bb6e74550b4cbbe9`
 - 上一版 release：`target/release/just-open.exe` 18,847,744 字节（2026-12-12 01:07），sha256 `43aba04d66acba50b31e803fbfed01c05b7bea58dd4e6e9f2df7a952044b7e18`
 - 上一版 release：`target/release/just-open.exe` 18,839,552 字节（2026-12-12 00:26），sha256 `758d507b646e89534cf2477711656ae11dee6dadd7493bc0d52c7337138caec2`
 - 上一版 release：`target/release/just-open.exe` 18,833,408 字节（2026-12-11 23:54），sha256 `838144ced0b552fa63860a46d9641c2019a540d1936226ff9b06676d2fae44b1`（**多语言基础设施：菜单与日志读 Fluent 目录，`lang` 设置与 `--cmd lang`**，见第四十九节。8 lib + 1462 bin + 2 ignored 全绿，提交 `62886ea`）
@@ -1854,3 +1855,20 @@ release：18,696,704 字节，sha256
   改成按 `shortcut-sec-helix` 这个键判断。
 - Helix 段的两行「全选」用不同键：`shortcut-select-all`（Ctrl+A）与 `shortcut-select-all-keys`（`%`）
   ——同一句译文、两个位置，合并成一个键会让「表里哪一行对应哪句」变得不可追踪。
+
+## 五十三、2026-12-12 视图菜单进目录；MCP 与命令答复固定英语
+
+- 视图浮窗 15 条进目录（`view-*`）。实机（`--cmd lang en`）截图确认：
+  `Font / Size / Page brightness / Symbols / Message log / Wrap lines / Fold / unfold this block /
+  Unfold all / Load large files whole / Theme / Keys / Always on top`。
+- **步骤④的第一批真落地**：`src/mcp/mcp_tools.rs` 40 条工具说明与 `help_text()` 的用法行
+  （`用法：just-open --cmd <命令>`）全部英语；`src/app/control/op_body.rs` 23 条答复
+  （`没有第 N 个标签`、`这一侧没有源码缓冲`、`这个值不能用：…`）全部英语。
+  这两处**不进目录**：看它们的是模型与脚本，界面语言换了它们也不该跟着变。
+- 改完连带三条测试要跟着改文案断言：`op_safety_tests::syntax_without_an_argument_only_reports`
+  （`rs -> auto`）、`control_tests::a_bad_value_is_not_reported_as_a_missing_setting`
+  （`that value will not do: brightness = 50 (-20 to 20)`）、
+  `control_tests::a_shadowed_font_size_says_what_still_draws`（`font_size = 20 (` 前缀）。
+  全角括号 `（）` 一并换半角——**英语句子里不带中文标点**是这条规则的落点。
+- 仍属「数据不是文案」的边界（留给步骤⑤）：`CONFIGURES[].name()`（`默认/图片/…`）、
+  字体族名（`等宽/衬线/无衬线/系统字体`）——它们在标题栏、状态条与 Font 行右侧仍显示中文。
