@@ -148,3 +148,21 @@ shortcut-undo-redo = undo / redo
 shortcut-select-all-keys = select everything
 shortcut-escape = back to normal mode (one-character selection)
 shortcut-counts = a number is a repeat count or a line number
+
+# The View popup.
+view-font = Font
+view-size = Size
+view-brightness = Page brightness
+view-outline = Symbols
+view-history = Message log
+view-wrap = Wrap lines
+view-fold = Fold / unfold this block
+view-unfold-all = Unfold all
+view-large-file = Load large files whole
+view-theme = Theme
+view-theme-system = Follow the system
+view-keymode = Keys
+view-keymode-normal = Ordinary
+view-keymode-helix-hint = Keys: Helix (i inserts, Esc returns)
+view-keymode-normal-hint = Keys: ordinary
+view-on-top = Always on top

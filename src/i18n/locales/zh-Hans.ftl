@@ -134,3 +134,21 @@ shortcut-open-line = 在下方 / 上方开新行插入
 shortcut-undo-redo = 撤销 / 重做
 shortcut-escape = 回到普通模式（一个字符的选区）
 shortcut-counts = 数字是次数或行号
+
+# 视图浮窗。
+view-font = 字体
+view-size = 字号
+view-brightness = 页面亮度
+view-outline = 符号大纲
+view-history = 消息历史
+view-wrap = 自动换行
+view-fold = 折叠 / 展开当前块
+view-unfold-all = 展开全部
+view-large-file = 大文件自动载入
+view-theme = 主题
+view-theme-system = 跟随系统
+view-keymode = 键位
+view-keymode-normal = 常规
+view-keymode-helix-hint = 键位：Helix（i 插入，Esc 回普通）
+view-keymode-normal-hint = 键位：常规
+view-on-top = 永远置顶

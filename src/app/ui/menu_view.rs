@@ -39,22 +39,23 @@ impl App {
         // and opens the sheet of specimens; the two steppers stay usable because this popup does
         // not close on a press inside it.
         let family = self.family_label();
-        if Self::menu_row_icon(ui, Some(Glyph::Typography), "字体", &family) {
+        if Self::menu_row_icon(ui, Some(Glyph::Typography), &i18n::t("view-font"), &family) {
             self.show_font_sheet = true;
             ui.close();
         }
         let mut size = self.body_size();
         let (smallest, largest) =
             (crate::configure::typography::SIZE_MIN, crate::configure::typography::SIZE_MAX);
-        if Self::menu_step_row(ui, None, "字号", &mut size, smallest, largest) {
+        if Self::menu_step_row(ui, None, &i18n::t("view-size"), &mut size, smallest, largest) {
             self.set_body_size(size);
         }
         let mut brightness = self.settings.brightness as f32;
         let (dim, bright) = (theme::BRIGHTNESS_MIN as f32, theme::BRIGHTNESS_MAX as f32);
-        if Self::menu_step_row(ui, None, "页面亮度", &mut brightness, dim, bright) {
+        if Self::menu_step_row(ui, None, &i18n::t("view-brightness"), &mut brightness, dim, bright)
+        {
             self.set_brightness(brightness.round() as i32, ui.ctx());
         }
-        if Self::menu_row_icon(ui, Some(Glyph::Outline), "符号大纲", "") {
+        if Self::menu_row_icon(ui, Some(Glyph::Outline), &i18n::t("view-outline"), "") {
             self.toggle_outline();
             ui.close();
         }
@@ -95,11 +96,16 @@ impl App {
             });
         }
         // A message that scrolled away is not lost: the log keeps the last fifty.
-        if Self::menu_row_icon(ui, Some(Glyph::History), "消息历史", "") {
+        if Self::menu_row_icon(ui, Some(Glyph::History), &i18n::t("view-history"), "") {
             self.notices.open = !self.notices.open;
             ui.close();
         }
-        if Self::menu_row_icon(ui, Some(tick(Glyph::Wrap, self.body_wrap())), "自动换行", "") {
+        if Self::menu_row_icon(
+            ui,
+            Some(tick(Glyph::Wrap, self.body_wrap())),
+            &i18n::t("view-wrap"),
+            "",
+        ) {
             *action = Some(Action::Wrap);
             ui.close();
         }
@@ -107,19 +113,23 @@ impl App {
         // the page's own answer, so the switch sits among the configuration's own knobs and each
         // file kind keeps its own. `--cmd compare on` still reaches it.
         // Folding hides a block's body; the folded row says how many lines went.
-        if Self::menu_row_icon(ui, Some(Glyph::Fold), "折叠 / 展开当前块", "") {
+        if Self::menu_row_icon(ui, Some(Glyph::Fold), &i18n::t("view-fold"), "") {
             self.fold_at_caret();
             ui.close();
         }
-        if Self::menu_row_icon(ui, Some(Glyph::Unfold), "展开全部", "") {
+        if Self::menu_row_icon(ui, Some(Glyph::Unfold), &i18n::t("view-unfold-all"), "") {
             self.unfold_all();
             ui.close();
         }
         // On by default; turning it off cancels a read already in flight, because the reader
         // has just said they do not want the whole file.
         let auto = self.settings.auto_load_large;
-        if Self::menu_row_icon(ui, Some(tick(Glyph::LargeFile, auto)), "大文件自动载入", "")
-        {
+        if Self::menu_row_icon(
+            ui,
+            Some(tick(Glyph::LargeFile, auto)),
+            &i18n::t("view-large-file"),
+            "",
+        ) {
             self.settings.auto_load_large = !self.settings.auto_load_large;
             if !self.settings.auto_load_large {
                 self.loads.clear();
@@ -137,7 +147,7 @@ impl App {
         // Appearance: the mode, a theme pack if the reader put one in the folder, and one
         // honest intensity control on top of either. A pack is a tint over the built-in
         // palette, so it never has to describe every colour to be usable.
-        Self::menu_submenu(ui, Some(Glyph::Theme), "主题", |ui| {
+        Self::menu_submenu(ui, Some(Glyph::Theme), &i18n::t("view-theme"), |ui| {
             // One list, one answer: the three modes and every pack are the same kind of thing to
             // the reader, so a pack is not a tint applied *to* a mode but an alternative to it.
             let mut choice = theme::Choice::from_settings(&self.settings);
@@ -145,11 +155,11 @@ impl App {
             // One family: 跟随系统 only picks light or dark *for* the reader, the palettes
             // themselves all come from the Material set, so it is not offered as a topic of its
             // own next to them.
-            let modes = [("system", "跟随系统")];
+            let modes = [("system", i18n::t("view-theme-system"))];
             for (mode, label) in modes {
                 let chosen = choice.pack.is_none() && choice.theme == mode;
                 let mark = if chosen { "●" } else { "" };
-                if Self::menu_row_icon(ui, None, label, mark) {
+                if Self::menu_row_icon(ui, None, &label, mark) {
                     choice.theme = mode.to_owned();
                     choice.pack = None;
                     picked = true;
@@ -192,31 +202,30 @@ impl App {
         });
         // The key map is a choice, not a hidden setting: 常规 types as it always did, Helix
         // gives the keys to the translator. Ctrl+S, Ctrl+F and the rest keep working either way.
-        Self::menu_submenu(ui, Some(Glyph::Keyboard), "键位", |ui| {
+        Self::menu_submenu(ui, Some(Glyph::Keyboard), &i18n::t("view-keymode"), |ui| {
             let helix = self.settings.key_mode == crate::settings::KeyMode::Helix;
-            for (wanted, label) in [(false, "常规"), (true, "Helix")] {
+            for (wanted, label) in
+                [(false, i18n::t("view-keymode-normal")), (true, "Helix".to_owned())]
+            {
                 let mark = if wanted == helix { "●" } else { "" };
-                if Self::menu_row_icon(ui, None, label, mark) {
+                if Self::menu_row_icon(ui, None, &label, mark) {
                     self.settings.key_mode = if wanted {
                         crate::settings::KeyMode::Helix
                     } else {
                         crate::settings::KeyMode::Normal
                     };
                     self.settings.save();
-                    self.notice_info(
-                        if wanted {
-                            "键位：Helix（i 插入，Esc 回普通）"
-                        } else {
-                            "键位：常规"
-                        }
-                        .to_owned(),
-                    );
+                    self.notice_info(if wanted {
+                        i18n::t("view-keymode-helix-hint")
+                    } else {
+                        i18n::t("view-keymode-normal-hint")
+                    });
                     egui::Popup::close_all(ui.ctx());
                 }
             }
         });
         let on_top = ALWAYS_ON_TOP.load(Ordering::Relaxed);
-        if Self::menu_row_icon(ui, Some(tick(Glyph::Pin, on_top)), "永远置顶", "") {
+        if Self::menu_row_icon(ui, Some(tick(Glyph::Pin, on_top)), &i18n::t("view-on-top"), "") {
             ALWAYS_ON_TOP.store(!on_top, Ordering::Relaxed);
             let level =
                 if on_top { egui::WindowLevel::Normal } else { egui::WindowLevel::AlwaysOnTop };
