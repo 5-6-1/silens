@@ -29,3 +29,41 @@ notices-title = { $count ->
     [one] Message log · { $count } message
    *[other] Message log · { $count } messages
 }
+
+status-ready = Ready
+status-rows =
+    { $total ->
+        [one] { $total } line
+       *[other] { $total } lines
+    }
+status-items =
+    { $count ->
+        [one] { $count } item
+       *[other] { $count } items
+    }
+status-wrap-index = Wrap index { $percent }%
+status-search = Searching { $percent }%
+status-index = Indexing { $percent }%
+status-unsaved = Unsaved
+status-read-only = Read-only
+status-large-file = Large file
+status-tabs =
+    { $count ->
+        [one] Tab { $count }
+       *[other] Tabs { $count }
+    }
+status-rtl = RTL
+status-disk = On disk { $disk } B
+status-load = Loading the whole { $mb } MB · { $pct }%
+status-needs-crlf = Line endings: CRLF (saved when you save)
+status-needs-lf = Line endings: LF (saved when you save)
+status-read-only-window = Read-only view: only the loaded window is kept
+status-config = Configuration: { $name }
+page-archive = Archive
+page-binary = Binary
+page-text = Text
+empty-title = Open a file or a folder
+empty-subtitle = Plain-text workspace · render or edit, switch any time
+empty-open-file = Open file…
+empty-open-folder = Open folder…
+empty-pick-left = Pick a file on the left

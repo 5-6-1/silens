@@ -114,7 +114,7 @@ impl App {
         // Say what is being drawn before anything is: `--cmd view` must not hand back the rows of
         // the text tab this one replaced.
         let page = self.page_name();
-        super::view_snapshot::note_page(ctx, page);
+        super::view_snapshot::note_page(ctx, &page);
         if self.active_is_dir() {
             self.folder_body(ui);
             return;

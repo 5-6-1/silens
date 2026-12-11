@@ -2,6 +2,8 @@
 
 use crate::*;
 
+use crate::i18n;
+
 impl App {
     /// Modal frames: unsaved changes, help, about, and the palette.
     pub(crate) fn overlays(&mut self, ctx: &egui::Context) {
@@ -178,23 +180,24 @@ impl App {
             ui.add_space(80.0);
             ui.label(
                 egui::RichText::new(if self.sidebar.is_some() {
-                    "从左侧选择文件"
+                    i18n::t("empty-pick-left")
                 } else {
-                    "打开一个文件或文件夹"
+                    i18n::t("empty-title")
                 })
                 .size(17.0)
                 .color(theme::text2()),
             );
             ui.add_space(4.0);
             ui.label(
-                egui::RichText::new("纯文本工作区 · 渲染或编辑，随时切换")
-                    .size(12.0)
-                    .color(theme::text3()),
+                egui::RichText::new(i18n::t("empty-subtitle")).size(12.0).color(theme::text3()),
             );
             ui.add_space(20.0);
             let sized = egui::vec2(150.0, 34.0);
             if ui
-                .add(egui::Button::new(egui::RichText::new("打开文件…").size(13.5)).min_size(sized))
+                .add(
+                    egui::Button::new(egui::RichText::new(i18n::t("empty-open-file")).size(13.5))
+                        .min_size(sized),
+                )
                 .clicked()
             {
                 action = Some(Action::OpenFile);
@@ -202,7 +205,7 @@ impl App {
             ui.add_space(8.0);
             if ui
                 .add(
-                    egui::Button::new(egui::RichText::new("打开文件夹…").size(13.5))
+                    egui::Button::new(egui::RichText::new(i18n::t("empty-open-folder")).size(13.5))
                         .min_size(sized),
                 )
                 .clicked()

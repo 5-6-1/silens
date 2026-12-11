@@ -242,6 +242,23 @@ pub(crate) fn tf<'a>(key: &str, args: &[(&'a str, Val<'a>)]) -> String {
         .unwrap_or_else(|| key.to_string())
 }
 
+/// Render one key in one named language, ignoring what the window is set to. For tests only: the
+/// live path must go through `t`/`tf` so a test cannot leave the global locale changed under
+/// the tests that run beside it.
+#[cfg(test)]
+pub(crate) fn render_in<'a>(
+    locale: Locale, key: &str, args: &[(&'a str, Val<'a>)],
+) -> Option<String> {
+    let mut fluent = FluentArgs::new();
+    for (name, value) in args {
+        match value {
+            Val::Text(text) => fluent.set(*name, *text),
+            Val::Num(number) => fluent.set(*name, *number),
+        }
+    }
+    render(locale, key, Some(&fluent))
+}
+
 /// Every message id a catalogue defines. Used by the tests that keep the languages in step:
 /// a key added to one file and forgotten in another is a hole a reader falls into.
 #[cfg(test)]

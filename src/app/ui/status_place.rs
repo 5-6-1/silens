@@ -4,13 +4,17 @@
 //! slot, so the line and column vanished while it was up — the reader watching a position lost it
 //! to a message that was not about the position.
 
+use crate::i18n::{self, Val};
 use crate::{App, CONFIGURES, Data, Mode};
+
+/// The middle dot the strip uses between facts. Punctuation, not words: it stays in the code.
+const SEP: &str = "  ·  ";
 
 impl App {
     /// `line:column · N 行`, plus how far the background indexes and searches have got.
     pub(crate) fn position_text(&self) -> String {
         let Some(doc) = self.tabs.get(self.active) else {
-            return "就绪".to_owned();
+            return i18n::t("status-ready");
         };
         let Some(state) = self.state.get(self.active) else {
             return String::new();
@@ -47,7 +51,9 @@ impl App {
         }
         let Data::Text(text) = doc.data() else {
             return match doc.data() {
-                Data::Container(container) => format!("{} 项", container.members.len()),
+                Data::Container(container) => {
+                    i18n::tf("status-items", &[("count", Val::Num(container.members.len() as f64))])
+                }
                 _ => String::new(),
             };
         };
@@ -67,7 +73,10 @@ impl App {
             .filter(|map| !map.is_complete())
             .map(|map| {
                 let done = map.measured() * 100 / map.rows().max(1);
-                format!("  ·  折行索引 {done}%")
+                format!(
+                    "  ·  {}",
+                    i18n::tf("status-wrap-index", &[("percent", Val::Num(done as f64))])
+                )
             })
             .unwrap_or_default();
         // A search over a mapping streams its hits; the count grows and the status line says how
@@ -76,7 +85,10 @@ impl App {
             Some(scan) if !scan.is_done() => {
                 let (scanned, total) = scan.progress();
                 let percent = (scanned * 100).checked_div(total).unwrap_or(100);
-                format!("  ·  搜索 {percent}%")
+                format!(
+                    "  ·  {}",
+                    i18n::tf("status-search", &[("percent", Val::Num(percent as f64))])
+                )
             }
             _ => String::new(),
         };
@@ -87,34 +99,40 @@ impl App {
             .get(self.active)
             .and_then(|state| state.edit.editor.as_ref())
             .and_then(|doc| doc.mapped_progress())
-            .map(|percent| format!("  ·  索引 {percent}%"))
+            .map(|percent| {
+                format!(
+                    "  ·  {}",
+                    i18n::tf("status-index", &[("percent", Val::Num(percent as f64))])
+                )
+            })
             .unwrap_or_default();
         // 1-based, like the row a search reports and like every editor's status line.
-        format!("{}:{}  ·  {total_lines} 行{indexing}{scanning}{finding}", line + 1, column + 1)
+        let rows = i18n::tf("status-rows", &[("total", Val::Num(total_lines as f64))]);
+        format!("{}:{}  ·  {rows}{indexing}{scanning}{finding}", line + 1, column + 1)
     }
 
     /// What this tab is showing, in the words the picker uses.
     ///
     /// A rendered page has no line and column, so `--cmd status` used to answer with a bare byte
     /// count: a caller could not tell a table from a picture from a directory listing.
-    pub(crate) fn page_name(&self) -> &'static str {
+    pub(crate) fn page_name(&self) -> String {
         if self.tabs.get(self.active).is_some_and(|doc| matches!(doc.data(), Data::Container(_))) {
-            return "压缩包";
+            return i18n::t("page-archive");
         }
         let config = CONFIGURES[self.resolved_config()];
         let bytes_only =
             self.state.get(self.active).is_some_and(|state| state.file.binary == Some(true));
         // Bytes nothing draws are just bytes, and saying so is the whole answer.
         if bytes_only && !config.renders_binary() {
-            return "二进制";
+            return i18n::t("page-binary");
         }
         // A configuration that draws a page of its own names that page; plain text is not a page
         // of its own, so it keeps the old word.
         let on_the_page = self.mode == Mode::View || config.renders_binary() || config.is_page();
         if config.aspect().renders() && on_the_page && config.name() != "默认" {
-            return config.name();
+            return config.name().to_owned();
         }
-        "文本"
+        i18n::t("page-text")
     }
 
     /// The facts about the file: size, encoding, line endings, and the two flags.
@@ -125,15 +143,19 @@ impl App {
         let Some(state) = self.state.get(self.active) else {
             return String::new();
         };
-        let dirty = if state.edit.dirty { "未保存  ·  " } else { "" };
+        let dirty = if state.edit.dirty {
+            format!("{}{SEP}", i18n::t("status-unsaved"))
+        } else {
+            String::new()
+        };
         // A binary file has no text: it is here to be looked at and named, not edited. Saying so
         // in the facts keeps the reader from pressing a key and wondering why nothing happens.
         let binary = if state.file.binary == Some(true)
             && !CONFIGURES[self.resolved_config()].renders_binary()
         {
-            "二进制 · 只读  ·  "
+            format!("{} · {}{SEP}", i18n::t("page-binary"), i18n::t("status-read-only"))
         } else {
-            ""
+            String::new()
         };
         // A read-only configuration shows the text but refuses input, so say why: the reader
         // otherwise presses a key and concludes the viewer is broken.
@@ -142,16 +164,23 @@ impl App {
             // 只读 configuration used to be called 「大文件（0 MB）」.
             if doc.size() >= crate::READ_ONLY_BYTES {
                 let megabytes = doc.size() as f64 / 1_048_576.0;
-                format!("只读 · 大文件（{megabytes:.0} MB）  ·  ")
+                format!(
+                    "{} · {}（{megabytes:.0} MB）{SEP}",
+                    i18n::t("status-read-only"),
+                    i18n::t("status-large-file")
+                )
             } else {
-                "只读  ·  ".to_owned()
+                format!("{}{SEP}", i18n::t("status-read-only"))
             }
         } else {
             String::new()
         };
         // More than one tab is worth showing: it answers "how many".
         let tabs = if self.tabs.len() > 1 {
-            format!("标签 {}  ·  ", self.tabs.len())
+            format!(
+                "{}{SEP}",
+                i18n::tf("status-tabs", &[("count", Val::Num(self.tabs.len() as f64))])
+            )
         } else {
             String::new()
         };
@@ -171,7 +200,7 @@ impl App {
         let bytes = state.edit.editor.as_ref().map_or(doc.size(), |doc| doc.len() as u64);
         // A big file is worth naming: the reader needs to know the number is proportionate.
         let partial = if bytes >= 1_048_576 {
-            format!("{:.1} MB  ·  ", bytes as f64 / 1_048_576.0)
+            format!("{:.1} MB{SEP}", bytes as f64 / 1_048_576.0)
         } else {
             String::new()
         };
@@ -191,7 +220,7 @@ impl App {
             crate::text::bidi::direction_of(&editor.line_prefix(line, 512))
                 == crate::text::bidi::Direction::Rtl
         });
-        let direction = if rtl { "RTL  ·  " } else { "" };
+        let direction = if rtl { format!("{}{SEP}", i18n::t("status-rtl")) } else { String::new() };
         // No line ending here: the strip already shows it as a clickable pill, and printing it in
         // both places read as two different facts about one file.
         format!(
@@ -222,7 +251,7 @@ impl App {
         // A file read through an encoding has a different length on disk than its text has in
         // memory; quoting only one number claimed the file was a size it is not (#C12).
         if let Some(disk) = self.disk_bytes_differ() {
-            fields.push(format!("磁盘 {disk} B"));
+            fields.push(i18n::tf("status-disk", &[("disk", Val::Num(disk as f64))]));
         }
         if let Some(message) = message {
             fields.push(message);
