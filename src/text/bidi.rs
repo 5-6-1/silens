@@ -38,10 +38,12 @@ pub(crate) fn direction_of(text: &str) -> Direction {
 
 /// Whether every strong character in `text` runs right to left.
 ///
-/// The drawing side asks it: only a paragraph whose letters all run one way has a single answer.
+/// Not called yet outside the tests: the drawing side asks it in the same commit that starts
+/// reversing a paragraph, and until then this is the rule stated where it will be read.
 ///
 /// Only then is one reversal the whole answer: with a Latin word or a bare number inside, the
 /// visual order depends on where each one lands, and that is the run-by-run work of P1.5b.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn is_pure_rtl(text: &str) -> bool {
     let mut strong = false;
     for ch in text.chars() {
@@ -57,6 +59,7 @@ pub(crate) fn is_pure_rtl(text: &str) -> bool {
 /// Whether a character belongs to a number for reordering: digits and the separators that sit
 /// inside one. Level 2 keeps these left to right even inside a right-to-left paragraph, which is
 /// why "1,234" must not come out as "432,1".
+#[cfg_attr(not(test), allow(dead_code))]
 fn in_number(ch: char) -> bool {
     matches!(
         unicode_bidi::bidi_class(ch),
@@ -69,6 +72,7 @@ fn in_number(ch: char) -> bool {
 /// Level 1 reverses the paragraph; level 2 reverses each number back, so the digits inside read
 /// left to right as they must. Returns `None` when the paragraph is not purely right to left, and
 /// the caller keeps the text it had.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn reorder(text: &str) -> Option<String> {
     if !is_pure_rtl(text) {
         return None;

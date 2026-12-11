@@ -215,9 +215,6 @@ pub(crate) fn composition_underline(
 pub(crate) struct Origin {
     pub(crate) gutter: f32,
     pub(crate) x_offset: f32,
-    /// The right edge of the text area. A reversed row is measured from here, because its first
-    /// character stands there.
-    pub(crate) right: f32,
 }
 
 /// Screen x of the cell at `at`.
@@ -232,7 +229,7 @@ pub(crate) fn caret_x(
     ui: &egui::Ui, doc: &Doc, at: usize, settings: &ViewSettings<'_>,
     long: Option<(usize, usize, usize, f32)>, origin: Origin, font: &egui::FontId,
 ) -> f32 {
-    let Origin { gutter, x_offset, right } = origin;
+    let Origin { gutter, x_offset } = origin;
     let (line, column) = doc.line_col(at);
     let (base, base_byte, base_px) = match long {
         Some((long_row, chars, bytes, px)) if long_row == line => (chars, bytes, px),
@@ -243,16 +240,6 @@ pub(crate) fn caret_x(
         // The caret is left of what is drawn: ask for a screen's worth, and `reveal` scrolls
         // back until the caret is in view.
         return gutter - x_offset - 32.0;
-    }
-    // A row the painter reversed is measured from its right edge: the characters drawn first are
-    // the row's last, so the caret stands after `column` characters counted from the right.
-    if !settings.wrap_enabled
-        && settings.highlight.is_none()
-        && long.is_none()
-        && column < PLACE_CAP
-        && let Some(x) = super::viewer_rtl::caret_x(ui, doc, line, column, font, right, PLACE_CAP)
-    {
-        return x;
     }
     if column_in > PLACE_CAP {
         // Far past what is drawn: the rows are monospace, so the advance is the whole answer,

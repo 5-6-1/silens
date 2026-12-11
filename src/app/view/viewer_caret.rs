@@ -28,7 +28,7 @@ pub(crate) fn hscroll(
         at,
         settings,
         canvas.long,
-        super::viewer_cues::Origin { gutter: canvas.gutter, x_offset, right: canvas.clip.max.x },
+        super::viewer_cues::Origin { gutter: canvas.gutter, x_offset },
         &canvas.font,
     );
     super::viewer_xscroll::reveal(canvas.clip, wanted, x_offset, max_x, 24.0)
@@ -47,11 +47,7 @@ pub(crate) fn caret(
     // direction (`sync` mirrors a reverse range in document order) and put the block one cell off.
     let cursor = super::helix_state::caret(ui.ctx(), doc);
     let (line, column) = doc.line_col(cursor);
-    let origin = super::viewer_cues::Origin {
-        gutter: place.gutter,
-        x_offset: place.x_offset,
-        right: place.clip.max.x.min(ui.clip_rect().max.x),
-    };
+    let origin = super::viewer_cues::Origin { gutter: place.gutter, x_offset: place.x_offset };
     let x = caret_x(ui, doc, cursor, settings, long, origin, font);
     // A caret blinks, the way every editor's does, and a keystroke brings it back solid: one that
     // is dark at the moment a key is pressed makes the reader think the key was lost. The Markdown
@@ -168,7 +164,6 @@ mod caret_tests {
             last: super::super::coords::Visual::of(first),
             screen_top: clip.top(),
             top_pad: 6.0,
-            flips: false,
             offset,
             x_offset: 0.0,
             lines: 1_000,
