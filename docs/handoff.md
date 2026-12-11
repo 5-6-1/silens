@@ -1589,6 +1589,13 @@ RTL run 内 `x = run_x + (run_width - pos_from_cursor(offset))`，命中反过�
 现在混排行就是在这四处都走「不镜像」的一致分支，所以**只改其中一处必然造成画与点的分歧**，
 这也是它必须一个提交做完的原因。
 
+**接线时优先用「视觉串 + 置换表」，而不是逐 run 各建一个 galley。** 每行只形状化一次：
+把 `visual_runs` 的 run 按视觉序拼成一个串（rtl 的 run 在串内按字符反转、数字组再反转回reading order），
+同时留下「逻辑字符下标 ↔ 视觉字符下标」的置换数组。于是：
+绘制 = 照常画这一个 galley（不再需要 `mirror_rows`）；光标 = 逻辑下标经置换取视觉下标再 `pos_from_cursor`；
+命中 = 视觉下标经逆置换回逻辑下标；选区 = 两个视觉下标之间的矩形，跨方向时自然分成两段。
+逐 run 建 galley 只在「形状化必须在 run 边界断开」时才必要，而阿拉伯文的连接形只取决于 run 内部，这里不需要。
+
 `viewer_mixed::layout` 的 `measure` 回调就是第 1 步的形状化函数，测试里用「一字一点」的假 measure——
 接线时换成 `fonts.glyph_width`/`galley.size()`，所以布局逻辑本身不必改。
 
