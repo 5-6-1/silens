@@ -164,11 +164,11 @@ fn a_bad_value_is_not_reported_as_a_missing_setting() {
     let mut app = one_tab("one");
     let reply = app.op_setting("brightness", "50");
     assert!(reply.failed, "50 is out of range, so this cannot succeed");
-    assert_eq!(reply.text, "这个值不能用：brightness = 50（-20 到 20）");
+    assert_eq!(reply.text, "that value will not do: brightness = 50 (-20 to 20)");
     let reply = app.op_setting("no_such_key", "1");
-    assert_eq!(reply.text, "没有这个设置：no_such_key");
+    assert_eq!(reply.text, "no such setting: no_such_key");
     let reply = app.op_setting("font_file", "C:/no/such/font.ttf");
-    assert_eq!(reply.text, "没有这个字体文件：C:/no/such/font.ttf");
+    assert_eq!(reply.text, "no such font file: C:/no/such/font.ttf");
 }
 
 /// A font size written into the file while a suffix rule names its own size is a value the window
@@ -180,7 +180,7 @@ fn a_shadowed_font_size_says_what_still_draws() {
     let index = app.resolved_config();
     app.config_values[index].insert("size", 17.0);
     let reply = app.op_setting("font_size", "20");
-    assert!(reply.text.starts_with("font_size = 20（"), "{}", reply.text);
+    assert!(reply.text.starts_with("font_size = 20 ("), "{}", reply.text);
     assert!(reply.text.contains("17"), "the size that still draws is named: {}", reply.text);
     assert!(
         reply.text.contains("typography size"),

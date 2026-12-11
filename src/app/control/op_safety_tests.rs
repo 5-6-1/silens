@@ -86,7 +86,7 @@ fn syntax_without_an_argument_only_reports() {
 
     let answer = app.run(Op::Syntax("clear".to_owned()));
 
-    assert_eq!(line(&answer), "rs -> 自动", "clearing says what it did");
+    assert_eq!(line(&answer), "rs -> auto", "clearing says what it did");
     assert!(!app.settings.syntax.contains_key("rs"), "and now it is gone");
     std::fs::remove_dir_all(dir).expect("clean up");
 }

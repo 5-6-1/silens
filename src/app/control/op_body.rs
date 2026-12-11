@@ -10,7 +10,10 @@ impl App {
     /// `tab <index>`: make one tab the active one, the way clicking it does.
     pub(super) fn op_tab(&mut self, index: usize) -> Reply {
         if index >= self.tabs.len() {
-            return Reply::error(format!("没有第 {index} 个标签（共 {} 个）", self.tabs.len()));
+            return Reply::error(format!(
+                "there is no tab {index} (there are {})",
+                self.tabs.len()
+            ));
         }
         self.activate(index);
         Reply::ok(format!("tab {index}"))
@@ -20,7 +23,7 @@ impl App {
         let active = self.active;
         let Some(doc) = self.state.get_mut(active).and_then(|state| state.edit.editor.as_mut())
         else {
-            return Reply::error("这一侧没有源码缓冲——先切到语法");
+            return Reply::error("this side has no source buffer — switch to a syntax first");
         };
         // A byte offset from outside the program can land inside a character, and the editor has
         // no caret to put there: snap to the nearest boundary before it moves.
@@ -36,12 +39,12 @@ impl App {
         let active = self.active;
         let Some(doc) = self.state.get_mut(active).and_then(|state| state.edit.editor.as_mut())
         else {
-            return Reply::error("这一侧没有源码缓冲——先切到语法");
+            return Reply::error("this side has no source buffer — switch to a syntax first");
         };
         // A 1-based row, as `find` and `goto` report it.
         let offset = doc.index_of(row.saturating_sub(1), column);
         if doc.mapped_arc().is_some() {
-            return Reply::error("这个文件是只读的（大文件），不能用 insert");
+            return Reply::error("this file is read-only (large file); insert is not available");
         }
         doc.replace_range(offset, offset, text);
         let caret = doc.caret();
@@ -59,10 +62,10 @@ impl App {
         let active = self.active;
         let Some(doc) = self.state.get_mut(active).and_then(|state| state.edit.editor.as_mut())
         else {
-            return Reply::error("这一侧没有源码缓冲——先切到语法");
+            return Reply::error("this side has no source buffer — switch to a syntax first");
         };
         if doc.mapped_arc().is_some() {
-            return Reply::error("这个文件是只读的（大文件），不能用 replace");
+            return Reply::error("this file is read-only (large file); replace is not available");
         }
         let hits = doc.find(query, false);
         if hits.is_empty() {
@@ -92,7 +95,7 @@ impl App {
             return Reply::ok(crate::CONFIGURES[self.resolved_config()].name());
         }
         let Some(index) = configure::by_name(name) else {
-            return Reply::error(format!("没有这个配置：{name}"));
+            return Reply::error(format!("no such configuration: {name}"));
         };
         let index = self.chose_config(index);
         // Same memory the picker keeps: a choice made here is a choice made by the reader.
@@ -105,21 +108,21 @@ impl App {
 
     pub(super) fn op_syntax(&mut self, language: &str) -> Reply {
         let Some(suffix) = self.active_suffix() else {
-            return Reply::error("这个标签没有扩展名，无法指定语法");
+            return Reply::error("this tab has no extension, so a syntax cannot be chosen");
         };
         // No argument asks a question; it used to answer one by silently deleting the setting,
         // which is the same shape of accident as `close` throwing a tab away. Clearing is now
         // spelled out, and a query writes nothing.
         if language.is_empty() {
             let current =
-                self.settings.syntax.get(&suffix).cloned().unwrap_or_else(|| "自动".to_owned());
+                self.settings.syntax.get(&suffix).cloned().unwrap_or_else(|| "auto".to_owned());
             return Reply::ok(format!("{suffix} -> {current}"));
         }
         if language == "clear" {
             self.settings.syntax.remove(&suffix);
             self.settings.save();
             self.refresh_highlight();
-            return Reply::ok(format!("{suffix} -> 自动"));
+            return Reply::ok(format!("{suffix} -> auto"));
         }
         self.settings.syntax.insert(suffix.clone(), language.to_owned());
         self.settings.save();
@@ -139,7 +142,7 @@ impl App {
                 "size" => self.settings.font_size = value.clamp(6.0, 96.0),
                 "font" => self.settings.font = value.round().clamp(0.0, 3.0) as u8,
                 "wrap" => self.settings.wrap = value >= 0.5,
-                other => return Reply::error(format!("没有这个参数：{other}")),
+                other => return Reply::error(format!("no such parameter: {other}")),
             }
             if let Some(values) = self.config_values.get_mut(index) {
                 values.remove(key.as_str());
@@ -160,16 +163,19 @@ impl App {
         // A font that is not on this disk would be accepted and then silently not used, so refuse
         // it before anything is written (#B47's other half).
         if key == "font_file" && !value.trim().is_empty() && !std::path::Path::new(value).exists() {
-            return Reply::error(format!("没有这个字体文件：{value}"));
+            return Reply::error(format!("no such font file: {value}"));
         }
         if let Err(why) = self.settings.set(key, value) {
             return match why {
-                crate::settings::Unset::Unknown => Reply::error(format!("没有这个设置：{key}")),
-                crate::settings::Unset::Value => {
-                    Reply::error(format!("这个值不能用：{} = {}{}", key, value, hint_for(key)))
-                }
+                crate::settings::Unset::Unknown => Reply::error(format!("no such setting: {key}")),
+                crate::settings::Unset::Value => Reply::error(format!(
+                    "that value will not do: {} = {}{}",
+                    key,
+                    value,
+                    hint_for(key)
+                )),
                 crate::settings::Unset::Dotted => Reply::error(format!(
-                    "扩展名里不能再有句点：{key}（这里说「扩展名」指文件名的最后一段，x.tar.gz 是 gz）{}",
+                    "an extension cannot hold another dot: {key} (an extension here is the last part of the name; for x.tar.gz it is gz) {}",
                     dotted_advice(key)
                 )),
             };
@@ -187,7 +193,7 @@ impl App {
         let shadowed = (key == "font_size").then(|| self.active_value("size")).flatten();
         Reply::ok(match shadowed {
             Some(size) => format!(
-                "font_size = {value}（这种文件自己的字号是 {size}，界面仍按它画；改字号请用 typography size <数>）"
+                "font_size = {value} (this file type keeps its own size, {size}, and the window still draws at that; use typography size <n> to change it)"
             ),
             None => format!("{key} = {value}"),
         })
@@ -225,22 +231,22 @@ impl App {
 
     pub(super) fn op_fold(&mut self, line: Option<usize>) -> Reply {
         let Some(state) = self.state.get_mut(self.active) else {
-            return Reply::error("没有打开的标签");
+            return Reply::error("no tab is open");
         };
         let Some(doc) = state.edit.editor.as_mut() else {
-            return Reply::error("没有打开的标签");
+            return Reply::error("no tab is open");
         };
         // Line numbers start at 1; `0` used to underflow and be reported as a command that does
         // not exist.
         if line == Some(0) {
-            return Reply::error("行号从 1 开始");
+            return Reply::error("line numbers start at 1");
         }
         let row = match line {
             Some(line) => line - 1,
             None => doc.line_col(doc.caret()).0,
         };
         if row >= doc.line_count() {
-            return Reply::error(format!("没有第 {} 行", row + 1));
+            return Reply::error(format!("there is no line {}", row + 1));
         }
         state.view.folds.toggle(doc, row);
         self.render = None;
@@ -253,7 +259,7 @@ impl App {
 
     pub(super) fn op_unfold(&mut self) -> Reply {
         let Some(state) = self.state.get_mut(self.active) else {
-            return Reply::error("没有打开的标签");
+            return Reply::error("no tab is open");
         };
         let closed = state.view.folds.len();
         state.view.folds.clear();
@@ -291,10 +297,10 @@ fn repaints_the_look(key: &str) -> bool {
 /// What a value this build can hold looks like, for the keys where a range is the whole story.
 fn hint_for(key: &str) -> &'static str {
     match key {
-        "brightness" => "（-20 到 20）",
-        "font_size" => "（6 到 96）",
-        "tab_width" => "（1 到 16）",
-        "renderer" => "（auto / glow / wgpu / software）",
+        "brightness" => " (-20 to 20)",
+        "font_size" => " (6 to 96)",
+        "tab_width" => " (1 to 16)",
+        "renderer" => " (auto / glow / wgpu / software)",
         _ => "",
     }
 }
@@ -315,8 +321,8 @@ fn dotted_advice(key: &str) -> String {
     };
     let last = suffix.rsplit('.').next().unwrap_or(suffix);
     match field {
-        Some(field) => format!("；想给这种文件用就写 {scope}.{last}.{field}"),
-        None => format!("；想给这种文件用就写 {scope}.{last}"),
+        Some(field) => format!("; to use it for this file type write {scope}.{last}.{field}"),
+        None => format!("; to use it for this file type write {scope}.{last}"),
     }
 }
 
