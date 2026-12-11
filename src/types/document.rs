@@ -40,16 +40,25 @@ impl Document {
         Ok(Self::with_meta(path, &meta, kind))
     }
 
+    /// The name an unsaved tab carries in the model. It is a sentinel, not a word: the tab
+    /// draws `tab-untitled` from the catalogue so the label follows the interface language.
+    pub(crate) const UNTITLED: &'static str = "未命名";
+
     /// An empty in-memory document with no file behind it (the "new tab" case).
     pub fn untitled() -> Self {
         Self {
             // An empty buffer is fully loaded by definition.
             data: Data::Text(TextData { eof: true, ..TextData::default() }),
-            path: Source::Direct(PathBuf::from("未命名")),
-            name: "未命名".to_owned(),
+            path: Source::Direct(PathBuf::from(Self::UNTITLED)),
+            name: Self::UNTITLED.to_owned(),
             ty: Ty::Unknown,
             size: 0,
         }
+    }
+
+    /// A tab that has never been saved, so its name is a placeholder rather than a file name.
+    pub fn is_untitled(&self) -> bool {
+        self.name == Self::UNTITLED
     }
 
     pub fn from_member(parent: Source, member: String, size: u64) -> Self {

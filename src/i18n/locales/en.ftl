@@ -368,3 +368,35 @@ zoom-out = Zoom out by a quarter, down to 10%
 zoom-in = Zoom in by a quarter, up to 400%
 zoom-fit = Actual size
 zoom-fit-hint = Back to 100%: one image pixel per point
+
+# Notices about files, backups and sessions.
+notice-link-missing = That link points at a file that is not there: { $path }
+notice-shortcut-missing = The shortcut points at a place that is not there: { $path }
+notice-shortcut-unreadable = Cannot read where this shortcut points: { $path }
+notice-folder-opened = Opened the folder
+notice-renamed = Renamed to { $name }
+notice-rename-failed = Rename failed: { $error }
+notice-restored-backup = Restored { $path } from the crash backup
+notice-restored-buffers = { $count ->
+    [one] Restored one unsaved buffer
+   *[other] Restored { $count } unsaved buffers
+}
+tab-untitled = Untitled
+tab-restored-buffer = Restored buffer
+tab-restored-origin = Restored: { $origin }
+skip-dirty = unsaved changes
+skip-unreadable = could not read it
+skip-not-text = not text
+session-over-limit = { $over ->
+    [one] one tab over the limit of { $max }
+   *[other] { $over } tabs over the limit of { $max }
+}
+session-missing-files = { $missing ->
+    [one] the file of one tab is gone
+   *[other] the files of { $missing } tabs are gone
+}
+session-some-lost = The last session lost { $count ->
+    [one] one tab
+   *[other] { $count } tabs
+}: { $list }
+list-sep = { ", " }

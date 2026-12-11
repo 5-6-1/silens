@@ -1,5 +1,6 @@
 //! Session restore and the crash snapshots that back it up.
 
+use crate::i18n::{self, Val};
 use crate::{App, CONFIGURES, Mode, Source};
 
 use super::session_line::{format_session_line, parse_session_line};
@@ -54,16 +55,22 @@ impl App {
         let over = offered - offered.min(MAX_RESTORED);
         let mut losses = Vec::new();
         if over > 0 {
-            losses.push(format!("{over} 个标签超出 {MAX_RESTORED} 的上限"));
+            losses.push(i18n::tf(
+                "session-over-limit",
+                &[("over", Val::Num(over as f64)), ("max", Val::Num(MAX_RESTORED as f64))],
+            ));
         }
         if missing > 0 {
-            losses.push(format!("{missing} 个标签的文件已经不在了"));
+            losses
+                .push(i18n::tf("session-missing-files", &[("missing", Val::Num(missing as f64))]));
         }
         if !losses.is_empty() {
-            self.notice_info(format!(
-                "上次的会话少了 {} 个标签：{}",
-                over + missing,
-                losses.join("，")
+            self.notice_info(i18n::tf(
+                "session-some-lost",
+                &[
+                    ("count", Val::Num((over + missing) as f64)),
+                    ("list", Val::Str(losses.join(&i18n::t("list-sep")))),
+                ],
             ));
         }
         // The tab that was in front is the last one the session recorded, and it comes back the
@@ -177,7 +184,8 @@ mod session_tests {
         app.restore_session();
         assert_eq!(app.tabs.len(), 1, "only the file that is still there came back");
         let said = app.notice.as_ref().map(|notice| notice.text.clone()).unwrap_or_default();
-        assert!(said.contains("1 个标签"), "the loss is said out loud: {said:?}");
+        let expected = i18n::tf("session-missing-files", &[("missing", Val::Num(1.0))]);
+        assert!(said.contains(&expected), "the loss is said out loud: {said:?}");
     }
 
     #[test]

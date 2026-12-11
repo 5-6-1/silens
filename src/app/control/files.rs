@@ -2,6 +2,8 @@
 
 use std::path::PathBuf;
 
+use crate::i18n::{self, Val};
+
 use crate::{
     App, CONFIGURES, Data, Document, Kind, MAX_EDIT_BYTES, Mode, Sidebar, Source, TabState,
 };
@@ -12,7 +14,10 @@ impl App {
         if path.exists() {
             self.open(path.to_path_buf());
         } else {
-            self.notice_info(format!("链接指向的文件不存在：{}", path.display()));
+            self.notice_info(i18n::tf(
+                "notice-link-missing",
+                &[("path", Val::Str(path.display().to_string()))],
+            ));
         }
     }
 
@@ -23,11 +28,17 @@ impl App {
             match super::shortcut::resolve(&path) {
                 Some(target) if target.exists() => target,
                 Some(target) => {
-                    self.notice_info(format!("快捷方式指向的位置不存在：{}", target.display()));
+                    self.notice_info(i18n::tf(
+                        "notice-shortcut-missing",
+                        &[("path", Val::Str(target.display().to_string()))],
+                    ));
                     return;
                 }
                 None => {
-                    self.notice_info(format!("读不出这个快捷方式指向哪里：{}", path.display()));
+                    self.notice_info(i18n::tf(
+                        "notice-shortcut-unreadable",
+                        &[("path", Val::Str(path.display().to_string()))],
+                    ));
                     return;
                 }
             }
@@ -76,7 +87,7 @@ impl App {
             self.sidebar_open = true;
             self.settings.last_path = Some(path);
             self.persist();
-            self.notice_info("已打开文件夹");
+            self.notice_info(i18n::t("notice-folder-opened"));
             return;
         }
 
@@ -294,9 +305,15 @@ impl App {
                     doc.rename_to(target);
                 }
                 self.keep_config(index, before, shown);
-                self.notice_info(format!("已重命名为 {name}"));
+                self.notice_info(i18n::tf(
+                    "notice-renamed",
+                    &[("name", Val::Str(name.to_owned()))],
+                ));
             }
-            Err(error) => self.notice_error(format!("重命名失败：{error}")),
+            Err(error) => self.notice_error(i18n::tf(
+                "notice-rename-failed",
+                &[("error", Val::Str(error.to_string()))],
+            )),
         }
     }
 

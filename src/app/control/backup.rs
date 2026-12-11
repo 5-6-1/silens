@@ -14,6 +14,7 @@
 //! A tab that has never been saved has no file to hang a backup on: its text is kept under a
 //! name of its own and comes back as a tab, because there is nowhere else for it to go.
 
+use crate::i18n::{self, Val};
 use crate::*;
 
 /// How often a dirty tab is written back.
@@ -188,7 +189,10 @@ impl App {
             return;
         };
         self.adopt(index, entry);
-        self.notice_info(format!("已从崩溃备份恢复 {}", path.display()));
+        self.notice_info(i18n::tf(
+            "notice-restored-backup",
+            &[("path", Val::Str(path.display().to_string()))],
+        ));
     }
 
     /// Tabs that never had a file: their text comes back as a tab of its own.
@@ -217,7 +221,7 @@ impl App {
                 // A file-backed backup waits for its file to be opened.
                 continue;
             }
-            let title = lines.next().unwrap_or("未命名").to_string();
+            let title = lines.next().map_or_else(|| i18n::t("tab-untitled"), str::to_owned);
             let caret = lines.next().and_then(|caret| caret.parse().ok()).unwrap_or(0);
             let Some(key) = path.file_stem().map(|stem| stem.to_string_lossy().into_owned()) else {
                 continue;
@@ -250,7 +254,10 @@ impl App {
             self.backup.clear(&key);
         }
         if self.tabs.len() > 1 {
-            self.notice_info(format!("已恢复 {} 个未保存的缓冲区", self.tabs.len()));
+            self.notice_info(i18n::tf(
+                "notice-restored-buffers",
+                &[("count", Val::Num(self.tabs.len() as f64))],
+            ));
         }
     }
 
@@ -316,9 +323,9 @@ fn legacy_snapshots() -> Vec<(String, Entry)> {
         let origin = std::fs::read_to_string(path.with_extension("meta")).unwrap_or_default();
         let origin = origin.trim();
         let title = if origin.is_empty() {
-            "恢复的缓冲区".to_owned()
+            i18n::t("tab-restored-buffer")
         } else {
-            format!("恢复：{origin}")
+            i18n::tf("tab-restored-origin", &[("origin", Val::Str(origin.to_owned()))])
         };
         let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(path.with_extension("meta"));

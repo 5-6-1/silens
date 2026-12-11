@@ -143,6 +143,11 @@ impl App {
                             title =
                                 path.rsplit(['/', '\\']).next().unwrap_or(path.as_str()).to_owned();
                         }
+                        // An unsaved tab carries a sentinel in the model; the word on screen
+                        // comes from the catalogue so it follows the interface language.
+                        if self.tabs[index].is_untitled() {
+                            title = i18n::t("tab-untitled");
+                        }
                         let active = index == self.active;
                         let dirty = self.state.get(index).is_some_and(|state| state.edit.dirty);
                         let extension = path

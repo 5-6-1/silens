@@ -314,3 +314,23 @@ zoom-out = 缩小，每次四分之一，最小 10%
 zoom-in = 放大，每次四分之一，最大 400%
 zoom-fit = 原始大小
 zoom-fit-hint = 回到 100%：一个图像像素对一个点
+
+# 文件、备份与会话的提示。
+notice-link-missing = 链接指向的文件不存在：{ $path }
+notice-shortcut-missing = 快捷方式指向的位置不存在：{ $path }
+notice-shortcut-unreadable = 读不出这个快捷方式指向哪里：{ $path }
+notice-folder-opened = 已打开文件夹
+notice-renamed = 已重命名为 { $name }
+notice-rename-failed = 重命名失败：{ $error }
+notice-restored-backup = 已从崩溃备份恢复 { $path }
+notice-restored-buffers = 已恢复 { $count } 个未保存的缓冲区
+tab-untitled = 未命名
+tab-restored-buffer = 恢复的缓冲区
+tab-restored-origin = 恢复：{ $origin }
+skip-dirty = 有未保存的改动
+skip-unreadable = 读不出来
+skip-not-text = 不是文本
+session-over-limit = { $over } 个标签超出 { $max } 的上限
+session-missing-files = { $missing } 个标签的文件已经不在了
+session-some-lost = 上次的会话少了 { $count } 个标签：{ $list }
+list-sep = { "，" }

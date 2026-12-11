@@ -8,6 +8,8 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::i18n;
+
 /// At most this many files are rewritten in one go. A search stops at 200 hits, so this only
 /// bites on a tree where the same word is everywhere — and then the count line says so.
 const MAX_FILES: usize = 200;
@@ -24,7 +26,7 @@ pub(crate) struct Plan {
     /// The bytes each file becomes, in the same order as `changes`.
     written: Vec<Vec<u8>>,
     /// Files deliberately left alone, with the reason the reader needs to hear.
-    pub(crate) skipped: Vec<(PathBuf, &'static str)>,
+    pub(crate) skipped: Vec<(PathBuf, String)>,
     /// The search found more files than one replace should touch.
     pub(crate) truncated: bool,
 }
@@ -82,16 +84,16 @@ pub(crate) fn plan(
             continue;
         }
         if busy.contains(path) {
-            plan.skipped.push((path.clone(), "有未保存的改动"));
+            plan.skipped.push((path.clone(), i18n::t("skip-dirty")));
             continue;
         }
         let Ok(bytes) = std::fs::read(path) else {
-            plan.skipped.push((path.clone(), "读不出来"));
+            plan.skipped.push((path.clone(), i18n::t("skip-unreadable")));
             continue;
         };
         let decoded = crate::encoding::decode(&bytes);
         if decoded.binary {
-            plan.skipped.push((path.clone(), "不是文本"));
+            plan.skipped.push((path.clone(), i18n::t("skip-not-text")));
             continue;
         }
         let ranges = matcher.ranges(&decoded.text);
@@ -195,7 +197,7 @@ mod tests {
         let plan = plan(std::slice::from_ref(&file), &matcher("needle"), "pin", &busy);
         assert!(plan.is_empty());
         assert_eq!(plan.skipped.len(), 1);
-        assert_eq!(plan.skipped[0].1, "有未保存的改动");
+        assert_eq!(plan.skipped[0].1, i18n::t("skip-dirty"));
         assert_eq!(std::fs::read_to_string(&file).expect("read"), "needle\n");
         let _ = std::fs::remove_dir_all(dir);
     }

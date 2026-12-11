@@ -66,7 +66,7 @@ impl App {
         }
         self.render = None;
         self.focus_editor = true;
-        self.notice_info("未命名");
+        self.notice_info(i18n::t("tab-untitled"));
     }
 
     /// A new tab with no file behind it yet; saving asks where to put it.
