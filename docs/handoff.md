@@ -160,7 +160,8 @@ Markdown 曾经有两个视图（源码 / 渲染），被否决（m22146「蠢�
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 8 lib + 1432 bin 通过、2 ignored（下面「现行 release」是这一轮的产物）。
 - 测试脚手架只有一个出处：`src/gui/harness.rs` 的 `app_with` / `frame` / `frame_after_keys`，各测试模块写 `use super::harness::{app_with, frame};`，或按需改名（`frame_after_keys as frame`）。`window_frame`/`settle` 随「对照」的五个 follow 测试一起删了（它们是唯一用户，整窗加 `frame_body` 不再有调用者）。此前 16 份 `app_with`、25 份 `frame` 各有一点没打算的差别（有的多写一句 `active = 0`、有的少写、有的不设 Helix），`2c63a75` 收掉其中 11 个文件、净 −216 行；剩下的（`gui_caret_tests`/`gui_tests`/`gui_tutor_tests`/`gui_markdown_tests` 等）签名或内容真的不同，仍留在各自文件里。**注意 `settle` 画的是整窗（`app.frame_body`）而不是只有正文**：表格与图形那两页的「左列与主体互相认账」要它，只画正文会因为少了外壳那一层而永远不收敛（这一条改错过，三个用例红了）。
 - 上一版 release（`fc2e1ff` 记录的那一轮）当时以为未变：`target/release/just-open.exe` 18,748,416 字节、sha256 `3e107c23…` 与上一版逐字节相同。这一轮只做两件不产出新二进制的事：（一）**关掉 egui 的「Unaligned」调试叠加层**——读者在 debug 版里看到的、盖在标题上那个红框是 egui 自己的 `debug.show_unaligned`（默认 `cfg!(debug_assertions)`，见 `egui-0.37.0/src/ui.rs:3042`），不是本项目画的；`src/theme/theme.rs` 的 `apply` 里把它设为 `false`，release 里本来就是关的，所以二进制不变（提交 `9ab9d0e`）。（二）**量了滚动到底有多快**：用程序自带的 `JUST_OPEN_FRAMES=<文件>` 计时器（每 120 帧写一行 p50/p95/max，慢帧单独写一行），release、610 KB 的 Markdown（600 节标题＋段落＋表格＋代码块）、`PageDown` 连按 300 次：稳态 **p50 1.6–2.8 ms、p95 2.5–4.8 ms、最慢 5.7 ms**；只有启动后第一帧 190–200 ms，而 20 字节的 `tiny.md` 同样是 190 ms，可见那不是 Markdown 的解析成本，是窗口首帧本身（字体图集等）。（**更正**：这段说「二进制不变」是错的——那行 `style.debug` 只在 debug 构建里存在，`cargo build --release` 当场失败，见下一条。）
-- 现行 release：`target/release/just-open.exe` 18,733,568 字节（2026-12-11 13:08），sha256 见提交后一次构建（**P1.5a 第二步「真的画出来」试过并撤回**：折行关、无语法时整行反转、右对齐的方案，引擎 `text::bidi`（UAX#9 分段 + 反转）与状态栏 `RTL` 徽章已于 `4074243`/`d015489` 落地，但绘制这一步在真机上暴露三个问题：①`painter.galley` 的 y 与行号不同步（文字落到工具条上方）；②右缘取 `clip` 会把行推到窗口边上被裁掉；③所选字体（Maple Mono）缺希伯来字形，整行是空白——`fonts.layout` 里缺字形画的是「什么都没有」，不是豆腐块。**已整体回退到绘制之前**（`git checkout cec0c09` 涉及 `viewer_rows/hit/cues/caret/selection/helix_label`、删 `viewer_rtl.rs`），只保留 `fonts.rs` 的 Segoe 脚本兜底。下一步按「先量后画」重做：把行号的 y 与 galley 的 y 放进同一个函数、右缘用可见页宽减内边距、并用真机截图逐个核对。8 lib + 1432 bin 全绿）
+- 现行 release：`target/release/just-open.exe` 18,733,568 字节（2026-12-11 13:44），sha256 `03927e392395fcbf370af55b452d1a7309bc06e252e5819d292cbd9995883018`（**P1.5a 的 run 表**：`src/text/bidi.rs::visual_runs` 用 `unicode-bidi` 的 `BidiInfo::visual_runs` 给出**视觉序**的 run（逻辑字节区间 + 层级），5 条用例覆盖拉丁／希伯来／阿拉伯／希伯来行内的拉丁词排第一／数字 `123` 不倒。**绘制尚未接入**：阿拉伯文要求「逻辑序整形（连写才对）+ 字形反序」，而 `epaint 0.37` 的 `Galley` 含 `pub(crate) intrinsic_size`、`Row` 无公开构造器，crate 外部没法重排字形——须先 vendor epaint 并加 `mirror_rows` 与 `visual_x`，见第四十二节。8 lib + 1437 bin + 2 ignored 全绿，提交 `f1d889d`）
+- 上一版 release：`target/release/just-open.exe` 18,733,568 字节（2026-12-11 13:08），sha256 `509f2513…`（P1.5a 第二步「真的画出来」试过并撤回，原委见第四十一节：码点反转对阿拉伯文错误、混排行有方框；绘制回退到 `cec0c09` 的状态，只保留 `fonts.rs` 的 Segoe 脚本兜底。8 lib + 1432 bin 全绿）
 - 上一版 release：`target/release/just-open.exe` 18,733,568 字节（2026-12-11 11:49），sha256 `9eaecf05a43627de15fffce934c63bcd97a96a156dcbf3633075b3f59c3a5db1`（**P1.5a 第一步：段落方向**。egui 自己不排 bidi（epaint 的 `text_layout` 里还是 `TODO(emilk): heed bidi characters`），所以 `src/text/bidi.rs` 按 UAX #9 的 P2/P3 判段落基准方向：**第一个强字符**说了算（`L` → LTR，`R`/`AL` → RTL），一个强字符都没有就按 P3 的默认 LTR；LRM/RLM 这类显式标记自然生效。方向类的真值来自 `unicode-bidi`（本来就在树里，经 usvg 引入），这条依赖只是显式声明。`is_pure_rtl` 与 `reorder`（1 级整体反转 + 2 级把数字串再反转回来，使 `1,234` 不会被读成 `432,1`）已写好并逐条测过，但**还没有接到绘制上**——按「纯 RTL 才反转、混排留给 P1.5b」的分界，接的那一半要同时改绘制、命中与光标三处。这一轮只把 `direction_of` 接进状态条：当前行是 RTL 时事实栏多一个 `RTL`（实机：希伯来/阿拉伯两行显示、第三行 Latin 不显示）。6 条 bidi 测试。8 lib + 1431 bin 全绿，提交 `4074243`）
 - 上一版 release：`target/release/just-open.exe` 18,732,544 字节（2026-12-11 11:27），sha256 `6fbc53116f174ec83057bb0f7c4eaa4290cf10470f33c78219347eab98f1426b`（一个压测撞出来的真缺陷：**Markdown 页面没有翻页键**。`↑↓ Home End` 都有，`PageUp`/`PageDown` 没绑，按下去什么也不发生——纯文本页正常，那一页在 `src/configure/plain/input.rs:221`。现在 `page_input::move_caret` 收下两键，按「这一页画出了多少行」步进：`caret_rows::rows_on_page` 数的是与页面矩形相交的 run 的去重顶边，`caret::page` 把 `above`/`below` 重复那么多次，到头自然停住；不用平均行高去除，因为一页里标题、代码、正文没有统一行高，猜一个就会在第一次按键冲过页底。顺带把 `caret.rs` 超预算（366 > 350）的纵向运动拆到 `src/configure/markdown/caret_rows.rs`，`caret` 用 `pub(crate) use` 转出去，调用点一字未改。两条测试：两行下正落第三行、超页高止于末行、上行止于首行、单行等于方向键。8 lib + 1425 bin 全绿，提交 `e6fa06a`）
 - 上一版 release：`target/release/just-open.exe` 18,731,008 字节（2026-12-11 05:00），sha256 `2f9f3cbdd69820af9a06553b599958f140294f04d6d8b919cfbc8d76862416f1`（**行高从估的 1.5×字号改成按字体的实测行高**：`src/geometry/rows.rs` 的 `ROW_LEADING = 1.5` 与 `text_util::row_height()` 删掉，改由 `src/app/view/viewer_metrics.rs::row_metrics()` 一次量出 `row_h`/`baseline`/`ascent`（量 `HxWg` 里最高的上延与最深的下降，基线落到 0.2 点栅格），`egui` 的 `Fonts` 缓存让它只量一次；行、光标块、选区带、折行、缩进导引、点击命中、Markdown 预览、代码块、表格、以及 `harness::row_h()` 都读这一个数。13 号等宽下 19.5 → 15.0，于是行距与字形贴合、`Ctrl+A` 的整行带不再高出字面。顺带 `text/highlight.rs` 的 `highlight_prefix` 收下 `line_height` 参数（不再自己乘 1.5），`syntax_rows` 只在折行时才带 `line_height`。`gui_caret_tests` 的「光标压在它覆盖的字形上」改成按绘制出的 galley 反推单元格（并把这段探针按 350 行预算拆到 `src/gui/caret_cell.rs`；行号 galley 与查找栏 galley 都按「全数字」「高度≠行高」排除）。8 lib + 1423 bin 全绿，提交 `7461ee6`）
@@ -1498,3 +1499,28 @@ A9/A22/A23 是 `0ce9071`，A34 的命名早已落地（预设 / 主题包 / 包�
 4. 验收：希伯来、阿拉伯（连接形正确）、混排三张截图，加「点哪落哪」用例。
 
 **状态**：本轮改动全部撤回，工作树停在 `d11792e`；release 仍为 18,733,568 字节 sha256 `509f2513…`。
+
+## 四十二、2026-12-11 RTL 卡在 epaint 的私有内部：run 表已就绪，绘制要等 vendor
+
+**已完成（提交 `f1d889d`）**：`src/text/bidi.rs::visual_runs(text) -> Vec<Run{range, level}>`，来自
+`BidiInfo::new(text, None)` + `info.visual_runs(&para, line)`，返回**视觉序**的 run，每个 run 记录**逻辑**字节区间
+与层级；配 5 个用例（拉丁单 run、希伯来单 run、阿拉伯单 run、希伯来行里的拉丁词排第一、数字保持 `123` 不倒）。
+
+**卡点（实测，非推测）**：要把阿拉伯文画对，必须先按**逻辑序**整形（连接形才正确），再**反转字形顺序**。但
+`epaint 0.37` 的 `Galley` 结构里有 `pub(crate) intrinsic_size`，外部**无法构造**；`PlacedRow { pos, row: Arc<Row>, .. }`
+里的 `Row` 也没有公开构造器。所以「拿到一个整形好的 galley，把每行字形倒过来」在 crate 外部做不到——
+`painter.galley()` 只能画它给的 galley。之前两次失败（码点反转导致阿拉伯文孤立形、混排行方框）都源于此。
+
+**结论**：`unicode-bidi` 的 run 表是正确的一半，另一半必须动 epaint。两条路：
+
+1. **vendor epaint**（P3 本来就计划 vendor，为的是 `hdrshot-egui-backend` 与 `TextEdit` 垂直居中）——在
+   `text_layout_types.rs` 给 `Galley` 加一个 `pub fn mirror_rows(&mut self)`（每行 `glyphs` 反序并把 `pos.x`
+   关于行宽镜像）。风险：`Galley::pos_from_cursor` 对 RTL 行会给出错误 x，需要在同一处同时提供
+   `visual_x(index)`，光标/命中一律走它，不再用 `pos_from_cursor`。
+2. 若不 vendor：阿拉伯文只能停在「连接形正确但整词镜像」或「位置正确但孤立形」二选一，两者都不合格。
+
+**下一步**：把 P3 的 vendor 步骤提前，做 `mirror_rows` + `visual_x`，再接 `viewer_rtl`（放置表：RTL 基从右缘往左、
+LTR 基从左缘往右；光标/命中/选区共用 `Vec<(逻辑区间, 屏幕起点, 宽度)>`）。
+
+**状态**：门禁 8 lib + 1437 bin + 2 ignored 全绿，clippy 干净；release 18,733,568 字节 sha256 `509f2513…`
+（引擎改动只加代码路径，二进制未重建，见下一条 release 行）。
