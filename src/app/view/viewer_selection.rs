@@ -146,11 +146,25 @@ fn bands_one(
         };
         // A row that is selected past its own end owns the newline, so the band goes to the edge.
         let to_edge = hi >= columns && (row < end_row || hi >= window.1 && window.1 < columns);
-        let x1 = canvas.gutter - canvas.x_offset + prefix_width(ui, &text, window.0, lo, font);
-        let x2 = if to_edge {
-            last_visible
+        // A right-to-left row is drawn mirrored against the right edge, so its band is measured
+        // from that edge too and runs the other way.
+        let (x1, x2) = if super::viewer_rtl::pure(&text) {
+            let right = canvas.clip.max.x - super::viewer_rtl::EDGE_MARGIN;
+            let lo_w = prefix_width(ui, &text, window.0, lo, font);
+            let hi_w = if to_edge {
+                prefix_width(ui, &text, window.0, columns.min(text.chars().count()), font)
+            } else {
+                prefix_width(ui, &text, window.0, hi, font)
+            };
+            (right - hi_w, right - lo_w)
         } else {
-            canvas.gutter - canvas.x_offset + prefix_width(ui, &text, window.0, hi, font)
+            let x1 = canvas.gutter - canvas.x_offset + prefix_width(ui, &text, window.0, lo, font);
+            let x2 = if to_edge {
+                last_visible
+            } else {
+                canvas.gutter - canvas.x_offset + prefix_width(ui, &text, window.0, hi, font)
+            };
+            (x1, x2)
         };
         if x2 <= x1 {
             continue;
