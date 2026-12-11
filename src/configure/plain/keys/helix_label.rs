@@ -200,7 +200,11 @@ pub(crate) fn paint(
         labels.built = true;
         write(ui.ctx(), Some(labels.clone()));
     }
-    let origin = super::viewer_cues::Origin { gutter: place.gutter, x_offset: place.x_offset };
+    let origin = super::viewer_cues::Origin {
+        gutter: place.gutter,
+        x_offset: place.x_offset,
+        right: place.clip.max.x.min(ui.clip_rect().max.x),
+    };
     let colour = settings.palette.accent;
     // The row the caret is on has the current-line band behind it, so the covered cell has to be
     // filled with that colour rather than with the paper, or the label punches a hole in the band.

@@ -34,6 +34,7 @@ pub(crate) mod viewer_ime;
 pub(crate) mod viewer_input_frame;
 pub(crate) mod viewer_metrics;
 pub(crate) mod viewer_rows;
+pub(crate) mod viewer_rtl;
 pub(crate) mod viewer_scroll;
 pub(crate) mod viewer_selection;
 pub(crate) mod viewer_settings;

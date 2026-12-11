@@ -146,11 +146,28 @@ fn bands_one(
         };
         // A row that is selected past its own end owns the newline, so the band goes to the edge.
         let to_edge = hi >= columns && (row < end_row || hi >= window.1 && window.1 < columns);
-        let x1 = canvas.gutter - canvas.x_offset + prefix_width(ui, &text, window.0, lo, font);
-        let x2 = if to_edge {
-            last_visible
+        // A row drawn backwards: the band is measured from the right edge too, or it would sit
+        // over the characters the selection does not cover.
+        // Only a row the painter really reverses takes the right-edge measurement; `drawn` says
+        // whether this row is one (it answers `None` for Latin text and for a row cut at the cap).
+        let reversed = if canvas.flips && measured < COLUMN_CAP {
+            super::viewer_rtl::drawn(&text, COLUMN_CAP)
         } else {
-            canvas.gutter - canvas.x_offset + prefix_width(ui, &text, window.0, hi, font)
+            None
+        };
+        let (x1, x2) = if reversed.is_some() {
+            let right = canvas.clip.right().min(ui.clip_rect().right()) - canvas.x_offset;
+            let (left, edge) = super::viewer_rtl::band(ui, &text, (lo, hi), font, right);
+            (left, if to_edge { last_visible } else { edge })
+        } else {
+            (
+                canvas.gutter - canvas.x_offset + prefix_width(ui, &text, window.0, lo, font),
+                if to_edge {
+                    last_visible
+                } else {
+                    canvas.gutter - canvas.x_offset + prefix_width(ui, &text, window.0, hi, font)
+                },
+            )
         };
         if x2 <= x1 {
             continue;

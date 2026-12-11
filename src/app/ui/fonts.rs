@@ -81,6 +81,12 @@ pub(crate) fn install_fonts(ctx: &egui::Context, custom: Option<&str>) {
         if has_cjk {
             chain.push("cjk".to_owned());
         }
+        // Segoe UI carries Hebrew and Arabic, which no code face does: without it a right-to-left
+        // row is drawn with nothing in it, because a glyph missing from every face in the chain
+        // draws as nothing at all rather than as a box.
+        if has_segoe {
+            chain.push("segoe".to_owned());
+        }
         if has_symbol {
             chain.push("symbol".to_owned());
         }
@@ -94,6 +100,9 @@ pub(crate) fn install_fonts(ctx: &egui::Context, custom: Option<&str>) {
         let mut chain = first;
         if has_cjk {
             chain.push("cjk".to_owned());
+        }
+        if has_segoe {
+            chain.push("segoe".to_owned());
         }
         if has_symbol {
             chain.push("symbol".to_owned());
@@ -131,6 +140,9 @@ pub(crate) fn install_fonts(ctx: &egui::Context, custom: Option<&str>) {
         }
         if has_cjk {
             chain.push("cjk".to_owned());
+        }
+        if has_segoe {
+            chain.push("segoe".to_owned());
         }
         if has_symbol {
             chain.push("symbol".to_owned());

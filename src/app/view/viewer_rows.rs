@@ -171,6 +171,28 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
             }
             fetched_row = row;
         }
+        // A right-to-left row is drawn as one reversed run, flush right: egui lays out left to
+        // right, so the reversal is ours and the row's first character stands at the right edge.
+        if canvas.flips
+            && chunk == 0
+            && row_start.0 == 0
+            && let Some(reversed) = super::viewer_rtl::drawn(&row_text, parse_chars)
+        {
+            // No wrap width: the row is one line, and `row_h` here would be a wrap width of one
+            // character — the whole word stacked in a column.
+            let galley = ui.ctx().fonts_mut(|fonts| {
+                fonts.layout(reversed, font.clone(), settings.palette.text, f32::INFINITY)
+            });
+            // The visible page, not the scrollable width: `canvas.clip` is as wide as the page's
+            // content, and a row flushed to that edge sat off the window to the right.
+            let right = text_clip.max.x.min(ui.clip_rect().max.x) - canvas.x_offset;
+            painter.with_clip_rect(text_clip).galley(
+                pos2(right - galley.size().x, y),
+                galley,
+                settings.palette.text,
+            );
+            continue;
+        }
         let window = chunk_window(&row_text, chunk, wrap_of(settings), metrics, wide_chars);
         let galley = match row_job.as_ref() {
             Some(job) => {

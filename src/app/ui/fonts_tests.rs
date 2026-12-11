@@ -28,3 +28,26 @@ fn a_family_beside_the_upright_face_answers_with_its_own_bold() {
     assert!(bold.is_file(), "{bold:?}");
     assert_ne!(bold, face.to_path_buf());
 }
+
+#[test]
+fn a_hebrew_word_has_width_in_every_family() {
+    let ctx = egui::Context::default();
+    super::install_fonts(&ctx, None);
+    let mut widths: Vec<f32> = Vec::new();
+    let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+        for font in [
+            egui::FontId::monospace(13.0),
+            egui::FontId::proportional(13.0),
+            egui::FontId::new(13.0, egui::FontFamily::Name("mono".into())),
+            egui::FontId::new(13.0, egui::FontFamily::Name("sans".into())),
+        ] {
+            let galley = ui.ctx().fonts_mut(|fonts| {
+                fonts.layout("שלום".to_owned(), font, egui::Color32::WHITE, 15.0)
+            });
+            widths.push(galley.size().x);
+        }
+    });
+    // epaint panics if a frame's texture updates are dropped undelivered.
+    out.textures_delta.clear();
+    assert!(widths.iter().all(|w| *w > 0.0), "every family can draw Hebrew: {widths:?}");
+}

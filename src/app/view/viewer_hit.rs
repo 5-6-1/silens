@@ -41,6 +41,9 @@ pub(crate) struct Canvas {
     pub(crate) lines: usize,
     /// The row drawn from part-way in, and where: `(row, start char, start byte, x)`.
     pub(crate) long: Option<(usize, usize, usize, f32)>,
+    /// Whether rows may be drawn backwards this frame: wrap off and no grammar. Every horizontal
+    /// measurement asks this before it measures, so the mirror cannot be applied twice or once.
+    pub(crate) flips: bool,
 }
 
 impl Canvas {
@@ -64,6 +67,7 @@ impl Canvas {
             top_pad,
             lines,
             long: None,
+            flips: super::viewer_rtl::allowed(settings.wrap_enabled, settings.highlight.is_some()),
         }
     }
 
@@ -140,6 +144,17 @@ impl Canvas {
             Some((long_row, _, _, px)) if long_row == row && base != 0 => px,
             _ => 0.0,
         };
+        // A row drawn backwards: the painter reversed the text and flushed it right, so the
+        // pointer is mirrored the same way. `flips` already means wrap off, and a row longer than
+        // the window is not reversed by the painter either — `drawn` answers `None` for it.
+        if self.flips
+            && base == 0
+            && let Some(reversed) = super::viewer_rtl::drawn(&chunk, chars)
+        {
+            let right = self.clip.max.x - self.x_offset;
+            let column = super::viewer_rtl::column_at(ui, &reversed, &self.font, right, x);
+            return doc.index_of(row, column);
+        }
         let target = x - self.gutter + self.x_offset - start_px;
         let local = super::viewer_metrics::column_at(ui, &chunk, &font, target);
         doc.index_of(row, base + local)
@@ -188,6 +203,7 @@ mod tests {
             first: super::super::coords::Visual::ZERO,
             last: super::super::coords::Visual::ZERO,
             top_pad: 0.0,
+            flips: false,
             lines: 1000,
             long: None,
         }
