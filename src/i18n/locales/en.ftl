@@ -189,3 +189,41 @@ notice-ago-hours = { $count ->
 }
 status-read-only-size =
     { $readonly } · { $large } ({ $mb } MB)
+
+# Replace across the folder.
+replace-with = Replace with
+replace-all = Replace all
+replace-all-hint = Change every match to the text above; nothing is guessed
+replace-bad-query = Bad search pattern: { $error }
+replace-nothing = Nothing to replace
+replace-nothing-skipped = { $files ->
+    [one] One file was skipped; nothing left to replace
+   *[other] { $files } files were skipped; nothing left to replace
+}
+replace-skipped-file = { $name } ({ $reason })
+replace-dialog-title = Replace all
+replace-summary = { $files ->
+    [one] { $places } matches of “{ $query }” in one file become “{ $with }”
+   *[other] { $places } matches of “{ $query }” in { $files } files become “{ $with }”
+}
+replace-per-file = · { $name }: { $count ->
+    [one] { $count } match
+   *[other] { $count } matches
+}
+replace-more-files = { $files ->
+    [one] …and one more file
+   *[other] …and { $files } more files
+}
+replace-over-limit = More than 200 files matched; only the first 200 change
+replace-skipped-line = Skipped { $line }
+replace-irreversible = This cannot be undone as a whole; open files with unsaved changes were skipped
+replace-go = Replace
+replace-cancel = Cancel
+replace-done = { $files ->
+    [one] Replaced one file
+   *[other] Replaced { $files } files
+}
+replace-failed = { $files ->
+    [one] One file could not be written: { $name }: { $reason }
+   *[other] { $files } files could not be written; the first is { $name }: { $reason }
+}

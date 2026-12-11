@@ -165,3 +165,23 @@ notice-ago-seconds = { $count } 秒前
 notice-ago-minutes = { $count } 分钟前
 notice-ago-hours = { $count } 小时前
 status-read-only-size = { $readonly } · { $large }（{ $mb } MB）
+
+# 整目录替换。
+replace-with = 替换为
+replace-all = 全部替换
+replace-all-hint = 把搜索到的每一处都改成上面这段文字，一处都不猜
+replace-bad-query = 搜索式有误：{ $error }
+replace-nothing = 没有可替换的地方
+replace-nothing-skipped = { $files } 个文件被跳过，没有可替换的地方
+replace-skipped-file = { $name }（{ $reason }）
+replace-dialog-title = 替换全部
+replace-summary = 把 { $files } 个文件里的 { $places } 处「{ $query }」换成「{ $with }」
+replace-per-file = · { $name }：{ $count } 处
+replace-more-files = ……还有 { $files } 个文件
+replace-over-limit = 搜索到的文件超过 200 个，这次只改前 200 个
+replace-skipped-line = 跳过 { $line }
+replace-irreversible = 写入后不能整体撤销；打开着且有未保存改动的文件已跳过
+replace-go = 替换
+replace-cancel = 取消
+replace-done = 替换了 { $files } 个文件
+replace-failed = { $files } 个文件写不进去，第一个是 { $name }：{ $reason }
