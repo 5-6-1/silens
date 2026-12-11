@@ -97,7 +97,7 @@ pub(crate) fn visual_runs(text: &str) -> Vec<Run> {
 /// inside one. Level 2 keeps these left to right even inside a right-to-left paragraph, which is
 /// why "1,234" must not come out as "432,1".
 #[cfg_attr(not(test), allow(dead_code))]
-fn in_number(ch: char) -> bool {
+pub(crate) fn in_number(ch: char) -> bool {
     matches!(
         unicode_bidi::bidi_class(ch),
         BidiClass::EN | BidiClass::AN | BidiClass::ES | BidiClass::CS

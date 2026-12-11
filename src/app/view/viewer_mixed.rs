@@ -38,6 +38,67 @@ pub(crate) fn layout(text: &str, mut measure: impl FnMut(&str) -> f32) -> Vec<Pl
     out
 }
 
+/// A row's characters in the order they are drawn, plus the map back to the logical text.
+///
+/// The row is shaped once, from `text`; the map says which logical character each drawn one is,
+/// which is all the caret, the hit test and the selection band need.
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) struct Visual {
+    pub(crate) text: String,
+    /// `logical[i]` is the index (in characters) of the logical character drawn at `i`.
+    pub(crate) logical: Vec<usize>,
+}
+
+/// Builds the drawn string of a row, or `None` when the row needs no reordering (its runs all
+/// run left to right, the common case).
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) fn visual(text: &str) -> Option<Visual> {
+    let runs = bidi::visual_runs(text);
+    if runs.iter().all(|run| !run.rtl()) {
+        return None;
+    }
+    // Byte offset of each character, so a run's byte range can be turned into character indices.
+    let mut starts = Vec::with_capacity(text.chars().count() + 1);
+    for (at, _) in text.char_indices() {
+        starts.push(at);
+    }
+    starts.push(text.len());
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = String::with_capacity(text.len());
+    let mut logical = Vec::with_capacity(chars.len());
+    for run in runs {
+        let from = starts.iter().position(|at| *at == run.range.start).unwrap_or(0);
+        let to = starts.iter().position(|at| *at == run.range.end).unwrap_or(chars.len());
+        let piece: Vec<usize> = (from..to.min(chars.len())).collect();
+        if run.rtl() {
+            // Level 1: the run is mirrored; level 2: the numbers inside it are not.
+            let mut mirrored: Vec<usize> = piece.iter().rev().copied().collect();
+            let mut at = 0;
+            while at < mirrored.len() {
+                if bidi::in_number(chars[mirrored[at]]) {
+                    let begin = at;
+                    while at < mirrored.len() && bidi::in_number(chars[mirrored[at]]) {
+                        at += 1;
+                    }
+                    mirrored[begin..at].reverse();
+                } else {
+                    at += 1;
+                }
+            }
+            for index in mirrored {
+                out.push(chars[index]);
+                logical.push(index);
+            }
+        } else {
+            for index in piece {
+                out.push(chars[index]);
+                logical.push(index);
+            }
+        }
+    }
+    Some(Visual { text: out, logical })
+}
+
 #[cfg(test)]
 mod tests {
     use super::layout;
@@ -74,6 +135,35 @@ mod tests {
         assert!(!placed[0].rtl);
         assert!(placed[1].rtl);
         assert_eq!(placed[0].start, 0.0);
+    }
+
+    #[test]
+    fn a_row_that_runs_left_to_right_is_not_reordered() {
+        assert!(super::visual("abc").is_none());
+        assert!(super::visual("").is_none());
+    }
+
+    #[test]
+    fn a_mixed_row_is_drawn_as_one_string_with_a_map_back() {
+        let row = super::visual("שלום abc").expect("mixed");
+        // The space belongs to the Latin run, so it travels with it.
+        assert_eq!(row.text, "abc םולש");
+        assert_eq!(row.logical, vec![5, 6, 7, 4, 3, 2, 1, 0]);
+    }
+
+    #[test]
+    fn the_map_is_a_permutation_of_the_logical_characters() {
+        let row = super::visual("שלום abc 12").expect("mixed");
+        let mut seen = row.logical.clone();
+        seen.sort_unstable();
+        assert_eq!(seen, (0..row.logical.len()).collect::<Vec<_>>());
+        assert_eq!(row.logical.len(), "שלום abc 12".chars().count());
+    }
+
+    #[test]
+    fn numbers_inside_a_right_to_left_run_keep_reading_order() {
+        let row = super::visual("שלום 123").expect("mixed");
+        assert!(row.text.contains("123"), "drawn as {}", row.text);
     }
 
     #[test]
