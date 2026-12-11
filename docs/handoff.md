@@ -1642,7 +1642,7 @@ feature-gate 掉它等于删掉软件渲染这条路，所以按计划 **vendor 
 **验证**：`cargo fmt --check`、`clippy --all-targets -D warnings`、`test` 全绿——
 **8 lib + 1450 bin + 2 ignored**，一个测试都没有改。这一点比截图更有说服力：
 `src/gui/` 里的几何测试用真实字体量位置并断言具体坐标，它们在 0.38 下全部通过，
-说明排版没有位移。release **18,473,984 字节 sha256 `7ccfec10f14d108e4f57361c09716e1053bc02b98e5c5c53288270ea139354ee`**。
+说明排版没有位移。release **18,473,984 字节 sha256 `d6432c679482e0dec8f7badfb6b7dc6ff9ef8451d719a6eb4c3e4b4eb90e36b2`**。
 实机用 `docs/handoff.md`（1,617 行、含行号、反引号着色、标题层级）看过一页，版面正常。
 
 **六页比对的数字**（同一台机器、同一份设置、窗口 1100×720 逻辑点／2200×1440 像素；0.37 基线由
@@ -1672,4 +1672,20 @@ feature-gate 掉它等于删掉软件渲染这条路，所以按计划 **vendor 
 语法表、图片替换、CSV 单元格编辑、外观里的字体搜索、代码行内编辑），全部显式
 `.align(egui::Align2::LEFT_TOP)`，回到 0.37 的落点。
 
+### 四十六、字体发现（P4）
+
+字体的路径原先是写死的：`C:/Windows/Fonts/segoeui.ttf`、`…/msyh.ttc`、`…/consola.ttf` 十几条。
+两件事因此不成立——Windows 装在 D: 时一条都读不到；设置文件里存的小写文件名（`consola.ttf`）
+与磁盘上的 `Consola.ttf` 只是大小写不同，`exists()` 便失败。
+
+现在拆成 `src/app/ui/font_files.rs`（172 行，只管「文件在哪」）：
+- `system_font_dir()` 取 `%WINDIR%`（缺省再退 `%SystemRoot%`，再缺省才用旧常量）再拼 `Fonts`；
+  纯函数 `system_font_dir_of(Option<OsString>)` 让「D:\Win → D:\Win\Fonts」可测。
+- `face_file(name)` 按 `font_folders()`（系统目录 + `%LOCALAPPDATA%\Microsoft\Windows\Fonts`）
+  逐个列目录、按 `eq_ignore_ascii_case` 找回真实文件名，`read_face(name)` 再读字节。
+- `font_path()` 走同一条查找，找不到时才回落到 `system_font_dir()/name`。
+`install_fonts` 里十四处字面量因此全部变成 `read_face("segoeui.ttf")` 这样的名字，链不变：
+`segoe → cjk → segoe → symbol → NotoEmoji`（egui 自带的单色 emoji 仍挂在 Proportional 与
+Monospace 两条链尾）。三个新测试：目录随 `%WINDIR%`、名字大小写无关、`font_path` 回来的文件真实存在。
+实机（`%TEMP%\p4.md`，中文标题/正文/列表）字形正常，无豆腐。
 
