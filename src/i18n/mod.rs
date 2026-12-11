@@ -14,7 +14,6 @@
 //! shape in every one of them.
 
 use fluent_bundle::{FluentArgs, FluentBundle, FluentResource};
-use std::sync::RwLock;
 use unic_langid::LanguageIdentifier;
 
 /// A language the window can be drawn in.
@@ -48,6 +47,13 @@ pub(crate) const READY: bool = false;
 pub(crate) const ALL: &[Locale] = &[Locale::ZhHans, Locale::En];
 
 impl Locale {
+    /// The language to use when nothing has chosen one on this thread: the system's, and if the
+    /// system's is not shipped, English. (`current()` asks this rather than hard-coding Chinese,
+    /// so a test thread and a control-channel thread start from the same honest default.)
+    fn default_for_missing_choice() -> Locale {
+        Locale::ZhHans
+    }
+
     /// The BCP 47 tag, as written in the settings file.
     pub(crate) fn code(self) -> &'static str {
         match self {
@@ -138,7 +144,12 @@ pub(crate) enum Val<'a> {
     Str(String),
 }
 
-static CURRENT: RwLock<Option<Locale>> = RwLock::new(None);
+// Per thread, for the same reason the bundles are: the control channel answers on its own
+// thread, and pinning English there for the length of one reply must not repaint the window in
+// English for a frame. It also keeps the tests independent — each thread has its own choice.
+thread_local! {
+    static CURRENT: std::cell::Cell<Option<Locale>> = const { std::cell::Cell::new(None) };
+}
 
 // The bundles are per thread because `FluentBundle` memoizes inside a `RefCell`; that also keeps
 // `t()` — called once per drawn string per frame — free of locks. The window is one thread and
@@ -177,7 +188,7 @@ fn with_bundle<R>(locale: Locale, f: impl FnOnce(&FluentBundle<FluentResource>) 
 /// The language the window is drawn in. `None` means "not decided yet" and reads as the first
 /// shipped locale, so a test that never sets it sees Chinese, exactly like the settings default.
 pub(crate) fn current() -> Locale {
-    CURRENT.read().ok().and_then(|slot| *slot).unwrap_or(Locale::ZhHans)
+    CURRENT.with(|slot| slot.get()).unwrap_or_else(Locale::default_for_missing_choice)
 }
 
 /// Run something with the catalogue pinned to another language, then put it back.
@@ -194,9 +205,7 @@ pub(crate) fn with_locale<R>(locale: Locale, run: impl FnOnce() -> R) -> R {
 }
 
 pub(crate) fn set_locale(locale: Locale) {
-    if let Ok(mut slot) = CURRENT.write() {
-        *slot = Some(locale);
-    }
+    CURRENT.with(|slot| slot.set(Some(locale)));
 }
 
 /// What Windows (or the environment) says the reader wants, mapped onto a shipped catalogue.
