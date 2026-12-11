@@ -17,6 +17,7 @@ pub(crate) mod context_menu;
 pub(crate) mod dropped;
 pub(crate) mod files_window;
 pub(crate) mod find_bar;
+mod font_files;
 pub(crate) mod font_names;
 pub(crate) mod fonts;
 pub(crate) mod frame;

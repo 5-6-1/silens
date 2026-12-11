@@ -6,22 +6,22 @@
 pub(crate) fn install_fonts(ctx: &egui::Context, custom: Option<&str>) {
     let mut fonts = egui::FontDefinitions::default();
 
-    if let Ok(bytes) = std::fs::read("C:/Windows/Fonts/seguisym.ttf") {
+    if let Some(bytes) = read_face("seguisym.ttf") {
         fonts
             .font_data
             .insert("symbol".to_owned(), std::sync::Arc::new(egui::FontData::from_owned(bytes)));
     }
-    if let Ok(bytes) = std::fs::read("C:/Windows/Fonts/segoeui.ttf") {
+    if let Some(bytes) = read_face("segoeui.ttf") {
         fonts
             .font_data
             .insert("segoe".to_owned(), std::sync::Arc::new(egui::FontData::from_owned(bytes)));
     }
     // Body text families: a code face for monospace, Georgia for serif, Segoe for sans.
-    for (name, paths) in [
-        ("mono", &["C:/Windows/Fonts/consola.ttf", "C:/Windows/Fonts/Cousine.ttf"][..]),
-        ("serif", &["C:/Windows/Fonts/georgia.ttf", "C:/Windows/Fonts/times.ttf"][..]),
+    for (name, faces) in [
+        ("mono", &["consola.ttf", "Cousine.ttf"][..]),
+        ("serif", &["georgia.ttf", "times.ttf"][..]),
     ] {
-        if let Some(bytes) = paths.iter().find_map(|path| std::fs::read(path).ok()) {
+        if let Some(bytes) = faces.iter().find_map(|face| read_face(face)) {
             fonts
                 .font_data
                 .insert(name.to_owned(), std::sync::Arc::new(egui::FontData::from_owned(bytes)));
@@ -42,25 +42,24 @@ pub(crate) fn install_fonts(ctx: &egui::Context, custom: Option<&str>) {
 
     // Emphasis faces. egui has one weight per family, so a bold word on the rendered page needs
     // a real bold face of its own — colour alone reads as a different word, not a stronger one.
-    for (key, path) in [
-        ("bold", "C:/Windows/Fonts/segoeuib.ttf"),
-        ("italic", "C:/Windows/Fonts/segoeuii.ttf"),
-        ("bolditalic", "C:/Windows/Fonts/segoeuiz.ttf"),
-        ("cjk-bold", "C:/Windows/Fonts/msyhbd.ttc"),
+    for (key, face) in [
+        ("bold", "segoeuib.ttf"),
+        ("italic", "segoeuii.ttf"),
+        ("bolditalic", "segoeuiz.ttf"),
+        ("cjk-bold", "msyhbd.ttc"),
     ] {
         // A family the reader picked usually ships its own emphases; only when it does not does
         // the stack fall back on the faces Windows brought.
         let near = chosen.as_deref().and_then(|face| sibling(face, key));
-        if let Ok(bytes) = near.map_or_else(|| std::fs::read(path), std::fs::read) {
+        if let Some(bytes) = near.map_or_else(|| read_face(face), |path| std::fs::read(path).ok()) {
             fonts
                 .font_data
                 .insert(key.to_owned(), std::sync::Arc::new(egui::FontData::from_owned(bytes)));
         }
     }
 
-    const CJK: [&str; 3] =
-        ["C:/Windows/Fonts/msyh.ttc", "C:/Windows/Fonts/msyh.ttf", "C:/Windows/Fonts/simhei.ttf"];
-    if let Some(bytes) = CJK.iter().find_map(|path| std::fs::read(path).ok()) {
+    const CJK: [&str; 3] = ["msyh.ttc", "msyh.ttf", "simhei.ttf"];
+    if let Some(bytes) = CJK.iter().find_map(|face| read_face(face)) {
         fonts
             .font_data
             .insert("cjk".to_owned(), std::sync::Arc::new(egui::FontData::from_owned(bytes)));
@@ -156,106 +155,8 @@ pub(crate) fn install_fonts(ctx: &egui::Context, custom: Option<&str>) {
     ctx.set_fonts(fonts);
 }
 
-/// Full path of an installed face, looking in both folders.
-///
-/// The caller only has the file name, and a per-user face is not in the system folder, so
-/// the search has to happen here rather than at the call sites.
-pub(crate) fn font_path(name: &str) -> String {
-    for folder in font_folders() {
-        let candidate = format!("{folder}/{name}");
-        if std::path::Path::new(&candidate).exists() {
-            return candidate;
-        }
-    }
-    format!("C:/Windows/Fonts/{name}")
-}
-
-/// Faces installed on this system, as file names, sorted and capped.
-///
-/// Only the file name is kept: the folder is a constant, and a name is what the settings
-/// file stores. `.ttc` collections are accepted because Windows ships its CJK faces that
-/// way and egui's loader takes the first face of the collection.
-pub(crate) fn system_faces() -> Vec<String> {
-    // Two folders: Windows ships faces in the system one, and every face installed for a
-    // single user lands in the other. Reading only the first is why the list was short.
-    let mut faces: Vec<String> = Vec::new();
-    for folder in font_folders() {
-        let Ok(entries) = std::fs::read_dir(&folder) else {
-            continue;
-        };
-        faces.extend(entries.filter_map(|entry| entry.ok()).filter_map(|entry| {
-            let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
-            is_font_file(&name).then_some(name)
-        }));
-    }
-    faces.sort();
-    faces.dedup();
-    faces.truncate(600);
-    faces
-}
-
-/// Where Windows keeps fonts. The per-user folder exists since Windows 10 1809.
-fn font_folders() -> Vec<String> {
-    let mut folders = vec!["C:/Windows/Fonts".to_owned()];
-    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
-        folders.push(format!("{}/Microsoft/Windows/Fonts", local.to_string_lossy()));
-    }
-    folders
-}
-
-/// Every extension a single-face font or a collection uses.
-fn is_font_file(name: &str) -> bool {
-    [".ttf", ".ttc", ".otf", ".otc"].iter().any(|extension| name.ends_with(extension))
-}
-
-/// The face saved in the settings, read once when the window is created.
-pub(crate) fn chosen_face() -> Option<String> {
-    crate::settings::Settings::load().font_file
-}
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_system_offers_usable_faces() {
-        let faces = system_faces();
-        if !std::path::Path::new("C:/Windows/Fonts").exists() {
-            return;
-        }
-        assert!(!faces.is_empty(), "a Windows font folder holds faces");
-        for face in &faces {
-            assert!(is_font_file(face), "{face}");
-        }
-        assert!(faces.len() <= 400, "the list is capped");
-    }
-
-    #[test]
-    fn a_face_name_becomes_a_path() {
-        // The system folder holds this one, and both folders are searched.
-        assert_eq!(font_path("consola.ttf"), "C:/Windows/Fonts/consola.ttf");
-    }
-    #[test]
-    fn every_font_extension_counts() {
-        for name in ["arial.ttf", "msyh.ttc", "font.otf", "font.otc"] {
-            assert!(is_font_file(name), "{name}");
-        }
-        for name in ["readme.txt", "arial.fon", "font"] {
-            assert!(!is_font_file(name), "{name}");
-        }
-    }
-
-    #[test]
-    fn the_user_font_folder_is_searched_too() {
-        let folders = font_folders();
-        assert!(folders.iter().any(|folder| folder == "C:/Windows/Fonts"));
-        if std::env::var_os("LOCALAPPDATA").is_some() {
-            assert!(
-                folders.iter().any(|folder| folder.contains("Microsoft/Windows/Fonts")),
-                "per-user faces are installed outside the system folder: {folders:?}"
-            );
-        }
-    }
-}
+use super::font_files::read_face;
+pub(crate) use super::font_files::{chosen_face, font_path, system_faces};
 
 /// File names a font family usually gives its emphasis faces, most likely first.
 ///
