@@ -47,20 +47,23 @@ impl Mappings {
                 continue;
             }
             let Some((key, value)) = line.split_once('=') else {
-                warnings.push(format!("第 {} 行没有 `=`：{line}", number + 1));
+                warnings.push(format!("line {} has no `=`: {line}", number + 1));
                 continue;
             };
             let (suffix, field) = match key.trim().split_once('.') {
                 Some(parts) => parts,
                 None => {
-                    warnings.push(format!("第 {} 行缺少 `后缀.` 前缀：{line}", number + 1));
+                    warnings.push(format!(
+                        "line {} is missing the `suffix.` prefix: {line}",
+                        number + 1
+                    ));
                     continue;
                 }
             };
             let (suffix, field, value) = (suffix.trim(), field.trim(), value.trim());
             if field == "engine" {
                 if engines.insert(suffix.to_owned(), value.to_owned()).is_some() {
-                    warnings.push(format!("后缀 `{suffix}` 的 engine 写了两次，取第一次"));
+                    warnings.push(format!("suffix `{suffix}` sets engine twice; the first wins"));
                 }
             } else {
                 match value.parse::<f32>() {
@@ -69,7 +72,8 @@ impl Mappings {
                         .or_default()
                         .push((field.to_owned(), number)),
                     Err(_) => {
-                        warnings.push(format!("后缀 `{suffix}` 的 `{field}` 不是数字：{value}"));
+                        warnings
+                            .push(format!("suffix `{suffix}`: `{field}` is not a number: {value}"));
                     }
                 }
             }
@@ -88,7 +92,8 @@ impl Mappings {
             };
             let Some(engine) = CONFIGURES.iter().position(|configure| configure.name() == name)
             else {
-                warnings.push(format!("未知配置 `{name}`（后缀 `{suffix}`），已忽略"));
+                warnings
+                    .push(format!("unknown configuration `{name}` (suffix `{suffix}`); ignored"));
                 continue;
             };
             let raw = values.remove(&suffix).unwrap_or_default();
@@ -105,7 +110,7 @@ impl Mappings {
                         let known: Vec<&str> =
                             declared.iter().map(|parameter| parameter.key).collect();
                         warnings.push(format!(
-                            "后缀 `{suffix}` 的 `{key}` 不是 {} 的参数（可用：{}）",
+                            "suffix `{suffix}`: `{key}` is not a parameter of {} (available: {})",
                             CONFIGURES[engine].name(),
                             known.join(", ")
                         ));
@@ -115,7 +120,7 @@ impl Mappings {
             entries.insert(suffix, Mapping { engine, values: bound });
         }
         for suffix in values.keys() {
-            warnings.push(format!("后缀 `{suffix}` 没有 engine，参数已忽略"));
+            warnings.push(format!("suffix `{suffix}` has no engine; parameters ignored"));
         }
 
         Self { entries, warnings }
@@ -167,7 +172,7 @@ mod tests {
     fn an_unknown_engine_is_reported_and_dropped() {
         let maps = Mappings::parse("log.engine = 不存在的配置\n");
         assert!(maps.get(Some("log")).is_none());
-        assert!(maps.warnings()[0].contains("未知配置"), "{:?}", maps.warnings());
+        assert!(maps.warnings()[0].contains("unknown configuration"), "{:?}", maps.warnings());
     }
 
     #[test]
@@ -200,7 +205,7 @@ mod tests {
         let maps = Mappings::parse("log.engine = 纯文本\nlog.size = big\nlog.font = 2\n");
         let map = maps.get(Some("log")).expect("the engine still applies");
         assert_eq!(map.values.get("font"), Some(&2.0));
-        assert!(maps.warnings()[0].contains("不是数字"));
+        assert!(maps.warnings()[0].contains("not a number"));
     }
 
     #[test]
@@ -208,13 +213,13 @@ mod tests {
         let maps = Mappings::parse("log.engine = 纯文本\nlog.nonsense = 3\n");
         let map = maps.get(Some("log")).expect("the engine still applies");
         assert!(map.values.is_empty());
-        assert!(maps.warnings()[0].contains("不是"), "{:?}", maps.warnings());
+        assert!(maps.warnings()[0].contains("not a parameter"), "{:?}", maps.warnings());
     }
     #[test]
     fn parameters_without_an_engine_are_reported() {
         let maps = Mappings::parse("log.size = 14\n");
         assert_eq!(maps.len(), 0);
-        assert!(maps.warnings()[0].contains("没有 engine"), "{:?}", maps.warnings());
+        assert!(maps.warnings()[0].contains("no engine"), "{:?}", maps.warnings());
     }
 
     #[test]

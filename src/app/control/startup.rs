@@ -141,10 +141,10 @@ pub(crate) fn load_mappings() -> configure::Mappings {
     let mappings = configure::Mappings::parse(&text);
     // A mapping that silently does nothing is worse than a mapping that complains once.
     for warning in mappings.warnings() {
-        eprintln!("[config] {}：{}", path.display(), warning);
+        eprintln!("[config] {}: {}", path.display(), warning);
     }
     if mappings.len() > 0 {
-        eprintln!("[config] {}：{} 个后缀映射已生效", path.display(), mappings.len());
+        eprintln!("[config] {}: {} suffix mappings in effect", path.display(), mappings.len());
     }
     mappings
 }
