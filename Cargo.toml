@@ -59,6 +59,9 @@ syntect = { version = "5.3", features = ["yaml-load"] }
 # bat's syntax and theme collection: far newer grammars than syntect's bundled set.
 two-face = "0.5"
 resvg = "0.49"
+# Per-character direction classes (UAX #9) for right-to-left paragraphs. Already in the
+# tree through usvg; named here because the viewer asks it directly.
+unicode-bidi = "0.3"
 zip = "9"
 
 # Reading the clipboard for the right-click menu's paste. egui only hands us a paste when

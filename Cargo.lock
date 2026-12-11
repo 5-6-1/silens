@@ -1624,6 +1624,7 @@ dependencies = [
  "syntect",
  "text",
  "two-face",
+ "unicode-bidi",
  "winit",
  "zip",
 ]

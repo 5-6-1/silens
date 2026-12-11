@@ -183,10 +183,19 @@ impl App {
             let shape = self.picture_size(doc);
             return format!("{dirty}{page}  ·  {shape}{tabs}{} B", doc.size(), page = page);
         }
+        // The paragraph's base direction (UAX #9 P2/P3), so a reader in Arabic or Hebrew can see the
+        // viewer noticed. Only the line's first window is read: the direction is decided by the
+        // first strong character, which is never far in.
+        let rtl = state.edit.editor.as_ref().is_some_and(|editor| {
+            let (line, _) = editor.line_col(editor.caret());
+            crate::text::bidi::direction_of(&editor.line_prefix(line, 512))
+                == crate::text::bidi::Direction::Rtl
+        });
+        let direction = if rtl { "RTL  ·  " } else { "" };
         // No line ending here: the strip already shows it as a clickable pill, and printing it in
         // both places read as two different facts about one file.
         format!(
-            "{dirty}{binary}{read_only}{partial}{tabs}{}  ·  {} B",
+            "{dirty}{binary}{read_only}{partial}{tabs}{direction}{}  ·  {} B",
             // The model decoded the whole file; the window's label is only the slice it reads,
             // which for a large file may not have been decoded at all.
             state.edit.editor.as_ref().map_or(text.encoding, |doc| doc.encoding()),
