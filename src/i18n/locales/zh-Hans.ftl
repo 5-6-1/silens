@@ -152,3 +152,15 @@ view-keymode-normal = 常规
 view-keymode-helix-hint = 键位：Helix（i 插入，Esc 回普通）
 view-keymode-normal-hint = 键位：常规
 view-on-top = 永远置顶
+
+# 消息历史。
+notice-clear = 清空
+notice-empty = 还没有消息
+notice-copied = 已复制这一条消息
+notice-copy-one = 复制这一条
+notice-level-error = 错误
+notice-level-info = 提示
+notice-ago-now = 刚刚
+notice-ago-seconds = { $count } 秒前
+notice-ago-minutes = { $count } 分钟前
+notice-ago-hours = { $count } 小时前

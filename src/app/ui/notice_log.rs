@@ -73,9 +73,12 @@ impl App {
         // Answered after the card is drawn: a copy is a fact about the row that was clicked, and
         // pushing the confirmation while the list is being walked would show it inside itself.
         let mut copy: Option<String> = None;
-        let reply = panel(ui, "notice-panel", rect, &title, &["清空"], |ui| {
+        let clear = i18n::t("notice-clear");
+        let reply = panel(ui, "notice-panel", rect, &title, &[clear.as_str()], |ui| {
             if self.notices.len() == 0 {
-                ui.label(egui::RichText::new("还没有消息").size(12.0).color(theme::text3()));
+                ui.label(
+                    egui::RichText::new(i18n::t("notice-empty")).size(12.0).color(theme::text3()),
+                );
             }
             for entry in self.notices.newest_first() {
                 let age = ago(now.saturating_duration_since(entry.at).as_secs());
@@ -86,7 +89,7 @@ impl App {
         });
         if let Some(text) = copy {
             ui.ctx().copy_text(text);
-            self.notice_info("已复制这一条消息".to_owned());
+            self.notice_info(i18n::t("notice-copied"));
         }
         if reply.action == Some(0) {
             self.notices.clear();
@@ -106,8 +109,8 @@ impl App {
 /// confirmation. A double click copies the whole message.
 fn notice_row(ui: &mut egui::Ui, entry: &Entry, age: &str) -> bool {
     let (level_text, level_colour) = match entry.level {
-        Level::Error => ("错误", theme::error()),
-        Level::Info => ("提示", theme::text2()),
+        Level::Error => (i18n::t("notice-level-error"), theme::error()),
+        Level::Info => (i18n::t("notice-level-info"), theme::text2()),
     };
     let size = egui::vec2(ui.available_width(), 21.0);
     let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
@@ -154,7 +157,7 @@ fn notice_row(ui: &mut egui::Ui, entry: &Entry, age: &str) -> bool {
     let response = if wide > room.width() { response.on_hover_text(&entry.text) } else { response };
     response.context_menu(|ui| {
         ui.label(egui::RichText::new(&text).size(12.0).color(theme::text2()));
-        if ui.button("复制这一条").clicked() {
+        if ui.button(i18n::t("notice-copy-one")).clicked() {
             ui.ctx().copy_text(text.clone());
             ui.close();
             copied = true;
@@ -165,12 +168,13 @@ fn notice_row(ui: &mut egui::Ui, entry: &Entry, age: &str) -> bool {
 
 /// "刚刚 / 12 秒 / 3 分钟" — coarse on purpose: the exact second is never the point.
 fn ago(seconds: u64) -> String {
-    match seconds {
-        0..=5 => "刚刚".to_owned(),
-        6..=59 => format!("{seconds} 秒"),
-        60..=3599 => format!("{} 分钟", seconds / 60),
-        _ => format!("{} 小时", seconds / 3600),
-    }
+    let (key, count) = match seconds {
+        0..=5 => return i18n::t("notice-ago-now"),
+        6..=59 => ("notice-ago-seconds", seconds),
+        60..=3599 => ("notice-ago-minutes", seconds / 60),
+        _ => ("notice-ago-hours", seconds / 3600),
+    };
+    i18n::tf(key, &[("count", i18n::Val::Num(count as f64))])
 }
 
 #[cfg(test)]
@@ -202,9 +206,34 @@ mod tests {
 
     #[test]
     fn an_age_reads_as_words_not_milliseconds() {
-        assert_eq!(ago(0), "刚刚");
-        assert_eq!(ago(30), "30 秒");
-        assert_eq!(ago(90), "1 分钟");
-        assert_eq!(ago(7200), "2 小时");
+        // The age is a sentence now, so it is read in one language and checked in one: the
+        // catalogue decides the words, and the plural form is what a test can pin.
+        assert_eq!(
+            crate::i18n::render_in(
+                crate::i18n::Locale::En,
+                "notice-ago-seconds",
+                &[("count", crate::i18n::Val::Num(1.0))]
+            )
+            .as_deref(),
+            Some("1 second ago")
+        );
+        assert_eq!(
+            crate::i18n::render_in(
+                crate::i18n::Locale::En,
+                "notice-ago-seconds",
+                &[("count", crate::i18n::Val::Num(30.0))]
+            )
+            .as_deref(),
+            Some("30 seconds ago")
+        );
+        assert_eq!(
+            crate::i18n::render_in(
+                crate::i18n::Locale::ZhHans,
+                "notice-ago-minutes",
+                &[("count", crate::i18n::Val::Num(1.0))]
+            )
+            .as_deref(),
+            Some("1 分钟前")
+        );
     }
 }

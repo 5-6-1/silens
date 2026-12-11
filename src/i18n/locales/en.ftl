@@ -166,3 +166,24 @@ view-keymode-normal = Ordinary
 view-keymode-helix-hint = Keys: Helix (i inserts, Esc returns)
 view-keymode-normal-hint = Keys: ordinary
 view-on-top = Always on top
+
+# The message log.
+notice-clear = Clear
+notice-empty = No messages yet
+notice-copied = Copied that message
+notice-copy-one = Copy this message
+notice-level-error = Error
+notice-level-info = Notice
+notice-ago-now = just now
+notice-ago-seconds = { $count ->
+    [one] { $count } second ago
+   *[other] { $count } seconds ago
+}
+notice-ago-minutes = { $count ->
+    [one] { $count } minute ago
+   *[other] { $count } minutes ago
+}
+notice-ago-hours = { $count ->
+    [one] { $count } hour ago
+   *[other] { $count } hours ago
+}
