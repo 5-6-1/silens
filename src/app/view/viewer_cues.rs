@@ -273,6 +273,21 @@ pub(crate) fn caret_x(
     };
     let start = gutter + base_px - x_offset;
     let x = start + super::viewer_metrics::offset(ui, &drawn, font, within);
+    // A mixed row whose paragraph runs right to left is painted from the right edge, so the
+    // caret moves with it.
+    let x = if super::viewer_rtl::pure(&line_text) {
+        x
+    } else if let Some(row) = super::viewer_mixed::visual(&line_text) {
+        let width = super::viewer_metrics::offset(ui, &row.text, font, row.text.chars().count());
+        x + super::viewer_mixed::shift(
+            &line_text,
+            start,
+            ui.clip_rect().max.x - super::viewer_rtl::EDGE_MARGIN,
+            width,
+        )
+    } else {
+        x
+    };
     if super::viewer_rtl::pure(&line_text) {
         // The row hangs off the right edge with its glyphs mirrored, so a caret this far into
         // the row sits at the same distance back from that edge.

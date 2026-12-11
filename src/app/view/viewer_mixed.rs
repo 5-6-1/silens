@@ -92,6 +92,19 @@ pub(crate) struct Visual {
     pub(crate) logical: Vec<usize>,
 }
 
+/// How far a mixed row has to move to hang off the right edge: zero unless the paragraph's base
+/// direction is right to left.
+///
+/// The runs inside a row are laid out left to right in visual order, so a right-to-left paragraph
+/// only needs its *origin* moved — and everything measured on that row (painter, caret, band,
+/// click) moves by the same amount, which is why the four ask here instead of each deciding.
+pub(crate) fn shift(text: &str, left: f32, right: f32, width: f32) -> f32 {
+    match bidi::direction_of(text) {
+        bidi::Direction::Rtl => right - width - left,
+        _ => 0.0,
+    }
+}
+
 /// Builds the drawn string of a row, or `None` when the row needs no reordering (its runs all
 /// run left to right, the common case).
 #[cfg_attr(not(test), allow(dead_code))]
@@ -166,6 +179,7 @@ pub(crate) fn logical_column(text: &str, prefix: usize) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::layout;
+    use super::shift;
 
     /// One point per character: the tests care about order and position, not about pixels.
     fn wide(text: &str) -> f32 {
@@ -263,5 +277,17 @@ mod tests {
             edge = run.start + run.width;
         }
         assert_eq!(edge, wide("abc שלום 123"));
+    }
+
+    #[test]
+    fn a_right_to_left_paragraph_is_moved_to_the_right_edge() {
+        // Runs stay in visual order left to right; only the origin moves, so the whole row ends
+        // flush with the right edge instead of starting at the gutter.
+        let delta = shift("שלום abc", 10.0, 100.0, 7.0);
+        assert_eq!(delta, 83.0);
+        // A left-to-right paragraph is not moved at all.
+        assert_eq!(shift("abc שלום", 10.0, 100.0, 7.0), 0.0);
+        // A row with no strong character counts as left to right.
+        assert_eq!(shift("123 456", 10.0, 100.0, 7.0), 0.0);
     }
 }

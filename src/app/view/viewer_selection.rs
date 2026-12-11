@@ -172,9 +172,24 @@ fn bands_one(
             };
             (right - hi_w, right - lo_w)
         } else {
-            let x1 = canvas.gutter - canvas.x_offset + width_to(lo);
-            let x2 =
-                if to_edge { last_visible } else { canvas.gutter - canvas.x_offset + width_to(hi) };
+            // A mixed row whose paragraph runs right to left hangs off the right edge; the band
+            // moves with the row rather than being measured from the gutter.
+            let left = canvas.gutter - canvas.x_offset;
+            let delta = match &mixed {
+                Some(row) => {
+                    let right = canvas.clip.max.x - super::viewer_rtl::EDGE_MARGIN;
+                    let width = super::viewer_metrics::offset(
+                        ui,
+                        &row.text,
+                        font,
+                        row.text.chars().count(),
+                    );
+                    super::viewer_mixed::shift(&text, left, right, width)
+                }
+                None => 0.0,
+            };
+            let x1 = left + width_to(lo) + delta;
+            let x2 = if to_edge { last_visible } else { left + width_to(hi) + delta };
             (x1, x2)
         };
         if x2 <= x1 {

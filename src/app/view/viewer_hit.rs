@@ -154,7 +154,21 @@ impl Canvas {
         // the logical column the document knows.
         let local = match super::viewer_mixed::visual(&chunk) {
             Some(row_visual) => {
-                let seen = super::viewer_metrics::column_at(ui, &row_visual.text, &font, target);
+                // A right-to-left paragraph hangs off the right edge, so the pointer's distance to the origin moves.
+                let width = super::viewer_metrics::offset(
+                    ui,
+                    &row_visual.text,
+                    &font,
+                    row_visual.text.chars().count(),
+                );
+                let delta = super::viewer_mixed::shift(
+                    &chunk,
+                    self.gutter - self.x_offset + start_px,
+                    self.clip.max.x - super::viewer_rtl::EDGE_MARGIN,
+                    width,
+                );
+                let seen =
+                    super::viewer_metrics::column_at(ui, &row_visual.text, &font, target - delta);
                 super::viewer_mixed::logical_column(&chunk, seen).unwrap_or(seen)
             }
             None => super::viewer_metrics::column_at(ui, &chunk, &font, target),

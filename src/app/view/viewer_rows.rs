@@ -207,7 +207,7 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
         // text and placed in the order UAX #9 gives: the same positions as the reordered string,
         // but Arabic keeps the joining forms it got when it was shaped in logical order.
         let mixed = chunk == 0 && !rtl && super::viewer_mixed::visual(&row_text).is_some();
-        let (parts, width) = if mixed {
+        let (mut parts, width) = if mixed {
             let parts = super::viewer_mixed::drawn_runs(
                 ui,
                 &row_text,
@@ -225,6 +225,18 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
         } else {
             (vec![(left, galley)], galley_w)
         };
+        // A mixed row whose paragraph runs right to left hangs off the right edge: only the origin moves.
+        if mixed {
+            let delta = super::viewer_mixed::shift(
+                &row_text,
+                left,
+                canvas.clip.max.x - super::viewer_rtl::EDGE_MARGIN,
+                width,
+            );
+            for part in &mut parts {
+                part.0 += delta;
+            }
+        }
         for (at, part) in &parts {
             painter.with_clip_rect(text_clip).galley(
                 pos2(*at, y),
