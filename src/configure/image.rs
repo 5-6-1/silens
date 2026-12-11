@@ -12,6 +12,7 @@ use egui::Ui;
 use super::{
     Action, Command, Identity, ParamChange, Parameter, Render, RenderConfigure, View, Zoom,
 };
+use crate::i18n;
 use just_open::types::document::{Document, Source};
 
 /// A picture is a block too: the size it was last drawn at is kept, so the next frame can put it
@@ -65,7 +66,7 @@ impl ImageRender {
         let Some(file_uri) = document_uri(view) else {
             // An image inside a container is not unpacked, so say so rather than showing nothing.
             ui.label(
-                egui::RichText::new("归档内的图片暂不支持显示")
+                egui::RichText::new(i18n::t("image-in-archive"))
                     .size(13.0)
                     .color(view.palette.text2),
             );
@@ -220,7 +221,7 @@ impl RenderConfigure for ImageConfigure {
     }
 
     fn parameters(&self) -> Vec<Parameter> {
-        vec![Parameter { key: "zoom", label: "缩放 %", min: 10.0, max: 400.0, default: 100.0 }]
+        vec![Parameter { key: "zoom", label: "zoom-label", min: 10.0, max: 400.0, default: 100.0 }]
     }
 
     fn act(&self, action: Action, values: &super::ParameterValues) -> Option<ParamChange> {

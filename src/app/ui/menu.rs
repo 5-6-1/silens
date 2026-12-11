@@ -249,8 +249,12 @@ impl App {
                     for parameter in flags {
                         let on =
                             self.active_value(parameter.key).unwrap_or(parameter.default) >= 0.5;
-                        if Self::menu_row_icon(ui, on.then_some(Glyph::Check), parameter.label, "")
-                        {
+                        if Self::menu_row_icon(
+                            ui,
+                            on.then_some(Glyph::Check),
+                            &i18n::t(parameter.label),
+                            "",
+                        ) {
                             let value = if on { 0.0 } else { 1.0 };
                             self.set_parameter(parameter.key, value);
                             self.persist();
@@ -266,7 +270,7 @@ impl App {
                             for parameter in knobs {
                                 let mut value =
                                     self.active_value(parameter.key).unwrap_or(parameter.default);
-                                ui.label(egui::RichText::new(parameter.label).size(12.0));
+                                ui.label(egui::RichText::new(i18n::t(parameter.label)).size(12.0));
                                 let changed =
                                     Self::stepper(ui, &mut value, parameter.min, parameter.max);
                                 ui.end_row();

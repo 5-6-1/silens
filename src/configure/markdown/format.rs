@@ -5,6 +5,7 @@
 //! insertion together (the rule the session settled on for `ms`, `>` and the rest).
 
 use crate::app::doc::Doc;
+use crate::i18n::{self, Val};
 
 /// One formatting command, named the way the toolbar and the chords name it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -105,7 +106,7 @@ fn wrap(doc: &mut Doc, from: usize, to: usize, marker: &str) -> bool {
 fn link(doc: &mut Doc, from: usize, to: usize, url: &str) -> bool {
     let mut text = doc.slice(from, to);
     if text.is_empty() {
-        text.push_str("链接文本");
+        text.push_str(&i18n::t("md-link-text"));
     }
     let written = format!("[{text}]({url})");
     doc.replace_range(from, to, &written);
@@ -124,7 +125,7 @@ pub(crate) fn apply_link(doc: &mut Doc, text: &str, url: &str) -> bool {
     let text = if text.trim().is_empty() { doc.slice(from, to) } else { text.to_owned() };
     // Nothing selected and nothing typed: leave the words the reader can type over, the same
     // placeholder the plain `Format::Link` path uses.
-    let text = if text.is_empty() { "链接文本".to_owned() } else { text };
+    let text = if text.is_empty() { i18n::t("md-link-text") } else { text };
     let url = url.trim();
     if url.is_empty() {
         return false;
@@ -230,7 +231,10 @@ fn table(doc: &mut Doc, at: usize, rows: usize, cols: usize) -> bool {
     let mut text = String::new();
     text.push('|');
     for column in 0..cols {
-        text.push_str(&format!(" 列{} |", column + 1));
+        text.push_str(&format!(
+            " {} |",
+            i18n::tf("md-column-header", &[("n", Val::Num((column + 1) as f64))])
+        ));
     }
     text.push('\n');
     text.push('|');

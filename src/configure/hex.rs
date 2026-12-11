@@ -13,6 +13,7 @@ use egui::{RichText, Ui};
 
 use super::hex_select::{Column, Metrics, byte_at, column_at, offset_digits, row_parts, spelled};
 use super::{Identity, Parameter, Render, RenderConfigure, View};
+use crate::i18n::{self, Val};
 use just_open::types::document::Document;
 
 /// Bytes on one row. Sixteen is what every hex dump uses: it fits a 100-column line and keeps
@@ -51,7 +52,7 @@ impl Render for HexRender {
         let source = view.doc.source().clone();
         let size = view.doc.size();
         if size == 0 {
-            ui.label(RichText::new("这个文件是空的").size(13.0).color(view.palette.text2));
+            ui.label(RichText::new(i18n::t("hex-empty")).size(13.0).color(view.palette.text2));
             return;
         }
         let digits = offset_digits(size);
@@ -147,7 +148,10 @@ impl Render for HexRender {
                             painter.text(
                                 egui::pos2(origin.x, y),
                                 egui::Align2::LEFT_TOP,
-                                format!("读不出这些字节：{error}"),
+                                i18n::tf(
+                                    "hex-unreadable",
+                                    &[("error", Val::Str(error.to_string()))],
+                                ),
                                 font.clone(),
                                 faint,
                             );

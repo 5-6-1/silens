@@ -12,6 +12,7 @@
 use egui::{RichText, Ui};
 
 use super::{Action, Artifact, Identity, ParamChange, Parameter, Render, RenderConfigure, View};
+use crate::i18n::{self, Val};
 use just_open::types::document::{Document, Source};
 
 pub struct SvgRender {
@@ -88,7 +89,7 @@ impl Render for SvgRender {
             let scroll = area.auto_shrink([false, false]).show(ui, |ui| {
                 let Some(path) = source.as_ref() else {
                     ui.label(
-                        RichText::new("归档内的 SVG 暂不支持渲染")
+                        RichText::new(i18n::t("svg-in-archive"))
                             .size(13.0)
                             .color(view.palette.text2),
                     );
@@ -122,9 +123,12 @@ impl Render for SvgRender {
                     }
                     Err(error) => {
                         ui.label(
-                            RichText::new(format!("SVG 渲染失败：{error}"))
-                                .size(13.0)
-                                .color(view.palette.error),
+                            RichText::new(i18n::tf(
+                                "svg-failed",
+                                &[("error", Val::Str(error.to_string()))],
+                            ))
+                            .size(13.0)
+                            .color(view.palette.error),
                         );
                     }
                 }
@@ -250,7 +254,7 @@ impl RenderConfigure for SvgConfigure {
     }
 
     fn parameters(&self) -> Vec<Parameter> {
-        vec![Parameter { key: "zoom", label: "缩放 %", min: 10.0, max: 400.0, default: 100.0 }]
+        vec![Parameter { key: "zoom", label: "zoom-label", min: 10.0, max: 400.0, default: 100.0 }]
     }
 
     fn act(&self, action: Action, values: &super::ParameterValues) -> Option<ParamChange> {
