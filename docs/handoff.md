@@ -1604,7 +1604,9 @@ RTL run 内 `x = run_x + (run_width - pos_from_cursor(offset))`，命中反过�
 互为逆映射；绘制（`viewer_rows.rs`：混排行用 `visual().text` 建 galley，不再镜像）、光标
 （`viewer_cues.rs`：逻辑列 → 视觉前缀再量 galley）、命中（`viewer_hit.rs`：视觉列 → 逻辑列）、
 选区（`viewer_selection.rs`：带宽按视觉前缀量）。纯 RTL 仍走原有 `viewer_rtl` 镜像路径，
-`visual()` 对全 LTR 行返回 `None`，两条快路径都未改变。实机三行混排（`שלום`/`abc`/`123` 交叉）显示正确，
+`visual()` 对全 LTR 行返回 `None`，两条快路径都未改变。**折行也逐行右对齐（本提交）**：`viewer_rows.rs` 原来的 `let rtl = chunk == 0 && viewer_rtl::pure(...)` 只把一条逻辑行的**第一个视觉行**镜像并右对齐，第二条起又按左对齐画；去掉 `chunk == 0` 后每条视觉行各自镜像、各自贴右边——光标、命中、选区三处本来就没有这个门（都只判 `pure`），所以只有绘制这一处要改。实机用一条长希伯来文（`wrap 1`）验证：两行折行后每行都从右缘起排。
+
+实机三行混排（`שלום`/`abc`/`123` 交叉）显示正确，
 其中 `123` 落在希伯来词左侧符合 UAX#9 对 AL 后 EN 的层级规则。
 
 `viewer_mixed::layout` 的 `measure` 回调就是第 1 步的形状化函数，测试里用「一字一点」的假 measure——
