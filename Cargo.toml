@@ -131,3 +131,8 @@ opt-level = 3
 # though the rest of the binary is built for size.
 [profile.release.package.collections]
 opt-level = 3
+
+[patch.crates-io]
+# The text layout has no bidi and its `Galley` cannot be re-ordered from outside the crate, so
+# right-to-left rows need two small additions inside it: `mirror_rows` and `visual_x`.
+epaint = { path = "vendor/epaint" }

@@ -4,6 +4,9 @@
 //! it; everything else here is used by the window.
 
 pub(crate) mod bidi;
+#[cfg(test)]
+#[path = "bidi_galley_tests.rs"]
+mod bidi_galley_tests;
 pub(crate) mod columns;
 pub(crate) mod data_images;
 pub(crate) mod highlight;
