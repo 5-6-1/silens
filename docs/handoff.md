@@ -1689,3 +1689,32 @@ feature-gate 掉它等于删掉软件渲染这条路，所以按计划 **vendor 
 Monospace 两条链尾）。三个新测试：目录随 `%WINDIR%`、名字大小写无关、`font_path` 回来的文件真实存在。
 实机（`%TEMP%\p4.md`，中文标题/正文/列表）字形正常，无豆腐。
 
+
+### 四十七、无障碍（P5）
+
+四类控件现在都会把自己的身份报给屏幕阅读器：菜单行、Markdown 页里的链接与图片、工具栏与
+刷新图标、JSON 树的每一行。做法都是同一个 `Response::widget_info`，难的是几处细节：
+
+- 「菜单行」是自绘的 `ui.painter()` 矩形，必须先用 `Sense::click()` 建出 `Response`，再挂
+  `WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), label)`。`Sense::empty()` 的节点
+  不会进树。
+- `on_hover_text` 会吃掉 `Response`，所以 `let response = response.on_hover_text(..);` 之后
+  再写 `widget_info`。
+- 0.38 里 `ui.id()` 已弃用，改成 `ui.scope_id()`；`WidgetInfo::labeled` 要 `String`，闭包里
+  直接 move 会报 E0507，传 `&str`。
+- 链接与图片的节点必须盖在 run 自己的矩形上（`ui.interact(item.rect, ..)`），否则讲述人
+  读到的是空白。
+
+enable 只需要在 `Cargo.toml` 的 eframe features 里加 `"accesskit"`；egui 0.38 本身把 accesskit
+当必选依赖。**加 feature 后必须 `cargo build --offline` 重新生成 `Cargo.lock`**（多出
+`accesskit_windows` 等），`--locked` 会直接报「cannot update the lock file」。
+
+实机以 UI Automation 复查（`RawViewWalker` 递归，`%TEMP%\uia2.ps1`）：Markdown 页 39 个节点，
+含 `Hyperlink | 链接: https://example.com` 与逐 run 的 `Text`；JSON 页 30 个节点，含
+`Button | 列表: [3 项]`、`Text | [0]: 1`；菜单为 `Button | 目录/文件/编辑/视图`。
+
+**已知缺口**：纯文本查看器整块没有可访问节点，正文本身讲述人读不到。这一条不在原计划的
+四类里，是复查时发现的，留给下一轮。
+
+release：18,693,632 字节，sha256
+`f0302c6f407084aa609da8516fe31a379868e5173ae6774fd0c4f339a8c0e74f`。
