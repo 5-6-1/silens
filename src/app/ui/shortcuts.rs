@@ -18,64 +18,64 @@ pub(crate) struct Section {
 }
 
 const FILE: Section = Section {
-    title: "文件",
+    title: "shortcut-sec-file",
     lines: &[
-        Line { keys: "Ctrl+O", what: "打开文件" },
-        Line { keys: "Ctrl+P", what: "按名字打开" },
-        Line { keys: "Ctrl+N", what: "新建未命名" },
-        Line { keys: "Ctrl+S", what: "保存" },
-        Line { keys: "Ctrl+W", what: "关闭标签" },
-        Line { keys: "Ctrl+Tab", what: "下一个标签" },
-        Line { keys: "Ctrl+R", what: "重命名当前标签" },
+        Line { keys: "Ctrl+O", what: "shortcut-open-file" },
+        Line { keys: "Ctrl+P", what: "shortcut-open-by-name" },
+        Line { keys: "Ctrl+N", what: "shortcut-new-untitled" },
+        Line { keys: "Ctrl+S", what: "shortcut-save" },
+        Line { keys: "Ctrl+W", what: "shortcut-close-tab" },
+        Line { keys: "Ctrl+Tab", what: "shortcut-next-tab" },
+        Line { keys: "Ctrl+R", what: "shortcut-rename-tab" },
     ],
 };
 
 const EDIT: Section = Section {
-    title: "编辑",
+    title: "shortcut-sec-edit",
     lines: &[
-        Line { keys: "Ctrl+Z", what: "撤销" },
-        Line { keys: "Ctrl+Y / Ctrl+Shift+Z", what: "重做" },
-        Line { keys: "Ctrl+A", what: "全选" },
-        Line { keys: "Tab / Shift+Tab", what: "缩进 / 反缩进" },
-        Line { keys: "Ctrl+F", what: "查找" },
-        Line { keys: "Ctrl+H", what: "查找并替换" },
-        Line { keys: "Ctrl+G / F4", what: "跳到行" },
+        Line { keys: "Ctrl+Z", what: "shortcut-undo" },
+        Line { keys: "Ctrl+Y / Ctrl+Shift+Z", what: "shortcut-redo" },
+        Line { keys: "Ctrl+A", what: "shortcut-select-all" },
+        Line { keys: "Tab / Shift+Tab", what: "shortcut-indent" },
+        Line { keys: "Ctrl+F", what: "shortcut-find" },
+        Line { keys: "Ctrl+H", what: "shortcut-find-replace" },
+        Line { keys: "Ctrl+G / F4", what: "shortcut-goto" },
     ],
 };
 
 const VIEW: Section = Section {
-    title: "视图",
+    title: "shortcut-sec-view",
     lines: &[
-        Line { keys: "Ctrl+E", what: "渲染 / 编辑" },
-        Line { keys: "Ctrl+B", what: "侧边栏" },
-        Line { keys: "Ctrl+= / Ctrl+-", what: "放大 / 缩小" },
-        Line { keys: "Ctrl+0", what: "恢复原大" },
-        Line { keys: "F1", what: "本窗口" },
+        Line { keys: "Ctrl+E", what: "shortcut-toggle-mode" },
+        Line { keys: "Ctrl+B", what: "shortcut-sidebar" },
+        Line { keys: "Ctrl+= / Ctrl+-", what: "shortcut-zoom" },
+        Line { keys: "Ctrl+0", what: "shortcut-zoom-reset" },
+        Line { keys: "F1", what: "shortcut-this-sheet" },
     ],
 };
 
 /// Normal mode of the vim-like key map: the keys the translator adds on top of the three
 /// sections above. Ctrl+S, Ctrl+F and the rest still work there, but they are already listed.
 const HELIX: Section = Section {
-    title: "模式键（键位 = Helix）",
+    title: "shortcut-sec-helix",
     lines: &[
         // Helix is selection first: a normal-mode cursor is one character, every motion extends
         // that selection, and d/c/y act on it. There is no `d` waiting for a motion.
-        Line { keys: "h j k l", what: "左 下 上 右（每次扩一格选区）" },
-        Line { keys: "w / b / e", what: "选到下一个词首 / 上一个词首 / 词尾" },
-        Line { keys: "gh / gl / gs", what: "行首 / 行尾 / 第一个非空白字符" },
-        Line { keys: "gg / G / 12G", what: "文件首 / 文件尾 / 第 12 行" },
-        Line { keys: "f c / t c；;  ,", what: "行内找字符；重复 / 反向重复" },
-        Line { keys: "x", what: "选中整行（再按 d 删行）" },
-        Line { keys: "d / c / y", what: "删除 / 修改 / 复制当前选区" },
-        Line { keys: "v", what: "选择模式：动作只扩展不重开" },
-        Line { keys: "p / P", what: "粘贴到选区后 / 前" },
-        Line { keys: "i / a / I / A", what: "在选区前 / 后 / 行首 / 行尾插入" },
-        Line { keys: "o / O", what: "在下方 / 上方开新行插入" },
-        Line { keys: "u / U", what: "撤销 / 重做" },
-        Line { keys: "%", what: "全选" },
-        Line { keys: "Esc", what: "回到普通模式（一个字符的选区）" },
-        Line { keys: "3l / 12G", what: "数字是次数或行号" },
+        Line { keys: "h j k l", what: "shortcut-hjkl" },
+        Line { keys: "w / b / e", what: "shortcut-word-motion" },
+        Line { keys: "gh / gl / gs", what: "shortcut-line-ends" },
+        Line { keys: "gg / G / 12G", what: "shortcut-file-ends" },
+        Line { keys: "f c / t c；;  ,", what: "shortcut-find-char" },
+        Line { keys: "x", what: "shortcut-select-line" },
+        Line { keys: "d / c / y", what: "shortcut-delete-yank" },
+        Line { keys: "v", what: "shortcut-visual-mode" },
+        Line { keys: "p / P", what: "shortcut-paste" },
+        Line { keys: "i / a / I / A", what: "shortcut-insert" },
+        Line { keys: "o / O", what: "shortcut-open-line" },
+        Line { keys: "u / U", what: "shortcut-undo-redo" },
+        Line { keys: "%", what: "shortcut-select-all-keys" },
+        Line { keys: "Esc", what: "shortcut-escape" },
+        Line { keys: "3l / 12G", what: "shortcut-counts" },
     ],
 };
 
@@ -115,9 +115,35 @@ mod tests {
         }
     }
 
+    /// Every line's text is a catalogue key, and it has to resolve in both shipped languages:
+    /// a key renamed in the table and not in the catalogue would print as `shortcut-…` on screen.
+    #[test]
+    fn every_line_renders_in_both_languages() {
+        for section in sections(true) {
+            for (locale, what) in [
+                (crate::i18n::Locale::En, section.title),
+                (crate::i18n::Locale::ZhHans, section.title),
+            ] {
+                let text = crate::i18n::render_in(locale, what, &[]);
+                assert!(text.is_some_and(|text| text != what), "{what} has no {locale:?} text");
+            }
+            for line in section.lines {
+                for locale in [crate::i18n::Locale::En, crate::i18n::Locale::ZhHans] {
+                    let text = crate::i18n::render_in(locale, line.what, &[]);
+                    assert!(
+                        text.is_some_and(|text| text != line.what),
+                        "{}: {} has no {locale:?} text",
+                        line.keys,
+                        line.what
+                    );
+                }
+            }
+        }
+    }
+
     #[test]
     fn the_mode_section_appears_only_in_that_mode() {
-        assert!(!sections(false).iter().any(|s| s.title.contains("Helix")));
-        assert!(sections(true).iter().any(|s| s.title.contains("Helix")));
+        assert!(!sections(false).iter().any(|s| s.title == "shortcut-sec-helix"));
+        assert!(sections(true).iter().any(|s| s.title == "shortcut-sec-helix"));
     }
 }

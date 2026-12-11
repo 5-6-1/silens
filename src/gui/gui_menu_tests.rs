@@ -108,8 +108,9 @@ fn the_view_menu_states_the_family_and_the_two_numbers() {
 fn the_help_sheet_lists_the_keys_the_code_answers() {
     use crate::app::shortcuts;
     let normal = shortcuts::sections(false);
+    // The titles are catalogue keys now: the sheet is translated, the table is not.
     let titles: Vec<_> = normal.iter().map(|section| section.title).collect();
-    assert_eq!(titles, ["文件", "编辑", "视图"]);
+    assert_eq!(titles, ["shortcut-sec-file", "shortcut-sec-edit", "shortcut-sec-view"]);
     let helix = shortcuts::sections(true);
     assert_eq!(helix.len(), normal.len() + 1);
 

@@ -87,7 +87,11 @@ impl App {
                 // those are the keys it answers.
                 let helix = self.active_key_mode() == crate::settings::KeyMode::Helix;
                 for section in super::shortcuts::sections(helix) {
-                    ui.label(egui::RichText::new(section.title).size(12.0).color(theme::text2()));
+                    ui.label(
+                        egui::RichText::new(i18n::t(section.title))
+                            .size(12.0)
+                            .color(theme::text2()),
+                    );
                     ui.add_space(2.0);
                     for line in section.lines {
                         ui.horizontal(|ui| {
@@ -97,7 +101,7 @@ impl App {
                                     egui::RichText::new(line.keys).monospace().size(12.0),
                                 ),
                             );
-                            ui.label(egui::RichText::new(line.what).size(12.5));
+                            ui.label(egui::RichText::new(i18n::t(line.what)).size(12.5));
                         });
                     }
                     ui.add_space(8.0);

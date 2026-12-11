@@ -93,3 +93,44 @@ find-regex = 正则表达式
 find-regex-hint = 把查找内容当作 .* 表达式
 find-whole-word = 只匹配整词
 find-case = 区分大小写
+
+# 快捷键表。表里存的是目录键名，所以这张表不会和代码漂开。
+shortcut-sec-file = 文件
+shortcut-sec-edit = 编辑
+shortcut-sec-view = 视图
+shortcut-sec-helix = 模式键（键位 = Helix）
+shortcut-open-file = 打开文件
+shortcut-open-by-name = 按名字打开
+shortcut-new-untitled = 新建未命名
+shortcut-save = 保存
+shortcut-close-tab = 关闭标签
+shortcut-next-tab = 下一个标签
+shortcut-rename-tab = 重命名当前标签
+shortcut-undo = 撤销
+shortcut-redo = 重做
+shortcut-select-all = 全选
+shortcut-select-all-keys = 全选
+shortcut-indent = 缩进 / 反缩进
+shortcut-find = 查找
+shortcut-find-replace = 查找并替换
+shortcut-goto = 跳到行
+shortcut-toggle-mode = 渲染 / 编辑
+shortcut-sidebar = 侧边栏
+shortcut-zoom = 放大 / 缩小
+shortcut-zoom-reset = 恢复原大
+shortcut-this-sheet = 本窗口
+# 与英文表同键：`shortcut-escape`、`shortcut-counts` 也在下面
+shortcut-hjkl = 左 下 上 右（每次扩一格选区）
+shortcut-word-motion = 选到下一个词首 / 上一个词首 / 词尾
+shortcut-line-ends = 行首 / 行尾 / 第一个非空白字符
+shortcut-file-ends = 文件首 / 文件尾 / 第 12 行
+shortcut-find-char = 行内找字符；重复 / 反向重复
+shortcut-select-line = 选中整行（再按 d 删行）
+shortcut-delete-yank = 删除 / 修改 / 复制当前选区
+shortcut-visual-mode = 选择模式：动作只扩展不重开
+shortcut-paste = 粘贴到选区后 / 前
+shortcut-insert = 在选区前 / 后 / 行首 / 行尾插入
+shortcut-open-line = 在下方 / 上方开新行插入
+shortcut-undo-redo = 撤销 / 重做
+shortcut-escape = 回到普通模式（一个字符的选区）
+shortcut-counts = 数字是次数或行号
