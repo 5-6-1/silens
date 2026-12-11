@@ -1614,3 +1614,33 @@ RTL run 内 `x = run_x + (run_width - pos_from_cursor(offset))`，命中反过�
 
 **仍未做**：P1.5b 的多 run 混排。第一步已落地（`src/app/view/viewer_mixed.rs`：`layout(text, measure) -> Vec<Placed>`
 按 `bidi::visual_runs` 的视觉序逐 run 累加 x，4 条单测钉住顺序与无缝；尚未接线到绘制/光标/命中/选区，提交 `d1eba3b`）。
+
+## 四十五、P3：egui/eframe 0.37 → 0.38
+
+`eframe`/`egui`/`egui_extras`/`egui-winit` 一同升到 `0.38`；`vendor/epaint` 换成 0.38 源码，
+`mirror_rows`（37 行）原样贴回——0.38 的 `Row{glyphs, visuals}` 与
+`Glyph{pos, advance_width, uv_rect, first_vertex}` 与 0.37 一致，函数体一行未改。
+
+**真正的坑是 `hdrshot-egui-backend`**：它是软件渲染（`software_shell.rs` → `softbuffer`）的实现，
+最新版 0.2.0 自述「ported to egui 0.37」，把 `egui` 钉在 0.37，于是依赖图里同时存在 epaint 0.37 与
+0.38；egui 0.38 交出的图元是 0.38 的类型，CPU 画布要的是 0.37 的，边界上必然错。
+feature-gate 掉它等于删掉软件渲染这条路，所以按计划 **vendor 进来移植**：
+`vendor/hdrshot-egui-backend`，`[patch.crates-io]` 指向它，其 `egui` 依赖改 `0.38.0`。
+移植只动了四处（共 4,023 行，其余是 `math/`、`raster/` 与 egui 无关）：
+
+| 位置 | 0.38 的变化 | 处理 |
+| --- | --- | --- |
+| `lib.rs` ×2 | `ColorImage::pixels` 字段私有化 | 改用方法 `pixels()` |
+| `lib.rs` ×2 | `Primitive` 新增 `Clear(_)`，match 非穷尽 | 跳过（该后端每帧自己清整块缓冲） |
+| `lib.rs` | `ImageData::size` 改名 | `resolution()` |
+
+我们自己的改动只有五处：`rainbow.rs` 两处 `LayoutSection` 补 `wrap_indent: 0.0`；
+`markdown/skew.rs` 的 `font_image_size()` → `font_image_resolution()`；
+`svg.rs` 的 `TextureHandle::size_vec2()` → `resolution_vec2()`；
+`highlight_overlay.rs` 去掉 `TextWrapping` 上多余的 `clone`。
+
+**验证**：`cargo fmt --check`、`clippy --all-targets -D warnings`、`test` 全绿——
+**8 lib + 1450 bin + 2 ignored**，一个测试都没有改。这一点比截图更有说服力：
+`src/gui/` 里的几何测试用真实字体量位置并断言具体坐标，它们在 0.38 下全部通过，
+说明排版没有位移。release **18,473,984 字节 sha256 `1f2a780812c2910bb150c4c618808b666b60f4ef33dbf2fbacd46856ed194bec`**。
+实机用 `docs/handoff.md`（1,617 行、含行号、反引号着色、标题层级）看过一页，版面正常。
