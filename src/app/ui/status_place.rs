@@ -255,7 +255,10 @@ impl App {
     pub(crate) fn status_row(&self) -> String {
         // Fixed English: a script parses this, so it must not change when the reader switches
         // the interface language. The words are the strip's own, pinned to English here.
-        let (left, message, right) =
+        // The notice is deliberately left out: it is prose, raised in whatever language the
+        // reader had at the time, and a script cannot use a sentence. What a script needs is
+        // the state — where the caret is, what the file's size and line ending are.
+        let (left, _notice, right) =
             i18n::with_locale(crate::i18n::Locale::En, || self.status_text());
         let mut fields = vec!["status".to_owned()];
         push_parts(&mut fields, &left);
@@ -268,9 +271,6 @@ impl App {
         // memory; quoting only one number claimed the file was a size it is not (#C12).
         if let Some(disk) = self.disk_bytes_differ() {
             fields.push(i18n::tf("status-disk", &[("disk", Val::Num(disk as f64))]));
-        }
-        if let Some(message) = message {
-            fields.push(message);
         }
         fields.join("\t") + "\n"
     }

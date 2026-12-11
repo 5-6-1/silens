@@ -142,3 +142,26 @@ fn a_codec_name_passes_through_but_the_binary_state_is_a_word() {
         assert_eq!(crate::app::ui::status_place::label_of("二进制"), "二进制");
     });
 }
+
+/// A notice is prose, raised in the language the reader had at that moment. A script cannot use
+/// a sentence, and it must not get one in Chinese just because the window said so.
+#[test]
+fn a_notice_never_reaches_the_script_row() {
+    for locale in [crate::i18n::Locale::ZhHans, crate::i18n::Locale::En] {
+        let mut app = crate::App::new();
+        app.tabs.push(crate::Document::untitled());
+        app.state.push(crate::TabState {
+            edit: crate::TabEdit {
+                editor: Some(crate::app::doc::Doc::new("one\n".to_owned())),
+                saved: crate::Snapshot::of("one\n", false),
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        crate::i18n::with_locale(locale, || app.notice_info("文件打不开：不存在".to_owned()));
+        let row = app.status_row();
+        assert!(!row.contains("文件"), "prose leaked into the row: {row}");
+        assert!(!row.contains("打不开"), "prose leaked into the row: {row}");
+        assert!(row.starts_with("status\t"), "{row}");
+    }
+}
