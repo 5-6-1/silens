@@ -87,6 +87,7 @@ Markdown 曾经有两个视图（源码 / 渲染），被否决（m22146「蠢�
 - 提交前修掉 3 个 clippy 错误：`apply.rs` 多余的 `return`；`flow_draw::laid` 8/7 个参数（改为传 `flow::Sheet`，把 `source/width/family/origin/palette/directory` 打成一个值，绘制语义不变）；`apply_tests.rs` 的空区间字面量（改用 `Range { start: 3, end: 1 }`）。
 - `ddfb249` 修掉一个测试卫生问题：tutor 第 1.5 条（`:w` 保存）原先跑在未命名标签上，会把 `未命名` 写进跑测试的目录。现在它是单独测试，先写临时 `.txt`、用 `Document::open` 挂上真实路径，断言磁盘内容为 `Zabc\n`；跑完整测试后仓库根不再出现 `未命名`。
 - release 已按上述源码重建（`CARGO_TARGET_DIR=%TEMP%\jo-build`，再复制覆盖 `target/release/just-open.exe`）。
+- **不要再把 `CARGO_TARGET_DIR` 指到 `%TEMP%`**：Windows 的临时目录清理会删掉 `release/build/*/out` 里的构建脚本产物，留下“fingerprint 是新的、文件已不在”的状态，release 构建随即报 `couldn't find file .../out/private.rs`（`serde_core`、`rustversion`）。直接 `cargo build --release` 用仓库内的 `target/` 即可。
 - 当前工作树除本说明外干净；没有运行中的 just-open 进程。`target/capture-just-open.ps1` 与 `target/click-just-open.ps1` 是未跟踪的实机辅助脚本，不属于交付源码。
 
 ### 已实现的行为
@@ -160,7 +161,8 @@ Markdown 曾经有两个视图（源码 / 渲染），被否决（m22146「蠢�
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 8 lib + 1432 bin 通过、2 ignored（下面「现行 release」是这一轮的产物）。
 - 测试脚手架只有一个出处：`src/gui/harness.rs` 的 `app_with` / `frame` / `frame_after_keys`，各测试模块写 `use super::harness::{app_with, frame};`，或按需改名（`frame_after_keys as frame`）。`window_frame`/`settle` 随「对照」的五个 follow 测试一起删了（它们是唯一用户，整窗加 `frame_body` 不再有调用者）。此前 16 份 `app_with`、25 份 `frame` 各有一点没打算的差别（有的多写一句 `active = 0`、有的少写、有的不设 Helix），`2c63a75` 收掉其中 11 个文件、净 −216 行；剩下的（`gui_caret_tests`/`gui_tests`/`gui_tutor_tests`/`gui_markdown_tests` 等）签名或内容真的不同，仍留在各自文件里。**注意 `settle` 画的是整窗（`app.frame_body`）而不是只有正文**：表格与图形那两页的「左列与主体互相认账」要它，只画正文会因为少了外壳那一层而永远不收敛（这一条改错过，三个用例红了）。
 - 上一版 release（`fc2e1ff` 记录的那一轮）当时以为未变：`target/release/just-open.exe` 18,748,416 字节、sha256 `3e107c23…` 与上一版逐字节相同。这一轮只做两件不产出新二进制的事：（一）**关掉 egui 的「Unaligned」调试叠加层**——读者在 debug 版里看到的、盖在标题上那个红框是 egui 自己的 `debug.show_unaligned`（默认 `cfg!(debug_assertions)`，见 `egui-0.37.0/src/ui.rs:3042`），不是本项目画的；`src/theme/theme.rs` 的 `apply` 里把它设为 `false`，release 里本来就是关的，所以二进制不变（提交 `9ab9d0e`）。（二）**量了滚动到底有多快**：用程序自带的 `JUST_OPEN_FRAMES=<文件>` 计时器（每 120 帧写一行 p50/p95/max，慢帧单独写一行），release、610 KB 的 Markdown（600 节标题＋段落＋表格＋代码块）、`PageDown` 连按 300 次：稳态 **p50 1.6–2.8 ms、p95 2.5–4.8 ms、最慢 5.7 ms**；只有启动后第一帧 190–200 ms，而 20 字节的 `tiny.md` 同样是 190 ms，可见那不是 Markdown 的解析成本，是窗口首帧本身（字体图集等）。（**更正**：这段说「二进制不变」是错的——那行 `style.debug` 只在 debug 构建里存在，`cargo build --release` 当场失败，见下一条。）
-- 现行 release：`target/release/just-open.exe` 18,860,032 字节（2026-12-12 02:15），sha256 `09c390aa1858f0874cf29b14fc82244e2c2ad449588be433b1323509ac02b236`（**消息历史与状态条尾部进目录**，见第五十四节。8 lib + 1465 bin + 2 ignored 全绿，提交 `1bd4df4`、`ea6665d`）
+- 现行 release：`target/release/just-open.exe` 18,892,288 字节（2026-12-12 03:45），sha256 `5625eb305ebfe1cdebab65f335f9f2913d9ad66eeba086bda411f6741051debb`（**主题包/后缀映射/编辑标签/保存拒绝/查看器芯片进目录**，见第五十五节。8 lib + 1465 bin + 2 ignored 全绿，提交 `36aaedb`…`11c42c8`）
+- 上一版 release：`target/release/just-open.exe` 18,860,032 字节（2026-12-12 02:15），sha256 `09c390aa1858f0874cf29b14fc82244e2c2ad449588be433b1323509ac02b236`
 - 上一版 release：`target/release/just-open.exe` 18,856,448 字节（2026-12-12 01:53），sha256 `053f204a4f0f75daf0352b34e77c03523095eae5794ea4c7f40d63b65177dfae`
 - 上一版 release：`target/release/just-open.exe` 18,851,328 字节（2026-12-12 01:26），sha256 `56d24691926d2dd0d8f18fb83750c4af96673feba0d56328bb6e74550b4cbbe9`
 - 上一版 release：`target/release/just-open.exe` 18,847,744 字节（2026-12-12 01:07），sha256 `43aba04d66acba50b31e803fbfed01c05b7bea58dd4e6e9f2df7a952044b7e18`
