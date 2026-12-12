@@ -2047,9 +2047,30 @@ release `target/release/just-open.exe` 19,019,264 字节 sha256
   `COMPUTER_USE_PAUSED`，视图菜单截图没取到，菜单内容以键齐全 + 宽度测试为准。
 
 本批提交：`1dc1552`。
-release `target/release/just-open.exe` 19,118,592 字节 sha256
-`0d40e377b1a8d42e93703defe234d440197029b50080d7bd8ddb20b85cbfed5d`；
-门禁 8 lib + 1480 bin + 2 ignored 全绿，clippy 零告警。
+release `target/release/just-open.exe` 19,139,584 字节 sha256
+`535f2ca6af3420d56123131eae75bf8515b6792dc82150e5ca06869f4de0ed79`；
+门禁 8 lib + 1481 bin + 2 ignored 全绿，clippy 零告警。
+
+## 六十五、2026-12-12 巴西葡萄牙文
+
+- `pt-BR` 全量目录（386 键，十种语言键集 0 missing / 0 extra，CJK 残留扫描 0 命中）落地。
+  葡语两个复数类别（0 归 `one`），select 分支全保留。目录文件名带地区后缀
+  `locales/pt-BR.ftl`，`Locale::PtBr` 的 `code()` 返回 `pt-BR`，`from_code("pt")`/`("pt-BR")`/`("pt-PT")`
+  都映射到它（`pt-PT` 目前共用巴西葡语，这是有意的：欧洲葡语用词差异不大，真要分开另立目录即可）。
+- 用词取 Windows 巴西葡文界面：Arquivo/Editar/Exibir/Desfazer/Refazer/**Localizar**（查找，不是
+  «Encontrar»）/Substituir/Quebra automática de linha/Somente leitura/Estrutura de tópicos（大纲）/
+  Registro de mensagens/Sempre visível/Padrão；标签页用 **guia**（不是 «aba»），配置药丸
+  `editar` / `somente leitura`。`page-archive` 同西语处理，译作 **Compactado**，避免与「Arquivo」菜单重名。
+- 上一轮预告的断言搬迁已落地：`a_language_without_a_catalogue_yet_reads_english` 的反例从 `pt-BR`
+  换成 **`it`**——下一轮意大利文落地时，这句要再挪到还不存在的语言（例如 `nl`），否则守卫就失效了。
+  这是这条测试的固定套路，别再忘。
+- 实机：`lang=pt-BR` 下 Estrutura de tópicos/Arquivo/Editar/Exibir、`Padrão editar` 芯片、
+  `1:1 · 6 linhas`、`UTF-8 · 90 B Padrão · LF`；Exibir 菜单 Fonte/Monoespaçada/Tamanho/Brilho da página/
+  Estrutura de tópicos/Idioma da interface (Português (Brasil))/Registro de mensagens/
+  Quebra automática de linha/Recolher / expandir este bloco/Expandir tudo/Ler arquivos grandes por inteiro/
+  Tema/Teclas/Sempre visível，`ç`/`ã`/`õ`/`é` 渲染正常，最长行不截断。
+
+本批提交：`feat: add a Brazilian Portuguese catalogue`。
 
 ## 六十四、2026-12-12 西班牙文
 
