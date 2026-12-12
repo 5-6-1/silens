@@ -2047,9 +2047,30 @@ release `target/release/just-open.exe` 19,019,264 字节 sha256
   `COMPUTER_USE_PAUSED`，视图菜单截图没取到，菜单内容以键齐全 + 宽度测试为准。
 
 本批提交：`1dc1552`。
-release `target/release/just-open.exe` 19,097,600 字节 sha256
-`c26d2a61cc0762e6b6777a3fafe4478dd615891bc9d4f37b46bf8fcbfb968b79`；
-门禁 8 lib + 1479 bin + 2 ignored 全绿，clippy 零告警。
+release `target/release/just-open.exe` 19,118,592 字节 sha256
+`0d40e377b1a8d42e93703defe234d440197029b50080d7bd8ddb20b85cbfed5d`；
+门禁 8 lib + 1480 bin + 2 ignored 全绿，clippy 零告警。
+
+## 六十四、2026-12-12 西班牙文
+
+- `es` 全量目录（386 键，九种语言键集 0 missing / 0 extra，另跑了一遍「无 CJK 字形残留」检查，
+  0 命中）落地。西语两个复数类别（0 归 `one`），select 分支全保留：`1 mensaje / 3 mensajes`。
+- 用词取 Windows 西文界面：Archivo/Edición/Ver/Deshacer/Rehacer/**Ajuste de línea**（换行）/
+  Solo lectura/Guardar como…/Esquema（大纲）/Registro de mensajes/Siempre visible/Predeterminado；
+  配置药丸 `editar` / `solo lectura`。注意 `page-archive` 译作 **Comprimido** 而不是 «Archivo»，
+  否则会和「Archivo」菜单同名，屏幕上出现两个「Archivo」。
+- **这轮暴露的两处坑**：①`ALL` 常量是四空格缩进的数组字面量，用 8 空格缩进的 replace 会静默不匹配，
+  结果 `Locale::Es` 只进了 `source()` 没进 `ALL`——症状是 `render(Locale::Es, …)` 全返回 `None`
+  （目录编译进去了但 `with_bundle` 找不到它），测试报 `left: None`。改完先 `grep` 确认
+  `ALL` 与 `source()` 各出现一次，别只看 replace 没报错。②`a_language_without_a_catalogue_yet_reads_english`
+  这条守卫测试的反例原本用 `es`，es 落地后必须换成还没目录的 `pt-BR`——否则它测的是「已有目录的语言
+  回落到英文」，等于没测。**下一轮 pt-BR 落地时，同样的断言要再挪到 `it`。**
+- 实机：`lang=es` 下 Esquema/Archivo/Edición/Ver、`Predeterminado editar` 芯片、`1:1 · 6 líneas`、
+  `UTF-8 · 90 B Predeterminado · LF`；Ver 菜单 Fuente/Monoespaciada/Tamaño/Brillo de la página/Esquema/
+  Idioma de la interfaz (Español)/Registro de mensajes/Ajuste de línea/Plegar / desplegar este bloque/
+  Desplegar todo/Leer los archivos grandes enteros/Tema/Teclas/Siempre visible，重音字母（ó/ñ/í）渲染正常。
+
+本批提交：`feat: add a Spanish catalogue`。
 
 ## 六十三、2026-12-12 俄文（第一种四形复数）
 
