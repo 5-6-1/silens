@@ -2140,3 +2140,39 @@ release `target/release/just-open.exe` 19,139,584 字节 sha256
   最长行不截断（菜单宽度测试也已覆盖法语）。
 
 本批提交：`feat: add a French catalogue`。
+
+## 六十六、2026-12-12 意大利文（第十一种，语言矩阵收官）
+
+- `it` 全量目录落地，脚本核对十一种语言对 `en.ftl` 一律 0 missing / 0 extra。意大利语是
+  **两个复数类别**（`one`/`other`），`{ $count } messaggio / messaggi`、`scheda / schede`、
+  `occorrenza / occorrenze` 等分支全部保留。
+- 用词取 Windows 意文界面：File/Modifica/Visualizza/Annulla/Ripeti/**A capo automatico**（换行）、
+  Sola lettura、Salva con nome、Sempre in primo piano、Registro messaggi、Struttura、Carattere（字体，
+  不是 «font»）、Monospazio/Senza grazie、Scheda（标签页，不是 «tab»）、File grande。
+- **一处结构改动的由来**：`src/i18n/tests.rs` 与 `src/i18n/mod.rs` 都撞上 350 行预算（371/352）。
+  mod.rs 压掉两行注释；tests.rs 把 fr/es/pt-BR/it 四段同构的「本语言自己的词」测试并成一张表，
+  并挪到 `src/i18n/tests/words.rs`（76 行）。注意声明方式：
+  `#[path = "tests/words.rs"] mod words;` —— 本仓 `mod.rs` 引 `tests.rs` 的方式让普通
+  `mod words;` 解析到 `src/i18n/words.rs`（会报 `failed to resolve mod words`），加 `#[path]`
+  才指向子目录。表里用 `type Words = &'static [(&'static str, &'static str)]` 与 `type Row`
+  两个别名，否则 clippy `-D warnings` 会因 tuple 复杂度报错。
+- 守卫测试反例随语言搬迁：`a_language_without_a_catalogue_yet_reads_english` 里 `it` 从 En 改为 It；
+  `each_language_names_its_own_cjk_face_first` 补 `faces(Locale::It) == "msyh.ttc"`；`--cmd lang`
+  帮助行实测 `lang auto | lang en | lang de | lang es | lang fr | lang it | lang ja | lang ko |
+  lang pt-BR | lang ru | lang zh-Hans | lang zh-Hant`。
+- 实机（`lang=it`，即时生效、无需重启）：Struttura/File/Modifica/Visualizza；配置药丸
+  `Predefinito modifica`；`4 righe`；`UTF-8 · 50 B Predefinito · LF`；视图菜单
+  Carattere/Monospazio/Dimensione/Luminosità della pagina/Struttura/**Lingua dell'interfaccia
+  (Italiano)**/Registro messaggi/A capo automatico/Comprimi / espandi questo blocco/Espandi tutto/
+  Leggi i file grandi per intero/Tema/Tasti/Sempre in primo piano，最长行不截断。
+- 门禁：`cargo fmt --check` / `clippy --all-targets -D warnings` / `cargo test` 全绿（1479 passed）。
+  release 19,160,064 字节，sha256 `d401762f511eccc8131feac309a3fbba7e3610ddc4b4c56817a776d3d77d2e89`。
+
+本批提交：`feat: add an Italian catalogue`。
+
+### 语言矩阵到此结束
+
+十一种语言 zh-Hans / en / zh-Hant / ja / ko / de / fr / ru / es / pt-BR / it 全部上线，
+`READY = true`，设置文件 `[window] lang = auto` 读系统语言、回落 en；视图→外观的「界面语言」
+一组下拉按各语言自身文字命名并可即时切换；终端/MCP/`--cmd` 输出固定英语。按目标约定**不做**
+ar/he 镜像界面与 th/hi（换行与整形另立工程）。
