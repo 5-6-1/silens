@@ -27,6 +27,10 @@ fn de(key: &str) -> Option<String> {
     render(Locale::De, key, None)
 }
 
+fn fr(key: &str) -> Option<String> {
+    render(Locale::Fr, key, None)
+}
+
 fn plural(locale: Locale, count: f64) -> String {
     let mut args = FluentArgs::new();
     args.set("count", count);
@@ -89,6 +93,8 @@ fn windows_language_codes_map_onto_the_catalogues() {
     assert_eq!(Locale::from_code("ko-KR"), Some(Locale::Ko));
     assert_eq!(Locale::from_code("de"), Some(Locale::De));
     assert_eq!(Locale::from_code("de-AT"), Some(Locale::De));
+    assert_eq!(Locale::from_code("fr"), Some(Locale::Fr));
+    assert_eq!(Locale::from_code("fr-CA"), Some(Locale::Fr));
     assert_eq!(Locale::from_code("pt-BR"), Some(Locale::PtBr));
     assert_eq!(Locale::from_code("auto"), None);
     assert_eq!(Locale::from_code(""), None);
@@ -99,7 +105,7 @@ fn windows_language_codes_map_onto_the_catalogues() {
 fn a_language_without_a_catalogue_yet_reads_english() {
     // Named in a settings file but not translated: English is better than half a window.
     assert_eq!(resolve("ja"), Locale::Ja);
-    assert_eq!(resolve("fr"), Locale::En);
+    assert_eq!(resolve("ru"), Locale::En);
     assert_eq!(resolve("zh-Hant"), Locale::ZhHant);
     assert_eq!(resolve("zh-Hans"), Locale::ZhHans);
     assert_eq!(resolve("en"), Locale::En);
@@ -227,6 +233,20 @@ fn german_uses_its_own_words_and_its_own_plurals() {
     assert_eq!(de("status-read-only").as_deref(), Some("Schreibgeschützt"));
     assert_eq!(plural(Locale::De, 1.0), "Meldungsverlauf · 1 Meldung");
     assert_eq!(plural(Locale::De, 3.0), "Meldungsverlauf · 3 Meldungen");
+}
+
+#[test]
+fn french_uses_its_own_words_and_its_own_plurals() {
+    // The Windows French vocabulary: « Renvoi à la ligne » for wrapping (not a literal translation
+    // of "wrap"), « Lecture seule », « Enregistrer sous ». French has two plural categories and the
+    // second word is a different word, not a suffix.
+    assert_eq!(fr("menu-file").as_deref(), Some("Fichier"));
+    assert_eq!(fr("menu-edit-undo").as_deref(), Some("Annuler"));
+    assert_eq!(fr("menu-file-save_as").as_deref(), Some("Enregistrer sous…"));
+    assert_eq!(fr("view-wrap").as_deref(), Some("Renvoi à la ligne"));
+    assert_eq!(fr("status-read-only").as_deref(), Some("Lecture seule"));
+    assert_eq!(plural(Locale::Fr, 1.0), "Journal des messages · 1 message");
+    assert_eq!(plural(Locale::Fr, 3.0), "Journal des messages · 3 messages");
 }
 
 #[test]
