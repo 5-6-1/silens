@@ -94,6 +94,23 @@ pub(crate) enum Command {
 /// The shape a `settings` line wants, said once and asked for from three places.
 const SETTINGS_SHAPE: &str = "settings: settings / settings get KEY / settings set KEY VALUE";
 
+/// `lang auto | lang de | …`, derived from the catalogues that ship.
+///
+/// It used to be a hand-written string that still offered only English and Simplified Chinese
+/// after five more catalogues had landed, so a reader had no way to discover the language they
+/// had just seen in the menu.
+fn lang_usage() -> String {
+    let mut codes: Vec<&'static str> =
+        crate::i18n::ALL.iter().map(|locale| locale.code()).collect();
+    codes.sort_unstable_by_key(|code| (*code != "en", *code));
+    let mut usage = "lang auto".to_owned();
+    for code in codes {
+        usage.push_str(" | lang ");
+        usage.push_str(code);
+    }
+    usage
+}
+
 impl Command {
     /// Parse one command line.
     pub(crate) fn parse(line: &str) -> Self {
@@ -163,7 +180,7 @@ impl Command {
                 .map(|count| Self::History(Some(count)))
                 .unwrap_or_else(|_| Self::Usage("history needs a count: history 3".to_owned())),
             "lang" if !rest.is_empty() => Self::Lang(rest.trim().to_owned()),
-            "lang" => Self::Usage("lang auto | lang en | lang zh-Hans".to_owned()),
+            "lang" => Self::Usage(lang_usage()),
             "settings" => match rest.split_once(char::is_whitespace) {
                 None if rest.is_empty() => Self::Settings,
                 Some(("get", key)) if !key.trim().is_empty() => {
@@ -270,6 +287,18 @@ mod tests {
         assert_eq!(Command::parse("keys 4C"), Command::Keys("4C".to_owned()));
         assert_eq!(Command::parse("lang en"), Command::Lang("en".to_owned()));
         assert_eq!(Command::parse("lang auto"), Command::Lang("auto".to_owned()));
+    }
+
+    /// The help line must name every catalogue that ships, or a reader cannot discover the
+    /// language they just saw in the menu.
+    #[test]
+    fn the_lang_help_line_names_every_shipped_language() {
+        let line = lang_usage();
+        assert!(line.starts_with("lang auto"), "{line}");
+        for locale in crate::i18n::ALL {
+            let code = locale.code();
+            assert!(line.contains(&format!("lang {code}")), "{code} missing from: {line}");
+        }
     }
 
     #[test]
