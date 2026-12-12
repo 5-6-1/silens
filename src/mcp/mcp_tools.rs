@@ -283,5 +283,19 @@ pub(crate) const TOOLS: &[Tool] = &[
         args: &[],
         line: |_| "unfold".to_owned(),
     },
+    Tool {
+        name: "theme",
+        description: "Report the colours in force as name and #rrggbb; give `key` for one colour (pack spellings and the aliases bg / panel / fg all work)",
+        args: &[("key", "string")],
+        line: |args| {
+            if args[0].is_empty() { "theme".to_owned() } else { format!("theme {}", args[0]) }
+        },
+    },
+    Tool {
+        name: "icons",
+        description: "List the icon set by name",
+        args: &[],
+        line: |_| "icons".to_owned(),
+    },
     Tool { name: "quit", description: "Quit just-open", args: &[], line: |_| "quit".to_owned() },
 ];
