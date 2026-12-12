@@ -206,8 +206,13 @@ pub fn bracket(depth: usize) -> Color32 {
     Color32::from(Hsva::new(hue, saturation, value, 1.0))
 }
 
-pub const CAPTION_H: f32 = 40.0;
-pub const MENUBAR_H: f32 = 36.0;
+/// The two rows above the page. They are chrome, not content, so they are as short as the
+/// type inside them allows: a 34 point caption holds a 26 point tab with four points over it,
+/// and a 30 point menu bar holds a 13 point label that is centred, not boxed. Notepad — the
+/// thing a reader compares this to — spends 34 and 30, and matching it keeps the page's first
+/// line where the eye expects it.
+pub const CAPTION_H: f32 = 34.0;
+pub const MENUBAR_H: f32 = 30.0;
 pub const STATUS_H: f32 = 24.0;
 /// The prompt line above the status strip, where a query is typed and a note is left.
 /// Reserved even when empty, so opening a prompt does not shift the page under the reader.

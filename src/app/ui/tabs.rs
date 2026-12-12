@@ -12,8 +12,8 @@ impl App {
 
         // Product mark on the left: a placeholder badge until a real icon lands.
         let logo = egui::Rect::from_center_size(
-            egui::pos2(rect.left() + 22.0, rect.center().y),
-            egui::vec2(24.0, 24.0),
+            egui::pos2(rect.left() + 18.0, rect.center().y),
+            egui::vec2(20.0, 20.0),
         );
         theme::paint_chip(ui.painter(), logo, theme::accent());
         ui.painter().text(
@@ -42,7 +42,7 @@ impl App {
         let group_left = rect.right() - theme::WINDOW_BTN_W * 3.0;
         ui.painter().vline(
             group_left,
-            (rect.top() + 10.0)..=(rect.bottom() - 10.0),
+            (rect.top() + 7.0)..=(rect.bottom() - 7.0),
             egui::Stroke::new(1.0, theme::border()),
         );
         let mut x = rect.right();
@@ -61,7 +61,7 @@ impl App {
             if response.hovered() {
                 let fill = if close { theme::close_hover() } else { theme::hover() };
                 ui.painter().rect_filled(
-                    button.shrink2(egui::vec2(2.0, 4.0)),
+                    button.shrink2(egui::vec2(2.0, 3.0)),
                     theme::radius_sm(),
                     fill,
                 );
@@ -90,7 +90,7 @@ impl App {
         }
 
         let strip = egui::Rect::from_min_max(
-            egui::pos2(rect.left() + 44.0, rect.top()),
+            egui::pos2(rect.left() + 32.0, rect.top()),
             egui::pos2(x - 6.0, rect.bottom()),
         );
         let mut strip_ui = egui::Ui::new(
@@ -168,7 +168,7 @@ impl App {
                         });
                         let width = (title_w + 82.0).clamp(96.0, 260.0);
                         let (rect, response) =
-                            ui.allocate_exact_size(egui::vec2(width, 28.0), egui::Sense::click());
+                            ui.allocate_exact_size(egui::vec2(width, 26.0), egui::Sense::click());
 
                         if active {
                             theme::paint_chip(
@@ -281,7 +281,7 @@ impl App {
                     // "+" hugs the last tab: same layout, no absolute placement.
                     ui.add_space(2.0);
                     let (plus, plus_response) =
-                        ui.allocate_exact_size(egui::vec2(26.0, 28.0), egui::Sense::click());
+                        ui.allocate_exact_size(egui::vec2(26.0, 26.0), egui::Sense::click());
                     if plus_response.hovered() {
                         theme::paint_chip(ui.painter(), plus, theme::hover());
                     }
