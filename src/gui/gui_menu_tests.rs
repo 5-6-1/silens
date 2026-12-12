@@ -200,3 +200,56 @@ fn a_submenu_label_is_painted_by_the_same_code_as_a_row() {
     assert!(menu.contains("menu-view"), "the one MenuButton is 视图");
     assert!(menu.contains("CloseOnClickOutside"), "视图 is built to survive a press inside itself");
 }
+
+/// The row a menu draws must be the popup's width, not the screen's.
+///
+/// The bug: a row filled `ui.available_width()`, and egui hands a brand-new popup the whole
+/// screen — so the first frame pinned every menu at `MAX_ROW`, 420 pt of card for rows of 200,
+/// and the grey column floated a hand's width short of the card's edge. The reader reported it
+/// as "又变太宽了". A row's right edge is where its shortcut is painted, so that is what is
+/// measured here: in a 900-point window the answer column must sit at the popup's edge.
+#[test]
+fn a_menu_row_is_the_popups_width_and_not_the_screens() {
+    let ctx = egui::Context::default();
+    let input = egui::RawInput {
+        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 700.0))),
+        ..Default::default()
+    };
+    let mut app = crate::App::new();
+    let mut action = None;
+    let output = crate::test_frame::run(&ctx, input, |ui| app.view_menu(ui, &mut action));
+    let mut rights: Vec<f32> = Vec::new();
+    for clipped in &output.shapes {
+        let egui::epaint::Shape::Text(text) = &clipped.shape else {
+            continue;
+        };
+        // 11.5 is the grey column's size, whatever it says.
+        if (text.galley.job.sections[0].format.font_id.size - 11.5).abs() < 0.01 {
+            rights.push(text.pos.x + text.galley.size().x);
+        }
+    }
+    assert!(!rights.is_empty(), "the menu paints a grey column: {:?}", rights);
+    let widest = rights.iter().cloned().fold(f32::MIN, f32::max);
+    assert!(
+        widest <= crate::App::MENU_W,
+        "the grey column ends at {widest}, past the {}-point popup",
+        crate::App::MENU_W
+    );
+}
+
+#[test]
+fn a_language_row_ticks_only_the_answer() {
+    // One character of meaning: the off state passed `Glyph::Check` as its own glyph, so all
+    // eleven rows drew a tick and the tick said nothing at all. A tick means "this one", so the
+    // slot is empty when it is not.
+    let view = include_str!("../app/ui/menu_view.rs");
+    assert!(
+        !view.contains("tick(Glyph::Check"),
+        "a language row passes the tick as its off state again"
+    );
+    assert_eq!(
+        view.matches("then_some(Glyph::Check)").count(),
+        2,
+        "the follow-the-system row and the language rows"
+    );
+}

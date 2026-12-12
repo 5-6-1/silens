@@ -69,12 +69,18 @@ impl App {
                 Some(locale) if self.settings.lang != "auto" => locale.name().to_owned(),
                 _ => i18n::t("view-language-auto"),
             };
-            let label = format!("{} ({language})", i18n::t("view-language"));
-            Self::menu_submenu(ui, None, &label, |ui| {
+            // The answer goes in the grey column rather than into the label: `界面语言 (简体中文)`
+            // was the one row in the menu with nothing on its right, and the label alone was
+            // wider than every other row in the popup.
+            Self::menu_submenu(ui, None, &i18n::t("view-language"), &language, |ui| {
                 let auto = self.settings.lang == "auto";
+                // A row that is *not* the answer draws nothing in its icon slot: a tick means
+                // "this one", so a list where all eleven carry one says nothing at all. That was
+                // the bug — the slot was given `Glyph::Check` as its off state, so every row drew
+                // a tick whether it was chosen or not.
                 if Self::menu_row_icon(
                     ui,
-                    Some(tick(Glyph::Check, auto)),
+                    auto.then_some(Glyph::Check),
                     &i18n::t("view-language-auto"),
                     "",
                 ) {
@@ -89,7 +95,7 @@ impl App {
                 ui.separator();
                 for &locale in i18n::ALL {
                     let on = !auto && i18n::Locale::from_code(&self.settings.lang) == Some(locale);
-                    if Self::menu_row_icon(ui, Some(tick(Glyph::Check, on)), locale.name(), "") {
+                    if Self::menu_row_icon(ui, on.then_some(Glyph::Check), locale.name(), "") {
                         self.settings.lang = locale.code().to_owned();
                         i18n::set_locale(locale);
                         self.fonts_dirty = true;
@@ -151,7 +157,7 @@ impl App {
         // Appearance: the mode, a theme pack if the reader put one in the folder, and one
         // honest intensity control on top of either. A pack is a tint over the built-in
         // palette, so it never has to describe every colour to be usable.
-        Self::menu_submenu(ui, Some(Glyph::Theme), &i18n::t("view-theme"), |ui| {
+        Self::menu_submenu(ui, Some(Glyph::Theme), &i18n::t("view-theme"), "", |ui| {
             // One list, one answer: the three modes and every pack are the same kind of thing to
             // the reader, so a pack is not a tint applied *to* a mode but an alternative to it.
             let mut choice = theme::Choice::from_settings(&self.settings);
@@ -206,7 +212,7 @@ impl App {
         });
         // The key map is a choice, not a hidden setting: 常规 types as it always did, Helix
         // gives the keys to the translator. Ctrl+S, Ctrl+F and the rest keep working either way.
-        Self::menu_submenu(ui, Some(Glyph::Keyboard), &i18n::t("view-keymode"), |ui| {
+        Self::menu_submenu(ui, Some(Glyph::Keyboard), &i18n::t("view-keymode"), "", |ui| {
             let helix = self.settings.key_mode == crate::settings::KeyMode::Helix;
             for (wanted, label) in
                 [(false, i18n::t("view-keymode-normal")), (true, "Helix".to_owned())]

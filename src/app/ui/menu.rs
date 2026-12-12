@@ -72,11 +72,17 @@ impl App {
                     action = Some(Action::OpenSettings);
                     ui.close();
                 }
-                Self::menu_submenu(ui, Some(Glyph::Recent), &i18n::t("menu-file-recent"), |ui| {
-                    if let Some(pick) = super::menu_recent::recent(ui, &self.recent_menu) {
-                        action = Some(pick);
-                    }
-                });
+                Self::menu_submenu(
+                    ui,
+                    Some(Glyph::Recent),
+                    &i18n::t("menu-file-recent"),
+                    "",
+                    |ui| {
+                        if let Some(pick) = super::menu_recent::recent(ui, &self.recent_menu) {
+                            action = Some(pick);
+                        }
+                    },
+                );
                 ui.separator();
                 if Self::menu_row_icon(ui, Some(Glyph::Save), &i18n::t("menu-file-save"), "Ctrl+S")
                 {

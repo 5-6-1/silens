@@ -31,10 +31,36 @@ pub(crate) const ROW_H: f32 = 26.0;
 /// chosen family and the icon that starts a menu row sit on the same axis.
 pub(crate) const GUTTER_X: f32 = TEXT_INSET + SLOT / 2.0;
 
-/// The row width that fills the popup, falling back to `MIN_ROW` when there is nothing to fill.
-fn row_width(ui: &egui::Ui) -> f32 {
-    let available = ui.available_width();
-    if available.is_finite() { available.clamp(MIN_ROW, MAX_ROW) } else { MIN_ROW }
+/// The air between a label and the shortcut column at the row's right edge.
+const GAP: f32 = 18.0;
+
+/// What a row's own text needs: the icon slot, the label, a gap, then the shortcut.
+fn text_width(ui: &egui::Ui, label: &str, shortcut: &str) -> f32 {
+    let measure = |text: &str, size: f32| {
+        ui.painter()
+            .layout_no_wrap(text.to_owned(), egui::FontId::proportional(size), theme::text())
+            .size()
+            .x
+    };
+    let shortcut = if shortcut.is_empty() { 0.0 } else { GAP + measure(shortcut, 11.5) };
+    TEXT_INSET + SLOT + measure(label, 12.5) + shortcut + TEXT_INSET
+}
+
+/// The width one row takes: the popup's own width, or more when this row's text needs it.
+///
+/// A popup is as wide as its widest child, and egui hands a brand-new popup the whole screen as
+/// its available width. A row that filled whatever it was offered therefore pinned every menu at
+/// `MAX_ROW` — 420 pt, twice what a menu row needs, and wider than the rows it drew, so the
+/// shortcut column floated a screen away from the card's right edge. That is the width the
+/// reader reported as "too wide again". So a row asks for the popup's width and not the screen's:
+/// the first frame of a popup is the only one offered more than `MAX_ROW`, and from the second
+/// frame on the offer is the width the popup settled at — which is what the rows below fill, so
+/// the card and its rows share one right edge.
+fn row_width(ui: &egui::Ui, label: &str, shortcut: &str) -> f32 {
+    let offered = ui.available_width();
+    let settled = offered.is_finite() && offered <= MAX_ROW + 8.0;
+    let base = if settled { offered.max(MIN_ROW) } else { App::MENU_W };
+    text_width(ui, label, shortcut).max(base).clamp(MIN_ROW, MAX_ROW)
 }
 
 impl App {
@@ -55,7 +81,7 @@ impl App {
     pub(crate) fn menu_row_icon(
         ui: &mut egui::Ui, glyph: Option<super::icons::Glyph>, label: &str, shortcut: &str,
     ) -> bool {
-        let width = row_width(ui);
+        let width = row_width(ui, label, shortcut);
         let (rect, response) =
             ui.allocate_exact_size(egui::vec2(width, 26.0), egui::Sense::click());
         if response.hovered() {
@@ -106,12 +132,13 @@ impl App {
     /// A menu closes on any click inside it, so nothing in a popup may need more than one press:
     /// that is why the brightness stepper lives in the 排版 sheet and not here.
     pub(crate) fn menu_submenu(
-        ui: &mut egui::Ui, glyph: Option<super::icons::Glyph>, label: &str,
+        ui: &mut egui::Ui, glyph: Option<super::icons::Glyph>, label: &str, shortcut: &str,
         contents: impl FnOnce(&mut egui::Ui),
     ) {
         // The slot lives outside whatever egui's button does, so the icon and the label keep the
-        // same geometry as a painted row.
-        let width = row_width(ui);
+        // same geometry as a painted row. `shortcut` is the answer the row names in grey, the way
+        // 字体 names the current face, so a submenu row still lines up with the rows around it.
+        let width = row_width(ui, label, shortcut);
         let (slot, _) = ui.allocate_exact_size(egui::vec2(width, 26.0), egui::Sense::hover());
         if let Some(glyph) = glyph {
             super::icons::paint(
@@ -121,18 +148,23 @@ impl App {
                 theme::text2(),
             );
         }
-        // Lay the button over the same row, after the icon slot.
+        // Lay the button over the same row, after the icon slot and before the grey column.
+        let right = if shortcut.is_empty() {
+            slot.right()
+        } else {
+            slot.right() - text_width(ui, "", shortcut) + TEXT_INSET
+        };
         ui.scope_builder(
             egui::UiBuilder::new().max_rect(egui::Rect::from_min_max(
                 egui::pos2(slot.left() + TEXT_INSET + SLOT, slot.top()),
-                slot.right_bottom(),
+                egui::pos2(right, slot.bottom()),
             )),
             |ui| {
                 let padding = ui.spacing().button_padding;
                 ui.spacing_mut().button_padding.x = 0.0;
-                // One width for every submenu, so a short list of choices cannot stretch it to `MAX_ROW`
-                // or leave half the card empty — the popup sizes itself to its widest child, and the
-                // rows inside would otherwise take whatever width egui offers them.
+                // One width for every submenu, so a short list of choices cannot leave half the
+                // card empty: the popup sizes itself to its widest child, and the rows inside
+                // would otherwise take whatever width egui offers them.
                 // The same size as a painted row: egui's default button text is 14, and a menu where one
                 // label is a size larger is the same kind of tell as one label a few points to the left.
                 ui.menu_button(egui::RichText::new(label).size(12.5).color(theme::text()), |ui| {
@@ -142,6 +174,15 @@ impl App {
                 ui.spacing_mut().button_padding = padding;
             },
         );
+        if !shortcut.is_empty() {
+            ui.painter().text(
+                slot.right_center() - egui::vec2(TEXT_INSET, 0.0),
+                egui::Align2::RIGHT_CENTER,
+                shortcut,
+                egui::FontId::proportional(11.5),
+                theme::text3(),
+            );
+        }
     }
 
     /// One row whose answer is a stepper: the label on the left, `− n +` on the right.
@@ -154,7 +195,7 @@ impl App {
         ui: &mut egui::Ui, glyph: Option<super::icons::Glyph>, label: &str, value: &mut f32,
         min: f32, max: f32,
     ) -> bool {
-        let width = row_width(ui);
+        let width = row_width(ui, label, "");
         let (rect, _) = ui.allocate_exact_size(egui::vec2(width, 26.0), egui::Sense::hover());
         if let Some(glyph) = glyph {
             super::icons::paint(
