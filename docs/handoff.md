@@ -161,7 +161,7 @@ Markdown 曾经有两个视图（源码 / 渲染），被否决（m22146「蠢�
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 8 lib + 1432 bin 通过、2 ignored（下面「现行 release」是这一轮的产物）。
 - 测试脚手架只有一个出处：`src/gui/harness.rs` 的 `app_with` / `frame` / `frame_after_keys`，各测试模块写 `use super::harness::{app_with, frame};`，或按需改名（`frame_after_keys as frame`）。`window_frame`/`settle` 随「对照」的五个 follow 测试一起删了（它们是唯一用户，整窗加 `frame_body` 不再有调用者）。此前 16 份 `app_with`、25 份 `frame` 各有一点没打算的差别（有的多写一句 `active = 0`、有的少写、有的不设 Helix），`2c63a75` 收掉其中 11 个文件、净 −216 行；剩下的（`gui_caret_tests`/`gui_tests`/`gui_tutor_tests`/`gui_markdown_tests` 等）签名或内容真的不同，仍留在各自文件里。**注意 `settle` 画的是整窗（`app.frame_body`）而不是只有正文**：表格与图形那两页的「左列与主体互相认账」要它，只画正文会因为少了外壳那一层而永远不收敛（这一条改错过，三个用例红了）。
 - 上一版 release（`fc2e1ff` 记录的那一轮）当时以为未变：`target/release/just-open.exe` 18,748,416 字节、sha256 `3e107c23…` 与上一版逐字节相同。这一轮只做两件不产出新二进制的事：（一）**关掉 egui 的「Unaligned」调试叠加层**——读者在 debug 版里看到的、盖在标题上那个红框是 egui 自己的 `debug.show_unaligned`（默认 `cfg!(debug_assertions)`，见 `egui-0.37.0/src/ui.rs:3042`），不是本项目画的；`src/theme/theme.rs` 的 `apply` 里把它设为 `false`，release 里本来就是关的，所以二进制不变（提交 `9ab9d0e`）。（二）**量了滚动到底有多快**：用程序自带的 `JUST_OPEN_FRAMES=<文件>` 计时器（每 120 帧写一行 p50/p95/max，慢帧单独写一行），release、610 KB 的 Markdown（600 节标题＋段落＋表格＋代码块）、`PageDown` 连按 300 次：稳态 **p50 1.6–2.8 ms、p95 2.5–4.8 ms、最慢 5.7 ms**；只有启动后第一帧 190–200 ms，而 20 字节的 `tiny.md` 同样是 190 ms，可见那不是 Markdown 的解析成本，是窗口首帧本身（字体图集等）。（**更正**：这段说「二进制不变」是错的——那行 `style.debug` 只在 debug 构建里存在，`cargo build --release` 当场失败，见下一条。）
-- 现行 release：`target/release/just-open.exe` 19,019,264 字节（2026-12-12 09:04），sha256 `c28e9f264311ea4fc14ca122b38d0c108de323c8a9cbf5c58a4550da3ee9f7e3`（**韩文目录**，见第六十节。8 lib + 1475 bin + 2 ignored 全绿，提交 `47797af`）
+- 现行 release：`target/release/just-open.exe` 19,040,256 字节（2026-12-12 09:21），sha256 `dbf104559345efd5e47106c3518051b238ca3e3083f1e03a46d6ec2855f7e4c8`（**德文目录**，见第六十一节。8 lib + 1476 bin + 2 ignored 全绿，提交 `1dc1552`）
 - 上一版 release：`target/release/just-open.exe` 18,914,304 字节（2026-12-12 05:46），sha256 `2e6834242131797090dbe916a41e938f5cae7a8fb0ce94aa8e643427ed3740ee`，sha256 `a91639e7158e55143767753a86a60ad31f2ec00acdd98de53960eb94dfbef217`
 - 更早：`target/release/just-open.exe` 18,892,288 字节（2026-12-12 03:45），sha256 `5625eb305ebfe1cdebab65f335f9f2913d9ad66eeba086bda411f6741051debb`
 - 上一版 release：`target/release/just-open.exe` 18,860,032 字节（2026-12-12 02:15），sha256 `09c390aa1858f0874cf29b14fc82244e2c2ad449588be433b1323509ac02b236`
@@ -2028,3 +2028,25 @@ release `target/release/just-open.exe` 18,999,296 字节 sha256
 release `target/release/just-open.exe` 19,019,264 字节 sha256
 `c28e9f264311ea4fc14ca122b38d0c108de323c8a9cbf5c58a4550da3ee9f7e3`；
 门禁 8 lib + 1475 bin + 2 ignored 全绿，clippy 零告警。
+
+## 六十一、2026-12-12 德文（第一种要单复数的语言）
+
+- `de` 全量目录（429 键）落地。**这条线和日韩不同**：德语 `1 Meldung` 与 `3 Meldungen` 是两个词，
+  所以 `notices-title`/`status-rows`/`status-items`/`status-tabs`/`unsaved-cost-window`/
+  `replace-*`/`session-*`/`outline-title`/`find-*`/`notice-external-changed` 这些带 `select` 的条目
+  全部保留分支，不像 ja/ko 折成单句。测试 `german_uses_its_own_words_and_its_own_plurals`
+  同时钉住词表与「1 Meldung / 3 Meldungen」。
+- 用词取 Windows 德文界面：Datei/Bearbeiten/Ansicht/Rückgängig/Wiederholen/Zeilenumbruch/
+  Schreibgeschützt/Speichern unter/Immer im Vordergrund/Meldungsverlauf/Tastenbelegung/Standard；
+  配置药丸用 `schreibgeschützt`/`bearbeiten` 小写（与 en 的 read-only/edit 同样处理）。
+- 上一轮预告「德语会顶到 340pt 线」——**实测没有**：临时把阈值调到 0 打印过各语言最宽一项，
+  de 最宽是 `menu-fold-block = Diesen Block falten` 91pt，zh-Hans 是 85pt，离 340pt 很远。
+  这条线是给将来更长的语言兜底，不是德语的现实风险。
+- 实机：`lang=de` 下 Gliederung/Datei/Bearbeiten/Ansicht、`Standard bearbeiten` 芯片、
+  `1:1 · 6 Zeilen`（复数分支生效）、`UTF-8 · 90 B Standard · LF`。本轮桌面输入通道中途
+  `COMPUTER_USE_PAUSED`，视图菜单截图没取到，菜单内容以键齐全 + 宽度测试为准。
+
+本批提交：`1dc1552`。
+release `target/release/just-open.exe` 19,040,256 字节 sha256
+`dbf104559345efd5e47106c3518051b238ca3e3083f1e03a46d6ec2855f7e4c8`；
+门禁 8 lib + 1476 bin + 2 ignored 全绿，clippy 零告警。
