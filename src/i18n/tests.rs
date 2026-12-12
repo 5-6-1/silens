@@ -15,6 +15,10 @@ fn hant(key: &str) -> Option<String> {
     render(Locale::ZhHant, key, None)
 }
 
+fn ja(key: &str) -> Option<String> {
+    render(Locale::Ja, key, None)
+}
+
 fn plural(locale: Locale, count: f64) -> String {
     let mut args = FluentArgs::new();
     args.set("count", count);
@@ -82,7 +86,8 @@ fn windows_language_codes_map_onto_the_catalogues() {
 #[test]
 fn a_language_without_a_catalogue_yet_reads_english() {
     // Named in a settings file but not translated: English is better than half a window.
-    assert_eq!(resolve("ja"), Locale::En);
+    assert_eq!(resolve("ja"), Locale::Ja);
+    assert_eq!(resolve("ko"), Locale::En);
     assert_eq!(resolve("zh-Hant"), Locale::ZhHant);
     assert_eq!(resolve("zh-Hans"), Locale::ZhHans);
     assert_eq!(resolve("en"), Locale::En);
@@ -173,4 +178,16 @@ fn every_shipped_menu_bar_has_room_in_the_smallest_window() {
         });
         assert!(total <= 300.0, "{:?} menu bar is {total:.1} pt wide", locale.code());
     }
+}
+
+#[test]
+fn japanese_uses_its_own_words_for_the_things_a_menu_names() {
+    assert_eq!(ja("menu-file").as_deref(), Some("ファイル"));
+    assert_eq!(ja("menu-edit-undo").as_deref(), Some("元に戻す"));
+    assert_eq!(ja("menu-file-save").as_deref(), Some("保存"));
+    assert_eq!(ja("view-wrap").as_deref(), Some("折り返し"));
+    assert_eq!(ja("status-unsaved").as_deref(), Some("未保存"));
+    // Windows calls a read-only file 読み取り専用; a translation that says 読取専用 alone is a
+    // machine's guess rather than the word the OS itself uses.
+    assert_eq!(ja("status-read-only").as_deref(), Some("読み取り専用"));
 }
