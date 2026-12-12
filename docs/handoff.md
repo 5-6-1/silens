@@ -2047,9 +2047,37 @@ release `target/release/just-open.exe` 19,019,264 字节 sha256
   `COMPUTER_USE_PAUSED`，视图菜单截图没取到，菜单内容以键齐全 + 宽度测试为准。
 
 本批提交：`1dc1552`。
-release `target/release/just-open.exe` 19,061,760 字节 sha256
-`5a51a428556098660d74adbeeddc2d02c8dca88f906ada24460dd6d1f6d2e460`；
-门禁 8 lib + 1477 bin + 2 ignored 全绿，clippy 零告警。
+release `target/release/just-open.exe` 19,097,600 字节 sha256
+`c26d2a61cc0762e6b6777a3fafe4478dd615891bc9d4f37b46bf8fcbfb968b79`；
+门禁 8 lib + 1479 bin + 2 ignored 全绿，clippy 零告警。
+
+## 六十三、2026-12-12 俄文（第一种四形复数）
+
+- `ru` 全量目录（386 键，七种语言键集 0 missing / 0 extra）落地。俄语是第一个真正需要**四种**复数
+  形态的语言：1 сообщение / 2 сообщения / 5 сообщений，且 0 归 `many`。所有带 `select` 的条目都写成
+  `[one] [few] [many] *[other]`，测试 `russian_uses_four_plural_forms_not_two` 钉住 1 / 2 / 5 / 21 / 0
+  五个值，正是「Fluent 而不是 format!」在 `src/i18n/mod.rs` 开头写下的理由第一次被验证。
+- 用词取 Windows 俄文界面：Файл/Правка/Вид/Отменить/Повторить/Перенос по словам/Только чтение/
+  Сохранить как/Структура/Журнал сообщений/Поверх всех окон/По умолчанию；配置药丸 `правка` /
+  `только чтение` 小写。单位用 МБ/Б/мс。
+- **写 `.ftl` 时踩到的坑（重要，后面 es/pt-BR/it 会再遇到）**：select 的箭头必须在花括号内，
+  `{ $presets } ->` 是错的（会被当成两个占位符 + 顶层 variant 行，报
+  `ExpectedCharRange { range: "a-zA-Z" }`，而且是**字节**偏移，按字符切会看错位置）。正确写法是
+  `{ $presets ->` 换行后跟 variant，`}` 收尾。这次错在 `pack-imported`，导致全仓 100+ 测试一起红
+  （catalogue 解析在 panic 里，任何用到语言的测试都会挂）。
+- **顺手修掉一处真缺陷**：`--cmd lang` 的用法行是手写的
+  `lang auto | lang en | lang zh-Hans`（`src/command.rs`），五种语言早已上线它却只认两种，读者在菜单里
+  看到的语言在命令行里无从得知。改成 `fn lang_usage()` 从 `crate::i18n::ALL` 派生（英文排第一、其余
+  字母序），并加测试 `the_lang_help_line_names_every_shipped_language`。注意：`--cmd` 需要**有活着的
+  实例**才生效（没有窗口时报 `cannot reach just-open (port …)`），这是既有设计不是新问题。
+- 实机：`lang=ru` 下 Структура/Файл/Правка/Вид、`По умолчанию правка` 芯片、`1:1 · 6 строк`、
+  `UTF-8 · 129 Б По умолчанию · LF`；Вид 菜单 Шрифт/Моноширинный/Размер/Яркость страницы/Структура/
+  Язык интерфейса (Русский)/Журнал сообщений/Перенос по словам/Свернуть / развернуть блок/Развернуть всё/
+  Читать большие файлы целиком/Тема/Клавиши/Поверх всех окон。西里尔字形由 Segoe UI 画，字重正常，
+  `cjk_preference` 对俄文走 `_` 兜底（测试里补了 Fr/Ru 两条断言）。命令行实测帮助行：
+  `lang auto | lang en | lang de | lang fr | lang ja | lang ko | lang ru | lang zh-Hans | lang zh-Hant`。
+
+本批提交：`feat: add a Russian catalogue`、`fix: derive the lang help line from the catalogues`。
 
 ## 六十二、2026-12-12 法文
 
