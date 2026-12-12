@@ -131,3 +131,42 @@ fn the_language_menu_can_print_every_name_it_lists() {
         assert!(missing.is_empty(), "a {reader:?} window cannot draw {missing:?}");
     }
 }
+
+/// A document is not written in the interface's language, so the body families carry the same
+/// script supplements the menu does.
+///
+/// The bug: a Korean window drew a Chinese file's 汉/说/们 as boxes. Malgun Gothic — the face a
+/// Korean reader gets — has the Hanja (直, 漢) and not the simplified forms, so German or French,
+/// whose own fallback face is Microsoft YaHei, showed the same words and Korean did not. Which
+/// side was wrong: the document chain, which stopped at the reader's face; the menu chain had
+/// been fixed for its own reason and the document's was left out.
+#[test]
+fn a_document_family_draws_the_han_the_reader_s_face_lacks() {
+    use crate::i18n::Locale;
+    if super::read_face("msyh.ttc").is_none() || super::read_face("malgun.ttf").is_none() {
+        return; // the two faces the measurement is about; nothing to check on a machine without them
+    }
+    let word = "汉字说们国书";
+    // The editor's own text is `Monospace`; the rest are the names `typography` hands out.
+    let families = [
+        egui::FontFamily::Name("sans".into()),
+        egui::FontFamily::Name("serif".into()),
+        egui::FontFamily::Monospace,
+        egui::FontFamily::Name("bold".into()),
+        egui::FontFamily::Name("italic".into()),
+    ];
+    for family in families {
+        let drawn = crate::i18n::with_locale(Locale::Ko, || {
+            let ctx = egui::Context::default();
+            super::install_fonts(&ctx, None);
+            let mut drawn = false;
+            let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+                let font = egui::FontId::new(13.0, family.clone());
+                drawn = ui.ctx().fonts_mut(|fonts| fonts.has_glyphs(&font, word));
+            });
+            out.textures_delta.clear();
+            drawn
+        });
+        assert!(drawn, "a Korean window cannot draw {word} in {family:?}");
+    }
+}

@@ -78,8 +78,8 @@ pub(crate) fn install_fonts(ctx: &egui::Context, custom: Option<&str>) {
     // Microsoft YaHei has every Han and both kana sets but no Hangul, Malgun Gothic has the
     // Hangul but misses the simplified Han. So those two, and none of the other CJK faces, are
     // what a reader's own face is supplemented with — skipped when it is already one of them.
-    // They go on the proportional chain only: that is the family widgets and menu rows draw
-    // with, and the document's own families are a separate question about a separate face.
+    // Every chain gets them, the document's as well: the interface's language says nothing about
+    // what a document is written in (see the note on the body families below).
     let mut scripts: Vec<String> = Vec::new();
     let own = cjk_faces.first().copied().unwrap_or_default();
     for (key, face) in [("han-simplified", "msyh.ttc"), ("hangul", "malgun.ttf")] {
@@ -109,9 +109,9 @@ pub(crate) fn install_fonts(ctx: &egui::Context, custom: Option<&str>) {
         if has_cjk {
             chain.push("cjk".to_owned());
         }
-        if family == egui::FontFamily::Proportional {
-            chain.extend(scripts.iter().cloned());
-        }
+        // Both families: the editor's own text is monospace, and a Chinese word in a Korean
+        // window was boxes there too.
+        chain.extend(scripts.iter().cloned());
         // Segoe UI carries Hebrew and Arabic, which no code face does: without it a right-to-left
         // row is drawn with nothing in it, because a glyph missing from every face in the chain
         // draws as nothing at all rather than as a box.
@@ -127,11 +127,19 @@ pub(crate) fn install_fonts(ctx: &egui::Context, custom: Option<&str>) {
     }
     // Three body families, each ending with the CJK face: `sans` reuses Segoe UI, `serif`
     // and `mono` take the faces loaded above, and every chain keeps the symbol fallbacks.
+    //
+    // The body carries the same script supplements as the interface, and for a while it did not:
+    // the reader's own face was the whole of a document's CJK coverage, so a Korean window drew a
+    // Chinese quotation out of Malgun Gothic, which has the Hanja and not the simplified forms —
+    // 有些字 became boxes while German or French, whose fallback face happens to be Microsoft
+    // YaHei, showed the same words. A document is not written in the interface's language, so its
+    // chain cannot be decided by the interface's language either.
     let mut build = |name: &str, first: Vec<String>| {
         let mut chain = first;
         if has_cjk {
             chain.push("cjk".to_owned());
         }
+        chain.extend(scripts.iter().cloned());
         if has_segoe {
             chain.push("segoe".to_owned());
         }
@@ -172,6 +180,8 @@ pub(crate) fn install_fonts(ctx: &egui::Context, custom: Option<&str>) {
         if has_cjk {
             chain.push("cjk".to_owned());
         }
+        // A bold Chinese word in a Korean window was a bold row of boxes for the same reason.
+        chain.extend(scripts.iter().cloned());
         if has_segoe {
             chain.push("segoe".to_owned());
         }
