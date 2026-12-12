@@ -98,3 +98,36 @@ fn the_reader_s_script_is_drawn_by_the_reader_s_face() {
     assert!(name_of(Locale::Ko, "한글") > 0.0);
     assert!(name_of(Locale::Ja, "かな") > 0.0);
 }
+
+/// The menu that offers a language prints every language's name at once, so the stack must carry
+/// a face for every script in that list — not only the reader's own.
+///
+/// The bug was 한국어 drawn as three empty boxes under 简体中文: Microsoft YaHei has no Hangul,
+/// and epaint stops at the end of the chain. A width test cannot see this — a missing glyph is
+/// painted as a box, and a box has a width — so this asks for the glyph itself.
+#[test]
+fn the_language_menu_can_print_every_name_it_lists() {
+    use crate::i18n::ALL;
+    if super::read_face("malgun.ttf").is_none() {
+        return; // the one face measured to carry Hangul; nothing to check without it
+    }
+    for &reader in ALL {
+        let missing: Vec<&'static str> = crate::i18n::with_locale(reader, || {
+            let ctx = egui::Context::default();
+            super::install_fonts(&ctx, None);
+            let mut missing: Vec<&'static str> = Vec::new();
+            let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+                let font = egui::FontId::proportional(12.5);
+                for &locale in ALL {
+                    let drawn = ui.ctx().fonts_mut(|fonts| fonts.has_glyphs(&font, locale.name()));
+                    if !drawn {
+                        missing.push(locale.name());
+                    }
+                }
+            });
+            out.textures_delta.clear();
+            missing
+        });
+        assert!(missing.is_empty(), "a {reader:?} window cannot draw {missing:?}");
+    }
+}

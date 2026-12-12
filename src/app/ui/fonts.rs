@@ -70,6 +70,30 @@ pub(crate) fn install_fonts(ctx: &egui::Context, custom: Option<&str>) {
             .insert("cjk".to_owned(), std::sync::Arc::new(egui::FontData::from_owned(bytes)));
     }
 
+    // One face per reader is not one face per *script*. The interface-language menu prints every
+    // language's own name inside a single popup, so the chain has to carry every script that
+    // list can show — and it did not: under 简体中文 the row for 한국어 drew three empty boxes,
+    // because Microsoft YaHei has no Hangul and epaint stops at the end of the chain instead of
+    // guessing a system face. Measured over the eleven names, two faces cover all of them:
+    // Microsoft YaHei has every Han and both kana sets but no Hangul, Malgun Gothic has the
+    // Hangul but misses the simplified Han. So those two, and none of the other CJK faces, are
+    // what a reader's own face is supplemented with — skipped when it is already one of them.
+    // They go on the proportional chain only: that is the family widgets and menu rows draw
+    // with, and the document's own families are a separate question about a separate face.
+    let mut scripts: Vec<String> = Vec::new();
+    let own = cjk_faces.first().copied().unwrap_or_default();
+    for (key, face) in [("han-simplified", "msyh.ttc"), ("hangul", "malgun.ttf")] {
+        if own.starts_with(&face[..face.len() - 4]) {
+            continue;
+        }
+        if let Some(bytes) = read_face(face) {
+            fonts
+                .font_data
+                .insert(key.to_owned(), std::sync::Arc::new(egui::FontData::from_owned(bytes)));
+            scripts.push(key.to_owned());
+        }
+    }
+
     let has_segoe = fonts.font_data.contains_key("segoe");
     let has_cjk = fonts.font_data.contains_key("cjk");
     // egui bundles a monochrome emoji font, but only for the proportional family;
@@ -84,6 +108,9 @@ pub(crate) fn install_fonts(ctx: &egui::Context, custom: Option<&str>) {
         }
         if has_cjk {
             chain.push("cjk".to_owned());
+        }
+        if family == egui::FontFamily::Proportional {
+            chain.extend(scripts.iter().cloned());
         }
         // Segoe UI carries Hebrew and Arabic, which no code face does: without it a right-to-left
         // row is drawn with nothing in it, because a glyph missing from every face in the chain
