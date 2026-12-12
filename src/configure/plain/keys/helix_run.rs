@@ -9,7 +9,6 @@ use super::helix_apply::sync;
 use super::helix_menu::Menu;
 use super::helix_multi::apply;
 use super::helix_search::{self, Prompt};
-use super::helix_step::Step;
 
 // The slots, the mode and the cards are looked up in `helix_state`; re-exported here so the rest
 // of the app keeps one path per lookup.
@@ -300,13 +299,9 @@ fn read_rest(
             // `*` and `Alt-*` are typed as characters but they fill the search register instead of
             // editing: the same shortcut the Alt- path takes has to run here, or `*` reaches
             // `apply` and lands in its no-op arm — which is how a green tutor case hid a dead key.
-            let done = if let Step::ScrollView(rows) = step {
-                // `z j` / `z k`: hx's view mode moves the window, never the selection.
-                if rows != 0 {
-                    crate::app::view::viewer_scroll::ask(ctx, rows as f32);
-                    ctx.request_repaint();
-                }
-                super::helix_apply::Done::default()
+            let done = if let Some(done) = super::helix_fold::window_step(ctx, step) {
+                // `z j` / `z k` / `z c`…: the window's own steps, spent before the document.
+                done
             } else if super::helix_search::chord(ctx, doc, &state, step) {
                 super::helix_apply::Done::default()
             } else {

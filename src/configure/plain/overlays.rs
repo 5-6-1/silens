@@ -37,6 +37,10 @@ pub(crate) fn draw(ui: &egui::Ui, host: &mut dyn Host) {
         Some(false) => host.previous_tab(),
         None => {}
     }
+    // `z c` / `z o` / `z a` / `z M` / `z R`: the folds are the tab's, so the host applies them.
+    if let Some(op) = super::keys::helix_fold::take(ui.ctx()) {
+        host.fold(op);
+    }
     // A jump out of `Ctrl-o` / `Ctrl-i` can land in another tab, and tabs are the host's.
     super::keys::helix_jump::set_tab(ui.ctx(), host.index());
     if let Some(tab) = super::keys::helix_jump::take_tab(ui.ctx()) {

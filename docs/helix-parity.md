@@ -38,6 +38,7 @@ wrong here even if it looks familiar from vim.
 | — | `(` `)` | hand the primary role to the next / previous selection; the text and the ranges do not move |
 | — | `&` | pad each column of selections so their heads line up; a selection that spans rows is refused |
 | — | `Ctrl-o` `Ctrl-i` | walk the jumplist back to where the last jump started, and forward again |
+| — | `z c` `z o` `z a` `z M` `z R` | close / open / toggle the fold on the caret's line, then close or open every fold in the file; the caret stays put, and a block folded inside another comes back folded when the outer one is opened |
 | — | `Ctrl-c` | comments out the lines the selections cover, or takes the comments back |
 | — | `Q` `q` | `Q` records the keys that follow into the register the `"` prefix named (`@` when there is none), `q` replays that register's text; a recording keeps the text typed in insert mode and the `Esc` that ends it, so a replayed `c …` types the same text and leaves insert mode where the recording did |
 | — | `r` | replaces every character the selection covers with the one typed next, then selects what it wrote; `r` on a whole line turns the line break over too |
@@ -994,7 +995,8 @@ hx 自己绑的键在 `helix_chords.rs` / `helix_page.rs` 里各自实现，本�
 | `C-c` | `toggle_comments` | `Chords::comment` |
 | `C-b` `C-f` `C-u` `C-d` | 整页/半页 | `helix_page.rs` |
 | `z j` / `z k`（视图模式） | `scroll_down` / `scroll_up`（滚一行，光标不动） | `Pending::View` → `Step::ScrollView` → `src/app/view/viewer_scroll.rs` |
-| `z c` `z t` `z b` `z m` | `align_view_center/top/bottom/middle` | 按键被吞掉，还不对齐（未做） |
+| `z c` `z o` `z a` `z M` `z R` | `fold_close` / `fold_open` / `fold_toggle` / `fold_close_all` / `fold_open_all` | `Step::Fold(FoldOp)` → `helix_fold.rs` 停一辆请求 → `overlays.rs` 交给 `Host::fold` → `App::fold_op`（`src/app/edit/folds_ops.rs`）；`z M` 走 `Folds::fold_every_block`（`folds_bulk.rs`），只折最外层，读者自己折内层会在展开外层时原样回来 |
+| `z t` `z z` `z b` `z m` | `align_view_top/center/bottom/middle` | 按键被吞掉，还不对齐（未做：要一个「按绝对行设滚动位置」的入口，`viewer_scroll::place` 还没开放给它） |
 | `C-z` `C-w` `C-o`(文件) `C-s`(保存) `C-t` 等 | **没有** | 什么都不做 |
 
 **`C-e` / `C-y` 不是 hx 的键。** 官方 keymap 里 `C-e` 只出现在 Prompt 段（移到提示行尾），

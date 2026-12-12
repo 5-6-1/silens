@@ -95,6 +95,9 @@ pub(crate) trait Host {
     /// How many tabs the window has.
     fn tab_count(&self) -> usize;
 
+    /// Fold or open the blocks around the caret, the way hx's `z` keys do.
+    fn fold(&mut self, op: crate::app::edit::folds::FoldOp);
+
     /// Draw the plain text body, read-only when the frame says the side is not editable.
     ///
     /// The plain configuration's renderer calls this from its own `body`, which is what makes the

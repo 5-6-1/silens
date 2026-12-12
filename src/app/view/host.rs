@@ -93,6 +93,10 @@ impl Host for crate::App {
         self.tabs.len()
     }
 
+    fn fold(&mut self, op: crate::app::edit::folds::FoldOp) {
+        crate::App::fold_op(self, op);
+    }
+
     fn plain_text_body(&mut self, ui: &mut egui::Ui) {
         // The same call the shell made until now, with the same boolean: the side says whether the
         // input is live, the configuration says whether it can be edited at all.

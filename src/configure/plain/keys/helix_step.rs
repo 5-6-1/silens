@@ -7,6 +7,9 @@ pub(crate) enum Step {
     /// `z j` / `z k`: hx's view mode scrolls a row without moving the selection.
     ScrollView(i32),
 
+    /// `z` fold keys: the folds sit beside the document, so the caller applies these.
+    Fold(crate::app::edit::folds::FoldOp),
+
     Move {
         motion: Motion,
         count: usize,

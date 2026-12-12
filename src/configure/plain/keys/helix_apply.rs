@@ -250,6 +250,8 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
         | Step::RotateSelections { .. } => {}
         // `z j` / `z k` are handled by the caller: the window scrolls, the document does not.
         Step::ScrollView(_) => {}
+        // `z c` / `z o` / `z a` / `z M` / `z R`: the folds belong to the tab, not the document.
+        Step::Fold(_) => {}
         Step::LastChange => {
             // hx's `goto_last_modification` collapses onto the point the change started at.
             if let Some(at) = helix.last_change {
