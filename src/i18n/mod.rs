@@ -44,7 +44,8 @@ pub(crate) const READY: bool = true;
 ///
 /// The rest of [`Locale`] is declared because a settings file may name it; until its file lands
 /// it resolves to English rather than drawing a half-translated window.
-pub(crate) const ALL: &[Locale] = &[Locale::ZhHans, Locale::ZhHant, Locale::Ja, Locale::En];
+pub(crate) const ALL: &[Locale] =
+    &[Locale::ZhHans, Locale::ZhHant, Locale::Ja, Locale::Ko, Locale::En];
 
 impl Locale {
     /// The language to use when nothing has chosen one on this thread: the system's, and if the
@@ -132,6 +133,7 @@ impl Locale {
             Self::ZhHans => include_str!("locales/zh-Hans.ftl"),
             Self::ZhHant => include_str!("locales/zh-Hant.ftl"),
             Self::Ja => include_str!("locales/ja.ftl"),
+            Self::Ko => include_str!("locales/ko.ftl"),
             _ => include_str!("locales/en.ftl"),
         }
     }

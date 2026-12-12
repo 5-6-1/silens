@@ -19,6 +19,10 @@ fn ja(key: &str) -> Option<String> {
     render(Locale::Ja, key, None)
 }
 
+fn ko(key: &str) -> Option<String> {
+    render(Locale::Ko, key, None)
+}
+
 fn plural(locale: Locale, count: f64) -> String {
     let mut args = FluentArgs::new();
     args.set("count", count);
@@ -77,6 +81,8 @@ fn windows_language_codes_map_onto_the_catalogues() {
     assert_eq!(Locale::from_code("zh_TW"), Some(Locale::ZhHant));
     assert_eq!(Locale::from_code("ZH-Hant"), Some(Locale::ZhHant));
     assert_eq!(Locale::from_code("en-GB"), Some(Locale::En));
+    assert_eq!(Locale::from_code("ko"), Some(Locale::Ko));
+    assert_eq!(Locale::from_code("ko-KR"), Some(Locale::Ko));
     assert_eq!(Locale::from_code("pt-BR"), Some(Locale::PtBr));
     assert_eq!(Locale::from_code("auto"), None);
     assert_eq!(Locale::from_code(""), None);
@@ -87,7 +93,7 @@ fn windows_language_codes_map_onto_the_catalogues() {
 fn a_language_without_a_catalogue_yet_reads_english() {
     // Named in a settings file but not translated: English is better than half a window.
     assert_eq!(resolve("ja"), Locale::Ja);
-    assert_eq!(resolve("ko"), Locale::En);
+    assert_eq!(resolve("de"), Locale::En);
     assert_eq!(resolve("zh-Hant"), Locale::ZhHant);
     assert_eq!(resolve("zh-Hans"), Locale::ZhHans);
     assert_eq!(resolve("en"), Locale::En);
@@ -190,6 +196,18 @@ fn japanese_uses_its_own_words_for_the_things_a_menu_names() {
     // Windows calls a read-only file 読み取り専用; a translation that says 読取専用 alone is a
     // machine's guess rather than the word the OS itself uses.
     assert_eq!(ja("status-read-only").as_deref(), Some("読み取り専用"));
+}
+
+#[test]
+fn korean_uses_its_own_words_for_the_things_a_menu_names() {
+    // The Korean Windows vocabulary, not a hanja transliteration: 줄 바꿈 for line wrapping,
+    // 읽기 전용 for read-only, 항상 위에 for always-on-top.
+    assert_eq!(ko("menu-file").as_deref(), Some("파일"));
+    assert_eq!(ko("menu-edit-undo").as_deref(), Some("실행 취소"));
+    assert_eq!(ko("menu-file-save_as").as_deref(), Some("다른 이름으로 저장…"));
+    assert_eq!(ko("view-wrap").as_deref(), Some("줄 바꿈"));
+    assert_eq!(ko("view-on-top").as_deref(), Some("항상 위에"));
+    assert_eq!(ko("status-read-only").as_deref(), Some("읽기 전용"));
 }
 
 #[test]
