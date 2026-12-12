@@ -23,6 +23,10 @@ fn ko(key: &str) -> Option<String> {
     render(Locale::Ko, key, None)
 }
 
+fn de(key: &str) -> Option<String> {
+    render(Locale::De, key, None)
+}
+
 fn plural(locale: Locale, count: f64) -> String {
     let mut args = FluentArgs::new();
     args.set("count", count);
@@ -83,6 +87,8 @@ fn windows_language_codes_map_onto_the_catalogues() {
     assert_eq!(Locale::from_code("en-GB"), Some(Locale::En));
     assert_eq!(Locale::from_code("ko"), Some(Locale::Ko));
     assert_eq!(Locale::from_code("ko-KR"), Some(Locale::Ko));
+    assert_eq!(Locale::from_code("de"), Some(Locale::De));
+    assert_eq!(Locale::from_code("de-AT"), Some(Locale::De));
     assert_eq!(Locale::from_code("pt-BR"), Some(Locale::PtBr));
     assert_eq!(Locale::from_code("auto"), None);
     assert_eq!(Locale::from_code(""), None);
@@ -93,7 +99,7 @@ fn windows_language_codes_map_onto_the_catalogues() {
 fn a_language_without_a_catalogue_yet_reads_english() {
     // Named in a settings file but not translated: English is better than half a window.
     assert_eq!(resolve("ja"), Locale::Ja);
-    assert_eq!(resolve("de"), Locale::En);
+    assert_eq!(resolve("fr"), Locale::En);
     assert_eq!(resolve("zh-Hant"), Locale::ZhHant);
     assert_eq!(resolve("zh-Hans"), Locale::ZhHans);
     assert_eq!(resolve("en"), Locale::En);
@@ -208,6 +214,19 @@ fn korean_uses_its_own_words_for_the_things_a_menu_names() {
     assert_eq!(ko("view-wrap").as_deref(), Some("줄 바꿈"));
     assert_eq!(ko("view-on-top").as_deref(), Some("항상 위에"));
     assert_eq!(ko("status-read-only").as_deref(), Some("읽기 전용"));
+}
+
+#[test]
+fn german_uses_its_own_words_and_its_own_plurals() {
+    // German Windows: Rückgängig, Zeilenumbruch, Schreibgeschützt, Speichern unter. The plural
+    // is not decorative — "1 Meldung" and "3 Meldungen" are different words.
+    assert_eq!(de("menu-file").as_deref(), Some("Datei"));
+    assert_eq!(de("menu-edit-undo").as_deref(), Some("Rückgängig"));
+    assert_eq!(de("menu-file-save_as").as_deref(), Some("Speichern unter…"));
+    assert_eq!(de("view-wrap").as_deref(), Some("Zeilenumbruch"));
+    assert_eq!(de("status-read-only").as_deref(), Some("Schreibgeschützt"));
+    assert_eq!(plural(Locale::De, 1.0), "Meldungsverlauf · 1 Meldung");
+    assert_eq!(plural(Locale::De, 3.0), "Meldungsverlauf · 3 Meldungen");
 }
 
 #[test]
