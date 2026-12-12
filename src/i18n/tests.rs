@@ -191,3 +191,45 @@ fn japanese_uses_its_own_words_for_the_things_a_menu_names() {
     // machine's guess rather than the word the OS itself uses.
     assert_eq!(ja("status-read-only").as_deref(), Some("読み取り専用"));
 }
+
+#[test]
+fn no_menu_row_is_wider_than_a_popup_may_be() {
+    // The popup sizes to its widest row, so a language with longer words widens it. There is a
+    // limit worth keeping: past 340 points a View menu covers the page it is drawn over.
+    for &locale in ALL {
+        let mut widest = (0.0_f32, String::new());
+        with_locale(locale, || {
+            let ctx = egui::Context::default();
+            crate::app::fonts::install_fonts(&ctx, None);
+            let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+                for key in ids(locale) {
+                    if !(key.starts_with("view-") || key.starts_with("menu-")) {
+                        continue;
+                    }
+                    let text = t(&key);
+                    if text.contains('{') || text.contains('$') {
+                        continue;
+                    }
+                    let w = ui
+                        .ctx()
+                        .fonts_mut(|fonts| {
+                            fonts.layout(
+                                text.clone(),
+                                egui::FontId::proportional(13.0),
+                                egui::Color32::WHITE,
+                                15.0,
+                            )
+                        })
+                        .size()
+                        .x;
+                    // Row padding on both sides, plus the shortcut column.
+                    if w + 72.0 > widest.0 {
+                        widest = (w + 72.0, format!("{key} = {text}"));
+                    }
+                }
+            });
+            out.textures_delta.clear();
+        });
+        assert!(widest.0 <= 340.0, "{:?}: {} is {:.0} pt", locale.code(), widest.1, widest.0);
+    }
+}

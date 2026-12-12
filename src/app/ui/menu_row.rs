@@ -136,7 +136,7 @@ impl App {
                 // The same size as a painted row: egui's default button text is 14, and a menu where one
                 // label is a size larger is the same kind of tell as one label a few points to the left.
                 ui.menu_button(egui::RichText::new(label).size(12.5).color(theme::text()), |ui| {
-                    ui.set_width(Self::MENU_W);
+                    ui.set_min_width(Self::MENU_W);
                     contents(ui);
                 });
                 ui.spacing_mut().button_padding = padding;

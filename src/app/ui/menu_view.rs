@@ -33,7 +33,7 @@ fn tick(glyph: Glyph, on: bool) -> Glyph {
 impl App {
     /// The rows of the 视图 menu; `action` carries the ones the menu bar dispatches.
     pub(crate) fn view_menu(&mut self, ui: &mut egui::Ui, action: &mut Option<Action>) {
-        ui.set_width(Self::MENU_W);
+        ui.set_min_width(Self::MENU_W);
         // The three things that make a page readable, in the order a reader thinks of them: the
         // face, its size, and how bright the paper is. 字体 names its answer in the grey column
         // and opens the sheet of specimens; the two steppers stay usable because this popup does
