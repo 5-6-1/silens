@@ -35,6 +35,10 @@ fn es(key: &str) -> Option<String> {
     render(Locale::Es, key, None)
 }
 
+fn pt_br(key: &str) -> Option<String> {
+    render(Locale::PtBr, key, None)
+}
+
 fn ru(key: &str) -> Option<String> {
     render(Locale::Ru, key, None)
 }
@@ -119,7 +123,8 @@ fn a_language_without_a_catalogue_yet_reads_english() {
     // Named in a settings file but not translated: English is better than half a window.
     assert_eq!(resolve("ja"), Locale::Ja);
     assert_eq!(resolve("es"), Locale::Es);
-    assert_eq!(resolve("pt-BR"), Locale::En);
+    assert_eq!(resolve("pt-BR"), Locale::PtBr);
+    assert_eq!(resolve("it"), Locale::En);
     assert_eq!(resolve("zh-Hant"), Locale::ZhHant);
     assert_eq!(resolve("zh-Hans"), Locale::ZhHans);
     assert_eq!(resolve("en"), Locale::En);
@@ -273,6 +278,18 @@ fn spanish_uses_its_own_words_and_its_own_plurals() {
     assert_eq!(es("status-read-only").as_deref(), Some("Solo lectura"));
     assert_eq!(plural(Locale::Es, 1.0), "Registro de mensajes · 1 mensaje");
     assert_eq!(plural(Locale::Es, 3.0), "Registro de mensajes · 3 mensajes");
+}
+
+#[test]
+fn brazilian_portuguese_uses_its_own_words_and_its_own_plurals() {
+    // Windows pt-BR: Arquivo/Editar/Exibir/Desfazer/Refazer; Localizar for find, not "Encontrar".
+    assert_eq!(pt_br("menu-file").as_deref(), Some("Arquivo"));
+    assert_eq!(pt_br("menu-view").as_deref(), Some("Exibir"));
+    assert_eq!(pt_br("menu-edit-find").as_deref(), Some("Localizar / Substituir"));
+    assert_eq!(pt_br("view-wrap").as_deref(), Some("Quebra automática de linha"));
+    assert_eq!(pt_br("status-read-only").as_deref(), Some("Somente leitura"));
+    assert_eq!(plural(Locale::PtBr, 1.0), "Registro de mensagens · 1 mensagem");
+    assert_eq!(plural(Locale::PtBr, 3.0), "Registro de mensagens · 3 mensagens");
 }
 
 #[test]

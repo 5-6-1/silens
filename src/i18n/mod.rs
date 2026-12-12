@@ -53,6 +53,7 @@ pub(crate) const ALL: &[Locale] = &[
     Locale::Fr,
     Locale::Ru,
     Locale::Es,
+    Locale::PtBr,
     Locale::En,
 ];
 
@@ -147,6 +148,7 @@ impl Locale {
             Self::Fr => include_str!("locales/fr.ftl"),
             Self::Ru => include_str!("locales/ru.ftl"),
             Self::Es => include_str!("locales/es.ftl"),
+            Self::PtBr => include_str!("locales/pt-BR.ftl"),
             _ => include_str!("locales/en.ftl"),
         }
     }
