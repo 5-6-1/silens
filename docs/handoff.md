@@ -2047,6 +2047,26 @@ release `target/release/just-open.exe` 19,019,264 字节 sha256
   `COMPUTER_USE_PAUSED`，视图菜单截图没取到，菜单内容以键齐全 + 宽度测试为准。
 
 本批提交：`1dc1552`。
-release `target/release/just-open.exe` 19,040,256 字节 sha256
-`dbf104559345efd5e47106c3518051b238ca3e3083f1e03a46d6ec2855f7e4c8`；
-门禁 8 lib + 1476 bin + 2 ignored 全绿，clippy 零告警。
+release `target/release/just-open.exe` 19,061,760 字节 sha256
+`5a51a428556098660d74adbeeddc2d02c8dca88f906ada24460dd6d1f6d2e460`；
+门禁 8 lib + 1477 bin + 2 ignored 全绿，clippy 零告警。
+
+## 六十二、2026-12-12 法文
+
+- `fr` 全量目录（386 个消息 id，脚本核对七种语言一律 0 missing / 0 extra）落地。法语和德语一样是
+  **两个复数类别**（`one`/`other`，且 0 归 `one`），所以带 `select` 的条目全部保留分支：
+  `1 message / 3 messages`、`1 ligne / 3 lignes`、`1 occurrence / 3 occurrences` 等。
+- 用词取 Windows 法文界面：Fichier/Édition/Affichage/Annuler/Rétablir/**Renvoi à la ligne**
+  （换行不是直译的 « retour à la ligne »，而是 Windows 自己的名词说法）/Lecture seule/
+  Enregistrer sous/Toujours au premier plan/Journal des messages/Fichier volumineux/Configuration。
+  配置药丸沿用 en 的做法，`modifier` / `lecture seule` 小写。
+- 排版按法文习惯用弯引号 `’`（`l’onglet`、`n’est`），`%` 与 `:` 前留普通空格（`100 %`、
+  `{ $reason } : pour modifier…`），不是不断行空格；以后若要和 Windows 逐像素对齐，换成 U+00A0
+  是一处小改。
+- 实机：`lang=fr` 下 Plan/Fichier/Édition/Affichage、`Par défaut modifier` 芯片、`1:1 · 6 lignes`、
+  `UTF-8 · 86 B Par défaut · LF`；视图菜单 Police/Chasse fixe/Taille/Luminosité de la page/Symboles/
+  Langue de l’interface (Français)/Journal des messages/Renvoi à la ligne/Plier / déplier ce bloc/
+  Tout déplier/Charger les fichiers volumineux en entier/Thème/Touches/Toujours au premier plan，
+  最长行不截断（菜单宽度测试也已覆盖法语）。
+
+本批提交：`feat: add a French catalogue`。
