@@ -2302,3 +2302,14 @@ ar/he 镜像界面与 th/hi（换行与整形另立工程）。
   不再跟着每次提交漂。
 - 冒烟：把 zip 解压到临时目录，`.\just-open.exe --cmd status` 返回
   `no running just-open instance (…\control.txt)`、退出码 2——二进制能加载、控制通道客户端路径通。
+
+## 七十一、2026-12-13 行号右边那条竖线：删掉
+
+- 现象：行号列右侧一条贯穿正文高度的细竖线。`fb87f17`（"give the pictures their colour,
+  size and zoom"）里加的，当时的理由写在注释里——"长文件的眼睛会越过 gutter"，于是用
+  `palette.border` 在 `canvas.gutter - 4.0` 处拉了一条 `vline`，跨 `clip.y_range()`。
+- 判据错了。gutter 是页边距，不是一栏；在页边距和正文之间拉满高线，等于给正文页画了个
+  左边框，而这正好与"最大可视、少装饰"的核心相反。`viewer_rows.rs::paint_rows` 里那段已删，
+  注释改成"不画这条线"的理由，免得以后又有人"补"回来。
+- 侧栏与大纲面板的分界线（`app/ui/frame.rs` 的两处 `vline`）保留：那是两个真实面板之间的
+  边界，不是页内的装饰线。

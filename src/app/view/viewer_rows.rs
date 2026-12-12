@@ -64,14 +64,8 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
     // gutter: without that it slides over the numbers.
     let text_clip =
         egui::Rect::from_min_max(egui::pos2(canvas.gutter, canvas.clip.top()), canvas.clip.max);
-    // A hairline where the numbers stop and the text starts. Without it a long file's eye runs
-    // across the gutter; the old soft border was invisible on the dark card, so this uses the
-    // palette's own border — the same line on paper and on a dark page.
-    painter.vline(
-        canvas.gutter - 4.0,
-        canvas.clip.y_range(),
-        egui::Stroke::new(1.0, settings.palette.border),
-    );
+    // No rule between the numbers and the text: the gutter is a margin, not a column, and a
+    // full-height line there draws a box around the page that the reader never asked for.
     // A row is fetched and highlighted once, then reused by each of its visual lines.
     let mut fetched_row = usize::MAX;
     let mut row_text = String::new();
