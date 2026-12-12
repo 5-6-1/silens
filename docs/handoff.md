@@ -2176,3 +2176,38 @@ release `target/release/just-open.exe` 19,139,584 字节 sha256
 `READY = true`，设置文件 `[window] lang = auto` 读系统语言、回落 en；视图→外观的「界面语言」
 一组下拉按各语言自身文字命名并可即时切换；终端/MCP/`--cmd` 输出固定英语。按目标约定**不做**
 ar/he 镜像界面与 th/hi（换行与整形另立工程）。
+
+## 六十七、2026-12-12 视图菜单的三个可见缺陷：一行勾、豆腐字、浮窗过宽
+
+用户看截图提的三件事，逐个查根因：
+
+- **语言子菜单每行都打勾**。`menu_view.rs` 里写的是
+  `Some(tick(Glyph::Check, auto))` / `Some(tick(Glyph::Check, on))`，而 `tick` 收下第二参数
+  只为决定「关时画自己的图标」——勾本身永远画。改成 `auto.then_some(Glyph::Check)` /
+  `on.then_some(Glyph::Check)`：只有当前语言那一行有勾，行尾的灰列写明当前语言（与「字体」行
+  同一套办法），行标签也回到纯 `界面语言`，不再是 `界面语言 (简体中文)`。
+- **不同语言名有豆腐字**。逐个字体面实测（fontTools）：`msyh` 无韩文，`msjh` 无韩文与西里尔，
+  `YuGothR/YuGothM/msgothic` 无简体与韩文，**`malgun.ttf` 只缺简体**——所以读者选哪种字体，
+  语言菜单里必有一行方框。`install_fonts` 现在在读者字体之后续接 `msyh.ttc`、`malgun.ttf`
+  两条回退（`"han-simplified"` / `"hangul"`），两面合起来覆盖 11 个语言名；只动比例字体族，
+  文档正文字族不变。守卫测试 `the_language_menu_can_print_every_name_it_lists` 用
+  `Fonts::has_glyphs` 逐语言断言——原来的 `the_reader_s_script_is_drawn_by_the_reader_s_face`
+  量的是字宽，而缺字同样有宽度（方框），量不出来。
+- **浮窗过宽**（`之前我不是更你说过这里要收窄吗`）。新弹窗首帧拿到的是整个屏幕宽，
+  旧 `row_width` 于是每次 `clamp(160,420)` 都顶到 420：2200 px 的窗口里，视图菜单量到
+  **874 px**（`docs/img/menu-view-before.png`）。现在一行量自己装的东西：
+  `text_width(ui,label,shortcut)`（`painter().layout_no_wrap`，12.5/11.5pt）与
+  `App::MENU_W` 取大、`MAX_ROW` 封顶；只在弹窗已经稳下来（`available_width ≤ MAX_ROW + 8`）
+  时才跟着弹窗走，首帧一律从 `MENU_W` 起，弹窗因此不会被自己一帧的空旷撑开。
+  同一张图同一天量到 **434 px**（`docs/img/menu-view-after.png`），并且父菜单与语言子菜单
+  右缘对齐（子菜单行与行共用一条右边）。
+
+**怎么拍的**（下一轮的人会用到）：隐藏桌面 `desktop:"background"` 起窗口、只接受 UIA 与窗口
+消息，PostMessage 的鼠标点击 egui 不认；默认 GPU 外壳被 `PrintWindow` 抓成纯白。
+可行的组合是 `--software`（`src/software_shell.rs` 的 softbuffer 路径）+ 隐藏桌面上
+`PrintWindow` 截图，再加一份**临时**构建把 视图 菜单和语言子菜单强制展开
+（`Popup::open_id` / `MenuState.open_item`，用一个标记文件开关，截完即回滚、不入库）。
+「改前」那张是同一份临时补丁打在 `git worktree` 里的 `cbfd274` 上拍的。
+
+门禁：`cargo fmt --check`、`clippy --all-targets -D warnings`、`cargo test` 全绿（1482 passed）。
+本批提交：`5be02ac`（宽度与勾）、`6bc1beb`（字体回退）。
