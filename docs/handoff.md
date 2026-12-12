@@ -161,7 +161,7 @@ Markdown 曾经有两个视图（源码 / 渲染），被否决（m22146「蠢�
 - 门禁：`cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` = 8 lib + 1432 bin 通过、2 ignored（下面「现行 release」是这一轮的产物）。
 - 测试脚手架只有一个出处：`src/gui/harness.rs` 的 `app_with` / `frame` / `frame_after_keys`，各测试模块写 `use super::harness::{app_with, frame};`，或按需改名（`frame_after_keys as frame`）。`window_frame`/`settle` 随「对照」的五个 follow 测试一起删了（它们是唯一用户，整窗加 `frame_body` 不再有调用者）。此前 16 份 `app_with`、25 份 `frame` 各有一点没打算的差别（有的多写一句 `active = 0`、有的少写、有的不设 Helix），`2c63a75` 收掉其中 11 个文件、净 −216 行；剩下的（`gui_caret_tests`/`gui_tests`/`gui_tutor_tests`/`gui_markdown_tests` 等）签名或内容真的不同，仍留在各自文件里。**注意 `settle` 画的是整窗（`app.frame_body`）而不是只有正文**：表格与图形那两页的「左列与主体互相认账」要它，只画正文会因为少了外壳那一层而永远不收敛（这一条改错过，三个用例红了）。
 - 上一版 release（`fc2e1ff` 记录的那一轮）当时以为未变：`target/release/just-open.exe` 18,748,416 字节、sha256 `3e107c23…` 与上一版逐字节相同。这一轮只做两件不产出新二进制的事：（一）**关掉 egui 的「Unaligned」调试叠加层**——读者在 debug 版里看到的、盖在标题上那个红框是 egui 自己的 `debug.show_unaligned`（默认 `cfg!(debug_assertions)`，见 `egui-0.37.0/src/ui.rs:3042`），不是本项目画的；`src/theme/theme.rs` 的 `apply` 里把它设为 `false`，release 里本来就是关的，所以二进制不变（提交 `9ab9d0e`）。（二）**量了滚动到底有多快**：用程序自带的 `JUST_OPEN_FRAMES=<文件>` 计时器（每 120 帧写一行 p50/p95/max，慢帧单独写一行），release、610 KB 的 Markdown（600 节标题＋段落＋表格＋代码块）、`PageDown` 连按 300 次：稳态 **p50 1.6–2.8 ms、p95 2.5–4.8 ms、最慢 5.7 ms**；只有启动后第一帧 190–200 ms，而 20 字节的 `tiny.md` 同样是 190 ms，可见那不是 Markdown 的解析成本，是窗口首帧本身（字体图集等）。（**更正**：这段说「二进制不变」是错的——那行 `style.debug` 只在 debug 构建里存在，`cargo build --release` 当场失败，见下一条。）
-- 现行 release：`target/release/just-open.exe` 18,917,376 字节（2026-12-12 06:08），sha256 `8aed65b1776ef4ad71ff705659991fc80ea25b32837441289e6f86e532061324`（**控制通道固定英语 + 文件/备份/会话提示、面板、查找条、二进制页进目录**，见第五十六节。8 lib + 1465 bin + 2 ignored 全绿，提交 `1198347`、`cc59cf7`、`a9e5356`）
+- 现行 release：`target/release/just-open.exe` 18,999,296 字节（2026-12-12 08:28），sha256 `5365cd7bf0c9571367a60dcaa24171b4a969ead7d0544347c48a358a8e85ecd3`（**日文目录 + 菜单按最长行自适应**，见第五十九节。8 lib + 1474 bin + 2 ignored 全绿，提交 `efcd8f3`、`9c9d789`）
 - 上一版 release：`target/release/just-open.exe` 18,914,304 字节（2026-12-12 05:46），sha256 `2e6834242131797090dbe916a41e938f5cae7a8fb0ce94aa8e643427ed3740ee`，sha256 `a91639e7158e55143767753a86a60ad31f2ec00acdd98de53960eb94dfbef217`
 - 更早：`target/release/just-open.exe` 18,892,288 字节（2026-12-12 03:45），sha256 `5625eb305ebfe1cdebab65f335f9f2913d9ad66eeba086bda411f6741051debb`
 - 上一版 release：`target/release/just-open.exe` 18,860,032 字节（2026-12-12 02:15），sha256 `09c390aa1858f0874cf29b14fc82244e2c2ad449588be433b1323509ac02b236`
@@ -1989,3 +1989,22 @@ release `target/release/just-open.exe` 18,977,792 字节 sha256
 门禁 8 lib + 1472 bin + 2 ignored 全绿，clippy 零告警。
 建造注记：`%TEMP%\jo-build` 里 serde_core/rustversion 的 `OUT_DIR` 曾因中途清理而残缺
 （`couldn't find file …/out/private.rs`），`cargo clean -p` 也救不回，整目录删掉重建才干净。
+
+## 五十九、2026-12-12 日文与菜单宽度
+
+- `ja` 全量目录（429 键）落地，键集与 `en` 逐条相同（脚本核对 0 missing / 0 extra），用词取
+  Windows 日文界面自己的说法：ファイル/編集/表示/元に戻す/やり直し/折り返し/読み取り専用/未保存/
+  既定。整份目录扫过，无简体字形残留。
+- **菜单宽度曾写死**：`MENU_W = 200.0`（`src/app/ui/menu_row.rs:47`），日文长行
+  `現在のブロックを折りたたむ / 開く` 在弹窗右缘被切断——这是「最小窗口不截断」在菜单上的同类问题，
+  只是它被窗口宽度掩盖了。六处 `set_width(Self::MENU_W)` 改为 `set_min_width`，弹窗按最长行变宽；
+  新增测试 `no_menu_row_is_wider_than_a_popup_may_be`：每种语言所有 `menu-*`/`view-*` 无占位符标签
+  按 13pt 实测宽度 + 72 内边距必须 ≤ 340pt（再宽就盖住它要盖的页面了）。
+- 实机：`lang=ja` 下 アウトライン/ファイル/編集/表示、`既定 編集` 芯片、`6 行`、菜单
+  フォント/文字サイズ/ページの明るさ/シンボルのアウトライン/表示言語 (日本語)/メッセージ履歴/
+  折り返し/テーマ/キーバインド/常に最前面，长行完整。
+
+本批提交：`efcd8f3`（日文目录）、`9c9d789`（菜单宽度）。
+release `target/release/just-open.exe` 18,999,296 字节 sha256
+`5365cd7bf0c9571367a60dcaa24171b4a969ead7d0544347c48a358a8e85ecd3`；
+门禁 8 lib + 1474 bin + 2 ignored 全绿，clippy 零告警。
