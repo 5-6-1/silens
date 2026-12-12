@@ -14,6 +14,7 @@
 | [roadmap.md](roadmap.md) | 离开 Markdown 之后往哪走：六个方向的依据、代价与排序 | 方向变了或某一项开工/落地时 |
 | [conventions.md](conventions.md) | 怎么写、怎么测、怎么提交 | 工具链或流程变化时 |
 | [invariants.md](invariants.md) | 哪些事实只有一个出处，改一处要连带改哪里 | 状态流向或出处变化时 |
+| [install.md](install.md) | 解压即用的运行条件、数据目录、单实例语义、怎么卸载与打包 | 打包方式或数据位置变化时 |
 | [control.md](control.md) | `--cmd` 有哪些子命令、各自的输入输出 | 命令表变化时 |
 | [mcp.md](mcp.md) | `--mcp` 的工具、参数，以及它和 `--cmd` 的关系 | 工具表变化时 |
 | [helix-model.md](helix-model.md) | hx 25.07.1 的行为本身（读源码 + 实测） | 发现 hx 的实际行为与记录不符时 |

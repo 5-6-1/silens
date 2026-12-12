@@ -14,6 +14,15 @@ supported as "good enough to read" structured previews, not as pixel-faithful re
 
 Scope, non-goals and acceptance criteria live in [`本项目.md`](./本项目.md) (Chinese).
 
+## Install
+
+The distribution is a zip: unzip it and run `just-open.exe`. No installer, no service, no
+runtime. It needs Windows 10/11 x64 and, on a machine that never ran a C/C++ program, the
+Microsoft Visual C++ 2015–2022 redistributable (`VCRUNTIME140.dll`); settings, backups and the
+control file live in `%APPDATA%\just-open\`. Two windows may run at once, but `--cmd`/`--mcp`
+drive only the last one started. All of this, plus how to uninstall, is in
+[`docs/install.md`](./docs/install.md).
+
 ## Build and run
 
 Requires the stable Rust toolchain (pinned in `rust-toolchain.toml`).
@@ -50,10 +59,10 @@ cargo test --locked
 ```
 
 No CI is configured yet; `scripts/check.ps1` is the single entry point a future CI would
-call. The gate is green; keep it that way before each commit. The suite is 7 library tests plus
-920 binary tests; the only ignored cases are the two benchmarks. `src/limits_tests.rs` is part of
-the suite, so the 350-line budget and the "only `geometry.rs` turns pixels into rows" rule fail a
-test the moment a change crosses them.
+call. The gate is green; keep it that way before each commit. The suite is about 1,500 cases
+across the library and binary targets; the only ignored cases are the two benchmarks.
+`src/limits_tests.rs` is part of the suite, so the 350-line budget and the "only `geometry.rs`
+turns pixels into rows" rule fail a test the moment a change crosses them.
 
 `src/gui_caret_tests.rs` checks the caret against the frame it was painted in, not against the
 model: fifty key sequences, each asserting that the block's left edge is the left edge of the glyph
@@ -77,6 +86,10 @@ just-open --cmd read            # prints the buffer
 
 The whole list is in [`docs/control.md`](./docs/control.md). `just-open --mcp` speaks JSON-RPC
 over stdio and formats every tool into one of those commands, so there is only one API.
+
+A second window is allowed, but only one instance can be driven: whichever started last owns
+`control.txt`, and the earlier one takes it back only after the later one is gone. See
+[`docs/install.md`](./docs/install.md#单实例语义不阻止但只有一个能被驱动).
 
 ## Layout
 

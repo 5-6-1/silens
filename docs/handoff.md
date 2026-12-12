@@ -2282,3 +2282,23 @@ ar/he 镜像界面与 th/hi（换行与整形另立工程）。
   `tools/list`、解析器共用这一张表（`src/mcp/mcp_tools.rs`）。
 - 门禁：`cargo fmt --check`、`clippy --all-targets -D warnings`、`cargo test` 全绿
   （1497 passed / 2 ignored，比上一轮 +6）。
+
+## 七十、2026-12-13 发布物：zip、安装说明、单实例口径
+
+- **包**（`scripts/package.ps1`）：构建 → 把 `just-open.exe`、`README.md`、四份许可证、
+  `docs/install.md`、`docs/control.md` 放到 `dist\just-open-<version>-windows-x64\` → 压成同名
+  zip，打印 exe 大小（对 30 MB 预算）与 zip 的 sha256。`-SkipBuild` 复用现有二进制。
+  `dist/` 已在 `.gitignore` 里，产物不进仓库。实测：**19,144,704 字节的 exe（18.26 MB，预算内）、
+  7.97 MB 的 zip**，sha256 `316bb6a19c3f25ea6a5e05ff6511a256d5d7b14f8eb9c17ca2104d3d55f85195`。
+- **`docs/install.md`**：解压即用；运行条件（Win10/11 x64 + 需要
+  `Microsoft Visual C++ 2015–2022 可再发行组件`，因为二进制导入 `VCRUNTIME140.dll`——这是 MSVC
+  工具链的默认链接方式，`objdump -p` 实测的导入表里能看见）；`%APPDATA%\just-open\` 下每样东西
+  是什么（settings.conf / places.txt / backup\ / syntaxes\ / control.txt / profiles\ / manifests\）；
+  卸载就是删 exe 和那个目录；自己打包怎么打。
+- **单实例口径**：不阻止第二个窗口，但只有**最后启动的那个**能被 `--cmd`/`--mcp` 驱动——后启动的
+  把端口写进 `control.txt`，先启动的每 2 秒重读、对方端口还活着就让出（`src/control.rs::readvertise`）。
+  这句写进 `docs/install.md` 与 README 的 Install 一节，因为它决定脚本驱动的是哪个窗口。
+- README 里「7 个库测试 + 920 个二进制测试」这句早就过时（现 1497 个），改成「约 1,500 个」，
+  不再跟着每次提交漂。
+- 冒烟：把 zip 解压到临时目录，`.\just-open.exe --cmd status` 返回
+  `no running just-open instance (…\control.txt)`、退出码 2——二进制能加载、控制通道客户端路径通。
