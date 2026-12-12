@@ -253,3 +253,53 @@ fn a_language_row_ticks_only_the_answer() {
         "the follow-the-system row and the language rows"
     );
 }
+
+/// The arrow of a row that opens a list sits at the row's right edge, after the answer — and the
+/// whole row is the target, not just its label.
+///
+/// The bug the reader reported: `界面语言 ‹arrow› ……… 简体中文`, with only the label pressable.
+/// egui's `menu_button` draws the arrow as `right_text` of the *button*, and the button stopped
+/// where the grey answer column began. So the arrow is measured here, not the source: it must be
+/// past the answer's right edge and inside the popup's edge.
+#[test]
+fn a_submenu_row_puts_the_arrow_after_the_answer_and_answers_anywhere() {
+    let ctx = egui::Context::default();
+    let input = egui::RawInput {
+        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 700.0))),
+        ..Default::default()
+    };
+    let mut app = crate::App::new();
+    let mut action = None;
+    let output = crate::test_frame::run(&ctx, input, |ui| app.view_menu(ui, &mut action));
+    let mut answers: Vec<Rect> = Vec::new();
+    let mut arrows: Vec<Rect> = Vec::new();
+    for clipped in &output.shapes {
+        match &clipped.shape {
+            egui::epaint::Shape::Text(text)
+                if (text.galley.job.sections[0].format.font_id.size - 11.5).abs() < 0.01 =>
+            {
+                answers.push(text.galley.rect.translate(text.pos.to_vec2()));
+            }
+            // The arrow is the small rotated triangle egui's own submenu button paints.
+            egui::epaint::Shape::Path(path) if path.points.len() <= 4 && path.closed => {
+                arrows.push(path.visual_bounding_rect());
+            }
+            _ => {}
+        }
+    }
+    assert!(!arrows.is_empty(), "a row with a list behind it draws its arrow");
+    for arrow in &arrows {
+        assert!(
+            arrow.right() <= crate::App::MENU_W - 3.0,
+            "the arrow at {arrow:?} overflows the {}-point popup",
+            crate::App::MENU_W
+        );
+        // Every arrow ends the row it belongs to, so it must sit right of some answer column.
+        let answered = answers.iter().any(|text| text.right() <= arrow.left() + 0.5);
+        assert!(answered, "the arrow at {arrow:?} is left of every answer: {answers:?}");
+    }
+    let row = include_str!("../app/ui/menu_row.rs");
+    assert!(!row.contains("ui.menu_button("), "a submenu row borrows egui's button again");
+    assert!(row.contains("Sense::click()"), "a submenu row must answer a press");
+    assert!(row.contains("SubMenu::new().show("), "a submenu row must use egui's submenu state");
+}
