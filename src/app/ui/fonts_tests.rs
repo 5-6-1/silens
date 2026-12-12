@@ -62,8 +62,11 @@ fn each_language_names_its_own_cjk_face_first() {
     assert_eq!(faces(Locale::ZhHant), "msjh.ttc");
     assert_eq!(faces(Locale::Ja), "YuGothR.ttc");
     assert_eq!(faces(Locale::Ko), "malgun.ttf");
-    // A Latin-script language has no CJK face of its own; any will do as a fallback.
+    // A Latin-script language has no CJK face of its own; any will do as a fallback — Cyrillic
+    // included, since Russian is drawn by Segoe UI and only quotes CJK words from elsewhere.
     assert_eq!(faces(Locale::De), "msyh.ttc");
+    assert_eq!(faces(Locale::Fr), "msyh.ttc");
+    assert_eq!(faces(Locale::Ru), "msyh.ttc");
 }
 
 #[test]

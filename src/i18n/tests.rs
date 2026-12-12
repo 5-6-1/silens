@@ -31,6 +31,10 @@ fn fr(key: &str) -> Option<String> {
     render(Locale::Fr, key, None)
 }
 
+fn ru(key: &str) -> Option<String> {
+    render(Locale::Ru, key, None)
+}
+
 fn plural(locale: Locale, count: f64) -> String {
     let mut args = FluentArgs::new();
     args.set("count", count);
@@ -95,6 +99,8 @@ fn windows_language_codes_map_onto_the_catalogues() {
     assert_eq!(Locale::from_code("de-AT"), Some(Locale::De));
     assert_eq!(Locale::from_code("fr"), Some(Locale::Fr));
     assert_eq!(Locale::from_code("fr-CA"), Some(Locale::Fr));
+    assert_eq!(Locale::from_code("ru"), Some(Locale::Ru));
+    assert_eq!(Locale::from_code("ru-RU"), Some(Locale::Ru));
     assert_eq!(Locale::from_code("pt-BR"), Some(Locale::PtBr));
     assert_eq!(Locale::from_code("auto"), None);
     assert_eq!(Locale::from_code(""), None);
@@ -105,7 +111,7 @@ fn windows_language_codes_map_onto_the_catalogues() {
 fn a_language_without_a_catalogue_yet_reads_english() {
     // Named in a settings file but not translated: English is better than half a window.
     assert_eq!(resolve("ja"), Locale::Ja);
-    assert_eq!(resolve("ru"), Locale::En);
+    assert_eq!(resolve("es"), Locale::En);
     assert_eq!(resolve("zh-Hant"), Locale::ZhHant);
     assert_eq!(resolve("zh-Hans"), Locale::ZhHans);
     assert_eq!(resolve("en"), Locale::En);
@@ -247,6 +253,21 @@ fn french_uses_its_own_words_and_its_own_plurals() {
     assert_eq!(fr("status-read-only").as_deref(), Some("Lecture seule"));
     assert_eq!(plural(Locale::Fr, 1.0), "Journal des messages · 1 message");
     assert_eq!(plural(Locale::Fr, 3.0), "Journal des messages · 3 messages");
+}
+
+#[test]
+fn russian_uses_four_plural_forms_not_two() {
+    // Russian is why the catalogue is Fluent: 1 сообщение, 2 сообщения, 5 сообщений. A two-form
+    // catalogue cannot say "3 files" correctly in any of the Slavic languages.
+    assert_eq!(ru("menu-file").as_deref(), Some("Файл"));
+    assert_eq!(ru("menu-edit").as_deref(), Some("Правка"));
+    assert_eq!(ru("view-wrap").as_deref(), Some("Перенос по словам"));
+    assert_eq!(ru("status-read-only").as_deref(), Some("Только чтение"));
+    assert_eq!(plural(Locale::Ru, 1.0), "Журнал сообщений · 1 сообщение");
+    assert_eq!(plural(Locale::Ru, 2.0), "Журнал сообщений · 2 сообщения");
+    assert_eq!(plural(Locale::Ru, 5.0), "Журнал сообщений · 5 сообщений");
+    assert_eq!(plural(Locale::Ru, 21.0), "Журнал сообщений · 21 сообщение");
+    assert_eq!(plural(Locale::Ru, 0.0), "Журнал сообщений · 0 сообщений");
 }
 
 #[test]
