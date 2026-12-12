@@ -3,6 +3,9 @@
 
 use super::*;
 
+#[path = "tests/words.rs"]
+mod words;
+
 fn en(key: &str) -> Option<String> {
     render(Locale::En, key, None)
 }
@@ -25,18 +28,6 @@ fn ko(key: &str) -> Option<String> {
 
 fn de(key: &str) -> Option<String> {
     render(Locale::De, key, None)
-}
-
-fn fr(key: &str) -> Option<String> {
-    render(Locale::Fr, key, None)
-}
-
-fn es(key: &str) -> Option<String> {
-    render(Locale::Es, key, None)
-}
-
-fn pt_br(key: &str) -> Option<String> {
-    render(Locale::PtBr, key, None)
 }
 
 fn ru(key: &str) -> Option<String> {
@@ -113,6 +104,8 @@ fn windows_language_codes_map_onto_the_catalogues() {
     assert_eq!(Locale::from_code("ru"), Some(Locale::Ru));
     assert_eq!(Locale::from_code("ru-RU"), Some(Locale::Ru));
     assert_eq!(Locale::from_code("pt-BR"), Some(Locale::PtBr));
+    assert_eq!(Locale::from_code("it"), Some(Locale::It));
+    assert_eq!(Locale::from_code("it-IT"), Some(Locale::It));
     assert_eq!(Locale::from_code("auto"), None);
     assert_eq!(Locale::from_code(""), None);
     assert_eq!(Locale::from_code("klingon"), None);
@@ -124,7 +117,7 @@ fn a_language_without_a_catalogue_yet_reads_english() {
     assert_eq!(resolve("ja"), Locale::Ja);
     assert_eq!(resolve("es"), Locale::Es);
     assert_eq!(resolve("pt-BR"), Locale::PtBr);
-    assert_eq!(resolve("it"), Locale::En);
+    assert_eq!(resolve("it"), Locale::It);
     assert_eq!(resolve("zh-Hant"), Locale::ZhHant);
     assert_eq!(resolve("zh-Hans"), Locale::ZhHans);
     assert_eq!(resolve("en"), Locale::En);
@@ -252,44 +245,6 @@ fn german_uses_its_own_words_and_its_own_plurals() {
     assert_eq!(de("status-read-only").as_deref(), Some("Schreibgeschützt"));
     assert_eq!(plural(Locale::De, 1.0), "Meldungsverlauf · 1 Meldung");
     assert_eq!(plural(Locale::De, 3.0), "Meldungsverlauf · 3 Meldungen");
-}
-
-#[test]
-fn french_uses_its_own_words_and_its_own_plurals() {
-    // The Windows French vocabulary: « Renvoi à la ligne » for wrapping (not a literal translation
-    // of "wrap"), « Lecture seule », « Enregistrer sous ». French has two plural categories and the
-    // second word is a different word, not a suffix.
-    assert_eq!(fr("menu-file").as_deref(), Some("Fichier"));
-    assert_eq!(fr("menu-edit-undo").as_deref(), Some("Annuler"));
-    assert_eq!(fr("menu-file-save_as").as_deref(), Some("Enregistrer sous…"));
-    assert_eq!(fr("view-wrap").as_deref(), Some("Renvoi à la ligne"));
-    assert_eq!(fr("status-read-only").as_deref(), Some("Lecture seule"));
-    assert_eq!(plural(Locale::Fr, 1.0), "Journal des messages · 1 message");
-    assert_eq!(plural(Locale::Fr, 3.0), "Journal des messages · 3 messages");
-}
-
-#[test]
-fn spanish_uses_its_own_words_and_its_own_plurals() {
-    // Windows Spanish: Archivo/Edición/Ver/Deshacer/Rehacer; wrapping is « Ajuste de línea ».
-    assert_eq!(es("menu-file").as_deref(), Some("Archivo"));
-    assert_eq!(es("menu-edit-undo").as_deref(), Some("Deshacer"));
-    assert_eq!(es("menu-file-save_as").as_deref(), Some("Guardar como…"));
-    assert_eq!(es("view-wrap").as_deref(), Some("Ajuste de línea"));
-    assert_eq!(es("status-read-only").as_deref(), Some("Solo lectura"));
-    assert_eq!(plural(Locale::Es, 1.0), "Registro de mensajes · 1 mensaje");
-    assert_eq!(plural(Locale::Es, 3.0), "Registro de mensajes · 3 mensajes");
-}
-
-#[test]
-fn brazilian_portuguese_uses_its_own_words_and_its_own_plurals() {
-    // Windows pt-BR: Arquivo/Editar/Exibir/Desfazer/Refazer; Localizar for find, not "Encontrar".
-    assert_eq!(pt_br("menu-file").as_deref(), Some("Arquivo"));
-    assert_eq!(pt_br("menu-view").as_deref(), Some("Exibir"));
-    assert_eq!(pt_br("menu-edit-find").as_deref(), Some("Localizar / Substituir"));
-    assert_eq!(pt_br("view-wrap").as_deref(), Some("Quebra automática de linha"));
-    assert_eq!(pt_br("status-read-only").as_deref(), Some("Somente leitura"));
-    assert_eq!(plural(Locale::PtBr, 1.0), "Registro de mensagens · 1 mensagem");
-    assert_eq!(plural(Locale::PtBr, 3.0), "Registro de mensagens · 3 mensagens");
 }
 
 #[test]

@@ -1,0 +1,522 @@
+# La barra dei menu. Le chiavi sono `zona-cosa`; un `_hint` in fondo è un suggerimento, non un'etichetta.
+
+menu-outline = Struttura
+menu-sidebar_hint = Barra laterale ({ $shortcut })
+menu-file = File
+menu-file-new = Nuovo
+menu-file-rename = Rinomina questa scheda…
+menu-file-open = Apri un file…
+menu-file-open_folder = Apri una cartella…
+menu-file-open_settings = Apri il file delle impostazioni…
+menu-file-recent = Recenti
+menu-file-save = Salva
+menu-file-save_as = Salva con nome…
+menu-file-close_tab = Chiudi scheda
+menu-file-quit = Esci
+menu-edit = Modifica
+menu-edit-undo = Annulla
+menu-edit-redo = Ripeti
+menu-edit-select_all = Seleziona tutto
+menu-edit-find = Trova / Sostituisci
+menu-edit-goto = Vai alla riga
+menu-view = Visualizza
+menu-help_hint = Scorciatoie (F1)
+
+view-language = Lingua dell'interfaccia
+view-language-auto = Segui il sistema
+
+notices-title = { $count ->
+    [one] Registro messaggi · { $count } messaggio
+   *[other] Registro messaggi · { $count } messaggi
+}
+
+status-ready = Pronto
+status-rows =
+    { $total ->
+        [one] { $total } riga
+       *[other] { $total } righe
+    }
+status-items =
+    { $count ->
+        [one] { $count } elemento
+       *[other] { $count } elementi
+    }
+status-wrap-index = Indice di ritorno a capo { $percent } %
+status-search = Ricerca { $percent } %
+status-index = Indicizzazione { $percent } %
+status-unsaved = Non salvato
+status-read-only = Sola lettura
+status-large-file = File grande
+status-tabs =
+    { $count ->
+        [one] { $count } scheda
+       *[other] { $count } schede
+    }
+status-rtl = RTL
+status-disk = Sul disco { $disk } B
+status-load = Caricamento completo { $mb } MB · { $pct } %
+status-needs-crlf = Fine riga: CRLF (applicato al salvataggio)
+status-needs-lf = Fine riga: LF (applicato al salvataggio)
+status-read-only-window = Sola lettura: si conserva solo la parte caricata
+status-config = Configurazione: { $name }
+page-archive = Archivio compresso
+page-binary = Binario
+page-text = Testo
+empty-title = Apri un file o una cartella
+empty-subtitle = Area di lavoro per testo semplice · vedi o modifica, quando vuoi
+empty-open-file = Apri un file…
+empty-open-folder = Apri una cartella…
+empty-pick-left = Scegli un file a sinistra
+
+# La finestra dei caratteri e il selettore.
+font-sheet-title = Carattere
+font-none = (nessuno scelto)
+font-choose = Scegli un carattere…
+font-sheet-count = Scegli un carattere · { $count } disponibili
+font-search = Cerca un nome di carattere
+font-none-available = Nessun carattere disponibile
+font-not-installed = { $name } non è installato qui
+font-picked-none = nessuno scelto
+font-sample = Aa 0123 esempio
+
+# La finestra «Vai alla riga» e la barra del conflitto con il disco.
+goto-title = Vai alla riga
+goto-line = Riga
+goto-go = Vai
+goto-bad = Digita un numero di riga maggiore di 0
+goto-jumped = Saltato alla riga { $line }
+goto-jumped-renderer = Saltato alla riga { $line } (gestito dal renderer)
+goto-jumped-unsupported = Riga { $line }: questo renderer non sa trovare le righe
+conflict-title = { $name } è cambiato sul disco; questa scheda ha modifiche non salvate
+conflict-keep = Mantieni la mia versione
+conflict-reload = Ricarica dal disco
+conflict-reloaded = Versione del disco ricaricata
+
+# La barra di ricerca.
+find-browser = Trova nel browser
+find-count = { $at }/{ $total } · { $percent } %
+find-collapse = Nascondi la sostituzione
+find-expand = Mostra la sostituzione
+find-what = Trova
+find-with = Sostituisci con
+find-replace = Sostituisci
+find-replace-all = Sostituisci tutto
+find-previous = Precedente
+find-next = Successivo
+find-close = Chiudi
+find-regex = Espressione regolare
+find-regex-hint = Leggi l'input come un modello .*
+find-whole-word = Solo parola intera
+find-case = Distingui maiuscole
+
+# L'elenco delle scorciatoie. Le chiavi vengono dal catalogo, quindi non può disallinearsi dal codice.
+shortcut-sec-file = File
+shortcut-sec-edit = Modifica
+shortcut-sec-view = Visualizza
+shortcut-sec-helix = Tasti (schema Helix)
+shortcut-open-file = Apri un file
+shortcut-open-by-name = Apri per nome
+shortcut-new-untitled = Nuova scheda senza titolo
+shortcut-save = Salva
+shortcut-close-tab = Chiudi la scheda
+shortcut-next-tab = Scheda successiva
+shortcut-rename-tab = Rinomina questa scheda
+shortcut-undo = Annulla
+shortcut-redo = Ripeti
+shortcut-select-all = Seleziona tutto
+shortcut-indent = Rientra / togli il rientro
+shortcut-find = Trova
+shortcut-find-replace = Trova e sostituisci
+shortcut-goto = Vai alla riga
+shortcut-toggle-mode = Vedi / modifica
+shortcut-sidebar = Barra laterale
+shortcut-zoom = Ingrandisci / riduci
+shortcut-zoom-reset = Dimensione reale
+shortcut-this-sheet = Questa finestra
+shortcut-hjkl = sinistra giù su destra (ogni passo allarga la selezione)
+shortcut-word-motion = all'inizio della parola successiva / precedente, o alla fine della parola
+shortcut-line-ends = inizio riga / fine riga / primo carattere non bianco
+shortcut-file-ends = inizio del file / fine del file / riga 12
+shortcut-find-char = cerca un carattere nella riga; ripeti / all'indietro
+shortcut-select-line = seleziona la riga intera (poi d la cancella)
+shortcut-delete-yank = elimina / cambia / copia la selezione
+shortcut-visual-mode = modalità selezione: gli spostamenti allargano soltanto
+shortcut-paste = incolla dopo / prima della selezione
+shortcut-insert = inserisci prima / dopo, all'inizio / alla fine della riga
+shortcut-open-line = inserisci una riga nuova sotto / sopra
+shortcut-undo-redo = annulla / ripeti
+shortcut-select-all-keys = seleziona tutto
+shortcut-escape = torna alla modalità normale (selezione di un carattere)
+shortcut-counts = un numero è una ripetizione o un numero di riga
+
+# La finestra Visualizza.
+view-font = Carattere
+view-size = Dimensione
+view-brightness = Luminosità della pagina
+view-outline = Struttura
+view-history = Registro messaggi
+view-wrap = A capo automatico
+view-fold = Comprimi / espandi questo blocco
+view-unfold-all = Espandi tutto
+view-large-file = Leggi i file grandi per intero
+view-theme = Tema
+view-theme-system = Segui il sistema
+view-keymode = Tasti
+view-keymode-normal = Comune
+view-keymode-helix-hint = Tasti: Helix (i inserisce, Esc torna)
+view-keymode-normal-hint = Tasti: comune
+view-on-top = Sempre in primo piano
+
+# Il registro messaggi.
+notice-clear = Cancella
+notice-empty = Ancora nessun messaggio
+notice-copied = Messaggio copiato
+notice-copy-one = Copia questo messaggio
+notice-level-error = Errore
+notice-level-info = Informazione
+notice-ago-now = adesso
+notice-ago-seconds = { $count ->
+    [one] { $count } secondo fa
+   *[other] { $count } secondi fa
+}
+notice-ago-minutes = { $count ->
+    [one] { $count } minuto fa
+   *[other] { $count } minuti fa
+}
+notice-ago-hours = { $count ->
+    [one] { $count } ora fa
+   *[other] { $count } ore fa
+}
+status-read-only-size =
+    { $readonly } · { $large } ({ $mb } MB)
+
+# Sostituisci in tutta la cartella.
+replace-with = Sostituisci con
+replace-all = Sostituisci tutto
+replace-all-hint = Sostituisci ogni occorrenza con il testo qui sopra; non si indovina nulla
+replace-bad-query = Modello di ricerca errato: { $error }
+replace-nothing = Niente da sostituire
+replace-nothing-skipped = { $files ->
+    [one] Un file è stato ignorato; non resta più niente da sostituire
+   *[other] { $files } file sono stati ignorati; non resta più niente da sostituire
+}
+replace-skipped-file = { $name } ({ $reason })
+replace-dialog-title = Sostituisci tutto
+replace-summary = { $files ->
+    [one] { $places } occorrenza di «{ $query }» in un file diventa «{ $with }»
+   *[other] { $places } occorrenze di «{ $query }» in { $files } file diventano «{ $with }»
+}
+replace-per-file = · { $name }: { $count ->
+    [one] { $count } occorrenza
+   *[other] { $count } occorrenze
+}
+replace-more-files = { $files ->
+    [one] …e un altro file
+   *[other] …e altri { $files } file
+}
+replace-over-limit = Più di 200 file corrispondono; cambiano solo i primi 200
+replace-skipped-line = { $line } ignorata
+replace-irreversible = Non si può annullare in un colpo solo; i file aperti con modifiche non salvate sono stati ignorati
+replace-go = Sostituisci
+replace-cancel = Annulla
+replace-done = { $files ->
+    [one] Un file sostituito
+   *[other] { $files } file sostituiti
+}
+replace-failed = { $files ->
+    [one] Impossibile scrivere un file: { $name }: { $reason }
+   *[other] Impossibile scrivere { $files } file; il primo è { $name }: { $reason }
+}
+
+# Temi e pacchetti di sintassi.
+pack-bad-json = JSON non valido: { $error }
+pack-not-object = Il livello superiore del pacchetto deve essere un oggetto
+pack-needs-name = Il pacchetto ha bisogno di un nome
+pack-field-object = «{ $field }» deve essere un oggetto
+pack-field-text = «{ $field }.{ $file }» deve essere testo
+pack-unreadable = Impossibile leggere il pacchetto: { $error }
+pack-no-root = Impossibile trovare dove vivono le impostazioni
+pack-shipped = «{ $file }» fa parte del programma; un pacchetto non può sovrascriverlo
+pack-cannot-create = Impossibile creare «{ $folder }»: { $error }
+pack-cannot-write = Impossibile scrivere «{ $file }»: { $error }
+pack-cannot-record = Impossibile registrare il pacchetto: { $error }
+pack-imported = { $name } importato: { $presets ->
+    [one] { $presets } preimpostazione
+   *[other] { $presets } preimpostazioni
+}, { $syntaxes ->
+    [one] { $syntaxes } sintassi
+   *[other] { $syntaxes } sintassi
+}
+pack-missing = Nessun pacchetto chiamato { $name }
+pack-cannot-write-to = Impossibile scrivere in «{ $path }»: { $error }
+pack-cannot-delete = Impossibile eliminare il pacchetto: { $error }
+
+# La barra degli strumenti Markdown.
+md-link = Link
+md-link-hint = Trasforma la selezione in un link (Ctrl+K)
+md-body = Testo del corpo
+md-heading = Titolo { $level }
+md-bullets = Elenco puntato
+md-numbered = Elenco numerato
+md-task-toggle = Alterna l'attività
+md-link-menu = Link…
+md-table = Tabella
+md-insert-table = Inserisci una tabella { $rows } × { $cols }
+md-table-size = Tabella { $rows } × { $cols }
+md-row-below = Aggiungi una riga sotto
+md-row-remove = Rimuovi questa riga
+md-col-left = Aggiungi una colonna a sinistra
+md-col-remove = Rimuovi questa colonna
+md-align-left = Allinea a sinistra
+md-align-center = Centra
+md-align-right = Allinea a destra
+md-reflow = Ricomponi la pagina secondo ciò che dice il file
+
+# Il menu contestuale del testo.
+menu-undo = Annulla
+menu-redo = Ripeti
+menu-copy = Copia
+menu-cut = Taglia
+menu-paste = Incolla
+menu-select-all = Seleziona tutto
+menu-fold-block = Comprimi questo blocco
+menu-unfold-all = Espandi tutto
+menu-save = Salva
+menu-close-tab = Chiudi scheda
+
+# I suggerimenti dei tasti Helix.
+hx-file = Apri un file…
+hx-buffers = Cambia buffer…
+hx-yank = Copia negli appunti
+hx-paste = Incolla dagli appunti
+hx-close-list = Chiudi questo elenco
+hx-goto-start = Vai all'inizio del file
+hx-goto-end = Vai alla fine del file
+hx-line-start = Vai all'inizio della riga
+hx-line-end = Vai alla fine della riga
+hx-first-nonspace = Vai al primo carattere non bianco
+hx-match = Salta alla parentesi corrispondente
+hx-surround-add = Circonda la selezione
+hx-surround-remove = Togli il contorno
+hx-surround-replace = Sostituisci il contorno
+hx-select-inside = Seleziona l'interno delle parentesi
+hx-select-around = Seleziona anche le parentesi
+
+# Salvataggio.
+save-not-text = Questo file non è testo; non c'è niente da salvare
+save-not-loaded = Questo file non è ancora caricato; salvalo appena arriva
+save-archive-member = È un membro di un archivio compresso e non si può salvare da solo
+save-changed-on-disk = Il file è cambiato sul disco; salvare di nuovo sovrascriverà quella modifica
+save-done = { $path } salvato
+save-settings-reloaded = Impostazioni ricaricate
+save-failed = Impossibile salvare: { $error }
+save-untitled = Senza titolo
+save-as-failed = Impossibile salvare con nome: { $error }
+
+# Modifiche non salvate e viste in sola lettura.
+unsaved-title = Modifiche non salvate
+unsaved-in-archive = dentro un archivio compresso
+unsaved-cost-window = { $count ->
+    [one] Chiudere la finestra perde la modifica di un file.
+   *[other] Chiudere la finestra perde le modifiche di { $count } file.
+}
+unsaved-cost-tab = Chiudere questa scheda perde le sue modifiche.
+unsaved-save-all = Salva tutto (S)
+unsaved-save = Salva (S)
+unsaved-dont-save = Non salvare (D)
+unsaved-cancel = Annulla (Esc)
+readonly-refused = { $reason }: per modificare, scegli a sinistra una configurazione modificabile
+readonly-big = Aperto in sola lettura perché il file è grande
+readonly-view = Questa vista è in sola lettura
+readonly-big-chip = File grande ({ $megabytes } MB) aperto in sola lettura · fai clic sulla configurazione a destra per modificarlo
+
+# Pulsanti della finestra e menu delle schede.
+win-close-app = Chiudi il programma (si chiudono tutte le schede)
+win-maximize = Ingrandisci / ripristina
+win-minimize = Riduci a icona
+tab-rename = Rinomina
+tab-close = Chiudi
+
+# JSON, immagini, la striscia di modalità, i link e lo zoom.
+json-bad-at = Riga { $line }, colonna { $column }: { $reason }
+json-more-hidden = …e { $hidden ->
+    [one] un altro elemento
+   *[other] { $hidden } altri elementi
+} non espansi
+json-copy-path = Copia il percorso
+json-copy-value = Copia il valore
+pic-image = Immagine
+pic-caption = Didascalia
+pic-caption-hint = Ciò che mostra l'immagine
+pic-url = Indirizzo
+pic-url-hint = Percorso o indirizzo web dell'immagine
+dialog-replace = Sostituisci
+dialog-insert = Inserisci
+dialog-cancel = Annulla
+strip-mode-normal = Normale
+strip-mode-extend = Estendi
+strip-mode-insert = Inserisci
+strip-mode-hint = Tasti: Helix, modalità { $name }. i inserisce, Esc torna; vedi Aiuto → Scorciatoie
+strip-crlf-hint = Fai clic per cambiare la fine riga
+strip-config-hint = Fai clic per passare alla configurazione successiva adatta
+side-link = Link
+side-text = Testo
+side-url = Indirizzo
+side-url-hint = Link a una pagina web esistente
+zoom-hint = Lo zoom attuale: 100 % equivale a un pixel di immagine per punto
+zoom-out = Riduci di un quarto, fino al 10 %
+zoom-in = Ingrandisci di un quarto, fino al 400 %
+zoom-fit = Dimensione reale
+zoom-fit-hint = Torna al 100 %: un pixel di immagine per punto
+
+# Messaggi su file, backup e sessioni.
+notice-link-missing = Questo link punta a un file che non esiste: { $path }
+notice-shortcut-missing = Il collegamento punta a un posto che non esiste: { $path }
+notice-shortcut-unreadable = Impossibile leggere il posto di questo collegamento: { $path }
+notice-folder-opened = Cartella aperta
+notice-renamed = Rinominato in { $name }
+notice-rename-failed = Impossibile rinominare: { $error }
+notice-restored-backup = { $path } ripristinato dal backup dopo l'arresto anomalo
+notice-restored-buffers = { $count ->
+    [one] Ripristinato un buffer non salvato
+   *[other] Ripristinati { $count } buffer non salvati
+}
+tab-untitled = Senza titolo
+tab-restored-buffer = Buffer ripristinato
+tab-restored-origin = Ripristinato: { $origin }
+skip-dirty = modifiche non salvate
+skip-unreadable = impossibile leggerlo
+skip-not-text = non è testo
+session-over-limit = { $over ->
+    [one] una scheda oltre il limite di { $max }
+   *[other] { $over } schede oltre il limite di { $max }
+}
+session-missing-files = { $missing ->
+    [one] è sparito il file di una scheda
+   *[other] sono spariti i file di { $missing } schede
+}
+session-some-lost = L'ultima sessione ha perso { $count ->
+    [one] una scheda
+   *[other] { $count } schede
+}: { $list }
+list-sep = { ", " }
+
+# Pannelli, la barra di ricerca, la pagina binaria e l'avviso di disegno software.
+outline-close = Chiudi
+outline-title = Struttura · { $count ->
+    [one] una voce
+   *[other] { $count } voci
+}
+outline-empty = Questo file non ha dichiarazioni da elencare
+outline-line = riga { $line }
+find-hint = Cerca nella cartella
+find-scanning = { $count ->
+    [one] una occorrenza
+   *[other] { $count } occorrenze
+} · ricerca…
+find-none = Né il testo né i nomi contengono «{ $query }»
+find-done = { $count ->
+    [one] una occorrenza
+   *[other] { $count } occorrenze
+} · { $files ->
+    [one] un file
+   *[other] { $files } file
+}
+binary-title = Questo sembra un file binario
+binary-not-text = I suoi byte non sono testo; qui non c'è niente da modificare.
+binary-hint = Puoi vedere i byte in esadecimale, o scegliere una configurazione che lo rappresenti.
+binary-hex = Vista esadecimale
+binary-pick = Scegli una configurazione…
+notice-no-settings-file = Questa macchina non ha un file di impostazioni da aprire
+notice-software-render = Nessun driver grafico utilizzabile; disegno software con WARP (lento). Usa --software o renderer = software
+
+# Nomi di famiglia, apertura rapida, trascinamento, sostituzioni e forma della tabella.
+family-mono = Monospazio
+family-serif = Serif
+family-sans = Senza grazie
+family-custom = Carattere di sistema
+tool-goto = Vai alla riga
+tool-find = Trova
+tool-wrap = A capo
+quick-title = Apertura rapida
+quick-hint = Digita un nome di file…
+quick-none = Nessun file corrisponde · Esc chiude
+quick-keys = ↑↓ scegli · Invio apre · Esc chiude
+drop-one = Rilascia per aprire questo file
+drop-many = Rilascia per aprire questi { $count } file
+drop-opened-one = File rilasciato aperto
+drop-opened-many = { $count } file rilasciati aperti
+rename-hint = Digita un nome nuovo e premi Invio (Esc annulla)
+notice-read-only-view = Sola lettura: passa a una configurazione che possa modificare
+notice-no-zoom = Questa configurazione non ha zoom da regolare
+replace-one-left = Uno sostituito · restano { $left }
+replace-count = { $count ->
+    [one] uno sostituito
+   *[other] { $count } sostituiti
+}
+replace-all-done = Tutti i { $count ->
+    [one] uno
+   *[other] { $count }
+} sostituiti
+find-file-lines = Il file ha solo { $lines ->
+    [one] una riga
+   *[other] { $lines } righe
+}
+csv-shape = { $rows } righe × { $columns } colonne
+csv-shape-truncated = { $rows } righe × { $columns } colonne (solo le prime { $max } righe sono mostrate)
+csv-editing-cell =   ·  Cella in modifica: Invio conferma, Esc annulla
+csv-cell-at =   ·  riga { $row }, colonna { $column } · Ctrl+C copia
+tool-tip = { $name } ({ $keys })
+notice-external-changed = { $count ->
+    [one] Una scheda è cambiata sul disco; salvare sovrascriverebbe la modifica esterna
+   *[other] { $count } schede sono cambiate sul disco; salvare sovrascriverebbe le modifiche esterne
+}
+notice-reloaded-external = { $count ->
+    [one] Ricaricato un file modificato dall'esterno
+   *[other] Ricaricati { $count } file modificati dall'esterno
+}
+find-regex-partial = Regex: percorsi i primi { $mb } MB; Invio percorre tutto il file
+notice-bad-regex = Espressione regolare non valida: { $error }
+enc-binary = Binario
+enc-lossy = UTF-8 (con perdite)
+page-zoom = Zoom %
+svg-in-archive = Un SVG dentro un archivio compresso non si può ancora mostrare
+svg-failed = Impossibile disegnare l'SVG: { $error }
+image-in-archive = Un'immagine dentro un archivio compresso non si può ancora mostrare
+hex-empty = Questo file è vuoto
+hex-unreadable = Impossibile leggere questi byte: { $error }
+md-link-text = testo del link
+md-column-header = Colonna { $n }
+open-missing = Impossibile aprire { $path }: il file non esiste
+shell-no-window = Impossibile aprire una finestra: { $error }
+shell-no-surface = Questa finestra non si può disegnare in software: { $error }
+save-failed-unsaved = { $name } non è stato salvato; la finestra resta aperta
+save-failed-reason = { $name } non è stato salvato: { $reason }; la finestra resta aperta
+editable-now = Modificabile ora: tutto il file è caricato ({ $mb } MB, circa { $ms } ms, circa { $mem } MB di memoria)
+fold-marker = ⋯ { $hidden } righe
+member-unreadable = Impossibile leggere questo membro: { $error }
+busy-reflow = Ricomponi { $done } di { $rows } righe
+busy-layout = Adattamento del layout…
+busy-loading = Caricamento { $mb } MB · { $pct } %
+complete-symbol = Simbolo
+complete-word = Parola
+complete-keyword = Parola chiave
+recent-empty = (ancora nessun file aperto)
+shortcuts = Scorciatoie
+probe-compile = Impossibile compilare la query: { $error }
+rename = Rinomina
+rename-enter = Rinomina (Invio)
+cancel-esc = Annulla (Esc)
+window-moved = Finestra spostata al byte { $byte } circa (un file grande si modifica per finestre; vai alla riga e trova la spostano)
+frame-skipped = Errore interno: questo fotogramma è stato saltato (dettagli in %TEMP%\\just-open-panic.log)
+
+config-default = Predefinito
+config-readonly = Sola lettura
+config-table = Tabella
+config-hex = Hex
+config-image = Immagine
+aspect-render = sola lettura
+aspect-edit = modifica
+json-parse-failed = Impossibile analizzare il JSON: { $error }
+outline-untitled = Senza titolo
+md-code-language = Lingua

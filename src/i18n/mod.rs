@@ -40,10 +40,8 @@ pub(crate) enum Locale {
 /// the last string lands.
 pub(crate) const READY: bool = true;
 
-/// The locales that ship a catalogue, in the order the interface-language menu lists them.
-///
-/// The rest of [`Locale`] is declared because a settings file may name it; until its file lands
-/// it resolves to English rather than drawing a half-translated window.
+/// The locales that ship a catalogue, in the order the interface-language menu lists them. A
+/// [`Locale`] outside this list is still declared (a settings file may name it) but reads English.
 pub(crate) const ALL: &[Locale] = &[
     Locale::ZhHans,
     Locale::ZhHant,
@@ -54,6 +52,7 @@ pub(crate) const ALL: &[Locale] = &[
     Locale::Ru,
     Locale::Es,
     Locale::PtBr,
+    Locale::It,
     Locale::En,
 ];
 
@@ -149,6 +148,7 @@ impl Locale {
             Self::Ru => include_str!("locales/ru.ftl"),
             Self::Es => include_str!("locales/es.ftl"),
             Self::PtBr => include_str!("locales/pt-BR.ftl"),
+            Self::It => include_str!("locales/it.ftl"),
             _ => include_str!("locales/en.ftl"),
         }
     }

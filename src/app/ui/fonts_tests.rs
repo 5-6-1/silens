@@ -67,6 +67,7 @@ fn each_language_names_its_own_cjk_face_first() {
     assert_eq!(faces(Locale::De), "msyh.ttc");
     assert_eq!(faces(Locale::Fr), "msyh.ttc");
     assert_eq!(faces(Locale::Ru), "msyh.ttc");
+    assert_eq!(faces(Locale::It), "msyh.ttc");
 }
 
 #[test]
