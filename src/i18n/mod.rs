@@ -38,7 +38,7 @@ pub(crate) enum Locale {
 /// bar in Chinese is worse than one language the reader can read. `--cmd set lang` still works, so
 /// the machinery is reachable while the migration is in progress — flip this to `true` on the day
 /// the last string lands.
-pub(crate) const READY: bool = false;
+pub(crate) const READY: bool = true;
 
 /// The locales that ship a catalogue, in the order the interface-language menu lists them.
 ///

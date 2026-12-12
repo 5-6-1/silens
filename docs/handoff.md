@@ -1963,3 +1963,29 @@ release `target/release/just-open.exe` 18,924,544 字节 sha256
 release `target/release/just-open.exe` 18,926,592 字节 sha256
 `eae1a30f3ae14d9e8e11fc380065eb8f85f818b2688176df5a6615c76503e565`；
 门禁 8 lib + 1468 bin + 2 ignored 全绿，clippy 零告警。
+
+## 五十八、2026-12-12 繁體中文与按语言换字体链
+
+- `zh-Hant` 全量目录（429 键）落地，**不是简繁字符映射**：檔案/資料夾/分頁/儲存/檢視/字型/預設/
+  唯讀/佈景主題/訊息歷程/快速鍵 都是台湾用词；`重做/取消/表格/未命名/原始大小` 这类两字形相同的
+  条目保持原文。用脚本扫过整份目录，确认没有任何简体字形残留。
+- 字体链按语言取脸（`fonts::cjk_preference(locale)`）：简中 微软雅黑 → 繁中 **微軟正黑體
+  `msjh`** → 日 **Yu Gothic**（次 Meiryo/MS Gothic）→ 韩 **Malgun Gothic** → 拉丁/西里尔语言
+  回落到雅黑。加粗脸同样按语言选（`msjhbd`/`YuGothB`/`malgunbd`）。原因是字形共享、字面不同：
+  一个中文字体画日文假名、韩文干脆画不出来（雅黑没有谚文）。切语言时置 `fonts_dirty`，
+  由渲染循环重装字体栈并丢弃行缓存。
+- `i18n::READY` 置 `true`：**界面语言**一行现在出现在 检视/视图 菜单里（显示当前语言的自身名称，
+  如 `介面語言 (繁體中文)`）。`--cmd lang zh-Hant` 与设置文件 `[window] lang` 同样生效。
+- 新增测试：目录键完全一致（既有）、繁体用词抽查、**每个语言的菜单栏在 520pt 最小窗口里放得下**
+  （四标题按 13pt 实测宽度 + 间距 ≤ 300pt）、`cjk_preference` 首选脸、韩文/日文样本必须有宽度
+  （宽度为 0 就是「该语言的字一个都没画出来」）。
+- 实机：`lang=zh-Hant` 下 大綱/檔案/編輯/檢視、`預設 編輯` 芯片、`10 行`、菜单内 字型/字級/頁面亮度/
+  符號大綱/介面語言 (繁體中文)/訊息歷程/自動換行/摺疊展開/大檔案自動載入/佈景主題/鍵位/永遠置頂
+  全部繁体且字形正确。
+
+本批提交：`212b83e`（目录+字体链）、`READY` 与测试同批。
+release `target/release/just-open.exe` 18,977,792 字节 sha256
+`3d9e9275af75391787032dbc2cf82c2ba03295aeebb0e78d071af11b24ca8d85`；
+门禁 8 lib + 1472 bin + 2 ignored 全绿，clippy 零告警。
+建造注记：`%TEMP%\jo-build` 里 serde_core/rustversion 的 `OUT_DIR` 曾因中途清理而残缺
+（`couldn't find file …/out/private.rs`），`cargo clean -p` 也救不回，整目录删掉重建才干净。
