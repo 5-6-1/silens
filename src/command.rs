@@ -37,6 +37,10 @@ pub(crate) enum Command {
     History(Option<usize>),
     /// `settings`: the settings file as text.
     Settings,
+    /// `theme [name]`: the colours in force — every one, or the one named.
+    Theme(Option<String>),
+    /// `icons`: the names the icon set draws.
+    Icons,
     /// `settings get <key>`: one value.
     SettingsGet(String),
     /// `settings set <key> <value>`: change one value; empty clears a per-suffix entry.
@@ -122,6 +126,8 @@ impl Command {
         match verb {
             "tabs" => Self::Tabs,
             "status" => Self::Status,
+            "theme" => Self::Theme((!rest.is_empty()).then(|| rest.to_owned())),
+            "icons" => Self::Icons,
             "open" if !rest.is_empty() => Self::Open(PathBuf::from(rest)),
             "open" => Self::Usage("open needs a file path: open notes.md".to_owned()),
             "goto" => rest.parse::<usize>().map(Self::Goto).unwrap_or_else(|_| {

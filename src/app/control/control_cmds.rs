@@ -134,6 +134,30 @@ impl App {
                 out
             }
             Command::Profiles => self.profiles_text(),
+            // The colours in force, one `name\t#rrggbb` per line. A name read here is safe to
+            // write into a pack file unchanged: both sides read the one table (`theme::fields`).
+            Command::Theme(name) => match name {
+                Some(name) => match crate::theme::fields::get(crate::theme::active(), &name) {
+                    Some(colour) => format!("{name}\t{}\n", hex(colour)),
+                    None => format!("error: no such colour: {name}; run `theme` for the list\n"),
+                },
+                None => {
+                    let mut out = String::new();
+                    for (key, colour) in crate::theme::fields::entries(crate::theme::active()) {
+                        out.push_str(&format!("{key}\t{}\n", hex(colour)));
+                    }
+                    out
+                }
+            },
+            // The icon set by name: the list an icon cannot be drawn without being on.
+            Command::Icons => {
+                let mut out = format!("icons\t{}\n", crate::app::ui::icons_names::ALL.len());
+                for glyph in crate::app::ui::icons_names::ALL {
+                    out.push_str(glyph.name());
+                    out.push('\n');
+                }
+                out
+            }
             Command::Syntaxes => crate::syntax_packs::report(),
             Command::Packs => crate::pack::report(),
             Command::Read(from, to) => self.read_lines(from, to),
@@ -194,5 +218,15 @@ impl App {
                 None => format!("error: {other:?} gave no reply\n"),
             },
         }
+    }
+}
+
+/// `#rrggbb`, or `#rrggbbaa` when the colour is not opaque — the shape a pack file takes.
+fn hex(colour: egui::Color32) -> String {
+    let [r, g, b, a] = colour.to_array();
+    if a == 255 {
+        format!("#{r:02x}{g:02x}{b:02x}")
+    } else {
+        format!("#{r:02x}{g:02x}{b:02x}{a:02x}")
     }
 }

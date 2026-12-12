@@ -153,34 +153,11 @@ fn colour(text: &str) -> Option<Color32> {
 
 /// Lay one key from a pack over the palette. An unknown key is a typo, not a reason to refuse
 /// the rest of the file.
+///
+/// The spelling of a key lives in one table (`super::fields`), the one `--cmd theme` reads back,
+/// so a pack cannot name a colour that a caller cannot ask for.
 fn override_field(palette: &mut Palette, key: &str, value: Color32) {
-    match key {
-        "bg" | "card" => palette.card = value,
-        "panel" | "chrome" => palette.chrome = value,
-        "fg" | "text" => palette.text = value,
-        "text2" => palette.text2 = value,
-        "text3" => palette.text3 = value,
-        "border" => palette.border = value,
-        "border_soft" => palette.border_soft = value,
-        "hover" => palette.hover = value,
-        "pressed" => palette.pressed = value,
-        "accent" => palette.accent = value,
-        "accent_soft" => palette.accent_soft = value,
-        "link" => palette.link = value,
-        "selection" => palette.selection = value,
-        "close_hover" => palette.close_hover = value,
-        "line_band" => palette.line_band = value,
-        "guide" => palette.guide = value,
-        "gutter" => palette.gutter = value,
-        "syntax_keyword" => palette.syntax.keyword = value,
-        "syntax_string" => palette.syntax.string = value,
-        "syntax_number" => palette.syntax.number = value,
-        "syntax_comment" => palette.syntax.comment = value,
-        "syntax_function" => palette.syntax.function = value,
-        "syntax_kind" => palette.syntax.kind = value,
-        "error" => palette.error = value,
-        _ => {}
-    }
+    let _ = super::fields::set(palette, key, value);
 }
 
 /// The palette a choice lands on: the built-in one for the mode, the pack's overrides on top,

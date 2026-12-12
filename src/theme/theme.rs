@@ -12,6 +12,15 @@ use egui::{Color32, CornerRadius, Margin, Stroke};
 #[path = "theme_packs.rs"]
 mod packs;
 
+/// The palette as a table of names and colours: one list for pack files and for `--cmd theme`.
+#[path = "theme_fields.rs"]
+pub(crate) mod fields;
+
+/// The system's own light/dark answer, asked in one place.
+#[path = "theme_system.rs"]
+mod system;
+pub use system::system_prefers_light;
+
 /// The colours a palette derives from its own paper: they cannot be a pack's to forget.
 #[path = "theme_derived.rs"]
 mod derived;
@@ -141,34 +150,6 @@ impl Palette {
             },
             error: Color32::from_rgb(244, 135, 113),
         }
-    }
-}
-
-/// Ask the system whether applications should use the light theme.
-///
-/// Reads `AppsUseLightTheme` from the registry; anything unexpected means light.
-pub fn system_prefers_light() -> bool {
-    #[cfg(windows)]
-    {
-        let output = std::process::Command::new("reg")
-            .args([
-                "query",
-                r"HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
-                "/v",
-                "AppsUseLightTheme",
-            ])
-            .output();
-        if let Ok(output) = output {
-            let text = String::from_utf8_lossy(&output.stdout);
-            if let Some(value) = text.split("REG_DWORD").nth(1) {
-                return !value.trim().starts_with("0x0");
-            }
-        }
-        true
-    }
-    #[cfg(not(windows))]
-    {
-        true
     }
 }
 
