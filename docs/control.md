@@ -31,6 +31,8 @@ just-open --cmd find TARGET     # 在当前文件里查找，读回命中行号�
 | `save` | `saved` |
 | `fold [line]` | `folds <n> rows hidden <m>`；1 基行，省略用光标行，已折叠则该块展开。块的边界按后缀的规则算：Rust/JSON 数花括号，Python/YAML 按缩进，Ruby/Lua/Elixir 认 `def`…`end` |
 | `unfold` | `unfolded <n>`（打开的折叠数） |
+| `theme [name]` | 当前生效的调色板：每行 `名字\t#rrggbb`（半透明时是 `#rrggbbaa`），共 24 个名字；给名字只答那一项。名字与包文件（`docs/themes/*.json`）同一套拼写，`bg`/`panel`/`fg` 这几个旧别名照样认，所以读回来的名字可以直接写进包文件；不认识的报 `error: 没有这个颜色：…` |
+| `icons` | 第一行 `icons\t<n>`，随后每行一个图标名（`undo`、`open-folder`、`syntax`…）：图标集合的正式拼写，讨论图标时用它，不要重造名字 |
 | `read [from] [to]` | 文本本身：从第 `from` 行（1 基）到第 `to` 行，省略就是读到末尾。一次最多 4000 行，截断时末行是 `[已截断：只给了第 a–b 行，共 n 行]`；越界报 `error: 没有第 n 行` |
 | `tab <index>` | `tab <index>`；0 基，与 `tabs` 的序号一致，越界报 `error:` |
 | `profiles` | 每个预设一行：`名称\t已挂载/可挂载\t随程序提供/自己写的\t键数\t说明`；没有就答 `0\t没有预设` |
@@ -99,6 +101,7 @@ txt -> rust
 | 命令不认识 | `error: 不认识这条命令：…` | 1 |
 | 命令认识、参数不对 | `error: <这个动词该怎么写>`，例如 `error: goto 需要一个从 1 起的行号：goto 12` | 1 |
 | `view` 的标签不是文本 | `error: 这个标签不是文本，view 没有内容；用 tabs 或 status 看它是什么` | 1 |
+| 窗口里开着系统对话框（打开/另存为/选文件夹） | `error: a system dialog is open in the window; answer it (or press Esc) and try again` —— **立刻**回答，不等 20 s：UI 线程正卡在对话框里，排队等它没有意义 | 1 |
 | 窗口 20 s 未回答 | `error: the window did not answer` | 1 |
 | 对只读大文件 `insert`/`replace` | `error: 这个文件是只读的（大文件）…` | 1 |
 
@@ -109,6 +112,7 @@ txt -> rust
 - **控制文件可被删除而自愈**：句柄文件被删掉时，下一帧会重新写出来；否则运行中的实例永远不可达。
 - **只绑回环 + 令牌**：令牌写在 `%APPDATA%\just-open\control.txt`，本机其它程序必须先能读这个文件才能驱动编辑器。这不是安全边界，只是防止误触。
 - **查找最多等 600 ms**：mapping 由 worker 扫描，而等待发生在 UI 线程；超时就先回答已有结果并标 `搜索中`，不让一个 CLI 命令冻结窗口两秒。
+- **对话框期间不排队**：平台的文件对话框阻塞帧，控制线程转发请求只会等满超时。打开对话框的只有 `app/ui/file_dialog.rs` 一处，它置一个进程标志，accept 循环看到标志就直接回上面那句错误——比让读者等 20 s 再得到「没回答」诚实。对话框关掉后标志随之清除，通道立刻恢复。
 ## 符号大纲
 
 大文件能读却不好找，而完整语法分析是一个这个项目不想要的依赖。所以大纲是**一次行扫描**：

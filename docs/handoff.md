@@ -2245,3 +2245,40 @@ ar/he 镜像界面与 th/hi（换行与整形另立工程）。
   （编译 17 分钟后产物落在 `D:\c`，把跑起来的旧二进制当成新版本白查了一轮），要写
   `CARGO_TARGET_DIR="C:/Users/..."`。
 - 本批提交：`d5ab8fe`（文档链补面）、`cdef2eb`（子菜单行）。
+
+## 六十九、2026-12-13 收掉报告里最后两条：`z` 折叠前缀、对话框期间的控制通道
+
+上一轮之后 `docs/user-test-report.md` 只剩两条「留待下一轮」（B32、B10）。这一轮把它们和
+「让控制通道看得见调色板与图标名」一起做完，报告从此没有开着的条目。
+
+- **B10：`z` 前缀真的能折叠了**（`1a5989d`）。原先 Helix 键位里只认 `z j` / `z k`（视窗滚动），
+  `z c` / `z o` / `z a` / `z M` / `z R` 被当成「零行滚动」吞掉。折叠状态在标签的 view 里，翻译器
+  够不着，所以新增 `Step::Fold(FoldOp)`，用 `gn`/`gp` 已有的「寄存到拥有该标签的那一帧」的写法
+  交给 host 执行（`helix_fold::request`）。`z M` 一次只折最外层（函数带嵌套块也只剩一行），
+  打开外层时读者自己的内层折叠会回来（`folds_bulk.rs`）。`z t` / `z z` / `z b` / `z m`
+  仍是吞掉——对齐视窗需要一个「把这行放到那个偏移」的绝对原语，而 `viewer_scroll::place`
+  还没给；`docs/helix-parity.md` 里写明这一条。
+- **B32：对话框开着时立刻作答**（`a1b9c0b`）。报告给的两条路（换自绘选择器、把对话框挪到线程）
+  都太大，第三条更小也更诚实：对话框阻塞帧这件事改不了，但「窗口忙」可以马上说出来。打开对话框的
+  只有 `src/app/ui/file_dialog.rs` 一处（所有 `rfd` 调用收口到这里），它在打开前置
+  `static OPEN: AtomicBool`（`dialog::Native::open()`，`Drop` 清位），`src/control.rs` 的 accept
+  循环看到标志就不再转发请求，直接答
+  `error: a system dialog is open in the window; answer it (or press Esc) and try again`
+  （`error:` 前缀 ⇒ 退出码 1）。不排队是有意的：读者关掉对话框时那份请求早已过期，
+  悄悄执行比拒绝更糟。MCP 走同一个 client，一并覆盖。
+  实机（debug，后台桌面）：`--cmd keys "C-o"` 弹出原生「打开」对话框后，`--cmd status`
+  **0.121 s** 返回上面那句、退出码 1（原来要等满 20 s 才说「没回答」）；关掉对话框后恢复。
+  注意 `keys` 的写法是 `C-o`，`Ctrl+O` 会被当成五个字符逐字打进正文。
+- **调色板与图标名可读**（`7662bbd`）：`--cmd theme [name]` 每行 `名字\t#rrggbb`（24 个名字，
+  半透明是 `#rrggbbaa`），`--cmd icons` 第一行 `icons\t29` 随后一行一个。名字表的唯一来源是
+  新文件 `src/theme/theme_fields.rs`，包文件读键（`override_field`）改成调它的
+  `fields::set`，所以「包里能写的名字」与「`theme` 能读的名字」是同一张表，`bg`/`panel`/`fg`
+  旧别名双向都认。图标名放在 `src/app/ui/icons_names.rs`（`Glyph::name()` + `ALL`），
+  测试断言名字唯一、小写词组、且 `ALL` 覆盖全部 29 个变体——这就是后面讨论「图标名称」时要用的口径。
+- 顺手做的一次拆分：`src/theme/theme.rs` 插了 4 行就撞上 350 行预算（354 行），把
+  `system_prefers_light()` 挪到 `src/theme/theme_system.rs`（问 Windows 的事和定义颜色的事本来就
+  不该挤在一个文件里），回到 332 行。
+- MCP：`fold`/`unfold` 本来就在表里，缺的是 `theme`/`icons`，已加（`f2fec5c`）。`--cmd help`、
+  `tools/list`、解析器共用这一张表（`src/mcp/mcp_tools.rs`）。
+- 门禁：`cargo fmt --check`、`clippy --all-targets -D warnings`、`cargo test` 全绿
+  （1497 passed / 2 ignored，比上一轮 +6）。
