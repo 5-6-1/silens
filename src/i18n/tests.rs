@@ -31,6 +31,10 @@ fn fr(key: &str) -> Option<String> {
     render(Locale::Fr, key, None)
 }
 
+fn es(key: &str) -> Option<String> {
+    render(Locale::Es, key, None)
+}
+
 fn ru(key: &str) -> Option<String> {
     render(Locale::Ru, key, None)
 }
@@ -99,6 +103,9 @@ fn windows_language_codes_map_onto_the_catalogues() {
     assert_eq!(Locale::from_code("de-AT"), Some(Locale::De));
     assert_eq!(Locale::from_code("fr"), Some(Locale::Fr));
     assert_eq!(Locale::from_code("fr-CA"), Some(Locale::Fr));
+    assert_eq!(Locale::from_code("es"), Some(Locale::Es));
+    assert_eq!(Locale::from_code("es-419"), Some(Locale::Es));
+    assert_eq!(Locale::from_code("es-MX"), Some(Locale::Es));
     assert_eq!(Locale::from_code("ru"), Some(Locale::Ru));
     assert_eq!(Locale::from_code("ru-RU"), Some(Locale::Ru));
     assert_eq!(Locale::from_code("pt-BR"), Some(Locale::PtBr));
@@ -111,7 +118,8 @@ fn windows_language_codes_map_onto_the_catalogues() {
 fn a_language_without_a_catalogue_yet_reads_english() {
     // Named in a settings file but not translated: English is better than half a window.
     assert_eq!(resolve("ja"), Locale::Ja);
-    assert_eq!(resolve("es"), Locale::En);
+    assert_eq!(resolve("es"), Locale::Es);
+    assert_eq!(resolve("pt-BR"), Locale::En);
     assert_eq!(resolve("zh-Hant"), Locale::ZhHant);
     assert_eq!(resolve("zh-Hans"), Locale::ZhHans);
     assert_eq!(resolve("en"), Locale::En);
@@ -253,6 +261,18 @@ fn french_uses_its_own_words_and_its_own_plurals() {
     assert_eq!(fr("status-read-only").as_deref(), Some("Lecture seule"));
     assert_eq!(plural(Locale::Fr, 1.0), "Journal des messages · 1 message");
     assert_eq!(plural(Locale::Fr, 3.0), "Journal des messages · 3 messages");
+}
+
+#[test]
+fn spanish_uses_its_own_words_and_its_own_plurals() {
+    // Windows Spanish: Archivo/Edición/Ver/Deshacer/Rehacer; wrapping is « Ajuste de línea ».
+    assert_eq!(es("menu-file").as_deref(), Some("Archivo"));
+    assert_eq!(es("menu-edit-undo").as_deref(), Some("Deshacer"));
+    assert_eq!(es("menu-file-save_as").as_deref(), Some("Guardar como…"));
+    assert_eq!(es("view-wrap").as_deref(), Some("Ajuste de línea"));
+    assert_eq!(es("status-read-only").as_deref(), Some("Solo lectura"));
+    assert_eq!(plural(Locale::Es, 1.0), "Registro de mensajes · 1 mensaje");
+    assert_eq!(plural(Locale::Es, 3.0), "Registro de mensajes · 3 mensajes");
 }
 
 #[test]
