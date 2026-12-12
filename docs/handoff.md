@@ -2211,3 +2211,37 @@ ar/he 镜像界面与 th/hi（换行与整形另立工程）。
 
 门禁：`cargo fmt --check`、`clippy --all-targets -D warnings`、`cargo test` 全绿（1482 passed）。
 本批提交：`5be02ac`（宽度与勾）、`6bc1beb`（字体回退）。
+
+## 六十八、2026-12-12 韩文窗口里的中文方块、语言行的箭头位置
+
+- **「到底是哪边不正常」：文档那条链，不是韩文字体。** 上一轮把「按语言换字体」做成
+  「读者自己的字面优先」，界面那条链后来补了 msyh/malgun 两个补面，**文档的 sans/serif/mono
+  与粗斜体链没补**，理由是「文档是另一张脸的事」——这个理由错了：文档用什么语言写，跟界面用
+  什么语言毫无关系。实测：Malgun Gothic 有漢字（直、漢 都在）而没有简体字形
+  （汉说们国书电脑网络这那么为什么 全缺），所以韩文窗口读简体中文就是方块；德/法/西/葡/意/俄
+  的界面回退面恰好是 Microsoft YaHei，同一段字就正常——两边看着差异巨大，其实只差这一层。
+- 改法：`scripts`（msyh 与 malgun 两个补面）接到**每一条**链上——`Proportional`、`Monospace`、
+  `sans`/`serif`/`custom`、`bold`/`italic`/`bolditalic`。新测试
+  `a_document_family_draws_the_han_the_reader_s_face_lacks` 在 `Locale::Ko` 下用
+  `Fonts::has_glyphs` 逐族断言「汉字说们国书」；它顺带抓到编辑器的 `Monospace` 链也漏补，
+  所以那一处一并补上（宽度测试看不出缺字，方块有宽度）。
+- **语言行**：原先 `menu_button` 把箭头当按钮的 `right_text`，箭头落在标签和灰色答案列之间，
+  可点的只有标签那一截——读起来是 `界面语言 › ……… 简体中文`，读者要求
+  `界面语言   简体中文 ›` 且整行可点。现在这一行完全自绘（图标槽 + 标签 + 右缘箭头 +
+  箭头左侧的答案列），`allocate_exact_size(width, ROW_H)` 拿整行的 `Sense::click()`，
+  打开用 `egui::containers::menu::SubMenu::new().show(ui, &response, …)`——仍是 egui 自己的
+  子菜单状态机（按、悬停、→ 键、同一时间只开一个），只是不再借它的按钮。箭头由
+  `SubMenuButton::arrow_shape` 画，尺寸 8pt、`ARROW_W = 12` 记进行宽，否则箭头会画到行外被弹窗裁掉。
+  打开时整行保持高亮（读 `MenuState.open_item`），否则读者看不出旁边那张表从哪来。
+  新测试 `a_submenu_row_puts_the_arrow_after_the_answer_and_answers_anywhere` 从帧里的
+  `Shape::Path` 取箭头矩形，断言每支箭头都压在某个答案列右侧、且不越出 `MENU_W`。
+- 实机（`--software` + 隐藏桌面 `PrintWindow`，临时补丁强制展开、拍完回滚不入库）：
+  `docs/img/korean-chinese-before.png`（韩文界面，简体 中文□□、汉字说们国书 全成方块，
+  而 Traditional 漢字說們國書電腦網絡 正常）→ `docs/img/korean-chinese-after.png`（同一段字全部
+  正常，한국어 한글 테스트 也正常）；`docs/img/menu-submenu-arrow.png` 是
+  `界面语言　简体中文 ›`、整行高亮、子菜单 11 个语言名只有 简体中文 打勾。
+- 门禁：`cargo fmt --check`、`clippy --all-targets -D warnings`、`cargo test` 全绿（1484 passed）。
+  **踩坑**：MSYS bash 里 `CARGO_TARGET_DIR=/c/Users/...` 会被原生 cargo 当成 `D:\c\Users\...`
+  （编译 17 分钟后产物落在 `D:\c`，把跑起来的旧二进制当成新版本白查了一轮），要写
+  `CARGO_TARGET_DIR="C:/Users/..."`。
+- 本批提交：`d5ab8fe`（文档链补面）、`cdef2eb`（子菜单行）。
