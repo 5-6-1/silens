@@ -141,7 +141,7 @@ impl App {
                 |name| name.to_string_lossy().into_owned(),
             )
         };
-        let Some(target) = rfd::FileDialog::new().set_file_name(name).save_file() else {
+        let Some(target) = crate::app::ui::file_dialog::save_as(name) else {
             return;
         };
         self.save_as_to(&target);

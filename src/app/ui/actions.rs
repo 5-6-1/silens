@@ -15,7 +15,7 @@ impl App {
                 }
             }
             Action::OpenFile => {
-                if let Some(path) = rfd::FileDialog::new().pick_file() {
+                if let Some(path) = crate::app::ui::file_dialog::pick_file() {
                     self.open(path);
                 }
             }
@@ -26,7 +26,7 @@ impl App {
                 }
             }
             Action::OpenFolder => {
-                if let Some(path) = rfd::FileDialog::new().pick_folder() {
+                if let Some(path) = crate::app::ui::file_dialog::pick_folder() {
                     self.open(path);
                 }
             }

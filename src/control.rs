@@ -157,6 +157,14 @@ pub(crate) fn start() -> Option<Server> {
                     continue;
                 }
             };
+            // A native dialog blocks the frame that would answer, so answer here instead of
+            // forwarding: "the window did not answer" after 20 seconds reads as a hang, and the
+            // truth is that the window is waiting on a person.
+            if let Some(answer) = without_the_window() {
+                let mut stream = stream;
+                let _ = stream.write_all(answer.as_bytes());
+                continue;
+            }
             let (reply_tx, reply_rx) = channel::<String>();
             if requests_tx
                 .send(Request { command: Command::parse(&answered), reply: reply_tx })
@@ -186,6 +194,17 @@ fn read_line(stream: &TcpStream) -> std::io::Result<String> {
     let mut line = String::new();
     BufReader::new(stream).read_line(&mut line)?;
     Ok(line)
+}
+
+/// The answer to a command when the window is waiting on a native dialog.
+///
+/// It starts with `error:` so the shell exit code says "not done", and it says what to do. The
+/// command itself is not forwarded: the frame that would carry it out is the one the dialog is
+/// blocking, and queuing it would fire it at a reader who has moved on.
+pub(crate) fn without_the_window() -> Option<&'static str> {
+    crate::app::ui::dialog::is_open().then_some(
+        "error: a system dialog is open in the window; answer it (or press Esc) and try again\n",
+    )
 }
 
 /// When the process was started as `--cmd <command>`, run it and exit.

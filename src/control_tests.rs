@@ -100,6 +100,23 @@ fn a_port_is_answered_while_its_window_lives() {
     assert!(!super::advertised_port_answers("not a port\n"), "garbage is not answered either");
 }
 
+/// `--cmd` while a native dialog is up used to wait out the 20-second deadline and then blame the
+/// window. The channel now answers on its own thread, at once, and the answer says what to do.
+#[test]
+fn a_command_during_a_native_dialog_is_answered_without_the_window() {
+    let _alone =
+        crate::app::ui::dialog::TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    assert_eq!(super::without_the_window(), None, "nothing is up in a fresh process");
+    let answer = {
+        let _native = crate::app::ui::dialog::Native::open();
+        super::without_the_window().expect("a dialog up means an answer without the window")
+    };
+    assert!(answer.starts_with("error:"), "a refusal, so the shell exit code says not done");
+    assert!(answer.ends_with('\n'), "one line, as the whole protocol promises");
+    assert_eq!(super::exit_code(answer), 1, "and `--cmd` exits 1, not 0");
+    assert!(answer.contains("dialog"), "the sentence names what to answer: {answer}");
+}
+
 /// A window with one text tab, for the answers that read the active tab.
 fn one_tab(text: &str) -> crate::App {
     let mut app = crate::App::new();
