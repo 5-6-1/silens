@@ -2337,7 +2337,7 @@ ar/he 镜像界面与 th/hi（换行与整形另立工程）。
   `GBK`），`App::set_encoding(label)`：**未修改**且是磁盘文件时按新编码重读（`Document::load_text_window_as`
   → `TextData::ensure_window_as`，`reload_tab_as` 复用整条重建路径），**已修改**时只把名字记到
   `TextData::encoding` 上供下次保存（重读会吃掉编辑）。`UTF-8 有损` 不进菜单：它是结论不是选项。
-- **配置名**（第③问）：只在 `CONFIGURES.len() > 1` 时出现，一个配置时那枚药丸纯噪音。
+- **配置名**（第③问）：保留，但从「点一下换下一个」改成**菜单**（列出本标签可切换的配置并勾选当前），一个候选时不出现。判据：8 个配置在 `CONFIGURES` 里，盲循环等于替读者猜他要 JSON 还是 Markdown；而名字本身是他唯一能看到「这个标签正被哪种配置解释」的地方。`cycle_config` 随之删掉，`config_choices()` / `choose_config(index)` 成为唯一入口。
 - **总行数**（第④问）：保留。判据：它是唯一的「文件规模一眼可见」线索，与字符数一起才能说明
   「这文件是宽还是长」；且它替换了旧版状态栏里的「已读 xx%」。
 - **总字符数**（第⑤问）：加了，`facts_text` 末尾 `{ $count } 字` / `{ $count } chars`。计数是整篇
