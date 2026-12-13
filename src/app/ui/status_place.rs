@@ -239,7 +239,12 @@ impl App {
         });
         // Neither the line ending nor the encoding here: both are clickable pills on the strip,
         // and printing them in both places read as two different facts about one file.
-        format!("{dirty}{binary}{read_only}{partial}{tabs}{direction}  ·  {bytes} B{characters}")
+        // Every flag above carries its own trailing separator, so a clean file left a bare `·`
+        // hanging before the size: assemble the head, trim its dot, and lead only when it has one.
+        let head = format!("{dirty}{binary}{read_only}{partial}{tabs}{direction}");
+        let head = head.trim_end_matches(SEP);
+        let lead = if head.is_empty() { "" } else { SEP };
+        format!("{head}{lead}{bytes} B{characters}")
     }
 
     /// Characters in the active document, when counting them is worth the walk it costs.

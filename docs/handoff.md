@@ -2348,3 +2348,22 @@ ar/he 镜像界面与 th/hi（换行与整形另立工程）。
   （`inside` 只有 6/5/7 ms，`cpu` 34/7/10 ms），还原 436/444 ms——全在两次帧之间，是交换链/呈现
   路径（`Surface::configure` 一类），不是我们的绘制。本机是 OpenGL(glow) 后端 + 三块适配器
   （Intel Arc / Honor 虚拟显示 / IddDesk），虚拟显示器上这个数字会更大。
+
+## 七十四、2026-12-13 抓图自检：状态栏开头那个孤零零的 `·`
+
+- **怎么发现的**：把新状态栏真机拍下来看，右侧是 `· 109 B · 57 字    UTF-8    CRLF`——第一个 `·`
+  左边什么都没有。`facts_text` 里每个前缀旗标（未保存／只读／大文件／多标签／RTL）都自带一个
+  尾随 `  ·  `，再由 `format!("{dirty}{binary}...  ·  {bytes} B")` 接一处硬写的分隔符；干净文件
+  所有旗标为空，于是分隔符前面没有东西可分隔。
+- 改法：先拼 `head`，`trim_end_matches(SEP)`，`head` 为空就不加前导分隔符。新测试
+  `a_clean_file_does_not_open_with_a_lone_separator`（`status_tests.rs`）断言不以 `·` 开头、
+  以 `6 B` 开头，且脏标签时 `·` 回来。**注意行预算**：`status_place.rs` 一度 353 行越过 350，
+  注释压到两行后 350 正好卡线。
+- **抓图配方（更新，下次别再踩）**：`--software`（`src/software_shell.rs`）+ PrintWindow 能抓到
+  非白图，但 **PowerShell 进程必须先是 DPI 感知的**：不声明 `SetProcessDPIAware()` 时
+  `GetWindowRect` 返回 1100×720（逻辑），`PrintWindow` 就按这个尺寸给 DC，应用按 2200×1440
+  物理渲染 → 底部被裁掉，看起来像「状态栏没画」。声明后 `GetWindowRect` 得 2200×1440，
+  底部 90 px 裁出来就是完整一行。
+- 另外：**单实例锁按 `%APPDATA%\just-open\control.txt` 认**，所以自检实例用
+  `APPDATA=<临时目录> ./target/release/just-open.exe --software <file>` 起第二份，
+  不会顶掉读者自己那份，也不会偷走控制通道。

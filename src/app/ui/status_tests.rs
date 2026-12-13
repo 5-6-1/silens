@@ -47,6 +47,29 @@ fn a_page_that_is_not_text_names_itself() {
 }
 
 #[test]
+fn a_clean_file_does_not_open_with_a_lone_separator() {
+    // The bug this pins: every flag in the facts carried its own trailing `·`, so a clean file
+    // with no flags rendered `  ·  5 B` — a separator with nothing to its left.
+    let mut app = crate::App::new();
+    app.tabs.push(crate::Document::untitled());
+    app.state.push(crate::TabState {
+        edit: crate::TabEdit {
+            editor: Some(crate::app::doc::Doc::new("alpha\n".to_owned())),
+            ..crate::TabEdit::default()
+        },
+        ..crate::TabState::default()
+    });
+    app.active = 0;
+    let facts = app.facts_text();
+    assert!(!facts.trim_start().starts_with('·'), "no orphan separator: {facts:?}");
+    assert!(facts.trim_start().starts_with("6 B"), "the size leads: {facts:?}");
+    // Once a flag is there, the dot between it and the size comes back.
+    app.state[0].edit.dirty = true;
+    let facts = app.facts_text();
+    assert!(facts.contains(" · "), "a flag and the size are separated: {facts:?}");
+}
+
+#[test]
 fn a_message_keeps_its_own_slot_beside_the_position() {
     let mut app = crate::App::new();
     app.tabs.push(crate::Document::untitled());
