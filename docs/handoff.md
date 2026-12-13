@@ -2323,3 +2323,28 @@ ar/he 镜像界面与 th/hi（换行与整形另立工程）。
 - 这两行的高度只有一个来源（`frame.rs` 的两处 Rect），没有别处硬编码或测试断言，所以是安全的。
 - **没有截图自证**：本机 wgpu 窗口用 PrintWindow 抓出来是白的，之前那轮抓图是临时打补丁才成功，
   不值得为这 12 点再做一次。数值由常量直接决定，请以重启后的肉眼为准。
+
+## 七十三、2026-12-13 状态栏的六问：窗口记住大小、换行与编码可选、字符数
+
+- **默认窗口大小**（用户第①问）：`src/app/view/window_size.rs` 记 `%APPDATA%\just-open\window.txt`
+  （`width = N` / `height = N`）；首帧先压到屏幕 94%×90% 以内再定位，之后每次尺寸变化（>1 s 节流）
+  与关闭时写回。优先级 `JUST_OPEN_SIZE` > 保存值 > `1100×720`。理由：720 逻辑点在高 DPI 笔记本上
+  只有屏幕一半多，但它是「小窗口也读得下 60 行 + 留白」的下限，不是上限；记住用户最后一次的答案
+  比猜一个更准。
+- **换行策略手动选**（第②问前半）：状态栏 `CRLF`/`LF` 药丸改成菜单（`Windows（CRLF）`/`Unix（LF）`），
+  走新的 `App::set_line_endings(bool)`——原来只有 toggle，同值再点会白翻一次。菜单项带勾选。
+- **编码手动选**（第②问后半）：同一排新增编码药丸（`UTF-8` / `UTF-8 BOM` / `UTF-16 LE` / `UTF-16 BE` /
+  `GBK`），`App::set_encoding(label)`：**未修改**且是磁盘文件时按新编码重读（`Document::load_text_window_as`
+  → `TextData::ensure_window_as`，`reload_tab_as` 复用整条重建路径），**已修改**时只把名字记到
+  `TextData::encoding` 上供下次保存（重读会吃掉编辑）。`UTF-8 有损` 不进菜单：它是结论不是选项。
+- **配置名**（第③问）：只在 `CONFIGURES.len() > 1` 时出现，一个配置时那枚药丸纯噪音。
+- **总行数**（第④问）：保留。判据：它是唯一的「文件规模一眼可见」线索，与字符数一起才能说明
+  「这文件是宽还是长」；且它替换了旧版状态栏里的「已读 xx%」。
+- **总字符数**（第⑤问）：加了，`facts_text` 末尾 `{ $count } 字` / `{ $count } chars`。计数是整篇
+  walk，所以按 `(tab, 字节数)` 缓存在 `App::chars`，>4 MB 不计数（那时字节数才是该看的数）。
+- 测试：`naming_an_encoding_reads_the_file_again`（GBK 字节按 UTF-8 读成替换符、再读回「中文」）、
+  `an_edited_tab_keeps_the_encoding_for_its_next_save`（脏标签不重读）。
+- **最大化卡顿的实测口径**（第⑦问）：见 `%TEMP%\just-open-stalls.log` 三行 311/385/417 ms
+  （`inside` 只有 6/5/7 ms，`cpu` 34/7/10 ms），还原 436/444 ms——全在两次帧之间，是交换链/呈现
+  路径（`Surface::configure` 一类），不是我们的绘制。本机是 OpenGL(glow) 后端 + 三块适配器
+  （Intel Arc / Honor 虚拟显示 / IddDesk），虚拟显示器上这个数字会更大。

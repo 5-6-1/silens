@@ -18,3 +18,6 @@ desktop.ini
 
 # Large fixtures produced by scripts/make-fixtures.py
 /tests/fixtures/generated/
+
+# Agent scratch: worktrees and throwaway target dirs
+/.agents/
