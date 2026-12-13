@@ -46,11 +46,12 @@ impl App {
             egui::Stroke::new(1.0, theme::border()),
         );
         let mut x = rect.right();
-        for (icon, command, close) in [
-            ("×", egui::ViewportCommand::Close, true),
-            ("□", egui::ViewportCommand::Maximized(true), false),
-            ("—", egui::ViewportCommand::Minimized(true), false),
-        ] {
+        // The middle button is a toggle: it used to send `Maximized(true)` whatever the window was
+        // already doing, so on a maximized window it asked for the state the window was in and the
+        // button did nothing. The glyph follows the state for the same reason — a maximized window
+        // offering "maximize" is a lie the reader only notices by clicking it.
+        let maximized = ctx.input(|input| input.viewport().maximized.unwrap_or(false));
+        for (icon, close) in [("×", true), ("□", false), ("—", false)] {
             let button = egui::Rect::from_min_max(
                 egui::pos2(x - theme::WINDOW_BTN_W, rect.top()),
                 egui::pos2(x, rect.bottom()),
@@ -66,25 +67,48 @@ impl App {
                     fill,
                 );
             }
-            ui.painter().text(
-                button.center(),
-                egui::Align2::CENTER_CENTER,
-                icon,
-                egui::FontId::proportional(15.0),
-                if response.hovered() && close {
-                    theme::card()
-                } else if close {
-                    theme::text()
-                } else {
-                    theme::text2()
-                },
-            );
+            let ink = if response.hovered() && close {
+                theme::card()
+            } else if close {
+                theme::text()
+            } else {
+                theme::text2()
+            };
+            if icon == "□" && maximized {
+                // Restore, drawn as two overlapping squares rather than a glyph: the font may not
+                // carry "❐", and a missing glyph here is a tofu box in the window's corner.
+                let stroke = egui::Stroke::new(1.0, ink);
+                let back = egui::Rect::from_min_size(
+                    button.center() + egui::vec2(0.5, -4.5),
+                    egui::vec2(8.0, 7.0),
+                );
+                let front = egui::Rect::from_min_size(
+                    button.center() + egui::vec2(-4.5, -1.5),
+                    egui::vec2(8.0, 6.0),
+                );
+                for rect in [back, front] {
+                    ui.painter().rect_stroke(rect, 0.0, stroke, egui::StrokeKind::Inside);
+                }
+            } else {
+                ui.painter().text(
+                    button.center(),
+                    egui::Align2::CENTER_CENTER,
+                    icon,
+                    egui::FontId::proportional(15.0),
+                    ink,
+                );
+            }
             let response = response.on_hover_text(match (close, icon) {
                 (true, _) => i18n::t("win-close-app"),
                 (false, "□") => i18n::t("win-maximize"),
                 _ => i18n::t("win-minimize"),
             });
             if response.clicked() {
+                let command = match (close, icon) {
+                    (true, _) => egui::ViewportCommand::Close,
+                    (false, "□") => egui::ViewportCommand::Maximized(!maximized),
+                    _ => egui::ViewportCommand::Minimized(true),
+                };
                 ctx.send_viewport_cmd(command);
             }
         }

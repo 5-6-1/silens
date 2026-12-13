@@ -7,10 +7,11 @@
 //! button held, how big the window was, how many frames were painted and how many size changes
 //! arrived while it lasted. `JUST_OPEN_STALLS=off` turns it off; any other value is the file.
 //!
-//! A gap only counts while the window manager is resizing the window. An idle window does not ask
-//! for frames, so the gap from the last frame of the previous drag to the first frame of the next
-//! one is five seconds of nothing happening — useful to report only as noise, and it was mistaken
-//! for a freeze twice before this gate existed.
+//! A gap only counts while the window's size is changing — while an edge is dragged, or within
+//! [`RESIZE_GRACE`] of any size change (a maximize is a size change nobody dragged). An idle window
+//! does not ask for frames, so the gap from the last frame of the previous drag to the first frame
+//! of the next one is five seconds of nothing happening — useful to report only as noise, and it
+//! was mistaken for a freeze twice before this gate existed.
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -18,6 +19,13 @@ use std::time::{Duration, Instant};
 
 /// A gap this long with the mouse held is a stall, not the idle wait the shell takes on purpose.
 const THRESHOLD: Duration = Duration::from_millis(300);
+
+/// How long after a size change a gap still counts as caused by it.
+///
+/// A swap chain is rebuilt on the frame after the change, and the shell may take one more frame to
+/// present it: two of those at a 60 Hz budget leaves this much slack before the change stops
+/// explaining a gap.
+const RESIZE_GRACE: Duration = Duration::from_millis(1500);
 
 /// Time between frames, reported when it is long.
 #[derive(Default)]
@@ -31,6 +39,12 @@ pub(crate) struct Stalls {
     moved: u64,
     /// Whether the previous frame ended inside the window manager's resize loop.
     moving: bool,
+    /// When the window last changed size, whatever caused it.
+    ///
+    /// `moving` covers only a drag on our own edges. A maximize or a restore is a size change the
+    /// reader did not drag either, and the stall it can cause — a swap chain rebuilt for a much
+    /// larger surface — went unreported because no edge was held while it happened.
+    last_move: Option<Instant>,
     /// How long the previous frame's own drawing took, and what eframe measured as its CPU time.
     ///
     /// A gap whose `ui` is milliseconds but whose `outside` is seconds says the thread was not
@@ -60,9 +74,12 @@ impl Stalls {
         let moved = std::mem::take(&mut self.moved);
         let gap = now.duration_since(last);
         let was_moving = std::mem::replace(&mut self.moving, moving);
+        let resized = was_moving
+            || moving
+            || self.last_move.is_some_and(|at| now.duration_since(at) < RESIZE_GRACE);
         // Outside a resize, a long gap is the app waiting on purpose: nothing is owed, so nothing
         // is late.
-        if gap < THRESHOLD || !(was_moving || moving) {
+        if gap < THRESHOLD || !resized {
             return;
         }
         // Split the gap the only way that matters: what the frame itself did (`inside`), and what
@@ -108,6 +125,7 @@ impl Stalls {
     /// Note a change of window size, so a stall can say whether the window was being dragged.
     pub(crate) fn moved(&mut self) {
         self.moved += 1;
+        self.last_move = Some(Instant::now());
     }
 }
 
