@@ -139,21 +139,25 @@ impl App {
                 .response
                 .on_hover_text(i18n::t("strip-encoding-hint"));
             }
-            // The pill names the configuration in force and switches to the next one. With a
-            // single configuration it says what the reader already sees and switches to itself.
-            if CONFIGURES.len() > 1 {
-                let config_name =
-                    crate::configure::display_name(CONFIGURES[self.resolved_config()].name());
-                if ui
-                    .add(
-                        egui::Button::new(egui::RichText::new(&config_name).size(10.5))
-                            .frame(false),
-                    )
-                    .on_hover_text(i18n::t("strip-config-hint"))
-                    .clicked()
-                {
-                    self.cycle_config();
-                }
+            // The pill names the configuration in force and lists the ones this tab may switch
+            // to. It used to cycle blindly, which is a guess: a reader who wants JSON wants JSON,
+            // not "the next one after Markdown". With a single candidate it would only say what
+            // the reader already sees, so it is not drawn at all.
+            let choices = self.config_choices();
+            if choices.len() > 1 {
+                let current = self.resolved_config();
+                let config_name = crate::configure::display_name(CONFIGURES[current].name());
+                ui.menu_button(egui::RichText::new(&config_name).size(10.5), |ui| {
+                    for index in choices {
+                        let label = crate::configure::display_name(CONFIGURES[index].name());
+                        if ui.selectable_label(index == current, label).clicked() {
+                            self.choose_config(index);
+                            ui.close();
+                        }
+                    }
+                })
+                .response
+                .on_hover_text(i18n::t("strip-config-hint"));
             }
             ui.label(egui::RichText::new(right_text).size(11.5).color(theme::text3()));
             // hx counts the selections on its status line, and `C` can make that more than one.

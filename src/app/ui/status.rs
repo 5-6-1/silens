@@ -245,32 +245,32 @@ impl App {
         effective
     }
 
-    pub(crate) fn cycle_config(&mut self) {
+    /// The configurations this tab may switch to: the ones its suffix admits, and — in edit mode
+    /// — only the ones that can edit. The strip's menu and the cycle both ask this, so they can
+    /// not disagree about what is on offer.
+    pub(crate) fn config_choices(&self) -> Vec<usize> {
         let suffix = self.active_suffix();
         let editing = matches!(self.mode, Mode::Edit);
-        let choices: Vec<usize> = (0..CONFIGURES.len())
+        (0..CONFIGURES.len())
             .filter(|index| {
                 (self.mappings.admits(*index, suffix.as_deref()) || CONFIGURES[*index].any_suffix())
                     && (!editing || CONFIGURES[*index].aspect().edits())
             })
-            .collect();
-        if choices.len() < 2 {
-            return;
-        }
-        let current = self.resolved_config();
-        let next = choices
-            .iter()
-            .position(|choice| *choice == current)
-            .map_or(choices[0], |position| choices[(position + 1) % choices.len()]);
+            .collect()
+    }
+
+    /// Switch the active tab to configuration `index`: the one door behind the menu beside the
+    /// reader and the cycle a key binding uses.
+    pub(crate) fn choose_config(&mut self, index: usize) {
         if let Some(state) = self.state.get_mut(self.active) {
-            state.file.edit_config = Some(next);
+            state.file.edit_config = Some(index);
         }
         self.render = None;
         // A read-only configuration only needs the window in memory; an editing one needs the
         // whole file, up to the guard. Doing that here — once, at the switch — is what keeps
         // "open instantly, edit deliberately" true.
-        self.reload_for_config(next);
-        let shown = crate::configure::display_name(CONFIGURES[next].name());
+        self.reload_for_config(index);
+        let shown = crate::configure::display_name(CONFIGURES[index].name());
         self.notice_info(i18n::tf("status-config", &[("name", Val::Text(&shown))]));
     }
 }
