@@ -142,10 +142,21 @@ impl App {
     pub(crate) fn reload_tab(
         &mut self, index: usize, path: &std::path::Path, modified: std::time::SystemTime,
     ) -> bool {
+        self.reload_tab_as(index, path, modified, None)
+    }
+
+    /// Rebuild a tab from its file, decoding with `forced` when the reader named an encoding.
+    ///
+    /// Everything else is the same load: the baseline snapshot, the generation and the pending
+    /// flags are what make a reload indistinguishable from a fresh open.
+    pub(crate) fn reload_tab_as(
+        &mut self, index: usize, path: &std::path::Path, modified: std::time::SystemTime,
+        forced: Option<&'static str>,
+    ) -> bool {
         let Ok(mut doc) = Document::open(path) else {
             return false;
         };
-        if doc.load_text_window(0, app::files_window::first_window_bytes()).is_err() {
+        if doc.load_text_window_as(0, app::files_window::first_window_bytes(), forced).is_err() {
             return false;
         }
         let (baseline, crlf) = match doc.data() {

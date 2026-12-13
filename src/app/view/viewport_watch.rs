@@ -13,10 +13,39 @@ pub(crate) fn note(app: &mut crate::App, ctx: &egui::Context) {
         return;
     };
     let size = (size.x as u32, size.y as u32);
+    let mut changed = false;
     if app.viewport_size != Some(size) {
         app.viewport_size = Some(size);
         app.resizes += 1;
         app.stalls.moved();
+        changed = true;
+    }
+    // The first frame is the first time the screen is known, so a remembered size that no longer
+    // fits it is clamped here: opening a window taller than the display is not a preference.
+    if !app.fitted {
+        app.fitted = true;
+        // The monitor in points, taskbar included: the point is that the window fits the screen,
+        // and a window that covers the taskbar is still usable while one taller is not.
+        let screen = ctx
+            .input(|input| input.viewport().monitor_size)
+            .filter(|size| size.x > 0.0 && size.y > 0.0)
+            .unwrap_or(egui::vec2(1280.0, 800.0));
+        let (max_width, max_height) = (screen.x * 0.94, screen.y * 0.90);
+        if size.0 as f32 > max_width || size.1 as f32 > max_height {
+            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(
+                (size.0 as f32).min(max_width),
+                (size.1 as f32).min(max_height),
+            )));
+        }
+    }
+    // Remember the size for the next launch: once a second while it changes, and on the way out.
+    // A drag is a burst of sizes, so writing each one would be a file write per frame.
+    let now = std::time::Instant::now();
+    let due = app.size_written.is_none_or(|at| now.duration_since(at).as_secs_f32() >= 1.0);
+    let closing = ctx.input(|input| input.viewport().close_requested());
+    if (changed && due) || closing {
+        super::window_size::remember((size.0 as f32, size.1 as f32));
+        app.size_written = Some(now);
     }
     if std::env::var_os("JUST_OPEN_TIMING").is_none() {
         return;

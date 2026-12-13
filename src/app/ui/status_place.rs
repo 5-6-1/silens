@@ -190,7 +190,7 @@ impl App {
         } else {
             String::new()
         };
-        let Data::Text(text) = doc.data() else {
+        let Data::Text(_) = doc.data() else {
             let page = self.page_name();
             let shape = self.picture_size(doc);
             return match doc.data() {
@@ -234,15 +234,32 @@ impl App {
                 == crate::text::bidi::Direction::Rtl
         });
         let direction = if rtl { format!("{}{SEP}", i18n::t("status-rtl")) } else { String::new() };
-        // No line ending here: the strip already shows it as a clickable pill, and printing it in
-        // both places read as two different facts about one file.
-        format!(
-            "{dirty}{binary}{read_only}{partial}{tabs}{direction}{}  ·  {} B",
-            // The model decoded the whole file; the window's label is only the slice it reads,
-            // which for a large file may not have been decoded at all.
-            label_of(state.edit.editor.as_ref().map_or(text.encoding, |doc| doc.encoding()),),
-            bytes,
-        )
+        let characters = self.characters(bytes as usize).map_or(String::new(), |count| {
+            format!("{SEP}{}", i18n::tf("status-chars", &[("count", Val::Num(count as f64))]))
+        });
+        // Neither the line ending nor the encoding here: both are clickable pills on the strip,
+        // and printing them in both places read as two different facts about one file.
+        format!("{dirty}{binary}{read_only}{partial}{tabs}{direction}  ·  {bytes} B{characters}")
+    }
+
+    /// Characters in the active document, when counting them is worth the walk it costs.
+    ///
+    /// Counting is linear in the buffer, so the answer is cached against the tab and the byte
+    /// length it was taken at, and a file too large to walk for a status number says nothing at
+    /// all: the byte count beside it is already the number that matters there.
+    fn characters(&self, bytes: usize) -> Option<usize> {
+        const LIMIT: usize = 4 * 1024 * 1024;
+        if bytes > LIMIT {
+            return None;
+        }
+        let editor = self.state.get(self.active)?.edit.editor.as_ref()?;
+        let (tab, counted, value) = self.chars.get();
+        if tab == self.active && counted == bytes {
+            return Some(value);
+        }
+        let count = editor.text().chars().count();
+        self.chars.set((self.active, bytes, count));
+        Some(count)
     }
 
     /// `--cmd status`, as fields a script can split on tabs.

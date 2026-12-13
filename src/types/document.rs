@@ -136,9 +136,16 @@ impl Document {
 
     /// Load only a text window. The previous window is discarded.
     pub fn load_text_window(&mut self, offset: u64, max_len: usize) -> io::Result<()> {
+        self.load_text_window_as(offset, max_len, None)
+    }
+
+    /// The same window, decoded with the encoding the reader named rather than the detected one.
+    pub fn load_text_window_as(
+        &mut self, offset: u64, max_len: usize, forced: Option<&'static str>,
+    ) -> io::Result<()> {
         let Self { data, path, .. } = self;
         match data {
-            Data::Text(text) => text.ensure_window(path, offset, max_len),
+            Data::Text(text) => text.ensure_window_as(path, offset, max_len, forced),
             _ => Err(wrong_kind("text")),
         }
     }

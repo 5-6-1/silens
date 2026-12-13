@@ -521,3 +521,12 @@ aspect-edit = bearbeiten
 json-parse-failed = JSON ließ sich nicht auswerten: { $error }
 outline-untitled = Unbenannt
 md-code-language = Sprache
+
+# The line-ending and character-count parts of the status strip.
+strip-eol-hint = Klicken, um das Zeilenende zu wählen
+strip-eol-crlf = Windows (CRLF)
+strip-eol-lf = Unix (LF)
+status-chars = { $count } Zeichen
+strip-encoding-hint = Klicken, um die Kodierung zu wählen
+status-encoding-read = Die Datei neu als { $name } gelesen
+status-encoding-save-as = Bearbeitet, daher gilt { $name } beim Speichern

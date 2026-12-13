@@ -19,16 +19,25 @@ pub(crate) fn install_panic_log() {
 /// Opening window size in points. `JUST_OPEN_SIZE=760x520` overrides the default,
 /// which matters on a screen too small for 1100x720 at the current scaling.
 pub(crate) fn startup_size() -> [f32; 2] {
-    let Some(spec) = std::env::var_os("JUST_OPEN_SIZE") else {
-        return [1100.0, 720.0];
-    };
-    let spec = spec.to_string_lossy();
-    let Some((width, height)) = spec.split_once('x') else {
-        return [1100.0, 720.0];
-    };
-    match (width.trim().parse(), height.trim().parse()) {
-        (Ok(width), Ok(height)) => [width, height],
-        _ => [1100.0, 720.0],
+    // An explicit size wins: it is what a script or a screenshot run means to say.
+    if let Some(spec) = std::env::var_os("JUST_OPEN_SIZE") {
+        let spec = spec.to_string_lossy();
+        if let Some((width, height)) = spec.split_once('x')
+            && let (Ok(width), Ok(height)) = (width.trim().parse(), height.trim().parse())
+        {
+            return [width, height];
+        }
+        return [
+            crate::app::view::window_size::DEFAULT.0,
+            crate::app::view::window_size::DEFAULT.1,
+        ];
+    }
+    // Otherwise the window the reader left, and on the first launch a size that fits a screen.
+    match crate::app::view::window_size::saved() {
+        Some((width, height)) => [width, height],
+        None => {
+            [crate::app::view::window_size::DEFAULT.0, crate::app::view::window_size::DEFAULT.1]
+        }
     }
 }
 

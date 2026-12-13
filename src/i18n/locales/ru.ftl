@@ -566,3 +566,12 @@ aspect-edit = правка
 json-parse-failed = Не удалось разобрать JSON: { $error }
 outline-untitled = Без имени
 md-code-language = Язык
+
+# The line-ending and character-count parts of the status strip.
+strip-eol-hint = Нажмите, чтобы выбрать перевод строки
+strip-eol-crlf = Windows (CRLF)
+strip-eol-lf = Unix (LF)
+status-chars = { $count } символов
+strip-encoding-hint = Нажмите, чтобы выбрать кодировку
+status-encoding-read = Файл перечитан как { $name }
+status-encoding-save-as = Есть правки: { $name } применится при сохранении

@@ -165,3 +165,53 @@ fn a_notice_never_reaches_the_script_row() {
         assert!(row.starts_with("status\t"), "{row}");
     }
 }
+
+/// Naming an encoding the detector got wrong is a fresh read: the bytes are decoded again with
+/// the name given, and the label follows the choice rather than the guess.
+#[test]
+fn naming_an_encoding_reads_the_file_again() {
+    let dir = std::env::temp_dir().join("just-open-status-encoding");
+    std::fs::create_dir_all(&dir).expect("temp directory");
+    let gbk = dir.join("gbk.txt");
+    // 「中文」 in GB18030, then a newline: bytes UTF-8 cannot read.
+    std::fs::write(&gbk, [0xD6, 0xD0, 0xCE, 0xC4, b'\n']).expect("fixture");
+    let mut app = crate::App::new();
+    app.open(gbk);
+    assert_eq!(app.active_encoding_label(), Some("GBK"), "the detector names GBK");
+    app.set_encoding("UTF-8");
+    assert_eq!(app.active_encoding_label(), Some("UTF-8"), "the choice wins over the guess");
+    let text = match app.tabs[0].data() {
+        crate::Data::Text(text) => text.text.clone(),
+        _ => String::new(),
+    };
+    assert!(text.contains('\u{FFFD}'), "those bytes are not UTF-8: {text:?}");
+    app.set_encoding("GBK");
+    assert_eq!(app.active_encoding_label(), Some("GBK"), "and back again, from the same bytes");
+    let text = match app.tabs[0].data() {
+        crate::Data::Text(text) => text.text.clone(),
+        _ => String::new(),
+    };
+    assert_eq!(text, "中文\n", "the file reads as it was written");
+}
+
+/// A tab with edits has no bytes on disk that describe the screen, so the name is for the save:
+/// re-reading here would throw the edit away.
+#[test]
+fn an_edited_tab_keeps_the_encoding_for_its_next_save() {
+    let dir = std::env::temp_dir().join("just-open-status-encoding-dirty");
+    std::fs::create_dir_all(&dir).expect("temp directory");
+    let file = dir.join("note.txt");
+    std::fs::write(&file, b"first\n").expect("fixture");
+    let mut app = crate::App::new();
+    app.open(file);
+    app.state[0].edit.editor = Some(crate::app::doc::Doc::new("edited text\n".to_owned()));
+    app.note_edit_changed(0);
+    assert!(app.state[0].edit.dirty, "the fixture must be dirty");
+    app.set_encoding("UTF-16 LE");
+    assert_eq!(app.active_encoding_label(), Some("UTF-16 LE"), "the name is kept");
+    let text = match app.tabs[0].data() {
+        crate::Data::Text(text) => text.text.clone(),
+        _ => String::new(),
+    };
+    assert_eq!(text, "first\n", "the buffer was not re-read");
+}

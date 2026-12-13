@@ -427,3 +427,12 @@ aspect-edit = 편집
 json-parse-failed = JSON 을 해석할 수 없습니다: { $error }
 outline-untitled = 제목 없음
 md-code-language = 언어
+
+# The line-ending and character-count parts of the status strip.
+strip-eol-hint = 클릭하여 줄바꿈 선택
+strip-eol-crlf = Windows(CRLF)
+strip-eol-lf = Unix(LF)
+status-chars = { $count }자
+strip-encoding-hint = 클릭하여 인코딩 선택
+status-encoding-read = { $name }(으)로 다시 읽음
+status-encoding-save-as = 편집 중이므로 저장할 때 { $name } 사용

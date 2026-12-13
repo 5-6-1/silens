@@ -122,6 +122,13 @@ pub(crate) struct App {
     pub(crate) viewport_size: Option<(u32, u32)>,
     pub(crate) resizes: u32,
     pub(crate) resize_since: Option<std::time::Instant>,
+    /// When the window size was last written down, so a drag writes once a second, not per frame.
+    pub(crate) size_written: Option<std::time::Instant>,
+    /// Whether the remembered size has been fitted to the screen yet (see `viewport_watch::note`).
+    pub(crate) fitted: bool,
+    /// Characters in the active tab, and the tab and byte length they were counted from: counting
+    /// is a walk of the whole buffer, so it is done once per document and not once per frame.
+    pub(crate) chars: std::cell::Cell<(usize, usize, usize)>,
     /// The one message channel: what the status bar shows and what `--cmd` answers.
     pub(crate) notice: Option<crate::app::notice::Notice>,
     /// The same messages kept, so one that scrolled away can be read again.
@@ -224,6 +231,9 @@ impl App {
             viewport_size: None,
             resizes: 0,
             resize_since: None,
+            size_written: None,
+            fitted: false,
+            chars: std::cell::Cell::new((0, 0, 0)),
             show_shortcuts: false,
             cache: configure::Cache::default(),
             places: crate::app::places::Places::load(),

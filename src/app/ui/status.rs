@@ -1,6 +1,6 @@
 //! The status strip: position, file facts, and the two clickable pills.
 
-use crate::{App, CONFIGURES, Data, Mode};
+use crate::{App, CONFIGURES, Data, Mode, Source};
 
 use crate::i18n::{self, Val};
 
@@ -45,9 +45,63 @@ impl App {
         matches!(doc.data(), Data::Text(_)) && !binary
     }
 
-    /// Switch the file's line endings; the next save writes the new style.
-    pub(crate) fn toggle_line_endings(&mut self) {
-        let to_crlf = !self.active_uses_crlf();
+    /// The active text tab's encoding, as the strip's pill writes it.
+    pub(crate) fn active_encoding_label(&self) -> Option<&'static str> {
+        match self.tabs.get(self.active).map(|doc| doc.data()) {
+            Some(Data::Text(text)) => Some(text.encoding),
+            _ => None,
+        }
+    }
+
+    /// Read the file again with `label` as its encoding, or, when re-reading would throw away
+    /// edits or there is no file, keep the name for the next save.
+    ///
+    /// The two cases are not a shortcut: a file that was mis-detected is the common one (a GBK
+    /// page read as UTF-8 with damage), and the answer there must be a fresh read; a file that has
+    /// been edited has no bytes on disk that describe what is on the screen, so the honest answer
+    /// is that the name applies when it is written.
+    pub(crate) fn set_encoding(&mut self, label: &'static str) {
+        let index = self.active;
+        let current = match self.tabs.get(index).map(|doc| doc.data()) {
+            Some(Data::Text(text)) => text.encoding,
+            _ => return,
+        };
+        if current == label {
+            return;
+        }
+        let dirty = self.state.get(index).is_some_and(|state| state.edit.dirty);
+        let file = match self.tabs.get(index).map(|doc| (doc.is_untitled(), doc.source())) {
+            Some((false, Source::Direct(path))) => Some(path.clone()),
+            _ => None,
+        };
+        if !dirty && let Some(path) = file {
+            let modified = std::fs::metadata(&path)
+                .and_then(|meta| meta.modified())
+                .unwrap_or(std::time::UNIX_EPOCH);
+            if self.reload_tab_as(index, &path, modified, Some(label)) {
+                self.notice_info(i18n::tf(
+                    "status-encoding-read",
+                    &[("name", Val::Str(label.to_owned()))],
+                ));
+                return;
+            }
+        }
+        if let Some(Data::Text(text)) = self.tabs.get_mut(index).map(|doc| doc.data_mut()) {
+            text.encoding = label;
+        }
+        self.notice_info(i18n::tf(
+            "status-encoding-save-as",
+            &[("name", Val::Str(label.to_owned()))],
+        ));
+    }
+
+    /// Write the file's line endings as `crlf`, whatever they were: the strip's menu names both
+    /// styles, so the answer is the choice and not a flip of the current one.
+    pub(crate) fn set_line_endings(&mut self, crlf: bool) {
+        if self.active_uses_crlf() == crlf {
+            return;
+        }
+        let to_crlf = crlf;
         let index = self.active;
         let Some(doc) = self.tabs.get_mut(index) else {
             return;

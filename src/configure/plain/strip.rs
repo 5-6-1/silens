@@ -6,6 +6,11 @@
 use crate::i18n::{self, Val};
 use crate::{App, CONFIGURES, theme};
 
+/// The encodings the strip offers: the answers [`crate::encoding::decode`] can give, in the order
+/// a reader would try them. "UTF-8 有损" is absent on purpose — it reports that the bytes never
+/// decoded cleanly, which is a finding, not a choice.
+const ENCODINGS: [&str; 5] = ["UTF-8", "UTF-8 BOM", "UTF-16 LE", "UTF-16 BE", "GBK"];
+
 /// The two bars' own paint: the readout keeps the chrome shade, the prompt row takes the paper
 /// shade with a hairline at each edge. `prompt` is absent outside helix mode, where nothing is ever
 /// typed on that row.
@@ -101,22 +106,54 @@ impl App {
             // `LF` about a file with no lines at all.
             if self.active_has_text() {
                 let eol_label = if self.active_uses_crlf() { "CRLF" } else { "LF" };
+                // A menu, not a toggle: flipping to "the other one" cannot say which of the two
+                // the reader means, and a file may need the same style it already has.
+                ui.menu_button(egui::RichText::new(eol_label).size(10.5), |ui| {
+                    if ui.button(i18n::t("strip-eol-crlf")).clicked() {
+                        self.set_line_endings(true);
+                        ui.close();
+                    }
+                    if ui.button(i18n::t("strip-eol-lf")).clicked() {
+                        self.set_line_endings(false);
+                        ui.close();
+                    }
+                })
+                .response
+                .on_hover_text(i18n::t("strip-eol-hint"));
+            }
+            // The encoding is the other half of "how the bytes are read". Same shape as the
+            // line-ending pill, but the list is the detector's own answers: naming one is how a
+            // reader overrules a wrong guess instead of deleting the replacement characters.
+            if let Some(label) = self.active_encoding_label() {
+                // `label_of` is what turns the two states the detector reports ("二进制",
+                // "UTF-8 有损") into words; a codec name passes through untouched.
+                let shown = crate::app::ui::status_place::label_of(label);
+                ui.menu_button(egui::RichText::new(shown).size(10.5), |ui| {
+                    for option in ENCODINGS {
+                        if ui.selectable_label(option == label, option).clicked() {
+                            self.set_encoding(option);
+                            ui.close();
+                        }
+                    }
+                })
+                .response
+                .on_hover_text(i18n::t("strip-encoding-hint"));
+            }
+            // The pill names the configuration in force and switches to the next one. With a
+            // single configuration it says what the reader already sees and switches to itself.
+            if CONFIGURES.len() > 1 {
+                let config_name =
+                    crate::configure::display_name(CONFIGURES[self.resolved_config()].name());
                 if ui
-                    .add(egui::Button::new(egui::RichText::new(eol_label).size(10.5)).frame(false))
-                    .on_hover_text(i18n::t("strip-crlf-hint"))
+                    .add(
+                        egui::Button::new(egui::RichText::new(&config_name).size(10.5))
+                            .frame(false),
+                    )
+                    .on_hover_text(i18n::t("strip-config-hint"))
                     .clicked()
                 {
-                    self.toggle_line_endings();
+                    self.cycle_config();
                 }
-            }
-            let config_name =
-                crate::configure::display_name(CONFIGURES[self.resolved_config()].name());
-            if ui
-                .add(egui::Button::new(egui::RichText::new(&config_name).size(10.5)).frame(false))
-                .on_hover_text(i18n::t("strip-config-hint"))
-                .clicked()
-            {
-                self.cycle_config();
             }
             ui.label(egui::RichText::new(right_text).size(11.5).color(theme::text3()));
             // hx counts the selections on its status line, and `C` can make that more than one.

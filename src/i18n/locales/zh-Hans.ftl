@@ -427,3 +427,12 @@ aspect-edit = 编辑
 json-parse-failed = JSON 解析失败：{ $error }
 outline-untitled = 无标题
 md-code-language = 语言
+
+# The line-ending and character-count parts of the status strip.
+strip-eol-hint = 点击选择换行符
+strip-eol-crlf = Windows（CRLF）
+strip-eol-lf = Unix（LF）
+status-chars = { $count } 字
+strip-encoding-hint = 点击选择编码
+status-encoding-read = 已按 { $name } 重新读取
+status-encoding-save-as = 有未保存的修改，保存时使用 { $name }

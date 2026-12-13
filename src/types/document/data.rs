@@ -87,9 +87,26 @@ impl TextData {
     pub fn ensure_window(
         &mut self, source: &Source, offset: u64, max_len: usize,
     ) -> io::Result<()> {
+        self.ensure_window_as(source, offset, max_len, None)
+    }
+
+    /// The same load, with the encoding named instead of detected.
+    ///
+    /// A reader who says "this is GBK" is overruling a guess, not asking for a second detector:
+    /// the bytes are read again and decoded with the name given, and the name is kept so the
+    /// next save writes the file back the way they asked.
+    pub fn ensure_window_as(
+        &mut self, source: &Source, offset: u64, max_len: usize, forced: Option<&'static str>,
+    ) -> io::Result<()> {
         let bytes = source.read_range(offset, max_len)?;
 
-        let (text, encoding, consumed) = decode(&bytes);
+        let (text, encoding, consumed) = match forced {
+            Some(label) => {
+                let text = decode_with(&bytes, label);
+                (text, label, bytes.len())
+            }
+            None => decode(&bytes),
+        };
         let eof = offset.saturating_add(consumed as u64) >= source.len()?;
         self.crlf = bytes.windows(2).any(|pair| pair == b"\r\n");
         self.text = text;

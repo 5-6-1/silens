@@ -427,3 +427,12 @@ aspect-edit = 編集
 json-parse-failed = JSON を解析できません：{ $error }
 outline-untitled = 無題
 md-code-language = 言語
+
+# The line-ending and character-count parts of the status strip.
+strip-eol-hint = クリックして改行コードを選ぶ
+strip-eol-crlf = Windows（CRLF）
+strip-eol-lf = Unix（LF）
+status-chars = { $count } 文字
+strip-encoding-hint = クリックして文字コードを選ぶ
+status-encoding-read = { $name } として読み直しました
+status-encoding-save-as = 編集中のため、保存時に { $name } を使います

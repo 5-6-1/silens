@@ -43,6 +43,7 @@ pub(crate) mod viewer_wheel;
 pub(crate) mod viewer_xscroll;
 pub(crate) mod viewport_watch;
 pub(crate) mod visual_width;
+pub(crate) mod window_size;
 pub(crate) mod wrap;
 pub(crate) mod wrap_hold;
 pub(crate) mod wrap_map;
