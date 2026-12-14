@@ -10,19 +10,14 @@ impl App {
         let rect = ui.max_rect();
         ui.painter().rect_filled(rect, 0.0, theme::band());
 
-        // Product mark on the left: a placeholder badge until a real icon lands.
+        // Product mark on the left: the bundled S. icon, drawn from the same asset as the exe.
         let logo = egui::Rect::from_center_size(
             egui::pos2(rect.left() + 18.0, rect.center().y),
-            egui::vec2(20.0, 20.0),
+            egui::vec2(24.0, 24.0),
         );
-        theme::paint_chip(ui.painter(), logo, theme::accent());
-        ui.painter().text(
-            logo.center(),
-            egui::Align2::CENTER_CENTER,
-            "J",
-            egui::FontId::proportional(13.0),
-            theme::card(),
-        );
+        egui::Image::new(egui::include_image!("../../../assets/icon-256.png"))
+            .fit_to_exact_size(logo.size())
+            .paint_at(ui, logo);
 
         let drag =
             ui.interact(rect, egui::Id::unique("caption-drag"), egui::Sense::click_and_drag());
