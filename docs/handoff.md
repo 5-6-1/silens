@@ -980,7 +980,7 @@ B23 折叠没有视觉标记（`src/app/edit/fold_gutter.rs::marker` 一直在�
 
 **A19 的另一半**也在同一次里补上：大纲与其它列表行的长文本原来硬截断、没有下半句，现在 `src/app/ui/outline_panel.rs::row` 用 `layout_no_wrap` 量出宽度，超出就 `on_hover_text(text)`——行高仍是一行，但声明写得再长也能读完。（A19 的「固定 320 px 不可拖」早前已修：`frame.rs` 的 `outline_width.clamp(160.0, 520.0)` + 5 点拖拽柄。）
 
-**验证**：`cargo fmt --check`、clippy `-D warnings`、`cargo test --locked`（**8 lib + 1316 bin / 2 ignored**）全过；debug 实机在 `1000×700` 窗口里造了 15 条消息，确认一屏 13 行、可滚、`错误` 与 `提示` 两行一眼分开、右键「复制这一条」后 `Get-Clipboard` 拿到的正是完整那句 `C:\Users\yanho\AppData\Local\Temp\f9\nope.md: 系统找不到指定的文件。 (os error 2)`。release 重建：18,101,248 字节，sha256 `4AF63188E9AAD3AD83A30DB581F709F6DB1C014D9FEAC036D68B3D55668EF76C`（2026-12-03 21:20）。
+**验证**：`cargo fmt --check`、clippy `-D warnings`、`cargo test --locked`（**8 lib + 1316 bin / 2 ignored**）全过；debug 实机在 `1000×700` 窗口里造了 15 条消息，确认一屏 13 行、可滚、`错误` 与 `提示` 两行一眼分开、右键「复制这一条」后 `Get-Clipboard` 拿到的正是完整那句 `C:\Users\someone\AppData\Local\Temp\f9\nope.md: 系统找不到指定的文件。 (os error 2)`。release 重建：18,101,248 字节，sha256 `4AF63188E9AAD3AD83A30DB581F709F6DB1C014D9FEAC036D68B3D55668EF76C`（2026-12-03 21:20）。
 
 ## 二十四、2026-12-03 一根只有一个按钮的栏不叫栏，长路也不该挤走位置（`c1c84b9`、`ba2ed0e`）
 
@@ -988,7 +988,7 @@ B23 折叠没有视觉标记（`src/app/edit/fold_gutter.rs::marker` 一直在�
 
 **A4 是另一处同类的错位**：保存成功会把整条路径写进状态栏，而这条消息和「行/列」共用一行左段，路径一长，位置就只剩开头几个字。消息本来就有自己的槽位（`status_text()` 返回三元组，位置永远在第一个），真正的问题是那条 label 会换行、会撑宽。现在 `src/configure/plain/strip.rs` 的消息用 `egui::Label::new(...).truncate()`，超宽以省略号收尾，全文进 tooltip；位置文字在它之前画，不再被推。消息自己会走（`notice::life`：Info 8 秒、Error 15 秒），日志里留全文。
 
-**验证**：`cargo fmt --check`、clippy `-D warnings`、`cargo test --locked`（**8 lib + 1316 bin / 2 ignored**）全过；`src/gui/gui_toolbar_tests.rs::every_configured_tool_draws_a_button` 原来断言 `find` 不画东西，改成「save/undo/redo 不画、find 与 goto 同宽、wrap 也是按钮」。实机（debug，`1000×700`，`tools = goto,find,wrap`）：菜单栏中间出现三个图标（跳行、查找、折行）；`C-s` 之后状态栏是 `1:1 · 6 行　已保存 C:\\Users\\yanho\\AppData\\Local\\Temp\\f9\\a.md`，位置在最左没有被挤；再打开一条 110 字符长路径的文件保存，整行仍是一行、右侧 `默认 LF` 与 `UTF-8` 不受影响。release 重建：18,101,760 字节，sha256 `e9ccd6ca37f97b6f7596549cdcf68ecc9890bd9492113a8a8a483835473131f9`（2026-12-03 21:56）。
+**验证**：`cargo fmt --check`、clippy `-D warnings`、`cargo test --locked`（**8 lib + 1316 bin / 2 ignored**）全过；`src/gui/gui_toolbar_tests.rs::every_configured_tool_draws_a_button` 原来断言 `find` 不画东西，改成「save/undo/redo 不画、find 与 goto 同宽、wrap 也是按钮」。实机（debug，`1000×700`，`tools = goto,find,wrap`）：菜单栏中间出现三个图标（跳行、查找、折行）；`C-s` 之后状态栏是 `1:1 · 6 行　已保存 C:\\Users\\someone\\AppData\\Local\\Temp\\f9\\a.md`，位置在最左没有被挤；再打开一条 110 字符长路径的文件保存，整行仍是一行、右侧 `默认 LF` 与 `UTF-8` 不受影响。release 重建：18,101,760 字节，sha256 `e9ccd6ca37f97b6f7596549cdcf68ecc9890bd9492113a8a8a483835473131f9`（2026-12-03 21:56）。
 
 ## 二十五、2026-12-03 那张问「要不要保存」的卡片，现在说清楚会丢什么（`9e8b5e6`）
 
@@ -2444,9 +2444,20 @@ ar/he 镜像界面与 th/hi（换行与整形另立工程）。
 - 窗口左上角/任务栏的图标由 `src/text/renderer.rs` 的 `app_icon()` 用 `include_bytes!("../../assets/icon-256.png")`
   解码后塞进 `egui::IconData`，经 `ViewportBuilder::with_icon` 生效（egui 默认图标是黑底白字「e」）；
   单测 `the_app_icon_is_the_bundled_transparent_mark` 钉住 256×256、透明边角。窗口内标题栏那个
-  占位 `J` 徽记不在本次范围，下一轮随标题栏一起换。
+  占位 `J` 徽记不在本次范围，下一轮随标题栏一起换（已由第七十八节完成）。
 - 可执行文件的图标与文件属性由根目录 `build.rs` + 构建依赖 `winresource` 0.1.31 嵌入：
   `set_icon("assets/icon.ico")`，`FileDescription`/`ProductName` 都是 `Silens`，
   `OriginalFilename` 为 `silens.exe`；`cargo build --offline` 后从 `target/debug/silens.exe`
   用 `ExtractAssociatedIcon` 取出 32×32 核对过是同一个 S。依赖登记在 `docs/dependencies.md`
   「构建期依赖」。
+
+## 七十八、2026-12-15 标题栏左上角图标、CI 与 GitHub 发布
+
+- `src/app/ui/tabs.rs` 的占位 `J` 徽记换成
+  `egui::Image::new(egui::include_image!("../../../assets/icon-256.png"))`，在标题栏左缘画
+  24×24 逻辑点的透明底 S.；和 exe 图标用同一个 `assets/icon-256.png`。图片加载器在
+  `src/text/renderer.rs` 与 `src/software_shell.rs` 启动时已安装。`--software` 临时配置实机
+  PrintWindow 抓图核对过左上角显示 S.（抓图脚本与图只在 `.agents/`，未入库）。
+- 新增 `.github/workflows/ci.yml`：`windows-latest` 上 checkout、stable 工具链（rustfmt/clippy）、
+  缓存后跑 `scripts/check.ps1`，push `main` 与 PR 触发；README 同步去掉「No CI」字样。
+- 文档里的本机用户名 `yanho` 脱敏成 `someone`（`docs/handoff.md` 两处、`docs/helix-parity.md` 三处）。

@@ -455,7 +455,7 @@ hx 的 `C` 是 `copy_selection_on_next_line`：把当前选区原样复制到下
 `primary_index` 指向主选区的副本，所以光标跟着往下走，`A-,` 删掉的也是最后一行那个选区。
 （`C ,` 实测把 `Z` 留在第二行，`C C A-,` 留下前两行的 `Z`。）
 
-pty 实测（`/home/yanho/hxpty.py`，`one\ntwo\nthree\n`）：`C` 本身不动文本；`C d` 得到
+pty 实测（`/home/someone/hxpty.py`，`one\ntwo\nthree\n`）：`C` 本身不动文本；`C d` 得到
 `ne\nwo\nthree\n`（两个光标各删一个字符）；`C C d` 得到 `ne\nwo\nhree\n`（三个光标）；
 `v l C d` 得到 `e\no\nthree\n`（两字符的选区被复制下去，一起删）。
 
@@ -513,7 +513,7 @@ hx 的块状光标只有一个样子：选中一个字符时，那块就是光�
 `no selections remaining`），`merge_selections` 并成一个跨所有选区的范围，
 `merge_consecutive_selections` 只并 `prev.to() == curr.from()` 的相邻选区。
 
-实测（`/home/yanho/hxpty.py`；`i Z Esc` 会在每个光标处写一个 `Z`，所以从存盘内容就能看出有几个选区）：
+实测（`/home/someone/hxpty.py`；`i Z Esc` 会在每个光标处写一个 `Z`，所以从存盘内容就能看出有几个选区）：
 
 | text | keys | 之后 |
 |---|---|---|
@@ -643,7 +643,7 @@ hx 的 `s` 是 `select_regex`：它在**每个现有选区内部**跑一次正�
 提示行上的模式每敲一个字符就在当前选区上重算一次（hx 的 `PromptEvent::Update`），`Esc` 把
 选区还原成打开提示时的样子（hx 的 `snapshot`），非法正则则保留选区并在同一行给出 `regex` 的报错。
 
-pty 实测（`/home/yanho/hxpty.py`，键之间用空格分开，回车写作 `Enter`）：
+pty 实测（`/home/someone/hxpty.py`，键之间用空格分开，回车写作 `Enter`）：
 
 | text | keys | 之后 |
 |---|---|---|
