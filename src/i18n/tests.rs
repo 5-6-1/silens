@@ -53,8 +53,8 @@ fn every_shipped_catalogue_defines_the_same_keys() {
 fn the_same_key_reads_in_each_language() {
     assert_eq!(en("menu-file").as_deref(), Some("File"));
     assert_eq!(zh("menu-file").as_deref(), Some("文件"));
-    assert_eq!(en("menu-edit-find").as_deref(), Some("Find / Replace"));
-    assert_eq!(zh("menu-edit-find").as_deref(), Some("查找 / 替换"));
+    assert_eq!(en("menu-edit-find").as_deref(), Some("Find and Replace"));
+    assert_eq!(zh("menu-edit-find").as_deref(), Some("查找与替换"));
 }
 
 #[test]

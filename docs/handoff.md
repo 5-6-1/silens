@@ -2390,3 +2390,30 @@ ar/he 镜像界面与 th/hi（换行与整形另立工程）。
 - 文档：README、`docs/*`（`docs/handoff.md` 的历史条目保留旧名，只加顶部提示）、`本项目.md`。
 - **故意没动**：`scripts/make-fixtures.py` 与 `tests/data` 中的示例文本——那是「被打开的文件内容」，不是产品标识；改它会改变 fixture 字节数、连累一批断言。
 - 界面文案（11 种语言）里没有产品名（只出现在日志路径），所以无需重译。
+
+## 七十六、2026-12-15 菜单文案：四处的实际改动（已提交）
+
+上一轮我列了一张六条的「菜单文字体检」表，被读者逐条驳回，正确的是：
+
+- **「目录」和「符号大纲」是两个不同的面板**：`menu-outline`（`src/app/ui/menu.rs:23`）是左边文件侧栏的开关
+  （Ctrl+B，没开会话时先选文件夹），`view-outline`（`src/app/ui/menu_view.rs:58`）是 `toggle_outline()`
+  （`src/app/ui/outline_panel.rs:191`）的符号大纲面板。名字不同是对的，**不是同一件事，不改**。
+- **Helix 键位不提供帮助**是设计，不是遗漏：键位组合无穷多，帮不完。帮助菜单不动。
+- 「大文件自动载入」的完整含义是**首次打开大文件时在后台把它整份载入**（`settings.auto_load_large`，
+  关掉会取消在途读取，见 `src/app/ui/menu_view.rs:134-151`），所以标签要说出「整份载入」而不是「自动」。
+
+实际改了三份语言、四个键（其余八种语言措辞是它们自己的，不动；en/zh-Hant 同步以保持平行）：
+
+| 键 | en | zh-Hans | zh-Hant |
+|---|---|---|---|
+| `menu-edit-find` | Find and Replace | 查找与替换 | 尋找與取代 |
+| `view-fold` | Fold/unfold this block | 折叠/展开当前块 | 摺疊/展開目前區塊 |
+| `view-large-file` | Load large files whole（保留） | 打开大文件时整份载入 | 開啟大檔案時整份載入 |
+| `view-on-top` | Always on top（保留） | 总在最前 | 總在最前 |
+
+理由只有两条，其余别动：中文里用「与/和」连接两个动作，不照搬西文的空格斜杠（`查找 / 替换` → `查找与替换`）；
+「永远置顶」是直译，Windows 惯用语是「总在最前」。`view-fold` 只去了斜杠两边的空格——一项里写两个动作是对的，
+它就是一个开关，不需要拆。
+
+`src/i18n/tests.rs:52-55` 的样例断言跟着改了（那个测试钉住两条原文，改文案必须同步，否则 `the_same_key_reads_
+in_each_language` 会红）。
