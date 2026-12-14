@@ -58,8 +58,9 @@ cargo clippy --all-targets --locked -- -D warnings
 cargo test --locked
 ```
 
-No CI is configured yet; `scripts/check.ps1` is the single entry point a future CI would
-call. The gate is green; keep it that way before each commit. The suite is about 1,500 cases
+GitHub Actions runs that same gate on `windows-latest` for every push to `main` and every
+pull request (`.github/workflows/ci.yml`). The gate is green; keep it that way before each
+commit. The suite is about 1,500 cases
 across the library and binary targets; the only ignored cases are the two benchmarks.
 `src/limits_tests.rs` is part of the suite, so the 350-line budget and the "only `geometry.rs`
 turns pixels into rows" rule fail a test the moment a change crosses them.
@@ -118,7 +119,6 @@ The text model (`vendor/zed/text`, `rope`, `clock`) is GPL-3.0-or-later, so a di
 is a GPL work; this program says so instead of claiming otherwise. Our own source stays
 additionally available under MIT OR Apache-2.0 ([`LICENSE-MIT`](./LICENSE-MIT),
 [`LICENSE-APACHE`](./LICENSE-APACHE)) for anyone taking a piece of it out of the tree.
-
 
 
 
