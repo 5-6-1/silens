@@ -2050,40 +2050,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "just-open"
-version = "0.1.0"
-dependencies = [
- "arboard",
- "clock",
- "csv",
- "eframe",
- "egui",
- "egui-winit",
- "egui_extras",
- "encoding_rs",
- "fluent-bundle",
- "fluent-syntax",
- "hdrshot-egui-backend",
- "image",
- "memmap2",
- "pulldown-cmark",
- "regex",
- "resvg",
- "rfd",
- "rope",
- "serde_json",
- "softbuffer",
- "syntect",
- "sys-locale",
- "text",
- "two-face",
- "unic-langid",
- "unicode-bidi",
- "winit",
- "zip",
-]
-
-[[package]]
 name = "khronos-egl"
 version = "6.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3653,6 +3619,40 @@ checksum = "c4db69cba1110affc0e9f7bcd48bbf87b3f4fc7c61fc9155afd4c469eb3d6c1b"
 dependencies = [
  "errno",
  "libc",
+]
+
+[[package]]
+name = "silens"
+version = "0.1.0"
+dependencies = [
+ "arboard",
+ "clock",
+ "csv",
+ "eframe",
+ "egui",
+ "egui-winit",
+ "egui_extras",
+ "encoding_rs",
+ "fluent-bundle",
+ "fluent-syntax",
+ "hdrshot-egui-backend",
+ "image",
+ "memmap2",
+ "pulldown-cmark",
+ "regex",
+ "resvg",
+ "rfd",
+ "rope",
+ "serde_json",
+ "softbuffer",
+ "syntect",
+ "sys-locale",
+ "text",
+ "two-face",
+ "unic-langid",
+ "unicode-bidi",
+ "winit",
+ "zip",
 ]
 
 [[package]]

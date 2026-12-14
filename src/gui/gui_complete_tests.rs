@@ -31,7 +31,7 @@ fn frame_at(ctx: &egui::Context, app: &mut crate::App, events: Vec<Event>, at: u
 
 /// A document with "alp" typed at the end of the first line, and the list open on it.
 fn typed() -> (egui::Context, crate::App) {
-    let path = fixture_dir("just-open-complete").join("typed.rs");
+    let path = fixture_dir("silens-complete").join("typed.rs");
     std::fs::write(&path, "use std::fmt;\nfn alpha() -> usize { 1 }\n").expect("the fixture");
     let mut app = crate::App::new();
     app.open(path);
@@ -74,7 +74,7 @@ fn a_tab_takes_the_candidate_and_nothing_else() {
 
 #[test]
 fn a_tab_that_indents_is_still_a_tab_without_a_list() {
-    let path = fixture_dir("just-open-complete").join("plain.rs");
+    let path = fixture_dir("silens-complete").join("plain.rs");
     std::fs::write(&path, "use std::fmt;\n").expect("the fixture");
     let mut app = crate::App::new();
     app.open(path);
@@ -92,7 +92,7 @@ fn a_tab_that_indents_is_still_a_tab_without_a_list() {
 /// space then Ctrl+Z popped a word list out of nowhere.
 #[test]
 fn an_undo_does_not_open_a_list() {
-    let path = fixture_dir("just-open-complete").join("undone.rs");
+    let path = fixture_dir("silens-complete").join("undone.rs");
     std::fs::write(&path, "use std::fmt;\nfn alpha() -> usize { 1 }\n").expect("the fixture");
     let mut app = crate::App::new();
     app.open(path);
@@ -124,7 +124,7 @@ fn undo() -> Vec<Event> {
 fn a_tab_away_from_the_margin_steps_in_where_the_caret_is() {
     // JetBrains' Tab is an insert, not a line operation: at the end of a line it leaves spaces
     // there, and the caret keeps the place it had.
-    let path = fixture_dir("just-open-complete").join("tail.rs");
+    let path = fixture_dir("silens-complete").join("tail.rs");
     std::fs::write(&path, "use std::fmt;\n").expect("the fixture");
     let mut app = crate::App::new();
     app.open(path);

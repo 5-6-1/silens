@@ -16,7 +16,7 @@ pub(crate) fn write_atomically(path: &std::path::Path, bytes: &[u8]) -> std::io:
     let name = path
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "just-open".to_owned());
+        .unwrap_or_else(|| "silens".to_owned());
     temporary.set_file_name(format!(".{name}.{}.tmp", std::process::id()));
     if let Err(error) = std::fs::write(&temporary, bytes) {
         let _ = std::fs::remove_file(&temporary);

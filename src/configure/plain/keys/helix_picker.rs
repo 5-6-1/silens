@@ -12,12 +12,12 @@ use egui::{Align2, Id, Order, vec2};
 use crate::theme;
 
 fn state_id() -> Id {
-    Id::unique("just-open/helix-picker")
+    Id::unique("silens/helix-picker")
 }
 
 /// The path the reader chose, parked for the one frame that opens it.
 fn picked_id() -> Id {
-    Id::unique("just-open/helix-picker-picked")
+    Id::unique("silens/helix-picker-picked")
 }
 
 /// One file the picker offers.

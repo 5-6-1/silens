@@ -37,7 +37,7 @@ Markdown 页面的清单已经清空（见 [markdown-edit.md](markdown-edit.md)�
 所以默认模式既没有 `Ctrl+D` 也没有 `Ctrl+点击`。
 
 落地情况：新文件 `src/configure/plain/keys/multi.rs` 把游标存在帧自己的临时数据里
-（`Id::unique("just-open/multi-cursors")`，`extras`/`write`/`clear`/`publish`），**不碰 Helix 的私有状态**，
+（`Id::unique("silens/multi-cursors")`，`extras`/`write`/`clear`/`publish`），**不碰 Helix 的私有状态**，
 两边共用同一个绘制列表：`helix_run::others` 现在是「hx 的 others 加上普通模式的那一份」。
 入口两个：`Ctrl+D`（`input.rs::keyboard` 里读每个键自带的 `spelled.command`，先选词再一次一个同词）与
 `Ctrl+点击`（`input.rs::pointer` 里 `command && pressed_now`）。编辑走 `each`：把每个光标和主光标一起

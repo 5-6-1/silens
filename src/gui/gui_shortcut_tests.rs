@@ -125,7 +125,7 @@ fn the_ctrl_table_does_not_shadow_hx() {
 fn control_s_is_hx_save_selection_and_not_a_save() {
     // The tab is a `.txt`, so the plain configuration owns the frame and helix mode is live:
     // a Markdown tab draws its page instead, and the plain chord reader never runs.
-    let path = std::env::temp_dir().join("just-open-shortcut-save.txt");
+    let path = std::env::temp_dir().join("silens-shortcut-save.txt");
     std::fs::write(&path, "one\ntwo\n").expect("a temp file");
     let ctx = egui::Context::default();
     let mut app = app_with("one two", crate::settings::KeyMode::Helix);

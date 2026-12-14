@@ -22,7 +22,7 @@ pub(crate) struct Typing {
 impl Typing {
     pub(crate) fn new() -> Self {
         Self {
-            id: egui::Id::unique("just-open/markdown-typing"),
+            id: egui::Id::unique("silens/markdown-typing"),
             text: String::new(),
             focused: false,
             wanted: false,

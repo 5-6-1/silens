@@ -16,7 +16,7 @@ fn the_settings_file_is_known_by_its_own_path() {
 /// the one the warning stops. The warning then repeated forever.
 #[test]
 fn a_warning_about_an_outside_change_lets_the_next_save_through() {
-    let dir = std::env::temp_dir().join("just-open-tests").join("conflict");
+    let dir = std::env::temp_dir().join("silens-tests").join("conflict");
     std::fs::create_dir_all(&dir).expect("a fixture directory");
     let path = dir.join("changed.txt");
     std::fs::write(&path, "mine\n").expect("a fixture file");

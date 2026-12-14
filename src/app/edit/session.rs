@@ -170,7 +170,7 @@ mod session_tests {
     /// A tab whose file has gone is dropped, and the reader is told instead of counting silently.
     #[test]
     fn a_tab_whose_file_is_gone_is_reported() {
-        let dir = std::env::temp_dir().join("just-open-session-missing");
+        let dir = std::env::temp_dir().join("silens-session-missing");
         std::fs::create_dir_all(&dir).expect("temp directory");
         let there = dir.join("there.txt");
         std::fs::write(&there, "body\n").expect("fixture");
@@ -190,7 +190,7 @@ mod session_tests {
 
     #[test]
     fn a_restored_tab_comes_back_editable() {
-        let dir = std::env::temp_dir().join("just-open-session-mode");
+        let dir = std::env::temp_dir().join("silens-session-mode");
         std::fs::create_dir_all(&dir).expect("temp directory");
         let path = dir.join("back.txt");
         std::fs::write(&path, "plain body\n").expect("fixture");
@@ -207,7 +207,7 @@ mod session_tests {
     /// that configuration, not a read-only stand-in.
     #[test]
     fn a_restored_page_comes_back_as_its_page() {
-        let dir = std::env::temp_dir().join("just-open-session-mode");
+        let dir = std::env::temp_dir().join("silens-session-mode");
         std::fs::create_dir_all(&dir).expect("temp directory");
         let path = dir.join("restored-page.md");
         std::fs::write(&path, "# Head\n\nbody\n").expect("fixture");
@@ -235,7 +235,7 @@ mod session_tests {
     /// case pins that side.
     #[test]
     fn choosing_a_configuration_leaves_the_tab_editable() {
-        let dir = std::env::temp_dir().join("just-open-session-mode");
+        let dir = std::env::temp_dir().join("silens-session-mode");
         std::fs::create_dir_all(&dir).expect("temp directory");
         let path = dir.join("switch.txt");
         std::fs::write(&path, "plain words\n").expect("fixture");
@@ -258,7 +258,7 @@ mod session_tests {
     /// the file came through.
     #[test]
     fn a_file_opened_from_the_directory_comes_up_as_its_page() {
-        let dir = std::env::temp_dir().join("just-open-open-side");
+        let dir = std::env::temp_dir().join("silens-open-side");
         std::fs::create_dir_all(&dir).expect("temp directory");
         let path = dir.join("opened-page.md");
         std::fs::write(&path, "# Head\n\nbody\n").expect("fixture");

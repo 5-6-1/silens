@@ -22,7 +22,7 @@ use super::helix_run::set_message;
 const ESCAPE: &str = "<Esc>";
 
 fn state_id() -> egui::Id {
-    egui::Id::unique("just-open/helix-macros")
+    egui::Id::unique("silens/helix-macros")
 }
 
 /// What is being recorded right now, and which registers are replaying.

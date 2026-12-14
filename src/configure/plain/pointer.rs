@@ -27,7 +27,7 @@ pub(crate) fn pointer(
     let down =
         response.is_pointer_button_down_on() && ui.input(|input| input.pointer.primary_down());
     // Over text the pointer is an I-beam; the gutter is not text, and a drag keeps it while held.
-    let drag_id = egui::Id::unique("just-open/text-drag");
+    let drag_id = egui::Id::unique("silens/text-drag");
     let held = ui.ctx().data(|data| data.get_temp::<bool>(drag_id).unwrap_or(false));
     let pointer = ui.input(|input| input.pointer.interact_pos().or(input.pointer.latest_pos()));
     // Geometry, not hover bookkeeping: `contains_pointer` blinks false for a frame after release.

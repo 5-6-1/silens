@@ -15,7 +15,7 @@ use super::helix::Range;
 use egui::Context;
 
 fn id() -> egui::Id {
-    egui::Id::unique("just-open/multi-cursors")
+    egui::Id::unique("silens/multi-cursors")
 }
 
 /// Bytes one search may read looking for the next occurrence. A 500 MB file would otherwise be

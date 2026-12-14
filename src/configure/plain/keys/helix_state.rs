@@ -10,19 +10,19 @@ use super::helix_menu::Menu;
 use super::helix_search;
 
 fn mode_id() -> egui::Id {
-    egui::Id::unique("just-open/helix")
+    egui::Id::unique("silens/helix")
 }
 
 pub(crate) fn state_id() -> egui::Id {
-    egui::Id::unique("just-open/helix-state")
+    egui::Id::unique("silens/helix-state")
 }
 
 fn menu_id() -> egui::Id {
-    egui::Id::unique("just-open/helix-menu")
+    egui::Id::unique("silens/helix-menu")
 }
 
 fn search_id() -> egui::Id {
-    egui::Id::unique("just-open/helix-search")
+    egui::Id::unique("silens/helix-search")
 }
 
 /// The prompt, the last search and the message for the prompt row.

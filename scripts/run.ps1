@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Build and run just-open in debug mode, forwarding any arguments.
+    Build and run silens in debug mode, forwarding any arguments.
 
 .DESCRIPTION
     Shorthand for `cargo run -- <arguments>` from the repository root.

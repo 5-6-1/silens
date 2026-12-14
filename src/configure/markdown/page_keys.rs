@@ -16,10 +16,10 @@ use super::page_enter;
 use super::page_indent::indentation;
 use super::prefix;
 
-/// Write a line to `%TEMP%\just-open-edit.log`.
+/// Write a line to `%TEMP%\silens-edit.log`.
 pub(super) fn note(message: &str) {
     use std::io::Write;
-    let path = std::env::temp_dir().join("just-open-edit.log");
+    let path = std::env::temp_dir().join("silens-edit.log");
     if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
         let _ = writeln!(file, "{message}");
     }

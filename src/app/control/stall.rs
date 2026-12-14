@@ -3,7 +3,7 @@
 //! A frame that takes long is measured by [`super::perf::Frames`]; a stall is the other shape of
 //! the same complaint: no frame arrives at all for a while, because the shell is stuck somewhere
 //! outside `frame_body` — presenting, resizing the window, waking the event loop. A gap over
-//! [`THRESHOLD`] is appended to `%TEMP%\just-open-stalls.log` with what the app was doing: was a
+//! [`THRESHOLD`] is appended to `%TEMP%\silens-stalls.log` with what the app was doing: was a
 //! button held, how big the window was, how many frames were painted and how many size changes
 //! arrived while it lasted. `JUST_OPEN_STALLS=off` turns it off; any other value is the file.
 //!
@@ -129,7 +129,7 @@ impl Stalls {
     }
 }
 
-/// Where stalls go: `%TEMP%\just-open-stalls.log` unless the environment says otherwise.
+/// Where stalls go: `%TEMP%\silens-stalls.log` unless the environment says otherwise.
 fn chosen_path() -> Option<PathBuf> {
     match std::env::var_os("JUST_OPEN_STALLS") {
         Some(value) if value == "off" => None,
@@ -140,7 +140,7 @@ fn chosen_path() -> Option<PathBuf> {
 }
 
 fn default_path() -> PathBuf {
-    std::env::temp_dir().join("just-open-stalls.log")
+    std::env::temp_dir().join("silens-stalls.log")
 }
 
 #[cfg(test)]
@@ -197,7 +197,7 @@ mod tests {
         stalls.note(false, true, egui::Vec2::new(640.0, 480.0));
         stalls.leave(2.0, Some(3.0));
         stalls.entry = Some(std::time::Instant::now() - std::time::Duration::from_secs(5));
-        let path = std::env::temp_dir().join(format!("just-open-stall-{}.log", std::process::id()));
+        let path = std::env::temp_dir().join(format!("silens-stall-{}.log", std::process::id()));
         stalls.log = Some(path.clone());
         stalls.note(false, true, egui::Vec2::new(640.0, 480.0));
         let written = std::fs::read_to_string(&path).unwrap_or_default();

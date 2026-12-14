@@ -40,6 +40,6 @@ CSV 单元格编辑、跨文件替换、Markdown 方言补到「读得对」为�
 
 `cargo fmt --check` → `cargo clippy --all-targets --locked -- -D warnings` → `cargo test --locked` 全绿 →
 自有 `.rs` ≤350 行 → `git commit -F`（消息文件放 `%TEMP%`，首行 Conventional Commits ≤50 字）→
-release 构建 + `--cmd`/真鼠标复核并留截图 → 还原 `%APPDATA%\just-open\settings.conf`、删崩溃备份与 `未命名`。
+release 构建 + `--cmd`/真鼠标复核并留截图 → 还原 `%APPDATA%\silens\settings.conf`、删崩溃备份与 `未命名`。
 
 失败即红的用例随每个改动一起进；没有「测试先绿、实现随后」。

@@ -72,7 +72,7 @@ pub(crate) fn theme_for(palette: &Palette) -> Theme {
         item("invalid", palette.error),
     ];
     Theme {
-        name: Some("just-open".to_owned()),
+        name: Some("silens".to_owned()),
         author: None,
         settings: ThemeSettings {
             foreground: Some(to_syntect(palette.text)),

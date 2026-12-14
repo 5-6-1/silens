@@ -20,7 +20,7 @@ pub(super) fn shows_text_cursor(over_the_text: bool, held: bool, in_gutter: bool
 /// Whether a selection is being dragged right now: the frame then keeps the I-beam even on passes
 /// that never reach the body (each pass has its own platform output, so a skipped body blinked).
 pub(crate) fn dragging_text(ctx: &egui::Context) -> bool {
-    ctx.data(|data| data.get_temp::<bool>(egui::Id::unique("just-open/text-drag")).unwrap_or(false))
+    ctx.data(|data| data.get_temp::<bool>(egui::Id::unique("silens/text-drag")).unwrap_or(false))
 }
 pub(crate) use crate::app::view::viewer_ime::ime;
 
@@ -288,7 +288,7 @@ fn a_read_only_viewer_copies_but_does_not_paste() {
 #[test]
 fn a_mapped_document_reaches_its_last_row() {
     // The last row of a mapped file is addressable straight from the index: no rope, no copy.
-    let dir = std::env::temp_dir().join("just-open-mapped-keys");
+    let dir = std::env::temp_dir().join("silens-mapped-keys");
     std::fs::create_dir_all(&dir).expect("temp dir");
     let path = dir.join("keys.txt");
     std::fs::write(&path, "one\ntwo\nthree\n").expect("sample");

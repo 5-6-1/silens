@@ -12,7 +12,7 @@ pub(crate) struct DataImages;
 
 impl BytesLoader for DataImages {
     fn id(&self) -> &str {
-        "just-open:data"
+        "silens:data"
     }
 
     fn load(&self, _ctx: &egui::Context, uri: &str) -> BytesLoadResult {

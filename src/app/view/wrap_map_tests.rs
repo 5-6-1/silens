@@ -101,7 +101,7 @@ fn the_map_reports_whether_it_still_matches() {
 #[test]
 fn a_worker_measured_index_matches_the_one_the_frame_measures() {
     // The promise of moving the measurement off the frame: same numbers, different clock.
-    let dir = std::env::temp_dir().join("just-open-wrap-worker");
+    let dir = std::env::temp_dir().join("silens-wrap-worker");
     std::fs::create_dir_all(&dir).expect("temp dir");
     let path = dir.join("rows.txt");
     let line = "this row is long enough to wrap at a narrow width, twice over maybe\n";
@@ -196,7 +196,7 @@ fn a_row_exactly_at_the_cap_is_still_wrapped() {
 
 #[test]
 fn the_worker_reports_the_row_it_could_not_cover() {
-    let dir = std::env::temp_dir().join("just-open-wrap-long");
+    let dir = std::env::temp_dir().join("silens-wrap-long");
     std::fs::create_dir_all(&dir).expect("a place for the sample");
     let path = dir.join("long.txt");
     std::fs::write(&path, format!("{}\nshort\n", "a".repeat(LINE_CAP + 50))).expect("sample");

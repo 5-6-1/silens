@@ -102,7 +102,7 @@ fn backspace_takes_a_letter_back() {
 /// A whole frame: the card opens, Enter is pressed, the tab is renamed.
 #[test]
 fn enter_commits_the_name() {
-    let dir = std::env::temp_dir().join("just-open-rename-frame");
+    let dir = std::env::temp_dir().join("silens-rename-frame");
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("a folder");
     let file = dir.join("old.txt");
@@ -154,7 +154,7 @@ fn the_field_takes_the_focus_and_the_letters() {
 /// The extension rides along: typing a bare stem keeps the tab a Markdown note.
 #[test]
 fn the_extension_stays_unless_a_new_one_is_typed() {
-    let dir = std::env::temp_dir().join("just-open-rename-ext");
+    let dir = std::env::temp_dir().join("silens-rename-ext");
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("a folder");
     let file = dir.join("note.md");

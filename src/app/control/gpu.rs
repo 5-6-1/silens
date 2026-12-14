@@ -16,12 +16,12 @@ static SEEN: AtomicUsize = AtomicUsize::new(0);
 
 /// The file the errors are appended to, beside the panic log.
 pub(crate) fn path() -> std::path::PathBuf {
-    std::env::temp_dir().join("just-open-gpu.log")
+    std::env::temp_dir().join("silens-gpu.log")
 }
 
 /// The stall log, so a freeze and a rejected surface land on one timeline.
 fn stall_path() -> std::path::PathBuf {
-    std::env::temp_dir().join("just-open-stalls.log")
+    std::env::temp_dir().join("silens-stalls.log")
 }
 
 /// The line one error is written as, or nothing once the limit is reached.

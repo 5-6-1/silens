@@ -9,7 +9,7 @@ impl crate::settings::Settings {
     pub(crate) fn body(&self) -> String {
         // Grouped by what changes them: the window, the session, and the per-suffix map that is
         // the real configuration surface. Headings are read back as nothing.
-        let mut text = String::from("# just-open settings\n\n[window]\n");
+        let mut text = String::from("# silens settings\n\n[window]\n");
         text.push_str(&format!("font_size = {}\n", self.font_size));
         if self.font > 0 {
             text.push_str(&format!("font = {}\n", self.font));

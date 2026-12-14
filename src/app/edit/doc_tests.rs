@@ -71,8 +71,7 @@ fn replace_range_swaps_a_whole_range() {
 /// several characters to the right of where the reader left it.
 #[test]
 fn a_mapped_line_reports_character_columns_too() {
-    let path =
-        std::env::temp_dir().join(format!("just-open-mapped-col-{}.txt", std::process::id()));
+    let path = std::env::temp_dir().join(format!("silens-mapped-col-{}.txt", std::process::id()));
     std::fs::write(&path, "第中文行\nab\n").expect("write the fixture");
     let mapped = std::sync::Arc::new(crate::app::mapped::Mapped::open(&path).expect("map it"));
     let doc = Doc::from_mapped(mapped);

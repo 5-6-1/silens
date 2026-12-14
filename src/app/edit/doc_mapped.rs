@@ -165,7 +165,7 @@ mod tests {
     fn a_search_reaches_the_last_bytes_of_a_mapping() {
         // The reader's complaint: the line was on screen and the search said nothing. The query
         // searched a prefix; a deep search has to cover the whole file.
-        let dir = std::env::temp_dir().join("just-open-search-tail");
+        let dir = std::env::temp_dir().join("silens-search-tail");
         std::fs::create_dir_all(&dir).expect("temp dir");
         let path = dir.join("tail.txt");
         let mut text = "filler line of text\n".repeat(600_000);
@@ -187,7 +187,7 @@ mod tests {
     fn a_click_on_a_single_huge_row_is_answered_without_copying_it() {
         // The row is 8 MB of one line: a click at column 100 must not read the other 8 MB, or the
         // same click on a 500 MB row would freeze the window.
-        let dir = std::env::temp_dir().join("just-open-one-row");
+        let dir = std::env::temp_dir().join("silens-one-row");
         std::fs::create_dir_all(&dir).expect("temp dir");
         let path = dir.join("one-row.txt");
         std::fs::write(&path, "x".repeat(8 * 1024 * 1024)).expect("sample");
@@ -203,7 +203,7 @@ mod tests {
     #[test]
     fn a_jump_lands_on_the_requested_row_of_a_mapped_file() {
         // What the jump dialog does: ask the model for row N's byte, not the loaded window's.
-        let dir = std::env::temp_dir().join("just-open-jump");
+        let dir = std::env::temp_dir().join("silens-jump");
         std::fs::create_dir_all(&dir).expect("temp dir");
         let path = dir.join("rows.txt");
         std::fs::write(&path, "a row of text\n".repeat(50_000)).expect("sample");
@@ -226,7 +226,7 @@ mod tests {
     use std::path::PathBuf;
 
     fn sample_path(name: &str, text: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join("just-open-doc-mapped");
+        let dir = std::env::temp_dir().join("silens-doc-mapped");
         std::fs::create_dir_all(&dir).expect("temp dir");
         // Unique per call: the tests run in parallel and must not share a sample file.
         static SAMPLES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);

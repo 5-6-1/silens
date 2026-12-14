@@ -415,7 +415,7 @@ rename = 重新命名
 rename-enter = 重新命名 (Enter)
 cancel-esc = 取消 (Esc)
 window-moved = 視窗移至 { $byte } 位元組附近（大檔案按視窗編輯，跳行/尋找會自動移動視窗）
-frame-skipped = 內部錯誤：這一格畫面被跳過（詳情見 %TEMP%\just-open-panic.log）
+frame-skipped = 內部錯誤：這一格畫面被跳過（詳情見 %TEMP%\silens-panic.log）
 
 config-default = 預設
 config-readonly = 唯讀

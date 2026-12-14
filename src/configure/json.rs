@@ -10,7 +10,7 @@ use crate::i18n::{self, Val};
 use egui::{FontId, RichText, Ui};
 
 use super::{Identity, Render, RenderConfigure, View};
-use just_open::types::document::{Data, Document};
+use silens::types::document::{Data, Document};
 
 /// How many children of one node are drawn before the rest are announced.
 ///

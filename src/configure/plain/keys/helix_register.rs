@@ -142,7 +142,7 @@ impl Registers {
 }
 
 fn state_id() -> Id {
-    Id::unique("just-open/helix-registers")
+    Id::unique("silens/helix-registers")
 }
 
 pub(crate) fn read_state(ctx: &egui::Context) -> Registers {

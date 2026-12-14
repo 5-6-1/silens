@@ -191,7 +191,7 @@ fn the_bottom_of_the_bar_reveals_the_last_row_of_a_mapped_file() {
     use crate::app::mapped::Mapped;
     use crate::app::text_util::visible_rows;
 
-    let dir = std::env::temp_dir().join("just-open-scroll-bottom");
+    let dir = std::env::temp_dir().join("silens-scroll-bottom");
     std::fs::create_dir_all(&dir).expect("temp dir");
     let path = dir.join(format!("rows-{}.txt", std::process::id()));
     let lines = 500_000;
@@ -224,7 +224,7 @@ fn doc_sample() -> Doc {
 
 /// The same rows behind a mapping, which is the case a 500 MB file takes.
 fn mapped_sample() -> Doc {
-    let dir = std::env::temp_dir().join("just-open-band");
+    let dir = std::env::temp_dir().join("silens-band");
     std::fs::create_dir_all(&dir).expect("temp dir");
     let path = dir.join(format!("rows-{}.txt", std::process::id()));
     std::fs::write(&path, "第一行 abc\n第二行 def 目标\n第三行 ghi\n").expect("sample");

@@ -1,7 +1,7 @@
 //! A Model Context Protocol adapter over the control channel.
 //!
 //! MCP is JSON-RPC 2.0 between a host (an editor, an agent) and a server that offers tools and
-//! resources. `just-open --mcp` is that server, speaking newline-delimited JSON on stdin/stdout, and
+//! resources. `silens --mcp` is that server, speaking newline-delimited JSON on stdin/stdout, and
 //! it deliberately contains no behaviour of its own: every call is formatted into one control line
 //! and sent through [`crate::control::send`], which is the same path `--cmd` uses. One
 //! implementation, two encodings — the alternative is a second API that drifts from the first, and
@@ -24,7 +24,7 @@ use crate::mcp_tools::{OPTIONAL, TOOLS};
 /// gets its own version rather than a negotiation failure.
 const PROTOCOL: &str = "2024-11-05";
 const KNOWN: &[&str] = &["2024-11-05", "2025-03-26", "2025-06-18"];
-const SERVER: &str = "just-open";
+const SERVER: &str = "silens";
 
 /// Serve MCP on stdio for one host.
 pub(crate) fn serve() {

@@ -201,7 +201,7 @@ fn clicking_a_menu_row_answers_with_that_rows_action() {
 
 #[test]
 fn a_script_with_no_name_asks_its_first_line() {
-    let dir = std::env::temp_dir().join("just-open-shebang");
+    let dir = std::env::temp_dir().join("silens-shebang");
     std::fs::create_dir_all(&dir).expect("a place for the fixture");
     let path = dir.join("script");
     std::fs::write(&path, "#!/usr/bin/env lua\nprint(1)\n").expect("the fixture");

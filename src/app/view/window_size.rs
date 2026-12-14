@@ -6,7 +6,7 @@
 //! at, and a remembered size the screen can no longer hold is clamped on the first frame (see
 //! `viewport_watch::note`).
 //!
-//! Kept beside the settings (`%APPDATA%\just-open\window.txt`) and not inside them: the settings
+//! Kept beside the settings (`%APPDATA%\silens\window.txt`) and not inside them: the settings
 //! file is the reader's to edit, with their comments in it, and a program that rewrote it every
 //! time a window moved would eat them.
 

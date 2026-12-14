@@ -168,7 +168,7 @@ fn the_tutor_chapters_one_to_six_pass() {
 /// says it about the disk, which the table cannot check.
 #[test]
 fn chapter_one_saves_the_file_it_came_from() {
-    let path = std::env::temp_dir().join(format!("just-open-tutor-1.5-{}.txt", std::process::id()));
+    let path = std::env::temp_dir().join(format!("silens-tutor-1.5-{}.txt", std::process::id()));
     std::fs::write(&path, "abc\n").expect("the case's starting file");
     let ctx = egui::Context::default();
     let mut app = app_on(&path);

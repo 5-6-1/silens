@@ -509,7 +509,7 @@ rename = Umbenennen
 rename-enter = Umbenennen (Eingabe)
 cancel-esc = Abbrechen (Esc)
 window-moved = Fenster in die Nähe von Byte { $byte } verschoben (eine große Datei wird in einem Fenster bearbeitet; Gehe zu Zeile und Suchen schieben es)
-frame-skipped = Interner Fehler: Dieses Bild wurde übersprungen (Einzelheiten in %TEMP%\\just-open-panic.log)
+frame-skipped = Interner Fehler: Dieses Bild wurde übersprungen (Einzelheiten in %TEMP%\\silens-panic.log)
 
 config-default = Standard
 config-readonly = Schreibgeschützt

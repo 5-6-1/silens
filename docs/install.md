@@ -6,7 +6,7 @@
 
 | 文件 | 用途 |
 |---|---|
-| `just-open.exe` | 全部功能，约 19 MB（设计预算是 30 MB，见 `本项目.md` 第 6 节） |
+| `silens.exe` | 全部功能，约 19 MB（设计预算是 30 MB，见 `本项目.md` 第 6 节） |
 | `README.md` | 功能概览与命令行入口 |
 | `docs/install.md` | 本文件 |
 | `LICENSE-GPL` `LICENSE-MIT` `LICENSE-APACHE` | 分发时的许可证正文 |
@@ -21,11 +21,11 @@
 
 ## 第一次运行
 
-双击 `just-open.exe` 打开空窗口，把文件拖进去，或用命令行：
+双击 `silens.exe` 打开空窗口，把文件拖进去，或用命令行：
 
 ```powershell
-.\just-open.exe .\notes.md                 # 以文件为入口
-.\just-open.exe D:\docs                    # 以文件夹为入口，左侧列出该目录
+.\silens.exe .\notes.md                 # 以文件为入口
+.\silens.exe D:\docs                    # 以文件夹为入口，左侧列出该目录
 ```
 
 文件在右侧的编辑面打开，左侧按格式渲染（Markdown / CSV / JSON / SVG / 图片 / zip）。窗口只有一份，
@@ -33,7 +33,7 @@
 
 ## 数据写在哪里
 
-全部在 `%APPDATA%\just-open\`，删掉这个目录即等同于「恢复默认设置并清除历史」：
+全部在 `%APPDATA%\silens\`，删掉这个目录即等同于「恢复默认设置并清除历史」：
 
 | 路径 | 内容 |
 |---|---|
@@ -46,23 +46,23 @@
 
 ## 单实例语义：不阻止，但只有一个能被驱动
 
-同时开两个 just-open 是允许的（第二个是独立窗口，各自的标签互不可见）。区别只在控制通道：
+同时开两个 silens 是允许的（第二个是独立窗口，各自的标签互不可见）。区别只在控制通道：
 
 - 后启动的实例会把自己的端口写进 `control.txt`，`--cmd` / `--mcp` 于是指向它。
 - 先启动的实例每 2 秒重读这个文件，发现写的不是自己且对方端口**还活着**就让出；只有对方端口死了
   才把文件抢回来（`src/control.rs` 的 `readvertise`）。
-- 所以 `just-open --cmd status` 驱动的是**最后启动的那个**窗口。要让脚本驱动固定窗口，先关掉另一个。
+- 所以 `silens --cmd status` 驱动的是**最后启动的那个**窗口。要让脚本驱动固定窗口，先关掉另一个。
 
 ## 卸载
 
-删掉 `just-open.exe`（以及解压目录），再删 `%APPDATA%\just-open\`。没有注册表项，没有开始菜单项，
+删掉 `silens.exe`（以及解压目录），再删 `%APPDATA%\silens\`。没有注册表项，没有开始菜单项，
 没有后台服务，没有自启动。
 
 ## 自己打包
 
 ```powershell
 .\scripts\package.ps1              # 构建、打包、打印 zip 的大小与 sha256
-.\scripts\package.ps1 -SkipBuild   # 复用现有 target\release\just-open.exe
+.\scripts\package.ps1 -SkipBuild   # 复用现有 target\release\silens.exe
 ```
 
-产物在 `dist\just-open-<version>-windows-x64.zip`。版本号取自 `Cargo.toml`，打包脚本不负责改它。
+产物在 `dist\silens-<version>-windows-x64.zip`。版本号取自 `Cargo.toml`，打包脚本不负责改它。

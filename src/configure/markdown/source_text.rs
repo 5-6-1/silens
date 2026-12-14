@@ -2,7 +2,7 @@
 
 use super::super::View;
 use egui::Ui;
-use just_open::types::document::{Data, Source};
+use silens::types::document::{Data, Source};
 use std::path::PathBuf;
 
 /// The text the page draws, and the folder relative images resolve against.

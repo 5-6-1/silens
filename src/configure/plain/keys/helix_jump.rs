@@ -22,15 +22,15 @@ pub(crate) struct Jumps {
 }
 
 fn jumps_id() -> egui::Id {
-    egui::Id::unique("just-open/helix-jumps")
+    egui::Id::unique("silens/helix-jumps")
 }
 
 fn tab_id() -> egui::Id {
-    egui::Id::unique("just-open/helix-tab-now")
+    egui::Id::unique("silens/helix-tab-now")
 }
 
 fn tab_request_id() -> egui::Id {
-    egui::Id::unique("just-open/helix-jump-tab")
+    egui::Id::unique("silens/helix-jump-tab")
 }
 
 /// Which tab the window is showing, published each frame by `viewer_body`.

@@ -16,7 +16,7 @@ pub(crate) struct Last {
 }
 
 fn state_id() -> egui::Id {
-    egui::Id::unique("just-open/helix-repeat")
+    egui::Id::unique("silens/helix-repeat")
 }
 
 /// Keeps the motion for `Alt-.`. hx keeps it after a repeat as well, so the last motion survives

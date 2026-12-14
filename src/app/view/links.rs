@@ -137,8 +137,8 @@ mod tests {
     fn a_file_link_is_a_path_for_this_viewer() {
         // What `uri_for` emits for a relative target on Windows.
         assert_eq!(
-            classify("file:///D:/CS/Rust/just-open/README.md"),
-            Target::File(PathBuf::from("D:/CS/Rust/just-open/README.md"))
+            classify("file:///D:/CS/Rust/silens/README.md"),
+            Target::File(PathBuf::from("D:/CS/Rust/silens/README.md"))
         );
         // Escaped spaces, and a plain POSIX path.
         assert_eq!(

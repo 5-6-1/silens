@@ -4,13 +4,13 @@
     Package the release binary into a distributable zip.
 
 .DESCRIPTION
-    Builds (unless -SkipBuild), stages just-open.exe together with the docs and
-    licences into dist\just-open-<version>-windows-x64\, zips that folder, and
+    Builds (unless -SkipBuild), stages silens.exe together with the docs and
+    licences into dist\silens-<version>-windows-x64\, zips that folder, and
     prints the zip size and SHA-256. The version comes from Cargo.toml; bumping
     it is a separate, deliberate edit.
 
 .PARAMETER SkipBuild
-    Reuse the existing target\release\just-open.exe instead of building.
+    Reuse the existing target\release\silens.exe instead of building.
 
 .EXAMPLE
     .\scripts\package.ps1
@@ -36,7 +36,7 @@ try {
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }
 
-    $exe = Join-Path $root 'target\release\just-open.exe'
+    $exe = Join-Path $root 'target\release\silens.exe'
     if (-not (Test-Path $exe)) {
         throw "release binary not found: $exe (run without -SkipBuild)"
     }
@@ -47,14 +47,14 @@ try {
     }
     if (-not $version) { throw 'could not read version from Cargo.toml' }
 
-    $name = "just-open-$version-windows-x64"
+    $name = "silens-$version-windows-x64"
     $dist = Join-Path $root 'dist'
     $stage = Join-Path $dist $name
     if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
     New-Item -ItemType Directory -Force -Path $stage | Out-Null
     New-Item -ItemType Directory -Force -Path (Join-Path $stage 'docs') | Out-Null
 
-    Copy-Item $exe (Join-Path $stage 'just-open.exe')
+    Copy-Item $exe (Join-Path $stage 'silens.exe')
     foreach ($file in 'README.md', 'LICENSE-GPL', 'LICENSE-MIT', 'LICENSE-APACHE') {
         Copy-Item (Join-Path $root $file) (Join-Path $stage $file)
     }

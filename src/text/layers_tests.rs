@@ -111,7 +111,7 @@ fn a_key_a_profile_cannot_write_is_left_alone() {
 fn stripping_leaves_comments_and_sections_in_place() {
     let mut sources = std::collections::BTreeMap::new();
     sources.insert("font_size".to_owned(), "tight".to_owned());
-    let text = "# just-open settings\n\n[window]\nfont_size = 16\nwrap = true\n";
+    let text = "# silens settings\n\n[window]\nfont_size = 16\nwrap = true\n";
     let kept = strip(text, &sources);
     assert!(!kept.contains("font_size"), "the supplied key is gone");
     assert!(kept.contains("[window]") && kept.contains("wrap = true"), "the rest is intact");

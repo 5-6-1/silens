@@ -1,6 +1,6 @@
 //! Tiny, dependency-free settings file.
 //!
-//! Stored as `key = value` lines under `%APPDATA%\just-open\settings.conf` so the
+//! Stored as `key = value` lines under `%APPDATA%\silens\settings.conf` so the
 //! project keeps its "no new crates" rule; unknown keys are ignored, which makes
 //! forward/backward compatibility free.
 

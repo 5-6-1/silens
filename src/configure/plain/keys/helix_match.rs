@@ -14,7 +14,7 @@ use super::helix_pairs::matching;
 use super::helix_surround::{add_to_each, delete, found, swap};
 
 fn stage_id() -> egui::Id {
-    egui::Id::unique("just-open/helix-match")
+    egui::Id::unique("silens/helix-match")
 }
 
 /// Which key the prefix is waiting for.

@@ -1,7 +1,7 @@
 //! The bytes the table is built from, and the height of one row of it.
 
 use super::View;
-use just_open::types::document::Data;
+use silens::types::document::Data;
 
 /// The bytes the table is built from, with the endings the buffer itself would have written.
 ///

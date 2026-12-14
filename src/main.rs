@@ -11,8 +11,9 @@ mod i18n;
 mod text;
 mod text_size;
 pub(crate) use self::text::*;
-pub(crate) use just_open::encoding;
+pub(crate) use silens::encoding;
 mod mcp;
+mod paths;
 pub(crate) use self::mcp::*;
 mod theme;
 pub(crate) use self::theme::*;
@@ -21,9 +22,9 @@ mod software_present;
 mod software_shell;
 pub(crate) use snapshot::Snapshot;
 
-pub(crate) use just_open::types::document::Member;
-use just_open::types::document::{Data, Document, Source, Ty};
-use just_open::types::kind::Kind;
+pub(crate) use silens::types::document::Member;
+use silens::types::document::{Data, Document, Source, Ty};
+use silens::types::kind::Kind;
 use std::path::PathBuf;
 
 /// First window size; one layout of this costs ~50 ms.
@@ -274,6 +275,9 @@ fn main() -> eframe::Result {
     // Wall clock from process start, printed by the open path and the first frame when
     // `JUST_OPEN_TIMING` is set: the only way to tell a slow file from a slow start.
     let _ = START.set(std::time::Instant::now());
+    // The directory is named after the program, and it was renamed once; carry the old files over
+    // before anything reads a path. A no-op after the first run.
+    paths::migrate();
     control::run_if_requested();
     if std::env::args().any(|argument| argument == "--mcp") {
         mcp::serve();

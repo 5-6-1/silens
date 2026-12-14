@@ -7,7 +7,7 @@
 use egui::Id;
 
 fn request_id() -> Id {
-    Id::unique("just-open/helix-centre")
+    Id::unique("silens/helix-centre")
 }
 
 /// Ask for the next drawn frame to centre the caret.

@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use egui::Ui;
-use just_open::types::document::{Data, Document};
+use silens::types::document::{Data, Document};
 
 use super::aspect::Aspect;
 use super::typography::typography_parameters;

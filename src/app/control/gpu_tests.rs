@@ -18,7 +18,7 @@ fn the_log_stops_at_the_limit() {
 #[test]
 fn the_log_sits_beside_the_panic_log() {
     assert!(
-        path().ends_with("just-open-gpu.log"),
+        path().ends_with("silens-gpu.log"),
         "the GPU log belongs in the temp directory: {:?}",
         path()
     );

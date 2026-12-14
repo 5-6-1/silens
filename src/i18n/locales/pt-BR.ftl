@@ -508,7 +508,7 @@ rename = Renomear
 rename-enter = Renomear (Enter)
 cancel-esc = Cancelar (Esc)
 window-moved = Janela movida para o byte { $byte } aproximadamente (um arquivo grande é editado por janelas; ir para a linha e localizar a movem)
-frame-skipped = Erro interno: este quadro foi ignorado (detalhes em %TEMP%\\just-open-panic.log)
+frame-skipped = Erro interno: este quadro foi ignorado (detalhes em %TEMP%\\silens-panic.log)
 
 config-default = Padrão
 config-readonly = Somente leitura

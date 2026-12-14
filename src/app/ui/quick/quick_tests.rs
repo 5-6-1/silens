@@ -113,7 +113,7 @@ fn a_typed_path_opens_on_enter() {
 
 #[test]
 fn ranks_a_real_folder() {
-    let dir = std::env::temp_dir().join("just-open-quick-test");
+    let dir = std::env::temp_dir().join("silens-quick-test");
     let _ = std::fs::create_dir_all(&dir);
     let plain = dir.join("alpha.txt");
     let task = dir.join("one-task.md");

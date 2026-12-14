@@ -223,7 +223,7 @@ mod tests {
     use super::*;
 
     fn mapped(text: &str) -> Arc<Mapped> {
-        let dir = std::env::temp_dir().join("just-open-find-scan");
+        let dir = std::env::temp_dir().join("silens-find-scan");
         std::fs::create_dir_all(&dir).expect("temp dir");
         let path = dir.join(format!("scan-{}.txt", text.len()));
         std::fs::write(&path, text).expect("sample");

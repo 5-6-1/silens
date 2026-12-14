@@ -349,7 +349,7 @@ Windows 的 `.lnk` 不是符号链接，文件系统只会把它当普通文件�
 ## 21. 配置层 —— 真相源：`layers`
 
 一份预设（profile）是一段**和设置文件同语法**的文本，只写它关心的键。它不拥有自己的文件格式：
-`%APPDATA%\just-open\profiles\<名字>.conf` 是读者写的，`<exe 同目录>\packs\<名字>.conf` 是随程序
+`%APPDATA%\silens\profiles\<名字>.conf` 是读者写的，`<exe 同目录>\packs\<名字>.conf` 是随程序
 提供的（`shipped`）。设置文件里那行 `mount = a, b` 决定谁生效、以什么顺序生效。
 
 | 东西 | 住在哪 | 谁写 |
@@ -372,7 +372,7 @@ Windows 的 `.lnk` 不是符号链接，文件系统只会把它当普通文件�
 
 ## 22. 语法从哪来 —— 真相源：`syntax_packs`
 
-随程序的语法集（`two-face`）是**默认**，不是全部。读者放在 `%APPDATA%\just-open\syntaxes`
+随程序的语法集（`two-face`）是**默认**，不是全部。读者放在 `%APPDATA%\silens\syntaxes`
 与 exe 旁 `syntaxes` 里的 `.sublime-syntax` 也是语法，且优先于内置表：
 
 | 问题 | 回答者 |
@@ -485,7 +485,7 @@ Helix 模式下「光标在哪、哪些字节被选中」只有一个答案，�
 
 - 悬停：只认**几何**（`canvas.clip.contains(点)` 且不在行号槽），不要用
   `Response::contains_pointer()` —— 按钮抬起后的那一帧它会是 false，又是一次闪动；
-- 拖选：按下落在文字上就记一个标记（`egui::Id::unique("just-open/text-drag")`），直到
+- 拖选：按下落在文字上就记一个标记（`egui::Id::unique("silens/text-drag")`），直到
   松开都算拖选，不管指针跑到哪；
 - 兜底：`frame_body` 结尾再问一次这个标记，命中就 `set_cursor_icon(Text)` —— 最后一次
   设置生效，所以任何跳过正文的 pass 也保持 I 形。

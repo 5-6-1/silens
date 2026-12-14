@@ -5,7 +5,7 @@
 use super::markdown_outline::{outline, resolve_relative_targets};
 use super::{Identity, Parameter, Render, RenderConfigure, View};
 use egui::Ui;
-use just_open::types::document::Document;
+use silens::types::document::Document;
 
 pub(crate) mod apply;
 mod blocks_cache;

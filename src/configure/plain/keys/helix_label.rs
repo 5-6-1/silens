@@ -41,7 +41,7 @@ struct Labels {
 }
 
 fn state_id() -> egui::Id {
-    egui::Id::unique("just-open/helix-label")
+    egui::Id::unique("silens/helix-label")
 }
 
 fn read(ctx: &egui::Context) -> Option<Labels> {

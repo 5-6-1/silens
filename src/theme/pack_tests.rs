@@ -18,7 +18,7 @@ fn sample(name: &str, tag: &str) -> String {
 }
 
 fn temp(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join("just-open-pack-tests");
+    let dir = std::env::temp_dir().join("silens-pack-tests");
     std::fs::create_dir_all(&dir).expect("a place to work");
     let path = dir.join(format!("{name}-{}.justopen-pack", std::process::id()));
     let _ = std::fs::remove_file(&path);

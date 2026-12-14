@@ -28,7 +28,7 @@ pub(crate) const OPTIONAL: &[&str] = &["to", "count", "key", "value"];
 /// One table feeds the MCP schema, the CLI help and the parser (see the test); two lists is how
 /// a verb exists in one place and is rejected in the other.
 pub(crate) fn help_text() -> String {
-    let mut out = String::from("usage: just-open --cmd <verb> [arguments...]\n\n");
+    let mut out = String::from("usage: silens --cmd <verb> [arguments...]\n\n");
     for tool in TOOLS {
         let args: Vec<String> =
             tool.args.iter().map(|(name, kind)| format!("<{name}:{kind}>").to_owned()).collect();
@@ -297,5 +297,5 @@ pub(crate) const TOOLS: &[Tool] = &[
         args: &[],
         line: |_| "icons".to_owned(),
     },
-    Tool { name: "quit", description: "Quit just-open", args: &[], line: |_| "quit".to_owned() },
+    Tool { name: "quit", description: "Quit silens", args: &[], line: |_| "quit".to_owned() },
 ];

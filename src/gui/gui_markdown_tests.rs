@@ -9,7 +9,7 @@ use crate::*;
 /// A real `.md` file opened through the application's own path, so the configuration is resolved
 /// from the suffix the way it is for a reader.
 pub(crate) fn app_with_markdown(name: &str, text: &str) -> App {
-    let dir = std::env::temp_dir().join("just-open-markdown-sides");
+    let dir = std::env::temp_dir().join("silens-markdown-sides");
     std::fs::create_dir_all(&dir).expect("a place for the fixture");
     let path = dir.join(name);
     std::fs::write(&path, text).expect("the fixture");

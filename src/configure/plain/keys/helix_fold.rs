@@ -10,7 +10,7 @@ use crate::configure::plain::keys::helix_apply::Done;
 use crate::configure::plain::keys::helix_step::Step;
 
 fn request_id() -> Id {
-    Id::unique("just-open/helix-fold")
+    Id::unique("silens/helix-fold")
 }
 
 /// Parks the fold the keys asked for.

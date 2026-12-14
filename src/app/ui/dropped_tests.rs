@@ -17,7 +17,7 @@ impl egui::DroppedFile for Drop {
 /// A frame whose input carries a dropped file opens it, and one without drops changes nothing.
 #[test]
 fn a_dropped_file_opens() {
-    let dir = std::env::temp_dir().join("just-open-dropped");
+    let dir = std::env::temp_dir().join("silens-dropped");
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("a folder");
     let file = dir.join("dropped.md");

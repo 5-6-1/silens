@@ -13,7 +13,7 @@ use super::{
     Action, Command, Identity, ParamChange, Parameter, Render, RenderConfigure, View, Zoom,
 };
 use crate::i18n;
-use just_open::types::document::{Document, Source};
+use silens::types::document::{Document, Source};
 
 /// A picture is a block too: the size it was last drawn at is kept, so the next frame can put it
 /// in the middle of the window instead of against the top-left corner.
@@ -178,7 +178,7 @@ impl Identity for ImageConfigure {
     }
 
     fn suit(&self) -> &'static [&'static str] {
-        just_open::types::picture::SUFFIXES
+        silens::types::picture::SUFFIXES
     }
 }
 
@@ -255,7 +255,7 @@ mod tests {
 
     #[test]
     fn every_suffix_in_the_shared_list_is_admitted_and_binary() {
-        use just_open::types::{kind::Kind, picture};
+        use silens::types::{kind::Kind, picture};
         assert_eq!(ImageConfigure.suit(), picture::SUFFIXES, "one list, not two");
         for suffix in picture::SUFFIXES {
             assert!(ImageConfigure.admits(Some(suffix)), "{suffix} is listed, so it is admitted");

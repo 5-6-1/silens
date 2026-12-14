@@ -49,7 +49,7 @@ fn undo_frame(ctx: &egui::Context, app: &mut crate::App) {
 
 /// An editable document with the caret at `caret`.
 fn opened(name: &str, text: &str, caret: usize) -> (egui::Context, crate::App) {
-    let path = fixture_dir("just-open-undo").join(name);
+    let path = fixture_dir("silens-undo").join(name);
     std::fs::write(&path, text).expect("the fixture");
     let mut app = crate::App::new();
     app.open(path);

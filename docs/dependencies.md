@@ -60,7 +60,7 @@
 |---|---|---|---|
 | `text` / `rope` / `clock` | Zed `db43f05` | 无，只借源码与 Cargo.toml | 见 `vendor/zed/README.md` |
 
-规则：补丁只改到能修好这一处为止，每处用 `PATCH(just-open)` 注释标出，升级时按注释重新对照。
+规则：补丁只改到能修好这一处为止，每处用 `PATCH(silens)` 注释标出，升级时按注释重新对照。
 
 ## 不做的依赖
 

@@ -1,6 +1,6 @@
 # 排版基线（2026-12 更新）
 
-`JUST_OPEN_BENCH=1 just-open` 在无窗口模式下跑三组样本。**这一版测的是当前架构**：`Doc` 下面是
+`JUST_OPEN_BENCH=1 silens` 在无窗口模式下跑三组样本。**这一版测的是当前架构**：`Doc` 下面是
 Zed 的 `text::Buffer`（rope），只排版可见行；折行关闭（默认姿势）。
 
 ## 环境
@@ -43,10 +43,10 @@ Zed 的 `text::Buffer`（rope），只排版可见行；折行关闭（默认姿
 
 ```powershell
 cargo build --release
-$env:JUST_OPEN_BENCH='1'; .\target\release\just-open.exe
+$env:JUST_OPEN_BENCH='1'; .\target\release\silens.exe
 ```
 
-样本按需生成（中文行 / 代码行 / 无空格长行），临时文件写在 `%TEMP%\just-open-bench-<n>.txt`，
+样本按需生成（中文行 / 代码行 / 无空格长行），临时文件写在 `%TEMP%\silens-bench-<n>.txt`，
 跑完即删。计时前会先把文件读一遍预热 —— 否则首次访问会被系统/Defender 扫描污染（踩过）。
 
 ## 折行对成本的影响

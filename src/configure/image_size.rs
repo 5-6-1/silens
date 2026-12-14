@@ -35,7 +35,7 @@ mod tests {
     }
 
     fn shape(format: ::image::ImageFormat, name: &str) -> Option<(u32, u32)> {
-        let dir = std::env::temp_dir().join(format!("just-open-image-size-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("silens-image-size-{}", std::process::id()));
         let path = written(&dir, name, format);
         let size = of_file(&path);
         // Leaving a picture behind would be one more thing a later run has to explain.
@@ -70,7 +70,7 @@ mod tests {
 
     #[test]
     fn a_file_that_is_not_a_picture_has_no_size() {
-        let dir = std::env::temp_dir().join(format!("just-open-image-size-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("silens-image-size-{}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("a temporary directory");
         let path = dir.join("words.txt");
         std::fs::write(&path, b"hello, world\n").expect("the file is written");

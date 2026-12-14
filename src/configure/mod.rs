@@ -91,7 +91,7 @@ mod command;
 pub(crate) use command::{Align, Command};
 
 // Part of this module's vocabulary: the pages below say `use super::*` and mean these.
-pub(crate) use just_open::types::document::{Data, Document};
+pub(crate) use silens::types::document::{Data, Document};
 
 mod view;
 pub use view::View;

@@ -315,9 +315,9 @@ impl App {
     ///
     /// `736 B` alone does not tell a 200×120 icon from a page scanned at 600 dpi, and decoding
     /// the whole image to measure it would cost more than the answer is worth (`image_size`).
-    fn picture_size(&self, doc: &just_open::types::document::Document) -> String {
+    fn picture_size(&self, doc: &silens::types::document::Document) -> String {
         let source = doc.source();
-        let just_open::types::document::Source::Direct(path) = source else {
+        let silens::types::document::Source::Direct(path) = source else {
             return String::new();
         };
         CONFIGURES[self.resolved_config()]

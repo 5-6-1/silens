@@ -14,7 +14,7 @@ fn line_endings_convert_both_ways() {
 /// A page that is not text says what it is: a bare byte count could be a table or a picture.
 #[test]
 fn a_page_that_is_not_text_names_itself() {
-    let dir = std::env::temp_dir().join("just-open-status-page");
+    let dir = std::env::temp_dir().join("silens-status-page");
     std::fs::create_dir_all(&dir).expect("temp directory");
     let image = dir.join("pic.png");
     std::fs::write(&image, b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR\0\0\0\0IEND").expect("fixture");
@@ -193,7 +193,7 @@ fn a_notice_never_reaches_the_script_row() {
 /// the name given, and the label follows the choice rather than the guess.
 #[test]
 fn naming_an_encoding_reads_the_file_again() {
-    let dir = std::env::temp_dir().join("just-open-status-encoding");
+    let dir = std::env::temp_dir().join("silens-status-encoding");
     std::fs::create_dir_all(&dir).expect("temp directory");
     let gbk = dir.join("gbk.txt");
     // 「中文」 in GB18030, then a newline: bytes UTF-8 cannot read.
@@ -221,7 +221,7 @@ fn naming_an_encoding_reads_the_file_again() {
 /// re-reading here would throw the edit away.
 #[test]
 fn an_edited_tab_keeps_the_encoding_for_its_next_save() {
-    let dir = std::env::temp_dir().join("just-open-status-encoding-dirty");
+    let dir = std::env::temp_dir().join("silens-status-encoding-dirty");
     std::fs::create_dir_all(&dir).expect("temp directory");
     let file = dir.join("note.txt");
     std::fs::write(&file, b"first\n").expect("fixture");

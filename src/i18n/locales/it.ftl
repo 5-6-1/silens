@@ -508,7 +508,7 @@ rename = Rinomina
 rename-enter = Rinomina (Invio)
 cancel-esc = Annulla (Esc)
 window-moved = Finestra spostata al byte { $byte } circa (un file grande si modifica per finestre; vai alla riga e trova la spostano)
-frame-skipped = Errore interno: questo fotogramma è stato saltato (dettagli in %TEMP%\\just-open-panic.log)
+frame-skipped = Errore interno: questo fotogramma è stato saltato (dettagli in %TEMP%\\silens-panic.log)
 
 config-default = Predefinito
 config-readonly = Sola lettura

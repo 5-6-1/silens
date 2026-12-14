@@ -415,7 +415,7 @@ rename = 名前を変更
 rename-enter = 名前を変更 (Enter)
 cancel-esc = キャンセル (Esc)
 window-moved = { $byte } バイト付近へウィンドウを移動しました（大きなファイルはウィンドウ単位で編集し、行移動や検索で自動的に動きます）
-frame-skipped = 内部エラー：このフレームを飛ばしました（詳細は %TEMP%\just-open-panic.log）
+frame-skipped = 内部エラー：このフレームを飛ばしました（詳細は %TEMP%\silens-panic.log）
 
 config-default = 既定
 config-readonly = 読み取り専用

@@ -216,7 +216,7 @@ fn control_o_goes_back_to_where_a_jump_started_and_control_i_forward_again() {
 
 #[test]
 fn control_c_comments_the_line_the_selection_covers() {
-    let path = std::env::temp_dir().join("just-open-comment-chord.rs");
+    let path = std::env::temp_dir().join("silens-comment-chord.rs");
     std::fs::write(&path, "one\ntwo\n").expect("a temp file");
     let mut app = crate::App::new();
     app.tabs.push(crate::Document::open(&path).expect("a document"));

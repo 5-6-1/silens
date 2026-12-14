@@ -45,7 +45,7 @@ fn token_for(path: Option<&Path>) -> &'static str {
 }
 
 fn token_id() -> egui::Id {
-    egui::Id::unique("just-open/helix-comment-token")
+    egui::Id::unique("silens/helix-comment-token")
 }
 
 /// Publish the active tab's token so the translator, which only sees the document, can comment.

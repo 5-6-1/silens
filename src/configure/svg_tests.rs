@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn a_drawing_taller_than_the_painter_accepts_is_shrunk_to_fit() {
-    let path = std::env::temp_dir().join("just-open-svg-tall.svg");
+    let path = std::env::temp_dir().join("silens-svg-tall.svg");
     let mut text = String::from(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"300\" height=\"6000\">\
          <rect x=\"0\" y=\"0\" width=\"300\" height=\"6000\"/></svg>",

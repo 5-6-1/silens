@@ -42,7 +42,7 @@ struct Prompt {
 }
 
 fn prompt_id() -> Id {
-    Id::unique("just-open/helix-select")
+    Id::unique("silens/helix-select")
 }
 
 fn read(ctx: &egui::Context) -> Option<Prompt> {

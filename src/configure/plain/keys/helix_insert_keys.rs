@@ -168,10 +168,10 @@ fn newline(ctx: &Context, doc: &mut Doc, indent: Option<&str>) -> bool {
 }
 
 /// The character after `Ctrl-r` names a register; it has to survive to the next text event.
-const REGISTER: &str = "just-open/helix-insert-register";
+const REGISTER: &str = "silens/helix-insert-register";
 
 /// `Ctrl-x` asks for the list on a frame that typed nothing.
-const COMPLETION: &str = "just-open/helix-insert-completion";
+const COMPLETION: &str = "silens/helix-insert-completion";
 
 fn want_register(ctx: &Context) {
     ctx.data_mut(|data| data.insert_temp(egui::Id::unique(REGISTER), true));

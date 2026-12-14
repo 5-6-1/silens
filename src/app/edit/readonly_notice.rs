@@ -105,7 +105,7 @@ mod readonly_tests {
     /// A small file on the read-only configuration is read-only, but it is not a big file.
     #[test]
     fn a_small_file_is_not_called_big() {
-        let dir = std::env::temp_dir().join("just-open-readonly-small");
+        let dir = std::env::temp_dir().join("silens-readonly-small");
         std::fs::create_dir_all(&dir).expect("temp directory");
         let path = dir.join("app.log");
         std::fs::write(&path, "one line\n").expect("fixture");

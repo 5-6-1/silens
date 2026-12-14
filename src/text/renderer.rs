@@ -8,7 +8,7 @@
 //! for 1–3 s per drag on this machine: every present goes through `SwapBuffers` on the UI thread,
 //! and inside Windows' modal resize loop that wait starves both painting and input. A D3D12 swap
 //! chain can instead error with "Failed to wait for GPU to come idle before reconfiguring the
-//! Surface"; that error is logged to `%TEMP%\just-open-gpu.log` (see `app::gpu`) rather than ending
+//! Surface"; that error is logged to `%TEMP%\silens-gpu.log` (see `app::gpu`) rather than ending
 //! the process, and the frame after it retries.
 //!
 //! Neither backend can draw without a display driver: OpenGL above 1.1 comes from the driver
@@ -132,7 +132,7 @@ pub(crate) fn open(app: crate::App) -> eframe::Result<()> {
     let swapped = std::sync::Arc::new(AtomicBool::new(false));
     let swap = swapped.clone();
     let result = eframe::run_native(
-        "just-open",
+        "silens",
         native_options(&app.settings),
         Box::new(move |cc| {
             crate::theme::apply(&cc.egui_ctx);
@@ -224,7 +224,7 @@ pub(crate) fn native_options(settings: &Settings) -> eframe::NativeOptions {
             // Mica needs the desktop to show through what the window does not paint; without
             // this the bands would be drawn over an opaque swap chain.
             .with_transparent(settings.mica)
-            .with_title("just-open"),
+            .with_title("Silens"),
         renderer: chosen(settings),
         ..Default::default()
     };
@@ -250,7 +250,7 @@ pub(crate) fn native_options(settings: &Settings) -> eframe::NativeOptions {
     // Two frames may be in flight, not one. One frame is the tighter queue, and on this machine it
     // put the window UI thread inside DXGI's "wait for the GPU to come idle" whenever a dragged
     // edge asked for a new swap chain: `Surface::configure` blocked for one to three seconds
-    // (`%TEMP%\just-open-gpu.log`). A second frame gives that wait something to retire.
+    // (`%TEMP%\silens-gpu.log`). A second frame gives that wait something to retire.
     // `JUST_OPEN_LATENCY=<n>` measures a wider queue without a rebuild.
     let latency = std::env::var("JUST_OPEN_LATENCY")
         .ok()

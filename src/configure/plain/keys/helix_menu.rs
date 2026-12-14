@@ -314,7 +314,7 @@ pub(crate) fn frame_label(
     // The label straddles the card's border on purpose. A painter clipped to the card would shave
     // the half that hangs outside it — which is exactly what the reader saw as "space 没显示全" —
     // so the title goes onto the tooltip layer, above every card and clipped by nothing.
-    let layer = egui::LayerId::new(egui::Order::Tooltip, egui::Id::unique("just-open/card-label"));
+    let layer = egui::LayerId::new(egui::Order::Tooltip, egui::Id::unique("silens/card-label"));
     let label = ui.ctx().layer_painter(layer);
     label.rect_filled(rect.expand2(vec2(3.0, 0.0)), 2.0, fill);
     label.galley(rect.min, galley, colour);

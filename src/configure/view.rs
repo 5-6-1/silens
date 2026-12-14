@@ -1,6 +1,6 @@
 //! What a renderer may touch for one frame.
 
-use just_open::types::document::{Data, Document};
+use silens::types::document::{Data, Document};
 
 use super::{Cache, Command, ParameterValues};
 

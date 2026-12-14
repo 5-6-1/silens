@@ -4,7 +4,7 @@ use super::Sidebar;
 use std::path::PathBuf;
 
 fn temp_dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("just-open-sidebar-{name}"));
+    let dir = std::env::temp_dir().join(format!("silens-sidebar-{name}"));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("a temp folder");
     dir

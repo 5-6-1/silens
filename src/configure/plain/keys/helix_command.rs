@@ -64,11 +64,11 @@ pub(crate) struct Prompt {
 }
 
 fn prompt_id() -> Id {
-    Id::unique("just-open/helix-command")
+    Id::unique("silens/helix-command")
 }
 
 fn pending_id() -> Id {
-    Id::unique("just-open/helix-command-run")
+    Id::unique("silens/helix-command-run")
 }
 
 /// The line as the prompt row draws it, or `None` while the prompt is shut.

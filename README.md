@@ -1,4 +1,4 @@
-# just-open
+# silens
 
 A lightweight, native file viewer and editor. Pure Rust (egui / eframe), no webview.
 
@@ -16,10 +16,10 @@ Scope, non-goals and acceptance criteria live in [`本项目.md`](./本项目.md
 
 ## Install
 
-The distribution is a zip: unzip it and run `just-open.exe`. No installer, no service, no
+The distribution is a zip: unzip it and run `silens.exe`. No installer, no service, no
 runtime. It needs Windows 10/11 x64 and, on a machine that never ran a C/C++ program, the
 Microsoft Visual C++ 2015–2022 redistributable (`VCRUNTIME140.dll`); settings, backups and the
-control file live in `%APPDATA%\just-open\`. Two windows may run at once, but `--cmd`/`--mcp`
+control file live in `%APPDATA%\silens\`. Two windows may run at once, but `--cmd`/`--mcp`
 drive only the last one started. All of this, plus how to uninstall, is in
 [`docs/install.md`](./docs/install.md).
 
@@ -79,12 +79,12 @@ A running window answers commands on a loopback channel, so scripts and tests ca
 without touching the mouse:
 
 ```powershell
-just-open --cmd status          # "1:1  ·  3 行\tUTF-8  ·  LF  ·  24 B"
-just-open --cmd open <path>     # opens a tab
-just-open --cmd read            # prints the buffer
+silens --cmd status          # "1:1  ·  3 行\tUTF-8  ·  LF  ·  24 B"
+silens --cmd open <path>     # opens a tab
+silens --cmd read            # prints the buffer
 ```
 
-The whole list is in [`docs/control.md`](./docs/control.md). `just-open --mcp` speaks JSON-RPC
+The whole list is in [`docs/control.md`](./docs/control.md). `silens --mcp` speaks JSON-RPC
 over stdio and formats every tool into one of those commands, so there is only one API.
 
 A second window is allowed, but only one instance can be driven: whichever started last owns

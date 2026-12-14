@@ -13,7 +13,7 @@ use egui::{RichText, Ui};
 
 use super::{Action, Artifact, Identity, ParamChange, Parameter, Render, RenderConfigure, View};
 use crate::i18n::{self, Val};
-use just_open::types::document::{Document, Source};
+use silens::types::document::{Document, Source};
 
 pub struct SvgRender {
     /// The picture's own width in points, measured from its first raster, so that `100%` can mean

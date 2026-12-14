@@ -39,7 +39,7 @@ impl Profile {
 /// a test must not read the machine's real profiles and must not depend on what they say.
 pub(crate) fn dirs() -> Vec<(PathBuf, bool)> {
     if cfg!(test) {
-        let base = std::env::temp_dir().join("just-open-tests");
+        let base = std::env::temp_dir().join("silens-tests");
         return vec![(base.join("profiles"), false), (base.join("packs"), true)];
     }
     let mut all = Vec::new();

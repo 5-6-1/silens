@@ -509,7 +509,7 @@ rename = Renommer
 rename-enter = Renommer (Entrée)
 cancel-esc = Annuler (Échap)
 window-moved = Fenêtre déplacée vers l’octet { $byte } environ (un gros fichier s’édite par fenêtre ; aller à la ligne et rechercher la déplacent)
-frame-skipped = Erreur interne : cette image a été ignorée (détails dans %TEMP%\\just-open-panic.log)
+frame-skipped = Erreur interne : cette image a été ignorée (détails dans %TEMP%\\silens-panic.log)
 
 config-default = Par défaut
 config-readonly = Lecture seule

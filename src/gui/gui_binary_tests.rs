@@ -26,7 +26,7 @@ fn frame(ctx: &egui::Context, app: &mut crate::App, events: Vec<Event>) {
 
 #[test]
 fn a_binary_file_opens_and_says_what_it_is() {
-    let path = fixture_dir("just-open-binary").join("payload.bin");
+    let path = fixture_dir("silens-binary").join("payload.bin");
     // A ZIP's local header: high bytes and NULs, which is what "not text" means.
     std::fs::write(&path, [b'P', b'K', 3, 4, 0, 0, 0, 0, 0x8f, 0xff, 0x00, 0x00])
         .expect("the fixture");
@@ -54,7 +54,7 @@ fn a_binary_file_opens_and_says_what_it_is() {
 
 #[test]
 fn a_png_opens_under_the_image_configuration() {
-    let path = fixture_dir("just-open-image").join("dot.png");
+    let path = fixture_dir("silens-image").join("dot.png");
     // A signature and an IHDR full of zeros: the suffix picks the configuration, and no test ever
     // decodes the pixels.
     let mut bytes = b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR".to_vec();

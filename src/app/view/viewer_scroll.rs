@@ -28,7 +28,7 @@ pub(crate) enum Drag {
 /// Where a key asks the view to move to: rows, not pixels. The viewer knows the row height, and a
 /// request made during input is applied when the frame paints — one owner for "where the view is".
 fn by_rows() -> egui::Id {
-    egui::Id::unique("just-open/scroll-by-rows")
+    egui::Id::unique("silens/scroll-by-rows")
 }
 
 /// Ask the view to scroll this many rows next time it paints (`Ctrl-e` / `Ctrl-y`).

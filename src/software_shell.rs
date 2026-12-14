@@ -195,7 +195,7 @@ impl ApplicationHandler for Shell {
             return;
         }
         let attributes = Window::default_attributes()
-            .with_title("just-open")
+            .with_title("Silens")
             .with_decorations(false)
             // Shown at once, unlike the GPU shells. A hidden window is not painted on Windows:
             // its redraw requests are dropped, so "hide it until the first frame arrives" would

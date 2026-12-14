@@ -37,7 +37,7 @@ try {
     cargo build --release
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-    $exe = Join-Path $root 'target\release\just-open.exe'
+    $exe = Join-Path $root 'target\release\silens.exe'
     if (-not (Test-Path $exe)) {
         throw "release binary not found: $exe"
     }
@@ -52,7 +52,7 @@ try {
     if ($Stage) {
         $dist = Join-Path $root 'dist'
         New-Item -ItemType Directory -Force -Path $dist | Out-Null
-        $staged = Join-Path $dist 'just-open.exe'
+        $staged = Join-Path $dist 'silens.exe'
         Copy-Item -Force $exe $staged
         Write-Host ('Staged : ' + $staged)
     }

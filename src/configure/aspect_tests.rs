@@ -7,7 +7,7 @@
 #[cfg(test)]
 use crate::configure::Aspect;
 use crate::{CONFIGURES, PLAIN_CONFIG};
-use just_open::types::document::Document;
+use silens::types::document::Document;
 
 #[test]
 fn every_configuration_has_a_unique_name() {
@@ -87,7 +87,7 @@ fn markdown_owns_both_sides_of_a_markdown_file() {
     assert_eq!(CONFIGURES[markdown].aspect(), Aspect::Edit);
     // A `.md` still opens on its source under the configuration that only edits, so the reader
     // is not dropped into a page they did not ask for.
-    let dir = std::env::temp_dir().join("just-open-aspect");
+    let dir = std::env::temp_dir().join("silens-aspect");
     std::fs::create_dir_all(&dir).expect("a place for the fixture");
     let path = dir.join("aspect.md");
     std::fs::write(&path, "# t\n").expect("the fixture");

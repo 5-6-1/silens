@@ -3,7 +3,7 @@
 //! The model of an edited tab lives in memory only. A crash, a driver reset, or the power going
 //! away takes it with it, and the reader is left guessing how much of their work the last save
 //! captured. So a dirty tab writes its text every few seconds beside its identity under
-//! `%APPDATA%\just-open\backup`, and the next time that file is opened the backup comes back
+//! `%APPDATA%\silens\backup`, and the next time that file is opened the backup comes back
 //! marked dirty, at the caret it was left at.
 //!
 //! Three rules keep this from turning into a log of everything. A backup is deleted the moment
@@ -302,12 +302,10 @@ fn clock_now() -> String {
 /// Its descriptions held a name, not a path, so the text cannot go back to a file: a tab is
 /// the only honest place for it.
 fn legacy_snapshots() -> Vec<(String, Entry)> {
-    let Some(base) = std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from).or_else(|| {
-        std::env::var_os("HOME").map(|home| std::path::PathBuf::from(home).join(".cache"))
-    }) else {
+    let Some(base) = crate::paths::cache() else {
         return Vec::new();
     };
-    let dir = base.join("just-open").join("recovery");
+    let dir = crate::paths::under(&base).join("recovery");
     let Ok(entries) = std::fs::read_dir(&dir) else {
         return Vec::new();
     };

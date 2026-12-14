@@ -1,6 +1,6 @@
 # MCP 适配器
 
-`just-open --mcp` 是一个 **Model Context Protocol** 服务器，讲 JSON-RPC 2.0，一行一个 JSON，走 stdio。它让任何 MCP 宿主（编辑器里的 agent、外部的 AI 客户端）能问出窗口状态、也能改它。
+`silens --mcp` 是一个 **Model Context Protocol** 服务器，讲 JSON-RPC 2.0，一行一个 JSON，走 stdio。它让任何 MCP 宿主（编辑器里的 agent、外部的 AI 客户端）能问出窗口状态、也能改它。
 
 **它不包含任何新行为**：每个 tool 调用都被格式化成一条控制命令，交给 `control::send` —— 和 `--cmd` 完全同一条路径。一个实现，两种编码。第二套 API 是漂移的起点，这个项目已经为此吃过一次苦（Esc 与 × 两个关闭路径）。
 
@@ -8,10 +8,10 @@
 
 ```jsonc
 // 宿主配置里：
-{ "command": "just-open", "args": ["--mcp"] }
+{ "command": "silens", "args": ["--mcp"] }
 ```
 
-它要求**已经有一个 just-open 窗口在跑**（工具通过回环控制通道作用于那个窗口）。没有实例时 `tools/call` 返回 `isError: true` 与「没有正在运行的 just-open 实例」。
+它要求**已经有一个 silens 窗口在跑**（工具通过回环控制通道作用于那个窗口）。没有实例时 `tools/call` 返回 `isError: true` 与「没有正在运行的 silens 实例」。
 
 ## 握手（真实记录）
 
@@ -31,11 +31,11 @@
 输出：
 
 ```json
-{"id":1,"jsonrpc":"2.0","result":{"capabilities":{"resources":{},"tools":{}},"protocolVersion":"2024-11-05","serverInfo":{"name":"just-open","version":"0.1.0"}}}
+{"id":1,"jsonrpc":"2.0","result":{"capabilities":{"resources":{},"tools":{}},"protocolVersion":"2024-11-05","serverInfo":{"name":"silens","version":"0.1.0"}}}
 {"id":2,"jsonrpc":"2.0","result":{"content":[{"text":"1:1  ·  175 行\tUTF-8  ·  LF  ·  6359 B\n","type":"text"}],"isError":false}}
 {"id":3,"jsonrpc":"2.0","result":{"content":[{"text":"line 10\n","type":"text"}],"isError":false}}
 {"id":4,"jsonrpc":"2.0","result":{"content":[{"text":"10:1  ·  175 行\tUTF-8  ·  LF  ·  6359 B\n","type":"text"}],"isError":false}}
-{"id":5,"jsonrpc":"2.0","result":{"contents":[{"mimeType":"application/json","text":"{\"tabs\":[{\"index\":0,\"active\":true,\"dirty\":false,\"config\":\"默认\",\"path\":\"D:\\\\CS\\\\Rust\\\\just-open\\\\src\\\\app\\\\outline.rs\"}]}","uri":"justopen://tabs"}]}}
+{"id":5,"jsonrpc":"2.0","result":{"contents":[{"mimeType":"application/json","text":"{\"tabs\":[{\"index\":0,\"active\":true,\"dirty\":false,\"config\":\"默认\",\"path\":\"D:\\\\CS\\\\Rust\\\\silens\\\\src\\\\app\\\\outline.rs\"}]}","uri":"justopen://tabs"}]}}
 {"error":{"code":-32602,"message":"没有这个工具：nope"},"id":6,"jsonrpc":"2.0"}
 {"error":{"code":-32601,"message":"不支持的方法：nonsense"},"id":7,"jsonrpc":"2.0"}
 ```

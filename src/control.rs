@@ -2,7 +2,7 @@
 //!
 //! A GUI cannot be inspected from a shell, which is exactly the position an assistant is in when it
 //! wants to know what the window is showing. This module gives the running instance a small command
-//! surface over loopback — `just-open --cmd status` — so a script (or an agent) can ask what is
+//! surface over loopback — `silens --cmd status` — so a script (or an agent) can ask what is
 //! open, jump somewhere, search, save, and read one line back.
 //!
 //! Design notes that matter:
@@ -118,7 +118,7 @@ fn advertised_port_answers(text: &str) -> bool {
 /// Where the port and token are advertised.
 fn handle_file() -> Option<PathBuf> {
     let base = std::env::var_os("APPDATA").map(PathBuf::from)?;
-    Some(base.join("just-open").join("control.txt"))
+    Some(crate::paths::under(&base).join("control.txt"))
 }
 
 /// Start listening, and advertise the port.
@@ -256,14 +256,13 @@ fn exit_code(answer: &str) -> i32 {
 pub(crate) fn send(line: &str) -> Result<String, String> {
     let handle = handle_file().ok_or_else(|| "cannot locate the control file".to_owned())?;
     let text = std::fs::read_to_string(&handle)
-        .map_err(|_| format!("no running just-open instance ({})", handle.display()))?;
+        .map_err(|_| format!("no running silens instance ({})", handle.display()))?;
     let mut lines = text.lines();
     let (Some(port), Some(token)) = (lines.next(), lines.next()) else {
         return Err(format!("the control file is damaged: {}", handle.display()));
     };
-    let mut stream = TcpStream::connect(format!("127.0.0.1:{port}")).map_err(|_| {
-        format!("cannot reach just-open (port {port}); the instance may have exited")
-    })?;
+    let mut stream = TcpStream::connect(format!("127.0.0.1:{port}"))
+        .map_err(|_| format!("cannot reach silens (port {port}); the instance may have exited"))?;
     stream
         .write_all(format!("{token} {line}\n").as_bytes())
         .map_err(|_| "send failed".to_owned())?;

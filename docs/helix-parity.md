@@ -1,4 +1,4 @@
-# Helix keys in just-open
+# Helix keys in silens
 
 `key.mode = helix` (or `视图 → 键位 → Helix`) makes the editor read keys the way
 [Helix](https://helix-editor.com) does. This file says what matches `hx 25.07.1`, what is

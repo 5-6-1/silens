@@ -5,7 +5,7 @@
 //! wants their language coloured puts the file next to their settings and it is there on the next
 //! start — no build, no crate, no code.
 //!
-//! Two places are read, and the reader's own wins: `%APPDATA%\just-open\syntaxes` and `syntaxes`
+//! Two places are read, and the reader's own wins: `%APPDATA%\silens\syntaxes` and `syntaxes`
 //! beside the executable (a pack that came with this copy). A grammar that fails to parse is
 //! skipped with one line on stderr: a broken pack must not cost the reader their editor.
 

@@ -5,9 +5,9 @@
 ## 用法
 
 ```sh
-just-open --cmd status          # 读窗口现在的状态
-just-open --cmd goto 1200       # 跳到第 1200 行
-just-open --cmd find TARGET     # 在当前文件里查找，读回命中行号与列
+silens --cmd status          # 读窗口现在的状态
+silens --cmd goto 1200       # 跳到第 1200 行
+silens --cmd find TARGET     # 在当前文件里查找，读回命中行号与列
 ```
 
 一条命令、若干行回复、制表符分隔，每行以换行结尾；`error:` 开头表示失败，退出码非 0。
@@ -62,7 +62,7 @@ just-open --cmd find TARGET     # 在当前文件里查找，读回命中行号�
 
 `keys` 是为验收准备的：桌面自动化发不出大写字母、`(` `)` `&` 这些键，而 Helix 模式一半的
 命令要靠它们。一帧一个键是刻意的——开提示行的键要独占一帧，下一个键才会落到提示行里，
-和读者的手指一样。例：`just-open --cmd keys "x4C"` 让当前行被选中后往下复制四行。
+和读者的手指一样。例：`silens --cmd keys "x4C"` 让当前行被选中后往下复制四行。
 
 这张表不是注释，是被测试钉住的：`src/control_tests.rs` 的
 `every_documented_command_is_one_the_parser_knows` 会读这份文件，表里写的每个动词解析器都
@@ -72,22 +72,22 @@ just-open --cmd find TARGET     # 在当前文件里查找，读回命中行号�
 ## 实测输出
 
 ```
-$ just-open --cmd status
+$ silens --cmd status
 status	1:1	3 行	CRLF	UTF-8	32 B
-$ just-open --cmd goto 2
+$ silens --cmd goto 2
 line 2
-$ just-open --cmd status
+$ silens --cmd status
 status	2:1	3 行	CRLF	UTF-8	32 B
-$ just-open --cmd find TARGET
+$ silens --cmd find TARGET
 matches	1
 2	6
-$ just-open --cmd insert 1 0 ">> "
+$ silens --cmd insert 1 0 ">> "
 inserted at 0, caret 2
-$ just-open --cmd save
+$ silens --cmd save
 saved
-$ just-open --cmd config 只读
+$ silens --cmd config 只读
 只读
-$ just-open --cmd syntax rust
+$ silens --cmd syntax rust
 txt -> rust
 ```
 
@@ -95,8 +95,8 @@ txt -> rust
 
 | 情况 | 输出 | 退出码 |
 |---|---|---|
-| 没有实例 | `没有正在运行的 just-open 实例（…\control.txt）`（stderr） | 2 |
-| 端口已死 | `连接不上 just-open（端口 …）；实例可能已经退出` | 2 |
+| 没有实例 | `没有正在运行的 silens 实例（…\control.txt）`（stderr） | 2 |
+| 端口已死 | `连接不上 silens（端口 …）；实例可能已经退出` | 2 |
 | 令牌不对 | 服务端回 `error: bad token` | 1 |
 | 命令不认识 | `error: 不认识这条命令：…` | 1 |
 | 命令认识、参数不对 | `error: <这个动词该怎么写>`，例如 `error: goto 需要一个从 1 起的行号：goto 12` | 1 |
@@ -110,7 +110,7 @@ txt -> rust
 - **窗口拥有状态**：网络线程从不碰 `App`；请求经 channel 进 UI 线程，在帧开头执行，回复再走回 channel。没有锁，也不会有锁被跨帧持有。
 - **空闲也要能应答**：eframe 只在有人请求时才重绘，所以持有控制通道时每 120 ms 请求一次重绘 —— 否则命令要等下一次鼠标移动。
 - **控制文件可被删除而自愈**：句柄文件被删掉时，下一帧会重新写出来；否则运行中的实例永远不可达。
-- **只绑回环 + 令牌**：令牌写在 `%APPDATA%\just-open\control.txt`，本机其它程序必须先能读这个文件才能驱动编辑器。这不是安全边界，只是防止误触。
+- **只绑回环 + 令牌**：令牌写在 `%APPDATA%\silens\control.txt`，本机其它程序必须先能读这个文件才能驱动编辑器。这不是安全边界，只是防止误触。
 - **查找最多等 600 ms**：mapping 由 worker 扫描，而等待发生在 UI 线程；超时就先回答已有结果并标 `搜索中`，不让一个 CLI 命令冻结窗口两秒。
 - **对话框期间不排队**：平台的文件对话框阻塞帧，控制线程转发请求只会等满超时。打开对话框的只有 `app/ui/file_dialog.rs` 一处，它置一个进程标志，accept 循环看到标志就直接回上面那句错误——比让读者等 20 s 再得到「没回答」诚实。对话框关掉后标志随之清除，通道立刻恢复。
 ## 符号大纲
@@ -132,7 +132,7 @@ txt -> rust
 实测：
 
 ```
-$ just-open --cmd outline        # 当前文件是 src/app/outline.rs（可编辑侧）
+$ silens --cmd outline        # 当前文件是 src/app/outline.rs（可编辑侧）
 outline	11
 14	type	pub(crate) enum Kind {
 21	impl	impl Kind {
@@ -143,7 +143,7 @@ outline	11
 124	type	mod tests {
 …
 
-$ just-open --cmd outline        # 当前文件是 40 MB 的 .rs（只读侧）
+$ silens --cmd outline        # 当前文件是 40 MB 的 .rs（只读侧）
 outline	5000
 1	fn	fn generated_0() { let x = 0; }
 2	fn	fn generated_1() { let x = 1; }
@@ -155,18 +155,18 @@ outline	5000
 设置文件也能从终端读写，键就是文件里的键：
 
 ```
-$ just-open --cmd settings            # 整个 settings.conf 的文本
-$ just-open --cmd settings get wrap
+$ silens --cmd settings            # 整个 settings.conf 的文本
+$ silens --cmd settings get wrap
 false
-$ just-open --cmd settings set theme dark
+$ silens --cmd settings set theme dark
 theme = dark
-$ just-open --cmd settings set config_for.txt Markdown
-$ just-open --cmd settings set config_for.txt     # 空值删掉这条扩展名规则
-$ just-open --cmd settings set rule.log.size 16   # 所有 .log 用 16 号字（这里是「扩展名」）
-$ just-open --cmd settings get rule.log.size
+$ silens --cmd settings set config_for.txt Markdown
+$ silens --cmd settings set config_for.txt     # 空值删掉这条扩展名规则
+$ silens --cmd settings set rule.log.size 16   # 所有 .log 用 16 号字（这里是「扩展名」）
+$ silens --cmd settings get rule.log.size
 16
-$ just-open --cmd settings set key.wrap ctrl+shift+w   # 换行改用自己习惯的键
-$ just-open --cmd settings get nope
+$ silens --cmd settings set key.wrap ctrl+shift+w   # 换行改用自己习惯的键
+$ silens --cmd settings get nope
 error: 没有这个设置：nope     # 退出码 1
 ```
 
@@ -180,5 +180,5 @@ error: 没有这个设置：nope     # 退出码 1
 组合键会被 `set` 拒绝，不会留一个按了没反应的绑。自己绑的键先于内置快捷键判定，所以绑同键
 就等于是把那个键从默认那里拿过来。
 
-具体清单以 `just-open --cmd help` 为准：它由 `src/mcp_tools.rs` 的工具表生成，
+具体清单以 `silens --cmd help` 为准：它由 `src/mcp_tools.rs` 的工具表生成，
 与 MCP 的 `tools/list` 是同一张表（两条测试保证解析器、帮助、schema 三者一致）。

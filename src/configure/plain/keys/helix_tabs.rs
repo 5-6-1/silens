@@ -6,7 +6,7 @@
 use egui::Id;
 
 fn request_id() -> Id {
-    Id::unique("just-open/helix-tab")
+    Id::unique("silens/helix-tab")
 }
 
 /// Parks the switch the keys asked for.

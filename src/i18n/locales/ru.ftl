@@ -554,7 +554,7 @@ rename = Переименовать
 rename-enter = Переименовать (Enter)
 cancel-esc = Отмена (Esc)
 window-moved = Окно сдвинуто примерно к байту { $byte } (большой файл правится окнами; перейти к строке и поиск его двигают)
-frame-skipped = Внутренняя ошибка: этот кадр пропущен (подробности в %TEMP%\just-open-panic.log)
+frame-skipped = Внутренняя ошибка: этот кадр пропущен (подробности в %TEMP%\silens-panic.log)
 
 config-default = По умолчанию
 config-readonly = Только чтение

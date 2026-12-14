@@ -1,5 +1,8 @@
 # just-open 交接说明（2026-11-26 至 2026-12-02）
 
+> **改名提示（2026-12-15）**：本项目已更名为 **Silens**，可执行文件为 `silens.exe`，数据目录为 `%APPDATA%\silens\`。本文件写于旧名时期，正文中的 `just-open`、`target\release\just-open.exe`、`%APPDATA%\just-open\` 均指同一程序在当时的样子；数据目录的旧名被 `src/paths.rs` 只读地认领一次（见第七十五节）。
+
+
 ## 一、项目是什么
 
 - 仓库：`D:\CS\Rust\just-open`，纯 Rust 桌面编辑器/查看器，GUI 栈是 `egui` + `eframe` 0.37，渲染默认走 D3D12（wgpu），可切 Glow，另有 CPU 软件窗口作为兜底。
@@ -2367,3 +2370,23 @@ ar/he 镜像界面与 th/hi（换行与整形另立工程）。
 - 另外：**单实例锁按 `%APPDATA%\just-open\control.txt` 认**，所以自检实例用
   `APPDATA=<临时目录> ./target/release/just-open.exe --software <file>` 起第二份，
   不会顶掉读者自己那份，也不会偷走控制通道。
+
+## 七十五、2026-12-15 改名：just-open → Silens（已提交）
+
+- 起因：名字定下来了（**Silens**，拉丁 `silere`「静默」的现在分词）。用户要求先改名，图标和界面文字留到之后单独议。
+- 范围（实测）：`src/` 140 处 / 92 文件；`docs/` 183 处；脚本 12 处；合计 427 处 / 133 文件。
+- **新增 `src/paths.rs`，数据目录收在一处**：
+  - `DIR = "silens"`，`OLD = "just-open"`（旧名只在这一个文件里出现）。
+  - `under(base)`：新目录不存在而旧目录存在时，把旧目录**整棵拷贝**过去一次；**不删旧目录**，回退旧版仍能找到文件。
+  - `profile()` = `%APPDATA%` 或 `~/.config`；`cache()` = `%LOCALAPPDATA%` 或 `~/.cache`。
+  - 四个落点改用它：`src/control.rs`（`control.txt`）、`src/settings/settings/file.rs`（`settings.conf`）、
+    `src/app/control/backup.rs`（`recovery/`）、`src/app/control/startup.rs`（`mappings.conf`）。
+    `places.txt`/`window.txt` 本来用 `settings.with_file_name`，跟着走，无需改。
+  - 自带测试 `a_missing_new_directory_is_filled_from_the_old_one_once`（临时目录内造旧目录、验证拷贝、验证旧目录不被改写）。
+- 其它落点：`Cargo.toml` 包名；窗口标题两处 `src/software_shell.rs:198`、`src/text/renderer.rs:227`（写 `Silens`，首字母大写）；
+  `src/mcp/mcp.rs:27` 的 `SERVER`；`src/text/data_images.rs:15` 的 data URI scheme；`src/text/highlight_syntect.rs:75` 的主题名；
+  `%TEMP%\silens-*.log`；测试临时目录 `silens-tests`。
+- 脚本：`scripts/package.ps1`、`scripts/release.ps1`、`scripts/run.ps1` 全部改成 `silens.exe` / `silens-<ver>-windows-x64.zip`。
+- 文档：README、`docs/*`（`docs/handoff.md` 的历史条目保留旧名，只加顶部提示）、`本项目.md`。
+- **故意没动**：`scripts/make-fixtures.py` 与 `tests/data` 中的示例文本——那是「被打开的文件内容」，不是产品标识；改它会改变 fixture 字节数、连累一批断言。
+- 界面文案（11 种语言）里没有产品名（只出现在日志路径），所以无需重译。

@@ -1,6 +1,6 @@
 //! Stage 0: the measurement harness.
 //!
-//! `JUST_OPEN_BENCH=1 just-open` runs without a window and prints how long opening and
+//! `JUST_OPEN_BENCH=1 silens` runs without a window and prints how long opening and
 //! laying out a file costs. Numbers first: every later decision (window size, rope,
 //! virtualised viewport) is guesswork without them.
 
@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use egui::FontId;
-use just_open::types::document::Document;
+use silens::types::document::Document;
 
 use crate::highlight;
 
@@ -83,7 +83,7 @@ fn run() {
         let _ = doc.load_text_window(0, crate::WINDOW_BYTES);
         let opened = started.elapsed();
         let lines = match doc.data() {
-            just_open::types::document::Data::Text(text) => text.line_count(),
+            silens::types::document::Data::Text(text) => text.line_count(),
             _ => 0,
         };
 
@@ -219,7 +219,7 @@ fn millis(duration: Duration) -> f64 {
 }
 
 fn temp_path(megabytes: usize) -> PathBuf {
-    std::env::temp_dir().join(format!("just-open-bench-{megabytes}.txt"))
+    std::env::temp_dir().join(format!("silens-bench-{megabytes}.txt"))
 }
 
 /// Deterministic sample text, about `bytes` long.

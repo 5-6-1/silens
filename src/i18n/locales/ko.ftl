@@ -415,7 +415,7 @@ rename = 이름 바꾸기
 rename-enter = 이름 바꾸기(Enter)
 cancel-esc = 취소(Esc)
 window-moved = { $byte } 바이트 부근으로 창을 옮겼습니다(큰 파일은 창 단위로 편집하며, 줄 이동과 찾기가 알아서 옮깁니다)
-frame-skipped = 내부 오류: 이 프레임을 건너뛰었습니다(자세한 내용은 %TEMP%\\just-open-panic.log)
+frame-skipped = 내부 오류: 이 프레임을 건너뛰었습니다(자세한 내용은 %TEMP%\\silens-panic.log)
 
 config-default = 기본
 config-readonly = 읽기 전용

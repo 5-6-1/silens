@@ -2,7 +2,7 @@
 //!
 //! A reader who comes back to a 900 000 line log wants the line they were reading, not line 1.
 //! The place is the caret of the tab's last frame, stored one line per file under
-//! `%APPDATA%\just-open\places.txt`. A file that was only scrolled keeps the top row it was
+//! `%APPDATA%\silens\places.txt`. A file that was only scrolled keeps the top row it was
 //! showing: a caret that never moved says nothing about where the reader's eyes were, and it
 //! would send them back to the top of a file they had scrolled a long way down.
 //!

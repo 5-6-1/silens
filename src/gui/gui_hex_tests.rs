@@ -9,7 +9,7 @@ use egui::Event;
 
 /// A file of printable bytes, opened in the hex configuration.
 fn hex_app() -> crate::App {
-    let path = std::env::temp_dir().join("just-open-hex-copy.bin");
+    let path = std::env::temp_dir().join("silens-hex-copy.bin");
     // A NUL makes the bytes "not text", so the page really is the dump rather than a text view of
     // the same bytes; the printable run in front of it is what a reader would drag across.
     std::fs::write(&path, b"ABCDEFGH\x00\x01").expect("the fixture");

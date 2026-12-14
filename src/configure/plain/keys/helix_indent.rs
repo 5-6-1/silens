@@ -39,7 +39,7 @@ pub(crate) fn unit_for(path: Option<&std::path::Path>) -> &'static str {
 
 /// Which unit `>` and `<` use, published once a frame by the frame that knows the file's path.
 fn unit_id() -> egui::Id {
-    egui::Id::unique("just-open/helix-indent-unit")
+    egui::Id::unique("silens/helix-indent-unit")
 }
 
 /// Publish the unit for this frame's file. Called from `viewer_body`, which is the only place that

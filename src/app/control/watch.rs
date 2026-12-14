@@ -5,7 +5,7 @@
 //! because then a repaint was wanted and did not happen. And the cause of such a gap is either
 //! the UI thread being blocked (our code, or a driver call inside our code) or the whole process
 //! being starved — so a second thread keeps ticking, and the log records whether it kept ticking
-//! through the gap. It is on by default and writes `%TEMP%\just-open-watch.log`: a window that is
+//! through the gap. It is on by default and writes `%TEMP%\silens-watch.log`: a window that is
 //! open has no console to read, and a stall the reader can feel should leave a record even when it
 //! was started by a double click. `JUST_OPEN_WATCH=off` turns it off.
 
@@ -98,7 +98,7 @@ impl Watch {
     }
 }
 
-/// Where the heartbeat writes: `%TEMP%\just-open-watch.log` unless the environment says otherwise.
+/// Where the heartbeat writes: `%TEMP%\silens-watch.log` unless the environment says otherwise.
 fn chosen_path() -> Option<PathBuf> {
     match std::env::var_os("JUST_OPEN_WATCH") {
         Some(value) if value == "off" => None,
@@ -109,5 +109,5 @@ fn chosen_path() -> Option<PathBuf> {
 }
 
 fn default_path() -> PathBuf {
-    std::env::temp_dir().join("just-open-watch.log")
+    std::env::temp_dir().join("silens-watch.log")
 }

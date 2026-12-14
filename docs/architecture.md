@@ -1,4 +1,4 @@
-# just-open 的代码结构
+# silens 的代码结构
 
 这份文档只讲"谁负责什么、边界在哪、哪些是刻意的"。判断代码是否放错文件时，先看这里。
 数字（行数上限、测试数、体积）会变，规则与边界不轻易变。
@@ -215,7 +215,7 @@ gutter 里时直接返回，光标还停在读者上一次放的地方。指针�
 `line_byte()` 用 `Doc::index_of`（rope 或映射皆可），窗口只作为「没有模型」时的回退。
 
 回归测试：`doc_mapped::a_jump_lands_on_the_requested_row_of_a_mapped_file`；
-真机探针：`JUST_OPEN_GOTO=N just-open <file>`。1 GB 实测：跳到第 4 000 000 行 0.064 ms、
+真机探针：`JUST_OPEN_GOTO=N silens <file>`。1 GB 实测：跳到第 4 000 000 行 0.064 ms、
 跳到最后一行 0.033 ms，索引 1 031 ms 在后台完成。
 
 想编辑也拦不住你：配置菜单里选"纯文本/高亮/Markdown"，`reload_for_config` 会把文件整篇载入
@@ -237,7 +237,7 @@ gutter 里时直接返回，光标还停在读者上一次放的地方。指针�
 ## 回到上次读到的地方
 
 一个 90 万行的日志，关掉再打开应该停在第 90 万行，而不是第 1 行。位置写在
-`%APPDATA%\just-open\places.txt`，一行一个文件：`row<TAB>column<TAB>folds<TAB>path`
+`%APPDATA%\silens\places.txt`，一行一个文件：`row<TAB>column<TAB>folds<TAB>path`
 （路径放最后，所以路径里出现的任何分隔符都不会把它拆开）。`folds` 是折叠块的 `start-end`
 逗号列表，空表示没有折叠；三列的老文件仍然读得懂——第四列在不在，就是两种格式的分界。
 最多记 200 个，最老的先忘 —— 把每个打开过的文件都记下来，设置目录就变成了一份浏览记录。
@@ -329,7 +329,7 @@ Markdown 页面由 `src/configure/markdown/flow*` 自己画，`egui_commonmark` 
 
 ## 用户映射（`mappings.conf`）
 
-后缀与配置的对应可以写在 `%APPDATA%\just-open\mappings.conf`，格式与 `settings.conf` 相同
+后缀与配置的对应可以写在 `%APPDATA%\silens\mappings.conf`，格式与 `settings.conf` 相同
 （扁平的 `点分键 = 值`）—— 不为它引入 TOML 解析依赖：
 
 ```text
@@ -452,7 +452,7 @@ session 行、`config_for.*` 都走它，读者不会看到"配置不存在"。
 ## 语法可以来自一个文件
 
 语法集有 220 种语法，仍然会有读者想上色的语言不在里面。`syntax_packs` 让这门语言变成一个
-**文本文件**：把 `.sublime-syntax` 放进 `%APPDATA%\just-open\syntaxes`（或 exe 旁边的
+**文本文件**：把 `.sublime-syntax` 放进 `%APPDATA%\silens\syntaxes`（或 exe 旁边的
 `syntaxes`，那是随程序带的），下次启动就生效——不用编译、不用加 crate、不用改代码。
 
 两条路各管一件事，都不必先建出那 15 MB 的语法集：
@@ -488,7 +488,7 @@ session 行、`config_for.*` 都走它，读者不会看到"配置不存在"。
 ## 配色可以来自一个文件
 
 三种模式（跟随系统 / 浅色 / 深色）之上还有两层：`themes/` 里的**主题包**，和一个整体的亮度
-偏移。主题包与语法包是同一个形状——一个文本文件，放进 `%APPDATA%\just-open\themes`，打开
+偏移。主题包与语法包是同一个形状——一个文本文件，放进 `%APPDATA%\silens\themes`，打开
 「视图 → 主题」它就在列表里（列表每次展开时现读，所以不用重开程序），不用编译、不用加 crate。程序里还带四套 Material 配色（Ocean / Palenight / Darker / Lighter，见 src/theme_builtin.rs），和文件用同一套 key = value 解析、出现在同一个列表里；设置目录下有同名文件时文件优先，所以内置那几套可以直接抄出来改。
 
 ```
@@ -577,7 +577,7 @@ Material Theme UI Lite 那套家族。每个包的底色、选区、光标色、
 | 总耗时 | 60.7 ms |
 
 触发改为 Enter 或输入停顿 500 ms（与查找栏同一条规则），结果边扫边出现，标题显示「N 处匹配 · 搜索中…」。
-可复现：`JUST_OPEN_FOLDER='<目录>|<查询>' just-open.exe`。
+可复现：`JUST_OPEN_FOLDER='<目录>|<查询>' silens.exe`。
 ## 编码：一个探测器，两条装载路径
 
 窗口路径早就解码 GBK / UTF-16（`TextData::ensure_window`），而**编辑侧走的是
@@ -732,7 +732,7 @@ egui 只生成绘制指令，真正把像素放到窗口上的是 GPU 后端。�
 D3D12 用 `AutoVsync` + 一帧延迟（`desired_maximum_frame_latency = Some(1)`）把前提变成
 "最多慢一帧"。之前 D3D12 那次校验错误 ——
 `Failed to wait for GPU to come idle before reconfiguring the Surface` —— 现在被
-`on_uncaptured_error` 记进 `%TEMP%\just-open-gpu.log`，不再让进程消失。
+`on_uncaptured_error` 记进 `%TEMP%\silens-gpu.log`，不再让进程消失。
 `renderer = glow` 仍然可以点名要 OpenGL。
 
 **拖动期间把尺寸消息攒起来。** 一次 resize 会让 eframe 当场 paint、当场 present；Windows 又是
@@ -796,8 +796,8 @@ CPU 外壳自己要接的东西：窗口创建、视口命令（关闭/拖动/�
 一律经过 `repaint_at` 定时器；窗口内容没变时，外壳调用 `ValidateRect` 把更新区域标成空的，
 而不是再提交一遍同样的像素。实测空闲 CPU 从 0.92 核降到 0.05 核。
 
-**设置是一个文件，不是一个窗口。** 编辑器本身就是改配置的地方：`just-open.exe --setup`
-（或「文件 → 打开设置文件…」）只是把 `%APPDATA%\just-open\settings.conf` 当成一个普通文本
+**设置是一个文件，不是一个窗口。** 编辑器本身就是改配置的地方：`silens.exe --setup`
+（或「文件 → 打开设置文件…」）只是把 `%APPDATA%\silens\settings.conf` 当成一个普通文本
 文件打开，改完保存**立刻生效**——`save.rs` 发现写的是设置文件就调 `reload_settings()`，
 重读文件、重算每个配置的排版值与折叠规则、让字体与主题下一帧重建。
 
@@ -834,7 +834,7 @@ CPU 外壳自己要接的东西：窗口创建、视口命令（关闭/拖动/�
 ## 崩溃之前，把没保存的字写下来
 
 正文只有一份（rope），而它只在内存里。断电、驱动复位、进程被杀，都把这份模型带走，留下读者
-猜"上次保存到哪一行"。所以脏标签每 5 秒把自己的文本写一份到 `%APPDATA%\just-open\backup`，
+猜"上次保存到哪一行"。所以脏标签每 5 秒把自己的文本写一份到 `%APPDATA%\silens\backup`，
 键是路径的哈希，正文是 `<键>.txt`，描述是 `<键>.meta`（路径、光标、写入时刻）。正文先写、
 描述后写：只有描述没有正文的备份在回来时被忽略，这正是"写到一半"该有的样子。
 

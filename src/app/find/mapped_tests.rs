@@ -4,7 +4,7 @@ use super::*;
 use std::sync::atomic::AtomicU64;
 
 fn mapped(text: &str) -> Mapped {
-    let dir = std::env::temp_dir().join("just-open-mapped-tests");
+    let dir = std::env::temp_dir().join("silens-mapped-tests");
     std::fs::create_dir_all(&dir).expect("temp dir");
     // Tests run in parallel: a name derived from the length collided, and one test would
     // rewrite the file another had mapped.
@@ -83,7 +83,7 @@ fn a_scan_in_progress_reports_how_far_it_got() {
 fn the_line_count_only_grows_while_the_scan_runs() {
     // What the scroll bar needs: a maximum that grows towards the truth and never jumps back.
     // The deleted window scheme rebuilt the model, so the maximum fell and the handle sprang.
-    let dir = std::env::temp_dir().join("just-open-mapped-growing");
+    let dir = std::env::temp_dir().join("silens-mapped-growing");
     std::fs::create_dir_all(&dir).expect("temp dir");
     let path = dir.join("growing.txt");
     std::fs::write(&path, "a line of text\n".repeat(1_500_000)).expect("sample");

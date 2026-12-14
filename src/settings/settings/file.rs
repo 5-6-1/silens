@@ -12,12 +12,10 @@ pub fn path() -> Option<PathBuf> {
     // settings and any `persist` writes them back, so a test that toggles wrap would change the
     // real window's next launch. Under `cfg(test)` everything goes to one throwaway directory.
     if cfg!(test) {
-        return Some(std::env::temp_dir().join("just-open-tests").join("settings.conf"));
+        return Some(std::env::temp_dir().join("silens-tests").join("settings.conf"));
     }
-    let base = std::env::var_os("APPDATA")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))?;
-    Some(base.join("just-open").join("settings.conf"))
+    let base = crate::paths::profile()?;
+    Some(crate::paths::under(&base).join("settings.conf"))
 }
 
 impl Settings {

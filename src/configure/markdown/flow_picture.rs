@@ -100,7 +100,7 @@ mod tests {
 
     #[test]
     fn a_relative_picture_uses_the_documents_folder() {
-        let folder = std::env::temp_dir().join(format!("just-open-picture-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("silens-picture-{}", std::process::id()));
         std::fs::create_dir_all(&folder).expect("a temporary folder");
         std::fs::write(folder.join("pic.png"), b"not decoded by this test")
             .expect("a picture file");

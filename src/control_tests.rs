@@ -249,7 +249,7 @@ fn every_documented_command_is_one_the_parser_knows() {
         assert!(recognised(verb), "control.md documents `{verb}`, which the parser rejects");
     }
     let examples = doc
-        .split("$ just-open --cmd ")
+        .split("$ silens --cmd ")
         .skip(1)
         .filter_map(|rest| rest.lines().next())
         .map(str::trim)

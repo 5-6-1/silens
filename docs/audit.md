@@ -8,7 +8,7 @@
 - **[实测]** 本机跑出来的数字，附复现命令。
 - **[推断]** 没实测。给了验证方式，别当结论用。
 
-复现性能数字：`JUST_OPEN_BENCH=1 ./target/release/just-open.exe`（headless，不开窗口，`src/app/control/bench.rs:41`）。
+复现性能数字：`JUST_OPEN_BENCH=1 ./target/release/silens.exe`（headless，不开窗口，`src/app/control/bench.rs:41`）。
 
 ---
 

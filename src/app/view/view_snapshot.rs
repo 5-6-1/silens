@@ -42,11 +42,11 @@ pub(crate) struct Snapshot {
 }
 
 fn id() -> egui::Id {
-    egui::Id::unique("just-open/view")
+    egui::Id::unique("silens/view")
 }
 
 fn page_id() -> egui::Id {
-    egui::Id::unique("just-open/view-page")
+    egui::Id::unique("silens/view-page")
 }
 
 /// Name the page the frame is about to draw.

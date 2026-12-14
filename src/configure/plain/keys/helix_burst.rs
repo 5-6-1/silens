@@ -19,7 +19,7 @@ pub(crate) struct Burst {
 }
 
 fn burst_id() -> egui::Id {
-    egui::Id::unique("just-open/helix-burst")
+    egui::Id::unique("silens/helix-burst")
 }
 
 /// Whether the burst still holds a press for the next pass.

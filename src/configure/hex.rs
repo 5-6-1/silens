@@ -14,7 +14,7 @@ use egui::{RichText, Ui};
 use super::hex_select::{Column, Metrics, byte_at, column_at, offset_digits, row_parts, spelled};
 use super::{Identity, Parameter, Render, RenderConfigure, View};
 use crate::i18n::{self, Val};
-use just_open::types::document::Document;
+use silens::types::document::Document;
 
 /// Bytes on one row. Sixteen is what every hex dump uses: it fits a 100-column line and keeps
 /// the offset column proportional to the width of the data.
