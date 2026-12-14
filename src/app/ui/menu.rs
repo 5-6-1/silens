@@ -65,7 +65,7 @@ impl App {
                 }
                 if Self::menu_row_icon(
                     ui,
-                    Some(Glyph::SaveAs),
+                    Some(Glyph::Settings),
                     &i18n::t("menu-file-open_settings"),
                     "",
                 ) {

@@ -293,5 +293,48 @@ pub(super) fn ink(glyph: Glyph) -> Ink {
             circles: NO_CIRCLES,
             boxes: NO_BOXES,
         },
+        // An A with a two-headed arrow beside it: the size of the type.
+        Glyph::Size => Ink {
+            lines: &[
+                &[(2.5, 12.5), (5.0, 5.0), (7.5, 12.5)],
+                &[(3.6, 9.9), (6.4, 9.9)],
+                &[(11.0, 4.0), (11.0, 12.5)],
+                &[(9.6, 5.4), (11.0, 4.0), (12.4, 5.4)],
+                &[(9.6, 11.1), (11.0, 12.5), (12.4, 11.1)],
+            ],
+            circles: NO_CIRCLES,
+            boxes: NO_BOXES,
+        },
+        // A sun: the disc and eight rays.
+        Glyph::Brightness => Ink {
+            lines: &[
+                &[(8.0, 1.2), (8.0, 2.9)],
+                &[(8.0, 13.1), (8.0, 14.8)],
+                &[(1.2, 8.0), (2.9, 8.0)],
+                &[(13.1, 8.0), (14.8, 8.0)],
+                &[(3.2, 3.2), (4.4, 4.4)],
+                &[(11.6, 11.6), (12.8, 12.8)],
+                &[(3.2, 12.8), (4.4, 11.6)],
+                &[(11.6, 4.4), (12.8, 3.2)],
+            ],
+            circles: &[(8.0, 8.0, 3.2)],
+            boxes: NO_BOXES,
+        },
+        // A globe: the rim, the equator and two meridians.
+        Glyph::Language => Ink {
+            lines: &[
+                &[(2.5, 8.0), (13.5, 8.0)],
+                &[(5.0, 4.4), (5.0, 11.6)],
+                &[(11.0, 4.4), (11.0, 11.6)],
+            ],
+            circles: &[(8.0, 8.0, 5.5)],
+            boxes: NO_BOXES,
+        },
+        // Two sliders, each with its knob: the settings sheet.
+        Glyph::Settings => Ink {
+            lines: &[&[(2.5, 5.0), (13.5, 5.0)], &[(2.5, 11.0), (13.5, 11.0)]],
+            circles: &[(5.6, 5.0, 1.7), (10.4, 11.0, 1.7)],
+            boxes: NO_BOXES,
+        },
     }
 }

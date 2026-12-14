@@ -37,6 +37,10 @@ impl Glyph {
             Glyph::Theme => "theme",
             Glyph::Pin => "pin",
             Glyph::Keyboard => "keyboard",
+            Glyph::Size => "size",
+            Glyph::Brightness => "brightness",
+            Glyph::Language => "language",
+            Glyph::Settings => "settings",
             Glyph::Check => "check",
             Glyph::Refresh => "refresh",
         }
@@ -72,6 +76,10 @@ pub(crate) const ALL: &[Glyph] = &[
     Glyph::Theme,
     Glyph::Pin,
     Glyph::Keyboard,
+    Glyph::Size,
+    Glyph::Brightness,
+    Glyph::Language,
+    Glyph::Settings,
     Glyph::Check,
     Glyph::Refresh,
 ];

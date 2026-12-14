@@ -36,6 +36,14 @@ pub(crate) enum Glyph {
     Theme,
     Pin,
     Keyboard,
+    /// Two letters, one smaller: the size of the type.
+    Size,
+    /// A sun: how bright the paper is.
+    Brightness,
+    /// A globe: the language the window speaks.
+    Language,
+    /// Two sliders with their knobs: the settings sheet.
+    Settings,
     /// A tick: a setting that is on, and a tool that sits in the bar.
     Check,
     /// A circular arrow: lay the page out again from the file.
@@ -120,6 +128,10 @@ mod tests {
         Glyph::Theme,
         Glyph::Pin,
         Glyph::Keyboard,
+        Glyph::Size,
+        Glyph::Brightness,
+        Glyph::Language,
+        Glyph::Settings,
         Glyph::Check,
         Glyph::Refresh,
     ];

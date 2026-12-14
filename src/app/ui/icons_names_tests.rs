@@ -22,7 +22,7 @@ fn every_glyph_has_a_distinct_name_that_reads_like_a_word() {
 /// `ALL` is an icon a caller cannot name.
 #[test]
 fn the_list_covers_the_whole_set() {
-    assert_eq!(ALL.len(), 29, "add the new glyph to ALL and to name()");
+    assert_eq!(ALL.len(), 33, "add the new glyph to ALL and to name()");
     let names: Vec<&str> = ALL.iter().map(|glyph| glyph.name()).collect();
     for expected in ["undo", "fold", "theme", "check", "refresh"] {
         assert!(names.contains(&expected), "{expected} missing");

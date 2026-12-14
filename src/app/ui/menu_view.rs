@@ -46,13 +46,26 @@ impl App {
         let mut size = self.body_size();
         let (smallest, largest) =
             (crate::configure::typography::SIZE_MIN, crate::configure::typography::SIZE_MAX);
-        if Self::menu_step_row(ui, None, &i18n::t("view-size"), &mut size, smallest, largest) {
+        if Self::menu_step_row(
+            ui,
+            Some(Glyph::Size),
+            &i18n::t("view-size"),
+            &mut size,
+            smallest,
+            largest,
+        ) {
             self.set_body_size(size);
         }
         let mut brightness = self.settings.brightness as f32;
         let (dim, bright) = (theme::BRIGHTNESS_MIN as f32, theme::BRIGHTNESS_MAX as f32);
-        if Self::menu_step_row(ui, None, &i18n::t("view-brightness"), &mut brightness, dim, bright)
-        {
+        if Self::menu_step_row(
+            ui,
+            Some(Glyph::Brightness),
+            &i18n::t("view-brightness"),
+            &mut brightness,
+            dim,
+            bright,
+        ) {
             self.set_brightness(brightness.round() as i32, ui.ctx());
         }
         if Self::menu_row_icon(ui, Some(Glyph::Outline), &i18n::t("view-outline"), "") {
@@ -72,38 +85,45 @@ impl App {
             // The answer goes in the grey column rather than into the label: `界面语言 (简体中文)`
             // was the one row in the menu with nothing on its right, and the label alone was
             // wider than every other row in the popup.
-            Self::menu_submenu(ui, None, &i18n::t("view-language"), &language, |ui| {
-                let auto = self.settings.lang == "auto";
-                // A row that is *not* the answer draws nothing in its icon slot: a tick means
-                // "this one", so a list where all eleven carry one says nothing at all. That was
-                // the bug — the slot was given `Glyph::Check` as its off state, so every row drew
-                // a tick whether it was chosen or not.
-                if Self::menu_row_icon(
-                    ui,
-                    auto.then_some(Glyph::Check),
-                    &i18n::t("view-language-auto"),
-                    "",
-                ) {
-                    self.settings.lang = "auto".to_owned();
-                    i18n::set_locale(i18n::resolve(&self.settings.lang));
-                    // The CJK face follows the language: a Japanese window needs the Japanese
-                    // face for its kana, so the stack is rebuilt rather than reused.
-                    self.fonts_dirty = true;
-                    self.persist();
-                    ui.close();
-                }
-                ui.separator();
-                for &locale in i18n::ALL {
-                    let on = !auto && i18n::Locale::from_code(&self.settings.lang) == Some(locale);
-                    if Self::menu_row_icon(ui, on.then_some(Glyph::Check), locale.name(), "") {
-                        self.settings.lang = locale.code().to_owned();
-                        i18n::set_locale(locale);
+            Self::menu_submenu(
+                ui,
+                Some(Glyph::Language),
+                &i18n::t("view-language"),
+                &language,
+                |ui| {
+                    let auto = self.settings.lang == "auto";
+                    // A row that is *not* the answer draws nothing in its icon slot: a tick means
+                    // "this one", so a list where all eleven carry one says nothing at all. That was
+                    // the bug — the slot was given `Glyph::Check` as its off state, so every row drew
+                    // a tick whether it was chosen or not.
+                    if Self::menu_row_icon(
+                        ui,
+                        auto.then_some(Glyph::Check),
+                        &i18n::t("view-language-auto"),
+                        "",
+                    ) {
+                        self.settings.lang = "auto".to_owned();
+                        i18n::set_locale(i18n::resolve(&self.settings.lang));
+                        // The CJK face follows the language: a Japanese window needs the Japanese
+                        // face for its kana, so the stack is rebuilt rather than reused.
                         self.fonts_dirty = true;
                         self.persist();
                         ui.close();
                     }
-                }
-            });
+                    ui.separator();
+                    for &locale in i18n::ALL {
+                        let on =
+                            !auto && i18n::Locale::from_code(&self.settings.lang) == Some(locale);
+                        if Self::menu_row_icon(ui, on.then_some(Glyph::Check), locale.name(), "") {
+                            self.settings.lang = locale.code().to_owned();
+                            i18n::set_locale(locale);
+                            self.fonts_dirty = true;
+                            self.persist();
+                            ui.close();
+                        }
+                    }
+                },
+            );
         }
         // A message that scrolled away is not lost: the log keeps the last fifty.
         if Self::menu_row_icon(ui, Some(Glyph::History), &i18n::t("view-history"), "") {
