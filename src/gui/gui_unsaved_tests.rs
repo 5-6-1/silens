@@ -23,8 +23,8 @@ fn a_batch_that_cannot_write_one_file_says_so_and_stops() {
         app.state.push(crate::TabState::default());
     }
     app.active = 0;
-    for index in 0..2 {
-        app.state[index].edit.dirty = true;
+    for state in &mut app.state {
+        state.edit.dirty = true;
     }
     // The second tab is bytes that were never text, so `save` refuses it and it stays dirty.
     app.state[1].file.binary = Some(true);
