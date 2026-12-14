@@ -84,6 +84,11 @@ fluent-syntax = "0.12"
 sys-locale = "0.3"
 unic-langid = "0.9"
 
+[build-dependencies]
+# Windows icon + file properties, compiled by rc.exe at build time. The toml feature is
+# only for reading package metadata; our build.rs does not need it, so leave it off.
+winresource = { version = "0.1.31", default-features = false }
+
 # The Zed text model is vendored under `vendor/zed` and used as a path dependency.
 # It is excluded from the workspace so our stricter lint gate (clippy, zero warnings)
 # applies to this project's code, not to upstream's.

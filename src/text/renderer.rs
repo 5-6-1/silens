@@ -199,6 +199,15 @@ pub(crate) fn open(app: crate::App) -> eframe::Result<()> {
     result
 }
 
+/// The window and taskbar icon: the bundled 256 px mark, decoded into the pixels egui wants.
+fn app_icon() -> egui::IconData {
+    let icon = image::load_from_memory(include_bytes!("../../assets/icon-256.png"))
+        .expect("the embedded app icon decodes")
+        .to_rgba8();
+    let (width, height) = icon.dimensions();
+    egui::IconData { rgba: icon.into_raw(), width, height }
+}
+
 /// The window options, with the backend and a wgpu setup that will take the software device.
 pub(crate) fn native_options(settings: &Settings) -> eframe::NativeOptions {
     // One present per vertical blank, which is what the other editor on this machine asks for and
@@ -224,7 +233,8 @@ pub(crate) fn native_options(settings: &Settings) -> eframe::NativeOptions {
             // Mica needs the desktop to show through what the window does not paint; without
             // this the bands would be drawn over an opaque swap chain.
             .with_transparent(settings.mica)
-            .with_title("Silens"),
+            .with_title("Silens")
+            .with_icon(app_icon()),
         renderer: chosen(settings),
         ..Default::default()
     };
@@ -327,5 +337,13 @@ mod tests {
         settings.renderer = "wgpu".to_owned();
         assert_eq!(chosen(&settings), eframe::Renderer::Wgpu);
         assert!(!may_paint_on_cpu(&settings), "wgpu was asked for by name");
+    }
+
+    #[test]
+    fn the_app_icon_is_the_bundled_transparent_mark() {
+        let icon = app_icon();
+        assert_eq!((icon.width, icon.height), (256, 256));
+        assert_eq!(icon.rgba.len(), 256 * 256 * 4);
+        assert_eq!(icon.rgba[3], 0, "the corners stay transparent");
     }
 }

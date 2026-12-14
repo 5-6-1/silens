@@ -54,6 +54,15 @@
 决定，挡住该做的事。遇到真正显著的体积增长（比如多出几 MB）时再单独决策，不要一边加功能一边
 让预算悄悄漂移。
 
+## 构建期依赖（不进入 exe）
+
+- `winresource` 0.1.31（`default-features = false`，去掉只为读包元数据的 `toml`）：只在
+  `build.rs` 里用于把 `assets/icon.ico` 写进 Windows 资源，并填 `FileDescription`、
+  `ProductName`、`OriginalFilename`（文件版本自动取包版本）。它按 Windows SDK 注册表找
+  `rc.exe`，不用手写链接参数；替代方案是自带 `.rc` + `rc.exe`，可省掉这个构建依赖，但每台机器
+  要自己找 SDK。只参与构建，不增加运行期依赖树和 exe 体积；许可证 MIT。非 Windows 目标构建脚本
+  直接返回。
+
 ## 打过补丁的依赖
 
 | crate | 版本 | 补丁 | 为什么 |

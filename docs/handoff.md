@@ -2433,3 +2433,20 @@ ar/he 镜像界面与 th/hi（换行与整形另立工程）。
 从 29 改成 33（那个断言就是「加了字形要登记」的哨兵）。四个新字形先用 `.agents/` 下的临时脚本按同一点表
 放大 8 倍画出来看过形状（A↑、太阳、地球、滑杆都认得出），脚本看完即删，不进仓库。
 
+## 七十七、2026-12-15 图标：一笔墨、一道青丝，收成一个「S.」
+
+- 最终选定 `docs/design/icon-finalists.png` 第二种「S.」：粗笔画从墨色 `#1B1B1B` 渐变到
+  `#0067C0`，细线从 `#78A5D7` 渐变到 `#1370C5`，在 S 的腰部两股拧在一起，末尾落一个蓝点
+  （`#0067C0 → #1370C5`）。背景全透明，浅色底是用「轻」。一粗一细两股丝线在腰上相绞：
+  像把一句未说完的话轻轻收住，也像笔锋带起的一缕青烟。
+- 源文件是 `assets/icon-256.png`（256×256 RGBA）与 `assets/icon.ico`（16/24/32/48/64/128/256
+  七帧）；生成几何先按 512 网格画、2048 超采样再按 86% 画布裁切。换图标时这两个文件一起改。
+- 窗口左上角/任务栏的图标由 `src/text/renderer.rs` 的 `app_icon()` 用 `include_bytes!("../../assets/icon-256.png")`
+  解码后塞进 `egui::IconData`，经 `ViewportBuilder::with_icon` 生效（egui 默认图标是黑底白字「e」）；
+  单测 `the_app_icon_is_the_bundled_transparent_mark` 钉住 256×256、透明边角。窗口内标题栏那个
+  占位 `J` 徽记不在本次范围，下一轮随标题栏一起换。
+- 可执行文件的图标与文件属性由根目录 `build.rs` + 构建依赖 `winresource` 0.1.31 嵌入：
+  `set_icon("assets/icon.ico")`，`FileDescription`/`ProductName` 都是 `Silens`，
+  `OriginalFilename` 为 `silens.exe`；`cargo build --offline` 后从 `target/debug/silens.exe`
+  用 `ExtractAssociatedIcon` 取出 32×32 核对过是同一个 S。依赖登记在 `docs/dependencies.md`
+  「构建期依赖」。
