@@ -55,7 +55,7 @@ try {
     New-Item -ItemType Directory -Force -Path (Join-Path $stage 'docs') | Out-Null
 
     Copy-Item $exe (Join-Path $stage 'silens.exe')
-    foreach ($file in 'README.md', 'LICENSE-GPL', 'LICENSE-MIT', 'LICENSE-APACHE') {
+    foreach ($file in 'README.md', 'README.zh-CN.md', 'LICENSE-GPL', 'LICENSE-MIT', 'LICENSE-APACHE') {
         Copy-Item (Join-Path $root $file) (Join-Path $stage $file)
     }
     Copy-Item (Join-Path $root 'docs\install.md') (Join-Path $stage 'docs\install.md')

@@ -8,6 +8,7 @@
 |---|---|
 | `silens.exe` | 全部功能，约 19 MB（设计预算是 30 MB，超出时打包脚本报错退出） |
 | `README.md` | 功能概览与命令行入口 |
+| `README.zh-CN.md` | 功能概览与命令行入口（简体中文） |
 | `docs/install.md` | 本文件 |
 | `docs/control.md` | `--cmd` 命令表与输出格式 |
 | `LICENSE-GPL` `LICENSE-MIT` `LICENSE-APACHE` | 分发时的许可证正文 |

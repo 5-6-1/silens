@@ -1,6 +1,7 @@
 # 文档
 
-本目录放工程侧的约定与公开说明。产品范围见根目录 [README.md](../README.md)；
+本目录放工程侧的约定与公开说明。产品范围见根目录 [README.md](../README.md) /
+[README.zh-CN.md](../README.zh-CN.md)；
 Helix 键位的实际行为以 [helix-parity.md](helix-parity.md) 为准。
 
 | 文档 | 回答什么问题 | 什么时候改 |

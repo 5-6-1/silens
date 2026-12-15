@@ -1,5 +1,7 @@
 # silens
 
+[English](./README.md) | [简体中文](./README.zh-CN.md)
+
 A lightweight, native viewer and editor for text and files. Pure Rust (egui / eframe), no webview.
 
 It is built for plain-text work: code, configuration, logs and Markdown. Markdown files open as
