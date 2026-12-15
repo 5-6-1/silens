@@ -65,7 +65,7 @@ Ctrl+Shift+Z 一起吞掉，导致重做永不生效。两处都已修，并被�
 状态：**已完成**。端到端证据：`.txt` 手动切 Markdown → 新 `.txt` 沿用 Markdown；
 40 MB `.txt`（记忆为 Markdown）→ 只读；退出重启 → 小文件 Markdown、大文件只读。
 
-## 5. 提示 —— 真相源：`Notice { level, text }`（`src/app/notice.rs`）
+## 5. 提示 —— 真相源：`Notice { level, text }`（`src/app/ui/notice.rs`）
 
 只有一个字段 `App.notice`。状态栏从它取文字，`--cmd` 从它的级别决定答复：
 `Level::Error` → `error: …` 且退出码 1，`Level::Info` → `ok …`。规则只有一份：
@@ -93,20 +93,20 @@ Ctrl+Shift+Z 一起吞掉，导致重做永不生效。两处都已修，并被�
 五种样本（utf8 / bom / gbk / utf16 / binary）窗口与模型的标签必须相同；原有 5 条编码
 断言随模块迁入库测试，一条未减。端到端：9 字节 GBK 文件 → 状态栏 `GBK`，无替换字符。
 
-## 7. 视图设置 —— 真相源：配置参数 `size` / `font` / `wrap`
+## 7. 视图设置 —— 真相源：窗口默认值 + 每配置覆盖
 
-字号与折行只住在配置参数里（`config_values[index]`，默认值由
-`configure::typography_parameters()` 给出）。`App.font_size` / `App.wrap` 两个字段已删除：
-渲染、命中测试、缩放、面板、菜单、排版落盘全部读参数。
+`settings.font_size` / `settings.font` / `settings.wrap` 是**全局默认**；
+每个配置的参数表（`config_values[index]`）只在被读者改过时覆盖对应项，默认值由
+`configure::typography_parameters()` 给出。`App.font_size` / `App.wrap` 没有独立副本：
+渲染、命中测试、缩放、面板、菜单、排版落盘都读同一套解析结果
+（`configure/typography.rs` 与 `app/view/render.rs`）。
 
-`settings.font_size` / `settings.wrap` 保留为**全局默认**，只在一个配置没有该参数时兜底，
-`persist` 不再从 App 抄回它们。缩放（`Action::Zoom`）与菜单步进器不再写第二份。
+`persist` 不把窗口默认抄回配置参数；缩放（`Action::Zoom`）与菜单步进器只写解析后的那一处。
+`--cmd typography [key value]` 观察和修改它们。状态栏的换行/编码胶囊也是可点的菜单，
+改的是当前模型的对应状态（未修改的标签重读所选编码，已修改的只改下次保存编码）。
 
-新增 `--cmd typography [key value]`，让这套设置可以从终端观察和修改（也便于 MCP）。
-
-状态：**已完成**。断言：`every_configuration_carries_the_view_settings_it_needs`
-（文字类配置必有 size/font/wrap，渲染类必有 zoom，绝无都没有的）；
-端到端：`--cmd typography size 20` → `typography.默认 = 0,20,0` 落盘 → 重启后仍为 20。
+状态：**已完成**。断言：`every_configuration_carries_the_view_settings_it_needs`；
+端到端：`--cmd typography size 20` → 对应配置参数落盘 → 重启后仍为 20。
 ## 8. 正则搜索的覆盖范围 —— 真相源：`find_regex::matches` 的回答
 
 `Search { hits, whole }`：`whole == false` 表示这次只在预算（32 MB）里找过。调用方必须
@@ -174,9 +174,9 @@ Ctrl+Shift+Z 一起吞掉，导致重做永不生效。两处都已修，并被�
 降到 50 ms，却让读取多花 0.4 s/GB —— 不划算，已撤掉。
 
 **文字只存在一份。** 读取不再「先攒成一个 String 再交给 rope」，而是读一块、解码一块、
-归一化一块、Rope::push 一块、顺手哈希，然后丢掉这一块（pp::load_stream）。1 GB 实测
+归一化一块、Rope::push 一块、顺手哈希，然后丢掉这一块（app::load_stream）。1 GB 实测
 整篇载入 2691 → 2508 ms，峰值内存从三份降到一份。块边界切开的字符、\r\n 与结尾的
-\r 都有断言（_streamed_file_reads_the_same_as_a_whole_one 用 1/2/3/5/7/8/16/64/4096 字节
+\r 都有断言（a_streamed_file_reads_the_same_as_a_whole_one 用 1/2/3/5/7/8/16/64/4096 字节
 的切片逐一对拍一次性解码）。
 
 **这个请求属于标签，不属于窗口。** `TabView::pending_load` 是每个标签自己的时钟：连续打开
@@ -219,7 +219,7 @@ Ctrl+Shift+Z 一起吞掉，导致重做永不生效。两处都已修，并被�
 
 ## 13. 后台任务 —— 真相源：`app::job`（`Job` / `Batch`）
 
-离开界面的工作只有两种形态，都在 `src/app/job.rs`：
+离开界面的工作只有两种形态，都在 `src/app/control/job.rs`：
 
 | 形态 | 用途 | 交回方式 |
 |---|---|---|
@@ -243,9 +243,9 @@ Ctrl+Shift+Z 一起吞掉，导致重做永不生效。两处都已修，并被�
 
 | 层 | 位置 | 职责 |
 |---|---|---|
-| `Op` | `src/app/op.rs` | 动词作为纯数据，没有 egui、没有字符串格式 |
-| `App::run(op) -> Reply` | `src/app/op_run.rs` + `op_body.rs` | 唯一改状态的地方 |
-| `Reply { text, failed }` | `src/app/op.rs` | 一份结果；GUI 取 `text` 出提示，命令行取 `to_line()` |
+| `Op` | `src/app/control/op.rs` | 动词作为纯数据，没有 egui、没有字符串格式 |
+| `App::run(op) -> Reply` | `src/app/control/op_run.rs` + `op_body.rs` | 唯一改状态的地方 |
+| `Reply { text, failed }` | `src/app/control/op.rs` | 一份结果；GUI 取 `text` 出提示，命令行取 `to_line()` |
 
 **查询不是 `Op`**：`status` / `tabs` / `find` / `outline` 不改状态，直接从活窗口回答
 （`control_cmds::answer` 里保留），MCP resource 用的是同一批函数。
@@ -444,14 +444,14 @@ Helix 模式下「光标在哪、哪些字节被选中」只有一个答案，�
 
 文本缓冲自己的 caret/selection 是**镜像**，只为让 rope 能编辑；它不是第二个真相。
 曾经的错误就是让它当真相：色带读镜像、色块读 Helix 状态，两者差一个字节时画面自相矛盾
-（`$ T a` 的色块偏一格、插入时光标不动）。守卫：`src/gui_band_tests.rs` 直接断言
+（`$ T a` 的色块偏一格、插入时光标不动）。守卫：`src/gui/gui_band_tests.rs` 直接断言
 「色带的左右边界 = 被选中字符的左右边界」。
 
 **唯一允许碰缓冲 caret 的一处**：`app::helix_state::buffer_caret(doc)`，给「Helix 模式关闭」
 的窗口用 —— 那时缓冲就是唯一真相。除了它，显示路径不许出现 `doc.caret()`：反向选区的两端
 是不同的字符，`doc.caret()` 描述的是镜像在文档序上的那一端，于是色块会落到另一个格子上。
 
-源代码级守卫：`src/app/helix/helix_truth_tests.rs` 用 `include_str!` 读这些显示文件，任何
+源代码级守卫：`src/configure/plain/keys/helix_truth_tests.rs` 用 `include_str!` 读这些显示文件，任何
 一个出现 `doc.caret()` 就失败（`no_display_path_reads_the_buffer_caret`），并断言色带、色块、
 `--cmd view` 分别读 `helix_state::selection` / `helix_state::caret` /
 `helix_state::selection`（`the_band_the_block_and_the_report_share_one_reader`）。
@@ -475,7 +475,7 @@ Helix 模式下「光标在哪、哪些字节被选中」只有一个答案，�
   因为读者会把它读成选区。**当前没有任何括号装饰**：hx 不画，我们也不再画
   （`viewer.rs` 只留缩进引导线）。
 
-守卫：`src/gui_band_tests.rs::no_pair_underline_is_painted_while_helix_mode_is_on`
+守卫：`src/gui/gui_band_tests.rs::no_pair_underline_is_painted_while_helix_mode_is_on`
 （画面上不允许出现 alpha=44 的填充或 2 px 的括号下划线）。
 
 ## 28. 鼠标指针的形状 —— 真相源：`viewer_input::dragging_text` 与画布几何

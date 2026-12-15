@@ -126,15 +126,15 @@ the end of the line.
 
 | hx 的测试 | 这里的位置 |
 |---|---|
-| `test_behaviour_when_moving_to_start_of_next_words` | `src/app/helix_word_tests.rs` |
-| `test_behaviour_when_moving_to_prev_words` | `src/app/helix_word_tests.rs` |
-| `test_behaviour_when_moving_to_end_of_next_words` | `src/app/helix_word_end_tests.rs` |
-| 长词版的 start/end | `src/app/helix_word_long_tests.rs` |
-| `horizontal_moves_through_single_line_text` 等 | 仍留在 `src/app/helix_tests.rs` 的旧覆盖里 |
+| `test_behaviour_when_moving_to_start_of_next_words` | `src/configure/plain/keys/helix_word_tests.rs` |
+| `test_behaviour_when_moving_to_prev_words` | `src/configure/plain/keys/helix_word_tests.rs` |
+| `test_behaviour_when_moving_to_end_of_next_words` | `src/configure/plain/keys/helix_word_end_tests.rs` |
+| 长词版的 start/end | `src/configure/plain/keys/helix_word_long_tests.rs` |
+| `horizontal_moves_through_single_line_text` 等 | 仍留在 `src/configure/plain/keys/helix_tests.rs` 的旧覆盖里 |
 
-实现放在 `src/app/helix_word.rs`：`word_move`、`range_to_target`、`reached_target`、
+实现放在 `src/configure/plain/keys/helix_word.rs`：`word_move`、`range_to_target`、`reached_target`、
 `is_word_boundary`、`is_long_word_boundary`、`categorize_char`，名字与结构都照
-`helix-core/src/movement.rs`（hx 25.07.1）。`src/app/helix_motion.rs` 只剩分派：
+`helix-core/src/movement.rs`（hx 25.07.1）。`src/configure/plain/keys/helix_motion.rs` 只剩分派：
 `WordNext → NextWordStart`、`WordPrev → PrevWordStart`、`WordEnd → NextWordEnd`、
 `LongWordNext → NextLongWordStart`、`LongWordPrev → PrevLongWordStart`、
 `LongWordEnd → NextLongWordEnd`（表里没有 `PrevWordEnd`/`PrevLongWordEnd`，没有命令会用到，
@@ -179,4 +179,4 @@ head 落到词首而 anchor 留在原地（"two" 上就是 `6..4`），`d` 会�
 `wwb` 在 "one two three" 上是反向的 `8..4`，`d` 之后剩 `one three`。
 
 `;` 同理：hx 的 `collapse_selection` 收在 cursor 上，`w;` 落在空白（下标 3），不是 `t`。
-以前写成 `head` 是错的，`src/app/helix_apply.rs` 的 `Step::Collapse` 已改成 `range.cursor(doc)`。
+以前写成 `head` 是错的，`src/configure/plain/keys/helix_apply.rs` 的 `Step::Collapse` 已改成 `range.cursor(doc)`。

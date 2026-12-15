@@ -46,7 +46,9 @@
 - std 优先；能自己写清楚的小逻辑不要引 crate。
 - 新增依赖必须先写进 [dependencies.md](dependencies.md)：用途、替代方案、体积/编译代价。
 - 优先 `default-features = false`，只开用到的 feature。
-- 许可证必须与 `MIT OR Apache-2.0` 兼容；不确定就查 crate 的 `Cargo.toml`。
+- 自有代码按 `MIT OR Apache-2.0` 提供；分发二进制因 vendored Zed 文本模型而整体按
+  `GPL-3.0-or-later` 发布（见 README 的 License）。新依赖必须与本次分发的 GPL 义务相容；
+  不确定就查 crate 的 `Cargo.toml`，并在 `dependencies.md` 记下许可证。
 - 依赖升级单独提交，别混在功能改动里。
 
 ## 测试
@@ -64,4 +66,5 @@
 
 ## 不提交
 
-`target/`、`dist/`、`tests/fixtures/generated/`、`.idea/`、本地临时文件。见 `.gitignore`。
+`target/`、`dist/`、`tests/fixtures/generated/`、`.idea/`、`.agents/` 草稿、本地临时文件。
+见 `.gitignore`。

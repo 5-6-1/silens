@@ -14,15 +14,17 @@
 
 ## 索引
 
-还没有记录。第一条决策落地时，在这里加一行：`- 0001. 标题 — accepted`。
+还没有编号的 ADR。现行取舍写在 `README.md`、`architecture.md`、`dependencies.md`、
+`conventions.md` 与 `install.md`；新的不可逆决策再按 `NNNN-标题.md` 建文件，并在下面加一行：
+`- 0001. 标题 — accepted`。
 
-## 候选（未决，等作者拍板）
+## 已在正文里定下的取舍
 
 | 主题 | 需要决定什么 | 相关材料 |
 |---|---|---|
-| 渲染后端 | eframe 用 wgpu 还是 glow；各自的体积与启动代价 | [dependencies.md](../dependencies.md) |
-| 语法高亮 | syntect 的 onig / regex-fancy / 自写；是否值得为体积换速度 | [dependencies.md](../dependencies.md) |
-| 文本模型 | 行索引、增量解码、超大文件的截断与懒加载策略 | [architecture.md](../architecture.md) |
-| 修改与保存 | 编码/换行保持、原子写、撤销模型 | [architecture.md](../architecture.md) |
-| 配置存储 | 配置文件格式与位置（TOML / JSON / 注册表） | [install.md](../install.md) |
-| Office 预览边界 | 容器列举到什么程度、何时交给外部程序 | [README.md](../../README.md) |
+| 渲染后端 | 默认 wgpu（D3D12），可点名 glow；驱动失效回退 CPU 外壳 | [architecture.md](../architecture.md) |
+| 语法高亮 | syntect + two-face 的语法/主题集合，加用户语法包 | [dependencies.md](../dependencies.md) |
+| 文本模型 | Zed rope；≥ 32 MB 用 mmap 只读窗口 | [architecture.md](../architecture.md) |
+| 修改与保存 | 模型即文件；编码与行尾按原文件保持；单一撤销源 | [architecture.md](../architecture.md) |
+| 配置存储 | `%APPDATA%\silens\settings.conf`（`key = value`） | [install.md](../install.md) |
+| Office 边界 | 不解析、不预览 Office/PDF；zip 等容器只列成员 | [README.md](../../README.md) |

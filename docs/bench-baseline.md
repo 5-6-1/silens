@@ -6,7 +6,7 @@ Zed 的 `text::Buffer`（rope），只排版可见行；折行关闭（默认姿
 ## 环境
 
 - 机器：Intel Arc，200% 缩放，Windows 11
-- 构建：`cargo build --release`，exe 12.6 MB
+- 构建：`cargo build --release`，exe 约 18.4 MB（2026-12，30 MB 预算内；旧数字 12.6 MB 已过时）
 - 工具链：stable（`[profile.release]` 用 `opt-level = "z"` + fat LTO + strip）
 
 ## 三个样本
@@ -213,7 +213,7 @@ $env:JUST_OPEN_BENCH='1'; .\target\release\silens.exe
 
 150 MB 的自动载入现在一共 704 ms（读 141 / 解码 10 / 哈希 31 / 建绳 483）。
 
-后来这四步合成了一趟流水（pp::load_stream：读一块、解码一块、归一化一块、Rope::push
+后来这四步合成了一趟流水（`app::load_stream`：读一块、解码一块、归一化一块、Rope::push
 一块、顺手哈希，然后丢掉这块）。分阶段的账不好再拆，总量是：
 
 | 文件 | 三段式 | 一趟流水 |

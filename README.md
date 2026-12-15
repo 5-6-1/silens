@@ -1,23 +1,29 @@
 # silens
 
-A lightweight, native file viewer and editor. Pure Rust (egui / eframe), no webview.
+A lightweight, native viewer and editor for text and files. Pure Rust (egui / eframe), no webview.
 
-Primary targets are plain-text formats (code, config, logs, Markdown); Office files are
-supported as "good enough to read" structured previews, not as pixel-faithful reproductions.
+It is built for plain-text work: code, configuration, logs and Markdown. Markdown files open as
+a rendered page with in-place source editing, and CSV/TSV files open as an editable table. JSON,
+SVG and images have their own read-only views; other binary files can be inspected as a hex
+dump, and directories and archive files such as zip can be browsed as a member list. Office
+documents are not parsed or previewed.
 
 > **Status:** the viewer and editor are implemented. One window, tabs, and a text file or a
-> folder as the only two entry kinds. A file opens on the edit side; the render side follows the
-> configured format (Markdown, CSV, JSON, SVG, image, zip). Helix key mode, folds, wrapping,
-> search, sessions and crash snapshots are in place, along with a `--cmd` control channel and a
-> `--mcp` server over the same commands. The Helix port follows `hx 25.07.1`; what it matches and
-> what it deliberately leaves out is in [`docs/helix-parity.md`](./docs/helix-parity.md).
+> folder as the only two entry kinds. A tab opens on the side its configuration presents: plain
+> text, Markdown and CSV are editable, while JSON, SVG, images and the hex view are read-only.
+> Files at or above the large-file threshold open read-only through a memory map instead of
+> being loaded whole. Helix key mode, folds, wrapping, search, sessions and crash snapshots are
+> in place, along with a `--cmd` control channel and a `--mcp` server over the same commands.
+> The Helix port follows `hx 25.07.1`; what it matches and what it deliberately leaves out is in
+> [`docs/helix-parity.md`](./docs/helix-parity.md).
 
 ## Install
 
 The distribution is a zip: unzip it and run `silens.exe`. No installer, no service, no
-runtime. It needs Windows 10/11 x64 and, on a machine that never ran a C/C++ program, the
+bundled runtime. It needs Windows 10/11 x64 and, on a machine that never ran a C/C++ program, the
 Microsoft Visual C++ 2015–2022 redistributable (`VCRUNTIME140.dll`); settings, backups and the
-control file live in `%APPDATA%\silens\`. Two windows may run at once, but `--cmd`/`--mcp`
+control file live in `%APPDATA%\silens\`, and legacy recovery snapshots in
+`%LOCALAPPDATA%\silens\recovery\`. Two windows may run at once, but `--cmd`/`--mcp`
 drive only the last one started. All of this, plus how to uninstall, is in
 [`docs/install.md`](./docs/install.md).
 
@@ -63,13 +69,13 @@ across the library and binary targets; the only ignored cases are the two benchm
 `src/limits_tests.rs` is part of the suite, so the 350-line budget and the "only `geometry.rs`
 turns pixels into rows" rule fail a test the moment a change crosses them.
 
-`src/gui_caret_tests.rs` checks the caret against the frame it was painted in, not against the
+`src/gui/gui_caret_tests.rs` checks the caret against the frame it was painted in, not against the
 model: fifty key sequences, each asserting that the block's left edge is the left edge of the glyph
 it covers. `--cmd view` cannot answer that question — it reports the model, which is exactly what
 was right while the pixels were wrong.
 
 `cargo test --locked gui_tutor` runs hx's own tutorial as a checklist: one case per exercise,
-fixed keys with the effect the real `hx 25.07.1` produces (see `src/gui_tutor_tests.rs`). Both
+fixed keys with the effect the real `hx 25.07.1` produces (see `src/gui/gui_tutor_tests.rs`). Both
 chapter suites pass, so the checklist is part of the gate rather than an ignored list.
 
 ## Control channel and MCP
@@ -78,13 +84,16 @@ A running window answers commands on a loopback channel, so scripts and tests ca
 without touching the mouse:
 
 ```powershell
-silens --cmd status          # "1:1  ·  3 行\tUTF-8  ·  LF  ·  24 B"
+silens --cmd status          # e.g. "status<TAB>1:1<TAB>3 lines<TAB>LF<TAB>24 B<TAB>4 chars"
 silens --cmd open <path>     # opens a tab
 silens --cmd read            # prints the buffer
 ```
 
-The whole list is in [`docs/control.md`](./docs/control.md). `silens --mcp` speaks JSON-RPC
-over stdio and formats every tool into one of those commands, so there is only one API.
+`status` is a tab-separated record of the active tab, not a translated sentence: its fields are
+the left-side position and line count, the line ending, the size and character count, and
+optionally the bytes on disk. The full list and the exact reply formats are in
+[`docs/control.md`](./docs/control.md). `silens --mcp` speaks JSON-RPC over stdio and formats
+every tool into one of those commands, so there is only one API.
 
 A second window is allowed, but only one instance can be driven: whichever started last owns
 `control.txt`, and the earlier one takes it back only after the later one is gone. See
@@ -116,7 +125,3 @@ The text model (`vendor/zed/text`, `rope`, `clock`) is GPL-3.0-or-later, so a di
 is a GPL work; this program says so instead of claiming otherwise. Our own source stays
 additionally available under MIT OR Apache-2.0 ([`LICENSE-MIT`](./LICENSE-MIT),
 [`LICENSE-APACHE`](./LICENSE-APACHE)) for anyone taking a piece of it out of the tree.
-
-
-
-

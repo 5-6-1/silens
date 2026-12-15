@@ -7,7 +7,7 @@ Helix 键位的实际行为以 [helix-parity.md](helix-parity.md) 为准。
 |---|---|---|
 | [markdown-edit.md](markdown-edit.md) | Markdown 页面编辑器的契约与已实现行为 | Markdown 页面行为变化时 |
 | [architecture.md](architecture.md) | 谁负责什么、边界在哪、哪些是刻意的 | 模块或边界变化时 |
-| [framework.md](framework.md) | 配置 trait、六个契约、守卫清单 | 契约或守卫变化时 |
+| [framework.md](framework.md) | 配置 trait、身体的两条通道、事件顺位、守卫清单 | 契约或守卫变化时 |
 | [conventions.md](conventions.md) | 怎么写、怎么测、怎么提交 | 工具链或流程变化时 |
 | [invariants.md](invariants.md) | 哪些事实只有一个出处，改一处要连带改哪里 | 状态流向或出处变化时 |
 | [install.md](install.md) | 解压即用的运行条件、数据目录、单实例语义、怎么卸载与打包 | 打包方式或数据位置变化时 |
@@ -18,6 +18,11 @@ Helix 键位的实际行为以 [helix-parity.md](helix-parity.md) 为准。
 | [bench-baseline.md](bench-baseline.md) | 打开 / 按键 / 排版 / 折行索引的实测数字 | 架构变化后重测 |
 | [dependencies.md](dependencies.md) | 用了哪些 crate、为什么、有什么代价 | 增删依赖或调整 feature 时 |
 | [decisions/](decisions/README.md) | 某个取舍为什么这样定 | 做不可逆决策时，一条一个文件 |
+| [themes/](themes/dracula.conf) | 主题包的字段与示例 | 调色板字段变化时 |
+
+内部记录（不作为对外承诺）：`audit.md`（某次审计与结论）、`copy-audit.md` / `copy-inventory.tsv`
+（界面文案盘点）、`plan.md` / `roadmap.md`（阶段计划与完成度）、`handoff.md`（按时间追加的
+工作日志与踩坑）、`user-test-report.md`（用户测试条目）、`design/` 与 `img/`（设计稿与截图）。
 
 写作规则：
 

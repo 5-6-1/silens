@@ -12,7 +12,7 @@ wrong here even if it looks familiar from vim.
 
 | tutor | keys | notes |
 |---|---|---|
-| 1.1 | `h` `j` `k` `l` | moving collapses the selection back to one character; `j`/`k` aim by DISPLAY cells, not characters (`src/app/visual_width.rs`), and a short line passed through keeps the goal column, the way hx's `move_vertically` keeps `old_visual_position` |
+| 1.1 | `h` `j` `k` `l` | moving collapses the selection back to one character; `j`/`k` aim by DISPLAY cells, not characters (`src/app/view/visual_width.rs`), and a short line passed through keeps the goal column, the way hx's `move_vertically` keeps `old_visual_position` |
 | 1.2–1.4 | `x` `d` | `x` takes the whole line through its line break (hx's linewise range, marked on the range); `<n>x` takes `n` lines, and a second press grows the block instead of starting over; `c` on such a range deletes it and opens a line above, so `x c` leaves an empty line and not a joined one |
 | 1.5 | `i` `a` `I` `A` `o` `O` `Esc` | `Esc` returns to normal mode |
 | 2.1 | `w` `b` `e` | word motions extend from the anchor (`extend_word_impl` puts the head on the word motion's cursor, so `b` from mid-word still covers the character under the cursor); `W` `B` `E` use WORDs (whitespace only) |
@@ -58,22 +58,22 @@ hx 的状态栏是两行：一行说状态，一行放还没凑齐的按键。�
 **输入/提示行在状态栏之上**，中间留一条缝（`theme::PROMPT_GAP`），状态栏在最底下，计数缓冲区放在状态栏的
 中间。
 
-- 模式写成三字母代号 `NOR` / `SEL` / `INS`，中文名放在悬停提示里（`src/app/status_strip.rs`）。
+- 模式写成三字母代号 `NOR` / `SEL` / `INS`，中文名放在悬停提示里（`src/configure/plain/strip.rs`）。
 - 右侧数选区，写法照抄 hx 的 `render_selections`（`helix-term/src/ui/statusline.rs:333-347`）：
   只有一个选区时写 `1 sel`，多个时写 `主序号/总数 sels`（例如 `CC` 之后是 `3/3 sels`）。主序号是
   把主选区和 `others` 按文档顺序排回去后的位置，所以 `,`（只留主选区）会回到 `1 sel`。
 - 还没凑齐的按键（计数 `3`、计数加前缀 `2g`、`m`/`ms`、`"`）画在**状态栏中间**（`status_strip.rs` 的
   `painter().text(status.center(), …)`，用强调色）；输入行本身（`:`、`/`、`?`、`select:`、`split:`、
-  `keep:`、`remove:`、`file:`）画在状态栏上方那一行的左边缘（`src/app/status_hints.rs`），提示句子右对齐。
+  `keep:`、`remove:`、`file:`）画在状态栏上方那一行的左边缘（`src/configure/plain/hints.rs`），提示句子右对齐。
   这一行空着时也保留（`theme::PROMPT_H` + `PROMPT_GAP`），否则打字中途出现会把正文顶一下；两张条带合起来
   的高度是 `theme::STRIPS_H`，卡片就贴着它上面画。
 - 前缀不能吞掉计数：`2g` 要一直等到第二个键才把它交给命令（`Helix::pending_text`、`Helix::feed` 里的 `count` 保留）。
 - **一帧只认一次按键**：一帧里可能挤进好几个字符（键比重绘快，或者键盘同时送来键事件和它的文本），
-  hx 一次按键查一次表，所以这里也一次只解析一个（`src/app/helix_burst.rs`），剩下的留给下一趟。
+  hx 一次按键查一次表，所以这里也一次只解析一个（`src/configure/plain/keys/helix_burst.rs`），剩下的留给下一趟。
   不分趟时 `m` 后紧跟的 `i` 会绕过"前缀拥有它后面那个键"的规矩，直接把同一帧里的 `i` 当 `insert`——
   `mi[` 实测会进插入模式、把 `[` 打进正文。同理 `gw` 的第二个字母也不会被 `document_keys` 抢走。
 - 选区类提示（`select:` / `split:` / `keep:` / `remove:`）和 `:`、`search:`、`file:`、`"` 一样都
-  落在这一行，同一时刻只有一个活着（`src/app/helix_gate.rs` 的 `prompt_line`）；卡片（`Space`、
+  落在这一行，同一时刻只有一个活着（`src/configure/plain/keys/helix_gate.rs` 的 `prompt_line`）；卡片（`Space`、
   寄存器、`:` 补全、文件选择器）则停在这两行的正上方，和 hx 的 autoinfo 卡贴着状态栏一样。
 - 有意的不同：位置读数（`行:列 · N 行`）仍在左边，hx 在右边；`--cmd status` 的输出保持原样，免得命令行和 MCP 的答复跟着界面一起变。
 
@@ -114,15 +114,15 @@ hx 的状态栏是两行：一行说状态，一行放还没凑齐的按键。�
 字符往前找，找不到就绕回另一端并在提示行说明；模式编译不过时 hx 弹 `invalid-regex` 并把选区还原，
 这版把编译错误原文写在提示行、选区不动。
 
-命中的那一格会落在页面中间：hx 搜完把命中拉到视口中部，这版在 src/app/helix_centre.rs 里挂一个
-一次性请求，由 iewer_follow::scroll_to_caret 的 centre 分支取走。
+命中的那一格会落在页面中间：hx 搜完把命中拉到视口中部，这版在 src/configure/plain/keys/helix_centre.rs 里挂一个
+一次性请求，由 viewer_follow::scroll_to_caret 的 centre 分支取走。
 所以 `\d+`、`\w+`、`o.e` 都是模式；`(?m)` 让 `^`/`$` 落在每一行的边界上，`^` 在文档最开头产生的
-空命中会被丢掉（hx 的 `end == 0` 分支）。smart case 由 `src/app/helix_regex.rs` 的 `compile` 决定：
+空命中会被丢掉（hx 的 `end == 0` 分支）。smart case 由 `src/configure/plain/keys/helix_regex.rs` 的 `compile` 决定：
 查询里只要有一个大写字母就是区分大小写的。
 
-实现落在 `src/app/helix_search.rs`（`scan` / `target` / `submit`）和 `src/app/helix_run.rs`
-（提示行接管按键、`n`/`N` 的重放），表里的每个用例都在 `src/app/helix_search_tests.rs` 与
-`src/gui_command_tests.rs`（正则与坏模式两条）里有对应的一条。
+实现落在 `src/configure/plain/keys/helix_search.rs`（`scan` / `target` / `submit`）和 `src/configure/plain/keys/helix_run.rs`
+（提示行接管按键、`n`/`N` 的重放），表里的每个用例都在 `src/configure/plain/keys/helix_search_tests.rs` 与
+`src/gui/gui_command_tests.rs`（正则与坏模式两条）里有对应的一条。
 
 ## 重复上一个运动：`Alt-.`
 
@@ -130,7 +130,7 @@ hx 把 `A-.` 绑在 `repeat_last_motion` 上（`helix-term/src/keymap/default.rs
 `Editor::repeat_last_motion` 把上一次 `apply_motion` 存下的动作再跑一次，按计数跑几遍
 （`helix-view/src/editor.rs:1273-1285`）。关键点：只有走 `apply_motion` 的命令会被存下来，
 `w`/`b`/`e` 的 `move_word_impl` 直接 `set_selection`，所以词移动重复不了；本项目映射到的键里
-只有 `f`/`t` 会存（`src/app/helix_repeat.rs`）。
+只有 `f`/`t` 会存（`src/configure/plain/keys/helix_repeat.rs`）。
 
 同时量了 `f` 的选区宽度：hx 的选择从原光标一直含到落点那个字符，`t` 不含。实测（pty，
 `d` 删掉的范围就是选区的宽度）：
@@ -143,7 +143,7 @@ hx 把 `A-.` 绑在 `repeat_last_motion` 上（`helix-term/src/keymap/default.rs
 
 真键盘上 `A-.` 会同时送来两件事：带 Alt 的 `Key::Period`（`helix_chords` 读成重复命令）和一条
 `Text(".")` 文本事件。早先文本收集器不看修饰键，于是重复命令跑完又被补上一个 `.`，看起来和普通
-`.` 一模一样。现在字符收集只收不带 Alt 的文本（`src/app/helix_run.rs`），并有帧测试
+`.` 一模一样。现在字符收集只收不带 Alt 的文本（`src/configure/plain/keys/helix_run.rs`），并有帧测试
 `gui_strip_tests::alt_period_does_not_type_a_dot` 守住这条。
 | `a.b.c` | `f . A-. A-. d` | `ac` | 再往后没有点，原地不动 |
 
@@ -169,11 +169,11 @@ hx 把这两个键绑在 `increment` / `decrement` 上（`helix-term/src/keymap/
 写进去的最后一个字符上（列号因此停在 `1:4`）；光标不在 ASCII 数字上（包括负号）就什么都不做；
 前面的计数乘进这一步（`7` 之后 `Ctrl-x` 在 `5` 上是 `-2`）。
 
-实现落在 `src/app/helix_number.rs`（`bump`），由 `helix_run::keys` 在 `Event::Key` 上接管
+实现落在 `src/configure/plain/keys/helix_number.rs`（`bump`），由 `helix_run::keys` 在 `Event::Key` 上接管
 Ctrl-A / Ctrl-X——它们不携带文本，翻译器的字符表看不到，所以必须在收集按键的那一层拦。表里的每条
-都在 `src/app/helix_number_tests.rs`（纯函数）和 `src/gui_status_tests.rs`（整帧）里各有一条断言。
+都在 `src/configure/plain/keys/helix_number_tests.rs`（纯函数）和 `src/gui/gui_status_tests.rs`（整帧）里各有一条断言。
 
-一处平台层面的坑（`src/app/helix_chords.rs`、`src/gui_shortcut_tests.rs`）：真实的 `Ctrl-x` / `Ctrl-c`
+一处平台层面的坑（`src/configure/plain/keys/helix_chords.rs`、`src/gui/gui_shortcut_tests.rs`）：真实的 `Ctrl-x` / `Ctrl-c`
 根本到不了按键层。egui-winit 在 `is_cut_command` / `is_copy_command` 里把"Ctrl 且**不带** Shift"的
 `X`/`C`/`V` 直接改写成 `Event::Cut` / `Event::Copy` / `Event::Paste`，键事件不再产生——所以
 `Ctrl-x` 看上去毫无反应，而 `Ctrl-Shift-X` 却能把数字减一（它带 Shift，不匹配那条改写规则，
@@ -220,20 +220,20 @@ hx 把它们绑在 `page_up` / `page_down` / `page_cursor_half_up` / `page_curso
 读出来的规矩：`C-f`/`C-b` 滚一屏，光标只在掉出视图时被拉到"顶行 + scrolloff"；`C-u`/`C-d` 光标自己走
 半屏，视图跟着走。已经在顶/底的时候什么都不做。
 
-实现落在 `src/app/helix_page.rs`（`keys`），由 `viewer_input::keyboard` 在普通模式下、
+实现落在 `src/configure/plain/keys/helix_page.rs`（`keys`），由 `viewer_input::keyboard` 在普通模式下、
 `helix_run::keys` 之后接管——它们同样不携带文本，只能在收集 `Event::Key` 的那一层拦：
 
 - hx 滚视图、再按 `scrolloff` 把光标拉回来；这里没有 `scrolloff` 这个配置，也没有"读者滚走了"的状态，
   所以直接把光标按一屏的行数搬。落在同一屏的同一列上，读起来是同一个动作，省略的是那 5 行偏移。
 - hx 数的是**视觉行**（折行也算一行），这里数的是文档行；只有折行的文件才看得出差别，已在
-  `src/app/helix_page.rs` 的文件头注明。
+  `src/configure/plain/keys/helix_page.rs` 的文件头注明。
 
 ## 光标跟随：`j` 一格就是一格
 
 普通的一段 `j` 不该像翻页。hx 的 `ensure_cursor_in_view` 只在光标出视图时把视图推到"光标刚好进来"
 的位置，所以越过下边缘的那一步只滚一行。这里以前把光标拉到视口上三分之一处（`top - viewport_h / 3`），
 越过下边缘时看起来是一次翻页；现在按 hx 的做法只滚到"底边 + 一行"或"顶边 - 一行"
-（`src/app/viewer_follow.rs::scroll_to_caret`，回归用例在 `src/app/viewer_follow_tests.rs`）。
+（`src/app/view/viewer_follow.rs::scroll_to_caret`，回归用例在 `src/app/view/viewer_follow_tests.rs`）。
 
 撤销、重做之后光标也要跟到改动点：`Editor::undo` 本身会让 `follow_change` 把文档光标放到刚改动的
 范围，但 `Step::Undo` 早先又把 helix 选区重新钉回撤销前的偏移（`Range::point(helix.range.cursor(doc))`），
@@ -247,16 +247,16 @@ hx 的 `move_vertically`（`helix-core/src/movement.rs:106`）读的是显示列
 把目标列映回字符下标。所以一行十二个汉字上的光标按 `j` 到 ASCII 行时落在第 24 格（列 24），不是第 12 个
 字符；穿过一行太短的行也不丢目标列。
 
-这里的实现同理：`src/app/visual_width.rs` 给出 `width`（`str` 有多少格）和 `index`（第 N 格落在哪个字符
+这里的实现同理：`src/app/view/visual_width.rs` 给出 `width`（`str` 有多少格）和 `index`（第 N 格落在哪个字符
 上），`helix_motion::vertical` 用它换算，`Range.goal` 保留目标列。宽字符按 EaWidth W/F 记两格，制表符记
-`TAB_CELLS = 4` 格，组合记号记零格。用例 `src/gui_vertical_tests.rs` 用的是 hx 25.07.1 实测的三组期望：
+`TAB_CELLS = 4` 格，组合记号记零格。用例 `src/gui/gui_vertical_tests.rs` 用的是 hx 25.07.1 实测的三组期望：
 `中文测试` + `l l l` 再 `j` 落在 `abcdefgh` 的第 6 格；穿过 `ab` 那一行后仍回到第 6 格；`j 6 l k` 回到
 `中文测试` 的第 4 个字符。
 
-撤销的粒度也是这一轮定下的：`u` 一次要收回"整个命令"，包括它打开的插入会话。`src/app/helix_apply.rs`
+撤销的粒度也是这一轮定下的：`u` 一次要收回"整个命令"，包括它打开的插入会话。`src/configure/plain/keys/helix_apply.rs`
 早先先删/先开行、再 `doc.session(true)`，于是 `c…Esc` 变成两步；现在 `Change`/`ChangeNoyank` 与
 `Step::Insert` 都在动手之前开段（`Editor::session(open)` 幂等，重复开无副作用），用例在
-`src/gui_edit_group_tests.rs`。
+`src/gui/gui_edit_group_tests.rs`。
 
 ## 跳转列表：`Ctrl-o` `Ctrl-i`
 
@@ -268,7 +268,7 @@ hx 的列表在 `helix-view/src/view.rs:30`（`JumpList { jumps: VecDeque<Jump>,
 `goto_file_end_impl`（`:1301`）、`goto_line_impl` 且带 count（`:3782`）、`save_selection`（`:5578`）——
 所以 `/` `?` `n` **不**进列表，这点最容易写错。
 
-这版落在 `src/app/helix_jump.rs`：`Jumps { entries: Vec<(usize, Range)>, current }`，`push` 照抄
+这版落在 `src/configure/plain/keys/helix_jump.rs`：`Jumps { entries: Vec<(usize, Range)>, current }`，`push` 照抄
 `push_impl`，`remember` 只认 `Motion::FileStart` / `FileEnd` / `GotoLine(_)` 的 `Step::Move`/`Extend`，
 `keys` 照抄 `forward`/`backward`。差异只有两处，都写在文件头：hx 的列表是每个视图一份、项里存文档 id，
 这里的翻译器只看得见当前文档，所以窗口每帧把活动标签页的序号交给 `set_tab`，跳进别的标签页时用
@@ -279,10 +279,10 @@ hx 的列表在 `helix-view/src/view.rs:30`（`JumpList { jumps: VecDeque<Jump>,
 所以没有 `gg`/`ge`/带 count 的 `G` 时 `Ctrl-o` 也能回到存过的地方。这一版把它接成 `chords.save_selection`
 → `helix_jump::save`，提示行说 `Selection saved to jumplist`。
 
-整帧用例在 `src/gui_chord_tests.rs::control_o_goes_back_to_where_a_jump_started_and_control_i_forward_again`
+整帧用例在 `src/gui/gui_chord_tests.rs::control_o_goes_back_to_where_a_jump_started_and_control_i_forward_again`
 （`2G` 跳到第 2 行，`Ctrl-o` 回到第 1 行，`Ctrl-i` 再过去）与
-`src/gui_macro_tests.rs::control_s_saves_the_selection_to_the_jumplist`（`j`、`C-s`、`j`、`C-o`
-回到存档点），列表本身的行为在 `src/app/helix_jump_tests.rs`。
+`src/gui/gui_macro_tests.rs::control_s_saves_the_selection_to_the_jumplist`（`j`、`C-s`、`j`、`C-o`
+回到存档点），列表本身的行为在 `src/configure/plain/keys/helix_jump_tests.rs`。
 
 ## 宏：`Q` `q`
 
@@ -292,7 +292,7 @@ commands.rs:6555`）是个开关：第一次按下时按 `cx.register` 给的名
 给出；再按一次就把记录存进寄存器，并且**丢掉结束记录的那一次按键**。`replay_macro`（`:6584`）读出
 寄存器里的按键序列，逐个喂回编辑器——所以回放到什么就发生什么，包括它自己的副作用。
 
-这版落在 `src/app/helix_macro.rs`，规矩照抄——**名字来自 `"` 前缀，不是 `Q` 之后的字符**：
+这版落在 `src/configure/plain/keys/helix_macro.rs`，规矩照抄——**名字来自 `"` 前缀，不是 `Q` 之后的字符**：
 
 - `"bQ` 记进寄存器 `b`，裸 `Q` 记进无名寄存器 `@`（hx 的 `cx.register.take().unwrap_or('@')`）；
 - 记录期间按下的字符既被记下、也照常执行（hx 记录的同时也在跑这些键）；
@@ -309,10 +309,10 @@ commands.rs:6555`）是个开关：第一次按下时按 `cx.register` 给的名
 补记一个曾经漏掉的入口：补全列表打开时，`Escape` 被列表先从这一帧里取走（`complete_keys::take_keys`），
 翻译器根本看不到它，于是**记录里少了 `Esc`、编辑会话也没收尾**——回放停在插入模式，而后面那次输入并进
 了同一个撤销步，一次 `u` 会同时撤回两处。现在那条路径也会把 `Esc` 写进记录并
-`doc.session(false)`（`src/app/viewer_input_frame.rs`）。
+`doc.session(false)`（`src/app/view/viewer_input_frame.rs`）。
 
-用例：`src/app/helix_macro_tests.rs`（无名寄存器、`"b` 前缀、回放、未录过、命名寄存器只认自己的名字）
-与 `src/gui_macro_tests.rs`（整帧的记录/回放、`"b` 前缀、`C-s` 存档跳转点）。
+用例：`src/configure/plain/keys/helix_macro_tests.rs`（无名寄存器、`"b` 前缀、回放、未录过、命名寄存器只认自己的名字）
+与 `src/gui/gui_macro_tests.rs`（整帧的记录/回放、`"b` 前缀、`C-s` 存档跳转点）。
 
 ## 轮转选区内容：`Alt-(` `Alt-)`
 
@@ -325,7 +325,7 @@ hx 的实现在 `helix-term/src/commands.rs:5320` 的 `reorder_selection_content
 Zthree`，即第一行拿到第二行的 `t`、第二行拿到第三行的 `t`、第三行拿到第一行的 `o`；`C C A-(` →
 `Ztne\nZtwo\nZohree`，方向反过来。只有一格选区时轮转等于原样。
 
-这版在 `src/app/helix_shape.rs` 的 `rotate`：同样按顺序排好选区、取文本、按 `count` 分组
+这版在 `src/configure/plain/keys/helix_shape.rs` 的 `rotate`：同样按顺序排好选区、取文本、按 `count` 分组
 （`group = count.unwrap_or(len)`，与 hx 的 `count.unwrap_or(fragments.len())` 一致，用完把
 `helix.count` 清掉）、按方向重排（向前 = `rotate_right(1)`）、从后往前写回（这样前面的偏移不会因为
 长度变化而失效）。
@@ -333,7 +333,7 @@ Zthree`，即第一行拿到第二行的 `t`、第二行拿到第三行的 `t`�
 重建选区时必须**沿着宽度变化累加**：第 i 段拿到的新文本长度减去它原来的长度，就是第 i+1 段起点的
 位移。早期版本直接用旧的 `from` 加上新宽度，于是长度相同的词（`through`/`water`/`know` 不一样长）
 第一次轮转看着对、第二次就写到了错的字节上——`A-)` 连按两次文本会碎成
-` --> Jumping ow,` / ` the knough.` 那样。`src/app/helix_shape_tests.rs` 里
+` --> Jumping ow,` / ` the knough.` 那样。`src/configure/plain/keys/helix_shape_tests.rs` 里
 `rotating_texts_of_different_lengths_keeps_every_range_on_its_own_bytes` 连转三次要求回到原文，
 `a_count_is_the_size_of_the_group_that_rotates` 钉住计数分组。
 
@@ -351,7 +351,7 @@ hx 的 `toggle_comments` 在 `helix-term/src/commands.rs:5169`（`toggle_comment
   （`margin = 1`），否则只删注释符；
 - 未知扩展名回落到 `DEFAULT_COMMENT_TOKEN = "#"`。
 
-这版不知道语言配置，所以 `src/app/helix_comment.rs` 用一张按扩展名的小表给出行注释符
+这版不知道语言配置，所以 `src/configure/plain/keys/helix_comment.rs` 用一张按扩展名的小表给出行注释符
 （`rs`/`c`/`js`/`ts`/`go`/`css`/… → `//`，`toml`/`sh`/`py`/`yaml`/… → `#`，`lua`/`sql` → `--`，
 其余回落 `#`），`toggle_line` 逐条照抄上面五条。两处差异都写在文件头：表里只有行注释符，所以
 `Ctrl-c`（Toggle）与 `Alt-c`（Line）在这里同路——hx 的 `toggle_comments` 在 `block_tokens` 为 `None`
@@ -361,8 +361,8 @@ hx 的 `toggle_comments` 在 `helix-term/src/commands.rs:5169`（`toggle_comment
 `helix_run::keys` 只看得到文档、看不到文件名；没有路径（未命名的标签页）时什么也不写，只在提示行留一句
 `no comment token for this file`。
 
-用例：`src/app/helix_comment_tests.rs`（七条行规则加两条 `keys` 路径）、
-`src/gui_chord_tests.rs::control_c_comments_the_line_the_selection_covers`。
+用例：`src/configure/plain/keys/helix_comment_tests.rs`（七条行规则加两条 `keys` 路径）、
+`src/gui/gui_chord_tests.rs::control_c_comments_the_line_the_selection_covers`。
 
 ## 缩进：`>` `<`
 
@@ -387,16 +387,16 @@ hx 把它们绑在 `indent` / `unindent` 上（`helix-term/src/commands.rs:4856`
 
 - hx 的 `>` 是等动作的 operator（`>>` 才是整行）；这个编辑器没有 operator-pending 模型，`>` 对当前
   选区覆盖的行立即生效，等价于 hx 的 `>>` 落在空选区上。
-- 缩进单位按扩展名取（`src/app/helix_indent.rs::unit_for`）：`rs py java kt cs php` 四空格，`go c h
+- 缩进单位按扩展名取（`src/configure/plain/keys/helix_indent.rs::unit_for`）：`rs py java kt cs php` 四空格，`go c h
   cc cpp hpp mk` 一个 tab，`js ts jsx tsx json css scss html xml yml yaml toml md lua sql` 两空格，
   **其余一律一个空格**。hx 用的是每种语言的 `indent_style`，这里没有语言配置，用一张小表代替；散文
   因此拿到一个空格，而不是以前硬编码的 tab。
 - hx 的 `indent` 会 `exit_select_mode` 但保留选区范围；这里同样**不坍缩**：`xxx>>>` 连按三次缩进
   同一批行，因为 `shift_lines` 返回映射后的 `Range`（而不是光标点）。
 
-实现在 `src/app/helix_indent.rs`（`shift_lines`），由 `helix_run::keys` 在收集到的字符里认出 `>` /
-`<` 并吃掉前面的计数；纯函数用例在 `src/app/helix_indent_tests.rs`，整帧用例在
-`src/gui_status_tests.rs`。
+实现在 `src/configure/plain/keys/helix_indent.rs`（`shift_lines`），由 `helix_run::keys` 在收集到的字符里认出 `>` /
+`<` 并吃掉前面的计数；纯函数用例在 `src/configure/plain/keys/helix_indent_tests.rs`，整帧用例在
+`src/gui/gui_status_tests.rs`。
 
 ## 包围与配对：`m`
 
@@ -440,10 +440,10 @@ hx 的 `m` 是 match mode 的前缀，`ms` 绑在 `surround_add`（`helix-term/s
   本来就至少一个字符宽。
 - hx 会弹一个 autoinfo 小卡说明可用的键；这里沿用状态栏下那一行，显示 `m` / `ms`。
 
-实现在 `src/app/helix_surround.rs`（`pair` / `add` / `delete` / `swap`）、`src/app/helix_pairs.rs`
+实现在 `src/configure/plain/keys/helix_surround.rs`（`pair` / `add` / `delete` / `swap`）、`src/configure/plain/keys/helix_pairs.rs`
 （`matching` / `closest` / `named` / `open_pair` / `close_pair`），等待按键的阶段在
-`src/app/helix_match.rs`；纯函数用例在 `src/app/helix_surround_tests.rs`、`src/app/helix_pairs_tests.rs`
-和 `src/app/helix_match_tests.rs`，整帧用例在 `src/gui_status_tests.rs`。
+`src/configure/plain/keys/helix_match.rs`；纯函数用例在 `src/configure/plain/keys/helix_surround_tests.rs`、`src/configure/plain/keys/helix_pairs_tests.rs`
+和 `src/configure/plain/keys/helix_match_tests.rs`，整帧用例在 `src/gui/gui_status_tests.rs`。
 
 ## 多选：`C` `,`
 
@@ -459,22 +459,22 @@ pty 实测（`/home/someone/hxpty.py`，`one\ntwo\nthree\n`）：`C` 本身不�
 `ne\nwo\nthree\n`（两个光标各删一个字符）；`C C d` 得到 `ne\nwo\nhree\n`（三个光标）；
 `v l C d` 得到 `e\no\nthree\n`（两字符的选区被复制下去，一起删）。
 
-这版的写法：主选区是 `Helix::range`，其余的放在 `Helix::others`（`src/app/helix_multi.rs`）；
+这版的写法：主选区是 `Helix::range`，其余的放在 `Helix::others`（`src/configure/plain/keys/helix_multi.rs`）；
 一个步骤先按字节位置**从下往上**应用到每个选区，上面一处的编辑因此不会挪动下面还没用到的偏移；
 `d` `x` `c` `~` `R` `p` 以及各种移动都对每个选区生效，状态栏的 `N sel` 数的是这些。
 `y` 也按选区收集：hx 把每个选区的片段各写成寄存器里的一个值，这版照做（见「寄存器」一节）。
 
 `C` 也吃计数：hx 的 `copy_selection_on_next_line` 读 `cx.count()`，`4C` 与连按四次 `C` 得到同样的
-五个光标；这版在 `src/app/helix_multi.rs` 里按计数重复复制。
+五个光标；这版在 `src/configure/plain/keys/helix_multi.rs` 里按计数重复复制。
 
 **追加选区时会合并重叠的那几份**，这一步是 hx 的 `Selection::push` 里顺带做的 `normalize`
 （`helix-core/src/selection.rs`）：`push` 先 `self.ranges.push(range)`，再按 `Range::from` 排序、
 用 `dedup_by` 把 `overlaps` 的两份 `merge` 成一份，最后重算 `primary_index`。所以同一个匹配被
 追加两次在 hx 里只是一份。这版以前直接 `others.push(...)` 不合并，于是 `n` 多按一次、或绕回
 第一个匹配时，两份选区盖着同样的字节：`c` 会删两次（第二次用的是已经挪过的偏移），打字也插两次，
-文本看起来就是"随机被揉成一团"。现在 `src/app/helix_multi.rs::merge_overlapping` 照 `normalize`
+文本看起来就是"随机被揉成一团"。现在 `src/configure/plain/keys/helix_multi.rs::merge_overlapping` 照 `normalize`
 写：主选区和其余的放在一起排序、重叠就并（两个反向选区取交集，其余取并集）、原来谁是主选区合并后
-还是主选区，`n`/`N` 的追加与 `C` 的复制都走它。`src/gui_insert_tests.rs` 里
+还是主选区，`n`/`N` 的追加与 `C` 的复制都走它。`src/gui/gui_insert_tests.rs` 里
 `an_extra_n_past_the_last_match_does_not_edit_twice` 是这道保险：去掉合并时它得到的正是
 `one cat cattcatwocat` 这种拼接，而不是 `one cat two cat`。
 
@@ -493,9 +493,9 @@ hx 的 `(` / `)` 是 `rotate_selections_backward` / `_forward`（`helix-term/src
 ## 光标与选区怎么画
 
 hx 的块状光标只有一个样子：选中一个字符时，那块就是光标，字符反色显示。这版因此把**主光标**
-画成不透明强调色、再用卡片底色把字符画回去（`src/app/viewer_caret.rs`），有没有选区都一样显眼；
+画成不透明强调色、再用卡片底色把字符画回去（`src/app/view/viewer_caret.rs`），有没有选区都一样显眼；
 `Helix::others` 的每一处画成**淡一些**的块（`accent.gamma_multiply(0.4)` 填、`0.6` 描边）。
-这些选区覆盖的文本同时由 `src/app/viewer_selection.rs::draw_others` 铺一层更淡的选区底色，
+这些选区覆盖的文本同时由 `src/app/view/viewer_selection.rs::draw_others` 铺一层更淡的选区底色，
 所以 `Cw`、`s` 找出的多处匹配之后，每处都同时有块光标和选区底。
 
 状态栏的选区计数已经照 hx 写成 `5/5 sels`（主序号 / 总数），单选区时写 `1 sel`——见上文布局那节。
@@ -503,7 +503,7 @@ hx 的块状光标只有一个样子：选中一个字符时，那块就是光�
 插入模式的光标是**细竖条**（`palette.text`，1.5 px），普通/选择模式才是块；这与 hx 一致，也避免了
 "块光标盖住一个字符、看起来像被选中"。插入模式的光标位置读的是**文档光标**（`doc.caret()`），因为
 单选区打字走的是经典编辑路径、不会更新 helix 选区——早先读 helix 选区时，画出来的光标停在进入插入
-的位置不动，而字符却按真实位置落进去了（`src/app/helix_run.rs::cursor_at`）。
+的位置不动，而字符却按真实位置落进去了（`src/configure/plain/keys/helix_run.rs::cursor_at`）。
 
 ## 选区形状：`Alt-;` `Alt-:` `Alt-,` `Alt--` `Alt-_`
 
@@ -528,11 +528,11 @@ hx 的块状光标只有一个样子：选中一个字符时，那块就是光�
 这版没有 `Selection` 类型：主选区就是画块状光标的那一处，其余在 `Helix::others`，
 所以「主选区」这个信息带不到别处，也无法像 hx 那样让 `A-,` 删掉中间的选区后由
 `primary_index` 指向下一个——这版删完让主选区落在原位置或最后一项，位置差一格时以
-`src/app/helix_shape_tests.rs` 里的期望为准。
-键位的读法在 `src/app/helix_chords.rs`：egui 的 `Key` 有独立的 `Semicolon` / `Colon` /
+`src/configure/plain/keys/helix_shape_tests.rs` 里的期望为准。
+键位的读法在 `src/configure/plain/keys/helix_chords.rs`：egui 的 `Key` 有独立的 `Semicolon` / `Colon` /
 `Comma` / `Minus`，而 `A-_` 是 `Minus` 加 Shift（美式键盘没有独立的 `_` 物理键）。
-纯函数用例在 `src/app/helix_shape_tests.rs` 与 `src/app/helix_chords_tests.rs`，整帧用例是
-`src/gui_chord_tests.rs::alt_semicolon_flips_the_selection_so_collapse_ends_where_hx_ends`
+纯函数用例在 `src/configure/plain/keys/helix_shape_tests.rs` 与 `src/configure/plain/keys/helix_chords_tests.rs`，整帧用例是
+`src/gui/gui_chord_tests.rs::alt_semicolon_flips_the_selection_so_collapse_ends_where_hx_ends`
 和 `::alt_comma_drops_the_primary_so_d_acts_at_the_two_left`。
 
 ## 选区上的文本动作：`Alt-x` `Alt-C` `Alt-J` `` Alt-` `` `Alt-d` `Alt-c`
@@ -559,37 +559,37 @@ hx 的块状光标只有一个样子：选中一个字符时，那块就是光�
 | `one\ntwo\nthree` | `x j A-x` | 原样——选区已经是整行 |
 | `one\ntwo\nthree` | `% A-x d` | 整篇——`%` 的选区本来就跨整篇，`A-x` 不动它 |
 
-这版的写法：`Alt-x` `Alt-C` `Alt-J` 在 `src/app/helix_shape.rs`（`shrink_to_line_bounds`）
-与 `src/app/helix_multi.rs`（`copy_onto_line`、`Shift`）里；`Alt-J` 的连接走
-`src/app/helix_apply.rs` 的自由函数 `joined_lines`（首段 `trim_end`、其余 `trim`、空段不加空格）；
+这版的写法：`Alt-x` `Alt-C` `Alt-J` 在 `src/configure/plain/keys/helix_shape.rs`（`shrink_to_line_bounds`）
+与 `src/configure/plain/keys/helix_multi.rs`（`copy_onto_line`、`Shift`）里；`Alt-J` 的连接走
+`src/configure/plain/keys/helix_apply.rs` 的自由函数 `joined_lines`（首段 `trim_end`、其余 `trim`、空段不加空格）；
 `` Alt-` `` 与 `Alt-d`/`Alt-c` 是 `Step::UpperCase` / `Step::DeleteNoyank` / `Step::ChangeNoyank`。
-键位都在 `src/app/helix_chords.rs`：`Alt-C` 是 `Alt` + `Shift` + `C`（hx 写的是大写 C），
+键位都在 `src/configure/plain/keys/helix_chords.rs`：`Alt-C` 是 `Alt` + `Shift` + `C`（hx 写的是大写 C），
 `Alt-_` 同理是 `Minus` + `Shift`。
 
 顺带订正了一处旧行为：`c` 作用在整行选区上时以前会把行尾一起吃掉，现在保留行尾，
 所以插入模式停在空行上——hx 的 `x A-c` 存盘是 `\ndef`。
 
-整帧用例在 `src/gui_chord_tests.rs`（该文件从 `src/gui_helix_tests.rs` 里拆出来，
+整帧用例在 `src/gui/gui_chord_tests.rs`（该文件从 `src/gui/gui_helix_tests.rs` 里拆出来，
 因为它把行数推过了 350 的限制）。
 
 `Alt-*` 单独说一句：hx 的 `search_selection` 把选区的文本 `regex::escape` 之后写成搜索寄存器
 `/`，多个选区去重后用 `|` 连接，状态栏留一句 `register '/' set to '<pattern>'`；它**不移动光标**。
-这版在 `src/app/helix_search.rs`：`selection_regex` 做转义与去重，`chord` 把结果放进
+这版在 `src/configure/plain/keys/helix_search.rs`：`selection_regex` 做转义与去重，`chord` 把结果放进
 `State::search`（方向向前）并 `set_message` 出同一句。之后 `n` 就是一次普通的重复查找。
 `Alt-*` 在美式键盘上是 `Alt-Shift-8`，egui 没有 `Asterisk` 键，所以键位读的是 `Num8` 加 Shift。
-用例：`src/app/helix_search_tests.rs::the_selection_becomes_an_escaped_search_pattern` 与
-`src/gui_chord_tests.rs::alt_star_fills_the_search_register_from_the_selection`。
+用例：`src/configure/plain/keys/helix_search_tests.rs::the_selection_becomes_an_escaped_search_pattern` 与
+`src/gui/gui_chord_tests.rs::alt_star_fills_the_search_register_from_the_selection`。
 
 `*` 是同一件事的另一个键，也是教程 9.1 让你按的那个：hx 里 `"*" => search_selection_detect_word_boundaries`，
 `"A-*" => search_selection`。区别只在"要不要加词边界"——`search_selection_impl(cx, detect)` 对每个选区
 先问 `is_at_word_start(from)` 与 `is_at_word_end(to)`，为真就补 `\b`，然后把 `regex::escape`
 过的片段拼在这个前后缀里。于是选中整个 `horse` 得到 `\bhorse\b`，只选中 `orse` 得到 `orse\b`
-（选区中段没有左边界）。这版在 `src/app/helix_search.rs::selection_regex(doc, helix, boundaries)`，
+（选区中段没有左边界）。这版在 `src/configure/plain/keys/helix_search.rs::selection_regex(doc, helix, boundaries)`，
 两个判定照抄 hx 的 `is_at_word_start`/`is_at_word_end`（文档两端一律不加）。
-`*` 走的是 `Event::Text("*")` 而不是按键，所以它在 `src/app/helix.rs` 的单字符分支里：
+`*` 走的是 `Event::Text("*")` 而不是按键，所以它在 `src/configure/plain/keys/helix.rs` 的单字符分支里：
 `'*' => Some(Step::SearchSelectionWord)`，与 `Alt-*` 共用 `chord`。
-用例：`src/app/helix_search_tests.rs::a_whole_word_selection_gets_word_boundaries` 与
-教程 9.1 的整帧用例（`src/gui_tutor_b_tests.rs`，键位 `we* n d` 与 `we* n n d`——两条都写明
+用例：`src/configure/plain/keys/helix_search_tests.rs::a_whole_word_selection_gets_word_boundaries` 与
+教程 9.1 的整帧用例（`src/gui/gui_tutor_b_tests.rs`，键位 `we* n d` 与 `we* n n d`——两条都写明
 删掉的是哪一个 "horse"，所以 `*` 不干活时必红）。
 
 ## 跳字：`gw`
@@ -608,7 +608,7 @@ hx 的块状光标只有一个样子：选中一个字符时，那块就是光�
 这版把同样的判断放在扫描里（`candidates` 只在连续两个以上词字符的一段结束时收候选），
 单元用例 `a_one_letter_word_gets_no_label` 钉住它。
 
-这版在 `src/app/helix_label.rs`：`gw` 由 `Pending::Goto` 的 `'w'` 接住（`Step::GotoWord`），
+这版在 `src/configure/plain/keys/helix_label.rs`：`gw` 由 `Pending::Goto` 的 `'w'` 接住（`Step::GotoWord`），
 `open` 只置一个"等标签"的状态，候选在**画这一帧时**按可见行算出来（`label_rows` 用
 `settings.mapping().resolve(first/last)`，所以只标屏幕上看得见的行，和 hx 一样），
 `keys` 收两个字母、按前缀筛，全中一个就 `helix.range = Range::point(词首)` 并 `sync`，
@@ -627,7 +627,7 @@ hx 的块状光标只有一个样子：选中一个字符时，那块就是光�
 一致、行的宽度不变、`n`/`N` 的光标列也不受影响。原因：这版的行是从缓存 galley 里画的，
 每敲一个键都往每行插两个字符会把整屏的 shaping 重做一遍。跳转结果、标签字母、配色、
 `Esc` 行为都与 hx 一致。
-用例：`src/app/helix_label.rs` 的两条单元（标签配对、单字母词不挂标签）、`src/gui_label_tests.rs`
+用例：`src/configure/plain/keys/helix_label.rs` 的两条单元（标签配对、单字母词不挂标签）、`src/gui/gui_label_tests.rs`
 六条整帧用例（跳转、排除光标自己的词、`Esc`、无此标签、提示行、每个词都画了标签），
 以及教程 9.4 的整帧用例（键位 `jj gw as d`——`as` 的第二字母是 `s`，正好守住上面那条）。
 
@@ -636,7 +636,7 @@ hx 的块状光标只有一个样子：选中一个字符时，那块就是光�
 hx 的 `s` 是 `select_regex`：它在**每个现有选区内部**跑一次正则，把每个命中变成一个新选区，
 所以平时要先 `%` 把整篇选上。模式就是 hx 的正则：`helix-term/src/ui/mod.rs` 的
 `raw_regex_prompt` 用 `RegexBuilder::new().syntax(Config::new().case_insensitive(smart).multi_line(true))`
-编译，本项目的 `src/app/helix_regex.rs::compile` 照抄这两条旗标（内联写成 `(?m)` / `(?i)`），
+编译，本项目的 `src/configure/plain/keys/helix_regex.rs::compile` 照抄这两条旗标（内联写成 `(?m)` / `(?i)`），
 `smart = 模式里没有大写字母`。命中规则照抄 `helix-core/src/selection.rs`：一个命中一个选区，
 第一个是主选区，其余的进 `Helix::others`，之后的 `d` `x` `c` `~` `R` 就对每一处生效；
 落在选区末尾的零宽命中（`$` 的位置）按 hx 的写法丢掉。
@@ -651,10 +651,10 @@ pty 实测（`/home/someone/hxpty.py`，键之间用空格分开，回车写作 
 | `a b a b` | `s a Enter d` | ` b a b`（默认一字符选区只搜了光标下那一个字符，所以只剩一处） |
 
 提示行上先是 `select:`，键入后是 `select:a`，和 `/` `?` 共用同一行；`s` 只认 `pending_text()`
-为空时的单个 `s`，所以 `gs` 仍然到达翻译器。正则的四条变换在 `src/app/helix_regex.rs`，用例在
-`src/app/helix_regex_tests.rs`（含 `$` 的零宽命中、CRLF 在此模型里只剩 LF 这一点）；提示行部分在
-`src/app/helix_select_tests.rs`，
-整帧用例是 `src/gui_helix_tests.rs::s_selects_every_match_and_d_acts_at_each`。
+为空时的单个 `s`，所以 `gs` 仍然到达翻译器。正则的四条变换在 `src/configure/plain/keys/helix_regex.rs`，用例在
+`src/configure/plain/keys/helix_regex_tests.rs`（含 `$` 的零宽命中、CRLF 在此模型里只剩 LF 这一点）；提示行部分在
+`src/configure/plain/keys/helix_select_tests.rs`，
+整帧用例是 `src/gui/gui_helix_tests.rs::s_selects_every_match_and_d_acts_at_each`。
 
 `K`（`keep_selections`）和 `A-K`（`remove_selections`）问的是同一个问题的两面：把同一套正则
 跑在**选区自己的文本**上，`K` 留下命中的、`A-K` 去掉命中的。提示行分别是 `keep:` 和 `remove:`。
@@ -710,8 +710,8 @@ hx 的 `"` 绑在 `select_register`（`helix-term/src/commands.rs:5687`）：它
   寄存器是空的）。
 - 前缀本身显示在提示行（`"`），和 `m`、`2g` 共用那一行。
 
-实现在 `src/app/helix_register.rs`（`Registers` 的存读、`keys` 取名字、`show` 画卡片）；纯函数用例在
-`src/app/helix_register_tests.rs`，整帧用例在 `src/gui_status_tests.rs`。
+实现在 `src/configure/plain/keys/helix_register.rs`（`Registers` 的存读、`keys` 取名字、`show` 画卡片）；纯函数用例在
+`src/configure/plain/keys/helix_register_tests.rs`，整帧用例在 `src/gui/gui_status_tests.rs`。
 
 ## 命令：`:`
 
@@ -721,7 +721,7 @@ hx 的 `:` 不是"退出"的快捷键，而是整个编辑器的命令行：屏�
 Flags: --no-format skip auto-formatting"）。回车执行，Esc 放弃；打进来的词不是命令时，hx 在提示行下面
 回一句 `unknown command`，并不执行。
 
-这一版能诚实地跑的命令只有 7 行（`src/app/helix_command.rs` 的 `TABLE`）：
+这一版能诚实地跑的命令只有 7 行（`src/configure/plain/keys/helix_command.rs` 的 `TABLE`）：
 
 | 命令 | 别名 | 做什么 |
 |---|---|---|
@@ -741,7 +741,7 @@ Flags: --no-format skip auto-formatting"）。回车执行，Esc 放弃；打进
 
 - 提示行、候选卡、说明卡都在状态栏上方那一行/那一块，和 `search:`、`m`、`2g`、`"` 共用——hx 也是
   一根提示行，只是它把候选卡画在上一行。
-- 回车只把命令**登记**下来，真正执行在 `src/app/helix_command_run.rs`：它调用的是菜单和快捷键已经在
+- 回车只把命令**登记**下来，真正执行在 `src/configure/plain/keys/helix_command_run.rs`：它调用的是菜单和快捷键已经在
   用的那些 `App` 入口（`save`、`request_close`、`close`、`finish_pending`、`open`），所以 `:q` 和点菜单
   的"关闭"走同一条路，包括那条"有未保存的修改"的确认。
 - 没做的：`:lsp-*`、`:theme`、`:buffer-*`、`:earlier`/`:later`、`:sh`、`:pipe`、`:format` 这些要么要语言
@@ -749,14 +749,14 @@ Flags: --no-format skip auto-formatting"）。回车执行，Esc 放弃；打进
 - `:write-all` 只写有改动且有文件名的标签页，未命名的标签页不会被批量弹保存框。
 
 实测参考：`:` 打开候选卡与 `unknown command` 的提示形状来自 `helix-term/src/ui/prompt.rs` 与
-`hxscreen.py` 的屏幕读取（不保存文件，只抓屏）。实现在 `src/app/helix_command.rs`（解析、候选、卡片）
-与 `src/app/helix_command_run.rs`（执行）；纯函数用例在 `src/app/helix_command_tests.rs`，整帧用例在
-`src/gui_command_tests.rs`。
+`hxscreen.py` 的屏幕读取（不保存文件，只抓屏）。实现在 `src/configure/plain/keys/helix_command.rs`（解析、候选、卡片）
+与 `src/configure/plain/keys/helix_command_run.rs`（执行）；纯函数用例在 `src/configure/plain/keys/helix_command_tests.rs`，整帧用例在
+`src/gui/gui_command_tests.rs`。
 
 ## 前缀卡：`Space` `g`
 
 hx 的前缀键会弹一张 bordered 卡片，列出"还能按哪些键"，每行是键 + 一句话；`helix-term/src/ui/menu.rs`
-负责排表，`popup.rs` 负责边框和右下角重复的前缀。这里的 `src/app/helix_menu.rs` 做的是同一件事。
+负责排表，`popup.rs` 负责边框和右下角重复的前缀。这里的 `src/configure/plain/keys/helix_menu.rs` 做的是同一件事。
 
 实测（pty，`Space` 与 `Space w`）：`Space` 的卡有 18 行，`f`/`F` 文件选择器、`b` 标签选择器、
 `j` 跳转列表、`s`/`S` 符号、`d`/`D` 诊断、`g` 改动文件、`a` code action、`w` 窗口、`y`/`Y`/`p` 剪贴板；
@@ -790,19 +790,19 @@ hx 的前缀键会弹一张 bordered 卡片，列出"还能按哪些键"，每�
 - 卡本身不占提示行：提示行留给 `:`、`search:`、`"`、`2g` 这些"正在输入"的东西，卡片浮在状态栏上方，
   和 hx 把菜单画在正文上方一致。
 - `gn`/`gp` 是 hx 的 `goto_next_buffer`/`goto_previous_buffer`，和 `:buffer-next`/`:buffer-previous`
-  走同一条环（`src/app/tab_ring.rs`）。翻译器只拿得到文档，所以键先把它停在一个请求里，
-  由拥有窗口的那一帧取走（`src/app/helix_tabs.rs`）。
+  走同一条环（`src/app/ui/tab_ring.rs`）。翻译器只拿得到文档，所以键先把它停在一个请求里，
+  由拥有窗口的那一帧取走（`src/configure/plain/keys/helix_tabs.rs`）。
 - 没做的行：`j` `s` `S` `d` `D` `g` `a` `'` `G` 需要语言服务器（跳转列表本身已有 `Ctrl-o`/`Ctrl-i`，但没有把它画成卡片）；`w` 窗口卡需要分屏，这版没有
   分屏，所以整张窗口卡都不出现；`Y` 的整行复制留给后面，`y`/`p` 走 `arboard`，和右键菜单的粘贴同一条路
-  （`src/app/helix_space.rs`）。
+  （`src/configure/plain/keys/helix_space.rs`）。
 - `g` 卡里还没做的六行，原因各不相同：`gt` `gc` `gb`（窗口顶/中/底）要分屏；`ga` `gm`（上次访问/上次改动的
   文件）要一份跨会话的路径表；`g|` 要 `count` 才有意义（没有 `count` 时 hx 也不动）；`gd` `gD` `gy` `gr` `gi`
   要语言服务器。`g.`（`goto_last_modification`）已经做了：翻译器记下上次改动的起点（`helix.last_change`），
   `g.` 塌回那里（`Step::LastChange`）；前缀挂着时 `.` 不再抢先当成「重复上次插入」。`gk`/`gj` 在 hx 里就是
   `k`/`j` 的别名（`commands.rs:1205-1212`），所以这里不单独绑。
 
-实现在 `src/app/helix_menu.rs`（卡片的行、`Space b` 的标签卡、按行键选择）与 `src/app/viewer_body.rs`
-（执行选中的行）；用例在 `src/app/helix_menu_tests.rs` 与 `src/gui_helix_menu_tests.rs`。
+实现在 `src/configure/plain/keys/helix_menu.rs`（卡片的行、`Space b` 的标签卡、按行键选择）与 `src/configure/plain/body.rs`
+（执行选中的行）；用例在 `src/configure/plain/keys/helix_menu_tests.rs` 与 `src/gui/gui_helix_menu_tests.rs`。
 
 ## 文件选择器：`<space>f`
 
@@ -822,9 +822,9 @@ hx 的 `Space f` 打开自己的文件选择器（`file_picker`）：一张卡�
 - 选择器自己的提示行占的是同一行：`:`、`search:`、`select:`、`file:`、`"`、`m`/`ms`/`md`/`mr`
   和待按的键都在这行上，同时只有一个是活的。
 
-实现在 `src/app/helix_picker.rs`（`open` / `keys` / `show` / `take` / `start_dir`），由
-`src/app/helix_gate.rs` 接管按键和提示行，`src/app/viewer_body.rs` 每帧画卡并把 `take` 到的路径交给
-`App::open`；用例在 `src/app/helix_picker_tests.rs`。
+实现在 `src/configure/plain/keys/helix_picker.rs`（`open` / `keys` / `show` / `take` / `start_dir`），由
+`src/configure/plain/keys/helix_gate.rs` 接管按键和提示行，`src/configure/plain/body.rs` 每帧画卡并把 `take` 到的路径交给
+`App::open`；用例在 `src/configure/plain/keys/helix_picker_tests.rs`。
 
 ## 验收后的一轮修正（hx 实测对照）
 
@@ -885,7 +885,7 @@ hx 的 `Space f` 打开自己的文件选择器（`file_picker`）：一张卡�
   合并。hx 没有这种按时间的合并，于是 `Editor::from_buffer` 把间隔设成零：`C-s` 才是真正的切点，
   两次相隔很快的 `i…esc` 也各算一步。
 
-这十六个键住在 `src/app/helix_insert_keys.rs`，逐个用例在 `src/gui_insert_keys_tests.rs`（测量不了
+这十六个键住在 `src/configure/plain/keys/helix_insert_keys.rs`，逐个用例在 `src/gui/gui_insert_keys_tests.rs`（测量不了
 语气的几条都先用 WSL 里的 hx 25.07.1 定过期望值：`A C-w` 吃掉整个 `three` 而不是一个字符、
 `A C-k` 在行尾连换行一起吃掉、`C-u` 在行首吃掉上一行的换行、`A C-j` 与 `ret` 等价）。三条一起让它们
 区别于普通快捷键：
@@ -895,9 +895,9 @@ hx 的 `Space f` 打开自己的文件选择器（`file_picker`）：一张卡�
 - 它们在经典 `Ctrl` 快捷键表**之前**执行（`viewer_input` 里先问 `helix_insert_keys::chord`，再进
   `modifiers.command` 分支），所以 `Ctrl-w` 是删词、不是关窗口。
 - 每个编辑都走 `helix_insert::at_every_selection`：多选区时每个选区各自删自己那段，位置回补与打字同一套。
-- Tab 在 helix 模式下只属于这张表：`src/app/tab_keys.rs::tab_key` 一旦看见 helix 就退出（普通/选择模式
+- Tab 在 helix 模式下只属于这张表：`src/app/ui/tab_keys.rs::tab_key` 一旦看见 helix 就退出（普通/选择模式
   里连事件一起吃掉，因为这里没有 hx 的 view 可跳）。修之前经典路径先按四空格缩进整行，表里再插一个单位，
-  于是插入模式按 `S-tab` 会多出五个空格——`src/gui_shortcut_tests.rs` 的 `tab_types_one_unit_in_helix_insert`
+  于是插入模式按 `S-tab` 会多出五个空格——`src/gui/gui_shortcut_tests.rs` 的 `tab_types_one_unit_in_helix_insert`
   是按真实帧序（先 `handle_keys`，再 `viewer_body`）写的守卫。
 
 ## Simplified
@@ -905,17 +905,17 @@ hx 的 `Space f` 打开自己的文件选择器（`file_picker`）：一张卡�
   selection and a paste hands them out in document order, repeating the last one when they run out.
   There is no uppercase-append rule because hx has none either.
 - Search: `/` `?` `n` `N` and the selection prompts (`s`, `S`, `K`, `A-K`) all run hx's regex with
-  its smart case and multi-line flags (`src/app/helix_regex.rs`); the `Ctrl+F` bar is still there
+  its smart case and multi-line flags (`src/configure/plain/keys/helix_regex.rs`); the `Ctrl+F` bar is still there
   for the non-Helix modes.
 - The pickers that need an index of the workspace (`<space>s`, `<space>S`, `<space>d`, `<space>D`).
   Match mode exists as `ms` (surround), `md` (delete a pair), `mr` (replace a pair) and `mm` (jump
   to the matching bracket); multi-selection as `C`, `,`, `s`, `S`, `A-s`, `K` and `A-K`; macros as
   `Q` / `q`.
-- **选区只有一个来源**：`Helix.range` / `Helix.others`（`src/app/helix_state.rs`）是唯一的真相，
+- **选区只有一个来源**：`Helix.range` / `Helix.others`（`src/configure/plain/keys/helix_state.rs`）是唯一的真相，
   `helix_state::selection()` 是唯一的读取口。主光标的色块取 `Range::cursor(doc)`，主选区色带的
   两端、额外选区的色带与块都取同一处，`--cmd view` 也读它；文档缓冲区里的 caret/selection
   （`helix_apply::sync` 写进去的那份）只是给文本缓冲区自己用的镜像，绘制一律不读（helix 模式外
-  才回落到 `doc.selection()`）。`src/gui_band_tests.rs` 是这条规则的守卫：`mi[` 之后色带必须正好
+  才回落到 `doc.selection()`）。`src/gui/gui_band_tests.rs` 是这条规则的守卫：`mi[` 之后色带必须正好
   从 `a` 起、到 `]` 的左沿止，块落在 `c` 上——用行自身的 `galley.pos_from_cursor` 量。读者报告的
   「两个括号看着都被选中」hx 也一样：`x [ square brackets ] y` 上 `f b m i ] d` 在 hx 25.07.1
   得到 `x [] y`，括号内侧含两端空格，那格块本来就压在 `]` 左边的空格上。
@@ -942,39 +942,39 @@ reach the abandoned branch and this port's cannot; walking the kept changes work
 
 ## Tests
 
-- `src/app/helix_tests.rs` — the translator and the edit it produces, key by key.
-- `src/app/helix_word_tests.rs` / `helix_word_end_tests.rs` / `helix_word_long_tests.rs` — hx's own
+- `src/configure/plain/keys/helix_tests.rs` — the translator and the edit it produces, key by key.
+- `src/configure/plain/keys/helix_word_tests.rs` / `helix_word_end_tests.rs` / `helix_word_long_tests.rs` — hx's own
   word-motion tables, copied verbatim.
-- `src/app/helix_indent_tests.rs` — the `>` / `<` rows above.
-- `src/app/helix_number_tests.rs` — the `Ctrl-a` / `Ctrl-x` rows above.
-- `src/app/helix_page_tests.rs` — the page distances and where a page lands, including the empty row
+- `src/configure/plain/keys/helix_indent_tests.rs` — the `>` / `<` rows above.
+- `src/configure/plain/keys/helix_number_tests.rs` — the `Ctrl-a` / `Ctrl-x` rows above.
+- `src/configure/plain/keys/helix_page_tests.rs` — the page distances and where a page lands, including the empty row
   a trailing newline leaves.
-- `src/app/helix_jump_tests.rs` — the jumplist's push rules: the end, the truncated tail, the
+- `src/configure/plain/keys/helix_jump_tests.rs` — the jumplist's push rules: the end, the truncated tail, the
   duplicate entry, and the oldest falling out at capacity.
-- `src/app/helix_shape_tests.rs` — the shape verbs (flip, forward, drop the primary, the two merges)
+- `src/configure/plain/keys/helix_shape_tests.rs` — the shape verbs (flip, forward, drop the primary, the two merges)
   and `Alt-x`'s shrink-to-line rules, including the partial last row.
-- `src/app/helix_chords_tests.rs` — which key event turns into which chord, and that a bare letter is
+- `src/configure/plain/keys/helix_chords_tests.rs` — which key event turns into which chord, and that a bare letter is
   not one.
-- `src/app/helix_select_tests.rs` — the `s` rows above: one selection per match, smart case, and no
+- `src/configure/plain/keys/helix_select_tests.rs` — the `s` rows above: one selection per match, smart case, and no
   overlap.
-- `src/app/helix_search_tests.rs` — which match a query lands on, and when it wraps.
-- `src/app/helix_register_tests.rs` — the register name wait, the black hole, and the card's rows.
-- `src/app/helix_command_tests.rs` — the `:` table's spellings, `:open <path>`, and the candidate list.
-- `src/gui_helix_tests.rs` — the same keys through `viewer_body`, which is where a key can silently
+- `src/configure/plain/keys/helix_search_tests.rs` — which match a query lands on, and when it wraps.
+- `src/configure/plain/keys/helix_register_tests.rs` — the register name wait, the black hole, and the card's rows.
+- `src/configure/plain/keys/helix_command_tests.rs` — the `:` table's spellings, `:open <path>`, and the candidate list.
+- `src/gui/gui_helix_tests.rs` — the same keys through `viewer_body`, which is where a key can silently
   stop reaching the translator.
-- `src/gui_chord_tests.rs` — `Ctrl-b`/`Ctrl-f`/`Ctrl-u`/`Ctrl-d` and the Alt- chords through a frame:
+- `src/gui/gui_chord_tests.rs` — `Ctrl-b`/`Ctrl-f`/`Ctrl-u`/`Ctrl-d` and the Alt- chords through a frame:
   the page, the flip, the dropped primary, upper-case, join, delete-without-yank, and the copy up.
-- `src/gui_helix_menu_tests.rs` — the cards.
-- `src/gui_status_tests.rs` — the prompt row and the two keys that only exist as key events
+- `src/gui/gui_helix_menu_tests.rs` — the cards.
+- `src/gui/gui_status_tests.rs` — the prompt row and the two keys that only exist as key events
   (`Ctrl-a` / `Ctrl-x`).
-- `src/gui_command_tests.rs` — the `:` line through a frame: the row it types on, the card, and the
+- `src/gui/gui_command_tests.rs` — the `:` line through a frame: the row it types on, the card, and the
   command it hands the App.
-- `src/app/helix_repeat_tests.rs` — what `Alt-.` keeps: a find with its count, and nothing for a
+- `src/configure/plain/keys/helix_repeat_tests.rs` — what `Alt-.` keeps: a find with its count, and nothing for a
   word move or an edit.
-- `src/gui_repeat_tests.rs` — `Alt-.` through a frame: the second find, and the empty case.
-- `src/app/helix_tabs_tests.rs` — the `gn`/`gp` request is taken exactly once, in the direction it
+- `src/gui/gui_repeat_tests.rs` — `Alt-.` through a frame: the second find, and the empty case.
+- `src/configure/plain/keys/helix_tabs_tests.rs` — the `gn`/`gp` request is taken exactly once, in the direction it
   was parked.
-- `src/app/helix_multi_tests.rs` — `C` copies onto the next line, `d` acts at every selection, and
+- `src/configure/plain/keys/helix_multi_tests.rs` — `C` copies onto the next line, `d` acts at every selection, and
   `,` drops the copies.
 
 ## helix 模式的 Ctrl 行整行归 hx（`c1c2259`）
