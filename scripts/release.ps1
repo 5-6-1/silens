@@ -4,7 +4,7 @@
     Build the optimized binary and report its size.
 
 .DESCRIPTION
-    The design targets a binary under 30 MB (see 本项目.md, section 6). This
+    The design targets a binary under 30 MB. This
     script builds with the release profile, prints the size against that budget
     and, with -Stage, copies the executable to dist/.
 

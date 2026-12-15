@@ -22,7 +22,7 @@
 |---|---|---|
 | 渲染后端 | eframe 用 wgpu 还是 glow；各自的体积与启动代价 | [dependencies.md](../dependencies.md) |
 | 语法高亮 | syntect 的 onig / regex-fancy / 自写；是否值得为体积换速度 | [dependencies.md](../dependencies.md) |
-| 文本模型 | 行索引、增量解码、超大文件的截断与懒加载策略 | `本项目.md` 第六节 |
-| 修改与保存 | 编码/换行保持、原子写、撤销模型 | `本项目.md` 第四节 |
-| 配置存储 | 配置文件格式与位置（TOML / JSON / 注册表） | `本项目.md` 第三节 |
-| Office 预览边界 | 容器列举到什么程度、何时交给外部程序 | `本项目.md` 第三、八节 |
+| 文本模型 | 行索引、增量解码、超大文件的截断与懒加载策略 | [architecture.md](../architecture.md) |
+| 修改与保存 | 编码/换行保持、原子写、撤销模型 | [architecture.md](../architecture.md) |
+| 配置存储 | 配置文件格式与位置（TOML / JSON / 注册表） | [install.md](../install.md) |
+| Office 预览边界 | 容器列举到什么程度、何时交给外部程序 | [README.md](../../README.md) |

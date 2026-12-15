@@ -12,8 +12,6 @@ supported as "good enough to read" structured previews, not as pixel-faithful re
 > `--mcp` server over the same commands. The Helix port follows `hx 25.07.1`; what it matches and
 > what it deliberately leaves out is in [`docs/helix-parity.md`](./docs/helix-parity.md).
 
-Scope, non-goals and acceptance criteria live in [`本项目.md`](./本项目.md) (Chinese).
-
 ## Install
 
 The distribution is a zip: unzip it and run `silens.exe`. No installer, no service, no
@@ -99,7 +97,6 @@ src/                  application code
 scripts/              developer scripts (PowerShell) and the fixture generator
 docs/                 engineering docs; start at docs/README.md
 tests/fixtures/       sample files for decoding / rendering / container traversal
-本项目.md              product specification (Chinese, author-owned)
 ```
 
 ## Conventions
@@ -119,7 +116,6 @@ The text model (`vendor/zed/text`, `rope`, `clock`) is GPL-3.0-or-later, so a di
 is a GPL work; this program says so instead of claiming otherwise. Our own source stays
 additionally available under MIT OR Apache-2.0 ([`LICENSE-MIT`](./LICENSE-MIT),
 [`LICENSE-APACHE`](./LICENSE-APACHE)) for anyone taking a piece of it out of the tree.
-
 
 
 

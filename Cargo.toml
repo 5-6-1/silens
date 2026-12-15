@@ -8,7 +8,7 @@ readme = "README.md"
 publish = false
 
 # GUI shell. glow instead of the default wgpu backend: measured ~0.4 s faster to
-# first frame and far less memory (see 本项目.md, section 6).
+# first frame and far less memory (see docs/bench-baseline.md).
 [dependencies]
 # The text model: rope, anchors, transactions, undo, change notifications.
 # Vendored from Zed (see vendor/zed/README.md for provenance and licence).
@@ -95,7 +95,7 @@ winresource = { version = "0.1.31", default-features = false }
 [workspace]
 exclude = ["vendor/zed"]
 
-# Release: binary size and cold start are explicit goals (see 本项目.md, section 6),
+# Release: binary size and cold start are explicit goals (see docs/bench-baseline.md),
 # so trade compile time for them.
 [profile.release]
 # Size is a product goal; the text model is fast enough to pay for it.

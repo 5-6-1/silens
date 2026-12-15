@@ -6,7 +6,7 @@
 
 | 文件 | 用途 |
 |---|---|
-| `silens.exe` | 全部功能，约 19 MB（设计预算是 30 MB，见 `本项目.md` 第 6 节） |
+| `silens.exe` | 全部功能，约 19 MB（设计预算是 30 MB） |
 | `README.md` | 功能概览与命令行入口 |
 | `docs/install.md` | 本文件 |
 | `LICENSE-GPL` `LICENSE-MIT` `LICENSE-APACHE` | 分发时的许可证正文 |
