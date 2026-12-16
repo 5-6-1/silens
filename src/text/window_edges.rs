@@ -54,7 +54,6 @@ struct Point {
 unsafe extern "system" {
     fn SetWindowSubclass(hwnd: Hwnd, proc_: SubclassProc, id: usize, data: usize) -> i32;
     fn DefSubclassProc(hwnd: Hwnd, msg: Uint, wparam: Wparam, lparam: Lparam) -> Lresult;
-
 }
 
 #[link(name = "user32")]
@@ -69,6 +68,8 @@ unsafe extern "system" {
     fn SetTimer(hwnd: Hwnd, id: usize, millis: u32, callback: *mut c_void) -> usize;
     fn KillTimer(hwnd: Hwnd, id: usize) -> i32;
     fn InvalidateRect(hwnd: Hwnd, rect: *const Rect, erase: i32) -> i32;
+    fn ValidateRect(hwnd: Hwnd, rect: *const c_void) -> i32;
+    fn RedrawWindow(hwnd: Hwnd, rect: *const Rect, region: *mut c_void, flags: u32) -> i32;
 }
 
 /// Which border the point is on, if any.
@@ -187,17 +188,25 @@ unsafe extern "system" fn border(
             // winit sees the same size it would have seen immediately.
             let pending = PENDING.lock().ok().and_then(|mut slot| slot.take());
             if let Some(size) = pending {
-                // A new size is exactly when a frame is owed. Let the next WM_PAINT reach winit:
-                // dropping it as well kept the window frozen for the whole drag and only painted
-                // the size the drag ended on. The tick still limits presents to one per interval.
-                PAINT_DUE.store(true, Ordering::Relaxed);
                 // SAFETY: the same window and the message its own procedure expects.
                 unsafe {
                     DefSubclassProc(hwnd, WM_SIZE, 0, size);
                 }
-                // SAFETY: the rectangle is null, which means the whole client area.
+                // Replaying the size runs winit's own event handler, which can pass a paint to
+                // us before it returns. Letting that consume the allowance painted nothing: winit
+                // buffers redraws raised inside its handler. Allow the paint only after the size
+                // has been delivered, so the one that arrives next is a real frame.
+                PAINT_DUE.store(true, Ordering::Relaxed);
+                // SAFETY: the rectangle is null, which means the whole client area. The paint
+                // is asked for now, not queued: while the timer keeps running, a queued
+                // WM_PAINT is starved by the next tick and only arrives after the drag ends.
                 unsafe {
-                    let _ = InvalidateRect(hwnd, std::ptr::null(), 0);
+                    let _ = RedrawWindow(
+                        hwnd,
+                        std::ptr::null(),
+                        std::ptr::null_mut(),
+                        RDW_INVALIDATE | RDW_UPDATENOW,
+                    );
                 }
             }
             return 0;
@@ -213,6 +222,13 @@ unsafe extern "system" fn border(
             // Size messages ask for paints of their own; only the one the timer vouched for goes
             // through. A paint without a pending size change has nothing new to show yet.
             if !take_paint() {
+                // Dropping a paint without validating the client leaves the update region
+                // invalid, so Windows immediately sends the same paint again — a storm that
+                // starves the timer meant to release the next one.
+                // SAFETY: null means the whole client area of this live window.
+                unsafe {
+                    let _ = ValidateRect(hwnd, std::ptr::null());
+                }
                 return 0;
             }
         }
@@ -230,6 +246,9 @@ unsafe extern "system" fn border(
 }
 
 const WM_TIMER: Uint = 0x0113;
+/// `RedrawWindow`: invalidate the given area and paint it before returning.
+const RDW_INVALIDATE: u32 = 0x0001;
+const RDW_UPDATENOW: u32 = 0x0100;
 use super::window_trace::{WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE, WM_PAINT, WM_SIZE};
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -264,9 +283,9 @@ static PENDING: std::sync::Mutex<Option<Lparam>> = std::sync::Mutex::new(None);
 
 /// Whether the timer has owed one paint since the last one was let through.
 ///
-/// The timer replays a size and invalidates the client area; that paint must reach winit or no
-/// frame is drawn until the drag ends. One paint per tick is the limit that keeps a resize from
-/// waiting on a present for every size message.
+/// The timer replays a size and then has the client area painted at once; that paint must reach
+/// winit or no frame is drawn until the drag ends. One paint per tick is the limit that keeps a
+/// resize from waiting on a present for every size message.
 static PAINT_DUE: AtomicBool = AtomicBool::new(false);
 
 /// Spend the one paint the last timer tick allowed.
