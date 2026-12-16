@@ -1,20 +1,19 @@
-//! Which window shell draws the window, and what happens when a GPU one cannot.
+//! Which GPU backend draws the window, and what happens when one cannot.
 //!
-//! `auto` (the default) paints in the CPU shell (`software_shell.rs`). On this machine a GPU
-//! present can wait for the compositor for a second or more while a window edge is dragged, which
-//! froze the window; the CPU shell follows the drag smoothly and costs about 5 ms a frame. A GPU
-//! window can still be asked for by name.
+//! `wgpu` (D3D12) draws the window by default, presenting one frame per vertical blank with two
+//! frames in flight.
 //!
-//! `wgpu` (D3D12) and `glow` (OpenGL) are explicit options. `glow` froze for 1–3 s per drag here and
-//! `wgpu` still blocks in present during a drag; both remain useful on machines whose compositor or
-//! driver does not. A D3D12 swap chain can error with "Failed to wait for GPU to come idle before
-//! reconfiguring the Surface"; that is logged to `%TEMP%\silens-gpu.log` rather than ending the
-//! process, and the frame after it retries.
+//! `glow` (OpenGL) can still be asked for by name (`renderer = glow`). It is the backend that froze
+//! for 1–3 s per drag on this machine: every present goes through `SwapBuffers` on the UI thread,
+//! and inside Windows' modal resize loop that wait starves both painting and input. A D3D12 swap
+//! chain can instead error with "Failed to wait for GPU to come idle before reconfiguring the
+//! Surface"; that error is logged to `%TEMP%\silens-gpu.log` (see `app::gpu`) rather than ending
+//! the process, and the frame after it retries.
 //!
-//! Neither GPU backend can draw without a display driver: OpenGL above 1.1 comes from the driver
+//! Neither backend can draw without a display driver: OpenGL above 1.1 comes from the driver
 //! itself and Windows has no software OpenGL, and with the driver in a failed state the only
-//! wgpu adapter left is WARP, which draws a big window at half a second a frame. Both backends
-//! fall back to the CPU shell.
+//! wgpu adapter left is WARP, which draws a big window at half a second a frame. That is what
+//! the CPU shell is for, and both backends fall back to it.
 //!
 //! A window cannot be opened twice in one process here (the event loop is created once), which
 //! is why the fallback is a relaunch and not a second `run_native` call.
@@ -32,8 +31,7 @@ pub(crate) fn on_software() -> bool {
     SOFTWARE.load(Ordering::Relaxed)
 }
 
-/// The GPU backend an explicit `glow`/`wgpu` launch should try: `JUST_OPEN_RENDERER` wins over the
-/// settings file.
+/// The backend this launch should try: `JUST_OPEN_RENDERER` wins over the settings file.
 pub(crate) fn chosen(settings: &Settings) -> eframe::Renderer {
     let asked = std::env::var("JUST_OPEN_RENDERER").unwrap_or_else(|_| settings.renderer.clone());
     match asked.trim().to_ascii_lowercase().as_str() {
@@ -88,8 +86,9 @@ pub(crate) fn cpu_fallback_child() -> bool {
 
 /// Open the window the settings ask for, and fall back as far as it must.
 ///
-/// `auto` and `software` open the CPU shell. `glow` and `wgpu` open that GPU backend, and if the
-/// window cannot start at all the other GPU backend is tried.
+/// Three outcomes in order of preference: the GPU window the settings name; the CPU shell when
+/// the only adapter is a software one (a display driver that failed to start) or when the reader
+/// asked for it; and, if the window cannot start at all, the other GPU backend.
 pub(crate) fn open(app: crate::App) -> eframe::Result<()> {
     use crate::app;
 
@@ -99,10 +98,10 @@ pub(crate) fn open(app: crate::App) -> eframe::Result<()> {
     // empty white window for a moment. `frame::ui` shows it as soon as something is painted.
     app.hidden_until_painted = true;
 
-    // Which window to open. `auto` and `renderer = software` paint on the CPU. A GPU present can
-    // wait for the compositor for a second or more while Windows' modal resize loop is running, so
-    // the GPU shells are explicit choices now; the CPU shell needs no driver and follows a dragged
-    // edge smoothly.
+    // Which window to open. `--software` and `renderer = software` paint on the CPU by hand;
+    // `auto` follows what the last launch found, so a machine whose only adapter is the software
+    // one opens the CPU shell instead of a window that takes 477 ms a frame. Slower than a GPU,
+    // faster than WARP, and it needs no driver at all.
     //
     // `JUST_OPEN_RENDERER` outranks the settings file in every respect, including this one: it is
     // how a single launch is compared against another, and a settings file that says `software`
@@ -114,7 +113,11 @@ pub(crate) fn open(app: crate::App) -> eframe::Result<()> {
     let cpu = match forced.as_deref() {
         Some("software") => true,
         Some("glow" | "wgpu") => false,
-        _ => !matches!(app.settings.renderer.as_str(), "glow" | "wgpu"),
+        _ => match app.settings.renderer.as_str() {
+            "software" => true,
+            "glow" | "wgpu" => false,
+            _ => app.settings.software_adapter,
+        },
     };
     if asked_cpu || cpu {
         return crate::software_shell::run(app)
@@ -323,9 +326,8 @@ mod tests {
     #[test]
     fn a_reader_who_named_a_backend_is_not_second_guessed() {
         let mut settings = Settings::default();
-        // `auto` reaches the CPU shell before any GPU window opens; if a GPU window is opened
-        // without a name, D3D12 is the one that survived a dragged edge here.
-        assert_eq!(chosen(&settings), eframe::Renderer::Wgpu, "an unnamed GPU falls back to D3D12");
+        // `auto` is D3D12 with two frames in flight.
+        assert_eq!(chosen(&settings), eframe::Renderer::Wgpu, "auto draws through D3D12");
         assert!(may_paint_on_cpu(&settings), "auto may still paint on the CPU");
         settings.renderer = "glow".to_owned();
         assert_eq!(chosen(&settings), eframe::Renderer::Glow);

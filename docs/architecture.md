@@ -169,9 +169,8 @@ Markdown 页面是另一扇门：`configure/markdown/page_keys.rs::keystrokes` �
 
 - **不做 Office 预览、PDF 渲染、插件市场、云同步、分屏**：容器（zip 等）只列成员，
   目录只列文件；其它内容交给系统默认程序。
-- **不内置 WebView**：界面由 egui 直接绘制；默认（`renderer = auto`）用 CPU 外壳
-  （`hdrshot-egui-backend` + `softbuffer`），拖动窗口边缘时不会卡在 GPU 的 present 上；
-  可点名 `wgpu`（D3D12）或 `glow`（OpenGL），驱动不可用时回退 CPU 外壳。
+- **不内置 WebView**：界面由 egui 直接绘制；GPU 默认 wgpu（D3D12），可点名 glow，
+  驱动不可用时回退到 `--software` 的 CPU 外壳（`hdrshot-egui-backend` + `softbuffer`）。
 - **单实例不阻止但只有一个可被驱动**：后启动者拥有 `control.txt`，先启动者 2 秒后重读并让出，
   见 `docs/install.md`。
 - 历史决策与踩坑记录在 `docs/handoff.md`（编号追加，旧名称保留原样）；现状以代码与

@@ -44,17 +44,17 @@
 
 ## 特性与路径说明
 
-- **渲染后端**：`eframe` 的默认特性关闭，同时开 `wgpu`（D3D12）与 `glow`（OpenGL），二者都
-  按名字点名。默认 `renderer = auto` 走 CPU 外壳：GPU 的 present 在 Windows 拖拽缩放循环里
-  可能等待合成器一秒以上，CPU 外壳跟着拖动流畅重绘。代码在 `src/text/renderer.rs` 选后端。
+- **渲染后端**：`eframe` 的默认特性关闭，同时开 `wgpu`（D3D12，默认）与 `glow`（OpenGL，
+  按 `renderer = glow` 点名）。代码在 `src/text/renderer.rs` 选后端；只有驱动不可用、没有
+  可用适配器时才回退 CPU 外壳。`glow` 仍保留是为了给坏驱动环境一个显式选项，不是默认路径。
 - **图片解码**：`egui_extras` 的 `image` + `file` feature 负责注册加载器；`Cargo.toml` 直接依赖
   的 `image` 决定实际能解码哪些格式，两者必须同步。启动时调用
   `egui_extras::install_image_loaders`；页内 `data:` 图片由 `src/text/data_images.rs` 自己解码。
   `image` 的默认特性不带 JPEG/GIF/WebP，曾经因此把可打开的图片画成红三角。
 - **语法高亮**：`syntect` + `two-face` 提供语法/主题集合；`src/text/syntax_packs.rs` 还读取用户
   与随程序分发的语法包。
-- **CPU 外壳**：`hdrshot-egui-backend`（vendored）、`softbuffer`、`winit`、`egui-winit` 实现
-  `src/software_shell.rs`，是默认渲染路径，也是没有可用 GPU 时的路径。
+- **CPU 外壳**：`hdrshot-egui-backend`（vendored）、`softbuffer`、`winit`、`egui-winit` 只服务于
+  没有可用 GPU 的路径（`src/software_shell.rs`），也是 `renderer = auto` 的兜底。
 - **许可证**：主要依赖为 MIT / Apache-2.0 兼容许可；`text`/`rope`/`clock` 是 GPL-3.0-or-later，
   因此分发构建按 GPL 处理，见 README 的 License。
 
