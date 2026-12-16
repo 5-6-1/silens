@@ -68,10 +68,11 @@ impl App {
                 // Wrapping belongs to the window: the toolbar, the view menu and the sheet all
                 // flip one value, so the switch cannot mean three different things. Asking for it
                 // on also clears the one per-tab exception (a row too long to measure).
-                if !self.body_wrap() {
-                    self.state[self.active].view.nowrap = false;
+                let on = !self.body_wrap();
+                if on && let Some(state) = self.state.get_mut(self.active) {
+                    state.view.nowrap = false;
                 }
-                self.settings.wrap = !self.body_wrap();
+                self.settings.wrap = on;
                 self.typography_changed = true;
                 self.persist();
             }

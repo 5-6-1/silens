@@ -36,6 +36,10 @@ mod gui_member_tests;
 #[cfg(test)]
 #[path = "gui_menu_tests.rs"]
 mod gui_menu_tests;
+
+#[cfg(test)]
+#[path = "gui_empty_tests.rs"]
+mod gui_empty_tests;
 mod gui_multi_tests;
 
 #[cfg(test)]

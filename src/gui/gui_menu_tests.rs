@@ -49,6 +49,34 @@ fn every_row_of_the_view_menu_starts_on_the_same_line() {
     assert!(off.is_empty(), "rows out of line, first label at {first}: {off:?}");
 }
 
+/// With no file open, 视图 must still draw: `body_wrap` indexed the empty tab table whenever
+/// wrapping was on, so opening the menu panicked before a row could be chosen.
+#[test]
+fn the_view_menu_opens_with_no_file_even_when_wrapping_is_on() {
+    let mut app = crate::App::new();
+    assert!(app.tabs.is_empty(), "the test starts with no file");
+    app.settings.wrap = true;
+    let labels: Vec<String> = label_lefts(&mut app).into_iter().map(|(text, _)| text).collect();
+    assert!(
+        labels.iter().any(|label| label == "自动换行"),
+        "the View menu should be drawn: {labels:?}"
+    );
+    let ctx = egui::Context::default();
+    app.apply(crate::Action::Wrap, &ctx);
+    assert!(!app.settings.wrap, "the wrap switch should still toggle with no file");
+    app.show_font_sheet = true;
+    let input = egui::RawInput {
+        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 700.0))),
+        ..Default::default()
+    };
+    let mut action = None;
+    let _ = crate::test_frame::run(&ctx, input, |ui| {
+        app.view_menu(ui, &mut action);
+        app.config_menu(ui);
+        app.font_sheet(ui);
+    });
+}
+
 /// The help sheet prints one line per key; both halves of a line must be painted, and the sheet
 /// must name the keys the mode actually uses.
 #[test]

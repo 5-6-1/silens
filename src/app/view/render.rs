@@ -259,7 +259,7 @@ impl App {
     /// The one per-tab exception is a row the index cannot cover: that tab scrolls sideways until
     /// the reader turns wrapping on again, and the window's own switch is left as it was.
     pub(crate) fn body_wrap(&self) -> bool {
-        self.settings.wrap && !self.state[self.active].view.nowrap
+        self.settings.wrap && !self.state.get(self.active).is_some_and(|state| state.view.nowrap)
     }
 
     pub(crate) fn body_size(&self) -> f32 {
