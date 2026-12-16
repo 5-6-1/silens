@@ -56,6 +56,11 @@ impl App {
             server.readvertise();
             server.wake_with(ui.ctx());
         }
+        // An edge is being dragged: keep asking for the next frame even while input starves the
+        // timer. The edge hook still decides how often a request is allowed to paint.
+        if crate::text::window_edges::resizing() {
+            ui.ctx().request_repaint();
+        }
         if self.poll_big_loads() {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(80));
         }
