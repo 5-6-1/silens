@@ -1,7 +1,9 @@
 //! Which GPU backend draws the window, and what happens when one cannot.
 //!
 //! `wgpu` (D3D12) draws the window by default, presenting one frame per vertical blank with two
-//! frames in flight.
+//! frames in flight. wgpu offers every backend's adapter for the same card (Vulkan, D3D12 and
+//! OpenGL here); the adapter picker below prefers D3D12, because it is the one present path that
+//! pulls the window through a live edge drag without a one-second pause (see `renderer_adapter`).
 //!
 //! `glow` (OpenGL) can still be asked for by name (`renderer = glow`). It is the backend that froze
 //! for 1–3 s per drag on this machine: every present goes through `SwapBuffers` on the UI thread,
@@ -22,14 +24,7 @@ use crate::settings::Settings;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-/// Whether this launch ended up on a software adapter (WARP). It can still draw, but filling a
-/// big window costs the CPU, so the window is drawn at fewer pixels per point.
-static SOFTWARE: AtomicBool = AtomicBool::new(false);
-
-/// True when the CPU is drawing the pixels.
-pub(crate) fn on_software() -> bool {
-    SOFTWARE.load(Ordering::Relaxed)
-}
+pub(crate) use super::renderer_adapter::on_software;
 
 /// The backend this launch should try: `JUST_OPEN_RENDERER` wins over the settings file.
 pub(crate) fn chosen(settings: &Settings) -> eframe::Renderer {
@@ -271,43 +266,10 @@ pub(crate) fn native_options(settings: &Settings) -> eframe::NativeOptions {
         desired_maximum_frame_latency: Some(latency),
     };
     if let eframe::egui_wgpu::WgpuSetup::CreateNew(setup) = &mut wgpu.wgpu_setup {
-        setup.native_adapter_selector = Some(std::sync::Arc::new(any_working_adapter));
+        setup.native_adapter_selector =
+            Some(std::sync::Arc::new(super::renderer_adapter::any_working_adapter));
     }
     eframe::NativeOptions { wgpu_options: wgpu, ..options }
-}
-
-/// Pick an adapter that can present to the surface, hardware first and the software one after.
-///
-/// wgpu's own choice asks for a high-performance adapter and would rather fail than fall back;
-/// with a display driver in a failed state the only adapter left is WARP, which draws — slowly,
-/// but it opens the file.
-fn any_working_adapter(
-    adapters: &[eframe::wgpu::Adapter], surface: Option<&eframe::wgpu::Surface<'_>>,
-) -> Result<eframe::wgpu::Adapter, String> {
-    if std::env::var_os("JUST_OPEN_TIMING").is_some() {
-        for adapter in adapters {
-            let info = adapter.get_info();
-            eprintln!("[gpu] {:?} {} {:?}", info.device_type, info.name, info.backend);
-        }
-    }
-    let usable = adapters
-        .iter()
-        .filter(|adapter| surface.is_none_or(|surface| adapter.is_surface_supported(surface)))
-        .max_by_key(|adapter| match adapter.get_info().device_type {
-            eframe::wgpu::DeviceType::DiscreteGpu => 3,
-            eframe::wgpu::DeviceType::IntegratedGpu => 2,
-            eframe::wgpu::DeviceType::VirtualGpu => 1,
-            eframe::wgpu::DeviceType::Cpu => 0,
-            eframe::wgpu::DeviceType::Other => 0,
-        });
-    let chosen = usable.cloned();
-    SOFTWARE.store(
-        chosen
-            .as_ref()
-            .is_some_and(|adapter| adapter.get_info().device_type == eframe::wgpu::DeviceType::Cpu),
-        Ordering::Relaxed,
-    );
-    chosen.ok_or_else(|| "this machine has no adapter that can draw a window".to_owned())
 }
 
 #[cfg(test)]
