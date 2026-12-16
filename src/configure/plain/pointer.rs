@@ -12,13 +12,26 @@ pub(crate) fn pointer(
         ui.make_persistent_id(("view-click", id)),
         egui::Sense::click_and_drag(),
     );
-    // Tab belongs to the text, not to egui's walk between widgets, and egui decides to move focus
-    // before any application code runs. The filter must be re-set every frame, while we hold focus.
+    // Every key the editor reads belongs to the text, not to egui's walk between widgets: egui
+    // decides to move focus before any application code runs, so arrows and Escape would hand the
+    // keyboard to a toolbar button and the next keystrokes would vanish until the page is clicked
+    // again. The filter must be re-set every frame, while we hold focus.
     ui.memory_mut(|memory| {
         memory.set_focus_lock_filter(
             response.id,
-            egui::EventFilter { tab: true, ..Default::default() },
+            egui::EventFilter {
+                tab: true,
+                horizontal_arrows: true,
+                vertical_arrows: true,
+                escape: true,
+            },
         );
+        // egui has already read this frame's keys before the filter above could be stored (the
+        // first frame after a click gained focus, or any frame that re-requested it). Drop the
+        // direction it latched for those keys; the text handles its own arrows and Escape.
+        if memory.has_focus(response.id) {
+            memory.move_focus(egui::FocusDirection::None);
+        }
     });
     // The menu hangs off the widget that owns the text: a second one over the same rectangle would
     // take the primary clicks away and the caret would stop moving.
@@ -76,7 +89,11 @@ pub(crate) fn pointer(
         return (None, menu);
     }
     if let Some(step) = pointer_move(shift, pressed_now && response.contains_pointer(), down) {
-        response.request_focus();
+        // Re-requesting focus from a widget that already owns it installs a fresh, unfiltered
+        // `FocusWidget`, wiping the lock set above. Only ask when the focus is somewhere else.
+        if !ui.memory(|memory| memory.has_focus(response.id)) {
+            response.request_focus();
+        }
         let index = canvas.index_at(ui, doc, map, pointer.y, pointer.x);
         // A plain click is one cursor again, the way it is in every other editor.
         if step == PointerMove::Anchor {

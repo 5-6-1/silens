@@ -40,6 +40,7 @@ mod gui_menu_tests;
 #[cfg(test)]
 #[path = "gui_empty_tests.rs"]
 mod gui_empty_tests;
+mod gui_focus_tests;
 mod gui_multi_tests;
 
 #[cfg(test)]
