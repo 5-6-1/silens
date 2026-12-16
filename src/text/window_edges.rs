@@ -154,6 +154,7 @@ unsafe extern "system" fn border(
     super::window_trace::msg(msg, lparam);
     if msg == WM_ENTERSIZEMOVE {
         RESIZING.store(true, Ordering::Relaxed);
+        PAINT_DUE.store(false, Ordering::Relaxed);
         if THROTTLE.load(Ordering::Relaxed) {
             // The window manager is about to send one resize per mouse movement; a paint per timer
             // tick instead keeps the frame rate steady and leaves the message loop free to read
@@ -165,6 +166,7 @@ unsafe extern "system" fn border(
         }
     } else if msg == WM_EXITSIZEMOVE {
         RESIZING.store(false, Ordering::Relaxed);
+        PAINT_DUE.store(false, Ordering::Relaxed);
         if THROTTLE.load(Ordering::Relaxed) {
             // Flush the size the drag ended on, or the window would keep the last one it replayed
             // and the app would draw into a viewport that no longer matches the window.
@@ -185,14 +187,18 @@ unsafe extern "system" fn border(
             // winit sees the same size it would have seen immediately.
             let pending = PENDING.lock().ok().and_then(|mut slot| slot.take());
             if let Some(size) = pending {
+                // A new size is exactly when a frame is owed. Let the next WM_PAINT reach winit:
+                // dropping it as well kept the window frozen for the whole drag and only painted
+                // the size the drag ended on. The tick still limits presents to one per interval.
+                PAINT_DUE.store(true, Ordering::Relaxed);
                 // SAFETY: the same window and the message its own procedure expects.
                 unsafe {
                     DefSubclassProc(hwnd, WM_SIZE, 0, size);
                 }
-            }
-            // SAFETY: the rectangle is null, which means the whole client area.
-            unsafe {
-                let _ = InvalidateRect(hwnd, std::ptr::null(), 0);
+                // SAFETY: the rectangle is null, which means the whole client area.
+                unsafe {
+                    let _ = InvalidateRect(hwnd, std::ptr::null(), 0);
+                }
             }
             return 0;
         }
@@ -204,9 +210,11 @@ unsafe extern "system" fn border(
             return 0;
         }
         if msg == WM_PAINT {
-            // Every size message asks for a paint of its own; dropping them until the next tick is
-            // the whole point of the timer.
-            return 0;
+            // Size messages ask for paints of their own; only the one the timer vouched for goes
+            // through. A paint without a pending size change has nothing new to show yet.
+            if !take_paint() {
+                return 0;
+            }
         }
     }
     let started = std::time::Instant::now();
@@ -254,6 +262,18 @@ static THROTTLE: AtomicBool = AtomicBool::new(true);
 /// than once per tick.
 static PENDING: std::sync::Mutex<Option<Lparam>> = std::sync::Mutex::new(None);
 
+/// Whether the timer has owed one paint since the last one was let through.
+///
+/// The timer replays a size and invalidates the client area; that paint must reach winit or no
+/// frame is drawn until the drag ends. One paint per tick is the limit that keeps a resize from
+/// waiting on a present for every size message.
+static PAINT_DUE: AtomicBool = AtomicBool::new(false);
+
+/// Spend the one paint the last timer tick allowed.
+fn take_paint() -> bool {
+    PAINT_DUE.swap(false, Ordering::Relaxed)
+}
+
 /// The timer that stands in for the resize messages while a drag is in progress.
 const TIMER_ID: usize = 0x6a6f_6472;
 /// One frame per timer tick; the same `USER_TIMER_MINIMUM` GPUI asks for.
@@ -261,7 +281,8 @@ const TIMER_MS: u32 = 10;
 
 #[cfg(test)]
 mod test {
-    use super::edge;
+    use super::{PAINT_DUE, edge};
+    use std::sync::atomic::Ordering;
 
     #[test]
     fn a_corner_wins_over_an_edge() {
@@ -291,5 +312,14 @@ mod test {
         // At 200 % the reach doubles: 15 px is inside the 16 px grip, 17 px is not.
         assert_eq!(edge((800, 600), (15, 300), 16), Some(super::HTLEFT));
         assert_eq!(edge((800, 600), (17, 300), 16), None);
+    }
+
+    #[test]
+    fn one_tick_lets_exactly_one_paint_through() {
+        PAINT_DUE.store(false, Ordering::Relaxed);
+        assert!(!super::take_paint());
+        PAINT_DUE.store(true, Ordering::Relaxed);
+        assert!(super::take_paint());
+        assert!(!super::take_paint(), "a second paint waits for the next tick");
     }
 }
