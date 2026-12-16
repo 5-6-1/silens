@@ -7,9 +7,10 @@
 //! the ignored test `cpu_paint_cost`, which paints the real viewer through the same crate.
 //!
 //! So the app has a second shell: same `App`, same `frame_body`, same everything, but the pixels
-//! come from `hdrshot-egui-backend` and go to the window through `softbuffer`. It is chosen with
-//! `--software` or `renderer = software`; the GPU shells stay the default because a working GPU
-//! paints in 3.6 ms and costs no CPU.
+//! come from `hdrshot-egui-backend` and go to the window through `softbuffer`. It is the default
+//! (`renderer = auto`), chosen with `--software` or `renderer = software`: a GPU present can block
+//! for a second or more inside Windows' resize loop, while this shell follows a dragged edge
+//! smoothly. `renderer = wgpu` and `renderer = glow` still open a GPU window.
 
 use std::num::NonZeroU32;
 use std::sync::Arc;

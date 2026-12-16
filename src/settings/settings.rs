@@ -82,14 +82,15 @@ pub struct Settings {
     pub lang: String,
     /// How far to lighten (`+`) or darken (`-`) every colour of the palette.
     pub brightness: i32,
-    /// Which GPU backend draws the window: `auto`, `glow` or `wgpu`.
+    /// Which window shell draws the window: `auto` (CPU), `software`, `glow` or `wgpu`.
     ///
-    /// `auto` means OpenGL first and the other one if that cannot make a context — a display
-    /// driver that fails to start takes OpenGL with it, and Windows has no software OpenGL.
+    /// `auto` paints on the CPU: a GPU present can wait for the compositor for a second or more
+    /// while a window edge is dragged, while the CPU shell follows the drag smoothly. `glow` and
+    /// `wgpu` open a GPU window when named.
     pub renderer: String,
-    /// Set when the last launch found no hardware adapter (only WARP, which a failed display
-    /// driver leaves behind). `renderer = auto` then opens the CPU shell instead of a window
-    /// that takes half a second a frame.
+    /// Set when the last GPU launch found no hardware adapter (only WARP, which a failed display
+    /// driver leaves behind). Kept so an explicit `wgpu`/`glow` launch can report the adapter it
+    /// found; `auto` itself paints on the CPU.
     pub software_adapter: bool,
     /// The quick tools in the middle of the menu bar, by name (`save`, `undo`, ...).
     ///

@@ -61,6 +61,20 @@ impl App {
         if crate::text::window_edges::resizing() {
             ui.ctx().request_repaint();
         }
+        // An idle window still has to notice a drag starting: one frame a quarter of a second keeps
+        // the wait from being longer than that without painting at a rate a text viewer cannot use.
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(250));
+        // A pointer moving along an edge is about to start a drag: keep the loop warm so the first
+        // resize lands on the frame the drag starts, not a quarter of a second in. A parked mouse
+        // must not keep it awake, so this needs movement as well as proximity.
+        let pointer = ui.ctx().input(|input| input.pointer.hover_pos());
+        let moving = ui.ctx().input(|input| input.pointer.delta() != egui::Vec2::ZERO);
+        if moving
+            && pointer
+                .is_some_and(|at| crate::text::window_edges::near_edge(at, ui.ctx().content_rect()))
+        {
+            ui.ctx().request_repaint();
+        }
         if self.poll_big_loads() {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(80));
         }

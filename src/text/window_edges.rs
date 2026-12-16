@@ -241,6 +241,10 @@ use super::window_trace::{WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE, WM_PAINT, WM_SIZE};
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
+#[path = "window_edge_reach.rs"]
+mod reach;
+pub(crate) use reach::near_edge;
+
 /// Whether Windows is inside its own resize loop right now.
 ///
 /// The modal loop runs inside `DefSubclassProc(WM_NCLBUTTONDOWN)`, so from out here the only way to

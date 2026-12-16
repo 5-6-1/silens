@@ -22,7 +22,7 @@
 
 | 主题 | 需要决定什么 | 相关材料 |
 |---|---|---|
-| 渲染后端 | 默认 wgpu（D3D12），可点名 glow；驱动失效回退 CPU 外壳 | [architecture.md](../architecture.md) |
+| 渲染后端 | 默认 CPU 外壳（`auto`）；可点名 wgpu（D3D12）/ glow；GPU 拖动缩放会阻塞，故不作默认 | [architecture.md](../architecture.md) |
 | 语法高亮 | syntect + two-face 的语法/主题集合，加用户语法包 | [dependencies.md](../dependencies.md) |
 | 文本模型 | Zed rope；≥ 32 MB 用 mmap 只读窗口 | [architecture.md](../architecture.md) |
 | 修改与保存 | 模型即文件；编码与行尾按原文件保持；单一撤销源 | [architecture.md](../architecture.md) |
