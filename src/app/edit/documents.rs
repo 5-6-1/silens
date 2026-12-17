@@ -42,7 +42,10 @@ impl App {
     pub(crate) fn finish_pending(&mut self, pending: Pending, ctx: &egui::Context) {
         match pending {
             Pending::CloseTab(index) => self.close(index),
-            Pending::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            Pending::Quit => {
+                self.persist();
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
         }
     }
 

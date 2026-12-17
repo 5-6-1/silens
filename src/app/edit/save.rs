@@ -177,6 +177,9 @@ impl App {
                 });
                 match adopted {
                     Ok(doc) => {
+                        // The saved text is no longer an unsaved buffer — drop the copy kept
+                        // under the identity the tab had before it adopted the new path.
+                        self.forget_backup(self.active);
                         self.tabs[self.active] = doc;
                         if let Some(state) = self.state.get_mut(self.active) {
                             state.file.untitled = false;
@@ -195,6 +198,8 @@ impl App {
                             "save-done",
                             &[("path", Val::Str(target.display().to_string()))],
                         ));
+                        // A save-as changes which file the session must restore.
+                        self.persist();
                     }
                     Err(error) => self.notice_error(i18n::tf(
                         "save-as-failed",

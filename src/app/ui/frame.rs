@@ -92,7 +92,7 @@ impl App {
             self.backup_force();
             // The places are the last thing the reader leaves behind: a file closed by quitting
             // keeps the fold it was folded at only if this runs before the window goes away.
-            self.remember_places();
+            self.persist();
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
         }
         let ctx = ui.ctx().clone();

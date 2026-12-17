@@ -286,6 +286,12 @@ impl App {
             _ => self.backup.clear(&format!("{:016x}", crate::text_hash(doc.name()))),
         }
     }
+
+    /// Point one test's crash copies at a directory of its own.
+    #[cfg(test)]
+    pub(crate) fn set_backup_dir(&mut self, dir: std::path::PathBuf) {
+        self.backup.dir = Some(dir);
+    }
 }
 
 /// A clock reading a person can read, without a date-time crate.

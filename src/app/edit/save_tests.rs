@@ -43,3 +43,49 @@ fn a_warning_about_an_outside_change_lets_the_next_save_through() {
         "the second save writes the tab"
     );
 }
+
+#[test]
+fn save_as_drops_the_untitled_crash_copy_and_remembers_the_file() {
+    let dir = std::env::temp_dir().join(format!("silens-save-as-untitled-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a save-as fixture directory");
+    let scratch = dir.join("backup");
+    let target = dir.join("kept.txt");
+    let mut app = crate::App::new();
+    app.set_backup_dir(scratch.clone());
+    app.new_untitled();
+    let id = app.active;
+    app.state[id].edit.editor =
+        Some(crate::app::doc::Doc::new("kept from a new buffer\n".to_owned()));
+    app.state[id].edit.dirty = true;
+    app.backup_force();
+    let key = format!("{:016x}", crate::text_hash(app.tabs[id].name()));
+    assert!(scratch.join(format!("{key}.txt")).exists(), "the untitled draft has a crash copy");
+    assert!(scratch.join(format!("{key}.meta")).exists(), "with its description");
+
+    app.save_as_to(&target);
+
+    assert!(
+        !scratch.join(format!("{key}.txt")).exists(),
+        "the saved draft leaves no untitled copy"
+    );
+    assert!(!scratch.join(format!("{key}.meta")).exists(), "nor its description");
+    assert!(
+        app.settings.session.iter().any(|line| line.contains("kept.txt")),
+        "the session records the saved file"
+    );
+    let saved_session = app.settings.session.clone();
+    let mut next = crate::App::new();
+    next.set_backup_dir(scratch.clone());
+    next.settings.session = saved_session;
+    next.restore_session();
+    next.restore_backups();
+    let kept = next
+        .tabs
+        .iter()
+        .position(|doc| doc.name() == "kept.txt")
+        .expect("the saved file is restored by the session");
+    assert!(!next.state[kept].file.untitled);
+    assert_eq!(next.tabs.len(), 1, "the saved buffer must not come back as an untitled tab");
+    std::fs::remove_dir_all(dir).expect("clean up the save-as fixture");
+}
