@@ -8,6 +8,7 @@ use egui::pos2;
 
 use super::doc::Doc;
 use super::text_util::{gutter_width, visible_rows};
+use super::viewer_cue_marks as marks;
 
 pub(crate) use super::viewer_settings::{ViewOutcome, ViewSettings};
 
@@ -265,7 +266,7 @@ pub(crate) fn view(
     // selecting a few characters of a long row shows a few characters.
     crate::timing("before selection");
     super::viewer_selection::draw(ui, &painter, doc, &canvas, settings, &font, first, last);
-    super::viewer_cues::draw_matches(ui, &painter, doc, &canvas, settings, first, last);
+    marks::draw_matches(ui, &painter, doc, &canvas, settings, first, last);
 
     {
         crate::timing("after selection");
@@ -286,7 +287,7 @@ pub(crate) fn view(
     });
 
     if settings.editable {
-        super::viewer_cues::indent_guides(ui, &painter, doc, &canvas, &font, first, last);
+        marks::indent_guides(ui, &painter, doc, &canvas, &font, first, last, settings);
     }
     // What this frame put on the rows, for `--cmd view` to read back: the same mapping and the
     // same ranges the painters above used, so a script can assert the screen instead of the model.
@@ -309,13 +310,15 @@ pub(crate) fn view(
     super::helix_label::paint(ui, &painter, doc, settings, &font, &canvas, long);
     super::viewer_caret::caret(ui, &painter, doc, settings, long, (&canvas, &font));
 
-    super::viewer_cues::composition_underline(
+    marks::composition_underline(
         ui,
         &painter,
         doc,
         &canvas,
         &font,
-        (first, last),
+        settings,
+        first,
+        last,
         settings.palette.accent,
     );
 

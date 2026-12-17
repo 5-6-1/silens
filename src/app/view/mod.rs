@@ -26,6 +26,8 @@ pub(crate) mod view_snapshot;
 pub(crate) mod viewer;
 pub(crate) mod viewer_cache;
 pub(crate) mod viewer_caret;
+pub(crate) mod viewer_cue_marks;
+pub(crate) mod viewer_cue_span;
 pub(crate) mod viewer_cues;
 pub(crate) mod viewer_debug;
 pub(crate) mod viewer_follow;
@@ -49,3 +51,7 @@ pub(crate) mod wrap_hold;
 pub(crate) mod wrap_map;
 
 pub(crate) mod text_util;
+
+#[cfg(test)]
+#[path = "viewer_cues_tests.rs"]
+mod viewer_cues_tests;

@@ -229,6 +229,7 @@ impl WrapMap {
     }
 
     /// The row a visual line belongs to, and which of that row's visual lines it is.
+    #[cfg(test)]
     pub(crate) fn resolve(&self, visual: usize) -> (usize, usize) {
         let visual = visual.min(self.total().saturating_sub(1));
         let row = match self.starts.binary_search(&visual) {

@@ -93,53 +93,39 @@ impl Canvas {
         // Through the one geometry function, so a click cannot land a row off the drawing.
         let visual = self.place().row(y);
         let visual = super::coords::Visual::of(visual.get().min(self.lines.saturating_sub(1)));
-        // A visual line is a row when wrap is off, and a chunk of a row when it is on.
-        let (row, base, bytes, end) = match map.wrap() {
-            Some(map) => {
-                let (row, chunk) = map.resolve(visual.get());
-                let text = doc.line_text(row);
-                let starts = super::wrap::chunk_starts(&text, map.usable(), map.metrics());
+        // A visual line is a row when wrap is off, and a chunk of a row when it is on. Folded
+        // chunks are skipped by `Mapping::resolve`; the row painter uses the same call.
+        let (row, base, start_px, chunk) = match map.wrap() {
+            Some(wrap) => {
+                let (row, chunk) = map.resolve(visual);
+                let row = row.get();
+                let text = doc.line_prefix(row, super::wrap_map::LINE_CAP);
+                let starts = super::wrap::chunk_starts(&text, wrap.usable(), wrap.metrics());
                 let base = starts.get(chunk).copied().unwrap_or(0);
                 let end = starts.get(chunk + 1).copied().unwrap_or_else(|| text.chars().count());
-                (row, base, 0, end)
+                // Measure the chunk the reader sees, not a screen-sized prefix of the row.
+                (row, base, 0.0, crate::text::columns::slice(&text, base, end).to_owned())
             }
             None => {
                 // A row too long to draw from its first character is drawn from a step boundary;
                 // the click is measured from the same place, or it would land at the start of the
                 // row while the reader looks at its millionth column.
                 let row = map.row(visual).get();
-                let (base, bytes) = match self.long {
-                    Some((long_row, start, at, _)) if long_row == row => (start, at),
-                    _ => (0, 0),
+                let (base, bytes, start_px) = match self.long {
+                    Some((long_row, start, at, px)) if long_row == row => (start, at, px),
+                    _ => (0, 0, 0.0),
                 };
-                (row, base, bytes, usize::MAX)
+                let chars = window_chars(self.clip.width(), self.font_size);
+                let chunk = if base == 0 {
+                    doc.line_prefix(row, chars)
+                } else {
+                    doc.row_chunk(row, bytes, chars).0
+                };
+                (row, base, start_px, chunk)
             }
         };
-        // A window, not the row. On a file that is one 500 MB line this copied the row twice per
-        // pointer event — the drag froze the window — and a click can only land on screen. The
-        // window starts where the drawing starts, so its first character is column `base`.
-        let chars = window_chars(self.clip.width(), self.font_size);
-        let mut chunk: String = if base == 0 {
-            doc.line_prefix(row, chars)
-        } else {
-            doc.row_chunk(row, bytes, chars).0
-        };
-        if end != usize::MAX {
-            // A visual line is a *slice* of the row, not its beginning. Taking `end - base`
-            // characters without skipping `base` measured the row's opening instead, so a
-            // click on the second visual line of Chinese text landed on its second character:
-            // ASCII has one width per character, so the wrong text measured the same and the
-            // mistake was invisible there.
-            chunk = visual_window(chunk, base, end);
-        }
         // Measure with the face and size the row was drawn at: the configuration's, not a copy.
         let font = self.font.clone();
-        // The text is painted `x_offset` to the left, so a click has to add it back; a long row is
-        // painted from its boundary, whose own x is subtracted the same way.
-        let start_px = match self.long {
-            Some((long_row, _, _, px)) if long_row == row && base != 0 => px,
-            _ => 0.0,
-        };
         let target = x - self.gutter + self.x_offset - start_px;
         // A right-to-left row is drawn from the right edge, mirrored: measure from the other
         // end, or a click lands where the text would have been, not where it is.
@@ -175,11 +161,6 @@ impl Canvas {
         };
         doc.index_of(row, base + local)
     }
-}
-
-/// One visual line's text, cut out of the row window that starts at column zero.
-fn visual_window(window: String, base: usize, end: usize) -> String {
-    window.chars().skip(base).take(end.saturating_sub(base)).collect()
 }
 
 /// Rows to scroll for a pointer at `y`, when a drag has left the view.
@@ -334,17 +315,5 @@ mod tests {
             );
             assert_eq!(doc.line_col(index), (1, 0), "the second row, first column");
         });
-    }
-
-    /// The report: after wrapping, the first character of a continuation line could not be
-    /// selected. The click measured a slice of the row — but the slice was taken from the row's
-    /// *beginning*, so a wide character at the head of the row decided where a click on a narrow
-    /// continuation landed. English was exact because there every character is one cell wide.
-    #[test]
-    fn a_wrapped_line_is_measured_from_its_own_first_character() {
-        assert_eq!(visual_window("abcdefgh".to_owned(), 3, 6), "def");
-        assert_eq!(visual_window("中文字符".to_owned(), 2, 4), "字符");
-        // A window that does not reach the chunk is empty, not the row's head.
-        assert_eq!(visual_window("abc".to_owned(), 2, 9), "c");
     }
 }
