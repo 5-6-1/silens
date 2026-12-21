@@ -581,6 +581,7 @@ settings-title = Настройки
 settings-search = Поиск настроек
 settings-reload = Перезагрузить настройки
 settings-restore = Восстановить настройки по умолчанию
+settings-reset-one = Восстановить значение по умолчанию
 settings-restore-confirm = Восстановить все настройки по умолчанию для текущего языка интерфейса? Текущий settings.conf будет сохранён как settings.conf.bak. Несохранённые документы не изменятся.
 settings-restore-yes = Восстановить умолчания
 settings-reloaded = Настройки перезагружены

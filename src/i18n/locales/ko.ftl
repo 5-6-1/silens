@@ -442,6 +442,7 @@ settings-title = 설정
 settings-search = 설정 검색
 settings-reload = 설정 다시 불러오기
 settings-restore = 기본 설정으로 복원
+settings-reset-one = 기본값으로 복원
 settings-restore-confirm = 모든 설정을 현재 인터페이스 언어의 기본값으로 복원할까요? 현재 settings.conf는 settings.conf.bak으로 한 번 백업됩니다. 저장하지 않은 문서는 그대로 유지됩니다.
 settings-restore-yes = 기본값 복원
 settings-reloaded = 설정을 다시 불러왔습니다

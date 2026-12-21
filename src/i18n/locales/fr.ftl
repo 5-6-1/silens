@@ -536,6 +536,7 @@ settings-title = Paramètres
 settings-search = Rechercher des paramètres
 settings-reload = Recharger les paramètres
 settings-restore = Restaurer les valeurs par défaut
+settings-reset-one = Restaurer la valeur par défaut
 settings-restore-confirm = Rétablir tous les paramètres par défaut pour cette langue d’interface ? Le fichier settings.conf actuel est conservé une fois sous settings.conf.bak. Les documents non enregistrés restent intacts.
 settings-restore-yes = Restaurer les valeurs par défaut
 settings-reloaded = Paramètres rechargés

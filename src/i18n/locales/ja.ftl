@@ -442,6 +442,7 @@ settings-title = 設定
 settings-search = 設定を検索
 settings-reload = 設定を再読み込み
 settings-restore = 既定の設定に戻す
+settings-reset-one = 既定値に戻す
 settings-restore-confirm = すべての設定を現在の表示言語の既定値に戻しますか？現在の settings.conf は settings.conf.bak として一度だけ保存されます。未保存のドキュメントは変更されません。
 settings-restore-yes = 既定値に戻す
 settings-reloaded = 設定を再読み込みしました

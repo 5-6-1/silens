@@ -536,6 +536,7 @@ settings-title = Settings
 settings-search = Search settings
 settings-reload = Reload settings
 settings-restore = Restore defaults
+settings-reset-one = Restore default
 settings-restore-confirm = Restore all settings to this interface's defaults? The current settings.conf is kept once as settings.conf.bak. Unsaved documents are untouched.
 settings-restore-yes = Restore defaults
 settings-reloaded = Settings reloaded

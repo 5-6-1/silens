@@ -442,6 +442,7 @@ settings-title = 設定
 settings-search = 搜尋設定
 settings-reload = 重新載入設定
 settings-restore = 還原預設設定
+settings-reset-one = 還原預設
 settings-restore-confirm = 要將所有設定還原為目前介面語言的預設值嗎？目前的 settings.conf 會備份為 settings.conf.bak。未儲存的文件不受影響。
 settings-restore-yes = 還原預設值
 settings-reloaded = 已重新載入設定

@@ -443,6 +443,7 @@ settings-title = 设置
 settings-search = 搜索设置
 settings-reload = 重新加载设置
 settings-restore = 恢复默认设置
+settings-reset-one = 恢复默认
 settings-restore-confirm = 把设置恢复为当前界面语言的默认值？原 settings.conf 会备份为 settings.conf.bak。未保存的文档不受影响。
 settings-restore-yes = 恢复默认
 settings-reloaded = 已重新加载设置

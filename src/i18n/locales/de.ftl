@@ -536,6 +536,7 @@ settings-title = Einstellungen
 settings-search = Einstellungen durchsuchen
 settings-reload = Einstellungen neu laden
 settings-restore = Standardeinstellungen wiederherstellen
+settings-reset-one = Standard wiederherstellen
 settings-restore-confirm = Alle Einstellungen auf die Standardwerte dieser Oberflächensprache zurücksetzen? Die aktuelle settings.conf wird einmal als settings.conf.bak gesichert. Ungespeicherte Dokumente bleiben unverändert.
 settings-restore-yes = Standard wiederherstellen
 settings-reloaded = Einstellungen neu geladen

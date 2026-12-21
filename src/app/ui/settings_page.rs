@@ -89,53 +89,19 @@ impl App {
                     continue;
                 }
                 let mut value = fields::read(field, &self.settings);
-                if !field_control(ui, field, &label, &mut value) {
-                    continue;
+                let mut changed = field_control(ui, field, &label, &mut value);
+                let default = fields::read(field, &Settings::default_for(i18n::current()));
+                if changed {
+                    changed = fields::write(field, &mut self.settings, value);
                 }
-                if !fields::write(field, &mut self.settings, value) {
-                    continue;
+                if changed {
+                    self.apply_field_change(field.id, ctx, ui, &mut theme_changed);
                 }
-                match field.id {
-                    FieldId::Theme => {
-                        self.settings.theme_name = None;
-                        theme_changed = true;
-                    }
-                    FieldId::ThemeName => theme_changed = true,
-                    FieldId::FontSize => self.set_body_size(self.settings.font_size.round()),
-                    FieldId::Font => self.set_family(crate::app::typography::Family::from_code(
-                        self.settings.font as f32,
-                    )),
-                    FieldId::Wrap => {
-                        if self.settings.wrap
-                            && let Some(state) = self.state.get_mut(self.active)
-                        {
-                            state.view.nowrap = false;
-                        }
-                        self.typography_changed = true;
-                    }
-                    FieldId::Lang => {
-                        i18n::set_locale(i18n::resolve(&self.settings.lang));
-                        self.fonts_dirty = true;
-                        self.typography_changed = true;
-                    }
-                    FieldId::Brightness => self.set_brightness(self.settings.brightness, ctx),
-                    FieldId::Renderer => {
-                        self.typography_changed = true;
-                        ui.small(i18n::t("settings-restart-note"));
-                    }
-                    FieldId::FontFile => {
-                        self.fonts_dirty = true;
-                        self.typography_changed = true;
-                    }
-                    FieldId::SidebarOpen => {
-                        self.sidebar_open = self.settings.sidebar_open;
-                        self.typography_changed = true;
-                    }
-                    FieldId::SidebarWidth => {
-                        self.sidebar_width = self.settings.sidebar_width;
-                        self.typography_changed = true;
-                    }
-                    _ => self.typography_changed = true,
+                if fields::read(field, &self.settings) != default
+                    && ui.small_button(i18n::t("settings-reset-one")).clicked()
+                    && fields::write(field, &mut self.settings, default)
+                {
+                    self.apply_field_change(field.id, ctx, ui, &mut theme_changed);
                 }
             }
 
@@ -184,6 +150,52 @@ impl App {
         if close {
             self.settings_page.open = false;
             self.focus_editor = true;
+        }
+    }
+
+    fn apply_field_change(
+        &mut self, id: FieldId, ctx: &egui::Context, ui: &mut egui::Ui, theme_changed: &mut bool,
+    ) {
+        match id {
+            FieldId::Theme => {
+                self.settings.theme_name = None;
+                *theme_changed = true;
+            }
+            FieldId::ThemeName => *theme_changed = true,
+            FieldId::FontSize => self.set_body_size(self.settings.font_size.round()),
+            FieldId::Font => self
+                .set_family(crate::app::typography::Family::from_code(self.settings.font as f32)),
+            FieldId::Wrap => {
+                if self.settings.wrap
+                    && let Some(state) = self.state.get_mut(self.active)
+                {
+                    state.view.nowrap = false;
+                }
+                self.typography_changed = true;
+            }
+            FieldId::Lang => {
+                i18n::set_locale(i18n::resolve(&self.settings.lang));
+                self.fonts_dirty = true;
+                self.typography_changed = true;
+            }
+            FieldId::Brightness => self.set_brightness(self.settings.brightness, ctx),
+            FieldId::Renderer => {
+                self.typography_changed = true;
+                ui.small(i18n::t("settings-restart-note"));
+            }
+            FieldId::FontFile => {
+                self.fonts_dirty = true;
+                self.typography_changed = true;
+            }
+            FieldId::SidebarOpen => {
+                self.sidebar_open = self.settings.sidebar_open;
+                self.typography_changed = true;
+            }
+            FieldId::SidebarWidth => {
+                self.sidebar_width = self.settings.sidebar_width;
+                self.typography_changed = true;
+            }
+            _ => self.typography_changed = true,
         }
     }
 

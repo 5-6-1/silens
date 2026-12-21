@@ -44,7 +44,7 @@ pub(crate) enum FieldKind {
     Text,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Value {
     Bool(bool),
     Number(f64),

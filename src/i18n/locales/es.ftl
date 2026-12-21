@@ -535,6 +535,7 @@ settings-title = Configuración
 settings-search = Buscar ajustes
 settings-reload = Recargar ajustes
 settings-restore = Restaurar valores predeterminados
+settings-reset-one = Restaurar valor predeterminado
 settings-restore-confirm = ¿Restaurar todos los ajustes a los valores predeterminados de este idioma de la interfaz? El settings.conf actual se guardará como settings.conf.bak. Los documentos sin guardar no se tocan.
 settings-restore-yes = Restaurar predeterminados
 settings-reloaded = Ajustes recargados
