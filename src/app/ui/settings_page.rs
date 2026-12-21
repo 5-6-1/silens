@@ -3,6 +3,7 @@
 //! It is deliberately thin: every control goes through the same setter the menus use and
 //! saves the same `settings.conf`.  Nothing here is a second configuration store.
 
+use crate::settings::settings::fields::{self, Field, FieldId, FieldKind, Value};
 use crate::settings::{KeyMode, Settings};
 use crate::*;
 
@@ -77,98 +78,64 @@ impl App {
             ui.set_max_width(620.0);
             let hit = |label: &str| query.is_empty() || label.to_lowercase().contains(&query);
 
-            if hit("theme") || hit(i18n::t("view-theme").as_str()) {
-                ui.label(i18n::t("view-theme"));
-                let mut theme = self.settings.theme.clone();
-                egui::ComboBox::from_id_salt("settings-theme")
-                    .selected_text(theme_label(&theme))
-                    .show_ui(ui, |ui| {
-                        for code in ["system", "light", "dark"] {
-                            if ui.selectable_label(theme == code, theme_label(code)).clicked() {
-                                theme = code.to_owned();
-                            }
-                        }
-                    });
-                if theme != self.settings.theme {
-                    self.settings.theme = theme;
-                    self.settings.theme_name = None;
-                    theme_changed = true;
+            // The rows come from the same declarations that read and write settings.conf.  The
+            // page only chooses how a shape is drawn and which setter applies it.
+            for field in fields::ALL {
+                let label = i18n::t(field.label_key());
+                if !hit(field.key) && !hit(&label) {
+                    continue;
                 }
-            }
-            if hit("wrap") || hit(i18n::t("view-wrap").as_str()) {
-                let mut wrap = self.settings.wrap;
-                if ui.checkbox(&mut wrap, i18n::t("view-wrap")).changed() {
-                    self.settings.wrap = wrap;
-                    if wrap && let Some(state) = self.state.get_mut(self.active) {
-                        state.view.nowrap = false;
+                let mut value = fields::read(field, &self.settings);
+                if !field_control(ui, field, &label, &mut value) {
+                    continue;
+                }
+                if !fields::write(field, &mut self.settings, value) {
+                    continue;
+                }
+                match field.id {
+                    FieldId::Theme => {
+                        self.settings.theme_name = None;
+                        theme_changed = true;
                     }
-                    self.typography_changed = true;
-                }
-            }
-            if hit("size") || hit(i18n::t("view-size").as_str()) {
-                let mut size = self.settings.font_size;
-                ui.label(i18n::t("view-size"));
-                let changed = ui
-                    .add(
-                        egui::Slider::new(
-                            &mut size,
-                            crate::configure::typography::SIZE_MIN
-                                ..=crate::configure::typography::SIZE_MAX,
-                        )
-                        .step_by(1.0),
-                    )
-                    .changed();
-                if changed {
-                    self.set_body_size(size.round());
-                }
-            }
-            if hit("brightness") || hit(i18n::t("view-brightness").as_str()) {
-                let mut brightness = self.settings.brightness;
-                ui.label(i18n::t("view-brightness"));
-                let changed = ui
-                    .add(egui::Slider::new(
-                        &mut brightness,
-                        theme::BRIGHTNESS_MIN..=theme::BRIGHTNESS_MAX,
-                    ))
-                    .changed();
-                if changed {
-                    self.set_brightness(brightness, ctx);
-                }
-            }
-            if hit("language") || hit(i18n::t("view-language").as_str()) {
-                ui.label(i18n::t("view-language"));
-                let mut lang = self.settings.lang.clone();
-                let label = if lang == "auto" {
-                    i18n::t("view-language-auto")
-                } else {
-                    i18n::Locale::from_code(&lang)
-                        .map(|locale| locale.name().to_owned())
-                        .unwrap_or_else(|| lang.clone())
-                };
-                egui::ComboBox::from_id_salt("settings-language").selected_text(label).show_ui(
-                    ui,
-                    |ui| {
-                        if ui
-                            .selectable_label(lang == "auto", i18n::t("view-language-auto"))
-                            .clicked()
+                    FieldId::ThemeName => theme_changed = true,
+                    FieldId::FontSize => self.set_body_size(self.settings.font_size.round()),
+                    FieldId::Font => self.set_family(crate::app::typography::Family::from_code(
+                        self.settings.font as f32,
+                    )),
+                    FieldId::Wrap => {
+                        if self.settings.wrap
+                            && let Some(state) = self.state.get_mut(self.active)
                         {
-                            lang = "auto".to_owned();
+                            state.view.nowrap = false;
                         }
-                        ui.separator();
-                        for &locale in i18n::ALL {
-                            if ui.selectable_label(lang == locale.code(), locale.name()).clicked() {
-                                lang = locale.code().to_owned();
-                            }
-                        }
-                    },
-                );
-                if lang != self.settings.lang {
-                    self.settings.lang = lang;
-                    i18n::set_locale(i18n::resolve(&self.settings.lang));
-                    self.fonts_dirty = true;
-                    self.typography_changed = true;
+                        self.typography_changed = true;
+                    }
+                    FieldId::Lang => {
+                        i18n::set_locale(i18n::resolve(&self.settings.lang));
+                        self.fonts_dirty = true;
+                        self.typography_changed = true;
+                    }
+                    FieldId::Brightness => self.set_brightness(self.settings.brightness, ctx),
+                    FieldId::Renderer => {
+                        self.typography_changed = true;
+                        ui.small(i18n::t("settings-restart-note"));
+                    }
+                    FieldId::FontFile => {
+                        self.fonts_dirty = true;
+                        self.typography_changed = true;
+                    }
+                    FieldId::SidebarOpen => {
+                        self.sidebar_open = self.settings.sidebar_open;
+                        self.typography_changed = true;
+                    }
+                    FieldId::SidebarWidth => {
+                        self.sidebar_width = self.settings.sidebar_width;
+                        self.typography_changed = true;
+                    }
+                    _ => self.typography_changed = true,
                 }
             }
+
             if hit("key") || hit(i18n::t("view-keymode").as_str()) {
                 ui.label(i18n::t("view-keymode"));
                 let mut mode = self.settings.key_mode;
@@ -191,47 +158,6 @@ impl App {
                 if mode != self.settings.key_mode {
                     self.settings.key_mode = mode;
                     self.typography_changed = true;
-                }
-            }
-            if hit("tab") || hit("indent") {
-                ui.label(i18n::t("settings-indentation"));
-                let mut width = self.settings.tab_width;
-                if ui
-                    .add(egui::Slider::new(&mut width, 1..=16).text(i18n::t("settings-tab-width")))
-                    .changed()
-                {
-                    self.settings.tab_width = width;
-                    self.typography_changed = true;
-                }
-                let mut tabs = self.settings.indent_tabs;
-                if ui.checkbox(&mut tabs, i18n::t("settings-indent-tabs")).changed() {
-                    self.settings.indent_tabs = tabs;
-                    self.typography_changed = true;
-                }
-            }
-            if hit("large") || hit(i18n::t("view-large-file").as_str()) {
-                let mut on = self.settings.auto_load_large;
-                if ui.checkbox(&mut on, i18n::t("view-large-file")).changed() {
-                    self.settings.auto_load_large = on;
-                    self.settings.save();
-                }
-            }
-            if hit("renderer") || hit("render") {
-                let mut renderer = self.settings.renderer.clone();
-                ui.label(i18n::t("settings-renderer"));
-                egui::ComboBox::from_id_salt("settings-renderer")
-                    .selected_text(renderer.clone())
-                    .show_ui(ui, |ui| {
-                        for name in ["auto", "wgpu", "glow", "software"] {
-                            if ui.selectable_label(renderer == name, name).clicked() {
-                                renderer = name.to_owned();
-                            }
-                        }
-                    });
-                if renderer != self.settings.renderer {
-                    self.settings.renderer = renderer;
-                    self.typography_changed = true;
-                    ui.small(i18n::t("settings-restart-note"));
                 }
             }
         });
@@ -280,6 +206,49 @@ fn theme_label(code: &str) -> String {
         "light" => i18n::t("view-theme-light"),
         "dark" => i18n::t("view-theme-dark"),
         _ => i18n::t("view-theme-system"),
+    }
+}
+
+/// Draw one declared field at its current value and report whether the reader changed it.
+fn field_control(ui: &mut egui::Ui, field: &Field, label: &str, value: &mut Value) -> bool {
+    match (&field.kind, value) {
+        (FieldKind::Switch, Value::Bool(on)) => ui.checkbox(on, label).changed(),
+        (FieldKind::Number { min, max, step }, Value::Number(number)) => {
+            ui.label(label);
+            ui.add(egui::Slider::new(number, *min..=*max).step_by(*step)).changed()
+        }
+        (FieldKind::Choice(set), Value::Text(choice)) => {
+            ui.label(label);
+            let before = choice.clone();
+            let selected = choice_label(field, choice);
+            egui::ComboBox::from_id_salt(("settings-field", field.key))
+                .selected_text(selected)
+                .show_ui(ui, |ui| {
+                    for option in fields::options(*set) {
+                        let text = choice_label(field, &option);
+                        if ui.selectable_label(*choice == option, text).clicked() {
+                            *choice = option;
+                        }
+                    }
+                });
+            *choice != before
+        }
+        (FieldKind::Text, Value::Text(text)) => {
+            ui.label(label);
+            ui.add(egui::TextEdit::singleline(text).desired_width(280.0)).changed()
+        }
+        _ => false,
+    }
+}
+
+fn choice_label(field: &Field, code: &str) -> String {
+    match (field.id, code) {
+        (FieldId::Theme, code) => theme_label(code),
+        (FieldId::Lang, "auto") => i18n::t("view-language-auto"),
+        (FieldId::Lang, code) => i18n::Locale::from_code(code)
+            .map(|locale| locale.name().to_owned())
+            .unwrap_or_else(|| code.to_owned()),
+        _ => code.to_owned(),
     }
 }
 

@@ -1,10 +1,13 @@
 //! The settings file in its self-describing form.
 //!
-//! The same text the settings page will show: booleans and numbers are bare, text is quoted,
-//! known choices carry their option list and a `.now` value. Reading the old `key = value` form
-//! stays in `Settings::parse`; a file written here starts with [`HEADER`] so the two never mix.
+//! The same text the settings page shows: booleans and numbers are bare, text is quoted, known
+//! choices carry their option list and a `.now` value. Built-in window fields come from the
+//! declaration table in `fields.rs`; configuration rules, shortcuts and session state are dynamic
+//! and stay here. Reading the old `key = value` form stays in `Settings::parse`; a file written
+//! here starts with [`HEADER`] so the two never mix.
 
 use super::Settings;
+use super::fields::{self, FieldId};
 use crate::configure::conf::{self, ConfigDocument, Item, Setting, SettingValue};
 use std::path::PathBuf;
 
@@ -12,13 +15,6 @@ const HEADER: &str = "# silens settings v2";
 
 pub(super) fn is_typed(text: &str) -> bool {
     text.trim_start().starts_with(HEADER)
-}
-
-fn flag(setting: &Setting) -> Option<bool> {
-    match setting.value {
-        SettingValue::Bool(value) => Some(value),
-        _ => None,
-    }
 }
 
 fn number(setting: &Setting) -> Option<f64> {
@@ -49,28 +45,18 @@ fn strings(setting: &Setting) -> Vec<String> {
 }
 
 /// Known keys promise a shape even though the general document accepts any value on any key.
+/// Built-in window fields are checked by `fields::accepts`; these are the dynamic keys.
 fn well_typed(key: &str, setting: &Setting) -> bool {
     let value = &setting.value;
     match key {
-        "wrap" | "auto_load_large" | "mica" | "indent_tabs" | "sidebar_open" => {
-            matches!(value, SettingValue::Bool(_))
-        }
-        "font_size" | "font" | "tab_width" | "brightness" | "sidebar_width" => {
-            matches!(value, SettingValue::Number(_))
-        }
-        "theme" | "lang" | "renderer" | "key.mode" => {
-            matches!(value, SettingValue::Text(_) | SettingValue::Choice(_))
-        }
-        "theme_name" | "adapter" | "font_file" | "tools" | "last_path" | "mount" => {
-            matches!(value, SettingValue::Text(_))
-        }
-        "session" => matches!(value, SettingValue::Text(_) | SettingValue::Choice(_)),
+        "adapter" | "last_path" | "mount" => matches!(value, SettingValue::Text(_)),
+        "session" | "key.mode" => matches!(value, SettingValue::Text(_) | SettingValue::Choice(_)),
         _ if key.starts_with("rule.") => matches!(value, SettingValue::Number(_)),
         _ if key.starts_with("typography.")
             || key.starts_with("config_for.")
             || key.starts_with("syntax.") =>
         {
-            matches!(value, SettingValue::Text(_))
+            matches!(value, SettingValue::Text(_) | SettingValue::Choice(_))
         }
         _ if key.starts_with("key.") => matches!(value, SettingValue::Keys(_)),
         _ => true,
@@ -92,95 +78,20 @@ pub(super) fn parse(text: &str) -> Option<Settings> {
                 continue;
             };
             let key = setting.key.as_str();
+            if let Some(field) = fields::find(key) {
+                let value = fields::from_setting(field, setting)?;
+                fields::write(field, &mut out, value);
+                size_set |= field.id == FieldId::FontSize;
+                font_set |= field.id == FieldId::Font;
+                continue;
+            }
             if !well_typed(key, setting) {
                 return None;
             }
             match key {
-                "font_size" => {
-                    if let Some(value) = number(setting) {
-                        out.font_size = value as f32;
-                        size_set = true;
-                    }
-                }
-                "font" => {
-                    if let Some(value) = number(setting) {
-                        out.font = (value as u8).min(3);
-                        font_set = true;
-                    }
-                }
-                "wrap" => {
-                    if let Some(value) = flag(setting) {
-                        out.wrap = value;
-                    }
-                }
-                "auto_load_large" => {
-                    if let Some(value) = flag(setting) {
-                        out.auto_load_large = value;
-                    }
-                }
-                "mica" => {
-                    if let Some(value) = flag(setting) {
-                        out.mica = value;
-                    }
-                }
-                "tab_width" => {
-                    if let Some(value) = number(setting) {
-                        out.tab_width = (value as u8).clamp(1, 16);
-                    }
-                }
-                "indent_tabs" => {
-                    if let Some(value) = flag(setting) {
-                        out.indent_tabs = value;
-                    }
-                }
-                "theme" => {
-                    if let Some(value) = chosen(setting) {
-                        out.theme = value;
-                    }
-                }
-                "lang" => {
-                    if let Some(value) = chosen(setting) {
-                        out.lang = value;
-                    }
-                }
-                "theme_name" => {
-                    if let Some(value) = chosen(setting) {
-                        out.theme_name = (!value.is_empty()).then_some(value);
-                    }
-                }
-                "brightness" => {
-                    if let Some(value) = number(setting) {
-                        out.brightness = value as i32;
-                    }
-                }
-                "renderer" => {
-                    if let Some(value) = chosen(setting) {
-                        out.renderer = value;
-                    }
-                }
                 "adapter" => {
                     if chosen(setting).as_deref() == Some("software") {
                         out.software_adapter = true;
-                    }
-                }
-                "font_file" => {
-                    if let Some(value) = chosen(setting) {
-                        out.font_file = Some(value);
-                    }
-                }
-                "sidebar_open" => {
-                    if let Some(value) = flag(setting) {
-                        out.sidebar_open = value;
-                    }
-                }
-                "sidebar_width" => {
-                    if let Some(value) = number(setting) {
-                        out.sidebar_width = value as f32;
-                    }
-                }
-                "tools" => {
-                    if let Some(value) = chosen(setting) {
-                        out.tools = crate::settings::tool_names(&value);
                     }
                 }
                 "session" => out.session.extend(strings(setting)),
@@ -263,47 +174,11 @@ fn choice(out: &mut String, key: &str, fixed: &[String], current: &str) {
 pub(super) fn render(settings: &Settings) -> String {
     let mut out = String::from(HEADER);
     out.push_str("\n\n[Window]\n");
-    out.push_str(&format!("font_size = {}\n", conf::number_literal(f64::from(settings.font_size))));
-    if settings.font > 0 {
-        out.push_str(&format!("font = {}\n", settings.font));
-    }
-    out.push_str(&format!("wrap = {}\n", settings.wrap));
-    out.push_str(&format!("auto_load_large = {}\n", settings.auto_load_large));
-    if settings.mica {
-        out.push_str("mica = true\n");
-    }
-    if settings.tab_width != 4 {
-        out.push_str(&format!("tab_width = {}\n", settings.tab_width));
-    }
-    if settings.indent_tabs {
-        out.push_str("indent_tabs = true\n");
-    }
-    let themes = ["system", "light", "dark"].map(str::to_owned).to_vec();
-    choice(&mut out, "theme", &themes, &settings.theme);
-    let mut languages = vec!["auto".to_owned()];
-    languages.extend(crate::i18n::ALL.iter().map(|locale| locale.code().to_owned()));
-    choice(&mut out, "lang", &languages, &settings.lang);
-    if let Some(name) = &settings.theme_name {
-        text(&mut out, "theme_name", name);
-    }
-    if settings.brightness != 0 {
-        out.push_str(&format!("brightness = {}\n", settings.brightness));
-    }
-    let renderers = ["auto", "glow", "wgpu", "software"].map(str::to_owned).to_vec();
-    choice(&mut out, "renderer", &renderers, &settings.renderer);
-    if settings.software_adapter {
-        text(&mut out, "adapter", "software");
-    }
-    if let Some(face) = &settings.font_file {
-        text(&mut out, "font_file", face);
-    }
-    out.push_str(&format!("sidebar_open = {}\n", settings.sidebar_open));
-    out.push_str(&format!(
-        "sidebar_width = {}\n",
-        conf::number_literal(f64::from(settings.sidebar_width))
-    ));
-    if settings.tools != crate::settings::default_tools() {
-        text(&mut out, "tools", &settings.tools.join(", "));
+    for field in fields::ALL {
+        fields::write_line(field, settings, &mut out);
+        if field.id == FieldId::Renderer && settings.software_adapter {
+            text(&mut out, "adapter", "software");
+        }
     }
     out.push_str("\n[Session]\n");
     if !settings.session.is_empty() {

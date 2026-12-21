@@ -100,3 +100,45 @@ fn an_unknown_key_survives_a_load_and_save() {
     assert_eq!(doc.sections[0].items.len(), 2);
     assert!(Settings::parse(&settings.render()).wrap);
 }
+
+#[test]
+fn every_declared_window_field_has_one_shape_and_one_default() {
+    let settings = Settings::default();
+    let mut keys = std::collections::BTreeSet::new();
+    let mut ids = std::collections::BTreeSet::new();
+    for field in fields::ALL {
+        assert!(keys.insert(field.key), "duplicate key {}", field.key);
+        assert!(ids.insert(format!("{:?}", field.id)), "duplicate id {:?}", field.id);
+        match (field.kind, fields::read(field, &settings)) {
+            (fields::FieldKind::Switch, fields::Value::Bool(_)) => {}
+            (fields::FieldKind::Number { min, max, step }, fields::Value::Number(value)) => {
+                assert!(min < max && step > 0.0, "{}", field.key);
+                assert!((min..=max).contains(&value), "{} default is out of range", field.key);
+            }
+            (fields::FieldKind::Choice(_), fields::Value::Text(value)) => {
+                if let fields::FieldKind::Choice(set) = field.kind {
+                    assert!(
+                        fields::options(set).contains(&value),
+                        "{} default is not one of its options",
+                        field.key
+                    );
+                }
+            }
+            (fields::FieldKind::Text, fields::Value::Text(_)) => {}
+            (kind, value) => panic!("{} has shape {kind:?} but reads as {value:?}", field.key),
+        }
+    }
+}
+
+#[test]
+fn a_typed_document_is_normalised_by_the_declared_ranges() {
+    let text = format!(
+        "{HEADER}\n[Window]\nfont_size = 200\nfont = 9\nbrightness = 50\ntab_width = 0\nsidebar_width = 9999\n"
+    );
+    let settings = Settings::parse(&text);
+    assert_eq!(settings.font_size, 96.0);
+    assert_eq!(settings.font, 3);
+    assert_eq!(settings.brightness, 20);
+    assert_eq!(settings.tab_width, 1);
+    assert_eq!(settings.sidebar_width, 480.0);
+}

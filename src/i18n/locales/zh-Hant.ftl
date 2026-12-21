@@ -457,3 +457,9 @@ config-outline = 大綱
 
 menu-file-reload_settings = 重新載入設定
 menu-file-restore_defaults = 還原預設設定
+view-mica = 雲母背景
+view-theme-name = 主題套件
+view-font-file = 字型檔案
+view-sidebar-open = 顯示側邊欄
+view-sidebar-width = 側邊欄寬度
+view-tools = 工具列按鈕
