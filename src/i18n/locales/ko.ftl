@@ -436,3 +436,23 @@ status-chars = { $count }자
 strip-encoding-hint = 클릭하여 인코딩 선택
 status-encoding-read = { $name }(으)로 다시 읽음
 status-encoding-save-as = 편집 중이므로 저장할 때 { $name } 사용
+
+# Settings page
+settings-title = 설정
+settings-search = 설정 검색
+settings-reload = 설정 다시 불러오기
+settings-restore = 기본 설정으로 복원
+settings-restore-confirm = 모든 설정을 현재 인터페이스 언어의 기본값으로 복원할까요? 현재 settings.conf는 settings.conf.bak으로 한 번 백업됩니다. 저장하지 않은 문서는 그대로 유지됩니다.
+settings-restore-yes = 기본값 복원
+settings-reloaded = 설정을 다시 불러왔습니다
+settings-restored = 기본 설정으로 복원했습니다
+settings-indentation = 들여쓰기
+settings-tab-width = 탭 너비
+settings-indent-tabs = 공백 대신 탭 삽입
+settings-renderer = 렌더러
+settings-restart-note = 렌더러는 다시 시작한 후 적용됩니다.
+view-theme-light = 밝게
+view-theme-dark = 어둡게
+config-outline = 개요
+menu-file-reload_settings = 설정 다시 불러오기
+menu-file-restore_defaults = 기본 설정으로 복원

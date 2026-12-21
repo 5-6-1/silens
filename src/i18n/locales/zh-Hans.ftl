@@ -436,3 +436,25 @@ status-chars = { $count } 字
 strip-encoding-hint = 点击选择编码
 status-encoding-read = 已按 { $name } 重新读取
 status-encoding-save-as = 有未保存的修改，保存时使用 { $name }
+
+
+# Settings page
+settings-title = 设置
+settings-search = 搜索设置
+settings-reload = 重新加载设置
+settings-restore = 恢复默认设置
+settings-restore-confirm = 把设置恢复为当前界面语言的默认值？原 settings.conf 会备份为 settings.conf.bak。未保存的文档不受影响。
+settings-restore-yes = 恢复默认
+settings-reloaded = 已重新加载设置
+settings-restored = 已恢复默认设置
+settings-indentation = 缩进
+settings-tab-width = Tab 宽度
+settings-indent-tabs = 插入制表符而不是空格
+settings-renderer = 渲染器
+settings-restart-note = 渲染器在下次启动时生效
+view-theme-light = 浅色
+view-theme-dark = 深色
+config-outline = 大纲
+
+menu-file-reload_settings = 重新加载设置
+menu-file-restore_defaults = 恢复默认设置

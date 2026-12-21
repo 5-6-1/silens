@@ -152,6 +152,15 @@ impl Default for Settings {
 }
 
 impl Settings {
+    /// The built-in defaults for an interface language.
+    ///
+    /// The language itself is the one default that depends on what the reader is looking at:
+    /// restoring Chinese must not silently switch the restored window to English or `auto`.
+    /// Font fallback and labels already follow the resolved locale; this pins the stored value.
+    pub(crate) fn default_for(locale: crate::i18n::Locale) -> Self {
+        Self { lang: locale.code().to_owned(), ..Self::default() }
+    }
+
     /// One indentation step, as Tab and the automatic indent insert it.
     ///
     /// A tab character when the reader asked for real tabs, otherwise that many spaces. `tab_width`

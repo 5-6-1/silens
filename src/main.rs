@@ -139,6 +139,7 @@ pub(crate) struct App {
     /// A theme chosen without a context in hand; the frame applies it.
     pub(crate) theme_pending: bool,
     pub(crate) show_shortcuts: bool,
+    pub(crate) settings_page: app::ui::settings_page::SettingsPage,
     pub(crate) cache: configure::Cache,
     pub(crate) settings: settings::Settings,
     /// Where each file was left last time, so a reopened file lands there.
@@ -236,6 +237,7 @@ impl App {
             fitted: false,
             chars: std::cell::Cell::new((0, 0, 0)),
             show_shortcuts: false,
+            settings_page: Default::default(),
             cache: configure::Cache::default(),
             places: crate::app::places::Places::load(),
             recent_menu: Vec::new(),

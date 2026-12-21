@@ -9,8 +9,12 @@ pub(crate) enum Action {
     /// Open the `n`th entry of the recent list the menu drew this frame.
     OpenRecent(usize),
     OpenFolder,
-    /// Open the settings file itself: the file is the interface, so this is how a reader edits it.
+    /// Open the in-window settings page; `settings.conf` stays the one store behind it.
     OpenSettings,
+    /// Read `settings.conf` again and apply it without rebuilding the window.
+    ReloadSettings,
+    /// Open the settings page with the restore-defaults confirmation showing.
+    RestoreDefaultSettings,
     Save,
     SaveAs,
     CloseTab,

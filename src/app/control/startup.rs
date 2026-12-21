@@ -260,24 +260,6 @@ mod resolve_tests {
     }
 
     #[test]
-    fn every_configuration_carries_the_view_settings_it_needs() {
-        // Size, family and wrapping are the window's, so no configuration's defaults may carry
-        // them: a table that did would outrank `[window]`, which is how one number used to live in
-        // three places. A renderer typesets nothing, so its one control is a zoom; a text page
-        // needs no default of its own.
-        for (index, values) in crate::app::startup::config_defaults().iter().enumerate() {
-            let name = CONFIGURES[index].name();
-            assert!(!values.contains_key("size"), "{name} still carries a size");
-            assert!(!values.contains_key("font"), "{name} still carries a family");
-            assert!(!values.contains_key("wrap"), "{name} still carries a wrap");
-            assert!(
-                values.is_empty() || values.contains_key("zoom"),
-                "{name} carries something no window property covers: {values:?}"
-            );
-        }
-    }
-
-    #[test]
     fn a_rule_gives_its_own_suffix_values_and_nobody_else_ones() {
         // `.log` opens as 默认; the rule adds a size for that kind of file only. The configuration
         // table itself is untouched, which is the whole point: the next `.txt` stays as it was.
@@ -313,6 +295,10 @@ mod resolve_tests {
         assert_eq!(crate::app::startup::rule_values(Some("log"), PLAIN_CONFIG, &settings), None);
     }
 }
+
+#[cfg(test)]
+#[path = "startup_view_tests.rs"]
+mod view_tests;
 
 #[cfg(test)]
 mod path_tests {

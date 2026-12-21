@@ -72,6 +72,24 @@ impl App {
                     action = Some(Action::OpenSettings);
                     ui.close();
                 }
+                if Self::menu_row_icon(
+                    ui,
+                    Some(Glyph::Save),
+                    &i18n::t("menu-file-reload_settings"),
+                    "",
+                ) {
+                    action = Some(Action::ReloadSettings);
+                    ui.close();
+                }
+                if Self::menu_row_icon(
+                    ui,
+                    Some(Glyph::Undo),
+                    &i18n::t("menu-file-restore_defaults"),
+                    "",
+                ) {
+                    action = Some(Action::RestoreDefaultSettings);
+                    ui.close();
+                }
                 Self::menu_submenu(
                     ui,
                     Some(Glyph::Recent),

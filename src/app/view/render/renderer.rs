@@ -109,8 +109,14 @@ impl App {
                 self.maybe_extend(index, &source);
             }
         }
+        let mut parameter_changed = false;
         for command in commands {
+            parameter_changed |= matches!(command, configure::Command::Parameter { .. });
             self.run_command(command);
+        }
+        if parameter_changed {
+            // The frame that saw the drag still drew the old width; show the new state now.
+            ui.ctx().request_repaint();
         }
         // A command can ask the page for a new projection, and that request lands after this
         // frame has been drawn. Ask for the frame that will honour it: an idle window does not

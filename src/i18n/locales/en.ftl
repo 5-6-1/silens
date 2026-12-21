@@ -529,3 +529,25 @@ status-chars = { $count } chars
 strip-encoding-hint = Click to choose the encoding
 status-encoding-read = Read the file again as { $name }
 status-encoding-save-as = Edited, so { $name } applies when saving
+
+
+# Settings page
+settings-title = Settings
+settings-search = Search settings
+settings-reload = Reload settings
+settings-restore = Restore defaults
+settings-restore-confirm = Restore all settings to this interface's defaults? The current settings.conf is kept once as settings.conf.bak. Unsaved documents are untouched.
+settings-restore-yes = Restore defaults
+settings-reloaded = Settings reloaded
+settings-restored = Settings restored to defaults
+settings-indentation = Indentation
+settings-tab-width = Tab width
+settings-indent-tabs = Insert tabs instead of spaces
+settings-renderer = Renderer
+settings-restart-note = The renderer applies after restarting.
+view-theme-light = Light
+view-theme-dark = Dark
+config-outline = Outline
+
+menu-file-reload_settings = Reload settings
+menu-file-restore_defaults = Restore default settings

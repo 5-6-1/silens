@@ -246,7 +246,7 @@ impl App {
         // into what is left instead of disappearing under a card. The width is taken here, but the
         // column is drawn after the body: a widget registered later wins the hit test, and a row
         // that lost its click to the page underneath would jump nowhere.
-        let outline_side = self.outline_open.then(|| {
+        let outline_side = (self.outline_open && !self.settings_page.open).then(|| {
             let width = self.outline_width.clamp(160.0, 520.0).min(body.width() * 0.6);
             let side = egui::Rect::from_min_size(
                 egui::pos2(body.right() - width, body.top()),
@@ -270,7 +270,9 @@ impl App {
         // body, then the shell's layers below. A configuration that raises a modal keeps the body
         // out of the way — and that is the only thing the shell needs to know about it.
         let modal = self.configuration_overlays(&ctx);
-        if !modal {
+        if self.settings_page.open {
+            self.settings_page(&mut body_ui, &ctx);
+        } else if !modal {
             self.body(&mut body_ui, &ctx);
         }
         let body_ms = phase.elapsed().as_secs_f64() * 1000.0;

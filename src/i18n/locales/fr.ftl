@@ -530,3 +530,23 @@ status-chars = { $count } caractères
 strip-encoding-hint = Cliquez pour choisir l'encodage
 status-encoding-read = Fichier relu comme { $name }
 status-encoding-save-as = Modifié, donc { $name } s'appliquera à l'enregistrement
+
+# Settings page
+settings-title = Paramètres
+settings-search = Rechercher des paramètres
+settings-reload = Recharger les paramètres
+settings-restore = Restaurer les valeurs par défaut
+settings-restore-confirm = Rétablir tous les paramètres par défaut pour cette langue d’interface ? Le fichier settings.conf actuel est conservé une fois sous settings.conf.bak. Les documents non enregistrés restent intacts.
+settings-restore-yes = Restaurer les valeurs par défaut
+settings-reloaded = Paramètres rechargés
+settings-restored = Paramètres restaurés par défaut
+settings-indentation = Indentation
+settings-tab-width = Largeur de tabulation
+settings-indent-tabs = Insérer des tabulations au lieu d’espaces
+settings-renderer = Moteur de rendu
+settings-restart-note = Le moteur de rendu sera appliqué au prochain démarrage.
+view-theme-light = Clair
+view-theme-dark = Sombre
+config-outline = Plan
+menu-file-reload_settings = Recharger les paramètres
+menu-file-restore_defaults = Restaurer les paramètres par défaut

@@ -16,11 +16,17 @@ impl super::markdown::MarkdownRender {
     /// The page keeps a margin on both sides: a page whose text starts at the window edge reads
     /// like a text box, not like a page. It lives here, beside the column it is measured against,
     /// so the two cannot disagree about how wide the outline is.
-    pub(super) fn widths(&self, total: f32, outline: &[Heading]) -> (f32, f32, f32) {
-        let mut outline_width = self.outline_width.unwrap_or_else(|| {
-            if outline.is_empty() { 0.0 } else { (total * 0.24).clamp(150.0, 260.0) }
-        });
-        if outline.is_empty() && self.outline_width.is_none() {
+    pub(super) fn widths(
+        &self, total: f32, outline: &[Heading], outline_on: bool,
+    ) -> (f32, f32, f32) {
+        let mut outline_width = if !outline_on {
+            0.0
+        } else {
+            self.outline_width.unwrap_or_else(|| {
+                if outline.is_empty() { 0.0 } else { (total * 0.24).clamp(150.0, 260.0) }
+            })
+        };
+        if (!outline_on || outline.is_empty()) && self.outline_width.is_none() {
             outline_width = 0.0;
         }
         let column = MEASURE.min((total - outline_width - MARGIN * 2.0).max(280.0));
@@ -32,9 +38,10 @@ impl super::markdown::MarkdownRender {
     ///
     /// A column, not a modal: the space comes out of the page's width, and the page re-lays itself
     /// out at what is left.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn outline_column(
         &mut self, ui: &mut Ui, width: f32, palette: &crate::theme::Palette, outline: &[Heading],
-        current: Option<&str>, total: f32,
+        current: Option<&str>, total: f32, commands: &mut Vec<super::Command>,
     ) {
         self.outline_panel(ui, width, palette, outline, current);
         let (rect, response) = ui.allocate_exact_size(
@@ -55,8 +62,13 @@ impl super::markdown::MarkdownRender {
             ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
         }
         if response.dragged() {
-            let width = (width + response.drag_delta().x).clamp(120.0, total * 0.5);
-            self.set_outline_width(width);
+            match dragged_width(width, total, response.drag_delta().x) {
+                OutlineDrag::Width(width) => self.set_outline_width(width),
+                OutlineDrag::Close => {
+                    self.outline_width = None;
+                    commands.push(super::Command::Parameter { key: "outline", value: 0.0 });
+                }
+            }
         }
     }
 
@@ -154,5 +166,24 @@ impl super::markdown::MarkdownRender {
                     }
                 });
         });
+    }
+}
+
+/// The smallest outline a drag keeps before it counts as pushed shut.
+pub(super) const CLOSE_AT: f32 = 72.0;
+
+#[derive(Debug, PartialEq)]
+pub(super) enum OutlineDrag {
+    Width(f32),
+    Close,
+}
+
+/// One drag step of the divider. Closing is the same gesture as resizing to the very left edge.
+pub(super) fn dragged_width(current: f32, total: f32, delta: f32) -> OutlineDrag {
+    let next = current + delta;
+    if next <= CLOSE_AT {
+        OutlineDrag::Close
+    } else {
+        OutlineDrag::Width(next.min(total * 0.5).max(CLOSE_AT))
     }
 }

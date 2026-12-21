@@ -436,3 +436,23 @@ status-chars = { $count } 文字
 strip-encoding-hint = クリックして文字コードを選ぶ
 status-encoding-read = { $name } として読み直しました
 status-encoding-save-as = 編集中のため、保存時に { $name } を使います
+
+# Settings page
+settings-title = 設定
+settings-search = 設定を検索
+settings-reload = 設定を再読み込み
+settings-restore = 既定の設定に戻す
+settings-restore-confirm = すべての設定を現在の表示言語の既定値に戻しますか？現在の settings.conf は settings.conf.bak として一度だけ保存されます。未保存のドキュメントは変更されません。
+settings-restore-yes = 既定値に戻す
+settings-reloaded = 設定を再読み込みしました
+settings-restored = 設定を既定値に戻しました
+settings-indentation = インデント
+settings-tab-width = タブ幅
+settings-indent-tabs = スペースの代わりにタブを挿入
+settings-renderer = レンダラー
+settings-restart-note = レンダラーは次回起動時に反映されます。
+view-theme-light = ライト
+view-theme-dark = ダーク
+config-outline = アウトライン
+menu-file-reload_settings = 設定を再読み込み
+menu-file-restore_defaults = 既定の設定に戻す

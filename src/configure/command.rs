@@ -55,6 +55,13 @@ pub enum Command {
     },
     /// Set the caret column's alignment cell inside its table.
     TableAlign(Align),
+    /// A renderer changed one of its declared parameters (for example, dragging the Markdown
+    /// outline to the left edge switches its `outline` flag off). The shell stores it in the same
+    /// table the configuration popup writes.
+    Parameter {
+        key: &'static str,
+        value: f32,
+    },
     /// Ask the shell to move the active configuration's zoom, the same way `Ctrl+=` does.
     Zoom(Zoom),
     /// A document command the configuration put in the menu bar: format one of its runs.

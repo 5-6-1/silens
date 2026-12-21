@@ -299,6 +299,10 @@ impl App {
             configure::Command::TableAlign(to) => {
                 self.table_command(crate::configure::markdown::format::Format::TableAlign(to));
             }
+            configure::Command::Parameter { key, value } => {
+                self.set_parameter(key, value);
+                self.persist();
+            }
             configure::Command::Zoom(zoom) => self.zoom(configure::Action::Zoom(zoom)),
             // A document command from the configuration's own strip: it formats one of its runs, and
             // the shell only knows that it has to hand it back to the configuration.

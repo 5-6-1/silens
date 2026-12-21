@@ -4,7 +4,6 @@
 //! it: the window must show the result at once, or the reader would have to restart to see whether
 //! the layer did anything.
 
-use crate::i18n;
 use crate::settings::Settings;
 
 impl crate::App {
@@ -91,17 +90,18 @@ impl crate::App {
         }
     }
 
-    /// Open the settings file in this editor: the file is the interface, and saving it reloads.
+    /// Open the settings page.  The raw file stays reachable by hand: `settings.conf` is still
+    /// the one store, this page is only its editor.
     pub(crate) fn open_settings(&mut self) {
-        match crate::settings::path() {
-            Some(path) => self.open(path),
-            None => self.notice_info(i18n::t("notice-no-settings-file")),
-        }
+        self.settings_page.open = true;
+        self.settings_page.confirm_defaults = false;
+        self.settings_page.status = None;
     }
 
     /// Read the settings file again, profiles and all, and rebuild what depends on it.
     pub(crate) fn reload_settings(&mut self) {
         self.settings = Settings::load();
+        crate::i18n::set_locale(crate::i18n::resolve(&self.settings.lang));
         let mut values = crate::app::startup::config_defaults();
         crate::app::startup::apply_saved_typography(&mut values, &self.settings);
         let mappings = crate::app::startup::load_mappings();

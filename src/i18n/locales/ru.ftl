@@ -575,3 +575,23 @@ status-chars = { $count } символов
 strip-encoding-hint = Нажмите, чтобы выбрать кодировку
 status-encoding-read = Файл перечитан как { $name }
 status-encoding-save-as = Есть правки: { $name } применится при сохранении
+
+# Settings page
+settings-title = Настройки
+settings-search = Поиск настроек
+settings-reload = Перезагрузить настройки
+settings-restore = Восстановить настройки по умолчанию
+settings-restore-confirm = Восстановить все настройки по умолчанию для текущего языка интерфейса? Текущий settings.conf будет сохранён как settings.conf.bak. Несохранённые документы не изменятся.
+settings-restore-yes = Восстановить умолчания
+settings-reloaded = Настройки перезагружены
+settings-restored = Настройки восстановлены по умолчанию
+settings-indentation = Отступы
+settings-tab-width = Ширина табуляции
+settings-indent-tabs = Вставлять табуляции вместо пробелов
+settings-renderer = Рендерер
+settings-restart-note = Рендерер применится после перезапуска.
+view-theme-light = Светлая
+view-theme-dark = Тёмная
+config-outline = Структура
+menu-file-reload_settings = Перезагрузить настройки
+menu-file-restore_defaults = Восстановить настройки по умолчанию

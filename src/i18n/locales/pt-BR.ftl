@@ -529,3 +529,23 @@ status-chars = { $count } caracteres
 strip-encoding-hint = Clique para escolher a codificação
 status-encoding-read = Arquivo lido novamente como { $name }
 status-encoding-save-as = Editado, então { $name } vale ao salvar
+
+# Settings page
+settings-title = Configurações
+settings-search = Pesquisar configurações
+settings-reload = Recarregar configurações
+settings-restore = Restaurar padrões
+settings-restore-confirm = Restaurar todas as configurações para os padrões deste idioma da interface? O settings.conf atual será mantido como settings.conf.bak. Documentos não salvos não serão alterados.
+settings-restore-yes = Restaurar padrões
+settings-reloaded = Configurações recarregadas
+settings-restored = Configurações restauradas para os padrões
+settings-indentation = Indentação
+settings-tab-width = Largura da tabulação
+settings-indent-tabs = Inserir tabulações em vez de espaços
+settings-renderer = Renderizador
+settings-restart-note = O renderizador será aplicado após reiniciar.
+view-theme-light = Claro
+view-theme-dark = Escuro
+config-outline = Estrutura
+menu-file-reload_settings = Recarregar configurações
+menu-file-restore_defaults = Restaurar configurações padrão

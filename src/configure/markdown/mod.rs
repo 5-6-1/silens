@@ -166,7 +166,8 @@ impl Render for MarkdownRender {
             .chapter(offset - look_ahead)
             .and_then(|index| outline.get(index).map(|heading| heading.id.clone()));
         let total = ui.available_width();
-        let (outline_width, column, pad) = self.widths(total, &outline);
+        let outline_on = view.params.get("outline").copied().unwrap_or(1.0) >= 0.5;
+        let (outline_width, column, pad) = self.widths(total, &outline, outline_on);
 
         // The body's own rect: the page may be drawn wider than the window, and the bar belongs
         // on the edge of what is on screen.
@@ -190,6 +191,7 @@ impl Render for MarkdownRender {
                     &outline,
                     current.as_deref(),
                     total,
+                    view.commands,
                 );
             }
             ui.add_space(pad);
@@ -332,6 +334,9 @@ mod cursor_tests;
 #[cfg(test)]
 #[path = "page_link_tests.rs"]
 mod link_tests;
+#[cfg(test)]
+#[path = "outline_tests.rs"]
+mod outline_tests;
 #[cfg(test)]
 #[path = "page_picture_tests.rs"]
 mod picture_tests;

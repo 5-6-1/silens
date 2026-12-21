@@ -530,3 +530,23 @@ status-chars = { $count } Zeichen
 strip-encoding-hint = Klicken, um die Kodierung zu wählen
 status-encoding-read = Die Datei neu als { $name } gelesen
 status-encoding-save-as = Bearbeitet, daher gilt { $name } beim Speichern
+
+# Settings page
+settings-title = Einstellungen
+settings-search = Einstellungen durchsuchen
+settings-reload = Einstellungen neu laden
+settings-restore = Standardeinstellungen wiederherstellen
+settings-restore-confirm = Alle Einstellungen auf die Standardwerte dieser Oberflächensprache zurücksetzen? Die aktuelle settings.conf wird einmal als settings.conf.bak gesichert. Ungespeicherte Dokumente bleiben unverändert.
+settings-restore-yes = Standard wiederherstellen
+settings-reloaded = Einstellungen neu geladen
+settings-restored = Einstellungen auf Standard zurückgesetzt
+settings-indentation = Einrückung
+settings-tab-width = Tab-Breite
+settings-indent-tabs = Tabulatoren statt Leerzeichen einfügen
+settings-renderer = Renderer
+settings-restart-note = Der Renderer wird erst nach einem Neustart wirksam.
+view-theme-light = Hell
+view-theme-dark = Dunkel
+config-outline = Gliederung
+menu-file-reload_settings = Einstellungen neu laden
+menu-file-restore_defaults = Standardeinstellungen wiederherstellen
