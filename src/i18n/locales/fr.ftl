@@ -533,6 +533,10 @@ status-encoding-save-as = Modifié, donc { $name } s'appliquera à l'enregistrem
 
 # Settings page
 settings-title = Paramètres
+settings-group-appearance = Apparence
+settings-group-editor = Éditeur
+settings-group-window = Fenêtre
+settings-group-keys = Clavier
 settings-search = Rechercher des paramètres
 settings-reload = Recharger les paramètres
 settings-restore = Restaurer les valeurs par défaut

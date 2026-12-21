@@ -532,6 +532,10 @@ status-encoding-save-as = Editado, então { $name } vale ao salvar
 
 # Settings page
 settings-title = Configurações
+settings-group-appearance = Aparência
+settings-group-editor = Editor
+settings-group-window = Janela
+settings-group-keys = Teclado
 settings-search = Pesquisar configurações
 settings-reload = Recarregar configurações
 settings-restore = Restaurar padrões

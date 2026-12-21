@@ -439,6 +439,10 @@ status-encoding-save-as = 편집 중이므로 저장할 때 { $name } 사용
 
 # Settings page
 settings-title = 설정
+settings-group-appearance = 모양
+settings-group-editor = 편집기
+settings-group-window = 창
+settings-group-keys = 키보드
 settings-search = 설정 검색
 settings-reload = 설정 다시 불러오기
 settings-restore = 기본 설정으로 복원

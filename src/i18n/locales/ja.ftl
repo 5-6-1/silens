@@ -439,6 +439,10 @@ status-encoding-save-as = 編集中のため、保存時に { $name } を使い�
 
 # Settings page
 settings-title = 設定
+settings-group-appearance = 外観
+settings-group-editor = エディター
+settings-group-window = ウィンドウ
+settings-group-keys = キーボード
 settings-search = 設定を検索
 settings-reload = 設定を再読み込み
 settings-restore = 既定の設定に戻す

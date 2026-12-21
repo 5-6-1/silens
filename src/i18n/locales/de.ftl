@@ -533,6 +533,10 @@ status-encoding-save-as = Bearbeitet, daher gilt { $name } beim Speichern
 
 # Settings page
 settings-title = Einstellungen
+settings-group-appearance = Darstellung
+settings-group-editor = Editor
+settings-group-window = Fenster
+settings-group-keys = Tastatur
 settings-search = Einstellungen durchsuchen
 settings-reload = Einstellungen neu laden
 settings-restore = Standardeinstellungen wiederherstellen

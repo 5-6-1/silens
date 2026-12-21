@@ -533,6 +533,10 @@ status-encoding-save-as = Edited, so { $name } applies when saving
 
 # Settings page
 settings-title = Settings
+settings-group-appearance = Appearance
+settings-group-editor = Editor
+settings-group-window = Window
+settings-group-keys = Keyboard
 settings-search = Search settings
 settings-reload = Reload settings
 settings-restore = Restore defaults

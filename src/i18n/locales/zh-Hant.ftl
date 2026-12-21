@@ -439,6 +439,10 @@ status-encoding-save-as = 有未儲存的修改，儲存時使用 { $name }
 
 # Settings page
 settings-title = 設定
+settings-group-appearance = 外觀
+settings-group-editor = 編輯
+settings-group-window = 視窗
+settings-group-keys = 鍵盤
 settings-search = 搜尋設定
 settings-reload = 重新載入設定
 settings-restore = 還原預設設定

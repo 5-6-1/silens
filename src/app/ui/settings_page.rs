@@ -80,53 +80,33 @@ impl App {
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             ui.set_max_width(620.0);
             let hit = |label: &str| query.is_empty() || label.to_lowercase().contains(&query);
-
-            // The rows come from the same declarations that read and write settings.conf.  The
-            // page only chooses how a shape is drawn and which setter applies it.
-            for field in fields::ALL {
-                let label = i18n::t(field.label_key());
-                if !hit(field.key) && !hit(&label) {
-                    continue;
+            for group in [
+                "settings-group-appearance",
+                "settings-group-editor",
+                "settings-group-window",
+                "settings-group-keys",
+            ] {
+                let mut titled = false;
+                for field in fields::ALL.iter().filter(|field| group_of(field.id) == group) {
+                    let label = i18n::t(field.label_key());
+                    if !hit(field.key) && !hit(&label) {
+                        continue;
+                    }
+                    if !titled {
+                        ui.add_space(8.0);
+                        ui.strong(i18n::t(group));
+                        titled = true;
+                    }
+                    declared_row(self, ui, ctx, field, &hit, &mut theme_changed);
                 }
-                let mut value = fields::read(field, &self.settings);
-                let mut changed = field_control(ui, field, &label, &mut value);
-                let default = fields::read(field, &Settings::default_for(i18n::current()));
-                if changed {
-                    changed = fields::write(field, &mut self.settings, value);
-                }
-                if changed {
-                    self.apply_field_change(field.id, ctx, ui, &mut theme_changed);
-                }
-                if fields::read(field, &self.settings) != default
-                    && ui.small_button(i18n::t("settings-reset-one")).clicked()
-                    && fields::write(field, &mut self.settings, default)
+                if group == "settings-group-keys"
+                    && (hit("key") || hit(i18n::t("view-keymode").as_str()))
                 {
-                    self.apply_field_change(field.id, ctx, ui, &mut theme_changed);
-                }
-            }
-
-            if hit("key") || hit(i18n::t("view-keymode").as_str()) {
-                ui.label(i18n::t("view-keymode"));
-                let mut mode = self.settings.key_mode;
-                egui::ComboBox::from_id_salt("settings-keymode")
-                    .selected_text(match mode {
-                        KeyMode::Normal => i18n::t("view-keymode-normal"),
-                        KeyMode::Helix => "Helix".to_owned(),
-                    })
-                    .show_ui(ui, |ui| {
-                        for choice in [KeyMode::Normal, KeyMode::Helix] {
-                            let text = match choice {
-                                KeyMode::Normal => i18n::t("view-keymode-normal"),
-                                KeyMode::Helix => "Helix".to_owned(),
-                            };
-                            if ui.selectable_label(mode == choice, text).clicked() {
-                                mode = choice;
-                            }
-                        }
-                    });
-                if mode != self.settings.key_mode {
-                    self.settings.key_mode = mode;
-                    self.typography_changed = true;
+                    if !titled {
+                        ui.add_space(8.0);
+                        ui.strong(i18n::t(group));
+                    }
+                    keymode_row(self, ui);
                 }
             }
         });
@@ -216,6 +196,68 @@ impl App {
         let choice = theme::Choice::from_settings(&self.settings);
         theme::use_choice(ctx, &choice);
         self.render = None;
+    }
+}
+
+fn group_of(id: FieldId) -> &'static str {
+    use FieldId::*;
+    match id {
+        Theme | ThemeName | Mica | Brightness | Renderer | FontSize | Font | FontFile => {
+            "settings-group-appearance"
+        }
+        Wrap | AutoLoadLarge | TabWidth | IndentTabs | Tools => "settings-group-editor",
+        Lang | SidebarOpen | SidebarWidth => "settings-group-window",
+    }
+}
+
+/// One row from the declaration table: value, write, side effects, and the per-field reset.
+fn declared_row(
+    app: &mut App, ui: &mut egui::Ui, ctx: &egui::Context, field: &Field,
+    hit: &dyn Fn(&str) -> bool, theme_changed: &mut bool,
+) {
+    let label = i18n::t(field.label_key());
+    if !hit(field.key) && !hit(&label) {
+        return;
+    }
+    let mut value = fields::read(field, &app.settings);
+    let mut changed = field_control(ui, field, &label, &mut value);
+    let default = fields::read(field, &Settings::default_for(i18n::current()));
+    if changed {
+        changed = fields::write(field, &mut app.settings, value);
+    }
+    if changed {
+        app.apply_field_change(field.id, ctx, ui, theme_changed);
+    }
+    if fields::read(field, &app.settings) != default
+        && ui.small_button(i18n::t("settings-reset-one")).clicked()
+        && fields::write(field, &mut app.settings, default)
+    {
+        app.apply_field_change(field.id, ctx, ui, theme_changed);
+    }
+}
+
+fn keymode_row(app: &mut App, ui: &mut egui::Ui) {
+    ui.label(i18n::t("view-keymode"));
+    let mut mode = app.settings.key_mode;
+    egui::ComboBox::from_id_salt("settings-keymode")
+        .selected_text(match mode {
+            KeyMode::Normal => i18n::t("view-keymode-normal"),
+            KeyMode::Helix => "Helix".to_owned(),
+        })
+        .show_ui(ui, |ui| {
+            for choice in [KeyMode::Normal, KeyMode::Helix] {
+                let text = match choice {
+                    KeyMode::Normal => i18n::t("view-keymode-normal"),
+                    KeyMode::Helix => "Helix".to_owned(),
+                };
+                if ui.selectable_label(mode == choice, text).clicked() {
+                    mode = choice;
+                }
+            }
+        });
+    if mode != app.settings.key_mode {
+        app.settings.key_mode = mode;
+        app.typography_changed = true;
     }
 }
 

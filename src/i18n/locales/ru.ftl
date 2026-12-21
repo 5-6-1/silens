@@ -578,6 +578,10 @@ status-encoding-save-as = Есть правки: { $name } применится 
 
 # Settings page
 settings-title = Настройки
+settings-group-appearance = Внешний вид
+settings-group-editor = Редактор
+settings-group-window = Окно
+settings-group-keys = Клавиатура
 settings-search = Поиск настроек
 settings-reload = Перезагрузить настройки
 settings-restore = Восстановить настройки по умолчанию

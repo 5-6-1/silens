@@ -5,7 +5,7 @@ use egui::{Pos2, Rect, vec2};
 fn texts(app: &mut crate::App, events: Vec<egui::Event>) -> Vec<String> {
     let ctx = egui::Context::default();
     let input = egui::RawInput {
-        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 700.0))),
+        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 1600.0))),
         focused: true,
         events,
         ..Default::default()
@@ -77,5 +77,35 @@ fn searching_the_settings_page_hides_unrelated_controls() {
             !labels.iter().any(|label| label == "Theme"),
             "theme should be filtered: {labels:?}"
         );
+        assert!(labels.iter().any(|label| label == "Appearance"), "group title: {labels:?}");
+        assert!(
+            !labels.iter().any(|label| label == "Editor"),
+            "empty groups are left out: {labels:?}"
+        );
+        assert!(
+            !labels.iter().any(|label| label == "Keyboard"),
+            "an unrelated group title stays hidden: {labels:?}"
+        );
+    });
+}
+
+#[test]
+fn settings_are_grouped_under_translated_headings() {
+    let mut app = crate::App::new();
+    crate::i18n::with_locale(crate::i18n::Locale::En, || {
+        app.open_settings();
+        let labels = texts(&mut app, Vec::new());
+        for wanted in ["Appearance", "Editor", "Window", "Keyboard"] {
+            assert!(
+                labels.iter().any(|label| label == wanted),
+                "missing group {wanted}: {labels:?}"
+            );
+        }
+        app.settings_page.query = "wrap".to_owned();
+        let labels = texts(&mut app, Vec::new());
+        assert!(labels.iter().any(|label| label == "Editor"), "{labels:?}");
+        assert!(labels.iter().any(|label| label == "Wrap lines"), "{labels:?}");
+        assert!(!labels.iter().any(|label| label == "Appearance"), "{labels:?}");
+        assert!(!labels.iter().any(|label| label == "Window"), "{labels:?}");
     });
 }
