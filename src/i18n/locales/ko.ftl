@@ -468,3 +468,12 @@ view-font-file = 글꼴 파일
 view-sidebar-open = 사이드바 표시
 view-sidebar-width = 사이드바 너비
 view-tools = 도구 모음 버튼
+
+settings-shortcuts = 단축키
+settings-shortcut-record = 기록
+settings-shortcut-clear = 지우기
+settings-shortcut-listening = 키 조합을 누르세요… Esc 취소
+settings-shortcut-built-in = 기본 제공
+settings-shortcut-conflict = { $name }에도 할당되어 있습니다.
+settings-shortcut-replace = 교체
+settings-shortcut-cancel = 취소

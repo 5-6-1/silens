@@ -561,3 +561,12 @@ view-font-file = File del carattere
 view-sidebar-open = Mostra barra laterale
 view-sidebar-width = Larghezza barra laterale
 view-tools = Pulsanti della barra degli strumenti
+
+settings-shortcuts = Scorciatoie
+settings-shortcut-record = Registra
+settings-shortcut-clear = Cancella
+settings-shortcut-listening = Premi una combinazione… Esc annulla
+settings-shortcut-built-in = Integrato
+settings-shortcut-conflict = Anche assegnato a { $name }.
+settings-shortcut-replace = Sostituisci
+settings-shortcut-cancel = Annulla

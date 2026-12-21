@@ -561,3 +561,12 @@ view-font-file = Archivo de tipografía
 view-sidebar-open = Mostrar barra lateral
 view-sidebar-width = Ancho de la barra lateral
 view-tools = Botones de la barra de herramientas
+
+settings-shortcuts = Atajos
+settings-shortcut-record = Grabar
+settings-shortcut-clear = Borrar
+settings-shortcut-listening = Pulsa una combinación… Esc cancela
+settings-shortcut-built-in = Integrado
+settings-shortcut-conflict = También asignado a { $name }.
+settings-shortcut-replace = Reemplazar
+settings-shortcut-cancel = Cancelar

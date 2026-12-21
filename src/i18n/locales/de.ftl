@@ -562,3 +562,12 @@ view-font-file = Schriftdatei
 view-sidebar-open = Seitenleiste anzeigen
 view-sidebar-width = Breite der Seitenleiste
 view-tools = Werkzeugleisten-Schaltflächen
+
+settings-shortcuts = Tastenkürzel
+settings-shortcut-record = Aufzeichnen
+settings-shortcut-clear = Löschen
+settings-shortcut-listening = Tastenkombination drücken… Esc bricht ab
+settings-shortcut-built-in = Eingebaut
+settings-shortcut-conflict = Auch { $name } zugewiesen.
+settings-shortcut-replace = Ersetzen
+settings-shortcut-cancel = Abbrechen

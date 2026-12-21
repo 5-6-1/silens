@@ -563,3 +563,12 @@ config-outline = Outline
 
 menu-file-reload_settings = Reload settings
 menu-file-restore_defaults = Restore default settings
+
+settings-shortcuts = Shortcuts
+settings-shortcut-record = Record
+settings-shortcut-clear = Clear
+settings-shortcut-listening = Press a key combination… Esc cancels
+settings-shortcut-built-in = Built-in
+settings-shortcut-conflict = Also bound to { $name }.
+settings-shortcut-replace = Replace
+settings-shortcut-cancel = Cancel

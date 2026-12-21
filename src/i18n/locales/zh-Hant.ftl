@@ -469,3 +469,12 @@ view-font-file = 字型檔案
 view-sidebar-open = 顯示側邊欄
 view-sidebar-width = 側邊欄寬度
 view-tools = 工具列按鈕
+
+settings-shortcuts = 快捷鍵
+settings-shortcut-record = 錄製
+settings-shortcut-clear = 清除
+settings-shortcut-listening = 請按下組合鍵… Esc 取消
+settings-shortcut-built-in = 內建
+settings-shortcut-conflict = 也與 { $name } 衝突。
+settings-shortcut-replace = 取代
+settings-shortcut-cancel = 取消

@@ -562,3 +562,12 @@ view-font-file = Fichier de police
 view-sidebar-open = Afficher la barre latérale
 view-sidebar-width = Largeur de la barre latérale
 view-tools = Boutons de la barre d’outils
+
+settings-shortcuts = Raccourcis
+settings-shortcut-record = Enregistrer
+settings-shortcut-clear = Effacer
+settings-shortcut-listening = Appuyez sur une combinaison… Échap annule
+settings-shortcut-built-in = Intégré
+settings-shortcut-conflict = Aussi associé à { $name }.
+settings-shortcut-replace = Remplacer
+settings-shortcut-cancel = Annuler

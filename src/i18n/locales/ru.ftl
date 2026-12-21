@@ -607,3 +607,12 @@ view-font-file = Файл шрифта
 view-sidebar-open = Показать боковую панель
 view-sidebar-width = Ширина боковой панели
 view-tools = Кнопки панели инструментов
+
+settings-shortcuts = Сочетания клавиш
+settings-shortcut-record = Записать
+settings-shortcut-clear = Очистить
+settings-shortcut-listening = Нажмите сочетание… Esc отменяет
+settings-shortcut-built-in = Встроенное
+settings-shortcut-conflict = Также назначено { $name }.
+settings-shortcut-replace = Заменить
+settings-shortcut-cancel = Отмена

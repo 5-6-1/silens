@@ -470,3 +470,12 @@ config-outline = 大纲
 
 menu-file-reload_settings = 重新加载设置
 menu-file-restore_defaults = 恢复默认设置
+
+settings-shortcuts = 快捷键
+settings-shortcut-record = 录制
+settings-shortcut-clear = 清除
+settings-shortcut-listening = 请按下组合键… Esc 取消
+settings-shortcut-built-in = 内置
+settings-shortcut-conflict = 也与 { $name } 冲突。
+settings-shortcut-replace = 替换
+settings-shortcut-cancel = 取消

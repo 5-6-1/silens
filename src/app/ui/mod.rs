@@ -51,6 +51,7 @@ pub(crate) mod settings_config;
 pub(crate) mod settings_controls;
 pub(crate) mod settings_page;
 pub(crate) mod settings_search;
+pub(crate) mod settings_shortcuts;
 pub(crate) mod shortcut;
 pub(crate) mod shortcuts;
 pub(crate) mod sidebar;

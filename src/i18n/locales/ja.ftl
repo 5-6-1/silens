@@ -468,3 +468,12 @@ view-font-file = 書体ファイル
 view-sidebar-open = サイドバーを表示
 view-sidebar-width = サイドバーの幅
 view-tools = ツールバーのボタン
+
+settings-shortcuts = ショートカット
+settings-shortcut-record = 記録
+settings-shortcut-clear = クリア
+settings-shortcut-listening = キーの組み合わせを押してください… Esc でキャンセル
+settings-shortcut-built-in = 組み込み
+settings-shortcut-conflict = { $name } にも割り当てられています。
+settings-shortcut-replace = 置き換える
+settings-shortcut-cancel = キャンセル

@@ -16,6 +16,8 @@ pub(crate) struct SettingsPage {
     pub(crate) category: Option<&'static str>,
     pub(crate) confirm_defaults: bool,
     pub(crate) status: Option<String>,
+    pub(crate) recording: Option<&'static str>,
+    pub(crate) pending_shortcut: Option<super::settings_shortcuts::ShortcutPrompt>,
 }
 
 impl App {
@@ -38,6 +40,7 @@ impl App {
     }
 
     pub(crate) fn settings_page(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        super::settings_shortcuts::capture(self, ctx);
         let mut close = false;
         let mut reload = false;
         let mut ask_defaults = false;
@@ -120,13 +123,19 @@ impl App {
                     declared_row(self, ui, ctx, field, &hit, &mut theme_changed, focus);
                 }
                 if group == "settings-group-keys"
-                    && (pinned || hit("key") || hit(i18n::t("view-keymode").as_str()))
+                    && (pinned
+                        || hit("key")
+                        || hit(i18n::t("view-keymode").as_str())
+                        || super::settings_shortcuts::any_hit(self, &hit))
                 {
                     if !titled {
                         ui.add_space(8.0);
                         ui.strong(i18n::t(group));
                     }
-                    keymode_row(self, ui, target == Some(Hit::KeyMode));
+                    if pinned || hit("key") || hit(i18n::t("view-keymode").as_str()) {
+                        keymode_row(self, ui, target == Some(Hit::KeyMode));
+                    }
+                    super::settings_shortcuts::rows(self, ui, &hit);
                 }
             }
             if category.is_none() {
@@ -142,8 +151,12 @@ impl App {
         }
         if ask_defaults {
             self.settings_page.confirm_defaults = true;
+            self.settings_page.recording = None;
+            self.settings_page.pending_shortcut = None;
         }
         if reload {
+            self.settings_page.recording = None;
+            self.settings_page.pending_shortcut = None;
             self.settings_page.status = Some(if self.reload_settings() {
                 i18n::t("settings-reloaded")
             } else {
@@ -152,6 +165,8 @@ impl App {
         }
         if close {
             self.settings_page.open = false;
+            self.settings_page.recording = None;
+            self.settings_page.pending_shortcut = None;
             self.focus_editor = true;
         }
     }
