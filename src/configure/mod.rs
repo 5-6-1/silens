@@ -1,6 +1,8 @@
 //! Configurations: the traits a renderer implements, and the registry that lists them.
 
 pub(crate) mod centred;
+#[cfg(test)]
+pub(crate) mod conf;
 mod csv;
 pub(crate) mod csv_cells;
 mod edit;
