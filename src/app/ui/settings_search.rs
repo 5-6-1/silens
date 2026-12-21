@@ -14,6 +14,7 @@ pub(crate) const GROUPS: [&str; 4] = [
 pub(crate) enum Hit {
     Field(FieldId),
     KeyMode,
+    Parameter(usize, &'static str),
 }
 
 /// The first row a search reaches, in the same order the page draws them.
@@ -32,6 +33,13 @@ pub(crate) fn first_hit(query: &str) -> Option<Hit> {
         if group == "settings-group-keys" && (contains("key") || contains(&i18n::t("view-keymode")))
         {
             return Some(Hit::KeyMode);
+        }
+    }
+    for (index, parameters) in super::settings_config::extra_parameters() {
+        for parameter in parameters {
+            if contains(parameter.key) || contains(&i18n::t(parameter.label)) {
+                return Some(Hit::Parameter(index, parameter.key));
+            }
         }
     }
     None

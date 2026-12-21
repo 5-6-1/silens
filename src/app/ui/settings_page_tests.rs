@@ -164,6 +164,24 @@ fn a_search_reaches_the_first_row_across_all_groups() {
 }
 
 #[test]
+fn configuration_owned_parameters_are_on_the_settings_page() {
+    let mut app = crate::App::new();
+    crate::i18n::with_locale(crate::i18n::Locale::En, || {
+        app.open_settings();
+        app.settings_page.query = "outline".to_owned();
+        let labels = texts(&mut app, Vec::new());
+        assert!(labels.iter().any(|label| label == "Markdown"), "{labels:?}");
+        assert!(labels.iter().any(|label| label == "Outline"), "{labels:?}");
+        let markdown =
+            crate::configure::CONFIGURES.iter().position(|one| one.name() == "Markdown").unwrap();
+        assert_eq!(first_hit("outline"), Some(Hit::Parameter(markdown, "outline")));
+        app.settings_page.query = "renderer".to_owned();
+        let labels = texts(&mut app, Vec::new());
+        assert!(!labels.iter().any(|label| label == "Markdown"), "{labels:?}");
+    });
+}
+
+#[test]
 fn enter_moves_focus_to_the_first_hit() {
     let ctx = egui::Context::default();
     let mut app = crate::App::new();
