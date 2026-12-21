@@ -33,16 +33,26 @@ impl Settings {
     }
 
     fn read() -> Self {
+        Self::try_load().unwrap_or_default()
+    }
+
+    /// Read the file for a reload: a missing file is defaults, a broken one keeps the caller's
+    /// previous settings instead of silently replacing them.
+    pub(crate) fn try_load() -> Result<Self, ()> {
         let Some(path) = path() else {
-            return Self::default();
+            return Ok(Self::default());
         };
-        let Ok(text) = fs::read_to_string(path) else {
-            return Self::default();
+        let text = match fs::read_to_string(path) {
+            Ok(text) => text,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                return Ok(Self::default());
+            }
+            Err(_) => return Err(()),
         };
-        let mut settings = Settings::parse(&text);
+        let mut settings = Settings::parse_checked(&text)?;
         // Mounted profiles are laid over the reader's own file, never into it.
         crate::layers::apply(&mut settings);
-        settings
+        Ok(settings)
     }
 
     pub fn save(&self) {

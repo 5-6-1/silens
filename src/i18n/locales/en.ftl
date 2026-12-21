@@ -539,6 +539,7 @@ settings-restore = Restore defaults
 settings-restore-confirm = Restore all settings to this interface's defaults? The current settings.conf is kept once as settings.conf.bak. Unsaved documents are untouched.
 settings-restore-yes = Restore defaults
 settings-reloaded = Settings reloaded
+settings-reload-failed = Could not reload settings; the previous settings are still in use
 settings-restored = Settings restored to defaults
 settings-indentation = Indentation
 settings-tab-width = Tab width

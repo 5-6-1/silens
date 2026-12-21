@@ -538,6 +538,7 @@ settings-restore = Ripristina impostazioni predefinite
 settings-restore-confirm = Ripristinare tutte le impostazioni ai valori predefiniti per questa lingua dell’interfaccia? L’attuale settings.conf verrà salvato una volta come settings.conf.bak. I documenti non salvati non vengono toccati.
 settings-restore-yes = Ripristina predefiniti
 settings-reloaded = Impostazioni ricaricate
+settings-reload-failed = Impossibile ricaricare le impostazioni; restano attive quelle precedenti
 settings-restored = Impostazioni ripristinate ai valori predefiniti
 settings-indentation = Rientro
 settings-tab-width = Larghezza tabulazione

@@ -99,8 +99,11 @@ impl crate::App {
     }
 
     /// Read the settings file again, profiles and all, and rebuild what depends on it.
-    pub(crate) fn reload_settings(&mut self) {
-        self.settings = Settings::load();
+    pub(crate) fn reload_settings(&mut self) -> bool {
+        let Ok(settings) = Settings::try_load() else {
+            return false;
+        };
+        self.settings = settings;
         crate::i18n::set_locale(crate::i18n::resolve(&self.settings.lang));
         let mut values = crate::app::startup::config_defaults();
         crate::app::startup::apply_saved_typography(&mut values, &self.settings);
@@ -123,5 +126,6 @@ impl crate::App {
                 state.view.folds.use_rule(rule);
             }
         }
+        true
     }
 }

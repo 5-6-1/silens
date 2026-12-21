@@ -445,6 +445,7 @@ settings-restore = 還原預設設定
 settings-restore-confirm = 要將所有設定還原為目前介面語言的預設值嗎？目前的 settings.conf 會備份為 settings.conf.bak。未儲存的文件不受影響。
 settings-restore-yes = 還原預設值
 settings-reloaded = 已重新載入設定
+settings-reload-failed = 重新載入設定失敗，仍在使用先前的設定
 settings-restored = 已還原預設設定
 settings-indentation = 縮排
 settings-tab-width = Tab 寬度

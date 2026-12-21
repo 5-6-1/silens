@@ -538,6 +538,7 @@ settings-restore = Restaurar padrões
 settings-restore-confirm = Restaurar todas as configurações para os padrões deste idioma da interface? O settings.conf atual será mantido como settings.conf.bak. Documentos não salvos não serão alterados.
 settings-restore-yes = Restaurar padrões
 settings-reloaded = Configurações recarregadas
+settings-reload-failed = Não foi possível recarregar as configurações; as configurações anteriores continuam em uso
 settings-restored = Configurações restauradas para os padrões
 settings-indentation = Indentação
 settings-tab-width = Largura da tabulação

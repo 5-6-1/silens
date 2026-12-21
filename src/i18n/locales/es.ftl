@@ -538,6 +538,7 @@ settings-restore = Restaurar valores predeterminados
 settings-restore-confirm = ¿Restaurar todos los ajustes a los valores predeterminados de este idioma de la interfaz? El settings.conf actual se guardará como settings.conf.bak. Los documentos sin guardar no se tocan.
 settings-restore-yes = Restaurar predeterminados
 settings-reloaded = Ajustes recargados
+settings-reload-failed = No se pudo recargar la configuración; se siguen usando los ajustes anteriores
 settings-restored = Ajustes restaurados a los valores predeterminados
 settings-indentation = Sangría
 settings-tab-width = Ancho de tabulación

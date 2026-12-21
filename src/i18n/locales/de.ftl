@@ -539,6 +539,7 @@ settings-restore = Standardeinstellungen wiederherstellen
 settings-restore-confirm = Alle Einstellungen auf die Standardwerte dieser Oberflächensprache zurücksetzen? Die aktuelle settings.conf wird einmal als settings.conf.bak gesichert. Ungespeicherte Dokumente bleiben unverändert.
 settings-restore-yes = Standard wiederherstellen
 settings-reloaded = Einstellungen neu geladen
+settings-reload-failed = Einstellungen konnten nicht neu geladen werden; die vorherigen Einstellungen bleiben aktiv
 settings-restored = Einstellungen auf Standard zurückgesetzt
 settings-indentation = Einrückung
 settings-tab-width = Tab-Breite

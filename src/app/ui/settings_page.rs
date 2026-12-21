@@ -20,8 +20,11 @@ impl App {
     pub(crate) fn settings_action(&mut self, action: Action) {
         match action {
             Action::ReloadSettings => {
-                self.reload_settings();
-                self.notice_info(i18n::t("save-settings-reloaded"));
+                if self.reload_settings() {
+                    self.notice_info(i18n::t("save-settings-reloaded"));
+                } else {
+                    self.notice_info(i18n::t("settings-reload-failed"));
+                }
             }
             Action::RestoreDefaultSettings => {
                 self.open_settings();
@@ -172,8 +175,11 @@ impl App {
             self.settings_page.confirm_defaults = true;
         }
         if reload {
-            self.reload_settings();
-            self.settings_page.status = Some(i18n::t("settings-reloaded"));
+            self.settings_page.status = Some(if self.reload_settings() {
+                i18n::t("settings-reloaded")
+            } else {
+                i18n::t("settings-reload-failed")
+            });
         }
         if close {
             self.settings_page.open = false;

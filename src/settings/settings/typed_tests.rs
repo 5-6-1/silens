@@ -142,3 +142,14 @@ fn a_typed_document_is_normalised_by_the_declared_ranges() {
     assert_eq!(settings.tab_width, 1);
     assert_eq!(settings.sidebar_width, 480.0);
 }
+
+#[test]
+fn a_strict_reload_refuses_a_broken_typed_document() {
+    let bad = format!("{HEADER}\n[Window]\nwrap = 12\n");
+    assert!(Settings::parse_checked(&bad).is_err());
+    let good = Settings::default().render();
+    let parsed = Settings::parse_checked(&good).expect("a rendered document must reload");
+    assert_eq!(parsed.wrap, Settings::default().wrap);
+    let legacy = Settings::parse_checked("wrap = true\n").expect("the old format still reloads");
+    assert!(legacy.wrap);
+}

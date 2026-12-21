@@ -446,6 +446,7 @@ settings-restore = 恢复默认设置
 settings-restore-confirm = 把设置恢复为当前界面语言的默认值？原 settings.conf 会备份为 settings.conf.bak。未保存的文档不受影响。
 settings-restore-yes = 恢复默认
 settings-reloaded = 已重新加载设置
+settings-reload-failed = 重新载入设置失败，仍在使用之前的设置
 settings-restored = 已恢复默认设置
 settings-indentation = 缩进
 settings-tab-width = Tab 宽度

@@ -539,6 +539,7 @@ settings-restore = Restaurer les valeurs par défaut
 settings-restore-confirm = Rétablir tous les paramètres par défaut pour cette langue d’interface ? Le fichier settings.conf actuel est conservé une fois sous settings.conf.bak. Les documents non enregistrés restent intacts.
 settings-restore-yes = Restaurer les valeurs par défaut
 settings-reloaded = Paramètres rechargés
+settings-reload-failed = Impossible de recharger les paramètres ; les paramètres précédents restent actifs
 settings-restored = Paramètres restaurés par défaut
 settings-indentation = Indentation
 settings-tab-width = Largeur de tabulation

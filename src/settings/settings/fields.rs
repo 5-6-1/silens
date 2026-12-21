@@ -82,7 +82,6 @@ impl Field {
         }
     }
 }
-
 const fn switch(id: FieldId, key: &'static str, always: bool) -> Field {
     Field { id, key, kind: FieldKind::Switch, always }
 }
@@ -96,7 +95,6 @@ const fn number(
 const fn choice_field(id: FieldId, key: &'static str, set: ChoiceSet) -> Field {
     Field { id, key, kind: FieldKind::Choice(set), always: true }
 }
-
 const fn text(id: FieldId, key: &'static str) -> Field {
     Field { id, key, kind: FieldKind::Text, always: false }
 }
@@ -293,9 +291,9 @@ pub(crate) fn set_text(field: &Field, settings: &mut Settings, text: &str) -> Re
             let valid = match set {
                 ChoiceSet::Theme => true,
                 ChoiceSet::Language => {
-                    value.is_empty()
-                        || value == "auto"
-                        || crate::i18n::Locale::from_code(value).is_some()
+                    value.is_empty() || value == "auto" || {
+                        crate::i18n::Locale::from_code(value).is_some()
+                    }
                 }
                 ChoiceSet::Renderer => matches!(value, "auto" | "glow" | "wgpu" | "software"),
             };

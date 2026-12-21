@@ -584,6 +584,7 @@ settings-restore = Восстановить настройки по умолча
 settings-restore-confirm = Восстановить все настройки по умолчанию для текущего языка интерфейса? Текущий settings.conf будет сохранён как settings.conf.bak. Несохранённые документы не изменятся.
 settings-restore-yes = Восстановить умолчания
 settings-reloaded = Настройки перезагружены
+settings-reload-failed = Не удалось перезагрузить настройки; по-прежнему действуют предыдущие настройки
 settings-restored = Настройки восстановлены по умолчанию
 settings-indentation = Отступы
 settings-tab-width = Ширина табуляции
