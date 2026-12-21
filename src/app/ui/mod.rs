@@ -47,6 +47,7 @@ pub(crate) mod quick;
 pub(crate) mod quick_rank;
 pub(crate) mod rename_card;
 pub(crate) mod settings_page;
+pub(crate) mod settings_search;
 pub(crate) mod shortcut;
 pub(crate) mod shortcuts;
 pub(crate) mod sidebar;

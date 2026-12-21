@@ -1,10 +1,18 @@
 //! The settings tab owns its keys and shows only what the search asked for.
 
+use super::{Hit, first_hit};
+use crate::settings::settings::fields::FieldId;
 use egui::{Pos2, Rect, vec2};
 
 fn frame(ctx: &egui::Context, app: &mut crate::App, events: Vec<egui::Event>) -> egui::FullOutput {
+    frame_in(ctx, app, events, 1600.0)
+}
+
+fn frame_in(
+    ctx: &egui::Context, app: &mut crate::App, events: Vec<egui::Event>, height: f32,
+) -> egui::FullOutput {
     let input = egui::RawInput {
-        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 1600.0))),
+        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, height))),
         focused: true,
         events,
         ..Default::default()
@@ -140,6 +148,47 @@ fn a_category_chip_limits_the_page_to_that_group() {
         let labels = texts(&mut app, Vec::new());
         assert!(labels.iter().any(|label| label == "Appearance"), "{labels:?}");
         assert!(labels.iter().any(|label| label == "Keyboard"), "{labels:?}");
+    });
+}
+
+#[test]
+fn a_search_reaches_the_first_row_across_all_groups() {
+    crate::i18n::with_locale(crate::i18n::Locale::En, || {
+        assert_eq!(first_hit("RENDERER"), Some(Hit::Field(FieldId::Renderer)));
+        assert_eq!(first_hit("wrap"), Some(Hit::Field(FieldId::Wrap)));
+        assert_eq!(first_hit("Page brightness"), Some(Hit::Field(FieldId::Brightness)));
+        assert_eq!(first_hit("keys"), Some(Hit::KeyMode));
+        assert_eq!(first_hit("nothing like this exists"), None);
+        assert_eq!(first_hit(""), None);
+    });
+}
+
+#[test]
+fn enter_moves_focus_to_the_first_hit() {
+    let ctx = egui::Context::default();
+    let mut app = crate::App::new();
+    crate::i18n::with_locale(crate::i18n::Locale::En, || {
+        app.open_settings();
+        let _ = frame_in(&ctx, &mut app, Vec::new(), 560.0);
+        let search_id = egui::Id::unique("settings-search");
+        ctx.memory_mut(|memory| memory.request_focus(search_id));
+        let _ = frame_in(&ctx, &mut app, Vec::new(), 560.0);
+        assert!(ctx.memory(|memory| memory.has_focus(search_id)));
+        let _ = frame_in(&ctx, &mut app, vec![egui::Event::Text("brightness".to_owned())], 560.0);
+        assert_eq!(app.settings_page.query, "brightness");
+        let enter = egui::Event::Key {
+            key: egui::Key::Enter,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let _ = frame_in(&ctx, &mut app, vec![enter], 560.0);
+        let focused = ctx.memory(|memory| memory.focused());
+        assert!(focused.is_some(), "Enter left nothing focused");
+        assert_ne!(focused, Some(search_id), "focus stayed in the search field");
+        let _ = frame_in(&ctx, &mut app, vec![egui::Event::Text("zzz".to_owned())], 560.0);
+        assert_eq!(app.settings_page.query, "brightness", "typing went back into the search");
     });
 }
 

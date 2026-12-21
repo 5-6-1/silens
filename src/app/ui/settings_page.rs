@@ -3,6 +3,7 @@
 //! It is deliberately thin: every control goes through the same setter the menus use and
 //! saves the same `settings.conf`.  Nothing here is a second configuration store.
 
+use super::settings_search::{GROUPS, Hit, first_hit, group_of};
 use crate::settings::settings::fields::{self, Field, FieldId, FieldKind, Value};
 use crate::settings::{KeyMode, Settings};
 use crate::*;
@@ -55,11 +56,15 @@ impl App {
             });
         });
         ui.add_space(4.0);
-        ui.add(
+        let search = ui.add(
             egui::TextEdit::singleline(&mut self.settings_page.query)
+                .id(egui::Id::unique("settings-search"))
                 .hint_text(i18n::t("settings-search"))
                 .desired_width(280.0),
         );
+        let jump = !self.settings_page.query.trim().is_empty()
+            && (search.has_focus() || search.lost_focus())
+            && ui.input(|input| input.key_pressed(egui::Key::Enter));
         if self.settings_page.query.trim().is_empty() {
             let mut chosen = self.settings_page.category;
             ui.horizontal_wrapped(|ui| {
@@ -90,6 +95,7 @@ impl App {
 
         let query = self.settings_page.query.trim().to_lowercase();
         let category = if query.is_empty() { self.settings_page.category } else { None };
+        let target = jump.then(|| first_hit(&query)).flatten();
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             ui.set_max_width(620.0);
             let hit = |label: &str| query.is_empty() || label.to_lowercase().contains(&query);
@@ -109,7 +115,8 @@ impl App {
                         ui.strong(i18n::t(group));
                         titled = true;
                     }
-                    declared_row(self, ui, ctx, field, &hit, &mut theme_changed);
+                    let focus = target == Some(Hit::Field(field.id));
+                    declared_row(self, ui, ctx, field, &hit, &mut theme_changed, focus);
                 }
                 if group == "settings-group-keys"
                     && (pinned || hit("key") || hit(i18n::t("view-keymode").as_str()))
@@ -118,7 +125,7 @@ impl App {
                         ui.add_space(8.0);
                         ui.strong(i18n::t(group));
                     }
-                    keymode_row(self, ui);
+                    keymode_row(self, ui, target == Some(Hit::KeyMode));
                 }
             }
         });
@@ -211,35 +218,17 @@ impl App {
     }
 }
 
-const GROUPS: [&str; 4] = [
-    "settings-group-appearance",
-    "settings-group-editor",
-    "settings-group-window",
-    "settings-group-keys",
-];
-
-fn group_of(id: FieldId) -> &'static str {
-    use FieldId::*;
-    match id {
-        Theme | ThemeName | Mica | Brightness | Renderer | FontSize | Font | FontFile => {
-            "settings-group-appearance"
-        }
-        Wrap | AutoLoadLarge | TabWidth | IndentTabs | Tools => "settings-group-editor",
-        Lang | SidebarOpen | SidebarWidth => "settings-group-window",
-    }
-}
-
 /// One row from the declaration table: value, write, side effects, and the per-field reset.
 fn declared_row(
     app: &mut App, ui: &mut egui::Ui, ctx: &egui::Context, field: &Field,
-    hit: &dyn Fn(&str) -> bool, theme_changed: &mut bool,
+    hit: &dyn Fn(&str) -> bool, theme_changed: &mut bool, focus: bool,
 ) {
     let label = i18n::t(field.label_key());
     if !hit(field.key) && !hit(&label) {
         return;
     }
     let mut value = fields::read(field, &app.settings);
-    let mut changed = field_control(ui, field, &label, &mut value);
+    let mut changed = field_control(ui, field, &label, &mut value, focus);
     let default = fields::read(field, &Settings::default_for(i18n::current()));
     if changed {
         changed = fields::write(field, &mut app.settings, value);
@@ -255,10 +244,10 @@ fn declared_row(
     }
 }
 
-fn keymode_row(app: &mut App, ui: &mut egui::Ui) {
+fn keymode_row(app: &mut App, ui: &mut egui::Ui, focus: bool) {
     ui.label(i18n::t("view-keymode"));
     let mut mode = app.settings.key_mode;
-    egui::ComboBox::from_id_salt("settings-keymode")
+    let response = egui::ComboBox::from_id_salt("settings-keymode")
         .selected_text(match mode {
             KeyMode::Normal => i18n::t("view-keymode-normal"),
             KeyMode::Helix => "Helix".to_owned(),
@@ -273,7 +262,11 @@ fn keymode_row(app: &mut App, ui: &mut egui::Ui) {
                     mode = choice;
                 }
             }
-        });
+        })
+        .response;
+    if focus {
+        response.request_focus();
+    }
     if mode != app.settings.key_mode {
         app.settings.key_mode = mode;
         app.typography_changed = true;
@@ -289,18 +282,30 @@ fn theme_label(code: &str) -> String {
 }
 
 /// Draw one declared field at its current value and report whether the reader changed it.
-fn field_control(ui: &mut egui::Ui, field: &Field, label: &str, value: &mut Value) -> bool {
+fn field_control(
+    ui: &mut egui::Ui, field: &Field, label: &str, value: &mut Value, focus: bool,
+) -> bool {
     match (&field.kind, value) {
-        (FieldKind::Switch, Value::Bool(on)) => ui.checkbox(on, label).changed(),
+        (FieldKind::Switch, Value::Bool(on)) => {
+            let response = ui.checkbox(on, label);
+            if focus {
+                response.request_focus();
+            }
+            response.changed()
+        }
         (FieldKind::Number { min, max, step }, Value::Number(number)) => {
             ui.label(label);
-            ui.add(egui::Slider::new(number, *min..=*max).step_by(*step)).changed()
+            let response = ui.add(egui::Slider::new(number, *min..=*max).step_by(*step));
+            if focus {
+                response.request_focus();
+            }
+            response.changed()
         }
         (FieldKind::Choice(set), Value::Text(choice)) => {
             ui.label(label);
             let before = choice.clone();
             let selected = choice_label(field, choice);
-            egui::ComboBox::from_id_salt(("settings-field", field.key))
+            let response = egui::ComboBox::from_id_salt(("settings-field", field.key))
                 .selected_text(selected)
                 .show_ui(ui, |ui| {
                     for option in fields::options(*set) {
@@ -309,12 +314,20 @@ fn field_control(ui: &mut egui::Ui, field: &Field, label: &str, value: &mut Valu
                             *choice = option;
                         }
                     }
-                });
+                })
+                .response;
+            if focus {
+                response.request_focus();
+            }
             *choice != before
         }
         (FieldKind::Text, Value::Text(text)) => {
             ui.label(label);
-            ui.add(egui::TextEdit::singleline(text).desired_width(280.0)).changed()
+            let response = ui.add(egui::TextEdit::singleline(text).desired_width(280.0));
+            if focus {
+                response.request_focus();
+            }
+            response.changed()
         }
         _ => false,
     }
