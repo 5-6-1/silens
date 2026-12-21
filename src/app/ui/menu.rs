@@ -167,8 +167,8 @@ impl App {
                     ui.close();
                 }
             });
-            // 视图 holds steppers (字号, 页面亮度), so it must survive a press inside itself;
-            // every row that acts closes the popup by hand instead.
+            // 视图 remains one custom popup so its row styling and width stay measured here;
+            // every row that acts closes the popup by hand.
             egui::containers::menu::MenuButton::new(i18n::t("menu-view"))
                 .config(
                     egui::containers::menu::MenuConfig::new()

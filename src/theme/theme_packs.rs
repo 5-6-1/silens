@@ -57,6 +57,7 @@ fn folder() -> Option<PathBuf> {
 
 /// Every pack the menu offers: the built-in ones first, then whatever the reader put in the
 /// folder, sorted. The folder wins on a name collision, so a copy can be edited in place.
+#[cfg(test)]
 pub fn pack_names() -> Vec<String> {
     let mut names: Vec<String> =
         crate::theme_builtin::BUILT_IN.iter().map(|(name, _)| (*name).to_owned()).collect();
@@ -68,21 +69,8 @@ pub fn pack_names() -> Vec<String> {
     names
 }
 
-/// Whether a pack is a dark one, read from its own background rather than from a list.
-///
-/// Picking a pack sets the mode to match: a dark pack on a light page is not a taste, it is a
-/// palette that cannot be read.
-pub fn pack_is_dark(name: &str) -> bool {
-    let pack = overrides(name);
-    let Some((_, background)) = pack.iter().find(|(key, _)| key == "bg") else {
-        return true;
-    };
-    let [red, green, blue, _] = background.to_array();
-    let luma = 0.299 * f32::from(red) + 0.587 * f32::from(green) + 0.114 * f32::from(blue);
-    luma < 128.0
-}
-
 /// The pack names the reader put in the folder.
+#[cfg(test)]
 fn folder_names() -> Vec<String> {
     let Some(folder) = folder() else {
         return Vec::new();

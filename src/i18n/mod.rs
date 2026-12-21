@@ -32,14 +32,6 @@ pub(crate) enum Locale {
     It,
 }
 
-/// Whether every string the window draws has been moved into the catalogue.
-///
-/// The interface-language row stays hidden until this is `true`: a menu in English above a status
-/// bar in Chinese is worse than one language the reader can read. `--cmd set lang` still works, so
-/// the machinery is reachable while the migration is in progress — flip this to `true` on the day
-/// the last string lands.
-pub(crate) const READY: bool = true;
-
 /// The locales that ship a catalogue, in the order the interface-language menu lists them. A
 /// [`Locale`] outside this list is still declared (a settings file may name it) but reads English.
 pub(crate) const ALL: &[Locale] = &[

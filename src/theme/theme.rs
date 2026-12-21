@@ -26,8 +26,8 @@ pub use system::system_prefers_light;
 mod derived;
 
 pub use packs::{
-    BRIGHTNESS_MAX, BRIGHTNESS_MIN, Choice, active, begin_frame, is_dark, pack_is_dark, pack_names,
-    set_dark, snapshot_is_dark, use_choice, use_theme,
+    BRIGHTNESS_MAX, BRIGHTNESS_MIN, Choice, active, begin_frame, is_dark, set_dark,
+    snapshot_is_dark, use_choice, use_theme,
 };
 
 /// One set of semantic colours. Everything the UI draws comes from here.
