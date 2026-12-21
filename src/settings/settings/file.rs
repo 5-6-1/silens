@@ -52,6 +52,6 @@ impl Settings {
         if let Some(parent) = path.parent() {
             let _ = fs::create_dir_all(parent);
         }
-        let _ = fs::write(path, self.render());
+        let _ = crate::configure::conf::write_atomic(&path, &self.render());
     }
 }

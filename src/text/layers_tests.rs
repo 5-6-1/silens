@@ -49,7 +49,7 @@ fn the_readers_file_does_not_absorb_a_profiles_keys() {
         !settings.render().contains("wrap = true"),
         "…but the file the reader owns only records their own decision"
     );
-    assert!(settings.render().contains("mount = loose"), "the mount list is the reader's");
+    assert!(settings.render().contains("mount = \"loose\""), "the mount list is the reader's");
     assert!(
         settings.render_effective().contains("wrap = true"),
         "the report shows what is in force"
@@ -132,7 +132,7 @@ fn the_layer_commands_mount_unmount_and_remove() {
     assert_eq!(app.settings.font_size, 21.0, "the window is on the new size at once");
     assert_eq!(app.settings.sources.get("font_size").map(String::as_str), Some("cli-layer"));
     let file = Settings::load().render();
-    assert!(file.contains("mount = cli-layer"), "the mount list is saved: {file}");
+    assert!(file.contains("mount = \"cli-layer\""), "the mount list is saved: {file}");
     assert!(!file.contains("font_size = 21"), "the profile's value stays out of the file");
 
     assert_eq!(app.detach("cli-layer").trim_end(), "mounted: none");

@@ -1,13 +1,14 @@
-//! Tiny, dependency-free settings file.
+//! Tiny, dependency-free settings file under `%APPDATA%\silens\settings.conf`.
 //!
-//! Stored as `key = value` lines under `%APPDATA%\silens\settings.conf` so the
-//! project keeps its "no new crates" rule; unknown keys are ignored, which makes
-//! forward/backward compatibility free.
+//! New files use the typed document in `settings/typed.rs` (quoted text, option lists, bare
+//! numbers and switches). The old `key = value` form is still read for existing files and for
+//! mounted profiles; unknown keys are ignored, which keeps forward/backward compatibility.
 
 use std::path::PathBuf;
 
 mod tools;
 pub(crate) use self::tools::{default_tools, tool_names};
+mod typed;
 
 /// Where the file lives, and the two calls that touch it.
 mod file;
@@ -171,6 +172,9 @@ impl Settings {
 
     /// Read settings from a text block: what `load` does, without the file.
     pub(crate) fn parse(text: &str) -> Self {
+        if typed::is_typed(text) {
+            return typed::parse(text).unwrap_or_default();
+        }
         let mut settings = Self::default();
         // Whether `[window]` spoke for itself. An older build wrote the same size into every
         // `typography.<配置>` line and that line outranked `[window]`, so a file written by it
@@ -298,13 +302,13 @@ impl Settings {
     /// Keys a mounted profile supplied are left out on purpose — the file records decisions, not
     /// the state they produced, otherwise unmounting a profile would change nothing.
     pub(crate) fn render(&self) -> String {
-        crate::layers::strip(&self.body(), &self.sources)
+        crate::layers::strip(&typed::render(self), &self.sources)
     }
 
     /// Everything in force, profile keys included: what the `settings` command prints, so a host
     /// can see the state the window is actually in.
     pub(crate) fn render_effective(&self) -> String {
-        self.body()
+        typed::render(self)
     }
 }
 

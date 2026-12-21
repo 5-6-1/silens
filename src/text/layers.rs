@@ -111,10 +111,19 @@ pub(crate) fn strip(text: &str, sources: &std::collections::BTreeMap<String, Str
     let mut kept = String::with_capacity(text.len());
     for line in text.lines() {
         let key = line.split_once('=').map(|(key, _)| key.trim());
-        if let Some(key) = key
-            && sources.contains_key(key)
-        {
-            continue;
+        if let Some(key) = key {
+            let property_of = key.rsplit_once('.').and_then(|(base, suffix)| {
+                matches!(
+                    suffix,
+                    "now" | "min" | "max" | "step" | "unit" | "show" | "pick" | "filter"
+                )
+                .then_some(base)
+            });
+            if sources.contains_key(key)
+                || property_of.is_some_and(|base| sources.contains_key(base))
+            {
+                continue;
+            }
         }
         kept.push_str(line);
         kept.push('\n');

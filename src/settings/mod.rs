@@ -3,7 +3,6 @@
 //! `crate::settings` used to be the file `settings.rs`, so the group re-exports it and everything
 //! that said `crate::settings::Settings` keeps working.
 
-pub(crate) mod settings_body;
 pub(crate) mod settings_keys;
 pub(crate) mod settings_typography;
 

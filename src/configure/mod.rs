@@ -1,7 +1,8 @@
 //! Configurations: the traits a renderer implements, and the registry that lists them.
 
 pub(crate) mod centred;
-#[cfg(test)]
+// Some editing helpers are for the settings page, which is being wired to this model now.
+#[allow(dead_code)]
 pub(crate) mod conf;
 mod csv;
 pub(crate) mod csv_cells;
