@@ -3,7 +3,7 @@
 //! It is deliberately thin: every control goes through the same setter the menus use and
 //! saves the same `settings.conf`.  Nothing here is a second configuration store.
 
-use super::settings_controls::field_control;
+use super::settings_controls::{dropdown, field_control};
 use super::settings_search::{GROUPS, Hit, first_hit, group_of};
 use crate::settings::settings::fields::{self, Field, FieldId};
 use crate::settings::{KeyMode, Settings};
@@ -249,31 +249,31 @@ fn declared_row(
 }
 
 fn keymode_row(app: &mut App, ui: &mut egui::Ui, focus: bool) {
-    ui.label(i18n::t("view-keymode"));
-    let mut mode = app.settings.key_mode;
-    let response = egui::ComboBox::from_id_salt("settings-keymode")
-        .selected_text(match mode {
-            KeyMode::Normal => i18n::t("view-keymode-normal"),
-            KeyMode::Helix => "Helix".to_owned(),
-        })
-        .show_ui(ui, |ui| {
-            for choice in [KeyMode::Normal, KeyMode::Helix] {
-                let text = match choice {
-                    KeyMode::Normal => i18n::t("view-keymode-normal"),
-                    KeyMode::Helix => "Helix".to_owned(),
-                };
-                if ui.selectable_label(mode == choice, text).clicked() {
-                    mode = choice;
-                }
-            }
-        })
-        .response;
-    if focus {
-        response.request_focus();
-    }
-    if mode != app.settings.key_mode {
-        app.settings.key_mode = mode;
+    let modes = [KeyMode::Normal, KeyMode::Helix];
+    let labels: Vec<String> = modes.iter().map(|mode| keymode_label(*mode)).collect();
+    let selected = modes.iter().position(|mode| *mode == app.settings.key_mode);
+    let current = keymode_label(app.settings.key_mode);
+    let owner = egui::Id::unique("settings-keymode");
+    let mut chosen = None;
+    ui.horizontal(|ui| {
+        ui.label(i18n::t("view-keymode"));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            chosen = dropdown(ui, owner, &current, &labels, selected, focus);
+        });
+    });
+    if let Some(index) = chosen
+        && let Some(mode) = modes.get(index)
+        && *mode != app.settings.key_mode
+    {
+        app.settings.key_mode = *mode;
         app.typography_changed = true;
+    }
+}
+
+fn keymode_label(mode: KeyMode) -> String {
+    match mode {
+        KeyMode::Normal => i18n::t("view-keymode-normal"),
+        KeyMode::Helix => "Helix".to_owned(),
     }
 }
 
