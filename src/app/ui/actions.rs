@@ -49,12 +49,8 @@ impl App {
                 }
             }
             Action::Undo if !self.editable() => {}
-            // The model *is* the document, and it has its own history. Forwarding Ctrl+Z to the
-            // widget undid a copy of the text: the characters came back but the document never
-            // changed, so the tab stayed "未保存" no matter how far the reader undid.
-            // A list of candidates belongs to typing. Stepping through history is not
-            // typing, so the frame that undoes must not offer one — otherwise space then
-            // Ctrl+Z popped a word list out of nowhere, right in the middle of a string.
+            // The model is the document and owns its history. Undo also isn't typing, so it
+            // must not offer a completion list (space then Ctrl+Z popped one out of nowhere).
             Action::Undo => self.undo_in_model(true),
             Action::Redo => self.undo_in_model(false),
             Action::SelectAll => self.send_shortcut(ctx, egui::Key::A),
@@ -104,6 +100,10 @@ impl App {
         }
         // A card with a field of its own owns the keyboard until it is answered.
         if self.rename_keys(ctx) {
+            return;
+        }
+        // The settings tab belongs to its own fields: editor and window chords must not fire.
+        if self.settings_page.open {
             return;
         }
         // The palette takes the keyboard on the frame it appears; see `quick_take_typing`.
