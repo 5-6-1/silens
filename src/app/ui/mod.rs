@@ -26,6 +26,7 @@ pub(crate) mod frame;
 pub(crate) mod icons;
 pub(crate) mod icons_ink;
 pub(crate) mod icons_names;
+pub(crate) mod keyboard;
 pub(crate) mod keymap;
 pub(crate) mod keys_find;
 pub(crate) mod layers_cmd;
