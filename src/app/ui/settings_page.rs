@@ -11,6 +11,7 @@ use crate::*;
 pub(crate) struct SettingsPage {
     pub(crate) open: bool,
     pub(crate) query: String,
+    pub(crate) category: Option<&'static str>,
     pub(crate) confirm_defaults: bool,
     pub(crate) status: Option<String>,
 }
@@ -59,6 +60,17 @@ impl App {
                 .hint_text(i18n::t("settings-search"))
                 .desired_width(280.0),
         );
+        if self.settings_page.query.trim().is_empty() {
+            let mut chosen = self.settings_page.category;
+            ui.horizontal_wrapped(|ui| {
+                for group in GROUPS {
+                    if ui.selectable_label(chosen == Some(group), i18n::t(group)).clicked() {
+                        chosen = (chosen != Some(group)).then_some(group);
+                    }
+                }
+            });
+            self.settings_page.category = chosen;
+        }
         if self.settings_page.confirm_defaults {
             ui.add_space(6.0);
             ui.label(i18n::t("settings-restore-confirm"));
@@ -77,19 +89,19 @@ impl App {
         ui.separator();
 
         let query = self.settings_page.query.trim().to_lowercase();
+        let category = if query.is_empty() { self.settings_page.category } else { None };
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             ui.set_max_width(620.0);
             let hit = |label: &str| query.is_empty() || label.to_lowercase().contains(&query);
-            for group in [
-                "settings-group-appearance",
-                "settings-group-editor",
-                "settings-group-window",
-                "settings-group-keys",
-            ] {
+            for group in GROUPS {
+                if category.is_some_and(|chosen| chosen != group) {
+                    continue;
+                }
+                let pinned = category == Some(group);
                 let mut titled = false;
                 for field in fields::ALL.iter().filter(|field| group_of(field.id) == group) {
                     let label = i18n::t(field.label_key());
-                    if !hit(field.key) && !hit(&label) {
+                    if !pinned && !hit(field.key) && !hit(&label) {
                         continue;
                     }
                     if !titled {
@@ -100,7 +112,7 @@ impl App {
                     declared_row(self, ui, ctx, field, &hit, &mut theme_changed);
                 }
                 if group == "settings-group-keys"
-                    && (hit("key") || hit(i18n::t("view-keymode").as_str()))
+                    && (pinned || hit("key") || hit(i18n::t("view-keymode").as_str()))
                 {
                     if !titled {
                         ui.add_space(8.0);
@@ -198,6 +210,13 @@ impl App {
         self.render = None;
     }
 }
+
+const GROUPS: [&str; 4] = [
+    "settings-group-appearance",
+    "settings-group-editor",
+    "settings-group-window",
+    "settings-group-keys",
+];
 
 fn group_of(id: FieldId) -> &'static str {
     use FieldId::*;
