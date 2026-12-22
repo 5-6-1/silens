@@ -59,16 +59,20 @@ pub(crate) fn rows(
                     false
                 }
             } else {
-                ui.label(&label);
-                let response = ui.add(
-                    egui::Slider::new(&mut value, parameter.min..=parameter.max)
-                        .text("")
-                        .clamping(egui::SliderClamping::Always),
+                let mut number = f64::from(value);
+                let changed = super::settings_controls::settings_number::parameter_control(
+                    ui,
+                    index,
+                    parameter.key,
+                    &label,
+                    &mut number,
+                    (f64::from(parameter.min), f64::from(parameter.max), 1.0),
+                    focus,
                 );
-                if focus {
-                    response.request_focus();
+                if changed {
+                    value = number as f32;
                 }
-                response.changed()
+                changed
             };
             if changed {
                 if let Some(values) = app.config_values.get_mut(index) {
@@ -80,3 +84,7 @@ pub(crate) fn rows(
         }
     }
 }
+
+#[cfg(test)]
+#[path = "settings_config_tests.rs"]
+mod tests;

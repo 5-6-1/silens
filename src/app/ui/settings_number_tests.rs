@@ -1,6 +1,8 @@
 //! Number rows commit valid input, refuse the rest inline, and leave the old value in place.
 
-use super::{Editing, editing_id, number_control, parse, range_error, step_target};
+use super::{
+    Editing, editing_id, number_control, parameter_control, parse, range_error, step_target,
+};
 use crate::settings::settings::fields::{self, Field, FieldId};
 
 fn field(id: FieldId) -> &'static Field {
@@ -29,6 +31,24 @@ fn frame(
     let mut changed = false;
     crate::test_frame::run(ctx, input, |ui| {
         changed = number_control(ui, field, "Font size", value, (6.0, 96.0, 1.0), false);
+    });
+    changed
+}
+
+fn parameter_id() -> egui::Id {
+    egui::Id::unique(("settings-parameter-number", 0usize, "zoom"))
+}
+
+fn parameter_frame(ctx: &egui::Context, value: &mut f64, events: Vec<egui::Event>) -> bool {
+    let input = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(600.0, 160.0))),
+        focused: true,
+        events,
+        ..Default::default()
+    };
+    let mut changed = false;
+    crate::test_frame::run(ctx, input, |ui| {
+        changed = parameter_control(ui, 0, "zoom", "Zoom", value, (10.0, 400.0, 1.0), false);
     });
     changed
 }
@@ -122,4 +142,36 @@ fn units_belong_to_the_written_declaration_not_to_its_stored_value() {
     assert_eq!(size.unit.as_deref(), Some("px"));
     assert_eq!(field(FieldId::Font).unit(), None);
     assert!(!text.contains("tab_width.unit"), "unitless numbers do not write a unit hint");
+}
+
+#[test]
+fn configuration_parameters_share_the_same_validated_number_row() {
+    crate::i18n::with_locale(crate::i18n::Locale::En, || {
+        let ctx = egui::Context::default();
+        let id = parameter_id();
+        let mut value = 100.0_f64;
+        ctx.memory_mut(|memory| memory.request_focus(id.with("input")));
+        parameter_frame(&ctx, &mut value, Vec::new());
+        let focused = ctx.data(|data| data.get_temp::<Editing>(id)).unwrap_or_default();
+        assert!(focused.focused, "the configuration parameter's box takes focus");
+
+        let mut events = vec![key(egui::Key::Backspace); 3];
+        events.push(egui::Event::Text("999".to_owned()));
+        assert!(!parameter_frame(&ctx, &mut value, events));
+        assert!(!parameter_frame(&ctx, &mut value, vec![key(egui::Key::Enter)]));
+        assert_eq!(value, 100.0, "a refused parameter entry keeps the effective value");
+        let refused = ctx.data(|data| data.get_temp::<Editing>(id)).unwrap_or_default();
+        assert_eq!(refused.text, "100");
+        let message = refused.error.expect("the parameter row shows its bounds inline");
+        assert!(message.contains("10") && message.contains("400"), "{message}");
+
+        ctx.memory_mut(|memory| memory.request_focus(id.with("input")));
+        let mut events = vec![key(egui::Key::Backspace); 3];
+        events.push(egui::Event::Text("125.5".to_owned()));
+        assert!(!parameter_frame(&ctx, &mut value, events));
+        assert!(parameter_frame(&ctx, &mut value, vec![key(egui::Key::Enter)]));
+        assert_eq!(value, 125.5, "configuration numbers keep fractional zoom values");
+        let accepted = ctx.data(|data| data.get_temp::<Editing>(id)).unwrap_or_default();
+        assert_eq!(accepted.error, None);
+    });
 }

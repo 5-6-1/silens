@@ -4,7 +4,7 @@ use crate::settings::settings::fields::{self, Field, FieldId, FieldKind, Value};
 use crate::*;
 
 #[path = "settings_number.rs"]
-mod settings_number;
+pub(super) mod settings_number;
 #[path = "settings_text.rs"]
 mod settings_text;
 

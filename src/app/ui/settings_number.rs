@@ -11,6 +11,13 @@ struct Editing {
     focused: bool,
 }
 
+#[derive(Clone, Copy)]
+struct RowState {
+    id: egui::Id,
+    unit: Option<&'static str>,
+    whole: bool,
+}
+
 fn editing_id(field: &Field) -> egui::Id {
     egui::Id::unique(("settings-number", field.key))
 }
@@ -52,14 +59,35 @@ pub(super) fn number_control(
     ui: &mut egui::Ui, field: &Field, label: &str, value: &mut f64, bounds: (f64, f64, f64),
     focus: bool,
 ) -> bool {
+    let row = RowState { id: editing_id(field), unit: field.unit(), whole: wants_whole(field) };
+    number_row(ui, row, label, value, bounds, focus)
+}
+
+/// Draw a configuration-owned numeric parameter with the same input, stepper and validation.
+/// Parameters keep fractional values, so text entry is not restricted to whole numbers.
+pub(crate) fn parameter_control(
+    ui: &mut egui::Ui, index: usize, key: &'static str, label: &str, value: &mut f64,
+    bounds: (f64, f64, f64), focus: bool,
+) -> bool {
+    let row = RowState {
+        id: egui::Id::unique(("settings-parameter-number", index, key)),
+        unit: None,
+        whole: false,
+    };
+    number_row(ui, row, label, value, bounds, focus)
+}
+
+fn number_row(
+    ui: &mut egui::Ui, row: RowState, label: &str, value: &mut f64, bounds: (f64, f64, f64),
+    focus: bool,
+) -> bool {
+    let RowState { id, unit, whole } = row;
     let (min, max, step) = bounds;
-    let id = editing_id(field);
     let mut edit = ui.ctx().data(|data| data.get_temp::<Editing>(id)).unwrap_or_default();
     let was_focused = edit.focused;
     if !was_focused {
         edit.text = conf::number_literal(*value);
     }
-    let whole = wants_whole(field);
     let mut changed = false;
     let mut step_direction = 0;
     let mut text_focused = false;
@@ -76,7 +104,7 @@ pub(super) fn number_control(
             if ui.add_enabled(can_down, egui::Button::new("−")).clicked() {
                 step_direction = -1;
             }
-            if let Some(unit) = field.unit() {
+            if let Some(unit) = unit {
                 ui.label(unit);
             }
             let response = ui.add(
