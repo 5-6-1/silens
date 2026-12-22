@@ -490,3 +490,4 @@ settings-note-appearance = **这里的修改会立即生效。**主题在选择 
 settings-note-editor = **这些选项决定文档的显示与编辑方式**，包括 `折行`、缩进和大文件。
 settings-note-window = **界面语言**、侧边栏和窗口外观会为下次启动保留。
 settings-note-keys = 快捷键在文档获得焦点时生效。冲突的组合键只有**确认**后才会替换。
+settings-line-error = 第 { $line } 行：{ $message }

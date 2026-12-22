@@ -11,6 +11,7 @@ pub(crate) use self::tools::{default_tools, tool_names};
 pub(crate) mod fields;
 pub(crate) mod notes;
 mod typed;
+pub(crate) use self::typed::{Problem, diagnose};
 
 /// Where the file lives, and the two calls that touch it.
 mod file;

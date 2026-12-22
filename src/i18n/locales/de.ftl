@@ -582,3 +582,4 @@ settings-note-appearance = Änderungen hier gelten sofort. Das Design folgt dem 
 settings-note-editor = Diese Optionen bestimmen, wie Dokumente angezeigt und bearbeitet werden – einschließlich Zeilenumbruch, Einrückung und großer Dateien.
 settings-note-window = Sprache, Seitenleiste und Fensterdarstellung werden für den nächsten Start gemerkt.
 settings-note-keys = Tastenkürzel gelten, während ein Dokument den Fokus hat. Ein Konflikt wird erst nach Bestätigung ersetzt.
+settings-line-error = Zeile { $line }: { $message }

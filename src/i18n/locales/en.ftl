@@ -583,3 +583,4 @@ settings-note-appearance = **Changes here apply as soon as you make them.** Them
 settings-note-editor = **These options affect how documents are shown and edited**, including `wrap`, indentation, and large files.
 settings-note-window = **Language**, the sidebar, and window appearance are remembered for the next launch.
 settings-note-keys = Bindings apply while a document has focus. Recording replaces a conflicting binding only after you **confirm**.
+settings-line-error = Line { $line }: { $message }

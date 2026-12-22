@@ -205,3 +205,20 @@ fn the_settings_file_writes_one_read_only_note_per_group_in_order() {
     assert!(text[editor..window].contains("wrap ="), "wrap is under editor: {text}");
     assert!(text[window..keys].contains("lang ="), "lang is under window: {text}");
 }
+
+#[test]
+fn diagnostics_name_every_bad_setting_with_its_own_line() {
+    let text = "# silens settings v2\n[Window]\nfont_size = 27\nwrap = 12\nmica = 4\n";
+    let problems = crate::settings::settings::diagnose(text);
+    let lines: Vec<usize> = problems.iter().map(|problem| problem.line).collect();
+    assert_eq!(lines, vec![4, 5]);
+    let keys: Vec<Option<&str>> = problems.iter().map(|problem| problem.key.as_deref()).collect();
+    assert_eq!(keys, vec![Some("wrap"), Some("mica")]);
+    assert!(problems[0].message.contains("`wrap`"));
+    assert!(problems[0].message.contains("switch"));
+    assert!(problems[1].message.contains("`mica`"));
+    assert!(
+        crate::settings::settings::diagnose(&crate::settings::Settings::default().render())
+            .is_empty()
+    );
+}

@@ -581,3 +581,4 @@ settings-note-appearance = Le modifiche vengono applicate subito. Il tema segue 
 settings-note-editor = Queste opzioni influenzano la visualizzazione e la modifica dei documenti: a capo, rientro e file di grandi dimensioni.
 settings-note-window = Lingua, barra laterale e aspetto della finestra vengono ricordati per il prossimo avvio.
 settings-note-keys = Le scorciatoie sono attive quando un documento ha il fuoco. Un conflitto viene sostituito solo dopo la conferma.
+settings-line-error = Riga { $line }: { $message }

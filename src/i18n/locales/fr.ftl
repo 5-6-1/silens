@@ -582,3 +582,4 @@ settings-note-appearance = Les modifications s’appliquent immédiatement. Le t
 settings-note-editor = Ces options déterminent l’affichage et l’édition des documents : retour à la ligne, indentation et fichiers volumineux.
 settings-note-window = La langue, la barre latérale et l’apparence de la fenêtre sont mémorisées pour le prochain lancement.
 settings-note-keys = Les raccourcis s’appliquent lorsqu’un document a le focus. Un conflit n’est remplacé qu’après confirmation.
+settings-line-error = Ligne { $line } : { $message }

@@ -83,3 +83,30 @@ fn restoring_defaults_backs_up_the_file_and_keeps_the_interface_language() {
         });
     });
 }
+
+#[test]
+fn a_refused_reload_records_the_bad_lines_and_a_good_one_clears_them() {
+    let path = temp_file("diagnostics");
+    crate::i18n::with_locale(Locale::En, || {
+        crate::settings::settings::with_test_path(path.clone(), || {
+            let mut original = Settings::default_for(Locale::En);
+            original.font_size = 23.0;
+            original.wrap = false;
+            original.save();
+            let mut app = crate::App::new();
+            app.settings = original.clone();
+            let broken = "# silens settings v2\n[Window]\nfont_size = 23\nwrap = 12\nmica = 4\n";
+            std::fs::write(&path, broken).unwrap();
+            assert!(!app.reload_settings());
+            assert_eq!(app.settings.font_size, 23.0);
+            assert!(!app.settings.wrap);
+            let lines: Vec<usize> =
+                app.settings_page.diagnostics.iter().map(|problem| problem.line).collect();
+            assert_eq!(lines, vec![4, 5]);
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), broken);
+            std::fs::write(&path, original.render()).unwrap();
+            assert!(app.reload_settings());
+            assert!(app.settings_page.diagnostics.is_empty());
+        });
+    });
+}

@@ -581,3 +581,4 @@ settings-note-appearance = As alterações são aplicadas na hora. O tema segue 
 settings-note-editor = Estas opções afetam como os documentos são exibidos e editados, incluindo quebra de linha, indentação e arquivos grandes.
 settings-note-window = O idioma, a barra lateral e a aparência da janela são lembrados para a próxima inicialização.
 settings-note-keys = Os atalhos valem enquanto um documento está em foco. Um conflito só é substituído depois da confirmação.
+settings-line-error = Linha { $line }: { $message }

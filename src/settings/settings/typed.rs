@@ -63,6 +63,74 @@ fn well_typed(key: &str, setting: &Setting) -> bool {
     }
 }
 
+/// One reason the text on disk cannot be used, tied to the line the reader wrote.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Problem {
+    pub(crate) line: usize,
+    pub(crate) key: Option<String>,
+    pub(crate) message: String,
+}
+
+/// Find the base key a broken source line belongs to, so the page can point at its row.
+fn line_key(text: &str, line: usize) -> Option<String> {
+    let raw = text.lines().nth(line.checked_sub(1)?)?.trim();
+    if raw.is_empty() || raw.starts_with('#') || raw.starts_with('[') {
+        return None;
+    }
+    let head = raw.split('=').next()?.trim();
+    let key = head.split('.').next()?.trim();
+    (!key.is_empty()).then(|| key.to_owned())
+}
+
+fn expected(field: &fields::Field) -> &'static str {
+    match field.kind {
+        fields::FieldKind::Switch => "a switch, true or false",
+        fields::FieldKind::Number { .. } => "a number",
+        fields::FieldKind::Text => "quoted text",
+        fields::FieldKind::Choice(_) => "text or a list of choices",
+    }
+}
+
+/// Check a whole document without applying any of it. Structural errors win; otherwise every
+/// setting with the wrong kind or an impossible choice is reported with its own line.
+pub(crate) fn diagnose(text: &str) -> Vec<Problem> {
+    let document = ConfigDocument::parse(text);
+    if !document.errors.is_empty() {
+        return document
+            .errors
+            .into_iter()
+            .map(|error| Problem {
+                key: line_key(text, error.line),
+                line: error.line,
+                message: error.message,
+            })
+            .collect();
+    }
+    let mut problems = Vec::new();
+    for section in &document.sections {
+        for item in &section.items {
+            let Item::Setting(setting) = item else { continue };
+            let key = setting.key.as_str();
+            if let Some(field) = fields::find(key) {
+                if fields::from_setting(field, setting).is_none() {
+                    problems.push(Problem {
+                        line: setting.line,
+                        key: Some(key.to_owned()),
+                        message: format!("`{key}` expects {}", expected(field)),
+                    });
+                }
+            } else if !well_typed(key, setting) {
+                problems.push(Problem {
+                    line: setting.line,
+                    key: Some(key.to_owned()),
+                    message: format!("`{key}` has the wrong kind of value"),
+                });
+            }
+        }
+    }
+    problems
+}
+
 /// Read a file that starts with [`HEADER`]. `None` means it has an error and must not be used.
 pub(super) fn parse(text: &str) -> Option<Settings> {
     let document = ConfigDocument::parse(text);

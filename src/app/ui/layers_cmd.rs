@@ -114,8 +114,13 @@ impl crate::App {
     /// Read the settings file again, profiles and all, and rebuild what depends on it.
     pub(crate) fn reload_settings(&mut self) -> bool {
         let Ok(settings) = Settings::try_load() else {
+            let text = crate::settings::settings::path()
+                .and_then(|path| std::fs::read_to_string(path).ok())
+                .unwrap_or_default();
+            self.settings_page.diagnostics = crate::settings::settings::diagnose(&text);
             return false;
         };
+        self.settings_page.diagnostics.clear();
         self.settings = settings;
         crate::i18n::set_locale(crate::i18n::resolve(&self.settings.lang));
         let mut values = crate::app::startup::config_defaults();

@@ -20,6 +20,7 @@ pub(crate) struct SettingsPage {
     pub(crate) pending_shortcut: Option<super::settings_shortcuts::ShortcutPrompt>,
     pub(crate) outline: super::settings_outline::Outline,
     pub(crate) watch: super::settings_watch::Watch,
+    pub(crate) diagnostics: Vec<crate::settings::settings::Problem>,
 }
 
 impl App {
@@ -98,6 +99,7 @@ impl App {
         if let Some(status) = &self.settings_page.status {
             ui.colored_label(theme::active().text2, status);
         }
+        super::settings_diagnostics::show(ui, &self.settings_page.diagnostics);
         ui.separator();
 
         let query = self.settings_page.query.trim().to_lowercase();
