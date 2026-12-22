@@ -3,6 +3,9 @@
 use crate::settings::settings::fields::{self, Field, FieldId, FieldKind, Value};
 use crate::*;
 
+#[path = "settings_number.rs"]
+mod settings_number;
+
 pub(super) fn theme_label(code: &str) -> String {
     match code {
         "light" => i18n::t("view-theme-light"),
@@ -24,12 +27,7 @@ pub(super) fn field_control(
             response.changed()
         }
         (FieldKind::Number { min, max, step }, Value::Number(number)) => {
-            ui.label(label);
-            let response = ui.add(egui::Slider::new(number, *min..=*max).step_by(*step));
-            if focus {
-                response.request_focus();
-            }
-            response.changed()
+            settings_number::number_control(ui, field, label, number, (*min, *max, *step), focus)
         }
         (FieldKind::Choice(set), Value::Text(choice)) => {
             let before = choice.clone();

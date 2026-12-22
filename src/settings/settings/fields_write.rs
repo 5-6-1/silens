@@ -48,6 +48,9 @@ pub(crate) fn write_line(field: &Field, settings: &Settings, out: &mut String) {
 /// Append the hints that belong to a field just written: placeholder, picker, folder/file choice.
 /// They are properties of the same key, not settings of their own, and never change its value.
 pub(crate) fn write_hints(field: &Field, out: &mut String) {
+    if let Some(unit) = field.unit() {
+        out.push_str(&format!("{}.unit = {}\n", field.key, conf::quote(unit)));
+    }
     if let Some(key) = field.placeholder_key() {
         out.push_str(&format!("{}.show = {}\n", field.key, conf::quote(&crate::i18n::t(key))));
     }

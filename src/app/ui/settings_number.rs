@@ -1,0 +1,145 @@
+//! Number rows: − value + stepper, direct entry, and a refused value that never reaches settings.
+
+use crate::configure::conf;
+use crate::settings::settings::fields::{Field, FieldId};
+use crate::*;
+
+#[derive(Clone, Default)]
+struct Editing {
+    text: String,
+    error: Option<String>,
+    focused: bool,
+}
+
+fn editing_id(field: &Field) -> egui::Id {
+    egui::Id::unique(("settings-number", field.key))
+}
+
+/// Integral built-ins store integers; font size and sidebar width store fractions.
+fn wants_whole(field: &Field) -> bool {
+    !matches!(field.id, FieldId::FontSize | FieldId::SidebarWidth)
+}
+
+fn range_error(min: f64, max: f64, whole: bool) -> String {
+    let key = if whole { "settings-number-whole" } else { "settings-number-range" };
+    i18n::tf(
+        key,
+        &[
+            ("min", i18n::Val::Str(conf::number_literal(min))),
+            ("max", i18n::Val::Str(conf::number_literal(max))),
+        ],
+    )
+}
+
+fn parse(text: &str, min: f64, max: f64, whole: bool) -> Option<f64> {
+    let value = text.trim().parse::<f64>().ok()?;
+    if !value.is_finite() || value < min || value > max || (whole && value.fract() != 0.0) {
+        return None;
+    }
+    Some(value)
+}
+
+fn step_target(current: f64, direction: i32, min: f64, max: f64, step: f64) -> Option<f64> {
+    if !(step > 0.0 && step.is_finite()) {
+        return None;
+    }
+    let next = (current + f64::from(direction) * step).clamp(min, max);
+    ((next - current).abs() > f64::EPSILON).then_some(next)
+}
+
+/// Draw a bounded number row and report whether a committed value changed.
+pub(super) fn number_control(
+    ui: &mut egui::Ui, field: &Field, label: &str, value: &mut f64, bounds: (f64, f64, f64),
+    focus: bool,
+) -> bool {
+    let (min, max, step) = bounds;
+    let id = editing_id(field);
+    let mut edit = ui.ctx().data(|data| data.get_temp::<Editing>(id)).unwrap_or_default();
+    let was_focused = edit.focused;
+    if !was_focused {
+        edit.text = conf::number_literal(*value);
+    }
+    let whole = wants_whole(field);
+    let mut changed = false;
+    let mut step_direction = 0;
+    let mut text_focused = false;
+
+    ui.horizontal(|ui| {
+        ui.label(label);
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let can_up = step_target(*value, 1, min, max, step).is_some();
+            if ui.add_enabled(can_up, egui::Button::new("+")).clicked() {
+                step_direction = 1;
+            }
+            let can_down = step_target(*value, -1, min, max, step).is_some();
+            if ui.add_enabled(can_down, egui::Button::new("−")).clicked() {
+                step_direction = -1;
+            }
+            if let Some(unit) = field.unit() {
+                ui.label(unit);
+            }
+            let response = ui.add(
+                egui::TextEdit::singleline(&mut edit.text).id(id.with("input")).desired_width(72.0),
+            );
+            if focus {
+                response.request_focus();
+            }
+            if response.gained_focus() {
+                edit.error = None;
+            }
+            let (enter, escape) = ui.ctx().input(|input| {
+                (input.key_pressed(egui::Key::Enter), input.key_pressed(egui::Key::Escape))
+            });
+            let enter = enter && (response.has_focus() || response.lost_focus());
+            let escape = escape && response.has_focus();
+            if was_focused && (enter || escape || response.lost_focus()) {
+                if escape {
+                    edit.text = conf::number_literal(*value);
+                    edit.error = None;
+                } else {
+                    match parse(&edit.text, min, max, whole) {
+                        Some(next) => {
+                            if next != *value {
+                                *value = next;
+                                changed = true;
+                            }
+                            edit.error = None;
+                        }
+                        None => edit.error = Some(range_error(min, max, whole)),
+                    }
+                    edit.text = conf::number_literal(*value);
+                }
+                if enter || escape {
+                    response.surrender_focus();
+                }
+                edit.focused = false;
+                text_focused = false;
+            } else {
+                edit.focused = response.has_focus();
+                text_focused = edit.focused;
+            }
+        });
+    });
+
+    if step_direction != 0
+        && let Some(next) = step_target(*value, step_direction, min, max, step)
+    {
+        *value = next;
+        changed = true;
+        edit.text = conf::number_literal(next);
+        edit.error = None;
+        if !text_focused {
+            edit.focused = false;
+        }
+    }
+
+    if let Some(message) = &edit.error {
+        ui.colored_label(ui.visuals().error_fg_color, message);
+    }
+    ui.ctx().data_mut(|data| data.insert_temp(id, edit));
+    changed
+}
+
+#[cfg(test)]
+#[path = "settings_number_tests.rs"]
+mod tests;
