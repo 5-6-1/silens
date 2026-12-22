@@ -88,6 +88,7 @@ fn escape_and_outside_clicks_close_without_changing_the_value() {
         assert!(text_position(&opened, "   Dark").is_some());
         let _ = frame(&ctx, &mut app, key(Key::Escape));
         assert_eq!(app.settings.theme, "light");
+        assert!(app.settings_page.open, "closing the list must not close the settings page");
         let closed = frame(&ctx, &mut app, Vec::new());
         assert!(text_position(&closed, "   Dark").is_none(), "Escape closed the list");
 

@@ -3,12 +3,14 @@
 //! It is deliberately thin: every control goes through the same setter the menus use and
 //! saves the same `settings.conf`.  Nothing here is a second configuration store.
 
-use super::settings_controls::{dropdown, field_control};
+use super::settings_controls::{dropdown, dropdown_open, field_control};
 use super::settings_search::{GROUPS, Hit, first_hit, group_of};
 use crate::settings::settings::fields::{self, Field, FieldId};
 use crate::settings::{KeyMode, Settings};
 use crate::*;
 
+#[path = "settings_escape.rs"]
+mod settings_escape;
 #[derive(Default)]
 pub(crate) struct SettingsPage {
     pub(crate) open: bool,
@@ -22,7 +24,6 @@ pub(crate) struct SettingsPage {
     pub(crate) watch: super::settings_watch::Watch,
     pub(crate) diagnostics: Vec<crate::settings::settings::Problem>,
 }
-
 impl App {
     /// The two settings commands act on values, never on the menu itself.
     pub(crate) fn settings_action(&mut self, action: Action) {
@@ -44,7 +45,8 @@ impl App {
 
     pub(crate) fn settings_page(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         super::settings_watch::poll(self, ctx);
-        super::settings_shortcuts::capture(self, ctx);
+        let recorded_key = super::settings_shortcuts::capture(self, ctx);
+        let list_has_escape = dropdown_open(ctx);
         let mut close = false;
         let mut reload = false;
         let mut ask_defaults = false;
@@ -203,6 +205,9 @@ impl App {
                 i18n::t("settings-reload-failed")
             });
         }
+        if settings_escape::closes_page(self, ctx, recorded_key, list_has_escape) {
+            close = true;
+        }
         if close {
             self.close_settings();
         }
@@ -330,7 +335,6 @@ fn keymode_label(mode: KeyMode) -> String {
         KeyMode::Helix => "Helix".to_owned(),
     }
 }
-
 fn group_note(ui: &mut egui::Ui, group: &str) {
     if let Some(note) = crate::settings::settings::notes::text(group) {
         super::settings_note::show(ui, &note);

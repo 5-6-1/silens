@@ -78,6 +78,12 @@ fn dropdown_memory_id() -> egui::Id {
     egui::Id::unique("silens/settings-dropdown")
 }
 
+/// Whether Escape belongs to a floating list rather than to the settings page behind it.
+pub(super) fn dropdown_open(ctx: &egui::Context) -> bool {
+    ctx.data(|data| data.get_temp::<DropdownMemory>(dropdown_memory_id()))
+        .is_some_and(|memory| memory.open.is_some())
+}
+
 /// A single-choice button with a floating list: above when there is no room below, keyboard
 /// driven, and closed by Escape or a click outside. Returns the picked index, if any.
 pub(super) fn dropdown(

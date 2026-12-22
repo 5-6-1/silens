@@ -18,21 +18,23 @@ pub(super) fn any_hit(app: &App, hit: &dyn Fn(&str) -> bool) -> bool {
     })
 }
 
-pub(super) fn capture(app: &mut App, ctx: &egui::Context) {
-    let Some(name) = app.settings_page.recording else { return };
+/// Take a key for the row being recorded. Returns whether the keystroke belonged to
+/// recording, so the page must not also treat it as its own Escape.
+pub(super) fn capture(app: &mut App, ctx: &egui::Context) -> bool {
+    let Some(name) = app.settings_page.recording else { return false };
     let Some((key, modifiers)) = ctx.input(|input| {
         input.events.iter().rev().find_map(|event| match event {
             egui::Event::Key { key, pressed: true, modifiers, .. } => Some((*key, *modifiers)),
             _ => None,
         })
     }) else {
-        return;
+        return false;
     };
     if key == egui::Key::Escape && !modifiers.command && !modifiers.alt && !modifiers.shift {
         app.settings_page.recording = None;
-        return;
+        return true;
     }
-    let Some(chord) = chord_text(key, modifiers) else { return };
+    let Some(chord) = chord_text(key, modifiers) else { return true };
     let other = app
         .settings
         .keys
@@ -46,6 +48,7 @@ pub(super) fn capture(app: &mut App, ctx: &egui::Context) {
         app.settings.keys.insert(name.to_owned(), chord);
         app.persist();
     }
+    true
 }
 
 fn chord_text(key: egui::Key, modifiers: egui::Modifiers) -> Option<String> {

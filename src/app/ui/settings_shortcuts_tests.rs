@@ -97,6 +97,7 @@ fn escape_stops_recording_without_touching_a_binding() {
         let _ = frame(&ctx, &mut app, chord(Key::Escape, Modifiers::NONE));
         assert_eq!(app.settings_page.recording, None);
         assert_eq!(app.settings.keys.get("save").map(String::as_str), Some("ctrl+s"));
+        assert!(app.settings_page.open, "cancelling the recording keeps the page open");
     });
 }
 
