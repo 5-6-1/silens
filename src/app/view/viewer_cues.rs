@@ -98,11 +98,19 @@ pub(crate) fn caret_x(
     } else {
         doc.row_chunk(line, base_byte, column_in.saturating_add(1)).0
     };
-    let chunk_start = match settings.wrap() {
-        Some(map) => map.chunk_of(column, &line_text).1,
-        None => 0,
+    // A caret on a plain wrapped row measures from the start of the shared layout's chunk.
+    let chunk_start = if base == 0 {
+        settings
+            .wrap()
+            .map(|map| {
+                let layout =
+                    super::visual_row::VisualLayout::new(doc, Some(map), map.metrics(), usize::MAX);
+                layout.chunk_at(&line_text, column).1.first.get()
+            })
+            .unwrap_or(0)
+    } else {
+        0
     };
-    let chunk_start = if base == 0 { chunk_start } else { 0 };
     // The drawn glyphs decide, not a sum of advances: egui rounds every glyph's position, so a
     // prefix's total width drifts from where its last glyph lands and the block sat beside the
     // character instead of on it. `offset` reads the same galley the row is painted from.

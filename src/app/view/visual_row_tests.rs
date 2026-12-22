@@ -73,6 +73,19 @@ fn a_visual_line_resolves_through_wrap_and_carries_its_cells() {
 }
 
 #[test]
+fn a_column_finds_the_same_chunk_as_its_visual_line() {
+    let text = "ab中文字cd🙂e 下一行abc";
+    let (doc, map) = wrapped_doc(text, 22.0);
+    let layout = layout(&doc, Some(&map));
+    for column in 0..=text.chars().count() {
+        let (chunk, cells) = layout.chunk_at(text, column);
+        let line = layout.at(Mapping::new(Some(&map), None), Visual::of(chunk), text);
+        assert_eq!(cells, line.cells);
+        assert!(cells.first.get() <= column, "{column} falls inside its chunk");
+    }
+}
+
+#[test]
 fn a_fold_moves_a_visual_line_to_its_next_visible_row() {
     let doc = Doc::new("aa\nbbb\ncccc\nddd".to_owned());
     let mut folds = Folds::default();

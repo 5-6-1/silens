@@ -126,6 +126,16 @@ impl VisualLayout {
         )
     }
 
+    /// The chunk holding `column` of `row_text`, and the cells that chunk shows.
+    pub(crate) fn chunk_at(&self, row_text: &str, column: usize) -> (usize, RowCells) {
+        let Some(usable) = self.key.usable.map(f32::from_bits) else {
+            return (0, self.cells(row_text, 0));
+        };
+        let starts = super::wrap::chunk_starts(row_text, usable, self.metrics);
+        let chunk = super::wrap::chunk_at(&starts, column);
+        (chunk, self.cells(row_text, chunk))
+    }
+
     /// Resolve a visual line through `mapping` and describe the cells it shows.
     pub(crate) fn at<'a>(
         &self, mapping: Mapping<'_>, visual: Visual, row_text: &'a str,

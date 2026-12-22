@@ -66,6 +66,11 @@ pub(crate) fn chunk_starts(line: &str, usable: f32, metrics: Metrics) -> Vec<usi
     starts
 }
 
+/// The chunk holding `column`: the last boundary not past it, or the first chunk.
+pub(crate) fn chunk_at(starts: &[usize], column: usize) -> usize {
+    starts.iter().rposition(|start| *start <= column).unwrap_or(0)
+}
+
 /// How many visual lines one logical row occupies.
 pub(crate) fn visual_lines(line: &str, usable: f32, metrics: Metrics) -> usize {
     chunk_starts(line, usable, metrics).len()

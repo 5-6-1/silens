@@ -273,15 +273,8 @@ impl WrapMap {
     pub(crate) fn visual_of(&self, row: usize, column: usize, line: &str) -> usize {
         let first = self.first_visual(row);
         let chunks = wrap::chunk_starts(line, self.usable, self.metrics);
-        let chunk = chunks.iter().rposition(|start| *start <= column).unwrap_or(0);
+        let chunk = wrap::chunk_at(&chunks, column);
         first + chunk
-    }
-
-    /// The chunk a column falls in, and the character index that chunk starts at.
-    pub(crate) fn chunk_of(&self, column: usize, line: &str) -> (usize, usize) {
-        let chunks = wrap::chunk_starts(line, self.usable, self.metrics);
-        let chunk = chunks.iter().rposition(|start| *start <= column).unwrap_or(0);
-        (chunk, chunks.get(chunk).copied().unwrap_or(0))
     }
 }
 
