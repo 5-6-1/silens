@@ -98,6 +98,19 @@ impl crate::App {
         self.settings_page.status = None;
     }
 
+    /// Leave Settings for a document without touching that document's focus.
+    pub(crate) fn leave_settings(&mut self) {
+        self.settings_page.open = false;
+        self.settings_page.recording = None;
+        self.settings_page.pending_shortcut = None;
+    }
+
+    /// The settings tab's own close button: also hand focus back to the document.
+    pub(crate) fn close_settings(&mut self) {
+        self.leave_settings();
+        self.focus_editor = true;
+    }
+
     /// Read the settings file again, profiles and all, and rebuild what depends on it.
     pub(crate) fn reload_settings(&mut self) -> bool {
         let Ok(settings) = Settings::try_load() else {

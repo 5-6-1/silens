@@ -57,6 +57,9 @@ impl App {
         if index >= self.tabs.len() {
             return;
         }
+        // Coming back to a document means leaving the special settings tab, just as clicking
+        // between documents normally switches the foreground.  Any unfinished recording ends.
+        self.leave_settings();
         self.render = None;
         if !self.state.get(index).is_some_and(|state| state.file.unread) {
             self.active = index;

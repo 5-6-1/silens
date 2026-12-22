@@ -71,6 +71,7 @@ impl App {
             if self.state.get(index).is_some_and(|state| state.file.unread) {
                 reuse = Some(index);
             } else {
+                self.leave_settings();
                 self.active = index;
                 // The tab already knows which side it is on; forcing the edit side here switched
                 // a PNG to 默认 (its bytes as text) just because the reader asked for it twice.
@@ -134,6 +135,7 @@ impl App {
                     Ok(()) => {
                         let huge = doc.size() > MAX_EDIT_BYTES as u64;
                         crate::timing("file loaded");
+                        self.leave_settings();
                         self.tabs.push(doc);
                         self.state.push(TabState::default());
                         self.active = self.tabs.len() - 1;

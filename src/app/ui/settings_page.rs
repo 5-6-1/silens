@@ -172,10 +172,7 @@ impl App {
             });
         }
         if close {
-            self.settings_page.open = false;
-            self.settings_page.recording = None;
-            self.settings_page.pending_shortcut = None;
-            self.focus_editor = true;
+            self.close_settings();
         }
     }
 

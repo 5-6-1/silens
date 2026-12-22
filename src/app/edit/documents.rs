@@ -54,6 +54,7 @@ impl App {
     }
 
     pub(crate) fn new_untitled(&mut self) {
+        self.leave_settings();
         self.tabs.push(Document::untitled());
         let mut state = TabState::default();
         state.file.untitled = true;

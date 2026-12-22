@@ -43,6 +43,7 @@ impl App {
         let source = Source::Indirect(Box::new(parent.clone()), member.name.clone());
         let display = source.display();
         if let Some(index) = self.tabs.iter().position(|doc| doc.source().display() == display) {
+            self.leave_settings();
             self.active = index;
             self.render = None;
             return;
@@ -68,6 +69,7 @@ impl App {
             return;
         }
         let name = doc.name().to_owned();
+        self.leave_settings();
         self.tabs.push(doc);
         self.state.push(TabState::default());
         self.active = self.tabs.len() - 1;
