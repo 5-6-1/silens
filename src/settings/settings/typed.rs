@@ -297,6 +297,7 @@ pub(super) fn render(settings: &Settings) -> String {
         let modes = ["normal", "helix"].map(str::to_owned).to_vec();
         choice(&mut out, "key.mode", &modes, "helix");
     }
+    super::notes::write_guide(&mut out);
     out
 }
 

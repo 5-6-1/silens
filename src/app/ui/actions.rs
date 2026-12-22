@@ -73,7 +73,6 @@ impl App {
                 self.typography_changed = true;
                 self.persist();
             }
-            Action::Shortcuts => self.show_shortcuts = true,
             Action::Find => {
                 // A selection is what the reader wants to find: pre-fill, as editors do.
                 if let Some(selected) = self.selected_query() {

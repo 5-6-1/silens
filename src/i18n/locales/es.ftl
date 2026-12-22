@@ -581,4 +581,5 @@ settings-note-appearance = Los cambios se aplican en cuanto los haces. El tema s
 settings-note-editor = Estas opciones afectan a cómo se muestran y editan los documentos: ajuste de línea, sangría y archivos grandes.
 settings-note-window = El idioma, la barra lateral y el aspecto de la ventana se recuerdan para el próximo inicio.
 settings-note-keys = Las combinaciones se aplican cuando un documento tiene el foco. Una combinación en conflicto solo se sustituye tras confirmarlo.
+settings-guide = ¿Necesitas más ayuda? Consulta [Primeros pasos](https://github.com/5-6-1/silens/blob/main/README.md), la [documentación](https://github.com/5-6-1/silens/blob/main/docs/README.md) o [informa de un problema](https://github.com/5-6-1/silens/issues).
 settings-line-error = Línea { $line }: { $message }

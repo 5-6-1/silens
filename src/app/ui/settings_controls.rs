@@ -141,7 +141,8 @@ pub(super) fn dropdown(
     let mut popup_rect = egui::Rect::NOTHING;
     if drawn_open && !labels.is_empty() {
         let screen = ui.ctx().content_rect();
-        let width = response.rect.width().max(200.0);
+        // A third narrower than the button that opened it; long option lists wrap in their rows.
+        let width = response.rect.width() * 0.75;
         let row_h = 24.0;
         let list_h = (labels.len() as f32 * row_h + 12.0).min(260.0);
         let gap = 4.0;
@@ -194,6 +195,7 @@ pub(super) fn dropdown(
 fn choice_label(field: &Field, code: &str) -> String {
     match (field.id, code) {
         (FieldId::Theme, code) => theme_label(code),
+        (FieldId::ThemeName, "") => i18n::t("settings-shortcut-built-in"),
         (FieldId::Lang, "auto") => i18n::t("view-language-auto"),
         (FieldId::Lang, code) => i18n::Locale::from_code(code)
             .map(|locale| locale.name().to_owned())

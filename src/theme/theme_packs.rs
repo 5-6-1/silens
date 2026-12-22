@@ -57,7 +57,6 @@ fn folder() -> Option<PathBuf> {
 
 /// Every pack the menu offers: the built-in ones first, then whatever the reader put in the
 /// folder, sorted. The folder wins on a name collision, so a copy can be edited in place.
-#[cfg(test)]
 pub fn pack_names() -> Vec<String> {
     let mut names: Vec<String> =
         crate::theme_builtin::BUILT_IN.iter().map(|(name, _)| (*name).to_owned()).collect();
@@ -70,7 +69,6 @@ pub fn pack_names() -> Vec<String> {
 }
 
 /// The pack names the reader put in the folder.
-#[cfg(test)]
 fn folder_names() -> Vec<String> {
     let Some(folder) = folder() else {
         return Vec::new();

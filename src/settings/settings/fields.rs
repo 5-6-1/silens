@@ -32,6 +32,7 @@ pub(crate) enum FieldId {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum ChoiceSet {
     Theme,
+    ThemeName,
     Language,
     Renderer,
 }
@@ -140,7 +141,7 @@ pub(crate) const ALL: &[Field] = &[
     switch(FieldId::IndentTabs, "indent_tabs", false),
     choice_field(FieldId::Theme, "theme", ChoiceSet::Theme),
     choice_field(FieldId::Lang, "lang", ChoiceSet::Language),
-    text(FieldId::ThemeName, "theme_name"),
+    choice_field(FieldId::ThemeName, "theme_name", ChoiceSet::ThemeName),
     number(FieldId::Brightness, "brightness", -20.0, 20.0, 1.0, false),
     choice_field(FieldId::Renderer, "renderer", ChoiceSet::Renderer),
     text_always(FieldId::FontFile, "font_file"),
@@ -175,6 +176,11 @@ pub(crate) fn find(key: &str) -> Option<&'static Field> {
 pub(crate) fn options(set: ChoiceSet) -> Vec<String> {
     match set {
         ChoiceSet::Theme => ["system", "light", "dark"].map(str::to_owned).to_vec(),
+        ChoiceSet::ThemeName => {
+            let mut out = vec![String::new()];
+            out.extend(crate::theme::pack_names());
+            out
+        }
         ChoiceSet::Language => {
             let mut out = vec!["auto".to_owned()];
             out.extend(crate::i18n::ALL.iter().map(|locale| locale.code().to_owned()));

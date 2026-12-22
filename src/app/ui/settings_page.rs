@@ -144,7 +144,7 @@ impl App {
                                     titled = true;
                                 }
                                 if !noted {
-                                    group_note(ui, group);
+                                    super::settings_note::group(ui, group);
                                     noted = true;
                                 }
                                 let focus = target == Some(Hit::Field(field.id));
@@ -162,7 +162,7 @@ impl App {
                                     );
                                 }
                                 if !noted {
-                                    group_note(ui, group);
+                                    super::settings_note::group(ui, group);
                                 }
                                 if pinned || hit("key") || hit(i18n::t("view-keymode").as_str()) {
                                     keymode_row(self, ui, target == Some(Hit::KeyMode));
@@ -173,6 +173,7 @@ impl App {
                         if category.is_none() {
                             super::settings_config::rows(self, ui, &hit, target);
                         }
+                        super::settings_note::guide(ui);
                     });
                 });
             self.settings_page.outline.observe(
@@ -335,12 +336,6 @@ fn keymode_label(mode: KeyMode) -> String {
         KeyMode::Helix => "Helix".to_owned(),
     }
 }
-fn group_note(ui: &mut egui::Ui, group: &str) {
-    if let Some(note) = crate::settings::settings::notes::text(group) {
-        super::settings_note::show(ui, &note);
-    }
-}
-
 #[cfg(test)]
 #[path = "settings_page_tests.rs"]
 mod tests;

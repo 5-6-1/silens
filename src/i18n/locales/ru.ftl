@@ -627,4 +627,5 @@ settings-note-appearance = Изменения применяются сразу.
 settings-note-editor = Эти параметры определяют отображение и правку документов: перенос строк, отступы и большие файлы.
 settings-note-window = Язык, боковая панель и оформление окна сохраняются для следующего запуска.
 settings-note-keys = Сочетания клавиш действуют, когда фокус в документе. Конфликт заменяется только после подтверждения.
+settings-guide = Нужна помощь? Смотрите [Начало работы](https://github.com/5-6-1/silens/blob/main/README.md), [документацию](https://github.com/5-6-1/silens/blob/main/docs/README.md) или [сообщите о проблеме](https://github.com/5-6-1/silens/issues).
 settings-line-error = Строка { $line }: { $message }

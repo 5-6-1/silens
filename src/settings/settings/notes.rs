@@ -19,7 +19,17 @@ pub(crate) fn text(group: &str) -> Option<String> {
     Some(crate::i18n::t(KEYS[index]))
 }
 
+/// The closing Markdown guide: links to the reader's documentation and issue tracker.
+pub(crate) fn guide() -> String {
+    crate::i18n::t("settings-guide")
+}
+
 /// Append a group's note as a `##` block.
 pub(crate) fn write(out: &mut String, index: usize) {
     out.push_str(&format!("## {}\n\n", crate::i18n::t(KEYS[index])));
+}
+
+/// Append the closing guide as one more `##` Markdown line at the very end of the file.
+pub(crate) fn write_guide(out: &mut String) {
+    out.push_str(&format!("\n## {}\n", guide()));
 }

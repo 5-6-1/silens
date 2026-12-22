@@ -178,10 +178,13 @@ impl App {
             self.middle_strip(ui, &mut action);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.add_space(8.0);
-                let help =
-                    ui.add(egui::Button::new(egui::RichText::new("?").size(13.0)).frame(false));
-                if help.on_hover_text(i18n::t("menu-help_hint")).clicked() {
-                    action = Some(Action::Shortcuts);
+                let gear = ui.allocate_response(egui::vec2(24.0, 24.0), egui::Sense::click());
+                if gear.hovered() {
+                    ui.painter().rect_filled(gear.rect, theme::radius_sm(), theme::hover());
+                }
+                super::icons::paint(ui.painter(), gear.rect, Glyph::Settings, theme::text2());
+                if gear.on_hover_text(i18n::t("settings-title")).clicked() {
+                    action = Some(Action::OpenSettings);
                 }
                 ui.add_space(6.0);
                 // No render/edit switch: picking a configuration *is* picking the side.

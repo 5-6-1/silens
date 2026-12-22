@@ -9,6 +9,7 @@ use super::*;
 pub(crate) mod actions;
 pub(crate) mod appearance;
 pub(crate) mod busy;
+pub(crate) mod caption_buttons;
 pub(crate) mod complete;
 pub(crate) mod complete_keys;
 pub(crate) mod complete_view;

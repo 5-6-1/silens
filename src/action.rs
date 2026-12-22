@@ -28,7 +28,6 @@ pub(crate) enum Action {
     FoldBlock,
     UnfoldAll,
     Wrap,
-    Shortcuts,
     Find,
     Goto,
 }

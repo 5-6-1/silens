@@ -15,7 +15,6 @@ fn an_empty_window_survives_the_commands_that_need_no_dialog() {
         crate::Action::FoldBlock,
         crate::Action::UnfoldAll,
         crate::Action::Wrap,
-        crate::Action::Shortcuts,
         crate::Action::Find,
         crate::Action::Goto,
         crate::Action::Rename,

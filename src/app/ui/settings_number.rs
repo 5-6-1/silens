@@ -14,7 +14,6 @@ struct Editing {
 #[derive(Clone, Copy)]
 struct RowState {
     id: egui::Id,
-    unit: Option<&'static str>,
     whole: bool,
 }
 
@@ -59,7 +58,7 @@ pub(super) fn number_control(
     ui: &mut egui::Ui, field: &Field, label: &str, value: &mut f64, bounds: (f64, f64, f64),
     focus: bool,
 ) -> bool {
-    let row = RowState { id: editing_id(field), unit: field.unit(), whole: wants_whole(field) };
+    let row = RowState { id: editing_id(field), whole: wants_whole(field) };
     number_row(ui, row, label, value, bounds, focus)
 }
 
@@ -69,11 +68,8 @@ pub(crate) fn parameter_control(
     ui: &mut egui::Ui, index: usize, key: &'static str, label: &str, value: &mut f64,
     bounds: (f64, f64, f64), focus: bool,
 ) -> bool {
-    let row = RowState {
-        id: egui::Id::unique(("settings-parameter-number", index, key)),
-        unit: None,
-        whole: false,
-    };
+    let row =
+        RowState { id: egui::Id::unique(("settings-parameter-number", index, key)), whole: false };
     number_row(ui, row, label, value, bounds, focus)
 }
 
@@ -81,7 +77,7 @@ fn number_row(
     ui: &mut egui::Ui, row: RowState, label: &str, value: &mut f64, bounds: (f64, f64, f64),
     focus: bool,
 ) -> bool {
-    let RowState { id, unit, whole } = row;
+    let RowState { id, whole } = row;
     let (min, max, step) = bounds;
     let mut edit = ui.ctx().data(|data| data.get_temp::<Editing>(id)).unwrap_or_default();
     let was_focused = edit.focused;
@@ -93,62 +89,78 @@ fn number_row(
     let mut text_focused = false;
     let mut reset_caret = false;
 
-    ui.horizontal(|ui| {
-        ui.label(label);
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let can_up = step_target(*value, 1, min, max, step).is_some();
-            if ui.add_enabled(can_up, egui::Button::new("+")).clicked() {
-                step_direction = 1;
+    let narrow = ui.available_width() < 250.0;
+    ui.vertical(|ui| {
+        if narrow {
+            ui.add(egui::Label::new(label).truncate());
+        }
+        ui.horizontal(|ui| {
+            if !narrow {
+                ui.add(egui::Label::new(label).truncate());
             }
-            let can_down = step_target(*value, -1, min, max, step).is_some();
-            if ui.add_enabled(can_down, egui::Button::new("−")).clicked() {
-                step_direction = -1;
-            }
-            if let Some(unit) = unit {
-                ui.label(unit);
-            }
-            let response = ui.add(
-                egui::TextEdit::singleline(&mut edit.text).id(id.with("input")).desired_width(72.0),
-            );
-            if focus {
-                response.request_focus();
-            }
-            if response.gained_focus() {
-                edit.error = None;
-            }
-            let (enter, escape) = ui.ctx().input(|input| {
-                (input.key_pressed(egui::Key::Enter), input.key_pressed(egui::Key::Escape))
-            });
-            let enter = enter && (response.has_focus() || response.lost_focus());
-            let escape = escape && (response.has_focus() || response.lost_focus());
-            if was_focused && (enter || escape || response.lost_focus()) {
-                if escape {
-                    edit.text = conf::number_literal(*value);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                // Right-to-left insertion: plus sits on the right, then the number, then minus,
+                // so the row reads `− 13 +` on every width.
+                let can_up = step_target(*value, 1, min, max, step).is_some();
+                if ui
+                    .add_enabled(can_up, egui::Button::new("+").min_size(egui::vec2(24.0, 20.0)))
+                    .clicked()
+                {
+                    step_direction = 1;
+                }
+                let input_width = (ui.available_width() - 58.0).clamp(36.0, 72.0);
+                let response = ui.add(
+                    egui::TextEdit::singleline(&mut edit.text)
+                        .id(id.with("input"))
+                        .desired_width(input_width),
+                );
+                let can_down = step_target(*value, -1, min, max, step).is_some();
+                if ui
+                    .add_enabled(can_down, egui::Button::new("−").min_size(egui::vec2(24.0, 20.0)))
+                    .clicked()
+                {
+                    step_direction = -1;
+                }
+                if focus {
+                    response.request_focus();
+                }
+                if response.gained_focus() {
                     edit.error = None;
-                    reset_caret = true;
-                } else {
-                    match parse(&edit.text, min, max, whole) {
-                        Some(next) => {
-                            if next != *value {
-                                *value = next;
-                                changed = true;
+                }
+                let (enter, escape) = ui.ctx().input(|input| {
+                    (input.key_pressed(egui::Key::Enter), input.key_pressed(egui::Key::Escape))
+                });
+                let enter = enter && (response.has_focus() || response.lost_focus());
+                let escape = escape && (response.has_focus() || response.lost_focus());
+                if was_focused && (enter || escape || response.lost_focus()) {
+                    if escape {
+                        edit.text = conf::number_literal(*value);
+                        edit.error = None;
+                        reset_caret = true;
+                    } else {
+                        match parse(&edit.text, min, max, whole) {
+                            Some(next) => {
+                                if next != *value {
+                                    *value = next;
+                                    changed = true;
+                                }
+                                edit.error = None;
                             }
-                            edit.error = None;
+                            None => edit.error = Some(range_error(min, max, whole)),
                         }
-                        None => edit.error = Some(range_error(min, max, whole)),
+                        edit.text = conf::number_literal(*value);
+                        reset_caret = true;
                     }
-                    edit.text = conf::number_literal(*value);
-                    reset_caret = true;
+                    if enter || escape {
+                        response.surrender_focus();
+                    }
+                    edit.focused = false;
+                    text_focused = false;
+                } else {
+                    edit.focused = response.has_focus();
+                    text_focused = edit.focused;
                 }
-                if enter || escape {
-                    response.surrender_focus();
-                }
-                edit.focused = false;
-                text_focused = false;
-            } else {
-                edit.focused = response.has_focus();
-                text_focused = edit.focused;
-            }
+            });
         });
     });
 

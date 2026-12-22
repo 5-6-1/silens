@@ -26,7 +26,7 @@ pub use system::system_prefers_light;
 mod derived;
 
 pub use packs::{
-    BRIGHTNESS_MAX, BRIGHTNESS_MIN, Choice, active, begin_frame, is_dark, set_dark,
+    BRIGHTNESS_MAX, BRIGHTNESS_MIN, Choice, active, begin_frame, is_dark, pack_names, set_dark,
     snapshot_is_dark, use_choice, use_theme,
 };
 

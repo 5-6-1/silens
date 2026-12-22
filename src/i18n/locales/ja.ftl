@@ -488,4 +488,5 @@ settings-note-appearance = 変更はすぐに反映されます。テーマは�
 settings-note-editor = ここでは、折り返し・インデント・大きなファイルなど、文書の表示と編集の方法を設定します。
 settings-note-window = 言語、サイドバー、ウィンドウの外観は、次回起動時のために記憶されます。
 settings-note-keys = ショートカットは文書にフォーカスがあるときに有効です。競合する割り当ては確認後に置き換わります。
+settings-guide = 詳しくは[はじめに](https://github.com/5-6-1/silens/blob/main/README.md)、[ドキュメント](https://github.com/5-6-1/silens/blob/main/docs/README.md)をご覧いただくか、[問題を報告](https://github.com/5-6-1/silens/issues)してください。
 settings-line-error = { $line } 行目: { $message }

@@ -583,4 +583,5 @@ settings-note-appearance = **Changes here apply as soon as you make them.** Them
 settings-note-editor = **These options affect how documents are shown and edited**, including `wrap`, indentation, and large files.
 settings-note-window = **Language**, the sidebar, and window appearance are remembered for the next launch.
 settings-note-keys = Bindings apply while a document has focus. Recording replaces a conflicting binding only after you **confirm**.
+settings-guide = Need more help? Read [Getting started](https://github.com/5-6-1/silens/blob/main/README.md), the [documentation](https://github.com/5-6-1/silens/blob/main/docs/README.md), or [report a problem](https://github.com/5-6-1/silens/issues).
 settings-line-error = Line { $line }: { $message }

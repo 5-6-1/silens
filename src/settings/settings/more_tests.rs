@@ -33,9 +33,9 @@ fn a_pack_and_an_offset_survive_a_round_trip() {
 }
 
 #[test]
-fn an_empty_pack_name_is_no_pack_and_the_plain_file_mentions_neither() {
+fn an_empty_pack_name_is_no_pack_and_the_default_file_keeps_it_empty() {
     assert_eq!(Settings::parse("theme_name = \n").theme_name, None);
-    let text = Settings::default().render();
-    assert!(!text.contains("theme_name"), "{text}");
-    assert!(!text.contains("brightness"), "{text}");
+    let reread = Settings::parse(&Settings::default().render());
+    assert_eq!(reread.theme_name, None);
+    assert_eq!(reread.brightness, Settings::default().brightness);
 }

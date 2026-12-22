@@ -189,8 +189,9 @@ fn the_settings_file_writes_one_read_only_note_per_group_in_order() {
             Item::Setting(_) => None,
         })
         .collect();
-    let wanted: Vec<String> =
+    let mut wanted: Vec<String> =
         super::super::notes::KEYS.iter().map(|key| crate::i18n::t(key)).collect();
+    wanted.push(crate::i18n::t("settings-guide"));
     assert_eq!(notes, wanted);
     let appearance = text.find(&wanted[0]).expect("appearance note is written");
     let editor = text.find(&wanted[1]).expect("editor note is written");

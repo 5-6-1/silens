@@ -114,6 +114,20 @@ pub(crate) fn show(ui: &mut egui::Ui, note: &str) {
     ui.add_space(2.0);
 }
 
+/// One built-in group note from the same translated prose written into `settings.conf`.
+pub(crate) fn group(ui: &mut egui::Ui, group: &str) {
+    if let Some(note) = crate::settings::settings::notes::text(group) {
+        show(ui, &note);
+    }
+}
+
+/// The closing guide, beneath the last setting, with clickable documentation and issue links.
+pub(crate) fn guide(ui: &mut egui::Ui) {
+    ui.add_space(12.0);
+    ui.separator();
+    show(ui, &crate::settings::settings::notes::guide());
+}
+
 #[cfg(test)]
 #[path = "settings_note_tests.rs"]
 mod tests;
