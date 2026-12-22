@@ -1,4 +1,4 @@
-//! Settings is one special tab: it sits on the strip, yields to documents, and closes alone.
+//! Settings is an ordinary tab whose body is the settings form: one copy, closable, not special.
 
 use egui::{Event, Modifiers, PointerButton, Pos2, Rect, Vec2};
 
@@ -41,23 +41,27 @@ fn settings_appears_as_a_single_tab_and_yields_to_documents() {
         app.open_settings();
         app.open_settings();
         let shown = labels(&frame(&ctx, &mut app, Vec::new()));
-        assert_eq!(
-            shown.iter().filter(|(text, _)| text == "Settings").count(),
-            2,
-            "one Settings chip on the strip and one page heading: {shown:?}"
-        );
+        assert!(shown.iter().any(|(text, _)| text == "Settings"), "{shown:?}");
+        assert_eq!(app.tabs.len(), 1, "opening Settings twice reuses its tab");
+        assert_eq!(app.resolved_config(), crate::configure::SETTINGS_CONFIG);
+        assert!(app.tabs[0].name().ends_with(".conf"));
 
         app.new_untitled();
-        assert!(!app.settings_page.open, "a new document replaces the settings tab");
-        assert_eq!(app.tabs.len(), 1);
+        assert!(!app.settings_page.open, "a new document takes the foreground");
+        assert_eq!(app.tabs.len(), 2, "the settings tab stays open beside the document");
         app.open_settings();
-        app.activate(0);
+        assert_eq!(app.tabs.len(), 2, "opening Settings again does not add a third tab");
+        assert!(app.settings_page.open);
+        assert_eq!(app.active, 0, "the existing settings tab comes back to the front");
+        app.activate(1);
         assert!(!app.settings_page.open, "activating a document leaves settings");
         app.open_settings();
         app.close_settings();
-        assert!(!app.settings_page.open, "closing the special tab returns to the document");
+        assert!(!app.settings_page.open, "closing the settings tab returns to the document");
+        assert_eq!(app.tabs.len(), 1, "closing Settings closes only its own tab");
         let closed = labels(&frame(&ctx, &mut app, Vec::new()));
-        assert!(!closed.iter().any(|(text, _)| text == "Settings"), "{closed:?}");
+        assert_eq!(app.resolved_config(), crate::configure::PLAIN_CONFIG);
+        assert!(!closed.iter().any(|(text, _)| text == "Reload settings"), "{closed:?}");
     });
 }
 
@@ -70,20 +74,20 @@ fn the_settings_chip_close_button_closes_only_settings() {
         let shown = labels(&frame(&ctx, &mut app, Vec::new()));
         let (_, tab_title) = shown
             .iter()
-            .filter(|(text, _)| text == "Settings")
+            .filter(|(text, _)| text.ends_with(".conf"))
             .min_by(|a, b| a.1.y.total_cmp(&b.1.y))
             .expect("settings tab title");
         let title_w = ctx.fonts_mut(|fonts| {
             fonts
                 .layout_no_wrap(
-                    "Settings".to_owned(),
+                    app.tabs[app.active].name().to_owned(),
                     egui::FontId::proportional(12.5),
                     egui::Color32::WHITE,
                 )
                 .size()
                 .x
         });
-        let width = (title_w + 74.0).clamp(96.0, 260.0);
+        let width = (title_w + 82.0).clamp(96.0, 260.0);
         // The chip paints its title 18 px from its left edge, then its × at right - 14.
         let close_at = Pos2::new(tab_title.x - title_w * 0.5 - 18.0 + width - 14.0, tab_title.y);
         let button = |pressed| Event::PointerButton {
@@ -97,5 +101,42 @@ fn the_settings_chip_close_button_closes_only_settings() {
         assert!(!app.settings_page.open, "× closes the settings tab");
         assert_eq!(app.tabs.len(), 1, "the document behind it stays open");
         assert_eq!(app.active, 0);
+    });
+}
+
+#[test]
+fn only_the_settings_file_resolves_to_the_settings_configuration() {
+    let dir = std::env::temp_dir()
+        .join("silens-tests")
+        .join(format!("settings-config-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let settings_path = dir.join("settings.conf");
+    let other = dir.join("plain.conf");
+    std::fs::write(&other, "just a plain configuration file\n").unwrap();
+    crate::settings::settings::with_test_path(settings_path.clone(), || {
+        crate::i18n::with_locale(crate::i18n::Locale::En, || {
+            let mut app = crate::App::new();
+            app.open(other.clone());
+            assert_eq!(app.resolved_config(), crate::configure::PLAIN_CONFIG);
+            app.open_settings();
+            let settings_index = app
+                .tabs
+                .iter()
+                .position(|doc| doc.name() == "settings.conf")
+                .expect("the settings file opens as a document tab");
+            assert_eq!(app.resolved_config_for(settings_index), crate::configure::SETTINGS_CONFIG);
+            assert_eq!(app.active, settings_index);
+            assert_eq!(app.config_choices(), vec![crate::configure::SETTINGS_CONFIG]);
+            assert!(app.state[settings_index].edit.editor.is_none(), "no parallel text buffer");
+            assert_eq!(app.settings.session.len(), 1, "only the plain file is session state");
+
+            let mut next = crate::App::new();
+            next.settings = crate::settings::Settings::load();
+            next.restore_session();
+            let names: Vec<_> = next.tabs.iter().map(|doc| doc.name().to_owned()).collect();
+            assert_eq!(names, vec!["plain.conf"], "Settings is never restored with documents");
+            assert!(!next.settings_page.open, "a restart must not bring Settings to the front");
+        });
     });
 }

@@ -50,7 +50,7 @@ impl App {
     pub(crate) fn tabs_ui(&mut self, ui: &mut egui::Ui) {
         let mut switch_to = None;
         let mut close = None;
-        let (mut close_settings, mut plus_clicked) = (false, false);
+        let mut plus_clicked = false;
 
         // Tabs scroll horizontally when they overflow; the "+" is part of that
         // same flow, so it always sits right after the last tab.
@@ -90,8 +90,7 @@ impl App {
                         if self.tabs[index].is_untitled() {
                             title = i18n::t("tab-untitled");
                         }
-                        // Settings in front takes the active chip away from every document.
-                        let active = !self.settings_page.open && index == self.active;
+                        let active = index == self.active;
                         let dirty = self.state.get(index).is_some_and(|state| state.edit.dirty);
                         let extension = path
                             .rsplit_once('.')
@@ -221,10 +220,6 @@ impl App {
                         }
                     }
 
-                    if self.settings_page.open {
-                        close_settings = super::settings_tab::chip(ui, &i18n::t("settings-title"));
-                    }
-
                     // "+" hugs the last tab: same layout, no absolute placement.
                     ui.add_space(2.0);
                     let (plus, plus_response) =
@@ -246,10 +241,6 @@ impl App {
             },
         );
 
-        if close_settings {
-            self.close_settings();
-            return;
-        }
         if plus_clicked {
             self.new_untitled();
         }
@@ -271,3 +262,7 @@ impl App {
             .unwrap_or_default()
     }
 }
+
+#[cfg(test)]
+#[path = "settings_tab_tests.rs"]
+mod settings_tab_tests;

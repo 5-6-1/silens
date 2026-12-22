@@ -282,17 +282,17 @@ fn the_settings_page_owns_the_keyboard() {
             ]
         };
         let _ = frame_in(&ctx, &mut app, chord(egui::Key::N), 900.0);
-        assert_eq!(app.tabs.len(), 1, "Ctrl+N opened a tab from the settings page");
+        assert_eq!(app.tabs.len(), 2, "Ctrl+N opened a tab from the settings page");
         let _ = frame_in(&ctx, &mut app, chord(egui::Key::W), 900.0);
-        assert_eq!(app.tabs.len(), 1, "Ctrl+W closed the document behind the settings page");
+        assert_eq!(app.tabs.len(), 2, "Ctrl+W closed the document behind the settings page");
         let _ = frame_in(&ctx, &mut app, chord(egui::Key::F), 900.0);
         assert!(!app.find.open, "Ctrl+F opened find behind the settings page");
         let _ = frame_in(&ctx, &mut app, chord(egui::Key::E), 900.0);
-        assert!(matches!(app.mode, crate::configure::Mode::Edit));
+        assert_eq!(app.resolved_config(), crate::configure::SETTINGS_CONFIG);
         assert!(app.settings_page.open);
 
         // The gate is the settings tab's, not a permanent pause of the window's keys.
-        app.settings_page.open = false;
+        app.close_settings();
         let _ = frame_in(&ctx, &mut app, chord(egui::Key::N), 900.0);
         assert_eq!(app.tabs.len(), 2, "Ctrl+N did not work after closing settings");
     });

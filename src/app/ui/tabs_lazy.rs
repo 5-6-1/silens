@@ -63,6 +63,7 @@ impl App {
         self.render = None;
         if !self.state.get(index).is_some_and(|state| state.file.unread) {
             self.active = index;
+            self.sync_settings_open();
             return;
         }
         let Some(state) = self.state.get(index) else {

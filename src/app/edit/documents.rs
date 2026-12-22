@@ -20,6 +20,7 @@ impl App {
         self.state.remove(index);
         self.active = self.active.min(self.tabs.len().saturating_sub(1));
         self.render = None;
+        self.sync_settings_open();
         if self.tabs.is_empty() {
             self.settings.last_path = None;
         }
@@ -104,8 +105,11 @@ impl App {
                 continue;
             };
             let path = path.clone();
-            // A shell has never been read, so there is no text to reload and no place to keep:
-            // the file is looked at the first time the tab is opened.
+            // Settings has its own draft-aware watcher; a plain reload here would discard drafts.
+            if crate::configure::settings_config::owns(&path) {
+                continue;
+            }
+            // A shell was never read; the first open reads the file, so there is no text to reload.
             if self.state.get(index).is_some_and(|state| state.file.unread) {
                 continue;
             }

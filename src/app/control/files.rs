@@ -79,6 +79,7 @@ impl App {
                 self.set_mode(mode);
                 self.ensure_side();
                 self.render = None;
+                self.sync_settings_open();
                 return;
             }
         }
@@ -105,11 +106,14 @@ impl App {
                 // Resolve the configuration from the suffix before touching the
                 // bytes: binary formats (PDF, images) must not be decoded as text.
                 let suffix = path.extension().map(|ext| ext.to_string_lossy().to_ascii_lowercase());
-                let config_index = crate::app::startup::resolve_config(
+                let mut config_index = crate::app::startup::resolve_config(
                     suffix.as_deref(),
                     doc.size(),
                     &self.settings.config_for,
                 );
+                if crate::configure::settings_config::owns(&path) {
+                    config_index = crate::configure::SETTINGS_CONFIG;
+                }
 
                 let loads_text = CONFIGURES[config_index].loads_text();
                 // A binary file has nothing to load as text — unless the configuration is one
@@ -139,6 +143,7 @@ impl App {
                         self.tabs.push(doc);
                         self.state.push(TabState::default());
                         self.active = self.tabs.len() - 1;
+                        self.sync_settings_open();
                         // A file opens on the side its configuration belongs to: text in
                         // the editor, a presentation rendered.
                         // A file opens on the edit side whenever the format has one -
@@ -222,8 +227,10 @@ impl App {
                         self.ensure_side();
                         self.force_mode();
                         self.render = None;
-                        self.focus_editor = !huge;
-                        self.settings.last_path = Some(path.clone());
+                        self.focus_editor = !huge && !self.is_settings_tab(self.active);
+                        if !self.is_settings_tab(self.active) {
+                            self.settings.last_path = Some(path.clone());
+                        }
                         // Back where the reader left off. Set last, because choosing the
                         // configuration rebuilds the tab and would wipe the request.
                         if !binary_page {
@@ -249,6 +256,7 @@ impl App {
                                 state.file.unread = false;
                             }
                         }
+                        self.sync_settings_open();
                     }
                     Err(error) => self.notice_error(format!("{}: {error}", path.display())),
                 }

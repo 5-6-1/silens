@@ -87,6 +87,7 @@ impl Host for crate::App {
     fn activate_tab(&mut self, index: usize) {
         self.active = index.min(self.tabs.len().saturating_sub(1));
         self.render = None;
+        self.sync_settings_open();
     }
 
     fn tab_count(&self) -> usize {
@@ -102,6 +103,11 @@ impl Host for crate::App {
         // input is live, the configuration says whether it can be edited at all.
         let editable = matches!(self.mode, crate::Mode::Edit) && self.editable();
         crate::App::viewer_body(self, ui, editable);
+    }
+
+    fn settings_body(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        self.settings_page(ui, &ctx);
     }
 }
 

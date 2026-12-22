@@ -103,4 +103,7 @@ pub(crate) trait Host {
     /// The plain configuration's renderer calls this from its own `body`, which is what makes the
     /// shell stop choosing a body by name: it asks the configuration for one and hands it the host.
     fn plain_text_body(&mut self, ui: &mut egui::Ui);
+
+    /// Draw the settings configuration's body: the preferences form backed by `settings.conf`.
+    fn settings_body(&mut self, ui: &mut egui::Ui);
 }

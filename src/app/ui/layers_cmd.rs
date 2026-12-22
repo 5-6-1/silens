@@ -90,12 +90,38 @@ impl crate::App {
         }
     }
 
-    /// Open the settings page.  The raw file stays reachable by hand: `settings.conf` is still
-    /// the one store, this page is only its editor.
+    /// Whether `index` is the tab that shows `settings.conf` through the settings configuration.
+    pub(crate) fn is_settings_tab(&self, index: usize) -> bool {
+        let Some(crate::Source::Direct(path)) =
+            self.tabs.get(index).map(|doc| doc.source().clone())
+        else {
+            return false;
+        };
+        crate::configure::settings_config::owns(&path)
+    }
+
+    /// Keep the keyboard target in step with the foreground tab. Leaving the settings tab ends
+    /// any recorder that was waiting for a chord; the tab itself is an ordinary document tab.
+    pub(crate) fn sync_settings_open(&mut self) {
+        let open = self.is_settings_tab(self.active);
+        self.settings_page.open = open;
+        if !open {
+            self.settings_page.recording = None;
+            self.settings_page.pending_shortcut = None;
+        }
+    }
+
+    /// Open the settings configuration as a tab. The page is its body; the file stays the one
+    /// store, and other `.conf` files are untouched.
     pub(crate) fn open_settings(&mut self) {
-        self.settings_page.open = true;
         self.settings_page.confirm_defaults = false;
         self.settings_page.status = None;
+        self.persist();
+        let Some(path) = crate::settings::settings::path() else {
+            return;
+        };
+        self.open(path);
+        self.sync_settings_open();
     }
 
     /// Leave Settings for a document without touching that document's focus.
@@ -107,6 +133,9 @@ impl crate::App {
 
     /// The settings tab's own close button: also hand focus back to the document.
     pub(crate) fn close_settings(&mut self) {
+        if self.is_settings_tab(self.active) {
+            self.close(self.active);
+        }
         self.leave_settings();
         self.focus_editor = true;
     }

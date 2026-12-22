@@ -177,6 +177,11 @@ impl App {
     /// There is one answer per tab: the window's mode says whether the reader may change the text
     /// this time, and never which configuration describes it.
     pub(crate) fn resolved_config_for(&self, index: usize) -> usize {
+        // The settings file is the settings configuration and nothing else, wherever it is
+        // spelled from. Other `.conf` files keep the plain-text fallback.
+        if self.is_settings_tab(index) {
+            return crate::configure::SETTINGS_CONFIG;
+        }
         let suffix = self.suffix_of(index);
         let stored = self
             .state

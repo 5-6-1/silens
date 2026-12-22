@@ -21,6 +21,7 @@ mod markdown_outline_panel;
 mod overlay;
 pub(crate) mod plain;
 pub(crate) mod scroll_rail;
+pub(crate) mod settings_config;
 mod svg;
 mod text;
 pub(crate) mod zoom_row;
@@ -37,11 +38,12 @@ pub(crate) use markdown::MarkdownConfigure;
 // Phase 3 puts a layer on top of a page with this; today the cards draw their own areas.
 #[allow(unused_imports)]
 pub(crate) use overlay::OverlayScope;
+pub(crate) use settings_config::SettingsConfigure;
 pub(crate) use svg::SvgConfigure;
 pub(crate) use text::{DefaultConfigure, ReadOnlyConfigure, syntax_hint};
 
 /// In match order: the first configuration admitting a suffix wins.
-pub(crate) static CONFIGURES: [&dyn Configure; 8] = [
+pub(crate) static CONFIGURES: [&dyn Configure; 9] = [
     &MarkdownConfigure,
     &CsvConfigure,
     &JsonConfigure,
@@ -50,11 +52,14 @@ pub(crate) static CONFIGURES: [&dyn Configure; 8] = [
     &ReadOnlyConfigure,
     &DefaultConfigure,
     &HexConfigure,
+    &SettingsConfigure,
 ];
 
 /// Index of the fallback in [`CONFIGURES`], and of the read-only one a large file opens with.
 pub(crate) const PLAIN_CONFIG: usize = 6;
 pub(crate) const READ_ONLY_CONFIG: usize = 5;
+/// Index of the form that edits `settings.conf`; only that exact file resolves to it.
+pub(crate) const SETTINGS_CONFIG: usize = 8;
 
 /// Index by name, resolving names that were merged away (纯文本/高亮 still have to work).
 pub(crate) fn by_name(name: &str) -> Option<usize> {
@@ -74,6 +79,7 @@ pub(crate) fn display_name(name: &str) -> String {
         "表格" => crate::i18n::t("config-table"),
         "十六进制" => crate::i18n::t("config-hex"),
         "图片" => crate::i18n::t("config-image"),
+        "设置" => crate::i18n::t("settings-title"),
         other => other.to_owned(),
     }
 }

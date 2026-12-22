@@ -270,9 +270,7 @@ impl App {
         // body, then the shell's layers below. A configuration that raises a modal keeps the body
         // out of the way — and that is the only thing the shell needs to know about it.
         let modal = self.configuration_overlays(&ctx);
-        if self.settings_page.open {
-            self.settings_page(&mut body_ui, &ctx);
-        } else if !modal {
+        if !modal {
             self.body(&mut body_ui, &ctx);
         }
         let body_ms = phase.elapsed().as_secs_f64() * 1000.0;

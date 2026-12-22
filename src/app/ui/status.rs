@@ -249,6 +249,9 @@ impl App {
     /// — only the ones that can edit. The strip's menu and the cycle both ask this, so they can
     /// not disagree about what is on offer.
     pub(crate) fn config_choices(&self) -> Vec<usize> {
+        if self.is_settings_tab(self.active) {
+            return vec![crate::configure::SETTINGS_CONFIG];
+        }
         let suffix = self.active_suffix();
         let editing = matches!(self.mode, Mode::Edit);
         (0..CONFIGURES.len())

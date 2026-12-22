@@ -56,7 +56,8 @@ fn escape_unwinds_the_settings_page_one_layer_at_a_time() {
         assert_eq!(app.tabs.len(), tabs, "Ctrl+N must not open a tab behind settings");
         let _ = frame(&ctx, &mut app, escape());
         assert!(!app.settings_page.open, "Escape with nothing in the way returns to the document");
+        assert_eq!(app.tabs.len(), tabs - 1, "Escape closes the settings tab, not the document");
         let _ = frame(&ctx, &mut app, ctrl_n());
-        assert_eq!(app.tabs.len(), tabs + 1, "the document gets window chords back");
+        assert_eq!(app.tabs.len(), tabs, "the document gets window chords back");
     });
 }

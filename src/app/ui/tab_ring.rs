@@ -16,6 +16,7 @@ impl crate::App {
             self.leave_settings();
             self.active = (self.active + delta) % self.tabs.len();
             self.render = None;
+            self.sync_settings_open();
         }
     }
 }
