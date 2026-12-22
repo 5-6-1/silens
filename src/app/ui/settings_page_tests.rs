@@ -308,14 +308,25 @@ fn the_settings_page_shows_the_read_only_notes_of_the_visible_groups() {
         let labels = texts(&mut app, Vec::new());
         for key in crate::settings::settings::notes::KEYS {
             let note = crate::i18n::t(key);
-            assert!(labels.iter().any(|label| label == &note), "missing note {note}: {labels:?}");
+            let runs = super::super::settings_note::segments(&note);
+            assert!(runs.len() > 1, "the note should exercise inline styling: {note}");
+            for run in runs {
+                assert!(
+                    labels.iter().any(|label| label == &run.text),
+                    "missing run {:?} of {note}: {labels:?}",
+                    run.text
+                );
+            }
         }
+        assert!(labels.iter().all(|label| !label.contains("**") && !label.contains('`')));
         app.settings_page.category = Some(super::GROUPS[1]);
         let filtered = texts(&mut app, Vec::new());
         let keys = crate::settings::settings::notes::KEYS;
-        assert!(filtered.iter().any(|label| label == &crate::i18n::t(keys[1])));
+        let editor = super::super::settings_note::segments(&crate::i18n::t(keys[1]));
+        let appearance = super::super::settings_note::segments(&crate::i18n::t(keys[0]));
+        assert!(filtered.iter().any(|label| label == &editor[0].text));
         assert!(
-            !filtered.iter().any(|label| label == &crate::i18n::t(keys[0])),
+            !filtered.iter().any(|label| label == &appearance[0].text),
             "hidden groups do not show their notes: {filtered:?}"
         );
     });

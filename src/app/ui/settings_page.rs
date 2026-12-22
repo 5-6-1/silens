@@ -302,8 +302,7 @@ fn keymode_label(mode: KeyMode) -> String {
 
 fn group_note(ui: &mut egui::Ui, group: &str) {
     if let Some(note) = crate::settings::settings::notes::text(group) {
-        ui.add(egui::Label::new(egui::RichText::new(note).color(theme::active().text2)).wrap());
-        ui.add_space(2.0);
+        super::settings_note::show(ui, &note);
     }
 }
 
