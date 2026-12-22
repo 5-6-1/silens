@@ -92,6 +92,7 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
     let parse_chars = wide_chars.max(PARSE_CHARS);
     // The height the colouring job lays its lines out at, read once: the loop shadows `rows`.
     let line_height = row_h;
+    let layout = super::visual_row::VisualLayout::new(doc, wrap_of(settings), metrics, wide_chars);
 
     for index in first.get()..last.get() {
         let visual = super::coords::Visual::of(index);
@@ -165,7 +166,12 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
             }
             fetched_row = row;
         }
-        let window = chunk_window(&row_text, chunk, wrap_of(settings), metrics, wide_chars);
+        let line = layout.at(settings.mapping(), visual, &row_text);
+        debug_assert_eq!(line.visual, visual);
+        debug_assert_eq!(line.row.get(), row);
+        debug_assert_eq!(line.chunk, chunk);
+        let cells = line.cells;
+        let window = (cells.first.get(), cells.end.get());
         let galley = match row_job.as_ref() {
             Some(job) => {
                 let mut sliced = slice_job(job, window.0, window.1);
@@ -298,24 +304,6 @@ fn gives_up_its_number(
     }
     // The same test the arrow itself is drawn by, so the number and the arrow never both go.
     !folds.is_header(row) && folds.can_toggle(doc, row)
-}
-
-/// The character range of `row_text` that one visual line shows.
-///
-/// `cap` is how much text the screen can hold: a row may be read longer than that for the parser,
-/// and only this window of it is painted.
-fn chunk_window(
-    row_text: &str, chunk: usize, wrap: Option<&super::wrap_map::WrapMap>,
-    metrics: super::wrap::Metrics, cap: usize,
-) -> (usize, usize) {
-    let columns = row_text.chars().count();
-    let Some(map) = wrap else {
-        return (0, columns.min(cap));
-    };
-    let starts = super::wrap::chunk_starts(row_text, map.usable(), metrics);
-    let from = starts.get(chunk).copied().unwrap_or(0);
-    let to = starts.get(chunk + 1).copied().unwrap_or(columns);
-    (from, to)
 }
 
 /// The part of a layout job between two character columns.

@@ -97,14 +97,17 @@ impl Canvas {
         // chunks are skipped by `Mapping::resolve`; the row painter uses the same call.
         let (row, base, start_px, chunk) = match map.wrap() {
             Some(wrap) => {
-                let (row, chunk) = map.resolve(visual);
-                let row = row.get();
-                let text = doc.line_prefix(row, super::wrap_map::LINE_CAP);
-                let starts = super::wrap::chunk_starts(&text, wrap.usable(), wrap.metrics());
-                let base = starts.get(chunk).copied().unwrap_or(0);
-                let end = starts.get(chunk + 1).copied().unwrap_or_else(|| text.chars().count());
-                // Measure the chunk the reader sees, not a screen-sized prefix of the row.
-                (row, base, 0.0, crate::text::columns::slice(&text, base, end).to_owned())
+                let (row, _chunk) = map.resolve(visual);
+                let text = doc.line_prefix(row.get(), super::wrap_map::LINE_CAP);
+                let layout = super::visual_row::VisualLayout::new(
+                    doc,
+                    Some(wrap),
+                    wrap.metrics(),
+                    usize::MAX,
+                );
+                // Measure the same cells the painter shows, not a screen-sized prefix.
+                let line = layout.at(map, visual, &text);
+                (row.get(), line.cells.first.get(), 0.0, line.text.to_owned())
             }
             None => {
                 // A row too long to draw from its first character is drawn from a step boundary;

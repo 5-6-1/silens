@@ -19,6 +19,7 @@ pub(crate) struct Doc {
     body: Body,
     caret: usize,
     anchor: Option<usize>,
+    revision: u64,
 }
 
 impl Doc {
@@ -27,7 +28,7 @@ impl Doc {
     }
 
     fn wrap(editor: Editor, encoding: &'static str) -> Self {
-        Self { body: Body::Rope(Box::new(editor)), encoding, caret: 0, anchor: None }
+        Self { body: Body::Rope(Box::new(editor)), encoding, caret: 0, anchor: None, revision: 0 }
     }
 
     pub(crate) fn from_rope(rope: text::Rope, encoding: &'static str) -> Self {
@@ -44,7 +45,21 @@ impl Doc {
         // The mapping is the file, so the label comes from its first bytes; the body stays a
         // mapping even when those bytes are not UTF-8 (the viewer decodes per row).
         let head = crate::encoding::decode(&mapped.slice(0, 8 * 1024));
-        Self { body: Body::Mapped(mapped), encoding: head.label, caret: 0, anchor: None }
+        Self {
+            body: Body::Mapped(mapped),
+            encoding: head.label,
+            caret: 0,
+            anchor: None,
+            revision: 0,
+        }
+    }
+
+    /// Counts text edits; layouts key their cached cells on this.
+    pub(crate) fn revision(&self) -> u64 {
+        self.revision
+    }
+    fn touch(&mut self) {
+        self.revision = self.revision.wrapping_add(1);
     }
 
     pub(crate) fn mapped_arc(&self) -> Option<std::sync::Arc<Mapped>> {
@@ -119,42 +134,10 @@ impl Doc {
         Some(self.slice(from, to))
     }
 
-    pub(crate) fn insert(&mut self, text: &str) {
-        if let Body::Rope(editor) = &mut self.body {
-            editor.insert(text);
-        }
-    }
-
-    pub(crate) fn backspace(&mut self) {
-        if let Body::Rope(editor) = &mut self.body {
-            editor.backspace();
-        }
-    }
-
-    pub(crate) fn delete_forward(&mut self) {
-        if let Body::Rope(editor) = &mut self.body {
-            editor.delete_forward();
-        }
-    }
-
-    pub(crate) fn undo(&mut self) -> bool {
-        match &mut self.body {
-            Body::Rope(editor) => editor.undo(),
-            Body::Mapped(_) => false,
-        }
-    }
-
     /// Open or close the undo group an insert session fills.
     pub(crate) fn session(&mut self, open: bool) {
         if let Body::Rope(editor) = &mut self.body {
             editor.session(open);
-        }
-    }
-
-    pub(crate) fn redo(&mut self) -> bool {
-        match &mut self.body {
-            Body::Rope(editor) => editor.redo(),
-            Body::Mapped(_) => false,
         }
     }
 
@@ -220,6 +203,7 @@ impl Doc {
             } else {
                 editor.insert(text);
             }
+            self.touch();
         }
     }
 
@@ -292,18 +276,21 @@ impl Doc {
         if let Body::Rope(editor) = &mut self.body {
             editor.ime_preedit(text);
         }
+        self.touch();
     }
 
     pub(crate) fn ime_commit(&mut self, text: &str) {
         if let Body::Rope(editor) = &mut self.body {
             editor.ime_commit(text);
         }
+        self.touch();
     }
 
     pub(crate) fn ime_cancel(&mut self) {
         if let Body::Rope(editor) = &mut self.body {
             editor.ime_cancel();
         }
+        self.touch();
     }
 
     pub(crate) fn ime_owns_text(&self) -> bool {
@@ -317,8 +304,11 @@ impl Doc {
         if let Body::Rope(editor) = &mut self.body {
             editor.end_input_frame();
         }
+        self.touch();
     }
 }
+#[path = "doc_edit.rs"]
+mod doc_edit;
 #[path = "doc_find.rs"]
 mod doc_find;
 #[cfg(test)]

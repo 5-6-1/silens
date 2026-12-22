@@ -32,19 +32,29 @@ fn a_slice_of_the_whole_job_is_the_whole_job() {
 
 #[test]
 fn a_window_is_a_character_range() {
-    assert_eq!(
-        chunk_window("abcdef", 0, None, super::super::wrap::Metrics::estimate(13.0), 64),
-        (0, 6)
+    let cells = super::super::visual_row::RowCells::at(
+        "abcdef",
+        0,
+        None,
+        super::super::wrap::Metrics::estimate(13.0),
+        64,
     );
+    assert_eq!((cells.first.get(), cells.end.get()), (0, 6));
+    assert_eq!(cells.end.get() - cells.first.get(), 6);
 }
 
 #[test]
 fn a_window_stops_at_the_painted_width() {
     // The parser is handed the whole row; the painter still stops where the screen does.
-    assert_eq!(
-        chunk_window("abcdef", 0, None, super::super::wrap::Metrics::estimate(13.0), 3),
-        (0, 3)
+    let cells = super::super::visual_row::RowCells::at(
+        "abcdef",
+        0,
+        None,
+        super::super::wrap::Metrics::estimate(13.0),
+        3,
     );
+    assert_eq!((cells.first.get(), cells.end.get()), (0, 3));
+    assert_eq!(cells.slice("abcdef"), "abc");
 }
 
 /// The colour of the section that holds `needle`, as egui will paint it.
