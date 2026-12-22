@@ -18,6 +18,7 @@ pub(crate) struct SettingsPage {
     pub(crate) status: Option<String>,
     pub(crate) recording: Option<&'static str>,
     pub(crate) pending_shortcut: Option<super::settings_shortcuts::ShortcutPrompt>,
+    pub(crate) outline: super::settings_outline::Outline,
 }
 
 impl App {
@@ -100,54 +101,81 @@ impl App {
         let query = self.settings_page.query.trim().to_lowercase();
         let category = if query.is_empty() { self.settings_page.category } else { None };
         let target = jump.then(|| first_hit(&query)).flatten();
-        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-            ui.set_max_width(620.0);
-            let hit = |label: &str| query.is_empty() || label.to_lowercase().contains(&query);
-            for group in GROUPS {
-                if category.is_some_and(|chosen| chosen != group) {
-                    continue;
-                }
-                let pinned = category == Some(group);
-                let mut titled = false;
-                let mut noted = false;
-                for field in fields::ALL.iter().filter(|field| group_of(field.id) == group) {
-                    let label = i18n::t(field.label_key());
-                    if !pinned && !hit(field.key) && !hit(&label) {
-                        continue;
-                    }
-                    if !titled {
-                        ui.add_space(8.0);
-                        ui.strong(i18n::t(group));
-                        titled = true;
-                    }
-                    if !noted {
-                        group_note(ui, group);
-                        noted = true;
-                    }
-                    let focus = target == Some(Hit::Field(field.id));
-                    declared_row(self, ui, ctx, field, &hit, &mut theme_changed, focus);
-                }
-                if group == "settings-group-keys"
-                    && (pinned
-                        || hit("key")
-                        || hit(i18n::t("view-keymode").as_str())
-                        || super::settings_shortcuts::any_hit(self, &hit))
-                {
-                    if !titled {
-                        ui.add_space(8.0);
-                        ui.strong(i18n::t(group));
-                    }
-                    if !noted {
-                        group_note(ui, group);
-                    }
-                    if pinned || hit("key") || hit(i18n::t("view-keymode").as_str()) {
-                        keymode_row(self, ui, target == Some(Hit::KeyMode));
-                    }
-                    super::settings_shortcuts::rows(self, ui, &hit);
-                }
+        let show_outline = query.is_empty() && category.is_none();
+        let pending = self.settings_page.outline.take_jump();
+        let mut drawn = Vec::new();
+        ui.horizontal_top(|ui| {
+            if show_outline {
+                let _ = self.settings_page.outline.column(ui);
             }
-            if category.is_none() {
-                super::settings_config::rows(self, ui, &hit, target);
+            let out = egui::ScrollArea::vertical()
+                .id_salt("settings-scroll")
+                .auto_shrink([false, false])
+                .animated(false)
+                .show(ui, |ui| {
+                    ui.vertical(|ui| {
+                        ui.set_max_width(620.0);
+                        let hit =
+                            |label: &str| query.is_empty() || label.to_lowercase().contains(&query);
+                        for group in GROUPS {
+                            if category.is_some_and(|chosen| chosen != group) {
+                                continue;
+                            }
+                            let pinned = category == Some(group);
+                            let mut titled = false;
+                            let mut noted = false;
+                            for field in
+                                fields::ALL.iter().filter(|field| group_of(field.id) == group)
+                            {
+                                let label = i18n::t(field.label_key());
+                                if !pinned && !hit(field.key) && !hit(&label) {
+                                    continue;
+                                }
+                                if !titled {
+                                    super::settings_outline::heading(
+                                        ui, group, pending, &mut drawn,
+                                    );
+                                    titled = true;
+                                }
+                                if !noted {
+                                    group_note(ui, group);
+                                    noted = true;
+                                }
+                                let focus = target == Some(Hit::Field(field.id));
+                                declared_row(self, ui, ctx, field, &hit, &mut theme_changed, focus);
+                            }
+                            if group == "settings-group-keys"
+                                && (pinned
+                                    || hit("key")
+                                    || hit(i18n::t("view-keymode").as_str())
+                                    || super::settings_shortcuts::any_hit(self, &hit))
+                            {
+                                if !titled {
+                                    super::settings_outline::heading(
+                                        ui, group, pending, &mut drawn,
+                                    );
+                                }
+                                if !noted {
+                                    group_note(ui, group);
+                                }
+                                if pinned || hit("key") || hit(i18n::t("view-keymode").as_str()) {
+                                    keymode_row(self, ui, target == Some(Hit::KeyMode));
+                                }
+                                super::settings_shortcuts::rows(self, ui, &hit);
+                            }
+                        }
+                        if category.is_none() {
+                            super::settings_config::rows(self, ui, &hit, target);
+                        }
+                    });
+                });
+            self.settings_page.outline.observe(
+                &drawn,
+                out.state.clamped_offset().y,
+                out.inner_rect,
+            );
+            if show_outline {
+                super::settings_outline::sticky(&self.settings_page.outline, ui, out.inner_rect);
             }
         });
 
