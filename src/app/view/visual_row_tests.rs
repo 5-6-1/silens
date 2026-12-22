@@ -102,6 +102,27 @@ fn a_fold_moves_a_visual_line_to_its_next_visible_row() {
 }
 
 #[test]
+fn folded_rows_carry_their_wrapped_chunks_into_the_visible_sequence() {
+    let first = "abcdefghijkl";
+    let doc = Doc::new(format!("{first}\nbbbbbbbbbb\ncccccccccc\ndddddddddd"));
+    let usable = 30.0;
+    let metrics = metrics();
+    let mut map = WrapMap::new(usable, metrics, doc.line_count());
+    map.extend(&doc, 8);
+    let mut folds = Folds::default();
+    folds.fold(0, 3);
+    assert_eq!(folds.hidden_total(), 2);
+    let layout = VisualLayout::new(&doc, Some(&map), metrics, usize::MAX);
+    let mapping = Mapping::new(Some(&map), Some(&folds));
+    let second = layout.at(mapping, Visual::of(1), first);
+    assert_eq!((second.row.get(), second.chunk), (0, 1));
+    assert_eq!(second.text, "ghijkl");
+    let after = layout.at(mapping, Visual::of(2), "dddddddddd");
+    assert_eq!((after.row.get(), after.chunk), (3, 0));
+    assert_eq!(after.text, "dddddd");
+}
+
+#[test]
 fn a_long_rows_step_boundary_is_where_its_cells_start() {
     // The fetched text starts at a long-row step boundary; columns are relative to that text.
     let tail = "qrstuvwxyz";
