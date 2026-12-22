@@ -69,8 +69,11 @@ pub(super) fn field_control(
                 if let Some(pick) = field.pick()
                     && ui.button(pick_button(pick)).clicked()
                 {
+                    let filter = field.filter_key().map(i18n::t);
                     let picked = match pick {
-                        crate::configure::conf::Pick::File => super::file_dialog::pick_file(),
+                        crate::configure::conf::Pick::File => {
+                            super::file_dialog::pick_file_with_filter(filter.as_deref())
+                        }
                         crate::configure::conf::Pick::Folder => super::file_dialog::pick_folder(),
                     };
                     if let Some(path) = picked {

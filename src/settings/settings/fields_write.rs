@@ -58,4 +58,8 @@ pub(crate) fn write_hints(field: &Field, out: &mut String) {
         };
         out.push_str(&format!("{}.pick = {kind}\n", field.key));
     }
+    if let Some(key) = field.filter_key() {
+        let filter = crate::i18n::t(key);
+        out.push_str(&format!("{}.filter = {}\n", field.key, conf::quote(&filter)));
+    }
 }

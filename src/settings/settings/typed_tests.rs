@@ -171,5 +171,6 @@ fn the_font_file_row_writes_its_placeholder_and_picker_as_hints() {
     assert_eq!(font.value, SettingValue::Text(String::new()));
     assert_eq!(font.show, Some(crate::i18n::t("settings-font-file-hint")));
     assert_eq!(font.pick, Some(conf::Pick::File));
+    assert_eq!(font.filter, Some(crate::i18n::t("settings-font-file-filter")));
     assert_eq!(Settings::parse(&text).font_file, None, "hints never become a value");
 }

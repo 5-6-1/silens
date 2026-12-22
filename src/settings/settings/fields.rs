@@ -95,6 +95,11 @@ impl Field {
     pub(crate) fn pick(&self) -> Option<conf::Pick> {
         (self.id == FieldId::FontFile).then_some(conf::Pick::File)
     }
+
+    /// The file-dialog filter written as `key.filter` and parsed by the native dialog helper.
+    pub(crate) fn filter_key(&self) -> Option<&'static str> {
+        (self.id == FieldId::FontFile).then_some("settings-font-file-filter")
+    }
 }
 const fn switch(id: FieldId, key: &'static str, always: bool) -> Field {
     Field { id, key, kind: FieldKind::Switch, always }
