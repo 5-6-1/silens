@@ -42,16 +42,12 @@ pub(super) fn row_text(
     let cap = if wrap.is_some() { room } else { room.max(32 * 1024) };
     let text =
         if base == 0 { doc.line_prefix(row, cap) } else { doc.row_chunk(row, base_byte, room).0 };
-    let columns = text.chars().count();
-    let window = match wrap {
-        Some(map) => {
-            let starts = super::wrap::chunk_starts(&text, map.usable(), map.metrics());
-            let start = starts.get(chunk).copied().unwrap_or(0);
-            let end = starts.get(chunk + 1).copied().unwrap_or(columns);
-            (start, end)
-        }
-        None => (0, columns),
-    };
+    // Cues sit above the very cells the painter shapes: ask the shared layout, not wrap again.
+    let metrics = wrap
+        .map(|map| map.metrics())
+        .unwrap_or_else(|| super::wrap::Metrics::estimate(canvas.font_size));
+    let cells = super::visual_row::VisualLayout::new(doc, wrap, metrics, cap).cells(&text, chunk);
+    let window = (cells.first.get(), cells.end.get());
     RowText { text, window, base, base_px, chunk }
 }
 

@@ -318,3 +318,16 @@ fn a_click_on_a_late_wrapped_chunk_measures_that_chunk() {
         assert_eq!(doc.line_col(index), (0, base + 10));
     });
 }
+
+#[test]
+fn a_cue_window_is_the_same_cells_as_the_shared_row_layout() {
+    let doc = Doc::new("a".repeat(160));
+    let map = wrapped(&doc);
+    let canvas = click_canvas(map.total());
+    let chunk = 1;
+    let line = super::viewer_cue_span::row_text(&doc, &canvas, 0, chunk, Some(&map));
+    let layout = super::visual_row::VisualLayout::new(&doc, Some(&map), map.metrics(), usize::MAX);
+    let cells = layout.cells(&line.text, chunk);
+    assert_eq!(line.window, (cells.first.get(), cells.end.get()));
+    assert!(line.window.0 > 0 && line.window.1 > line.window.0, "{:?}", line.window);
+}

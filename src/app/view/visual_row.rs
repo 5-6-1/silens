@@ -27,6 +27,8 @@ pub(crate) struct RowCells {
     pub(crate) first: Column,
     pub(crate) end: Column,
     pub(crate) bytes: Range<usize>,
+    /// `end` is the whole fetched row rather than a closed boundary in the chunk table.
+    pub(crate) tail: bool,
 }
 
 impl RowCells {
@@ -39,19 +41,20 @@ impl RowCells {
         row_text: &str, chunk: usize, usable: Option<f32>, metrics: Metrics, cap: usize,
     ) -> Self {
         let columns = row_text.chars().count();
-        let (first, end) = match usable {
-            None => (0, columns.min(cap)),
+        let (first, end, tail) = match usable {
+            None => {
+                let end = columns.min(cap);
+                (0, end, end == columns || end == cap)
+            }
             Some(width) => {
                 let starts = super::wrap::chunk_starts(row_text, width, metrics);
-                (
-                    starts.get(chunk).copied().unwrap_or(0),
-                    starts.get(chunk + 1).copied().unwrap_or(columns),
-                )
+                let next = starts.get(chunk + 1).copied();
+                (starts.get(chunk).copied().unwrap_or(0), next.unwrap_or(columns), next.is_none())
             }
         };
         let from = crate::text::columns::byte_of(row_text, first);
         let to = crate::text::columns::byte_of(row_text, end);
-        Self { first: Column::of(first), end: Column::of(end), bytes: from..to }
+        Self { first: Column::of(first), end: Column::of(end), bytes: from..to, tail }
     }
 
     /// The slice of `row_text` these cells describe.

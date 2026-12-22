@@ -127,16 +127,15 @@ fn bands_one(
         // Past the cap the row is "longer than anything visible"; the sentinel keeps the
         // comparisons below meaning "there is more text here", without counting it.
         let columns = if measured >= COLUMN_CAP { usize::MAX / 4 } else { measured };
-        // The character window this visual line shows.
-        let window = match map.wrap() {
-            Some(map) => {
-                let starts = super::wrap::chunk_starts(&text, map.usable(), map.metrics());
-                let start = starts.get(chunk).copied().unwrap_or(0);
-                let end = starts.get(chunk + 1).copied().unwrap_or(columns);
-                (start, end)
-            }
-            None => (0, columns),
-        };
+        // The same cells the painter shapes: only the open-ended sentinel stays local to this
+        // painter, where it keeps a band reaching past the end of the measured prefix.
+        let wrap = map.wrap();
+        let metrics = wrap
+            .map(|wrap| wrap.metrics())
+            .unwrap_or_else(|| super::wrap::Metrics::estimate(font.size));
+        let cells = super::visual_row::VisualLayout::new(doc, wrap, metrics, COLUMN_CAP)
+            .cells(&text, chunk);
+        let window = visible_window(&cells, columns);
         let selected = (
             if row == start_row { start_column } else { 0 },
             if row == end_row { end_column } else { columns },
@@ -204,6 +203,12 @@ fn bands_one(
     }
 }
 
+/// Turn shared cells into this painter's half-open window, keeping its open-ended sentinel.
+fn visible_window(cells: &super::visual_row::RowCells, columns: usize) -> (usize, usize) {
+    let end = if columns == usize::MAX / 4 && cells.tail { columns } else { cells.end.get() };
+    (cells.first.get(), end)
+}
+
 /// Width of the characters between two columns of one row.
 fn prefix_width(ui: &egui::Ui, text: &str, from: usize, to: usize, font: &FontId) -> f32 {
     if to <= from {
@@ -248,5 +253,13 @@ mod tests {
         assert_eq!(span((20, 30), (0, 20)), None);
         assert_eq!(span((20, 30), (30, 40)), None);
         assert_eq!(span((20, 30), (19, 21)), Some((20, 21)));
+    }
+
+    #[test]
+    fn an_unwrapped_row_cut_by_the_cap_keeps_its_open_end() {
+        let metrics = super::super::wrap::Metrics::estimate(13.0);
+        let cells = super::super::visual_row::RowCells::at("abcd", 0, None, metrics, 2);
+        assert_eq!(visible_window(&cells, usize::MAX / 4), (0, usize::MAX / 4));
+        assert_eq!(visible_window(&cells, 20), (0, 2));
     }
 }
