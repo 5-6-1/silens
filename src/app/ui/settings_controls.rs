@@ -5,6 +5,17 @@ use crate::*;
 
 #[path = "settings_number.rs"]
 mod settings_number;
+#[path = "settings_text.rs"]
+mod settings_text;
+
+/// Move a text edit's saved caret to the end after its buffer was replaced from outside egui.
+fn caret_to_end(ctx: &egui::Context, input_id: egui::Id, text: &str) {
+    let mut state = egui::TextEdit::load_state(ctx, input_id).unwrap_or_default();
+    state.cursor.set_char_range(Some(egui::text::CCursorRange::one(egui::text::CCursor::new(
+        text.chars().count(),
+    ))));
+    egui::TextEdit::store_state(ctx, input_id, state);
+}
 
 pub(super) fn theme_label(code: &str) -> String {
     match code {
@@ -51,45 +62,9 @@ pub(super) fn field_control(
             *choice != before
         }
         (FieldKind::Text, Value::Text(text)) => {
-            let mut changed = false;
-            ui.horizontal(|ui| {
-                ui.label(label);
-                let mut edit = egui::TextEdit::singleline(text)
-                    .desired_width(if field.pick().is_some() { 230.0 } else { 280.0 });
-                if let Some(key) = field.placeholder_key() {
-                    edit = edit.hint_text(i18n::t(key));
-                }
-                let response = ui.add(edit);
-                if focus {
-                    response.request_focus();
-                }
-                changed = response.changed();
-                if let Some(pick) = field.pick()
-                    && ui.button(pick_button(pick)).clicked()
-                {
-                    let filter = field.filter_key().map(i18n::t);
-                    let picked = match pick {
-                        crate::configure::conf::Pick::File => {
-                            super::file_dialog::pick_file_with_filter(filter.as_deref())
-                        }
-                        crate::configure::conf::Pick::Folder => super::file_dialog::pick_folder(),
-                    };
-                    if let Some(path) = picked {
-                        *text = path.display().to_string();
-                        changed = true;
-                    }
-                }
-            });
-            changed
+            settings_text::text_control(ui, field, label, text, focus)
         }
         _ => false,
-    }
-}
-
-fn pick_button(pick: crate::configure::conf::Pick) -> String {
-    match pick {
-        crate::configure::conf::Pick::File => i18n::t("settings-pick-file"),
-        crate::configure::conf::Pick::Folder => i18n::t("settings-pick-folder"),
     }
 }
 

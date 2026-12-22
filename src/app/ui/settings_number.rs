@@ -63,6 +63,7 @@ pub(super) fn number_control(
     let mut changed = false;
     let mut step_direction = 0;
     let mut text_focused = false;
+    let mut reset_caret = false;
 
     ui.horizontal(|ui| {
         ui.label(label);
@@ -91,11 +92,12 @@ pub(super) fn number_control(
                 (input.key_pressed(egui::Key::Enter), input.key_pressed(egui::Key::Escape))
             });
             let enter = enter && (response.has_focus() || response.lost_focus());
-            let escape = escape && response.has_focus();
+            let escape = escape && (response.has_focus() || response.lost_focus());
             if was_focused && (enter || escape || response.lost_focus()) {
                 if escape {
                     edit.text = conf::number_literal(*value);
                     edit.error = None;
+                    reset_caret = true;
                 } else {
                     match parse(&edit.text, min, max, whole) {
                         Some(next) => {
@@ -108,6 +110,7 @@ pub(super) fn number_control(
                         None => edit.error = Some(range_error(min, max, whole)),
                     }
                     edit.text = conf::number_literal(*value);
+                    reset_caret = true;
                 }
                 if enter || escape {
                     response.surrender_focus();
@@ -128,9 +131,13 @@ pub(super) fn number_control(
         changed = true;
         edit.text = conf::number_literal(next);
         edit.error = None;
+        reset_caret = true;
         if !text_focused {
             edit.focused = false;
         }
+    }
+    if reset_caret {
+        super::caret_to_end(ui.ctx(), id.with("input"), &edit.text);
     }
 
     if let Some(message) = &edit.error {

@@ -87,6 +87,19 @@ fn stepping_stops_at_the_declared_bounds_and_clear_enter_replaces_the_value() {
         assert_eq!(edit(&ctx, field).text, "27", "the box shows the restored value");
         let message = edit(&ctx, field).error.expect("an inline error is kept");
         assert!(message.contains("6") && message.contains("96"), "{message}");
+
+        focus(&ctx, field);
+        let mut events = vec![key(egui::Key::Backspace), key(egui::Key::Backspace)];
+        events.push(egui::Event::Text("30".to_owned()));
+        assert!(!frame(&ctx, field, &mut value, events));
+        assert_eq!(
+            edit(&ctx, field).text,
+            "30",
+            "editing restarts at the end of the restored value"
+        );
+        assert!(frame(&ctx, field, &mut value, vec![key(egui::Key::Enter)]));
+        assert_eq!(value, 30.0);
+        assert_eq!(edit(&ctx, field).error, None);
     });
 }
 
