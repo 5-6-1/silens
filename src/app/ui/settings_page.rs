@@ -4,7 +4,6 @@
 //! saves the same `settings.conf`.  Nothing here is a second configuration store.
 
 use super::settings_controls::{dropdown, dropdown_open, field_control};
-use super::settings_search::{GROUPS, Hit, first_hit, group_of};
 use crate::settings::settings::fields::{self, Field, FieldId};
 use crate::settings::{KeyMode, Settings};
 use crate::*;
@@ -14,13 +13,10 @@ mod settings_escape;
 #[derive(Default)]
 pub(crate) struct SettingsPage {
     pub(crate) open: bool,
-    pub(crate) query: String,
-    pub(crate) category: Option<&'static str>,
     pub(crate) confirm_defaults: bool,
     pub(crate) status: Option<String>,
     pub(crate) recording: Option<&'static str>,
     pub(crate) pending_shortcut: Option<super::settings_shortcuts::ShortcutPrompt>,
-    pub(crate) outline: super::settings_outline::Outline,
     pub(crate) watch: super::settings_watch::Watch,
     pub(crate) diagnostics: Vec<crate::settings::settings::Problem>,
 }
@@ -43,51 +39,14 @@ impl App {
         }
     }
 
+    /// Draw the body of the `设置` file. It has no page chrome of its own: the tab already
+    /// provides the title and the menus above the window provide reload and restore.
     pub(crate) fn settings_page(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         super::settings_watch::poll(self, ctx);
         let recorded_key = super::settings_shortcuts::capture(self, ctx);
         let list_has_escape = dropdown_open(ctx);
-        let mut close = false;
-        let mut reload = false;
-        let mut ask_defaults = false;
         let mut theme_changed = false;
-        ui.horizontal(|ui| {
-            ui.heading(i18n::t("settings-title"));
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button("×").on_hover_text(i18n::t("cancel-esc")).clicked() {
-                    close = true;
-                }
-                if ui.button(i18n::t("settings-restore")).clicked() {
-                    ask_defaults = true;
-                }
-                if ui.button(i18n::t("settings-reload")).clicked() {
-                    reload = true;
-                }
-            });
-        });
-        ui.add_space(4.0);
-        let search = ui.add(
-            egui::TextEdit::singleline(&mut self.settings_page.query)
-                .id(egui::Id::unique("settings-search"))
-                .hint_text(i18n::t("settings-search"))
-                .desired_width(280.0),
-        );
-        let jump = !self.settings_page.query.trim().is_empty()
-            && (search.has_focus() || search.lost_focus())
-            && ui.input(|input| input.key_pressed(egui::Key::Enter));
-        if self.settings_page.query.trim().is_empty() {
-            let mut chosen = self.settings_page.category;
-            ui.horizontal_wrapped(|ui| {
-                for group in GROUPS {
-                    if ui.selectable_label(chosen == Some(group), i18n::t(group)).clicked() {
-                        chosen = (chosen != Some(group)).then_some(group);
-                    }
-                }
-            });
-            self.settings_page.category = chosen;
-        }
         if self.settings_page.confirm_defaults {
-            ui.add_space(6.0);
             ui.label(i18n::t("settings-restore-confirm"));
             ui.horizontal(|ui| {
                 if ui.button(i18n::t("settings-restore-yes")).clicked() {
@@ -97,94 +56,38 @@ impl App {
                     self.settings_page.confirm_defaults = false;
                 }
             });
+            ui.add_space(6.0);
         }
         if let Some(status) = &self.settings_page.status {
             ui.colored_label(theme::active().text2, status);
         }
         super::settings_diagnostics::show(ui, &self.settings_page.diagnostics);
-        ui.separator();
 
-        let query = self.settings_page.query.trim().to_lowercase();
-        let category = if query.is_empty() { self.settings_page.category } else { None };
-        let target = jump.then(|| first_hit(&query)).flatten();
-        let show_outline = query.is_empty() && category.is_none();
-        let pending = self.settings_page.outline.take_jump();
-        let mut drawn = Vec::new();
-        ui.horizontal_top(|ui| {
-            if show_outline {
-                let _ = self.settings_page.outline.column(ui);
-            }
-            let out = egui::ScrollArea::vertical()
-                .id_salt("settings-scroll")
-                .auto_shrink([false, false])
-                .animated(false)
-                .show(ui, |ui| {
-                    ui.vertical(|ui| {
-                        ui.set_max_width(620.0);
-                        let hit =
-                            |label: &str| query.is_empty() || label.to_lowercase().contains(&query);
-                        for group in GROUPS {
-                            if category.is_some_and(|chosen| chosen != group) {
-                                continue;
-                            }
-                            let pinned = category == Some(group);
-                            let mut titled = false;
-                            let mut noted = false;
-                            for field in
-                                fields::ALL.iter().filter(|field| group_of(field.id) == group)
-                            {
-                                let label = i18n::t(field.label_key());
-                                if !pinned && !hit(field.key) && !hit(&label) {
-                                    continue;
-                                }
-                                if !titled {
-                                    super::settings_outline::heading(
-                                        ui, group, pending, &mut drawn,
-                                    );
-                                    titled = true;
-                                }
-                                if !noted {
-                                    super::settings_note::group(ui, group);
-                                    noted = true;
-                                }
-                                let focus = target == Some(Hit::Field(field.id));
-                                declared_row(self, ui, ctx, field, &hit, &mut theme_changed, focus);
-                            }
-                            if group == "settings-group-keys"
-                                && (pinned
-                                    || hit("key")
-                                    || hit(i18n::t("view-keymode").as_str())
-                                    || super::settings_shortcuts::any_hit(self, &hit))
-                            {
-                                if !titled {
-                                    super::settings_outline::heading(
-                                        ui, group, pending, &mut drawn,
-                                    );
-                                }
-                                if !noted {
-                                    super::settings_note::group(ui, group);
-                                }
-                                if pinned || hit("key") || hit(i18n::t("view-keymode").as_str()) {
-                                    keymode_row(self, ui, target == Some(Hit::KeyMode));
-                                }
-                                super::settings_shortcuts::rows(self, ui, &hit);
-                            }
+        egui::ScrollArea::vertical()
+            .id_salt("settings-scroll")
+            .auto_shrink([false, false])
+            .animated(false)
+            .show(ui, |ui| {
+                ui.vertical(|ui| {
+                    ui.set_max_width(620.0);
+                    for group in fields::GROUPS {
+                        ui.add_space(8.0);
+                        ui.strong(i18n::t(group));
+                        super::settings_note::group(ui, group);
+                        for field in
+                            fields::ALL.iter().filter(|field| fields::group_of(field.id) == group)
+                        {
+                            declared_row(self, ui, ctx, field, &mut theme_changed);
                         }
-                        if category.is_none() {
-                            super::settings_config::rows(self, ui, &hit, target);
+                        if group == "settings-group-keys" {
+                            keymode_row(self, ui);
+                            super::settings_shortcuts::rows(self, ui);
                         }
-                        super::settings_note::guide(ui);
-                    });
+                    }
+                    super::settings_config::rows(self, ui);
+                    super::settings_note::guide(ui);
                 });
-            self.settings_page.outline.observe(
-                &drawn,
-                out.state.clamped_offset().y,
-                out.inner_rect,
-            );
-            if show_outline {
-                super::settings_outline::sticky(&self.settings_page.outline, ui, out.inner_rect);
-            }
-        });
+            });
 
         if theme_changed {
             let choice = theme::Choice::from_settings(&self.settings);
@@ -192,28 +95,10 @@ impl App {
             self.render = None;
             self.settings.save();
         }
-        if ask_defaults {
-            self.settings_page.confirm_defaults = true;
-            self.settings_page.recording = None;
-            self.settings_page.pending_shortcut = None;
-        }
-        if reload {
-            self.settings_page.recording = None;
-            self.settings_page.pending_shortcut = None;
-            self.settings_page.status = Some(if self.reload_settings() {
-                i18n::t("settings-reloaded")
-            } else {
-                i18n::t("settings-reload-failed")
-            });
-        }
         if settings_escape::closes_page(self, ctx, recorded_key, list_has_escape) {
-            close = true;
-        }
-        if close {
             self.close_settings();
         }
     }
-
     fn apply_field_change(&mut self, id: FieldId, ctx: &egui::Context, theme_changed: &mut bool) {
         match id {
             FieldId::Theme => {
@@ -279,15 +164,11 @@ impl App {
 
 /// One row from the declaration table: value, write, side effects, and the per-field reset.
 fn declared_row(
-    app: &mut App, ui: &mut egui::Ui, ctx: &egui::Context, field: &Field,
-    hit: &dyn Fn(&str) -> bool, theme_changed: &mut bool, focus: bool,
+    app: &mut App, ui: &mut egui::Ui, ctx: &egui::Context, field: &Field, theme_changed: &mut bool,
 ) {
     let label = i18n::t(field.label_key());
-    if !hit(field.key) && !hit(&label) {
-        return;
-    }
     let mut value = fields::read(field, &app.settings);
-    let mut changed = field_control(ui, field, &label, &mut value, focus);
+    let mut changed = field_control(ui, field, &label, &mut value, false);
     let default = fields::read(field, &Settings::default_for(i18n::current()));
     if changed {
         changed = fields::write(field, &mut app.settings, value);
@@ -308,7 +189,7 @@ fn declared_row(
     }
 }
 
-fn keymode_row(app: &mut App, ui: &mut egui::Ui, focus: bool) {
+fn keymode_row(app: &mut App, ui: &mut egui::Ui) {
     let modes = [KeyMode::Normal, KeyMode::Helix];
     let labels: Vec<String> = modes.iter().map(|mode| keymode_label(*mode)).collect();
     let selected = modes.iter().position(|mode| *mode == app.settings.key_mode);
@@ -318,7 +199,7 @@ fn keymode_row(app: &mut App, ui: &mut egui::Ui, focus: bool) {
     ui.horizontal(|ui| {
         ui.label(i18n::t("view-keymode"));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            chosen = dropdown(ui, owner, &current, &labels, selected, focus);
+            chosen = dropdown(ui, owner, &current, &labels, selected, false);
         });
     });
     if let Some(index) = chosen

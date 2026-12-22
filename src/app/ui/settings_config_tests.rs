@@ -20,8 +20,7 @@ fn frame(ctx: &egui::Context, app: &mut crate::App, events: Vec<egui::Event>) {
         ..Default::default()
     };
     crate::test_frame::run(ctx, input, |ui| {
-        let hit = |text: &str| text.eq_ignore_ascii_case("zoom");
-        super::rows(app, ui, &hit, None);
+        super::rows(app, ui);
     });
 }
 

@@ -51,7 +51,6 @@ fn chord(key: Key, modifiers: Modifiers) -> Vec<Event> {
 
 fn open_keys(ctx: &egui::Context, app: &mut crate::App) -> Vec<(String, Pos2)> {
     app.open_settings();
-    app.settings_page.category = Some("settings-group-keys");
     texts(&frame(ctx, app, Vec::new()))
 }
 
@@ -139,7 +138,6 @@ fn cancel_keeps_both_the_old_binding_and_the_refused_chord() {
     crate::i18n::with_locale(crate::i18n::Locale::En, || {
         app.settings.keys.insert("open_file".to_owned(), "ctrl+s".to_owned());
         app.open_settings();
-        app.settings_page.category = Some("settings-group-keys");
         app.settings_page.recording = Some("save");
         let _ = frame(&ctx, &mut app, chord(Key::S, ctrl(Modifiers::NONE)));
         assert!(app.settings_page.pending_shortcut.is_some());

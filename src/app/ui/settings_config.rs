@@ -1,6 +1,5 @@
 //! Configuration-owned parameters that the settings page shows after the window fields.
 
-use super::settings_search::Hit;
 use crate::configure::{CONFIGURES, Parameter};
 use crate::*;
 
@@ -27,31 +26,21 @@ fn value_of(app: &App, index: usize, parameter: &Parameter) -> f32 {
         .unwrap_or(parameter.default)
 }
 
-/// Draw one configuration's section, if the search reaches any of its rows. Returns whether
-/// a value changed and was saved.
-pub(crate) fn rows(
-    app: &mut App, ui: &mut egui::Ui, hit: &dyn Fn(&str) -> bool, target: Option<Hit>,
-) {
+/// Draw one configuration's section. A changed value is saved at once.
+pub(crate) fn rows(app: &mut App, ui: &mut egui::Ui) {
     for (index, parameters) in extra_parameters() {
         let mut titled = false;
         for parameter in parameters {
             let label = i18n::t(parameter.label);
-            if !hit(parameter.key) && !hit(&label) {
-                continue;
-            }
             if !titled {
                 ui.add_space(8.0);
                 ui.strong(crate::configure::display_name(CONFIGURES[index].name()));
                 titled = true;
             }
-            let focus = target == Some(Hit::Parameter(index, parameter.key));
             let mut value = value_of(app, index, &parameter);
             let changed = if (parameter.max - parameter.min) <= 1.0 {
                 let mut on = value >= 0.5;
-                let response = ui.checkbox(&mut on, &label);
-                if focus {
-                    response.request_focus();
-                }
+                let _response = ui.checkbox(&mut on, &label);
                 if on != (value >= 0.5) {
                     value = if on { 1.0 } else { 0.0 };
                     true
@@ -67,7 +56,7 @@ pub(crate) fn rows(
                     &label,
                     &mut number,
                     (f64::from(parameter.min), f64::from(parameter.max), 1.0),
-                    focus,
+                    false,
                 );
                 if changed {
                     value = number as f32;

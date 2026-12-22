@@ -10,14 +10,6 @@ pub(crate) struct ShortcutPrompt {
     pub(crate) chord: String,
 }
 
-pub(super) fn any_hit(app: &App, hit: &dyn Fn(&str) -> bool) -> bool {
-    BINDABLE.iter().any(|name| {
-        hit(name)
-            || hit(&action_label(name))
-            || app.settings.keys.get(*name).is_some_and(|chord| hit(chord))
-    })
-}
-
 /// Take a key for the row being recorded. Returns whether the keystroke belonged to
 /// recording, so the page must not also treat it as its own Escape.
 pub(super) fn capture(app: &mut App, ctx: &egui::Context) -> bool {
@@ -67,23 +59,19 @@ fn chord_text(key: egui::Key, modifiers: egui::Modifiers) -> Option<String> {
     Chord::parse(&text).map(|_| text)
 }
 
-pub(super) fn rows(app: &mut App, ui: &mut egui::Ui, hit: &dyn Fn(&str) -> bool) {
+pub(super) fn rows(app: &mut App, ui: &mut egui::Ui) {
     let mut start: Option<&'static str> = None;
     let mut clear: Option<&'static str> = None;
     let mut replace = false;
     let mut cancel = false;
     let visible: Vec<(&'static str, String, Option<String>)> = BINDABLE
         .iter()
-        .filter_map(|name| {
+        .map(|name| {
             let label = action_label(name);
             let bound = app.settings.keys.get(*name).cloned();
-            let shown = hit(name) || hit(&label) || bound.as_deref().is_some_and(hit);
-            shown.then_some((*name, label, bound))
+            (*name, label, bound)
         })
         .collect();
-    if visible.is_empty() && app.settings_page.pending_shortcut.is_none() {
-        return;
-    }
     ui.add_space(6.0);
     ui.strong(i18n::t("settings-shortcuts"));
     for (name, label, bound) in visible {

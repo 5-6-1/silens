@@ -140,3 +140,38 @@ fn only_the_settings_file_resolves_to_the_settings_configuration() {
         });
     });
 }
+
+#[test]
+fn settings_is_an_editable_configuration_but_keeps_no_parallel_text_buffer() {
+    let dir = std::env::temp_dir()
+        .join("silens-tests")
+        .join(format!("settings-edit-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let settings_path = dir.join("settings.conf");
+    crate::settings::settings::with_test_path(settings_path.clone(), || {
+        crate::i18n::with_locale(crate::i18n::Locale::En, || {
+            let ctx = egui::Context::default();
+            let mut app = crate::App::new();
+            app.settings.font_size = 23.0;
+            app.settings.save();
+            app.settings_page.watch.activate();
+            app.open_settings();
+            let _ = frame(&ctx, &mut app, Vec::new());
+            let configure = crate::configure::CONFIGURES[app.resolved_config()];
+            assert_eq!(configure.aspect(), crate::configure::Aspect::Edit);
+            assert_eq!(configure.aspect().label(), crate::i18n::t("aspect-edit"));
+            assert!(app.editable());
+            assert!(app.state[app.active].edit.editor.is_none(), "the page is the only editor");
+
+            app.settings.font_size = 31.0;
+            app.apply(crate::Action::Save, &ctx);
+            let saved = std::fs::read_to_string(&settings_path).unwrap();
+            assert!(saved.contains("font_size = 31"), "{saved}");
+            // Save As has no second destination for settings; it saves the one file.
+            app.apply(crate::Action::SaveAs, &ctx);
+            assert_eq!(std::fs::read_to_string(&settings_path).unwrap(), saved);
+            assert!(std::path::Path::new(&settings_path).exists());
+        });
+    });
+}

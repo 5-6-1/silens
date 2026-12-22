@@ -32,6 +32,10 @@ impl Identity for SettingsConfigure {
         "设置"
     }
 
+    fn aspect(&self) -> super::Aspect {
+        super::Aspect::Edit
+    }
+
     fn suit(&self) -> &'static [&'static str] {
         &[]
     }
@@ -65,6 +69,10 @@ impl RenderConfigure for SettingsConfigure {
 }
 
 impl Configure for SettingsConfigure {
+    fn editable(&self) -> bool {
+        true
+    }
+
     fn opens_editing(&self) -> bool {
         false
     }

@@ -38,6 +38,10 @@ impl App {
             Action::Save if self.editable() => {
                 self.run(super::op::Op::Save);
             }
+            // Settings owns one file and has no second destination.
+            Action::SaveAs if self.editable() && self.is_settings_tab(self.active) => {
+                self.run(super::op::Op::Save);
+            }
             Action::SaveAs if self.editable() => self.save_as(),
             Action::Save | Action::SaveAs => self.notice_info(i18n::t("notice-read-only-view")),
             Action::CloseTab => self.request_close(self.active),

@@ -1,18 +1,10 @@
-//! The settings tab owns its keys and shows only what the search asked for.
+//! The body of the settings file shows its controls without the old dedicated page chrome.
 
-use super::{Hit, first_hit};
-use crate::settings::settings::fields::FieldId;
 use egui::{Pos2, Rect, vec2};
 
 fn frame(ctx: &egui::Context, app: &mut crate::App, events: Vec<egui::Event>) -> egui::FullOutput {
-    frame_in(ctx, app, events, 1600.0)
-}
-
-fn frame_in(
-    ctx: &egui::Context, app: &mut crate::App, events: Vec<egui::Event>, height: f32,
-) -> egui::FullOutput {
     let input = egui::RawInput {
-        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, height))),
+        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 1600.0))),
         focused: true,
         events,
         ..Default::default()
@@ -59,46 +51,32 @@ fn defaults_follow_the_interface_language() {
 }
 
 #[test]
-fn the_settings_tab_shows_its_controls_instead_of_the_document() {
+fn the_body_shows_controls_without_the_old_page_chrome() {
     let mut app = crate::gui::harness::app_with("document words");
     crate::i18n::with_locale(crate::i18n::Locale::En, || {
         app.open_settings();
         assert!(app.settings_page.open);
         let labels = texts(&mut app, Vec::new());
-        for wanted in ["Settings", "Reload settings", "Restore defaults"] {
+        for wanted in ["Renderer", "Wrap lines", "Page brightness", "Tab width"] {
             assert!(labels.iter().any(|label| label == wanted), "missing {wanted}: {labels:?}");
         }
-        assert!(
-            !labels.iter().any(|label| label.contains("document words")),
-            "the page replaces the body: {labels:?}"
-        );
+        assert!(!labels.iter().any(|label| label.contains("document words")));
+        for gone in ["Reload settings", "Restore defaults", "Search settings"] {
+            assert!(!labels.iter().any(|label| label == gone), "old chrome {gone}: {labels:?}");
+        }
+        // Each category appears once, as its heading -- there are no chips or outline duplicates.
+        for heading in ["Appearance", "Editor", "Window", "Keyboard"] {
+            assert_eq!(
+                labels.iter().filter(|label| *label == heading).count(),
+                1,
+                "duplicate category chrome for {heading}: {labels:?}"
+            );
+        }
         app.apply(crate::Action::RestoreDefaultSettings, &egui::Context::default());
-        assert!(app.settings_page.open, "the menu entry brings the page forward");
+        assert!(app.settings_page.open, "the menu entry brings the settings file forward");
         assert!(app.settings_page.confirm_defaults, "the scope is explained before restoring");
-    });
-}
-
-#[test]
-fn searching_the_settings_page_hides_unrelated_controls() {
-    let mut app = crate::App::new();
-    crate::i18n::with_locale(crate::i18n::Locale::En, || {
-        app.open_settings();
-        app.settings_page.query = "renderer".to_owned();
         let labels = texts(&mut app, Vec::new());
-        assert!(labels.iter().any(|label| label == "Renderer"), "missing renderer row: {labels:?}");
-        assert!(
-            !labels.iter().any(|label| label == "Theme"),
-            "theme should be filtered: {labels:?}"
-        );
-        assert!(labels.iter().any(|label| label == "Appearance"), "group title: {labels:?}");
-        assert!(
-            !labels.iter().any(|label| label == "Editor"),
-            "empty groups are left out: {labels:?}"
-        );
-        assert!(
-            !labels.iter().any(|label| label == "Keyboard"),
-            "an unrelated group title stays hidden: {labels:?}"
-        );
+        assert!(labels.iter().any(|label| label == "Restore defaults"));
     });
 }
 
@@ -114,70 +92,17 @@ fn settings_are_grouped_under_translated_headings() {
                 "missing group {wanted}: {labels:?}"
             );
         }
-        app.settings_page.query = "wrap".to_owned();
-        let labels = texts(&mut app, Vec::new());
-        assert!(labels.iter().any(|label| label == "Editor"), "{labels:?}");
-        assert!(labels.iter().any(|label| label == "Wrap lines"), "{labels:?}");
-        assert!(!labels.iter().any(|label| label == "Appearance"), "{labels:?}");
-        assert!(!labels.iter().any(|label| label == "Window"), "{labels:?}");
     });
 }
 
 #[test]
-fn a_category_chip_limits_the_page_to_that_group() {
-    let mut app = crate::App::new();
+fn configuration_owned_parameters_are_on_the_settings_body() {
     crate::i18n::with_locale(crate::i18n::Locale::En, || {
+        let mut app = crate::App::new();
         app.open_settings();
-        app.settings_page.category = Some("settings-group-editor");
-        let labels = texts(&mut app, Vec::new());
-        assert!(labels.iter().any(|label| label == "Editor"), "{labels:?}");
-        assert!(labels.iter().any(|label| label == "Wrap lines"), "{labels:?}");
-        assert!(!labels.iter().any(|label| label == "Theme"), "{labels:?}");
-        let labels = texts(&mut app, Vec::new());
-        assert_eq!(
-            labels.iter().filter(|label| *label == "Editor").count(),
-            2,
-            "one outline chip and one group heading: {labels:?}"
-        );
-        // A search is global: it looks in every group while text is in the field.
-        app.settings_page.query = "renderer".to_owned();
-        let labels = texts(&mut app, Vec::new());
-        assert!(labels.iter().any(|label| label == "Renderer"), "{labels:?}");
-        app.settings_page.query.clear();
-        app.settings_page.category = None;
-        let labels = texts(&mut app, Vec::new());
-        assert!(labels.iter().any(|label| label == "Appearance"), "{labels:?}");
-        assert!(labels.iter().any(|label| label == "Keyboard"), "{labels:?}");
-    });
-}
-
-#[test]
-fn a_search_reaches_the_first_row_across_all_groups() {
-    crate::i18n::with_locale(crate::i18n::Locale::En, || {
-        assert_eq!(first_hit("RENDERER"), Some(Hit::Field(FieldId::Renderer)));
-        assert_eq!(first_hit("wrap"), Some(Hit::Field(FieldId::Wrap)));
-        assert_eq!(first_hit("Page brightness"), Some(Hit::Field(FieldId::Brightness)));
-        assert_eq!(first_hit("keys"), Some(Hit::KeyMode));
-        assert_eq!(first_hit("nothing like this exists"), None);
-        assert_eq!(first_hit(""), None);
-    });
-}
-
-#[test]
-fn configuration_owned_parameters_are_on_the_settings_page() {
-    let mut app = crate::App::new();
-    crate::i18n::with_locale(crate::i18n::Locale::En, || {
-        app.open_settings();
-        app.settings_page.query = "outline".to_owned();
         let labels = texts(&mut app, Vec::new());
         assert!(labels.iter().any(|label| label == "Markdown"), "{labels:?}");
         assert!(labels.iter().any(|label| label == "Outline"), "{labels:?}");
-        let markdown =
-            crate::configure::CONFIGURES.iter().position(|one| one.name() == "Markdown").unwrap();
-        assert_eq!(first_hit("outline"), Some(Hit::Parameter(markdown, "outline")));
-        app.settings_page.query = "renderer".to_owned();
-        let labels = texts(&mut app, Vec::new());
-        assert!(!labels.iter().any(|label| label == "Markdown"), "{labels:?}");
     });
 }
 
@@ -186,42 +111,12 @@ fn the_renderer_row_explains_that_it_needs_a_restart() {
     let mut app = crate::gui::harness::app_with("document words");
     crate::i18n::with_locale(crate::i18n::Locale::En, || {
         app.open_settings();
-        app.settings_page.query = "renderer".to_owned();
         let note = "The renderer applies after restarting.";
         for value in ["auto", "glow"] {
             app.settings.renderer = value.to_owned();
             let labels = texts(&mut app, Vec::new());
             assert!(labels.iter().any(|label| label == note), "{value}: {labels:?}");
         }
-    });
-}
-
-#[test]
-fn enter_moves_focus_to_the_first_hit() {
-    let ctx = egui::Context::default();
-    let mut app = crate::App::new();
-    crate::i18n::with_locale(crate::i18n::Locale::En, || {
-        app.open_settings();
-        let _ = frame_in(&ctx, &mut app, Vec::new(), 560.0);
-        let search_id = egui::Id::unique("settings-search");
-        ctx.memory_mut(|memory| memory.request_focus(search_id));
-        let _ = frame_in(&ctx, &mut app, Vec::new(), 560.0);
-        assert!(ctx.memory(|memory| memory.has_focus(search_id)));
-        let _ = frame_in(&ctx, &mut app, vec![egui::Event::Text("brightness".to_owned())], 560.0);
-        assert_eq!(app.settings_page.query, "brightness");
-        let enter = egui::Event::Key {
-            key: egui::Key::Enter,
-            physical_key: None,
-            pressed: true,
-            repeat: false,
-            modifiers: egui::Modifiers::NONE,
-        };
-        let _ = frame_in(&ctx, &mut app, vec![enter], 560.0);
-        let focused = ctx.memory(|memory| memory.focused());
-        assert!(focused.is_some(), "Enter left nothing focused");
-        assert_ne!(focused, Some(search_id), "focus stayed in the search field");
-        let _ = frame_in(&ctx, &mut app, vec![egui::Event::Text("zzz".to_owned())], 560.0);
-        assert_eq!(app.settings_page.query, "brightness", "typing went back into the search");
     });
 }
 
@@ -281,19 +176,19 @@ fn the_settings_page_owns_the_keyboard() {
                 },
             ]
         };
-        let _ = frame_in(&ctx, &mut app, chord(egui::Key::N), 900.0);
+        let _ = frame(&ctx, &mut app, chord(egui::Key::N));
         assert_eq!(app.tabs.len(), 2, "Ctrl+N opened a tab from the settings page");
-        let _ = frame_in(&ctx, &mut app, chord(egui::Key::W), 900.0);
+        let _ = frame(&ctx, &mut app, chord(egui::Key::W));
         assert_eq!(app.tabs.len(), 2, "Ctrl+W closed the document behind the settings page");
-        let _ = frame_in(&ctx, &mut app, chord(egui::Key::F), 900.0);
+        let _ = frame(&ctx, &mut app, chord(egui::Key::F));
         assert!(!app.find.open, "Ctrl+F opened find behind the settings page");
-        let _ = frame_in(&ctx, &mut app, chord(egui::Key::E), 900.0);
+        let _ = frame(&ctx, &mut app, chord(egui::Key::E));
         assert_eq!(app.resolved_config(), crate::configure::SETTINGS_CONFIG);
         assert!(app.settings_page.open);
 
         // The gate is the settings tab's, not a permanent pause of the window's keys.
         app.close_settings();
-        let _ = frame_in(&ctx, &mut app, chord(egui::Key::N), 900.0);
+        let _ = frame(&ctx, &mut app, chord(egui::Key::N));
         assert_eq!(app.tabs.len(), 2, "Ctrl+N did not work after closing settings");
     });
 }
@@ -316,7 +211,7 @@ fn the_font_file_row_shows_its_placeholder_and_picker_button() {
 }
 
 #[test]
-fn the_settings_page_shows_the_read_only_notes_of_the_visible_groups() {
+fn the_settings_body_shows_the_read_only_notes_of_every_group() {
     let mut app = crate::App::new();
     crate::i18n::with_locale(crate::i18n::Locale::En, || {
         app.open_settings();
@@ -334,15 +229,5 @@ fn the_settings_page_shows_the_read_only_notes_of_the_visible_groups() {
             }
         }
         assert!(labels.iter().all(|label| !label.contains("**") && !label.contains('`')));
-        app.settings_page.category = Some(super::GROUPS[1]);
-        let filtered = texts(&mut app, Vec::new());
-        let keys = crate::settings::settings::notes::KEYS;
-        let editor = super::super::settings_note::segments(&crate::i18n::t(keys[1]));
-        let appearance = super::super::settings_note::segments(&crate::i18n::t(keys[0]));
-        assert!(filtered.iter().any(|label| label == &editor[0].text));
-        assert!(
-            !filtered.iter().any(|label| label == &appearance[0].text),
-            "hidden groups do not show their notes: {filtered:?}"
-        );
     });
 }

@@ -66,12 +66,13 @@ fn typing_into_a_field_defers_the_reload_until_focus_leaves() {
         crate::settings::settings::with_test_path(path.clone(), || {
             let mut app = crate::App::new();
             app.settings.font_size = 19.0;
+            app.settings.font_file = Some("keep.ttf".into());
             app.settings.save();
             open(&ctx, &mut app);
-            let search_id = egui::Id::unique("settings-search");
+            let search_id = egui::Id::unique(("settings-text", "font_file")).with("input");
             ctx.memory_mut(|memory| memory.request_focus(search_id));
             frame(&ctx, &mut app);
-            assert!(ctx.egui_wants_keyboard_input(), "the search field must hold the keyboard");
+            assert!(ctx.egui_wants_keyboard_input(), "the settings field must hold the keyboard");
             let mut edited = app.settings.clone();
             edited.font_size = 29.0;
             write_and_frame(&path, &ctx, &mut app, &edited.render());
@@ -80,7 +81,11 @@ fn typing_into_a_field_defers_the_reload_until_focus_leaves() {
                 app.settings_page.status.as_deref(),
                 Some(i18n::t("settings-file-changed").as_str())
             );
-            assert_eq!(app.settings_page.query, "", "the draft is untouched");
+            assert_eq!(
+                app.settings.font_file.as_deref(),
+                Some("keep.ttf"),
+                "the draft is untouched"
+            );
             ctx.memory_mut(|memory| memory.surrender_focus(search_id));
             frame(&ctx, &mut app);
             assert_eq!(app.settings.font_size, 29.0);
