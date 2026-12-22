@@ -123,6 +123,41 @@ fn folded_rows_carry_their_wrapped_chunks_into_the_visible_sequence() {
 }
 
 #[test]
+fn places_cover_the_visible_lines_once_and_keep_the_mapping_order() {
+    let doc = Doc::new("abcdefghijkl\nbbbbbbbbbb\ncccccccccc\ndddddddddd".to_owned());
+    let mut map = WrapMap::new(30.0, metrics(), doc.line_count());
+    map.extend(&doc, 8);
+    let mut folds = Folds::default();
+    folds.fold(0, 3);
+    let mapping = Mapping::new(Some(&map), Some(&folds));
+    let layout = VisualLayout::new(&doc, Some(&map), metrics(), usize::MAX);
+    let places: Vec<_> = layout.places(mapping, Visual::of(0), Visual::of(4)).collect();
+    assert_eq!(
+        places,
+        vec![
+            VisualPlace { visual: Visual::of(0), row: Row::of(0), chunk: 0 },
+            VisualPlace { visual: Visual::of(1), row: Row::of(0), chunk: 1 },
+            VisualPlace { visual: Visual::of(2), row: Row::of(3), chunk: 0 },
+            VisualPlace { visual: Visual::of(3), row: Row::of(3), chunk: 1 },
+        ],
+        "hidden rows are skipped and a wrapped row keeps all its chunks"
+    );
+    let rows = ["abcdefghijkl", "bbbbbbbbbb", "cccccccccc", "dddddddddd"];
+    for place in places {
+        let text = rows[place.row.get()];
+        let direct = layout.at(mapping, place.visual, text);
+        let resolved = layout.at_place(place, text);
+        assert_eq!(
+            (direct.visual, direct.row, direct.chunk),
+            (place.visual, place.row, place.chunk)
+        );
+        assert_eq!(resolved.cells, direct.cells);
+        assert_eq!(resolved.text, direct.text);
+        assert_eq!(mapping.resolve(place.visual), (place.row, place.chunk));
+    }
+}
+
+#[test]
 fn a_long_rows_step_boundary_is_where_its_cells_start() {
     // The fetched text starts at a long-row step boundary; columns are relative to that text.
     let tail = "qrstuvwxyz";

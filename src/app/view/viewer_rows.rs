@@ -96,7 +96,9 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
 
     for index in first.get()..last.get() {
         let visual = super::coords::Visual::of(index);
-        let (row_index, chunk) = settings.mapping().resolve(visual);
+        let place = layout.place(settings.mapping(), visual);
+        let row_index = place.row;
+        let chunk = place.chunk;
         let row = row_index.get();
         let y = canvas.row_y(visual);
         // A row gives up its number only to a fold arrow that is really drawn there.
@@ -166,7 +168,7 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
             }
             fetched_row = row;
         }
-        let line = layout.at(settings.mapping(), visual, &row_text);
+        let line = layout.at_place(place, &row_text);
         debug_assert_eq!(line.visual, visual);
         debug_assert_eq!(line.row.get(), row);
         debug_assert_eq!(line.chunk, chunk);

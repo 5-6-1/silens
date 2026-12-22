@@ -112,10 +112,16 @@ fn bands_one(
     let (start_row, start_column) = doc.line_col(from);
     let (end_row, end_column) = doc.line_col(to);
     let last_visible = canvas.clip.right() - 4.0;
-    let (first, last) = (first.get(), last.get());
+    let wrap = map.wrap();
+    let metrics = wrap
+        .map(|wrap| wrap.metrics())
+        .unwrap_or_else(|| super::wrap::Metrics::estimate(font.size));
+    let layout = super::visual_row::VisualLayout::new(doc, wrap, metrics, COLUMN_CAP);
 
-    for visual in first..last {
-        let (row_index, chunk) = map.resolve(super::coords::Visual::of(visual));
+    for place in layout.places(map, first, last) {
+        let visual = place.visual.get();
+        let row_index = place.row;
+        let chunk = place.chunk;
         let row = row_index.get();
         if row < start_row || row > end_row {
             continue;
@@ -129,12 +135,7 @@ fn bands_one(
         let columns = if measured >= COLUMN_CAP { usize::MAX / 4 } else { measured };
         // The same cells the painter shapes: only the open-ended sentinel stays local to this
         // painter, where it keeps a band reaching past the end of the measured prefix.
-        let wrap = map.wrap();
-        let metrics = wrap
-            .map(|wrap| wrap.metrics())
-            .unwrap_or_else(|| super::wrap::Metrics::estimate(font.size));
-        let cells = super::visual_row::VisualLayout::new(doc, wrap, metrics, COLUMN_CAP)
-            .cells(&text, chunk);
+        let cells = layout.cells(&text, chunk);
         let window = visible_window(&cells, columns);
         let selected = (
             if row == start_row { start_column } else { 0 },

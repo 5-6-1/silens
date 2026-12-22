@@ -96,6 +96,14 @@ pub(crate) struct VisualRow<'a> {
     pub(crate) text: &'a str,
 }
 
+/// Where the mapping puts a visual line, before its cells depend on any row text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct VisualPlace {
+    pub(crate) visual: Visual,
+    pub(crate) row: Row,
+    pub(crate) chunk: usize,
+}
+
 impl VisualLayout {
     /// Build the layout identity from the inputs that can change its answer.
     pub(crate) fn new(doc: &Doc, wrap: Option<&WrapMap>, metrics: Metrics, cap: usize) -> Self {
@@ -137,10 +145,29 @@ impl VisualLayout {
     }
 
     /// Resolve a visual line through `mapping` and describe the cells it shows.
+    #[cfg(test)]
     pub(crate) fn at<'a>(
         &self, mapping: Mapping<'_>, visual: Visual, row_text: &'a str,
     ) -> VisualRow<'a> {
+        self.at_place(self.place(mapping, visual), row_text)
+    }
+
+    /// The visual line's place in the document: its row and wrapped chunk.
+    pub(crate) fn place(&self, mapping: Mapping<'_>, visual: Visual) -> VisualPlace {
         let (row, chunk) = mapping.resolve(visual);
+        VisualPlace { visual, row, chunk }
+    }
+
+    /// Every place the mapping gives the visible lines `first..last`, in order.
+    pub(crate) fn places(
+        &self, mapping: Mapping<'_>, first: Visual, last: Visual,
+    ) -> impl Iterator<Item = VisualPlace> {
+        (first.get()..last.get()).map(move |index| self.place(mapping, Visual::of(index)))
+    }
+
+    /// Describe the cells a resolved place shows; no second mapping lookup.
+    pub(crate) fn at_place<'a>(&self, place: VisualPlace, row_text: &'a str) -> VisualRow<'a> {
+        let VisualPlace { visual, row, chunk } = place;
         let cells = self.cells(row_text, chunk);
         let text = cells.slice(row_text);
         VisualRow { visual, row, chunk, cells, text }
