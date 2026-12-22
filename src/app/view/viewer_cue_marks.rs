@@ -10,18 +10,26 @@ use super::doc::Doc;
 use super::viewer::ViewSettings;
 use super::viewer_cue_span::{columns_x, row_text};
 use super::viewer_hit::Canvas;
+use super::visual_row::VisualLayout;
 use crate::theme;
 
 /// `(visual, row, chunk)` for every visual line on the page, once per frame.
 fn visible(
-    map: super::mapping::Mapping<'_>, first: Visual, last: Visual,
+    layout: &VisualLayout, map: super::mapping::Mapping<'_>, first: Visual, last: Visual,
 ) -> Vec<(usize, usize, usize)> {
-    (first.get()..last.get())
-        .map(|visual| {
-            let (row, chunk) = map.resolve(Visual::of(visual));
-            (visual, row.get(), chunk)
-        })
+    layout
+        .places(map, first, last)
+        .map(|place| (place.visual.get(), place.row.get(), place.chunk))
         .collect()
+}
+
+/// The layout used to ask where a visual line sits and which row a document position lands on.
+fn make_layout(doc: &Doc, map: super::mapping::Mapping<'_>, font_size: f32) -> VisualLayout {
+    let wrap = map.wrap();
+    let metrics = wrap
+        .map(|wrap| wrap.metrics())
+        .unwrap_or_else(|| super::wrap::Metrics::estimate(font_size));
+    VisualLayout::new(doc, wrap, metrics, usize::MAX)
 }
 
 /// One hairline per indent level, in the blank columns of the visual line that shows them.
@@ -32,7 +40,8 @@ pub(crate) fn indent_guides(
 ) {
     let map = settings.mapping();
     let guide = theme::guide();
-    let entries = visible(map, first, last);
+    let layout = make_layout(doc, map, settings.font_size);
+    let entries = visible(&layout, map, first, last);
     for (visual, row, chunk) in entries {
         // Indentation is at the front of a row: 64 characters settle it, however long the row is.
         let text = doc.line_prefix(row, 64);
@@ -45,7 +54,7 @@ pub(crate) fn indent_guides(
         for level in 1..=depth {
             let column = level * 4;
             // The same mapping the caret uses: a guide belongs to the chunk that shows its column.
-            if map.visual_of_doc(doc, Row::of(row), Column::of(column)).get() != visual {
+            if layout.visual_of_doc(map, doc, Row::of(row), Column::of(column)).get() != visual {
                 continue;
             }
             let from = line.base + line.window.0;
@@ -70,7 +79,8 @@ pub(crate) fn draw_matches(
         return;
     }
     let map = settings.mapping();
-    let entries = visible(map, first, last);
+    let layout = make_layout(doc, map, settings.font_size);
+    let entries = visible(&layout, map, first, last);
     let font = &settings.font;
     let advance = super::viewer_metrics::width(ui, " ", font).max(1.0);
     let palette = crate::theme::active();
@@ -133,7 +143,8 @@ pub(crate) fn composition_underline(
     let last_byte = doc.prev_char(to);
     let (end_row, end_column) = doc.line_col(last_byte);
     let map = settings.mapping();
-    for (visual, row, chunk) in visible(map, first, last) {
+    let layout = make_layout(doc, map, settings.font_size);
+    for (visual, row, chunk) in visible(&layout, map, first, last) {
         if row < start_row || row > end_row {
             continue;
         }

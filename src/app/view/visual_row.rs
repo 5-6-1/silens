@@ -165,6 +165,13 @@ impl VisualLayout {
         (first.get()..last.get()).map(move |index| self.place(mapping, Visual::of(index)))
     }
 
+    /// The visual line a document position lands on through the same mapping as [`Self::places`].
+    pub(crate) fn visual_of_doc(
+        &self, mapping: Mapping<'_>, doc: &Doc, row: Row, column: Column,
+    ) -> Visual {
+        mapping.visual_of_doc(doc, row, column)
+    }
+
     /// Describe the cells a resolved place shows; no second mapping lookup.
     pub(crate) fn at_place<'a>(&self, place: VisualPlace, row_text: &'a str) -> VisualRow<'a> {
         let VisualPlace { visual, row, chunk } = place;
