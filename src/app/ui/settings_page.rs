@@ -206,9 +206,7 @@ impl App {
         }
     }
 
-    fn apply_field_change(
-        &mut self, id: FieldId, ctx: &egui::Context, ui: &mut egui::Ui, theme_changed: &mut bool,
-    ) {
+    fn apply_field_change(&mut self, id: FieldId, ctx: &egui::Context, theme_changed: &mut bool) {
         match id {
             FieldId::Theme => {
                 self.settings.theme_name = None;
@@ -234,7 +232,6 @@ impl App {
             FieldId::Brightness => self.set_brightness(self.settings.brightness, ctx),
             FieldId::Renderer => {
                 self.typography_changed = true;
-                ui.small(i18n::t("settings-restart-note"));
             }
             FieldId::FontFile => {
                 self.fonts_dirty = true;
@@ -288,13 +285,18 @@ fn declared_row(
         changed = fields::write(field, &mut app.settings, value);
     }
     if changed {
-        app.apply_field_change(field.id, ctx, ui, theme_changed);
+        app.apply_field_change(field.id, ctx, theme_changed);
+    }
+    // The new renderer is stored at once, but the running frame keeps its graphics context.
+    // Say so on the row itself and keep saying it after the change frame has gone.
+    if field.id == FieldId::Renderer {
+        ui.small(i18n::t("settings-restart-note"));
     }
     if fields::read(field, &app.settings) != default
         && ui.small_button(i18n::t("settings-reset-one")).clicked()
         && fields::write(field, &mut app.settings, default)
     {
-        app.apply_field_change(field.id, ctx, ui, theme_changed);
+        app.apply_field_change(field.id, ctx, theme_changed);
     }
 }
 

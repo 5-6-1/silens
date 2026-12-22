@@ -182,6 +182,21 @@ fn configuration_owned_parameters_are_on_the_settings_page() {
 }
 
 #[test]
+fn the_renderer_row_explains_that_it_needs_a_restart() {
+    let mut app = crate::gui::harness::app_with("document words");
+    crate::i18n::with_locale(crate::i18n::Locale::En, || {
+        app.open_settings();
+        app.settings_page.query = "renderer".to_owned();
+        let note = "The renderer applies after restarting.";
+        for value in ["auto", "glow"] {
+            app.settings.renderer = value.to_owned();
+            let labels = texts(&mut app, Vec::new());
+            assert!(labels.iter().any(|label| label == note), "{value}: {labels:?}");
+        }
+    });
+}
+
+#[test]
 fn enter_moves_focus_to_the_first_hit() {
     let ctx = egui::Context::default();
     let mut app = crate::App::new();
