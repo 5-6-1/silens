@@ -481,3 +481,7 @@ settings-font-file-hint = 글꼴 파일 (.ttf / .otf)
 settings-pick-file = 파일 선택…
 settings-pick-folder = 폴더 선택…
 settings-font-file-filter = 글꼴 (*.ttf;*.otf)
+settings-note-appearance = 변경 사항은 즉시 적용됩니다. 테마는 밝게 또는 어둡게를 선택할 때까지 시스템을 따릅니다.
+settings-note-editor = 문서의 표시와 편집 방식(줄 바꿈, 들여쓰기, 큰 파일 포함)을 정합니다.
+settings-note-window = 언어, 사이드바, 창 모양은 다음 실행을 위해 기억됩니다.
+settings-note-keys = 단축키는 문서에 포커스가 있을 때 적용됩니다. 충돌하는 단축키는 확인 후에만 바뀝니다.

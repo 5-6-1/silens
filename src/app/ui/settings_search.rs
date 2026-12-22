@@ -3,12 +3,7 @@
 use crate::settings::settings::fields::{self, FieldId};
 use crate::*;
 
-pub(crate) const GROUPS: [&str; 4] = [
-    "settings-group-appearance",
-    "settings-group-editor",
-    "settings-group-window",
-    "settings-group-keys",
-];
+pub(crate) const GROUPS: [&str; 4] = fields::GROUPS;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Hit {
@@ -45,13 +40,4 @@ pub(crate) fn first_hit(query: &str) -> Option<Hit> {
     None
 }
 
-pub(crate) fn group_of(id: FieldId) -> &'static str {
-    use FieldId::*;
-    match id {
-        Theme | ThemeName | Mica | Brightness | Renderer | FontSize | Font | FontFile => {
-            "settings-group-appearance"
-        }
-        Wrap | AutoLoadLarge | TabWidth | IndentTabs | Tools => "settings-group-editor",
-        Lang | SidebarOpen | SidebarWidth => "settings-group-window",
-    }
-}
+pub(crate) use fields::group_of;

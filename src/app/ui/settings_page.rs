@@ -109,6 +109,7 @@ impl App {
                 }
                 let pinned = category == Some(group);
                 let mut titled = false;
+                let mut noted = false;
                 for field in fields::ALL.iter().filter(|field| group_of(field.id) == group) {
                     let label = i18n::t(field.label_key());
                     if !pinned && !hit(field.key) && !hit(&label) {
@@ -118,6 +119,10 @@ impl App {
                         ui.add_space(8.0);
                         ui.strong(i18n::t(group));
                         titled = true;
+                    }
+                    if !noted {
+                        group_note(ui, group);
+                        noted = true;
                     }
                     let focus = target == Some(Hit::Field(field.id));
                     declared_row(self, ui, ctx, field, &hit, &mut theme_changed, focus);
@@ -131,6 +136,9 @@ impl App {
                     if !titled {
                         ui.add_space(8.0);
                         ui.strong(i18n::t(group));
+                    }
+                    if !noted {
+                        group_note(ui, group);
                     }
                     if pinned || hit("key") || hit(i18n::t("view-keymode").as_str()) {
                         keymode_row(self, ui, target == Some(Hit::KeyMode));
@@ -289,6 +297,13 @@ fn keymode_label(mode: KeyMode) -> String {
     match mode {
         KeyMode::Normal => i18n::t("view-keymode-normal"),
         KeyMode::Helix => "Helix".to_owned(),
+    }
+}
+
+fn group_note(ui: &mut egui::Ui, group: &str) {
+    if let Some(note) = crate::settings::settings::notes::text(group) {
+        ui.add(egui::Label::new(egui::RichText::new(note).color(theme::active().text2)).wrap());
+        ui.add_space(2.0);
     }
 }
 

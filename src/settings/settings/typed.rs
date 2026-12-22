@@ -174,14 +174,21 @@ fn choice(out: &mut String, key: &str, fixed: &[String], current: &str) {
 pub(super) fn render(settings: &Settings) -> String {
     let mut out = String::from(HEADER);
     out.push_str("\n\n[Window]\n");
-    for field in fields::ALL {
-        let before = out.len();
-        fields::write_line(field, settings, &mut out);
-        if out.len() > before {
-            fields::write_hints(field, &mut out);
-        }
-        if field.id == FieldId::Renderer && settings.software_adapter {
-            text(&mut out, "adapter", "software");
+    for (index, group) in fields::GROUPS.iter().enumerate() {
+        let mut noted = false;
+        for field in fields::ALL.iter().filter(|field| fields::group_of(field.id) == *group) {
+            if !noted {
+                super::notes::write(&mut out, index);
+                noted = true;
+            }
+            let before = out.len();
+            fields::write_line(field, settings, &mut out);
+            if out.len() > before {
+                fields::write_hints(field, &mut out);
+            }
+            if field.id == FieldId::Renderer && settings.software_adapter {
+                text(&mut out, "adapter", "software");
+            }
         }
     }
     out.push_str("\n[Session]\n");
@@ -197,6 +204,7 @@ pub(super) fn render(settings: &Settings) -> String {
         text(&mut out, "mount", &settings.mount.join(", "));
     }
     out.push_str("\n[Configuration]\n");
+    super::notes::write(&mut out, fields::GROUPS.len() - 1);
     for (name, values) in &settings.typography {
         text(&mut out, &format!("typography.{name}"), values);
     }

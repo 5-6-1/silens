@@ -575,3 +575,7 @@ settings-font-file-hint = Fichier de police (.ttf / .otf)
 settings-pick-file = Choisir un fichier…
 settings-pick-folder = Choisir un dossier…
 settings-font-file-filter = Polices (*.ttf;*.otf)
+settings-note-appearance = Les modifications s’appliquent immédiatement. Le thème suit le système jusqu’à ce que vous choisissiez clair ou sombre.
+settings-note-editor = Ces options déterminent l’affichage et l’édition des documents : retour à la ligne, indentation et fichiers volumineux.
+settings-note-window = La langue, la barre latérale et l’apparence de la fenêtre sont mémorisées pour le prochain lancement.
+settings-note-keys = Les raccourcis s’appliquent lorsqu’un document a le focus. Un conflit n’est remplacé qu’après confirmation.

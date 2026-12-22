@@ -481,3 +481,7 @@ settings-font-file-hint = フォントファイル（.ttf / .otf）
 settings-pick-file = ファイルを選択…
 settings-pick-folder = フォルダーを選択…
 settings-font-file-filter = フォント（*.ttf;*.otf）
+settings-note-appearance = 変更はすぐに反映されます。テーマは、ライトまたはダークを選ぶまでシステムに従います。
+settings-note-editor = ここでは、折り返し・インデント・大きなファイルなど、文書の表示と編集の方法を設定します。
+settings-note-window = 言語、サイドバー、ウィンドウの外観は、次回起動時のために記憶されます。
+settings-note-keys = ショートカットは文書にフォーカスがあるときに有効です。競合する割り当ては確認後に置き換わります。

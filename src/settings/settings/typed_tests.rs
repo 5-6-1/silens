@@ -174,3 +174,34 @@ fn the_font_file_row_writes_its_placeholder_and_picker_as_hints() {
     assert_eq!(font.filter, Some(crate::i18n::t("settings-font-file-filter")));
     assert_eq!(Settings::parse(&text).font_file, None, "hints never become a value");
 }
+
+#[test]
+fn the_settings_file_writes_one_read_only_note_per_group_in_order() {
+    let text = Settings::default().render();
+    let document = ConfigDocument::parse(&text);
+    assert!(document.errors.is_empty(), "{:?}\n{text}", document.errors);
+    let notes: Vec<&str> = document
+        .sections
+        .iter()
+        .flat_map(|section| &section.items)
+        .filter_map(|item| match item {
+            Item::Note { text, .. } => Some(text.as_str()),
+            Item::Setting(_) => None,
+        })
+        .collect();
+    let wanted: Vec<String> =
+        super::super::notes::KEYS.iter().map(|key| crate::i18n::t(key)).collect();
+    assert_eq!(notes, wanted);
+    let appearance = text.find(&wanted[0]).expect("appearance note is written");
+    let editor = text.find(&wanted[1]).expect("editor note is written");
+    let window = text.find(&wanted[2]).expect("window note is written");
+    let keys = text.find(&wanted[3]).expect("keys note is written");
+    assert!(appearance < editor && editor < window && window < keys);
+    let font = text.find("font_size =").expect("appearance fields follow its note");
+    assert!(
+        text[appearance..editor].contains("font_size ="),
+        "font_size is under appearance: {font}"
+    );
+    assert!(text[editor..window].contains("wrap ="), "wrap is under editor: {text}");
+    assert!(text[window..keys].contains("lang ="), "lang is under window: {text}");
+}

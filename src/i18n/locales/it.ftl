@@ -574,3 +574,7 @@ settings-font-file-hint = File del carattere (.ttf / .otf)
 settings-pick-file = Scegli file…
 settings-pick-folder = Scegli cartella…
 settings-font-file-filter = Caratteri (*.ttf;*.otf)
+settings-note-appearance = Le modifiche vengono applicate subito. Il tema segue il sistema finché non scegli chiaro o scuro.
+settings-note-editor = Queste opzioni influenzano la visualizzazione e la modifica dei documenti: a capo, rientro e file di grandi dimensioni.
+settings-note-window = Lingua, barra laterale e aspetto della finestra vengono ricordati per il prossimo avvio.
+settings-note-keys = Le scorciatoie sono attive quando un documento ha il fuoco. Un conflitto viene sostituito solo dopo la conferma.

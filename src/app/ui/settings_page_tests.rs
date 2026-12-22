@@ -299,3 +299,24 @@ fn the_font_file_row_shows_its_placeholder_and_picker_button() {
         );
     });
 }
+
+#[test]
+fn the_settings_page_shows_the_read_only_notes_of_the_visible_groups() {
+    let mut app = crate::App::new();
+    crate::i18n::with_locale(crate::i18n::Locale::En, || {
+        app.open_settings();
+        let labels = texts(&mut app, Vec::new());
+        for key in crate::settings::settings::notes::KEYS {
+            let note = crate::i18n::t(key);
+            assert!(labels.iter().any(|label| label == &note), "missing note {note}: {labels:?}");
+        }
+        app.settings_page.category = Some(super::GROUPS[1]);
+        let filtered = texts(&mut app, Vec::new());
+        let keys = crate::settings::settings::notes::KEYS;
+        assert!(filtered.iter().any(|label| label == &crate::i18n::t(keys[1])));
+        assert!(
+            !filtered.iter().any(|label| label == &crate::i18n::t(keys[0])),
+            "hidden groups do not show their notes: {filtered:?}"
+        );
+    });
+}

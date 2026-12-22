@@ -9,6 +9,7 @@ use std::path::PathBuf;
 mod tools;
 pub(crate) use self::tools::{default_tools, tool_names};
 pub(crate) mod fields;
+pub(crate) mod notes;
 mod typed;
 
 /// Where the file lives, and the two calls that touch it.

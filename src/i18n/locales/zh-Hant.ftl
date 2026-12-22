@@ -482,3 +482,7 @@ settings-font-file-hint = 字型檔案（.ttf / .otf）
 settings-pick-file = 選擇檔案…
 settings-pick-folder = 選擇資料夾…
 settings-font-file-filter = 字型（*.ttf;*.otf）
+settings-note-appearance = 這裡的修改會立即生效。主題在選擇淺色或深色之前跟隨系統。
+settings-note-editor = 這些選項決定文件的顯示與編輯方式，包括折行、縮排與大型檔案。
+settings-note-window = 介面語言、側邊欄與視窗外觀會保留到下次啟動。
+settings-note-keys = 快捷鍵在文件取得焦點時生效。衝突的組合鍵只有確認後才會替換。

@@ -141,6 +141,24 @@ pub(crate) const ALL: &[Field] = &[
     text(FieldId::Tools, "tools"),
 ];
 
+/// The order in which settings are written and shown.
+pub(crate) const GROUPS: [&str; 4] = [
+    "settings-group-appearance",
+    "settings-group-editor",
+    "settings-group-window",
+    "settings-group-keys",
+];
+
+/// The group one declared field belongs to. The writer and the page both read this table.
+pub(crate) fn group_of(id: FieldId) -> &'static str {
+    use FieldId::*;
+    match id {
+        Theme | ThemeName | Mica | Brightness | Renderer | FontSize | Font | FontFile => GROUPS[0],
+        Wrap | AutoLoadLarge | TabWidth | IndentTabs | Tools => GROUPS[1],
+        Lang | SidebarOpen | SidebarWidth => GROUPS[2],
+    }
+}
+
 /// The row for a built-in key, or `None` for a field owned by a configuration or session.
 pub(crate) fn find(key: &str) -> Option<&'static Field> {
     ALL.iter().find(|field| field.key == key)
