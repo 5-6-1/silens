@@ -59,6 +59,10 @@ pub(crate) struct Field {
     always: bool,
 }
 
+#[path = "fields_write.rs"]
+mod fields_write;
+pub(crate) use fields_write::{write_hints, write_line};
+
 impl Field {
     /// The translated label the settings page shows for this field.
     pub(crate) fn label_key(&self) -> &'static str {
@@ -81,6 +85,16 @@ impl Field {
             FieldId::Tools => "view-tools",
         }
     }
+
+    /// The literal key for the text box's placeholder, written to the file as `key.show`.
+    pub(crate) fn placeholder_key(&self) -> Option<&'static str> {
+        (self.id == FieldId::FontFile).then_some("settings-font-file-hint")
+    }
+
+    /// Whether the text row offers a native picker and which kind it is (written as `key.pick`).
+    pub(crate) fn pick(&self) -> Option<conf::Pick> {
+        (self.id == FieldId::FontFile).then_some(conf::Pick::File)
+    }
 }
 const fn switch(id: FieldId, key: &'static str, always: bool) -> Field {
     Field { id, key, kind: FieldKind::Switch, always }
@@ -98,6 +112,9 @@ const fn choice_field(id: FieldId, key: &'static str, set: ChoiceSet) -> Field {
 const fn text(id: FieldId, key: &'static str) -> Field {
     Field { id, key, kind: FieldKind::Text, always: false }
 }
+const fn text_always(id: FieldId, key: &'static str) -> Field {
+    Field { id, key, kind: FieldKind::Text, always: true }
+}
 
 /// The declaration order is also the order the window fields are written in.
 pub(crate) const ALL: &[Field] = &[
@@ -113,7 +130,7 @@ pub(crate) const ALL: &[Field] = &[
     text(FieldId::ThemeName, "theme_name"),
     number(FieldId::Brightness, "brightness", -20.0, 20.0, 1.0, false),
     choice_field(FieldId::Renderer, "renderer", ChoiceSet::Renderer),
-    text(FieldId::FontFile, "font_file"),
+    text_always(FieldId::FontFile, "font_file"),
     switch(FieldId::SidebarOpen, "sidebar_open", true),
     number(FieldId::SidebarWidth, "sidebar_width", 140.0, 480.0, 1.0, true),
     text(FieldId::Tools, "tools"),
@@ -305,46 +322,4 @@ pub(crate) fn set_text(field: &Field, settings: &mut Settings, text: &str) -> Re
         FieldKind::Text => Value::Text(value.to_owned()),
     };
     if write(field, settings, value) { Ok(()) } else { Err(()) }
-}
-
-fn choice(out: &mut String, key: &str, fixed: Vec<String>, current: &str) {
-    let mut options = fixed;
-    if !options.iter().any(|option| option == current) {
-        options.push(current.to_owned());
-    }
-    let list: Vec<String> = options.iter().map(|option| conf::quote(option)).collect();
-    out.push_str(&format!("{key} = [{}]\n{key}.now = {}\n", list.join(", "), conf::quote(current)));
-}
-
-/// Append one field's line, or nothing when it holds an omitted default.
-pub(crate) fn write_line(field: &Field, settings: &Settings, out: &mut String) {
-    let value = read(field, settings);
-    if !field.always {
-        let default = read(field, &Settings::default());
-        let untouched = matches!((&value, &default), (Value::Bool(a), Value::Bool(b)) if a == b)
-            || matches!((&value, &default), (Value::Number(a), Value::Number(b)) if a == b)
-            || matches!((&value, &default), (Value::Text(a), Value::Text(b)) if a == b);
-        if untouched {
-            return;
-        }
-    }
-    let key = field.key;
-    match (&field.kind, value) {
-        (FieldKind::Switch, Value::Bool(value)) => {
-            out.push_str(&format!("{key} = {value}\n"));
-        }
-        (FieldKind::Number { .. }, Value::Number(value)) => match field.id {
-            FieldId::FontSize | FieldId::SidebarWidth => {
-                out.push_str(&format!("{key} = {}\n", conf::number_literal(value)));
-            }
-            _ => out.push_str(&format!("{key} = {}\n", value as i64)),
-        },
-        (FieldKind::Choice(set), Value::Text(current)) => {
-            choice(out, key, options(*set), &current);
-        }
-        (FieldKind::Text, Value::Text(value)) => {
-            out.push_str(&format!("{key} = {}\n", conf::quote(&value)));
-        }
-        _ => {}
-    }
 }

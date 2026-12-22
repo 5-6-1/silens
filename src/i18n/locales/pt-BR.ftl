@@ -570,3 +570,6 @@ settings-shortcut-built-in = Integrado
 settings-shortcut-conflict = Também atribuído a { $name }.
 settings-shortcut-replace = Substituir
 settings-shortcut-cancel = Cancelar
+settings-font-file-hint = Arquivo de fonte (.ttf / .otf)
+settings-pick-file = Escolher arquivo…
+settings-pick-folder = Escolher pasta…

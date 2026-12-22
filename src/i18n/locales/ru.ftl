@@ -616,3 +616,6 @@ settings-shortcut-built-in = Встроенное
 settings-shortcut-conflict = Также назначено { $name }.
 settings-shortcut-replace = Заменить
 settings-shortcut-cancel = Отмена
+settings-font-file-hint = Файл шрифта (.ttf / .otf)
+settings-pick-file = Выбрать файл…
+settings-pick-folder = Выбрать папку…

@@ -477,3 +477,6 @@ settings-shortcut-built-in = 組み込み
 settings-shortcut-conflict = { $name } にも割り当てられています。
 settings-shortcut-replace = 置き換える
 settings-shortcut-cancel = キャンセル
+settings-font-file-hint = フォントファイル（.ttf / .otf）
+settings-pick-file = ファイルを選択…
+settings-pick-folder = フォルダーを選択…

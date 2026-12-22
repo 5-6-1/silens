@@ -282,3 +282,20 @@ fn the_settings_page_owns_the_keyboard() {
         assert_eq!(app.tabs.len(), 2, "Ctrl+N did not work after closing settings");
     });
 }
+
+#[test]
+fn the_font_file_row_shows_its_placeholder_and_picker_button() {
+    let mut app = crate::App::new();
+    crate::i18n::with_locale(crate::i18n::Locale::En, || {
+        app.open_settings();
+        let labels = texts(&mut app, Vec::new());
+        assert!(
+            labels.iter().any(|label| label == "Font file (.ttf / .otf)"),
+            "the text box shows its placeholder: {labels:?}"
+        );
+        assert!(
+            labels.iter().any(|label| label == "Choose file…"),
+            "the row offers a native picker: {labels:?}"
+        );
+    });
+}

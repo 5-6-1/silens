@@ -479,3 +479,6 @@ settings-shortcut-built-in = 内置
 settings-shortcut-conflict = 也与 { $name } 冲突。
 settings-shortcut-replace = 替换
 settings-shortcut-cancel = 取消
+settings-font-file-hint = 字体文件（.ttf / .otf）
+settings-pick-file = 选择文件…
+settings-pick-folder = 选择文件夹…

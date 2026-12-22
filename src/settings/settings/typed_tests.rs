@@ -153,3 +153,23 @@ fn a_strict_reload_refuses_a_broken_typed_document() {
     let legacy = Settings::parse_checked("wrap = true\n").expect("the old format still reloads");
     assert!(legacy.wrap);
 }
+
+#[test]
+fn the_font_file_row_writes_its_placeholder_and_picker_as_hints() {
+    let text = Settings::default().render();
+    let document = ConfigDocument::parse(&text);
+    assert!(document.errors.is_empty(), "{:?}\n{text}", document.errors);
+    let window = document.section("Window").expect("the window section is written");
+    let font = window
+        .items
+        .iter()
+        .find_map(|item| match item {
+            Item::Setting(setting) if setting.key == "font_file" => Some(setting),
+            _ => None,
+        })
+        .expect("font_file is always described");
+    assert_eq!(font.value, SettingValue::Text(String::new()));
+    assert_eq!(font.show, Some(crate::i18n::t("settings-font-file-hint")));
+    assert_eq!(font.pick, Some(conf::Pick::File));
+    assert_eq!(Settings::parse(&text).font_file, None, "hints never become a value");
+}

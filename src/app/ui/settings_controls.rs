@@ -53,14 +53,42 @@ pub(super) fn field_control(
             *choice != before
         }
         (FieldKind::Text, Value::Text(text)) => {
-            ui.label(label);
-            let response = ui.add(egui::TextEdit::singleline(text).desired_width(280.0));
-            if focus {
-                response.request_focus();
-            }
-            response.changed()
+            let mut changed = false;
+            ui.horizontal(|ui| {
+                ui.label(label);
+                let mut edit = egui::TextEdit::singleline(text)
+                    .desired_width(if field.pick().is_some() { 230.0 } else { 280.0 });
+                if let Some(key) = field.placeholder_key() {
+                    edit = edit.hint_text(i18n::t(key));
+                }
+                let response = ui.add(edit);
+                if focus {
+                    response.request_focus();
+                }
+                changed = response.changed();
+                if let Some(pick) = field.pick()
+                    && ui.button(pick_button(pick)).clicked()
+                {
+                    let picked = match pick {
+                        crate::configure::conf::Pick::File => super::file_dialog::pick_file(),
+                        crate::configure::conf::Pick::Folder => super::file_dialog::pick_folder(),
+                    };
+                    if let Some(path) = picked {
+                        *text = path.display().to_string();
+                        changed = true;
+                    }
+                }
+            });
+            changed
         }
         _ => false,
+    }
+}
+
+fn pick_button(pick: crate::configure::conf::Pick) -> String {
+    match pick {
+        crate::configure::conf::Pick::File => i18n::t("settings-pick-file"),
+        crate::configure::conf::Pick::Folder => i18n::t("settings-pick-folder"),
     }
 }
 

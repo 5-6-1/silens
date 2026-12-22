@@ -477,3 +477,6 @@ settings-shortcut-built-in = 기본 제공
 settings-shortcut-conflict = { $name }에도 할당되어 있습니다.
 settings-shortcut-replace = 교체
 settings-shortcut-cancel = 취소
+settings-font-file-hint = 글꼴 파일 (.ttf / .otf)
+settings-pick-file = 파일 선택…
+settings-pick-folder = 폴더 선택…

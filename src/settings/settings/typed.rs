@@ -175,7 +175,11 @@ pub(super) fn render(settings: &Settings) -> String {
     let mut out = String::from(HEADER);
     out.push_str("\n\n[Window]\n");
     for field in fields::ALL {
+        let before = out.len();
         fields::write_line(field, settings, &mut out);
+        if out.len() > before {
+            fields::write_hints(field, &mut out);
+        }
         if field.id == FieldId::Renderer && settings.software_adapter {
             text(&mut out, "adapter", "software");
         }
