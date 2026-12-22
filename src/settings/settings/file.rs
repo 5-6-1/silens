@@ -8,6 +8,10 @@ use std::fs;
 use std::path::PathBuf;
 
 pub fn path() -> Option<PathBuf> {
+    #[cfg(test)]
+    if let Some(path) = TEST_PATH.with(|slot| slot.borrow().clone()) {
+        return Some(path);
+    }
     // A test binary must never read or rewrite the reader's own file: `App::new` loads the
     // settings and any `persist` writes them back, so a test that toggles wrap would change the
     // real window's next launch. Under `cfg(test)` everything goes to one throwaway directory.
@@ -16,6 +20,26 @@ pub fn path() -> Option<PathBuf> {
     }
     let base = crate::paths::profile()?;
     Some(crate::paths::under(&base).join("settings.conf"))
+}
+
+#[cfg(test)]
+thread_local! {
+    static TEST_PATH: std::cell::RefCell<Option<PathBuf>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Point the settings functions on this thread at one throwaway file for the duration of a test.
+#[cfg(test)]
+pub(crate) fn with_test_path<R>(path: PathBuf, run: impl FnOnce() -> R) -> R {
+    struct Restore(Option<PathBuf>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            TEST_PATH.with(|slot| *slot.borrow_mut() = self.0.take());
+        }
+    }
+    let previous = TEST_PATH.with(|slot| slot.borrow_mut().replace(path));
+    let _restore = Restore(previous);
+    run()
 }
 
 impl Settings {

@@ -227,7 +227,7 @@ impl App {
 
     /// Rewrite the one settings file from the program's defaults, keeping the interface language
     /// the reader is actually using.  The previous file is kept once as `settings.conf.bak`.
-    fn restore_default_settings(&mut self, ctx: &egui::Context) {
+    pub(crate) fn restore_default_settings(&mut self, ctx: &egui::Context) {
         let fresh = Settings::default_for(i18n::current());
         if let Some(path) = crate::settings::path() {
             if let Some(parent) = path.parent() {
@@ -309,3 +309,7 @@ fn group_note(ui: &mut egui::Ui, group: &str) {
 #[cfg(test)]
 #[path = "settings_page_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "settings_actions_tests.rs"]
+mod action_tests;

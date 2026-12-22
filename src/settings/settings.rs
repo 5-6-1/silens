@@ -15,6 +15,8 @@ mod typed;
 /// Where the file lives, and the two calls that touch it.
 mod file;
 pub use self::file::path;
+#[cfg(test)]
+pub(crate) use self::file::with_test_path;
 
 /// How plain keys behave: they type, or they move.
 ///
