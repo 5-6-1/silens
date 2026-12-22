@@ -451,6 +451,7 @@ settings-restore-confirm = すべての設定を現在の表示言語の既定�
 settings-restore-yes = 既定値に戻す
 settings-reloaded = 設定を再読み込みしました
 settings-reload-failed = 設定を再読み込みできません。以前の設定のままです
+settings-file-changed = 設定ファイルがディスク上で変更されました。「設定を再読み込み」をクリックすると適用されます。
 settings-restored = 設定を既定値に戻しました
 settings-indentation = インデント
 settings-tab-width = タブ幅

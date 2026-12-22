@@ -544,6 +544,7 @@ settings-restore-confirm = ¿Restaurar todos los ajustes a los valores predeterm
 settings-restore-yes = Restaurar predeterminados
 settings-reloaded = Ajustes recargados
 settings-reload-failed = No se pudo recargar la configuración; se siguen usando los ajustes anteriores
+settings-file-changed = El archivo de ajustes cambió en el disco. Haz clic en Recargar ajustes para aplicarlo.
 settings-restored = Ajustes restaurados a los valores predeterminados
 settings-indentation = Sangría
 settings-tab-width = Ancho de tabulación

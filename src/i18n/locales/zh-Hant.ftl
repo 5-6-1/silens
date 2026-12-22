@@ -451,6 +451,7 @@ settings-restore-confirm = 要將所有設定還原為目前介面語言的預�
 settings-restore-yes = 還原預設值
 settings-reloaded = 已重新載入設定
 settings-reload-failed = 重新載入設定失敗，仍在使用先前的設定
+settings-file-changed = 磁碟上的設定檔已更新。點擊「重新載入設定」即可套用。
 settings-restored = 已還原預設設定
 settings-indentation = 縮排
 settings-tab-width = Tab 寬度

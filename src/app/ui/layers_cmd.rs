@@ -139,6 +139,7 @@ impl crate::App {
                 state.view.folds.use_rule(rule);
             }
         }
+        self.settings_page.watch.resync();
         true
     }
 }

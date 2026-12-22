@@ -545,6 +545,7 @@ settings-restore-confirm = Rétablir tous les paramètres par défaut pour cette
 settings-restore-yes = Restaurer les valeurs par défaut
 settings-reloaded = Paramètres rechargés
 settings-reload-failed = Impossible de recharger les paramètres ; les paramètres précédents restent actifs
+settings-file-changed = Le fichier de paramètres a changé sur le disque. Cliquez sur Recharger les paramètres pour l’appliquer.
 settings-restored = Paramètres restaurés par défaut
 settings-indentation = Indentation
 settings-tab-width = Largeur de tabulation

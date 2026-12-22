@@ -545,6 +545,7 @@ settings-restore-confirm = Restore all settings to this interface's defaults? Th
 settings-restore-yes = Restore defaults
 settings-reloaded = Settings reloaded
 settings-reload-failed = Could not reload settings; the previous settings are still in use
+settings-file-changed = The settings file changed on disk. Click Reload settings to apply it.
 settings-restored = Settings restored to defaults
 settings-indentation = Indentation
 settings-tab-width = Tab width

@@ -452,6 +452,7 @@ settings-restore-confirm = 把设置恢复为当前界面语言的默认值？�
 settings-restore-yes = 恢复默认
 settings-reloaded = 已重新加载设置
 settings-reload-failed = 重新载入设置失败，仍在使用之前的设置
+settings-file-changed = 磁盘上的设置文件已更新。点击“重新加载设置”即可应用。
 settings-restored = 已恢复默认设置
 settings-indentation = 缩进
 settings-tab-width = Tab 宽度

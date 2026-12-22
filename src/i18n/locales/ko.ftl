@@ -451,6 +451,7 @@ settings-restore-confirm = 모든 설정을 현재 인터페이스 언어의 기
 settings-restore-yes = 기본값 복원
 settings-reloaded = 설정을 다시 불러왔습니다
 settings-reload-failed = 설정을 다시 불러오지 못했습니다. 이전 설정을 계속 사용합니다
+settings-file-changed = 디스크의 설정 파일이 변경되었습니다. 설정을 다시 불러오기를 클릭하면 적용됩니다.
 settings-restored = 기본 설정으로 복원했습니다
 settings-indentation = 들여쓰기
 settings-tab-width = 탭 너비

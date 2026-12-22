@@ -590,6 +590,7 @@ settings-restore-confirm = Восстановить все настройки п
 settings-restore-yes = Восстановить умолчания
 settings-reloaded = Настройки перезагружены
 settings-reload-failed = Не удалось перезагрузить настройки; по-прежнему действуют предыдущие настройки
+settings-file-changed = Файл настроек изменён на диске. Нажмите «Перезагрузить настройки», чтобы применить его.
 settings-restored = Настройки восстановлены по умолчанию
 settings-indentation = Отступы
 settings-tab-width = Ширина табуляции

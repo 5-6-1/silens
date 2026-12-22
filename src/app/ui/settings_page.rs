@@ -19,6 +19,7 @@ pub(crate) struct SettingsPage {
     pub(crate) recording: Option<&'static str>,
     pub(crate) pending_shortcut: Option<super::settings_shortcuts::ShortcutPrompt>,
     pub(crate) outline: super::settings_outline::Outline,
+    pub(crate) watch: super::settings_watch::Watch,
 }
 
 impl App {
@@ -41,6 +42,7 @@ impl App {
     }
 
     pub(crate) fn settings_page(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        super::settings_watch::poll(self, ctx);
         super::settings_shortcuts::capture(self, ctx);
         let mut close = false;
         let mut reload = false;

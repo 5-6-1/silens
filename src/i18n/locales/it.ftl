@@ -544,6 +544,7 @@ settings-restore-confirm = Ripristinare tutte le impostazioni ai valori predefin
 settings-restore-yes = Ripristina predefiniti
 settings-reloaded = Impostazioni ricaricate
 settings-reload-failed = Impossibile ricaricare le impostazioni; restano attive quelle precedenti
+settings-file-changed = Il file delle impostazioni è cambiato sul disco. Fai clic su Ricarica impostazioni per applicarlo.
 settings-restored = Impostazioni ripristinate ai valori predefiniti
 settings-indentation = Rientro
 settings-tab-width = Larghezza tabulazione
