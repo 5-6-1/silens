@@ -18,6 +18,7 @@ mod mappings;
 pub(crate) mod markdown;
 mod markdown_outline;
 mod markdown_outline_panel;
+pub(crate) use markdown_outline_panel::page_columns;
 mod overlay;
 pub(crate) mod plain;
 pub(crate) mod scroll_rail;

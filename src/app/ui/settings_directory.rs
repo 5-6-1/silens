@@ -19,7 +19,7 @@ impl Directory {
         let palette = theme::active();
         let mut picked = None;
         ui.vertical(|ui| {
-            ui.add_space(22.0);
+            ui.add_space(7.0);
             for (index, title) in titles.iter().enumerate() {
                 let (rect, response) = ui.allocate_exact_size(
                     egui::vec2(ui.available_width(), 34.0),

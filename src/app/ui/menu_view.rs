@@ -25,7 +25,6 @@ fn tick(glyph: Glyph, on: bool) -> Glyph {
 impl App {
     /// The rows of the 视图 menu; it no longer dispatches window actions.
     pub(crate) fn view_menu(&mut self, ui: &mut egui::Ui, _action: &mut Option<Action>) {
-        ui.set_min_width(Self::MENU_W);
         // The font sheet stays one press away: it is a specimen picker, not a second place to
         // edit a number.
         let family = self.family_label();

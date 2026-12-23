@@ -116,19 +116,13 @@ impl App {
             })
             .unwrap_or_default();
         let total = ui.available_width();
-        let margin = (total * 0.04).clamp(24.0, 56.0);
         let with_directory = !titles.is_empty() && total >= 560.0;
-        let directory_width = (total * 0.15).clamp(132.0, 188.0);
-        let gap = 28.0;
-        let beside = if with_directory { directory_width + gap } else { 0.0 };
-        let remaining = (total - margin * 2.0 - beside).max(1.0);
-        let column = remaining.min(760.0);
-        let extra = ((remaining - column) * 0.5).max(0.0);
+        let (directory_width, column, pad) =
+            configure::page_columns(total, if with_directory { None } else { Some(0.0) });
         let SettingsPage { draft, directory, .. } = page;
         let mut marks = Vec::new();
         ui.horizontal_top(|ui| {
             if with_directory {
-                ui.add_space(margin);
                 ui.allocate_ui_with_layout(
                     egui::vec2(directory_width, 0.0),
                     egui::Layout::top_down(egui::Align::Min),
@@ -137,11 +131,10 @@ impl App {
                         directory.column(ui, &titles);
                     },
                 );
-                ui.add_space(gap);
-            } else {
-                ui.add_space(margin);
+                // The same seven-point gutter the Markdown outline leaves for its drag rail.
+                ui.add_space(7.0);
             }
-            ui.add_space(extra);
+            ui.add_space(pad);
             let jump = directory.take_jump();
             let out = egui::ScrollArea::vertical()
                 .id_salt("settings-scroll")

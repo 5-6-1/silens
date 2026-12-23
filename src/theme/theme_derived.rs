@@ -49,6 +49,24 @@ impl Palette {
         if (luma(colour) - paper).abs() < APART { self.text } else { colour }
     }
 
+    /// The filled track of an on switch.
+    ///
+    /// A pack's `accent` is often ink-black (Material Sky Blue, Sandy Beach) or a warning
+    /// yellow; painted as a solid switch it either loses the theme's colour or disappears
+    /// into the card. The selection already carries each pack's hue, so step it away from
+    /// the paper until the track has the same readable weight as the cursor.
+    pub fn switch_on(&self) -> Color32 {
+        let chroma = self.accent.r().max(self.accent.g()).max(self.accent.b())
+            - self.accent.r().min(self.accent.g()).min(self.accent.b());
+        if chroma >= 28 && (luma(self.accent) - luma(self.card)).abs() >= 70.0 {
+            return self.accent;
+        }
+        let selection = self.cursor();
+        let colour = selection.r().max(selection.g()).max(selection.b())
+            - selection.r().min(selection.g()).min(selection.b());
+        if colour >= 12 { selection } else { self.accent }
+    }
+
     /// The paper a code fence sits on.
     ///
     /// `extreme_bg_color` inherited from egui is a darker *card*, which on a dark palette lands

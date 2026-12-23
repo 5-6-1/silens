@@ -11,12 +11,11 @@
 use super::icons::{self, Glyph};
 use crate::Action;
 
-/// The card's width, and the narrowest a row may be.
+/// The card's inner width.
 ///
-/// Chosen, not measured: the widest row here is a label plus `Ctrl+Shift+Z`, and a card that
-/// stretched to the window was the one thing wrong with this menu.
-const CONTEXT_W: f32 = 236.0;
-const MIN_ROW: f32 = 180.0;
+/// Chosen, not measured: two thirds of the former 236-point card. The popup's own margins add
+/// sixteen points, so the visible card is about 168 points wide.
+const CONTEXT_W: f32 = 152.0;
 
 /// The rows, in order. `None` is a separator; a row is label, the keys it shows, what it does.
 ///
@@ -89,7 +88,7 @@ pub(crate) fn rows(ui: &mut egui::Ui) -> (Option<Action>, Vec<(Action, egui::Rec
 /// Drawn rather than built from `Button` for the one reason the icon needs: a button cannot hold a
 /// shape, and an icon is what makes the list scannable.
 fn button(ui: &mut egui::Ui, glyph: Glyph, label: &str, keys: &str) -> egui::Response {
-    let width = ui.available_width().clamp(MIN_ROW, CONTEXT_W);
+    let width = CONTEXT_W;
     let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 24.0), egui::Sense::click());
     if ui.is_rect_visible(rect) {
         if response.hovered() {
@@ -99,7 +98,27 @@ fn button(ui: &mut egui::Ui, glyph: Glyph, label: &str, keys: &str) -> egui::Res
         ui.painter().text(
             egui::pos2(rect.left() + 30.0, rect.center().y),
             egui::Align2::LEFT_CENTER,
-            label,
+            super::menu_row::fitted_label(
+                ui,
+                label,
+                12.5,
+                width
+                    - 30.0
+                    - 10.0
+                    - if keys.is_empty() {
+                        0.0
+                    } else {
+                        12.0 + ui
+                            .painter()
+                            .layout_no_wrap(
+                                keys.to_owned(),
+                                egui::FontId::proportional(11.5),
+                                crate::theme::text3(),
+                            )
+                            .size()
+                            .x
+                    },
+            ),
             egui::FontId::proportional(12.5),
             crate::theme::text(),
         );
@@ -276,5 +295,20 @@ mod tests {
             answer = super::body(ui);
         });
         assert_eq!(answer, None, "drawing the menu is not choosing from it");
+    }
+
+    #[test]
+    fn every_row_fills_the_same_narrow_column() {
+        let ctx = egui::Context::default();
+        let _ = crate::test_frame::run(&ctx, Default::default(), |ui| {
+            let (_, rows) = super::rows(ui);
+            assert_eq!(rows.len(), super::ITEMS.iter().flatten().count());
+            let left = rows[0].1.left();
+            for (_, rect) in rows {
+                assert_eq!(rect.left(), left, "a row leaves the shortcut column");
+                assert_eq!(rect.width(), super::CONTEXT_W);
+                assert!(rect.width() < 236.0 * 2.0 / 3.0 + 2.0);
+            }
+        });
     }
 }

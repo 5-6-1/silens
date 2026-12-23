@@ -33,7 +33,7 @@ pub(crate) fn show_marked(
     let mut changed = false;
     let mut marks = Vec::new();
     for (index, section) in document.sections.iter().enumerate() {
-        ui.add_space(22.0);
+        ui.add_space(if index == 0 { 7.0 } else { 22.0 });
         let heading = ui.label(
             egui::RichText::new(&section.title).size(23.0).strong().color(theme::active().text),
         );

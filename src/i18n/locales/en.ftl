@@ -4,7 +4,7 @@ menu-outline = Outline
 menu-sidebar_hint = Sidebar ({ $shortcut })
 menu-file = File
 menu-file-new = New
-menu-file-rename = Rename this tab…
+menu-file-rename = Rename tab…
 menu-file-open = Open file…
 menu-file-open_folder = Open folder…
 menu-file-open_settings = Open settings file…
@@ -568,7 +568,7 @@ view-theme-dark = Dark
 config-outline = Outline
 
 menu-file-reload_settings = Reload settings
-menu-file-restore_defaults = Restore default settings
+menu-file-restore_defaults = Restore defaults
 
 settings-shortcuts = Shortcuts
 settings-shortcut-record = Record

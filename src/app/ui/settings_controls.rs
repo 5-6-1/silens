@@ -41,7 +41,7 @@ pub(super) fn switch(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
     }
     let palette = theme::active();
     let t = ui.ctx().animate_bool_responsive(response.id, *on);
-    let track = if *on { palette.accent } else { palette.text3 };
+    let track = if *on { palette.switch_on() } else { palette.text3 };
     ui.painter().rect_filled(rect, rect.height() / 2.0, track);
     let radius = rect.height() / 2.0 - 3.0;
     let left = rect.left() + 3.0 + radius;

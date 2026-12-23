@@ -3,15 +3,6 @@
 
 use crate::*;
 
-/// The narrowest a row may get: the width every row used to be.
-///
-/// It is also the fallback while egui measures a popup it has not shown yet — on that sizing
-/// pass the area has no size, so `available_width` is zero and a row would collapse.
-const MIN_ROW: f32 = 160.0;
-
-/// The widest a row may get, so one long popup cannot stretch the whole menu across the window.
-const MAX_ROW: f32 = 420.0;
-
 /// Where the icon starts, measured from the row's left edge.
 ///
 /// It used to be 12 for a row that began with its label. With an icon in front, those 12 points
@@ -32,7 +23,7 @@ pub(crate) const ROW_H: f32 = 26.0;
 pub(crate) const GUTTER_X: f32 = TEXT_INSET + SLOT / 2.0;
 
 /// The air between a label and the shortcut column at the row's right edge.
-const GAP: f32 = 18.0;
+const GAP: f32 = 10.0;
 
 /// The room a submenu row's arrow takes at its right edge, after the answer column.
 ///
@@ -45,43 +36,62 @@ const ARROW_W: f32 = 12.0;
 const ARROW_SIZE: f32 = 8.0;
 
 /// What a row's own text needs: the icon slot, the label, a gap, then the shortcut.
-fn text_width(ui: &egui::Ui, label: &str, shortcut: &str, arrow: bool) -> f32 {
-    let measure = |text: &str, size: f32| {
-        ui.painter()
-            .layout_no_wrap(text.to_owned(), egui::FontId::proportional(size), theme::text())
-            .size()
-            .x
-    };
-    let shortcut = if shortcut.is_empty() { 0.0 } else { GAP + measure(shortcut, 11.5) };
-    let arrow = if arrow { ARROW_W } else { 0.0 };
-    TEXT_INSET + SLOT + measure(label, 12.5) + shortcut + arrow + TEXT_INSET
+fn painter_width(ui: &egui::Ui, text: &str, size: f32) -> f32 {
+    ui.painter()
+        .layout_no_wrap(text.to_owned(), egui::FontId::proportional(size), theme::text())
+        .size()
+        .x
 }
 
-/// The width one row takes: the popup's own width, or more when this row's text needs it.
+fn text_width(ui: &egui::Ui, label: &str, shortcut: &str, arrow: bool) -> f32 {
+    let shortcut = if shortcut.is_empty() { 0.0 } else { GAP + painter_width(ui, shortcut, 11.5) };
+    let arrow = if arrow { ARROW_W } else { 0.0 };
+    TEXT_INSET + SLOT + painter_width(ui, label, 12.5) + shortcut + arrow + TEXT_INSET
+}
+
+/// A label that fits `max` points, ending in an ellipsis when it would otherwise run under the
+/// shortcut or the submenu arrow.
 ///
-/// A popup is as wide as its widest child, and egui hands a brand-new popup the whole screen as
-/// its available width. A row that filled whatever it was offered therefore pinned every menu at
-/// `MAX_ROW` — 420 pt, twice what a menu row needs, and wider than the rows it drew, so the
-/// shortcut column floated a screen away from the card's right edge. That is the width the
-/// reader reported as "too wide again". So a row asks for the popup's width and not the screen's:
-/// the first frame of a popup is the only one offered more than `MAX_ROW`, and from the second
-/// frame on the offer is the width the popup settled at — which is what the rows below fill, so
-/// the card and its rows share one right edge.
+/// A narrow menu is allowed to be narrow, but it must not turn two pieces of text into one.
+pub(crate) fn fitted_label(ui: &egui::Ui, label: &str, size: f32, max: f32) -> String {
+    let measure = |text: &str| painter_width(ui, text, size);
+    if measure(label) <= max {
+        return label.to_owned();
+    }
+    let mut out = String::new();
+    for ch in label.chars() {
+        let mut trial = out.clone();
+        trial.push(ch);
+        trial.push('…');
+        if measure(&trial) > max {
+            break;
+        }
+        out.push(ch);
+    }
+    out.push('…');
+    out
+}
+
+/// The width one row takes: its own text, capped at the menu's fixed maximum.
+///
+/// The first frame of a popup has the whole screen as its available width; a row that believed
+/// that number froze every menu at 200–420 points around a short label. The natural text width is
+/// therefore the size request. Once egui has settled the popup, the offer is used only to fill
+/// that already-sized popup so hover chips and shortcut columns share one right edge.
 fn row_width(ui: &egui::Ui, label: &str, shortcut: &str, arrow: bool) -> f32 {
+    let natural = text_width(ui, label, shortcut, arrow).min(App::MENU_W);
     let offered = ui.available_width();
-    let settled = offered.is_finite() && offered <= MAX_ROW + 8.0;
-    let base = if settled { offered.max(MIN_ROW) } else { App::MENU_W };
-    text_width(ui, label, shortcut, arrow).max(base).clamp(MIN_ROW, MAX_ROW)
+    let settled = offered.is_finite() && offered <= App::MENU_W + 8.0;
+    if settled { offered.max(natural).min(App::MENU_W) } else { natural }
 }
 
 impl App {
-    /// The content width of every menu popup.
+    /// The widest a menu row's content may become.
     ///
-    /// A popup's width has to be decided before anything is laid out in it: egui offers a brand
-    /// new popup the width of the whole screen as its "available" width, so one full-width child
-    /// (a separator, or a row that fills the popup) would freeze the popup at that width for the
-    /// rest of the session. Fixing the width here is what lets the rows below fill it.
-    pub(crate) const MENU_W: f32 = 200.0;
+    /// The popup adds its own 8-point margins, so 152 here is about three quarters of the old
+    /// 200-point card. A shorter list stays shorter; a longer one clips the label before its
+    /// shortcut rather than hiding either.
+    pub(crate) const MENU_W: f32 = 152.0;
 
     /// Draw one row; `true` when the reader picked it.
     pub(crate) fn menu_row(ui: &mut egui::Ui, label: &str, shortcut: &str) -> bool {
@@ -106,10 +116,18 @@ impl App {
                 theme::text2(),
             );
         }
+        let shortcut_width =
+            if shortcut.is_empty() { 0.0 } else { GAP + painter_width(ui, shortcut, 11.5) };
+        let label = fitted_label(
+            ui,
+            label,
+            12.5,
+            width - (TEXT_INSET + SLOT) - TEXT_INSET - shortcut_width,
+        );
         ui.painter().text(
             rect.left_center() + egui::vec2(TEXT_INSET + SLOT, 0.0),
             egui::Align2::LEFT_CENTER,
-            label,
+            &label,
             egui::FontId::proportional(12.5),
             theme::text(),
         );
@@ -174,18 +192,29 @@ impl App {
                 theme::text2(),
             );
         }
-        ui.painter().text(
-            rect.left_center() + egui::vec2(TEXT_INSET + SLOT, 0.0),
-            egui::Align2::LEFT_CENTER,
-            label,
-            egui::FontId::proportional(12.5),
-            theme::text(),
-        );
         let arrow = egui::Rect::from_center_size(
             egui::pos2(rect.right() - TEXT_INSET - ARROW_SIZE / 2.0, rect.center().y),
             egui::vec2(ARROW_SIZE, ARROW_SIZE),
         );
         ui.painter().add(egui::containers::menu::SubMenuButton::arrow_shape(arrow, theme::text3()));
+        let answer = if shortcut.is_empty() {
+            0.0
+        } else {
+            GAP + GAP * 0.5 + painter_width(ui, shortcut, 11.5)
+        };
+        let label = fitted_label(
+            ui,
+            label,
+            12.5,
+            arrow.left() - answer - (rect.left() + TEXT_INSET + SLOT),
+        );
+        ui.painter().text(
+            rect.left_center() + egui::vec2(TEXT_INSET + SLOT, 0.0),
+            egui::Align2::LEFT_CENTER,
+            &label,
+            egui::FontId::proportional(12.5),
+            theme::text(),
+        );
         if !shortcut.is_empty() {
             ui.painter().text(
                 egui::pos2(arrow.left() - GAP * 0.5, rect.center().y),
@@ -202,11 +231,27 @@ impl App {
         // egui's own submenu machinery: it decides when to open (press, hover, arrow-right on a
         // focused row) and when to close, and it is what keeps one list open at a time.
         egui::containers::menu::SubMenu::new().show(ui, &response, |ui| {
-            // One width for every submenu, so a short list of choices cannot leave half the
-            // card empty: the popup sizes itself to its widest child, and the rows inside
-            // would otherwise take whatever width egui offers them.
-            ui.set_min_width(Self::MENU_W);
             contents(ui);
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_long_label_ends_before_the_room_reserved_for_its_neighbour() {
+        let ctx = egui::Context::default();
+        let mut short = String::new();
+        let mut long = String::new();
+        let mut width = 0.0_f32;
+        let _ = crate::test_frame::run(&ctx, Default::default(), |ui| {
+            short = super::fitted_label(ui, "New", 12.5, 80.0);
+            long = super::fitted_label(ui, "Restore default settings", 12.5, 80.0);
+            width = super::painter_width(ui, &long, 12.5);
+        });
+        assert_eq!(short, "New", "a label that fits is not touched");
+        assert!(long.ends_with('…'), "{long}");
+        assert!(width <= 80.0, "the fitted label measures {width}");
+        assert!(!long.contains("default settings"), "{long}");
     }
 }

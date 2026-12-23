@@ -35,7 +35,6 @@ impl App {
                 }
             }
             ui.menu_button(i18n::t("menu-file"), |ui| {
-                ui.set_min_width(Self::MENU_W);
                 if Self::menu_row_icon(ui, Some(Glyph::New), &i18n::t("menu-file-new"), "Ctrl+N") {
                     action = Some(Action::NewFile);
                     ui.close();
@@ -128,7 +127,6 @@ impl App {
                 }
             });
             ui.menu_button(i18n::t("menu-edit"), |ui| {
-                ui.set_min_width(Self::MENU_W);
                 if Self::menu_row_icon(ui, Some(Glyph::Undo), &i18n::t("menu-edit-undo"), "Ctrl+Z")
                 {
                     action = Some(Action::Undo);
@@ -233,7 +231,7 @@ impl App {
         // badge, Escape, or choosing a row is what closes it.
         let open = std::mem::take(&mut self.show_config);
         let popup = egui::Popup::from_response(&button).open(open).gap(4.0).show(|ui| {
-            ui.set_min_width(Self::MENU_W);
+            ui.set_max_width(Self::MENU_W);
             for index in &admitted {
                 // The aspect is a badge, so a row says which side it switches to without
                 // spelling it out in the name.

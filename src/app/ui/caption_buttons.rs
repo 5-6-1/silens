@@ -45,12 +45,7 @@ pub(super) fn show(ui: &mut egui::Ui, ctx: &egui::Context, rect: egui::Rect) -> 
         } else {
             theme::text2()
         };
-        let background = if hovered {
-            if close { theme::close_hover() } else { theme::hover() }
-        } else {
-            theme::band()
-        };
-        paint(ui.painter(), area.center(), &button, maximized, ink, background);
+        paint(ui.painter(), area.center(), &button, maximized, ink);
         let hint = match button {
             Button::Close => i18n::t("win-close-app"),
             Button::ToggleMaximize => i18n::t("win-maximize"),
@@ -70,7 +65,7 @@ pub(super) fn show(ui: &mut egui::Ui, ctx: &egui::Context, rect: egui::Rect) -> 
 
 fn paint(
     painter: &egui::Painter, center: egui::Pos2, button: &Button, maximized: bool,
-    ink: egui::Color32, background: egui::Color32,
+    ink: egui::Color32,
 ) {
     let stroke = egui::Stroke::new(1.15, ink);
     let line = |a: egui::Vec2, b: egui::Vec2| {
@@ -84,17 +79,18 @@ fn paint(
         Button::Minimize => line(egui::vec2(-5.0, 0.5), egui::vec2(5.0, 0.5)),
         Button::ToggleMaximize if !maximized => {
             let square = egui::Rect::from_center_size(center, egui::vec2(10.0, 10.0));
-            painter.rect_stroke(square, 0.0, stroke, egui::StrokeKind::Inside);
+            painter.rect_stroke(square, 1.5, stroke, egui::StrokeKind::Inside);
         }
         Button::ToggleMaximize => {
-            let back =
-                egui::Rect::from_min_size(center + egui::vec2(-3.0, -5.5), egui::vec2(8.0, 8.0));
+            // Two pages, the front one hiding the back one's covered sides. Leaving those sides
+            // out is what keeps the mark from becoming a tangle at caption size.
             let front =
-                egui::Rect::from_min_size(center + egui::vec2(-5.0, -3.0), egui::vec2(8.0, 8.0));
-            painter.rect_filled(front, 0.0, background);
-            for square in [back, front] {
-                painter.rect_stroke(square, 0.0, stroke, egui::StrokeKind::Inside);
-            }
+                egui::Rect::from_min_size(center + egui::vec2(-5.0, -2.0), egui::vec2(8.0, 8.0));
+            line(egui::vec2(-2.0, -5.5), egui::vec2(6.0, -5.5));
+            line(egui::vec2(6.0, -5.5), egui::vec2(6.0, 2.5));
+            line(egui::vec2(6.0, 2.5), egui::vec2(3.0, 2.5));
+            line(egui::vec2(-2.0, -5.5), egui::vec2(-2.0, -3.0));
+            painter.rect_stroke(front, 1.2, stroke, egui::StrokeKind::Inside);
         }
     }
 }

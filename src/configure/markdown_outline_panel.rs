@@ -29,9 +29,7 @@ impl super::markdown::MarkdownRender {
         if (!outline_on || outline.is_empty()) && self.outline_width.is_none() {
             outline_width = 0.0;
         }
-        let column = MEASURE.min((total - outline_width - MARGIN * 2.0).max(280.0));
-        let pad = ((total - outline_width - column) / 2.0).max(0.0);
-        (outline_width, column, pad)
+        page_columns(total, Some(outline_width))
     }
 
     /// The outline column and the divider the reader drags to resize it.
@@ -167,6 +165,16 @@ impl super::markdown::MarkdownRender {
                 });
         });
     }
+}
+
+/// The outline share, reading measure and centring gutter used by every page with a side list.
+///
+/// `outline` is a width the reader already dragged; `None` picks the default share of the page.
+pub(crate) fn page_columns(total: f32, outline: Option<f32>) -> (f32, f32, f32) {
+    let width = outline.unwrap_or_else(|| (total * 0.24).clamp(150.0, 260.0));
+    let column = MEASURE.min((total - width - MARGIN * 2.0).max(280.0));
+    let pad = ((total - width - column) / 2.0).max(0.0);
+    (width, column, pad)
 }
 
 /// The smallest outline a drag keeps before it counts as pushed shut.

@@ -125,7 +125,15 @@ fn number_row(
                 if let Some(unit) = unit {
                     ui.add(egui::Label::new(egui::RichText::new(unit).weak()).truncate());
                 }
-                let input_width = (ui.available_width() - 58.0).clamp(36.0, 72.0);
+                // The box is as wide as the digits it holds, then grows as they are typed.
+                // A fixed share of the card made "13" sit alone in a wide empty box.
+                let font = egui::TextStyle::Body.resolve(ui.style());
+                let digits = ui
+                    .painter()
+                    .layout_no_wrap(edit.text.clone(), font, egui::Color32::PLACEHOLDER)
+                    .size()
+                    .x;
+                let input_width = (digits + 20.0).clamp(34.0, 120.0);
                 let response = ui.add(
                     egui::TextEdit::singleline(&mut edit.text)
                         .id(id.with("input"))

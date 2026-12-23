@@ -124,7 +124,7 @@ fn the_file_menu_offers_reload_and_restore_defaults() {
         for clipped in &output.shapes {
             gather(&clipped.shape, &mut labels);
         }
-        for wanted in ["Reload settings", "Restore default settings"] {
+        for wanted in ["Reload settings", "Restore defaults"] {
             assert!(labels.iter().any(|label| label == wanted), "missing {wanted}: {labels:?}");
         }
     });

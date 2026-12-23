@@ -89,3 +89,15 @@ fn the_block_cursor_is_ink_on_a_pale_page() {
         );
     }
 }
+
+#[test]
+fn the_switch_uses_the_themes_colour_away_from_its_paper() {
+    for (name, palette) in every_palette() {
+        let track = palette.switch_on();
+        let gap = (luma(track) - luma(palette.card)).abs();
+        assert!(gap >= 89.0, "{name}: the on switch is only {gap:.0} from its card");
+        let chroma =
+            track.r().max(track.g()).max(track.b()) - track.r().min(track.g()).min(track.b());
+        assert!(chroma >= 12, "{name}: the on switch lost the theme's colour");
+    }
+}
