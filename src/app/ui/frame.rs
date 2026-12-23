@@ -288,7 +288,7 @@ impl App {
             theme::use_theme(&ctx, &self.settings.theme);
         }
         if std::mem::take(&mut self.typography_changed) {
-            self.persist();
+            self.settings.save_view();
         }
         self.conflict_banner(ui, body);
         if let Some(side) = outline_side {

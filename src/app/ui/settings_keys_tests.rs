@@ -47,18 +47,18 @@ fn ctrl_s_saves_the_settings_draft_not_the_document_behind_it() {
         i18n::with_locale(Locale::En, || {
             let ctx = egui::Context::default();
             let mut app = crate::App::new();
-            app.settings.font_size = 23.0;
+            app.settings.tab_width = 8;
             app.settings.save();
             app.open_settings();
             let _ = frame(&ctx, &mut app, Vec::new());
             let draft = app.settings_page.draft.as_ref().expect("the draft");
-            let line = line_of(draft, "Size");
-            assert!(app.settings_page.draft.as_mut().unwrap().set_literal(line, "31"));
+            let line = line_of(draft, "Tab width");
+            assert!(app.settings_page.draft.as_mut().unwrap().set_literal(line, "11"));
             let _ = frame(&ctx, &mut app, Vec::new());
-            assert_eq!(app.settings.font_size, 23.0, "a draft is not applied before saving");
+            assert_eq!(app.settings.tab_width, 8, "a draft is not applied before saving");
             let _ = frame(&ctx, &mut app, chord(Key::S));
-            assert_eq!(app.settings.font_size, 31.0);
-            assert!(std::fs::read_to_string(&path).expect("saved file").contains("Size = 31"));
+            assert_eq!(app.settings.tab_width, 11);
+            assert!(std::fs::read_to_string(&path).expect("saved file").contains("Tab width = 11"));
             assert!(app.settings_page.open);
             assert!(!app.settings_page.draft.as_ref().unwrap().is_dirty());
             assert_eq!(app.resolved_config(), crate::configure::SETTINGS_CONFIG);
@@ -75,22 +75,25 @@ fn ctrl_s_commits_a_focused_text_field_and_keeps_its_focus_and_copy() {
         i18n::with_locale(Locale::En, || {
             let ctx = egui::Context::default();
             let mut app = crate::App::new();
-            app.settings.font_file = None;
+            app.settings.tools = vec!["old".to_owned()];
             app.settings.save();
             app.open_settings();
             let _ = frame(&ctx, &mut app, Vec::new());
             let draft = app.settings_page.draft.as_ref().expect("the draft");
-            let line = line_of(draft, "Typeface file");
+            let line = line_of(draft, "Toolbar buttons");
             let id = egui::Id::unique(("settings-document-text", line)).with("input");
             ctx.memory_mut(|memory| memory.request_focus(id));
             let _ = frame(&ctx, &mut app, Vec::new());
             assert!(ctx.memory(|memory| memory.has_focus(id)));
-            let _ = frame(&ctx, &mut app, vec![egui::Event::Text("warm.ttf".to_owned())]);
-            assert_ne!(app.settings.font_file.as_deref(), Some("warm.ttf"));
+            let _ = frame(&ctx, &mut app, chord(Key::A));
+            let _ = frame(&ctx, &mut app, vec![egui::Event::Text("undo".to_owned())]);
+            assert_eq!(app.settings.tools, vec!["old"], "typing is still only a field draft");
             let _ = frame(&ctx, &mut app, chord(Key::S));
-            assert_eq!(app.settings.font_file.as_deref(), Some("warm.ttf"));
+            assert_eq!(app.settings.tools, vec!["undo"]);
             assert!(
-                std::fs::read_to_string(&path).expect("saved file").contains("warm.ttf"),
+                std::fs::read_to_string(&path)
+                    .expect("saved file")
+                    .contains("Toolbar buttons = \"undo\""),
                 "the edited text reached the file"
             );
             assert!(ctx.memory(|memory| memory.has_focus(id)), "saving kept the field focused");
@@ -102,11 +105,11 @@ fn ctrl_s_commits_a_focused_text_field_and_keeps_its_focus_and_copy() {
                     .platform_output
                     .commands
                     .iter()
-                    .any(|command| matches!(command, egui::OutputCommand::CopyText(text) if text == "warm.ttf")),
+                    .any(|command| matches!(command, egui::OutputCommand::CopyText(text) if text == "undo")),
                 "Ctrl+C still copies selected field text: {:?}",
                 copied.platform_output.commands
             );
-            assert_eq!(app.settings.font_file.as_deref(), Some("warm.ttf"));
+            assert_eq!(app.settings.tools, vec!["undo"]);
         });
     });
     let _ = std::fs::remove_file(path);
@@ -120,20 +123,20 @@ fn ctrl_s_commits_a_focused_number_field() {
         i18n::with_locale(Locale::En, || {
             let ctx = egui::Context::default();
             let mut app = crate::App::new();
-            app.settings.font_size = 23.0;
+            app.settings.tab_width = 8;
             app.settings.save();
             app.open_settings();
             let _ = frame(&ctx, &mut app, Vec::new());
             let draft = app.settings_page.draft.as_ref().expect("the draft");
-            let line = line_of(draft, "Size");
+            let line = line_of(draft, "Tab width");
             let id = egui::Id::unique(("settings-document-number", line)).with("input");
             ctx.memory_mut(|memory| memory.request_focus(id));
             let _ = frame(&ctx, &mut app, Vec::new());
             let _ = frame(&ctx, &mut app, chord(Key::A));
-            let _ = frame(&ctx, &mut app, vec![egui::Event::Text("31".to_owned())]);
-            assert_eq!(app.settings.font_size, 23.0, "typing is still only a field draft");
+            let _ = frame(&ctx, &mut app, vec![egui::Event::Text("11".to_owned())]);
+            assert_eq!(app.settings.tab_width, 8, "typing is still only a field draft");
             let _ = frame(&ctx, &mut app, chord(Key::S));
-            assert_eq!(app.settings.font_size, 31.0);
+            assert_eq!(app.settings.tab_width, 11);
             assert!(ctx.memory(|memory| memory.has_focus(id)));
             assert!(!app.settings_page.draft.as_ref().unwrap().is_dirty());
         });

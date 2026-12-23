@@ -158,7 +158,7 @@ fn settings_is_an_editable_configuration_but_keeps_no_parallel_text_buffer() {
         crate::i18n::with_locale(crate::i18n::Locale::En, || {
             let ctx = egui::Context::default();
             let mut app = crate::App::new();
-            app.settings.font_size = 23.0;
+            app.settings.tab_width = 8;
             app.settings.save();
             app.settings_page.watch.activate();
             app.open_settings();
@@ -176,20 +176,22 @@ fn settings_is_an_editable_configuration_but_keeps_no_parallel_text_buffer() {
                 .iter()
                 .flat_map(|section| &section.items)
                 .find_map(|item| match item {
-                    crate::configure::conf::Item::Setting(setting) if setting.key == "Size" => {
+                    crate::configure::conf::Item::Setting(setting)
+                        if setting.key == "Tab width" =>
+                    {
                         Some(setting.line)
                     }
                     _ => None,
                 })
-                .expect("the font size row");
-            assert!(draft.set_literal(line, "31"));
+                .expect("the tab width row");
+            assert!(draft.set_literal(line, "11"));
             let _ = frame(&ctx, &mut app, Vec::new());
-            assert_eq!(app.settings.font_size, 23.0, "editing the draft is not applying it");
+            assert_eq!(app.settings.tab_width, 8, "editing the draft is not applying it");
             assert!(app.state[app.active].edit.dirty, "the tab marks the draft unsaved");
             app.apply(crate::Action::Save, &ctx);
-            assert_eq!(app.settings.font_size, 31.0, "Save applies the checked draft");
+            assert_eq!(app.settings.tab_width, 11, "Save applies the checked draft");
             let saved = std::fs::read_to_string(&settings_path).unwrap();
-            assert!(saved.contains("Size = 31"), "{saved}");
+            assert!(saved.contains("Tab width = 11"), "{saved}");
             // Save As has no second destination for settings; it saves the one file.
             app.apply(crate::Action::SaveAs, &ctx);
             assert_eq!(std::fs::read_to_string(&settings_path).unwrap(), saved);

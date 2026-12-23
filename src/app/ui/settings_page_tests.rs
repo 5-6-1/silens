@@ -57,15 +57,18 @@ fn the_body_shows_the_documents_sections_and_controls() {
         app.open_settings();
         assert!(app.settings_page.open);
         let labels = texts(&mut app, Vec::new());
-        for wanted in ["Size", "Theme", "Renderer", "Typeface file", "Wrap lines"] {
+        for wanted in ["Renderer", "Tab width", "Load large files whole", "Sidebar width"] {
             assert!(labels.iter().any(|label| label == wanted), "missing {wanted}: {labels:?}");
+        }
+        for gone in ["Size", "Theme", "Typeface file", "Wrap lines"] {
+            assert!(!labels.iter().any(|label| label == gone), "quick control stayed: {gone}");
         }
         assert!(!labels.iter().any(|label| label.contains("document words")));
         for gone in ["Reload settings", "Restore defaults", "Search settings"] {
             assert!(!labels.iter().any(|label| label == gone), "old chrome {gone}: {labels:?}");
         }
         // Each section appears once as its heading and once as a directory entry, in file order.
-        for heading in ["Window", "Session", "Configuration"] {
+        for heading in ["Editor", "Window", "Keyboard", "Session", "Configuration"] {
             assert_eq!(
                 labels.iter().filter(|label| *label == heading).count(),
                 2,
@@ -169,19 +172,15 @@ fn the_settings_page_owns_the_keyboard() {
 }
 
 #[test]
-fn the_font_file_row_shows_its_placeholder_and_picker_button() {
+fn the_settings_page_leaves_quick_view_controls_to_the_view_menu() {
     let mut app = crate::App::new();
     crate::i18n::with_locale(crate::i18n::Locale::En, || {
         app.open_settings();
         let labels = texts(&mut app, Vec::new());
-        assert!(
-            labels.iter().any(|label| label == "Font file (.ttf / .otf)"),
-            "the text box shows its placeholder: {labels:?}"
-        );
-        assert!(
-            labels.iter().any(|label| label == "Choose file…"),
-            "the row offers a native picker: {labels:?}"
-        );
+        for gone in ["Font file (.ttf / .otf)", "Choose file…", "Font size", "Theme", "Wrap lines"]
+        {
+            assert!(!labels.iter().any(|label| label == gone), "quick control stayed: {gone}");
+        }
     });
 }
 
@@ -191,7 +190,10 @@ fn the_settings_body_shows_the_read_only_notes_of_every_group() {
     crate::i18n::with_locale(crate::i18n::Locale::En, || {
         app.open_settings();
         let labels = texts(&mut app, Vec::new());
-        for key in crate::settings::settings::notes::KEYS {
+        for key in crate::settings::settings::notes::KEYS
+            .into_iter()
+            .filter(|key| *key != "settings-note-appearance")
+        {
             let note = crate::i18n::t(key);
             let runs = super::super::settings_note::segments(&note);
             assert!(runs.len() > 1, "the note should exercise inline styling: {note}");
@@ -207,4 +209,50 @@ fn the_settings_body_shows_the_read_only_notes_of_every_group() {
             labels.iter().filter(|label| label.contains("**") || label.contains('`')).collect();
         assert!(raw.is_empty(), "raw markup reached the page: {raw:?}");
     });
+}
+
+#[test]
+fn opening_a_legacy_settings_page_moves_the_quick_controls_into_view_state() {
+    let dir = std::env::temp_dir().join(format!("silens-legacy-page-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("settings.conf");
+    crate::i18n::with_locale(crate::i18n::Locale::En, || {
+        crate::settings::settings::with_test_path(path.clone(), || {
+            let legacy = crate::settings::Settings {
+                font_size: 23.0,
+                wrap: true,
+                theme: "dark".to_owned(),
+                ..crate::settings::Settings::default()
+            };
+            std::fs::write(&path, legacy.render()).unwrap();
+            let mut app = crate::App::new();
+            app.settings = crate::settings::Settings::load();
+            app.open_settings();
+            let draft = app.settings_page.draft.as_ref().expect("the migrated draft");
+            let text = draft.text();
+            let keys: Vec<String> = crate::configure::conf::ConfigDocument::parse(text)
+                .sections
+                .iter()
+                .flat_map(|section| &section.items)
+                .filter_map(|item| match item {
+                    crate::configure::conf::Item::Setting(setting) => Some(setting.key.clone()),
+                    _ => None,
+                })
+                .collect();
+            for gone in ["Size", "Wrap lines", "Theme", "Interface language", "Typeface file"] {
+                assert!(!keys.iter().any(|key| key == gone), "quick key {gone} stayed: {keys:?}");
+            }
+            assert!(text.contains("Tab width = 4"), "{text}");
+            let main = std::fs::read_to_string(&path).unwrap();
+            assert_eq!(main, text, "the page and its file hold the same normalised text");
+            let view = std::fs::read_to_string(dir.join("view.conf")).unwrap();
+            assert!(view.contains("Size = 23"), "{view}");
+            assert!(view.contains("Wrap lines = true"), "{view}");
+            assert_eq!(app.settings.font_size, 23.0);
+            assert!(app.settings.wrap);
+            assert_eq!(app.settings.theme, "dark");
+        });
+    });
+    let _ = std::fs::remove_dir_all(&dir);
 }

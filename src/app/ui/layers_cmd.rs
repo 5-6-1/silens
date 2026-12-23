@@ -152,7 +152,7 @@ impl crate::App {
         self.settings = settings;
         let text = crate::settings::path()
             .and_then(|path| std::fs::read_to_string(path).ok())
-            .unwrap_or_else(|| self.settings.render());
+            .unwrap_or_else(|| self.settings.render_settings());
         self.settings_page.draft = Some(crate::settings::settings::draft::Draft::new(text));
         if let Some(state) = self.state.get_mut(self.active) {
             state.edit.dirty = false;

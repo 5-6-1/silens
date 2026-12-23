@@ -81,27 +81,27 @@ fn a_choice_opens_a_list_and_arrow_enter_picks_it() {
     crate::i18n::with_locale(crate::i18n::Locale::En, || {
         app.open_settings();
         let output = frame(&ctx, &mut app, Vec::new());
-        let at = text_position(&output, "Follow the system  ▾").expect("the theme button");
+        let at = text_position(&output, "auto  ▾").expect("the renderer button");
         click(&ctx, &mut app, at);
         let opened = frame(&ctx, &mut app, Vec::new());
         assert!(
-            text_position(&opened, "▸ Follow the system").is_some(),
+            text_position(&opened, "▸ auto").is_some(),
             "the open list marks the current choice"
         );
-        assert!(text_position(&opened, "   Light").is_some(), "the open list shows every choice");
-        assert!(text_position(&opened, "   Dark").is_some());
+        assert!(text_position(&opened, "   glow").is_some(), "the open list shows every choice");
+        assert!(text_position(&opened, "   wgpu").is_some());
 
         let _ = frame(&ctx, &mut app, key(Key::ArrowDown));
         let _ = frame(&ctx, &mut app, key(Key::Enter));
-        assert_eq!(chosen(&app, "Theme"), "Light", "Down and Enter picked the next option");
-        assert_eq!(app.settings.theme, "system", "the pick stays in the draft until Save");
+        assert_eq!(chosen(&app, "Renderer"), "glow", "Down and Enter picked the next option");
+        assert_eq!(app.settings.renderer, "auto", "the pick stays in the draft until Save");
         assert_eq!(
-            app.settings_page.draft.as_ref().expect("the draft").validate().unwrap().theme,
-            "light"
+            app.settings_page.draft.as_ref().expect("the draft").validate().unwrap().renderer,
+            "glow"
         );
         let after = frame(&ctx, &mut app, Vec::new());
-        assert!(text_position(&after, "Light  ▾").is_some(), "the button shows the picked value");
-        assert!(text_position(&after, "   Dark").is_none(), "Enter closed the floating list");
+        assert!(text_position(&after, "glow  ▾").is_some(), "the button shows the picked value");
+        assert!(text_position(&after, "   wgpu").is_none(), "Enter closed the floating list");
     });
 }
 
@@ -111,24 +111,24 @@ fn escape_and_outside_clicks_close_without_changing_the_value() {
     let mut app = crate::App::new();
     crate::i18n::with_locale(crate::i18n::Locale::En, || {
         app.open_settings();
-        set_choice(&mut app, "Theme", "Light");
+        set_choice(&mut app, "Renderer", "glow");
         let output = frame(&ctx, &mut app, Vec::new());
-        let at = text_position(&output, "Light  ▾").expect("the theme button");
+        let at = text_position(&output, "glow  ▾").expect("the renderer button");
         click(&ctx, &mut app, at);
         let opened = frame(&ctx, &mut app, Vec::new());
-        assert!(text_position(&opened, "   Dark").is_some());
+        assert!(text_position(&opened, "   wgpu").is_some());
         let _ = frame(&ctx, &mut app, key(Key::Escape));
-        assert_eq!(chosen(&app, "Theme"), "Light");
+        assert_eq!(chosen(&app, "Renderer"), "glow");
         assert!(app.settings_page.open, "closing the list must not close the settings page");
         let closed = frame(&ctx, &mut app, Vec::new());
-        assert!(text_position(&closed, "   Dark").is_none(), "Escape closed the list");
+        assert!(text_position(&closed, "   wgpu").is_none(), "Escape closed the list");
 
         click(&ctx, &mut app, at);
         let _ = frame(&ctx, &mut app, Vec::new());
         click(&ctx, &mut app, Pos2::new(880.0, 1480.0));
         let after = frame(&ctx, &mut app, Vec::new());
-        assert!(text_position(&after, "   Dark").is_none(), "a click outside closed the list");
-        assert_eq!(chosen(&app, "Theme"), "Light", "closing never picks an option by itself");
+        assert!(text_position(&after, "   wgpu").is_none(), "a click outside closed the list");
+        assert_eq!(chosen(&app, "Renderer"), "glow", "closing never picks an option by itself");
     });
 }
 
@@ -138,18 +138,18 @@ fn a_clicked_option_is_applied_once() {
     let mut app = crate::App::new();
     crate::i18n::with_locale(crate::i18n::Locale::En, || {
         app.open_settings();
-        set_choice(&mut app, "Theme", "Light");
+        set_choice(&mut app, "Renderer", "glow");
         let output = frame(&ctx, &mut app, Vec::new());
-        let at = text_position(&output, "Light  ▾").expect("the theme button");
+        let at = text_position(&output, "glow  ▾").expect("the renderer button");
         click(&ctx, &mut app, at);
         let opened = frame(&ctx, &mut app, Vec::new());
-        let dark = text_position(&opened, "   Dark").expect("the Dark option");
-        click(&ctx, &mut app, dark);
-        assert_eq!(chosen(&app, "Theme"), "Dark");
-        assert_eq!(app.settings.theme, "system", "the live theme is unchanged until Save");
+        let wgpu = text_position(&opened, "   wgpu").expect("the wgpu option");
+        click(&ctx, &mut app, wgpu);
+        assert_eq!(chosen(&app, "Renderer"), "wgpu");
+        assert_eq!(app.settings.renderer, "auto", "the live renderer is unchanged until Save");
         let after = frame(&ctx, &mut app, Vec::new());
-        assert!(text_position(&after, "Dark  ▾").is_some());
-        assert!(text_position(&after, "   Light").is_none(), "a pick closes the list");
+        assert!(text_position(&after, "wgpu  ▾").is_some());
+        assert!(text_position(&after, "   software").is_none(), "a pick closes the list");
     });
 }
 

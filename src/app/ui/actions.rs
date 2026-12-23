@@ -78,7 +78,7 @@ impl App {
                 }
                 self.settings.wrap = on;
                 self.typography_changed = true;
-                self.persist();
+                self.settings.save_view();
             }
             Action::Find => {
                 // A selection is what the reader wants to find: pre-fill, as editors do.

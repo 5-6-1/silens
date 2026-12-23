@@ -8,11 +8,11 @@ use crate::*;
 /// It used to be 12 for a row that began with its label. With an icon in front, those 12 points
 /// were blank space *and* the label moved 20 further right, so the popup read as double-padded;
 /// the popup's own margin already gives the visual inset, so the row starts here instead.
-const TEXT_INSET: f32 = 4.0;
+pub(super) const TEXT_INSET: f32 = 4.0;
 
 /// The room an icon takes before the label. Reserved even on a row that has no icon, so the
 /// labels of a popup all start on one line — the failure this file already fixed once.
-const SLOT: f32 = 20.0;
+pub(super) const SLOT: f32 = 20.0;
 
 /// The height of one row. A popup row and a 字体 sheet row are the same object to the eye, so
 /// the sheet reads this instead of writing 26 again.
@@ -36,7 +36,7 @@ const ARROW_W: f32 = 12.0;
 const ARROW_SIZE: f32 = 8.0;
 
 /// What a row's own text needs: the icon slot, the label, a gap, then the shortcut.
-fn painter_width(ui: &egui::Ui, text: &str, size: f32) -> f32 {
+pub(super) fn painter_width(ui: &egui::Ui, text: &str, size: f32) -> f32 {
     ui.painter()
         .layout_no_wrap(text.to_owned(), egui::FontId::proportional(size), theme::text())
         .size()
@@ -78,7 +78,7 @@ pub(crate) fn fitted_label(ui: &egui::Ui, label: &str, size: f32, max: f32) -> S
 /// that number froze every menu at 200–420 points around a short label. The natural text width is
 /// therefore the size request. Once egui has settled the popup, the offer is used only to fill
 /// that already-sized popup so hover chips and shortcut columns share one right edge.
-fn row_width(ui: &egui::Ui, label: &str, shortcut: &str, arrow: bool) -> f32 {
+pub(super) fn row_width(ui: &egui::Ui, label: &str, shortcut: &str, arrow: bool) -> f32 {
     let natural = text_width(ui, label, shortcut, arrow).min(App::MENU_W);
     let offered = ui.available_width();
     let settled = offered.is_finite() && offered <= App::MENU_W + 8.0;

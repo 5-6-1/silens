@@ -123,9 +123,6 @@ const fn number(
 const fn choice_field(id: FieldId, key: &'static str, set: ChoiceSet) -> Field {
     Field { id, key, kind: FieldKind::Choice(set), always: true }
 }
-const fn text(id: FieldId, key: &'static str) -> Field {
-    Field { id, key, kind: FieldKind::Text, always: false }
-}
 const fn text_always(id: FieldId, key: &'static str) -> Field {
     Field { id, key, kind: FieldKind::Text, always: true }
 }
@@ -136,9 +133,9 @@ pub(crate) const ALL: &[Field] = &[
     number(FieldId::Font, "font", 0.0, 3.0, 1.0, false),
     switch(FieldId::Wrap, "wrap", true),
     switch(FieldId::AutoLoadLarge, "auto_load_large", true),
-    switch(FieldId::Mica, "mica", false),
-    number(FieldId::TabWidth, "tab_width", 1.0, 16.0, 1.0, false),
-    switch(FieldId::IndentTabs, "indent_tabs", false),
+    switch(FieldId::Mica, "mica", true),
+    number(FieldId::TabWidth, "tab_width", 1.0, 16.0, 1.0, true),
+    switch(FieldId::IndentTabs, "indent_tabs", true),
     choice_field(FieldId::Theme, "theme", ChoiceSet::Theme),
     choice_field(FieldId::Lang, "lang", ChoiceSet::Language),
     choice_field(FieldId::ThemeName, "theme_name", ChoiceSet::ThemeName),
@@ -147,7 +144,7 @@ pub(crate) const ALL: &[Field] = &[
     text_always(FieldId::FontFile, "font_file"),
     switch(FieldId::SidebarOpen, "sidebar_open", true),
     number(FieldId::SidebarWidth, "sidebar_width", 140.0, 480.0, 1.0, true),
-    text(FieldId::Tools, "tools"),
+    text_always(FieldId::Tools, "tools"),
 ];
 
 /// The order in which settings are written and shown.
@@ -157,6 +154,17 @@ pub(crate) const GROUPS: [&str; 4] = [
     "settings-group-window",
     "settings-group-keys",
 ];
+
+/// Fields the 视图 menu applies and remembers at once. They live in `view.conf`, not in the
+/// settings draft: changing how the page is read should not have to wait for a Save, nor
+/// overwrite the settings text someone is still editing.
+pub(crate) fn immediate(id: FieldId) -> bool {
+    use FieldId::*;
+    matches!(
+        id,
+        FontSize | Font | Wrap | Theme | Lang | ThemeName | Brightness | FontFile | SidebarOpen
+    )
+}
 
 /// The group one declared field belongs to. The writer and the page both read this table.
 pub(crate) fn group_of(id: FieldId) -> &'static str {

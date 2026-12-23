@@ -283,3 +283,44 @@ fn generated_session_and_configuration_headings_follow_the_ui_language() {
         assert_eq!(Settings::parse(&text).lang, settings.lang);
     }
 }
+
+#[test]
+fn view_state_persists_without_being_written_back_into_the_settings_file() {
+    let dir = std::env::temp_dir().join(format!("silens-view-state-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("settings.conf");
+    crate::i18n::with_locale(crate::i18n::Locale::En, || {
+        crate::settings::settings::with_test_path(path.clone(), || {
+            let settings = Settings {
+                font_size: 23.0,
+                wrap: true,
+                theme: "dark".to_owned(),
+                brightness: -3,
+                ..Settings::default()
+            };
+            settings.save();
+            let main = std::fs::read_to_string(&path).unwrap();
+            let view = std::fs::read_to_string(dir.join("view.conf")).unwrap();
+            assert!(!main.contains("Font size") && !main.contains("Wrap lines"), "{main}");
+            assert!(main.contains("Tab width = 4"), "{main}");
+            assert!(main.contains("Toolbar buttons = \"\""), "{main}");
+            assert!(view.contains("Size = 23"), "{view}");
+            assert!(view.contains("Wrap lines = true"), "{view}");
+            assert!(view.contains("Theme.now = Dark"), "{view}");
+            let back = Settings::try_load().expect("both halves load");
+            assert_eq!(back.font_size, 23.0);
+            assert!(back.wrap);
+            assert_eq!(back.theme, "dark");
+            assert_eq!(back.brightness, -3);
+            back.save_view();
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), main);
+            let mut changed = back.clone();
+            changed.brightness = 4;
+            changed.save_view();
+            assert_eq!(Settings::try_load().unwrap().brightness, 4);
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), main);
+        });
+    });
+    let _ = std::fs::remove_dir_all(&dir);
+}

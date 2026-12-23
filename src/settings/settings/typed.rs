@@ -244,13 +244,21 @@ fn choice(out: &mut String, key: &str, fixed: &[String], current: &str) {
     out.push_str(&format!("{key} = [{}]\n{key}.now = {}\n", list.join(", "), conf::quote(current)));
 }
 
-/// The whole text written to `settings.conf`.
-pub(super) fn render(settings: &Settings) -> String {
+fn rendered(settings: &Settings, keep: impl Fn(FieldId) -> bool) -> String {
     let mut out = String::from(HEADER);
     for (index, group) in fields::GROUPS.iter().enumerate() {
+        let mine = || {
+            fields::ALL
+                .iter()
+                .filter(|field| fields::group_of(field.id) == *group && keep(field.id))
+        };
+        // The keyboard group keeps its note even before the new action-name keys own fields.
+        if !mine().any(|_| true) && *group != fields::GROUPS[3] {
+            continue;
+        }
         out.push_str(&format!("\n\n[{}]\n", crate::i18n::t(group)));
         super::notes::write(&mut out, index);
-        for field in fields::ALL.iter().filter(|field| fields::group_of(field.id) == *group) {
+        for field in mine() {
             let before = out.len();
             fields::write_line(field, settings, &mut out);
             if out.len() > before {
@@ -305,6 +313,24 @@ pub(super) fn render(settings: &Settings) -> String {
     }
     super::notes::write_guide(&mut out);
     out
+}
+
+/// Every built-in field (tests, diagnostics and the in-memory view of the whole configuration).
+pub(super) fn render(settings: &Settings) -> String {
+    rendered(settings, |_| true)
+}
+
+/// Only the fields a settings draft owns; the immediate view state has its own file.
+pub(super) fn render_settings(settings: &Settings) -> String {
+    rendered(settings, |id| !fields::immediate(id))
+}
+
+/// Whether a file written before the view split still carries the quick controls' fields.
+pub(crate) fn has_immediate(text: &str) -> bool {
+    ConfigDocument::parse(text).sections.iter().flat_map(|section| &section.items).any(|item| {
+        matches!(item, Item::Setting(setting) if super::words::find(&setting.key)
+            .is_some_and(|field| fields::immediate(field.id)))
+    })
 }
 
 #[cfg(test)]

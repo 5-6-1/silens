@@ -56,6 +56,18 @@ impl Settings {
         settings
     }
 
+    fn view_path() -> Option<PathBuf> {
+        #[cfg(test)]
+        if TEST_PATH.with(|slot| slot.borrow().is_none()) {
+            return None;
+        }
+        let path = path()?;
+        let stem = path.file_stem()?.to_str()?;
+        let name =
+            if stem == "settings" { "view.conf".to_owned() } else { format!("{stem}.view.conf") };
+        Some(path.with_file_name(name))
+    }
+
     fn read() -> Self {
         Self::try_load().unwrap_or_default()
     }
@@ -76,7 +88,25 @@ impl Settings {
         let mut settings = Settings::parse_checked(&text)?;
         // Mounted profiles are laid over the reader's own file, never into it.
         crate::layers::apply(&mut settings);
+        // The 视图 menu remembers its own immediately-applied state. A missing file is the
+        // old layout, where those fields still sat in settings.conf and have just been read.
+        if let Some(path) = Self::view_path()
+            && let Ok(view) = fs::read_to_string(path)
+        {
+            super::view::overlay(&view, &mut settings);
+        }
         Ok(settings)
+    }
+
+    /// Persist only the state the quick 视图 controls own.
+    pub(crate) fn save_view(&self) {
+        let Some(path) = Self::view_path() else {
+            return;
+        };
+        if let Some(parent) = path.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        let _ = crate::configure::conf::write_atomic(&path, &super::view::render(self));
     }
 
     pub fn save(&self) {
@@ -86,6 +116,7 @@ impl Settings {
         if let Some(parent) = path.parent() {
             let _ = fs::create_dir_all(parent);
         }
-        let _ = crate::configure::conf::write_atomic(&path, &self.render());
+        let _ = crate::configure::conf::write_atomic(&path, &self.render_settings());
+        self.save_view();
     }
 }

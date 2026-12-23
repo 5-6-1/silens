@@ -40,16 +40,16 @@ fn an_external_edit_applies_on_the_next_frame() {
     crate::i18n::with_locale(Locale::En, || {
         crate::settings::settings::with_test_path(path.clone(), || {
             let mut app = crate::App::new();
-            app.settings.font_size = 19.0;
-            app.settings.wrap = true;
+            app.settings.tab_width = 8;
+            app.settings.auto_load_large = false;
             app.settings.save();
             open(&ctx, &mut app);
             let mut edited = app.settings.clone();
-            edited.font_size = 27.0;
-            edited.wrap = false;
+            edited.tab_width = 12;
+            edited.auto_load_large = true;
             write_and_frame(&path, &ctx, &mut app, &edited.render());
-            assert_eq!(app.settings.font_size, 27.0);
-            assert!(!app.settings.wrap);
+            assert_eq!(app.settings.tab_width, 12);
+            assert!(app.settings.auto_load_large);
             assert_eq!(
                 app.settings_page.status.as_deref(),
                 Some(i18n::t("settings-reloaded").as_str())
@@ -65,8 +65,8 @@ fn an_unsaved_draft_is_not_replaced_by_an_external_edit() {
     crate::i18n::with_locale(Locale::En, || {
         crate::settings::settings::with_test_path(path.clone(), || {
             let mut app = crate::App::new();
-            app.settings.font_size = 19.0;
-            app.settings.font_file = Some("keep.ttf".into());
+            app.settings.tab_width = 8;
+            app.settings.renderer = "glow".to_owned();
             app.settings.save();
             open(&ctx, &mut app);
             let draft = app.settings_page.draft.as_mut().expect("the editable document");
@@ -76,20 +76,22 @@ fn an_unsaved_draft_is_not_replaced_by_an_external_edit() {
                 .iter()
                 .flat_map(|section| &section.items)
                 .find_map(|item| match item {
-                    crate::configure::conf::Item::Setting(setting) if setting.key == "Size" => {
+                    crate::configure::conf::Item::Setting(setting)
+                        if setting.key == "Tab width" =>
+                    {
                         Some(setting.line)
                     }
                     _ => None,
                 })
-                .expect("the font size row");
-            assert!(draft.set_literal(line, "27"));
+                .expect("the tab width row");
+            assert!(draft.set_literal(line, "11"));
             let original_draft = draft.text().to_owned();
             frame(&ctx, &mut app);
             assert!(app.state[app.active].edit.dirty);
             let mut edited = app.settings.clone();
-            edited.font_size = 29.0;
+            edited.tab_width = 12;
             write_and_frame(&path, &ctx, &mut app, &edited.render());
-            assert_eq!(app.settings.font_size, 19.0, "no reload while the draft is unsaved");
+            assert_eq!(app.settings.tab_width, 8, "no reload while the draft is unsaved");
             assert_eq!(
                 app.settings_page.status.as_deref(),
                 Some(i18n::t("settings-file-changed").as_str())
@@ -101,7 +103,7 @@ fn an_unsaved_draft_is_not_replaced_by_an_external_edit() {
             );
             app.settings_page.draft = None;
             frame(&ctx, &mut app);
-            assert_eq!(app.settings.font_size, 29.0, "dropping the draft reloads the disk text");
+            assert_eq!(app.settings.tab_width, 12, "dropping the draft reloads the disk text");
             assert_eq!(
                 app.settings_page.status.as_deref(),
                 Some(i18n::t("settings-reloaded").as_str())
@@ -117,18 +119,18 @@ fn the_pages_own_save_is_not_reported_as_an_external_edit() {
     crate::i18n::with_locale(Locale::En, || {
         crate::settings::settings::with_test_path(path.clone(), || {
             let mut app = crate::App::new();
-            app.settings.font_size = 19.0;
+            app.settings.tab_width = 8;
             app.settings.save();
             open(&ctx, &mut app);
-            app.settings.font_size = 25.0;
+            app.settings.tab_width = 10;
             app.settings.save();
             frame(&ctx, &mut app);
-            assert_eq!(app.settings.font_size, 25.0);
+            assert_eq!(app.settings.tab_width, 10);
             assert_eq!(app.settings_page.status, None);
             let mut edited = app.settings.clone();
-            edited.font_size = 31.0;
+            edited.tab_width = 12;
             write_and_frame(&path, &ctx, &mut app, &edited.render());
-            assert_eq!(app.settings.font_size, 31.0, "a later external edit still arrives");
+            assert_eq!(app.settings.tab_width, 12, "a later external edit still arrives");
         });
     });
 }
@@ -140,12 +142,12 @@ fn a_broken_external_edit_keeps_the_live_settings() {
     crate::i18n::with_locale(Locale::En, || {
         crate::settings::settings::with_test_path(path.clone(), || {
             let mut app = crate::App::new();
-            app.settings.font_size = 23.0;
+            app.settings.tab_width = 8;
             app.settings.save();
             open(&ctx, &mut app);
             let broken = "# silens settings v2\n[Window]\nwrap = 12\n";
             write_and_frame(&path, &ctx, &mut app, broken);
-            assert_eq!(app.settings.font_size, 23.0);
+            assert_eq!(app.settings.tab_width, 8);
             assert_eq!(std::fs::read_to_string(&path).unwrap(), broken);
             assert_eq!(
                 app.settings_page.status.as_deref(),

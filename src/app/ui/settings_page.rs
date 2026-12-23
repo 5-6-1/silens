@@ -46,8 +46,22 @@ impl App {
             return;
         }
         let text = crate::settings::path()
-            .and_then(|path| std::fs::read_to_string(path).ok())
-            .unwrap_or_else(|| self.settings.render());
+            .and_then(|path| {
+                std::fs::read_to_string(&path).ok().map(|text| {
+                    // Older files kept the quick View controls beside the long-lived settings.
+                    // Move their live values to view.conf and normalise the page's source once,
+                    // so the editor never offers those controls in two places.
+                    if crate::settings::settings::typed::has_immediate(&text) {
+                        self.settings.save_view();
+                        let clean = self.settings.render_settings();
+                        let _ = crate::configure::conf::write_atomic(&path, &clean);
+                        clean
+                    } else {
+                        text
+                    }
+                })
+            })
+            .unwrap_or_else(|| self.settings.render_settings());
         self.settings_page.draft = Some(Draft::new(text));
     }
 

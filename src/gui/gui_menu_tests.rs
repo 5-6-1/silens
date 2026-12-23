@@ -1,4 +1,4 @@
-//! The View menu is action-only; preferences live on the settings page.
+//! The View menu owns the quick view choices; long-lived preferences stay on the settings page.
 //!
 //! The rows are still measured where they were painted. The bug this keeps out: a row drawn by
 //! egui's own `menu_button` sat at the popup's content edge while every hand-painted row started
@@ -13,7 +13,18 @@ fn view_words(app: &mut crate::App) -> (Vec<(String, f32)>, Vec<String>) {
         ..Default::default()
     };
     let mut action = None;
-    let output = crate::test_frame::run(&ctx, input, |ui| app.view_menu(ui, &mut action));
+    let output = crate::test_frame::run(&ctx, input, |ui| {
+        // Lay it out in the same justified column a popup menu gives its rows; the bare test
+        // frame would otherwise offer the whole window as the popup's width.
+        let _menu = ui.scope_builder(
+            egui::UiBuilder::new()
+                .max_rect(Rect::from_min_size(Pos2::new(40.0, 40.0), vec2(152.0, 600.0)))
+                .layout(egui::Layout::top_down_justified(egui::Align::Min)),
+            |ui| {
+                app.view_menu(ui, &mut action);
+            },
+        );
+    });
     let mut rows = Vec::new();
     let mut words = Vec::new();
     for clipped in &output.shapes {
@@ -75,23 +86,19 @@ fn the_view_menu_opens_with_no_file_even_when_wrapping_is_on() {
     });
 }
 
-/// One home for a preference: every value the View menu used to edit is declared on the
-/// settings page, and the menu no longer offers a second door to write the same key.
+/// Pressing these changes the window at once and remembers it in view.conf; the settings page
+/// owns only the long-lived choices, so it keeps no second copy of these.
 #[test]
-fn preferences_left_the_view_menu() {
+fn quick_view_choices_live_in_the_view_menu() {
     let mut app = crate::App::new();
     let (_, labels) = view_words(&mut app);
-    for gone in ["主题", "页面亮度", "字号", "自动换行", "界面语言", "大文件自动载入", "键位"]
+    for kept in ["字体", "字号", "页面亮度", "界面语言", "自动换行", "主题", "总在最前"]
     {
-        assert!(
-            !labels.iter().any(|label| label == gone),
-            "{gone} is still in the menu: {labels:?}"
-        );
+        assert!(labels.iter().any(|label| label == kept), "{kept} is not in the menu: {labels:?}");
     }
-    assert!(
-        labels.iter().any(|label| label == "字体"),
-        "the font specimen picker stays: {labels:?}"
-    );
+    // The size and brightness steppers must actually show their numbers, not leave blank space.
+    assert!(labels.iter().any(|label| label == "13"), "the font size is not painted: {labels:?}");
+    assert!(labels.iter().any(|label| label == "0"), "the brightness is not painted: {labels:?}");
     let ids =
         crate::settings::settings::fields::ALL.iter().map(|field| field.id).collect::<Vec<_>>();
     for id in [
@@ -100,10 +107,15 @@ fn preferences_left_the_view_menu() {
         crate::settings::settings::fields::FieldId::FontSize,
         crate::settings::settings::fields::FieldId::Wrap,
         crate::settings::settings::fields::FieldId::Lang,
-        crate::settings::settings::fields::FieldId::AutoLoadLarge,
     ] {
-        assert!(ids.contains(&id), "{id:?} has no control on the settings page");
+        assert!(ids.contains(&id), "{id:?} has no field at all");
+        assert!(
+            crate::settings::settings::fields::immediate(id),
+            "{id:?} is not owned by view.conf"
+        );
     }
+    // Loading a large file whole is a long-lived editing habit, so it stays on the settings page.
+    assert!(ids.contains(&crate::settings::settings::fields::FieldId::AutoLoadLarge));
     // The old toggle wording is gone for good; the remaining switches tick one way.
     for gone in ["关闭自动换行", "开", "关"] {
         assert!(!labels.iter().any(|label| label == gone), "{gone} is gone: {labels:?}");

@@ -33,18 +33,27 @@ impl App {
         self.settings.font = family.code().round().clamp(0.0, 3.0) as u8;
         self.drop_override("font");
         self.typography_changed = true;
-        self.settings.save();
+        self.settings.save_view();
     }
 
     /// Set the body size for the window.
-    #[cfg(test)]
     pub(crate) fn set_body_size(&mut self, size: f32) {
         let (smallest, largest) =
             (crate::configure::typography::SIZE_MIN, crate::configure::typography::SIZE_MAX);
         self.settings.font_size = size.clamp(smallest, largest);
         self.drop_override("size");
         self.typography_changed = true;
-        self.settings.save();
+        self.settings.save_view();
+    }
+
+    /// Set the page brightness and repaint with it at once.
+    pub(crate) fn set_brightness(&mut self, value: i32, ctx: &egui::Context) {
+        self.settings.brightness =
+            value.clamp(crate::theme_brightness::MIN, crate::theme_brightness::MAX);
+        self.settings.save_view();
+        let choice = theme::Choice::from_settings(&self.settings);
+        theme::use_choice(ctx, &choice);
+        self.render = None;
     }
 
     /// Drop the active configuration's hand-written value for `key`.

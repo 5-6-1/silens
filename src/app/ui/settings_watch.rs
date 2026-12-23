@@ -54,7 +54,7 @@ pub(crate) fn poll(app: &mut crate::App, ctx: &egui::Context) {
         let watch = &mut app.settings_page.watch;
         if watch.disk.as_deref() != Some(text.as_str()) {
             watch.disk = Some(text.clone());
-            if text == app.settings.render() {
+            if text == app.settings.render_settings() {
                 // Our own write: the page already holds these values.
                 watch.pending = false;
             } else {

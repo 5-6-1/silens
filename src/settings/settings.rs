@@ -11,7 +11,8 @@ pub(crate) use self::tools::{default_tools, tool_names};
 pub(crate) mod draft;
 pub(crate) mod fields;
 pub(crate) mod notes;
-mod typed;
+pub(crate) mod typed;
+mod view;
 pub(crate) mod words;
 pub(crate) use self::typed::{Problem, diagnose};
 
@@ -320,8 +321,14 @@ impl Settings {
     ///
     /// Keys a mounted profile supplied are left out on purpose — the file records decisions, not
     /// the state they produced, otherwise unmounting a profile would change nothing.
+    #[cfg(test)]
     pub(crate) fn render(&self) -> String {
         crate::layers::strip(&typed::render(self), &self.sources)
+    }
+
+    /// The file text owned by `settings.conf`, without the 视图 menu's quick choices.
+    pub(crate) fn render_settings(&self) -> String {
+        crate::layers::strip(&typed::render_settings(self), &self.sources)
     }
 
     /// Everything in force, profile keys included: what the `settings` command prints, so a host
