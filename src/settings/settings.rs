@@ -8,6 +8,8 @@ use std::path::PathBuf;
 
 mod tools;
 pub(crate) use self::tools::{default_tools, tool_names};
+#[cfg(test)]
+pub(crate) mod draft;
 pub(crate) mod fields;
 pub(crate) mod notes;
 mod typed;
@@ -332,3 +334,7 @@ mod settings_tests;
 
 #[cfg(test)]
 mod more_tests;
+
+#[cfg(test)]
+#[path = "settings/draft_tests.rs"]
+mod draft_tests;

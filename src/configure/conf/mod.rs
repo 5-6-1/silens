@@ -11,7 +11,7 @@ use std::ops::Range;
 
 mod parse;
 mod rules;
-mod syntax;
+pub(crate) mod syntax;
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;
@@ -84,6 +84,8 @@ pub(crate) struct Setting {
     /// Rare optional add-ons, boxed so one ordinary setting keeps its small footprint.
     pub(crate) notes: Option<Box<SettingNotes>>,
     span: Range<usize>,
+    /// Where `.now` keeps its literal, so choosing another option edits only that line.
+    pub(crate) now_span: Option<Range<usize>>,
 }
 
 /// Only used by the few settings that need a fallback or an extra hover sentence.
@@ -128,6 +130,31 @@ impl ConfigDocument {
         next.push_str(&self.source[..setting.span.start]);
         next.push_str(literal);
         next.push_str(&self.source[setting.span.end..]);
+        next
+    }
+
+    /// Choose another option, or clear it with `none`. A choice written without `.now` gets the
+    /// property on the line after its base value; every other byte stays where it was.
+    pub(crate) fn with_now(&self, setting: &Setting, option: Option<&str>) -> String {
+        let literal = option.map_or_else(|| "none".to_owned(), quote);
+        if let Some(span) = &setting.now_span {
+            let mut next = String::with_capacity(self.source.len() + literal.len());
+            next.push_str(&self.source[..span.start]);
+            next.push_str(&literal);
+            next.push_str(&self.source[span.end..]);
+            return next;
+        }
+        let mut at = setting.span.end;
+        while at < self.source.len() && self.source.as_bytes()[at] != b'\n' {
+            at += 1;
+        }
+        let mut next = String::with_capacity(self.source.len() + setting.key.len() + literal.len());
+        next.push_str(&self.source[..at]);
+        next.push('\n');
+        next.push_str(&setting.key);
+        next.push_str(".now = ");
+        next.push_str(&literal);
+        next.push_str(&self.source[at..]);
         next
     }
 

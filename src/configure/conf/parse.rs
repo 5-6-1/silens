@@ -235,6 +235,7 @@ fn make_setting(raw: &Raw, parsed: &Base) -> Result<Setting, String> {
         filter: None,
         notes: None,
         span: raw.span.clone(),
+        now_span: None,
     })
 }
 
@@ -259,6 +260,7 @@ fn apply_attribute(setting: &mut Setting, suffix: &str, raw: &Raw) -> Result<(),
             } else {
                 return Err(format!("`{chosen}` is not an option of `{}`", setting.key));
             }
+            setting.now_span = Some(raw.span.clone());
         }
         "min" | "max" | "step" => {
             let SettingValue::Number(_) = setting.value else {

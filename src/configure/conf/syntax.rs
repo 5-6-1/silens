@@ -10,7 +10,7 @@ pub(super) enum Base {
 }
 
 /// The value literal, offsets of its trimmed span inside `rest`, and its bytes.
-pub(super) fn value_token(rest: &str) -> Result<(&str, usize, usize), String> {
+pub(crate) fn value_token(rest: &str) -> Result<(&str, usize, usize), String> {
     let start =
         rest.find(|ch: char| !ch.is_whitespace()).ok_or_else(|| "missing value".to_owned())?;
     let bytes = rest.as_bytes();

@@ -64,6 +64,11 @@ pub(crate) fn write_line(field: &Field, settings: &Settings, out: &mut String) {
 /// They are properties of the same key, not settings of their own, and never change its value.
 pub(crate) fn write_hints(field: &Field, out: &mut String) {
     let key = &words::label(field, crate::i18n::current());
+    if let FieldKind::Number { min, max, step } = field.kind {
+        for (suffix, value) in [("min", min), ("max", max), ("step", step)] {
+            out.push_str(&format!("{key}.{suffix} = {}\n", conf::number_literal(value)));
+        }
+    }
     if let Some(unit) = field.unit() {
         out.push_str(&format!("{}.unit = {}\n", key, conf::quote(unit)));
     }

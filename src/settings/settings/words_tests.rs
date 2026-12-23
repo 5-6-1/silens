@@ -12,7 +12,12 @@ fn an_english_file_is_written_in_english_and_reads_back_in_chinese() {
         ..Settings::default()
     };
     let text = with_locale(Locale::En, || settings.render());
-    assert!(text.contains("Size = 17.5\nSize.unit = \"px\""), "{text}");
+    assert!(
+        text.contains(
+            "Size = 17.5\nSize.min = 6\nSize.max = 96\nSize.step = 1\nSize.unit = \"px\""
+        ),
+        "{text}"
+    );
     assert!(text.contains("Theme = [Follow the system, Light, Dark]\nTheme.now = Dark"), "{text}");
     assert!(text.contains("Theme pack.now = Material Oceanic"), "{text}");
     assert!(text.contains("Renderer.now = wgpu"), "{text}");
