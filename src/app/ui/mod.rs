@@ -54,6 +54,7 @@ pub(crate) mod settings_controls;
 pub(crate) mod settings_diagnostics;
 pub(crate) mod settings_directory;
 pub(crate) mod settings_document;
+pub(crate) mod settings_guide;
 pub(crate) mod settings_note;
 pub(crate) mod settings_page;
 pub(crate) mod settings_watch;

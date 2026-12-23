@@ -162,6 +162,12 @@ impl App {
             }
         });
 
+        if let Some(path) = ctx.data_mut(|data| {
+            data.remove_temp::<std::path::PathBuf>(super::settings_guide::pending_id())
+        }) {
+            self.open(path);
+            return;
+        }
         if changed {
             self.settings_page.status = None;
             self.settings_page.diagnostics.clear();
