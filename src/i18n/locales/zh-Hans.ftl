@@ -157,6 +157,7 @@ view-on-top = 总在最前
 notice-clear = 清空
 notice-empty = 还没有消息
 notice-copied = 已复制这一条消息
+notice-copied-path = 已复制文件地址
 notice-copy-one = 复制这一条
 notice-level-error = 错误
 notice-level-info = 提示
@@ -284,6 +285,8 @@ win-close-app = 关闭程序（所有标签都会关闭）
 win-maximize = 最大化 / 还原
 win-minimize = 最小化
 tab-rename = 重命名
+tab-copy-path = 复制文件地址
+tab-path-hint = 右键可复制
 tab-close = 关闭
 
 # JSON、图片、模式条、链接与缩放。

@@ -171,6 +171,7 @@ view-on-top = Always on top
 notice-clear = Clear
 notice-empty = No messages yet
 notice-copied = Copied that message
+notice-copied-path = File address copied
 notice-copy-one = Copy this message
 notice-level-error = Error
 notice-level-info = Notice
@@ -335,6 +336,8 @@ win-close-app = Close the program (every tab closes)
 win-maximize = Maximize / restore
 win-minimize = Minimize
 tab-rename = Rename
+tab-copy-path = Copy file address
+tab-path-hint = Right-click to copy
 tab-close = Close
 
 # JSON, images, the mode strip, links and zoom.

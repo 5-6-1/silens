@@ -78,6 +78,7 @@ impl App {
                     ui.spacing_mut().item_spacing.x = 4.0;
                     for index in 0..self.tabs.len() {
                         let path = self.path_of(index);
+                        let has_file = self.has_file_path(index);
                         // An image names itself with an empty string, so the tab used to draw a
                         // colour bar and nothing else. The file name is what the reader wants.
                         let mut title = self.tabs[index].name().to_owned();
@@ -132,6 +133,10 @@ impl App {
                             self.begin_rename(index);
                         }
                         response.context_menu(|ui| {
+                            if has_file && ui.button(i18n::t("tab-copy-path")).clicked() {
+                                self.copy_file_path(ui.ctx(), index);
+                                ui.close();
+                            }
                             if ui.button(i18n::t("tab-rename")).clicked() {
                                 self.begin_rename(index);
                                 ui.close();
@@ -211,6 +216,13 @@ impl App {
                         if !path.is_empty() {
                             response.clone().on_hover_ui(|ui| {
                                 ui.label(egui::RichText::new(&path).size(11.5).monospace());
+                                if has_file {
+                                    ui.label(
+                                        egui::RichText::new(i18n::t("tab-path-hint"))
+                                            .size(11.0)
+                                            .color(theme::text3()),
+                                    );
+                                }
                             });
                         }
                         if close_response.clicked() {

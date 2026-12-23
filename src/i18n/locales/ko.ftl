@@ -157,6 +157,7 @@ view-on-top = 항상 위에
 notice-clear = 지우기
 notice-empty = 아직 메시지가 없습니다
 notice-copied = 이 메시지를 복사했습니다
+notice-copied-path = 파일 주소를 복사했습니다
 notice-copy-one = 이 메시지 복사
 notice-level-error = 오류
 notice-level-info = 알림
@@ -284,6 +285,8 @@ win-close-app = 프로그램 닫기(모든 탭이 닫힙니다)
 win-maximize = 최대화 / 이전 크기로
 win-minimize = 최소화
 tab-rename = 이름 바꾸기
+tab-copy-path = 파일 주소 복사
+tab-path-hint = 마우스 오른쪽 버튼을 눌러 복사
 tab-close = 닫기
 
 # JSON, 그림, 모드 줄, 링크, 확대/축소.

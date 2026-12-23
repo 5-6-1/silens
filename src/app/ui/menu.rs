@@ -49,6 +49,7 @@ impl App {
                     action = Some(Action::Rename);
                     ui.close();
                 }
+                self.copy_path_row(ui, &mut action);
                 if Self::menu_row_icon(ui, Some(Glyph::Open), &i18n::t("menu-file-open"), "Ctrl+O")
                 {
                     action = Some(Action::OpenFile);

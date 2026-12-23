@@ -180,6 +180,7 @@ view-on-top = Поверх всех окон
 notice-clear = Очистить
 notice-empty = Сообщений пока нет
 notice-copied = Сообщение скопировано
+notice-copied-path = Адрес файла скопирован
 notice-copy-one = Скопировать это сообщение
 notice-level-error = Ошибка
 notice-level-info = Сообщение
@@ -366,6 +367,8 @@ win-close-app = Закрыть программу (закроются все в�
 win-maximize = Развернуть / восстановить
 win-minimize = Свернуть
 tab-rename = Переименовать
+tab-copy-path = Копировать адрес файла
+tab-path-hint = Щёлкните правой кнопкой, чтобы скопировать
 tab-close = Закрыть
 
 # JSON, изображения, строка режима, ссылки и масштаб.

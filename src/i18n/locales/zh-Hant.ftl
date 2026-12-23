@@ -157,6 +157,7 @@ view-on-top = 總在最前
 notice-clear = 清空
 notice-empty = 還沒有訊息
 notice-copied = 已複製這一則訊息
+notice-copied-path = 已複製檔案位址
 notice-copy-one = 複製這一則
 notice-level-error = 錯誤
 notice-level-info = 提示
@@ -284,6 +285,8 @@ win-close-app = 關閉程式（所有分頁都會關閉）
 win-maximize = 最大化 / 還原
 win-minimize = 最小化
 tab-rename = 重新命名
+tab-copy-path = 複製檔案位址
+tab-path-hint = 按右鍵複製
 tab-close = 關閉
 
 # JSON、圖片、模式列、連結與縮放。

@@ -61,6 +61,9 @@ impl App {
             // The clipboard items come from the right-click menu; the keyboard reaches the same
             // code by turning Ctrl+C/X into an event, so this writes the selection out directly.
             Action::Copy => self.copy_selection(ctx, false),
+            Action::CopyPath => {
+                self.copy_file_path(ctx, self.active);
+            }
             Action::Cut => self.copy_selection(ctx, true),
             Action::Paste => self.paste_from_clipboard(),
             Action::FoldBlock => self.fold_at_caret(),

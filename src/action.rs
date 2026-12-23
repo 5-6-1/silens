@@ -23,6 +23,8 @@ pub(crate) enum Action {
     Redo,
     Cut,
     Copy,
+    /// Put the disk path of the active tab on the clipboard.
+    CopyPath,
     Paste,
     SelectAll,
     FoldBlock,

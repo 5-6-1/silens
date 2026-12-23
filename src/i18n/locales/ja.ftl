@@ -157,6 +157,7 @@ view-on-top = 常に最前面
 notice-clear = 消去
 notice-empty = まだメッセージはありません
 notice-copied = このメッセージをコピーしました
+notice-copied-path = ファイルのアドレスをコピーしました
 notice-copy-one = このメッセージをコピー
 notice-level-error = エラー
 notice-level-info = 情報
@@ -284,6 +285,8 @@ win-close-app = プログラムを閉じる（すべてのタブが閉じます�
 win-maximize = 最大化 / 元に戻す
 win-minimize = 最小化
 tab-rename = 名前を変更
+tab-copy-path = ファイルのアドレスをコピー
+tab-path-hint = 右クリックでコピー
 tab-close = 閉じる
 
 # JSON、画像、モードの行、リンク、拡大縮小。

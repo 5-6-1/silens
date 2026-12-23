@@ -63,6 +63,7 @@ pub(crate) mod sidebar_tree;
 pub(crate) mod status;
 pub(crate) mod status_place;
 pub(crate) mod tab_keys;
+pub(crate) mod tab_path;
 pub(crate) mod tab_ring;
 pub(crate) mod tabs;
 pub(crate) mod tabs_lazy;
