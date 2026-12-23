@@ -18,6 +18,7 @@ pub(crate) struct SettingsPage {
     pub(crate) watch: super::settings_watch::Watch,
     pub(crate) diagnostics: Vec<crate::settings::settings::Problem>,
     pub(crate) draft: Option<Draft>,
+    pub(crate) directory: super::settings_directory::Directory,
 }
 impl App {
     /// The two settings commands act on values, never on the menu itself.
@@ -107,28 +108,59 @@ impl App {
         }
         let page = &mut self.settings_page;
         let mut changed = false;
-        egui::ScrollArea::vertical()
-            .id_salt("settings-scroll")
-            .auto_shrink([false, false])
-            .animated(false)
-            .show(ui, |ui| {
-                let total = ui.available_width();
-                let column = (total - 56.0).clamp(0.0, 760.0);
-                let left = ((total - column) * 0.5).max(24.0);
-                ui.horizontal(|ui| {
-                    ui.add_space(left);
-                    ui.allocate_ui_with_layout(
-                        egui::vec2(column, 0.0),
-                        egui::Layout::top_down(egui::Align::Min),
-                        |ui| {
-                            ui.set_width(column);
-                            if let Some(draft) = page.draft.as_mut() {
-                                changed = super::settings_document::show(ui, draft);
-                            }
-                        },
-                    );
+        let titles: Vec<String> = page
+            .draft
+            .as_ref()
+            .map(|draft| {
+                draft.document().sections.into_iter().map(|section| section.title).collect()
+            })
+            .unwrap_or_default();
+        let total = ui.available_width();
+        let margin = (total * 0.04).clamp(24.0, 56.0);
+        let with_directory = !titles.is_empty() && total >= 560.0;
+        let directory_width = (total * 0.15).clamp(132.0, 188.0);
+        let gap = 28.0;
+        let beside = if with_directory { directory_width + gap } else { 0.0 };
+        let remaining = (total - margin * 2.0 - beside).max(1.0);
+        let column = remaining.min(760.0);
+        let extra = ((remaining - column) * 0.5).max(0.0);
+        let SettingsPage { draft, directory, .. } = page;
+        let mut marks = Vec::new();
+        ui.horizontal_top(|ui| {
+            if with_directory {
+                ui.add_space(margin);
+                ui.allocate_ui_with_layout(
+                    egui::vec2(directory_width, 0.0),
+                    egui::Layout::top_down(egui::Align::Min),
+                    |ui| {
+                        ui.set_width(directory_width);
+                        directory.column(ui, &titles);
+                    },
+                );
+                ui.add_space(gap);
+            } else {
+                ui.add_space(margin);
+            }
+            ui.add_space(extra);
+            let jump = directory.take_jump();
+            let out = egui::ScrollArea::vertical()
+                .id_salt("settings-scroll")
+                .auto_shrink([false, false])
+                .animated(false)
+                .show(ui, |ui| {
+                    ui.vertical(|ui| {
+                        ui.set_width(column);
+                        if let Some(draft) = draft.as_mut() {
+                            let drawn = super::settings_document::show_marked(ui, draft, jump);
+                            changed = drawn.0;
+                            marks = drawn.1;
+                        }
+                    });
                 });
-            });
+            if with_directory {
+                directory.observe(&marks, out.state.clamped_offset().y, out.inner_rect);
+            }
+        });
 
         if changed {
             self.settings_page.status = None;

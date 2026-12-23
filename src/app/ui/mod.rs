@@ -52,6 +52,7 @@ pub(crate) mod rename_card;
 pub(crate) mod settings_config;
 pub(crate) mod settings_controls;
 pub(crate) mod settings_diagnostics;
+pub(crate) mod settings_directory;
 pub(crate) mod settings_document;
 pub(crate) mod settings_note;
 pub(crate) mod settings_page;

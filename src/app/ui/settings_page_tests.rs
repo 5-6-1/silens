@@ -64,12 +64,12 @@ fn the_body_shows_the_documents_sections_and_controls() {
         for gone in ["Reload settings", "Restore defaults", "Search settings"] {
             assert!(!labels.iter().any(|label| label == gone), "old chrome {gone}: {labels:?}");
         }
-        // Each section appears once, as its heading -- there are no chips or outline duplicates.
+        // Each section appears once as its heading and once as a directory entry, in file order.
         for heading in ["Window", "Session", "Configuration"] {
             assert_eq!(
                 labels.iter().filter(|label| *label == heading).count(),
-                1,
-                "duplicate category chrome for {heading}: {labels:?}"
+                2,
+                "missing heading or directory entry for {heading}: {labels:?}"
             );
         }
         app.apply(crate::Action::RestoreDefaultSettings, &egui::Context::default());

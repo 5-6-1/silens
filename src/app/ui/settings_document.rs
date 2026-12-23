@@ -13,7 +13,16 @@ use super::settings_controls::settings_number::document_control as number;
 use super::settings_controls::settings_text::document_control as text_input;
 
 /// Draw every section, note and setting of `draft`. Returns true when a control changed it.
+#[cfg(test)]
 pub(crate) fn show(ui: &mut egui::Ui, draft: &mut Draft) -> bool {
+    show_marked(ui, draft, None).0
+}
+
+/// Draw the document and report where each section heading landed. A pending directory jump
+/// brings that section to the top of the scroll viewport.
+pub(crate) fn show_marked(
+    ui: &mut egui::Ui, draft: &mut Draft, jump: Option<usize>,
+) -> (bool, Vec<(usize, egui::Rect)>) {
     let document = draft.document();
     for error in &document.errors {
         ui.colored_label(ui.visuals().error_fg_color, format!("{}: {}", error.line, error.message));
@@ -22,11 +31,20 @@ pub(crate) fn show(ui: &mut egui::Ui, draft: &mut Draft) -> bool {
         ui.add_space(6.0);
     }
     let mut changed = false;
-    for section in &document.sections {
+    let mut marks = Vec::new();
+    for (index, section) in document.sections.iter().enumerate() {
         ui.add_space(22.0);
-        ui.label(
+        let heading = ui.label(
             egui::RichText::new(&section.title).size(23.0).strong().color(theme::active().text),
         );
+        if jump == Some(index) {
+            ui.scroll_to_rect_animation(
+                heading.rect,
+                Some(egui::Align::TOP),
+                egui::style::ScrollAnimation::none(),
+            );
+        }
+        marks.push((index, heading.rect));
         ui.add_space(6.0);
         for item in &section.items {
             match item {
@@ -43,7 +61,7 @@ pub(crate) fn show(ui: &mut egui::Ui, draft: &mut Draft) -> bool {
         }
     }
     ui.add_space(18.0);
-    changed
+    (changed, marks)
 }
 
 /// One setting is one Windows-style settings card on the page's tinted paper.
