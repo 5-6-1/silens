@@ -26,7 +26,7 @@ save = ctrl+s\n\
         .items
         .iter()
         .filter_map(|item| match item {
-            Item::Setting(setting) => Some(setting),
+            Item::Setting(setting) => Some(setting.as_ref()),
             Item::Note { .. } => None,
         })
         .collect();
@@ -137,9 +137,9 @@ fn numbers_bounds_and_attributes_do_not_silently_pass() {
 }
 
 #[test]
-fn shortcuts_accept_both_spellings_and_bare_words_stay_text() {
+fn shortcuts_accept_both_spellings_and_text_must_be_quoted() {
     let doc = ConfigDocument::parse(
-        "[Keys]\nfirst = ctrl+shift+s\nsecond = ctrl-shift-s\nthird = ctrl+s, ctrl+shift+s\nfourth = save\nfifth = \"ctrl+s\"\n",
+        "[Keys]\nfirst = ctrl+shift+s\nsecond = ctrl-shift-s\nthird = ctrl+s, ctrl+shift+s\nfifth = \"ctrl+s\"\n",
     );
     assert!(doc.errors.is_empty(), "{:?}", doc.errors);
     let values: Vec<&SettingValue> = doc
@@ -155,10 +155,11 @@ fn shortcuts_accept_both_spellings_and_bare_words_stay_text() {
     assert_eq!(values[0], &SettingValue::Keys(vec!["ctrl+shift+s".into()]));
     assert_eq!(values[1], &SettingValue::Keys(vec!["ctrl+shift+s".into()]));
     assert_eq!(values[2], &SettingValue::Keys(vec!["ctrl+s".into(), "ctrl+shift+s".into()]));
-    assert_eq!(values[3], &SettingValue::Text("save".into()));
-    assert_eq!(values[4], &SettingValue::Text("ctrl+s".into()));
-    let unquoted = ConfigDocument::parse("[T]\ntext = two words\n");
-    assert!(unquoted.errors[0].message.contains("must be quoted"));
+    assert_eq!(values[3], &SettingValue::Text("ctrl+s".into()));
+    for source in ["[T]\ntext = two words\n", "[T]\ntext = save\n"] {
+        let unquoted = ConfigDocument::parse(source);
+        assert!(unquoted.errors[0].message.contains("must be quoted"), "{:?}", unquoted.errors);
+    }
 }
 
 #[test]
@@ -231,6 +232,53 @@ fn an_edited_document_saves_atomically_with_unknown_lines_intact() {
     let _ = std::fs::remove_file(&path);
 }
 
+#[test]
+fn natural_names_bare_choices_default_and_hover_text_are_read_as_written() {
+    let source = "\
+[外观]
+主题 = [跟随系统, 亮色, 暗色]
+主题.now = 跟随系统
+主题.hint = \"重启后仍然生效\"
+主题.default = 亮色
+字号 = 13
+字号.min = 6
+字号.max = 96
+字号.unit = px
+字号.default = 13
+开关 = true
+开关.default = false
+字体 = \"Maple Mono\"
+字体.default = \"Maple Mono NF\"
+另存为... = ctrl-shift-s
+";
+    let doc = ConfigDocument::parse(source.replace("\\\"", "\"").as_str());
+    assert!(doc.errors.is_empty(), "{:?}", doc.errors);
+    let items = &doc.section("外观").unwrap().items;
+    let settings: Vec<&Setting> = items
+        .iter()
+        .map(|item| match item {
+            Item::Setting(setting) => setting.as_ref(),
+            Item::Note { .. } => panic!("no note"),
+        })
+        .collect();
+    let names: Vec<&str> = settings.iter().map(|setting| setting.key.as_str()).collect();
+    assert_eq!(names, ["主题", "字号", "开关", "字体", "另存为..."]);
+    let theme = settings[0];
+    assert_eq!(
+        theme.value,
+        SettingValue::Choice(vec!["跟随系统".into(), "亮色".into(), "暗色".into()])
+    );
+    assert_eq!(theme.now.as_deref(), Some("跟随系统"));
+    assert_eq!(theme.hint(), Some("重启后仍然生效"));
+    assert_eq!(theme.default(), Some("亮色"));
+    assert_eq!(theme.value.literal(), "[跟随系统, 亮色, 暗色]");
+    assert_eq!(settings[1].default(), Some("13"));
+    assert_eq!(settings[1].unit.as_deref(), Some("px"));
+    assert_eq!(settings[2].default(), Some("false"));
+    assert_eq!(settings[3].default(), Some("Maple Mono NF"));
+    assert_eq!(settings[4].value, SettingValue::Keys(vec!["ctrl+shift+s".into()]));
+}
+
 trait IntoSetting {
     fn into_setting(self) -> Setting;
 }
@@ -238,7 +286,7 @@ trait IntoSetting {
 impl IntoSetting for Item {
     fn into_setting(self) -> Setting {
         match self {
-            Item::Setting(setting) => setting,
+            Item::Setting(setting) => *setting,
             Item::Note { .. } => panic!("not a setting"),
         }
     }

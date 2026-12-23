@@ -122,12 +122,24 @@ fn parse_array(raw: &str) -> Result<Vec<String>, String> {
     }
     let mut options = Vec::new();
     loop {
-        let Some(tail) = rest.strip_prefix('"') else {
-            return Err("choice options must be quoted strings".to_owned());
+        let (text, used) = if let Some(tail) = rest.strip_prefix('"') {
+            let (text, used) = quoted_prefix(tail)?;
+            (text, used + 1)
+        } else if let Some(comma) = rest.find(',') {
+            (rest[..comma].trim_end().to_owned(), comma)
+        } else {
+            (rest.to_owned(), rest.len())
         };
-        let (text, used) = quoted_prefix(tail)?;
+        if text.is_empty() && !rest.starts_with('"') {
+            return Err("a choice option cannot be empty".to_owned());
+        }
+        if !rest.starts_with('"') && text.contains(['"', '[', ']', '#']) {
+            return Err(
+                "an unquoted choice option cannot contain quotes, brackets or `#`".to_owned()
+            );
+        }
         options.push(text);
-        rest = tail[used..].trim_start();
+        rest = rest[used..].trim_start();
         if let Some(after) = rest.strip_prefix(',') {
             rest = after.trim_start();
             if rest.is_empty() {

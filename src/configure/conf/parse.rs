@@ -1,13 +1,14 @@
+use super::rules::{default_of, validate};
 use super::syntax::{Base, parse_base, parse_chords, value_token};
 use super::*;
 use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Debug)]
-struct Raw {
-    key: String,
-    line: usize,
-    parsed: Result<Base, String>,
-    span: Range<usize>,
+pub(super) struct Raw {
+    pub(super) key: String,
+    pub(super) line: usize,
+    pub(super) parsed: Result<Base, String>,
+    pub(super) span: Range<usize>,
 }
 
 enum Part {
@@ -79,9 +80,10 @@ pub(super) fn parse(source: &str) -> ConfigDocument {
             start += piece.len();
             continue;
         }
-        if key.is_empty() || key.chars().any(|c| c.is_whitespace() || matches!(c, '[' | ']' | '"'))
+        if key.is_empty()
+            || key.chars().any(|c| matches!(c, '[' | ']' | '"' | '=' | '\t' | '\r' | '\n'))
         {
-            push_error(&mut doc, line, "a setting needs a plain key");
+            push_error(&mut doc, line, "a setting needs a name without brackets, quotes or `=`");
             start += piece.len();
             continue;
         }
@@ -185,7 +187,7 @@ fn finish_section(section: Pending, doc: &mut ConfigDocument) -> Section {
                     && !invalid.contains(&at)
                     && !by_key.get(&raw.key).is_some_and(|&first| first != at)
                 {
-                    items.push(Item::Setting(values[at].clone()));
+                    items.push(Item::Setting(Box::new(values[at].clone())));
                 }
             }
         }
@@ -211,10 +213,11 @@ fn make_setting(raw: &Raw, parsed: &Base) -> Result<Setting, String> {
         Base::Bare(text) => {
             if let Some(keys) = parse_chords(text) {
                 SettingValue::Keys(keys)
-            } else if text.chars().any(char::is_whitespace) {
-                return Err("a text value with spaces must be quoted".to_owned());
             } else {
-                SettingValue::Text(text.clone())
+                return Err(
+                    "editable text must be quoted; bare values are booleans, numbers or shortcuts"
+                        .to_owned(),
+                );
             }
         }
     };
@@ -230,6 +233,7 @@ fn make_setting(raw: &Raw, parsed: &Base) -> Result<Setting, String> {
         show: None,
         pick: None,
         filter: None,
+        notes: None,
         span: raw.span.clone(),
     })
 }
@@ -297,43 +301,25 @@ fn apply_attribute(setting: &mut Setting, suffix: &str, raw: &Raw) -> Result<(),
             }
             setting.filter = Some(text_of(raw)?.to_owned());
         }
+        "hint" => {
+            setting.notes.get_or_insert_with(|| Box::new(SettingNotes::default())).hint =
+                Some(text_of(raw)?.to_owned());
+        }
+        "default" => {
+            let default = default_of(setting, raw)?;
+            setting.notes.get_or_insert_with(|| Box::new(SettingNotes::default())).default =
+                Some(default);
+        }
         _ => {}
-    }
-    Ok(())
-}
-
-fn validate(setting: &Setting) -> Result<(), String> {
-    if let Some(step) = setting.step
-        && step <= 0.0
-    {
-        return Err(format!("`{}.step` must be greater than zero", setting.key));
-    }
-    if let SettingValue::Number(value) = setting.value {
-        if let (Some(min), Some(max)) = (setting.min, setting.max)
-            && min > max
-        {
-            return Err(format!("`{}.min` is greater than `.max`", setting.key));
-        }
-        if setting.min.is_some_and(|min| value < min) {
-            return Err(format!("`{}` is below its minimum", setting.key));
-        }
-        if setting.max.is_some_and(|max| value > max) {
-            return Err(format!("`{}` is above its maximum", setting.key));
-        }
-    }
-    if setting.filter.is_some() && setting.pick != Some(Pick::File) {
-        return Err(format!("`{}.filter` only applies together with `.pick = file`", setting.key));
-    }
-    if let SettingValue::Choice(options) = &setting.value
-        && setting.now.as_ref().is_some_and(|now| !options.contains(now))
-    {
-        return Err(format!("`{}` is not one of its choices", setting.key));
     }
     Ok(())
 }
 
 fn split_suffix(key: &str) -> Option<(&str, &str)> {
     let (base, suffix) = key.rsplit_once('.')?;
-    matches!(suffix, "now" | "min" | "max" | "step" | "unit" | "show" | "pick" | "filter")
-        .then_some((base, suffix))
+    matches!(
+        suffix,
+        "now" | "min" | "max" | "step" | "unit" | "show" | "pick" | "filter" | "default" | "hint"
+    )
+    .then_some((base, suffix))
 }

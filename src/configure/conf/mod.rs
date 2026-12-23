@@ -1,13 +1,16 @@
 //! One general configuration text: categories, typed values and their constraints.
 //!
-//! The file itself says what shape each value has. A boolean is a switch, a number is a
-//! stepper, `["a", "b"]` plus `key.now` is a chooser, quoted text is an input and an
-//! unquoted chord list is a shortcut. The same document drives window settings and every
-//! `Configure`; nothing here knows a setting's name or default.
+//! The file itself says what shape each value has. A bare `true` or `false` is a switch, a
+//! number is a stepper, `[a, b]` plus `key.now` is a chooser, double-quoted text is an input
+//! and unquoted chords are a shortcut. `##` lines are read-only notes. Names are written in
+//! the reader's language; optional `key.hint` text appears on hover, and `key.default` is
+//! reserved for the few values that have a built-in fallback. Nothing here knows a setting's
+//! identity or its meaning. The same document drives window settings and every `Configure`.
 
 use std::ops::Range;
 
 mod parse;
+mod rules;
 mod syntax;
 #[cfg(test)]
 #[path = "tests.rs"]
@@ -32,7 +35,7 @@ pub(crate) struct Section {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Item {
-    Setting(Setting),
+    Setting(Box<Setting>),
     /// A `## …` line: read-only explanatory text, shown at this position.
     Note {
         line: usize,
@@ -78,7 +81,26 @@ pub(crate) struct Setting {
     pub(crate) show: Option<String>,
     pub(crate) pick: Option<Pick>,
     pub(crate) filter: Option<String>,
+    /// Rare optional add-ons, boxed so one ordinary setting keeps its small footprint.
+    pub(crate) notes: Option<Box<SettingNotes>>,
     span: Range<usize>,
+}
+
+/// Only used by the few settings that need a fallback or an extra hover sentence.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct SettingNotes {
+    pub(crate) default: Option<String>,
+    pub(crate) hint: Option<String>,
+}
+
+impl Setting {
+    pub(crate) fn default(&self) -> Option<&str> {
+        self.notes.as_ref().and_then(|notes| notes.default.as_deref())
+    }
+
+    pub(crate) fn hint(&self) -> Option<&str> {
+        self.notes.as_ref().and_then(|notes| notes.hint.as_deref())
+    }
 }
 
 impl ConfigDocument {
@@ -137,20 +159,33 @@ pub(crate) fn write_atomic(path: &std::path::Path, text: &str) -> std::io::Resul
 }
 
 impl SettingValue {
-    /// The value literal the writer would put in the file. Text and choices are quoted and
-    /// escaped; booleans and numbers are bare; shortcuts keep the written spelling.
+    /// The value literal the writer would put in the file. Editable text is quoted and
+    /// escaped; choice names are bare unless they contain list punctuation; booleans,
+    /// numbers and shortcuts are bare.
     pub(crate) fn literal(&self) -> String {
         match self {
             Self::Bool(value) => value.to_string(),
             Self::Number(value) => number_literal(*value),
             Self::Text(text) => quote(text),
             Self::Choice(options) => {
-                let inner: Vec<String> = options.iter().map(|option| quote(option)).collect();
+                let inner: Vec<String> =
+                    options.iter().map(|option| option_literal(option)).collect();
                 format!("[{}]", inner.join(", "))
             }
             Self::Keys(keys) => keys.join(", "),
         }
     }
+}
+
+fn option_literal(option: &str) -> String {
+    if option.is_empty()
+        || option.starts_with(char::is_whitespace)
+        || option.ends_with(char::is_whitespace)
+        || option.contains([',', '[', ']', '"', '#', '\n', '\r'])
+    {
+        return quote(option);
+    }
+    option.to_owned()
 }
 
 /// Write a finite number without a trailing `.0` on whole values.
