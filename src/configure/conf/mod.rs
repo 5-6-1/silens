@@ -177,7 +177,7 @@ impl SettingValue {
     }
 }
 
-fn option_literal(option: &str) -> String {
+pub(crate) fn option_literal(option: &str) -> String {
     if option.is_empty()
         || option.starts_with(char::is_whitespace)
         || option.ends_with(char::is_whitespace)

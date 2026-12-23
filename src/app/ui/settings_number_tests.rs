@@ -125,23 +125,27 @@ fn stepping_stops_at_the_declared_bounds_and_clear_enter_replaces_the_value() {
 
 #[test]
 fn units_belong_to_the_written_declaration_not_to_its_stored_value() {
-    let text = crate::settings::Settings::default().render();
+    let text = crate::i18n::with_locale(crate::i18n::Locale::En, || {
+        crate::settings::Settings::default().render()
+    });
     let document = crate::configure::conf::ConfigDocument::parse(&text);
     assert!(document.errors.is_empty(), "{:?}", document.errors);
+    let size_label =
+        crate::i18n::with_locale(crate::i18n::Locale::En, || crate::i18n::t("view-size"));
     let window = document.section("Window").expect("window section");
     let size = window
         .items
         .iter()
         .find_map(|item| match item {
-            crate::configure::conf::Item::Setting(setting) if setting.key == "font_size" => {
+            crate::configure::conf::Item::Setting(setting) if setting.key == size_label => {
                 Some(setting)
             }
             _ => None,
         })
-        .expect("font_size is declared");
+        .expect("Size is declared");
     assert_eq!(size.unit.as_deref(), Some("px"));
     assert_eq!(field(FieldId::Font).unit(), None);
-    assert!(!text.contains("tab_width.unit"), "unitless numbers do not write a unit hint");
+    assert!(!text.contains("Tab width.unit"), "unitless numbers do not write a unit hint");
 }
 
 #[test]

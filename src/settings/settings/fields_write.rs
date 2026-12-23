@@ -1,20 +1,35 @@
 //! Writing built-in fields and their editor hints back into `settings.conf`.
 
-use super::{Field, FieldId, FieldKind, Settings, Value, options};
+use super::{Field, FieldId, FieldKind, Settings, Value};
 use crate::configure::conf::{self, Pick};
+use crate::settings::settings::words;
 
-fn choice(out: &mut String, key: &str, fixed: Vec<String>, current: &str) {
-    let mut options = fixed;
-    if !options.iter().any(|option| option == current) {
-        options.push(current.to_owned());
+fn choice(field: &Field, out: &mut String, key: &str, current: &str) {
+    let codes = words::codes(field);
+    let labels = words::options(field, crate::i18n::current());
+    let word = codes
+        .iter()
+        .position(|code| code == current)
+        .and_then(|index| labels.get(index).cloned())
+        .unwrap_or_else(|| current.to_owned());
+    let mut options = labels;
+    if !options.contains(&word) {
+        options.push(word.clone());
     }
-    let list: Vec<String> = options.iter().map(|option| conf::quote(option)).collect();
-    out.push_str(&format!("{key} = [{}]\n{key}.now = {}\n", list.join(", "), conf::quote(current)));
+    let list: Vec<String> = options.iter().map(|option| conf::option_literal(option)).collect();
+    out.push_str(&format!(
+        "{key} = [{}]\n{key}.now = {}\n",
+        list.join(", "),
+        conf::option_literal(&word)
+    ));
 }
 
 /// Append one field's line, or nothing when it holds an omitted default.
 pub(crate) fn write_line(field: &Field, settings: &Settings, out: &mut String) {
     let value = super::read(field, settings);
+    if field.id == FieldId::ThemeName && settings.theme_name.is_none() {
+        return;
+    }
     if !field.always {
         let default = super::read(field, &Settings::default());
         let untouched = matches!((&value, &default), (Value::Bool(a), Value::Bool(b)) if a == b)
@@ -24,7 +39,7 @@ pub(crate) fn write_line(field: &Field, settings: &Settings, out: &mut String) {
             return;
         }
     }
-    let key = field.key;
+    let key = &words::label(field, crate::i18n::current());
     match (&field.kind, value) {
         (FieldKind::Switch, Value::Bool(value)) => {
             out.push_str(&format!("{key} = {value}\n"));
@@ -35,8 +50,8 @@ pub(crate) fn write_line(field: &Field, settings: &Settings, out: &mut String) {
             }
             _ => out.push_str(&format!("{key} = {}\n", value as i64)),
         },
-        (FieldKind::Choice(set), Value::Text(current)) => {
-            choice(out, key, options(*set), &current);
+        (FieldKind::Choice(_), Value::Text(current)) => {
+            choice(field, out, key, &current);
         }
         (FieldKind::Text, Value::Text(value)) => {
             out.push_str(&format!("{key} = {}\n", conf::quote(&value)));
@@ -48,21 +63,22 @@ pub(crate) fn write_line(field: &Field, settings: &Settings, out: &mut String) {
 /// Append the hints that belong to a field just written: placeholder, picker, folder/file choice.
 /// They are properties of the same key, not settings of their own, and never change its value.
 pub(crate) fn write_hints(field: &Field, out: &mut String) {
+    let key = &words::label(field, crate::i18n::current());
     if let Some(unit) = field.unit() {
-        out.push_str(&format!("{}.unit = {}\n", field.key, conf::quote(unit)));
+        out.push_str(&format!("{}.unit = {}\n", key, conf::quote(unit)));
     }
-    if let Some(key) = field.placeholder_key() {
-        out.push_str(&format!("{}.show = {}\n", field.key, conf::quote(&crate::i18n::t(key))));
+    if let Some(hint) = field.placeholder_key() {
+        out.push_str(&format!("{}.show = {}\n", key, conf::quote(&crate::i18n::t(hint))));
     }
     if let Some(pick) = field.pick() {
         let kind = match pick {
             Pick::File => "file",
             Pick::Folder => "folder",
         };
-        out.push_str(&format!("{}.pick = {kind}\n", field.key));
+        out.push_str(&format!("{}.pick = {kind}\n", key));
     }
-    if let Some(key) = field.filter_key() {
-        let filter = crate::i18n::t(key);
-        out.push_str(&format!("{}.filter = {}\n", field.key, conf::quote(&filter)));
+    if let Some(filter_key) = field.filter_key() {
+        let filter = crate::i18n::t(filter_key);
+        out.push_str(&format!("{}.filter = {}\n", key, conf::quote(&filter)));
     }
 }

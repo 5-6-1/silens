@@ -234,23 +234,6 @@ pub(crate) fn accepts(field: &Field, setting: &Setting) -> bool {
     }
 }
 
-/// Turn an accepted document setting into the value type used by the page and the file writer.
-pub(crate) fn from_setting(field: &Field, setting: &Setting) -> Option<Value> {
-    if !accepts(field, setting) {
-        return None;
-    }
-    Some(match (&field.kind, &setting.value) {
-        (FieldKind::Switch, SettingValue::Bool(value)) => Value::Bool(*value),
-        (FieldKind::Number { .. }, SettingValue::Number(value)) => Value::Number(*value),
-        (FieldKind::Text, SettingValue::Text(value)) => Value::Text(value.clone()),
-        (FieldKind::Choice(_), SettingValue::Text(value)) => Value::Text(value.clone()),
-        (FieldKind::Choice(_), SettingValue::Choice(options)) => {
-            Value::Text(setting.now.clone().or_else(|| options.first().cloned())?)
-        }
-        _ => return None,
-    })
-}
-
 /// Write one value with the normalising each field has always applied when read from a file.
 pub(crate) fn write(field: &Field, settings: &mut Settings, value: Value) -> bool {
     let value = match (field.kind, value) {

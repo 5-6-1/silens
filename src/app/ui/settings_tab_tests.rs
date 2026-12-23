@@ -167,7 +167,7 @@ fn settings_is_an_editable_configuration_but_keeps_no_parallel_text_buffer() {
             app.settings.font_size = 31.0;
             app.apply(crate::Action::Save, &ctx);
             let saved = std::fs::read_to_string(&settings_path).unwrap();
-            assert!(saved.contains("font_size = 31"), "{saved}");
+            assert!(saved.contains("Size = 31"), "{saved}");
             // Save As has no second destination for settings; it saves the one file.
             app.apply(crate::Action::SaveAs, &ctx);
             assert_eq!(std::fs::read_to_string(&settings_path).unwrap(), saved);

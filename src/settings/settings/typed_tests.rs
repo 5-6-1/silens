@@ -80,7 +80,7 @@ fn every_shape_comes_back_after_writing() {
 fn the_language_default_keeps_its_tag_through_a_round_trip() {
     let settings = Settings::default_for(crate::i18n::Locale::ZhHans);
     let text = settings.render();
-    assert!(text.contains("lang.now = \"zh-Hans\""), "{text}");
+    assert!(text.contains("界面语言.now = 简体中文"), "{text}");
     assert_eq!(Settings::parse(&text).lang, "zh-Hans");
 }
 
@@ -164,7 +164,7 @@ fn the_font_file_row_writes_its_placeholder_and_picker_as_hints() {
         .items
         .iter()
         .find_map(|item| match item {
-            Item::Setting(setting) if setting.key == "font_file" => Some(setting),
+            Item::Setting(setting) if setting.key == "字体文件" => Some(setting),
             _ => None,
         })
         .expect("font_file is always described");
@@ -198,13 +198,9 @@ fn the_settings_file_writes_one_read_only_note_per_group_in_order() {
     let window = text.find(&wanted[2]).expect("window note is written");
     let keys = text.find(&wanted[3]).expect("keys note is written");
     assert!(appearance < editor && editor < window && window < keys);
-    let font = text.find("font_size =").expect("appearance fields follow its note");
-    assert!(
-        text[appearance..editor].contains("font_size ="),
-        "font_size is under appearance: {font}"
-    );
-    assert!(text[editor..window].contains("wrap ="), "wrap is under editor: {text}");
-    assert!(text[window..keys].contains("lang ="), "lang is under window: {text}");
+    assert!(text[appearance..editor].contains("字号 ="), "字号 is under appearance: {text}");
+    assert!(text[editor..window].contains("自动换行 ="), "自动换行 is under editor: {text}");
+    assert!(text[window..keys].contains("界面语言 ="), "界面语言 is under window: {text}");
 }
 
 #[test]

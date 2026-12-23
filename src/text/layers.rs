@@ -119,8 +119,11 @@ pub(crate) fn strip(text: &str, sources: &std::collections::BTreeMap<String, Str
                 )
                 .then_some(base)
             });
-            if sources.contains_key(key)
-                || property_of.is_some_and(|base| sources.contains_key(base))
+            fn canonical(name: &str) -> &str {
+                crate::settings::settings::words::find(name).map_or(name, |field| field.key)
+            }
+            if sources.contains_key(canonical(key))
+                || property_of.is_some_and(|base| sources.contains_key(canonical(base)))
             {
                 continue;
             }

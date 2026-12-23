@@ -45,13 +45,14 @@ fn the_readers_file_does_not_absorb_a_profiles_keys() {
     write_profile("loose", "wrap = true\n");
     let settings = mounted("font_size = 13\nwrap = false\n", &["loose"]);
     assert!(settings.wrap, "the profile is in force…");
+    let wrap = crate::i18n::t("view-wrap");
     assert!(
-        !settings.render().contains("wrap = true"),
+        !settings.render().contains(&format!("{wrap} = true")),
         "…but the file the reader owns only records their own decision"
     );
     assert!(settings.render().contains("mount = \"loose\""), "the mount list is the reader's");
     assert!(
-        settings.render_effective().contains("wrap = true"),
+        settings.render_effective().contains(&format!("{wrap} = true")),
         "the report shows what is in force"
     );
 }
@@ -133,7 +134,8 @@ fn the_layer_commands_mount_unmount_and_remove() {
     assert_eq!(app.settings.sources.get("font_size").map(String::as_str), Some("cli-layer"));
     let file = Settings::load().render();
     assert!(file.contains("mount = \"cli-layer\""), "the mount list is saved: {file}");
-    assert!(!file.contains("font_size = 21"), "the profile's value stays out of the file");
+    let size = crate::i18n::t("view-size");
+    assert!(!file.contains(&format!("{size} = 21")), "the profile's value stays out of the file");
 
     assert_eq!(app.detach("cli-layer").trim_end(), "mounted: none");
     assert_eq!(app.settings.font_size, 13.0, "unmounting brings the reader's own value back");

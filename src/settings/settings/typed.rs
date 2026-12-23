@@ -111,8 +111,8 @@ pub(crate) fn diagnose(text: &str) -> Vec<Problem> {
         for item in &section.items {
             let Item::Setting(setting) = item else { continue };
             let key = setting.key.as_str();
-            if let Some(field) = fields::find(key) {
-                if fields::from_setting(field, setting).is_none() {
+            if let Some(field) = super::words::find(key) {
+                if super::words::from_setting(field, setting).is_none() {
                     problems.push(Problem {
                         line: setting.line,
                         key: Some(key.to_owned()),
@@ -146,9 +146,10 @@ pub(super) fn parse(text: &str) -> Option<Settings> {
                 continue;
             };
             let key = setting.key.as_str();
-            if let Some(field) = fields::find(key) {
-                let value = fields::from_setting(field, setting)?;
-                fields::write(field, &mut out, value);
+            if let Some(field) = super::words::find(key) {
+                if !super::words::apply(field, setting, &mut out) {
+                    return None;
+                }
                 size_set |= field.id == FieldId::FontSize;
                 font_set |= field.id == FieldId::Font;
                 continue;
