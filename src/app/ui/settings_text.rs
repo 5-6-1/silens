@@ -89,7 +89,8 @@ fn text_row(
             });
             let enter = enter && (response.has_focus() || response.lost_focus());
             let escape = escape && (response.has_focus() || response.lost_focus());
-            if was_focused && (enter || escape || response.lost_focus()) {
+            let save = super::save_pressed(ui.ctx());
+            if was_focused && (enter || escape || save || response.lost_focus()) {
                 if escape {
                     draft.text = value.clone();
                     reset_caret = true;
@@ -99,8 +100,12 @@ fn text_row(
                 }
                 if enter || escape {
                     response.surrender_focus();
+                    draft.focused = false;
+                } else if response.lost_focus() {
+                    draft.focused = false;
+                } else {
+                    draft.focused = response.has_focus();
                 }
-                draft.focused = false;
             } else {
                 draft.focused = response.has_focus();
             }

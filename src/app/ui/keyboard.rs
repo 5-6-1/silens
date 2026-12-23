@@ -43,8 +43,16 @@ impl App {
                 let _ = self.rename_keys(ctx);
             }
             KeyTarget::Quick => self.quick_take_typing(ctx),
-            KeyTarget::Settings => {}
+            KeyTarget::Settings => self.settings_keys(ctx),
             KeyTarget::Document => self.document_keys(ctx),
+        }
+    }
+
+    /// Settings owns only Save as a window chord. Copy, text editing and the floating lists keep
+    /// their keys; the page commits any focused field and runs the save after drawing the frame.
+    fn settings_keys(&mut self, ctx: &egui::Context) {
+        if super::settings_controls::save_pressed(ctx) {
+            self.settings_page.save_requested = true;
         }
     }
 

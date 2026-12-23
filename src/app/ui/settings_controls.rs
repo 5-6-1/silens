@@ -26,6 +26,11 @@ fn dropdown_memory_id() -> egui::Id {
     egui::Id::unique("silens/settings-dropdown")
 }
 
+/// The one window chord a settings page takes before its controls see the frame.
+pub(super) fn save_pressed(ctx: &egui::Context) -> bool {
+    ctx.input(|input| input.modifiers.command && input.key_pressed(egui::Key::S))
+}
+
 /// Whether Escape belongs to a floating list rather than to the settings page behind it.
 pub(super) fn dropdown_open(ctx: &egui::Context) -> bool {
     ctx.data(|data| data.get_temp::<DropdownMemory>(dropdown_memory_id()))

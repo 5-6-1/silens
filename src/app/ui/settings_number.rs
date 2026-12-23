@@ -157,7 +157,8 @@ fn number_row(
                 });
                 let enter = enter && (response.has_focus() || response.lost_focus());
                 let escape = escape && (response.has_focus() || response.lost_focus());
-                if was_focused && (enter || escape || response.lost_focus()) {
+                let save = super::save_pressed(ui.ctx());
+                if was_focused && (enter || escape || save || response.lost_focus()) {
                     if escape {
                         edit.text = conf::number_literal(*value);
                         edit.error = None;
@@ -178,9 +179,15 @@ fn number_row(
                     }
                     if enter || escape {
                         response.surrender_focus();
+                        edit.focused = false;
+                        text_focused = false;
+                    } else if response.lost_focus() {
+                        edit.focused = false;
+                        text_focused = false;
+                    } else {
+                        edit.focused = response.has_focus();
+                        text_focused = edit.focused;
                     }
-                    edit.focused = false;
-                    text_focused = false;
                 } else {
                     edit.focused = response.has_focus();
                     text_focused = edit.focused;

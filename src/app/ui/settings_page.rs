@@ -19,6 +19,7 @@ pub(crate) struct SettingsPage {
     pub(crate) diagnostics: Vec<crate::settings::settings::Problem>,
     pub(crate) draft: Option<Draft>,
     pub(crate) directory: super::settings_directory::Directory,
+    pub(super) save_requested: bool,
 }
 impl App {
     /// The two settings commands act on values, never on the menu itself.
@@ -81,6 +82,7 @@ impl App {
     /// reload and restore; the body is only the document parsed into rows and controls.
     pub(crate) fn settings_page(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         super::settings_watch::poll(self, ctx);
+        let save = std::mem::take(&mut self.settings_page.save_requested);
         let paper = ui.available_rect_before_wrap();
         ui.painter().rect_filled(paper, 0.0, theme::surface(theme::Surface::Low));
         let list_has_escape = dropdown_open(ctx);
@@ -165,6 +167,9 @@ impl App {
             self.settings_page.status = None;
             self.settings_page.diagnostics.clear();
         }
+        if save {
+            let _ = self.run(super::op::Op::Save);
+        }
         if let Some(draft) = &self.settings_page.draft
             && let Some(state) = self.state.get_mut(self.active)
         {
@@ -198,6 +203,10 @@ impl App {
 #[cfg(test)]
 #[path = "settings_page_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "settings_keys_tests.rs"]
+mod key_tests;
 
 #[cfg(test)]
 #[path = "settings_actions_tests.rs"]
