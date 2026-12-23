@@ -61,62 +61,68 @@ fn text_row(
     let mut changed = false;
     let mut reset_caret = false;
     ui.horizontal(|ui| {
-        ui.label(label);
-        let mut edit = egui::TextEdit::singleline(&mut draft.text)
-            .id(id.with("input"))
-            .desired_width(if pick.is_some() { 230.0 } else { 280.0 });
-        if let Some(show) = &show {
-            edit = edit.hint_text(show);
-        }
-        let response = ui.add(edit);
-        if response.has_focus() {
-            ui.painter().rect_stroke(
-                response.rect.expand(1.0),
-                2.0,
-                egui::Stroke::new(1.0, ui.visuals().selection.stroke.color),
-                egui::StrokeKind::Outside,
-            );
-        }
-        let (enter, escape) = ui.ctx().input(|input| {
-            (input.key_pressed(egui::Key::Enter), input.key_pressed(egui::Key::Escape))
-        });
-        let enter = enter && (response.has_focus() || response.lost_focus());
-        let escape = escape && (response.has_focus() || response.lost_focus());
-        if was_focused && (enter || escape || response.lost_focus()) {
-            if escape {
-                draft.text = value.clone();
-                reset_caret = true;
-            } else if draft.text != *value {
-                *value = draft.text.clone();
-                changed = true;
+        ui.add(egui::Label::new(label).truncate());
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let mut picked = None;
+            if let Some(kind) = pick
+                && ui.button(pick_button(kind)).clicked()
+            {
+                picked = Some(kind);
             }
-            if enter || escape {
-                response.surrender_focus();
+            let mut edit = egui::TextEdit::singleline(&mut draft.text)
+                .id(id.with("input"))
+                .desired_width(if pick.is_some() { 240.0 } else { 300.0 });
+            if let Some(show) = &show {
+                edit = edit.hint_text(show);
             }
-            draft.focused = false;
-        } else {
-            draft.focused = response.has_focus();
-        }
-        if let Some(pick) = pick
-            && ui.button(pick_button(pick)).clicked()
-        {
-            let picked = match pick {
-                crate::configure::conf::Pick::File => {
-                    crate::app::file_dialog::pick_file_with_filter(filter.as_deref())
-                }
-                crate::configure::conf::Pick::Folder => crate::app::file_dialog::pick_folder(),
-            };
-            if let Some(path) = picked {
-                let picked = path.display().to_string();
-                if picked != *value {
-                    *value = picked;
+            let response = ui.add(edit);
+            if response.has_focus() {
+                ui.painter().rect_stroke(
+                    response.rect.expand(1.0),
+                    2.0,
+                    egui::Stroke::new(1.0, ui.visuals().selection.stroke.color),
+                    egui::StrokeKind::Outside,
+                );
+            }
+            let (enter, escape) = ui.ctx().input(|input| {
+                (input.key_pressed(egui::Key::Enter), input.key_pressed(egui::Key::Escape))
+            });
+            let enter = enter && (response.has_focus() || response.lost_focus());
+            let escape = escape && (response.has_focus() || response.lost_focus());
+            if was_focused && (enter || escape || response.lost_focus()) {
+                if escape {
+                    draft.text = value.clone();
+                    reset_caret = true;
+                } else if draft.text != *value {
+                    *value = draft.text.clone();
                     changed = true;
                 }
-                draft.text = value.clone();
+                if enter || escape {
+                    response.surrender_focus();
+                }
                 draft.focused = false;
-                reset_caret = true;
+            } else {
+                draft.focused = response.has_focus();
             }
-        }
+            if let Some(kind) = picked {
+                let chosen = match kind {
+                    crate::configure::conf::Pick::File => {
+                        crate::app::file_dialog::pick_file_with_filter(filter.as_deref())
+                    }
+                    crate::configure::conf::Pick::Folder => crate::app::file_dialog::pick_folder(),
+                };
+                if let Some(path) = chosen {
+                    let picked = path.display().to_string();
+                    if picked != *value {
+                        *value = picked;
+                        changed = true;
+                    }
+                    draft.text = value.clone();
+                    draft.focused = false;
+                    reset_caret = true;
+                }
+            }
+        });
     });
     if reset_caret {
         super::caret_to_end(ui.ctx(), id.with("input"), &draft.text);

@@ -536,6 +536,8 @@ status-encoding-save-as = Edited, so { $name } applies when saving
 
 # Settings page
 settings-title = Settings
+settings-switch-on = On
+settings-switch-off = Off
 settings-group-appearance = Appearance
 settings-group-editor = Editor
 settings-group-window = Window
@@ -582,7 +584,7 @@ settings-number-whole = Enter a whole number from { $min } to { $max }.
 settings-pick-file = Choose file…
 settings-pick-folder = Choose folder…
 settings-font-file-filter = Fonts (*.ttf;*.otf)
-settings-note-appearance = **Changes here apply as soon as you make them.** Theme follows the system until you choose `light` or `dark`.
+settings-note-appearance = **Changes take effect when you save.** Theme follows the system until you choose `light` or `dark`.
 settings-note-editor = **These options affect how documents are shown and edited**, including `wrap`, indentation, and large files.
 settings-note-window = **Language**, the sidebar, and window appearance are remembered for the next launch.
 settings-note-keys = Bindings apply while a document has focus. Recording replaces a conflicting binding only after you **confirm**.

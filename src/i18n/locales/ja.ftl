@@ -442,6 +442,8 @@ status-encoding-save-as = 編集中のため、保存時に { $name } を使い�
 
 # Settings page
 settings-title = 設定
+settings-switch-on = オン
+settings-switch-off = オフ
 settings-group-appearance = 外観
 settings-group-editor = エディター
 settings-group-window = ウィンドウ
@@ -487,7 +489,7 @@ settings-number-whole = { $min } から { $max } の間の整数を入力して�
 settings-pick-file = ファイルを選択…
 settings-pick-folder = フォルダーを選択…
 settings-font-file-filter = フォント（*.ttf;*.otf）
-settings-note-appearance = 変更はすぐに反映されます。テーマは、ライトまたはダークを選ぶまでシステムに従います。
+settings-note-appearance = 変更は保存すると反映されます。テーマは、ライトまたはダークを選ぶまでシステムに従います。
 settings-note-editor = ここでは、折り返し・インデント・大きなファイルなど、文書の表示と編集の方法を設定します。
 settings-note-window = 言語、サイドバー、ウィンドウの外観は、次回起動時のために記憶されます。
 settings-note-keys = ショートカットは文書にフォーカスがあるときに有効です。競合する割り当ては確認後に置き換わります。

@@ -42,7 +42,7 @@ pub(crate) enum Glyph {
     Brightness,
     /// A globe: the language the window speaks.
     Language,
-    /// Two sliders with their knobs: the settings sheet.
+    /// A toothed wheel: the settings sheet.
     Settings,
     /// A tick: a setting that is on, and a tool that sits in the bar.
     Check,

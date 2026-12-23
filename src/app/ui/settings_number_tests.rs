@@ -132,8 +132,11 @@ fn units_belong_to_the_written_declaration_not_to_its_stored_value() {
     assert!(document.errors.is_empty(), "{:?}", document.errors);
     let size_label =
         crate::i18n::with_locale(crate::i18n::Locale::En, || crate::i18n::t("view-size"));
-    let window = document.section("Window").expect("window section");
-    let size = window
+    let appearance = crate::i18n::with_locale(crate::i18n::Locale::En, || {
+        crate::i18n::t("settings-group-appearance")
+    });
+    let section = document.section(&appearance).expect("appearance section");
+    let size = section
         .items
         .iter()
         .find_map(|item| match item {

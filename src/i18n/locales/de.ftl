@@ -536,6 +536,8 @@ status-encoding-save-as = Bearbeitet, daher gilt { $name } beim Speichern
 
 # Settings page
 settings-title = Einstellungen
+settings-switch-on = Ein
+settings-switch-off = Aus
 settings-group-appearance = Darstellung
 settings-group-editor = Editor
 settings-group-window = Fenster
@@ -581,7 +583,7 @@ settings-number-whole = Gib eine ganze Zahl von { $min } bis { $max } ein.
 settings-pick-file = Datei auswählen…
 settings-pick-folder = Ordner auswählen…
 settings-font-file-filter = Schriftarten (*.ttf;*.otf)
-settings-note-appearance = Änderungen hier gelten sofort. Das Design folgt dem System, bis Sie Hell oder Dunkel wählen.
+settings-note-appearance = Änderungen hier gelten nach dem Speichern. Das Design folgt dem System, bis Sie Hell oder Dunkel wählen.
 settings-note-editor = Diese Optionen bestimmen, wie Dokumente angezeigt und bearbeitet werden – einschließlich Zeilenumbruch, Einrückung und großer Dateien.
 settings-note-window = Sprache, Seitenleiste und Fensterdarstellung werden für den nächsten Start gemerkt.
 settings-note-keys = Tastenkürzel gelten, während ein Dokument den Fokus hat. Ein Konflikt wird erst nach Bestätigung ersetzt.

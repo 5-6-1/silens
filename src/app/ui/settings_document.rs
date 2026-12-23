@@ -6,6 +6,7 @@
 
 use crate::configure::conf::{self, Item, Setting, SettingValue};
 use crate::settings::settings::draft::Draft;
+use crate::{i18n, theme};
 
 use super::settings_controls::dropdown;
 use super::settings_controls::settings_number::document_control as number;
@@ -22,89 +23,117 @@ pub(crate) fn show(ui: &mut egui::Ui, draft: &mut Draft) -> bool {
     }
     let mut changed = false;
     for section in &document.sections {
-        ui.add_space(8.0);
-        ui.heading(&section.title);
+        ui.add_space(22.0);
+        ui.label(
+            egui::RichText::new(&section.title).size(23.0).strong().color(theme::active().text),
+        );
+        ui.add_space(6.0);
         for item in &section.items {
             match item {
                 Item::Note { text: note, .. } => {
-                    ui.add_space(4.0);
+                    ui.add_space(2.0);
                     super::settings_note::show(ui, note);
-                    ui.add_space(4.0);
+                    ui.add_space(6.0);
                 }
                 Item::Setting(setting) => {
                     changed |= setting_row(ui, draft, setting);
+                    ui.add_space(5.0);
                 }
             }
         }
     }
+    ui.add_space(18.0);
     changed
+}
+
+/// One setting is one Windows-style settings card on the page's tinted paper.
+fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let palette = theme::active();
+    egui::Frame::new()
+        .fill(palette.card)
+        .stroke(egui::Stroke::new(1.0, palette.border_soft))
+        .corner_radius(theme::radius_md())
+        .inner_margin(egui::Margin::symmetric(18, 12))
+        .show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            add(ui)
+        })
+        .inner
 }
 
 fn setting_row(ui: &mut egui::Ui, draft: &mut Draft, setting: &Setting) -> bool {
     let mut changed = false;
     let key = setting.key.as_str();
     let line = setting.line;
-    let picture = ui.scope(|ui| match &setting.value {
-        SettingValue::Bool(value) => {
-            let mut on = *value;
-            ui.horizontal(|ui| {
-                ui.label(key);
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.checkbox(&mut on, "").changed() {
-                        changed = draft.set_literal(line, if on { "true" } else { "false" });
-                    }
+    let picture = ui.scope(|ui| {
+        card(ui, |ui| match &setting.value {
+            SettingValue::Bool(value) => {
+                let mut on = *value;
+                ui.horizontal(|ui| {
+                    ui.add(
+                        egui::Label::new(egui::RichText::new(key).color(theme::active().text))
+                            .truncate(),
+                    );
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if super::settings_controls::switch(ui, &mut on).changed() {
+                            changed = draft.set_literal(line, if on { "true" } else { "false" });
+                        }
+                        let state = if on { "settings-switch-on" } else { "settings-switch-off" };
+                        ui.label(egui::RichText::new(i18n::t(state)).color(theme::active().text));
+                    });
                 });
-            });
-        }
-        SettingValue::Number(value) => {
-            let mut number_value = *value;
-            let bounds = (
-                setting.min.unwrap_or(-1.0e12),
-                setting.max.unwrap_or(1.0e12),
-                setting.step.unwrap_or(1.0),
-            );
-            if number(ui, line, key, &mut number_value, bounds, setting.unit.as_deref(), false) {
-                changed = draft.set_literal(line, &conf::number_literal(number_value));
             }
-        }
-        SettingValue::Choice(options) => {
-            let current = setting.now.clone().unwrap_or_default();
-            let selected =
-                setting.now.as_ref().and_then(|now| options.iter().position(|o| o == now));
-            let owner = egui::Id::unique(("settings-document-choice", line, key));
-            let mut chosen = None;
-            ui.horizontal(|ui| {
-                ui.label(key);
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    chosen = dropdown(ui, owner, &current, options, selected, false);
+            SettingValue::Number(value) => {
+                let mut number_value = *value;
+                let bounds = (
+                    setting.min.unwrap_or(-1.0e12),
+                    setting.max.unwrap_or(1.0e12),
+                    setting.step.unwrap_or(1.0),
+                );
+                if number(ui, line, key, &mut number_value, bounds, setting.unit.as_deref(), false)
+                {
+                    changed = draft.set_literal(line, &conf::number_literal(number_value));
+                }
+            }
+            SettingValue::Choice(options) => {
+                let current = setting.now.clone().unwrap_or_default();
+                let selected =
+                    setting.now.as_ref().and_then(|now| options.iter().position(|o| o == now));
+                let owner = egui::Id::unique(("settings-document-choice", line, key));
+                let mut chosen = None;
+                ui.horizontal(|ui| {
+                    ui.add(egui::Label::new(key).truncate());
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        chosen = dropdown(ui, owner, &current, options, selected, false);
+                    });
                 });
-            });
-            if let Some(index) = chosen
-                && let Some(option) = options.get(index)
-            {
-                changed = draft.set_now(line, Some(option));
+                if let Some(index) = chosen
+                    && let Some(option) = options.get(index)
+                {
+                    changed = draft.set_now(line, Some(option));
+                }
             }
-        }
-        SettingValue::Text(value) => {
-            let mut edited = value.clone();
-            if text_input(
-                ui,
-                line,
-                key,
-                &mut edited,
-                setting.show.as_deref(),
-                setting.pick,
-                setting.filter.as_deref(),
-            ) {
-                changed = draft.set_literal(line, &conf::quote(&edited));
+            SettingValue::Text(value) => {
+                let mut edited = value.clone();
+                if text_input(
+                    ui,
+                    line,
+                    key,
+                    &mut edited,
+                    setting.show.as_deref(),
+                    setting.pick,
+                    setting.filter.as_deref(),
+                ) {
+                    changed = draft.set_literal(line, &conf::quote(&edited));
+                }
             }
-        }
-        SettingValue::Keys(chords) => {
-            let mut edited = chords.join(", ");
-            if text_input(ui, line, key, &mut edited, None, None, None) {
-                changed = draft.set_literal(line, edited.trim());
+            SettingValue::Keys(chords) => {
+                let mut edited = chords.join(", ");
+                if text_input(ui, line, key, &mut edited, None, None, None) {
+                    changed = draft.set_literal(line, edited.trim());
+                }
             }
-        }
+        })
     });
     if let Some(hint) = setting.hint() {
         picture.response.on_hover_text(hint);

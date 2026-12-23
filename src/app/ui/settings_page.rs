@@ -80,6 +80,8 @@ impl App {
     /// reload and restore; the body is only the document parsed into rows and controls.
     pub(crate) fn settings_page(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         super::settings_watch::poll(self, ctx);
+        let paper = ui.available_rect_before_wrap();
+        ui.painter().rect_filled(paper, 0.0, theme::surface(theme::Surface::Low));
         let list_has_escape = dropdown_open(ctx);
         if self.settings_page.confirm_defaults {
             ui.label(i18n::t("settings-restore-confirm"));
@@ -110,11 +112,21 @@ impl App {
             .auto_shrink([false, false])
             .animated(false)
             .show(ui, |ui| {
-                ui.vertical(|ui| {
-                    ui.set_max_width(620.0);
-                    if let Some(draft) = page.draft.as_mut() {
-                        changed = super::settings_document::show(ui, draft);
-                    }
+                let total = ui.available_width();
+                let column = (total - 56.0).clamp(0.0, 760.0);
+                let left = ((total - column) * 0.5).max(24.0);
+                ui.horizontal(|ui| {
+                    ui.add_space(left);
+                    ui.allocate_ui_with_layout(
+                        egui::vec2(column, 0.0),
+                        egui::Layout::top_down(egui::Align::Min),
+                        |ui| {
+                            ui.set_width(column);
+                            if let Some(draft) = page.draft.as_mut() {
+                                changed = super::settings_document::show(ui, draft);
+                            }
+                        },
+                    );
                 });
             });
 

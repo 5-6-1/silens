@@ -242,14 +242,10 @@ fn choice(out: &mut String, key: &str, fixed: &[String], current: &str) {
 /// The whole text written to `settings.conf`.
 pub(super) fn render(settings: &Settings) -> String {
     let mut out = String::from(HEADER);
-    out.push_str("\n\n[Window]\n");
     for (index, group) in fields::GROUPS.iter().enumerate() {
-        let mut noted = false;
+        out.push_str(&format!("\n\n[{}]\n", crate::i18n::t(group)));
+        super::notes::write(&mut out, index);
         for field in fields::ALL.iter().filter(|field| fields::group_of(field.id) == *group) {
-            if !noted {
-                super::notes::write(&mut out, index);
-                noted = true;
-            }
             let before = out.len();
             fields::write_line(field, settings, &mut out);
             if out.len() > before {
@@ -273,7 +269,6 @@ pub(super) fn render(settings: &Settings) -> String {
         text(&mut out, "mount", &settings.mount.join(", "));
     }
     out.push_str("\n[Configuration]\n");
-    super::notes::write(&mut out, fields::GROUPS.len() - 1);
     for (name, values) in &settings.typography {
         text(&mut out, &format!("typography.{name}"), values);
     }

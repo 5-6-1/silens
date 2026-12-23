@@ -581,6 +581,8 @@ status-encoding-save-as = Есть правки: { $name } применится 
 
 # Settings page
 settings-title = Настройки
+settings-switch-on = Вкл.
+settings-switch-off = Выкл.
 settings-group-appearance = Внешний вид
 settings-group-editor = Редактор
 settings-group-window = Окно
@@ -626,7 +628,7 @@ settings-number-whole = Введите целое число от { $min } до 
 settings-pick-file = Выбрать файл…
 settings-pick-folder = Выбрать папку…
 settings-font-file-filter = Шрифты (*.ttf;*.otf)
-settings-note-appearance = Изменения применяются сразу. Тема следует системной, пока вы не выберете светлую или тёмную.
+settings-note-appearance = Изменения применяются после сохранения. Тема следует системной, пока вы не выберете светлую или тёмную.
 settings-note-editor = Эти параметры определяют отображение и правку документов: перенос строк, отступы и большие файлы.
 settings-note-window = Язык, боковая панель и оформление окна сохраняются для следующего запуска.
 settings-note-keys = Сочетания клавиш действуют, когда фокус в документе. Конфликт заменяется только после подтверждения.

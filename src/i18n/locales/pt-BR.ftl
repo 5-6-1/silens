@@ -535,6 +535,8 @@ status-encoding-save-as = Editado, então { $name } vale ao salvar
 
 # Settings page
 settings-title = Configurações
+settings-switch-on = Ativado
+settings-switch-off = Desativado
 settings-group-appearance = Aparência
 settings-group-editor = Editor
 settings-group-window = Janela
@@ -580,7 +582,7 @@ settings-number-whole = Digite um número inteiro entre { $min } e { $max }.
 settings-pick-file = Escolher arquivo…
 settings-pick-folder = Escolher pasta…
 settings-font-file-filter = Fontes (*.ttf;*.otf)
-settings-note-appearance = As alterações são aplicadas na hora. O tema segue o sistema até você escolher claro ou escuro.
+settings-note-appearance = As alterações são aplicadas ao salvar. O tema segue o sistema até você escolher claro ou escuro.
 settings-note-editor = Estas opções afetam como os documentos são exibidos e editados, incluindo quebra de linha, indentação e arquivos grandes.
 settings-note-window = O idioma, a barra lateral e a aparência da janela são lembrados para a próxima inicialização.
 settings-note-keys = Os atalhos valem enquanto um documento está em foco. Um conflito só é substituído depois da confirmação.

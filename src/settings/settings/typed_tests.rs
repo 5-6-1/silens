@@ -159,10 +159,10 @@ fn the_font_file_row_writes_its_placeholder_and_picker_as_hints() {
     let text = Settings::default().render();
     let document = ConfigDocument::parse(&text);
     assert!(document.errors.is_empty(), "{:?}\n{text}", document.errors);
-    let window = document.section("Window").expect("the window section is written");
-    let font = window
-        .items
+    let font = document
+        .sections
         .iter()
+        .flat_map(|section| &section.items)
         .find_map(|item| match item {
             Item::Setting(setting) if setting.key == "字体文件" => Some(setting),
             _ => None,

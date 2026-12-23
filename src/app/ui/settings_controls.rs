@@ -1,5 +1,7 @@
 //! The controls a declared built-in field takes, picked from its value shape.
 
+use crate::theme;
+
 #[path = "settings_number.rs"]
 pub(super) mod settings_number;
 #[path = "settings_text.rs"]
@@ -30,6 +32,33 @@ pub(super) fn dropdown_open(ctx: &egui::Context) -> bool {
         .is_some_and(|memory| memory.open.is_some())
 }
 
+/// The Windows-style switch: a rounded track, a moving knob and a click on the whole control.
+pub(super) fn switch(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
+    let (rect, mut response) = ui.allocate_exact_size(egui::vec2(44.0, 22.0), egui::Sense::click());
+    if response.clicked() {
+        *on = !*on;
+        response.mark_changed();
+    }
+    let palette = theme::active();
+    let t = ui.ctx().animate_bool_responsive(response.id, *on);
+    let track = if *on { palette.accent } else { palette.text3 };
+    ui.painter().rect_filled(rect, rect.height() / 2.0, track);
+    let radius = rect.height() / 2.0 - 3.0;
+    let left = rect.left() + 3.0 + radius;
+    let right = rect.right() - 3.0 - radius;
+    let knob = egui::pos2(egui::lerp(left..=right, t), rect.center().y);
+    ui.painter().circle_filled(knob, radius, egui::Color32::WHITE);
+    if response.has_focus() {
+        ui.painter().rect_stroke(
+            rect.expand(2.0),
+            rect.height() / 2.0 + 2.0,
+            egui::Stroke::new(1.0, ui.visuals().selection.stroke.color),
+            egui::StrokeKind::Outside,
+        );
+    }
+    response.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
 /// A single-choice button with a floating list: above when there is no room below, keyboard
 /// driven, and closed by Escape or a click outside. Returns the picked index, if any.
 pub(super) fn dropdown(
@@ -43,7 +72,7 @@ pub(super) fn dropdown(
     let was_open = memory.open == Some(owner);
     let response = ui.add(
         egui::Button::new(format!("{current}  ▾"))
-            .min_size(egui::vec2(190.0, 24.0))
+            .min_size(egui::vec2(0.0, 24.0))
             .selected(was_open),
     );
     if focus {
@@ -87,8 +116,23 @@ pub(super) fn dropdown(
     let mut popup_rect = egui::Rect::NOTHING;
     if drawn_open && !labels.is_empty() {
         let screen = ui.ctx().content_rect();
-        // A third narrower than the button that opened it; long option lists wrap in their rows.
-        let width = response.rect.width() * 0.75;
+        // As wide as the longest option, not as wide as the page: a short word gets a short list.
+        let font = ui
+            .style()
+            .text_styles
+            .get(&egui::TextStyle::Button)
+            .cloned()
+            .unwrap_or_else(|| egui::FontId::proportional(14.0));
+        let widest = labels
+            .iter()
+            .map(|label| {
+                ui.painter()
+                    .layout_no_wrap(label.clone(), font.clone(), egui::Color32::PLACEHOLDER)
+                    .size()
+                    .x
+            })
+            .fold(0.0_f32, f32::max);
+        let width = (widest + 34.0).max(response.rect.width());
         let row_h = 24.0;
         let list_h = (labels.len() as f32 * row_h + 12.0).min(260.0);
         let gap = 4.0;
@@ -110,7 +154,7 @@ pub(super) fn dropdown(
                             let text = format!("{check}{label}");
                             let row = ui.add(
                                 egui::Button::selectable(selected == Some(index), text)
-                                    .min_size(egui::vec2(width - 12.0, row_h)),
+                                    .min_size(egui::vec2(width - 4.0, row_h)),
                             );
                             if row.clicked() {
                                 picked = Some(index);

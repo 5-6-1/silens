@@ -536,6 +536,8 @@ status-encoding-save-as = Modifié, donc { $name } s'appliquera à l'enregistrem
 
 # Settings page
 settings-title = Paramètres
+settings-switch-on = Activé
+settings-switch-off = Désactivé
 settings-group-appearance = Apparence
 settings-group-editor = Éditeur
 settings-group-window = Fenêtre
@@ -581,7 +583,7 @@ settings-number-whole = Saisissez un nombre entier entre { $min } et { $max }.
 settings-pick-file = Choisir un fichier…
 settings-pick-folder = Choisir un dossier…
 settings-font-file-filter = Polices (*.ttf;*.otf)
-settings-note-appearance = Les modifications s’appliquent immédiatement. Le thème suit le système jusqu’à ce que vous choisissiez clair ou sombre.
+settings-note-appearance = Les modifications s’appliquent après l’enregistrement. Le thème suit le système jusqu’à ce que vous choisissiez clair ou sombre.
 settings-note-editor = Ces options déterminent l’affichage et l’édition des documents : retour à la ligne, indentation et fichiers volumineux.
 settings-note-window = La langue, la barre latérale et l’apparence de la fenêtre sont mémorisées pour le prochain lancement.
 settings-note-keys = Les raccourcis s’appliquent lorsqu’un document a le focus. Un conflit n’est remplacé qu’après confirmation.

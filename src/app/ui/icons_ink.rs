@@ -4,6 +4,8 @@
 //! data and changes whenever an icon is added, the painter does not.
 
 use super::icons::Glyph;
+#[path = "icons_gear.rs"]
+mod gear;
 
 /// The drawing of one icon: polylines, circles and rectangles in the 16-point box.
 pub(super) struct Ink {
@@ -330,11 +332,7 @@ pub(super) fn ink(glyph: Glyph) -> Ink {
             circles: &[(8.0, 8.0, 5.5)],
             boxes: NO_BOXES,
         },
-        // Two sliders, each with its knob: the settings sheet.
-        Glyph::Settings => Ink {
-            lines: &[&[(2.5, 5.0), (13.5, 5.0)], &[(2.5, 11.0), (13.5, 11.0)]],
-            circles: &[(5.6, 5.0, 1.7), (10.4, 11.0, 1.7)],
-            boxes: NO_BOXES,
-        },
+        // A classic cog: eight rounded teeth around a hole.
+        Glyph::Settings => gear::ink(),
     }
 }
