@@ -58,7 +58,13 @@ pub(crate) const BOX: f32 = 16.0;
 pub(crate) fn paint(painter: &Painter, rect: Rect, glyph: Glyph, colour: Color32) {
     let scale = (rect.width().min(rect.height()) / BOX).max(0.5);
     let at = |x: f32, y: f32| rect.center() + egui::vec2((x - 8.0) * scale, (y - 8.0) * scale);
-    let stroke = Stroke::new((1.5 * scale).max(1.0), colour);
+    // The settings cog has many more turns than the other glyphs: the common weight turns it
+    // into a dark blob, so it is drawn lighter and slightly softer than the toolbar icons.
+    let (weight, colour) = match glyph {
+        Glyph::Settings => (1.15, colour.gamma_multiply(0.86)),
+        _ => (1.5, colour),
+    };
+    let stroke = Stroke::new((weight * scale).max(1.0), colour);
     let ink = ink(glyph);
     for line in ink.lines {
         for pair in line.windows(2) {

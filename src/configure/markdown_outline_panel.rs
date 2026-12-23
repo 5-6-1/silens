@@ -1,8 +1,10 @@
-//! The Markdown preview's table of contents column.
+//! The side outline shared by the Markdown preview and the settings page.
 //!
-//! Split out of markdown.rs only to keep that file inside the line budget.
+//! Markdown's outline came first; the settings directory now uses the same rows, divider and
+//! drag gesture instead of its own lookalike list.
 
 use super::markdown_outline::Heading;
+use crate::theme::Palette;
 use egui::Ui;
 
 /// The reading measure of the page, in points: the widest a line of text is allowed to get.
@@ -10,12 +12,16 @@ pub(super) const MEASURE: f32 = 780.0;
 /// The air the page keeps at its own edges once the outline has taken its column.
 pub(super) const MARGIN: f32 = 28.0;
 
+/// One line of a side outline. `depth` is the zero-based outline level.
+pub(crate) struct OutlineRow<'a> {
+    pub(crate) text: &'a str,
+    pub(crate) depth: u16,
+}
+
 impl super::markdown::MarkdownRender {
     /// The outline's share of the width, and the column the text gets once it is taken.
     ///
-    /// The page keeps a margin on both sides: a page whose text starts at the window edge reads
-    /// like a text box, not like a page. It lives here, beside the column it is measured against,
-    /// so the two cannot disagree about how wide the outline is.
+    /// The page keeps a margin on both sides: its text does not start at the window edge.
     pub(super) fn widths(
         &self, total: f32, outline: &[Heading], outline_on: bool,
     ) -> (f32, f32, f32) {
@@ -33,138 +39,161 @@ impl super::markdown::MarkdownRender {
     }
 
     /// The outline column and the divider the reader drags to resize it.
-    ///
-    /// A column, not a modal: the space comes out of the page's width, and the page re-lays itself
-    /// out at what is left.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn outline_column(
-        &mut self, ui: &mut Ui, width: f32, palette: &crate::theme::Palette, outline: &[Heading],
+        &mut self, ui: &mut Ui, width: f32, palette: &Palette, outline: &[Heading],
         current: Option<&str>, total: f32, commands: &mut Vec<super::Command>,
     ) {
         self.outline_panel(ui, width, palette, outline, current);
-        let (rect, response) = ui.allocate_exact_size(
-            egui::vec2(7.0, ui.available_height().max(400.0)),
-            egui::Sense::drag(),
-        );
-        let hot = response.hovered() || response.dragged();
-        let mid = rect.center().x;
-        ui.painter().rect_filled(
-            egui::Rect::from_min_size(
-                egui::pos2(mid - 0.5, rect.top()),
-                egui::vec2(1.0, rect.height()),
-            ),
-            0.0,
-            if hot { palette.accent } else { palette.border },
-        );
-        if hot {
-            ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
-        }
-        if response.dragged() {
-            match dragged_width(width, total, response.drag_delta().x) {
-                OutlineDrag::Width(width) => self.set_outline_width(width),
-                OutlineDrag::Close => {
-                    self.outline_width = None;
-                    commands.push(super::Command::Parameter { key: "outline", value: 0.0 });
-                }
+        let (drag, _) = outline_divider(ui, width, total);
+        match drag {
+            Some(OutlineDrag::Width(width)) => self.set_outline_width(width),
+            Some(OutlineDrag::Close) => {
+                self.outline_width = None;
+                commands.push(super::Command::Parameter { key: "outline", value: 0.0 });
             }
+            None => {}
         }
     }
 
     /// A table of contents, the way a preview shows it: a fixed column on the left.
-    ///
-    /// It replaces both the empty margin and the old dropdown: the shape of the document is
-    /// visible without opening anything, and a click jumps to the heading.
     pub(super) fn outline_panel(
-        &mut self, ui: &mut Ui, width: f32, palette: &crate::theme::Palette, outline: &[Heading],
+        &mut self, ui: &mut Ui, width: f32, palette: &Palette, outline: &[Heading],
         current: Option<&str>,
     ) {
-        ui.vertical(|ui| {
-            ui.set_width(width);
-            // Quick Look's Contents: a heading with weight, a rule under it, then a list whose
-            // rows are far enough apart to read at a glance.
-            let body = egui::TextStyle::Body.resolve(ui.style()).size;
-            ui.add_space(6.0);
-            ui.label(egui::RichText::new("Contents").size(body + 3.0).strong().color(palette.text));
-            ui.add_space(6.0);
-            let (rule, _) = ui.allocate_exact_size(egui::vec2(width, 1.0), egui::Sense::hover());
-            ui.painter().rect_filled(rule, 0.0, palette.border);
-            ui.add_space(8.0);
-            if outline.is_empty() {
-                ui.label(
-                    egui::RichText::new(crate::i18n::t("outline-untitled"))
-                        .size(body)
-                        .color(palette.text3),
-                );
-            }
+        let rows: Vec<_> = outline
+            .iter()
+            .map(|heading| OutlineRow {
+                text: &heading.text,
+                depth: heading.level.saturating_sub(1) as u16,
+            })
+            .collect();
+        let active = current.and_then(|id| outline.iter().position(|heading| heading.id == id));
+        if let Some(index) = outline_list(
+            ui,
+            width,
+            palette,
+            "Contents",
+            &crate::i18n::t("outline-untitled"),
+            &rows,
+            active,
+            "markdown-outline",
+        ) && let Some(heading) = outline.get(index)
+        {
+            self.pending_jump = Some(heading.id.clone());
+        }
+    }
+}
 
-            egui::ScrollArea::vertical()
-                .id_salt("markdown-outline")
-                .auto_shrink([false, false])
-                .show(ui, |ui| {
-                    for heading in outline {
-                        let depth = heading.level.saturating_sub(1) as f32;
-                        // Quick Look steps in per level and keeps one size; only weight and
-                        // colour change, so the list reads as one column of text.
-                        let indent = 8.0 + depth * 14.0;
-                        let panel_left = ui.min_rect().left();
-                        let here = current == Some(heading.id.as_str());
-                        let mut text = egui::RichText::new(&heading.text).size(body);
-                        text = if here {
-                            text.strong().color(palette.accent)
-                        } else {
-                            text.color(palette.text)
-                        };
-                        // The row is interactive like a link: a hover highlight painted behind
-                        // the text (the shape is reserved first) and a pointing hand.
-                        let highlight = ui.painter().add(egui::Shape::Noop);
-                        let row = ui.horizontal_top(|ui| {
-                            ui.add_space(indent);
-                            // Wrap instead of truncating: a contents entry is a sentence, and
-                            // the current one gets a bar on the left, like the reference.
-                            let _bar = ui.allocate_space(egui::vec2(3.0, 1.0));
-                            let response = ui.add(egui::Label::new(text).wrap().selectable(false));
-                            // The row is as wide as the column, not as wide as its words: a click
-                            // anywhere on the line — indent, text or the space beside it — is a
-                            // click on the heading.
-                            let rest = (panel_left + width - ui.cursor().left()).max(0.0);
-                            ui.allocate_space(egui::vec2(rest, 1.0));
-                            if here {
-                                ui.painter().rect_filled(
-                                    egui::Rect::from_min_size(
-                                        egui::pos2(panel_left, response.rect.top()),
-                                        egui::vec2(3.0, response.rect.height()),
-                                    ),
-                                    0.0,
-                                    palette.accent,
-                                );
-                            }
-                            response
-                        });
-                        let hit = ui.interact(
-                            row.response.rect,
-                            ui.scope_id().with(&heading.id),
-                            egui::Sense::click(),
-                        );
-                        if hit.hovered() {
-                            ui.painter().set(
-                                highlight,
-                                egui::Shape::rect_filled(
-                                    row.response.rect.expand2(egui::vec2(4.0, 2.0)),
-                                    3.0,
-                                    palette.hover,
+/// Draw a titled outline column, returning the row the reader picked.
+///
+/// The caller owns what a pick means: Markdown remembers a heading id to scroll to; settings
+/// stores a section index for its document to jump to. The rows all share one look: a wrap-safe
+/// label, accent bar and colour for the active entry, hover highlight, pointing hand and a
+/// full-row click target.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn outline_list(
+    ui: &mut Ui, width: f32, palette: &Palette, title: &str, empty: &str, rows: &[OutlineRow<'_>],
+    active: Option<usize>, id_salt: &str,
+) -> Option<usize> {
+    let mut picked = None;
+    let body = egui::TextStyle::Body.resolve(ui.style()).size;
+    ui.vertical(|ui| {
+        ui.set_width(width);
+        ui.add_space(6.0);
+        ui.label(egui::RichText::new(title).size(body + 3.0).strong().color(palette.text));
+        ui.add_space(6.0);
+        let (rule, _) = ui.allocate_exact_size(egui::vec2(width, 1.0), egui::Sense::hover());
+        ui.painter().rect_filled(rule, 0.0, palette.border);
+        ui.add_space(8.0);
+        if rows.is_empty() {
+            ui.label(egui::RichText::new(empty).size(body).color(palette.text3));
+        }
+        egui::ScrollArea::vertical().id_salt(id_salt.to_owned()).auto_shrink([false, false]).show(
+            ui,
+            |ui| {
+                for (index, row) in rows.iter().enumerate() {
+                    let indent = 8.0 + f32::from(row.depth) * 14.0;
+                    let panel_left = ui.min_rect().left();
+                    let here = active == Some(index);
+                    let mut text = egui::RichText::new(row.text).size(body);
+                    text = if here {
+                        text.strong().color(palette.accent)
+                    } else {
+                        text.color(palette.text)
+                    };
+                    // Reserve the hover shape first so it paints behind the label.
+                    let highlight = ui.painter().add(egui::Shape::Noop);
+                    let line = ui.horizontal_top(|ui| {
+                        ui.add_space(indent);
+                        let _bar = ui.allocate_space(egui::vec2(3.0, 1.0));
+                        let response = ui.add(egui::Label::new(text).wrap().selectable(false));
+                        let rest = (panel_left + width - ui.cursor().left()).max(0.0);
+                        ui.allocate_space(egui::vec2(rest, 1.0));
+                        if here {
+                            ui.painter().rect_filled(
+                                egui::Rect::from_min_size(
+                                    egui::pos2(panel_left, response.rect.top()),
+                                    egui::vec2(3.0, response.rect.height()),
                                 ),
+                                0.0,
+                                palette.accent,
                             );
                         }
-                        let hit = hit.on_hover_cursor(egui::CursorIcon::PointingHand);
-                        if hit.clicked() {
-                            self.pending_jump = Some(heading.id.clone());
-                        }
-                        // Generous pitch: the reference leaves a clear gap between entries.
-                        ui.add_space(14.0);
+                        response
+                    });
+                    let hit = ui.interact(
+                        line.response.rect,
+                        ui.scope_id().with(index),
+                        egui::Sense::click(),
+                    );
+                    if hit.hovered() {
+                        ui.painter().set(
+                            highlight,
+                            egui::Shape::rect_filled(
+                                line.response.rect.expand2(egui::vec2(4.0, 2.0)),
+                                3.0,
+                                palette.hover,
+                            ),
+                        );
                     }
-                });
-        });
+                    if hit.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                        picked = Some(index);
+                    }
+                    ui.add_space(14.0);
+                }
+            },
+        );
+    });
+    picked
+}
+
+/// The seven-point rail beside an outline. Returns the drag step and whether the drag ended.
+pub(crate) fn outline_divider(ui: &mut Ui, width: f32, total: f32) -> (Option<OutlineDrag>, bool) {
+    let (rect, response) = ui.allocate_exact_size(
+        egui::vec2(7.0, ui.available_height().max(400.0)),
+        egui::Sense::drag(),
+    );
+    let hot = response.hovered() || response.dragged();
+    let mid = rect.center().x;
+    ui.painter().rect_filled(
+        egui::Rect::from_min_size(
+            egui::pos2(mid - 0.5, rect.top()),
+            egui::vec2(1.0, rect.height()),
+        ),
+        0.0,
+        if hot { crate::theme::active().accent } else { crate::theme::active().border },
+    );
+    if hot {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
     }
+    let drag = if response.dragged() {
+        ui.ctx().request_repaint();
+        Some(dragged_width(width, total, response.drag_delta().x))
+    } else {
+        None
+    };
+    (drag, response.drag_stopped())
 }
 
 /// The outline share, reading measure and centring gutter used by every page with a side list.
@@ -181,7 +210,7 @@ pub(crate) fn page_columns(total: f32, outline: Option<f32>) -> (f32, f32, f32) 
 pub(super) const CLOSE_AT: f32 = 72.0;
 
 #[derive(Debug, PartialEq)]
-pub(super) enum OutlineDrag {
+pub(crate) enum OutlineDrag {
     Width(f32),
     Close,
 }

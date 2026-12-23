@@ -12,7 +12,7 @@ pub(crate) mod draft;
 pub(crate) mod fields;
 pub(crate) mod notes;
 pub(crate) mod typed;
-mod view;
+pub(crate) mod view;
 pub(crate) mod words;
 pub(crate) use self::typed::{Problem, diagnose};
 

@@ -42,3 +42,11 @@ fn a_pack_paints_the_plugin_scheme() {
 fn choice(theme: &str, pack: Option<&str>, brightness: i32) -> Choice {
     Choice { theme: theme.to_owned(), pack: pack.map(str::to_owned), brightness }
 }
+
+#[test]
+fn the_material_light_default_has_readable_ink() {
+    let palette = resolve(&choice("light", None, 0));
+    for ink in [palette.text, palette.text2, palette.text3] {
+        assert!(super::super::readable::contrast(ink, palette.card) >= 4.5);
+    }
+}

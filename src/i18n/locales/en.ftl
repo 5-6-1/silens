@@ -154,6 +154,7 @@ view-font = Font
 view-size = Size
 view-brightness = Page brightness
 view-outline = Symbols
+view-settings-outline = Settings outline
 view-history = Message log
 view-wrap = Wrap lines
 view-fold = Fold/unfold this block

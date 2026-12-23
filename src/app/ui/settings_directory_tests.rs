@@ -52,3 +52,31 @@ fn a_jump_is_taken_once_and_clears_when_the_reader_takes_over() {
     assert_eq!(directory.take_jump(), Some(2));
     assert_eq!(directory.take_jump(), None);
 }
+
+#[test]
+fn the_outline_remembers_being_closed_and_its_width() {
+    let root = std::env::temp_dir().join(format!("silens-outline-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("test directory");
+    let settings = root.join("settings.conf");
+    let saved = root.join("view.conf.outline");
+    crate::settings::with_test_path(settings, || {
+        let mut directory = Directory::default();
+        directory.load();
+        assert!(directory.is_open());
+        assert_eq!(directory.outline_width(1000.0), Some(240.0));
+
+        directory.toggle();
+        assert!(!directory.is_open());
+        assert_eq!(directory.outline_width(1000.0), None);
+        let closed = std::fs::read_to_string(&saved).expect("closed state is saved");
+        assert!(closed.contains("open = false"));
+
+        std::fs::write(&saved, "# silens settings outline v1\nopen = true\nwidth = 180.0\n")
+            .unwrap();
+        let mut reopened = Directory::default();
+        reopened.load();
+        assert!(reopened.is_open());
+        assert_eq!(reopened.outline_width(1000.0), Some(180.0));
+    });
+    let _ = std::fs::remove_dir_all(root);
+}

@@ -140,6 +140,7 @@ view-font = 字型
 view-size = 字級
 view-brightness = 頁面亮度
 view-outline = 符號大綱
+view-settings-outline = 設定頁大綱
 view-history = 訊息歷程
 view-wrap = 自動換行
 view-fold = 摺疊/展開目前區塊

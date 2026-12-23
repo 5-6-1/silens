@@ -140,6 +140,7 @@ view-font = 字体
 view-size = 字号
 view-brightness = 页面亮度
 view-outline = 符号大纲
+view-settings-outline = 设置页大纲
 view-history = 消息历史
 view-wrap = 自动换行
 view-fold = 折叠/展开当前块

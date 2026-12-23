@@ -140,6 +140,7 @@ view-font = フォント
 view-size = 文字サイズ
 view-brightness = ページの明るさ
 view-outline = シンボルのアウトライン
+view-settings-outline = 設定ページのアウトライン
 view-history = メッセージ履歴
 view-wrap = 折り返し
 view-fold = 現在のブロックを折りたたむ / 開く

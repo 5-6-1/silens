@@ -154,6 +154,7 @@ view-font = Carattere
 view-size = Dimensione
 view-brightness = Luminosità della pagina
 view-outline = Struttura
+view-settings-outline = Indice impostazioni
 view-history = Registro messaggi
 view-wrap = A capo automatico
 view-fold = Comprimi / espandi questo blocco

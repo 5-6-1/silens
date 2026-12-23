@@ -163,6 +163,7 @@ view-font = Шрифт
 view-size = Размер
 view-brightness = Яркость страницы
 view-outline = Структура
+view-settings-outline = Структура настроек
 view-history = Журнал сообщений
 view-wrap = Перенос по словам
 view-fold = Свернуть / развернуть блок

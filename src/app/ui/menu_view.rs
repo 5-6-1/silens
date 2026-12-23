@@ -68,6 +68,18 @@ impl App {
             self.toggle_outline();
             ui.close();
         }
+        if self.settings_page.open {
+            let shown = self.settings_page.directory.is_open();
+            if Self::menu_row_icon(
+                ui,
+                Some(tick(Glyph::Outline, shown)),
+                &i18n::t("view-settings-outline"),
+                "",
+            ) {
+                self.settings_page.directory.toggle();
+                ui.close();
+            }
+        }
         // One language for the whole window: it sits with the other window-wide choices, not
         // among the per-suffix ones in the configuration popup.
         // The row names its answer, the way 字体 does: the question and the current answer in

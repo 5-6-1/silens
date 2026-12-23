@@ -5,6 +5,7 @@
 //! and read through the same field table; only their owner and timing differ.
 
 use super::{Settings, fields, typed};
+use std::path::PathBuf;
 
 const HEADER: &str = "# silens view state v1";
 
@@ -34,4 +35,79 @@ pub(super) fn overlay(text: &str, settings: &mut Settings) -> bool {
     settings.brightness = view.brightness;
     settings.sidebar_open = view.sidebar_open;
     true
+}
+
+/// The settings page outline's remembered shape. `open = false` is the result of dragging the
+/// divider to the left edge; `width` keeps the last width so reopening does not jump to default.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct OutlinePreference {
+    pub(crate) open: bool,
+    pub(crate) width: Option<f32>,
+}
+
+impl Default for OutlinePreference {
+    fn default() -> Self {
+        Self { open: true, width: None }
+    }
+}
+
+fn outline_path() -> Option<PathBuf> {
+    let view = Settings::view_path()?;
+    let mut name = view.file_name()?.to_os_string();
+    name.push(".outline");
+    Some(view.with_file_name(name))
+}
+
+/// Read the remembered shape. A missing or damaged file leaves the outline open at its default
+/// share; the preference never takes the settings document down with it.
+pub(crate) fn outline_preference() -> OutlinePreference {
+    let Some(path) = outline_path() else {
+        return OutlinePreference::default();
+    };
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return OutlinePreference::default();
+    };
+    let mut out = OutlinePreference::default();
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let Some((key, value)) = line.split_once('=') else {
+            return OutlinePreference::default();
+        };
+        match key.trim() {
+            "open" => match value.trim().parse::<bool>() {
+                Ok(open) => out.open = open,
+                Err(_) => return OutlinePreference::default(),
+            },
+            "width" => {
+                if value.trim() == "none" {
+                    out.width = None;
+                } else {
+                    let Ok(width) = value.trim().parse::<f32>() else {
+                        return OutlinePreference::default();
+                    };
+                    if !width.is_finite() || width <= 0.0 {
+                        return OutlinePreference::default();
+                    }
+                    out.width = Some(width);
+                }
+            }
+            _ => return OutlinePreference::default(),
+        }
+    }
+    out
+}
+
+pub(crate) fn save_outline_preference(outline: &OutlinePreference) {
+    let Some(path) = outline_path() else {
+        return;
+    };
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let width = outline.width.map_or_else(|| "none".to_owned(), |width| format!("{width:.1}"));
+    let text = format!("# silens settings outline v1\nopen = {}\nwidth = {width}\n", outline.open);
+    let _ = crate::configure::conf::write_atomic(&path, &text);
 }

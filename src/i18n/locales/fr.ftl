@@ -155,6 +155,7 @@ view-font = Police
 view-size = Taille
 view-brightness = Luminosité de la page
 view-outline = Symboles
+view-settings-outline = Plan des paramètres
 view-history = Journal des messages
 view-wrap = Renvoi à la ligne
 view-fold = Plier / déplier ce bloc

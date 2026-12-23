@@ -155,6 +155,7 @@ view-font = Schriftart
 view-size = Größe
 view-brightness = Seitenhelligkeit
 view-outline = Symbole
+view-settings-outline = Einstellungsübersicht
 view-history = Meldungsverlauf
 view-wrap = Zeilenumbruch
 view-fold = Diesen Block falten / entfalten

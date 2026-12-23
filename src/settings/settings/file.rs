@@ -56,7 +56,7 @@ impl Settings {
         settings
     }
 
-    fn view_path() -> Option<PathBuf> {
+    pub(super) fn view_path() -> Option<PathBuf> {
         #[cfg(test)]
         if TEST_PATH.with(|slot| slot.borrow().is_none()) {
             return None;

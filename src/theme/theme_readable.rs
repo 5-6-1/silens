@@ -55,7 +55,7 @@ fn luminance(colour: Color32) -> f32 {
 }
 
 /// The contrast ratio between two colours, from 1.0 (identical) to 21.0 (black on white).
-fn contrast(a: Color32, b: Color32) -> f32 {
+pub(crate) fn contrast(a: Color32, b: Color32) -> f32 {
     let (first, second) = (luminance(a), luminance(b));
     let (high, low) = if first > second { (first, second) } else { (second, first) };
     (high + 0.05) / (low + 0.05)

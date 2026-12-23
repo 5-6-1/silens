@@ -23,7 +23,7 @@ use crate::theme::Palette;
 pub struct Choice {
     /// `system`, `light` or `dark`.
     pub theme: String,
-    /// A pack name from the `themes` folder; `None` means the built-in palette.
+    /// A pack name from the themes folder; `None` means the default Material palette for the mode.
     pub pack: Option<String>,
     /// Palette offset from [`BRIGHTNESS_MIN`] to [`BRIGHTNESS_MAX`].
     pub brightness: i32,
@@ -144,14 +144,15 @@ fn override_field(palette: &mut Palette, key: &str, value: Color32) {
     let _ = super::fields::set(palette, key, value);
 }
 
-/// The palette a choice lands on: the built-in one for the mode, the pack's overrides on top,
-/// then the brightness offset.
+/// The palette a choice lands on: Material Lighter or Darker by default, a chosen pack's
+/// overrides on top, then the brightness offset. A missing or unknown pack falls back to the
+/// default rather than to the old neutral palette.
 pub fn resolve(choice: &Choice) -> Palette {
     let mut palette = if choice.dark() { Palette::dark() } else { Palette::light() };
-    if let Some(name) = &choice.pack {
-        for (key, value) in overrides(name) {
-            override_field(&mut palette, &key, value);
-        }
+    let chosen = choice.pack.as_deref().map(overrides).filter(|fields| !fields.is_empty());
+    let fallback = if choice.dark() { "Material Darker" } else { "Material Lighter" };
+    for (key, value) in chosen.unwrap_or_else(|| built_in(fallback)) {
+        override_field(&mut palette, &key, value);
     }
     crate::theme_brightness::brightened(palette, choice.brightness).with_readable_syntax()
 }
@@ -288,11 +289,13 @@ mod pack_tests {
     }
 
     #[test]
-    fn a_missing_pack_leaves_the_built_in_palette() {
-        let plain = resolve(&choice("dark", None, 0));
-        assert_eq!(plain.card, Palette::dark().card);
+    fn an_unset_or_missing_pack_uses_the_material_defaults() {
+        let light = resolve(&choice("light", None, 0));
+        let dark = resolve(&choice("dark", None, 0));
+        assert_eq!(light.card, Color32::from_rgb(0xFA, 0xFA, 0xFA));
+        assert_eq!(dark.card, Color32::from_rgb(0x21, 0x21, 0x21));
         let missing = resolve(&choice("dark", Some("no-such-pack-here"), 0));
-        assert_eq!(missing.card, Palette::dark().card);
+        assert_eq!(missing.card, dark.card);
     }
 
     #[test]

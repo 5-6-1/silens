@@ -123,6 +123,7 @@ impl App {
             ui.add_space(4.0);
         }
         let page = &mut self.settings_page;
+        page.directory.load();
         let mut changed = false;
         let titles: Vec<String> = page
             .draft
@@ -132,23 +133,24 @@ impl App {
             })
             .unwrap_or_default();
         let total = ui.available_width();
-        let with_directory = !titles.is_empty() && total >= 560.0;
+        let open_width = page.directory.outline_width(total);
+        let with_directory = !titles.is_empty() && total >= 560.0 && open_width.is_some();
         let (directory_width, column, pad) =
-            configure::page_columns(total, if with_directory { None } else { Some(0.0) });
+            configure::page_columns(total, if with_directory { open_width } else { Some(0.0) });
+        let row_height = ui.available_height();
         let SettingsPage { draft, directory, .. } = page;
         let mut marks = Vec::new();
         ui.horizontal_top(|ui| {
             if with_directory {
                 ui.allocate_ui_with_layout(
-                    egui::vec2(directory_width, 0.0),
+                    egui::vec2(directory_width, row_height),
                     egui::Layout::top_down(egui::Align::Min),
                     |ui| {
                         ui.set_width(directory_width);
                         directory.column(ui, &titles);
                     },
                 );
-                // The same seven-point gutter the Markdown outline leaves for its drag rail.
-                ui.add_space(7.0);
+                directory.resize(ui, total, directory_width);
             }
             ui.add_space(pad);
             let jump = directory.take_jump();

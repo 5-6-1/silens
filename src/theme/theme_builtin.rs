@@ -44,7 +44,7 @@ pub(crate) const BUILT_IN: &[(&str, &str)] = &[
     ),
     (
         "Material Lighter",
-        "bg = #FAFAFA\npanel = #EAE8E8\nfg = #90A4AE\ntext2 = #A5B5BD\ntext3 = #C0CBD0\n\
+        "bg = #FAFAFA\npanel = #EAE8E8\nfg = #37474F\ntext2 = #4E626D\ntext3 = #546873\n\
          border = #E7EAEC\nborder_soft = #F1F3F4\nhover = #F4F5F5\npressed = #EDF0F1\n\
          accent = #272727\naccent_soft = #C5C5C5\nselection = #CCEAE7\nline_band = #ECF0F1\n\
          gutter = #CFD8DC\nguide = #EEF0F1\nsyntax_keyword = #945EB8\nsyntax_string = #91B859\n\

@@ -154,6 +154,7 @@ view-font = Fuente
 view-size = Tamaño
 view-brightness = Brillo de la página
 view-outline = Esquema
+view-settings-outline = Índice de ajustes
 view-history = Registro de mensajes
 view-wrap = Ajuste de línea
 view-fold = Plegar / desplegar este bloque

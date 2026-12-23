@@ -154,6 +154,7 @@ view-font = Fonte
 view-size = Tamanho
 view-brightness = Brilho da página
 view-outline = Estrutura de tópicos
+view-settings-outline = Sumário das configurações
 view-history = Registro de mensagens
 view-wrap = Quebra automática de linha
 view-fold = Recolher / expandir este bloco

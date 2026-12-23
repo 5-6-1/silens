@@ -140,6 +140,7 @@ view-font = 글꼴
 view-size = 글자 크기
 view-brightness = 페이지 밝기
 view-outline = 기호 개요
+view-settings-outline = 설정 페이지 개요
 view-history = 메시지 기록
 view-wrap = 줄 바꿈
 view-fold = 이 블록 접기 / 펴기
