@@ -216,11 +216,12 @@ impl App {
     }
 
     pub(super) fn op_save(&mut self) -> Reply {
-        // The settings page edits its file directly and saves every accepted field at once.
-        // There is no text buffer behind it, so save what the settings hold, not a stale copy.
         if self.is_settings_tab(self.active) {
-            self.settings.save();
-            return Reply::ok("saved");
+            return if self.save_settings_draft() {
+                Reply::ok("saved")
+            } else {
+                Reply::error("settings were not saved; the previous settings still apply")
+            };
         }
         // The save path can refuse once (an external change it has not been told about yet);
         // report its message rather than a canned success — that lie is how it went unseen.

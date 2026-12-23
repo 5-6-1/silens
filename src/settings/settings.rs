@@ -8,7 +8,6 @@ use std::path::PathBuf;
 
 mod tools;
 pub(crate) use self::tools::{default_tools, tool_names};
-#[cfg(test)]
 pub(crate) mod draft;
 pub(crate) mod fields;
 pub(crate) mod notes;

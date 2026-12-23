@@ -1,12 +1,9 @@
 //! The controls a declared built-in field takes, picked from its value shape.
 
-use crate::settings::settings::fields::{self, Field, FieldId, FieldKind, Value};
-use crate::*;
-
 #[path = "settings_number.rs"]
 pub(super) mod settings_number;
 #[path = "settings_text.rs"]
-mod settings_text;
+pub(super) mod settings_text;
 
 /// Move a text edit's saved caret to the end after its buffer was replaced from outside egui.
 fn caret_to_end(ctx: &egui::Context, input_id: egui::Id, text: &str) {
@@ -15,57 +12,6 @@ fn caret_to_end(ctx: &egui::Context, input_id: egui::Id, text: &str) {
         text.chars().count(),
     ))));
     egui::TextEdit::store_state(ctx, input_id, state);
-}
-
-pub(super) fn theme_label(code: &str) -> String {
-    match code {
-        "light" => i18n::t("view-theme-light"),
-        "dark" => i18n::t("view-theme-dark"),
-        _ => i18n::t("view-theme-system"),
-    }
-}
-
-/// Draw one declared field at its current value and report whether the reader changed it.
-pub(super) fn field_control(
-    ui: &mut egui::Ui, field: &Field, label: &str, value: &mut Value, focus: bool,
-) -> bool {
-    match (&field.kind, value) {
-        (FieldKind::Switch, Value::Bool(on)) => {
-            let response = ui.checkbox(on, label);
-            if focus {
-                response.request_focus();
-            }
-            response.changed()
-        }
-        (FieldKind::Number { min, max, step }, Value::Number(number)) => {
-            settings_number::number_control(ui, field, label, number, (*min, *max, *step), focus)
-        }
-        (FieldKind::Choice(set), Value::Text(choice)) => {
-            let before = choice.clone();
-            let options = fields::options(*set);
-            let labels: Vec<String> =
-                options.iter().map(|code| choice_label(field, code)).collect();
-            let current_label = choice_label(field, choice);
-            let selected = options.iter().position(|option| option == choice);
-            let owner = egui::Id::unique(("settings-field", field.key));
-            ui.horizontal(|ui| {
-                ui.label(label);
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if let Some(index) =
-                        dropdown(ui, owner, &current_label, &labels, selected, focus)
-                        && let Some(option) = options.get(index)
-                    {
-                        *choice = option.clone();
-                    }
-                });
-            });
-            *choice != before
-        }
-        (FieldKind::Text, Value::Text(text)) => {
-            settings_text::text_control(ui, field, label, text, focus)
-        }
-        _ => false,
-    }
 }
 
 #[derive(Clone, Default)]
@@ -190,18 +136,6 @@ pub(super) fn dropdown(
     }
     ui.ctx().data_mut(|data| data.insert_temp(dropdown_memory_id(), memory));
     picked
-}
-
-fn choice_label(field: &Field, code: &str) -> String {
-    match (field.id, code) {
-        (FieldId::Theme, code) => theme_label(code),
-        (FieldId::ThemeName, "") => i18n::t("settings-shortcut-built-in"),
-        (FieldId::Lang, "auto") => i18n::t("view-language-auto"),
-        (FieldId::Lang, code) => i18n::Locale::from_code(code)
-            .map(|locale| locale.name().to_owned())
-            .unwrap_or_else(|| code.to_owned()),
-        _ => code.to_owned(),
-    }
 }
 
 #[cfg(test)]

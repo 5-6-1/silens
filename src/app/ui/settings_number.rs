@@ -1,6 +1,7 @@
 //! Number rows: − value + stepper, direct entry, and a refused value that never reaches settings.
 
 use crate::configure::conf;
+#[cfg(test)]
 use crate::settings::settings::fields::{Field, FieldId};
 use crate::*;
 
@@ -17,11 +18,13 @@ struct RowState {
     whole: bool,
 }
 
+#[cfg(test)]
 fn editing_id(field: &Field) -> egui::Id {
     egui::Id::unique(("settings-number", field.key))
 }
 
 /// Integral built-ins store integers; font size and sidebar width store fractions.
+#[cfg(test)]
 fn wants_whole(field: &Field) -> bool {
     !matches!(field.id, FieldId::FontSize | FieldId::SidebarWidth)
 }
@@ -54,28 +57,39 @@ fn step_target(current: f64, direction: i32, min: f64, max: f64, step: f64) -> O
 }
 
 /// Draw a bounded number row and report whether a committed value changed.
+#[cfg(test)]
 pub(super) fn number_control(
     ui: &mut egui::Ui, field: &Field, label: &str, value: &mut f64, bounds: (f64, f64, f64),
     focus: bool,
 ) -> bool {
     let row = RowState { id: editing_id(field), whole: wants_whole(field) };
-    number_row(ui, row, label, value, bounds, focus)
+    number_row(ui, row, label, value, bounds, field.unit(), focus)
 }
 
 /// Draw a configuration-owned numeric parameter with the same input, stepper and validation.
 /// Parameters keep fractional values, so text entry is not restricted to whole numbers.
+#[cfg(test)]
 pub(crate) fn parameter_control(
     ui: &mut egui::Ui, index: usize, key: &'static str, label: &str, value: &mut f64,
     bounds: (f64, f64, f64), focus: bool,
 ) -> bool {
     let row =
         RowState { id: egui::Id::unique(("settings-parameter-number", index, key)), whole: false };
-    number_row(ui, row, label, value, bounds, focus)
+    number_row(ui, row, label, value, bounds, None, focus)
+}
+
+/// A numeric control driven by a parsed document node rather than a declared field.
+pub(crate) fn document_control(
+    ui: &mut egui::Ui, line: usize, label: &str, value: &mut f64, bounds: (f64, f64, f64),
+    unit: Option<&str>, focus: bool,
+) -> bool {
+    let row = RowState { id: egui::Id::unique(("settings-document-number", line)), whole: false };
+    number_row(ui, row, label, value, bounds, unit, focus)
 }
 
 fn number_row(
     ui: &mut egui::Ui, row: RowState, label: &str, value: &mut f64, bounds: (f64, f64, f64),
-    focus: bool,
+    unit: Option<&str>, focus: bool,
 ) -> bool {
     let RowState { id, whole } = row;
     let (min, max, step) = bounds;
@@ -107,6 +121,9 @@ fn number_row(
                     .clicked()
                 {
                     step_direction = 1;
+                }
+                if let Some(unit) = unit {
+                    ui.add(egui::Label::new(egui::RichText::new(unit).weak()).truncate());
                 }
                 let input_width = (ui.available_width() - 58.0).clamp(36.0, 72.0);
                 let response = ui.add(

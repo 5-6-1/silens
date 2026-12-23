@@ -164,8 +164,25 @@ fn settings_is_an_editable_configuration_but_keeps_no_parallel_text_buffer() {
             assert!(app.editable());
             assert!(app.state[app.active].edit.editor.is_none(), "the page is the only editor");
 
-            app.settings.font_size = 31.0;
+            let draft = app.settings_page.draft.as_mut().expect("the editable document");
+            let line = draft
+                .document()
+                .sections
+                .iter()
+                .flat_map(|section| &section.items)
+                .find_map(|item| match item {
+                    crate::configure::conf::Item::Setting(setting) if setting.key == "Size" => {
+                        Some(setting.line)
+                    }
+                    _ => None,
+                })
+                .expect("the font size row");
+            assert!(draft.set_literal(line, "31"));
+            let _ = frame(&ctx, &mut app, Vec::new());
+            assert_eq!(app.settings.font_size, 23.0, "editing the draft is not applying it");
+            assert!(app.state[app.active].edit.dirty, "the tab marks the draft unsaved");
             app.apply(crate::Action::Save, &ctx);
+            assert_eq!(app.settings.font_size, 31.0, "Save applies the checked draft");
             let saved = std::fs::read_to_string(&settings_path).unwrap();
             assert!(saved.contains("Size = 31"), "{saved}");
             // Save As has no second destination for settings; it saves the one file.

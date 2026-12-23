@@ -59,7 +59,7 @@ fn an_external_edit_applies_on_the_next_frame() {
 }
 
 #[test]
-fn typing_into_a_field_defers_the_reload_until_focus_leaves() {
+fn an_unsaved_draft_is_not_replaced_by_an_external_edit() {
     let path = temp_file("busy");
     let ctx = egui::Context::default();
     crate::i18n::with_locale(Locale::En, || {
@@ -69,26 +69,39 @@ fn typing_into_a_field_defers_the_reload_until_focus_leaves() {
             app.settings.font_file = Some("keep.ttf".into());
             app.settings.save();
             open(&ctx, &mut app);
-            let search_id = egui::Id::unique(("settings-text", "font_file")).with("input");
-            ctx.memory_mut(|memory| memory.request_focus(search_id));
+            let draft = app.settings_page.draft.as_mut().expect("the editable document");
+            let line = draft
+                .document()
+                .sections
+                .iter()
+                .flat_map(|section| &section.items)
+                .find_map(|item| match item {
+                    crate::configure::conf::Item::Setting(setting) if setting.key == "Size" => {
+                        Some(setting.line)
+                    }
+                    _ => None,
+                })
+                .expect("the font size row");
+            assert!(draft.set_literal(line, "27"));
+            let original_draft = draft.text().to_owned();
             frame(&ctx, &mut app);
-            assert!(ctx.egui_wants_keyboard_input(), "the settings field must hold the keyboard");
+            assert!(app.state[app.active].edit.dirty);
             let mut edited = app.settings.clone();
             edited.font_size = 29.0;
             write_and_frame(&path, &ctx, &mut app, &edited.render());
-            assert_eq!(app.settings.font_size, 19.0, "no reload while typing");
+            assert_eq!(app.settings.font_size, 19.0, "no reload while the draft is unsaved");
             assert_eq!(
                 app.settings_page.status.as_deref(),
                 Some(i18n::t("settings-file-changed").as_str())
             );
             assert_eq!(
-                app.settings.font_file.as_deref(),
-                Some("keep.ttf"),
-                "the draft is untouched"
+                app.settings_page.draft.as_ref().expect("the draft").text(),
+                original_draft,
+                "the user's draft is untouched"
             );
-            ctx.memory_mut(|memory| memory.surrender_focus(search_id));
+            app.settings_page.draft = None;
             frame(&ctx, &mut app);
-            assert_eq!(app.settings.font_size, 29.0);
+            assert_eq!(app.settings.font_size, 29.0, "dropping the draft reloads the disk text");
             assert_eq!(
                 app.settings_page.status.as_deref(),
                 Some(i18n::t("settings-reloaded").as_str())

@@ -17,8 +17,6 @@ use egui::Color32;
 use crate::settings::Settings;
 use crate::theme::Palette;
 
-pub use crate::theme_brightness::{MAX as BRIGHTNESS_MAX, MIN as BRIGHTNESS_MIN};
-
 /// What the settings file records about the look, together in one value so a change can be
 /// installed in one step instead of three.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

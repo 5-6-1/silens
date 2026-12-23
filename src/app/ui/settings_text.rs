@@ -1,5 +1,6 @@
 //! Text rows keep a draft while focused; Enter or blur commits it and Escape withdraws it.
 
+#[cfg(test)]
 use crate::settings::settings::fields::Field;
 use crate::*;
 
@@ -9,15 +10,49 @@ struct Draft {
     focused: bool,
 }
 
+#[cfg(test)]
 fn draft_id(field: &Field) -> egui::Id {
     egui::Id::unique(("settings-text", field.key))
 }
 
 /// Draw a free-form text row. Nothing is written until the reader commits the draft.
+#[cfg(test)]
 pub(super) fn text_control(
-    ui: &mut egui::Ui, field: &Field, label: &str, value: &mut String, focus: bool,
+    ui: &mut egui::Ui, field: &Field, label: &str, value: &mut String,
 ) -> bool {
     let id = draft_id(field);
+    text_row(
+        ui,
+        id,
+        label,
+        value,
+        field.placeholder_key().map(i18n::t),
+        field.pick(),
+        field.filter_key().map(i18n::t),
+    )
+}
+
+/// A text input from a parsed document node. `show` is only the empty-field placeholder;
+/// `filter` is handed to the file picker as written.
+pub(crate) fn document_control(
+    ui: &mut egui::Ui, line: usize, label: &str, value: &mut String, show: Option<&str>,
+    pick: Option<crate::configure::conf::Pick>, filter: Option<&str>,
+) -> bool {
+    text_row(
+        ui,
+        egui::Id::unique(("settings-document-text", line)),
+        label,
+        value,
+        show.map(str::to_owned),
+        pick,
+        filter.map(str::to_owned),
+    )
+}
+
+fn text_row(
+    ui: &mut egui::Ui, id: egui::Id, label: &str, value: &mut String, show: Option<String>,
+    pick: Option<crate::configure::conf::Pick>, filter: Option<String>,
+) -> bool {
     let mut draft = ui.ctx().data(|data| data.get_temp::<Draft>(id)).unwrap_or_default();
     let was_focused = draft.focused;
     if !was_focused {
@@ -29,14 +64,11 @@ pub(super) fn text_control(
         ui.label(label);
         let mut edit = egui::TextEdit::singleline(&mut draft.text)
             .id(id.with("input"))
-            .desired_width(if field.pick().is_some() { 230.0 } else { 280.0 });
-        if let Some(key) = field.placeholder_key() {
-            edit = edit.hint_text(i18n::t(key));
+            .desired_width(if pick.is_some() { 230.0 } else { 280.0 });
+        if let Some(show) = &show {
+            edit = edit.hint_text(show);
         }
         let response = ui.add(edit);
-        if focus {
-            response.request_focus();
-        }
         if response.has_focus() {
             ui.painter().rect_stroke(
                 response.rect.expand(1.0),
@@ -65,10 +97,9 @@ pub(super) fn text_control(
         } else {
             draft.focused = response.has_focus();
         }
-        if let Some(pick) = field.pick()
+        if let Some(pick) = pick
             && ui.button(pick_button(pick)).clicked()
         {
-            let filter = field.filter_key().map(i18n::t);
             let picked = match pick {
                 crate::configure::conf::Pick::File => {
                     crate::app::file_dialog::pick_file_with_filter(filter.as_deref())

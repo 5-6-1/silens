@@ -37,6 +37,7 @@ impl App {
     }
 
     /// Set the body size for the window.
+    #[cfg(test)]
     pub(crate) fn set_body_size(&mut self, size: f32) {
         let (smallest, largest) =
             (crate::configure::typography::SIZE_MIN, crate::configure::typography::SIZE_MAX);
@@ -44,15 +45,6 @@ impl App {
         self.drop_override("size");
         self.typography_changed = true;
         self.settings.save();
-    }
-
-    /// Set the brightness of the window and repaint with it.
-    pub(crate) fn set_brightness(&mut self, value: i32, ctx: &egui::Context) {
-        self.settings.brightness = value.clamp(theme::BRIGHTNESS_MIN, theme::BRIGHTNESS_MAX);
-        self.settings.save();
-        let choice = theme::Choice::from_settings(&self.settings);
-        theme::use_choice(ctx, &choice);
-        self.render = None;
     }
 
     /// Drop the active configuration's hand-written value for `key`.

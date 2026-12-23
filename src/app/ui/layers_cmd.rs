@@ -100,14 +100,14 @@ impl crate::App {
         crate::configure::settings_config::owns(&path)
     }
 
-    /// Keep the keyboard target in step with the foreground tab. Leaving the settings tab ends
-    /// any recorder that was waiting for a chord; the tab itself is an ordinary document tab.
+    /// Keep the settings page state in step with the foreground tab.
     pub(crate) fn sync_settings_open(&mut self) {
         let open = self.is_settings_tab(self.active);
         self.settings_page.open = open;
-        if !open {
-            self.settings_page.recording = None;
-            self.settings_page.pending_shortcut = None;
+        if !open && !(0..self.tabs.len()).any(|index| self.is_settings_tab(index)) {
+            self.settings_page.draft = None;
+            self.settings_page.diagnostics.clear();
+            self.settings_page.status = None;
         }
     }
 
@@ -122,13 +122,12 @@ impl crate::App {
         };
         self.open(path);
         self.sync_settings_open();
+        self.ensure_settings_draft();
     }
 
     /// Leave Settings for a document without touching that document's focus.
     pub(crate) fn leave_settings(&mut self) {
         self.settings_page.open = false;
-        self.settings_page.recording = None;
-        self.settings_page.pending_shortcut = None;
     }
 
     /// The settings tab's own close button: also hand focus back to the document.
@@ -151,6 +150,13 @@ impl crate::App {
         };
         self.settings_page.diagnostics.clear();
         self.settings = settings;
+        let text = crate::settings::path()
+            .and_then(|path| std::fs::read_to_string(path).ok())
+            .unwrap_or_else(|| self.settings.render());
+        self.settings_page.draft = Some(crate::settings::settings::draft::Draft::new(text));
+        if let Some(state) = self.state.get_mut(self.active) {
+            state.edit.dirty = false;
+        }
         crate::i18n::set_locale(crate::i18n::resolve(&self.settings.lang));
         let mut values = crate::app::startup::config_defaults();
         crate::app::startup::apply_saved_typography(&mut values, &self.settings);

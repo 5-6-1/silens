@@ -16,6 +16,7 @@ impl Draft {
         Self { saved: text.clone(), text }
     }
 
+    #[cfg(test)]
     pub(crate) fn text(&self) -> &str {
         &self.text
     }

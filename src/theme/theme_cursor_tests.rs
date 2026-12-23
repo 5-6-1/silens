@@ -4,7 +4,8 @@
 use egui::Color32;
 
 use super::Palette;
-use super::packs::{self, BRIGHTNESS_MAX, BRIGHTNESS_MIN, Choice};
+use super::packs::{self, Choice};
+use crate::theme_brightness::{MAX as BRIGHTNESS_MAX, MIN as BRIGHTNESS_MIN};
 
 fn luma(colour: Color32) -> f32 {
     0.299 * colour.r() as f32 + 0.587 * colour.g() as f32 + 0.114 * colour.b() as f32

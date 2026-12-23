@@ -1,11 +1,11 @@
-//! The settings page: the one place that edits the window's own preferences.
+//! The settings page: an editable view of `settings.conf`, drawn from its parsed document.
 //!
-//! It is deliberately thin: every control goes through the same setter the menus use and
-//! saves the same `settings.conf`.  Nothing here is a second configuration store.
+//! Controls edit a draft of the file's text. Nothing reaches the live settings until Save
+//! checks the whole draft and writes it atomically.
 
-use super::settings_controls::{dropdown, dropdown_open, field_control};
-use crate::settings::settings::fields::{self, Field, FieldId};
-use crate::settings::{KeyMode, Settings};
+use super::settings_controls::dropdown_open;
+use crate::settings::Settings;
+use crate::settings::settings::draft::Draft;
 use crate::*;
 
 #[path = "settings_escape.rs"]
@@ -15,10 +15,9 @@ pub(crate) struct SettingsPage {
     pub(crate) open: bool,
     pub(crate) confirm_defaults: bool,
     pub(crate) status: Option<String>,
-    pub(crate) recording: Option<&'static str>,
-    pub(crate) pending_shortcut: Option<super::settings_shortcuts::ShortcutPrompt>,
     pub(crate) watch: super::settings_watch::Watch,
     pub(crate) diagnostics: Vec<crate::settings::settings::Problem>,
+    pub(crate) draft: Option<Draft>,
 }
 impl App {
     /// The two settings commands act on values, never on the menu itself.
@@ -39,13 +38,49 @@ impl App {
         }
     }
 
-    /// Draw the body of the `设置` file. It has no page chrome of its own: the tab already
-    /// provides the title and the menus above the window provide reload and restore.
+    /// Load the editable copy from the file on disk. Leaving Settings for good drops it.
+    pub(crate) fn ensure_settings_draft(&mut self) {
+        if self.settings_page.draft.is_some() {
+            return;
+        }
+        let text = crate::settings::path()
+            .and_then(|path| std::fs::read_to_string(path).ok())
+            .unwrap_or_else(|| self.settings.render());
+        self.settings_page.draft = Some(Draft::new(text));
+    }
+
+    /// Check the entire draft, replace the settings file atomically, then apply what was saved.
+    /// A failure leaves both the running settings and the file unchanged.
+    pub(crate) fn save_settings_draft(&mut self) -> bool {
+        let Some(path) = crate::settings::path() else {
+            return false;
+        };
+        self.ensure_settings_draft();
+        let Some(draft) = self.settings_page.draft.as_mut() else {
+            return false;
+        };
+        match draft.save(&path) {
+            Ok(_) => {
+                if self.reload_settings() {
+                    self.settings_page.diagnostics.clear();
+                    self.settings_page.status = None;
+                    true
+                } else {
+                    false
+                }
+            }
+            Err(problems) => {
+                self.settings_page.diagnostics = problems;
+                false
+            }
+        }
+    }
+
+    /// Draw the body of the `设置` file. The tab provides the title and the menus provide save,
+    /// reload and restore; the body is only the document parsed into rows and controls.
     pub(crate) fn settings_page(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         super::settings_watch::poll(self, ctx);
-        let recorded_key = super::settings_shortcuts::capture(self, ctx);
         let list_has_escape = dropdown_open(ctx);
-        let mut theme_changed = false;
         if self.settings_page.confirm_defaults {
             ui.label(i18n::t("settings-restore-confirm"));
             ui.horizontal(|ui| {
@@ -63,6 +98,13 @@ impl App {
         }
         super::settings_diagnostics::show(ui, &self.settings_page.diagnostics);
 
+        self.ensure_settings_draft();
+        if self.settings_page.draft.as_ref().is_some_and(Draft::is_dirty) {
+            ui.small(i18n::t("status-unsaved"));
+            ui.add_space(4.0);
+        }
+        let page = &mut self.settings_page;
+        let mut changed = false;
         egui::ScrollArea::vertical()
             .id_salt("settings-scroll")
             .auto_shrink([false, false])
@@ -70,75 +112,23 @@ impl App {
             .show(ui, |ui| {
                 ui.vertical(|ui| {
                     ui.set_max_width(620.0);
-                    for group in fields::GROUPS {
-                        ui.add_space(8.0);
-                        ui.strong(i18n::t(group));
-                        super::settings_note::group(ui, group);
-                        for field in
-                            fields::ALL.iter().filter(|field| fields::group_of(field.id) == group)
-                        {
-                            declared_row(self, ui, ctx, field, &mut theme_changed);
-                        }
-                        if group == "settings-group-keys" {
-                            keymode_row(self, ui);
-                            super::settings_shortcuts::rows(self, ui);
-                        }
+                    if let Some(draft) = page.draft.as_mut() {
+                        changed = super::settings_document::show(ui, draft);
                     }
-                    super::settings_config::rows(self, ui);
-                    super::settings_note::guide(ui);
                 });
             });
 
-        if theme_changed {
-            let choice = theme::Choice::from_settings(&self.settings);
-            theme::use_choice(ctx, &choice);
-            self.render = None;
-            self.settings.save();
+        if changed {
+            self.settings_page.status = None;
+            self.settings_page.diagnostics.clear();
         }
-        if settings_escape::closes_page(self, ctx, recorded_key, list_has_escape) {
+        if let Some(draft) = &self.settings_page.draft
+            && let Some(state) = self.state.get_mut(self.active)
+        {
+            state.edit.dirty = draft.is_dirty();
+        }
+        if settings_escape::closes_page(self, ctx, list_has_escape) {
             self.close_settings();
-        }
-    }
-    fn apply_field_change(&mut self, id: FieldId, ctx: &egui::Context, theme_changed: &mut bool) {
-        match id {
-            FieldId::Theme => {
-                self.settings.theme_name = None;
-                *theme_changed = true;
-            }
-            FieldId::ThemeName => *theme_changed = true,
-            FieldId::FontSize => self.set_body_size(self.settings.font_size.round()),
-            FieldId::Font => self
-                .set_family(crate::app::typography::Family::from_code(self.settings.font as f32)),
-            FieldId::Wrap => {
-                if self.settings.wrap
-                    && let Some(state) = self.state.get_mut(self.active)
-                {
-                    state.view.nowrap = false;
-                }
-                self.typography_changed = true;
-            }
-            FieldId::Lang => {
-                i18n::set_locale(i18n::resolve(&self.settings.lang));
-                self.fonts_dirty = true;
-                self.typography_changed = true;
-            }
-            FieldId::Brightness => self.set_brightness(self.settings.brightness, ctx),
-            FieldId::Renderer => {
-                self.typography_changed = true;
-            }
-            FieldId::FontFile => {
-                self.fonts_dirty = true;
-                self.typography_changed = true;
-            }
-            FieldId::SidebarOpen => {
-                self.sidebar_open = self.settings.sidebar_open;
-                self.typography_changed = true;
-            }
-            FieldId::SidebarWidth => {
-                self.sidebar_width = self.settings.sidebar_width;
-                self.typography_changed = true;
-            }
-            _ => self.typography_changed = true,
         }
     }
 
@@ -162,61 +152,6 @@ impl App {
     }
 }
 
-/// One row from the declaration table: value, write, side effects, and the per-field reset.
-fn declared_row(
-    app: &mut App, ui: &mut egui::Ui, ctx: &egui::Context, field: &Field, theme_changed: &mut bool,
-) {
-    let label = i18n::t(field.label_key());
-    let mut value = fields::read(field, &app.settings);
-    let mut changed = field_control(ui, field, &label, &mut value, false);
-    let default = fields::read(field, &Settings::default_for(i18n::current()));
-    if changed {
-        changed = fields::write(field, &mut app.settings, value);
-    }
-    if changed {
-        app.apply_field_change(field.id, ctx, theme_changed);
-    }
-    // The new renderer is stored at once, but the running frame keeps its graphics context.
-    // Say so on the row itself and keep saying it after the change frame has gone.
-    if field.id == FieldId::Renderer {
-        ui.small(i18n::t("settings-restart-note"));
-    }
-    if fields::read(field, &app.settings) != default
-        && ui.small_button(i18n::t("settings-reset-one")).clicked()
-        && fields::write(field, &mut app.settings, default)
-    {
-        app.apply_field_change(field.id, ctx, theme_changed);
-    }
-}
-
-fn keymode_row(app: &mut App, ui: &mut egui::Ui) {
-    let modes = [KeyMode::Normal, KeyMode::Helix];
-    let labels: Vec<String> = modes.iter().map(|mode| keymode_label(*mode)).collect();
-    let selected = modes.iter().position(|mode| *mode == app.settings.key_mode);
-    let current = keymode_label(app.settings.key_mode);
-    let owner = egui::Id::unique("settings-keymode");
-    let mut chosen = None;
-    ui.horizontal(|ui| {
-        ui.label(i18n::t("view-keymode"));
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            chosen = dropdown(ui, owner, &current, &labels, selected, false);
-        });
-    });
-    if let Some(index) = chosen
-        && let Some(mode) = modes.get(index)
-        && *mode != app.settings.key_mode
-    {
-        app.settings.key_mode = *mode;
-        app.typography_changed = true;
-    }
-}
-
-fn keymode_label(mode: KeyMode) -> String {
-    match mode {
-        KeyMode::Normal => i18n::t("view-keymode-normal"),
-        KeyMode::Helix => "Helix".to_owned(),
-    }
-}
 #[cfg(test)]
 #[path = "settings_page_tests.rs"]
 mod tests;

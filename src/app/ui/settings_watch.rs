@@ -63,8 +63,7 @@ pub(crate) fn poll(app: &mut crate::App, ctx: &egui::Context) {
         }
         if watch.pending {
             let busy = ctx.egui_wants_keyboard_input()
-                || app.settings_page.recording.is_some()
-                || app.settings_page.pending_shortcut.is_some();
+                || app.settings_page.draft.as_ref().is_some_and(|draft| draft.is_dirty());
             if busy {
                 prompt = true;
             } else {
@@ -77,8 +76,6 @@ pub(crate) fn poll(app: &mut crate::App, ctx: &egui::Context) {
         app.settings_page.status = Some(i18n::t("settings-file-changed"));
     }
     if reload {
-        app.settings_page.recording = None;
-        app.settings_page.pending_shortcut = None;
         app.settings_page.status = Some(if app.reload_settings() {
             i18n::t("settings-reloaded")
         } else {

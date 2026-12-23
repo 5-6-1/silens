@@ -28,7 +28,7 @@ fn frame(
     };
     let mut changed = false;
     crate::test_frame::run(ctx, input, |ui| {
-        changed = text_control(ui, field, "Theme name", value, false);
+        changed = text_control(ui, field, "Theme name", value);
     });
     changed
 }

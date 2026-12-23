@@ -51,21 +51,21 @@ fn defaults_follow_the_interface_language() {
 }
 
 #[test]
-fn the_body_shows_controls_without_the_old_page_chrome() {
+fn the_body_shows_the_documents_sections_and_controls() {
     let mut app = crate::gui::harness::app_with("document words");
     crate::i18n::with_locale(crate::i18n::Locale::En, || {
         app.open_settings();
         assert!(app.settings_page.open);
         let labels = texts(&mut app, Vec::new());
-        for wanted in ["Renderer", "Wrap lines", "Page brightness", "Tab width"] {
+        for wanted in ["Size", "Theme", "Renderer", "Typeface file", "Wrap lines"] {
             assert!(labels.iter().any(|label| label == wanted), "missing {wanted}: {labels:?}");
         }
         assert!(!labels.iter().any(|label| label.contains("document words")));
         for gone in ["Reload settings", "Restore defaults", "Search settings"] {
             assert!(!labels.iter().any(|label| label == gone), "old chrome {gone}: {labels:?}");
         }
-        // Each category appears once, as its heading -- there are no chips or outline duplicates.
-        for heading in ["Appearance", "Editor", "Window", "Keyboard"] {
+        // Each section appears once, as its heading -- there are no chips or outline duplicates.
+        for heading in ["Window", "Session", "Configuration"] {
             assert_eq!(
                 labels.iter().filter(|label| *label == heading).count(),
                 1,
@@ -81,42 +81,17 @@ fn the_body_shows_controls_without_the_old_page_chrome() {
 }
 
 #[test]
-fn settings_are_grouped_under_translated_headings() {
-    let mut app = crate::App::new();
-    crate::i18n::with_locale(crate::i18n::Locale::En, || {
-        app.open_settings();
-        let labels = texts(&mut app, Vec::new());
-        for wanted in ["Appearance", "Editor", "Window", "Keyboard"] {
-            assert!(
-                labels.iter().any(|label| label == wanted),
-                "missing group {wanted}: {labels:?}"
-            );
-        }
-    });
-}
-
-#[test]
-fn configuration_owned_parameters_are_on_the_settings_body() {
+fn the_body_follows_the_file_draft_not_the_live_settings() {
     crate::i18n::with_locale(crate::i18n::Locale::En, || {
         let mut app = crate::App::new();
         app.open_settings();
-        let labels = texts(&mut app, Vec::new());
-        assert!(labels.iter().any(|label| label == "Markdown"), "{labels:?}");
-        assert!(labels.iter().any(|label| label == "Outline"), "{labels:?}");
-    });
-}
-
-#[test]
-fn the_renderer_row_explains_that_it_needs_a_restart() {
-    let mut app = crate::gui::harness::app_with("document words");
-    crate::i18n::with_locale(crate::i18n::Locale::En, || {
-        app.open_settings();
-        let note = "The renderer applies after restarting.";
-        for value in ["auto", "glow"] {
-            app.settings.renderer = value.to_owned();
-            let labels = texts(&mut app, Vec::new());
-            assert!(labels.iter().any(|label| label == note), "{value}: {labels:?}");
-        }
+        let before = app.settings_page.draft.as_ref().expect("the draft").text().to_owned();
+        assert!(before.contains("Renderer"), "{before}");
+        app.settings.renderer = "glow".to_owned();
+        app.settings.theme = "dark".to_owned();
+        let _ = texts(&mut app, Vec::new());
+        let after = app.settings_page.draft.as_ref().expect("the draft");
+        assert_eq!(after.text(), before, "the editable copy is not rebuilt from live settings");
     });
 }
 
@@ -228,6 +203,8 @@ fn the_settings_body_shows_the_read_only_notes_of_every_group() {
                 );
             }
         }
-        assert!(labels.iter().all(|label| !label.contains("**") && !label.contains('`')));
+        let raw: Vec<_> =
+            labels.iter().filter(|label| label.contains("**") || label.contains('`')).collect();
+        assert!(raw.is_empty(), "raw markup reached the page: {raw:?}");
     });
 }

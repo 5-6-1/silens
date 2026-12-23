@@ -48,12 +48,13 @@ pub(crate) mod probe;
 pub(crate) mod quick;
 pub(crate) mod quick_rank;
 pub(crate) mod rename_card;
+#[cfg(test)]
 pub(crate) mod settings_config;
 pub(crate) mod settings_controls;
 pub(crate) mod settings_diagnostics;
+pub(crate) mod settings_document;
 pub(crate) mod settings_note;
 pub(crate) mod settings_page;
-pub(crate) mod settings_shortcuts;
 pub(crate) mod settings_watch;
 pub(crate) mod shortcut;
 pub(crate) mod shortcuts;
