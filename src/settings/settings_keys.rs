@@ -130,6 +130,14 @@ impl Settings {
                 }
                 if value.is_empty() {
                     map.remove(name);
+                } else if table == "config_for" {
+                    let Some(index) = crate::configure::handler_by_name(value) else {
+                        return Err(Unset::Value);
+                    };
+                    map.insert(
+                        name.to_owned(),
+                        crate::configure::CONFIGURES[index].name().to_owned(),
+                    );
                 } else {
                     map.insert(name.to_owned(), value.to_owned());
                 }

@@ -94,7 +94,7 @@ impl App {
         if name.is_empty() {
             return Reply::ok(crate::CONFIGURES[self.resolved_config()].name());
         }
-        let Some(index) = configure::by_name(name) else {
+        let Some(index) = configure::handler_by_name(name) else {
             return Reply::error(format!("no such configuration: {name}"));
         };
         let index = self.chose_config(index);

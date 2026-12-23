@@ -256,7 +256,9 @@ impl App {
         let editing = matches!(self.mode, Mode::Edit);
         (0..CONFIGURES.len())
             .filter(|index| {
-                (self.mappings.admits(*index, suffix.as_deref()) || CONFIGURES[*index].any_suffix())
+                *index != crate::configure::SETTINGS_CONFIG
+                    && (self.mappings.admits(*index, suffix.as_deref())
+                        || CONFIGURES[*index].any_suffix())
                     && (!editing || CONFIGURES[*index].aspect().edits())
             })
             .collect()
@@ -265,6 +267,9 @@ impl App {
     /// Switch the active tab to configuration `index`: the one door behind the menu beside the
     /// reader and the cycle a key binding uses.
     pub(crate) fn choose_config(&mut self, index: usize) {
+        if index == crate::configure::SETTINGS_CONFIG && !self.is_settings_tab(self.active) {
+            return;
+        }
         if let Some(state) = self.state.get_mut(self.active) {
             state.file.edit_config = Some(index);
         }

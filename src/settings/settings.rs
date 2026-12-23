@@ -258,7 +258,11 @@ impl Settings {
                 }
                 key if key.starts_with("config_for.") => {
                     let suffix = key.trim_start_matches("config_for.").to_owned();
-                    settings.config_for.insert(suffix, value.to_owned());
+                    if let Some(index) = crate::configure::handler_by_name(value) {
+                        settings
+                            .config_for
+                            .insert(suffix, crate::configure::CONFIGURES[index].name().to_owned());
+                    }
                 }
                 key if key.starts_with("syntax.") => {
                     let suffix = key.trim_start_matches("syntax.").to_owned();

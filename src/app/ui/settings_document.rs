@@ -132,17 +132,35 @@ fn setting_row(ui: &mut egui::Ui, draft: &mut Draft, setting: &Setting) -> bool 
                 }
             }
             SettingValue::Text(value) => {
-                let mut edited = value.clone();
-                if text_input(
-                    ui,
-                    line,
-                    key,
-                    &mut edited,
-                    setting.show.as_deref(),
-                    setting.pick,
-                    setting.filter.as_deref(),
-                ) {
-                    changed = draft.set_literal(line, &conf::quote(&edited));
+                if key.starts_with("config_for.") {
+                    let options = crate::configure::handler_names();
+                    let selected = options.iter().position(|option| option == value);
+                    let owner = egui::Id::unique(("settings-document-choice", line, key));
+                    let mut chosen = None;
+                    ui.horizontal(|ui| {
+                        ui.add(egui::Label::new(key).truncate());
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            chosen = dropdown(ui, owner, value, &options, selected, false);
+                        });
+                    });
+                    if let Some(index) = chosen
+                        && let Some(option) = options.get(index)
+                    {
+                        changed = draft.set_literal(line, &conf::quote(option));
+                    }
+                } else {
+                    let mut edited = value.clone();
+                    if text_input(
+                        ui,
+                        line,
+                        key,
+                        &mut edited,
+                        setting.show.as_deref(),
+                        setting.pick,
+                        setting.filter.as_deref(),
+                    ) {
+                        changed = draft.set_literal(line, &conf::quote(&edited));
+                    }
                 }
             }
             SettingValue::Keys(chords) => {

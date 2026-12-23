@@ -191,8 +191,13 @@ pub(super) fn parse(text: &str) -> Option<Settings> {
                     }
                 }
                 _ if key.starts_with("config_for.") => {
-                    if let Some(value) = chosen(setting) {
-                        out.config_for.insert(key[11..].to_owned(), value);
+                    if let Some(value) = chosen(setting)
+                        && let Some(index) = crate::configure::handler_by_name(&value)
+                    {
+                        out.config_for.insert(
+                            key[11..].to_owned(),
+                            crate::configure::CONFIGURES[index].name().to_owned(),
+                        );
                     }
                 }
                 _ if key.starts_with("syntax.") => {
@@ -256,7 +261,7 @@ pub(super) fn render(settings: &Settings) -> String {
             }
         }
     }
-    out.push_str("\n[Session]\n");
+    out.push_str(&format!("\n[{}]\n", crate::i18n::t("settings-group-session")));
     if !settings.session.is_empty() {
         let entries: Vec<String> =
             settings.session.iter().map(|entry| conf::quote(entry)).collect();
@@ -268,15 +273,20 @@ pub(super) fn render(settings: &Settings) -> String {
     if !settings.mount.is_empty() {
         text(&mut out, "mount", &settings.mount.join(", "));
     }
-    out.push_str("\n[Configuration]\n");
+    out.push_str(&format!("\n[{}]\n", crate::i18n::t("settings-group-configuration")));
     for (name, values) in &settings.typography {
         text(&mut out, &format!("typography.{name}"), values);
     }
     for (suffix, language) in &settings.syntax {
         text(&mut out, &format!("syntax.{suffix}"), language);
     }
+    let handlers = crate::configure::handler_names();
     for (suffix, name) in &settings.config_for {
-        text(&mut out, &format!("config_for.{suffix}"), name);
+        let Some(index) = crate::configure::handler_by_name(name) else {
+            continue;
+        };
+        let name = crate::configure::CONFIGURES[index].name();
+        choice(&mut out, &format!("config_for.{suffix}"), &handlers, name);
     }
     for (suffix, values) in &settings.rule {
         for (field, value) in values {

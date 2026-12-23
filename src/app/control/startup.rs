@@ -81,7 +81,7 @@ pub(crate) fn resolve_config(
     }
     if let Some(suffix) = suffix
         && let Some(name) = stored.get(suffix)
-        && let Some(index) = crate::configure::by_name(name)
+        && let Some(index) = crate::configure::handler_by_name(name)
     {
         return index;
     }

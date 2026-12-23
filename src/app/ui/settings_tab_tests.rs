@@ -119,6 +119,11 @@ fn only_the_settings_file_resolves_to_the_settings_configuration() {
             let mut app = crate::App::new();
             app.open(other.clone());
             assert_eq!(app.resolved_config(), crate::configure::PLAIN_CONFIG);
+            assert!(!app.config_choices().contains(&crate::configure::SETTINGS_CONFIG));
+            app.settings.config_for.insert("conf".to_owned(), "设置".to_owned());
+            app.open(other.clone());
+            assert_eq!(app.resolved_config(), crate::configure::PLAIN_CONFIG);
+            assert!(!app.config_choices().contains(&crate::configure::SETTINGS_CONFIG));
             app.open_settings();
             let settings_index = app
                 .tabs

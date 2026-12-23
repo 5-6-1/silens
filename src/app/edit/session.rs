@@ -93,8 +93,8 @@ impl App {
         for (path, _mode, view, edit) in entries {
             self.add_shell(
                 path,
-                crate::configure::by_name(&view),
-                crate::configure::by_name(&edit),
+                crate::configure::handler_by_name(&view),
+                crate::configure::handler_by_name(&edit),
             );
             restored += 1;
         }
@@ -113,7 +113,8 @@ impl App {
             let wanted = if big {
                 None
             } else {
-                crate::configure::by_name(&edit).or_else(|| crate::configure::by_name(&view))
+                crate::configure::handler_by_name(&edit)
+                    .or_else(|| crate::configure::handler_by_name(&view))
             };
             if let Some(index) = wanted {
                 self.switch_config(index);

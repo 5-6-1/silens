@@ -212,9 +212,10 @@ impl App {
         } else {
             (0..CONFIGURES.len())
                 .filter(|index| {
-                    CONFIGURES[*index].read_only()
-                        || self.mappings.admits(*index, suffix.as_deref())
-                        || CONFIGURES[*index].any_suffix()
+                    *index != crate::configure::SETTINGS_CONFIG
+                        && (CONFIGURES[*index].read_only()
+                            || self.mappings.admits(*index, suffix.as_deref())
+                            || CONFIGURES[*index].any_suffix())
                 })
                 .collect()
         };

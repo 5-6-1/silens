@@ -96,6 +96,11 @@ impl Mappings {
                     .push(format!("unknown configuration `{name}` (suffix `{suffix}`); ignored"));
                 continue;
             };
+            if engine == crate::configure::SETTINGS_CONFIG {
+                warnings
+                    .push(format!("`{name}` cannot handle a suffix (suffix `{suffix}`); ignored"));
+                continue;
+            }
             let raw = values.remove(&suffix).unwrap_or_default();
             let declared = CONFIGURES[engine].parameters();
             let mut bound = ParameterValues::new();
@@ -227,5 +232,13 @@ mod tests {
         let maps = Mappings::parse("# 注释\n\nlog.engine = 纯文本\n");
         assert_eq!(maps.len(), 1);
         assert!(maps.warnings().is_empty());
+    }
+
+    #[test]
+    fn the_settings_form_cannot_take_a_suffix() {
+        let maps = Mappings::parse("conf.engine = 设置\nmarkdown.engine = 设置\n");
+        assert_eq!(maps.len(), 0);
+        assert!(maps.get(Some("conf")).is_none());
+        assert!(maps.warnings().iter().any(|warning| warning.contains("cannot handle a suffix")));
     }
 }

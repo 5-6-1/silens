@@ -219,3 +219,67 @@ fn diagnostics_name_every_bad_setting_with_its_own_line() {
             .is_empty()
     );
 }
+
+#[test]
+fn config_for_is_written_as_a_choice_of_public_handlers() {
+    let mut settings = Settings::default();
+    settings.config_for.insert("md".to_owned(), "Markdown".to_owned());
+    settings.config_for.insert("conf".to_owned(), "设置".to_owned());
+    let text = settings.render();
+    let document = ConfigDocument::parse(&text);
+    assert!(document.errors.is_empty(), "{:?}\n{text}", document.errors);
+    let row = document
+        .sections
+        .iter()
+        .flat_map(|section| &section.items)
+        .find_map(|item| match item {
+            Item::Setting(setting) if setting.key == "config_for.md" => Some(setting),
+            _ => None,
+        })
+        .expect("the configured suffix is written");
+    let SettingValue::Choice(options) = &row.value else {
+        panic!("config_for.md must be a chooser: {:?}", row.value);
+    };
+    assert!(options.contains(&"Markdown".to_owned()));
+    assert!(options.contains(&"表格".to_owned()));
+    assert!(!options.contains(&"设置".to_owned()));
+    assert_eq!(row.now.as_deref(), Some("Markdown"));
+    assert!(!text.contains("config_for.conf"), "the settings form is not a handler choice");
+}
+
+#[test]
+fn legacy_config_for_text_is_read_but_never_selects_the_settings_form() {
+    let text = format!(
+        "{HEADER}\n[Session]\nconfig_for.md = \"Markdown\"\nconfig_for.csv = \"表格\"\nconfig_for.conf = \"设置\"\n"
+    );
+    let document = ConfigDocument::parse(&text);
+    assert!(document.errors.is_empty(), "{:?}\n{text}", document.errors);
+    assert!(parse(&text).is_some(), "legacy typed config_for text is still accepted");
+    let settings = Settings::parse(&text);
+    assert_eq!(settings.config_for.get("md").map(String::as_str), Some("Markdown"));
+    assert_eq!(settings.config_for.get("csv").map(String::as_str), Some("表格"));
+    assert!(!settings.config_for.contains_key("conf"));
+    let mut edited = Settings::default();
+    assert!(edited.set("config_for.log", "默认").is_ok());
+    assert_eq!(edited.config_for.get("log").map(String::as_str), Some("默认"));
+    assert!(edited.set("config_for.conf", "设置").is_err());
+    assert!(!edited.config_for.contains_key("conf"));
+}
+
+#[test]
+fn generated_session_and_configuration_headings_follow_the_ui_language() {
+    for (locale, session, configuration) in [
+        (crate::i18n::Locale::ZhHans, "会话", "配置"),
+        (crate::i18n::Locale::En, "Session", "Configuration"),
+    ] {
+        let settings = Settings::default_for(locale);
+        let text = crate::i18n::with_locale(locale, || settings.render());
+        assert!(text.contains(&format!("\n[{session}]\n")), "{text}");
+        assert!(text.contains(&format!("\n[{configuration}]\n")), "{text}");
+        if locale == crate::i18n::Locale::ZhHans {
+            assert!(!text.contains("\n[Session]\n"), "{text}");
+            assert!(!text.contains("\n[Configuration]\n"), "{text}");
+        }
+        assert_eq!(Settings::parse(&text).lang, settings.lang);
+    }
+}

@@ -71,6 +71,25 @@ pub(crate) fn by_name(name: &str) -> Option<usize> {
     CONFIGURES.iter().position(|configure| configure.name() == name)
 }
 
+/// The public handlers, in the order they are offered in a configuration chooser.
+///
+/// The settings form itself is not a handler for ordinary files: it owns one exact path and is
+/// never a choice for a suffix.
+pub(crate) fn handler_names() -> Vec<String> {
+    CONFIGURES
+        .iter()
+        .enumerate()
+        .filter(|(index, _)| *index != SETTINGS_CONFIG)
+        .map(|(_, configure)| configure.name().to_owned())
+        .collect()
+}
+
+/// Resolve a handler a person or a settings file named. Aliases are accepted, the settings form
+/// is not, and the answer is the canonical name stored in [`crate::settings::Settings::config_for`].
+pub(crate) fn handler_by_name(name: &str) -> Option<usize> {
+    by_name(name).filter(|index| *index != SETTINGS_CONFIG)
+}
+
 /// The name a reader sees. The configuration's own name stays the key that settings files and
 /// suffix mappings are written with, so translating never rewrites a reader's file.
 pub(crate) fn display_name(name: &str) -> String {

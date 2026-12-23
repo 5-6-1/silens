@@ -191,7 +191,7 @@ impl App {
         // A stored choice is the reader's, so only the aspect is checked: `admits` is the rule
         // for *automatic* resolution, and gating a manual pick by it silently switched a .txt
         // set to Markdown back to 默认 — the picker offered it, then ignored it.
-        if let Some(index) = stored {
+        if let Some(index) = stored.filter(|index| *index != crate::configure::SETTINGS_CONFIG) {
             return index;
         }
         // A user mapping wins over the built-in order: that is the point of writing one.
