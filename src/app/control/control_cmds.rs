@@ -84,7 +84,8 @@ impl App {
                     let mark = if index == self.active { "*" } else { "" };
                     // Each row describes its own tab; the active tab's answer for every row hid
                     // the mistake this column exists to show.
-                    let config = CONFIGURES[self.resolved_config_for(index)].name();
+                    let config =
+                        crate::configure::configure(self.resolved_config_for(index)).name();
                     out.push_str(&format!(
                         "{mark}{index}\t{}\t{}\t{}\n",
                         if dirty { "dirty" } else { "clean" },

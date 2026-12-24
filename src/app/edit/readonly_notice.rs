@@ -45,7 +45,7 @@ impl App {
         let Some(doc) = self.tabs.get(self.active) else {
             return;
         };
-        if !CONFIGURES[self.resolved_config()].read_only() || doc.size() < crate::READ_ONLY_BYTES {
+        if !configure(self.resolved_config()).read_only() || doc.size() < crate::READ_ONLY_BYTES {
             return;
         }
         if self.notice_shown.insert(self.active) {

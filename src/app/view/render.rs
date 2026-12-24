@@ -2,14 +2,14 @@
 
 use crate::*;
 
-use crate::configure::Aspect;
+use crate::configure::{Aspect, configure};
 
 mod renderer;
 
 impl App {
     /// Which side the active configuration belongs to.
     pub(crate) fn active_aspect(&self) -> Aspect {
-        CONFIGURES[self.resolved_config()].aspect()
+        configure(self.resolved_config()).aspect()
     }
 
     /// The key mode the active tab is *typed* with: the configuration's answer, or the reader's
@@ -19,7 +19,7 @@ impl App {
     /// as though the mode decided cannot disagree — a strip reading `NOR` over a page whose keys
     /// are ordinary is exactly that disagreement.
     pub(crate) fn active_key_mode(&self) -> crate::settings::KeyMode {
-        CONFIGURES[self.resolved_config()].key_mode().unwrap_or(self.settings.key_mode)
+        configure(self.resolved_config()).key_mode().unwrap_or(self.settings.key_mode)
     }
 
     /// Whether any configuration of `aspect` presents this file's suffix.
@@ -39,10 +39,10 @@ impl App {
         // "does any render config admit this suffix" threw that choice away and dropped the tab
         // back to 默认 the next time it was opened.
         if matches!(self.mode, Mode::View)
-            && !CONFIGURES[self.resolved_config()].aspect().renders()
+            && !configure(self.resolved_config()).aspect().renders()
             // A configuration that opens on its page is allowed to sit there even though its
             // aspect is the editing one: the page is its face, not a renderer's stand-in.
-            && CONFIGURES[self.resolved_config()].opens_editing()
+            && configure(self.resolved_config()).opens_editing()
             // A binary file has no side to be on: its configuration may say edit, and yet
             // there is nothing to put a caret in.
             && !self.state.get(self.active).is_some_and(|state| state.file.binary == Some(true))
@@ -123,7 +123,7 @@ impl App {
         // source are one document. This used to sit in the renderer path, where it read as though
         // only a rendered page needed a buffer. Settings are the exception: their page edits the
         // one settings file directly, field by field, so there is no second text copy to keep.
-        if CONFIGURES[self.resolved_config()].editable() && !self.is_settings_tab(self.active) {
+        if configure(self.resolved_config()).editable() && !self.is_settings_tab(self.active) {
             self.ensure_buffer();
         }
         if !self.body_from_the_configuration(ui) {
@@ -141,7 +141,7 @@ impl App {
         let Some(mut renderer) = self
             .tabs
             .get(self.active)
-            .and_then(|doc| CONFIGURES[self.resolved_config()].render(doc))
+            .and_then(|doc| configure(self.resolved_config()).render(doc))
         else {
             return false;
         };
@@ -206,7 +206,9 @@ impl App {
             self.tabs.get(index).map_or(0, |doc| doc.size()),
             &self.settings.config_for,
         );
-        if CONFIGURES[offered].admits(suffix.as_deref()) {
+        if offered != crate::configure::SETTINGS_CONFIG
+            && CONFIGURES[offered].admits(suffix.as_deref())
+        {
             return offered;
         }
         // Nothing admits the suffix: fall back to the plain text configuration.

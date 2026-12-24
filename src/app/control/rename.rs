@@ -7,7 +7,7 @@
 //! the new suffix cannot be shown by a configuration of the same name does the tab fall back to
 //! what the new name asks for.
 
-use crate::CONFIGURES;
+use crate::configure::configure;
 use crate::*;
 
 impl App {
@@ -39,7 +39,7 @@ pub(crate) fn kept(shown: usize, before: Option<&str>, after: Option<&str>) -> O
     if before == after {
         return Some(shown);
     }
-    let name = CONFIGURES[shown].name();
+    let name = configure(shown).name();
     CONFIGURES.iter().position(|configure| configure.name() == name && configure.admits(after))
 }
 

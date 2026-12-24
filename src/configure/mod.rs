@@ -45,8 +45,9 @@ pub(crate) use settings_config::SettingsConfigure;
 pub(crate) use svg::SvgConfigure;
 pub(crate) use text::{DefaultConfigure, ReadOnlyConfigure, syntax_hint};
 
-/// In match order: the first configuration admitting a suffix wins.
-pub(crate) static CONFIGURES: [&dyn Configure; 9] = [
+/// Ordinary configurations, in match order: the first admitting a suffix wins.
+/// The settings form is deliberately absent: it is not a format handler.
+pub(crate) static CONFIGURES: [&dyn Configure; 8] = [
     &MarkdownConfigure,
     &CsvConfigure,
     &JsonConfigure,
@@ -55,14 +56,18 @@ pub(crate) static CONFIGURES: [&dyn Configure; 9] = [
     &ReadOnlyConfigure,
     &DefaultConfigure,
     &HexConfigure,
-    &SettingsConfigure,
 ];
 
 /// Index of the fallback in [`CONFIGURES`], and of the read-only one a large file opens with.
 pub(crate) const PLAIN_CONFIG: usize = 6;
 pub(crate) const READ_ONLY_CONFIG: usize = 5;
-/// Index of the form that edits `settings.conf`; only that exact file resolves to it.
-pub(crate) const SETTINGS_CONFIG: usize = 8;
+/// The slot after all ordinary formats, occupied only by the settings file itself.
+pub(crate) const SETTINGS_CONFIG: usize = CONFIGURES.len();
+
+/// The handler behind a resolved index, including the separate settings slot.
+pub(crate) fn configure(index: usize) -> &'static dyn Configure {
+    if index == SETTINGS_CONFIG { &SettingsConfigure } else { CONFIGURES[index] }
+}
 
 /// Index by name, resolving names that were merged away (纯文本/高亮 still have to work).
 pub(crate) fn by_name(name: &str) -> Option<usize> {
@@ -80,17 +85,15 @@ pub(crate) fn by_name(name: &str) -> Option<usize> {
 pub(crate) fn handler_names(suffix: Option<&str>) -> Vec<String> {
     CONFIGURES
         .iter()
-        .enumerate()
-        .filter(|(index, _)| *index != SETTINGS_CONFIG)
-        .filter(|(_, configure)| configure.suit().is_empty() || configure.admits(suffix))
-        .map(|(_, configure)| configure.name().to_owned())
+        .filter(|configure| configure.suit().is_empty() || configure.admits(suffix))
+        .map(|configure| configure.name().to_owned())
         .collect()
 }
 
 /// Resolve a handler a person or a settings file named. Aliases are accepted, the settings form
 /// is not, and the answer is the canonical name stored in [`crate::settings::Settings::config_for`].
 pub(crate) fn handler_by_name(name: &str) -> Option<usize> {
-    by_name(name).filter(|index| *index != SETTINGS_CONFIG)
+    by_name(name)
 }
 
 /// The name a reader sees. The configuration's own name stays the key that settings files and

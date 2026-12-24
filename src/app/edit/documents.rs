@@ -345,6 +345,6 @@ impl App {
         let Data::Text(text) = doc.data() else {
             return Vec::new();
         };
-        CONFIGURES[self.resolved_config()].search(&text.text, &self.find.query, self.find.case)
+        configure(self.resolved_config()).search(&text.text, &self.find.query, self.find.case)
     }
 }

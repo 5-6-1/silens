@@ -20,7 +20,7 @@ impl crate::App {
         // place of the body. Checked before anything is measured, because there is nothing to
         // measure — and the image configuration (or any other renderer) never reaches here.
         if self.state.get(index).is_some_and(|state| state.file.binary == Some(true))
-            && !CONFIGURES[self.resolved_config()].renders_binary()
+            && !configure(self.resolved_config()).renders_binary()
         {
             let Some(doc) = self.tabs.get(index) else {
                 return;
@@ -58,7 +58,7 @@ impl crate::App {
         // The configuration's typography, read before anything is borrowed mutably.
         let font = self.body_font();
         // Asked before the document is borrowed: whether this tab paints a mapping.
-        let read_only = CONFIGURES[self.resolved_config()].read_only();
+        let read_only = configure(self.resolved_config()).read_only();
         let wrap_on = self.body_wrap();
         // The key table this tab types with: the configuration may own it, and when it says
         // nothing the reader's setting decides. Read before the document is borrowed.

@@ -1,4 +1,4 @@
-use configure::{CONFIGURES, Mode, PLAIN_CONFIG, Render};
+use configure::{CONFIGURES, Mode, PLAIN_CONFIG, Render, configure};
 mod action;
 mod app;
 use app::text_util::{text_hash, type_colour};

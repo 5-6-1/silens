@@ -4,7 +4,7 @@
 //! Nothing here branches on which configuration is open — that is the point. If a body needs a new
 //! capability, it belongs in `configure::Host` and gets one implementation here.
 
-use crate::configure::{Frame, Host, TabRef};
+use crate::configure::{Frame, Host, TabRef, configure};
 
 impl Host for crate::App {
     fn tab(&mut self) -> Option<TabRef<'_>> {
@@ -33,9 +33,8 @@ impl Host for crate::App {
             current_match: self.find.current,
             block_enter: self.find.open,
             indent,
-            read_only: crate::CONFIGURES[config].read_only(),
-            editable: matches!(self.mode, crate::Mode::Edit)
-                && crate::CONFIGURES[config].editable(),
+            read_only: configure(config).read_only(),
+            editable: matches!(self.mode, crate::Mode::Edit) && configure(config).editable(),
             suffix: self.suffix_of(self.active),
             highlight,
         }

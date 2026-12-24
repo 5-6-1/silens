@@ -97,7 +97,7 @@ fn markdown_owns_both_sides_of_a_markdown_file() {
     app.tabs.push(Document::open(path).expect("a fixture to open"));
     assert_eq!(app.mode, crate::Mode::Edit);
     // A `.md` resolves to the configuration that admits it: one name, and it is an editor.
-    let resolved = CONFIGURES[app.resolved_config()];
+    let resolved = crate::configure::configure(app.resolved_config());
     assert_eq!(resolved.name(), CONFIGURES[markdown].name());
     assert!(resolved.aspect().edits() && resolved.aspect().renders());
     assert_ne!(resolved.name(), plain);

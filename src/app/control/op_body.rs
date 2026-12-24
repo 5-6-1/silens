@@ -92,7 +92,7 @@ impl App {
         // No name asks which configuration is in force, the way a bare `syntax` asks which
         // grammar is: it used to answer "没有这个配置：" for an empty name, a riddle (#C11).
         if name.is_empty() {
-            return Reply::ok(crate::CONFIGURES[self.resolved_config()].name());
+            return Reply::ok(crate::configure::configure(self.resolved_config()).name());
         }
         let Some(index) = configure::handler_by_name(name) else {
             return Reply::error(format!("no such configuration: {name}"));
@@ -155,7 +155,7 @@ impl App {
         // configuration override outranks it.
         let size = self.body_size();
         let wrap = u8::from(self.settings.wrap);
-        Reply::ok(format!("{} size {size} wrap {wrap}", CONFIGURES[index].name()))
+        Reply::ok(format!("{} size {size} wrap {wrap}", configure(index).name()))
     }
 
     /// Change one value of the settings file, then make it true of the window right now.

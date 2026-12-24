@@ -212,18 +212,17 @@ impl App {
         } else {
             (0..CONFIGURES.len())
                 .filter(|index| {
-                    *index != crate::configure::SETTINGS_CONFIG
-                        && (CONFIGURES[*index].read_only()
-                            || self.mappings.admits(*index, suffix.as_deref())
-                            || CONFIGURES[*index].any_suffix())
+                    CONFIGURES[*index].read_only()
+                        || self.mappings.admits(*index, suffix.as_deref())
+                        || CONFIGURES[*index].any_suffix()
                 })
                 .collect()
         };
 
-        let name = crate::configure::display_name(CONFIGURES[current].name());
+        let name = crate::configure::display_name(configure(current).name());
 
         let mut pick: Option<usize> = None;
-        let button = ui.add(badge_button(&name, CONFIGURES[current].aspect(), true, false));
+        let button = ui.add(badge_button(&name, configure(current).aspect(), true, false));
         if button.clicked() {
             self.show_config = !self.show_config;
         }
@@ -243,8 +242,8 @@ impl App {
                 let chosen = *index == current;
                 let row = ui.horizontal(|ui| {
                     ui.add(badge_button(
-                        &crate::configure::display_name(CONFIGURES[*index].name()),
-                        CONFIGURES[*index].aspect(),
+                        &crate::configure::display_name(configure(*index).name()),
+                        configure(*index).aspect(),
                         false,
                         chosen,
                     ))
@@ -253,12 +252,12 @@ impl App {
                     pick = Some(*index);
                 }
             }
-            let parameters: Vec<_> = CONFIGURES[current]
+            let parameters: Vec<_> = configure(current)
                 .parameters()
                 .into_iter()
                 .filter(|parameter| !crate::configure::typography_keys().contains(&parameter.key))
                 .collect();
-            let syntax = CONFIGURES[current].syntax_field();
+            let syntax = configure(current).syntax_field();
             if !parameters.is_empty() || syntax {
                 ui.separator();
                 if syntax {
@@ -337,7 +336,9 @@ impl App {
             // same way. There is no way back to "let the suffix decide" any more: the resolver
             // is what the tab already followed before the first pick, and a row that undid a
             // choice is a row most readers never need.
-            if let Some(suffix) = self.active_suffix() {
+            if index != crate::configure::SETTINGS_CONFIG
+                && let Some(suffix) = self.active_suffix()
+            {
                 self.settings.config_for.insert(suffix, CONFIGURES[index].name().to_owned());
                 self.settings.save();
             }

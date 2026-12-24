@@ -1,7 +1,7 @@
 //! Session restore and the crash snapshots that back it up.
 
 use crate::i18n::{self, Val};
-use crate::{App, CONFIGURES, Mode, Source};
+use crate::{App, CONFIGURES, Mode, Source, configure};
 
 use super::session_line::{format_session_line, parse_session_line};
 
@@ -28,7 +28,7 @@ impl App {
             let edit = state
                 .file
                 .edit_config
-                .map_or_else(String::new, |choice| CONFIGURES[choice].name().to_owned());
+                .map_or_else(String::new, |choice| configure(choice).name().to_owned());
             // One configuration per tab, so both columns carry it: the file's shape has a reader in
             // the field, and a session written by an older build still parses.
             // The mode is a per-window state ("may change this time"), not something a tab owns:
@@ -128,7 +128,7 @@ impl App {
             // that is its face, not a read-only stand-in.
             let side = self.state.get(index).map_or(Mode::Edit, |state| {
                 let choice = state.file.edit_config.or(state.file.view_config);
-                let opens_editing = choice.is_none_or(|choice| CONFIGURES[choice].opens_editing());
+                let opens_editing = choice.is_none_or(|choice| configure(choice).opens_editing());
                 if opens_editing { Mode::Edit } else { Mode::View }
             });
             self.set_mode(side);
@@ -304,7 +304,7 @@ mod session_tests {
         let written = app.typography_lines();
         assert_eq!(written.len(), 1, "wrote {written:?}");
         let (name, value) = written.iter().next().expect("one entry");
-        assert_eq!(name, CONFIGURES[app.resolved_config()].name());
+        assert_eq!(name, configure(app.resolved_config()).name());
         // Only what changed is written, and it says which knob it was: adding one later does not
         // need a new format or a positional guess about which slot it sits in.
         assert_eq!(value, "size=16");

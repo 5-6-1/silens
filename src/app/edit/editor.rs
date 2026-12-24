@@ -11,7 +11,7 @@ impl App {
     /// read-only. A file over the threshold opens read-only, so this is false until the reader
     /// picks an editing configuration by hand.
     pub(crate) fn editable(&self) -> bool {
-        self.active_aspect().edits() && !CONFIGURES[self.resolved_config()].read_only()
+        self.active_aspect().edits() && !configure(self.resolved_config()).read_only()
     }
 
     // The body is the configuration's: this file keeps only what the shell still answers for it,

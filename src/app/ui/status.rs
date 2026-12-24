@@ -1,6 +1,6 @@
 //! The status strip: position, file facts, and the two clickable pills.
 
-use crate::{App, CONFIGURES, Data, Mode, Source};
+use crate::{App, CONFIGURES, Data, Mode, Source, configure};
 
 use crate::i18n::{self, Val};
 
@@ -125,13 +125,13 @@ impl App {
     /// 只读 would look like a deliberate one and would never be read again when it comes forward.
     pub(crate) fn chose_config(&mut self, index: usize) -> usize {
         let index = self.switch_config(index);
-        let chosen = CONFIGURES[index].read_only();
+        let chosen = configure(index).read_only();
         if let Some(state) = self.state.get_mut(self.active) {
             state.file.read_only_by_choice = chosen;
         }
         // Picking an editing configuration on a big file is a request for the whole text: start it
         // here, so the wait has a face, instead of waiting out the automatic delay.
-        if !chosen && CONFIGURES[index].aspect().edits() {
+        if !chosen && configure(index).aspect().edits() {
             self.start_the_reader_load(self.active);
         }
         index
@@ -143,7 +143,7 @@ impl App {
         // configuration puts the tab on the view side, and storing it in the *edit* slot (what
         // the old caller did) made the next resolution reject it and fall back to 默认.
         // 只读 means the reader does not want the whole file: stop the read instead of finishing.
-        if CONFIGURES[index].read_only() {
+        if configure(index).read_only() {
             self.loads.retain(|load| load.tab != self.active);
             if let Some(state) = self.state.get_mut(self.active) {
                 state.view.pending_load = None;
@@ -152,10 +152,10 @@ impl App {
         // A configuration that can be changed lands on its editing side; only one that cannot be
         // changed at all lands on the view side. Every configuration renders something, so
         // `renders` says nothing about where a switch should put the reader.
-        let aspect = CONFIGURES[index].aspect();
+        let aspect = configure(index).aspect();
         // The side the configuration opens on, which for a page written through its rendered
         // face is the page: it edits, but it opens turned over.
-        let editing = aspect.edits() && CONFIGURES[index].opens_editing();
+        let editing = aspect.edits() && configure(index).opens_editing();
         self.set_mode(if editing { Mode::Edit } else { Mode::View });
         self.focus_editor = matches!(self.mode, Mode::Edit);
         self.render = None;
@@ -170,7 +170,7 @@ impl App {
             // wrote that copy above.
             // A configuration owning both sides is recorded on both, so the source a `.md`
             // reopens on is still Markdown rather than falling back to 默认.
-            let aspect = CONFIGURES[index].aspect();
+            let aspect = configure(index).aspect();
             // A page configuration owns no editing side, so its pick has to be written where
             // resolution looks for it: `resolved_config_for` reads `edit_config.or(view_config)`,
             // and leaving both empty for 十六进制 fell straight back to 默认 — the banner offered
@@ -192,8 +192,8 @@ impl App {
 
     /// Returns the configuration that applies afterwards: a refused switch hands back 只读.
     pub(crate) fn reload_for_config(&mut self, index: usize) -> usize {
-        let read_only = CONFIGURES[index].read_only();
-        let editing = CONFIGURES[index].aspect().edits();
+        let read_only = configure(index).read_only();
+        let editing = configure(index).aspect().edits();
         let mut hint = None;
         let effective = index;
         if editing && !read_only {
@@ -278,7 +278,7 @@ impl App {
         // whole file, up to the guard. Doing that here — once, at the switch — is what keeps
         // "open instantly, edit deliberately" true.
         self.reload_for_config(index);
-        let shown = crate::configure::display_name(CONFIGURES[index].name());
+        let shown = crate::configure::display_name(configure(index).name());
         self.notice_info(i18n::tf("status-config", &[("name", Val::Text(&shown))]));
     }
 }

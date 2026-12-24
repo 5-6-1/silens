@@ -4,7 +4,7 @@
 //! line and column: the reader who is watching a position keeps it while the note is up.
 
 use crate::i18n::{self, Val};
-use crate::{App, CONFIGURES, theme};
+use crate::{App, configure, theme};
 
 /// The encodings the strip offers: the answers [`crate::encoding::decode`] can give, in the order
 /// a reader would try them. "UTF-8 有损" is absent on purpose — it reports that the bytes never
@@ -146,10 +146,10 @@ impl App {
             let choices = self.config_choices();
             if choices.len() > 1 {
                 let current = self.resolved_config();
-                let config_name = crate::configure::display_name(CONFIGURES[current].name());
+                let config_name = crate::configure::display_name(configure(current).name());
                 ui.menu_button(egui::RichText::new(&config_name).size(10.5), |ui| {
                     for index in choices {
-                        let label = crate::configure::display_name(CONFIGURES[index].name());
+                        let label = crate::configure::display_name(configure(index).name());
                         if ui.selectable_label(index == current, label).clicked() {
                             self.choose_config(index);
                             ui.close();

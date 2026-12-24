@@ -60,7 +60,7 @@ impl App {
     /// picks Markdown, so the pair of sides only exists when the renderer claims the suffix (or the
     /// reader pointed another suffix at it by hand).
     pub(crate) fn is_markdown(&self) -> bool {
-        if CONFIGURES[self.resolved_config()].name() == "Markdown" {
+        if configure(self.resolved_config()).name() == "Markdown" {
             return true;
         }
         let suffix = self.active_suffix();
@@ -75,7 +75,7 @@ impl App {
     /// written with a `.md` suffix: a `.md` opened under 默认 is an ordinary text file and must
     /// not offer Markdown commands, while a `.md` opened under Markdown must offer them.
     pub(crate) fn is_markdown_config(&self) -> bool {
-        CONFIGURES[self.resolved_config()].name() == "Markdown"
+        configure(self.resolved_config()).name() == "Markdown"
     }
 
     /// Whether a formatting command may touch the active document: it needs the Markdown

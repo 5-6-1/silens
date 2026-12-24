@@ -172,7 +172,7 @@ impl App {
     pub(crate) fn zoom(&mut self, action: configure::Action) {
         let index = self.resolved_config();
         let values = self.config_values.get(index).cloned().unwrap_or_default();
-        let Some(change) = CONFIGURES[index].act(action, &values) else {
+        let Some(change) = configure(index).act(action, &values) else {
             self.notice_info(i18n::t("notice-no-zoom"));
             return;
         };

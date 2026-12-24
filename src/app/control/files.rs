@@ -6,6 +6,7 @@ use crate::i18n::{self, Val};
 
 use crate::{
     App, CONFIGURES, Data, Document, Kind, MAX_EDIT_BYTES, Mode, Sidebar, Source, TabState,
+    configure,
 };
 
 impl App {
@@ -115,10 +116,10 @@ impl App {
                     config_index = crate::configure::SETTINGS_CONFIG;
                 }
 
-                let loads_text = CONFIGURES[config_index].loads_text();
+                let loads_text = configure(config_index).loads_text();
                 // A binary file has nothing to load as text — unless the configuration is one
                 // that renders raw bytes (an image), which is why the suffix is consulted.
-                let binary_page = binary && !CONFIGURES[config_index].renders_binary();
+                let binary_page = binary && !configure(config_index).renders_binary();
                 let loaded = if doc.kind() == Kind::Container {
                     doc.load_container()
                 } else if binary_page {
@@ -187,7 +188,7 @@ impl App {
                         if let Some(state) = self.state.get_mut(self.active) {
                             // A read-only tab keeps the file mapped: the status bar can then report
                             // the real line count without the rope holding the bytes.
-                            if CONFIGURES[config_index].read_only()
+                            if configure(config_index).read_only()
                                 && !binary_page
                                 && let Ok(mapped) = crate::app::mapped::Mapped::open(&path)
                             {
@@ -217,7 +218,7 @@ impl App {
                         let mode = if has_editor
                             && !huge
                             && !binary
-                            && CONFIGURES[config_index].opens_editing()
+                            && configure(config_index).opens_editing()
                         {
                             Mode::Edit
                         } else {

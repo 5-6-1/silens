@@ -180,7 +180,7 @@ pub(crate) fn rule_values(
     suffix: Option<&str>, config: usize, settings: &crate::settings::Settings,
 ) -> Option<configure::ParameterValues> {
     let rules = settings.rule.get(suffix?)?;
-    let declared = CONFIGURES[config].parameters();
+    let declared = configure(config).parameters();
     let mut values = configure::ParameterValues::default();
     for (key, value) in rules {
         if let Some(parameter) = declared.iter().find(|parameter| parameter.key == key) {

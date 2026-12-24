@@ -1,8 +1,8 @@
-//! The settings configuration: `settings.conf` opens as a regular tab, not as an overlay.
+//! The settings form: a separate slot beside the ordinary format handlers, never one of them.
 //!
-//! Its body belongs to the shell (the settings page owns every control and saves the one
-//! file), so the renderer asks the host to draw that body.  Only the settings file resolves
-//! to this configuration; other `.conf` files keep their ordinary plain-text view.
+//! `settings.conf` opens as a regular tab, but its body belongs to the shell (the settings page
+//! owns every control and saves the one file), so the renderer asks the host to draw that body.
+//! Ordinary `.conf` files never resolve here: they use the normal fallback and suffix handlers.
 
 use super::{Configure, Host, Identity, Render, RenderConfigure, View};
 use silens::types::document::Document;

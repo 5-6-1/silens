@@ -14,7 +14,7 @@ impl App {
         if self.tabs.is_empty() {
             return false;
         }
-        let configuration = CONFIGURES[self.resolved_config()];
+        let configuration = configure(self.resolved_config());
         configuration.overlays(ctx, self)
     }
 

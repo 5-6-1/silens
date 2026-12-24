@@ -14,7 +14,7 @@ impl App {
         // the truth, so hand the renderer what it holds — but only to a page that reads it: the
         // plain viewer and the hex dump draw straight from the document, and copying a megabyte
         // of text for them every frame was pure waste.
-        let source = if CONFIGURES[config].reads_source() {
+        let source = if configure(config).reads_source() {
             self.state
                 .get(index)
                 .and_then(|state| state.edit.editor.as_ref())
@@ -36,7 +36,7 @@ impl App {
             let Some(doc) = self.tabs.get(index) else {
                 return;
             };
-            self.render = CONFIGURES[config].render(doc);
+            self.render = configure(config).render(doc);
         }
 
         let (offset, pending) = self

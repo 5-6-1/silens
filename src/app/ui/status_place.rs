@@ -5,7 +5,7 @@
 //! to a message that was not about the position.
 
 use crate::i18n::{self, Val};
-use crate::{App, CONFIGURES, Data, Mode};
+use crate::{App, Data, Mode, configure};
 
 /// The middle dot the strip uses between facts. Punctuation, not words: it stays in the code.
 const SEP: &str = "  ·  ";
@@ -25,7 +25,7 @@ impl App {
         }
         // A page of its own says which page it is: a table has no line and column on the screen,
         // only a cell, and "1:1 · 4 行" claimed a text cursor that was not there.
-        let config = CONFIGURES[self.resolved_config()];
+        let config = configure(self.resolved_config());
         if config.is_page() {
             return self.page_name().to_owned();
         }
@@ -119,7 +119,7 @@ impl App {
         if self.tabs.get(self.active).is_some_and(|doc| matches!(doc.data(), Data::Container(_))) {
             return i18n::t("page-archive");
         }
-        let config = CONFIGURES[self.resolved_config()];
+        let config = configure(self.resolved_config());
         let bytes_only =
             self.state.get(self.active).is_some_and(|state| state.file.binary == Some(true));
         // Bytes nothing draws are just bytes, and saying so is the whole answer.
@@ -151,7 +151,7 @@ impl App {
         // A binary file has no text: it is here to be looked at and named, not edited. Saying so
         // in the facts keeps the reader from pressing a key and wondering why nothing happens.
         let binary = if state.file.binary == Some(true)
-            && !CONFIGURES[self.resolved_config()].renders_binary()
+            && !configure(self.resolved_config()).renders_binary()
         {
             format!("{} · {}{SEP}", i18n::t("page-binary"), i18n::t("status-read-only"))
         } else {
@@ -159,7 +159,7 @@ impl App {
         };
         // A read-only configuration shows the text but refuses input, so say why: the reader
         // otherwise presses a key and concludes the viewer is broken.
-        let read_only = if CONFIGURES[self.resolved_config()].read_only() && binary.is_empty() {
+        let read_only = if configure(self.resolved_config()).read_only() && binary.is_empty() {
             // Only a file over the threshold is read-only *for its size*; a 24-byte file on the
             // 只读 configuration used to be called 「大文件（0 MB）」.
             if doc.size() >= crate::READ_ONLY_BYTES {
@@ -320,7 +320,7 @@ impl App {
         let silens::types::document::Source::Direct(path) = source else {
             return String::new();
         };
-        CONFIGURES[self.resolved_config()]
+        configure(self.resolved_config())
             .pixel_size(path)
             .map(|(width, height)| format!("{width} × {height}  ·  "))
             .unwrap_or_default()

@@ -114,6 +114,9 @@ fn only_the_settings_file_resolves_to_the_settings_configuration() {
     let settings_path = dir.join("settings.conf");
     let other = dir.join("plain.conf");
     std::fs::write(&other, "just a plain configuration file\n").unwrap();
+    assert!(!crate::CONFIGURES.iter().any(|configure| configure.name() == "设置"));
+    assert!(crate::configure::handler_by_name("设置").is_none());
+    assert_eq!(crate::configure::configure(crate::configure::SETTINGS_CONFIG).name(), "设置");
     crate::settings::settings::with_test_path(settings_path.clone(), || {
         crate::i18n::with_locale(crate::i18n::Locale::En, || {
             let mut app = crate::App::new();
@@ -163,7 +166,7 @@ fn settings_is_an_editable_configuration_but_keeps_no_parallel_text_buffer() {
             app.settings_page.watch.activate();
             app.open_settings();
             let _ = frame(&ctx, &mut app, Vec::new());
-            let configure = crate::configure::CONFIGURES[app.resolved_config()];
+            let configure = crate::configure::configure(app.resolved_config());
             assert_eq!(configure.aspect(), crate::configure::Aspect::Edit);
             assert_eq!(configure.aspect().label(), crate::i18n::t("aspect-edit"));
             assert!(app.editable());
