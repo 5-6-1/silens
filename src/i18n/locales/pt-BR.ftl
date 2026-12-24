@@ -583,3 +583,11 @@ settings-note-window = O idioma, a barra lateral e a aparência da janela são l
 settings-note-keys = Os atalhos valem enquanto um documento está em foco. **Salve** após alterá-los; separe várias combinações com vírgulas.
 settings-guide = Precisa de mais ajuda? Leia [Primeiros passos](https://github.com/5-6-1/silens/blob/main/README.md), a [documentação](https://github.com/5-6-1/silens/blob/main/docs/README.md) ou [relate um problema](https://github.com/5-6-1/silens/issues).
 settings-line-error = Linha { $line }: { $message }
+
+# Shortcut recorder
+settings-shortcut-record = Gravar
+settings-shortcut-clear = Limpar
+settings-shortcut-listening = Pressione uma combinação… Esc cancela
+settings-shortcut-conflict = Também atribuído a { $name }.
+settings-shortcut-replace = Substituir
+settings-shortcut-cancel = Cancelar

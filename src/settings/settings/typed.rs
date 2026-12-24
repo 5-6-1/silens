@@ -118,6 +118,9 @@ pub(crate) fn diagnose(text: &str) -> Vec<Problem> {
                 problems.push(Problem { line: setting.line, key: Some(key.to_owned()), message });
                 continue;
             }
+            if matches!(setting.value, SettingValue::Keys(_)) && shortcuts::named(key).is_some() {
+                continue;
+            }
             if let Some(field) = super::words::find(key) {
                 if super::words::from_setting(field, setting).is_none() {
                     problems.push(Problem {

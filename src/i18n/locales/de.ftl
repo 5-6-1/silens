@@ -584,3 +584,11 @@ settings-note-window = Sprache, Seitenleiste und Fensterdarstellung werden für 
 settings-note-keys = Tastenkürzel gelten, während ein Dokument den Fokus hat. Nach dem Ändern **speichern**; mehrere Kombinationen mit Kommas trennen.
 settings-guide = Mehr Hilfe? [Erste Schritte](https://github.com/5-6-1/silens/blob/main/README.md), [Dokumentation](https://github.com/5-6-1/silens/blob/main/docs/README.md) oder [ein Problem melden](https://github.com/5-6-1/silens/issues).
 settings-line-error = Zeile { $line }: { $message }
+
+# Shortcut recorder
+settings-shortcut-record = Aufzeichnen
+settings-shortcut-clear = Löschen
+settings-shortcut-listening = Tastenkombination drücken… Esc bricht ab
+settings-shortcut-conflict = Auch { $name } zugewiesen.
+settings-shortcut-replace = Ersetzen
+settings-shortcut-cancel = Abbrechen

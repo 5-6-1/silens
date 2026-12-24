@@ -492,3 +492,11 @@ settings-note-window = **侧边栏和窗口外观**会为下次启动保留。
 settings-note-keys = 快捷键在文档获得焦点时生效。修改后请**保存**；多个组合键之间用逗号分隔。
 settings-guide = 需要更多帮助？查看 [快速上手](https://github.com/5-6-1/silens/blob/main/README.zh-CN.md)、[完整文档](https://github.com/5-6-1/silens/blob/main/docs/README.md)；遇到问题可以[提交反馈](https://github.com/5-6-1/silens/issues)。
 settings-line-error = 第 { $line } 行：{ $message }
+
+# Shortcut recorder
+settings-shortcut-record = 录制
+settings-shortcut-clear = 清除
+settings-shortcut-listening = 请按下组合键… Esc 取消
+settings-shortcut-conflict = 也与 { $name } 冲突。
+settings-shortcut-replace = 替换
+settings-shortcut-cancel = 取消

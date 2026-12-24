@@ -491,3 +491,11 @@ settings-note-window = 介面語言、側邊欄與視窗外觀會保留到下次
 settings-note-keys = 快捷鍵在文件取得焦點時生效。修改後請**儲存**；多個組合鍵之間以逗號分隔。
 settings-guide = 需要更多協助？請看 [快速上手](https://github.com/5-6-1/silens/blob/main/README.zh-CN.md)、[完整文件](https://github.com/5-6-1/silens/blob/main/docs/README.md)；遇到問題可以[回報意見](https://github.com/5-6-1/silens/issues)。
 settings-line-error = 第 { $line } 行：{ $message }
+
+# Shortcut recorder
+settings-shortcut-record = 錄製
+settings-shortcut-clear = 清除
+settings-shortcut-listening = 請按下組合鍵… Esc 取消
+settings-shortcut-conflict = 也與 { $name } 衝突。
+settings-shortcut-replace = 取代
+settings-shortcut-cancel = 取消

@@ -584,3 +584,11 @@ settings-note-window = La langue, la barre latérale et l’apparence de la fen�
 settings-note-keys = Les raccourcis s’appliquent lorsqu’un document a le focus. **Enregistrez** après modification ; séparez plusieurs combinaisons par des virgules.
 settings-guide = Besoin d’aide ? Consultez [Premiers pas](https://github.com/5-6-1/silens/blob/main/README.md), la [documentation](https://github.com/5-6-1/silens/blob/main/docs/README.md) ou [signalez un problème](https://github.com/5-6-1/silens/issues).
 settings-line-error = Ligne { $line } : { $message }
+
+# Shortcut recorder
+settings-shortcut-record = Enregistrer
+settings-shortcut-clear = Effacer
+settings-shortcut-listening = Appuyez sur une combinaison… Échap annule
+settings-shortcut-conflict = Aussi associé à { $name }.
+settings-shortcut-replace = Remplacer
+settings-shortcut-cancel = Annuler

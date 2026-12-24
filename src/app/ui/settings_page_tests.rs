@@ -242,7 +242,14 @@ fn opening_a_legacy_settings_page_moves_the_quick_controls_into_view_state() {
                 .iter()
                 .flat_map(|section| &section.items)
                 .filter_map(|item| match item {
-                    crate::configure::conf::Item::Setting(setting) => Some(setting.key.clone()),
+                    crate::configure::conf::Item::Setting(setting)
+                        if !matches!(
+                            setting.value,
+                            crate::configure::conf::SettingValue::Keys(_)
+                        ) =>
+                    {
+                        Some(setting.key.clone())
+                    }
                     _ => None,
                 })
                 .collect();

@@ -583,3 +583,11 @@ settings-note-window = Lingua, barra laterale e aspetto della finestra vengono r
 settings-note-keys = Le scorciatoie sono attive quando un documento ha il fuoco. **Salva** dopo averle modificate; separa più combinazioni con le virgole.
 settings-guide = Serve altro aiuto? Leggi [Primi passi](https://github.com/5-6-1/silens/blob/main/README.md), la [documentazione](https://github.com/5-6-1/silens/blob/main/docs/README.md) o [segnala un problema](https://github.com/5-6-1/silens/issues).
 settings-line-error = Riga { $line }: { $message }
+
+# Shortcut recorder
+settings-shortcut-record = Registra
+settings-shortcut-clear = Cancella
+settings-shortcut-listening = Premi una combinazione… Esc annulla
+settings-shortcut-conflict = Anche assegnato a { $name }.
+settings-shortcut-replace = Sostituisci
+settings-shortcut-cancel = Annulla

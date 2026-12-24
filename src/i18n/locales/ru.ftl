@@ -629,3 +629,11 @@ settings-note-window = Язык, боковая панель и оформлен
 settings-note-keys = Сочетания клавиш действуют, когда фокус в документе. После изменения **сохраните** файл; несколько сочетаний разделяйте запятыми.
 settings-guide = Нужна помощь? Смотрите [Начало работы](https://github.com/5-6-1/silens/blob/main/README.md), [документацию](https://github.com/5-6-1/silens/blob/main/docs/README.md) или [сообщите о проблеме](https://github.com/5-6-1/silens/issues).
 settings-line-error = Строка { $line }: { $message }
+
+# Shortcut recorder
+settings-shortcut-record = Записать
+settings-shortcut-clear = Очистить
+settings-shortcut-listening = Нажмите сочетание… Esc отменяет
+settings-shortcut-conflict = Также назначено { $name }.
+settings-shortcut-replace = Заменить
+settings-shortcut-cancel = Отмена

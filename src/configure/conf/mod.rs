@@ -199,7 +199,13 @@ impl SettingValue {
                     options.iter().map(|option| option_literal(option)).collect();
                 format!("[{}]", inner.join(", "))
             }
-            Self::Keys(keys) => keys.join(", "),
+            Self::Keys(keys) => {
+                if keys.is_empty() {
+                    "none".to_owned()
+                } else {
+                    keys.join(", ")
+                }
+            }
         }
     }
 }

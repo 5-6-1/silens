@@ -116,6 +116,7 @@ impl crate::App {
     pub(crate) fn open_settings(&mut self) {
         self.settings_page.confirm_defaults = false;
         self.settings_page.status = None;
+        self.settings_page.shortcut = Default::default();
         self.persist();
         let Some(path) = crate::settings::settings::path() else {
             return;
@@ -128,6 +129,7 @@ impl crate::App {
     /// Leave Settings for a document without touching that document's focus.
     pub(crate) fn leave_settings(&mut self) {
         self.settings_page.open = false;
+        self.settings_page.shortcut = Default::default();
     }
 
     /// The settings tab's own close button: also hand focus back to the document.
@@ -150,6 +152,7 @@ impl crate::App {
         };
         self.settings_page.diagnostics.clear();
         self.settings = settings;
+        self.settings_page.shortcut = Default::default();
         let text = crate::settings::path()
             .and_then(|path| std::fs::read_to_string(path).ok())
             .unwrap_or_else(|| self.settings.render_settings());

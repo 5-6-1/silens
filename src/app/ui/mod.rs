@@ -56,6 +56,7 @@ pub(crate) mod settings_document;
 pub(crate) mod settings_guide;
 pub(crate) mod settings_note;
 pub(crate) mod settings_page;
+pub(crate) mod settings_shortcut;
 pub(crate) mod settings_watch;
 pub(crate) mod shortcut;
 pub(crate) mod shortcuts;

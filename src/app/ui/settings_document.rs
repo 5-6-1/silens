@@ -11,17 +11,18 @@ use crate::{i18n, theme};
 use super::settings_controls::dropdown;
 use super::settings_controls::settings_number::document_control as number;
 use super::settings_controls::settings_text::document_control as text_input;
+use super::settings_shortcut::{self, Recorder};
 
 /// Draw every section, note and setting of `draft`. Returns true when a control changed it.
 #[cfg(test)]
 pub(crate) fn show(ui: &mut egui::Ui, draft: &mut Draft) -> bool {
-    show_marked(ui, draft, None).0
+    show_marked(ui, draft, None, &mut Recorder::default()).0
 }
 
 /// Draw the document and report where each section heading landed. A pending directory jump
 /// brings that section to the top of the scroll viewport.
 pub(crate) fn show_marked(
-    ui: &mut egui::Ui, draft: &mut Draft, jump: Option<usize>,
+    ui: &mut egui::Ui, draft: &mut Draft, jump: Option<usize>, shortcut: &mut Recorder,
 ) -> (bool, Vec<(usize, egui::Rect)>) {
     let document = draft.document();
     for error in &document.errors {
@@ -54,7 +55,7 @@ pub(crate) fn show_marked(
                     ui.add_space(6.0);
                 }
                 Item::Setting(setting) => {
-                    changed |= setting_row(ui, draft, setting);
+                    changed |= setting_row(ui, draft, setting, shortcut);
                     ui.add_space(5.0);
                 }
             }
@@ -79,7 +80,9 @@ fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
         .inner
 }
 
-fn setting_row(ui: &mut egui::Ui, draft: &mut Draft, setting: &Setting) -> bool {
+fn setting_row(
+    ui: &mut egui::Ui, draft: &mut Draft, setting: &Setting, shortcut: &mut Recorder,
+) -> bool {
     let mut changed = false;
     let key = setting.key.as_str();
     let line = setting.line;
@@ -149,6 +152,9 @@ fn setting_row(ui: &mut egui::Ui, draft: &mut Draft, setting: &Setting) -> bool 
                 let mut edited = chords.join(", ");
                 if text_input(ui, line, key, &mut edited, None, None, None) {
                     changed = draft.set_literal(line, edited.trim());
+                }
+                if let Some(binding) = super::keymap::named_by(key) {
+                    changed |= settings_shortcut::controls(ui, draft, setting, binding, shortcut);
                 }
             }
         })

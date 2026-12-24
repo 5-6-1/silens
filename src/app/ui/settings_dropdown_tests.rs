@@ -46,6 +46,24 @@ fn key(key: Key) -> Vec<Event> {
     }]
 }
 
+fn wheel(ctx: &egui::Context, app: &mut crate::App, delta: f32) -> egui::FullOutput {
+    let _ = frame(
+        ctx,
+        app,
+        vec![
+            Event::PointerMoved(Pos2::new(700.0, 700.0)),
+            Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: egui::vec2(0.0, delta),
+                phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Unknown,
+                modifiers: Modifiers::NONE,
+            },
+        ],
+    );
+    frame(ctx, app, Vec::new())
+}
+
 fn draft_setting(app: &crate::App, key: &str) -> Box<crate::configure::conf::Setting> {
     app.settings_page
         .draft
@@ -163,7 +181,13 @@ fn keymode_is_on_the_same_dropdown() {
         app.settings_page.draft =
             Some(crate::settings::settings::draft::Draft::new(app.settings.render_settings()));
         set_choice(&mut app, "key.mode", "normal");
-        let output = frame(&ctx, &mut app, Vec::new());
+        let mut output = frame(&ctx, &mut app, Vec::new());
+        for _ in 0..6 {
+            if text_position(&output, "normal  ▾").is_some() {
+                break;
+            }
+            output = wheel(&ctx, &mut app, -1000.0);
+        }
         let at = text_position(&output, "normal  ▾").expect("the keys button");
         click(&ctx, &mut app, at);
         let _ = frame(&ctx, &mut app, Vec::new());

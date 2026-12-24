@@ -51,6 +51,14 @@ impl App {
     /// Settings owns only Save as a window chord. Copy, text editing and the floating lists keep
     /// their keys; the page commits any focused field and runs the save after drawing the frame.
     fn settings_keys(&mut self, ctx: &egui::Context) {
+        super::settings_shortcut::capture(
+            &mut self.settings_page.shortcut,
+            &mut self.settings_page.draft,
+            ctx,
+        );
+        if self.settings_page.shortcut.active() {
+            return;
+        }
         if super::settings_controls::save_pressed(ctx) {
             self.settings_page.save_requested = true;
         }
@@ -100,14 +108,15 @@ impl App {
         // Saving, opening and the tabs are reached hx's way: `:w`, `Space f`, `Space b`, `:q`.
         let helix = super::helix_run::enabled(ctx);
         let classic = |key: egui::Key| command && pressed(key) && !helix;
+        // A key the reader bound runs before any built-in shortcut: that is how one takes a key
+        // away from its default. Drop replaced defaults before either path reads the events.
+        self.suppress_overridden_defaults(ctx);
+        if self.apply_custom_keys(ctx) {
+            return;
+        }
         // Formatting owns its chords while a Markdown source is on screen; the check lives beside
         // the command it runs, so this file stays a table of window shortcuts.
         if self.format_chords(ctx) {
-            return;
-        }
-        // A key the reader bound runs before any built-in shortcut: that is how one takes a key
-        // away from its default. The frame ends here so the default cannot fire as well.
-        if self.apply_custom_keys(ctx) {
             return;
         }
         if classic(egui::Key::P) {

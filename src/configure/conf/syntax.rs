@@ -179,6 +179,9 @@ fn quoted_prefix(body: &str) -> Result<(String, usize), String> {
 /// Written shortcuts, normalized to the `+` spelling the keymap already reads. Both
 /// `ctrl+shift+s` and `ctrl-shift-s` are accepted; quoted text is never offered here.
 pub(super) fn parse_chords(text: &str) -> Option<Vec<String>> {
+    if text.trim().eq_ignore_ascii_case("none") {
+        return Some(Vec::new());
+    }
     let mut keys = Vec::new();
     for part in text.split(',') {
         let part = part.trim();

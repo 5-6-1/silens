@@ -583,3 +583,11 @@ settings-note-window = El idioma, la barra lateral y el aspecto de la ventana se
 settings-note-keys = Los atajos se aplican cuando un documento tiene el foco. **Guarda** tras cambiarlos; separa varias combinaciones con comas.
 settings-guide = ¿Necesitas más ayuda? Consulta [Primeros pasos](https://github.com/5-6-1/silens/blob/main/README.md), la [documentación](https://github.com/5-6-1/silens/blob/main/docs/README.md) o [informa de un problema](https://github.com/5-6-1/silens/issues).
 settings-line-error = Línea { $line }: { $message }
+
+# Shortcut recorder
+settings-shortcut-record = Grabar
+settings-shortcut-clear = Borrar
+settings-shortcut-listening = Pulsa una combinación… Esc cancela
+settings-shortcut-conflict = También asignado a { $name }.
+settings-shortcut-replace = Reemplazar
+settings-shortcut-cancel = Cancelar

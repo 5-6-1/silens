@@ -490,3 +490,11 @@ settings-note-window = 言語、サイドバー、ウィンドウの外観は、
 settings-note-keys = ショートカットは文書にフォーカスがあるときに有効です。変更後は**保存**してください。複数の組み合わせはカンマで区切ります。
 settings-guide = 詳しくは[はじめに](https://github.com/5-6-1/silens/blob/main/README.md)、[ドキュメント](https://github.com/5-6-1/silens/blob/main/docs/README.md)をご覧いただくか、[問題を報告](https://github.com/5-6-1/silens/issues)してください。
 settings-line-error = { $line } 行目: { $message }
+
+# Shortcut recorder
+settings-shortcut-record = 記録
+settings-shortcut-clear = クリア
+settings-shortcut-listening = キーの組み合わせを押してください… Esc でキャンセル
+settings-shortcut-conflict = { $name } にも割り当てられています。
+settings-shortcut-replace = 置き換える
+settings-shortcut-cancel = キャンセル

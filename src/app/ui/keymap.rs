@@ -1,9 +1,7 @@
 //! Keys the reader binds in `settings.conf`: `保存 = ctrl+shift+s`.
 //!
-//! A binding names an action that already exists in the menu, so a custom key can never
-//! introduce a capability the menu does not have — it only moves the trigger. The built-in
-//! shortcuts stay in `handle_keys`; written entries add keys to the action's defaults, and every
-//! key that actually fires is listed in `settings.conf`.
+//! A binding names an action that already exists in the menu. A written list is the action's
+//! complete trigger set: it replaces the defaults instead of adding to them. `none` unbinds it.
 
 use crate::{Action, App, i18n};
 
@@ -57,39 +55,66 @@ pub(crate) fn named_by(key: &str) -> Option<&'static Binding> {
     })
 }
 
-fn same_chord(a: &str, b: &str) -> bool {
+pub(crate) fn same_chord(a: &str, b: &str) -> bool {
     Chord::parse(a).is_some_and(|a| Chord::parse(b) == Some(a))
 }
 
-/// Every key that fires an action: the built-in ones, then any extras the file adds.
-pub(crate) fn effective_chords(binding: &Binding, extra: Option<&str>) -> Vec<String> {
-    let mut chords: Vec<String> =
-        binding.defaults.iter().map(|chord| (*chord).to_owned()).collect();
-    for chord in
-        extra.unwrap_or_default().split(',').map(str::trim).filter(|chord| !chord.is_empty())
-    {
-        if !chords.iter().any(|known| same_chord(known, chord)) {
-            chords.push(chord.to_owned());
+/// Every key that fires an action: its written replacement, or the defaults when not written.
+pub(crate) fn effective_chords(binding: &Binding, written: Option<&str>) -> Vec<String> {
+    let Some(text) = written else {
+        return binding.defaults.iter().map(|chord| (*chord).to_owned()).collect();
+    };
+    let mut chords: Vec<String> = Vec::new();
+    for chord in text.split(',').map(str::trim).filter(|chord| !chord.is_empty()) {
+        if Chord::parse(chord).is_some() && !chords.iter().any(|known| same_chord(known, chord)) {
+            chords.push(chord.to_ascii_lowercase());
         }
     }
     chords
 }
 
-/// The part of a written key list that is not already a built-in default.
-pub(crate) fn extra_chords(binding: &Binding, chords: &[String]) -> Option<String> {
-    let mut extra: Vec<String> = Vec::new();
+/// The replacement to remember, or `None` when the list is equivalent to the defaults.
+pub(crate) fn override_chords(binding: &Binding, chords: &[String]) -> Option<String> {
+    let mut clean: Vec<String> = Vec::new();
     for chord in chords {
         let chord = chord.trim();
-        if binding.defaults.iter().any(|known| same_chord(known, chord))
-            || extra.iter().any(|known| same_chord(known, chord))
-        {
+        if Chord::parse(chord).is_none() || clean.iter().any(|known| same_chord(known, chord)) {
             continue;
         }
-        if Chord::parse(chord).is_some() {
-            extra.push(chord.to_owned());
-        }
+        clean.push(chord.to_ascii_lowercase());
     }
-    (!extra.is_empty()).then(|| extra.join(", "))
+    let same = clean.len() == binding.defaults.len()
+        && clean.iter().all(|chord| binding.defaults.iter().any(|known| same_chord(known, chord)));
+    if same {
+        None
+    } else if clean.is_empty() {
+        Some("none".to_owned())
+    } else {
+        Some(clean.join(", "))
+    }
+}
+
+/// The literal written for an action's effective list. An empty list is `none`, not omission:
+/// omitting a row would bring the defaults back.
+pub(crate) fn chord_literal(chords: &[String]) -> String {
+    if chords.is_empty() { "none".to_owned() } else { chords.join(", ") }
+}
+
+/// Turn a key event into the lower-case, `+`-spelled chord conf stores.
+pub(crate) fn chord_text(key: egui::Key, modifiers: egui::Modifiers) -> Option<String> {
+    let mut parts = Vec::new();
+    if modifiers.command {
+        parts.push("ctrl".to_owned());
+    }
+    if modifiers.alt {
+        parts.push("alt".to_owned());
+    }
+    if modifiers.shift {
+        parts.push("shift".to_owned());
+    }
+    parts.push(key.name().to_ascii_lowercase());
+    let text = parts.join("+");
+    Chord::parse(&text).map(|_| text)
 }
 
 fn action_named(name: &str) -> Option<Action> {
@@ -148,13 +173,14 @@ impl Chord {
     }
 
     fn pressed(&self, ctx: &egui::Context) -> bool {
-        ctx.input(|input| {
-            let modifiers = input.modifiers;
-            modifiers.command == self.command
-                && modifiers.shift == self.shift
-                && modifiers.alt == self.alt
-                && input.key_pressed(self.key)
-        })
+        ctx.input(|input| self.matches(&input.modifiers, self.key) && input.key_pressed(self.key))
+    }
+
+    fn matches(&self, modifiers: &egui::Modifiers, key: egui::Key) -> bool {
+        modifiers.command == self.command
+            && modifiers.shift == self.shift
+            && modifiers.alt == self.alt
+            && key == self.key
     }
 }
 
@@ -217,17 +243,21 @@ impl App {
     ///
     /// Called before the built-in shortcuts, so a binding always wins the key it names.
     pub(crate) fn apply_custom_keys(&mut self, ctx: &egui::Context) -> bool {
-        if self.settings.keys.is_empty() || ctx.egui_wants_keyboard_input() {
+        if self.settings.keys.is_empty() {
             return false;
         }
-        for (name, written) in self.settings.keys.clone() {
-            let Some(action) = action_named(&name) else {
+        let typing = ctx.egui_wants_keyboard_input();
+        for binding in BINDABLE {
+            let Some(written) = self.settings.keys.get(binding.name) else {
                 continue;
             };
-            if written
-                .split(',')
-                .map(str::trim)
-                .any(|chord| Chord::parse(chord).is_some_and(|chord| chord.pressed(ctx)))
+            if effective_chords(binding, Some(written)).iter().any(|text| {
+                let Some(chord) = Chord::parse(text) else { return false };
+                if typing && !(chord.command || chord.alt || is_function_key(chord.key)) {
+                    return false;
+                }
+                chord.pressed(ctx)
+            }) && let Some(action) = action_named(binding.name)
             {
                 self.apply(action, ctx);
                 return true;
@@ -235,6 +265,61 @@ impl App {
         }
         false
     }
+
+    /// Drop the old default events of every action whose list was replaced. Otherwise egui's
+    /// text widget would still copy on Ctrl+C or select all on Ctrl+A behind the new binding.
+    pub(crate) fn suppress_overridden_defaults(&self, ctx: &egui::Context) {
+        if self.settings.keys.is_empty() {
+            return;
+        }
+        let claimed: Vec<Chord> = self
+            .settings
+            .keys
+            .iter()
+            .filter_map(|(name, written)| {
+                binding(name).map(|binding| effective_chords(binding, Some(written)))
+            })
+            .flatten()
+            .filter_map(|text| Chord::parse(&text))
+            .collect();
+        let mut stale = Vec::new();
+        let mut copy = false;
+        let mut cut = false;
+        for binding in BINDABLE {
+            let Some(written) = self.settings.keys.get(binding.name) else {
+                continue;
+            };
+            if override_chords(binding, &effective_chords(binding, Some(written))).is_none() {
+                continue;
+            }
+            copy |= binding.name == "copy";
+            cut |= binding.name == "cut";
+            stale.extend(
+                binding
+                    .defaults
+                    .iter()
+                    .filter_map(|text| Chord::parse(text))
+                    .filter(|chord| !claimed.contains(chord)),
+            );
+        }
+        ctx.input_mut(|input| {
+            input.events.retain(|event| match event {
+                egui::Event::Key { key, pressed: true, modifiers, .. } => {
+                    !stale.iter().any(|chord| chord.matches(modifiers, *key))
+                }
+                egui::Event::Copy => !copy,
+                egui::Event::Cut => !cut,
+                _ => true,
+            });
+        });
+    }
+}
+
+fn is_function_key(key: egui::Key) -> bool {
+    let name = key.name();
+    name.strip_prefix('F')
+        .and_then(|digits| digits.parse::<u8>().ok())
+        .is_some_and(|number| (1..=12).contains(&number))
 }
 
 /// Whether a written comma-separated key list names only real chords.
@@ -250,38 +335,5 @@ pub(crate) fn valid_chords(text: &str) -> bool {
 }
 
 #[cfg(test)]
-mod keymap_tests {
-    use super::*;
-
-    #[test]
-    fn a_chord_reads_the_way_it_is_written() {
-        let chord = Chord::parse("ctrl+shift+s").expect("parses");
-        assert!(chord.command && chord.shift && !chord.alt, "{chord:?}");
-        assert_eq!(chord.key, egui::Key::S);
-        let plain = Chord::parse("f2").expect("parses");
-        assert!(!plain.command && !plain.shift, "{plain:?}");
-        assert_eq!(plain.key, egui::Key::F2);
-        // `ctrl` and `cmd` are one modifier, or half the bindings would never fire.
-        assert_eq!(Chord::parse("ctrl+k"), Chord::parse("cmd+k"));
-    }
-
-    #[test]
-    fn a_chord_that_names_nothing_is_refused() {
-        assert!(Chord::parse("").is_none());
-        assert!(Chord::parse("ctrl+").is_none());
-        assert!(Chord::parse("ctrl+nope").is_none());
-        assert!(Chord::parse("hyper+s").is_none());
-        assert!(Chord::parse("f13").is_none());
-    }
-
-    #[test]
-    fn every_bindable_action_has_a_menu_action() {
-        for binding in BINDABLE {
-            let name = binding.name;
-            assert!(action_named(name).is_some(), "{name} has no action");
-            assert!(is_action(name));
-        }
-        assert!(!is_action("nonsense"));
-        assert!(action_named("nonsense").is_none());
-    }
-}
+#[path = "keymap_tests.rs"]
+mod keymap_tests;

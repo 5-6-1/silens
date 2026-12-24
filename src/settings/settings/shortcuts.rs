@@ -1,8 +1,7 @@
 //! Shortcut rows in `settings.conf`.
 //!
 //! The actions keep their stable English ids inside the app; the file uses the same words the
-//! menus show. Built-in keys are listed as plain `conf` key values and only the extra bindings
-//! need storing.
+//! menus show. The list written for an action is its complete key set; `none` means no keys.
 
 use super::Settings;
 use crate::app::ui::keymap::{self, Binding};
@@ -21,9 +20,7 @@ pub(super) fn diagnose(key: &str, setting: &Setting) -> Option<String> {
         }
         return Some(format!("`{key}` expects key combinations such as ctrl+shift+s"));
     }
-    if matches!(&setting.value, SettingValue::Keys(chords) if chords.is_empty()) {
-        return Some(format!("`{}` expects at least one key combination", binding.name));
-    }
+    let _ = binding;
     None
 }
 
@@ -32,27 +29,27 @@ pub(super) fn apply(setting: &Setting, out: &mut Settings) -> bool {
     let SettingValue::Keys(chords) = &setting.value else {
         return false;
     };
-    if chords.is_empty() {
-        return false;
-    }
     let Some(binding) = named(&setting.key) else {
         return false;
     };
-    if let Some(extra) = keymap::extra_chords(binding, chords) {
-        out.keys.insert(binding.name.to_owned(), extra);
+    if let Some(replacement) = keymap::override_chords(binding, chords) {
+        out.keys.insert(binding.name.to_owned(), replacement);
+    } else {
+        out.keys.remove(binding.name);
     }
     true
 }
 
-/// The keyboard section: one natural-language row per action that actually has keys.
+/// The keyboard section: one natural-language row per action, including currently unbound ones.
 pub(super) fn write(out: &mut String, settings: &Settings) {
     for binding in keymap::BINDABLE {
-        let extra = settings.keys.get(binding.name).map(String::as_str);
-        let chords = keymap::effective_chords(binding, extra);
-        if chords.is_empty() {
-            continue;
-        }
-        out.push_str(&format!("{} = {}\n", crate::i18n::t(binding.label), chords.join(", ")));
+        let written = settings.keys.get(binding.name).map(String::as_str);
+        let chords = keymap::effective_chords(binding, written);
+        out.push_str(&format!(
+            "{} = {}\n",
+            crate::i18n::t(binding.label),
+            keymap::chord_literal(&chords)
+        ));
     }
 }
 
@@ -72,14 +69,19 @@ mod tests {
     }
 
     #[test]
-    fn defaults_stay_out_of_the_extra_bindings() {
+    fn a_written_list_replaces_the_defaults_and_none_unbinds() {
         let binding = named("save").unwrap();
         let chords = vec!["ctrl+s".to_owned(), "ctrl+shift+s".to_owned()];
-        assert_eq!(keymap::extra_chords(binding, &chords).as_deref(), Some("ctrl+shift+s"));
+        assert_eq!(
+            keymap::override_chords(binding, &chords).as_deref(),
+            Some("ctrl+s, ctrl+shift+s")
+        );
         assert_eq!(
             keymap::effective_chords(binding, Some("ctrl+shift+s")),
-            vec!["ctrl+s".to_owned(), "ctrl+shift+s".to_owned()]
+            vec!["ctrl+shift+s".to_owned()]
         );
+        assert!(keymap::override_chords(binding, &[]).is_some());
+        assert_eq!(keymap::effective_chords(binding, Some("none")), Vec::<String>::new());
     }
 
     #[test]
@@ -96,7 +98,7 @@ mod tests {
     }
 
     #[test]
-    fn extra_keys_survive_a_round_trip_and_legacy_keys_still_load() {
+    fn replacements_survive_a_round_trip_and_legacy_keys_still_load() {
         let english = |settings: &Settings| {
             crate::i18n::with_locale(crate::i18n::Locale::En, || super::super::render(settings))
         };
@@ -104,15 +106,21 @@ mod tests {
         let saved = super::super::parse(&text).expect("the edited file is valid");
         assert_eq!(saved.keys.get("save").map(String::as_str), Some("ctrl+shift+s"));
         let shown = english(&saved);
-        assert!(shown.contains("Save = ctrl+s, ctrl+shift+s\n"), "{shown}");
+        assert!(shown.contains("Save = ctrl+shift+s\n"), "{shown}");
+        assert!(!shown.contains("Save = ctrl+s\n"), "{shown}");
         assert_eq!(super::super::parse(&shown).unwrap().keys, saved.keys);
+
+        let cleared = english(&Settings::default()).replace("Save = ctrl+s", "Save = none");
+        let saved = super::super::parse(&cleared).expect("none is valid");
+        assert_eq!(saved.keys.get("save").map(String::as_str), Some("none"));
+        assert!(english(&saved).contains("Save = none\n"));
 
         let legacy =
             "# silens settings v2\n\n[键盘]\nkey.save = ctrl-shift-q\nkey.goto = ctrl+g, f6\n";
         let saved = super::super::parse(legacy).expect("legacy key.* entries load");
         assert_eq!(saved.keys.get("save").map(String::as_str), Some("ctrl+shift+q"));
-        assert_eq!(saved.keys.get("goto").map(String::as_str), Some("f6"));
-        assert!(english(&saved).contains("Save = ctrl+s, ctrl+shift+q\n"));
+        assert_eq!(saved.keys.get("goto").map(String::as_str), Some("ctrl+g, f6"));
+        assert!(english(&saved).contains("Save = ctrl+shift+q\n"));
     }
 
     #[test]

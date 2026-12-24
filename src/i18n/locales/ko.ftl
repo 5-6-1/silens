@@ -490,3 +490,11 @@ settings-note-window = 언어, 사이드바, 창 모양은 다음 실행을 위�
 settings-note-keys = 단축키는 문서에 포커스가 있을 때 적용됩니다. 변경한 뒤 **저장**하세요. 여러 조합은 쉼표로 구분합니다.
 settings-guide = 도움이 더 필요하신가요? [시작하기](https://github.com/5-6-1/silens/blob/main/README.md), [문서](https://github.com/5-6-1/silens/blob/main/docs/README.md)를 읽거나 [문제를 알려 주세요](https://github.com/5-6-1/silens/issues).
 settings-line-error = { $line }번째 줄: { $message }
+
+# Shortcut recorder
+settings-shortcut-record = 기록
+settings-shortcut-clear = 지우기
+settings-shortcut-listening = 키 조합을 누르세요… Esc 취소
+settings-shortcut-conflict = { $name }에도 할당되어 있습니다.
+settings-shortcut-replace = 교체
+settings-shortcut-cancel = 취소

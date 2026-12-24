@@ -300,7 +300,10 @@ fn view_state_persists_without_being_written_back_into_the_settings_file() {
             settings.save();
             let main = std::fs::read_to_string(&path).unwrap();
             let view = std::fs::read_to_string(dir.join("view.conf")).unwrap();
-            assert!(!main.contains("Font size") && !main.contains("Wrap lines"), "{main}");
+            assert!(!main.contains("Font size"), "{main}");
+            assert!(!main.contains("Wrap lines = true"), "{main}");
+            // The keyboard list may name the Wrap action, but the quick toggle lives only in view.conf.
+            assert!(main.contains("Wrap lines = none"), "{main}");
             assert!(main.contains("Tab width = 4"), "{main}");
             assert!(main.contains("Toolbar buttons = \"\""), "{main}");
             assert!(view.contains("Size = 23"), "{view}");

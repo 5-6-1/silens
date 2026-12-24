@@ -19,6 +19,7 @@ pub(crate) struct SettingsPage {
     pub(crate) diagnostics: Vec<crate::settings::settings::Problem>,
     pub(crate) draft: Option<Draft>,
     pub(crate) directory: super::settings_directory::Directory,
+    pub(crate) shortcut: super::settings_shortcut::Recorder,
     pub(super) save_requested: bool,
 }
 impl App {
@@ -138,7 +139,7 @@ impl App {
         let (directory_width, column, pad) =
             configure::page_columns(total, if with_directory { open_width } else { Some(0.0) });
         let row_height = ui.available_height();
-        let SettingsPage { draft, directory, .. } = page;
+        let SettingsPage { draft, directory, shortcut, .. } = page;
         let mut marks = Vec::new();
         ui.horizontal_top(|ui| {
             if with_directory {
@@ -162,7 +163,8 @@ impl App {
                     ui.vertical(|ui| {
                         ui.set_width(column);
                         if let Some(draft) = draft.as_mut() {
-                            let drawn = super::settings_document::show_marked(ui, draft, jump);
+                            let drawn =
+                                super::settings_document::show_marked(ui, draft, jump, shortcut);
                             changed = drawn.0;
                             marks = drawn.1;
                         }
@@ -172,6 +174,7 @@ impl App {
                 directory.observe(&marks, out.state.clamped_offset().y, out.inner_rect);
             }
         });
+        changed |= shortcut.take_changed();
 
         if let Some(path) = ctx.data_mut(|data| {
             data.remove_temp::<std::path::PathBuf>(super::settings_guide::pending_id())

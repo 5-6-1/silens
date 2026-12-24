@@ -585,3 +585,11 @@ settings-note-window = **The sidebar and window appearance** are remembered for 
 settings-note-keys = Shortcuts apply while a document has focus. **Save** after changing them; separate multiple combinations with commas.
 settings-guide = Need more help? Read [Getting started](https://github.com/5-6-1/silens/blob/main/README.md), the [documentation](https://github.com/5-6-1/silens/blob/main/docs/README.md), or [report a problem](https://github.com/5-6-1/silens/issues).
 settings-line-error = Line { $line }: { $message }
+
+# Shortcut recorder
+settings-shortcut-record = Record
+settings-shortcut-clear = Clear
+settings-shortcut-listening = Press a key combination… Esc cancels
+settings-shortcut-conflict = Also bound to { $name }.
+settings-shortcut-replace = Replace
+settings-shortcut-cancel = Cancel
