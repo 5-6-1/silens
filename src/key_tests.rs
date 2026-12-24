@@ -127,3 +127,26 @@ fn a_binding_that_names_no_action_is_refused() {
     assert!(app.settings.get("key.nonsense").is_none(), "nothing half-written was kept");
     assert!(app.settings.get("key.save").is_none());
 }
+
+#[test]
+fn an_extra_chord_in_a_written_list_runs_the_action() {
+    let mut app = crate::App::new();
+    app.settings.keys.clear();
+    app.tabs.push(crate::Document::untitled());
+    app.state.push(crate::TabState {
+        edit: crate::TabEdit {
+            editor: Some(Doc::new("fn a() {\n    one();\n}\n".to_owned())),
+            ..crate::TabEdit::default()
+        },
+        ..crate::TabState::default()
+    });
+    app.active = 0;
+    assert!(app.settings.set("key.fold", "ctrl+shift+f, ctrl+alt+f").is_ok());
+    assert!(app.settings.keys.contains_key("fold"));
+    let ctx = egui::Context::default();
+    press(&ctx, egui::Key::F, true, false);
+    // `press` is Ctrl-only; add Alt for the second chord.
+    ctx.input_mut(|input| input.modifiers.alt = true);
+    app.handle_keys(&ctx);
+    assert!(!app.state[0].view.folds.is_empty(), "the second listed chord runs the action");
+}

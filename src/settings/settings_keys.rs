@@ -110,7 +110,7 @@ impl Settings {
                 if !crate::app::keymap::is_action(action) {
                     return Err(Unset::Unknown);
                 }
-                if crate::app::keymap::Chord::parse(value).is_none() {
+                if !crate::app::keymap::valid_chords(value) {
                     return Err(Unset::Value);
                 }
                 self.keys.insert(action.to_owned(), value.to_owned());

@@ -11,6 +11,9 @@ use super::fields::{self, FieldId};
 use crate::configure::conf::{self, ConfigDocument, Item, Setting, SettingValue};
 use std::path::PathBuf;
 
+#[path = "shortcuts.rs"]
+mod shortcuts;
+
 const HEADER: &str = "# silens settings v2";
 
 pub(super) fn is_typed(text: &str) -> bool {
@@ -111,6 +114,10 @@ pub(crate) fn diagnose(text: &str) -> Vec<Problem> {
         for item in &section.items {
             let Item::Setting(setting) = item else { continue };
             let key = setting.key.as_str();
+            if let Some(message) = shortcuts::diagnose(key, setting) {
+                problems.push(Problem { line: setting.line, key: Some(key.to_owned()), message });
+                continue;
+            }
             if let Some(field) = super::words::find(key) {
                 if super::words::from_setting(field, setting).is_none() {
                     problems.push(Problem {
@@ -146,6 +153,12 @@ pub(super) fn parse(text: &str) -> Option<Settings> {
                 continue;
             };
             let key = setting.key.as_str();
+            if matches!(setting.value, SettingValue::Keys(_)) && shortcuts::named(key).is_some() {
+                if !shortcuts::apply(setting, &mut out) {
+                    return None;
+                }
+                continue;
+            }
             if let Some(field) = super::words::find(key) {
                 if !super::words::apply(field, setting, &mut out) {
                     return None;
@@ -153,6 +166,9 @@ pub(super) fn parse(text: &str) -> Option<Settings> {
                 size_set |= field.id == FieldId::FontSize;
                 font_set |= field.id == FieldId::Font;
                 continue;
+            }
+            if shortcuts::named(key).is_some() {
+                return None;
             }
             if !well_typed(key, setting) {
                 return None;
@@ -216,13 +232,6 @@ pub(super) fn parse(text: &str) -> Option<Settings> {
                             .insert(field.to_owned(), value as f32);
                     }
                 }
-                _ if key.starts_with("key.") => {
-                    if let SettingValue::Keys(chords) = &setting.value
-                        && !chords.is_empty()
-                    {
-                        out.keys.insert(key[4..].to_owned(), chords.join(", "));
-                    }
-                }
                 _ => {}
             }
         }
@@ -268,6 +277,13 @@ fn rendered(settings: &Settings, keep: impl Fn(FieldId) -> bool) -> String {
                 text(&mut out, "adapter", "software");
             }
         }
+        if *group == fields::GROUPS[3] {
+            shortcuts::write(&mut out, settings);
+            if settings.key_mode == crate::settings::KeyMode::Helix {
+                let modes = ["normal", "helix"].map(str::to_owned).to_vec();
+                choice(&mut out, "key.mode", &modes, "helix");
+            }
+        }
     }
     out.push_str(&format!("\n[{}]\n", crate::i18n::t("settings-group-session")));
     if !settings.session.is_empty() {
@@ -303,13 +319,6 @@ fn rendered(settings: &Settings, keep: impl Fn(FieldId) -> bool) -> String {
                 conf::number_literal(f64::from(*value))
             ));
         }
-    }
-    for (action, chord) in &settings.keys {
-        out.push_str(&format!("key.{action} = {chord}\n"));
-    }
-    if settings.key_mode == crate::settings::KeyMode::Helix {
-        let modes = ["normal", "helix"].map(str::to_owned).to_vec();
-        choice(&mut out, "key.mode", &modes, "helix");
     }
     super::notes::write_guide(&mut out);
     out

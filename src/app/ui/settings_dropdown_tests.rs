@@ -161,7 +161,7 @@ fn keymode_is_on_the_same_dropdown() {
         app.settings.key_mode = crate::settings::KeyMode::Helix;
         app.open_settings();
         app.settings_page.draft =
-            Some(crate::settings::settings::draft::Draft::new(app.settings.render()));
+            Some(crate::settings::settings::draft::Draft::new(app.settings.render_settings()));
         set_choice(&mut app, "key.mode", "normal");
         let output = frame(&ctx, &mut app, Vec::new());
         let at = text_position(&output, "normal  ▾").expect("the keys button");

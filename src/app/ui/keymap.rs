@@ -1,36 +1,95 @@
-//! Keys the reader binds in `settings.conf`: `key.save = ctrl+shift+s`.
+//! Keys the reader binds in `settings.conf`: `保存 = ctrl+shift+s`.
 //!
 //! A binding names an action that already exists in the menu, so a custom key can never
 //! introduce a capability the menu does not have — it only moves the trigger. The built-in
-//! shortcuts stay in `handle_keys`; a binding is checked first, so writing one is how a reader
-//! takes a key away from its default.
+//! shortcuts stay in `handle_keys`; written entries add keys to the action's defaults, and every
+//! key that actually fires is listed in `settings.conf`.
 
-use crate::{Action, App};
+use crate::{Action, App, i18n};
 
-/// Actions a binding may name. The words on screen come from the menu catalogue (`menu-*`), so
-/// this list holds names only: a second copy of the labels here is a second thing to keep in step.
-pub(crate) const BINDABLE: &[&str] = &[
-    "save",
-    "save_as",
-    "open_file",
-    "open_folder",
-    "close",
-    "quit",
-    "undo",
-    "redo",
-    "copy",
-    "cut",
-    "select_all",
-    "wrap",
-    "find",
-    "goto",
-    "fold",
-    "unfold_all",
+/// One action the settings file can name, with its menu label and the keys the app already
+/// handles without any entry in `settings.conf`.
+pub(crate) struct Binding {
+    pub(crate) name: &'static str,
+    pub(crate) label: &'static str,
+    pub(crate) defaults: &'static [&'static str],
+}
+
+pub(crate) const BINDABLE: &[Binding] = &[
+    Binding { name: "save", label: "menu-file-save", defaults: &["ctrl+s"] },
+    Binding { name: "save_as", label: "menu-file-save_as", defaults: &[] },
+    Binding { name: "open_file", label: "menu-file-open", defaults: &["ctrl+o"] },
+    Binding { name: "open_folder", label: "menu-file-open_folder", defaults: &[] },
+    Binding { name: "close", label: "menu-file-close_tab", defaults: &["ctrl+w"] },
+    Binding { name: "quit", label: "menu-file-quit", defaults: &[] },
+    Binding { name: "undo", label: "menu-edit-undo", defaults: &["ctrl+z"] },
+    Binding { name: "redo", label: "menu-edit-redo", defaults: &["ctrl+shift+z", "ctrl+y"] },
+    Binding { name: "copy", label: "menu-copy", defaults: &["ctrl+c"] },
+    Binding { name: "cut", label: "menu-cut", defaults: &["ctrl+x"] },
+    Binding { name: "select_all", label: "menu-edit-select_all", defaults: &["ctrl+a"] },
+    Binding { name: "wrap", label: "view-wrap", defaults: &[] },
+    Binding { name: "find", label: "menu-edit-find", defaults: &["ctrl+f"] },
+    Binding { name: "goto", label: "menu-edit-goto", defaults: &["ctrl+g", "ctrl+l", "f4"] },
+    Binding { name: "fold", label: "menu-fold-block", defaults: &[] },
+    Binding { name: "unfold_all", label: "menu-unfold-all", defaults: &[] },
 ];
 
 /// Whether a binding may name this action.
 pub(crate) fn is_action(name: &str) -> bool {
-    BINDABLE.contains(&name)
+    binding(name).is_some()
+}
+
+pub(crate) fn binding(name: &str) -> Option<&'static Binding> {
+    BINDABLE.iter().find(|binding| binding.name == name)
+}
+
+/// The action a key in `settings.conf` names, whether it is the stable English id, a legacy
+/// `key.*` entry, or the label shown in the interface in any language.
+pub(crate) fn named_by(key: &str) -> Option<&'static Binding> {
+    if let Some(name) = key.strip_prefix("key.") {
+        return binding(name);
+    }
+    BINDABLE.iter().find(|binding| {
+        binding.name == key
+            || std::iter::once(i18n::Locale::En)
+                .chain(i18n::ALL.iter().copied())
+                .any(|locale| i18n::with_locale(locale, || i18n::t(binding.label)) == key)
+    })
+}
+
+fn same_chord(a: &str, b: &str) -> bool {
+    Chord::parse(a).is_some_and(|a| Chord::parse(b) == Some(a))
+}
+
+/// Every key that fires an action: the built-in ones, then any extras the file adds.
+pub(crate) fn effective_chords(binding: &Binding, extra: Option<&str>) -> Vec<String> {
+    let mut chords: Vec<String> =
+        binding.defaults.iter().map(|chord| (*chord).to_owned()).collect();
+    for chord in
+        extra.unwrap_or_default().split(',').map(str::trim).filter(|chord| !chord.is_empty())
+    {
+        if !chords.iter().any(|known| same_chord(known, chord)) {
+            chords.push(chord.to_owned());
+        }
+    }
+    chords
+}
+
+/// The part of a written key list that is not already a built-in default.
+pub(crate) fn extra_chords(binding: &Binding, chords: &[String]) -> Option<String> {
+    let mut extra: Vec<String> = Vec::new();
+    for chord in chords {
+        let chord = chord.trim();
+        if binding.defaults.iter().any(|known| same_chord(known, chord))
+            || extra.iter().any(|known| same_chord(known, chord))
+        {
+            continue;
+        }
+        if Chord::parse(chord).is_some() {
+            extra.push(chord.to_owned());
+        }
+    }
+    (!extra.is_empty()).then(|| extra.join(", "))
 }
 
 fn action_named(name: &str) -> Option<Action> {
@@ -165,13 +224,29 @@ impl App {
             let Some(action) = action_named(&name) else {
                 continue;
             };
-            if Chord::parse(&written).is_some_and(|chord| chord.pressed(ctx)) {
+            if written
+                .split(',')
+                .map(str::trim)
+                .any(|chord| Chord::parse(chord).is_some_and(|chord| chord.pressed(ctx)))
+            {
                 self.apply(action, ctx);
                 return true;
             }
         }
         false
     }
+}
+
+/// Whether a written comma-separated key list names only real chords.
+pub(crate) fn valid_chords(text: &str) -> bool {
+    let mut found = false;
+    for chord in text.split(',').map(str::trim) {
+        if chord.is_empty() || Chord::parse(chord).is_none() {
+            return false;
+        }
+        found = true;
+    }
+    found
 }
 
 #[cfg(test)]
@@ -201,7 +276,8 @@ mod keymap_tests {
 
     #[test]
     fn every_bindable_action_has_a_menu_action() {
-        for name in BINDABLE {
+        for binding in BINDABLE {
+            let name = binding.name;
             assert!(action_named(name).is_some(), "{name} has no action");
             assert!(is_action(name));
         }
