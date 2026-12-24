@@ -65,8 +65,8 @@ pub(super) fn overlay(text: &str, settings: &mut Settings) -> bool {
     true
 }
 
-/// The settings page outline's remembered shape. `open = false` is the result of dragging the
-/// divider to the left edge; `width` keeps the last width so reopening does not jump to default.
+/// The settings page outline's shape. Hiding it or dragging it shut lasts for this visit only;
+/// `width` is the last usable width, restored whenever the page is opened again.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct OutlinePreference {
     pub(crate) open: bool,
@@ -86,8 +86,9 @@ fn outline_path() -> Option<PathBuf> {
     Some(view.with_file_name(name))
 }
 
-/// Read the remembered shape. A missing or damaged file leaves the outline open at its default
-/// share; the preference never takes the settings document down with it.
+/// Read the remembered width. A missing or damaged file leaves the outline open at its default
+/// share. Older sidecars also stored `open = false` and a collapsed width; both are ignored so
+/// that an outline closed by a previous run cannot hide itself again.
 pub(crate) fn outline_preference() -> OutlinePreference {
     let Some(path) = outline_path() else {
         return OutlinePreference::default();
@@ -106,8 +107,8 @@ pub(crate) fn outline_preference() -> OutlinePreference {
         };
         match key.trim() {
             "open" => match value.trim().parse::<bool>() {
-                Ok(open) => out.open = open,
-                Err(_) => return OutlinePreference::default(),
+                Ok(true) => {}
+                Ok(false) | Err(_) => return OutlinePreference::default(),
             },
             "width" => {
                 if value.trim() == "none" {
@@ -136,6 +137,6 @@ pub(crate) fn save_outline_preference(outline: &OutlinePreference) {
         let _ = std::fs::create_dir_all(parent);
     }
     let width = outline.width.map_or_else(|| "none".to_owned(), |width| format!("{width:.1}"));
-    let text = format!("# silens settings outline v1\nopen = {}\nwidth = {width}\n", outline.open);
+    let text = format!("# silens settings outline v2\nwidth = {width}\n");
     let _ = crate::configure::conf::write_atomic(&path, &text);
 }

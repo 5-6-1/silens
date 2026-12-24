@@ -63,7 +63,7 @@ fn badge_layout(name: egui::Vec2, label: egui::Vec2, caret: bool) -> (egui::Vec2
     let pad = egui::vec2(5.0, 2.0);
     let gap = 6.0;
     let badge = label + pad * 2.0;
-    let caret_width = if caret { 12.0 } else { 0.0 };
+    let caret_width = if caret { 6.0 } else { 0.0 };
     let size = egui::vec2(name.x + gap + badge.x + caret_width + 4.0, name.y.max(badge.y) + 6.0);
     (badge, size)
 }
@@ -86,7 +86,7 @@ mod badge_tests {
         let label = egui::vec2(24.0, 10.0);
         let (_, without) = badge_layout(name, label, false);
         let (_, with) = badge_layout(name, label, true);
-        assert_eq!(with.x - without.x, 12.0);
+        assert_eq!(with.x - without.x, 6.0);
         assert_eq!(with.y, without.y);
     }
 }

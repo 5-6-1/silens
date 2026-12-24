@@ -13,6 +13,7 @@ pub(crate) struct Directory {
     offsets: Vec<(f32, f32)>,
     pref: OutlinePreference,
     loaded: bool,
+    restore_width: Option<f32>,
 }
 
 impl Directory {
@@ -22,6 +23,13 @@ impl Directory {
             self.pref = view::outline_preference();
             self.loaded = true;
         }
+    }
+
+    /// Opening the page afresh shows the directory again at its last usable width.
+    pub(crate) fn reopen(&mut self) {
+        self.load();
+        self.pref.open = true;
+        self.restore_width = None;
     }
 
     /// The width the settings outline takes from `total`, or `None` when it was dragged shut.
@@ -41,6 +49,7 @@ impl Directory {
     pub(crate) fn toggle(&mut self) {
         self.load();
         self.pref.open = !self.pref.open;
+        self.restore_width = None;
         view::save_outline_preference(&self.pref);
     }
 
@@ -69,7 +78,14 @@ impl Directory {
     /// directory just as it closes Markdown's; releasing stores the shape in the sidecar.
     pub(crate) fn resize(&mut self, ui: &mut egui::Ui, total: f32, width: f32) {
         let (drag, released) = configure::outline_divider(ui, width, total);
-        let closing = matches!(&drag, Some(OutlineDrag::Close));
+        self.apply_drag(drag, width, released);
+    }
+
+    fn apply_drag(&mut self, drag: Option<OutlineDrag>, shown_width: f32, released: bool) {
+        let closing = matches!(drag.as_ref(), Some(OutlineDrag::Close));
+        if self.restore_width.is_none() && drag.is_some() {
+            self.restore_width = Some(self.pref.width.unwrap_or(shown_width));
+        }
         if let Some(drag) = drag {
             match drag {
                 OutlineDrag::Width(width) => {
@@ -77,12 +93,13 @@ impl Directory {
                     self.pref.width = Some(width);
                 }
                 OutlineDrag::Close => {
-                    self.pref.width = Some(width);
+                    self.pref.width = self.restore_width.take().or(self.pref.width);
                     self.pref.open = false;
                 }
             }
         }
         if released || closing {
+            self.restore_width = None;
             self.loaded = true;
             view::save_outline_preference(&self.pref);
         }

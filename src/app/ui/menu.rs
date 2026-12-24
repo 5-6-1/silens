@@ -176,7 +176,7 @@ impl App {
                 .ui(ui, |ui| self.view_menu(ui, &mut action));
             self.middle_strip(ui, &mut action);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.add_space(8.0);
+                ui.add_space(2.0);
                 let gear = ui.allocate_response(egui::vec2(24.0, 24.0), egui::Sense::click());
                 if gear.hovered() {
                     ui.painter().rect_filled(gear.rect, theme::radius_sm(), theme::hover());
@@ -185,7 +185,7 @@ impl App {
                 if gear.on_hover_text(i18n::t("settings-title")).clicked() {
                     action = Some(Action::OpenSettings);
                 }
-                ui.add_space(6.0);
+                ui.add_space(1.0);
                 // No render/edit switch: picking a configuration *is* picking the side.
                 self.config_menu(ui);
                 self.readonly_notice(ui);

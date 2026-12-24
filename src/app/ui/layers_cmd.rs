@@ -99,6 +99,9 @@ impl crate::App {
     /// Keep the settings page state in step with the foreground tab.
     pub(crate) fn sync_settings_open(&mut self) {
         let open = self.is_settings_tab(self.active);
+        if open && !self.settings_page.open {
+            self.settings_page.directory.reopen();
+        }
         self.settings_page.open = open;
         let paths: Vec<std::path::PathBuf> = (0..self.tabs.len())
             .filter(|index| self.is_settings_tab(*index))

@@ -66,6 +66,36 @@ fn settings_appears_as_a_single_tab_and_yields_to_documents() {
 }
 
 #[test]
+fn opening_settings_restores_the_outline_after_a_legacy_close() {
+    let dir = std::env::temp_dir()
+        .join("silens-tests")
+        .join(format!("settings-outline-open-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let settings = dir.join("settings.conf");
+    std::fs::write(dir.join("view.conf.outline"), "open = false\nwidth = 75.9\n").unwrap();
+    crate::settings::settings::with_test_path(settings, || {
+        crate::i18n::with_locale(crate::i18n::Locale::En, || {
+            let ctx = egui::Context::default();
+            let mut app = crate::App::new();
+            app.open_settings();
+            let directory = &app.settings_page.directory;
+            assert!(directory.is_open(), "a legacy closed sidecar cannot hide the directory");
+            assert!(directory.outline_width(1100.0).is_some_and(|width| width > 150.0));
+
+            app.settings_page.directory.toggle();
+            assert!(!app.settings_page.directory.is_open());
+            app.leave_settings();
+            app.open_settings();
+            assert!(app.settings_page.directory.is_open(), "opening the page shows it again");
+            let shown = labels(&frame(&ctx, &mut app, Vec::new()));
+            assert!(shown.iter().any(|(text, _)| text == "Contents"), "{shown:?}");
+        });
+    });
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
 fn the_settings_chip_close_button_closes_only_settings() {
     crate::i18n::with_locale(crate::i18n::Locale::En, || {
         let ctx = egui::Context::default();
