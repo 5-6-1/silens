@@ -33,6 +33,14 @@ pub(crate) fn show_marked(
     }
     let mut changed = false;
     let mut marks = Vec::new();
+    for item in &document.leading {
+        match item {
+            Item::Note { text, .. } => super::settings_note::show(ui, text),
+            Item::Comment { text, .. } => comment(ui, text),
+            Item::Setting(_) => {}
+        }
+        ui.add_space(4.0);
+    }
     for (index, section) in document.sections.iter().enumerate() {
         ui.add_space(if index == 0 { 7.0 } else { 22.0 });
         let heading = ui.label(
@@ -54,6 +62,10 @@ pub(crate) fn show_marked(
                     super::settings_note::show(ui, note);
                     ui.add_space(6.0);
                 }
+                Item::Comment { text, .. } => {
+                    comment(ui, text);
+                    ui.add_space(4.0);
+                }
                 Item::Setting(setting) => {
                     changed |= setting_row(ui, draft, setting, shortcut);
                     ui.add_space(5.0);
@@ -63,6 +75,11 @@ pub(crate) fn show_marked(
     }
     ui.add_space(18.0);
     (changed, marks)
+}
+
+/// A plain handwritten comment is shown as it was written, without Markdown styling.
+fn comment(ui: &mut egui::Ui, text: &str) {
+    ui.label(egui::RichText::new(text).monospace().size(12.5).color(theme::active().text2));
 }
 
 /// One setting is one Windows-style settings card on the page's tinted paper.
@@ -150,29 +167,21 @@ fn setting_row(
             }
             SettingValue::Keys(chords) => {
                 let mut edited = chords.join(", ");
-                if let Some(binding) = super::keymap::named_by(key) {
-                    let font = egui::TextStyle::Monospace.resolve(ui.style());
-                    let measured = ui
-                        .painter()
-                        .layout_no_wrap(edited.clone(), font, egui::Color32::PLACEHOLDER)
-                        .size()
-                        .x;
-                    let width = (measured + 24.0).clamp(96.0, 240.0);
-                    let (edited_changed, controls_changed) = settings_text::document_control_with(
-                        ui,
-                        line,
-                        key,
-                        &mut edited,
-                        width,
-                        |ui| settings_shortcut::controls(ui, draft, setting, binding, shortcut),
-                    );
-                    if edited_changed {
-                        changed = draft.set_literal(line, edited.trim());
-                    }
-                    changed |= controls_changed;
-                } else if text_input(ui, line, key, &mut edited, None, None, None) {
+                let font = egui::TextStyle::Monospace.resolve(ui.style());
+                let measured = ui
+                    .painter()
+                    .layout_no_wrap(edited.clone(), font, egui::Color32::PLACEHOLDER)
+                    .size()
+                    .x;
+                let width = (measured + 24.0).clamp(96.0, 240.0);
+                let (edited_changed, controls_changed) =
+                    settings_text::document_control_with(ui, line, key, &mut edited, width, |ui| {
+                        settings_shortcut::controls(ui, draft, setting, shortcut)
+                    });
+                if edited_changed {
                     changed = draft.set_literal(line, edited.trim());
                 }
+                changed |= controls_changed;
             }
         })
     });

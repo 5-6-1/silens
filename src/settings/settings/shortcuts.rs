@@ -5,7 +5,7 @@
 
 use super::Settings;
 use crate::app::ui::keymap::{self, Binding};
-use crate::configure::conf::{Setting, SettingValue};
+use crate::configure::conf::{ConfigDocument, Item, Setting, SettingValue};
 
 pub(super) fn named(key: &str) -> Option<&'static Binding> {
     keymap::named_by(key)
@@ -38,6 +38,34 @@ pub(super) fn apply(setting: &Setting, out: &mut Settings) -> bool {
         out.keys.remove(binding.name);
     }
     true
+}
+
+/// A chord belongs to one row. Defaults and hand-written Keys rows share the same namespace,
+/// so a duplicate is reported against the later row and stops `Draft::validate` from saving.
+pub(super) fn conflicts(document: &ConfigDocument) -> Vec<super::Problem> {
+    let mut seen: Vec<(usize, &str, &str)> = Vec::new();
+    let mut problems = Vec::new();
+    for item in document.sections.iter().flat_map(|section| &section.items) {
+        let Item::Setting(setting) = item else { continue };
+        let SettingValue::Keys(chords) = &setting.value else { continue };
+        for chord in chords {
+            if let Some((line, key, _)) =
+                seen.iter().find(|(_, _, known)| keymap::same_chord(known, chord))
+            {
+                problems.push(super::Problem {
+                    line: setting.line,
+                    key: Some(setting.key.clone()),
+                    message: format!(
+                        "`{}` uses `{chord}`, already bound to `{key}` on line {line}",
+                        setting.key
+                    ),
+                });
+            } else {
+                seen.push((setting.line, &setting.key, chord));
+            }
+        }
+    }
+    problems
 }
 
 /// The keyboard section: one natural-language row per action, including currently unbound ones.

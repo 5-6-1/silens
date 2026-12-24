@@ -50,10 +50,27 @@ fn every_section_key_and_note_is_shown_as_written() {
                     Item::Setting(setting) => {
                         assert!(shown.iter().any(|label| label == &setting.key), "{}", setting.key);
                     }
+                    Item::Comment { text, .. } => {
+                        assert!(shown.iter().any(|label| label == text), "{text}");
+                    }
                 }
             }
         }
     }
+}
+
+#[test]
+fn handwritten_comments_are_shown_verbatim_including_inline_notes() {
+    let text = "# deployment checklist\n[Release]\n## Roll back safely\n# keep *stars* literal\ndry_run = true # not live yet\nretries = 3\n";
+    let mut draft = Draft::new(text.to_owned());
+    let shown = labels(&egui::Context::default(), &mut draft);
+    for expected in
+        ["# deployment checklist", "# keep *stars* literal", "# not live yet", "Roll back safely"]
+    {
+        assert!(shown.iter().any(|label| label == expected), "{expected}: {shown:?}");
+    }
+    assert!(draft.validate().is_ok(), "comments do not change the document's settings");
+    assert_eq!(draft.text(), text, "rendering a document never rewrites comments");
 }
 
 #[test]

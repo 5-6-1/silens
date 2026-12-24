@@ -9,10 +9,12 @@ pub(super) struct Raw {
     pub(super) line: usize,
     pub(super) parsed: Result<Base, String>,
     pub(super) span: Range<usize>,
+    pub(super) comment: Option<String>,
 }
 
 enum Part {
     Note { line: usize, text: String },
+    Comment { line: usize, text: String },
     Raw(Raw),
 }
 
@@ -34,7 +36,7 @@ pub(super) fn parse(source: &str) -> ConfigDocument {
         let line = index + 1;
         let content = piece.trim_end_matches('\n').trim_end_matches('\r');
         let trimmed = content.trim_start();
-        if trimmed.is_empty() || (trimmed.starts_with('#') && !trimmed.starts_with("##")) {
+        if trimmed.is_empty() {
             start += piece.len();
             continue;
         }
@@ -42,7 +44,19 @@ pub(super) fn parse(source: &str) -> ConfigDocument {
             if let Some(section) = pending.last_mut() {
                 section.parts.push(Part::Note { line, text: rest.trim_start().to_owned() });
             } else {
-                push_error(&mut doc, line, "explanation text is outside a [category]");
+                doc.leading.push(Item::Note { line, text: rest.trim_start().to_owned() });
+            }
+            start += piece.len();
+            continue;
+        }
+        if trimmed.starts_with('#') {
+            if trimmed != TYPED_HEADER {
+                let text = trimmed.to_owned();
+                if let Some(section) = pending.last_mut() {
+                    section.parts.push(Part::Comment { line, text });
+                } else {
+                    doc.leading.push(Item::Comment { line, text });
+                }
             }
             start += piece.len();
             continue;
@@ -93,7 +107,12 @@ pub(super) fn parse(source: &str) -> ConfigDocument {
                 let offset = start + eq + 1;
                 let span = offset + from..offset + to;
                 let parsed = parse_base(raw);
-                pending.last_mut().unwrap().parts.push(Part::Raw(Raw { key, line, parsed, span }));
+                let tail = rest[to..].trim();
+                let mut entry = Raw { key, line, parsed, span, comment: None };
+                if tail.starts_with('#') {
+                    entry.comment = Some(tail.to_owned());
+                }
+                pending.last_mut().unwrap().parts.push(Part::Raw(entry));
             }
             Err(message) => push_error(&mut doc, line, message),
         }
@@ -115,7 +134,7 @@ fn finish_section(section: Pending, doc: &mut ConfigDocument) -> Section {
         .iter()
         .filter_map(|part| match part {
             Part::Raw(raw) => Some(raw.key.as_str()),
-            Part::Note { .. } => None,
+            _ => None,
         })
         .collect();
     let is_attribute =
@@ -182,12 +201,16 @@ fn finish_section(section: Pending, doc: &mut ConfigDocument) -> Section {
     for part in section.parts {
         match part {
             Part::Note { line, text } => items.push(Item::Note { line, text }),
+            Part::Comment { line, text } => items.push(Item::Comment { line, text }),
             Part::Raw(raw) => {
                 if let Some(&at) = by_line.get(&raw.line)
                     && !invalid.contains(&at)
                     && !by_key.get(&raw.key).is_some_and(|&first| first != at)
                 {
                     items.push(Item::Setting(Box::new(values[at].clone())));
+                    if let Some(text) = raw.comment {
+                        items.push(Item::Comment { line: raw.line, text });
+                    }
                 }
             }
         }

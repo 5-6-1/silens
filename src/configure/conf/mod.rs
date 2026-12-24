@@ -21,9 +21,14 @@ mod tests;
 #[derive(Clone, Debug, Default)]
 pub(crate) struct ConfigDocument {
     source: String,
+    /// Notes and comments written before the first category.
+    pub(crate) leading: Vec<Item>,
     pub(crate) sections: Vec<Section>,
     pub(crate) errors: Vec<LineError>,
 }
+
+/// The magic first line of silens' own structured settings file.
+pub(crate) const TYPED_HEADER: &str = "# silens settings v2";
 
 /// One `[Category]` block. The title is shown exactly as written.
 #[derive(Clone, Debug, PartialEq)]
@@ -38,6 +43,11 @@ pub(crate) enum Item {
     Setting(Box<Setting>),
     /// A `## …` line: read-only explanatory text, shown at this position.
     Note {
+        line: usize,
+        text: String,
+    },
+    /// A plain `#` comment, shown verbatim and never interpreted as markup.
+    Comment {
         line: usize,
         text: String,
     },

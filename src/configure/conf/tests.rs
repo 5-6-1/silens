@@ -27,7 +27,7 @@ save = ctrl+s\n\
         .iter()
         .filter_map(|item| match item {
             Item::Setting(setting) => Some(setting.as_ref()),
-            Item::Note { .. } => None,
+            _ => None,
         })
         .collect();
     let keys: Vec<&str> = settings.iter().map(|setting| setting.key.as_str()).collect();
@@ -53,19 +53,31 @@ fn a_change_replaces_only_the_literal_and_keeps_everything_else() {
     let source = "[Appearance]\r\n# keep me\r\ntheme = [\"dark\", \"light\"] # pick\r\ntheme.now = dark\r\nsize = 16\r\n";
     let doc = ConfigDocument::parse(source);
     assert!(doc.errors.is_empty(), "{:?}", doc.errors);
-    let theme = match &doc.section("Appearance").unwrap().items[0] {
-        Item::Setting(setting) => setting,
-        _ => panic!("expected a setting"),
-    };
+    let theme = doc
+        .section("Appearance")
+        .unwrap()
+        .items
+        .iter()
+        .find_map(|item| match item {
+            Item::Setting(setting) => Some(setting.as_ref()),
+            _ => None,
+        })
+        .expect("expected a setting");
     let next = doc.with_literal(theme, "[\"light\", \"dark\"]");
     assert_eq!(next, source.replacen("[\"dark\", \"light\"]", "[\"light\", \"dark\"]", 1));
     let reparsed = ConfigDocument::parse(&next);
     assert!(reparsed.errors.is_empty(), "{:?}", reparsed.errors);
-    let now = match &reparsed.section("Appearance").unwrap().items[0] {
-        Item::Setting(setting) => setting.now.clone(),
-        _ => panic!("expected a setting"),
-    };
-    assert_eq!(now.as_deref(), Some("dark"));
+    let theme = reparsed
+        .section("Appearance")
+        .unwrap()
+        .items
+        .iter()
+        .find_map(|item| match item {
+            Item::Setting(setting) => Some(setting.as_ref()),
+            _ => None,
+        })
+        .expect("the theme setting");
+    assert_eq!(theme.now.as_deref(), Some("dark"));
 }
 
 #[test]
@@ -167,15 +179,18 @@ fn comments_inside_quotes_are_text_and_unknown_keys_and_dot_names_survive() {
     let source = "[T]\nnote = \"a # b\" # real comment\nfuture.key = \"kept\" # not ours\n";
     let doc = ConfigDocument::parse(source);
     assert!(doc.errors.is_empty(), "{:?}", doc.errors);
-    match &doc.section("T").unwrap().items[0] {
+    let items = &doc.section("T").unwrap().items;
+    match &items[0] {
         Item::Setting(setting) => assert_eq!(setting.value, SettingValue::Text("a # b".into())),
         _ => panic!("expected a setting"),
     }
-    match &doc.section("T").unwrap().items[1] {
+    assert!(matches!(&items[1], Item::Comment { text, .. } if text == "# real comment"));
+    match &items[2] {
         Item::Setting(setting) => assert_eq!(setting.key, "future.key"),
         _ => panic!("expected a setting"),
     }
-    assert_eq!(doc.literal(&doc.section("T").unwrap().items[1].clone().into_setting()), "\"kept\"");
+    assert!(matches!(&items[3], Item::Comment { text, .. } if text == "# not ours"));
+    assert_eq!(doc.literal(&items[2].clone().into_setting()), "\"kept\"");
 }
 
 #[test]
@@ -206,10 +221,16 @@ fn an_edited_document_saves_atomically_with_unknown_lines_intact() {
     let source = "# my choices\n[General]\nwrap = false # keep this thought\nfuture.rule = \"still here\"\n[Keys]\nsave = ctrl+s\n";
     let doc = ConfigDocument::parse(source);
     assert!(doc.errors.is_empty(), "{:?}", doc.errors);
-    let wrap = match &doc.section("General").unwrap().items[0] {
-        Item::Setting(setting) => setting,
-        _ => panic!("expected a setting"),
-    };
+    let wrap = doc
+        .section("General")
+        .unwrap()
+        .items
+        .iter()
+        .find_map(|item| match item {
+            Item::Setting(setting) => Some(setting.as_ref()),
+            _ => None,
+        })
+        .expect("expected a setting");
     let next = doc.with_literal(wrap, "true");
     let path = std::env::temp_dir().join(format!("silens-conf-{}.conf", std::process::id()));
     let _ = std::fs::remove_file(&path);
@@ -220,10 +241,17 @@ fn an_edited_document_saves_atomically_with_unknown_lines_intact() {
     assert!(saved.contains("future.rule = \"still here\""));
     let reparsed = ConfigDocument::parse(&saved);
     assert!(reparsed.errors.is_empty(), "{:?}", reparsed.errors);
-    match &reparsed.section("General").unwrap().items[0] {
-        Item::Setting(setting) => assert_eq!(setting.value, SettingValue::Bool(true)),
-        _ => panic!("expected a setting"),
-    }
+    let wrap = reparsed
+        .section("General")
+        .unwrap()
+        .items
+        .iter()
+        .find_map(|item| match item {
+            Item::Setting(setting) => Some(setting.as_ref()),
+            _ => None,
+        })
+        .expect("expected a setting");
+    assert_eq!(wrap.value, SettingValue::Bool(true));
     assert!(
         !path
             .with_file_name(format!(".{}.tmp", path.file_name().unwrap().to_str().unwrap()))
@@ -256,9 +284,9 @@ fn natural_names_bare_choices_default_and_hover_text_are_read_as_written() {
     let items = &doc.section("外观").unwrap().items;
     let settings: Vec<&Setting> = items
         .iter()
-        .map(|item| match item {
-            Item::Setting(setting) => setting.as_ref(),
-            Item::Note { .. } => panic!("no note"),
+        .filter_map(|item| match item {
+            Item::Setting(setting) => Some(setting.as_ref()),
+            _ => None,
         })
         .collect();
     let names: Vec<&str> = settings.iter().map(|setting| setting.key.as_str()).collect();
@@ -287,7 +315,7 @@ impl IntoSetting for Item {
     fn into_setting(self) -> Setting {
         match self {
             Item::Setting(setting) => *setting,
-            Item::Note { .. } => panic!("not a setting"),
+            _ => panic!("not a setting"),
         }
     }
 }

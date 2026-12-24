@@ -10,7 +10,6 @@ impl App {
     pub(crate) fn overlays(&mut self, ctx: &egui::Context) {
         self.quick_open_overlay(ctx);
         self.unsaved_card(ctx);
-        self.rename_card(ctx);
         // The replace-all confirmation sits with the others: it is a question about every file
         // the search found, not a panel.
         self.replace_card(ctx);

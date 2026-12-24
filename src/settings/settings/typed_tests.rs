@@ -185,7 +185,7 @@ fn the_settings_file_writes_one_read_only_note_per_group_in_order() {
         .flat_map(|section| &section.items)
         .filter_map(|item| match item {
             Item::Note { text, .. } => Some(text.as_str()),
-            Item::Setting(_) => None,
+            _ => None,
         })
         .collect();
     let mut wanted: Vec<String> =

@@ -132,14 +132,16 @@ pub(super) fn dropdown(
             .iter()
             .map(|label| {
                 ui.painter()
-                    .layout_no_wrap(label.clone(), font.clone(), egui::Color32::PLACEHOLDER)
+                    .layout_no_wrap(format!("▸ {label}"), font.clone(), egui::Color32::PLACEHOLDER)
                     .size()
                     .x
             })
             .fold(0.0_f32, f32::max);
-        let width = (widest + 34.0).max(response.rect.width());
+        let width = (widest + 10.0).max(response.rect.width() - 8.0);
         let row_h = 24.0;
-        let list_h = (labels.len() as f32 * row_h + 12.0).min(260.0);
+        let list_h =
+            (labels.len() as f32 * row_h + labels.len().saturating_sub(1) as f32 * 2.0 + 8.0)
+                .min(260.0);
         let gap = 4.0;
         let below = response.rect.bottom() + gap;
         let y = if below + list_h <= screen.bottom() {
@@ -151,22 +153,27 @@ pub(super) fn dropdown(
             .order(egui::Order::Foreground)
             .fixed_pos(egui::pos2(response.rect.left(), y))
             .show(ui.ctx(), |ui| {
-                egui::Frame::popup(ui.style()).show(ui, |ui| {
-                    ui.set_min_width(width);
-                    egui::ScrollArea::vertical().max_height(252.0).show(ui, |ui| {
-                        for (index, label) in labels.iter().enumerate() {
-                            let check = if index == memory.active { "▸ " } else { "   " };
-                            let text = format!("{check}{label}");
-                            let row = ui.add(
-                                egui::Button::selectable(selected == Some(index), text)
-                                    .min_size(egui::vec2(width - 4.0, row_h)),
-                            );
-                            if row.clicked() {
-                                picked = Some(index);
+                egui::Frame::popup(ui.style()).inner_margin(egui::Margin::symmetric(4, 4)).show(
+                    ui,
+                    |ui| {
+                        ui.spacing_mut().button_padding = egui::vec2(4.0, 2.0);
+                        ui.spacing_mut().item_spacing.y = 2.0;
+                        ui.set_min_width(width);
+                        egui::ScrollArea::vertical().max_height(252.0).show(ui, |ui| {
+                            for (index, label) in labels.iter().enumerate() {
+                                let check = if index == memory.active { "▸ " } else { "   " };
+                                let text = format!("{check}{label}");
+                                let row = ui.add(
+                                    egui::Button::selectable(selected == Some(index), text)
+                                        .min_size(egui::vec2(width - 4.0, row_h)),
+                                );
+                                if row.clicked() {
+                                    picked = Some(index);
+                                }
                             }
-                        }
-                    });
-                });
+                        });
+                    },
+                );
             });
         popup_rect = area.response.rect;
     }

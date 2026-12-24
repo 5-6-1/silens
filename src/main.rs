@@ -96,12 +96,10 @@ pub(crate) struct App {
     pub(crate) outline_width: f32,
     /// Tab being renamed in place: (index, buffer).
     pub(crate) renaming: Option<(usize, String)>,
-    /// Whether the rename card's text is still the placeholder the reader has not typed over.
+    /// Whether the in-place rename field still holds the old name selected for replacement.
     pub(crate) rename_fresh: bool,
     /// The extension the renamed tab keeps when the reader types no new one.
     pub(crate) rename_ext: Option<String>,
-    /// What the reader answered on the rename card, read before the body sees the keys.
-    pub(crate) rename_go: Option<bool>,
     /// The link dialog's answer so far: what the link says, and where it points.
     /// Close that is waiting for the unsaved-changes answer.
     pub(crate) pending: Option<Pending>,
@@ -221,7 +219,6 @@ impl App {
             renaming: None,
             rename_fresh: false,
             rename_ext: None,
-            rename_go: None,
             pending: None,
             notice: None,
             notices: app::notice_log::NoticeLog::default(),

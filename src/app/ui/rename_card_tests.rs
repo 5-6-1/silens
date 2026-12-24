@@ -1,175 +1,160 @@
-//! The rename card: it is visible, it owns the keyboard, and Enter commits.
+//! Renaming in place: a real field inside the active tab chip, not a floating dialog.
 
 use egui::{Event, Key, Modifiers};
 
-fn frame(events: Vec<Event>, mut step: impl FnMut(&egui::Context)) {
-    let ctx = egui::Context::default();
-    let input = egui::RawInput { events, ..Default::default() };
-    let _ = crate::test_frame::run(&ctx, input, |ui| step(ui.ctx()));
+fn frame(ctx: &egui::Context, app: &mut crate::App, events: Vec<Event>) -> egui::FullOutput {
+    let input = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1100.0, 800.0))),
+        focused: true,
+        events,
+        ..Default::default()
+    };
+    crate::test_frame::run(ctx, input, |ui| app.frame_body(ui))
 }
 
 fn key(key: Key) -> Event {
     Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE }
 }
 
-/// While the card is up, every key is taken: renaming used to type into the document as well.
-#[test]
-fn renaming_takes_the_keys() {
-    let mut app = crate::App::new();
-    app.tabs.push(crate::Document::untitled());
-    app.state.push(crate::TabState {
-        edit: crate::TabEdit {
-            editor: Some(crate::app::doc::Doc::new("text".to_owned())),
-            ..crate::TabEdit::default()
-        },
-        ..crate::TabState::default()
-    });
-    app.active = 0;
-    app.renaming = Some((0, "text".to_owned()));
-    let mut left = 0;
-    frame(vec![Event::Text("x".to_owned()), key(Key::Enter)], |ctx| {
-        assert!(app.rename_keys(ctx), "the card takes the keyboard");
-        left = ctx.input(|input| {
-            input.events.iter().filter(|event| !matches!(event, Event::WindowFocused(_))).count()
-        });
-    });
-    assert_eq!(left, 0, "nothing is left for the body: {left}");
-    assert_eq!(app.rename_go, Some(true), "Enter says commit");
+fn text(text: &str) -> Event {
+    Event::Text(text.to_owned())
 }
 
-/// Esc says cancel, and the document is untouched either way.
-#[test]
-fn escape_cancels_a_rename() {
-    let mut app = crate::App::new();
-    app.tabs.push(crate::Document::untitled());
-    app.state.push(crate::TabState::default());
-    app.active = 0;
-    app.renaming = Some((0, "old".to_owned()));
-    frame(vec![key(Key::Escape)], |ctx| {
-        app.rename_keys(ctx);
-    });
-    assert_eq!(app.rename_go, Some(false), "Esc says cancel");
-    assert!(app.renaming.is_some(), "the card waits for its answer to be applied");
+fn scratch(name: &str) -> std::path::PathBuf {
+    let dir =
+        std::env::temp_dir().join("silens-tests").join(format!("{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a scratch folder");
+    dir
 }
 
-/// Without a card the keys are left exactly as they are.
-#[test]
-fn no_card_means_no_interference() {
+fn app_with(name: &str, file: &str, body: &str) -> (crate::App, std::path::PathBuf) {
+    let dir = scratch(name);
+    let path = dir.join(file);
+    std::fs::write(&path, body).expect("a file");
     let mut app = crate::App::new();
-    let mut left = 0;
-    frame(vec![Event::Text("x".to_owned())], |ctx| {
-        assert!(!app.rename_keys(ctx));
-        left = ctx.input(|input| input.events.len());
-    });
-    assert_eq!(left, 1, "the text stays for the document");
+    app.open(path.clone());
+    app.active = 0;
+    app.begin_rename(0);
+    (app, dir)
 }
 
-/// The card applies the letters itself: a rename field whose focus the drawn page steals between
-/// frames used to swallow everything, and Enter committed the old name unchanged.
+fn field_id(index: usize) -> egui::Id {
+    egui::Id::unique(("tab-rename-field", index))
+}
+
+fn strings(output: &egui::FullOutput) -> Vec<String> {
+    fn walk(shape: &egui::epaint::Shape, out: &mut Vec<String>) {
+        match shape {
+            egui::epaint::Shape::Text(text) => out.push(text.galley.text().to_owned()),
+            egui::epaint::Shape::Vec(shapes) => {
+                for shape in shapes {
+                    walk(shape, out);
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    for clipped in &output.shapes {
+        walk(&clipped.shape, &mut out);
+    }
+    out
+}
+
+/// The name is edited in the chip itself by a focused field that paints its text.
 #[test]
-fn the_card_applies_what_is_typed() {
-    let mut app = crate::App::new();
-    app.tabs.push(crate::Document::untitled());
-    app.state.push(crate::TabState::default());
-    app.active = 0;
-    app.renaming = Some((0, "old".to_owned()));
-    app.rename_fresh = true;
-    frame(vec![Event::Text("n".to_owned())], |ctx| {
-        app.rename_keys(ctx);
-    });
+fn the_tab_holds_a_focused_visible_field_not_a_modal() {
+    let (mut app, _dir) = app_with("inline-focus", "note.txt", "body\n");
+    let ctx = egui::Context::default();
+    let output = frame(&ctx, &mut app, vec![]);
+    assert!(ctx.memory(|memory| memory.has_focus(field_id(0))), "the inline field has the keys");
+    let painted = strings(&output);
+    assert!(
+        painted.iter().any(|text| text == "note"),
+        "the live field paints the name: {painted:?}"
+    );
+    assert!(
+        !painted.iter().any(|text| text.as_str() == crate::i18n::t("rename")),
+        "no dialog title"
+    );
+    assert!(
+        !painted.iter().any(|text| text.as_str() == crate::i18n::t("rename-enter")),
+        "no dialog button"
+    );
+    assert!(app.renaming.is_some());
+}
+
+/// The old stem starts selected, so typing replaces it at once, then editing continues normally.
+#[test]
+fn typing_replaces_the_selected_stem_then_edits_it() {
+    let (mut app, _dir) = app_with("inline-typing", "old.txt", "body\n");
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut app, vec![]);
+    frame(&ctx, &mut app, vec![text("n")]);
     assert_eq!(app.renaming.as_ref().map(|(_, name)| name.as_str()), Some("n"));
-    frame(vec![Event::Text("ew".to_owned())], |ctx| {
-        app.rename_keys(ctx);
-    });
+    frame(&ctx, &mut app, vec![text("ew"), key(Key::Backspace), text("w")]);
     assert_eq!(app.renaming.as_ref().map(|(_, name)| name.as_str()), Some("new"));
 }
 
-/// Backspace takes one letter back, the same way a field would.
+/// Enter commits the field, moves the file and keeps the old extension when none was typed.
 #[test]
-fn backspace_takes_a_letter_back() {
-    let mut app = crate::App::new();
-    app.tabs.push(crate::Document::untitled());
-    app.state.push(crate::TabState::default());
-    app.active = 0;
-    app.renaming = Some((0, "ab".to_owned()));
-    app.rename_fresh = false;
-    frame(vec![key(Key::Backspace)], |ctx| {
-        app.rename_keys(ctx);
-    });
-    assert_eq!(app.renaming.as_ref().map(|(_, name)| name.as_str()), Some("a"));
-}
-
-/// A whole frame: the card opens, Enter is pressed, the tab is renamed.
-#[test]
-fn enter_commits_the_name() {
-    let dir = std::env::temp_dir().join("silens-rename-frame");
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("a folder");
-    let file = dir.join("old.txt");
-    std::fs::write(&file, "word\n").expect("a file");
-    let mut app = crate::App::new();
-    app.open(file.clone());
-    app.active = 0;
-    app.renaming = Some((0, "renamed.txt".to_owned()));
+fn enter_commits_an_inline_rename_and_does_not_touch_the_document() {
+    let (mut app, dir) = app_with("inline-enter", "old.txt", "body\n");
     let ctx = egui::Context::default();
-    let input = egui::RawInput { events: vec![key(Key::Enter)], ..Default::default() };
-    let _ = crate::test_frame::run(&ctx, input, |ui| {
-        let ctx = ui.ctx();
-        app.handle_keys(ctx);
-        assert_eq!(app.rename_go, Some(true), "enter asked to commit");
-        app.rename_card(ctx);
-    });
-    assert!(app.renaming.is_none(), "the card closed");
-    assert_eq!(app.tabs[0].name(), "renamed.txt", "the name was taken");
-    assert!(dir.join("renamed.txt").exists(), "the file on disk moved too");
+    frame(&ctx, &mut app, vec![]);
+    frame(&ctx, &mut app, vec![text("renamed"), key(Key::Enter)]);
+    assert!(app.renaming.is_none(), "the field closes after Enter");
+    assert_eq!(app.tabs[0].name(), "renamed.txt", "the new stem keeps the suffix");
+    assert!(!dir.join("old.txt").exists());
+    assert!(dir.join("renamed.txt").exists(), "the disk name moved too");
+    assert_eq!(
+        app.state[0].edit.editor.as_ref().expect("an editor").text(),
+        "body\n",
+        "the rename text never reached the document"
+    );
 }
 
-/// The card's field takes the focus, so what is typed lands in it.
+/// Escape withdraws the edit: the tab and the disk keep their old name.
 #[test]
-fn the_field_takes_the_focus_and_the_letters() {
-    let mut app = crate::App::new();
-    app.tabs.push(crate::Document::untitled());
-    app.state.push(crate::TabState::default());
-    app.active = 0;
-    app.renaming = Some((0, "old".to_owned()));
+fn escape_cancels_an_inline_rename() {
+    let (mut app, dir) = app_with("inline-escape", "old.txt", "body\n");
     let ctx = egui::Context::default();
-    for _ in 0..3 {
-        let input = egui::RawInput::default();
-        let _ = crate::test_frame::run(&ctx, input, |ui| {
-            let ctx = ui.ctx();
-            app.handle_keys(ctx);
-            app.rename_card(ctx);
-        });
-        eprintln!("focused = {:?}", ctx.memory(|m| m.focused()));
-    }
-    let input = egui::RawInput { events: vec![Event::Text("n".to_owned())], ..Default::default() };
-    let _ = crate::test_frame::run(&ctx, input, |ui| {
-        let ctx = ui.ctx();
-        app.handle_keys(ctx);
-        app.rename_card(ctx);
-    });
-    assert_eq!(app.renaming.as_ref().map(|(_, name)| name.as_str()), Some("oldn"));
+    frame(&ctx, &mut app, vec![]);
+    frame(&ctx, &mut app, vec![text("new")]);
+    frame(&ctx, &mut app, vec![key(Key::Escape)]);
+    assert!(app.renaming.is_none(), "Escape closes the field");
+    assert_eq!(app.tabs[0].name(), "old.txt");
+    assert!(dir.join("old.txt").exists());
+    assert!(!dir.join("new.txt").exists());
+    assert_eq!(app.state[0].edit.editor.as_ref().expect("an editor").text(), "body\n");
 }
 
-/// The extension rides along: typing a bare stem keeps the tab a Markdown note.
+/// Backspace edits the real field; an empty Enter does not rename and keeps the field focused.
 #[test]
-fn the_extension_stays_unless_a_new_one_is_typed() {
-    let dir = std::env::temp_dir().join("silens-rename-ext");
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("a folder");
-    let file = dir.join("note.md");
-    std::fs::write(&file, "word\n").expect("a file");
-    let mut app = crate::App::new();
-    app.open(file);
-    app.active = 0;
-    app.begin_rename(0);
-    assert_eq!(app.renaming.as_ref().map(|(_, name)| name.as_str()), Some("note"));
-    frame(vec![Event::Text("other".to_owned())], |ctx| {
-        app.rename_keys(ctx);
-    });
-    frame(vec![key(Key::Enter)], |ctx| {
-        app.handle_keys(ctx);
-        app.rename_card(ctx);
-    });
-    assert!(dir.join("other.md").exists(), "the note kept its suffix");
+fn backspace_clears_the_selection_and_empty_enter_stays_in_the_field() {
+    let (mut app, _dir) = app_with("inline-backspace", "old.txt", "body\n");
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut app, vec![]);
+    frame(&ctx, &mut app, vec![key(Key::Backspace)]);
+    assert_eq!(app.renaming.as_ref().map(|(_, name)| name.as_str()), Some(""));
+    frame(&ctx, &mut app, vec![key(Key::Enter)]);
+    assert!(app.renaming.is_some(), "an empty name is not committed");
+    assert_eq!(app.tabs[0].name(), "old.txt");
+    frame(&ctx, &mut app, vec![text("draft")]);
+    assert_eq!(app.renaming.as_ref().map(|(_, name)| name.as_str()), Some("draft"));
+    frame(&ctx, &mut app, vec![key(Key::Enter)]);
+    assert_eq!(app.tabs[0].name(), "draft.txt");
+}
+
+/// A typed dot replaces the old suffix rather than appending it a second time.
+#[test]
+fn a_typed_extension_is_the_one_that_is_used() {
+    let (mut app, dir) = app_with("inline-extension", "note.md", "body\n");
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut app, vec![]);
+    frame(&ctx, &mut app, vec![text("memo.txt"), key(Key::Enter)]);
+    assert_eq!(app.tabs[0].name(), "memo.txt");
+    assert!(dir.join("memo.txt").exists());
+    assert!(!dir.join("memo.txt.md").exists());
 }

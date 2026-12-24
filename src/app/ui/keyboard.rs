@@ -1,7 +1,7 @@
 //! Which input target owns the keyboard, and the document target's key table.
 //!
 //! The window used to decide by peeking at egui focus and mode in several places. Now one
-//! explicit target is chosen per frame: an open card, the palette, the settings page, or the
+//! explicit target is chosen per frame: an open dialog, the palette, the settings page, or the
 //! document. The chosen target handles its keys and the rest of the shell stays out of the way.
 
 use crate::*;
@@ -39,9 +39,8 @@ impl App {
             KeyTarget::Pending => {
                 let _ = self.pending_keys(ctx);
             }
-            KeyTarget::Rename => {
-                let _ = self.rename_keys(ctx);
-            }
+            // The inline tab field is an egui widget and consumes its own keys while drawing.
+            KeyTarget::Rename => {}
             KeyTarget::Quick => self.quick_take_typing(ctx),
             KeyTarget::Settings => self.settings_keys(ctx),
             KeyTarget::Document => self.document_keys(ctx),

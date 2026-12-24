@@ -14,7 +14,7 @@ use std::path::PathBuf;
 #[path = "shortcuts.rs"]
 mod shortcuts;
 
-const HEADER: &str = "# silens settings v2";
+use crate::configure::conf::TYPED_HEADER as HEADER;
 
 pub(super) fn is_typed(text: &str) -> bool {
     text.trim_start().starts_with(HEADER)
@@ -138,6 +138,7 @@ pub(crate) fn diagnose(text: &str) -> Vec<Problem> {
             }
         }
     }
+    problems.extend(shortcuts::conflicts(&document));
     problems
 }
 

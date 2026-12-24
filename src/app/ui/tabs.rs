@@ -51,6 +51,10 @@ impl App {
         let mut switch_to = None;
         let mut close = None;
         let mut plus_clicked = false;
+        // Taken out of `self` for the duration of the strip: the text field edits the buffer
+        // directly, and the tab responses still need `self` for menus and callbacks.
+        let mut editing = self.renaming.take();
+        let mut renamed = None;
 
         // Tabs scroll horizontally when they overflow; the "+" is part of that
         // same flow, so it always sits right after the last tab.
@@ -79,6 +83,7 @@ impl App {
                     for index in 0..self.tabs.len() {
                         let path = self.path_of(index);
                         let has_file = self.has_file_path(index);
+                        let editing_here = editing.as_ref().is_some_and(|(i, _)| *i == index);
                         // An image names itself with an empty string, so the tab used to draw a
                         // colour bar and nothing else. The file name is what the reader wants.
                         let mut title = self.tabs[index].name().to_owned();
@@ -99,10 +104,17 @@ impl App {
                         // Measured, not guessed from the character count: 7.6 points per
                         // character is a Latin average, so a name with CJK in it ran under the
                         // close button and the type badge.
+                        let measured = if editing_here {
+                            editing.as_ref().map_or(title.as_str(), |(_, name)| {
+                                if name.is_empty() { " " } else { name.as_str() }
+                            })
+                        } else {
+                            title.as_str()
+                        };
                         let title_w = ui.ctx().fonts_mut(|fonts| {
                             fonts
                                 .layout_no_wrap(
-                                    title.clone(),
+                                    measured.to_owned(),
                                     egui::FontId::proportional(12.5),
                                     egui::Color32::WHITE,
                                 )
@@ -113,7 +125,7 @@ impl App {
                         let (rect, response) =
                             ui.allocate_exact_size(egui::vec2(width, 26.0), egui::Sense::click());
 
-                        if active {
+                        if active || editing_here {
                             theme::paint_chip(
                                 ui.painter(),
                                 rect,
@@ -122,34 +134,37 @@ impl App {
                             ui.painter().rect_stroke(
                                 rect,
                                 theme::radius_sm(),
-                                egui::Stroke::new(1.0, theme::border()),
+                                egui::Stroke::new(
+                                    1.0,
+                                    if editing_here { theme::accent() } else { theme::border() },
+                                ),
                                 egui::StrokeKind::Inside,
                             );
                         } else if response.hovered() {
                             theme::paint_chip(ui.painter(), rect, theme::hover());
                         }
 
-                        if response.double_clicked() {
+                        if !editing_here && response.double_clicked() {
                             self.begin_rename(index);
                         }
-                        response.context_menu(|ui| {
-                            if has_file && ui.button(i18n::t("tab-copy-path")).clicked() {
-                                self.copy_file_path(ui.ctx(), index);
-                                ui.close();
-                            }
-                            if ui.button(i18n::t("tab-rename")).clicked() {
-                                self.begin_rename(index);
-                                ui.close();
-                            }
-                            if ui.button(i18n::t("tab-close")).clicked() {
-                                close = Some(index);
-                                ui.close();
-                            }
-                        });
+                        if !editing_here {
+                            response.context_menu(|ui| {
+                                if has_file && ui.button(i18n::t("tab-copy-path")).clicked() {
+                                    self.copy_file_path(ui.ctx(), index);
+                                    ui.close();
+                                }
+                                if ui.button(i18n::t("tab-rename")).clicked() {
+                                    self.begin_rename(index);
+                                    ui.close();
+                                }
+                                if ui.button(i18n::t("tab-close")).clicked() {
+                                    close = Some(index);
+                                    ui.close();
+                                }
+                            });
+                        }
 
-                        // Renaming happens on a card of its own (`rename_card`): the field that
-                        // used to live here was invisible on the chip and let every key through to
-                        // the document behind it.
+                        // The type bar stays visible while the title itself becomes a real field.
                         {
                             // The type bar, then the title, then the extension: a
                             // glance tells code from prose without reading the name.
@@ -164,24 +179,42 @@ impl App {
                                 1.0,
                                 kind,
                             );
-                            ui.painter().text(
-                                rect.left_center() + egui::vec2(18.0, 0.0),
-                                egui::Align2::LEFT_CENTER,
-                                &title,
-                                egui::FontId::proportional(12.5),
-                                if active { theme::text() } else { theme::text2() },
-                            );
-                            if let Some(extension) = &extension {
+                            if !editing_here {
                                 ui.painter().text(
-                                    rect.right_center() - egui::vec2(30.0, 0.0),
-                                    egui::Align2::RIGHT_CENTER,
-                                    extension,
-                                    egui::FontId::proportional(9.5),
-                                    theme::text3(),
+                                    rect.left_center() + egui::vec2(18.0, 0.0),
+                                    egui::Align2::LEFT_CENTER,
+                                    &title,
+                                    egui::FontId::proportional(12.5),
+                                    if active { theme::text() } else { theme::text2() },
                                 );
+                                if let Some(extension) = &extension {
+                                    ui.painter().text(
+                                        rect.right_center() - egui::vec2(30.0, 0.0),
+                                        egui::Align2::RIGHT_CENTER,
+                                        extension,
+                                        egui::FontId::proportional(9.5),
+                                        theme::text3(),
+                                    );
+                                }
                             }
                         }
-                        if dirty {
+                        if editing_here && let Some((_, name)) = editing.as_mut() {
+                            let edit_area = egui::Rect::from_min_max(
+                                rect.left_top() + egui::vec2(16.0, 3.0),
+                                rect.right_bottom() - egui::vec2(27.0, 3.0),
+                            );
+                            let outcome = super::rename_card::rename_field(
+                                ui,
+                                index,
+                                edit_area,
+                                name,
+                                &mut self.rename_fresh,
+                            );
+                            if outcome != super::rename_card::RenameOutcome::Continue {
+                                renamed = Some((index, outcome));
+                            }
+                        }
+                        if dirty && !editing_here {
                             ui.painter().circle_filled(
                                 rect.left_center() + egui::vec2(width - 32.0, 0.0),
                                 2.5,
@@ -213,7 +246,7 @@ impl App {
                             if close_response.hovered() { theme::card() } else { theme::text3() },
                         );
                         close_response.clone().on_hover_text(i18n::t("menu-close-tab"));
-                        if !path.is_empty() {
+                        if !path.is_empty() && !editing_here {
                             response.clone().on_hover_ui(|ui| {
                                 ui.label(egui::RichText::new(&path).size(11.5).monospace());
                                 if has_file {
@@ -253,6 +286,26 @@ impl App {
             },
         );
 
+        if let Some((index, outcome)) = renamed {
+            let name = editing.as_ref().map(|(_, name)| name.clone()).unwrap_or_default();
+            self.rename_fresh = false;
+            match outcome {
+                super::rename_card::RenameOutcome::Cancel => editing = None,
+                super::rename_card::RenameOutcome::Commit if name.trim().is_empty() => {
+                    // An empty name cannot replace the file; keep the field alive and selected.
+                    self.rename_fresh = true;
+                }
+                super::rename_card::RenameOutcome::Commit => {
+                    let target = self.rename_target(name.trim());
+                    self.apply_rename(index, target);
+                    editing = None;
+                }
+                super::rename_card::RenameOutcome::Continue => {}
+            }
+        }
+        if self.renaming.is_none() && editing.is_some() {
+            self.renaming = editing;
+        }
         if plus_clicked {
             self.new_untitled();
         }

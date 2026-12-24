@@ -93,6 +93,67 @@ fn chosen(app: &crate::App, key: &str) -> String {
 }
 
 #[test]
+fn the_list_hugs_its_widest_option_instead_of_the_page() {
+    let ctx = egui::Context::default();
+    let mut app = crate::App::new();
+    crate::i18n::with_locale(crate::i18n::Locale::En, || {
+        app.open_settings();
+        let _ = frame(&ctx, &mut app, Vec::new());
+        let _ = frame(&ctx, &mut app, Vec::new());
+        let output = frame(&ctx, &mut app, Vec::new());
+        let at = text_position(&output, "auto  ▾").unwrap();
+        click(&ctx, &mut app, at);
+        let opened = frame(&ctx, &mut app, Vec::new());
+        let mut texts = Vec::new();
+        let mut rects = Vec::new();
+        fn walk(
+            shape: &egui::epaint::Shape, texts: &mut Vec<(String, egui::Rect)>,
+            rects: &mut Vec<egui::Rect>,
+        ) {
+            match shape {
+                egui::epaint::Shape::Text(t) => texts
+                    .push((t.galley.text().to_owned(), t.galley.rect.translate(t.pos.to_vec2()))),
+                egui::epaint::Shape::Rect(r) => rects.push(r.rect),
+                egui::epaint::Shape::Vec(v) => {
+                    for shape in v {
+                        walk(shape, texts, rects);
+                    }
+                }
+                _ => {}
+            }
+        }
+        for clipped in &opened.shapes {
+            walk(&clipped.shape, &mut texts, &mut rects);
+        }
+        let options: Vec<_> = texts
+            .iter()
+            .filter(|(text, _)| {
+                ["▸ auto", "   glow", "   wgpu", "   software"].contains(&text.as_str())
+            })
+            .map(|(_, rect)| *rect)
+            .collect();
+        assert_eq!(options.len(), 4, "all four renderer options are drawn");
+        let text_box = options.iter().fold(Rect::NOTHING, |all, rect| all.union(*rect));
+        let popup = rects
+            .iter()
+            .filter(|rect| rect.width() < 200.0 && rect.contains_rect(text_box))
+            .min_by(|a, b| a.min.x.total_cmp(&b.min.x))
+            .expect("the painted popup around the options");
+        let left = text_box.min.x - popup.min.x;
+        let right = popup.max.x - text_box.max.x;
+        assert!(left <= 12.0, "only a little room before the longest option: {left}");
+        assert!(right <= 12.0, "only a little room after the longest option: {right}");
+        assert!(
+            popup.width() <= text_box.width() + 24.0,
+            "the list is sized to its content: {} vs {}",
+            popup.width(),
+            text_box.width()
+        );
+        assert!(popup.max.x <= 901.0, "the list stays inside the right screen edge");
+    });
+}
+
+#[test]
 fn a_choice_opens_a_list_and_arrow_enter_picks_it() {
     let ctx = egui::Context::default();
     let mut app = crate::App::new();

@@ -1,21 +1,24 @@
-//! Recording a shortcut edits the settings draft; nothing is applied until the file is saved.
+//! Recording a shortcut edits one Keys row of the draft; nothing is applied until the file is saved.
+//!
+//! The row is the unit, not a built-in action: a hand-written binding gets the same recorder and
+//! the same conflict rules as a menu shortcut.
 
-use super::keymap::{self, Binding};
-use crate::configure::conf::{Item, Setting, SettingValue};
+use super::keymap;
+use crate::configure::conf::{ConfigDocument, Item, Setting, SettingValue};
 use crate::settings::settings::draft::Draft;
 use crate::{i18n, theme};
 
 #[derive(Clone)]
 struct Pending {
-    action: String,
-    other: String,
+    action: usize,
+    other: usize,
     chord: String,
 }
 
 /// Where the keyboard recorder is: waiting for a chord, or waiting for a conflict decision.
 #[derive(Default)]
 pub(crate) struct Recorder {
-    listening: Option<String>,
+    listening: Option<usize>,
     pending: Option<Pending>,
     changed: bool,
 }
@@ -30,44 +33,57 @@ impl Recorder {
     }
 }
 
-fn setting_line(draft: &Draft, binding: &Binding) -> Option<usize> {
-    draft.document().sections.into_iter().flat_map(|section| section.items).find_map(|item| {
+fn key_at(document: &ConfigDocument, line: usize) -> Option<String> {
+    document.sections.iter().flat_map(|section| &section.items).find_map(|item| {
         let Item::Setting(setting) = item else { return None };
-        (keymap::named_by(&setting.key).is_some_and(|named| named.name == binding.name))
-            .then_some(setting.line)
+        (setting.line == line).then(|| setting.key.clone())
     })
 }
 
-fn chords_in(draft: &Draft, binding: &Binding) -> Vec<String> {
-    for section in draft.document().sections {
-        for item in section.items {
-            let Item::Setting(setting) = item else { continue };
-            if !keymap::named_by(&setting.key).is_some_and(|named| named.name == binding.name) {
-                continue;
-            }
-            if let SettingValue::Keys(chords) = setting.value {
-                return chords;
-            }
+fn chords_at(document: &ConfigDocument, line: usize) -> Option<Vec<String>> {
+    document.sections.iter().flat_map(|section| &section.items).find_map(|item| {
+        let Item::Setting(setting) = item else { return None };
+        if setting.line != line {
+            return None;
         }
-    }
-    keymap::effective_chords(binding, None)
-}
-
-fn set_chords(draft: &mut Draft, binding: &Binding, chords: &[String]) -> bool {
-    let Some(line) = setting_line(draft, binding) else { return false };
-    let literal = if let Some(replacement) = keymap::override_chords(binding, chords) {
-        replacement
-    } else {
-        keymap::chord_literal(&keymap::effective_chords(binding, None))
-    };
-    draft.set_literal(line, &literal)
-}
-
-fn conflict(draft: &Draft, target: &Binding, chord: &str) -> Option<&'static Binding> {
-    keymap::BINDABLE.iter().find(|other| {
-        other.name != target.name
-            && chords_in(draft, other).iter().any(|known| keymap::same_chord(known, chord))
+        match &setting.value {
+            SettingValue::Keys(chords) => Some(chords.clone()),
+            _ => None,
+        }
     })
+}
+
+fn literal_for(key: &str, chords: &[String]) -> String {
+    if let Some(binding) = keymap::named_by(key)
+        && let Some(replacement) = keymap::override_chords(binding, chords)
+    {
+        return replacement;
+    }
+    keymap::chord_literal(chords)
+}
+
+fn write_chords(draft: &mut Draft, line: usize, key: &str, chords: &[String]) -> bool {
+    draft.set_literal(line, &literal_for(key, chords))
+}
+
+/// Every other Keys row that already uses `chord`. Built-in and hand-written actions share it.
+fn conflicts(document: &ConfigDocument, target: usize, chord: &str) -> Vec<usize> {
+    document
+        .sections
+        .iter()
+        .flat_map(|section| &section.items)
+        .filter_map(|item| match item {
+            Item::Setting(setting) if setting.line != target => match &setting.value {
+                SettingValue::Keys(chords)
+                    if chords.iter().any(|known| keymap::same_chord(known, chord)) =>
+                {
+                    Some(setting.line)
+                }
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect()
 }
 
 /// Consume this frame's keyboard events while recording; a conflict waits for its buttons.
@@ -95,91 +111,100 @@ pub(crate) fn capture(recorder: &mut Recorder, draft: &mut Option<Draft>, ctx: &
     if recorder.pending.is_some() {
         return;
     }
-    let Some(name) = recorder.listening.clone() else { return };
+    let Some(line) = recorder.listening else { return };
     let Some(chord) = keymap::chord_text(key, modifiers) else { return };
-    let Some(binding) = keymap::binding(&name) else {
-        recorder.listening = None;
-        return;
-    };
     let Some(draft) = draft.as_mut() else {
         recorder.listening = None;
         return;
     };
-    if chords_in(draft, binding).iter().any(|known| keymap::same_chord(known, &chord)) {
+    let document = draft.document();
+    let Some(written) = chords_at(&document, line) else {
+        recorder.listening = None;
+        return;
+    };
+    if written.iter().any(|known| keymap::same_chord(known, &chord)) {
         recorder.listening = None;
         return;
     }
     recorder.listening = None;
-    if let Some(other) = conflict(draft, binding, &chord) {
-        recorder.pending =
-            Some(Pending { action: binding.name.to_owned(), other: other.name.to_owned(), chord });
-    } else {
-        recorder.changed |= set_chords(draft, binding, std::slice::from_ref(&chord));
+    let others = conflicts(&document, line, &chord);
+    if let Some(&other) = others.first() {
+        recorder.pending = Some(Pending { action: line, other, chord });
+    } else if let Some(key) = key_at(&document, line) {
+        recorder.changed |= write_chords(draft, line, &key, std::slice::from_ref(&chord));
     }
 }
 
 fn replacement(draft: &mut Draft, pending: &Pending) -> bool {
-    let (Some(target), Some(other)) =
-        (keymap::binding(&pending.action), keymap::binding(&pending.other))
-    else {
-        return false;
-    };
-    let remaining: Vec<String> = chords_in(draft, other)
-        .into_iter()
-        .filter(|known| !keymap::same_chord(known, &pending.chord))
-        .collect();
-    let mut changed = set_chords(draft, target, std::slice::from_ref(&pending.chord));
-    changed |= set_chords(draft, other, &remaining);
+    let document = draft.document();
+    let Some(key) = key_at(&document, pending.action) else { return false };
+    let others = conflicts(&document, pending.action, &pending.chord);
+    let mut changed =
+        write_chords(draft, pending.action, &key, std::slice::from_ref(&pending.chord));
+    for line in others {
+        let Some(other_key) = key_at(&document, line) else { continue };
+        let Some(chords) = chords_at(&document, line) else { continue };
+        let remaining: Vec<String> =
+            chords.into_iter().filter(|known| !keymap::same_chord(known, &pending.chord)).collect();
+        changed |= write_chords(draft, line, &other_key, &remaining);
+    }
     changed
 }
 
-/// Record / clear buttons and the inline conflict prompt for one shortcut row.
+fn label(key: &str) -> String {
+    keymap::named_by(key).map_or_else(|| key.to_owned(), |binding| i18n::t(binding.label))
+}
+
+/// Record / clear buttons and the inline conflict prompt for one Keys row.
 pub(crate) fn controls(
-    ui: &mut egui::Ui, draft: &mut Draft, setting: &Setting, binding: &Binding,
-    recorder: &mut Recorder,
+    ui: &mut egui::Ui, draft: &mut Draft, setting: &Setting, recorder: &mut Recorder,
 ) -> bool {
     let SettingValue::Keys(chords) = &setting.value else { return false };
+    let line = setting.line;
     let mut changed = false;
-    let listening = recorder.listening.as_deref() == Some(binding.name);
-    let pending = recorder.pending.clone().filter(|pending| pending.action == binding.name);
+    let listening = recorder.listening == Some(line);
+    let pending = recorder.pending.clone().filter(|pending| pending.action == line);
     // The caller puts this inside the shortcut field's right-to-left row, so everything drawn
     // here stays beside the shortcut instead of adding another line to the card.
     if listening {
         ui.label(i18n::t("settings-shortcut-listening"));
     } else if pending.is_none() {
-        if keymap::override_chords(binding, chords).is_some()
-            && ui.small_button(i18n::t("settings-shortcut-clear")).clicked()
-        {
-            changed |= set_chords(draft, binding, &[]);
+        let customized = match keymap::named_by(&setting.key) {
+            Some(binding) => keymap::override_chords(binding, chords).is_some(),
+            None => !chords.is_empty(),
+        };
+        if customized && ui.small_button(i18n::t("settings-shortcut-clear")).clicked() {
+            changed |= write_chords(draft, line, &setting.key, &[]);
             recorder.pending = None;
         }
         if ui.small_button(i18n::t("settings-shortcut-record")).clicked() {
-            recorder.listening = Some(binding.name.to_owned());
+            recorder.listening = Some(line);
             recorder.pending = None;
         }
     }
-    if let Some(pending) = pending
-        && let Some(other) = keymap::binding(&pending.other)
-    {
-        let message = i18n::tf(
-            "settings-shortcut-conflict",
-            &[("name", i18n::Val::Str(i18n::t(other.label)))],
-        );
-        let mut decided = false;
-        let conflict = format!("{}: {} — {message}", i18n::t(binding.label), pending.chord);
-        if ui.button(i18n::t("settings-shortcut-cancel")).clicked() {
-            decided = true;
-        }
-        if ui.button(i18n::t("settings-shortcut-replace")).clicked() {
-            changed |= replacement(draft, &pending);
-            decided = true;
-        }
-        ui.add(
-            egui::Label::new(egui::RichText::new(&conflict).color(theme::active().accent))
-                .truncate(),
-        )
-        .on_hover_text(conflict);
-        if decided {
+    if let Some(pending) = pending {
+        let other = key_at(&draft.document(), pending.other).map(|key| label(&key));
+        if let Some(other) = other {
+            let message =
+                i18n::tf("settings-shortcut-conflict", &[("name", i18n::Val::Str(other))]);
+            let mut decided = false;
+            let conflict = format!("{}: {} — {message}", label(&setting.key), pending.chord);
+            if ui.button(i18n::t("settings-shortcut-cancel")).clicked() {
+                decided = true;
+            }
+            if ui.button(i18n::t("settings-shortcut-replace")).clicked() {
+                changed |= replacement(draft, &pending);
+                decided = true;
+            }
+            ui.add(
+                egui::Label::new(egui::RichText::new(&conflict).color(theme::active().accent))
+                    .truncate(),
+            )
+            .on_hover_text(conflict);
+            if decided {
+                recorder.pending = None;
+            }
+        } else {
             recorder.pending = None;
         }
     }
