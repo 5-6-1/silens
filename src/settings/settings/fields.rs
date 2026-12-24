@@ -58,6 +58,14 @@ pub(crate) struct Field {
     pub(crate) kind: FieldKind,
     /// False means an untouched default is left out of the file, as the hand-written writer did.
     always: bool,
+    label_key: &'static str,
+    group: u8,
+    view: bool,
+    pub(crate) whole: bool,
+    pub(crate) unit: Option<&'static str>,
+    pub(crate) placeholder_key: Option<&'static str>,
+    pub(crate) pick: Option<conf::Pick>,
+    pub(crate) filter_key: Option<&'static str>,
 }
 
 #[path = "fields_write.rs"]
@@ -68,83 +76,141 @@ mod fields_text;
 pub(crate) use fields_text::{get_text, set_text};
 
 impl Field {
-    /// The translated label the settings page shows for this field.
     pub(crate) fn label_key(&self) -> &'static str {
-        match self.id {
-            FieldId::FontSize => "view-size",
-            FieldId::Font => "view-font",
-            FieldId::Wrap => "view-wrap",
-            FieldId::AutoLoadLarge => "view-large-file",
-            FieldId::Mica => "view-mica",
-            FieldId::TabWidth => "settings-tab-width",
-            FieldId::IndentTabs => "settings-indent-tabs",
-            FieldId::Theme => "view-theme",
-            FieldId::Lang => "view-language",
-            FieldId::ThemeName => "view-theme-name",
-            FieldId::Brightness => "view-brightness",
-            FieldId::Renderer => "settings-renderer",
-            FieldId::FontFile => "view-font-file",
-            FieldId::SidebarOpen => "view-sidebar-open",
-            FieldId::SidebarWidth => "view-sidebar-width",
-            FieldId::Tools => "view-tools",
-        }
+        self.label_key
     }
-
-    /// The literal key for the text box's placeholder, written to the file as `key.show`.
     pub(crate) fn placeholder_key(&self) -> Option<&'static str> {
-        (self.id == FieldId::FontFile).then_some("settings-font-file-hint")
+        self.placeholder_key
     }
-
-    /// Whether the text row offers a native picker and which kind it is (written as `key.pick`).
     pub(crate) fn pick(&self) -> Option<conf::Pick> {
-        (self.id == FieldId::FontFile).then_some(conf::Pick::File)
+        self.pick
     }
-
-    /// The file-dialog filter written as `key.filter` and parsed by the native dialog helper.
     pub(crate) fn filter_key(&self) -> Option<&'static str> {
-        (self.id == FieldId::FontFile).then_some("settings-font-file-filter")
+        self.filter_key
     }
-
-    /// The display suffix written as `key.unit`; it never changes the stored number.
     pub(crate) fn unit(&self) -> Option<&'static str> {
-        matches!(self.id, FieldId::FontSize | FieldId::SidebarWidth).then_some("px")
+        self.unit
+    }
+    const fn named(mut self, label_key: &'static str) -> Self {
+        self.label_key = label_key;
+        self
+    }
+    const fn in_group(mut self, group: u8) -> Self {
+        self.group = group;
+        self
+    }
+    const fn view(mut self) -> Self {
+        self.view = true;
+        self
+    }
+    const fn optional(mut self) -> Self {
+        self.always = false;
+        self
+    }
+    const fn whole(mut self, whole: bool) -> Self {
+        self.whole = whole;
+        self
+    }
+    const fn px(mut self, unit: &'static str) -> Self {
+        self.unit = Some(unit);
+        self
+    }
+    const fn with_pick(mut self, pick: conf::Pick) -> Self {
+        self.pick = Some(pick);
+        self
+    }
+    const fn placeholder(mut self, key: &'static str) -> Self {
+        self.placeholder_key = Some(key);
+        self
+    }
+    const fn filter(mut self, key: &'static str) -> Self {
+        self.filter_key = Some(key);
+        self
     }
 }
 const fn switch(id: FieldId, key: &'static str, always: bool) -> Field {
-    Field { id, key, kind: FieldKind::Switch, always }
+    base(id, key, FieldKind::Switch, always)
 }
 
 const fn number(
     id: FieldId, key: &'static str, min: f64, max: f64, step: f64, always: bool,
 ) -> Field {
-    Field { id, key, kind: FieldKind::Number { min, max, step }, always }
+    base(id, key, FieldKind::Number { min, max, step }, always)
 }
 
 const fn choice_field(id: FieldId, key: &'static str, set: ChoiceSet) -> Field {
-    Field { id, key, kind: FieldKind::Choice(set), always: true }
+    base(id, key, FieldKind::Choice(set), true)
 }
 const fn text_always(id: FieldId, key: &'static str) -> Field {
-    Field { id, key, kind: FieldKind::Text, always: true }
+    base(id, key, FieldKind::Text, true)
+}
+const fn base(id: FieldId, key: &'static str, kind: FieldKind, always: bool) -> Field {
+    Field {
+        id,
+        key,
+        kind,
+        always,
+        label_key: "",
+        group: 0,
+        view: false,
+        whole: true,
+        unit: None,
+        placeholder_key: None,
+        pick: None,
+        filter_key: None,
+    }
 }
 
 /// The declaration order is also the order the window fields are written in.
 pub(crate) const ALL: &[Field] = &[
-    number(FieldId::FontSize, "font_size", 6.0, 96.0, 1.0, true),
-    number(FieldId::Font, "font", 0.0, 3.0, 1.0, false),
-    switch(FieldId::Wrap, "wrap", true),
-    switch(FieldId::AutoLoadLarge, "auto_load_large", true),
-    switch(FieldId::Mica, "mica", true),
-    number(FieldId::TabWidth, "tab_width", 1.0, 16.0, 1.0, true),
-    switch(FieldId::IndentTabs, "indent_tabs", true),
-    choice_field(FieldId::Theme, "theme", ChoiceSet::Theme),
-    choice_field(FieldId::Lang, "lang", ChoiceSet::Language),
-    choice_field(FieldId::ThemeName, "theme_name", ChoiceSet::ThemeName),
-    number(FieldId::Brightness, "brightness", -20.0, 20.0, 1.0, false),
-    choice_field(FieldId::Renderer, "renderer", ChoiceSet::Renderer),
-    text_always(FieldId::FontFile, "font_file"),
-    switch(FieldId::SidebarOpen, "sidebar_open", true),
-    number(FieldId::SidebarWidth, "sidebar_width", 140.0, 480.0, 1.0, true),
-    text_always(FieldId::Tools, "tools"),
+    number(FieldId::FontSize, "font_size", 6.0, 96.0, 1.0, true)
+        .named("view-size")
+        .in_group(0)
+        .view()
+        .whole(false)
+        .px("px"),
+    number(FieldId::Font, "font", 0.0, 3.0, 1.0, false).named("view-font").in_group(0).view(),
+    switch(FieldId::Wrap, "wrap", true).named("view-wrap").in_group(1).view(),
+    switch(FieldId::AutoLoadLarge, "auto_load_large", true).named("view-large-file").in_group(1),
+    switch(FieldId::Mica, "mica", true).named("view-mica").in_group(0),
+    number(FieldId::TabWidth, "tab_width", 1.0, 16.0, 1.0, true)
+        .named("settings-tab-width")
+        .in_group(1),
+    switch(FieldId::IndentTabs, "indent_tabs", true).named("settings-indent-tabs").in_group(1),
+    choice_field(FieldId::Theme, "theme", ChoiceSet::Theme).named("view-theme").in_group(0).view(),
+    choice_field(FieldId::Lang, "lang", ChoiceSet::Language)
+        .named("view-language")
+        .in_group(2)
+        .view(),
+    choice_field(FieldId::ThemeName, "theme_name", ChoiceSet::ThemeName)
+        .named("view-theme-name")
+        .in_group(0)
+        .view()
+        .optional(),
+    number(FieldId::Brightness, "brightness", -20.0, 20.0, 1.0, false)
+        .named("view-brightness")
+        .in_group(0)
+        .view(),
+    choice_field(FieldId::Renderer, "renderer", ChoiceSet::Renderer)
+        .named("settings-renderer")
+        .in_group(0),
+    text_always(FieldId::FontFile, "font_file")
+        .named("view-font-file")
+        .in_group(0)
+        .view()
+        .placeholder("settings-font-file-hint")
+        .with_pick(conf::Pick::File)
+        .filter("settings-font-file-filter"),
+    switch(FieldId::SidebarOpen, "sidebar_open", true)
+        .named("view-sidebar-open")
+        .in_group(2)
+        .view(),
+    number(FieldId::SidebarWidth, "sidebar_width", 140.0, 480.0, 1.0, true)
+        .named("view-sidebar-width")
+        .in_group(2)
+        .whole(false)
+        .px("px"),
+    text_always(FieldId::Tools, "tools").named("view-tools").in_group(1),
 ];
 
 /// The order in which settings are written and shown.
@@ -159,21 +225,13 @@ pub(crate) const GROUPS: [&str; 4] = [
 /// settings draft: changing how the page is read should not have to wait for a Save, nor
 /// overwrite the settings text someone is still editing.
 pub(crate) fn immediate(id: FieldId) -> bool {
-    use FieldId::*;
-    matches!(
-        id,
-        FontSize | Font | Wrap | Theme | Lang | ThemeName | Brightness | FontFile | SidebarOpen
-    )
+    ALL.iter().find(|field| field.id == id).is_some_and(|field| field.view)
 }
 
 /// The group one declared field belongs to. The writer and the page both read this table.
 pub(crate) fn group_of(id: FieldId) -> &'static str {
-    use FieldId::*;
-    match id {
-        Theme | ThemeName | Mica | Brightness | Renderer | FontSize | Font | FontFile => GROUPS[0],
-        Wrap | AutoLoadLarge | TabWidth | IndentTabs | Tools => GROUPS[1],
-        Lang | SidebarOpen | SidebarWidth => GROUPS[2],
-    }
+    let field = ALL.iter().find(|field| field.id == id).expect("every FieldId is declared");
+    GROUPS[usize::from(field.group)]
 }
 
 /// The row for a built-in key, or `None` for a field owned by a configuration or session.

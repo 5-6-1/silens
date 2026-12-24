@@ -2,7 +2,7 @@
 
 use crate::configure::conf;
 #[cfg(test)]
-use crate::settings::settings::fields::{Field, FieldId};
+use crate::settings::settings::fields::Field;
 use crate::*;
 
 #[derive(Clone, Default)]
@@ -26,7 +26,7 @@ fn editing_id(field: &Field) -> egui::Id {
 /// Integral built-ins store integers; font size and sidebar width store fractions.
 #[cfg(test)]
 fn wants_whole(field: &Field) -> bool {
-    !matches!(field.id, FieldId::FontSize | FieldId::SidebarWidth)
+    field.whole
 }
 
 fn range_error(min: f64, max: f64, whole: bool) -> String {
@@ -127,13 +127,23 @@ fn number_row(
                 }
                 // The box is as wide as the digits it holds, then grows as they are typed.
                 // A fixed share of the card made "13" sit alone in a wide empty box.
-                let font = egui::TextStyle::Body.resolve(ui.style());
-                let digits = ui
-                    .painter()
-                    .layout_no_wrap(edit.text.clone(), font, egui::Color32::PLACEHOLDER)
-                    .size()
-                    .x;
-                let input_width = (digits + 20.0).clamp(34.0, 120.0);
+                // TextEdit lays single-line text out in the monospace face. Measure with that
+                // same face, and leave room for three digits plus the caret and inner margin.
+                let font = egui::TextStyle::Monospace.resolve(ui.style());
+                let widest = [edit.text.as_str(), "000"]
+                    .into_iter()
+                    .map(|text| {
+                        ui.painter()
+                            .layout_no_wrap(
+                                text.to_owned(),
+                                font.clone(),
+                                egui::Color32::PLACEHOLDER,
+                            )
+                            .size()
+                            .x
+                    })
+                    .fold(0.0_f32, f32::max);
+                let input_width = (widest + 20.0).clamp(34.0, 120.0);
                 let response = ui.add(
                     egui::TextEdit::singleline(&mut edit.text)
                         .id(id.with("input"))

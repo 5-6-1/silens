@@ -65,8 +65,7 @@ fn every_shape_comes_back_after_writing() {
     assert_eq!(back.font_file.as_deref(), Some(r"C:\字体 files\Maple Mono.ttf"));
     assert_eq!(back.sidebar_width, 318.5);
     assert_eq!(back.tools, ["save", "undo"]);
-    assert_eq!(back.session, settings.session);
-    assert_eq!(back.last_path, settings.last_path);
+    assert!(back.session.is_empty() && back.last_path.is_none());
     assert_eq!(back.mount, settings.mount);
     assert_eq!(back.typography, settings.typography);
     assert_eq!(back.syntax, settings.syntax);
@@ -240,8 +239,7 @@ fn config_for_is_written_as_a_choice_of_public_handlers() {
     let SettingValue::Choice(options) = &row.value else {
         panic!("config_for.md must be a chooser: {:?}", row.value);
     };
-    assert!(options.contains(&"Markdown".to_owned()));
-    assert!(options.contains(&"表格".to_owned()));
+    assert_eq!(options, &["Markdown", "只读", "默认", "十六进制"]);
     assert!(!options.contains(&"设置".to_owned()));
     assert_eq!(row.now.as_deref(), Some("Markdown"));
     assert!(!text.contains("config_for.conf"), "the settings form is not a handler choice");
@@ -267,19 +265,16 @@ fn legacy_config_for_text_is_read_but_never_selects_the_settings_form() {
 }
 
 #[test]
-fn generated_session_and_configuration_headings_follow_the_ui_language() {
-    for (locale, session, configuration) in [
-        (crate::i18n::Locale::ZhHans, "会话", "配置"),
-        (crate::i18n::Locale::En, "Session", "Configuration"),
-    ] {
+fn generated_configuration_heading_follows_the_ui_language_without_session_rows() {
+    for (locale, configuration) in
+        [(crate::i18n::Locale::ZhHans, "配置"), (crate::i18n::Locale::En, "Configuration")]
+    {
         let settings = Settings::default_for(locale);
         let text = crate::i18n::with_locale(locale, || settings.render());
-        assert!(text.contains(&format!("\n[{session}]\n")), "{text}");
         assert!(text.contains(&format!("\n[{configuration}]\n")), "{text}");
-        if locale == crate::i18n::Locale::ZhHans {
-            assert!(!text.contains("\n[Session]\n"), "{text}");
-            assert!(!text.contains("\n[Configuration]\n"), "{text}");
-        }
+        assert!(
+            !text.contains("session") && !text.contains("last_path") && !text.contains("mount")
+        );
         assert_eq!(Settings::parse(&text).lang, settings.lang);
     }
 }
@@ -297,6 +292,9 @@ fn view_state_persists_without_being_written_back_into_the_settings_file() {
                 wrap: true,
                 theme: "dark".to_owned(),
                 brightness: -3,
+                session: vec!["notes.md\tEdit\tMarkdown\t".to_owned()],
+                last_path: Some(std::path::PathBuf::from(r"C:\docs\notes.md")),
+                mount: vec!["dark".to_owned()],
                 ..Settings::default()
             };
             settings.save();
@@ -308,11 +306,15 @@ fn view_state_persists_without_being_written_back_into_the_settings_file() {
             assert!(view.contains("Size = 23"), "{view}");
             assert!(view.contains("Wrap lines = true"), "{view}");
             assert!(view.contains("Theme.now = Dark"), "{view}");
+            assert!(view.contains("session = [\"notes.md\\tEdit\\tMarkdown\\t\"]"), "{view}");
             let back = Settings::try_load().expect("both halves load");
             assert_eq!(back.font_size, 23.0);
             assert!(back.wrap);
             assert_eq!(back.theme, "dark");
             assert_eq!(back.brightness, -3);
+            assert_eq!(back.session, settings.session);
+            assert_eq!(back.last_path, settings.last_path);
+            assert_eq!(back.mount, settings.mount);
             back.save_view();
             assert_eq!(std::fs::read_to_string(&path).unwrap(), main);
             let mut changed = back.clone();

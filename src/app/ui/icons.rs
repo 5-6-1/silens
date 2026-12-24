@@ -56,12 +56,13 @@ pub(crate) const BOX: f32 = 16.0;
 
 /// Draw `glyph` centred in `rect`, in `colour`, at the weight the sheet was drawn with.
 pub(crate) fn paint(painter: &Painter, rect: Rect, glyph: Glyph, colour: Color32) {
-    let scale = (rect.width().min(rect.height()) / BOX).max(0.5);
+    let scale = (rect.width().min(rect.height()) / BOX).max(0.5)
+        * if glyph == Glyph::Settings { 0.82 } else { 1.0 };
     let at = |x: f32, y: f32| rect.center() + egui::vec2((x - 8.0) * scale, (y - 8.0) * scale);
-    // The settings cog has many more turns than the other glyphs: the common weight turns it
-    // into a dark blob, so it is drawn lighter and slightly softer than the toolbar icons.
+    // The settings cog has many more turns than the other glyphs: its full outline and common
+    // weight made it the darkest thing in the caption. Keep a slimmer, quieter version.
     let (weight, colour) = match glyph {
-        Glyph::Settings => (1.15, colour.gamma_multiply(0.86)),
+        Glyph::Settings => (0.95, colour.gamma_multiply(0.74)),
         _ => (1.5, colour),
     };
     let stroke = Stroke::new((weight * scale).max(1.0), colour);

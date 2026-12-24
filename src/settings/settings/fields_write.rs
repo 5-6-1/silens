@@ -1,6 +1,6 @@
 //! Writing built-in fields and their editor hints back into `settings.conf`.
 
-use super::{Field, FieldId, FieldKind, Settings, Value};
+use super::{Field, FieldKind, Settings, Value};
 use crate::configure::conf::{self, Pick};
 use crate::settings::settings::words;
 
@@ -27,9 +27,6 @@ fn choice(field: &Field, out: &mut String, key: &str, current: &str) {
 /// Append one field's line, or nothing when it holds an omitted default.
 pub(crate) fn write_line(field: &Field, settings: &Settings, out: &mut String) {
     let value = super::read(field, settings);
-    if field.id == FieldId::ThemeName && settings.theme_name.is_none() {
-        return;
-    }
     if !field.always {
         let default = super::read(field, &Settings::default());
         let untouched = matches!((&value, &default), (Value::Bool(a), Value::Bool(b)) if a == b)
@@ -44,12 +41,11 @@ pub(crate) fn write_line(field: &Field, settings: &Settings, out: &mut String) {
         (FieldKind::Switch, Value::Bool(value)) => {
             out.push_str(&format!("{key} = {value}\n"));
         }
-        (FieldKind::Number { .. }, Value::Number(value)) => match field.id {
-            FieldId::FontSize | FieldId::SidebarWidth => {
-                out.push_str(&format!("{key} = {}\n", conf::number_literal(value)));
-            }
-            _ => out.push_str(&format!("{key} = {}\n", value as i64)),
-        },
+        (FieldKind::Number { .. }, Value::Number(value)) => {
+            let literal =
+                if field.whole { (value as i64).to_string() } else { conf::number_literal(value) };
+            out.push_str(&format!("{key} = {literal}\n"));
+        }
         (FieldKind::Choice(_), Value::Text(current)) => {
             choice(field, out, key, &current);
         }

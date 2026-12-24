@@ -70,12 +70,15 @@ fn the_body_shows_the_documents_sections_and_controls() {
         // The first sections appear as both a heading and a directory entry. The shortcuts make
         // the page taller than the test viewport, so Configuration's heading is below the fold;
         // its directory entry still proves the section is part of the document.
-        for heading in ["Editor", "Window", "Keyboard", "Session"] {
+        for heading in ["Editor", "Window", "Keyboard"] {
             assert_eq!(
                 labels.iter().filter(|label| *label == heading).count(),
                 2,
                 "missing heading or directory entry for {heading}: {labels:?}"
             );
+        }
+        for private in ["Session", "session", "last_path", "mount"] {
+            assert!(!labels.iter().any(|label| label == private), "private state shown: {private}");
         }
         assert!(labels.iter().any(|label| label == "Configuration"));
         app.apply(crate::Action::RestoreDefaultSettings, &egui::Context::default());

@@ -5,6 +5,7 @@
 //! and read through the same field table; only their owner and timing differ.
 
 use super::{Settings, fields, typed};
+use crate::configure::conf::{self, ConfigDocument, Item};
 use std::path::PathBuf;
 
 const HEADER: &str = "# silens view state v1";
@@ -16,6 +17,17 @@ pub(super) fn render(settings: &Settings) -> String {
         fields::write_line(field, settings, &mut out);
         fields::write_hints(field, &mut out);
     }
+    // Restoring tabs and remembered paths is window state, not a user preference. Keep it
+    // beside the other private state so it never turns up as rows on the settings page.
+    out.push_str("\n[Session]\n");
+    if !settings.session.is_empty() {
+        let entries: Vec<String> =
+            settings.session.iter().map(|entry| conf::quote(entry)).collect();
+        out.push_str(&format!("session = [{}]\n", entries.join(", ")));
+    }
+    if let Some(last) = &settings.last_path {
+        out.push_str(&format!("last_path = {}\n", conf::quote(&last.display().to_string())));
+    }
     out
 }
 
@@ -24,6 +36,14 @@ pub(super) fn render(settings: &Settings) -> String {
 pub(super) fn overlay(text: &str, settings: &mut Settings) -> bool {
     let Some(view) = typed::parse(text) else {
         return false;
+    };
+    let document = ConfigDocument::parse(text);
+    let has = |key: &str| {
+        document
+            .sections
+            .iter()
+            .flat_map(|section| &section.items)
+            .any(|item| matches!(item, Item::Setting(setting) if setting.key == key))
     };
     settings.font_size = view.font_size;
     settings.font_file = view.font_file;
@@ -34,6 +54,14 @@ pub(super) fn overlay(text: &str, settings: &mut Settings) -> bool {
     settings.lang = view.lang;
     settings.brightness = view.brightness;
     settings.sidebar_open = view.sidebar_open;
+    // Older view files did not carry session state. In that case keep what was just read
+    // from the legacy [Session] section of settings.conf until the next save writes it here.
+    if has("session") {
+        settings.session = view.session;
+    }
+    if has("last_path") {
+        settings.last_path = view.last_path;
+    }
     true
 }
 

@@ -73,15 +73,16 @@ pub(crate) fn by_name(name: &str) -> Option<usize> {
     CONFIGURES.iter().position(|configure| configure.name() == name)
 }
 
-/// The public handlers, in the order they are offered in a configuration chooser.
+/// Public handlers that can present `suffix`, in chooser order.
 ///
-/// The settings form itself is not a handler for ordinary files: it owns one exact path and is
-/// never a choice for a suffix.
-pub(crate) fn handler_names() -> Vec<String> {
+/// A suffix-specific renderer is offered only for the formats it declares. The
+/// suffix-agnostic fallback, read-only view and hex view are always available.
+pub(crate) fn handler_names(suffix: Option<&str>) -> Vec<String> {
     CONFIGURES
         .iter()
         .enumerate()
         .filter(|(index, _)| *index != SETTINGS_CONFIG)
+        .filter(|(_, configure)| configure.suit().is_empty() || configure.admits(suffix))
         .map(|(_, configure)| configure.name().to_owned())
         .collect()
 }
@@ -142,6 +143,9 @@ pub use typography::{typography_keys, typography_parameters};
 #[cfg(test)]
 #[path = "aspect_tests.rs"]
 mod aspect_tests;
+#[cfg(test)]
+#[path = "handlers_tests.rs"]
+mod handlers_tests;
 #[cfg(test)]
 #[path = "name_tests.rs"]
 mod name_tests;
