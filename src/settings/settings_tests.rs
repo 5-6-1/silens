@@ -54,13 +54,13 @@ fn a_refusal_says_whether_the_key_or_the_value_was_wrong() {
 fn what_render_writes_is_what_parse_reads() {
     let mut settings = Settings::default();
     assert!(settings.set("typography.rs", "size=15").is_ok());
-    assert!(settings.set("config_for.txt", "Markdown").is_ok());
+    assert!(settings.set("config_for.md", "Markdown").is_ok());
     assert!(settings.set("auto_load_large", "false").is_ok());
     assert!(settings.set("tools", "save, goto, no_such_tool").is_ok());
     assert!(settings.set("mica", "true").is_ok());
     let back = Settings::parse(&settings.render());
     assert_eq!(back.get("typography.rs").as_deref(), Some("size=15"));
-    assert_eq!(back.get("config_for.txt").as_deref(), Some("Markdown"));
+    assert_eq!(back.get("config_for.md").as_deref(), Some("Markdown"));
     assert!(!back.auto_load_large);
     assert!(back.mica, "a setting that is written but not read is a setting that does nothing");
     // The list keeps the reader's order, and a name this build does not know is kept rather than

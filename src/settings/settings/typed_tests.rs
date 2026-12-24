@@ -242,11 +242,10 @@ fn config_for_is_written_as_a_choice_of_public_handlers() {
     assert_eq!(options, &["Markdown", "只读", "默认", "十六进制"]);
     assert!(!options.contains(&"设置".to_owned()));
     assert_eq!(row.now.as_deref(), Some("Markdown"));
-    assert!(!text.contains("config_for.conf"), "the settings form is not a handler choice");
 }
 
 #[test]
-fn legacy_config_for_text_is_read_but_never_selects_the_settings_form() {
+fn legacy_config_for_text_can_select_the_settings_form_for_conf() {
     let text = format!(
         "{HEADER}\n[Session]\nconfig_for.md = \"Markdown\"\nconfig_for.csv = \"表格\"\nconfig_for.conf = \"设置\"\n"
     );
@@ -256,12 +255,12 @@ fn legacy_config_for_text_is_read_but_never_selects_the_settings_form() {
     let settings = Settings::parse(&text);
     assert_eq!(settings.config_for.get("md").map(String::as_str), Some("Markdown"));
     assert_eq!(settings.config_for.get("csv").map(String::as_str), Some("表格"));
-    assert!(!settings.config_for.contains_key("conf"));
+    assert_eq!(settings.config_for.get("conf").map(String::as_str), Some("设置"));
     let mut edited = Settings::default();
     assert!(edited.set("config_for.log", "默认").is_ok());
     assert_eq!(edited.config_for.get("log").map(String::as_str), Some("默认"));
-    assert!(edited.set("config_for.conf", "设置").is_err());
-    assert!(!edited.config_for.contains_key("conf"));
+    assert!(edited.set("config_for.conf", "设置").is_ok());
+    assert_eq!(edited.config_for.get("conf").map(String::as_str), Some("设置"));
 }
 
 #[test]

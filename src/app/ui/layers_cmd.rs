@@ -90,22 +90,31 @@ impl crate::App {
         }
     }
 
-    /// Whether `index` is the tab that shows `settings.conf` through the settings configuration.
+    /// Whether `index` is presented by the settings configuration, whichever `.conf` it is.
     pub(crate) fn is_settings_tab(&self, index: usize) -> bool {
-        let Some(crate::Source::Direct(path)) =
-            self.tabs.get(index).map(|doc| doc.source().clone())
-        else {
-            return false;
-        };
-        crate::configure::settings_config::owns(&path)
+        self.tabs.get(index).is_some()
+            && self.resolved_config_for(index) == crate::configure::SETTINGS_CONFIG
     }
 
     /// Keep the settings page state in step with the foreground tab.
     pub(crate) fn sync_settings_open(&mut self) {
         let open = self.is_settings_tab(self.active);
         self.settings_page.open = open;
-        if !open && !(0..self.tabs.len()).any(|index| self.is_settings_tab(index)) {
+        let paths: Vec<std::path::PathBuf> = (0..self.tabs.len())
+            .filter(|index| self.is_settings_tab(*index))
+            .filter_map(|index| match self.tabs.get(index)?.source() {
+                crate::Source::Direct(path) => Some(path.clone()),
+                _ => None,
+            })
+            .collect();
+        self.settings_page.drafts.retain(|path, _| paths.contains(path));
+        if self.settings_page.draft_path.as_ref().is_some_and(|path| !paths.contains(path)) {
             self.settings_page.draft = None;
+            self.settings_page.draft_path = None;
+        }
+        if paths.is_empty() {
+            self.settings_page.draft = None;
+            self.settings_page.draft_path = None;
             self.settings_page.diagnostics.clear();
             self.settings_page.status = None;
         }
@@ -122,6 +131,11 @@ impl crate::App {
             return;
         };
         self.open(path);
+        // Opening Settings is an explicit pick. A suffix mapping for other `.conf` files, or a
+        // plain-text choice they remember, must not turn the application's own settings away.
+        if !self.is_settings_tab(self.active) {
+            self.chose_config(crate::configure::SETTINGS_CONFIG);
+        }
         self.sync_settings_open();
         self.ensure_settings_draft();
     }
@@ -153,12 +167,17 @@ impl crate::App {
         self.settings_page.diagnostics.clear();
         self.settings = settings;
         self.settings_page.shortcut = Default::default();
-        let text = crate::settings::path()
-            .and_then(|path| std::fs::read_to_string(path).ok())
-            .unwrap_or_else(|| self.settings.render_settings());
-        self.settings_page.draft = Some(crate::settings::settings::draft::Draft::new(text));
-        if let Some(state) = self.state.get_mut(self.active) {
-            state.edit.dirty = false;
+        let showing_own_file = self.is_settings_tab(self.active)
+            && self.active_path().as_deref().is_some_and(crate::configure::settings_config::owns);
+        if showing_own_file {
+            let text = crate::settings::path()
+                .and_then(|path| std::fs::read_to_string(path).ok())
+                .unwrap_or_else(|| self.settings.render_settings());
+            self.settings_page.draft = Some(crate::settings::settings::draft::Draft::new(text));
+            self.settings_page.draft_path = crate::settings::path();
+            if let Some(state) = self.state.get_mut(self.active) {
+                state.edit.dirty = false;
+            }
         }
         crate::i18n::set_locale(crate::i18n::resolve(&self.settings.lang));
         let mut values = crate::app::startup::config_defaults();

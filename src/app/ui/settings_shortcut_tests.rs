@@ -19,6 +19,51 @@ fn ctx_with(key: egui::Key, modifiers: egui::Modifiers) -> egui::Context {
     ctx
 }
 
+fn texts(shape: &egui::epaint::Shape, out: &mut Vec<(String, egui::Rect)>) {
+    match shape {
+        egui::epaint::Shape::Text(text) => out
+            .push((text.galley.text().to_owned(), text.galley.rect.translate(text.pos.to_vec2()))),
+        egui::epaint::Shape::Vec(shapes) => {
+            for shape in shapes {
+                texts(shape, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn rects(draft: &mut Draft, recorder: &mut Recorder) -> Vec<(String, egui::Rect)> {
+    let ctx = egui::Context::default();
+    let mut out = Vec::new();
+    let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+        ui.set_width(760.0);
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            crate::app::ui::settings_document::show_marked(ui, draft, None, recorder);
+        });
+    });
+    for clipped in &output.shapes {
+        texts(&clipped.shape, &mut out);
+    }
+    output.textures_delta.clear();
+    out
+}
+
+fn rect<'a>(found: &'a [(String, egui::Rect)], label: &str) -> &'a egui::Rect {
+    &found
+        .iter()
+        .find(|(text, _)| text == label)
+        .unwrap_or_else(|| panic!("missing {label}: {found:?}"))
+        .1
+}
+
+fn same_line(found: &[(String, egui::Rect)], label: &egui::Rect, text: &str) {
+    let other = rect(found, text);
+    assert!(
+        (other.center().y - label.center().y).abs() < 6.0,
+        "{text} is not on the shortcut line: {other:?} vs {label:?}"
+    );
+}
+
 fn default_draft() -> Draft {
     Draft::new(crate::settings::Settings::default().render_settings())
 }
@@ -98,4 +143,47 @@ fn a_chord_already_on_the_same_action_is_not_added_twice() {
     assert!(!recorder.active());
     assert!(!recorder.take_changed());
     assert_eq!(draft.text(), before);
+}
+
+#[test]
+fn record_and_clear_share_the_shortcut_line() {
+    let mut draft = default_draft();
+    let mut recorder = Recorder::default();
+    crate::i18n::with_locale(crate::i18n::Locale::En, || {
+        // A changed value makes the clear button visible beside Record.
+        assert!(set_chords(&mut draft, keymap::binding("save").unwrap(), &["ctrl+shift+s".into()]));
+        let found = rects(&mut draft, &mut recorder);
+        let chord = rect(&found, "ctrl+shift+s");
+        same_line(&found, chord, "Record");
+        same_line(&found, chord, "Clear");
+        assert!(rect(&found, "Record").right() < rect(&found, "Clear").left());
+        assert!(rect(&found, "Clear").right() < chord.left());
+    });
+}
+
+#[test]
+fn a_conflict_question_stays_on_the_same_shortcut_line() {
+    let mut recorder = Recorder { listening: Some("save".to_owned()), ..Recorder::default() };
+    let ctx = ctx_with(egui::Key::Z, ctrl());
+    let mut holder = Some(default_draft());
+    capture(&mut recorder, &mut holder, &ctx);
+    let mut draft = holder.unwrap();
+    assert!(recorder.pending.is_some());
+    crate::i18n::with_locale(crate::i18n::Locale::En, || {
+        let found = rects(&mut draft, &mut recorder);
+        let chord = rect(&found, "ctrl+s");
+        same_line(&found, chord, "Replace");
+        same_line(&found, chord, "Cancel");
+        let notice = found
+            .iter()
+            .find(|(text, _)| text.contains("ctrl+z —"))
+            .expect("the conflict explanation");
+        assert!((notice.1.center().y - chord.center().y).abs() < 6.0);
+        assert!(
+            !found
+                .iter()
+                .any(|(text, r)| text == "Record" && (r.center().y - chord.center().y).abs() < 6.0),
+            "record should yield to the conflict decision"
+        );
+    });
 }

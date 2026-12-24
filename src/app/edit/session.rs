@@ -17,10 +17,6 @@ impl App {
             let Source::Direct(path) = doc.source() else {
                 continue;
             };
-            // Settings opens on demand, never as part of the restored document session.
-            if crate::configure::settings_config::owns(path) {
-                continue;
-            }
             let Some(state) = self.state.get(index) else {
                 continue;
             };
@@ -53,14 +49,8 @@ impl App {
             .take(MAX_RESTORED)
             .filter_map(|entry| parse_session_line(entry))
             .collect();
-        let listed = parsed
-            .iter()
-            .filter(|(path, ..)| !crate::configure::settings_config::owns(path))
-            .count();
-        let mut entries: Vec<_> = parsed
-            .into_iter()
-            .filter(|(path, ..)| !crate::configure::settings_config::owns(path) && path.is_file())
-            .collect();
+        let listed = parsed.len();
+        let mut entries: Vec<_> = parsed.into_iter().filter(|(path, ..)| path.is_file()).collect();
         let missing = listed - entries.len();
         let over = offered - offered.min(MAX_RESTORED);
         let mut losses = Vec::new();

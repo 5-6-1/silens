@@ -105,8 +105,8 @@ impl App {
                 continue;
             };
             let path = path.clone();
-            // Settings has its own draft-aware watcher; a plain reload here would discard drafts.
-            if crate::configure::settings_config::owns(&path) {
+            // Settings pages use the draft-aware watcher; reloading text here would discard edits.
+            if self.is_settings_tab(index) {
                 continue;
             }
             // A shell was never read; the first open reads the file, so there is no text to reload.

@@ -107,14 +107,11 @@ impl App {
                 // Resolve the configuration from the suffix before touching the
                 // bytes: binary formats (PDF, images) must not be decoded as text.
                 let suffix = path.extension().map(|ext| ext.to_string_lossy().to_ascii_lowercase());
-                let mut config_index = crate::app::startup::resolve_config(
+                let config_index = crate::app::startup::resolve_config(
                     suffix.as_deref(),
                     doc.size(),
                     &self.settings.config_for,
                 );
-                if crate::configure::settings_config::owns(&path) {
-                    config_index = crate::configure::SETTINGS_CONFIG;
-                }
 
                 let loads_text = configure(config_index).loads_text();
                 // A binary file has nothing to load as text — unless the configuration is one
@@ -229,9 +226,7 @@ impl App {
                         self.force_mode();
                         self.render = None;
                         self.focus_editor = !huge && !self.is_settings_tab(self.active);
-                        if !self.is_settings_tab(self.active) {
-                            self.settings.last_path = Some(path.clone());
-                        }
+                        self.settings.last_path = Some(path.clone());
                         // Back where the reader left off. Set last, because choosing the
                         // configuration rebuilds the tab and would wipe the request.
                         if !binary_page {

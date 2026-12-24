@@ -141,43 +141,44 @@ pub(crate) fn controls(
     let SettingValue::Keys(chords) = &setting.value else { return false };
     let mut changed = false;
     let listening = recorder.listening.as_deref() == Some(binding.name);
-    ui.horizontal(|ui| {
-        if listening {
-            ui.label(i18n::t("settings-shortcut-listening"));
-        } else {
-            if keymap::override_chords(binding, chords).is_some()
-                && ui.small_button(i18n::t("settings-shortcut-clear")).clicked()
-            {
-                changed |= set_chords(draft, binding, &[]);
-                recorder.pending = None;
-            }
-            if ui.small_button(i18n::t("settings-shortcut-record")).clicked() {
-                recorder.listening = Some(binding.name.to_owned());
-                recorder.pending = None;
-            }
+    let pending = recorder.pending.clone().filter(|pending| pending.action == binding.name);
+    // The caller puts this inside the shortcut field's right-to-left row, so everything drawn
+    // here stays beside the shortcut instead of adding another line to the card.
+    if listening {
+        ui.label(i18n::t("settings-shortcut-listening"));
+    } else if pending.is_none() {
+        if keymap::override_chords(binding, chords).is_some()
+            && ui.small_button(i18n::t("settings-shortcut-clear")).clicked()
+        {
+            changed |= set_chords(draft, binding, &[]);
+            recorder.pending = None;
         }
-    });
-    if let Some(pending) = recorder.pending.clone().filter(|pending| pending.action == binding.name)
+        if ui.small_button(i18n::t("settings-shortcut-record")).clicked() {
+            recorder.listening = Some(binding.name.to_owned());
+            recorder.pending = None;
+        }
+    }
+    if let Some(pending) = pending
         && let Some(other) = keymap::binding(&pending.other)
     {
         let message = i18n::tf(
             "settings-shortcut-conflict",
             &[("name", i18n::Val::Str(i18n::t(other.label)))],
         );
-        ui.colored_label(
-            theme::active().accent,
-            format!("{}: {} — {message}", i18n::t(binding.label), pending.chord),
-        );
         let mut decided = false;
-        ui.horizontal(|ui| {
-            if ui.button(i18n::t("settings-shortcut-replace")).clicked() {
-                changed |= replacement(draft, &pending);
-                decided = true;
-            }
-            if ui.button(i18n::t("settings-shortcut-cancel")).clicked() {
-                decided = true;
-            }
-        });
+        let conflict = format!("{}: {} — {message}", i18n::t(binding.label), pending.chord);
+        if ui.button(i18n::t("settings-shortcut-cancel")).clicked() {
+            decided = true;
+        }
+        if ui.button(i18n::t("settings-shortcut-replace")).clicked() {
+            changed |= replacement(draft, &pending);
+            decided = true;
+        }
+        ui.add(
+            egui::Label::new(egui::RichText::new(&conflict).color(theme::active().accent))
+                .truncate(),
+        )
+        .on_hover_text(conflict);
         if decided {
             recorder.pending = None;
         }

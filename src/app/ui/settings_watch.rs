@@ -47,6 +47,11 @@ pub(crate) fn poll(app: &mut crate::App, ctx: &egui::Context) {
     if !app.settings_page.watch.active {
         return;
     }
+    // The live-reload path applies the program's own settings. Another `.conf` shown by the
+    // same configuration is an ordinary document and must not be overwritten by that file.
+    if !app.active_path().as_deref().is_some_and(crate::configure::settings_config::owns) {
+        return;
+    }
     let Some(text) = disk_text() else { return };
     let mut reload = false;
     let mut prompt = false;

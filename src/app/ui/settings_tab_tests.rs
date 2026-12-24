@@ -105,7 +105,7 @@ fn the_settings_chip_close_button_closes_only_settings() {
 }
 
 #[test]
-fn only_the_settings_file_resolves_to_the_settings_configuration() {
+fn every_conf_can_use_the_settings_configuration_and_keeps_its_own_tab() {
     let dir = std::env::temp_dir()
         .join("silens-tests")
         .join(format!("settings-config-{}", std::process::id()));
@@ -114,20 +114,28 @@ fn only_the_settings_file_resolves_to_the_settings_configuration() {
     let settings_path = dir.join("settings.conf");
     let other = dir.join("plain.conf");
     std::fs::write(&other, "just a plain configuration file\n").unwrap();
-    assert!(!crate::CONFIGURES.iter().any(|configure| configure.name() == "设置"));
-    assert!(crate::configure::handler_by_name("设置").is_none());
+    assert!(crate::CONFIGURES.iter().any(|configure| configure.name() == "设置"));
+    assert_eq!(crate::configure::handler_by_name("设置"), Some(crate::configure::SETTINGS_CONFIG));
     assert_eq!(crate::configure::configure(crate::configure::SETTINGS_CONFIG).name(), "设置");
     crate::settings::settings::with_test_path(settings_path.clone(), || {
         crate::i18n::with_locale(crate::i18n::Locale::En, || {
             let mut app = crate::App::new();
             app.open(other.clone());
+            assert_eq!(app.resolved_config(), crate::configure::SETTINGS_CONFIG);
+            assert!(app.is_settings_tab(app.active));
+            assert!(app.config_choices().contains(&crate::configure::SETTINGS_CONFIG));
+            app.choose_config(crate::configure::PLAIN_CONFIG);
             assert_eq!(app.resolved_config(), crate::configure::PLAIN_CONFIG);
-            assert!(!app.config_choices().contains(&crate::configure::SETTINGS_CONFIG));
-            app.settings.config_for.insert("conf".to_owned(), "设置".to_owned());
-            app.open(other.clone());
-            assert_eq!(app.resolved_config(), crate::configure::PLAIN_CONFIG);
-            assert!(!app.config_choices().contains(&crate::configure::SETTINGS_CONFIG));
-            app.open_settings();
+            assert!(app.config_choices().contains(&crate::configure::SETTINGS_CONFIG));
+            app.choose_config(crate::configure::SETTINGS_CONFIG);
+            assert_eq!(app.resolved_config(), crate::configure::SETTINGS_CONFIG);
+            let mut mapped = crate::App::new();
+            mapped.settings.config_for.insert("conf".to_owned(), "默认".to_owned());
+            mapped.open(other.clone());
+            assert_eq!(mapped.resolved_config(), crate::configure::PLAIN_CONFIG);
+            assert!(mapped.config_choices().contains(&crate::configure::SETTINGS_CONFIG));
+            mapped.open_settings();
+            let app = &mut mapped;
             let settings_index = app
                 .tabs
                 .iter()
@@ -135,16 +143,22 @@ fn only_the_settings_file_resolves_to_the_settings_configuration() {
                 .expect("the settings file opens as a document tab");
             assert_eq!(app.resolved_config_for(settings_index), crate::configure::SETTINGS_CONFIG);
             assert_eq!(app.active, settings_index);
-            assert_eq!(app.config_choices(), vec![crate::configure::SETTINGS_CONFIG]);
+            assert!(app.config_choices().contains(&crate::configure::SETTINGS_CONFIG));
+            assert!(app.config_choices().len() > 1, "settings is offered beside the other choices");
             assert!(app.state[settings_index].edit.editor.is_none(), "no parallel text buffer");
-            assert_eq!(app.settings.session.len(), 1, "only the plain file is session state");
+            assert_eq!(app.settings.session.len(), 2, "settings is ordinary session state");
 
             let mut next = crate::App::new();
             next.settings = crate::settings::Settings::load();
             next.restore_session();
             let names: Vec<_> = next.tabs.iter().map(|doc| doc.name().to_owned()).collect();
-            assert_eq!(names, vec!["plain.conf"], "Settings is never restored with documents");
-            assert!(!next.settings_page.open, "a restart must not bring Settings to the front");
+            assert!(names.contains(&"plain.conf".to_owned()), "{names:?}");
+            assert!(names.contains(&"settings.conf".to_owned()), "{names:?}");
+            assert_eq!(
+                next.settings_page.open,
+                next.is_settings_tab(next.active),
+                "the page follows whichever ordinary tab the session made active"
+            );
         });
     });
 }
@@ -199,6 +213,55 @@ fn settings_is_an_editable_configuration_but_keeps_no_parallel_text_buffer() {
             app.apply(crate::Action::SaveAs, &ctx);
             assert_eq!(std::fs::read_to_string(&settings_path).unwrap(), saved);
             assert!(std::path::Path::new(&settings_path).exists());
+        });
+    });
+}
+
+#[test]
+fn a_plain_conf_edited_as_settings_saves_only_its_own_draft() {
+    let dir = std::env::temp_dir()
+        .join("silens-tests")
+        .join(format!("settings-conf-save-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let settings_path = dir.join("settings.conf");
+    let other = dir.join("plain.conf");
+    crate::settings::settings::with_test_path(settings_path.clone(), || {
+        crate::i18n::with_locale(crate::i18n::Locale::En, || {
+            let ctx = egui::Context::default();
+            let mut app = crate::App::new();
+            app.settings.tab_width = 4;
+            app.settings.save();
+            let before = std::fs::read(&settings_path).unwrap();
+            std::fs::write(&other, app.settings.render_settings()).unwrap();
+            app.open(other.clone());
+            assert_eq!(app.resolved_config(), crate::configure::SETTINGS_CONFIG);
+            let _ = frame(&ctx, &mut app, Vec::new());
+            assert_eq!(app.settings_page.draft_path.as_deref(), Some(other.as_path()));
+            let draft = app.settings_page.draft.as_mut().expect("the other file's draft");
+            let line = draft
+                .document()
+                .sections
+                .iter()
+                .flat_map(|section| &section.items)
+                .find_map(|item| match item {
+                    crate::configure::conf::Item::Setting(setting)
+                        if setting.key == "Tab width" =>
+                    {
+                        Some(setting.line)
+                    }
+                    _ => None,
+                })
+                .expect("the other file's tab width row");
+            assert!(draft.set_literal(line, "11"));
+            app.apply(crate::Action::Save, &ctx);
+            assert!(std::fs::read_to_string(&other).unwrap().contains("Tab width = 11"));
+            assert_eq!(
+                std::fs::read(&settings_path).unwrap(),
+                before,
+                "own settings stay untouched"
+            );
+            assert_eq!(app.settings.tab_width, 4, "the running application keeps its own settings");
         });
     });
 }

@@ -178,11 +178,6 @@ impl App {
     /// There is one answer per tab: the window's mode says whether the reader may change the text
     /// this time, and never which configuration describes it.
     pub(crate) fn resolved_config_for(&self, index: usize) -> usize {
-        // The settings file is the settings configuration and nothing else, wherever it is
-        // spelled from. Other `.conf` files keep the plain-text fallback.
-        if self.is_settings_tab(index) {
-            return crate::configure::SETTINGS_CONFIG;
-        }
         let suffix = self.suffix_of(index);
         let stored = self
             .state
@@ -191,7 +186,7 @@ impl App {
         // A stored choice is the reader's, so only the aspect is checked: `admits` is the rule
         // for *automatic* resolution, and gating a manual pick by it silently switched a .txt
         // set to Markdown back to 默认 — the picker offered it, then ignored it.
-        if let Some(index) = stored.filter(|index| *index != crate::configure::SETTINGS_CONFIG) {
+        if let Some(index) = stored {
             return index;
         }
         // A user mapping wins over the built-in order: that is the point of writing one.
@@ -206,9 +201,7 @@ impl App {
             self.tabs.get(index).map_or(0, |doc| doc.size()),
             &self.settings.config_for,
         );
-        if offered != crate::configure::SETTINGS_CONFIG
-            && CONFIGURES[offered].admits(suffix.as_deref())
-        {
+        if CONFIGURES[offered].admits(suffix.as_deref()) {
             return offered;
         }
         // Nothing admits the suffix: fall back to the plain text configuration.

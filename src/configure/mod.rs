@@ -45,28 +45,29 @@ pub(crate) use settings_config::SettingsConfigure;
 pub(crate) use svg::SvgConfigure;
 pub(crate) use text::{DefaultConfigure, ReadOnlyConfigure, syntax_hint};
 
-/// Ordinary configurations, in match order: the first admitting a suffix wins.
-/// The settings form is deliberately absent: it is not a format handler.
-pub(crate) static CONFIGURES: [&dyn Configure; 8] = [
+/// Configurations, in match order: the first admitting a suffix wins. The settings form is an
+/// ordinary `.conf` renderer; large files still take the read-only path before this lookup.
+pub(crate) static CONFIGURES: [&dyn Configure; 9] = [
     &MarkdownConfigure,
     &CsvConfigure,
     &JsonConfigure,
     &SvgConfigure,
     &ImageConfigure,
+    &SettingsConfigure,
     &ReadOnlyConfigure,
     &DefaultConfigure,
     &HexConfigure,
 ];
 
-/// Index of the fallback in [`CONFIGURES`], and of the read-only one a large file opens with.
-pub(crate) const PLAIN_CONFIG: usize = 6;
-pub(crate) const READ_ONLY_CONFIG: usize = 5;
-/// The slot after all ordinary formats, occupied only by the settings file itself.
-pub(crate) const SETTINGS_CONFIG: usize = CONFIGURES.len();
+/// Indices of the specialized handlers in [`CONFIGURES`].
+pub(crate) const PLAIN_CONFIG: usize = 7;
+pub(crate) const READ_ONLY_CONFIG: usize = 6;
+/// The ordinary configuration that presents a `.conf` file as settings cards.
+pub(crate) const SETTINGS_CONFIG: usize = 5;
 
-/// The handler behind a resolved index, including the separate settings slot.
+/// The handler behind a resolved index.
 pub(crate) fn configure(index: usize) -> &'static dyn Configure {
-    if index == SETTINGS_CONFIG { &SettingsConfigure } else { CONFIGURES[index] }
+    CONFIGURES[index]
 }
 
 /// Index by name, resolving names that were merged away (纯文本/高亮 still have to work).
@@ -90,8 +91,8 @@ pub(crate) fn handler_names(suffix: Option<&str>) -> Vec<String> {
         .collect()
 }
 
-/// Resolve a handler a person or a settings file named. Aliases are accepted, the settings form
-/// is not, and the answer is the canonical name stored in [`crate::settings::Settings::config_for`].
+/// Resolve a handler a person or a settings file named. Aliases are accepted and the answer is
+/// the canonical name stored in [`crate::settings::Settings::config_for`].
 pub(crate) fn handler_by_name(name: &str) -> Option<usize> {
     by_name(name)
 }

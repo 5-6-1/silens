@@ -1,8 +1,7 @@
-//! The settings form: a separate slot beside the ordinary format handlers, never one of them.
+//! The settings form: a regular configuration that presents a `.conf` file as editable cards.
 //!
-//! `settings.conf` opens as a regular tab, but its body belongs to the shell (the settings page
-//! owns every control and saves the one file), so the renderer asks the host to draw that body.
-//! Ordinary `.conf` files never resolve here: they use the normal fallback and suffix handlers.
+//! It is not tied to the program's own `settings.conf`. Any `.conf` file can use it; the host
+//! draws its controls and saves the draft back to the tab's own path.
 
 use super::{Configure, Host, Identity, Render, RenderConfigure, View};
 use silens::types::document::Document;
@@ -12,8 +11,9 @@ pub(crate) struct SettingsConfigure;
 
 pub(crate) struct SettingsRender;
 
-/// Whether `path` names the one settings file. Canonical paths make junctions and relative
-/// spellings of the same file agree.
+/// Whether `path` names the program's own settings file. This is about applying the values to
+/// the running window, not about deciding how the file is shown. Canonical paths make junctions
+/// and relative spellings of the same file agree.
 pub(crate) fn owns(path: &std::path::Path) -> bool {
     let Some(settings) = crate::settings::settings::path() else {
         return false;
@@ -37,11 +37,7 @@ impl Identity for SettingsConfigure {
     }
 
     fn suit(&self) -> &'static [&'static str] {
-        &[]
-    }
-
-    fn admits(&self, _suffix: Option<&str>) -> bool {
-        false
+        &["conf"]
     }
 }
 

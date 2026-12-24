@@ -187,6 +187,7 @@ impl App {
         // The session records the side and the configuration of each tab, so a switch has to be
         // written down; persisting only on open left a stale choice for the next launch.
         self.persist();
+        self.sync_settings_open();
         index
     }
 
@@ -249,16 +250,11 @@ impl App {
     /// — only the ones that can edit. The strip's menu and the cycle both ask this, so they can
     /// not disagree about what is on offer.
     pub(crate) fn config_choices(&self) -> Vec<usize> {
-        if self.is_settings_tab(self.active) {
-            return vec![crate::configure::SETTINGS_CONFIG];
-        }
         let suffix = self.active_suffix();
         let editing = matches!(self.mode, Mode::Edit);
         (0..CONFIGURES.len())
             .filter(|index| {
-                *index != crate::configure::SETTINGS_CONFIG
-                    && (self.mappings.admits(*index, suffix.as_deref())
-                        || CONFIGURES[*index].any_suffix())
+                (self.mappings.admits(*index, suffix.as_deref()) || CONFIGURES[*index].any_suffix())
                     && (!editing || CONFIGURES[*index].aspect().edits())
             })
             .collect()
@@ -267,9 +263,6 @@ impl App {
     /// Switch the active tab to configuration `index`: the one door behind the menu beside the
     /// reader and the cycle a key binding uses.
     pub(crate) fn choose_config(&mut self, index: usize) {
-        if index == crate::configure::SETTINGS_CONFIG && !self.is_settings_tab(self.active) {
-            return;
-        }
         if let Some(state) = self.state.get_mut(self.active) {
             state.file.edit_config = Some(index);
         }

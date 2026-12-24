@@ -96,6 +96,12 @@ impl Mappings {
                     .push(format!("unknown configuration `{name}` (suffix `{suffix}`); ignored"));
                 continue;
             };
+            if !CONFIGURES[engine].admits(Some(suffix.as_str())) {
+                warnings.push(format!(
+                    "configuration `{name}` does not handle `{suffix}`; suffix `{suffix}` ignored"
+                ));
+                continue;
+            }
             let raw = values.remove(&suffix).unwrap_or_default();
             let declared = CONFIGURES[engine].parameters();
             let mut bound = ParameterValues::new();
@@ -230,16 +236,20 @@ mod tests {
     }
 
     #[test]
-    fn the_settings_form_is_not_a_suffix_renderer() {
+    fn the_settings_form_is_a_conf_renderer_not_a_suffix_wildcard() {
         let maps = Mappings::parse("conf.engine = 设置\nmarkdown.engine = 设置\n");
-        assert_eq!(maps.len(), 0);
-        assert!(maps.get(Some("conf")).is_none());
-        assert!(crate::configure::handler_by_name("设置").is_none());
-        assert!(!crate::configure::handler_names(Some("conf")).iter().any(|name| name == "设置"));
-        assert!(
-            maps.warnings().iter().all(|warning| warning.contains("unknown configuration `设置`")),
-            "{:?}",
-            maps.warnings()
+        assert_eq!(maps.len(), 1);
+        assert_eq!(
+            maps.get(Some("conf")).map(|map| map.engine),
+            Some(crate::configure::SETTINGS_CONFIG)
         );
+        assert!(maps.get(Some("markdown")).is_none());
+        assert_eq!(
+            crate::configure::handler_by_name("设置"),
+            Some(crate::configure::SETTINGS_CONFIG)
+        );
+        assert!(crate::configure::handler_names(Some("conf")).iter().any(|name| name == "设置"));
+        assert_eq!(maps.warnings().len(), 1, "{:?}", maps.warnings());
+        assert!(maps.warnings()[0].contains("does not handle"), "{:?}", maps.warnings());
     }
 }

@@ -207,17 +207,13 @@ impl App {
 
         // A read-only configuration admits no suffix — it is chosen, not matched — so the suffix
         // filter would hide it, and there was no way back into read-only from the picker.
-        let admitted: Vec<usize> = if self.is_settings_tab(self.active) {
-            vec![current]
-        } else {
-            (0..CONFIGURES.len())
-                .filter(|index| {
-                    CONFIGURES[*index].read_only()
-                        || self.mappings.admits(*index, suffix.as_deref())
-                        || CONFIGURES[*index].any_suffix()
-                })
-                .collect()
-        };
+        let admitted: Vec<usize> = (0..CONFIGURES.len())
+            .filter(|index| {
+                CONFIGURES[*index].read_only()
+                    || self.mappings.admits(*index, suffix.as_deref())
+                    || CONFIGURES[*index].any_suffix()
+            })
+            .collect();
 
         let name = crate::configure::display_name(configure(current).name());
 
@@ -336,9 +332,7 @@ impl App {
             // same way. There is no way back to "let the suffix decide" any more: the resolver
             // is what the tab already followed before the first pick, and a row that undid a
             // choice is a row most readers never need.
-            if index != crate::configure::SETTINGS_CONFIG
-                && let Some(suffix) = self.active_suffix()
-            {
+            if let Some(suffix) = self.active_suffix() {
                 self.settings.config_for.insert(suffix, CONFIGURES[index].name().to_owned());
                 self.settings.save();
             }

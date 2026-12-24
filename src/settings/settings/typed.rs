@@ -212,6 +212,7 @@ pub(super) fn parse(text: &str) -> Option<Settings> {
                 _ if key.starts_with("config_for.") => {
                     if let Some(value) = chosen(setting)
                         && let Some(index) = crate::configure::handler_by_name(&value)
+                        && crate::configure::CONFIGURES[index].admits(Some(&key[11..]))
                     {
                         out.config_for.insert(
                             key[11..].to_owned(),
@@ -304,6 +305,9 @@ fn rendered(settings: &Settings, keep: impl Fn(FieldId) -> bool) -> String {
         };
         let name = crate::configure::CONFIGURES[index].name();
         let handlers = crate::configure::handler_names(Some(suffix));
+        if !handlers.iter().any(|handler| handler == name) {
+            continue;
+        }
         // A file's configuration is a value with a finite set of choices, just like the theme.
         // Write it as one so the document renderer does not have to recognise the key.
         choice(&mut out, &format!("config_for.{suffix}"), &handlers, name);

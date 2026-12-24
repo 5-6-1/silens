@@ -10,7 +10,7 @@ use crate::{i18n, theme};
 
 use super::settings_controls::dropdown;
 use super::settings_controls::settings_number::document_control as number;
-use super::settings_controls::settings_text::document_control as text_input;
+use super::settings_controls::settings_text::{self, document_control as text_input};
 use super::settings_shortcut::{self, Recorder};
 
 /// Draw every section, note and setting of `draft`. Returns true when a control changed it.
@@ -150,11 +150,28 @@ fn setting_row(
             }
             SettingValue::Keys(chords) => {
                 let mut edited = chords.join(", ");
-                if text_input(ui, line, key, &mut edited, None, None, None) {
-                    changed = draft.set_literal(line, edited.trim());
-                }
                 if let Some(binding) = super::keymap::named_by(key) {
-                    changed |= settings_shortcut::controls(ui, draft, setting, binding, shortcut);
+                    let font = egui::TextStyle::Monospace.resolve(ui.style());
+                    let measured = ui
+                        .painter()
+                        .layout_no_wrap(edited.clone(), font, egui::Color32::PLACEHOLDER)
+                        .size()
+                        .x;
+                    let width = (measured + 24.0).clamp(96.0, 240.0);
+                    let (edited_changed, controls_changed) = settings_text::document_control_with(
+                        ui,
+                        line,
+                        key,
+                        &mut edited,
+                        width,
+                        |ui| settings_shortcut::controls(ui, draft, setting, binding, shortcut),
+                    );
+                    if edited_changed {
+                        changed = draft.set_literal(line, edited.trim());
+                    }
+                    changed |= controls_changed;
+                } else if text_input(ui, line, key, &mut edited, None, None, None) {
+                    changed = draft.set_literal(line, edited.trim());
                 }
             }
         })

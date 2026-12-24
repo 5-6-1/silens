@@ -10,6 +10,14 @@ struct Draft {
     focused: bool,
 }
 
+struct Row<'a> {
+    label: &'a str,
+    show: Option<String>,
+    pick: Option<crate::configure::conf::Pick>,
+    filter: Option<String>,
+    width: f32,
+}
+
 #[cfg(test)]
 fn draft_id(field: &Field) -> egui::Id {
     egui::Id::unique(("settings-text", field.key))
@@ -21,15 +29,14 @@ pub(super) fn text_control(
     ui: &mut egui::Ui, field: &Field, label: &str, value: &mut String,
 ) -> bool {
     let id = draft_id(field);
-    text_row(
-        ui,
-        id,
+    let row = Row {
         label,
-        value,
-        field.placeholder_key().map(i18n::t),
-        field.pick(),
-        field.filter_key().map(i18n::t),
-    )
+        show: field.placeholder_key().map(i18n::t),
+        pick: field.pick(),
+        filter: field.filter_key().map(i18n::t),
+        width: if field.pick().is_some() { 240.0 } else { 300.0 },
+    };
+    text_row(ui, id, value, &row, |_| false).0
 }
 
 /// A text input from a parsed document node. `show` is only the empty-field placeholder;
@@ -38,42 +45,51 @@ pub(crate) fn document_control(
     ui: &mut egui::Ui, line: usize, label: &str, value: &mut String, show: Option<&str>,
     pick: Option<crate::configure::conf::Pick>, filter: Option<&str>,
 ) -> bool {
-    text_row(
-        ui,
-        egui::Id::unique(("settings-document-text", line)),
+    let row = Row {
         label,
-        value,
-        show.map(str::to_owned),
+        show: show.map(str::to_owned),
         pick,
-        filter.map(str::to_owned),
-    )
+        filter: filter.map(str::to_owned),
+        width: 300.0,
+    };
+    text_row(ui, egui::Id::unique(("settings-document-text", line)), value, &row, |_| false).0
+}
+
+/// A text row with extra controls drawn inside the same right-aligned line.
+pub(crate) fn document_control_with(
+    ui: &mut egui::Ui, line: usize, label: &str, value: &mut String, width: f32,
+    extra: impl FnOnce(&mut egui::Ui) -> bool,
+) -> (bool, bool) {
+    let row = Row { label, show: None, pick: None, filter: None, width };
+    text_row(ui, egui::Id::unique(("settings-document-text", line)), value, &row, extra)
 }
 
 fn text_row(
-    ui: &mut egui::Ui, id: egui::Id, label: &str, value: &mut String, show: Option<String>,
-    pick: Option<crate::configure::conf::Pick>, filter: Option<String>,
-) -> bool {
+    ui: &mut egui::Ui, id: egui::Id, value: &mut String, row: &Row<'_>,
+    extra: impl FnOnce(&mut egui::Ui) -> bool,
+) -> (bool, bool) {
     let mut draft = ui.ctx().data(|data| data.get_temp::<Draft>(id)).unwrap_or_default();
     let was_focused = draft.focused;
     if !was_focused {
         draft.text = value.clone();
     }
     let mut changed = false;
+    let mut extra_changed = false;
     let mut reset_caret = false;
     ui.horizontal(|ui| {
-        ui.add(egui::Label::new(label).truncate());
+        ui.add(egui::Label::new(row.label).truncate());
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let mut picked = None;
-            if let Some(kind) = pick
+            if let Some(kind) = row.pick
                 && ui.button(pick_button(kind)).clicked()
             {
                 picked = Some(kind);
             }
             let mut edit = egui::TextEdit::singleline(&mut draft.text)
                 .id(id.with("input"))
-                .desired_width(if pick.is_some() { 240.0 } else { 300.0 });
-            if let Some(show) = &show {
-                edit = edit.hint_text(show);
+                .desired_width(row.width);
+            if let Some(show) = &row.show {
+                edit = edit.hint_text(show.as_str());
             }
             let response = ui.add(edit);
             if response.has_focus() {
@@ -109,10 +125,11 @@ fn text_row(
             } else {
                 draft.focused = response.has_focus();
             }
+            extra_changed = extra(ui);
             if let Some(kind) = picked {
                 let chosen = match kind {
                     crate::configure::conf::Pick::File => {
-                        crate::app::file_dialog::pick_file_with_filter(filter.as_deref())
+                        crate::app::file_dialog::pick_file_with_filter(row.filter.as_deref())
                     }
                     crate::configure::conf::Pick::Folder => crate::app::file_dialog::pick_folder(),
                 };
@@ -133,7 +150,7 @@ fn text_row(
         super::caret_to_end(ui.ctx(), id.with("input"), &draft.text);
     }
     ui.ctx().data_mut(|data| data.insert_temp(id, draft));
-    changed
+    (changed, extra_changed)
 }
 
 fn pick_button(pick: crate::configure::conf::Pick) -> String {

@@ -60,9 +60,12 @@ fn the_body_shows_the_documents_sections_and_controls() {
         for wanted in ["Renderer", "Tab width", "Load large files whole", "Sidebar width"] {
             assert!(labels.iter().any(|label| label == wanted), "missing {wanted}: {labels:?}");
         }
-        for gone in ["Size", "Theme", "Typeface file", "Wrap lines"] {
+        for gone in ["Size", "Theme", "Typeface file"] {
             assert!(!labels.iter().any(|label| label == gone), "quick control stayed: {gone}");
         }
+        // The Keyboard section lists the bindable action by its menu label; an Appearance
+        // quick control would be a second occurrence of that same label.
+        assert_eq!(labels.iter().filter(|label| *label == "Wrap lines").count(), 1);
         assert!(!labels.iter().any(|label| label.contains("document words")));
         for gone in ["Reload settings", "Restore defaults", "Search settings"] {
             assert!(!labels.iter().any(|label| label == gone), "old chrome {gone}: {labels:?}");
@@ -183,10 +186,11 @@ fn the_settings_page_leaves_quick_view_controls_to_the_view_menu() {
     crate::i18n::with_locale(crate::i18n::Locale::En, || {
         app.open_settings();
         let labels = texts(&mut app, Vec::new());
-        for gone in ["Font file (.ttf / .otf)", "Choose file…", "Font size", "Theme", "Wrap lines"]
-        {
+        for gone in ["Font file (.ttf / .otf)", "Choose file…", "Font size", "Theme"] {
             assert!(!labels.iter().any(|label| label == gone), "quick control stayed: {gone}");
         }
+        // Only the shortcut action named "Wrap lines" remains on the Keyboard page.
+        assert_eq!(labels.iter().filter(|label| *label == "Wrap lines").count(), 1);
     });
 }
 
