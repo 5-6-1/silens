@@ -160,7 +160,7 @@ impl App {
         // A test must not read the machine's real settings: one developer's `key_mode`, remembered
         // session or saved typography would otherwise decide what the suite sees. Only the running
         // program reads the file.
-        let settings =
+        let mut settings =
             if cfg!(test) { settings::Settings::default() } else { settings::Settings::load() };
         // Pick the palette the user asked for (or the system's) before any frame.
         theme::set_dark(match settings.theme.as_str() {
@@ -172,6 +172,9 @@ impl App {
         // rather than to a global size.
         let mut config_values = app::startup::config_defaults();
         app::startup::apply_saved_typography(&mut config_values, &settings);
+        if settings::settings::view::adopt_legacy_outline(&mut config_values, &mut settings) {
+            settings.save();
+        }
         // User mappings come last: an explicit `log.size = 14` beats a saved default.
         let mappings = app::startup::load_mappings();
         app::startup::apply_mapping_values(&mut config_values, &mappings);

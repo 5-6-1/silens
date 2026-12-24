@@ -14,6 +14,7 @@ pub(crate) struct Directory {
     pref: OutlinePreference,
     loaded: bool,
     restore_width: Option<f32>,
+    close_requested: bool,
 }
 
 impl Directory {
@@ -25,11 +26,10 @@ impl Directory {
         }
     }
 
-    /// Opening the page afresh shows the directory again at its last usable width.
-    pub(crate) fn reopen(&mut self) {
+    /// Project the configuration's outline parameter onto the page.
+    pub(crate) fn set_open(&mut self, open: bool) {
         self.load();
-        self.pref.open = true;
-        self.restore_width = None;
+        self.pref.open = open;
     }
 
     /// The width the settings outline takes from `total`, or `None` when it was dragged shut.
@@ -41,16 +41,9 @@ impl Directory {
         Some(self.pref.width.unwrap_or(default).clamp(73.0, (total * 0.5).max(73.0)))
     }
 
+    #[cfg(test)]
     pub(crate) fn is_open(&self) -> bool {
         self.pref.open
-    }
-
-    /// Show or hide the settings outline from the View menu.
-    pub(crate) fn toggle(&mut self) {
-        self.load();
-        self.pref.open = !self.pref.open;
-        self.restore_width = None;
-        view::save_outline_preference(&self.pref);
     }
 
     /// Draw the section entries. The returned index is the one the reader picked.
@@ -81,7 +74,9 @@ impl Directory {
         self.apply_drag(drag, width, released);
     }
 
-    fn apply_drag(&mut self, drag: Option<OutlineDrag>, shown_width: f32, released: bool) {
+    pub(super) fn apply_drag(
+        &mut self, drag: Option<OutlineDrag>, shown_width: f32, released: bool,
+    ) {
         let closing = matches!(drag.as_ref(), Some(OutlineDrag::Close));
         if self.restore_width.is_none() && drag.is_some() {
             self.restore_width = Some(self.pref.width.unwrap_or(shown_width));
@@ -95,6 +90,7 @@ impl Directory {
                 OutlineDrag::Close => {
                     self.pref.width = self.restore_width.take().or(self.pref.width);
                     self.pref.open = false;
+                    self.close_requested = true;
                 }
             }
         }
@@ -103,6 +99,11 @@ impl Directory {
             self.loaded = true;
             view::save_outline_preference(&self.pref);
         }
+    }
+
+    /// A completed close gesture asks the page to switch off its configuration parameter.
+    pub(crate) fn take_close_request(&mut self) -> bool {
+        std::mem::take(&mut self.close_requested)
     }
 
     pub(crate) fn take_jump(&mut self) -> Option<usize> {

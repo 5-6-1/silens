@@ -65,8 +65,8 @@ pub(super) fn overlay(text: &str, settings: &mut Settings) -> bool {
     true
 }
 
-/// The settings page outline's shape. Hiding it or dragging it shut lasts for this visit only;
-/// `width` is the last usable width, restored whenever the page is opened again.
+/// The shape of the settings page outline. Whether it is shown is the configuration's
+/// `outline` parameter; this sidecar remembers only the width to restore when it is shown.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct OutlinePreference {
     pub(crate) open: bool,
@@ -86,9 +86,9 @@ fn outline_path() -> Option<PathBuf> {
     Some(view.with_file_name(name))
 }
 
-/// Read the remembered width. A missing or damaged file leaves the outline open at its default
-/// share. Older sidecars also stored `open = false` and a collapsed width; both are ignored so
-/// that an outline closed by a previous run cannot hide itself again.
+/// Read the remembered width. Older v1 sidecars also stored `open = false` and the collapsed
+/// width reached at the end of a close drag. That width is no usable shape, so leave it unset
+/// for the migration to convert into the configuration parameter.
 pub(crate) fn outline_preference() -> OutlinePreference {
     let Some(path) = outline_path() else {
         return OutlinePreference::default();
@@ -107,8 +107,8 @@ pub(crate) fn outline_preference() -> OutlinePreference {
         };
         match key.trim() {
             "open" => match value.trim().parse::<bool>() {
-                Ok(true) => {}
-                Ok(false) | Err(_) => return OutlinePreference::default(),
+                Ok(open) => out.open = open,
+                Err(_) => return OutlinePreference::default(),
             },
             "width" => {
                 if value.trim() == "none" {
@@ -126,7 +126,38 @@ pub(crate) fn outline_preference() -> OutlinePreference {
             _ => return OutlinePreference::default(),
         }
     }
+    if !out.open {
+        out.width = None;
+    }
     out
+}
+
+/// Convert a v1 closed sidecar into the settings configuration's `outline=0`, unless that
+/// value was already saved explicitly. The old closed width was the end of the drag, not a
+/// usable width, so the sidecar is upgraded without it. Returns whether `settings` changed.
+pub(crate) fn adopt_legacy_outline(
+    values: &mut [crate::configure::ParameterValues], settings: &mut Settings,
+) -> bool {
+    if outline_preference().open {
+        return false;
+    }
+    let configure = &crate::configure::CONFIGURES[crate::configure::SETTINGS_CONFIG];
+    let declared = settings.typography.get(configure.name()).is_some_and(|saved| {
+        saved
+            .split(',')
+            .any(|part| part.trim().split_once('=').is_some_and(|(key, _)| key.trim() == "outline"))
+    });
+    let mut changed = false;
+    if !declared && let Some(table) = values.get_mut(crate::configure::SETTINGS_CONFIG) {
+        table.insert("outline", 0.0);
+        if let Some(line) = crate::configure::typography::saved_line(table, &configure.parameters())
+        {
+            settings.typography.insert(configure.name().to_owned(), line);
+            changed = true;
+        }
+    }
+    save_outline_preference(&OutlinePreference { open: true, width: None });
+    changed
 }
 
 pub(crate) fn save_outline_preference(outline: &OutlinePreference) {

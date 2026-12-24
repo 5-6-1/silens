@@ -33,6 +33,14 @@ fn labels(output: &egui::FullOutput) -> Vec<(String, Pos2)> {
     out
 }
 
+fn scratch(name: &str) -> std::path::PathBuf {
+    let dir =
+        std::env::temp_dir().join("silens-tests").join(format!("{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
 #[test]
 fn settings_appears_as_a_single_tab_and_yields_to_documents() {
     crate::i18n::with_locale(crate::i18n::Locale::En, || {
@@ -66,30 +74,79 @@ fn settings_appears_as_a_single_tab_and_yields_to_documents() {
 }
 
 #[test]
-fn opening_settings_restores_the_outline_after_a_legacy_close() {
-    let dir = std::env::temp_dir()
-        .join("silens-tests")
-        .join(format!("settings-outline-open-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+fn a_legacy_close_becomes_a_saved_settings_outline_and_survives_restart() {
+    let dir = scratch("settings-outline-open");
     let settings = dir.join("settings.conf");
     std::fs::write(dir.join("view.conf.outline"), "open = false\nwidth = 75.9\n").unwrap();
-    crate::settings::settings::with_test_path(settings, || {
+    crate::settings::settings::with_test_path(settings.clone(), || {
         crate::i18n::with_locale(crate::i18n::Locale::En, || {
             let ctx = egui::Context::default();
             let mut app = crate::App::new();
             app.open_settings();
-            let directory = &app.settings_page.directory;
-            assert!(directory.is_open(), "a legacy closed sidecar cannot hide the directory");
-            assert!(directory.outline_width(1100.0).is_some_and(|width| width > 150.0));
-
-            app.settings_page.directory.toggle();
-            assert!(!app.settings_page.directory.is_open());
-            app.leave_settings();
-            app.open_settings();
-            assert!(app.settings_page.directory.is_open(), "opening the page shows it again");
+            assert_eq!(app.active_value("outline"), Some(0.0));
+            assert!(!app.settings_outline_on());
+            let hidden = labels(&frame(&ctx, &mut app, Vec::new()));
+            assert!(!hidden.iter().any(|(text, _)| text == "Contents"), "{hidden:?}");
+            let saved = std::fs::read_to_string(&settings).unwrap();
+            let restarted = crate::settings::Settings::parse_checked(&saved).unwrap();
+            assert_eq!(restarted.typography.get("设置").map(String::as_str), Some("outline=0"));
+            let mut values = crate::app::startup::config_defaults();
+            crate::app::startup::apply_saved_typography(&mut values, &restarted);
+            assert_eq!(values[crate::configure::SETTINGS_CONFIG]["outline"], 0.0);
+            let sidecar = std::fs::read_to_string(dir.join("view.conf.outline")).unwrap();
+            assert!(sidecar.contains("width = none"), "{sidecar}");
+            assert!(!sidecar.contains("open ="), "{sidecar}");
+            app.set_parameter("outline", 1.0);
+            app.persist();
             let shown = labels(&frame(&ctx, &mut app, Vec::new()));
             assert!(shown.iter().any(|(text, _)| text == "Contents"), "{shown:?}");
+            let saved = std::fs::read_to_string(&settings).unwrap();
+            let restarted = crate::settings::Settings::parse_checked(&saved).unwrap();
+            assert!(!restarted.typography.contains_key("设置"), "{saved}");
+            let mut values = crate::app::startup::config_defaults();
+            crate::app::startup::apply_saved_typography(&mut values, &restarted);
+            assert_eq!(values[crate::configure::SETTINGS_CONFIG]["outline"], 1.0);
+        });
+    });
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn dragging_the_outline_shut_switches_off_its_parameter_and_keeps_the_usable_width() {
+    let dir = scratch("settings-outline-close");
+    let settings = dir.join("settings.conf");
+    crate::settings::settings::with_test_path(settings.clone(), || {
+        crate::i18n::with_locale(crate::i18n::Locale::En, || {
+            let ctx = egui::Context::default();
+            let mut app = crate::App::new();
+            app.open_settings();
+            let shown = labels(&frame(&ctx, &mut app, Vec::new()));
+            assert!(shown.iter().any(|(text, _)| text == "Contents"), "{shown:?}");
+            let directory = &mut app.settings_page.directory;
+            directory.apply_drag(Some(crate::configure::OutlineDrag::Width(100.0)), 240.0, false);
+            directory.apply_drag(Some(crate::configure::OutlineDrag::Close), 100.0, true);
+            let hidden = {
+                let _ = frame(&ctx, &mut app, Vec::new());
+                labels(&frame(&ctx, &mut app, Vec::new()))
+            };
+            assert!(!hidden.iter().any(|(text, _)| text == "Contents"), "{hidden:?}");
+            assert_eq!(app.active_value("outline"), Some(0.0));
+            let saved = crate::settings::Settings::parse_checked(
+                &std::fs::read_to_string(&settings).unwrap(),
+            )
+            .unwrap();
+            assert_eq!(saved.typography.get("设置").map(String::as_str), Some("outline=0"));
+            let sidecar = std::fs::read_to_string(dir.join("view.conf.outline")).unwrap();
+            assert!(sidecar.contains("width = 240.0"), "{sidecar}");
+            app.leave_settings();
+            app.open_settings();
+            let still_hidden = labels(&frame(&ctx, &mut app, Vec::new()));
+            assert!(!still_hidden.iter().any(|(text, _)| text == "Contents"));
+            app.set_parameter("outline", 1.0);
+            app.persist();
+            let restored = labels(&frame(&ctx, &mut app, Vec::new()));
+            assert!(restored.iter().any(|(text, _)| text == "Contents"), "{restored:?}");
+            assert_eq!(app.settings_page.directory.outline_width(1100.0), Some(240.0));
         });
     });
     let _ = std::fs::remove_dir_all(dir);
@@ -136,11 +193,7 @@ fn the_settings_chip_close_button_closes_only_settings() {
 
 #[test]
 fn every_conf_can_use_the_settings_configuration_and_keeps_its_own_tab() {
-    let dir = std::env::temp_dir()
-        .join("silens-tests")
-        .join(format!("settings-config-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = scratch("settings-config");
     let settings_path = dir.join("settings.conf");
     let other = dir.join("plain.conf");
     std::fs::write(&other, "just a plain configuration file\n").unwrap();
@@ -195,11 +248,7 @@ fn every_conf_can_use_the_settings_configuration_and_keeps_its_own_tab() {
 
 #[test]
 fn settings_is_an_editable_configuration_but_keeps_no_parallel_text_buffer() {
-    let dir = std::env::temp_dir()
-        .join("silens-tests")
-        .join(format!("settings-edit-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = scratch("settings-edit");
     let settings_path = dir.join("settings.conf");
     crate::settings::settings::with_test_path(settings_path.clone(), || {
         crate::i18n::with_locale(crate::i18n::Locale::En, || {
@@ -249,11 +298,7 @@ fn settings_is_an_editable_configuration_but_keeps_no_parallel_text_buffer() {
 
 #[test]
 fn a_plain_conf_edited_as_settings_saves_only_its_own_draft() {
-    let dir = std::env::temp_dir()
-        .join("silens-tests")
-        .join(format!("settings-conf-save-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = scratch("settings-conf-save");
     let settings_path = dir.join("settings.conf");
     let other = dir.join("plain.conf");
     crate::settings::settings::with_test_path(settings_path.clone(), || {

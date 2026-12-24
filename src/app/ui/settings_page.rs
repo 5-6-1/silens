@@ -26,6 +26,11 @@ pub(crate) struct SettingsPage {
     pub(super) save_requested: bool,
 }
 impl App {
+    /// The settings directory follows the same per-configuration parameter as Markdown's outline.
+    pub(crate) fn settings_outline_on(&self) -> bool {
+        self.active_value("outline").unwrap_or(1.0) >= 0.5
+    }
+
     /// The two settings commands act on values, never on the menu itself.
     pub(crate) fn settings_action(&mut self, action: Action) {
         match action {
@@ -134,8 +139,9 @@ impl App {
             ui.small(i18n::t("status-unsaved"));
             ui.add_space(4.0);
         }
+        let outline_on = self.settings_outline_on();
+        self.settings_page.directory.set_open(outline_on);
         let page = &mut self.settings_page;
-        page.directory.load();
         let mut changed = false;
         let titles: Vec<String> = page
             .draft
@@ -186,6 +192,11 @@ impl App {
             }
         });
         changed |= shortcut.take_changed();
+        if self.settings_page.directory.take_close_request() {
+            self.set_parameter("outline", 0.0);
+            self.persist();
+            self.render = None;
+        }
 
         if let Some(path) = ctx.data_mut(|data| {
             data.remove_temp::<std::path::PathBuf>(super::settings_guide::pending_id())

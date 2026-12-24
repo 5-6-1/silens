@@ -54,14 +54,14 @@ fn a_jump_is_taken_once_and_clears_when_the_reader_takes_over() {
 }
 
 #[test]
-fn the_outline_remembers_only_its_usable_width_and_reopens() {
+fn the_outline_remembers_its_usable_width_and_requests_a_close_without_storing_it() {
     let root = std::env::temp_dir().join(format!("silens-outline-width-{}", std::process::id()));
     std::fs::create_dir_all(&root).expect("test directory");
     let settings = root.join("settings.conf");
     let saved = root.join("view.conf.outline");
     crate::settings::with_test_path(settings, || {
         let mut directory = Directory::default();
-        directory.load();
+        directory.set_open(true);
         assert!(directory.is_open());
         assert_eq!(directory.outline_width(1000.0), Some(240.0));
 
@@ -74,35 +74,51 @@ fn the_outline_remembers_only_its_usable_width_and_reopens() {
         // The close gesture shrinks below CLOSE_AT first; it must not replace the usable width.
         directory.apply_drag(Some(OutlineDrag::Close), 100.0, true);
         assert!(!directory.is_open());
+        assert!(directory.take_close_request());
+        assert!(!directory.take_close_request());
         assert_eq!(directory.outline_width(1000.0), None);
-        let closed = std::fs::read_to_string(&saved).expect("closed shape is saved");
-        assert!(!closed.contains("open = false"));
-        directory.reopen();
+        let closed = std::fs::read_to_string(&saved).expect("usable width is kept");
+        assert!(closed.contains("width = 180.0"));
+        assert!(!closed.contains("open ="));
+        directory.set_open(true);
         assert!(directory.is_open());
         assert_eq!(directory.outline_width(1000.0), Some(180.0));
 
-        directory.toggle();
+        directory.set_open(false);
         assert!(!directory.is_open());
         let mut reopened = Directory::default();
-        reopened.load();
-        assert!(reopened.is_open(), "hiding is session-only");
+        reopened.set_open(true);
+        assert!(reopened.is_open());
         assert_eq!(reopened.outline_width(1000.0), Some(180.0));
     });
     let _ = std::fs::remove_dir_all(root);
 }
 
 #[test]
-fn a_legacy_closed_sidecar_comes_back_at_the_default_width() {
+fn a_legacy_close_is_adopted_into_the_parameter_once_without_its_collapsed_width() {
     let root = std::env::temp_dir().join(format!("silens-outline-legacy-{}", std::process::id()));
     std::fs::create_dir_all(&root).expect("test directory");
     let settings = root.join("settings.conf");
     let saved = root.join("view.conf.outline");
     std::fs::write(&saved, "# silens settings outline v1\nopen = false\nwidth = 75.9\n").unwrap();
     crate::settings::with_test_path(settings, || {
+        let old = crate::settings::settings::view::outline_preference();
+        assert!(!old.open);
+        assert_eq!(old.width, None);
         let mut directory = Directory::default();
         directory.load();
-        assert!(directory.is_open());
-        assert_eq!(directory.outline_width(1000.0), Some(240.0));
+        assert!(!directory.is_open());
+
+        let mut values = crate::app::startup::config_defaults();
+        let mut settings = crate::settings::Settings::default();
+        let config = &crate::configure::CONFIGURES[crate::configure::SETTINGS_CONFIG];
+        assert!(crate::settings::settings::view::adopt_legacy_outline(&mut values, &mut settings));
+        assert_eq!(values[crate::configure::SETTINGS_CONFIG]["outline"], 0.0);
+        assert_eq!(settings.typography.get(config.name()).map(String::as_str), Some("outline=0"));
+        let migrated = std::fs::read_to_string(&saved).unwrap();
+        assert!(migrated.contains("width = none"), "{migrated}");
+        assert!(!migrated.contains("open ="), "{migrated}");
+        assert!(!crate::settings::settings::view::adopt_legacy_outline(&mut values, &mut settings));
     });
     let _ = std::fs::remove_dir_all(root);
 }

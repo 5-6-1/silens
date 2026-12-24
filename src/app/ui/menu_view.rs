@@ -69,14 +69,16 @@ impl App {
             ui.close();
         }
         if self.settings_page.open {
-            let shown = self.settings_page.directory.is_open();
+            let shown = self.settings_outline_on();
             if Self::menu_row_icon(
                 ui,
                 Some(tick(Glyph::Outline, shown)),
                 &i18n::t("view-settings-outline"),
                 "",
             ) {
-                self.settings_page.directory.toggle();
+                self.set_parameter("outline", if shown { 0.0 } else { 1.0 });
+                self.persist();
+                self.render = None;
                 ui.close();
             }
         }
