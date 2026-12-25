@@ -17,7 +17,7 @@
 | crate | 版本 | 用途 | 开启的 feature / 备注 |
 |---|---|---|---|
 | `text` `rope` `clock` | Zed `db43f05`（vendored） | 文档 rope、撤销、变更通知 | 见 `vendor/zed/README.md`；GPL-3.0-or-later |
-| `hdrshot-egui-backend` | 0.2（vendored） | CPU 软件绘制一帧 | 无显卡外壳路径，见 `src/software_shell.rs` |
+| `hdrshot-egui-backend` | 0.2（vendored） | CPU 软件绘制一帧 | 无显卡外壳路径，见 `src/runtime/software_shell.rs` |
 | `eframe` | 0.38 | 原生窗口与事件循环 | `default-features = false`；`glow`、`wgpu`、`default_fonts`、`accesskit` |
 | `egui` | 0.38 | 即时模式 UI | 与 eframe 同版本 |
 | `egui-winit` | 0.38 | 软件外壳的窗口事件与剪贴板 | `default-features = false`；`clipboard` |
@@ -45,16 +45,16 @@
 ## 特性与路径说明
 
 - **渲染后端**：`eframe` 的默认特性关闭，同时开 `wgpu`（D3D12，默认）与 `glow`（OpenGL，
-  按 `renderer = glow` 点名）。代码在 `src/text/renderer.rs` 选后端；只有驱动不可用、没有
+  按 `renderer = glow` 点名）。代码在 `src/text/layout/renderer.rs` 选后端；只有驱动不可用、没有
   可用适配器时才回退 CPU 外壳。`glow` 仍保留是为了给坏驱动环境一个显式选项，不是默认路径。
 - **图片解码**：`egui_extras` 的 `image` + `file` feature 负责注册加载器；`Cargo.toml` 直接依赖
   的 `image` 决定实际能解码哪些格式，两者必须同步。启动时调用
-  `egui_extras::install_image_loaders`；页内 `data:` 图片由 `src/text/data_images.rs` 自己解码。
+  `egui_extras::install_image_loaders`；页内 `data:` 图片由 `src/text/layout/data_images.rs` 自己解码。
   `image` 的默认特性不带 JPEG/GIF/WebP，曾经因此把可打开的图片画成红三角。
-- **语法高亮**：`syntect` + `two-face` 提供语法/主题集合；`src/text/syntax_packs.rs` 还读取用户
+- **语法高亮**：`syntect` + `two-face` 提供语法/主题集合；`src/text/mark/syntax_packs.rs` 还读取用户
   与随程序分发的语法包。
 - **CPU 外壳**：`hdrshot-egui-backend`（vendored）、`softbuffer`、`winit`、`egui-winit` 只服务于
-  没有可用 GPU 的路径（`src/software_shell.rs`），也是 `renderer = auto` 的兜底。
+  没有可用 GPU 的路径（`src/runtime/software_shell.rs`），也是 `renderer = auto` 的兜底。
 - **许可证**：主要依赖为 MIT / Apache-2.0 兼容许可；`text`/`rope`/`clock` 是 GPL-3.0-or-later，
   因此分发构建按 GPL 处理，见 README 的 License。
 

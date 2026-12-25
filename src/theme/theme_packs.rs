@@ -308,5 +308,5 @@ mod pack_tests {
 /// Whether a pack reaches the palette, and whether an old name still finds one. A child module so
 /// the packs file stays inside the line budget.
 #[cfg(test)]
-#[path = "theme_pack_tests.rs"]
+#[path = "catalog/theme_pack_tests.rs"]
 mod paint_tests;

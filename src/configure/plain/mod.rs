@@ -14,6 +14,7 @@ mod document_node;
 mod hints;
 mod input;
 pub(crate) mod keys;
+#[path = "overlay/overlays.rs"]
 pub(crate) mod overlays;
 mod pointer;
 pub(crate) mod render;

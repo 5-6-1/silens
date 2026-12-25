@@ -31,7 +31,7 @@
 | `RenderConfigure: Identity` | `render(&Document) -> Option<Box<dyn Render>>`、`text()`、`loads_text()`、`is_page()`、`reads_source()`、`renders_binary()`、`opens_rendered()`、`pixel_size()`、`parameters()`、`search()`、`act()`、`any_suffix()` | 八个配置 |
 | `Configure: RenderConfigure` | `editable()`、`read_only()`（派生）、`opens_editing()`、`key_mode()`、`syntax_field()`、`overlays(ctx, host)`、`document_tools(ui)` | 按需覆盖；`editable` 默认 false，其余有默认值 |
 | `Render` | `draw(ui, &mut View)`、`body(ui, &mut dyn Host) -> bool`、`switch_mode()`、`goto_line()`、`current_line()`、`refreshed()`、`typed(span, len)`、`wants_repaint()`、`byte_at(pos)` | 每个身体；只读页只实现 `draw` |
-| `Host` | `tab()` / `index()` / `frame()` / `apply()` / `open()` / `next_tab()` / `previous_tab()` / `notice()` / `set_parameter()` / `format_link()` / `format_picture()` / `space_action()` / `activate_tab()` / `tab_count()` / `fold()` / `plain_text_body()` | 只有 `App`（`src/app/view/host.rs`） |
+| `Host` | `tab()` / `index()` / `frame()` / `apply()` / `open()` / `next_tab()` / `previous_tab()` / `notice()` / `set_parameter()` / `format_link()` / `format_picture()` / `space_action()` / `activate_tab()` / `tab_count()` / `fold()` / `plain_text_body()` | 只有 `App`（`src/app/view/layout/host.rs`） |
 | `OverlayScope` | `id()` / `card()` / `modal()` | 供配置自造浮层；当前只有类型与测试，页面卡片仍由各自页面绘制 |
 
 `CONFIGURES` 是 `[&dyn Configure; 8]` 的共享引用表（顺序：Markdown、表格、JSON、SVG、图片、
@@ -49,36 +49,36 @@
 
 | 区域 | 画者 | 数据 |
 |---|---|---|
-| 窗口边框带、Mica 遮罩 | 外壳 `app/ui/frame.rs` + `theme::band()` | 主题包 |
-| 标签条 | 外壳 `app/ui/tabs.rs` | `App::tabs` / `active` |
+| 窗口边框带、Mica 遮罩 | 外壳 `app/ui/chrome/frame.rs` + `theme::band()` | 主题包 |
+| 标签条 | 外壳 `app/ui/tabs/tabs.rs` | `App::tabs` / `active` |
 | 菜单条（目录/文件/编辑/视图） | 外壳 `app/ui/menu*.rs` | `Action` |
-| 快捷工具槽 | 外壳 `app/ui/toolbar.rs` | 设置 `tools` |
-| 文档命令槽（如 Markdown 的 `H1 ≡ B I S \` 链接 ▦`） | **配置**：`app/ui/menu_strip.rs` 调 `CONFIGURES[cfg].document_tools(ui)` | 配置自己 |
+| 快捷工具槽 | 外壳 `app/ui/chrome/toolbar.rs` | 设置 `tools` |
+| 文档命令槽（如 Markdown 的 `H1 ≡ B I S \` 链接 ▦`） | **配置**：`app/ui/menus/menu_strip.rs` 调 `CONFIGURES[cfg].document_tools(ui)` | 配置自己 |
 | 配置胶囊（`Markdown 编辑`）、`?` | 外壳 | `resolved_config()` + `aspect().label()` |
 | 侧栏大纲 | 外壳画框；条目**由配置的渲染器填充** | `state.view.outline` |
 | 正文 | **配置**的身体 | `Doc` 字节 + `Host::frame()` |
 | 滚动条 | 外壳 | `state.view` |
 | 底部条（位置/编码/EOL/字节/字符数/配置名/模式） | 默认文本身体 `configure/plain/strip.rs` | 位置 ← 文档/Helix 状态；配置名与换行/编码胶囊可点 |
-| 底部提示/输入行（`/` `:` `"`、pending） | `configure/plain/hints.rs` + `configure/plain/keys/helix_gate.rs` | 默认文本配置 |
-| 浮层：Space / `g` / `:` / picker / 寄存器 / match | 默认文本配置 `configure/plain/overlays.rs`（由 `plain/body.rs` 调用） | `Host::space_action` |
-| 浮层：链接/图片对话框 | `MarkdownConfigure::overlays()`，内容在 `configure/markdown/side.rs` 与 `picture.rs` | `Host::format_link` / `format_picture` |
+| 底部提示/输入行（`/` `:` `"`、pending） | `configure/plain/hints.rs` + `configure/plain/keys/core/helix_gate.rs` | 默认文本配置 |
+| 浮层：Space / `g` / `:` / picker / 寄存器 / match | 默认文本配置 `configure/plain/overlay/overlays.rs`（由 `plain/body.rs` 调用） | `Host::space_action` |
+| 浮层：链接/图片对话框 | `MarkdownConfigure::overlays()`，内容在 `configure/markdown/inline/side.rs` 与 `picture.rs` | `Host::format_link` / `format_picture` |
 | 未保存确认、快捷键总览、查找卡片 | 外壳 | 外壳（永不外移） |
 | 通知条、忙状态 | 外壳 | 外壳 |
 
 ## 五、事件顺位
 
-`src/app/ui/frame.rs::frame_body`：**配置浮层 → 配置身体 → 外壳浮层**。
+`src/app/ui/chrome/frame.rs::frame_body`：**配置浮层 → 配置身体 → 外壳浮层**。
 `configuration_overlays` 调活动配置的 `overlays()`；它返回 `true` 表示有 modal，身体这一帧不画。
 外壳自己的层（查找卡片、通知、未保存确认等）在身体之后画。
 
 ## 六、守卫（违约即红）
 
-主要在 `src/configure/aspect_tests.rs` 与各配置模块的测试里：
+主要在 `src/configure/dispatch/aspect_tests.rs` 与各配置模块的测试里：
 
 1. `the_shell_never_comparates_a_configuration_name`：`src/app/**.rs` 不许出现 `== "Markdown"` / `!= "Markdown"`。
 2. `the_shell_names_no_configuration_module`：`src/app/` 的非测试代码不许提 `"Markdown"` 或 `markdown_`。
-3. `the_formatting_strip_lives_with_the_markdown_configuration`：`configure/markdown/toolbar.rs` 必须存在，`app/ui/markdown_toolbar.rs` 不许存在。
-4. `the_link_dialog_lives_with_the_markdown_configuration`：`configure/markdown/side.rs` 必须存在，`app/view/markdown_side.rs` 不许存在。
+3. `the_formatting_strip_lives_with_the_markdown_configuration`：`configure/markdown/document/toolbar.rs` 必须存在，`app/ui/markdown_toolbar.rs` 不许存在。
+4. `the_link_dialog_lives_with_the_markdown_configuration`：`configure/markdown/inline/side.rs` 必须存在，`app/view/markdown_side.rs` 不许存在。
 5. `the_plain_configuration_offers_its_own_body`：默认配置必须从 `render()` 交出身体。
 6. `the_strip_lives_with_the_plain_configuration`：底部条在 `configure/plain/strip.rs`，`app/ui/status_strip.rs` 不许存在。
 7. `the_renderer_path_has_no_buffer_knowledge`：渲染路径里不许出现 `ensure_buffer`。
@@ -94,7 +94,7 @@ src/configure/          契约与配置
   aspect.rs             只读 / 编辑
   host.rs               Host、TabRef、Frame
   overlay.rs            OverlayScope
-  command.rs            Command、Align
+  runtime/command.rs            Command、Align
   traits.rs             契约本体
   plain/                默认配置：body/apply/input/pointer/render/strip/hints/keys/overlays
   markdown/             Markdown 配置（map/page/flow/table/toolbar/side/picture…）

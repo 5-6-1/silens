@@ -68,16 +68,16 @@ GitHub Actions runs that same gate on `windows-latest` for every push to `main` 
 pull request (`.github/workflows/ci.yml`). The gate is green; keep it that way before each
 commit. The suite is about 1,500 cases
 across the library and binary targets; the only ignored cases are the two benchmarks.
-`src/limits_tests.rs` is part of the suite, so the 350-line budget and the "only `geometry.rs`
+`src/runtime/limits_tests.rs` is part of the suite, so the 350-line budget and the "only `geometry.rs`
 turns pixels into rows" rule fail a test the moment a change crosses them.
 
-`src/gui/gui_caret_tests.rs` checks the caret against the frame it was painted in, not against the
+`src/gui/editing/gui_caret_tests.rs` checks the caret against the frame it was painted in, not against the
 model: fifty key sequences, each asserting that the block's left edge is the left edge of the glyph
 it covers. `--cmd view` cannot answer that question — it reports the model, which is exactly what
 was right while the pixels were wrong.
 
 `cargo test --locked gui_tutor` runs hx's own tutorial as a checklist: one case per exercise,
-fixed keys with the effect the real `hx 25.07.1` produces (see `src/gui/gui_tutor_tests.rs`). Both
+fixed keys with the effect the real `hx 25.07.1` produces (see `src/gui/commands/gui_tutor_tests.rs`). Both
 chapter suites pass, so the checklist is part of the gate rather than an ignored list.
 
 ## Control channel and MCP

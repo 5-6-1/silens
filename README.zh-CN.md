@@ -62,15 +62,15 @@ cargo test --locked
 
 GitHub Actions 在 `windows-latest` 上对每次推送到 `main` 和每个拉取请求运行同一套门禁
 （`.github/workflows/ci.yml`）。当前门禁通过；每次提交前要保持这一点。测试套件约 1,500 个
-用例，覆盖库与二进制目标；仅有两个基准测试被忽略。`src/limits_tests.rs` 也是测试的一部分，
+用例，覆盖库与二进制目标；仅有两个基准测试被忽略。`src/runtime/limits_tests.rs` 也是测试的一部分，
 因此一旦改动越过 350 行预算，或越过「只有 `geometry.rs` 把像素变成行」的规则，测试会立刻失败。
 
-`src/gui/gui_caret_tests.rs` 检查光标与它被绘制时所在的那一帧是否一致，而不是对比模型：
+`src/gui/editing/gui_caret_tests.rs` 检查光标与它被绘制时所在的那一帧是否一致，而不是对比模型：
 五十个按键序列，每个都断言块的左边缘就是它覆盖的字形左边缘。`--cmd view` 回答不了这个问题
 ——它报告的是模型，而之前像素出错的时候，模型恰好是对的。
 
 `cargo test --locked gui_tutor` 把 hx 自带的教程当作检查清单运行：每个练习一个用例，按键
-固定，效果与真实的 `hx 25.07.1` 一致（见 `src/gui/gui_tutor_tests.rs`）。两章的测试都通过，
+固定，效果与真实的 `hx 25.07.1` 一致（见 `src/gui/commands/gui_tutor_tests.rs`）。两章的测试都通过，
 因此这份清单是门禁的一部分，而不是被忽略的列表。
 
 ## 控制通道与 MCP

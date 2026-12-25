@@ -63,7 +63,7 @@
 
 - 后启动的实例会把自己的端口写进 `control.txt`，`--cmd` / `--mcp` 于是指向它。
 - 先启动的实例每 2 秒重读这个文件，发现写的不是自己且对方端口**还活着**就让出；只有对方端口死了
-  才把文件抢回来（`src/control.rs` 的 `readvertise`）。
+  才把文件抢回来（`src/runtime/control.rs` 的 `readvertise`）。
 - 所以 `silens --cmd status` 驱动的是**最后启动的那个**窗口。要让脚本驱动固定窗口，先关掉另一个。
 
 ## 卸载

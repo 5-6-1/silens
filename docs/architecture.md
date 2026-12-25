@@ -7,50 +7,52 @@
 ## 一句话
 
 **一帧画面 = 外壳（窗口、标签、菜单、浮层）+ 一个配置选出的身体 + 一份文档模型。**
-文本身体是 `app/view/viewer.rs` 的统一视图；页面身体（Markdown、CSV、JSON、SVG、图片等）
+文本身体是 `app/view/glide/viewer.rs` 的统一视图；页面身体（Markdown、CSV、JSON、SVG、图片等）
 由各自的配置实现。输入、绘制、保存都只有各自的入口。
 
-存储只有一种：`vendor/zed` 里的 `text::Buffer`（rope + 锚点 + 事务 + 撤销）。`app/edit/doc.rs`
+存储只有一种：`vendor/zed` 里的 `text::Buffer`（rope + 锚点 + 事务 + 撤销）。`app/edit/document/doc.rs`
 是它的一层适配，把字节偏移换成绘制需要的字符列。大文件（≥ 32 MB）用 `mmap` 的只读映射，
 不整篇进 rope。
 
 ## 模块图
 
 ```
-main.rs                    入口装配：App 结构、new()、main()
-lib.rs                     库目标：types/、encoding/ 等可单测部分
-paths.rs                   %APPDATA%\silens 等路径与一次性迁移
-gui/                       帧级测试的登记处（测试模块彼此不互相声明）
-├── app/                   应用对象，按职责分组
-│   ├── view/              显示：viewer、指标、折行、选区、滚动、正文入口 render.rs
-│   ├── edit/              编辑：doc、撤销、保存、折叠、缩进、会话、只读守卫
-│   ├── find/              查找：匹配、扫描、字节↔字符映射
-│   ├── ui/                窗口：frame、菜单、状态栏、提示行、图标、字体、候选
-│   └── control/           外来的入口：命令通道、装载、备份、后台任务
-├── configure/             格式配置：契约、注册表、八个配置、输入与页面实现
-├── theme/                 调色板、内置主题包、亮度与可读性
-├── text/                  语法高亮、覆盖层、图片解码、渲染后端、语法包
-├── settings/              设置文件、解析、setup（把设置应用成运行时）
-├── mcp/                   MCP server：工具表、JSON、订阅
-├── types/                 文档、来源、类型识别、窗口数据
-├── i18n/                  Fluent 目录与当前语言
-└── control.rs / command.rs / software_shell.rs / software_present.rs
+src/
+├── main.rs, lib.rs, types/, mcp/, i18n/
+├── runtime/          入口装配、命令通道、文本几何、窗口外壳、路径与测试基线
+├── app/              应用对象
+│   ├── ui/           外壳：chrome、menus、tabs、launch、outline、editing、appearance、
+│   │                 keyboard、settings_page、settings_controls、settings_state
+│   ├── view/         render、glide、viewer_input、wrap、layout
+│   ├── edit/         document、storage、folds、insert、save
+│   └── control/      state、protocol、files
+├── configure/        dispatch、rendering、builtin、conf、csv、json、markdown、plain
+│   ├── markdown/     flow、blocks、inline、mapping、document、page、frame
+│   └── plain/        keys/{core,chords,text,editing,navigation,interface,targets}, overlay
+├── gui/              chrome、commands、editing、files、pages（帧级测试）
+├── text/             layout（含编码与渲染后端）、mark、window
+├── theme/            调色板、theme/{chrome,mica,surfaces}、catalog（主题包与内置值）
+└── settings/         settings/{forms,model}、设置键、设置应用
 ```
 
-目录就是职责：要判断一个文件属于哪一侧，先看它在哪个组。组与父模块互相 re-export
-（`use super::*;` + `pub(crate) use self::<group>::*;`），所以搬文件不必改路径；代价是
-每个 `mod.rs` 顶上那两行不能删。
+目录就是职责：要判断一个文件属于哪一侧，先看它在哪个组。一个源码目录（包括 `src/` 根）
+直接容纳的项不超过 12 个；大模块按职责拆组，父模块用 `#[path = "组/文件.rs"] mod 名字;`
+声明，保持所有 `crate::…` 逻辑路径与 `super::` 引用不变。带 `#[path]` 的模块，其隐式子模块
+和相对资产路径按新物理位置解析；`include_str!` / `include_bytes!` 路径也以父文件所在目录为准。
+`configure/markdown/children.rs` 与 `settings/settings_declare.rs` 只是把过长的声明清单从父模块
+抽出的同目录 `include!` 清单，不是独立模块。组与父模块继续互相 re-export，所以搬文件不必
+改业务调用。
 
 ## 五条边界（违反了就会出 bug）
 
 ### 1. 绘制有唯一入口，身体由配置选择
 
-`app/view/render.rs` 只问当前配置要一个 `Render` 身体，然后交给它画；它不认识任何具体配置名。
-文本配置最终走 `app/view/viewer.rs::view`：行号、正文、选区、光标、命中底色、缩进参考线、
+`app/view/render/render.rs` 只问当前配置要一个 `Render` 身体，然后交给它画；它不认识任何具体配置名。
+文本配置最终走 `app/view/glide/viewer.rs::view`：行号、正文、选区、光标、命中底色、缩进参考线、
 括号框、滚动条。渲染面和编辑面的差别是配置交给 `View` / `Host` 的能力，不是两套画法。
-`app/view/viewer_parity_tests.rs` 用同一份文档画两遍再比对画笔收到的内容，守住像素一致。
+`app/view/glide/viewer_parity_tests.rs` 用同一份文档画两遍再比对画笔收到的内容，守住像素一致。
 
-改文字绘制必须同时改两条路径：`configure/markdown/flow_draw.rs::laid`（排版）与 `paint`
+改文字绘制必须同时改两条路径：`configure/markdown/flow/flow_draw.rs::laid`（排版）与 `paint`
 （把已排好的矩形放回屏幕）。
 
 ### 2. 输入只有一个门
@@ -59,7 +61,7 @@ gui/                       帧级测试的登记处（测试模块彼此不互�
 一帧最多一次；`configure/plain/input.rs` 做键盘与剪贴板的解释，指针在 `pointer.rs`。
 **不要「顺手再调一次 X」**：输入法文字翻倍、粘贴翻倍都是这么来的。
 
-Markdown 页面是另一扇门：`configure/markdown/page_keys.rs::keystrokes` 必须在
+Markdown 页面是另一扇门：`configure/markdown/page/page_keys.rs::keystrokes` 必须在
 `app/ui/.. typing.frame` 之前取走 `Text` / `Paste` / `Enter` / `Backspace` / `Delete` /
 复制剪切事件，页面自己把键翻成 `Command`；隐藏的 `TextEdit` 只保留 IME。
 配置之间的分派由 `Host` / `Command` 回到外壳，页面不直接改别的标签或窗口。
@@ -79,14 +81,14 @@ Markdown 页面是另一扇门：`configure/markdown/page_keys.rs::keystrokes` �
 
 ### 4. 几何与字宽只有一个出处
 
-- 行高 / 行号宽 / 可见行范围：`app/view/text_util.rs`。
+- 行高 / 行号宽 / 可见行范围：`app/view/render/text_util.rs`。
 - 行在屏幕上的 y：`text_util::row_y`（f64、相对首个可见行，避免大文件坐标失真）。
-- 光标与命中带的 x：`app/view/viewer_metrics.rs` 量真实字体。
+- 光标与命中带的 x：`app/view/layout/viewer_metrics.rs` 量真实字体。
 - 折行用的字符宽度：`viewer_metrics::wrap_metrics` 喂给 `wrap::Metrics`。
 - 配置页面的字形测量与折行在各自的 `flow*` / `caret*` 里复用同一套字体族与指标。
 
 折行、绘制、点击反查、选区、查找、横向滚动必须用同一套 `Metrics`；曾因各算各的，出现
-光标偏、底纹偏、命中飘、换字体后溢出右边界。`src/limits_tests.rs` 还守着「只有
+光标偏、底纹偏、命中飘、换字体后溢出右边界。`src/runtime/limits_tests.rs` 还守着「只有
 `geometry.rs` 把像素换算成行列」一类的入口规则。
 
 ### 5. 一个配置只有两种属性之一，字号可以跟着配置走
@@ -106,11 +108,11 @@ Markdown 页面是另一扇门：`configure/markdown/page_keys.rs::keystrokes` �
 
 ## 渲染入口与事件顺序
 
-- `app/ui/frame.rs::frame_body` 的层次是：**配置浮层 → 配置身体 → 外壳浮层**。
+- `app/ui/chrome/frame.rs::frame_body` 的层次是：**配置浮层 → 配置身体 → 外壳浮层**。
   `configuration_overlays` 调活动配置的 `overlays()`；返回 `true` 表示有 modal，身体这帧不画。
   外壳自己的层（查找卡片、通知、未保存确认等）在身体之后注册，因此总能盖在上面。
-- `app/view/render.rs` 负责「配置 → 身体 → 排空命令」：每帧末尾把 `Command` 队列交给
-  `app/ui/overlays.rs` 的 `run_command`；需要重绘时再 `request_repaint`，不靠下一帧碰巧醒来。
+- `app/view/render/render.rs` 负责「配置 → 身体 → 排空命令」：每帧末尾把 `Command` 队列交给
+  `app/ui/chrome/overlays.rs` 的 `run_command`；需要重绘时再 `request_repaint`，不靠下一帧碰巧醒来。
 - 命令只有 `Command` 一种跨层语言（光标、选区、编辑、刷新、格式、任务框、保存等）；
   配置之间、页面与工具栏之间都通过它回外壳。
 
@@ -138,7 +140,7 @@ Markdown 页面是另一扇门：`configure/markdown/page_keys.rs::keystrokes` �
 - 长行按 `LINE_CAP`（20 000 字符）截断测量；宽字符、换行索引、超大文件滚动都按切片做。
 - 后台任务只有 `app/control/` 的一种形状：起任务、报进度、可取消、结果落在同一个消息
   通道里；窗口不等待它完成再画下一帧。
-- 折叠只藏行、不重建模型（`app/edit/folds*.rs`）；所有折行/折叠/光标坐标换算走
+- 折叠只藏行、不重建模型（`app/edit/folds/folds*.rs`）；所有折行/折叠/光标坐标换算走
   `wrap_map` 与 `viewer_hit`，页面/正文都不自己数屏幕行。
 
 ## 设置、主题、字体与本地化
@@ -150,17 +152,17 @@ Markdown 页面是另一扇门：`configure/markdown/page_keys.rs::keystrokes` �
 - 界面语言有 11 个 Fluent 目录（en、zh-Hans、zh-Hant、ja、ko、de、fr、ru、es、pt-BR、it），
   由 `settings.lang` / `--cmd lang` 选择；菜单与提示通过 `i18n::t`，缺键回退英文。
   字体链默认 Segoe/雅黑/等宽补充面，韩文等语言缺字时按字形覆盖补齐。
-- 状态栏与文件信息由 `app/ui/status_place.rs` + `configure/plain/strip.rs` 画；
+- 状态栏与文件信息由 `app/ui/tabs/status_place.rs` + `configure/plain/strip.rs` 画；
   换行、编码、配置名是可点的胶囊菜单，位置、总行数、字节数与字符数来自一个地方。
 
 ## 守卫与测试
 
-- `src/limits_tests.rs`：所有自有 `.rs` 不超过 350 行；若干「只此一处」的入口规则。
-- `src/configure/aspect_tests.rs` 与各配置测试：外壳不比较配置名字、不点名配置模块；
+- `src/runtime/limits_tests.rs`：所有自有 `.rs` 不超过 350 行；若干「只此一处」的入口规则。
+- `src/configure/dispatch/aspect_tests.rs` 与各配置测试：外壳不比较配置名字、不点名配置模块；
   工具栏/浮层/身体各自住在配置里；`CONFIGURES` 八项能力齐全。
 - `src/gui/`：帧级测试（真实 egui 帧、输入事件、图像/菜单/状态栏守卫）；需要跨文件
   夹具的用 `tests/fixtures/`。
-- `src/text/`、`src/encoding.rs` 等有库级单测；`cargo test --locked` 是唯一门禁，
+- `src/text/`、`src/text/layout/encoding.rs` 等有库级单测；`cargo test --locked` 是唯一门禁，
   fmt 与 clippy 见 `docs/conventions.md`。
 - 屏幕上的观感问题（菜单宽度、缺字、箭头位置）不能只靠模型测试；能截图的用软件外壳
   或帧级测试补黄金守卫，见 `docs/handoff.md` 里的抓图方法。

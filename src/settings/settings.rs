@@ -6,21 +6,7 @@
 
 use std::path::PathBuf;
 
-mod tools;
-pub(crate) use self::tools::{default_tools, tool_names};
-pub(crate) mod draft;
-pub(crate) mod fields;
-pub(crate) mod notes;
-pub(crate) mod typed;
-pub(crate) mod view;
-pub(crate) mod words;
-pub(crate) use self::typed::{Problem, diagnose};
-
-/// Where the file lives, and the two calls that touch it.
-mod file;
-pub use self::file::path;
-#[cfg(test)]
-pub(crate) use self::file::with_test_path;
+include!("settings_declare.rs");
 
 /// How plain keys behave: they type, or they move.
 ///
@@ -343,8 +329,9 @@ impl Settings {
 mod settings_tests;
 
 #[cfg(test)]
+#[path = "settings/forms/more_tests.rs"]
 mod more_tests;
 
 #[cfg(test)]
-#[path = "settings/draft_tests.rs"]
+#[path = "settings/forms/draft_tests.rs"]
 mod draft_tests;

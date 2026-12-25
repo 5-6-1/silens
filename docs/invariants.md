@@ -28,7 +28,7 @@
 
 状态：**已完成**。断言：`an_undo_reports_a_change_so_the_mark_can_be_re_derived`、
 `ctrl_z_undoes_the_document_and_clears_the_mark`、`ctrl_shift_z_puts_the_edit_back`
-（后两条由 `src/key_tests.rs` 用**合成键盘事件**驱动真实 `handle_keys`）。
+（后两条由 `src/runtime/key_tests.rs` 用**合成键盘事件**驱动真实 `handle_keys`）。
 
 补记（第七轮发现）：**纯 Ctrl+Z 根本没有绑定**，按键直接落到文本控件上，控件撤销的是它
 自己那份副本 —— 这才是「撤销完仍显示未保存」在 GUI 里的真正原因；同时 `clean` 分支会把
@@ -65,7 +65,7 @@ Ctrl+Shift+Z 一起吞掉，导致重做永不生效。两处都已修，并被�
 状态：**已完成**。端到端证据：`.txt` 手动切 Markdown → 新 `.txt` 沿用 Markdown；
 40 MB `.txt`（记忆为 Markdown）→ 只读；退出重启 → 小文件 Markdown、大文件只读。
 
-## 5. 提示 —— 真相源：`Notice { level, text }`（`src/app/ui/notice.rs`）
+## 5. 提示 —— 真相源：`Notice { level, text }`（`src/app/ui/chrome/notice.rs`）
 
 只有一个字段 `App.notice`。状态栏从它取文字，`--cmd` 从它的级别决定答复：
 `Level::Error` → `error: …` 且退出码 1，`Level::Info` → `ok …`。规则只有一份：
@@ -79,7 +79,7 @@ Ctrl+Shift+Z 一起吞掉，导致重做永不生效。两处都已修，并被�
 端到端：只读文件上保存 → `error: 保存失败：拒绝访问。 (os error 5)`，退出码 1，
 状态栏显示同一句；去掉只读属性后 → `ok 已保存 …`，退出码 0。
 
-## 6. 解码 —— 真相源：`src/encoding.rs`（`decode` / `decode_with`）
+## 6. 解码 —— 真相源：`src/text/layout/encoding.rs`（`decode` / `decode_with`）
 
 解码模块搬到**库**里。原来它在 `app/encoding.rs`，而窗口路径在 `types` 里够不着，只好
 自己写了一份。现在两条路径都调它：`app::encoding` 已删除，`data.rs::decode` 只保留
@@ -99,7 +99,7 @@ Ctrl+Shift+Z 一起吞掉，导致重做永不生效。两处都已修，并被�
 每个配置的参数表（`config_values[index]`）只在被读者改过时覆盖对应项，默认值由
 `configure::typography_parameters()` 给出。`App.font_size` / `App.wrap` 没有独立副本：
 渲染、命中测试、缩放、面板、菜单、排版落盘都读同一套解析结果
-（`configure/typography.rs` 与 `app/view/render.rs`）。
+（`configure/rendering/typography.rs` 与 `app/view/render/render.rs`）。
 
 `persist` 不把窗口默认抄回配置参数；缩放（`Action::Zoom`）与菜单步进器只写解析后的那一处。
 `--cmd typography [key value]` 观察和修改它们。状态栏的换行/编码胶囊也是可点的菜单，
@@ -219,7 +219,7 @@ Ctrl+Shift+Z 一起吞掉，导致重做永不生效。两处都已修，并被�
 
 ## 13. 后台任务 —— 真相源：`app::job`（`Job` / `Batch`）
 
-离开界面的工作只有两种形态，都在 `src/app/control/job.rs`：
+离开界面的工作只有两种形态，都在 `src/app/control/files/job.rs`：
 
 | 形态 | 用途 | 交回方式 |
 |---|---|---|
@@ -233,7 +233,7 @@ Ctrl+Shift+Z 一起吞掉，导致重做永不生效。两处都已修，并被�
 会永远停在「载入中」。三种结局（完成、仍在跑、线程消失）由 `job::Polled` 明确列出，调用处
 必须分别处理。
 
-迁移后 `src/` 里只剩 `job.rs` 自己用 `std::sync::mpsc`（另一处是 `control.rs` 的命令收件箱，
+迁移后 `src/` 里只剩 `job.rs` 自己用 `std::sync::mpsc`（另一处是 `runtime/control.rs` 的命令收件箱，
 不是后台任务）。
 
 ## 14. 改状态的意图 —— 真相源：`app::op`（`Op` / `Reply` / `App::run`）
@@ -243,9 +243,9 @@ Ctrl+Shift+Z 一起吞掉，导致重做永不生效。两处都已修，并被�
 
 | 层 | 位置 | 职责 |
 |---|---|---|
-| `Op` | `src/app/control/op.rs` | 动词作为纯数据，没有 egui、没有字符串格式 |
-| `App::run(op) -> Reply` | `src/app/control/op_run.rs` + `op_body.rs` | 唯一改状态的地方 |
-| `Reply { text, failed }` | `src/app/control/op.rs` | 一份结果；GUI 取 `text` 出提示，命令行取 `to_line()` |
+| `Op` | `src/app/control/protocol/op.rs` | 动词作为纯数据，没有 egui、没有字符串格式 |
+| `App::run(op) -> Reply` | `src/app/control/protocol/op_run.rs` + `op_body.rs` | 唯一改状态的地方 |
+| `Reply { text, failed }` | `src/app/control/protocol/op.rs` | 一份结果；GUI 取 `text` 出提示，命令行取 `to_line()` |
 
 **查询不是 `Op`**：`status` / `tabs` / `find` / `outline` 不改状态，直接从活窗口回答
 （`control_cmds::answer` 里保留），MCP resource 用的是同一批函数。
@@ -329,7 +329,7 @@ Windows 的 `.lnk` 不是符号链接，文件系统只会把它当普通文件�
 "每个 `.rs` ≤350 行"是设计规则：一屏读得完的文件才改得安心，写满就是该沿接缝拆分的信号。
 它由 `every_source_file_stays_inside_the_line_budget` 守着——递归走 `src/`，超限就报文件与行数。
 测试刚落地时立刻失败过一次（`main.rs` 装完挂载点变成 352 行），于是 `Action` 搬去
-`src/action.rs`、`menu_row` 与最近打开子菜单各自成文件——这正是这条测试想要的提醒方式。
+`src/runtime/action.rs`、`menu_row` 与最近打开子菜单各自成文件——这正是这条测试想要的提醒方式。
 
 ## 20. 一个标签的三半 —— 真相源：`app::tab_state`（`TabFile` / `TabEdit` / `TabView`）
 
@@ -444,14 +444,14 @@ Helix 模式下「光标在哪、哪些字节被选中」只有一个答案，�
 
 文本缓冲自己的 caret/selection 是**镜像**，只为让 rope 能编辑；它不是第二个真相。
 曾经的错误就是让它当真相：色带读镜像、色块读 Helix 状态，两者差一个字节时画面自相矛盾
-（`$ T a` 的色块偏一格、插入时光标不动）。守卫：`src/gui/gui_band_tests.rs` 直接断言
+（`$ T a` 的色块偏一格、插入时光标不动）。守卫：`src/gui/chrome/gui_band_tests.rs` 直接断言
 「色带的左右边界 = 被选中字符的左右边界」。
 
 **唯一允许碰缓冲 caret 的一处**：`app::helix_state::buffer_caret(doc)`，给「Helix 模式关闭」
 的窗口用 —— 那时缓冲就是唯一真相。除了它，显示路径不许出现 `doc.caret()`：反向选区的两端
 是不同的字符，`doc.caret()` 描述的是镜像在文档序上的那一端，于是色块会落到另一个格子上。
 
-源代码级守卫：`src/configure/plain/keys/helix_truth_tests.rs` 用 `include_str!` 读这些显示文件，任何
+源代码级守卫：`src/configure/plain/keys/core/helix_truth_tests.rs` 用 `include_str!` 读这些显示文件，任何
 一个出现 `doc.caret()` 就失败（`no_display_path_reads_the_buffer_caret`），并断言色带、色块、
 `--cmd view` 分别读 `helix_state::selection` / `helix_state::caret` /
 `helix_state::selection`（`the_band_the_block_and_the_report_share_one_reader`）。
@@ -475,7 +475,7 @@ Helix 模式下「光标在哪、哪些字节被选中」只有一个答案，�
   因为读者会把它读成选区。**当前没有任何括号装饰**：hx 不画，我们也不再画
   （`viewer.rs` 只留缩进引导线）。
 
-守卫：`src/gui/gui_band_tests.rs::no_pair_underline_is_painted_while_helix_mode_is_on`
+守卫：`src/gui/chrome/gui_band_tests.rs::no_pair_underline_is_painted_while_helix_mode_is_on`
 （画面上不允许出现 alpha=44 的填充或 2 px 的括号下划线）。
 
 ## 28. 鼠标指针的形状 —— 真相源：`viewer_input::dragging_text` 与画布几何

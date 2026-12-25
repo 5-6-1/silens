@@ -6,16 +6,16 @@ Markdown 配置不是"渲染视图 + 源码视图"两套东西，而是**同一�
 
 | 构件 | 位置 | 作用 |
 | --- | --- | --- |
-| 选区 | 编辑器 `Doc::selection()` + `src/configure/markdown/select.rs` | 选区只存字节，页面每次 `frame` 从 `View.selection` 读；`visible()` 把选区翻译成每个 run 的字符区间 |
+| 选区 | 编辑器 `Doc::selection()` + `src/configure/markdown/document/select.rs` | 选区只存字节，页面每次 `frame` 从 `View.selection` 读；`visible()` 把选区翻译成每个 run 的字符区间 |
 | 屏幕点 → 字节 | `page::offset_at` / `flow::Drawn::char_at` | 最小面积 run 命中，再用 galley 的 `cursor_from_pos` 换成字符，最后加 run 的源偏移 |
-| 页面流 | `src/configure/markdown/flow.rs` | `map::blocks` → `Drawn { run, rect, block, galley }`，块级家具（围栏底面、引用竖条、分隔线）由源码算出 |
-| 页面光标/底纹 | `src/configure/markdown/caret.rs` + `page.rs` | `caret::bands`/`caret::paint` 用真实 galley 画；光标就是编辑器的 `caret()`，页面只发 `Command::Caret`/`Select` |
+| 页面流 | `src/configure/markdown/flow/flow.rs` | `map::blocks` → `Drawn { run, rect, block, galley }`，块级家具（围栏底面、引用竖条、分隔线）由源码算出 |
+| 页面光标/底纹 | `src/configure/markdown/mapping/caret.rs` + `page.rs` | `caret::bands`/`caret::paint` 用真实 galley 画；光标就是编辑器的 `caret()`，页面只发 `Command::Caret`/`Select` |
 | 键盘 | `page_keys.rs` + `typing.rs` | 页面自己从事件流收键（`Text`/`Paste`/`Enter`/`Backspace`/`Delete`/`Copy`/`Cut`/IME commit）；零尺寸 `TextEdit` 只留给 IME |
 | 一步撤销 | `side::edit_span` | 每次提交是一次 `doc.session(true)…replace_range…session(false)`，并把光标移到插入点之后 |
-| 链接 | `page::link_under` + `page_input.rs` + `src/app/view/links.rs` | 指针必须落在链接那个 run 的矩形里（`expand2(vec2(1.0, 1.0))`），上下几行同列不算 → `ctx.open_url`；`links::classify` 决定去向：`http(s)`/`mailto` 交给系统（Windows 走 `explorer.exe`），`file:` 在本程序里开一个标签。点链接**不动光标** |
-| Tab 缩进 | `page_keys::keystrokes` → `page_indent::indentation` | Tab 在行首加两个空格、Shift+Tab 退两个，光标跟着走；纯文本页仍是 4 空格缩进（`src/app/ui/tab_keys.rs` 的 `Mode::View if edits` 分支把 Tab 留给页面） |
-| 大纲 | `src/app/ui/outline_panel.rs::outline_side` + `frame.rs` | 右侧一栏而不是浮卡：宽度先从正文里扣掉，正文按剩余宽度重排（`Page::fit`），分隔线可拖；栏在正文之后注册，行点击不会被页面吃掉（`e329ade`） |
-| 撤销 | `src/app/ui/actions.rs::undo_in_model` | 撤销/重做推动了缓冲就 `render.refreshed()`，当场回到渲染态，不等「刷新」（`e329ade`） |
+| 链接 | `page::link_under` + `page_input.rs` + `src/app/view/render/links.rs` | 指针必须落在链接那个 run 的矩形里（`expand2(vec2(1.0, 1.0))`），上下几行同列不算 → `ctx.open_url`；`links::classify` 决定去向：`http(s)`/`mailto` 交给系统（Windows 走 `explorer.exe`），`file:` 在本程序里开一个标签。点链接**不动光标** |
+| Tab 缩进 | `page_keys::keystrokes` → `page_indent::indentation` | Tab 在行首加两个空格、Shift+Tab 退两个，光标跟着走；纯文本页仍是 4 空格缩进（`src/app/ui/tabs/tab_keys.rs` 的 `Mode::View if edits` 分支把 Tab 留给页面） |
+| 大纲 | `src/app/ui/outline/outline_panel.rs::outline_side` + `frame.rs` | 右侧一栏而不是浮卡：宽度先从正文里扣掉，正文按剩余宽度重排（`Page::fit`），分隔线可拖；栏在正文之后注册，行点击不会被页面吃掉（`e329ade`） |
+| 撤销 | `src/app/ui/menus/actions.rs::undo_in_model` | 撤销/重做推动了缓冲就 `render.refreshed()`，当场回到渲染态，不等「刷新」（`e329ade`） |
 
 ## 与旧页面的关系（已收口）
 
@@ -48,7 +48,7 @@ Markdown 配置不是"渲染视图 + 源码视图"两套东西，而是**同一�
 - 表格单元格就地编辑与渲染态替换（已实测，无需新代码）：光标落在格子/选区上，打字就是替换那段字节——`| ab | cd |` 里点 ab 后面打 X 得 `| abX | cd |`，表格仍是表格；拖选 `好 世` 打 AB 得 `第一段 你AB界。`。
 - 全部清单项已过：投影契约、Enter 续列表、Tab/Shift+Tab 缩进、链接点击、图片 alt/src、表格单元格、空行隔开的任务框、渲染态替换。
 - 收尾三项（`d9cb613` 代码贴语言行、`7b7f9b8` 拖选到边缘翻页、`f258bff` 表格对齐按钮）与两个体感修复（`52a5d31` 删到刚打的字就关字面窗、`d1a356b` 空列表项留住圆环）已提交，实机逐项验过。
-- 结构前缀的第一条规则落地（`b6592c0`）：`src/configure/markdown/prefix.rs` 认出一行开头的标记（`#`、`>`、`- `、`1. `、`- [ ] `），内容起点按退格时**标记一个字符都不删**、只去掉分隔空格，于是 `- 第一项` 变成 `-第一项`；拼出来仍是列表/引用时才加反斜杠（`- [ ]a` → `\- [ ]a`）。判据在**源码**上做（`keystrokes` 现在同时拿 `shown` 与 `source`，退格用源码光标），因为渲染态里标记根本不在 `shown` 里。标题与引用不降级。`prefix_tests.rs` 8 条钉住这些。
+- 结构前缀的第一条规则落地（`b6592c0`）：`src/configure/markdown/inline/prefix.rs` 认出一行开头的标记（`#`、`>`、`- `、`1. `、`- [ ] `），内容起点按退格时**标记一个字符都不删**、只去掉分隔空格，于是 `- 第一项` 变成 `-第一项`；拼出来仍是列表/引用时才加反斜杠（`- [ ]a` → `\- [ ]a`）。判据在**源码**上做（`keystrokes` 现在同时拿 `shown` 与 `source`，退格用源码光标），因为渲染态里标记根本不在 `shown` 里。标题与引用不降级。`prefix_tests.rs` 8 条钉住这些。
 ## Backspace inside a block
 
 - A press beside a line means that line: the page widens its own hit band by 48 points to the

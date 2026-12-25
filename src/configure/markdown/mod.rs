@@ -7,48 +7,7 @@ use super::{Identity, Parameter, Render, RenderConfigure, View};
 use egui::Ui;
 use silens::types::document::Document;
 
-pub(crate) mod apply;
-mod blocks_cache;
-pub(crate) mod breaks;
-pub(crate) mod caret;
-mod caret_rows;
-mod configure;
-pub(crate) mod find;
-pub(crate) mod flow;
-pub(crate) mod flow_code;
-pub(crate) mod flow_code_row;
-pub(crate) mod flow_draw;
-pub(crate) mod flow_link;
-pub(crate) mod flow_marker;
-pub(crate) mod flow_picture;
-pub(crate) mod flow_quote;
-pub(crate) mod flow_runs;
-pub(crate) mod flow_table;
-pub(crate) mod flow_task;
-pub(crate) mod format;
-pub(crate) mod literal;
-pub(crate) mod map;
-mod marks;
-pub(crate) mod navigation;
-pub(crate) mod page;
-pub(crate) mod page_enter;
-pub(crate) mod page_follow;
-pub(crate) mod page_frame;
-pub(crate) mod page_indent;
-pub(crate) mod page_input;
-pub(crate) mod page_keys;
-pub(crate) mod picture;
-pub(crate) mod prefix;
-pub(crate) mod select;
-pub(crate) mod side;
-pub(crate) mod side_chords;
-mod skew;
-mod source_text;
-pub(crate) mod style;
-pub(crate) mod table;
-pub(crate) mod task;
-pub(crate) mod toolbar;
-pub(crate) mod typing;
+include!("children.rs");
 
 pub struct MarkdownRender {
     /// A heading the reader picked from the outline, applied on the next frame.
@@ -329,17 +288,17 @@ impl Render for MarkdownRender {
 }
 pub use self::configure::MarkdownConfigure;
 #[cfg(test)]
-#[path = "page_cursor_tests.rs"]
+#[path = "frame/page_cursor_tests.rs"]
 mod cursor_tests;
 #[cfg(test)]
-#[path = "page_link_tests.rs"]
+#[path = "frame/page_link_tests.rs"]
 mod link_tests;
 #[cfg(test)]
-#[path = "outline_tests.rs"]
+#[path = "frame/outline_tests.rs"]
 mod outline_tests;
 #[cfg(test)]
-#[path = "page_picture_tests.rs"]
+#[path = "frame/page_picture_tests.rs"]
 mod picture_tests;
 #[cfg(test)]
-#[path = "page_rhythm_tests.rs"]
+#[path = "frame/page_rhythm_tests.rs"]
 mod rhythm_tests;

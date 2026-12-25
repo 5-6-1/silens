@@ -101,5 +101,5 @@ pub(crate) fn link_under(drawn: &[Drawn], point: egui::Pos2) -> Option<String> {
 }
 
 #[cfg(test)]
-#[path = "../page_blink_tests.rs"]
+#[path = "page_blink_tests.rs"]
 mod blink_tests;

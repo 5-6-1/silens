@@ -1,32 +1,50 @@
 //! Configurations: the traits a renderer implements, and the registry that lists them.
 
+#[path = "rendering/centred.rs"]
 pub(crate) mod centred;
 // Some editing helpers are for the settings page, which is being wired to this model now.
 #[allow(dead_code)]
 pub(crate) mod conf;
 mod csv;
+#[path = "builtin/csv_cells.rs"]
 pub(crate) mod csv_cells;
+#[path = "dispatch/edit.rs"]
 mod edit;
+#[path = "rendering/grammars.rs"]
 mod grammars;
+#[path = "builtin/hex.rs"]
 pub(crate) mod hex;
+#[path = "rendering/hex_select.rs"]
 pub(crate) mod hex_select;
+#[path = "dispatch/host.rs"]
 mod host;
+#[path = "builtin/image.rs"]
 mod image;
+#[path = "rendering/image_size.rs"]
 pub(crate) mod image_size;
 mod json;
+#[path = "dispatch/mappings.rs"]
 mod mappings;
 pub(crate) mod markdown;
+#[path = "rendering/markdown_outline.rs"]
 mod markdown_outline;
+#[path = "rendering/markdown_outline_panel.rs"]
 mod markdown_outline_panel;
 pub(crate) use markdown_outline_panel::{
     OutlineDrag, OutlineRow, outline_divider, outline_list, page_columns,
 };
+#[path = "rendering/overlay.rs"]
 mod overlay;
 pub(crate) mod plain;
+#[path = "rendering/scroll_rail.rs"]
 pub(crate) mod scroll_rail;
+#[path = "dispatch/settings_config.rs"]
 pub(crate) mod settings_config;
+#[path = "builtin/svg.rs"]
 mod svg;
+#[path = "rendering/text.rs"]
 mod text;
+#[path = "rendering/zoom_row.rs"]
 pub(crate) mod zoom_row;
 
 pub(crate) use csv::CsvConfigure;
@@ -120,36 +138,43 @@ pub enum Mode {
 }
 
 /// Something a renderer produced and keeps around; `bytes` is the cache budget's unit.
+#[path = "rendering/cache.rs"]
 mod cache;
 pub(crate) use cache::{Artifact, Cache};
 
+#[path = "dispatch/command.rs"]
 mod command;
 pub(crate) use command::{Align, Command};
 
 // Part of this module's vocabulary: the pages below say `use super::*` and mean these.
 pub(crate) use silens::types::document::{Data, Document};
 
+#[path = "dispatch/view.rs"]
 mod view;
 pub use view::View;
 
+#[path = "dispatch/traits.rs"]
 mod traits;
 pub use traits::{Identity, Parameter, ParameterValues, Render, RenderConfigure};
 
+#[path = "dispatch/aspect.rs"]
 mod aspect;
 pub use self::aspect::Aspect;
 
+#[path = "dispatch/action.rs"]
 mod action;
 pub use self::action::{Action, ParamChange, Zoom};
 
+#[path = "rendering/typography.rs"]
 pub(crate) mod typography;
 pub use typography::{typography_keys, typography_parameters};
 
 #[cfg(test)]
-#[path = "aspect_tests.rs"]
+#[path = "dispatch/aspect_tests.rs"]
 mod aspect_tests;
 #[cfg(test)]
-#[path = "handlers_tests.rs"]
+#[path = "dispatch/handlers_tests.rs"]
 mod handlers_tests;
 #[cfg(test)]
-#[path = "name_tests.rs"]
+#[path = "dispatch/name_tests.rs"]
 mod name_tests;

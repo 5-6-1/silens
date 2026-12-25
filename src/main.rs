@@ -1,24 +1,32 @@
 use configure::{CONFIGURES, Mode, PLAIN_CONFIG, Render, configure};
+#[path = "runtime/action.rs"]
 mod action;
 mod app;
 use app::text_util::{text_hash, type_colour};
 use app::{QuickOpen, sidebar::Sidebar};
+#[path = "runtime/command.rs"]
 mod command;
 mod configure;
+#[path = "runtime/control.rs"]
 mod control;
+#[path = "runtime/geometry/mod.rs"]
 mod geometry;
 mod i18n;
 mod text;
+#[path = "runtime/text_size.rs"]
 mod text_size;
 pub(crate) use self::text::*;
 pub(crate) use silens::encoding;
 mod mcp;
+#[path = "runtime/paths.rs"]
 mod paths;
 pub(crate) use self::mcp::*;
 mod theme;
 pub(crate) use self::theme::*;
 mod settings;
+#[path = "runtime/software_present.rs"]
 mod software_present;
+#[path = "runtime/software_shell.rs"]
 mod software_shell;
 pub(crate) use snapshot::Snapshot;
 
@@ -325,15 +333,15 @@ fn main() -> eframe::Result {
     renderer::open(app)
 }
 #[cfg(test)]
-#[path = "test_frame.rs"]
+#[path = "runtime/test_frame.rs"]
 mod test_frame;
 
 #[cfg(test)]
-#[path = "key_tests.rs"]
+#[path = "runtime/key_tests.rs"]
 mod key_tests;
 
 #[cfg(test)]
-#[path = "limits_tests.rs"]
+#[path = "runtime/limits_tests.rs"]
 mod limits_tests;
 
 #[cfg(test)]
