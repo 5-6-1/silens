@@ -230,11 +230,12 @@ impl App {
             state.view.keep_caret = state.edit.editor.as_ref().map(|doc| doc.line_col(doc.caret()));
             // A configuration switch changes the rules the text is drawn under, not the text:
             // a buffer that belongs to this tab is kept, so unsaved words survive the switch.
-            let keeps_buffer = state.edit.editor.is_some()
-                && self
-                    .tabs
-                    .get(self.active)
-                    .is_some_and(|doc| matches!(doc.data(), Data::Text(_)));
+            let keeps_buffer =
+                state.edit.editor.as_ref().is_some_and(|doc| doc.mapped_arc().is_none())
+                    && self
+                        .tabs
+                        .get(self.active)
+                        .is_some_and(|doc| matches!(doc.data(), Data::Text(_)));
             if !(mapped && read_only) && !keeps_buffer {
                 state.edit.editor = None;
             }

@@ -225,7 +225,7 @@ impl App {
                         self.ensure_side();
                         self.force_mode();
                         self.render = None;
-                        self.focus_editor = !huge && !self.is_settings_tab(self.active);
+                        self.focus_editor = !huge;
                         self.settings.last_path = Some(path.clone());
                         // Back where the reader left off. Set last, because choosing the
                         // configuration rebuilds the tab and would wipe the request.

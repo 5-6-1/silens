@@ -228,7 +228,10 @@ fn every_conf_can_use_the_settings_configuration_and_keeps_its_own_tab() {
             assert_eq!(app.active, settings_index);
             assert!(app.config_choices().contains(&crate::configure::SETTINGS_CONFIG));
             assert!(app.config_choices().len() > 1, "settings is offered beside the other choices");
-            assert!(app.state[settings_index].edit.editor.is_none(), "no parallel text buffer");
+            assert!(
+                app.state[settings_index].edit.editor.is_some(),
+                "the ordinary buffer is the editor"
+            );
             assert_eq!(app.settings.session.len(), 2, "settings is ordinary session state");
 
             let mut next = crate::App::new();
@@ -247,7 +250,7 @@ fn every_conf_can_use_the_settings_configuration_and_keeps_its_own_tab() {
 }
 
 #[test]
-fn settings_is_an_editable_configuration_but_keeps_no_parallel_text_buffer() {
+fn settings_is_an_editable_configuration_with_one_ordinary_buffer() {
     let dir = scratch("settings-edit");
     let settings_path = dir.join("settings.conf");
     crate::settings::settings::with_test_path(settings_path.clone(), || {
@@ -263,7 +266,10 @@ fn settings_is_an_editable_configuration_but_keeps_no_parallel_text_buffer() {
             assert_eq!(configure.aspect(), crate::configure::Aspect::Edit);
             assert_eq!(configure.aspect().label(), crate::i18n::t("aspect-edit"));
             assert!(app.editable());
-            assert!(app.state[app.active].edit.editor.is_none(), "the page is the only editor");
+            assert!(
+                app.state[app.active].edit.editor.is_some(),
+                "the ordinary buffer is the editor"
+            );
 
             let draft = app.settings_page.draft.as_mut().expect("the editable document");
             let line = draft
@@ -288,9 +294,6 @@ fn settings_is_an_editable_configuration_but_keeps_no_parallel_text_buffer() {
             assert_eq!(app.settings.tab_width, 11, "Save applies the checked draft");
             let saved = std::fs::read_to_string(&settings_path).unwrap();
             assert!(saved.contains("Tab width = 11"), "{saved}");
-            // Save As has no second destination for settings; it saves the one file.
-            app.apply(crate::Action::SaveAs, &ctx);
-            assert_eq!(std::fs::read_to_string(&settings_path).unwrap(), saved);
             assert!(std::path::Path::new(&settings_path).exists());
         });
     });

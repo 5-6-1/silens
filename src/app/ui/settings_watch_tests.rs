@@ -101,7 +101,10 @@ fn an_unsaved_draft_is_not_replaced_by_an_external_edit() {
                 original_draft,
                 "the user's draft is untouched"
             );
+            let modified = std::fs::metadata(&path).unwrap().modified().unwrap();
+            assert!(app.reload_tab(app.active, &path, modified));
             app.settings_page.draft = None;
+            app.choose_config(crate::configure::SETTINGS_CONFIG);
             frame(&ctx, &mut app);
             assert_eq!(app.settings.tab_width, 12, "dropping the draft reloads the disk text");
             assert_eq!(
@@ -113,7 +116,7 @@ fn an_unsaved_draft_is_not_replaced_by_an_external_edit() {
 }
 
 #[test]
-fn the_pages_own_save_is_not_reported_as_an_external_edit() {
+fn the_pages_own_save_still_refreshes_from_its_file() {
     let path = temp_file("own");
     let ctx = egui::Context::default();
     crate::i18n::with_locale(Locale::En, || {
@@ -126,7 +129,10 @@ fn the_pages_own_save_is_not_reported_as_an_external_edit() {
             app.settings.save();
             frame(&ctx, &mut app);
             assert_eq!(app.settings.tab_width, 10);
-            assert_eq!(app.settings_page.status, None);
+            assert_eq!(
+                app.settings_page.status.as_deref(),
+                Some(i18n::t("settings-reloaded").as_str())
+            );
             let mut edited = app.settings.clone();
             edited.tab_width = 12;
             write_and_frame(&path, &ctx, &mut app, &edited.render());

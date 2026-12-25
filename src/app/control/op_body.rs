@@ -217,11 +217,7 @@ impl App {
 
     pub(super) fn op_save(&mut self) -> Reply {
         if self.is_settings_tab(self.active) {
-            return if self.save_settings_draft() {
-                Reply::ok("saved")
-            } else {
-                Reply::error("settings were not saved; the previous settings still apply")
-            };
+            self.commit_settings_draft();
         }
         // The save path can refuse once (an external change it has not been told about yet);
         // report its message rather than a canned success — that lie is how it went unseen.

@@ -1,8 +1,10 @@
 //! An editable copy of the settings text. Controls change this draft; only an explicit save
 //! checks the whole document and swaps it into the settings file.
 
+#[cfg(test)]
 use super::{Problem, Settings, diagnose};
-use crate::configure::conf::{self, ConfigDocument, Item, Setting, SettingValue};
+use crate::configure::conf::{ConfigDocument, Item, Setting, SettingValue};
+#[cfg(test)]
 use std::path::Path;
 
 #[derive(Clone, Debug)]
@@ -16,13 +18,18 @@ impl Draft {
         Self { saved: text.clone(), text }
     }
 
-    #[cfg(test)]
     pub(crate) fn text(&self) -> &str {
         &self.text
     }
 
+    #[cfg(test)]
     pub(crate) fn is_dirty(&self) -> bool {
         self.text != self.saved
+    }
+
+    /// A successful write makes the text that was written the new baseline.
+    pub(crate) fn mark_saved(&mut self) {
+        self.saved.clone_from(&self.text);
     }
 
     pub(crate) fn document(&self) -> ConfigDocument {
@@ -68,6 +75,7 @@ impl Draft {
     }
 
     /// Check the entire draft exactly as it would be saved; nothing is applied on failure.
+    #[cfg(test)]
     pub(crate) fn validate(&self) -> Result<Settings, Vec<Problem>> {
         let problems = diagnose(&self.text);
         if !problems.is_empty() {
@@ -85,9 +93,10 @@ impl Draft {
 
     /// Validate and atomically replace the real file. A failure leaves both the file and the
     /// previously saved draft untouched.
+    #[cfg(test)]
     pub(crate) fn save(&mut self, path: &Path) -> Result<Settings, Vec<Problem>> {
         let parsed = self.validate()?;
-        conf::write_atomic(path, &self.text).map_err(|error| {
+        crate::configure::conf::write_atomic(path, &self.text).map_err(|error| {
             vec![Problem {
                 line: 0,
                 key: None,

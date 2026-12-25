@@ -100,21 +100,14 @@ impl crate::App {
     pub(crate) fn sync_settings_open(&mut self) {
         let open = self.is_settings_tab(self.active);
         self.settings_page.open = open;
-        let paths: Vec<std::path::PathBuf> = (0..self.tabs.len())
-            .filter(|index| self.is_settings_tab(*index))
-            .filter_map(|index| match self.tabs.get(index)?.source() {
-                crate::Source::Direct(path) => Some(path.clone()),
-                _ => None,
-            })
-            .collect();
-        self.settings_page.drafts.retain(|path, _| paths.contains(path));
-        if self.settings_page.draft_path.as_ref().is_some_and(|path| !paths.contains(path)) {
+        // One active working copy; its text lives in that tab's ordinary document buffer.
+        if !open || self.settings_page.draft_tab != Some(self.active) {
             self.settings_page.draft = None;
             self.settings_page.draft_path = None;
+            self.settings_page.draft_tab = None;
+            self.settings_page.draft_revision = None;
         }
-        if paths.is_empty() {
-            self.settings_page.draft = None;
-            self.settings_page.draft_path = None;
+        if self.tabs.is_empty() {
             self.settings_page.diagnostics.clear();
             self.settings_page.status = None;
         }
@@ -167,18 +160,6 @@ impl crate::App {
         self.settings_page.diagnostics.clear();
         self.settings = settings;
         self.settings_page.shortcut = Default::default();
-        let showing_own_file = self.is_settings_tab(self.active)
-            && self.active_path().as_deref().is_some_and(crate::configure::settings_config::owns);
-        if showing_own_file {
-            let text = crate::settings::path()
-                .and_then(|path| std::fs::read_to_string(path).ok())
-                .unwrap_or_else(|| self.settings.render_settings());
-            self.settings_page.draft = Some(crate::settings::settings::draft::Draft::new(text));
-            self.settings_page.draft_path = crate::settings::path();
-            if let Some(state) = self.state.get_mut(self.active) {
-                state.edit.dirty = false;
-            }
-        }
         crate::i18n::set_locale(crate::i18n::resolve(&self.settings.lang));
         let mut values = crate::app::startup::config_defaults();
         crate::app::startup::apply_saved_typography(&mut values, &self.settings);

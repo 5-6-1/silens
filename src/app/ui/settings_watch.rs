@@ -10,13 +10,14 @@ pub(crate) struct Watch {
     active: bool,
     disk: Option<String>,
     pending: bool,
+    path: Option<std::path::PathBuf>,
 }
 
 impl Default for Watch {
     fn default() -> Self {
         let active = !cfg!(test);
         let disk = if active { disk_text() } else { None };
-        Self { active, disk, pending: false }
+        Self { active, disk, pending: false, path: None }
     }
 }
 
@@ -47,28 +48,26 @@ pub(crate) fn poll(app: &mut crate::App, ctx: &egui::Context) {
     if !app.settings_page.watch.active {
         return;
     }
-    // The live-reload path applies the program's own settings. Another `.conf` shown by the
-    // same configuration is an ordinary document and must not be overwritten by that file.
-    if !app.active_path().as_deref().is_some_and(crate::configure::settings_config::owns) {
+    if !app.is_settings_tab(app.active) {
         return;
     }
-    let Some(text) = disk_text() else { return };
+    let Some(path) = app.active_path() else { return };
+    let Ok(text) = std::fs::read_to_string(&path) else { return };
     let mut reload = false;
     let mut prompt = false;
     {
         let watch = &mut app.settings_page.watch;
-        if watch.disk.as_deref() != Some(text.as_str()) {
+        if watch.path.as_ref() != Some(&path) {
+            watch.path = Some(path.clone());
             watch.disk = Some(text.clone());
-            if text == app.settings.render_settings() {
-                // Our own write: the page already holds these values.
-                watch.pending = false;
-            } else {
-                watch.pending = true;
-            }
+            watch.pending = false;
+        } else if watch.disk.as_deref() != Some(text.as_str()) {
+            watch.disk = Some(text.clone());
+            watch.pending = true;
         }
         if watch.pending {
             let busy = ctx.egui_wants_keyboard_input()
-                || app.settings_page.draft.as_ref().is_some_and(|draft| draft.is_dirty());
+                || app.state.get(app.active).is_some_and(|state| state.edit.dirty);
             if busy {
                 prompt = true;
             } else {
@@ -81,11 +80,19 @@ pub(crate) fn poll(app: &mut crate::App, ctx: &egui::Context) {
         app.settings_page.status = Some(i18n::t("settings-file-changed"));
     }
     if reload {
-        app.settings_page.status = Some(if app.reload_settings() {
-            i18n::t("settings-reloaded")
+        let own = crate::configure::settings_config::owns(&path);
+        let config = app.resolved_config_for(app.active);
+        let modified = std::fs::metadata(&path).and_then(|meta| meta.modified()).ok();
+        let loaded = modified.is_some_and(|modified| app.reload_tab(app.active, &path, modified));
+        if loaded && let Some(state) = app.state.get_mut(app.active) {
+            state.file.edit_config = Some(config);
+            state.file.view_config = Some(config);
+        }
+        if !loaded || (own && !app.reload_settings()) {
+            app.settings_page.status = Some(i18n::t("settings-reload-failed"));
         } else {
-            i18n::t("settings-reload-failed")
-        });
+            app.settings_page.status = Some(i18n::t("settings-reloaded"));
+        }
     }
 }
 

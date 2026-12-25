@@ -19,8 +19,8 @@ pub(crate) struct SettingsPage {
     pub(crate) diagnostics: Vec<crate::settings::settings::Problem>,
     pub(crate) draft: Option<Draft>,
     pub(crate) draft_path: Option<std::path::PathBuf>,
-    /// Drafts left behind while another settings-configuration tab is in front.
-    pub(crate) drafts: std::collections::BTreeMap<std::path::PathBuf, Draft>,
+    pub(crate) draft_tab: Option<usize>,
+    pub(crate) draft_revision: Option<u64>,
     pub(crate) directory: super::settings_directory::Directory,
     pub(crate) shortcut: super::settings_shortcut::Recorder,
     pub(super) save_requested: bool,
@@ -49,63 +49,76 @@ impl App {
         }
     }
 
-    /// Load the editable copy of the active tab from disk; keep each open tab's draft apart.
+    /// Build the form's working copy from the active tab's canonical text.
+    ///
+    /// The document buffer is the one source of truth. Reading the file here used to discard
+    /// what the reader had just typed (and an untitled tab has no file to read at all).
     pub(crate) fn ensure_settings_draft(&mut self) {
-        let Some(path) = self.active_path() else { return };
-        if self.settings_page.draft.is_some()
-            && self.settings_page.draft_path.as_ref() == Some(&path)
-        {
+        if !self.is_settings_tab(self.active) {
+            self.forget_settings_draft();
             return;
         }
-        if let (Some(old), Some(old_path)) =
-            (self.settings_page.draft.take(), self.settings_page.draft_path.take())
-        {
-            self.settings_page.drafts.insert(old_path, old);
-        }
-        let draft = if let Some(draft) = self.settings_page.drafts.remove(&path) {
-            draft
-        } else {
-            let mut text = std::fs::read_to_string(&path).unwrap_or_default();
-            // The program's own older settings kept quick View controls beside long-lived
-            // settings. Move those live values to view.conf once; other files are untouched.
-            if crate::configure::settings_config::owns(&path)
-                && crate::settings::settings::typed::has_immediate(&text)
-            {
-                self.settings.save_view();
-                text = self.settings.render_settings();
-                let _ = crate::configure::conf::write_atomic(&path, &text);
-            }
-            Draft::new(text)
+        self.ensure_buffer();
+        let buffer = self.state.get(self.active).and_then(|state| state.edit.editor.as_ref());
+        let (Some(editor), Some(path)) = (buffer, self.active_path()) else {
+            self.forget_settings_draft();
+            return;
         };
+        let text = editor.text().into_owned();
+        let revision = editor.revision();
+        let stale = self.settings_page.draft_tab != Some(self.active)
+            || self.settings_page.draft.is_none()
+            || (self.settings_page.draft_revision != Some(revision)
+                && self.settings_page.draft.as_ref().is_some_and(|draft| draft.text() != text));
+        if stale {
+            self.settings_page.draft = Some(Draft::new(text));
+        }
         self.settings_page.draft_path = Some(path);
-        self.settings_page.draft = Some(draft);
+        self.settings_page.draft_tab = Some(self.active);
+        self.settings_page.draft_revision = Some(revision);
     }
 
-    /// Check the entire draft, replace the settings file atomically, then apply what was saved.
-    /// A failure leaves both the running settings and the file unchanged.
-    pub(crate) fn save_settings_draft(&mut self) -> bool {
-        let Some(path) = self.active_path() else {
+    pub(crate) fn forget_settings_draft(&mut self) {
+        self.settings_page.draft = None;
+        self.settings_page.draft_path = None;
+        self.settings_page.draft_tab = None;
+        self.settings_page.draft_revision = None;
+    }
+
+    /// Put a form edit into the ordinary document model, dirty marks and undo included.
+    pub(crate) fn commit_settings_draft(&mut self) -> bool {
+        let Some(text) = self.settings_page.draft.as_ref().map(|draft| draft.text().to_owned())
+        else {
             return false;
         };
-        self.ensure_settings_draft();
-        let Some(draft) = self.settings_page.draft.as_mut() else {
+        let index = self.active;
+        let Some(state) = self.state.get_mut(index) else { return false };
+        let Some(editor) = state.edit.editor.as_mut() else { return false };
+        if editor.text().as_ref() == text {
             return false;
-        };
-        match draft.save(&path) {
-            Ok(_) if crate::configure::settings_config::owns(&path) => {
-                self.settings_page.diagnostics.clear();
-                self.settings_page.status = None;
-                self.reload_settings()
-            }
-            Ok(_) => {
-                self.settings_page.diagnostics.clear();
-                self.settings_page.status = None;
-                true
-            }
-            Err(problems) => {
-                self.settings_page.diagnostics = problems;
-                false
-            }
+        }
+        let end = editor.len();
+        editor.session(true);
+        editor.replace_range(0, end, &text);
+        editor.session(false);
+        let revision = editor.revision();
+        state.edit.dirty = true;
+        state.edit.hash_job = None;
+        self.note_edit_changed(index);
+        self.settings_page.draft_revision = Some(revision);
+        true
+    }
+
+    fn current_dirty(&self) -> bool {
+        self.state.get(self.active).is_some_and(|state| state.edit.dirty)
+    }
+
+    fn mark_settings_saved(&mut self) {
+        if self.current_dirty() {
+            return;
+        }
+        if let Some(draft) = &mut self.settings_page.draft {
+            draft.mark_saved();
         }
     }
 
@@ -135,7 +148,8 @@ impl App {
         super::settings_diagnostics::show(ui, &self.settings_page.diagnostics);
 
         self.ensure_settings_draft();
-        if self.settings_page.draft.as_ref().is_some_and(Draft::is_dirty) {
+        self.commit_settings_draft();
+        if self.current_dirty() {
             ui.small(i18n::t("status-unsaved"));
             ui.add_space(4.0);
         }
@@ -208,14 +222,11 @@ impl App {
             self.settings_page.status = None;
             self.settings_page.diagnostics.clear();
         }
+        self.commit_settings_draft();
         if save {
             let _ = self.run(super::op::Op::Save);
         }
-        if let Some(draft) = &self.settings_page.draft
-            && let Some(state) = self.state.get_mut(self.active)
-        {
-            state.edit.dirty = draft.is_dirty();
-        }
+        self.mark_settings_saved();
         if settings_escape::closes_page(self, ctx, list_has_escape) {
             self.close_settings();
         }
@@ -233,6 +244,16 @@ impl App {
         }
         fresh.save();
         self.reload_settings();
+        if let Some(path) = crate::settings::path()
+            && let Ok(modified) = std::fs::metadata(&path).and_then(|meta| meta.modified())
+            && self.reload_tab(self.active, &path, modified)
+        {
+            if let Some(state) = self.state.get_mut(self.active) {
+                state.file.edit_config = Some(configure::SETTINGS_CONFIG);
+                state.file.view_config = Some(configure::SETTINGS_CONFIG);
+            }
+            self.forget_settings_draft();
+        }
         self.settings_page.confirm_defaults = false;
         self.settings_page.status = Some(i18n::t("settings-restored"));
         let choice = theme::Choice::from_settings(&self.settings);
@@ -252,3 +273,7 @@ mod key_tests;
 #[cfg(test)]
 #[path = "settings_actions_tests.rs"]
 mod action_tests;
+
+#[cfg(test)]
+#[path = "settings_buffer_tests.rs"]
+mod buffer_tests;

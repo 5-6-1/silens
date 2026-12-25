@@ -75,7 +75,6 @@ impl App {
         self.notice_info(i18n::t("tab-untitled"));
     }
 
-    /// A new tab with no file behind it yet; saving asks where to put it.
     /// Mirror the live view preferences into the settings file.
     pub(crate) fn persist(&mut self) {
         self.remember_places();
@@ -189,6 +188,7 @@ impl App {
             },
             view: TabView { edit_pending: true, render_pending: true, ..TabView::default() },
         };
+        self.forget_settings_draft();
         self.render = None;
         true
     }

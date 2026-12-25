@@ -123,7 +123,7 @@ impl App {
         // source are one document. This used to sit in the renderer path, where it read as though
         // only a rendered page needed a buffer. Settings are the exception: their page edits the
         // one settings file directly, field by field, so there is no second text copy to keep.
-        if configure(self.resolved_config()).editable() && !self.is_settings_tab(self.active) {
+        if configure(self.resolved_config()).editable() {
             self.ensure_buffer();
         }
         if !self.body_from_the_configuration(ui) {

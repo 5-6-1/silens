@@ -335,14 +335,6 @@ pub(super) fn render_settings(settings: &Settings) -> String {
     rendered(settings, |id| !fields::immediate(id))
 }
 
-/// Whether a file written before the view split still carries the quick controls' fields.
-pub(crate) fn has_immediate(text: &str) -> bool {
-    ConfigDocument::parse(text).sections.iter().flat_map(|section| &section.items).any(|item| {
-        matches!(item, Item::Setting(setting) if super::words::find(&setting.key)
-            .is_some_and(|field| fields::immediate(field.id)))
-    })
-}
-
 #[cfg(test)]
 #[path = "typed_tests.rs"]
 mod typed_tests;
