@@ -296,8 +296,7 @@ impl App {
                     self.rename_fresh = true;
                 }
                 super::rename_card::RenameOutcome::Commit => {
-                    let target = self.rename_target(name.trim());
-                    self.apply_rename(index, target);
+                    self.apply_rename(index, name.trim().to_owned());
                     editing = None;
                 }
                 super::rename_card::RenameOutcome::Continue => {}

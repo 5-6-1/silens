@@ -15,30 +15,14 @@ pub(super) enum RenameOutcome {
 }
 
 impl crate::App {
-    /// Start renaming a tab: the field holds the stem, and the extension rides along unless the
-    /// reader types a new one — the way a file manager's rename field behaves.
+    /// Start renaming a tab: the field holds the complete file name, extension included.
+    /// What the reader leaves in the field is exactly the name that gets committed.
     pub(crate) fn begin_rename(&mut self, index: usize) {
         let Some(doc) = self.tabs.get(index) else {
             return;
         };
-        let full = doc.name().to_owned();
-        let path = std::path::Path::new(&full);
-        let stem = path
-            .file_stem()
-            .map(|stem| stem.to_string_lossy().into_owned())
-            .filter(|stem| !stem.is_empty())
-            .unwrap_or_else(|| full.clone());
-        self.rename_ext = path.extension().map(|ext| ext.to_string_lossy().into_owned());
-        self.renaming = Some((index, stem));
+        self.renaming = Some((index, doc.name().to_owned()));
         self.rename_fresh = true;
-    }
-
-    /// The name the field means, with the extension put back when none was typed.
-    pub(super) fn rename_target(&self, name: &str) -> String {
-        match (&self.rename_ext, name.contains('.')) {
-            (Some(ext), false) => format!("{name}.{ext}"),
-            _ => name.to_owned(),
-        }
     }
 }
 
@@ -62,7 +46,7 @@ pub(super) fn rename_field(
         .desired_width(rect.width());
     let response = ui.put(rect, field);
     if *fresh {
-        // Selecting the stem happens after taking focus: the widget puts the caret at the end
+        // Selecting the whole name happens after taking focus: the widget puts the caret at the end
         // when it gains focus, which would otherwise undo a selection stored before the draw.
         let mut state = TextEdit::load_state(ui.ctx(), id).unwrap_or_default();
         let chars = name.chars().count();

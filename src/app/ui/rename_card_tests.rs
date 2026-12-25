@@ -71,7 +71,7 @@ fn the_tab_holds_a_focused_visible_field_not_a_modal() {
     assert!(ctx.memory(|memory| memory.has_focus(field_id(0))), "the inline field has the keys");
     let painted = strings(&output);
     assert!(
-        painted.iter().any(|text| text == "note"),
+        painted.iter().any(|text| text == "note.txt"),
         "the live field paints the name: {painted:?}"
     );
     assert!(
@@ -85,25 +85,26 @@ fn the_tab_holds_a_focused_visible_field_not_a_modal() {
     assert!(app.renaming.is_some());
 }
 
-/// The old stem starts selected, so typing replaces it at once, then editing continues normally.
+/// The whole old name starts selected, so typing replaces it at once and editing continues normally.
 #[test]
-fn typing_replaces_the_selected_stem_then_edits_it() {
+fn typing_replaces_the_whole_selected_name_then_edits_it() {
     let (mut app, _dir) = app_with("inline-typing", "old.txt", "body\n");
     let ctx = egui::Context::default();
     frame(&ctx, &mut app, vec![]);
+    assert_eq!(app.renaming.as_ref().map(|(_, name)| name.as_str()), Some("old.txt"));
     frame(&ctx, &mut app, vec![text("n")]);
     assert_eq!(app.renaming.as_ref().map(|(_, name)| name.as_str()), Some("n"));
     frame(&ctx, &mut app, vec![text("ew"), key(Key::Backspace), text("w")]);
     assert_eq!(app.renaming.as_ref().map(|(_, name)| name.as_str()), Some("new"));
 }
 
-/// Enter commits the field, moves the file and keeps the old extension when none was typed.
+/// Enter commits the field and moves the file under the complete name that was typed.
 #[test]
 fn enter_commits_an_inline_rename_and_does_not_touch_the_document() {
     let (mut app, dir) = app_with("inline-enter", "old.txt", "body\n");
     let ctx = egui::Context::default();
     frame(&ctx, &mut app, vec![]);
-    frame(&ctx, &mut app, vec![text("renamed"), key(Key::Enter)]);
+    frame(&ctx, &mut app, vec![text("renamed.txt"), key(Key::Enter)]);
     assert!(app.renaming.is_none(), "the field closes after Enter");
     assert_eq!(app.tabs[0].name(), "renamed.txt", "the new stem keeps the suffix");
     assert!(!dir.join("old.txt").exists());
@@ -141,13 +142,13 @@ fn backspace_clears_the_selection_and_empty_enter_stays_in_the_field() {
     frame(&ctx, &mut app, vec![key(Key::Enter)]);
     assert!(app.renaming.is_some(), "an empty name is not committed");
     assert_eq!(app.tabs[0].name(), "old.txt");
-    frame(&ctx, &mut app, vec![text("draft")]);
-    assert_eq!(app.renaming.as_ref().map(|(_, name)| name.as_str()), Some("draft"));
+    frame(&ctx, &mut app, vec![text("draft.txt")]);
+    assert_eq!(app.renaming.as_ref().map(|(_, name)| name.as_str()), Some("draft.txt"));
     frame(&ctx, &mut app, vec![key(Key::Enter)]);
     assert_eq!(app.tabs[0].name(), "draft.txt");
 }
 
-/// A typed dot replaces the old suffix rather than appending it a second time.
+/// A replacement name with an extension is used exactly as typed.
 #[test]
 fn a_typed_extension_is_the_one_that_is_used() {
     let (mut app, dir) = app_with("inline-extension", "note.md", "body\n");
@@ -157,4 +158,31 @@ fn a_typed_extension_is_the_one_that_is_used() {
     assert_eq!(app.tabs[0].name(), "memo.txt");
     assert!(dir.join("memo.txt").exists());
     assert!(!dir.join("memo.txt.md").exists());
+}
+
+/// Removing the extension commits an extensionless name; the old suffix is not put back.
+#[test]
+fn deleting_the_extension_removes_it_from_the_file() {
+    let (mut app, dir) = app_with("inline-no-extension", "note.md", "body\n");
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut app, vec![]);
+    frame(&ctx, &mut app, vec![text("note"), key(Key::Enter)]);
+    assert_eq!(app.tabs[0].name(), "note");
+    assert!(dir.join("note").exists());
+    assert!(!dir.join("note.md").exists());
+}
+
+/// The extension is ordinary editable text: move to the end and retype it without touching the stem.
+#[test]
+fn the_extension_can_be_edited_in_place() {
+    let (mut app, dir) = app_with("inline-edit-extension", "note.md", "body\n");
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut app, vec![]);
+    frame(&ctx, &mut app, vec![key(Key::End)]);
+    frame(&ctx, &mut app, vec![key(Key::Backspace), key(Key::Backspace)]);
+    assert_eq!(app.renaming.as_ref().map(|(_, name)| name.as_str()), Some("note."));
+    frame(&ctx, &mut app, vec![text("txt"), key(Key::Enter)]);
+    assert_eq!(app.tabs[0].name(), "note.txt");
+    assert!(dir.join("note.txt").exists());
+    assert!(!dir.join("note.md").exists());
 }

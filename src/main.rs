@@ -98,8 +98,6 @@ pub(crate) struct App {
     pub(crate) renaming: Option<(usize, String)>,
     /// Whether the in-place rename field still holds the old name selected for replacement.
     pub(crate) rename_fresh: bool,
-    /// The extension the renamed tab keeps when the reader types no new one.
-    pub(crate) rename_ext: Option<String>,
     /// The link dialog's answer so far: what the link says, and where it points.
     /// Close that is waiting for the unsaved-changes answer.
     pub(crate) pending: Option<Pending>,
@@ -218,7 +216,6 @@ impl App {
             outline_width: 260.0,
             renaming: None,
             rename_fresh: false,
-            rename_ext: None,
             pending: None,
             notice: None,
             notices: app::notice_log::NoticeLog::default(),
