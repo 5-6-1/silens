@@ -4,7 +4,7 @@ use crate::i18n::{self, Val};
 use crate::*;
 
 /// Whether this path is the settings file, whose save has to be put into force at once.
-fn is_settings(path: &std::path::Path) -> bool {
+pub(super) fn is_settings(path: &std::path::Path) -> bool {
     crate::settings::path().as_deref() == Some(path)
 }
 
@@ -68,6 +68,9 @@ impl App {
         let Some((path, text)) = self.active_text() else {
             return;
         };
+        if super::settings_write::refuse(self, &path, &text) {
+            return;
+        }
         // The file's own line endings are restored on the way out; the snapshot holds the model.
         let line_ending_expanded = matches!(
             self.tabs.get(self.active).map(|doc| doc.data()),
@@ -148,7 +151,7 @@ impl App {
     }
 
     /// Write the active text and make the tab belong to the chosen file.
-    fn save_as_to(&mut self, target: &std::path::Path) {
+    pub(super) fn save_as_to(&mut self, target: &std::path::Path) {
         if self.state.get(self.active).is_some_and(|state| state.file.binary == Some(true)) {
             let message = i18n::t("save-not-text");
             self.notice_info(message.clone());
@@ -158,6 +161,9 @@ impl App {
         let Some((_, text)) = self.active_text() else {
             return;
         };
+        if super::settings_write::refuse(self, target, &text) {
+            return;
+        }
         let crlf = matches!(
             self.tabs.get(self.active).map(|doc| doc.data()),
             Some(Data::Text(window)) if window.crlf

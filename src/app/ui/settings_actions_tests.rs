@@ -48,8 +48,9 @@ fn a_broken_reload_keeps_the_old_settings_and_the_file() {
             let mut app = crate::App::new();
             app.settings = original.clone();
             assert_eq!(app.settings.font_size, 23.0);
-            let broken = "# silens settings v2\n[Window]\nfont_size = 27\nwrap = 12\n";
-            std::fs::write(&path, broken).unwrap();
+            let mut broken = original.render_settings();
+            broken.push_str("\nwrap = 12\n");
+            std::fs::write(&path, &broken).unwrap();
             assert!(!app.reload_settings());
             assert_eq!(app.settings.font_size, 23.0);
             assert!(!app.settings.wrap);
@@ -95,14 +96,17 @@ fn a_refused_reload_records_the_bad_lines_and_a_good_one_clears_them() {
             original.save();
             let mut app = crate::App::new();
             app.settings = original.clone();
-            let broken = "# silens settings v2\n[Window]\nfont_size = 23\nwrap = 12\nmica = 4\n";
-            std::fs::write(&path, broken).unwrap();
+            let mut broken = original.render_settings();
+            broken.push_str("\nwrap = 12\nfont_size = \"big\"\n");
+            let line = broken.lines().count() - 1;
+            std::fs::write(&path, &broken).unwrap();
             assert!(!app.reload_settings());
             assert_eq!(app.settings.font_size, 23.0);
             assert!(!app.settings.wrap);
-            let lines: Vec<usize> =
-                app.settings_page.diagnostics.iter().map(|problem| problem.line).collect();
-            assert_eq!(lines, vec![4, 5]);
+            let diagnostics = &app.settings_page.diagnostics;
+            assert_eq!(diagnostics.len(), 2);
+            assert_eq!(diagnostics[0].key.as_deref(), Some("wrap"));
+            assert_eq!(diagnostics[0].line, line);
             assert_eq!(std::fs::read_to_string(&path).unwrap(), broken);
             std::fs::write(&path, original.render()).unwrap();
             assert!(app.reload_settings());

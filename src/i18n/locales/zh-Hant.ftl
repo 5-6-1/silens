@@ -459,6 +459,7 @@ settings-restore-confirm = 要將所有設定還原為目前介面語言的預�
 settings-restore-yes = 還原預設值
 settings-reloaded = 已重新載入設定
 settings-reload-failed = 重新載入設定失敗，仍在使用先前的設定
+settings-save-invalid = 設定尚未儲存：請先修正下列問題
 settings-file-changed = 磁碟上的設定檔已更新。點擊「重新載入設定」即可套用。
 settings-restored = 已還原預設設定
 settings-indentation = 縮排
@@ -491,6 +492,7 @@ settings-note-window = 介面語言、側邊欄與視窗外觀會保留到下次
 settings-note-keys = 快捷鍵在文件取得焦點時生效。修改後請**儲存**；多個組合鍵之間以逗號分隔。
 settings-guide = 需要更多協助？請看 [快速上手](https://github.com/5-6-1/silens/blob/main/README.zh-CN.md)、[完整文件](https://github.com/5-6-1/silens/blob/main/docs/README.md)；遇到問題可以[回報意見](https://github.com/5-6-1/silens/issues)。
 settings-line-error = 第 { $line } 行：{ $message }
+settings-required-missing = 缺少必填設定：{ $name }
 
 # Shortcut recorder
 settings-shortcut-record = 錄製

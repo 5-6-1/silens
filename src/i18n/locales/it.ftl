@@ -552,6 +552,7 @@ settings-restore-confirm = Ripristinare tutte le impostazioni ai valori predefin
 settings-restore-yes = Ripristina predefiniti
 settings-reloaded = Impostazioni ricaricate
 settings-reload-failed = Impossibile ricaricare le impostazioni; restano attive quelle precedenti
+settings-save-invalid = Le impostazioni non sono state salvate: correggi prima i problemi indicati
 settings-file-changed = Il file delle impostazioni è cambiato sul disco. Fai clic su Ricarica impostazioni per applicarlo.
 settings-restored = Impostazioni ripristinate ai valori predefiniti
 settings-indentation = Rientro
@@ -583,6 +584,7 @@ settings-note-window = Lingua, barra laterale e aspetto della finestra vengono r
 settings-note-keys = Le scorciatoie sono attive quando un documento ha il fuoco. **Salva** dopo averle modificate; separa più combinazioni con le virgole.
 settings-guide = Serve altro aiuto? Leggi [Primi passi](https://github.com/5-6-1/silens/blob/main/README.md), la [documentazione](https://github.com/5-6-1/silens/blob/main/docs/README.md) o [segnala un problema](https://github.com/5-6-1/silens/issues).
 settings-line-error = Riga { $line }: { $message }
+settings-required-missing = Impostazione obbligatoria mancante: { $name }
 
 # Shortcut recorder
 settings-shortcut-record = Registra

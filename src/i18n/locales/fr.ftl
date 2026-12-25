@@ -553,6 +553,7 @@ settings-restore-confirm = Rétablir tous les paramètres par défaut pour cette
 settings-restore-yes = Restaurer les valeurs par défaut
 settings-reloaded = Paramètres rechargés
 settings-reload-failed = Impossible de recharger les paramètres ; les paramètres précédents restent actifs
+settings-save-invalid = Les paramètres n’ont pas été enregistrés : corrigez d’abord les problèmes ci-dessous
 settings-file-changed = Le fichier de paramètres a changé sur le disque. Cliquez sur Recharger les paramètres pour l’appliquer.
 settings-restored = Paramètres restaurés par défaut
 settings-indentation = Indentation
@@ -584,6 +585,7 @@ settings-note-window = La langue, la barre latérale et l’apparence de la fen�
 settings-note-keys = Les raccourcis s’appliquent lorsqu’un document a le focus. **Enregistrez** après modification ; séparez plusieurs combinaisons par des virgules.
 settings-guide = Besoin d’aide ? Consultez [Premiers pas](https://github.com/5-6-1/silens/blob/main/README.md), la [documentation](https://github.com/5-6-1/silens/blob/main/docs/README.md) ou [signalez un problème](https://github.com/5-6-1/silens/issues).
 settings-line-error = Ligne { $line } : { $message }
+settings-required-missing = Paramètre obligatoire manquant : { $name }
 
 # Shortcut recorder
 settings-shortcut-record = Enregistrer

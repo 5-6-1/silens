@@ -459,6 +459,7 @@ settings-restore-confirm = 모든 설정을 현재 인터페이스 언어의 기
 settings-restore-yes = 기본값 복원
 settings-reloaded = 설정을 다시 불러왔습니다
 settings-reload-failed = 설정을 다시 불러오지 못했습니다. 이전 설정을 계속 사용합니다
+settings-save-invalid = 설정이 저장되지 않았습니다. 아래 오류를 먼저 수정하세요
 settings-file-changed = 디스크의 설정 파일이 변경되었습니다. 설정을 다시 불러오기를 클릭하면 적용됩니다.
 settings-restored = 기본 설정으로 복원했습니다
 settings-indentation = 들여쓰기
@@ -490,6 +491,7 @@ settings-note-window = 언어, 사이드바, 창 모양은 다음 실행을 위�
 settings-note-keys = 단축키는 문서에 포커스가 있을 때 적용됩니다. 변경한 뒤 **저장**하세요. 여러 조합은 쉼표로 구분합니다.
 settings-guide = 도움이 더 필요하신가요? [시작하기](https://github.com/5-6-1/silens/blob/main/README.md), [문서](https://github.com/5-6-1/silens/blob/main/docs/README.md)를 읽거나 [문제를 알려 주세요](https://github.com/5-6-1/silens/issues).
 settings-line-error = { $line }번째 줄: { $message }
+settings-required-missing = 필수 설정이 없습니다: { $name }
 
 # Shortcut recorder
 settings-shortcut-record = 기록

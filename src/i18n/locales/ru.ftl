@@ -598,6 +598,7 @@ settings-restore-confirm = Восстановить все настройки п
 settings-restore-yes = Восстановить умолчания
 settings-reloaded = Настройки перезагружены
 settings-reload-failed = Не удалось перезагрузить настройки; по-прежнему действуют предыдущие настройки
+settings-save-invalid = Настройки не сохранены: сначала исправьте ошибки ниже
 settings-file-changed = Файл настроек изменён на диске. Нажмите «Перезагрузить настройки», чтобы применить его.
 settings-restored = Настройки восстановлены по умолчанию
 settings-indentation = Отступы
@@ -629,6 +630,7 @@ settings-note-window = Язык, боковая панель и оформлен
 settings-note-keys = Сочетания клавиш действуют, когда фокус в документе. После изменения **сохраните** файл; несколько сочетаний разделяйте запятыми.
 settings-guide = Нужна помощь? Смотрите [Начало работы](https://github.com/5-6-1/silens/blob/main/README.md), [документацию](https://github.com/5-6-1/silens/blob/main/docs/README.md) или [сообщите о проблеме](https://github.com/5-6-1/silens/issues).
 settings-line-error = Строка { $line }: { $message }
+settings-required-missing = Отсутствует обязательный параметр: { $name }
 
 # Shortcut recorder
 settings-shortcut-record = Записать

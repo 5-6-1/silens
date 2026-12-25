@@ -32,4 +32,5 @@ pub(crate) mod save;
 pub(crate) mod save_gate;
 pub(crate) mod session;
 pub(crate) mod session_line;
+pub(crate) mod settings_write;
 pub(crate) mod tab_state;

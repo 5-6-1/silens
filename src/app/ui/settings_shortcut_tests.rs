@@ -212,16 +212,16 @@ fn a_conflict_question_stays_on_the_same_shortcut_line() {
 }
 
 fn custom_draft() -> Draft {
-    Draft::new(
-        "# silens settings v2\n\n[Custom]\nmy_action = ctrl+m\nother_action = ctrl+shift+q\n"
-            .to_owned(),
-    )
+    let text = crate::settings::Settings::default().render_settings().replacen(
+        "# silens settings v2\n",
+        "# silens settings v2\n\n[Custom]\nmy_action = ctrl+m\nother_action = ctrl+shift+q\n",
+        1,
+    );
+    Draft::new(text)
 }
 
 fn custom_draft_with_builtins() -> Draft {
-    let mut text = crate::settings::Settings::default().render_settings();
-    text.push_str("\n[Custom]\nmy_action = ctrl+m\nother_action = ctrl+shift+q\n");
-    Draft::new(text)
+    custom_draft()
 }
 
 fn key_line(draft: &Draft, key: &str) -> usize {
@@ -305,9 +305,9 @@ fn a_hand_written_shortcut_conflicts_with_a_built_in_action() {
 
 #[test]
 fn a_duplicate_shortcut_is_reported_when_the_draft_is_saved() {
-    let draft = Draft::new(
-        "# silens settings v2\n\n[Custom]\nmy_action = ctrl+k\nother_action = ctrl+k\n".to_owned(),
-    );
+    let mut text = crate::settings::Settings::default().render_settings();
+    text.push_str("\n[Custom]\nmy_action = ctrl+k\nother_action = ctrl+k\n");
+    let draft = Draft::new(text);
     let problems = draft.validate().expect_err("the second binding must not be saved");
     let problem = problems
         .iter()

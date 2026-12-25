@@ -204,15 +204,19 @@ fn the_settings_file_writes_one_read_only_note_per_group_in_order() {
 
 #[test]
 fn diagnostics_name_every_bad_setting_with_its_own_line() {
-    let text = "# silens settings v2\n[Window]\nfont_size = 27\nwrap = 12\nmica = 4\n";
-    let problems = crate::settings::settings::diagnose(text);
+    let mut text = Settings::default().render_settings();
+    text.push_str("\nwrap = 12\nfont_size = \"big\"\n");
+    let problems = crate::settings::settings::diagnose(&text);
     let lines: Vec<usize> = problems.iter().map(|problem| problem.line).collect();
-    assert_eq!(lines, vec![4, 5]);
+    assert_eq!(lines.len(), 2);
+    assert!(lines.iter().all(|line| *line > 0));
+    assert_ne!(lines[0], lines[1]);
     let keys: Vec<Option<&str>> = problems.iter().map(|problem| problem.key.as_deref()).collect();
-    assert_eq!(keys, vec![Some("wrap"), Some("mica")]);
+    assert_eq!(keys, vec![Some("wrap"), Some("font_size")]);
     assert!(problems[0].message.contains("`wrap`"));
     assert!(problems[0].message.contains("switch"));
-    assert!(problems[1].message.contains("`mica`"));
+    assert!(problems[1].message.contains("`font_size`"));
+    assert!(problems[1].message.contains("number"));
     assert!(
         crate::settings::settings::diagnose(&crate::settings::Settings::default().render())
             .is_empty()

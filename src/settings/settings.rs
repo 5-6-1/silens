@@ -311,7 +311,7 @@ impl Settings {
     /// Read a file's text strictly: a broken typed document is an error rather than defaults.
     pub(crate) fn parse_checked(text: &str) -> Result<Self, ()> {
         if typed::is_typed(text) {
-            return typed::parse(text).ok_or(());
+            return typed::parse_checked(text).ok_or(());
         }
         Ok(Self::parse(text))
     }

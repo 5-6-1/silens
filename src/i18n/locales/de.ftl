@@ -553,6 +553,7 @@ settings-restore-confirm = Alle Einstellungen auf die Standardwerte dieser Oberf
 settings-restore-yes = Standard wiederherstellen
 settings-reloaded = Einstellungen neu geladen
 settings-reload-failed = Einstellungen konnten nicht neu geladen werden; die vorherigen Einstellungen bleiben aktiv
+settings-save-invalid = Einstellungen wurden nicht gespeichert: Bitte die aufgeführten Fehler beheben
 settings-file-changed = Die Einstellungsdatei wurde auf dem Datenträger geändert. Klicken Sie auf Einstellungen neu laden, um sie anzuwenden.
 settings-restored = Einstellungen auf Standard zurückgesetzt
 settings-indentation = Einrückung
@@ -584,6 +585,7 @@ settings-note-window = Sprache, Seitenleiste und Fensterdarstellung werden für 
 settings-note-keys = Tastenkürzel gelten, während ein Dokument den Fokus hat. Nach dem Ändern **speichern**; mehrere Kombinationen mit Kommas trennen.
 settings-guide = Mehr Hilfe? [Erste Schritte](https://github.com/5-6-1/silens/blob/main/README.md), [Dokumentation](https://github.com/5-6-1/silens/blob/main/docs/README.md) oder [ein Problem melden](https://github.com/5-6-1/silens/issues).
 settings-line-error = Zeile { $line }: { $message }
+settings-required-missing = Erforderliche Einstellung fehlt: { $name }
 
 # Shortcut recorder
 settings-shortcut-record = Aufzeichnen

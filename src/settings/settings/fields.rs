@@ -88,6 +88,11 @@ impl Field {
     pub(crate) fn filter_key(&self) -> Option<&'static str> {
         self.filter_key
     }
+    /// A persistent preference whose absence must not silently bring a default back.
+    /// Empty text inputs and overrides of the action defaults are optional by design.
+    pub(crate) fn required(&self) -> bool {
+        !self.view && self.always && !matches!(self.id, FieldId::FontFile | FieldId::Tools)
+    }
     pub(crate) fn unit(&self) -> Option<&'static str> {
         self.unit
     }

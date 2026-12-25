@@ -11,8 +11,11 @@ use super::fields::{self, FieldId};
 use crate::configure::conf::{self, ConfigDocument, Item, Setting, SettingValue};
 use std::path::PathBuf;
 
+#[path = "required.rs"]
+mod required;
 #[path = "shortcuts.rs"]
 mod shortcuts;
+pub(super) use required::parse_checked;
 
 use crate::configure::conf::TYPED_HEADER as HEADER;
 
@@ -139,6 +142,9 @@ pub(crate) fn diagnose(text: &str) -> Vec<Problem> {
         }
     }
     problems.extend(shortcuts::conflicts(&document));
+    if is_typed(text) {
+        problems.extend(required::check(&document));
+    }
     problems
 }
 

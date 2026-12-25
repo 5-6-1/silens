@@ -553,6 +553,7 @@ settings-restore-confirm = Restore all settings to this interface's defaults? Th
 settings-restore-yes = Restore defaults
 settings-reloaded = Settings reloaded
 settings-reload-failed = Could not reload settings; the previous settings are still in use
+settings-save-invalid = Settings were not saved: fix the problems listed below
 settings-file-changed = The settings file changed on disk. Click Reload settings to apply it.
 settings-restored = Settings restored to defaults
 settings-indentation = Indentation
@@ -585,6 +586,7 @@ settings-note-window = **The sidebar and window appearance** are remembered for 
 settings-note-keys = Shortcuts apply while a document has focus. **Save** after changing them; separate multiple combinations with commas.
 settings-guide = Need more help? Read [Getting started](https://github.com/5-6-1/silens/blob/main/README.md), the [documentation](https://github.com/5-6-1/silens/blob/main/docs/README.md), or [report a problem](https://github.com/5-6-1/silens/issues).
 settings-line-error = Line { $line }: { $message }
+settings-required-missing = Missing required setting: { $name }
 
 # Shortcut recorder
 settings-shortcut-record = Record

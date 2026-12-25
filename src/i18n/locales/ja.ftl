@@ -459,6 +459,7 @@ settings-restore-confirm = すべての設定を現在の表示言語の既定�
 settings-restore-yes = 既定値に戻す
 settings-reloaded = 設定を再読み込みしました
 settings-reload-failed = 設定を再読み込みできません。以前の設定のままです
+settings-save-invalid = 設定は保存されていません。下のエラーを修正してください
 settings-file-changed = 設定ファイルがディスク上で変更されました。「設定を再読み込み」をクリックすると適用されます。
 settings-restored = 設定を既定値に戻しました
 settings-indentation = インデント
@@ -490,6 +491,7 @@ settings-note-window = 言語、サイドバー、ウィンドウの外観は、
 settings-note-keys = ショートカットは文書にフォーカスがあるときに有効です。変更後は**保存**してください。複数の組み合わせはカンマで区切ります。
 settings-guide = 詳しくは[はじめに](https://github.com/5-6-1/silens/blob/main/README.md)、[ドキュメント](https://github.com/5-6-1/silens/blob/main/docs/README.md)をご覧いただくか、[問題を報告](https://github.com/5-6-1/silens/issues)してください。
 settings-line-error = { $line } 行目: { $message }
+settings-required-missing = 必須設定がありません：{ $name }
 
 # Shortcut recorder
 settings-shortcut-record = 記録
