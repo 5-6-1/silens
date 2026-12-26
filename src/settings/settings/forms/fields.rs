@@ -1,10 +1,10 @@
 //! The window's own settings as typed declarations.
 //!
 //! One table says what every built-in field is called in the file, what shape its value has, its
-//! range or option list, and whether an untouched default is written out. The typed document
-//! reads and writes these rows through this module instead of keeping a second hand-written match
-//! beside the settings page. Settings that belong to a configuration (`rule.*`, typography) and
-//! session state are dynamic and stay in `typed.rs`.
+//! range or option list, and whether an untouched default is written out. The table supplies this
+//! metadata, while `read` and `write` below still map each `FieldId` explicitly to `Settings`.
+//! Settings owned by a configuration (`rule.*`, typography) and session state are dynamic and
+//! stay in `typed.rs`.
 
 use super::Settings;
 use crate::configure::conf::{self, Setting, SettingValue};

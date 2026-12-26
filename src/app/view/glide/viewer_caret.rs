@@ -1,7 +1,8 @@
 //! The caret: where it goes this frame.
 //!
 //! It used to live in `viewer_cues`, one arithmetic slip away from the rows it sits on; a
-//! separate module makes the shared geometry (`text_util::row_y`) the only way to place it.
+//! separate module places it through the shared geometry (`geometry::rows::row_y` and
+//! `Place::row_y`).
 
 use super::doc::Doc;
 use super::viewer_cues::caret_x;

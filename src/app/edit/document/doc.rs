@@ -1,6 +1,8 @@
 //! The editing model: caret, selection, typing, and undo.
 //!
-//! Two bodies: a rope or a [`Mapped`] file; both speak bytes, and [`Doc::line_col`] derives columns.
+//! Two bodies: a rope (BOM stripped, line endings normalised to LF) or a [`Mapped`] file (raw
+//! file bytes, offsets are file offsets). [`Doc::line_col`] derives character columns;
+//! [`Editor::line_col`] returns rope byte columns, so do not mix the two.
 
 use std::borrow::Cow;
 use std::path::Path;

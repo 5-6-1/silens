@@ -1,4 +1,5 @@
-//! Read-only notes from `settings.conf`: a small inline subset of Markdown, drawn in the page's ink.
+//! Read-only notes in settings-configured documents: a small inline subset of Markdown, drawn in
+//! the page's ink.
 
 use egui::{FontFamily, FontId, RichText, Sense};
 use pulldown_cmark::{Event, Parser, Tag, TagEnd};

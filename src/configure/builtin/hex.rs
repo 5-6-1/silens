@@ -5,9 +5,9 @@
 //! render it. Bytes always have one honest presentation, so the door is here: choose this
 //! configuration for any file and look at what is actually there.
 //!
-//! Only the visible rows are read. A 2 GB disk image costs one `read_range` per screenful
-//! instead of a 2 GB allocation, and a zip member (an indirect source) reads through the same
-//! call.
+//! Only the visible rows are read: one `read_range` per visible row per frame, each opening,
+//! seeking and reading that row, instead of allocating the whole file. A zip member (an indirect
+//! source) reads through the same call.
 
 use egui::{RichText, Ui};
 

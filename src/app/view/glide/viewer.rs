@@ -103,8 +103,8 @@ pub(crate) fn view(
     // egui can run one frame in several passes (multi-pass layout) and hands the same
     // events to each pass. Painting must run on every pass; input must run once.
     let accept_input = ui.ctx().current_pass_index() == 0;
-    // Input has exactly one door: `viewer_apply` applies this frame's IME, keys, pointer
-    // and clipboard in one place, once. Painting below never touches the document.
+    // Input has exactly one entry point: `configure::plain::apply` applies this frame's IME,
+    // keys, pointer and clipboard in one place, once. Painting below never touches the document.
     // Which rows the reader is looking at right now: the input handlers need this to turn a
     // click into a row, and they run before any scrolling this frame causes.
     let (first, pre_input_last) = visible_rows(offset, viewport_h, row_h, lines);

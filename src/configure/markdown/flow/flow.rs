@@ -1,12 +1,9 @@
 //! Where each run of the page landed, so the page can be pointed at.
 //!
-//! The day the page is drawn by our own flow this is what the flow records; until then it answers
-//! the same question from the source alone: given a width and a font, lay the runs out and say
-//! where each one sits. Nothing here paints, which is what lets a test ask "what is under this
-//! point" without a window.
-//!
-//! The page's own flow consumes this next; until then nothing here has a caller, which is why the
-//! module is allowed to sit unused instead of being wired to a temporary one.
+//! The live Markdown flow records these rectangles as it lays out, and [`furnish`] paints the
+//! block furniture (code surface, quote bar, rule) before `flow_draw` draws the text runs.
+//! [`drawn`] is the page's fallback layout when no rectangles were measured this frame, and it
+//! also lets tests ask "what is under this point" without a window.
 
 #![allow(dead_code)]
 
@@ -104,9 +101,8 @@ impl Shape {
 
 /// Lay every run of every block out at `width`, starting at `origin`.
 ///
-/// A run is measured on its own and wrapped when the line is full, which is enough to point at it:
-/// the page's own flow will hand over exact rectangles later, and this keeps the caret work ahead
-/// of the drawing work.
+/// This is the page's fallback layout when no widgets supplied rectangles; it also lets tests
+/// ask "what is under this point" without a window. Each run is measured and wrapped on its own.
 pub(crate) fn drawn(
     ctx: &egui::Context, blocks: &[map::Block], width: f32, family: egui::FontFamily,
     origin: egui::Pos2, body: f32,

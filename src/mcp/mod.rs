@@ -1,7 +1,7 @@
 //! The MCP server: the tool table and the JSON that carries it.
 //!
-//! The group re-exports its parent so a file here keeps the paths it was moved with, and the crate
-//! root re-exports the group so `crate::mcp` keeps meaning the server.
+//! The crate root re-exports this group so `crate::mcp` keeps meaning the server and names from the
+//! former `mcp.rs` still resolve here. Submodules retain their paths beneath the group.
 
 /// The server keeps the group's name: `mcp::mcp` is "the MCP server".
 #[allow(clippy::module_inception)]

@@ -264,9 +264,9 @@ impl crate::App {
             ui.ctx().request_repaint();
         }
         if outcome.changed || doc_state.take_changed() {
-            // One judgement, shared with `App::note_edit_changed`; it is inline here because the
-            // model is already borrowed.
-            // A different length is proof; the same length is settled by the worker.
+            // The same rule as `App::note_edit_changed`; it is inline here because the model is
+            // already borrowed, so changing the unsaved rule means changing both copies. A
+            // different length is proof; an equal length is checked against the saved snapshot.
             if doc_state.len() != saved.len {
                 state.edit.dirty = true;
             } else if state.edit.hash_job.is_none() {

@@ -9,9 +9,9 @@ use super::map;
 
 /// Lay the page out by handing every run to egui, and record where egui put it.
 ///
-/// This is the same answer `flow::drawn` gives, obtained the way the page itself works: each run
-/// becomes a widget, so its rectangle is the one egui allocated rather than one we predicted, and
-/// the height of a block is what the line actually took.
+/// This is the page's measured layout, unlike `flow::drawn`'s prediction fallback: each run
+/// becomes a widget, so its rectangle is the one egui allocated and the block height is what the
+/// line actually took.
 pub(crate) fn laid(ui: &mut egui::Ui, sheet: &Sheet, blocks: &[map::Block]) -> Vec<Drawn> {
     let width = sheet.width;
     let family = sheet.family.clone();

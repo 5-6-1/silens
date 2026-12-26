@@ -1,4 +1,5 @@
-//! The shared artifact cache: textures and text a renderer produced once.
+//! A shared byte-budgeted cache of renderer artifacts. Today only the SVG renderer
+//! stores into it, and the payload is a texture.
 
 use std::collections::HashMap;
 

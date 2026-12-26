@@ -5,7 +5,8 @@
 //! by what this crate carries:
 //!
 //! * helix counts character indices (`idx + 1`); a [`Range`] here counts bytes, so every step is
-//!   [`Doc::prev_char`] / [`Doc::next_char`].
+//!   [`Doc::prev_char`] / [`Doc::next_char`]. On a mapped (read-only large-file) body those
+//!   helpers currently step one byte at a time rather than snapping to character boundaries.
 //! * helix steps over grapheme clusters; without `unicode-segmentation` a cluster is walked one
 //!   scalar at a time, which only matters for combining marks.
 //!

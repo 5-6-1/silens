@@ -1,7 +1,8 @@
 //! CSV / TSV renderer: delimiter-separated text as a striped, scrollable table.
 //!
-//! Zero dependencies: the delimiter comes from the suffix (`,` for csv, tab for
-//! tsv/tab) and the parser handles quoted fields (`""` escaping) and CRLF.
+//! Parsing uses the `csv` crate, which handles quoted fields (`""` escaping),
+//! embedded newlines and CRLF. The suffix chooses the delimiter: `tsv`, `tab`
+//! and `psv` use a tab; every other suffix uses a comma.
 
 use egui::{RichText, Ui};
 

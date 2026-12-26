@@ -1,4 +1,4 @@
-//! The page's keyboard: an invisible field holds the focus and the IME, every key lands in the file.
+//! The rendered page's focus and IME field: the fallback input path behind its event-driven typing.
 
 /// What the keyboard asked for this frame.
 pub(crate) enum Action {
@@ -8,10 +8,11 @@ pub(crate) enum Action {
     Delete,
 }
 
-/// A zero-size, borderless field whose only job is to own the focus and the IME.
+/// A zero-size, borderless field that can hold focus and the IME for the rendered page.
 ///
-/// The page draws its own text, so it cannot put a real text editor over it; what it needs from
-/// egui is the input plumbing — focus, caret keys, IME — and that is what this field provides.
+/// Ordinary typing, paste, deletion and IME commits are read first from the page's event stream
+/// (see `page::page_keys`). This field remains the focus and IME fallback and can return an
+/// [`Action`] when it observes an edit.
 pub(crate) struct Typing {
     id: egui::Id,
     text: String,

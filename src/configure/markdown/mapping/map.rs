@@ -1,11 +1,10 @@
 //! What the rendered page says, and where each word of it came from.
 //!
-//! The parser gives no link back to the source, so this module builds one: every visible run
-//! carries the byte range it was written from, and a position in the drawn text resolves to a
-//! byte offset. **A run's range covers only the characters the reader sees**: `**bold**` is drawn
-//! as `bold`, so its range is those four letters; a code span loses its backticks the same way.
+//! The parser gives no link back to the source, so this module builds one: every run carries the
+//! byte span of its source construct, with markers stripped. HTML entities are decoded and code
+//! span whitespace is normalised, so `run.text` can be shorter than that span.
 
-// The consumer is the editable rendered page; drop this the moment a non-test caller exists.
+// Some lookup helpers below are exercised only by tests; the editable page uses the rest.
 #![allow(dead_code)]
 
 use std::ops::Range;

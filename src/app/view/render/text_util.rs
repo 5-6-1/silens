@@ -1,5 +1,5 @@
-//! Small pure helpers: char/byte conversion, bracket matching, caret maths, and
-//! the file-type colours.
+//! Small pure helpers: streaming FNV hashes, file-type colours, gutter and row-budget
+//! measurements, and re-exports of the shared geometry.
 
 /// How many digits the gutter must hold, from the file size alone. Both the editor
 /// and the rope viewer use this, so the text starts at the same x in both modes.

@@ -5,8 +5,9 @@
 //! on the line above, from the left edge where reading starts, and the note it answers with sits
 //! at the right of the same line. The keys a command is still waiting for — the count and the
 //! prefix — belong to the status bar itself, which is why they are drawn by `status_strip`.
-//! The row is reserved even when empty: a line that appears mid-command moves the page under the
-//! reader's eyes, and pagination is not worth a hint.
+//! The row belongs to Helix mode: there it is reserved even when empty, because a line that
+//! appears mid-command would move the page under the reader's eyes. In the plain editor mode no
+//! prompt row is reserved and the text body keeps that space.
 
 use crate::{App, theme};
 

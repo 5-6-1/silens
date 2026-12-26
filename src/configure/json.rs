@@ -1,8 +1,8 @@
 //! JSON renderer: a collapsible tree with typed leaves.
 //!
-//! The parser is hand written (~150 lines) so no crate is added; the tree is
-//! rendered with `CollapsingHeader`s whose ids come from the value path, so
-//! expanding state survives frames without extra bookkeeping.
+//! Parsing is `serde_json`; this file only draws the tree. The `CollapsingHeader`s
+//! take their ids from the value path, so expanding state survives frames without
+//! extra bookkeeping.
 
 mod tree;
 

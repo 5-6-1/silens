@@ -3,8 +3,9 @@
 //! The model — rope, anchors, transactions, undo — is Zed's (vendored under `vendor/zed`); this
 //! file remembers the caret and turns a keystroke into one transaction.
 //!
-//! Offsets here are **byte** offsets, because that is what `text::Buffer` speaks; line and column
-//! come from the rope, which costs O(log n) instead of a scan.
+//! Offsets here are **byte** offsets, because that is what `text::Buffer` speaks. The row comes
+//! from the rope's `offset_to_point` in O(log n); a character column is counted over that row
+//! with `chars_for_range`, which costs O(column) plus a few tree queries.
 
 use std::path::Path;
 use text::{Buffer, BufferId, BufferSnapshot, ReplicaId};

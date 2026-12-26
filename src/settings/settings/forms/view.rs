@@ -1,8 +1,9 @@
 //! The 视图 menu's remembered state (`view.conf`).
 //!
-//! Font, size, wrap, theme, brightness, language and the directory toggle take effect on the
-//! press and must not wait for a settings Save. They are still typed configuration, written
-//! and read through the same field table; only their owner and timing differ.
+//! Immediate view choices — including font, size, wrap, theme, brightness, language, directory
+//! visibility, font file, theme name and sidebar width — take effect on the press and must not
+//! wait for a settings Save. They are still typed configuration, written and read through the
+//! same field table; only their owner and timing differ.
 
 use super::{Settings, fields, typed};
 use crate::configure::conf::{self, ConfigDocument, Item};

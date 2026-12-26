@@ -7,6 +7,8 @@
 //! The model is measured from the real font rather than assumed from its size: a family change
 //! keeps the size but changes the widths, and a fixed `0.6 em` assumption then wrapped where the
 //! old font needed and let the new one overflow the right edge.
+//! Before a row has measured metrics, `Metrics::estimate` falls back to `0.6 em` narrow and
+//! `1 em` wide.
 
 /// How wide a character is in the current font, in points, by class.
 ///

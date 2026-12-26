@@ -1,8 +1,8 @@
 //! The keys the page takes for itself, and the note it leaves when it does not.
 //!
-//! A page that is drawn rather than typed into has no field of its own to hand the keyboard to, so
-//! it reads the event stream: one event, one edit of the file. Copy and cut arrive as their own
-//! events rather than as key presses, which is why they are taken apart here as well.
+//! Rendered Markdown reads ordinary typing, paste, deletion and IME commits from the frame's event
+//! stream first: one event, one edit of the file. The page's focus/IME field is a fallback path.
+//! Copy and cut arrive as their own events rather than as key presses, so they are handled here too.
 //!
 //! The log is the one thing a reader cannot report for themselves: "I pressed a letter and nothing
 //! happened". Every frame that saw keys the page did not take is written to a file beside the

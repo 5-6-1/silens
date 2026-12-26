@@ -1,10 +1,7 @@
-//! Real font metrics for placing the caret, the selection edge, and search bands.
+//! Real font metrics for placing the caret, the selection edge, and search bands on measured rows.
 //!
-//! The viewer draws text with egui's galley, which knows the true width of every glyph, but
-//! it used to *place* the caret by multiplying a character count by `font_size * 0.6`. That
-//! estimate is wrong for anything but pure ASCII monospace — on a Chinese line the caret
-//! drifted about 15%, which is exactly what the reader saw. Measuring the prefix instead
-//! costs one layout of one line, and removes the guess.
+//! The viewer draws with egui's galley, whose true glyph widths avoid the old `0.6 em` estimate.
+//! Rows past 4096 columns and paths without measured wrap metrics still fall back to that estimate.
 
 use egui::{Color32, FontId, Ui};
 

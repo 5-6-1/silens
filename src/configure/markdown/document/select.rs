@@ -12,8 +12,8 @@ use super::map;
 
 /// The characters of each run the selection covers, as indices into that run's own text.
 ///
-/// A run's text is exactly the characters its source range holds — markers belong to no run — so
-/// walking the two together turns a byte range of the file into a range of characters on screen.
+/// Except for decoded entities and normalised code-span whitespace, a run's text is its source
+/// range minus markers, so walking the two together maps file bytes to on-screen characters.
 pub(crate) fn visible(
     source: &str, selection: Range<usize>, runs: &[map::Run],
 ) -> Vec<Range<usize>> {

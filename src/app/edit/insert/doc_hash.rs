@@ -1,8 +1,9 @@
-//! Hashing a document without copying it.
+//! Hashing a rope-backed [`Editor`] without copying it.
 //!
 //! `text()` allocates the whole buffer, and SipHash walks it slowly; together they made an undo
 //! on a 150 MB file feel like half a second. These two walk the rope's chunks instead, and the
-//! worker one keeps the window painting.
+//! worker one keeps the window painting. A mapped body is not a rope `Editor`: `Doc::hash` hashes
+//! a copy of the whole file, so callers must not run that path on the UI thread.
 
 use super::editor_model::Editor;
 use super::job::Job;

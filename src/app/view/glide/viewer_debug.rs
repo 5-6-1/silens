@@ -1,6 +1,9 @@
 //! The probes a run can turn on, kept apart from the drawing they report on.
 //!
-//! Both are opt-in through the environment, so a normal run pays one `var_os` per frame.
+//! These three probes are opt-in through the environment. A normal frame also checks other
+//! variables: `SILENS_IME_LOG` in `viewer.rs` and `viewer_ime.rs`, `SILENS_OFFSET_LOG` in
+//! `wrap_hold.rs`, and `SILENS_TIMING` in `viewport_watch.rs`, so it pays at least six `var_os`
+//! calls.
 
 use super::doc::Doc;
 

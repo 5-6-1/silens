@@ -1,8 +1,8 @@
-//! Rewriting a Markdown source before it is drawn.
+//! Reading a Markdown source without changing it.
 //!
-//! Two jobs live here, both pure string work and both testable without a window: giving every
-//! heading an anchor id (the viewer only scrolls to headings that have one), and turning
-//! relative image and link targets into `file://` URIs under the document's own folder.
+//! Two pure string jobs, both testable without a window: collecting headings and stable anchor
+//! ids for the outline and in-page heading links, and turning relative image and link targets
+//! into `file://` URIs under the document's own folder for the rendered view.
 
 /// One heading of the outline.
 #[derive(Debug)]

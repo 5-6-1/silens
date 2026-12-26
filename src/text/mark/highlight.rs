@@ -1,7 +1,7 @@
 //! Syntax highlighting for text tabs.
 //!
-//! Colors come from syntect's TextMate grammars + a light theme, so the palette
-//! matches what Shiki / VS Code produce. Layout is delegated to egui.
+//! TextMate grammars come from syntect; token colours come from the active Silens palette, so
+//! highlighting follows light/dark mode and the selected theme pack. Layout is delegated to egui.
 
 use std::sync::{Mutex, OnceLock};
 

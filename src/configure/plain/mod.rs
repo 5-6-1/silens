@@ -5,8 +5,9 @@
 //! clipboard and the IME are the plain body's business, and a configuration that draws a page of
 //! its own answers those questions in its own module.
 //!
-//! Text *drawing* stays in `crate::app::view` as a library: a row, a caret and a selection band are
-//! geometry, and both bodies share them.
+//! Text *drawing* stays in `crate::app::view` as a shared library for the plain body. The rendered
+//! Markdown page owns its run layout and painting in `configure::markdown::flow`; the two share
+//! caret-blink state, not the whole drawing path.
 
 mod apply;
 mod body;

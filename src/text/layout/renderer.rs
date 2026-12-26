@@ -13,9 +13,10 @@
 //! the process, and the frame after it retries.
 //!
 //! Neither backend can draw without a display driver: OpenGL above 1.1 comes from the driver
-//! itself and Windows has no software OpenGL, and with the driver in a failed state the only
-//! wgpu adapter left is WARP, which draws a big window at half a second a frame. That is what
-//! the CPU shell is for, and both backends fall back to it.
+//! itself and Windows has no software OpenGL, while a failed driver may leave only the WARP wgpu
+//! adapter. When `renderer` is `auto` and no renderer was forced for the launch, a missing driver
+//! or unavailable GPU may switch to the CPU shell; an explicit `glow`, `wgpu` or `software` choice
+//! is honoured, and `software` or `--software` selects the CPU shell directly.
 //!
 //! A window cannot be opened twice in one process here (the event loop is created once), which
 //! is why the fallback is a relaunch and not a second `run_native` call.

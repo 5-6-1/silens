@@ -1,11 +1,9 @@
-//! Typography: the family, the size, and whether rows wrap.
+//! The font families offered for document text.
 //!
-//! It belongs to a *configuration*, not to the application: a Markdown document and a log file
-//! have different needs, and the same file must look the same on the render side and the edit
-//! side. Both sides ask the configuration for one [`Typography`], so they cannot drift.
-//!
-//! The family is stored as a number because a configuration's parameters are numeric — the same
-//! mechanism that already carries the font size.
+//! The family and size are chosen for the whole window; configurations list them only so an
+//! older per-file override keeps its meaning. The render and edit paths both resolve the chosen
+//! [`Family`] through its font id, so the same face is used wherever the document is drawn.
+//! Wrapping is a separate window setting, not part of this choice.
 
 use crate::i18n;
 use egui::FontId;

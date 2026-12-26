@@ -4,6 +4,7 @@
 //! on each visible row, which parts of it are selected, where the primary cursor is and where the
 //! other cursors are — so a drawing bug can be asserted instead of argued about. It is built from
 //! the same mapping and geometry the painters use, so it describes the screen, not the model.
+//! `capture` runs on every frame of the text view; `json()` is read on demand by `--cmd view`.
 
 use super::coords::{Column, Row as DocRow, Visual};
 use super::doc::Doc;

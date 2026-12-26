@@ -1,4 +1,5 @@
-//! One frame: window chrome, menus, body, status, and the resize zones.
+//! One frame: window chrome, menus, body, status, and keeping the window awake for input,
+//! background work, and live resize.
 
 use crate::*;
 
@@ -49,9 +50,9 @@ impl App {
         if super::control_keys::feed(self, ui.ctx()) {
             ui.ctx().request_repaint();
         }
-        // eframe only paints when something asks it to. The control server wakes the window
-        // itself when a command arrives, so an idle window no longer asks for frames at all —
-        // which is what kept every core busy when the software renderer was in use.
+        // eframe only paints when something asks it to. The control server wakes the window when
+        // a command arrives; below, an idle window asks for one frame every 250 ms to notice a
+        // drag starting instead of repainting continuously with the software renderer.
         if let Some(server) = self.control.as_ref() {
             server.readvertise();
             server.wake_with(ui.ctx());

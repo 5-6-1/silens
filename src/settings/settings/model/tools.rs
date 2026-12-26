@@ -2,7 +2,8 @@
 //!
 //! Split out of `src/settings/settings.rs`, which sits on its line budget. The names are plain
 //! strings on purpose: a tool added later does not need a migration, and a name this build does
-//! not know is kept in the file and simply not drawn (`app::toolbar::Tool::parse` refuses it).
+//! not know is kept in the file and simply not drawn (`crate::app::ui::chrome::toolbar::Tool::parse`
+//! refuses it).
 
 /// What the bar holds before the reader changes it: nothing. Save, undo, redo and find already
 /// have keys the hand knows, and a row of icons is a promise that each one is worth its width.

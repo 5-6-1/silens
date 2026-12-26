@@ -1,4 +1,5 @@
-//! Tab as an editing key: indentation in an editor, and nothing at all in a view.
+//! Tab as an editing key: indentation in a plain editor, left to an editable rendered page, and
+//! swallowed only in a non-editable view.
 //!
 //! The behaviour is JetBrains': Tab inserts one indentation step at the caret, Shift+Tab takes
 //! one back, and with more than one line selected both of them move the whole selection. The step
@@ -10,7 +11,7 @@
 use crate::configure::Mode;
 
 impl crate::App {
-    /// Tab in the text surface: indent, or swallow the key in a view.
+    /// Tab in the plain editor: indent, or swallow the key in a non-editable view.
     pub(crate) fn tab_key(&mut self, ctx: &egui::Context) {
         let (command, shift) = ctx.input(|input| (input.modifiers.command, input.modifiers.shift));
         if command || !ctx.input(|input| input.key_pressed(egui::Key::Tab)) {

@@ -1,8 +1,8 @@
-//! The colours a palette derives from its own paper.
+//! The colours a palette derives from its other active tokens.
 //!
-//! A pack supplies the paper and the ink; the surfaces between them cannot be left to a pack,
-//! because a pack that forgets one draws a panel the colour of the page. They are computed here
-//! instead, from the paper the pack did supply.
+//! A pack supplies paper, ink and core surfaces; secondary colours and surfaces omitted by a pack
+//! are derived here from the active paper, ink, card and selection colours. A pack that leaves one
+//! out therefore still gets a usable panel, cursor or switch instead of inheriting the page colour.
 
 use egui::Color32;
 

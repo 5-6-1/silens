@@ -1,4 +1,4 @@
-//! The box a task item wears instead of a bullet.
+//! The circular task marker a task item wears instead of a bullet.
 //!
 //! The page drew a ring with a tick inside it when the item is done, and a ring alone when it is
 //! not, so the mark is drawn rather than typed: `☐` falls back to a square in most faces, and a

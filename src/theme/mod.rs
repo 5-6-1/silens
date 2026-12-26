@@ -1,7 +1,7 @@
 //! Colour: the palette, the packs that fill it, and the knobs that bend it.
 //!
-//! The group re-exports its parent so a file here keeps saying `super::snapshot`, and the parent
-//! re-exports the group so the rest of the crate keeps its old names (`crate::theme`).
+//! The palette model lives in the nested `theme` module; this group also exposes the catalog and
+//! pack modules and re-exports the model's public names so `crate::theme::...` keeps resolving.
 
 #[path = "catalog/pack.rs"]
 pub(crate) mod pack;

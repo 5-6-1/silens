@@ -1,14 +1,13 @@
 //! Finding the block a row opens: where it ends, and whether it is worth folding at all.
 //!
-//! This is deliberately local: a row is a fold candidate when its own braces leave the depth
-//! higher than it started, and the end is found by reading forward from that row until the
-//! depth returns. No pass over the whole file is needed, so an arrow appears on row 900 000 of
-//! a 40 MB file as fast as on row 3.
+//! This is deliberately local: [`Rule`] selects brace, indent, keyword, tag or heading folding,
+//! and once a row opens a block the scan reads forward from there within the caps below. No
+//! pass over the whole file is needed, so an arrow appears on row 900 000 of a 40 MB file as
+//! fast as on row 3.
 //!
-//! The consequence, stated plainly: blocks are found by brace balance, not by a parser. A
-//! block split by a brace that only exists inside a string or a comment would be wrong, which
-//! is what the small lexer below is for; a multi-line raw string can still fool it, and the
-//! answer there is "the fold is wrong", never "the document was changed".
+//! Blocks are found lexically, not by a parser. The brace scan has a small lexer so a brace that
+//! only exists inside a string or a comment does not count; a multi-line raw string can still
+//! fool it, and the answer there is "the fold is wrong", never "the document was changed".
 
 use std::collections::BTreeMap;
 

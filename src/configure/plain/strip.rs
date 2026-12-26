@@ -1,4 +1,6 @@
-//! The bottom strip: position, the message of the moment, the file's facts and two pills.
+//! The bottom strip: position, the message of the moment, the file's facts and three pills
+//! (line endings, encoding, and configuration). The status facts and actions live in
+//! `app::ui::tabs::status`.
 //!
 //! Split from the frame so that a message about a save no longer has to share a slot with the
 //! line and column: the reader who is watching a position keeps it while the note is up.

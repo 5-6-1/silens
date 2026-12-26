@@ -1,13 +1,14 @@
-//! The text a document had when it was loaded or last saved.
+//! The text a document had when it was loaded or last saved: length, hash and line-ending style.
 //!
-//! The single input to "未保存": a length and a hash, because comparing the text on every
-//! keystroke would cost a full pass over a 150 MB buffer.
+//! The saved side of "未保存". [`Snapshot::differs_from`] compares these facts when an edit is
+//! reported, not on every frame. Window-seeded snapshots keep raw CRLF text; model-seeded ones
+//! hold an LF rope and record the saved line-ending style in `crlf`, so the two must agree.
 
 /// A document's text as it was loaded or last saved.
 ///
-/// A length and a hash, because comparing the text on every keystroke would cost a full pass
-/// over a 150 MB buffer. The length rules out most differences; the hash settles the one case
-/// that matters — an undo that brought the text back.
+/// The length rules out most differences and the hash settles the rest, including an undo that
+/// brought the text back. The CRLF flag records the saved form: changing line endings is a
+/// modification even though the in-memory text stays LF.
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub(crate) struct Snapshot {
     pub(crate) hash: u64,

@@ -1,8 +1,8 @@
-//! Per-row layout cache.
+//! Cache for plain (unhighlighted) row galleys.
 //!
-//! Shaping a row costs ~1 ms; a keystroke changes one row but the frame re-shaped all of the
-//! visible ones (~30), which is why typing a large file felt heavy. Rows are cached by their
-//! text, so a keystroke re-shapes exactly the row that changed.
+//! Shaping a row costs about a millisecond, so caching by a fingerprint of its text, font, colour
+//! and row height avoids reshaping unchanged rows. Rows with a syntax highlight job bypass this
+//! cache: `viewer_rows` slices and lays out each visible highlighted row again every frame.
 
 use std::collections::HashMap;
 use std::sync::Arc;

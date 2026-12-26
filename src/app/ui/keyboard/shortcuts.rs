@@ -1,9 +1,9 @@
-//! The key sheet the help window prints.
+//! The key sheet shown by the F1 shortcuts modal.
 //!
 //! One table, so the sheet cannot quietly drift from the keyboard: every line below is a chord
-//! the key layer actually answers (`actions::handle_keys`, the tab keys, the find card). A
-//! shortcut that gets removed from the code has to be removed from here too, or the sheet would
-//! promise a key that does nothing — which is worse than not listing it.
+//! the key layer actually answers (`App::handle_keys` in `keyboard/keyboard.rs`, the tab keys, and
+//! the find card). A shortcut removed from the code has to be removed from here too, or the sheet
+//! would promise a key that does nothing. The Helix section is only shown in Helix mode.
 
 /// One line of the sheet: the chord as it is written on a key cap, and what it does.
 pub(crate) struct Line {

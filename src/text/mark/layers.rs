@@ -1,10 +1,11 @@
-//! Configuration layers: profiles written by someone else, mounted on request.
+//! Legacy configuration layers: flat `key = value` profiles written by someone else, mounted on
+//! request.
 //!
-//! The settings file is the reader's own. A profile is a fragment of the same format that lives
-//! beside the executable (`packs/`) or in the reader's profile directory: it only writes the keys
-//! it cares about. Mounting one means its keys are laid over the reader's settings, in the order
-//! they are listed — and the reader's own file never absorbs them, so unmounting puts everything
-//! back. That is the whole mechanism: no new format, no code in the profile, one `parse` for both.
+//! The settings file is the reader's own. A profile lives beside the executable or in the reader's
+//! profile directory and carries only the keys it cares about. Its separate `keys_of` reader
+//! accepts flat lines and skips comments and section headings; mounting layers its entries onto
+//! the reader's settings in order through `Settings::set`. It is not written back into the
+//! reader's own file, so unmounting restores the previous values.
 
 use std::path::{Path, PathBuf};
 

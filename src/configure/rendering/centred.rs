@@ -1,10 +1,9 @@
 //! Where a block of content sits on a wide window.
 //!
-//! A table, a hex dump or a picture is a *block*: it has a width of its own, and hanging it on
-//! the top-left corner of a 1400-point window leaves the reader's eye with a slab of content and
-//! a desert beside it. These helpers put the block in a column of its own width, centred in the
-//! space it was given, with a little air above — the way every other viewer of a picture or a
-//! table shows it.
+//! A table or a hex dump is a *block*: it has a width of its own, and hanging it on the top-left
+//! corner of a 1400-point window leaves the reader's eye with a slab of content and a desert
+//! beside it. These helpers put the block in a column of its own width, centred in the space it
+//! was given, with a little air above. The CSV table and hex dump use them today.
 //!
 //! A column that would be wider than the space is not narrowed below it: it simply fills the
 //! space, and scrolls if the content cannot shrink.

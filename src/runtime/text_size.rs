@@ -1,12 +1,7 @@
-//! How many bytes, in the unit a reader would use.
+//! Byte counts in the unit a reader would use: MB past 1 MiB, KB past 1 KiB, otherwise B.
 //!
-//! The facts column of a picture and the facts column of a binary file both answer "how big is
-//! this", and both wrote the same three-way branch: megabytes past a megabyte, kilobytes past a
-//! thousand, bytes below that. Two copies meant two spellings — one said `939 字节` where the
-//! other said `939 B` — so a reader comparing an icon with a log file had no way to tell whether
-//! the difference in wording meant anything. This is the one copy, and it says `B`: that is what
-//! the status strip says for the same number, and the strip is where the number is looked at
-//! most.
+//! This is the shared conversion for byte-size text. The status strip, read-only notice and
+//! loading summary still format some counts themselves; they are not all routed through here yet.
 
 /// Bytes as a reader reads them: megabytes past a megabyte, kilobytes below it.
 pub(crate) fn bytes(size: u64) -> String {

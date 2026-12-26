@@ -2,7 +2,7 @@
 //!
 //! A click on the page is turned into a byte of the file — the same truth the source side keeps —
 //! and the caret and its band are painted back onto the runs that cover that byte. Everything here
-//! reads `flow::Drawn`, so the day the page draws itself nothing in this file changes.
+//! reads `flow::Drawn` from the live page flow, so pointer and caret share the painted runs.
 
 use std::ops::Range;
 
@@ -15,8 +15,8 @@ use super::{apply, caret, flow, map, typing};
 pub(crate) struct Page {
     pub(super) drawn: Vec<Drawn>,
     pub(super) typing: typing::Typing,
-    /// The text this page last laid out. Typing does not touch it: the picture keeps the shape the
-    /// reader is looking at until something asks for a new projection.
+    /// The text the page last projected. Typing sets `fresh`, so the next frame re-lays the page
+    /// and replaces this; frames that only scroll, hover or blink the caret reuse the rectangles.
     shown: String,
     /// Width the current projection was laid out at. A column opening, or the window changing
     /// size, moves the right edge; keeping the old line breaks would clip the text at the new edge.
@@ -149,9 +149,9 @@ impl Page {
         origin: egui::Pos2, palette: &crate::theme::Palette, body: f32, caret: usize,
         selection: Option<(usize, usize)>,
     ) -> Vec<crate::configure::Command> {
-        // The page keeps the shape it was last projected with. Typing moves bytes and the caret
-        // over that shape; the shape is only rebuilt when something asks for it (a command, a move
-        // to another block, a save), which is what keeps a keystroke from re-flowing the page.
+        // Input marks the page fresh, so the frame after a keystroke re-measures every run with
+        // `flow_draw::laid`. Frames that only scroll, hover or blink the caret reuse the
+        // rectangles already measured for this shape.
         let shown = self.shown.clone();
         // The caret lives in the file, the rectangles come from the last projection. While the two
         // disagree the caret is drawn at the last byte the page can speak for, so typing keeps a

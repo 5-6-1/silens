@@ -5,7 +5,8 @@
 //! a block menu — and they all come from one recipe here, so a configuration cannot drift from
 //! the rest of the chrome.
 //!
-//! No caller yet: Phase 2 hands the Helix cards and Markdown's link dialog to it.
+//! No caller: configurations currently draw their own floating layers through
+//! `Configure::overlays`; this scope is unused.
 
 #![allow(dead_code)]
 

@@ -1,7 +1,8 @@
-//! The bodies of the ops that need more than one line: selection, edits, configuration, folding.
+//! The parts of an [`Op`](super::op::Op) that need more than one line: selection, edits,
+//! configuration, syntax, tabs, folding, and undo.
 //!
-//! They live here so [`super::op_run::App::run`] stays a readable index of intents, and so the
-//! command channel, the menu and the MCP adapter cannot grow a second copy of any of them.
+//! Keeping them here leaves [`App::run`] a readable dispatch index and shares these implementations
+//! with every adapter that sends an op.
 
 use super::op::Reply;
 use crate::*;

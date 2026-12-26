@@ -1,8 +1,8 @@
 //! Tiny, dependency-free settings file under `%APPDATA%\silens\settings.conf`.
 //!
-//! New files use the typed document in `settings/typed.rs` (quoted text, option lists, bare
-//! numbers and switches). The old `key = value` form is still read for existing files and for
-//! mounted profiles; unknown keys are ignored, which keeps forward/backward compatibility.
+//! New files are read and written through the typed document in `settings/settings/model/typed.rs`
+//! (quoted text, option lists, bare numbers and switches). The old `key = value` form is still read
+//! for existing files and mounted profiles; unknown keys are ignored for compatibility.
 
 use std::path::PathBuf;
 

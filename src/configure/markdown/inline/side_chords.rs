@@ -1,7 +1,8 @@
 //! The formatting chords, taken out of the frame so the page cannot read them twice.
 //!
-//! `key_pressed` looks without taking: the page below still sees the press and types the letter
-//! into the buffer, so `Ctrl+E` used to wrap the selection in backticks *and* insert an `e`.
+//! Looking with `key_pressed` left the press in place, so the page below typed the letter as well
+//! as running the command. These helpers take the key event and remove its matching text event
+//! from the frame before the page sees it.
 
 use crate::*;
 

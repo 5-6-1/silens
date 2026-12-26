@@ -1,4 +1,5 @@
-//! Commands, the keyboard map, and the mode helpers.
+//! What each [`Action`] does — file, edit, view and menu commands — plus the mode toggle, model
+//! undo/redo and configuration zoom.
 
 use crate::*;
 

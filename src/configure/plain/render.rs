@@ -1,9 +1,8 @@
 //! The plain body, owned by the plain configuration.
 //!
-//! What it draws is still the shared text viewer (`crate::app::view::viewer_body`): the viewer is a
-//! library, and this is the one line that says *who* decides to put it on screen. Moving the driver
-//! itself here is the next step; until then the host hands it the same call the shell used to make,
-//! so the pixels cannot move.
+//! `PlainRender::body` answers the host's plain-text hook, which routes to the shared text viewer
+//! (`App::viewer_body`, defined in `configure::plain::body`). The pixels come from that shared
+//! viewer; this configuration is what decides when the plain body is drawn.
 
 use egui::Ui;
 

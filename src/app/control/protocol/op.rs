@@ -1,12 +1,9 @@
-//! One intent, one outcome.
+//! One intent, one outcome for the programmatic command surface.
 //!
-//! The menu, a keystroke, `--cmd` and the MCP adapter all end up asking for the same thing — "save",
-//! "go to line 900 000", "fold this block". Until they share a vocabulary each adapter repeats the
-//! body and the answer, and the copies drift: a save that forgot to re-derive the modified mark, a
-//! `--cmd save` that said `ok saved` while the file was untouched.
-//!
-//! So an [`Op`] is the verb as data, [`App::run`] is the only place that changes state for it, and
-//! [`Reply`] is the outcome every adapter renders its own way (status line, one command line, JSON).
+//! `--cmd`, the MCP adapter, and other control-channel callers share [`Op`] as the data description
+//! of state-changing requests such as "save", "go to line 900 000", or "fold this block".
+//! [`crate::App::run`] executes every op and returns its [`Reply`]; menu and keyboard commands use
+//! [`Action`](crate::Action) or direct `App` methods instead and do not all pass through it.
 
 use crate::control::Command;
 

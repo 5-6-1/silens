@@ -1,5 +1,5 @@
-//! Everything the reader can ask for by name: menus, shortcuts and the right-click list all
-//! produce one of these, and `App::apply` is the only place they act.
+//! Commands shared by menus, shortcuts, and the right-click list. `App::apply` dispatches these;
+//! some view-menu controls still call `App` methods directly.
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Action {

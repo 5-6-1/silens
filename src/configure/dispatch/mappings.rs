@@ -1,8 +1,7 @@
 //! User mappings: which built-in configuration a suffix opens with, and its parameters.
 //!
-//! The file is deliberately *not* TOML: parsing TOML correctly needs a crate, and the project's
-//! own settings file already has a flat `dotted.key = value` syntax with a parser that has been
-//! in use since the first release. One format, one parser, no new dependency:
+//! The file is deliberately *not* TOML: a small, line-oriented user syntax handles these mappings
+//! without another dependency. It is independent of the typed settings document:
 //!
 //! ```text
 //! # 后缀.engine = 配置名      （必填，必须是一个内置配置）
@@ -12,7 +11,8 @@
 //! ```
 //!
 //! An unknown engine is dropped and reported, never guessed: silently picking a configuration
-//! would make a typo look like a working mapping.
+//! would make a typo look like a working mapping. Parameters must be declared by the chosen
+//! configuration; window preferences such as wrapping are not per-configuration parameters.
 
 use std::collections::BTreeMap;
 

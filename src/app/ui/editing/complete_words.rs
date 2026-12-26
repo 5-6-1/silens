@@ -1,11 +1,12 @@
-//! The words a language reserves, offered when nothing in the file matches.
+//! The words a language reserves, offered alongside the file's vocabulary and outline symbols.
 //!
 //! One space-separated string per language rather than a table of literals: the list is data,
 //! and a line-per-word table makes this file half again as long for no reader's benefit.
 //!
 //! Kept as literals rather than read from the syntax definition: a completion list needs the
 //! words a reader types, not every token a highlighter must colour. Only the languages this
-//! program is actually used on are here; anything else simply has no keyword tier.
+//! program is actually used on are here; anything else simply has no keyword tier. Keywords are
+//! ranked after both the outline symbols and words already present in the file.
 
 /// A language's reserved words, chosen by the file's suffix or syntax hint.
 pub(crate) fn keywords(hint: &str) -> &'static str {

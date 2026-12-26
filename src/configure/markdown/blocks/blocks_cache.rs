@@ -2,9 +2,10 @@
 //!
 //! Most frames change no byte of the file: the wheel, the caret's blink, a press, a hover. Each of
 //! those asked the parser for the same 593 blocks and 7 486 runs again — 3.2 ms for 188 KB of text,
-//! which is the wheel's whole budget at 60 frames a second. The parse is therefore kept, keyed on
-//! the text it came from: a frame with the same text gets the allocation the last one got, and only
-//! a frame whose text changed parses again.
+//! which is the wheel's whole budget at 60 frames a second. The page therefore keeps the parse,
+//! keyed on the text it came from: unchanged text gets the same allocation. Editing helpers
+//! (`inline::marks`, `inline::prefix::structured`) and the page's unplaced fallback still call
+//! `map::blocks` directly.
 
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash as _, Hasher as _};

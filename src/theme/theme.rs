@@ -1,9 +1,9 @@
 //! Design tokens: colours, radii and the egui style.
 //!
-//! Two palettes (light and dark) and one active choice. Renderers never own a
-//! colour: they ask for a semantic one (`theme::text()`, `theme::card()`, ...), so
-//! a configuration cannot forget to adapt to the other mode - there is no set of
-//! raw colours for it to forget.
+//! `Palette` holds the semantic tokens and radii. The active choice carries the light/dark mode,
+//! an optional named pack and a brightness level; `theme_packs` resolves those layers to the
+//! per-frame palette. Renderers and widgets ask for semantic colours (`theme::text()`,
+//! `theme::card()`, ...), so light/dark mode and packs reach every surface together.
 
 use egui::{Color32, CornerRadius, Margin, Stroke};
 

@@ -1,8 +1,8 @@
 //! The text body: one guard for formats without an editor, and the hand-off to the viewer.
 //!
-//! The viewer owns layout, painting, and input, and it virtualises — so there is no longer a
-//! size at which editing has to be refused. "Big file" used to mean "cannot edit here"; now it
-//! simply means the document is roped.
+//! The viewer owns layout, painting, and input, and it virtualises, so editing no longer needs a
+//! text model over the whole file. Size still matters at the door: files over the opening
+//! threshold start in a read-only configuration and stay there until the reader switches by hand.
 
 use crate::*;
 

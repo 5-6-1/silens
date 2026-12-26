@@ -184,10 +184,6 @@ pub(crate) fn modal(ctx: &egui::Context) -> bool {
     enabled(ctx) && current_mode(ctx) != Mode::Insert
 }
 
-/// Leave inserting mode, as Escape does.
-///
-/// The completion list takes Escape before the translator gets it (the list runs earlier in the
-/// frame), so it asks for this instead: one Escape always ends the same way.
 /// The buffer's own caret, for the window that has no helix selection at all.
 ///
 /// With helix mode off the buffer is the only truth there is, and this is the single door the
@@ -198,6 +194,10 @@ pub(crate) fn modal(ctx: &egui::Context) -> bool {
 pub(crate) fn buffer_caret(doc: &Doc) -> usize {
     doc.caret()
 }
+/// Leave inserting mode, as Escape does.
+///
+/// The completion list takes Escape before the translator gets it (the list runs earlier in the
+/// frame), so it asks for this instead: one Escape always ends the same way.
 pub(crate) fn leave_insert(ctx: &egui::Context) {
     let mut state: Helix =
         ctx.data_mut(|data| data.get_temp::<Helix>(state_id()).unwrap_or_default());

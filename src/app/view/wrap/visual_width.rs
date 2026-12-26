@@ -8,7 +8,8 @@
 //!
 //! The table below is the East Asian Wide/Fullwidth set plus the zero-width marks a text viewer
 //! meets. It is deliberately not the whole Unicode data file: this app draws with a monospace face
-//! and a CJK fallback, where a wide glyph takes two cells and everything else one.
+//! and a CJK fallback, where a wide glyph takes two cells, a combining mark none, a tab four, and
+//! everything else one.
 
 /// What a tab counts for. hx defaults to four, and so does this app's indent unit.
 pub(crate) const TAB_CELLS: usize = 4;

@@ -5,8 +5,9 @@
 //! and a `hover` stroke (`complete_view`), one with radius 6 and no shadow (`outline_panel`), a
 //! hand-painted card with a shadow (`busy`), and egui's own `Window` for the dialogs. Pills added
 //! four more radii (3, 4, 6, 9) for one role. Everything below keeps the two numbers that already
-//! existed — `radius_sm` (6) for panel corners and pills, `radius_md` (8) for floating cards —
-//! and the palette decides every colour.
+//! existed — `radius_sm` (6) for panel corners and pills, `radius_md` (8) for floating cards.
+//! Surface fills and borders come from the palette; shadows use a fixed black alpha selected for
+//! light or dark mode.
 
 use super::{Surface, border, hover, is_dark, radius_md, radius_sm, surface as level};
 

@@ -6,6 +6,8 @@
 //! for its dimensions: every codec `image` ships answers that from the header, before a single
 //! pixel is read. That replaces a hand-written reader per format — five of them, each with its
 //! own idea of where the numbers sit, and none of them able to say anything about a TIFF.
+//! The values are the stored, un-rotated dimensions; a rotated JPEG can be drawn with width and
+//! height swapped.
 
 use std::path::Path;
 

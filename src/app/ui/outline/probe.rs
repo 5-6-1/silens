@@ -1,8 +1,7 @@
-//! A startup probe for the search path: `SILENS_FIND=<needle>` opens the file given on the
-//! command line, searches the whole document, reports what it found, and exits.
-//!
-//! It exists because the search cannot be verified by pressing keys in an automated session:
-//! the same code path (`Doc::find`) is exercised, but deterministically.
+//! Headless startup probes chosen by environment variables: `SILENS_FOLDER`, `SILENS_EDITOR`,
+//! `SILENS_MODEL`, `SILENS_FIND_MAPPED`, `SILENS_GOTO`, and `SILENS_FIND`. Each reports to stdout
+//! and exits. `SILENS_FIND` exercises `Doc::find` on a whole file, so search can be verified
+//! deterministically without pressing keys in an automated session.
 
 use std::path::PathBuf;
 

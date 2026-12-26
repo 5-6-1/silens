@@ -1,9 +1,10 @@
 //! A line break inside a paragraph, as a run the page can place.
 //!
 //! Markdown writes a break four ways — a trailing backslash, two trailing spaces, `<br>`, and a
-//! bare newline — and the parser reports all four as an event of its own. The page draws each as a
-//! rectangle with no glyph: the next run starts a new line, and the break keeps the room where the
-//! line ended, so a click at the end of a line still lands on the line it closed.
+//! bare newline. The parser reports hard and soft breaks itself; raw `<br>` arrives as inline HTML
+//! and is tagged here, and a trailing backslash at a paragraph end is promoted by `trailing()`.
+//! The page draws each as a rectangle with no glyph: the next run starts a new line, and the break
+//! keeps the room where the line ended, so a click at the end still lands on the line it closed.
 
 use std::ops::Range;
 

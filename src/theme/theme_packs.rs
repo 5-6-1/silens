@@ -1,10 +1,11 @@
 //! Theme packs, and the palette currently in force.
 //!
-//! A pack is a small `key = value` file in a `themes` folder beside `settings.conf`: colour
-//! overrides laid over the built-in palette, so a pack can change a few colours without
-//! describing every one of them. The folder is read when the 主题 menu asks for names, so a
-//! file dropped in while the window is open shows up without a relaunch; a name that is not
-//! there falls back to the built-in palette rather than to no colours at all.
+//! Built-in theme packs ship compiled into the program; a folder pack is a small `key = value`
+//! file in a `themes` folder beside `settings.conf` whose colour overrides are laid over the
+//! active base palette. The folder is read when the 主题 menu asks for names, so a file dropped
+//! in while the window is open shows up without a relaunch. `Choice` pairs a light/dark mode
+//! with an optional pack and a brightness level; a missing named pack falls back to the built-in
+//! palette rather than to no colours at all.
 //!
 //! The state lives here, next to the packs that produce it, and `theme` re-exports it: drawing
 //! code asks `theme::active()` and never sees this file.

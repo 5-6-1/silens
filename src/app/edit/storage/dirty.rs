@@ -1,19 +1,19 @@
-//! "未保存": the mark, and the one judgement behind it.
+//! "未保存": the mark, and the central recomputation behind it.
 //!
-//! A different length is proof; the same length is what an undo produces, so the hash for that
-//! case runs on a worker and `poll_hash_jobs` applies it. Hashing 150 MB on the UI thread is
-//! what made an undo feel like half a second.
+//! A mapped body cannot be edited in place and is never unsaved, so it short-circuits below. For
+//! a rope, a different length is proof. The same length is what an undo produces, so the hash
+//! for that case runs on a worker and `poll_hash_jobs` applies it. The plain view has an inline
+//! copy of the rule because its model is already borrowed; the two copies must stay in step.
 
 use super::job::Polled;
 use crate::*;
 
 impl App {
-    /// The one door that answers "the bytes of tab `index` changed".
+    /// Recompute whether tab `index` is unsaved after its bytes may have changed.
     ///
-    /// Every path that edits a buffer comes through here — typing, undo, the CRLF switch, the
-    /// indent commands — because the three questions behind it (is the tab unsaved now, is a hash
-    /// still running, does the page need a re-layout) must be answered the same way by all of
-    /// them. The judgement itself is the match below; the name says *when*, not how.
+    /// Editing paths call this so the unsaved flag, any pending hash job and the page's relayout
+    /// request stay in step. The rule itself is repeated inline in `configure::plain::body`
+    /// where the model is already borrowed; that copy and this one must agree.
     pub(crate) fn note_edit_changed(&mut self, index: usize) {
         let Some(state) = self.state.get_mut(index) else {
             return;

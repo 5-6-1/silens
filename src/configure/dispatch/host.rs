@@ -10,7 +10,7 @@
 
 #![allow(
     dead_code,
-    reason = "Phase 2 hands this port to the moved bodies; the trait tests are its only caller until then"
+    reason = "some callbacks on this port are exercised only by tests or by particular configurations"
 )]
 
 /// The active tab, borrowed for the length of one draw.

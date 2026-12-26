@@ -1,11 +1,10 @@
-//! Which way a paragraph runs, and the order a right-to-left one is drawn in.
+//! Paragraph direction and visual ordering, including mixed right-to-left and left-to-right runs.
 //!
-//! egui lays every run out left to right — epaint's own text layout carries a
-//! `TODO(emilk): heed bidi characters` — so a paragraph of Arabic or Hebrew has to be reordered
-//! before it is handed over. This file is the table-free half of that: UAX #9's P2/P3 for the
-//! paragraph's base direction, and the level-1 reversal (with numbers kept in reading order) for a
-//! paragraph whose letters are all right to left. A paragraph that mixes directions is P1.5b's
-//! job; `direction_of` is what it will ask first, and `reorder` says no rather than guessing.
+//! egui measures runs left to right, so paragraphs containing Arabic or Hebrew are reordered
+//! before painting. This module implements UAX #9 paragraph direction (P2/P3, including RLM/LRM)
+//! and produces visual runs through `unicode-bidi::BidiInfo::visual_runs`; the live viewer paints
+//! mixed-direction lines from those runs. `reorder` remains a helper for all-RTL paragraphs whose
+//! numbers must stay in reading order.
 
 use unicode_bidi::{BidiClass, BidiInfo, Level};
 
@@ -38,11 +37,9 @@ pub(crate) fn direction_of(text: &str) -> Direction {
 
 /// Whether every strong character in `text` runs right to left.
 ///
-/// Not called yet outside the tests: the drawing side asks it in the same commit that starts
-/// reversing a paragraph, and until then this is the rule stated where it will be read.
-///
-/// Only then is one reversal the whole answer: with a Latin word or a bare number inside, the
-/// visual order depends on where each one lands, and that is the run-by-run work of P1.5b.
+/// `reorder` uses this to recognise paragraphs whose visual order is one reversal. A paragraph
+/// with a Latin word or another strong left-to-right character is not pure and needs the
+/// run-by-run path in [`visual_runs`].
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn is_pure_rtl(text: &str) -> bool {
     let mut strong = false;
@@ -57,9 +54,8 @@ pub(crate) fn is_pure_rtl(text: &str) -> bool {
 }
 
 /// One stretch of a paragraph that is drawn as a unit: a byte range of the *logical* text at one
-/// embedding level.
-/// The painter can consume this once epaint lets a shaped run's glyphs be re-ordered. The table is
-/// the half that does not depend on that, and it is tested.
+/// embedding level. [`visual_runs`] returns these in visual order for mixed-direction lines, and
+/// the painter shapes each run's own substring.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) struct Run {

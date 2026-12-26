@@ -1,8 +1,9 @@
 //! Which input target owns the keyboard, and the document target's key table.
 //!
-//! The window used to decide by peeking at egui focus and mode in several places. Now one
-//! explicit target is chosen per frame: an open dialog, the palette, the settings page, or the
-//! document. The chosen target handles its keys and the rest of the shell stays out of the way.
+//! The window used to decide by peeking at egui focus and mode in several places. Now one explicit
+//! target is chosen per frame: the pending unsaved-changes card, the inline tab-rename field, the
+//! palette, the settings page, or the document. The chosen target handles its keys and the rest of
+//! the shell stays out of the way.
 
 use crate::*;
 

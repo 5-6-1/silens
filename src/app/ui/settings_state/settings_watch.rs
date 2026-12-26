@@ -1,8 +1,8 @@
-//! Notice edits made to the settings file outside the page.
+//! Follow a settings-configured file for changes on disk.
 //!
-//! The page never owns the file: it compares the text on disk with the last text it saw. A
-//! change made by the page itself is the canonical rendering of the current settings and is
-//! ignored; anything else is picked up unless a text field is being edited.
+//! The page compares the text on disk with the last text it observed. A change is picked up when
+//! no field is focused and the tab has no unsaved text. Only the application's own settings file
+//! is also reloaded into the running settings.
 
 use crate::*;
 

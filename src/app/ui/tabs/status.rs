@@ -1,4 +1,5 @@
-//! The status strip: position, file facts, and the two clickable pills.
+//! Status facts and the tab-wide switches behind the strip's three pills: line endings, encoding,
+//! and configuration. The strip itself is drawn by `configure::plain::strip::status_strip`.
 
 use crate::{App, CONFIGURES, Data, Mode, Source, configure};
 

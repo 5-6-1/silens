@@ -1,5 +1,6 @@
-//! The editing window: only a slice of a big file is loaded for the render side, which
-//! saves nothing — the editor's model holds the whole file and is what gets written.
+//! Loaded windows for plain-text tabs: a view extends its text chunk by chunk as the reader
+//! reaches the end, while editing keeps one fixed-size window and re-centres it when the target
+//! byte is outside. `SILENS_FORCE_MODE` pins the side.
 
 use crate::i18n::{self, Val};
 use crate::{

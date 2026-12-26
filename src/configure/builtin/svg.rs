@@ -4,8 +4,8 @@
 //! This is the reference case for a heavy configuration: `resvg`/`usvg`/
 //! `tiny-skia` and the system font database are touched only when an SVG is
 //! actually rendered, the raster lives in the shared byte-budgeted [`Cache`]
-//! keyed by path + mtime + target width + zoom, and the document is read straight
-//! from the path instead of going through the decoded-text buffer.
+//! keyed by path + mtime + target width (rounded px) + pixels-per-point × 100,
+//! and the document is read straight from the path instead of the decoded text.
 //!
 //! [`Cache`]: crate::configure::Cache
 

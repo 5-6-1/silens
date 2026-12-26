@@ -2,8 +2,9 @@
 //!
 //! Any file opens. A PNG opens under the image configuration and renders; a ZIP under the
 //! default configuration says what it is instead of painting its bytes as replacement
-//! characters. The notice sits in the middle of the body, which is where the reader looks for
-//! content, and it names the one thing worth trying: a configuration that can render it.
+//! characters. The notice sits in the middle of the body, where the reader looks for content, and
+//! offers the alternatives: inspect the bytes as hexadecimal or choose a configuration that can
+//! render the file.
 
 use crate::i18n;
 use crate::theme;

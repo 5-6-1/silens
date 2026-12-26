@@ -1,9 +1,8 @@
-//! The Markdown formatting strip: what a source side shows in the menu bar.
+//! The Markdown document tools strip, shared by rendered and source sides in the menu bar.
 //!
-//! Every button here produces one [`Format`] and nothing else — the command itself lives in
-//! `configure::markdown::format`, the same code the chords and (later) the toolbar of the rendered
-//! side call. Keeping the buttons free of editing logic is what makes "one command, one undo step"
-//! true for every entry point at once.
+//! Buttons write a [`Format`] command into `action`, except the refresh control, which only asks
+//! for a redraw. The editing logic lives in `configure::markdown::format`; chords and the rendered
+//! page's toolbar call the same commands, so every entry point shares one undo step.
 
 use crate::i18n::{self, Val};
 use egui::RichText;

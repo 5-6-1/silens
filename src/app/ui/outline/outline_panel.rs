@@ -1,13 +1,13 @@
-//! Floating panels over the body: the card they sit in, the rows they list, and the outline.
+//! Shared floating-panel pieces and the plain-text outline column.
 //!
 //! A file can be readable and still unnavigable — 500 MB of source with no way to find `main`
 //! except searching for it. The list here is built by [`super::outline::scan`] on a worker thread so
 //! the window never waits, and it works on both bodies: a rope is read a prefix at a time, and a
 //! mapping is read straight from the file.
 //!
-//! The card and the row live here rather than inside the outline's drawing code because the message
-//! log draws the same list. Two surfaces hanging over the text have to read as one family, and one
-//! helper is the only way to keep them that way.
+//! The outline is a column beside the text ([`App::outline_side`]), not a card over it. [`panel`]
+//! is the shared floating-card helper used by the message log and font pickers; [`row`] paints
+//! the outline column's own rows.
 
 use crate::i18n::{self, Val};
 use crate::*;

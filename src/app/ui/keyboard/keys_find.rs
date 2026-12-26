@@ -1,9 +1,8 @@
-//! The keys that belong to one panel rather than to the window: the find bar's Enter/Esc, and the
-//! arrows that walk a folder listing.
+//! Panel-owned keys: the find bar's Enter/Shift+Enter while its query field has focus and its Esc,
+//! plus a container listing's arrows and Space/Enter.
 //!
-//! They live here so the window's shortcut table stays a table. The order still matters — the find
-//! bar is answered before the listing, because both want the arrows — so `handle_keys` calls them
-//! in the order the blocks used to run in.
+//! They live here so the window's shortcut table stays a table. `document_keys` calls `find_keys`
+//! then `folder_keys`; they now cover different keys rather than competing for the arrows.
 
 impl crate::App {
     /// Enter walks the matches, Esc closes the bar. Only while its field has the focus: otherwise a

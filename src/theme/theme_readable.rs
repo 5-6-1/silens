@@ -2,9 +2,10 @@
 //!
 //! A scheme is written for the page it ships with: Material Forest's comment is `#005454` on
 //! `#002020`, Material Lighter's type name is `#E2931D` on `#FAFAFA`. Both are faithful and both
-//! are unreadable. So each token colour is checked against the paper it will sit on and, when it
-//! falls below the contrast a reader needs, moved away from that paper along its own hue until it
-//! clears the bar. A colour that already clears it is left exactly as the scheme states it.
+//! are unreadable. Each token colour is checked against the paper it will sit on; when contrast
+//! falls below the threshold, it is blended toward whichever of black or white clears the bar
+//! while retaining as much of the original colour as possible. Links receive the same treatment,
+//! and a colour that already clears the bar is left exactly as the scheme states it.
 
 use egui::Color32;
 

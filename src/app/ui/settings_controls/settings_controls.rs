@@ -1,4 +1,6 @@
-//! The controls a declared built-in field takes, picked from its value shape.
+//! Shared settings-page widgets: switch, dropdown, the save chord and the dropdown-open guard.
+//! The number and text row modules also hold the declared-field controls used by unit tests and
+//! the parsed-document controls that the live settings page renders.
 
 use crate::theme;
 

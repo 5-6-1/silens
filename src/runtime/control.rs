@@ -13,8 +13,8 @@
 //! - **One line per command.** Requests and responses are newline-terminated text; a command that
 //!   needs structure writes tab-separated fields. That is readable in a shell without a parser.
 //! - **Discovery through a file.** The listening port is written to `control.txt` under the app
-//!   data directory together with a random token, so another local program cannot drive the editor
-//!   without first being able to read that file.
+//!   data directory together with a per-process token derived from the process id, so another local
+//!   program cannot drive the editor without first being able to read that file.
 
 use std::io::{BufRead, BufReader, Write};
 use std::net::{TcpListener, TcpStream};

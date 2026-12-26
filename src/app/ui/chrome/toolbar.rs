@@ -1,16 +1,14 @@
 //! The quick tools in the middle of the menu bar.
 //!
-//! The middle of the bar was empty, and it is the one strip that is always on screen and never
-//! scrolls away, so it is where a handful of one-press commands belong. Which ones is the
-//! reader's choice (`tools = goto` in the settings file, or the 视图 menu), and an
-//! unknown name is simply not drawn — a settings file shared with a later build must not break.
+//! The middle of the bar is always on screen and never scrolls away, so it is where a handful of
+//! one-press commands belong. Which ones is the reader's choice: `tools = goto, find, wrap` is a
+//! view parameter stored in `view.conf` and edited from the 视图 menu. An unknown name is simply
+//! not drawn, so a settings file shared with a later build does not break.
 //!
-//! The row stays short on purpose: every icon is a promise that the command is worth its width,
-//! so a tool only exists here when it has an `Action` behind it and a key in the menus. Save,
-//! undo, redo and find are not among them: they are keys the hand already knows, and a button
-//! for each of them only crowded out the ones that are not. Find is the one exception the reader
-//! asked for: a bar with a single tool and a "hide all" row underneath is not a bar, it is a menu
-//! with one entry, and finding something is the command a hand away from the keyboard reaches for.
+//! The row stays short: every icon promises a command worth its width, so a tool only exists here
+//! when it has an `Action` behind it and a key in the menus. Save, undo and redo are not among
+//! them: they are keys the hand already knows. Find is included because the reader asked for it:
+//! finding something is the command a hand away from the keyboard reaches for.
 
 use super::icons::Glyph;
 use crate::i18n::{self, Val};
