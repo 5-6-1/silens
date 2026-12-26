@@ -192,7 +192,7 @@ pub(crate) const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "pack_import",
-        description: "Import a .justopen-pack: its presets and syntaxes land in the reader's own directory, the pack stays as a record",
+        description: "Import a .silens-pack: its presets and syntaxes land in the reader's own directory, the pack stays as a record",
         args: &[("path", "string")],
         line: |args| format!("pack import {}", args[0]),
     },

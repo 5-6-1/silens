@@ -19,7 +19,7 @@ pub(crate) use super::viewer_settings::{ViewOutcome, ViewSettings};
 pub(crate) fn view(
     ui: &mut egui::Ui, doc: &mut Doc, id: usize, settings: &mut ViewSettings<'_>,
 ) -> ViewOutcome {
-    if std::env::var_os("JUST_OPEN_IME_LOG").is_some() {
+    if std::env::var_os("SILENS_IME_LOG").is_some() {
         use std::sync::atomic::{AtomicUsize, Ordering};
         static VIEWS: AtomicUsize = AtomicUsize::new(0);
         eprintln!("[input] view #{}", VIEWS.fetch_add(1, Ordering::Relaxed) + 1);

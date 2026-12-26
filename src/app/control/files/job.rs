@@ -120,7 +120,7 @@ impl<T> Job<T> {
 
 /// One line per finished job, when timing is asked for. The only clock a worker is judged by.
 fn log(name: &'static str, started: Instant) {
-    if std::env::var_os("JUST_OPEN_TIMING").is_some() {
+    if std::env::var_os("SILENS_TIMING").is_some() {
         eprintln!("[job] {name} {:.0} ms", started.elapsed().as_secs_f64() * 1000.0);
     }
 }

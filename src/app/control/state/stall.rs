@@ -5,7 +5,7 @@
 //! outside `frame_body` — presenting, resizing the window, waking the event loop. A gap over
 //! [`THRESHOLD`] is appended to `%TEMP%\silens-stalls.log` with what the app was doing: was a
 //! button held, how big the window was, how many frames were painted and how many size changes
-//! arrived while it lasted. `JUST_OPEN_STALLS=off` turns it off; any other value is the file.
+//! arrived while it lasted. `SILENS_STALLS=off` turns it off; any other value is the file.
 //!
 //! A gap only counts while the window's size is changing — while an edge is dragged, or within
 //! [`RESIZE_GRACE`] of any size change (a maximize is a size change nobody dragged). An idle window
@@ -131,7 +131,7 @@ impl Stalls {
 
 /// Where stalls go: `%TEMP%\silens-stalls.log` unless the environment says otherwise.
 fn chosen_path() -> Option<PathBuf> {
-    match std::env::var_os("JUST_OPEN_STALLS") {
+    match std::env::var_os("SILENS_STALLS") {
         Some(value) if value == "off" => None,
         Some(value) if value == "on" => Some(default_path()),
         Some(value) => Some(PathBuf::from(value)),

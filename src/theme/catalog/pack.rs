@@ -7,7 +7,7 @@ use crate::i18n::{self, Val};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-/// A pack, as it is written down in a `.justopen-pack` file.
+/// A pack, as it is written down in a `.silens-pack` file.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Pack {
     pub name: String,
@@ -94,7 +94,7 @@ fn manifests() -> Option<PathBuf> {
 }
 
 fn manifest_of(name: &str) -> Option<PathBuf> {
-    Some(manifests()?.join(format!("{name}.justopen-pack")))
+    Some(manifests()?.join(format!("{name}.silens-pack")))
 }
 
 /// Every pack this application imported, newest name order.
@@ -107,7 +107,7 @@ pub(crate) fn installed() -> Vec<Pack> {
     };
     let mut packs: Vec<Pack> = entries
         .filter_map(|entry| entry.ok())
-        .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "justopen-pack"))
+        .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "silens-pack"))
         .filter_map(|entry| std::fs::read_to_string(entry.path()).ok())
         .filter_map(|text| parse(&text).ok())
         .collect();
@@ -148,7 +148,7 @@ pub(crate) fn import(from: &Path) -> Result<String, String> {
             &[("folder", Val::Str("manifests".to_owned())), ("error", Val::Str(error.to_string()))],
         )
     })?;
-    std::fs::write(dir.join(format!("{}.justopen-pack", pack.name)), text).map_err(|error| {
+    std::fs::write(dir.join(format!("{}.silens-pack", pack.name)), text).map_err(|error| {
         i18n::tf("pack-cannot-record", &[("error", Val::Str(error.to_string()))])
     })?;
     Ok(i18n::tf(

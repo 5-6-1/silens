@@ -151,7 +151,7 @@ impl App {
         };
         let before = doc.len();
         let moved = if undo { doc.undo() } else { doc.redo() };
-        if std::env::var_os("JUST_OPEN_DIRTY_TRACE").is_some() {
+        if std::env::var_os("SILENS_DIRTY_TRACE").is_some() {
             eprintln!("[undo] undo={undo} moved={moved} len {before} -> {}", doc.len());
         }
         if moved {

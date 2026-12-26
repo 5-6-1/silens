@@ -5,6 +5,7 @@
 
 | 文档 | 回答什么问题 | 什么时候改 |
 |---|---|---|
+| [handoff.md](handoff.md) | 新接手先看什么、怎么构建验证、当前边界与发布方式 | 项目状态、流程或重要限制变化时 |
 | [architecture.md](architecture.md) | 谁负责什么、边界在哪、哪些是刻意的 | 模块或边界变化时 |
 | [framework.md](framework.md) | 配置契约、身体的两条通道、事件顺序与守卫 | 契约或守卫变化时 |
 | [markdown-edit.md](markdown-edit.md) | Markdown 页面编辑器的现行设计、边界与测试 | Markdown 页面行为变化时 |
@@ -19,6 +20,8 @@
 | [dependencies.md](dependencies.md) | 用了哪些 crate、为什么、有什么代价 | 增删依赖或调整 feature 时 |
 | [decisions/](decisions/README.md) | 某个取舍为什么这样定 | 不可逆决策，一条一个文件 |
 | [themes/](themes/dracula.conf) | 主题包字段与示例 | 调色板字段变化时 |
+| [screenshots/README.md](screenshots/README.md) | README 截图的来源、示例与更新方法 | 界面或截图变化时 |
+| [showcase/](showcase/) | 截图里打开的最小示例文档 | 示例内容需要随界面变化时 |
 
 ## 写作与维护规则
 

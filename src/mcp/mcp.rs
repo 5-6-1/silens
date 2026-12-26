@@ -135,10 +135,10 @@ fn remember(request: &Value, id: &Value, subscribed: &Subscriptions, add: bool) 
 /// it is.
 fn resources() -> Value {
     json!({"resources": [
-        {"uri": "justopen://tabs", "name": "tabs", "mimeType": "application/json"},
-        {"uri": "justopen://active", "name": "active tab", "mimeType": "application/json"},
-        {"uri": "justopen://text", "name": "text of the active tab", "mimeType": "text/plain"},
-        {"uri": "justopen://matches", "name": "results of the last search", "mimeType": "application/json"},
+        {"uri": "silens://tabs", "name": "tabs", "mimeType": "application/json"},
+        {"uri": "silens://active", "name": "active tab", "mimeType": "application/json"},
+        {"uri": "silens://text", "name": "text of the active tab", "mimeType": "text/plain"},
+        {"uri": "silens://matches", "name": "results of the last search", "mimeType": "application/json"},
     ]})
 }
 
@@ -240,10 +240,10 @@ fn resource_read(request: &Value, id: &Value) -> Value {
         .and_then(Value::as_str)
         .unwrap_or_default();
     let (line, kind) = match uri {
-        "justopen://tabs" => ("tabs", Kind::Tabs),
-        "justopen://active" => ("tabs", Kind::Active),
-        "justopen://text" => ("read 1", Kind::Text),
-        "justopen://matches" => ("matches", Kind::Matches),
+        "silens://tabs" => ("tabs", Kind::Tabs),
+        "silens://active" => ("tabs", Kind::Active),
+        "silens://text" => ("read 1", Kind::Text),
+        "silens://matches" => ("matches", Kind::Matches),
         other => return error(id, -32602, &format!("no such resource: {other}")),
     };
     let answer = match crate::control::send(line) {

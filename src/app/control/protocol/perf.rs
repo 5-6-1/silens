@@ -1,7 +1,7 @@
 //! Frame timing, on demand.
 //!
 //! "Scrolling feels smooth" is a claim about milliseconds, and the only honest way to answer it is
-//! to measure the frames. Set `JUST_OPEN_FRAMES=<path>` and every windowful of frames appends one
+//! to measure the frames. Set `SILENS_FRAMES=<path>` and every windowful of frames appends one
 //! line to that file: how many frames, and the median / p95 / worst of them. Off by default, and
 //! off costs one `Option` check per frame.
 
@@ -27,7 +27,7 @@ pub(crate) struct Frames {
 impl Frames {
     /// Start timing when the environment asks for it.
     pub(crate) fn new() -> Self {
-        Self { path: std::env::var_os("JUST_OPEN_FRAMES").map(PathBuf::from), ..Self::default() }
+        Self { path: std::env::var_os("SILENS_FRAMES").map(PathBuf::from), ..Self::default() }
     }
 
     pub(crate) fn begin(&mut self) {

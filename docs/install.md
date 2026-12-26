@@ -9,8 +9,7 @@
 | `silens.exe` | 全部功能，约 20 MB（设计预算是 30 MB，超出时打包脚本报错退出） |
 | `README.md` | 功能概览与命令行入口 |
 | `README.zh-CN.md` | 功能概览与命令行入口（简体中文） |
-| `docs/install.md` | 本文件 |
-| `docs/control.md` | `--cmd` 命令表与输出格式 |
+| `docs/` | 全部工程文档，以及 README 引用的 `screenshots/` 与 `showcase/` |
 | `LICENSE-GPL` `LICENSE-MIT` `LICENSE-APACHE` | 分发时的许可证正文 |
 
 ## 运行条件
@@ -49,12 +48,11 @@
 | `mappings.conf` | 旧版的后缀到配置映射；当前版本继续读取以兼容，新规则写在 `settings.conf` 的 `config_for.<后缀>` |
 | `backup\` | 当前版本的崩溃快照；下次打开同一个文件时恢复 |
 | `profiles\` `syntaxes\` `themes\` | 用户自己的字体/语法/主题包，优先于随程序分发的资源 |
-| `manifests\` | 导入过的主题/资源包清单（`.justopen-pack`） |
+| `manifests\` | 导入过的主题/资源包清单（`.silens-pack`） |
 | `control.txt` | 控制通道的端口与令牌（见下） |
 
 随程序分发的只读资源在 `silens.exe` 旁的 `packs\`、`syntaxes\`；`%APPDATA%\silens\` 下的同名
-用户目录排在它们前面。首次以 `silens` 运行时，如果新目录不存在而旧版 `just-open` 目录存在，会把
-旧目录复制一份过来（不删除旧目录），之后不再重复迁移。
+用户目录排在它们前面。
 
 ## 单实例语义：不阻止，但只有一个能被驱动
 
@@ -77,4 +75,6 @@
 .\scripts\package.ps1 -SkipBuild   # 复用现有 target\release\silens.exe
 ```
 
-产物在 `dist\silens-<version>-windows-x64.zip`。版本号取自 `Cargo.toml`，打包脚本不负责改它。
+产物在 `dist\silens-<version>-windows-x64.zip`。打包会带着两份 README、许可证和整个 `docs\`
+目录，因此 GitHub 上 README 里的说明、截图链接在离线包内也成立。版本号取自 `Cargo.toml`，
+打包脚本不负责改它。

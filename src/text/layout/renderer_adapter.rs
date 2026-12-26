@@ -27,7 +27,7 @@ pub(crate) fn on_software() -> bool {
 pub(crate) fn any_working_adapter(
     adapters: &[eframe::wgpu::Adapter], surface: Option<&eframe::wgpu::Surface<'_>>,
 ) -> Result<eframe::wgpu::Adapter, String> {
-    if std::env::var_os("JUST_OPEN_TIMING").is_some() {
+    if std::env::var_os("SILENS_TIMING").is_some() {
         for adapter in adapters {
             let info = adapter.get_info();
             eprintln!("[gpu] {:?} {} {:?}", info.device_type, info.name, info.backend);
@@ -54,7 +54,7 @@ pub(crate) fn any_working_adapter(
             (device, backend)
         });
     let chosen = usable.cloned();
-    if std::env::var_os("JUST_OPEN_TIMING").is_some()
+    if std::env::var_os("SILENS_TIMING").is_some()
         && let Some(adapter) = chosen.as_ref()
     {
         let info = adapter.get_info();

@@ -27,7 +27,7 @@ pub(super) fn note(message: &str) {
 
 /// Whether every frame is written to the log, rather than only the ones that lost a keystroke.
 pub(super) fn verbose() -> bool {
-    std::env::var_os("JUST_OPEN_EDIT_LOG").is_some()
+    std::env::var_os("SILENS_EDIT_LOG").is_some()
 }
 
 /// The bytes a copy or a cut takes from the file, and the edit a cut also makes.

@@ -11,9 +11,9 @@ use crate::*;
 
 /// How long the chip stays before it fades out.
 ///
-/// `JUST_OPEN_NOTICE_MS` stretches it for a screenshot; without the variable it is 2.6 s.
+/// `SILENS_NOTICE_MS` stretches it for a screenshot; without the variable it is 2.6 s.
 fn linger() -> std::time::Duration {
-    let ms = std::env::var("JUST_OPEN_NOTICE_MS")
+    let ms = std::env::var("SILENS_NOTICE_MS")
         .ok()
         .and_then(|value| value.parse().ok())
         .unwrap_or(2600u64);

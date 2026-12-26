@@ -15,7 +15,7 @@ pub(super) fn report(ui: &mut egui::Ui, start: egui::Pos2, bottom: f32) {
 /// picture was. The way to tell a slow page from a slow backend.
 pub(super) fn slow(started: std::time::Instant, runs: usize) {
     let ms = started.elapsed().as_secs_f64() * 1000.0;
-    if ms > 8.0 && std::env::var_os("JUST_OPEN_TIMING").is_some() {
+    if ms > 8.0 && std::env::var_os("SILENS_TIMING").is_some() {
         eprintln!("[markdown] draw={ms:.1} ms runs={runs}");
     }
 }

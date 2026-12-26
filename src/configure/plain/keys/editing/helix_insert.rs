@@ -132,7 +132,7 @@ pub(crate) fn typing(ctx: &Context, doc: &mut Doc, text: &str) -> bool {
     let text = text.to_owned();
     each(ctx, doc, &mut |doc, at| {
         let at = at.min(doc.len());
-        if std::env::var_os("JUST_OPEN_INSERT_LOG").is_some() {
+        if std::env::var_os("SILENS_INSERT_LOG").is_some() {
             eprintln!("[insert] typing at={at} len={} text={text:?}", doc.len());
         }
         doc.replace_range(at, at, &text);

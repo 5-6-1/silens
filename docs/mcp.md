@@ -23,7 +23,7 @@
 {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"status","arguments":{}}}
 {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"goto","arguments":{"line":10}}}
 {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"status","arguments":{}}}
-{"jsonrpc":"2.0","id":5,"method":"resources/read","params":{"uri":"justopen://tabs"}}
+{"jsonrpc":"2.0","id":5,"method":"resources/read","params":{"uri":"silens://tabs"}}
 {"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"nope","arguments":{}}}
 {"jsonrpc":"2.0","id":7,"method":"nonsense"}
 ```
@@ -35,7 +35,7 @@
 {"id":2,"jsonrpc":"2.0","result":{"content":[{"text":"status\t1:1\t3 lines\tLF\t24 B\t4 chars\n","type":"text"}],"isError":false}}
 {"id":3,"jsonrpc":"2.0","result":{"content":[{"text":"line 10\n","type":"text"}],"isError":false}}
 {"id":4,"jsonrpc":"2.0","result":{"content":[{"text":"status\t10:1\t3 lines\tLF\t24 B\t4 chars\n","type":"text"}],"isError":false}}
-{"id":5,"jsonrpc":"2.0","result":{"contents":[{"mimeType":"application/json","text":"{\"tabs\":[{\"index\":0,\"active\":true,\"dirty\":false,\"config\":\"Markdown\",\"path\":\"notes.md\"}]}","uri":"justopen://tabs"}]}}
+{"id":5,"jsonrpc":"2.0","result":{"contents":[{"mimeType":"application/json","text":"{\"tabs\":[{\"index\":0,\"active\":true,\"dirty\":false,\"config\":\"Markdown\",\"path\":\"notes.md\"}]}","uri":"silens://tabs"}]}}
 {"error":{"code":-32602,"message":"no such tool: nope"},"id":6,"jsonrpc":"2.0"}
 {"error":{"code":-32601,"message":"unsupported method: nonsense"},"id":7,"jsonrpc":"2.0"}
 ```
@@ -102,12 +102,12 @@
 
 | URI | 内容 |
 |---|---|
-| `justopen://tabs` | JSON：`{"tabs":[{"index":0,"active":true,"dirty":false,"config":"Markdown","path":"…"}]}` |
-| `justopen://active` | JSON：活动标签那一个对象；没有标签时为 `null` |
-| `justopen://text` | 活动标签的文本（`read 1` 的答复，text/plain） |
-| `justopen://matches` | JSON：上次查找的 `{"count":4,"scanning":false,"matches":[{"row":3,"column":0}]}` |
+| `silens://tabs` | JSON：`{"tabs":[{"index":0,"active":true,"dirty":false,"config":"Markdown","path":"…"}]}` |
+| `silens://active` | JSON：活动标签那一个对象；没有标签时为 `null` |
+| `silens://text` | 活动标签的文本（`read 1` 的答复，text/plain） |
+| `silens://matches` | JSON：上次查找的 `{"count":4,"scanning":false,"matches":[{"row":3,"column":0}]}` |
 
-资源 URI 里的 `justopen://` 是历史前缀，暂时保留，宿主应按 `resources/list` 给出的 URI 原样使用。
+资源 URI 使用 `silens://` 前缀；宿主应按 `resources/list` 给出的 URI 原样使用。
 
 `tools/call` 的 `isError` 只在答复以 `error:` 开头时为真——那是窗口给每个调用者的拒绝前缀；`matches 0`、`0 no open tab` 都是正常答复，不是失败。传输失败（窗口没运行）也以 `isError: true` 返回。未知资源回 `-32602` `no such resource: …`；订阅/取消订阅未知 URI 的拒绝文本由订阅表给出。
 
@@ -120,8 +120,8 @@
 通知只发给**订阅过**的宿主：先 `resources/subscribe` 带上 uri，取消用 `resources/unsubscribe`（不认识的 uri 回 `-32602`）。窗口没有推送能力，所以适配器自己轮询（每秒一次 `tabs`），对比后只在订阅了对应资源时发出：
 
 ```json
-{"jsonrpc":"2.0","method":"notifications/resources/updated","params":{"uri":"justopen://active","reason":"active_changed"}}
-{"jsonrpc":"2.0","method":"notifications/resources/updated","params":{"uri":"justopen://tabs","reason":"dirty_changed"}}
+{"jsonrpc":"2.0","method":"notifications/resources/updated","params":{"uri":"silens://active","reason":"active_changed"}}
+{"jsonrpc":"2.0","method":"notifications/resources/updated","params":{"uri":"silens://tabs","reason":"dirty_changed"}}
 ```
 
 判据是**活动标签的身份**（序号 + 路径），不是整行文本 —— 脏标记也在那一行上，按行比较会把每次编辑报成切换标签（这条是写测试时抓到的）。第一次轮询只建立基线，不通知。

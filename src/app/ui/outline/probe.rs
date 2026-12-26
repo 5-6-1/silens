@@ -1,4 +1,4 @@
-//! A startup probe for the search path: `JUST_OPEN_FIND=<needle>` opens the file given on the
+//! A startup probe for the search path: `SILENS_FIND=<needle>` opens the file given on the
 //! command line, searches the whole document, reports what it found, and exits.
 //!
 //! It exists because the search cannot be verified by pressing keys in an automated session:
@@ -10,27 +10,27 @@ use super::doc::Doc;
 
 /// Runs the probe when the environment asks for it. Returns whether it ran.
 pub(crate) fn run_if_requested() -> bool {
-    if let Some(spec) = std::env::var_os("JUST_OPEN_FOLDER") {
+    if let Some(spec) = std::env::var_os("SILENS_FOLDER") {
         folder(&spec.to_string_lossy());
         return true;
     }
-    if std::env::var_os("JUST_OPEN_EDITOR").is_some() {
+    if std::env::var_os("SILENS_EDITOR").is_some() {
         report_editor();
         return true;
     }
-    if std::env::var_os("JUST_OPEN_MODEL").is_some() {
+    if std::env::var_os("SILENS_MODEL").is_some() {
         report_model();
         return true;
     }
-    if let Some(needle) = std::env::var_os("JUST_OPEN_FIND_MAPPED") {
+    if let Some(needle) = std::env::var_os("SILENS_FIND_MAPPED") {
         report_mapped_find(&needle.to_string_lossy());
         return true;
     }
-    if let Some(line) = std::env::var_os("JUST_OPEN_GOTO") {
+    if let Some(line) = std::env::var_os("SILENS_GOTO") {
         report_goto(line.to_string_lossy().parse().unwrap_or(1));
         return true;
     }
-    let Some(needle) = std::env::var_os("JUST_OPEN_FIND") else {
+    let Some(needle) = std::env::var_os("SILENS_FIND") else {
         return false;
     };
     let Some(path) = std::env::args().nth(1).map(PathBuf::from) else {

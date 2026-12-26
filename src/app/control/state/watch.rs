@@ -7,7 +7,7 @@
 //! being starved — so a second thread keeps ticking, and the log records whether it kept ticking
 //! through the gap. It is on by default and writes `%TEMP%\silens-watch.log`: a window that is
 //! open has no console to read, and a stall the reader can feel should leave a record even when it
-//! was started by a double click. `JUST_OPEN_WATCH=off` turns it off.
+//! was started by a double click. `SILENS_WATCH=off` turns it off.
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -100,7 +100,7 @@ impl Watch {
 
 /// Where the heartbeat writes: `%TEMP%\silens-watch.log` unless the environment says otherwise.
 fn chosen_path() -> Option<PathBuf> {
-    match std::env::var_os("JUST_OPEN_WATCH") {
+    match std::env::var_os("SILENS_WATCH") {
         Some(value) if value == "off" => None,
         Some(value) if value == "on" => Some(default_path()),
         Some(value) => Some(PathBuf::from(value)),

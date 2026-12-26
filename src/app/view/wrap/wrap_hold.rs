@@ -59,12 +59,12 @@ pub(crate) fn top_row(
     Some(mapping.row(first).get())
 }
 
-/// `JUST_OPEN_OFFSET_LOG`: what the index did this frame.
+/// `SILENS_OFFSET_LOG`: what the index did this frame.
 fn probe(
     usable: f32, settling: bool, stale: bool, map: Option<(usize, usize, usize)>,
     top_row: Option<usize>,
 ) {
-    if std::env::var_os("JUST_OPEN_OFFSET_LOG").is_none() {
+    if std::env::var_os("SILENS_OFFSET_LOG").is_none() {
         return;
     }
     let (total, measured, rows) = map.unwrap_or((0, 0, 0));

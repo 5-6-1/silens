@@ -43,7 +43,7 @@ def write_text(relative: str, text: str, encoding: str = "utf-8") -> None:
 def make_text_fixtures() -> None:
     write_text(
         "text/plain-utf8.txt",
-        "just-open\n"
+        "silens\n"
         "纯文本示例：中文、emoji 🙂🚀、行尾空格   \n"
         "tab\tseparated\tvalues\n"
         "last line\n",
@@ -130,7 +130,7 @@ console.log(`总计 ${total(entries)} 字节`, first(entries));
 '''
 
 SAMPLE_JSON = '''{
-  "name": "just-open",
+  "name": "silens",
   "version": "0.1.0",
   "中文键": "值",
   "nested": {
@@ -143,7 +143,7 @@ SAMPLE_JSON = '''{
 '''
 
 SAMPLE_YAML = '''# Deployment-ish fixture with anchors and a multiline string.
-name: just-open
+name: silens
 version: 0.1.0
 enabled: true
 retries: 3
@@ -163,7 +163,7 @@ sample_date: 2026-01-05
 '''
 
 SAMPLE_TOML = '''# Cargo-ish fixture with every common value shape.
-name = "just-open"
+name = "silens"
 version = "0.1.0"
 edition = "2024"
 keywords = ["viewer", "text", "中文"]
@@ -173,7 +173,7 @@ released = 2026-01-05
 
 [package.metadata]
 description = "示例：用于测试 TOML 高亮"
-authors = ["just-open contributors"]
+authors = ["silens contributors"]
 
 [features]
 default = ["gui"]
@@ -181,7 +181,7 @@ gui = ["dep:eframe"]
 office = []
 
 [[bin]]
-name = "just-open"
+name = "silens"
 path = "src/main.rs"
 '''
 
@@ -218,7 +218,7 @@ def make_code_fixtures() -> None:
     write_text("code/sample.sh", SAMPLE_SH)
 
 
-KITCHEN_SINK_MD = '''# just-open Markdown 样本
+KITCHEN_SINK_MD = '''# silens Markdown 样本
 
 这是一个用于测试 Markdown 渲染的样本：**粗体**、*斜体*、`行内代码`、[链接](https://example.com)、
 emoji 🙂🚀，以及中文与 English 混排。
@@ -313,7 +313,7 @@ def make_image_fixtures() -> bytes:
   <circle cx="40" cy="40" r="24" fill="#2f6fed"/>
   <rect x="80" y="24" width="96" height="32" rx="6" fill="#1f2937"/>
   <text x="128" y="46" font-family="sans-serif" font-size="16" fill="#ffffff"
-        text-anchor="middle">just-open</text>
+        text-anchor="middle">silens</text>
   <text x="100" y="96" font-family="sans-serif" font-size="14" fill="#334155"
         text-anchor="middle">矢量示例 · SVG</text>
 </svg>
@@ -329,7 +329,7 @@ def make_image_fixtures() -> bytes:
 def make_binary_fixtures() -> None:
     write_bytes(
         "binary/sample.bin",
-        b"JUSTOPEN\x00" + bytes(range(256)) * 4 + b"\n",
+        b"SILENS\x00" + bytes(range(256)) * 4 + b"\n",
     )
 
     dll = bytearray(4096)
@@ -376,10 +376,10 @@ def make_docx(png_path: Path) -> None:
     from docx.shared import Inches
 
     document = Document()
-    document.core_properties.title = "just-open DOCX fixture"
-    document.core_properties.author = "just-open"
+    document.core_properties.title = "silens DOCX fixture"
+    document.core_properties.author = "silens"
 
-    document.add_heading("just-open 示例文档", level=0)
+    document.add_heading("silens 示例文档", level=0)
     document.add_paragraph("用于测试 DOCX 结构化预览：标题、列表、表格、图片与分页。")
 
     document.add_heading("文本与格式", level=1)
@@ -488,7 +488,7 @@ def make_pptx(png_path: Path) -> None:
     presentation = Presentation()
 
     slide = presentation.slides.add_slide(presentation.slide_layouts[0])
-    slide.shapes.title.text = "just-open 示例演示"
+    slide.shapes.title.text = "silens 示例演示"
     slide.placeholders[1].text = "PPTX 结构预览样本"
     slide.notes_slide.notes_text_frame.text = "备注：用于测试演讲者备注提取。"
 

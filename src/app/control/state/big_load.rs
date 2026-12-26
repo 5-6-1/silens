@@ -182,11 +182,10 @@ fn read_into_rope(
         stream.feed(&buffer[..read]);
         read_so_far += read as u64;
         progress.report(read_so_far);
-        // `JUST_OPEN_LOAD_DELAY_MS` slows the read so the progress bar can be photographed on a
+        // `SILENS_LOAD_DELAY_MS` slows the read so the progress bar can be photographed on a
         // disk that would otherwise finish before the first repaint.
-        if let Some(ms) = std::env::var("JUST_OPEN_LOAD_DELAY_MS")
-            .ok()
-            .and_then(|value| value.parse::<u64>().ok())
+        if let Some(ms) =
+            std::env::var("SILENS_LOAD_DELAY_MS").ok().and_then(|value| value.parse::<u64>().ok())
         {
             std::thread::sleep(std::time::Duration::from_millis(ms));
         }

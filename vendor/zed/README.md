@@ -1,7 +1,7 @@
 # Vendored from Zed
 
 These crates are taken from [zed-industries/zed](https://github.com/zed-industries/zed) at
-commit `db43f05e398036f08e544c03cbc068216c7a0aaa`, so that `just-open` can use a proven text
+commit `db43f05e398036f08e544c03cbc068216c7a0aaa`, so that `silens` can use a proven text
 model (rope, anchors, transactions, undo, patches) instead of maintaining its own.
 
 ## What was changed
@@ -26,7 +26,7 @@ workspace, so they cannot build outside that repository. For each crate:
 
 The full texts are in `LICENSE-GPL` and `LICENSE-APACHE` (copied from the same commit).
 
-Because `text`, `rope` and `clock` are GPL-3.0-or-later, distributing a build of `just-open`
+Because `text`, `rope` and `clock` are GPL-3.0-or-later, distributing a build of `silens`
 means the whole work must be GPL-3.0-or-later. Personal use carries no such obligation, but any
 public release does.
 

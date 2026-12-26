@@ -112,12 +112,12 @@ pub(crate) struct App {
     pub(crate) timed_first_frame: bool,
     /// The window was created hidden, so the first frame has to show it (see `frame::ui`).
     pub(crate) hidden_until_painted: bool,
-    /// Frame clock, running only when `JUST_OPEN_FRAMES` names a file.
+    /// Frame clock, running only when `SILENS_FRAMES` names a file.
     pub(crate) frames: crate::app::perf::Frames,
-    /// Gaps between frames, running only when `JUST_OPEN_STALLS` names a file.
+    /// Gaps between frames, running only when `SILENS_STALLS` names a file.
     pub(crate) stalls: crate::app::stall::Stalls,
     /// A second thread that keeps ticking, so a stall can be blamed on us or on the machine
-    /// (running only when `JUST_OPEN_WATCH` is set).
+    /// (running only when `SILENS_WATCH` is set).
     pub(crate) watch: crate::app::watch::Watch,
     /// How long the last frame really took, in milliseconds: a resize the view cannot keep up
     /// with shows the busy arc, one that stays smooth shows nothing.
@@ -185,7 +185,7 @@ impl App {
         app::startup::apply_mapping_values(&mut config_values, &mappings);
         // A development affordance: open a sheet directly, for screenshots and for
         // checking a face without hunting through the menu.
-        let panel = std::env::var("JUST_OPEN_PANEL").unwrap_or_default();
+        let panel = std::env::var("SILENS_PANEL").unwrap_or_default();
         let (show_font_sheet, show_font_picker) = (panel == "sheet", panel == "fonts");
         let show_config = panel == "config";
         Self {
@@ -275,18 +275,15 @@ pub(crate) fn timing(what: &str) {
     // Read once: `timing` is called on the open path and on the first frame, and a per-call
     // `std::env::var_os` takes the process environment lock.
     static WANTED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    if *WANTED.get_or_init(|| std::env::var_os("JUST_OPEN_TIMING").is_some()) {
+    if *WANTED.get_or_init(|| std::env::var_os("SILENS_TIMING").is_some()) {
         eprintln!("[timing] {what}: {:.1} ms", millis_since_start());
     }
 }
 
 fn main() -> eframe::Result {
     // Wall clock from process start, printed by the open path and the first frame when
-    // `JUST_OPEN_TIMING` is set: the only way to tell a slow file from a slow start.
+    // `SILENS_TIMING` is set: the only way to tell a slow file from a slow start.
     let _ = START.set(std::time::Instant::now());
-    // The directory is named after the program, and it was renamed once; carry the old files over
-    // before anything reads a path. A no-op after the first run.
-    paths::migrate();
     control::run_if_requested();
     if std::env::args().any(|argument| argument == "--mcp") {
         mcp::serve();

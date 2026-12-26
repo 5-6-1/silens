@@ -58,8 +58,9 @@ try {
     foreach ($file in 'README.md', 'README.zh-CN.md', 'LICENSE-GPL', 'LICENSE-MIT', 'LICENSE-APACHE') {
         Copy-Item (Join-Path $root $file) (Join-Path $stage $file)
     }
-    Copy-Item (Join-Path $root 'docs\install.md') (Join-Path $stage 'docs\install.md')
-    Copy-Item (Join-Path $root 'docs\control.md') (Join-Path $stage 'docs\control.md')
+    # The README is the front door: ship everything it links (screenshots, showcase files,
+    # engineering docs and their relative assets), not just two hand-picked documents.
+    Copy-Item (Join-Path $root 'docs\*') (Join-Path $stage 'docs') -Recurse -Force
 
     $zip = Join-Path $dist "$name.zip"
     if (Test-Path $zip) { Remove-Item -Force $zip }

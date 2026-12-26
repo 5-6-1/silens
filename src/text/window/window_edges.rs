@@ -109,8 +109,7 @@ pub(crate) fn install(hwnd: isize) {
     use std::sync::atomic::{AtomicIsize, Ordering};
     static INSTALLED: AtomicIsize = AtomicIsize::new(0);
     // On unless the environment turns it off: the old path is a measuring stick, not a preference.
-    let asked_off =
-        std::env::var_os("JUST_OPEN_THROTTLE_PAINT").is_some_and(|value| value == "off");
+    let asked_off = std::env::var_os("SILENS_THROTTLE_PAINT").is_some_and(|value| value == "off");
     THROTTLE.store(!asked_off, Ordering::Relaxed);
     if INSTALLED.swap(hwnd, Ordering::SeqCst) == hwnd {
         return;
@@ -262,7 +261,7 @@ pub(crate) fn resizing() -> bool {
 ///
 /// On by default: one present per FRAME_GAP instead of one per resize message is what keeps a drag
 /// from waiting on the swap chain every time Windows reports a new size.
-/// `JUST_OPEN_THROTTLE_PAINT=off` restores the old behaviour, which is only useful for measuring it.
+/// `SILENS_THROTTLE_PAINT=off` restores the old behaviour, which is only useful for measuring it.
 static THROTTLE: AtomicBool = AtomicBool::new(true);
 
 /// The size Windows last asked for while a drag was in flight, held instead of acted on.

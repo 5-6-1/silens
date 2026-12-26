@@ -1,6 +1,6 @@
 //! How often the window changes size, and the count a stall report uses.
 
-/// Count size changes, and report them once a second while `JUST_OPEN_TIMING` is on.
+/// Count size changes, and report them once a second while `SILENS_TIMING` is on.
 ///
 /// Resizing is the one thing that makes the swap chain be recreated, and a display driver that
 /// faults while doing it is why this number is worth knowing: a drag is a burst of numbers like
@@ -67,7 +67,7 @@ pub(crate) fn note(app: &mut crate::App, ctx: &egui::Context, native_normal: Opt
         super::window_size::remember((state.size[0], state.size[1]), position);
         app.size_written = Some(now);
     }
-    if std::env::var_os("JUST_OPEN_TIMING").is_none() {
+    if std::env::var_os("SILENS_TIMING").is_none() {
         return;
     }
     let now = std::time::Instant::now();

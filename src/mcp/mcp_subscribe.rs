@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 
 /// The resources this server can tell a host about.
 pub(crate) const KNOWN: &[&str] =
-    &["justopen://tabs", "justopen://active", "justopen://text", "justopen://matches"];
+    &["silens://tabs", "silens://active", "silens://text", "silens://matches"];
 
 /// The set of subscriptions, shared between the two threads.
 #[derive(Clone, Default)]
@@ -63,7 +63,7 @@ impl Subscriptions {
 /// Which resource a reason describes: a tab switch is about the active tab, anything else about the
 /// list.
 pub(crate) fn uri_of(reason: &str) -> &'static str {
-    if reason == "active_changed" { "justopen://active" } else { "justopen://tabs" }
+    if reason == "active_changed" { "silens://active" } else { "silens://tabs" }
 }
 
 #[cfg(test)]
@@ -74,21 +74,21 @@ mod tests {
     fn a_subscribed_uri_is_the_only_one_told_about() {
         let subscriptions = Subscriptions::new();
         assert_eq!(subscriptions.told("active_changed"), None, "subscribed to nothing");
-        subscriptions.add("justopen://active").expect("a known uri");
-        assert_eq!(subscriptions.told("active_changed"), Some("justopen://active"));
+        subscriptions.add("silens://active").expect("a known uri");
+        assert_eq!(subscriptions.told("active_changed"), Some("silens://active"));
         assert_eq!(subscriptions.told("dirty_changed"), None, "the tab list was not asked for");
-        subscriptions.add("justopen://tabs").expect("a known uri");
-        assert_eq!(subscriptions.told("dirty_changed"), Some("justopen://tabs"));
+        subscriptions.add("silens://tabs").expect("a known uri");
+        assert_eq!(subscriptions.told("dirty_changed"), Some("silens://tabs"));
     }
 
     #[test]
     fn subscribing_remembers_the_uri_and_an_unknown_one_is_refused() {
         let subscriptions = Subscriptions::new();
-        subscriptions.add("justopen://tabs").expect("a known uri");
-        assert!(subscriptions.holds("justopen://tabs"));
-        let refused = subscriptions.add("justopen://nope").expect_err("not offered");
-        assert_eq!(refused, "没有这个资源：justopen://nope");
-        subscriptions.remove("justopen://tabs").expect("a known uri");
-        assert!(!subscriptions.holds("justopen://tabs"), "unsubscribed");
+        subscriptions.add("silens://tabs").expect("a known uri");
+        assert!(subscriptions.holds("silens://tabs"));
+        let refused = subscriptions.add("silens://nope").expect_err("not offered");
+        assert_eq!(refused, "没有这个资源：silens://nope");
+        subscriptions.remove("silens://tabs").expect("a known uri");
+        assert!(!subscriptions.holds("silens://tabs"), "unsubscribed");
     }
 }

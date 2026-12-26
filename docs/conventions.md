@@ -40,6 +40,9 @@
 - `type` 只用：`feat` `fix` `refactor` `perf` `docs` `test` `build` `chore`。
 - 一次提交只做一件事；格式化、重命名、逻辑改动不要混在一起。
 - body 用英文，按 72 列折行；说明"为什么"，不复述 diff。
+- 公开仓库以 GitHub（`origin`）为主，Gitee（`gitee`）是同步镜像。每次推送代码或文档都要同时
+  更新二者并确认分支指向同一个提交；只推一个不算完成。tag 与 release 资源不会因 push 自动同步，
+  需要时单独核对两个站点。
 
 ## 依赖
 

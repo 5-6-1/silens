@@ -135,7 +135,7 @@ impl App {
         // The tab that was active stays active.
         self.mode = self.state.get(self.active).map_or(Mode::Edit, |state| state.file.mode);
         // A startup trace, so a restore problem is readable from stderr.
-        if std::env::var_os("JUST_OPEN_TIMING").is_some() {
+        if std::env::var_os("SILENS_TIMING").is_some() {
             eprintln!("[session] restored {restored} of {of} tabs");
         }
     }

@@ -2,7 +2,7 @@
 //!
 //! The frame stall log says the UI thread stopped for seconds; this says what it was doing at the
 //! time, which separates "we are blocked" from "the window manager is waiting for us". It is a
-//! measurement, so it only writes when `JUST_OPEN_EDGES_LOG` is set; the lines land in
+//! measurement, so it only writes when `SILENS_EDGES_LOG` is set; the lines land in
 //! `%TEMP%\edges.log`, beside the stall log, on the same clock.
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -17,7 +17,7 @@ pub(crate) const WM_EXITSIZEMOVE: Message = 0x0232;
 
 /// Whether the trace is on.
 pub(crate) fn on() -> bool {
-    std::env::var_os("JUST_OPEN_EDGES_LOG").is_some()
+    std::env::var_os("SILENS_EDGES_LOG").is_some()
 }
 
 /// Append one line to the trace, if it is on.

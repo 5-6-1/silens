@@ -1,5 +1,5 @@
 # Deployment-ish fixture with anchors and a multiline string.
-name: just-open
+name: silens
 version: 0.1.0
 enabled: true
 retries: 3

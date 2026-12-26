@@ -32,7 +32,7 @@ impl App {
         // A bisect of the freeze on a dragged edge: paint one label and nothing else, with the
         // window, the borders and the event loop untouched. A gap that survives this is not the
         // drawing; a gap that goes away is.
-        if std::env::var_os("JUST_OPEN_TRIVIAL_FRAME").is_some() {
+        if std::env::var_os("SILENS_TRIVIAL_FRAME").is_some() {
             ui.label("probe");
             return;
         }
@@ -129,7 +129,7 @@ impl App {
             self.notice = None;
             self.notice_seen = None;
         }
-        let trace = std::env::var_os("JUST_OPEN_TIMING").is_some();
+        let trace = std::env::var_os("SILENS_TIMING").is_some();
         let phase = std::time::Instant::now();
         self.handle_keys(&ctx);
         let keys_ms = phase.elapsed().as_secs_f64() * 1000.0;

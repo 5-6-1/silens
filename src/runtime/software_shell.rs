@@ -2,7 +2,7 @@
 //!
 //! Windows has no OpenGL 2.0 software fallback and only a slow D3D12 one (WARP), so a machine
 //! whose display driver cannot start can still open a window and then not use it: one screenful
-//! of this viewer costs 477 ms there (measured with `JUST_OPEN_FRAMES`), because WARP charges
+//! of this viewer costs 477 ms there (measured with `SILENS_FRAMES`), because WARP charges
 //! about 150 ms per physical megapixel. The same screenful painted by the CPU costs ~5 ms — see
 //! the ignored test `cpu_paint_cost`, which paints the real viewer through the same crate.
 //!
@@ -65,7 +65,7 @@ impl Shell {
 
     /// Run one frame and hand the pixels to the window.
     fn paint(&mut self, event_loop: &ActiveEventLoop) {
-        if std::env::var_os("JUST_OPEN_TIMING").is_some() {
+        if std::env::var_os("SILENS_TIMING").is_some() {
             static PAINTS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
             static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
             let start = START.get_or_init(std::time::Instant::now);
@@ -100,7 +100,7 @@ impl Shell {
         let input = state.take_egui_input(&window);
         let ctx = self.ctx.clone();
         let started = std::time::Instant::now();
-        // The same frame clock eframe's loop runs, so `JUST_OPEN_FRAMES` measures this shell too.
+        // The same frame clock eframe's loop runs, so `SILENS_FRAMES` measures this shell too.
         self.app.frames.begin();
         let mut out = ctx.run_ui(input, |ui| self.app.frame_body(ui));
         self.app.frame_ms = started.elapsed().as_secs_f32() * 1000.0;
@@ -148,7 +148,7 @@ impl Shell {
         };
 
         let primitives = ctx.tessellate(out.shapes, out.pixels_per_point);
-        if std::env::var_os("JUST_OPEN_SHAPES").is_some() {
+        if std::env::var_os("SILENS_SHAPES").is_some() {
             // A reader saw small hollow boxes that nobody could name. With this on, every mesh
             // shaped like one is written down with its place, so the next sighting has an owner.
             for clipped in &primitives {

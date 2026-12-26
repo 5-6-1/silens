@@ -295,7 +295,7 @@ fn a_fresh_index_reports_how_far_it_has_come() {
 
 /// What one screenful costs on a CPU painter.
 ///
-/// Ignored by default: it wants `JUST_OPEN_CPU_PROBE=<file>` and a release build to mean anything.
+/// Ignored by default: it wants `SILENS_CPU_PROBE=<file>` and a release build to mean anything.
 /// It paints the real viewer through a software backend, so the number is the same work a window
 /// would do when Windows has no hardware adapter and wgpu falls back to WARP.
 #[test]
@@ -304,7 +304,7 @@ fn cpu_paint_cost() {
     use egui_software_backend::{BufferMutRef, ColorFieldOrder, EguiSoftwareRender};
     use std::time::Instant;
 
-    let path = std::env::var("JUST_OPEN_CPU_PROBE").expect("JUST_OPEN_CPU_PROBE=<file>");
+    let path = std::env::var("SILENS_CPU_PROBE").expect("SILENS_CPU_PROBE=<file>");
     let mut app = crate::App::new();
     app.open(std::path::PathBuf::from(path));
     let ctx = egui::Context::default();

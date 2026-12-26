@@ -71,7 +71,7 @@ impl eframe::App for App {
 impl App {
     /// Ask the window manager to own the resize borders, once.
     fn own_edges(&self, frame: &eframe::Frame) {
-        let trace = std::env::var_os("JUST_OPEN_EDGES_LOG").is_some();
+        let trace = std::env::var_os("SILENS_EDGES_LOG").is_some();
         let log = |line: String| {
             if trace {
                 use std::io::Write;

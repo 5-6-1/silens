@@ -112,11 +112,11 @@ fn a_row_past_the_index_clamps_instead_of_panicking() {
     assert_eq!(map.line_prefix(9_999, 40), "");
 }
 
-/// Not run by default: `JUST_OPEN_MEASURE=<path> cargo test --release measured -- --ignored`.
+/// Not run by default: `SILENS_MEASURE=<path> cargo test --release measured -- --ignored`.
 #[test]
 #[ignore]
 fn measure_a_real_file() {
-    let Ok(path) = std::env::var("JUST_OPEN_MEASURE") else {
+    let Ok(path) = std::env::var("SILENS_MEASURE") else {
         return;
     };
     let started = std::time::Instant::now();

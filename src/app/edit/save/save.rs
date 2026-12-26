@@ -41,7 +41,7 @@ impl App {
         // window here would write 64 KB and drop every edit outside it.
         // Warn once: a file changed under a dirty tab is a choice, and overwriting it on the
         // first Ctrl+S takes that choice away. The second save proceeds.
-        if std::env::var_os("JUST_OPEN_SAVE_TRACE").is_some() {
+        if std::env::var_os("SILENS_SAVE_TRACE").is_some() {
             eprintln!(
                 "[save] conflict={} active={}",
                 self.conflicts.contains(&self.active),

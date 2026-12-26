@@ -154,9 +154,9 @@ mod tests {
             let request = json!({"params": {"uri": uri}});
             dispatch(method, &request, &json!(1), &set).expect("a reply")
         };
-        assert!(call("justopen://tabs", "resources/subscribe")["result"].is_object());
-        assert_eq!(call("justopen://nope", "resources/subscribe")["error"]["code"], -32602);
-        assert!(call("justopen://tabs", "resources/unsubscribe")["result"].is_object());
+        assert!(call("silens://tabs", "resources/subscribe")["result"].is_object());
+        assert_eq!(call("silens://nope", "resources/subscribe")["error"]["code"], -32602);
+        assert!(call("silens://tabs", "resources/unsubscribe")["result"].is_object());
     }
 
     #[test]

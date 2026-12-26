@@ -293,7 +293,7 @@ impl crate::App {
                 _ => state.view.wrap_cache = None,
             }
         }
-        if std::env::var_os("JUST_OPEN_TIMING").is_some() {
+        if std::env::var_os("SILENS_TIMING").is_some() {
             eprintln!("[viewer] offset={:.1}", outcome.offset);
         }
         state.view.edit_offset = outcome.offset;

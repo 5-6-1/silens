@@ -16,11 +16,11 @@ pub(crate) fn install_panic_log() {
     }));
 }
 
-/// Opening window size in points. `JUST_OPEN_SIZE=760x520` overrides the default,
+/// Opening window size in points. `SILENS_SIZE=760x520` overrides the default,
 /// which matters on a screen too small for 1100x720 at the current scaling.
 pub(crate) fn startup_size() -> [f32; 2] {
     // An explicit size wins: it is what a script or a screenshot run means to say.
-    if let Some(spec) = std::env::var_os("JUST_OPEN_SIZE") {
+    if let Some(spec) = std::env::var_os("SILENS_SIZE") {
         let spec = spec.to_string_lossy();
         if let Some((width, height)) = spec.split_once('x')
             && let (Ok(width), Ok(height)) = (width.trim().parse(), height.trim().parse())

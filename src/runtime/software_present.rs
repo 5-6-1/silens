@@ -14,7 +14,7 @@ pub(crate) type Surface = softbuffer::Surface<Arc<Window>, Arc<Window>>;
 /// again immediately — which is a busy loop that never draws.
 pub(crate) fn blit(surface: &mut Surface, pixels: &[[u8; 4]]) {
     let Ok(mut buffer) = surface.buffer_mut() else {
-        if std::env::var_os("JUST_OPEN_TIMING").is_some() {
+        if std::env::var_os("SILENS_TIMING").is_some() {
             eprintln!("[cpu] blit: no buffer");
         }
         return;
@@ -24,7 +24,7 @@ pub(crate) fn blit(surface: &mut Surface, pixels: &[[u8; 4]]) {
         *dst = (u32::from(src[2]) << 16) | (u32::from(src[1]) << 8) | u32::from(src[0]);
     }
     if let Err(error) = buffer.present()
-        && std::env::var_os("JUST_OPEN_TIMING").is_some()
+        && std::env::var_os("SILENS_TIMING").is_some()
     {
         eprintln!("[cpu] blit: present failed: {error}");
     }

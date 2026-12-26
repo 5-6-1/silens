@@ -85,7 +85,7 @@ impl App {
                 self.find.current = 0;
             }
         }
-        if std::env::var_os("JUST_OPEN_QUERY").is_some() {
+        if std::env::var_os("SILENS_QUERY").is_some() {
             eprintln!("[find] open={} n={}", self.find.open, self.find.matches.len());
         }
         &self.find.matches
@@ -113,7 +113,7 @@ impl App {
             let matches = self.current_matches();
             matches.get(current).map_or(0, |(start, _)| *start)
         };
-        if std::env::var_os("JUST_OPEN_TIMING").is_some() {
+        if std::env::var_os("SILENS_TIMING").is_some() {
             eprintln!("[find] hits={len} at={start}");
         }
         self.reveal_byte(start);
@@ -304,10 +304,10 @@ impl App {
 }
 
 impl crate::FindState {
-    /// `JUST_OPEN_QUERY=<text>`: open the bar already holding this query.
+    /// `SILENS_QUERY=<text>`: open the bar already holding this query.
     pub(crate) fn with_probe_query() -> Self {
         let mut find = Self::default();
-        if let Some(query) = std::env::var_os("JUST_OPEN_QUERY") {
+        if let Some(query) = std::env::var_os("SILENS_QUERY") {
             find.open = true;
             find.query = query.to_string_lossy().into_owned();
             find.pending = Some(std::time::Instant::now());

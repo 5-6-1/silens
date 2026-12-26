@@ -10,7 +10,7 @@ use super::doc::Doc;
 /// Feed the IME composition to the document and point the candidate window at the
 /// caret. Returns whether the text changed.
 pub(crate) fn ime(ui: &egui::Ui, doc: &mut Doc, caret_rect: Rect) -> bool {
-    let trace = std::env::var_os("JUST_OPEN_IME_LOG").is_some();
+    let trace = std::env::var_os("SILENS_IME_LOG").is_some();
     if trace {
         use std::sync::atomic::{AtomicUsize, Ordering};
         static CALLS: AtomicUsize = AtomicUsize::new(0);

@@ -1,5 +1,5 @@
 # Cargo-ish fixture with every common value shape.
-name = "just-open"
+name = "silens"
 version = "0.1.0"
 edition = "2024"
 keywords = ["viewer", "text", "中文"]
@@ -9,7 +9,7 @@ released = 2026-01-05
 
 [package.metadata]
 description = "示例：用于测试 TOML 高亮"
-authors = ["just-open contributors"]
+authors = ["silens contributors"]
 
 [features]
 default = ["gui"]
@@ -17,5 +17,5 @@ gui = ["dep:eframe"]
 office = []
 
 [[bin]]
-name = "just-open"
+name = "silens"
 path = "src/main.rs"

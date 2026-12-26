@@ -1,6 +1,6 @@
 # 排版基线（2026-12 更新）
 
-`JUST_OPEN_BENCH=1 silens` 在无窗口模式下跑三组样本。**这一版测的是当前架构**：`Doc` 下面是
+`SILENS_BENCH=1 silens` 在无窗口模式下跑三组样本。**这一版测的是当前架构**：`Doc` 下面是
 Zed 的 `text::Buffer`（rope），只排版可见行；折行关闭（默认姿势）。
 
 ## 环境
@@ -35,7 +35,7 @@ Zed 的 `text::Buffer`（rope），只排版可见行；折行关闭（默认姿
 
 | 检查 | 结果 |
 |---|---|
-| 86 MB / 174 万行 打开 | **266 ms**（`JUST_OPEN_EDITOR=1` 自检：插入 0.26 ms、撤销 0.07 ms） |
+| 86 MB / 174 万行 打开 | **266 ms**（`SILENS_EDITOR=1` 自检：插入 0.26 ms、撤销 0.07 ms） |
 | 89 MB 查找 "8888" | 813 ms（整篇一次性搜索；输入时带预算） |
 | 折行索引（量真实字宽） | 约 **2.3 µs/行**：174 万行 4.0 s、414 万行约 10 s，按 8 ms/帧切片 |
 
@@ -43,7 +43,7 @@ Zed 的 `text::Buffer`（rope），只排版可见行；折行关闭（默认姿
 
 ```powershell
 cargo build --release
-$env:JUST_OPEN_BENCH='1'; .\target\release\silens.exe
+$env:SILENS_BENCH='1'; .\target\release\silens.exe
 ```
 
 样本按需生成（中文行 / 代码行 / 无空格长行），临时文件写在 `%TEMP%\silens-bench-<n>.txt`，
@@ -53,7 +53,7 @@ $env:JUST_OPEN_BENCH='1'; .\target\release\silens.exe
 
 - 索引只与**行数**有关，与文件大小关系不大（行越碎建得越久）；建完之后滚动、点击、选区的成本不变。
 - 折行打开时，一屏要画的视觉行变多（一行折成 2–3 段），排版成本按比例上升，但仍是"可见范围"级。
-## 大文件阈值（2026-12，`JUST_OPEN_BENCH=1 JUST_OPEN_BENCH_HUGE=1`）
+## 大文件阈值（2026-12，`SILENS_BENCH=1 SILENS_BENCH_HUGE=1`）
 
 决定"超过多大就只读"的那组数字。样本是长行文本，`Doc::load` 是整篇进 rope 的路径，
 "一次按键"是 rope 编辑成本，"读/解码/行索引"是整文件处理的分解。
@@ -79,7 +79,7 @@ $env:JUST_OPEN_BENCH='1'; .\target\release\silens.exe
 
 样本是 `%USERPROFILE%\Desktop\big.txt`（500 MB、4 145 749 行，中文行 + ASCII 混排）与
 `big_code_one_line.rs`（500 MB、**一行**）。测量方式：`Start-Process` 后轮询 `MainWindowHandle`
-得到"窗口出现"，进程内 `JUST_OPEN_TIMING` 给出首帧，`WorkingSet64` 给出内存。
+得到"窗口出现"，进程内 `SILENS_TIMING` 给出首帧，`WorkingSet64` 给出内存。
 
 | 方案 | 窗口出现 | 首帧 | 内存 (RSS) | 滚动条 | 选中/复制 |
 |---|---|---|---|---|---|
@@ -164,7 +164,7 @@ $env:JUST_OPEN_BENCH='1'; .\target\release\silens.exe
 
 ## 滚动帧时间：每帧 0.5–1 ms，与文件大小无关
 
-「感觉顺滑」是可以量出来的。设 `JUST_OPEN_FRAMES=<文件>`，程序每 120 帧追加一行
+「感觉顺滑」是可以量出来的。设 `SILENS_FRAMES=<文件>`，程序每 120 帧追加一行
 `frames 120 p50 … p95 … max …`（毫秒，从这一帧进入 `App::ui` 到它返回）；任何一帧超过 20 ms
 会单独写一行 `slow …`，免得跳转的卡顿被两秒的平均值吞掉。不开这个环境变量时，代价只是一次
 `Option` 判空。

@@ -4,10 +4,7 @@
 use crate::WINDOW_BYTES;
 
 pub(crate) fn first_window_bytes() -> usize {
-    std::env::var("JUST_OPEN_WINDOW")
-        .ok()
-        .and_then(|value| value.parse().ok())
-        .unwrap_or(WINDOW_BYTES)
+    std::env::var("SILENS_WINDOW").ok().and_then(|value| value.parse().ok()).unwrap_or(WINDOW_BYTES)
 }
 
 /// The first few kilobytes of a file, for deciding whether it is text at all.

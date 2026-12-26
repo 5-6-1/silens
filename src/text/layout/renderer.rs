@@ -26,9 +26,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 pub(crate) use super::renderer_adapter::on_software;
 
-/// The backend this launch should try: `JUST_OPEN_RENDERER` wins over the settings file.
+/// The backend this launch should try: `SILENS_RENDERER` wins over the settings file.
 pub(crate) fn chosen(settings: &Settings) -> eframe::Renderer {
-    let asked = std::env::var("JUST_OPEN_RENDERER").unwrap_or_else(|_| settings.renderer.clone());
+    let asked = std::env::var("SILENS_RENDERER").unwrap_or_else(|_| settings.renderer.clone());
     match asked.trim().to_ascii_lowercase().as_str() {
         "glow" => eframe::Renderer::Glow,
         _ => eframe::Renderer::Wgpu,
@@ -53,10 +53,10 @@ fn says_no_context(report: &str) -> bool {
 /// Only when the reader has not picked one and nothing in the environment asked for this one:
 /// a hard choice is a choice, and a relaunch loop would be worse than a clear message.
 pub(crate) fn may_paint_on_cpu(settings: &Settings) -> bool {
-    // `JUST_OPEN_FALLBACK` marks the child of a fallback: it must not fall back again, or a
+    // `SILENS_FALLBACK` marks the child of a fallback: it must not fall back again, or a
     // settings file that cannot be written would turn this into a relaunch loop.
-    std::env::var_os("JUST_OPEN_FALLBACK").is_none()
-        && std::env::var_os("JUST_OPEN_RENDERER").is_none()
+    std::env::var_os("SILENS_FALLBACK").is_none()
+        && std::env::var_os("SILENS_RENDERER").is_none()
         && settings.renderer.trim() == "auto"
 }
 
@@ -67,8 +67,8 @@ pub(crate) fn relaunch_with(extra: &[&str]) -> Result<(), String> {
     std::process::Command::new(exe)
         .args(extra.iter().map(std::ffi::OsString::from))
         .args(args)
-        .env("JUST_OPEN_FALLBACK", "1")
-        .env("JUST_OPEN_CPU_FALLBACK", "1")
+        .env("SILENS_FALLBACK", "1")
+        .env("SILENS_CPU_FALLBACK", "1")
         .spawn()
         .map(|_| ())
         .map_err(|error| error.to_string())
@@ -76,7 +76,7 @@ pub(crate) fn relaunch_with(extra: &[&str]) -> Result<(), String> {
 
 /// Whether this launch is the child of a switch to the CPU shell, which must not switch again.
 pub(crate) fn cpu_fallback_child() -> bool {
-    std::env::var_os("JUST_OPEN_CPU_FALLBACK").is_some()
+    std::env::var_os("SILENS_CPU_FALLBACK").is_some()
 }
 
 /// Open the window the settings ask for, and fall back as far as it must.
@@ -98,11 +98,11 @@ pub(crate) fn open(app: crate::App) -> eframe::Result<()> {
     // one opens the CPU shell instead of a window that takes 477 ms a frame. Slower than a GPU,
     // faster than WARP, and it needs no driver at all.
     //
-    // `JUST_OPEN_RENDERER` outranks the settings file in every respect, including this one: it is
+    // `SILENS_RENDERER` outranks the settings file in every respect, including this one: it is
     // how a single launch is compared against another, and a settings file that says `software`
     // must not silently turn that comparison into the CPU shell it was trying to escape.
     let forced =
-        std::env::var("JUST_OPEN_RENDERER").ok().map(|asked| asked.trim().to_ascii_lowercase());
+        std::env::var("SILENS_RENDERER").ok().map(|asked| asked.trim().to_ascii_lowercase());
     let asked_cpu = std::env::args().any(|argument| argument == "--software")
         || forced.as_deref() == Some("software");
     let cpu = match forced.as_deref() {
@@ -206,15 +206,15 @@ fn app_icon() -> egui::IconData {
 pub(crate) fn native_options(settings: &Settings) -> eframe::NativeOptions {
     // One present per vertical blank, which is what the other editor on this machine asks for and
     // the only configuration that survives a dragged window edge here (a queue that presents as
-    // fast as it can is not what a driver in a failed state needs). `JUST_OPEN_PRESENT=novsync`
+    // fast as it can is not what a driver in a failed state needs). `SILENS_PRESENT=novsync`
     // measures the other one.
-    let unthrottled = std::env::var("JUST_OPEN_PRESENT").is_ok_and(|asked| asked == "novsync");
+    let unthrottled = std::env::var("SILENS_PRESENT").is_ok_and(|asked| asked == "novsync");
     // A present that waits for a vertical blank runs inside the message loop Windows owns while
     // the reader drags a window edge. If the compositor is waiting for that resize to finish, the
     // wait is a deadlock, and it shows up as a freeze of a second or two in the middle of a drag —
     // the frame handed over one blank later costs 16 ms, the freeze costs two seconds.
-    // `JUST_OPEN_VSYNC=on` asks for the wait back.
-    let vsync = std::env::var_os("JUST_OPEN_VSYNC").is_some_and(|asked| asked == "on");
+    // `SILENS_VSYNC=on` asks for the wait back.
+    let vsync = std::env::var_os("SILENS_VSYNC").is_some_and(|asked| asked == "on");
     let mut viewport = egui::ViewportBuilder::default()
         .with_inner_size(crate::app::startup::startup_size())
         .with_min_inner_size([520.0, 340.0])
@@ -241,7 +241,7 @@ pub(crate) fn native_options(settings: &Settings) -> eframe::NativeOptions {
     // already retired; the validation panic this used to cause
     // ("Failed to wait for GPU to come idle before reconfiguring the Surface") is logged now
     // instead of ending the process (see `app::gpu`), and the unthrottled mode is still one
-    // environment variable away when it has to be measured (`JUST_OPEN_PRESENT`).
+    // environment variable away when it has to be measured (`SILENS_PRESENT`).
     let present_mode = if unthrottled {
         eframe::wgpu::PresentMode::AutoNoVsync
     } else {
@@ -251,8 +251,8 @@ pub(crate) fn native_options(settings: &Settings) -> eframe::NativeOptions {
     // put the window UI thread inside DXGI's "wait for the GPU to come idle" whenever a dragged
     // edge asked for a new swap chain: `Surface::configure` blocked for one to three seconds
     // (`%TEMP%\silens-gpu.log`). A second frame gives that wait something to retire.
-    // `JUST_OPEN_LATENCY=<n>` measures a wider queue without a rebuild.
-    let latency = std::env::var("JUST_OPEN_LATENCY")
+    // `SILENS_LATENCY=<n>` measures a wider queue without a rebuild.
+    let latency = std::env::var("SILENS_LATENCY")
         .ok()
         .and_then(|asked| asked.trim().parse::<u32>().ok())
         .unwrap_or(2)

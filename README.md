@@ -1,32 +1,77 @@
 # silens
 
-[English](./README.md) | [简体中文](./README.zh-CN.md)
+<p align="center">
+  <a href="https://github.com/5-6-1/silens"><img alt="GitHub source" src="https://img.shields.io/badge/source-GitHub-181717?style=flat-square&amp;logo=github&amp;logoColor=white"></a>
+  <a href="https://gitee.com/e5-6-1/silens"><img alt="Gitee mirror" src="https://img.shields.io/badge/mirror-Gitee-C71D23?style=flat-square"></a>
+  <a href="#install"><img alt="Windows 10 and 11" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4?style=flat-square"></a>
+  <img alt="Rust stable" src="https://img.shields.io/badge/Rust-stable-EA6C13?style=flat-square&amp;logo=rust&amp;logoColor=white">
+  <a href="LICENSE-GPL"><img alt="GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-2E8B57?style=flat-square"></a>
+  <img alt="Preview 0.2" src="https://img.shields.io/badge/preview-0.2-orange?style=flat-square">
+</p>
 
-Source: [GitHub](https://github.com/5-6-1/silens) (primary) · [Gitee mirror](https://gitee.com/e5-6-1/silens)
+<p align="center"><strong>A native, lightweight editor and viewer for text, code, configuration and logs.</strong><br>
+Written in Rust with egui/eframe. No WebView, no bundled runtime, no background service.</p>
 
-A lightweight native viewer and editor for text and files. Written in Rust with egui/eframe; no
-WebView.
+<p align="center">
+  <img src="docs/screenshots/markdown.webp" alt="silens rendering a Markdown page with a document outline, formatted table, code block and task list" width="920">
+</p>
+<p align="center"><sub>Rendered Markdown with a generated outline — edit the source in place without leaving the page.</sub></p>
 
-silens is built for plain-text work: code, configuration, logs and Markdown. Markdown opens as a
-rendered page with in-place source editing, and CSV/TSV open as editable tables. JSON, SVG and images
-have read-only views; other binary files have a hex view; folders and archives such as zip open as
-member lists. Office documents are not parsed or previewed.
+<p align="center"><b>English</b> · <a href="./README.zh-CN.md">简体中文</a></p>
 
 > **Status:** early 0.x preview, currently the 0.2 line. The editor is usable for everyday work, but
 > formats, configuration and behaviour can still change between minor releases. Keep another copy of
 > important files. The viewer/editor, tabs, Helix key mode, folds, wrapping, search, sessions, crash
-> snapshots, `--cmd` and `--mcp` are implemented. A file with no extension or with any supported
-> suffix can be assigned a configuration explicitly; settings is a normal configuration for `.conf`.
+> snapshots, `--cmd` and `--mcp` are implemented. Settings is a normal configuration that any `.conf`
+> file can select.
+
+## What it handles
+
+| Workload | What silens gives you |
+|---|---|
+| **Markdown** | Rendered reading view with a generated outline, tables, task lists and in-place source editing. |
+| **Code, configs, logs** | Syntax highlighting, line numbers, folds, wrapping, find/replace and an optional Helix normal mode. |
+| **CSV / TSV** | Editable tables with keyboard navigation, inline cell editing and clipboard support. |
+| **Other files** | Read-only views for JSON, SVG and images; a hex view for arbitrary binaries; folder and ZIP member browsing. |
+| **Large files** | A read-only memory-mapped view opens immediately; with the default settings, editors load in the background after a short idle pause. |
+| **Automation** | One loopback command channel, also exposed as MCP tools over JSON-RPC; useful for editors, scripts and agents. |
+
+Office documents are not parsed or previewed. Files with no extension, or with any supported suffix,
+can be assigned a configuration explicitly.
+
+## A closer look
+
+| Code and configuration | Native settings |
+|:---:|:---:|
+| ![Rust source in silens with syntax highlighting, line numbers and fold markers](docs/screenshots/code.webp) | ![silens settings page with a navigable outline and native-looking cards](docs/screenshots/settings.webp) |
+| Syntax highlighting, line numbers, folding and Helix mode. | Searchable settings, editable configuration and inline shortcut recording. |
+
+Both portraits were taken in a narrow, tall window. silens is happy as a long vertical notepad — the
+outline, counts and scroll region keep their place while the text simply gets more room.
+
+<p align="center">
+  <img src="docs/screenshots/inventory.png" alt="silens showing an editable CSV table with modules, owners, status and coverage" width="820">
+</p>
+<p align="center"><sub>CSV opens as a real editable table — move with the keyboard, select a cell, edit in place.</sub></p>
+
+All screenshots show the application running its own release-facing UI. The small example documents
+used for the captures live in [`docs/showcase/`](./docs/showcase/).
 
 ## Install
 
 The distribution is a zip: unzip it and run `silens.exe`. There is no installer, service or bundled
 runtime. It needs Windows 10/11 x64 and, on a machine that has never run a C/C++ program, the
-Microsoft Visual C++ 2015–2022 redistributable (`VCRUNTIME140.dll`). Settings, backups and the
-control file live in `%APPDATA%\silens\`; legacy recovery snapshots live in
-`%LOCALAPPDATA%\silens\recovery\`. Multiple windows are allowed, but `--cmd`/`--mcp` drive only the
-most recently started one. See [`docs/install.md`](./docs/install.md) for installation, data
-locations and uninstall steps.
+Microsoft Visual C++ 2015–2022 redistributable (`VCRUNTIME140.dll`).
+
+```powershell
+Expand-Archive .\silens-0.2.0-windows-x64.zip -DestinationPath .\silens
+.\silens\silens.exe .\README.md
+```
+
+Settings, backups and the control file live in `%APPDATA%\silens\`; legacy recovery snapshots live
+in `%LOCALAPPDATA%\silens\recovery\`. Multiple windows are allowed, but `--cmd` and `--mcp` drive
+only the most recently started one. See [`docs/install.md`](./docs/install.md) for installation,
+data locations and uninstall steps.
 
 ## Large files
 
@@ -85,7 +130,8 @@ silens --cmd read            # prints the buffer
 
 `status` is a tab-separated record of the active tab, not a translated sentence. Exact commands and
 reply formats are in [`docs/control.md`](./docs/control.md). `silens --mcp` serves JSON-RPC over
-stdio and maps each tool to one of those commands, so there is one API.
+stdio and maps each tool to one of those commands, so there is one API. MCP resource URIs use the
+`silens://` scheme (`silens://tabs`, `silens://active`, `silens://text`, `silens://matches`).
 
 A second window is allowed, but only one instance can be driven: whichever started last owns
 `control.txt`; see [`docs/install.md`](./docs/install.md).
@@ -96,6 +142,8 @@ A second window is allowed, but only one instance can be driven: whichever start
 src/                  application code
 scripts/              developer scripts and fixture generators
 docs/                 engineering documentation; start at docs/README.md
+  screenshots/        real application captures used in the READMEs
+  showcase/           small example files used for those captures
 tests/fixtures/       samples used by decoder, renderer and archive tests
 vendor/               patched upstream crates and the text model
 ```

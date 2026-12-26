@@ -1,6 +1,6 @@
 //! Stage 0: the measurement harness.
 //!
-//! `JUST_OPEN_BENCH=1 silens` runs without a window and prints how long opening and
+//! `SILENS_BENCH=1 silens` runs without a window and prints how long opening and
 //! laying out a file costs. Numbers first: every later decision (window size, rope,
 //! virtualised viewport) is guesswork without them.
 
@@ -13,7 +13,7 @@ use silens::types::document::Document;
 use crate::highlight;
 
 /// How big the samples are, and what they look like.
-/// Added when `JUST_OPEN_BENCH_HUGE` is set: the sizes a read-only mode has to cover, and
+/// Added when `SILENS_BENCH_HUGE` is set: the sizes a read-only mode has to cover, and
 /// the ones where laying the whole file out is no longer a fair per-frame comparison.
 const HUGE_SIZES: [(usize, Shape, &str); 4] = [
     (32, Shape::LongLine, "32 MB long line"),
@@ -39,7 +39,7 @@ enum Shape {
 /// Runs the benchmark when the environment asks for it. Returns whether it ran, so the
 /// caller can skip the window.
 pub(crate) fn run_if_requested() -> bool {
-    if std::env::var_os("JUST_OPEN_BENCH").is_none() {
+    if std::env::var_os("SILENS_BENCH").is_none() {
         return false;
     }
     run();
@@ -65,7 +65,7 @@ fn run() {
         "sample", "read ms", "decode ms", "line index ms", "bytes"
     );
     let mut sizes: Vec<(usize, Shape, &str)> = SIZES.to_vec();
-    if std::env::var_os("JUST_OPEN_BENCH_HUGE").is_some() {
+    if std::env::var_os("SILENS_BENCH_HUGE").is_some() {
         sizes.extend(HUGE_SIZES);
     }
     for (megabytes, shape, label) in sizes {

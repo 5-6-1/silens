@@ -112,12 +112,12 @@ pub(crate) fn keyboard(
         ui.input(|input| input.events.iter().any(|event| matches!(event, egui::Event::Paste(_))));
     for text in texts {
         if modifiers.command || ime_owns_text || pasted {
-            if std::env::var_os("JUST_OPEN_IME_LOG").is_some() {
+            if std::env::var_os("SILENS_IME_LOG").is_some() {
                 eprintln!("[input] text {text:?} skipped (ime owns this frame)");
             }
             continue;
         }
-        if std::env::var_os("JUST_OPEN_IME_LOG").is_some() {
+        if std::env::var_os("SILENS_IME_LOG").is_some() {
             eprintln!("[input] text {text:?} inserted");
         }
 

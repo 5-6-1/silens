@@ -93,13 +93,13 @@ impl App {
 }
 
 impl App {
-    /// `JUST_OPEN_FORCE_MODE=view|edit` pins the side for probes and pixel comparisons.
+    /// `SILENS_FORCE_MODE=view|edit` pins the side for probes and pixel comparisons.
     ///
     /// Normally the mode follows the file: a huge file opens as a readable view, everything
     /// else opens on the editing side. A comparison between the two sides needs both runs
     /// to show the same file the same way, so the probe overrides it.
     pub(crate) fn force_mode(&mut self) {
-        let Ok(mode) = std::env::var("JUST_OPEN_FORCE_MODE") else {
+        let Ok(mode) = std::env::var("SILENS_FORCE_MODE") else {
             return;
         };
         self.mode = match mode.to_ascii_lowercase().as_str() {
