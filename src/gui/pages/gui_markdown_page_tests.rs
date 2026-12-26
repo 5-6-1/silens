@@ -43,7 +43,7 @@ fn a_markdown_file_opens_as_the_page() {
 fn a_block_edit_replaces_only_that_block() {
     let mut app = app_with_markdown("block-edit.md", "alpha beta\n\ngamma\n");
     let span = 6..10;
-    app.edit_span(span.clone(), "BETA");
+    app.edit_span(span.clone(), "BETA", crate::configure::EditRun::Alone);
     assert_eq!(super::gui_markdown_tests::whole(&app), "alpha BETA\n\ngamma\n");
     assert!(app.state[0].edit.dirty, "an edit makes the tab dirty");
 }
@@ -52,7 +52,7 @@ fn a_block_edit_replaces_only_that_block() {
 #[test]
 fn a_block_edit_undoes_in_one_step() {
     let mut app = app_with_markdown("block-undo.md", "alpha beta\n\ngamma\n");
-    app.edit_span(6..10, "BETA");
+    app.edit_span(6..10, "BETA", crate::configure::EditRun::Alone);
     let doc = app.state[0].edit.editor.as_mut().expect("a buffer");
     doc.undo();
     assert_eq!(super::gui_markdown_tests::whole(&app), "alpha beta\n\ngamma\n");
@@ -63,7 +63,7 @@ fn a_block_edit_undoes_in_one_step() {
 #[test]
 fn an_edit_leaves_the_caret_after_what_it_wrote() {
     let mut app = app_with_markdown("block-caret.md", "alpha beta\n");
-    app.edit_span(6..10, "BETA");
+    app.edit_span(6..10, "BETA", crate::configure::EditRun::Alone);
     let doc = app.state[0].edit.editor.as_ref().expect("a buffer");
     assert_eq!(doc.caret(), 10, "the caret stands after the new word");
 }
@@ -84,7 +84,7 @@ fn a_caret_command_moves_the_buffer_caret() {
 #[test]
 fn an_unchanged_block_costs_nothing() {
     let mut app = app_with_markdown("block-same.md", "alpha beta\n");
-    app.edit_span(0..10, "alpha beta");
+    app.edit_span(0..10, "alpha beta", crate::configure::EditRun::Alone);
     assert!(!app.state[0].edit.dirty, "no change, no modification");
 }
 
@@ -92,7 +92,7 @@ fn an_unchanged_block_costs_nothing() {
 #[test]
 fn a_span_past_the_end_is_refused() {
     let mut app = app_with_markdown("block-past.md", "alpha\n");
-    app.edit_span(0..99, "nope");
+    app.edit_span(0..99, "nope", crate::configure::EditRun::Alone);
     assert_eq!(super::gui_markdown_tests::whole(&app), "alpha\n");
 }
 

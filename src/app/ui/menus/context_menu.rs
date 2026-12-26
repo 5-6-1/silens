@@ -147,8 +147,8 @@ impl crate::App {
             let state = self.state.get_mut(active)?;
             let doc = state.edit.editor.as_mut()?;
             let text = doc.selected_text()?;
-            if allowed {
-                doc.backspace();
+            if allowed && let Some((from, to)) = doc.selection() {
+                doc.replace_range(from, to, "");
             }
             Some(text)
         })() else {
@@ -194,7 +194,7 @@ impl crate::App {
             // A mapped body is painted straight from the file: it has nowhere to put an edit.
             return;
         }
-        doc.insert(text);
+        doc.insert_alone(text);
         state.edit.dirty = true;
         state.view.edit_pending = true;
         self.render = None;

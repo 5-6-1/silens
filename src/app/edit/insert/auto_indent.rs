@@ -58,7 +58,7 @@ pub(crate) fn before_typing(doc: &mut Doc, text: &str, unit: Option<&str>) {
         return;
     }
     let from = doc.row_start(row) + before.len() - unit.len();
-    doc.replace_range(from, doc.caret(), "");
+    doc.replace_range_run(from, doc.caret(), "", super::editor_model::RunKind::Typing);
 }
 
 #[cfg(test)]

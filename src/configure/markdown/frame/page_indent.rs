@@ -11,7 +11,11 @@ pub(super) fn indentation(shown: &str, caret: usize, more: bool) -> Vec<crate::c
     let start = shown[..caret].rfind('\n').map_or(0, |at| at + 1);
     if more {
         return vec![
-            Command::Edit { span: start..start, text: "  ".to_owned() },
+            Command::Edit {
+                span: start..start,
+                text: "  ".to_owned(),
+                run: crate::configure::EditRun::Alone,
+            },
             Command::Caret { at: caret + 2, extend: false },
         ];
     }
@@ -21,7 +25,11 @@ pub(super) fn indentation(shown: &str, caret: usize, more: bool) -> Vec<crate::c
         return Vec::new();
     }
     vec![
-        Command::Edit { span: start..start + spaces, text: String::new() },
+        Command::Edit {
+            span: start..start + spaces,
+            text: String::new(),
+            run: crate::configure::EditRun::Alone,
+        },
         Command::Caret { at: caret - spaces, extend: false },
     ]
 }
@@ -36,7 +44,7 @@ mod indentation_tests {
         let commands = indentation("one\n  two\n", 6, true);
         assert!(matches!(
             &commands[0],
-            Command::Edit { span, text } if *span == (4..4) && text.as_str() == "  "
+            Command::Edit { span, text, .. } if *span == (4..4) && text.as_str() == "  "
         ));
         assert!(matches!(&commands[1], Command::Caret { at: 8, extend: false }));
     }
@@ -46,7 +54,7 @@ mod indentation_tests {
         let commands = indentation("one\n  two\n", 8, false);
         assert!(matches!(
             &commands[0],
-            Command::Edit { span, text } if *span == (4..6) && text.is_empty()
+            Command::Edit { span, text, .. } if *span == (4..6) && text.is_empty()
         ));
         assert!(matches!(&commands[1], Command::Caret { at: 6, extend: false }));
     }

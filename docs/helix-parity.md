@@ -863,6 +863,10 @@ hx 的 `Space f` 打开自己的文件选择器（`file_picker`）：一张卡�
   `end_transaction_at` 之后 `group()` 会按 `entry.first_edit_at - prev_entry.last_edit_at < interval`
   合并。hx 没有这种按时间的合并，于是 `Editor::from_buffer` 把间隔设成零：`C-s` 才是真正的切点，
   两次相隔很快的 `i…esc` 也各算一步。
+- 间隔设成零只阻止了按时间合并，并没有阻止分组本身：插入会话由显式事务括起；经典输入则由
+  `undo.rs` 自动开合事务，连续打字与连续删除各成一段，换行、IME 提交和失去焦点/按下指针都会
+  结束当前段。这样 hx 的 `i…esc` / `C-s` 语义不依赖计时，经典编辑的撤销也不会退化成每个按键
+  一步；IME 的预编辑在提交或取消前不会成为独立的历史步。
 
 这十六个键住在 `src/configure/plain/keys/editing/helix_insert_keys.rs`，逐个用例在 `src/gui/editing/gui_insert_keys_tests.rs`（测量不了
 语气的几条都先用 WSL 里的 hx 25.07.1 定过期望值：`A C-w` 吃掉整个 `three` 而不是一个字符、

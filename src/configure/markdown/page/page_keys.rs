@@ -38,14 +38,22 @@ pub(super) fn take(
     if text.is_empty() {
         return None;
     }
-    let edit =
-        cut.then(|| crate::configure::Command::Edit { span: span.clone(), text: String::new() });
+    let edit = cut.then(|| crate::configure::Command::Edit {
+        span: span.clone(),
+        text: String::new(),
+        run: crate::configure::EditRun::Alone,
+    });
     Some((text.to_owned(), edit))
 }
 
 /// What the keyboard asked for, in the order the events arrived.
 enum Op {
+    /// An ordinary character event.
     Insert(String),
+    /// A paste: one command, never joined to letters typed around it.
+    Paste(String),
+    /// A committed IME word: the only half of a composition the page ever stores.
+    Commit(String),
     /// Enter: a new line, or a new item of the list the reader is writing in.
     Enter(bool),
     Backspace,
@@ -84,7 +92,7 @@ pub(super) fn keystrokes(
             egui::Event::Ime(egui::ImeEvent::Commit(text)) => {
                 composed = true;
                 if !text.is_empty() {
-                    ops.push(Op::Insert(text.clone()));
+                    ops.push(Op::Commit(text.clone()));
                 }
                 false
             }
@@ -97,7 +105,7 @@ pub(super) fn keystrokes(
         input.events.retain(|event| {
             match event {
                 egui::Event::Text(text) if !text.is_empty() => ops.push(Op::Insert(text.clone())),
-                egui::Event::Paste(text) if !text.is_empty() => ops.push(Op::Insert(text.clone())),
+                egui::Event::Paste(text) if !text.is_empty() => ops.push(Op::Paste(text.clone())),
                 egui::Event::Key { key: egui::Key::Enter, pressed: true, modifiers, .. } => {
                     ops.push(Op::Enter(modifiers.shift))
                 }
@@ -137,24 +145,36 @@ pub(super) fn keystrokes(
     for op in ops {
         // Where the caret should end up, when the edit itself cannot say: a line opened above an
         // item leaves it after the new marker rather than at the start of the line pushed down.
-        let (span, text, place) = match op {
+        use crate::configure::EditRun;
+        let (span, text, run, place) = match op {
             Op::Insert(text) => {
                 let span = match selected.is_empty() {
                     true => at..at,
                     false => marks::selection(source, &std::mem::take(&mut selected)),
                 };
-                (span, text, None)
+                (span, text, EditRun::Typing, None)
+            }
+            Op::Paste(text) | Op::Commit(text) => {
+                let span = match selected.is_empty() {
+                    true => at..at,
+                    false => marks::selection(source, &std::mem::take(&mut selected)),
+                };
+                (span, text, EditRun::Alone, None)
             }
             // Enter asks the line what it means: a list continues itself, a heading ends, prose
             // writes the break the source spells. Whatever it answers is one edit.
             Op::Enter(shift) => {
                 if !selected.is_empty() {
                     let span = std::mem::take(&mut selected);
-                    (span, String::new(), None)
+                    (span, String::new(), EditRun::Alone, None)
                 } else {
                     match page_enter::enter(source, caret_in_source, shift) {
-                        page_enter::Answer::Edit(span, text) => (span, text, None),
-                        page_enter::Answer::Open(span, text, caret) => (span, text, Some(caret)),
+                        page_enter::Answer::Edit(span, text) => {
+                            (span, text, EditRun::Alone, None)
+                        }
+                        page_enter::Answer::Open(span, text, caret) => {
+                            (span, text, EditRun::Alone, Some(caret))
+                        }
                         page_enter::Answer::Nothing => {
                             at = caret_in_source;
                             continue;
@@ -175,19 +195,24 @@ pub(super) fn keystrokes(
                     _ => marks::Answer::Ordinary,
                 };
                 match (selected.is_empty(), mark, prefix::backspace(source, caret_in_source)) {
-                    (_, marks::Answer::Edit(span, text), _) => (span, text, None),
+                    (_, marks::Answer::Edit(span, text), _) => {
+                        (span, text, EditRun::Deletion, None)
+                    }
                     (_, marks::Answer::Nothing, _) => {
                         at = caret_in_source;
                         continue;
                     }
-                    (true, _, Some((span, text))) => (span, text, None),
-                    (true, _, None) => (caret::left(shown, at)..at, String::new(), None),
+                    (true, _, Some((span, text))) => (span, text, EditRun::Deletion, None),
+                    (true, _, None) => {
+                        (caret::left(shown, at)..at, String::new(), EditRun::Deletion, None)
+                    }
                     // A selected table row means the row: the span grows to its lines so the
                     // table loses a row instead of keeping an empty one.
                     (false, _, _) => (
                         prefix::whole_row(source, &selected)
                             .unwrap_or_else(|| marks::selection(source, &selected)),
                         String::new(),
+                        EditRun::Deletion,
                         None,
                     ),
                 }
@@ -199,7 +224,7 @@ pub(super) fn keystrokes(
                     _ => marks::Answer::Ordinary,
                 };
                 match mark {
-                    marks::Answer::Edit(span, text) => (span, text, None),
+                    marks::Answer::Edit(span, text) => (span, text, EditRun::Deletion, None),
                     marks::Answer::Nothing => {
                         at = caret_in_source;
                         continue;
@@ -210,13 +235,14 @@ pub(super) fn keystrokes(
                             false => marks::selection(source, &selected),
                         },
                         String::new(),
+                        EditRun::Deletion,
                         None,
                     ),
                 }
             }
         };
         at = span.start + text.len();
-        commands.push(crate::configure::Command::Edit { span, text });
+        commands.push(crate::configure::Command::Edit { span, text, run });
         if let Some(place) = place {
             at = place;
             commands.push(crate::configure::Command::Caret { at: place, extend: false });

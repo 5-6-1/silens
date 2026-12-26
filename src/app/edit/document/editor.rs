@@ -7,6 +7,35 @@
 use crate::*;
 
 impl App {
+    /// End an automatic typing or deleting run on the tab that is leaving the foreground.
+    pub(crate) fn break_active_typing(&mut self) {
+        if let Some(editor) =
+            self.state.get_mut(self.active).and_then(|state| state.edit.editor.as_mut())
+        {
+            editor.break_typing();
+        }
+    }
+
+    /// Drop a composition the tab can no longer receive events for. Leaving it open in the
+    /// background would let a later keystroke join the abandoned composition or leave its
+    /// pre-edit as a separate undo step.
+    pub(crate) fn cancel_active_composition(&mut self) {
+        if let Some(editor) =
+            self.state.get_mut(self.active).and_then(|state| state.edit.editor.as_mut())
+        {
+            editor.ime_cancel();
+        }
+    }
+
+    /// Put a tab in the foreground. Switching documents ends the old tab's automatic undo run.
+    pub(crate) fn focus_tab(&mut self, index: usize) {
+        if index != self.active {
+            self.break_active_typing();
+            self.cancel_active_composition();
+        }
+        self.active = index;
+    }
+
     /// Whether input may change the active document: an edit-side configuration that is not
     /// read-only. A file over the threshold opens read-only, so this is false until the reader
     /// picks an editing configuration by hand.

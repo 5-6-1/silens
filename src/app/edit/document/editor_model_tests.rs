@@ -95,3 +95,156 @@ fn an_undo_reports_a_change_so_the_mark_can_be_re_derived() {
     assert_eq!(editor.text(), "abc");
     assert!(editor.take_changed(), "and a redo is a change too");
 }
+
+#[test]
+fn consecutive_typing_is_one_undo_step() {
+    let mut editor = Editor::new();
+    editor.insert("a");
+    editor.insert("b");
+    editor.insert("c");
+    assert_eq!(editor.text(), "abc");
+    assert!(editor.undo());
+    assert_eq!(editor.text(), "", "the whole typing run goes back together");
+    assert!(editor.redo());
+    assert_eq!(editor.text(), "abc");
+}
+
+#[test]
+fn moving_the_caret_ends_the_typing_run() {
+    let mut editor = Editor::new();
+    editor.insert("ab");
+    editor.move_caret(1, false);
+    editor.insert("X");
+    assert_eq!(editor.text(), "aXb");
+    assert!(editor.undo());
+    assert_eq!(editor.text(), "ab", "only the typing after the move is undone");
+    assert!(editor.undo());
+    assert_eq!(editor.text(), "");
+}
+
+#[test]
+fn typing_deleting_and_typing_again_are_three_steps() {
+    let mut editor = Editor::new();
+    editor.insert("ab");
+    editor.backspace();
+    editor.insert("c");
+    assert_eq!(editor.text(), "ac");
+    assert!(editor.undo());
+    assert_eq!(editor.text(), "a");
+    assert!(editor.undo());
+    assert_eq!(editor.text(), "ab");
+    assert!(editor.undo());
+    assert_eq!(editor.text(), "");
+}
+
+#[test]
+fn consecutive_backspaces_are_one_undo_step() {
+    let mut editor = Editor::from_text("abcd".to_owned());
+    editor.move_caret(4, false);
+    editor.backspace();
+    editor.backspace();
+    assert_eq!(editor.text(), "ab");
+    assert!(editor.undo());
+    assert_eq!(editor.text(), "abcd", "the whole deletion run comes back together");
+}
+
+#[test]
+fn a_newline_is_its_own_step_between_typing_runs() {
+    let mut editor = Editor::new();
+    editor.insert("ab");
+    editor.insert("\n");
+    editor.insert("cd");
+    assert_eq!(editor.text(), "ab\ncd");
+    assert!(editor.undo());
+    assert_eq!(editor.text(), "ab\n");
+    assert!(editor.undo());
+    assert_eq!(editor.text(), "ab", "the newline is not merged into the letters before it");
+    assert!(editor.undo());
+    assert_eq!(editor.text(), "");
+}
+
+#[test]
+fn an_alone_edit_sits_between_typing_runs() {
+    let mut editor = Editor::new();
+    editor.insert("a");
+    editor.insert_alone("b");
+    editor.insert("c");
+    assert_eq!(editor.text(), "abc");
+    assert!(editor.undo());
+    assert_eq!(editor.text(), "ab");
+    assert!(editor.undo());
+    assert_eq!(editor.text(), "a");
+    assert!(editor.undo());
+    assert_eq!(editor.text(), "");
+}
+
+#[test]
+fn one_composition_from_preedit_to_commit_is_one_undo_step() {
+    let mut editor = Editor::new();
+    editor.ime_preedit("z");
+    editor.ime_preedit("zh");
+    editor.ime_preedit("zhong");
+    editor.ime_commit("中");
+    assert_eq!(editor.text(), "中");
+    assert!(editor.undo());
+    assert_eq!(editor.text(), "", "undo never walks back through the pre-edit");
+    assert!(editor.redo());
+    assert_eq!(editor.text(), "中");
+}
+
+#[test]
+fn cancelling_a_composition_leaves_no_undo_step_behind() {
+    let mut editor = Editor::new();
+    editor.insert("ab");
+    editor.ime_preedit("ni");
+    assert_eq!(editor.text(), "abni");
+    editor.ime_cancel();
+    assert_eq!(editor.text(), "ab");
+    assert!(editor.undo());
+    assert_eq!(editor.text(), "", "the cancelled composition is not its own step");
+}
+
+#[test]
+fn breaking_a_typing_run_makes_the_next_letters_a_new_step() {
+    let mut editor = Editor::new();
+    editor.insert("a");
+    editor.break_auto();
+    editor.insert("b");
+    assert_eq!(editor.text(), "ab");
+    assert!(editor.undo());
+    assert_eq!(editor.text(), "a");
+    assert!(editor.undo());
+    assert_eq!(editor.text(), "");
+}
+
+#[test]
+fn breaking_typing_leaves_an_open_composition_to_finish_as_one_step() {
+    let mut editor = Editor::new();
+    editor.insert("ab");
+    editor.ime_preedit("ni");
+    editor.break_typing();
+    editor.ime_commit("你");
+    assert_eq!(editor.text(), "ab你");
+    assert!(editor.undo());
+    assert_eq!(editor.text(), "ab", "the pre-edit is not a history step of its own");
+    assert!(editor.undo());
+    assert_eq!(editor.text(), "");
+    assert!(editor.redo());
+    assert!(editor.redo());
+    assert_eq!(editor.text(), "ab你");
+}
+
+#[test]
+fn breaking_typing_during_a_composition_still_cancels_without_a_ghost_step() {
+    let mut editor = Editor::new();
+    editor.insert("ab");
+    editor.ime_preedit("ni");
+    editor.break_typing();
+    editor.ime_cancel();
+    assert_eq!(editor.text(), "ab");
+    assert!(editor.undo());
+    assert_eq!(editor.text(), "");
+    assert!(editor.redo());
+    assert_eq!(editor.text(), "ab", "the cancelled composition left nothing to redo");
+    assert!(!editor.redo());
+}

@@ -150,6 +150,6 @@ impl App {
     /// Write `![alt](url)` over the span the picture occupied, as one undo step.
     pub(crate) fn apply_picture(&mut self, span: std::ops::Range<usize>, alt: &str, url: &str) {
         let written = format!("![{}]({})", alt.trim(), url.trim());
-        self.edit_span(span, &written);
+        self.edit_span(span, &written, crate::configure::EditRun::Alone);
     }
 }

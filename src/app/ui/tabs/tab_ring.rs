@@ -14,7 +14,8 @@ impl crate::App {
     fn step_tab(&mut self, delta: usize) {
         if !self.tabs.is_empty() {
             self.leave_settings();
-            self.active = (self.active + delta) % self.tabs.len();
+            let target = (self.active + delta) % self.tabs.len();
+            self.focus_tab(target);
             self.render = None;
             self.sync_settings_open();
         }

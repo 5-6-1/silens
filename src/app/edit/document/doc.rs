@@ -154,6 +154,22 @@ impl Doc {
         }
     }
 
+    /// Move the caret for an edit that is placing it itself (auto-pairing, a grouped replace),
+    /// without ending the automatic undo run that edit belongs to.
+    pub(crate) fn step_caret(&mut self, to: usize, select: bool) {
+        match &mut self.body {
+            Body::Rope(editor) => editor.step_caret(to, select),
+            Body::Mapped(_) => self.move_caret(to, select),
+        }
+    }
+
+    /// End an automatic typing or deleting run; an explicit command session stays open.
+    pub(crate) fn break_typing(&mut self) {
+        if let Body::Rope(editor) = &mut self.body {
+            editor.break_typing();
+        }
+    }
+
     pub(crate) fn select_all(&mut self) {
         match &mut self.body {
             Body::Rope(editor) => editor.select_all(),
@@ -198,13 +214,17 @@ impl Doc {
     /// Replace a byte range with `text`.
     pub(crate) fn replace_range(&mut self, from: usize, to: usize, text: &str) {
         if let Body::Rope(editor) = &mut self.body {
-            editor.move_caret(from, false);
-            editor.move_caret(to, true);
-            if text.is_empty() {
-                editor.backspace();
-            } else {
-                editor.insert(text);
-            }
+            editor.replace_range_alone(from, to, text);
+            self.touch();
+        }
+    }
+
+    /// Replace a byte range as part of the automatic undo run `kind` names.
+    pub(crate) fn replace_range_run(
+        &mut self, from: usize, to: usize, text: &str, kind: super::editor_model::RunKind,
+    ) {
+        if let Body::Rope(editor) = &mut self.body {
+            editor.replace_range_run(from, to, text, kind);
             self.touch();
         }
     }
@@ -320,3 +340,7 @@ mod doc_invariants;
 #[cfg(test)]
 #[path = "doc_tests.rs"]
 mod doc_tests;
+
+#[cfg(test)]
+#[path = "doc_ime_tests.rs"]
+mod ime_tests;

@@ -123,12 +123,12 @@ pub(crate) fn type_text(doc: &mut Doc, text: &str) {
         Plan::Pair(pair) => {
             doc.insert(pair);
             let inside = doc.caret().saturating_sub(pair.len() - text.len());
-            doc.move_caret(inside, false);
+            doc.step_caret(inside, false);
         }
         // The closing bracket is already there: typing it is a step to the right.
         Plan::Skip => {
             let to = doc.next_char(doc.caret());
-            doc.move_caret(to, false);
+            doc.step_caret(to, false);
         }
         Plan::Leave => doc.insert(text),
     }

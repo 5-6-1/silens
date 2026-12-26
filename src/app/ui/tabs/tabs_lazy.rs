@@ -21,7 +21,7 @@ impl App {
         self.tabs.push(doc);
         self.state.push(TabState::default());
         let index = self.tabs.len() - 1;
-        self.active = index;
+        self.focus_tab(index);
         let suffix = self.active_suffix();
         let size = self.tabs[index].size();
         let chosen =
@@ -62,7 +62,7 @@ impl App {
         self.leave_settings();
         self.render = None;
         if !self.state.get(index).is_some_and(|state| state.file.unread) {
-            self.active = index;
+            self.focus_tab(index);
             self.sync_settings_open();
             return;
         }
@@ -85,7 +85,7 @@ impl App {
             .is_some_and(|doc| matches!(doc.source(), Source::Direct(open) if open == &path));
         if !filled {
             // The file is gone: leave the shell as it is, and say why on the next paint.
-            self.active = index;
+            self.focus_tab(index);
             return;
         }
         if let Some(state) = self.state.get_mut(index) {

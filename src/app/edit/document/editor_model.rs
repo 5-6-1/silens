@@ -12,6 +12,9 @@ use text::{Buffer, BufferId, BufferSnapshot, ReplicaId};
 
 mod undo;
 
+use undo::Group;
+pub(crate) use undo::RunKind;
+
 /// One editable document.
 pub(crate) struct Editor {
     encoding: &'static str,
@@ -21,8 +24,8 @@ pub(crate) struct Editor {
     composition: Option<(usize, usize)>,
     ime_commit: bool,
     changed: bool,
-    /// Whether an insert session's undo group is open (`i` … Escape).
-    session_open: bool,
+    /// The undo transaction edits are being collected into.
+    group: Group,
 }
 
 impl Editor {
@@ -53,10 +56,9 @@ impl Editor {
     }
 
     fn from_buffer(mut buffer: Buffer, encoding: &'static str) -> Self {
-        // hx has no time-based undo merging: every command is its own step, and `Ctrl-s` exists
-        // precisely so a reader can end one step early. A zed buffer folds transactions that
-        // land within 300 ms of each other, which would swallow the checkpoint (and two quick
-        // insert sessions) back into a single `u`.
+        // No clock decides undo boundaries here. Zed's 300 ms grouping would swallow a `Ctrl-s`
+        // checkpoint and two quick insert sessions; instead `undo.rs` opens one transaction per
+        // explicit session or per automatic run and closes it at the boundary the reader crossed.
         buffer.set_group_interval(std::time::Duration::ZERO);
         Self {
             encoding,
@@ -66,7 +68,7 @@ impl Editor {
             composition: None,
             ime_commit: false,
             changed: false,
-            session_open: false,
+            group: Group::None,
         }
     }
 
@@ -102,6 +104,12 @@ impl Editor {
 
     /// Move the caret, optionally extending the selection.
     pub(crate) fn move_caret(&mut self, offset: usize, extend: bool) {
+        self.break_auto();
+        self.step_caret(offset, extend);
+    }
+
+    /// Move the caret without ending an automatic run: pairing and inline edits move it themselves.
+    pub(crate) fn step_caret(&mut self, offset: usize, extend: bool) {
         let offset = offset.min(self.len());
         if extend {
             self.anchor.get_or_insert(self.caret);
@@ -118,7 +126,20 @@ impl Editor {
             return;
         }
         let (start, end) = self.range();
-        self.apply((start, end), text);
+        let kind = if text.contains(['\n', '\r']) { RunKind::Structural } else { RunKind::Typing };
+        self.apply_run(kind, (start, end), text);
+        self.caret = start + text.len();
+        self.anchor = None;
+    }
+
+    /// Insert as one command of its own: a paste or a menu action, never joined to typed letters.
+    pub(crate) fn insert_alone(&mut self, text: &str) {
+        if text.is_empty() {
+            return;
+        }
+        let (start, end) = self.range();
+        self.apply_alone((start, end), text);
+        self.composition = None;
         self.caret = start + text.len();
         self.anchor = None;
     }
@@ -134,7 +155,7 @@ impl Editor {
                 (rope.floor_char_boundary(self.caret - 1), self.caret)
             }
         };
-        self.apply((start, end), "");
+        self.apply_run(RunKind::Deletion, (start, end), "");
         self.caret = start;
         self.anchor = None;
     }
@@ -151,12 +172,13 @@ impl Editor {
                 (self.caret, rope.ceil_char_boundary(self.caret + 1))
             }
         };
-        self.apply((start, end), "");
+        self.apply_run(RunKind::Deletion, (start, end), "");
         self.caret = start;
         self.anchor = None;
     }
 
     pub(crate) fn select_all(&mut self) {
+        self.break_auto();
         self.anchor = Some(0);
         self.caret = self.len();
     }
@@ -167,14 +189,18 @@ impl Editor {
 
     /// Show `text` as the composition: it replaces the previous composition text.
     pub(crate) fn ime_preedit(&mut self, text: &str) {
+        if text.is_empty() && self.composition.is_some() {
+            self.ime_cancel();
+            return;
+        }
         let at = match self.composition {
             Some((from, to)) => {
-                self.apply((from, to), text);
+                self.apply_run(RunKind::Ime, (from, to), text);
                 from
             }
             None => {
                 let at = self.caret;
-                self.apply((at, at), text);
+                self.apply_run(RunKind::Ime, (at, at), text);
                 at
             }
         };
@@ -188,13 +214,16 @@ impl Editor {
         self.ime_preedit(text);
         self.composition = None;
         self.ime_commit = true;
+        self.finish_ime(text.is_empty());
     }
 
     /// Abandon a composition: the text the IME put there is removed.
     pub(crate) fn ime_cancel(&mut self) {
         if let Some((from, to)) = self.composition.take() {
-            self.apply((from, to), "");
+            self.apply_run(RunKind::Ime, (from, to), "");
             self.caret = from;
+            self.anchor = None;
+            self.finish_ime(true);
         }
     }
 
@@ -292,16 +321,6 @@ impl Editor {
     /// The byte range an edit would replace.
     fn range(&self) -> (usize, usize) {
         self.selection().unwrap_or((self.caret, self.caret))
-    }
-
-    /// Apply one edit as a single transaction.
-    fn apply(&mut self, range: (usize, usize), text: &str) {
-        let len = self.len();
-        let start = range.0.min(len);
-        let end = range.1.min(len).max(start);
-        self.buffer.edit([(start..end, text.to_owned())]);
-        self.changed = true;
-        self.anchor = None;
     }
 }
 

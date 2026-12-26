@@ -166,7 +166,14 @@ pub(super) fn row(
         // keep the language they wrote, and losing it on the way out is the field forgetting.
         let wanted = text.trim().to_owned();
         if wanted != current {
-            push(ui.ctx(), Command::Edit { span: span.clone(), text: wanted.clone() });
+            push(
+                ui.ctx(),
+                Command::Edit {
+                    span: span.clone(),
+                    text: wanted.clone(),
+                    run: crate::configure::EditRun::Alone,
+                },
+            );
             text = wanted;
         }
     } else if !focused {

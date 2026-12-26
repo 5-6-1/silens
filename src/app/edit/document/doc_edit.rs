@@ -10,6 +10,14 @@ impl Doc {
         self.touch();
     }
 
+    /// Insert text as a command of its own: a paste or menu action is never part of a typing run.
+    pub(crate) fn insert_alone(&mut self, text: &str) {
+        if let Body::Rope(editor) = &mut self.body {
+            editor.insert_alone(text);
+        }
+        self.touch();
+    }
+
     pub(crate) fn backspace(&mut self) {
         if let Body::Rope(editor) = &mut self.body {
             editor.backspace();

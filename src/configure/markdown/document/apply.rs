@@ -21,8 +21,10 @@ pub(crate) fn command_in(
     }
     let selected = (!selection.is_empty()).then_some(selection);
     let at = selected.as_ref().map_or(caret, |span| span.start);
-    let edit =
-        |span: std::ops::Range<usize>, text: String| crate::configure::Command::Edit { span, text };
+    use crate::configure::EditRun;
+    let edit = |span: std::ops::Range<usize>, text: String, run: EditRun| {
+        crate::configure::Command::Edit { span, text, run }
+    };
     match action {
         Action::Nothing => None,
         Action::Insert(text) => {
@@ -31,30 +33,30 @@ pub(crate) fn command_in(
             }
             let span = selected.unwrap_or(at..at);
             *cursor = span.start + text.len();
-            Some(edit(span, text))
+            Some(edit(span, text, EditRun::Typing))
         }
         Action::Backspace => {
             if let Some(span) = selected {
                 *cursor = span.start;
-                return Some(edit(span, String::new()));
+                return Some(edit(span, String::new(), EditRun::Deletion));
             }
             let from = previous(source, at);
             if from == at {
                 return None;
             }
             *cursor = from;
-            Some(edit(from..at, String::new()))
+            Some(edit(from..at, String::new(), EditRun::Deletion))
         }
         Action::Delete => {
             if let Some(span) = selected {
                 *cursor = span.start;
-                return Some(edit(span, String::new()));
+                return Some(edit(span, String::new(), EditRun::Deletion));
             }
             let to = next(source, at);
             if to == at {
                 return None;
             }
-            Some(edit(at..to, String::new()))
+            Some(edit(at..to, String::new(), EditRun::Deletion))
         }
     }
 }

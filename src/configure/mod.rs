@@ -154,7 +154,7 @@ pub(crate) use cache::{Artifact, Cache};
 
 #[path = "dispatch/command.rs"]
 mod command;
-pub(crate) use command::{Align, Command};
+pub(crate) use command::{Align, Command, EditRun};
 
 // Part of this module's vocabulary: the pages below say `use super::*` and mean these.
 pub(crate) use silens::types::document::{Data, Document};

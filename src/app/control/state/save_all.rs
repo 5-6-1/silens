@@ -20,7 +20,7 @@ impl App {
             if !dirty {
                 continue;
             }
-            self.active = index;
+            self.focus_tab(index);
             self.render = None;
             if untitled {
                 self.save_as();

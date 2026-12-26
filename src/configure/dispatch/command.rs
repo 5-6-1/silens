@@ -14,6 +14,17 @@ pub enum Align {
     Right,
 }
 
+/// How an edit made through [`Command::Edit`] joins the editor's undo history.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EditRun {
+    /// Ordinary typed text: consecutive typing shares one automatic run.
+    Typing,
+    /// Ordinary deletion: consecutive Backspace/Delete shares one automatic run.
+    Deletion,
+    /// A command of its own: paste, Enter, indentation, cut, or a field committed by a card.
+    Alone,
+}
+
 /// Something the renderer wants the shell to do, because the renderer owns the
 /// input (a WebView) or because the action belongs to the application.
 #[derive(Clone, Debug, PartialEq)]
@@ -76,6 +87,7 @@ pub enum Command {
     Edit {
         span: std::ops::Range<usize>,
         text: String,
+        run: EditRun,
     },
 }
 

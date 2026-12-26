@@ -43,14 +43,18 @@ fn one_insert_session_is_one_undo_step_and_undo_follows_the_change() {
 }
 
 #[test]
-fn two_transactions_are_two_undo_steps() {
-    // hx has no time-based undo merging: a separate edit is a separate step, however quickly it
+fn two_sessions_are_two_undo_steps() {
+    // hx has no time-based undo merging: a separate session is a separate step, however quickly it
     // followed the last one. `Editor::from_buffer` sets zed's grouping interval to zero for
-    // exactly this — otherwise two quick sessions (and a `Ctrl-s` checkpoint) collapsed into one
-    // `u`. One session is still one step; that is the case above.
+    // exactly this — explicit sessions never merge, even back to back. Ordinary typing outside a
+    // session has its own automatic run instead (see the undo tests).
     let mut doc = Doc::new(String::new());
+    doc.session(true);
     doc.insert("a");
+    doc.session(false);
+    doc.session(true);
     doc.insert("b");
+    doc.session(false);
     assert!(doc.undo());
     assert_eq!(doc.text(), "a");
     assert!(doc.undo());

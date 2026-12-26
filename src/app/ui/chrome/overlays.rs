@@ -266,7 +266,7 @@ impl App {
         // What an edit covered and what it wrote: the page draws those bytes as characters and
         // renders the rest of itself, so what the reader just wrote appears without unrendering it.
         let typed = match &command {
-            configure::Command::Edit { span, text } => Some((span.clone(), text.len())),
+            configure::Command::Edit { span, text, .. } => Some((span.clone(), text.len())),
             _ => None,
         };
         match command {
@@ -306,7 +306,7 @@ impl App {
             // A document command from the configuration's own strip: it formats one of its runs, and
             // the shell only knows that it has to hand it back to the configuration.
             configure::Command::Format(format) => self.format_selection(format),
-            configure::Command::Edit { span, text } => self.edit_span(span, &text),
+            configure::Command::Edit { span, text, run } => self.edit_span(span, &text, run),
             // The page names bytes and the editor moves its own caret: one cursor for both.
             configure::Command::Caret { at, extend } => self.move_caret(at, extend),
             configure::Command::Select { span } => self.select_span(span),

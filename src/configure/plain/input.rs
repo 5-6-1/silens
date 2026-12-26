@@ -40,7 +40,7 @@ pub(crate) fn clipboard(ui: &egui::Ui, doc: &mut Doc, editable: bool) -> bool {
                 cut = editable;
             }
             egui::Event::Paste(text) if editable => {
-                doc.insert(&text);
+                doc.insert_alone(&text);
                 changed = true;
             }
             _ => {}
@@ -49,7 +49,9 @@ pub(crate) fn clipboard(ui: &egui::Ui, doc: &mut Doc, editable: bool) -> bool {
     if let Some(text) = copy {
         ui.ctx().copy_text(text);
         if cut {
-            doc.backspace();
+            if let Some((from, to)) = doc.selection() {
+                doc.replace_range(from, to, "");
+            }
             changed = true;
         }
     }

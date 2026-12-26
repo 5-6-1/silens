@@ -91,7 +91,7 @@ fn a_backspace_inside_a_word_drawn_as_written_takes_one_star() {
     // one key takes one of them — not the whole word.
     let source = "**a**";
     match key(egui::Key::Backspace, source, 5, Some(0..5)).as_slice() {
-        [crate::configure::Command::Edit { span, text }] => {
+        [crate::configure::Command::Edit { span, text, .. }] => {
             assert_eq!(span, &(4..5));
             assert_eq!(text, "");
         }
@@ -105,7 +105,7 @@ fn a_backspace_outside_the_word_drawn_as_written_still_takes_its_marks() {
     // and the marks go with it.
     let source = "**a**";
     match key(egui::Key::Backspace, source, 5, None).as_slice() {
-        [crate::configure::Command::Edit { span, text }] => {
+        [crate::configure::Command::Edit { span, text, .. }] => {
             assert_eq!(span, &(0..5));
             assert_eq!(text, "");
         }

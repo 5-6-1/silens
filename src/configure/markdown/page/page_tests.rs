@@ -30,7 +30,7 @@ fn a_copy_takes_the_bytes_and_a_cut_also_removes_them() {
     assert!(copied.1.is_none(), "a copy edits nothing");
     let cut = super::take(source, 0..5, true).expect("a selection cuts");
     assert_eq!(cut.0, "alpha");
-    assert!(matches!(cut.1, Some(crate::configure::Command::Edit { span, ref text })
+    assert!(matches!(cut.1, Some(crate::configure::Command::Edit { span, ref text, .. })
         if span == (0..5) && text.is_empty()));
     assert!(super::take(source, 3..3, true).is_none(), "nothing selected, nothing taken");
 }
@@ -132,7 +132,7 @@ fn a_keystroke_lands_in_the_file_once() {
     };
     let typed = run(vec![egui::Event::Text("x".into())]);
     assert_eq!(typed.len(), 1, "text becomes one edit: {typed:?}");
-    assert!(matches!(typed[0], crate::configure::Command::Edit { ref span, ref text }
+    assert!(matches!(typed[0], crate::configure::Command::Edit { ref span, ref text, .. }
         if *span == (1..1) && text == "x"));
     let deleted = run(vec![egui::Event::Key {
         key: egui::Key::Backspace,
@@ -142,15 +142,15 @@ fn a_keystroke_lands_in_the_file_once() {
         modifiers: egui::Modifiers::NONE,
     }]);
     assert_eq!(deleted.len(), 1, "backspace becomes one edit");
-    assert!(matches!(deleted[0], crate::configure::Command::Edit { ref span, ref text }
+    assert!(matches!(deleted[0], crate::configure::Command::Edit { ref span, ref text, .. }
         if *span == (0..1) && text.is_empty()));
     assert!(run(Vec::new()).is_empty(), "an idle frame edits nothing");
     // Two letters can share a frame, and both of them are typed, in order.
     let shared = run(vec![egui::Event::Text("x".into()), egui::Event::Text("y".into())]);
     assert_eq!(shared.len(), 2, "each event is answered: {shared:?}");
-    assert!(matches!(shared[0], crate::configure::Command::Edit { ref span, ref text }
+    assert!(matches!(shared[0], crate::configure::Command::Edit { ref span, ref text, .. }
             if *span == (1..1) && text == "x"));
-    assert!(matches!(shared[1], crate::configure::Command::Edit { ref span, ref text }
+    assert!(matches!(shared[1], crate::configure::Command::Edit { ref span, ref text, .. }
             if *span == (2..2) && text == "y"));
 }
 
@@ -178,7 +178,7 @@ fn a_composed_word_arrives_once() {
         frame(vec![preedit("ceshi"), egui::Event::Ime(egui::ImeEvent::Commit("测试".into()))]);
     assert_eq!(committed.len(), 1, "the commit becomes one edit");
     assert!(
-        matches!(committed[0], crate::configure::Command::Edit { ref span, ref text }
+        matches!(committed[0], crate::configure::Command::Edit { ref span, ref text, .. }
             if *span == (3..3) && text == "测试"),
         "{committed:?}"
     );
@@ -241,7 +241,7 @@ fn a_press_then_a_key_types_where_the_press_landed() {
         caret,
     );
     let edit = typed.iter().find_map(|command| match command {
-        crate::configure::Command::Edit { span, text } => Some((span.clone(), text.clone())),
+        crate::configure::Command::Edit { span, text, .. } => Some((span.clone(), text.clone())),
         _ => None,
     });
     let (span, text) = edit.expect("the key becomes an edit");

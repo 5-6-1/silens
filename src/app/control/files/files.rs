@@ -73,7 +73,7 @@ impl App {
                 reuse = Some(index);
             } else {
                 self.leave_settings();
-                self.active = index;
+                self.focus_tab(index);
                 // The tab already knows which side it is on; forcing the edit side here switched
                 // a PNG to 默认 (its bytes as text) just because the reader asked for it twice.
                 let mode = self.state.get(index).map_or(Mode::Edit, |state| state.file.mode);
@@ -140,7 +140,7 @@ impl App {
                         self.leave_settings();
                         self.tabs.push(doc);
                         self.state.push(TabState::default());
-                        self.active = self.tabs.len() - 1;
+                        self.focus_tab(self.tabs.len() - 1);
                         self.sync_settings_open();
                         // A file opens on the side its configuration belongs to: text in
                         // the editor, a presentation rendered.
@@ -247,7 +247,7 @@ impl App {
                             self.state.swap(slot, loaded);
                             self.tabs.truncate(self.tabs.len() - 1);
                             self.state.truncate(self.state.len() - 1);
-                            self.active = slot;
+                            self.focus_tab(slot);
                             if let Some(state) = self.state.get_mut(slot) {
                                 state.file.unread = false;
                             }
@@ -264,7 +264,7 @@ impl App {
     /// Save one tab; false when the reader cancels the save dialog.
     pub(crate) fn save_tab(&mut self, index: usize) -> bool {
         let untitled = self.state.get(index).is_some_and(|state| state.file.untitled);
-        self.active = index;
+        self.focus_tab(index);
         self.render = None;
         if untitled {
             self.save_as();

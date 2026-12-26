@@ -248,7 +248,7 @@ impl App {
             self.tabs.push(doc);
             self.state.push(TabState::default());
             let index = self.tabs.len() - 1;
-            self.active = index;
+            self.focus_tab(index);
             self.adopt(index, Entry { text, caret, title: String::new() });
             // The tab owns the text now: the copy on disk would restore it a second time.
             self.backup.clear(&key);

@@ -44,7 +44,7 @@ impl App {
         let display = source.display();
         if let Some(index) = self.tabs.iter().position(|doc| doc.source().display() == display) {
             self.leave_settings();
-            self.active = index;
+            self.focus_tab(index);
             self.render = None;
             return;
         }
@@ -72,7 +72,7 @@ impl App {
         self.leave_settings();
         self.tabs.push(doc);
         self.state.push(TabState::default());
-        self.active = self.tabs.len() - 1;
+        self.focus_tab(self.tabs.len() - 1);
         if let Some(state) = self.state.get_mut(self.active) {
             state.file.binary = Some(binary);
             state.file.read_only_by_choice = true;

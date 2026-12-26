@@ -65,6 +65,9 @@ impl App {
             self.notice_info(i18n::t("save-changed-on-disk"));
             return;
         }
+        // Ctrl+S is an undo checkpoint: the typing before it is one finished step, and typing
+        // after it starts another. Explicit sessions (`i` … Escape) own their own boundaries.
+        self.break_active_typing();
         let Some((path, text)) = self.active_text() else {
             return;
         };

@@ -5,15 +5,14 @@
 //! Ctrl+Z took back the blank line the reader had just typed *and* the edit before it. On a big
 //! file that read as "Ctrl+Z changed text inside `trait` somewhere else".
 //!
-//! Typing within 300 ms is one undo group (Zed's buffer groups bursts, as every editor does), so a
-//! step here is made of two edits with a pause between them — otherwise the two owners would be
-//! indistinguishable from one group.
+//! Ordinary typing runs are grouped by the editor itself, with no clock involved: a pause in the
+//! middle of a word does not split the step, while a structural edit such as a newline does.
 
 use egui::{Event, Key, Modifiers};
 use std::time::Duration;
 
-/// Longer than the buffer's 300 ms grouping interval, so the next keystroke starts a new group.
-const BETWEEN_GROUPS: Duration = Duration::from_millis(400);
+/// A pause long enough that a time-based grouper would have split the typing run.
+const PAUSE: Duration = Duration::from_millis(400);
 
 fn fixture_dir(name: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(name);
@@ -65,12 +64,23 @@ use super::harness::frame_after_keys as frame;
 fn one_ctrl_z_takes_back_one_group() {
     let (ctx, mut app) = opened("undo.rs", "abc\n", 3);
     frame(&ctx, &mut app, vec![Event::Text("X".to_owned())]);
-    std::thread::sleep(BETWEEN_GROUPS);
+    std::thread::sleep(PAUSE);
     frame(&ctx, &mut app, vec![Event::Text("Y".to_owned())]);
     app.state[0].edit.dirty = true;
     assert_eq!(text_of(&app), "abcXY\n");
     undo_frame(&ctx, &mut app);
-    assert_eq!(text_of(&app), "abcX\n", "one press, one group — the X before it stays");
+    assert_eq!(text_of(&app), "abc\n", "ordinary typing is one group, with or without a pause");
+}
+
+#[test]
+fn saving_is_an_undo_checkpoint() {
+    let (ctx, mut app) = opened("checkpoint.rs", "abc\n", 3);
+    frame(&ctx, &mut app, vec![Event::Text("X".to_owned())]);
+    app.save();
+    frame(&ctx, &mut app, vec![Event::Text("Y".to_owned())]);
+    assert_eq!(text_of(&app), "abcXY\n");
+    undo_frame(&ctx, &mut app);
+    assert_eq!(text_of(&app), "abcX\n", "typing after the save is a new step");
     undo_frame(&ctx, &mut app);
     assert_eq!(text_of(&app), "abc\n");
 }
@@ -79,7 +89,7 @@ fn one_ctrl_z_takes_back_one_group() {
 fn a_newline_and_the_edit_before_it_are_two_steps() {
     let (ctx, mut app) = opened("blank.rs", "fn alpha() {}\n", 14);
     frame(&ctx, &mut app, vec![Event::Text("\n".to_owned())]);
-    std::thread::sleep(BETWEEN_GROUPS);
+    std::thread::sleep(PAUSE);
     frame(&ctx, &mut app, vec![Event::Text("\n".to_owned())]);
     app.state[0].edit.dirty = true;
     undo_frame(&ctx, &mut app);

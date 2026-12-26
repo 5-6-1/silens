@@ -61,7 +61,7 @@ impl App {
         state.file.untitled = true;
         state.edit.dirty = true;
         self.state.push(state);
-        self.active = self.tabs.len() - 1;
+        self.focus_tab(self.tabs.len() - 1);
         let generation = self.next_gen;
         self.next_gen += 1;
         if let Some(state) = self.state.get_mut(self.active) {

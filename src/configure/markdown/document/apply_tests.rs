@@ -1,7 +1,27 @@
 use crate::configure::markdown::typing::Action;
 
 fn edit(span: std::ops::Range<usize>, text: &str) -> crate::configure::Command {
-    crate::configure::Command::Edit { span, text: text.to_owned() }
+    let run = if text.is_empty() {
+        crate::configure::EditRun::Deletion
+    } else {
+        crate::configure::EditRun::Typing
+    };
+    crate::configure::Command::Edit { span, text: text.to_owned(), run }
+}
+
+#[test]
+fn typing_and_deleting_announce_runs_the_editor_can_group() {
+    let mut cursor = 1;
+    let typed = command("ab", &mut cursor, Action::Insert("c".into()));
+    assert!(matches!(
+        typed,
+        Some(crate::configure::Command::Edit { run: crate::configure::EditRun::Typing, .. })
+    ));
+    let removed = command("ab", &mut cursor, Action::Backspace);
+    assert!(matches!(
+        removed,
+        Some(crate::configure::Command::Edit { run: crate::configure::EditRun::Deletion, .. })
+    ));
 }
 
 fn command(source: &str, cursor: &mut usize, action: Action) -> Option<crate::configure::Command> {

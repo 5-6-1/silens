@@ -132,12 +132,15 @@ impl App {
         }
     }
 
-    /// Replace `span` of the active Markdown buffer with `text`: one block session, one undo step.
+    /// Replace `span` of the active Markdown buffer with `text`.
     ///
     /// This is the page's only way into the document. It refuses anything it cannot do exactly —
     /// a range past the end, an inverted range, or text that is already there — because a click
-    /// in and out of a block must not make the tab dirty or spend an undo step.
-    pub(crate) fn edit_span(&mut self, span: std::ops::Range<usize>, text: &str) {
+    /// in and out of a block must not make the tab dirty or spend an undo step. Typed characters
+    /// and repeated deletions share the editor's automatic runs; every other edit is one command.
+    pub(crate) fn edit_span(
+        &mut self, span: std::ops::Range<usize>, text: &str, run: crate::configure::EditRun,
+    ) {
         if !self.can_write_through() {
             return;
         }
@@ -154,14 +157,20 @@ impl App {
         if doc.slice(span.start, span.end) == text {
             return;
         }
-        doc.session(true);
-        doc.replace_range(span.start, span.end, text);
-        // The caret belongs to the editor, and an edit made from the page is still an edit the
-        // reader watches: leave it after what was just written, not at the far end of the old
-        // selection.
-        let head = span.start + text.len();
-        doc.move_caret(head, false);
-        doc.session(false);
+        use crate::app::editor_model::RunKind;
+        match run {
+            crate::configure::EditRun::Typing => {
+                doc.replace_range_run(span.start, span.end, text, RunKind::Typing);
+            }
+            crate::configure::EditRun::Deletion => {
+                doc.replace_range_run(span.start, span.end, text, RunKind::Deletion);
+            }
+            crate::configure::EditRun::Alone => {
+                doc.session(true);
+                doc.replace_range(span.start, span.end, text);
+                doc.session(false);
+            }
+        }
         state.edit.dirty = true;
     }
 

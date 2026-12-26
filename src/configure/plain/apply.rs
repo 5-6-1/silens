@@ -64,8 +64,18 @@ pub(crate) fn apply(
     // "elsewhere": it takes the keyboard when it is pressed, and from then on it is the one that
     // types. Asking only "does anything have focus" made the surface answer no to itself.
     let surface = ui.make_persistent_id(("view-click", id));
+    // A press anywhere — in the text, on a tab, on a menu — ends an automatic typing run before
+    // this frame's gesture is handled. Explicit sessions are left to their own caller.
+    if ui.input(|input| input.pointer.any_pressed()) {
+        doc.break_typing();
+    }
     let elsewhere =
         ui.ctx().memory(|memory| memory.focused().is_some_and(|focused| focused != surface));
+    // Losing the keyboard ends an automatic typing or deleting run; an explicit session (`i` …
+    // Escape, a toolbar command) is the caller's to close.
+    if elsewhere {
+        doc.break_typing();
+    }
 
     // The IME comes first: a commit carries the characters *and* marks the frame as IME-owned,
     // so the keyboard handler below knows the platform's duplicate text event is not new input.
@@ -77,6 +87,7 @@ pub(crate) fn apply(
     // dismissed without a commit would otherwise leave its text in the buffer.
     if elsewhere || ui.input(|input| input.key_pressed(egui::Key::Escape)) {
         doc.ime_cancel();
+        doc.break_typing();
     }
 
     if !elsewhere {
