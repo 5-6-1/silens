@@ -2,6 +2,8 @@
 
 [English](./README.md) | [简体中文](./README.zh-CN.md)
 
+源码：[GitHub](https://github.com/5-6-1/silens)（主仓库） · [Gitee 镜像](https://gitee.com/e5-6-1/silens)
+
 轻量、原生的文本与文件查看器、编辑器。使用 Rust 与 egui/eframe，不使用 WebView。
 
 silens 面向纯文本工作：代码、配置、日志与 Markdown。Markdown 以渲染页打开，可就地编辑源码；

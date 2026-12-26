@@ -2,6 +2,8 @@
 
 [English](./README.md) | [简体中文](./README.zh-CN.md)
 
+Source: [GitHub](https://github.com/5-6-1/silens) (primary) · [Gitee mirror](https://gitee.com/e5-6-1/silens)
+
 A lightweight native viewer and editor for text and files. Written in Rust with egui/eframe; no
 WebView.
 
