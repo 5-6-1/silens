@@ -89,3 +89,53 @@ fn save_as_drops_the_untitled_crash_copy_and_remembers_the_file() {
     assert_eq!(next.tabs.len(), 1, "the saved buffer must not come back as an untitled tab");
     std::fs::remove_dir_all(dir).expect("clean up the save-as fixture");
 }
+
+#[test]
+fn utf16_crlf_survives_a_save_in_both_byte_orders() {
+    let dir = std::env::temp_dir()
+        .join("silens-tests")
+        .join(format!("utf16-crlf-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a UTF-16 fixture directory");
+    for (name, encoding) in [("little.txt", "UTF-16 LE"), ("big.txt", "UTF-16 BE")] {
+        let path = dir.join(name);
+        let original = crate::encoding::encode("one\r\ntwo\r\n", encoding);
+        std::fs::write(&path, &original).expect("a UTF-16 fixture");
+        let mut app = crate::App::new();
+        app.open(path.clone());
+        app.ensure_buffer();
+        assert!(app.active_uses_crlf(), "{encoding} CRLF was detected");
+        app.save();
+        assert_eq!(std::fs::read(&path).expect("saved bytes"), original, "{encoding}");
+        assert!(app.active_uses_crlf(), "{encoding} remains CRLF after the save");
+        assert!(app.state[app.active].edit.saved.crlf, "{encoding} snapshot keeps CRLF");
+    }
+    std::fs::remove_dir_all(dir).expect("clean up the UTF-16 fixture");
+}
+
+#[test]
+fn the_status_strip_forgets_the_old_disk_size_after_a_save() {
+    let dir =
+        std::env::temp_dir().join("silens-tests").join(format!("disk-size-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a disk-size fixture directory");
+    let path = dir.join("growing.txt");
+    std::fs::write(&path, "0123456789abcde\n").expect("a sixteen-byte file");
+    let mut app = crate::App::new();
+    app.open(path.clone());
+    app.ensure_buffer();
+    app.state[app.active].edit.editor =
+        Some(crate::app::doc::Doc::new("0123456789abcdef\n".to_owned()));
+    app.note_edit_changed(app.active);
+    app.notice_at -= std::time::Duration::from_secs(30);
+    let before = app.status_row();
+    assert!(before.contains("16 B"), "before saving the old disk size is real: {before}");
+    app.save();
+    assert_eq!(std::fs::metadata(&path).expect("metadata").len(), 17);
+    app.notice_at -= std::time::Duration::from_secs(30);
+    let row = app.status_row();
+    assert!(!row.contains("16 B"), "the old disk size must be gone: {row}");
+    assert!(row.contains("17 B"), "the saved size is reported: {row}");
+    assert!(!row.contains("On disk"), "a clean save agrees with the disk: {row}");
+    std::fs::remove_dir_all(dir).expect("clean up the disk-size fixture");
+}

@@ -108,7 +108,10 @@ impl TextData {
             None => decode(&bytes),
         };
         let eof = offset.saturating_add(consumed as u64) >= source.len()?;
-        self.crlf = bytes.windows(2).any(|pair| pair == b"\r\n");
+        // Decide from the decoded text: a UTF-16 CRLF is `0D 00 0A 00` (LE) or `00 0D 00 0A` (BE),
+        // never the adjacent UTF-8 bytes this used to search for. The model normalises to LF, so
+        // this flag is what lets Save restore the file's own endings.
+        self.crlf = text.contains("\r\n");
         self.text = text;
         self.encoding = encoding;
         self.offset = offset;

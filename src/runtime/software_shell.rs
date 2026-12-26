@@ -105,7 +105,8 @@ impl Shell {
         let mut out = ctx.run_ui(input, |ui| self.app.frame_body(ui));
         self.app.frame_ms = started.elapsed().as_secs_f32() * 1000.0;
         self.app.frames.end();
-        crate::app::viewport_watch::note(&mut self.app, &ctx);
+        let native_normal = crate::app::view::window_size::ordinary(&window);
+        crate::app::viewport_watch::note(&mut self.app, &ctx, native_normal);
         state.handle_platform_output(&window, out.platform_output.clone());
         // The window has no decorations, so the title bar the reader sees is drawn by egui and
         // its buttons arrive as viewport commands. eframe would carry them out; here it is us.

@@ -167,6 +167,7 @@ impl crate::App {
         };
         self.settings_page.diagnostics.clear();
         self.settings = settings;
+        self.sidebar_width = self.settings.sidebar_width.clamp(140.0, 480.0);
         self.settings_page.shortcut = Default::default();
         crate::i18n::set_locale(crate::i18n::resolve(&self.settings.lang));
         let mut values = crate::app::startup::config_defaults();

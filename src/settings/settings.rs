@@ -187,7 +187,20 @@ impl Settings {
                 continue;
             };
             let value = value.trim();
-            match key.trim() {
+            let key = key.trim();
+            // The width can be written with the same translated name the settings page shows.
+            // The old flat format still has to understand it; normalization stays in one table.
+            if let Some(field) = words::find(key)
+                && field.id == fields::FieldId::SidebarWidth
+            {
+                if let Ok(width) = value.parse::<f64>()
+                    && width.is_finite()
+                {
+                    fields::write(field, &mut settings, fields::Value::Number(width));
+                }
+                continue;
+            }
+            match key {
                 "font_size" => {
                     if let Ok(size) = value.parse() {
                         settings.font_size = size;

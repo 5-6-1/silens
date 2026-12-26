@@ -14,7 +14,9 @@ impl eframe::App for App {
         self.own_edges(frame);
         // Mica is a window property, so it is asked for once, from the frame that owns the window.
         self.ask_for_mica(frame, ui.ctx());
-        super::super::viewport_watch::note(self, ui.ctx());
+        let native_normal =
+            frame.winit_window().and_then(|window| crate::app::view::window_size::ordinary(window));
+        super::super::viewport_watch::note(self, ui.ctx(), native_normal);
         self.frames.begin();
         let started = std::time::Instant::now();
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {

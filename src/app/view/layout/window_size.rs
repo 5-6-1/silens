@@ -20,6 +20,40 @@ pub(crate) struct WindowState {
     pub position: Option<[f32; 2]>,
 }
 
+/// The last ordinary geometry actually observed, kept through maximize/minimize/close frames.
+#[derive(Default)]
+pub(crate) struct WindowMemory {
+    last: Option<WindowState>,
+}
+
+impl WindowMemory {
+    /// Remember proven-normal geometry. A closing frame that is not proven normal can only flush
+    /// the last good snapshot; it never replaces it with the maximized or minimized rectangle.
+    pub(crate) fn observe(
+        &mut self, current: Option<WindowState>, closing: bool,
+    ) -> Option<WindowState> {
+        if let Some(state) = current {
+            self.last = Some(state);
+        }
+        if closing { self.last } else { current }
+    }
+}
+
+#[cfg(windows)]
+pub(crate) fn ordinary(window: &winit::window::Window) -> Option<bool> {
+    use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn IsZoomed(hwnd: *mut std::ffi::c_void) -> i32;
+        fn IsIconic(hwnd: *mut std::ffi::c_void) -> i32;
+    }
+    let handle = window.window_handle().ok()?;
+    let RawWindowHandle::Win32(win32) = handle.as_raw() else { return None };
+    let hwnd = win32.hwnd.get() as *mut std::ffi::c_void;
+    // SAFETY: the handle belongs to this live window and these queries do not change it.
+    Some(unsafe { IsZoomed(hwnd) == 0 && IsIconic(hwnd) == 0 })
+}
+
 fn path() -> Option<std::path::PathBuf> {
     let settings = crate::settings::path()?;
     Some(settings.with_file_name("window.txt"))
@@ -66,7 +100,7 @@ pub(crate) fn remember(size: (f32, f32), position: Option<(f32, f32)>) {
     if let Some((x, y)) = position {
         text.push_str(&format!("x = {:.0}\ny = {:.0}\n", x, y));
     }
-    let _ = fs::write(path, text);
+    let _ = crate::configure::conf::write_atomic(&path, &text);
 }
 
 #[cfg(test)]
@@ -89,5 +123,28 @@ mod tests {
         assert_eq!(old.position, None);
         let half = parse("width = 900\nheight = 600\nx = 20\n").expect("size is still usable");
         assert_eq!(half.position, None, "half a position is never guessed");
+    }
+
+    fn place(x: f32, y: f32, width: f32, height: f32) -> WindowState {
+        WindowState { size: [width, height], position: Some([x, y]) }
+    }
+
+    #[test]
+    fn maximized_or_minimized_frames_never_replace_the_normal_geometry() {
+        let normal = place(120.0, 90.0, 900.0, 600.0);
+        let mut memory = WindowMemory::default();
+        assert_eq!(memory.observe(Some(normal), false), Some(normal));
+        assert_eq!(memory.observe(None, false), None, "a maximized frame is not written");
+        assert_eq!(memory.observe(None, true), Some(normal), "closing flushes the last good value");
+        let restored = place(300.0, 200.0, 1000.0, 700.0);
+        assert_eq!(memory.observe(Some(restored), false), Some(restored));
+        assert_eq!(memory.observe(None, true), Some(restored), "maximize then close keeps restore");
+    }
+
+    #[test]
+    fn a_first_frame_with_no_normal_geometry_never_persists_a_maximized_rectangle() {
+        let mut memory = WindowMemory::default();
+        assert_eq!(memory.observe(None, false), None);
+        assert_eq!(memory.observe(None, true), None, "nothing proven normal, nothing written");
     }
 }

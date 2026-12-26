@@ -65,3 +65,21 @@ fn english_option_codes_and_old_key_names_still_load() {
     assert_eq!(settings.lang, "en");
     assert_eq!(settings.renderer, "wgpu");
 }
+
+#[test]
+fn a_handwritten_flat_file_reads_the_localized_sidebar_width() {
+    let field = fields::ALL
+        .iter()
+        .find(|field| field.id == FieldId::SidebarWidth)
+        .unwrap();
+    for locale in i18n::ALL.iter().copied().chain(std::iter::once(Locale::En)) {
+        let word = label(field, locale);
+        let settings = Settings::parse(&format!("{word} = 300\n"));
+        assert_eq!(settings.sidebar_width, 300.0, "{word:?} in {locale:?}");
+    }
+    assert_eq!(Settings::parse("sidebar_width = 300\n").sidebar_width, 300.0);
+    assert_eq!(Settings::parse("侧栏宽度 = 9999\n").sidebar_width, 480.0, "shared upper clamp");
+    assert_eq!(Settings::parse("侧栏宽度 = 0\n").sidebar_width, 140.0, "shared lower clamp");
+    assert_eq!(Settings::parse("侧栏宽度 = abc\n").sidebar_width, 240.0, "bad number ignored");
+    assert_eq!(Settings::parse("侧栏宽度 = NaN\n").sidebar_width, 240.0, "non-finite ignored");
+}

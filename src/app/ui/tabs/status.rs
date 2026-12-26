@@ -27,7 +27,7 @@ impl App {
 
     pub(crate) fn active_uses_crlf(&self) -> bool {
         self.tabs.get(self.active).is_some_and(|doc| match doc.data() {
-            Data::Text(text) => text.crlf || text.text.contains("\r\n"),
+            Data::Text(text) => text.crlf,
             _ => false,
         })
     }

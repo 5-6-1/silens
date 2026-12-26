@@ -7,11 +7,12 @@
 /// `resize 47/s`, and a quiet window is `resize 0/s`. The count itself runs always (it is an
 /// integer compare): a stall report says how many size changes happened while the frame was late,
 /// which is what tells a drag from an idle window.
-pub(crate) fn note(app: &mut crate::App, ctx: &egui::Context) {
+pub(crate) fn note(app: &mut crate::App, ctx: &egui::Context, native_normal: Option<bool>) {
     let size = ctx.input(|input| input.viewport().inner_rect.map(|rect| rect.size()));
     let Some(size) = size else {
         return;
     };
+    let ordinary_size = (size.x, size.y);
     let size = (size.x as u32, size.y as u32);
     let mut changed = false;
     if app.viewport_size != Some(size) {
@@ -43,16 +44,27 @@ pub(crate) fn note(app: &mut crate::App, ctx: &egui::Context) {
     let now = std::time::Instant::now();
     let due = app.size_written.is_none_or(|at| now.duration_since(at).as_secs_f32() >= 1.0);
     let closing = ctx.input(|input| input.viewport().close_requested());
-    let place = ctx.input(|input| {
+    let current = ctx.input(|input| {
         let viewport = input.viewport();
-        let normal = viewport.minimized != Some(true) && viewport.maximized != Some(true);
-        let position = viewport.outer_rect.map(|rect| (rect.min.x, rect.min.y));
-        normal.then_some(position)
+        let normal = viewport.maximized == Some(false)
+            && viewport.minimized == Some(false)
+            && viewport.fullscreen.is_none()
+            && native_normal.unwrap_or(true)
+            && ordinary_size.0.is_finite()
+            && ordinary_size.1.is_finite()
+            && ordinary_size.0 >= 320.0
+            && ordinary_size.1 >= 240.0;
+        let outer = viewport.outer_rect?;
+        normal.then_some(super::window_size::WindowState {
+            size: [ordinary_size.0, ordinary_size.1],
+            position: Some([outer.min.x, outer.min.y]),
+        })
     });
-    if let Some(position) = place
-        && ((changed && due) || closing)
+    if let Some(state) = app.window_memory.observe(current, closing)
+        && (closing || (current.is_some() && changed && due))
     {
-        super::window_size::remember((size.0 as f32, size.1 as f32), position);
+        let position = state.position.map(|point| (point[0], point[1]));
+        super::window_size::remember((state.size[0], state.size[1]), position);
         app.size_written = Some(now);
     }
     if std::env::var_os("JUST_OPEN_TIMING").is_none() {

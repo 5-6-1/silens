@@ -308,7 +308,7 @@ impl App {
             return None;
         };
         let model = state.edit.editor.as_ref().map_or(doc.size(), |doc| doc.len() as u64);
-        (model != doc.size()).then(|| doc.size())
+        (model != state.file.disk_len).then_some(state.file.disk_len)
     }
 
     /// `200 × 120 · `, when the configuration shows a picture and its header says how big it is.

@@ -127,8 +127,9 @@ pub(crate) struct App {
     pub(crate) viewport_size: Option<(u32, u32)>,
     pub(crate) resizes: u32,
     pub(crate) resize_since: Option<std::time::Instant>,
-    /// When the window size was last written down, so a drag writes once a second, not per frame.
+    /// When last written (once a second), and the last proven-normal geometry.
     pub(crate) size_written: Option<std::time::Instant>,
+    pub(crate) window_memory: crate::app::view::window_size::WindowMemory,
     /// Whether the remembered size has been fitted to the screen yet (see `viewport_watch::note`).
     pub(crate) fitted: bool,
     /// Characters in the active tab, and the tab and byte length they were counted from: counting
@@ -239,6 +240,7 @@ impl App {
             resizes: 0,
             resize_since: None,
             size_written: None,
+            window_memory: Default::default(),
             fitted: false,
             chars: std::cell::Cell::new((0, 0, 0)),
             show_shortcuts: false,
