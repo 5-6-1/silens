@@ -60,7 +60,7 @@ x64；如果机器从未运行过 C/C++ 程序，还需要 Microsoft Visual C++ 
 （`VCRUNTIME140.dll`）。
 
 ```powershell
-Expand-Archive .\silens-0.2.0-windows-x64.zip -DestinationPath .\silens
+Expand-Archive .\silens-0.2.1-windows-x64.zip -DestinationPath .\silens
 .\silens\silens.exe .\README.zh-CN.md
 ```
 

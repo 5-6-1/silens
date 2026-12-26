@@ -64,7 +64,7 @@ runtime. It needs Windows 10/11 x64 and, on a machine that has never run a C/C++
 Microsoft Visual C++ 2015–2022 redistributable (`VCRUNTIME140.dll`).
 
 ```powershell
-Expand-Archive .\silens-0.2.0-windows-x64.zip -DestinationPath .\silens
+Expand-Archive .\silens-0.2.1-windows-x64.zip -DestinationPath .\silens
 .\silens\silens.exe .\README.md
 ```
 
