@@ -132,7 +132,7 @@ txt -> rust
 | `--cmd outline` | 读回 `outline<TAB><N>` + 每行 `行号<TAB>类型<TAB>文本` |
 | `--cmd outline on` / `outline off` | 显示/隐藏面板 |
 
-面板的扫描在 worker 线程上跑（ropped 文档读前 32 MB，mapping 直接读文件），帧不等它。
+面板的扫描在 worker 线程上跑（映射视图读前 32 MB，其他模式直接读文件），帧不等它。
 
 实测：
 

@@ -76,9 +76,9 @@
 
 - `Cargo.lock`：538 个包条目、497 个不同名字（含本包）；运行时直接依赖 28 个，构建期 1 个
   （`cargo tree --depth 1 --offline`，2026-12-16）。
-- `target/release/silens.exe`：约 **19 MB**（2026-12-16，Windows x64，`opt-level = "z"` + fat LTO
+- `target/release/silens.exe`：约 **19 MB**（2026-12-26 实测 19.6 MB；Windows x64，`opt-level = "z"` + fat LTO
   + strip）；设计预算 30 MB。debug 依赖树的 `target/` 体积随工具链和增量状态变化，不作为指标。
-- 工具链：stable（见 `rust-toolchain.toml`，本机 1.99.1 x86_64-pc-windows-msvc）。
+- 工具链：stable（见 `rust-toolchain.toml`，本机 1.100.1 x86_64-pc-windows-msvc（2026-12-26））。
 
 ## 审计命令
 

@@ -1,116 +1,89 @@
-# 本项目的框架
+# 配置框架
 
-一句话：**配置就是一个 trait 实现**。外壳不认识任何具体配置，只按 trait 问能力；一个画面里每个区域的显示，都能追到「谁画、数据从哪来」。
+**配置就是一个 trait 实现。** 外壳按能力询问配置，不按配置名字分支；每个区域的显示、输入和
+保存都能追到唯一的负责者。本页描述契约；文件位置以仓库现状为准。
 
-## 一、属性模型
+## 属性
 
-只有两种属性，没有第三种：
+只有两种属性：
 
 | 属性 | 能力 | 例子 |
 |---|---|---|
-| 只读（`Aspect::Render`） | 只有 `Render`：能画，不能改 | 图片、SVG、JSON、十六进制 |
-| 编辑（`Aspect::Edit`） | `Render` + `Edit`：能画，也能改 | 默认文本、只读文本、Markdown、CSV 表格 |
+| `Aspect::Render` | 能画，不能改 | 图片、SVG、JSON、十六进制、只读 |
+| `Aspect::Edit` | 能画，也能改 | 默认文本、Markdown、CSV/TSV、设置 |
 
-推论：**能编辑的一定能画，能画的不一定能编辑**。所以 `RenderConfigure` 是所有配置的基座，
-`Configure::editable()` 才是额外的那条 Edit 能力；`Aspect` 只回答「这个配置是不是也能编辑」，
-标签只有 `只读` / `编辑`。`Configure::read_only()` 是由 `aspect().edits() && !editable()`
-算出来的，不允许再单独声明一个第三布尔值。
+`Configure::editable()` 表示额外具有编辑能力；`read_only()` 由 `aspect().edits() && !editable()`
+派生，不另存第三个布尔。`Mode` 是「这一帧在哪一面」，不是第三种属性：Markdown 和 CSV 属于
+`Edit`，但默认分别开在渲染页和表格；`opens_editing()` / `opens_rendered()` 决定默认面。
 
-`Mode`（View / Edit）与属性不是一回事：`Mode` 说的是**这一次**在哪一面，
-`opens_editing()` / `opens_rendered()` 决定一个标签默认从哪一面打开：Markdown 和 CSV 是
-`Aspect::Edit`，但 Markdown 默认打开渲染页、CSV 默认打开表格。身体由配置决定，与 `Mode`
-无关；`Mode` 只往 `View::editable` / `Host::Frame::editable` 里传。
+## 契约
 
-## 二、契约
+契约在 `src/configure/dispatch/`，共五个 trait：
 
-全部在 `src/configure/`，共六个 trait：
+| 契约 | 职责 |
+|---|---|
+| `Identity` | `name()`、`aspect()`、`suit()`、`admits()`：名字、属性与接受的后缀 |
+| `RenderConfigure: Identity` | `render(&Document)`、`text()`、`loads_text()`、`is_page()`、`reads_source()`、`renders_binary()`、`parameters()`、`search()`、`act()` 等呈现与参数声明 |
+| `Configure: RenderConfigure` | `editable()`、`opens_editing()`、`key_mode()`、`syntax_field()`、`overlays()`、`document_tools()` 等编辑与外壳协作钩子 |
+| `Render` | `draw(ui, &mut View)`、`body(ui, &mut dyn Host)`、切换面、刷新、光标/输入衔接等身体操作 |
+| `Host` | 外壳交给身体的受限接口：应用命令、打开文件、切标签、通知、调参数、焦点等 |
 
-| 契约 | 关键方法 | 谁实现 |
-|---|---|---|
-| `Identity` | `name()` / `aspect()` / `suit()` / `admits()` | 八个配置 |
-| `RenderConfigure: Identity` | `render(&Document) -> Option<Box<dyn Render>>`、`text()`、`loads_text()`、`is_page()`、`reads_source()`、`renders_binary()`、`opens_rendered()`、`pixel_size()`、`parameters()`、`search()`、`act()`、`any_suffix()` | 八个配置 |
-| `Configure: RenderConfigure` | `editable()`、`read_only()`（派生）、`opens_editing()`、`key_mode()`、`syntax_field()`、`overlays(ctx, host)`、`document_tools(ui)` | 按需覆盖；`editable` 默认 false，其余有默认值 |
-| `Render` | `draw(ui, &mut View)`、`body(ui, &mut dyn Host) -> bool`、`switch_mode()`、`goto_line()`、`current_line()`、`refreshed()`、`typed(span, len)`、`wants_repaint()`、`byte_at(pos)` | 每个身体；只读页只实现 `draw` |
-| `Host` | `tab()` / `index()` / `frame()` / `apply()` / `open()` / `next_tab()` / `previous_tab()` / `notice()` / `set_parameter()` / `format_link()` / `format_picture()` / `space_action()` / `activate_tab()` / `tab_count()` / `fold()` / `plain_text_body()` | 只有 `App`（`src/app/view/layout/host.rs`） |
-| `OverlayScope` | `id()` / `card()` / `modal()` | 供配置自造浮层；当前只有类型与测试，页面卡片仍由各自页面绘制 |
+`OverlayScope` 是 `configure/rendering/overlay.rs` 里的内部浮层辅助类型，不是公开契约。
+`CONFIGURES` 是 `[&dyn Configure; 9]` 的共享引用表，顺序为 Markdown、CSV 表格、JSON、SVG、
+图片、设置、只读、默认、十六进制；常量 `SETTINGS_CONFIG = 5`、`READ_ONLY_CONFIG = 6`、
+`PLAIN_CONFIG = 7`。第一个承认后缀的配置胜出，手动选择或后缀映射可覆盖自动结果。
+所有钩子只取 `&self`；跨帧缓存放在 `App::render` 持有的 `Render` 对象里。
 
-`CONFIGURES` 是 `[&dyn Configure; 8]` 的共享引用表（顺序：Markdown、表格、JSON、SVG、图片、
-只读、默认、十六进制）。所有钩子只能取 `&self`；要跨帧保存的状态放进 `Render` 自己
-（`App::render` 里缓存一份，每帧复用）。
+## 身体的两条通道
 
-## 三、身体的两条通道
+- **只画**：`Render::draw(ui, &mut View)`。`View` 提供文档、宽度、滚动、参数、缓存、调色板
+  与命令通道；可保存跨帧渲染状态。
+- **要动手**：`Render::body(ui, &mut dyn Host)` 返回 `true` 表示这一帧由它处理。身体每帧
+  创建，一切副作用通过 `Host` 或 `Command` 回到外壳，不得直接改别的标签或写盘。
 
-- **只画** → `Render::draw(ui, &mut View)`。`View` 递上文档、宽度、滚动、参数、缓存、调色板、命令通道。适合需要跨帧状态的画者（缓存、语法主题）。
-- **要动手** → `Render::body(ui, &mut dyn Host)`，返回 `true` 表示「我画完了」。每帧新建，所以不存跨帧状态；一切需要通过 `Host` 回到外壳（应用动作、开文件、切标签、通知、调参数、交给默认文本身体）。外壳的 `body()` 先问配置；配置不接（`false`）时才走只画分支。
+写反了通常不是编译错误，而是丢状态、借用冲突或一帧里重复应用输入。
 
-写反了不是编译错误，而是丢状态或和借用检查器打架。
+## 一个画面归谁
 
-## 四、一个画面里各块归谁
+| 区域 | 负责者 |
+|---|---|
+| 窗口边框带、Mica 遮罩 | 外壳 `app/ui/chrome/` 与 `theme::band()` |
+| 标签条、主菜单（目录/文件/编辑/视图）、配置胶囊、`?` | 外壳 `app/ui/` |
+| 快捷工具槽、文档命令槽 | 外壳给位置，配置通过 `document_tools()` 自报命令 |
+| 侧栏大纲 | 外壳画框与拖拽；条目录由配置的渲染器填充 |
+| 正文、正文滚动 | 选中配置的身体；滚动状态归外壳 |
+| 底部条与提示/输入行 | 默认文本配置 `configure/plain/`（包括配置、换行、编码胶囊） |
+| Space / `g` / `:` / 选择器 / 寄存器等浮层 | 各自配置；默认文本的在 `configure/plain/overlay/` |
+| 设置卡片、目录、草稿保存 | 设置配置 `configure/conf/` 与 `app/ui/settings_*.rs`，使用通用文档与表单控件 |
+| 未保存确认、通知、查找卡片、模态外壳 | 外壳 |
 
-| 区域 | 画者 | 数据 |
-|---|---|---|
-| 窗口边框带、Mica 遮罩 | 外壳 `app/ui/chrome/frame.rs` + `theme::band()` | 主题包 |
-| 标签条 | 外壳 `app/ui/tabs/tabs.rs` | `App::tabs` / `active` |
-| 菜单条（目录/文件/编辑/视图） | 外壳 `app/ui/menu*.rs` | `Action` |
-| 快捷工具槽 | 外壳 `app/ui/chrome/toolbar.rs` | 设置 `tools` |
-| 文档命令槽（如 Markdown 的 `H1 ≡ B I S \` 链接 ▦`） | **配置**：`app/ui/menus/menu_strip.rs` 调 `CONFIGURES[cfg].document_tools(ui)` | 配置自己 |
-| 配置胶囊（`Markdown 编辑`）、`?` | 外壳 | `resolved_config()` + `aspect().label()` |
-| 侧栏大纲 | 外壳画框；条目**由配置的渲染器填充** | `state.view.outline` |
-| 正文 | **配置**的身体 | `Doc` 字节 + `Host::frame()` |
-| 滚动条 | 外壳 | `state.view` |
-| 底部条（位置/编码/EOL/字节/字符数/配置名/模式） | 默认文本身体 `configure/plain/strip.rs` | 位置 ← 文档/Helix 状态；配置名与换行/编码胶囊可点 |
-| 底部提示/输入行（`/` `:` `"`、pending） | `configure/plain/hints.rs` + `configure/plain/keys/core/helix_gate.rs` | 默认文本配置 |
-| 浮层：Space / `g` / `:` / picker / 寄存器 / match | 默认文本配置 `configure/plain/overlay/overlays.rs`（由 `plain/body.rs` 调用） | `Host::space_action` |
-| 浮层：链接/图片对话框 | `MarkdownConfigure::overlays()`，内容在 `configure/markdown/inline/side.rs` 与 `picture.rs` | `Host::format_link` / `format_picture` |
-| 未保存确认、快捷键总览、查找卡片 | 外壳 | 外壳（永不外移） |
-| 通知条、忙状态 | 外壳 | 外壳 |
+设置不是独立页面：任意 `.conf` 都能选用设置配置，其缓冲、草稿、保存路径与其他文档共用同一套
+文档模型。`is_settings_tab` 只用于「这是不是程序自己的设置文件」的语义（例如全局设置重载），
+不得用它决定是否读取编辑器缓冲、是否转卡片或保存到哪。
 
-## 五、事件顺位
+## 事件顺序
 
-`src/app/ui/chrome/frame.rs::frame_body`：**配置浮层 → 配置身体 → 外壳浮层**。
-`configuration_overlays` 调活动配置的 `overlays()`；它返回 `true` 表示有 modal，身体这一帧不画。
-外壳自己的层（查找卡片、通知、未保存确认等）在身体之后画。
+`app/ui/chrome/frame.rs::frame_body` 每帧按 **配置浮层 → 配置身体 → 外壳浮层** 执行。
+配置的 `overlays()` 返回 `true` 表示有模态，身体本帧不画；查找、通知、未保存确认等外壳浮层
+总在身体之后。打开的文档缓冲区是普通编辑、设置卡片、切配置与保存的唯一来源；不得从磁盘重读
+旧文本覆盖未保存内容，也不得把 `Doc::dirty` 写回成磁盘状态。
+`app/view/render/render.rs` 将每帧的 `Command` 队列排空并交回外壳，需要重绘时主动请求。
 
-## 六、守卫（违约即红）
+## 守卫
 
-主要在 `src/configure/dispatch/aspect_tests.rs` 与各配置模块的测试里：
+契约测试在 `src/configure/dispatch/aspect_tests.rs`、`handlers_tests.rs` 与各配置测试中：
 
-1. `the_shell_never_comparates_a_configuration_name`：`src/app/**.rs` 不许出现 `== "Markdown"` / `!= "Markdown"`。
-2. `the_shell_names_no_configuration_module`：`src/app/` 的非测试代码不许提 `"Markdown"` 或 `markdown_`。
-3. `the_formatting_strip_lives_with_the_markdown_configuration`：`configure/markdown/document/toolbar.rs` 必须存在，`app/ui/markdown_toolbar.rs` 不许存在。
-4. `the_link_dialog_lives_with_the_markdown_configuration`：`configure/markdown/inline/side.rs` 必须存在，`app/view/markdown_side.rs` 不许存在。
-5. `the_plain_configuration_offers_its_own_body`：默认配置必须从 `render()` 交出身体。
-6. `the_strip_lives_with_the_plain_configuration`：底部条在 `configure/plain/strip.rs`，`app/ui/status_strip.rs` 不许存在。
-7. `the_renderer_path_has_no_buffer_knowledge`：渲染路径里不许出现 `ensure_buffer`。
-8. `the_input_gate_lives_with_the_plain_configuration`：输入门在 `configure/plain/input.rs` + `apply.rs`，`app/view/viewer_input.rs` 与 `viewer_apply.rs` 不许存在。
-9. `the_shell_has_one_body_path`、`the_text_body_does_not_know_any_configuration_by_name`、`the_menu_bar_asks_the_configuration_for_its_commands`：身体分发与文档命令槽只问 trait。
+1. 外壳不比较配置名字，不点名具体配置模块。
+2. 工具栏、链接对话框等留在家配置目录，不搬到 `app/ui/`。
+3. 默认文本配置给出自己的身体，输入门与底部条住在 `configure/plain/`。
+4. 渲染路径不持有或重建文档缓冲区。
+5. 身体分发与命令槽只问 trait；九项注册配置能力齐全。
+6. 设置配置与普通文档遵守同一条缓冲/草稿/保存路径；按字段名或文件名写死控件的回归由设置测试阻止。
 
-## 七、目录
+## 加一个配置
 
-```
-src/configure/          契约与配置
-  mod.rs                CONFIGURES 注册表、Identity/RenderConfigure/Render
-  edit.rs               Configure（仅编辑配置多出来的钩子）
-  aspect.rs             只读 / 编辑
-  host.rs               Host、TabRef、Frame
-  overlay.rs            OverlayScope
-  runtime/command.rs            Command、Align
-  traits.rs             契约本体
-  plain/                默认配置：body/apply/input/pointer/render/strip/hints/keys/overlays
-  markdown/             Markdown 配置（map/page/flow/table/toolbar/side/picture…）
-  csv.rs csv_cells.rs json.rs svg.rs image.rs image_size.rs text.rs hex.rs hex_select.rs
-src/app/                App 状态与文本绘制库
-  view/                 render.rs（选身体）、host.rs（唯一 Host）、viewer_* 绘制、links、places
-  ui/                   chrome、菜单、状态、浮层调用、查找条
-  edit/ find/ control/
-src/text/               字体、语法、数据图片、渲染后端
-src/theme/              调色板、主题包
-src/i18n/               本地化目录
-```
-
-## 八、加一个配置要做的四件事
-
-1. 实现 `Identity` + `RenderConfigure`（交出身体）。
-2. 若要可编辑，再 `impl Configure` 并覆盖 `editable() -> true`、需要时 `opens_editing()` / `key_mode()`。
-3. 需要工具条/键位/浮层时，覆盖 `document_tools` / `key_mode` / `overlays`。
-4. 注册进 `CONFIGURES`，并给它写一条「外壳不认名字」的用例。
+1. 实现 `Identity` 与 `RenderConfigure`，声明接受的后缀、是否可编辑、参数与呈现方式。
+2. 需要编辑时实现 `Configure`，覆盖 `editable() -> true` 以及需要的 `opens_editing()`、`key_mode()`。
+3. 工具条或浮层通过 `document_tools()`、`overlays()` 返回；资源与解析归属该配置。
+4. 注册到 `CONFIGURES`（同步常量索引与文档的配置清单），补「普通文件可选它」、外壳不认名字、
+   渲染/编辑/保存往返的测试。不要为某一个文件名或语言写特判。

@@ -6,7 +6,7 @@ Zed 的 `text::Buffer`（rope），只排版可见行；折行关闭（默认姿
 ## 环境
 
 - 机器：Intel Arc，200% 缩放，Windows 11
-- 构建：`cargo build --release`，exe 约 18.4 MB（2026-12，30 MB 预算内；旧数字 12.6 MB 已过时）
+- 构建：`cargo build --release`；表中的数字是当时的测量快照，exe 大小随提交变化（0.1 后期约 19.6 MB，0.2 重建后大小以实际产物为准）。复测请在相同条件下记录新日期，不要沿用旧数字当现状。
 - 工具链：stable（`[profile.release]` 用 `opt-level = "z"` + fat LTO + strip）
 
 ## 三个样本

@@ -4,9 +4,9 @@
 [Helix](https://helix-editor.com) does. This file says what matches `hx 25.07.1`, what is
 simplified, and what is deliberately absent, section by section against `hx --tutor`.
 
-The rule used throughout: the cursor in normal mode **is** a one-character selection, `w`/`b`/`e`
-extend that selection, and `d`/`c`/`y` act on it. A key that only moves a bare caret would be
-wrong here even if it looks familiar from vim.
+The rule used throughout: a normal-mode cursor is a zero-width range drawn as a block over one
+character. `w`/`b`/`e` extend from the anchor, and `d`/`c`/`y` act on the resulting range. A key
+that only moves a bare caret looks familiar from Vim but is not the Helix model.
 
 ## Matches hx
 
@@ -62,7 +62,7 @@ hx 的状态栏是两行：一行说状态，一行放还没凑齐的按键。�
 - 右侧数选区，写法照抄 hx 的 `render_selections`（`helix-term/src/ui/statusline.rs:333-347`）：
   只有一个选区时写 `1 sel`，多个时写 `主序号/总数 sels`（例如 `CC` 之后是 `3/3 sels`）。主序号是
   把主选区和 `others` 按文档顺序排回去后的位置，所以 `,`（只留主选区）会回到 `1 sel`。
-- 还没凑齐的按键（计数 `3`、计数加前缀 `2g`、`m`/`ms`、`"`）画在**状态栏中间**（`status_strip.rs` 的
+- 还没凑齐的按键（计数 `3`、计数加前缀 `2g`、`m`/`ms`、`"`）画在**状态栏中间**（`configure/plain/strip.rs` 的
   `painter().text(status.center(), …)`，用强调色）；输入行本身（`:`、`/`、`?`、`select:`、`split:`、
   `keep:`、`remove:`、`file:`）画在状态栏上方那一行的左边缘（`src/configure/plain/hints.rs`），提示句子右对齐。
   这一行空着时也保留（`theme::PROMPT_H` + `PROMPT_GAP`），否则打字中途出现会把正文顶一下；两张条带合起来
@@ -180,15 +180,11 @@ Ctrl-A / Ctrl-X——它们不携带文本，翻译器的字符表看不到，�
 以普通键事件到达）。现在这两类事件也进 chord 表：`Event::Cut` 是 `Ctrl-x`，`Event::Copy` 是
 `Ctrl-c`。
 
-同一件事的另一半：经典编辑器的 Ctrl 快捷键表在 helix 模式下不再整行关闭，而是逐键让出
-（`src/app/ui/menus/actions.rs::handle_keys` 的 `classic(...)` 问 `src/configure/plain/keys/helix_owns.rs`）。
-hx 自己绑定过的键归 hx——`C-f`/`C-b` 翻页、`C-u`/`C-d` 半页、`C-o`/`C-i` 跳转表、`C-a`/`C-x` 数字、
-`C-c` 注释，插入态另有 `C-w`/`C-d`/`C-r` 一组——其余的保存、快速打开、新建、重命名、关闭、撤销
-照常生效。整行关掉的那段时间里 helix 用户连保存键都没有，保存、打开、新标签只能走 `:` 与菜单，
-那是陷阱不是模式。
-
-唯一被两边共用的是 `Ctrl-S`：hx 的 `save_selection` 仍然把当前选区压进跳转表，窗口的保存同时
-发生——一个只记位置，一个只写字节，不会互相破坏。`C-o` 因此仍能回到 `gg`、`G`、`:行` 推入的点。
+同一件事的另一半：Helix 模式下经典编辑器的窗口级 Ctrl 快捷键表整行不启用，没有逐个放行的名单。
+hx 自己绑定的 Ctrl 键由 Helix 翻译器实现：`C-f`/`C-b` 翻页、`C-u`/`C-d` 半页、`C-o`/`C-i`
+跳转表、`C-a`/`C-x` 数字加减、`C-c` 注释、`C-s` 把当前选区压进跳转表（`save_selection`，不是保存）。
+插入模式使用 hx 自己的 Ctrl 键表。因此 `C-w` 不关标签，`C-z` 不撤销，`C-s` 不保存；保存用 `:w`
+或菜单。这与 hx 一致，而不是把经典快捷键附加到 Helix 模式上。
 
 两处刻意的取舍：
 
@@ -455,7 +451,7 @@ hx 的 `C` 是 `copy_selection_on_next_line`：把当前选区原样复制到下
 `primary_index` 指向主选区的副本，所以光标跟着往下走，`A-,` 删掉的也是最后一行那个选区。
 （`C ,` 实测把 `Z` 留在第二行，`C C A-,` 留下前两行的 `Z`。）
 
-pty 实测（`/home/someone/hxpty.py`，`one\ntwo\nthree\n`）：`C` 本身不动文本；`C d` 得到
+pty 实测（hx PTY 实测，`one\ntwo\nthree\n`）：`C` 本身不动文本；`C d` 得到
 `ne\nwo\nthree\n`（两个光标各删一个字符）；`C C d` 得到 `ne\nwo\nhree\n`（三个光标）；
 `v l C d` 得到 `e\no\nthree\n`（两字符的选区被复制下去，一起删）。
 
@@ -513,7 +509,7 @@ hx 的块状光标只有一个样子：选中一个字符时，那块就是光�
 `no selections remaining`），`merge_selections` 并成一个跨所有选区的范围，
 `merge_consecutive_selections` 只并 `prev.to() == curr.from()` 的相邻选区。
 
-实测（`/home/someone/hxpty.py`；`i Z Esc` 会在每个光标处写一个 `Z`，所以从存盘内容就能看出有几个选区）：
+实测（hx PTY 实测；`i Z Esc` 会在每个光标处写一个 `Z`，所以从存盘内容就能看出有几个选区）：
 
 | text | keys | 之后 |
 |---|---|---|
@@ -643,7 +639,7 @@ hx 的 `s` 是 `select_regex`：它在**每个现有选区内部**跑一次正�
 提示行上的模式每敲一个字符就在当前选区上重算一次（hx 的 `PromptEvent::Update`），`Esc` 把
 选区还原成打开提示时的样子（hx 的 `snapshot`），非法正则则保留选区并在同一行给出 `regex` 的报错。
 
-pty 实测（`/home/someone/hxpty.py`，键之间用空格分开，回车写作 `Enter`）：
+pty 实测（hx PTY 实测，键之间用空格分开，回车写作 `Enter`）：
 
 | text | keys | 之后 |
 |---|---|---|
@@ -778,7 +774,7 @@ hx 的前缀键会弹一张 bordered 卡片，列出"还能按哪些键"，每�
 在 helix 模式里是 hx 的 `save_selection`（把这个位置压进跳转列表），保存只走 `:w`。
 
 **`ge` 是末行；`G` 是 `goto_line`，前面必须有计数**：官方 keymap 里 `G` 是 `goto_line`，
-裸按什么都不做（实测在 hx 25.07.1 上确实无动作，`D:\helix-learn\tutorial.md` 记的就是这一条）。
+裸按什么都不做（hx 25.07.1 实测无动作）。
 这里 `2G` 跳第 2 行，裸 `G` 停在原地；`ge` 是 `goto_last_line`。
 `ge` 落在**最后一行有字的那一行**的行首——文件以换行结尾时文本模型里还多一个空行，hx 不停在那儿
 （实测 `1⏎2⏎3⏎` 上 `ge` 再 `xd` 剩 `1⏎2⏎`）。这一版照此实现（`helix_motion.rs::last_line_start`）。
@@ -825,23 +821,6 @@ hx 的 `Space f` 打开自己的文件选择器（`file_picker`）：一张卡�
 实现在 `src/configure/plain/keys/interface/helix_picker.rs`（`open` / `keys` / `show` / `take` / `start_dir`），由
 `src/configure/plain/keys/core/helix_gate.rs` 接管按键和提示行，`src/configure/plain/body.rs` 每帧画卡并把 `take` 到的路径交给
 `App::open`；用例在 `src/configure/plain/keys/interface/helix_picker_tests.rs`。
-
-## 验收后的一轮修正（hx 实测对照）
-
-- `b` / `B` 的块光标：范围是反向的（`b` 之后 anchor 6、head 4），文档只存一个 anchor 和一个 caret，
-  `helix_apply::sync` 现在把 caret 放在范围的 head 端，所以块画在词首而不是词尾；正向范围仍按 hx 的
-  `cursor() = prev_char(head)` 左移一格。
-- `X`（`extend_to_line_bounds`）按 `Range::line_range` 的规则取行：行的判定用 `prev_char(to)`，所以
-  `XX == X`、`xX == X`（实测三种都只删一行）。`x`（`select_line_impl`）带计数，`3x` 选三行。
-- `v j` / `v k` 的宽度：hx 的竖直运动把块停在落点上，扩展时远端在落点后一格（`v j` 在 `a\nb\nc` 上覆盖
-  `a\nb`），向上扩展则保留 head、把 anchor 移到落点行。
-- `J` / `Alt-J` 一起改写成 `join_selections_impl` 的移植：每个行折替换成「行尾 + 下一行行首空白」→ 一个
-  空格（下一行全是空白时不加空格），首行自己的尾随空白保留（`a  \n  b` 合出 `a   b`）。以前 `J` 会把
-  下一行整行删掉。
-- 插入模式下 `Esc` 一定回普通模式：`helix_run::keys` 以前把所有 `Event::Key` 都放在 `!inserting` 后面
-  读，`Esc` 因此永远读不到；现在 `Esc` 不受这个门控（补全卡自己吃 `Esc` 时也会调
-  `helix_run::leave_insert`）。`Ctrl-a` / `Ctrl-x` 两个都在（`helix_chords` 的 `Key::A` / `Key::X` +
-  ctrl）。
 
 ## 插入模式：hx 的 `[insert]` 表
 
@@ -976,40 +955,3 @@ reach the abandoned branch and this port's cannot; walking the kept changes work
   was parked.
 - `src/configure/plain/keys/interface/helix_multi_tests.rs` — `C` copies onto the next line, `d` acts at every selection, and
   `,` drops the copies.
-
-## helix 模式的 Ctrl 行整行归 hx（`c1c2259`）
-
-hx 的键位是自成一体的：它没有「窗口快捷键」，`C-z` 不是撤销、`C-w` 不是关标签、`C-o` 不是开文件，
-保存也没有快捷键（`C-s` 是 `save_selection`，把当前位置压进跳转列表，保存要打 `:w`）。
-
-这一版此前把窗口快捷键整行接在后面，再用一张 `helix_owns` 名单给它挖洞，于是名单里漏掉的
-键就漏进了窗口：`C-z` 会撤销、`C-w` 会关掉正在读的文件、`C-o` 会弹打开文件、`C-s` 会落盘。
-现在 `src/app/ui/menus/actions.rs` 的 `classic` 闭包在 helix 模式下整行关掉，`helix_owns.rs` 删除；
-hx 自己绑的键在 `helix_chords.rs` / `helix_page.rs` 里各自实现，本来就不走那条闭包：
-
-| 键 | hx 的命令 | 这里 |
-|---|---|---|
-| `C-a` / `C-x` | `increment` / `decrement` | `Chords::bump` |
-| `C-o` / `C-i` | `jump_backward` / `jump_forward` | `Chords::jump` |
-| `C-s` | `save_selection` | `Chords::save_selection` |
-| `C-c` | `toggle_comments` | `Chords::comment` |
-| `C-b` `C-f` `C-u` `C-d` | 整页/半页 | `helix_page.rs` |
-| `z j` / `z k`（视图模式） | `scroll_down` / `scroll_up`（滚一行，光标不动） | `Pending::View` → `Step::ScrollView` → `src/app/view/viewer_input/viewer_scroll.rs` |
-| `z c` `z o` `z a` `z M` `z R` | `fold_close` / `fold_open` / `fold_toggle` / `fold_close_all` / `fold_open_all` | `Step::Fold(FoldOp)` → `helix_fold.rs` 停一辆请求 → `overlays.rs` 交给 `Host::fold` → `App::fold_op`（`src/app/edit/folds/folds_ops.rs`）；`z M` 走 `Folds::fold_every_block`（`folds_bulk.rs`），只折最外层，读者自己折内层会在展开外层时原样回来 |
-| `z t` `z z` `z b` `z m` | `align_view_top/center/bottom/middle` | 按键被吞掉，还不对齐（未做：要一个「按绝对行设滚动位置」的入口，`viewer_scroll::place` 还没开放给它） |
-| `C-z` `C-w` `C-o`(文件) `C-s`(保存) `C-t` 等 | **没有** | 什么都不做 |
-
-**`C-e` / `C-y` 不是 hx 的键。** 官方 keymap 里 `C-e` 只出现在 Prompt 段（移到提示行尾），
-滚动归视图模式 `z`/`Z`；`Z` 是粘住不退出的一版，这里两种 prefix 都当一次性的（`Z` 的粘住未做）。
-这条是 2026-12-04 对照 `https://docs.helix-editor.com/keymap.html` 时发现的，早先那版把它当成
-`scroll_down`/`scroll_up` 实现错了，已撤回。
-
-`C-w` 在 hx 里是窗口模式；这一版没有分屏，所以它和其余没实现的键一样安静。
-
-## 点击与选区是同一真相（`c1c2259`）
-
-页面画的是 hx 的选区（`helix_state::caret`/`selection`），缓冲区的 caret 只是执行者的记事本。
-此前鼠标按下只动缓冲区，于是"点完光标没动、但按 `j` 却从点击处走"——视觉与实际分家。
-现在 `src/configure/plain/pointer.rs` 的三处入口（双击选词、右击落点、普通按下/拖动）都先请
-`helix_state::place_pointer` / `place_span` 改选区，只有 helix 翻译器不在时（非 helix 键位、
-或已渲染页）才回落到 `doc.move_caret`。用例在 `src/gui/chrome/gui_pointer_truth_tests.rs`。

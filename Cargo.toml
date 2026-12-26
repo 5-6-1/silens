@@ -1,14 +1,13 @@
 [package]
 name = "silens"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 description = "A lightweight native viewer and editor for text, containers and binaries."
 license = "GPL-3.0-or-later"
 readme = "README.md"
 publish = false
 
-# GUI shell. glow instead of the default wgpu backend: measured ~0.4 s faster to
-# first frame and far less memory (see docs/bench-baseline.md).
+# GUI shell. Both wgpu (default) and glow backends are compiled in; see the note below.
 [dependencies]
 # The text model: rope, anchors, transactions, undo, change notifications.
 # Vendored from Zed (see vendor/zed/README.md for provenance and licence).
@@ -145,5 +144,5 @@ opt-level = 3
 # right-to-left rows need two small additions inside it: `mirror_rows` and `visual_x`.
 epaint = { path = "vendor/epaint" }
 # The CPU rasterizer ships compiled against egui 0.37 and has no 0.38 release, so it is vendored
-# here and ported (see docs/handoff.md 第四十五节).
+# here and ported to the current egui version.
 hdrshot-egui-backend = { path = "vendor/hdrshot-egui-backend" }

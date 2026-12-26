@@ -58,9 +58,8 @@ pub(crate) fn is_pure_rtl(text: &str) -> bool {
 
 /// One stretch of a paragraph that is drawn as a unit: a byte range of the *logical* text at one
 /// embedding level.
-/// Not called outside the tests yet: the painter reads this once epaint lets a shaped run's glyphs
-/// be re-ordered (see `docs/handoff.md`, 第四十二节). The table is the half that does not depend on
-/// that, and it is tested.
+/// The painter can consume this once epaint lets a shaped run's glyphs be re-ordered. The table is
+/// the half that does not depend on that, and it is tested.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) struct Run {

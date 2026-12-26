@@ -1,8 +1,8 @@
 # silens 的代码结构
 
 这份文档只讲「谁负责什么、边界在哪、哪些是刻意的」。判断代码是否放错文件时，先看这里。
-行数、测试数、体积会变；这里不抄具体数字，见 `docs/bench-baseline.md`、`docs/dependencies.md`
-和 `docs/handoff.md`。
+行数、测试数、体积会变；性能数字见 [bench-baseline.md](bench-baseline.md)，依赖见
+[dependencies.md](dependencies.md)。
 
 ## 一句话
 
@@ -10,9 +10,10 @@
 文本身体是 `app/view/glide/viewer.rs` 的统一视图；页面身体（Markdown、CSV、JSON、SVG、图片等）
 由各自的配置实现。输入、绘制、保存都只有各自的入口。
 
-存储只有一种：`vendor/zed` 里的 `text::Buffer`（rope + 锚点 + 事务 + 撤销）。`app/edit/document/doc.rs`
-是它的一层适配，把字节偏移换成绘制需要的字符列。大文件（≥ 32 MB）用 `mmap` 的只读映射，
-不整篇进 rope。
+编辑模型只有一种：`vendor/zed` 里的 `text::Buffer`（rope + 锚点 + 事务 + 撤销）。`app/edit/document/doc.rs`
+是它的一层适配，把字节偏移换成绘制需要的字符列。大文件（≥ 32 MiB）先以 `mmap` 只读映射打开；
+默认 `auto_load_large = true` 时在约 350 ms 的空闲输入后整篇读入编辑器（受内存护栏约束）。
+设为 `false` 或选择只读配置时，文件保持在映射窗口中，不整篇进 rope。
 
 ## 模块图
 
@@ -118,10 +119,11 @@ Markdown 页面是另一扇门：`configure/markdown/page/page_keys.rs::keystrok
 
 ## 配置与身体
 
-八个配置在 `CONFIGURES: [&dyn Configure; 8]` 注册，顺序为 Markdown、表格、JSON、SVG、
-图片、只读、默认、十六进制；第一个承认后缀的配置胜出。一个文件用哪个配置的顺序是：
+九个配置在 `CONFIGURES: [&dyn Configure; 9]` 注册，顺序为 Markdown、表格、JSON、SVG、
+图片、设置、只读、默认、十六进制；`suit` 声明配置接受哪些后缀。一个文件用哪个配置的顺序是：
 标签上读者手动选定的配置（`edit_config` / `view_config`），再是后缀的手动映射，
-最后才是打开路径的自动解析：**大小优先**（≥ 32 MB → 只读），按后缀默认，最后默认文本。
+最后才是打开路径的自动解析（后缀默认，再回退默认文本）。「设置」与其他配置使用同一套选择、
+渲染与保存流程；大文件的只读状态是文档属性，不再由配置名或文件大小在渲染层单独判断。
 
 契约与钩子见 `docs/framework.md`，重要的是：
 
@@ -135,8 +137,9 @@ Markdown 页面是另一扇门：`configure/markdown/page/page_keys.rs::keystrok
 
 ## 大文件与后台任务
 
-- `READ_ONLY_BYTES = 32 MB`：打开即只读，走映射与窗口；状态栏与提示行说明原因。
-  用户可在提示里请求整篇载入（受内存护栏限制），那是显式操作，不是默认路径。
+- `READ_ONLY_BYTES = 32 MiB`：打开时先走只读映射与窗口；状态栏与提示行说明原因。
+  `auto_load_large = true`（默认）时，约 350 ms 无输入后自动请求整篇载入（受内存护栏限制）。
+  `auto_load_large = false` 时保持只读映射；选择只读配置也会保持只读。
 - 长行按 `LINE_CAP`（20 000 字符）截断测量；宽字符、换行索引、超大文件滚动都按切片做。
 - 后台任务只有 `app/control/` 的一种形状：起任务、报进度、可取消、结果落在同一个消息
   通道里；窗口不等待它完成再画下一帧。
@@ -164,8 +167,8 @@ Markdown 页面是另一扇门：`configure/markdown/page/page_keys.rs::keystrok
   夹具的用 `tests/fixtures/`。
 - `src/text/`、`src/text/layout/encoding.rs` 等有库级单测；`cargo test --locked` 是唯一门禁，
   fmt 与 clippy 见 `docs/conventions.md`。
-- 屏幕上的观感问题（菜单宽度、缺字、箭头位置）不能只靠模型测试；能截图的用软件外壳
-  或帧级测试补黄金守卫，见 `docs/handoff.md` 里的抓图方法。
+- 屏幕上的观感问题（菜单宽度、缺字、箭头位置）不能只靠模型测试：优先补帧级/几何测试，
+  并在真实窗口中确认实际效果。自动化点不到的原生交互应明确标为待人工验证，不能写成已验过。
 
 ## 已知取舍与不为
 
@@ -175,5 +178,5 @@ Markdown 页面是另一扇门：`configure/markdown/page/page_keys.rs::keystrok
   驱动不可用时回退到 `--software` 的 CPU 外壳（`hdrshot-egui-backend` + `softbuffer`）。
 - **单实例不阻止但只有一个可被驱动**：后启动者拥有 `control.txt`，先启动者 2 秒后重读并让出，
   见 `docs/install.md`。
-- 历史决策与踩坑记录在 `docs/handoff.md`（编号追加，旧名称保留原样）；现状以代码与
-  `cargo test` 为准，文档与代码冲突时先改代码再改这里。
+- 文档描述现行契约，不按时间追加工作日志；决策理由放 [decisions/](decisions/README.md)，历史测量
+  要注明日期与条件。文档与代码冲突时，先确认真实行为，再在同一个改动中修正两者。

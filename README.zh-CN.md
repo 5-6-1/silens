@@ -2,57 +2,53 @@
 
 [English](./README.md) | [简体中文](./README.zh-CN.md)
 
-轻量、原生的文本与文件查看器、编辑器。纯 Rust（egui / eframe），不使用 WebView。
+轻量、原生的文本与文件查看器、编辑器。使用 Rust 与 egui/eframe，不使用 WebView。
 
-它面向纯文本工作：代码、配置、日志与 Markdown。Markdown 文件以渲染页打开，并可就地编辑
-源码；CSV/TSV 文件以可编辑表格打开。JSON、SVG 与图片各有只读视图；其他二进制文件可按
-十六进制查看；目录以及 zip 等归档文件可按成员列表浏览。Office 文档不会被解析或预览。
+silens 面向纯文本工作：代码、配置、日志与 Markdown。Markdown 以渲染页打开，可就地编辑源码；
+CSV/TSV 以可编辑表格打开。JSON、SVG 与图片有只读视图，其他二进制文件可按十六进制查看，文件夹
+与 zip 等归档按成员列表浏览。Office 文档不会被解析或预览。
 
-> **状态：** 查看器与编辑器均已实现。只有一扇窗口、一组标签，入口只有「一个文件」或
-> 「一个文件夹」两种。标签按当前配置呈现在对应面：纯文本、Markdown 与 CSV 可编辑，
-> JSON、SVG、图片与十六进制视图只读。达到大文件阈值的文件通过内存映射只读打开，而不是
-> 整份载入。Helix 键位模式、折叠、折行、查找、会话与崩溃快照都已就绪，另有 `--cmd`
-> 控制通道，以及建立在同一组命令之上的 `--mcp` 服务器。Helix 键位移植遵循
-> `hx 25.07.1`；一致之处与有意未做的部分见
-> [`docs/helix-parity.md`](./docs/helix-parity.md)。
+> **状态：** 0.x 早期预览，当前为 0.2 系列。编辑器可以用于日常工作，但格式、配置和行为仍可能在
+> 小版本之间变化，重要文件请保留另一份副本。查看与编辑、标签、Helix 键位模式、折叠、折行、查找、
+> 会话、崩溃快照、`--cmd` 与 `--mcp` 都已实现。没有扩展名或带受支持后缀的文件都可以手动选择
+> 配置；「设置」是任意 `.conf` 文件都可选用的普通配置。
 
 ## 安装
 
-分发包是一个 zip：解压后运行 `silens.exe`。没有安装器、没有服务、没有捆绑运行时。需要
-Windows 10/11 x64；如果机器从未运行过 C/C++ 程序，还需要 Microsoft Visual C++
-2015–2022 可再发行组件（`VCRUNTIME140.dll`）。设置、备份与控制文件位于
-`%APPDATA%\silens\`，旧版的恢复快照位于 `%LOCALAPPDATA%\silens\recovery\`。可以同时打开
-两个窗口，但 `--cmd`/`--mcp` 只驱动最后启动的那个。完整说明以及卸载方法见
-[`docs/install.md`](./docs/install.md)。
+分发压缩包含 `silens.exe`，解压即可运行。没有安装器、服务或捆绑的运行时。需要 Windows 10/11
+x64；如果机器从未运行过 C/C++ 程序，还需要 Microsoft Visual C++ 2015–2022 可再发行组件
+（`VCRUNTIME140.dll`）。设置、备份和控制文件位于 `%APPDATA%\silens\`，旧版恢复快照位于
+`%LOCALAPPDATA%\silens\recovery\`。可以开多个窗口，但 `--cmd`/`--mcp` 只驱动最后启动的那个。
+安装、数据位置与卸载方法见 [`docs/install.md`](./docs/install.md)。
+
+## 大文件
+
+达到 32 MiB 的文件先用只读内存映射打开。默认 `settings.auto_load_large = true` 时，短暂空闲
+（约 350 ms 无输入）后 silens 会整份读取文件，在内存护栏允许时转为可编辑文档；设为 `false`
+则保持只读的映射视图，手动选择只读配置也有同样效果。大文件模式是为了保持响应，并不承诺任意大小
+的文件都能放入内存。
 
 ## 构建与运行
 
-需要 stable Rust 工具链（版本固定在 `rust-toolchain.toml`）。
+需要 `rust-toolchain.toml` 固定的 stable Rust 工具链。
 
 ```powershell
 .\scripts\run.ps1        # 调试构建并运行
 .\scripts\release.ps1    # 优化构建，并按 30 MB 预算打印二进制大小
-```
-
-直接使用 cargo 也可以：
-
-```powershell
-cargo run
+cargo run                # 也可直接使用 cargo
 cargo build --release
 ```
 
-## 质量门禁
+## 检查
 
-一条命令，零警告：
+提交改动前请运行仓库门禁：
 
 ```powershell
 .\scripts\check.ps1
 ```
 
-它会运行 `cargo fmt --check`、`cargo clippy --all-targets --locked -- -D warnings` 与
-`cargo test --locked`。加 `-Fix` 改为格式化而不是检查，加 `-SkipTests` 跳过测试做快速检查。
-
-等价的原生命令：
+它依次检查格式、以警告即错误运行 Clippy 并运行测试；`-Fix` 会格式化而不是只检查，`-SkipTests`
+跳过测试。等价的原生命令：
 
 ```powershell
 cargo fmt --check
@@ -60,61 +56,55 @@ cargo clippy --all-targets --locked -- -D warnings
 cargo test --locked
 ```
 
-GitHub Actions 在 `windows-latest` 上对每次推送到 `main` 和每个拉取请求运行同一套门禁
-（`.github/workflows/ci.yml`）。当前门禁通过；每次提交前要保持这一点。测试套件约 1,500 个
-用例，覆盖库与二进制目标；仅有两个基准测试被忽略。`src/runtime/limits_tests.rs` 也是测试的一部分，
-因此一旦改动越过 350 行预算，或越过「只有 `geometry.rs` 把像素变成行」的规则，测试会立刻失败。
-
-`src/gui/editing/gui_caret_tests.rs` 检查光标与它被绘制时所在的那一帧是否一致，而不是对比模型：
-五十个按键序列，每个都断言块的左边缘就是它覆盖的字形左边缘。`--cmd view` 回答不了这个问题
-——它报告的是模型，而之前像素出错的时候，模型恰好是对的。
-
-`cargo test --locked gui_tutor` 把 hx 自带的教程当作检查清单运行：每个练习一个用例，按键
-固定，效果与真实的 `hx 25.07.1` 一致（见 `src/gui/commands/gui_tutor_tests.rs`）。两章的测试都通过，
-因此这份清单是门禁的一部分，而不是被忽略的列表。
+GitHub Actions 在 `windows-latest` 上对推送到 `main` 和拉取请求运行同一门禁。测试套件包括模型与
+单元测试、无头帧测试和 Helix 教程，默认忽略两个基准测试。`src/runtime/limits_tests.rs` 还检查源
+文件大小预算，以及像素到行的几何换算是否留在几何模块内。测试通过是回归信号，不等于已经实际看过
+界面结果；工程规则与当前依据见 [`docs/README.md`](./docs/README.md)。
 
 ## 控制通道与 MCP
 
-运行中的窗口会在环回通道上应答命令，因此脚本与测试无需操作鼠标就能驱动它：
+运行中的窗口在环回通道上应答命令，脚本与测试无需操作鼠标即可驱动它：
 
 ```powershell
-silens --cmd status          # 例如 "status<TAB>1:1<TAB>3 lines<TAB>LF<TAB>24 B<TAB>4 chars"
-silens --cmd open <path>     # 打开一个标签
+silens --cmd status          # 例如 status<TAB>1:1<TAB>3 lines<TAB>LF<TAB>24 B<TAB>4 chars
+silens --cmd open <path>     # 打开标签
 silens --cmd read            # 打印缓冲区
 ```
 
-`status` 是当前标签的制表符分隔记录，不是翻译后的句子：字段依次为左侧的位置与行数、换行符、
-大小与字符数，可选地还有磁盘上的字节数。完整列表与精确的回复格式见
-[`docs/control.md`](./docs/control.md)。`silens --mcp` 通过 stdio 使用 JSON-RPC，并把每个工具
-格式化为上述命令之一，因此只有一套 API。
+`status` 是活动标签的制表符分隔记录，不是翻译后的句子。完整命令与回复格式见
+[`docs/control.md`](./docs/control.md)。`silens --mcp` 通过 stdio 提供 JSON-RPC，并把每个工具映射
+为上述命令之一，因此只有一套 API。
 
-允许打开第二个窗口，但只有一个实例能被驱动：最后启动的那个拥有 `control.txt`，较早的那个
-只有在后者退出之后才会拿回它。见
-[`docs/install.md`](./docs/install.md#单实例语义不阻止但只有一个能被驱动)。
+允许打开多个窗口，但只驱动一个实例：最后启动者拥有 `control.txt`；说明见
+[`docs/install.md`](./docs/install.md)。
 
-## 目录结构
+## 目录与约定
 
 ```
 src/                  应用代码
-scripts/              开发脚本（PowerShell）与夹具生成器
+scripts/              开发脚本与夹具生成器
 docs/                 工程文档；从 docs/README.md 开始
-tests/fixtures/       用于解码 / 渲染 / 容器遍历的示例文件
+tests/fixtures/       解码、渲染与归档遍历测试的样本
+vendor/               打过补丁的上游 crate 与文本模型
 ```
 
-## 约定
-
-- 使用 Edition 2024 与 stable 工具链，仓库与工作树使用 LF。
-- 代码、注释、标识符与提交信息用英文；设计文档用中文。
-- 使用 Conventional Commits：`<type>: <subject>`，祈使句，最长 50 个字符。
-- 依赖：优先 std；任何新依赖都记录在 [`docs/dependencies.md`](./docs/dependencies.md)。
+- 使用 Edition 2024、stable Rust 与 LF。
+- 代码、注释、标识符和提交信息用英文；设计文档用中文。
+- Conventional Commits：`<type>: <subject>`，祈使句，最长 50 个字符。
+- 优先 std；新增依赖与代价记录在 [`docs/dependencies.md`](./docs/dependencies.md)。
 
 完整约定见 [`docs/conventions.md`](./docs/conventions.md)。
 
+## Helix 模式
+
+Helix 键位模式遵循 `hx 25.07.1`。一致之处、有意做的不同与尚未实现的部分见
+[`docs/helix-parity.md`](./docs/helix-parity.md)，对 hx 本身的参考记录见
+[`docs/helix-model.md`](./docs/helix-model.md)。
+
 ## 许可证
 
-GPL-3.0-or-later。见 [`LICENSE-GPL`](./LICENSE-GPL)。
+GPL-3.0-or-later，见 [`LICENSE-GPL`](./LICENSE-GPL)。
 
 文本模型（`vendor/zed/text`、`rope`、`clock`）采用 GPL-3.0-or-later，因此分发构建整体是 GPL
-作品；本程序明确说明这一点，而不是反过来声称别的。我们自己的源码另外继续以 MIT OR
-Apache-2.0 提供（[`LICENSE-MIT`](./LICENSE-MIT)、[`LICENSE-APACHE`](./LICENSE-APACHE)），
-方便任何人从中取走一部分代码。
+作品。我们自己的源码另外继续以 MIT OR Apache-2.0 提供（[`LICENSE-MIT`](./LICENSE-MIT)、
+[`LICENSE-APACHE`](./LICENSE-APACHE)），方便取用。
