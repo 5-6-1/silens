@@ -413,6 +413,7 @@ notice-shortcut-unreadable = Не удалось прочитать место �
 notice-folder-opened = Папка открыта
 notice-renamed = Переименовано в { $name }
 notice-rename-failed = Не удалось переименовать: { $error }
+notice-rename-exists = Целевой файл уже существует; он не был перезаписан.
 notice-restored-backup = { $path } восстановлен из копии после сбоя
 notice-restored-buffers = { $count ->
     [one] Восстановлен один несохранённый буфер

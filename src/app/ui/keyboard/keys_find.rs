@@ -23,7 +23,7 @@ impl crate::App {
         }
     }
 
-    /// A container listing moves its cursor with the arrows and opens with Space.
+    /// A container listing moves its cursor with the arrows and opens with Space or Enter.
     pub(crate) fn folder_keys(&mut self, ctx: &egui::Context) {
         if !self.active_is_dir() {
             return;
@@ -39,7 +39,7 @@ impl crate::App {
         {
             state.view.cursor = state.view.cursor.saturating_sub(1);
         }
-        if pressed(egui::Key::Space) {
+        if pressed(egui::Key::Space) || pressed(egui::Key::Enter) {
             self.open_selected();
         }
     }

@@ -30,9 +30,6 @@ impl Decoded {
 
 /// Decode `bytes` as text: BOM first, then UTF-8, then GBK, and binary before any guess.
 pub fn decode(bytes: &[u8]) -> Decoded {
-    if looks_binary(bytes) {
-        return Decoded::binary();
-    }
     // A byte-order mark is a statement, not a guess: trust it even when the body would also be
     // valid UTF-8 (a UTF-16 file whose ASCII half happens to decode as UTF-8 is not rare).
     if let Some(rest) = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]) {
@@ -45,6 +42,11 @@ pub fn decode(bytes: &[u8]) -> Decoded {
     if let Some(rest) = bytes.strip_prefix(&[0xFE, 0xFF]) {
         let (text, _, _) = encoding_rs::UTF_16BE.decode(rest);
         return Decoded::text_with(text.into_owned(), "UTF-16 BE");
+    }
+    // UTF-16 text contains NUL bytes by construction, so binary detection must not run before
+    // the byte-order marks above have had their say.
+    if looks_binary(bytes) {
+        return Decoded::binary();
     }
     if let Ok(text) = std::str::from_utf8(bytes) {
         return Decoded::text_with(text.to_owned(), "UTF-8");
@@ -120,6 +122,22 @@ pub fn decode_owned(bytes: Vec<u8>, encoding: &str) -> String {
             bytes
         };
         return decode_owned(bytes, "UTF-8");
+    }
+    if let Some(mark) = match encoding {
+        "UTF-16 LE" => Some(&[0xFF, 0xFE][..]),
+        "UTF-16 BE" => Some(&[0xFE, 0xFF][..]),
+        _ => None,
+    } {
+        // Unlike UTF-8 BOM, a non-UTF-8 label used to fall straight through to `decode_with`
+        // with the mark still attached, which left U+FEFF as the first editable character.
+        let bytes = if bytes.starts_with(mark) {
+            let mut bytes = bytes;
+            bytes.drain(..2);
+            bytes
+        } else {
+            bytes
+        };
+        return decode_with(&bytes, encoding);
     }
     if encoding != "UTF-8" {
         return decode_with(&bytes, encoding);
@@ -284,5 +302,29 @@ mod tests {
             assert_eq!(encode(&decoded.text, decoded.label), bytes, "{label} must round-trip");
         }
         assert_eq!(encode("plain", "UTF-8"), b"plain".to_vec());
+    }
+
+    #[test]
+    fn utf16_marks_win_over_binary_nul_detection_and_are_removed_for_editing() {
+        for (mark, label, little) in
+            [(&[0xFFu8, 0xFE][..], "UTF-16 LE", true), (&[0xFE, 0xFF][..], "UTF-16 BE", false)]
+        {
+            let text = "hello\r\n中文\r\n";
+            let mut bytes = mark.to_vec();
+            for unit in text.encode_utf16() {
+                bytes.extend_from_slice(&if little {
+                    unit.to_le_bytes()
+                } else {
+                    unit.to_be_bytes()
+                });
+            }
+            let decoded = decode(&bytes);
+            assert!(!decoded.binary, "{label} has NUL bytes but is text");
+            assert_eq!(decoded.label, label);
+            assert_eq!(decoded.text, text);
+            let owned = decode_owned(bytes.clone(), label);
+            assert_eq!(owned, text, "{label} editing must not begin with U+FEFF");
+            assert_eq!(&encode(&owned, label)[..2], mark);
+        }
     }
 }

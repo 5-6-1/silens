@@ -106,3 +106,78 @@ fn the_plain_configuration_still_follows_the_helix_setting() {
         "plain text is the surface the mode was written for"
     );
 }
+
+fn csv_frame(
+    ctx: &egui::Context, app: &mut crate::App, time: f64, events: Vec<egui::Event>,
+) -> egui::FullOutput {
+    crate::test_frame::run(
+        ctx,
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(1100.0, 720.0),
+            )),
+            time: Some(time),
+            events,
+            ..Default::default()
+        },
+        |ui| app.frame_body(ui),
+    )
+}
+
+fn painted_cell(out: &egui::FullOutput, text: &str) -> egui::Pos2 {
+    out.shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(drawn) if drawn.galley.text() == text => Some(drawn.pos),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("nothing painted the cell {text:?}"))
+}
+
+fn button_at(at: egui::Pos2, pressed: bool) -> egui::Event {
+    egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: Default::default(),
+    }
+}
+
+fn key_event(key: egui::Key) -> egui::Event {
+    egui::Event::Key {
+        key,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Default::default(),
+    }
+}
+
+/// A real double click opens the cell, typing replaces its value, and Enter commits the CSV.
+#[test]
+fn double_clicking_a_cell_types_and_commits_through_the_pointer_path() {
+    let ctx = egui::Context::default();
+    let mut app = open_table("a,b\n1,2\n");
+    let mut settled = csv_frame(&ctx, &mut app, 0.0, vec![]);
+    for frame in 1..5 {
+        settled = csv_frame(&ctx, &mut app, f64::from(frame) * 0.02, vec![]);
+    }
+    let at = painted_cell(&settled, "2") + egui::vec2(2.0, 1.0);
+    let _ = csv_frame(&ctx, &mut app, 0.10, vec![egui::Event::PointerMoved(at)]);
+    let _ = csv_frame(&ctx, &mut app, 0.15, vec![button_at(at, true)]);
+    let _ = csv_frame(&ctx, &mut app, 0.17, vec![button_at(at, false)]);
+    let _ = csv_frame(&ctx, &mut app, 0.25, vec![button_at(at, true)]);
+    let _ = csv_frame(&ctx, &mut app, 0.27, vec![button_at(at, false)]);
+    let _ = csv_frame(&ctx, &mut app, 0.30, vec![]);
+    let _ = csv_frame(
+        &ctx,
+        &mut app,
+        0.36,
+        vec![key_event(egui::Key::Backspace), egui::Event::Text("20".to_owned())],
+    );
+    let _ = csv_frame(&ctx, &mut app, 0.45, vec![key_event(egui::Key::Enter)]);
+    let (_, text) = app.active_text().expect("the table has text");
+    assert_eq!(text, "a,b\n1,20\n", "the cell editor's draft did not reach the document");
+    assert!(app.state[0].edit.dirty, "a committed cell edit marks the tab modified");
+}

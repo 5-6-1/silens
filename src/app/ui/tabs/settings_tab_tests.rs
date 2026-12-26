@@ -74,45 +74,27 @@ fn settings_appears_as_a_single_tab_and_yields_to_documents() {
 }
 
 #[test]
-fn a_legacy_close_becomes_a_saved_settings_outline_and_survives_restart() {
+fn a_legacy_close_does_not_keep_the_settings_outline_hidden_on_visit() {
     let dir = scratch("settings-outline-open");
-    let settings = dir.join("settings.conf");
     std::fs::write(dir.join("view.conf.outline"), "open = false\nwidth = 75.9\n").unwrap();
-    crate::settings::settings::with_test_path(settings.clone(), || {
+    crate::settings::settings::with_test_path(dir.join("settings.conf"), || {
         crate::i18n::with_locale(crate::i18n::Locale::En, || {
             let ctx = egui::Context::default();
             let mut app = crate::App::new();
             app.open_settings();
-            assert_eq!(app.active_value("outline"), Some(0.0));
-            assert!(!app.settings_outline_on());
-            let hidden = labels(&frame(&ctx, &mut app, Vec::new()));
-            assert!(!hidden.iter().any(|(text, _)| text == "Contents"), "{hidden:?}");
-            let saved = std::fs::read_to_string(&settings).unwrap();
-            let restarted = crate::settings::Settings::parse_checked(&saved).unwrap();
-            assert_eq!(restarted.typography.get("设置").map(String::as_str), Some("outline=0"));
-            let mut values = crate::app::startup::config_defaults();
-            crate::app::startup::apply_saved_typography(&mut values, &restarted);
-            assert_eq!(values[crate::configure::SETTINGS_CONFIG]["outline"], 0.0);
+            let shown = labels(&frame(&ctx, &mut app, Vec::new()));
+            assert!(shown.iter().any(|(text, _)| text == "Contents"), "{shown:?}");
+            assert!(app.settings_outline_on());
             let sidecar = std::fs::read_to_string(dir.join("view.conf.outline")).unwrap();
             assert!(sidecar.contains("width = none"), "{sidecar}");
             assert!(!sidecar.contains("open ="), "{sidecar}");
-            app.set_parameter("outline", 1.0);
-            app.persist();
-            let shown = labels(&frame(&ctx, &mut app, Vec::new()));
-            assert!(shown.iter().any(|(text, _)| text == "Contents"), "{shown:?}");
-            let saved = std::fs::read_to_string(&settings).unwrap();
-            let restarted = crate::settings::Settings::parse_checked(&saved).unwrap();
-            assert!(!restarted.typography.contains_key("设置"), "{saved}");
-            let mut values = crate::app::startup::config_defaults();
-            crate::app::startup::apply_saved_typography(&mut values, &restarted);
-            assert_eq!(values[crate::configure::SETTINGS_CONFIG]["outline"], 1.0);
         });
     });
     let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
-fn dragging_the_outline_shut_switches_off_its_parameter_and_keeps_the_usable_width() {
+fn dragging_the_outline_shut_hides_only_this_visit_and_keeps_its_usable_width() {
     let dir = scratch("settings-outline-close");
     let settings = dir.join("settings.conf");
     crate::settings::settings::with_test_path(settings.clone(), || {
@@ -131,21 +113,12 @@ fn dragging_the_outline_shut_switches_off_its_parameter_and_keeps_the_usable_wid
             };
             assert!(!hidden.iter().any(|(text, _)| text == "Contents"), "{hidden:?}");
             assert_eq!(app.active_value("outline"), Some(0.0));
-            let saved = crate::settings::Settings::parse_checked(
-                &std::fs::read_to_string(&settings).unwrap(),
-            )
-            .unwrap();
-            assert_eq!(saved.typography.get("设置").map(String::as_str), Some("outline=0"));
             let sidecar = std::fs::read_to_string(dir.join("view.conf.outline")).unwrap();
             assert!(sidecar.contains("width = 240.0"), "{sidecar}");
             app.leave_settings();
             app.open_settings();
-            let still_hidden = labels(&frame(&ctx, &mut app, Vec::new()));
-            assert!(!still_hidden.iter().any(|(text, _)| text == "Contents"));
-            app.set_parameter("outline", 1.0);
-            app.persist();
-            let restored = labels(&frame(&ctx, &mut app, Vec::new()));
-            assert!(restored.iter().any(|(text, _)| text == "Contents"), "{restored:?}");
+            let reopened = labels(&frame(&ctx, &mut app, Vec::new()));
+            assert!(reopened.iter().any(|(text, _)| text == "Contents"), "{reopened:?}");
             assert_eq!(app.settings_page.directory.outline_width(1100.0), Some(240.0));
         });
     });

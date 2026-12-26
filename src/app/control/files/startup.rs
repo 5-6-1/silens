@@ -34,11 +34,16 @@ pub(crate) fn startup_size() -> [f32; 2] {
     }
     // Otherwise the window the reader left, and on the first launch a size that fits a screen.
     match crate::app::view::window_size::saved() {
-        Some((width, height)) => [width, height],
+        Some(state) => state.size,
         None => {
             [crate::app::view::window_size::DEFAULT.0, crate::app::view::window_size::DEFAULT.1]
         }
     }
+}
+
+/// The normal outer origin last left by the reader, in points. First launches have none.
+pub(crate) fn startup_position() -> Option<[f32; 2]> {
+    crate::app::view::window_size::saved()?.position
 }
 
 /// The path this launch opens: the first argument that is not a flag.

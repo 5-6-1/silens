@@ -326,6 +326,7 @@ notice-shortcut-unreadable = このショートカットのリンク先を読め
 notice-folder-opened = フォルダーを開きました
 notice-renamed = { $name } に名前を変更しました
 notice-rename-failed = 名前を変更できませんでした：{ $error }
+notice-rename-exists = 移動先のファイルが既に存在するため、上書きしませんでした。
 notice-restored-backup = クラッシュ時のバックアップから { $path } を復元しました
 notice-restored-buffers = 未保存のバッファーを { $count } 個復元しました
 tab-untitled = 無題

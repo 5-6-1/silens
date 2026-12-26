@@ -99,7 +99,15 @@ impl crate::App {
     /// Keep the settings page state in step with the foreground tab.
     pub(crate) fn sync_settings_open(&mut self) {
         let open = self.is_settings_tab(self.active);
+        let entering = open && !self.settings_page.open;
         self.settings_page.open = open;
+        // The settings directory is a guide for this visit, not a permanent preference: hiding
+        // it (including dragging it shut) lasts only until the reader comes back to Settings.
+        // Its usable width is remembered separately in the outline sidecar.
+        if entering {
+            self.set_parameter("outline", 1.0);
+            self.settings_page.directory.set_open(true);
+        }
         // One active working copy; its text lives in that tab's ordinary document buffer.
         if !open || self.settings_page.draft_tab != Some(self.active) {
             self.settings_page.draft = None;

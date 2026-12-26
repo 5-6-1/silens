@@ -381,6 +381,7 @@ notice-shortcut-unreadable = Impossible de lire l’endroit de ce raccourci : { 
 notice-folder-opened = Dossier ouvert
 notice-renamed = Renommé en { $name }
 notice-rename-failed = Échec du renommage : { $error }
+notice-rename-exists = Le fichier cible existe déjà ; il n’a pas été remplacé.
 notice-restored-backup = { $path } restauré depuis la sauvegarde d’après plantage
 notice-restored-buffers = { $count ->
     [one] Un tampon non enregistré restauré

@@ -104,9 +104,19 @@ pub(crate) fn by_name(name: &str) -> Option<usize> {
 pub(crate) fn handler_names(suffix: Option<&str>) -> Vec<String> {
     CONFIGURES
         .iter()
-        .filter(|configure| configure.suit().is_empty() || configure.admits(suffix))
-        .map(|configure| configure.name().to_owned())
+        .enumerate()
+        .filter(|(index, _)| handler_available(*index, suffix))
+        .map(|(_, configure)| configure.name().to_owned())
         .collect()
+}
+
+/// Whether the chooser offers `index` for `suffix`, and therefore whether a saved
+/// `config_for.<suffix>` naming it is meaningful. Explicit-read views such as 只读 and 十六进制
+/// work for every format even though they do not claim a suffix, so this is not `admits` alone.
+pub(crate) fn handler_available(index: usize, suffix: Option<&str>) -> bool {
+    CONFIGURES
+        .get(index)
+        .is_some_and(|configure| configure.suit().is_empty() || configure.admits(suffix))
 }
 
 /// Resolve a handler a person or a settings file named. Aliases are accepted and the answer is

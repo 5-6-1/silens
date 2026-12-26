@@ -34,3 +34,33 @@ fn the_same_configuration_under_a_new_suffix_is_still_that_configuration() {
         .expect("Markdown is a configuration");
     assert_eq!(kept(markdown, Some("md"), Some("markdown")), Some(markdown));
 }
+
+#[test]
+fn moving_to_an_existing_name_leaves_both_files_untouched() {
+    let dir = std::env::temp_dir().join(format!("silens-rename-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let old = dir.join("draft.txt");
+    let target = dir.join("keep.txt");
+    std::fs::write(&old, "draft contents").unwrap();
+    std::fs::write(&target, "precious existing contents").unwrap();
+    let error = move_without_overwrite(&old, &target).unwrap_err();
+    assert_eq!(error.kind(), std::io::ErrorKind::AlreadyExists);
+    assert_eq!(std::fs::read_to_string(&old).unwrap(), "draft contents");
+    assert_eq!(std::fs::read_to_string(&target).unwrap(), "precious existing contents");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn moving_to_a_free_name_keeps_the_bytes_under_the_new_name() {
+    let dir = std::env::temp_dir().join(format!("silens-rename-free-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let old = dir.join("draft.txt");
+    let target = dir.join("final.txt");
+    std::fs::write(&old, "same contents").unwrap();
+    move_without_overwrite(&old, &target).unwrap();
+    assert!(!old.exists());
+    assert_eq!(std::fs::read_to_string(&target).unwrap(), "same contents");
+    let _ = std::fs::remove_dir_all(&dir);
+}

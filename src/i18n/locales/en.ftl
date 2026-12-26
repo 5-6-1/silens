@@ -380,6 +380,7 @@ notice-shortcut-unreadable = Cannot read where this shortcut points: { $path }
 notice-folder-opened = Opened the folder
 notice-renamed = Renamed to { $name }
 notice-rename-failed = Rename failed: { $error }
+notice-rename-exists = The destination file already exists; it was not overwritten.
 notice-restored-backup = Restored { $path } from the crash backup
 notice-restored-buffers = { $count ->
     [one] Restored one unsaved buffer

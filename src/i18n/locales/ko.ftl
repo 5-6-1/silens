@@ -326,6 +326,7 @@ notice-shortcut-unreadable = 이 바로 가기가 가리키는 곳을 읽을 수
 notice-folder-opened = 폴더를 열었습니다
 notice-renamed = { $name } (으)로 이름을 바꿨습니다
 notice-rename-failed = 이름을 바꾸지 못했습니다: { $error }
+notice-rename-exists = 대상 파일이 이미 있어 덮어쓰지 않았습니다.
 notice-restored-backup = 비정상 종료 때의 백업에서 { $path } 을(를) 되살렸습니다
 notice-restored-buffers = 저장하지 않은 버퍼 { $count }개를 되살렸습니다
 tab-untitled = 제목 없음

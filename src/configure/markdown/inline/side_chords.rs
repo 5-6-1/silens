@@ -37,10 +37,6 @@ impl App {
                 taken = true;
             }
         }
-        if !taken && take(ctx, egui::Modifiers::COMMAND, egui::Key::E) {
-            self.format_selection(Format::Code);
-            taken = true;
-        }
         // Ctrl+K asks instead of inserting an empty link: the address is the one thing the source
         // cannot supply.
         if !taken && take(ctx, egui::Modifiers::COMMAND, egui::Key::K) {

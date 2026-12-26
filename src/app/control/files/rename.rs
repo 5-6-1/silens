@@ -10,6 +10,30 @@
 use crate::configure::configure;
 use crate::*;
 
+/// Move `old` to `target` without ever replacing something that is already there.
+///
+/// `std::fs::rename` replaces the destination on Windows and Unix; a rename is an edit of one
+/// name, never permission to destroy another file. Linking first makes creation exclusive, and
+/// the old name is removed only after the new one exists. A case-only rename resolves to the same
+/// file and is still an ordinary rename.
+pub(crate) fn move_without_overwrite(
+    old: &std::path::Path, target: &std::path::Path,
+) -> std::io::Result<()> {
+    if target.exists() {
+        let same = std::fs::canonicalize(old).ok() == std::fs::canonicalize(target).ok();
+        if !same {
+            return Err(std::io::Error::from(std::io::ErrorKind::AlreadyExists));
+        }
+        return std::fs::rename(old, target);
+    }
+    std::fs::hard_link(old, target)?;
+    if let Err(error) = std::fs::remove_file(old) {
+        let _ = std::fs::remove_file(target);
+        return Err(error);
+    }
+    Ok(())
+}
+
 impl App {
     /// Keep the configuration a tab is shown in across a rename.
     ///

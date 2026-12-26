@@ -217,8 +217,8 @@ fn tab_still_indents_the_line_outside_helix() {
     assert_eq!(text(&app), "    ab\n", "Tab no longer indents the line in the plain editor");
 }
 
-/// Ctrl+E wraps the selection in backticks and stops there: the chord used to be noticed without
-/// being taken, so the page read the same press too and typed an `e` inside the new code span.
+/// Ctrl+B wraps the selection in bold markers and stops there: the chord used to be noticed without
+/// being taken, so the page read the same press too and typed a `b` inside the new bold span.
 #[test]
 fn a_markdown_chord_is_taken_and_not_typed() {
     let ctx = egui::Context::default();
@@ -229,10 +229,35 @@ fn a_markdown_chord_is_taken_and_not_typed() {
     frame_with(
         &ctx,
         &mut app,
+        vec![ctrl(egui::Key::B), Event::Text("b".to_owned())],
+        command_modifiers(),
+    );
+    assert_eq!(text(&app), "**word**", "the selection is bold, and nothing else was typed");
+}
+
+/// Ctrl+E belongs to the window: it switches a Markdown tab between source and rendered view.
+/// Inline code formatting used to consume this chord before the window could see it.
+#[test]
+fn ctrl_e_toggles_markdown_mode_and_leaves_the_text_alone() {
+    let ctx = egui::Context::default();
+    let path = std::env::temp_dir().join("silens-shortcut-ctrl-e.md");
+    std::fs::write(&path, "word").expect("a temp file");
+    let mut app = app_with("word", crate::settings::KeyMode::Normal);
+    app.tabs[0] = crate::Document::open(&path).expect("a Markdown document");
+    frame(&ctx, &mut app, Vec::new());
+    app.state[0].edit.editor.as_mut().expect("an editor").select_all();
+    frame_with(
+        &ctx,
+        &mut app,
         vec![ctrl(egui::Key::E), Event::Text("e".to_owned())],
         command_modifiers(),
     );
-    assert_eq!(text(&app), "`word`", "the selection is code, and nothing else was typed");
+    assert_eq!(text(&app), "word", "switching views must not edit or type");
+    assert_eq!(app.mode, crate::configure::Mode::View, "Ctrl+E renders Markdown");
+    frame(&ctx, &mut app, Vec::new());
+    frame(&ctx, &mut app, vec![ctrl(egui::Key::E)]);
+    assert_eq!(app.mode, crate::configure::Mode::Edit, "Ctrl+E returns to editing");
+    assert_eq!(text(&app), "word");
 }
 
 #[test]

@@ -380,6 +380,7 @@ notice-shortcut-unreadable = Impossibile leggere il posto di questo collegamento
 notice-folder-opened = Cartella aperta
 notice-renamed = Rinominato in { $name }
 notice-rename-failed = Impossibile rinominare: { $error }
+notice-rename-exists = Il file di destinazione esiste già; non è stato sovrascritto.
 notice-restored-backup = { $path } ripristinato dal backup dopo l'arresto anomalo
 notice-restored-buffers = { $count ->
     [one] Ripristinato un buffer non salvato

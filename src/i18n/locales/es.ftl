@@ -380,6 +380,7 @@ notice-shortcut-unreadable = No se pudo leer el lugar de este acceso directo: { 
 notice-folder-opened = Carpeta abierta
 notice-renamed = Renombrado a { $name }
 notice-rename-failed = No se pudo renombrar: { $error }
+notice-rename-exists = El archivo de destino ya existe; no se sobrescribió.
 notice-restored-backup = { $path } restaurado desde la copia de seguridad posterior al fallo
 notice-restored-buffers = { $count ->
     [one] Se restauró un búfer sin guardar

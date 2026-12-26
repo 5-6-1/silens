@@ -125,3 +125,58 @@ fn ranks_a_real_folder() {
     assert_eq!(hits.len(), 1, "only the task file should match");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Typing a filename narrows the painted candidates; Enter opens the one that remains.
+#[test]
+fn a_query_filters_the_palette_and_enter_opens_the_match() {
+    let dir = std::env::temp_dir().join("silens-quick-filter");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a folder");
+    let alpha = dir.join("alpha.txt");
+    let beta = dir.join("beta.txt");
+    std::fs::write(&alpha, b"a").expect("alpha fixture");
+    std::fs::write(&beta, b"b").expect("beta fixture");
+    let mut app = crate::App::new();
+    app.tabs.push(crate::Document::open(&alpha).expect("the open alpha tab"));
+    app.state.push(crate::TabState::default());
+    app.active = 0;
+    app.quick =
+        Some(QuickOpen { all: vec![alpha, beta.clone()], focus: true, ..QuickOpen::default() });
+    let ctx = egui::Context::default();
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1000.0, 700.0));
+    let typing = egui::RawInput {
+        screen_rect: Some(screen),
+        events: vec![egui::Event::Text("beta".to_owned())],
+        ..Default::default()
+    };
+    let _ = crate::test_frame::run(&ctx, typing, |ui| {
+        app.handle_keys(ui.ctx());
+        app.quick_open_overlay(ui.ctx());
+    });
+    assert_eq!(app.quick.as_ref().expect("still open").query, "beta");
+    // The field has taken the query; the candidate list now stays as it was ranked.
+    app.quick.as_mut().expect("still open").focus = false;
+    let enter = egui::RawInput {
+        screen_rect: Some(screen),
+        events: vec![egui::Event::Key {
+            key: egui::Key::Enter,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Default::default(),
+        }],
+        ..Default::default()
+    };
+    let _ = crate::test_frame::run(&ctx, enter, |ui| {
+        app.handle_keys(ui.ctx());
+        app.quick_open_overlay(ui.ctx());
+    });
+    assert!(app.quick.is_none(), "the palette closes on Enter");
+    let opened = app.tabs.last().expect("an opened tab");
+    assert_eq!(
+        opened.source().display(),
+        beta.display().to_string(),
+        "the filename query must leave beta.txt as the only candidate"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

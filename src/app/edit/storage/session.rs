@@ -13,7 +13,16 @@ impl App {
     /// The tabs to reopen next time: path, mode, and the configuration of each side.
     pub(crate) fn session_lines(&self) -> Vec<String> {
         let mut out = Vec::new();
-        for (index, doc) in self.tabs.iter().enumerate() {
+        // Restore reads the last line as the tab that was in front. Keep that promise here:
+        // persistence used to write raw strip order, so clicking an earlier tab and quitting
+        // reopened the last *opened* file instead of the active one.
+        let mut order: Vec<usize> = (0..self.tabs.len()).collect();
+        if let Some(position) = order.iter().position(|index| *index == self.active) {
+            let active = order.remove(position);
+            order.push(active);
+        }
+        for index in order {
+            let doc = &self.tabs[index];
             let Source::Direct(path) = doc.source() else {
                 continue;
             };
@@ -309,5 +318,33 @@ mod session_tests {
         for (name, value) in &written {
             assert!(!value.contains("wrap"), "{name} wrote {value}");
         }
+    }
+
+    #[test]
+    fn the_active_tab_is_recorded_last_and_restored_in_front() {
+        let dir =
+            std::env::temp_dir().join(format!("silens-session-active-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("temp directory");
+        let paths: Vec<_> = ["plain.txt", "goto.txt", "find.txt"]
+            .into_iter()
+            .map(|name| {
+                std::fs::write(dir.join(name), name).expect("temp file");
+                dir.join(name)
+            })
+            .collect();
+        let mut app = App::new();
+        for path in &paths {
+            app.open(path.clone());
+        }
+        app.activate(1);
+        let lines = app.session_lines();
+        assert!(lines.last().is_some_and(|line| line.contains("goto.txt")), "{lines:?}");
+        let mut next = App::new();
+        next.settings.session = lines;
+        next.restore_session();
+        assert!(
+            matches!(next.tabs[next.active].source(), Source::Direct(path) if path == &paths[1]),
+            "the tab that was in front before quitting must still be in front"
+        );
     }
 }

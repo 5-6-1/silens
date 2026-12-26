@@ -261,7 +261,7 @@ impl App {
         }
     }
 
-    /// Save one tab; alse when the reader cancels the save dialog.
+    /// Save one tab; false when the reader cancels the save dialog.
     pub(crate) fn save_tab(&mut self, index: usize) -> bool {
         let untitled = self.state.get(index).is_some_and(|state| state.file.untitled);
         self.active = index;
@@ -305,7 +305,7 @@ impl App {
         if target == old {
             return;
         }
-        match std::fs::rename(&old, &target) {
+        match super::rename::move_without_overwrite(&old, &target) {
             Ok(()) => {
                 if let Some(doc) = self.tabs.get_mut(index) {
                     doc.rename_to(target);
@@ -315,6 +315,9 @@ impl App {
                     "notice-renamed",
                     &[("name", Val::Str(name.to_owned()))],
                 ));
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                self.notice_error(i18n::t("notice-rename-exists").to_owned())
             }
             Err(error) => self.notice_error(i18n::tf(
                 "notice-rename-failed",

@@ -381,6 +381,7 @@ notice-shortcut-unreadable = Der Ort dieser Verknüpfung lässt sich nicht lesen
 notice-folder-opened = Ordner geöffnet
 notice-renamed = In { $name } umbenannt
 notice-rename-failed = Umbenennen fehlgeschlagen: { $error }
+notice-rename-exists = Die Zieldatei existiert bereits und wurde nicht überschrieben.
 notice-restored-backup = { $path } aus der Absturzsicherung wiederhergestellt
 notice-restored-buffers = { $count ->
     [one] Einen ungespeicherten Puffer wiederhergestellt

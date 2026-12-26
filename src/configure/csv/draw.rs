@@ -189,10 +189,11 @@ impl Render for CsvRender {
                                             if std::mem::take(&mut self.focus) {
                                                 response.request_focus();
                                             }
-                                            let entered = response.lost_focus()
-                                                && ui.input(|input| {
-                                                    input.key_pressed(egui::Key::Enter)
-                                                });
+                                            // A single-line TextEdit keeps focus on Enter, so waiting
+                                            // for `lost_focus()` alone swallowed the confirmation.
+                                            let entered = ui
+                                                .input(|input| input.key_pressed(egui::Key::Enter))
+                                                && (response.has_focus() || response.lost_focus());
                                             if entered {
                                                 commit = Some((index, column));
                                             } else if ui

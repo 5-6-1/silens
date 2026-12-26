@@ -219,7 +219,7 @@ pub(super) fn parse(text: &str) -> Option<Settings> {
                 _ if key.starts_with("config_for.") => {
                     if let Some(value) = chosen(setting)
                         && let Some(index) = crate::configure::handler_by_name(&value)
-                        && crate::configure::CONFIGURES[index].admits(Some(&key[11..]))
+                        && crate::configure::handler_available(index, Some(&key[11..]))
                     {
                         out.config_for.insert(
                             key[11..].to_owned(),

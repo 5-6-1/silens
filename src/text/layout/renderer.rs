@@ -215,23 +215,19 @@ pub(crate) fn native_options(settings: &Settings) -> eframe::NativeOptions {
     // the frame handed over one blank later costs 16 ms, the freeze costs two seconds.
     // `JUST_OPEN_VSYNC=on` asks for the wait back.
     let vsync = std::env::var_os("JUST_OPEN_VSYNC").is_some_and(|asked| asked == "on");
-    let mut options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_inner_size(crate::app::startup::startup_size())
-            .with_min_inner_size([520.0, 340.0])
-            // No title bar of Windows': the window draws its own, and a decorated window would
-            // resize through DWM's path instead of our own present.
-            .with_decorations(false)
-            // Shown by the first painted frame, not before it (see `open`).
-            .with_visible(false)
-            // Mica needs the desktop to show through what the window does not paint; without
-            // this the bands would be drawn over an opaque swap chain.
-            .with_transparent(settings.mica)
-            .with_title("Silens")
-            .with_icon(app_icon()),
-        renderer: chosen(settings),
-        ..Default::default()
-    };
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_inner_size(crate::app::startup::startup_size())
+        .with_min_inner_size([520.0, 340.0])
+        .with_decorations(false)
+        .with_visible(false)
+        .with_transparent(settings.mica)
+        .with_title("Silens")
+        .with_icon(app_icon());
+    if let Some(position) = crate::app::startup::startup_position() {
+        viewport = viewport.with_position(position);
+    }
+    let mut options =
+        eframe::NativeOptions { viewport, renderer: chosen(settings), ..Default::default() };
     options.glow_options.vsync = vsync;
     if options.renderer != eframe::Renderer::Wgpu {
         return options;

@@ -65,6 +65,25 @@ fn a_member_has_no_text_to_save() {
 }
 
 #[test]
+fn enter_opens_the_selected_archive_member() {
+    let mut app = app_with_zip("enter", &[("notes.txt", "第一行\n"), ("data.csv", "a,b\n")]);
+    // The listing is sorted by name: data.csv first, notes.txt second.
+    app.state[0].view.cursor = 1;
+    let ctx = egui::Context::default();
+    let enter = egui::Event::Key {
+        key: egui::Key::Enter,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let input = egui::RawInput { events: vec![enter], ..Default::default() };
+    let _ = crate::test_frame::run(&ctx, input, |ui| app.folder_keys(ui.ctx()));
+    assert_eq!(app.tabs.len(), 2, "Enter must walk into the selected member");
+    assert_eq!(app.tabs[1].name(), "notes.txt");
+}
+
+#[test]
 fn a_member_that_is_an_archive_lists_its_own() {
     // Build an inner zip, then wrap it in an outer one: one member, itself a container.
     let dir = std::env::temp_dir().join(format!("jo-member-{}-nested", std::process::id()));

@@ -43,8 +43,16 @@ pub(crate) fn note(app: &mut crate::App, ctx: &egui::Context) {
     let now = std::time::Instant::now();
     let due = app.size_written.is_none_or(|at| now.duration_since(at).as_secs_f32() >= 1.0);
     let closing = ctx.input(|input| input.viewport().close_requested());
-    if (changed && due) || closing {
-        super::window_size::remember((size.0 as f32, size.1 as f32));
+    let place = ctx.input(|input| {
+        let viewport = input.viewport();
+        let normal = viewport.minimized != Some(true) && viewport.maximized != Some(true);
+        let position = viewport.outer_rect.map(|rect| (rect.min.x, rect.min.y));
+        normal.then_some(position)
+    });
+    if let Some(position) = place
+        && ((changed && due) || closing)
+    {
+        super::window_size::remember((size.0 as f32, size.1 as f32), position);
         app.size_written = Some(now);
     }
     if std::env::var_os("JUST_OPEN_TIMING").is_none() {

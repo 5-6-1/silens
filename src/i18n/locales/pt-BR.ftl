@@ -380,6 +380,7 @@ notice-shortcut-unreadable = Não foi possível ler o lugar deste atalho: { $pat
 notice-folder-opened = Pasta aberta
 notice-renamed = Renomeado para { $name }
 notice-rename-failed = Não foi possível renomear: { $error }
+notice-rename-exists = O arquivo de destino já existe; ele não foi sobrescrito.
 notice-restored-backup = { $path } restaurado a partir da cópia de segurança após falha
 notice-restored-buffers = { $count ->
     [one] Foi restaurado um buffer não salvo

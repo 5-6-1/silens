@@ -249,6 +249,17 @@ fn config_for_is_written_as_a_choice_of_public_handlers() {
 }
 
 #[test]
+fn restart_keeps_the_read_only_mapping_written_for_a_plain_suffix() {
+    let mut settings = Settings::default();
+    settings.config_for.insert("txt".to_owned(), "只读".to_owned());
+    settings.config_for.insert("hex".to_owned(), "十六进制".to_owned());
+    let text = settings.render();
+    let restarted = parse(&text).expect("rendered settings parse on restart");
+    assert_eq!(restarted.config_for.get("txt").map(String::as_str), Some("只读"));
+    assert_eq!(restarted.config_for.get("hex").map(String::as_str), Some("十六进制"));
+}
+
+#[test]
 fn legacy_config_for_text_can_select_the_settings_form_for_conf() {
     let text = format!(
         "{HEADER}\n[Session]\nconfig_for.md = \"Markdown\"\nconfig_for.csv = \"表格\"\nconfig_for.conf = \"设置\"\n"

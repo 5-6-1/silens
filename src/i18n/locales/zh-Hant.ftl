@@ -326,6 +326,7 @@ notice-shortcut-unreadable = 讀不出這個捷徑指向哪裡：{ $path }
 notice-folder-opened = 已開啟資料夾
 notice-renamed = 已重新命名為 { $name }
 notice-rename-failed = 重新命名失敗：{ $error }
+notice-rename-exists = 目標檔案已存在，未覆寫。
 notice-restored-backup = 已從當機備份還原 { $path }
 notice-restored-buffers = 已還原 { $count } 個未儲存的緩衝區
 tab-untitled = 未命名
