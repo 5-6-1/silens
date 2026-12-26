@@ -342,6 +342,7 @@ list-sep = { "、" }
 
 # パネル、検索バー、バイナリのページ、ソフトウェア描画の通知。
 outline-close = 閉じる
+outline-contents = 目次
 outline-title = シンボルのアウトライン · { $count } 項目
 outline-empty = このファイルには一覧できる宣言がありません
 outline-line = { $line } 行

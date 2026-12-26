@@ -408,6 +408,7 @@ list-sep = { ", " }
 
 # Paneles, la barra de búsqueda, la página binaria y el aviso de dibujo por software.
 outline-close = Cerrar
+outline-contents = Contenido
 outline-title = Esquema · { $count ->
     [one] una entrada
    *[other] { $count } entradas

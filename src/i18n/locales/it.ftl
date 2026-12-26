@@ -408,6 +408,7 @@ list-sep = { ", " }
 
 # Pannelli, la barra di ricerca, la pagina binaria e l'avviso di disegno software.
 outline-close = Chiudi
+outline-contents = Indice
 outline-title = Struttura · { $count ->
     [one] una voce
    *[other] { $count } voci

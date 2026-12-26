@@ -28,9 +28,9 @@ pub struct CsvRender {
     selected: Option<(usize, usize)>,
     /// The cell opened for typing, in display order, with the text being typed.
     editing: Option<(usize, usize, String)>,
-    /// The width the cells ask for, kept until the text (or the chosen size) changes: measuring
+    /// The widths the cells ask for, kept until the text (or the chosen size) changes: measuring
     /// every cell of a long table on every frame would cost more than drawing it.
-    measured: Option<((u64, u32), f32)>,
+    measured: Option<((u64, u32), measure::Measured)>,
     /// Give the cell editor the keyboard on the frame after it opens.
     focus: bool,
     /// The parse is the expensive part of a frame: keep it until the text changes.

@@ -55,7 +55,7 @@ impl Directory {
             ui,
             ui.available_width(),
             crate::theme::active(),
-            "Contents",
+            &crate::i18n::t("outline-contents"),
             &crate::i18n::t("outline-untitled"),
             &rows,
             Some(active),

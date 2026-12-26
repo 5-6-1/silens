@@ -408,6 +408,7 @@ list-sep = { ", " }
 
 # Panels, the find bar, the binary page and the software-render notice.
 outline-close = Close
+outline-contents = Contents
 outline-title = Symbols · { $count ->
     [one] one entry
    *[other] { $count } entries

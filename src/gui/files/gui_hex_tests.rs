@@ -9,10 +9,14 @@ use egui::Event;
 
 /// A file of printable bytes, opened in the hex configuration.
 fn hex_app() -> crate::App {
-    let path = std::env::temp_dir().join("silens-hex-copy.bin");
     // A NUL makes the bytes "not text", so the page really is the dump rather than a text view of
     // the same bytes; the printable run in front of it is what a reader would drag across.
-    std::fs::write(&path, b"ABCDEFGH\x00\x01").expect("the fixture");
+    hex_app_of("silens-hex-copy.bin", b"ABCDEFGH\x00\x01")
+}
+
+fn hex_app_of(name: &str, bytes: &[u8]) -> crate::App {
+    let path = std::env::temp_dir().join(name);
+    std::fs::write(&path, bytes).expect("the fixture");
     let mut app = crate::App::new();
     app.open(path);
     let index = crate::configure::hex::index().expect("the hex configuration");
@@ -102,4 +106,47 @@ fn a_press_in_the_hex_column_copies_hex_pairs() {
     let hex = painted(&out, "41 42 43 44 45 46 47 48  00 01");
     let copied = copy_at(&ctx, &mut app, hex);
     assert_eq!(copied.as_deref(), Some("41"), "the hex column says what it shows");
+}
+
+/// A long dump draws its scroll rail, and the rail must sit in its own gutter rather than on top
+/// of the last characters of the ASCII column.
+#[test]
+fn the_scroll_rail_leaves_the_last_ascii_column_uncovered() {
+    let ctx = egui::Context::default();
+    let mut app = hex_app_of("silens-hex-rail.bin", &b"ABCDEFGHIJKLMNOP".repeat(256));
+    let out = frame(&ctx, &mut app, Vec::new());
+    let text = out
+        .shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(drawn) if drawn.galley.text() == "ABCDEFGHIJKLMNOP" => {
+                Some((drawn.pos, drawn.galley.size()))
+            }
+            _ => None,
+        })
+        .expect("the ASCII column is painted");
+    let rail = out
+        .shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            egui::Shape::Rect(rect)
+                if rect.fill == crate::theme::text3()
+                    && rect.rect.width() <= 2.5
+                    && rect.rect.height() >= 16.0 =>
+            {
+                Some(rect.rect)
+            }
+            _ => None,
+        })
+        .expect("a dump taller than the window draws its scroll thumb");
+    let text_right = text.0.x + text.1.x;
+    assert!(
+        rail.top() <= text.0.y + 1.0 && rail.bottom() >= text.0.y + 1.0,
+        "the thumb shares the row's vertical band: text {text:?}, rail {rail:?}"
+    );
+    assert!(
+        text_right <= rail.left(),
+        "the rail covers the last characters: text ends at {text_right}, rail starts at {}",
+        rail.left()
+    );
 }

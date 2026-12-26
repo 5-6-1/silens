@@ -28,11 +28,11 @@
 | `binary/sample.bin` | 0x00–0xFF 各 4 次 + 头部 | 十六进制视图 |
 | `binary/sample.dll` | 4 KB，MZ 头 + 填充 | 扩展名判为二进制 |
 | `container/sample.zip` | 5 个文件 + 1 个目录，含中文、图片、二进制 | 容器遍历 / 嵌套显示 |
-| `office/sample.docx` | 标题、段落、粗斜体、列表、3×3 表格、图片、分页 | docx 结构预览 |
-| `office/sample.xlsx` | 两个工作表、合并单元格、日期、货币、公式 | xlsx 结构预览 |
-| `office/sample.pptx` | 4 页：标题、要点、表格、图片；含备注 | pptx 结构预览 |
+| `office/sample.docx` | 标题、段落、粗斜体、列表、3×3 表格、图片、分页 | 归档容器样本（按 ZIP 成员列出） |
+| `office/sample.xlsx` | 两个工作表、合并单元格、日期、货币、公式 | 归档容器样本（按 ZIP 成员列出） |
+| `office/sample.pptx` | 4 页：标题、要点、表格、图片；含备注 | 归档容器样本（按 ZIP 成员列出） |
 
-`office/*` 里的公式没有缓存值（生成工具不计算），读取时可能为空，这是真实场景之一。
+`office/*` 是真实的 Office Open XML 包，当前程序把它们按普通 ZIP 归档遍历成员，不解析文档布局，也不显示公式结构。样本里的公式没有缓存值（生成工具不计算），将来做 Office 预览时需要单独处理。
 
 ## 生成的样本
 

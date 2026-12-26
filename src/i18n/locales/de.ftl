@@ -409,6 +409,7 @@ list-sep = { ", " }
 
 # Leisten, Suchleiste, Binärseite und der Hinweis auf Softwarezeichnung.
 outline-close = Schließen
+outline-contents = Inhalt
 outline-title = Symbole · { $count ->
     [one] ein Eintrag
    *[other] { $count } Einträge

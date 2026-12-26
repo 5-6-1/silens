@@ -72,7 +72,9 @@ impl Render for CsvRender {
                 // A table is a block, not a page: it hangs in the middle of the window at the width
                 // its own cells ask for, instead of stretching across a wide screen and starting in
                 // its top-left corner.
-                let wanted = self.wanted_width(ui, &rows, columns, scale, version);
+                let measured = self.measured(ui, &rows, columns, scale, version);
+                let natural = measured.widths.clone();
+                let wanted = measured.wanted;
                 crate::configure::centred::column(ui, wanted, 12.0, |ui| {
                     // The caption sits in the same column as the table, so it starts where the table
                     // does instead of hanging on the window's left edge.
@@ -81,13 +83,13 @@ impl Render for CsvRender {
                         summary(total.saturating_sub(1), columns, truncated, typing, self.selected);
                     ui.label(RichText::new(caption).size(11.5).color(view.palette.text2));
                     ui.add_space(4.0);
-                    let last = columns.max(1) - 1;
-                    let first = if last == 0 {
-                        egui_extras::Column::remainder().at_least(column_min_width(0))
-                    } else {
-                        egui_extras::Column::auto().at_least(column_min_width(0))
-                    };
+                    // Widths come from the measured cells rather than egui_extras' automatic
+                    // sizing: cells are painted by hand (for the selection band and the editor),
+                    // so the table cannot discover their content width on its own.
+                    let fitted = super::measure::fit_widths(&natural, ui.available_width());
+                    let table_width = ui.available_width();
                     let mut table = egui_extras::TableBuilder::new(ui)
+                        .id_salt(("csv-table", (table_width * 2.0).round() as i32))
                         .striped(true)
                         // egui 0.38 made the cell margin part of `TableStyle` (4, 2 by default);
                         // pin it to zero so the columns keep the width 0.37 gave them.
@@ -97,17 +99,11 @@ impl Render for CsvRender {
                         // The record's number, so a reader can say "row 3" and be understood. The
                         // header counts as no record: this is the only place a table can say which
                         // line of the file a row came from without being asked.
-                        .column(egui_extras::Column::exact(ROW_NUMBER_WIDTH))
-                        .column(first);
-                    for index in 1..=last {
-                        // The last column takes what is left of the centred column, so the table
-                        // fills it edge to edge and the margins on its two sides are equal.
-                        let column = if index == last {
-                            egui_extras::Column::remainder().at_least(column_min_width(1))
-                        } else {
-                            egui_extras::Column::auto().at_least(column_min_width(1))
-                        };
-                        table = table.column(column);
+                        .column(egui_extras::Column::exact(ROW_NUMBER_WIDTH));
+                    for width in fitted {
+                        // Clipping is the last line of defence: text also truncates with an ellipsis
+                        // inside the cell, and a hover names the whole value.
+                        table = table.column(egui_extras::Column::initial(width).clip(true));
                     }
 
                     table
@@ -138,9 +134,10 @@ impl Render for CsvRender {
                                                     .strong()
                                                     .color(view.palette.text),
                                             )
-                                            .frame(false),
+                                            .frame(false)
+                                            .truncate(),
                                         )
-                                        .on_hover_text("点击按此列排序")
+                                        .on_hover_text(format!("{cell}\n点击按此列排序"))
                                         .clicked();
                                     if clicked {
                                         sort_click = Some(match self.sort {
@@ -226,13 +223,35 @@ impl Render for CsvRender {
                                                 egui::StrokeKind::Inside,
                                             );
                                         }
-                                        ui.painter().text(
-                                            rect.left_center() + egui::vec2(2.0, 0.0),
-                                            egui::Align2::LEFT_CENTER,
-                                            cell,
-                                            egui::FontId::proportional(13.0 * scale),
+                                        let font = egui::FontId::proportional(13.0 * scale);
+                                        let line = rect.shrink2(egui::vec2(2.0, 0.0));
+                                        let paint = ui.painter().layout_no_wrap(
+                                            cell.to_owned(),
+                                            font.clone(),
                                             view.palette.text,
                                         );
+                                        let truncated = paint.size().x > line.width();
+                                        let mut text_ui = ui.new_child(
+                                            egui::UiBuilder::new().max_rect(line).layout(
+                                                egui::Layout::left_to_right(egui::Align::Center),
+                                            ),
+                                        );
+                                        text_ui.set_clip_rect(ui.clip_rect().intersect(line));
+                                        text_ui.add(
+                                            egui::Label::new(
+                                                RichText::new(cell)
+                                                    .font(font)
+                                                    .color(view.palette.text),
+                                            )
+                                            .truncate()
+                                            .selectable(false)
+                                            .sense(egui::Sense::empty()),
+                                        );
+                                        let label = if truncated {
+                                            label.on_hover_text(cell)
+                                        } else {
+                                            label
+                                        };
                                         // A table cell is edited where it is drawn: double-click opens it
                                         // as text, and the commit travels back to the bytes it came from.
                                         // Sorting moves rows, so a sorted table stays read-only.
@@ -269,7 +288,11 @@ impl Render for CsvRender {
             {
                 let written = crate::configure::csv_cells::encode_field(&value, delimiter);
                 if text.get(span.clone()) != Some(written.as_str()) {
-                    view.commands.push(Command::Edit { span, text: written });
+                    view.commands.push(Command::Edit {
+                        span,
+                        text: written,
+                        run: crate::configure::EditRun::Alone,
+                    });
                     view.edited = true;
                 }
             }

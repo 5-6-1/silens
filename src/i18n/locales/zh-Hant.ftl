@@ -342,6 +342,7 @@ list-sep = { "、" }
 
 # 面板、尋找列、二進位頁與軟體轉譯提示。
 outline-close = 關閉
+outline-contents = 目錄
 outline-title = 符號大綱 · { $count } 項
 outline-empty = 這個檔案裡沒有可列出的宣告
 outline-line = { $line } 行

@@ -73,7 +73,7 @@ impl super::markdown::MarkdownRender {
             ui,
             width,
             palette,
-            "Contents",
+            &crate::i18n::t("outline-contents"),
             &crate::i18n::t("outline-untitled"),
             &rows,
             active,

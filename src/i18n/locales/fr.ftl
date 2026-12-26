@@ -409,6 +409,7 @@ list-sep = { ", " }
 
 # Panneaux, barre de recherche, page binaire et l’avis de rendu logiciel.
 outline-close = Fermer
+outline-contents = Sommaire
 outline-title = Symboles · { $count ->
     [one] une entrée
    *[other] { $count } entrées

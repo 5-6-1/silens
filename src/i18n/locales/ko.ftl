@@ -342,6 +342,7 @@ list-sep = { ", " }
 
 # 패널, 찾기 막대, 이진 파일 페이지, 소프트웨어 그리기 알림.
 outline-close = 닫기
+outline-contents = 목차
 outline-title = 기호 개요 · { $count }개 항목
 outline-empty = 이 파일에는 나열할 선언이 없습니다
 outline-line = { $line } 줄

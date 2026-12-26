@@ -198,12 +198,15 @@ impl App {
         let editing = configure(index).aspect().edits();
         let mut hint = None;
         let effective = index;
-        if editing && !read_only {
-            if let Some(doc) = self.tabs.get(self.active) {
-                let size = doc.size();
-                let whole = matches!(doc.data(), Data::Text(text) if text.eof);
-                hint = super::edit_budget::message(&super::edit_budget::plan(size, whole));
-            }
+        if editing
+            && !read_only
+            && let Some(doc) = self.tabs.get(self.active)
+            && let Data::Text(text) = doc.data()
+        {
+            // Only text has a loading cost to announce. An archive opened in a reading
+            // configuration is a member list with no editing buffer behind it, so saying
+            // "editable now" there describes a load that will never happen.
+            hint = super::edit_budget::message(&super::edit_budget::plan(doc.size(), text.eof));
         } else if read_only
             && self.tabs.get(self.active).is_some_and(|doc| matches!(doc.data(), Data::Text(_)))
             && !self

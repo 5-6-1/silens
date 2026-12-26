@@ -20,6 +20,13 @@ use silens::types::document::Document;
 /// the offset column proportional to the width of the data.
 pub(crate) const PER_ROW: usize = 16;
 
+/// Room kept to the right of a dump row for the scroll rail and its grab strip.
+///
+/// The rail lives inside the column's right edge; without this gutter its track is painted over
+/// the last characters of the ASCII column and clips them under the pointer. Twenty points hold
+/// the full 12-point track plus the 18-point grab strip on a margin of its own.
+const RAIL_GUTTER: f32 = 20.0;
+
 /// Where each part of a row starts, measured from the row's left edge.
 ///
 /// One function for both the painter and the hit test: a band that disagrees with the glyphs by a
@@ -86,18 +93,22 @@ impl Render for HexRender {
         let wanted =
             ui.painter().layout_no_wrap(sample, font.clone(), egui::Color32::WHITE).size().x;
         let mut next = 0.0;
-        super::centred::column(ui, wanted, super::centred::AIR, |ui| {
+        // The block is the dump plus its rail gutter. When the window is too narrow for the full
+        // row the trailing gutter stays at the viewport's right, so scrolling to the far end still
+        // leaves every glyph left of the rail rather than underneath it.
+        let content = wanted + RAIL_GUTTER;
+        super::centred::column(ui, content, super::centred::AIR, |ui| {
             let mut area = super::scroll_rail::area(
                 ui,
                 "hex-view",
-                egui::ScrollArea::vertical().id_salt("hex-view"),
+                egui::ScrollArea::both().id_salt("hex-view"),
             );
             if view.scroll_pending {
                 area = area.vertical_scroll_offset(view.scroll_offset);
             }
             let scroll = area.auto_shrink([false, false]).show(ui, |ui| {
                 let (rect, response) = ui.allocate_exact_size(
-                    egui::vec2(wanted, rows as f32 * row_height),
+                    egui::vec2(content, rows as f32 * row_height),
                     egui::Sense::click_and_drag(),
                 );
                 let origin = rect.min;

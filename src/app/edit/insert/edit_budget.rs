@@ -49,12 +49,35 @@ pub(crate) fn message(plan: &Plan) -> Option<String> {
         Plan::Load { megabytes, estimate_ms, memory_mb } => Some(i18n::tf(
             "editable-now",
             &[
-                ("mb", Val::Num(*megabytes)),
-                ("ms", Val::Num(*estimate_ms)),
-                ("mem", Val::Num(*memory_mb)),
+                ("mb", Val::Str(rounded(*megabytes))),
+                ("ms", Val::Str(rounded(*estimate_ms))),
+                ("mem", Val::Str(rounded(*memory_mb))),
             ],
         )),
     }
+}
+
+/// Format a measured cost for a sentence: three or four significant digits, no raw float tail.
+///
+/// These numbers are estimates read at a glance in the status bar; `0.0012063980102539063 MB`
+/// buries the useful part and makes a small cost look like a diagnostic dump.
+fn rounded(value: f64) -> String {
+    let decimals = if value >= 100.0 {
+        0
+    } else if value >= 10.0 {
+        1
+    } else if value >= 1.0 {
+        2
+    } else if value >= 0.01 {
+        3
+    } else {
+        4
+    };
+    let text = format!("{value:.decimals$}");
+    if !text.contains('.') {
+        return text;
+    }
+    text.trim_end_matches('0').trim_end_matches('.').to_string()
 }
 
 #[cfg(test)]
@@ -91,5 +114,18 @@ mod tests {
         assert!(text.contains("150 MB"), "{text}");
         assert!(text.contains("内存"), "the memory cost belongs in the sentence: {text}");
         assert!(!text.contains("保持只读"), "no refusal any more: {text}");
+    }
+
+    #[test]
+    fn a_cost_is_rounded_before_it_reaches_the_sentence() {
+        let text = message(&plan(150 * MB, false)).expect("a load says what it costs");
+        assert!(text.contains("150 MB"), "{text}");
+        assert!(text.contains("375 MB"), "{text}");
+        assert!(text.contains("230 ms"), "{text}");
+        assert!(!text.contains(".0000"), "raw float tail leaked into the status line: {text}");
+
+        let small = message(&plan(1_265, false)).expect("a file below a megabyte still loads");
+        assert!(small.contains("0.0012 MB"), "{small}");
+        assert!(!small.contains("00000"), "the small cost is rounded too: {small}");
     }
 }

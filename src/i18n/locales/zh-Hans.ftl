@@ -342,6 +342,7 @@ list-sep = { "，" }
 
 # 面板、查找条、二进制页与软件渲染提示。
 outline-close = 关闭
+outline-contents = 目录
 outline-title = 符号大纲 · { $count } 项
 outline-empty = 这个文件里没有可列出的声明
 outline-line = { $line } 行

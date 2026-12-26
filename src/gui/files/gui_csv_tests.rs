@@ -35,7 +35,7 @@ fn a_cell_commit_writes_its_own_bytes() {
     let mut app = open_table("a,b\n1,2\n");
     let (_, text) = app.active_text().expect("the tab has text");
     let span = crate::configure::csv_cells::field_span(&text, 1, 1, b',').expect("the cell");
-    app.edit_span(span, "9");
+    app.edit_span(span, "9", crate::configure::EditRun::Alone);
     let (_, after) = app.active_text().expect("the tab still has text");
     assert_eq!(after, "a,b\n1,9\n");
     assert!(app.state[0].edit.dirty, "the tab is modified, so it can be saved");
@@ -47,7 +47,7 @@ fn a_cell_with_a_comma_is_written_back_quoted() {
     let (_, text) = app.active_text().expect("the tab has text");
     let span = crate::configure::csv_cells::field_span(&text, 1, 1, b',').expect("the cell");
     let written = crate::configure::csv_cells::encode_field("x,y", b',');
-    app.edit_span(span, &written);
+    app.edit_span(span, &written, crate::configure::EditRun::Alone);
     let (_, after) = app.active_text().expect("the tab still has text");
     assert_eq!(after, "a,b\n1,\"x,y\"\n");
 }
@@ -180,4 +180,37 @@ fn double_clicking_a_cell_types_and_commits_through_the_pointer_path() {
     let (_, text) = app.active_text().expect("the table has text");
     assert_eq!(text, "a,b\n1,20\n", "the cell editor's draft did not reach the document");
     assert!(app.state[0].edit.dirty, "a committed cell edit marks the tab modified");
+}
+
+/// Ten long columns are wider than the window. Each cell has to stay inside its own column
+/// (truncating with an ellipsis) instead of painting its text over the next column's text.
+#[test]
+fn a_wide_table_keeps_every_cell_inside_its_own_column() {
+    let headers: Vec<String> = (0..10).map(|index| format!("column_{index}_long_header")).collect();
+    let row: Vec<String> = (0..10).map(|index| format!("value_{index}_that_is_long")).collect();
+    let text = format!("{}\n{}\n", headers.join(","), row.join(","));
+    let ctx = egui::Context::default();
+    let mut app = open_table(&text);
+    let mut out = csv_frame(&ctx, &mut app, 0.0, vec![]);
+    for frame in 1..5 {
+        out = csv_frame(&ctx, &mut app, f64::from(frame) * 0.02, vec![]);
+    }
+    let mut painted = 0;
+    for clipped in &out.shapes {
+        let egui::Shape::Text(drawn) = &clipped.shape else {
+            continue;
+        };
+        let label = drawn.galley.text();
+        if !(label.contains("long_header") || label.contains("that_is_long")) {
+            continue;
+        }
+        painted += 1;
+        let right = drawn.pos.x + drawn.galley.size().x;
+        assert!(
+            right <= clipped.clip_rect.right() + 0.5,
+            "{label:?} paints to {right}, past its column edge {}",
+            clipped.clip_rect.right()
+        );
+    }
+    assert!(painted >= 10, "the long headers should have been painted: {painted}");
 }
