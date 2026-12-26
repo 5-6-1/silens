@@ -1089,7 +1089,7 @@ impl Galley {
     /// glyph's position about the row's width does exactly that; the glyph bitmaps are untouched,
     /// so nothing is flipped — only the order is.
     ///
-    /// Added for silens (`vendor/epaint`, see `docs/handoff.md` 第四十二节).
+    /// Added for silens in `vendor/epaint`.
     pub fn mirror_rows(&mut self) {
         for placed in &mut self.rows {
             let row: &mut Row = std::sync::Arc::make_mut(&mut placed.row);
@@ -1127,7 +1127,7 @@ impl Galley {
     /// comes from `unicode-bidi`; a row with no entry, or with a length that does not match its
     /// glyphs, is left alone.
     ///
-    /// Added for silens (`vendor/epaint`, see `docs/handoff.md` 第四十二节).
+    /// Added for silens in `vendor/epaint`.
     pub fn apply_visual_levels(&mut self, levels: &[Vec<u8>]) {
         for (index, placed) in self.rows.iter_mut().enumerate() {
             let Some(row_levels) = levels.get(index) else {
