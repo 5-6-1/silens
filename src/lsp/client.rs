@@ -119,6 +119,11 @@ impl Client {
         id
     }
 
+    /// Drop in-flight inlay requests when the reader changes the feature's setting.
+    pub(crate) fn forget_inlay_hints(&mut self) {
+        super::transport::forget_pending(&mut self.pending, "textDocument/inlayHint");
+    }
+
     /// The first message every server expects: capabilities we actually implement, plus the
     /// workspace folders and the progress token for `window/workDoneProgress`.
     pub(crate) fn initialize(&mut self) {

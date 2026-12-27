@@ -47,6 +47,9 @@ pub(super) fn draw_panel(app: &mut App, ctx: &egui::Context) {
                     app.lsp.config.save();
                     app.lsp.inlay.clear();
                     app.lsp.inlay_at.clear();
+                    for client in &mut app.lsp.clients {
+                        client.forget_inlay_hints();
+                    }
                 }
                 let mut on_type = app.lsp.config.on_type_formatting;
                 if ui

@@ -295,6 +295,9 @@ fn response(host: &mut LspHost, index: usize, message: &Value, app: &mut App) {
             super::rename::probe_response(host, id, &pending, &result, app);
         }
         "textDocument/inlayHint" => {
+            if !host.config.enabled || !host.config.inlay_hints {
+                return;
+            }
             if let Some(text) = tab_text(app, &pending.path) {
                 let hints = features::inlay_hints(&result, &text);
                 if hints.is_empty() {

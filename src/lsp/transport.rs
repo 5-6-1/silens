@@ -171,6 +171,11 @@ pub(crate) enum HoverOrigin {
     Pointer { start: usize },
 }
 
+/// Forget pending requests for one method without disturbing answers for other features.
+pub(crate) fn forget_pending(pending: &mut std::collections::HashMap<i64, Pending>, method: &str) {
+    pending.retain(|_, request| request.method != method);
+}
+
 pub(crate) fn notification(method: &str, params: Value) -> Value {
     json!({"jsonrpc": "2.0", "method": method, "params": params})
 }
@@ -191,5 +196,27 @@ mod tests {
         assert_eq!(read_header(&mut lf), Some(7));
         let mut empty = &b""[..];
         assert_eq!(read_header(&mut empty), None);
+    }
+
+    #[test]
+    fn forgetting_inlay_hints_keeps_other_pending_answers() {
+        let entry = |method: &str| Pending {
+            method: method.to_owned(),
+            path: std::path::PathBuf::from("src/main.rs"),
+            sent: std::time::Instant::now(),
+            versions: std::collections::HashMap::new(),
+            hash: None,
+            hover: None,
+        };
+        let mut pending = std::collections::HashMap::from([
+            (1, entry("textDocument/inlayHint")),
+            (2, entry("textDocument/hover")),
+            (3, entry("textDocument/inlayHint")),
+            (4, entry("textDocument/completion")),
+        ]);
+        forget_pending(&mut pending, "textDocument/inlayHint");
+        let mut ids: Vec<_> = pending.keys().copied().collect();
+        ids.sort_unstable();
+        assert_eq!(ids, vec![2, 4]);
     }
 }
