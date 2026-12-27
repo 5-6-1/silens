@@ -97,30 +97,38 @@ pub(super) fn draw_panel(app: &mut App, ctx: &egui::Context) {
                 .failed_starts
                 .iter()
                 .any(|f| f.root == snapshot.root && f.language == snapshot.language);
-            if !approved {
-                if ui.button(t("lsp-panel-approve")).clicked() {
-                    app.lsp.config.approve(&snapshot.root, &snapshot.language, &snapshot.command);
-                    app.lsp.config.save();
-                }
-            } else if running {
-                let down = app.lsp.clients.iter().any(|c| {
-                    c.root == snapshot.root
-                        && c.language == snapshot.language
-                        && c.status == Status::Failed
-                });
-                let label = if down { t("lsp-panel-retry") } else { t("lsp-panel-stop") };
-                if ui.button(label).clicked() {
-                    app.lsp.stop(&snapshot.root, &snapshot.language);
-                    if down {
+            // Nothing in the project row may start or authorise a server while the global
+            // switch is off, including a project that was approved during an earlier session.
+            if enabled {
+                if !approved {
+                    if ui.button(t("lsp-panel-approve")).clicked() {
+                        app.lsp.config.approve(
+                            &snapshot.root,
+                            &snapshot.language,
+                            &snapshot.command,
+                        );
+                        app.lsp.config.save();
+                    }
+                } else if running {
+                    let down = app.lsp.clients.iter().any(|c| {
+                        c.root == snapshot.root
+                            && c.language == snapshot.language
+                            && c.status == Status::Failed
+                    });
+                    let label = if down { t("lsp-panel-retry") } else { t("lsp-panel-stop") };
+                    if ui.button(label).clicked() {
+                        app.lsp.stop(&snapshot.root, &snapshot.language);
+                        if down {
+                            app.lsp.start(&snapshot.root, &snapshot.language, &snapshot.command);
+                        }
+                    }
+                } else if failed {
+                    if ui.button(t("lsp-panel-retry")).clicked() {
                         app.lsp.start(&snapshot.root, &snapshot.language, &snapshot.command);
                     }
-                }
-            } else if failed {
-                if ui.button(t("lsp-panel-retry")).clicked() {
+                } else if ui.button(t("lsp-panel-start")).clicked() {
                     app.lsp.start(&snapshot.root, &snapshot.language, &snapshot.command);
                 }
-            } else if ui.button(t("lsp-panel-start")).clicked() {
-                app.lsp.start(&snapshot.root, &snapshot.language, &snapshot.command);
             }
             if let Some(failure) = app
                 .lsp
@@ -153,7 +161,10 @@ pub(super) fn draw_panel(app: &mut App, ctx: &egui::Context) {
                     )
                 };
                 ui.label(line);
-                if let Some(line) = client.log.iter().rev().find(|l| !l.trim().is_empty()) {
+                // Server stderr is retained for a failure report. A healthy server commonly
+                // logs benign warnings while watching files; surfacing those here makes a
+                // ready service look broken and turns the quiet panel into a console.
+                if let Some(line) = failure_log(client.status, &client.log) {
                     ui.label(
                         egui::RichText::new(line)
                             .monospace()
@@ -307,4 +318,33 @@ pub(super) fn draw_panel(app: &mut App, ctx: &egui::Context) {
             );
         });
     app.lsp.panel_open = open;
+}
+
+/// Raw server output belongs to a failed service, not a healthy one that happens to warn.
+fn failure_log(status: Status, log: &[String]) -> Option<&str> {
+    if status != Status::Failed {
+        return None;
+    }
+    log.iter().rev().find(|line| !line.trim().is_empty()).map(String::as_str)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn server_stderr_is_only_surfaced_for_a_failure() {
+        let log = vec!["WARN notify error: harmless watcher warning".to_owned()];
+        for status in [Status::Starting, Status::Indexing, Status::Ready] {
+            assert_eq!(failure_log(status, &log), None, "{status:?} hides stderr");
+        }
+        assert_eq!(failure_log(Status::Failed, &log), Some(log[0].as_str()));
+    }
+
+    #[test]
+    fn a_failure_shows_its_last_non_empty_log_line() {
+        let log = vec!["first failure".to_owned(), "  ".to_owned(), "last failure".to_owned()];
+        assert_eq!(failure_log(Status::Failed, &log), Some("last failure"));
+        assert_eq!(failure_log(Status::Failed, &[]), None);
+    }
 }

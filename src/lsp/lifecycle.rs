@@ -6,6 +6,9 @@ use std::path::Path;
 
 impl LspHost {
     pub(crate) fn start(&mut self, root: &Path, language: &str, command: &str) {
+        if !self.config.enabled {
+            return;
+        }
         self.failed_starts.retain(|f| !(f.root == root && f.language == language));
         self.stopped.retain(|(stopped, lang)| !(stopped == root && lang == language));
         match Client::spawn(root, language, command) {

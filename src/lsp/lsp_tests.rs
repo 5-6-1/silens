@@ -69,6 +69,17 @@ fn stopping_a_server_is_remembered_and_suppresses_automatic_start() {
 }
 
 #[test]
+fn a_disabled_host_refuses_to_start_even_an_approved_project() {
+    let root = Path::new("C:/work/demo");
+    let mut host = LspHost::default();
+    host.config.approve(root, "rust", "rust-analyzer");
+    host.start(root, "rust", "rust-analyzer");
+    assert!(host.clients.is_empty(), "the global switch must guard the start call itself");
+    assert!(host.failed_starts.is_empty(), "being off is not a failed start");
+    assert!(host.notice.is_none());
+}
+
+#[test]
 fn only_warnings_count_as_warnings() {
     let path = PathBuf::from("C:/work/demo/src/main.rs");
     let mut host = LspHost::default();
