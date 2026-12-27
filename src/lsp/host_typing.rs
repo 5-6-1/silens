@@ -131,6 +131,9 @@ impl super::LspHost {
     }
 
     pub(super) fn expire(&mut self, index: usize) {
+        if matches!(self.clients[index].status, client::Status::Failed) {
+            return;
+        }
         let now = Instant::now();
         let mut expired = Vec::new();
         for (id, pending) in &self.clients[index].pending {
@@ -152,7 +155,7 @@ impl super::LspHost {
                 ],
             );
             self.say(message.clone(), true);
-            self.clients[index].message = message;
+            self.clients[index].message = crate::i18n::t("lsp-failure-timeout");
         }
     }
 }

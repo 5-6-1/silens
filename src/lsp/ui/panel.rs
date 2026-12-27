@@ -11,23 +11,9 @@ enum Jump {
     Related(Option<PathBuf>, usize, usize),
 }
 
-fn status_key(status: Status) -> &'static str {
-    match status {
-        Status::Starting => "lsp-status-starting",
-        Status::Indexing => "lsp-status-indexing",
-        Status::Ready => "lsp-status-ready",
-        Status::Failed => "lsp-status-failed",
-    }
-}
-
-fn severity_key(severity: u8) -> &'static str {
-    match severity {
-        0 | 1 => "lsp-severity-error",
-        2 => "lsp-severity-warning",
-        3 => "lsp-severity-info",
-        _ => "lsp-severity-hint",
-    }
-}
+#[path = "panel_text.rs"]
+mod text;
+use text::{detail, failure_log, severity_key, status_key};
 
 pub(super) fn draw_panel(app: &mut App, ctx: &egui::Context) {
     let mut open = app.lsp.panel_open;
@@ -77,14 +63,18 @@ pub(super) fn draw_panel(app: &mut App, ctx: &egui::Context) {
                 ui.label(t("lsp-panel-open-editable"));
                 return;
             };
-            ui.label(tf(
+            let target = tf(
                 "lsp-panel-target",
                 &[
                     ("language", Val::Text(&snapshot.language)),
                     ("project", Val::Str(snapshot.root.display().to_string())),
                 ],
-            ));
-            ui.label(tf("lsp-panel-command", &[("command", Val::Text(&snapshot.command))]));
+            );
+            for part in target.split(" · ") {
+                detail(ui, part);
+            }
+            let command = tf("lsp-panel-command", &[("command", Val::Text(&snapshot.command))]);
+            detail(ui, &command);
             let approved =
                 app.lsp.config.is_approved(&snapshot.root, &snapshot.language, &snapshot.command);
             let running = app
@@ -136,13 +126,16 @@ pub(super) fn draw_panel(app: &mut App, ctx: &egui::Context) {
                 .iter()
                 .find(|f| f.root == snapshot.root && f.language == snapshot.language)
             {
-                ui.label(
-                    egui::RichText::new(tf(
-                        "lsp-panel-start-failed",
-                        &[("message", Val::Text(&failure.message))],
-                    ))
-                    .color(crate::theme::error())
-                    .size(11.0),
+                ui.add(
+                    egui::Label::new(
+                        egui::RichText::new(tf(
+                            "lsp-panel-start-failed",
+                            &[("message", Val::Text(&failure.message))],
+                        ))
+                        .color(crate::theme::error())
+                        .size(11.0),
+                    )
+                    .wrap(),
                 );
             }
             if let Some(client) = app
@@ -160,7 +153,12 @@ pub(super) fn draw_panel(app: &mut App, ctx: &egui::Context) {
                         &[("status", Val::Text(&status)), ("message", Val::Text(&client.message))],
                     )
                 };
-                ui.label(line);
+                let failure = client.status == Status::Failed;
+                let mut text = egui::RichText::new(line).size(11.5);
+                if failure {
+                    text = text.color(crate::theme::error());
+                }
+                ui.add(egui::Label::new(text).wrap());
                 // Server stderr is retained for a failure report. A healthy server commonly
                 // logs benign warnings while watching files; surfacing those here makes a
                 // ready service look broken and turns the quiet panel into a console.
@@ -320,31 +318,6 @@ pub(super) fn draw_panel(app: &mut App, ctx: &egui::Context) {
     app.lsp.panel_open = open;
 }
 
-/// Raw server output belongs to a failed service, not a healthy one that happens to warn.
-fn failure_log(status: Status, log: &[String]) -> Option<&str> {
-    if status != Status::Failed {
-        return None;
-    }
-    log.iter().rev().find(|line| !line.trim().is_empty()).map(String::as_str)
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn server_stderr_is_only_surfaced_for_a_failure() {
-        let log = vec!["WARN notify error: harmless watcher warning".to_owned()];
-        for status in [Status::Starting, Status::Indexing, Status::Ready] {
-            assert_eq!(failure_log(status, &log), None, "{status:?} hides stderr");
-        }
-        assert_eq!(failure_log(Status::Failed, &log), Some(log[0].as_str()));
-    }
-
-    #[test]
-    fn a_failure_shows_its_last_non_empty_log_line() {
-        let log = vec!["first failure".to_owned(), "  ".to_owned(), "last failure".to_owned()];
-        assert_eq!(failure_log(Status::Failed, &log), Some("last failure"));
-        assert_eq!(failure_log(Status::Failed, &[]), None);
-    }
-}
+#[path = "panel_tests.rs"]
+mod tests;

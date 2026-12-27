@@ -27,10 +27,15 @@ impl LspHost {
                 }
                 false
             }
-            Event::Closed(reason) => {
+            Event::Closed(raw_reason) => {
                 let client = &mut self.clients[index];
                 let code = client.child.try_wait().ok().flatten().and_then(|s| s.code());
                 let name = client.command.clone();
+                // Keep the transport's own explanation only when stderr had nothing to say.
+                if client.log.is_empty() && !raw_reason.trim().is_empty() {
+                    client.log.push(raw_reason);
+                }
+                let reason = crate::i18n::t("lsp-failure-unexpected");
                 let mut message = crate::i18n::tf(
                     "lsp-notice-stopped",
                     &[
@@ -46,6 +51,9 @@ impl LspHost {
                 }
                 client.status = Status::Failed;
                 client.message = reason;
+                // No reply can arrive on a closed pipe; drop the waits before a later timeout
+                // can replace the friendly failure with a stale request name.
+                client.pending.clear();
                 self.say(message, true);
                 true
             }

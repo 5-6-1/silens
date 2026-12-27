@@ -2,6 +2,7 @@
 //! driver does not retry it on every tick.
 
 use super::{Client, LspHost, StartFailure};
+use crate::i18n::{Val, tf};
 use std::path::Path;
 
 impl LspHost {
@@ -17,13 +18,14 @@ impl LspHost {
                 self.clients.push(client);
             }
             Err(error) => {
+                let notice = tf("lsp-panel-start-failed", &[("message", Val::Text(&error))]);
                 self.failed_starts.push(StartFailure {
                     root: root.to_path_buf(),
                     language: language.to_owned(),
                     command: command.to_owned(),
-                    message: error.clone(),
+                    message: error,
                 });
-                self.say(error, true);
+                self.say(notice, true);
             }
         }
     }

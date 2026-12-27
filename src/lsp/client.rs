@@ -65,8 +65,7 @@ impl Client {
             use std::os::windows::process::CommandExt;
             builder.creation_flags(0x0800_0000);
         }
-        let mut child =
-            builder.spawn().map_err(|error| format!("cannot start {program}: {error}"))?;
+        let mut child = builder.spawn().map_err(|error| concise_os_error(&error.to_string()))?;
         let stdin = child.stdin.take().ok_or("language server has no stdin")?;
         let stdout = child.stdout.take().ok_or("language server has no stdout")?;
         let stderr = child.stderr.take().ok_or("language server has no stderr")?;
@@ -226,6 +225,11 @@ pub(crate) fn path_from_uri(uri: &str) -> Option<PathBuf> {
 
 pub(crate) const SLOW_REQUEST: Duration = Duration::from_secs(20);
 
+/// The operating system's sentence is useful in the panel; Rust's numeric suffix is not.
+fn concise_os_error(text: &str) -> String {
+    text.rfind(" (os error ").map_or(text, |at| &text[..at]).trim().to_owned()
+}
+
 #[allow(dead_code)]
 pub(crate) fn is_exited(client: &mut Client) -> bool {
     matches!(client.child.try_wait(), Ok(Some(_)))
@@ -245,5 +249,11 @@ mod tests {
         let path = Path::new(r"C:\Users\张三\my project\a.rs");
         assert_eq!(path_from_uri(&uri(path)).as_deref(), Some(path));
         assert!(uri(path).starts_with("file:///C:/Users/"));
+    }
+
+    #[test]
+    fn a_start_failure_keeps_the_system_sentence_without_the_raw_error_code() {
+        assert_eq!(concise_os_error("cannot find the file (os error 2)"), "cannot find the file");
+        assert_eq!(concise_os_error("permission denied"), "permission denied");
     }
 }
