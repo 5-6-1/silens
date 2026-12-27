@@ -75,6 +75,10 @@ pub(crate) struct ViewSettings<'a> {
     pub(crate) symbols: &'a [String],
     /// The language's reserved words, by the syntax this tab is coloured with.
     pub(crate) keywords: &'static str,
+    /// Language-server diagnostics for this file, in byte offsets over the current text.
+    pub(crate) diagnostics: &'a [crate::lsp::Diagnostic],
+    /// Language-server inlay hints, rendered as quiet labels beside the code they describe.
+    pub(crate) inlays: &'a [crate::lsp::LspInlayHint],
 }
 
 impl ViewSettings<'_> {
@@ -109,4 +113,31 @@ pub(crate) struct ViewOutcome {
     /// wrap off for the tab and says so, because the alternative is a page that silently drops
     /// everything past the index's cut.
     pub(crate) long_row: Option<usize>,
+    /// Bottom edge of the caret cell on screen. Language popups use the same geometry as the
+    /// caret, so they follow scrolling, horizontal travel, wrapping and folds together.
+    pub(crate) caret_anchor: Option<egui::Pos2>,
+    /// The word character under a resting pointer, when the editor may show language hovers.
+    pub(crate) pointer_hover: Option<crate::lsp::hover::PointerHover>,
+}
+
+impl ViewOutcome {
+    /// Gather what one frame did into the record the caller persists.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn new(
+        changed: bool, offset: f32, x_offset: f32, fold_toggle: Option<usize>,
+        menu: Option<crate::Action>, wrap: super::wrap_hold::Phase, long_row: Option<usize>,
+        caret_anchor: Option<egui::Pos2>, pointer_hover: Option<crate::lsp::hover::PointerHover>,
+    ) -> Self {
+        Self {
+            changed,
+            offset,
+            x_offset,
+            fold_toggle,
+            menu,
+            wrap,
+            long_row,
+            caret_anchor,
+            pointer_hover,
+        }
+    }
 }

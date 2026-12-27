@@ -1,0 +1,256 @@
+//! The language host is inert until the reader turns it on and approves a project.
+
+use super::*;
+use crate::i18n::t;
+use std::path::Path;
+
+fn item(label: &str) -> PopupItem {
+    PopupItem {
+        label: label.to_owned(),
+        detail: String::new(),
+        insert: label.to_owned(),
+        target: None,
+        edit: None,
+        resolve: None,
+        command: None,
+        range: None,
+        ..Default::default()
+    }
+}
+
+fn popup(kind: PopupKind, items: Vec<PopupItem>) -> Option<Popup> {
+    Some(Popup { kind, items, text: String::new(), selected: 0, origin: None })
+}
+
+fn key(key: egui::Key) -> egui::Event {
+    egui::Event::Key {
+        key,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    }
+}
+
+fn drive(popup: &mut Option<Popup>, events: Vec<egui::Event>) -> ui::PopupOutcome {
+    let ctx = egui::Context::default();
+    let mut outcome = None;
+    let mut output = ctx.run_ui(egui::RawInput { events, ..Default::default() }, |_ui| {
+        outcome = Some(ui::popup_action(popup, &ctx))
+    });
+    output.textures_delta.clear();
+    outcome.expect("the frame ran")
+}
+
+#[test]
+fn a_default_host_is_off_and_starts_nothing() {
+    let host = LspHost::default();
+    assert!(!host.config.enabled);
+    assert!(host.clients.is_empty());
+    assert!(host.config.approved.is_empty());
+}
+
+#[test]
+fn stopping_a_server_is_remembered_and_suppresses_automatic_start() {
+    let root = Path::new("C:/work/demo");
+    let mut host = LspHost::default();
+    host.config.enabled = true;
+    host.config.approve(root, "rust", "rust-analyzer");
+    assert!(host.auto_start_allowed(root, "rust", "rust-analyzer"));
+
+    host.stop(root, "rust");
+    assert!(host.is_stopped(root, "rust"));
+    assert!(!host.auto_start_allowed(root, "rust", "rust-analyzer"));
+    assert!(host.config.is_approved(root, "rust", "rust-analyzer"));
+
+    host.disable();
+    assert!(host.stopped.is_empty());
+    assert!(!host.config.enabled);
+}
+
+#[test]
+fn only_warnings_count_as_warnings() {
+    let path = PathBuf::from("C:/work/demo/src/main.rs");
+    let mut host = LspHost::default();
+    let diagnostic = |severity| Diagnostic {
+        line: 0,
+        column: 0,
+        end_column: 1,
+        severity,
+        message: String::new(),
+        source: String::new(),
+        raw: None,
+        end_line: 0,
+        start_byte: 0,
+        end_byte: 0,
+        code: None,
+        code_href: None,
+        tags: 0,
+        related: Vec::new(),
+    };
+    host.diagnostics
+        .insert(path.clone(), vec![diagnostic(1), diagnostic(2), diagnostic(3), diagnostic(4)]);
+    assert_eq!(host.counts(&path), (1, 1));
+}
+
+#[test]
+fn completion_typing_and_caret_moves_close_the_list_and_reach_the_editor() {
+    for event in [
+        egui::Event::Text("x".to_owned()),
+        egui::Event::Paste("text".to_owned()),
+        key(egui::Key::Backspace),
+        key(egui::Key::ArrowLeft),
+        key(egui::Key::Home),
+    ] {
+        let mut list = popup(PopupKind::Completion, vec![item("alpha"), item("beta")]);
+        assert_eq!(drive(&mut list, vec![event]), ui::PopupOutcome::PassThrough);
+        assert!(list.is_none(), "typing must dismiss the completion list");
+    }
+}
+
+#[test]
+fn popup_navigation_and_acceptance_are_consumed() {
+    let mut list = popup(PopupKind::Completion, vec![item("a"), item("b"), item("c")]);
+    assert_eq!(drive(&mut list, vec![key(egui::Key::ArrowDown)]), ui::PopupOutcome::Swallow);
+    assert_eq!(list.as_ref().map(|p| p.selected), Some(1));
+    assert_eq!(drive(&mut list, vec![key(egui::Key::PageDown)]), ui::PopupOutcome::Swallow);
+    assert_eq!(list.as_ref().map(|p| p.selected), Some(2));
+    assert_eq!(drive(&mut list, vec![key(egui::Key::ArrowUp)]), ui::PopupOutcome::Swallow);
+    assert_eq!(list.as_ref().map(|p| p.selected), Some(1));
+    assert_eq!(drive(&mut list, vec![key(egui::Key::Enter)]), ui::PopupOutcome::Activate(1));
+}
+
+#[test]
+fn popup_handled_keys_are_removed_before_the_editor_sees_them() {
+    for (event, expected) in [
+        (key(egui::Key::ArrowDown), ui::PopupOutcome::Swallow),
+        (key(egui::Key::Enter), ui::PopupOutcome::Activate(0)),
+        (key(egui::Key::Tab), ui::PopupOutcome::Activate(0)),
+        (key(egui::Key::Escape), ui::PopupOutcome::Swallow),
+    ] {
+        let ctx = egui::Context::default();
+        let mut list = popup(PopupKind::Completion, vec![item("a"), item("b")]);
+        let mut outcome = None;
+        let mut left = Vec::new();
+        let mut output =
+            ctx.run_ui(egui::RawInput { events: vec![event], ..Default::default() }, |_| {
+                outcome = Some(ui::popup_action(&mut list, &ctx));
+                left = ctx.input(|i| i.events.clone());
+            });
+        output.textures_delta.clear();
+        assert_eq!(outcome, Some(expected));
+        assert!(left.is_empty(), "a handled popup key must not reach the editor");
+    }
+}
+
+#[test]
+fn hover_and_escape_dismiss_without_swallowing_typed_input() {
+    let mut hover = popup(PopupKind::Hover, Vec::new());
+    hover.as_mut().unwrap().text = "String".to_owned();
+    assert_eq!(
+        drive(&mut hover, vec![egui::Event::Text("a".to_owned())]),
+        ui::PopupOutcome::PassThrough
+    );
+    assert!(hover.is_none());
+
+    let mut list = popup(PopupKind::Completion, vec![item("a")]);
+    assert_eq!(drive(&mut list, vec![key(egui::Key::Escape)]), ui::PopupOutcome::Swallow);
+    assert!(list.is_none());
+}
+
+#[test]
+fn shortcuts_dismiss_a_popup_and_still_reach_the_editor() {
+    let shortcut = egui::Event::Key {
+        key: egui::Key::Z,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::COMMAND,
+    };
+    let mut list = popup(PopupKind::Completion, vec![item("alpha")]);
+    assert_eq!(drive(&mut list, vec![shortcut.clone()]), ui::PopupOutcome::PassThrough);
+    assert!(list.is_none());
+
+    let mut hover = popup(PopupKind::Hover, Vec::new());
+    assert_eq!(drive(&mut hover, vec![shortcut]), ui::PopupOutcome::PassThrough);
+    assert!(hover.is_none());
+}
+
+#[test]
+fn the_services_entry_waits_for_approval_then_reports_a_stop() {
+    let root = Path::new("C:/work/demo");
+    let path = root.join("main.rs");
+    let mut host = LspHost::default();
+    assert!(status_view(&host, Some(&path)).is_none());
+    host.config.enabled = true;
+    let waiting = status_view(&host, Some(&path)).unwrap();
+    assert_eq!(waiting.label, format!("rust · {}", t("lsp-status-needs-approval")));
+    assert_eq!(waiting.tone, StatusTone::Active);
+
+    host.config.approve(root, "rust", "rust-analyzer");
+    let approved = status_view(&host, Some(&path)).unwrap();
+    assert_eq!(approved.label, format!("rust · {}", t("lsp-status-starting")));
+
+    host.stop(root, "rust");
+    let stopped = status_view(&host, Some(&path)).unwrap();
+    assert_eq!(stopped.label, format!("rust · {}", t("lsp-status-stopped")));
+    assert_eq!(stopped.tone, StatusTone::Quiet);
+}
+
+#[test]
+fn the_editors_own_focus_does_not_swallow_language_shortcuts() {
+    let ctx = egui::Context::default();
+    let mut app = crate::gui::harness::app_with("text");
+    assert!(ui::shortcuts_allowed(&app, &ctx));
+
+    // The plain editor is an interactive egui widget and asks for focus on click, but it is not a
+    // text field: F12 and Ctrl+K must still reach the language layer.
+    ctx.memory_mut(|memory| memory.request_focus(egui::Id::unique("plain-editor")));
+    assert!(ctx.egui_wants_keyboard_input());
+    assert!(!ctx.text_edit_focused());
+    assert!(
+        ui::shortcuts_allowed(&app, &ctx),
+        "focus on the document itself must not block language shortcuts"
+    );
+
+    app.lsp.panel_open = true;
+    assert!(
+        ui::shortcuts_allowed(&app, &ctx),
+        "the read-only language panel must not send language shortcuts to the editor"
+    );
+    app.lsp.panel_open = false;
+    app.settings_page.open = true;
+    assert!(!ui::shortcuts_allowed(&app, &ctx), "another page owns the keyboard");
+}
+
+#[test]
+fn ctrl_k_with_the_language_panel_open_is_a_hover_and_never_edits_the_document() {
+    let ctx = egui::Context::default();
+    let mut app = crate::gui::harness::app_with("let value = 1;\n");
+    app.lsp.panel_open = true;
+    let before = app.state[app.active].edit.editor.as_ref().unwrap().text().into_owned();
+    let hover = egui::Event::Key {
+        key: egui::Key::K,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::COMMAND,
+    };
+    let mut left = Vec::new();
+    let input = egui::RawInput {
+        events: vec![egui::Event::ModifiersChanged(egui::Modifiers::COMMAND), hover],
+        ..Default::default()
+    };
+    let mut output = ctx.run_ui(input, |_| {
+        ui::handle_keys(&mut app, &ctx);
+        left = ctx.input(|input| input.events.clone());
+    });
+    output.textures_delta.clear();
+    let still_has_k = left
+        .iter()
+        .any(|event| matches!(event, egui::Event::Key { key: egui::Key::K, pressed: true, .. }));
+    assert!(!still_has_k, "Ctrl+K belongs to the language layer while the panel is open");
+    assert!(app.lsp.panel_open, "asking for a hover does not dismiss the services panel");
+    let after = app.state[app.active].edit.editor.as_ref().unwrap().text().into_owned();
+    assert_eq!(after, before, "Ctrl+K must not fall through to Helix's insert-mode kill binding");
+}

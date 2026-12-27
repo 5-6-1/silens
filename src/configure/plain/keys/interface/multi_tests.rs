@@ -90,3 +90,93 @@ fn a_selection_above_a_cursor_still_lands_where_it_was_written() {
     assert_eq!(doc.text(), "z\nbbb\nzccc\n");
     assert_eq!(extras(&ctx), vec![Range::point(7)]);
 }
+
+#[test]
+fn a_rename_batch_walks_its_cursors_bottom_up_and_is_one_undo_step() {
+    let before = "struct OldName {\n    next: OldName,\n}\nimpl OldName {\n    fn new() -> Self { OldName }\n}\n";
+    let mut doc = doc_with(before);
+    let mut positions: Vec<usize> = before.match_indices("OldName").map(|(at, _)| at).collect();
+    positions.reverse();
+    let edits: Vec<(usize, usize, String)> = positions
+        .into_iter()
+        .map(|at| (at, at + "OldName".len(), "RenamedType".to_owned()))
+        .collect();
+    assert!(replace_many(&mut doc, &edits));
+    assert_eq!(doc.text(), before.replace("OldName", "RenamedType"));
+    let first = before.find("OldName").unwrap_or_default();
+    assert_eq!(doc.caret(), first + "RenamedType".len());
+    assert!(doc.undo());
+    assert_eq!(doc.text(), before);
+    assert!(!doc.undo(), "one undo restores the whole batch");
+}
+
+#[test]
+fn a_rename_batch_never_touches_the_keyboards_extra_cursors() {
+    let ctx = Context::default();
+    let mut doc = doc_with("old old old");
+    toggle(&ctx, 4);
+    let edits = vec![(0, 3, "new".to_owned()), (8, 11, "new".to_owned())];
+    assert!(replace_many(&mut doc, &edits));
+    assert_eq!(doc.text(), "new old new");
+    assert_eq!(extras(&ctx), vec![Range::point(4)], "the reader's own cursors are left alone");
+}
+
+#[test]
+fn live_typing_works_even_when_the_primary_is_the_only_selection() {
+    let ctx = Context::default();
+    let mut doc = doc_with("let old = 1;\n");
+    select(&mut doc, "old");
+    show(&ctx, Vec::new());
+    assert!(type_text_all(&ctx, &mut doc, "n"));
+    assert_eq!(doc.text(), "let n = 1;\n");
+    assert_eq!(doc.selection(), None);
+    assert_eq!(doc.caret(), 5);
+}
+
+#[test]
+fn live_typing_rewrites_a_single_site_once_and_moves_every_other_cursor() {
+    let ctx = Context::default();
+    let mut doc = doc_with("old old old\n");
+    select(&mut doc, "old");
+    // The primary is the first occurrence; the extra ranges cover the other two.
+    show(&ctx, vec![Range::new(4, 7), Range::new(8, 11)]);
+    assert!(type_text_all(&ctx, &mut doc, "n"));
+    assert_eq!(doc.text(), "n n n\n");
+    assert_eq!(doc.selection(), None);
+    assert_eq!(doc.caret(), 1);
+    assert_eq!(extras(&ctx), vec![Range::point(3), Range::point(5)]);
+    assert!(type_text_all(&ctx, &mut doc, "e"));
+    assert_eq!(doc.text(), "ne ne ne\n");
+    assert_eq!(extras(&ctx), vec![Range::point(5), Range::point(8)]);
+}
+
+#[test]
+fn backspacing_a_live_rename_past_its_last_letter_keeps_deleting_at_every_site() {
+    let ctx = Context::default();
+    let mut doc = doc_with("old old old\n");
+    select(&mut doc, "old");
+    show(&ctx, vec![Range::new(4, 7), Range::new(8, 11)]);
+    assert!(type_text_all(&ctx, &mut doc, "N"));
+    assert_eq!(doc.text(), "N N N\n");
+    assert!(backspace_all(&ctx, &mut doc));
+    assert_eq!(doc.text(), "  \n", "the replacement is gone, the spaces between sites remain");
+    assert!(backspace_all(&ctx, &mut doc));
+    assert_eq!(
+        doc.text(),
+        "\n",
+        "another Backspace deletes before every cursor, not only the primary"
+    );
+}
+
+#[test]
+fn deleting_after_a_live_rename_is_cleared_removes_the_characters_after_every_site() {
+    let ctx = Context::default();
+    let mut doc = doc_with("old old old!\n");
+    select(&mut doc, "old");
+    show(&ctx, vec![Range::new(4, 7), Range::new(8, 11)]);
+    assert!(type_text_all(&ctx, &mut doc, "N"));
+    assert!(backspace_all(&ctx, &mut doc));
+    assert_eq!(doc.text(), "  !\n");
+    assert!(delete_all(&ctx, &mut doc));
+    assert_eq!(doc.text(), "\n");
+}

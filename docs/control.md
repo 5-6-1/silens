@@ -31,6 +31,7 @@ silens --cmd find TARGET     # 在当前文件里查找，读回命中行号与�
 | `syntax [lang]` | `<扩展名> -> <语言或 auto>`；不带语言是查询，`syntax clear` 清掉该扩展名的固定高亮并回到自动 |
 | `outline` | `outline<TAB><总数>`，其后最多 200 行 `行号<TAB>类型<TAB>文本`（符号大纲，见下文） |
 | `outline on`／`outline off` | 显示或隐藏符号大纲面板，回 `outline on` 或 `outline off` |
+| `lsp` | 语言服务的当前状态，供验收读取：`enabled<TAB>true/false`、`server<TAB>状态<TAB>语言<TAB>命令<TAB>项目<TAB>进度`、`activity<TAB>行<TAB>级别<TAB>消息`、`inlay<TAB>字节<TAB>文本<TAB>类型<TAB>左内边距<TAB>右内边距`、`signature<TAB>活动重载<TAB>重载数<TAB>标签`、`popup<TAB>类型<TAB>项数<TAB>查询<TAB>选中项` 与 `popup_item` 行；最近的提示（`notice<TAB>是否错误<TAB>文本`）；没有启用的服务或弹窗时只回 `enabled<TAB>false` 等现有状态行 |
 | `history [n]` | 每条消息一行 `error` 或 `info` 加制表符再加文本，最新在前（默认 20 条）；没有消息时是 `0<TAB>no messages yet` |
 | `lang <code>` | `lang = <当前语言代码>`；`auto` 跟随系统，可用代码见 `silens --cmd lang` |
 | `settings` | 整个设置文件的文本（含预设层叠加后的有效值）；末尾另附 `# from presets:` 注释段，逐行写 `# <键> from <预设>` |

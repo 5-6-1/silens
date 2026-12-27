@@ -56,29 +56,6 @@ impl Doc {
         }
     }
 
-    /// Counts text edits; layouts key their cached cells on this.
-    pub(crate) fn revision(&self) -> u64 {
-        self.revision
-    }
-    fn touch(&mut self) {
-        self.revision = self.revision.wrapping_add(1);
-    }
-
-    pub(crate) fn mapped_arc(&self) -> Option<std::sync::Arc<Mapped>> {
-        match &self.body {
-            Body::Rope(_) => None,
-            Body::Mapped(mapped) => Some(mapped.clone()),
-        }
-    }
-
-    /// How far the index scan got; `None` for a rope or a finished scan.
-    pub(crate) fn mapped_progress(&self) -> Option<u8> {
-        match &self.body {
-            Body::Rope(_) => None,
-            Body::Mapped(mapped) => mapped.progress(),
-        }
-    }
-
     /// The whole buffer. A copy: for saving, never for painting.
     pub(crate) fn text(&self) -> Cow<'_, str> {
         match &self.body {
@@ -140,6 +117,14 @@ impl Doc {
     pub(crate) fn session(&mut self, open: bool) {
         if let Body::Rope(editor) = &mut self.body {
             editor.session(open);
+        }
+    }
+
+    /// Whether an explicit undo session is already collecting edits.
+    pub(crate) fn session_open(&self) -> bool {
+        match &self.body {
+            Body::Rope(editor) => editor.session_open(),
+            Body::Mapped(_) => false,
         }
     }
 
@@ -336,10 +321,16 @@ mod doc_find;
 #[cfg(test)]
 #[path = "doc_invariants.rs"]
 mod doc_invariants;
+#[path = "doc_state.rs"]
+mod doc_state;
 
 #[cfg(test)]
 #[path = "doc_tests.rs"]
 mod doc_tests;
+
+#[cfg(test)]
+#[path = "doc_lsp_tests.rs"]
+mod doc_lsp_tests;
 
 #[cfg(test)]
 #[path = "doc_ime_tests.rs"]

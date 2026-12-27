@@ -1,0 +1,250 @@
+//! User choices for the optional language service, stored beside `settings.conf`.
+//!
+//! Off by default. Turning it on never authorises a project: every project/server pair must be
+//! approved explicitly, and changing the command invalidates that approval.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+
+pub(crate) const BUILTIN: &[(&str, &str)] = &[
+    ("rust", "rust-analyzer"),
+    ("python", "pyright-langserver --stdio"),
+    ("typescript", "typescript-language-server --stdio"),
+    ("javascript", "typescript-language-server --stdio"),
+    ("go", "gopls"),
+    ("c", "clangd"),
+    ("cpp", "clangd"),
+    ("lua", "lua-language-server"),
+    ("toml", "taplo lsp stdio"),
+    ("json", "vscode-json-language-server --stdio"),
+    ("yaml", "yaml-language-server --stdio"),
+];
+
+#[derive(Clone, Debug)]
+pub(crate) struct Config {
+    pub(crate) enabled: bool,
+    /// Draw type and parameter hints sent by the server. On by default once a server runs.
+    pub(crate) inlay_hints: bool,
+    /// Ask the server to format right after a trigger character. Off unless requested.
+    pub(crate) on_type_formatting: bool,
+    pub(crate) servers: BTreeMap<String, String>,
+    /// `root<TAB>language<TAB>command`: changing the command asks again.
+    pub(crate) approved: BTreeSet<String>,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            inlay_hints: true,
+            on_type_formatting: false,
+            servers: BTreeMap::new(),
+            approved: BTreeSet::new(),
+        }
+    }
+}
+
+impl Config {
+    pub(crate) fn path() -> Option<PathBuf> {
+        Some(crate::paths::under(&crate::paths::profile()?).join("lsp.conf"))
+    }
+
+    pub(crate) fn load() -> Self {
+        Self::parse(&std::fs::read_to_string(Self::path().unwrap_or_default()).unwrap_or_default())
+    }
+
+    pub(crate) fn parse(text: &str) -> Self {
+        let mut config = Self::default();
+        for line in text.lines() {
+            let line = line.trim();
+            let Some((key, value)) = line.split_once('=') else { continue };
+            let key = key.trim();
+            let value = value.trim();
+            match key {
+                "enabled" => config.enabled = value == "true",
+                "inlay_hints" => config.inlay_hints = value != "false",
+                "on_type_formatting" => config.on_type_formatting = value == "true",
+                "approved" => {
+                    if !value.is_empty() {
+                        config.approved.insert(value.to_owned());
+                    }
+                }
+                _ => {
+                    if let Some(language) = key.strip_prefix("server.") {
+                        config.servers.insert(language.to_owned(), value.to_owned());
+                    }
+                }
+            }
+        }
+        config
+    }
+
+    pub(crate) fn render(&self) -> String {
+        let mut out = format!(
+            "# silens language services; off unless enabled here\nenabled = {}\ninlay_hints = {}\non_type_formatting = {}\n",
+            self.enabled, self.inlay_hints, self.on_type_formatting
+        );
+        for (language, command) in &self.servers {
+            out.push_str(&format!("server.{language} = {command}\n"));
+        }
+        for approved in &self.approved {
+            out.push_str(&format!("approved = {approved}\n"));
+        }
+        out
+    }
+
+    pub(crate) fn save(&self) {
+        let Some(path) = Self::path() else { return };
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let temporary = path.with_extension("conf.tmp");
+        if std::fs::write(&temporary, self.render()).is_ok() {
+            let _ = std::fs::rename(temporary, path);
+        }
+    }
+
+    pub(crate) fn command(&self, language: &str) -> Option<String> {
+        if let Some(command) = self.servers.get(language) {
+            return (!command.trim().is_empty()).then(|| command.trim().to_owned());
+        }
+        BUILTIN.iter().find(|(name, _)| *name == language).map(|(_, command)| (*command).to_owned())
+    }
+
+    pub(crate) fn is_approved(&self, root: &Path, language: &str, command: &str) -> bool {
+        self.approved.contains(&approval_key(root, language, command))
+    }
+
+    pub(crate) fn approve(&mut self, root: &Path, language: &str, command: &str) {
+        self.approved.insert(approval_key(root, language, command));
+    }
+}
+
+fn approval_key(root: &Path, language: &str, command: &str) -> String {
+    format!("{}\t{language}\t{command}", root.to_string_lossy())
+}
+
+/// Which server family serves a path, or none. Unknown types stay plain text.
+pub(crate) fn language_of(path: &Path) -> Option<&'static str> {
+    let name = path.file_name()?.to_string_lossy().to_ascii_lowercase();
+    let extension = path.extension()?.to_string_lossy().to_ascii_lowercase();
+    let language = match extension.as_str() {
+        "rs" => "rust",
+        "py" | "pyi" => "python",
+        "ts" | "tsx" | "mts" | "cts" => "typescript",
+        "js" | "jsx" | "mjs" | "cjs" => "javascript",
+        "go" => "go",
+        "c" | "h" => "c",
+        "cc" | "cpp" | "cxx" | "hpp" | "hh" => "cpp",
+        "lua" => "lua",
+        "toml" => "toml",
+        "json" | "jsonc" => "json",
+        "yaml" | "yml" => "yaml",
+        _ => return None,
+    };
+    Some(if name == "Cargo.toml" { "toml" } else { language })
+}
+
+/// The project root: nearest ancestor holding a project marker, else the file's folder.
+pub(crate) fn project_root(path: &Path) -> PathBuf {
+    let start = path.parent().unwrap_or(Path::new("."));
+    let markers = [
+        "Cargo.toml",
+        "go.mod",
+        "package.json",
+        "pyproject.toml",
+        "setup.py",
+        "tsconfig.json",
+        "compile_commands.json",
+        ".git",
+        "build.zig",
+        "CMakeLists.txt",
+    ];
+    for ancestor in start.ancestors() {
+        if markers.iter().any(|marker| ancestor.join(marker).exists()) {
+            return friendly_canonical(ancestor);
+        }
+    }
+    friendly_canonical(start)
+}
+
+/// Canonical path without the `\\?\` verbatim prefix, which reads badly in consent keys.
+pub(in crate::lsp) fn friendly_canonical(path: &Path) -> PathBuf {
+    let canonical = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let text = canonical.to_string_lossy().into_owned();
+    match text.strip_prefix(r"\\?\") {
+        Some(rest) if !rest.starts_with(r"UNC\") => PathBuf::from(rest),
+        _ => canonical,
+    }
+}
+
+/// Split a command like `clangd --background-index` without invoking a shell.
+pub(crate) fn split_command(command: &str) -> Result<(String, Vec<String>), String> {
+    let mut parts = Vec::new();
+    let mut current = String::new();
+    let mut quote = None;
+    for ch in command.trim().chars() {
+        match (quote, ch) {
+            (Some(q), c) if c == q => quote = None,
+            (Some(_), c) => current.push(c),
+            (None, '"' | '\'') => quote = Some(ch),
+            (None, c) if c.is_whitespace() => {
+                if !current.is_empty() {
+                    parts.push(std::mem::take(&mut current));
+                }
+            }
+            (None, c) => current.push(c),
+        }
+    }
+    if quote.is_some() {
+        return Err("unterminated quote in language server command".to_owned());
+    }
+    if !current.is_empty() {
+        parts.push(current);
+    }
+    let mut iter = parts.into_iter();
+    let program = iter.next().ok_or_else(|| "empty language server command".to_owned())?;
+    Ok((program, iter.collect()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn disabled_and_approval_round_trip() {
+        let mut config = Config::parse(
+            "enabled = true\ninlay_hints = false\non_type_formatting = true\nserver.rust = rust-analyzer --stdio\napproved = r\tx\ty\n",
+        );
+        assert!(config.enabled);
+        assert!(!config.inlay_hints);
+        assert!(config.on_type_formatting);
+        assert_eq!(config.command("rust").as_deref(), Some("rust-analyzer --stdio"));
+        config.approve(Path::new("r"), "rust", "cmd");
+        let again = Config::parse(&config.render());
+        assert!(again.is_approved(Path::new("r"), "rust", "cmd"));
+        assert!(!again.is_approved(Path::new("r"), "rust", "other"));
+        assert!(!again.inlay_hints);
+        assert!(again.on_type_formatting);
+        let defaults = Config::parse("enabled = true\n");
+        assert!(defaults.inlay_hints);
+        assert!(!defaults.on_type_formatting);
+    }
+
+    #[test]
+    fn commands_are_not_interpreted_by_a_shell() {
+        assert_eq!(
+            split_command("cargo run").unwrap(),
+            ("cargo".to_owned(), vec!["run".to_owned()])
+        );
+        assert!(split_command("\"unterminated").is_err());
+        assert!(split_command("  ").is_err());
+    }
+
+    #[test]
+    fn languages_follow_extensions_and_unknown_stay_plain() {
+        assert_eq!(language_of(Path::new("a/b.rs")), Some("rust"));
+        assert_eq!(language_of(Path::new("notes.xyz")), None);
+        assert_eq!(language_of(Path::new("Makefile")), None);
+    }
+}

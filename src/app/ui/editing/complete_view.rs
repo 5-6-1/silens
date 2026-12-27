@@ -6,8 +6,6 @@
 use egui::Color32;
 
 use super::complete::Popup;
-use super::mapping::Mapping;
-use crate::app::doc::Doc;
 use crate::theme;
 
 /// Rows shown at once; longer lists scroll rather than run off the window.
@@ -16,34 +14,40 @@ const VISIBLE: usize = 10;
 /// Height of one row of the list, in points.
 const ROW_H: f32 = 20.0;
 
-/// Where the text is, so the list can hang under the caret's row.
-pub(crate) struct Place {
-    pub(crate) clip: egui::Rect,
-    pub(crate) gutter_width: f32,
-    pub(crate) row_h: f32,
-    pub(crate) offset: f32,
-    pub(crate) top: f32,
-    pub(crate) first: super::coords::Visual,
+/// Bottom edge of the caret's cell on screen.
+///
+/// The row painter and the caret both place a visual row through `Canvas::row_y`; this only adds
+/// the cell's own height. The old formula mixed a relative row index with the absolute scroll
+/// offset and subtracted the scroll twice after the first screenful.
+pub(crate) fn anchor(caret_x: f32, row_top: f32, row_h: f32) -> egui::Pos2 {
+    egui::pos2(caret_x, row_top + row_h)
 }
 
-/// Draw the list under the caret's row, if that row is on screen.
+/// Draw the list under the caret at its current screen position.
 pub(crate) fn paint(
-    ui: &egui::Ui, popup: &Popup, doc: &Doc, map: Mapping<'_>, place: Place,
-    last: super::coords::Visual,
+    ui: &egui::Ui, popup: &Popup, anchor: egui::Pos2, clip: egui::Rect, row_h: f32,
 ) {
-    let (line, column) = doc.line_col(doc.caret());
-    let visual =
-        map.visual_of_doc(doc, super::coords::Row::of(line), super::coords::Column::of(column));
-    if visual < place.first || visual >= last {
+    if !clip.contains(anchor) {
         return;
     }
-    let y = place.top + (visual - place.first) as f32 * place.row_h + place.row_h - place.offset;
-    let anchor = egui::pos2(place.clip.left() + place.gutter_width + 8.0, y);
-    card(ui, popup, anchor);
+    card(ui, popup, anchor, row_h);
+}
+
+/// Draw the built-in list when it is open and the caret has a screen position this frame.
+pub(crate) fn paint_at_caret(
+    ui: &egui::Ui, popup: Option<&Popup>, anchor: Option<egui::Pos2>, clip: egui::Rect, row_h: f32,
+) {
+    if let Some(popup) = popup
+        && popup.open
+        && !popup.items.is_empty()
+        && let Some(anchor) = anchor
+    {
+        paint(ui, popup, anchor, clip, row_h);
+    }
 }
 
 /// Draw the list at `anchor` (the bottom left of the caret row) and report whether it is open.
-fn card(ui: &egui::Ui, popup: &Popup, anchor: egui::Pos2) {
+fn card(ui: &egui::Ui, popup: &Popup, anchor: egui::Pos2, row_h: f32) {
     if !popup.open || popup.items.is_empty() {
         return;
     }
@@ -54,16 +58,10 @@ fn card(ui: &egui::Ui, popup: &Popup, anchor: egui::Pos2) {
     let height = rows as f32 * ROW_H + 10.0;
     let width = 320.0_f32;
     // Keep the card inside the window: a list that hangs off the right edge is unreadable.
-    let screen = ui.ctx().content_rect();
-    let x = anchor.x.clamp(screen.left() + 4.0, (screen.right() - width - 4.0).max(screen.left()));
-    let y = if anchor.y + height > screen.bottom() {
-        (anchor.y - height - ROW_H).max(screen.top())
-    } else {
-        anchor.y
-    };
+    let position = position(anchor, ui.ctx().content_rect(), width, height, row_h);
     egui::Area::new(ui.scope_id().with("complete"))
         .order(egui::Order::Foreground)
-        .fixed_pos(egui::pos2(x, y))
+        .fixed_pos(position)
         .show(ui.ctx(), |ui| {
             theme::floating().inner_margin(egui::Margin::symmetric(6, 5)).show(ui, |ui| {
                 ui.set_width(width);
@@ -96,4 +94,45 @@ fn card(ui: &egui::Ui, popup: &Popup, anchor: egui::Pos2) {
                 ui.allocate_space(egui::vec2(width, rows as f32 * ROW_H));
             });
         });
+}
+
+/// Top-left corner of the completion card for a caret anchor.
+fn position(
+    anchor: egui::Pos2, screen: egui::Rect, width: f32, height: f32, row_h: f32,
+) -> egui::Pos2 {
+    let x =
+        anchor.x.min((screen.right() - width - 4.0).max(screen.left())).max(screen.left() + 4.0);
+    let y = if anchor.y + height > screen.bottom() {
+        (anchor.y - height - row_h).max(screen.top())
+    } else {
+        anchor.y
+    };
+    egui::pos2(x, y)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::position;
+    use egui::{Rect, pos2};
+
+    fn screen() -> Rect {
+        Rect::from_min_max(pos2(0.0, 0.0), pos2(1000.0, 800.0))
+    }
+
+    #[test]
+    fn completion_card_starts_at_the_caret_and_stays_on_screen() {
+        let at = position(pos2(120.0, 300.0), screen(), 320.0, 90.0, 20.0);
+        assert_eq!(at, pos2(120.0, 300.0), "cards below the caret start at its anchor");
+
+        let right = position(pos2(980.0, 300.0), screen(), 320.0, 90.0, 20.0);
+        assert_eq!(right.x, 676.0, "a card near the right edge moves left by its width");
+    }
+
+    #[test]
+    fn completion_card_flips_above_the_caret_near_the_bottom() {
+        let below = position(pos2(120.0, 700.0), screen(), 320.0, 120.0, 20.0);
+        assert_eq!(below.y, 560.0, "the card sits one row above the caret, not over it");
+        let above = position(pos2(120.0, 790.0), screen(), 320.0, 120.0, 20.0);
+        assert_eq!(above.y, 650.0, "the card still ends above a caret low in the window");
+    }
 }

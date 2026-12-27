@@ -12,6 +12,7 @@ mod control;
 #[path = "runtime/geometry/mod.rs"]
 mod geometry;
 mod i18n;
+mod lsp;
 mod text;
 #[path = "runtime/text_size.rs"]
 mod text_size;
@@ -28,11 +29,10 @@ mod settings;
 mod software_present;
 #[path = "runtime/software_shell.rs"]
 mod software_shell;
-pub(crate) use snapshot::Snapshot;
-
 pub(crate) use silens::types::document::Member;
 use silens::types::document::{Data, Document, Source, Ty};
 use silens::types::kind::Kind;
+pub(crate) use snapshot::Snapshot;
 use std::path::PathBuf;
 
 /// First window size; one layout of this costs ~50 ms.
@@ -158,6 +158,8 @@ pub(crate) struct App {
     pub(crate) browser_find: bool,
     /// Keys a control caller asked the window to type, fed one per frame.
     pub(crate) pending_keys: Vec<egui::Event>,
+    /// Optional external language services; off until the reader enables one.
+    pub(crate) lsp: crate::lsp::LspHost,
 }
 
 impl App {
@@ -255,6 +257,7 @@ impl App {
             goto_focus: false,
             browser_find: false,
             pending_keys: Vec::new(),
+            lsp: Default::default(),
         }
     }
 }

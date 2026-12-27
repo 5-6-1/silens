@@ -56,11 +56,6 @@ pub(crate) fn draw(
     draw_others(ui, painter, doc, canvas, settings, font, first, last);
 }
 
-/// Paint the bands of the selections `C` and `s` added, dimmer than the primary one.
-///
-/// hx paints every selection the same way; this port keeps the primary in [`Doc`] and the rest in
-/// `Helix::others`, and drawing only the primary made a multi-cursor look like a single cursor
-/// that happened to move twice.
 /// Paint the bands of the selections `C` and `s` added, a shade dimmer than the primary one.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn draw_others(
@@ -68,11 +63,11 @@ pub(crate) fn draw_others(
     settings: &super::viewer_settings::ViewSettings<'_>, font: &FontId,
     first: super::coords::Visual, last: super::coords::Visual,
 ) {
-    // The extras come from the same one selection the primary does, never from the buffer mirror.
-    let ranges: Vec<(usize, usize)> = super::helix_state::selection(ui.ctx())
-        .map(|sel| sel.others_as_pairs())
-        .unwrap_or_default()
+    // Helix-mode selections plus the ordinary table's extra cursors: the same list the caret
+    // layer draws, so a language rename shows a band at every occurrence it is editing.
+    let ranges: Vec<(usize, usize)> = super::helix_run::others(ui.ctx())
         .into_iter()
+        .map(|range| (range.from(), range.to()))
         .filter(|(from, to)| to > from)
         .collect();
     if ranges.is_empty() {

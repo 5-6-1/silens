@@ -59,6 +59,8 @@ fn draw(ctx: &Context, doc: &mut Doc, picture: &mut Picture, options: Options<'_
             complete: None,
             symbols: &[],
             keywords: "",
+            diagnostics: &[],
+            inlays: &[],
             wrap_enabled: wrap,
             wrap_cache: &mut picture.wrap_cache,
             wrap_width: &mut picture.wrap_width,

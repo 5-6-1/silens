@@ -45,6 +45,8 @@ fn frame(doc: &mut Doc, rows: &mut RowCache, events: Vec<Event>, editable: bool)
             complete: None,
             symbols: &[],
             keywords: "",
+            diagnostics: &[],
+            inlays: &[],
             wrap_enabled: false,
             wrap_cache: &mut wrap_cache,
             wrap_width: &mut wrap_width,

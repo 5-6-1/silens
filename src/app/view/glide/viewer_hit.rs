@@ -90,6 +90,22 @@ impl Canvas {
     pub(crate) fn index_at(
         &self, ui: &egui::Ui, doc: &Doc, map: super::mapping::Mapping<'_>, y: f32, x: f32,
     ) -> usize {
+        self.hit_at(ui, doc, map, y, x).0
+    }
+
+    /// Like [`Self::index_at`], but only when the pointer is actually over the row's glyphs
+    /// rather than in the empty space to the right of a short line, its left gutter, or too
+    /// far past its end.
+    pub(crate) fn glyph_index_at(
+        &self, ui: &egui::Ui, doc: &Doc, map: super::mapping::Mapping<'_>, y: f32, x: f32,
+    ) -> Option<usize> {
+        let (index, over_glyph) = self.hit_at(ui, doc, map, y, x);
+        over_glyph.then_some(index)
+    }
+
+    fn hit_at(
+        &self, ui: &egui::Ui, doc: &Doc, map: super::mapping::Mapping<'_>, y: f32, x: f32,
+    ) -> (usize, bool) {
         // Through the one geometry function, so a click cannot land a row off the drawing.
         let visual = self.place().row(y);
         let visual = super::coords::Visual::of(visual.get().min(self.lines.saturating_sub(1)));
@@ -130,10 +146,12 @@ impl Canvas {
         // Measure with the face and size the row was drawn at: the configuration's, not a copy.
         let font = self.font.clone();
         let target = x - self.gutter + self.x_offset - start_px;
+        let mut over_glyph = false;
         // A right-to-left row is drawn from the right edge, mirrored: measure from the other
         // end, or a click lands where the text would have been, not where it is.
         let target = if super::viewer_rtl::pure(&chunk) {
             let end = super::viewer_metrics::offset(ui, &chunk, &font, chunk.chars().count());
+            over_glyph = (0.0..=end).contains(&target);
             let right = self.clip.max.x - super::viewer_rtl::EDGE_MARGIN;
             end - (right - x - self.gutter + self.x_offset - start_px)
         } else {
@@ -156,13 +174,21 @@ impl Canvas {
                     self.clip.max.x - super::viewer_rtl::EDGE_MARGIN,
                     width,
                 );
+                over_glyph = (0.0..=width).contains(&(target - delta));
                 let seen =
                     super::viewer_metrics::column_at(ui, &row_visual.text, &font, target - delta);
                 super::viewer_mixed::logical_column(&chunk, seen).unwrap_or(seen)
             }
-            None => super::viewer_metrics::column_at(ui, &chunk, &font, target),
+            None => {
+                if !super::viewer_rtl::pure(&chunk) {
+                    let width =
+                        super::viewer_metrics::offset(ui, &chunk, &font, chunk.chars().count());
+                    over_glyph = (0.0..=width).contains(&target);
+                }
+                super::viewer_metrics::column_at(ui, &chunk, &font, target)
+            }
         };
-        doc.index_of(row, base + local)
+        (doc.index_of(row, base + local), over_glyph)
     }
 }
 

@@ -78,6 +78,19 @@ impl crate::App {
             .and_then(|state| state.view.outline.as_deref())
             .map(|entries| entries.iter().map(|entry| entry.text.clone()).collect())
             .unwrap_or_default();
+        // Language-server marks for the active file, copied before the tab state is borrowed:
+        // the view reads them as paint input and never keeps them past this frame.
+        let lsp_path = self.active_path();
+        let diagnostics: Vec<crate::lsp::Diagnostic> = lsp_path
+            .as_deref()
+            .and_then(|path| self.lsp.diagnostics.get(path))
+            .cloned()
+            .unwrap_or_default();
+        let inlays: Vec<crate::lsp::LspInlayHint> = lsp_path
+            .as_deref()
+            .and_then(|path| self.lsp.inlay.get(path))
+            .cloned()
+            .unwrap_or_default();
         let Some(doc) = self.tabs.get_mut(index) else {
             return;
         };
@@ -253,6 +266,8 @@ impl crate::App {
             complete: editable.then_some(&mut state.view.complete),
             symbols: &symbols,
             keywords,
+            diagnostics: &diagnostics,
+            inlays: &inlays,
         };
         let outcome = view(ui, doc_state, index, settings);
         super::document_node::show(ui, doc_state, path.as_deref());
@@ -304,6 +319,8 @@ impl crate::App {
         if long_row.is_some() {
             state.view.wrap_cache = None;
         }
+        self.lsp.anchor = outcome.caret_anchor;
+        self.lsp.pointer_hover = outcome.pointer_hover;
         // The right-click menu answers with an action, exactly like the menu bar: applying it
         // here means the model has been let go of, so it can rebuild the document it touches.
         if let Some(action) = menu {

@@ -37,6 +37,8 @@ pub(crate) mod syntax_rows;
 pub(crate) mod view_snapshot;
 #[path = "glide/viewer.rs"]
 pub(crate) mod viewer;
+#[path = "glide/viewer_anchor.rs"]
+pub(crate) mod viewer_anchor;
 #[path = "glide/viewer_cache.rs"]
 pub(crate) mod viewer_cache;
 #[path = "glide/viewer_caret.rs"]
@@ -57,6 +59,8 @@ pub(crate) mod viewer_hit;
 pub(crate) mod viewer_ime;
 #[path = "glide/viewer_input_frame.rs"]
 pub(crate) mod viewer_input_frame;
+#[path = "render/viewer_lsp.rs"]
+pub(crate) mod viewer_lsp;
 #[path = "layout/viewer_metrics.rs"]
 pub(crate) mod viewer_metrics;
 #[path = "glide/viewer_mixed.rs"]

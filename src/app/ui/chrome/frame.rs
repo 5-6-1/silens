@@ -88,6 +88,7 @@ impl App {
         // Draw the frame anyway: eframe processes the command at the end of it, and returning
         // here left the window open with the request pending.
         if std::mem::take(&mut self.quit_requested) {
+            self.lsp.shutdown();
             // One last backup pass, throttle lifted: quitting is the last chance to keep an edit
             // made in the past few seconds.
             self.backup_force();
@@ -131,7 +132,9 @@ impl App {
             self.notice_seen = None;
         }
         let trace = std::env::var_os("SILENS_TIMING").is_some();
+        crate::lsp::tick(self, &ctx);
         let phase = std::time::Instant::now();
+        crate::lsp::ui::handle_keys(self, &ctx);
         self.handle_keys(&ctx);
         let keys_ms = phase.elapsed().as_secs_f64() * 1000.0;
         let phase = std::time::Instant::now();
@@ -323,6 +326,7 @@ impl App {
         self.status_strip(&ctx, status);
         self.hints_strip(&ctx, prompt);
 
+        crate::lsp::ui::draw(self, &ctx);
         self.overlays(&ctx);
         // The last word on the pointer: a pass that skipped the body still has to keep the I-beam
         // while a selection is dragged, or the cursor blinks between passes (m17923).

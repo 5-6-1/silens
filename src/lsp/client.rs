@@ -1,0 +1,249 @@
+//! One language server process and the bookkeeping around it.
+
+use super::config::split_command;
+use super::transport::{Event, Pending, Transport, notification, request};
+use serde_json::{Value, json};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::time::{Duration, Instant};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Status {
+    Starting,
+    Indexing,
+    Ready,
+    Failed,
+}
+
+#[derive(Debug)]
+pub(crate) struct Client {
+    pub(crate) root: PathBuf,
+    pub(crate) language: String,
+    pub(crate) command: String,
+    pub(crate) status: Status,
+    pub(crate) message: String,
+    pub(crate) transport: Transport,
+    pub(crate) child: Child,
+    pub(crate) next_id: i64,
+    pub(crate) pending: HashMap<i64, Pending>,
+    pub(crate) initialized: bool,
+    pub(crate) docs: HashMap<PathBuf, DocumentSync>,
+    pub(crate) log: Vec<String>,
+    pub(crate) on_type_triggers: Vec<String>,
+    pub(crate) inlay_hints: bool,
+    pub(crate) resolve_inlay: bool,
+    pub(crate) signature_help: bool,
+    pub(crate) range_formatting: bool,
+    pub(crate) resolve_completion: bool,
+    /// Active `$/progress` tokens and their latest display text. Servers run several at once
+    /// (scanning, indexing, fetching); one ending must not mark the whole server ready.
+    pub(crate) progress: Vec<(String, String, String)>,
+}
+
+#[derive(Debug)]
+pub(crate) struct DocumentSync {
+    pub(crate) version: i64,
+    pub(crate) hash: u64,
+    /// The text most recently sent; diagnostics for an older text are ignored.
+    pub(crate) clean: bool,
+    pub(crate) last_change: Instant,
+}
+
+impl Client {
+    pub(crate) fn spawn(root: &Path, language: &str, command: &str) -> Result<Self, String> {
+        let (program, args) = split_command(command)?;
+        let mut builder = Command::new(&program);
+        builder
+            .args(&args)
+            .current_dir(root)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            builder.creation_flags(0x0800_0000);
+        }
+        let mut child =
+            builder.spawn().map_err(|error| format!("cannot start {program}: {error}"))?;
+        let stdin = child.stdin.take().ok_or("language server has no stdin")?;
+        let stdout = child.stdout.take().ok_or("language server has no stdout")?;
+        let stderr = child.stderr.take().ok_or("language server has no stderr")?;
+        let transport = Transport::start(stdin, stdout, stderr);
+        Ok(Self {
+            root: root.to_path_buf(),
+            language: language.to_owned(),
+            command: command.to_owned(),
+            status: Status::Starting,
+            message: String::new(),
+            transport,
+            child,
+            next_id: 1,
+            pending: HashMap::new(),
+            initialized: false,
+            docs: HashMap::new(),
+            log: Vec::new(),
+            on_type_triggers: Vec::new(),
+            inlay_hints: false,
+            resolve_inlay: false,
+            signature_help: false,
+            range_formatting: false,
+            resolve_completion: false,
+            progress: Vec::new(),
+        })
+    }
+
+    pub(crate) fn notify(&self, method: &str, params: Value) {
+        let _ = self.transport.tx.send(notification(method, params));
+    }
+
+    pub(crate) fn request(&mut self, method: &str, params: Value, path: &Path) -> i64 {
+        let id = self.next_id;
+        self.next_id += 1;
+        self.pending.insert(
+            id,
+            Pending {
+                method: method.to_owned(),
+                path: path.to_path_buf(),
+                sent: Instant::now(),
+                versions: self
+                    .docs
+                    .iter()
+                    .map(|(path, sync)| (super::config::friendly_canonical(path), sync.version))
+                    .collect(),
+                hash: self.docs.get(path).map(|sync| sync.hash),
+                hover: None,
+            },
+        );
+        let _ = self.transport.tx.send(request(id, method, params));
+        id
+    }
+
+    /// The first message every server expects: capabilities we actually implement, plus the
+    /// workspace folders and the progress token for `window/workDoneProgress`.
+    pub(crate) fn initialize(&mut self) {
+        let root_uri = uri(&self.root);
+        let name = self
+            .root
+            .file_name()
+            .map_or_else(|| "project".to_owned(), |n| n.to_string_lossy().into_owned());
+        let params = json!({
+            "processId": std::process::id(),
+            "clientInfo": {"name": "silens", "version": env!("CARGO_PKG_VERSION")},
+            "rootUri": root_uri,
+            "rootPath": self.root.to_string_lossy(),
+            "workspaceFolders": [{"uri": root_uri, "name": name}],
+            "capabilities": {
+                "workspace": {"workspaceFolders": true, "configuration": true, "workspaceEdit": {"documentChanges": true}, "executeCommand": {"dynamicRegistration": false}},
+                "textDocument": {
+                    "synchronization": {"didSave": true, "dynamicRegistration": false},
+                    "publishDiagnostics": {"versionSupport": true, "relatedInformation": true},
+                    "hover": {"contentFormat": ["markdown", "plaintext"]},
+                    "definition": {"linkSupport": true},
+                    "declaration": {"linkSupport": true},
+                    "typeDefinition": {"linkSupport": true},
+                    "implementation": {"linkSupport": true},
+                    "references": {},
+                    "documentFormatting": {"dynamicRegistration": false},
+                    "documentRangeFormatting": {"dynamicRegistration": false},
+                    "documentOnTypeFormatting": {"dynamicRegistration": false},
+                    "signatureHelp": {"signatureInformation": {"documentationFormat": ["markdown", "plaintext"], "parameterInformation": {"labelOffsetSupport": true}, "activeParameterSupport": true}},
+                    "rename": {"prepareSupport": false},
+                    "completion": {"completionItem": {"snippetSupport": true, "documentationFormat": ["markdown", "plaintext"], "resolveSupport": {"properties": ["documentation", "detail", "additionalTextEdits", "command"]}, "insertReplaceSupport": false}, "contextSupport": true},
+                    "inlayHint": {"resolveSupport": {"properties": ["tooltip", "textEdits", "label.tooltip", "label.location", "label.command"]}},
+                    "codeAction": {"codeActionLiteralSupport": {"codeActionKind": {"valueSet": ["quickfix", "refactor", "source"]}}, "resolveSupport": {"properties": ["edit"]}}
+                },
+                "window": {"workDoneProgress": true}
+            }
+        });
+        let root = self.root.clone();
+        self.request("initialize", params, &root);
+    }
+
+    pub(crate) fn shutdown(&mut self) {
+        if self.child.try_wait().ok().flatten().is_none() {
+            self.request("shutdown", Value::Null, Path::new(""));
+            self.notify("exit", Value::Null);
+        }
+    }
+}
+
+impl Drop for Client {
+    fn drop(&mut self) {
+        self.pending.clear();
+        if self.child.try_wait().ok().flatten().is_none() {
+            // Servers spawn helpers such as rust-analyzer's proc-macro server. Killing only the
+            // direct child would leave those helpers behind, so ask the OS for the whole tree.
+            #[cfg(windows)]
+            {
+                use std::os::windows::process::CommandExt;
+                let _ = Command::new("taskkill")
+                    .args(["/PID", &self.child.id().to_string(), "/T", "/F"])
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .creation_flags(0x0800_0000)
+                    .status();
+            }
+            let _ = self.child.kill();
+            let _ = self.child.wait();
+        }
+    }
+}
+
+/// File URI with percent-encoded Windows drive and spaces.
+pub(crate) fn uri(path: &Path) -> String {
+    let text = path.to_string_lossy().replace('\\', "/");
+    let mut out = String::from("file:///");
+    for byte in text.bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' | b'/' | b':' => {
+                out.push(byte as char);
+            }
+            other => out.push_str(&format!("%{other:02X}")),
+        }
+    }
+    out
+}
+
+pub(crate) fn path_from_uri(uri: &str) -> Option<PathBuf> {
+    let rest = uri.strip_prefix("file:///")?;
+    let mut bytes = Vec::new();
+    let mut chars = rest.bytes();
+    while let Some(byte) = chars.next() {
+        if byte == b'%' {
+            let hi = chars.next()?;
+            let lo = chars.next()?;
+            let hex = [hi, lo];
+            let text = std::str::from_utf8(&hex).ok()?;
+            bytes.push(u8::from_str_radix(text, 16).ok()?);
+        } else {
+            bytes.push(byte);
+        }
+    }
+    Some(PathBuf::from(String::from_utf8_lossy(&bytes).replace('/', "\\")))
+}
+
+pub(crate) const SLOW_REQUEST: Duration = Duration::from_secs(20);
+
+#[allow(dead_code)]
+pub(crate) fn is_exited(client: &mut Client) -> bool {
+    matches!(client.child.try_wait(), Ok(Some(_)))
+}
+
+#[allow(dead_code)]
+pub(crate) fn event_closed(events: &[Event]) -> bool {
+    events.iter().any(|event| matches!(event, Event::Closed(_)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn uris_round_trip_spaces_and_unicode() {
+        let path = Path::new(r"C:\Users\张三\my project\a.rs");
+        assert_eq!(path_from_uri(&uri(path)).as_deref(), Some(path));
+        assert!(uri(path).starts_with("file:///C:/Users/"));
+    }
+}

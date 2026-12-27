@@ -31,6 +31,7 @@ Written in Rust with egui/eframe. No WebView, no bundled runtime, no background 
 |---|---|
 | **Markdown** | Rendered reading view with a generated outline, tables, task lists and in-place source editing. |
 | **Code, configs, logs** | Syntax highlighting, line numbers, folds, wrapping, find/replace and an optional Helix normal mode. |
+| **Language servers** | Optional external LSP, off by default. Per-project approval, diagnostics, hover, completion with snippets, signature help, navigation, formatting, live multi-cursor rename and code actions; see [`docs/lsp.md`](./docs/lsp.md). |
 | **CSV / TSV** | Editable tables with keyboard navigation, inline cell editing and clipboard support. |
 | **Other files** | Read-only views for JSON, SVG and images; a hex view for arbitrary binaries; folder and ZIP member browsing. |
 | **Large files** | A read-only memory-mapped view opens immediately; with the default settings, editors load in the background after a short idle pause. |

@@ -24,7 +24,9 @@ fn visible(
 }
 
 /// The layout used to ask where a visual line sits and which row a document position lands on.
-fn make_layout(doc: &Doc, map: super::mapping::Mapping<'_>, font_size: f32) -> VisualLayout {
+pub(super) fn make_layout(
+    doc: &Doc, map: super::mapping::Mapping<'_>, font_size: f32,
+) -> VisualLayout {
     let wrap = map.wrap();
     let metrics = wrap
         .map(|wrap| wrap.metrics())

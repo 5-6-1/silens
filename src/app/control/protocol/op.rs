@@ -105,6 +105,7 @@ impl Op {
             | Command::Settings
             | Command::Theme(_)
             | Command::Icons
+            | Command::Lsp
             | Command::Profiles
             | Command::Syntaxes
             | Command::Packs

@@ -91,6 +91,11 @@ impl Editor {
         }
     }
 
+    /// Whether an explicit undo session is currently open.
+    pub(crate) fn session_open(&self) -> bool {
+        self.group == Group::Explicit
+    }
+
     /// Close the transaction that is collecting edits, whichever kind it is.
     pub(super) fn end_group(&mut self) {
         if self.group == Group::None {

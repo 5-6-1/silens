@@ -39,6 +39,12 @@ fn one(token: &str) -> Result<Vec<Event>, String> {
             let key = named(token).expect("every arm above names a key");
             return Ok(vec![chord(key, Modifiers::NONE)]);
         }
+        // Function keys reach the language-service shortcuts (F2 rename, F12 definition,
+        // Shift+F12 references), which have no text spelling.
+        "F1" | "F2" | "F3" | "F4" | "F5" | "F6" | "F7" | "F8" | "F9" | "F10" | "F11" | "F12" => {
+            let key = named(token).expect("every function key above names a key");
+            return Ok(vec![chord(key, Modifiers::NONE)]);
+        }
         _ => {}
     }
     // `C-a`, `A-;`, `S-C-A-x`: every part but the last names a modifier.
@@ -98,6 +104,18 @@ fn named(part: &str) -> Option<Key> {
         "End" => return Some(Key::End),
         "PageUp" => return Some(Key::PageUp),
         "PageDown" => return Some(Key::PageDown),
+        "F1" => return Some(Key::F1),
+        "F2" => return Some(Key::F2),
+        "F3" => return Some(Key::F3),
+        "F4" => return Some(Key::F4),
+        "F5" => return Some(Key::F5),
+        "F6" => return Some(Key::F6),
+        "F7" => return Some(Key::F7),
+        "F8" => return Some(Key::F8),
+        "F9" => return Some(Key::F9),
+        "F10" => return Some(Key::F10),
+        "F11" => return Some(Key::F11),
+        "F12" => return Some(Key::F12),
         // The minus has a single character, but a single `-` token is text (`keys -` types a
         // dash), so the chord form needs the spelled-out name.
         "Minus" => return Some(Key::Minus),

@@ -18,6 +18,18 @@ impl Doc {
         self.touch();
     }
 
+    /// Replace several byte ranges as one undo step, through the multi-cursor edit walk.
+    pub(crate) fn apply_lsp_edits(&mut self, edits: &[(usize, usize, String)]) -> bool {
+        if !matches!(&self.body, Body::Rope(_)) {
+            return false;
+        }
+        let changed = crate::configure::plain::keys::multi::replace_many(self, edits);
+        if changed {
+            self.touch();
+        }
+        changed
+    }
+
     pub(crate) fn backspace(&mut self) {
         if let Body::Rope(editor) = &mut self.body {
             editor.backspace();

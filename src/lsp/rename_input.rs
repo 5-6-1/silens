@@ -1,0 +1,146 @@
+//! Keyboard handling for a live rename: text, Backspace, Delete, Enter and Escape.
+
+use super::{cancel, cancel_waiting, confirm, quiet_complete};
+use crate::App;
+use crate::configure::plain::keys::multi;
+use egui::{Context, Event, ImeEvent, Key};
+
+fn swallow(ctx: &Context) {
+    ctx.input_mut(|input| {
+        input.events.retain(|event| {
+            !matches!(
+                event,
+                Event::Key { .. } | Event::Text(_) | Event::Paste(_) | Event::Cut | Event::Ime(_)
+            )
+        });
+    });
+}
+
+/// Keys while a rename is live. Returns true when this layer owns the keyboard this frame.
+pub(crate) fn handle_keys(app: &mut App, ctx: &Context) -> bool {
+    if app.lsp.rename.is_none() {
+        return false;
+    }
+    // Rename owns typing until Enter or Escape. The ordinary word list must stay out of the way
+    // between keystrokes, including after an undo restores a name that looks like a prefix.
+    quiet_complete(app, app.active);
+    let Some(session) = app.lsp.rename.as_ref() else { return false };
+    if session.waiting() {
+        let escape = ctx.input(|i| i.key_pressed(Key::Escape));
+        let typed = ctx.input(|i| {
+            i.events.iter().any(|event| {
+                matches!(event, Event::Text(_) | Event::Paste(_) | Event::Ime(ImeEvent::Commit(_)))
+            })
+        });
+        if escape {
+            swallow(ctx);
+            cancel_waiting(app);
+            return true;
+        }
+        if typed {
+            // Let ordinary typing cancel a slow request and immediately edit the document.
+            cancel_waiting(app);
+            return false;
+        }
+        return true;
+    }
+    if ctx.input(|i| i.pointer.any_pressed()) {
+        cancel(app, ctx);
+        return false;
+    }
+    let events = ctx.input(|i| i.events.clone());
+    let mut ops = Vec::new();
+    let mut escape = false;
+    let mut enter = false;
+    for event in events {
+        match event {
+            Event::Text(text) => {
+                let clean = sanitize(&text);
+                if !clean.is_empty() {
+                    ops.push(Op::Insert(clean));
+                }
+            }
+            Event::Paste(text) | Event::Ime(ImeEvent::Commit(text)) => {
+                let clean = sanitize(&text);
+                if !clean.is_empty() {
+                    ops.push(Op::Insert(clean));
+                }
+            }
+            Event::Key { key, pressed: true, modifiers, .. } => match key {
+                Key::Escape => escape = true,
+                Key::Enter if !modifiers.command && !modifiers.alt => enter = true,
+                Key::Backspace => ops.push(Op::Backspace),
+                Key::Delete => ops.push(Op::Delete),
+                _ => {}
+            },
+            _ => {}
+        }
+    }
+    swallow(ctx);
+    if escape {
+        cancel(app, ctx);
+        return true;
+    }
+    if enter {
+        confirm(app, ctx);
+        return true;
+    }
+    if ops.is_empty() {
+        return true;
+    }
+    let active = app.active;
+    let mut edited = false;
+    for op in ops {
+        let Some(session) = app.lsp.rename.as_mut() else { break };
+        if !session.live {
+            break;
+        }
+        let Some(doc) = app.state.get_mut(active).and_then(|state| state.edit.editor.as_mut())
+        else {
+            break;
+        };
+        match op {
+            Op::Insert(text) => {
+                if multi::type_text_all(ctx, doc, &text) {
+                    session.typed.push_str(&text);
+                    session.changed = true;
+                    edited = true;
+                }
+            }
+            Op::Backspace => {
+                if !session.typed.is_empty() {
+                    session.typed.pop();
+                    if multi::backspace_all(ctx, doc) {
+                        session.changed = true;
+                        edited = true;
+                    }
+                } else if multi::backspace_all(ctx, doc) {
+                    session.changed = true;
+                    edited = true;
+                }
+            }
+            Op::Delete => {
+                // Once new characters exist, Delete must not eat the source following the name.
+                if session.typed.is_empty() && multi::delete_all(ctx, doc) {
+                    session.changed = true;
+                    edited = true;
+                }
+            }
+        }
+    }
+    if edited {
+        app.note_edit_changed(active);
+        ctx.request_repaint();
+    }
+    true
+}
+
+enum Op {
+    Insert(String),
+    Backspace,
+    Delete,
+}
+
+fn sanitize(text: &str) -> String {
+    text.chars().filter(|ch| !ch.is_control()).collect()
+}

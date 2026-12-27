@@ -239,10 +239,10 @@ pub(crate) fn view(
         settings.wrap_enabled,
         settings.font_size,
     );
+    let pointer_hover = canvas.pointer_hover(ui, doc, settings, lines, claimed, pointer);
     // The painter only needs positions near the viewport, so subtract the first row's
     // absolute position *before* narrowing to f32.
     super::viewer_debug::ime(ui.ctx(), doc);
-
     // Both bars are a hairline at rest and grow when the pointer comes near their edge.
     let (thick_v, thick_h) =
         super::scroll_look::widths(ui, clip, ui.scope_id().with(("view-scroll", id)));
@@ -285,7 +285,7 @@ pub(crate) fn view(
         metrics,
         long,
     });
-
+    super::viewer_lsp::draw_overlays(ui, &painter, doc, &canvas, settings, first, last);
     if settings.editable {
         marks::indent_guides(ui, &painter, doc, &canvas, &font, first, last, settings);
     }
@@ -294,18 +294,8 @@ pub(crate) fn view(
     super::view_snapshot::capture(ui, doc, &canvas, settings, first, last);
     // The completion list hangs under the caret's row: it is about what is not in the document
     // yet, so it floats instead of pushing rows around while it is open.
-    if let Some(popup) = settings.complete.as_deref() {
-        let place = super::complete_view::Place {
-            clip,
-            gutter_width,
-            row_h,
-            offset,
-            top: clip.top() + TOP_PAD,
-            first,
-        };
-        super::complete_view::paint(ui, popup, doc, settings.mapping(), place, last);
-    }
-
+    let caret_anchor = super::viewer_anchor::caret_anchor(ui, doc, settings, &canvas, &font);
+    super::viewer_anchor::paint_completion(ui, settings, caret_anchor, &canvas);
     // Labels last, so a jump's badges sit over the text they name.
     super::helix_label::paint(ui, &painter, doc, settings, &font, &canvas, long);
     super::viewer_caret::caret(ui, &painter, doc, settings, long, (&canvas, &font));
@@ -336,7 +326,17 @@ pub(crate) fn view(
     );
 
     let long_row = settings.wrap_cache.as_ref().and_then(|map| map.long_row());
-    ViewOutcome { changed, offset, x_offset, fold_toggle, menu, wrap: hold.phase, long_row }
+    ViewOutcome::new(
+        changed,
+        offset,
+        x_offset,
+        fold_toggle,
+        menu,
+        hold.phase,
+        long_row,
+        caret_anchor,
+        pointer_hover,
+    )
 }
 
 #[cfg(test)]

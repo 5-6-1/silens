@@ -40,6 +40,8 @@ fn a_row_past_the_cap_leaves_the_page_unwrapped_and_says_which_row() {
             complete: None,
             symbols: &[],
             keywords: "",
+            diagnostics: &[],
+            inlays: &[],
             wrap_enabled: true,
             wrap_cache: &mut wrap_cache,
             wrap_width: &mut wrap_width,

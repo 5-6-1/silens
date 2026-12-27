@@ -32,6 +32,14 @@ fn write(ctx: &Context, mut all: Vec<Range>) {
     ctx.data_mut(|data| data.insert_temp(id(), all));
 }
 
+/// Publish a set of ranges as extra selections.
+///
+/// Language-driven edits such as rename replace the reader's current cursors with every
+/// occurrence the server selected, then use the ordinary multi-cursor path to type at them.
+pub(crate) fn show(ctx: &Context, ranges: Vec<Range>) {
+    write(ctx, ranges);
+}
+
 pub(crate) fn clear(ctx: &Context) {
     ctx.data_mut(|data| data.remove::<Vec<Range>>(id()));
 }
@@ -95,13 +103,47 @@ pub(crate) fn select_next(ctx: &Context, doc: &mut Doc) {
     }
 }
 
+/// Run one edit per cursor, bottom up, and return where each edit left its cursor in document
+/// order. Edits below never move a cursor above them, so earlier results keep their offsets until
+/// the shifts from edits above are added back at the end.
+fn serve(
+    doc: &mut Doc, pairs: &[(usize, usize)],
+    mut edit: impl FnMut(&mut Doc, usize, usize, usize) -> Option<(usize, usize)>,
+) -> Option<Vec<Range>> {
+    let mut raw = vec![(0usize, 0i64); pairs.len()];
+    for index in (0..pairs.len()).rev() {
+        let (from, to) = pairs[index];
+        // The length change is the shift every cursor above this edit inherits. Measure it from
+        // the document itself: Backspace and Delete on a point remove a character beside the
+        // pair, not inside `from..to`.
+        let len_before = doc.len() as i64;
+        let (start, inserted) = edit(doc, from, to, index)?;
+        raw[index] = (start + inserted, doc.len() as i64 - len_before);
+    }
+    let mut landed = Vec::with_capacity(pairs.len());
+    let mut shift = 0i64;
+    for (here, delta) in &raw {
+        landed.push(Range::point((*here as i64 + shift).max(0) as usize));
+        shift += delta;
+    }
+    Some(landed)
+}
+
 /// Run one edit per cursor, bottom up, and put every cursor back where its edit left it.
 fn each(
     ctx: &Context, doc: &mut Doc,
     mut edit: impl FnMut(&mut Doc, usize, usize) -> Option<(usize, usize)>,
 ) -> bool {
+    each_any(ctx, doc, false, &mut edit)
+}
+
+/// The same walk when the caller also owns the primary selection and there may be no extras.
+fn each_any(
+    ctx: &Context, doc: &mut Doc, allow_primary: bool,
+    edit: &mut impl FnMut(&mut Doc, usize, usize) -> Option<(usize, usize)>,
+) -> bool {
     let extras = extras(ctx);
-    if extras.is_empty() {
+    if extras.is_empty() && !allow_primary {
         return false;
     }
     let kept = primary(doc);
@@ -112,30 +154,61 @@ fn each(
     pairs.dedup();
     let primary_index =
         pairs.iter().position(|pair| *pair == (kept.from(), kept.to())).unwrap_or(pairs.len() - 1);
-    let count = pairs.len();
-    let mut raw = vec![(0usize, 0i64); count];
-    for index in (0..count).rev() {
-        let (from, to) = pairs[index];
-        let Some((start, inserted)) = edit(doc, from, to) else {
-            return false;
-        };
-        raw[index] = (start + inserted, inserted as i64 - (to - from) as i64);
-    }
-    let mut landed = vec![0usize; count];
-    let mut shift = 0i64;
-    for (index, (here, delta)) in raw.iter().enumerate() {
-        landed[index] = (*here as i64 + shift).max(0) as usize;
-        shift += delta;
-    }
+    let Some(landed) = serve(doc, &pairs, |doc, from, to, _| edit(doc, from, to)) else {
+        return false;
+    };
     // The buffer's own caret is one of the pairs; the rest go back as extra points.
     let others: Vec<Range> = landed
         .iter()
         .enumerate()
         .filter(|(index, _)| *index != primary_index)
-        .map(|(_, at)| Range::point(*at))
+        .map(|(_, range)| *range)
         .collect();
-    doc.move_caret(landed[primary_index].min(doc.len()), false);
+    doc.move_caret(landed[primary_index].to().min(doc.len()), false);
     write(ctx, others);
+    true
+}
+
+/// Replace every cursor range with its own text as one undoable command.
+///
+/// Language servers hand a rename or refactor back as ranges against one document snapshot. They
+/// run through the same bottom-up cursor walk as typing at several cursors, but the positions
+/// come from the server instead of [`extras`] and each may carry a different replacement. No extra
+/// cursors are read or left behind: after the batch the caret rests after the first replacement.
+pub(crate) fn replace_many(doc: &mut Doc, edits: &[(usize, usize, String)]) -> bool {
+    let len = doc.len();
+    let mut clean: Vec<(usize, usize, String)> = edits
+        .iter()
+        .filter_map(|(from, to, text)| {
+            let start = (*from).min(len);
+            let end = (*to).min(len).max(start);
+            (start != end || !text.is_empty()).then(|| (start, end, text.clone()))
+        })
+        .collect();
+    if clean.is_empty() {
+        return false;
+    }
+    clean.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
+    if clean.windows(2).any(|pair| pair[0].1 > pair[1].0) {
+        return false;
+    }
+    let pairs: Vec<(usize, usize)> = clean.iter().map(|(from, to, _)| (*from, *to)).collect();
+    let opened = !doc.session_open();
+    doc.session(true);
+    let landed = serve(doc, &pairs, |doc, from, to, index| {
+        let text = &clean[index].2;
+        doc.replace_range(from, to, text);
+        Some((from, text.len()))
+    });
+    if opened {
+        doc.session(false);
+    }
+    let Some(landed) = landed else {
+        return false;
+    };
+    if let Some(first) = landed.first() {
+        doc.move_caret(first.to().min(doc.len()), false);
+    }
     true
 }
 
@@ -143,6 +216,17 @@ fn each(
 pub(crate) fn type_text(ctx: &Context, doc: &mut Doc, text: &str) -> bool {
     let text = text.to_owned();
     each(ctx, doc, |doc, from, to| {
+        let from = from.min(doc.len());
+        let to = to.min(doc.len()).max(from);
+        doc.replace_range(from, to, &text);
+        Some((from, text.len()))
+    })
+}
+
+/// Type at every selection, including when the primary one is the only cursor.
+pub(crate) fn type_text_all(ctx: &Context, doc: &mut Doc, text: &str) -> bool {
+    let text = text.to_owned();
+    each_any(ctx, doc, true, &mut |doc, from, to| {
         let from = from.min(doc.len());
         let to = to.min(doc.len()).max(from);
         doc.replace_range(from, to, &text);
@@ -168,8 +252,46 @@ pub(crate) fn backspace(ctx: &Context, doc: &mut Doc) -> bool {
     })
 }
 
+/// Backspace at every selection, including when the primary one is the only cursor.
+pub(crate) fn backspace_all(ctx: &Context, doc: &mut Doc) -> bool {
+    each_any(ctx, doc, true, &mut |doc, from, to| {
+        if from < to {
+            let from = from.min(doc.len());
+            let to = to.min(doc.len());
+            doc.replace_range(from, to, "");
+            return Some((from, 0));
+        }
+        let at = from.min(doc.len());
+        let start = doc.prev_char(at);
+        if start == at {
+            return Some((at, 0));
+        }
+        doc.replace_range(start, at, "");
+        Some((start, 0))
+    })
+}
+
 pub(crate) fn delete(ctx: &Context, doc: &mut Doc) -> bool {
     each(ctx, doc, |doc, from, to| {
+        if from < to {
+            let from = from.min(doc.len());
+            let to = to.min(doc.len());
+            doc.replace_range(from, to, "");
+            return Some((from, 0));
+        }
+        let at = from.min(doc.len());
+        let end = doc.next_char(at);
+        if end == at {
+            return Some((at, 0));
+        }
+        doc.replace_range(at, end, "");
+        Some((at, 0))
+    })
+}
+
+/// Delete forward at every selection, including the primary one on its own.
+pub(crate) fn delete_all(ctx: &Context, doc: &mut Doc) -> bool {
+    each_any(ctx, doc, true, &mut |doc, from, to| {
         if from < to {
             let from = from.min(doc.len());
             let to = to.min(doc.len());

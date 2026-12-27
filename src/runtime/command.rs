@@ -41,6 +41,8 @@ pub(crate) enum Command {
     Theme(Option<String>),
     /// `icons`: the names the icon set draws.
     Icons,
+    /// Language services: configuration, running servers, diagnostics and the open popup.
+    Lsp,
     /// `settings get <key>`: one value.
     SettingsGet(String),
     /// `settings set <key> <value>`: change one value; empty clears a per-suffix entry.
@@ -104,8 +106,7 @@ const SETTINGS_SHAPE: &str = "settings: settings / settings get KEY / settings s
 /// after five more catalogues had landed, so a reader had no way to discover the language they
 /// had just seen in the menu.
 fn lang_usage() -> String {
-    let mut codes: Vec<&'static str> =
-        crate::i18n::ALL.iter().map(|locale| locale.code()).collect();
+    let mut codes: Vec<_> = crate::i18n::ALL.iter().map(|locale| locale.code()).collect();
     codes.sort_unstable_by_key(|code| (*code != "en", *code));
     let mut usage = "lang auto".to_owned();
     for code in codes {
@@ -128,6 +129,8 @@ impl Command {
             "status" => Self::Status,
             "theme" => Self::Theme((!rest.is_empty()).then(|| rest.to_owned())),
             "icons" => Self::Icons,
+            "lsp" if rest.is_empty() => Self::Lsp,
+            "lsp" => Self::Usage("lsp takes no arguments".to_owned()),
             "open" if !rest.is_empty() => Self::Open(PathBuf::from(rest)),
             "open" => Self::Usage("open needs a file path: open notes.md".to_owned()),
             "goto" => rest.parse::<usize>().map(Self::Goto).unwrap_or_else(|_| {

@@ -9,6 +9,103 @@ use crate::control::Command;
 use crate::*;
 
 impl App {
+    /// The language-service state a caller can check without reading pixels: whether the
+    /// feature is on, which servers are up, what diagnostics the active file holds, and the
+    /// popup waiting for an answer. One tab-separated record per line.
+    fn lsp_text(&self) -> String {
+        fn flat(text: &str) -> String {
+            text.replace(['\r', '\n', '\t'], " ")
+        }
+        fn escaped(text: &str) -> String {
+            text.replace('\\', "\\\\")
+                .replace('\r', "\\r")
+                .replace('\n', "\\n")
+                .replace('\t', "\\t")
+        }
+        let mut out = format!("enabled\t{}\n", self.lsp.config.enabled);
+        for client in &self.lsp.clients {
+            out.push_str(&format!(
+                "server\t{:?}\t{}\t{}\t{}\t{}\n",
+                client.status,
+                client.language,
+                client.command,
+                client.root.display(),
+                flat(&client.message),
+            ));
+        }
+        for failure in &self.lsp.failed_starts {
+            out.push_str(&format!(
+                "failed\t{}\t{}\t{}\t{}\n",
+                failure.root.display(),
+                failure.language,
+                failure.command,
+                flat(&failure.message),
+            ));
+        }
+        if let Some(path) = self.file_path_of(self.active)
+            && let Some(list) = self.lsp.diagnostics.get(&path)
+        {
+            for item in list {
+                out.push_str(&format!(
+                    "activity\t{}\t{}\t{}\n",
+                    item.line + 1,
+                    item.severity,
+                    flat(&item.message),
+                ));
+            }
+        }
+        if let Some(popup) = &self.lsp.popup {
+            out.push_str(&format!(
+                "popup\t{:?}\t{}\t{}\t{}\n",
+                popup.kind,
+                popup.items.len(),
+                flat(&popup.text),
+                popup.selected,
+            ));
+            for item in &popup.items {
+                let selection = item.selection.map_or("-".to_owned(), |(a, b)| format!("{a}..{b}"));
+                out.push_str(&format!(
+                    "popup_item\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
+                    flat(&item.label),
+                    flat(&item.detail),
+                    escaped(&item.insert),
+                    selection,
+                    item.resolved,
+                    item.additional_edits.len(),
+                    flat(&item.documentation),
+                ));
+            }
+        }
+        if let Some(notice) = &self.lsp.notice {
+            out.push_str(&format!("notice\t{}\t{}\n", notice.error, flat(&notice.text)));
+        }
+        if let Some(signature) = &self.lsp.signature
+            && let Some(active) = signature.signatures.get(signature.active_signature)
+        {
+            out.push_str(&format!(
+                "signature\t{}\t{}\t{}\n",
+                signature.active_signature,
+                signature.signatures.len(),
+                flat(&active.label),
+            ));
+        }
+        if let Some(path) = self.file_path_of(self.active)
+            && let Some(hints) = self.lsp.inlay.get(&path)
+        {
+            for hint in hints {
+                out.push_str(&format!(
+                    "inlay\t{}\t{}\t{}\t{}\t{}\n",
+                    hint.byte,
+                    flat(&hint.text),
+                    hint.kind,
+                    hint.padding_left,
+                    hint.padding_right,
+                ));
+            }
+        }
+        out
+    }
+
     /// What the find bar is holding, as the rows a caller can parse.
     ///
     /// Shared by `find` (which starts a search first) and `matches` (which only asks), so a host
@@ -161,6 +258,7 @@ impl App {
             }
             Command::Syntaxes => crate::syntax_packs::report(),
             Command::Packs => crate::pack::report(),
+            Command::Lsp => self.lsp_text(),
             Command::Read(from, to) => self.read_lines(from, to),
             // A value a profile supplied says so, after a tab: the first field is still the value,
             // so a script that splits on whitespace keeps working.

@@ -76,11 +76,6 @@ impl Selections {
     pub(crate) fn cursor(&self, doc: &Doc) -> usize {
         self.primary.cursor(doc)
     }
-
-    /// The extra selections, as the sorted pairs the bands are painted from.
-    pub(crate) fn others_as_pairs(&self) -> Vec<(usize, usize)> {
-        self.others.iter().map(|range| (range.from(), range.to())).collect()
-    }
 }
 
 /// The selection in force, or `None` when helix mode is off: then the buffer's own is the only one.
