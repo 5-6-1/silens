@@ -91,6 +91,14 @@ impl App {
                 self.goto_open = true;
                 self.goto_focus = true;
             }
+            Action::LspDefinition
+            | Action::LspDeclaration
+            | Action::LspTypeDefinition
+            | Action::LspImplementation
+            | Action::LspReferences
+            | Action::LspRename
+            | Action::LspCodeActions
+            | Action::LspFormat => crate::lsp::ui::invoke_context(self, action),
         }
     }
 

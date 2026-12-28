@@ -217,6 +217,7 @@ impl LspHost {
 /// Per-frame driver: reap events, keep document versions in step, expire old requests.
 pub(crate) fn tick(app: &mut crate::App, ctx: &egui::Context) {
     app.lsp.anchor = None;
+    crate::lsp::ui::poll_pointer(app, ctx);
     let mut host = std::mem::take(&mut app.lsp);
     let pointer = ctx.input(|input| input.pointer.hover_pos());
     host.tick_inner(app, pointer, Instant::now());

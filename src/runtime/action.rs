@@ -32,4 +32,12 @@ pub(crate) enum Action {
     Wrap,
     Find,
     Goto,
+    LspDefinition,
+    LspDeclaration,
+    LspTypeDefinition,
+    LspImplementation,
+    LspReferences,
+    LspRename,
+    LspCodeActions,
+    LspFormat,
 }

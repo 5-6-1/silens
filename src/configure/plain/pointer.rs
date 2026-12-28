@@ -1,4 +1,4 @@
-//! Where a click lands: press, drag, double-click, right click, and Ctrl-click's extra cursor.
+//! Where a click lands: press, drag, double-click, right click, and Ctrl-click for navigation.
 
 use super::input::{Canvas, PointerMove, pointer_move, shows_text_cursor};
 use crate::app::doc::Doc;
@@ -82,10 +82,19 @@ pub(crate) fn pointer(
     }
     let pressed_now = ui.input(|input| input.pointer.primary_pressed());
     let command = ui.input(|input| input.modifiers.command);
-    // `Ctrl-click` puts a cursor where the reader points instead of moving the one they have.
+    // A modified click stays a single ordinary click. Language services receive the target
+    // through the frame context; without a server it is still just a caret placement.
     if command && pressed_now && response.contains_pointer() {
         let index = canvas.index_at(ui, doc, map, pointer.y, pointer.x);
-        super::keys::multi::toggle(ui.ctx(), index);
+        if !ui.memory(|memory| memory.has_focus(response.id)) {
+            response.request_focus();
+        }
+        super::keys::multi::clear(ui.ctx());
+        if !super::keys::helix_state::place_pointer(ui.ctx(), doc, index, false) {
+            doc.move_caret(index, false);
+        }
+        let id = egui::Id::unique(crate::lsp::ui::POINTER_JUMP);
+        ui.ctx().data_mut(|data| data.insert_temp(id, index));
         return (None, menu);
     }
     if let Some(step) = pointer_move(shift, pressed_now && response.contains_pointer(), down) {

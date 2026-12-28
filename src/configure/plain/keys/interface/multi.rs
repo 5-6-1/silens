@@ -53,6 +53,7 @@ pub(crate) fn publish(ctx: &Context, available: bool) {
 }
 
 /// A cursor at `at`; asking for the same one again takes it away.
+#[cfg(test)]
 pub(crate) fn toggle(ctx: &Context, at: usize) {
     let mut all = extras(ctx);
     match all.iter().position(|range| range.from() == at && range.to() == at) {

@@ -14,6 +14,50 @@ pub(super) use keys::{PopupOutcome, popup_action};
 use signature::signature_window;
 use windows::{PopupDraw, popup_window};
 
+/// Context key written by the plain pointer and consumed by the next language tick.
+pub(crate) const POINTER_JUMP: &str = "silens/pointer-jump";
+
+/// Publish right-click availability and follow a Ctrl-click placed last frame.
+pub(crate) fn poll_pointer(app: &mut App, ctx: &egui::Context) {
+    let click = ctx.data_mut(|data| data.remove_temp::<usize>(egui::Id::unique(POINTER_JUMP)));
+    if let Some(index) = click
+        && app.lsp.rename.is_none()
+        && app
+            .state
+            .get(app.active)
+            .and_then(|state| state.edit.editor.as_ref())
+            .is_some_and(|doc| doc.caret() == index && doc.selection().is_none())
+    {
+        ask(app, "textDocument/definition", Map::new());
+    }
+    let has_selection = app
+        .state
+        .get(app.active)
+        .and_then(|state| state.edit.editor.as_ref())
+        .and_then(|doc| doc.selection())
+        .is_some_and(|(from, to)| from != to);
+    let ready = edit::context(app).is_some() && app.lsp.rename.is_none();
+    crate::app::ui::context_menu::publish(
+        ctx,
+        crate::app::ui::context_menu::SemanticMenu { ready, has_selection },
+    );
+}
+
+/// Run a language feature picked from the editor's right-click menu.
+pub(crate) fn invoke_context(app: &mut App, action: crate::Action) {
+    match action {
+        crate::Action::LspDefinition => ask(app, "textDocument/definition", Map::new()),
+        crate::Action::LspDeclaration => ask(app, "textDocument/declaration", Map::new()),
+        crate::Action::LspTypeDefinition => ask(app, "textDocument/typeDefinition", Map::new()),
+        crate::Action::LspImplementation => ask(app, "textDocument/implementation", Map::new()),
+        crate::Action::LspReferences => ask(app, "textDocument/references", Map::new()),
+        crate::Action::LspRename => super::rename::start(app),
+        crate::Action::LspCodeActions => request_code_actions(app),
+        crate::Action::LspFormat => request_format(app),
+        _ => {}
+    }
+}
+
 pub(crate) fn handle_keys(app: &mut App, ctx: &egui::Context) {
     super::rename::ensure_live(app, ctx);
     if super::rename::handle_keys(app, ctx) {
@@ -73,48 +117,55 @@ pub(crate) fn handle_keys(app: &mut App, ctx: &egui::Context) {
         ask(app, "textDocument/completion", Map::new());
         consume(egui::Key::Space);
     } else if command && shift && pressed(egui::Key::I) {
-        let selected = app
-            .state
-            .get(app.active)
-            .and_then(|s| s.edit.editor.as_ref())
-            .and_then(|d| d.selection())
-            .is_some_and(|(from, to)| from != to);
-        let method =
-            if selected { "textDocument/rangeFormatting" } else { "textDocument/formatting" };
-        ask(app, method, Map::new());
+        request_format(app);
         consume(egui::Key::I);
     } else if command && pressed(egui::Key::Period) {
-        let mut extra = Map::new();
-        let path = app.file_path_of(app.active).unwrap_or_default();
-        let doc = app.state.get(app.active).and_then(|s| s.edit.editor.as_ref());
-        let selection =
-            doc.map(|d| d.selection().filter(|(a, b)| a != b).unwrap_or((d.caret(), d.caret())));
-        let diagnostics: Vec<Value> = app
-            .lsp
-            .diagnostics
-            .get(&path)
-            .map(|list| {
-                list.iter()
-                    .filter(|d| {
-                        d.raw.is_some()
-                            && selection.is_some_and(|(from, to)| {
-                                d.start_byte <= to && d.end_byte.max(d.start_byte) >= from
-                            })
-                    })
-                    .filter_map(|d| d.raw.clone())
-                    .collect()
-            })
-            .unwrap_or_default();
-        extra.insert(
-            "context".to_owned(),
-            serde_json::json!({"diagnostics": diagnostics, "only": ["quickfix", "refactor", "source"]}),
-        );
-        ask(app, "textDocument/codeAction", extra);
+        request_code_actions(app);
         consume(egui::Key::Period);
     } else if pressed(egui::Key::F2) {
         consume(egui::Key::F2);
         super::rename::start(app);
     }
+}
+
+fn request_format(app: &mut App) {
+    let selected = app
+        .state
+        .get(app.active)
+        .and_then(|s| s.edit.editor.as_ref())
+        .and_then(|d| d.selection())
+        .is_some_and(|(from, to)| from != to);
+    let method = if selected { "textDocument/rangeFormatting" } else { "textDocument/formatting" };
+    ask(app, method, Map::new());
+}
+
+fn request_code_actions(app: &mut App) {
+    let mut extra = Map::new();
+    let path = app.file_path_of(app.active).unwrap_or_default();
+    let doc = app.state.get(app.active).and_then(|s| s.edit.editor.as_ref());
+    let selection =
+        doc.map(|d| d.selection().filter(|(a, b)| a != b).unwrap_or((d.caret(), d.caret())));
+    let diagnostics: Vec<Value> = app
+        .lsp
+        .diagnostics
+        .get(&path)
+        .map(|list| {
+            list.iter()
+                .filter(|d| {
+                    d.raw.is_some()
+                        && selection.is_some_and(|(from, to)| {
+                            d.start_byte <= to && d.end_byte.max(d.start_byte) >= from
+                        })
+                })
+                .filter_map(|d| d.raw.clone())
+                .collect()
+        })
+        .unwrap_or_default();
+    extra.insert(
+        "context".to_owned(),
+        serde_json::json!({"diagnostics": diagnostics, "only": ["quickfix", "refactor", "source"]}),
+    );
+    ask(app, "textDocument/codeAction", extra);
 }
 
 fn ask(app: &mut App, method: &str, extra: Map<String, Value>) {

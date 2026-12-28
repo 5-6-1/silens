@@ -11,6 +11,11 @@
 use super::icons::{self, Glyph};
 use crate::Action;
 
+#[path = "context_menu_lsp.rs"]
+mod lsp;
+use lsp::{SEMANTIC, semantic_state};
+pub(crate) use lsp::{SemanticMenu, publish};
+
 /// The card's inner width.
 ///
 /// Chosen, not measured: two thirds of the former 236-point card. The popup's own margins add
@@ -44,27 +49,60 @@ pub(crate) const ITEMS: &[Option<(Glyph, &str, &str, Action)>] = &[
 /// second widget over the same rectangle takes the primary clicks away from the first, and the
 /// caret stops moving — which is exactly what happened when this had a widget of its own.
 pub(crate) fn attach(response: &egui::Response) -> Option<Action> {
+    let semantic = semantic_state(&response.ctx);
     let mut action = None;
-    response.context_menu(|ui| action = body(ui));
+    response.context_menu(|ui| action = body_with(ui, semantic));
     action
 }
 
 /// Draw the rows and answer with the one that was clicked.
+#[cfg(test)]
 pub(crate) fn body(ui: &mut egui::Ui) -> Option<Action> {
     rows(ui).0
+}
+
+fn body_with(ui: &mut egui::Ui, semantic: SemanticMenu) -> Option<Action> {
+    rows_with(ui, semantic).0
 }
 
 /// Draw the rows, answering the click and saying where each row landed.
 ///
 /// The rectangles are what a test needs to click a row: the menu is drawn by egui in a layer of its
 /// own, so nothing outside knows the buttons' positions otherwise.
+#[cfg(test)]
 pub(crate) fn rows(ui: &mut egui::Ui) -> (Option<Action>, Vec<(Action, egui::Rect)>) {
+    rows_with(ui, SemanticMenu::default())
+}
+
+fn rows_with(
+    ui: &mut egui::Ui, semantic: SemanticMenu,
+) -> (Option<Action>, Vec<(Action, egui::Rect)>) {
     let mut action = None;
     let mut drawn = Vec::new();
     // The popup sizes itself to its widest row, and a row that asks for `available_width` in a
     // popup that has not been sized yet gets the whole window — 860 px of card around four short
     // words. The card's width is a decision, not a measurement.
     ui.set_width(CONTEXT_W);
+    if semantic.ready {
+        for &(glyph, label, keys, wanted) in SEMANTIC {
+            let label = if wanted == Action::LspFormat && semantic.has_selection {
+                "menu-lsp-format-selection"
+            } else if wanted == Action::LspFormat {
+                "menu-lsp-format-document"
+            } else {
+                label
+            };
+            let response = button(ui, glyph, &crate::i18n::t(label), keys);
+            drawn.push((wanted, response.rect));
+            if response.clicked() {
+                action = Some(wanted);
+                ui.close();
+            }
+        }
+        if !drawn.is_empty() {
+            ui.separator();
+        }
+    }
     for item in ITEMS {
         match item {
             None => {
@@ -202,113 +240,5 @@ impl crate::App {
 }
 
 #[cfg(test)]
-mod tests {
-    use crate::app::doc::Doc;
-    use crate::app::icons::Glyph;
-
-    fn app_with(text: &str) -> crate::App {
-        let mut app = crate::App::new();
-        app.tabs.push(crate::Document::untitled());
-        app.state.push(crate::TabState {
-            edit: crate::TabEdit {
-                editor: Some(Doc::new(text.to_owned())),
-                saved: crate::Snapshot::of(text, false),
-                ..crate::TabEdit::default()
-            },
-            ..crate::TabState::default()
-        });
-        app.active = 0;
-        app
-    }
-
-    fn text_of(app: &crate::App) -> String {
-        let doc = app.state[0].edit.editor.as_ref().expect("a document");
-        doc.slice(0, doc.len())
-    }
-
-    #[test]
-    fn a_pasted_text_lands_at_the_caret_as_one_edit() {
-        let mut app = app_with("one\n");
-        app.paste_text("two");
-        assert_eq!(text_of(&app), "twoone\n");
-        assert!(app.state[0].edit.dirty, "a paste is an edit");
-    }
-
-    #[test]
-    fn a_paste_replaces_the_selection_the_way_typing_does() {
-        let mut app = app_with("one\ntwo\n");
-        if let Some(doc) = app.state[0].edit.editor.as_mut() {
-            doc.select_all();
-        }
-        app.paste_text("three");
-        assert_eq!(text_of(&app), "three");
-    }
-
-    #[test]
-    fn an_empty_clipboard_is_not_an_edit() {
-        let mut app = app_with("one\n");
-        app.paste_text("");
-        assert_eq!(text_of(&app), "one\n");
-        assert!(!app.state[0].edit.dirty, "nothing was pasted, nothing changed");
-    }
-
-    #[test]
-    fn the_menu_offers_each_action_once_and_nothing_the_reader_cannot_press() {
-        let rows: Vec<(Glyph, &str, &str, crate::Action)> =
-            super::ITEMS.iter().flatten().copied().collect();
-        let mut labels = Vec::new();
-        let mut actions = Vec::new();
-        for (_glyph, label, keys, action) in &rows {
-            assert!(!label.is_empty(), "a row without a label");
-            assert!(!labels.contains(label), "「{label}」 appears twice");
-            labels.push(*label);
-            assert!(!actions.contains(action), "「{label}」 repeats an action already offered");
-            actions.push(*action);
-            if !keys.is_empty() {
-                assert!(
-                    crate::app::keymap::Chord::parse(keys).is_some(),
-                    "「{label}」 promises {keys}, which the keymap cannot read"
-                );
-            }
-        }
-        for wanted in [
-            crate::Action::Undo,
-            crate::Action::Redo,
-            crate::Action::Copy,
-            crate::Action::Cut,
-            crate::Action::Paste,
-            crate::Action::SelectAll,
-            crate::Action::FoldBlock,
-            crate::Action::UnfoldAll,
-            crate::Action::Save,
-            crate::Action::CloseTab,
-        ] {
-            assert!(actions.contains(&wanted), "the menu stopped offering {wanted:?}");
-        }
-    }
-
-    #[test]
-    fn a_menu_with_nothing_clicked_answers_nothing() {
-        let ctx = egui::Context::default();
-        let mut answer = Some(crate::Action::Quit);
-        let _ = crate::test_frame::run(&ctx, Default::default(), |ui| {
-            answer = super::body(ui);
-        });
-        assert_eq!(answer, None, "drawing the menu is not choosing from it");
-    }
-
-    #[test]
-    fn every_row_fills_the_same_narrow_column() {
-        let ctx = egui::Context::default();
-        let _ = crate::test_frame::run(&ctx, Default::default(), |ui| {
-            let (_, rows) = super::rows(ui);
-            assert_eq!(rows.len(), super::ITEMS.iter().flatten().count());
-            let left = rows[0].1.left();
-            for (_, rect) in rows {
-                assert_eq!(rect.left(), left, "a row leaves the shortcut column");
-                assert_eq!(rect.width(), super::CONTEXT_W);
-                assert!(rect.width() < 236.0 * 2.0 / 3.0 + 2.0);
-            }
-        });
-    }
-}
+#[path = "context_menu_tests.rs"]
+mod tests;
