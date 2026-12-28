@@ -4,12 +4,9 @@ use super::super::client::Status;
 use super::super::{active_snapshot, documents};
 use crate::App;
 use crate::i18n::{Val, t, tf};
-use std::path::PathBuf;
-
-enum Jump {
-    Current(usize, usize),
-    Related(Option<PathBuf>, usize, usize),
-}
+#[path = "panel_layout.rs"]
+mod layout;
+use layout::{Jump, diagnostics_height, limits};
 
 #[path = "panel_text.rs"]
 mod text;
@@ -17,10 +14,13 @@ use text::{detail, failure_log, severity_key, status_key};
 
 pub(super) fn draw_panel(app: &mut App, ctx: &egui::Context) {
     let mut open = app.lsp.panel_open;
+    let (max_width, max_height) = limits(&ctx.viewport_rect());
     egui::Window::new(t("view-language-services"))
         .open(&mut open)
         .collapsible(false)
         .default_width(430.0)
+        .max_width(max_width)
+        .max_height(max_height)
         .anchor(egui::Align2::RIGHT_TOP, [-16.0, 96.0])
         .show(ctx, |ui| {
             ui.label(t("lsp-panel-intro"));
@@ -195,93 +195,101 @@ pub(super) fn draw_panel(app: &mut App, ctx: &egui::Context) {
             let mut go = None;
             let mut quick_fix = None;
             if !diagnostics.is_empty() && path.is_some() {
-                egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
-                    for d in &diagnostics {
-                        let mut label = format!(
-                            "{}:{} [{}] {}",
-                            d.line + 1,
-                            d.column + 1,
-                            t(severity_key(d.severity)),
-                            d.message
-                        );
-                        if !d.source.is_empty() {
-                            label.push(' ');
-                            label.push_str(&d.source);
-                        }
-                        let code = d.code_label();
-                        if !code.is_empty() {
-                            label.push_str(&format!(" [{code}]"));
-                        }
-                        if d.is_unnecessary() {
-                            label.push_str(" · unnecessary");
-                        } else if d.is_deprecated() {
-                            label.push_str(" · deprecated");
-                        }
-                        let colour = if d.is_error() {
-                            crate::theme::error()
-                        } else if d.is_warning() {
-                            crate::theme::text2()
-                        } else {
-                            crate::theme::text3()
-                        };
-                        ui.horizontal(|ui| {
-                            let response = ui.add(
-                                egui::Label::new(
-                                    egui::RichText::new(label).color(colour).size(11.5),
-                                )
-                                .truncate()
-                                .sense(egui::Sense::click()),
+                // The list is the only scroller. Keep the header and footer in sight and
+                // give the diagnostics whatever vertical room is left in the window.
+                let list_height = diagnostics_height(max_height);
+                egui::ScrollArea::vertical()
+                    .id_salt("lsp-diagnostics")
+                    .max_height(list_height)
+                    .show(ui, |ui| {
+                        for d in &diagnostics {
+                            let mut label = format!(
+                                "{}:{} [{}] {}",
+                                d.line + 1,
+                                d.column + 1,
+                                t(severity_key(d.severity)),
+                                d.message
                             );
-                            let mut hover = d.message.clone();
-                            if let Some(href) = &d.code_href {
-                                hover.push('\n');
-                                hover.push_str(href);
+                            if !d.source.is_empty() {
+                                label.push(' ');
+                                label.push_str(&d.source);
                             }
-                            if response.on_hover_text(hover).clicked() {
-                                go =
-                                    Some(Jump::Current(d.start_byte, d.end_byte.max(d.start_byte)));
+                            let code = d.code_label();
+                            if !code.is_empty() {
+                                label.push_str(&format!(" [{code}]"));
                             }
-                            if d.raw.is_some()
-                                && ui.small_button(t("lsp-panel-quick-fix")).clicked()
-                            {
-                                quick_fix = d.raw.clone();
+                            if d.is_unnecessary() {
+                                label.push_str(" · unnecessary");
+                            } else if d.is_deprecated() {
+                                label.push_str(" · deprecated");
                             }
-                        });
-                        for related in &d.related {
-                            let name = related
-                                .path
-                                .as_ref()
-                                .and_then(|p| p.file_name())
-                                .map(|n| n.to_string_lossy().into_owned())
-                                .unwrap_or_default();
-                            let where_ = if name.is_empty() {
-                                format!("{}:{}", related.line + 1, related.column + 1)
+                            let colour = if d.is_error() {
+                                crate::theme::error()
+                            } else if d.is_warning() {
+                                crate::theme::text2()
                             } else {
-                                format!("{}:{}:{}", name, related.line + 1, related.column + 1)
+                                crate::theme::text3()
                             };
-                            let text = format!("  ↳ {} — {}", related.message, where_);
-                            if ui
-                                .add(
+                            ui.horizontal(|ui| {
+                                let response = ui.add(
                                     egui::Label::new(
-                                        egui::RichText::new(text)
-                                            .color(crate::theme::text3())
-                                            .size(11.0),
+                                        egui::RichText::new(label).color(colour).size(11.5),
                                     )
                                     .truncate()
                                     .sense(egui::Sense::click()),
-                                )
-                                .on_hover_text(&related.message)
-                                .clicked()
-                            {
-                                go = Some(Jump::Related(
-                                    related.path.clone(),
-                                    related.line,
-                                    related.column,
-                                ));
+                                );
+                                let mut hover = d.message.clone();
+                                if let Some(href) = &d.code_href {
+                                    hover.push('\n');
+                                    hover.push_str(href);
+                                }
+                                if response.on_hover_text(hover).clicked() {
+                                    go = Some(Jump::Current(
+                                        d.start_byte,
+                                        d.end_byte.max(d.start_byte),
+                                    ));
+                                }
+                                if d.raw.is_some()
+                                    && ui.small_button(t("lsp-panel-quick-fix")).clicked()
+                                {
+                                    quick_fix = d.raw.clone();
+                                }
+                            });
+                            for related in &d.related {
+                                let name = related
+                                    .path
+                                    .as_ref()
+                                    .and_then(|p| p.file_name())
+                                    .map(|n| n.to_string_lossy().into_owned())
+                                    .unwrap_or_default();
+                                let where_ = if name.is_empty() {
+                                    format!("{}:{}", related.line + 1, related.column + 1)
+                                } else {
+                                    format!("{}:{}:{}", name, related.line + 1, related.column + 1)
+                                };
+                                let text = format!("  ↳ {} — {}", related.message, where_);
+                                if ui
+                                    .add(
+                                        egui::Label::new(
+                                            egui::RichText::new(text)
+                                                .color(crate::theme::text3())
+                                                .size(11.0),
+                                        )
+                                        .truncate()
+                                        .sense(egui::Sense::click()),
+                                    )
+                                    .on_hover_text(&related.message)
+                                    .clicked()
+                                {
+                                    go = Some(Jump::Related(
+                                        related.path.clone(),
+                                        related.line,
+                                        related.column,
+                                    ));
+                                }
                             }
                         }
-                    }
-                });
+                    });
             }
             if let Some(quick_fix) = quick_fix {
                 let mut extra = serde_json::Map::new();

@@ -1,4 +1,4 @@
-use super::{Status, failure_log, text::split_detail};
+use super::{Status, diagnostics_height, failure_log, limits, text::split_detail};
 
 #[test]
 fn server_stderr_is_only_surfaced_for_a_failure() {
@@ -28,4 +28,28 @@ fn latin_labels_keep_their_spacing_before_the_colon() {
     let (label, value) = split_detail("Langage : rust").unwrap();
     assert_eq!(label, "Langage : ");
     assert_eq!(value, "rust");
+}
+
+#[test]
+fn a_long_panel_never_reaches_past_the_window() {
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 1047.0));
+    let (width, height) = limits(&screen);
+    assert!(width <= 560.0);
+    assert!(96.0 + height <= screen.height() - 16.0);
+}
+
+#[test]
+fn a_narrow_window_shrinks_the_panel_with_its_margin() {
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(500.0, 720.0));
+    let (width, height) = limits(&screen);
+    assert_eq!(width, 452.0);
+    assert_eq!(height, 608.0);
+}
+
+#[test]
+fn a_long_list_leaves_room_for_the_panel_chrome() {
+    let (_, height) =
+        limits(&egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 1047.0)));
+    assert_eq!(diagnostics_height(height), 295.0);
+    assert_eq!(diagnostics_height(608.0), 120.0);
 }
