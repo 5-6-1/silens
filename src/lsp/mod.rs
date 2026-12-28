@@ -8,6 +8,7 @@ mod edit;
 mod events;
 mod events_actions;
 mod features;
+mod formatting;
 mod host;
 mod host_typing;
 pub(crate) mod hover;

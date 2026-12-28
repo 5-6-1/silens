@@ -133,6 +133,8 @@ fn response(host: &mut LspHost, index: usize, message: &Value, app: &mut App) {
             | "textDocument/signatureHelp"
             | "textDocument/rename"
             | "textDocument/inlayHint"
+            | "textDocument/formatting"
+            | "textDocument/rangeFormatting"
     ) && !fresh(app, &pending)
     {
         if method == "textDocument/rename" {
@@ -252,7 +254,19 @@ fn response(host: &mut LspHost, index: usize, message: &Value, app: &mut App) {
         "textDocument/formatting"
         | "textDocument/rangeFormatting"
         | "textDocument/onTypeFormatting" => {
-            let edits = result.as_array().cloned().unwrap_or_default();
+            let mut edits = result.as_array().cloned().unwrap_or_default();
+            if let Some(selection) = pending.format_range
+                && !edits.is_empty()
+            {
+                let Some(text) = tab_text(app, &pending.path) else { return };
+                match super::formatting::restrict_edits(&text, &edits, selection) {
+                    Ok(kept) => edits = kept,
+                    Err(error) => {
+                        host.say(error, true);
+                        return;
+                    }
+                }
+            }
             if edits.is_empty() {
                 if method != "textDocument/onTypeFormatting" {
                     host.say(t("lsp-notice-already-formatted"), false);

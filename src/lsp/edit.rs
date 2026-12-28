@@ -124,6 +124,15 @@ pub(crate) fn request_at(
             let (from, to) = ctx.selection.unwrap_or((ctx.caret, ctx.caret));
             let (from_line, from_character) = super::documents::position_of(&ctx.text, from);
             let (to_line, to_character) = super::documents::position_of(&ctx.text, to);
+            let client = &mut app.lsp.clients[ctx.client];
+            if !client.range_formatting {
+                let id =
+                    client.request("textDocument/formatting", Value::Object(params), &ctx.path);
+                if let Some(pending) = client.pending.get_mut(&id) {
+                    pending.format_range = Some((from, to));
+                }
+                return Some(id);
+            }
             params.insert(
                 "range".to_owned(),
                 serde_json::json!({
@@ -243,7 +252,7 @@ pub(crate) fn apply_locations(
 }
 
 /// Convert LSP UTF-16 edits to byte ranges against `text`.
-pub(crate) fn byte_edits(
+pub(super) fn byte_edits(
     text: &str, edits: &[Value],
 ) -> Result<Vec<(usize, usize, String)>, String> {
     let mut out = Vec::new();

@@ -50,6 +50,7 @@ fn pending(start: usize, hash: u64, path: &str) -> Pending {
         versions: HashMap::new(),
         hash: Some(hash),
         hover: Some(HoverOrigin::Pointer { start }),
+        format_range: None,
     }
 }
 
