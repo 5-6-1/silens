@@ -20,6 +20,7 @@ mod transport;
 pub(crate) mod ui;
 mod workspace_edit;
 
+use crate::i18n::t;
 #[cfg(test)]
 use client::DocumentSync;
 use client::{Client, Status};
@@ -76,8 +77,29 @@ pub(crate) struct Popup {
     pub(crate) items: Vec<PopupItem>,
     pub(crate) text: String,
     pub(crate) selected: usize,
+    /// A reply-specific heading, such as References or Implementations; empty uses the kind's name.
+    pub(crate) title: String,
     /// Project file the list belongs to; completion resolution and acceptance stay within it.
     pub(crate) origin: Option<PathBuf>,
+}
+
+impl Popup {
+    /// A list of locations headed by the request that produced it.
+    pub(crate) fn locations(items: Vec<PopupItem>, origin: PathBuf, method: &str) -> Self {
+        let title = match method {
+            "textDocument/references" => t("lsp-popup-references"),
+            "textDocument/implementation" => t("lsp-popup-implementations"),
+            _ => String::new(),
+        };
+        Self {
+            kind: PopupKind::Locations,
+            items,
+            text: String::new(),
+            selected: 0,
+            title,
+            origin: Some(origin),
+        }
+    }
 }
 
 #[derive(Clone, Debug)]

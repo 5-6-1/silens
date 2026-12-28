@@ -313,7 +313,10 @@ pub(crate) fn draw(app: &mut App, ctx: &egui::Context) {
     let fresh = app.lsp.hover_scroll_fresh;
     let drawn = match &app.lsp.popup {
         Some(popup) => popup_window(popup, ctx, anchor, fresh),
-        None => PopupDraw { chosen: None, hover_rect: None },
+        None => {
+            windows::forget_list_view(ctx);
+            PopupDraw { chosen: None, hover_rect: None }
+        }
     };
     if hover_visible {
         app.lsp.hover_scroll_fresh = false;

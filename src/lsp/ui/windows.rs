@@ -123,12 +123,43 @@ pub(super) struct PopupDraw {
     pub(super) hover_rect: Option<egui::Rect>,
 }
 
+type ListView = (u8, usize, usize);
+
+fn list_view(popup: &Popup) -> ListView {
+    let kind = match popup.kind {
+        PopupKind::Completion => 0,
+        PopupKind::Locations => 1,
+        PopupKind::Actions => 2,
+        PopupKind::Hover => 3,
+    };
+    (kind, popup.items.len(), popup.selected)
+}
+
+/// Start a reopened list at its selection instead of inheriting the previous scroll offset.
+pub(super) fn forget_list_view(ctx: &egui::Context) {
+    ctx.data_mut(|data| data.remove::<ListView>(egui::Id::unique("lsp-popup-list")));
+}
+
+fn take_list_reveal(ctx: &egui::Context, view: ListView) -> bool {
+    ctx.data_mut(|data| {
+        let id = egui::Id::unique("lsp-popup-list");
+        let changed = data.get_temp::<ListView>(id) != Some(view);
+        data.insert_temp(id, view);
+        changed
+    })
+}
+
+fn list_floor(items: usize) -> f32 {
+    (items as f32 * 32.0).clamp(64.0, 280.0)
+}
+
 pub(super) fn popup_window(
     popup: &Popup, ctx: &egui::Context, anchor: Option<egui::Pos2>, hover_scroll_fresh: bool,
 ) -> PopupDraw {
     let mut chosen = None;
     let screen = ctx.content_rect();
     if matches!(popup.kind, PopupKind::Hover) {
+        forget_list_view(ctx);
         let width = hover_width(&popup.text);
         let (position, pivot, max_height) = place_hover(screen, anchor, 20.0, width);
         let drawn = egui::Area::new(egui::Id::unique("lsp-popup-area"))
@@ -138,11 +169,15 @@ pub(super) fn popup_window(
             .show(ctx, |ui| hover_card(ui, popup, width, hover_scroll_fresh, max_height));
         return PopupDraw { chosen: None, hover_rect: Some(drawn.response.rect) };
     }
-    let title = match popup.kind {
-        PopupKind::Completion => t("lsp-popup-completion"),
-        PopupKind::Locations => t("lsp-popup-locations"),
-        PopupKind::Actions => t("lsp-popup-actions"),
-        PopupKind::Hover => unreachable!("hover cards have their own frame"),
+    let title = if popup.title.is_empty() {
+        match popup.kind {
+            PopupKind::Completion => t("lsp-popup-completion"),
+            PopupKind::Locations => t("lsp-popup-locations"),
+            PopupKind::Actions => t("lsp-popup-actions"),
+            PopupKind::Hover => unreachable!("hover cards have their own frame"),
+        }
+    } else {
+        popup.title.clone()
     };
     let hint = t("lsp-popup-hint");
     let width = 560.0;
@@ -160,27 +195,36 @@ pub(super) fn popup_window(
                     ui.label(egui::RichText::new(hint).size(10.5).color(crate::theme::text3()));
                 });
                 ui.separator();
-                egui::ScrollArea::vertical().max_height(280.0).show(ui, |ui| {
-                    for (at, item) in popup.items.iter().enumerate() {
-                        let selected = at == popup.selected;
-                        let text = if item.detail.is_empty() {
-                            item.label.clone()
-                        } else {
-                            format!("{}   {}", item.label, item.detail)
-                        };
-                        let response = ui.selectable_label(
-                            selected,
-                            egui::RichText::new(text).monospace().size(12.0),
-                        );
-                        let clicked = response.clicked();
-                        if selected {
-                            response.scroll_to_me(Some(egui::Align::Center));
+                // A reused Area starts at its previous frame's size, so give the viewport a
+                // content-sized floor while the list grows up to its ceiling. Thirty-two points
+                // per row is the height of the monospace selectable buttons including their gap.
+                let view = list_view(popup);
+                let reveal = take_list_reveal(ctx, view);
+                let floor = list_floor(popup.items.len());
+                egui::ScrollArea::vertical().max_height(280.0).min_scrolled_height(floor).show(
+                    ui,
+                    |ui| {
+                        for (at, item) in popup.items.iter().enumerate() {
+                            let selected = at == popup.selected;
+                            let text = if item.detail.is_empty() {
+                                item.label.clone()
+                            } else {
+                                format!("{}   {}", item.label, item.detail)
+                            };
+                            let response = ui.selectable_label(
+                                selected,
+                                egui::RichText::new(text).monospace().size(12.0),
+                            );
+                            let clicked = response.clicked();
+                            if selected && reveal {
+                                response.scroll_to_me(Some(egui::Align::Center));
+                            }
+                            if clicked {
+                                chosen = Some(at);
+                            }
                         }
-                        if clicked {
-                            chosen = Some(at);
-                        }
-                    }
-                });
+                    },
+                );
                 if matches!(popup.kind, PopupKind::Completion)
                     && let Some(item) = popup.items.get(popup.selected)
                     && !item.documentation.trim().is_empty()
@@ -270,73 +314,5 @@ pub(super) fn signature_window(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{
-        HOVER_MAX_H, HOVER_MAX_W, HOVER_MIN_W, hover_scroll_id, hover_width, place, place_hover,
-        place_width,
-    };
-    use egui::{Align2, Rect, pos2};
-
-    fn screen() -> Rect {
-        Rect::from_min_max(pos2(0.0, 0.0), pos2(1400.0, 1000.0))
-    }
-
-    #[test]
-    fn language_cards_follow_the_caret_and_stay_inside_the_page() {
-        let (at, pivot) = place(screen(), Some(pos2(320.0, 240.0)), 20.0);
-        assert_eq!((at, pivot), (pos2(320.0, 244.0), Align2::LEFT_TOP));
-
-        let (right, _) = place(screen(), Some(pos2(1380.0, 240.0)), 20.0);
-        assert_eq!(right.x, 832.0, "a card near the right edge is moved left by its width");
-
-        let (low, pivot) = place(screen(), Some(pos2(320.0, 900.0)), 20.0);
-        assert_eq!((low, pivot), (pos2(320.0, 876.0), Align2::LEFT_BOTTOM));
-    }
-
-    #[test]
-    fn short_hovers_stay_compact_and_long_docs_use_the_full_width() {
-        let short = hover_width("`i32`");
-        let medium = hover_width("`struct FormattingOptions { width: Option<usize> }`");
-        let long = hover_width(&"x".repeat(100));
-        assert_eq!(short, HOVER_MIN_W);
-        assert!(medium > short && medium < HOVER_MAX_W, "short={short} medium={medium}");
-        assert_eq!(long, HOVER_MAX_W);
-        assert!(hover_width("这是一段中文说明").is_finite());
-    }
-
-    #[test]
-    fn tall_hovers_use_the_roomier_side_and_stay_inside_the_page() {
-        let (at, pivot, content) = place_hover(screen(), Some(pos2(320.0, 240.0)), 20.0, 440.0);
-        assert_eq!((at, pivot, content), (pos2(320.0, 244.0), Align2::LEFT_TOP, HOVER_MAX_H));
-        let (at, pivot, content) = place_hover(screen(), Some(pos2(320.0, 900.0)), 20.0, 440.0);
-        assert_eq!((at, pivot, content), (pos2(320.0, 876.0), Align2::LEFT_BOTTOM, HOVER_MAX_H));
-        let small = Rect::from_min_max(pos2(0.0, 0.0), pos2(1100.0, 720.0));
-        let (_, _, content) = place_hover(small, Some(pos2(320.0, 360.0)), 20.0, 440.0);
-        assert!(content < HOVER_MAX_H, "a card between both edges shrinks instead of overflowing");
-    }
-
-    #[test]
-    fn pointer_cards_are_clamped_by_their_actual_width() {
-        let (at, _) = place_width(screen(), Some(pos2(1000.0, 200.0)), 20.0, 260.0);
-        assert_eq!(at.x, 1000.0, "a compact card still fits next to the pointer");
-        let (right, _) = place_width(screen(), Some(pos2(1200.0, 200.0)), 20.0, 560.0);
-        assert_eq!(right.x, 832.0);
-    }
-
-    #[test]
-    fn a_hover_scroll_reset_targets_the_id_the_scroll_area_loads() {
-        let ctx = egui::Context::default();
-        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            egui::Frame::new().show(ui, |ui| {
-                let reset = hover_scroll_id(ui);
-                egui::scroll_area::State::default().store(ui.ctx(), reset);
-                let drawn = egui::ScrollArea::vertical().id_salt("lsp-hover-card").show(ui, |ui| {
-                    ui.label("hover");
-                });
-                assert_eq!(reset, drawn.id);
-                assert_eq!(drawn.state.clamped_offset(), egui::Vec2::ZERO);
-            });
-        });
-        output.textures_delta.clear();
-    }
-}
+#[path = "windows_tests.rs"]
+mod tests;

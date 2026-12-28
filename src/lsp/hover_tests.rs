@@ -95,6 +95,7 @@ fn an_automatic_answer_never_replaces_a_list_or_a_manual_card() {
         items: Vec::new(),
         text: String::new(),
         selected: 0,
+        title: String::new(),
         origin: None,
     });
     assert!(!host.show_pointer_hover(&pending(10, 42, "C:/work/demo/src/main.rs")));
@@ -106,6 +107,7 @@ fn an_automatic_answer_never_replaces_a_list_or_a_manual_card() {
         items: Vec::new(),
         text: "from F12".to_owned(),
         selected: 0,
+        title: String::new(),
         origin: None,
     });
     host.hover_active = Some(HoverKey {

@@ -236,6 +236,7 @@ fn response(host: &mut LspHost, index: usize, message: &Value, app: &mut App) {
                     items: Vec::new(),
                     text,
                     selected: 0,
+                    title: String::new(),
                     origin: Some(pending.path),
                 });
             }
@@ -270,13 +271,7 @@ fn response(host: &mut LspHost, index: usize, message: &Value, app: &mut App) {
                     doc.move_caret(to, true);
                 }
             } else {
-                host.popup = Some(Popup {
-                    kind: PopupKind::Locations,
-                    items,
-                    text: String::new(),
-                    selected: 0,
-                    origin: Some(pending.path),
-                });
+                host.popup = Some(Popup::locations(items, pending.path, method));
             }
         }
         "textDocument/formatting"

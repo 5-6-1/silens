@@ -19,7 +19,14 @@ fn item(label: &str) -> PopupItem {
 }
 
 fn popup(kind: PopupKind, items: Vec<PopupItem>) -> Option<Popup> {
-    Some(Popup { kind, items, text: String::new(), selected: 0, origin: None })
+    Some(Popup {
+        kind,
+        items,
+        text: String::new(),
+        selected: 0,
+        title: String::new(),
+        origin: None,
+    })
 }
 
 fn key(key: egui::Key) -> egui::Event {

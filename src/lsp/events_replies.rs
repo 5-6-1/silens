@@ -62,6 +62,7 @@ pub(super) fn completion(
         items,
         text: String::new(),
         selected: 0,
+        title: String::new(),
         origin: Some(ctx.path),
     });
 }
