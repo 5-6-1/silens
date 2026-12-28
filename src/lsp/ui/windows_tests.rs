@@ -1,6 +1,6 @@
 use super::{
     HOVER_MAX_H, HOVER_MAX_W, HOVER_MIN_W, forget_list_view, hover_scroll_id, hover_width,
-    list_floor, place, place_hover, place_width, take_list_reveal,
+    list_floor, place, place_hover, place_width, popup_width, take_list_reveal,
 };
 use egui::{Align2, Rect, pos2};
 
@@ -86,4 +86,13 @@ fn a_list_viewport_grows_with_its_rows_to_the_ceiling() {
     assert_eq!(list_floor(6), 192.0);
     assert_eq!(list_floor(9), 280.0);
     assert_eq!(list_floor(100), 280.0);
+}
+
+#[test]
+fn completions_are_narrower_than_split_location_panels() {
+    let completion = popup_width(&crate::lsp::PopupKind::Completion);
+    let locations = popup_width(&crate::lsp::PopupKind::Locations);
+    assert_eq!(completion, 360.0);
+    assert_eq!(locations, 560.0);
+    assert!(completion < locations);
 }

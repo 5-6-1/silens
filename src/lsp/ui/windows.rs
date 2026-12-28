@@ -153,6 +153,14 @@ fn list_floor(items: usize) -> f32 {
     (items as f32 * 32.0).clamp(64.0, 280.0)
 }
 
+/// Completion rows are short; the wider panel is for file paths and action titles.
+fn popup_width(kind: &PopupKind) -> f32 {
+    match kind {
+        PopupKind::Completion => 360.0,
+        PopupKind::Locations | PopupKind::Actions | PopupKind::Hover => 560.0,
+    }
+}
+
 pub(super) fn popup_window(
     popup: &Popup, ctx: &egui::Context, anchor: Option<egui::Pos2>, hover_scroll_fresh: bool,
 ) -> PopupDraw {
@@ -180,7 +188,7 @@ pub(super) fn popup_window(
         popup.title.clone()
     };
     let hint = t("lsp-popup-hint");
-    let width = 560.0;
+    let width = popup_width(&popup.kind);
     let (position, pivot) = place_width(screen, anchor, 20.0, width);
     egui::Area::new(egui::Id::unique("lsp-popup-area"))
         .order(egui::Order::Foreground)
@@ -188,8 +196,8 @@ pub(super) fn popup_window(
         .fixed_pos(position)
         .show(ctx, |ui| {
             egui::Frame::popup(ui.style()).inner_margin(12.0).show(ui, |ui| {
-                ui.set_min_width(360.0);
-                ui.set_max_width(560.0);
+                ui.set_min_width(width);
+                ui.set_max_width(width);
                 ui.horizontal(|ui| {
                     ui.label(egui::RichText::new(title).strong());
                     ui.label(egui::RichText::new(hint).size(10.5).color(crate::theme::text3()));
