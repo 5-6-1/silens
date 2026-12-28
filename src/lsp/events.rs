@@ -220,7 +220,7 @@ fn response(host: &mut LspHost, index: usize, message: &Value, app: &mut App) {
         "textDocument/diagnostic" => pulled(host, index, &pending, &result, app),
         "completionItem/resolve" => resolved(host, &result),
         "textDocument/signatureHelp" => {
-            host.signature = features::signature_help(&result);
+            host.signature = super::signature::signature_help(&result);
         }
         "textDocument/definition"
         | "textDocument/declaration"

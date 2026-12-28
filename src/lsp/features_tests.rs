@@ -2,28 +2,6 @@ use super::*;
 use serde_json::json;
 
 #[test]
-fn signatures_keep_markdown_and_locate_the_active_parameter() {
-    let result = json!({
-        "signatures": [{
-            "label": "fn push(&mut self, value: String)",
-            "documentation": {"kind": "markdown", "value": "**Adds** one `value`."},
-            "parameters": [
-                {"label": [8, 19]},
-                {"label": [19, 32], "documentation": {"kind": "markdown", "value": "the `item`"}}
-            ]
-        }],
-        "activeSignature": 4,
-        "activeParameter": 1
-    });
-    let help = signature_help(&result).unwrap();
-    assert_eq!(help.active_signature, 0);
-    assert_eq!(help.active_parameter, 1);
-    assert!(help.signatures[0].documentation.contains("**Adds**"));
-    assert_eq!(help.signatures[0].parameters[0].0, "&mut self, ");
-    assert_eq!(help.signatures[0].parameters[1].0, "value: String");
-}
-
-#[test]
 fn inlay_labels_join_parts_and_map_utf16_positions() {
     let text = "let x = 中;";
     let result = json!([

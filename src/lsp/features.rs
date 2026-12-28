@@ -6,7 +6,7 @@
 use super::documents::offset_at;
 use serde_json::Value;
 
-fn markup(value: Option<&Value>) -> String {
+pub(super) fn markup(value: Option<&Value>) -> String {
     match value {
         Some(Value::String(text)) => text.clone(),
         Some(Value::Object(map)) => {
@@ -14,73 +14,6 @@ fn markup(value: Option<&Value>) -> String {
         }
         _ => String::new(),
     }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct SignatureInfo {
-    pub(crate) label: String,
-    pub(crate) documentation: String,
-    pub(crate) parameters: Vec<(String, String)>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct SignatureHelp {
-    pub(crate) signatures: Vec<SignatureInfo>,
-    pub(crate) active_signature: usize,
-    pub(crate) active_parameter: usize,
-}
-
-pub(crate) fn signature_help(result: &Value) -> Option<SignatureHelp> {
-    let signatures: Vec<SignatureInfo> = result
-        .get("signatures")?
-        .as_array()?
-        .iter()
-        .filter_map(|item| {
-            let label = item.get("label")?.as_str()?.to_owned();
-            let parameters = item
-                .get("parameters")
-                .and_then(Value::as_array)
-                .and_then(|list| {
-                    list.iter()
-                        .map(|parameter| {
-                            let label = match parameter.get("label")? {
-                                Value::String(text) => text.clone(),
-                                Value::Array(bounds) => {
-                                    let from = bounds.first()?.as_u64()? as usize;
-                                    let to = bounds.get(1)?.as_u64()? as usize;
-                                    label.chars().skip(from).take(to.saturating_sub(from)).collect()
-                                }
-                                _ => return None,
-                            };
-                            Some((label, markup(parameter.get("documentation"))))
-                        })
-                        .collect::<Option<Vec<_>>>()
-                })
-                .unwrap_or_default();
-            Some(SignatureInfo {
-                label,
-                documentation: markup(item.get("documentation")),
-                parameters,
-            })
-        })
-        .take(16)
-        .collect();
-    if signatures.is_empty() {
-        return None;
-    }
-    let active_signature = result
-        .get("activeSignature")
-        .and_then(Value::as_u64)
-        .map_or(0, |n| n as usize)
-        .min(signatures.len() - 1);
-    let active_parameter = result
-        .get("activeParameter")
-        .or_else(|| {
-            result.get("signatures")?.as_array()?.get(active_signature)?.get("activeParameter")
-        })
-        .and_then(Value::as_u64)
-        .map_or(0, |n| n as usize);
-    Some(SignatureHelp { signatures, active_signature, active_parameter })
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

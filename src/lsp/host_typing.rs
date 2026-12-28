@@ -105,21 +105,30 @@ impl super::LspHost {
             return;
         }
         let first = self.signature_at.is_none();
-        self.signature_at = Some(here);
         if jumped {
+            self.signature_at = Some(here);
             return;
         }
         let Some(ch) = ctx.text[..ctx.caret.min(ctx.text.len())].chars().next_back() else {
             self.signature = None;
+            self.signature_at = Some(here);
             return;
         };
         if matches!(ch, ')' | ';' | '}') {
             self.signature = None;
+            self.signature_at = Some(here);
             return;
         }
         if first || !matches!(ch, '(' | ',') || !self.clients[ctx.client].signature_help {
+            self.signature_at = Some(here);
             return;
         }
+        // A request describes the document version the server already has. Do not ask from
+        // the new caret until the matching debounced didChange has actually gone out.
+        if !signature_synced(self.clients[ctx.client].docs.get(&ctx.path), hash) {
+            return;
+        }
+        self.signature_at = Some(here);
         let params = edit::signature_params(
             &client::uri(&ctx.path),
             ctx.line,
@@ -159,3 +168,11 @@ impl super::LspHost {
         }
     }
 }
+
+pub(super) fn signature_synced(sync: Option<&client::DocumentSync>, hash: u64) -> bool {
+    sync.is_some_and(|sync| sync.clean && sync.hash == hash)
+}
+
+#[cfg(test)]
+#[path = "host_typing_tests.rs"]
+mod tests;

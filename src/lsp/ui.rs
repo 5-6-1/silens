@@ -8,11 +8,13 @@ mod completion;
 mod keys;
 mod panel;
 mod prompts;
+mod signature;
 mod windows;
 pub(crate) use keys::shortcuts_allowed;
 pub(super) use keys::{PopupOutcome, popup_action};
 use prompts::draw_preview;
-use windows::{PopupDraw, popup_window, signature_window};
+use signature::signature_window;
+use windows::{PopupDraw, popup_window};
 
 pub(crate) fn handle_keys(app: &mut App, ctx: &egui::Context) {
     super::rename::ensure_live(app, ctx);

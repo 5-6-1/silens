@@ -1,6 +1,6 @@
 //! Floating hover, list and signature windows.
 
-use super::super::{Popup, PopupKind, features::SignatureHelp, markup};
+use super::super::{Popup, PopupKind, markup};
 use crate::i18n::t;
 
 /// Where a floating language window starts, next to the caret and inside the page.
@@ -248,77 +248,6 @@ pub(super) fn popup_window(
             });
         });
     PopupDraw { chosen, hover_rect: None }
-}
-
-pub(super) fn signature_window(
-    help: &SignatureHelp, ctx: &egui::Context, anchor: Option<egui::Pos2>,
-) {
-    let Some(signature) = help.signatures.get(help.active_signature) else { return };
-    let screen = ctx.content_rect();
-    let (position, pivot) = place(screen, anchor, 20.0);
-    egui::Area::new(egui::Id::unique("lsp-signature-area"))
-        .order(egui::Order::Foreground)
-        .pivot(pivot)
-        .fixed_pos(position)
-        .show(ctx, |ui| {
-            egui::Frame::popup(ui.style()).inner_margin(12.0).show(ui, |ui| {
-                ui.set_min_width(320.0);
-                ui.set_max_width(560.0);
-                ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new(t("lsp-popup-signature")).strong());
-                    if help.signatures.len() > 1 {
-                        ui.label(
-                            egui::RichText::new(format!(
-                                "{}/{}",
-                                help.active_signature + 1,
-                                help.signatures.len()
-                            ))
-                            .size(10.5)
-                            .color(crate::theme::text3()),
-                        );
-                    }
-                    ui.label(
-                        egui::RichText::new(t("lsp-signature-hint"))
-                            .size(10.5)
-                            .color(crate::theme::text3()),
-                    );
-                });
-                ui.separator();
-                egui::ScrollArea::vertical().max_height(280.0).show(ui, |ui| {
-                    ui.add(
-                        egui::Label::new(
-                            egui::RichText::new(&signature.label)
-                                .monospace()
-                                .size(13.0)
-                                .color(crate::theme::accent())
-                                .strong(),
-                        )
-                        .wrap(),
-                    );
-                    if let Some((parameter, docs)) = signature.parameters.get(help.active_parameter)
-                    {
-                        ui.horizontal_wrapped(|ui| {
-                            ui.label(
-                                egui::RichText::new("▸").size(11.0).color(crate::theme::accent()),
-                            );
-                            ui.label(
-                                egui::RichText::new(parameter)
-                                    .monospace()
-                                    .size(12.0)
-                                    .color(crate::theme::accent()),
-                            );
-                        });
-                        if !docs.trim().is_empty() {
-                            markup::rich(ui, docs, 12.5);
-                        }
-                    }
-                    if !signature.documentation.trim().is_empty() {
-                        ui.separator();
-                        markup::rich(ui, &signature.documentation, 12.5);
-                    }
-                });
-            });
-        });
 }
 
 #[cfg(test)]
