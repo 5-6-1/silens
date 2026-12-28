@@ -162,29 +162,48 @@ pub(crate) fn request_at(
     Some(client.request(method, Value::Object(params), &ctx.path))
 }
 
+fn same_path(left: &Path, right: &Path) -> bool {
+    if cfg!(windows) {
+        left.to_string_lossy().eq_ignore_ascii_case(&right.to_string_lossy())
+    } else {
+        left == right
+    }
+}
+
+fn tab_for_path(app: &App, path: &Path) -> Option<usize> {
+    (0..app.tabs.len())
+        .find(|&index| app.file_path_of(index).is_some_and(|open| same_path(&open, path)))
+}
+
 /// Jump to a byte offset in a known file. The tab is opened if it is a project file on disk.
 pub(crate) fn jump(app: &mut App, path: &Path, byte: usize) -> bool {
-    let index = (0..app.tabs.len()).find(|&i| app.file_path_of(i).as_deref() == Some(path));
-    let index = match index {
+    let index = match tab_for_path(app, path) {
         Some(index) => index,
         None => {
             app.open(path.to_path_buf());
-            (0..app.tabs.len()).find(|&i| app.file_path_of(i).as_deref() == Some(path)).unwrap_or(0)
+            let Some(index) = tab_for_path(app, path) else { return false };
+            index
         }
     };
     app.focus_tab(index);
     app.mode = crate::Mode::Edit;
-    if let Some(doc) = app.state.get_mut(index).and_then(|s| s.edit.editor.as_mut()) {
-        let at = byte.min(doc.len());
-        doc.move_caret(at, false);
-        true
-    } else {
-        false
+    // A freshly opened tab builds its editor on the first frame that draws it. Seed the buffer
+    // here so the destination can receive its caret before that frame, not at byte zero.
+    if app.state.get(index).is_some_and(|state| state.edit.editor.is_none()) {
+        app.ensure_buffer();
     }
+    let Some(state) = app.state.get_mut(index) else { return false };
+    let Some(doc) = state.edit.editor.as_mut() else { return false };
+    let at = byte.min(doc.len());
+    doc.move_caret(at, false);
+    state.view.keep_caret = None;
+    state.view.reveal = Some(at);
+    state.view.edit_pending = true;
+    true
 }
 
 pub(crate) fn apply_locations(
-    app: &mut App, path: &Path, loc: &Value,
+    app: &mut App, _path: &Path, loc: &Value,
 ) -> Option<(PathBuf, usize, usize)> {
     let start = loc.get("range")?.get("start")?;
     let target_uri = loc.get("uri").and_then(Value::as_str)?;
@@ -197,14 +216,12 @@ pub(crate) fn apply_locations(
         .and_then(|e| e.get("character"))
         .and_then(Value::as_u64)
         .unwrap_or(character as u64) as usize;
-    let text = if target == path {
-        app.state
-            .get(app.active)
-            .and_then(|s| s.edit.editor.as_ref())
-            .map(|d| d.text().into_owned())?
-    } else {
-        std::fs::read_to_string(&target).ok()?
-    };
+    // Prefer whichever editor already holds this file: it may have unsaved text, and its path
+    // spelling may differ from the URI only by case on Windows.
+    let text = tab_for_path(app, &target)
+        .and_then(|index| app.state.get(index)?.edit.editor.as_ref())
+        .map(|doc| doc.text().into_owned())
+        .or_else(|| std::fs::read_to_string(&target).ok())?;
     let byte = offset_at(&text, line, character);
     Some((target, byte, offset_at(&text, line, end_character)))
 }
@@ -302,3 +319,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "edit_jump_tests.rs"]
+mod jump_tests;
