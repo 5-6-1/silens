@@ -35,7 +35,9 @@ pub(crate) struct Client {
     pub(crate) resolve_inlay: bool,
     pub(crate) signature_help: bool,
     pub(crate) range_formatting: bool,
+    pub(crate) completion: bool,
     pub(crate) resolve_completion: bool,
+    pub(crate) completion_triggers: Vec<String>,
     pub(crate) semantic_tokens: bool,
     pub(crate) semantic_legend: Vec<String>,
     /// The server offers `textDocument/diagnostic`; semantic diagnostics must be pulled.
@@ -94,7 +96,9 @@ impl Client {
             resolve_inlay: false,
             signature_help: false,
             range_formatting: false,
+            completion: false,
             resolve_completion: false,
+            completion_triggers: Vec::new(),
             semantic_tokens: false,
             semantic_legend: Vec::new(),
             pull_diagnostics: false,
@@ -126,6 +130,50 @@ impl Client {
         );
         let _ = self.transport.tx.send(request(id, method, params));
         id
+    }
+
+    /// Adopt the capabilities the server actually advertised after `initialize`.
+    pub(crate) fn configure(&mut self, capabilities: &Value) {
+        let has = |key: &str| {
+            capabilities.get(key).is_some_and(|v| !v.is_null() && v != &Value::Bool(false))
+        };
+        self.pull_diagnostics = has("diagnosticProvider");
+        self.inlay_hints = has("inlayHintProvider");
+        self.resolve_inlay = capabilities
+            .get("inlayHintProvider")
+            .and_then(|v| v.get("resolveProvider"))
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        self.signature_help = has("signatureHelpProvider");
+        self.range_formatting = has("documentRangeFormattingProvider");
+        let completion = capabilities.get("completionProvider");
+        self.completion = has("completionProvider");
+        self.resolve_completion = completion
+            .and_then(|v| v.get("resolveProvider"))
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        self.completion_triggers.clear();
+        if let Some(chars) = completion.and_then(|v| v.get("triggerCharacters")) {
+            self.completion_triggers.extend(
+                chars.as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned),
+            );
+        }
+        self.semantic_legend = if super::semantic::is_rust_analyzer(&self.language, &self.command) {
+            super::semantic::legend(capabilities).unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+        self.semantic_tokens = !self.semantic_legend.is_empty();
+        self.on_type_triggers.clear();
+        if let Some(on_type) = capabilities.get("documentOnTypeFormattingProvider") {
+            if let Some(first) = on_type.get("firstTriggerCharacter").and_then(Value::as_str) {
+                self.on_type_triggers.push(first.to_owned());
+            }
+            if let Some(more) = on_type.get("moreTriggerCharacter").and_then(Value::as_array) {
+                self.on_type_triggers
+                    .extend(more.iter().filter_map(Value::as_str).map(str::to_owned));
+            }
+        }
     }
 
     /// Drop in-flight inlay requests when the reader changes the feature's setting.

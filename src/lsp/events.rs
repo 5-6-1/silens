@@ -92,6 +92,9 @@ fn response(host: &mut LspHost, index: usize, message: &Value, app: &mut App) {
     let Some(pending) = host.clients[index].pending.remove(&id) else { return };
     let pointer_hover = matches!(pending.hover, Some(HoverOrigin::Pointer { .. }));
     if let Some(error) = message.get("error") {
+        if super::completion::failed(host, index, id, error) {
+            return;
+        }
         if pending.method == "textDocument/rename" {
             super::rename::response_failed(host, id);
         }
@@ -142,41 +145,7 @@ fn response(host: &mut LspHost, index: usize, message: &Value, app: &mut App) {
         "initialize" => {
             let capabilities = result.get("capabilities").cloned().unwrap_or(Value::Null);
             let client = &mut host.clients[index];
-            let has = |key: &str| {
-                capabilities.get(key).is_some_and(|v| !v.is_null() && v != &Value::Bool(false))
-            };
-            client.pull_diagnostics = has("diagnosticProvider");
-            client.inlay_hints = has("inlayHintProvider");
-            client.resolve_inlay = capabilities
-                .get("inlayHintProvider")
-                .and_then(|v| v.get("resolveProvider"))
-                .and_then(Value::as_bool)
-                .unwrap_or(false);
-            client.signature_help = has("signatureHelpProvider");
-            client.range_formatting = has("documentRangeFormattingProvider");
-            client.resolve_completion = capabilities
-                .get("completionProvider")
-                .and_then(|v| v.get("resolveProvider"))
-                .and_then(Value::as_bool)
-                .unwrap_or(false);
-            client.semantic_legend =
-                if super::semantic::is_rust_analyzer(&client.language, &client.command) {
-                    super::semantic::legend(&capabilities).unwrap_or_default()
-                } else {
-                    Vec::new()
-                };
-            client.semantic_tokens = !client.semantic_legend.is_empty();
-            client.on_type_triggers.clear();
-            if let Some(on_type) = capabilities.get("documentOnTypeFormattingProvider") {
-                if let Some(first) = on_type.get("firstTriggerCharacter").and_then(Value::as_str) {
-                    client.on_type_triggers.push(first.to_owned());
-                }
-                if let Some(more) = on_type.get("moreTriggerCharacter").and_then(Value::as_array) {
-                    client
-                        .on_type_triggers
-                        .extend(more.iter().filter_map(Value::as_str).map(str::to_owned));
-                }
-            }
+            client.configure(&capabilities);
             client.initialized = true;
             client.status = client::Status::Ready;
             client.notify("initialized", json!({}));
@@ -243,7 +212,11 @@ fn response(host: &mut LspHost, index: usize, message: &Value, app: &mut App) {
                 });
             }
         }
-        "textDocument/completion" => completion(host, index, app, &result, &pending.path),
+        "textDocument/completion" => {
+            if let Some(request) = super::completion::latest(host, app, index, id) {
+                completion(host, index, app, &result, &pending.path, request.automatic);
+            }
+        }
         "textDocument/diagnostic" => pulled(host, index, &pending, &result, app),
         "completionItem/resolve" => resolved(host, &result),
         "textDocument/signatureHelp" => {

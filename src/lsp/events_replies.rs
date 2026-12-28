@@ -7,10 +7,13 @@ use serde_json::{Value, json};
 
 pub(super) fn completion(
     host: &mut LspHost, index: usize, app: &mut App, result: &Value, origin: &std::path::Path,
+    automatic: bool,
 ) {
     let mut list = documents::completions(result);
     if list.is_empty() {
-        host.say(t("lsp-notice-no-completions"), false);
+        if !automatic {
+            host.say(t("lsp-notice-no-completions"), false);
+        }
         return;
     }
     list.sort_by(|a, b| {
@@ -58,7 +61,13 @@ pub(super) fn completion(
         })
         .collect();
     let query = ctx.text[start..ctx.caret].to_owned();
-    host.popup = Some(Popup::completion(items, ctx.path, query));
+    let mut popup = Popup::completion(items, ctx.path, query);
+    // A manual request opens the server list as returned. An automatic one was prompted by an
+    // already typed prefix, so the initial view must agree with the editor's local filter.
+    if automatic && !popup.type_completion("") {
+        return;
+    }
+    host.popup = Some(popup);
 }
 
 /// Merge lazily resolved documentation, edits and insertion text into the open list.

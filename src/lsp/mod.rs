@@ -1,6 +1,7 @@
 //! Optional external language services. Nothing here starts until the reader enables it.
 
 mod client;
+mod completion;
 mod config;
 mod documents;
 mod edit;
@@ -87,6 +88,10 @@ pub(crate) struct LspHost {
     /// The live multi-cursor rename: one occurrence per cursor until Enter or Escape.
     pub(crate) rename: Option<rename::RenameSession>,
     pub(crate) popup: Option<Popup>,
+    /// The only completion reply still allowed to replace the list.
+    pub(crate) completion_request: Option<completion::CompletionRequest>,
+    /// Last edited revision seen by automatic completion, with its pending trigger.
+    pub(crate) completion_typing: Option<completion::CompletionTyping>,
     pub(crate) notice: Option<Notice>,
     /// Bottom edge of the active text caret in screen coordinates, published by the viewer.
     pub(crate) anchor: Option<egui::Pos2>,
@@ -134,6 +139,8 @@ impl LspHost {
             pending_title: String::new(),
             rename: None,
             popup: None,
+            completion_request: None,
+            completion_typing: None,
             notice: None,
             anchor: None,
             pointer_hover: None,
@@ -270,6 +277,7 @@ impl LspHost {
         self.refresh_inlay(app);
         self.on_type(app);
         self.refresh_signature(app);
+        completion::refresh(self, app);
         self.pointer_hover(app, pointer, now);
     }
 }

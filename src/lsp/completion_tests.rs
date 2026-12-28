@@ -164,3 +164,80 @@ fn non_filtering_keys_dismiss_a_completion_and_reach_the_editor() {
     assert_eq!(drive(&mut list, vec![key(egui::Key::Delete)]), ui::PopupOutcome::PassThrough);
     assert!(list.is_none());
 }
+
+fn snapshot(path: &str, text: &str, caret: usize, hash: u64) -> completion::Snapshot {
+    completion::Snapshot { path: PathBuf::from(path), hash, caret, len: text.len() }
+}
+
+#[test]
+fn typing_starts_completion_only_for_inserted_identifiers_or_advertised_triggers() {
+    let triggers = vec![".".to_owned(), "(".to_owned()];
+    let base = "fn main() {\n    ac.";
+    let before = snapshot("main.rs", base, base.len(), 1);
+    for ch in ['d', '_', '7', '中'] {
+        let next = format!("{base}{ch}");
+        let after = snapshot("main.rs", &next, next.len(), 2);
+        assert_eq!(completion::inserted_char(&before, &after, &next, &triggers), Some(ch));
+    }
+    for ch in ['.', '('] {
+        let next = format!("{base}{ch}");
+        let after = snapshot("main.rs", &next, next.len(), 2);
+        assert_eq!(completion::inserted_char(&before, &after, &next, &triggers), Some(ch));
+    }
+    let next = format!("{base}!");
+    let after = snapshot("main.rs", &next, next.len(), 2);
+    assert_eq!(completion::inserted_char(&before, &after, &next, &triggers), None);
+    assert_eq!(
+        completion::inserted_char(&before, &before, base, &triggers),
+        None,
+        "moving the caret without adding text does not open a list"
+    );
+    let erased = "fn main() {\n    ac";
+    let after = snapshot("main.rs", erased, erased.len(), 2);
+    assert_eq!(completion::inserted_char(&before, &after, erased, &triggers), None);
+}
+
+#[test]
+fn advertised_trigger_characters_use_the_trigger_context() {
+    let triggers = vec![".".to_owned(), "(".to_owned()];
+    assert_eq!(
+        completion::trigger_for('.', &triggers),
+        serde_json::json!({"triggerKind": 2, "triggerCharacter": "."})
+    );
+    assert_eq!(completion::trigger_for('d', &triggers), serde_json::json!({"triggerKind": 1}));
+    assert_eq!(
+        completion::trigger_for('.', &[]),
+        serde_json::json!({"triggerKind": 1}),
+        "a server that did not advertise a trigger character gets an ordinary invocation"
+    );
+}
+
+#[test]
+fn only_the_newest_completion_request_can_answer() {
+    let mut host = LspHost::default();
+    let app = crate::App::new();
+    let path = Path::new("main.rs");
+    completion::remember(&mut host, 1, 7, path, 4, 42, true);
+    assert!(completion::latest(&mut host, &app, 0, 7).is_none());
+    assert!(completion::latest(&mut host, &app, 1, 8).is_none());
+    assert!(host.completion_request.is_some(), "an older reply must not consume the newest token");
+    assert!(completion::latest(&mut host, &app, 1, 7).is_none());
+    assert!(host.completion_request.is_none(), "the matching reply consumes its token");
+}
+
+#[test]
+fn automatic_completion_failures_are_silent_and_manual_transients_are_dropped() {
+    let mut host = LspHost::default();
+    let path = Path::new("main.rs");
+    completion::remember(&mut host, 0, 3, path, 4, 42, true);
+    assert!(completion::failed(&mut host, 0, 3, &serde_json::json!({"code": -32603})));
+    assert!(host.completion_request.is_none());
+
+    completion::remember(&mut host, 0, 4, path, 4, 42, false);
+    assert!(completion::failed(&mut host, 0, 4, &serde_json::json!({"code": -32801})));
+    assert!(host.completion_request.is_none());
+
+    completion::remember(&mut host, 0, 5, path, 4, 42, false);
+    assert!(!completion::failed(&mut host, 0, 5, &serde_json::json!({"code": -32603})));
+    assert!(host.completion_request.is_none());
+}

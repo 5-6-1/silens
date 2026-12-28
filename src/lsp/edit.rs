@@ -67,6 +67,9 @@ pub(crate) fn request_at(
     app: &mut App, method: &str, extra: serde_json::Map<String, Value>,
 ) -> Option<i64> {
     let ctx = context(app)?;
+    if method != "textDocument/completion" {
+        app.lsp.completion_request = None;
+    }
     let mut params = serde_json::Map::new();
     params.insert(
         "textDocument".to_owned(),
@@ -159,7 +162,20 @@ pub(crate) fn request_at(
     }
     params.extend(extra);
     let client = &mut app.lsp.clients[ctx.client];
-    Some(client.request(method, Value::Object(params), &ctx.path))
+    let id = client.request(method, Value::Object(params), &ctx.path);
+    if method == "textDocument/completion" {
+        let hash = super::query::hash_text(&ctx.text);
+        super::completion::remember(
+            &mut app.lsp,
+            ctx.client,
+            id,
+            &ctx.path,
+            ctx.caret,
+            hash,
+            false,
+        );
+    }
+    Some(id)
 }
 
 fn same_path(left: &Path, right: &Path) -> bool {

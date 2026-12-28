@@ -137,6 +137,8 @@ fn popup_keys(app: &mut App, ctx: &egui::Context) -> bool {
 /// Apply the selected popup row. Shared by keyboard activation and mouse clicks.
 pub(crate) fn activate(app: &mut App, selected: usize) {
     let Some(popup) = app.lsp.popup.take() else { return };
+    app.lsp.completion_request = None;
+    app.lsp.completion_typing = None;
     let Some(item) = popup.items.get(selected).cloned() else { return };
     match popup.kind {
         PopupKind::Completion => accept_completion(app, &item, popup.origin.as_deref()),
