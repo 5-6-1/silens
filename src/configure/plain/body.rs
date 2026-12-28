@@ -46,7 +46,6 @@ impl crate::App {
         let font_size = self.body_size();
         // One search per query change; the frame only reads the cache.
         let matches = self.current_matches().to_vec();
-
         let current_match = self.find.current;
         let highlight = self.active_highlight_suffix();
         // While the find bar is open, Enter belongs to it, not to the document.
@@ -231,6 +230,7 @@ impl crate::App {
             ui.ctx(),
             editable && !read_only && key_mode != crate::settings::KeyMode::Helix,
         );
+        state.view.complete.yield_to_server(self.lsp.completing());
         let settings = &mut ViewSettings {
             font_size,
             font,
@@ -266,7 +266,7 @@ impl crate::App {
             brackets: Some(state.view.brackets.get_or_insert_default()),
             // Only a tab the reader can type into offers a list; a mapping has no editor and a
             // read-only page has nothing to complete into.
-            complete: editable.then_some(&mut state.view.complete),
+            complete: (editable && !self.lsp.completing()).then_some(&mut state.view.complete),
             symbols: &symbols,
             keywords,
             diagnostics: &diagnostics,

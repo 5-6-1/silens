@@ -74,6 +74,13 @@ impl Popup {
         }
     }
 
+    /// Close the local word list while a language-server completion owns the keyboard.
+    pub(crate) fn yield_to_server(&mut self, lsp_open: bool) {
+        if lsp_open {
+            self.close();
+        }
+    }
+
     /// Move the highlight; the list wraps, because a list that stops at the end feels stuck.
     pub(crate) fn step(&mut self, delta: isize) {
         if self.items.is_empty() {

@@ -93,6 +93,8 @@ fn an_automatic_answer_never_replaces_a_list_or_a_manual_card() {
     host.popup = Some(Popup {
         kind: PopupKind::Completion,
         items: Vec::new(),
+        candidates: Vec::new(),
+        query: String::new(),
         text: String::new(),
         selected: 0,
         title: String::new(),
@@ -105,6 +107,8 @@ fn an_automatic_answer_never_replaces_a_list_or_a_manual_card() {
     host.popup = Some(Popup {
         kind: PopupKind::Hover,
         items: Vec::new(),
+        candidates: Vec::new(),
+        query: String::new(),
         text: "from F12".to_owned(),
         selected: 0,
         title: String::new(),

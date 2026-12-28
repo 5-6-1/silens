@@ -25,6 +25,27 @@ fn input_event(event: &egui::Event) -> bool {
     )
 }
 
+enum CompletionEdit {
+    Type(String),
+    Erase,
+}
+
+fn completion_edit(event: &egui::Event) -> Option<CompletionEdit> {
+    match event {
+        egui::Event::Text(text)
+            if !text.is_empty() && text.chars().all(|ch| ch.is_alphanumeric() || ch == '_') =>
+        {
+            Some(CompletionEdit::Type(text.clone()))
+        }
+        egui::Event::Key { key: egui::Key::Backspace, pressed: true, modifiers, .. }
+            if modifiers.is_none() =>
+        {
+            Some(CompletionEdit::Erase)
+        }
+        _ => None,
+    }
+}
+
 /// Keys the popup already interpreted must not be seen again by the editor beneath it.
 pub(super) fn swallow_keys(ctx: &egui::Context) {
     ctx.input_mut(|input| {
@@ -89,6 +110,24 @@ pub(in crate::lsp) fn popup_action(popup: &mut Option<Popup>, ctx: &egui::Contex
     if pressed(egui::Key::Enter) || pressed(egui::Key::Tab) {
         swallow_keys(ctx);
         return PopupOutcome::Activate(chosen);
+    }
+    if matches!(list.kind, PopupKind::Completion) {
+        // Typing narrows the list without stealing the character from the editor. Erasing
+        // widens it again until the prefix is gone, when the list has no reason to stay open.
+        let edits: Vec<_> = ctx.input(|i| i.events.iter().filter_map(completion_edit).collect());
+        if !edits.is_empty() {
+            for edit in edits {
+                let kept = match edit {
+                    CompletionEdit::Type(text) => list.type_completion(&text),
+                    CompletionEdit::Erase => list.erase_completion(),
+                };
+                if !kept {
+                    *popup = None;
+                    break;
+                }
+            }
+            return PopupOutcome::PassThrough;
+        }
     }
     // Any other key or text dismisses the list and still reaches the editor in the same frame.
     if ctx.input(|i| i.events.iter().any(input_event)) {

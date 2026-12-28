@@ -19,9 +19,12 @@ fn item(label: &str) -> PopupItem {
 }
 
 fn popup(kind: PopupKind, items: Vec<PopupItem>) -> Option<Popup> {
+    let candidates = if matches!(kind, PopupKind::Completion) { items.clone() } else { Vec::new() };
     Some(Popup {
         kind,
         items,
+        candidates,
+        query: String::new(),
         text: String::new(),
         selected: 0,
         title: String::new(),
@@ -188,21 +191,6 @@ fn pulled_semantics_and_pushed_rustc_reports_keep_each_other() {
 }
 
 #[test]
-fn completion_typing_and_caret_moves_close_the_list_and_reach_the_editor() {
-    for event in [
-        egui::Event::Text("x".to_owned()),
-        egui::Event::Paste("text".to_owned()),
-        key(egui::Key::Backspace),
-        key(egui::Key::ArrowLeft),
-        key(egui::Key::Home),
-    ] {
-        let mut list = popup(PopupKind::Completion, vec![item("alpha"), item("beta")]);
-        assert_eq!(drive(&mut list, vec![event]), ui::PopupOutcome::PassThrough);
-        assert!(list.is_none(), "typing must dismiss the completion list");
-    }
-}
-
-#[test]
 fn popup_navigation_and_acceptance_are_consumed() {
     let mut list = popup(PopupKind::Completion, vec![item("a"), item("b"), item("c")]);
     assert_eq!(drive(&mut list, vec![key(egui::Key::ArrowDown)]), ui::PopupOutcome::Swallow);
@@ -348,3 +336,6 @@ fn ctrl_k_with_the_language_panel_open_is_a_hover_and_never_edits_the_document()
     let after = app.state[app.active].edit.editor.as_ref().unwrap().text().into_owned();
     assert_eq!(after, before, "Ctrl+K must not fall through to Helix's insert-mode kill binding");
 }
+
+#[path = "completion_tests.rs"]
+mod completion_tests;

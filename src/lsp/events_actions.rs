@@ -46,6 +46,8 @@ pub(super) fn actions(host: &mut LspHost, result: &Value, path: &Path) {
         host.popup = Some(Popup {
             kind: PopupKind::Actions,
             items,
+            candidates: Vec::new(),
+            query: String::new(),
             text: String::new(),
             selected: 0,
             title: String::new(),

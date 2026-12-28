@@ -12,6 +12,7 @@ mod host_typing;
 pub(crate) mod hover;
 mod lifecycle;
 pub(crate) mod markup;
+mod popup;
 mod query;
 mod rename;
 mod semantic;
@@ -20,7 +21,6 @@ mod transport;
 pub(crate) mod ui;
 mod workspace_edit;
 
-use crate::i18n::t;
 #[cfg(test)]
 use client::DocumentSync;
 use client::{Client, Status};
@@ -28,12 +28,12 @@ use config::Config;
 pub(crate) use documents::Diagnostic;
 pub(crate) use features::InlayHint as LspInlayHint;
 use features::{InlayHint, SignatureHelp};
+pub(crate) use popup::{Popup, PopupItem, PopupKind};
 pub(crate) use query::{StatusTone, active_snapshot, status_view};
 pub(crate) use semantic::apply as apply_semantic;
 #[cfg(test)]
 pub(crate) use semantic::test_overlay;
 pub(crate) use semantic::{SemanticRole, SharedOverlay as SemanticOverlay};
-use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -42,65 +42,6 @@ use workspace_edit::EditPlan;
 const DEBOUNCE: Duration = Duration::from_millis(150);
 const DOC_LIMIT: usize = 4 * 1024 * 1024;
 const DIAGNOSTIC_LIMIT: usize = 2_000;
-
-#[derive(Clone, Debug)]
-pub(crate) enum PopupKind {
-    Hover,
-    Completion,
-    Locations,
-    Actions,
-}
-
-#[derive(Clone, Debug, Default)]
-pub(crate) struct PopupItem {
-    pub(crate) label: String,
-    pub(crate) detail: String,
-    pub(crate) insert: String,
-    pub(crate) target: Option<(PathBuf, usize, usize)>,
-    pub(crate) edit: Option<Value>,
-    /// A code action the server resolves lazily before it carries an edit.
-    pub(crate) resolve: Option<Value>,
-    /// A command to execute when the action has no edit of its own.
-    pub(crate) command: Option<Value>,
-    /// A completion's replacement range in byte offsets, when the server supplied one.
-    pub(crate) range: Option<(usize, usize)>,
-    pub(crate) documentation: String,
-    pub(crate) additional_edits: Vec<Value>,
-    pub(crate) selection: Option<(usize, usize)>,
-    /// A completion's raw item has already been sent to `completionItem/resolve`.
-    pub(crate) resolved: bool,
-}
-
-#[derive(Clone, Debug)]
-pub(crate) struct Popup {
-    pub(crate) kind: PopupKind,
-    pub(crate) items: Vec<PopupItem>,
-    pub(crate) text: String,
-    pub(crate) selected: usize,
-    /// A reply-specific heading, such as References or Implementations; empty uses the kind's name.
-    pub(crate) title: String,
-    /// Project file the list belongs to; completion resolution and acceptance stay within it.
-    pub(crate) origin: Option<PathBuf>,
-}
-
-impl Popup {
-    /// A list of locations headed by the request that produced it.
-    pub(crate) fn locations(items: Vec<PopupItem>, origin: PathBuf, method: &str) -> Self {
-        let title = match method {
-            "textDocument/references" => t("lsp-popup-references"),
-            "textDocument/implementation" => t("lsp-popup-implementations"),
-            _ => String::new(),
-        };
-        Self {
-            kind: PopupKind::Locations,
-            items,
-            text: String::new(),
-            selected: 0,
-            title,
-            origin: Some(origin),
-        }
-    }
-}
 
 #[derive(Clone, Debug)]
 pub(crate) struct Notice {
@@ -278,6 +219,11 @@ pub(crate) fn tick(app: &mut crate::App, ctx: &egui::Context) {
 }
 
 impl LspHost {
+    /// Whether a server completion list currently owns the keyboard.
+    pub(crate) fn completing(&self) -> bool {
+        matches!(self.popup.as_ref().map(|popup| &popup.kind), Some(PopupKind::Completion))
+    }
+
     fn tick_is_urgent(&self) -> bool {
         self.clients.iter().any(|c| {
             matches!(c.status, Status::Starting | Status::Indexing)

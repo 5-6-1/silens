@@ -57,14 +57,8 @@ pub(super) fn completion(
             }
         })
         .collect();
-    host.popup = Some(Popup {
-        kind: PopupKind::Completion,
-        items,
-        text: String::new(),
-        selected: 0,
-        title: String::new(),
-        origin: Some(ctx.path),
-    });
+    let query = ctx.text[start..ctx.caret].to_owned();
+    host.popup = Some(Popup::completion(items, ctx.path, query));
 }
 
 /// Merge lazily resolved documentation, edits and insertion text into the open list.
@@ -77,7 +71,7 @@ pub(super) fn resolved(host: &mut LspHost, result: &Value) {
         return;
     };
     let label = done.label.clone();
-    for item in &mut popup.items {
+    for item in popup.items.iter_mut().chain(popup.candidates.iter_mut()) {
         if item.label != label {
             continue;
         }

@@ -234,6 +234,8 @@ fn response(host: &mut LspHost, index: usize, message: &Value, app: &mut App) {
                 host.popup = Some(Popup {
                     kind: PopupKind::Hover,
                     items: Vec::new(),
+                    candidates: Vec::new(),
+                    query: String::new(),
                     text,
                     selected: 0,
                     title: String::new(),
