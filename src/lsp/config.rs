@@ -27,6 +27,8 @@ pub(crate) struct Config {
     pub(crate) inlay_hints: bool,
     /// Ask the server to format right after a trigger character. Off unless requested.
     pub(crate) on_type_formatting: bool,
+    /// Tint parameters, fields, methods and types from Rust semantic tokens. On by default.
+    pub(crate) semantic_colors: bool,
     pub(crate) servers: BTreeMap<String, String>,
     /// `root<TAB>language<TAB>command`: changing the command asks again.
     pub(crate) approved: BTreeSet<String>,
@@ -38,6 +40,7 @@ impl Default for Config {
             enabled: false,
             inlay_hints: true,
             on_type_formatting: false,
+            semantic_colors: true,
             servers: BTreeMap::new(),
             approved: BTreeSet::new(),
         }
@@ -64,6 +67,7 @@ impl Config {
                 "enabled" => config.enabled = value == "true",
                 "inlay_hints" => config.inlay_hints = value != "false",
                 "on_type_formatting" => config.on_type_formatting = value == "true",
+                "semantic_colors" => config.semantic_colors = value != "false",
                 "approved" => {
                     if !value.is_empty() {
                         config.approved.insert(value.to_owned());
@@ -81,8 +85,8 @@ impl Config {
 
     pub(crate) fn render(&self) -> String {
         let mut out = format!(
-            "# silens language services; off unless enabled here\nenabled = {}\ninlay_hints = {}\non_type_formatting = {}\n",
-            self.enabled, self.inlay_hints, self.on_type_formatting
+            "# silens language services; off unless enabled here\nenabled = {}\ninlay_hints = {}\non_type_formatting = {}\nsemantic_colors = {}\n",
+            self.enabled, self.inlay_hints, self.on_type_formatting, self.semantic_colors
         );
         for (language, command) in &self.servers {
             out.push_str(&format!("server.{language} = {command}\n"));
@@ -214,7 +218,7 @@ mod tests {
     #[test]
     fn disabled_and_approval_round_trip() {
         let mut config = Config::parse(
-            "enabled = true\ninlay_hints = false\non_type_formatting = true\nserver.rust = rust-analyzer --stdio\napproved = r\tx\ty\n",
+            "enabled = true\ninlay_hints = false\non_type_formatting = true\nsemantic_colors = false\nserver.rust = rust-analyzer --stdio\napproved = r\tx\ty\n",
         );
         assert!(config.enabled);
         assert!(!config.inlay_hints);
@@ -226,9 +230,11 @@ mod tests {
         assert!(!again.is_approved(Path::new("r"), "rust", "other"));
         assert!(!again.inlay_hints);
         assert!(again.on_type_formatting);
+        assert!(!again.semantic_colors);
         let defaults = Config::parse("enabled = true\n");
         assert!(defaults.inlay_hints);
         assert!(!defaults.on_type_formatting);
+        assert!(defaults.semantic_colors);
     }
 
     #[test]

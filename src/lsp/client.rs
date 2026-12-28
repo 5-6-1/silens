@@ -36,6 +36,8 @@ pub(crate) struct Client {
     pub(crate) signature_help: bool,
     pub(crate) range_formatting: bool,
     pub(crate) resolve_completion: bool,
+    pub(crate) semantic_tokens: bool,
+    pub(crate) semantic_legend: Vec<String>,
     /// The server offers `textDocument/diagnostic`; semantic diagnostics must be pulled.
     pub(crate) pull_diagnostics: bool,
     /// Active `$/progress` tokens and their latest display text. Servers run several at once
@@ -93,6 +95,8 @@ impl Client {
             signature_help: false,
             range_formatting: false,
             resolve_completion: false,
+            semantic_tokens: false,
+            semantic_legend: Vec::new(),
             pull_diagnostics: false,
             progress: Vec::new(),
         })
@@ -137,7 +141,7 @@ impl Client {
             .root
             .file_name()
             .map_or_else(|| "project".to_owned(), |n| n.to_string_lossy().into_owned());
-        let params = json!({
+        let mut params = json!({
             "processId": std::process::id(),
             "clientInfo": {"name": "silens", "version": env!("CARGO_PKG_VERSION")},
             "rootUri": root_uri,
@@ -167,6 +171,14 @@ impl Client {
                 "window": {"workDoneProgress": true}
             }
         });
+        if super::semantic::is_rust_analyzer(&self.language, &self.command) {
+            params["capabilities"]["textDocument"]["semanticTokens"] = json!({
+                "requests": {"full": true, "range": false},
+                "tokenTypes": super::semantic::TOKEN_TYPES,
+                "tokenModifiers": super::semantic::TOKEN_MODIFIERS,
+                "formats": ["relative"]
+            });
+        }
         let root = self.root.clone();
         self.request("initialize", params, &root);
     }

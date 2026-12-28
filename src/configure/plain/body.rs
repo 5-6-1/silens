@@ -91,6 +91,8 @@ impl crate::App {
             .and_then(|path| self.lsp.inlay.get(path))
             .cloned()
             .unwrap_or_default();
+        let semantic = self.lsp.semantic_for(lsp_path.as_deref());
+        let palette = crate::theme::active();
         let Some(doc) = self.tabs.get_mut(index) else {
             return;
         };
@@ -108,6 +110,7 @@ impl crate::App {
             return;
         };
         state.view.syntax.set_overlay(overlay);
+        state.view.syntax.set_semantic(semantic, *palette);
         // The document is built once per tab; a reload clears it (see `reload_tab`).
         // When the loaded window is not the whole file, the model reads the file so
         // the reader can browse and edit all of it, not just 64 KB.

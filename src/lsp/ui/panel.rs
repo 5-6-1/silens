@@ -51,6 +51,20 @@ pub(super) fn draw_panel(app: &mut App, ctx: &egui::Context) {
                         client.forget_inlay_hints();
                     }
                 }
+                let mut semantic = app.lsp.config.semantic_colors;
+                if ui
+                    .checkbox(&mut semantic, t("lsp-panel-semantic-colors"))
+                    .on_hover_text(t("lsp-panel-semantic-colors-hint"))
+                    .changed()
+                {
+                    app.lsp.config.semantic_colors = semantic;
+                    app.lsp.config.save();
+                    if semantic {
+                        app.lsp.refresh_semantic();
+                    } else {
+                        app.lsp.semantic.clear();
+                    }
+                }
                 let mut on_type = app.lsp.config.on_type_formatting;
                 if ui
                     .checkbox(&mut on_type, t("lsp-panel-on-type-formatting"))

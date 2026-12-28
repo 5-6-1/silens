@@ -78,7 +78,7 @@ fn row_below(doc: &Doc, chars: usize) -> egui::Color32 {
         chars,
         1,
         &opening,
-        super::super::syntax_rows::Face { font: font.clone(), line_height: 19.5 },
+        super::super::syntax_rows::Face { font: font.clone(), line_height: 19.5, offset: 0 },
     );
     let below = doc.line_prefix(2, chars);
     let job = rows.job(
@@ -87,7 +87,7 @@ fn row_below(doc: &Doc, chars: usize) -> egui::Color32 {
         chars,
         2,
         &below,
-        super::super::syntax_rows::Face { font, line_height: 19.5 },
+        super::super::syntax_rows::Face { font, line_height: 19.5, offset: 0 },
     );
     colour_of(&job, "let")
 }

@@ -14,6 +14,7 @@ mod lifecycle;
 pub(crate) mod markup;
 mod query;
 mod rename;
+mod semantic;
 mod sync;
 mod transport;
 pub(crate) mod ui;
@@ -27,6 +28,10 @@ pub(crate) use documents::Diagnostic;
 pub(crate) use features::InlayHint as LspInlayHint;
 use features::{InlayHint, SignatureHelp};
 pub(crate) use query::{StatusTone, active_snapshot, status_view};
+pub(crate) use semantic::apply as apply_semantic;
+#[cfg(test)]
+pub(crate) use semantic::test_overlay;
+pub(crate) use semantic::{SemanticRole, SharedOverlay as SemanticOverlay};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -111,6 +116,8 @@ pub(crate) struct LspHost {
     pub(crate) inlay: BTreeMap<PathBuf, Vec<InlayHint>>,
     pub(crate) inlay_at: BTreeMap<PathBuf, u64>,
     pub(crate) on_type_at: BTreeMap<PathBuf, u64>,
+    /// Validated semantic tokens for the exact text last accepted from the server.
+    pub(crate) semantic: BTreeMap<PathBuf, SemanticOverlay>,
     /// A validated rename or code-action edit waiting for the reader's confirmation.
     pub(crate) pending_edit: Option<EditPlan>,
     pub(crate) pending_title: String,
@@ -159,6 +166,7 @@ impl LspHost {
             inlay: BTreeMap::new(),
             inlay_at: BTreeMap::new(),
             on_type_at: BTreeMap::new(),
+            semantic: BTreeMap::new(),
             pending_edit: None,
             pending_title: String::new(),
             rename: None,
@@ -187,6 +195,14 @@ impl LspHost {
         let root = config::project_root(path);
         let language = config::language_of(path)?;
         self.clients.iter().find(|client| client.root == root && client.language == language)
+    }
+
+    /// Semantic colour for the active file, or nothing while the reader has it switched off.
+    pub(crate) fn semantic_for(&self, path: Option<&Path>) -> Option<SemanticOverlay> {
+        if !self.config.semantic_colors {
+            return None;
+        }
+        path.and_then(|path| self.semantic.get(path)).cloned()
     }
 
     pub(crate) fn counts(&self, path: &Path) -> (usize, usize) {
@@ -274,6 +290,7 @@ impl LspHost {
             let stale = self.sync_documents(index, app);
             for path in stale {
                 self.diagnostics.remove(&path);
+                self.semantic.remove(&path);
             }
             index += 1;
         }

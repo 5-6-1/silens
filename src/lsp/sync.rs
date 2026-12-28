@@ -22,6 +22,35 @@ impl LspHost {
                     path,
                 );
             }
+            if client.semantic_tokens {
+                client.request(
+                    "textDocument/semanticTokens/full",
+                    serde_json::json!({"textDocument": {"uri": uri}}),
+                    path,
+                );
+            }
+        }
+    }
+
+    /// Ask again after the reader turns semantic colour back on.
+    pub(crate) fn refresh_semantic(&mut self) {
+        for client in &mut self.clients {
+            if !client.initialized || !client.semantic_tokens {
+                continue;
+            }
+            let paths: Vec<PathBuf> = client
+                .docs
+                .iter()
+                .filter(|(_, sync)| sync.clean)
+                .map(|(path, _)| path.clone())
+                .collect();
+            for path in paths {
+                client.request(
+                    "textDocument/semanticTokens/full",
+                    serde_json::json!({"textDocument": {"uri": client::uri(&path)}}),
+                    &path,
+                );
+            }
         }
     }
 
@@ -35,6 +64,7 @@ impl LspHost {
         let mut seen = Vec::new();
         let mut stale = Vec::new();
         let mut pulls = Vec::new();
+        let mut colour = Vec::new();
         for tab in 0..app.tabs.len() {
             let Some(path) = app.file_path_of(tab) else { continue };
             if config::language_of(path.as_path()) != Some(client.language.as_str()) {
@@ -56,6 +86,9 @@ impl LspHost {
                         }}),
                     );
                     pulls.push(path.clone());
+                    if client.semantic_tokens {
+                        colour.push(path.clone());
+                    }
                     client.docs.insert(
                         path,
                         DocumentSync {
@@ -93,9 +126,15 @@ impl LspHost {
                             }),
                         );
                         pulls.push(path.clone());
+                        if client.semantic_tokens {
+                            colour.push(path.clone());
+                        }
                     } else {
                         sync.clean = true;
                         pulls.push(path.clone());
+                        if client.semantic_tokens {
+                            colour.push(path.clone());
+                        }
                     }
                 }
                 Some(_) => {}
@@ -110,6 +149,7 @@ impl LspHost {
                 serde_json::json!({"textDocument": {"uri": client::uri(&path)}}),
             );
             self.diagnostics.remove(&path);
+            self.semantic.remove(&path);
         }
         if self.clients[client_index].pull_diagnostics && !pulls.is_empty() {
             for path in pulls {
@@ -120,6 +160,13 @@ impl LspHost {
                     &path,
                 );
             }
+        }
+        for path in colour {
+            self.clients[client_index].request(
+                "textDocument/semanticTokens/full",
+                serde_json::json!({"textDocument": {"uri": client::uri(&path)}}),
+                &path,
+            );
         }
         stale
     }

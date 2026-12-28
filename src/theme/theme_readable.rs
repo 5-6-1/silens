@@ -17,33 +17,57 @@ const TOKEN_CONTRAST: f32 = 4.5;
 impl Palette {
     /// The same palette with token colours every reader can actually see.
     pub(crate) fn with_readable_syntax(mut self) -> Self {
-        let paper = self.card;
-        let light =
-            0.299 * paper.r() as f32 + 0.587 * paper.g() as f32 + 0.114 * paper.b() as f32 >= 128.0;
-        let away = if light { Color32::BLACK } else { Color32::WHITE };
-        let lift = |colour: Color32| -> Color32 {
-            if contrast(colour, paper) >= TOKEN_CONTRAST {
-                return colour;
-            }
-            let mut out = colour;
-            for step in 1..=10 {
-                out = super::blend(colour, away, step as f32 / 10.0);
-                if contrast(out, paper) >= TOKEN_CONTRAST {
-                    break;
-                }
-            }
-            out
-        };
         // A link is text a reader must read, so it gets the same bar as a token.
-        self.link = lift(self.link);
-        self.syntax.keyword = lift(self.syntax.keyword);
-        self.syntax.string = lift(self.syntax.string);
-        self.syntax.number = lift(self.syntax.number);
-        self.syntax.comment = lift(self.syntax.comment);
-        self.syntax.function = lift(self.syntax.function);
-        self.syntax.kind = lift(self.syntax.kind);
+        self.link = readable_token(self.link, self.card);
+        self.syntax.keyword = readable_token(self.syntax.keyword, self.card);
+        self.syntax.string = readable_token(self.syntax.string, self.card);
+        self.syntax.number = readable_token(self.syntax.number, self.card);
+        self.syntax.comment = readable_token(self.syntax.comment, self.card);
+        self.syntax.function = readable_token(self.syntax.function, self.card);
+        self.syntax.kind = readable_token(self.syntax.kind, self.card);
         self
     }
+
+    /// Colours for normalized server roles, derived from the current theme's own tokens.
+    pub(crate) fn semantic_color(&self, role: crate::lsp::SemanticRole) -> Color32 {
+        use crate::lsp::SemanticRole::{
+            Attribute, Comment, Constant, Function, Keyword, Macro, Method, Number, Parameter,
+            Property, String, Type, Variable,
+        };
+        let syntax = self.syntax;
+        let derived = match role {
+            Keyword => syntax.keyword,
+            Type => syntax.kind,
+            Function | Method => syntax.function,
+            Parameter => syntax.number,
+            Property => super::blend(syntax.function, syntax.string, 0.42),
+            Variable => self.text,
+            Constant => syntax.number,
+            Macro => syntax.keyword,
+            Attribute => super::blend(syntax.kind, syntax.keyword, 0.35),
+            Comment => syntax.comment,
+            String => syntax.string,
+            Number => syntax.number,
+        };
+        readable_token(derived, self.card)
+    }
+}
+
+/// Keep a token's hue when it is readable; otherwise move it toward black or white just enough.
+fn readable_token(colour: Color32, paper: Color32) -> Color32 {
+    if contrast(colour, paper) >= TOKEN_CONTRAST {
+        return colour;
+    }
+    let light =
+        0.299 * paper.r() as f32 + 0.587 * paper.g() as f32 + 0.114 * paper.b() as f32 >= 128.0;
+    let away = if light { Color32::BLACK } else { Color32::WHITE };
+    for step in 1..=10 {
+        let out = super::blend(colour, away, step as f32 / 10.0);
+        if contrast(out, paper) >= TOKEN_CONTRAST {
+            return out;
+        }
+    }
+    away
 }
 
 /// Relative luminance the way WCAG defines it, used only to judge a token against the paper.

@@ -49,6 +49,7 @@ impl LspHost {
             self.inlay.remove(&path);
             self.inlay_at.remove(&path);
             self.on_type_at.remove(&path);
+            self.semantic.remove(&path);
         }
         self.failed_starts.retain(|f| !(f.root == root && f.language == language));
         self.popup = None;
@@ -70,6 +71,7 @@ impl LspHost {
         self.inlay.clear();
         self.inlay_at.clear();
         self.on_type_at.clear();
+        self.semantic.clear();
         self.signature = None;
         self.signature_at = None;
         self.signature_caret = None;

@@ -146,7 +146,11 @@ pub(crate) fn paint_rows(rows: Rows<'_, '_>) {
                     parse_chars,
                     row,
                     &row_text,
-                    super::syntax_rows::Face { font: font.clone(), line_height },
+                    super::syntax_rows::Face {
+                        font: font.clone(),
+                        line_height,
+                        offset: doc.index_of(row, row_start.0),
+                    },
                 )),
                 (Some(grammar), None) => Some(crate::highlight::highlighter().job(
                     &row_text,

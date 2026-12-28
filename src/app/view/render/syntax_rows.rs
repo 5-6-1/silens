@@ -26,6 +26,8 @@ pub(crate) struct SyntaxRows {
     anchors: Vec<Anchor>,
     /// Words the borrowed grammar does not know, chosen by the file the tab holds.
     overlay: Option<&'static crate::highlight_overlay::Overlay>,
+    /// Rust colours checked against the text the server actually saw.
+    semantic: Option<(crate::lsp::SemanticOverlay, crate::theme::Palette)>,
 }
 
 struct Anchor {
@@ -42,12 +44,21 @@ struct Anchor {
 pub(crate) struct Face {
     pub(crate) font: FontId,
     pub(crate) line_height: f32,
+    /// Byte offset of this row's text in the document.
+    pub(crate) offset: usize,
 }
 
 impl SyntaxRows {
     /// Forget the saved states: the text under them changed.
     pub(crate) fn clear(&mut self) {
         self.anchors.clear();
+    }
+
+    /// Set the Rust colour layer for this tab; the palette is captured when it is set.
+    pub(crate) fn set_semantic(
+        &mut self, overlay: Option<crate::lsp::SemanticOverlay>, palette: crate::theme::Palette,
+    ) {
+        self.semantic = overlay.map(|overlay| (overlay, palette));
     }
 
     /// Say which word list this tab uses. A different list means the old states painted the wrong
@@ -70,7 +81,7 @@ impl SyntaxRows {
     pub(crate) fn job(
         &mut self, grammar: &str, doc: &Doc, wide_chars: usize, row: usize, text: &str, face: Face,
     ) -> LayoutJob {
-        let Face { font, line_height } = face;
+        let Face { font, line_height, offset } = face;
         if self.grammar.as_deref() != Some(grammar) {
             // A different grammar reads the same text differently; old states mean nothing.
             self.anchors.clear();
@@ -87,7 +98,10 @@ impl SyntaxRows {
             let line = doc.line_prefix(current, wide_chars);
             let _ = highlighter.row_job(&mut cursor, &line, font.clone(), line_height);
         }
-        let job = highlighter.row_job(&mut cursor, text, font, line_height);
+        let mut job = highlighter.row_job(&mut cursor, text, font, line_height);
+        if let Some((overlay, palette)) = &self.semantic {
+            crate::lsp::apply_semantic(&mut job, offset, text, overlay, *palette);
+        }
 
         self.anchors.push(Anchor { row: row + 1, cursor });
         if self.anchors.len() > MAX {
@@ -114,7 +128,7 @@ mod tests {
             usize::MAX,
             row,
             &text,
-            Face { font: FontId::monospace(13.0), line_height: 19.5 },
+            Face { font: FontId::monospace(13.0), line_height: 19.5, offset: doc.index_of(row, 0) },
         );
         painted(&job, needle)
     }
@@ -196,5 +210,24 @@ mod tests {
         // A different grammar clears the states rather than interpreting them with new rules.
         colour(&mut rows, &doc, 0, "x");
         assert_eq!(rows.anchors.len(), 1);
+    }
+
+    #[test]
+    fn semantic_colours_use_the_document_offset_of_the_row() {
+        let text = "let first = 1;\nlet second = 2;\n";
+        let doc = doc(text);
+        let start = text.find("second").unwrap();
+        let palette = *crate::theme::active();
+        let overlay = crate::lsp::test_overlay(&[(
+            start,
+            start + "second".len(),
+            crate::lsp::SemanticRole::String,
+        )]);
+        let mut rows = SyntaxRows::default();
+        rows.set_semantic(Some(overlay), palette);
+        assert_eq!(
+            colour(&mut rows, &doc, 1, "second"),
+            palette.semantic_color(crate::lsp::SemanticRole::String),
+        );
     }
 }

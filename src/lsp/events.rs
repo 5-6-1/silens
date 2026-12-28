@@ -49,6 +49,9 @@ pub(crate) fn handle(host: &mut LspHost, index: usize, message: Value, app: &mut
         if method == "workspace/diagnostic/refresh" {
             events_diagnostics::refresh(host, index);
         }
+        if method == "workspace/semanticTokens/refresh" {
+            host.refresh_semantic();
+        }
         return;
     }
     match method.as_str() {
@@ -98,6 +101,10 @@ fn response(host: &mut LspHost, index: usize, message: &Value, app: &mut App) {
             if pending.method == "textDocument/inlayHint" {
                 host.inlay_at.remove(&pending.path);
             }
+            return;
+        }
+        if pending.method == "textDocument/semanticTokens/full" {
+            // Colour is an enhancement: an unsupported or failed request quietly keeps syntax.
             return;
         }
         if pointer_hover {
@@ -152,6 +159,13 @@ fn response(host: &mut LspHost, index: usize, message: &Value, app: &mut App) {
                 .and_then(|v| v.get("resolveProvider"))
                 .and_then(Value::as_bool)
                 .unwrap_or(false);
+            client.semantic_legend =
+                if super::semantic::is_rust_analyzer(&client.language, &client.command) {
+                    super::semantic::legend(&capabilities).unwrap_or_default()
+                } else {
+                    Vec::new()
+                };
+            client.semantic_tokens = !client.semantic_legend.is_empty();
             client.on_type_triggers.clear();
             if let Some(on_type) = capabilities.get("documentOnTypeFormattingProvider") {
                 if let Some(first) = on_type.get("firstTriggerCharacter").and_then(Value::as_str) {
@@ -166,6 +180,36 @@ fn response(host: &mut LspHost, index: usize, message: &Value, app: &mut App) {
             client.initialized = true;
             client.status = client::Status::Ready;
             client.notify("initialized", json!({}));
+        }
+        "textDocument/semanticTokens/full" => {
+            let Some(sync) = host.clients[index].docs.get(&pending.path) else { return };
+            // `docs` is the text last handed to the server, updated even before the first
+            // frame builds the viewer's editor; its clean revision is the authority here.
+            if !events_diagnostics::pull_matches(sync, pending.hash) {
+                return;
+            }
+            let Some(data) = result
+                .get("data")
+                .and_then(Value::as_array)
+                .map(|values| values.iter().filter_map(Value::as_u64).collect::<Vec<_>>())
+            else {
+                return;
+            };
+            if data.len() != result["data"].as_array().map_or(0, Vec::len) {
+                return;
+            }
+            let data: Option<Vec<u32>> =
+                data.into_iter().map(|value| u32::try_from(value).ok()).collect();
+            let Some(data) = data else { return };
+            let spans = super::semantic::decode(
+                &data,
+                &sync.sent_text,
+                &host.clients[index].semantic_legend,
+            );
+            host.semantic.insert(
+                pending.path.clone(),
+                std::sync::Arc::new(super::semantic::SemanticOverlay { spans }),
+            );
         }
         "textDocument/hover" => {
             if pointer_hover && host.pointer_hover_wanted(&pending).is_none() {
