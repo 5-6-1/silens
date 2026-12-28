@@ -48,34 +48,7 @@ pub(crate) fn handle_keys(app: &mut App, ctx: &Context) -> bool {
         cancel(app, ctx);
         return false;
     }
-    let events = ctx.input(|i| i.events.clone());
-    let mut ops = Vec::new();
-    let mut escape = false;
-    let mut enter = false;
-    for event in events {
-        match event {
-            Event::Text(text) => {
-                let clean = sanitize(&text);
-                if !clean.is_empty() {
-                    ops.push(Op::Insert(clean));
-                }
-            }
-            Event::Paste(text) | Event::Ime(ImeEvent::Commit(text)) => {
-                let clean = sanitize(&text);
-                if !clean.is_empty() {
-                    ops.push(Op::Insert(clean));
-                }
-            }
-            Event::Key { key, pressed: true, modifiers, .. } => match key {
-                Key::Escape => escape = true,
-                Key::Enter if !modifiers.command && !modifiers.alt => enter = true,
-                Key::Backspace => ops.push(Op::Backspace),
-                Key::Delete => ops.push(Op::Delete),
-                _ => {}
-            },
-            _ => {}
-        }
-    }
+    let Actions { ops, cancel: escape, confirm: enter } = ctx.input(|i| actions(&i.events));
     swallow(ctx);
     if escape {
         cancel(app, ctx);
@@ -135,6 +108,37 @@ pub(crate) fn handle_keys(app: &mut App, ctx: &Context) -> bool {
     true
 }
 
+fn actions(events: &[Event]) -> Actions {
+    let mut result = Actions::default();
+    for event in events {
+        match event {
+            Event::Text(text) | Event::Paste(text) | Event::Ime(ImeEvent::Commit(text)) => {
+                let clean = sanitize(text);
+                if !clean.is_empty() {
+                    result.ops.push(Op::Insert(clean));
+                }
+            }
+            Event::Key { key, pressed: true, modifiers, .. } => match key {
+                Key::Escape => result.cancel = true,
+                Key::Enter if !modifiers.command && !modifiers.alt => result.confirm = true,
+                Key::Backspace => result.ops.push(Op::Backspace),
+                Key::Delete => result.ops.push(Op::Delete),
+                _ => {}
+            },
+            _ => {}
+        }
+    }
+    result
+}
+
+#[derive(Default)]
+struct Actions {
+    ops: Vec<Op>,
+    cancel: bool,
+    confirm: bool,
+}
+
+#[derive(Debug, PartialEq, Eq)]
 enum Op {
     Insert(String),
     Backspace,
@@ -144,3 +148,7 @@ enum Op {
 fn sanitize(text: &str) -> String {
     text.chars().filter(|ch| !ch.is_control()).collect()
 }
+
+#[cfg(test)]
+#[path = "rename_input_tests.rs"]
+mod tests;
