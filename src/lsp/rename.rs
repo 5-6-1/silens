@@ -30,6 +30,8 @@ pub(crate) struct RenameSession {
     pub(crate) versions: HashMap<PathBuf, i64>,
     /// The server's answer to the probe. `None` while the request is in flight.
     pub(crate) edit: Option<Value>,
+    /// Whether an import-local alias answer was replaced by a probe at a real use.
+    pub(crate) retargeted: bool,
     /// Byte ranges of the occurrences in the active file.
     pub(crate) sites: Vec<(usize, usize)>,
     /// What the reader has typed so far; each cursor has exactly this text.
@@ -90,6 +92,7 @@ pub(crate) fn start(app: &mut App) {
         probe,
         versions,
         edit: None,
+        retargeted: false,
         sites: Vec::new(),
         typed: String::new(),
         changed: false,
@@ -187,6 +190,24 @@ pub(super) fn probe_response(
 ) {
     let Some(session) = host.rename.as_mut() else { return };
     if session.request != Some(id) || pending.path != session.path {
+        return;
+    }
+    if !session.retargeted
+        && let Some(extra) = workspace_edit::whole_symbol_probe(result, &session.probe)
+    {
+        let client = session.client;
+        let path = session.path.clone();
+        let mut params = extra.as_object().cloned().unwrap_or_default();
+        params.insert(
+            "textDocument".to_owned(),
+            serde_json::json!({"uri": super::client::uri(&path)}),
+        );
+        let next =
+            host.clients[client].request("textDocument/rename", Value::Object(params), &path);
+        if let Some(session) = host.rename.as_mut() {
+            session.request = Some(next);
+            session.retargeted = true;
+        }
         return;
     }
     let text = (0..app.tabs.len())

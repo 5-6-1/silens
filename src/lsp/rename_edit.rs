@@ -7,8 +7,35 @@
 use super::friendly_canonical;
 use super::parse_targets;
 use crate::lsp::edit::byte_edits;
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::path::Path;
+
+/// A symbol imported without an alias can be renamed locally by rust-analyzer: it inserts
+/// ` as probe` and changes the uses, leaving the declaration untouched. The replacement use
+/// is a better anchor for a second probe, which gives the whole-symbol rename the reader meant.
+pub(crate) fn whole_symbol_probe(edit: &Value, placeholder: &str) -> Option<Value> {
+    let mut alias = false;
+    let mut anchor = None;
+    for target in parse_targets(edit).ok()? {
+        for edit in target.edits {
+            let Some(new_text) = edit.get("newText").and_then(Value::as_str) else { continue };
+            let range = edit.get("range")?;
+            let start = range.get("start")?.clone();
+            let end = range.get("end")?.clone();
+            if start == end
+                && new_text.strip_prefix(" as ").is_some_and(|name| name.contains(placeholder))
+            {
+                alias = true;
+            } else if new_text == placeholder && start != end && anchor.is_none() {
+                anchor = Some(start);
+            }
+        }
+    }
+    alias
+        .then_some(anchor)
+        .flatten()
+        .map(|position| json!({"position": position, "newName": placeholder}))
+}
 
 /// Byte spans of a rename in one file, converted from the server's UTF-16 ranges.
 ///
@@ -73,5 +100,73 @@ fn rewrite_edit_list(edits: &mut [Value], placeholder: &str, typed: &str) {
             };
             edit["newText"] = Value::String(next);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::whole_symbol_probe;
+    use serde_json::json;
+
+    #[test]
+    fn import_local_alias_answer_is_retargeted_to_a_real_symbol_use() {
+        let probe = "silensRenameProbe0";
+        let edit = json!({
+            "documentChanges": [{
+                "textDocument": {"uri": "file:///project/main.rs", "version": 1},
+                "edits": [
+                    {
+                        "range": {
+                            "start": {"line": 2, "character": 17},
+                            "end": {"line": 2, "character": 17}
+                        },
+                        "newText": format!(" as {probe}")
+                    },
+                    {
+                        "range": {
+                            "start": {"line": 5, "character": 17},
+                            "end": {"line": 5, "character": 23}
+                        },
+                        "newText": probe
+                    }
+                ]
+            }]
+        });
+        assert_eq!(
+            whole_symbol_probe(&edit, probe),
+            Some(json!({
+                "position": {"line": 5, "character": 17},
+                "newName": probe
+            }))
+        );
+    }
+
+    #[test]
+    fn whole_symbol_probe_leaves_explicit_alias_and_ordinary_renames_alone() {
+        let probe = "silensRenameProbe0";
+        let ordinary = json!({
+            "changes": {
+                "file:///project/main.rs": [{
+                    "range": {
+                        "start": {"line": 1, "character": 11},
+                        "end": {"line": 1, "character": 17}
+                    },
+                    "newText": probe
+                }]
+            }
+        });
+        assert_eq!(whole_symbol_probe(&ordinary, probe), None);
+        let explicit_alias = json!({
+            "changes": {
+                "file:///project/main.rs": [{
+                    "range": {
+                        "start": {"line": 1, "character": 24},
+                        "end": {"line": 1, "character": 25}
+                    },
+                    "newText": probe
+                }]
+            }
+        });
+        assert_eq!(whole_symbol_probe(&explicit_alias, probe), None);
     }
 }

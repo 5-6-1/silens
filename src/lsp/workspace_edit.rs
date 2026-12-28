@@ -309,7 +309,7 @@ fn rollback(written: &[(PathBuf, Vec<u8>)]) -> bool {
 
 #[path = "rename_edit.rs"]
 mod rename_edit;
-pub(crate) use rename_edit::{rename_sites, rewrite_new_text};
+pub(crate) use rename_edit::{rename_sites, rewrite_new_text, whole_symbol_probe};
 
 #[cfg(test)]
 #[path = "workspace_edit_tests.rs"]
