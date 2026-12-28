@@ -14,11 +14,14 @@ mod lifecycle;
 pub(crate) mod markup;
 mod query;
 mod rename;
+mod sync;
 mod transport;
 pub(crate) mod ui;
 mod workspace_edit;
 
-use client::{Client, DocumentSync, Status};
+#[cfg(test)]
+use client::DocumentSync;
+use client::{Client, Status};
 use config::Config;
 pub(crate) use documents::Diagnostic;
 pub(crate) use features::InlayHint as LspInlayHint;
@@ -268,7 +271,10 @@ impl LspHost {
                 continue;
             }
             self.expire(index);
-            self.sync_documents(index, app);
+            let stale = self.sync_documents(index, app);
+            for path in stale {
+                self.diagnostics.remove(&path);
+            }
             index += 1;
         }
         if let Some(notice) = &self.notice
@@ -280,67 +286,6 @@ impl LspHost {
         self.on_type(app);
         self.refresh_signature(app);
         self.pointer_hover(app, pointer, now);
-    }
-
-    /// Open new documents and send debounced full-text changes. Versions only ever increase.
-    fn sync_documents(&mut self, client_index: usize, app: &crate::App) {
-        if !self.clients[client_index].initialized {
-            return;
-        }
-        let client = &mut self.clients[client_index];
-        let mut seen = Vec::new();
-        for tab in 0..app.tabs.len() {
-            let Some(path) = app.file_path_of(tab) else { continue };
-            if config::language_of(path.as_path()) != Some(client.language.as_str()) {
-                continue;
-            }
-            if config::project_root(&path) != client.root {
-                continue;
-            }
-            let Some(text) = query::text_of(app, tab) else { continue };
-            seen.push(path.clone());
-            let hash = query::hash_text(&text);
-            let uri = client::uri(&path);
-            match client.docs.get_mut(&path) {
-                None => {
-                    client.notify(
-                        "textDocument/didOpen",
-                        serde_json::json!({"textDocument": {
-                            "uri": uri, "languageId": client.language, "version": 1, "text": text
-                        }}),
-                    );
-                    client.docs.insert(
-                        path,
-                        DocumentSync { version: 1, hash, clean: true, last_change: Instant::now() },
-                    );
-                }
-                Some(sync) if sync.hash != hash => {
-                    sync.hash = hash;
-                    sync.clean = false;
-                    sync.last_change = Instant::now();
-                }
-                Some(sync) if !sync.clean && sync.last_change.elapsed() >= DEBOUNCE => {
-                    sync.version += 1;
-                    sync.clean = true;
-                    let version = sync.version;
-                    client.notify(
-                        "textDocument/didChange",
-                        serde_json::json!({"textDocument": {"uri": uri, "version": version}, "contentChanges": [{"text": text}]}),
-                    );
-                }
-                Some(_) => {}
-            }
-        }
-        let gone: Vec<PathBuf> =
-            client.docs.keys().filter(|path| !seen.contains(path)).cloned().collect();
-        for path in gone {
-            client.docs.remove(&path);
-            client.notify(
-                "textDocument/didClose",
-                serde_json::json!({"textDocument": {"uri": client::uri(&path)}}),
-            );
-            self.diagnostics.remove(&path);
-        }
     }
 }
 

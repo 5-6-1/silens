@@ -109,6 +109,7 @@ impl App {
                     }
                 }
                 self.conflicts.remove(&self.active);
+                self.lsp.file_saved(&path);
                 // The text is on disk now: the copy kept for a crash is the older one.
                 self.forget_backup(self.active);
                 // The settings file is a file like any other, so it is edited here rather than in
@@ -209,6 +210,7 @@ impl App {
                         ));
                         // A save-as changes which file the session must restore.
                         self.persist();
+                        self.lsp.file_saved(target);
                     }
                     Err(error) => self.notice_error(i18n::tf(
                         "save-as-failed",

@@ -52,6 +52,46 @@ pub(crate) fn position_of(text: &str, byte: usize) -> (usize, usize) {
     (line, column)
 }
 
+/// One incremental `didChange` replacing the span between two versions of a document.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Change {
+    pub(crate) start: (usize, usize),
+    pub(crate) end: (usize, usize),
+    pub(crate) text: String,
+}
+
+/// Express the difference between the last sent text and the current buffer as one ranged edit.
+///
+/// Servers such as rust-analyzer advertise incremental synchronization and do not accept a
+/// range-less replacement. Trimming the shared prefix and suffix keeps the change local and
+/// leaves all positions in UTF-16 code units of the previously sent version.
+pub(crate) fn incremental_change(old: &str, new: &str) -> Option<Change> {
+    if old == new {
+        return None;
+    }
+    let mut prefix = 0;
+    for (before, after) in old.char_indices().zip(new.char_indices()) {
+        if before.1 != after.1 {
+            break;
+        }
+        prefix = before.0 + before.1.len_utf8();
+    }
+    let mut suffix = 0;
+    for (before, after) in old[prefix..].chars().rev().zip(new[prefix..].chars().rev()) {
+        if before != after {
+            break;
+        }
+        suffix += before.len_utf8();
+    }
+    let old_end = old.len() - suffix;
+    let new_end = new.len() - suffix;
+    Some(Change {
+        start: position_of(old, prefix),
+        end: position_of(old, old_end),
+        text: new[prefix..new_end].to_owned(),
+    })
+}
+
 /// The last position that addresses a character or the end of the last line.
 ///
 /// `lines().count()` is not an LSP line number: a document ending without a newline has that

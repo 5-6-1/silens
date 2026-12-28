@@ -105,6 +105,82 @@ fn only_warnings_count_as_warnings() {
 }
 
 #[test]
+fn diagnostics_must_match_the_sent_version_and_a_clean_buffer() {
+    let mut sync = DocumentSync {
+        version: 2,
+        hash: 0,
+        sent_text: String::new(),
+        clean: true,
+        last_change: Instant::now(),
+    };
+    assert!(events::describes_current(&sync, Some(2)));
+    assert!(events::describes_current(&sync, None));
+    assert!(!events::describes_current(&sync, Some(1)), "an old publish must be dropped");
+
+    sync.clean = false;
+    assert!(
+        !events::describes_current(&sync, Some(2)),
+        "an edit after sending version 2 makes its ranges stale"
+    );
+    assert!(!events::describes_current(&sync, None), "version-less stale ranges are unsafe too");
+}
+
+#[test]
+fn pulled_diagnostics_need_a_full_report_for_the_same_clean_text() {
+    let report =
+        serde_json::json!({"kind": "full", "items": [{"message": "mismatch", "range": {}}]});
+    assert_eq!(events::full_report(&report).unwrap().len(), 1);
+    assert!(events::full_report(&serde_json::json!({"kind": "unchanged"})).is_none());
+    assert!(events::full_report(&serde_json::json!({"items": []})).is_none());
+    assert_eq!(events::full_report(&serde_json::json!({"kind": "full"})).unwrap().len(), 0);
+
+    let mut sync = DocumentSync {
+        version: 3,
+        hash: 11,
+        sent_text: String::new(),
+        clean: true,
+        last_change: Instant::now(),
+    };
+    assert!(events::pull_matches(&sync, Some(11)));
+    assert!(!events::pull_matches(&sync, Some(10)), "an older pull is stale");
+    assert!(!events::pull_matches(&sync, None));
+    sync.clean = false;
+    assert!(!events::pull_matches(&sync, Some(11)), "a dirty buffer cannot use pulled ranges");
+}
+
+#[test]
+fn pulled_semantics_and_pushed_rustc_reports_keep_each_other() {
+    let diagnostic = |source: &str| Diagnostic {
+        line: 0,
+        column: 0,
+        end_column: 1,
+        severity: 1,
+        message: source.to_owned(),
+        source: source.to_owned(),
+        raw: None,
+        end_line: 0,
+        start_byte: 0,
+        end_byte: 0,
+        code: None,
+        code_href: None,
+        tags: 0,
+        related: Vec::new(),
+    };
+    let pushed = vec![diagnostic("rustc"), diagnostic("rustc")];
+    let pulled = vec![diagnostic("rust-analyzer")];
+
+    let both = events::merge_reports(pushed.clone(), pulled.clone(), true);
+    assert_eq!(both.len(), 3);
+    assert_eq!(both.iter().filter(|d| d.source == "rustc").count(), 2);
+    assert_eq!(both.iter().filter(|d| d.source == "rust-analyzer").count(), 1);
+
+    let after_fresh_push = events::merge_reports(both.clone(), pushed, false);
+    assert_eq!(after_fresh_push.len(), 3, "a new rustc report must not erase semantics");
+    let after_fresh_pull = events::merge_reports(both, pulled, true);
+    assert_eq!(after_fresh_pull.len(), 3, "a new semantic report must not erase rustc warnings");
+}
+
+#[test]
 fn completion_typing_and_caret_moves_close_the_list_and_reach_the_editor() {
     for event in [
         egui::Event::Text("x".to_owned()),

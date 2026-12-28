@@ -1,6 +1,8 @@
 //! Dispatch server messages into diagnostics, popups and document edits.
 
 use super::events_actions::{actions, finish_action};
+#[path = "events_diagnostics.rs"]
+mod events_diagnostics;
 #[path = "events_progress.rs"]
 mod events_progress;
 #[path = "events_replies.rs"]
@@ -9,6 +11,9 @@ use super::transport::{HoverOrigin, Pending};
 use super::{LspHost, Popup, PopupKind, client, documents, edit, features, query};
 use crate::App;
 use crate::i18n::t;
+#[cfg(test)]
+pub(crate) use events_diagnostics::{describes_current, full_report, merge_reports, pull_matches};
+use events_diagnostics::{pulled, tab_text};
 use events_progress::progress;
 use events_replies::{completion, locations, resolved};
 use serde_json::{Value, json};
@@ -41,10 +46,15 @@ pub(crate) fn handle(host: &mut LspHost, index: usize, message: Value, app: &mut
         };
         let reply = json!({"jsonrpc": "2.0", "id": id, "result": result});
         let _ = host.clients[index].transport.tx.send(reply);
+        if method == "workspace/diagnostic/refresh" {
+            events_diagnostics::refresh(host, index);
+        }
         return;
     }
     match method.as_str() {
-        "textDocument/publishDiagnostics" => publish(host, index, &params, app),
+        "textDocument/publishDiagnostics" => {
+            events_diagnostics::publish(host, index, &params, app, false)
+        }
         "$/progress" => progress(host, index, &params),
         "window/showMessage" => {
             let text = params.get("message").and_then(Value::as_str).unwrap_or("").to_owned();
@@ -58,44 +68,6 @@ pub(crate) fn handle(host: &mut LspHost, index: usize, message: Value, app: &mut
         }
         _ => {}
     }
-}
-
-fn publish(host: &mut LspHost, index: usize, params: &Value, app: &App) {
-    let Some(path) = params.get("uri").and_then(Value::as_str).and_then(client::path_from_uri)
-    else {
-        return;
-    };
-    let version = params.get("version").and_then(Value::as_i64);
-    if let Some(sync) = host.clients[index].docs.get(&path)
-        && let Some(version) = version
-        && version != sync.version
-    {
-        return;
-    }
-    // Byte spans describe the text the server just analysed, not a newer in-memory buffer.
-    let text = tab_text(app, &path);
-    let list: Vec<documents::Diagnostic> = params
-        .get("diagnostics")
-        .and_then(Value::as_array)
-        .map(|items| {
-            items
-                .iter()
-                .filter_map(|item| documents::Diagnostic::from_lsp(item, text.as_deref()))
-                .take(super::DIAGNOSTIC_LIMIT)
-                .collect()
-        })
-        .unwrap_or_default();
-    if list.is_empty() {
-        host.diagnostics.remove(&path);
-    } else {
-        host.diagnostics.insert(path, list);
-    }
-}
-
-fn tab_text(app: &App, path: &std::path::Path) -> Option<String> {
-    (0..app.tabs.len())
-        .find(|&i| app.file_path_of(i).as_deref() == Some(path))
-        .and_then(|i| query::text_of(app, i))
 }
 
 /// JSON-RPC errors that mean "this answer was overtaken by an edit", not a broken server.
@@ -166,6 +138,7 @@ fn response(host: &mut LspHost, index: usize, message: &Value, app: &mut App) {
             let has = |key: &str| {
                 capabilities.get(key).is_some_and(|v| !v.is_null() && v != &Value::Bool(false))
             };
+            client.pull_diagnostics = has("diagnosticProvider");
             client.inlay_hints = has("inlayHintProvider");
             client.resolve_inlay = capabilities
                 .get("inlayHintProvider")
@@ -224,6 +197,7 @@ fn response(host: &mut LspHost, index: usize, message: &Value, app: &mut App) {
             }
         }
         "textDocument/completion" => completion(host, index, app, &result, &pending.path),
+        "textDocument/diagnostic" => pulled(host, index, &pending, &result, app),
         "completionItem/resolve" => resolved(host, &result),
         "textDocument/signatureHelp" => {
             host.signature = features::signature_help(&result);

@@ -98,3 +98,39 @@ fn completion_uses_the_replace_range_of_an_insert_replace_edit() {
     let list = completions(&response);
     assert_eq!(list[0].replace, Some(((0, 4), (0, 12))));
 }
+
+#[test]
+fn incremental_changes_are_local_and_measured_in_the_old_text() {
+    assert_eq!(incremental_change("same\r\ntext", "same\r\ntext"), None);
+    assert_eq!(
+        incremental_change("fn main() {\n}\n", "fn main() {\n    let x = 1;\n}\n"),
+        Some(Change { start: (1, 0), end: (1, 0), text: "    let x = 1;\n".to_owned() })
+    );
+    assert_eq!(
+        incremental_change("abc", "ac"),
+        Some(Change { start: (0, 1), end: (0, 2), text: String::new() })
+    );
+    assert_eq!(
+        incremental_change("old", "brand new"),
+        Some(Change { start: (0, 0), end: (0, 3), text: "brand new".to_owned() })
+    );
+}
+
+#[test]
+fn incremental_changes_preserve_utf16_and_multiline_positions() {
+    assert_eq!(
+        incremental_change("第一行\nabc\n", "第一行\n新增\nabc\n"),
+        Some(Change { start: (1, 0), end: (1, 0), text: "新增\n".to_owned() })
+    );
+    assert_eq!(
+        incremental_change("a\r\nold\r\nz", "a\r\nnew\r\nz"),
+        Some(Change { start: (1, 0), end: (1, 3), text: "new".to_owned() })
+    );
+    // A change inside the astral character's line still uses UTF-16 columns, not bytes.
+    let old = "let greeting = \"中文😀\";";
+    let new = "let greeting = \"中文😎\";";
+    let change = incremental_change(old, new).unwrap();
+    assert_eq!(change.start, (0, 18));
+    assert_eq!(change.end, (0, 20));
+    assert_eq!(change.text, "😎");
+}

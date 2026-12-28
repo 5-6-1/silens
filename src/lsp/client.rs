@@ -36,6 +36,8 @@ pub(crate) struct Client {
     pub(crate) signature_help: bool,
     pub(crate) range_formatting: bool,
     pub(crate) resolve_completion: bool,
+    /// The server offers `textDocument/diagnostic`; semantic diagnostics must be pulled.
+    pub(crate) pull_diagnostics: bool,
     /// Active `$/progress` tokens and their latest display text. Servers run several at once
     /// (scanning, indexing, fetching); one ending must not mark the whole server ready.
     pub(crate) progress: Vec<(String, String, String)>,
@@ -45,7 +47,9 @@ pub(crate) struct Client {
 pub(crate) struct DocumentSync {
     pub(crate) version: i64,
     pub(crate) hash: u64,
-    /// The text most recently sent; diagnostics for an older text are ignored.
+    /// The exact text of `version`, used as the base for the next ranged change.
+    pub(crate) sent_text: String,
+    /// The current buffer has not been sent yet; diagnostics for an older text are ignored.
     pub(crate) clean: bool,
     pub(crate) last_change: Instant,
 }
@@ -89,6 +93,7 @@ impl Client {
             signature_help: false,
             range_formatting: false,
             resolve_completion: false,
+            pull_diagnostics: false,
             progress: Vec::new(),
         })
     }
@@ -139,10 +144,11 @@ impl Client {
             "rootPath": self.root.to_string_lossy(),
             "workspaceFolders": [{"uri": root_uri, "name": name}],
             "capabilities": {
-                "workspace": {"workspaceFolders": true, "configuration": true, "workspaceEdit": {"documentChanges": true}, "executeCommand": {"dynamicRegistration": false}},
+                "workspace": {"workspaceFolders": true, "configuration": true, "workspaceEdit": {"documentChanges": true}, "executeCommand": {"dynamicRegistration": false}, "diagnostics": {"refreshSupport": true}},
                 "textDocument": {
                     "synchronization": {"didSave": true, "dynamicRegistration": false},
                     "publishDiagnostics": {"versionSupport": true, "relatedInformation": true},
+                    "diagnostic": {"dynamicRegistration": false, "relatedDocumentSupport": false},
                     "hover": {"contentFormat": ["markdown", "plaintext"]},
                     "definition": {"linkSupport": true},
                     "declaration": {"linkSupport": true},
