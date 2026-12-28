@@ -141,7 +141,7 @@ impl LspHost {
         &mut self, app: &mut App, pointer: Option<egui::Pos2>, now: Instant,
     ) {
         self.detach_changed_popup();
-        let blocked = !self.config.enabled || self.rename.is_some() || self.pending_edit.is_some();
+        let blocked = !self.config.enabled || self.rename.is_some();
         if blocked {
             self.drop_auto_hover();
             self.hover_track = None;

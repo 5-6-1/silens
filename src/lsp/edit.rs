@@ -6,8 +6,6 @@ use crate::App;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
-pub(crate) use super::workspace_edit::apply_workspace_edit_with_clients;
-
 /// Parameters for `textDocument/signatureHelp`.
 ///
 /// `SignatureHelpContext.isRetrigger` is required by the protocol even when the request is

@@ -57,7 +57,6 @@ impl LspHost {
         self.signature = None;
         self.signature_at = None;
         self.signature_caret = None;
-        self.pending_edit = None;
     }
 
     /// Turning the feature off saves the choice and stops every server immediately.
@@ -75,7 +74,6 @@ impl LspHost {
         self.signature = None;
         self.signature_at = None;
         self.signature_caret = None;
-        self.pending_edit = None;
         self.popup = None;
         self.rename = None;
         self.notice = None;

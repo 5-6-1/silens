@@ -7,12 +7,10 @@ use serde_json::{Map, Value};
 mod completion;
 mod keys;
 mod panel;
-mod prompts;
 mod signature;
 mod windows;
 pub(crate) use keys::shortcuts_allowed;
 pub(super) use keys::{PopupOutcome, popup_action};
-use prompts::draw_preview;
 use signature::signature_window;
 use windows::{PopupDraw, popup_window};
 
@@ -22,9 +20,6 @@ pub(crate) fn handle_keys(app: &mut App, ctx: &egui::Context) {
         return;
     }
     if super::snippet_keys::handle_keys(app, ctx) {
-        return;
-    }
-    if prompts::pending_keys(app, ctx) {
         return;
     }
     if app.lsp.panel_open && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
@@ -167,10 +162,11 @@ pub(crate) fn activate(app: &mut App, selected: usize) {
                 let plan = workspace_edit::plan_with_clients(app, &edit_value, &app.lsp.clients);
                 match plan {
                     Ok(plan) if plan.is_empty() => app.lsp.say(t("lsp-notice-no-changes"), false),
-                    Ok(plan) => {
-                        app.lsp.pending_edit = Some(plan);
-                        app.lsp.pending_title = t("lsp-codeaction-preview-title");
-                    }
+                    Ok(plan) => match plan.apply(app) {
+                        Ok(true) => app.lsp.say(t("lsp-notice-applied"), false),
+                        Ok(false) => app.lsp.say(t("lsp-notice-no-changes"), false),
+                        Err(error) => app.lsp.say(error, true),
+                    },
                     Err(error) => app.lsp.say(error, true),
                 }
             } else if let Some(action) = item.resolve {
@@ -237,7 +233,6 @@ fn resolve_selected(app: &mut App) {
 
 pub(crate) fn draw(app: &mut App, ctx: &egui::Context) {
     panel::draw_panel(app, ctx);
-    draw_preview(app, ctx);
     resolve_selected(app);
     let pointer_hover = app.lsp.hover_active.is_some()
         && matches!(app.lsp.popup.as_ref(), Some(popup) if matches!(popup.kind, PopupKind::Hover));

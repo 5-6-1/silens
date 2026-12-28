@@ -274,22 +274,3 @@ pub(crate) fn request_modal_history(ctx: &egui::Context, undo: bool) {
 pub(crate) fn take_modal_history(ctx: &egui::Context) -> Option<bool> {
     ctx.data_mut(|data| data.remove_temp::<bool>(history_request()))
 }
-
-pub(super) fn plural(count: usize) -> &'static str {
-    if count == 1 { "" } else { "s" }
-}
-
-pub(super) fn short(text: &str) -> String {
-    let mut out = String::new();
-    for (at, line) in text.lines().enumerate() {
-        if at >= 3 || out.len() > 160 {
-            out.push_str(" …");
-            break;
-        }
-        if at > 0 {
-            out.push_str(" ⏎ ");
-        }
-        out.extend(line.chars().take(80));
-    }
-    out
-}

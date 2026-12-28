@@ -112,6 +112,33 @@ fn open_tab_uses_undo_history_and_keeps_disk_until_saved() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+#[test]
+fn applying_while_the_frame_owns_the_host_keeps_the_batch_undoable() {
+    let base = scratch("host");
+    let root = friendly_canonical(&base.join("project"));
+    let path = root.join("main.rs");
+    std::fs::write(&path, "let old = 1;\n").expect("fixture");
+    let mut app = crate::App::new();
+    app.open(path.clone());
+    app.active = 0;
+    let text = std::fs::read_to_string(&path).expect("fixture text");
+    app.state[0].edit.editor = Some(crate::app::edit::doc::Doc::new(text));
+    app.mode = crate::Mode::Edit;
+    let versions = Versions::from([(friendly_canonical(&path), 3)]);
+    let plan = plan_against(&app, &replace(&path, "let old", "let new"), &versions, &[root], None)
+        .expect("plan");
+    let mut host = LspHost::default();
+    assert_eq!(plan.apply_in_host(&mut app, &mut host), Ok(true));
+    assert_eq!(host.workspace_undo.len(), 1);
+    assert!(app.lsp.workspace_undo.is_empty());
+    assert_eq!(
+        app.state[0].edit.editor.as_ref().expect("editor").text().as_ref(),
+        "let new = 1;\n"
+    );
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "let old = 1;\n");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 fn span(line: usize, from: usize, to: usize, new_text: &str) -> Value {
     serde_json::json!({
         "range": {

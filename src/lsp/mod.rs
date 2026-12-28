@@ -43,7 +43,6 @@ use signature::SignatureHelp;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use workspace_edit::EditPlan;
 
 const DEBOUNCE: Duration = Duration::from_millis(150);
 const DOC_LIMIT: usize = 4 * 1024 * 1024;
@@ -87,9 +86,6 @@ pub(crate) struct LspHost {
     pub(crate) on_type_at: BTreeMap<PathBuf, u64>,
     /// Validated semantic tokens for the exact text last accepted from the server.
     pub(crate) semantic: BTreeMap<PathBuf, SemanticOverlay>,
-    /// A validated rename or code-action edit waiting for the reader's confirmation.
-    pub(crate) pending_edit: Option<EditPlan>,
-    pub(crate) pending_title: String,
     /// Confirmed workspace edits, newest last. Undo and redo move a whole batch across tabs and files.
     pub(crate) workspace_undo: Vec<workspace_edit::AppliedEdit>,
     pub(crate) workspace_redo: Vec<workspace_edit::AppliedEdit>,
@@ -147,8 +143,6 @@ impl LspHost {
             inlay_at: BTreeMap::new(),
             on_type_at: BTreeMap::new(),
             semantic: BTreeMap::new(),
-            pending_edit: None,
-            pending_title: String::new(),
             workspace_undo: Vec::new(),
             workspace_redo: Vec::new(),
             history_replaying: false,

@@ -56,23 +56,28 @@ pub(super) fn actions(host: &mut LspHost, result: &Value, path: &Path) {
     }
 }
 
-/// A lazily resolved code action: apply its edit when present, or run its command.
+/// A lazily resolved code action: put its edit straight into the documents, or run its command.
 pub(super) fn finish_action(
     host: &mut LspHost, app: &mut App, action: &Value, versions: &HashMap<std::path::PathBuf, i64>,
 ) {
     if let Some(edit) = action.get("edit").filter(|edit| !edit.is_null()) {
         match workspace_edit::plan_with_snapshot(app, edit, &host.clients, versions) {
             Ok(plan) if plan.is_empty() => host.say(t("lsp-notice-no-changes"), false),
-            Ok(plan) => {
-                host.pending_edit = Some(plan);
-                host.pending_title = t("lsp-codeaction-preview-title");
-            }
+            Ok(plan) => apply_plan(host, app, plan),
             Err(error) => host.say(error, true),
         }
     } else if let Some(command) = action.get("command").filter(|command| !command.is_null()) {
         run_command(host, app, command);
     } else {
         host.say(t("lsp-notice-action-made-no-edit"), false);
+    }
+}
+
+fn apply_plan(host: &mut LspHost, app: &mut App, plan: workspace_edit::EditPlan) {
+    match plan.apply_in_host(app, host) {
+        Ok(true) => host.say(t("lsp-notice-applied"), false),
+        Ok(false) => host.say(t("lsp-notice-no-changes"), false),
+        Err(error) => host.say(error, true),
     }
 }
 

@@ -4,6 +4,7 @@
 //! atomically after every target has been checked. Nothing outside a running server's root is
 //! touched, and a stale version or overlapping range rejects the whole batch.
 
+use super::LspHost;
 use super::client::{Client, path_from_uri};
 use super::config::friendly_canonical;
 use super::edit::byte_edits;
@@ -27,7 +28,7 @@ enum Change {
     Disk { path: PathBuf, original: Vec<u8>, new: Vec<u8> },
 }
 
-/// A validated workspace edit, shown to the reader before any file or tab is changed.
+/// A validated workspace edit ready to be put straight into open tabs or closed files.
 #[derive(Debug)]
 pub(crate) struct EditPlan {
     changes: Vec<Change>,
@@ -48,40 +49,10 @@ pub(crate) enum HistoryResult {
 #[path = "workspace_history.rs"]
 mod history;
 pub(crate) use history::{modal_history, publish_history_claims, step_history, take_modal_history};
-use history::{plural, short};
 
 impl EditPlan {
     pub(crate) fn is_empty(&self) -> bool {
         self.changes.is_empty()
-    }
-
-    /// One human-readable line per affected file, with the exact replacement preview.
-    pub(crate) fn summary(&self) -> Vec<String> {
-        self.changes
-            .iter()
-            .map(|change| match change {
-                Change::Open { path, edits, before, after, .. } => {
-                    format!(
-                        "{}  ({} edit{})\n  {} → {}",
-                        path.display(),
-                        edits.len(),
-                        plural(edits.len()),
-                        short(before),
-                        short(after)
-                    )
-                }
-                Change::Disk { path, original, new } => {
-                    let before = String::from_utf8_lossy(original);
-                    let after = String::from_utf8_lossy(new);
-                    format!(
-                        "{}  (1 edit)\n  {} → {}",
-                        path.display(),
-                        short(&before),
-                        short(&after)
-                    )
-                }
-            })
-            .collect()
     }
 
     pub(crate) fn apply(self, app: &mut App) -> Result<bool, String> {
@@ -89,6 +60,16 @@ impl EditPlan {
         if let Some(record) = record {
             app.lsp.workspace_undo.push(record);
             app.lsp.workspace_redo.clear();
+        }
+        Ok(changed)
+    }
+
+    /// Apply while `tick` owns the host outside `app`, keeping the batch on the real history.
+    pub(crate) fn apply_in_host(self, app: &mut App, host: &mut LspHost) -> Result<bool, String> {
+        let (changed, record) = self.apply_recording(app)?;
+        if let Some(record) = record {
+            host.workspace_undo.push(record);
+            host.workspace_redo.clear();
         }
         Ok(changed)
     }
@@ -140,12 +121,6 @@ impl EditPlan {
     }
 }
 
-pub(crate) fn apply_workspace_edit_with_clients(
-    app: &mut App, edit: &Value, clients: &[Client],
-) -> Result<bool, String> {
-    apply_against(app, edit, &current_versions(clients), &roots(clients))
-}
-
 /// Validate a server edit without applying it. The plan is later applied as one transaction.
 pub(crate) fn plan_with_clients(
     app: &App, edit: &Value, clients: &[Client],
@@ -182,6 +157,7 @@ fn roots(clients: &[Client]) -> Vec<PathBuf> {
     clients.iter().map(|client| friendly_canonical(&client.root)).collect()
 }
 
+#[cfg(test)]
 fn apply_against(
     app: &mut App, edit: &Value, versions: &Versions, roots: &[PathBuf],
 ) -> Result<bool, String> {

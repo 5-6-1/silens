@@ -8,7 +8,7 @@ mod events_progress;
 #[path = "events_replies.rs"]
 mod events_replies;
 use super::transport::{HoverOrigin, Pending};
-use super::{LspHost, Popup, PopupKind, client, documents, edit, features, query};
+use super::{LspHost, Popup, PopupKind, client, documents, edit, features, query, workspace_edit};
 use crate::App;
 use crate::i18n::t;
 #[cfg(test)]
@@ -31,8 +31,9 @@ pub(crate) fn handle(host: &mut LspHost, index: usize, message: Value, app: &mut
                 Value::Array(vec![Value::Null; count])
             }
             "workspace/applyEdit" => {
-                let outcome = params.get("edit").map_or(Ok(false), |e| {
-                    edit::apply_workspace_edit_with_clients(app, e, &host.clients)
+                let outcome = params.get("edit").map_or(Ok(false), |edit_value| {
+                    workspace_edit::plan_with_clients(app, edit_value, &host.clients)
+                        .and_then(|plan| plan.apply_in_host(app, host))
                 });
                 match outcome {
                     Ok(changed) => json!({"applied": changed}),
