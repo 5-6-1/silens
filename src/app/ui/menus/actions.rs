@@ -145,6 +145,19 @@ impl App {
         if let Some(state) = self.state.get_mut(self.active) {
             state.view.complete.suppressed = true;
         }
+        match crate::lsp::workspace_edit::step_history(self, undo) {
+            crate::lsp::workspace_edit::HistoryResult::NotApplicable => {}
+            crate::lsp::workspace_edit::HistoryResult::Applied => {
+                if let Some(render) = self.render.as_mut() {
+                    render.refreshed();
+                }
+                return;
+            }
+            crate::lsp::workspace_edit::HistoryResult::Blocked(message) => {
+                self.lsp.say(message, true);
+                return;
+            }
+        }
         let Some(doc) =
             self.state.get_mut(self.active).and_then(|state| state.edit.editor.as_mut())
         else {

@@ -38,6 +38,8 @@ pub(crate) struct RenameSession {
     /// Whether this session opened the document's explicit undo transaction.
     pub(crate) owns_session: bool,
     pub(crate) live: bool,
+    /// The open document before live editing, kept to join it to the cross-file undo step.
+    pub(crate) original: String,
     pub(crate) saved_caret: usize,
     pub(crate) saved_selection: Option<(usize, usize)>,
     pub(crate) origin: usize,
@@ -77,6 +79,7 @@ pub(crate) fn start(app: &mut App) {
         .and_then(|client| client.pending.get(&id))
         .map(|pending| pending.versions.clone())
         .unwrap_or_default();
+    let original = active_doc(app).map(|doc| doc.text().into_owned()).unwrap_or_default();
     app.lsp.popup = None;
     app.lsp.signature = None;
     quiet_complete(app, app.active);
@@ -92,6 +95,7 @@ pub(crate) fn start(app: &mut App) {
         changed: false,
         owns_session: false,
         live: false,
+        original,
         saved_caret: caret,
         saved_selection: selection,
         origin: ctx.caret,
@@ -300,7 +304,9 @@ fn confirm(app: &mut App, ctx: &Context) {
         doc.session(false);
     }
     app.note_edit_changed(active);
-    match plan.apply(app) {
+    let after = active_doc(app).map(|doc| doc.text().into_owned()).unwrap_or_default();
+    let active_path = app.file_path_of(active).unwrap_or_else(|| session.path.clone());
+    match plan.apply_with_open(app, active, &active_path, session.original.clone(), after) {
         Ok(_) => {
             app.lsp.say(t("lsp-notice-applied"), false);
             quiet_complete(app, active);

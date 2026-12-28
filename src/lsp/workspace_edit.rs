@@ -33,6 +33,23 @@ pub(crate) struct EditPlan {
     changes: Vec<Change>,
 }
 
+/// A workspace edit that reached its files, kept so undo and redo can move the whole batch.
+#[derive(Debug)]
+pub(crate) struct AppliedEdit {
+    changes: Vec<Change>,
+}
+
+pub(crate) enum HistoryResult {
+    NotApplicable,
+    Applied,
+    Blocked(String),
+}
+
+#[path = "workspace_history.rs"]
+mod history;
+pub(crate) use history::{modal_history, publish_history_claims, step_history, take_modal_history};
+use history::{plural, short};
+
 impl EditPlan {
     pub(crate) fn is_empty(&self) -> bool {
         self.changes.is_empty()
@@ -68,9 +85,18 @@ impl EditPlan {
     }
 
     pub(crate) fn apply(self, app: &mut App) -> Result<bool, String> {
+        let (changed, record) = self.apply_recording(app)?;
+        if let Some(record) = record {
+            app.lsp.workspace_undo.push(record);
+            app.lsp.workspace_redo.clear();
+        }
+        Ok(changed)
+    }
+
+    fn apply_recording(self, app: &mut App) -> Result<(bool, Option<AppliedEdit>), String> {
         let changes = self.changes;
         if changes.is_empty() {
-            return Ok(false);
+            return Ok((false, None));
         }
         let mut written: Vec<(PathBuf, Vec<u8>)> = Vec::new();
         for change in &changes {
@@ -90,13 +116,13 @@ impl EditPlan {
             }
         }
         let mut changed = !written.is_empty();
-        for change in changes {
+        for change in &changes {
             if let Change::Open { index, path, edits, .. } = change {
                 let applied = app
                     .state
-                    .get_mut(index)
+                    .get_mut(*index)
                     .and_then(|state| state.edit.editor.as_mut())
-                    .is_some_and(|doc| doc.apply_lsp_edits(&edits));
+                    .is_some_and(|doc| doc.apply_lsp_edits(edits));
                 if !applied {
                     let restored = rollback(&written);
                     let tail = if restored {
@@ -106,31 +132,12 @@ impl EditPlan {
                     };
                     return Err(format!("cannot apply edits to {}; {tail}", path.display()));
                 }
-                app.note_edit_changed(index);
+                app.note_edit_changed(*index);
                 changed = true;
             }
         }
-        Ok(changed)
+        Ok((changed, changed.then_some(AppliedEdit { changes })))
     }
-}
-
-fn plural(count: usize) -> &'static str {
-    if count == 1 { "" } else { "s" }
-}
-
-fn short(text: &str) -> String {
-    let mut out = String::new();
-    for (at, line) in text.lines().enumerate() {
-        if at >= 3 || out.len() > 160 {
-            out.push_str(" …");
-            break;
-        }
-        if at > 0 {
-            out.push_str(" ⏎ ");
-        }
-        out.extend(line.chars().take(80));
-    }
-    out
 }
 
 pub(crate) fn apply_workspace_edit_with_clients(

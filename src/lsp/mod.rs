@@ -23,7 +23,7 @@ mod snippet_keys;
 mod sync;
 mod transport;
 pub(crate) mod ui;
-mod workspace_edit;
+pub(crate) mod workspace_edit;
 
 #[cfg(test)]
 use client::DocumentSync;
@@ -89,6 +89,11 @@ pub(crate) struct LspHost {
     /// A validated rename or code-action edit waiting for the reader's confirmation.
     pub(crate) pending_edit: Option<EditPlan>,
     pub(crate) pending_title: String,
+    /// Confirmed workspace edits, newest last. Undo and redo move a whole batch across tabs and files.
+    pub(crate) workspace_undo: Vec<workspace_edit::AppliedEdit>,
+    pub(crate) workspace_redo: Vec<workspace_edit::AppliedEdit>,
+    /// Set while a workspace batch itself is moving, so its dirty updates keep the paired stack.
+    pub(crate) history_replaying: bool,
     /// The live multi-cursor rename: one occurrence per cursor until Enter or Escape.
     pub(crate) rename: Option<rename::RenameSession>,
     /// An accepted format-2 completion whose placeholders are still being filled in.
@@ -143,6 +148,9 @@ impl LspHost {
             semantic: BTreeMap::new(),
             pending_edit: None,
             pending_title: String::new(),
+            workspace_undo: Vec::new(),
+            workspace_redo: Vec::new(),
+            history_replaying: false,
             rename: None,
             snippet: None,
             popup: None,

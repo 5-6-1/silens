@@ -15,6 +15,9 @@ impl App {
     /// request stay in step. The rule itself is repeated inline in `configure::plain::body`
     /// where the model is already borrowed; that copy and this one must agree.
     pub(crate) fn note_edit_changed(&mut self, index: usize) {
+        if !self.lsp.history_replaying {
+            self.lsp.workspace_redo.clear();
+        }
         let Some(state) = self.state.get_mut(index) else {
             return;
         };

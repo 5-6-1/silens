@@ -113,6 +113,10 @@ fn read_rest(
     if card_was_up && !chars.is_empty() {
         close_menu(ctx);
     }
+    let eligible = state.mode == Mode::Normal && state.pending_text().is_none();
+    if crate::lsp::workspace_edit::modal_history(ctx, eligible, &chars) {
+        return false;
+    }
     // `Space` opens the card of what can be done to the file; the space itself is not a command.
     // A prompt or a pending key owns the space first: `s a b` and `f ` type it, they do not open
     // the card, and a query may start with one.

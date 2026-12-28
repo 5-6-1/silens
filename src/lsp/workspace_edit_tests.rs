@@ -172,3 +172,152 @@ fn rewrite_new_text_swaps_the_probe_in_both_edit_shapes() {
     // The server's original answer is left alone for a later retry or inspection.
     assert_eq!(raw["documentChanges"][0]["edits"][0]["newText"], "silensRenameProbe1");
 }
+
+fn prepare_pair(name: &str) -> (PathBuf, PathBuf, PathBuf) {
+    let base = scratch(name);
+    let root = friendly_canonical(&base.join("project"));
+    let first = root.join("first.rs");
+    let second = root.join("second.rs");
+    std::fs::write(&first, "fn old_name() {}\n").expect("first fixture");
+    std::fs::write(&second, "fn old_name() {}\n").expect("second fixture");
+    (root, first, second)
+}
+
+fn pair_rename(first: &Path, second: &Path) -> Value {
+    let mut changes = serde_json::Map::new();
+    changes.insert(uri(first), line_edit("fn old_name", "fn new_name"));
+    changes.insert(uri(second), line_edit("fn old_name", "fn new_name"));
+    serde_json::json!({"changes": changes})
+}
+
+#[test]
+fn workspace_rename_undo_and_redo_cover_the_open_tab_and_closed_file_together() {
+    let (root, first, second) = prepare_pair("history");
+    let mut app = crate::App::new();
+    app.open(first.clone());
+    app.active = 0;
+    let text = std::fs::read_to_string(&first).expect("fixture text");
+    app.state[0].edit.editor = Some(crate::app::edit::doc::Doc::new(text));
+    app.mode = crate::Mode::Edit;
+    let edit = pair_rename(&first, &second);
+    assert_eq!(
+        apply_against(&mut app, &edit, &Versions::new(), std::slice::from_ref(&root)),
+        Ok(true)
+    );
+    assert_eq!(app.state[0].edit.editor.as_ref().unwrap().text().as_ref(), "fn new_name() {}\n");
+    assert_eq!(std::fs::read_to_string(&second).unwrap(), "fn new_name() {}\n");
+    assert_eq!(std::fs::read_to_string(&first).unwrap(), "fn old_name() {}\n");
+
+    app.undo_in_model(true);
+    assert_eq!(app.state[0].edit.editor.as_ref().unwrap().text().as_ref(), "fn old_name() {}\n");
+    assert_eq!(std::fs::read_to_string(&second).unwrap(), "fn old_name() {}\n");
+    assert!(app.lsp.workspace_undo.is_empty());
+    assert_eq!(app.lsp.workspace_redo.len(), 1);
+
+    app.undo_in_model(false);
+    assert_eq!(app.state[0].edit.editor.as_ref().unwrap().text().as_ref(), "fn new_name() {}\n");
+    assert_eq!(std::fs::read_to_string(&second).unwrap(), "fn new_name() {}\n");
+    assert_eq!(app.lsp.workspace_undo.len(), 1);
+    assert!(app.lsp.workspace_redo.is_empty());
+    let _ = std::fs::remove_dir_all(root.parent().unwrap());
+}
+
+#[test]
+fn confirmed_live_rename_undo_and_redo_cover_the_tab_and_other_file_together() {
+    let (root, first, second) = prepare_pair("history-live");
+    let mut app = crate::App::new();
+    app.open(first.clone());
+    app.active = 0;
+    let before = std::fs::read_to_string(&first).expect("fixture text");
+    app.state[0].edit.editor = Some(crate::app::edit::doc::Doc::new(before.clone()));
+    app.mode = crate::Mode::Edit;
+    let after = "fn new_name() {}\n".to_owned();
+    let doc = app.state[0].edit.editor.as_mut().unwrap();
+    doc.session(true);
+    assert!(doc.apply_lsp_edits(&[(3, 11, "new_name".to_owned())]));
+    doc.session(false);
+    app.note_edit_changed(0);
+
+    let edit = edit_for(&second, line_edit("fn old_name", "fn new_name"));
+    let plan = plan_against(
+        &app,
+        &edit,
+        &Versions::new(),
+        std::slice::from_ref(&root),
+        Some(&friendly_canonical(&first)),
+    )
+    .expect("plan other files");
+    assert_eq!(plan.apply_with_open(&mut app, 0, &first, before.clone(), after.clone()), Ok(true));
+    assert_eq!(std::fs::read_to_string(&first).unwrap(), before);
+    assert_eq!(std::fs::read_to_string(&second).unwrap(), "fn new_name() {}\n");
+    assert_eq!(app.state[0].edit.editor.as_ref().unwrap().text().as_ref(), after);
+
+    app.undo_in_model(true);
+    assert_eq!(app.state[0].edit.editor.as_ref().unwrap().text().as_ref(), before);
+    assert_eq!(std::fs::read_to_string(&second).unwrap(), "fn old_name() {}\n");
+    assert_eq!(app.lsp.workspace_redo.len(), 1);
+
+    app.undo_in_model(false);
+    assert_eq!(app.state[0].edit.editor.as_ref().unwrap().text().as_ref(), after);
+    assert_eq!(std::fs::read_to_string(&second).unwrap(), "fn new_name() {}\n");
+    assert_eq!(app.lsp.workspace_undo.len(), 1);
+    let _ = std::fs::remove_dir_all(root.parent().unwrap());
+}
+
+#[test]
+fn newer_local_edits_undo_first_and_replacing_them_drops_the_workspace_redo() {
+    let (root, first, second) = prepare_pair("history-local");
+    let mut app = crate::App::new();
+    app.open(first.clone());
+    app.active = 0;
+    let text = std::fs::read_to_string(&first).expect("fixture text");
+    app.state[0].edit.editor = Some(crate::app::edit::doc::Doc::new(text));
+    app.mode = crate::Mode::Edit;
+    let edit = pair_rename(&first, &second);
+    assert_eq!(
+        apply_against(&mut app, &edit, &Versions::new(), std::slice::from_ref(&root)),
+        Ok(true)
+    );
+    app.state[0].edit.editor.as_mut().unwrap().insert_alone("// typed\n");
+    app.note_edit_changed(0);
+
+    app.undo_in_model(true);
+    assert_eq!(app.state[0].edit.editor.as_ref().unwrap().text().as_ref(), "fn new_name() {}\n");
+    assert_eq!(std::fs::read_to_string(&second).unwrap(), "fn new_name() {}\n");
+    assert_eq!(app.lsp.workspace_undo.len(), 1);
+
+    app.undo_in_model(true);
+    assert_eq!(app.state[0].edit.editor.as_ref().unwrap().text().as_ref(), "fn old_name() {}\n");
+    assert_eq!(std::fs::read_to_string(&second).unwrap(), "fn old_name() {}\n");
+    assert_eq!(app.lsp.workspace_redo.len(), 1);
+    app.state[0].edit.editor.as_mut().unwrap().insert_alone("// replacement\n");
+    app.note_edit_changed(0);
+    assert!(app.lsp.workspace_redo.is_empty());
+    let _ = std::fs::remove_dir_all(root.parent().unwrap());
+}
+
+#[test]
+fn workspace_undo_refuses_to_overwrite_a_file_changed_since_the_rename() {
+    let (root, first, second) = prepare_pair("history-blocked");
+    let mut app = crate::App::new();
+    app.open(first.clone());
+    app.active = 0;
+    let text = std::fs::read_to_string(&first).expect("fixture text");
+    app.state[0].edit.editor = Some(crate::app::edit::doc::Doc::new(text));
+    app.mode = crate::Mode::Edit;
+    let edit = pair_rename(&first, &second);
+    assert_eq!(
+        apply_against(&mut app, &edit, &Versions::new(), std::slice::from_ref(&root)),
+        Ok(true)
+    );
+    std::fs::write(&second, "fn edited_by_someone_else() {}\n").expect("external edit");
+
+    app.undo_in_model(true);
+    assert_eq!(app.state[0].edit.editor.as_ref().unwrap().text().as_ref(), "fn new_name() {}\n");
+    assert_eq!(std::fs::read_to_string(&second).unwrap(), "fn edited_by_someone_else() {}\n");
+    assert_eq!(app.lsp.workspace_undo.len(), 1);
+    assert!(!app.lsp.history_replaying);
+    assert!(app.lsp.notice.as_ref().unwrap().error);
+    assert!(app.lsp.notice.as_ref().unwrap().text.contains("changed after the workspace edit"));
+    let _ = std::fs::remove_dir_all(root.parent().unwrap());
+}
