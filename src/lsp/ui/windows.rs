@@ -174,6 +174,7 @@ pub(super) fn popup_window(
             .order(egui::Order::Foreground)
             .pivot(pivot)
             .fixed_pos(position)
+            .default_width(width)
             .show(ctx, |ui| hover_card(ui, popup, width, hover_scroll_fresh, max_height));
         return PopupDraw { chosen: None, hover_rect: Some(drawn.response.rect) };
     }
@@ -194,6 +195,7 @@ pub(super) fn popup_window(
         .order(egui::Order::Foreground)
         .pivot(pivot)
         .fixed_pos(position)
+        .default_width(width)
         .show(ctx, |ui| {
             egui::Frame::popup(ui.style()).inner_margin(12.0).show(ui, |ui| {
                 ui.set_min_width(width);
