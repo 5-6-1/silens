@@ -4,6 +4,8 @@ use crate::i18n::t;
 use serde_json::Value;
 use std::path::PathBuf;
 
+use super::features::SnippetStop;
+
 #[derive(Clone, Debug)]
 pub(crate) enum PopupKind {
     Hover,
@@ -28,6 +30,8 @@ pub(crate) struct PopupItem {
     pub(crate) documentation: String,
     pub(crate) additional_edits: Vec<Value>,
     pub(crate) selection: Option<(usize, usize)>,
+    /// Tab stops and mirrors of a format-2 completion, relative to `insert`.
+    pub(crate) tab_stops: Vec<SnippetStop>,
     /// A completion's raw item has already been sent to `completionItem/resolve`.
     pub(crate) resolved: bool,
 }

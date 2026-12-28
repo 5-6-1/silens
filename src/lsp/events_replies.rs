@@ -53,6 +53,7 @@ pub(super) fn completion(
                 documentation: c.documentation,
                 additional_edits: c.additional_edits,
                 selection: snippet.selection,
+                tab_stops: snippet.stops,
                 command: c.command,
                 resolve: Some(c.raw),
                 resolved: !resolve,
@@ -99,6 +100,7 @@ pub(super) fn resolved(host: &mut LspHost, result: &Value) {
         }
         item.insert = snippet.text.clone();
         item.selection = snippet.selection;
+        item.tab_stops = snippet.stops.clone();
     }
 }
 

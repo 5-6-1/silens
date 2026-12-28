@@ -17,6 +17,8 @@ mod popup;
 mod query;
 mod rename;
 mod semantic;
+mod snippet;
+mod snippet_keys;
 mod sync;
 mod transport;
 pub(crate) mod ui;
@@ -87,6 +89,8 @@ pub(crate) struct LspHost {
     pub(crate) pending_title: String,
     /// The live multi-cursor rename: one occurrence per cursor until Enter or Escape.
     pub(crate) rename: Option<rename::RenameSession>,
+    /// An accepted format-2 completion whose placeholders are still being filled in.
+    pub(crate) snippet: Option<snippet::SnippetSession>,
     pub(crate) popup: Option<Popup>,
     /// The only completion reply still allowed to replace the list.
     pub(crate) completion_request: Option<completion::CompletionRequest>,
@@ -138,6 +142,7 @@ impl LspHost {
             pending_edit: None,
             pending_title: String::new(),
             rename: None,
+            snippet: None,
             popup: None,
             completion_request: None,
             completion_typing: None,

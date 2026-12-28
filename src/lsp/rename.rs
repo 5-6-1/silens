@@ -105,7 +105,7 @@ fn active_doc(app: &mut App) -> Option<&mut crate::app::edit::doc::Doc> {
 
 /// Keep word completion out of a rename. Undo, the cursor jumps and the characters typed into
 /// the linked ranges all look like typing to the ordinary completion layer otherwise.
-fn quiet_complete(app: &mut App, active: usize) {
+pub(super) fn quiet_complete(app: &mut App, active: usize) {
     if let Some(state) = app.state.get_mut(active) {
         state.view.complete.close();
         state.view.complete.suppressed = true;

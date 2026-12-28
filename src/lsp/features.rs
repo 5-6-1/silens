@@ -142,6 +142,17 @@ pub(crate) struct Snippet {
     pub(crate) text: String,
     /// The first positive tab stop: `(start, end)` byte offsets inside `text`.
     pub(crate) selection: Option<(usize, usize)>,
+    /// Every tab stop and mirror occurrence, in expansion order.
+    pub(crate) stops: Vec<SnippetStop>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct SnippetStop {
+    pub(crate) index: usize,
+    pub(crate) start: usize,
+    pub(crate) end: usize,
+    /// The first occurrence owns the value; later occurrences only mirror it.
+    pub(crate) primary: bool,
 }
 
 /// Expand the subset of LSP snippets language servers use for ordinary completions: tab stops,
@@ -150,7 +161,7 @@ pub(crate) fn expand_snippet(source: &str) -> Snippet {
     struct Parser<'a> {
         chars: std::iter::Peekable<std::str::Chars<'a>>,
         out: String,
-        stops: Vec<(usize, usize, usize)>,
+        stops: Vec<SnippetStop>,
         values: Vec<Option<String>>,
     }
 
@@ -189,7 +200,7 @@ pub(crate) fn expand_snippet(source: &str) -> Snippet {
                 }
             }
             if let Some(index) = stop {
-                self.stops.push((index, start, self.out.len()));
+                self.stops.push(SnippetStop { index, start, end: self.out.len(), primary: true });
             }
         }
 
@@ -244,7 +255,7 @@ pub(crate) fn expand_snippet(source: &str) -> Snippet {
                                 }
                             }
                             let end = self.out.len();
-                            self.stops.push((index, start, end));
+                            self.stops.push(SnippetStop { index, start, end, primary: true });
                             if index > 0 {
                                 self.values.resize(index + 1, None);
                                 self.values[index] = Some(self.out[start..end].to_owned());
@@ -276,14 +287,21 @@ pub(crate) fn expand_snippet(source: &str) -> Snippet {
             if index > 0 {
                 if let Some(Some(text)) = self.values.get(index) {
                     let text = text.clone();
+                    let at = self.out.len();
                     self.out.push_str(&text);
+                    self.stops.push(SnippetStop {
+                        index,
+                        start: at,
+                        end: self.out.len(),
+                        primary: false,
+                    });
                     return;
                 }
                 self.values.resize(index + 1, None);
                 self.values[index] = Some(String::new());
             }
             let at = self.out.len();
-            self.stops.push((index, at, at));
+            self.stops.push(SnippetStop { index, start: at, end: at, primary: true });
         }
     }
 
@@ -297,11 +315,11 @@ pub(crate) fn expand_snippet(source: &str) -> Snippet {
     let Parser { out, stops, .. } = parser;
     let selection = stops
         .iter()
-        .filter(|(index, _, _)| *index > 0)
-        .min_by_key(|(index, _, _)| *index)
-        .or_else(|| stops.iter().find(|(index, _, _)| *index == 0))
-        .map(|(_, start, end)| (*start, *end));
-    Snippet { text: out, selection }
+        .filter(|stop| stop.index > 0 && stop.primary)
+        .min_by_key(|stop| stop.index)
+        .or_else(|| stops.iter().find(|stop| stop.index == 0))
+        .map(|stop| (stop.start, stop.end));
+    Snippet { text: out, selection, stops }
 }
 
 /// Plain text for a completion: format 2 snippets expand, format 1 text is already final.
@@ -310,7 +328,7 @@ pub(crate) fn expand_completion(insert: &str, format: u64) -> Snippet {
         expand_snippet(insert)
     } else {
         let caret = insert.len();
-        Snippet { text: insert.to_owned(), selection: Some((caret, caret)) }
+        Snippet { text: insert.to_owned(), selection: Some((caret, caret)), stops: Vec::new() }
     }
 }
 
