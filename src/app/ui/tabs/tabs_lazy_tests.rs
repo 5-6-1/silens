@@ -103,3 +103,27 @@ fn a_big_shell_keeps_the_read_it_scheduled() {
     app.activate(0);
     assert!(app.state[0].view.pending_load.is_some(), "activating must keep the read too");
 }
+
+#[test]
+fn a_restored_tab_with_the_removed_read_only_choice_comes_back_as_default() {
+    let dir = std::env::temp_dir().join("jo-lazy-stale-choice");
+    std::fs::create_dir_all(&dir).expect("dir");
+    let note = dir.join("note.txt");
+    std::fs::write(&note, "hello\n").expect("write");
+    let mut app = App::new();
+    app.settings.session = vec![crate::app::edit::session_line::format_session_line(
+        &note,
+        Mode::View,
+        "只读",
+        "只读",
+    )];
+    app.restore_session();
+    assert_eq!(
+        crate::configure::CONFIGURES[app.resolved_config()].name(),
+        "默认",
+        "the removed read-only configuration falls back to the default one"
+    );
+    assert_eq!(app.state[0].file.forced_read_only, crate::ForcedReadOnly::None);
+    assert!(!app.is_read_only(), "the old configuration name must not invent a guard or parameter");
+    assert_eq!(text_of(&app, 0), "hello\n");
+}
