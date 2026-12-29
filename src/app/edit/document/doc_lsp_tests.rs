@@ -58,10 +58,10 @@ fn a_rename_batch_hits_the_original_offsets_and_is_one_undo_step() {
 #[test]
 fn a_rename_batch_keeps_an_open_insert_session_open() {
     let mut doc = doc("one two one");
-    doc.session(true);
+    doc.begin_session();
     assert!(doc.apply_lsp_edits(&[(0, 3, "1".to_owned()), (8, 11, "1".to_owned())]));
     assert!(doc.session_open(), "the caller still owns its explicit undo session");
-    doc.session(false);
+    doc.end_session();
     assert_eq!(&*doc.text(), "1 two 1");
     assert!(doc.undo());
     assert_eq!(&*doc.text(), "one two one");

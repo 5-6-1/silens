@@ -132,7 +132,11 @@ impl App {
                 return;
             };
             let (from, to) = (doc.char_of_byte(start), doc.char_of_byte(end));
-            doc.replace_range(from, to, &replacement);
+            let _ = doc.commit_current(&[crate::app::doc::TextEdit::new(
+                from,
+                to,
+                replacement.as_str(),
+            )]);
             let left = doc.find(&query, case).len();
             if let Some(state) = self.state.get_mut(index) {
                 state.edit.dirty = true;
@@ -161,9 +165,7 @@ impl App {
             let whole = model.text().to_string();
             let rebuilt = spliced(&whole, &hits, &replacement);
             let len = model.len();
-            model.session(true);
-            model.replace_range(0, len, &rebuilt);
-            model.session(false);
+            let _ = model.commit_current(&[crate::app::doc::TextEdit::new(0, len, rebuilt)]);
             if let Some(state) = self.state.get_mut(index) {
                 state.edit.dirty = true;
             }

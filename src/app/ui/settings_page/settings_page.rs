@@ -98,9 +98,7 @@ impl App {
             return false;
         }
         let end = editor.len();
-        editor.session(true);
-        editor.replace_range(0, end, &text);
-        editor.session(false);
+        let _ = editor.commit_current(&[crate::app::doc::TextEdit::new(0, end, text)]);
         let revision = editor.revision();
         state.edit.dirty = true;
         state.edit.hash_job = None;

@@ -260,9 +260,9 @@ fn confirmed_live_rename_undo_and_redo_cover_the_tab_and_other_file_together() {
     app.mode = crate::Mode::Edit;
     let after = "fn new_name() {}\n".to_owned();
     let doc = app.state[0].edit.editor.as_mut().unwrap();
-    doc.session(true);
+    doc.begin_session();
     assert!(doc.apply_lsp_edits(&[(3, 11, "new_name".to_owned())]));
-    doc.session(false);
+    doc.end_session();
     app.note_edit_changed(0);
 
     let edit = edit_for(&second, line_edit("fn old_name", "fn new_name"));

@@ -25,7 +25,7 @@ pub(crate) fn handle_keys(app: &mut App, ctx: &Context) -> bool {
             && let Some(doc) = app.state.get_mut(index).and_then(|state| state.edit.editor.as_mut())
             && session.owns_undo()
         {
-            doc.session(false);
+            doc.end_session();
         }
     }
     if app.lsp.snippet.is_none() {

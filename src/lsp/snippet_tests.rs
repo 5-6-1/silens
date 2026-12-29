@@ -100,7 +100,7 @@ fn an_owned_undo_group_keeps_separate_keystrokes_in_one_step() {
     assert!(session.type_text(&mut doc, "b"));
     assert!(session.type_text(&mut doc, "ar"));
     assert_eq!(doc.text().as_ref(), "let bar = bar; // bar");
-    doc.session(false);
+    doc.end_session();
     assert!(doc.undo());
     assert_eq!(doc.text().as_ref(), original);
 }

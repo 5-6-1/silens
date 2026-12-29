@@ -51,7 +51,7 @@ pub(super) fn accept(app: &mut App, item: &PopupItem, origin: Option<&std::path:
             }
             let changed = doc.apply_lsp_edits(&extras);
             if !changed && snippet.as_ref().is_some_and(|session| session.owns_undo()) {
-                doc.session(false);
+                doc.end_session();
             }
             changed
         });

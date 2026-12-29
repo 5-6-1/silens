@@ -92,7 +92,7 @@ impl SnippetSession {
     /// Keep the accepted completion and every placeholder edit in one undo step.
     pub(crate) fn open_undo(&mut self, doc: &mut Doc) {
         if !doc.session_open() {
-            doc.session(true);
+            doc.begin_session();
             self.owns_undo = true;
         }
     }
@@ -217,7 +217,7 @@ pub(crate) fn finish(app: &mut App) {
     if let Some(doc) = app.state.get_mut(active).and_then(|state| state.edit.editor.as_mut()) {
         doc.move_caret(session.finish_position(), false);
         if session.owns_undo {
-            doc.session(false);
+            doc.end_session();
         }
     }
 }

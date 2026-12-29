@@ -128,7 +128,7 @@ impl Doc {
     }
 
     /// Open or close the undo group an insert session fills.
-    pub(crate) fn session(&mut self, open: bool) {
+    fn session(&mut self, open: bool) {
         if let Body::Rope(editor) = &mut self.body {
             editor.session(open);
         }

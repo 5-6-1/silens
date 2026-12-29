@@ -64,7 +64,7 @@ pub(crate) fn run(
                 // the next typing joins the same undo step and one `u` takes back both.
                 super::helix_macro::record_escape(ui.ctx());
                 super::helix_run::leave_insert(ui.ctx());
-                doc.session(false);
+                doc.end_session();
             }
             super::complete_keys::Action::Nothing => {}
         }

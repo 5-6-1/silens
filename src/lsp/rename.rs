@@ -174,7 +174,7 @@ pub(crate) fn ensure_live(app: &mut App, ctx: &Context) {
     doc.move_caret(primary_site.1, true);
     let owns_session = !doc.session_open();
     if owns_session {
-        doc.session(true);
+        doc.begin_session();
     }
     if let Some(session) = app.lsp.rename.as_mut() {
         session.owns_session = owns_session;
@@ -268,7 +268,7 @@ fn cancel(app: &mut App, ctx: &Context) {
     let owns = session.owns_session;
     if let Some(doc) = app.state.get_mut(active).and_then(|state| state.edit.editor.as_mut()) {
         if owns && doc.session_open() {
-            doc.session(false);
+            doc.end_session();
         }
         if changed && owns {
             doc.undo();
@@ -322,7 +322,7 @@ fn confirm(app: &mut App, ctx: &Context) {
         && session.owns_session
         && doc.session_open()
     {
-        doc.session(false);
+        doc.end_session();
     }
     app.note_edit_changed(active);
     let after = active_doc(app).map(|doc| doc.text().into_owned()).unwrap_or_default();

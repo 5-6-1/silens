@@ -78,9 +78,7 @@ impl App {
         let whole = doc.text().to_string();
         let rebuilt = crate::app::find::find::spliced(&whole, &hits, text);
         let len = doc.len();
-        doc.session(true);
-        doc.replace_range(0, len, &rebuilt);
-        doc.session(false);
+        let _ = doc.commit_current(&[crate::app::doc::TextEdit::new(0, len, rebuilt)]);
         if let Some(state) = self.state.get_mut(active) {
             state.edit.dirty = true;
             state.view.edit_pending = true;
