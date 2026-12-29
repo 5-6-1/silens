@@ -11,7 +11,7 @@ fn every_configuration_carries_the_view_settings_it_needs() {
     // image page need no default of their own. Markdown and Settings carry the outline switch.
     for (index, values) in config_defaults().iter().enumerate() {
         let name = CONFIGURES[index].name();
-        for key in ["size", "font", "wrap"] {
+        for key in ["size", "font", "wrap", "readonly"] {
             assert!(!values.contains_key(key), "{name} still carries a {key}");
         }
         let declared = CONFIGURES[index].parameters();

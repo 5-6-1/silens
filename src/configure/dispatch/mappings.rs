@@ -109,6 +109,11 @@ impl Mappings {
                 // Parameter keys are `&'static str` in the registry, so a mapping may only
                 // name parameters its engine actually declares.
                 match declared.iter().find(|parameter| parameter.key == key) {
+                    Some(_) if key == super::READONLY_PARAMETER.key => {
+                        warnings.push(format!(
+                            "suffix `{suffix}`: `readonly` is a per-file choice, not a mapping parameter"
+                        ));
+                    }
                     Some(parameter) => {
                         bound.insert(parameter.key, value);
                     }
@@ -221,6 +226,16 @@ mod tests {
         assert!(map.values.is_empty());
         assert!(maps.warnings()[0].contains("not a parameter"), "{:?}", maps.warnings());
     }
+
+    #[test]
+    fn readonly_is_a_per_file_choice_not_a_mapping_parameter() {
+        let maps = Mappings::parse("log.engine = 纯文本\nlog.readonly = 1\nlog.size = 14\n");
+        let map = maps.get(Some("log")).expect("log is mapped");
+        assert_eq!(map.values.get("size"), Some(&14.0), "a real parameter still applies");
+        assert!(!map.values.contains_key("readonly"), "readonly never enters the shared table");
+        assert!(maps.warnings()[0].contains("per-file choice"), "{:?}", maps.warnings());
+    }
+
     #[test]
     fn parameters_without_an_engine_are_reported() {
         let maps = Mappings::parse("log.size = 14\n");

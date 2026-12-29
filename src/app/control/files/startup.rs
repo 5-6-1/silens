@@ -195,7 +195,9 @@ pub(crate) fn rule_values(
     let declared = configure(config).parameters();
     let mut values = configure::ParameterValues::default();
     for (key, value) in rules {
-        if let Some(parameter) = declared.iter().find(|parameter| parameter.key == key) {
+        if key != configure::READONLY_PARAMETER.key
+            && let Some(parameter) = declared.iter().find(|parameter| parameter.key == key)
+        {
             values.insert(parameter.key, *value);
         }
     }
@@ -285,6 +287,14 @@ mod resolve_tests {
             .expect("zoom is declared by 图片");
         assert_eq!(values.get("zoom"), Some(&2.0));
         assert!(!values.contains_key("nonsense"));
+    }
+
+    #[test]
+    fn a_rule_never_makes_a_suffix_read_only() {
+        let mut settings = crate::settings::Settings::default();
+        assert!(settings.set("rule.log.readonly", "1").is_ok());
+        let values = crate::app::startup::rule_values(Some("log"), PLAIN_CONFIG, &settings);
+        assert_eq!(values, None, "readonly is the file's own decision, not a rule's");
     }
 
     #[test]
