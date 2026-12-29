@@ -162,7 +162,7 @@ impl App {
                 .on_hover_text(i18n::t("strip-config-hint"));
             }
             ui.label(egui::RichText::new(right_text).size(11.5).color(theme::text3()));
-            crate::lsp::ui::status_chip(self, ui);
+            self.lsp_status_chip(ui);
             // hx counts the selections on its status line, and `C` can make that more than one.
             // Its own spelling (`helix-term/src/ui/statusline.rs::render_selections`): `1 sel`
             // while there is one, else `2/3 sels` — the primary's place first, the total second.

@@ -10,8 +10,8 @@ impl crate::App {
     /// Draw the active tab through the unified viewer.
     pub(crate) fn viewer_body(&mut self, ui: &mut egui::Ui, editable: bool) {
         let index = self.active;
-        let undo = crate::lsp::workspace_edit::claims_history(self, true);
-        let redo = crate::lsp::workspace_edit::claims_history(self, false);
+        let undo = self.lsp_claims_history(true);
+        let redo = self.lsp_claims_history(false);
         super::session::with(ui.ctx(), |session| {
             session.claims_undo = undo;
             session.claims_redo = redo;
@@ -85,17 +85,7 @@ impl crate::App {
         // Language-server marks for the active file, copied before the tab state is borrowed:
         // the view reads them as paint input and never keeps them past this frame.
         let lsp_path = self.active_path();
-        let diagnostics: Vec<crate::lsp::Diagnostic> = lsp_path
-            .as_deref()
-            .and_then(|path| self.lsp.diagnostics.get(path))
-            .cloned()
-            .unwrap_or_default();
-        let inlays: Vec<crate::lsp::LspInlayHint> = lsp_path
-            .as_deref()
-            .and_then(|path| self.lsp.inlay.get(path))
-            .cloned()
-            .unwrap_or_default();
-        let semantic = self.lsp.semantic_for(lsp_path.as_deref());
+        let (diagnostics, inlays, semantic) = self.lsp_paint_marks(lsp_path.as_deref());
         let palette = crate::theme::active();
         let Some(doc) = self.tabs.get_mut(index) else {
             return;

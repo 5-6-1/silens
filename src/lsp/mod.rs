@@ -14,6 +14,7 @@ mod host_typing;
 pub(crate) mod hover;
 mod lifecycle;
 pub(crate) mod markup;
+mod paint;
 mod popup;
 mod query;
 mod rename;
