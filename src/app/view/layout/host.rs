@@ -49,12 +49,6 @@ impl Host for crate::App {
         Some((from..to, doc.slice(from, to)))
     }
 
-    fn space_action(
-        &mut self, ctx: &egui::Context, action: crate::configure::plain::keys::helix_menu::Action,
-    ) {
-        crate::App::space_action(self, ctx, action);
-    }
-
     fn activate_tab(&mut self, index: usize) {
         self.focus_tab(index.min(self.tabs.len().saturating_sub(1)));
         self.sync_settings_open();
@@ -64,8 +58,12 @@ impl Host for crate::App {
         self.tabs.len()
     }
 
-    fn fold(&mut self, op: crate::app::edit::folds::FoldOp) {
-        crate::App::fold_op(self, op);
+    fn tab_titles(&self) -> Vec<String> {
+        self.tabs.iter().map(|tab| tab.name().to_owned()).collect()
+    }
+
+    fn active_path(&self) -> Option<std::path::PathBuf> {
+        crate::App::active_path(self)
     }
 
     fn plain_text_body(&mut self, ui: &mut egui::Ui) {

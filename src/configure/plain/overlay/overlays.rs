@@ -16,7 +16,7 @@ pub(crate) fn draw(ui: &egui::Ui, host: &mut dyn Host) {
     // arrows, Enter and Escape while it is up.
     if let Some(mut menu) = super::keys::helix_run::menu(ui.ctx()) {
         match super::keys::helix_menu::show(ui.ctx(), &mut menu) {
-            Some(action) => host.space_action(ui.ctx(), action),
+            Some(action) => super::keys::helix_space::run(ui.ctx(), host, action),
             None => super::keys::helix_run::set_menu(ui.ctx(), menu),
         }
     }
@@ -39,7 +39,7 @@ pub(crate) fn draw(ui: &egui::Ui, host: &mut dyn Host) {
     }
     // `z c` / `z o` / `z a` / `z M` / `z R`: the folds are the tab's, so the host applies them.
     if let Some(op) = super::keys::helix_fold::take(ui.ctx()) {
-        host.fold(op);
+        host.apply(crate::Action::Fold(op), ui.ctx());
     }
     // A jump out of `Ctrl-o` / `Ctrl-i` can land in another tab, and tabs are the host's.
     super::keys::helix_jump::set_tab(ui.ctx(), host.index());

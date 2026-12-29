@@ -47,17 +47,17 @@ pub(crate) trait Host {
     /// and the text that span holds. `None` when there is no editable document to write into.
     fn selection(&self) -> Option<(std::ops::Range<usize>, String)>;
 
-    /// Carry out the row a prefix card chose.
-    fn space_action(&mut self, ctx: &egui::Context, action: super::plain::keys::helix_menu::Action);
-
     /// Make the tab at `index` the one the window shows, clamped to the tabs that exist.
     fn activate_tab(&mut self, index: usize);
 
     /// How many tabs the window has.
     fn tab_count(&self) -> usize;
 
-    /// Fold or open the blocks around the caret, the way hx's `z` keys do.
-    fn fold(&mut self, op: crate::app::edit::folds::FoldOp);
+    /// The names of the tabs the window shows, in tab order.
+    fn tab_titles(&self) -> Vec<String>;
+
+    /// The active tab's file path, when it has one on disk.
+    fn active_path(&self) -> Option<std::path::PathBuf>;
 
     /// Draw the plain text body, read-only when the frame says the side is not editable.
     ///

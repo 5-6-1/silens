@@ -64,6 +64,7 @@ impl App {
             Action::Cut => self.copy_selection(ctx, true),
             Action::Paste => self.paste_from_clipboard(),
             Action::FoldBlock => self.fold_at_caret(),
+            Action::Fold(op) => self.fold_op(op),
             Action::UnfoldAll => self.unfold_all(),
             Action::Wrap => {
                 // Wrapping belongs to the window: the toolbar, the view menu and the sheet all

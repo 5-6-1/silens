@@ -1,6 +1,8 @@
 //! Commands shared by menus, shortcuts, and the right-click list. `App::apply` dispatches these;
 //! some view-menu controls still call `App` methods directly.
 
+use crate::app::edit::folds::FoldOp;
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Action {
     NewFile,
@@ -28,6 +30,8 @@ pub(crate) enum Action {
     Paste,
     SelectAll,
     FoldBlock,
+    /// A helix `z` fold key, carried out on the caret's block.
+    Fold(FoldOp),
     UnfoldAll,
     Wrap,
     Find,
