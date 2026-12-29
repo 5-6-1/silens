@@ -138,3 +138,15 @@ fn language_rows_are_only_offered_while_the_server_is_ready() {
         assert!(with[..extra].iter().any(|(action, _)| *action == expected));
     }
 }
+
+#[test]
+fn semantic_menu_availability_lives_in_the_installed_session() {
+    let ctx = egui::Context::default();
+    super::publish(&ctx, super::SemanticMenu { ready: true, has_selection: true });
+    let published = super::semantic_state(&ctx);
+    assert!(published.ready && published.has_selection);
+
+    crate::configure::plain::session::install(&ctx, Default::default());
+    let fresh = super::semantic_state(&ctx);
+    assert!(!fresh.ready && !fresh.has_selection, "another tab starts with no language rows");
+}

@@ -13,6 +13,7 @@
 //! same lock twice.
 
 use crate::app::edit::folds::FoldOp;
+use crate::app::ui::context_menu::SemanticMenu;
 use crate::configure::plain::keys::helix::{Helix, Range};
 use crate::configure::plain::keys::helix_burst::Burst;
 use crate::configure::plain::keys::helix_jump::Jumps;
@@ -94,6 +95,8 @@ pub(crate) struct PlainSession {
     pub(crate) claims_redo: bool,
     /// A whole-workspace undo (`true`) or redo (`false`) step requested by this tab's key layer.
     pub(crate) history_request: Option<bool>,
+    /// Language features the active editor can offer in its right-click menu.
+    pub(crate) lsp_menu: SemanticMenu,
 }
 
 fn slot() -> egui::Id {

@@ -11,14 +11,12 @@ pub(crate) struct SemanticMenu {
 }
 
 pub(crate) fn semantic_state(ctx: &egui::Context) -> SemanticMenu {
-    ctx.data(|data| {
-        data.get_temp::<SemanticMenu>(egui::Id::unique("silens/lsp-menu")).unwrap_or_default()
-    })
+    crate::configure::plain::session::with(ctx, |session| session.lsp_menu)
 }
 
 /// Publish this frame's availability before the editor is painted.
 pub(crate) fn publish(ctx: &egui::Context, state: SemanticMenu) {
-    ctx.data_mut(|data| data.insert_temp(egui::Id::unique("silens/lsp-menu"), state));
+    crate::configure::plain::session::with(ctx, |session| session.lsp_menu = state);
 }
 
 pub(crate) const SEMANTIC: &[(Glyph, &str, &str, Action)] = &[
