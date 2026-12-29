@@ -49,3 +49,18 @@ fn an_empty_frame_keeps_a_held_escape() {
     assert!(escape);
     assert!(!helix_burst::pending(&ctx));
 }
+
+#[test]
+fn a_named_key_does_not_linger_into_the_next_burst() {
+    let ctx = ctx();
+    let (chars, escape, enter, backspace) = helix_burst::next(&ctx, Vec::new(), true, true, true);
+    assert!(chars.is_empty());
+    assert!(escape && enter && backspace);
+    assert!(!helix_burst::pending(&ctx));
+    let (chars, escape, enter, backspace) = helix_burst::next(&ctx, vec!['a'], false, false, false);
+    assert_eq!(chars, vec!['a']);
+    assert!(
+        !escape && !enter && !backspace,
+        "the next frame's text does not inherit old named keys"
+    );
+}

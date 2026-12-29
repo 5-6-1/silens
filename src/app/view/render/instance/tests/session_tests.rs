@@ -163,3 +163,40 @@ fn each_tab_keeps_its_own_helix_mode_prompt_and_card() {
     assert!(helix_run::menu(&ctx).is_some_and(|menu| menu.is_goto()));
     app.close_plain_session(&ctx, Some(owner));
 }
+
+#[test]
+fn a_pending_burst_belongs_to_its_own_tab() {
+    use crate::configure::plain::keys::helix_burst;
+
+    let ctx = egui::Context::default();
+    let mut app = crate::App::new();
+    app.open(fixture("burst-first.txt", "alpha"));
+    let first = app.active;
+    app.choose_config(plain_config());
+    let owner = app.open_plain_session(&ctx).expect("the plain body lends a session");
+    let (one, ..) = helix_burst::next(&ctx, vec!['g', 'w'], false, false, false);
+    assert_eq!(one, vec!['g'], "only the first press of a burst is resolved now");
+    assert!(helix_burst::pending(&ctx), "the rest waits for the next pass");
+    app.close_plain_session(&ctx, Some(owner));
+
+    app.open(fixture("burst-second.txt", "beta"));
+    let second = app.active;
+    app.choose_config(plain_config());
+    let owner = app.open_plain_session(&ctx).expect("the plain body lends a session");
+    assert!(
+        !helix_burst::pending(&ctx),
+        "the second tab starts without the first tab's queued keys"
+    );
+    helix_burst::next(&ctx, vec!['x'], false, false, false);
+    assert!(!helix_burst::pending(&ctx));
+    app.close_plain_session(&ctx, Some(owner));
+
+    app.focus_tab(first);
+    let owner = app.open_plain_session(&ctx).expect("the first tab still has its instance");
+    assert!(helix_burst::pending(&ctx), "the first tab's burst is still waiting");
+    let (rest, ..) = helix_burst::next(&ctx, vec![], false, false, false);
+    assert_eq!(rest, vec!['w'], "its next press resumes where it stopped");
+    assert!(!helix_burst::pending(&ctx));
+    app.close_plain_session(&ctx, Some(owner));
+    app.focus_tab(second);
+}

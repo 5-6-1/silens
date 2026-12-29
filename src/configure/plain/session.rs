@@ -13,7 +13,10 @@
 //! same lock twice.
 
 use crate::configure::plain::keys::helix::{Helix, Range};
+use crate::configure::plain::keys::helix_burst::Burst;
+use crate::configure::plain::keys::helix_macro::Macros;
 use crate::configure::plain::keys::helix_menu::Menu;
+use crate::configure::plain::keys::helix_repeat::Last;
 use crate::configure::plain::keys::helix_search;
 
 /// State the plain key layer keeps for one open tab between frames.
@@ -29,6 +32,12 @@ pub(crate) struct PlainSession {
     pub(crate) search: helix_search::State,
     /// The prefix card that is open this frame, if any.
     pub(crate) menu: Option<Menu>,
+    /// The motion `Alt-.` would run again, once one has run in this tab.
+    pub(crate) repeat: Option<Last>,
+    /// Macro recording and the registers currently replaying.
+    pub(crate) macros: Macros,
+    /// The presses of a burst that still wait for the next pass.
+    pub(crate) burst: Burst,
 }
 
 fn slot() -> egui::Id {

@@ -6,6 +6,7 @@
 //! `w` / `b` / `e` cannot be repeated and neither can `h` / `j` / `k` / `l`.
 
 use super::helix::{Motion, Step};
+use crate::configure::plain::session;
 
 /// The motion a repeat would run, with the count it ran with and whether it extended.
 #[derive(Clone, Copy)]
@@ -15,15 +16,11 @@ pub(crate) struct Last {
     pub(crate) extend: bool,
 }
 
-fn state_id() -> egui::Id {
-    egui::Id::unique("silens/helix-repeat")
-}
-
 /// Keeps the motion for `Alt-.`. hx keeps it after a repeat as well, so the last motion survives
 /// being re-run.
 pub(crate) fn remember(ctx: &egui::Context, motion: Motion, count: usize, extend: bool) {
-    ctx.data_mut(|data| {
-        data.insert_temp(state_id(), Last { motion, count, extend });
+    session::with(ctx, |session| {
+        session.repeat = Some(Last { motion, count, extend });
     });
 }
 
@@ -41,7 +38,7 @@ pub(crate) fn remember_step(ctx: &egui::Context, step: &Step) {
 
 /// The stored motion, if a repeat has one to run.
 pub(crate) fn last(ctx: &egui::Context) -> Option<Last> {
-    ctx.data(|data| data.get_temp::<Last>(state_id()))
+    session::with(ctx, |session| session.repeat)
 }
 
 /// Runs the stored motion `repeat` times, the way hx re-runs it once per count. The stored count

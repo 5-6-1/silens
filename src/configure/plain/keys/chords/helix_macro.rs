@@ -18,13 +18,10 @@ use super::helix::{Helix, Key, Mode, Range};
 use super::helix_register::Registers;
 use super::helix_run::set_message;
 use crate::app::doc::TextEdit;
+use crate::configure::plain::session;
 
 /// How a named key is written into a register, hx's `<Esc>` spelling.
 const ESCAPE: &str = "<Esc>";
-
-fn state_id() -> egui::Id {
-    egui::Id::unique("silens/helix-macros")
-}
 
 /// What is being recorded right now, and which registers are replaying.
 #[derive(Clone, Default)]
@@ -35,11 +32,11 @@ pub(crate) struct Macros {
 }
 
 fn read(ctx: &egui::Context) -> Macros {
-    ctx.data(|data| data.get_temp::<Macros>(state_id()).unwrap_or_default())
+    session::with(ctx, |session| session.macros.clone())
 }
 
 fn write(ctx: &egui::Context, macros: Macros) {
-    ctx.data_mut(|data| data.insert_temp(state_id(), macros));
+    session::with(ctx, |session| session.macros = macros);
 }
 
 /// The text a recording turns into: characters as themselves, `Escape` as `<Esc>`.
