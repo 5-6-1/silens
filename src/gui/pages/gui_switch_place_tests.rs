@@ -13,8 +13,8 @@ fn long_text() -> String {
 }
 
 /// The 0-based rows the last frame drew, read from the frame's own snapshot.
-fn drawn_rows(ctx: &egui::Context) -> Vec<usize> {
-    let text = crate::app::view_snapshot::json(ctx);
+fn drawn_rows(app: &crate::App) -> Vec<usize> {
+    let text = app.view_report();
     let mut rows = Vec::new();
     for line in text.lines().filter(|line| line.starts_with('{')) {
         let Ok(value) = serde_json::from_str::<serde_json::Value>(line.trim_end_matches(','))
@@ -37,7 +37,7 @@ fn a_jump_to_a_far_line_puts_that_line_on_the_screen() {
     // One frame applies the move, the next one is the state the reader looks at.
     frame(&ctx, &mut app, Vec::new());
     frame(&ctx, &mut app, Vec::new());
-    let rows = drawn_rows(&ctx);
+    let rows = drawn_rows(&app);
     assert!(
         rows.iter().any(|row| (290..=310).contains(row)),
         "line 300 should be on the screen after a jump, and the rows were {rows:?}"
@@ -58,7 +58,7 @@ fn a_switch_keeps_the_line_the_reader_was_on() {
     for _ in 0..3 {
         frame(&ctx, &mut app, Vec::new());
     }
-    let rows = drawn_rows(&ctx);
+    let rows = drawn_rows(&app);
     assert!(
         rows.iter().any(|row| (290..=310).contains(row)),
         "a switch must not move the reader, and the rows were {rows:?}"
@@ -88,7 +88,7 @@ fn coming_back_from_a_page_lands_on_the_same_line() {
     for _ in 0..4 {
         frame(&ctx, &mut app, Vec::new());
     }
-    let rows = drawn_rows(&ctx);
+    let rows = drawn_rows(&app);
     assert!(
         rows.iter().any(|row| (290..=310).contains(row)),
         "coming back to plain text must keep line 300 on the screen, and the rows were {rows:?}"

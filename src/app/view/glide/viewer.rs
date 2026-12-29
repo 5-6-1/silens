@@ -290,7 +290,7 @@ pub(crate) fn view(
     }
     // What this frame put on the rows, for `--cmd view` to read back: the same mapping and the
     // same ranges the painters above used, so a script can assert the screen instead of the model.
-    super::view_snapshot::capture(ui, doc, &canvas, settings, first, last);
+    let snapshot = super::view_snapshot::capture(ui, doc, &canvas, settings, first, last);
     // The completion list hangs under the caret's row: it is about what is not in the document
     // yet, so it floats instead of pushing rows around while it is open.
     let caret_anchor = super::viewer_anchor::caret_anchor(ui, doc, settings, &canvas, &font);
@@ -335,6 +335,7 @@ pub(crate) fn view(
         long_row,
         caret_anchor,
         pointer_hover,
+        snapshot,
     )
 }
 

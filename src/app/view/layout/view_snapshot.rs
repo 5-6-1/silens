@@ -4,7 +4,7 @@
 //! on each visible row, which parts of it are selected, where the primary cursor is and where the
 //! other cursors are — so a drawing bug can be asserted instead of argued about. It is built from
 //! the same mapping and geometry the painters use, so it describes the screen, not the model.
-//! `capture` runs on every frame of the text view; `json()` is read on demand by `--cmd view`.
+//! The report belongs to the tab that painted it; `--cmd view` reads the active tab's report.
 
 use super::coords::{Column, Row as DocRow, Visual};
 use super::doc::Doc;
@@ -42,27 +42,94 @@ pub(crate) struct Snapshot {
     pub(crate) mode: &'static str,
 }
 
-fn id() -> egui::Id {
-    egui::Id::unique("silens/view")
+/// What a tab's last frame painted, owned by that tab.
+pub(crate) struct Report {
+    page: String,
+    snapshot: Option<Snapshot>,
 }
 
-fn page_id() -> egui::Id {
-    egui::Id::unique("silens/view-page")
+impl Default for Report {
+    fn default() -> Self {
+        Self { page: i18n::t("page-text"), snapshot: None }
+    }
 }
 
-/// Name the page the frame is about to draw.
-///
-/// A rendered page paints rows no text snapshot can describe, so the rows of the text tab that
-/// was there before are dropped: `--cmd view` on a table used to hand back a picture of a
-/// different document, which is worse than no picture.
-pub(crate) fn note_page(ctx: &egui::Context, page: &str) {
-    ctx.data_mut(|data| {
-        let changed = data.get_temp::<String>(page_id()).as_deref() != Some(page);
-        data.insert_temp(page_id(), page.to_owned());
-        if changed {
-            data.remove::<Snapshot>(id());
+impl Report {
+    /// Name the page the frame is about to draw.
+    ///
+    /// A rendered page paints rows no text snapshot can describe, so the rows of the text tab that
+    /// was there before are dropped: `--cmd view` on a table used to hand back a picture of a
+    /// different document, which is worse than no picture.
+    pub(crate) fn note_page(&mut self, page: &str) {
+        if self.page != page {
+            self.page = page.to_owned();
+            self.snapshot = None;
         }
-    });
+    }
+
+    /// Record what this frame painted on the text view.
+    pub(crate) fn record(&mut self, snapshot: Snapshot) {
+        self.snapshot = Some(snapshot);
+    }
+
+    /// The snapshot as JSON, one object per line so a reader can grep it.
+    pub(crate) fn json(&self) -> String {
+        let page = self.page.as_str();
+        let Some(snapshot) = &self.snapshot else {
+            if page != i18n::t("page-text") {
+                return format!("{{\"page\":{},\"rows\":[]}}\n", serde_text(page));
+            }
+            return "error: no frame has been drawn yet\n".to_owned();
+        };
+        let mut out = String::new();
+        out.push_str(&format!(
+            "{{\"page\":{},\"mode\":\"{}\",\"row_h\":{},\"caret\":{},\"rows\":[\n",
+            serde_text(page),
+            snapshot.mode,
+            snapshot.row_h,
+            match snapshot.caret {
+                Some((line, column, visual, y)) => format!(
+                    "{{\"line\":{},\"column\":{},\"visual\":{},\"y\":{y:.1}}}",
+                    line + 1,
+                    column + 1,
+                    visual
+                ),
+                None => "null".to_owned(),
+            }
+        ));
+        for (index, line) in snapshot.lines.iter().enumerate() {
+            let spans: Vec<String> = line
+                .spans
+                .iter()
+                .map(|span| {
+                    format!(
+                        "{{\"kind\":\"{}\",\"start\":{},\"end\":{}}}",
+                        span.kind, span.start, span.end
+                    )
+                })
+                .collect();
+            out.push_str(&format!(
+                "{{\"visual\":{},\"line\":{},\"text\":{},\"spans\":[{}]}}{}\n",
+                line.visual,
+                line.doc_line + 1,
+                serde_text(&line.text),
+                spans.join(","),
+                if index + 1 == snapshot.lines.len() { "" } else { "," }
+            ));
+        }
+        out.push_str("]}\n");
+        out
+    }
+}
+
+impl crate::App {
+    /// `--cmd view` for the active tab: the frame that tab painted last.
+    pub(crate) fn view_report(&self) -> String {
+        self.state.get(self.active).map_or_else(
+            || "error: no frame has been drawn yet\n".to_owned(),
+            |state| state.view.report.json(),
+        )
+    }
 }
 
 /// The character a range's cursor sits on, hx's `Range::cursor`.
@@ -86,7 +153,7 @@ fn reach(doc: &Doc, line: usize, start: usize, end: usize, width: usize) -> Opti
 pub(crate) fn capture(
     ui: &egui::Ui, doc: &Doc, canvas: &Canvas, settings: &ViewSettings<'_>, first: Visual,
     last: Visual,
-) {
+) -> Snapshot {
     let mut snapshot = Snapshot {
         row_h: canvas.row_h,
         mode: match super::helix_run::current_mode(ui.ctx()) {
@@ -142,57 +209,7 @@ pub(crate) fn capture(
         }
         snapshot.lines.push(Line { visual, doc_line: line, text, spans });
     }
-    ui.ctx().data_mut(|data| data.insert_temp(id(), snapshot));
-}
-
-/// The snapshot as JSON, one object per line so a reader can grep it.
-pub(crate) fn json(ctx: &egui::Context) -> String {
-    let page =
-        ctx.data(|data| data.get_temp::<String>(page_id())).unwrap_or_else(|| i18n::t("page-text"));
-    let Some(snapshot) = ctx.data(|data| data.get_temp::<Snapshot>(id())) else {
-        if page != i18n::t("page-text") {
-            return format!("{{\"page\":{},\"rows\":[]}}\n", serde_text(&page));
-        }
-        return "error: no frame has been drawn yet\n".to_owned();
-    };
-    let mut out = String::new();
-    out.push_str(&format!(
-        "{{\"page\":{},\"mode\":\"{}\",\"row_h\":{},\"caret\":{},\"rows\":[\n",
-        serde_text(&page),
-        snapshot.mode,
-        snapshot.row_h,
-        match snapshot.caret {
-            Some((line, column, visual, y)) => format!(
-                "{{\"line\":{},\"column\":{},\"visual\":{},\"y\":{y:.1}}}",
-                line + 1,
-                column + 1,
-                visual
-            ),
-            None => "null".to_owned(),
-        }
-    ));
-    for (index, line) in snapshot.lines.iter().enumerate() {
-        let spans: Vec<String> = line
-            .spans
-            .iter()
-            .map(|span| {
-                format!(
-                    "{{\"kind\":\"{}\",\"start\":{},\"end\":{}}}",
-                    span.kind, span.start, span.end
-                )
-            })
-            .collect();
-        out.push_str(&format!(
-            "{{\"visual\":{},\"line\":{},\"text\":{},\"spans\":[{}]}}{}\n",
-            line.visual,
-            line.doc_line + 1,
-            serde_text(&line.text),
-            spans.join(","),
-            if index + 1 == snapshot.lines.len() { "" } else { "," }
-        ));
-    }
-    out.push_str("]}\n");
-    out
+    snapshot
 }
 
 /// A JSON string, escaped enough for a row of text.

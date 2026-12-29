@@ -88,6 +88,8 @@ pub(crate) struct TabView {
     pub(crate) render_offset: f32,
     /// The eased thickness of this tab's scrollbars, so a bar grows toward the pointer.
     pub(crate) scroll_look: crate::app::view::scroll_look::Look,
+    /// What this tab's last frame painted, for `--cmd view`.
+    pub(crate) report: crate::app::view::view_snapshot::Report,
     /// The row the view last followed the caret to, so it does not fight the wheel.
     pub(crate) followed_caret: usize,
     /// When this tab's caret was last woken, so it blinks on the beat every editor uses.

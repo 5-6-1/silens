@@ -17,7 +17,7 @@ fn the_view_snapshot_reports_the_place_the_caret_is_drawn() {
         for ch in keys.chars() {
             frame(&ctx, &mut app, vec![Event::Text(ch.to_string())]);
         }
-        let report = crate::app::view_snapshot::json(&ctx);
+        let report = app.view_report();
         assert!(report.contains("\"rows\""), "the snapshot is drawn: {report}");
         let doc = app.state[0].edit.editor.as_ref().expect("an editor");
         // hx's cursor cell, not the range's exclusive end: a forward range stops before its head,

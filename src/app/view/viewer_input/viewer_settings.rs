@@ -120,6 +120,8 @@ pub(crate) struct ViewOutcome {
     pub(crate) caret_anchor: Option<egui::Pos2>,
     /// The word character under a resting pointer, when the editor may show language hovers.
     pub(crate) pointer_hover: Option<crate::lsp::hover::PointerHover>,
+    /// What this frame painted on the text view, for `--cmd view` to read back.
+    pub(crate) snapshot: crate::app::view::view_snapshot::Snapshot,
 }
 
 impl ViewOutcome {
@@ -129,6 +131,7 @@ impl ViewOutcome {
         changed: bool, offset: f32, x_offset: f32, fold_toggle: Option<usize>,
         menu: Option<crate::Action>, wrap: super::wrap_hold::Phase, long_row: Option<usize>,
         caret_anchor: Option<egui::Pos2>, pointer_hover: Option<crate::lsp::hover::PointerHover>,
+        snapshot: crate::app::view::view_snapshot::Snapshot,
     ) -> Self {
         Self {
             changed,
@@ -140,6 +143,7 @@ impl ViewOutcome {
             long_row,
             caret_anchor,
             pointer_hover,
+            snapshot,
         }
     }
 }

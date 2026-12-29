@@ -39,7 +39,7 @@ impl App {
         }
         // A command changed something on the server's thread: the window has to be told, or it
         // keeps the pixels from before the command.
-        if self.drain_control(ui.ctx()) {
+        if self.drain_control() {
             ui.ctx().request_repaint();
         }
         // Files dragged onto the window open, which is how a reader opens a file in every other

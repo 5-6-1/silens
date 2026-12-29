@@ -260,6 +260,7 @@ impl crate::App {
             inlays: &inlays,
         };
         let outcome = view(ui, doc_state, index, settings);
+        state.view.report.record(outcome.snapshot);
         super::document_node::show(ui, doc_state, path.as_deref());
         state.view.wrap_phase = outcome.wrap;
         // An action picked from the right-click menu, applied after the model is free again.

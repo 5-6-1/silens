@@ -27,12 +27,10 @@ fn text_is_json_escaped() {
 /// A rendered page says what it is instead of handing back the previous text tab's rows.
 #[test]
 fn a_rendered_page_names_itself_and_keeps_no_rows() {
-    let ctx = egui::Context::default();
-    ctx.data_mut(|data| {
-        data.insert_temp(id(), Snapshot { row_h: 12.0, ..Snapshot::default() });
-    });
-    note_page(&ctx, "表格");
-    let answer = json(&ctx);
+    let mut report = Report::default();
+    report.record(Snapshot { row_h: 12.0, ..Snapshot::default() });
+    report.note_page("表格");
+    let answer = report.json();
     assert!(answer.contains(r#""page":"表格""#), "the page is named: {answer}");
     assert!(!answer.contains(r#""rows":[{""#), "no rows are invented: {answer}");
 }
@@ -40,12 +38,25 @@ fn a_rendered_page_names_itself_and_keeps_no_rows() {
 /// Naming the same page twice keeps the frame that was captured under it.
 #[test]
 fn the_same_page_keeps_its_frame() {
-    let ctx = egui::Context::default();
-    note_page(&ctx, "文本");
-    ctx.data_mut(|data| {
-        data.insert_temp(id(), Snapshot { row_h: 12.0, ..Snapshot::default() });
-    });
-    note_page(&ctx, "文本");
-    let answer = json(&ctx);
+    let mut report = Report::default();
+    let text = i18n::t("page-text");
+    report.note_page(&text);
+    report.record(Snapshot { row_h: 12.0, ..Snapshot::default() });
+    report.note_page(&text);
+    let answer = report.json();
     assert!(answer.contains(r#""rows":["#), "the frame is still there: {answer}");
+}
+
+/// One tab's frame is never handed back for another tab.
+#[test]
+fn each_tab_keeps_its_own_frame() {
+    let mut one = Report::default();
+    let two = Report::default();
+    one.record(Snapshot { row_h: 12.0, ..Snapshot::default() });
+    assert!(one.json().contains(r#""rows":["#), "the painted tab has its frame");
+    assert!(
+        two.json().contains("no frame has been drawn"),
+        "the other tab has none: {}",
+        two.json()
+    );
 }
