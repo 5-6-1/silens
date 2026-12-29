@@ -43,7 +43,7 @@ fn rects(draft: &mut Draft, recorder: &mut Recorder) -> Vec<(String, egui::Rect)
                 draft,
                 None,
                 recorder,
-                &mut crate::app::ui::settings_controls::DropdownMemory::default(),
+                &mut crate::app::ui::settings_controls::PageControls::default(),
             );
         });
     });

@@ -10,12 +10,25 @@ struct Draft {
     focused: bool,
 }
 
+/// The in-progress text drafts on one settings page, keyed by row control id.
+#[derive(Default)]
+pub(crate) struct Drafts(std::collections::HashMap<egui::Id, Draft>);
+
 struct Row<'a> {
     label: &'a str,
     show: Option<String>,
     pick: Option<crate::configure::conf::Pick>,
     filter: Option<String>,
     width: f32,
+}
+
+/// The parsed document fields of one text row.
+pub(crate) struct DocumentRow<'a> {
+    pub(crate) line: usize,
+    pub(crate) label: &'a str,
+    pub(crate) show: Option<&'a str>,
+    pub(crate) pick: Option<crate::configure::conf::Pick>,
+    pub(crate) filter: Option<&'a str>,
 }
 
 #[cfg(test)]
@@ -26,7 +39,7 @@ fn draft_id(field: &Field) -> egui::Id {
 /// Draw a free-form text row. Nothing is written until the reader commits the draft.
 #[cfg(test)]
 pub(super) fn text_control(
-    ui: &mut egui::Ui, field: &Field, label: &str, value: &mut String,
+    ui: &mut egui::Ui, drafts: &mut Drafts, field: &Field, label: &str, value: &mut String,
 ) -> bool {
     let id = draft_id(field);
     let row = Row {
@@ -36,39 +49,39 @@ pub(super) fn text_control(
         filter: field.filter_key().map(i18n::t),
         width: if field.pick().is_some() { 240.0 } else { 300.0 },
     };
-    text_row(ui, id, value, &row, |_| false).0
+    text_row(ui, drafts, id, value, &row, |_| false).0
 }
 
 /// A text input from a parsed document node. `show` is only the empty-field placeholder;
 /// `filter` is handed to the file picker as written.
 pub(crate) fn document_control(
-    ui: &mut egui::Ui, line: usize, label: &str, value: &mut String, show: Option<&str>,
-    pick: Option<crate::configure::conf::Pick>, filter: Option<&str>,
+    ui: &mut egui::Ui, drafts: &mut Drafts, value: &mut String, fields: DocumentRow<'_>,
 ) -> bool {
+    let id = egui::Id::unique(("settings-document-text", fields.line));
     let row = Row {
-        label,
-        show: show.map(str::to_owned),
-        pick,
-        filter: filter.map(str::to_owned),
+        label: fields.label,
+        show: fields.show.map(str::to_owned),
+        pick: fields.pick,
+        filter: fields.filter.map(str::to_owned),
         width: 300.0,
     };
-    text_row(ui, egui::Id::unique(("settings-document-text", line)), value, &row, |_| false).0
+    text_row(ui, drafts, id, value, &row, |_| false).0
 }
 
 /// A text row with extra controls drawn inside the same right-aligned line.
 pub(crate) fn document_control_with(
-    ui: &mut egui::Ui, line: usize, label: &str, value: &mut String, width: f32,
-    extra: impl FnOnce(&mut egui::Ui) -> bool,
+    ui: &mut egui::Ui, drafts: &mut Drafts, line: usize, label: &str, value: &mut String,
+    width: f32, extra: impl FnOnce(&mut egui::Ui) -> bool,
 ) -> (bool, bool) {
     let row = Row { label, show: None, pick: None, filter: None, width };
-    text_row(ui, egui::Id::unique(("settings-document-text", line)), value, &row, extra)
+    text_row(ui, drafts, egui::Id::unique(("settings-document-text", line)), value, &row, extra)
 }
 
 fn text_row(
-    ui: &mut egui::Ui, id: egui::Id, value: &mut String, row: &Row<'_>,
+    ui: &mut egui::Ui, drafts: &mut Drafts, id: egui::Id, value: &mut String, row: &Row<'_>,
     extra: impl FnOnce(&mut egui::Ui) -> bool,
 ) -> (bool, bool) {
-    let mut draft = ui.ctx().data(|data| data.get_temp::<Draft>(id)).unwrap_or_default();
+    let mut draft = drafts.0.remove(&id).unwrap_or_default();
     let was_focused = draft.focused;
     if !was_focused {
         draft.text = value.clone();
@@ -149,7 +162,7 @@ fn text_row(
     if reset_caret {
         super::caret_to_end(ui.ctx(), id.with("input"), &draft.text);
     }
-    ui.ctx().data_mut(|data| data.insert_temp(id, draft));
+    drafts.0.insert(id, draft);
     (changed, extra_changed)
 }
 

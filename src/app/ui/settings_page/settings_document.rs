@@ -8,22 +8,22 @@ use crate::configure::conf::{self, Item, Setting, SettingValue};
 use crate::settings::settings::draft::Draft;
 use crate::{i18n, theme};
 
-use super::settings_controls::settings_number::document_control as number;
+use super::settings_controls::settings_number::{NumberRow, document_control as number};
 use super::settings_controls::settings_text::{self, document_control as text_input};
-use super::settings_controls::{DropdownMemory, dropdown};
+use super::settings_controls::{PageControls, dropdown};
 use super::settings_shortcut::{self, Recorder};
 
 /// Draw every section, note and setting of `draft`. Returns true when a control changed it.
 #[cfg(test)]
 pub(crate) fn show(ui: &mut egui::Ui, draft: &mut Draft) -> bool {
-    show_marked(ui, draft, None, &mut Recorder::default(), &mut DropdownMemory::default()).0
+    show_marked(ui, draft, None, &mut Recorder::default(), &mut PageControls::default()).0
 }
 
 /// Draw the document and report where each section heading landed. A pending directory jump
 /// brings that section to the top of the scroll viewport.
 pub(crate) fn show_marked(
     ui: &mut egui::Ui, draft: &mut Draft, jump: Option<usize>, shortcut: &mut Recorder,
-    dropdowns: &mut DropdownMemory,
+    controls: &mut PageControls,
 ) -> (bool, Vec<(usize, egui::Rect)>) {
     let document = draft.document();
     for error in &document.errors {
@@ -68,7 +68,7 @@ pub(crate) fn show_marked(
                     ui.add_space(4.0);
                 }
                 Item::Setting(setting) => {
-                    changed |= setting_row(ui, draft, setting, shortcut, dropdowns);
+                    changed |= setting_row(ui, draft, setting, shortcut, controls);
                     ui.add_space(5.0);
                 }
             }
@@ -100,7 +100,7 @@ fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
 
 fn setting_row(
     ui: &mut egui::Ui, draft: &mut Draft, setting: &Setting, shortcut: &mut Recorder,
-    dropdowns: &mut DropdownMemory,
+    controls: &mut PageControls,
 ) -> bool {
     let mut changed = false;
     let key = setting.key.as_str();
@@ -130,8 +130,13 @@ fn setting_row(
                     setting.max.unwrap_or(1.0e12),
                     setting.step.unwrap_or(1.0),
                 );
-                if number(ui, line, key, &mut number_value, bounds, setting.unit.as_deref(), false)
-                {
+                if number(
+                    ui,
+                    &mut controls.numbers,
+                    line,
+                    &mut number_value,
+                    NumberRow { label: key, bounds, unit: setting.unit.as_deref(), focus: false },
+                ) {
                     changed = draft.set_literal(line, &conf::number_literal(number_value));
                 }
             }
@@ -144,7 +149,15 @@ fn setting_row(
                 ui.horizontal(|ui| {
                     ui.add(egui::Label::new(key).truncate());
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        chosen = dropdown(ui, dropdowns, owner, &current, options, selected, false);
+                        chosen = dropdown(
+                            ui,
+                            &mut controls.dropdown,
+                            owner,
+                            &current,
+                            options,
+                            selected,
+                            false,
+                        );
                     });
                 });
                 if let Some(index) = chosen
@@ -157,12 +170,15 @@ fn setting_row(
                 let mut edited = value.clone();
                 if text_input(
                     ui,
-                    line,
-                    key,
+                    &mut controls.texts,
                     &mut edited,
-                    setting.show.as_deref(),
-                    setting.pick,
-                    setting.filter.as_deref(),
+                    settings_text::DocumentRow {
+                        line,
+                        label: key,
+                        show: setting.show.as_deref(),
+                        pick: setting.pick,
+                        filter: setting.filter.as_deref(),
+                    },
                 ) {
                     changed = draft.set_literal(line, &conf::quote(&edited));
                 }
@@ -176,10 +192,15 @@ fn setting_row(
                     .size()
                     .x;
                 let width = (measured + 24.0).clamp(96.0, 240.0);
-                let (edited_changed, controls_changed) =
-                    settings_text::document_control_with(ui, line, key, &mut edited, width, |ui| {
-                        settings_shortcut::controls(ui, draft, setting, shortcut)
-                    });
+                let (edited_changed, controls_changed) = settings_text::document_control_with(
+                    ui,
+                    &mut controls.texts,
+                    line,
+                    key,
+                    &mut edited,
+                    width,
+                    |ui| settings_shortcut::controls(ui, draft, setting, shortcut),
+                );
                 if edited_changed {
                     changed = draft.set_literal(line, edited.trim());
                 }

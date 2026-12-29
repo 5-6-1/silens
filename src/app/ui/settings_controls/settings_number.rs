@@ -12,10 +12,23 @@ struct Editing {
     focused: bool,
 }
 
+/// The in-progress number drafts on one settings page, keyed by row control id.
+#[derive(Default)]
+pub(crate) struct Drafts(std::collections::HashMap<egui::Id, Editing>);
+
 #[derive(Clone, Copy)]
 struct RowState {
     id: egui::Id,
     whole: bool,
+}
+
+/// The appearance and limits of one number row.
+#[derive(Clone, Copy)]
+pub(crate) struct NumberRow<'a> {
+    pub(crate) label: &'a str,
+    pub(crate) bounds: (f64, f64, f64),
+    pub(crate) unit: Option<&'a str>,
+    pub(crate) focus: bool,
 }
 
 #[cfg(test)]
@@ -59,41 +72,41 @@ fn step_target(current: f64, direction: i32, min: f64, max: f64, step: f64) -> O
 /// Draw a bounded number row and report whether a committed value changed.
 #[cfg(test)]
 pub(super) fn number_control(
-    ui: &mut egui::Ui, field: &Field, label: &str, value: &mut f64, bounds: (f64, f64, f64),
-    focus: bool,
+    ui: &mut egui::Ui, drafts: &mut Drafts, field: &Field, label: &str, value: &mut f64,
+    bounds: (f64, f64, f64), focus: bool,
 ) -> bool {
     let row = RowState { id: editing_id(field), whole: wants_whole(field) };
-    number_row(ui, row, label, value, bounds, field.unit(), focus)
+    let look = NumberRow { label, bounds, unit: field.unit(), focus };
+    number_row(ui, drafts, row, value, look)
 }
 
 /// Draw a configuration-owned numeric parameter with the same input, stepper and validation.
 /// Parameters keep fractional values, so text entry is not restricted to whole numbers.
 #[cfg(test)]
 pub(crate) fn parameter_control(
-    ui: &mut egui::Ui, index: usize, key: &'static str, label: &str, value: &mut f64,
-    bounds: (f64, f64, f64), focus: bool,
+    ui: &mut egui::Ui, drafts: &mut Drafts, index: usize, key: &'static str, value: &mut f64,
+    look: NumberRow<'_>,
 ) -> bool {
     let row =
         RowState { id: egui::Id::unique(("settings-parameter-number", index, key)), whole: false };
-    number_row(ui, row, label, value, bounds, None, focus)
+    number_row(ui, drafts, row, value, look)
 }
 
 /// A numeric control driven by a parsed document node rather than a declared field.
 pub(crate) fn document_control(
-    ui: &mut egui::Ui, line: usize, label: &str, value: &mut f64, bounds: (f64, f64, f64),
-    unit: Option<&str>, focus: bool,
+    ui: &mut egui::Ui, drafts: &mut Drafts, line: usize, value: &mut f64, look: NumberRow<'_>,
 ) -> bool {
     let row = RowState { id: egui::Id::unique(("settings-document-number", line)), whole: false };
-    number_row(ui, row, label, value, bounds, unit, focus)
+    number_row(ui, drafts, row, value, look)
 }
 
 fn number_row(
-    ui: &mut egui::Ui, row: RowState, label: &str, value: &mut f64, bounds: (f64, f64, f64),
-    unit: Option<&str>, focus: bool,
+    ui: &mut egui::Ui, drafts: &mut Drafts, row: RowState, value: &mut f64, look: NumberRow<'_>,
 ) -> bool {
     let RowState { id, whole } = row;
+    let NumberRow { label, bounds, unit, focus } = look;
     let (min, max, step) = bounds;
-    let mut edit = ui.ctx().data(|data| data.get_temp::<Editing>(id)).unwrap_or_default();
+    let mut edit = drafts.0.remove(&id).unwrap_or_default();
     let was_focused = edit.focused;
     if !was_focused {
         edit.text = conf::number_literal(*value);
@@ -225,7 +238,7 @@ fn number_row(
     if let Some(message) = &edit.error {
         ui.colored_label(ui.visuals().error_fg_color, message);
     }
-    ui.ctx().data_mut(|data| data.insert_temp(id, edit));
+    drafts.0.insert(id, edit);
     changed
 }
 

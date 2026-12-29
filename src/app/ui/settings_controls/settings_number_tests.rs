@@ -1,7 +1,8 @@
 //! Number rows commit valid input, refuse the rest inline, and leave the old value in place.
 
 use super::{
-    Editing, editing_id, number_control, parameter_control, parse, range_error, step_target,
+    Drafts, Editing, NumberRow, editing_id, number_control, parameter_control, parse, range_error,
+    step_target,
 };
 use crate::settings::settings::fields::{self, Field, FieldId};
 
@@ -20,7 +21,8 @@ fn key(key: egui::Key) -> egui::Event {
 }
 
 fn frame(
-    ctx: &egui::Context, field: &'static Field, value: &mut f64, events: Vec<egui::Event>,
+    ctx: &egui::Context, drafts: &mut Drafts, field: &'static Field, value: &mut f64,
+    events: Vec<egui::Event>,
 ) -> bool {
     let input = egui::RawInput {
         screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(600.0, 160.0))),
@@ -30,7 +32,7 @@ fn frame(
     };
     let mut changed = false;
     crate::test_frame::run(ctx, input, |ui| {
-        changed = number_control(ui, field, "Font size", value, (6.0, 96.0, 1.0), false);
+        changed = number_control(ui, drafts, field, "Font size", value, (6.0, 96.0, 1.0), false);
     });
     changed
 }
@@ -39,7 +41,9 @@ fn parameter_id() -> egui::Id {
     egui::Id::unique(("settings-parameter-number", 0usize, "zoom"))
 }
 
-fn parameter_frame(ctx: &egui::Context, value: &mut f64, events: Vec<egui::Event>) -> bool {
+fn parameter_frame(
+    ctx: &egui::Context, drafts: &mut Drafts, value: &mut f64, events: Vec<egui::Event>,
+) -> bool {
     let input = egui::RawInput {
         screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(600.0, 160.0))),
         focused: true,
@@ -48,7 +52,14 @@ fn parameter_frame(ctx: &egui::Context, value: &mut f64, events: Vec<egui::Event
     };
     let mut changed = false;
     crate::test_frame::run(ctx, input, |ui| {
-        changed = parameter_control(ui, 0, "zoom", "Zoom", value, (10.0, 400.0, 1.0), false);
+        changed = parameter_control(
+            ui,
+            drafts,
+            0,
+            "zoom",
+            value,
+            NumberRow { label: "Zoom", bounds: (10.0, 400.0, 1.0), unit: None, focus: false },
+        );
     });
     changed
 }
@@ -57,8 +68,12 @@ fn focus(ctx: &egui::Context, field: &Field) {
     ctx.memory_mut(|memory| memory.request_focus(editing_id(field).with("input")));
 }
 
-fn edit(ctx: &egui::Context, field: &Field) -> Editing {
-    ctx.data(|data| data.get_temp::<Editing>(editing_id(field))).unwrap_or_default()
+fn edit(drafts: &Drafts, field: &Field) -> Editing {
+    drafts.0.get(&editing_id(field)).cloned().unwrap_or_default()
+}
+
+fn at(drafts: &Drafts, id: egui::Id) -> Editing {
+    drafts.0.get(&id).cloned().unwrap_or_default()
 }
 
 #[test]
@@ -82,44 +97,45 @@ fn stepping_stops_at_the_declared_bounds_and_clear_enter_replaces_the_value() {
     crate::i18n::with_locale(crate::i18n::Locale::En, || {
         let ctx = egui::Context::default();
         let field = field(FieldId::FontSize);
+        let mut drafts = Drafts::default();
         let mut value = 13.0;
         focus(&ctx, field);
-        frame(&ctx, field, &mut value, Vec::new());
-        assert!(edit(&ctx, field).focused, "the box takes focus before typing");
+        frame(&ctx, &mut drafts, field, &mut value, Vec::new());
+        assert!(edit(&drafts, field).focused, "the box takes focus before typing");
 
         let mut events = vec![key(egui::Key::Backspace), key(egui::Key::Backspace)];
         events.push(egui::Event::Text("27".to_owned()));
-        assert!(!frame(&ctx, field, &mut value, events));
+        assert!(!frame(&ctx, &mut drafts, field, &mut value, events));
         assert_eq!(value, 13.0, "typing alone changes no setting");
-        assert_eq!(edit(&ctx, field).text, "27");
-        assert!(frame(&ctx, field, &mut value, vec![key(egui::Key::Enter)]));
+        assert_eq!(edit(&drafts, field).text, "27");
+        assert!(frame(&ctx, &mut drafts, field, &mut value, vec![key(egui::Key::Enter)]));
         assert_eq!(value, 27.0);
-        assert_eq!(edit(&ctx, field).text, "27");
-        assert_eq!(edit(&ctx, field).error, None);
+        assert_eq!(edit(&drafts, field).text, "27");
+        assert_eq!(edit(&drafts, field).error, None);
 
         let mut events = vec![key(egui::Key::Backspace), key(egui::Key::Backspace)];
         events.push(egui::Event::Text("5".to_owned()));
         focus(&ctx, field);
-        frame(&ctx, field, &mut value, events);
-        assert_eq!(edit(&ctx, field).text, "5");
-        assert!(!frame(&ctx, field, &mut value, vec![key(egui::Key::Enter)]));
+        frame(&ctx, &mut drafts, field, &mut value, events);
+        assert_eq!(edit(&drafts, field).text, "5");
+        assert!(!frame(&ctx, &mut drafts, field, &mut value, vec![key(egui::Key::Enter)]));
         assert_eq!(value, 27.0, "a refused entry keeps the effective value");
-        assert_eq!(edit(&ctx, field).text, "27", "the box shows the restored value");
-        let message = edit(&ctx, field).error.expect("an inline error is kept");
+        assert_eq!(edit(&drafts, field).text, "27", "the box shows the restored value");
+        let message = edit(&drafts, field).error.expect("an inline error is kept");
         assert!(message.contains("6") && message.contains("96"), "{message}");
 
         focus(&ctx, field);
         let mut events = vec![key(egui::Key::Backspace), key(egui::Key::Backspace)];
         events.push(egui::Event::Text("30".to_owned()));
-        assert!(!frame(&ctx, field, &mut value, events));
+        assert!(!frame(&ctx, &mut drafts, field, &mut value, events));
         assert_eq!(
-            edit(&ctx, field).text,
+            edit(&drafts, field).text,
             "30",
             "editing restarts at the end of the restored value"
         );
-        assert!(frame(&ctx, field, &mut value, vec![key(egui::Key::Enter)]));
+        assert!(frame(&ctx, &mut drafts, field, &mut value, vec![key(egui::Key::Enter)]));
         assert_eq!(value, 30.0);
-        assert_eq!(edit(&ctx, field).error, None);
+        assert_eq!(edit(&drafts, field).error, None);
     });
 }
 
@@ -156,18 +172,19 @@ fn configuration_parameters_share_the_same_validated_number_row() {
     crate::i18n::with_locale(crate::i18n::Locale::En, || {
         let ctx = egui::Context::default();
         let id = parameter_id();
+        let mut drafts = Drafts::default();
         let mut value = 100.0_f64;
         ctx.memory_mut(|memory| memory.request_focus(id.with("input")));
-        parameter_frame(&ctx, &mut value, Vec::new());
-        let focused = ctx.data(|data| data.get_temp::<Editing>(id)).unwrap_or_default();
+        parameter_frame(&ctx, &mut drafts, &mut value, Vec::new());
+        let focused = at(&drafts, id);
         assert!(focused.focused, "the configuration parameter's box takes focus");
 
         let mut events = vec![key(egui::Key::Backspace); 3];
         events.push(egui::Event::Text("999".to_owned()));
-        assert!(!parameter_frame(&ctx, &mut value, events));
-        assert!(!parameter_frame(&ctx, &mut value, vec![key(egui::Key::Enter)]));
+        assert!(!parameter_frame(&ctx, &mut drafts, &mut value, events));
+        assert!(!parameter_frame(&ctx, &mut drafts, &mut value, vec![key(egui::Key::Enter)]));
         assert_eq!(value, 100.0, "a refused parameter entry keeps the effective value");
-        let refused = ctx.data(|data| data.get_temp::<Editing>(id)).unwrap_or_default();
+        let refused = at(&drafts, id);
         assert_eq!(refused.text, "100");
         let message = refused.error.expect("the parameter row shows its bounds inline");
         assert!(message.contains("10") && message.contains("400"), "{message}");
@@ -175,10 +192,10 @@ fn configuration_parameters_share_the_same_validated_number_row() {
         ctx.memory_mut(|memory| memory.request_focus(id.with("input")));
         let mut events = vec![key(egui::Key::Backspace); 3];
         events.push(egui::Event::Text("125.5".to_owned()));
-        assert!(!parameter_frame(&ctx, &mut value, events));
-        assert!(parameter_frame(&ctx, &mut value, vec![key(egui::Key::Enter)]));
+        assert!(!parameter_frame(&ctx, &mut drafts, &mut value, events));
+        assert!(parameter_frame(&ctx, &mut drafts, &mut value, vec![key(egui::Key::Enter)]));
         assert_eq!(value, 125.5, "configuration numbers keep fractional zoom values");
-        let accepted = ctx.data(|data| data.get_temp::<Editing>(id)).unwrap_or_default();
+        let accepted = at(&drafts, id);
         assert_eq!(accepted.error, None);
     });
 }

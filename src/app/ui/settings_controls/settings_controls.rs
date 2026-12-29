@@ -31,6 +31,15 @@ impl DropdownMemory {
     }
 }
 
+/// The settings page's own control memory: which list is open, and the drafts of its text and
+/// number rows. It lives with the page so transient input state is never shared through egui.
+#[derive(Default)]
+pub(crate) struct PageControls {
+    pub(crate) dropdown: DropdownMemory,
+    pub(crate) texts: settings_text::Drafts,
+    pub(crate) numbers: settings_number::Drafts,
+}
+
 /// The one window chord a settings page takes before its controls see the frame.
 pub(super) fn save_pressed(ctx: &egui::Context) -> bool {
     ctx.input(|input| input.modifiers.command && input.key_pressed(egui::Key::S))
