@@ -72,23 +72,22 @@ impl App {
 
     /// Release every tab's instance, for changes that can move tabs to new configurations.
     pub(crate) fn release_instances(&mut self) {
-        self.loads.clear();
         for state in &mut self.state {
             state.instance = None;
             state.view.outline_job = None;
             state.view.wrap_tail = None;
-            state.edit.hash_job = None;
         }
     }
 
     /// Stop the background work a tab's configuration session started. Dropping a job cancels
     /// its progress flag, and the worker checks that flag between chunks.
     fn cancel_tab_work(&mut self, index: usize) {
+        // Loads of a file and the hash that settles its dirty mark belong to the file, not to a
+        // configuration session: a switch must not leave the tab without either answer.
         self.loads.retain(|load| load.tab != index);
         if let Some(state) = self.state.get_mut(index) {
             state.view.outline_job = None;
             state.view.wrap_tail = None;
-            state.edit.hash_job = None;
         }
     }
 
@@ -182,18 +181,41 @@ mod tests {
     }
 
     #[test]
-    fn releasing_an_instance_cancels_the_work_of_its_session() {
+    fn releasing_an_instance_cancels_the_view_work_but_keeps_file_work() {
         let mut app = crate::App::new();
         app.open(fixture("work.md", "# Work\n"));
         let index = app.active;
         app.ensure_instance();
-        app.state[index].edit.hash_job = Some(crate::app::job::Job::ready("hash", 0));
+        app.state[index].edit.hash_job = Some(crate::app::job::Job::ready("hash", 42));
         app.state[index].view.outline_job =
             Some(crate::app::job::Job::ready("outline", Vec::new()));
 
         app.release_instance(index);
         assert!(app.state[index].instance.is_none());
-        assert!(app.state[index].edit.hash_job.is_none());
         assert!(app.state[index].view.outline_job.is_none());
+        let hash =
+            app.state[index].edit.hash_job.as_mut().expect("file hash job outlives the view");
+        assert_eq!(hash.poll(), crate::app::job::Polled::Done(42));
+    }
+
+    #[test]
+    fn choosing_another_configuration_keeps_the_file_hash_and_history() {
+        let mut app = crate::App::new();
+        app.open(fixture("history.md", "abc"));
+        app.ensure_instance();
+        let index = app.active;
+        let mut doc = crate::app::doc::Doc::new("abc".to_owned());
+        doc.commit(0, &[crate::app::doc::TextEdit::new(0, 0, "x")]).expect("edit applies");
+        app.state[index].edit.editor = Some(doc);
+        app.state[index].edit.hash_job = Some(crate::app::job::Job::ready("hash", 42));
+        let plain = crate::CONFIGURES.iter().position(|one| one.name() == "默认").unwrap();
+
+        app.choose_config(plain);
+
+        assert!(app.state[index].instance.is_none());
+        assert!(app.state[index].edit.hash_job.is_some(), "a hash is file work, not view state");
+        let doc = app.state[index].edit.editor.as_mut().expect("the document stays open");
+        assert!(doc.undo(), "the undo history survives the configuration switch");
+        assert_eq!(doc.text(), "abc");
     }
 }
