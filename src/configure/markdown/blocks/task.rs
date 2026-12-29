@@ -4,7 +4,7 @@
 //! `[ ]` or `[x]` inside the item's source line. Toggling is therefore a one-character edit on that
 //! line — nothing else about the block changes, which is why the page can stay still.
 
-use crate::app::doc::Doc;
+use crate::app::doc::{Doc, TextEdit};
 
 /// Flip the box of the task item that starts at `at` (a source byte on the item's line).
 ///
@@ -21,10 +21,7 @@ pub(crate) fn toggle(doc: &mut Doc, at: usize) -> bool {
     let filled = &line[open + 1..close];
     let next = if filled.trim().eq_ignore_ascii_case("x") { " " } else { "x" };
     let from = start + open + 1;
-    doc.session(true);
-    doc.replace_range(from, from + filled.len(), next);
-    doc.session(false);
-    true
+    doc.commit_current(&[TextEdit::new(from, from + filled.len(), next)]).is_ok()
 }
 
 #[cfg(test)]

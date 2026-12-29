@@ -183,4 +183,10 @@ impl Doc {
         self.touch();
         Ok(self.revision)
     }
+
+    /// Commit edits planned against the version that is current right now.
+    pub(crate) fn commit_current(&mut self, edits: &[TextEdit]) -> Result<u64, EditError> {
+        let version = self.version();
+        self.commit(version, edits)
+    }
 }

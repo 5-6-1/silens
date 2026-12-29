@@ -1,10 +1,10 @@
 //! Markdown formatting over the source: the toolbar rows and the chords both land here.
 //!
-//! Every command works on the *source* text, never on the rendered page, and every command is one
-//! undo step: the edit runs inside a single editor session, so `u` takes back the markers and the
-//! insertion together (the rule the session settled on for `ms`, `>` and the rest).
+//! Every command works on the *source* text, never on the rendered page, and every command commits
+//! its planned edits as one batch through the document tool, so `u` takes back the markers and the
+//! insertion together.
 
-use crate::app::doc::Doc;
+use crate::app::doc::{Doc, TextEdit};
 use crate::i18n::{self, Val};
 
 /// One formatting command, named the way the toolbar and the chords name it.
@@ -56,8 +56,7 @@ impl Format {
 /// document changed, so the caller knows whether to repaint and whether to save.
 pub(crate) fn apply(doc: &mut Doc, format: Format, url: Option<&str>) -> bool {
     let (from, to) = doc.selection().unwrap_or((doc.caret(), doc.caret()));
-    doc.session(true);
-    let changed = match format {
+    match format {
         Format::Link => link(doc, from, to, url.unwrap_or("")),
         // The level is the only thing a heading needs from the caller, so the closure is spelled
         // as a function of both and the row walk stays a plain `fn`.
@@ -70,9 +69,7 @@ pub(crate) fn apply(doc: &mut Doc, format: Format, url: Option<&str>) -> bool {
         Format::TableColumn { add } => super::table::column(doc, add),
         Format::TableAlign(to) => super::table::align(doc, to),
         _ => wrap(doc, from, to, format.wrap().unwrap_or("")),
-    };
-    doc.session(false);
-    changed
+    }
 }
 
 /// Put `marker` on both sides of `from..to`, keeping the same text selected so a second press can
@@ -96,7 +93,10 @@ fn wrap(doc: &mut Doc, from: usize, to: usize, marker: &str) -> bool {
     }
     let inner = doc.slice(from, to);
     let width = marker.len();
-    doc.replace_range(from, to, &format!("{marker}{inner}{marker}"));
+    let written = format!("{marker}{inner}{marker}");
+    if doc.commit_current(&[TextEdit::new(from, to, written)]).is_err() {
+        return false;
+    }
     doc.move_caret(from + width, false);
     doc.move_caret(to + width, true);
     true
@@ -109,7 +109,9 @@ fn link(doc: &mut Doc, from: usize, to: usize, url: &str) -> bool {
         text.push_str(&i18n::t("md-link-text"));
     }
     let written = format!("[{text}]({url})");
-    doc.replace_range(from, to, &written);
+    if doc.commit_current(&[TextEdit::new(from, to, written)]).is_err() {
+        return false;
+    }
     let inner_from = from + 1;
     let inner_to = inner_from + text.len();
     doc.move_caret(inner_from, false);
@@ -119,7 +121,7 @@ fn link(doc: &mut Doc, from: usize, to: usize, url: &str) -> bool {
 
 /// Write `[text](url)` where the caret is, for the link dialog, which already asked both questions.
 ///
-/// One editor session, so the whole link is one undo step like every other formatting command.
+/// One document-tool commit, so the whole link is one undo step like every other formatting command.
 pub(crate) fn apply_link(doc: &mut Doc, text: &str, url: &str) -> bool {
     let (from, to) = doc.selection().unwrap_or((doc.caret(), doc.caret()));
     let text = if text.trim().is_empty() { doc.slice(from, to) } else { text.to_owned() };
@@ -130,16 +132,16 @@ pub(crate) fn apply_link(doc: &mut Doc, text: &str, url: &str) -> bool {
     if url.is_empty() {
         return false;
     }
-    doc.session(true);
     let written = format!("[{text}]({url})");
-    doc.replace_range(from, to, &written);
+    if doc.commit_current(&[TextEdit::new(from, to, written)]).is_err() {
+        return false;
+    }
     doc.move_caret(from + 1, false);
     doc.move_caret(from + 1 + text.len(), true);
-    doc.session(false);
     true
 }
 
-/// Rewrite every line the selection touches, bottom-up so the offsets below stay valid.
+/// Rewrite every line the selection touches as one batch, then reselect the rewritten rows.
 fn lines<F>(doc: &mut Doc, from: usize, to: usize, rewrite: &F) -> bool
 where
     F: Fn(&str) -> String,
@@ -150,8 +152,8 @@ where
     // The byte before the end is found by walking to the previous character: `to - 1` lands in
     // the middle of a CJK glyph and the rope refuses it.
     let last = if to > from { doc.line_col(doc.prev_char(to)).0 } else { first };
-    let mut changed = false;
-    for row in (first..=last).rev() {
+    let mut edits = Vec::new();
+    for row in first..=last {
         let start = doc.row_start(row);
         let end = if row + 1 < doc.line_count() { doc.index_of(row + 1, 0) } else { doc.len() };
         // The break is not part of the line's text: rewriting it would eat the newline.
@@ -160,22 +162,21 @@ where
         let break_part = &text[body.len()..];
         let next = rewrite(body);
         if next != body {
-            doc.replace_range(start, end, &format!("{next}{break_part}"));
-            changed = true;
+            edits.push(TextEdit::new(start, end, format!("{next}{break_part}")));
         }
     }
-    // The rewrites leave the caret where `replace_range` put it (the end of the last one), and the
-    // next command would then act on a different set of lines. Formatting puts the selection back
-    // over the rows it just changed, so pressing the same command again takes the markers off the
-    // same block instead of a single line.
-    if changed {
-        let back = doc.row_start(first);
-        let end = if last + 1 < doc.line_count() { doc.index_of(last + 1, 0) } else { doc.len() };
-        let end = end.max(back);
-        doc.move_caret(back, false);
-        doc.move_caret(end, true);
+    if edits.is_empty() || doc.commit_current(&edits).is_err() {
+        return false;
     }
-    changed
+    // The commit leaves the caret at the first replacement, and the next command would then act on
+    // a different set of lines. Formatting puts the selection back over the rows it just changed,
+    // so pressing the same command again takes the markers off the same block instead of one line.
+    let back = doc.row_start(first);
+    let end = if last + 1 < doc.line_count() { doc.index_of(last + 1, 0) } else { doc.len() };
+    let end = end.max(back);
+    doc.move_caret(back, false);
+    doc.move_caret(end, true);
+    true
 }
 
 /// `# ` … `###### `, or off when the line already sits at that level.
@@ -256,8 +257,7 @@ fn table(doc: &mut Doc, at: usize, rows: usize, cols: usize) -> bool {
         text.insert(0, '\n');
         doc.len()
     };
-    doc.replace_range(insert_at, insert_at, &text);
-    true
+    doc.commit_current(&[TextEdit::new(insert_at, insert_at, text)]).is_ok()
 }
 
 #[cfg(test)]

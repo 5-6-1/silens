@@ -11,6 +11,8 @@ use std::path::Path;
 use super::editor_model::Editor;
 use super::mapped::Mapped;
 
+pub(crate) use self::doc_tool::TextEdit;
+
 /// Where a document's text comes from: a rope to edit, a mapping to read.
 pub(crate) enum Body {
     Rope(Box<Editor>),

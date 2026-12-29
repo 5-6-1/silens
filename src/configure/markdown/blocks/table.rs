@@ -5,9 +5,9 @@
 //! table Markdown requires to exist. Rewriting the whole run keeps every row the same width, so the
 //! file stays readable and a later edit does not have to guess where a cell ended.
 //!
-//! The caller owns the undo step (`format::apply` wraps each command in one session).
+//! Each command commits its one replacement through the document tool.
 
-use crate::app::doc::Doc;
+use crate::app::doc::{Doc, TextEdit};
 
 /// A table the caret is in: the rows it spans and its cells, trimmed.
 struct Table {
@@ -113,7 +113,9 @@ fn rewrite(doc: &mut Doc, table: &Table, rows: &[Vec<String>], keep: usize) -> b
     if had_break {
         text.push('\n');
     }
-    doc.replace_range(start, end, &text);
+    if doc.commit_current(&[TextEdit::new(start, end, text)]).is_err() {
+        return false;
+    }
     let landed = table.first + keep.min(rows.len().saturating_sub(1));
     doc.move_caret(doc.index_of(landed, 0), false);
     true
