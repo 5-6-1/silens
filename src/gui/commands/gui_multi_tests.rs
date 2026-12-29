@@ -98,10 +98,17 @@ fn ctrl_click_navigation_never_changes_the_selection_or_cursors() {
         vec![Event::ModifiersChanged(command), Event::PointerMoved(first), button(first, true)],
     );
     assert_eq!(caret_and_selection(&app), before, "press frame");
+    let jump = egui::Id::unique(crate::lsp::ui::POINTER_JUMP);
+    assert!(
+        ctx.data_mut(|data| data.remove_temp::<usize>(jump)).is_some(),
+        "the press frame asks for the definition under the pointer"
+    );
     frame(&ctx, &mut app, vec![Event::PointerMoved(moved)]);
     assert_eq!(caret_and_selection(&app), before, "held frame");
+    assert!(ctx.data(|data| data.get_temp::<usize>(jump)).is_none());
     frame(&ctx, &mut app, vec![button(moved, false)]);
     assert_eq!(caret_and_selection(&app), before, "release frame");
+    assert!(ctx.data(|data| data.get_temp::<usize>(jump)).is_none());
     assert_eq!(crate::configure::plain::keys::multi::extras(&ctx), before_extras);
     assert_eq!(doc_of(&app), "one two\nthree two\n");
 }

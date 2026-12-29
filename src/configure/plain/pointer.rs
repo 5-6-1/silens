@@ -46,6 +46,7 @@ pub(crate) fn pointer(
     // Geometry, not hover bookkeeping: `contains_pointer` blinks false for a frame after release.
     let over_the_text = pointer.is_some_and(|at| canvas.clip.contains(at) && at.x >= canvas.gutter);
     let pressed = ui.input(|input| input.pointer.primary_pressed());
+    let primary_down = ui.input(|input| input.pointer.primary_down());
     let command = ui.input(|input| {
         input.modifiers.command
             || input.modifiers.ctrl
@@ -70,15 +71,21 @@ pub(crate) fn pointer(
     }
     let Some(pointer) = pointer else { return (None, menu) };
     if command {
-        // Act on the completed click: a window-directed test click may deliver press and release
-        // between two draws, while the held frames still must not become a selection drag.
-        if response.clicked() && over_the_text {
+        let request_id = egui::Id::unique("silens/pointer-jump-requested");
+        let requested = ui.ctx().data(|data| data.get_temp::<bool>(request_id).unwrap_or(false));
+        if (pressed || response.clicked()) && over_the_text && !requested {
             let index = canvas.index_at(ui, doc, map, pointer.y, pointer.x);
             if !ui.memory(|memory| memory.has_focus(response.id)) {
                 response.request_focus();
             }
             let id = egui::Id::unique(crate::lsp::ui::POINTER_JUMP);
-            ui.ctx().data_mut(|data| data.insert_temp(id, index));
+            ui.ctx().data_mut(|data| {
+                data.insert_temp(id, index);
+                data.insert_temp(request_id, true);
+            });
+        }
+        if !primary_down {
+            ui.ctx().data_mut(|data| data.remove::<bool>(request_id));
         }
         return (None, menu);
     }
