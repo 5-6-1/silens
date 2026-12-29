@@ -3,7 +3,6 @@
 //! `viewer.rs` knows how to draw and edit one document; this file knows which document,
 //! where its text comes from, and how the result reaches the save path.
 
-use super::doc::Doc;
 use super::viewer::{ViewSettings, view};
 use crate::*;
 impl crate::App {
@@ -102,57 +101,12 @@ impl crate::App {
         };
         state.view.syntax.set_overlay(overlay);
         state.view.syntax.set_semantic(semantic, *palette);
-        // One backend for an editable document: the whole file in a rope. Read-only is the
-        // exception — it paints the mapping, so a 500 MB file never enters this process.
-        if read_only && state.edit.editor.is_none() {
-            // Re-map on demand: a save drops the mapping (Windows will not write a mapped file),
-            // so coming back to a read-only tab has to be able to build it again from the path.
-            if state.file.mapped.is_none()
-                && let Some(path) = path.as_deref()
-                && let Ok(mapped) = crate::app::mapped::Mapped::open(path)
-            {
-                state.file.mapped = Some(std::sync::Arc::new(mapped));
-            }
-            if let Some(mapped) = state.file.mapped.clone() {
-                state.edit.editor = Some(Doc::from_mapped(mapped));
-            }
-        }
-        // Read before the model borrows `state`: the modified mark compares against these.
+        // Read before the model borrows `state`: the modified mark compares against this.
         let saved = state.edit.saved;
-        if state.edit.editor.is_none() {
-            let created = if !read_only
-                && let Some(path) = path.as_deref()
-                && let Ok(loaded) = Doc::load(path)
-            {
-                loaded
-            } else {
-                Doc::new(text.text.clone())
-            };
-            // The snapshot is taken from the *model*, once, while the tab is clean. Taking it
-            // from the window made a CRLF file look modified for ever: the window keeps its
-            // `\r` and the rope folds it away, so the two lengths never agreed.
-            if !state.edit.dirty {
-                state.edit.saved = Snapshot::of(&created.text(), text.crlf);
-            }
-            state.edit.editor = Some(created);
-        }
-        // Put the reader back where they were: switching configurations rebuilds the document,
-        // and landing on line 1 of a 150 MB file is the opposite of seamless.
-        if let Some((row, column)) = state.view.keep_caret.take()
-            && let Some(doc) = state.edit.editor.as_mut()
-        {
-            let caret = doc.index_of(row, column).min(doc.len());
-            doc.move_caret(caret, false);
-            state.view.reveal = Some(caret);
-        }
+        // The plain configuration builds or reuses the text model and puts the reader back
+        // where they were; the shell's viewer only draws from it.
+        super::model::prepare_model(state, text, path.as_deref(), read_only);
         let doc_state = state.edit.editor.as_mut().expect("the model was just built");
-        // A reload, a switch of configuration, or a save can change the line count under the
-        // folds; reconciling here is what keeps a fold from pointing at a row that is gone.
-        state.view.folds.sync(doc_state.line_count());
-        // Folds the reader had when the file was last closed, once the document they name exists.
-        if let Some(pairs) = state.view.folds_wanted.take() {
-            state.view.folds.restore(&pairs, doc_state.line_count());
-        }
         let rows_before = doc_state.line_count();
         // The wrap index of a mapping is measured on its own thread: a 500 MB file needs four
         // million rows measured, and stepping 256 rows per frame took seconds of frames.
