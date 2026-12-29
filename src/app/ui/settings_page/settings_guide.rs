@@ -6,11 +6,6 @@
 
 use std::path::{Path, PathBuf};
 
-/// Where a link click leaves the chosen local document for the settings page to open.
-pub(crate) fn pending_id() -> egui::Id {
-    egui::Id::unique("settings-local-document")
-}
-
 /// The documentation file whose web link is `url`, if a local copy can be found.
 pub(crate) fn local_path(url: &str) -> Option<PathBuf> {
     const ROOT: &str = "https://github.com/5-6-1/silens/blob/main/";

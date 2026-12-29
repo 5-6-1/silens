@@ -44,6 +44,7 @@ fn rects(draft: &mut Draft, recorder: &mut Recorder) -> Vec<(String, egui::Rect)
                 None,
                 recorder,
                 &mut crate::app::ui::settings_controls::PageControls::default(),
+                &mut None,
             );
         });
     });

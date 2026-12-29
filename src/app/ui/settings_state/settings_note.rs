@@ -72,7 +72,7 @@ fn push(
     }
 }
 
-pub(crate) fn show(ui: &mut egui::Ui, note: &str) {
+pub(crate) fn show(ui: &mut egui::Ui, note: &str, pending: &mut Option<std::path::PathBuf>) {
     let palette = crate::theme::active();
     let colour = palette.text2;
     let size = egui::TextStyle::Body.resolve(ui.style()).size;
@@ -105,9 +105,7 @@ pub(crate) fn show(ui: &mut egui::Ui, note: &str) {
                             if let Some(path) = super::settings_guide::local_path(url) {
                                 // The page belongs to the program; the frame opens it after the
                                 // page has let go of its draft and the active tab.
-                                ui.ctx().data_mut(|data| {
-                                    data.insert_temp(super::settings_guide::pending_id(), path);
-                                });
+                                *pending = Some(path);
                             } else {
                                 ui.ctx().open_url(egui::OpenUrl::new_tab(url));
                             }

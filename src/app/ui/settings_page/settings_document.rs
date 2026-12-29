@@ -16,14 +16,15 @@ use super::settings_shortcut::{self, Recorder};
 /// Draw every section, note and setting of `draft`. Returns true when a control changed it.
 #[cfg(test)]
 pub(crate) fn show(ui: &mut egui::Ui, draft: &mut Draft) -> bool {
-    show_marked(ui, draft, None, &mut Recorder::default(), &mut PageControls::default()).0
+    show_marked(ui, draft, None, &mut Recorder::default(), &mut PageControls::default(), &mut None)
+        .0
 }
 
 /// Draw the document and report where each section heading landed. A pending directory jump
 /// brings that section to the top of the scroll viewport.
 pub(crate) fn show_marked(
     ui: &mut egui::Ui, draft: &mut Draft, jump: Option<usize>, shortcut: &mut Recorder,
-    controls: &mut PageControls,
+    controls: &mut PageControls, pending: &mut Option<std::path::PathBuf>,
 ) -> (bool, Vec<(usize, egui::Rect)>) {
     let document = draft.document();
     for error in &document.errors {
@@ -36,7 +37,7 @@ pub(crate) fn show_marked(
     let mut marks = Vec::new();
     for item in &document.leading {
         match item {
-            Item::Note { text, .. } => super::settings_note::show(ui, text),
+            Item::Note { text, .. } => super::settings_note::show(ui, text, pending),
             Item::Comment { text, .. } => comment(ui, text),
             Item::Setting(_) => {}
         }
@@ -60,7 +61,7 @@ pub(crate) fn show_marked(
             match item {
                 Item::Note { text: note, .. } => {
                     ui.add_space(2.0);
-                    super::settings_note::show(ui, note);
+                    super::settings_note::show(ui, note, pending);
                     ui.add_space(6.0);
                 }
                 Item::Comment { text, .. } => {

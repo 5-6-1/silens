@@ -172,6 +172,7 @@ impl App {
         let row_height = ui.available_height();
         let SettingsPage { draft, directory, shortcut, controls, .. } = page;
         let mut marks = Vec::new();
+        let mut pending_document = None;
         ui.horizontal_top(|ui| {
             if with_directory {
                 ui.allocate_ui_with_layout(
@@ -195,7 +196,12 @@ impl App {
                         ui.set_width(column);
                         if let Some(draft) = draft.as_mut() {
                             let drawn = super::settings_document::show_marked(
-                                ui, draft, jump, shortcut, controls,
+                                ui,
+                                draft,
+                                jump,
+                                shortcut,
+                                controls,
+                                &mut pending_document,
                             );
                             changed = drawn.0;
                             marks = drawn.1;
@@ -213,9 +219,7 @@ impl App {
             self.refresh_instance();
         }
 
-        if let Some(path) = ctx.data_mut(|data| {
-            data.remove_temp::<std::path::PathBuf>(super::settings_guide::pending_id())
-        }) {
+        if let Some(path) = pending_document {
             self.open(path);
             return;
         }
