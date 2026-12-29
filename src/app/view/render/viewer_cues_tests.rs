@@ -43,6 +43,7 @@ fn draw(ctx: &Context, doc: &mut Doc, picture: &mut Picture, options: Options<'_
             palette: crate::theme::active(),
             offset: 0.0,
             x_offset: 0.0,
+            look: &mut picture.look,
             editable: true,
             caret: true,
             gutter: true,
@@ -84,6 +85,7 @@ fn draw(ctx: &Context, doc: &mut Doc, picture: &mut Picture, options: Options<'_
 #[derive(Default)]
 struct Picture {
     rows: RowCache,
+    look: crate::app::view::scroll_look::Look,
     followed: usize,
     wrap_cache: Option<WrapMap>,
     wrap_width: f32,

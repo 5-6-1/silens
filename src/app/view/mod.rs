@@ -100,3 +100,7 @@ pub(crate) mod text_util;
 #[cfg(test)]
 #[path = "render/viewer_cues_tests.rs"]
 mod viewer_cues_tests;
+
+#[cfg(test)]
+#[path = "glide/viewer_wrap_long_tests.rs"]
+mod viewer_wrap_long_tests;

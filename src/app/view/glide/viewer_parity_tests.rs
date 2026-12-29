@@ -19,6 +19,7 @@ fn painted_text(editable: bool) -> Vec<(i32, i32, String)> {
     let mut rows = RowCache::default();
     let mut followed = usize::MAX;
     let mut wrap_cache = None;
+    let mut look = crate::app::view::scroll_look::Look::default();
     let mut wrap_width = 0.0;
     let mut painted = Vec::new();
     let output = crate::test_frame::run(&ctx, RawInput::default(), |ui| {
@@ -28,6 +29,7 @@ fn painted_text(editable: bool) -> Vec<(i32, i32, String)> {
             palette: crate::theme::active(),
             offset: 0.0,
             x_offset: 0.0,
+            look: &mut look,
             editable,
             caret: editable,
             gutter: true,
@@ -114,6 +116,7 @@ fn painted_at(left: f32) -> Vec<(i32, String)> {
     let mut rows = RowCache::default();
     let mut followed = usize::MAX;
     let mut wrap_cache = None;
+    let mut look = crate::app::view::scroll_look::Look::default();
     let mut wrap_width = 0.0;
     let mut painted = Vec::new();
     let output = crate::test_frame::run(&ctx, RawInput::default(), |ui| {
@@ -133,6 +136,7 @@ fn painted_at(left: f32) -> Vec<(i32, String)> {
             palette: crate::theme::active(),
             offset: 0.0,
             x_offset: 0.0,
+            look: &mut look,
             editable: true,
             caret: true,
             gutter: true,
@@ -244,6 +248,7 @@ fn filled_rects_of(mut doc: Doc, matches: &[(usize, usize)]) -> Vec<egui::Rect> 
     let mut rows = RowCache::default();
     let mut followed = usize::MAX;
     let mut wrap_cache = None;
+    let mut look = crate::app::view::scroll_look::Look::default();
     let mut wrap_width = 0.0;
     let output = crate::test_frame::run(&ctx, RawInput::default(), |ui| {
         let settings = &mut ViewSettings {
@@ -252,6 +257,7 @@ fn filled_rects_of(mut doc: Doc, matches: &[(usize, usize)]) -> Vec<egui::Rect> 
             palette: crate::theme::active(),
             offset: 0.0,
             x_offset: 0.0,
+            look: &mut look,
             editable: false,
             caret: false,
             gutter: true,

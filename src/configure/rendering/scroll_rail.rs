@@ -22,15 +22,18 @@ use crate::app::view::{scroll_look, viewer_scroll};
 /// It lives in the renderer instance, so one file's drag never reaches another's view and a
 /// configuration switch discards a request nobody can spend any more.
 #[derive(Default)]
-pub(crate) struct Pending(Option<f32>);
+pub(crate) struct Pending {
+    offset: Option<f32>,
+    look: scroll_look::Look,
+}
 
 impl Pending {
     fn take(&mut self) -> Option<f32> {
-        self.0.take()
+        self.offset.take()
     }
 
     fn ask(&mut self, offset: f32) {
-        self.0 = Some(offset);
+        self.offset = Some(offset);
     }
 }
 
@@ -59,8 +62,7 @@ pub(crate) fn reachable(content: f32, viewport: f32) -> Option<f32> {
 /// `inner_rect` with it — runs off the right edge, and a bar placed there is a bar nobody sees
 /// (that was the first version). The caller passes the visible rect instead.
 pub(crate) fn show(
-    ui: &mut egui::Ui, salt: &str, viewport: egui::Rect, offset: f32, content: f32,
-    pending: &mut Pending,
+    ui: &mut egui::Ui, viewport: egui::Rect, offset: f32, content: f32, pending: &mut Pending,
 ) {
     // Never outside the window: an unwrapped Markdown page's column is wider than the screen, and
     // whatever rect the caller has, the bar has to land where a reader can see and grab it.
@@ -74,7 +76,7 @@ pub(crate) fn show(
     let clip = ui.clip_rect();
     ui.set_clip_rect(clip.union(rect));
     // The pointer is only "near the bar" while it is near this area's right edge.
-    let (width, _) = scroll_look::widths(ui, rect, ui.scope_id().with((salt, "rail-look")));
+    let (width, _) = pending.look.update(ui, rect);
     let fraction = (rect.height() / content.max(1.0)).clamp(0.0, 1.0);
     // Past the area, not clipped by it: the bar sits on the edge, and its grab strip reaches
     // outside the viewport so the reader does not have to hit a 4-point line.
@@ -119,8 +121,7 @@ mod tests {
         let mut frame = |events: Vec<egui::Event>| {
             let mut input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
             input.events = events;
-            let mut out =
-                ctx.run_ui(input, |ui| show(ui, "test", screen, 0.0, 3_000.0, &mut pending));
+            let mut out = ctx.run_ui(input, |ui| show(ui, screen, 0.0, 3_000.0, &mut pending));
             out.textures_delta.clear();
         };
 

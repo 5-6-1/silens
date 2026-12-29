@@ -136,7 +136,6 @@ impl Render for SvgRender {
             });
             super::scroll_rail::show(
                 ui,
-                "svg-view",
                 ui.clip_rect(),
                 scroll.state.clamped_offset().y,
                 scroll.content_size.y,

@@ -283,7 +283,6 @@ impl Render for MarkdownRender {
             });
             super::scroll_rail::show(
                 &mut page_ui,
-                "markdown-view",
                 visible,
                 scroll.state.clamped_offset().y,
                 scroll.content_size.y,

@@ -84,7 +84,6 @@ impl Render for JsonRender {
         });
         super::scroll_rail::show(
             ui,
-            "json-view",
             ui.clip_rect(),
             scroll.state.clamped_offset().y,
             scroll.content_size.y,

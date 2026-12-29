@@ -68,19 +68,6 @@ fn reaches_horizontal(clip: Rect, point: egui::Pos2) -> bool {
         && point.x <= clip.right() + EDGE
 }
 
-/// The eased widths for the view with this id, kept between frames in egui's temp store.
-///
-/// The viewer already has an id per document; the bar widths belong to that view and outlive a
-/// frame, and the temp store is where a per-view scrap of state belongs when nothing else needs
-/// to see it.
-pub(crate) fn widths(ui: &Ui, clip: Rect, id: egui::Id) -> (f32, f32) {
-    let key = id.with("scroll-look");
-    let mut look = ui.ctx().data(|data| data.get_temp::<Look>(key)).unwrap_or_default();
-    let widths = look.update(ui, clip);
-    ui.ctx().data_mut(|data| data.insert_temp(key, look));
-    widths
-}
-
 fn target(hot: bool) -> f32 {
     if hot { ACTIVE } else { IDLE }
 }

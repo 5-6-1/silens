@@ -99,9 +99,6 @@ impl crate::App {
             Source::Direct(path) => Some(path.clone()),
             _ => None,
         };
-        // The *document's* size decides the backend. Using the loaded window's length
-        // gave an 80 MB file a 64 KB model, which is why scrolling stopped at line 544.
-        let file_size = doc.size();
         let Data::Text(text) = doc.data_mut() else {
             return;
         };
@@ -110,16 +107,6 @@ impl crate::App {
         };
         state.view.syntax.set_overlay(overlay);
         state.view.syntax.set_semantic(semantic, *palette);
-        // The document is built once per tab; a reload clears it (see `reload_tab`).
-        // When the loaded window is not the whole file, the model reads the file so
-        // the reader can browse and edit all of it, not just 64 KB.
-        let whole_loaded = text.eof;
-        // The backend follows the *size*, not how much happens to be loaded: a 7 MB
-        // `Whole` buffer scanned its way to every caret offset (`char_indices().nth`),
-        // which cost ~100 ms per keystroke.
-        // One backend: the model always reads the whole file through the rope.
-        let big = true;
-        let _ = (file_size, whole_loaded);
         // One backend for an editable document: the whole file in a rope. Read-only is the
         // exception — it paints the mapping, so a 500 MB file never enters this process.
         if read_only && state.edit.editor.is_none() {
@@ -138,8 +125,7 @@ impl crate::App {
         // Read before the model borrows `state`: the modified mark compares against these.
         let saved = state.edit.saved;
         if state.edit.editor.is_none() {
-            let created = if big
-                && !read_only
+            let created = if !read_only
                 && let Some(path) = path.as_deref()
                 && let Ok(loaded) = Doc::load(path)
             {
@@ -237,6 +223,7 @@ impl crate::App {
             palette: theme::active(),
             offset: state.view.edit_offset,
             x_offset: state.view.x_offset,
+            look: &mut state.view.scroll_look,
             editable,
             // Read-only refuses the change, not the cursor: the reader still has to see where
             // they are before deciding what to do about it.

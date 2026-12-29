@@ -216,7 +216,6 @@ impl Render for HexRender {
             });
             super::scroll_rail::show(
                 ui,
-                "hex-view",
                 ui.clip_rect(),
                 scroll.state.clamped_offset().y,
                 scroll.content_size.y,

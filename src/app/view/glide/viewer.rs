@@ -244,8 +244,7 @@ pub(crate) fn view(
     // absolute position *before* narrowing to f32.
     super::viewer_debug::ime(ui.ctx(), doc);
     // Both bars are a hairline at rest and grow when the pointer comes near their edge.
-    let (thick_v, thick_h) =
-        super::scroll_look::widths(ui, clip, ui.scope_id().with(("view-scroll", id)));
+    let (thick_v, thick_h) = settings.look.update(ui, clip);
     if let Some(next) =
         super::viewer_xscroll::bar(ui, &painter, clip, canvas.x_offset, max_x, thick_h)
     {

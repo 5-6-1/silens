@@ -20,6 +20,7 @@ fn frame(doc: &mut Doc, rows: &mut RowCache, events: Vec<Event>, editable: bool)
     let input = RawInput { events, ..RawInput::default() };
     let mut followed = usize::MAX;
     let mut wrap_cache: Option<crate::app::wrap_map::WrapMap> = None;
+    let mut look = crate::app::view::scroll_look::Look::default();
     let mut wrap_width = 0.0;
     let mut painted = Vec::new();
     let output = crate::test_frame::run(&ctx, input, |ui| {
@@ -29,6 +30,7 @@ fn frame(doc: &mut Doc, rows: &mut RowCache, events: Vec<Event>, editable: bool)
             palette: crate::theme::active(),
             offset: 0.0,
             x_offset: 0.0,
+            look: &mut look,
             editable,
             caret: editable,
             gutter: true,

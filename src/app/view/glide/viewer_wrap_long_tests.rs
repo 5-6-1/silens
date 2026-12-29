@@ -15,6 +15,7 @@ fn a_row_past_the_cap_leaves_the_page_unwrapped_and_says_which_row() {
     let mut rows = RowCache::default();
     let mut followed = usize::MAX;
     let mut wrap_cache = None;
+    let mut look = crate::app::view::scroll_look::Look::default();
     let mut wrap_width = 0.0;
     let mut long_row = None;
     let _ = crate::test_frame::run(&ctx, RawInput::default(), |ui| {
@@ -24,6 +25,7 @@ fn a_row_past_the_cap_leaves_the_page_unwrapped_and_says_which_row() {
             palette: crate::theme::active(),
             offset: 0.0,
             x_offset: 0.0,
+            look: &mut look,
             editable: true,
             caret: true,
             gutter: true,

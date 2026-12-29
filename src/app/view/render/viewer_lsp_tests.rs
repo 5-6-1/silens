@@ -48,6 +48,7 @@ fn inlay_annotations_start_after_the_code_and_after_each_other() {
     let mut rows = RowCache::default();
     let mut followed = 0usize;
     let mut wrap_cache: Option<WrapMap> = None;
+    let mut look = crate::app::view::scroll_look::Look::default();
     let mut wrap_width = 0.0;
     let input = RawInput {
         screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(700.0, 360.0))),
@@ -61,6 +62,7 @@ fn inlay_annotations_start_after_the_code_and_after_each_other() {
             palette: crate::theme::active(),
             offset: 0.0,
             x_offset: 0.0,
+            look: &mut look,
             editable: true,
             caret: false,
             gutter: true,
@@ -130,6 +132,7 @@ fn long_lines_do_not_put_annotations_over_the_code() {
     let mut rows = RowCache::default();
     let mut followed = 0usize;
     let mut wrap_cache: Option<WrapMap> = None;
+    let mut look = crate::app::view::scroll_look::Look::default();
     let mut wrap_width = 0.0;
     let input = RawInput {
         screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(480.0, 360.0))),
@@ -142,6 +145,7 @@ fn long_lines_do_not_put_annotations_over_the_code() {
             palette: crate::theme::active(),
             offset: 0.0,
             x_offset: 0.0,
+            look: &mut look,
             editable: true,
             caret: false,
             gutter: true,

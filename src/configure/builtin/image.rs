@@ -139,7 +139,6 @@ impl ImageRender {
         });
         super::scroll_rail::show(
             ui,
-            "image-view",
             ui.clip_rect(),
             scroll.state.clamped_offset().y,
             scroll.content_size.y,
