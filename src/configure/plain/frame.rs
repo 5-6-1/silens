@@ -7,6 +7,7 @@
 use std::path::Path;
 
 use crate::TabState;
+use silens::types::document::TextData;
 
 use super::viewer::ViewOutcome;
 
@@ -20,6 +21,60 @@ pub(crate) struct Settled {
     pub(crate) caret_anchor: Option<egui::Pos2>,
     /// The word character under a resting pointer for language hovers.
     pub(crate) pointer_hover: Option<crate::lsp::hover::PointerHover>,
+}
+
+/// What the shell hands the plain configuration before a frame starts.
+pub(crate) struct FrameStart<'a> {
+    pub(crate) text: &'a TextData,
+    pub(crate) path: Option<&'a Path>,
+    pub(crate) read_only: bool,
+    pub(crate) wrap_on: bool,
+    pub(crate) key_mode: crate::settings::KeyMode,
+    pub(crate) editable: bool,
+    pub(crate) overlay: Option<&'static crate::highlight_overlay::Overlay>,
+    /// Whether the language tool is still waiting on a completion of its own.
+    pub(crate) completing: bool,
+}
+
+/// Make the plain message ready before the viewer paints it.
+///
+/// Builds or reuses the model, starts the wrap worker for a mapping, invalidates the shaped rows
+/// when the theme changed, publishes the key table, places a requested byte and hands the extra
+/// cursors and completion list their turn. Returns the row count before this frame edits.
+pub(crate) fn begin(ui: &egui::Ui, state: &mut TabState, start: FrameStart<'_>) -> usize {
+    state.view.syntax.set_overlay(start.overlay);
+    super::model::prepare_model(state, start.text, start.path, start.read_only);
+    // The wrap index of a mapping is measured on its own thread, never on the frame.
+    super::wrap_tail::advance(state, start.wrap_on);
+    let doc = state.edit.editor.as_mut().expect("the model was just built");
+    let rows_before = doc.line_count();
+    state.view.edit_pending = false;
+    // A different appearance means different colours baked into every galley.
+    let dark = crate::theme::snapshot_is_dark();
+    if state.view.cached_dark != dark {
+        state.view.cached_dark = dark;
+        state.view.rows.clear();
+    }
+    super::keys::helix_run::publish(ui.ctx(), start.key_mode == crate::settings::KeyMode::Helix);
+    // A byte asked to be shown — a jump, a search hit, the place a switch is about to land on.
+    // This runs after the publication above because the translator's state is written there.
+    if let Some(at) = state.view.reveal.take() {
+        let at = at.min(doc.len());
+        if !super::keys::helix_state::place_pointer(ui.ctx(), doc, at, false) {
+            // No translator: the buffer is the only truth, so move it and let the follow
+            // notice by clearing the row it last showed.
+            doc.move_caret(at, false);
+            state.view.followed_caret = usize::MAX;
+        }
+    }
+    // Extra cursors belong to the ordinary key table; hx keeps its own, so a tab that types
+    // with hx (or is read-only, or is not text at all) must not keep stale ones.
+    crate::app::doc::multi::publish(
+        doc,
+        start.editable && !start.read_only && start.key_mode != crate::settings::KeyMode::Helix,
+    );
+    state.view.complete.yield_to_server(start.completing);
+    rows_before
 }
 
 /// Take one frame's outcome into the tab.

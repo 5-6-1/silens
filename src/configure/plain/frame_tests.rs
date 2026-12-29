@@ -16,6 +16,41 @@ fn model(source: &str) -> TabState {
 }
 
 #[test]
+fn a_frame_begin_builds_the_model_and_places_a_revealed_byte() {
+    let mut state = TabState::default();
+    state.view.reveal = Some(5);
+    state.view.edit_pending = true;
+    state.view.cached_dark = !crate::theme::snapshot_is_dark();
+    let window = text("alpha\nbeta\ngamma\n");
+    let ctx = egui::Context::default();
+    let mut rows_before = 0;
+    crate::test_frame::run(&ctx, egui::RawInput::default(), |ui| {
+        rows_before = begin(
+            ui,
+            &mut state,
+            FrameStart {
+                text: &window,
+                path: None,
+                read_only: false,
+                wrap_on: false,
+                key_mode: crate::settings::KeyMode::Normal,
+                editable: true,
+                overlay: None,
+                completing: false,
+            },
+        );
+    });
+    assert_eq!(rows_before, 4);
+    let doc = state.edit.editor.as_ref().expect("the model");
+    assert_eq!(doc.text(), "alpha\nbeta\ngamma\n");
+    assert_eq!(doc.caret(), 5, "the revealed byte lands on the rebuilt model");
+    assert_eq!(state.view.followed_caret, usize::MAX, "the follow looks again");
+    assert!(state.view.reveal.is_none(), "a reveal is taken once");
+    assert!(!state.view.edit_pending);
+    assert_eq!(state.view.cached_dark, crate::theme::snapshot_is_dark());
+}
+
+#[test]
 fn a_frame_outcome_is_settled_into_the_tab_state() {
     let mut state = model("one\ntwo\n");
     let rows_before = state.edit.editor.as_ref().expect("a model").line_count();

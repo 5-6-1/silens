@@ -99,43 +99,22 @@ impl crate::App {
         let Some(state) = self.state.get_mut(index) else {
             return;
         };
-        state.view.syntax.set_overlay(overlay);
         state.view.syntax.set_semantic(semantic, *palette);
-        // The plain configuration builds or reuses the text model and puts the reader back
-        // where they were; the shell's viewer only draws from it.
-        super::model::prepare_model(state, text, path.as_deref(), read_only);
-        // The wrap index of a mapping is measured on its own thread, never on the frame.
-        super::wrap_tail::advance(state, wrap_on);
-        let doc_state = state.edit.editor.as_mut().expect("the model was just built");
-        let rows_before = doc_state.line_count();
-        state.view.edit_pending = false;
-        // A different appearance means different colours baked into every galley.
-        if state.view.cached_dark != crate::theme::snapshot_is_dark() {
-            state.view.cached_dark = crate::theme::snapshot_is_dark();
-            state.view.rows.clear();
-        }
-        super::keys::helix_run::publish(ui.ctx(), key_mode == crate::settings::KeyMode::Helix);
-        // A byte asked to be shown — a jump, a search hit, the place a switch is about to land on.
-        // Only the buffer was moved before, and the drawn cursor is the helix selection, so the
-        // page stayed where it was while the status line already said otherwise: the note read
-        // "300:1" with line 1 on the screen. This runs *after* the publish above because the
-        // translator's state is written there: placed before it, the selection never took the byte.
-        if let Some(at) = state.view.reveal.take() {
-            let at = at.min(doc_state.len());
-            if !super::keys::helix_state::place_pointer(ui.ctx(), doc_state, at, false) {
-                // No translator: the buffer is the only truth, so move it and let the follow
-                // notice by clearing the row it last showed.
-                doc_state.move_caret(at, false);
-                state.view.followed_caret = usize::MAX;
-            }
-        }
-        // Extra cursors belong to the ordinary key table; hx keeps its own, so a tab that types
-        // with hx (or is read-only, or is not text at all) must not keep stale ones.
-        crate::app::doc::multi::publish(
-            doc_state,
-            editable && !read_only && key_mode != crate::settings::KeyMode::Helix,
+        let rows_before = super::frame::begin(
+            ui,
+            state,
+            super::frame::FrameStart {
+                text,
+                path: path.as_deref(),
+                read_only,
+                wrap_on,
+                key_mode,
+                editable,
+                overlay,
+                completing: self.lsp.completing(),
+            },
         );
-        state.view.complete.yield_to_server(self.lsp.completing());
+        let doc_state = state.edit.editor.as_mut().expect("the model was just built");
         let settings = &mut ViewSettings {
             font_size,
             font,
