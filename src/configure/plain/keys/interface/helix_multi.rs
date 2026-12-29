@@ -46,11 +46,11 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, paste: &[Strin
     }
     let batched = writes(&step);
     if batched {
-        doc.session(true);
+        doc.begin_session();
     }
     let done = dispatch(doc, step, helix, paste);
     if batched && !done.insert {
-        doc.session(false);
+        doc.end_session();
     }
     done
 }

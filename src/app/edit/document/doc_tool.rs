@@ -214,4 +214,17 @@ impl Doc {
             editor.session(true);
         }
     }
+
+    /// Open an editing session whose later commits share one undo step.
+    ///
+    /// For interactions that span several keys or frames, such as insert mode or a live
+    /// preview. Closing it is the job of [`Doc::end_session`].
+    pub(crate) fn begin_session(&mut self) {
+        self.session(true);
+    }
+
+    /// Close the editing session opened by [`Doc::begin_session`].
+    pub(crate) fn end_session(&mut self) {
+        self.session(false);
+    }
 }

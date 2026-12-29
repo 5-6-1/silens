@@ -49,12 +49,12 @@ fn two_sessions_are_two_undo_steps() {
     // exactly this — explicit sessions never merge, even back to back. Ordinary typing outside a
     // session has its own automatic run instead (see the undo tests).
     let mut doc = Doc::new(String::new());
-    doc.session(true);
+    doc.begin_session();
     doc.insert("a");
-    doc.session(false);
-    doc.session(true);
+    doc.end_session();
+    doc.begin_session();
     doc.insert("b");
-    doc.session(false);
+    doc.end_session();
     assert!(doc.undo());
     assert_eq!(doc.text(), "a");
     assert!(doc.undo());

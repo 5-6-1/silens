@@ -81,7 +81,7 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
                     // when the arm switches to insert: opening it afterwards left the delete in the
                     // previous undo group, so one `c … Escape` needed two presses of `u`.
                     if matches!(step, Step::Change | Step::ChangeNoyank) {
-                        doc.session(true);
+                        doc.begin_session();
                     }
                     if from < to {
                         let _ = doc.commit_current(&[TextEdit::new(from, to, "")]);
@@ -179,7 +179,7 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
             helix.last_insert = Some((kind, String::new()));
             // `o` and `O` write their break as part of the session, not before it: hx's `u` after
             // `o X Escape` closes the line again.
-            doc.session(true);
+            doc.begin_session();
             // `o` and `O` open a NEW line: hx inserts a break and leaves the caret there.
             let at = match kind {
                 InsertKind::LineBelow => {
@@ -260,7 +260,7 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
                 sync(doc, helix.range);
             }
         }
-        Step::Leave => doc.session(false),
+        Step::Leave => doc.end_session(),
     }
     // hx leaves SELECT mode as soon as a command edits the text; the range stays.
     if done.changed && helix.mode == Mode::Select {
