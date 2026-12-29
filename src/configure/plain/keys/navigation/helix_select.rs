@@ -11,7 +11,7 @@
 //! [`Prompt::snapshot`] hx keeps in `raw_regex_prompt`.
 use super::doc::Doc;
 use super::helix::{Helix, Range};
-use egui::Id;
+use crate::configure::plain::session;
 
 /// The keys one frame collected, in the shape the prompts take them.
 #[derive(Clone, Copy)]
@@ -34,29 +34,19 @@ enum Kind {
 }
 
 #[derive(Clone, Default)]
-struct Prompt {
+pub(crate) struct Prompt {
     kind: Option<Kind>,
     text: String,
     /// The selection set the prompt opened on, put back when it is abandoned.
     snapshot: Option<(Range, Vec<Range>)>,
 }
 
-fn prompt_id() -> Id {
-    Id::unique("silens/helix-select")
-}
-
 fn read(ctx: &egui::Context) -> Option<Prompt> {
-    ctx.data(|data| data.get_temp::<Prompt>(prompt_id()))
+    session::with(ctx, |session| session.select_prompt.clone())
 }
 
 fn write(ctx: &egui::Context, prompt: Option<Prompt>) {
-    ctx.data_mut(|data| {
-        if let Some(prompt) = prompt {
-            data.insert_temp(prompt_id(), prompt);
-        } else {
-            data.remove_temp::<Prompt>(prompt_id());
-        }
-    });
+    session::with(ctx, |session| session.select_prompt = prompt);
 }
 
 /// The line the prompt row shows while the pattern is being typed.

@@ -9,16 +9,8 @@ use std::path::{Path, PathBuf};
 
 use egui::{Align2, Id, Order, vec2};
 
+use crate::configure::plain::session;
 use crate::theme;
-
-fn state_id() -> Id {
-    Id::unique("silens/helix-picker")
-}
-
-/// The path the reader chose, parked for the one frame that opens it.
-fn picked_id() -> Id {
-    Id::unique("silens/helix-picker-picked")
-}
 
 /// One file the picker offers.
 #[derive(Clone)]
@@ -81,18 +73,11 @@ fn list(root: &Path) -> Vec<Entry> {
 }
 
 fn read(ctx: &egui::Context) -> Option<Picker> {
-    ctx.data(|data| data.get_temp::<Picker>(state_id()))
+    session::with(ctx, |session| session.picker.clone())
 }
 
 fn write(ctx: &egui::Context, picker: Option<Picker>) {
-    match picker {
-        Some(picker) => {
-            ctx.data_mut(|data| data.insert_temp(state_id(), picker));
-        }
-        None => {
-            ctx.data_mut(|data| data.remove::<Picker>(state_id()));
-        }
-    }
+    session::with(ctx, |session| session.picker = picker);
 }
 
 /// Open the picker on `root` (the active file's directory, or the working directory).
@@ -129,7 +114,7 @@ pub(crate) fn keys(
                 return Some(false);
             }
             let path = entry.path.clone();
-            ctx.data_mut(|data| data.insert_temp(picked_id(), path));
+            session::with(ctx, |session| session.picked_path = Some(path));
         }
         write(ctx, None);
         return Some(false);
@@ -153,7 +138,7 @@ pub(crate) fn keys(
 
 /// The path Enter chose, once.
 pub(crate) fn take(ctx: &egui::Context) -> Option<PathBuf> {
-    ctx.data_mut(|data| data.remove_temp::<PathBuf>(picked_id()))
+    session::with(ctx, |session| session.picked_path.take())
 }
 
 /// The directory the picker should start from: the folder of the active tab, else the process's.

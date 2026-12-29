@@ -168,29 +168,27 @@ fn newline(ctx: &Context, doc: &mut Doc, indent: Option<&str>) -> bool {
     true
 }
 
-/// The character after `Ctrl-r` names a register; it has to survive to the next text event.
-const REGISTER: &str = "silens/helix-insert-register";
-
-/// `Ctrl-x` asks for the list on a frame that typed nothing.
-const COMPLETION: &str = "silens/helix-insert-completion";
-
 fn want_register(ctx: &Context) {
-    ctx.data_mut(|data| data.insert_temp(egui::Id::unique(REGISTER), true));
+    crate::configure::plain::session::with(ctx, |session| session.wants_register = true);
 }
 
 /// Was `Ctrl-r` pressed since the last character? Clears the flag either way.
 pub(crate) fn take_register(ctx: &Context) -> bool {
-    ctx.data_mut(|data| data.remove_temp::<bool>(egui::Id::unique(REGISTER)).unwrap_or(false))
+    crate::configure::plain::session::with(ctx, |session| {
+        std::mem::take(&mut session.wants_register)
+    })
 }
 
 /// Ask for the completion list on this frame, from a key the chord table did not see.
 pub(crate) fn want_completion(ctx: &Context) {
-    ctx.data_mut(|data| data.insert_temp(egui::Id::unique(COMPLETION), true));
+    crate::configure::plain::session::with(ctx, |session| session.wants_completion = true);
 }
 
 /// Was `Ctrl-x` pressed this frame? Clears the flag either way.
 pub(crate) fn take_completion(ctx: &Context) -> bool {
-    ctx.data_mut(|data| data.remove_temp::<bool>(egui::Id::unique(COMPLETION)).unwrap_or(false))
+    crate::configure::plain::session::with(ctx, |session| {
+        std::mem::take(&mut session.wants_completion)
+    })
 }
 
 /// `insert_register`: type what `name` holds at every cursor. hx reads the register and inserts

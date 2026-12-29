@@ -10,6 +10,7 @@
 
 use egui::{Align2, Id, Order, vec2};
 
+use crate::configure::plain::session;
 use crate::theme;
 
 /// What a line asked for, once `parse` recognised it.
@@ -63,35 +64,24 @@ pub(crate) struct Prompt {
     pub(crate) text: String,
 }
 
-fn prompt_id() -> Id {
-    Id::unique("silens/helix-command")
-}
-
-fn pending_id() -> Id {
-    Id::unique("silens/helix-command-run")
-}
-
 /// The line as the prompt row draws it, or `None` while the prompt is shut.
 pub(crate) fn line(ctx: &egui::Context) -> Option<String> {
-    ctx.data(|data| data.get_temp::<Prompt>(prompt_id())).map(|prompt| format!(":{}", prompt.text))
+    session::with(ctx, |session| {
+        session.command_prompt.as_ref().map(|prompt| format!(":{}", prompt.text))
+    })
 }
 
 pub(crate) fn is_open(ctx: &egui::Context) -> bool {
-    ctx.data(|data| data.get_temp::<Prompt>(prompt_id())).is_some()
+    session::with(ctx, |session| session.command_prompt.is_some())
 }
 
 fn write(ctx: &egui::Context, prompt: Option<Prompt>) {
-    ctx.data_mut(|data| match prompt {
-        Some(prompt) => {
-            data.insert_temp(prompt_id(), prompt);
-        }
-        None => data.remove::<Prompt>(prompt_id()),
-    });
+    session::with(ctx, |session| session.command_prompt = prompt);
 }
 
 /// The text the prompt is being typed into, for the card and the tests.
 pub(crate) fn text(ctx: &egui::Context) -> String {
-    ctx.data(|data| data.get_temp::<Prompt>(prompt_id()))
+    session::with(ctx, |session| session.command_prompt.clone())
         .map_or_else(String::new, |prompt| prompt.text)
 }
 
@@ -135,7 +125,7 @@ pub(crate) fn matches(text: &str) -> Vec<(&'static str, &'static str)> {
 pub(crate) fn keys(
     ctx: &egui::Context, chars: &[char], enter: bool, backspace: bool, escape: bool,
 ) -> Option<bool> {
-    let mut prompt = ctx.data(|data| data.get_temp::<Prompt>(prompt_id()));
+    let mut prompt = session::with(ctx, |session| session.command_prompt.clone());
     let opened = matches!(chars, [':']);
     if prompt.is_none() && !opened {
         return None;
@@ -159,7 +149,7 @@ pub(crate) fn keys(
         // hx answers a line it does not know on the prompt row instead of closing on silence.
         match parse(&line) {
             Some(command) => {
-                ctx.data_mut(|data| data.insert_temp(pending_id(), command));
+                session::with(ctx, |session| session.pending_command = Some(command));
             }
             None => {
                 crate::app::helix_run::set_message(
@@ -181,11 +171,7 @@ pub(crate) fn keys(
 
 /// Take what Enter asked for, once, so the App can run it.
 pub(crate) fn take(ctx: &egui::Context) -> Option<Command> {
-    let command = ctx.data(|data| data.get_temp::<Command>(pending_id()));
-    if command.is_some() {
-        ctx.data_mut(|data| data.remove::<Command>(pending_id()));
-    }
-    command
+    session::with(ctx, |session| session.pending_command.take())
 }
 
 /// The card hx shows while the prompt is open: the matching commands and the help of the one the

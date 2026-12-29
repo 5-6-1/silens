@@ -21,6 +21,9 @@ use crate::configure::plain::keys::helix_menu::Menu;
 use crate::configure::plain::keys::helix_register::Registers;
 use crate::configure::plain::keys::helix_repeat::Last;
 use crate::configure::plain::keys::helix_search;
+use crate::configure::plain::keys::{
+    helix_command, helix_label, helix_match, helix_picker, helix_select,
+};
 
 /// State the plain key layer keeps for one open tab between frames.
 #[derive(Clone, Default)]
@@ -65,6 +68,24 @@ pub(crate) struct PlainSession {
     pub(crate) pointer_jump_requested: bool,
     /// The byte a Ctrl-click asked the next language tick to resolve.
     pub(crate) pointer_jump: Option<usize>,
+    /// The selection prompt `s`/`S`/`K` opened in this tab.
+    pub(crate) select_prompt: Option<helix_select::Prompt>,
+    /// The match-mode prefix this tab is waiting on.
+    pub(crate) match_stage: Option<helix_match::Stage>,
+    /// The file picker card this tab has open.
+    pub(crate) picker: Option<helix_picker::Picker>,
+    /// The file the picker chose for this tab.
+    pub(crate) picked_path: Option<std::path::PathBuf>,
+    /// The word labels `gw` is waiting on.
+    pub(crate) labels: Option<helix_label::Labels>,
+    /// The command line `:` opened in this tab.
+    pub(crate) command_prompt: Option<helix_command::Prompt>,
+    /// The command Enter parsed, waiting for the App to run it.
+    pub(crate) pending_command: Option<helix_command::Command>,
+    /// Whether `Ctrl-r` asked for a register name.
+    pub(crate) wants_register: bool,
+    /// Whether `Ctrl-x` asked for the completion list.
+    pub(crate) wants_completion: bool,
 }
 
 fn slot() -> egui::Id {

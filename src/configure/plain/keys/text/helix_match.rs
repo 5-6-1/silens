@@ -12,14 +12,11 @@ use super::helix::{Helix, Mode, Range};
 use super::helix_apply::sync;
 use super::helix_pairs::matching;
 use super::helix_surround::{add_to_each, delete, found, swap};
-
-fn stage_id() -> egui::Id {
-    egui::Id::unique("silens/helix-match")
-}
+use crate::configure::plain::session;
 
 /// Which key the prefix is waiting for.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Stage {
+pub(crate) enum Stage {
     /// The verb: `s`, `d`, `r` or `m`.
     Verb,
     /// `ms`: the character to surround with.
@@ -33,18 +30,11 @@ enum Stage {
 }
 
 fn stage(ctx: &egui::Context) -> Option<Stage> {
-    ctx.data(|data| data.get_temp::<Stage>(stage_id()))
+    session::with(ctx, |session| session.match_stage)
 }
 
 fn set_stage(ctx: &egui::Context, next: Option<Stage>) {
-    match next {
-        Some(stage) => {
-            ctx.data_mut(|data| data.insert_temp(stage_id(), stage));
-        }
-        None => {
-            ctx.data_mut(|data| data.remove::<Stage>(stage_id()));
-        }
-    }
+    session::with(ctx, |session| session.match_stage = next);
 }
 
 /// The keys match mode is holding, for the prompt row.

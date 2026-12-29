@@ -12,6 +12,7 @@
 
 use super::doc::Doc;
 use super::helix::Range;
+use crate::configure::plain::session;
 
 /// hx's alphabet, and its limit — `alphabet.len() * alphabet.len()`, past which it stops labelling.
 const ALPHABET: &[u8] = b"abcdefghijklmnopqrstuvwxyz";
@@ -31,7 +32,7 @@ fn prompt_for(typed: &str) -> String {
 
 /// The labels a jump is waiting on.
 #[derive(Clone, Default)]
-struct Labels {
+pub(crate) struct Labels {
     /// The keys typed so far, `""` when the labels just appeared.
     typed: String,
     /// The word starts the labels name, in the order the screen shows them.
@@ -40,22 +41,12 @@ struct Labels {
     built: bool,
 }
 
-fn state_id() -> egui::Id {
-    egui::Id::unique("silens/helix-label")
-}
-
 fn read(ctx: &egui::Context) -> Option<Labels> {
-    ctx.data(|data| data.get_temp::<Labels>(state_id()))
+    session::with(ctx, |session| session.labels.clone())
 }
 
 fn write(ctx: &egui::Context, labels: Option<Labels>) {
-    ctx.data_mut(|data| {
-        if let Some(labels) = labels {
-            data.insert_temp(state_id(), labels);
-        } else {
-            data.remove_temp::<Labels>(state_id());
-        }
-    });
+    session::with(ctx, |session| session.labels = labels);
 }
 
 /// Whether a jump is waiting for its labels.

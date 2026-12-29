@@ -202,6 +202,60 @@ fn a_pending_burst_belongs_to_its_own_tab() {
 }
 
 #[test]
+fn each_tab_keeps_its_own_prompt_card_and_pending_keys() {
+    use crate::configure::plain::keys::{
+        helix_command, helix_insert_keys, helix_label, helix_match, helix_picker,
+    };
+
+    let ctx = egui::Context::default();
+    let mut app = crate::App::new();
+    app.open(fixture("prompt-first.txt", "alpha"));
+    let first = app.active;
+    app.choose_config(plain_config());
+    let owner = app.open_plain_session(&ctx).expect("the plain body lends a session");
+    let _ = helix_command::keys(&ctx, &[':'], false, false, false);
+    let _ = helix_command::keys(&ctx, &['w'], false, false, false);
+    helix_label::open(&ctx);
+    helix_picker::open(&ctx, std::env::temp_dir());
+    session::with(&ctx, |session| session.wants_register = true);
+    helix_insert_keys::want_completion(&ctx);
+    session::with(&ctx, |session| session.match_stage = Some(helix_match::Stage::Verb));
+    assert_eq!(helix_command::text(&ctx), "w");
+    app.close_plain_session(&ctx, Some(owner));
+
+    app.open(fixture("prompt-second.txt", "beta"));
+    let second = app.active;
+    app.choose_config(plain_config());
+    let owner = app.open_plain_session(&ctx).expect("the plain body lends a session");
+    assert!(!helix_command::is_open(&ctx), "the second tab has no command line");
+    assert_eq!(helix_label::prompt(&ctx), None, "nor word labels");
+    assert!(!helix_picker::is_open(&ctx), "nor the first tab's file picker");
+    assert_eq!(helix_match::pending(&ctx), None, "nor its match-mode wait");
+    assert!(!helix_insert_keys::take_register(&ctx));
+    assert!(!helix_insert_keys::take_completion(&ctx));
+    let _ = helix_command::keys(&ctx, &[':'], false, false, false);
+    let _ = helix_command::keys(&ctx, &['q'], false, false, false);
+    helix_insert_keys::want_completion(&ctx);
+    assert_eq!(helix_command::text(&ctx), "q");
+    assert!(helix_insert_keys::take_completion(&ctx));
+    app.close_plain_session(&ctx, Some(owner));
+
+    app.focus_tab(first);
+    let owner = app.open_plain_session(&ctx).expect("the first tab still has its instance");
+    assert_eq!(helix_command::text(&ctx), "w");
+    assert_eq!(helix_match::pending(&ctx), Some("m"));
+    assert_eq!(helix_label::prompt(&ctx).as_deref(), Some("gw:"));
+    assert!(helix_picker::is_open(&ctx));
+    assert!(helix_insert_keys::take_register(&ctx));
+    assert!(helix_insert_keys::take_completion(&ctx));
+    let _ = helix_command::keys(&ctx, &[], true, false, false);
+    assert_eq!(helix_command::take(&ctx), Some(helix_command::Command::Write));
+    assert_eq!(helix_command::take(&ctx), None, "a command is run once");
+    app.close_plain_session(&ctx, Some(owner));
+    app.focus_tab(second);
+}
+
+#[test]
 fn each_tab_keeps_its_own_registers_jumps_and_view_requests() {
     use crate::app::edit::folds::FoldOp;
     use crate::configure::plain::keys::helix::Helix;
