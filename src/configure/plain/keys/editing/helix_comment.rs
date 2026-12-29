@@ -25,6 +25,7 @@ use std::path::Path;
 
 use super::doc::Doc;
 use super::helix::{Helix, Range};
+use crate::configure::plain::session;
 
 /// hx's `DEFAULT_COMMENT_TOKEN`, used when the file's extension is unknown or absent.
 const DEFAULT_TOKEN: &str = "#";
@@ -44,17 +45,14 @@ fn token_for(path: Option<&Path>) -> &'static str {
     }
 }
 
-fn token_id() -> egui::Id {
-    egui::Id::unique("silens/helix-comment-token")
-}
-
 /// Publish the active tab's token so the translator, which only sees the document, can comment.
 pub(crate) fn publish(ctx: &egui::Context, path: Option<&Path>) {
-    ctx.data_mut(|data| data.insert_temp(token_id(), token_for(path)));
+    let token = token_for(path);
+    session::with(ctx, |session| session.comment_token = Some(token));
 }
 
 fn token(ctx: &egui::Context) -> &'static str {
-    ctx.data(|data| data.get_temp::<&'static str>(token_id())).unwrap_or(DEFAULT_TOKEN)
+    session::with(ctx, |session| session.comment_token).unwrap_or(DEFAULT_TOKEN)
 }
 
 /// One edit: where, how many bytes it replaces, and what it puts there.

@@ -5,8 +5,8 @@
 //! are here; the computed ones take the selection set and the file name as arguments instead of
 //! reading the editor, because the translator is handed a document, not an `App`.
 //!
-//! The state sits in egui's temp data rather than in `Helix`, for the same reason the match prefix
-//! does: the translator is about to hit the line budget, and none of this belongs to the model.
+//! The registers live in the tab's plain session, beside the macro and repeat state, so a switch
+//! of tab or configuration never shows them to another document.
 
 use std::collections::BTreeMap;
 
@@ -14,6 +14,7 @@ use egui::{Align2, Id, Order, vec2};
 
 use super::doc::Doc;
 use super::helix::Helix;
+use crate::configure::plain::session;
 use crate::theme;
 
 /// The registers this session wrote, and the name `"` is waiting on.
@@ -141,16 +142,12 @@ impl Registers {
     }
 }
 
-fn state_id() -> Id {
-    Id::unique("silens/helix-registers")
-}
-
 pub(crate) fn read_state(ctx: &egui::Context) -> Registers {
-    ctx.data(|data| data.get_temp::<Registers>(state_id()).unwrap_or_default())
+    session::with(ctx, |session| session.registers.clone())
 }
 
 pub(crate) fn write_state(ctx: &egui::Context, registers: Registers) {
-    ctx.data_mut(|data| data.insert_temp(state_id(), registers));
+    session::with(ctx, |session| session.registers = registers);
 }
 
 /// Tells the registers which file `%` should name. The window calls this each frame with the

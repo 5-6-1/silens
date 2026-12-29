@@ -3,20 +3,16 @@
 //! The translator only sees the document, and buffers are tabs owned by the window, so the
 //! request waits here until the frame that owns the app collects it — the same shape the colon
 //! line uses for its commands.
-use egui::Id;
-
-fn request_id() -> Id {
-    Id::unique("silens/helix-tab")
-}
+use crate::configure::plain::session;
 
 /// Parks the switch the keys asked for.
 pub(crate) fn request(ctx: &egui::Context, forward: bool) {
-    ctx.data_mut(|data| data.insert_temp(request_id(), forward));
+    session::with(ctx, |session| session.tab_request = Some(forward));
 }
 
 /// Takes the parked switch, once.
 pub(crate) fn take(ctx: &egui::Context) -> Option<bool> {
-    ctx.data_mut(|data| data.remove_temp::<bool>(request_id()))
+    session::with(ctx, |session| session.tab_request.take())
 }
 
 #[cfg(test)]

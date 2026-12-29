@@ -3,24 +3,19 @@
 //! The translator sees the document, but a fold is kept beside it in the tab's view state, so the
 //! request waits here until the frame that owns the tab collects it — the same shape `gn` / `gp`
 //! uses for buffers (`helix_tabs.rs`).
-use egui::Id;
-
 use crate::app::edit::folds::FoldOp;
 use crate::configure::plain::keys::helix_apply::Done;
 use crate::configure::plain::keys::helix_step::Step;
-
-fn request_id() -> Id {
-    Id::unique("silens/helix-fold")
-}
+use crate::configure::plain::session;
 
 /// Parks the fold the keys asked for.
 pub(crate) fn request(ctx: &egui::Context, op: FoldOp) {
-    ctx.data_mut(|data| data.insert_temp(request_id(), op));
+    session::with(ctx, |session| session.fold_request = Some(op));
 }
 
 /// Takes the parked fold, once.
 pub(crate) fn take(ctx: &egui::Context) -> Option<FoldOp> {
-    ctx.data_mut(|data| data.remove_temp::<FoldOp>(request_id()))
+    session::with(ctx, |session| session.fold_request.take())
 }
 
 /// The steps the window carries out itself, before the document ever sees them.

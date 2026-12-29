@@ -10,6 +10,7 @@
 
 use super::doc::Doc;
 use super::helix::{Helix, Motion, Range, Step};
+use crate::configure::plain::session;
 
 /// hx's `JUMP_LIST_CAPACITY`: the oldest entry falls out when the list is full.
 const CAPACITY: usize = 100;
@@ -21,33 +22,21 @@ pub(crate) struct Jumps {
     current: usize,
 }
 
-fn jumps_id() -> egui::Id {
-    egui::Id::unique("silens/helix-jumps")
-}
-
-fn tab_id() -> egui::Id {
-    egui::Id::unique("silens/helix-tab-now")
-}
-
-fn tab_request_id() -> egui::Id {
-    egui::Id::unique("silens/helix-jump-tab")
-}
-
 /// Which tab the window is showing, published each frame by `viewer_body`.
 pub(crate) fn set_tab(ctx: &egui::Context, tab: usize) {
-    ctx.data_mut(|data| data.insert_temp(tab_id(), tab));
+    session::with(ctx, |session| session.jump_tab = tab);
 }
 
 fn tab(ctx: &egui::Context) -> usize {
-    ctx.data(|data| data.get_temp::<usize>(tab_id()).unwrap_or(0))
+    session::with(ctx, |session| session.jump_tab)
 }
 
 fn read(ctx: &egui::Context) -> Jumps {
-    ctx.data(|data| data.get_temp::<Jumps>(jumps_id()).unwrap_or_default())
+    session::with(ctx, |session| session.jumps.clone())
 }
 
 fn write(ctx: &egui::Context, jumps: Jumps) {
-    ctx.data_mut(|data| data.insert_temp(jumps_id(), jumps));
+    session::with(ctx, |session| session.jumps = jumps);
 }
 
 /// hx's `push_impl`: drop everything after the current entry, skip an entry identical to the
@@ -89,12 +78,12 @@ pub(crate) fn save(ctx: &egui::Context, helix: &Helix) {
 
 /// Ask the window to show another tab; `viewer_body` takes the request the same frame.
 fn request_tab(ctx: &egui::Context, tab: usize) {
-    ctx.data_mut(|data| data.insert_temp(tab_request_id(), tab));
+    session::with(ctx, |session| session.jump_request = Some(tab));
 }
 
 /// The tab a jump asked for, taken exactly once.
 pub(crate) fn take_tab(ctx: &egui::Context) -> Option<usize> {
-    ctx.data_mut(|data| data.remove_temp::<usize>(tab_request_id()))
+    session::with(ctx, |session| session.jump_request.take())
 }
 
 /// `Ctrl-o` (backward) and `Ctrl-i` (forward), transcribed from `JumpList::backward`/`forward`.

@@ -12,10 +12,13 @@
 //! egui's data lock, so calling another `ctx.data`/`with` from inside it would try to take the
 //! same lock twice.
 
+use crate::app::edit::folds::FoldOp;
 use crate::configure::plain::keys::helix::{Helix, Range};
 use crate::configure::plain::keys::helix_burst::Burst;
+use crate::configure::plain::keys::helix_jump::Jumps;
 use crate::configure::plain::keys::helix_macro::Macros;
 use crate::configure::plain::keys::helix_menu::Menu;
+use crate::configure::plain::keys::helix_register::Registers;
 use crate::configure::plain::keys::helix_repeat::Last;
 use crate::configure::plain::keys::helix_search;
 
@@ -38,6 +41,24 @@ pub(crate) struct PlainSession {
     pub(crate) macros: Macros,
     /// The presses of a burst that still wait for the next pass.
     pub(crate) burst: Burst,
+    /// The registers this tab wrote and the name `"` is waiting on.
+    pub(crate) registers: Registers,
+    /// The line-comment token published for this tab's file.
+    pub(crate) comment_token: Option<&'static str>,
+    /// The indentation unit published for this tab's file.
+    pub(crate) indent_unit: Option<&'static str>,
+    /// This tab's jumplist.
+    pub(crate) jumps: Jumps,
+    /// The tab index published for jump entries.
+    pub(crate) jump_tab: usize,
+    /// The tab a jump asked the window to show.
+    pub(crate) jump_request: Option<usize>,
+    /// The fold the keys asked the view to apply.
+    pub(crate) fold_request: Option<FoldOp>,
+    /// The buffer switch `gn` / `gp` asked the window for.
+    pub(crate) tab_request: Option<bool>,
+    /// Whether the next drawn frame should centre the caret.
+    pub(crate) centre_request: bool,
 }
 
 fn slot() -> egui::Id {

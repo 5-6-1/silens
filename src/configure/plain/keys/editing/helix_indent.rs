@@ -19,6 +19,7 @@
 //! `>>` on an empty one. `helix-parity.md` records that.
 use super::doc::Doc;
 use super::helix::{Helix, Range};
+use crate::configure::plain::session;
 
 /// The indentation this file should get. hx reads it from the language's `indent` table; the
 /// extension is the closest thing this editor has to a language.
@@ -37,20 +38,15 @@ pub(crate) fn unit_for(path: Option<&std::path::Path>) -> &'static str {
     }
 }
 
-/// Which unit `>` and `<` use, published once a frame by the frame that knows the file's path.
-fn unit_id() -> egui::Id {
-    egui::Id::unique("silens/helix-indent-unit")
-}
-
 /// Publish the unit for this frame's file. Called from `viewer_body`, which is the only place that
 /// knows the path; the translator itself only ever sees one document.
 pub(crate) fn publish(ctx: &egui::Context, path: Option<&std::path::Path>) {
     let unit = unit_for(path);
-    ctx.data_mut(|data| data.insert_temp(unit_id(), unit));
+    session::with(ctx, |session| session.indent_unit = Some(unit));
 }
 
 fn unit(ctx: &egui::Context) -> &'static str {
-    ctx.data(|data| data.get_temp::<&'static str>(unit_id())).unwrap_or(" ")
+    session::with(ctx, |session| session.indent_unit).unwrap_or(" ")
 }
 
 /// `>` and `<`: shift the lines the selection covers. They carry the count like the digits do, and

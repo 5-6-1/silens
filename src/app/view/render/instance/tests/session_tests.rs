@@ -200,3 +200,86 @@ fn a_pending_burst_belongs_to_its_own_tab() {
     app.close_plain_session(&ctx, Some(owner));
     app.focus_tab(second);
 }
+
+#[test]
+fn each_tab_keeps_its_own_registers_jumps_and_view_requests() {
+    use crate::app::edit::folds::FoldOp;
+    use crate::configure::plain::keys::helix::Helix;
+    use crate::configure::plain::keys::{
+        helix_centre, helix_comment, helix_fold, helix_indent, helix_jump, helix_register,
+        helix_tabs,
+    };
+    use std::path::Path;
+
+    let ctx = egui::Context::default();
+    let mut app = crate::App::new();
+    app.open(fixture("state-first.rs", "alpha"));
+    let first = app.active;
+    app.choose_config(plain_config());
+    let owner = app.open_plain_session(&ctx).expect("the plain body lends a session");
+    let mut registers = helix_register::Registers::default();
+    registers.selected = Some('a');
+    registers.waiting = true;
+    helix_register::write_state(&ctx, registers);
+    helix_jump::set_tab(&ctx, first);
+    helix_jump::save(&ctx, &Helix::default());
+    helix_fold::request(&ctx, FoldOp::Close);
+    helix_tabs::request(&ctx, true);
+    helix_centre::request(&ctx);
+    helix_comment::publish(&ctx, Some(Path::new("a.rs")));
+    helix_indent::publish(&ctx, Some(Path::new("a.rs")));
+    app.close_plain_session(&ctx, Some(owner));
+
+    app.open(fixture("state-second.sql", "beta"));
+    let second = app.active;
+    app.choose_config(plain_config());
+    let owner = app.open_plain_session(&ctx).expect("the plain body lends a session");
+    session::with(&ctx, |session| {
+        assert!(
+            session.registers.selected.is_none() && !session.registers.waiting,
+            "the second tab has not picked a register"
+        );
+        assert_eq!(session.jumps, Default::default(), "nor inherited the first tab's jumplist");
+        assert_eq!(session.fold_request, None);
+        assert_eq!(session.tab_request, None);
+        assert!(!session.centre_request);
+        assert_eq!(session.comment_token, None);
+        assert_eq!(session.indent_unit, None);
+    });
+    let mut registers = helix_register::Registers::default();
+    registers.selected = Some('b');
+    helix_register::write_state(&ctx, registers);
+    helix_fold::request(&ctx, FoldOp::Open);
+    helix_tabs::request(&ctx, false);
+    helix_centre::request(&ctx);
+    helix_comment::publish(&ctx, Some(Path::new("a.sql")));
+    helix_indent::publish(&ctx, Some(Path::new("a.sql")));
+    assert_eq!(helix_tabs::take(&ctx), Some(false));
+    assert_eq!(helix_fold::take(&ctx), Some(FoldOp::Open));
+    assert!(helix_centre::take(&ctx));
+    assert!(!helix_centre::take(&ctx), "a centre request is spent once");
+    session::with(&ctx, |session| {
+        assert_eq!(session.comment_token, Some("--"));
+        assert_eq!(session.indent_unit, Some("  "));
+        assert_eq!(session.jumps, Default::default());
+    });
+    app.close_plain_session(&ctx, Some(owner));
+
+    app.focus_tab(first);
+    let owner = app.open_plain_session(&ctx).expect("the first tab still has its instance");
+    session::with(&ctx, |session| {
+        assert_eq!(session.registers.selected, Some('a'));
+        assert!(session.registers.waiting);
+        assert_ne!(session.jumps, Default::default(), "its jumplist came back");
+        assert_eq!(session.fold_request, Some(FoldOp::Close));
+        assert_eq!(session.tab_request, Some(true));
+        assert!(session.centre_request);
+        assert_eq!(session.comment_token, Some("//"));
+        assert_eq!(session.indent_unit, Some("    "));
+    });
+    assert_eq!(helix_tabs::take(&ctx), Some(true));
+    assert_eq!(helix_fold::take(&ctx), Some(FoldOp::Close));
+    assert!(helix_centre::take(&ctx));
+    app.close_plain_session(&ctx, Some(owner));
+    app.focus_tab(second);
+}
