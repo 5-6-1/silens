@@ -22,13 +22,9 @@ pub(crate) fn poll_pointer(app: &mut App, ctx: &egui::Context) {
     let click = ctx.data_mut(|data| data.remove_temp::<usize>(egui::Id::unique(POINTER_JUMP)));
     if let Some(index) = click
         && app.lsp.rename.is_none()
-        && app
-            .state
-            .get(app.active)
-            .and_then(|state| state.edit.editor.as_ref())
-            .is_some_and(|doc| doc.caret() == index && doc.selection().is_none())
+        && edit::request_at_byte(app, "textDocument/definition", Map::new(), Some(index)).is_none()
     {
-        ask(app, "textDocument/definition", Map::new());
+        app.lsp.say(t("lsp-notice-no-server"), false);
     }
     let has_selection = app
         .state

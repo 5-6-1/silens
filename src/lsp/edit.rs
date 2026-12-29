@@ -6,26 +6,8 @@ use crate::App;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
-/// Parameters for `textDocument/signatureHelp`.
-///
-/// `SignatureHelpContext.isRetrigger` is required by the protocol even when the request is
-/// started by hand, and strict servers reject the whole request when it is missing.
-pub(crate) fn signature_params(
-    uri: &str, line: usize, character: usize, trigger: Option<char>, is_retrigger: bool,
-) -> Value {
-    let mut context = serde_json::json!({
-        "triggerKind": if trigger.is_some() { 2 } else { 1 },
-        "isRetrigger": is_retrigger,
-    });
-    if let Some(ch) = trigger {
-        context["triggerCharacter"] = Value::String(ch.to_string());
-    }
-    serde_json::json!({
-        "textDocument": {"uri": uri},
-        "position": {"line": line, "character": character},
-        "context": context,
-    })
-}
+mod signature;
+pub(crate) use signature::signature_params;
 
 /// A single-document request context: active editable file and its running server.
 pub(crate) struct Ctx {
@@ -64,7 +46,19 @@ pub(crate) fn context_with(app: &App, clients: &[super::client::Client]) -> Opti
 pub(crate) fn request_at(
     app: &mut App, method: &str, extra: serde_json::Map<String, Value>,
 ) -> Option<i64> {
-    let ctx = context(app)?;
+    request_at_byte(app, method, extra, None)
+}
+
+/// Send a request for `at` without moving the document's caret or selection.
+pub(crate) fn request_at_byte(
+    app: &mut App, method: &str, extra: serde_json::Map<String, Value>, at: Option<usize>,
+) -> Option<i64> {
+    let mut ctx = context(app)?;
+    if let Some(at) = at {
+        ctx.caret = at;
+        ctx.selection = None;
+        (ctx.line, ctx.character) = super::documents::position_of(&ctx.text, at);
+    }
     if method != "textDocument/completion" {
         app.lsp.completion_request = None;
     }

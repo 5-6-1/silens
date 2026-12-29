@@ -12,6 +12,11 @@ fn doc_of(app: &crate::App) -> String {
     doc.text().into_owned()
 }
 
+fn caret_and_selection(app: &crate::App) -> (usize, Option<(usize, usize)>) {
+    let doc = app.state[0].edit.editor.as_ref().expect("an editor");
+    (doc.caret(), doc.selection())
+}
+
 fn caret_to(app: &mut crate::App, at: usize) {
     let doc = app.state[0].edit.editor.as_mut().expect("an editor");
     doc.move_caret(at, false);
@@ -68,4 +73,35 @@ fn a_click_without_ctrl_is_one_cursor_again() {
         "a click that places the caret must drop the other cursors"
     );
     assert_eq!(doc_of(&app), "one two\nthree two\n", "and it must not change one byte");
+}
+
+#[test]
+fn ctrl_click_navigation_never_changes_the_selection_or_cursors() {
+    let ctx = egui::Context::default();
+    let mut app = app_with("one two\nthree two\n");
+    caret_to(&mut app, 5);
+    typed(&ctx, &mut app, "C-d C-d");
+    let before = caret_and_selection(&app);
+    let before_extras = crate::configure::plain::keys::multi::extras(&ctx);
+    let command = egui::Modifiers { ctrl: true, command: true, ..egui::Modifiers::NONE };
+    let first = Pos2::new(80.0, PAD + row_h() * 1.5);
+    let moved = Pos2::new(200.0, PAD + row_h() * 1.5);
+    let button = |at, pressed| Event::PointerButton {
+        pos: at,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: command,
+    };
+    frame(
+        &ctx,
+        &mut app,
+        vec![Event::ModifiersChanged(command), Event::PointerMoved(first), button(first, true)],
+    );
+    assert_eq!(caret_and_selection(&app), before, "press frame");
+    frame(&ctx, &mut app, vec![Event::PointerMoved(moved)]);
+    assert_eq!(caret_and_selection(&app), before, "held frame");
+    frame(&ctx, &mut app, vec![button(moved, false)]);
+    assert_eq!(caret_and_selection(&app), before, "release frame");
+    assert_eq!(crate::configure::plain::keys::multi::extras(&ctx), before_extras);
+    assert_eq!(doc_of(&app), "one two\nthree two\n");
 }

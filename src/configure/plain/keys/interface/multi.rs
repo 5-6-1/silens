@@ -3,8 +3,7 @@
 //! hx keeps its extra selections in the translator's own state, which only exists while hx is on.
 //! The ordinary key table needs the same ability — rename one identifier in six places, say — so
 //! those ranges live here instead, and the drawing side reads them beside hx's. `Ctrl-d` takes the
-//! next occurrence of what is selected, `Ctrl-click` puts a cursor where the reader points, `Esc`
-//! folds them back into one.
+//! next occurrence of what is selected, `Esc` folds them back into one.
 //!
 //! The edits walk the cursors from the bottom of the file up, the way `helix_insert` does: an edit
 //! below never moves a cursor above it, so every landing is recorded at the offset the cursor had
@@ -50,19 +49,6 @@ pub(crate) fn publish(ctx: &Context, available: bool) {
     if !available {
         clear(ctx);
     }
-}
-
-/// A cursor at `at`; asking for the same one again takes it away.
-#[cfg(test)]
-pub(crate) fn toggle(ctx: &Context, at: usize) {
-    let mut all = extras(ctx);
-    match all.iter().position(|range| range.from() == at && range.to() == at) {
-        Some(index) => {
-            all.remove(index);
-        }
-        None => all.push(Range::point(at)),
-    }
-    write(ctx, all);
 }
 
 fn add(ctx: &Context, range: Range) {

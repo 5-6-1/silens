@@ -46,12 +46,42 @@ pub(crate) fn pointer(
     // Geometry, not hover bookkeeping: `contains_pointer` blinks false for a frame after release.
     let over_the_text = pointer.is_some_and(|at| canvas.clip.contains(at) && at.x >= canvas.gutter);
     let pressed = ui.input(|input| input.pointer.primary_pressed());
-    let dragging = down && (held || (pressed && over_the_text));
+    let command = ui.input(|input| {
+        input.modifiers.command
+            || input.modifiers.ctrl
+            || input.events.iter().any(|event| {
+                matches!(
+                    event,
+                    egui::Event::PointerButton {
+                        button: egui::PointerButton::Primary,
+                        pressed: true,
+                        modifiers,
+                        ..
+                    } if modifiers.command || modifiers.ctrl
+                )
+            })
+    });
+    // Ctrl belongs to language navigation, never to selection. Held frames take the same exit as
+    // the press, so they cannot turn the gesture into a drag.
+    let dragging = !command && down && (held || (pressed && over_the_text));
     ui.ctx().data_mut(|data| data.insert_temp(drag_id, dragging));
     if shows_text_cursor(over_the_text, dragging, pointer.is_some_and(|at| at.x < canvas.gutter)) {
         ui.ctx().set_cursor_icon(egui::CursorIcon::Text);
     }
     let Some(pointer) = pointer else { return (None, menu) };
+    if command {
+        // Act on the completed click: a window-directed test click may deliver press and release
+        // between two draws, while the held frames still must not become a selection drag.
+        if response.clicked() && over_the_text {
+            let index = canvas.index_at(ui, doc, map, pointer.y, pointer.x);
+            if !ui.memory(|memory| memory.has_focus(response.id)) {
+                response.request_focus();
+            }
+            let id = egui::Id::unique(crate::lsp::ui::POINTER_JUMP);
+            ui.ctx().data_mut(|data| data.insert_temp(id, index));
+        }
+        return (None, menu);
+    }
     let shift = ui.input(|input| input.modifiers.shift);
     if pointer.x < canvas.gutter {
         return (None, menu);
@@ -81,22 +111,6 @@ pub(crate) fn pointer(
         return (None, menu);
     }
     let pressed_now = ui.input(|input| input.pointer.primary_pressed());
-    let command = ui.input(|input| input.modifiers.command);
-    // A modified click stays a single ordinary click. Language services receive the target
-    // through the frame context; without a server it is still just a caret placement.
-    if command && pressed_now && response.contains_pointer() {
-        let index = canvas.index_at(ui, doc, map, pointer.y, pointer.x);
-        if !ui.memory(|memory| memory.has_focus(response.id)) {
-            response.request_focus();
-        }
-        super::keys::multi::clear(ui.ctx());
-        if !super::keys::helix_state::place_pointer(ui.ctx(), doc, index, false) {
-            doc.move_caret(index, false);
-        }
-        let id = egui::Id::unique(crate::lsp::ui::POINTER_JUMP);
-        ui.ctx().data_mut(|data| data.insert_temp(id, index));
-        return (None, menu);
-    }
     if let Some(step) = pointer_move(shift, pressed_now && response.contains_pointer(), down) {
         // Re-requesting focus from a widget that already owns it installs a fresh, unfiltered
         // `FocusWidget`, wiping the lock set above. Only ask when the focus is somewhere else.

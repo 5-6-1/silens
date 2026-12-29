@@ -50,27 +50,16 @@ fn backspace_takes_one_character_at_every_cursor() {
     let ctx = Context::default();
     let mut doc = doc_with("abc\nabd\n");
     doc.move_caret(3, false);
-    toggle(&ctx, 7);
+    add(&ctx, Range::point(7));
     assert!(backspace(&ctx, &mut doc));
     assert_eq!(doc.text(), "ab\nab\n");
-}
-
-#[test]
-fn a_cursor_taken_twice_is_taken_away() {
-    let ctx = Context::default();
-    let mut doc = doc_with("ab\n");
-    doc.move_caret(1, false);
-    toggle(&ctx, 1);
-    assert_eq!(extras(&ctx).len(), 1);
-    toggle(&ctx, 1);
-    assert!(extras(&ctx).is_empty());
 }
 
 #[test]
 fn clearing_leaves_only_the_buffer_s_caret() {
     let ctx = Context::default();
     let mut doc = doc_with("ab\ncd\n");
-    toggle(&ctx, 3);
+    add(&ctx, Range::point(3));
     clear(&ctx);
     assert!(extras(&ctx).is_empty());
     // With no extras the typing path declines, so the single-caret path keeps doing its job.
@@ -83,7 +72,7 @@ fn a_selection_above_a_cursor_still_lands_where_it_was_written() {
     let ctx = Context::default();
     let mut doc = doc_with("aaa\nbbb\nccc\n");
     select(&mut doc, "aaa");
-    toggle(&ctx, 8);
+    add(&ctx, Range::point(8));
     // Three characters become one above, so the lower cursor moves back by the two bytes the upper
     // edit took: it typed at 8, the edit above shortened the file by two, so it now sits at 7.
     assert!(type_text(&ctx, &mut doc, "z"));
@@ -114,7 +103,7 @@ fn a_rename_batch_walks_its_cursors_bottom_up_and_is_one_undo_step() {
 fn a_rename_batch_never_touches_the_keyboards_extra_cursors() {
     let ctx = Context::default();
     let mut doc = doc_with("old old old");
-    toggle(&ctx, 4);
+    add(&ctx, Range::point(4));
     let edits = vec![(0, 3, "new".to_owned()), (8, 11, "new".to_owned())];
     assert!(replace_many(&mut doc, &edits));
     assert_eq!(doc.text(), "new old new");
