@@ -1,14 +1,17 @@
 //! Tests for the plain body's background wrap index worker.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use crate::app::view::wrap::Metrics;
 use crate::app::view::wrap_map::WrapMap;
 
 fn mapped_state(rows: usize) -> (crate::TabState, std::path::PathBuf) {
-    let path =
-        std::env::temp_dir().join(format!("silens-wrap-tail-{}-{}.txt", std::process::id(), rows));
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let serial = NEXT.fetch_add(1, Ordering::Relaxed);
+    let name = format!("silens-wrap-tail-{}-{rows}-{serial}.txt", std::process::id());
+    let path = std::env::temp_dir().join(name);
     let text: String =
         (0..rows).map(|row| format!("row {row} with enough words to wrap\n")).collect();
     std::fs::write(&path, text).expect("the fixture file");

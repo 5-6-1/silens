@@ -12,6 +12,7 @@
 mod apply;
 mod body;
 mod document_node;
+mod frame;
 mod hints;
 mod input;
 pub(crate) mod keys;

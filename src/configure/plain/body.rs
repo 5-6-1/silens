@@ -179,31 +179,19 @@ impl crate::App {
             inlays: &inlays,
         };
         let outcome = view(ui, doc_state, index, settings);
-        state.view.report.record(outcome.snapshot);
-        super::document_node::show(ui, doc_state, path.as_deref());
-        state.view.wrap_phase = outcome.wrap;
-        // An action picked from the right-click menu, applied after the model is free again.
-        let menu = outcome.menu;
-        if let Some(row) = outcome.fold_toggle {
-            state.view.folds.toggle(doc_state, row);
-            ui.ctx().request_repaint();
-        }
-        if outcome.changed || doc_state.take_changed() {
-            super::model::note_edit(state, text.crlf, rows_before, &mut self.next_gen);
-        }
-        if std::env::var_os("SILENS_TIMING").is_some() {
-            eprintln!("[viewer] offset={:.1}", outcome.offset);
-        }
-        state.view.edit_offset = outcome.offset;
-        state.view.x_offset = outcome.x_offset;
-        // An index that stopped at a row it cannot cover leaves the rest of that row undrawn:
-        // drop it, so turning wrap back on measures afresh instead of reusing a truncated map.
-        let long_row = outcome.long_row;
-        if long_row.is_some() {
-            state.view.wrap_cache = None;
-        }
-        self.lsp.anchor = outcome.caret_anchor;
-        self.lsp.pointer_hover = outcome.pointer_hover;
+        let settled = super::frame::settle(
+            ui,
+            state,
+            path.as_deref(),
+            text.crlf,
+            rows_before,
+            &mut self.next_gen,
+            outcome,
+        );
+        let menu = settled.menu;
+        let long_row = settled.long_row;
+        self.lsp.anchor = settled.caret_anchor;
+        self.lsp.pointer_hover = settled.pointer_hover;
         // The right-click menu answers with an action, exactly like the menu bar: applying it
         // here means the model has been let go of, so it can rebuild the document it touches.
         if let Some(action) = menu {
