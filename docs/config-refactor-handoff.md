@@ -73,7 +73,8 @@
 - 端口去配置化（`d77a5d8`）：`Host::space_action`、`Host::fold` 删除；Helix 前缀菜单动作改在 `configure/plain/keys/interface/helix_space.rs` 内经通用端口（`active_path`、`tab_titles`、`selection`、`activate_tab`、`apply`）执行，折叠请求改走 `Action::Fold(FoldOp)` 由外壳 `fold_op` 统一处理。
 - 参数纪律（`eb8f7fb`）：只读参数不再进入共享样板：`config_defaults` 排除 `readonly`；`mappings.conf` 里的 `readonly` 被拒绝并给出“per-file choice”警告，不进入映射参数表；`rule.<后缀>.readonly` 被 `rule_values` 忽略；全局/会话只保存排版键。新增针对性测试覆盖这三处。
 - 遗留配置清理规则（`1a6757b`）：配置被移除/停用后遗留的行采用**读取时忽略、保存时不主动改写**策略（不删除用户的旧行，以免重新启用配置或回退版本时丢失选择）：`config_for` 中未知/已移除的配置名（含旧“只读”）回退到后缀默认解析；`typography` 中未知配置名被跳过，已知配置的保存行只接收该配置声明的排版键（`wrap`、`readonly` 等被丢弃）；`rule` 中 `readonly` 与非声明键被忽略。新增测试覆盖上述情况。
-- 2026-12-30 06:27（Asia/Shanghai）验证：`cargo fmt --check` 干净；`cargo clippy --all-targets --locked -- -D warnings` 零警告；`cargo test --locked` 为 1872 个单元测试加 9 个集成测试全部通过（2 个单元测试 ignored）。
+- 遗留名在会话与快捷键中的策略（`11e798b`）：`session` 行里的旧“只读”/未知配置名经 `handler_by_name` 得 `None`，回退默认配置且不产生只读保护或 `readonly` 参数（`tabs_lazy_tests` 已覆盖小文件恢复与后台载入大文件两种）；`settings.keys` 只保存动作名到快捷键的绑定，不含配置名，无需清理；`settings.conf` 实际重写时同样不主动剔除无效行，与前条策略一致。缺口 4 据此收口。
+- 2026-12-30 06:42（Asia/Shanghai）验证：`cargo fmt --check` 干净；`cargo clippy --all-targets --locked -- -D warnings` 零警告；`cargo test --locked` 为 1873 个单元测试加 9 个集成测试全部通过（2 个单元测试 ignored）。
 - 大文件与提示文案格式（`e717877`）：状态栏“只读 · 大文件”与只读提示里的 MB 改为保留一位小数（此前真实 GUI 显示 `45.948028564453125 MB`）；该格式修改后质量门全绿，未重新构建 GUI 复核。
 - 真实 GUI（2026-12-30 06:30–06:37，`target/debug/silens.exe`，使用临时隔离配置目录，自有进程验证后已关闭并清理，未触碰用户真实配置）：
   - 默认配置：顶部配置菜单只列“默认（编辑）”“十六进制（只读）”；默认配置菜单含“只读”参数，勾选/取消与菜单勾选态、状态栏“只读”联动（此前已验）。
@@ -88,4 +89,3 @@
 1. `Host` 仍留有 `plain_text_body`、`settings_body` 两个只对具体实现有意义的具名入口（见 `src/configure/dispatch/host.rs` 与 `src/app/view/layout/host.rs`）；它们分别把文本查看器正文与设置页正文借给配置绘制，是否应下沉为配置自绘/通用正文表面，需要架构层面决定。
 2. 语言服务与配置的双向引用已断开（`6c95edc`、`5ba38c8`，`git grep` 确认 `src/lsp` 无 `crate::configure`、`src/configure` 无 `crate::lsp`）；剩余工作改为“共享语言服务与配置私有呈现是否真正收口”的验收判断（`Paint` 承载的输入是否足够、有无隐式全局状态）。
 3. `src/configure` 仍有约 35 个非测试源文件直接引用 `crate::app::*`（`Doc` 作为共享编辑工具可接受；`view`、`ui`、`helix_*` 等是否属于顶层工具、是否应经统一工具接口调用，尚未逐项收口）。
-4. 参数框架已收紧 `readonly` 与排版键的区分（`eb8f7fb`），配置移除/停用后的遗留行清理规则已定并补测试（`1a6757b`：读取时忽略、保存时不主动改写）；但 `keys` 绑定与 `session` 中已不存在的配置名是否沿用同一策略、以及配置文件实际发生重写时是否应顺带剔除无效行，尚未验收。
