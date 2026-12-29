@@ -205,13 +205,9 @@ impl App {
         let suffix = self.active_suffix();
         // Both aspects are listed: choosing a row also chooses the side.
 
-        // A read-only configuration admits no suffix — it is chosen, not matched — so the suffix
-        // filter would hide it, and there was no way back into read-only from the picker.
         let admitted: Vec<usize> = (0..CONFIGURES.len())
             .filter(|index| {
-                CONFIGURES[*index].read_only()
-                    || self.mappings.admits(*index, suffix.as_deref())
-                    || CONFIGURES[*index].any_suffix()
+                self.mappings.admits(*index, suffix.as_deref()) || CONFIGURES[*index].any_suffix()
             })
             .collect();
 
@@ -275,12 +271,24 @@ impl App {
                     for parameter in flags {
                         let on =
                             self.active_value(parameter.key).unwrap_or(parameter.default) >= 0.5;
-                        if Self::menu_row_icon(
-                            ui,
-                            on.then_some(Glyph::Check),
-                            &i18n::t(parameter.label),
-                            "",
-                        ) {
+                        // A large file is guarded read-only until its whole text arrives: say so
+                        // in the row, with the load's progress, instead of a plain tick.
+                        let guarded = parameter.key == configure::READONLY_PARAMETER.key
+                            && self.state.get(self.active).is_some_and(|state| {
+                                state.file.forced_read_only == ForcedReadOnly::Large
+                            });
+                        let label = if guarded {
+                            let forced = i18n::t("readonly-forced");
+                            match self.active_load() {
+                                Some((fraction, _)) => {
+                                    format!("{forced} · {:.0}%", f64::from(fraction) * 100.0)
+                                }
+                                None => forced,
+                            }
+                        } else {
+                            i18n::t(parameter.label)
+                        };
+                        if Self::menu_row_icon(ui, on.then_some(Glyph::Check), &label, "") {
                             let value = if on { 0.0 } else { 1.0 };
                             self.set_parameter(parameter.key, value);
                             self.persist();

@@ -330,6 +330,7 @@ unsaved-dont-save = Non salvare (D)
 unsaved-cancel = Annulla (Esc)
 readonly-refused = { $reason }: per modificare, scegli a sinistra una configurazione modificabile
 readonly-big = Aperto in sola lettura perché il file è grande
+readonly-forced = File grande in sola lettura forzata
 readonly-view = Questa vista è in sola lettura
 readonly-big-chip = File grande ({ $megabytes } MB) aperto in sola lettura · fai clic sulla configurazione a destra per modificarlo
 

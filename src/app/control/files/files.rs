@@ -5,8 +5,8 @@ use std::path::PathBuf;
 use crate::i18n::{self, Val};
 
 use crate::{
-    App, CONFIGURES, Data, Document, Kind, MAX_EDIT_BYTES, Mode, Sidebar, Source, TabState,
-    configure,
+    App, CONFIGURES, Data, Document, ForcedReadOnly, Kind, MAX_EDIT_BYTES, Mode, Sidebar, Source,
+    TabState, configure,
 };
 
 impl App {
@@ -156,14 +156,18 @@ impl App {
                             if has_editor && !binary_page { Mode::Edit } else { Mode::View };
                         // The one runtime switch records the decision `resolve_config` made.
                         self.switch_config(config_index);
-                        // A big file opens read-only so the window appears at once; its read is
-                        // asked for here and starts after the first screen. The ask has to be
-                        // made at open time: the configuration it came from is 只读, and `want_load`
-                        // would read that as the reader's own choice.
+                        // A big file opens under the large-file guard so the window appears at
+                        // once; its read is asked for here and starts after the first screen.
+                        let forced =
+                            self.tabs[self.active].size() >= crate::READ_ONLY_BYTES && !binary_page;
+                        if forced && let Some(state) = self.state.get_mut(self.active) {
+                            state.file.forced_read_only = ForcedReadOnly::Large;
+                        }
                         if self.tabs[self.active].size() >= crate::READ_ONLY_BYTES
                             && !binary_page
                             && self.settings.auto_load_large
                             && let Some(state) = self.state.get_mut(self.active)
+                            && state.file.readonly != Some(true)
                         {
                             state.view.pending_load = Some(std::time::Instant::now());
                         }
@@ -184,7 +188,7 @@ impl App {
                         if let Some(state) = self.state.get_mut(self.active) {
                             // A read-only tab keeps the file mapped: the status bar can then report
                             // the real line count without the rope holding the bytes.
-                            if configure(config_index).read_only()
+                            if state.file.forced_read_only == ForcedReadOnly::Large
                                 && !binary_page
                                 && let Ok(mapped) = crate::app::mapped::Mapped::open(&path)
                             {

@@ -279,6 +279,7 @@ unsaved-dont-save = 保存しない (D)
 unsaved-cancel = キャンセル (Esc)
 readonly-refused = { $reason }：編集するには左側の設定を編集できるものに切り替えてください
 readonly-big = 大きなファイルのため読み取り専用で開きました
+readonly-forced = 大きなファイルを強制読み取り専用
 readonly-view = この表示は読み取り専用です
 readonly-big-chip = 大きなファイル（{ $megabytes } MB）を読み取り専用で開いています · 編集するには右側の設定をクリック
 

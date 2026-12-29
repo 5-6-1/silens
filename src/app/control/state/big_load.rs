@@ -1,11 +1,10 @@
 //! Loading a big file whole, in the background, with the progress shown.
 //!
 //! A large file opens read-only so the window appears at once. Its own configuration needs the whole
-//! text, and reading 150 MB on the UI thread freezes the window; this module reads it on a worker,
-//! reports how far it got, and hands the text back when it is done. The tab stays read-only until
-//! then — the switch happens when there is something to switch to.
+//! text, so this module reads it on a worker, reports progress, and hands the text back. The tab
+//! stays read-only until then — the switch happens when there is something to switch to.
 
-use crate::{CONFIGURES, Data, Mode};
+use crate::{CONFIGURES, Data, ForcedReadOnly, Mode};
 
 /// One load in flight, for one tab.
 pub(crate) struct BigLoad {
@@ -68,7 +67,11 @@ impl crate::App {
         let Some(size) = self.tabs.get(tab).map(crate::Document::size) else {
             return;
         };
-        if size < crate::READ_ONLY_BYTES {
+        let guarded = self
+            .state
+            .get(tab)
+            .is_some_and(|state| state.file.forced_read_only == ForcedReadOnly::Large);
+        if size < crate::READ_ONLY_BYTES || !guarded {
             return;
         }
         let (in_memory, busy) = match self.state.get(tab) {
@@ -162,9 +165,6 @@ impl BigLoad {
 }
 
 /// Read the file in chunks, decoding and appending each one: the text is never held twice.
-///
-/// The rope and the hash come out of the same pass, so there is no second walk over a gigabyte
-/// at the end — which is what used to freeze the worker for one and a half seconds.
 fn read_into_rope(
     path: &std::path::Path, encoding: &'static str, progress: &super::job::Progress, crlf: bool,
 ) -> Result<(crate::app::doc::Doc, crate::Snapshot), String> {
@@ -196,7 +196,6 @@ fn read_into_rope(
     let read_ms = reading.elapsed().as_secs_f64() * 1000.0;
     let (rope, hash, len) = stream.finish();
     crate::timing(&format!("big load read {read_ms:.0} ms"));
-    // The mapping already answered which encoding this file is, so the model keeps that label.
     let doc = crate::app::doc::Doc::from_rope(rope, encoding);
     Ok((doc, crate::Snapshot { hash, len, crlf }))
 }
@@ -245,13 +244,16 @@ impl crate::App {
             return;
         };
         // A model means the file is already in memory; a pending ask or a running load means
-        // there is nothing to add. A tab the reader put on 只读 on purpose keeps their choice —
-        // but a tab that only looks read-only because of its size asks again every time it is
-        // looked at, so an abandoned read comes back when its tab does.
+        // there is nothing to add. Only a tab still under the large-file guard asks, and never
+        // when the file's own `readonly` parameter is on.
         // A read-only tab still has a document: it paints from the mapping. That stand-in must
         // not be mistaken for "already in memory" — only a rope means the whole text is here.
         let in_memory = state.edit.editor.as_ref().is_some_and(|doc| doc.mapped_arc().is_none());
-        if in_memory || state.view.pending_load.is_some() || state.file.read_only_by_choice {
+        if in_memory
+            || state.view.pending_load.is_some()
+            || state.file.forced_read_only != ForcedReadOnly::Large
+            || state.file.readonly == Some(true)
+        {
             return;
         }
         state.view.pending_load = Some(std::time::Instant::now());
@@ -269,7 +271,7 @@ impl crate::App {
             0,
             &self.settings.config_for,
         );
-        if !CONFIGURES[own].aspect().edits() || CONFIGURES[own].read_only() {
+        if !CONFIGURES[own].aspect().edits() {
             return;
         }
         let encoding = self
@@ -294,10 +296,8 @@ impl crate::App {
                 Some(Ok((doc, saved))) => {
                     let started = std::time::Instant::now();
                     self.finish_big_load(load.tab, load.target, doc, saved);
-                    crate::timing(&format!(
-                        "install big load: {} ms",
-                        started.elapsed().as_millis()
-                    ));
+                    let ms = started.elapsed().as_millis();
+                    crate::timing(&format!("install big load: {ms} ms"));
                 }
                 Some(Err(error)) => self.notice_error(format!("载入整篇失败：{error}")),
                 None => pending.push(load),
@@ -330,6 +330,9 @@ impl crate::App {
             state.view.edit_pending = true;
             state.file.mode = Mode::Edit;
             state.file.edit_config = Some(target);
+            state.file.forced_read_only = ForcedReadOnly::None;
+            state.file.readonly = None;
+            state.view.pending_load = None;
         }
         if !on_screen {
             return;

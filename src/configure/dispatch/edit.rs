@@ -25,18 +25,6 @@ pub trait Configure: RenderConfigure {
         false
     }
 
-    /// Whether this configuration shows the text but refuses every change: an editing
-    /// configuration without the write half.
-    ///
-    /// Derived, never declared. It used to be a third flag beside `aspect()` and `editable()`,
-    /// and the read-only configuration answered "editing" to one and "not editable" to the
-    /// other — a contradiction no test caught, because a configuration could state all three
-    /// independently. Now the answer is computed from those two, so it cannot disagree with
-    /// them: a configuration that presents an editing side and does not edit is read-only, and
-    /// nothing else is.
-    fn read_only(&self) -> bool {
-        self.aspect().edits() && !self.editable()
-    }
     /// Which side a tab of this configuration opens on when the switch lands on it.
     ///
     /// A configuration that edits opens on its editing side, because that is what the reader
@@ -51,8 +39,8 @@ pub trait Configure: RenderConfigure {
     /// *bytes*, and every other configuration paints something that is not a row of characters —
     /// a page, a grid, a tree, a picture, a hex dump — where `d` deleting a character it cannot
     /// show is a lie. Those edit the way every editor does, so the default is [`KeyMode::Normal`]
-    /// and only [`DefaultConfigure`](crate::configure::DefaultConfigure) and the read-only
-    /// text view hand the keyboard back to the reader's setting.
+    /// and only [`DefaultConfigure`](crate::configure::DefaultConfigure) hands the keyboard back
+    /// to the reader's setting.
     fn key_mode(&self) -> Option<crate::settings::KeyMode> {
         Some(crate::settings::KeyMode::Normal)
     }

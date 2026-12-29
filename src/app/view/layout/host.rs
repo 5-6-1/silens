@@ -4,7 +4,7 @@
 //! Nothing here branches on which configuration is open — that is the point. If a body needs a new
 //! capability, it belongs in `configure::Host` and gets one implementation here.
 
-use crate::configure::{Frame, Host, TabRef, configure};
+use crate::configure::{Frame, Host, TabRef};
 
 impl Host for crate::App {
     fn ensure_instance(&mut self) {
@@ -28,7 +28,6 @@ impl Host for crate::App {
         let font_size = self.body_size();
         let highlight = self.active_highlight_suffix();
         let indent = highlight.as_ref().map(|_| self.settings.indent_unit());
-        let config = self.resolved_config();
         Frame {
             font: self.body_font(),
             font_size,
@@ -37,8 +36,8 @@ impl Host for crate::App {
             current_match: self.find.current,
             block_enter: self.find.open,
             indent,
-            read_only: configure(config).read_only(),
-            editable: matches!(self.mode, crate::Mode::Edit) && configure(config).editable(),
+            read_only: self.is_read_only(),
+            editable: matches!(self.mode, crate::Mode::Edit) && self.editable(),
             suffix: self.suffix_of(self.active),
             highlight,
         }
@@ -102,7 +101,7 @@ impl Host for crate::App {
 
     fn plain_text_body(&mut self, ui: &mut egui::Ui) {
         // The same call the shell made until now, with the same boolean: the side says whether the
-        // input is live, the configuration says whether it can be edited at all.
+        // input is live, the tab says whether any guard or parameter refuses it.
         let editable = matches!(self.mode, crate::Mode::Edit) && self.editable();
         crate::App::viewer_body(self, ui, editable);
     }

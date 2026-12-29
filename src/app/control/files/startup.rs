@@ -75,14 +75,13 @@ fn path_argument(args: impl IntoIterator<Item = std::ffi::OsString>) -> Option<s
 /// the first configuration that claims the suffix, else plain text.
 ///
 /// Size wins because a stored choice is about how a *kind* of file should look, while "this one
-/// is 150 MB" is about what can be held in memory at all. A per-suffix choice of 默认 made
-/// every later big file of that kind open editable, which is the one thing the read-only
-/// configuration exists to prevent.
+/// is 150 MB" is about what can be held in memory at all. A big file opens on the default text
+/// configuration under the large-file guard, whatever the suffix's own configuration would be.
 pub(crate) fn resolve_config(
     suffix: Option<&str>, size: u64, stored: &std::collections::BTreeMap<String, String>,
 ) -> usize {
     if size >= crate::READ_ONLY_BYTES {
-        return crate::configure::READ_ONLY_CONFIG;
+        return crate::PLAIN_CONFIG;
     }
     if let Some(suffix) = suffix
         && let Some(name) = stored.get(suffix)
@@ -109,7 +108,10 @@ pub(crate) fn config_defaults() -> Vec<configure::ParameterValues> {
             configure
                 .parameters()
                 .into_iter()
-                .filter(|parameter| !crate::configure::typography_keys().contains(&parameter.key))
+                .filter(|parameter| {
+                    !configure::typography::is_typography_key(parameter.key)
+                        && parameter.key != configure::READONLY_PARAMETER.key
+                })
                 .map(|parameter| (parameter.key, parameter.default))
                 .collect()
         })
@@ -132,7 +134,12 @@ pub(crate) fn apply_saved_typography(
         let Some(values) = values.get_mut(index) else {
             continue;
         };
-        configure::typography::apply_saved(saved, values, &configure.parameters());
+        let typography: Vec<_> = configure
+            .parameters()
+            .into_iter()
+            .filter(|parameter| configure::typography::is_typography_key(parameter.key))
+            .collect();
+        configure::typography::apply_saved(saved, values, &typography);
     }
 }
 
@@ -213,7 +220,7 @@ pub(crate) fn explain_launch_failure(error: &eframe::Error) {
 #[cfg(test)]
 mod resolve_tests {
     use super::resolve_config;
-    use crate::configure::{CONFIGURES, PLAIN_CONFIG, READ_ONLY_CONFIG};
+    use crate::configure::{CONFIGURES, PLAIN_CONFIG};
     use std::collections::BTreeMap;
 
     fn stored(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
@@ -223,16 +230,11 @@ mod resolve_tests {
     #[test]
     fn a_file_at_the_threshold_opens_read_only() {
         let empty = stored(&[]);
-        assert_eq!(resolve_config(Some("md"), crate::READ_ONLY_BYTES, &empty), READ_ONLY_CONFIG);
-        assert_eq!(
-            resolve_config(Some("log"), crate::READ_ONLY_BYTES + 1, &empty),
-            READ_ONLY_CONFIG
-        );
+        assert_eq!(resolve_config(Some("md"), crate::READ_ONLY_BYTES, &empty), PLAIN_CONFIG);
+        assert_eq!(resolve_config(Some("log"), crate::READ_ONLY_BYTES + 1, &empty), PLAIN_CONFIG);
         // One byte below and the suffix decides, as it always did.
-        assert_ne!(
-            resolve_config(Some("md"), crate::READ_ONLY_BYTES - 1, &empty),
-            READ_ONLY_CONFIG
-        );
+        let index = resolve_config(Some("md"), crate::READ_ONLY_BYTES - 1, &empty);
+        assert_eq!(CONFIGURES[index].name(), "Markdown");
     }
 
     #[test]
@@ -240,28 +242,21 @@ mod resolve_tests {
         // Picking 默认 for `.md` must not make the *next* 150 MB `.md` open editable: the
         // stored choice is about a kind of file, the size is about what fits in memory.
         let chosen = stored(&[("md", "默认"), ("txt", "Markdown")]);
-        assert_eq!(
-            resolve_config(Some("md"), crate::READ_ONLY_BYTES * 2, &chosen),
-            READ_ONLY_CONFIG
-        );
-        assert_eq!(
-            resolve_config(Some("txt"), crate::READ_ONLY_BYTES + 9, &chosen),
-            READ_ONLY_CONFIG
-        );
+        assert_eq!(resolve_config(Some("md"), crate::READ_ONLY_BYTES * 2, &chosen), PLAIN_CONFIG);
+        assert_eq!(resolve_config(Some("txt"), crate::READ_ONLY_BYTES + 9, &chosen), PLAIN_CONFIG);
         // Under the threshold the stored choice still applies.
         let index = resolve_config(Some("txt"), crate::READ_ONLY_BYTES - 1, &chosen);
         assert_eq!(CONFIGURES[index].name(), "Markdown");
     }
 
     #[test]
-    fn only_the_read_only_configuration_refuses_input() {
-        let refusing: Vec<&str> = CONFIGURES
+    fn only_the_default_configuration_declares_readonly() {
+        let owners: Vec<&str> = CONFIGURES
             .iter()
-            .filter(|config| config.read_only())
+            .filter(|config| config.parameters().iter().any(|p| p.key == "readonly"))
             .map(|config| config.name())
             .collect();
-        assert_eq!(refusing, vec!["只读"]);
-        assert_eq!(CONFIGURES[PLAIN_CONFIG].name(), "默认");
+        assert_eq!(owners, vec!["默认"]);
     }
 
     #[test]

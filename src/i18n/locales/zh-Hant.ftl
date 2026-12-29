@@ -279,6 +279,7 @@ unsaved-dont-save = 不儲存 (D)
 unsaved-cancel = 取消 (Esc)
 readonly-refused = { $reason }：要編輯請用左邊的設定換成可編輯的
 readonly-big = 大檔案以唯讀方式開啟
+readonly-forced = 大檔案強制唯讀
 readonly-view = 這個檢視是唯讀的
 readonly-big-chip = 大檔案（{ $megabytes } MB）以唯讀方式開啟 · 需要編輯請點右側設定
 

@@ -331,6 +331,7 @@ unsaved-dont-save = Nicht speichern (D)
 unsaved-cancel = Abbrechen (Esc)
 readonly-refused = { $reason }: zum Bearbeiten links eine bearbeitbare Konfiguration wählen
 readonly-big = Schreibgeschützt geöffnet, weil die Datei groß ist
+readonly-forced = Große Datei zwangsweise schreibgeschützt
 readonly-view = Diese Ansicht ist schreibgeschützt
 readonly-big-chip = Große Datei ({ $megabytes } MB) schreibgeschützt geöffnet · rechts auf die Konfiguration klicken zum Bearbeiten
 

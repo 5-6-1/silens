@@ -2,7 +2,7 @@
 //!
 //! A folder member is a file of its own and opens the way any file does. An archive member lives
 //! inside the zip (`Source::Indirect`): it is read through its parent and can never be written
-//! back, which is why its tab is 只读 and `save` refuses it.
+//! back, which is why its tab carries the member guard and `save` refuses it.
 
 use crate::i18n::{self, Val};
 use crate::*;
@@ -74,12 +74,11 @@ impl App {
         self.focus_tab(self.tabs.len() - 1);
         if let Some(state) = self.state.get_mut(self.active) {
             state.file.binary = Some(binary);
-            state.file.read_only_by_choice = true;
+            state.file.forced_read_only = ForcedReadOnly::Member;
         }
         // Members are text like any other when they are text; a binary member keeps the notice.
         if !binary {
-            let index = crate::configure::READ_ONLY_CONFIG;
-            self.switch_config(index);
+            self.switch_config(crate::PLAIN_CONFIG);
         }
         self.notice_info(name);
     }

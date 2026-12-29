@@ -331,6 +331,7 @@ unsaved-dont-save = Ne pas enregistrer (D)
 unsaved-cancel = Annuler (Échap)
 readonly-refused = { $reason } : pour modifier, choisir à gauche une configuration modifiable
 readonly-big = Ouvert en lecture seule parce que le fichier est volumineux
+readonly-forced = Fichier volumineux en lecture seule forcée
 readonly-view = Cette vue est en lecture seule
 readonly-big-chip = Fichier volumineux ({ $megabytes } Mo) ouvert en lecture seule · cliquer sur la configuration à droite pour modifier
 

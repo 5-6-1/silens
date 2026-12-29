@@ -34,6 +34,14 @@ pub fn typography_keys() -> [&'static str; 2] {
     ["size", "font"]
 }
 
+/// Whether `key` is one of the window-wide typography knobs.
+///
+/// A configuration may declare per-file parameters beside them (the default configuration's
+/// `readonly`); only the keys this module owns belong in the saved typography or its defaults.
+pub(crate) fn is_typography_key(key: &str) -> bool {
+    typography_keys().contains(&key)
+}
+
 /// The typography every configuration offers: size and family.
 ///
 /// It lives here so a file type and the two sides of its view all read the same values —

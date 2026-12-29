@@ -42,7 +42,11 @@ fn a_member_opens_in_its_own_read_only_tab() {
         matches!(app.tabs[1].source(), crate::Source::Indirect(..)),
         "a member must stay a member, not become a path of its own"
     );
-    assert!(app.state[1].file.read_only_by_choice, "a member is not the reader's to write");
+    assert_eq!(
+        app.state[1].file.forced_read_only,
+        crate::ForcedReadOnly::Member,
+        "a member is not the reader's to write"
+    );
     let crate::Data::Text(window) = app.tabs[1].data() else {
         panic!("a .txt member should be text");
     };

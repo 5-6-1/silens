@@ -9,12 +9,12 @@ fn offers(suffix: &str) -> Vec<&'static str> {
 
 #[test]
 fn a_handler_is_only_offered_for_formats_it_can_present() {
-    assert_eq!(offers("html"), ["只读", "默认", "十六进制"]);
-    assert_eq!(offers("md"), ["Markdown", "只读", "默认", "十六进制"]);
-    assert_eq!(offers("jsonc"), ["JSON", "只读", "默认", "十六进制"]);
-    assert_eq!(offers("png"), ["图片", "只读", "默认", "十六进制"]);
-    assert_eq!(offers("tsv"), ["表格", "只读", "默认", "十六进制"]);
-    assert_eq!(offers("svg"), ["SVG", "只读", "默认", "十六进制"]);
+    assert_eq!(offers("html"), ["默认", "十六进制"]);
+    assert_eq!(offers("md"), ["Markdown", "默认", "十六进制"]);
+    assert_eq!(offers("jsonc"), ["JSON", "默认", "十六进制"]);
+    assert_eq!(offers("png"), ["图片", "默认", "十六进制"]);
+    assert_eq!(offers("tsv"), ["表格", "默认", "十六进制"]);
+    assert_eq!(offers("svg"), ["SVG", "默认", "十六进制"]);
 }
 
 #[test]

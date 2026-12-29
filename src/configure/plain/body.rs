@@ -56,8 +56,8 @@ impl crate::App {
         let indent = highlight.as_ref().map(|_| indent_unit.as_str());
         // The configuration's typography, read before anything is borrowed mutably.
         let font = self.body_font();
-        // Asked before the document is borrowed: whether this tab paints a mapping.
-        let read_only = configure(self.resolved_config()).read_only();
+        // Asked before the document is borrowed: whether this tab refuses input and paints a mapping.
+        let read_only = self.is_read_only();
         let wrap_on = self.body_wrap();
         // The key table this tab types with: the configuration may own it, and when it says
         // nothing the reader's setting decides. Read before the document is borrowed.
@@ -111,7 +111,7 @@ impl crate::App {
         // exception — it paints the mapping, so a 500 MB file never enters this process.
         if read_only && state.edit.editor.is_none() {
             // Re-map on demand: a save drops the mapping (Windows will not write a mapped file),
-            // so coming back to 只读 has to be able to build it again from the path.
+            // so coming back to a read-only tab has to be able to build it again from the path.
             if state.file.mapped.is_none()
                 && let Some(path) = path.as_deref()
                 && let Ok(mapped) = crate::app::mapped::Mapped::open(path)
@@ -141,8 +141,8 @@ impl crate::App {
             }
             state.edit.editor = Some(created);
         }
-        // Put the reader back where they were: switching 只读 <-> 默认 rebuilds the document, and
-        // landing on line 1 of a 150 MB file is the opposite of seamless.
+        // Put the reader back where they were: switching configurations rebuilds the document,
+        // and landing on line 1 of a 150 MB file is the opposite of seamless.
         if let Some((row, column)) = state.view.keep_caret.take()
             && let Some(doc) = state.edit.editor.as_mut()
         {

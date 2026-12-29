@@ -228,6 +228,13 @@ impl App {
     /// table. A rule describes *this* file kind, so it must not be written into the shared table
     /// where the next tab of another suffix would read it.
     pub(crate) fn active_value(&self, key: &str) -> Option<f32> {
+        if key == "readonly" {
+            let state = self.state.get(self.active)?;
+            if state.file.forced_read_only != ForcedReadOnly::None {
+                return Some(1.0);
+            }
+            return Some(if state.file.readonly.unwrap_or(false) { 1.0 } else { 0.0 });
+        }
         if let Some(value) = self
             .state
             .get(self.active)
@@ -242,6 +249,10 @@ impl App {
     /// Write a parameter for the active tab: a tab carrying its own rule keeps the change there,
     /// so the rule still describes the suffix on the next launch.
     pub(crate) fn set_parameter(&mut self, key: &'static str, value: f32) {
+        if key == "readonly" {
+            self.set_readonly_parameter(value >= 0.5);
+            return;
+        }
         let index = self.resolved_config();
         if let Some(values) =
             self.state.get_mut(self.active).and_then(|state| state.file.values.as_mut())
@@ -252,6 +263,59 @@ impl App {
         }
         if let Some(values) = self.config_values.get_mut(index) {
             values.insert(key, value);
+        }
+    }
+
+    /// Whether the shell refuses input on one tab: a large-file or member guard, or the
+    /// per-file `readonly` parameter of an editing configuration.
+    pub(crate) fn read_only_for(&self, index: usize) -> bool {
+        let Some(state) = self.state.get(index) else {
+            return false;
+        };
+        if state.file.forced_read_only != ForcedReadOnly::None {
+            return true;
+        }
+        let configure = configure(self.resolved_config_for(index));
+        if !configure.aspect().edits() {
+            return false;
+        }
+        if !configure.editable() {
+            return true;
+        }
+        configure.parameters().iter().any(|parameter| parameter.key == "readonly")
+            && state.file.readonly.unwrap_or(false)
+    }
+
+    /// Whether input may change the active document at the body's door.
+    pub(crate) fn is_read_only(&self) -> bool {
+        self.read_only_for(self.active)
+    }
+
+    /// The reader pressed the default configuration's `readonly` switch. On an unguarded tab
+    /// this sets the file's own parameter; on a large file asking to edit only starts loading
+    /// it, and the guard stays until the whole file is in. An archive member cannot be released.
+    fn set_readonly_parameter(&mut self, on: bool) {
+        let Some(state) = self.state.get_mut(self.active) else {
+            return;
+        };
+        match state.file.forced_read_only {
+            ForcedReadOnly::None => {
+                let was = state.file.readonly.unwrap_or(false);
+                state.file.readonly = on.then_some(true);
+                if was && !on {
+                    // A read-only tab paints from a mapping when it has no whole buffer; the
+                    // moment it becomes editable again, put the rope back.
+                    let mapped =
+                        state.edit.editor.as_ref().is_some_and(|doc| doc.mapped_arc().is_some());
+                    if mapped {
+                        state.edit.editor = None;
+                    }
+                    state.view.edit_pending = true;
+                    self.release_instance(self.active);
+                }
+            }
+            ForcedReadOnly::Large if !on => self.start_the_reader_load(self.active),
+            _ => {}
         }
     }
 

@@ -69,6 +69,7 @@ impl App {
             return;
         };
         let (view, edit) = (state.file.view_config, state.file.edit_config);
+        let readonly = state.file.readonly;
         // One configuration per tab: a session written before that carried the choice in the view
         // column, so read the pair as one answer.
         let choice = edit.or(view);
@@ -93,6 +94,12 @@ impl App {
             // back to a tab hands it over ready to be changed, and a switch below says otherwise
             // only when the configuration itself cannot be edited.
             state.file.mode = Mode::Edit;
+            if let Some(value) = readonly {
+                state.file.readonly = Some(value);
+                if value {
+                    state.view.pending_load = None;
+                }
+            }
         }
         // `open` already put the tab on the side its configuration opens on; forcing the edit
         // side here turned a restored markdown page back into its source.

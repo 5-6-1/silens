@@ -35,13 +35,9 @@ fn only_the_pages_that_lay_text_out_ask_for_a_copy() {
 
 #[test]
 fn every_render_configuration_supplies_a_renderer() {
-    // Every configuration draws a body, except the read-only text name, which still goes through the
-    // shell's text body until Phase 2.3 gives it its own renderer.
+    // Every configuration draws a body: read-only is a parameter, not a configuration without one.
     let doc = Document::untitled();
     for configure in CONFIGURES.iter() {
-        if configure.name() == "只读" {
-            continue;
-        }
         assert!(
             configure.render(&doc).is_some(),
             "{} returns no renderer, so it has no body",
@@ -109,7 +105,7 @@ fn only_the_plain_text_views_leave_the_key_mode_to_the_reader() {
     // and says so here instead of the shell matching its name. Handing the mode to a page was the
     // reason a Helix setting left `NOR` on the strip of a Markdown page and swallowed its letters.
     for configure in CONFIGURES {
-        let plain = matches!(configure.name(), "默认" | "只读");
+        let plain = configure.name() == "默认";
         let expected = if plain { None } else { Some(crate::settings::KeyMode::Normal) };
         assert_eq!(
             configure.key_mode(),

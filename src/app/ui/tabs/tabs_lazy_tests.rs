@@ -67,8 +67,8 @@ fn a_shell_keeps_its_place_in_the_strip() {
 #[test]
 fn a_big_shell_keeps_the_read_it_scheduled() {
     // A file past the read-only threshold is shown from its mapping first and read into the
-    // editor afterwards. Restoring it must not re-apply the recorded 只读, because that switch
-    // stops the read — the tab then sat there read-only for the whole session.
+    // editor afterwards. An old session that recorded 只读 as the configuration must still keep
+    // the read it scheduled: 只读 is no longer a configuration, only a file parameter.
     let dir = std::env::temp_dir().join("jo-lazy-big");
     std::fs::create_dir_all(&dir).expect("dir");
     let big = dir.join("big.txt");

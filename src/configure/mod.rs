@@ -61,27 +61,30 @@ pub(crate) use markdown::MarkdownConfigure;
 pub(crate) use overlay::OverlayScope;
 pub(crate) use settings_config::SettingsConfigure;
 pub(crate) use svg::SvgConfigure;
-pub(crate) use text::{DefaultConfigure, ReadOnlyConfigure, syntax_hint};
+pub(crate) use text::{DefaultConfigure, syntax_hint};
 
 /// Configurations, in match order: the first admitting a suffix wins. The settings form is an
-/// ordinary `.conf` renderer; large files still take the read-only path before this lookup.
-pub(crate) static CONFIGURES: [&dyn Configure; 9] = [
+/// ordinary `.conf` renderer; large files open on the default configuration and the tab's
+/// read-only guard refuses input until the reader asks for the whole file.
+pub(crate) static CONFIGURES: [&dyn Configure; 8] = [
     &MarkdownConfigure,
     &CsvConfigure,
     &JsonConfigure,
     &SvgConfigure,
     &ImageConfigure,
     &SettingsConfigure,
-    &ReadOnlyConfigure,
     &DefaultConfigure,
     &HexConfigure,
 ];
 
 /// Indices of the specialized handlers in [`CONFIGURES`].
-pub(crate) const PLAIN_CONFIG: usize = 7;
-pub(crate) const READ_ONLY_CONFIG: usize = 6;
+pub(crate) const PLAIN_CONFIG: usize = 6;
 /// The ordinary configuration that presents a `.conf` file as settings cards.
 pub(crate) const SETTINGS_CONFIG: usize = 5;
+
+/// The per-file read-only switch of the default configuration.
+pub(crate) const READONLY_PARAMETER: Parameter =
+    Parameter { key: "readonly", label: "只读", min: 0.0, max: 1.0, default: 0.0 };
 
 /// The handler behind a resolved index.
 pub(crate) fn configure(index: usize) -> &'static dyn Configure {
@@ -100,7 +103,7 @@ pub(crate) fn by_name(name: &str) -> Option<usize> {
 /// Public handlers that can present `suffix`, in chooser order.
 ///
 /// A suffix-specific renderer is offered only for the formats it declares. The
-/// suffix-agnostic fallback, read-only view and hex view are always available.
+/// suffix-agnostic fallback and hex view are always available.
 pub(crate) fn handler_names(suffix: Option<&str>) -> Vec<String> {
     CONFIGURES
         .iter()
@@ -111,8 +114,8 @@ pub(crate) fn handler_names(suffix: Option<&str>) -> Vec<String> {
 }
 
 /// Whether the chooser offers `index` for `suffix`, and therefore whether a saved
-/// `config_for.<suffix>` naming it is meaningful. Explicit-read views such as 只读 and 十六进制
-/// work for every format even though they do not claim a suffix, so this is not `admits` alone.
+/// `config_for.<suffix>` naming it is meaningful. Explicit-read views such as 十六进制 work for
+/// every format even though they do not claim a suffix, so this is not `admits` alone.
 pub(crate) fn handler_available(index: usize, suffix: Option<&str>) -> bool {
     CONFIGURES
         .get(index)
@@ -130,7 +133,6 @@ pub(crate) fn handler_by_name(name: &str) -> Option<usize> {
 pub(crate) fn display_name(name: &str) -> String {
     match name {
         "默认" => crate::i18n::t("config-default"),
-        "只读" => crate::i18n::t("config-readonly"),
         "表格" => crate::i18n::t("config-table"),
         "十六进制" => crate::i18n::t("config-hex"),
         "图片" => crate::i18n::t("config-image"),

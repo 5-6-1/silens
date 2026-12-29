@@ -6,17 +6,31 @@
 use crate::Mode;
 
 /// One line of the session file: path, mode, and the configuration of each side.
+#[cfg(test)]
 pub(crate) fn format_session_line(
     path: &std::path::Path, mode: Mode, view: &str, edit: &str,
+) -> String {
+    format_session_with_readonly(path, mode, view, edit, false)
+}
+
+/// The same line with the file's own `readonly` parameter recorded when it is on.
+pub(crate) fn format_session_with_readonly(
+    path: &std::path::Path, mode: Mode, view: &str, edit: &str, readonly: bool,
 ) -> String {
     let mode = match mode {
         Mode::Edit => "edit",
         Mode::View => "view",
     };
-    format!("{}\t{mode}\t{view}\t{edit}", path.display())
+    let line = format!("{}\t{mode}\t{view}\t{edit}", path.display());
+    if readonly { format!("{line}\treadonly") } else { line }
 }
 
-/// The inverse of [`format_session_line`]; a missing side configuration is empty.
+/// Whether the line records the file's own `readonly` parameter as on.
+pub(crate) fn session_readonly(entry: &str) -> bool {
+    entry.split('\t').nth(4) == Some("readonly")
+}
+
+/// The inverse of [`format_session_with_readonly`]; a missing side configuration is empty.
 pub(crate) fn parse_session_line(
     entry: &str,
 ) -> Option<(std::path::PathBuf, Mode, String, String)> {

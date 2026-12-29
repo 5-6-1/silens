@@ -29,9 +29,9 @@ fn a_read_only_page_still_shows_where_the_caret_is() {
     // The Helix painter draws its own block, so the case has to sit in the classic key mode to
     // prove that the plain page paints the caret on a page that refuses edits.
     app.settings.key_mode = crate::settings::KeyMode::Normal;
-    let readonly = crate::configure::by_name("只读").expect("the read-only configuration");
-    app.switch_config(readonly);
-    assert_eq!(app.mode, crate::Mode::Edit, "只读 is an editable configuration");
+    app.set_parameter("readonly", 1.0);
+    assert_eq!(app.mode, crate::Mode::Edit, "readonly is an editable configuration");
+    assert!(app.is_read_only() && !app.editable(), "the tab refuses edits through its parameter");
 
     let ctx = egui::Context::default();
     frame(&ctx, &mut app, Vec::new());

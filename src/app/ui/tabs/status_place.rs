@@ -5,7 +5,7 @@
 //! to a message that was not about the position.
 
 use crate::i18n::{self, Val};
-use crate::{App, Data, Mode, configure};
+use crate::{App, Data, ForcedReadOnly, Mode, configure};
 
 /// The middle dot the strip uses between facts. Punctuation, not words: it stays in the code.
 const SEP: &str = "  ·  ";
@@ -157,12 +157,10 @@ impl App {
         } else {
             String::new()
         };
-        // A read-only configuration shows the text but refuses input, so say why: the reader
-        // otherwise presses a key and concludes the viewer is broken.
-        let read_only = if configure(self.resolved_config()).read_only() && binary.is_empty() {
-            // Only a file over the threshold is read-only *for its size*; a 24-byte file on the
-            // 只读 configuration used to be called 「大文件（0 MB）」.
-            if doc.size() >= crate::READ_ONLY_BYTES {
+        // A read-only tab shows the text but refuses input, so say why: the reader otherwise
+        // presses a key and concludes the viewer is broken.
+        let read_only = if self.is_read_only() && binary.is_empty() {
+            if state.file.forced_read_only == ForcedReadOnly::Large {
                 let megabytes = doc.size() as f64 / 1_048_576.0;
                 format!(
                     "{SEP}{}",

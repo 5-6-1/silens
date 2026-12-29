@@ -12,6 +12,7 @@ impl App {
     pub(crate) fn ensure_buffer(&mut self) {
         let index = self.active;
         if !self.active_aspect().edits()
+            || self.is_read_only()
             || self.state.get(index).is_some_and(|state| state.edit.editor.is_some())
         {
             return;

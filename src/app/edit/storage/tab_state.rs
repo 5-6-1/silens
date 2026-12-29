@@ -53,12 +53,26 @@ pub(crate) struct TabFile {
     /// The configuration the reader picked, before the size rule had a say.
     pub(crate) view_config: Option<usize>,
     pub(crate) edit_config: Option<usize>,
-    /// The reader picked 只读 on purpose, rather than the size rule doing it for them. Only this
-    /// stops a big file from being read when it comes to the front again.
-    pub(crate) read_only_by_choice: bool,
+    /// A refusal that outranks the configuration's `readonly` parameter while the shell holds it:
+    /// a large file mapped for its first screen, or an archive member with no file to write to.
+    pub(crate) forced_read_only: ForcedReadOnly,
+    /// The reader's `readonly` parameter for this file: `None` leaves the default (off), and
+    /// a large file's forced guard outranks it until the whole file has been loaded.
+    pub(crate) readonly: Option<bool>,
     /// Parameters this tab gets from `rule.<suffix>.*`; they belong to the file kind, not to the
     /// configuration, so they live here and never in the shared table.
     pub(crate) values: Option<configure::ParameterValues>,
+}
+
+/// Why the shell refuses input regardless of what the configuration's parameters say.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum ForcedReadOnly {
+    #[default]
+    None,
+    /// Too large to hold whole: mapped read-only until the reader asks to load the file.
+    Large,
+    /// A member of an archive: there is no file on disk to write it back to.
+    Member,
 }
 
 /// The text of a tab and whether it still matches the disk.

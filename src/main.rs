@@ -57,7 +57,7 @@ enum Pending {
 
 pub(crate) use action::Action;
 pub(crate) use app::find_state::FindState;
-pub(crate) use app::tab_state::{TabEdit, TabFile, TabInstance, TabState, TabView};
+pub(crate) use app::tab_state::{ForcedReadOnly, TabEdit, TabFile, TabInstance, TabState, TabView};
 
 pub(crate) struct App {
     pub(crate) quick: Option<QuickOpen>,

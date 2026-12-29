@@ -35,17 +35,19 @@ impl App {
     /// The strip used to call every read-only tab a big file — a 24-byte log came out as
     /// 「大文件（0 MB）」.
     pub(crate) fn read_only_reason(&self) -> String {
-        let big =
-            self.tabs.get(self.active).is_some_and(|doc| doc.size() >= crate::READ_ONLY_BYTES);
-        if big { i18n::t("readonly-big") } else { i18n::t("readonly-view") }
+        let guarded = self
+            .state
+            .get(self.active)
+            .is_some_and(|state| state.file.forced_read_only == ForcedReadOnly::Large);
+        if guarded { i18n::t("readonly-big") } else { i18n::t("readonly-view") }
     }
 
     /// Note that this tab opened read-only, once per tab.
     fn notice_first_read_only(&mut self) {
-        let Some(doc) = self.tabs.get(self.active) else {
+        let Some(state) = self.state.get(self.active) else {
             return;
         };
-        if !configure(self.resolved_config()).read_only() || doc.size() < crate::READ_ONLY_BYTES {
+        if state.file.forced_read_only != ForcedReadOnly::Large {
             return;
         }
         if self.notice_shown.insert(self.active) {
@@ -102,7 +104,7 @@ impl App {
 
 #[cfg(test)]
 mod readonly_tests {
-    /// A small file on the read-only configuration is read-only, but it is not a big file.
+    /// A small file made read-only by its own parameter is read-only, but it is not a big file.
     #[test]
     fn a_small_file_is_not_called_big() {
         let dir = std::env::temp_dir().join("silens-readonly-small");
@@ -111,8 +113,7 @@ mod readonly_tests {
         std::fs::write(&path, "one line\n").expect("fixture");
         let mut app = crate::App::new();
         app.open(path);
-        let index = crate::configure::by_name("只读").expect("the read-only configuration");
-        app.chose_config(index);
+        app.set_parameter("readonly", 1.0);
         let facts = app.facts_text();
         assert!(facts.contains("只读"), "the facts still say read-only: {facts}");
         assert!(!facts.contains("大文件"), "a 9-byte file is not large: {facts}");

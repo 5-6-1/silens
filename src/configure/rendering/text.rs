@@ -1,5 +1,5 @@
-//! The text configurations: 「默认」(plain text, highlighted when a grammar exists) and
-//! 「只读」(the same view, refusing input). Both draw in place through the shell's own viewer.
+//! The text configuration: 「默认」(plain text, highlighted when a grammar exists). It draws in
+//! place through the shell's own viewer and owns the per-file `readonly` parameter.
 
 use super::*;
 
@@ -109,70 +109,21 @@ impl RenderConfigure for DefaultConfigure {
     fn parameters(&self) -> Vec<Parameter> {
         // Size, family and wrapping: the panel looks parameters up by key, so a
         // missing one is a control that silently does nothing.
-        super::typography_parameters()
-    }
-}
-
-/// Read-only text, with highlighting: what a file too large to load opens with.
-///
-/// It admits no suffix — it is chosen by size (see `startup::resolve_config`) or by hand — and
-/// it has no renderer: the text side is the view. It presents an editing side but leaves
-/// `editable()` alone, so `read_only()` — derived from those two — comes out true.
-pub(crate) struct ReadOnlyConfigure;
-
-impl Identity for ReadOnlyConfigure {
-    fn name(&self) -> &'static str {
-        "只读"
-    }
-
-    fn aspect(&self) -> Aspect {
-        Aspect::Edit
-    }
-
-    fn suit(&self) -> &'static [&'static str] {
-        &[]
-    }
-
-    fn admits(&self, _suffix: Option<&str>) -> bool {
-        false
-    }
-}
-
-// Read-only is the same body, so it keeps the same keyboard: a reader who moves with hx keys while
-// looking at a large file is reading it, not editing it.
-impl crate::configure::Configure for ReadOnlyConfigure {
-    fn key_mode(&self) -> Option<crate::settings::KeyMode> {
-        None
-    }
-
-    /// Read-only is the same body, so it is told a language the same way.
-    fn syntax_field(&self) -> bool {
-        true
-    }
-}
-
-impl RenderConfigure for ReadOnlyConfigure {
-    fn render(&self, t: &Document) -> Option<Box<dyn Render>> {
-        // The same body as plain text, with every write refused because `editable()` is false:
-        // read-only is a property of the configuration, not a different kind of body.
-        matches!(t.data(), Data::Text(_))
-            .then(|| Box::new(crate::configure::plain::PlainRender::default()) as Box<dyn Render>)
-    }
-
-    fn parameters(&self) -> Vec<Parameter> {
-        super::typography_parameters()
+        let mut parameters = super::typography_parameters();
+        parameters.push(super::READONLY_PARAMETER);
+        parameters
     }
 }
 
 #[test]
 fn the_two_properties_cover_the_registry() {
     // Two properties and no third. A configuration that can be changed is an editing one; one that
-    // only paints a type (csv, json, svg, image) is read-only. `只读` is the read-only *editor*: it
-    // draws the shared text body and refuses the change.
+    // only paints a type (csv, json, svg, image) is read-only. Refusing input on an editable
+    // configuration is a parameter of the file, not a separate configuration.
     let names: Vec<&str> =
         crate::configure::CONFIGURES.iter().map(|configure| configure.name()).collect();
     assert_eq!(names.iter().filter(|name| **name == "默认").count(), 1, "one fallback");
-    assert_eq!(names.iter().filter(|name| **name == "只读").count(), 1, "one read-only editor");
+    assert!(!names.contains(&"只读"), "read-only is no longer a configuration: {names:?}");
     for configure in crate::configure::CONFIGURES.iter() {
         if configure.editable() {
             assert!(
@@ -191,24 +142,6 @@ fn the_two_properties_cover_the_registry() {
     }
     let plain = &crate::configure::CONFIGURES[PLAIN_CONFIG];
     assert!(plain.editable() && plain.aspect().edits());
-    assert!(crate::configure::CONFIGURES.iter().any(|c| c.read_only()));
-    // The two directions that used to be untested, and the contradiction they hid: the answer
-    // "read-only" and the pair (editing side, not editable) are now one and the same fact.
-    for configure in crate::configure::CONFIGURES.iter() {
-        assert_eq!(
-            configure.read_only(),
-            configure.aspect().edits() && !configure.editable(),
-            "{} disagrees with itself about being read-only",
-            configure.name()
-        );
-        if configure.read_only() {
-            assert!(
-                !configure.editable(),
-                "{} shows an editing side but says it may be changed",
-                configure.name()
-            );
-        }
-    }
 }
 
 #[test]
@@ -302,10 +235,10 @@ mod tests {
         // This is the bug that made the font picker do nothing on 纯文本: the panel finds a
         // parameter by key, so an undeclared one cannot be read or written. Wrapping is not
         // among them: it is one property of the window, not a knob per file type.
-        for configure in [&DefaultConfigure as &dyn RenderConfigure, &ReadOnlyConfigure] {
+        for configure in [&DefaultConfigure as &dyn RenderConfigure] {
             let keys: Vec<&str> =
                 configure.parameters().iter().map(|parameter| parameter.key).collect();
-            for wanted in ["size", "font"] {
+            for wanted in ["size", "font", "readonly"] {
                 assert!(keys.contains(&wanted), "{} lacks {wanted}: {keys:?}", configure.name());
             }
             assert!(

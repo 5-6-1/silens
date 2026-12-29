@@ -243,19 +243,19 @@ fn config_for_is_written_as_a_choice_of_public_handlers() {
     let SettingValue::Choice(options) = &row.value else {
         panic!("config_for.md must be a chooser: {:?}", row.value);
     };
-    assert_eq!(options, &["Markdown", "只读", "默认", "十六进制"]);
+    assert_eq!(options, &["Markdown", "默认", "十六进制"]);
     assert!(!options.contains(&"设置".to_owned()));
     assert_eq!(row.now.as_deref(), Some("Markdown"));
 }
 
 #[test]
-fn restart_keeps_the_read_only_mapping_written_for_a_plain_suffix() {
+fn restart_keeps_the_plain_mapping_written_for_a_plain_suffix() {
     let mut settings = Settings::default();
-    settings.config_for.insert("txt".to_owned(), "只读".to_owned());
+    settings.config_for.insert("txt".to_owned(), "默认".to_owned());
     settings.config_for.insert("hex".to_owned(), "十六进制".to_owned());
     let text = settings.render();
     let restarted = parse(&text).expect("rendered settings parse on restart");
-    assert_eq!(restarted.config_for.get("txt").map(String::as_str), Some("只读"));
+    assert_eq!(restarted.config_for.get("txt").map(String::as_str), Some("默认"));
     assert_eq!(restarted.config_for.get("hex").map(String::as_str), Some("十六进制"));
 }
 

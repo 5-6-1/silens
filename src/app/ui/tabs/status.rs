@@ -1,7 +1,7 @@
 //! Status facts and the tab-wide switches behind the strip's three pills: line endings, encoding,
 //! and configuration. The strip itself is drawn by `configure::plain::strip::status_strip`.
 
-use crate::{App, CONFIGURES, Data, Mode, Source, configure};
+use crate::{App, CONFIGURES, Data, ForcedReadOnly, Mode, Source, configure};
 
 use crate::i18n::{self, Val};
 
@@ -122,17 +122,11 @@ impl App {
     /// Switch the active tab to `index`: the one implementation behind picker, banner and CLI.
     /// Switch the tab in front to `index` because the reader asked for it.
     ///
-    /// A pick of 只读 is remembered as a choice; without that, every big file the size rule put on
-    /// 只读 would look like a deliberate one and would never be read again when it comes forward.
+    /// Picking an editing configuration on a large file is a request to load the whole text; the
+    /// guard stays until the load lands.
     pub(crate) fn chose_config(&mut self, index: usize) -> usize {
         let index = self.switch_config(index);
-        let chosen = configure(index).read_only();
-        if let Some(state) = self.state.get_mut(self.active) {
-            state.file.read_only_by_choice = chosen;
-        }
-        // Picking an editing configuration on a big file is a request for the whole text: start it
-        // here, so the wait has a face, instead of waiting out the automatic delay.
-        if !chosen && configure(index).aspect().edits() {
+        if configure(index).aspect().edits() {
             self.start_the_reader_load(self.active);
         }
         index
@@ -143,13 +137,6 @@ impl App {
         // The side is a property of the configuration chosen, so the switch sets it: a render
         // configuration puts the tab on the view side, and storing it in the *edit* slot (what
         // the old caller did) made the next resolution reject it and fall back to 默认.
-        // 只读 means the reader does not want the whole file: stop the read instead of finishing.
-        if configure(index).read_only() {
-            self.loads.retain(|load| load.tab != self.active);
-            if let Some(state) = self.state.get_mut(self.active) {
-                state.view.pending_load = None;
-            }
-        }
         // A configuration that can be changed lands on its editing side; only one that cannot be
         // changed at all lands on the view side. Every configuration renders something, so
         // `renders` says nothing about where a switch should put the reader.
@@ -185,6 +172,14 @@ impl App {
             // A block is spelled differently per language, so the tab folds by its suffix's rule.
             state.view.folds.use_rule(rule);
         }
+        // A tab the configuration refuses (a guard, or its own readonly parameter) does not
+        // want the whole file: stop the read instead of finishing.
+        if self.read_only_for(self.active) {
+            self.loads.retain(|load| load.tab != self.active);
+            if let Some(state) = self.state.get_mut(self.active) {
+                state.view.pending_load = None;
+            }
+        }
         // The session records the side and the configuration of each tab, so a switch has to be
         // written down; persisting only on open left a stale choice for the next launch.
         self.persist();
@@ -194,7 +189,14 @@ impl App {
 
     /// Returns the configuration that applies afterwards: a refused switch hands back 只读.
     pub(crate) fn reload_for_config(&mut self, index: usize) -> usize {
-        let read_only = configure(index).read_only();
+        let read_only = self.state.get(self.active).is_some_and(|state| {
+            state.file.forced_read_only != ForcedReadOnly::None
+                || (state.file.readonly == Some(true)
+                    && configure(index)
+                        .parameters()
+                        .iter()
+                        .any(|parameter| parameter.key == "readonly"))
+        }) || !configure(index).editable();
         let editing = configure(index).aspect().edits();
         let mut hint = None;
         let effective = index;
@@ -224,7 +226,7 @@ impl App {
             // dropping it made the viewer rebuild from the 64 KB window — a 150 MB tab showed
             // 553 lines after a configuration switch.
             let mapped = state.edit.editor.as_ref().is_some_and(|doc| doc.mapped_arc().is_some());
-            // Switching 只读 <-> 默认 must not move the reader: the caret is carried over and
+            // Switching configurations must not move the reader: the caret is carried over and
             // restored when the rebuilt model appears (see `viewer_body`).
             // The *visible* position, not the byte: the rope holds LF and a mapping holds CRLF,
             // so a byte offset lands ~11k lines off on a 40 MB CRLF file.
@@ -272,7 +274,7 @@ impl App {
             state.file.edit_config = Some(index);
         }
         self.release_instance(self.active);
-        // A read-only configuration only needs the window in memory; an editing one needs the
+        // A tab that will not edit only needs the window in memory; an editing one needs the
         // whole file, up to the guard. Doing that here — once, at the switch — is what keeps
         // "open instantly, edit deliberately" true.
         self.reload_for_config(index);

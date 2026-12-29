@@ -77,18 +77,20 @@ fn the_frame_snapshot_comes_from_the_accessors_the_viewer_uses() {
 }
 
 #[test]
-fn a_configuration_that_cannot_be_edited_says_so_in_the_frame() {
+fn a_read_only_tab_says_so_in_the_frame() {
     let mut app = app_with_a_tab();
     let plain = crate::CONFIGURES.iter().position(|c| c.name() == "默认").expect("默认");
-    let read_only = crate::CONFIGURES.iter().position(|c| c.name() == "只读").expect("只读");
-    app.state[0].file.edit_config = Some(read_only);
-    assert_eq!(app.resolved_config(), read_only, "the tab opens read-only");
+    app.state[0].file.edit_config = Some(plain);
+    assert!(app.editable(), "默认 is where the reader types");
+    app.set_parameter("readonly", 1.0);
     let host: &mut dyn Host = &mut app;
     let frame = host.frame();
-    assert!(frame.read_only, "the configuration refuses writes");
+    assert!(frame.read_only, "the file's readonly parameter refuses writes");
     assert!(!frame.editable, "so the frame is not editable");
-    // And the plain one, for contrast, on the same tab.
-    app.state[0].file.edit_config = Some(plain);
+    // A large file is guarded without setting the parameter, and the guard wins.
+    app.set_parameter("readonly", 0.0);
+    app.state[0].file.forced_read_only = crate::ForcedReadOnly::Large;
     let host: &mut dyn Host = &mut app;
-    assert!(host.frame().editable, "默认 is where the reader types");
+    let frame = host.frame();
+    assert!(frame.read_only && !frame.editable, "a large file stays guarded read-only");
 }

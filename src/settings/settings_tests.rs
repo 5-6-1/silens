@@ -140,13 +140,13 @@ fn a_rule_for_a_suffix_round_trips_through_the_file() {
 fn a_key_may_not_spell_a_suffix_with_a_dot_in_it() {
     let mut settings = Settings::default();
     assert_eq!(settings.set("rule.tar.gz.size", "11"), Err(Unset::Dotted));
-    assert_eq!(settings.set("config_for.tar.gz", "只读"), Err(Unset::Dotted));
+    assert_eq!(settings.set("config_for.tar.gz", "默认"), Err(Unset::Dotted));
     assert_eq!(settings.set("syntax.min.js", "javascript"), Err(Unset::Dotted));
     assert!(!settings.rule.contains_key("tar.gz"), "a refused key writes nothing");
     assert!(settings.config_for.is_empty() && settings.syntax.is_empty());
     // The last segment on its own is the key that does match such a file.
     assert!(settings.set("rule.gz.size", "11").is_ok());
-    assert!(settings.set("config_for.gz", "只读").is_ok());
+    assert!(settings.set("config_for.gz", "默认").is_ok());
     // A configuration name is not a suffix and keeps its dots, if it ever has any.
     assert!(settings.set("typography.默认", "1,15,1").is_ok());
 }
