@@ -176,8 +176,8 @@ impl Render for MarkdownRender {
             let scroll = area.auto_shrink([false, false]).show(&mut page_ui, |ui| {
                 // A drag that reached the edge asked for this frame to walk the page; the request
                 // is taken here, inside the area, because that is the only place it can be spent.
-                page_follow::walk(ui);
-                page_follow::remember(ui.ctx(), ui.clip_rect());
+                self.page.follow.walk(ui);
+                self.page.follow.remember(ui.clip_rect());
                 let start = ui.cursor().min;
                 // The measure is the child's `max_rect`; that is what a label wraps against.
                 let column_rect = egui::Rect::from_min_size(
@@ -260,7 +260,7 @@ impl Render for MarkdownRender {
                             }
                         }
                         // A caret that walks past the window edge takes the page with it.
-                        page_follow::follow(ui, self.page.rects(), blocks_of, view.caret, size);
+                        self.page.follow_caret(ui, blocks_of, view.caret, size);
                         origin_seen = Some(origin);
                         bottom
                     })

@@ -43,6 +43,8 @@ pub(crate) struct Page {
     woken_at: Option<usize>,
     /// The picture dialog opened by a double click on this page's projection, if any.
     pub(super) picture_ask: Option<super::picture::PictureAsk>,
+    /// Where this page was drawn and which caret it followed last, for edge-walking and follow.
+    pub(super) follow: super::page_follow::Follow,
 }
 
 impl Page {
@@ -61,6 +63,7 @@ impl Page {
             woken: None,
             woken_at: None,
             picture_ask: None,
+            follow: Default::default(),
         }
     }
 

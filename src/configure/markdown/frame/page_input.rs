@@ -51,7 +51,7 @@ impl Page {
         // asks before the page decides whether the pointer is still on it: the pointer held past
         // the edge is on no line at all, and that is exactly when the page has to move.
         if self.dragging && down {
-            super::page_follow::keep_walking(ui, point);
+            self.follow.keep_walking(ui, point);
         }
         if !page.contains(point) {
             self.dragging &= !released;

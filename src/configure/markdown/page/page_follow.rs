@@ -48,76 +48,88 @@ pub(super) fn dragged(pointer: egui::Pos2, clip: egui::Rect) -> f32 {
     (-past).clamp(-EDGE, EDGE)
 }
 
-/// Where the scrolling area's window was this frame.
-///
-/// The page answers presses after the scrolling area has closed, so it cannot read the viewport
-/// from its own `Ui`: the rectangle is left here by the drawing pass for it to pick up.
-fn viewport_id() -> egui::Id {
-    egui::Id::unique("markdown-viewport")
+/// The page's scroll bookkeeping: where it was drawn, how far a drag asked it to walk, and which
+/// caret it followed last. It lives on the page, so it is dropped with the configuration session.
+#[derive(Default)]
+pub(super) struct Follow {
+    /// Where the scrolling area's window was this frame.
+    ///
+    /// The page answers presses after the scrolling area has closed, so it cannot read the viewport
+    /// from its own `Ui`: the drawing pass records the rectangle here for it to pick up.
+    viewport: Option<egui::Rect>,
+    /// How far the drag asked the page to walk, waiting for the next drawing pass to move it.
+    walk: f32,
+    /// The caret that was followed last, so scrolling away by hand is not undone by the next frame.
+    seen_caret: Option<usize>,
 }
 
-/// How far the drag asked the page to walk, waiting for the next drawing pass to move it.
-fn walk_id() -> egui::Id {
-    egui::Id::unique("markdown-walk")
-}
+impl Follow {
+    /// Record the window the page is drawn into, for the press handling that runs after it.
+    pub(super) fn remember(&mut self, viewport: egui::Rect) {
+        self.viewport = Some(viewport);
+    }
 
-/// Record the window the page is drawn into, for the press handling that runs after it.
-pub(super) fn remember(ctx: &egui::Context, viewport: egui::Rect) {
-    ctx.data_mut(|data| data.insert_temp(viewport_id(), viewport));
-}
+    /// Take what the last frame's drag asked for, and move the page by it.
+    ///
+    /// The scrolling area reads this before it draws, so the request is one frame old: the press
+    /// that asked for it was answered after the page had already been laid out.
+    pub(super) fn walk(&mut self, ui: &egui::Ui) {
+        let delta = std::mem::take(&mut self.walk);
+        if delta != 0.0 {
+            ui.scroll_with_delta(egui::vec2(0.0, delta));
+        }
+    }
 
-/// Take what the last frame's drag asked for, and move the page by it.
-///
-/// The scrolling area reads this before it draws, so the request is one frame old: the press
-/// that asked for it was answered after the page had already been laid out.
-pub(super) fn walk(ui: &egui::Ui) {
-    let delta = ui.ctx().data_mut(|data| data.remove_temp::<f32>(walk_id())).unwrap_or(0.0);
-    if delta != 0.0 {
-        ui.scroll_with_delta(egui::vec2(0.0, delta));
+    /// A drag that has reached the edge of the window asks the page to keep walking.
+    ///
+    /// Nothing else would: the pointer is holding still, so no event arrives and no frame is drawn,
+    /// and the selection would stop at the last line that happened to be on screen.
+    pub(super) fn keep_walking(&mut self, ui: &egui::Ui, pointer: egui::Pos2) {
+        let Some(viewport) = self.viewport else {
+            return;
+        };
+        let delta = dragged(pointer, viewport);
+        if delta == 0.0 {
+            return;
+        }
+        self.walk = delta;
+        ui.ctx().request_repaint();
+    }
+
+    /// Scroll the page the least it can, so the caret is a line away from either edge.
+    pub(super) fn follow(
+        &mut self, ui: &egui::Ui, drawn: &[Drawn], source: &str, caret: usize, line: f32,
+    ) {
+        // Only a caret that moved asks for the page to move with it: scrolling the wheel must not
+        // be undone by the next frame, which would leave the reader unable to look anywhere else.
+        let moved = self.seen_caret != Some(caret);
+        if !moved {
+            return;
+        }
+        self.seen_caret = Some(caret);
+        let Some(rect) = super::caret::caret(drawn, source, caret) else {
+            return;
+        };
+        if shown(rect, ui.clip_rect(), line) {
+            return;
+        }
+        // `None` asks for the smallest move that brings the rectangle in, and the one line added
+        // around it is what the reader gets to keep in view. The move is not animated: an animation
+        // only advances while the window keeps repainting, and a page that has gone quiet would
+        // stop halfway down.
+        ui.scroll_to_rect_animation(
+            rect.expand2(egui::vec2(0.0, line)),
+            None,
+            egui::style::ScrollAnimation::none(),
+        );
     }
 }
 
-/// A drag that has reached the edge of the window asks the page to keep walking.
-///
-/// Nothing else would: the pointer is holding still, so no event arrives and no frame is drawn,
-/// and the selection would stop at the last line that happened to be on screen.
-pub(super) fn keep_walking(ui: &egui::Ui, pointer: egui::Pos2) {
-    let Some(viewport) = ui.ctx().data(|data| data.get_temp::<egui::Rect>(viewport_id())) else {
-        return;
-    };
-    let delta = dragged(pointer, viewport);
-    if delta == 0.0 {
-        return;
+impl super::page::Page {
+    /// Follow the caret after this frame's layout, using the page's own scroll bookkeeping.
+    pub(super) fn follow_caret(&mut self, ui: &egui::Ui, source: &str, caret: usize, line: f32) {
+        self.follow.follow(ui, &self.drawn, source, caret, line);
     }
-    ui.ctx().data_mut(|data| data.insert_temp(walk_id(), delta));
-    ui.ctx().request_repaint();
-}
-
-/// Scroll the page the least it can, so the caret is a line away from either edge.
-pub(super) fn follow(ui: &egui::Ui, drawn: &[Drawn], source: &str, caret: usize, line: f32) {
-    // Only a caret that moved asks for the page to move with it: scrolling the wheel must not
-    // be undone by the next frame, which would leave the reader unable to look anywhere else.
-    let seen = ui.make_persistent_id("markdown-followed-caret");
-    let moved = ui.ctx().data_mut(|data| data.get_temp::<usize>(seen) != Some(caret));
-    if !moved {
-        return;
-    }
-    ui.ctx().data_mut(|data| data.insert_temp(seen, caret));
-    let Some(rect) = super::caret::caret(drawn, source, caret) else {
-        return;
-    };
-    if shown(rect, ui.clip_rect(), line) {
-        return;
-    }
-    // `None` asks for the smallest move that brings the rectangle in, and the one line added
-    // around it is what the reader gets to keep in view. The move is not animated: an animation
-    // only advances while the window keeps repainting, and a page that has gone quiet would
-    // stop halfway down.
-    ui.scroll_to_rect_animation(
-        rect.expand2(egui::vec2(0.0, line)),
-        None,
-        egui::style::ScrollAnimation::none(),
-    );
 }
 
 #[cfg(test)]
