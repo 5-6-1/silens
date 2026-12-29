@@ -46,7 +46,7 @@ pub(crate) fn document_keys(
         helix_select::keys(ctx, doc, state, keys, remove)?
     };
     let stored = state.clone();
-    ctx.data_mut(|data| data.insert_temp(helix_run::state_id(), stored));
+    super::helix_state::store_state(ctx, stored);
     Some(done)
 }
 

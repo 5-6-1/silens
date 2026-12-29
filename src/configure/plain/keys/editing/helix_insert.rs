@@ -16,11 +16,11 @@ use crate::app::doc::TextEdit;
 use egui::Context;
 
 fn read(ctx: &Context) -> Helix {
-    ctx.data_mut(|data| data.get_temp::<Helix>(super::helix_run::state_id()).unwrap_or_default())
+    super::helix_run::state(ctx)
 }
 
 fn write(ctx: &Context, helix: Helix) {
-    ctx.data_mut(|data| data.insert_temp(super::helix_run::state_id(), helix));
+    super::helix_run::store_state(ctx, helix);
 }
 
 /// The ends of the selections in document order.

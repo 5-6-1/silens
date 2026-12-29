@@ -197,9 +197,7 @@ pub(crate) fn take_completion(ctx: &Context) -> bool {
 /// its text; an empty register inserts nothing, and the character that named it is not typed.
 pub(crate) fn insert_register(ctx: &Context, doc: &mut Doc, name: char) -> bool {
     let registers = super::helix_register::read_state(ctx);
-    let state = ctx.data(|data| {
-        data.get_temp::<super::helix::Helix>(super::helix_state::state_id()).unwrap_or_default()
-    });
+    let state = super::helix_run::state(ctx);
     let text = registers.values(name, doc, &state).join("\n");
     if text.is_empty() {
         // hx's `insert_register` inserts nothing for an empty register, and the naming character

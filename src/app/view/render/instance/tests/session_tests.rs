@@ -108,3 +108,58 @@ fn a_configuration_without_a_plain_body_lends_nothing() {
     assert!(app.open_plain_session(&ctx).is_none(), "json owns no plain key session");
     assert!(multi::extras(&ctx).is_empty());
 }
+
+#[test]
+fn each_tab_keeps_its_own_helix_mode_prompt_and_card() {
+    use crate::configure::plain::keys::helix_menu::Menu;
+    use crate::configure::plain::keys::helix_run;
+    use crate::configure::plain::keys::helix_search::{Prompt, State};
+
+    let ctx = egui::Context::default();
+    let mut app = crate::App::new();
+    app.open(fixture("helix-first.txt", "alpha"));
+    let first = app.active;
+    app.choose_config(plain_config());
+    let owner = app.open_plain_session(&ctx).expect("the plain body lends a session");
+    helix_run::publish(&ctx, true);
+    helix_run::set_search_state(
+        &ctx,
+        State {
+            prompt: Some(Prompt { forward: true, text: "alpha".into() }),
+            ..Default::default()
+        },
+    );
+    helix_run::set_menu(&ctx, Menu::space());
+    app.close_plain_session(&ctx, Some(owner));
+
+    app.open(fixture("helix-second.txt", "beta"));
+    let second = app.active;
+    app.choose_config(plain_config());
+    let owner = app.open_plain_session(&ctx).expect("the plain body lends a session");
+    assert!(!helix_run::enabled(&ctx), "the second tab does not inherit helix mode");
+    assert!(helix_run::search_state(&ctx).prompt.is_none(), "nor the first tab's prompt");
+    assert!(helix_run::menu(&ctx).is_none(), "nor its open card");
+    helix_run::publish(&ctx, true);
+    helix_run::set_menu(&ctx, Menu::goto());
+    app.close_plain_session(&ctx, Some(owner));
+
+    app.focus_tab(first);
+    let owner = app.open_plain_session(&ctx).expect("the first tab still has its instance");
+    assert!(helix_run::enabled(&ctx), "the first tab's helix mode comes back");
+    assert_eq!(
+        helix_run::search_state(&ctx).prompt.map(|prompt| prompt.text),
+        Some("alpha".to_owned()),
+        "its prompt is restored"
+    );
+    assert!(
+        helix_run::menu(&ctx).is_some_and(|menu| !menu.is_goto()),
+        "its own card, not the other tab's"
+    );
+    app.close_plain_session(&ctx, Some(owner));
+
+    app.focus_tab(second);
+    let owner = app.open_plain_session(&ctx).expect("the second tab still has its instance");
+    assert!(helix_run::enabled(&ctx));
+    assert!(helix_run::menu(&ctx).is_some_and(|menu| menu.is_goto()));
+    app.close_plain_session(&ctx, Some(owner));
+}

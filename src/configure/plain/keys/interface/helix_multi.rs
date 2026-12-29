@@ -260,8 +260,7 @@ mod tests;
 
 /// How many selections a command will act on: the primary plus the ones `C` and `s` added.
 pub(crate) fn selection_count(ctx: &egui::Context) -> usize {
-    ctx.data(|data| data.get_temp::<Helix>(super::helix_run::state_id()))
-        .map_or(1, |state| 1 + state.others.len())
+    1 + super::helix_run::state(ctx).others.len()
 }
 
 /// Where the primary sits among the selections, counted the way hx's status line counts it.
@@ -271,9 +270,7 @@ pub(crate) fn selection_count(ctx: &egui::Context) -> usize {
 /// position has to be found by sorting both back together (`CC` puts the primary last, `,` leaves
 /// it wherever it happened to be).
 pub(crate) fn selection_positions(ctx: &egui::Context) -> (usize, usize) {
-    let Some(state) = ctx.data(|data| data.get_temp::<Helix>(super::helix_run::state_id())) else {
-        return (1, 1);
-    };
+    let state = super::helix_run::state(ctx);
     let total = selection_count(ctx);
     let primary = state.range;
     let mut all = state.others;

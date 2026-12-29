@@ -12,13 +12,23 @@
 //! egui's data lock, so calling another `ctx.data`/`with` from inside it would try to take the
 //! same lock twice.
 
-use crate::configure::plain::keys::helix::Range;
+use crate::configure::plain::keys::helix::{Helix, Range};
+use crate::configure::plain::keys::helix_menu::Menu;
+use crate::configure::plain::keys::helix_search;
 
 /// State the plain key layer keeps for one open tab between frames.
 #[derive(Clone, Default)]
 pub(crate) struct PlainSession {
     /// Cursors beyond the one the buffer owns, for the ordinary (non-hx) key table.
     pub(crate) multi: Vec<Range>,
+    /// Whether helix keys are enabled for this tab.
+    pub(crate) helix_enabled: bool,
+    /// The translator's mode, selections and pending keys.
+    pub(crate) helix: Helix,
+    /// The search prompt, the last search and the message for the prompt row.
+    pub(crate) search: helix_search::State,
+    /// The prefix card that is open this frame, if any.
+    pub(crate) menu: Option<Menu>,
 }
 
 fn slot() -> egui::Id {

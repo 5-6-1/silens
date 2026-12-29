@@ -47,8 +47,7 @@ fn caret(app: &crate::App) -> usize {
 
 /// The translator's live range, which is what the block caret is drawn from.
 fn helix_state(ctx: &egui::Context) -> crate::app::helix::Range {
-    let id = crate::app::helix_run::state_id();
-    ctx.data(|data| data.get_temp::<crate::app::helix::Helix>(id).unwrap_or_default()).range
+    crate::app::helix_run::state(ctx).range
 }
 
 use super::harness::{app_with, frame};

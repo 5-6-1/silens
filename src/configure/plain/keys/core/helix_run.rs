@@ -4,7 +4,7 @@
 //! one piece of shared state (which mode the current view is in) has a single owner: the app.
 
 use super::doc::Doc;
-use super::helix::{Helix, Key, Mode};
+use super::helix::{Key, Mode};
 use super::helix_apply::sync;
 use super::helix_menu::Menu;
 use super::helix_multi::apply;
@@ -15,7 +15,8 @@ use super::helix_search::{self, Prompt};
 pub(crate) use super::helix_search::set_message;
 pub(crate) use super::helix_state::{
     block_caret, close_menu, current_mode, enabled, leave_insert, menu, menu_wants_a_key, modal,
-    pending_text, publish, publish_caret, search_state, set_menu, set_search_state, state_id,
+    pending_text, publish, publish_caret, search_state, set_menu, set_search_state, state,
+    store_state,
 };
 // The selection count and the extra selections live in `helix_multi`, beside the state they read.
 #[cfg(test)]
@@ -92,7 +93,7 @@ fn read_rest(
 ) -> bool {
     let ctx = ui.ctx();
     let mut changed = false;
-    let mut state = ctx.data_mut(|data| data.get_temp::<Helix>(state_id()).unwrap_or_default());
+    let mut state = super::helix_state::state(ctx);
     // A click moves the caret behind the translator's back; adopt it so the next key starts there.
     // The document keeps only the sorted ends of a selection, so compare those: a range the
     // translator flipped still matches, and its direction survives the next key.
@@ -169,7 +170,7 @@ fn read_rest(
         }
         helix_search::run(ctx, doc, &mut state, &mut search, &prompt.text, prompt.forward);
         set_search_state(ctx, search);
-        ctx.data_mut(|data| data.insert_temp(state_id(), state));
+        store_state(ctx, state);
         return false;
     }
 
@@ -178,7 +179,7 @@ fn read_rest(
     // pair is being typed (`gw as` would otherwise open the select prompt on the `s`).
     let jumping = super::helix_label::is_open(ctx);
     if !jumping && let Some(done) = super::helix_gate::keys(ctx, &chars, enter, backspace, escape) {
-        ctx.data_mut(|data| data.insert_temp(state_id(), state));
+        store_state(ctx, state);
         return done;
     }
     let mut registers = super::helix_register::read_state(ctx);
@@ -239,7 +240,7 @@ fn read_rest(
             None => search.message = Some("No more matches".to_owned()),
         }
         set_search_state(ctx, search);
-        ctx.data_mut(|data| data.insert_temp(state_id(), state));
+        store_state(ctx, state);
         return false;
     }
     // Any other key clears the message a search left, the way hx's prompt row clears.
@@ -293,7 +294,7 @@ fn read_rest(
             && state.pending_text().is_none()
         {
             changed |= super::helix_insert::repeat(ctx, doc);
-            state = ctx.data_mut(|data| data.get_temp::<Helix>(state_id()).unwrap_or_default());
+            state = super::helix_state::state(ctx);
             continue;
         }
         if let Some(step) = state.feed(Key::Char(ch)) {
@@ -343,6 +344,6 @@ fn read_rest(
         changed |= apply(doc, step, &mut state, &paste).changed;
     }
     super::helix_register::write_state(ctx, registers);
-    ctx.data_mut(|data| data.insert_temp(state_id(), state));
+    store_state(ctx, state);
     changed
 }

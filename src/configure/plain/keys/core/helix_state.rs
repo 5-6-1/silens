@@ -1,63 +1,65 @@
-//! Where the translator's state lives: one temp slot per piece, and the accessors that read it.
+//! Where the translator's state lives: the plain session keeps it, and these accessors read it.
 //!
 //! The key path (`helix_run`) and the drawing path (the status strip, the prompt row, the cards)
-//! both come here, so there is one spelling for each lookup. Keeping them apart from the key
-//! handling is also what lets the run loop stay about keys rather than about egui's temp store.
+//! both come here, so there is one spelling for each lookup. The session belongs to the tab's
+//! configuration instance, so two tabs never see each other's mode, selection, prompt or card, and
+//! a configuration switch or a closed tab drops them with the instance.
+//!
+//! Every accessor below takes the session lock for the span of one small closure. Callers must
+//! not call another accessor from inside such a closure: the lock is not re-entrant.
 
 use super::doc::Doc;
 use super::helix::{Helix, Mode, Range};
 use super::helix_menu::Menu;
 use super::helix_search;
+use crate::configure::plain::session;
 
-fn mode_id() -> egui::Id {
-    egui::Id::unique("silens/helix")
-}
-
-pub(crate) fn state_id() -> egui::Id {
-    egui::Id::unique("silens/helix-state")
-}
-
-fn menu_id() -> egui::Id {
-    egui::Id::unique("silens/helix-menu")
-}
-
-fn search_id() -> egui::Id {
-    egui::Id::unique("silens/helix-search")
-}
-
-/// The prompt, the last search and the message for the prompt row.
+/// The prompt, the last search and the message for the prompt row, as a copy.
 pub(crate) fn search_state(ctx: &egui::Context) -> helix_search::State {
-    ctx.data(|data| data.get_temp::<helix_search::State>(search_id()).unwrap_or_default())
+    session::with(ctx, |session| session.search.clone())
 }
 
 pub(crate) fn set_search_state(ctx: &egui::Context, state: helix_search::State) {
-    ctx.data_mut(|data| data.insert_temp(search_id(), state));
+    session::with(ctx, |session| session.search = state);
 }
 
 /// The prefix card that is open this frame, if any.
 pub(crate) fn menu(ctx: &egui::Context) -> Option<Menu> {
-    ctx.data(|data| data.get_temp::<Menu>(menu_id()))
+    session::with(ctx, |session| session.menu.clone())
 }
 
 pub(crate) fn set_menu(ctx: &egui::Context, menu: Menu) {
-    ctx.data_mut(|data| data.insert_temp(menu_id(), menu));
+    session::with(ctx, |session| session.menu = Some(menu));
 }
 
 pub(crate) fn close_menu(ctx: &egui::Context) {
-    ctx.data_mut(|data| data.remove::<Menu>(menu_id()));
+    session::with(ctx, |session| session.menu = None);
 }
 
 /// Called by the app each frame, beside everything else it configures.
 pub(crate) fn publish(ctx: &egui::Context, enabled: bool) {
-    ctx.data_mut(|data| data.insert_temp(mode_id(), enabled));
+    session::with(ctx, |session| session.helix_enabled = enabled);
 }
 
 pub(crate) fn enabled(ctx: &egui::Context) -> bool {
-    ctx.data(|data| data.get_temp::<bool>(mode_id()).unwrap_or(false))
+    session::with(ctx, |session| session.helix_enabled)
 }
 
 pub(crate) fn current_mode(ctx: &egui::Context) -> Mode {
-    ctx.data(|data| data.get_temp::<Helix>(state_id()).map_or(Mode::Normal, |state| state.mode))
+    session::with(ctx, |session| session.helix.mode)
+}
+
+/// The translator's state as a copy, for callers that run a whole key press on it.
+///
+/// The session keeps its own copy while the caller works: helpers called from the middle of a key
+/// press (register reads, insert replays) consult the session, not the caller's working copy.
+pub(crate) fn state(ctx: &egui::Context) -> Helix {
+    session::with(ctx, |session| session.helix.clone())
+}
+
+/// Replace the session's translator state, the way the checkpoints between key stages do.
+pub(crate) fn store_state(ctx: &egui::Context, state: Helix) {
+    session::with(ctx, |session| session.helix = state);
 }
 
 /// The selection this frame draws and edits — the ONE place it comes from.
@@ -80,11 +82,13 @@ impl Selections {
 
 /// The selection in force, or `None` when helix mode is off: then the buffer's own is the only one.
 pub(crate) fn selection(ctx: &egui::Context) -> Option<Selections> {
-    if !enabled(ctx) {
-        return None;
-    }
-    let state: Helix = ctx.data(|data| data.get_temp::<Helix>(state_id())).unwrap_or_default();
-    Some(Selections { primary: state.range, others: state.others })
+    session::with(ctx, |session| {
+        if !session.helix_enabled {
+            return None;
+        }
+        let state = &session.helix;
+        Some(Selections { primary: state.range, others: state.others.clone() })
+    })
 }
 
 /// Where the caret is, for everything that needs a position rather than a range.
@@ -103,17 +107,16 @@ pub(crate) fn caret(ctx: &egui::Context, doc: &Doc) -> usize {
 /// pointing at where the session started. Publishing keeps the document and the selection saying the
 /// same thing at the end of every frame.
 pub(crate) fn publish_caret(ctx: &egui::Context, doc: &Doc) {
-    if current_mode(ctx) != Mode::Insert {
-        return;
-    }
-    if selection(ctx).is_some_and(|sel| !sel.others.is_empty()) {
-        // Several cursors are written by the insert engine itself, which knows where each landed.
-        return;
-    }
-    let mut state: Helix =
-        ctx.data_mut(|data| data.get_temp::<Helix>(state_id()).unwrap_or_default());
-    state.range = Range::point(doc.caret());
-    ctx.data_mut(|data| data.insert_temp(state_id(), state));
+    let caret = doc.caret();
+    session::with(ctx, |session| {
+        if session.helix.mode != Mode::Insert {
+            return;
+        }
+        if session.helix_enabled && !session.helix.others.is_empty() {
+            return;
+        }
+        session.helix.range = Range::point(caret);
+    });
 }
 
 /// Put the one selection where a pointer press landed, and mirror it into the buffer.
@@ -131,9 +134,11 @@ pub(crate) fn place_pointer(ctx: &egui::Context, doc: &mut Doc, at: usize, exten
         return false;
     }
     let at = at.min(doc.len());
-    let mut state: Helix = ctx.data(|data| data.get_temp::<Helix>(state_id())).unwrap_or_default();
-    let anchor = if extend { state.range.anchor } else { at };
-    place(ctx, doc, &mut state, Range::new(anchor, at));
+    let range = session::with(ctx, |session| {
+        let anchor = if extend { session.helix.range.anchor } else { at };
+        Range::new(anchor, at)
+    });
+    place(ctx, doc, range);
     true
 }
 
@@ -142,25 +147,24 @@ pub(crate) fn place_span(ctx: &egui::Context, doc: &mut Doc, from: usize, to: us
     if !enabled(ctx) {
         return false;
     }
-    let from = from.min(doc.len());
-    let to = to.min(doc.len());
-    let mut state: Helix = ctx.data(|data| data.get_temp::<Helix>(state_id())).unwrap_or_default();
-    place(ctx, doc, &mut state, Range::new(from, to));
+    let (from, to) = (from.min(doc.len()), to.min(doc.len()));
+    place(ctx, doc, Range::new(from, to));
     true
 }
 
 /// Write one range as the only selection, mirror it into the buffer, and store it.
-fn place(ctx: &egui::Context, doc: &mut Doc, state: &mut Helix, range: Range) {
-    state.range = range;
+fn place(ctx: &egui::Context, doc: &mut Doc, range: Range) {
     // A click is one cursor again, the way it is in hx: the extra selections go.
-    state.others.clear();
+    session::with(ctx, |session| {
+        session.helix.range = range;
+        session.helix.others.clear();
+    });
     super::helix_apply::sync(doc, range);
-    ctx.data_mut(|data| data.insert_temp(state_id(), state.clone()));
 }
 
 /// The keys waiting for the rest of their command, for the prompt line under the status strip.
 pub(crate) fn pending_text(ctx: &egui::Context) -> Option<String> {
-    ctx.data(|data| data.get_temp::<Helix>(state_id())).and_then(|state| state.pending_text())
+    session::with(ctx, |session| session.helix.pending_text())
 }
 
 /// Whether a prefix card is waiting for the reader's next key.
@@ -194,10 +198,7 @@ pub(crate) fn buffer_caret(doc: &Doc) -> usize {
 /// The completion list takes Escape before the translator gets it (the list runs earlier in the
 /// frame), so it asks for this instead: one Escape always ends the same way.
 pub(crate) fn leave_insert(ctx: &egui::Context) {
-    let mut state: Helix =
-        ctx.data_mut(|data| data.get_temp::<Helix>(state_id()).unwrap_or_default());
-    state.set_mode(Mode::Normal);
-    ctx.data_mut(|data| data.insert_temp(state_id(), state));
+    session::with(ctx, |session| session.helix.set_mode(Mode::Normal));
 }
 
 #[cfg(test)]
