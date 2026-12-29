@@ -50,6 +50,6 @@ fn zoom_parameters_commit_valid_text_and_refuse_out_of_range_input() {
         typed(&ctx, &mut app, id, "150.5", refused);
         assert_eq!(app.config_values[image]["zoom"], 150.5);
         assert!(app.typography_changed);
-        assert!(app.render.is_none());
+        assert!(app.instance().is_none());
     });
 }

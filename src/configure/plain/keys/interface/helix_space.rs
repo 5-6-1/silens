@@ -27,7 +27,6 @@ impl crate::App {
                 super::helix_run::close_menu(ctx);
                 if index < self.tabs.len() {
                     self.active = index;
-                    self.render = None;
                 }
             }
             A::YankClipboard => {

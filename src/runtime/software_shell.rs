@@ -94,7 +94,7 @@ impl Shell {
             {
                 let _ = surface.resize(w, h);
             }
-            self.app.render = None;
+            self.app.refresh_instance();
         }
 
         let input = state.take_egui_input(&window);

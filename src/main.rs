@@ -1,4 +1,4 @@
-use configure::{CONFIGURES, Mode, PLAIN_CONFIG, Render, configure};
+use configure::{CONFIGURES, Mode, PLAIN_CONFIG, configure};
 #[path = "runtime/action.rs"]
 mod action;
 mod app;
@@ -57,7 +57,7 @@ enum Pending {
 
 pub(crate) use action::Action;
 pub(crate) use app::find_state::FindState;
-pub(crate) use app::tab_state::{TabEdit, TabFile, TabState, TabView};
+pub(crate) use app::tab_state::{TabEdit, TabFile, TabInstance, TabState, TabView};
 
 pub(crate) struct App {
     pub(crate) quick: Option<QuickOpen>,
@@ -71,7 +71,6 @@ pub(crate) struct App {
     pub(crate) config_values: Vec<configure::ParameterValues>,
     pub(crate) find_advance: (u64, i32),
     pub(crate) mappings: configure::Mappings,
-    pub(crate) render: Option<Box<dyn Render>>,
     pub(crate) focus_editor: bool,
     pub(crate) notice_since: std::time::Instant,
     pub(crate) notice_seen: Option<String>,
@@ -201,7 +200,6 @@ impl App {
             mappings,
             find_advance: (0, 0),
             config_values,
-            render: None,
             focus_editor: true,
             notice_since: std::time::Instant::now(),
             notice_seen: None,

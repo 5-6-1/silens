@@ -4,6 +4,7 @@ use crate::*;
 
 use crate::configure::{Aspect, configure};
 
+mod instance;
 mod renderer;
 
 impl App {
@@ -49,7 +50,8 @@ impl App {
         {
             self.mode = Mode::Edit;
             self.focus_editor = true;
-            self.render = None;
+            let active = self.active;
+            self.release_instance(active);
             if let Some(state) = self.state.get_mut(self.active) {
                 state.file.mode = self.mode;
             }
@@ -134,18 +136,25 @@ impl App {
 
     /// Let the active configuration draw the body when it needs the host to do it.
     ///
-    /// Every renderer that only paints answers `false` and the body falls through to the branches
-    /// below it, so this costs one `render()` call per frame and changes nothing else until a
-    /// configuration overrides `Render::body`.
+    /// The tab's own instance is taken out of its slot for the call: `body` needs the whole shell
+    /// as host, and the shell cannot lend that out while it still borrows the slot. It goes back
+    /// afterwards unless the call switched configuration or already created a fresh instance.
     fn body_from_the_configuration(&mut self, ui: &mut egui::Ui) -> bool {
-        let Some(mut renderer) = self
-            .tabs
-            .get(self.active)
-            .and_then(|doc| configure(self.resolved_config()).render(doc))
+        let index = self.active;
+        self.ensure_instance_for(index);
+        let Some(mut instance) = self.state.get_mut(index).and_then(|state| state.instance.take())
         else {
             return false;
         };
-        renderer.body(ui, self)
+        let handled = instance.render.body(ui, self);
+        let still_current = self.resolved_config_for(index) == instance.config;
+        if still_current
+            && let Some(state) = self.state.get_mut(index)
+            && state.instance.is_none()
+        {
+            state.instance = Some(instance);
+        }
+        handled
     }
     pub(crate) fn active_path(&self) -> Option<PathBuf> {
         self.tabs.get(self.active).and_then(|doc| match doc.source() {

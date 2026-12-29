@@ -19,7 +19,6 @@ impl App {
         self.tabs.remove(index);
         self.state.remove(index);
         self.active = self.active.min(self.tabs.len().saturating_sub(1));
-        self.render = None;
         self.sync_settings_open();
         if self.tabs.is_empty() {
             self.settings.last_path = None;
@@ -70,7 +69,6 @@ impl App {
             state.view.edit_pending = true;
             state.view.render_pending = true;
         }
-        self.render = None;
         self.focus_editor = true;
         self.notice_info(i18n::t("tab-untitled"));
     }
@@ -187,9 +185,9 @@ impl App {
                 ..TabFile::default()
             },
             view: TabView { edit_pending: true, render_pending: true, ..TabView::default() },
+            instance: None,
         };
         self.forget_settings_draft();
-        self.render = None;
         true
     }
 

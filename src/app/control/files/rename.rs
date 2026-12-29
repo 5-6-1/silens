@@ -49,7 +49,7 @@ impl App {
             state.file.view_config = None;
             state.file.edit_config = kept;
         }
-        self.render = None;
+        self.release_instance(index);
     }
 }
 

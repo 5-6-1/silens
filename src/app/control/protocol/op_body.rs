@@ -55,7 +55,7 @@ impl App {
         }
         // Anything derived from the text is stale; the frame will notice the length change, but
         // the line index and the search must be told now.
-        self.render = None;
+        self.refresh_instance();
         Reply::ok(format!("inserted at {offset}, caret {caret}"))
     }
 
@@ -83,7 +83,7 @@ impl App {
             state.edit.dirty = true;
             state.view.edit_pending = true;
         }
-        self.render = None;
+        self.refresh_instance();
         Reply::ok(format!("replaced {count}"))
     }
 
@@ -148,7 +148,7 @@ impl App {
             }
             self.typography_changed = true;
             self.persist();
-            self.render = None;
+            self.refresh_instance();
         }
         // Report what this tab actually draws with: the window's size, unless a suffix rule or a
         // configuration override outranks it.
@@ -181,7 +181,7 @@ impl App {
         }
         // The font may have changed size or family, and a text configuration has to re-lay out.
         self.fonts_dirty = true;
-        self.render = None;
+        self.refresh_instance();
         if repaints_the_look(key) {
             self.theme_pending = true;
         }
@@ -210,7 +210,7 @@ impl App {
         self.fonts_dirty = true;
         self.persist();
         // Every menu row is drawn from the catalogue, so the window has to be drawn again.
-        self.render = None;
+        self.refresh_instance();
         Reply::ok(format!("lang = {}", crate::i18n::current().code()))
     }
 
@@ -252,12 +252,9 @@ impl App {
             return Reply::error(format!("there is no line {}", row + 1));
         }
         state.view.folds.toggle(doc, row);
-        self.render = None;
-        Reply::ok(format!(
-            "folds {} rows hidden {}",
-            state.view.folds.len(),
-            state.view.folds.hidden_total()
-        ))
+        let (shown, hidden) = (state.view.folds.len(), state.view.folds.hidden_total());
+        self.refresh_instance();
+        Reply::ok(format!("folds {shown} rows hidden {hidden}"))
     }
 
     pub(super) fn op_unfold(&mut self) -> Reply {
@@ -266,7 +263,7 @@ impl App {
         };
         let closed = state.view.folds.len();
         state.view.folds.clear();
-        self.render = None;
+        self.refresh_instance();
         Reply::ok(format!("unfolded {closed}"))
     }
 

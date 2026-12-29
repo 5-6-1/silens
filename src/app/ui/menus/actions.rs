@@ -141,7 +141,7 @@ impl App {
         if let Some(state) = self.state.get_mut(index) {
             state.file.mode = self.mode;
         }
-        self.render = None;
+        self.release_instance(index);
         self.focus_editor = matches!(self.mode, Mode::Edit);
     }
 
@@ -156,7 +156,7 @@ impl App {
         match crate::lsp::workspace_edit::step_history(self, undo) {
             crate::lsp::workspace_edit::HistoryResult::NotApplicable => {}
             crate::lsp::workspace_edit::HistoryResult::Applied => {
-                if let Some(render) = self.render.as_mut() {
+                if let Some(render) = self.instance_mut() {
                     render.refreshed();
                 }
                 return;
@@ -181,7 +181,7 @@ impl App {
             // Undo hands the buffer back to a state the reader has already seen, so the picture
             // must come with it: an undo is not typing, and nothing about it should wait for
             // 「刷新」. A page that renders marks re-projects on the spot.
-            if let Some(render) = self.render.as_mut() {
+            if let Some(render) = self.instance_mut() {
                 render.refreshed();
             }
         }
@@ -195,7 +195,7 @@ impl App {
             return;
         };
         self.set_parameter(change.key, change.value);
-        self.render = None;
+        self.refresh_instance();
         self.notice_info(format!("{} = {}", change.key, change.value));
     }
 }

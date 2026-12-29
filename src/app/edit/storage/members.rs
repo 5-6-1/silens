@@ -45,7 +45,6 @@ impl App {
         if let Some(index) = self.tabs.iter().position(|doc| doc.source().display() == display) {
             self.leave_settings();
             self.focus_tab(index);
-            self.render = None;
             return;
         }
         // `Document::from_member` takes the *parent*, not the finished member source: handing it
@@ -82,7 +81,6 @@ impl App {
             let index = crate::configure::READ_ONLY_CONFIG;
             self.switch_config(index);
         }
-        self.render = None;
         self.notice_info(name);
     }
 }

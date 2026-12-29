@@ -53,7 +53,7 @@ impl App {
         self.settings.save_view();
         let choice = theme::Choice::from_settings(&self.settings);
         theme::use_choice(ctx, &choice);
-        self.render = None;
+        self.refresh_instance();
     }
 
     /// Drop the active configuration's hand-written value for `key`.

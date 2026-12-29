@@ -16,6 +16,16 @@ pub(crate) struct TabState {
     pub(crate) edit: TabEdit,
     /// How it is drawn: offsets, caches, folds, and the outline.
     pub(crate) view: TabView,
+    /// The configuration instance of this open file. Switching configuration or closing the
+    /// tab drops it, so its private state never outlives the session that created it.
+    pub(crate) instance: Option<TabInstance>,
+}
+
+/// One configuration instance, created for a single open file on first use.
+pub(crate) struct TabInstance {
+    /// The configuration this instance was created for; a different one replaces it.
+    pub(crate) config: usize,
+    pub(crate) render: Box<dyn crate::configure::Render>,
 }
 
 /// What a tab is: the path it came from, the disk it was read from, and the configuration it

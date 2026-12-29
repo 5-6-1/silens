@@ -49,7 +49,6 @@ impl App {
             1 => i18n::t("drop-opened-one"),
             more => i18n::tf("drop-opened-many", &[("count", Val::Num(more as f64))]),
         });
-        self.render = None;
         true
     }
 }

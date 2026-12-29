@@ -333,7 +333,7 @@ impl crate::App {
         }
         self.mode = Mode::Edit;
         self.focus_editor = true;
-        self.render = None;
+        self.release_instance(self.active);
         self.notice_info(format!("已载入整篇 · {}", CONFIGURES[target].name()));
     }
 }

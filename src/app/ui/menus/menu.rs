@@ -284,7 +284,7 @@ impl App {
                             let value = if on { 0.0 } else { 1.0 };
                             self.set_parameter(parameter.key, value);
                             self.persist();
-                            self.render = None;
+                            self.refresh_instance();
                         }
                     }
                     if knobs.is_empty() {
@@ -303,7 +303,7 @@ impl App {
                                 if changed {
                                     self.set_parameter(parameter.key, value);
                                     self.persist();
-                                    self.render = None;
+                                    self.refresh_instance();
                                 }
                             }
                         },
@@ -336,7 +336,6 @@ impl App {
                 self.settings.config_for.insert(suffix, CONFIGURES[index].name().to_owned());
                 self.settings.save();
             }
-            self.render = None;
         }
     }
 }

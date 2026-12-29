@@ -207,7 +207,7 @@ impl App {
         if self.settings_page.directory.take_close_request() {
             self.set_parameter("outline", 0.0);
             self.persist();
-            self.render = None;
+            self.refresh_instance();
         }
 
         if let Some(path) = ctx.data_mut(|data| {
@@ -256,7 +256,7 @@ impl App {
         self.settings_page.status = Some(i18n::t("settings-restored"));
         let choice = theme::Choice::from_settings(&self.settings);
         theme::use_choice(ctx, &choice);
-        self.render = None;
+        self.refresh_instance();
     }
 }
 

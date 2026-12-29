@@ -79,7 +79,6 @@ impl App {
                 let mode = self.state.get(index).map_or(Mode::Edit, |state| state.file.mode);
                 self.set_mode(mode);
                 self.ensure_side();
-                self.render = None;
                 self.sync_settings_open();
                 return;
             }
@@ -224,7 +223,6 @@ impl App {
                         self.set_mode(mode);
                         self.ensure_side();
                         self.force_mode();
-                        self.render = None;
                         self.focus_editor = !huge;
                         self.settings.last_path = Some(path.clone());
                         // Back where the reader left off. Set last, because choosing the
@@ -265,7 +263,6 @@ impl App {
     pub(crate) fn save_tab(&mut self, index: usize) -> bool {
         let untitled = self.state.get(index).is_some_and(|state| state.file.untitled);
         self.focus_tab(index);
-        self.render = None;
         if untitled {
             self.save_as();
         } else {

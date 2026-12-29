@@ -177,7 +177,7 @@ impl crate::App {
         self.config_values = values;
         self.fonts_dirty = true;
         self.theme_pending = true;
-        self.render = None;
+        self.release_instances();
         // Every tab resolves its rule values and folding rules again: a profile may have moved a
         // suffix to another configuration, and the tab is holding the old answer.
         for index in 0..self.tabs.len() {

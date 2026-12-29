@@ -85,7 +85,6 @@ impl Host for crate::App {
 
     fn activate_tab(&mut self, index: usize) {
         self.focus_tab(index.min(self.tabs.len().saturating_sub(1)));
-        self.render = None;
         self.sync_settings_open();
     }
 

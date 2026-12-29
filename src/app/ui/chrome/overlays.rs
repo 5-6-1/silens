@@ -55,8 +55,9 @@ impl App {
             if let Some(line) = jump {
                 // A renderer without line identity (foreign HTML, PDF) says so
                 // instead of scrolling to a guessed place.
-                let handled = match self.render.as_mut() {
-                    Some(render) if self.mode == Mode::View => render.goto_line(line),
+                let view_mode = self.mode == Mode::View;
+                let handled = match self.instance_mut() {
+                    Some(render) if view_mode => render.goto_line(line),
                     _ => false,
                 };
                 let at = |key: &str| i18n::tf(key, &[("line", Val::Num(line as f64))]);
@@ -313,10 +314,10 @@ impl App {
             // A click on a task box: one character, one undo step, no editor.
             configure::Command::Task { at } => self.toggle_task(at),
         }
-        if structural && let Some(render) = self.render.as_mut() {
+        if structural && let Some(render) = self.instance_mut() {
             render.refreshed();
         } else if let Some((span, len)) = typed
-            && let Some(render) = self.render.as_mut()
+            && let Some(render) = self.instance_mut()
         {
             // The words have to appear as they are typed; only the marks around them wait.
             render.typed(span, len);

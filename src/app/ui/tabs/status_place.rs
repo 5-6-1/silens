@@ -45,7 +45,7 @@ impl App {
             (line, column) = doc_state.line_col(at);
         }
         if self.mode == Mode::View
-            && let Some(current) = self.render.as_ref().and_then(|render| render.current_line())
+            && let Some(current) = self.instance().and_then(|render| render.current_line())
         {
             line = current;
         }

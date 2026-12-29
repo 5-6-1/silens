@@ -321,7 +321,7 @@ fn cpu_paint_cost() {
         if let Some(state) = app.state.get_mut(app.active) {
             state.view.edit_offset += row_h();
         }
-        app.render = None;
+        app.release_instance(app.active);
         let input = egui::RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1100.0, 720.0))),
             ..Default::default()

@@ -16,7 +16,6 @@ impl crate::App {
             self.leave_settings();
             let target = (self.active + delta) % self.tabs.len();
             self.focus_tab(target);
-            self.render = None;
             self.sync_settings_open();
         }
     }

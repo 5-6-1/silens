@@ -71,7 +71,6 @@ impl App {
             },
             ..TabState::default()
         };
-        self.render = None;
         self.notice_info(i18n::tf("window-moved", &[("byte", Val::Num(start as f64))]));
     }
 

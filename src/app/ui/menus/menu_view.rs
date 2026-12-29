@@ -78,7 +78,7 @@ impl App {
             ) {
                 self.set_parameter("outline", if shown { 0.0 } else { 1.0 });
                 self.persist();
-                self.render = None;
+                self.refresh_instance();
                 ui.close();
             }
         }
@@ -206,7 +206,7 @@ impl App {
                 self.settings.brightness = choice.brightness;
                 self.settings.save_view();
                 theme::use_choice(ui.ctx(), &choice);
-                self.render = None;
+                self.refresh_instance();
                 // The popup stays open for its steppers, so a choice has to close it itself.
                 egui::Popup::close_all(ui.ctx());
             }

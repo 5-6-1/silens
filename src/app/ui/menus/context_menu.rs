@@ -198,7 +198,7 @@ impl crate::App {
                 state.edit.dirty = true;
                 state.view.edit_pending = true;
             }
-            self.render = None;
+            self.refresh_instance();
         }
     }
 
@@ -236,7 +236,7 @@ impl crate::App {
         let _ = doc.commit_current(&[crate::app::doc::TextEdit::new(from, to, text)]);
         state.edit.dirty = true;
         state.view.edit_pending = true;
-        self.render = None;
+        self.refresh_instance();
     }
 }
 

@@ -60,7 +60,6 @@ impl App {
         // Coming back to a document means leaving the special settings tab, just as clicking
         // between documents normally switches the foreground.  Any unfinished recording ends.
         self.leave_settings();
-        self.render = None;
         if !self.state.get(index).is_some_and(|state| state.file.unread) {
             self.focus_tab(index);
             self.sync_settings_open();
@@ -108,7 +107,6 @@ impl App {
         }
         self.ensure_side();
         self.land_where_left(index);
-        self.render = None;
     }
 }
 

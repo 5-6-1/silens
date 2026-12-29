@@ -159,7 +159,7 @@ impl App {
         let editing = aspect.edits() && configure(index).opens_editing();
         self.set_mode(if editing { Mode::Edit } else { Mode::View });
         self.focus_editor = matches!(self.mode, Mode::Edit);
-        self.render = None;
+        self.release_instance(self.active);
         // A suffix rule is the tab's own values, recomputed here because a switch can move the
         // tab to a configuration that declares a different set of parameters.
         let suffix = self.suffix_of(self.active);
@@ -271,7 +271,7 @@ impl App {
         if let Some(state) = self.state.get_mut(self.active) {
             state.file.edit_config = Some(index);
         }
-        self.render = None;
+        self.release_instance(self.active);
         // A read-only configuration only needs the window in memory; an editing one needs the
         // whole file, up to the guard. Doing that here — once, at the switch — is what keeps
         // "open instantly, edit deliberately" true.

@@ -21,7 +21,6 @@ impl App {
                 continue;
             }
             self.focus_tab(index);
-            self.render = None;
             if untitled {
                 self.save_as();
             } else {

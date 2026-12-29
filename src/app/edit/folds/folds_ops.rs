@@ -18,7 +18,7 @@ impl App {
         };
         let row = doc.line_col(doc.caret()).0;
         state.view.folds.toggle(doc, row);
-        self.render = None;
+        self.refresh_instance();
     }
 
     /// hx's `z` fold keys, on the caret's line.
@@ -49,7 +49,7 @@ impl App {
             }
             FoldOp::None => view.folds.clear(),
         }
-        self.render = None;
+        self.refresh_instance();
     }
 
     /// Open every folded block: what a reader wants after scrolling past a dozen of them.
@@ -58,6 +58,6 @@ impl App {
             return;
         };
         state.view.folds.clear();
-        self.render = None;
+        self.refresh_instance();
     }
 }
