@@ -169,7 +169,7 @@ impl App {
                         &[
                             ("readonly", Val::Str(i18n::t("status-read-only"))),
                             ("large", Val::Str(i18n::t("status-large-file"))),
-                            ("mb", Val::Num(megabytes)),
+                            ("mb", Val::Str(format!("{megabytes:.1}"))),
                         ]
                     )
                 )

@@ -78,7 +78,8 @@ impl App {
             return;
         };
         let megabytes = doc.size() as f64 / 1_048_576.0;
-        let text = i18n::tf("readonly-big-chip", &[("megabytes", Val::Num(megabytes))]);
+        let text =
+            i18n::tf("readonly-big-chip", &[("megabytes", Val::Str(format!("{megabytes:.1}")))]);
         // Grey, not accent: it is a footnote about the badge beside it, not a call to action.
         theme::chip()
             .fill(theme::hover().gamma_multiply(alpha))
