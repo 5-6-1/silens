@@ -57,3 +57,21 @@
 - 开干净会话，先 `git status --short`、`git log -5 --oneline`、读三份文档；再用 `get_goal` / `timeline_read` 判断是否接管旧 goal，别重复建一套计划。
 - 上下文预算有限就分真正可提交的小步并正确使用压缩；不要连续多个回合只回答“仍在进行中”。压缩后必须重新核实现状，不能凭摘要编造已做改动。
 - 交班前如实记录：改了哪些文件、哪些命令通过、哪些 GUI 行为实际看过但未覆盖、哪些仍是临时兼容以及下一条删除点。不要把没跑过的验证写成交付。
+
+## 2026-12-30 进展记录（未完成最终验收）
+
+本节是接续后的实际状态，不改变上面的验收目标。基线 `d68df35` 之后已落地并提交到本地 `main`（未推送）：
+
+- 正文权威与编辑工具：`Doc` 持有版本、文本与撤销权威，`TextEdit`/`Doc::commit` 成为统一写入入口，旧的直写方法与配置侧调用方已移除；相关提交 `6b59191`、`4418cf0`、`108001c`、`01e2796` 等。
+- 配置实例与私有状态：渲染实例按文件会话持有，切换/关闭即取消任务并释放；`PlainSession` 及设置页草稿、滚动、跟随、对话框等临时状态迁入会话/页面（`118f9d8`、`f225e07`、`9157550`、`4906f76`、`81b89b9`、`3d781fa`、`4a2dc2a`、`e4d921b`、`455cca6`、`58c4d7d` 等）。
+- 只读并入默认配置（`304f1b1`）：`ReadOnlyConfigure`、`READ_ONLY_CONFIG`、`Configure::read_only()` 与旧会话“只读”选择已删除；只读是默认配置的参数 `readonly`，大文件与归档成员是标签顶层强制保护（`ForcedReadOnly::{Large, Member}`），载入完成前参数菜单显示“大文件强制只读 · 进度”。每文件 `readonly` 与会话行持久化，`readonly` 不进入全局 typography 样板。
+- `Host::tab()` 及 `TabRef` 已删除（`0e2cd15`）：配置不再经端口借出 `&mut Document` / `&mut TabState`，Markdown 浮层只通过 `Host::render_as_mut()` 访问自己实例的 `Any`。
+- 2026-12-30 05:05（Asia/Shanghai）验证：`cargo fmt` 干净；`cargo clippy --all-targets --locked -- -D warnings` 零警告；`cargo test --locked` 为 1868 个单元测试加 9 个集成测试全部通过（2 个单元测试 ignored）；`cargo build --locked` 成功。
+- 真实 GUI（`target/debug/silens.exe`，自有进程，验证后已关闭）：默认配置下文件顶部配置菜单只列“默认（编辑）”与“十六进制（只读）”；打开默认配置菜单可见“只读”参数，勾选后菜单出现勾选、状态栏出现“只读”，取消后两者恢复。大文件强制只读的第三态与进度、归档成员、只读会话恢复、Markdown 侧栏/对话框、切换配置释放等真实窗口行为本轮**未逐一验证**。
+
+仍未达到最终验收，后续接手者请从以下差距继续，不要因测试全绿而宣布完成：
+
+1. `Host` 仍留有只对具体实现有意义的具名入口：`plain_text_body`、`settings_body`、`format_link`、`format_picture`、`space_action`、`fold`（见 `src/configure/dispatch/host.rs` 与 `src/app/view/layout/host.rs`）；`Frame` 仍把外壳状态与配置概念装进同一快照。
+2. 语言服务与配置仍双向引用：`src/lsp/ui.rs`、`workspace_history.rs` 等使用 `crate::configure::plain::session`，`src/configure/plain/{body,strip}.rs` 与 `keys/core/helix_run.rs` 使用 `crate::lsp`。共享语言服务与配置私有呈现尚未收口。
+3. `src/configure` 仍有 38 个非测试源文件直接引用 `crate::app::*`（`Doc` 作为共享编辑工具可接受；`viewer`、`context_menu`、`helix_*` 等是否属于顶层工具、是否应经统一工具接口调用，尚未逐项收口）。
+4. 参数样板/每文件已用参数框架只做到 `readonly` 与排版键的区分，未做独立验收；配置被移除/停用时的参数与绑定清理规则未见针对性测试。
