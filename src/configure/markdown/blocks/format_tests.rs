@@ -1,7 +1,7 @@
 //! The formatting commands, on the source text: what the toolbar and the chords do.
 
 use crate::app::doc::Doc;
-use crate::configure::markdown::format::{Format, apply, apply_link};
+use crate::configure::markdown::format::{Format, apply, link_written};
 
 /// `Doc` has no `text()` in non-test builds; the tests read the buffer through the editor.
 fn text(doc: &Doc) -> String {
@@ -106,12 +106,12 @@ fn a_whole_line_selection_wraps_only_the_words() {
 }
 #[test]
 fn the_link_dialog_writes_the_words_and_the_address() {
-    let mut doc = doc_with("see more\n", 0);
-    doc.move_caret(4, false);
-    doc.move_caret(8, true);
-    assert!(apply_link(&mut doc, "", "https://example.com"));
-    assert_eq!(text(&doc), "see [more](https://example.com)\n");
-    // The words as a whole stay selected, so the reader can keep typing over them.
-    assert_eq!(doc.selection(), Some((5, 9)));
-    assert!(!apply_link(&mut doc, "x", "   "), "an empty address writes nothing");
+    // The dialog leaves the text field empty, so the selected words are what the link shows.
+    let (written, words) = link_written("more", "", "https://example.com", 4).expect("written");
+    assert_eq!(written, "[more](https://example.com)");
+    // The words stay selected, so the reader can keep typing over them.
+    assert_eq!(words, 5..9);
+    let (written, _) = link_written("", "", "https://example.com", 0).expect("placeholder");
+    assert!(written.starts_with('[') && written.ends_with("](https://example.com)"));
+    assert!(link_written("more", "more", "   ", 4).is_none(), "an empty address writes nothing");
 }

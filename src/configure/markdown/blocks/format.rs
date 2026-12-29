@@ -119,26 +119,21 @@ fn link(doc: &mut Doc, from: usize, to: usize, url: &str) -> bool {
     true
 }
 
-/// Write `[text](url)` where the caret is, for the link dialog, which already asked both questions.
-///
-/// One document-tool commit, so the whole link is one undo step like every other formatting command.
-pub(crate) fn apply_link(doc: &mut Doc, text: &str, url: &str) -> bool {
-    let (from, to) = doc.selection().unwrap_or((doc.caret(), doc.caret()));
-    let text = if text.trim().is_empty() { doc.slice(from, to) } else { text.to_owned() };
+/// What the link dialog writes over the words `selected` currently holds at byte `at`, and the
+/// byte range the written link's words occupy. `None` when the address is blank.
+pub(crate) fn link_written(
+    selected: &str, text: &str, url: &str, at: usize,
+) -> Option<(String, std::ops::Range<usize>)> {
+    let text = if text.trim().is_empty() { selected.to_owned() } else { text.to_owned() };
     // Nothing selected and nothing typed: leave the words the reader can type over, the same
     // placeholder the plain `Format::Link` path uses.
     let text = if text.is_empty() { i18n::t("md-link-text") } else { text };
     let url = url.trim();
     if url.is_empty() {
-        return false;
+        return None;
     }
     let written = format!("[{text}]({url})");
-    if doc.commit_current(&[TextEdit::new(from, to, written)]).is_err() {
-        return false;
-    }
-    doc.move_caret(from + 1, false);
-    doc.move_caret(from + 1 + text.len(), true);
-    true
+    Some((written, at + 1..at + 1 + text.len()))
 }
 
 /// Rewrite every line the selection touches as one batch, then reselect the rewritten rows.

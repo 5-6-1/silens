@@ -4,7 +4,7 @@
 //! Nothing here branches on which configuration is open — that is the point. If a body needs a new
 //! capability, it belongs in `configure::Host` and gets one implementation here.
 
-use crate::configure::{Frame, Host};
+use crate::configure::Host;
 
 impl Host for crate::App {
     fn ensure_instance(&mut self) {
@@ -17,27 +17,6 @@ impl Host for crate::App {
 
     fn index(&self) -> usize {
         self.active
-    }
-
-    /// Filled from the accessors the text viewer already reads, so the snapshot and the frame
-    /// cannot disagree about the typography or the grammar.
-    fn frame(&mut self) -> Frame {
-        let font_size = self.body_size();
-        let highlight = self.active_highlight_suffix();
-        let indent = highlight.as_ref().map(|_| self.settings.indent_unit());
-        Frame {
-            font: self.body_font(),
-            font_size,
-            wrap: self.body_wrap(),
-            matches: self.current_matches().to_vec(),
-            current_match: self.find.current,
-            block_enter: self.find.open,
-            indent,
-            read_only: self.is_read_only(),
-            editable: matches!(self.mode, crate::Mode::Edit) && self.editable(),
-            suffix: self.suffix_of(self.active),
-            highlight,
-        }
     }
 
     fn apply(&mut self, action: crate::Action, ctx: &egui::Context) {
@@ -64,17 +43,10 @@ impl Host for crate::App {
         crate::App::set_parameter(self, key, value);
     }
 
-    fn format_link(&mut self, text: &str, url: &str) {
-        let ask = crate::configure::markdown::side::LinkAsk {
-            text: text.to_owned(),
-            url: url.to_owned(),
-            opened: 0.0,
-        };
-        self.apply_link(&ask);
-    }
-
-    fn format_picture(&mut self, span: std::ops::Range<usize>, alt: &str, url: &str) {
-        self.apply_picture(span, alt, url);
+    fn selection(&self) -> Option<(std::ops::Range<usize>, String)> {
+        let doc = self.state.get(self.active)?.edit.editor.as_ref()?;
+        let (from, to) = doc.selection().unwrap_or((doc.caret(), doc.caret()));
+        Some((from..to, doc.slice(from, to)))
     }
 
     fn space_action(

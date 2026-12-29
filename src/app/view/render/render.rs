@@ -148,7 +148,8 @@ impl App {
         else {
             return false;
         };
-        let handled = instance.render.body(ui, self);
+        let editable = matches!(self.mode, crate::Mode::Edit) && self.editable();
+        let handled = instance.render.body(ui, self, editable);
         let still_current = self.resolved_config_for(index) == instance.config;
         if still_current
             && let Some(state) = self.state.get_mut(index)

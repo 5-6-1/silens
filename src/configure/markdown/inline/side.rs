@@ -300,23 +300,3 @@ pub(crate) fn modal(ctx: &egui::Context, asked: &mut Option<LinkAsk>) -> Option<
         None
     }
 }
-
-impl App {
-    /// Write `[text](url)` over the selection through the formatting layer.
-    pub(crate) fn apply_link(&mut self, ask: &LinkAsk) {
-        if !self.editable() {
-            return;
-        }
-        let index = self.active;
-        let Some(state) = self.state.get_mut(index) else {
-            return;
-        };
-        let Some(doc) = state.edit.editor.as_mut() else {
-            return;
-        };
-        if crate::configure::markdown::format::apply_link(doc, &ask.text, &ask.url) {
-            state.edit.dirty = true;
-            self.focus_editor = true;
-        }
-    }
-}

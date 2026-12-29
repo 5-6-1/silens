@@ -16,7 +16,11 @@ impl App {
             return false;
         }
         let configuration = configure(self.resolved_config());
-        configuration.overlays(ctx, self)
+        let layers = configuration.overlays(ctx, self);
+        for command in layers.commands {
+            self.run_command(command);
+        }
+        layers.modal
     }
 
     pub(crate) fn frame_body(&mut self, ui: &mut egui::Ui) {

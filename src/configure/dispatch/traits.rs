@@ -19,7 +19,7 @@ pub trait Render {
     /// nothing here. A body that also *acts* — moving a tab, saving, noticing a file it hears from
     /// a card — needs the host, and `View` cannot carry it because the view already borrows the
     /// document. Such a body answers `true` here, and the shell then leaves the drawing to it.
-    fn body(&mut self, _ui: &mut Ui, _host: &mut dyn Host) -> bool {
+    fn body(&mut self, _ui: &mut Ui, _host: &mut dyn Host, _editable: bool) -> bool {
         false
     }
 

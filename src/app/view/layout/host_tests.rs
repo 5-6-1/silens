@@ -54,36 +54,13 @@ fn the_port_walks_the_ring_and_reports_through_the_strip() {
 }
 
 #[test]
-fn the_frame_snapshot_comes_from_the_accessors_the_viewer_uses() {
+fn the_port_reports_the_selection_a_dialog_answer_will_replace() {
     let mut app = app_with_a_tab();
-    let (size, font, wrap) = (app.body_size(), app.body_font(), app.body_wrap());
+    let doc = app.state[0].edit.editor.as_mut().expect("the tab has a buffer");
+    doc.move_caret(4, false);
+    doc.move_caret(7, true);
     let host: &mut dyn Host = &mut app;
-    let frame = host.frame();
-    assert!((frame.font_size - size).abs() < f32::EPSILON, "the size is the viewer's");
-    assert_eq!(frame.font, font, "and so is the face");
-    assert_eq!(frame.wrap, wrap, "and the wrap");
-    assert!(!frame.read_only, "a text tab is writable");
-    assert!(frame.editable, "and the reader is on the editing side");
-    assert!(frame.indent.is_none(), "prose has no indent unit");
-    assert!(frame.highlight.is_none(), "and no grammar");
-    assert!(frame.matches.is_empty(), "no search has run");
-}
-
-#[test]
-fn a_read_only_tab_says_so_in_the_frame() {
-    let mut app = app_with_a_tab();
-    let plain = crate::CONFIGURES.iter().position(|c| c.name() == "默认").expect("默认");
-    app.state[0].file.edit_config = Some(plain);
-    assert!(app.editable(), "默认 is where the reader types");
-    app.set_parameter("readonly", 1.0);
-    let host: &mut dyn Host = &mut app;
-    let frame = host.frame();
-    assert!(frame.read_only, "the file's readonly parameter refuses writes");
-    assert!(!frame.editable, "so the frame is not editable");
-    // A large file is guarded without setting the parameter, and the guard wins.
-    app.set_parameter("readonly", 0.0);
-    app.state[0].file.forced_read_only = crate::ForcedReadOnly::Large;
-    let host: &mut dyn Host = &mut app;
-    let frame = host.frame();
-    assert!(frame.read_only && !frame.editable, "a large file stays guarded read-only");
+    let (span, text) = host.selection().expect("there is a buffer to ask about");
+    assert_eq!(span, 4..7);
+    assert_eq!(text, "two");
 }

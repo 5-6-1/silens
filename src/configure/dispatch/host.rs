@@ -13,31 +13,6 @@
     reason = "some callbacks on this port are exercised only by tests or by particular configurations"
 )]
 
-/// What a body reads about the frame it is drawing into, taken before it borrows the tab.
-///
-/// A body needs the typography, the search results and the grammar *while* it holds the tab
-/// mutably, and a `&App` would be a second borrow of the same struct. This snapshot is that
-/// answer: one owned value, filled by the shell, so the two borrows never overlap.
-pub(crate) struct Frame {
-    pub(crate) font: egui::FontId,
-    pub(crate) font_size: f32,
-    pub(crate) wrap: bool,
-    /// The grammar the tab is coloured with, which is also whether Enter indents.
-    pub(crate) highlight: Option<String>,
-    /// Search hits as byte ranges, and which of them is the current one.
-    pub(crate) matches: Vec<(usize, usize)>,
-    /// Index into `matches`; it only means anything while that list is not empty.
-    pub(crate) current_match: usize,
-    /// Whether Enter belongs to the find bar this frame.
-    pub(crate) block_enter: bool,
-    /// The indent Enter writes, or `None` where the file is prose.
-    pub(crate) indent: Option<String>,
-    pub(crate) read_only: bool,
-    pub(crate) editable: bool,
-    /// The tab's suffix, for the word list and the borrowed grammars.
-    pub(crate) suffix: Option<String>,
-}
-
 /// Everything a body may do outside its own rectangle.
 pub(crate) trait Host {
     /// Make sure the active tab has an instance for the configuration it resolves to now.
@@ -51,9 +26,6 @@ pub(crate) trait Host {
 
     /// Which tab is active, for an id that has to stay stable across frames.
     fn index(&self) -> usize;
-
-    /// The read-only half of the frame, taken before `tab()` borrows it mutably.
-    fn frame(&mut self) -> Frame;
 
     /// Run an action the way the menu bar does, with the frame's context for dialogs.
     fn apply(&mut self, action: crate::Action, ctx: &egui::Context);
@@ -71,14 +43,9 @@ pub(crate) trait Host {
     /// Set a typography parameter the way the `视图` menu does.
     fn set_parameter(&mut self, key: &'static str, value: f32);
 
-    /// Write `[text](url)` over the selection as one undo step.
-    ///
-    /// A floating layer that asks the reader for something has to be able to act on the answer;
-    /// this is that door, and it is the only one a layer gets to the document.
-    fn format_link(&mut self, text: &str, url: &str);
-
-    /// Write `![alt](url)` over the span a picture occupied, as one undo step.
-    fn format_picture(&mut self, span: std::ops::Range<usize>, alt: &str, url: &str);
+    /// The active editor's insertion point: the byte span its selection covers (or the caret),
+    /// and the text that span holds. `None` when there is no editable document to write into.
+    fn selection(&self) -> Option<(std::ops::Range<usize>, String)>;
 
     /// Carry out the row a prefix card chose.
     fn space_action(&mut self, ctx: &egui::Context, action: super::plain::keys::helix_menu::Action);

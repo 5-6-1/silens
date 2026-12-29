@@ -21,7 +21,7 @@ impl Render for PlainRender {
         // The shell never calls this: `body` answers `true`, so it draws the body itself.
     }
 
-    fn body(&mut self, ui: &mut Ui, host: &mut dyn Host) -> bool {
+    fn body(&mut self, ui: &mut Ui, host: &mut dyn Host, _editable: bool) -> bool {
         host.plain_text_body(ui);
         true
     }

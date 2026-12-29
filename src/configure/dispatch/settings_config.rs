@@ -44,7 +44,7 @@ impl Identity for SettingsConfigure {
 impl Render for SettingsRender {
     fn draw(&mut self, _ui: &mut egui::Ui, _view: &mut View<'_>) {}
 
-    fn body(&mut self, ui: &mut egui::Ui, host: &mut dyn Host) -> bool {
+    fn body(&mut self, ui: &mut egui::Ui, host: &mut dyn Host, _editable: bool) -> bool {
         host.settings_body(ui);
         true
     }

@@ -48,10 +48,10 @@ mod text;
 pub(crate) mod zoom_row;
 
 pub(crate) use csv::CsvConfigure;
-pub(crate) use edit::Configure;
+pub(crate) use edit::{Configure, Layers};
 
 pub(crate) use hex::HexConfigure;
-pub(crate) use host::{Frame, Host};
+pub(crate) use host::Host;
 pub(crate) use image::ImageConfigure;
 pub(crate) use json::JsonConfigure;
 pub(crate) use mappings::Mappings;

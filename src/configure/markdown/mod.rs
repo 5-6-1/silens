@@ -12,8 +12,6 @@ include!("children.rs");
 pub struct MarkdownRender {
     /// The link dialog, while it is up. It belongs to this tab's configuration session.
     pub(super) link_ask: Option<side::LinkAsk>,
-    /// A picture dialog wrote through the host: the next frame projects the file again.
-    pub(super) picture_refresh: bool,
     /// A heading the reader picked from the outline, applied on the next frame.
     pub(super) pending_jump: Option<String>,
     /// The last find-advance nonce acted on, so one key press moves one match.
@@ -39,7 +37,6 @@ impl MarkdownRender {
     pub(crate) fn new() -> Self {
         MarkdownRender {
             link_ask: None,
-            picture_refresh: false,
             pending_jump: None,
             last_find_nonce: 0,
             nav: navigation::Navigation::default(),
@@ -75,8 +72,8 @@ impl Render for MarkdownRender {
     }
 
     /// The source side is the plain text body, the page side is drawn below; the frame says which.
-    fn body(&mut self, ui: &mut Ui, host: &mut dyn crate::configure::Host) -> bool {
-        if !host.frame().editable {
+    fn body(&mut self, ui: &mut Ui, host: &mut dyn crate::configure::Host, editable: bool) -> bool {
+        if !editable {
             return false;
         }
         host.plain_text_body(ui);
@@ -96,10 +93,6 @@ impl Render for MarkdownRender {
     }
 
     fn draw(&mut self, ui: &mut Ui, view: &mut View<'_>) {
-        // The dialog writes through the host, not a command: nothing else would tell the page.
-        if std::mem::take(&mut self.picture_refresh) {
-            self.page.refresh();
-        }
         let phase = std::time::Instant::now();
         let mut offset = view.scroll_offset;
         let mut pending = view.scroll_pending;

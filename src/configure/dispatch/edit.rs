@@ -13,6 +13,15 @@
 
 use super::{Command, RenderConfigure};
 
+/// What a configuration's floating layers ask the shell to do after they are drawn.
+#[derive(Default)]
+pub(crate) struct Layers {
+    /// Whether one of them is a modal that must keep the body out of the way this frame.
+    pub(crate) modal: bool,
+    /// Document commands the layers raised this frame, such as a dialog's answer.
+    pub(crate) commands: Vec<Command>,
+}
+
 /// What a configuration asks the shell for, beyond drawing its own body.
 ///
 /// A configuration is one trait implementation: it renders, and — when it says `editable()` —
@@ -55,13 +64,13 @@ pub trait Configure: RenderConfigure {
         false
     }
 
-    /// Draw this configuration's own floating layers for this frame, and answer whether one of
-    /// them is a modal that must keep the body out of the way.
+    /// Draw this configuration's own floating layers for this frame, and say whether one of them
+    /// is a modal and which commands they raised.
     ///
-    /// The host is handed over because a layer may *answer* something — a dialog that writes a link
-    /// needs a way to write it — and only the host can reach the document.
-    fn overlays(&self, _ctx: &egui::Context, _host: &mut dyn super::Host) -> bool {
-        false
+    /// A layer that gets an answer returns a command instead of writing the document itself: the
+    /// shell runs it through the same path as every other body command.
+    fn overlays(&self, _ctx: &egui::Context, _host: &mut dyn super::Host) -> Layers {
+        Layers::default()
     }
 
     /// The document commands this configuration puts in the menu bar's middle slot.

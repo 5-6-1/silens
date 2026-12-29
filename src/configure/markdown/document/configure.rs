@@ -65,16 +65,18 @@ impl crate::configure::Configure for MarkdownConfigure {
         format.map(crate::configure::Command::Format)
     }
 
-    /// The link dialog is this configuration's own layer: it draws it here, and the host writes the
-    /// answer, because a layer can reach the document no other way.
-    fn overlays(&self, ctx: &egui::Context, host: &mut dyn crate::configure::Host) -> bool {
+    /// The link and picture dialogs are this configuration's own layers: they draw here, and
+    /// their answers come back as document commands the shell runs in the same frame.
+    fn overlays(
+        &self, ctx: &egui::Context, host: &mut dyn crate::configure::Host,
+    ) -> crate::configure::Layers {
         host.ensure_instance();
         let (answer, picture, was_up, picture_up) = {
             let Some(render) = host
                 .render_as_mut()
                 .and_then(|any| any.downcast_mut::<MarkdownRender>())
             else {
-                return false;
+                return crate::configure::Layers::default();
             };
             // Asked before the modal runs: inserting closes it in the same frame, and the body must
             // still stay out of the way while the keys that closed it are around.
@@ -84,19 +86,37 @@ impl crate::configure::Configure for MarkdownConfigure {
             // of `![alt](src)`, and changing either half is one replacement of that run.
             let picture_up = render.page.picture_ask.is_some();
             let picture = super::picture::modal(ctx, &mut render.page.picture_ask);
-            if picture.is_some() {
-                render.picture_refresh = true;
-            }
             (answer, picture, was_up, picture_up)
         };
-        if let Some((text, url)) = answer {
-            host.format_link(&text, &url);
-        }
-        if let Some((span, alt, url)) = picture {
-            host.format_picture(span, &alt, &url);
+        let mut layers = crate::configure::Layers {
+            modal: was_up || picture_up,
+            commands: Vec::new(),
+        };
+        if let Some((text, url)) = answer
+            && let Some((span, selected)) = host.selection()
+            && let Some((written, words)) =
+                crate::configure::markdown::format::link_written(&selected, &text, &url, span.start)
+        {
+            layers.commands.push(crate::configure::Command::Edit {
+                span,
+                text: written,
+                run: crate::configure::EditRun::Alone,
+            });
+            layers.commands.push(crate::configure::Command::Select { span: words });
             ctx.request_repaint();
         }
-        was_up || picture_up
+        if let Some((span, alt, url)) = picture {
+            let written = format!("![{}]({})", alt.trim(), url.trim());
+            layers.commands.push(crate::configure::Command::Edit {
+                span,
+                text: written,
+                run: crate::configure::EditRun::Alone,
+            });
+            // Lay the page out again from the bytes the edit just wrote.
+            layers.commands.push(crate::configure::Command::Refresh);
+            ctx.request_repaint();
+        }
+        layers
     }
 }
 impl RenderConfigure for MarkdownConfigure {
