@@ -69,6 +69,42 @@ pub(super) fn prepare_model(
     }
 }
 
+/// Bring everything derived from the text in line with an edit the viewer just reported.
+///
+/// The unsaved rule mirrors `App::note_edit_changed`: a different length is proof, and an equal
+/// length is checked against the saved snapshot. The wrap index is patched rather than dropped
+/// when its row count still matches, because re-measuring the caret's row is cheap while
+/// rebuilding a big file's index costs seconds on every key.
+pub(super) fn note_edit(state: &mut TabState, crlf: bool, rows_before: usize, next_gen: &mut u64) {
+    let saved = state.edit.saved;
+    let Some(doc) = state.edit.editor.as_mut() else {
+        return;
+    };
+    if doc.len() != saved.len {
+        state.edit.dirty = true;
+    } else if state.edit.hash_job.is_none() {
+        state.edit.dirty = saved.differs_from(doc, crlf);
+    }
+    // A new generation says everything derived from the old text is stale now.
+    *next_gen = next_gen.wrapping_add(1);
+    state.edit.generation = *next_gen;
+    let rows = doc.line_count();
+    // A fold follows the lines it covers: an edit above moves it, an edit inside opens it,
+    // an edit below leaves it alone.
+    let caret_row = doc.line_col(doc.caret()).0;
+    state.view.folds.after_edit(caret_row, rows as i64 - rows_before as i64, rows);
+    // A comment or a string may have opened or closed on the edited row, so every state
+    // saved below it is a guess; the next frame walks them again.
+    state.view.syntax.clear();
+    match state.view.wrap_cache.as_mut() {
+        Some(map) if map.rows() == rows => {
+            let row = doc.line_col(doc.caret()).0;
+            map.note_row_changed(doc, row);
+        }
+        _ => state.view.wrap_cache = None,
+    }
+}
+
 #[cfg(test)]
 #[path = "model_tests.rs"]
 mod tests;

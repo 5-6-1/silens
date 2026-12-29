@@ -44,3 +44,23 @@ fn the_handed_over_caret_lands_on_the_rebuilt_model_and_asks_to_be_revealed() {
     assert_eq!(state.view.reveal, Some(caret));
     assert!(state.view.keep_caret.is_none(), "the place is taken once");
 }
+
+#[test]
+fn an_edit_marks_the_tab_dirty_and_takes_a_new_generation() {
+    let mut state = TabState::default();
+    let window = text("one\ntwo\n");
+    prepare_model(&mut state, &window, None, false);
+    let rows_before = state.edit.editor.as_ref().expect("a model").line_count();
+    state
+        .edit
+        .editor
+        .as_mut()
+        .expect("a model")
+        .commit_current(&[crate::app::doc::TextEdit::new(3, 3, "!")])
+        .expect("the insertion is valid");
+    let mut next_gen = 41;
+    note_edit(&mut state, false, rows_before, &mut next_gen);
+    assert!(state.edit.dirty, "a longer text differs from the saved snapshot");
+    assert_eq!(next_gen, 42);
+    assert_eq!(state.edit.generation, 42);
+}

@@ -98,6 +98,6 @@ impl Render for PlainRender {
 2. 先迁移**只读绘制路径**或纯文本的绘制子函数（不含副作用）做为第一个可编译切片，验证借用方案；再迁移完整路径。
 3. 阶段 B 在阶段 A 合入并全绿后进行。
 
-**进展（2026-12-30）**：已完成第一个可编译切片——把 `viewer_body` 中“建立/复用文本模型（只读映射或可写 rope）、在干净时拍快照、恢复交接光标与折叠”迁入 `src/configure/plain/model.rs` 的 `prepare_model(state, text, path, read_only)`，`body.rs` 只调用它再借用模型绘制；新增 `model_tests.rs` 3 条测试。`Host::plain_text_body` / `settings_body` 尚未移除。下一片从 `TextViewFrame` 的借用清单开始，优先迁移绘制子函数；`body.rs` 中仍留在 `impl App` 的部分：工具发布（按键/缩进/注释/寄存器/命令运行）、wrap 后台缓存、LSP 标记获取与锚点/悬停写回、`view(...)` 调用、编辑后 dirty/generation/fold/syntax/wrap 维护、`self.apply(action)`、`self.notice_error`、overlays 绘制。
+**进展（2026-12-30）**：已完成两块可编译切片——把 `viewer_body` 中“建立/复用文本模型（只读映射或可写 rope）、在干净时拍快照、恢复交接光标与折叠”迁入 `src/configure/plain/model.rs` 的 `prepare_model(state, text, path, read_only)`，把编辑后的 dirty/generation/fold/syntax/wrap 维护迁入同文件的 `note_edit(state, crlf, rows_before, &mut next_gen)`；`body.rs` 只调用它们再借用模型绘制；`model_tests.rs` 4 条测试。`Host::plain_text_body` / `settings_body` 尚未移除。下一片从 `TextViewFrame` 的借用清单开始，优先迁移绘制子函数；`body.rs` 中仍留在 `impl App` 的部分：工具发布（按键/缩进/注释/寄存器/命令运行）、wrap 后台缓存、LSP 标记获取与锚点/悬停写回、`view(...)` 调用、`self.apply(action)`、`self.notice_error`、overlays 绘制。
 
 在阶段 A、B、C 完成前，`final-acceptance` 保持 active（未通过）。

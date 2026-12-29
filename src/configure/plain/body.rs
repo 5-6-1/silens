@@ -101,8 +101,6 @@ impl crate::App {
         };
         state.view.syntax.set_overlay(overlay);
         state.view.syntax.set_semantic(semantic, *palette);
-        // Read before the model borrows `state`: the modified mark compares against this.
-        let saved = state.edit.saved;
         // The plain configuration builds or reuses the text model and puts the reader back
         // where they were; the shell's viewer only draws from it.
         super::model::prepare_model(state, text, path.as_deref(), read_only);
@@ -219,34 +217,7 @@ impl crate::App {
             ui.ctx().request_repaint();
         }
         if outcome.changed || doc_state.take_changed() {
-            // The same rule as `App::note_edit_changed`; it is inline here because the model is
-            // already borrowed, so changing the unsaved rule means changing both copies. A
-            // different length is proof; an equal length is checked against the saved snapshot.
-            if doc_state.len() != saved.len {
-                state.edit.dirty = true;
-            } else if state.edit.hash_job.is_none() {
-                state.edit.dirty = saved.differs_from(doc_state, text.crlf);
-            }
-            // Anything derived from the text is stale now. The wrap index is *patched*
-            // rather than dropped: re-measuring the caret's row costs a millisecond, while
-            // rebuilding costs seconds on a big file — and that used to run on every key.
-            self.next_gen = self.next_gen.wrapping_add(1);
-            state.edit.generation = self.next_gen;
-            let rows = doc_state.line_count();
-            // A fold has to follow the lines it covers: an edit above moves it, an edit inside
-            // opens it, an edit below leaves it alone.
-            let caret_row = doc_state.line_col(doc_state.caret()).0;
-            state.view.folds.after_edit(caret_row, rows as i64 - rows_before as i64, rows);
-            // A comment or a string may have opened or closed on the edited row, so every
-            // state saved below it is a guess; the next frame walks them again.
-            state.view.syntax.clear();
-            match state.view.wrap_cache.as_mut() {
-                Some(map) if map.rows() == rows => {
-                    let row = doc_state.line_col(doc_state.caret()).0;
-                    map.note_row_changed(doc_state, row);
-                }
-                _ => state.view.wrap_cache = None,
-            }
+            super::model::note_edit(state, text.crlf, rows_before, &mut self.next_gen);
         }
         if std::env::var_os("SILENS_TIMING").is_some() {
             eprintln!("[viewer] offset={:.1}", outcome.offset);
