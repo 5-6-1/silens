@@ -116,10 +116,17 @@ fn toggle_line(doc: &mut Doc, ranges: &[Range], token: &str) -> Option<Vec<Range
         .collect();
     edits.sort_by_key(|edit| edit.at);
 
-    // Apply from the end so an edit never moves the bytes the next one names.
-    for edit in edits.iter().rev() {
-        doc.replace_range(edit.at, edit.at + edit.remove, edit.insert.as_deref().unwrap_or(""));
-    }
+    let batch: Vec<crate::app::doc::TextEdit> = edits
+        .iter()
+        .map(|edit| {
+            crate::app::doc::TextEdit::new(
+                edit.at,
+                edit.at + edit.remove,
+                edit.insert.as_deref().unwrap_or(""),
+            )
+        })
+        .collect();
+    let _ = doc.commit_current(&batch);
 
     let shift = |at: usize| {
         let mut delta: isize = 0;

@@ -155,10 +155,14 @@ fn rotate(doc: &mut Doc, helix: &mut Helix, forward: bool) {
             chunk.rotate_left(1);
         }
     }
-    // Write from the end so an earlier selection's offset is still the one it had.
-    for (index, range) in ranges.iter().enumerate().rev() {
-        doc.replace_range(range.from(), range.to(), &texts[order[index]]);
-    }
+    let batch: Vec<crate::app::doc::TextEdit> = ranges
+        .iter()
+        .enumerate()
+        .map(|(index, range)| {
+            crate::app::doc::TextEdit::new(range.from(), range.to(), texts[order[index]].as_str())
+        })
+        .collect();
+    let _ = doc.commit_current(&batch);
     // Selection `index` now holds `order[index]`'s text; walk up carrying the width change so every
     // range points at the bytes it holds.
     let mut rebuilt = Vec::with_capacity(ranges.len());
@@ -242,9 +246,11 @@ fn align(doc: &mut Doc, helix: &mut Helix) -> Option<&'static str> {
         .iter()
         .map(|range| (*range, Range::new(shift(range.anchor), shift(range.head))))
         .collect();
-    for (at, width) in inserts.iter().rev() {
-        doc.replace_range(*at, *at, &" ".repeat(*width));
-    }
+    let batch: Vec<crate::app::doc::TextEdit> = inserts
+        .iter()
+        .map(|(at, width)| crate::app::doc::TextEdit::new(*at, *at, " ".repeat(*width)))
+        .collect();
+    let _ = doc.commit_current(&batch);
     let (primary_range, others) = moved
         .iter()
         .find(|(from, _)| *from == primary)

@@ -33,9 +33,9 @@ pub(crate) fn delete(doc: &mut Doc, range: Range, ch: Option<char>) -> Option<Ra
     let (open, close) = find(doc, range, ch)?;
     // The closing character goes first: writing after the opening one cannot move it.
     let close_end = doc.next_char(close);
-    doc.replace_range(close, close_end, "");
+    let _ = doc.commit_current(&[crate::app::doc::TextEdit::new(close, close_end, "")]);
     let open_end = doc.next_char(open);
-    doc.replace_range(open, open_end, "");
+    let _ = doc.commit_current(&[crate::app::doc::TextEdit::new(open, open_end, "")]);
     Some(Range::point(open))
 }
 
@@ -49,9 +49,14 @@ pub(crate) fn found(doc: &Doc, range: Range, ch: Option<char>) -> Option<(usize,
 pub(crate) fn swap(doc: &mut Doc, open: usize, close: usize, to: char) -> Range {
     let (new_open, new_close) = pair(to);
     let close_end = doc.next_char(close);
-    doc.replace_range(close, close_end, &new_close.to_string());
+    let _ = doc.commit_current(&[crate::app::doc::TextEdit::new(
+        close,
+        close_end,
+        new_close.to_string(),
+    )]);
     let open_end = doc.next_char(open);
-    doc.replace_range(open, open_end, &new_open.to_string());
+    let _ =
+        doc.commit_current(&[crate::app::doc::TextEdit::new(open, open_end, new_open.to_string())]);
     Range::point(open)
 }
 
@@ -71,9 +76,17 @@ pub(crate) fn add(doc: &mut Doc, range: Range, ch: char) -> Range {
     let widen = open.len_utf8() + close.len_utf8();
     // The closing character goes in first: writing it at `to` cannot move `from`.
     let mut buffer = [0u8; 4];
-    doc.replace_range(to, to, close.encode_utf8(&mut buffer));
+    let _ = doc.commit_current(&[crate::app::doc::TextEdit::new(
+        to,
+        to,
+        close.encode_utf8(&mut buffer),
+    )]);
     let mut buffer = [0u8; 4];
-    doc.replace_range(from, from, open.encode_utf8(&mut buffer));
+    let _ = doc.commit_current(&[crate::app::doc::TextEdit::new(
+        from,
+        from,
+        open.encode_utf8(&mut buffer),
+    )]);
     if range.head < range.anchor {
         Range::new(to + widen, from)
     } else {

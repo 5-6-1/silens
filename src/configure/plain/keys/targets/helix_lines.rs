@@ -21,7 +21,7 @@ pub(crate) fn join(doc: &mut Doc, range: Range) -> bool {
         }
         last += 1;
     }
-    let mut changed = false;
+    let mut batch = Vec::new();
     for line in (first..last).rev() {
         let start = line_break_start(doc, line);
         let mut end = doc.index_of(line + 1, 0);
@@ -33,10 +33,9 @@ pub(crate) fn join(doc: &mut Doc, range: Range) -> bool {
             end += ch.len_utf8();
         }
         let blank = end == line_break_start(doc, line + 1);
-        doc.replace_range(start, end, if blank { "" } else { " " });
-        changed = true;
+        batch.push(crate::app::doc::TextEdit::new(start, end, if blank { "" } else { " " }));
     }
-    changed
+    !batch.is_empty() && doc.commit_current(&batch).is_ok()
 }
 
 /// The rows a selection touches, by hx's `Range::line_range` rule: the row of `from` through the

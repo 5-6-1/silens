@@ -104,13 +104,16 @@ pub(crate) fn shift_lines(
     if edits.is_empty() {
         return None;
     }
-    // The range is mapped first, against the buffer as it stands, then the edits run from the
-    // last one back so that earlier offsets stay valid.
+    // The range is mapped first, against the buffer as it stands, then all edits commit together.
     let from = mapped(range.from(), &edits);
     let to = mapped(range.to(), &edits);
-    for (start, removed, insert) in edits.iter().rev() {
-        doc.replace_range(*start, start + removed, insert.as_deref().unwrap_or(""));
-    }
+    let batch: Vec<crate::app::doc::TextEdit> = edits
+        .iter()
+        .map(|(start, removed, insert)| {
+            crate::app::doc::TextEdit::new(*start, start + removed, insert.as_deref().unwrap_or(""))
+        })
+        .collect();
+    let _ = doc.commit_current(&batch);
     Some(if range.head < range.anchor { Range::new(to, from) } else { Range::new(from, to) })
 }
 
