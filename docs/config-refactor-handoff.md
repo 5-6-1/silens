@@ -70,12 +70,13 @@
 - 语言服务不再访问配置私有会话（`6c95edc`）：`workspace_history`、`ui`、`plain/body`、`plain/keys/core/helix_run` 等改为经指针/参数接收按标签框与历史声明；`src/lsp` 下已无 `crate::configure` 引用。
 - LSP 绘制输入收为 `lsp::paint::Paint`（`5ba38c8`）：新增 `src/lsp/paint.rs`，`configure/plain/{body,strip}.rs` 只使用调用方传入的只读绘制输入，不再引用 `crate::lsp`；`src/configure` 下已无 `crate::lsp` 引用。
 - 端口收口（`910e707`）：`Frame`、`Host::format_link`、`Host::format_picture` 删除；`Render::body` 接收 `editable: bool`；`Configure::overlays` 返回 `Layers { modal, commands }`，链接/图片对话框的答案作为 `Command::Edit` / `Select` / `Refresh` 交回外壳执行，文档写入仍只走 `TextEdit`/`Doc::commit`。
+- 端口去配置化（`d77a5d8`）：`Host::space_action`、`Host::fold` 删除；Helix 前缀菜单动作改在 `configure/plain/keys/interface/helix_space.rs` 内经通用端口（`active_path`、`tab_titles`、`selection`、`activate_tab`、`apply`）执行，折叠请求改走 `Action::Fold(FoldOp)` 由外壳 `fold_op` 统一处理。
 - 2026-12-30 06:04（Asia/Shanghai）验证：`cargo fmt --check` 干净；`cargo clippy --all-targets --locked -- -D warnings` 零警告；`cargo test --locked` 为 1868 个单元测试加 9 个集成测试全部通过（2 个单元测试 ignored）。
 - 真实 GUI（`target/debug/silens.exe`，自有进程，验证后已关闭）：默认配置下文件顶部配置菜单只列“默认（编辑）”与“十六进制（只读）”；打开默认配置菜单可见“只读”参数，勾选后菜单出现勾选、状态栏出现“只读”，取消后两者恢复。大文件强制只读的第三态与进度、归档成员、只读会话恢复、Markdown 侧栏/对话框、切换配置释放等真实窗口行为本轮**未逐一验证**。
 
 仍未达到最终验收，后续接手者请从以下差距继续，不要因测试全绿而宣布完成：
 
-1. `Host` 仍留有只对具体实现有意义的具名入口：`plain_text_body`、`settings_body`、`space_action`、`fold`（见 `src/configure/dispatch/host.rs` 与 `src/app/view/layout/host.rs`）；`fold` 是文档级能力，可考虑移出 Host 或归并进文本工具。
+1. `Host` 仍留有 `plain_text_body`、`settings_body` 两个只对具体实现有意义的具名入口（见 `src/configure/dispatch/host.rs` 与 `src/app/view/layout/host.rs`）；它们分别把文本查看器正文与设置页正文借给配置绘制，是否应下沉为配置自绘/通用正文表面，需要架构层面决定。
 2. 语言服务与配置的双向引用已断开（`6c95edc`、`5ba38c8`，`git grep` 确认 `src/lsp` 无 `crate::configure`、`src/configure` 无 `crate::lsp`）；剩余工作改为“共享语言服务与配置私有呈现是否真正收口”的验收判断（`Paint` 承载的输入是否足够、有无隐式全局状态）。
 3. `src/configure` 仍有 38 个非测试源文件直接引用 `crate::app::*`（`Doc` 作为共享编辑工具可接受；`viewer`、`context_menu`、`helix_*` 等是否属于顶层工具、是否应经统一工具接口调用，尚未逐项收口）。
 4. 参数样板/每文件已用参数框架只做到 `readonly` 与排版键的区分，未做独立验收；配置被移除/停用时的参数与绑定清理规则未见针对性测试。
