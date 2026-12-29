@@ -2,6 +2,7 @@ use super::{
     HOVER_MAX_H, HOVER_MAX_W, HOVER_MIN_W, forget_list_view, hover_scroll_id, hover_width,
     list_floor, place, place_hover, place_width, popup_width, take_list_reveal,
 };
+use crate::lsp::ListView;
 use egui::{Align2, Rect, pos2};
 
 fn screen() -> Rect {
@@ -69,14 +70,20 @@ fn a_hover_scroll_reset_targets_the_id_the_scroll_area_loads() {
 
 #[test]
 fn a_list_reveals_its_selection_only_when_opened_or_moved() {
-    let ctx = egui::Context::default();
-    let first = (1, 24, 0);
-    assert!(take_list_reveal(&ctx, first), "a new list starts at its selection");
-    assert!(!take_list_reveal(&ctx, first), "later frames leave scrolling to the pointer");
-    assert!(take_list_reveal(&ctx, (1, 24, 1)), "keyboard movement reveals the new selection");
-    assert!(take_list_reveal(&ctx, (1, 25, 1)), "new results reveal the selected row");
-    forget_list_view(&ctx);
-    assert!(take_list_reveal(&ctx, first), "reopening starts fresh");
+    let mut list = None;
+    let first = ListView { kind: 1, items: 24, selected: 0 };
+    assert!(take_list_reveal(&mut list, first), "a new list starts at its selection");
+    assert!(!take_list_reveal(&mut list, first), "later frames leave scrolling to the pointer");
+    assert!(
+        take_list_reveal(&mut list, ListView { selected: 1, ..first }),
+        "keyboard movement reveals the new selection"
+    );
+    assert!(
+        take_list_reveal(&mut list, ListView { items: 25, selected: 1, ..first }),
+        "new results reveal the selected row"
+    );
+    forget_list_view(&mut list);
+    assert!(take_list_reveal(&mut list, first), "reopening starts fresh");
 }
 
 #[test]

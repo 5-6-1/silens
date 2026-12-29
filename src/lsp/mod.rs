@@ -70,6 +70,14 @@ pub(crate) struct Snapshot {
     pub(crate) command: String,
 }
 
+/// What a floating language list last revealed, so a reopened list or moved selection scrolls to it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ListView {
+    pub(crate) kind: u8,
+    pub(crate) items: usize,
+    pub(crate) selected: usize,
+}
+
 #[derive(Debug)]
 pub(crate) struct LspHost {
     pub(crate) config: Config,
@@ -96,6 +104,8 @@ pub(crate) struct LspHost {
     /// An accepted format-2 completion whose placeholders are still being filled in.
     pub(crate) snippet: Option<snippet::SnippetSession>,
     pub(crate) popup: Option<Popup>,
+    /// The list view whose selection was last revealed in the floating popup.
+    pub(crate) popup_list: Option<ListView>,
     /// The only completion reply still allowed to replace the list.
     pub(crate) completion_request: Option<completion::CompletionRequest>,
     /// Last edited revision seen by automatic completion, with its pending trigger.
@@ -149,6 +159,7 @@ impl LspHost {
             rename: None,
             snippet: None,
             popup: None,
+            popup_list: None,
             completion_request: None,
             completion_typing: None,
             notice: None,

@@ -1,6 +1,6 @@
 //! Floating hover, list and signature windows.
 
-use super::super::{Popup, PopupKind, markup};
+use super::super::{ListView, Popup, PopupKind, markup};
 use crate::i18n::t;
 
 /// Where a floating language window starts, next to the caret and inside the page.
@@ -123,8 +123,6 @@ pub(super) struct PopupDraw {
     pub(super) hover_rect: Option<egui::Rect>,
 }
 
-type ListView = (u8, usize, usize);
-
 fn list_view(popup: &Popup) -> ListView {
     let kind = match popup.kind {
         PopupKind::Completion => 0,
@@ -132,21 +130,18 @@ fn list_view(popup: &Popup) -> ListView {
         PopupKind::Actions => 2,
         PopupKind::Hover => 3,
     };
-    (kind, popup.items.len(), popup.selected)
+    ListView { kind, items: popup.items.len(), selected: popup.selected }
 }
 
 /// Start a reopened list at its selection instead of inheriting the previous scroll offset.
-pub(super) fn forget_list_view(ctx: &egui::Context) {
-    ctx.data_mut(|data| data.remove::<ListView>(egui::Id::unique("lsp-popup-list")));
+pub(super) fn forget_list_view(list: &mut Option<ListView>) {
+    *list = None;
 }
 
-fn take_list_reveal(ctx: &egui::Context, view: ListView) -> bool {
-    ctx.data_mut(|data| {
-        let id = egui::Id::unique("lsp-popup-list");
-        let changed = data.get_temp::<ListView>(id) != Some(view);
-        data.insert_temp(id, view);
-        changed
-    })
+fn take_list_reveal(list: &mut Option<ListView>, view: ListView) -> bool {
+    let changed = *list != Some(view);
+    *list = Some(view);
+    changed
 }
 
 fn list_floor(items: usize) -> f32 {
@@ -163,11 +158,12 @@ fn popup_width(kind: &PopupKind) -> f32 {
 
 pub(super) fn popup_window(
     popup: &Popup, ctx: &egui::Context, anchor: Option<egui::Pos2>, hover_scroll_fresh: bool,
+    list: &mut Option<ListView>,
 ) -> PopupDraw {
     let mut chosen = None;
     let screen = ctx.content_rect();
     if matches!(popup.kind, PopupKind::Hover) {
-        forget_list_view(ctx);
+        forget_list_view(list);
         let width = hover_width(&popup.text);
         let (position, pivot, max_height) = place_hover(screen, anchor, 20.0, width);
         let drawn = egui::Area::new(egui::Id::unique("lsp-popup-area"))
@@ -209,7 +205,7 @@ pub(super) fn popup_window(
                 // content-sized floor while the list grows up to its ceiling. Thirty-two points
                 // per row is the height of the monospace selectable buttons including their gap.
                 let view = list_view(popup);
-                let reveal = take_list_reveal(ctx, view);
+                let reveal = take_list_reveal(list, view);
                 let floor = list_floor(popup.items.len());
                 egui::ScrollArea::vertical().max_height(280.0).min_scrolled_height(floor).show(
                     ui,
