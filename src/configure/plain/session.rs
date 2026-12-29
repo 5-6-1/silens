@@ -86,6 +86,8 @@ pub(crate) struct PlainSession {
     pub(crate) wants_register: bool,
     /// Whether `Ctrl-x` asked for the completion list.
     pub(crate) wants_completion: bool,
+    /// Rows a key asked the viewer to scroll on its next paint.
+    pub(crate) scroll_rows: f32,
 }
 
 fn slot() -> egui::Id {

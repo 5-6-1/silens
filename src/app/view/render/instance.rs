@@ -277,5 +277,6 @@ mod tests {
         assert_eq!(doc.text(), "abc");
     }
 
+    mod session_state_tests;
     mod session_tests;
 }
