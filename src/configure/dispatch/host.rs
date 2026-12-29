@@ -5,25 +5,13 @@
 //! is the whole of that surface, so a body never reaches into `App` itself and the shell never has
 //! to know which configuration is asking.
 //!
-//! The tab handle is deliberately small: the document and its per-tab state, both of which a body
-//! needs in order to type into the reader's file.
+//! A body never receives the tab's document or state: edits go through the document tool and
+//! the shell-owned parameters, and a body reaches only its own renderer instance.
 
 #![allow(
     dead_code,
     reason = "some callbacks on this port are exercised only by tests or by particular configurations"
 )]
-
-/// The active tab, borrowed for the length of one draw.
-///
-/// `state.edit.editor` is the document; it is inside the state because that is where the dirty
-/// mark, the snapshot and the per-tab caches live, and splitting them would make two truths.
-pub(crate) struct TabRef<'a> {
-    pub(crate) index: usize,
-    /// The file itself: its bytes, its name, where it came from.
-    pub(crate) doc: &'a mut crate::Document,
-    /// Its per-tab state, with the text model inside `state.edit.editor`.
-    pub(crate) state: &'a mut crate::TabState,
-}
 
 /// What a body reads about the frame it is drawing into, taken before it borrows the tab.
 ///
@@ -55,8 +43,11 @@ pub(crate) trait Host {
     /// Make sure the active tab has an instance for the configuration it resolves to now.
     fn ensure_instance(&mut self);
 
-    /// The tab being drawn: its index and its state, with the document inside.
-    fn tab(&mut self) -> Option<TabRef<'_>>;
+    /// The active tab's renderer instance, downcast to the caller's own type.
+    ///
+    /// A body reaches only the instance the shell created for it; the document, the tab state
+    /// and any other configuration's instance stay out of reach.
+    fn render_as_mut(&mut self) -> Option<&mut dyn std::any::Any>;
 
     /// Which tab is active, for an id that has to stay stable across frames.
     fn index(&self) -> usize;

@@ -48,13 +48,9 @@ impl crate::configure::Configure for MarkdownConfigure {
         // not a link, and the address is the only part the source cannot supply.
         if format == Some(crate::configure::markdown::format::Format::Link) {
             host.ensure_instance();
-            if let Some(tab) = host.tab()
-                && let Some(render) = tab
-                    .state
-                    .instance
-                    .as_mut()
-                    .and_then(|instance| instance.render.as_any_mut())
-                    .and_then(|any| any.downcast_mut::<MarkdownRender>())
+            if let Some(render) = host
+                .render_as_mut()
+                .and_then(|any| any.downcast_mut::<MarkdownRender>())
             {
                 render.set_link_ask(
                     ui.ctx(),
@@ -74,12 +70,8 @@ impl crate::configure::Configure for MarkdownConfigure {
     fn overlays(&self, ctx: &egui::Context, host: &mut dyn crate::configure::Host) -> bool {
         host.ensure_instance();
         let (answer, picture, was_up, picture_up) = {
-            let Some(tab) = host.tab() else { return false };
-            let Some(render) = tab
-                .state
-                .instance
-                .as_mut()
-                .and_then(|instance| instance.render.as_any_mut())
+            let Some(render) = host
+                .render_as_mut()
                 .and_then(|any| any.downcast_mut::<MarkdownRender>())
             else {
                 return false;

@@ -4,18 +4,15 @@
 //! Nothing here branches on which configuration is open — that is the point. If a body needs a new
 //! capability, it belongs in `configure::Host` and gets one implementation here.
 
-use crate::configure::{Frame, Host, TabRef};
+use crate::configure::{Frame, Host};
 
 impl Host for crate::App {
     fn ensure_instance(&mut self) {
         crate::App::ensure_instance(self);
     }
 
-    fn tab(&mut self) -> Option<TabRef<'_>> {
-        let index = self.active;
-        let doc = self.tabs.get_mut(index)?;
-        let state = self.state.get_mut(index)?;
-        Some(TabRef { index, doc, state })
+    fn render_as_mut(&mut self) -> Option<&mut dyn std::any::Any> {
+        self.instance_mut()?.as_any_mut()
     }
 
     fn index(&self) -> usize {

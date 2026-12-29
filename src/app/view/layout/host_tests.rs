@@ -18,29 +18,22 @@ fn app_with_a_tab() -> crate::App {
 }
 
 #[test]
-fn the_port_hands_out_the_active_tab_and_its_document() {
+fn the_port_lends_only_the_renderer_the_body_asks_for() {
     let mut app = app_with_a_tab();
-    app.tabs.push(crate::Document::untitled());
-    app.state.push(crate::TabState::default());
-    app.active = 1;
-    {
-        let host: &mut dyn Host = &mut app;
-        assert_eq!(host.index(), 1, "the port reports which tab is being drawn");
-        let tab = host.tab().expect("a tab for the active index");
-        assert_eq!(tab.index, 1);
-        assert!(tab.state.edit.editor.is_none(), "the second tab was never loaded");
-    }
-    // And the tab it hands out is the live one: a write through it is in the app afterwards.
-    app.active = 0;
-    {
-        let host: &mut dyn Host = &mut app;
-        let tab = host.tab().expect("a tab");
-        let doc = tab.state.edit.editor.as_mut().expect("the first tab has a model");
-        doc.move_caret(0, false);
-        let _ = doc.commit_current(&[crate::app::doc::TextEdit::new(0, 0, ">")]);
-    }
-    let doc = app.state[0].edit.editor.as_ref().expect("model");
-    assert_eq!(doc.text(), ">one two\n", "a body types into the reader's file through the port");
+    let markdown = crate::CONFIGURES.iter().position(|c| c.name() == "Markdown").expect("Markdown");
+    app.state[0].file.edit_config = Some(markdown);
+    let host: &mut dyn Host = &mut app;
+    host.ensure_instance();
+    assert!(
+        host.render_as_mut()
+            .and_then(|any| any.downcast_mut::<crate::configure::markdown::MarkdownRender>())
+            .is_some(),
+        "the active configuration's own renderer is reachable"
+    );
+    assert!(
+        host.render_as_mut().and_then(|any| any.downcast_mut::<crate::app::doc::Doc>()).is_none(),
+        "the document is not reachable through the port"
+    );
 }
 
 #[test]
