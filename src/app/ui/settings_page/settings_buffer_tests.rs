@@ -24,7 +24,7 @@ fn append(app: &mut crate::App, text: &str) {
     let index = app.active;
     let editor = app.state[index].edit.editor.as_mut().expect("the ordinary text buffer");
     let end = editor.len();
-    editor.replace_range(end, end, text);
+    let _ = editor.commit_current(&[crate::app::doc::TextEdit::new(end, end, text)]);
     app.note_edit_changed(index);
 }
 

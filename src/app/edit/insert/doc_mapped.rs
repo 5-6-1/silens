@@ -279,7 +279,7 @@ mod tests {
         let mut mapped = mapped_doc(&path);
         mapped.insert("lost");
         mapped.backspace();
-        mapped.replace_range(0, 4, "gone");
+        let _ = mapped.commit_current(&[crate::app::doc::TextEdit::new(0, 4, "gone")]);
         assert!(!mapped.undo());
         assert_eq!(mapped.slice(0, mapped.len()), "keep me\n");
     }

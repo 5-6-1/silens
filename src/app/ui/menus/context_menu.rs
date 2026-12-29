@@ -186,7 +186,7 @@ impl crate::App {
             let doc = state.edit.editor.as_mut()?;
             let text = doc.selected_text()?;
             if allowed && let Some((from, to)) = doc.selection() {
-                doc.replace_range(from, to, "");
+                let _ = doc.commit_current(&[crate::app::doc::TextEdit::new(from, to, "")]);
             }
             Some(text)
         })() else {

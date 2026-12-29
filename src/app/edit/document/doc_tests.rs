@@ -60,9 +60,9 @@ fn a_selection_is_replaced_by_typing() {
 }
 
 #[test]
-fn replace_range_swaps_a_whole_range() {
+fn commit_swaps_a_whole_range() {
     let mut doc = doc("abc def");
-    doc.replace_range(4, 7, "xyz");
+    assert!(doc.commit_current(&[crate::app::doc::TextEdit::new(4, 7, "xyz")]).is_ok());
     assert_eq!(&*doc.text(), "abc xyz");
 }
 

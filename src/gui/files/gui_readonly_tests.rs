@@ -53,7 +53,7 @@ fn a_read_only_page_still_shows_where_the_caret_is() {
 fn switching_configuration_keeps_what_is_not_saved_yet() {
     let mut app = app_with("alpha beta\n");
     if let Some(doc) = app.state[0].edit.editor.as_mut() {
-        doc.replace_range(0, 0, "typed ");
+        let _ = doc.commit_current(&[crate::app::doc::TextEdit::new(0, 0, "typed ")]);
     }
     let markdown = crate::configure::by_name("Markdown").expect("a markdown configuration");
 

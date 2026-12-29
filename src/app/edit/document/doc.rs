@@ -210,14 +210,6 @@ impl Doc {
         }
     }
 
-    /// Replace a byte range with `text`.
-    pub(crate) fn replace_range(&mut self, from: usize, to: usize, text: &str) {
-        if let Body::Rope(editor) = &mut self.body {
-            editor.replace_range_alone(from, to, text);
-            self.touch();
-        }
-    }
-
     /// Replace a byte range as part of the automatic undo run `kind` names.
     pub(crate) fn replace_range_run(
         &mut self, from: usize, to: usize, text: &str, kind: super::editor_model::RunKind,

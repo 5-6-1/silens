@@ -37,7 +37,7 @@ fn the_port_hands_out_the_active_tab_and_its_document() {
         let tab = host.tab().expect("a tab");
         let doc = tab.state.edit.editor.as_mut().expect("the first tab has a model");
         doc.move_caret(0, false);
-        doc.replace_range(0, 0, ">");
+        let _ = doc.commit_current(&[crate::app::doc::TextEdit::new(0, 0, ">")]);
     }
     let doc = app.state[0].edit.editor.as_ref().expect("model");
     assert_eq!(doc.text(), ">one two\n", "a body types into the reader's file through the port");

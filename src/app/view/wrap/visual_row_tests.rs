@@ -196,7 +196,9 @@ fn undo_redo_and_replace_also_move_the_revision() {
     for step in ["insert", "replace", "undo", "redo"] {
         match step {
             "insert" => doc.insert("x"),
-            "replace" => doc.replace_range(0, 1, "中"),
+            "replace" => {
+                let _ = doc.commit_current(&[crate::app::doc::TextEdit::new(0, 1, "中")]);
+            }
             "undo" => assert!(doc.undo(), "there is an edit to undo"),
             "redo" => assert!(doc.redo(), "there is an edit to redo"),
             _ => unreachable!(),

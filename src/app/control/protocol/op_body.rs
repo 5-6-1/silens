@@ -47,7 +47,7 @@ impl App {
         if doc.mapped_arc().is_some() {
             return Reply::error("this file is read-only (large file); insert is not available");
         }
-        doc.replace_range(offset, offset, text);
+        let _ = doc.commit_current(&[crate::app::doc::TextEdit::new(offset, offset, text)]);
         let caret = doc.caret();
         if let Some(state) = self.state.get_mut(active) {
             state.edit.dirty = true;

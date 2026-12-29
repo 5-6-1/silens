@@ -108,18 +108,22 @@ pub(crate) fn indent_rows(
     doc: &mut crate::app::doc::Doc, first: usize, last: usize, direction: i32, unit: &str,
 ) {
     let mut caret = doc.caret();
+    let mut edits = Vec::new();
     for row in (first..=last).rev() {
         let start = doc.index_of(row, 0);
         let width = indentation(doc, row, unit);
         if direction > 0 {
-            doc.replace_range(start, start, unit);
+            edits.push(crate::app::doc::TextEdit::new(start, start, unit));
             if start <= caret {
                 caret += unit.len();
             }
         } else if width > 0 {
-            doc.replace_range(start, start + width, "");
+            edits.push(crate::app::doc::TextEdit::new(start, start + width, ""));
             caret = caret.saturating_sub((start + width).min(caret) - start);
         }
+    }
+    if !edits.is_empty() {
+        let _ = doc.commit_current(&edits);
     }
     doc.move_caret(caret, false);
 }
@@ -148,7 +152,7 @@ fn unindent_before(doc: &mut crate::app::doc::Doc, caret: usize, unit: &str) {
     }
     let width = indentation(doc, row, unit).min(caret - start);
     if width > 0 {
-        doc.replace_range(caret - width, caret, "");
+        let _ = doc.commit_current(&[crate::app::doc::TextEdit::new(caret - width, caret, "")]);
     }
 }
 

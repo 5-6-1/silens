@@ -172,15 +172,6 @@ impl Editor {
         }
     }
 
-    /// Replace a byte range as one command of its own (or inside an open explicit session).
-    pub(crate) fn replace_range_alone(&mut self, from: usize, to: usize, text: &str) {
-        let (start, end) = self.clamp_range((from, to));
-        self.apply_alone((start, end), text);
-        self.caret = start + text.len();
-        self.anchor = None;
-        self.composition = None;
-    }
-
     /// Replace several disjoint byte ranges as one command: one buffer transaction, one undo
     /// entry. Inside an open explicit session the batch joins that session instead.
     pub(crate) fn replace_many_alone(&mut self, edits: &[(usize, usize, &str)]) {

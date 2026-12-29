@@ -127,7 +127,7 @@ impl Popup {
             self.close();
             return false;
         }
-        doc.replace_range(start, caret, &text);
+        let _ = doc.commit_current(&[crate::app::doc::TextEdit::new(start, caret, text)]);
         self.close();
         true
     }
