@@ -66,12 +66,16 @@
 - 配置实例与私有状态：渲染实例按文件会话持有，切换/关闭即取消任务并释放；`PlainSession` 及设置页草稿、滚动、跟随、对话框等临时状态迁入会话/页面（`118f9d8`、`f225e07`、`9157550`、`4906f76`、`81b89b9`、`3d781fa`、`4a2dc2a`、`e4d921b`、`455cca6`、`58c4d7d` 等）。
 - 只读并入默认配置（`304f1b1`）：`ReadOnlyConfigure`、`READ_ONLY_CONFIG`、`Configure::read_only()` 与旧会话“只读”选择已删除；只读是默认配置的参数 `readonly`，大文件与归档成员是标签顶层强制保护（`ForcedReadOnly::{Large, Member}`），载入完成前参数菜单显示“大文件强制只读 · 进度”。每文件 `readonly` 与会话行持久化，`readonly` 不进入全局 typography 样板。
 - `Host::tab()` 及 `TabRef` 已删除（`0e2cd15`）：配置不再经端口借出 `&mut Document` / `&mut TabState`，Markdown 浮层只通过 `Host::render_as_mut()` 访问自己实例的 `Any`。
-- 2026-12-30 05:05（Asia/Shanghai）验证：`cargo fmt` 干净；`cargo clippy --all-targets --locked -- -D warnings` 零警告；`cargo test --locked` 为 1868 个单元测试加 9 个集成测试全部通过（2 个单元测试 ignored）；`cargo build --locked` 成功。
+- Multi 光标与 `Range` 归文档工具（`8a53a8d`）：`src/app/edit/document/{range,multi,doc_multi}.rs` 成为权威，`Configure` 侧的 `keys::multi` 删除；多光标经 `Document::multi()` 读取。
+- 语言服务不再访问配置私有会话（`6c95edc`）：`workspace_history`、`ui`、`plain/body`、`plain/keys/core/helix_run` 等改为经指针/参数接收按标签框与历史声明；`src/lsp` 下已无 `crate::configure` 引用。
+- LSP 绘制输入收为 `lsp::paint::Paint`（`5ba38c8`）：新增 `src/lsp/paint.rs`，`configure/plain/{body,strip}.rs` 只使用调用方传入的只读绘制输入，不再引用 `crate::lsp`；`src/configure` 下已无 `crate::lsp` 引用。
+- 端口收口（`910e707`）：`Frame`、`Host::format_link`、`Host::format_picture` 删除；`Render::body` 接收 `editable: bool`；`Configure::overlays` 返回 `Layers { modal, commands }`，链接/图片对话框的答案作为 `Command::Edit` / `Select` / `Refresh` 交回外壳执行，文档写入仍只走 `TextEdit`/`Doc::commit`。
+- 2026-12-30 06:04（Asia/Shanghai）验证：`cargo fmt --check` 干净；`cargo clippy --all-targets --locked -- -D warnings` 零警告；`cargo test --locked` 为 1868 个单元测试加 9 个集成测试全部通过（2 个单元测试 ignored）。
 - 真实 GUI（`target/debug/silens.exe`，自有进程，验证后已关闭）：默认配置下文件顶部配置菜单只列“默认（编辑）”与“十六进制（只读）”；打开默认配置菜单可见“只读”参数，勾选后菜单出现勾选、状态栏出现“只读”，取消后两者恢复。大文件强制只读的第三态与进度、归档成员、只读会话恢复、Markdown 侧栏/对话框、切换配置释放等真实窗口行为本轮**未逐一验证**。
 
 仍未达到最终验收，后续接手者请从以下差距继续，不要因测试全绿而宣布完成：
 
-1. `Host` 仍留有只对具体实现有意义的具名入口：`plain_text_body`、`settings_body`、`format_link`、`format_picture`、`space_action`、`fold`（见 `src/configure/dispatch/host.rs` 与 `src/app/view/layout/host.rs`）；`Frame` 仍把外壳状态与配置概念装进同一快照。
-2. 语言服务与配置仍双向引用：`src/lsp/ui.rs`、`workspace_history.rs` 等使用 `crate::configure::plain::session`，`src/configure/plain/{body,strip}.rs` 与 `keys/core/helix_run.rs` 使用 `crate::lsp`。共享语言服务与配置私有呈现尚未收口。
+1. `Host` 仍留有只对具体实现有意义的具名入口：`plain_text_body`、`settings_body`、`space_action`、`fold`（见 `src/configure/dispatch/host.rs` 与 `src/app/view/layout/host.rs`）；`fold` 是文档级能力，可考虑移出 Host 或归并进文本工具。
+2. 语言服务与配置的双向引用已断开（`6c95edc`、`5ba38c8`，`git grep` 确认 `src/lsp` 无 `crate::configure`、`src/configure` 无 `crate::lsp`）；剩余工作改为“共享语言服务与配置私有呈现是否真正收口”的验收判断（`Paint` 承载的输入是否足够、有无隐式全局状态）。
 3. `src/configure` 仍有 38 个非测试源文件直接引用 `crate::app::*`（`Doc` 作为共享编辑工具可接受；`viewer`、`context_menu`、`helix_*` 等是否属于顶层工具、是否应经统一工具接口调用，尚未逐项收口）。
 4. 参数样板/每文件已用参数框架只做到 `readonly` 与排版键的区分，未做独立验收；配置被移除/停用时的参数与绑定清理规则未见针对性测试。
