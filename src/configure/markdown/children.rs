@@ -52,6 +52,8 @@ pub(crate) mod page_enter;
 pub(crate) mod page_follow;
 #[path = "frame/page_frame.rs"]
 pub(crate) mod page_frame;
+#[path = "frame/page_area.rs"]
+mod page_area;
 #[path = "frame/page_indent.rs"]
 pub(crate) mod page_indent;
 #[path = "frame/page_input.rs"]

@@ -112,6 +112,9 @@ impl App {
             // with the tab it was made for, so switching tabs re-asks for the one in front.
             self.want_load(self.active);
         }
+        // The plain key layer keeps its state in the tab's configuration instance: install the
+        // active tab's session for the whole frame, so keys, body, LSP and strips share one.
+        let plain_session = self.open_plain_session(&ctx);
         ctx.all_styles_mut(|style| style.interaction.tooltip_delay = TOOLTIP_DELAY);
         let full = ctx.content_rect();
         ui.painter().rect_filled(full, 0.0, theme::band());
@@ -333,5 +336,6 @@ impl App {
         if crate::configure::plain::dragging_text(&ctx) {
             ctx.set_cursor_icon(egui::CursorIcon::Text);
         }
+        self.close_plain_session(&ctx, plain_session);
     }
 }

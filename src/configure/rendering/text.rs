@@ -103,7 +103,7 @@ impl RenderConfigure for DefaultConfigure {
     /// has no bytes to draw as text, so it gets nothing and the shell explains the file instead.
     fn render(&self, t: &Document) -> Option<Box<dyn Render>> {
         matches!(t.data(), Data::Text(_))
-            .then(|| Box::new(crate::configure::plain::PlainRender) as Box<dyn Render>)
+            .then(|| Box::new(crate::configure::plain::PlainRender::default()) as Box<dyn Render>)
     }
 
     fn parameters(&self) -> Vec<Parameter> {
@@ -156,7 +156,7 @@ impl RenderConfigure for ReadOnlyConfigure {
         // The same body as plain text, with every write refused because `editable()` is false:
         // read-only is a property of the configuration, not a different kind of body.
         matches!(t.data(), Data::Text(_))
-            .then(|| Box::new(crate::configure::plain::PlainRender) as Box<dyn Render>)
+            .then(|| Box::new(crate::configure::plain::PlainRender::default()) as Box<dyn Render>)
     }
 
     fn parameters(&self) -> Vec<Parameter> {

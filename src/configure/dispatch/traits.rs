@@ -23,6 +23,22 @@ pub trait Render {
         false
     }
 
+    /// Take the plain key session this renderer hosts, so the shell can install it for the frame.
+    ///
+    /// Only the plain body and the Markdown page (whose source side is that body) answer `Some`;
+    /// every other configuration owns no plain session and leaves the slot empty.
+    fn take_plain_session(&mut self) -> Option<crate::configure::plain::session::PlainSession> {
+        None
+    }
+
+    /// Give a taken plain session back to the exact instance it came from.
+    fn put_plain_session(&mut self, _session: crate::configure::plain::session::PlainSession) {}
+
+    /// The session as it stands, for the snapshot left beside the context between frames.
+    fn plain_session(&self) -> Option<&crate::configure::plain::session::PlainSession> {
+        None
+    }
+
     /// Whether it can switch to the other form, given the document.
     fn switch_mode(&mut self, _doc: &Document) -> bool {
         false

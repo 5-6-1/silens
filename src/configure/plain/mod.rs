@@ -19,6 +19,7 @@ pub(crate) mod keys;
 pub(crate) mod overlays;
 mod pointer;
 pub(crate) mod render;
+pub(crate) mod session;
 pub(crate) mod strip;
 
 // The body was written against `app::view` and still says `super::…`; one alias block keeps the

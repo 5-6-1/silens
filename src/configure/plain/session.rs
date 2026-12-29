@@ -1,0 +1,78 @@
+//! The plain view's per-tab session: the state its key layer keeps between frames.
+//!
+//! It belongs to the tab's configuration instance (the plain renderer, or the Markdown page that
+//! draws a plain source side) rather than to egui's shared temporary store, so two tabs can never
+//! read each other's cursors, registers or mode, and a configuration switch drops them with the
+//! instance. During a frame the shell installs the active tab's session in a slot beside the
+//! context: every key handler and drawing helper already receives `&Context`, so they read and
+//! write the installed session through [`with`]. A frame that never installs one (a bare context
+//! in a unit test) keeps its session in the slot itself.
+//!
+//! Accessors inside [`with`] must only touch the session they are handed. The closure runs under
+//! egui's data lock, so calling another `ctx.data`/`with` from inside it would try to take the
+//! same lock twice.
+
+use crate::configure::plain::keys::helix::Range;
+
+/// State the plain key layer keeps for one open tab between frames.
+#[derive(Clone, Default)]
+pub(crate) struct PlainSession {
+    /// Cursors beyond the one the buffer owns, for the ordinary (non-hx) key table.
+    pub(crate) multi: Vec<Range>,
+}
+
+fn slot() -> egui::Id {
+    egui::Id::unique("silens/plain-session")
+}
+
+/// Run `read` against the session installed for this frame.
+///
+/// With nothing installed the slot itself holds a default session, so callers that never pass
+/// through the shell's frame (the key-layer tests) keep working against the context they own.
+pub(crate) fn with<R>(ctx: &egui::Context, read: impl FnOnce(&mut PlainSession) -> R) -> R {
+    ctx.data_mut(|data| read(data.get_temp_mut_or_default::<PlainSession>(slot())))
+}
+
+/// Make `session` the state this frame's plain accessors see, replacing any previous snapshot.
+pub(crate) fn install(ctx: &egui::Context, session: PlainSession) {
+    ctx.data_mut(|data| data.insert_temp(slot(), session));
+}
+
+/// Take the installed session out of the slot, so it can go back to the instance that owns it.
+pub(crate) fn take(ctx: &egui::Context) -> Option<PlainSession> {
+    ctx.data_mut(|data| data.remove_temp::<PlainSession>(slot()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn installing_replaces_the_session_the_slot_held() {
+        let ctx = egui::Context::default();
+        with(&ctx, |session| session.multi.push(Range::point(1)));
+        install(&ctx, PlainSession::default());
+        assert!(with(&ctx, |session| session.multi.is_empty()), "the installed session wins");
+    }
+
+    #[test]
+    fn taking_removes_the_session_from_the_slot() {
+        let ctx = egui::Context::default();
+        let mut session = PlainSession::default();
+        session.multi.push(Range::point(7));
+        install(&ctx, session);
+        let taken = take(&ctx).expect("an installed session can be taken back");
+        assert_eq!(taken.multi.len(), 1);
+        assert!(take(&ctx).is_none(), "a taken session is no longer in the slot");
+    }
+
+    #[test]
+    fn two_contexts_keep_their_sessions_apart() {
+        let first = egui::Context::default();
+        let second = egui::Context::default();
+        with(&first, |session| session.multi.push(Range::point(1)));
+        with(&second, |session| session.multi.push(Range::point(2)));
+        assert_eq!(with(&first, |session| session.multi[0].from()), 1);
+        assert_eq!(with(&second, |session| session.multi[0].from()), 2);
+    }
+}

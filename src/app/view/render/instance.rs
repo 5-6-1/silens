@@ -7,6 +7,12 @@
 use super::*;
 use crate::configure::markdown::MarkdownRender;
 
+/// Hands every configuration instance an identity of its own.
+static NEXT_INSTANCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+/// What lent a frame's plain session: the tab, its configuration, and the exact instance.
+pub(crate) type PlainSessionOwner = (usize, usize, u64);
+
 impl App {
     /// The active tab's configuration instance, when it has been created.
     pub(crate) fn instance(&self) -> Option<&dyn crate::configure::Render> {
@@ -58,8 +64,60 @@ impl App {
             return;
         };
         if let Some(state) = self.state.get_mut(index) {
-            state.instance = Some(TabInstance { config, render });
+            let id = NEXT_INSTANCE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            state.instance = Some(TabInstance { id, config, render });
         }
+    }
+
+    /// Install the active tab's plain session for the frame.
+    ///
+    /// A renderer that hosts no plain body gets an empty session installed, so state left over
+    /// from a previous tab can never be read through the context during this frame.
+    pub(crate) fn open_plain_session(&mut self, ctx: &egui::Context) -> Option<PlainSessionOwner> {
+        self.ensure_instance();
+        let index = self.active;
+        let config = self.resolved_config_for(index);
+        let lent = self.state.get_mut(index).and_then(|state| state.instance.as_mut()).and_then(
+            |instance| instance.render.take_plain_session().map(|session| (instance.id, session)),
+        );
+        match lent {
+            Some((id, session)) => {
+                crate::configure::plain::session::install(ctx, session);
+                Some((index, config, id))
+            }
+            None => {
+                crate::configure::plain::session::install(ctx, Default::default());
+                None
+            }
+        }
+    }
+
+    /// Give the frame's plain session back to its owner, and leave a snapshot in the slot for the
+    /// readers that run after the frame (the status helpers, tests).
+    ///
+    /// A frame that switched tab or configuration, or replaced the instance, drops the old session
+    /// instead of handing it to the replacement; the snapshot then shows the new instance's state.
+    pub(crate) fn close_plain_session(
+        &mut self, ctx: &egui::Context, owner: Option<PlainSessionOwner>,
+    ) {
+        let session = crate::configure::plain::session::take(ctx).unwrap_or_default();
+        let live = self
+            .state
+            .get(self.active)
+            .and_then(|state| state.instance.as_ref())
+            .map(|instance| (instance.id, instance.config));
+        let returning = owner.filter(|(index, config, id)| {
+            *index == self.active
+                && live.is_some_and(|(live, live_config)| live == *id && live_config == *config)
+        });
+        if returning.is_some()
+            && let Some(render) = self.instance_mut()
+        {
+            render.put_plain_session(session);
+        }
+        let snapshot =
+            self.instance().and_then(|render| render.plain_session()).cloned().unwrap_or_default();
+        crate::configure::plain::session::install(ctx, snapshot);
     }
 
     /// Release one tab's instance: the configuration switch, reload, or rename path.
@@ -218,4 +276,6 @@ mod tests {
         assert!(doc.undo(), "the undo history survives the configuration switch");
         assert_eq!(doc.text(), "abc");
     }
+
+    mod session_tests;
 }

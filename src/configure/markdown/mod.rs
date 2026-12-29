@@ -30,6 +30,8 @@ pub struct MarkdownRender {
     code_rows: flow_code_row::CodeRows,
     /// The offset a drag on this page's rail asked for.
     rail: super::scroll_rail::Pending,
+    /// The plain key layer's state for this page's source side.
+    plain: crate::configure::plain::session::PlainSession,
 }
 
 impl MarkdownRender {
@@ -46,27 +48,13 @@ impl MarkdownRender {
             blocks: blocks_cache::Blocks::new(),
             code_rows: Default::default(),
             rail: Default::default(),
+            plain: Default::default(),
         }
     }
 
     /// Remember the width the reader dragged the outline to.
     pub(super) fn set_outline_width(&mut self, width: f32) {
         self.outline_width = Some(width);
-    }
-
-    /// The page's own area: what is left of the row after the outline and the margin.
-    fn page_area(ui: &mut Ui, total: f32, pad: f32) -> Ui {
-        // From where the layout already stands (the left air has been spent), not from the row's
-        // edge: a page that ignored its own margin would start hard against the window.
-        let rect = egui::Rect::from_min_size(
-            ui.cursor().min,
-            egui::vec2((total + pad).max(1.0), ui.max_rect().height()),
-        );
-        let mut page = ui.new_child(
-            egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::top_down(egui::Align::Min)),
-        );
-        page.set_clip_rect(rect);
-        page
     }
 }
 
@@ -93,6 +81,18 @@ impl Render for MarkdownRender {
         }
         host.plain_text_body(ui);
         true
+    }
+
+    fn take_plain_session(&mut self) -> Option<crate::configure::plain::session::PlainSession> {
+        Some(std::mem::take(&mut self.plain))
+    }
+
+    fn put_plain_session(&mut self, session: crate::configure::plain::session::PlainSession) {
+        self.plain = session;
+    }
+
+    fn plain_session(&self) -> Option<&crate::configure::plain::session::PlainSession> {
+        Some(&self.plain)
     }
 
     fn draw(&mut self, ui: &mut Ui, view: &mut View<'_>) {

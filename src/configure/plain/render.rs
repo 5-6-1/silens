@@ -6,9 +6,15 @@
 
 use egui::Ui;
 
+use crate::configure::plain::session::PlainSession;
 use crate::configure::{Host, Render, View};
 
-pub(crate) struct PlainRender;
+#[derive(Default)]
+pub(crate) struct PlainRender {
+    /// The plain key layer's per-tab state: cursors beyond the buffer's own, and in time the rest
+    /// of what the keys keep between frames.
+    pub(super) session: PlainSession,
+}
 
 impl Render for PlainRender {
     fn draw(&mut self, _ui: &mut Ui, _view: &mut View<'_>) {
@@ -18,5 +24,17 @@ impl Render for PlainRender {
     fn body(&mut self, ui: &mut Ui, host: &mut dyn Host) -> bool {
         host.plain_text_body(ui);
         true
+    }
+
+    fn take_plain_session(&mut self) -> Option<PlainSession> {
+        Some(std::mem::take(&mut self.session))
+    }
+
+    fn put_plain_session(&mut self, session: PlainSession) {
+        self.session = session;
+    }
+
+    fn plain_session(&self) -> Option<&PlainSession> {
+        Some(&self.session)
     }
 }

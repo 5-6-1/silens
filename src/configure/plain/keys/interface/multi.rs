@@ -12,11 +12,8 @@
 use super::doc::Doc;
 use super::helix::Range;
 use crate::app::doc::TextEdit;
+use crate::configure::plain::session;
 use egui::Context;
-
-fn id() -> egui::Id {
-    egui::Id::unique("silens/multi-cursors")
-}
 
 /// Bytes one search may read looking for the next occurrence. A 500 MB file would otherwise be
 /// walked here, on the frame that pressed the key.
@@ -24,12 +21,12 @@ const SEARCH_BUDGET: usize = 8_000_000;
 
 /// The extra ranges this frame draws.
 pub(crate) fn extras(ctx: &Context) -> Vec<Range> {
-    ctx.data(|data| data.get_temp::<Vec<Range>>(id()).unwrap_or_default())
+    session::with(ctx, |session| session.multi.clone())
 }
 
 fn write(ctx: &Context, mut all: Vec<Range>) {
     all.sort_by_key(Range::from);
-    ctx.data_mut(|data| data.insert_temp(id(), all));
+    session::with(ctx, |session| session.multi = all);
 }
 
 /// Publish a set of ranges as extra selections.
@@ -41,7 +38,7 @@ pub(crate) fn show(ctx: &Context, ranges: Vec<Range>) {
 }
 
 pub(crate) fn clear(ctx: &Context) {
-    ctx.data_mut(|data| data.remove::<Vec<Range>>(id()));
+    session::with(ctx, |session| session.multi.clear());
 }
 
 /// Called each frame with whether this tab can hold extra cursors at all: hx keeps its own, so the

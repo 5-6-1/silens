@@ -23,6 +23,8 @@ pub(crate) struct TabState {
 
 /// One configuration instance, created for a single open file on first use.
 pub(crate) struct TabInstance {
+    /// A process-wide identity, so a session lent to a frame can only return to this instance.
+    pub(crate) id: u64,
     /// The configuration this instance was created for; a different one replaces it.
     pub(crate) config: usize,
     pub(crate) render: Box<dyn crate::configure::Render>,
