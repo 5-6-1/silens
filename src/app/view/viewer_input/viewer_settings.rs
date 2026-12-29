@@ -100,6 +100,77 @@ impl ViewSettings<'_> {
     }
 }
 
+/// What the shell copies or reads before it builds a frame's [`ViewSettings`].
+///
+/// The borrows the settings need live in the tab's view (rows, wrap, folds, syntax, completion),
+/// so assembly takes that one field instead of the whole tab state and leaves the editor model
+/// free to be borrowed for the paint call.
+pub(crate) struct ViewInputs<'a> {
+    pub(crate) font_size: f32,
+    pub(crate) font: FontId,
+    pub(crate) editable: bool,
+    pub(crate) read_only: bool,
+    pub(crate) highlight: Option<String>,
+    pub(crate) matches: &'a [(usize, usize)],
+    pub(crate) current_match: usize,
+    pub(crate) block_enter: bool,
+    pub(crate) indent: Option<&'a str>,
+    pub(crate) wrap_on: bool,
+    pub(crate) symbols: &'a [String],
+    pub(crate) keywords: &'static str,
+    pub(crate) diagnostics: &'a [crate::lsp::Diagnostic],
+    pub(crate) inlays: &'a [crate::lsp::LspInlayHint],
+    pub(crate) completing: bool,
+}
+
+impl<'a> ViewSettings<'a> {
+    /// Build one frame's view settings from the tab's view and the shell's copied inputs.
+    pub(crate) fn assemble(view: &'a mut crate::TabView, input: ViewInputs<'a>) -> Self {
+        ViewSettings {
+            font_size: input.font_size,
+            font: input.font,
+            palette: theme::active(),
+            offset: view.edit_offset,
+            x_offset: view.x_offset,
+            look: &mut view.scroll_look,
+            editable: input.editable,
+            // Read-only refuses the change, not the cursor: the reader still has to see where
+            // they are before deciding what to do about it.
+            caret: input.editable || input.read_only,
+            gutter: true,
+            highlight: input.highlight,
+            matches: input.matches,
+            current_match: input.current_match,
+            rows: &mut view.rows,
+            block_enter: input.block_enter,
+            indent: input.indent,
+            // No row cap any more: the index is measured a budget at a time, so even a 500 MB
+            // file becomes wrap-ready after a few seconds of frames.
+            wrap_enabled: input.wrap_on,
+            wrap_cache: &mut view.wrap_cache,
+            wrap_width: &mut view.wrap_width,
+            wrap_pin: Some(&mut view.wrap_pin),
+            // A worker fills the index for a mapping; the frame then never blocks on it.
+            wrap_measured_elsewhere: view.wrap_tail.is_some(),
+            folds: Some(&mut view.folds),
+            syntax: Some(&mut view.syntax),
+            followed: &mut view.followed_caret,
+            woken: Some(&view.caret_woken),
+            row_width: Some(&mut view.row_width),
+            // Rainbow brackets are built as the view walks down the file, so the index starts
+            // empty and knows how many rows it is for on its first frame.
+            brackets: Some(view.brackets.get_or_insert_default()),
+            // Only a tab the reader can type into offers a list; a mapping has no editor and a
+            // read-only page has nothing to complete into.
+            complete: (input.editable && !input.completing).then_some(&mut view.complete),
+            symbols: input.symbols,
+            keywords: input.keywords,
+            diagnostics: input.diagnostics,
+            inlays: input.inlays,
+        }
+    }
+}
+
 /// What one frame did, so the caller can persist the result.
 pub(crate) struct ViewOutcome {
     pub(crate) changed: bool,
@@ -147,3 +218,7 @@ impl ViewOutcome {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "viewer_settings_tests.rs"]
+mod tests;

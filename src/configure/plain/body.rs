@@ -3,7 +3,7 @@
 //! `viewer.rs` knows how to draw and edit one document; this file knows which document,
 //! where its text comes from, and how the result reaches the save path.
 
-use super::viewer::{ViewSettings, view};
+use super::viewer::{ViewInputs, ViewSettings, view};
 use crate::*;
 impl crate::App {
     /// Draw the active tab through the unified viewer.
@@ -115,48 +115,24 @@ impl crate::App {
             },
         );
         let doc_state = state.edit.editor.as_mut().expect("the model was just built");
-        let settings = &mut ViewSettings {
+        let paint = ViewInputs {
             font_size,
             font,
-            palette: theme::active(),
-            offset: state.view.edit_offset,
-            x_offset: state.view.x_offset,
-            look: &mut state.view.scroll_look,
             editable,
-            // Read-only refuses the change, not the cursor: the reader still has to see where
-            // they are before deciding what to do about it.
-            caret: editable || read_only,
-            gutter: true,
+            read_only,
             highlight,
             matches: &matches,
             current_match,
-            rows: &mut state.view.rows,
             block_enter,
             indent,
-            // No row cap any more: the index is measured a budget at a time, so even a 500 MB
-            // file becomes wrap-ready after a few seconds of frames.
-            wrap_enabled: wrap_on,
-            wrap_cache: &mut state.view.wrap_cache,
-            wrap_width: &mut state.view.wrap_width,
-            wrap_pin: Some(&mut state.view.wrap_pin),
-            // A worker fills the index for a mapping; the frame then never blocks on it.
-            wrap_measured_elsewhere: state.view.wrap_tail.is_some(),
-            folds: Some(&mut state.view.folds),
-            syntax: Some(&mut state.view.syntax),
-            followed: &mut state.view.followed_caret,
-            woken: Some(&state.view.caret_woken),
-            row_width: Some(&mut state.view.row_width),
-            // Rainbow brackets are built as the view walks down the file, so the index starts
-            // empty and knows how many rows it is for on its first frame.
-            brackets: Some(state.view.brackets.get_or_insert_default()),
-            // Only a tab the reader can type into offers a list; a mapping has no editor and a
-            // read-only page has nothing to complete into.
-            complete: (editable && !self.lsp.completing()).then_some(&mut state.view.complete),
+            wrap_on,
             symbols: &symbols,
             keywords,
             diagnostics: &diagnostics,
             inlays: &inlays,
+            completing: self.lsp.completing(),
         };
+        let settings = &mut ViewSettings::assemble(&mut state.view, paint);
         let outcome = view(ui, doc_state, index, settings);
         let settled = super::frame::settle(
             ui,
