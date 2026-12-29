@@ -68,7 +68,8 @@
 - `Host::tab()` 及 `TabRef` 已删除（`0e2cd15`）：配置不再经端口借出 `&mut Document` / `&mut TabState`，Markdown 浮层只通过 `Host::render_as_mut()` 访问自己实例的 `Any`。
 - Multi 光标与 `Range` 归文档工具（`8a53a8d`）：`src/app/edit/document/{range,multi,doc_multi}.rs` 成为权威，`Configure` 侧的 `keys::multi` 删除；多光标经 `Document::multi()` 读取。
 - 语言服务不再访问配置私有会话（`6c95edc`）：`workspace_history`、`ui`、`plain/body`、`plain/keys/core/helix_run` 等改为经指针/参数接收按标签框与历史声明；`src/lsp` 下已无 `crate::configure` 引用。
-- LSP 绘制输入收为 `lsp::paint::Paint`（`5ba38c8`）：新增 `src/lsp/paint.rs`，`configure/plain/{body,strip}.rs` 只使用调用方传入的只读绘制输入，不再引用 `crate::lsp`；`src/configure` 下已无 `crate::lsp` 引用。
+- LSP 绘制输入收为 `lsp::paint` 转接（`5ba38c8`）：新增 `src/lsp/paint.rs`，提供 `App::lsp_paint_marks(path) -> (Vec<Diagnostic>, Vec<LspInlayHint>, Option<SemanticOverlay>)`、`App::lsp_claims_history(undo)`、`App::lsp_status_chip(ui)` 三个外壳转接；`configure/plain/{body,strip}.rs` 只消费调用方传入的只读数据，不再引用 `crate::lsp`；`src/configure` 下已无 `crate::lsp` 引用。（更正：此处并无名为 `Paint` 的结构体，以本行为准。）
+- LSP 收口评估（2026-12-30）：`git grep` 确认 `src/configure` 无 `crate::lsp`/`lsp::` 引用、`src/lsp` 无 `crate::configure` 引用；绘制输入（诊断/inlay/语义覆盖）在绘制前按标签路径从 `App.lsp` 拷贝为值，历史声明与状态条 chip 也经显式方法调用；`src/lsp` 下无 `static` 可变全局、`thread_local!`、`OnceLock`/`LazyLock`（仅 `&'static str` 字样）。结论：语言服务与配置私有呈现之间无隐式全局状态，该缺口按“绘制输入显式复制、状态归属 App.lsp”验收通过；后续若新增 LSP 绘制数据必须继续经 `lsp/paint.rs` 转接，不得让 `configure` 直接命名 LSP 类型。
 - 端口收口（`910e707`）：`Frame`、`Host::format_link`、`Host::format_picture` 删除；`Render::body` 接收 `editable: bool`；`Configure::overlays` 返回 `Layers { modal, commands }`，链接/图片对话框的答案作为 `Command::Edit` / `Select` / `Refresh` 交回外壳执行，文档写入仍只走 `TextEdit`/`Doc::commit`。
 - 端口去配置化（`d77a5d8`）：`Host::space_action`、`Host::fold` 删除；Helix 前缀菜单动作改在 `configure/plain/keys/interface/helix_space.rs` 内经通用端口（`active_path`、`tab_titles`、`selection`、`activate_tab`、`apply`）执行，折叠请求改走 `Action::Fold(FoldOp)` 由外壳 `fold_op` 统一处理。
 - 参数纪律（`eb8f7fb`）：只读参数不再进入共享样板：`config_defaults` 排除 `readonly`；`mappings.conf` 里的 `readonly` 被拒绝并给出“per-file choice”警告，不进入映射参数表；`rule.<后缀>.readonly` 被 `rule_values` 忽略；全局/会话只保存排版键。新增针对性测试覆盖这三处。
@@ -86,6 +87,5 @@
 
 仍未达到最终验收，后续接手者请从以下差距继续，不要因测试全绿而宣布完成：
 
-1. `Host` 仍留有 `plain_text_body`、`settings_body` 两个只对具体实现有意义的具名入口（见 `src/configure/dispatch/host.rs` 与 `src/app/view/layout/host.rs`）；它们分别把文本查看器正文与设置页正文借给配置绘制，是否应下沉为配置自绘/通用正文表面，需要架构层面决定。
-2. 语言服务与配置的双向引用已断开（`6c95edc`、`5ba38c8`，`git grep` 确认 `src/lsp` 无 `crate::configure`、`src/configure` 无 `crate::lsp`）；剩余工作改为“共享语言服务与配置私有呈现是否真正收口”的验收判断（`Paint` 承载的输入是否足够、有无隐式全局状态）。
-3. `src/configure` 仍有约 35 个非测试源文件直接引用 `crate::app::*`（`Doc` 作为共享编辑工具可接受；`view`、`ui`、`helix_*` 等是否属于顶层工具、是否应经统一工具接口调用，尚未逐项收口）。
+1. `Host` 仍留有 `plain_text_body`、`settings_body` 两个只对具体实现有意义的具名入口（见 `src/configure/dispatch/host.rs` 与 `src/app/view/layout/host.rs`）；它们分别把文本查看器正文与设置页正文借给配置绘制。架构评估（2026-12-30）：这两项不是通用外壳能力；`plain_text_body` 实际调用的 `viewer_body` 仍在 `configure/plain/body.rs` 以 `impl App` 形态存在，`settings_body` 调的 `App::settings_page` 在 `app/ui`，要移除它们必须把这两个正文的绘制所有权真正迁入各自配置并对 App 字段建立显式端口，属于独立大切片。本轮决定：保留入口但明确不接受为最终形态，验收继续不通过，下一轮优先为“正文表面端口”立设计任务。
+2. `src/configure` 仍有约 35 个非测试源文件直接引用 `crate::app::*`（`Doc` 作为共享编辑工具可接受；`view`、`ui`、`helix_*` 等是否属于顶层工具、是否应经统一工具接口调用，尚未逐项收口）。
