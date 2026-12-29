@@ -5,6 +5,7 @@
 //! second copy of them — a click edits the buffer, and the next frame redraws from it.
 
 use crate::i18n;
+use crate::app::doc::TextEdit;
 use crate::*;
 
 /// What the link dialog is asking: the words the link shows, and where it points.
@@ -166,9 +167,7 @@ impl App {
                 doc.replace_range_run(span.start, span.end, text, RunKind::Deletion);
             }
             crate::configure::EditRun::Alone => {
-                doc.session(true);
-                doc.replace_range(span.start, span.end, text);
-                doc.session(false);
+                let _ = doc.commit_current(&[TextEdit::new(span.start, span.end, text)]);
             }
         }
         state.edit.dirty = true;
