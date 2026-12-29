@@ -214,56 +214,10 @@ pub(crate) fn step_history(app: &mut App, undo: bool) -> HistoryResult {
 }
 
 /// Whether the next Ctrl+Z/Ctrl+Y belongs to a whole workspace batch rather than one tab.
+///
+/// The shell reads this pure query and publishes it to the plain session as a frame hint; the
+/// language tool itself never touches a configuration's session.
 pub(crate) fn claims_history(app: &App, undo: bool) -> bool {
     let stack = if undo { &app.lsp.workspace_undo } else { &app.lsp.workspace_redo };
     stack.last().is_some_and(|edit| edit.owns_active(app, undo))
 }
-
-/// Publish which whole-workspace undo steps the active tab currently owns.
-///
-/// The plain document translates Helix `u`/`U` without access to the other tabs. These frame
-/// hints let that translator hand only the claimed key back to the App, where the batch lives.
-pub(crate) fn publish_history_claims(app: &App, ctx: &egui::Context) {
-    let undo = claims_history(app, true);
-    let redo = claims_history(app, false);
-    crate::configure::plain::session::with(ctx, |session| {
-        session.claims_undo = undo;
-        session.claims_redo = redo;
-    });
-}
-
-pub(crate) fn modal_key_is_claimed(ctx: &egui::Context, undo: bool) -> bool {
-    crate::configure::plain::session::with(ctx, |session| {
-        if undo { session.claims_undo } else { session.claims_redo }
-    })
-}
-
-/// Let a focused Helix editor defer a claimed `u`/`U` key instead of undoing one tab locally.
-pub(crate) fn modal_history(ctx: &egui::Context, eligible: bool, chars: &[char]) -> bool {
-    if !eligible {
-        return false;
-    }
-    let undo = match chars {
-        ['u'] => true,
-        ['U'] => false,
-        _ => return false,
-    };
-    if modal_key_is_claimed(ctx, undo) {
-        request_modal_history(ctx, undo);
-        true
-    } else {
-        false
-    }
-}
-
-pub(crate) fn request_modal_history(ctx: &egui::Context, undo: bool) {
-    crate::configure::plain::session::with(ctx, |session| session.history_request = Some(undo));
-}
-
-pub(crate) fn take_modal_history(ctx: &egui::Context) -> Option<bool> {
-    crate::configure::plain::session::with(ctx, |session| session.history_request.take())
-}
-
-#[cfg(test)]
-#[path = "workspace_history_tests.rs"]
-mod tests;

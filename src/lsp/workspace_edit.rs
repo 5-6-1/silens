@@ -48,7 +48,7 @@ pub(crate) enum HistoryResult {
 
 #[path = "workspace_history.rs"]
 mod history;
-pub(crate) use history::{modal_history, publish_history_claims, step_history, take_modal_history};
+pub(crate) use history::{claims_history, step_history};
 
 impl EditPlan {
     pub(crate) fn is_empty(&self) -> bool {

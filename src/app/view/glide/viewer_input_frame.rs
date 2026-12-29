@@ -85,7 +85,9 @@ pub(crate) fn run(
     // and nothing reports it. The model's own flag is the one honest answer, and it is taken
     // here so both the list and the dirty check see the same frame.
     let mut applied = applied;
-    if let Some(undo) = crate::lsp::workspace_edit::take_modal_history(ui.ctx()) {
+    let request =
+        crate::configure::plain::session::with(ui.ctx(), |session| session.history_request.take());
+    if let Some(undo) = request {
         applied.menu = Some(if undo { crate::Action::Undo } else { crate::Action::Redo });
     }
     if doc.take_changed() {

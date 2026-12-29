@@ -14,9 +14,8 @@ pub(super) use keys::{PopupOutcome, popup_action};
 use signature::signature_window;
 use windows::{PopupDraw, popup_window};
 
-/// Publish right-click availability and follow a Ctrl-click placed last frame.
-pub(crate) fn poll_pointer(app: &mut App, ctx: &egui::Context) {
-    let click = crate::configure::plain::session::with(ctx, |session| session.pointer_jump.take());
+/// Publish right-click availability and follow the Ctrl-click the shell took from last frame.
+pub(crate) fn poll_pointer(app: &mut App, ctx: &egui::Context, click: Option<usize>) {
     if let Some(index) = click
         && app.lsp.rename.is_none()
     {

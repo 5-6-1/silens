@@ -115,7 +115,7 @@ fn read_rest(
         close_menu(ctx);
     }
     let eligible = state.mode == Mode::Normal && state.pending_text().is_none();
-    if crate::lsp::workspace_edit::modal_history(ctx, eligible, &chars) {
+    if crate::configure::plain::session::modal_history(ctx, eligible, &chars) {
         return false;
     }
     // `Space` opens the card of what can be done to the file; the space itself is not a command.

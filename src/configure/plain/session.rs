@@ -121,6 +121,25 @@ pub(crate) fn take(ctx: &egui::Context) -> Option<PlainSession> {
     ctx.data_mut(|data| data.remove_temp::<PlainSession>(slot()))
 }
 
+/// Let a focused Helix editor defer a claimed `u`/`U` key instead of undoing one tab locally.
+pub(crate) fn modal_history(ctx: &egui::Context, eligible: bool, chars: &[char]) -> bool {
+    if !eligible {
+        return false;
+    }
+    let undo = match chars {
+        ['u'] => true,
+        ['U'] => false,
+        _ => return false,
+    };
+    with(ctx, |session| {
+        let claimed = if undo { session.claims_undo } else { session.claims_redo };
+        if claimed {
+            session.history_request = Some(undo);
+        }
+        claimed
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -152,5 +171,20 @@ mod tests {
         with(&second, |session| session.multi.push(Range::point(2)));
         assert_eq!(with(&first, |session| session.multi[0].from()), 1);
         assert_eq!(with(&second, |session| session.multi[0].from()), 2);
+    }
+
+    #[test]
+    fn history_claims_and_requests_do_not_leak_across_tabs() {
+        let ctx = egui::Context::default();
+        install(&ctx, PlainSession { claims_undo: true, ..PlainSession::default() });
+        assert!(modal_history(&ctx, true, &['u']));
+        assert!(!modal_history(&ctx, true, &['U']));
+        assert_eq!(with(&ctx, |session| session.history_request.take()), Some(true));
+        assert_eq!(with(&ctx, |session| session.history_request.take()), None);
+
+        assert!(modal_history(&ctx, true, &['u']));
+        install(&ctx, PlainSession::default());
+        assert!(!modal_history(&ctx, true, &['u']));
+        assert_eq!(with(&ctx, |session| session.history_request.take()), None);
     }
 }

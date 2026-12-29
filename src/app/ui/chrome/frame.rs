@@ -135,7 +135,9 @@ impl App {
             self.notice_seen = None;
         }
         let trace = std::env::var_os("SILENS_TIMING").is_some();
-        crate::lsp::tick(self, &ctx);
+        let click =
+            crate::configure::plain::session::with(&ctx, |session| session.pointer_jump.take());
+        crate::lsp::tick(self, &ctx, click);
         let phase = std::time::Instant::now();
         crate::lsp::ui::handle_keys(self, &ctx);
         self.handle_keys(&ctx);

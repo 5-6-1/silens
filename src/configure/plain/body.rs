@@ -10,7 +10,12 @@ impl crate::App {
     /// Draw the active tab through the unified viewer.
     pub(crate) fn viewer_body(&mut self, ui: &mut egui::Ui, editable: bool) {
         let index = self.active;
-        crate::lsp::workspace_edit::publish_history_claims(self, ui.ctx());
+        let undo = crate::lsp::workspace_edit::claims_history(self, true);
+        let redo = crate::lsp::workspace_edit::claims_history(self, false);
+        super::session::with(ui.ctx(), |session| {
+            session.claims_undo = undo;
+            session.claims_redo = redo;
+        });
         // `Ctrl-c` needs the file's comment token; publish it before the viewer takes the keys.
         super::keys::helix_comment::publish(ui.ctx(), self.active_path().as_deref());
         // `>` and `<` indent by the file's own unit (Rust four spaces, data two, unknown one),
