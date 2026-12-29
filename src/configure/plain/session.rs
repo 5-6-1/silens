@@ -88,6 +88,12 @@ pub(crate) struct PlainSession {
     pub(crate) wants_completion: bool,
     /// Rows a key asked the viewer to scroll on its next paint.
     pub(crate) scroll_rows: f32,
+    /// Whether the active tab owns the next whole-workspace undo step.
+    pub(crate) claims_undo: bool,
+    /// Whether the active tab owns the next whole-workspace redo step.
+    pub(crate) claims_redo: bool,
+    /// A whole-workspace undo (`true`) or redo (`false`) step requested by this tab's key layer.
+    pub(crate) history_request: Option<bool>,
 }
 
 fn slot() -> egui::Id {

@@ -219,18 +219,6 @@ pub(crate) fn claims_history(app: &App, undo: bool) -> bool {
     stack.last().is_some_and(|edit| edit.owns_active(app, undo))
 }
 
-fn undo_claim() -> egui::Id {
-    egui::Id::unique("silens/workspace-undo-claimed")
-}
-
-fn redo_claim() -> egui::Id {
-    egui::Id::unique("silens/workspace-redo-claimed")
-}
-
-fn history_request() -> egui::Id {
-    egui::Id::unique("silens/workspace-history-request")
-}
-
 /// Publish which whole-workspace undo steps the active tab currently owns.
 ///
 /// The plain document translates Helix `u`/`U` without access to the other tabs. These frame
@@ -238,15 +226,16 @@ fn history_request() -> egui::Id {
 pub(crate) fn publish_history_claims(app: &App, ctx: &egui::Context) {
     let undo = claims_history(app, true);
     let redo = claims_history(app, false);
-    ctx.data_mut(|data| {
-        data.insert_temp(undo_claim(), undo);
-        data.insert_temp(redo_claim(), redo);
+    crate::configure::plain::session::with(ctx, |session| {
+        session.claims_undo = undo;
+        session.claims_redo = redo;
     });
 }
 
 pub(crate) fn modal_key_is_claimed(ctx: &egui::Context, undo: bool) -> bool {
-    let id = if undo { undo_claim() } else { redo_claim() };
-    ctx.data(|data| data.get_temp::<bool>(id).unwrap_or(false))
+    crate::configure::plain::session::with(ctx, |session| {
+        if undo { session.claims_undo } else { session.claims_redo }
+    })
 }
 
 /// Let a focused Helix editor defer a claimed `u`/`U` key instead of undoing one tab locally.
@@ -268,9 +257,13 @@ pub(crate) fn modal_history(ctx: &egui::Context, eligible: bool, chars: &[char])
 }
 
 pub(crate) fn request_modal_history(ctx: &egui::Context, undo: bool) {
-    ctx.data_mut(|data| data.insert_temp(history_request(), undo));
+    crate::configure::plain::session::with(ctx, |session| session.history_request = Some(undo));
 }
 
 pub(crate) fn take_modal_history(ctx: &egui::Context) -> Option<bool> {
-    ctx.data_mut(|data| data.remove_temp::<bool>(history_request()))
+    crate::configure::plain::session::with(ctx, |session| session.history_request.take())
 }
+
+#[cfg(test)]
+#[path = "workspace_history_tests.rs"]
+mod tests;
