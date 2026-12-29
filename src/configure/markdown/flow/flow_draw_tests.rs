@@ -24,12 +24,13 @@ fn placed(source: &str) -> Vec<crate::configure::markdown::flow::Drawn> {
     let sheet = sheet(source, Some(&folder));
     let ctx = egui::Context::default();
     let mut placed = Vec::new();
+    let mut rows = crate::configure::markdown::flow_code_row::CodeRows::default();
     // A picture is decoded between frames, so the frame that first asks for it only has a
     // placeholder: the page settles when the texture arrives.
     for _ in 0..3 {
         crate::test_frame::run(&ctx, egui::RawInput::default(), |ui| {
             egui_extras::install_image_loaders(ui.ctx());
-            placed = laid(ui, &sheet, &blocks);
+            placed = laid(ui, &sheet, &blocks, &mut rows);
         });
     }
     placed
@@ -83,20 +84,21 @@ fn a_repaint_leaves_out_what_the_window_cannot_show() {
     let sheet = sheet(&source, Some(&folder));
     let ctx = egui::Context::default();
     let mut drawn = Vec::new();
+    let mut rows = crate::configure::markdown::flow_code_row::CodeRows::default();
     for _ in 0..3 {
         crate::test_frame::run(&ctx, egui::RawInput::default(), |ui| {
-            drawn = laid(ui, &sheet, &blocks);
+            drawn = laid(ui, &sheet, &blocks, &mut rows);
         });
     }
     assert!(drawn.len() > 20, "the page has the runs to leave out: {}", drawn.len());
     let top = drawn.first().expect("a first run").rect.top();
-    let paint_at = |top: f32| {
+    let mut paint_at = |top: f32| {
         let out = crate::test_frame::run(&ctx, egui::RawInput::default(), |ui| {
             ui.set_clip_rect(egui::Rect::from_min_size(
                 egui::pos2(0.0, top),
                 egui::vec2(600.0, 40.0),
             ));
-            super::paint(ui, &drawn, &blocks, &sheet);
+            super::paint(ui, &drawn, &blocks, &sheet, &mut rows);
         });
         out.shapes.iter().filter(|c| !matches!(&c.shape, egui::Shape::Text(_))).count()
     };

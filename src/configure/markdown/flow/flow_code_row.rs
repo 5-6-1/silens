@@ -4,24 +4,13 @@
 //! presses Enter, and the fence's info string is replaced. Until then nothing is written, so the
 //! code keeps the highlighting it had and Escape costs nothing.
 
+use std::collections::HashMap;
+
 use super::map;
 use crate::configure::Command;
 
 fn field_id(start: usize) -> egui::Id {
     egui::Id::unique(("markdown-lang-field", start))
-}
-
-fn buffer_id(start: usize) -> egui::Id {
-    egui::Id::unique(("markdown-lang-buffer", start))
-}
-
-/// The info string the field was showing the last time it looked at the document.
-///
-/// Undo, a second window, or anything else that writes the fence changes the file under a focused
-/// field. Comparing against what it saw last frame is how the field notices: the document wins, and
-/// the buffer goes back to what the fence actually says instead of typing the old name over it.
-fn seen_id(start: usize) -> egui::Id {
-    egui::Id::unique(("markdown-lang-seen", start))
 }
 
 /// Where a fence's info string lives, and what it says now.
@@ -43,101 +32,112 @@ pub(super) fn info(source: &str, block: &map::Block) -> Option<(std::ops::Range<
     Some((info_start..info_start + info.len(), info.to_owned()))
 }
 
-/// Commands the row has committed this frame, waiting for the page to collect them.
+/// One fence's language field: the text being typed and the info string it last saw.
+struct Field {
+    buffer: String,
+    seen: Option<String>,
+}
+
+/// The language fields of one page: what each is typing, where they were drawn this frame, and
+/// the commands they committed.
 ///
-/// The row is drawn inside the scrolling area, but commands leave the page from `Page::frame`,
-/// which runs after it. This is the short hop between the two.
-fn queue_id() -> egui::Id {
-    egui::Id::unique("markdown-lang-queue")
+/// The state lives on the Markdown session and not in egui's temporary storage: switching the
+/// configuration away and back must start the fields from the document, not from an old buffer.
+#[derive(Default)]
+pub(crate) struct CodeRows {
+    fields: HashMap<usize, Field>,
+    /// Where the fields were drawn this frame. The page answers presses after the rows are drawn,
+    /// and a press on a field must not also move the page's caret.
+    rects: (u64, Vec<egui::Rect>),
+    /// The frame on which a language field held the keyboard, or was handing it back.
+    ///
+    /// The page reads the key stream itself, and a field that has just given the focus up (Enter
+    /// commits and then surrenders) leaves `memory.focused()` empty: without this the same Enter
+    /// would also be taken as an edit of the document.
+    busy: Option<u64>,
+    /// Commands the rows committed, waiting for the page to collect them.
+    queue: Vec<Command>,
+    /// The fence whose copy button is still showing its check mark under the pointer.
+    copied: Option<usize>,
 }
 
-/// Where the fields were drawn this frame.
-///
-/// The page answers presses after the rows are drawn, and a press on a field must not also move the
-/// page's caret: that would hand the keyboard back to the hidden typing field and the reader's
-/// letters would land in the document instead of the language.
-fn rects_id() -> egui::Id {
-    egui::Id::unique("markdown-lang-rects")
-}
-
-/// The frame on which a language field had the keyboard, or was handing it back.
-///
-/// The page reads the key stream itself, and a field that has just given the focus up (Enter
-/// commits and then surrenders) leaves `memory.focused()` empty: without this the same Enter would
-/// also be taken as an edit of the document.
-fn busy_id() -> egui::Id {
-    egui::Id::unique("markdown-lang-busy")
-}
-
-/// Whether a language field held the keyboard this frame.
-pub(super) fn busy(ctx: &egui::Context) -> bool {
-    ctx.data(|data| data.get_temp::<u64>(busy_id())) == Some(ctx.cumulative_frame_nr())
-}
-
-/// Whether `point` is on a language field drawn this frame.
-pub(super) fn hit(ctx: &egui::Context, point: egui::Pos2) -> bool {
-    let frame = ctx.cumulative_frame_nr();
-    let seen = ctx.data(|data| data.get_temp::<(u64, Vec<egui::Rect>)>(rects_id()));
-    let answer = seen
-        .as_ref()
-        .is_some_and(|(drawn, rects)| *drawn == frame && rects.iter().any(|r| r.contains(point)));
-    if super::page_keys::verbose() {
-        super::page_keys::note(&format!(
-            "lang hit {point:?} frame {frame} seen {seen:?} => {answer}"
-        ));
+impl CodeRows {
+    /// Whether a language field held the keyboard this frame.
+    pub(super) fn busy(&self, ctx: &egui::Context) -> bool {
+        self.busy == Some(ctx.cumulative_frame_nr())
     }
-    answer
-}
 
-fn remember(ctx: &egui::Context, rect: egui::Rect) {
-    let frame = ctx.cumulative_frame_nr();
-    ctx.data_mut(|data| {
-        let seen = data.get_temp_mut_or_insert_with(rects_id(), || (frame, Vec::new()));
-        if seen.0 != frame {
-            *seen = (frame, Vec::new());
+    /// Whether `point` is on a language field drawn this frame.
+    pub(super) fn hit(&self, ctx: &egui::Context, point: egui::Pos2) -> bool {
+        let frame = ctx.cumulative_frame_nr();
+        let answer = self.rects.0 == frame && self.rects.1.iter().any(|rect| rect.contains(point));
+        if super::page_keys::verbose() {
+            super::page_keys::note(&format!(
+                "lang hit {point:?} frame {frame} => {answer}"
+            ));
         }
-        seen.1.push(rect);
-    });
-}
+        answer
+    }
 
-fn push(ctx: &egui::Context, command: Command) {
-    ctx.data_mut(|data| {
-        data.get_temp_mut_or_insert_with(queue_id(), Vec::new).push(command);
-    });
-}
+    fn remember(&mut self, ctx: &egui::Context, rect: egui::Rect) {
+        let frame = ctx.cumulative_frame_nr();
+        if self.rects.0 != frame {
+            self.rects = (frame, Vec::new());
+        }
+        self.rects.1.push(rect);
+    }
 
-/// Take everything the language rows committed since the last frame.
-pub(super) fn take(ctx: &egui::Context) -> Vec<Command> {
-    ctx.data_mut(|data| data.remove_temp::<Vec<Command>>(queue_id())).unwrap_or_default()
-}
+    fn push(&mut self, command: Command) {
+        self.queue.push(command);
+    }
+
+    /// Take everything the language rows committed since the last frame.
+    pub(super) fn take(&mut self) -> Vec<Command> {
+        std::mem::take(&mut self.queue)
+    }
+
+    /// Forget fields whose fence is no longer in the document.
+    pub(super) fn prune(&mut self, blocks: &[map::Block]) {
+        self.fields.retain(|start, _| {
+            blocks.iter().any(|block| block.kind == map::Kind::Code && block.source.start == *start)
+        });
+    }
 
 /// Draw the row: the field where the language goes, and the button that copies the code.
 ///
 /// This runs on every frame, not only the ones that lay the page out: a widget that exists only
 /// while the page is being measured cannot be clicked on any other frame.
-pub(super) fn row(
-    ui: &mut egui::Ui, block: &map::Block, anchor: egui::Rect, source: &str,
-    palette: &crate::theme::Palette,
-) {
-    super::flow_code::copy_button(ui, block, anchor);
-    let Some((span, current)) = info(source, block) else {
-        return;
-    };
-    // One step under the body, the same step the row's height was measured with.
-    let label = super::flow_code::label_size(ui.style());
-    let start = block.source.start;
-    let id = field_id(start);
-    let changed = ui.memory_mut(|memory| {
-        let seen = memory.data.get_temp::<String>(seen_id(start));
-        memory.data.insert_temp(seen_id(start), current.clone());
-        seen.as_deref() != Some(current.as_str())
-    });
-    let mut text = ui.memory_mut(|memory| {
-        memory.data.get_temp_mut_or_insert_with(buffer_id(start), || current.clone()).clone()
-    });
+    pub(super) fn row(
+        &mut self, ui: &mut egui::Ui, block: &map::Block, anchor: egui::Rect, source: &str,
+        palette: &crate::theme::Palette,
+    ) {
+        let start = block.source.start;
+        let copied = self.copied == Some(start);
+        let button = super::flow_code::copy_button(ui, anchor, copied);
+        if copied && !button.hovered() {
+            self.copied = None;
+        }
+        if button.clicked() {
+            self.copied = Some(start);
+            ui.ctx().copy_text(block.text());
+        }
+        let Some((span, current)) = info(source, block) else {
+            return;
+        };
+        // One step under the body, the same step the row's height was measured with.
+        let label = super::flow_code::label_size(ui.style());
+        let id = field_id(start);
+    let field = self.fields.entry(start).or_insert_with(|| Field { buffer: current.clone(), seen: None });
+    // Undo, a second window, or anything else that writes the fence changes the file under a
+    // focused field. Comparing against what it saw last frame is how the field notices: the
+    // document wins, and the buffer goes back to what the fence actually says instead of typing
+    // the old name over it.
+    let changed = field.seen.as_deref() != Some(current.as_str());
+    field.seen = Some(current.clone());
     if changed {
-        text = current.clone();
+        field.buffer.clone_from(&current);
     }
+    let mut text = field.buffer.clone();
     let field = egui::TextEdit::singleline(&mut text)
         .align(egui::Align2::LEFT_TOP)
         .id(id)
@@ -149,12 +149,12 @@ pub(super) fn row(
         .hint_text(crate::i18n::t("md-code-language"));
     let room =
         egui::Rect::from_min_max(anchor.min, egui::pos2(anchor.right() - 30.0, anchor.bottom()));
-    remember(ui.ctx(), room);
+    self.remember(ui.ctx(), room);
     let response = ui.put(room, field);
     let focused = response.has_focus();
     if focused || response.lost_focus() {
         let frame = ui.ctx().cumulative_frame_nr();
-        ui.ctx().data_mut(|data| data.insert_temp(busy_id(), frame));
+        self.busy = Some(frame);
     }
     let escape = focused && ui.input(|input| input.key_pressed(egui::Key::Escape));
     let left = response.lost_focus();
@@ -166,8 +166,7 @@ pub(super) fn row(
         // keep the language they wrote, and losing it on the way out is the field forgetting.
         let wanted = text.trim().to_owned();
         if wanted != current {
-            push(
-                ui.ctx(),
+            self.push(
                 Command::Edit {
                     span: span.clone(),
                     text: wanted.clone(),
@@ -181,7 +180,34 @@ pub(super) fn row(
         // that takes the language back would otherwise be typed over again by a stale buffer.
         text = current.clone();
     }
-    ui.memory_mut(|memory| {
-        memory.data.insert_temp(buffer_id(start), text.clone());
-    });
+    if let Some(field) = self.fields.get_mut(&start) {
+        field.buffer = text;
+    }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_row_state_is_dropped_when_its_fence_is_gone() {
+        let source = "```rust\nfn a() {}\n```\n";
+        let blocks = map::blocks(source);
+        let start = blocks[0].source.start;
+        let mut rows = CodeRows::default();
+        rows.fields.insert(start, Field { buffer: "py".into(), seen: Some("rust".into()) });
+        rows.prune(&blocks);
+        assert!(rows.fields.contains_key(&start));
+        rows.prune(&map::blocks("plain text only\n"));
+        assert!(rows.fields.is_empty());
+    }
+
+    #[test]
+    fn committed_commands_are_taken_once() {
+        let mut rows = CodeRows::default();
+        rows.push(Command::Task { at: 1 });
+        assert_eq!(rows.take().len(), 1);
+        assert!(rows.take().is_empty());
+    }
 }

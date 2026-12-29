@@ -26,6 +26,8 @@ pub struct MarkdownRender {
     pub(super) page: page::Page,
     /// The blocks of the last text parsed, so a frame that changes no byte parses nothing.
     pub(super) blocks: blocks_cache::Blocks,
+    /// The language fields of fences on this page: buffers, focus hand-back and committed edits.
+    code_rows: flow_code_row::CodeRows,
 }
 
 impl MarkdownRender {
@@ -40,6 +42,7 @@ impl MarkdownRender {
             outline_width: None,
             page: page::Page::new(),
             blocks: blocks_cache::Blocks::new(),
+            code_rows: Default::default(),
         }
     }
 
@@ -235,9 +238,18 @@ impl Render for MarkdownRender {
                         // plain repaint of the shapes the last one made while the reader types.
                         let projected = self.page.wants_layout();
                         let laid = match projected {
-                            true => Some(flow_draw::laid(ui, &sheet, &blocks)),
+                            true => {
+                                self.code_rows.prune(&blocks);
+                                Some(flow_draw::laid(ui, &sheet, &blocks, &mut self.code_rows))
+                            }
                             false => {
-                                flow_draw::paint(ui, self.page.rects(), &blocks, &sheet);
+                                flow_draw::paint(
+                                    ui,
+                                    self.page.rects(),
+                                    &blocks,
+                                    &sheet,
+                                    &mut self.code_rows,
+                                );
                                 None
                             }
                         };
@@ -288,11 +300,12 @@ impl Render for MarkdownRender {
                 size,
                 view.caret,
                 view.selection,
+                &self.code_rows,
             );
             // The page asks for the caret to move, never moves one; a language row commits from
             // inside the scrolling area, so it is handed over here.
             view.commands.extend(typed);
-            view.commands.extend(flow_code_row::take(ui.ctx()));
+            view.commands.extend(self.code_rows.take());
         }
         view.scroll_offset = scrolled;
         self.nav.scrolled(scrolled);

@@ -54,6 +54,7 @@ fn press(
             13.0,
             0,
             None,
+            &crate::configure::markdown::flow_code_row::CodeRows::default(),
         );
     });
     out

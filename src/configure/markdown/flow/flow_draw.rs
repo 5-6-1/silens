@@ -5,14 +5,14 @@
 //! selecting and editing, which is the whole reason the flow exists.
 
 use super::flow::{Drawn, Shape, Sheet};
+use super::flow_code_row::CodeRows;
 use super::map;
 
 /// Lay the page out by handing every run to egui, and record where egui put it.
-///
-/// This is the page's measured layout, unlike `flow::drawn`'s prediction fallback: each run
-/// becomes a widget, so its rectangle is the one egui allocated and the block height is what the
-/// line actually took.
-pub(crate) fn laid(ui: &mut egui::Ui, sheet: &Sheet, blocks: &[map::Block]) -> Vec<Drawn> {
+/// Unlike `flow::drawn`'s prediction fallback, each run is a widget whose rectangle egui allocated.
+pub(crate) fn laid(
+    ui: &mut egui::Ui, sheet: &Sheet, blocks: &[map::Block], rows: &mut CodeRows,
+) -> Vec<Drawn> {
     let width = sheet.width;
     let family = sheet.family.clone();
     let body = sheet.body;
@@ -77,7 +77,7 @@ pub(crate) fn laid(ui: &mut egui::Ui, sheet: &Sheet, blocks: &[map::Block]) -> V
         let mut block_width = width;
         if block.kind == map::Kind::Code {
             let anchor = super::flow_code::start(ui, block, index, egui::pos2(origin.x, y), width);
-            super::flow_code_row::row(ui, block, anchor.rect, sheet.source, sheet.palette);
+            rows.row(ui, block, anchor.rect, sheet.source, sheet.palette);
             // The code sits directly under the row that names it: the fence's own padding is what
             // separates them, and adding air here pushed the first line down away from its label.
             // The row sits `TOP` points down inside its paper; the code follows its bottom edge.
@@ -227,12 +227,12 @@ pub(crate) fn laid(ui: &mut egui::Ui, sheet: &Sheet, blocks: &[map::Block]) -> V
     placed
 }
 
-/// Draw a page that was already laid out, without measuring anything again.
-///
-/// Typing does not re-project the page: the reader keeps looking at the shape the last projection
-/// gave them, and the caret moves over it. This pass puts the galleys the layout already made back
-/// on screen, and redraws the boxes, dots and pictures the same rectangles asked for.
-pub(crate) fn paint(ui: &mut egui::Ui, drawn: &[Drawn], blocks: &[map::Block], sheet: &Sheet) {
+/// Draw a page that was already laid out, without measuring anything again: typing keeps the last
+/// projection's shapes, and this pass puts its galleys, boxes, dots and pictures back on screen.
+pub(crate) fn paint(
+    ui: &mut egui::Ui, drawn: &[Drawn], blocks: &[map::Block], sheet: &Sheet,
+    rows: &mut CodeRows,
+) {
     let palette = sheet.palette;
     // A long page keeps thousands of runs below the window, and drawing those is the whole cost of
     // a repaint. The band is the clip grown by a hair so a run half over the edge still draws.
@@ -247,7 +247,7 @@ pub(crate) fn paint(ui: &mut egui::Ui, drawn: &[Drawn], blocks: &[map::Block], s
             && run.run.picture.is_none()
             && run.rect.height() > 0.0
         {
-            super::flow_code_row::row(ui, block, run.rect, sheet.source, palette);
+            rows.row(ui, block, run.rect, sheet.source, palette);
             continue;
         }
         if run.run.text.starts_with(['☐', '☑']) {

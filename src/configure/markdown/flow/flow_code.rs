@@ -51,15 +51,15 @@ pub(crate) fn start(
 }
 
 /// The reference fence's copy button lives on the language row and copies the visible code.
-pub(super) fn copy_button(ui: &mut egui::Ui, block: &map::Block, row: egui::Rect) {
+pub(super) fn copy_button(
+    ui: &mut egui::Ui, row: egui::Rect, copied: bool,
+) -> egui::Response {
     let spacing = ui.spacing();
     let position = egui::pos2(
         row.right() - spacing.icon_width * 0.5 - spacing.button_padding.x,
         row.center().y,
     );
-    let id = ui.make_persistent_id(("markdown-copy", block.source.start));
-    let copied = ui.memory_mut(|memory| *memory.data.get_temp_mut_or_default::<bool>(id));
-    let response = ui
+    ui
         .put(
             egui::Rect { min: position, max: position },
             egui::Button::new(if copied { "✔" } else { "🗐" })
@@ -67,14 +67,7 @@ pub(super) fn copy_button(ui: &mut egui::Ui, block: &map::Block, row: egui::Rect
                 .frame(false)
                 .fill(egui::Color32::TRANSPARENT),
         )
-        .on_hover_cursor(ui.visuals().interact_cursor.unwrap_or(egui::CursorIcon::Default));
-    if copied && !response.hovered() {
-        ui.memory_mut(|memory| *memory.data.get_temp_mut_or_default(id) = false);
-    }
-    if response.clicked() {
-        ui.memory_mut(|memory| *memory.data.get_temp_mut_or_default(id) = true);
-        ui.copy_text(block.text());
-    }
+        .on_hover_cursor(ui.visuals().interact_cursor.unwrap_or(egui::CursorIcon::Default))
 }
 
 /// Lay out the code as one highlighted galley. Splitting it into parser events would lose the

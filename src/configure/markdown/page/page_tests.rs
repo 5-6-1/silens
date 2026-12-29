@@ -210,6 +210,7 @@ fn a_press_then_a_key_types_where_the_press_landed() {
                 13.0,
                 caret,
                 None,
+                &crate::configure::markdown::flow_code_row::CodeRows::default(),
             );
         });
         out

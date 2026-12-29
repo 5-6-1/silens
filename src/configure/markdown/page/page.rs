@@ -153,7 +153,7 @@ impl Page {
     pub(crate) fn frame(
         &mut self, ui: &mut egui::Ui, source: &str, column: f32, family: egui::FontFamily,
         origin: egui::Pos2, palette: &crate::theme::Palette, body: f32, caret: usize,
-        selection: Option<(usize, usize)>,
+        selection: Option<(usize, usize)>, rows: &super::flow_code_row::CodeRows,
     ) -> Vec<crate::configure::Command> {
         // Input marks the page fresh, so the frame after a keystroke re-measures every run with
         // `flow_draw::laid`. Frames that only scroll, hover or blink the caret reuse the
@@ -197,7 +197,7 @@ impl Page {
         // the toolbar lands on one of those unseeable lines — the caret moves there and the page
         // scrolls to it, so pressing a menu looks like the page walking out from under the hand.
         let page = page.intersect(ui.clip_rect());
-        self.point_and_select(ui, page, &shown, &mut commands);
+        self.point_and_select(ui, page, &shown, &mut commands, rows);
         let selected = span(caret, selection);
         // egui turns the copy and cut chords into `Event::Copy` / `Event::Cut` rather than key
         // presses, and they are taken here before the invisible field sees them: it would
@@ -229,7 +229,7 @@ impl Page {
         // A language row keeps the keyboard to itself, including the frame it commits or cancels on:
         // that frame the field has already given the focus up, and the same Enter would otherwise
         // also be taken as an edit of the document.
-        let typing_here = !elsewhere && !super::flow_code_row::busy(ui.ctx());
+        let typing_here = !elsewhere && !rows.busy(ui.ctx());
         if typing_here && !self.typing.focused {
             // Kept focused so the IME has a caret to compose against, never so that keys arrive.
             self.typing.focus();
@@ -304,7 +304,7 @@ impl Page {
         );
         // One caret at a time: while a language row holds the keyboard, the field draws its own,
         // and a second one blinking on the page would say the typing lands in two places.
-        let in_field = super::flow_code_row::busy(ui.ctx());
+        let in_field = rows.busy(ui.ctx());
         caret::paint(ui.painter(), &self.drawn, &shown, lit, palette, lit_again && !in_field);
         commands
     }
