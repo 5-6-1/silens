@@ -92,7 +92,8 @@ impl crate::App {
         if rows.0 != rows.1 {
             indent_rows(doc, rows.0, rows.1, direction, unit);
         } else if direction > 0 {
-            doc.insert(unit);
+            let (from, to) = doc.selection().unwrap_or((caret, caret));
+            let _ = doc.commit_typing(crate::app::doc::TextEdit::new(from, to, unit));
         } else {
             unindent_before(doc, caret, unit);
         }

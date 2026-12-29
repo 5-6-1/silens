@@ -231,7 +231,9 @@ pub(crate) fn key(ctx: &Context, doc: &mut Doc, key: egui::Key, indent: Option<&
         }
         egui::Key::Delete => {
             if !delete(ctx, doc) {
-                doc.delete_forward();
+                let (from, to) =
+                    doc.selection().unwrap_or_else(|| (doc.caret(), doc.next_char(doc.caret())));
+                let _ = doc.commit_deleting(crate::app::doc::TextEdit::new(from, to, ""));
             }
             true
         }

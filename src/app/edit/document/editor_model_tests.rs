@@ -2,6 +2,20 @@
 
 use super::Editor;
 
+fn backspace(editor: &mut Editor) {
+    let (start, end) = match editor.selection() {
+        Some(range) => range,
+        None => {
+            if editor.caret() == 0 {
+                return;
+            }
+            let rope = editor.snapshot().as_rope().clone();
+            (rope.floor_char_boundary(editor.caret() - 1), editor.caret())
+        }
+    };
+    editor.replace_range_run(start, end, "", super::super::editor_model::RunKind::Deletion);
+}
+
 #[test]
 fn typing_inserts_at_the_caret() {
     let mut editor = Editor::new();
@@ -25,7 +39,7 @@ fn a_chinese_character_is_one_character() {
 fn backspace_removes_a_whole_character() {
     let mut editor = Editor::new();
     editor.insert("第中");
-    editor.backspace();
+    backspace(&mut editor);
     assert_eq!(editor.text(), "第");
     assert_eq!(editor.caret(), 3);
 }
@@ -126,7 +140,7 @@ fn moving_the_caret_ends_the_typing_run() {
 fn typing_deleting_and_typing_again_are_three_steps() {
     let mut editor = Editor::new();
     editor.insert("ab");
-    editor.backspace();
+    backspace(&mut editor);
     editor.insert("c");
     assert_eq!(editor.text(), "ac");
     assert!(editor.undo());
@@ -141,8 +155,8 @@ fn typing_deleting_and_typing_again_are_three_steps() {
 fn consecutive_backspaces_are_one_undo_step() {
     let mut editor = Editor::from_text("abcd".to_owned());
     editor.move_caret(4, false);
-    editor.backspace();
-    editor.backspace();
+    backspace(&mut editor);
+    backspace(&mut editor);
     assert_eq!(editor.text(), "ab");
     assert!(editor.undo());
     assert_eq!(editor.text(), "abcd", "the whole deletion run comes back together");
@@ -164,10 +178,12 @@ fn a_newline_is_its_own_step_between_typing_runs() {
 }
 
 #[test]
-fn an_alone_edit_sits_between_typing_runs() {
+fn a_break_sits_between_typing_runs() {
     let mut editor = Editor::new();
     editor.insert("a");
-    editor.insert_alone("b");
+    editor.break_typing();
+    editor.insert("b");
+    editor.break_typing();
     editor.insert("c");
     assert_eq!(editor.text(), "abc");
     assert!(editor.undo());

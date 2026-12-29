@@ -132,51 +132,6 @@ impl Editor {
         self.anchor = None;
     }
 
-    /// Insert as one command of its own: a paste or a menu action, never joined to typed letters.
-    pub(crate) fn insert_alone(&mut self, text: &str) {
-        if text.is_empty() {
-            return;
-        }
-        let (start, end) = self.range();
-        self.apply_alone((start, end), text);
-        self.composition = None;
-        self.caret = start + text.len();
-        self.anchor = None;
-    }
-
-    pub(crate) fn backspace(&mut self) {
-        let (start, end) = match self.selection() {
-            Some(range) => range,
-            None => {
-                if self.caret == 0 {
-                    return;
-                }
-                let rope = self.buffer.snapshot().as_rope().clone();
-                (rope.floor_char_boundary(self.caret - 1), self.caret)
-            }
-        };
-        self.apply_run(RunKind::Deletion, (start, end), "");
-        self.caret = start;
-        self.anchor = None;
-    }
-
-    pub(crate) fn delete_forward(&mut self) {
-        let (start, end) = match self.selection() {
-            Some(range) => range,
-            None => {
-                let len = self.len();
-                if self.caret >= len {
-                    return;
-                }
-                let rope = self.buffer.snapshot().as_rope().clone();
-                (self.caret, rope.ceil_char_boundary(self.caret + 1))
-            }
-        };
-        self.apply_run(RunKind::Deletion, (start, end), "");
-        self.caret = start;
-        self.anchor = None;
-    }
-
     pub(crate) fn select_all(&mut self) {
         self.break_auto();
         self.anchor = Some(0);

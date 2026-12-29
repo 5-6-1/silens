@@ -6,6 +6,7 @@
 //! `Doc`, so the rules can be tested without a window.
 
 use super::doc::Doc;
+use crate::app::doc::TextEdit;
 
 /// What a typed character should do.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -118,19 +119,27 @@ pub(crate) fn deletes_pair(doc: &Doc) -> bool {
 
 /// Type `text` with the pairing rules applied.
 pub(crate) fn type_text(doc: &mut Doc, text: &str) {
+    let range = doc.selection().unwrap_or((doc.caret(), doc.caret()));
     match plan(doc, text) {
         // The pair goes in whole and the caret steps back between the halves.
         Plan::Pair(pair) => {
-            doc.insert(pair);
+            let _ = doc.commit_typing(TextEdit::new(range.0, range.1, pair));
             let inside = doc.caret().saturating_sub(pair.len() - text.len());
             doc.step_caret(inside, false);
         }
         // The closing bracket is already there: typing it is a step to the right.
         Plan::Skip => {
-            let to = doc.next_char(doc.caret());
+            let to = doc.next_char(range.1);
             doc.step_caret(to, false);
         }
-        Plan::Leave => doc.insert(text),
+        Plan::Leave => {
+            let edit = TextEdit::new(range.0, range.1, text);
+            let _ = if text.contains(['\n', '\r']) {
+                doc.commit_structural(edit)
+            } else {
+                doc.commit_typing(edit)
+            };
+        }
     }
 }
 
@@ -139,10 +148,14 @@ pub(crate) fn type_text(doc: &mut Doc, text: &str) {
 /// Backspace alone only reaches left, so the right half takes Delete.
 pub(crate) fn backspace(doc: &mut Doc) {
     if deletes_pair(doc) {
-        doc.delete_forward();
-        doc.backspace();
+        let at = doc.caret();
+        let _ = doc.commit_deleting(TextEdit::new(at.saturating_sub(1), at + 1, ""));
     } else {
-        doc.backspace();
+        let (from, to) = doc.selection().unwrap_or_else(|| {
+            let at = doc.caret();
+            (doc.prev_char(at), at)
+        });
+        let _ = doc.commit_deleting(TextEdit::new(from, to, ""));
     }
 }
 

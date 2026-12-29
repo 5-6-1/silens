@@ -11,7 +11,7 @@ fn a_focus_change_before_an_ime_commit_does_not_seal_the_pre_edit() {
     let mut doc = doc("ab");
     doc.move_caret(2, false);
     doc.ime_preedit("zhong");
-    doc.break_typing();
+    doc.end_automatic_run();
     doc.ime_commit("中");
     assert_eq!(&*doc.text(), "ab中");
     assert!(doc.undo());
@@ -24,7 +24,7 @@ fn a_focus_change_before_an_ime_cancel_leaves_the_earlier_typing_intact() {
     let mut doc = doc("");
     doc.insert("ab");
     doc.ime_preedit("zhong");
-    doc.break_typing();
+    doc.end_automatic_run();
     doc.ime_cancel();
     assert_eq!(&*doc.text(), "ab");
     assert!(doc.undo());

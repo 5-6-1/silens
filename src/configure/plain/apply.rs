@@ -67,14 +67,14 @@ pub(crate) fn apply(
     // A press anywhere — in the text, on a tab, on a menu — ends an automatic typing run before
     // this frame's gesture is handled. Explicit sessions are left to their own caller.
     if ui.input(|input| input.pointer.any_pressed()) {
-        doc.break_typing();
+        doc.end_automatic_run();
     }
     let elsewhere =
         ui.ctx().memory(|memory| memory.focused().is_some_and(|focused| focused != surface));
     // Losing the keyboard ends an automatic typing or deleting run; an explicit session (`i` …
     // Escape, a toolbar command) is the caller's to close.
     if elsewhere {
-        doc.break_typing();
+        doc.end_automatic_run();
     }
 
     // The IME comes first: a commit carries the characters *and* marks the frame as IME-owned,
@@ -87,7 +87,7 @@ pub(crate) fn apply(
     // dismissed without a commit would otherwise leave its text in the buffer.
     if elsewhere || ui.input(|input| input.key_pressed(egui::Key::Escape)) {
         doc.ime_cancel();
-        doc.break_typing();
+        doc.end_automatic_run();
     }
 
     if !elsewhere {

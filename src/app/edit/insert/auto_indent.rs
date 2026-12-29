@@ -9,6 +9,7 @@
 //! bracket gets one more level, and a closing bracket typed at the margin gives that level back.
 
 use super::doc::Doc;
+use crate::app::doc::TextEdit;
 
 /// One opening character that promises a level, and the ones that give it back.
 fn opens(text: &str) -> bool {
@@ -25,8 +26,9 @@ fn leading(prefix: &str) -> &str {
 ///
 /// `unit` is `None` when the reader is looking at prose: then this is a plain newline.
 pub(crate) fn enter(doc: &mut Doc, unit: Option<&str>) {
+    let range = doc.selection().unwrap_or((doc.caret(), doc.caret()));
     let Some(unit) = unit else {
-        doc.insert("\n");
+        let _ = doc.commit_structural(TextEdit::new(range.0, range.1, "\n"));
         return;
     };
     let (row, column) = doc.line_col(doc.caret());
@@ -35,7 +37,7 @@ pub(crate) fn enter(doc: &mut Doc, unit: Option<&str>) {
     // that block's level. It cannot drift, because the indent is copied, not added to.
     let indent = leading(&before);
     let deeper = if opens(before.trim_end()) { unit } else { "" };
-    doc.insert(&format!("\n{indent}{deeper}"));
+    let _ = doc.commit_structural(TextEdit::new(range.0, range.1, format!("\n{indent}{deeper}")));
 }
 
 /// Take one level back when a closing bracket is typed at the margin.
@@ -58,7 +60,7 @@ pub(crate) fn before_typing(doc: &mut Doc, text: &str, unit: Option<&str>) {
         return;
     }
     let from = doc.row_start(row) + before.len() - unit.len();
-    doc.replace_range_run(from, doc.caret(), "", super::editor_model::RunKind::Typing);
+    let _ = doc.commit_typing(TextEdit::new(from, doc.caret(), ""));
 }
 
 #[cfg(test)]

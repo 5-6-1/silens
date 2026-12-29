@@ -7,6 +7,15 @@ fn doc(text: &str) -> Doc {
     Doc::new(text.to_owned())
 }
 
+fn backspace(doc: &mut Doc) {
+    let to = doc.caret();
+    let _ = doc.commit_current(&[crate::app::doc::TextEdit::new(doc.prev_char(to), to, "")]);
+}
+fn delete_forward(doc: &mut Doc) {
+    let (from, to) = doc.selection().unwrap_or((doc.caret(), doc.next_char(doc.caret())));
+    let _ = doc.commit_current(&[crate::app::doc::TextEdit::new(from, to, "")]);
+}
+
 #[test]
 fn typing_inserts_at_the_caret() {
     let mut doc = doc("");
@@ -31,21 +40,21 @@ fn typing_inserts_chinese_without_breaking_the_caret() {
 fn backspace_removes_one_character_not_one_byte() {
     let mut doc = doc("中文");
     doc.move_caret(6, false);
-    doc.backspace();
+    backspace(&mut doc);
     assert_eq!(&*doc.text(), "中");
-    doc.backspace();
+    backspace(&mut doc);
     assert_eq!(&*doc.text(), "");
-    doc.backspace();
+    backspace(&mut doc);
     assert_eq!(&*doc.text(), "", "nothing left to delete");
 }
 
 #[test]
 fn delete_forward_stops_at_the_end() {
     let mut doc = doc("ab");
-    doc.delete_forward();
+    delete_forward(&mut doc);
     assert_eq!(&*doc.text(), "b");
     doc.move_caret(1, false);
-    doc.delete_forward();
+    delete_forward(&mut doc);
     assert_eq!(&*doc.text(), "b", "at the end, nothing is removed");
 }
 
@@ -66,9 +75,7 @@ fn commit_swaps_a_whole_range() {
     assert_eq!(&*doc.text(), "abc xyz");
 }
 
-/// A mapping body decodes per row, and the column it reports must still be characters: the
-/// place file keeps exactly this answer, so a byte column here would resume a Chinese line
-/// several characters to the right of where the reader left it.
+/// A mapping body reports character columns, so the place file resumes a Chinese line correctly.
 #[test]
 fn a_mapped_line_reports_character_columns_too() {
     let path = std::env::temp_dir().join(format!("silens-mapped-col-{}.txt", std::process::id()));
@@ -248,7 +255,7 @@ fn a_row_round_trips_through_column_and_offset() {
 #[test]
 fn delete_forward_respects_a_character_boundary() {
     let mut doc = doc("中文");
-    doc.delete_forward();
+    delete_forward(&mut doc);
     assert_eq!(&*doc.text(), "文");
 }
 

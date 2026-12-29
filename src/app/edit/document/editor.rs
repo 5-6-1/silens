@@ -12,7 +12,7 @@ impl App {
         if let Some(editor) =
             self.state.get_mut(self.active).and_then(|state| state.edit.editor.as_mut())
         {
-            editor.break_typing();
+            editor.end_automatic_run();
         }
     }
 

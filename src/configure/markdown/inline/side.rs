@@ -158,13 +158,12 @@ impl App {
         if doc.slice(span.start, span.end) == text {
             return;
         }
-        use crate::app::editor_model::RunKind;
         match run {
             crate::configure::EditRun::Typing => {
-                doc.replace_range_run(span.start, span.end, text, RunKind::Typing);
+                let _ = doc.commit_typing(TextEdit::new(span.start, span.end, text));
             }
             crate::configure::EditRun::Deletion => {
-                doc.replace_range_run(span.start, span.end, text, RunKind::Deletion);
+                let _ = doc.commit_deleting(TextEdit::new(span.start, span.end, text));
             }
             crate::configure::EditRun::Alone => {
                 let _ = doc.commit_current(&[TextEdit::new(span.start, span.end, text)]);

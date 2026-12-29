@@ -232,7 +232,8 @@ impl crate::App {
             // A mapped body is painted straight from the file: it has nowhere to put an edit.
             return;
         }
-        doc.insert_alone(text);
+        let (from, to) = doc.selection().unwrap_or((doc.caret(), doc.caret()));
+        let _ = doc.commit_current(&[crate::app::doc::TextEdit::new(from, to, text)]);
         state.edit.dirty = true;
         state.view.edit_pending = true;
         self.render = None;

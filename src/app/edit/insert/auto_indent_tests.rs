@@ -66,7 +66,7 @@ fn a_closing_bracket_at_the_margin_gives_a_level_back() {
     let mut doc = at_end("    ");
     before_typing(&mut doc, "}", FOUR);
     assert_eq!(text_of(&doc), "", "the caret row lost one unit");
-    doc.insert("}");
+    let _ = doc.commit_current(&[crate::app::doc::TextEdit::new(doc.caret(), doc.caret(), "}")]);
     assert_eq!(text_of(&doc), "}");
 }
 

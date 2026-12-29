@@ -305,7 +305,7 @@ fn newer_local_edits_undo_first_and_replacing_them_drops_the_workspace_redo() {
         apply_against(&mut app, &edit, &Versions::new(), std::slice::from_ref(&root)),
         Ok(true)
     );
-    app.state[0].edit.editor.as_mut().unwrap().insert_alone("// typed\n");
+    app.paste_text("// typed\n");
     app.note_edit_changed(0);
 
     app.undo_in_model(true);
@@ -317,7 +317,7 @@ fn newer_local_edits_undo_first_and_replacing_them_drops_the_workspace_redo() {
     assert_eq!(app.state[0].edit.editor.as_ref().unwrap().text().as_ref(), "fn old_name() {}\n");
     assert_eq!(std::fs::read_to_string(&second).unwrap(), "fn old_name() {}\n");
     assert_eq!(app.lsp.workspace_redo.len(), 1);
-    app.state[0].edit.editor.as_mut().unwrap().insert_alone("// replacement\n");
+    app.paste_text("// replacement\n");
     app.note_edit_changed(0);
     assert!(app.lsp.workspace_redo.is_empty());
     let _ = std::fs::remove_dir_all(root.parent().unwrap());

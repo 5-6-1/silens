@@ -163,7 +163,7 @@ impl Doc {
     }
 
     /// End an automatic typing or deleting run; an explicit command session stays open.
-    pub(crate) fn break_typing(&mut self) {
+    fn break_typing(&mut self) {
         if let Body::Rope(editor) = &mut self.body {
             editor.break_typing();
         }
@@ -207,16 +207,6 @@ impl Doc {
         match &self.body {
             Body::Rope(editor) => editor.next_char(offset),
             Body::Mapped(_) => super::doc_mapped::next_char(self, offset),
-        }
-    }
-
-    /// Replace a byte range as part of the automatic undo run `kind` names.
-    pub(crate) fn replace_range_run(
-        &mut self, from: usize, to: usize, text: &str, kind: super::editor_model::RunKind,
-    ) {
-        if let Body::Rope(editor) = &mut self.body {
-            editor.replace_range_run(from, to, text, kind);
-            self.touch();
         }
     }
 

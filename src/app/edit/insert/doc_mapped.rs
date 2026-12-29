@@ -278,7 +278,6 @@ mod tests {
         let path = sample_path("readonly.txt", "keep me\n");
         let mut mapped = mapped_doc(&path);
         mapped.insert("lost");
-        mapped.backspace();
         let _ = mapped.commit_current(&[crate::app::doc::TextEdit::new(0, 4, "gone")]);
         assert!(!mapped.undo());
         assert_eq!(mapped.slice(0, mapped.len()), "keep me\n");

@@ -190,6 +190,43 @@ impl Doc {
         self.commit(version, edits)
     }
 
+    /// Commit one replacement as part of the current automatic typing run, so a burst of
+    /// keystrokes collapses into one undo step.
+    pub(crate) fn commit_typing(&mut self, edit: TextEdit) -> Result<(), EditError> {
+        self.commit_automatic(edit, super::super::editor_model::RunKind::Typing)
+    }
+
+    /// Commit one replacement as part of the current automatic deletion run.
+    pub(crate) fn commit_deleting(&mut self, edit: TextEdit) -> Result<(), EditError> {
+        self.commit_automatic(edit, super::super::editor_model::RunKind::Deletion)
+    }
+
+    /// Commit one structural replacement (a newline, an indent) as an automatic run of its own.
+    pub(crate) fn commit_structural(&mut self, edit: TextEdit) -> Result<(), EditError> {
+        self.commit_automatic(edit, super::super::editor_model::RunKind::Structural)
+    }
+
+    fn commit_automatic(
+        &mut self, edit: TextEdit, kind: super::super::editor_model::RunKind,
+    ) -> Result<(), EditError> {
+        let Body::Rope(editor) = &mut self.body else {
+            return Err(EditError::ReadOnly);
+        };
+        let snapshot = editor.snapshot();
+        validate(&snapshot, edit.from, edit.to)?;
+        if edit.from == edit.to && edit.new_text.is_empty() {
+            return Ok(());
+        }
+        editor.replace_range_run(edit.from, edit.to, &edit.new_text, kind);
+        self.touch();
+        Ok(())
+    }
+
+    /// End an automatic typing or deleting run; an explicit command session stays open.
+    pub(crate) fn end_automatic_run(&mut self) {
+        self.break_typing();
+    }
+
     /// Run one finite editing command so that every commit inside it is one undo step.
     ///
     /// The tool owns the grouping: callers state the command's extent and never open or close

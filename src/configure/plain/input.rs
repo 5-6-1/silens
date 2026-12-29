@@ -40,7 +40,8 @@ pub(crate) fn clipboard(ui: &egui::Ui, doc: &mut Doc, editable: bool) -> bool {
                 cut = editable;
             }
             egui::Event::Paste(text) if editable => {
-                doc.insert_alone(&text);
+                let (from, to) = doc.selection().unwrap_or((doc.caret(), doc.caret()));
+                let _ = doc.commit_current(&[TextEdit::new(from, to, &text)]);
                 changed = true;
             }
             _ => {}

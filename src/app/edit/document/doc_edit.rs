@@ -11,14 +11,6 @@ impl Doc {
         self.touch();
     }
 
-    /// Insert text as a command of its own: a paste or menu action is never part of a typing run.
-    pub(crate) fn insert_alone(&mut self, text: &str) {
-        if let Body::Rope(editor) = &mut self.body {
-            editor.insert_alone(text);
-        }
-        self.touch();
-    }
-
     /// Replace several byte ranges as one undo step, through the document tool.
     pub(crate) fn apply_lsp_edits(&mut self, edits: &[(usize, usize, String)]) -> bool {
         if !matches!(&self.body, Body::Rope(_)) {
@@ -42,20 +34,6 @@ impl Doc {
         }
         let before = self.version();
         matches!(self.commit(before, &clean), Ok(after) if after != before)
-    }
-
-    pub(crate) fn backspace(&mut self) {
-        if let Body::Rope(editor) = &mut self.body {
-            editor.backspace();
-        }
-        self.touch();
-    }
-
-    pub(crate) fn delete_forward(&mut self) {
-        if let Body::Rope(editor) = &mut self.body {
-            editor.delete_forward();
-        }
-        self.touch();
     }
 
     pub(crate) fn undo(&mut self) -> bool {

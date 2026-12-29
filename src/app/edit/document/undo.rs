@@ -145,22 +145,6 @@ impl Editor {
         self.anchor = None;
     }
 
-    /// Apply one edit as a command of its own, or inside an explicit session when one is open.
-    pub(super) fn apply_alone(&mut self, range: (usize, usize), text: &str) {
-        let (start, end) = self.clamp_range(range);
-        if start == end && text.is_empty() {
-            return;
-        }
-        if self.group == Group::Explicit {
-            self.apply_run(RunKind::Structural, (start, end), text);
-            return;
-        }
-        self.break_auto();
-        self.buffer.edit([(start..end, text.to_owned())]);
-        self.changed = true;
-        self.anchor = None;
-    }
-
     /// Replace a byte range as one automatic run of `kind`, leaving the caret after the new text.
     pub(crate) fn replace_range_run(&mut self, from: usize, to: usize, text: &str, kind: RunKind) {
         let (start, end) = self.clamp_range((from, to));
