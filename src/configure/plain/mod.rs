@@ -22,6 +22,7 @@ mod pointer;
 pub(crate) mod render;
 pub(crate) mod session;
 pub(crate) mod strip;
+mod wrap_tail;
 
 // The body was written against `app::view` and still says `super::…`; one alias block keeps the
 // move a move. These names are what the body reads, and Phase 2.3 rewrites it into plain names.

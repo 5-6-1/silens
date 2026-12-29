@@ -104,38 +104,10 @@ impl crate::App {
         // The plain configuration builds or reuses the text model and puts the reader back
         // where they were; the shell's viewer only draws from it.
         super::model::prepare_model(state, text, path.as_deref(), read_only);
+        // The wrap index of a mapping is measured on its own thread, never on the frame.
+        super::wrap_tail::advance(state, wrap_on);
         let doc_state = state.edit.editor.as_mut().expect("the model was just built");
         let rows_before = doc_state.line_count();
-        // The wrap index of a mapping is measured on its own thread: a 500 MB file needs four
-        // million rows measured, and stepping 256 rows per frame took seconds of frames.
-        if wrap_on
-            && let Some(map) = state.view.wrap_cache.as_mut()
-            && !map.is_complete()
-        {
-            if state.view.wrap_tail.is_none()
-                && let Some(mapped) = doc_state.mapped_arc()
-            {
-                let (usable, metrics, rows, from) =
-                    (map.usable(), map.metrics(), map.rows(), map.measured());
-                state.view.wrap_tail = Some(super::job::Batch::<super::wrap_map::Measured>::spawn(
-                    "wrap index",
-                    0,
-                    move |sender, _| {
-                        super::wrap_map::measure_mapping(
-                            mapped, usable, metrics, rows, from, &sender,
-                        );
-                    },
-                ));
-            }
-            let mut finished = false;
-            if let Some(tail) = state.view.wrap_tail.as_mut() {
-                let alive = tail.drain(|batch| map.push_measured(batch));
-                finished = !alive;
-            }
-            if map.is_complete() || finished {
-                state.view.wrap_tail = None;
-            }
-        }
         state.view.edit_pending = false;
         // A different appearance means different colours baked into every galley.
         if state.view.cached_dark != crate::theme::snapshot_is_dark() {
