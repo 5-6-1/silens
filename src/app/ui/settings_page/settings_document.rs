@@ -8,21 +8,22 @@ use crate::configure::conf::{self, Item, Setting, SettingValue};
 use crate::settings::settings::draft::Draft;
 use crate::{i18n, theme};
 
-use super::settings_controls::dropdown;
 use super::settings_controls::settings_number::document_control as number;
 use super::settings_controls::settings_text::{self, document_control as text_input};
+use super::settings_controls::{DropdownMemory, dropdown};
 use super::settings_shortcut::{self, Recorder};
 
 /// Draw every section, note and setting of `draft`. Returns true when a control changed it.
 #[cfg(test)]
 pub(crate) fn show(ui: &mut egui::Ui, draft: &mut Draft) -> bool {
-    show_marked(ui, draft, None, &mut Recorder::default()).0
+    show_marked(ui, draft, None, &mut Recorder::default(), &mut DropdownMemory::default()).0
 }
 
 /// Draw the document and report where each section heading landed. A pending directory jump
 /// brings that section to the top of the scroll viewport.
 pub(crate) fn show_marked(
     ui: &mut egui::Ui, draft: &mut Draft, jump: Option<usize>, shortcut: &mut Recorder,
+    dropdowns: &mut DropdownMemory,
 ) -> (bool, Vec<(usize, egui::Rect)>) {
     let document = draft.document();
     for error in &document.errors {
@@ -67,7 +68,7 @@ pub(crate) fn show_marked(
                     ui.add_space(4.0);
                 }
                 Item::Setting(setting) => {
-                    changed |= setting_row(ui, draft, setting, shortcut);
+                    changed |= setting_row(ui, draft, setting, shortcut, dropdowns);
                     ui.add_space(5.0);
                 }
             }
@@ -99,6 +100,7 @@ fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
 
 fn setting_row(
     ui: &mut egui::Ui, draft: &mut Draft, setting: &Setting, shortcut: &mut Recorder,
+    dropdowns: &mut DropdownMemory,
 ) -> bool {
     let mut changed = false;
     let key = setting.key.as_str();
@@ -142,7 +144,7 @@ fn setting_row(
                 ui.horizontal(|ui| {
                     ui.add(egui::Label::new(key).truncate());
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        chosen = dropdown(ui, owner, &current, options, selected, false);
+                        chosen = dropdown(ui, dropdowns, owner, &current, options, selected, false);
                     });
                 });
                 if let Some(index) = chosen

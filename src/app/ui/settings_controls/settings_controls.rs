@@ -19,24 +19,21 @@ fn caret_to_end(ctx: &egui::Context, input_id: egui::Id, text: &str) {
 }
 
 #[derive(Clone, Default)]
-struct DropdownMemory {
+pub(crate) struct DropdownMemory {
     open: Option<egui::Id>,
     active: usize,
 }
 
-fn dropdown_memory_id() -> egui::Id {
-    egui::Id::unique("silens/settings-dropdown")
+impl DropdownMemory {
+    /// Whether a floating list is open and owns Escape for this frame.
+    pub(crate) fn is_open(&self) -> bool {
+        self.open.is_some()
+    }
 }
 
 /// The one window chord a settings page takes before its controls see the frame.
 pub(super) fn save_pressed(ctx: &egui::Context) -> bool {
     ctx.input(|input| input.modifiers.command && input.key_pressed(egui::Key::S))
-}
-
-/// Whether Escape belongs to a floating list rather than to the settings page behind it.
-pub(super) fn dropdown_open(ctx: &egui::Context) -> bool {
-    ctx.data(|data| data.get_temp::<DropdownMemory>(dropdown_memory_id()))
-        .is_some_and(|memory| memory.open.is_some())
 }
 
 /// The Windows-style switch: a rounded track, a moving knob and a click on the whole control.
@@ -69,13 +66,9 @@ pub(super) fn switch(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
 /// A single-choice button with a floating list: above when there is no room below, keyboard
 /// driven, and closed by Escape or a click outside. Returns the picked index, if any.
 pub(super) fn dropdown(
-    ui: &mut egui::Ui, owner: egui::Id, current: &str, labels: &[String], selected: Option<usize>,
-    focus: bool,
+    ui: &mut egui::Ui, memory: &mut DropdownMemory, owner: egui::Id, current: &str,
+    labels: &[String], selected: Option<usize>, focus: bool,
 ) -> Option<usize> {
-    let mut memory = ui
-        .ctx()
-        .data(|data| data.get_temp::<DropdownMemory>(dropdown_memory_id()))
-        .unwrap_or_default();
     let was_open = memory.open == Some(owner);
     let response = ui.add(
         egui::Button::new(format!("{current}  ▾"))
@@ -192,7 +185,6 @@ pub(super) fn dropdown(
     {
         memory.open = None;
     }
-    ui.ctx().data_mut(|data| data.insert_temp(dropdown_memory_id(), memory));
     picked
 }
 

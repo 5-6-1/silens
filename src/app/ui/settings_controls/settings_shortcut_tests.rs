@@ -38,7 +38,13 @@ fn rects(draft: &mut Draft, recorder: &mut Recorder) -> Vec<(String, egui::Rect)
     let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
         ui.set_width(760.0);
         egui::ScrollArea::vertical().show(ui, |ui| {
-            crate::app::ui::settings_document::show_marked(ui, draft, None, recorder);
+            crate::app::ui::settings_document::show_marked(
+                ui,
+                draft,
+                None,
+                recorder,
+                &mut crate::app::ui::settings_controls::DropdownMemory::default(),
+            );
         });
     });
     for clipped in &output.shapes {

@@ -3,7 +3,7 @@
 //! Controls edit a draft of the file's text. Nothing reaches the live settings until Save
 //! checks the whole draft and writes it atomically.
 
-use super::settings_controls::dropdown_open;
+use super::settings_controls::DropdownMemory;
 use crate::settings::Settings;
 use crate::settings::settings::draft::Draft;
 use crate::*;
@@ -23,6 +23,8 @@ pub(crate) struct SettingsPage {
     pub(crate) draft_revision: Option<u64>,
     pub(crate) directory: super::settings_directory::Directory,
     pub(crate) shortcut: super::settings_shortcut::Recorder,
+    /// Which floating list is open on the settings page, and its active row.
+    pub(crate) dropdown: DropdownMemory,
     pub(super) save_requested: bool,
 }
 impl App {
@@ -127,7 +129,7 @@ impl App {
         let save = std::mem::take(&mut self.settings_page.save_requested);
         let paper = ui.available_rect_before_wrap();
         ui.painter().rect_filled(paper, 0.0, theme::surface(theme::Surface::Low));
-        let list_has_escape = dropdown_open(ctx);
+        let list_has_escape = self.settings_page.dropdown.is_open();
         if self.settings_page.confirm_defaults {
             ui.label(i18n::t("settings-restore-confirm"));
             ui.horizontal(|ui| {
@@ -168,7 +170,7 @@ impl App {
         let (directory_width, column, pad) =
             configure::page_columns(total, if with_directory { open_width } else { Some(0.0) });
         let row_height = ui.available_height();
-        let SettingsPage { draft, directory, shortcut, .. } = page;
+        let SettingsPage { draft, directory, shortcut, dropdown, .. } = page;
         let mut marks = Vec::new();
         ui.horizontal_top(|ui| {
             if with_directory {
@@ -192,8 +194,9 @@ impl App {
                     ui.vertical(|ui| {
                         ui.set_width(column);
                         if let Some(draft) = draft.as_mut() {
-                            let drawn =
-                                super::settings_document::show_marked(ui, draft, jump, shortcut);
+                            let drawn = super::settings_document::show_marked(
+                                ui, draft, jump, shortcut, dropdown,
+                            );
                             changed = drawn.0;
                             marks = drawn.1;
                         }
