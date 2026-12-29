@@ -117,7 +117,7 @@ pub(crate) fn caret(
         }
         // The extra selections `C` and `s` make are real: hx draws one block per range, so the
         // reader can see how many cursors a command will act on.
-        for range in super::helix_run::others(ui.ctx()) {
+        for range in super::helix_run::others(ui.ctx(), doc) {
             let at = range.cursor(doc);
             let (line, column) = doc.line_col(at);
             let visual = settings.mapping().visual_of_doc(

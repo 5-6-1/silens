@@ -222,6 +222,11 @@ impl App {
             hint = Some(i18n::t("status-read-only-window"));
         } // The model is rebuilt either way: its text just changed length, or its rules did.
         if let Some(state) = self.state.get_mut(self.active) {
+            // Extra cursors are editing state of the plain key table; a switch leaves them behind
+            // with the configuration instance rather than carrying them into another renderer.
+            if let Some(doc) = state.edit.editor.as_mut() {
+                doc.clear_multi();
+            }
             // A mapped model is kept when the target is read-only too: it *is* the file, and
             // dropping it made the viewer rebuild from the 64 KB window — a 150 MB tab showed
             // 553 lines after a configuration switch.

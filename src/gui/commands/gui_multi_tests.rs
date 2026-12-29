@@ -1,7 +1,7 @@
 //! Extra cursors in the ordinary key table, driven through the frame the way a reader types them.
 //!
-//! The state lives in the frame's own temp data, so every frame here shares one `egui::Context`:
-//! a fresh one per call would throw the extra cursors away between keystrokes and prove nothing.
+//! The extra cursors live on the tab's document, like its caret and undo history, so every frame
+//! here shares one `egui::Context` only to keep the same tab and its instance alive.
 
 use super::gui_tests::{PAD, app_with, frame};
 use super::harness::row_h;
@@ -20,6 +20,10 @@ fn caret_and_selection(app: &crate::App) -> (usize, Option<(usize, usize)>) {
 fn caret_to(app: &mut crate::App, at: usize) {
     let doc = app.state[0].edit.editor.as_mut().expect("an editor");
     doc.move_caret(at, false);
+}
+
+fn extra_cursors(app: &crate::App) -> usize {
+    app.state[0].edit.editor.as_ref().expect("an editor").multi().len()
 }
 
 fn typed(ctx: &egui::Context, app: &mut crate::App, spec: &str) {
@@ -64,14 +68,11 @@ fn a_click_without_ctrl_is_one_cursor_again() {
     let mut app = app_with("one two\nthree two\n");
     caret_to(&mut app, 5);
     typed(&ctx, &mut app, "C-d C-d");
-    assert_eq!(crate::configure::plain::keys::multi::extras(&ctx).len(), 1);
+    assert_eq!(extra_cursors(&app), 1);
     // A plain click is one cursor again, the way it is in every other editor. Typing after it is
     // covered by the module's own tests; here the question is only what the pointer does.
     click(&ctx, &mut app, Pos2::new(60.0, PAD + row_h() * 2.0 + row_h() / 2.0));
-    assert!(
-        crate::configure::plain::keys::multi::extras(&ctx).is_empty(),
-        "a click that places the caret must drop the other cursors"
-    );
+    assert_eq!(extra_cursors(&app), 0, "a click that places the caret must drop the other cursors");
     assert_eq!(doc_of(&app), "one two\nthree two\n", "and it must not change one byte");
 }
 
@@ -103,7 +104,7 @@ fn ctrl_click_places_the_caret_like_a_click_and_probes_for_definition() {
         vec![Event::ModifiersChanged(command), Event::PointerMoved(first), button(first, true)],
     );
     assert_eq!(caret_and_selection(&app), expected, "the press works like an ordinary click");
-    assert!(crate::configure::plain::keys::multi::extras(&ctx).is_empty());
+    assert_eq!(extra_cursors(&app), 0);
     let asked = crate::configure::plain::session::with(&ctx, |session| session.pointer_jump.take());
     assert_eq!(asked, Some(expected.0), "the same press asks for the definition there");
     frame(&ctx, &mut app, vec![Event::PointerMoved(moved)]);
@@ -113,4 +114,17 @@ fn ctrl_click_places_the_caret_like_a_click_and_probes_for_definition() {
     assert_eq!(caret_and_selection(&app), expected, "release leaves the click alone");
     assert!(crate::configure::plain::session::with(&ctx, |session| session.pointer_jump.is_none()));
     assert_eq!(doc_of(&app), "one two\nthree two\n");
+}
+
+#[test]
+fn extra_cursors_leave_with_a_configuration_switch() {
+    let ctx = egui::Context::default();
+    let mut app = app_with("one two\nthree two\n");
+    caret_to(&mut app, 5);
+    typed(&ctx, &mut app, "C-d C-d");
+    assert_eq!(extra_cursors(&app), 1);
+    app.choose_config(0); // Markdown still edits the document, but no longer through the plain table.
+    let doc = app.state[0].edit.editor.as_ref().expect("markdown keeps the document open");
+    assert!(doc.multi().is_empty(), "the old table's cursors are not carried into another config");
+    assert_eq!(doc.text(), "one two\nthree two\n");
 }

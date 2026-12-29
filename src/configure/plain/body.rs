@@ -217,8 +217,8 @@ impl crate::App {
         }
         // Extra cursors belong to the ordinary key table; hx keeps its own, so a tab that types
         // with hx (or is read-only, or is not text at all) must not keep stale ones.
-        super::keys::multi::publish(
-            ui.ctx(),
+        crate::app::doc::multi::publish(
+            doc_state,
             editable && !read_only && key_mode != crate::settings::KeyMode::Helix,
         );
         state.view.complete.yield_to_server(self.lsp.completing());

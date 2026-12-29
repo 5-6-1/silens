@@ -48,6 +48,8 @@ pub(crate) mod fold_tags;
 pub(crate) mod folds;
 #[path = "storage/members.rs"]
 pub(crate) mod members;
+#[path = "document/range.rs"]
+pub(crate) mod range;
 #[path = "storage/readonly_notice.rs"]
 pub(crate) mod readonly_notice;
 #[path = "save/save.rs"]

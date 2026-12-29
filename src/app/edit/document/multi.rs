@@ -2,60 +2,57 @@
 //!
 //! hx keeps its extra selections in the translator's own state, which only exists while hx is on.
 //! The ordinary key table needs the same ability — rename one identifier in six places, say — so
-//! those ranges live here instead, and the drawing side reads them beside hx's. `Ctrl-d` takes the
-//! next occurrence of what is selected, `Esc` folds them back into one.
+//! those ranges live on the editable document instead, and the drawing side reads them beside
+//! hx's. `Ctrl-d` takes the next occurrence of what is selected, `Esc` folds them back into one.
 //!
 //! The edits walk the cursors from the bottom of the file up, the way `helix_insert` does: an edit
 //! below never moves a cursor above it, so every landing is recorded at the offset the cursor had
 //! when it was served, and the bytes written above are added back at the end.
 
-use super::doc::Doc;
-use super::helix::Range;
-use crate::app::doc::TextEdit;
-use crate::configure::plain::session;
-use egui::Context;
+use super::{Doc, TextEdit};
+use crate::app::edit::range::Range;
 
 /// Bytes one search may read looking for the next occurrence. A 500 MB file would otherwise be
 /// walked here, on the frame that pressed the key.
 const SEARCH_BUDGET: usize = 8_000_000;
 
 /// The extra ranges this frame draws.
-pub(crate) fn extras(ctx: &Context) -> Vec<Range> {
-    session::with(ctx, |session| session.multi.clone())
+pub(crate) fn extras(doc: &Doc) -> Vec<Range> {
+    doc.multi().to_vec()
 }
 
-fn write(ctx: &Context, mut all: Vec<Range>) {
+fn write(doc: &mut Doc, mut all: Vec<Range>) {
     all.sort_by_key(Range::from);
-    session::with(ctx, |session| session.multi = all);
+    doc.set_multi(all);
 }
 
 /// Publish a set of ranges as extra selections.
 ///
 /// Language-driven edits such as rename replace the reader's current cursors with every
 /// occurrence the server selected, then use the ordinary multi-cursor path to type at them.
-pub(crate) fn show(ctx: &Context, ranges: Vec<Range>) {
-    write(ctx, ranges);
+pub(crate) fn show(doc: &mut Doc, ranges: Vec<Range>) {
+    write(doc, ranges);
 }
 
-pub(crate) fn clear(ctx: &Context) {
-    session::with(ctx, |session| session.multi.clear());
+pub(crate) fn clear(doc: &mut Doc) {
+    doc.clear_multi();
 }
 
 /// Called each frame with whether this tab can hold extra cursors at all: hx keeps its own, so the
 /// ordinary table's set is emptied whenever the tab is not a plain editable body.
-pub(crate) fn publish(ctx: &Context, available: bool) {
+pub(crate) fn publish(doc: &mut Doc, available: bool) {
     if !available {
-        clear(ctx);
+        clear(doc);
     }
 }
 
-fn add(ctx: &Context, range: Range) {
-    let mut all = extras(ctx);
+fn add(doc: &mut Doc, range: Range) {
+    let mut all = extras(doc);
     let known = all.iter().any(|other| other.from() == range.from() && other.to() == range.to());
     if !known {
         all.push(range);
     }
-    write(ctx, all);
+    write(doc, all);
 }
 
 /// The range the buffer itself keeps: its selection, or its caret.
@@ -67,7 +64,7 @@ fn primary(doc: &Doc) -> Range {
 }
 
 /// `Ctrl-d`: select the word under the caret, then the next occurrence of what is selected.
-pub(crate) fn select_next(ctx: &Context, doc: &mut Doc) {
+pub(crate) fn select_next(doc: &mut Doc) {
     let here = primary(doc);
     if here.is_empty() {
         if let Some((from, to)) = doc.word_at(doc.caret()) {
@@ -80,11 +77,11 @@ pub(crate) fn select_next(ctx: &Context, doc: &mut Doc) {
     if needle.is_empty() {
         return;
     }
-    let last = extras(ctx).iter().map(Range::to).max().unwrap_or(here.to());
+    let last = extras(doc).iter().map(Range::to).max().unwrap_or(here.to());
     let found =
         doc.find_within(&needle, true, SEARCH_BUDGET).into_iter().find(|(from, _)| *from >= last);
     if let Some((from, to)) = found {
-        add(ctx, Range::new(from, to));
+        add(doc, Range::new(from, to));
     }
 }
 
@@ -116,18 +113,17 @@ fn serve(
 
 /// Run one edit per cursor, bottom up, and put every cursor back where its edit left it.
 fn each(
-    ctx: &Context, doc: &mut Doc,
-    mut edit: impl FnMut(&mut Doc, usize, usize) -> Option<(usize, usize)>,
+    doc: &mut Doc, mut edit: impl FnMut(&mut Doc, usize, usize) -> Option<(usize, usize)>,
 ) -> bool {
-    each_any(ctx, doc, false, &mut edit)
+    each_any(doc, false, &mut edit)
 }
 
 /// The same walk when the caller also owns the primary selection and there may be no extras.
 fn each_any(
-    ctx: &Context, doc: &mut Doc, allow_primary: bool,
+    doc: &mut Doc, allow_primary: bool,
     edit: &mut impl FnMut(&mut Doc, usize, usize) -> Option<(usize, usize)>,
 ) -> bool {
-    let extras = extras(ctx);
+    let extras = extras(doc);
     if extras.is_empty() && !allow_primary {
         return false;
     }
@@ -150,7 +146,7 @@ fn each_any(
         .map(|(_, range)| *range)
         .collect();
     doc.move_caret(landed[primary_index].to().min(doc.len()), false);
-    write(ctx, others);
+    write(doc, others);
     true
 }
 
@@ -164,9 +160,9 @@ pub(crate) fn replace_many(doc: &mut Doc, edits: &[(usize, usize, String)]) -> b
 }
 
 /// Type `text` at every cursor. `false` when there is only the one the buffer owns.
-pub(crate) fn type_text(ctx: &Context, doc: &mut Doc, text: &str) -> bool {
+pub(crate) fn type_text(doc: &mut Doc, text: &str) -> bool {
     let text = text.to_owned();
-    each(ctx, doc, |doc, from, to| {
+    each(doc, |doc, from, to| {
         let from = from.min(doc.len());
         let to = to.min(doc.len()).max(from);
         let _ = doc.commit_current(&[TextEdit::new(from, to, text.as_str())]);
@@ -175,9 +171,9 @@ pub(crate) fn type_text(ctx: &Context, doc: &mut Doc, text: &str) -> bool {
 }
 
 /// Type at every selection, including when the primary one is the only cursor.
-pub(crate) fn type_text_all(ctx: &Context, doc: &mut Doc, text: &str) -> bool {
+pub(crate) fn type_text_all(doc: &mut Doc, text: &str) -> bool {
     let text = text.to_owned();
-    each_any(ctx, doc, true, &mut |doc, from, to| {
+    each_any(doc, true, &mut |doc, from, to| {
         let from = from.min(doc.len());
         let to = to.min(doc.len()).max(from);
         let _ = doc.commit_current(&[TextEdit::new(from, to, text.as_str())]);
@@ -185,8 +181,8 @@ pub(crate) fn type_text_all(ctx: &Context, doc: &mut Doc, text: &str) -> bool {
     })
 }
 
-pub(crate) fn backspace(ctx: &Context, doc: &mut Doc) -> bool {
-    each(ctx, doc, |doc, from, to| {
+pub(crate) fn backspace(doc: &mut Doc) -> bool {
+    each(doc, |doc, from, to| {
         if from < to {
             let from = from.min(doc.len());
             let to = to.min(doc.len());
@@ -204,8 +200,8 @@ pub(crate) fn backspace(ctx: &Context, doc: &mut Doc) -> bool {
 }
 
 /// Backspace at every selection, including when the primary one is the only cursor.
-pub(crate) fn backspace_all(ctx: &Context, doc: &mut Doc) -> bool {
-    each_any(ctx, doc, true, &mut |doc, from, to| {
+pub(crate) fn backspace_all(doc: &mut Doc) -> bool {
+    each_any(doc, true, &mut |doc, from, to| {
         if from < to {
             let from = from.min(doc.len());
             let to = to.min(doc.len());
@@ -222,8 +218,8 @@ pub(crate) fn backspace_all(ctx: &Context, doc: &mut Doc) -> bool {
     })
 }
 
-pub(crate) fn delete(ctx: &Context, doc: &mut Doc) -> bool {
-    each(ctx, doc, |doc, from, to| {
+pub(crate) fn delete(doc: &mut Doc) -> bool {
+    each(doc, |doc, from, to| {
         if from < to {
             let from = from.min(doc.len());
             let to = to.min(doc.len());
@@ -241,8 +237,8 @@ pub(crate) fn delete(ctx: &Context, doc: &mut Doc) -> bool {
 }
 
 /// Delete forward at every selection, including the primary one on its own.
-pub(crate) fn delete_all(ctx: &Context, doc: &mut Doc) -> bool {
-    each_any(ctx, doc, true, &mut |doc, from, to| {
+pub(crate) fn delete_all(doc: &mut Doc) -> bool {
+    each_any(doc, true, &mut |doc, from, to| {
         if from < to {
             let from = from.min(doc.len());
             let to = to.min(doc.len());
@@ -259,8 +255,8 @@ pub(crate) fn delete_all(ctx: &Context, doc: &mut Doc) -> bool {
     })
 }
 
-pub(crate) fn enter(ctx: &Context, doc: &mut Doc) -> bool {
-    each(ctx, doc, |doc, from, to| {
+pub(crate) fn enter(doc: &mut Doc) -> bool {
+    each(doc, |doc, from, to| {
         let from = from.min(doc.len());
         let to = to.min(doc.len()).max(from);
         let _ = doc.commit_current(&[TextEdit::new(from, to, "\n")]);

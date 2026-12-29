@@ -9,8 +9,8 @@
 use super::transport::Pending;
 use super::{LspHost, edit, query, workspace_edit};
 use crate::App;
-use crate::configure::plain::keys::helix::Range;
-use crate::configure::plain::keys::multi;
+use crate::app::doc::multi;
+use crate::app::edit::range::Range;
 use crate::i18n::t;
 use egui::Context;
 use serde_json::Value;
@@ -163,19 +163,18 @@ pub(crate) fn ensure_live(app: &mut App, ctx: &Context) {
         app.lsp.say(t("lsp-notice-nothing-to-rename"), false);
         return;
     };
-    multi::show(ctx, extras);
-    quiet_complete(app, app.active);
     let Some(doc) = active_doc(app) else {
         app.lsp.rename = None;
-        multi::clear(ctx);
         return;
     };
+    multi::show(doc, extras);
     doc.move_caret(primary_site.0, false);
     doc.move_caret(primary_site.1, true);
     let owns_session = !doc.session_open();
     if owns_session {
         doc.begin_session();
     }
+    quiet_complete(app, app.active);
     if let Some(session) = app.lsp.rename.as_mut() {
         session.owns_session = owns_session;
         session.live = true;
@@ -263,10 +262,10 @@ fn restore(app: &mut App, active: usize, session: &RenameSession) {
 fn cancel(app: &mut App, ctx: &Context) {
     let Some(session) = app.lsp.rename.take() else { return };
     let active = app.active;
-    multi::clear(ctx);
     let changed = session.changed;
     let owns = session.owns_session;
     if let Some(doc) = app.state.get_mut(active).and_then(|state| state.edit.editor.as_mut()) {
+        doc.clear_multi();
         if owns && doc.session_open() {
             doc.end_session();
         }
@@ -317,12 +316,11 @@ fn confirm(app: &mut App, ctx: &Context) {
     };
     let Some(session) = app.lsp.rename.take() else { return };
     let active = app.active;
-    multi::clear(ctx);
-    if let Some(doc) = app.state.get_mut(active).and_then(|state| state.edit.editor.as_mut())
-        && session.owns_session
-        && doc.session_open()
-    {
-        doc.end_session();
+    if let Some(doc) = app.state.get_mut(active).and_then(|state| state.edit.editor.as_mut()) {
+        doc.clear_multi();
+        if session.owns_session && doc.session_open() {
+            doc.end_session();
+        }
     }
     app.note_edit_changed(active);
     let after = active_doc(app).map(|doc| doc.text().into_owned()).unwrap_or_default();

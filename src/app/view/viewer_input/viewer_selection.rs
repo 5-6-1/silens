@@ -65,7 +65,7 @@ pub(crate) fn draw_others(
 ) {
     // Helix-mode selections plus the ordinary table's extra cursors: the same list the caret
     // layer draws, so a language rename shows a band at every occurrence it is editing.
-    let ranges: Vec<(usize, usize)> = super::helix_run::others(ui.ctx())
+    let ranges: Vec<(usize, usize)> = super::helix_run::others(ui.ctx(), doc)
         .into_iter()
         .map(|range| (range.from(), range.to()))
         .filter(|(from, to)| to > from)

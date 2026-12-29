@@ -10,6 +10,7 @@ use std::path::Path;
 
 use super::editor_model::Editor;
 use super::mapped::Mapped;
+use super::range::Range;
 
 pub(crate) use self::doc_tool::TextEdit;
 
@@ -27,6 +28,8 @@ pub(crate) struct Doc {
     revision: u64,
     /// Recent versions for mapping edits that were computed against an older snapshot.
     versions: VecDeque<(u64, text::BufferSnapshot)>,
+    /// Extra cursors the ordinary key table and a live rename edit at together.
+    multi: Vec<Range>,
 }
 
 impl Doc {
@@ -43,6 +46,7 @@ impl Doc {
             anchor: None,
             revision: 0,
             versions,
+            multi: Vec::new(),
         }
     }
 
@@ -67,6 +71,7 @@ impl Doc {
             anchor: None,
             revision: 0,
             versions: VecDeque::new(),
+            multi: Vec::new(),
         }
     }
 
@@ -319,6 +324,11 @@ mod doc_find;
 mod doc_invariants;
 #[path = "doc_state.rs"]
 mod doc_state;
+
+#[path = "doc_multi.rs"]
+mod doc_multi;
+#[path = "multi.rs"]
+pub(crate) mod multi;
 
 #[path = "doc_tool.rs"]
 mod doc_tool;

@@ -155,7 +155,8 @@ fn a_control_caller_can_type_for_the_window() {
     }
     assert!(app.pending_keys.is_empty(), "every key was typed");
     assert_eq!(
-        crate::app::helix_run::others(&ctx).len(),
+        crate::app::helix_run::others(&ctx, app.state[0].edit.editor.as_ref().expect("an editor"),)
+            .len(),
         4,
         "`x` selected a line and `4C` copied it onto four lines below"
     );

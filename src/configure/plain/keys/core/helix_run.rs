@@ -31,10 +31,10 @@ pub(crate) fn cursor_at(ctx: &egui::Context, doc: &Doc) -> Option<usize> {
     super::helix_state::selection(ctx).map(|sel| sel.cursor(doc))
 }
 
-/// The extra selections, from the same place the primary comes from.
-pub(crate) fn others(ctx: &egui::Context) -> Vec<super::helix::Range> {
+/// The extra selections: hx's own live in the translator, the ordinary table's on the document.
+pub(crate) fn others(ctx: &egui::Context, doc: &Doc) -> Vec<super::helix::Range> {
     let mut all = super::helix_state::selection(ctx).map(|sel| sel.others).unwrap_or_default();
-    all.extend(super::multi::extras(ctx)); // the ordinary table's cursors are drawn the same way
+    all.extend(doc.multi().iter().copied()); // drawn the same way as hx's own selections
     all
 }
 

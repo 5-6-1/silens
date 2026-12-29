@@ -128,7 +128,7 @@ pub(crate) fn pointer(
         let index = canvas.index_at(ui, doc, map, pointer.y, pointer.x);
         // A plain click is one cursor again, the way it is in every other editor.
         if step == PointerMove::Anchor {
-            super::keys::multi::clear(ui.ctx());
+            crate::app::doc::multi::clear(doc);
         }
         let extend = matches!(step, PointerMove::Extend);
         if !super::keys::helix_state::place_pointer(ui.ctx(), doc, index, extend) {

@@ -14,7 +14,7 @@
 
 use crate::app::edit::folds::FoldOp;
 use crate::app::ui::context_menu::SemanticMenu;
-use crate::configure::plain::keys::helix::{Helix, Range};
+use crate::configure::plain::keys::helix::Helix;
 use crate::configure::plain::keys::helix_burst::Burst;
 use crate::configure::plain::keys::helix_jump::Jumps;
 use crate::configure::plain::keys::helix_macro::Macros;
@@ -29,8 +29,6 @@ use crate::configure::plain::keys::{
 /// State the plain key layer keeps for one open tab between frames.
 #[derive(Clone, Default)]
 pub(crate) struct PlainSession {
-    /// Cursors beyond the one the buffer owns, for the ordinary (non-hx) key table.
-    pub(crate) multi: Vec<Range>,
     /// Whether helix keys are enabled for this tab.
     pub(crate) helix_enabled: bool,
     /// The translator's mode, selections and pending keys.
@@ -147,19 +145,18 @@ mod tests {
     #[test]
     fn installing_replaces_the_session_the_slot_held() {
         let ctx = egui::Context::default();
-        with(&ctx, |session| session.multi.push(Range::point(1)));
+        with(&ctx, |session| session.scroll_rows = 5.0);
         install(&ctx, PlainSession::default());
-        assert!(with(&ctx, |session| session.multi.is_empty()), "the installed session wins");
+        assert_eq!(with(&ctx, |session| session.scroll_rows), 0.0, "the installed session wins");
     }
 
     #[test]
     fn taking_removes_the_session_from_the_slot() {
         let ctx = egui::Context::default();
-        let mut session = PlainSession::default();
-        session.multi.push(Range::point(7));
+        let session = PlainSession { scroll_rows: 7.0, ..PlainSession::default() };
         install(&ctx, session);
         let taken = take(&ctx).expect("an installed session can be taken back");
-        assert_eq!(taken.multi.len(), 1);
+        assert_eq!(taken.scroll_rows, 7.0);
         assert!(take(&ctx).is_none(), "a taken session is no longer in the slot");
     }
 
@@ -167,10 +164,10 @@ mod tests {
     fn two_contexts_keep_their_sessions_apart() {
         let first = egui::Context::default();
         let second = egui::Context::default();
-        with(&first, |session| session.multi.push(Range::point(1)));
-        with(&second, |session| session.multi.push(Range::point(2)));
-        assert_eq!(with(&first, |session| session.multi[0].from()), 1);
-        assert_eq!(with(&second, |session| session.multi[0].from()), 2);
+        with(&first, |session| session.scroll_rows = 1.0);
+        with(&second, |session| session.scroll_rows = 2.0);
+        assert_eq!(with(&first, |session| session.scroll_rows), 1.0);
+        assert_eq!(with(&second, |session| session.scroll_rows), 2.0);
     }
 
     #[test]

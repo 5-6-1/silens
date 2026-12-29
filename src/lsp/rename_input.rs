@@ -2,7 +2,7 @@
 
 use super::{cancel, cancel_waiting, confirm, quiet_complete};
 use crate::App;
-use crate::configure::plain::keys::multi;
+use crate::app::doc::multi;
 use egui::{Context, Event, ImeEvent, Key};
 
 fn swallow(ctx: &Context) {
@@ -74,7 +74,7 @@ pub(crate) fn handle_keys(app: &mut App, ctx: &Context) -> bool {
         };
         match op {
             Op::Insert(text) => {
-                if multi::type_text_all(ctx, doc, &text) {
+                if multi::type_text_all(doc, &text) {
                     session.typed.push_str(&text);
                     session.changed = true;
                     edited = true;
@@ -83,18 +83,18 @@ pub(crate) fn handle_keys(app: &mut App, ctx: &Context) -> bool {
             Op::Backspace => {
                 if !session.typed.is_empty() {
                     session.typed.pop();
-                    if multi::backspace_all(ctx, doc) {
+                    if multi::backspace_all(doc) {
                         session.changed = true;
                         edited = true;
                     }
-                } else if multi::backspace_all(ctx, doc) {
+                } else if multi::backspace_all(doc) {
                     session.changed = true;
                     edited = true;
                 }
             }
             Op::Delete => {
                 // Once new characters exist, Delete must not eat the source following the name.
-                if session.typed.is_empty() && multi::delete_all(ctx, doc) {
+                if session.typed.is_empty() && multi::delete_all(doc) {
                     session.changed = true;
                     edited = true;
                 }

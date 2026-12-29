@@ -90,10 +90,10 @@ pub(crate) fn keyboard(
 
     // Escape folds the ordinary table's extra cursors back into one. Nothing else in that table
     // asks for Escape, and hx reads its own.
-    if !super::keys::multi::extras(ui.ctx()).is_empty()
+    if !crate::app::doc::multi::extras(doc).is_empty()
         && ui.input(|input| input.key_pressed(egui::Key::Escape))
     {
-        super::keys::multi::clear(ui.ctx());
+        crate::app::doc::multi::clear(doc);
     }
     // Decide before feeding (the key that switches to inserting must not also be typed): in
     // normal mode the translator owns the keys, in insert mode it only watches for Escape.
@@ -127,7 +127,7 @@ pub(crate) fn keyboard(
         if editable {
             // The ordinary table's own extra cursors type first; with none this is false and the
             // single-caret path below runs exactly as it always did.
-            let done = super::keys::multi::type_text(ui.ctx(), doc, &text);
+            let done = crate::app::doc::multi::type_text(doc, &text);
             // hx types at every selection; with one selection this falls through to the ordinary
             // single-caret path, which is what the rest of the editor expects.
             if !done && !crate::app::helix_insert::typing(ui.ctx(), doc, &text) {
@@ -166,7 +166,7 @@ pub(crate) fn keyboard(
             && editable
             && !crate::app::helix_run::enabled(ui.ctx())
         {
-            super::keys::multi::select_next(ui.ctx(), doc);
+            crate::app::doc::multi::select_next(doc);
             changed = true;
             continue;
         }
@@ -182,9 +182,9 @@ pub(crate) fn keyboard(
             // hx edits at every selection; one selection falls back to the single-caret helpers.
             egui::Key::Backspace | egui::Key::Delete if editable => {
                 let many = if key == egui::Key::Backspace {
-                    super::keys::multi::backspace(ui.ctx(), doc)
+                    crate::app::doc::multi::backspace(doc)
                 } else {
-                    super::keys::multi::delete(ui.ctx(), doc)
+                    crate::app::doc::multi::delete(doc)
                 };
                 if many {
                     changed = true;
@@ -193,7 +193,7 @@ pub(crate) fn keyboard(
                 }
             }
             egui::Key::Enter if !block_enter && editable => {
-                if !super::keys::multi::enter(ui.ctx(), doc)
+                if !crate::app::doc::multi::enter(doc)
                     && !crate::app::helix_insert::enter(ui.ctx(), doc, indent)
                 {
                     crate::app::auto_indent::enter(doc, indent);

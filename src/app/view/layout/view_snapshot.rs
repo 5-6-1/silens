@@ -171,7 +171,7 @@ pub(crate) fn capture(
             None => (super::helix_state::buffer_caret(doc), super::helix_state::buffer_caret(doc)),
         },
     };
-    let others: Vec<(usize, usize)> = super::helix_run::others(ui.ctx())
+    let others: Vec<(usize, usize)> = super::helix_run::others(ui.ctx(), doc)
         .into_iter()
         .map(|range| (range.from(), cursor_of(doc, range.anchor, range.head)))
         .collect();
