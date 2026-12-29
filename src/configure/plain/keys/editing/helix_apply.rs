@@ -8,6 +8,7 @@ use super::doc::Doc;
 use super::helix::{Helix, InsertKind, Mode, Motion, Range, Step};
 use super::helix_lines::{insert_point, join, line_bounds, select_line};
 use super::helix_motion;
+use crate::app::doc::TextEdit;
 
 // `helix_indent` reads the break through this module; keep the path it already uses.
 pub(crate) use super::helix_lines::line_break_start;
@@ -83,7 +84,7 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
                         doc.session(true);
                     }
                     if from < to {
-                        doc.replace_range(from, to, "");
+                        let _ = doc.commit_current(&[TextEdit::new(from, to, "")]);
                         done.changed = true;
                         if !noyank {
                             done.yanked.push(text);
@@ -94,7 +95,7 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
                         // "\ndef", not "def".
                         if helix.range.linewise && matches!(step, Step::Change | Step::ChangeNoyank)
                         {
-                            doc.replace_range(from, from, "\n");
+                            let _ = doc.commit_current(&[TextEdit::new(from, from, "\n")]);
                         }
                     }
                     helix.range = Range::point(from);
@@ -112,7 +113,7 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
             let text = clipboard.unwrap_or(&helix.paste).to_owned();
             if !text.is_empty() {
                 let (from, to) = helix.range.min_width_1(doc);
-                doc.replace_range(from, to, &text);
+                let _ = doc.commit_current(&[TextEdit::new(from, to, &text)]);
                 done.changed = true;
                 // hx selects what it wrote — `lyhR` on "ab" leaves "bb" with the cursor on the
                 // first `b`, not after it.
@@ -125,7 +126,7 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
             // "abcd" fills the whole line, and a two-character selection becomes two copies.
             let (from, to) = helix.range.min_width_1(doc);
             let text: String = doc.slice(from, to).chars().map(|_| ch).collect();
-            doc.replace_range(from, to, &text);
+            let _ = doc.commit_current(&[TextEdit::new(from, to, &text)]);
             done.changed = true;
             helix.range = Range::new(from, from + text.len());
             sync(doc, helix.range);
@@ -151,7 +152,7 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
                     .collect::<String>(),
             };
             if swapped != text {
-                doc.replace_range(from, to, &swapped);
+                let _ = doc.commit_current(&[TextEdit::new(from, to, &swapped)]);
                 done.changed = true;
                 let backwards = helix.range.head < helix.range.anchor;
                 let end = from + swapped.len();
@@ -165,7 +166,7 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
                 // hx's selection covers one character, so `p` goes after it: `ylp` gives "xyzx".
                 let (from, to) = helix.range.min_width_1(doc);
                 let at = if before { from } else { to };
-                doc.replace_range(at, at, &text);
+                let _ = doc.commit_current(&[TextEdit::new(at, at, &text)]);
                 done.changed = true;
                 // hx selects the pasted text: `ywp` on "abc def" puts the cursor on the `a` it
                 // pasted (1:5), it does not step past it.
@@ -183,12 +184,12 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, clipboard: Opt
             let at = match kind {
                 InsertKind::LineBelow => {
                     let at = line_break_start(doc, doc.line_col(helix.range.cursor(doc)).0);
-                    doc.replace_range(at, at, "\n");
+                    let _ = doc.commit_current(&[TextEdit::new(at, at, "\n")]);
                     doc.next_char(at)
                 }
                 InsertKind::LineAbove => {
                     let at = doc.index_of(doc.line_col(helix.range.cursor(doc)).0, 0);
-                    doc.replace_range(at, at, "\n");
+                    let _ = doc.commit_current(&[TextEdit::new(at, at, "\n")]);
                     at
                 }
                 kind => insert_point(doc, helix.range, kind),
