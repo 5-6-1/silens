@@ -104,14 +104,13 @@ fn ctrl_click_places_the_caret_like_a_click_and_probes_for_definition() {
     );
     assert_eq!(caret_and_selection(&app), expected, "the press works like an ordinary click");
     assert!(crate::configure::plain::keys::multi::extras(&ctx).is_empty());
-    let jump = egui::Id::unique(crate::lsp::ui::POINTER_JUMP);
-    let asked = ctx.data_mut(|data| data.remove_temp::<usize>(jump));
+    let asked = crate::configure::plain::session::with(&ctx, |session| session.pointer_jump.take());
     assert_eq!(asked, Some(expected.0), "the same press asks for the definition there");
     frame(&ctx, &mut app, vec![Event::PointerMoved(moved)]);
     assert_eq!(caret_and_selection(&app), expected, "holding does not extend the click");
-    assert!(ctx.data(|data| data.get_temp::<usize>(jump)).is_none());
+    assert!(crate::configure::plain::session::with(&ctx, |session| session.pointer_jump.is_none()));
     frame(&ctx, &mut app, vec![button(moved, false)]);
     assert_eq!(caret_and_selection(&app), expected, "release leaves the click alone");
-    assert!(ctx.data(|data| data.get_temp::<usize>(jump)).is_none());
+    assert!(crate::configure::plain::session::with(&ctx, |session| session.pointer_jump.is_none()));
     assert_eq!(doc_of(&app), "one two\nthree two\n");
 }

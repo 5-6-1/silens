@@ -1,6 +1,7 @@
 //! Where a click lands: press, drag, double-click, right click, and Ctrl-click for navigation.
 
 use super::input::{Canvas, PointerMove, pointer_move, shows_text_cursor};
+use super::session;
 use crate::app::doc::Doc;
 
 pub(crate) fn pointer(
@@ -40,8 +41,7 @@ pub(crate) fn pointer(
     let down =
         response.is_pointer_button_down_on() && ui.input(|input| input.pointer.primary_down());
     // Over text the pointer is an I-beam; the gutter is not text, and a drag keeps it while held.
-    let drag_id = egui::Id::unique("silens/text-drag");
-    let held = ui.ctx().data(|data| data.get_temp::<bool>(drag_id).unwrap_or(false));
+    let held = session::with(ui.ctx(), |session| session.text_drag);
     let pointer = ui.input(|input| input.pointer.interact_pos().or(input.pointer.latest_pos()));
     // Geometry, not hover bookkeeping: `contains_pointer` blinks false for a frame after release.
     let over_the_text = pointer.is_some_and(|at| canvas.clip.contains(at) && at.x >= canvas.gutter);
@@ -63,7 +63,7 @@ pub(crate) fn pointer(
             })
     });
     let dragging = down && (held || (pressed && over_the_text));
-    ui.ctx().data_mut(|data| data.insert_temp(drag_id, dragging));
+    session::with(ui.ctx(), |session| session.text_drag = dragging);
     if shows_text_cursor(over_the_text, dragging, pointer.is_some_and(|at| at.x < canvas.gutter)) {
         ui.ctx().set_cursor_icon(egui::CursorIcon::Text);
     }
@@ -71,23 +71,21 @@ pub(crate) fn pointer(
     // Ctrl-click is an ordinary click plus a definition probe. The press below still places the
     // caret as usual; until the button is released (or a real drag starts), skip the held frames
     // that would otherwise turn a little pointer jitter into an extending selection.
-    let request_id = egui::Id::unique("silens/pointer-jump-requested");
-    let requested = ui.ctx().data(|data| data.get_temp::<bool>(request_id).unwrap_or(false));
+    let requested = session::with(ui.ctx(), |session| session.pointer_jump_requested);
     let mut issued = false;
     if command && (pressed || response.clicked()) && over_the_text && !requested {
         let index = canvas.index_at(ui, doc, map, pointer.y, pointer.x);
         if !ui.memory(|memory| memory.has_focus(response.id)) {
             response.request_focus();
         }
-        let id = egui::Id::unique(crate::lsp::ui::POINTER_JUMP);
-        ui.ctx().data_mut(|data| {
-            data.insert_temp(id, index);
-            data.insert_temp(request_id, true);
+        session::with(ui.ctx(), |session| {
+            session.pointer_jump = Some(index);
+            session.pointer_jump_requested = true;
         });
         issued = true;
     }
     if requested && !issued && !pressed && !primary_down {
-        ui.ctx().data_mut(|data| data.remove::<bool>(request_id));
+        session::with(ui.ctx(), |session| session.pointer_jump_requested = false);
     }
     if (command || requested) && primary_down && !pressed && !response.dragged() {
         return (None, menu);

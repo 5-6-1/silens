@@ -228,6 +228,11 @@ fn each_tab_keeps_its_own_registers_jumps_and_view_requests() {
     helix_centre::request(&ctx);
     helix_comment::publish(&ctx, Some(Path::new("a.rs")));
     helix_indent::publish(&ctx, Some(Path::new("a.rs")));
+    session::with(&ctx, |session| {
+        session.text_drag = true;
+        session.pointer_jump_requested = true;
+        session.pointer_jump = Some(3);
+    });
     app.close_plain_session(&ctx, Some(owner));
 
     app.open(fixture("state-second.sql", "beta"));
@@ -245,6 +250,8 @@ fn each_tab_keeps_its_own_registers_jumps_and_view_requests() {
         assert!(!session.centre_request);
         assert_eq!(session.comment_token, None);
         assert_eq!(session.indent_unit, None);
+        assert!(!session.text_drag && !session.pointer_jump_requested);
+        assert_eq!(session.pointer_jump, None);
     });
     let mut registers = helix_register::Registers::default();
     registers.selected = Some('b');
@@ -276,6 +283,8 @@ fn each_tab_keeps_its_own_registers_jumps_and_view_requests() {
         assert!(session.centre_request);
         assert_eq!(session.comment_token, Some("//"));
         assert_eq!(session.indent_unit, Some("    "));
+        assert!(session.text_drag && session.pointer_jump_requested);
+        assert_eq!(session.pointer_jump, Some(3));
     });
     assert_eq!(helix_tabs::take(&ctx), Some(true));
     assert_eq!(helix_fold::take(&ctx), Some(FoldOp::Close));

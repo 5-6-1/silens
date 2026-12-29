@@ -59,6 +59,12 @@ pub(crate) struct PlainSession {
     pub(crate) tab_request: Option<bool>,
     /// Whether the next drawn frame should centre the caret.
     pub(crate) centre_request: bool,
+    /// Whether the primary button is dragging a text selection.
+    pub(crate) text_drag: bool,
+    /// Whether the current press already asked for a definition probe.
+    pub(crate) pointer_jump_requested: bool,
+    /// The byte a Ctrl-click asked the next language tick to resolve.
+    pub(crate) pointer_jump: Option<usize>,
 }
 
 fn slot() -> egui::Id {

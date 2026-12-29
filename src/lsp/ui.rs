@@ -14,12 +14,9 @@ pub(super) use keys::{PopupOutcome, popup_action};
 use signature::signature_window;
 use windows::{PopupDraw, popup_window};
 
-/// Context key written by the plain pointer and consumed by the next language tick.
-pub(crate) const POINTER_JUMP: &str = "silens/pointer-jump";
-
 /// Publish right-click availability and follow a Ctrl-click placed last frame.
 pub(crate) fn poll_pointer(app: &mut App, ctx: &egui::Context) {
-    let click = ctx.data_mut(|data| data.remove_temp::<usize>(egui::Id::unique(POINTER_JUMP)));
+    let click = crate::configure::plain::session::with(ctx, |session| session.pointer_jump.take());
     if let Some(index) = click
         && app.lsp.rename.is_none()
     {

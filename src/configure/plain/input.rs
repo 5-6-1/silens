@@ -20,7 +20,7 @@ pub(super) fn shows_text_cursor(over_the_text: bool, held: bool, in_gutter: bool
 /// Whether a selection is being dragged right now: the frame then keeps the I-beam even on passes
 /// that never reach the body (each pass has its own platform output, so a skipped body blinked).
 pub(crate) fn dragging_text(ctx: &egui::Context) -> bool {
-    ctx.data(|data| data.get_temp::<bool>(egui::Id::unique("silens/text-drag")).unwrap_or(false))
+    super::session::with(ctx, |session| session.text_drag)
 }
 pub(crate) use crate::app::view::viewer_ime::ime;
 
