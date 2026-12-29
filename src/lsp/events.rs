@@ -232,13 +232,16 @@ fn response(host: &mut LspHost, index: usize, message: &Value, app: &mut App) {
         | "textDocument/references" => {
             let items = locations(app, &result, &pending.path);
             if items.is_empty() {
-                let key = match method {
-                    "textDocument/references" => "lsp-notice-no-references",
-                    "textDocument/implementation" => "lsp-notice-no-implementations",
-                    "textDocument/typeDefinition" => "lsp-notice-no-type-definition",
-                    _ => "lsp-notice-no-definition",
-                };
-                host.say(t(key), false);
+                // A pointer probe is opportunistic: no target leaves the ordinary click alone.
+                if !pending.pointer {
+                    let key = match method {
+                        "textDocument/references" => "lsp-notice-no-references",
+                        "textDocument/implementation" => "lsp-notice-no-implementations",
+                        "textDocument/typeDefinition" => "lsp-notice-no-type-definition",
+                        _ => "lsp-notice-no-definition",
+                    };
+                    host.say(t(key), false);
+                }
             } else if items.len() == 1 && method != "textDocument/references" {
                 if let Some((path, from, to)) = items[0].target.clone()
                     && edit::jump(app, &path, from)

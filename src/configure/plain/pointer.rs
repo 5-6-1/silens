@@ -62,31 +62,34 @@ pub(crate) fn pointer(
                 )
             })
     });
-    // Ctrl belongs to language navigation, never to selection. Held frames take the same exit as
-    // the press, so they cannot turn the gesture into a drag.
-    let dragging = !command && down && (held || (pressed && over_the_text));
+    let dragging = down && (held || (pressed && over_the_text));
     ui.ctx().data_mut(|data| data.insert_temp(drag_id, dragging));
     if shows_text_cursor(over_the_text, dragging, pointer.is_some_and(|at| at.x < canvas.gutter)) {
         ui.ctx().set_cursor_icon(egui::CursorIcon::Text);
     }
     let Some(pointer) = pointer else { return (None, menu) };
-    if command {
-        let request_id = egui::Id::unique("silens/pointer-jump-requested");
-        let requested = ui.ctx().data(|data| data.get_temp::<bool>(request_id).unwrap_or(false));
-        if (pressed || response.clicked()) && over_the_text && !requested {
-            let index = canvas.index_at(ui, doc, map, pointer.y, pointer.x);
-            if !ui.memory(|memory| memory.has_focus(response.id)) {
-                response.request_focus();
-            }
-            let id = egui::Id::unique(crate::lsp::ui::POINTER_JUMP);
-            ui.ctx().data_mut(|data| {
-                data.insert_temp(id, index);
-                data.insert_temp(request_id, true);
-            });
+    // Ctrl-click is an ordinary click plus a definition probe. The press below still places the
+    // caret as usual; until the button is released (or a real drag starts), skip the held frames
+    // that would otherwise turn a little pointer jitter into an extending selection.
+    let request_id = egui::Id::unique("silens/pointer-jump-requested");
+    let requested = ui.ctx().data(|data| data.get_temp::<bool>(request_id).unwrap_or(false));
+    let mut issued = false;
+    if command && (pressed || response.clicked()) && over_the_text && !requested {
+        let index = canvas.index_at(ui, doc, map, pointer.y, pointer.x);
+        if !ui.memory(|memory| memory.has_focus(response.id)) {
+            response.request_focus();
         }
-        if !primary_down {
-            ui.ctx().data_mut(|data| data.remove::<bool>(request_id));
-        }
+        let id = egui::Id::unique(crate::lsp::ui::POINTER_JUMP);
+        ui.ctx().data_mut(|data| {
+            data.insert_temp(id, index);
+            data.insert_temp(request_id, true);
+        });
+        issued = true;
+    }
+    if requested && !issued && !pressed && !primary_down {
+        ui.ctx().data_mut(|data| data.remove::<bool>(request_id));
+    }
+    if (command || requested) && primary_down && !pressed && !response.dragged() {
         return (None, menu);
     }
     let shift = ui.input(|input| input.modifiers.shift);

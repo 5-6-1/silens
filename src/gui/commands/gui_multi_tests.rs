@@ -76,16 +76,21 @@ fn a_click_without_ctrl_is_one_cursor_again() {
 }
 
 #[test]
-fn ctrl_click_navigation_never_changes_the_selection_or_cursors() {
+fn ctrl_click_places_the_caret_like_a_click_and_probes_for_definition() {
     let ctx = egui::Context::default();
     let mut app = app_with("one two\nthree two\n");
     caret_to(&mut app, 5);
     typed(&ctx, &mut app, "C-d C-d");
-    let before = caret_and_selection(&app);
-    let before_extras = crate::configure::plain::keys::multi::extras(&ctx);
     let command = egui::Modifiers { ctrl: true, command: true, ..egui::Modifiers::NONE };
     let first = Pos2::new(80.0, PAD + row_h() * 1.5);
-    let moved = Pos2::new(200.0, PAD + row_h() * 1.5);
+    let moved = Pos2::new(81.0, PAD + row_h() * 1.5);
+    let plain_ctx = egui::Context::default();
+    let mut plain_app = app_with("one two\nthree two\n");
+    caret_to(&mut plain_app, 5);
+    click(&plain_ctx, &mut plain_app, first);
+    let expected = caret_and_selection(&plain_app);
+    assert_ne!(expected.0, 5, "the sample click actually moves the caret");
+    assert!(expected.1.is_none());
     let button = |at, pressed| Event::PointerButton {
         pos: at,
         button: PointerButton::Primary,
@@ -97,18 +102,16 @@ fn ctrl_click_navigation_never_changes_the_selection_or_cursors() {
         &mut app,
         vec![Event::ModifiersChanged(command), Event::PointerMoved(first), button(first, true)],
     );
-    assert_eq!(caret_and_selection(&app), before, "press frame");
+    assert_eq!(caret_and_selection(&app), expected, "the press works like an ordinary click");
+    assert!(crate::configure::plain::keys::multi::extras(&ctx).is_empty());
     let jump = egui::Id::unique(crate::lsp::ui::POINTER_JUMP);
-    assert!(
-        ctx.data_mut(|data| data.remove_temp::<usize>(jump)).is_some(),
-        "the press frame asks for the definition under the pointer"
-    );
+    let asked = ctx.data_mut(|data| data.remove_temp::<usize>(jump));
+    assert_eq!(asked, Some(expected.0), "the same press asks for the definition there");
     frame(&ctx, &mut app, vec![Event::PointerMoved(moved)]);
-    assert_eq!(caret_and_selection(&app), before, "held frame");
+    assert_eq!(caret_and_selection(&app), expected, "holding does not extend the click");
     assert!(ctx.data(|data| data.get_temp::<usize>(jump)).is_none());
     frame(&ctx, &mut app, vec![button(moved, false)]);
-    assert_eq!(caret_and_selection(&app), before, "release frame");
+    assert_eq!(caret_and_selection(&app), expected, "release leaves the click alone");
     assert!(ctx.data(|data| data.get_temp::<usize>(jump)).is_none());
-    assert_eq!(crate::configure::plain::keys::multi::extras(&ctx), before_extras);
     assert_eq!(doc_of(&app), "one two\nthree two\n");
 }

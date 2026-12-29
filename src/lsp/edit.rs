@@ -53,6 +53,7 @@ pub(crate) fn request_at(
 pub(crate) fn request_at_byte(
     app: &mut App, method: &str, extra: serde_json::Map<String, Value>, at: Option<usize>,
 ) -> Option<i64> {
+    let pointer = at.is_some();
     let mut ctx = context(app)?;
     if let Some(at) = at {
         ctx.caret = at;
@@ -164,6 +165,9 @@ pub(crate) fn request_at_byte(
     params.extend(extra);
     let client = &mut app.lsp.clients[ctx.client];
     let id = client.request(method, Value::Object(params), &ctx.path);
+    if pointer && let Some(pending) = client.pending.get_mut(&id) {
+        pending.pointer = true;
+    }
     if method == "textDocument/completion" {
         let hash = super::query::hash_text(&ctx.text);
         super::completion::remember(

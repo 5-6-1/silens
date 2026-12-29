@@ -22,9 +22,9 @@ pub(crate) fn poll_pointer(app: &mut App, ctx: &egui::Context) {
     let click = ctx.data_mut(|data| data.remove_temp::<usize>(egui::Id::unique(POINTER_JUMP)));
     if let Some(index) = click
         && app.lsp.rename.is_none()
-        && edit::request_at_byte(app, "textDocument/definition", Map::new(), Some(index)).is_none()
     {
-        app.lsp.say(t("lsp-notice-no-server"), false);
+        // With no available language server, Ctrl-click is simply an ordinary click.
+        let _ = edit::request_at_byte(app, "textDocument/definition", Map::new(), Some(index));
     }
     let has_selection = app
         .state

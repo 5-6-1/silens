@@ -163,6 +163,8 @@ pub(crate) struct Pending {
     pub(crate) hover: Option<HoverOrigin>,
     /// The selected bytes when a range format is answered by whole-document edits.
     pub(crate) format_range: Option<(usize, usize)>,
+    /// An opportunistic pointer probe: no target just means the click was ordinary editing.
+    pub(crate) pointer: bool,
 }
 
 /// Which gesture asked for a hover. Pointer requests are opportunistic and may be dropped
@@ -210,6 +212,7 @@ mod tests {
             hash: None,
             hover: None,
             format_range: None,
+            pointer: false,
         };
         let mut pending = std::collections::HashMap::from([
             (1, entry("textDocument/inlayHint")),

@@ -127,6 +127,7 @@ impl Client {
                 hash: self.docs.get(path).map(|sync| sync.hash),
                 hover: None,
                 format_range: None,
+                pointer: false,
             },
         );
         let _ = self.transport.tx.send(request(id, method, params));
