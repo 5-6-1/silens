@@ -175,6 +175,9 @@ fn read_into_rope(
     let mut stream = super::load_stream::Stream::new(encoding);
     let mut read_so_far = 0u64;
     loop {
+        if progress.cancelled() {
+            return Err(String::from("cancelled"));
+        }
         let read = file.read(&mut buffer).map_err(|error| error.to_string())?;
         if read == 0 {
             break;

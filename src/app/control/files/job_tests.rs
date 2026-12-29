@@ -100,3 +100,22 @@ fn work_stops_when_nobody_is_listening_any_more() {
     let sent = told.recv_timeout(Duration::from_secs(5)).expect("the worker stops");
     assert!(sent < 1000, "stopped after {sent} of 1000");
 }
+
+#[test]
+fn dropping_a_job_cancels_its_progress_flag_for_the_worker() {
+    let (started, running) = channel::<()>();
+    let (seen, observed) = channel::<bool>();
+    let job = Job::spawn("cancelled", 0, move |progress| {
+        let _ = started.send(());
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !progress.cancelled() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        let _ = seen.send(progress.cancelled());
+    });
+    running.recv_timeout(Duration::from_secs(5)).expect("the worker started");
+    drop(job);
+    let cancelled =
+        observed.recv_timeout(Duration::from_secs(5)).expect("the worker observed the drop");
+    assert!(cancelled, "dropping the job tells its worker to stop");
+}

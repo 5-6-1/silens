@@ -46,9 +46,17 @@ const MAX_TEXT: usize = 120;
 
 /// Scan `text` for declarations and headings.
 pub(crate) fn scan(text: &str) -> Vec<Entry> {
+    scan_cancellable(text, &crate::app::job::Progress::new(0))
+}
+
+/// The same scan, stopping early once the job that started it has been dropped.
+pub(crate) fn scan_cancellable(text: &str, progress: &crate::app::job::Progress) -> Vec<Entry> {
     let mut entries = Vec::new();
     for (index, line) in text.lines().enumerate() {
         if index >= MAX_LINES || entries.len() >= MAX_ENTRIES {
+            break;
+        }
+        if index % 256 == 0 && progress.cancelled() {
             break;
         }
         if let Some(kind) = classify(line) {

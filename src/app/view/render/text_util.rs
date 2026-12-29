@@ -42,6 +42,9 @@ pub(crate) fn hash_chunks_reported<'a>(
         hasher.feed(chunk.as_bytes());
         read += chunk.len() as u64;
         if index % 64 == 0 {
+            if progress.cancelled() {
+                break;
+            }
             progress.report(read);
         }
     }

@@ -37,6 +37,7 @@ impl App {
         }
         // The old instance is dropped before the new one is asked for: a configuration switch
         // must not let the previous instance live on beside its replacement.
+        self.cancel_tab_work(index);
         if let Some(state) = self.state.get_mut(index) {
             state.instance = None;
         }
@@ -51,6 +52,7 @@ impl App {
 
     /// Release one tab's instance: the configuration switch, reload, or rename path.
     pub(crate) fn release_instance(&mut self, index: usize) {
+        self.cancel_tab_work(index);
         if let Some(state) = self.state.get_mut(index) {
             state.instance = None;
         }
@@ -58,8 +60,23 @@ impl App {
 
     /// Release every tab's instance, for changes that can move tabs to new configurations.
     pub(crate) fn release_instances(&mut self) {
+        self.loads.clear();
         for state in &mut self.state {
             state.instance = None;
+            state.view.outline_job = None;
+            state.view.wrap_tail = None;
+            state.edit.hash_job = None;
+        }
+    }
+
+    /// Stop the background work a tab's configuration session started. Dropping a job cancels
+    /// its progress flag, and the worker checks that flag between chunks.
+    fn cancel_tab_work(&mut self, index: usize) {
+        self.loads.retain(|load| load.tab != index);
+        if let Some(state) = self.state.get_mut(index) {
+            state.view.outline_job = None;
+            state.view.wrap_tail = None;
+            state.edit.hash_job = None;
         }
     }
 
@@ -150,5 +167,21 @@ mod tests {
         app.close(0);
         assert_eq!(app.tabs.len(), 1);
         assert_eq!(identity(&app, 0), kept);
+    }
+
+    #[test]
+    fn releasing_an_instance_cancels_the_work_of_its_session() {
+        let mut app = crate::App::new();
+        app.open(fixture("work.md", "# Work\n"));
+        let index = app.active;
+        app.ensure_instance();
+        app.state[index].edit.hash_job = Some(crate::app::job::Job::ready("hash", 0));
+        app.state[index].view.outline_job =
+            Some(crate::app::job::Job::ready("outline", Vec::new()));
+
+        app.release_instance(index);
+        assert!(app.state[index].instance.is_none());
+        assert!(app.state[index].edit.hash_job.is_none());
+        assert!(app.state[index].view.outline_job.is_none());
     }
 }

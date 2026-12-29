@@ -208,8 +208,9 @@ impl App {
             return;
         };
         let text = doc.bytes_in(0, OUTLINE_BYTES.min(doc.len()));
-        state.view.outline_job =
-            Some(super::job::Job::spawn("outline", 0, move |_| super::outline::scan(&text)));
+        state.view.outline_job = Some(super::job::Job::spawn("outline", 0, move |progress| {
+            super::outline::scan_cancellable(&text, progress)
+        }));
     }
 
     /// Collect a finished worker scan.

@@ -6,7 +6,7 @@
 //! progress, one place that can say how long the work took.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::Instant;
 
@@ -15,11 +15,26 @@ use std::time::Instant;
 pub(crate) struct Progress {
     done: AtomicU64,
     total: AtomicU64,
+    cancelled: AtomicBool,
 }
 
 impl Progress {
     pub(crate) fn new(total: u64) -> Arc<Self> {
-        Arc::new(Self { done: AtomicU64::new(0), total: AtomicU64::new(total) })
+        Arc::new(Self {
+            done: AtomicU64::new(0),
+            total: AtomicU64::new(total),
+            cancelled: AtomicBool::new(false),
+        })
+    }
+
+    /// Tell the worker to stop. Set by whoever drops the job, and checked by long-running work
+    /// between chunks so a tab closed or reconfigured does not keep its worker busy.
+    pub(crate) fn cancel(&self) {
+        self.cancelled.store(true, Ordering::Release);
+    }
+
+    pub(crate) fn cancelled(&self) -> bool {
+        self.cancelled.load(Ordering::Acquire)
     }
 
     /// Record absolute progress. Work that learns its total late sets that first.
@@ -118,6 +133,12 @@ impl<T> Job<T> {
     }
 }
 
+impl<T> Drop for Job<T> {
+    fn drop(&mut self) {
+        self.progress.cancel();
+    }
+}
+
 /// One line per finished job, when timing is asked for. The only clock a worker is judged by.
 fn log(name: &'static str, started: Instant) {
     if std::env::var_os("SILENS_TIMING").is_some() {
@@ -181,6 +202,12 @@ impl<T: Send + 'static> Batch<T> {
 
     fn log_elapsed(&self) {
         log(self.name, self.started);
+    }
+}
+
+impl<T> Drop for Batch<T> {
+    fn drop(&mut self) {
+        self.progress.cancel();
     }
 }
 
