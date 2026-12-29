@@ -87,5 +87,5 @@
 
 仍未达到最终验收，后续接手者请从以下差距继续，不要因测试全绿而宣布完成：
 
-1. `Host` 仍留有 `plain_text_body`、`settings_body` 两个只对具体实现有意义的具名入口（见 `src/configure/dispatch/host.rs` 与 `src/app/view/layout/host.rs`）；它们分别把文本查看器正文与设置页正文借给配置绘制。架构评估（2026-12-30）：这两项不是通用外壳能力；`plain_text_body` 实际调用的 `viewer_body` 仍在 `configure/plain/body.rs` 以 `impl App` 形态存在，`settings_body` 调的 `App::settings_page` 在 `app/ui`，要移除它们必须把这两个正文的绘制所有权真正迁入各自配置并对 App 字段建立显式端口，属于独立大切片。本轮决定：保留入口但明确不接受为最终形态，验收继续不通过，下一轮优先为“正文表面端口”立设计任务。
+1. `Host` 仍留有 `plain_text_body`、`settings_body` 两个只对具体实现有意义的具名入口（见 `src/configure/dispatch/host.rs` 与 `src/app/view/layout/host.rs`）；它们分别把文本查看器正文与设置页正文借给配置绘制。架构评估（2026-12-30）：这两项不是通用外壳能力；`plain_text_body` 实际调用的 `viewer_body` 仍在 `configure/plain/body.rs` 以 `impl App` 形态存在，`settings_body` 调的 `App::settings_page` 在 `app/ui`，要移除它们必须把这两个正文的绘制所有权真正迁入各自配置并对 App 字段建立显式端口，属于独立大切片。本轮决定：保留入口但明确不接受为最终形态，验收继续不通过；已立设计任务并写出草案 `docs/config-refactor-body-port-design.md`（阶段 A 文本视图工具、阶段 B 配置表单工具、阶段 C 清理与验收），下一轮从阶段 A 第 1 步开始实施。
 2. `src/configure` 仍有约 35 个非测试源文件直接引用 `crate::app::*`（`Doc` 作为共享编辑工具可接受；`view`、`ui`、`helix_*` 等是否属于顶层工具、是否应经统一工具接口调用，尚未逐项收口）。
