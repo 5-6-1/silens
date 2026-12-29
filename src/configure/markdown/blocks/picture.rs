@@ -20,57 +20,31 @@ pub(crate) struct PictureAsk {
     pub(crate) opened: f64,
 }
 
-fn ask_id() -> egui::Id {
-    egui::Id::unique("markdown/picture-ask")
-}
+#[cfg(test)]
+impl super::MarkdownRender {
+    /// The picture dialog open on this session, if any.
+    pub(crate) fn picture_dialog(&self) -> Option<&PictureAsk> {
+        self.page.picture_ask.as_ref()
+    }
 
-/// Whether the page owes a projection the reader asked for outside a command.
-///
-/// The dialog writes through the host, which is not a command, so nothing would tell the page to
-/// lay its blocks out again; this is that telling, drained by the next frame.
-fn refresh_id() -> egui::Id {
-    egui::Id::unique("markdown/picture-refresh")
-}
-
-/// Ask for a new projection on the next frame.
-pub(crate) fn set_refresh(ctx: &egui::Context) {
-    ctx.data_mut(|data| data.insert_temp(refresh_id(), true));
-}
-
-/// Take that request, if one is waiting.
-pub(crate) fn take_refresh(ctx: &egui::Context) -> bool {
-    ctx.data_mut(|data| data.remove_temp::<bool>(refresh_id()).unwrap_or(false))
-}
-
-/// What the reader is being asked, if the dialog is open.
-pub(crate) fn ask(ctx: &egui::Context) -> Option<PictureAsk> {
-    ctx.data(|data| data.get_temp::<PictureAsk>(ask_id()))
-}
-
-/// Open, update, or (`None`) close the dialog.
-pub(crate) fn set_ask(ctx: &egui::Context, ask: Option<PictureAsk>) {
-    if let Some(mut ask) = ask {
-        if ask.opened == 0.0 {
-            ask.opened = ctx.input(|input| input.time);
-        }
-        ctx.data_mut(|data| data.insert_temp::<PictureAsk>(ask_id(), ask));
-    } else {
-        ctx.data_mut(|data| data.remove_temp::<PictureAsk>(ask_id()));
+    /// Open or replace the picture dialog on this session.
+    pub(crate) fn open_picture(&mut self, ask: PictureAsk) {
+        self.page.picture_ask = Some(ask);
     }
 }
 
 /// Draw the dialog; answer the span, the description and the address when 替换 was pressed.
-pub(crate) fn modal(ctx: &egui::Context) -> Option<(std::ops::Range<usize>, String, String)> {
-    App::picture_modal(ctx)
-}
-
-impl App {
-    /// The picture card, drawn the way the link card is: a foreground area, not a modal layer,
-    /// because a modal layer does not take the focus the fields hand out.
-    pub(crate) fn picture_modal(
-        ctx: &egui::Context,
-    ) -> Option<(std::ops::Range<usize>, String, String)> {
-        let mut ask = ask(ctx)?;
+///
+/// The dialog lives in the page that opened it, so the shell and the context hold no copy of what
+/// the reader typed, and closing the tab closes the dialog with it.
+pub(crate) fn modal(
+    ctx: &egui::Context, asked: &mut Option<PictureAsk>,
+) -> Option<(std::ops::Range<usize>, String, String)> {
+    let mut ask = asked.take()?;
+    if ask.opened == 0.0 {
+        ask.opened = ctx.input(|input| input.time);
+    }
+    {
         let mut replace = false;
         let mut cancel = false;
         let area = egui::Area::new(egui::Id::unique("picture-modal"))
@@ -131,7 +105,6 @@ impl App {
             });
         });
         if replace && !ask.url.trim().is_empty() {
-            set_ask(ctx, None);
             return Some((ask.span, ask.alt, ask.url));
         }
         let escape = ctx.input(|input| input.key_pressed(egui::Key::Escape));
@@ -140,13 +113,14 @@ impl App {
             && ctx.input(|input| input.pointer.any_click())
             && !response.response.contains_pointer();
         if cancel || escape || outside {
-            set_ask(ctx, None);
             return None;
         }
-        set_ask(ctx, Some(ask));
+        *asked = Some(ask);
         None
     }
+}
 
+impl App {
     /// Write `![alt](url)` over the span the picture occupied, as one undo step.
     pub(crate) fn apply_picture(&mut self, span: std::ops::Range<usize>, alt: &str, url: &str) {
         let written = format!("![{}]({})", alt.trim(), url.trim());

@@ -7,6 +7,7 @@
 use crate::i18n;
 use crate::app::doc::TextEdit;
 use crate::*;
+use super::MarkdownRender;
 
 /// What the link dialog is asking: the words the link shows, and where it points.
 ///
@@ -22,12 +23,19 @@ pub(crate) struct LinkAsk {
     pub(crate) opened: f64,
 }
 
-/// Where the dialog keeps what the reader has typed.
-///
-/// It lives in the context's temporary store rather than on `App`: the shell must not own a
-/// configuration's dialog, and a configuration has no place of its own to keep it between frames.
-fn ask_id() -> egui::Id {
-    egui::Id::unique("markdown/link-ask")
+impl MarkdownRender {
+    /// Open, update, or (`None`) close the link dialog on this session.
+    pub(crate) fn set_link_ask(&mut self, ctx: &egui::Context, ask: Option<LinkAsk>) {
+        if let Some(mut ask) = ask {
+            // The first call stamps when the card went up; the per-frame updates keep that stamp.
+            if ask.opened == 0.0 {
+                ask.opened = ctx.input(|input| input.time);
+            }
+            self.link_ask = Some(ask);
+        } else {
+            self.link_ask = None;
+        }
+    }
 }
 
 /// Where the dialog sits: the middle of the window, offset so the card hangs around the centre.
@@ -37,21 +45,9 @@ fn centre(ctx: &egui::Context) -> egui::Pos2 {
 }
 
 /// What the reader has typed so far, if the dialog is open.
-pub(crate) fn ask(ctx: &egui::Context) -> Option<LinkAsk> {
-    ctx.data(|data| data.get_temp::<LinkAsk>(ask_id()))
-}
-
-/// Open, update, or (`None`) close the dialog.
-pub(crate) fn set_ask(ctx: &egui::Context, ask: Option<LinkAsk>) {
-    if let Some(mut ask) = ask {
-        // The first call stamps when the card went up; the per-frame updates keep that stamp.
-        if ask.opened == 0.0 {
-            ask.opened = ctx.input(|input| input.time);
-        }
-        ctx.data_mut(|data| data.insert_temp::<LinkAsk>(ask_id(), ask));
-    } else {
-        ctx.data_mut(|data| data.remove_temp::<LinkAsk>(ask_id()));
-    }
+#[cfg(test)]
+pub(crate) fn ask(render: &MarkdownRender) -> Option<LinkAsk> {
+    render.link_ask.clone()
 }
 
 impl App {
@@ -211,16 +207,24 @@ impl App {
                     .unwrap_or_default()
             })
             .unwrap_or_default();
-        set_ask(ctx, Some(LinkAsk { text: selection, url: String::new(), opened: 0.0 }));
+        self.ensure_instance();
+        if let Some(render) = self.markdown_mut() {
+            render.set_link_ask(ctx, Some(LinkAsk { text: selection, url: String::new(), opened: 0.0 }));
+            ctx.request_repaint();
+        }
     }
+}
 
-    /// Draw the link dialog and answer what the reader asked for.
-    ///
-    /// Returns the words and the address when 插入 was pressed; the caller writes them, because
-    /// only it can reach the document. The dialog itself keeps no state of its own.
-    pub(crate) fn link_modal(ctx: &egui::Context) -> Option<(String, String)> {
-        let mut ask = ask(ctx)?;
-        let title = egui::RichText::new(i18n::t("side-link")).size(15.0);
+/// Draw the link dialog and answer what the reader asked for.
+///
+/// Returns the words and the address when 插入 was pressed; the caller writes them, because
+/// only it can reach the document. The dialog lives in the Markdown session that opened it.
+pub(crate) fn modal(ctx: &egui::Context, asked: &mut Option<LinkAsk>) -> Option<(String, String)> {
+    let mut ask = asked.take()?;
+    if ask.opened == 0.0 {
+        ask.opened = ctx.input(|input| input.time);
+    }
+    let title = egui::RichText::new(i18n::t("side-link")).size(15.0);
         let mut insert = false;
         let mut cancel = false;
         // A card of our own rather than `egui::Modal`: the modal opens in a new layer that does not
@@ -281,23 +285,23 @@ impl App {
             });
         });
 
-        if insert && !ask.url.trim().is_empty() {
-            set_ask(ctx, None);
-            return Some((ask.text, ask.url));
-        }
+    if insert && !ask.url.trim().is_empty() {
+        return Some((ask.text, ask.url));
+    }
         let escape = ctx.input(|input| input.key_pressed(egui::Key::Escape));
         let now = ctx.input(|input| input.time);
         let clicked_outside = now > ask.opened + 0.1
             && ctx.input(|input| input.pointer.any_click())
             && !response.response.contains_pointer();
-        if cancel || escape || clicked_outside {
-            set_ask(ctx, None);
-            return None;
-        }
-        set_ask(ctx, Some(ask));
+    if cancel || escape || clicked_outside {
+        None
+    } else {
+        *asked = Some(ask);
         None
     }
+}
 
+impl App {
     /// Write `[text](url)` over the selection through the formatting layer.
     pub(crate) fn apply_link(&mut self, ask: &LinkAsk) {
         if !self.editable() {
@@ -315,9 +319,4 @@ impl App {
             self.focus_editor = true;
         }
     }
-}
-
-/// The link dialog, as the trait sees it: drawn here, answered by whoever has the document.
-pub(crate) fn modal(ctx: &egui::Context) -> Option<(String, String)> {
-    App::link_modal(ctx)
 }

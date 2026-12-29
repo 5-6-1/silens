@@ -7,6 +7,10 @@
 use crate::configure::{Frame, Host, TabRef, configure};
 
 impl Host for crate::App {
+    fn ensure_instance(&mut self) {
+        crate::App::ensure_instance(self);
+    }
+
     fn tab(&mut self) -> Option<TabRef<'_>> {
         let index = self.active;
         let doc = self.tabs.get_mut(index)?;

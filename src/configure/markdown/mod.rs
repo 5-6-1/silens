@@ -10,6 +10,10 @@ use silens::types::document::Document;
 include!("children.rs");
 
 pub struct MarkdownRender {
+    /// The link dialog, while it is up. It belongs to this tab's configuration session.
+    pub(super) link_ask: Option<side::LinkAsk>,
+    /// A picture dialog wrote through the host: the next frame projects the file again.
+    pub(super) picture_refresh: bool,
     /// A heading the reader picked from the outline, applied on the next frame.
     pub(super) pending_jump: Option<String>,
     /// The last find-advance nonce acted on, so one key press moves one match.
@@ -25,6 +29,20 @@ pub struct MarkdownRender {
 }
 
 impl MarkdownRender {
+    /// A fresh Markdown session: no dialog, no projection and no navigation yet.
+    pub(crate) fn new() -> Self {
+        MarkdownRender {
+            link_ask: None,
+            picture_refresh: false,
+            pending_jump: None,
+            last_find_nonce: 0,
+            nav: navigation::Navigation::default(),
+            outline_width: None,
+            page: page::Page::new(),
+            blocks: blocks_cache::Blocks::new(),
+        }
+    }
+
     /// Remember the width the reader dragged the outline to.
     pub(super) fn set_outline_width(&mut self, width: f32) {
         self.outline_width = Some(width);
@@ -73,7 +91,7 @@ impl Render for MarkdownRender {
 
     fn draw(&mut self, ui: &mut Ui, view: &mut View<'_>) {
         // The dialog writes through the host, not a command: nothing else would tell the page.
-        if picture::take_refresh(ui.ctx()) {
+        if std::mem::take(&mut self.picture_refresh) {
             self.page.refresh();
         }
         let phase = std::time::Instant::now();
@@ -284,6 +302,14 @@ impl Render for MarkdownRender {
 
     fn switch_mode(&mut self, _doc: &Document) -> bool {
         false
+    }
+
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        Some(self)
+    }
+
+    fn as_any_mut(&mut self) -> Option<&mut dyn std::any::Any> {
+        Some(self)
     }
 }
 pub use self::configure::MarkdownConfigure;

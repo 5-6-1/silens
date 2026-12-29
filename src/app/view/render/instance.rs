@@ -5,6 +5,7 @@
 //! switching a tab's configuration or closing the tab releases it for good.
 
 use super::*;
+use crate::configure::markdown::MarkdownRender;
 
 impl App {
     /// The active tab's configuration instance, when it has been created.
@@ -17,6 +18,17 @@ impl App {
     pub(crate) fn instance_mut(&mut self) -> Option<&mut Box<dyn crate::configure::Render>> {
         let instance = self.state.get_mut(self.active)?.instance.as_mut()?;
         Some(&mut instance.render)
+    }
+
+    /// The active tab's Markdown session, when that is the configuration it is drawn with.
+    #[cfg(test)]
+    pub(crate) fn markdown(&self) -> Option<&MarkdownRender> {
+        self.instance()?.as_any()?.downcast_ref::<MarkdownRender>()
+    }
+
+    /// The active tab's Markdown session, for the tools and dialogs that leave it a message.
+    pub(crate) fn markdown_mut(&mut self) -> Option<&mut MarkdownRender> {
+        self.instance_mut()?.as_any_mut()?.downcast_mut::<MarkdownRender>()
     }
 
     /// Make sure the active tab has an instance for the configuration it resolves to now.

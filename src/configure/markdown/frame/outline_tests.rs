@@ -4,14 +4,7 @@ use super::*;
 use crate::configure::ParameterValues;
 
 fn markdown() -> MarkdownRender {
-    MarkdownRender {
-        pending_jump: None,
-        last_find_nonce: 0,
-        nav: navigation::Navigation::default(),
-        outline_width: None,
-        page: page::Page::new(),
-        blocks: blocks_cache::Blocks::new(),
-    }
+    MarkdownRender::new()
 }
 
 #[test]

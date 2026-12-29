@@ -71,10 +71,7 @@ impl Page {
             && double
             && let Some((span, alt, url)) = picture_ask(&self.drawn, shown, point)
         {
-            super::picture::set_ask(
-                ui.ctx(),
-                Some(super::picture::PictureAsk { alt, url, span, opened: 0.0 }),
-            );
+            self.picture_ask = Some(super::picture::PictureAsk { alt, url, span, opened: 0.0 });
             ui.ctx().request_repaint();
             return;
         }

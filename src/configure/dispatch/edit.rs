@@ -81,7 +81,7 @@ pub trait Configure: RenderConfigure {
     /// A configuration with nothing to say there draws nothing and the slot stays as it was. The
     /// buttons are its own business; the shell only runs the command that comes back, so it never
     /// needs to know what a "bold" is.
-    fn document_tools(&self, _ui: &mut egui::Ui) -> Option<Command> {
+    fn document_tools(&self, _ui: &mut egui::Ui, _host: &mut dyn super::Host) -> Option<Command> {
         None
     }
 }

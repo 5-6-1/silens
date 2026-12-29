@@ -13,7 +13,7 @@ fn the_dialogs_answer_is_written_into_the_document() {
         ..Default::default()
     };
     crate::test_frame::run(&ctx, settle, |ui| app.frame_body(ui));
-    crate::configure::markdown::side::set_ask(
+    app.markdown_mut().expect("a Markdown session").set_link_ask(
         &ctx,
         Some(crate::configure::markdown::side::LinkAsk {
             text: "more".to_owned(),
@@ -33,7 +33,10 @@ fn the_dialogs_answer_is_written_into_the_document() {
         ..Default::default()
     };
     crate::test_frame::run(&ctx, input, |ui| app.frame_body(ui));
-    assert!(crate::configure::markdown::side::ask(&ctx).is_none(), "插入关掉对话框");
+    assert!(
+        app.markdown().and_then(crate::configure::markdown::side::ask).is_none(),
+        "插入关掉对话框"
+    );
     assert_eq!(whole(&app), "[more](https://e.com)see more\n", "链接写在光标处");
 }
 /// The dialog takes the keyboard, so the reader's first keystroke goes into the address and not into
@@ -48,7 +51,7 @@ fn the_link_dialog_takes_the_keyboard() {
         ..Default::default()
     };
     crate::test_frame::run(&ctx, settle, |ui| app.frame_body(ui));
-    crate::configure::markdown::side::set_ask(
+    app.markdown_mut().expect("a Markdown session").set_link_ask(
         &ctx,
         Some(crate::configure::markdown::side::LinkAsk {
             text: "more".to_owned(),
@@ -69,7 +72,7 @@ fn the_link_dialog_takes_the_keyboard() {
         ..Default::default()
     };
     crate::test_frame::run(&ctx, typed, |ui| app.frame_body(ui));
-    let ask = crate::configure::markdown::side::ask(&ctx).expect("对话框还开着");
+    let ask = app.markdown().and_then(crate::configure::markdown::side::ask).expect("对话框还开着");
     assert_eq!(ask.url, "https://e.com", "字符进了地址栏");
     assert_eq!(whole(&app), "see more\n", "正文没有被打字改动");
     let enter = egui::RawInput {
@@ -85,7 +88,10 @@ fn the_link_dialog_takes_the_keyboard() {
         ..Default::default()
     };
     crate::test_frame::run(&ctx, enter, |ui| app.frame_body(ui));
-    assert!(crate::configure::markdown::side::ask(&ctx).is_none(), "插入关掉对话框");
+    assert!(
+        app.markdown().and_then(crate::configure::markdown::side::ask).is_none(),
+        "插入关掉对话框"
+    );
     assert_eq!(whole(&app), "[more](https://e.com)see more\n", "链接写在光标处");
 }
 /// The layer goes first and the body second: with the dialog closed the very same keystroke reaches
@@ -108,4 +114,33 @@ fn the_body_takes_the_keys_only_when_no_layer_is_up() {
     };
     crate::test_frame::run(&ctx, typed, |ui| app.frame_body(ui));
     assert_ne!(whole(&app), "see more\n", "没有浮层时，字符进正文");
+}
+
+/// The dialog belongs to the tab whose shortcut opened it: dropping that session drops the card,
+/// and a fresh session for the same file starts without one.
+#[test]
+fn the_link_dialog_is_dropped_with_its_session() {
+    let mut app = app_with_markdown("sides-s.md", "see more\n");
+    let ctx = egui::Context::default();
+    let settle = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 600.0))),
+        ..Default::default()
+    };
+    crate::test_frame::run(&ctx, settle, |ui| app.frame_body(ui));
+    app.ensure_instance();
+    app.markdown_mut().expect("a Markdown session").set_link_ask(
+        &ctx,
+        Some(crate::configure::markdown::side::LinkAsk {
+            text: "more".to_owned(),
+            url: String::new(),
+            opened: 0.0,
+        }),
+    );
+    assert!(app.markdown().and_then(crate::configure::markdown::side::ask).is_some());
+    app.release_instance(0);
+    app.ensure_instance();
+    assert!(
+        app.markdown().and_then(crate::configure::markdown::side::ask).is_none(),
+        "释放实例连对话框一起丢掉"
+    );
 }

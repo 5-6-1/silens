@@ -56,6 +56,16 @@ pub trait Render {
     fn byte_at(&self, _pos: egui::Pos2) -> Option<usize> {
         None
     }
+
+    /// The configuration's own typed state, so a layer or tool that has to leave it a message
+    /// can reach it through the host without the shell knowing its type.
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        None
+    }
+
+    fn as_any_mut(&mut self) -> Option<&mut dyn std::any::Any> {
+        None
+    }
 }
 
 /// Identity both halves of a configuration share: what it is called and which

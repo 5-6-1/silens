@@ -52,6 +52,9 @@ pub(crate) struct Frame {
 
 /// Everything a body may do outside its own rectangle.
 pub(crate) trait Host {
+    /// Make sure the active tab has an instance for the configuration it resolves to now.
+    fn ensure_instance(&mut self);
+
     /// The tab being drawn: its index and its state, with the document inside.
     fn tab(&mut self) -> Option<TabRef<'_>>;
 

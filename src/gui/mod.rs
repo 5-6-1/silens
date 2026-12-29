@@ -67,6 +67,9 @@ mod gui_markdown_tests;
 #[path = "files/gui_link_tests.rs"]
 mod gui_link_tests;
 
+#[path = "files/gui_picture_tests.rs"]
+mod gui_picture_tests;
+
 #[path = "files/gui_find_card_tests.rs"]
 mod gui_find_card_tests;
 

@@ -41,6 +41,8 @@ pub(crate) struct Page {
     woken: Option<f64>,
     /// The byte the caret was on last frame, so a move can wake it.
     woken_at: Option<usize>,
+    /// The picture dialog opened by a double click on this page's projection, if any.
+    pub(super) picture_ask: Option<super::picture::PictureAsk>,
 }
 
 impl Page {
@@ -58,6 +60,7 @@ impl Page {
             origin: None,
             woken: None,
             woken_at: None,
+            picture_ask: None,
         }
     }
 
