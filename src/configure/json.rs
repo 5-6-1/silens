@@ -21,6 +21,8 @@ pub struct JsonRender {
     /// The tree, with the fingerprint of the text it came from: parsing a large file on
     /// every frame is the one thing that makes the JSON side feel slow.
     parsed: Option<(u64, Result<serde_json::Value, String>)>,
+    /// The offset a drag on this view's rail asked for.
+    rail: super::scroll_rail::Pending,
 }
 
 impl Render for JsonRender {
@@ -55,9 +57,8 @@ impl Render for JsonRender {
 
         let parsed = self.parsed.as_ref().map(|(_, value)| value);
         let mut area = super::scroll_rail::area(
-            ui,
-            "json-view",
             egui::ScrollArea::vertical().id_salt("json-view"),
+            &mut self.rail,
         );
         if pending {
             area = area.vertical_scroll_offset(offset);
@@ -87,6 +88,7 @@ impl Render for JsonRender {
             ui.clip_rect(),
             scroll.state.clamped_offset().y,
             scroll.content_size.y,
+            &mut self.rail,
         );
         let scrolled = scroll.state.clamped_offset().y;
 
@@ -222,7 +224,7 @@ impl Identity for JsonConfigure {
 impl crate::configure::Configure for JsonConfigure {}
 impl RenderConfigure for JsonConfigure {
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
-        Some(Box::new(JsonRender { parsed: None }))
+        Some(Box::new(JsonRender { parsed: None, rail: Default::default() }))
     }
 
     /// The tree is built from `View::source`, so the shell has to hand it over.

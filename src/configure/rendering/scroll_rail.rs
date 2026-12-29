@@ -17,28 +17,30 @@
 
 use crate::app::view::{scroll_look, viewer_scroll};
 
-/// Where a pending offset for one view is kept between frames.
+/// The offset a drag on a view's rail asked for, spent by that view's area on the next frame.
 ///
-/// From the caller's salt alone, not from the `Ui`: the bar is drawn from the *child* ui the area
-/// hands back, while the area itself is built from the parent — two different scope ids, and a key
-/// built from the ui silently never matched (the bar drew, the drag was recorded, and the next frame
-/// looked for it somewhere else). Two views of the same kind share the salt they already share: the
-/// `ScrollArea`'s own `id_salt`, which is also all egui uses to tell them apart.
-// egui 0.37 deprecated `Id::new` in favour of `IdSalt`, but an `IdSalt` only salts a *parent*
-// id — and the two halves of this rail (the area, and the child ui that draws the bar) have
-// different parents. One id made from the name is what is wanted here.
-#[allow(deprecated)]
-fn pending_key(salt: &str) -> egui::Id {
-    egui::Id::new(("rail-offset", salt))
+/// It lives in the renderer instance, so one file's drag never reaches another's view and a
+/// configuration switch discards a request nobody can spend any more.
+#[derive(Default)]
+pub(crate) struct Pending(Option<f32>);
+
+impl Pending {
+    fn take(&mut self) -> Option<f32> {
+        self.0.take()
+    }
+
+    fn ask(&mut self, offset: f32) {
+        self.0 = Some(offset);
+    }
 }
 
 /// The scroll area for one of these views: no egui bar, and last frame's rail drag applied.
 ///
 /// `area` is the caller's `ScrollArea` (vertical, or both, with its own `id_salt`); this only
 /// turns off the bar egui would draw and spends a drag that was queued last frame.
-pub(crate) fn area(ui: &egui::Ui, salt: &str, area: egui::ScrollArea) -> egui::ScrollArea {
+pub(crate) fn area(area: egui::ScrollArea, pending: &mut Pending) -> egui::ScrollArea {
     let area = area.scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden);
-    match ui.ctx().data_mut(|data| data.remove_temp::<f32>(pending_key(salt))) {
+    match pending.take() {
         Some(offset) => area.vertical_scroll_offset(offset),
         None => area,
     }
@@ -56,7 +58,10 @@ pub(crate) fn reachable(content: f32, viewport: f32) -> Option<f32> {
 /// Markdown page drawn without wrapping is wider than its window, so the area's own rect — and
 /// `inner_rect` with it — runs off the right edge, and a bar placed there is a bar nobody sees
 /// (that was the first version). The caller passes the visible rect instead.
-pub(crate) fn show(ui: &mut egui::Ui, salt: &str, viewport: egui::Rect, offset: f32, content: f32) {
+pub(crate) fn show(
+    ui: &mut egui::Ui, salt: &str, viewport: egui::Rect, offset: f32, content: f32,
+    pending: &mut Pending,
+) {
     // Never outside the window: an unwrapped Markdown page's column is wider than the screen, and
     // whatever rect the caller has, the bar has to land where a reader can see and grab it.
     let rect = viewport.intersect(ui.ctx().content_rect());
@@ -77,7 +82,7 @@ pub(crate) fn show(ui: &mut egui::Ui, salt: &str, viewport: egui::Rect, offset: 
     let answer = viewer_scroll::draw(ui, &painter, rect, offset, max, fraction, width);
     ui.set_clip_rect(clip);
     if let viewer_scroll::Drag::Offset(wanted) = answer {
-        ui.ctx().data_mut(|data| data.insert_temp(pending_key(salt), wanted.clamp(0.0, max)));
+        pending.ask(wanted.clamp(0.0, max));
         ui.ctx().request_repaint();
     }
 }
@@ -109,11 +114,13 @@ mod tests {
         let ctx = egui::Context::default();
         let screen = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(400.0, 300.0));
         let grab = egui::pos2(399.0, 150.0);
+        let mut pending = Pending::default();
 
-        let frame = |events: Vec<egui::Event>| {
+        let mut frame = |events: Vec<egui::Event>| {
             let mut input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
             input.events = events;
-            let mut out = ctx.run_ui(input, |ui| show(ui, "test", screen, 0.0, 3_000.0));
+            let mut out =
+                ctx.run_ui(input, |ui| show(ui, "test", screen, 0.0, 3_000.0, &mut pending));
             out.textures_delta.clear();
         };
 
@@ -129,7 +136,7 @@ mod tests {
         ]);
         frame(vec![egui::Event::PointerMoved(egui::pos2(399.0, 190.0))]);
 
-        let asked = ctx.data(|data| data.get_temp::<f32>(pending_key("test")));
+        let asked = pending.take();
         assert!(
             asked.is_some_and(|offset| offset > 0.0),
             "pulling the bar down must ask the area to scroll, got {asked:?}"
@@ -145,15 +152,16 @@ mod tests {
         let ctx = egui::Context::default();
         let screen = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(400.0, 300.0));
         assert!(reachable(3_000.0, screen.height()).is_some(), "the area can scroll at all");
-        ctx.data_mut(|data| data.insert_temp(pending_key("spent"), 123.0));
+        let mut pending = Pending::default();
+        pending.ask(123.0);
         let mut out =
             ctx.run_ui(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ui| {
-                area(ui, "spent", egui::ScrollArea::vertical())
+                area(egui::ScrollArea::vertical(), &mut pending)
                     .auto_shrink([false, false])
                     .show(ui, |ui| ui.add_space(3_000.0));
             });
         out.textures_delta.clear();
-        let left = ctx.data(|data| data.get_temp::<f32>(pending_key("spent")));
+        let left = pending.take();
         assert_eq!(left, None, "the area did not take the offset the bar queued");
     }
 }

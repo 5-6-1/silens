@@ -59,9 +59,8 @@ impl Render for CsvRender {
         let scrolled;
         {
             let mut area = super::super::scroll_rail::area(
-                ui,
-                "csv-view",
                 egui::ScrollArea::vertical().id_salt("csv-view"),
+                &mut self.rail,
             );
             if pending {
                 area = area.vertical_scroll_offset(offset);
@@ -320,6 +319,7 @@ impl Render for CsvRender {
                 ui.clip_rect(),
                 scroll.state.clamped_offset().y,
                 scroll.content_size.y,
+                &mut self.rail,
             );
             scrolled = scroll.state.clamped_offset().y;
         }

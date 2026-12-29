@@ -28,6 +28,8 @@ pub struct MarkdownRender {
     pub(super) blocks: blocks_cache::Blocks,
     /// The language fields of fences on this page: buffers, focus hand-back and committed edits.
     code_rows: flow_code_row::CodeRows,
+    /// The offset a drag on this page's rail asked for.
+    rail: super::scroll_rail::Pending,
 }
 
 impl MarkdownRender {
@@ -43,6 +45,7 @@ impl MarkdownRender {
             page: page::Page::new(),
             blocks: blocks_cache::Blocks::new(),
             code_rows: Default::default(),
+            rail: Default::default(),
         }
     }
 
@@ -153,9 +156,8 @@ impl Render for MarkdownRender {
         // on the edge of what is on screen.
         let visible = ui.clip_rect();
         let mut area = super::scroll_rail::area(
-            ui,
-            "markdown-view",
             egui::ScrollArea::vertical().id_salt("markdown-view"),
+            &mut self.rail,
         );
         if pending {
             area = area.vertical_scroll_offset(offset);
@@ -285,6 +287,7 @@ impl Render for MarkdownRender {
                 visible,
                 scroll.state.clamped_offset().y,
                 scroll.content_size.y,
+                &mut self.rail,
             );
             scrolled = scroll.state.clamped_offset().y;
         });

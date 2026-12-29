@@ -35,6 +35,8 @@ pub struct CsvRender {
     focus: bool,
     /// The parse is the expensive part of a frame: keep it until the text changes.
     parsed: Option<(u64, Vec<Vec<String>>)>,
+    /// The offset a drag on this view's rail asked for.
+    rail: super::scroll_rail::Pending,
 }
 
 /// Height of the header row: a fixed number, so the first data row sits where it always did.
@@ -97,6 +99,7 @@ impl RenderConfigure for CsvConfigure {
             measured: None,
             focus: false,
             parsed: None,
+            rail: Default::default(),
         }))
     }
 

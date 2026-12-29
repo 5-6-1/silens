@@ -23,6 +23,8 @@ pub struct ImageRender {
     drawn_at: f32,
     /// The `bytes://` URI for a suffix `egui_extras` refuses by name, made once per picture.
     bytes: Option<String>,
+    /// The offset a drag on this view's rail asked for.
+    rail: super::scroll_rail::Pending,
 }
 
 impl Render for ImageRender {
@@ -87,9 +89,8 @@ impl ImageRender {
         super::zoom_row::row(ui, view, zoom * 100.0, width_air);
 
         let mut area = super::scroll_rail::area(
-            ui,
-            "image-view",
             egui::ScrollArea::both().id_salt("image-view"),
+            &mut self.rail,
         );
         if pending {
             area = area.vertical_scroll_offset(offset);
@@ -142,6 +143,7 @@ impl ImageRender {
             ui.clip_rect(),
             scroll.state.clamped_offset().y,
             scroll.content_size.y,
+            &mut self.rail,
         );
         view.scroll_offset = scroll.state.clamped_offset().y;
         view.reached_end = true;

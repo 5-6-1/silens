@@ -39,6 +39,8 @@ pub struct HexRender {
     focus: Option<u64>,
     /// The column the drag started in: it decides whether a copy says `41 42` or `AB`.
     spelling: Column,
+    /// The offset a drag on this view's rail asked for.
+    rail: super::scroll_rail::Pending,
 }
 
 impl HexRender {
@@ -99,9 +101,8 @@ impl Render for HexRender {
         let content = wanted + RAIL_GUTTER;
         super::centred::column(ui, content, super::centred::AIR, |ui| {
             let mut area = super::scroll_rail::area(
-                ui,
-                "hex-view",
                 egui::ScrollArea::both().id_salt("hex-view"),
+                &mut self.rail,
             );
             if view.scroll_pending {
                 area = area.vertical_scroll_offset(view.scroll_offset);
@@ -219,6 +220,7 @@ impl Render for HexRender {
                 ui.clip_rect(),
                 scroll.state.clamped_offset().y,
                 scroll.content_size.y,
+                &mut self.rail,
             );
             next = scroll.state.clamped_offset().y;
         });

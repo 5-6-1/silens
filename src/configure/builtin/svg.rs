@@ -20,6 +20,8 @@ pub struct SvgRender {
     /// what it means for every other picture: one pixel of the file to one point on the screen.
     /// Without it the raster was always as wide as the panel, and `原始大小` could not be truthful.
     natural: Option<(std::path::PathBuf, egui::Vec2)>,
+    /// The offset a drag on this view's rail asked for.
+    rail: super::scroll_rail::Pending,
 }
 
 /// The width the rasteriser is asked for: the viewport at the requested zoom, with a floor so
@@ -79,9 +81,8 @@ impl Render for SvgRender {
                 .rect
             };
             let mut area = super::scroll_rail::area(
-                ui,
-                "svg-view",
                 egui::ScrollArea::both().id_salt("svg-view"),
+                &mut self.rail,
             );
             if pending {
                 area = area.vertical_scroll_offset(offset);
@@ -139,6 +140,7 @@ impl Render for SvgRender {
                 ui.clip_rect(),
                 scroll.state.clamped_offset().y,
                 scroll.content_size.y,
+                &mut self.rail,
             );
             scrolled = scroll.state.clamped_offset().y;
         }
@@ -246,7 +248,7 @@ impl Identity for SvgConfigure {
 impl crate::configure::Configure for SvgConfigure {}
 impl RenderConfigure for SvgConfigure {
     fn render(&self, _doc: &Document) -> Option<Box<dyn Render>> {
-        Some(Box::new(SvgRender { natural: None }))
+        Some(Box::new(SvgRender { natural: None, rail: Default::default() }))
     }
 
     fn opens_rendered(&self) -> bool {
