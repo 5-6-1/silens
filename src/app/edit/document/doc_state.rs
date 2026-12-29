@@ -1,5 +1,6 @@
 //! Change counters and mapped-file handles on [`Doc`].
 
+use super::doc_tool::TRACKED_VERSIONS;
 use super::{Body, Doc, Mapped};
 
 impl Doc {
@@ -10,6 +11,13 @@ impl Doc {
 
     pub(crate) fn touch(&mut self) {
         self.revision = self.revision.wrapping_add(1);
+        if let Body::Rope(editor) = &self.body {
+            let snapshot = editor.snapshot();
+            self.versions.push_back((self.revision, snapshot));
+            while self.versions.len() > TRACKED_VERSIONS {
+                self.versions.pop_front();
+            }
+        }
     }
 
     pub(crate) fn mapped_arc(&self) -> Option<std::sync::Arc<Mapped>> {
@@ -27,3 +35,19 @@ impl Doc {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "doc_tests.rs"]
+mod doc_tests;
+
+#[cfg(test)]
+#[path = "doc_lsp_tests.rs"]
+mod doc_lsp_tests;
+
+#[cfg(test)]
+#[path = "doc_tool_tests.rs"]
+mod doc_tool_tests;
+
+#[cfg(test)]
+#[path = "doc_ime_tests.rs"]
+mod ime_tests;

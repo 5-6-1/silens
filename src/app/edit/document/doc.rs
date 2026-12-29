@@ -5,6 +5,7 @@
 //! [`Editor::line_col`] returns rope byte columns, so do not mix the two.
 
 use std::borrow::Cow;
+use std::collections::VecDeque;
 use std::path::Path;
 
 use super::editor_model::Editor;
@@ -22,6 +23,8 @@ pub(crate) struct Doc {
     caret: usize,
     anchor: Option<usize>,
     revision: u64,
+    /// Recent versions for mapping edits that were computed against an older snapshot.
+    versions: VecDeque<(u64, text::BufferSnapshot)>,
 }
 
 impl Doc {
@@ -30,7 +33,15 @@ impl Doc {
     }
 
     fn wrap(editor: Editor, encoding: &'static str) -> Self {
-        Self { body: Body::Rope(Box::new(editor)), encoding, caret: 0, anchor: None, revision: 0 }
+        let versions = VecDeque::from([(0, editor.snapshot())]);
+        Self {
+            body: Body::Rope(Box::new(editor)),
+            encoding,
+            caret: 0,
+            anchor: None,
+            revision: 0,
+            versions,
+        }
     }
 
     pub(crate) fn from_rope(rope: text::Rope, encoding: &'static str) -> Self {
@@ -53,6 +64,7 @@ impl Doc {
             caret: 0,
             anchor: None,
             revision: 0,
+            versions: VecDeque::new(),
         }
     }
 
@@ -324,14 +336,5 @@ mod doc_invariants;
 #[path = "doc_state.rs"]
 mod doc_state;
 
-#[cfg(test)]
-#[path = "doc_tests.rs"]
-mod doc_tests;
-
-#[cfg(test)]
-#[path = "doc_lsp_tests.rs"]
-mod doc_lsp_tests;
-
-#[cfg(test)]
-#[path = "doc_ime_tests.rs"]
-mod ime_tests;
+#[path = "doc_tool.rs"]
+mod doc_tool;

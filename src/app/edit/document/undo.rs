@@ -181,6 +181,24 @@ impl Editor {
         self.composition = None;
     }
 
+    /// Replace several disjoint byte ranges as one command: one buffer transaction, one undo
+    /// entry. Inside an open explicit session the batch joins that session instead.
+    pub(crate) fn replace_many_alone(&mut self, edits: &[(usize, usize, &str)]) {
+        let Some((first_from, _, first_text)) = edits.first() else {
+            return;
+        };
+        if self.group != Group::Explicit {
+            self.break_auto();
+        }
+        let batch: Vec<(std::ops::Range<usize>, String)> =
+            edits.iter().map(|(from, to, text)| (*from..*to, (*text).to_owned())).collect();
+        self.buffer.edit(batch);
+        self.changed = true;
+        self.caret = first_from + first_text.len();
+        self.anchor = None;
+        self.composition = None;
+    }
+
     fn clamp_range(&self, range: (usize, usize)) -> (usize, usize) {
         let len = self.len();
         let start = range.0.min(len);

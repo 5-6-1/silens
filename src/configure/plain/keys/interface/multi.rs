@@ -158,45 +158,11 @@ fn each_any(
 
 /// Replace every cursor range with its own text as one undoable command.
 ///
-/// Language servers hand a rename or refactor back as ranges against one document snapshot. They
-/// run through the same bottom-up cursor walk as typing at several cursors, but the positions
-/// come from the server instead of [`extras`] and each may carry a different replacement. No extra
-/// cursors are read or left behind: after the batch the caret rests after the first replacement.
+/// Language-driven batch replacements go through the document tool, which validates the whole
+/// batch before writing and applies it as one undo step.
+#[allow(dead_code)] // Existing plain-key callers still use it; it now delegates to the document tool.
 pub(crate) fn replace_many(doc: &mut Doc, edits: &[(usize, usize, String)]) -> bool {
-    let len = doc.len();
-    let mut clean: Vec<(usize, usize, String)> = edits
-        .iter()
-        .filter_map(|(from, to, text)| {
-            let start = (*from).min(len);
-            let end = (*to).min(len).max(start);
-            (start != end || !text.is_empty()).then(|| (start, end, text.clone()))
-        })
-        .collect();
-    if clean.is_empty() {
-        return false;
-    }
-    clean.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
-    if clean.windows(2).any(|pair| pair[0].1 > pair[1].0) {
-        return false;
-    }
-    let pairs: Vec<(usize, usize)> = clean.iter().map(|(from, to, _)| (*from, *to)).collect();
-    let opened = !doc.session_open();
-    doc.session(true);
-    let landed = serve(doc, &pairs, |doc, from, to, index| {
-        let text = &clean[index].2;
-        doc.replace_range(from, to, text);
-        Some((from, text.len()))
-    });
-    if opened {
-        doc.session(false);
-    }
-    let Some(landed) = landed else {
-        return false;
-    };
-    if let Some(first) = landed.first() {
-        doc.move_caret(first.to().min(doc.len()), false);
-    }
-    true
+    doc.apply_lsp_edits(edits)
 }
 
 /// Type `text` at every cursor. `false` when there is only the one the buffer owns.

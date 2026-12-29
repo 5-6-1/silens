@@ -1,5 +1,6 @@
 //! Text-changing operations on [`Doc`], and the revision every layout cache watches.
 
+use super::doc_tool::TextEdit;
 use super::{Body, Doc};
 
 impl Doc {
@@ -18,16 +19,29 @@ impl Doc {
         self.touch();
     }
 
-    /// Replace several byte ranges as one undo step, through the multi-cursor edit walk.
+    /// Replace several byte ranges as one undo step, through the document tool.
     pub(crate) fn apply_lsp_edits(&mut self, edits: &[(usize, usize, String)]) -> bool {
         if !matches!(&self.body, Body::Rope(_)) {
             return false;
         }
-        let changed = crate::configure::plain::keys::multi::replace_many(self, edits);
-        if changed {
-            self.touch();
+        let len = self.len();
+        let mut clean: Vec<TextEdit> = edits
+            .iter()
+            .filter_map(|(from, to, text)| {
+                let start = (*from).min(len);
+                let end = (*to).min(len).max(start);
+                (start != end || !text.is_empty()).then(|| TextEdit::new(start, end, text.clone()))
+            })
+            .collect();
+        if clean.is_empty() {
+            return false;
         }
-        changed
+        clean.sort_by(|a, b| a.from.cmp(&b.from).then(a.to.cmp(&b.to)));
+        if clean.windows(2).any(|pair| pair[0].to > pair[1].from) {
+            return false;
+        }
+        let before = self.version();
+        matches!(self.commit(before, &clean), Ok(after) if after != before)
     }
 
     pub(crate) fn backspace(&mut self) {
