@@ -1,6 +1,6 @@
 //! The keyboard, the clipboard, and the IME: everything that types into a document.
 
-use crate::app::doc::Doc;
+use crate::app::doc::{Doc, TextEdit};
 // The canvas is the geometry a click resolves against; it lives in `viewer_hit`.
 pub(crate) use crate::app::view::viewer_hit::Canvas;
 
@@ -50,7 +50,7 @@ pub(crate) fn clipboard(ui: &egui::Ui, doc: &mut Doc, editable: bool) -> bool {
         ui.ctx().copy_text(text);
         if cut {
             if let Some((from, to)) = doc.selection() {
-                doc.replace_range(from, to, "");
+                let _ = doc.commit_current(&[TextEdit::new(from, to, "")]);
             }
             changed = true;
         }

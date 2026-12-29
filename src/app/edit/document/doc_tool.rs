@@ -189,4 +189,29 @@ impl Doc {
         let version = self.version();
         self.commit(version, edits)
     }
+
+    /// Run one finite editing command so that every commit inside it is one undo step.
+    ///
+    /// The tool owns the grouping: callers state the command's extent and never open or close
+    /// undo sessions themselves. A session already open around the call stays open, so a
+    /// command nested inside a longer editing session only joins it.
+    pub(crate) fn command<R>(&mut self, run: impl FnOnce(&mut Doc) -> R) -> R {
+        let opened = !self.session_open();
+        if opened {
+            self.session(true);
+        }
+        let result = run(self);
+        if opened {
+            self.session(false);
+        }
+        result
+    }
+
+    /// End the current undo group and start a new one, so the next undo stops here.
+    pub(crate) fn checkpoint(&mut self) {
+        if let Body::Rope(editor) = &mut self.body {
+            editor.session(false);
+            editor.session(true);
+        }
+    }
 }

@@ -17,6 +17,7 @@ use super::doc::Doc;
 use super::helix::{Helix, Key, Mode, Range};
 use super::helix_register::Registers;
 use super::helix_run::set_message;
+use crate::app::doc::TextEdit;
 
 /// How a named key is written into a register, hx's `<Esc>` spelling.
 const ESCAPE: &str = "<Esc>";
@@ -86,7 +87,7 @@ fn replay(doc: &mut Doc, helix: &mut Helix, keys: &[Key]) {
         {
             let at = helix.range.to();
             let mut buf = [0u8; 4];
-            doc.replace_range(at, at, ch.encode_utf8(&mut buf));
+            let _ = doc.commit_current(&[TextEdit::new(at, at, ch.encode_utf8(&mut buf))]);
             helix.range = Range::point(at + ch.len_utf8());
             continue;
         }

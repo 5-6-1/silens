@@ -13,6 +13,7 @@
 use super::doc::Doc;
 use super::helix::Range;
 use super::helix_word::{WordMotionTarget, word_move};
+use crate::app::doc::TextEdit;
 use egui::{Context, Key, Modifiers};
 
 /// Handle one of hx's insert-mode keys, and say whether it was one.
@@ -76,7 +77,7 @@ fn word_backward(ctx: &Context, doc: &mut Doc) -> bool {
         if start >= at {
             return Some((at, 0));
         }
-        doc.replace_range(start, at, "");
+        let _ = doc.commit_current(&[TextEdit::new(start, at, "")]);
         Some((start, 0))
     })
 }
@@ -89,7 +90,7 @@ fn word_forward(ctx: &Context, doc: &mut Doc) -> bool {
         if end <= at {
             return Some((at, 0));
         }
-        doc.replace_range(at, end, "");
+        let _ = doc.commit_current(&[TextEdit::new(at, end, "")]);
         Some((at, 0))
     })
 }
@@ -114,7 +115,7 @@ fn kill_to_line_start(ctx: &Context, doc: &mut Doc) -> bool {
         if head >= at {
             return Some((at, 0));
         }
-        doc.replace_range(head, at, "");
+        let _ = doc.commit_current(&[TextEdit::new(head, at, "")]);
         Some((head, 0))
     })
 }
@@ -131,7 +132,7 @@ fn kill_to_line_end(ctx: &Context, doc: &mut Doc) -> bool {
         if end <= at {
             return Some((at, 0));
         }
-        doc.replace_range(at, end, "");
+        let _ = doc.commit_current(&[TextEdit::new(at, end, "")]);
         Some((at, 0))
     })
 }
@@ -143,7 +144,7 @@ fn char_backward(ctx: &Context, doc: &mut Doc) -> bool {
         if start >= at {
             return Some((at, 0));
         }
-        doc.replace_range(start, at, "");
+        let _ = doc.commit_current(&[TextEdit::new(start, at, "")]);
         Some((start, 0))
     })
 }
@@ -155,7 +156,7 @@ fn char_forward(ctx: &Context, doc: &mut Doc) -> bool {
         if end <= at {
             return Some((at, 0));
         }
-        doc.replace_range(at, end, "");
+        let _ = doc.commit_current(&[TextEdit::new(at, end, "")]);
         Some((at, 0))
     })
 }
@@ -207,7 +208,7 @@ pub(crate) fn insert_register(ctx: &Context, doc: &mut Doc, name: char) -> bool 
     }
     let _ = super::helix_insert::at_every_selection(ctx, doc, &mut |doc, at| {
         let at = at.min(doc.len());
-        doc.replace_range(at, at, &text);
+        let _ = doc.commit_current(&[TextEdit::new(at, at, text.as_str())]);
         Some((at, text.len()))
     });
     true
@@ -216,7 +217,6 @@ pub(crate) fn insert_register(ctx: &Context, doc: &mut Doc, name: char) -> bool 
 /// `commit_undo_checkpoint`: end the open undo group and start a new one, so the next `u` stops
 /// here instead of undoing the whole insert session.
 fn checkpoint(doc: &mut Doc) -> bool {
-    doc.session(false);
-    doc.session(true);
+    doc.checkpoint();
     true
 }

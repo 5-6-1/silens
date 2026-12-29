@@ -6,12 +6,13 @@
 //! selections from the bottom of the file up (an edit below never moves a selection above it),
 //! apply the same edit at each, and hand the new positions back to the translator.
 //!
-//! The edits are written with `Doc::replace_range` rather than the single-caret helpers, so the
-//! new positions follow from the byte counts instead of from where the one document caret happens
-//! to land.
+//! The edits go through the document tool's `commit_current`, inside the undo session the
+//! insert command opened, so the new positions follow from the byte counts while every keystroke
+//! joins the command's single history entry.
 
 use super::doc::Doc;
 use super::helix::{Helix, Mode, Range};
+use crate::app::doc::TextEdit;
 use egui::Context;
 
 fn read(ctx: &Context) -> Helix {
@@ -101,7 +102,7 @@ pub(crate) fn repeat(ctx: &Context, doc: &mut Doc) -> bool {
     super::helix_multi::apply(doc, super::helix_step::Step::Insert(kind), &mut state, &[]);
     if !typing(ctx, doc, &text) {
         let at = state.range.to().min(doc.len());
-        doc.replace_range(at, at, &text);
+        let _ = doc.commit_current(&[TextEdit::new(at, at, text.as_str())]);
         state.range = Range::point(at + text.len());
         super::helix_apply::sync(doc, state.range);
     }
@@ -135,7 +136,7 @@ pub(crate) fn typing(ctx: &Context, doc: &mut Doc, text: &str) -> bool {
         if std::env::var_os("SILENS_INSERT_LOG").is_some() {
             eprintln!("[insert] typing at={at} len={} text={text:?}", doc.len());
         }
-        doc.replace_range(at, at, &text);
+        let _ = doc.commit_current(&[TextEdit::new(at, at, text.as_str())]);
         Some((at, text.len()))
     })
 }
@@ -148,7 +149,7 @@ pub(crate) fn backspace(ctx: &Context, doc: &mut Doc) -> bool {
         if start == at {
             return Some((at, 0));
         }
-        doc.replace_range(start, at, "");
+        let _ = doc.commit_current(&[TextEdit::new(start, at, "")]);
         Some((start, 0))
     })
 }
@@ -161,7 +162,7 @@ pub(crate) fn delete(ctx: &Context, doc: &mut Doc) -> bool {
         if end == at {
             return Some((at, 0));
         }
-        doc.replace_range(at, end, "");
+        let _ = doc.commit_current(&[TextEdit::new(at, end, "")]);
         Some((at, 0))
     })
 }
@@ -171,10 +172,9 @@ pub(crate) fn enter(ctx: &Context, doc: &mut Doc, indent: Option<&str>) -> bool 
     let unit = indent.unwrap_or("").to_owned();
     each(ctx, doc, &mut |doc, at| {
         let at = at.min(doc.len());
-        doc.replace_range(at, at, "\n");
-        if !unit.is_empty() {
-            doc.replace_range(at + 1, at + 1, &unit);
-        }
+        let mut inserted = String::from("\n");
+        inserted.push_str(&unit);
+        let _ = doc.commit_current(&[TextEdit::new(at, at, inserted)]);
         Some((at, 1 + unit.len()))
     })
 }
@@ -186,7 +186,7 @@ pub(crate) fn unit(ctx: &Context, doc: &mut Doc, indent: Option<&str>) -> bool {
     let unit = indent.unwrap_or(super::helix_indent::unit_for(None)).to_owned();
     at_every_selection(ctx, doc, &mut |doc, at| {
         let at = at.min(doc.len());
-        doc.replace_range(at, at, &unit);
+        let _ = doc.commit_current(&[TextEdit::new(at, at, unit.as_str())]);
         Some((at, unit.len()))
     })
 }

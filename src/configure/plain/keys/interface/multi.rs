@@ -11,6 +11,7 @@
 
 use super::doc::Doc;
 use super::helix::Range;
+use crate::app::doc::TextEdit;
 use egui::Context;
 
 fn id() -> egui::Id {
@@ -171,7 +172,7 @@ pub(crate) fn type_text(ctx: &Context, doc: &mut Doc, text: &str) -> bool {
     each(ctx, doc, |doc, from, to| {
         let from = from.min(doc.len());
         let to = to.min(doc.len()).max(from);
-        doc.replace_range(from, to, &text);
+        let _ = doc.commit_current(&[TextEdit::new(from, to, text.as_str())]);
         Some((from, text.len()))
     })
 }
@@ -182,7 +183,7 @@ pub(crate) fn type_text_all(ctx: &Context, doc: &mut Doc, text: &str) -> bool {
     each_any(ctx, doc, true, &mut |doc, from, to| {
         let from = from.min(doc.len());
         let to = to.min(doc.len()).max(from);
-        doc.replace_range(from, to, &text);
+        let _ = doc.commit_current(&[TextEdit::new(from, to, text.as_str())]);
         Some((from, text.len()))
     })
 }
@@ -192,7 +193,7 @@ pub(crate) fn backspace(ctx: &Context, doc: &mut Doc) -> bool {
         if from < to {
             let from = from.min(doc.len());
             let to = to.min(doc.len());
-            doc.replace_range(from, to, "");
+            let _ = doc.commit_current(&[TextEdit::new(from, to, "")]);
             return Some((from, 0));
         }
         let at = from.min(doc.len());
@@ -200,7 +201,7 @@ pub(crate) fn backspace(ctx: &Context, doc: &mut Doc) -> bool {
         if start == at {
             return Some((at, 0));
         }
-        doc.replace_range(start, at, "");
+        let _ = doc.commit_current(&[TextEdit::new(start, at, "")]);
         Some((start, 0))
     })
 }
@@ -211,7 +212,7 @@ pub(crate) fn backspace_all(ctx: &Context, doc: &mut Doc) -> bool {
         if from < to {
             let from = from.min(doc.len());
             let to = to.min(doc.len());
-            doc.replace_range(from, to, "");
+            let _ = doc.commit_current(&[TextEdit::new(from, to, "")]);
             return Some((from, 0));
         }
         let at = from.min(doc.len());
@@ -219,7 +220,7 @@ pub(crate) fn backspace_all(ctx: &Context, doc: &mut Doc) -> bool {
         if start == at {
             return Some((at, 0));
         }
-        doc.replace_range(start, at, "");
+        let _ = doc.commit_current(&[TextEdit::new(start, at, "")]);
         Some((start, 0))
     })
 }
@@ -229,7 +230,7 @@ pub(crate) fn delete(ctx: &Context, doc: &mut Doc) -> bool {
         if from < to {
             let from = from.min(doc.len());
             let to = to.min(doc.len());
-            doc.replace_range(from, to, "");
+            let _ = doc.commit_current(&[TextEdit::new(from, to, "")]);
             return Some((from, 0));
         }
         let at = from.min(doc.len());
@@ -237,7 +238,7 @@ pub(crate) fn delete(ctx: &Context, doc: &mut Doc) -> bool {
         if end == at {
             return Some((at, 0));
         }
-        doc.replace_range(at, end, "");
+        let _ = doc.commit_current(&[TextEdit::new(at, end, "")]);
         Some((at, 0))
     })
 }
@@ -248,7 +249,7 @@ pub(crate) fn delete_all(ctx: &Context, doc: &mut Doc) -> bool {
         if from < to {
             let from = from.min(doc.len());
             let to = to.min(doc.len());
-            doc.replace_range(from, to, "");
+            let _ = doc.commit_current(&[TextEdit::new(from, to, "")]);
             return Some((from, 0));
         }
         let at = from.min(doc.len());
@@ -256,7 +257,7 @@ pub(crate) fn delete_all(ctx: &Context, doc: &mut Doc) -> bool {
         if end == at {
             return Some((at, 0));
         }
-        doc.replace_range(at, end, "");
+        let _ = doc.commit_current(&[TextEdit::new(at, end, "")]);
         Some((at, 0))
     })
 }
@@ -265,7 +266,7 @@ pub(crate) fn enter(ctx: &Context, doc: &mut Doc) -> bool {
     each(ctx, doc, |doc, from, to| {
         let from = from.min(doc.len());
         let to = to.min(doc.len()).max(from);
-        doc.replace_range(from, to, "\n");
+        let _ = doc.commit_current(&[TextEdit::new(from, to, "\n")]);
         Some((from, 1))
     })
 }

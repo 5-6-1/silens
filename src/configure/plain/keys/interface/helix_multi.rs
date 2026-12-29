@@ -38,8 +38,12 @@ fn writes(step: &Step) -> bool {
 }
 
 pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, paste: &[String]) -> Done {
-    // One command, one history entry. A step that enters insert mode keeps the session open until
+    // One command, one history entry. Finite commands run inside the document tool's own
+    // command scope; only steps that enter insert mode keep a session open across keys until
     // `Esc` closes it, which is what makes `c…Esc` a single step.
+    if writes(&step) && !enters_insert_mode(&step) {
+        return doc.command(|doc| dispatch(doc, step, helix, paste));
+    }
     let batched = writes(&step);
     if batched {
         doc.session(true);
@@ -49,6 +53,11 @@ pub(crate) fn apply(doc: &mut Doc, step: Step, helix: &mut Helix, paste: &[Strin
         doc.session(false);
     }
     done
+}
+
+/// Steps whose undo session has to outlive this call because insert mode continues after it.
+fn enters_insert_mode(step: &Step) -> bool {
+    matches!(step, Step::Insert(_) | Step::Change | Step::ChangeNoyank)
 }
 
 fn dispatch(doc: &mut Doc, step: Step, helix: &mut Helix, paste: &[String]) -> Done {

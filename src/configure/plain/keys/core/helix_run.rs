@@ -196,10 +196,9 @@ fn read_rest(
         // A prompt that writes — `ms(`, `>`, `s…Enter` — must be ONE history entry, the way hx
         // wraps a command in one transaction. `ms(` inserts the two brackets separately, so
         // without this it took two `u` presses to get back, which reads as "undo is random".
-        doc.session(true);
-        let done =
-            super::helix_gate::document_keys(ctx, doc, &mut state, &keys, chords.drop_matching);
-        doc.session(false);
+        let done = doc.command(|doc| {
+            super::helix_gate::document_keys(ctx, doc, &mut state, &keys, chords.drop_matching)
+        });
         if let Some(done) = done {
             return done;
         }
