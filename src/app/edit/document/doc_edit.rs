@@ -4,6 +4,8 @@ use super::doc_tool::TextEdit;
 use super::{Body, Doc};
 
 impl Doc {
+    /// Seeds text in tests; production edits go through the document tool.
+    #[cfg(test)]
     pub(crate) fn insert(&mut self, text: &str) {
         if let Body::Rope(editor) = &mut self.body {
             editor.insert(text);

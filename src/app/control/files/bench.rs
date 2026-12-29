@@ -187,7 +187,8 @@ fn document_phase(ctx: &egui::Context, path: &std::path::Path) {
         let end = doc.line_count().saturating_sub(1);
         let column = doc.line_text(end).chars().count();
         doc.move_caret(doc.index_of(end, column), false);
-        doc.insert("x");
+        let end = doc.caret();
+        let _ = doc.commit_typing(crate::app::doc::TextEdit::new(end, end, "x"));
     }
     let typing = started.elapsed() / 20;
 
