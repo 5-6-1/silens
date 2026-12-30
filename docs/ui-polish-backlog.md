@@ -70,7 +70,7 @@
 
 ### 6. 补全项展示结构化类型信息（进行中：`labelDetails` 三列切片已接入）
 
-**现状（2026-12-31 核对）**：已接入 LSP 标准的 `labelDetails` 结构化字段。`Completion`/`PopupItem` 分别保存 `label_detail` 与 `label_description`，解析和 resolve 合并都会更新它们；补全行改为按名称、签名/细节、类型说明三列对齐（`completion_columns.rs` 纯函数 + 行内等宽对齐）。没有 `labelDetails` 的服务仍按旧的 `label + detail` 单行降级，细节待做：旧式 `detail` 中的返回类型/参数尚未拆分规范化、超长列只做宽度上限未做省略号截断、真实 GUI 视觉复核未做。
+**现状（2026-12-31 核对）**：已接入 LSP 标准的 `labelDetails` 结构化字段。`Completion`/`PopupItem` 分别保存 `label_detail` 与 `label_description`，解析和 resolve 合并都会更新它们；补全行改为按名称、签名/细节、类型说明三列对齐（`completion_columns.rs` 纯函数 + 行内等宽对齐），超长列按显示宽度截断并以 `…` 结尾。没有 `labelDetails` 的服务仍按旧的 `label + detail` 单行降级，剩余待做：旧式 `detail` 中的返回类型/参数尚未拆分规范化、真实 GUI 视觉复核未做。
 
 - 每项都有明确列：名称、调用签名/参数、返回类型或类型说明。
 - 数据取自 LSP 的结构化字段并规范化，不靠标题字符串猜。

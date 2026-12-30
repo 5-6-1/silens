@@ -15,22 +15,33 @@ pub(super) fn popup_second_column(item: &PopupItem) -> String {
 pub(super) fn completion_row_text(
     item: &PopupItem, name_width: usize, detail_width: usize,
 ) -> String {
-    let second = popup_second_column(item);
+    let name = fit(&item.label, name_width);
+    let second = fit(&popup_second_column(item), detail_width);
     if second.is_empty() {
         return if item.label_description.is_empty() {
-            item.label.clone()
+            name
         } else {
-            format!("{:<name_width$}   {}", item.label, item.label_description)
+            format!("{name:<name_width$}   {}", fit(&item.label_description, 24))
         };
     }
     if item.label_description.is_empty() {
-        format!("{:<name_width$}   {second}", item.label)
+        format!("{name:<name_width$}   {second}")
     } else {
         format!(
             "{:<name_width$}   {second:<detail_width$}   {}",
-            item.label, item.label_description
+            name,
+            fit(&item.label_description, 24)
         )
     }
+}
+
+fn fit(text: &str, width: usize) -> String {
+    if text.chars().count() <= width {
+        return text.to_owned();
+    }
+    let mut out: String = text.chars().take(width.saturating_sub(1)).collect();
+    out.push('…');
+    out
 }
 
 #[cfg(test)]
@@ -55,6 +66,20 @@ mod tests {
             detail: "fn alpha() -> i32".into(),
             ..Default::default()
         };
-        assert_eq!(completion_row_text(&item, 8, 12), "alpha      fn alpha() -> i32");
+        assert_eq!(completion_row_text(&item, 8, 17), "alpha      fn alpha() -> i32");
+    }
+
+    #[test]
+    fn long_columns_end_with_an_ellipsis_instead_of_overflowing() {
+        let item = PopupItem {
+            label: "very_long_completion_name".into(),
+            label_detail: "(first: String, second: usize)".into(),
+            label_description: "some::deeply::nested::module::Type".into(),
+            ..Default::default()
+        };
+        assert_eq!(
+            completion_row_text(&item, 8, 12),
+            "very_lo…   (first: Str…   some::deeply::nested::m…"
+        );
     }
 }
