@@ -76,6 +76,13 @@ pub(crate) fn handle_keys(app: &mut App, ctx: &egui::Context) {
     if !shortcuts_allowed(app, ctx) {
         return;
     }
+    let owns_completion = app.lsp.owns_completion(app.active_path().as_deref());
+    // Helix insert completion (Ctrl-x) arrives as a cut; it belongs to the server when owned.
+    if owns_completion && keys::helix_insert_completion_chord(ctx) {
+        ctx.input_mut(|input| input.events.retain(|event| !matches!(event, egui::Event::Cut)));
+        ask(app, "textDocument/completion", Map::new());
+        return;
+    }
     let (command, shift, alt) =
         ctx.input(|i| (i.modifiers.command, i.modifiers.shift, i.modifiers.alt));
     let pressed = |key| ctx.input(|i| i.key_pressed(key));
@@ -106,7 +113,7 @@ pub(crate) fn handle_keys(app: &mut App, ctx: &egui::Context) {
     } else if command && pressed(egui::Key::K) {
         ask(app, "textDocument/hover", Map::new());
         consume(egui::Key::K);
-    } else if command && pressed(egui::Key::Space) {
+    } else if owns_completion && command && pressed(egui::Key::Space) {
         ask(app, "textDocument/completion", Map::new());
         consume(egui::Key::Space);
     } else if command && shift && pressed(egui::Key::I) {

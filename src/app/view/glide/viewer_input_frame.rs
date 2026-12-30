@@ -37,6 +37,7 @@ pub(crate) fn run(
     // key (`is_cut_command` asks for Ctrl with no shift). In insert mode that chord is hx's
     // completion, not the clipboard, so the event is taken here and the list is asked for.
     if settings.editable
+        && settings.complete.is_some()
         && super::helix_run::enabled(ui.ctx())
         && super::helix_run::current_mode(ui.ctx()) == super::helix::Mode::Insert
         && ui.input(|input| input.events.iter().any(|event| matches!(event, egui::Event::Cut)))

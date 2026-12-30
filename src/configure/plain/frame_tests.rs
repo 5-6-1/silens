@@ -36,7 +36,7 @@ fn a_frame_begin_builds_the_model_and_places_a_revealed_byte() {
                 key_mode: crate::settings::KeyMode::Normal,
                 editable: true,
                 overlay: None,
-                completing: false,
+                lsp_completion: false,
             },
         );
     });

@@ -74,9 +74,9 @@ impl Popup {
         }
     }
 
-    /// Close the local word list while a language-server completion owns the keyboard.
-    pub(crate) fn yield_to_server(&mut self, lsp_open: bool) {
-        if lsp_open {
+    /// Close the local word list while a configured language service owns completion.
+    pub(crate) fn yield_to_server(&mut self, lsp_owned: bool) {
+        if lsp_owned {
             self.close();
         }
     }

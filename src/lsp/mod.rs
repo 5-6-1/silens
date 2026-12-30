@@ -252,9 +252,19 @@ pub(crate) fn tick(app: &mut crate::App, ctx: &egui::Context, click: Option<usiz
 }
 
 impl LspHost {
-    /// Whether a server completion list currently owns the keyboard.
-    pub(crate) fn completing(&self) -> bool {
-        matches!(self.popup.as_ref().map(|popup| &popup.kind), Some(PopupKind::Completion))
+    /// Whether the language service owns completion for `path`.
+    ///
+    /// Ownership starts with the global switch and a configured command for the file's language,
+    /// not when a list or a ready server happens to exist. A server that is still starting,
+    /// indexing, awaiting approval, stopped or failed therefore keeps the local word list out:
+    /// turning the service off, or using a language without a configured command, is what
+    /// brings the local list back.
+    pub(crate) fn owns_completion(&self, path: Option<&Path>) -> bool {
+        if !self.config.enabled {
+            return false;
+        }
+        let Some(language) = path.and_then(config::language_of) else { return false };
+        self.config.command(language).is_some()
     }
 
     fn tick_is_urgent(&self) -> bool {

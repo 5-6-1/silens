@@ -18,7 +18,7 @@ fn inputs<'a>(
         keywords: "fn",
         diagnostics: &[],
         inlays: &[],
-        completing: false,
+        lsp_completion: false,
     }
 }
 
@@ -56,7 +56,7 @@ fn read_only_pages_keep_the_caret_but_offer_no_completion() {
     let mut input = inputs(&matches, &symbols, None);
     input.editable = false;
     input.read_only = true;
-    input.completing = true;
+    input.lsp_completion = true;
     input.highlight = None;
     input.wrap_on = false;
     input.indent = None;
@@ -70,14 +70,17 @@ fn read_only_pages_keep_the_caret_but_offer_no_completion() {
 }
 
 #[test]
-fn a_server_owned_completion_list_is_not_offered_twice() {
+fn a_language_service_owned_completion_list_is_not_offered_twice() {
     let matches = [];
     let symbols: Vec<String> = Vec::new();
     let mut view = crate::TabView::default();
     let mut input = inputs(&matches, &symbols, None);
-    input.completing = true;
+    input.lsp_completion = true;
     let settings = ViewSettings::assemble(&mut view, input);
     assert!(settings.editable);
     assert!(settings.caret);
-    assert!(settings.complete.is_none(), "the language tool already owns the list");
+    assert!(
+        settings.complete.is_none(),
+        "the language service owns completion before its list arrives"
+    );
 }

@@ -122,7 +122,8 @@ pub(crate) struct ViewInputs<'a> {
     pub(crate) keywords: &'static str,
     pub(crate) diagnostics: &'a [crate::lsp::Diagnostic],
     pub(crate) inlays: &'a [crate::lsp::LspInlayHint],
-    pub(crate) completing: bool,
+    /// Whether a configured language service owns completion for this document.
+    pub(crate) lsp_completion: bool,
 }
 
 /// The copied inputs for one text frame, owned by the shell's text-view assembly until it draws.
@@ -140,7 +141,7 @@ pub(crate) struct TextPaint {
     pub(crate) keywords: &'static str,
     pub(crate) diagnostics: Vec<crate::lsp::Diagnostic>,
     pub(crate) inlays: Vec<crate::lsp::LspInlayHint>,
-    pub(crate) completing: bool,
+    pub(crate) lsp_completion: bool,
 }
 
 impl TextPaint {
@@ -161,7 +162,7 @@ impl TextPaint {
             keywords: self.keywords,
             diagnostics: &self.diagnostics,
             inlays: &self.inlays,
-            completing: self.completing,
+            lsp_completion: self.lsp_completion,
         }
     }
 }
@@ -205,7 +206,7 @@ impl<'a> ViewSettings<'a> {
             brackets: Some(view.brackets.get_or_insert_default()),
             // Only a tab the reader can type into offers a list; a mapping has no editor and a
             // read-only page has nothing to complete into.
-            complete: (input.editable && !input.completing).then_some(&mut view.complete),
+            complete: (input.editable && !input.lsp_completion).then_some(&mut view.complete),
             symbols: input.symbols,
             keywords: input.keywords,
             diagnostics: input.diagnostics,

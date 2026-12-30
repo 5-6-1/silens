@@ -110,7 +110,6 @@ impl App {
         let lsp_path = self.active_path();
         let (diagnostics, inlays, semantic) = self.lsp_paint_marks(lsp_path.as_deref());
         let palette = crate::theme::active();
-        let completing = self.lsp.completing();
         let path: Option<PathBuf> = self
             .tabs
             .get(index)
@@ -119,6 +118,7 @@ impl App {
                 _ => None,
             })
             .unwrap_or(None);
+        let lsp_completion = self.lsp.owns_completion(path.as_deref());
         let Some(state) = self.state.get_mut(index) else {
             return;
         };
@@ -137,7 +137,7 @@ impl App {
             keywords,
             diagnostics,
             inlays,
-            completing,
+            lsp_completion,
         };
         let paint: ViewInputs<'_> = paint.inputs(editable);
         let App { tabs, state, next_gen, .. } = self;
@@ -158,7 +158,7 @@ impl App {
             key_mode,
             editable,
             overlay,
-            completing: paint.completing,
+            lsp_completion: paint.lsp_completion,
         };
         let settled = plain::show(ui, state, index, start, paint, next_gen);
         self.finish_settled(settled, ui.ctx());

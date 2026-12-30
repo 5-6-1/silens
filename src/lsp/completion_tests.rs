@@ -241,3 +241,26 @@ fn automatic_completion_failures_are_silent_and_manual_transients_are_dropped() 
     assert!(!completion::failed(&mut host, 0, 5, &serde_json::json!({"code": -32603})));
     assert!(host.completion_request.is_none());
 }
+
+#[test]
+fn a_configured_enabled_service_owns_completion_before_a_server_is_ready() {
+    let rust = Path::new("C:/work/demo/src/main.rs");
+    let root = Path::new("C:/work/demo");
+    let mut host = LspHost::default();
+    assert!(!host.owns_completion(Some(rust)), "off by default leaves the local list");
+    host.config.enabled = true;
+    assert!(host.clients.is_empty());
+    assert!(
+        host.owns_completion(Some(rust)),
+        "ownership does not wait for an approved or ready server"
+    );
+    host.stop(root, "rust");
+    assert!(host.owns_completion(Some(rust)), "stopping the server does not hand completion back");
+    assert!(
+        !host.owns_completion(Some(Path::new("C:/work/demo/notes.txt"))),
+        "a language without a service keeps the local list"
+    );
+    assert!(!host.owns_completion(None), "unsaved buffers keep the local list");
+    host.config.enabled = false;
+    assert!(!host.owns_completion(Some(rust)), "turning the service off restores the local list");
+}

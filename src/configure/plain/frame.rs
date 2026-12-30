@@ -33,8 +33,8 @@ pub(crate) struct FrameStart<'a> {
     pub(crate) key_mode: crate::settings::KeyMode,
     pub(crate) editable: bool,
     pub(crate) overlay: Option<&'static crate::highlight_overlay::Overlay>,
-    /// Whether the language tool is still waiting on a completion of its own.
-    pub(crate) completing: bool,
+    /// Whether a configured language service owns completion for this document.
+    pub(crate) lsp_completion: bool,
 }
 
 /// Make the plain message ready before the viewer paints it.
@@ -74,7 +74,7 @@ pub(crate) fn begin(ui: &egui::Ui, state: &mut TabState, start: FrameStart<'_>) 
         doc,
         start.editable && !start.read_only && start.key_mode != crate::settings::KeyMode::Helix,
     );
-    state.view.complete.yield_to_server(start.completing);
+    state.view.complete.yield_to_server(start.lsp_completion);
     rows_before
 }
 
