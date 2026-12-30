@@ -24,7 +24,7 @@
 
 ### 2. 统一输入、键位与鼠标手势
 
-**现状（2026-12-30 核对）**：未做。Ctrl+Click 只在 `configure/plain/pointer.rs` 中设置跳转请求、再由 `lsp/ui.rs` 的 `poll_pointer` 消费；普通键盘、LSP 快捷键、补全按键和 Helix 键位分别在不同入口处理。这在结果上修好了 Ctrl+Click，但没有建立统一链路。
+**现状（2026-12-31 核对）**：部分完成。`configure/plain/pointer_gesture.rs` 新增纯函数 `classify(PointerFrame)`，把右键、双击、Ctrl 导航探测、主键按下、拖动、单击和释放取消归一到统一手势枚举，5 个单测覆盖探测去重、释放取消与优先级；`plain/pointer.rs` 的 Ctrl+Click 探测与取消已改走该分类器（`c7dc069`）。键盘、LSP 快捷键、补全按键与 Helix 键位仍在各自入口处理，尚未形成完整的事件→手势/按键→模式映射→命令链。
 
 - 建立明确的原始事件 → 手势/按键 → 当前模式映射 → 命令执行链路。
 - 区分按下、拖动、松开、点击、取消、重复键、IME、多光标。
