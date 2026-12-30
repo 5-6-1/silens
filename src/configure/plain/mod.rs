@@ -18,6 +18,7 @@ mod model;
 #[path = "overlay/overlays.rs"]
 pub(crate) mod overlays;
 mod pointer;
+mod pointer_gesture;
 pub(crate) mod render;
 pub(crate) mod session;
 pub(crate) mod strip;

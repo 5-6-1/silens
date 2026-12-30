@@ -1,6 +1,7 @@
 //! Where a click lands: press, drag, double-click, right click, and Ctrl-click for navigation.
 
 use super::input::{Canvas, PointerMove, pointer_move, shows_text_cursor};
+use super::pointer_gesture::{PointerFrame, PointerGesture, classify};
 use super::session;
 use crate::app::doc::Doc;
 
@@ -73,7 +74,18 @@ pub(crate) fn pointer(
     // that would otherwise turn a little pointer jitter into an extending selection.
     let requested = session::with(ui.ctx(), |session| session.pointer_jump_requested);
     let mut issued = false;
-    if command && (pressed || response.clicked()) && over_the_text && !requested {
+    let frame = PointerFrame {
+        command,
+        pressed,
+        primary_down,
+        clicked: response.clicked(),
+        double_clicked: response.double_clicked(),
+        secondary_clicked: response.secondary_clicked(),
+        over_text: over_the_text,
+        requested,
+        dragged: response.dragged(),
+    };
+    if classify(frame) == PointerGesture::NavigationProbe {
         let index = canvas.index_at(ui, doc, map, pointer.y, pointer.x);
         if !ui.memory(|memory| memory.has_focus(response.id)) {
             response.request_focus();
@@ -84,7 +96,7 @@ pub(crate) fn pointer(
         });
         issued = true;
     }
-    if requested && !issued && !pressed && !primary_down {
+    if !issued && classify(frame) == PointerGesture::Cancel {
         session::with(ui.ctx(), |session| session.pointer_jump_requested = false);
     }
     if (command || requested) && primary_down && !pressed && !response.dragged() {
