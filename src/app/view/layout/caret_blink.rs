@@ -7,15 +7,7 @@
 use std::cell::Cell;
 use std::time::Duration;
 
-/// Half a second lit, half a second dark — the beat Windows itself uses.
-pub(crate) const BEAT: f64 = 0.53;
-
-/// Whether the caret is lit `since` seconds after it was last woken, and how long until the next
-/// change. A caret dark at the moment a key is pressed makes the reader think the key was lost.
-pub(crate) fn blink(since: f64) -> (bool, f64) {
-    let phase = since.rem_euclid(BEAT * 2.0);
-    if phase < BEAT { (true, BEAT - phase) } else { (false, BEAT * 2.0 - phase) }
-}
+use crate::configure::blink::{BEAT, blink};
 
 /// When one tab's caret was last woken, and where it was at the time.
 ///

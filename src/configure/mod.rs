@@ -1,5 +1,7 @@
 //! Configurations: the traits a renderer implements, and the registry that lists them.
 
+#[path = "blink.rs"]
+pub(crate) mod blink;
 #[path = "rendering/centred.rs"]
 pub(crate) mod centred;
 // Some editing helpers are for the settings page, which is being wired to this model now.
