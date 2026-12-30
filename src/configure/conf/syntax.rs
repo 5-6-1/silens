@@ -194,7 +194,7 @@ pub(super) fn parse_chords(text: &str) -> Option<Vec<String>> {
 }
 
 fn normalize_chord(part: &str) -> Option<String> {
-    if crate::app::ui::keymap::Chord::parse(part).is_some() {
+    if super::chord::Chord::parse(part).is_some() {
         return Some(part.to_ascii_lowercase());
     }
     let lower = part.to_ascii_lowercase();
@@ -225,5 +225,5 @@ fn normalize_chord(part: &str) -> Option<String> {
         normalized.push_str("shift+");
     }
     normalized.push_str(key);
-    crate::app::ui::keymap::Chord::parse(&normalized).map(|_| normalized)
+    super::chord::Chord::parse(&normalized).map(|_| normalized)
 }

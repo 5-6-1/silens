@@ -17,11 +17,12 @@ fn context(events: Vec<egui::Event>) -> egui::Context {
 #[test]
 fn a_chord_reads_the_way_it_is_written() {
     let chord = Chord::parse("ctrl+shift+s").expect("parses");
-    assert!(chord.command && chord.shift && !chord.alt, "{chord:?}");
-    assert_eq!(chord.key, egui::Key::S);
+    let ctrl_shift = egui::Modifiers { command: true, shift: true, ..Default::default() };
+    assert!(chord.matches(&ctrl_shift, egui::Key::S), "{chord:?}");
+    assert!(!chord.matches(&ctrl_shift, egui::Key::K), "{chord:?}");
     let plain = Chord::parse("f2").expect("parses");
-    assert!(!plain.command && !plain.shift, "{plain:?}");
-    assert_eq!(plain.key, egui::Key::F2);
+    assert!(plain.matches(&egui::Modifiers::default(), egui::Key::F2), "{plain:?}");
+    assert!(!plain.matches(&ctrl_shift, egui::Key::F2), "{plain:?}");
     // `ctrl` and `cmd` are one modifier, or half the bindings would never fire.
     assert_eq!(Chord::parse("ctrl+k"), Chord::parse("cmd+k"));
 }

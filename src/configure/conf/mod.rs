@@ -9,6 +9,7 @@
 
 use std::ops::Range;
 
+pub(crate) mod chord;
 mod parse;
 mod rules;
 pub(crate) mod syntax;
