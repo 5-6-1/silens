@@ -10,8 +10,11 @@
 
 use std::fs;
 
-/// What a first launch asks for: a width a code review wants and a height a short file needs.
-pub(crate) const DEFAULT: (f32, f32) = (1100.0, 720.0);
+/// What a first launch asks for: 1150x1390 physical pixels at 200% scaling, or 575x695 points,
+/// about 37% of a 1560x1040 logical screen's width and two thirds of its height. The reference
+/// Notepad window on the author's display has the same proportions; a wider window is fine, but
+/// the height should stay about 695 points.
+pub(crate) const DEFAULT: (f32, f32) = (575.0, 695.0);
 
 /// The window's last normal outer origin and inner size, in egui points.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -111,6 +114,12 @@ mod tests {
     fn a_half_written_file_is_not_a_size() {
         assert!(parse("width = 1100\n").is_none(), "height is required");
         assert!(parse("width = 1100\nheight = 720\n").is_some());
+    }
+
+    #[test]
+    fn the_first_window_keeps_the_recommended_height() {
+        assert_eq!(DEFAULT, (575.0, 695.0));
+        assert_eq!((DEFAULT.1 * 2.0) as u32, 1390, "1390 physical pixels at 200% scaling");
     }
 
     #[test]
