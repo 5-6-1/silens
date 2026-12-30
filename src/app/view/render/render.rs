@@ -4,6 +4,7 @@ use crate::*;
 
 use crate::configure::{Aspect, configure};
 
+mod body_dispatch;
 mod instance;
 mod renderer;
 
@@ -136,29 +137,6 @@ impl App {
         }
     }
 
-    /// Let the active configuration draw the body when it needs the host to do it.
-    ///
-    /// The tab's own instance is taken out of its slot for the call: `body` needs the whole shell
-    /// as host, and the shell cannot lend that out while it still borrows the slot. It goes back
-    /// afterwards unless the call switched configuration or already created a fresh instance.
-    fn body_from_the_configuration(&mut self, ui: &mut egui::Ui) -> bool {
-        let index = self.active;
-        self.ensure_instance_for(index);
-        let Some(mut instance) = self.state.get_mut(index).and_then(|state| state.instance.take())
-        else {
-            return false;
-        };
-        let editable = matches!(self.mode, crate::Mode::Edit) && self.editable();
-        let handled = instance.render.body(ui, self, editable);
-        let still_current = self.resolved_config_for(index) == instance.config;
-        if still_current
-            && let Some(state) = self.state.get_mut(index)
-            && state.instance.is_none()
-        {
-            state.instance = Some(instance);
-        }
-        handled
-    }
     pub(crate) fn active_path(&self) -> Option<PathBuf> {
         self.tabs.get(self.active).and_then(|doc| match doc.source() {
             Source::Direct(path) => Some(path.clone()),

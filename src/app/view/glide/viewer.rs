@@ -10,7 +10,7 @@ use super::doc::Doc;
 use super::text_util::{gutter_width, visible_rows};
 use super::viewer_cue_marks as marks;
 
-pub(crate) use super::viewer_settings::{ViewInputs, ViewOutcome, ViewSettings};
+pub(crate) use super::viewer_settings::{TextPaint, ViewInputs, ViewOutcome, ViewSettings};
 
 /// Draw the document and handle its input.
 ///

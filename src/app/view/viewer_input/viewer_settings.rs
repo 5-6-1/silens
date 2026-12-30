@@ -125,6 +125,47 @@ pub(crate) struct ViewInputs<'a> {
     pub(crate) completing: bool,
 }
 
+/// The copied inputs for one text frame, owned by the shell's text-view assembly until it draws.
+pub(crate) struct TextPaint {
+    pub(crate) font_size: f32,
+    pub(crate) font: FontId,
+    pub(crate) read_only: bool,
+    pub(crate) highlight: Option<String>,
+    pub(crate) matches: Vec<(usize, usize)>,
+    pub(crate) current_match: usize,
+    pub(crate) block_enter: bool,
+    pub(crate) indent_unit: String,
+    pub(crate) wrap_on: bool,
+    pub(crate) symbols: Vec<String>,
+    pub(crate) keywords: &'static str,
+    pub(crate) diagnostics: Vec<crate::lsp::Diagnostic>,
+    pub(crate) inlays: Vec<crate::lsp::LspInlayHint>,
+    pub(crate) completing: bool,
+}
+
+impl TextPaint {
+    /// Lend the copied inputs to one frame as the borrows the view settings need.
+    pub(crate) fn inputs(&self, editable: bool) -> ViewInputs<'_> {
+        ViewInputs {
+            font_size: self.font_size,
+            font: self.font.clone(),
+            editable,
+            read_only: self.read_only,
+            highlight: self.highlight.clone(),
+            matches: &self.matches,
+            current_match: self.current_match,
+            block_enter: self.block_enter,
+            indent: self.highlight.as_ref().map(|_| self.indent_unit.as_str()),
+            wrap_on: self.wrap_on,
+            symbols: &self.symbols,
+            keywords: self.keywords,
+            diagnostics: &self.diagnostics,
+            inlays: &self.inlays,
+            completing: self.completing,
+        }
+    }
+}
+
 impl<'a> ViewSettings<'a> {
     /// Build one frame's view settings from the tab's view and the shell's copied inputs.
     pub(crate) fn assemble(view: &'a mut crate::TabView, input: ViewInputs<'a>) -> Self {

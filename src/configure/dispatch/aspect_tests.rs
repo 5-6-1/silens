@@ -125,8 +125,22 @@ fn only_the_plain_text_views_leave_the_key_mode_to_the_reader() {
 fn the_text_body_does_not_know_any_configuration_by_name() {
     // Phase 2 turns this into a registry-wide guard; until the Markdown page moves into its own
     // module, holding the line here is what keeps the shell from matching a name again.
-    let body = include_str!("../plain/body.rs");
+    let body = include_str!("../../app/view/render/body_dispatch.rs");
     assert!(!body.contains("\"Markdown\""), "the body must ask the trait, not the name");
+    let tool = include_str!("../plain/text_view.rs");
+    assert!(!tool.contains("\"Markdown\""), "the text tool must ask the trait, not the name");
+}
+
+/// The text view is a tool the shell hands to the renderer, never a callback the renderer asks the
+/// host to run for it. A callback would put the shell back in charge of which body is drawn.
+#[test]
+fn the_text_body_is_not_a_host_callback() {
+    let host = include_str!("host.rs");
+    assert!(!host.contains("plain_text_body"), "the host must not draw the text body");
+    let traits = include_str!("traits.rs");
+    assert!(!traits.contains("plain_text_body"), "renderers draw the text tool, not a host hook");
+    assert!(!include_str!("../plain/render.rs").contains("plain_text_body"));
+    assert!(!include_str!("../markdown/mod.rs").contains("plain_text_body"));
 }
 
 #[test]

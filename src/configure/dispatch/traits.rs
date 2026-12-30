@@ -7,19 +7,26 @@ use silens::types::document::{Data, Document};
 
 use super::aspect::Aspect;
 use super::typography::typography_parameters;
-use super::{Action, Host, ParamChange, View, Zoom};
+use super::{Action, BodyEnv, ParamChange, View, Zoom};
 
 #[allow(dead_code)]
 pub trait Render {
     fn draw(&mut self, ui: &mut Ui, view: &mut View<'_>);
 
-    /// Draw a body that needs the shell as well as the view.
+    /// Draw a body that needs the shell as well as the view, and the shared text view when the
+    /// shell assembled one for this frame.
     ///
     /// A renderer that only paints is handed everything it may read through `View` and overrides
     /// nothing here. A body that also *acts* — moving a tab, saving, noticing a file it hears from
     /// a card — needs the host, and `View` cannot carry it because the view already borrows the
     /// document. Such a body answers `true` here, and the shell then leaves the drawing to it.
-    fn body(&mut self, _ui: &mut Ui, _host: &mut dyn Host, _editable: bool) -> bool {
+    fn body(&mut self, _ui: &mut Ui, _env: &mut BodyEnv<'_>, _editable: bool) -> bool {
+        false
+    }
+
+    /// Whether this renderer's body is the shared text view for this frame, so the shell gathers
+    /// the document and state before asking it to paint.
+    fn wants_text_body(&self, _editable: bool) -> bool {
         false
     }
 

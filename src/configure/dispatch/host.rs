@@ -59,12 +59,14 @@ pub(crate) trait Host {
     /// The active tab's file path, when it has one on disk.
     fn active_path(&self) -> Option<std::path::PathBuf>;
 
-    /// Draw the plain text body, read-only when the frame says the side is not editable.
-    ///
-    /// The plain configuration's renderer calls this from its own `body`, which is what makes the
-    /// shell stop choosing a body by name: it asks the configuration for one and hands it the host.
-    fn plain_text_body(&mut self, ui: &mut egui::Ui);
-
     /// Draw the settings configuration's body: the preferences form backed by `settings.conf`.
     fn settings_body(&mut self, ui: &mut egui::Ui);
+}
+
+/// What a renderer's body is handed for one frame: the shell's port, plus the shared text view
+/// when the shell gathered one for this frame. The document and tab state live inside the tool,
+/// so a renderer never sees them directly.
+pub(crate) struct BodyEnv<'a> {
+    pub(crate) host: &'a mut dyn Host,
+    pub(crate) text: Option<&'a mut crate::configure::plain::text_view::TextView>,
 }

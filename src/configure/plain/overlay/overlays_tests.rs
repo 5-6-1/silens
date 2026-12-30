@@ -22,9 +22,9 @@ fn the_shell_draws_no_card() {
 /// And the cards are drawn by the configuration that owns them.
 #[test]
 fn the_plain_configuration_draws_the_cards() {
-    let body = include_str!("../body.rs");
+    let body = include_str!("../../../app/view/render/body_dispatch.rs");
     assert!(
-        body.contains("super::overlays::draw(ui, self)"),
+        body.contains("plain::overlays::draw(ui, self)"),
         "the body has to hand the cards to the overlays module"
     );
     assert!(

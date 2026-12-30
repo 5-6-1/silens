@@ -71,12 +71,20 @@ impl Render for MarkdownRender {
         self.page.wants_layout()
     }
 
-    /// The source side is the plain text body, the page side is drawn below; the frame says which.
-    fn body(&mut self, ui: &mut Ui, host: &mut dyn crate::configure::Host, editable: bool) -> bool {
+    /// The source side is the shared text view, the page side is drawn below; the frame says which.
+    fn wants_text_body(&self, editable: bool) -> bool {
+        editable
+    }
+
+    fn body(
+        &mut self, ui: &mut Ui, env: &mut crate::configure::BodyEnv<'_>, editable: bool,
+    ) -> bool {
         if !editable {
             return false;
         }
-        host.plain_text_body(ui);
+        if let Some(text) = env.text.as_deref_mut() {
+            text.show(ui, editable);
+        }
         true
     }
 

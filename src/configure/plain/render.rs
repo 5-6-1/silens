@@ -1,13 +1,13 @@
 //! The plain body, owned by the plain configuration.
 //!
-//! `PlainRender::body` answers the host's plain-text hook, which routes to the shared text viewer
-//! (`App::viewer_body`, defined in `configure::plain::body`). The pixels come from that shared
-//! viewer; this configuration is what decides when the plain body is drawn.
+//! `PlainRender::body` draws the shared text view the shell gathered into the body environment
+//! (`TextView`, defined in `configure::plain::text_view`). The pixels come from that shared
+//! tool; this configuration is what decides when the plain body is drawn.
 
 use egui::Ui;
 
 use crate::configure::plain::session::PlainSession;
-use crate::configure::{Host, Render, View};
+use crate::configure::{BodyEnv, Render, View};
 
 #[derive(Default)]
 pub(crate) struct PlainRender {
@@ -21,8 +21,14 @@ impl Render for PlainRender {
         // The shell never calls this: `body` answers `true`, so it draws the body itself.
     }
 
-    fn body(&mut self, ui: &mut Ui, host: &mut dyn Host, _editable: bool) -> bool {
-        host.plain_text_body(ui);
+    fn wants_text_body(&self, _editable: bool) -> bool {
+        true
+    }
+
+    fn body(&mut self, ui: &mut Ui, env: &mut BodyEnv<'_>, editable: bool) -> bool {
+        if let Some(text) = env.text.as_deref_mut() {
+            text.show(ui, editable);
+        }
         true
     }
 

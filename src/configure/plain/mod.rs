@@ -10,7 +10,6 @@
 //! caret-blink state, not the whole drawing path.
 
 mod apply;
-mod body;
 mod document_node;
 mod frame;
 mod hints;
@@ -23,6 +22,7 @@ mod pointer;
 pub(crate) mod render;
 pub(crate) mod session;
 pub(crate) mod strip;
+pub(crate) mod text_view;
 mod wrap_tail;
 
 // The body was written against `app::view` and still says `super::…`; one alias block keeps the
