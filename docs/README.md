@@ -13,6 +13,7 @@
 | [install.md](install.md) | 运行条件、数据目录、单实例语义、卸载与打包 | 打包方式或数据位置变化时 |
 | [control.md](control.md) | `--cmd` 的命令、输入输出与错误格式 | 命令表变化时 |
 | [lsp.md](lsp.md) | 可选语言服务的开关、授权、能力范围、快捷键与验证方法 | 语言服务行为或配置变化时 |
+| [ui-polish-backlog.md](ui-polish-backlog.md) | 编辑体验与 LSP 界面的后续待办、现状核对与验收要求 | 待办增删或完成状态变化时 |
 | [mcp.md](mcp.md) | `--mcp` 的工具、参数及与 `--cmd` 的关系 | 工具表变化时 |
 | [helix-model.md](helix-model.md) | hx 25.07.1 本身的行为（读源码与实测） | 发现 hx 行为与记录不符时 |
 | [helix-parity.md](helix-parity.md) | silens 抄了 hx 什么、哪里有意不同、哪里未做 | 增删 Helix 键位或提示行部件时 |
