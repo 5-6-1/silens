@@ -59,8 +59,10 @@ impl App {
         else {
             return;
         };
+        let session =
+            render.plain_session_handle().unwrap_or_else(crate::configure::plain::session::empty);
         if let Some(state) = self.state.get_mut(index) {
-            state.instance = Some(TabInstance { config, render });
+            state.instance = Some(TabInstance { config, render, session });
         }
     }
 
@@ -71,8 +73,10 @@ impl App {
     pub(crate) fn open_plain_session(&mut self, ctx: &egui::Context) {
         self.ensure_instance();
         let handle = self
-            .instance()
-            .and_then(|render| render.plain_session_handle())
+            .state
+            .get(self.active)
+            .and_then(|state| state.instance.as_ref())
+            .map(|instance| instance.session.clone())
             .unwrap_or_else(crate::configure::plain::session::empty);
         crate::configure::plain::session::install(ctx, handle);
     }
@@ -83,8 +87,10 @@ impl App {
     /// instance's handle, so later readers (status helpers, tests) never see the replaced tab.
     pub(crate) fn close_plain_session(&mut self, ctx: &egui::Context) {
         let handle = self
-            .instance()
-            .and_then(|render| render.plain_session_handle())
+            .state
+            .get(self.active)
+            .and_then(|state| state.instance.as_ref())
+            .map(|instance| instance.session.clone())
             .unwrap_or_else(crate::configure::plain::session::empty);
         crate::configure::plain::session::install(ctx, handle);
     }

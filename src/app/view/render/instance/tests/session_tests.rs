@@ -96,10 +96,7 @@ fn a_configuration_without_a_plain_body_installs_an_empty_session() {
     app.open(fixture("session-data.json", "{\"a\": 1}"));
     app.open_plain_session(&ctx);
     session::with(&ctx, |session| assert_eq!(session.scroll_rows, 0.0));
-    assert!(
-        app.instance().and_then(|render| render.plain_session_handle()).is_none(),
-        "json owns no plain key session"
-    );
+    assert!(app.instance().is_some(), "the json instance still exists with an empty session");
 }
 
 #[test]

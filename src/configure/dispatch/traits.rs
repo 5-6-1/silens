@@ -25,10 +25,8 @@ pub trait Render {
         false
     }
 
-    /// The shared key session this renderer owns, so the shell can point this frame's helpers at it.
-    ///
-    /// The handle is cloned for the frame; the session itself stays in the instance for the whole
-    /// life of the tab's configuration.
+    /// The key-session handle this renderer wants the shell to install for its frames.
+    /// Called once when the instance is created; the shell keeps the handle beside the renderer.
     fn plain_session_handle(&self) -> Option<crate::configure::plain::session::SharedSession> {
         None
     }

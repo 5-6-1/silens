@@ -12,7 +12,7 @@ use crate::configure::{Render, View};
 #[derive(Default)]
 pub(crate) struct PlainRender {
     /// The plain key layer's state: cursors beyond the buffer's own, prompts, registers and view
-    /// requests. The handle stays in this instance; frames only point their helpers at it.
+    /// requests. The handle stays in this instance; the shell captures it once at creation.
     pub(super) session: SharedSession,
 }
 

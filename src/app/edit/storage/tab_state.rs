@@ -26,6 +26,9 @@ pub(crate) struct TabInstance {
     /// The configuration this instance was created for; a different one replaces it.
     pub(crate) config: usize,
     pub(crate) render: Box<dyn crate::configure::Render>,
+    /// The instance's key-session handle, taken once at creation so the shell never asks the
+    /// renderer for its concrete session type while drawing a frame.
+    pub(crate) session: crate::configure::plain::session::SharedSession,
 }
 
 /// What a tab is: the path it came from, the disk it was read from, and the configuration it
