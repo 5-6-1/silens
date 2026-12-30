@@ -61,6 +61,8 @@ pub(crate) struct Popup {
     pub(crate) prefix: String,
     pub(crate) items: Vec<Candidate>,
     pub(crate) selected: usize,
+    /// Whether the reader asked for the list (Ctrl+Space) rather than typing to open it.
+    pub(crate) asked: bool,
     /// Set by the action layer when the reader undid or redid. History is not typing, so
     /// the next frame closes the list instead of offering one: space then Ctrl+Z used to
     /// pop a word list out of nowhere.
@@ -283,6 +285,7 @@ pub(crate) fn offer<'a>(
         popup.close();
         return;
     }
+    popup.asked = force;
     // A list that opened by itself closes as soon as nothing matches; one the reader asked for
     // with the shortcut says so instead, which is the difference between "no" and "not yet".
     popup.open = true;

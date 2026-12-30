@@ -14,6 +14,9 @@ const VISIBLE: usize = 10;
 /// Height of one row of the list, in points.
 const ROW_H: f32 = 20.0;
 
+/// Height of the source and trigger header above the rows, in points.
+const HEADER_H: f32 = 16.0;
+
 /// Bottom edge of the caret's cell on screen.
 ///
 /// The row painter and the caret both place a visual row through `Canvas::row_y`; this only adds
@@ -55,7 +58,7 @@ fn card(ui: &egui::Ui, popup: &Popup, anchor: egui::Pos2, row_h: f32) {
     // the list is a picture of choices, not a widget the reader clicks.
     let rows = popup.items.len().min(VISIBLE);
     let start = popup.selected.saturating_sub(rows.saturating_sub(1));
-    let height = rows as f32 * ROW_H + 10.0;
+    let height = HEADER_H + rows as f32 * ROW_H + 10.0;
     let width = 320.0_f32;
     // Keep the card inside the window: a list that hangs off the right edge is unreadable.
     let position = position(anchor, ui.ctx().content_rect(), width, height, row_h);
@@ -66,9 +69,22 @@ fn card(ui: &egui::Ui, popup: &Popup, anchor: egui::Pos2, row_h: f32) {
             theme::floating().inner_margin(egui::Margin::symmetric(6, 5)).show(ui, |ui| {
                 ui.set_width(width);
                 let painter = ui.painter();
+                let rows_top = ui.cursor().top() + HEADER_H;
+                let trigger = if popup.asked { "complete-manual" } else { "complete-auto" };
+                painter.text(
+                    egui::pos2(ui.cursor().left() + 6.0, ui.cursor().top() + HEADER_H * 0.5),
+                    egui::Align2::LEFT_CENTER,
+                    format!(
+                        "{} · {}",
+                        crate::i18n::t("complete-builtin-title"),
+                        crate::i18n::t(trigger)
+                    ),
+                    egui::FontId::proportional(11.0),
+                    theme::text3(),
+                );
                 for (row, item) in popup.items[start..start + rows].iter().enumerate() {
                     let selected = start + row == popup.selected;
-                    let top = ui.cursor().top() + row as f32 * ROW_H;
+                    let top = rows_top + row as f32 * ROW_H;
                     let rect = egui::Rect::from_min_size(
                         egui::pos2(ui.cursor().left(), top),
                         egui::vec2(width, ROW_H),
@@ -91,7 +107,7 @@ fn card(ui: &egui::Ui, popup: &Popup, anchor: egui::Pos2, row_h: f32) {
                         if selected { Color32::from_white_alpha(200) } else { theme::text3() },
                     );
                 }
-                ui.allocate_space(egui::vec2(width, rows as f32 * ROW_H));
+                ui.allocate_space(egui::vec2(width, HEADER_H + rows as f32 * ROW_H));
             });
         });
 }
