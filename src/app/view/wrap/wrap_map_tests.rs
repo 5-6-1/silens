@@ -107,7 +107,7 @@ fn a_worker_measured_index_matches_the_one_the_frame_measures() {
     let line = "this row is long enough to wrap at a narrow width, twice over maybe\n";
     std::fs::write(&path, line.repeat(3_000)).expect("sample");
 
-    let mapped = crate::app::mapped::Mapped::open(&path).expect("map");
+    let mapped = crate::mapped::Mapped::open(&path).expect("map");
     while mapped.progress().is_some() {
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
@@ -200,7 +200,7 @@ fn the_worker_reports_the_row_it_could_not_cover() {
     std::fs::create_dir_all(&dir).expect("a place for the sample");
     let path = dir.join("long.txt");
     std::fs::write(&path, format!("{}\nshort\n", "a".repeat(LINE_CAP + 50))).expect("sample");
-    let mapped = crate::app::mapped::Mapped::open(&path).expect("map");
+    let mapped = crate::mapped::Mapped::open(&path).expect("map");
     while mapped.progress().is_some() {
         std::thread::sleep(std::time::Duration::from_millis(5));
     }

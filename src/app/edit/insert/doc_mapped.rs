@@ -3,7 +3,7 @@
 //! story about the same file.
 
 use super::doc::Doc;
-use super::mapped::Mapped;
+use crate::mapped::Mapped;
 
 /// Every match of `needle` inside `budget` bytes of the mapping.
 ///
@@ -145,7 +145,7 @@ pub(crate) fn index_of(mapped: &Mapped, line: usize, column: usize) -> usize {
 #[cfg(test)]
 mod tests {
     use super::Doc;
-    use crate::app::mapped::Mapped;
+    use crate::mapped::Mapped;
     #[test]
     fn an_offset_inside_a_character_snaps_back_to_its_start() {
         // A byte offset from outside the program can cut a character in half, and the editor has

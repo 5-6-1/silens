@@ -189,7 +189,7 @@ impl App {
                             // the real line count without the rope holding the bytes.
                             if state.file.forced_read_only == ForcedReadOnly::Large
                                 && !binary_page
-                                && let Ok(mapped) = crate::app::mapped::Mapped::open(&path)
+                                && let Ok(mapped) = crate::mapped::Mapped::open(&path)
                             {
                                 crate::timing(&format!("mapped: {} lines", mapped.line_count()));
                                 state.file.mapped = Some(std::sync::Arc::new(mapped));

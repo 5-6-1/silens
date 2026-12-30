@@ -299,7 +299,7 @@ pub(crate) enum Measured {
 /// reported rather than measured to the cap: a worker that quietly shortened it would put the
 /// silent truncation back on the path the frame never sees.
 pub(crate) fn measure_mapping(
-    mapped: std::sync::Arc<crate::app::mapped::Mapped>, usable: f32, metrics: wrap::Metrics,
+    mapped: std::sync::Arc<crate::mapped::Mapped>, usable: f32, metrics: wrap::Metrics,
     rows: usize, from: usize, done: &super::job::Batcher<Measured>,
 ) {
     let mut counts = Vec::with_capacity(BATCH);

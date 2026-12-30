@@ -298,7 +298,7 @@ fn a_mapped_document_reaches_its_last_row() {
     std::fs::create_dir_all(&dir).expect("temp dir");
     let path = dir.join("keys.txt");
     std::fs::write(&path, "one\ntwo\nthree\n").expect("sample");
-    let mapped = crate::app::mapped::Mapped::open(&path).expect("map");
+    let mapped = crate::mapped::Mapped::open(&path).expect("map");
     mapped.wait();
     let mut doc = Doc::from_mapped(std::sync::Arc::new(mapped));
 

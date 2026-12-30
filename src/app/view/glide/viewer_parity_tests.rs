@@ -196,8 +196,8 @@ fn the_bottom_of_the_bar_reveals_the_last_row_of_a_mapped_file() {
     // The old window scheme rebuilt the model, so the bar's maximum fell and the handle sprang
     // back. This pins the geometry instead: the maximum comes from the whole file's line count.
     use crate::app::doc::Doc;
-    use crate::app::mapped::Mapped;
     use crate::app::text_util::visible_rows;
+    use crate::mapped::Mapped;
 
     let dir = std::env::temp_dir().join("silens-scroll-bottom");
     std::fs::create_dir_all(&dir).expect("temp dir");
@@ -236,7 +236,7 @@ fn mapped_sample() -> Doc {
     std::fs::create_dir_all(&dir).expect("temp dir");
     let path = dir.join(format!("rows-{}.txt", std::process::id()));
     std::fs::write(&path, "第一行 abc\n第二行 def 目标\n第三行 ghi\n").expect("sample");
-    let mapped = crate::app::mapped::Mapped::open(&path).expect("map");
+    let mapped = crate::mapped::Mapped::open(&path).expect("map");
     while mapped.progress().is_some() {
         std::thread::sleep(std::time::Duration::from_millis(5));
     }

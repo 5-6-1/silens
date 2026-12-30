@@ -13,6 +13,7 @@ mod control;
 mod geometry;
 mod i18n;
 mod lsp;
+mod mapped;
 mod text;
 #[path = "runtime/text_size.rs"]
 mod text_size;

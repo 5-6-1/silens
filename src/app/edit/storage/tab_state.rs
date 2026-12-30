@@ -36,7 +36,7 @@ pub(crate) struct TabInstance {
 #[derive(Default)]
 pub(crate) struct TabFile {
     /// The mapping a read-only tab paints from; the model hands it back on demand.
-    pub(crate) mapped: Option<std::sync::Arc<crate::app::mapped::Mapped>>,
+    pub(crate) mapped: Option<std::sync::Arc<crate::mapped::Mapped>>,
     /// A file with no path yet: a new buffer rather than one read from disk.
     pub(crate) untitled: bool,
     /// Modification time when the buffer was loaded, and its length then. Together they are how

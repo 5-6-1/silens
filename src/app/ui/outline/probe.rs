@@ -154,7 +154,7 @@ fn report_goto(line: usize) {
         return;
     };
     let started = std::time::Instant::now();
-    let mapped = match crate::app::mapped::Mapped::open(&path) {
+    let mapped = match crate::mapped::Mapped::open(&path) {
         Ok(mapped) => mapped,
         Err(error) => {
             println!("[goto] cannot map {}: {error}", path.display());
@@ -189,7 +189,7 @@ fn report_mapped_find(needle: &str) {
         println!("[find-mapped] no file given");
         return;
     };
-    let mapped = match crate::app::mapped::Mapped::open(&path) {
+    let mapped = match crate::mapped::Mapped::open(&path) {
         Ok(mapped) => mapped,
         Err(error) => {
             println!("[find-mapped] cannot map {}: {error}", path.display());

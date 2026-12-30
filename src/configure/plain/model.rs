@@ -28,7 +28,7 @@ pub(super) fn prepare_model(
         // so coming back to a read-only tab has to be able to build it again from the path.
         if state.file.mapped.is_none()
             && let Some(path) = path
-            && let Ok(mapped) = crate::app::mapped::Mapped::open(path)
+            && let Ok(mapped) = crate::mapped::Mapped::open(path)
         {
             state.file.mapped = Some(std::sync::Arc::new(mapped));
         }

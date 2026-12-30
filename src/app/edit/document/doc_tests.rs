@@ -80,7 +80,7 @@ fn commit_swaps_a_whole_range() {
 fn a_mapped_line_reports_character_columns_too() {
     let path = std::env::temp_dir().join(format!("silens-mapped-col-{}.txt", std::process::id()));
     std::fs::write(&path, "第中文行\nab\n").expect("write the fixture");
-    let mapped = std::sync::Arc::new(crate::app::mapped::Mapped::open(&path).expect("map it"));
+    let mapped = std::sync::Arc::new(crate::mapped::Mapped::open(&path).expect("map it"));
     let doc = Doc::from_mapped(mapped);
     // The newline index is built by a background scan; the columns below are the steady state.
     doc.mapped_arc().unwrap().wait();

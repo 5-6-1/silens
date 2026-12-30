@@ -8,7 +8,7 @@
 
 use std::sync::Arc;
 
-use super::mapped::Mapped;
+use crate::mapped::Mapped;
 
 /// How many bytes one worker step covers before reporting.
 const STEP: usize = 4 * 1024 * 1024;

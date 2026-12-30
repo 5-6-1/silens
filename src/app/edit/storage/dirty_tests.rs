@@ -19,7 +19,7 @@ fn app_with(doc: Doc, saved: crate::Snapshot) -> crate::App {
 fn a_mapped_body_is_never_unsaved_and_starts_no_hash() {
     let path = std::env::temp_dir().join("jo-dirty-mapped.txt");
     std::fs::write(&path, b"one\ntwo\n").expect("fixture");
-    let mapped = crate::app::find::mapped::Mapped::open(&path).expect("open");
+    let mapped = crate::mapped::Mapped::open(&path).expect("open");
     let mut app = app_with(
         Doc::from_mapped(std::sync::Arc::new(mapped)),
         crate::Snapshot::of("one\ntwo\n", false),

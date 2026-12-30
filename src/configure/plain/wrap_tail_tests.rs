@@ -15,7 +15,7 @@ fn mapped_state(rows: usize) -> (crate::TabState, std::path::PathBuf) {
     let text: String =
         (0..rows).map(|row| format!("row {row} with enough words to wrap\n")).collect();
     std::fs::write(&path, text).expect("the fixture file");
-    let mapped = crate::app::mapped::Mapped::open(&path).expect("a mapping");
+    let mapped = crate::mapped::Mapped::open(&path).expect("a mapping");
     let doc = super::super::doc::Doc::from_mapped(Arc::new(mapped));
     let mut state = crate::TabState::default();
     state.edit.editor = Some(doc);

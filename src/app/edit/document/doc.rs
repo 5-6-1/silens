@@ -9,8 +9,8 @@ use std::collections::VecDeque;
 use std::path::Path;
 
 use super::editor_model::Editor;
-use super::mapped::Mapped;
 use super::range::Range;
+use crate::mapped::Mapped;
 
 pub(crate) use self::doc_tool::TextEdit;
 
