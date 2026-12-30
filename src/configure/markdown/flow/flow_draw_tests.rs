@@ -71,6 +71,33 @@ fn a_picture_that_is_not_there_leaves_the_words_alone() {
     );
 }
 
+#[test]
+fn a_picture_still_decoding_keeps_the_page_open_to_layout() {
+    let source = "![alt](picture.png)\n";
+    let blocks = map::blocks(source);
+    let folder = fixtures();
+    let picture_sheet = sheet(source, Some(&folder));
+    let ctx = egui::Context::default();
+    let mut rows = crate::configure::markdown::flow_code_row::CodeRows::default();
+    let mut waiting = false;
+    crate::test_frame::run(&ctx, egui::RawInput::default(), |ui| {
+        egui_extras::install_image_loaders(ui.ctx());
+        let drawn = laid(ui, &picture_sheet, &blocks, &mut rows);
+        waiting = crate::configure::markdown::flow_picture::waiting(ui, &drawn, &picture_sheet);
+    });
+    assert!(waiting, "the first frame only has the loading placeholder, not its kept size");
+    let plain = "just words\n";
+    let plain_sheet = sheet(plain, None);
+    let plain_blocks = map::blocks(plain);
+    let mut rows = crate::configure::markdown::flow_code_row::CodeRows::default();
+    let mut waiting = false;
+    crate::test_frame::run(&ctx, egui::RawInput::default(), |ui| {
+        let drawn = laid(ui, &plain_sheet, &plain_blocks, &mut rows);
+        waiting = crate::configure::markdown::flow_picture::waiting(ui, &drawn, &plain_sheet);
+    });
+    assert!(!waiting, "a page without pictures has nothing to wait for");
+}
+
 /// A repaint puts back only what the window can see: a long page keeps thousands of runs below it,
 /// and drawing those is the whole cost of a scroll frame.
 ///

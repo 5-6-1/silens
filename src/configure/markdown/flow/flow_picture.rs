@@ -38,6 +38,20 @@ pub(crate) fn inline(
     Some(ui.add(image(uri, room.max(40.0))).rect)
 }
 
+/// Whether any picture on the laid page is still waiting for its texture, so the page has to be
+/// laid out again once it arrives. The first projection places a picture at its loading size; a
+/// later repaint would keep that rectangle, so the page has to stay open to a new projection.
+pub(crate) fn waiting(ui: &egui::Ui, drawn: &[Drawn], sheet: &Sheet) -> bool {
+    drawn
+        .iter()
+        .filter(|run| run.run.picture.is_some())
+        .filter_map(|run| picture_uri(&run.run, sheet))
+        .any(|uri| match image(uri, sheet.width).load_for_size(ui.ctx(), ui.available_size()) {
+            Ok(poll) => poll.is_pending(),
+            Err(_) => false,
+        })
+}
+
 /// Where a picture run points, when the file it names is there to be read.
 pub(crate) fn picture_uri(run: &map::Run, sheet: &Sheet) -> Option<String> {
     run.picture.as_ref()?;

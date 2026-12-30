@@ -264,10 +264,14 @@ impl Render for MarkdownRender {
                             .fold(origin.y, f32::max);
                         match laid {
                             Some(laid) => {
+                                let waiting = flow_picture::waiting(ui, &laid, &sheet);
                                 self.nav.record(&blocks, &laid, origin);
-                                // Only a real projection becomes what the page believes it is
-                                // showing; a repaint drew the rectangles the page already had.
+                                // Only a real projection becomes what the page shows.
                                 self.page.place(laid, blocks_of);
+                                // A picture still decoding must not keep its loading placeholder.
+                                if waiting {
+                                    self.page.refresh();
+                                }
                             }
                             None => {
                                 self.nav.record(&blocks, self.page.rects(), origin);
