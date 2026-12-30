@@ -68,9 +68,11 @@
 - 减少四周空白、过大行距和固定宽窗留下的空洞；按内容宽度在上下限内收缩。
 - 不是只把补全缩窄一点就称为完成。
 
-### 6. 补全项展示结构化类型信息（进行中：`labelDetails` 三列切片已接入）
+### 6. 补全项展示结构化类型信息（已完成，2026-12-31）
 
-**现状（2026-12-31 核对）**：已接入 LSP 标准的 `labelDetails` 结构化字段。`Completion`/`PopupItem` 分别保存 `label_detail` 与 `label_description`，解析和 resolve 合并都会更新它们；补全行改为按名称、签名/细节、类型说明三列对齐（`completion_columns.rs` 纯函数 + 行内等宽对齐），超长列按显示宽度截断并以 `…` 结尾。没有 `labelDetails` 的服务若 `detail` 形如 `fn ... -> 返回类型`，会按最后一个 ` -> ` 拆分签名与返回类型两列；其余 `detail` 保持整段显示。剩余待做：真实 GUI 视觉复核。
+**现状（2026-12-31 核对）**：已接入 LSP 标准的 `labelDetails` 结构化字段。`Completion`/`PopupItem` 分别保存 `label_detail` 与 `label_description`，解析和 resolve 合并都会更新它们；补全行按名称、签名/细节、类型说明三列对齐（`completion_columns.rs` 纯函数），超长列按显示宽度截断并以 `…` 结尾。没有 `labelDetails` 的服务若 `detail` 形如 `fn ... -> 返回类型`，按最后一个 ` -> ` 拆成签名与返回类型两列；其余 `detail` 保持整段显示。选中项文档继续在独立详情区显示。
+
+**真实 GUI 复核（2026-12-31，隔离 profile，stub LSP，1150×1390 默认窗口）**：`alpha` 显示为 `alpha / (item: T) / Vec<T>` 三列对齐；没有 `labelDetails` 的 `alphabet` 从 `detail` 拆出 `fn alphabet(text: &str)` 与 `String` 两列并对长签名显示省略号，整行不换行、不溢出浮窗。
 
 - 每项都有明确列：名称、调用签名/参数、返回类型或类型说明。
 - 数据取自 LSP 的结构化字段并规范化，不靠标题字符串猜。

@@ -32,7 +32,7 @@ pub(super) fn completion_row_text(
         return if item.label_description.is_empty() {
             name
         } else {
-            format!("{name:<name_width$}   {}", fit(&item.label_description, 24))
+            format!("{name:<name_width$}   {}", fit(&item.label_description, 12))
         };
     }
     if item.label_description.is_empty() {
@@ -50,7 +50,7 @@ pub(super) fn completion_row_text(
         format!(
             "{:<name_width$}   {second:<detail_width$}   {}",
             name,
-            fit(&item.label_description, 24)
+            fit(&item.label_description, 12)
         )
     }
 }
@@ -97,9 +97,6 @@ mod tests {
             label_description: "some::deeply::nested::module::Type".into(),
             ..Default::default()
         };
-        assert_eq!(
-            completion_row_text(&item, 8, 12),
-            "very_lo…   (first: Str…   some::deeply::nested::m…"
-        );
+        assert_eq!(completion_row_text(&item, 8, 12), "very_lo…   (first: Str…   some::deepl…");
     }
 }

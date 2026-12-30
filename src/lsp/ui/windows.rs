@@ -281,14 +281,14 @@ pub(super) fn popup_window(
                                 .map(|i| i.label.chars().count())
                                 .max()
                                 .unwrap_or(0)
-                                .clamp(8, 24);
+                                .clamp(8, 12);
                             let detail_width = popup
                                 .items
                                 .iter()
                                 .map(completion_second_width)
                                 .max()
                                 .unwrap_or(0)
-                                .clamp(8, 36);
+                                .clamp(8, 16);
                             for (at, item) in popup.items.iter().enumerate() {
                                 let selected = at == popup.selected;
                                 let text = completion_row_text(item, name_width, detail_width);
