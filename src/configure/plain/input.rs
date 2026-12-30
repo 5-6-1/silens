@@ -1,6 +1,9 @@
 //! The keyboard, the clipboard, and the IME: everything that types into a document.
 
 use crate::app::doc::{Doc, TextEdit};
+use crate::configure::plain::keys::{
+    helix, helix_insert, helix_insert_keys, helix_macro, helix_page, helix_run,
+};
 // The canvas is the geometry a click resolves against; it lives in `viewer_hit`.
 pub(crate) use crate::app::view::viewer_hit::Canvas;
 
@@ -97,12 +100,12 @@ pub(crate) fn keyboard(
     }
     // Decide before feeding (the key that switches to inserting must not also be typed): in
     // normal mode the translator owns the keys, in insert mode it only watches for Escape.
-    if crate::app::helix_run::enabled(ui.ctx()) {
-        let normal = crate::app::helix_run::modal(ui.ctx());
-        changed |= crate::app::helix_run::keys(ui, doc);
+    if helix_run::enabled(ui.ctx()) {
+        let normal = helix_run::modal(ui.ctx());
+        changed |= helix_run::keys(ui, doc);
         if normal {
             // hx's `C-b`/`C-f` page the cursor, `C-u`/`C-d` half a page.
-            changed |= crate::app::helix_page::keys(ui, doc, page);
+            changed |= helix_page::keys(ui, doc, page);
             return changed;
         }
     }
@@ -130,15 +133,15 @@ pub(crate) fn keyboard(
             let done = crate::app::doc::multi::type_text(doc, &text);
             // hx types at every selection; with one selection this falls through to the ordinary
             // single-caret path, which is what the rest of the editor expects.
-            if !done && !crate::app::helix_insert::typing(ui.ctx(), doc, &text) {
+            if !done && !helix_insert::typing(ui.ctx(), doc, &text) {
                 // A closing bracket typed at the margin gives one level back before it lands.
                 crate::app::auto_indent::before_typing(doc, &text, indent);
                 crate::app::auto_pair::type_text(doc, &text);
             }
             // `.` types this again, so it has to be remembered while insert mode is open.
-            crate::app::helix_insert::typed(ui.ctx(), &text);
+            helix_insert::typed(ui.ctx(), &text);
             // A recording keeps the same characters, so a replayed `c …` types them again.
-            crate::app::helix_macro::record_text(ui.ctx(), &text);
+            helix_macro::record_text(ui.ctx(), &text);
             changed = true;
         }
     }
@@ -152,8 +155,8 @@ pub(crate) fn keyboard(
         // `Ctrl-w` deletes a word instead of closing the window, `Ctrl-d` deletes a character
         // instead of paging. Read before the classic `command` skip for exactly that reason.
         if editable
-            && crate::app::helix_run::current_mode(ui.ctx()) == crate::app::helix::Mode::Insert
-            && crate::app::helix_insert_keys::chord(ui.ctx(), doc, key, spelled, indent)
+            && helix_run::current_mode(ui.ctx()) == helix::Mode::Insert
+            && helix_insert_keys::chord(ui.ctx(), doc, key, spelled, indent)
         {
             changed = true;
             continue;
@@ -164,7 +167,7 @@ pub(crate) fn keyboard(
         if key == egui::Key::D
             && (spelled.command || modifiers.command)
             && editable
-            && !crate::app::helix_run::enabled(ui.ctx())
+            && !helix_run::enabled(ui.ctx())
         {
             crate::app::doc::multi::select_next(doc);
             changed = true;
@@ -189,12 +192,12 @@ pub(crate) fn keyboard(
                 if many {
                     changed = true;
                 } else {
-                    changed |= crate::app::helix_insert::key(ui.ctx(), doc, key, indent);
+                    changed |= helix_insert::key(ui.ctx(), doc, key, indent);
                 }
             }
             egui::Key::Enter if !block_enter && editable => {
                 if !crate::app::doc::multi::enter(doc)
-                    && !crate::app::helix_insert::enter(ui.ctx(), doc, indent)
+                    && !helix_insert::enter(ui.ctx(), doc, indent)
                 {
                     crate::app::auto_indent::enter(doc, indent);
                 }
@@ -234,7 +237,7 @@ pub(crate) fn keyboard(
     }
     // Insert-mode edits move the buffer's caret; publishing it here keeps the one selection the
     // drawing side reads saying exactly what the buffer says, so the block cannot freeze.
-    crate::app::helix_run::publish_caret(ui.ctx(), doc);
+    helix_run::publish_caret(ui.ctx(), doc);
     changed
 }
 

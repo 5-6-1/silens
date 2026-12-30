@@ -152,10 +152,7 @@ pub(crate) fn keys(
                 session::with(ctx, |session| session.pending_command = Some(command));
             }
             None => {
-                crate::app::helix_run::set_message(
-                    ctx,
-                    format!("unknown command: {}", split(&line).0),
-                );
+                super::helix_run::set_message(ctx, format!("unknown command: {}", split(&line).0));
             }
         }
         return Some(false);

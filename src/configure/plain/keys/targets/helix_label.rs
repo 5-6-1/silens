@@ -81,7 +81,7 @@ fn word_start(doc: &Doc, at: usize) -> usize {
     while index > 0 {
         let previous = doc.prev_char(index);
         let ch = doc.slice(previous, index).chars().next().unwrap_or(' ');
-        if !crate::app::helix_word::is_word(ch) {
+        if !super::helix_word::is_word(ch) {
             break;
         }
         index = previous;
