@@ -24,6 +24,16 @@ pub(crate) const COMPLETION_W: f32 = 360.0;
 /// Width of the wider language popup used for locations and code actions.
 pub(crate) const WIDE_W: f32 = 560.0;
 
+/// Narrowest signature card, in points.
+pub(crate) const SIGNATURE_MIN_W: f32 = 260.0;
+
+/// Hover cards grow with their content between these two widths, in points.
+pub(crate) const HOVER_MIN_W: f32 = 260.0;
+pub(crate) const HOVER_MAX_W: f32 = 380.0;
+
+/// Tallest hover content viewport before it scrolls, in points.
+pub(crate) const HOVER_MAX_H: f32 = 400.0;
+
 /// Inner width of a right-click context menu, in points.
 pub(crate) const CONTEXT_W: f32 = 152.0;
 

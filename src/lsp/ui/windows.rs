@@ -4,7 +4,8 @@ use super::super::{ListView, Popup, PopupKind, markup};
 use super::completion_columns::{completion_row_text, completion_second_width};
 use crate::i18n::t;
 use crate::theme::popup_metrics::{
-    COMPLETION_W, LIST_MAX_H, LIST_ROW_GAP, PAD_X, PAD_Y, ROW_H, WIDE_W,
+    COMPLETION_W, HOVER_MAX_H, HOVER_MAX_W, HOVER_MIN_W, LIST_MAX_H, LIST_ROW_GAP, PAD_X, PAD_Y,
+    ROW_H, WIDE_W,
 };
 use std::hash::{Hash, Hasher};
 
@@ -39,12 +40,9 @@ fn hover_width(text: &str) -> f32 {
     (markup::natural_width(text, HOVER_TEXT) + HOVER_PAD_X * 2.0).clamp(HOVER_MIN_W, HOVER_MAX_W)
 }
 
-const HOVER_MIN_W: f32 = 260.0;
-const HOVER_MAX_W: f32 = 380.0;
 const HOVER_TEXT: f32 = 12.5;
 const HOVER_PAD_X: f32 = PAD_X;
 const HOVER_PAD_Y: f32 = PAD_Y;
-const HOVER_MAX_H: f32 = 400.0;
 
 /// Place a hover card on the side of the anchor with more room, and cap its content height to
 /// that room so a tall card never runs off the window.

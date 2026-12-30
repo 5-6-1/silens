@@ -6,7 +6,7 @@ use super::super::{
 };
 use super::windows::place;
 use crate::i18n::t;
-use crate::theme::popup_metrics::{LIST_MAX_H, PAD_X, PAD_Y, WIDE_W};
+use crate::theme::popup_metrics::{LIST_MAX_H, PAD_X, PAD_Y, SIGNATURE_MIN_W, WIDE_W};
 use egui::text::{LayoutJob, TextFormat};
 
 pub(super) fn signature_window(
@@ -23,7 +23,7 @@ pub(super) fn signature_window(
             crate::theme::floating()
                 .inner_margin(egui::Margin::symmetric(PAD_X as i8, PAD_Y as i8))
                 .show(ui, |ui| {
-                    ui.set_min_width(260.0);
+                    ui.set_min_width(SIGNATURE_MIN_W);
                     ui.set_max_width(WIDE_W);
                     ui.horizontal(|ui| {
                         ui.label(egui::RichText::new(t("lsp-popup-signature")).strong());
