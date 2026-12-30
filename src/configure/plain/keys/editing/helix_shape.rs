@@ -155,11 +155,11 @@ fn rotate(doc: &mut Doc, helix: &mut Helix, forward: bool) {
             chunk.rotate_left(1);
         }
     }
-    let batch: Vec<crate::app::doc::TextEdit> = ranges
+    let batch: Vec<crate::text_edit::TextEdit> = ranges
         .iter()
         .enumerate()
         .map(|(index, range)| {
-            crate::app::doc::TextEdit::new(range.from(), range.to(), texts[order[index]].as_str())
+            crate::text_edit::TextEdit::new(range.from(), range.to(), texts[order[index]].as_str())
         })
         .collect();
     let _ = doc.commit_current(&batch);
@@ -246,9 +246,9 @@ fn align(doc: &mut Doc, helix: &mut Helix) -> Option<&'static str> {
         .iter()
         .map(|range| (*range, Range::new(shift(range.anchor), shift(range.head))))
         .collect();
-    let batch: Vec<crate::app::doc::TextEdit> = inserts
+    let batch: Vec<crate::text_edit::TextEdit> = inserts
         .iter()
-        .map(|(at, width)| crate::app::doc::TextEdit::new(*at, *at, " ".repeat(*width)))
+        .map(|(at, width)| crate::text_edit::TextEdit::new(*at, *at, " ".repeat(*width)))
         .collect();
     let _ = doc.commit_current(&batch);
     let (primary_range, others) = moved

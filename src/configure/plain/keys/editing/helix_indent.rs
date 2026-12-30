@@ -103,10 +103,14 @@ pub(crate) fn shift_lines(
     // The range is mapped first, against the buffer as it stands, then all edits commit together.
     let from = mapped(range.from(), &edits);
     let to = mapped(range.to(), &edits);
-    let batch: Vec<crate::app::doc::TextEdit> = edits
+    let batch: Vec<crate::text_edit::TextEdit> = edits
         .iter()
         .map(|(start, removed, insert)| {
-            crate::app::doc::TextEdit::new(*start, start + removed, insert.as_deref().unwrap_or(""))
+            crate::text_edit::TextEdit::new(
+                *start,
+                start + removed,
+                insert.as_deref().unwrap_or(""),
+            )
         })
         .collect();
     let _ = doc.commit_current(&batch);

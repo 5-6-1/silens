@@ -8,7 +8,7 @@ use super::doc::Doc;
 use super::helix::{Helix, InsertKind, Mode, Motion, Range, Step};
 use super::helix_lines::{insert_point, join, line_bounds, select_line};
 use super::helix_motion;
-use crate::app::doc::TextEdit;
+use crate::text_edit::TextEdit;
 
 // `helix_indent` reads the break through this module; keep the path it already uses.
 pub(crate) use super::helix_lines::line_break_start;

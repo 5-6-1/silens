@@ -33,7 +33,7 @@ pub(crate) fn join(doc: &mut Doc, range: Range) -> bool {
             end += ch.len_utf8();
         }
         let blank = end == line_break_start(doc, line + 1);
-        batch.push(crate::app::doc::TextEdit::new(start, end, if blank { "" } else { " " }));
+        batch.push(crate::text_edit::TextEdit::new(start, end, if blank { "" } else { " " }));
     }
     !batch.is_empty() && doc.commit_current(&batch).is_ok()
 }

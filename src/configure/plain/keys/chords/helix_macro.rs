@@ -17,8 +17,8 @@ use super::doc::Doc;
 use super::helix::{Helix, Key, Mode, Range};
 use super::helix_register::Registers;
 use super::helix_run::set_message;
-use crate::app::doc::TextEdit;
 use crate::configure::plain::session;
+use crate::text_edit::TextEdit;
 
 /// How a named key is written into a register, hx's `<Esc>` spelling.
 const ESCAPE: &str = "<Esc>";

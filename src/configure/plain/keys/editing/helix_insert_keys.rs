@@ -13,7 +13,7 @@
 use super::doc::Doc;
 use super::helix::Range;
 use super::helix_word::{WordMotionTarget, word_move};
-use crate::app::doc::TextEdit;
+use crate::text_edit::TextEdit;
 use egui::{Context, Key, Modifiers};
 
 /// Handle one of hx's insert-mode keys, and say whether it was one.

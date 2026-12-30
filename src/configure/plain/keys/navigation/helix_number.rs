@@ -36,7 +36,7 @@ pub(crate) fn bump(doc: &mut Doc, range: Range, delta: i64, count: usize) -> Opt
     }
     let value = i64::from(ch as u8 - b'0') + delta * count as i64;
     let text = value.to_string();
-    let _ = doc.commit_current(&[crate::app::doc::TextEdit::new(at, at + 1, &text)]);
+    let _ = doc.commit_current(&[crate::text_edit::TextEdit::new(at, at + 1, &text)]);
     Some(Range::point(at + text.len() - 1))
 }
 

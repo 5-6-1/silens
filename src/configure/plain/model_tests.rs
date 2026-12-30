@@ -56,7 +56,7 @@ fn an_edit_marks_the_tab_dirty_and_takes_a_new_generation() {
         .editor
         .as_mut()
         .expect("a model")
-        .commit_current(&[crate::app::doc::TextEdit::new(3, 3, "!")])
+        .commit_current(&[crate::text_edit::TextEdit::new(3, 3, "!")])
         .expect("the insertion is valid");
     let mut next_gen = 41;
     note_edit(&mut state, false, rows_before, &mut next_gen);

@@ -12,7 +12,7 @@
 
 use super::doc::Doc;
 use super::helix::{Helix, Mode, Range};
-use crate::app::doc::TextEdit;
+use crate::text_edit::TextEdit;
 use egui::Context;
 
 fn read(ctx: &Context) -> Helix {
@@ -233,7 +233,7 @@ pub(crate) fn key(ctx: &Context, doc: &mut Doc, key: egui::Key, indent: Option<&
             if !delete(ctx, doc) {
                 let (from, to) =
                     doc.selection().unwrap_or_else(|| (doc.caret(), doc.next_char(doc.caret())));
-                let _ = doc.commit_deleting(crate::app::doc::TextEdit::new(from, to, ""));
+                let _ = doc.commit_deleting(crate::text_edit::TextEdit::new(from, to, ""));
             }
             true
         }

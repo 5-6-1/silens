@@ -59,7 +59,7 @@ fn a_frame_outcome_is_settled_into_the_tab_state() {
         .editor
         .as_mut()
         .expect("a model")
-        .commit_current(&[crate::app::doc::TextEdit::new(3, 3, "!")])
+        .commit_current(&[crate::text_edit::TextEdit::new(3, 3, "!")])
         .expect("the insertion is valid");
     let snapshot = Snapshot { row_h: 16.0, mode: "edit", ..Snapshot::default() };
     let outcome = ViewOutcome::new(

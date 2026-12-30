@@ -16,6 +16,7 @@ mod i18n;
 mod lsp;
 mod mapped;
 mod text;
+mod text_edit;
 #[path = "runtime/text_size.rs"]
 mod text_size;
 mod typography;

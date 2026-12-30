@@ -114,10 +114,10 @@ fn toggle_line(doc: &mut Doc, ranges: &[Range], token: &str) -> Option<Vec<Range
         .collect();
     edits.sort_by_key(|edit| edit.at);
 
-    let batch: Vec<crate::app::doc::TextEdit> = edits
+    let batch: Vec<crate::text_edit::TextEdit> = edits
         .iter()
         .map(|edit| {
-            crate::app::doc::TextEdit::new(
+            crate::text_edit::TextEdit::new(
                 edit.at,
                 edit.at + edit.remove,
                 edit.insert.as_deref().unwrap_or(""),
