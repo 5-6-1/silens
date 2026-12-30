@@ -222,15 +222,79 @@ pub trait RenderConfigure: Identity {
     }
 }
 
+/// How a configuration parameter is presented and changed.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ParameterKind {
+    /// A two-state switch, stored as `0.0` or `1.0` in the parameter table.
+    Switch,
+    /// A bounded numeric knob with an explicit increment and display precision.
+    Range { step: f32, decimals: usize },
+}
+
 /// One adjustable knob of a configuration.
-#[derive(Clone)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Parameter {
     pub key: &'static str,
     pub label: &'static str,
+    pub kind: ParameterKind,
     pub min: f32,
     pub max: f32,
     pub default: f32,
 }
 
+impl Parameter {
+    /// A tick row whose value lives as `0.0`/`1.0` in the shared table.
+    pub const fn switch(key: &'static str, label: &'static str, default: bool) -> Self {
+        Self {
+            key,
+            label,
+            kind: ParameterKind::Switch,
+            min: 0.0,
+            max: 1.0,
+            default: if default { 1.0 } else { 0.0 },
+        }
+    }
+
+    /// A numeric knob that steps by whole units.
+    pub const fn range(
+        key: &'static str, label: &'static str, min: f32, max: f32, default: f32,
+    ) -> Self {
+        Self {
+            key,
+            label,
+            kind: ParameterKind::Range { step: 1.0, decimals: 0 },
+            min,
+            max,
+            default,
+        }
+    }
+
+    pub fn is_switch(&self) -> bool {
+        matches!(self.kind, ParameterKind::Switch)
+    }
+}
+
 /// Values for one configuration's parameters.
 pub type ParameterValues = HashMap<&'static str, f32>;
+
+#[cfg(test)]
+mod parameter_kind_tests {
+    use super::{Parameter, ParameterKind};
+
+    #[test]
+    fn switches_and_ranges_declare_their_kind_explicitly() {
+        let readonly = Parameter::switch("readonly", "只读", false);
+        assert!(readonly.is_switch());
+        assert_eq!(readonly.kind, ParameterKind::Switch);
+        assert_eq!((readonly.min, readonly.max, readonly.default), (0.0, 1.0, 0.0));
+
+        let outline = Parameter::switch("outline", "config-outline", true);
+        assert!(outline.is_switch());
+        assert_eq!(outline.default, 1.0);
+
+        let zoom = Parameter::range("zoom", "zoom-label", 10.0, 400.0, 100.0);
+        assert!(!zoom.is_switch());
+        assert_eq!(zoom.kind, ParameterKind::Range { step: 1.0, decimals: 0 });
+        assert_eq!((zoom.min, zoom.max, zoom.default), (10.0, 400.0, 100.0));
+    }
+}

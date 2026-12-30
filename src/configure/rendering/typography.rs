@@ -48,16 +48,10 @@ pub(crate) fn is_typography_key(key: &str) -> bool {
 /// changing the body font of Markdown must not change how the edit side draws it.
 pub fn typography_parameters() -> Vec<Parameter> {
     vec![
-        Parameter {
-            key: "size",
-            label: "字号",
-            min: SIZE_MIN,
-            max: SIZE_MAX,
-            default: SIZE_DEFAULT,
-        },
+        Parameter::range("size", "字号", SIZE_MIN, SIZE_MAX, SIZE_DEFAULT),
         // Three families plus "a face from the system": the range must cover the codes
         // the picker writes, or choosing a system face is clamped back to sans.
-        Parameter { key: "font", label: "字体", min: 0.0, max: 3.0, default: 0.0 },
+        Parameter::range("font", "字体", 0.0, 3.0, 0.0),
     ]
 }
 
@@ -141,13 +135,7 @@ mod tests {
         // A configuration may add a knob of its own (a picture's zoom), and it is written and read
         // back through the same line as the body's knobs, not through a second format.
         let mut grid = typography_parameters();
-        grid.push(Parameter {
-            key: "zoom",
-            label: "缩放 %",
-            min: 10.0,
-            max: 400.0,
-            default: 100.0,
-        });
+        grid.push(Parameter::range("zoom", "缩放 %", 10.0, 400.0, 100.0));
         let mut values = ParameterValues::new();
         values.insert("size", 16.0);
         values.insert("zoom", 250.0);

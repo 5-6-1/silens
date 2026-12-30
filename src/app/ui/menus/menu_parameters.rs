@@ -14,7 +14,7 @@ impl App {
         &mut self, ui: &mut egui::Ui, parameters: Vec<crate::configure::Parameter>,
     ) {
         let (flags, knobs): (Vec<_>, Vec<_>) =
-            parameters.into_iter().partition(|parameter| (parameter.max - parameter.min) <= 1.0);
+            parameters.into_iter().partition(|parameter| parameter.is_switch());
         for parameter in flags {
             let on = self.active_value(parameter.key).unwrap_or(parameter.default) >= 0.5;
             // A large file is guarded read-only until its whole text arrives: say so in the

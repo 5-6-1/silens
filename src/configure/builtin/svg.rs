@@ -255,7 +255,7 @@ impl RenderConfigure for SvgConfigure {
     }
 
     fn parameters(&self) -> Vec<Parameter> {
-        vec![Parameter { key: "zoom", label: "zoom-label", min: 10.0, max: 400.0, default: 100.0 }]
+        vec![Parameter::range("zoom", "zoom-label", 10.0, 400.0, 100.0)]
     }
 
     fn act(&self, action: Action, values: &super::ParameterValues) -> Option<ParamChange> {

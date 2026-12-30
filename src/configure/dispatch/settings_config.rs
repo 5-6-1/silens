@@ -61,13 +61,7 @@ impl RenderConfigure for SettingsConfigure {
     fn parameters(&self) -> Vec<super::Parameter> {
         // The directory is a real per-configuration view knob, just like Markdown's headings
         // column: the configuration popup draws it as a tick and Save remembers its value.
-        vec![super::Parameter {
-            key: "outline",
-            label: "config-outline",
-            min: 0.0,
-            max: 1.0,
-            default: 1.0,
-        }]
+        vec![super::Parameter::switch("outline", "config-outline", true)]
     }
 }
 

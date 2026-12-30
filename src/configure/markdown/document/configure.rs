@@ -63,14 +63,7 @@ impl RenderConfigure for MarkdownConfigure {
         font.default = crate::typography::Family::Sans.code();
         }
         // The headings column belongs to the Markdown preview, not to the window sidebar.
-        // A range of one makes the existing configuration popup draw it as a tick row.
-        parameters.push(Parameter {
-            key: "outline",
-            label: "config-outline",
-            min: 0.0,
-            max: 1.0,
-            default: 1.0,
-        });
+        parameters.push(Parameter::switch("outline", "config-outline", true));
         parameters
     }
 }
