@@ -8,7 +8,7 @@ use super::helix_pending::Pending;
 pub(crate) use super::helix_step::Step;
 
 /// One selection. The document layer owns the type; helix re-exports it for its own key table.
-pub(crate) use crate::app::edit::range::Range;
+pub(crate) use crate::configure::plain::Range;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Mode {

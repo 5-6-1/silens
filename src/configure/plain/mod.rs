@@ -25,6 +25,7 @@ mod wrap_tail;
 
 // The body was written against `app::view` and still says `super::…`; one alias block keeps the
 // move a move. These names are what the body reads, and Phase 2.3 rewrites it into plain names.
+pub(crate) use crate::app::edit::range::Range;
 pub(crate) use crate::app::view::{viewer, wrap_map};
 pub(crate) use crate::app::{doc, job};
 

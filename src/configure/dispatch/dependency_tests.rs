@@ -10,7 +10,6 @@ const ALLOWED_REVERSE_DEPENDENCIES: &[&str] = &[
     "src/configure/plain/apply.rs",
     "src/configure/plain/document_node.rs",
     "src/configure/plain/input.rs",
-    "src/configure/plain/keys/core/helix.rs",
     "src/configure/plain/keys/mod.rs",
     "src/configure/plain/mod.rs",
     "src/configure/plain/pointer.rs",
