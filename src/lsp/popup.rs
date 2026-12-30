@@ -18,6 +18,8 @@ pub(crate) enum PopupKind {
 pub(crate) struct PopupItem {
     pub(crate) label: String,
     pub(crate) detail: String,
+    pub(crate) label_detail: String,
+    pub(crate) label_description: String,
     pub(crate) insert: String,
     pub(crate) target: Option<(PathBuf, usize, usize)>,
     pub(crate) edit: Option<Value>,

@@ -48,6 +48,8 @@ pub(super) fn completion(
             PopupItem {
                 label: c.label,
                 detail: c.detail,
+                label_detail: c.label_detail,
+                label_description: c.label_description,
                 insert: snippet.text,
                 range: Some(range.unwrap_or(fallback)),
                 documentation: c.documentation,
@@ -91,6 +93,12 @@ pub(super) fn resolved(host: &mut LspHost, result: &Value) {
         }
         if !done.detail.is_empty() {
             item.detail = done.detail.clone();
+        }
+        if !done.label_detail.is_empty() {
+            item.label_detail = done.label_detail.clone();
+        }
+        if !done.label_description.is_empty() {
+            item.label_description = done.label_description.clone();
         }
         if !done.additional_edits.is_empty() {
             item.additional_edits = done.additional_edits.clone();

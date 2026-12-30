@@ -203,6 +203,8 @@ pub(crate) fn hover_text(hover: &Value) -> String {
 pub(crate) struct Completion {
     pub(crate) label: String,
     pub(crate) detail: String,
+    pub(crate) label_detail: String,
+    pub(crate) label_description: String,
     pub(crate) insert: String,
     pub(crate) documentation: String,
     pub(crate) insert_format: u64,
@@ -235,6 +237,17 @@ pub(crate) fn completions(response: &Value) -> Vec<Completion> {
                 .to_owned();
             let insert_format = item.get("insertTextFormat").and_then(Value::as_u64).unwrap_or(1);
             let detail = item.get("detail").and_then(Value::as_str).unwrap_or("").to_owned();
+            let label_details = item.get("labelDetails");
+            let label_detail = label_details
+                .and_then(|d| d.get("detail"))
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_owned();
+            let label_description = label_details
+                .and_then(|d| d.get("description"))
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_owned();
             let documentation = item
                 .get("documentation")
                 .and_then(|doc| doc.as_str().or_else(|| doc.get("value").and_then(Value::as_str)))
@@ -278,6 +291,8 @@ pub(crate) fn completions(response: &Value) -> Vec<Completion> {
             Some(Completion {
                 label,
                 detail,
+                label_detail,
+                label_description,
                 insert,
                 // Keep Markdown for the rich documentation card; fall back to plain extraction
                 // only for servers that send raw strings containing markup.

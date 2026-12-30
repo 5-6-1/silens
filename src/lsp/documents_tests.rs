@@ -68,6 +68,15 @@ fn a_completion_text_edit_keeps_its_own_replacement_range() {
         Some(((0, 0), (0, 1))),
         "an explicit text edit keeps the range the server asked for"
     );
+    let detailed = serde_json::json!([{
+        "label": "push",
+        "labelDetails": {"detail": "(item: T)", "description": "Vec<T>"},
+        "detail": "fn push"
+    }]);
+    let list = completions(&detailed);
+    assert_eq!(list[0].label, "push");
+    assert_eq!(list[0].label_detail, "(item: T)");
+    assert_eq!(list[0].label_description, "Vec<T>");
 }
 
 #[test]

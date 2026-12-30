@@ -5,6 +5,7 @@ use crate::App;
 use crate::i18n::t;
 use serde_json::{Map, Value};
 mod completion;
+mod completion_columns;
 mod keys;
 mod panel;
 mod signature;

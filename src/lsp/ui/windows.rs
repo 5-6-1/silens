@@ -1,6 +1,7 @@
 //! Floating hover, list and signature windows.
 
 use super::super::{ListView, Popup, PopupKind, markup};
+use super::completion_columns::{completion_row_text, popup_second_column};
 use crate::i18n::t;
 use crate::theme::popup_metrics::{
     COMPLETION_W, LIST_MAX_H, LIST_ROW_GAP, PAD_X, PAD_Y, ROW_H, WIDE_W,
@@ -274,13 +275,23 @@ pub(super) fn popup_window(
                         .min_scrolled_height(floor)
                         .show(ui, |ui| {
                             ui.spacing_mut().item_spacing.y = LIST_ROW_GAP;
+                            let name_width = popup
+                                .items
+                                .iter()
+                                .map(|i| i.label.chars().count())
+                                .max()
+                                .unwrap_or(0)
+                                .clamp(8, 24);
+                            let detail_width = popup
+                                .items
+                                .iter()
+                                .map(|i| popup_second_column(i).chars().count())
+                                .max()
+                                .unwrap_or(0)
+                                .clamp(8, 36);
                             for (at, item) in popup.items.iter().enumerate() {
                                 let selected = at == popup.selected;
-                                let text = if item.detail.is_empty() {
-                                    item.label.clone()
-                                } else {
-                                    format!("{}   {}", item.label, item.detail)
-                                };
+                                let text = completion_row_text(item, name_width, detail_width);
                                 let response = ui.add_sized(
                                     egui::vec2(ui.available_width(), ROW_H),
                                     egui::Button::selectable(
