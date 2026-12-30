@@ -10,17 +10,12 @@
 
 use super::icons::{self, Glyph};
 use crate::Action;
+use crate::theme::popup_metrics::{CONTEXT_W, ROW_H};
 
 #[path = "context_menu_lsp.rs"]
 mod lsp;
 use lsp::semantic_state;
 pub(crate) use lsp::{SemanticMenu, publish};
-
-/// The card's inner width.
-///
-/// Chosen, not measured: two thirds of the former 236-point card. The popup's own margins add
-/// sixteen points, so the visible card is about 168 points wide.
-const CONTEXT_W: f32 = 152.0;
 
 /// The editor rows, in order. `None` is a separator; a row is label and what it does.
 ///
@@ -133,7 +128,7 @@ fn semantic_row(
 /// shape, and an icon is what makes the list scannable.
 fn button(ui: &mut egui::Ui, glyph: Glyph, label: &str) -> egui::Response {
     let width = CONTEXT_W;
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 24.0), egui::Sense::click());
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, ROW_H), egui::Sense::click());
     if ui.is_rect_visible(rect) {
         if response.hovered() {
             crate::theme::paint_chip(ui.painter(), rect, crate::theme::hover());

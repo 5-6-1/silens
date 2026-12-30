@@ -24,6 +24,9 @@ pub(crate) const COMPLETION_W: f32 = 360.0;
 /// Width of the wider language popup used for locations and code actions.
 pub(crate) const WIDE_W: f32 = 560.0;
 
+/// Inner width of a right-click context menu, in points.
+pub(crate) const CONTEXT_W: f32 = 152.0;
+
 /// Maximum visible height of a scrolled popup list, in points.
 pub(crate) const LIST_MAX_H: f32 = 280.0;
 

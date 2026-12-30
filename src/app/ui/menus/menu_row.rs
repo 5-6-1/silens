@@ -91,7 +91,7 @@ impl App {
     /// The popup adds its own 8-point margins, so 152 here is about three quarters of the old
     /// 200-point card. A shorter list stays shorter; a longer one clips the label before its
     /// shortcut rather than hiding either.
-    pub(crate) const MENU_W: f32 = 152.0;
+    pub(crate) const MENU_W: f32 = crate::theme::popup_metrics::CONTEXT_W;
 
     /// Draw one row; `true` when the reader picked it.
     pub(crate) fn menu_row(ui: &mut egui::Ui, label: &str, shortcut: &str) -> bool {
