@@ -21,7 +21,6 @@ mod pointer;
 pub(crate) mod render;
 pub(crate) mod session;
 pub(crate) mod strip;
-pub(crate) mod text_view;
 mod wrap_tail;
 
 // The body was written against `app::view` and still says `super::…`; one alias block keeps the
@@ -30,6 +29,7 @@ pub(crate) use crate::app::view::{viewer, wrap_map};
 pub(crate) use crate::app::{doc, job};
 
 pub(crate) use self::apply::{Applied, Frame, apply};
+pub(crate) use self::frame::{FrameStart, Settled, show};
 pub(crate) use self::input::{Canvas, dragging_text};
 pub(crate) use self::render::PlainRender;
 

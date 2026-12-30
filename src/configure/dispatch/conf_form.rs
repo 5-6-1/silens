@@ -1,8 +1,9 @@
 //! The configuration form tool: the editable page a `.conf` file is drawn as.
 //!
 //! The tool owns the page's private form state (draft, directory, dropdown memory, status). The
-//! shell lends it the page for one frame beside its document; what the form asks the shell to do
-//! afterwards comes back as plain intents, so the tool never reaches into `App`.
+//! shell lends the page to the one frame that draws it; the form state stays where it lives and
+//! what the form asks the shell to do afterwards comes back as plain intents, so the tool never
+//! reaches into `App`.
 
 use std::path::PathBuf;
 
@@ -53,23 +54,23 @@ pub(crate) struct ConfFormOutcome {
     pub(crate) intents: Vec<FormIntent>,
 }
 
-/// One frame of the form: the page state taken out of the shell, plus the read-only inputs the
-/// tool draws beside it.
-pub(crate) struct ConfFormFrame {
-    pub(crate) form: ConfForm,
+/// One frame of the form: a borrow of the page state that stays in the shell, plus the read-only
+/// inputs the tool draws beside it.
+pub(crate) struct ConfFormFrame<'a> {
+    pub(crate) form: &'a mut ConfForm,
     pub(crate) outline_on: bool,
     pub(crate) dirty: bool,
     pub(crate) save: bool,
     outcome: ConfFormOutcome,
 }
 
-impl ConfFormFrame {
-    pub(crate) fn new(form: ConfForm, outline_on: bool, dirty: bool, save: bool) -> Self {
+impl<'a> ConfFormFrame<'a> {
+    pub(crate) fn new(form: &'a mut ConfForm, outline_on: bool, dirty: bool, save: bool) -> Self {
         Self { form, outline_on, dirty, save, outcome: ConfFormOutcome::default() }
     }
 
-    pub(crate) fn into_parts(self) -> (ConfForm, ConfFormOutcome) {
-        (self.form, self.outcome)
+    pub(crate) fn outcome(&mut self) -> ConfFormOutcome {
+        std::mem::take(&mut self.outcome)
     }
 
     /// Draw the body of a form-configured file. The tab provides the title and menus provide save,
@@ -86,7 +87,7 @@ impl ConfFormFrame {
         let mut pending_document: Option<PathBuf> = None;
         let close_requested;
         {
-            let page = &mut self.form;
+            let page = &mut *self.form;
             if page.confirm_defaults {
                 ui.label(i18n::t("settings-restore-confirm"));
                 ui.horizontal(|ui| {

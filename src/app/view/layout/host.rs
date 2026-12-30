@@ -7,20 +7,8 @@
 use crate::configure::Host;
 
 impl Host for crate::App {
-    fn ensure_instance(&mut self) {
-        crate::App::ensure_instance(self);
-    }
-
-    fn render_as_mut(&mut self) -> Option<&mut dyn std::any::Any> {
-        self.instance_mut()?.as_any_mut()
-    }
-
     fn index(&self) -> usize {
         self.active
-    }
-
-    fn apply(&mut self, action: crate::Action, ctx: &egui::Context) {
-        crate::App::apply(self, action, ctx);
     }
 
     fn open(&mut self, path: std::path::PathBuf) {
@@ -35,12 +23,12 @@ impl Host for crate::App {
         crate::App::previous_tab(self);
     }
 
-    fn notice(&mut self, text: String) {
-        self.notice_info(text);
+    fn paste(&mut self, ctx: &egui::Context) {
+        crate::App::apply(self, crate::Action::Paste, ctx);
     }
 
-    fn set_parameter(&mut self, key: &'static str, value: f32) {
-        crate::App::set_parameter(self, key, value);
+    fn fold(&mut self, op: crate::app::edit::folds::FoldOp, ctx: &egui::Context) {
+        crate::App::apply(self, crate::Action::Fold(op), ctx);
     }
 
     fn selection(&self) -> Option<(std::ops::Range<usize>, String)> {

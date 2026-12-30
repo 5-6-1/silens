@@ -35,7 +35,7 @@ pub(crate) fn run(ctx: &egui::Context, host: &mut dyn Host, action: Action) {
         }
         A::PasteClipboard => {
             super::helix_run::close_menu(ctx);
-            host.apply(crate::Action::Paste, ctx);
+            host.paste(ctx);
         }
         A::Close => super::helix_run::close_menu(ctx),
     }

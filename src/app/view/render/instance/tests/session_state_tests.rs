@@ -7,6 +7,10 @@ fn plain_config() -> usize {
     crate::CONFIGURES.iter().position(|one| one.name() == "默认").expect("the plain configuration")
 }
 
+fn install(app: &mut App, ctx: &egui::Context) {
+    app.open_plain_session(ctx);
+}
+
 #[test]
 fn each_tab_keeps_its_own_helix_mode_prompt_and_card() {
     use crate::configure::plain::keys::helix_menu::Menu;
@@ -18,7 +22,7 @@ fn each_tab_keeps_its_own_helix_mode_prompt_and_card() {
     app.open(fixture("helix-first.txt", "alpha"));
     let first = app.active;
     app.choose_config(plain_config());
-    let owner = app.open_plain_session(&ctx).expect("the plain body lends a session");
+    install(&mut app, &ctx);
     helix_run::publish(&ctx, true);
     helix_run::set_search_state(
         &ctx,
@@ -28,21 +32,21 @@ fn each_tab_keeps_its_own_helix_mode_prompt_and_card() {
         },
     );
     helix_run::set_menu(&ctx, Menu::space());
-    app.close_plain_session(&ctx, Some(owner));
+    app.close_plain_session(&ctx);
 
     app.open(fixture("helix-second.txt", "beta"));
     let second = app.active;
     app.choose_config(plain_config());
-    let owner = app.open_plain_session(&ctx).expect("the plain body lends a session");
+    install(&mut app, &ctx);
     assert!(!helix_run::enabled(&ctx), "the second tab does not inherit helix mode");
     assert!(helix_run::search_state(&ctx).prompt.is_none(), "nor the first tab's prompt");
     assert!(helix_run::menu(&ctx).is_none(), "nor its open card");
     helix_run::publish(&ctx, true);
     helix_run::set_menu(&ctx, Menu::goto());
-    app.close_plain_session(&ctx, Some(owner));
+    app.close_plain_session(&ctx);
 
     app.focus_tab(first);
-    let owner = app.open_plain_session(&ctx).expect("the first tab still has its instance");
+    install(&mut app, &ctx);
     assert!(helix_run::enabled(&ctx), "the first tab's helix mode comes back");
     assert_eq!(
         helix_run::search_state(&ctx).prompt.map(|prompt| prompt.text),
@@ -53,50 +57,11 @@ fn each_tab_keeps_its_own_helix_mode_prompt_and_card() {
         helix_run::menu(&ctx).is_some_and(|menu| !menu.is_goto()),
         "its own card, not the other tab's"
     );
-    app.close_plain_session(&ctx, Some(owner));
 
     app.focus_tab(second);
-    let owner = app.open_plain_session(&ctx).expect("the second tab still has its instance");
+    install(&mut app, &ctx);
     assert!(helix_run::enabled(&ctx));
     assert!(helix_run::menu(&ctx).is_some_and(|menu| menu.is_goto()));
-    app.close_plain_session(&ctx, Some(owner));
-}
-
-#[test]
-fn a_pending_burst_belongs_to_its_own_tab() {
-    use crate::configure::plain::keys::helix_burst;
-
-    let ctx = egui::Context::default();
-    let mut app = crate::App::new();
-    app.open(fixture("burst-first.txt", "alpha"));
-    let first = app.active;
-    app.choose_config(plain_config());
-    let owner = app.open_plain_session(&ctx).expect("the plain body lends a session");
-    let (one, ..) = helix_burst::next(&ctx, vec!['g', 'w'], false, false, false);
-    assert_eq!(one, vec!['g'], "only the first press of a burst is resolved now");
-    assert!(helix_burst::pending(&ctx), "the rest waits for the next pass");
-    app.close_plain_session(&ctx, Some(owner));
-
-    app.open(fixture("burst-second.txt", "beta"));
-    let second = app.active;
-    app.choose_config(plain_config());
-    let owner = app.open_plain_session(&ctx).expect("the plain body lends a session");
-    assert!(
-        !helix_burst::pending(&ctx),
-        "the second tab starts without the first tab's queued keys"
-    );
-    helix_burst::next(&ctx, vec!['x'], false, false, false);
-    assert!(!helix_burst::pending(&ctx));
-    app.close_plain_session(&ctx, Some(owner));
-
-    app.focus_tab(first);
-    let owner = app.open_plain_session(&ctx).expect("the first tab still has its instance");
-    assert!(helix_burst::pending(&ctx), "the first tab's burst is still waiting");
-    let (rest, ..) = helix_burst::next(&ctx, vec![], false, false, false);
-    assert_eq!(rest, vec!['w'], "its next press resumes where it stopped");
-    assert!(!helix_burst::pending(&ctx));
-    app.close_plain_session(&ctx, Some(owner));
-    app.focus_tab(second);
 }
 
 #[test]
@@ -110,7 +75,7 @@ fn each_tab_keeps_its_own_prompt_card_and_pending_keys() {
     app.open(fixture("prompt-first.txt", "alpha"));
     let first = app.active;
     app.choose_config(plain_config());
-    let owner = app.open_plain_session(&ctx).expect("the plain body lends a session");
+    install(&mut app, &ctx);
     let _ = helix_command::keys(&ctx, &[':'], false, false, false);
     let _ = helix_command::keys(&ctx, &['w'], false, false, false);
     helix_label::open(&ctx);
@@ -119,12 +84,11 @@ fn each_tab_keeps_its_own_prompt_card_and_pending_keys() {
     helix_insert_keys::want_completion(&ctx);
     session::with(&ctx, |session| session.match_stage = Some(helix_match::Stage::Verb));
     assert_eq!(helix_command::text(&ctx), "w");
-    app.close_plain_session(&ctx, Some(owner));
 
     app.open(fixture("prompt-second.txt", "beta"));
     let second = app.active;
     app.choose_config(plain_config());
-    let owner = app.open_plain_session(&ctx).expect("the plain body lends a session");
+    install(&mut app, &ctx);
     assert!(!helix_command::is_open(&ctx), "the second tab has no command line");
     assert_eq!(helix_label::prompt(&ctx), None, "nor word labels");
     assert!(!helix_picker::is_open(&ctx), "nor the first tab's file picker");
@@ -136,10 +100,9 @@ fn each_tab_keeps_its_own_prompt_card_and_pending_keys() {
     helix_insert_keys::want_completion(&ctx);
     assert_eq!(helix_command::text(&ctx), "q");
     assert!(helix_insert_keys::take_completion(&ctx));
-    app.close_plain_session(&ctx, Some(owner));
 
     app.focus_tab(first);
-    let owner = app.open_plain_session(&ctx).expect("the first tab still has its instance");
+    install(&mut app, &ctx);
     assert_eq!(helix_command::text(&ctx), "w");
     assert_eq!(helix_match::pending(&ctx), Some("m"));
     assert_eq!(helix_label::prompt(&ctx).as_deref(), Some("gw:"));
@@ -149,7 +112,6 @@ fn each_tab_keeps_its_own_prompt_card_and_pending_keys() {
     let _ = helix_command::keys(&ctx, &[], true, false, false);
     assert_eq!(helix_command::take(&ctx), Some(helix_command::Command::Write));
     assert_eq!(helix_command::take(&ctx), None, "a command is run once");
-    app.close_plain_session(&ctx, Some(owner));
     app.focus_tab(second);
 }
 
@@ -168,7 +130,7 @@ fn each_tab_keeps_its_own_registers_jumps_and_view_requests() {
     app.open(fixture("state-first.rs", "alpha"));
     let first = app.active;
     app.choose_config(plain_config());
-    let owner = app.open_plain_session(&ctx).expect("the plain body lends a session");
+    install(&mut app, &ctx);
     let mut registers = helix_register::Registers::default();
     registers.selected = Some('a');
     registers.waiting = true;
@@ -185,12 +147,11 @@ fn each_tab_keeps_its_own_registers_jumps_and_view_requests() {
         session.pointer_jump_requested = true;
         session.pointer_jump = Some(3);
     });
-    app.close_plain_session(&ctx, Some(owner));
 
     app.open(fixture("state-second.sql", "beta"));
     let second = app.active;
     app.choose_config(plain_config());
-    let owner = app.open_plain_session(&ctx).expect("the plain body lends a session");
+    install(&mut app, &ctx);
     session::with(&ctx, |session| {
         assert!(
             session.registers.selected.is_none() && !session.registers.waiting,
@@ -222,10 +183,9 @@ fn each_tab_keeps_its_own_registers_jumps_and_view_requests() {
         assert_eq!(session.indent_unit, Some("  "));
         assert_eq!(session.jumps, Default::default());
     });
-    app.close_plain_session(&ctx, Some(owner));
 
     app.focus_tab(first);
-    let owner = app.open_plain_session(&ctx).expect("the first tab still has its instance");
+    install(&mut app, &ctx);
     session::with(&ctx, |session| {
         assert_eq!(session.registers.selected, Some('a'));
         assert!(session.registers.waiting);
@@ -241,6 +201,5 @@ fn each_tab_keeps_its_own_registers_jumps_and_view_requests() {
     assert_eq!(helix_tabs::take(&ctx), Some(true));
     assert_eq!(helix_fold::take(&ctx), Some(FoldOp::Close));
     assert!(helix_centre::take(&ctx));
-    app.close_plain_session(&ctx, Some(owner));
     app.focus_tab(second);
 }

@@ -1,16 +1,19 @@
 //! The plain view's per-tab session: the state its key layer keeps between frames.
 //!
 //! It belongs to the tab's configuration instance (the plain renderer, or the Markdown page that
-//! draws a plain source side) rather than to egui's shared temporary store, so two tabs can never
-//! read each other's cursors, registers or mode, and a configuration switch drops them with the
-//! instance. During a frame the shell installs the active tab's session in a slot beside the
-//! context: every key handler and drawing helper already receives `&Context`, so they read and
-//! write the installed session through [`with`]. A frame that never installs one (a bare context
-//! in a unit test) keeps its session in the slot itself.
+//! draws a plain source side): the instance holds a shared handle to the session for its whole
+//! life, rather than lending the session to egui and taking it back every frame. Two tabs can
+//! never read each other's cursors, registers or mode, and a configuration switch drops the old
+//! handle with its instance. During a frame the shell points a slot beside the context at the
+//! active tab's handle, because key handlers and drawing helpers receive `&Context` rather than
+//! the instance; [`with`] locks the session behind that handle. A context that never receives a
+//! handle (a bare context in a unit test) creates its own default handle in the slot.
 //!
 //! Accessors inside [`with`] must only touch the session they are handed. The closure runs under
 //! egui's data lock, so calling another `ctx.data`/`with` from inside it would try to take the
 //! same lock twice.
+
+use std::sync::{Arc, Mutex};
 
 use crate::app::edit::folds::FoldOp;
 use crate::configure::plain::keys::helix::Helix;
@@ -104,25 +107,35 @@ pub(crate) struct PlainSession {
 }
 
 fn slot() -> egui::Id {
-    egui::Id::unique("silens/plain-session")
+    egui::Id::unique("silens/plain-session-handle")
+}
+
+/// The shared handle a configuration instance keeps for its plain key session.
+pub(crate) type SharedSession = Arc<Mutex<PlainSession>>;
+
+/// A fresh, empty session handle for cases with no configuration instance behind them.
+pub(crate) fn empty() -> SharedSession {
+    Arc::new(Mutex::new(PlainSession::default()))
+}
+
+/// The handle this context currently points at, creating an empty one when none was installed.
+fn handle(ctx: &egui::Context) -> SharedSession {
+    ctx.data_mut(|data| data.get_temp_mut_or_insert_with(slot(), empty).clone())
 }
 
 /// Run `read` against the session installed for this frame.
 ///
-/// With nothing installed the slot itself holds a default session, so callers that never pass
-/// through the shell's frame (the key-layer tests) keep working against the context they own.
+/// The context's data lock is released before the session lock is taken; handlers inside `read`
+/// may therefore use the context freely, but must not call [`with`] re-entrantly.
 pub(crate) fn with<R>(ctx: &egui::Context, read: impl FnOnce(&mut PlainSession) -> R) -> R {
-    ctx.data_mut(|data| read(data.get_temp_mut_or_default::<PlainSession>(slot())))
+    let handle = handle(ctx);
+    let mut session = handle.lock().unwrap_or_else(|poison| poison.into_inner());
+    read(&mut session)
 }
 
-/// Make `session` the state this frame's plain accessors see, replacing any previous snapshot.
-pub(crate) fn install(ctx: &egui::Context, session: PlainSession) {
+/// Point this frame's plain accessors at the active instance's session handle.
+pub(crate) fn install(ctx: &egui::Context, session: SharedSession) {
     ctx.data_mut(|data| data.insert_temp(slot(), session));
-}
-
-/// Take the installed session out of the slot, so it can go back to the instance that owns it.
-pub(crate) fn take(ctx: &egui::Context) -> Option<PlainSession> {
-    ctx.data_mut(|data| data.remove_temp::<PlainSession>(slot()))
 }
 
 /// Let a focused Helix editor defer a claimed `u`/`U` key instead of undoing one tab locally.
@@ -152,18 +165,18 @@ mod tests {
     fn installing_replaces_the_session_the_slot_held() {
         let ctx = egui::Context::default();
         with(&ctx, |session| session.scroll_rows = 5.0);
-        install(&ctx, PlainSession::default());
+        install(&ctx, empty());
         assert_eq!(with(&ctx, |session| session.scroll_rows), 0.0, "the installed session wins");
     }
 
     #[test]
-    fn taking_removes_the_session_from_the_slot() {
+    fn installing_the_same_handle_keeps_the_session_in_place() {
         let ctx = egui::Context::default();
-        let session = PlainSession { scroll_rows: 7.0, ..PlainSession::default() };
-        install(&ctx, session);
-        let taken = take(&ctx).expect("an installed session can be taken back");
-        assert_eq!(taken.scroll_rows, 7.0);
-        assert!(take(&ctx).is_none(), "a taken session is no longer in the slot");
+        let shared = empty();
+        install(&ctx, shared.clone());
+        with(&ctx, |session| session.scroll_rows = 7.0);
+        install(&ctx, shared);
+        assert_eq!(with(&ctx, |session| session.scroll_rows), 7.0);
     }
 
     #[test]
@@ -179,14 +192,16 @@ mod tests {
     #[test]
     fn history_claims_and_requests_do_not_leak_across_tabs() {
         let ctx = egui::Context::default();
-        install(&ctx, PlainSession { claims_undo: true, ..PlainSession::default() });
+        let first = empty();
+        first.lock().unwrap().claims_undo = true;
+        install(&ctx, first);
         assert!(modal_history(&ctx, true, &['u']));
         assert!(!modal_history(&ctx, true, &['U']));
         assert_eq!(with(&ctx, |session| session.history_request.take()), Some(true));
         assert_eq!(with(&ctx, |session| session.history_request.take()), None);
 
         assert!(modal_history(&ctx, true, &['u']));
-        install(&ctx, PlainSession::default());
+        install(&ctx, empty());
         assert!(!modal_history(&ctx, true, &['u']));
         assert_eq!(with(&ctx, |session| session.history_request.take()), None);
     }

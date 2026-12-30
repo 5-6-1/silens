@@ -3,7 +3,7 @@
 //! It is not tied to the program's own `settings.conf`. Any `.conf` file can use it; the host
 //! draws its controls and saves the draft back to the tab's own path.
 
-use super::{BodyEnv, Configure, Identity, Render, RenderConfigure, View};
+use super::{Configure, Identity, Render, RenderConfigure, View};
 use silens::types::document::Document;
 
 #[derive(Clone, Copy)]
@@ -43,13 +43,6 @@ impl Identity for SettingsConfigure {
 
 impl Render for SettingsRender {
     fn draw(&mut self, _ui: &mut egui::Ui, _view: &mut View<'_>) {}
-
-    fn body(&mut self, ui: &mut egui::Ui, env: &mut BodyEnv<'_>, _editable: bool) -> bool {
-        if let Some(form) = env.form.as_deref_mut() {
-            form.show(ui);
-        }
-        true
-    }
 
     fn wants_conf_form(&self) -> bool {
         true

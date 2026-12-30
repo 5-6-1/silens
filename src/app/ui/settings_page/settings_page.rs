@@ -102,26 +102,31 @@ impl App {
         }
     }
 
-    /// Take the form out of its slot for one frame, with the read-only inputs drawn beside it.
-    pub(crate) fn take_conf_form(&mut self, ui: &mut egui::Ui) -> Option<ConfFormFrame> {
+    /// Draw the form in place: the page state stays in its slot, the frame borrows it.
+    pub(crate) fn show_conf_form(&mut self, ui: &mut egui::Ui) -> bool {
         let ctx = ui.ctx().clone();
         super::settings_watch::poll(self, &ctx);
         let save = std::mem::take(&mut self.settings_page.save_requested);
         self.ensure_settings_draft();
         self.commit_settings_draft();
         if !self.is_settings_tab(self.active) {
-            return None;
+            return false;
         }
         let outline_on = self.settings_outline_on();
         let dirty = self.current_dirty();
-        let form = std::mem::take(&mut self.settings_page);
-        Some(ConfFormFrame::new(form, outline_on, dirty, save))
+        let outcome = {
+            let mut frame = ConfFormFrame::new(&mut self.settings_page, outline_on, dirty, save);
+            frame.show(ui);
+            frame.outcome()
+        };
+        self.apply_conf_outcome(outcome, &ctx);
+        true
     }
 
-    /// Put the form back after the renderer drew it and carry out what the tool asked for.
-    pub(crate) fn restore_conf_form(&mut self, frame: ConfFormFrame, ctx: &egui::Context) {
-        let (form, outcome) = frame.into_parts();
-        self.settings_page = form;
+    /// Carry out what the form asked for after it was drawn over its own state.
+    fn apply_conf_outcome(
+        &mut self, outcome: crate::configure::conf_form::ConfFormOutcome, ctx: &egui::Context,
+    ) {
         let mut save = false;
         let mut close = false;
         for intent in outcome.intents {

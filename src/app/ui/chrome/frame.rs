@@ -4,25 +4,10 @@
 use crate::*;
 
 // The eframe shell (the entry point and the window properties) lives next to the drawing loop.
+mod configuration;
 mod shell;
 
 impl App {
-    /// The active configuration's own floating layers, and whether one of them is a modal.
-    ///
-    /// The shell knows neither the cards nor who draws them: it asks the active tab's
-    /// configuration, which owns them, and keeps its own layers for last.
-    fn configuration_overlays(&mut self, ctx: &egui::Context) -> bool {
-        if self.tabs.is_empty() {
-            return false;
-        }
-        let configuration = configure(self.resolved_config());
-        let layers = configuration.overlays(ctx, self);
-        for command in layers.commands {
-            self.run_command(command);
-        }
-        layers.modal
-    }
-
     pub(crate) fn frame_body(&mut self, ui: &mut egui::Ui) {
         theme::begin_frame();
         // A stall is a gap between frames, so it is noted before anything else in the frame runs.
@@ -118,7 +103,7 @@ impl App {
         }
         // The plain key layer keeps its state in the tab's configuration instance: install the
         // active tab's session for the whole frame, so keys, body, LSP and strips share one.
-        let plain_session = self.open_plain_session(&ctx);
+        self.open_plain_session(&ctx);
         ctx.all_styles_mut(|style| style.interaction.tooltip_delay = TOOLTIP_DELAY);
         let full = ctx.content_rect();
         ui.painter().rect_filled(full, 0.0, theme::band());
@@ -342,6 +327,6 @@ impl App {
         if crate::configure::plain::dragging_text(&ctx) {
             ctx.set_cursor_icon(egui::CursorIcon::Text);
         }
-        self.close_plain_session(&ctx, plain_session);
+        self.close_plain_session(&ctx);
     }
 }

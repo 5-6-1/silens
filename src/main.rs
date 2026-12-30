@@ -64,7 +64,8 @@ pub(crate) struct App {
     /// Unsaved text, written beside the settings while a tab is dirty.
     pub(crate) backup: crate::app::backup::Backup,
     pub(crate) tabs: Vec<Document>,
-    pub(crate) state: Vec<TabState>,
+    /// The document tool owns every tab's editor, edit history and view state for the session.
+    pub(crate) state: crate::app::edit::document_tool::DocumentTool,
     pub(crate) active: usize,
     pub(crate) mode: Mode,
     pub(crate) last_active: Option<usize>,
@@ -193,7 +194,7 @@ impl App {
             tabs: Vec::new(),
             quick: None,
             backup: Default::default(),
-            state: Vec::new(),
+            state: Default::default(),
             active: 0,
             mode: Mode::Edit,
             last_active: None,

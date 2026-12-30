@@ -127,8 +127,10 @@ fn the_text_body_does_not_know_any_configuration_by_name() {
     // module, holding the line here is what keeps the shell from matching a name again.
     let body = include_str!("../../app/view/render/body_dispatch.rs");
     assert!(!body.contains("\"Markdown\""), "the body must ask the trait, not the name");
-    let tool = include_str!("../plain/text_view.rs");
-    assert!(!tool.contains("\"Markdown\""), "the text tool must ask the trait, not the name");
+    assert!(
+        !body.contains("mem::replace") && !body.contains("mem::take"),
+        "the text body borrows the document tool's state instead of taking it"
+    );
 }
 
 /// The text view is a tool the shell hands to the renderer, never a callback the renderer asks the
@@ -159,7 +161,12 @@ fn the_settings_form_is_a_tool_not_a_host_callback() {
     );
     let dispatch = include_str!("../../app/view/render/body_dispatch.rs");
     assert!(dispatch.contains("wants_conf_form"), "the shell asks the renderer for the form tool");
-    assert!(dispatch.contains("restore_conf_form"), "the shell carries out the form's intents");
+    assert!(dispatch.contains("show_conf_form"), "the shell draws the form in its own slot");
+    assert!(
+        !include_str!("../../app/ui/settings_page/settings_page.rs")
+            .contains("mem::take(&mut self.settings_page)"),
+        "the form page state is borrowed, never moved out for a frame"
+    );
 }
 
 #[test]

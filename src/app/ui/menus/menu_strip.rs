@@ -39,7 +39,10 @@ impl App {
         );
         let mut dropped = None;
         super::toolbar::bar(&mut probe, &self.settings.tools, &mut dropped);
-        if let Some(command) = configure(self.resolved_config()).document_tools(&mut probe, self) {
+        self.ensure_instance();
+        if let Some(command) =
+            self.instance_mut().and_then(|render| render.document_tools(&mut probe))
+        {
             drop(command);
         }
         (probe.min_rect().right() - start).max(0.0)
@@ -51,7 +54,8 @@ impl App {
     /// asked for the keyboard to stay quiet about things that only make sense on a page.
     fn strip(&mut self, ui: &mut egui::Ui, action: &mut Option<Action>) {
         super::toolbar::bar(ui, &self.settings.tools, action);
-        if let Some(command) = configure(self.resolved_config()).document_tools(ui, self) {
+        self.ensure_instance();
+        if let Some(command) = self.instance_mut().and_then(|render| render.document_tools(ui)) {
             self.run_command(command);
         }
     }

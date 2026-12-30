@@ -248,7 +248,8 @@ impl App {
                             self.tabs.swap(slot, loaded);
                             self.state.swap(slot, loaded);
                             self.tabs.truncate(self.tabs.len() - 1);
-                            self.state.truncate(self.state.len() - 1);
+                            let len = self.state.len();
+                            self.state.truncate(len - 1);
                             self.focus_tab(slot);
                             if let Some(state) = self.state.get_mut(slot) {
                                 state.file.unread = false;

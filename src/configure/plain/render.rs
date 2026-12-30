@@ -1,46 +1,31 @@
-//! The plain body, owned by the plain configuration.
+//! The plain body's renderer instance: it owns the plain key layer's session handle.
 //!
-//! `PlainRender::body` draws the shared text view the shell gathered into the body environment
-//! (`TextView`, defined in `configure::plain::text_view`). The pixels come from that shared
-//! tool; this configuration is what decides when the plain body is drawn.
+//! The text pixels are painted by the shell's shared text body, which the shell chooses for any
+//! renderer whose `wants_text_body` answers true. This instance keeps the session that body's key
+//! handlers read, for the whole life of the tab's configuration.
 
 use egui::Ui;
 
-use crate::configure::plain::session::PlainSession;
-use crate::configure::{BodyEnv, Render, View};
+use crate::configure::plain::session::SharedSession;
+use crate::configure::{Render, View};
 
 #[derive(Default)]
 pub(crate) struct PlainRender {
-    /// The plain key layer's per-tab state: cursors beyond the buffer's own, and in time the rest
-    /// of what the keys keep between frames.
-    pub(super) session: PlainSession,
+    /// The plain key layer's state: cursors beyond the buffer's own, prompts, registers and view
+    /// requests. The handle stays in this instance; frames only point their helpers at it.
+    pub(super) session: SharedSession,
 }
 
 impl Render for PlainRender {
     fn draw(&mut self, _ui: &mut Ui, _view: &mut View<'_>) {
-        // The shell never calls this: `body` answers `true`, so it draws the body itself.
+        // The shell never calls this: `wants_text_body` answers true, so it draws the text body.
     }
 
     fn wants_text_body(&self, _editable: bool) -> bool {
         true
     }
 
-    fn body(&mut self, ui: &mut Ui, env: &mut BodyEnv<'_>, editable: bool) -> bool {
-        if let Some(text) = env.text.as_deref_mut() {
-            text.show(ui, editable);
-        }
-        true
-    }
-
-    fn take_plain_session(&mut self) -> Option<PlainSession> {
-        Some(std::mem::take(&mut self.session))
-    }
-
-    fn put_plain_session(&mut self, session: PlainSession) {
-        self.session = session;
-    }
-
-    fn plain_session(&self) -> Option<&PlainSession> {
-        Some(&self.session)
+    fn plain_session_handle(&self) -> Option<SharedSession> {
+        Some(self.session.clone())
     }
 }

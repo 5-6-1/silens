@@ -63,22 +63,4 @@ pub trait Configure: RenderConfigure {
     fn syntax_field(&self) -> bool {
         false
     }
-
-    /// Draw this configuration's own floating layers for this frame, and say whether one of them
-    /// is a modal and which commands they raised.
-    ///
-    /// A layer that gets an answer returns a command instead of writing the document itself: the
-    /// shell runs it through the same path as every other body command.
-    fn overlays(&self, _ctx: &egui::Context, _host: &mut dyn super::Host) -> Layers {
-        Layers::default()
-    }
-
-    /// The document commands this configuration puts in the menu bar's middle slot.
-    ///
-    /// A configuration with nothing to say there draws nothing and the slot stays as it was. The
-    /// buttons are its own business; the shell only runs the command that comes back, so it never
-    /// needs to know what a "bold" is.
-    fn document_tools(&self, _ui: &mut egui::Ui, _host: &mut dyn super::Host) -> Option<Command> {
-        None
-    }
 }

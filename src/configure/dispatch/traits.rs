@@ -7,22 +7,11 @@ use silens::types::document::{Data, Document};
 
 use super::aspect::Aspect;
 use super::typography::typography_parameters;
-use super::{Action, BodyEnv, Command, ParamChange, View, Zoom};
+use super::{Action, Command, Layers, ParamChange, View, Zoom};
 
 #[allow(dead_code)]
 pub trait Render {
     fn draw(&mut self, ui: &mut Ui, view: &mut View<'_>);
-
-    /// Draw a body that needs the shell as well as the view, and the shared text view when the
-    /// shell assembled one for this frame.
-    ///
-    /// A renderer that only paints is handed everything it may read through `View` and overrides
-    /// nothing here. A body that also *acts* — moving a tab, saving, noticing a file it hears from
-    /// a card — needs the host, and `View` cannot carry it because the view already borrows the
-    /// document. Such a body answers `true` here, and the shell then leaves the drawing to it.
-    fn body(&mut self, _ui: &mut Ui, _env: &mut BodyEnv<'_>, _editable: bool) -> bool {
-        false
-    }
 
     /// Whether this renderer's body is the shared text view for this frame, so the shell gathers
     /// the document and state before asking it to paint.
@@ -36,19 +25,23 @@ pub trait Render {
         false
     }
 
-    /// Take the plain key session this renderer hosts, so the shell can install it for the frame.
+    /// The shared key session this renderer owns, so the shell can point this frame's helpers at it.
     ///
-    /// Only the plain body and the Markdown page (whose source side is that body) answer `Some`;
-    /// every other configuration owns no plain session and leaves the slot empty.
-    fn take_plain_session(&mut self) -> Option<crate::configure::plain::session::PlainSession> {
+    /// The handle is cloned for the frame; the session itself stays in the instance for the whole
+    /// life of the tab's configuration.
+    fn plain_session_handle(&self) -> Option<crate::configure::plain::session::SharedSession> {
         None
     }
 
-    /// Give a taken plain session back to the exact instance it came from.
-    fn put_plain_session(&mut self, _session: crate::configure::plain::session::PlainSession) {}
+    /// The renderer's own floating layers for this frame, and whether one is a modal.
+    fn overlays(
+        &mut self, _ctx: &egui::Context, _selection: Option<(std::ops::Range<usize>, String)>,
+    ) -> Layers {
+        Layers::default()
+    }
 
-    /// The session as it stands, for the snapshot left beside the context between frames.
-    fn plain_session(&self) -> Option<&crate::configure::plain::session::PlainSession> {
+    /// The document commands this renderer puts in the menu bar's middle slot.
+    fn document_tools(&mut self, _ui: &mut Ui) -> Option<Command> {
         None
     }
 
@@ -95,13 +88,15 @@ pub trait Render {
         None
     }
 
-    /// The configuration's own typed state, so a layer or tool that has to leave it a message
-    /// can reach it through the host without the shell knowing its type.
-    fn as_any(&self) -> Option<&dyn std::any::Any> {
+    /// Test-only typed access to the Markdown session, used by frame tests that inspect page
+    /// navigation. Production code reaches the page only through this trait's hooks.
+    #[cfg(test)]
+    fn markdown_session(&self) -> Option<&crate::configure::markdown::MarkdownRender> {
         None
     }
 
-    fn as_any_mut(&mut self) -> Option<&mut dyn std::any::Any> {
+    #[cfg(test)]
+    fn markdown_session_mut(&mut self) -> Option<&mut crate::configure::markdown::MarkdownRender> {
         None
     }
 }

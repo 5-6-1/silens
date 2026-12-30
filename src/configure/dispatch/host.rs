@@ -15,20 +15,8 @@
 
 /// Everything a body may do outside its own rectangle.
 pub(crate) trait Host {
-    /// Make sure the active tab has an instance for the configuration it resolves to now.
-    fn ensure_instance(&mut self);
-
-    /// The active tab's renderer instance, downcast to the caller's own type.
-    ///
-    /// A body reaches only the instance the shell created for it; the document, the tab state
-    /// and any other configuration's instance stay out of reach.
-    fn render_as_mut(&mut self) -> Option<&mut dyn std::any::Any>;
-
     /// Which tab is active, for an id that has to stay stable across frames.
     fn index(&self) -> usize;
-
-    /// Run an action the way the menu bar does, with the frame's context for dialogs.
-    fn apply(&mut self, action: crate::Action, ctx: &egui::Context);
 
     /// Open a path in a new tab, exactly like the `目录` menu does.
     fn open(&mut self, path: std::path::PathBuf);
@@ -37,11 +25,11 @@ pub(crate) trait Host {
     fn next_tab(&mut self);
     fn previous_tab(&mut self);
 
-    /// Tell the reader something in the status strip.
-    fn notice(&mut self, text: String);
+    /// Paste the clipboard into the active editor, the way the edit menu does.
+    fn paste(&mut self, ctx: &egui::Context);
 
-    /// Set a typography parameter the way the `视图` menu does.
-    fn set_parameter(&mut self, key: &'static str, value: f32);
+    /// Apply a fold at the active editor's caret, the way the menu does.
+    fn fold(&mut self, op: crate::app::edit::folds::FoldOp, ctx: &egui::Context);
 
     /// The active editor's insertion point: the byte span its selection covers (or the caret),
     /// and the text that span holds. `None` when there is no editable document to write into.
@@ -58,13 +46,4 @@ pub(crate) trait Host {
 
     /// The active tab's file path, when it has one on disk.
     fn active_path(&self) -> Option<std::path::PathBuf>;
-}
-
-/// What a renderer's body is handed for one frame: the shell's port, plus the shared text view
-/// and/or form tool when the shell gathered one for this frame. The document and tab state live
-/// inside the tools, so a renderer never sees them directly.
-pub(crate) struct BodyEnv<'a> {
-    pub(crate) host: &'a mut dyn Host,
-    pub(crate) text: Option<&'a mut crate::configure::plain::text_view::TextView>,
-    pub(crate) form: Option<&'a mut crate::configure::conf_form::ConfFormFrame>,
 }

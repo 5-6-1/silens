@@ -28,8 +28,8 @@ pub struct MarkdownRender {
     code_rows: flow_code_row::CodeRows,
     /// The offset a drag on this page's rail asked for.
     rail: super::scroll_rail::Pending,
-    /// The plain key layer's state for this page's source side.
-    plain: crate::configure::plain::session::PlainSession,
+    /// The plain key layer's session for this page's source side, owned for this instance's life.
+    plain: crate::configure::plain::session::SharedSession,
 }
 
 impl MarkdownRender {
@@ -78,28 +78,18 @@ impl Render for MarkdownRender {
         editable
     }
 
-    fn body(
-        &mut self, ui: &mut Ui, env: &mut crate::configure::BodyEnv<'_>, editable: bool,
-    ) -> bool {
-        if !editable {
-            return false;
-        }
-        if let Some(text) = env.text.as_deref_mut() {
-            text.show(ui, editable);
-        }
-        true
+    fn plain_session_handle(&self) -> Option<crate::configure::plain::session::SharedSession> {
+        Some(self.plain.clone())
     }
 
-    fn take_plain_session(&mut self) -> Option<crate::configure::plain::session::PlainSession> {
-        Some(std::mem::take(&mut self.plain))
+    fn overlays(
+        &mut self, ctx: &egui::Context, selection: Option<(std::ops::Range<usize>, String)>,
+    ) -> crate::configure::Layers {
+        self.render_overlays(ctx, selection)
     }
 
-    fn put_plain_session(&mut self, session: crate::configure::plain::session::PlainSession) {
-        self.plain = session;
-    }
-
-    fn plain_session(&self) -> Option<&crate::configure::plain::session::PlainSession> {
-        Some(&self.plain)
+    fn document_tools(&mut self, ui: &mut Ui) -> Option<Command> {
+        self.render_document_tools(ui)
     }
 
     fn draw(&mut self, ui: &mut Ui, view: &mut View<'_>) {
@@ -324,11 +314,13 @@ impl Render for MarkdownRender {
         false
     }
 
-    fn as_any(&self) -> Option<&dyn std::any::Any> {
+    #[cfg(test)]
+    fn markdown_session(&self) -> Option<&MarkdownRender> {
         Some(self)
     }
 
-    fn as_any_mut(&mut self) -> Option<&mut dyn std::any::Any> {
+    #[cfg(test)]
+    fn markdown_session_mut(&mut self) -> Option<&mut MarkdownRender> {
         Some(self)
     }
 }

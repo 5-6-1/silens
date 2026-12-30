@@ -10,6 +10,8 @@ pub(crate) mod caret;
 mod caret_rows;
 #[path = "document/configure.rs"]
 mod configure;
+#[path = "document/render_hooks.rs"]
+mod render_hooks;
 #[path = "document/find.rs"]
 pub(crate) mod find;
 #[path = "flow/flow.rs"]
