@@ -24,6 +24,8 @@ pub(crate) mod doc;
 pub(crate) mod doc_hash;
 #[path = "insert/doc_mapped.rs"]
 pub(crate) mod doc_mapped;
+#[path = "document/document_commands.rs"]
+pub(crate) mod document_commands;
 #[path = "document/documents.rs"]
 pub(crate) mod documents;
 #[path = "insert/edit_budget.rs"]

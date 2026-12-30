@@ -7,7 +7,7 @@ use silens::types::document::{Data, Document};
 
 use super::aspect::Aspect;
 use super::typography::typography_parameters;
-use super::{Action, BodyEnv, ParamChange, View, Zoom};
+use super::{Action, BodyEnv, Command, ParamChange, View, Zoom};
 
 #[allow(dead_code)]
 pub trait Render {
@@ -78,6 +78,15 @@ pub trait Render {
     /// Whether a projection still wants the frame it asked for after the last one was drawn.
     fn wants_repaint(&self) -> bool {
         false
+    }
+
+    /// Take the configuration's own keyboard chords out of this frame's input and hand the shell
+    /// the commands they stand for. `selection` is the active editor's selected text. `None`
+    /// means no chord fired; `Some` with an empty list means the renderer consumed a chord itself.
+    fn take_chords(
+        &mut self, _ctx: &egui::Context, _selection: &str, _editable: bool,
+    ) -> Option<Vec<Command>> {
+        None
     }
 
     /// The source byte under a point of this renderer's own surface, for in-place editing.

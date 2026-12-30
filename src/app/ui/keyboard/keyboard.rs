@@ -221,6 +221,35 @@ impl App {
         self.find_keys(ctx);
         self.folder_keys(ctx);
     }
+
+    /// Take the Markdown formatting chords and run their commands on the active buffer.
+    ///
+    /// Returns `true` when a chord fired, so the caller stops and the same press cannot also open
+    /// the sidebar (Ctrl+B). The renderer only names what was pressed; running it is the shell's.
+    pub(crate) fn format_chords(&mut self, ctx: &egui::Context) -> bool {
+        self.ensure_instance();
+        let editable = self.editable();
+        let index = self.active;
+        let Some(state) = self.state.get_mut(index) else {
+            return false;
+        };
+        let selection = state
+            .edit
+            .editor
+            .as_ref()
+            .and_then(|doc| doc.selection().map(|(from, to)| doc.slice(from, to)))
+            .unwrap_or_default();
+        let Some(instance) = state.instance.as_mut() else {
+            return false;
+        };
+        let Some(commands) = instance.render.take_chords(ctx, &selection, editable) else {
+            return false;
+        };
+        for command in commands {
+            self.run_command(command);
+        }
+        true
+    }
 }
 
 #[cfg(test)]

@@ -4,47 +4,51 @@
 //! as running the command. These helpers take the key event and remove its matching text event
 //! from the frame before the page sees it.
 
-use crate::*;
-
-impl App {
-    /// Take the formatting chords while the Markdown configuration is in force.
+use super::MarkdownRender;
+use super::side::LinkAsk;
+use crate::configure::markdown::format::Format;
+use crate::configure::Command;
+impl MarkdownRender {
+    /// Read the formatting chords into commands the shell runs on the active buffer.
     ///
-    /// Returns `true` when a chord fired, so the caller stops and the same press cannot also open
-    /// the sidebar (Ctrl+B). Ctrl+K waits for the link dialog and is listed last so a dialog that
-    /// opens this frame does not also read the next key.
-    pub(crate) fn format_chords(&mut self, ctx: &egui::Context) -> bool {
-        use crate::configure::markdown::format::Format;
-        if !self.is_markdown_config() {
-            return false;
-        }
+    /// Ctrl+B, Ctrl+I and Ctrl+Shift+X become [`Command::Format`]; Ctrl+K asks this session for a
+    /// link and consumes the press without touching the buffer. The commands are collected rather
+    /// than run here: the buffer belongs to the shell, not to a renderer that borrows the page.
+    pub(crate) fn chord_commands(
+        &mut self, ctx: &egui::Context, selection: &str, editable: bool,
+    ) -> Option<Vec<Command>> {
+        let mut commands = Vec::new();
         let command = ctx.input(|input| input.modifiers.command);
         let shift = ctx.input(|input| input.modifiers.shift);
         if !command {
-            return false;
+            return None;
         }
         if shift {
             // Ctrl+Shift+X strikes the selection through. The Shift form is asked for first:
             // `consume_key` matches modifiers loosely, so the plain chord would swallow it too.
             if take(ctx, egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, egui::Key::X) {
-                self.format_selection(Format::Strike);
-                return true;
+                return Some(vec![Command::Format(Format::Strike)]);
             }
-            return false;
+            return None;
         }
-        let mut taken = false;
         for (key, format) in [(egui::Key::B, Format::Bold), (egui::Key::I, Format::Italic)] {
             if take(ctx, egui::Modifiers::COMMAND, key) {
-                self.format_selection(format);
-                taken = true;
+                commands.push(Command::Format(format));
             }
         }
         // Ctrl+K asks instead of inserting an empty link: the address is the one thing the source
         // cannot supply.
-        if !taken && take(ctx, egui::Modifiers::COMMAND, egui::Key::K) {
-            self.open_link_dialog(ctx);
-            taken = true;
+        if commands.is_empty() && take(ctx, egui::Modifiers::COMMAND, egui::Key::K) {
+            if editable {
+                self.set_link_ask(
+                    ctx,
+                    Some(LinkAsk { text: selection.to_owned(), url: String::new(), opened: 0.0 }),
+                );
+                ctx.request_repaint();
+            }
+            return Some(commands);
         }
-        taken
+        (!commands.is_empty()).then_some(commands)
     }
 }
 

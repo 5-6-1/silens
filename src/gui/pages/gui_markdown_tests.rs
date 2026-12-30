@@ -93,7 +93,7 @@ pub(crate) fn window_texts(ctx: &egui::Context, app: &mut App) -> Vec<String> {
 fn a_text_file_offers_no_formatting_bar() {
     let ctx = egui::Context::default();
     let mut app = app_with_markdown("sides-bar.txt", "# Title\n\ntext\n");
-    assert!(!app.is_markdown_config(), "a text file is not Markdown");
+    assert!(configure(app.resolved_config()).name() != "Markdown", "a text file is not Markdown");
     let texts = window_texts(&ctx, &mut app);
     assert!(!texts.iter().any(|t| t == "H1"), "no heading picker on text: {texts:?}");
     assert!(!texts.iter().any(|t| t == "B"), "no bold button on text: {texts:?}");
@@ -114,7 +114,10 @@ fn the_markdown_configuration_carries_the_formatting_bar() {
     // than the session), and that rebuild drops a pick made before it.
     let _ = window_texts(&ctx, &mut app);
     app.state[app.active].file.edit_config = Some(markdown);
-    assert!(app.is_markdown_config(), "Markdown is the configuration in force");
+    assert!(
+        configure(app.resolved_config()).name() == "Markdown",
+        "Markdown is the configuration in force"
+    );
     let texts = window_texts(&ctx, &mut app);
     assert!(texts.iter().any(|t| t == "H1"), "the heading picker is painted: {texts:?}");
     assert!(texts.iter().any(|t| t == "B"), "the bold button is painted: {texts:?}");

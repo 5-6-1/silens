@@ -3,7 +3,7 @@
 //! search on the drawn text, and fences themed to the look.
 
 use super::markdown_outline::{outline, resolve_relative_targets};
-use super::{Identity, Parameter, Render, RenderConfigure, View};
+use super::{Command, Identity, Parameter, Render, RenderConfigure, View};
 use egui::Ui;
 use silens::types::document::Document;
 
@@ -56,6 +56,10 @@ impl MarkdownRender {
 }
 
 impl Render for MarkdownRender {
+    fn take_chords(&mut self, ctx: &egui::Context, sel: &str, edit: bool) -> Option<Vec<Command>> {
+        self.chord_commands(ctx, sel, edit)
+    }
+
     /// A command changed the file, so the page owes the reader a new projection of it.
     fn refreshed(&mut self) {
         self.page.refresh();
@@ -66,12 +70,10 @@ impl Render for MarkdownRender {
         self.page.typed(span, len);
     }
 
-    /// The page owes a projection it has not been able to draw yet.
     fn wants_repaint(&self) -> bool {
         self.page.wants_layout()
     }
 
-    /// The source side is the shared text view, the page side is drawn below; the frame says which.
     fn wants_text_body(&self, editable: bool) -> bool {
         editable
     }
@@ -112,8 +114,7 @@ impl Render for MarkdownRender {
         style::apply(ui, size, &view.font.family, &palette);
 
         let Some((text, directory)) = source_text::page_text(view, ui) else { return };
-        // The bytes the page's blocks are ranges of: the live text, before any rewriting below
-        // (`resolve_relative_targets`, `with_outline`) that would shift every offset.
+        // The bytes the page's blocks are ranges of, before any rewriting that shifts offsets.
         let blocks_of: &str = &text;
         // A document's own folder is the base for its relative images: without this, every
         // `![](images/a.png)` looked in the process's working directory and came up blank.
@@ -121,8 +122,7 @@ impl Render for MarkdownRender {
             Some(directory) => resolve_relative_targets(blocks_of, directory),
             None => std::borrow::Cow::Borrowed(blocks_of),
         };
-        // The outline needs each heading's name and anchor; the page itself is laid out from the
-        // bytes above, so nothing is rewritten to carry anchors into the text.
+        // The outline needs each heading's name and anchor; the page is laid out from the bytes.
         let outline = outline(&markdown);
 
         // The page answers its own find: a match is a byte range of the file, and the runs covering

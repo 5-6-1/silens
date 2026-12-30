@@ -1,6 +1,7 @@
 //! The rendered page and the buffer: one document, projected when the reader asks for it.
 
 use super::gui_markdown_tests::{app_with_markdown, window_texts};
+use crate::configure;
 
 /// The page keeps drawing the text it last laid out: a buffer that changed underneath it is shown
 /// when the reader asks for a fresh projection, not before. Typing is what makes the difference —
@@ -112,11 +113,14 @@ fn the_wheel_keeps_scrolling_the_page() {
         app.state[app.active].file.mode = crate::Mode::View;
         app.mode = crate::Mode::View;
         window_texts(&ctx, &mut app);
-        if app.is_markdown_config() {
+        if configure(app.resolved_config()).name() == "Markdown" {
             break;
         }
     }
-    assert!(app.is_markdown_config(), "the page, not the source, must be in force");
+    assert!(
+        configure(app.resolved_config()).name() == "Markdown",
+        "the page, not the source, must be in force"
+    );
     let mut last = app.state[0].view.render_offset;
     for notch in 0..3 {
         let moved = wheel(&ctx, &mut app, -120.0);

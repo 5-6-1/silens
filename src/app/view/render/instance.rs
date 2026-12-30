@@ -5,6 +5,7 @@
 //! switching a tab's configuration or closing the tab releases it for good.
 
 use super::*;
+#[cfg(test)]
 use crate::configure::markdown::MarkdownRender;
 
 /// Hands every configuration instance an identity of its own.
@@ -33,6 +34,7 @@ impl App {
     }
 
     /// The active tab's Markdown session, for the tools and dialogs that leave it a message.
+    #[cfg(test)]
     pub(crate) fn markdown_mut(&mut self) -> Option<&mut MarkdownRender> {
         self.instance_mut()?.as_any_mut()?.downcast_mut::<MarkdownRender>()
     }
