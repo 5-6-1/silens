@@ -2,6 +2,10 @@
 
 // The 视图 menu lives beside this file rather than in a `menu/` folder, so the module path
 // stays one directory deep and needs no line in `app/mod.rs`.
+#[path = "lsp_config.rs"]
+mod lsp_config;
+#[path = "menu_parameters.rs"]
+mod parameters;
 #[path = "menu_view.rs"]
 mod view;
 
@@ -217,11 +221,15 @@ impl App {
         let button = ui.add(badge_button(&name, configure(current).aspect(), true, false));
         if button.clicked() {
             self.show_config = !self.show_config;
+            if !self.show_config {
+                self.lsp.sheet_open = false;
+            }
         }
         // Not `Popup::menu`: a menu closes on the click that focuses a field inside it, so the
         // `语法` box could be seen but never typed into. This popup belongs to the app, and the
         // badge, Escape, or choosing a row is what closes it.
         let open = std::mem::take(&mut self.show_config);
+        let sheet_was_open = self.lsp.sheet_open;
         let popup = egui::Popup::from_response(&button).open(open).gap(4.0).show(|ui| {
             ui.set_max_width(Self::MENU_W);
             for index in &admitted {
@@ -257,79 +265,29 @@ impl App {
                     self.syntax_row(ui, suffix.as_deref());
                 }
                 if !parameters.is_empty() {
-                    // Every row looks the same: label, a − value + stepper, nothing else. A slider
-                    // at this width drew as a bare slot with the number parked far away.
-                    //
-                    // A switch on/off parameter is a tick row, the same one the 视图 menu uses.
-                    // It used to be an `egui::Checkbox`, which this theme made invisible: egui
-                    // paints the box with `widgets.inactive.bg_fill` and `bg_stroke`, and both
-                    // are transparent here, so an unticked box drew nothing at all and could not
-                    // be found, let alone clicked.
-                    let (flags, knobs): (Vec<_>, Vec<_>) = parameters
-                        .into_iter()
-                        .partition(|parameter| (parameter.max - parameter.min) <= 1.0);
-                    for parameter in flags {
-                        let on =
-                            self.active_value(parameter.key).unwrap_or(parameter.default) >= 0.5;
-                        // A large file is guarded read-only until its whole text arrives: say so
-                        // in the row, with the load's progress, instead of a plain tick.
-                        let guarded = parameter.key == configure::READONLY_PARAMETER.key
-                            && self.state.get(self.active).is_some_and(|state| {
-                                state.file.forced_read_only == ForcedReadOnly::Large
-                            });
-                        let label = if guarded {
-                            let forced = i18n::t("readonly-forced");
-                            match self.active_load() {
-                                Some((fraction, _)) => {
-                                    format!("{forced} · {:.0}%", f64::from(fraction) * 100.0)
-                                }
-                                None => forced,
-                            }
-                        } else {
-                            i18n::t(parameter.label)
-                        };
-                        if Self::menu_row_icon(ui, on.then_some(Glyph::Check), &label, "") {
-                            let value = if on { 0.0 } else { 1.0 };
-                            self.set_parameter(parameter.key, value);
-                            self.persist();
-                            self.refresh_instance();
-                        }
-                    }
-                    if knobs.is_empty() {
-                        return;
-                    }
-                    egui::Grid::new("config-parameters").num_columns(2).spacing([12.0, 6.0]).show(
-                        ui,
-                        |ui| {
-                            for parameter in knobs {
-                                let mut value =
-                                    self.active_value(parameter.key).unwrap_or(parameter.default);
-                                ui.label(egui::RichText::new(i18n::t(parameter.label)).size(12.0));
-                                let changed =
-                                    Self::stepper(ui, &mut value, parameter.min, parameter.max);
-                                ui.end_row();
-                                if changed {
-                                    self.set_parameter(parameter.key, value);
-                                    self.persist();
-                                    self.refresh_instance();
-                                }
-                            }
-                        },
-                    );
+                    self.parameter_rows(ui, parameters);
                 }
+            }
+            if current == configure::PLAIN_CONFIG {
+                self.lsp_config_section(ui);
             }
         });
         // Open while in use; Escape, a click outside, or a pick closes it.
         self.show_config = if let Some(inner) = &popup {
-            let inside = inner.response.rect.union(button.rect).contains(
-                ui.input(|input| input.pointer.interact_pos()).unwrap_or(egui::Pos2::ZERO),
-            );
+            let pointer =
+                ui.input(|input| input.pointer.interact_pos()).unwrap_or(egui::Pos2::ZERO);
+            let inside = inner.response.rect.union(button.rect).contains(pointer)
+                || ((sheet_was_open || self.lsp.sheet_open)
+                    && self.lsp.sheet_rect.contains(pointer));
             let escaped = ui.input(|input| input.key_pressed(egui::Key::Escape));
             let clicked_out = ui.input(|input| input.pointer.any_click()) && !inside;
             pick.is_none() && !escaped && !clicked_out
         } else {
             false
         };
+        if !self.show_config {
+            self.lsp.sheet_open = false;
+        }
 
         if let Some(index) = pick {
             // A render configuration puts the tab on the render side and an edit one on the

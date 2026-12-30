@@ -131,6 +131,11 @@ pub(crate) struct LspHost {
     pub(crate) hover_scroll_fresh: bool,
     hover_track: Option<hover::HoverTrack>,
     pub(crate) panel_open: bool,
+    /// The default configuration popup's LSP settings sheet and its transient draft.
+    pub(crate) sheet_open: bool,
+    pub(crate) sheet_rect: egui::Rect,
+    pub(crate) command_draft: String,
+    pub(crate) command_language: Option<String>,
     pub(crate) failed_starts: Vec<StartFailure>,
     /// Servers the reader stopped on purpose. The frame driver must not start them again.
     pub(crate) stopped: Vec<(PathBuf, String)>,
@@ -176,6 +181,10 @@ impl LspHost {
             hover_scroll_fresh: false,
             hover_track: None,
             panel_open: false,
+            sheet_open: false,
+            sheet_rect: egui::Rect::NOTHING,
+            command_draft: String::new(),
+            command_language: None,
             failed_starts: Vec::new(),
             stopped: Vec::new(),
             log: Vec::new(),
