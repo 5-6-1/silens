@@ -3,6 +3,35 @@ use super::super::hover::{HoverKey, PointerHover};
 use super::super::popup::Popup;
 use super::super::semantic::{self, SemanticRole};
 use super::*;
+use crate::lsp::client::Client;
+
+#[cfg(windows)]
+const IDLE_TEST_COMMAND: &str = "cmd /C more";
+#[cfg(not(windows))]
+const IDLE_TEST_COMMAND: &str = "cat";
+
+#[test]
+fn an_initialized_client_without_documents_is_released() {
+    let mut host = LspHost::default();
+    let mut client =
+        Client::spawn(std::env::temp_dir().as_path(), "test", IDLE_TEST_COMMAND).expect("helper");
+    client.initialized = true;
+    host.clients.push(client);
+
+    assert!(host.release_idle_client(0));
+    assert!(host.clients.is_empty());
+}
+
+#[test]
+fn an_uninitialized_client_is_not_released_as_idle() {
+    let mut host = LspHost::default();
+    let client =
+        Client::spawn(std::env::temp_dir().as_path(), "test", IDLE_TEST_COMMAND).expect("helper");
+    host.clients.push(client);
+
+    assert!(!host.release_idle_client(0));
+    assert_eq!(host.clients.len(), 1);
+}
 
 #[test]
 fn releasing_a_closed_document_drops_its_language_state_and_keeps_other_files() {
