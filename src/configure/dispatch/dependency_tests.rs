@@ -12,7 +12,6 @@ const ALLOWED_REVERSE_DEPENDENCIES: &[&str] = &[
     "src/configure/plain/input.rs",
     "src/configure/plain/keys/core/helix.rs",
     "src/configure/plain/keys/mod.rs",
-    "src/configure/plain/keys/targets/helix_label.rs",
     "src/configure/plain/mod.rs",
     "src/configure/plain/pointer.rs",
 ];
