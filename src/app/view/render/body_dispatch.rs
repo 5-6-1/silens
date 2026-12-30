@@ -27,9 +27,11 @@ impl App {
         };
         let editable = matches!(self.mode, crate::Mode::Edit) && self.editable();
         let wants = instance.render.wants_text_body(editable);
+        let wants_form = instance.render.wants_conf_form();
         let mut frame = if wants { self.take_text_view(ui) } else { None };
+        let mut form = if wants_form { self.take_conf_form(ui) } else { None };
         let handled = {
-            let mut env = BodyEnv { host: self, text: frame.as_mut() };
+            let mut env = BodyEnv { host: self, text: frame.as_mut(), form: form.as_mut() };
             instance.render.body(ui, &mut env, editable)
         };
         if let Some(frame) = frame {
@@ -37,6 +39,9 @@ impl App {
             if furniture {
                 self.finish_text_body(ui);
             }
+        }
+        if let Some(form) = form {
+            self.restore_conf_form(form, ui.ctx());
         }
         let still_current = self.resolved_config_for(index) == instance.config;
         if still_current

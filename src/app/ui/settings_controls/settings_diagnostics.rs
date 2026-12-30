@@ -3,7 +3,7 @@
 use crate::i18n::{self, Val};
 use crate::settings::settings::Problem;
 
-pub(super) fn show(ui: &mut egui::Ui, problems: &[Problem]) {
+pub(crate) fn show(ui: &mut egui::Ui, problems: &[Problem]) {
     for problem in problems {
         let message = if problem.line == 0 {
             problem.message.clone()

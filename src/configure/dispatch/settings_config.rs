@@ -45,7 +45,13 @@ impl Render for SettingsRender {
     fn draw(&mut self, _ui: &mut egui::Ui, _view: &mut View<'_>) {}
 
     fn body(&mut self, ui: &mut egui::Ui, env: &mut BodyEnv<'_>, _editable: bool) -> bool {
-        env.host.settings_body(ui);
+        if let Some(form) = env.form.as_deref_mut() {
+            form.show(ui);
+        }
+        true
+    }
+
+    fn wants_conf_form(&self) -> bool {
         true
     }
 }

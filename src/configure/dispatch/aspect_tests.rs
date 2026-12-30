@@ -143,6 +143,25 @@ fn the_text_body_is_not_a_host_callback() {
     assert!(!include_str!("../markdown/mod.rs").contains("plain_text_body"));
 }
 
+/// The settings form is a tool the shell hands to the renderer, never a callback the renderer asks
+/// the host to run for it.
+#[test]
+fn the_settings_form_is_a_tool_not_a_host_callback() {
+    let host = include_str!("host.rs");
+    assert!(!host.contains("settings_body"), "the host must not draw the settings form");
+    let traits = include_str!("traits.rs");
+    assert!(!traits.contains("settings_body"), "renderers draw the form tool, not a host hook");
+    assert!(!include_str!("../../app/view/layout/host.rs").contains("settings_body"));
+    assert!(!include_str!("settings_config.rs").contains("settings_body"));
+    assert!(
+        !include_str!("conf_form.rs").contains("\"设置\""),
+        "the form tool names no configuration"
+    );
+    let dispatch = include_str!("../../app/view/render/body_dispatch.rs");
+    assert!(dispatch.contains("wants_conf_form"), "the shell asks the renderer for the form tool");
+    assert!(dispatch.contains("restore_conf_form"), "the shell carries out the form's intents");
+}
+
 #[test]
 fn the_shell_has_one_body_path() {
     // One dispatch: the configuration draws, and the shell keeps only the empty state, a directory

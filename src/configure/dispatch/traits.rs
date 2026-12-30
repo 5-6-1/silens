@@ -30,6 +30,12 @@ pub trait Render {
         false
     }
 
+    /// Whether this renderer's body is the configuration form tool for this frame, so the shell
+    /// gathers the form state before asking it to paint.
+    fn wants_conf_form(&self) -> bool {
+        false
+    }
+
     /// Take the plain key session this renderer hosts, so the shell can install it for the frame.
     ///
     /// Only the plain body and the Markdown page (whose source side is that body) answer `Some`;

@@ -65,11 +65,6 @@ impl Host for crate::App {
     fn active_path(&self) -> Option<std::path::PathBuf> {
         crate::App::active_path(self)
     }
-
-    fn settings_body(&mut self, ui: &mut egui::Ui) {
-        let ctx = ui.ctx().clone();
-        self.settings_page(ui, &ctx);
-    }
 }
 
 #[cfg(test)]

@@ -58,15 +58,13 @@ pub(crate) trait Host {
 
     /// The active tab's file path, when it has one on disk.
     fn active_path(&self) -> Option<std::path::PathBuf>;
-
-    /// Draw the settings configuration's body: the preferences form backed by `settings.conf`.
-    fn settings_body(&mut self, ui: &mut egui::Ui);
 }
 
 /// What a renderer's body is handed for one frame: the shell's port, plus the shared text view
-/// when the shell gathered one for this frame. The document and tab state live inside the tool,
-/// so a renderer never sees them directly.
+/// and/or form tool when the shell gathered one for this frame. The document and tab state live
+/// inside the tools, so a renderer never sees them directly.
 pub(crate) struct BodyEnv<'a> {
     pub(crate) host: &'a mut dyn Host,
     pub(crate) text: Option<&'a mut crate::configure::plain::text_view::TextView>,
+    pub(crate) form: Option<&'a mut crate::configure::conf_form::ConfFormFrame>,
 }
