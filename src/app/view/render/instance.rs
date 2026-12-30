@@ -104,10 +104,8 @@ impl App {
 
     /// Release every tab's instance, for changes that can move tabs to new configurations.
     pub(crate) fn release_instances(&mut self) {
-        for state in &mut self.state {
-            state.instance = None;
-            state.view.outline_job = None;
-            state.view.wrap_tail = None;
+        for index in 0..self.state.len() {
+            self.release_instance(index);
         }
     }
 
@@ -228,6 +226,27 @@ mod tests {
         let hash =
             app.state[index].edit.hash_job.as_mut().expect("file hash job outlives the view");
         assert_eq!(hash.poll(), crate::app::job::Polled::Done(42));
+    }
+
+    #[test]
+    fn releasing_every_instance_cancels_all_view_work_but_keeps_file_work() {
+        let mut app = crate::App::new();
+        for name in ["one.md", "two.md"] {
+            app.open(fixture(name, "# Work\n"));
+            app.ensure_instance();
+            let index = app.active;
+            app.state[index].edit.hash_job = Some(crate::app::job::Job::ready("hash", 42));
+            app.state[index].view.outline_job =
+                Some(crate::app::job::Job::ready("outline", Vec::new()));
+        }
+
+        app.release_instances();
+        for state in &mut app.state {
+            assert!(state.instance.is_none());
+            assert!(state.view.outline_job.is_none());
+            let hash = state.edit.hash_job.as_mut().expect("file hash job survives");
+            assert_eq!(hash.poll(), crate::app::job::Polled::Done(42));
+        }
     }
 
     #[test]
