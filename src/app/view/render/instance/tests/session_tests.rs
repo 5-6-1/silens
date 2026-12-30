@@ -109,7 +109,7 @@ fn a_row_scroll_request_is_spent_once_and_stays_in_its_tab() {
     let first = app.active;
     app.choose_config(plain_config());
     app.open_plain_session(&ctx);
-    viewer_scroll::ask(&ctx, 3.0);
+    crate::configure::plain::session::ask_scroll_rows(&ctx, 3.0);
 
     app.open(fixture("scroll-second.txt", "beta"));
     let second = app.active;

@@ -26,7 +26,7 @@ pub(crate) fn window_step(ctx: &egui::Context, step: Step) -> Option<Done> {
     match step {
         Step::ScrollView(rows) => {
             if rows != 0 {
-                crate::app::view::viewer_scroll::ask(ctx, rows as f32);
+                crate::configure::plain::session::ask_scroll_rows(ctx, rows as f32);
                 ctx.request_repaint();
             }
             Some(Done::default())

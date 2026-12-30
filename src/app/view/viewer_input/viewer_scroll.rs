@@ -25,24 +25,12 @@ pub(crate) enum Drag {
     Offset(f32),
 }
 
-/// Ask the view to scroll this many rows next time it paints (`Ctrl-e` / `Ctrl-y`).
-///
-/// Where a key asks the view to move to: rows, not pixels. The viewer knows the row height, and a
-/// request made during input is applied when the frame paints — one owner for "where the view is".
-/// It lives in the tab's plain session so a request cannot leak into another tab's next frame.
-pub(crate) fn ask(ctx: &egui::Context, rows: f32) {
-    crate::configure::plain::session::with(ctx, |session| session.scroll_rows = rows);
-}
-
 /// The rows a key asked for this frame, if any. Read once: a request is spent when it is taken.
 /// Takes the pending request in points. The request is in rows because only the frame that draws
 /// the text knows the row height, and `Ctrl-e` / `Ctrl-y` (hx's `scroll_down` / `scroll_up`) move
 /// the view without moving the caret.
 pub(crate) fn take(ctx: &egui::Context, row_h: f32) -> f32 {
-    let rows = crate::configure::plain::session::with(ctx, |session| {
-        std::mem::take(&mut session.scroll_rows)
-    });
-    rows * row_h
+    crate::configure::plain::session::take_scroll_rows(ctx, row_h)
 }
 
 /// Draw the bar and answer the offset to paint with.

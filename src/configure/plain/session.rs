@@ -157,6 +157,17 @@ pub(crate) fn modal_history(ctx: &egui::Context, eligible: bool, chars: &[char])
     })
 }
 
+/// Ask the active view to scroll this many rows on its next paint (`Ctrl-e` / `Ctrl-y`).
+pub(crate) fn ask_scroll_rows(ctx: &egui::Context, rows: f32) {
+    with(ctx, |session| session.scroll_rows = rows);
+}
+
+/// Spend the pending scroll request and return it in points for the frame's row height.
+pub(crate) fn take_scroll_rows(ctx: &egui::Context, row_h: f32) -> f32 {
+    let rows = with(ctx, |session| std::mem::take(&mut session.scroll_rows));
+    rows * row_h
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
