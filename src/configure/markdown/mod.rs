@@ -78,10 +78,6 @@ impl Render for MarkdownRender {
         editable
     }
 
-    fn plain_session_handle(&self) -> Option<crate::configure::plain::session::SharedSession> {
-        Some(self.plain.clone())
-    }
-
     fn overlays(
         &mut self, ctx: &egui::Context, selection: Option<(std::ops::Range<usize>, String)>,
     ) -> crate::configure::Layers {

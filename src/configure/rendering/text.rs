@@ -106,6 +106,17 @@ impl RenderConfigure for DefaultConfigure {
             .then(|| Box::new(crate::configure::plain::PlainRender::default()) as Box<dyn Render>)
     }
 
+    fn render_with_session(
+        &self, t: &Document,
+    ) -> Option<(Box<dyn Render>, crate::configure::plain::session::SharedSession)> {
+        if !matches!(t.data(), Data::Text(_)) {
+            return None;
+        }
+        let plain = crate::configure::plain::PlainRender::default();
+        let session = plain.session.clone();
+        Some((Box::new(plain), session))
+    }
+
     fn parameters(&self) -> Vec<Parameter> {
         // Size, family and wrapping: the panel looks parameters up by key, so a
         // missing one is a control that silently does nothing.

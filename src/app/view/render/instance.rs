@@ -55,12 +55,11 @@ impl App {
         if let Some(state) = self.state.get_mut(index) {
             state.instance = None;
         }
-        let Some(render) = self.tabs.get(index).and_then(|doc| configure(config).render(doc))
+        let Some((render, session)) =
+            self.tabs.get(index).and_then(|doc| configure(config).render_with_session(doc))
         else {
             return;
         };
-        let session =
-            render.plain_session_handle().unwrap_or_else(crate::configure::plain::session::empty);
         if let Some(state) = self.state.get_mut(index) {
             state.instance = Some(TabInstance { config, render, session });
         }
