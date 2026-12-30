@@ -49,7 +49,14 @@ impl App {
             for parameter in knobs {
                 let mut value = self.active_value(parameter.key).unwrap_or(parameter.default);
                 ui.label(egui::RichText::new(i18n::t(parameter.label)).size(12.0));
-                let changed = Self::stepper(ui, &mut value, parameter.min, parameter.max);
+                let changed = Self::stepper(
+                    ui,
+                    &mut value,
+                    parameter.min,
+                    parameter.max,
+                    parameter.step(),
+                    parameter.decimals(),
+                );
                 ui.end_row();
                 if changed {
                     self.set_parameter(parameter.key, value);

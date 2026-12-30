@@ -272,6 +272,22 @@ impl Parameter {
     pub fn is_switch(&self) -> bool {
         matches!(self.kind, ParameterKind::Switch)
     }
+
+    /// The increment a numeric knob steps by; switches step by one when toggled.
+    pub fn step(&self) -> f32 {
+        match self.kind {
+            ParameterKind::Switch => 1.0,
+            ParameterKind::Range { step, .. } => step,
+        }
+    }
+
+    /// How many decimals the menu should show and keep for this parameter.
+    pub fn decimals(&self) -> usize {
+        match self.kind {
+            ParameterKind::Switch => 0,
+            ParameterKind::Range { decimals, .. } => decimals,
+        }
+    }
 }
 
 /// Values for one configuration's parameters.
@@ -286,6 +302,7 @@ mod parameter_kind_tests {
         let readonly = Parameter::switch("readonly", "只读", false);
         assert!(readonly.is_switch());
         assert_eq!(readonly.kind, ParameterKind::Switch);
+        assert_eq!((readonly.step(), readonly.decimals()), (1.0, 0));
         assert_eq!((readonly.min, readonly.max, readonly.default), (0.0, 1.0, 0.0));
 
         let outline = Parameter::switch("outline", "config-outline", true);
@@ -295,6 +312,7 @@ mod parameter_kind_tests {
         let zoom = Parameter::range("zoom", "zoom-label", 10.0, 400.0, 100.0);
         assert!(!zoom.is_switch());
         assert_eq!(zoom.kind, ParameterKind::Range { step: 1.0, decimals: 0 });
+        assert_eq!((zoom.step(), zoom.decimals()), (1.0, 0));
         assert_eq!((zoom.min, zoom.max, zoom.default), (10.0, 400.0, 100.0));
     }
 }

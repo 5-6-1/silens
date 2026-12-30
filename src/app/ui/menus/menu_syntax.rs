@@ -52,21 +52,29 @@ impl App {
     ///
     /// Returns whether the value changed. The number itself is a `DragValue`: it drags, and it
     /// takes a typed answer, because stepping 10 → 28 one press at a time is not an edit.
-    pub(crate) fn stepper(ui: &mut egui::Ui, value: &mut f32, min: f32, max: f32) -> bool {
+    pub(crate) fn stepper(
+        ui: &mut egui::Ui, value: &mut f32, min: f32, max: f32, step: f32, decimals: usize,
+    ) -> bool {
         let mut changed = false;
         ui.horizontal(|ui| {
             if Self::step_button(ui, "−", *value > min) {
-                *value = (*value - 1.0).max(min);
+                *value = (*value - step).max(min);
                 changed = true;
             }
-            let response =
-                ui.add(egui::DragValue::new(value).speed(0.25).range(min..=max).max_decimals(0));
+            let response = ui.add(
+                egui::DragValue::new(value)
+                    .speed(0.25 * step)
+                    .range(min..=max)
+                    .max_decimals(decimals),
+            );
             if response.changed() {
-                *value = value.round().clamp(min, max);
+                let scale = 10_f32.powi(decimals as i32);
+                *value = (*value * scale).round() / scale;
+                *value = value.clamp(min, max);
                 changed = true;
             }
             if Self::step_button(ui, "+", *value < max) {
-                *value = (*value + 1.0).min(max);
+                *value = (*value + step).min(max);
                 changed = true;
             }
         });
