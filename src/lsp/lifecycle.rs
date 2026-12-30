@@ -55,6 +55,27 @@ impl LspHost {
         self.signature_caret = None;
     }
 
+    /// Drop a server that finished starting with nothing left to serve.
+    ///
+    /// Only an initialized client with no open documents is released: a server still loading
+    /// is left alone, and closing documents through `sync_documents` has already sent
+    /// `didClose` and dropped their state. The next matching document starts the server again
+    /// through the normal approval path, because this is not a deliberate Stop.
+    pub(crate) fn release_idle_client(&mut self, index: usize) -> bool {
+        let Some(client) = self.clients.get(index) else {
+            return false;
+        };
+        if !client.initialized || !client.docs.is_empty() {
+            return false;
+        }
+        let paths: Vec<std::path::PathBuf> = client.docs.keys().cloned().collect();
+        self.clients.remove(index);
+        for path in paths {
+            self.release_document(&path);
+        }
+        true
+    }
+
     /// Turning the feature off saves the choice and stops every server immediately.
     pub(crate) fn disable(&mut self) {
         self.config.enabled = false;

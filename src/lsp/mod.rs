@@ -312,6 +312,9 @@ impl LspHost {
                 self.diagnostics.remove(&path);
                 self.semantic.remove(&path);
             }
+            if self.release_idle_client(index) {
+                continue;
+            }
             index += 1;
         }
         if let Some(notice) = &self.notice
