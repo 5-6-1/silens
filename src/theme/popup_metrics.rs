@@ -26,3 +26,6 @@ pub(crate) const WIDE_W: f32 = 560.0;
 
 /// Maximum visible height of a scrolled popup list, in points.
 pub(crate) const LIST_MAX_H: f32 = 280.0;
+
+/// Vertical gap between rows of a scrolled language popup list, in points.
+pub(crate) const LIST_ROW_GAP: f32 = 4.0;

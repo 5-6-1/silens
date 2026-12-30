@@ -91,8 +91,8 @@ fn a_list_reveals_its_selection_only_when_opened_or_moved() {
 fn a_list_viewport_grows_with_its_rows_to_the_ceiling() {
     assert_eq!(list_floor(0), 64.0);
     assert_eq!(list_floor(2), 64.0);
-    assert_eq!(list_floor(6), 192.0);
-    assert_eq!(list_floor(9), 280.0);
+    assert_eq!(list_floor(6), 168.0);
+    assert_eq!(list_floor(9), 252.0);
     assert_eq!(list_floor(100), 280.0);
 }
 

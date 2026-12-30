@@ -2,7 +2,9 @@
 
 use super::super::{ListView, Popup, PopupKind, markup};
 use crate::i18n::t;
-use crate::theme::popup_metrics::{COMPLETION_W, LIST_MAX_H, PAD_X, PAD_Y, WIDE_W};
+use crate::theme::popup_metrics::{
+    COMPLETION_W, LIST_MAX_H, LIST_ROW_GAP, PAD_X, PAD_Y, ROW_H, WIDE_W,
+};
 use std::hash::{Hash, Hasher};
 
 /// Where a floating language window starts, next to the caret and inside the page.
@@ -147,7 +149,7 @@ fn take_list_reveal(list: &mut Option<ListView>, view: ListView) -> bool {
 }
 
 fn list_floor(items: usize) -> f32 {
-    (items as f32 * 32.0).clamp(64.0, 280.0)
+    (items as f32 * (ROW_H + LIST_ROW_GAP)).clamp(64.0, LIST_MAX_H)
 }
 
 /// Completion rows are short; the wider panel is for file paths and action titles.
@@ -262,8 +264,8 @@ pub(super) fn popup_window(
                     });
                     ui.separator();
                     // A reused Area starts at its previous frame's size, so give the viewport a
-                    // content-sized floor while the list grows up to its ceiling. Thirty-two points
-                    // per row is the height of the monospace selectable buttons including their gap.
+                    // content-sized floor while the list grows up to its ceiling. One row is the
+                    // shared card row height plus the compact gap between rows.
                     let view = list_view(popup);
                     let reveal = take_list_reveal(list, view);
                     let floor = list_floor(popup.items.len());
@@ -271,6 +273,7 @@ pub(super) fn popup_window(
                         .max_height(LIST_MAX_H)
                         .min_scrolled_height(floor)
                         .show(ui, |ui| {
+                            ui.spacing_mut().item_spacing.y = LIST_ROW_GAP;
                             for (at, item) in popup.items.iter().enumerate() {
                                 let selected = at == popup.selected;
                                 let text = if item.detail.is_empty() {
@@ -278,9 +281,12 @@ pub(super) fn popup_window(
                                 } else {
                                     format!("{}   {}", item.label, item.detail)
                                 };
-                                let response = ui.selectable_label(
-                                    selected,
-                                    egui::RichText::new(text).monospace().size(12.0),
+                                let response = ui.add_sized(
+                                    egui::vec2(ui.available_width(), ROW_H),
+                                    egui::Button::selectable(
+                                        selected,
+                                        egui::RichText::new(text).monospace().size(12.0),
+                                    ),
                                 );
                                 let clicked = response.clicked();
                                 if selected && reveal {
