@@ -236,7 +236,6 @@ impl App {
         let Some(state) = self.state.get_mut(self.active) else {
             return Reply::error("no tab is open");
         };
-        let state = &mut state.state;
         let Some(doc) = state.edit.editor.as_mut() else {
             return Reply::error("no tab is open");
         };

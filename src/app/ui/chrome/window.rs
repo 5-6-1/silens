@@ -58,7 +58,7 @@ impl App {
             _ => ((0, 0), false),
         };
         let state = &mut self.state[self.active];
-        state.state = TabState {
+        *state = TabState {
             edit: crate::TabEdit {
                 generation,
                 saved: crate::Snapshot { hash: baseline.0, len: baseline.1, crlf },

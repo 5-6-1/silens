@@ -7,43 +7,22 @@
 //! Keeping the storage in a named tool makes the ownership boundary explicit: a configuration
 //! cannot stash an editor for a later frame, and a frame cannot drop the state while drawing.
 
-use std::ops::{Deref, DerefMut, Index, IndexMut};
+use std::ops::{Deref, Index, IndexMut};
 
 use crate::{Document, TabState};
 
-/// One open document's slot. The state is still the only payload here; more per-tab view
-/// state moves in as the shell stops keeping it beside the document tool.
-#[derive(Default)]
-pub(crate) struct TabSlot {
-    pub(crate) state: TabState,
-}
-
-impl Deref for TabSlot {
-    type Target = TabState;
-
-    fn deref(&self) -> &Self::Target {
-        &self.state
-    }
-}
-
-impl DerefMut for TabSlot {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.state
-    }
-}
-
-/// One slot per open document: the authoritative editing state for the whole session.
+/// One open tab's authoritative editing state.
 #[derive(Default)]
 pub(crate) struct DocumentTool {
-    tabs: Vec<TabSlot>,
+    tabs: Vec<TabState>,
 }
 
 impl DocumentTool {
-    /// Push one tab's state into a new slot. Keeping this on the tool lets callers that still
-    /// assemble `TabState` directly stay source-compatible while slots gain their own fields.
+    /// Push one tab's state. Keeping this on the tool lets callers that still assemble
+    /// `TabState` directly stay source-compatible while the tool grows its own fields.
     #[cfg(test)]
     pub(crate) fn push(&mut self, state: TabState) {
-        self.tabs.push(TabSlot { state });
+        self.tabs.push(state);
     }
 
     /// How many document slots the tool holds.
@@ -59,7 +38,7 @@ impl DocumentTool {
         debug_assert_eq!(documents.len(), self.tabs.len());
         let index = documents.len();
         documents.push(document);
-        self.tabs.push(TabSlot { state });
+        self.tabs.push(state);
         index
     }
 
@@ -72,8 +51,8 @@ impl DocumentTool {
             return None;
         }
         let document = documents.remove(index);
-        let slot = self.tabs.remove(index);
-        Some((document, slot.state))
+        let state = self.tabs.remove(index);
+        Some((document, state))
     }
 
     /// Replace one document and its editing state together.
@@ -82,7 +61,7 @@ impl DocumentTool {
     ) {
         debug_assert_eq!(documents.len(), self.tabs.len());
         documents[index] = document;
-        self.tabs[index] = TabSlot { state };
+        self.tabs[index] = state;
     }
 
     /// Swap two documents and their editing states together.
@@ -99,8 +78,8 @@ impl DocumentTool {
         self.tabs.truncate(len);
     }
 
-    /// Mutable access to one slot; the tool keeps control of how callers reach its storage.
-    pub(crate) fn get_mut(&mut self, index: usize) -> Option<&mut TabSlot> {
+    /// Mutable access to one tab's state; the tool keeps control of how callers reach its storage.
+    pub(crate) fn get_mut(&mut self, index: usize) -> Option<&mut TabState> {
         self.tabs.get_mut(index)
     }
 
@@ -112,7 +91,7 @@ impl DocumentTool {
 }
 
 impl Deref for DocumentTool {
-    type Target = Vec<TabSlot>;
+    type Target = [TabState];
 
     fn deref(&self) -> &Self::Target {
         &self.tabs
@@ -120,7 +99,7 @@ impl Deref for DocumentTool {
 }
 
 impl Index<usize> for DocumentTool {
-    type Output = TabSlot;
+    type Output = TabState;
 
     fn index(&self, index: usize) -> &Self::Output {
         &self.tabs[index]
@@ -134,8 +113,8 @@ impl IndexMut<usize> for DocumentTool {
 }
 
 impl<'a> IntoIterator for &'a DocumentTool {
-    type Item = &'a TabSlot;
-    type IntoIter = std::slice::Iter<'a, TabSlot>;
+    type Item = &'a TabState;
+    type IntoIter = std::slice::Iter<'a, TabState>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.tabs.iter()
@@ -143,8 +122,8 @@ impl<'a> IntoIterator for &'a DocumentTool {
 }
 
 impl<'a> IntoIterator for &'a mut DocumentTool {
-    type Item = &'a mut TabSlot;
-    type IntoIter = std::slice::IterMut<'a, TabSlot>;
+    type Item = &'a mut TabState;
+    type IntoIter = std::slice::IterMut<'a, TabState>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.tabs.iter_mut()
@@ -160,6 +139,8 @@ mod tests {
         let source = include_str!("document_tool.rs");
         let production = source.split("#[cfg(test)]").next().unwrap_or("");
         assert!(!production.contains("impl DerefMut for DocumentTool"));
+        assert!(!production.contains("TabSlot"));
+        assert!(!production.contains("impl DerefMut for TabState"));
     }
 
     #[test]
