@@ -12,7 +12,7 @@
 ///
 /// The body, the input gate and the key table all use the same library of text drawing; this glob
 /// is what makes the move a move instead of a rewrite of every path inside it.
-use crate::app::*;
+use crate::configure::plain::*;
 
 /// The model keeps the name the group has: `helix::helix` reads as "the helix model", and every
 /// caller already says `app::helix::Mode`.
@@ -100,5 +100,5 @@ pub(crate) mod helix_trim;
 #[path = "text/helix_word.rs"]
 pub(crate) mod helix_word;
 
-// The model is `helix::helix`; callers say `crate::app::helix_state` through the re-export in
+// The model is `helix::helix`; callers reach the app-level `helix_state` re-export
 // `src/app/mod.rs`, so this directory does not need to hand its own names out again.

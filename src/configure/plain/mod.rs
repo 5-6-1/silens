@@ -27,7 +27,10 @@ mod wrap_tail;
 // move a move. These names are what the body reads, and Phase 2.3 rewrites it into plain names.
 pub(crate) use crate::app::edit::range::Range;
 pub(crate) use crate::app::view::{viewer, wrap_map};
-pub(crate) use crate::app::{doc, job};
+pub(crate) use crate::app::{
+    auto_indent, auto_pair, coords, doc, job, viewer_cache, viewer_cues, viewer_settings,
+    visual_width,
+};
 
 pub(crate) use self::apply::{Applied, Frame, apply};
 pub(crate) use self::frame::{FrameStart, Settled, show};
