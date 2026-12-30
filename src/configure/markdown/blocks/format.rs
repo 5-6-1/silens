@@ -4,7 +4,7 @@
 //! its planned edits as one batch through the document tool, so `u` takes back the markers and the
 //! insertion together.
 
-use crate::app::doc::{Doc, TextEdit};
+use crate::configure::markdown::{Doc, TextEdit};
 use crate::i18n::{self, Val};
 
 /// One formatting command, named the way the toolbar and the chords name it.

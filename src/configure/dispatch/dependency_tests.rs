@@ -4,9 +4,7 @@
 /// A new file must not join this list; removing an entry is always allowed.
 const ALLOWED_REVERSE_DEPENDENCIES: &[&str] = &[
     "src/configure/dispatch/conf_form.rs",
-    "src/configure/markdown/blocks/format.rs",
-    "src/configure/markdown/blocks/table.rs",
-    "src/configure/markdown/blocks/task.rs",
+    "src/configure/markdown/mod.rs",
     "src/configure/plain/apply.rs",
     "src/configure/plain/document_node.rs",
     "src/configure/plain/input.rs",
@@ -23,8 +21,8 @@ fn configuration_layer_reverse_dependencies_do_not_grow() {
     collect(&root.join("src/configure"), &mut files);
     files.sort();
     assert!(
-        files.len() <= 9,
-        "a new configure file started depending on crate::app (baseline 9): {files:?}"
+        files.len() <= 7,
+        "a new configure file started depending on crate::app (baseline 7): {files:?}"
     );
     let mut unexpected = Vec::new();
     for file in &files {

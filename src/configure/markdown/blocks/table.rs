@@ -7,7 +7,7 @@
 //!
 //! Each command commits its one replacement through the document tool.
 
-use crate::app::doc::{Doc, TextEdit};
+use crate::configure::markdown::{Doc, TextEdit};
 
 /// A table the caret is in: the rows it spans and its cells, trimmed.
 struct Table {

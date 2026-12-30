@@ -4,7 +4,7 @@
 //! `[ ]` or `[x]` inside the item's source line. Toggling is therefore a one-character edit on that
 //! line — nothing else about the block changes, which is why the page can stay still.
 
-use crate::app::doc::{Doc, TextEdit};
+use crate::configure::markdown::{Doc, TextEdit};
 
 /// Flip the box of the task item that starts at `at` (a source byte on the item's line).
 ///
