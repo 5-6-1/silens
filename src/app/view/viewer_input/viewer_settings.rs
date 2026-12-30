@@ -9,7 +9,6 @@ use egui::FontId;
 use super::folds::Folds;
 use super::mapping::Mapping;
 use super::syntax_rows::SyntaxRows;
-pub(crate) use crate::lsp::hover::PointerHover;
 use crate::theme;
 
 /// What the view needs to know that is not in the document.

@@ -10,7 +10,7 @@ use crate::TabState;
 use silens::types::document::TextData;
 
 use super::viewer::{ViewInputs, ViewOutcome, ViewSettings, view};
-use crate::app::view::viewer_settings::PointerHover;
+use crate::lsp::hover::PointerHover;
 
 /// Choices from one frame that need the shell, once the model has been let go.
 pub(crate) struct Settled {
@@ -70,7 +70,7 @@ pub(crate) fn begin(ui: &egui::Ui, state: &mut TabState, start: FrameStart<'_>) 
     }
     // Extra cursors belong to the ordinary key table; hx keeps its own, so a tab that types
     // with hx (or is read-only, or is not text at all) must not keep stale ones.
-    crate::app::doc::multi::publish(
+    super::doc::multi::publish(
         doc,
         start.editable && !start.read_only && start.key_mode != crate::settings::KeyMode::Helix,
     );
