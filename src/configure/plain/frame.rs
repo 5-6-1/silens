@@ -9,7 +9,8 @@ use std::path::Path;
 use crate::TabState;
 use silens::types::document::TextData;
 
-use super::viewer::ViewOutcome;
+use super::viewer::{ViewInputs, ViewOutcome, ViewSettings, view};
+use crate::app::view::viewer_settings::PointerHover;
 
 /// Choices from one frame that need the shell, once the model has been let go.
 pub(crate) struct Settled {
@@ -20,7 +21,7 @@ pub(crate) struct Settled {
     /// Bottom edge of the caret cell on screen for language popups.
     pub(crate) caret_anchor: Option<egui::Pos2>,
     /// The word character under a resting pointer for language hovers.
-    pub(crate) pointer_hover: Option<crate::lsp::hover::PointerHover>,
+    pub(crate) pointer_hover: Option<PointerHover>,
 }
 
 /// What the shell hands the plain configuration before a frame starts.
@@ -75,6 +76,24 @@ pub(crate) fn begin(ui: &egui::Ui, state: &mut TabState, start: FrameStart<'_>) 
     );
     state.view.complete.yield_to_server(start.completing);
     rows_before
+}
+
+/// Run one whole text frame: prepare, paint and settle in the order the plain state expects.
+///
+/// The viewer tool paints the document; the plain state around it is prepared and settled here,
+/// so the shell only gathers the copied inputs and carries out the returned [`Settled`] choices.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn show(
+    ui: &mut egui::Ui, state: &mut TabState, index: usize, start: FrameStart<'_>,
+    paint: ViewInputs<'_>, next_gen: &mut u64,
+) -> Settled {
+    let crlf = start.text.crlf;
+    let path = start.path;
+    let rows_before = begin(ui, state, start);
+    let doc = state.edit.editor.as_mut().expect("the model was just built");
+    let settings = &mut ViewSettings::assemble(&mut state.view, paint);
+    let outcome = view(ui, doc, index, settings);
+    settle(ui, state, path, crlf, rows_before, next_gen, outcome)
 }
 
 /// Take one frame's outcome into the tab.

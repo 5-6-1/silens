@@ -3,7 +3,7 @@
 //! `viewer.rs` knows how to draw and edit one document; this file knows which document,
 //! where its text comes from, and how the result reaches the save path.
 
-use super::viewer::{ViewInputs, ViewSettings, view};
+use super::viewer::ViewInputs;
 use crate::*;
 impl crate::App {
     /// Draw the active tab through the unified viewer.
@@ -100,21 +100,16 @@ impl crate::App {
             return;
         };
         state.view.syntax.set_semantic(semantic, *palette);
-        let rows_before = super::frame::begin(
-            ui,
-            state,
-            super::frame::FrameStart {
-                text,
-                path: path.as_deref(),
-                read_only,
-                wrap_on,
-                key_mode,
-                editable,
-                overlay,
-                completing: self.lsp.completing(),
-            },
-        );
-        let doc_state = state.edit.editor.as_mut().expect("the model was just built");
+        let start = super::frame::FrameStart {
+            text,
+            path: path.as_deref(),
+            read_only,
+            wrap_on,
+            key_mode,
+            editable,
+            overlay,
+            completing: self.lsp.completing(),
+        };
         let paint = ViewInputs {
             font_size,
             font,
@@ -132,17 +127,7 @@ impl crate::App {
             inlays: &inlays,
             completing: self.lsp.completing(),
         };
-        let settings = &mut ViewSettings::assemble(&mut state.view, paint);
-        let outcome = view(ui, doc_state, index, settings);
-        let settled = super::frame::settle(
-            ui,
-            state,
-            path.as_deref(),
-            text.crlf,
-            rows_before,
-            &mut self.next_gen,
-            outcome,
-        );
+        let settled = super::frame::show(ui, state, index, start, paint, &mut self.next_gen);
         let menu = settled.menu;
         let long_row = settled.long_row;
         self.lsp.anchor = settled.caret_anchor;
