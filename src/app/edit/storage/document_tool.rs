@@ -9,7 +9,7 @@
 
 use std::ops::{Deref, DerefMut};
 
-use crate::TabState;
+use crate::{Document, TabState};
 
 /// One slot per open document: the authoritative editing state for the whole session.
 #[derive(Default)]
@@ -22,6 +22,53 @@ impl DocumentTool {
     #[cfg(test)]
     pub(crate) fn len(&self) -> usize {
         self.tabs.len()
+    }
+
+    /// Add one tab and its editing state together; the two stores never drift in length.
+    pub(crate) fn push_with(
+        &mut self, documents: &mut Vec<Document>, document: Document, state: TabState,
+    ) -> usize {
+        debug_assert_eq!(documents.len(), self.tabs.len());
+        let index = documents.len();
+        documents.push(document);
+        self.tabs.push(state);
+        index
+    }
+
+    /// Remove one document and its editing state together.
+    pub(crate) fn remove_with(
+        &mut self, documents: &mut Vec<Document>, index: usize,
+    ) -> Option<(Document, TabState)> {
+        debug_assert_eq!(documents.len(), self.tabs.len());
+        if index >= self.tabs.len() {
+            return None;
+        }
+        let document = documents.remove(index);
+        let state = self.tabs.remove(index);
+        Some((document, state))
+    }
+
+    /// Replace one document and its editing state together.
+    pub(crate) fn replace_with(
+        &mut self, documents: &mut [Document], index: usize, document: Document, state: TabState,
+    ) {
+        debug_assert_eq!(documents.len(), self.tabs.len());
+        documents[index] = document;
+        self.tabs[index] = state;
+    }
+
+    /// Swap two documents and their editing states together.
+    pub(crate) fn swap_with(&mut self, documents: &mut [Document], a: usize, b: usize) {
+        debug_assert_eq!(documents.len(), self.tabs.len());
+        documents.swap(a, b);
+        self.tabs.swap(a, b);
+    }
+
+    /// Drop trailing documents and their editing states together.
+    pub(crate) fn truncate_with(&mut self, documents: &mut Vec<Document>, len: usize) {
+        debug_assert_eq!(documents.len(), self.tabs.len());
+        documents.truncate(len);
+        self.tabs.truncate(len);
     }
 }
 

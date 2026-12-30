@@ -69,9 +69,8 @@ impl App {
         }
         let name = doc.name().to_owned();
         self.leave_settings();
-        self.tabs.push(doc);
-        self.state.push(TabState::default());
-        self.focus_tab(self.tabs.len() - 1);
+        let index = self.state.push_with(&mut self.tabs, doc, TabState::default());
+        self.focus_tab(index);
         if let Some(state) = self.state.get_mut(self.active) {
             state.file.binary = Some(binary);
             state.file.forced_read_only = ForcedReadOnly::Member;

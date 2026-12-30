@@ -16,8 +16,7 @@ impl App {
         }
         // Closed on purpose: the unsaved text is a decision the reader made, not a crash.
         self.forget_backup(index);
-        self.tabs.remove(index);
-        self.state.remove(index);
+        self.state.remove_with(&mut self.tabs, index);
         self.active = self.active.min(self.tabs.len().saturating_sub(1));
         self.sync_settings_open();
         if self.tabs.is_empty() {
@@ -55,12 +54,11 @@ impl App {
 
     pub(crate) fn new_untitled(&mut self) {
         self.leave_settings();
-        self.tabs.push(Document::untitled());
         let mut state = TabState::default();
         state.file.untitled = true;
         state.edit.dirty = true;
-        self.state.push(state);
-        self.focus_tab(self.tabs.len() - 1);
+        let index = self.state.push_with(&mut self.tabs, Document::untitled(), state);
+        self.focus_tab(index);
         let generation = self.next_gen;
         self.next_gen += 1;
         if let Some(state) = self.state.get_mut(self.active) {
@@ -170,9 +168,7 @@ impl App {
         };
         let generation = self.next_gen;
         self.next_gen += 1;
-        self.tabs[index] = doc;
-        let state = &mut self.state[index];
-        *state = TabState {
+        let state = TabState {
             edit: TabEdit {
                 generation,
                 saved: Snapshot { hash: baseline.0, len: baseline.1, crlf },
@@ -187,6 +183,7 @@ impl App {
             view: TabView { edit_pending: true, render_pending: true, ..TabView::default() },
             instance: None,
         };
+        self.state.replace_with(&mut self.tabs, index, doc, state);
         self.forget_settings_draft();
         true
     }
