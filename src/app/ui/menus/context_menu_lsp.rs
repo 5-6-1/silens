@@ -3,12 +3,7 @@
 use super::super::icons::Glyph;
 use crate::Action;
 
-/// Language features the active editor can offer in the right-click menu.
-#[derive(Clone, Copy, Default)]
-pub(crate) struct SemanticMenu {
-    pub(crate) ready: bool,
-    pub(crate) has_selection: bool,
-}
+pub(crate) use crate::configure::plain::session::SemanticMenu;
 
 pub(crate) fn semantic_state(ctx: &egui::Context) -> SemanticMenu {
     crate::configure::plain::session::with(ctx, |session| session.lsp_menu)

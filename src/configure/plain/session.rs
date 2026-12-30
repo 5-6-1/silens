@@ -13,7 +13,6 @@
 //! same lock twice.
 
 use crate::app::edit::folds::FoldOp;
-use crate::app::ui::context_menu::SemanticMenu;
 use crate::configure::plain::keys::helix::Helix;
 use crate::configure::plain::keys::helix_burst::Burst;
 use crate::configure::plain::keys::helix_jump::Jumps;
@@ -22,6 +21,13 @@ use crate::configure::plain::keys::helix_menu::Menu;
 use crate::configure::plain::keys::helix_register::Registers;
 use crate::configure::plain::keys::helix_repeat::Last;
 use crate::configure::plain::keys::helix_search;
+
+/// Language features the active editor can offer in the text's right-click menu.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct SemanticMenu {
+    pub(crate) ready: bool,
+    pub(crate) has_selection: bool,
+}
 use crate::configure::plain::keys::{
     helix_command, helix_label, helix_match, helix_picker, helix_select,
 };
