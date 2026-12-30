@@ -17,6 +17,7 @@ mod mapped;
 mod text;
 #[path = "runtime/text_size.rs"]
 mod text_size;
+mod typography;
 pub(crate) use self::text::*;
 pub(crate) use silens::encoding;
 mod mcp;

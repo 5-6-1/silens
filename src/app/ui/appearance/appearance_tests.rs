@@ -1,7 +1,7 @@
 //! The appearance rows write the window, and a hand-written override goes with the value it
 //! shadowed — otherwise the number in 视图 would be a lie about what draws.
 
-use crate::app::typography::Family;
+use crate::typography::Family;
 
 /// 字号 is the window's: the popup's answer is what the page is drawn with.
 #[test]

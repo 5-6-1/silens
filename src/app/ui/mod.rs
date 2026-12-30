@@ -140,8 +140,6 @@ pub(crate) mod tabs;
 pub(crate) mod tabs_lazy;
 #[path = "chrome/toolbar.rs"]
 pub(crate) mod toolbar;
-#[path = "appearance/typography.rs"]
-pub(crate) mod typography;
 #[path = "editing/unsaved_card.rs"]
 pub(crate) mod unsaved_card;
 #[path = "chrome/window.rs"]

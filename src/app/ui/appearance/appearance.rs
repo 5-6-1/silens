@@ -5,8 +5,8 @@
 //! family name says nothing about how it reads; 字号 and 页面亮度 are steppers whose number can be
 //! typed — which is why that popup stays open when a press lands inside it.
 
-use crate::app::typography::Family;
 use crate::i18n::Val;
+use crate::typography::Family;
 use crate::*;
 
 use super::icons::{self, Glyph};

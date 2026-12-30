@@ -105,7 +105,7 @@ pub fn apply_saved(saved: &str, values: &mut ParameterValues, parameters: &[Para
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::app::typography::Family;
+    use crate::typography::Family;
 
     /// The size a page is drawn at and the range the 字号 stepper offers come from the same three
     /// numbers; this pins that the panel, the parameter and the settings default cannot drift.

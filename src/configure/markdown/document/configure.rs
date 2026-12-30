@@ -60,7 +60,7 @@ impl RenderConfigure for MarkdownConfigure {
         // preview look like a terminal; a serif default read as a document from 2003.
         let mut parameters = crate::configure::typography_parameters();
         if let Some(font) = parameters.iter_mut().find(|parameter| parameter.key == "font") {
-            font.default = crate::app::typography::Family::Sans.code();
+        font.default = crate::typography::Family::Sans.code();
         }
         // The headings column belongs to the Markdown preview, not to the window sidebar.
         // A range of one makes the existing configuration popup draw it as a tick row.

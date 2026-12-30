@@ -318,7 +318,7 @@ impl App {
         // The window names the family; a configuration that still declares `font` overrides it,
         // the way `rule.<后缀>.font` writes one page's own choice.
         let code = self.active_value("font").unwrap_or(self.settings.font as f32);
-        super::typography::Family::from_code(code).font_id(self.body_size())
+        crate::typography::Family::from_code(code).font_id(self.body_size())
     }
 
     /// Whether rows wrap: one property of the window, the same for every page.

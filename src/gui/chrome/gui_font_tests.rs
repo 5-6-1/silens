@@ -13,14 +13,14 @@ fn the_body_family_is_the_windows_unless_a_suffix_rule_asks_otherwise() {
     app.settings.font = 2;
     app.settings.font_size = 15.0;
     frame(&ctx, &mut app, Vec::new());
-    let window = crate::app::typography::Family::from_code(2.0).font_id(15.0);
+    let window = crate::typography::Family::from_code(2.0).font_id(15.0);
     assert_eq!(app.body_font(), window, "the window's family and size draw the body");
 
     // One suffix can still say otherwise; that is what `rule.<后缀>.font` writes.
     let index = app.resolved_config();
     app.config_values[index].insert("font", 1.0);
     frame(&ctx, &mut app, Vec::new());
-    let rule = crate::app::typography::Family::from_code(1.0).font_id(15.0);
+    let rule = crate::typography::Family::from_code(1.0).font_id(15.0);
     assert_eq!(app.body_font(), rule, "a suffix rule is the override that is left");
 }
 
