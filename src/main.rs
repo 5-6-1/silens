@@ -38,10 +38,8 @@ use silens::types::document::{Data, Document, Source, Ty};
 use silens::types::kind::Kind;
 pub(crate) use snapshot::Snapshot;
 use std::path::PathBuf;
-
 /// First window size; one layout of this costs ~50 ms.
 const WINDOW_BYTES: usize = 64 * 1024;
-
 /// Pointer rest before a tab shows its full path.
 const TOOLTIP_DELAY: f32 = 0.6;
 /// Height of the find row when it is open.
@@ -52,7 +50,6 @@ const MAX_EDIT_BYTES: usize = 8 * 1024 * 1024;
 const MAX_LOADED_BYTES: u64 = 128 * 1024 * 1024;
 /// Above this a file opens read-only; an edit costs the same at any size.
 pub(crate) const READ_ONLY_BYTES: u64 = 32 * 1024 * 1024;
-
 #[derive(Clone, Copy)]
 enum Pending {
     CloseTab(usize),

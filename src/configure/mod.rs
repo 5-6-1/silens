@@ -195,6 +195,9 @@ pub use typography::{typography_keys, typography_parameters};
 #[path = "dispatch/aspect_tests.rs"]
 mod aspect_tests;
 #[cfg(test)]
+#[path = "dispatch/dependency_tests.rs"]
+mod dependency_tests;
+#[cfg(test)]
 #[path = "dispatch/handlers_tests.rs"]
 mod handlers_tests;
 #[cfg(test)]

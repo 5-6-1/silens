@@ -13,6 +13,7 @@ impl App {
         let Some(state) = self.state.get_mut(self.active) else {
             return;
         };
+        let state = &mut state.state;
         let Some(doc) = state.edit.editor.as_mut() else {
             return;
         };
@@ -30,6 +31,7 @@ impl App {
         let Some(state) = self.state.get_mut(self.active) else {
             return;
         };
+        let state = &mut state.state;
         let (edit, view) = (&mut state.edit, &mut state.view);
         let Some(doc) = edit.editor.as_mut() else {
             return;
