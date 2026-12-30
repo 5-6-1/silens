@@ -230,7 +230,11 @@ pub(super) fn popup_window(
     }
     let title = if popup.title.is_empty() {
         match popup.kind {
-            PopupKind::Completion => t("lsp-popup-completion"),
+            PopupKind::Completion => format!(
+                "{} · {}",
+                t("lsp-popup-completion"),
+                t(if popup.automatic { "complete-auto" } else { "complete-manual" })
+            ),
             PopupKind::Locations => t("lsp-popup-locations"),
             PopupKind::Actions => t("lsp-popup-actions"),
             PopupKind::Hover => unreachable!("hover cards have their own frame"),

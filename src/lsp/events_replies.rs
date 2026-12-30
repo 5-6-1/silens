@@ -62,7 +62,7 @@ pub(super) fn completion(
         })
         .collect();
     let query = ctx.text[start..ctx.caret].to_owned();
-    let mut popup = Popup::completion(items, ctx.path, query);
+    let mut popup = Popup::completion(items, ctx.path, query, automatic);
     // A manual request opens the server list as returned. An automatic one was prompted by an
     // already typed prefix, so the initial view must agree with the editor's local filter.
     if automatic && !popup.type_completion("") {

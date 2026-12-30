@@ -111,7 +111,7 @@ fn completion_filter_ranges_follow_characters_typed_and_erased_in_the_editor() {
     for item in &mut items {
         item.range = Some((10, 12));
     }
-    let mut list = Some(Popup::completion(items, PathBuf::from("main.rs"), "pr".to_owned()));
+    let mut list = Some(Popup::completion(items, PathBuf::from("main.rs"), "pr".to_owned(), false));
     assert_eq!(list.as_ref().unwrap().items.len(), 3, "the server list opens as returned");
 
     assert_eq!(

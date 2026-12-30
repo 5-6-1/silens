@@ -114,6 +114,7 @@ fn hover(text: &str) -> Popup {
         text: text.to_string(),
         selected: 0,
         title: String::new(),
+        automatic: false,
         origin: None,
     }
 }
@@ -134,6 +135,7 @@ fn completion(count: usize) -> Popup {
         text: String::new(),
         selected: 0,
         title: String::new(),
+        automatic: false,
         origin: None,
     }
 }

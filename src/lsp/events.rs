@@ -211,6 +211,7 @@ fn response(host: &mut LspHost, index: usize, message: &Value, app: &mut App) {
                     text,
                     selected: 0,
                     title: String::new(),
+                    automatic: false,
                     origin: Some(pending.path),
                 });
             }

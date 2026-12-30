@@ -100,6 +100,7 @@ fn an_automatic_answer_never_replaces_a_list_or_a_manual_card() {
         text: String::new(),
         selected: 0,
         title: String::new(),
+        automatic: false,
         origin: None,
     });
     assert!(!host.show_pointer_hover(&pending(10, 42, "C:/work/demo/src/main.rs")));
@@ -114,6 +115,7 @@ fn an_automatic_answer_never_replaces_a_list_or_a_manual_card() {
         text: "from F12".to_owned(),
         selected: 0,
         title: String::new(),
+        automatic: false,
         origin: None,
     });
     host.hover_active = Some(HoverKey {

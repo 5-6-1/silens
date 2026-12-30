@@ -28,6 +28,7 @@ fn popup(kind: PopupKind, items: Vec<PopupItem>) -> Option<Popup> {
         text: String::new(),
         selected: 0,
         title: String::new(),
+        automatic: false,
         origin: None,
     })
 }

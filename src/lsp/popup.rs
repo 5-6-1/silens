@@ -48,6 +48,8 @@ pub(crate) struct Popup {
     pub(crate) selected: usize,
     /// A reply-specific heading, such as References or Implementations; empty uses the kind's name.
     pub(crate) title: String,
+    /// Whether a completion list was requested by typing rather than by the reader's shortcut.
+    pub(crate) automatic: bool,
     /// Project file the list belongs to; completion resolution and acceptance stay within it.
     pub(crate) origin: Option<PathBuf>,
 }
@@ -68,12 +70,15 @@ impl Popup {
             text: String::new(),
             selected: 0,
             title,
+            automatic: false,
             origin: Some(origin),
         }
     }
 
     /// A completion list, widened when the reader erases part of the typed prefix.
-    pub(crate) fn completion(items: Vec<PopupItem>, origin: PathBuf, query: String) -> Self {
+    pub(crate) fn completion(
+        items: Vec<PopupItem>, origin: PathBuf, query: String, automatic: bool,
+    ) -> Self {
         Self {
             kind: PopupKind::Completion,
             items: items.clone(),
@@ -82,6 +87,7 @@ impl Popup {
             text: String::new(),
             selected: 0,
             title: String::new(),
+            automatic,
             origin: Some(origin),
         }
     }

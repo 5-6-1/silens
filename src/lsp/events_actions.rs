@@ -51,6 +51,7 @@ pub(super) fn actions(host: &mut LspHost, result: &Value, path: &Path) {
             text: String::new(),
             selected: 0,
             title: String::new(),
+            automatic: false,
             origin: Some(path.to_path_buf()),
         });
     }
