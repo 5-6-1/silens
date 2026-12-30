@@ -31,6 +31,15 @@ impl super::MarkdownRender {
     pub(crate) fn open_picture(&mut self, ask: PictureAsk) {
         self.page.picture_ask = Some(ask);
     }
+
+    /// The screen rectangle of the first painted picture, for exercising its pointer hit area.
+    pub(crate) fn picture_center(&self) -> Option<egui::Pos2> {
+        let drawn = self.page.rects();
+        drawn
+            .iter()
+            .find(|drawn| drawn.run.picture.is_some())
+            .map(|drawn| drawn.rect.center())
+    }
 }
 
 /// Draw the dialog; answer the span, the description and the address when 替换 was pressed.

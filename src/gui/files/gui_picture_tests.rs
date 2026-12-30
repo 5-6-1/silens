@@ -31,6 +31,71 @@ fn settled(name: &str, text: &str) -> (App, egui::Context) {
     (app, ctx)
 }
 
+fn frame_at(
+    ctx: &egui::Context, app: &mut App, time: f64, events: Vec<egui::Event>,
+) -> egui::FullOutput {
+    let input = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 600.0))),
+        time: Some(time),
+        events,
+        ..Default::default()
+    };
+    crate::test_frame::run(ctx, input, |ui| app.frame_body(ui))
+}
+
+fn button_at(at: egui::Pos2, pressed: bool) -> egui::Event {
+    egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    }
+}
+
+/// A real double click on the painted picture opens its dialog with the picture's own source.
+#[test]
+fn double_clicking_a_painted_picture_opens_the_picture_dialog() {
+    let dir = std::env::temp_dir().join("silens-markdown-sides");
+    std::fs::create_dir_all(&dir).expect("the fixture directory");
+    std::fs::copy(
+        concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/picture.png"),
+        dir.join("sample.png"),
+    )
+    .expect("the picture fixture");
+    let mut app = app_with_markdown(
+        "picture-double-click.md",
+        "# Image\n\n![Sample](sample.png)\n\nafter paragraph\n",
+    );
+    let ctx = egui::Context::default();
+    let markdown = crate::CONFIGURES
+        .iter()
+        .position(|configure| configure.name() == "Markdown")
+        .expect("a markdown configuration");
+    app.state[0].file.view_config = Some(markdown);
+    app.state[0].file.edit_config = Some(markdown);
+    app.state[0].file.mode = crate::Mode::View;
+    app.mode = crate::Mode::View;
+    app.release_instance(0);
+    app.ensure_instance();
+    for step in 0..8 {
+        let _ = frame_at(&ctx, &mut app, f64::from(step) * 0.02, Vec::new());
+    }
+    let at =
+        app.markdown().expect("a Markdown session").picture_center().expect("a painted picture");
+    let _ = frame_at(&ctx, &mut app, 0.18, vec![egui::Event::PointerMoved(at)]);
+    let _ = frame_at(&ctx, &mut app, 0.20, vec![button_at(at, true)]);
+    let _ = frame_at(&ctx, &mut app, 0.22, vec![button_at(at, false)]);
+    let _ = frame_at(&ctx, &mut app, 0.30, vec![button_at(at, true)]);
+    let _ = frame_at(&ctx, &mut app, 0.32, vec![button_at(at, false)]);
+    let _ = frame_at(&ctx, &mut app, 0.36, Vec::new());
+    let markdown = app.markdown().expect("still a Markdown session");
+    let dialog = markdown.picture_dialog().expect("the double click opens the picture dialog");
+    assert_eq!(dialog.alt, "Sample");
+    assert_eq!(dialog.url, "sample.png");
+    assert_eq!(dialog.span, 9..30);
+    assert!(!app.state[0].edit.dirty, "opening the dialog does not edit the document");
+}
+
 #[test]
 fn the_picture_dialog_answer_replaces_the_span_and_closes() {
     let (mut app, ctx) = settled("sides-p.md", "see more\n");
