@@ -111,6 +111,7 @@ impl RenderConfigure for DefaultConfigure {
         // missing one is a control that silently does nothing.
         let mut parameters = super::typography_parameters();
         parameters.push(super::READONLY_PARAMETER);
+        parameters.push(super::HELIX_PARAMETER);
         parameters
     }
 }
@@ -142,6 +143,26 @@ fn the_two_properties_cover_the_registry() {
     }
     let plain = &crate::configure::CONFIGURES[PLAIN_CONFIG];
     assert!(plain.editable() && plain.aspect().edits());
+}
+
+#[test]
+fn the_default_configuration_owns_the_helix_switch() {
+    let plain = &crate::configure::CONFIGURES[PLAIN_CONFIG];
+    let helix = plain
+        .parameters()
+        .into_iter()
+        .find(|parameter| parameter.key == crate::configure::HELIX_PARAMETER.key)
+        .expect("the default configuration declares Helix");
+    assert_eq!((helix.min, helix.max, helix.default), (0.0, 1.0, 0.0));
+    for (index, configure) in crate::configure::CONFIGURES.iter().enumerate() {
+        if index != PLAIN_CONFIG {
+            assert!(
+                configure.parameters().iter().all(|p| p.key != helix.key),
+                "{} must not declare Helix",
+                configure.name()
+            );
+        }
+    }
 }
 
 #[test]

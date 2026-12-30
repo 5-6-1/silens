@@ -214,6 +214,13 @@ impl App {
             }
             return Some(if state.file.readonly.unwrap_or(false) { 1.0 } else { 0.0 });
         }
+        if key == configure::HELIX_PARAMETER.key {
+            return Some(if self.settings.key_mode == crate::settings::KeyMode::Helix {
+                1.0
+            } else {
+                0.0
+            });
+        }
         if let Some(value) = self
             .state
             .get(self.active)
@@ -230,6 +237,14 @@ impl App {
     pub(crate) fn set_parameter(&mut self, key: &'static str, value: f32) {
         if key == "readonly" {
             self.set_readonly_parameter(value >= 0.5);
+            return;
+        }
+        if key == configure::HELIX_PARAMETER.key {
+            self.settings.key_mode = if value >= 0.5 {
+                crate::settings::KeyMode::Helix
+            } else {
+                crate::settings::KeyMode::Normal
+            };
             return;
         }
         let index = self.resolved_config();

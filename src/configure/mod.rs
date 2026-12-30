@@ -88,6 +88,12 @@ pub(crate) const SETTINGS_CONFIG: usize = 5;
 pub(crate) const READONLY_PARAMETER: Parameter =
     Parameter { key: "readonly", label: "只读", min: 0.0, max: 1.0, default: 0.0 };
 
+/// The key-mode switch of the default configuration. It is a window setting
+/// (`[window] key.mode`), presented as a parameter because it only serves the default
+/// configuration, not a separate entry in the menus.
+pub(crate) const HELIX_PARAMETER: Parameter =
+    Parameter { key: "helix", label: "Helix", min: 0.0, max: 1.0, default: 0.0 };
+
 /// The handler behind a resolved index.
 pub(crate) fn configure(index: usize) -> &'static dyn Configure {
     CONFIGURES[index]

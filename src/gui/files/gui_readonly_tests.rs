@@ -63,3 +63,19 @@ fn switching_configuration_keeps_what_is_not_saved_yet() {
         app.state[0].edit.editor.as_ref().map(|doc| doc.text().into_owned()).unwrap_or_default();
     assert_eq!(kept, "typed alpha beta\n", "a switch changes the rules, not the text");
 }
+
+#[test]
+fn the_helix_parameter_follows_the_window_key_mode() {
+    let mut app = app_with("alpha beta\n");
+    app.settings.key_mode = crate::settings::KeyMode::Normal;
+    assert_eq!(app.active_value("helix"), Some(0.0));
+
+    app.set_parameter("helix", 1.0);
+    assert_eq!(app.settings.key_mode, crate::settings::KeyMode::Helix);
+    assert_eq!(app.active_key_mode(), crate::settings::KeyMode::Helix);
+    assert_eq!(app.active_value("helix"), Some(1.0));
+
+    app.set_parameter("helix", 0.0);
+    assert_eq!(app.settings.key_mode, crate::settings::KeyMode::Normal);
+    assert_eq!(app.active_value("helix"), Some(0.0));
+}

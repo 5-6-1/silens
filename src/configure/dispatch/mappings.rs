@@ -114,6 +114,11 @@ impl Mappings {
                             "suffix `{suffix}`: `readonly` is a per-file choice, not a mapping parameter"
                         ));
                     }
+                    Some(_) if key == super::HELIX_PARAMETER.key => {
+                        warnings.push(format!(
+                            "suffix `{suffix}`: `helix` is a window choice, not a mapping parameter"
+                        ));
+                    }
                     Some(parameter) => {
                         bound.insert(parameter.key, value);
                     }

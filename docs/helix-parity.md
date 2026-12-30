@@ -1,6 +1,7 @@
 # Helix keys in silens
 
-`key.mode = helix` (or `视图 → 键位 → Helix`) makes the editor read keys the way
+`key.mode = helix` (or tick `Helix` in the default configuration's parameter menu) makes the
+editor read keys the way
 [Helix](https://helix-editor.com) does. This file says what matches `hx 25.07.1`, what is
 simplified, and what is deliberately absent, section by section against `hx --tutor`.
 

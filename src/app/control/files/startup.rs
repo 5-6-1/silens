@@ -17,7 +17,7 @@ pub(crate) fn install_panic_log() {
 }
 
 /// Opening window size in points. `SILENS_SIZE=760x520` overrides the default,
-/// which matters on a screen too small for 1100x720 at the current scaling.
+/// which matters on a screen too small for 575x695 at the current scaling.
 pub(crate) fn startup_size() -> [f32; 2] {
     // An explicit size wins: it is what a script or a screenshot run means to say.
     if let Some(spec) = std::env::var_os("SILENS_SIZE") {
@@ -111,6 +111,7 @@ pub(crate) fn config_defaults() -> Vec<configure::ParameterValues> {
                 .filter(|parameter| {
                     !configure::typography::is_typography_key(parameter.key)
                         && parameter.key != configure::READONLY_PARAMETER.key
+                        && parameter.key != configure::HELIX_PARAMETER.key
                 })
                 .map(|parameter| (parameter.key, parameter.default))
                 .collect()
@@ -196,6 +197,7 @@ pub(crate) fn rule_values(
     let mut values = configure::ParameterValues::default();
     for (key, value) in rules {
         if key != configure::READONLY_PARAMETER.key
+            && key != configure::HELIX_PARAMETER.key
             && let Some(parameter) = declared.iter().find(|parameter| parameter.key == key)
         {
             values.insert(parameter.key, *value);
