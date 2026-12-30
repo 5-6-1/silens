@@ -147,7 +147,7 @@
 
 1. **正文双持有（P0，未完成）**：`App` 仍同时持有 `tabs: Vec<Document>` 与 `state: DocumentTool`；`DocumentTool` 仍是 `Vec<TabState>` 的 newtype 并公开 `DerefMut`，`src/app/view/render/body_dispatch.rs` 仍分别拆借外壳、文档与标签状态。下一步先消除 `App` 对正文的重复持有与 `DerefMut` 绕过路径，再补“旧入口不存在”的机械约束。
 2. **配置层反向依赖（P0，未完成）**：实测仍有 33 个非测试配置源码文件直接引用 `crate::app`（设置表单、指针菜单、纯文本/Markdown 对 `Doc` 的直接调用等）。需要逐项替换为受管工具或领域接口，并建立依赖清单/回归检查。
-3. **会话与生命周期（P1，未完成）**：`Render` 仍通过 `plain_session_handle() -> Option<SharedSession>` 把具体会话泄漏给通用实例层，并借助 egui 临时槽共享；`release_instances` 未统一执行标签工作的取消；`LspHost` 仍是挂在 `App` 上的全局大宿主，没有按配置追踪引用与租约。
+3. **会话与生命周期（P1，部分完成，LSP 租约未完成）**：已提交 `6e748d8`、`a43175b`：`TabInstance` 在创建时一次性接收 `SharedSession`，`Render` trait 不再暴露 `plain_session_handle()`；`1f82dd0`：`release_instances` 统一走 `release_instance`，取消标签视图/载入工作并保留文件级 hash 任务。仍未完成：`LspHost` 仍是挂在 `App` 上的全局大宿主，没有按配置追踪引用与租约；egui 临时槽共享仍存在。
 4. **参数契约与清理语义（P1，未完成）**：`Parameter`/`ParamChange` 仍以 `f32` 为值；逐文件值、全局值、样板与壳字段分散在 `set_parameter` 特例、`TabFile.values` 与 `App.config_values` 等多处；旧配置卸载/不再适用/载入失败/临时只读的清理动作需要按生命周期状态明确区分。
 5. **验收纪律**：之后每个里程碑必须同时给出“旧权威入口已删除”的可机械检查证据（禁止旧字段/旧导入/旧调用），不以新增接口、测试绿灯或个别 GUI 冒烟替代结构验收。本文此前“完成/验收”表述按本节降级为“历史实现与局部回归记录”。
 
