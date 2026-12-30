@@ -625,6 +625,7 @@ lsp-panel-start = Start server
 lsp-panel-start-failed = Could not start: { $message }
 lsp-panel-status = Status: { $status }
 lsp-panel-status-message = Status: { $status } — { $message }
+lsp-panel-log = Server log
 lsp-panel-diagnostics = Diagnostics: { $count }
 lsp-panel-shortcuts-1 = F12 definition · Ctrl+K hover · Ctrl+Space completion · Shift+F12 references
 lsp-panel-shortcuts-2 = Ctrl+Shift+I format · F2 rename · Ctrl+. code actions

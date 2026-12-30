@@ -530,6 +530,7 @@ lsp-panel-start = 서버 시작
 lsp-panel-start-failed = 시작할 수 없음: { $message }
 lsp-panel-status = 상태: { $status }
 lsp-panel-status-message = 상태: { $status } — { $message }
+lsp-panel-log = 서버 로그
 lsp-panel-diagnostics = 진단: { $count }
 lsp-panel-shortcuts-1 = F12 정의 · Ctrl+K 호버 · Ctrl+Space 완성 · Shift+F12 참조
 lsp-panel-shortcuts-2 = Ctrl+Shift+I 서식 · F2 이름 바꾸기 · Ctrl+. 코드 작업

@@ -530,6 +530,7 @@ lsp-panel-start = サーバーを起動
 lsp-panel-start-failed = 起動できません：{ $message }
 lsp-panel-status = 状態：{ $status }
 lsp-panel-status-message = 状態：{ $status } — { $message }
+lsp-panel-log = サーバーログ
 lsp-panel-diagnostics = 診断：{ $count }
 lsp-panel-shortcuts-1 = F12 定義 · Ctrl+K ホバー · Ctrl+Space 補完 · Shift+F12 参照
 lsp-panel-shortcuts-2 = Ctrl+Shift+I 整形 · F2 名前変更 · Ctrl+. コードアクション

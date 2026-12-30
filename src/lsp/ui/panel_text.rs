@@ -1,5 +1,6 @@
 //! Localized status labels and wrapping helpers for the language-services panel.
 
+use crate::i18n::t;
 use crate::lsp::client::Status;
 
 pub(super) fn status_key(status: Status) -> &'static str {
@@ -52,4 +53,21 @@ pub(super) fn failure_log(status: Status, log: &[String]) -> Option<&str> {
         return None;
     }
     log.iter().rev().find(|line| !line.trim().is_empty()).map(String::as_str)
+}
+
+/// Keep raw stderr out of the quiet panel until the reader asks for it.
+pub(super) fn failure_details(
+    ui: &mut egui::Ui, root: &std::path::Path, language: &str, line: &str,
+) {
+    egui::CollapsingHeader::new(t("lsp-panel-log"))
+        .id_salt(("lsp-server-log", root, language))
+        .default_open(false)
+        .show(ui, |ui| {
+            ui.add(
+                egui::Label::new(
+                    egui::RichText::new(line).monospace().size(10.5).color(crate::theme::text3()),
+                )
+                .wrap(),
+            );
+        });
 }

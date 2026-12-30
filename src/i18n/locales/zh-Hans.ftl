@@ -532,6 +532,7 @@ lsp-panel-start = 启动服务器
 lsp-panel-start-failed = 无法启动：{ $message }
 lsp-panel-status = 状态：{ $status }
 lsp-panel-status-message = 状态：{ $status } — { $message }
+lsp-panel-log = 服务器日志
 lsp-panel-diagnostics = 诊断：{ $count }
 lsp-panel-shortcuts-1 = F12 定义 · Ctrl+K 悬停 · Ctrl+Space 补全 · Shift+F12 引用
 lsp-panel-shortcuts-2 = Ctrl+Shift+I 格式化 · F2 重命名 · Ctrl+. 代码操作

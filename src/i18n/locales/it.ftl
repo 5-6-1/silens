@@ -623,6 +623,7 @@ lsp-panel-start = Avvia il server
 lsp-panel-start-failed = Impossibile avviare: { $message }
 lsp-panel-status = Stato: { $status }
 lsp-panel-status-message = Stato: { $status } — { $message }
+lsp-panel-log = Log del server
 lsp-panel-diagnostics = Diagnostica: { $count }
 lsp-panel-shortcuts-1 = F12 definizione · Ctrl+K suggerimento · Ctrl+Space completamento · Shift+F12 riferimenti
 lsp-panel-shortcuts-2 = Ctrl+Shift+I formatta · F2 rinomina · Ctrl+. azioni di codice

@@ -180,12 +180,7 @@ pub(super) fn draw_panel(app: &mut App, ctx: &egui::Context) {
                 // logs benign warnings while watching files; surfacing those here makes a
                 // ready service look broken and turns the quiet panel into a console.
                 if let Some(line) = failure_log(client.status, &client.log) {
-                    ui.label(
-                        egui::RichText::new(line)
-                            .monospace()
-                            .size(10.5)
-                            .color(crate::theme::text3()),
-                    );
+                    text::failure_details(ui, &client.root, &client.language, line);
                 }
             }
             ui.separator();
