@@ -13,7 +13,7 @@ use crate::Action;
 
 #[path = "context_menu_lsp.rs"]
 mod lsp;
-use lsp::{SEMANTIC, semantic_state};
+use lsp::semantic_state;
 pub(crate) use lsp::{SemanticMenu, publish};
 
 /// The card's inner width.
@@ -22,25 +22,25 @@ pub(crate) use lsp::{SemanticMenu, publish};
 /// sixteen points, so the visible card is about 168 points wide.
 const CONTEXT_W: f32 = 152.0;
 
-/// The rows, in order. `None` is a separator; a row is label, the keys it shows, what it does.
+/// The editor rows, in order. `None` is a separator; a row is label and what it does.
 ///
-/// One table, for the same reason the tool table is one: a label that says Ctrl+Shift+Z while the
-/// keymap parses something else is a lie a reader only discovers by pressing it.
-pub(crate) const ITEMS: &[Option<(Glyph, &str, &str, Action)>] = &[
-    Some((Glyph::Undo, "menu-undo", "Ctrl+Z", Action::Undo)),
-    Some((Glyph::Redo, "menu-redo", "Ctrl+Shift+Z", Action::Redo)),
+/// The right-click menu is the discovery surface, so it names actions without promoting cold
+/// shortcuts. Keyboard chords remain accelerators in the keymap rather than menu text.
+pub(crate) const ITEMS: &[Option<(Glyph, &str, Action)>] = &[
+    Some((Glyph::Undo, "menu-undo", Action::Undo)),
+    Some((Glyph::Redo, "menu-redo", Action::Redo)),
     None,
-    Some((Glyph::Copy, "menu-copy", "Ctrl+C", Action::Copy)),
-    Some((Glyph::Cut, "menu-cut", "Ctrl+X", Action::Cut)),
-    Some((Glyph::Paste, "menu-paste", "Ctrl+V", Action::Paste)),
+    Some((Glyph::Copy, "menu-copy", Action::Copy)),
+    Some((Glyph::Cut, "menu-cut", Action::Cut)),
+    Some((Glyph::Paste, "menu-paste", Action::Paste)),
     None,
-    Some((Glyph::SelectAll, "menu-select-all", "Ctrl+A", Action::SelectAll)),
+    Some((Glyph::SelectAll, "menu-select-all", Action::SelectAll)),
     None,
-    Some((Glyph::Fold, "menu-fold-block", "", Action::FoldBlock)),
-    Some((Glyph::Unfold, "menu-unfold-all", "", Action::UnfoldAll)),
+    Some((Glyph::Fold, "menu-fold-block", Action::FoldBlock)),
+    Some((Glyph::Unfold, "menu-unfold-all", Action::UnfoldAll)),
     None,
-    Some((Glyph::Save, "menu-save", "Ctrl+S", Action::Save)),
-    Some((Glyph::Close, "menu-close-tab", "Ctrl+W", Action::CloseTab)),
+    Some((Glyph::Save, "menu-save", Action::Save)),
+    Some((Glyph::Close, "menu-close-tab", Action::CloseTab)),
 ];
 
 /// Show the menu when the reader right-clicks the text; answer with what they picked.
@@ -84,32 +84,26 @@ fn rows_with(
     // words. The card's width is a decision, not a measurement.
     ui.set_width(CONTEXT_W);
     if semantic.ready {
-        for &(glyph, label, keys, wanted) in SEMANTIC {
-            let label = if wanted == Action::LspFormat && semantic.has_selection {
-                "menu-lsp-format-selection"
-            } else if wanted == Action::LspFormat {
-                "menu-lsp-format-document"
-            } else {
-                label
-            };
-            let response = button(ui, glyph, &crate::i18n::t(label), keys);
-            drawn.push((wanted, response.rect));
-            if response.clicked() {
-                action = Some(wanted);
-                ui.close();
-            }
+        for &(glyph, label, wanted) in lsp::NAVIGATION {
+            semantic_row(ui, &mut drawn, &mut action, glyph, label, wanted);
         }
-        if !drawn.is_empty() {
-            ui.separator();
+        ui.separator();
+        for &(glyph, label, wanted) in lsp::REFACTOR {
+            semantic_row(ui, &mut drawn, &mut action, glyph, label, wanted);
         }
+        ui.separator();
+        let (glyph, _, wanted) = lsp::FORMAT;
+        let label = lsp::format_label(semantic.has_selection);
+        semantic_row(ui, &mut drawn, &mut action, glyph, label, wanted);
+        ui.separator();
     }
     for item in ITEMS {
         match item {
             None => {
                 ui.separator();
             }
-            Some((glyph, label, keys, wanted)) => {
-                let response = button(ui, *glyph, &crate::i18n::t(label), keys);
+            Some((glyph, label, wanted)) => {
+                let response = button(ui, *glyph, &crate::i18n::t(label));
                 drawn.push((*wanted, response.rect));
                 if response.clicked() {
                     action = Some(*wanted);
@@ -121,11 +115,23 @@ fn rows_with(
     (action, drawn)
 }
 
-/// One menu row: the icon, the label, its keys at the right, the way a menu reads.
+fn semantic_row(
+    ui: &mut egui::Ui, drawn: &mut Vec<(Action, egui::Rect)>, action: &mut Option<Action>,
+    glyph: Glyph, label: &str, wanted: Action,
+) {
+    let response = button(ui, glyph, &crate::i18n::t(label));
+    drawn.push((wanted, response.rect));
+    if response.clicked() {
+        *action = Some(wanted);
+        ui.close();
+    }
+}
+
+/// One menu row: the icon and the label, the way a menu reads.
 ///
 /// Drawn rather than built from `Button` for the one reason the icon needs: a button cannot hold a
 /// shape, and an icon is what makes the list scannable.
-fn button(ui: &mut egui::Ui, glyph: Glyph, label: &str, keys: &str) -> egui::Response {
+fn button(ui: &mut egui::Ui, glyph: Glyph, label: &str) -> egui::Response {
     let width = CONTEXT_W;
     let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 24.0), egui::Sense::click());
     if ui.is_rect_visible(rect) {
@@ -136,39 +142,10 @@ fn button(ui: &mut egui::Ui, glyph: Glyph, label: &str, keys: &str) -> egui::Res
         ui.painter().text(
             egui::pos2(rect.left() + 30.0, rect.center().y),
             egui::Align2::LEFT_CENTER,
-            super::menu_row::fitted_label(
-                ui,
-                label,
-                12.5,
-                width
-                    - 30.0
-                    - 10.0
-                    - if keys.is_empty() {
-                        0.0
-                    } else {
-                        12.0 + ui
-                            .painter()
-                            .layout_no_wrap(
-                                keys.to_owned(),
-                                egui::FontId::proportional(11.5),
-                                crate::theme::text3(),
-                            )
-                            .size()
-                            .x
-                    },
-            ),
+            super::menu_row::fitted_label(ui, label, 12.5, width - 30.0 - 10.0),
             egui::FontId::proportional(12.5),
             crate::theme::text(),
         );
-        if !keys.is_empty() {
-            ui.painter().text(
-                egui::pos2(rect.right() - 10.0, rect.center().y),
-                egui::Align2::RIGHT_CENTER,
-                keys,
-                egui::FontId::proportional(11.5),
-                crate::theme::text3(),
-            );
-        }
     }
     response
 }

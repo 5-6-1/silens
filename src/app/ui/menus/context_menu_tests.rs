@@ -49,22 +49,15 @@ fn an_empty_clipboard_is_not_an_edit() {
 
 #[test]
 fn the_menu_offers_each_action_once_and_nothing_the_reader_cannot_press() {
-    let rows: Vec<(Glyph, &str, &str, crate::Action)> =
-        super::ITEMS.iter().flatten().copied().collect();
+    let rows: Vec<(Glyph, &str, crate::Action)> = super::ITEMS.iter().flatten().copied().collect();
     let mut labels = Vec::new();
     let mut actions = Vec::new();
-    for (_glyph, label, keys, action) in &rows {
+    for (_glyph, label, action) in &rows {
         assert!(!label.is_empty(), "a row without a label");
         assert!(!labels.contains(label), "「{label}」 appears twice");
         labels.push(*label);
         assert!(!actions.contains(action), "「{label}」 repeats an action already offered");
         actions.push(*action);
-        if !keys.is_empty() {
-            assert!(
-                crate::app::keymap::Chord::parse(keys).is_some(),
-                "「{label}」 promises {keys}, which the keymap cannot read"
-            );
-        }
     }
     for wanted in [
         crate::Action::Undo,
@@ -123,7 +116,7 @@ fn language_rows_are_only_offered_while_the_server_is_ready() {
         with = super::rows_with(ui, state).1;
     });
     let extra = with.len() - without.len();
-    assert_eq!(extra, super::SEMANTIC.len());
+    assert_eq!(extra, 8);
     assert_eq!(with[extra].0, crate::Action::Undo, "language actions lead the menu");
     for expected in [
         crate::Action::LspDefinition,
@@ -137,6 +130,38 @@ fn language_rows_are_only_offered_while_the_server_is_ready() {
     ] {
         assert!(with[..extra].iter().any(|(action, _)| *action == expected));
     }
+}
+
+#[test]
+fn language_rows_are_grouped_from_navigation_to_formatting() {
+    let ctx = egui::Context::default();
+    let mut with = Vec::new();
+    let _ = crate::test_frame::run(&ctx, Default::default(), |ui| {
+        with = super::rows_with(ui, super::SemanticMenu { ready: true, has_selection: false }).1;
+    });
+    let language_actions: Vec<_> = with[..8].iter().map(|(action, _)| *action).collect();
+    assert_eq!(
+        language_actions,
+        [
+            crate::Action::LspDefinition,
+            crate::Action::LspDeclaration,
+            crate::Action::LspTypeDefinition,
+            crate::Action::LspImplementation,
+            crate::Action::LspReferences,
+            crate::Action::LspRename,
+            crate::Action::LspCodeActions,
+            crate::Action::LspFormat,
+        ]
+    );
+    let top = |row: usize| with[row].1.top();
+    assert!(top(5) - top(4) > top(1) - top(0), "navigation and refactoring are separated");
+    assert!(top(7) - top(6) > top(1) - top(0), "formatting is separated from refactoring");
+}
+
+#[test]
+fn formatting_names_the_selection_only_when_there_is_one() {
+    assert_eq!(super::lsp::format_label(true), "menu-lsp-format-selection");
+    assert_eq!(super::lsp::format_label(false), "menu-lsp-format-document");
 }
 
 #[test]
