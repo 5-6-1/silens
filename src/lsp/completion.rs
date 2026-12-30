@@ -20,6 +20,12 @@ pub(crate) struct CompletionTyping {
     trigger: Option<char>,
 }
 
+impl CompletionTyping {
+    pub(crate) fn is_for(&self, path: &Path) -> bool {
+        self.snapshot.path == path
+    }
+}
+
 /// The one completion request whose answer may still replace the visible list.
 #[derive(Clone, Debug)]
 pub(crate) struct CompletionRequest {
@@ -29,6 +35,12 @@ pub(crate) struct CompletionRequest {
     caret: usize,
     hash: u64,
     pub(crate) automatic: bool,
+}
+
+impl CompletionRequest {
+    pub(crate) fn is_for(&self, path: &Path) -> bool {
+        self.path == path
+    }
 }
 
 pub(crate) fn remember(

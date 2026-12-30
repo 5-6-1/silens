@@ -3,7 +3,7 @@
 
 use super::{Client, LspHost, StartFailure};
 use crate::i18n::{Val, tf};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 impl LspHost {
     pub(crate) fn start(&mut self, root: &Path, language: &str, command: &str) {
@@ -45,11 +45,7 @@ impl LspHost {
             !drop
         });
         for path in closed {
-            self.diagnostics.remove(&path);
-            self.inlay.remove(&path);
-            self.inlay_at.remove(&path);
-            self.on_type_at.remove(&path);
-            self.semantic.remove(&path);
+            self.release_document(&path);
         }
         self.failed_starts.retain(|f| !(f.root == root && f.language == language));
         self.popup = None;
@@ -63,6 +59,8 @@ impl LspHost {
     pub(crate) fn disable(&mut self) {
         self.config.enabled = false;
         self.config.save();
+        let closed: Vec<PathBuf> =
+            self.clients.iter().flat_map(|client| client.docs.keys().cloned()).collect();
         self.clients.clear();
         self.failed_starts.clear();
         self.stopped.clear();
@@ -76,6 +74,9 @@ impl LspHost {
         self.signature_caret = None;
         self.popup = None;
         self.rename = None;
+        for path in closed {
+            self.release_document(&path);
+        }
         self.notice = None;
     }
 }

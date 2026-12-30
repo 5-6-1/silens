@@ -30,6 +30,10 @@ pub(crate) struct SnippetSession {
 }
 
 impl SnippetSession {
+    pub(crate) fn is_for(&self, path: &std::path::Path) -> bool {
+        self.path == path
+    }
+
     pub(crate) fn begin(
         stops: &[SnippetStop], base: usize, inserted: usize, path: PathBuf,
     ) -> Option<Self> {

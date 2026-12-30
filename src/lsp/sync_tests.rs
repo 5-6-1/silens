@@ -1,0 +1,39 @@
+use super::super::completion;
+use super::super::hover::{HoverKey, PointerHover};
+use super::super::popup::Popup;
+use super::super::semantic::{self, SemanticRole};
+use super::*;
+
+#[test]
+fn releasing_a_closed_document_drops_its_language_state_and_keeps_other_files() {
+    let path = PathBuf::from("C:/work/demo/src/main.rs");
+    let other = PathBuf::from("C:/work/demo/src/lib.rs");
+    let mut host = LspHost::default();
+    host.diagnostics.insert(path.clone(), Vec::new());
+    host.inlay.insert(path.clone(), Vec::new());
+    host.inlay_at.insert(path.clone(), 1);
+    host.on_type_at.insert(path.clone(), 7);
+    host.semantic.insert(path.clone(), semantic::test_overlay(&[(0, 3, SemanticRole::Keyword)]));
+    host.diagnostics.insert(other.clone(), Vec::new());
+    host.inlay.insert(other.clone(), Vec::new());
+    host.popup = Some(Popup::locations(Vec::new(), path.clone(), "textDocument/references"));
+    host.hover_active = Some(HoverKey { path: path.clone(), hash: 1, start: 0, end: 2 });
+    host.hover_card = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(10.0, 10.0)));
+    host.pointer_hover = Some(PointerHover { byte: 0, screen: egui::Pos2::ZERO });
+    completion::remember(&mut host, 0, 41, &path, 3, 99, false);
+
+    host.release_document(&path);
+
+    assert!(!host.diagnostics.contains_key(&path));
+    assert!(!host.inlay.contains_key(&path));
+    assert!(!host.inlay_at.contains_key(&path));
+    assert!(!host.on_type_at.contains_key(&path));
+    assert!(!host.semantic.contains_key(&path));
+    assert!(host.popup.is_none());
+    assert!(host.hover_active.is_none());
+    assert!(host.hover_card.is_none());
+    assert!(host.pointer_hover.is_none());
+    assert!(host.completion_request.is_none());
+    assert!(host.diagnostics.contains_key(&other));
+    assert!(host.inlay.contains_key(&other));
+}

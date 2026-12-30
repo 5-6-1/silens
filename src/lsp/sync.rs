@@ -142,14 +142,16 @@ impl LspHost {
         }
         let gone: Vec<PathBuf> =
             client.docs.keys().filter(|path| !seen.contains(path)).cloned().collect();
-        for path in gone {
-            client.docs.remove(&path);
+        for path in &gone {
+            let client = &mut self.clients[client_index];
+            client.docs.remove(path);
             client.notify(
                 "textDocument/didClose",
-                serde_json::json!({"textDocument": {"uri": client::uri(&path)}}),
+                serde_json::json!({"textDocument": {"uri": client::uri(path)}}),
             );
-            self.diagnostics.remove(&path);
-            self.semantic.remove(&path);
+        }
+        for path in &gone {
+            self.release_document(path);
         }
         if self.clients[client_index].pull_diagnostics && !pulls.is_empty() {
             for path in pulls {
@@ -170,4 +172,47 @@ impl LspHost {
         }
         stale
     }
+
+    /// Drop every piece of per-document language state once the document is no longer open.
+    pub(crate) fn release_document(&mut self, path: &Path) {
+        self.diagnostics.remove(path);
+        self.inlay.remove(path);
+        self.inlay_at.remove(path);
+        self.on_type_at.remove(path);
+        self.semantic.remove(path);
+        if self.completion_request.as_ref().is_some_and(|request| request.is_for(path)) {
+            self.completion_request = None;
+        }
+        if self.completion_typing.as_ref().is_some_and(|typing| typing.is_for(path)) {
+            self.completion_typing = None;
+        }
+        if self.popup.as_ref().is_some_and(|popup| popup.origin.as_deref() == Some(path)) {
+            self.popup = None;
+            self.popup_list = None;
+        }
+        if self.rename.as_ref().is_some_and(|rename| rename.path == path) {
+            self.rename = None;
+        }
+        if self.snippet.as_ref().is_some_and(|snippet| snippet.is_for(path)) {
+            self.snippet = None;
+        }
+        let stale_signature = self.signature_at.as_ref().is_some_and(|(at, _, _)| at == path)
+            || self.signature_caret.as_ref().is_some_and(|(at, _, _)| at == path);
+        if stale_signature {
+            self.signature = None;
+            self.signature_at = None;
+            self.signature_caret = None;
+        }
+        self.pointer_hover = None;
+        if self.hover_active.as_ref().is_some_and(|hover| hover.path == path) {
+            self.hover_active = None;
+            self.hover_card = None;
+            self.hover_left = None;
+            self.hover_track = None;
+        }
+    }
 }
+
+#[cfg(test)]
+#[path = "sync_tests.rs"]
+mod tests;
