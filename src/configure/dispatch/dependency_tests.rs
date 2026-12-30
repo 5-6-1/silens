@@ -1,5 +1,24 @@
 //! Guards on the configuration layer's remaining dependency on the shell.
 
+/// Files that may still reach into the shell while the larger domain moves are in progress.
+/// A new file must not join this list; removing an entry is always allowed.
+const ALLOWED_REVERSE_DEPENDENCIES: &[&str] = &[
+    "src/configure/dispatch/conf_form.rs",
+    "src/configure/markdown/blocks/format.rs",
+    "src/configure/markdown/blocks/table.rs",
+    "src/configure/markdown/blocks/task.rs",
+    "src/configure/plain/apply.rs",
+    "src/configure/plain/document_node.rs",
+    "src/configure/plain/frame.rs",
+    "src/configure/plain/input.rs",
+    "src/configure/plain/keys/core/helix.rs",
+    "src/configure/plain/keys/mod.rs",
+    "src/configure/plain/keys/targets/helix_label.rs",
+    "src/configure/plain/mod.rs",
+    "src/configure/plain/pointer.rs",
+    "src/configure/rendering/scroll_rail.rs",
+];
+
 /// Keep the remaining reverse dependencies from growing and forbid the old shell hooks from
 /// reappearing while the larger domain moves are in progress.
 #[test]
@@ -11,6 +30,17 @@ fn configuration_layer_reverse_dependencies_do_not_grow() {
     assert!(
         files.len() <= 14,
         "a new configure file started depending on crate::app (baseline 14): {files:?}"
+    );
+    let mut unexpected = Vec::new();
+    for file in &files {
+        let relative = file.strip_prefix(root).unwrap_or(file).to_string_lossy().replace('\\', "/");
+        if !ALLOWED_REVERSE_DEPENDENCIES.contains(&relative.as_str()) {
+            unexpected.push(relative);
+        }
+    }
+    assert!(
+        unexpected.is_empty(),
+        "configure files outside the reverse-dependency allowlist: {unexpected:?}"
     );
     let mut forbidden = Vec::new();
     for file in &files {
