@@ -16,7 +16,7 @@ fn painted_wrapped(editable: bool) -> Vec<(i32, i32, String)> {
     let mut rows = RowCache::default();
     let mut followed = usize::MAX;
     let mut wrap_cache = None;
-    let mut look = crate::app::view::scroll_look::Look::default();
+    let mut look = crate::configure::scroll_look::Look::default();
     let mut wrap_width = 0.0;
     let mut painted = Vec::new();
     let output = crate::test_frame::run(&ctx, RawInput::default(), |ui| {
@@ -95,7 +95,7 @@ fn revealing_the_caret_uses_its_visual_line() {
     let mut rows = RowCache::default();
     let mut followed = usize::MAX;
     let mut wrap_cache = None;
-    let mut look = crate::app::view::scroll_look::Look::default();
+    let mut look = crate::configure::scroll_look::Look::default();
     let mut wrap_width = 0.0;
     let mut offset = 0.0;
     let _ = crate::test_frame::run(&ctx, RawInput::default(), |ui| {
@@ -148,7 +148,7 @@ fn shaped_columns(x_offset: f32) -> usize {
     // scroll the page back to column 0 and measure the unscrolled window instead.
     let mut followed = 0;
     let mut wrap_cache = None;
-    let mut look = crate::app::view::scroll_look::Look::default();
+    let mut look = crate::configure::scroll_look::Look::default();
     let mut wrap_width = 0.0;
     let mut painted = Vec::new();
     let output = crate::test_frame::run(&ctx, RawInput::default(), |ui| {
@@ -215,7 +215,7 @@ fn a_wrapped_row_paints_all_of_itself() {
     let mut rows = RowCache::default();
     let mut followed = usize::MAX;
     let mut wrap_cache = None;
-    let mut look = crate::app::view::scroll_look::Look::default();
+    let mut look = crate::configure::scroll_look::Look::default();
     let mut wrap_width = 0.0;
     let mut painted = String::new();
     let output = crate::test_frame::run(&ctx, RawInput::default(), |ui| {
@@ -304,7 +304,7 @@ fn painted_plain() -> Vec<(i32, i32, String)> {
     let mut rows = RowCache::default();
     let mut followed = usize::MAX;
     let mut wrap_cache = None;
-    let mut look = crate::app::view::scroll_look::Look::default();
+    let mut look = crate::configure::scroll_look::Look::default();
     let mut wrap_width = 0.0;
     let mut painted = Vec::new();
     let output = crate::test_frame::run(&ctx, RawInput::default(), |ui| {

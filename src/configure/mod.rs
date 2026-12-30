@@ -40,6 +40,8 @@ pub(crate) use markdown_outline_panel::{
 #[path = "rendering/overlay.rs"]
 mod overlay;
 pub(crate) mod plain;
+#[path = "rendering/scroll_look.rs"]
+pub(crate) mod scroll_look;
 #[path = "rendering/scroll_rail.rs"]
 pub(crate) mod scroll_rail;
 #[path = "dispatch/settings_config.rs"]
@@ -48,6 +50,8 @@ pub(crate) mod settings_config;
 mod svg;
 #[path = "rendering/text.rs"]
 mod text;
+#[path = "rendering/viewer_scroll.rs"]
+pub(crate) mod viewer_scroll;
 #[path = "rendering/zoom_row.rs"]
 pub(crate) mod zoom_row;
 

@@ -29,8 +29,6 @@ pub(crate) mod rainbow;
 pub(crate) mod render;
 #[path = "wrap/row_width.rs"]
 pub(crate) mod row_width;
-#[path = "layout/scroll_look.rs"]
-pub(crate) mod scroll_look;
 #[path = "render/syntax_rows.rs"]
 pub(crate) mod syntax_rows;
 #[path = "layout/view_snapshot.rs"]
@@ -69,8 +67,6 @@ pub(crate) mod viewer_mixed;
 mod viewer_rows;
 #[path = "viewer_input/viewer_rtl.rs"]
 mod viewer_rtl;
-#[path = "viewer_input/viewer_scroll.rs"]
-pub(crate) mod viewer_scroll;
 #[path = "viewer_input/viewer_selection.rs"]
 pub(crate) mod viewer_selection;
 #[path = "viewer_input/viewer_settings.rs"]

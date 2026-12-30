@@ -101,7 +101,7 @@ fn a_configuration_without_a_plain_body_installs_an_empty_session() {
 
 #[test]
 fn a_row_scroll_request_is_spent_once_and_stays_in_its_tab() {
-    use crate::app::view::viewer_scroll;
+    use crate::configure::viewer_scroll;
 
     let ctx = egui::Context::default();
     let mut app = crate::App::new();

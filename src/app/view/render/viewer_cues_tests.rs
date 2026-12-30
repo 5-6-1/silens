@@ -85,7 +85,7 @@ fn draw(ctx: &Context, doc: &mut Doc, picture: &mut Picture, options: Options<'_
 #[derive(Default)]
 struct Picture {
     rows: RowCache,
-    look: crate::app::view::scroll_look::Look,
+    look: crate::configure::scroll_look::Look,
     followed: usize,
     wrap_cache: Option<WrapMap>,
     wrap_width: f32,

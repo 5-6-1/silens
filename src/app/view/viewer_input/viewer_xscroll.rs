@@ -43,8 +43,8 @@ pub(crate) fn bar(
         return None;
     }
     // A hairline at rest, the full track near the pointer: the same look as the vertical bar.
-    let thickness = thickness.clamp(super::scroll_look::IDLE, TRACK);
-    let hot = thickness > super::scroll_look::IDLE + 1.0;
+    let thickness = thickness.clamp(crate::configure::scroll_look::IDLE, TRACK);
+    let hot = thickness > crate::configure::scroll_look::IDLE + 1.0;
     let track = Rect::from_min_max(
         pos2(viewport.left(), viewport.bottom() - thickness),
         pos2(viewport.right(), viewport.bottom()),
@@ -61,7 +61,7 @@ pub(crate) fn bar(
         vec2(thumb_w, (thickness - 2.0).max(2.0)),
     );
     let grab = Rect::from_min_max(
-        pos2(viewport.left(), viewport.bottom() - super::scroll_look::EDGE),
+        pos2(viewport.left(), viewport.bottom() - crate::configure::scroll_look::EDGE),
         pos2(viewport.right(), viewport.bottom()),
     );
     let response = ui.interact(grab, ui.make_persistent_id("view-xbar"), Sense::click_and_drag());

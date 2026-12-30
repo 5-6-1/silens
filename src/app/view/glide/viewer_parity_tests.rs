@@ -19,7 +19,7 @@ fn painted_text(editable: bool) -> Vec<(i32, i32, String)> {
     let mut rows = RowCache::default();
     let mut followed = usize::MAX;
     let mut wrap_cache = None;
-    let mut look = crate::app::view::scroll_look::Look::default();
+    let mut look = crate::configure::scroll_look::Look::default();
     let mut wrap_width = 0.0;
     let mut painted = Vec::new();
     let output = crate::test_frame::run(&ctx, RawInput::default(), |ui| {
@@ -116,7 +116,7 @@ fn painted_at(left: f32) -> Vec<(i32, String)> {
     let mut rows = RowCache::default();
     let mut followed = usize::MAX;
     let mut wrap_cache = None;
-    let mut look = crate::app::view::scroll_look::Look::default();
+    let mut look = crate::configure::scroll_look::Look::default();
     let mut wrap_width = 0.0;
     let mut painted = Vec::new();
     let output = crate::test_frame::run(&ctx, RawInput::default(), |ui| {
@@ -248,7 +248,7 @@ fn filled_rects_of(mut doc: Doc, matches: &[(usize, usize)]) -> Vec<egui::Rect> 
     let mut rows = RowCache::default();
     let mut followed = usize::MAX;
     let mut wrap_cache = None;
-    let mut look = crate::app::view::scroll_look::Look::default();
+    let mut look = crate::configure::scroll_look::Look::default();
     let mut wrap_width = 0.0;
     let output = crate::test_frame::run(&ctx, RawInput::default(), |ui| {
         let settings = &mut ViewSettings {

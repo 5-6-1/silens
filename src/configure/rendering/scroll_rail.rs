@@ -8,14 +8,14 @@
 //!
 //! Rather than colour egui's widget slots (that would also repaint table headers and buttons),
 //! these views draw the bar the text viewer already draws: a hairline at rest, a grabbable track
-//! near the pointer. `app::view::viewer_scroll::draw` is the drawing; this module is the adapter
+//! near the pointer. `configure::viewer_scroll::draw` is the drawing; this module is the adapter
 //! that lets an `egui::ScrollArea` use it, and nothing else.
 //!
 //! The offset still belongs to the `ScrollArea` (it owns the wheel, the drag and the clamping).
 //! A drag on the bar is therefore recorded as a *request* for the next frame, the way
 //! `viewer_scroll::ask` queues a keyboard scroll.
 
-use crate::app::view::{scroll_look, viewer_scroll};
+use crate::configure::{scroll_look, viewer_scroll};
 
 /// The offset a drag on a view's rail asked for, spent by that view's area on the next frame.
 ///

@@ -16,7 +16,6 @@ const ALLOWED_REVERSE_DEPENDENCIES: &[&str] = &[
     "src/configure/plain/keys/targets/helix_label.rs",
     "src/configure/plain/mod.rs",
     "src/configure/plain/pointer.rs",
-    "src/configure/rendering/scroll_rail.rs",
 ];
 
 /// Keep the remaining reverse dependencies from growing and forbid the old shell hooks from
@@ -28,8 +27,8 @@ fn configuration_layer_reverse_dependencies_do_not_grow() {
     collect(&root.join("src/configure"), &mut files);
     files.sort();
     assert!(
-        files.len() <= 14,
-        "a new configure file started depending on crate::app (baseline 14): {files:?}"
+        files.len() <= 13,
+        "a new configure file started depending on crate::app (baseline 13): {files:?}"
     );
     let mut unexpected = Vec::new();
     for file in &files {

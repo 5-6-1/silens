@@ -23,7 +23,7 @@ pub(crate) struct ViewSettings<'a> {
     /// Horizontal scroll of the text, in points.
     pub(crate) x_offset: f32,
     /// The eased thickness of this tab's scrollbars.
-    pub(crate) look: &'a mut super::scroll_look::Look,
+    pub(crate) look: &'a mut crate::configure::scroll_look::Look,
     pub(crate) editable: bool,
     /// Whether this frame draws the caret and its row band.
     ///

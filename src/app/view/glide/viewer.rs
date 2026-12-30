@@ -37,7 +37,7 @@ pub(crate) fn view(
     let full = ui.clip_rect();
     let clip = egui::Rect::from_min_max(
         full.min,
-        pos2(full.right() - super::viewer_scroll::TRACK - 2.0, full.bottom()),
+        pos2(full.right() - crate::configure::viewer_scroll::TRACK - 2.0, full.bottom()),
     );
     let viewport_h = clip.height();
     // Absolute, not a width: with a sidebar open this one line moves every position below.
@@ -87,7 +87,7 @@ pub(crate) fn view(
     let wheel = if !over_text && !over_bar || claimed {
         0.0
     } else if over_bar {
-        super::viewer_scroll::fine_lines(ui, true) * row_h
+        crate::configure::viewer_scroll::fine_lines(ui, true) * row_h
     } else {
         super::viewer_wheel::wheel_delta(ui, row_h, viewport_h)
     };
@@ -148,7 +148,7 @@ pub(crate) fn view(
         let outcome =
             super::viewer_input_frame::run(ui, doc, id, settings, &input_canvas, follow, metrics);
         changed = outcome.applied.changed;
-        scroll = outcome.applied.scroll + super::viewer_scroll::take(ui.ctx(), row_h);
+        scroll = outcome.applied.scroll + crate::configure::viewer_scroll::take(ui.ctx(), row_h);
         menu = outcome.applied.menu;
         outcome.long
     } else {
@@ -314,7 +314,7 @@ pub(crate) fn view(
     {
         crate::timing("after rows");
     }
-    offset = super::viewer_scroll::place(
+    offset = crate::configure::viewer_scroll::place(
         ui,
         full,
         offset,
