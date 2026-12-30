@@ -7,7 +7,7 @@
 //! Keeping the storage in a named tool makes the ownership boundary explicit: a configuration
 //! cannot stash an editor for a later frame, and a frame cannot drop the state while drawing.
 
-use std::ops::{Deref, DerefMut};
+use std::ops::{Deref, DerefMut, Index, IndexMut};
 
 use crate::{Document, TabState};
 
@@ -98,6 +98,17 @@ impl DocumentTool {
         documents.truncate(len);
         self.tabs.truncate(len);
     }
+
+    /// Mutable access to one slot; the tool keeps control of how callers reach its storage.
+    pub(crate) fn get_mut(&mut self, index: usize) -> Option<&mut TabSlot> {
+        self.tabs.get_mut(index)
+    }
+
+    /// Drop every slot in tests that start from an empty session.
+    #[cfg(test)]
+    pub(crate) fn clear(&mut self) {
+        self.tabs.clear();
+    }
 }
 
 impl Deref for DocumentTool {
@@ -108,9 +119,17 @@ impl Deref for DocumentTool {
     }
 }
 
-impl DerefMut for DocumentTool {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.tabs
+impl Index<usize> for DocumentTool {
+    type Output = TabSlot;
+
+    fn index(&self, index: usize) -> &Self::Output {
+        &self.tabs[index]
+    }
+}
+
+impl IndexMut<usize> for DocumentTool {
+    fn index_mut(&mut self, index: usize) -> &mut Self::Output {
+        &mut self.tabs[index]
     }
 }
 
@@ -135,6 +154,13 @@ impl<'a> IntoIterator for &'a mut DocumentTool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_document_tool_has_no_mutable_deref_bypass() {
+        let source = include_str!("document_tool.rs");
+        let production = source.split("#[cfg(test)]").next().unwrap_or("");
+        assert!(!production.contains("impl DerefMut for DocumentTool"));
+    }
 
     #[test]
     fn paired_lifecycle_mutations_keep_both_stores_in_step() {
