@@ -29,7 +29,7 @@ pub(crate) trait Host {
     fn paste(&mut self, ctx: &egui::Context);
 
     /// Apply a fold at the active editor's caret, the way the menu does.
-    fn fold(&mut self, op: crate::app::edit::folds::FoldOp, ctx: &egui::Context);
+    fn fold(&mut self, op: crate::fold_op::FoldOp, ctx: &egui::Context);
 
     /// The active editor's insertion point: the byte span its selection covers (or the caret),
     /// and the text that span holds. `None` when there is no editable document to write into.

@@ -27,7 +27,7 @@ impl Host for crate::App {
         crate::App::apply(self, crate::Action::Paste, ctx);
     }
 
-    fn fold(&mut self, op: crate::app::edit::folds::FoldOp, ctx: &egui::Context) {
+    fn fold(&mut self, op: crate::fold_op::FoldOp, ctx: &egui::Context) {
         crate::App::apply(self, crate::Action::Fold(op), ctx);
     }
 

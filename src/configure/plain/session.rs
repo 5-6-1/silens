@@ -15,7 +15,6 @@
 
 use std::sync::{Arc, Mutex};
 
-use crate::app::edit::folds::FoldOp;
 use crate::configure::plain::keys::helix::Helix;
 use crate::configure::plain::keys::helix_burst::Burst;
 use crate::configure::plain::keys::helix_jump::Jumps;
@@ -24,6 +23,7 @@ use crate::configure::plain::keys::helix_menu::Menu;
 use crate::configure::plain::keys::helix_register::Registers;
 use crate::configure::plain::keys::helix_repeat::Last;
 use crate::configure::plain::keys::helix_search;
+use crate::fold_op::FoldOp;
 
 /// Language features the active editor can offer in the text's right-click menu.
 #[derive(Clone, Copy, Default)]

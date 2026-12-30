@@ -8,7 +8,7 @@ pub(crate) enum Step {
     ScrollView(i32),
 
     /// `z` fold keys: the folds sit beside the document, so the caller applies these.
-    Fold(crate::app::edit::folds::FoldOp),
+    Fold(crate::fold_op::FoldOp),
 
     Move {
         motion: Motion,

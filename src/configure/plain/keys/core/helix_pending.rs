@@ -19,8 +19,8 @@ pub(crate) enum Pending {
 /// are parked for the frame that owns the tab. `t`/`b`/`z`/`m` are hx's align commands and are
 /// still swallowed as a zero-row scroll: this port has no "put the caret's line here" yet.
 pub(super) fn view_step(ch: char) -> crate::configure::plain::keys::helix_step::Step {
-    use crate::app::edit::folds::FoldOp;
     use crate::configure::plain::keys::helix_step::Step;
+    use crate::fold_op::FoldOp;
     match ch {
         'j' => Step::ScrollView(1),
         'k' => Step::ScrollView(-1),

@@ -9,6 +9,7 @@ mod command;
 mod configure;
 #[path = "runtime/control.rs"]
 mod control;
+mod fold_op;
 #[path = "runtime/geometry/mod.rs"]
 mod geometry;
 mod i18n;

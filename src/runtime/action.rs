@@ -1,7 +1,7 @@
 //! Commands shared by menus, shortcuts, and the right-click list. `App::apply` dispatches these;
 //! some view-menu controls still call `App` methods directly.
 
-use crate::app::edit::folds::FoldOp;
+use crate::fold_op::FoldOp;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Action {

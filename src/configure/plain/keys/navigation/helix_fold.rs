@@ -3,10 +3,10 @@
 //! The translator sees the document, but a fold is kept beside it in the tab's view state, so the
 //! request waits here until the frame that owns the tab collects it — the same shape `gn` / `gp`
 //! uses for buffers (`helix_tabs.rs`).
-use crate::app::edit::folds::FoldOp;
 use crate::configure::plain::keys::helix_apply::Done;
 use crate::configure::plain::keys::helix_step::Step;
 use crate::configure::plain::session;
+use crate::fold_op::FoldOp;
 
 /// Parks the fold the keys asked for.
 pub(crate) fn request(ctx: &egui::Context, op: FoldOp) {

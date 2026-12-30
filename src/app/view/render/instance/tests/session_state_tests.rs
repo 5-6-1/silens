@@ -117,12 +117,12 @@ fn each_tab_keeps_its_own_prompt_card_and_pending_keys() {
 
 #[test]
 fn each_tab_keeps_its_own_registers_jumps_and_view_requests() {
-    use crate::app::edit::folds::FoldOp;
     use crate::configure::plain::keys::helix::Helix;
     use crate::configure::plain::keys::{
         helix_centre, helix_comment, helix_fold, helix_indent, helix_jump, helix_register,
         helix_tabs,
     };
+    use crate::fold_op::FoldOp;
     use std::path::Path;
 
     let ctx = egui::Context::default();
