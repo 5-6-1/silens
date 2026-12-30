@@ -15,6 +15,10 @@ use std::path::PathBuf;
 mod required;
 #[path = "shortcuts.rs"]
 mod shortcuts;
+#[path = "lsp.rs"]
+pub(super) mod lsp;
+#[path = "extras.rs"]
+mod extras;
 pub(super) use required::parse_checked;
 
 use crate::configure::conf::TYPED_HEADER as HEADER;
@@ -50,9 +54,20 @@ fn strings(setting: &Setting) -> Vec<String> {
     }
 }
 
+/// A bare `true`/`false` value.
+fn switch(setting: &Setting) -> Option<bool> {
+    match setting.value {
+        SettingValue::Bool(value) => Some(value),
+        _ => None,
+    }
+}
+
 /// Known keys promise a shape even though the general document accepts any value on any key.
 /// Built-in window fields are checked by `fields::accepts`; these are the dynamic keys.
 fn well_typed(key: &str, setting: &Setting) -> bool {
+    if let Some(ok) = lsp::well_typed(key, setting) {
+        return ok;
+    }
     let value = &setting.value;
     match key {
         "adapter" | "last_path" | "mount" => matches!(value, SettingValue::Text(_)),
@@ -211,6 +226,7 @@ pub(super) fn parse(text: &str) -> Option<Settings> {
                         out.key_mode = crate::settings::KeyMode::parse(&value);
                     }
                 }
+                _ if key.starts_with("lsp.") => lsp::apply(setting, key, &mut out)?,
                 _ if key.starts_with("typography.") => {
                     if let Some(value) = chosen(setting) {
                         out.typography.insert(key[11..].to_owned(), value);
@@ -296,37 +312,7 @@ fn rendered(settings: &Settings, keep: impl Fn(FieldId) -> bool) -> String {
             }
         }
     }
-    out.push_str(&format!("\n[{}]\n", crate::i18n::t("settings-group-configuration")));
-    if !settings.mount.is_empty() {
-        text(&mut out, "mount", &settings.mount.join(", "));
-    }
-    for (name, values) in &settings.typography {
-        text(&mut out, &format!("typography.{name}"), values);
-    }
-    for (suffix, language) in &settings.syntax {
-        text(&mut out, &format!("syntax.{suffix}"), language);
-    }
-    for (suffix, name) in &settings.config_for {
-        let Some(index) = crate::configure::handler_by_name(name) else {
-            continue;
-        };
-        let name = crate::configure::CONFIGURES[index].name();
-        let handlers = crate::configure::handler_names(Some(suffix));
-        if !handlers.iter().any(|handler| handler == name) {
-            continue;
-        }
-        // A file's configuration is a value with a finite set of choices, just like the theme.
-        // Write it as one so the document renderer does not have to recognise the key.
-        choice(&mut out, &format!("config_for.{suffix}"), &handlers, name);
-    }
-    for (suffix, values) in &settings.rule {
-        for (field, value) in values {
-            out.push_str(&format!(
-                "rule.{suffix}.{field} = {}\n",
-                conf::number_literal(f64::from(*value))
-            ));
-        }
-    }
+    extras::write(settings, &mut out);
     super::notes::write_guide(&mut out);
     out
 }

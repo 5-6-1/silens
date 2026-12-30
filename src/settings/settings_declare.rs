@@ -13,6 +13,9 @@ pub(crate) mod typed;
 pub(crate) mod view;
 #[path = "settings/model/words.rs"]
 pub(crate) mod words;
+#[path = "key_mode.rs"]
+mod key_mode;
+pub use self::key_mode::KeyMode;
 pub(crate) use self::typed::{Problem, diagnose};
 
 /// Where the file lives, and the two calls that touch it.

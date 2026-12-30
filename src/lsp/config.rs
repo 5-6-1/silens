@@ -1,7 +1,9 @@
-//! User choices for the optional language service, stored beside `settings.conf`.
+//! User choices for the optional language service.
 //!
-//! Off by default. Turning it on never authorises a project: every project/server pair must be
-//! approved explicitly, and changing the command invalidates that approval.
+//! Current files keep these switches in the language-service section of `settings.conf`; a
+//! legacy `lsp.conf` is still read and is backed up on the first save. Off by default. Turning
+//! it on never authorises a project: every project/server pair must be approved explicitly, and
+//! changing the command invalidates that approval.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -53,7 +55,19 @@ impl Config {
     }
 
     pub(crate) fn load() -> Self {
-        Self::parse(&std::fs::read_to_string(Self::path().unwrap_or_default()).unwrap_or_default())
+        let legacy = Self::path().and_then(|path| std::fs::read_to_string(path).ok());
+        if let Some(text) = legacy.filter(|text| !text.trim().is_empty()) {
+            return Self::parse(&text);
+        }
+        let settings = crate::settings::Settings::load();
+        Self {
+            enabled: settings.lsp_enabled,
+            inlay_hints: settings.lsp_inlay_hints,
+            on_type_formatting: settings.lsp_on_type_formatting,
+            semantic_colors: settings.lsp_semantic_colors,
+            servers: settings.lsp_servers,
+            approved: settings.lsp_approved.into_iter().collect(),
+        }
     }
 
     pub(crate) fn parse(text: &str) -> Self {
@@ -83,6 +97,7 @@ impl Config {
         config
     }
 
+    #[cfg(test)]
     pub(crate) fn render(&self) -> String {
         let mut out = format!(
             "# silens language services; off unless enabled here\nenabled = {}\ninlay_hints = {}\non_type_formatting = {}\nsemantic_colors = {}\n",
@@ -98,13 +113,19 @@ impl Config {
     }
 
     pub(crate) fn save(&self) {
-        let Some(path) = Self::path() else { return };
-        if let Some(parent) = path.parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        let temporary = path.with_extension("conf.tmp");
-        if std::fs::write(&temporary, self.render()).is_ok() {
-            let _ = std::fs::rename(temporary, path);
+        let mut settings = crate::settings::Settings::load();
+        settings.lsp_enabled = self.enabled;
+        settings.lsp_inlay_hints = self.inlay_hints;
+        settings.lsp_on_type_formatting = self.on_type_formatting;
+        settings.lsp_semantic_colors = self.semantic_colors;
+        settings.lsp_servers = self.servers.clone();
+        settings.lsp_approved = self.approved.iter().cloned().collect();
+        settings.save();
+        if let Some(path) = Self::path()
+            && path.is_file()
+        {
+            let backup = path.with_extension("conf.bak");
+            let _ = std::fs::rename(path, backup);
         }
     }
 

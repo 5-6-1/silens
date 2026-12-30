@@ -8,26 +8,6 @@ use std::path::PathBuf;
 
 include!("settings_declare.rs");
 
-/// How plain keys behave: they type, or they move.
-///
-/// The second option is Helix's modal editing (`key.mode = helix`). Chords that carry Ctrl —
-/// saving, finding, the menus — stay what they always were in both modes.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub enum KeyMode {
-    #[default]
-    Normal,
-    Helix,
-}
-
-impl KeyMode {
-    pub(crate) fn parse(value: &str) -> Self {
-        match value.trim() {
-            "helix" => Self::Helix,
-            _ => Self::Normal,
-        }
-    }
-}
-
 #[derive(Clone, Debug)]
 pub struct Settings {
     pub font_size: f32,
@@ -110,6 +90,14 @@ pub struct Settings {
     /// It belongs to the configuration so a Markdown page and a log file keep their own
     /// size and family, and both sides of one file read the same values.
     pub typography: std::collections::BTreeMap<String, String>,
+    /// Optional language service switches and per-language overrides, kept in settings.conf.
+    pub lsp_enabled: bool,
+    pub lsp_inlay_hints: bool,
+    pub lsp_on_type_formatting: bool,
+    pub lsp_semantic_colors: bool,
+    pub lsp_servers: std::collections::BTreeMap<String, String>,
+    /// `root<TAB>language<TAB>command` consent records, in the order they were written.
+    pub lsp_approved: Vec<String>,
 }
 
 impl Default for Settings {
@@ -142,6 +130,12 @@ impl Default for Settings {
             sources: Default::default(),
             session: Vec::new(),
             typography: Default::default(),
+            lsp_enabled: false,
+            lsp_inlay_hints: true,
+            lsp_on_type_formatting: false,
+            lsp_semantic_colors: true,
+            lsp_servers: Default::default(),
+            lsp_approved: Vec::new(),
         }
     }
 }
