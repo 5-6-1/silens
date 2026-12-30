@@ -5,6 +5,7 @@
 
 #[path = "catalog/pack.rs"]
 pub(crate) mod pack;
+pub(crate) mod popup_metrics;
 #[path = "catalog/theme_brightness.rs"]
 pub(crate) mod theme_brightness;
 #[path = "catalog/theme_builtin.rs"]

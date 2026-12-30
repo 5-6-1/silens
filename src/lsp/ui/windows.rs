@@ -2,6 +2,7 @@
 
 use super::super::{ListView, Popup, PopupKind, markup};
 use crate::i18n::t;
+use crate::theme::popup_metrics::{COMPLETION_W, LIST_MAX_H, PAD_X, PAD_Y, WIDE_W};
 use std::hash::{Hash, Hasher};
 
 /// Where a floating language window starts, next to the caret and inside the page.
@@ -12,7 +13,7 @@ use std::hash::{Hash, Hasher};
 pub(crate) fn place(
     screen: egui::Rect, anchor: Option<egui::Pos2>, row_h: f32,
 ) -> (egui::Pos2, egui::Align2) {
-    place_width(screen, anchor, row_h, 560.0)
+    place_width(screen, anchor, row_h, WIDE_W)
 }
 
 fn place_width(
@@ -38,8 +39,8 @@ fn hover_width(text: &str) -> f32 {
 const HOVER_MIN_W: f32 = 260.0;
 const HOVER_MAX_W: f32 = 380.0;
 const HOVER_TEXT: f32 = 12.5;
-const HOVER_PAD_X: f32 = 12.0;
-const HOVER_PAD_Y: f32 = 10.0;
+const HOVER_PAD_X: f32 = PAD_X;
+const HOVER_PAD_Y: f32 = PAD_Y;
 const HOVER_MAX_H: f32 = 400.0;
 
 /// Place a hover card on the side of the anchor with more room, and cap its content height to
@@ -152,8 +153,8 @@ fn list_floor(items: usize) -> f32 {
 /// Completion rows are short; the wider panel is for file paths and action titles.
 fn popup_width(kind: &PopupKind) -> f32 {
     match kind {
-        PopupKind::Completion => 360.0,
-        PopupKind::Locations | PopupKind::Actions | PopupKind::Hover => 560.0,
+        PopupKind::Completion => COMPLETION_W,
+        PopupKind::Locations | PopupKind::Actions | PopupKind::Hover => WIDE_W,
     }
 }
 
@@ -250,57 +251,59 @@ pub(super) fn popup_window(
         .fixed_pos(position)
         .default_width(width)
         .show(ctx, |ui| {
-            egui::Frame::popup(ui.style()).inner_margin(12.0).show(ui, |ui| {
-                ui.set_min_width(width);
-                ui.set_max_width(width);
-                ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new(title).strong());
-                    ui.label(egui::RichText::new(hint).size(10.5).color(crate::theme::text3()));
-                });
-                ui.separator();
-                // A reused Area starts at its previous frame's size, so give the viewport a
-                // content-sized floor while the list grows up to its ceiling. Thirty-two points
-                // per row is the height of the monospace selectable buttons including their gap.
-                let view = list_view(popup);
-                let reveal = take_list_reveal(list, view);
-                let floor = list_floor(popup.items.len());
-                egui::ScrollArea::vertical().max_height(280.0).min_scrolled_height(floor).show(
-                    ui,
-                    |ui| {
-                        for (at, item) in popup.items.iter().enumerate() {
-                            let selected = at == popup.selected;
-                            let text = if item.detail.is_empty() {
-                                item.label.clone()
-                            } else {
-                                format!("{}   {}", item.label, item.detail)
-                            };
-                            let response = ui.selectable_label(
-                                selected,
-                                egui::RichText::new(text).monospace().size(12.0),
-                            );
-                            let clicked = response.clicked();
-                            if selected && reveal {
-                                response.scroll_to_me(Some(egui::Align::Center));
-                            }
-                            if clicked {
-                                chosen = Some(at);
-                            }
-                        }
-                    },
-                );
-                if matches!(popup.kind, PopupKind::Completion)
-                    && let Some(item) = popup.items.get(popup.selected)
-                    && !item.documentation.trim().is_empty()
-                {
+            crate::theme::floating()
+                .inner_margin(egui::Margin::symmetric(PAD_X as i8, PAD_Y as i8))
+                .show(ui, |ui| {
+                    ui.set_min_width(width);
+                    ui.set_max_width(width);
+                    ui.horizontal(|ui| {
+                        ui.label(egui::RichText::new(title).strong());
+                        ui.label(egui::RichText::new(hint).size(10.5).color(crate::theme::text3()));
+                    });
                     ui.separator();
+                    // A reused Area starts at its previous frame's size, so give the viewport a
+                    // content-sized floor while the list grows up to its ceiling. Thirty-two points
+                    // per row is the height of the monospace selectable buttons including their gap.
+                    let view = list_view(popup);
+                    let reveal = take_list_reveal(list, view);
+                    let floor = list_floor(popup.items.len());
                     egui::ScrollArea::vertical()
-                        .id_salt("lsp-completion-doc")
-                        .max_height(160.0)
+                        .max_height(LIST_MAX_H)
+                        .min_scrolled_height(floor)
                         .show(ui, |ui| {
-                            markup::rich(ui, &item.documentation, 12.0);
+                            for (at, item) in popup.items.iter().enumerate() {
+                                let selected = at == popup.selected;
+                                let text = if item.detail.is_empty() {
+                                    item.label.clone()
+                                } else {
+                                    format!("{}   {}", item.label, item.detail)
+                                };
+                                let response = ui.selectable_label(
+                                    selected,
+                                    egui::RichText::new(text).monospace().size(12.0),
+                                );
+                                let clicked = response.clicked();
+                                if selected && reveal {
+                                    response.scroll_to_me(Some(egui::Align::Center));
+                                }
+                                if clicked {
+                                    chosen = Some(at);
+                                }
+                            }
                         });
-                }
-            });
+                    if matches!(popup.kind, PopupKind::Completion)
+                        && let Some(item) = popup.items.get(popup.selected)
+                        && !item.documentation.trim().is_empty()
+                    {
+                        ui.separator();
+                        egui::ScrollArea::vertical()
+                            .id_salt("lsp-completion-doc")
+                            .max_height(160.0)
+                            .show(ui, |ui| {
+                                markup::rich(ui, &item.documentation, 12.0);
+                            });
+                    }
+                });
         });
     PopupDraw { chosen, hover_rect: None }
 }
