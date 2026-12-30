@@ -103,3 +103,39 @@ impl<'a> IntoIterator for &'a mut DocumentTool {
         self.tabs.iter_mut()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn paired_lifecycle_mutations_keep_both_stores_in_step() {
+        let mut tool = DocumentTool::default();
+        let mut documents = Vec::new();
+        for generation in [11_u64, 22, 33] {
+            let mut state = TabState::default();
+            state.edit.generation = generation;
+            tool.push_with(&mut documents, Document::untitled(), state);
+        }
+        assert_eq!(documents.len(), 3);
+        assert_eq!(tool.len(), 3);
+
+        tool.swap_with(&mut documents, 0, 2);
+        assert_eq!(tool[0].edit.generation, 33);
+        assert_eq!(tool[2].edit.generation, 11);
+
+        let mut replacement = TabState::default();
+        replacement.edit.generation = 44;
+        tool.replace_with(&mut documents, 1, Document::untitled(), replacement);
+        assert_eq!(tool[1].edit.generation, 44);
+
+        let (_, removed) = tool.remove_with(&mut documents, 1).expect("the middle slot exists");
+        assert_eq!(removed.edit.generation, 44);
+        assert_eq!(documents.len(), 2);
+        assert_eq!(tool.len(), 2);
+
+        tool.truncate_with(&mut documents, 1);
+        assert_eq!(documents.len(), 1);
+        assert_eq!(tool.len(), 1);
+    }
+}
