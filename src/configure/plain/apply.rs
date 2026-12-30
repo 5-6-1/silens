@@ -11,13 +11,14 @@
 
 use egui::Rect;
 
-use crate::app::doc::Doc;
+use super::text_util;
+use super::{Canvas, Doc, Mapping, viewer_metrics};
 
 /// What the input handlers need to know about the frame they are arriving in.
 pub(crate) struct Frame<'a> {
     /// Where the text is on screen. The click, the painter and the keys all measure from this
     /// one value, so a page cannot hold two opinions about which row is under the pointer.
-    pub(crate) canvas: crate::app::view::viewer_hit::Canvas,
+    pub(crate) canvas: Canvas,
     /// Whether this side is allowed to change the document at all.
     pub(crate) editable: bool,
     /// Enter and Tab belong to the find bar while it is open.
@@ -40,8 +41,8 @@ pub(crate) struct Applied {
 /// Apply this frame's input to `doc`. Call once per frame, on the first pass only.
 impl Frame<'_> {
     /// Where rows sit on this page, so a y here is the same y the painter used.
-    fn place(&self) -> crate::app::view::text_util::Place {
-        crate::app::view::text_util::Place {
+    fn place(&self) -> text_util::Place {
+        text_util::Place {
             clip_top: self.canvas.clip.top(),
             pad: self.canvas.top_pad,
             first: self.canvas.first,
@@ -52,8 +53,7 @@ impl Frame<'_> {
 }
 
 pub(crate) fn apply(
-    ui: &egui::Ui, doc: &mut Doc, frame: &Frame, map: crate::app::find::mapping::Mapping<'_>,
-    id: usize,
+    ui: &egui::Ui, doc: &mut Doc, frame: &Frame, map: Mapping<'_>, id: usize,
 ) -> Applied {
     let mut applied = Applied::default();
     // Read-only is a restriction, not a different viewer: the pointer still places the
@@ -148,9 +148,7 @@ pub(crate) fn apply(
 }
 
 /// Where the IME should put its candidate window: at the caret, measured with the real font.
-fn caret_rect(
-    ui: &egui::Ui, doc: &Doc, frame: &Frame, map: crate::app::find::mapping::Mapping<'_>,
-) -> Rect {
+fn caret_rect(ui: &egui::Ui, doc: &Doc, frame: &Frame, map: Mapping<'_>) -> Rect {
     let (line, column) = doc.line_col(doc.caret());
     // A prefix, not the row: a 500 MB line would otherwise be copied for one character. And from
     // where the row is drawn, not from its start: the caret sits a million columns in, and
@@ -165,7 +163,7 @@ fn caret_rect(
         // Far past what is drawn: monospace advance is the answer, and asking for a hundred
         // million characters would copy the row on every frame.
         frame.canvas.gutter + base_px - frame.canvas.x_offset
-            + column_in as f32 * font.size * crate::app::view::text_util::ADVANCE_EM
+            + column_in as f32 * font.size * text_util::ADVANCE_EM
     } else {
         let prefix = if base == 0 || column < base {
             doc.line_prefix(line, column_in.saturating_add(1))
@@ -173,7 +171,7 @@ fn caret_rect(
             doc.row_chunk(line, base_byte, column_in.saturating_add(1)).0
         };
         frame.canvas.gutter + base_px - frame.canvas.x_offset
-            + crate::app::view::viewer_metrics::width(ui, &prefix, &font)
+            + viewer_metrics::width(ui, &prefix, &font)
     };
     // Through the same geometry the rows are drawn with: at row 4 million an absolute product
     // would be off by whole rows.

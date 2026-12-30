@@ -5,7 +5,6 @@
 const ALLOWED_REVERSE_DEPENDENCIES: &[&str] = &[
     "src/configure/dispatch/conf_form.rs",
     "src/configure/markdown/mod.rs",
-    "src/configure/plain/apply.rs",
     "src/configure/plain/document_node.rs",
     "src/configure/plain/input.rs",
     "src/configure/plain/mod.rs",
@@ -21,8 +20,8 @@ fn configuration_layer_reverse_dependencies_do_not_grow() {
     collect(&root.join("src/configure"), &mut files);
     files.sort();
     assert!(
-        files.len() <= 7,
-        "a new configure file started depending on crate::app (baseline 7): {files:?}"
+        files.len() <= 6,
+        "a new configure file started depending on crate::app (baseline 6): {files:?}"
     );
     let mut unexpected = Vec::new();
     for file in &files {
