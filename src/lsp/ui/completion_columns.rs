@@ -12,6 +12,17 @@ pub(super) fn popup_second_column(item: &PopupItem) -> String {
     }
 }
 
+pub(super) fn completion_second_width(item: &PopupItem) -> usize {
+    popup_second_column(item).chars().count()
+}
+
+fn split_return(detail: &str) -> Option<(&str, &str)> {
+    let (signature, returned) = detail.rsplit_once(" -> ")?;
+    let signature = signature.trim();
+    let returned = returned.trim();
+    (!signature.is_empty() && !returned.is_empty()).then_some((signature, returned))
+}
+
 pub(super) fn completion_row_text(
     item: &PopupItem, name_width: usize, detail_width: usize,
 ) -> String {
@@ -25,6 +36,15 @@ pub(super) fn completion_row_text(
         };
     }
     if item.label_description.is_empty() {
+        if item.label_detail.is_empty()
+            && let Some((signature, returned)) = split_return(&item.detail)
+        {
+            let signature = fit(signature, detail_width);
+            return format!(
+                "{name:<name_width$}   {signature:<detail_width$}   {}",
+                fit(returned, 16)
+            );
+        }
         format!("{name:<name_width$}   {second}")
     } else {
         format!(
@@ -60,13 +80,13 @@ mod tests {
     }
 
     #[test]
-    fn plain_detail_keeps_the_existing_single_line() {
+    fn plain_detail_separates_the_return_type() {
         let item = PopupItem {
             label: "alpha".into(),
             detail: "fn alpha() -> i32".into(),
             ..Default::default()
         };
-        assert_eq!(completion_row_text(&item, 8, 17), "alpha      fn alpha() -> i32");
+        assert_eq!(completion_row_text(&item, 8, 10), "alpha      fn alpha()   i32");
     }
 
     #[test]

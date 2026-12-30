@@ -1,7 +1,7 @@
 //! Floating hover, list and signature windows.
 
 use super::super::{ListView, Popup, PopupKind, markup};
-use super::completion_columns::{completion_row_text, popup_second_column};
+use super::completion_columns::{completion_row_text, completion_second_width};
 use crate::i18n::t;
 use crate::theme::popup_metrics::{
     COMPLETION_W, LIST_MAX_H, LIST_ROW_GAP, PAD_X, PAD_Y, ROW_H, WIDE_W,
@@ -285,7 +285,7 @@ pub(super) fn popup_window(
                             let detail_width = popup
                                 .items
                                 .iter()
-                                .map(|i| popup_second_column(i).chars().count())
+                                .map(completion_second_width)
                                 .max()
                                 .unwrap_or(0)
                                 .clamp(8, 36);
