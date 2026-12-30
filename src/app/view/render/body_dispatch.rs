@@ -214,7 +214,7 @@ impl App {
     fn finish_text_body(&mut self, ui: &mut egui::Ui) {
         plain::keys::helix_register::set_path(ui.ctx(), self.active_path());
         plain::overlays::draw(ui, self);
-        plain::keys::helix_command_run::run(self, ui.ctx());
+        crate::app::helix_command_run::run(self, ui.ctx());
     }
 
     /// A test's one-frame text body: gather, draw, restore, and finish the plain furniture.

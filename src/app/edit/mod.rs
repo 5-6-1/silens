@@ -48,6 +48,8 @@ pub(crate) mod fold_scan;
 pub(crate) mod fold_tags;
 #[path = "folds/folds.rs"]
 pub(crate) mod folds;
+#[path = "document/helix_command_run.rs"]
+pub(crate) mod helix_command_run;
 #[path = "storage/members.rs"]
 pub(crate) mod members;
 #[path = "document/range.rs"]

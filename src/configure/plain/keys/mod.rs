@@ -29,8 +29,6 @@ pub(crate) mod helix_centre;
 pub(crate) mod helix_chords;
 #[path = "chords/helix_command.rs"]
 pub(crate) mod helix_command;
-#[path = "chords/helix_command_run.rs"]
-pub(crate) mod helix_command_run;
 #[path = "editing/helix_comment.rs"]
 pub(crate) mod helix_comment;
 #[path = "navigation/helix_fold.rs"]

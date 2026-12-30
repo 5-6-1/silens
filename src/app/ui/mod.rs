@@ -42,6 +42,8 @@ pub(crate) mod font_names;
 pub(crate) mod fonts;
 #[path = "chrome/frame.rs"]
 pub(crate) mod frame;
+#[path = "chrome/hints.rs"]
+pub(crate) mod hints;
 #[path = "appearance/icons.rs"]
 pub(crate) mod icons;
 #[path = "appearance/icons_ink.rs"]
@@ -124,6 +126,8 @@ pub(crate) mod sidebar_tree;
 pub(crate) mod status;
 #[path = "tabs/status_place.rs"]
 pub(crate) mod status_place;
+#[path = "chrome/strip.rs"]
+pub(crate) mod strip;
 #[path = "tabs/tab_keys.rs"]
 pub(crate) mod tab_keys;
 #[path = "tabs/tab_path.rs"]

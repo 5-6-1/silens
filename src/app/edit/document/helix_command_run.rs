@@ -1,12 +1,12 @@
 //! Running a command the `:` prompt parsed. The prompt only names the verb; the work belongs to the
 //! App, and these are the same entry points the menu and the key map already use.
 
-use super::helix_command::Command;
 use crate::App;
+use crate::configure::plain::keys::helix_command::{self, Command};
 
 /// Take the command the prompt parked this frame and run it, if there is one.
 pub(crate) fn run(app: &mut App, ctx: &egui::Context) {
-    match super::helix_command::take(ctx) {
+    match helix_command::take(ctx) {
         Some(Command::Write) => app.save(),
         Some(Command::WriteQuit) => {
             app.save();

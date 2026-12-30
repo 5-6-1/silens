@@ -12,7 +12,6 @@
 mod apply;
 mod document_node;
 mod frame;
-mod hints;
 mod input;
 pub(crate) mod keys;
 mod model;
@@ -63,12 +62,20 @@ mod tests {
         );
     }
 
-    /// The bottom strip belongs to the body that writes the facts in it: plain text shows the
-    /// position, the encoding and the mode. It lives beside that body, not in the shell.
+    /// The bottom strip and prompt row are chrome: the shell owns their widgets even though the
+    /// facts they show come from the plain body and the Helix session.
     #[test]
-    fn the_strip_lives_with_the_plain_configuration() {
+    fn the_strip_and_prompt_are_drawn_by_the_shell() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-        assert!(root.join("src/configure/plain/strip.rs").is_file());
-        assert!(!root.join("src/app/ui/status_strip.rs").exists(), "the strip moved out");
+        let strip = std::fs::read_to_string(root.join("src/app/ui/chrome/strip.rs"))
+            .expect("the shell draws the status strip");
+        assert!(strip.contains("fn status_strip"));
+        let hints = std::fs::read_to_string(root.join("src/app/ui/chrome/hints.rs"))
+            .expect("the shell draws the prompt row");
+        assert!(hints.contains("fn hints_strip"));
+        let paint = std::fs::read_to_string(root.join("src/configure/plain/strip.rs"))
+            .expect("the plain configuration still paints the two bars");
+        assert!(paint.contains("fn paint_bars"));
+        assert!(!paint.contains("impl App"), "the strip body belongs to the shell");
     }
 }
