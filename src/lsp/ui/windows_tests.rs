@@ -1,9 +1,10 @@
 use super::{
-    HOVER_MAX_H, HOVER_MAX_W, HOVER_MIN_W, forget_list_view, hover_scroll_id, hover_width,
-    list_floor, place, place_hover, place_width, popup_width, take_list_reveal,
+    HOVER_MAX_H, HOVER_MAX_W, HOVER_MIN_W, PopupFootprint, forget_list_view, hover_scroll_id,
+    hover_width, list_floor, place, place_hover, place_width, popup_key, popup_width, popup_window,
+    take_list_reveal,
 };
-use crate::lsp::ListView;
-use egui::{Align2, Rect, pos2};
+use crate::lsp::{ListView, Popup, PopupItem, PopupKind};
+use egui::{Align2, Pos2, RawInput, Rect, pos2};
 
 fn screen() -> Rect {
     Rect::from_min_max(pos2(0.0, 0.0), pos2(1400.0, 1000.0))
@@ -102,4 +103,163 @@ fn completions_are_narrower_than_split_location_panels() {
     assert_eq!(completion, 360.0);
     assert_eq!(locations, 560.0);
     assert!(completion < locations);
+}
+
+fn hover(text: &str) -> Popup {
+    Popup {
+        kind: PopupKind::Hover,
+        items: Vec::new(),
+        candidates: Vec::new(),
+        query: String::new(),
+        text: text.to_string(),
+        selected: 0,
+        title: String::new(),
+        origin: None,
+    }
+}
+
+fn completion(count: usize) -> Popup {
+    let items = (0..count)
+        .map(|at| PopupItem {
+            label: format!("item_{at}"),
+            detail: "fn() -> ()".into(),
+            ..Default::default()
+        })
+        .collect::<Vec<_>>();
+    Popup {
+        kind: PopupKind::Completion,
+        items: items.clone(),
+        candidates: items,
+        query: String::new(),
+        text: String::new(),
+        selected: 0,
+        title: String::new(),
+        origin: None,
+    }
+}
+
+fn draw_frame(
+    ctx: &egui::Context, popup: &Popup, anchor: Pos2, footprint: &mut PopupFootprint,
+    list: &mut Option<ListView>, screen: Rect,
+) -> super::PopupDraw {
+    let raw = RawInput { screen_rect: Some(screen), ..Default::default() };
+    let mut drawn = None;
+    let mut output = ctx.run_ui(raw, |ui| {
+        drawn = Some(popup_window(popup, ui.ctx(), Some(anchor), false, footprint, list));
+    });
+    output.textures_delta.clear();
+    drawn.expect("the popup draws every frame")
+}
+
+fn assert_rect_close(actual: Rect, expected: Rect) {
+    assert!(
+        (actual.min.x - expected.min.x).abs() < 1.5
+            && (actual.min.y - expected.min.y).abs() < 1.5
+            && (actual.max.x - expected.max.x).abs() < 1.5
+            && (actual.max.y - expected.max.y).abs() < 1.5,
+        "actual={actual:?} expected={expected:?}"
+    );
+}
+
+#[test]
+fn a_hover_card_measures_its_own_size_after_a_wide_list_and_after_long_text() {
+    let ctx = egui::Context::default();
+    let mut footprint = PopupFootprint::default();
+    let mut list = None;
+    let anchor = pos2(120.0, 120.0);
+    let list_draw = draw_frame(&ctx, &completion(3), anchor, &mut footprint, &mut list, screen());
+    assert!(list_draw.hover_rect.is_none());
+
+    let short = hover("`i32`");
+    let first = draw_frame(&ctx, &short, anchor, &mut footprint, &mut list, screen())
+        .hover_rect
+        .expect("hover cards publish their rectangle");
+    assert!((first.width() - HOVER_MIN_W).abs() <= 3.0, "first={first:?}");
+    let second = draw_frame(&ctx, &short, anchor, &mut footprint, &mut list, screen())
+        .hover_rect
+        .expect("hover cards publish their rectangle");
+    assert_rect_close(second, first);
+
+    let long = hover(&"paragraph line ".repeat(120));
+    let tall = draw_frame(&ctx, &long, anchor, &mut footprint, &mut list, screen())
+        .hover_rect
+        .expect("hover cards publish their rectangle");
+    assert!(tall.height() > first.height() + 100.0, "tall={tall:?} short={first:?}");
+    assert!(tall.width() <= HOVER_MAX_W + 3.0, "tall={tall:?}");
+    let tall_again = draw_frame(&ctx, &long, anchor, &mut footprint, &mut list, screen())
+        .hover_rect
+        .expect("hover cards publish their rectangle");
+    assert_rect_close(tall_again, tall);
+
+    let back = draw_frame(&ctx, &short, anchor, &mut footprint, &mut list, screen())
+        .hover_rect
+        .expect("hover cards publish their rectangle");
+    assert_rect_close(back, first);
+}
+
+#[test]
+fn hover_cards_near_both_edges_measure_within_the_screen_in_both_themes() {
+    for visuals in [egui::Visuals::light(), egui::Visuals::dark()] {
+        let ctx = egui::Context::default();
+        ctx.set_visuals(visuals);
+        let mut footprint = PopupFootprint::default();
+        let mut list = None;
+        let long = hover(&"paragraph line ".repeat(120));
+        for anchor in [pos2(120.0, 30.0), pos2(120.0, 970.0)] {
+            let rect = draw_frame(&ctx, &long, anchor, &mut footprint, &mut list, screen())
+                .hover_rect
+                .expect("hover cards publish their rectangle");
+            assert!(
+                rect.min.y >= 0.0 && rect.max.y <= screen().max.y,
+                "anchor={anchor:?} rect={rect:?}"
+            );
+            assert!(rect.height() <= HOVER_MAX_H + 24.0, "anchor={anchor:?} rect={rect:?}");
+        }
+    }
+}
+
+#[test]
+fn a_list_after_a_hover_returns_to_its_own_panel_size() {
+    let ctx = egui::Context::default();
+    let mut footprint = PopupFootprint::default();
+    let mut list = None;
+    let anchor = pos2(120.0, 120.0);
+    let hovered = draw_frame(&ctx, &hover("`i32`"), anchor, &mut footprint, &mut list, screen())
+        .hover_rect
+        .expect("hover cards publish their rectangle");
+    assert!((hovered.width() - HOVER_MIN_W).abs() <= 3.0, "hovered={hovered:?}");
+    let small = completion(2);
+    let first = draw_frame(&ctx, &small, anchor, &mut footprint, &mut list, screen());
+    assert!(first.hover_rect.is_none());
+    // Lists do not publish their rectangle; the area's own state records the measured size.
+    let area = egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("lsp-popup-area"));
+    let state_size =
+        |ctx: &egui::Context| egui::AreaState::load(ctx, area.id).and_then(|state| state.size);
+    let two = state_size(&ctx).expect("the list area was measured");
+    let large = completion(8);
+    let _ = draw_frame(&ctx, &large, anchor, &mut footprint, &mut list, screen());
+    let eight = state_size(&ctx).expect("the larger list area was measured");
+    let completion_width = popup_width(&PopupKind::Completion);
+    assert!(two.x >= completion_width && two.x <= completion_width + 28.0, "two={two:?}");
+    assert!((two.x - eight.x).abs() <= 1.5, "two={two:?} eight={eight:?}");
+    assert!(eight.y > two.y + 40.0, "two={two:?} eight={eight:?}");
+    let _ = draw_frame(&ctx, &small, anchor, &mut footprint, &mut list, screen());
+    let two_again = state_size(&ctx).expect("the shrunken list area was measured");
+    assert!((two_again.y - two.y).abs() <= 1.5, "two={two:?} again={two_again:?}");
+}
+
+#[test]
+fn the_popup_footprint_key_tracks_content_but_not_selection() {
+    let popup = completion(3);
+    let width = popup_width(&popup.kind);
+    let moved = Popup { selected: 2, ..popup.clone() };
+    assert_eq!(popup_key(&popup, width), popup_key(&moved, width));
+    let mut documented = popup.clone();
+    documented.items[2].documentation = "A longer explanation".into();
+    assert_ne!(popup_key(&popup, width), popup_key(&documented, width));
+    let shorter = completion(2);
+    assert_ne!(popup_key(&popup, width), popup_key(&shorter, width));
+    let hover_a = hover("`i32`");
+    let hover_b = hover("`String`");
+    assert_ne!(popup_key(&hover_a, HOVER_MIN_W), popup_key(&hover_b, HOVER_MIN_W));
 }

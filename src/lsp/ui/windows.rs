@@ -2,6 +2,7 @@
 
 use super::super::{ListView, Popup, PopupKind, markup};
 use crate::i18n::t;
+use std::hash::{Hash, Hasher};
 
 /// Where a floating language window starts, next to the caret and inside the page.
 ///
@@ -156,17 +157,70 @@ fn popup_width(kind: &PopupKind) -> f32 {
     }
 }
 
+/// The content last measured by the floating language window.
+///
+/// All popup kinds share one egui `Area`. egui reuses an area's previous size on the next
+/// frame, so a hover card opened after a wide list, or a long card after a short one, would
+/// otherwise be laid out inside the old footprint. Remembering what the size belongs to lets
+/// us drop that size whenever the content changes and let egui measure the new content.
+#[derive(Debug, Default)]
+pub(crate) struct PopupFootprint {
+    key: Option<u64>,
+}
+
+fn popup_key(popup: &Popup, width: f32) -> u64 {
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    let kind = match popup.kind {
+        PopupKind::Hover => 0u8,
+        PopupKind::Completion => 1,
+        PopupKind::Locations => 2,
+        PopupKind::Actions => 3,
+    };
+    kind.hash(&mut hasher);
+    width.to_bits().hash(&mut hasher);
+    popup.title.hash(&mut hasher);
+    popup.text.hash(&mut hasher);
+    popup.items.len().hash(&mut hasher);
+    for item in &popup.items {
+        item.label.hash(&mut hasher);
+        item.detail.hash(&mut hasher);
+        item.documentation.hash(&mut hasher);
+    }
+    if let Some(item) = popup.items.get(popup.selected) {
+        item.documentation.hash(&mut hasher);
+    }
+    hasher.finish()
+}
+
+fn forget_area_size(ctx: &egui::Context, id: egui::Id) {
+    let layer = egui::LayerId::new(egui::Order::Foreground, id);
+    if let Some(mut state) = egui::AreaState::load(ctx, id) {
+        state.size = None;
+        ctx.memory_mut(|memory| memory.areas_mut().set_state(layer, state));
+    }
+}
+
 pub(super) fn popup_window(
     popup: &Popup, ctx: &egui::Context, anchor: Option<egui::Pos2>, hover_scroll_fresh: bool,
-    list: &mut Option<ListView>,
+    footprint: &mut PopupFootprint, list: &mut Option<ListView>,
 ) -> PopupDraw {
     let mut chosen = None;
     let screen = ctx.content_rect();
+    let area_id = egui::Id::unique("lsp-popup-area");
+    let width = if matches!(popup.kind, PopupKind::Hover) {
+        hover_width(&popup.text)
+    } else {
+        popup_width(&popup.kind)
+    };
+    let key = popup_key(popup, width);
+    if footprint.key != Some(key) {
+        footprint.key = Some(key);
+        forget_area_size(ctx, area_id);
+    }
     if matches!(popup.kind, PopupKind::Hover) {
         forget_list_view(list);
-        let width = hover_width(&popup.text);
         let (position, pivot, max_height) = place_hover(screen, anchor, 20.0, width);
-        let drawn = egui::Area::new(egui::Id::unique("lsp-popup-area"))
+        let drawn = egui::Area::new(area_id)
             .order(egui::Order::Foreground)
             .pivot(pivot)
             .fixed_pos(position)
@@ -185,9 +239,8 @@ pub(super) fn popup_window(
         popup.title.clone()
     };
     let hint = t("lsp-popup-hint");
-    let width = popup_width(&popup.kind);
     let (position, pivot) = place_width(screen, anchor, 20.0, width);
-    egui::Area::new(egui::Id::unique("lsp-popup-area"))
+    egui::Area::new(area_id)
         .order(egui::Order::Foreground)
         .pivot(pivot)
         .fixed_pos(position)

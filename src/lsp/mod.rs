@@ -105,6 +105,8 @@ pub(crate) struct LspHost {
     /// An accepted format-2 completion whose placeholders are still being filled in.
     pub(crate) snippet: Option<snippet::SnippetSession>,
     pub(crate) popup: Option<Popup>,
+    /// The content the reused popup area was last measured for.
+    pub(crate) popup_footprint: ui::PopupFootprint,
     /// The list view whose selection was last revealed in the floating popup.
     pub(crate) popup_list: Option<ListView>,
     /// The only completion reply still allowed to replace the list.
@@ -160,6 +162,7 @@ impl LspHost {
             rename: None,
             snippet: None,
             popup: None,
+            popup_footprint: ui::PopupFootprint::default(),
             popup_list: None,
             completion_request: None,
             completion_typing: None,
