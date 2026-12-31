@@ -152,14 +152,14 @@ fn a_header_knows_how_many_rows_it_hides() {
 #[test]
 fn only_the_row_under_the_pointer_and_the_folded_headers_own_the_arrow_slot() {
     // A quiet gutter is the rule: no pointer, no fold, and every number keeps its place.
-    assert!(!crate::app::edit::fold_gutter::takes_the_number(None, None, 4, 4));
+    assert!(!crate::view::fold_gutter::takes_the_number(None, None, 4, 4));
     // The row under the pointer trades its number for the arrow of the block it opens.
-    assert!(crate::app::edit::fold_gutter::takes_the_number(None, Some(4), 4, 4));
+    assert!(crate::view::fold_gutter::takes_the_number(None, Some(4), 4, 4));
     // A folded header keeps its arrow without being touched, or the fold could not be reopened.
     let mut folds = Folds::default();
     folds.fold(2, 7);
-    assert!(crate::app::edit::fold_gutter::takes_the_number(Some(&folds), None, 2, 2));
-    assert!(!crate::app::edit::fold_gutter::takes_the_number(Some(&folds), None, 0, 0));
+    assert!(crate::view::fold_gutter::takes_the_number(Some(&folds), None, 2, 2));
+    assert!(!crate::view::fold_gutter::takes_the_number(Some(&folds), None, 0, 0));
 }
 
 /// A row inside a folded block is not on screen: asking to fold it must not open the block that

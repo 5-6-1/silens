@@ -1,8 +1,7 @@
-//! Guards on the configuration layer's remaining dependency on the shell.
+//! Guards that keep the configuration layer independent of the shell.
 
-/// Files that may still reach into the shell while the larger domain moves are in progress.
-/// A new file must not join this list; removing an entry is always allowed.
-const ALLOWED_REVERSE_DEPENDENCIES: &[&str] = &["src/configure/plain/mod.rs"];
+/// No configuration file may reach into the shell. A new file must not join this list.
+const ALLOWED_REVERSE_DEPENDENCIES: &[&str] = &[];
 
 /// Keep the remaining reverse dependencies from growing and forbid the old shell hooks from
 /// reappearing while the larger domain moves are in progress.
@@ -12,10 +11,7 @@ fn configuration_layer_reverse_dependencies_do_not_grow() {
     let mut files = Vec::new();
     collect(&root.join("src/configure"), &mut files);
     files.sort();
-    assert!(
-        files.len() <= 6,
-        "a new configure file started depending on crate::app (baseline 6): {files:?}"
-    );
+    assert!(files.is_empty(), "configure files started depending on crate::app again: {files:?}");
     let mut unexpected = Vec::new();
     for file in &files {
         let relative = file.strip_prefix(root).unwrap_or(file).to_string_lossy().replace('\\', "/");

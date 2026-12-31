@@ -5,7 +5,7 @@
 //! clipboard and the IME are the plain body's business, and a configuration that draws a page of
 //! its own answers those questions in its own module.
 //!
-//! Text *drawing* stays in `crate::app::view` as a shared library for the plain body. The rendered
+//! Text *drawing* stays in `crate::view` as a shared library for the plain body. The rendered
 //! Markdown page owns its run layout and painting in `configure::markdown::flow`; the two share
 //! caret-blink state, not the whole drawing path.
 
@@ -28,8 +28,6 @@ mod wrap_tail;
 
 // The body was written against `app::view` and still says `super::…`; one alias block keeps the
 // move a move. These names are what the body reads, and Phase 2.3 rewrites it into plain names.
-pub(crate) use crate::app::view::viewer;
-pub(crate) use crate::app::viewer_settings;
 pub(crate) use crate::doc_model::auto_indent;
 pub(crate) use crate::doc_model::auto_pair;
 pub(crate) use crate::doc_model::doc;
@@ -40,8 +38,10 @@ pub(crate) use crate::geometry::coords;
 pub(crate) use crate::job;
 pub(crate) use crate::text_edit::TextEdit;
 pub(crate) use crate::view::mapping::Mapping;
+pub(crate) use crate::view::viewer;
 pub(crate) use crate::view::viewer_cues;
 pub(crate) use crate::view::viewer_hit;
+pub(crate) use crate::view::viewer_settings;
 pub(crate) use crate::view::{text_util, viewer_cache, viewer_metrics, visual_width, wrap_map};
 
 pub(crate) use self::apply::{Applied, Frame, apply};

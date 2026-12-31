@@ -1,14 +1,15 @@
 //! The one text view: gutter, rows, caret, selection, and input.
 //!
-//! It draws only the visible rows, so a file that fits in memory and one that does not go
-//! through the same code. The editing side and the render side differ in one flag — whether
-//! input is accepted — which is what keeps their pixels identical.
+//! It draws only visible rows, so small and huge files share one path. Editing and rendering
+//! differ only in whether input is accepted, which keeps their pixels identical.
 
 use egui::pos2;
 
-use super::doc::Doc;
 use super::text_util::{gutter_width, visible_rows};
+use super::view_hooks::ViewHooks;
 use super::viewer_cue_marks as marks;
+use super::viewer_cues::CueSettings;
+use crate::doc_model::doc::Doc;
 
 pub(crate) use super::viewer_settings::{TextPaint, ViewInputs, ViewOutcome, ViewSettings};
 
@@ -54,7 +55,7 @@ pub(crate) fn view(
         hold = super::wrap_hold::step(ui, doc, settings, usable, metrics, top_row, row_h);
     }
     // With wrap on, the scroll range is measured in visual lines, not rows.
-    let lines = settings.mapping().total(super::coords::Row::of(doc.line_count())).max(1);
+    let lines = settings.mapping().total(crate::geometry::coords::Row::of(doc.line_count())).max(1);
 
     // f64: a 47-million-row file would lose 8 px per row in f32.
     let content_height = lines as f64 * row_h as f64;
@@ -135,7 +136,7 @@ pub(crate) fn view(
     let mut menu = None;
     // Scroll the caret into view only when it moved. Doing it every frame is what made
     // the view snap back to the caret and made scrolling away impossible.
-    let caret = super::helix_state::caret(ui.ctx(), doc);
+    let caret = settings.caret_at(ui.ctx(), doc);
     let follow = caret != *settings.followed;
     // The one geometry of this frame. Input reads it before it can move anything; the painter
     // reads the same value again once the input's scrolling has landed.
@@ -145,11 +146,10 @@ pub(crate) fn view(
     input_canvas.offset = offset;
     input_canvas.x_offset = x_offset;
     let long = if accept_input {
-        let outcome =
-            super::viewer_input_frame::run(ui, doc, id, settings, &input_canvas, follow, metrics);
-        changed = outcome.applied.changed;
-        scroll = outcome.applied.scroll + crate::configure::viewer_scroll::take(ui.ctx(), row_h);
-        menu = outcome.applied.menu;
+        let outcome = settings.run_input(ui, doc, id, &input_canvas, follow, metrics);
+        changed = outcome.changed;
+        scroll = outcome.scroll + crate::configure::viewer_scroll::take(ui.ctx(), row_h);
+        menu = outcome.menu;
         outcome.long
     } else {
         // The read-only side takes no input, but it draws the same window of a long row.
@@ -166,7 +166,7 @@ pub(crate) fn view(
     // The keys of this very frame may have moved the caret, and the read above happened before the
     // input pass ran. Reading it again here is what lets the frame that received the key scroll to
     // where the key put the cursor, instead of scrolling one frame late.
-    let caret = super::helix_state::caret(ui.ctx(), doc);
+    let caret = settings.caret_at(ui.ctx(), doc);
     let follow = follow || caret != *settings.followed;
     offset = super::viewer_follow::scroll_to_caret(
         offset,
@@ -178,7 +178,7 @@ pub(crate) fn view(
             viewport_h,
             row_h,
             max_offset,
-            centre: super::helix_centre::take(ui.ctx()),
+            centre: settings.take_centre(ui.ctx()),
         },
         doc,
         settings.mapping(),
@@ -228,7 +228,7 @@ pub(crate) fn view(
     canvas.x_offset = (canvas.x_offset + push * 0.01).clamp(0.0, max_x);
     // The horizontal scroll is decided here, before a single row is drawn.
     if follow {
-        canvas.x_offset = super::viewer_caret::hscroll(ui, doc, settings, caret, &canvas, max_x);
+        canvas.x_offset = settings.hscroll(ui, doc, caret, &canvas, max_x);
     }
     let window_px = long.map_or(0.0, |(_, _, _, px)| px);
     let wide_chars = super::viewer_xscroll::window_chars(
@@ -264,7 +264,7 @@ pub(crate) fn view(
     // Selection band next, so the text draws over it. It runs character by character, so
     // selecting a few characters of a long row shows a few characters.
     crate::timing("before selection");
-    super::viewer_selection::draw(ui, &painter, doc, &canvas, settings, &font, first, last);
+    settings.draw_selection(ui, &painter, doc, &canvas, &font, first, last);
     marks::draw_matches(ui, &painter, doc, &canvas, settings, first, last);
 
     {
@@ -284,20 +284,20 @@ pub(crate) fn view(
         metrics,
         long,
     });
-    super::viewer_lsp::draw_overlays(ui, &painter, doc, &canvas, settings, first, last);
+    settings.draw_overlays(ui, &painter, doc, &canvas, first, last);
     if settings.editable {
         marks::indent_guides(ui, &painter, doc, &canvas, &font, first, last, settings);
     }
     // What this frame put on the rows, for `--cmd view` to read back: the same mapping and the
     // same ranges the painters above used, so a script can assert the screen instead of the model.
-    let snapshot = super::view_snapshot::capture(ui, doc, &canvas, settings, first, last);
+    let snapshot = settings.capture_snapshot(ui, doc, &canvas, first, last);
     // The completion list hangs under the caret's row: it is about what is not in the document
     // yet, so it floats instead of pushing rows around while it is open.
-    let caret_anchor = super::viewer_anchor::caret_anchor(ui, doc, settings, &canvas, &font);
-    super::viewer_anchor::paint_completion(ui, settings, caret_anchor, &canvas);
+    let caret_anchor = settings.caret_anchor(ui, doc, &canvas, &font);
+    settings.paint_completion(ui, caret_anchor, &canvas);
     // Labels last, so a jump's badges sit over the text they name.
-    super::helix_label::paint(ui, &painter, doc, settings, &font, &canvas, long);
-    super::viewer_caret::caret(ui, &painter, doc, settings, long, (&canvas, &font));
+    settings.paint_helix_label(ui, &painter, doc, &font, &canvas, long);
+    settings.paint_caret(ui, &painter, doc, long, &canvas, &font);
 
     marks::composition_underline(
         ui,
@@ -340,11 +340,11 @@ pub(crate) fn view(
 }
 
 #[cfg(test)]
-#[path = "viewer_ime_tests.rs"]
+#[path = "../app/view/glide/viewer_ime_tests.rs"]
 mod viewer_ime_tests;
 #[cfg(test)]
-#[path = "viewer_parity_tests.rs"]
+#[path = "../app/view/glide/viewer_parity_tests.rs"]
 mod viewer_parity_tests;
 #[cfg(test)]
-#[path = "viewer_wrap_tests.rs"]
+#[path = "../app/view/glide/viewer_wrap_tests.rs"]
 mod viewer_wrap_tests;

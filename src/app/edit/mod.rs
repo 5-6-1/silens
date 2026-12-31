@@ -28,7 +28,6 @@ pub(crate) mod edit_budget;
 #[path = "document/editor.rs"]
 pub(crate) mod editor;
 pub(crate) use crate::doc_model::editor_model;
-pub(crate) use crate::view::fold_gutter;
 pub(crate) mod folds;
 #[path = "folds/folds_ops.rs"]
 mod folds_ops;

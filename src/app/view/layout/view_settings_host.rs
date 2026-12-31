@@ -3,13 +3,16 @@
 //! The tab's view storage (`TabView`) and the active helix selection live in the shell; the
 //! neutral settings type and the drawing code that consumes it live in `crate::view`.
 
-#[cfg(test)]
-use egui::FontId;
-
+use crate::geometry::coords::Visual;
 use crate::view::mapping::Mapping;
+use crate::view::view_hooks::{InputOutcome, ViewHooks};
+use crate::view::view_snapshot::Snapshot;
 use crate::view::viewer_cues::CueSettings;
+use crate::view::viewer_hit::Canvas;
 use crate::view::viewer_settings::{ViewInputs, ViewSettings};
+use crate::view::wrap;
 use crate::view::wrap_map::WrapMap;
+use egui::{FontId, Painter, Pos2, Ui};
 
 impl<'a> ViewSettings<'a> {
     /// Build one frame's view settings from the tab's view and the shell's copied inputs.
@@ -74,6 +77,77 @@ impl CueSettings for ViewSettings<'_> {
 
     fn wrap(&self) -> Option<&WrapMap> {
         ViewSettings::wrap(self)
+    }
+}
+
+impl ViewHooks for ViewSettings<'_> {
+    fn run_input(
+        &mut self, ui: &Ui, doc: &mut crate::doc_model::doc::Doc, id: usize, geometry: &Canvas,
+        follow: bool, metrics: wrap::Metrics,
+    ) -> InputOutcome {
+        let outcome = super::viewer_input_frame::run(ui, doc, id, self, geometry, follow, metrics);
+        InputOutcome {
+            changed: outcome.applied.changed,
+            scroll: outcome.applied.scroll,
+            menu: outcome.applied.menu,
+            long: outcome.long,
+        }
+    }
+
+    fn take_centre(&mut self, ctx: &egui::Context) -> bool {
+        super::helix_centre::take(ctx)
+    }
+
+    fn hscroll(
+        &mut self, ui: &Ui, doc: &crate::doc_model::doc::Doc, caret: usize, canvas: &Canvas,
+        max_x: f32,
+    ) -> f32 {
+        super::viewer_caret::hscroll(ui, doc, self, caret, canvas, max_x)
+    }
+
+    fn draw_selection(
+        &self, ui: &Ui, painter: &Painter, doc: &crate::doc_model::doc::Doc, canvas: &Canvas,
+        font: &FontId, first: Visual, last: Visual,
+    ) {
+        super::viewer_selection::draw(ui, painter, doc, canvas, self, font, first, last);
+    }
+
+    fn draw_overlays(
+        &self, ui: &Ui, painter: &Painter, doc: &crate::doc_model::doc::Doc, canvas: &Canvas,
+        first: Visual, last: Visual,
+    ) {
+        super::viewer_lsp::draw_overlays(ui, painter, doc, canvas, self, first, last);
+    }
+
+    fn capture_snapshot(
+        &self, ui: &Ui, doc: &crate::doc_model::doc::Doc, canvas: &Canvas, first: Visual,
+        last: Visual,
+    ) -> Snapshot {
+        super::view_snapshot::capture(ui, doc, canvas, self, first, last)
+    }
+
+    fn caret_anchor(
+        &self, ui: &Ui, doc: &crate::doc_model::doc::Doc, canvas: &Canvas, font: &FontId,
+    ) -> Option<Pos2> {
+        super::viewer_anchor::caret_anchor(ui, doc, self, canvas, font)
+    }
+
+    fn paint_completion(&self, ui: &Ui, anchor: Option<Pos2>, canvas: &Canvas) {
+        super::viewer_anchor::paint_completion(ui, self, anchor, canvas);
+    }
+
+    fn paint_helix_label(
+        &self, ui: &Ui, painter: &Painter, doc: &crate::doc_model::doc::Doc, font: &FontId,
+        canvas: &Canvas, long: Option<(usize, usize, usize, f32)>,
+    ) {
+        super::helix_label::paint(ui, painter, doc, self, font, canvas, long);
+    }
+
+    fn paint_caret(
+        &self, ui: &Ui, painter: &Painter, doc: &crate::doc_model::doc::Doc,
+        long: Option<(usize, usize, usize, f32)>, canvas: &Canvas, font: &FontId,
+    ) {
+        super::viewer_caret::caret(ui, painter, doc, self, long, (canvas, font));
     }
 }
 
