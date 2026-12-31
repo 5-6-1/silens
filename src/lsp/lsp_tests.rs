@@ -310,6 +310,7 @@ fn the_editors_own_focus_does_not_swallow_language_shortcuts() {
 fn ctrl_k_with_the_language_panel_open_is_a_hover_and_never_edits_the_document() {
     let ctx = egui::Context::default();
     let mut app = crate::gui::harness::app_with("let value = 1;\n");
+    app.ensure_instance();
     app.lsp.panel_open = true;
     let before = app.state[app.active].edit.editor.as_ref().unwrap().text().into_owned();
     let hover = egui::Event::Key {

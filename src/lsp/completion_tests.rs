@@ -214,32 +214,36 @@ fn advertised_trigger_characters_use_the_trigger_context() {
 
 #[test]
 fn only_the_newest_completion_request_can_answer() {
-    let mut host = LspHost::default();
+    let host = LspHost::default();
+    let mut session = LspSession::default();
     let app = crate::App::new();
     let path = Path::new("main.rs");
-    completion::remember(&mut host, 1, 7, path, 4, 42, true);
-    assert!(completion::latest(&mut host, &app, 0, 7).is_none());
-    assert!(completion::latest(&mut host, &app, 1, 8).is_none());
-    assert!(host.completion_request.is_some(), "an older reply must not consume the newest token");
-    assert!(completion::latest(&mut host, &app, 1, 7).is_none());
-    assert!(host.completion_request.is_none(), "the matching reply consumes its token");
+    completion::remember(&mut session, 1, 7, path, 4, 42, true);
+    assert!(completion::latest(&host, &mut session, &app, 0, 7).is_none());
+    assert!(completion::latest(&host, &mut session, &app, 1, 8).is_none());
+    assert!(
+        session.completion_request.is_some(),
+        "an older reply must not consume the newest token"
+    );
+    assert!(completion::latest(&host, &mut session, &app, 1, 7).is_none());
+    assert!(session.completion_request.is_none(), "the matching reply consumes its token");
 }
 
 #[test]
 fn automatic_completion_failures_are_silent_and_manual_transients_are_dropped() {
-    let mut host = LspHost::default();
+    let mut session = LspSession::default();
     let path = Path::new("main.rs");
-    completion::remember(&mut host, 0, 3, path, 4, 42, true);
-    assert!(completion::failed(&mut host, 0, 3, &serde_json::json!({"code": -32603})));
-    assert!(host.completion_request.is_none());
+    completion::remember(&mut session, 0, 3, path, 4, 42, true);
+    assert!(completion::failed(&mut session, 0, 3, &serde_json::json!({"code": -32603})));
+    assert!(session.completion_request.is_none());
 
-    completion::remember(&mut host, 0, 4, path, 4, 42, false);
-    assert!(completion::failed(&mut host, 0, 4, &serde_json::json!({"code": -32801})));
-    assert!(host.completion_request.is_none());
+    completion::remember(&mut session, 0, 4, path, 4, 42, false);
+    assert!(completion::failed(&mut session, 0, 4, &serde_json::json!({"code": -32801})));
+    assert!(session.completion_request.is_none());
 
-    completion::remember(&mut host, 0, 5, path, 4, 42, false);
-    assert!(!completion::failed(&mut host, 0, 5, &serde_json::json!({"code": -32603})));
-    assert!(host.completion_request.is_none());
+    completion::remember(&mut session, 0, 5, path, 4, 42, false);
+    assert!(!completion::failed(&mut session, 0, 5, &serde_json::json!({"code": -32603})));
+    assert!(session.completion_request.is_none());
 }
 
 #[test]

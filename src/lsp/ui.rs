@@ -1,6 +1,6 @@
 //! Keys, status entry point, panels and popups for language services.
 
-use super::{PopupKind, StatusTone, edit, status_view, workspace_edit};
+use super::{LspSession, PopupKind, StatusTone, edit, status_view, workspace_edit};
 use crate::App;
 use crate::i18n::t;
 use serde_json::{Map, Value};
@@ -18,12 +18,18 @@ pub(crate) use windows::PopupFootprint;
 use windows::{PopupDraw, popup_window};
 
 /// Publish right-click availability and follow the Ctrl-click the shell took from last frame.
-pub(crate) fn poll_pointer(app: &mut App, _ctx: &egui::Context, click: Option<usize>) {
+pub(crate) fn poll_pointer(app: &mut App, ctx: &egui::Context, click: Option<usize>) {
+    let _ = app.with_lsp_session(|app, lsp| poll_pointer_in(app, lsp, ctx, click));
+}
+
+fn poll_pointer_in(
+    app: &mut App, lsp: &mut LspSession, _ctx: &egui::Context, click: Option<usize>,
+) {
     if let Some(index) = click
-        && app.lsp.rename.is_none()
+        && lsp.rename.is_none()
     {
         // With no available language server, Ctrl-click is simply an ordinary click.
-        let _ = edit::request_at_byte(app, "textDocument/definition", Map::new(), Some(index));
+        let _ = edit::request_at_byte(app, lsp, "textDocument/definition", Map::new(), Some(index));
     }
     let has_selection = app
         .state
@@ -31,7 +37,7 @@ pub(crate) fn poll_pointer(app: &mut App, _ctx: &egui::Context, click: Option<us
         .and_then(|state| state.edit.editor.as_ref())
         .and_then(|doc| doc.selection())
         .is_some_and(|(from, to)| from != to);
-    let ready = edit::context(app).is_some() && app.lsp.rename.is_none();
+    let ready = edit::context(app).is_some() && lsp.rename.is_none();
     if let Some(session) = app.session_mut() {
         crate::app::ui::context_menu::publish(
             session,
@@ -42,36 +48,48 @@ pub(crate) fn poll_pointer(app: &mut App, _ctx: &egui::Context, click: Option<us
 
 /// Run a language feature picked from the editor's right-click menu.
 pub(crate) fn invoke_context(app: &mut App, action: crate::Action) {
+    let _ = app.with_lsp_session(|app, lsp| invoke_context_in(app, lsp, action));
+}
+
+fn invoke_context_in(app: &mut App, lsp: &mut LspSession, action: crate::Action) {
     match action {
-        crate::Action::LspDefinition => ask(app, "textDocument/definition", Map::new()),
-        crate::Action::LspDeclaration => ask(app, "textDocument/declaration", Map::new()),
-        crate::Action::LspTypeDefinition => ask(app, "textDocument/typeDefinition", Map::new()),
-        crate::Action::LspImplementation => ask(app, "textDocument/implementation", Map::new()),
-        crate::Action::LspReferences => ask(app, "textDocument/references", Map::new()),
-        crate::Action::LspRename => super::rename::start(app),
-        crate::Action::LspCodeActions => request_code_actions(app),
-        crate::Action::LspFormat => request_format(app),
+        crate::Action::LspDefinition => ask(app, lsp, "textDocument/definition", Map::new()),
+        crate::Action::LspDeclaration => ask(app, lsp, "textDocument/declaration", Map::new()),
+        crate::Action::LspTypeDefinition => {
+            ask(app, lsp, "textDocument/typeDefinition", Map::new())
+        }
+        crate::Action::LspImplementation => {
+            ask(app, lsp, "textDocument/implementation", Map::new())
+        }
+        crate::Action::LspReferences => ask(app, lsp, "textDocument/references", Map::new()),
+        crate::Action::LspRename => super::rename::start(app, lsp),
+        crate::Action::LspCodeActions => request_code_actions(app, lsp),
+        crate::Action::LspFormat => request_format(app, lsp),
         _ => {}
     }
 }
 
 pub(crate) fn handle_keys(app: &mut App, ctx: &egui::Context) {
-    super::rename::ensure_live(app, ctx);
-    if super::rename::handle_keys(app, ctx) {
+    let _ = app.with_lsp_session(|app, lsp| handle_keys_in(app, lsp, ctx));
+}
+
+fn handle_keys_in(app: &mut App, lsp: &mut LspSession, ctx: &egui::Context) {
+    super::rename::ensure_live(app, lsp, ctx);
+    if super::rename::handle_keys(app, lsp, ctx) {
         return;
     }
-    if super::snippet_keys::handle_keys(app, ctx) {
+    if super::snippet_keys::handle_keys(app, lsp, ctx) {
         return;
     }
     if app.lsp.panel_open && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
         app.lsp.panel_open = false;
         return;
     }
-    if app.lsp.signature.is_some() && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-        app.lsp.signature = None;
+    if lsp.signature.is_some() && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+        lsp.signature = None;
         return;
     }
-    if app.lsp.popup.is_some() && popup_keys(app, ctx) {
+    if lsp.popup.is_some() && popup_keys(app, lsp, ctx) {
         // A key that drove the popup — Enter accepting a location or completion, an arrow moving
         // the selection — must not fall through and edit the document underneath it. Keys that
         // dismiss a popup on purpose are left in the input so the editor handles them normally.
@@ -86,7 +104,7 @@ pub(crate) fn handle_keys(app: &mut App, ctx: &egui::Context) {
         && app.session().is_some_and(|session| keys::helix_insert_completion_chord(ctx, session))
     {
         ctx.input_mut(|input| input.events.retain(|event| !matches!(event, egui::Event::Cut)));
-        ask(app, "textDocument/completion", Map::new());
+        ask(app, lsp, "textDocument/completion", Map::new());
         return;
     }
     let (command, shift, alt) =
@@ -110,31 +128,31 @@ pub(crate) fn handle_keys(app: &mut App, ctx: &egui::Context) {
         } else {
             "textDocument/definition"
         };
-        ask(app, method, Map::new());
+        ask(app, lsp, method, Map::new());
         consume(egui::Key::F12);
     } else if command && shift && pressed(egui::Key::Space) {
         // Signature help is also requested automatically after an opening parenthesis or comma.
-        ask(app, "textDocument/signatureHelp", Map::new());
+        ask(app, lsp, "textDocument/signatureHelp", Map::new());
         consume(egui::Key::Space);
     } else if command && pressed(egui::Key::K) {
-        ask(app, "textDocument/hover", Map::new());
+        ask(app, lsp, "textDocument/hover", Map::new());
         consume(egui::Key::K);
     } else if owns_completion && command && pressed(egui::Key::Space) {
-        ask(app, "textDocument/completion", Map::new());
+        ask(app, lsp, "textDocument/completion", Map::new());
         consume(egui::Key::Space);
     } else if command && shift && pressed(egui::Key::I) {
-        request_format(app);
+        request_format(app, lsp);
         consume(egui::Key::I);
     } else if command && pressed(egui::Key::Period) {
-        request_code_actions(app);
+        request_code_actions(app, lsp);
         consume(egui::Key::Period);
     } else if pressed(egui::Key::F2) {
         consume(egui::Key::F2);
-        super::rename::start(app);
+        super::rename::start(app, lsp);
     }
 }
 
-fn request_format(app: &mut App) {
+fn request_format(app: &mut App, lsp: &mut LspSession) {
     let selected = app
         .state
         .get(app.active)
@@ -142,10 +160,10 @@ fn request_format(app: &mut App) {
         .and_then(|d| d.selection())
         .is_some_and(|(from, to)| from != to);
     let method = if selected { "textDocument/rangeFormatting" } else { "textDocument/formatting" };
-    ask(app, method, Map::new());
+    ask(app, lsp, method, Map::new());
 }
 
-fn request_code_actions(app: &mut App) {
+fn request_code_actions(app: &mut App, lsp: &mut LspSession) {
     let mut extra = Map::new();
     let path = app.file_path_of(app.active).unwrap_or_default();
     let doc = app.state.get(app.active).and_then(|s| s.edit.editor.as_ref());
@@ -171,36 +189,36 @@ fn request_code_actions(app: &mut App) {
         "context".to_owned(),
         serde_json::json!({"diagnostics": diagnostics, "only": ["quickfix", "refactor", "source"]}),
     );
-    ask(app, "textDocument/codeAction", extra);
+    ask(app, lsp, "textDocument/codeAction", extra);
 }
 
-fn ask(app: &mut App, method: &str, extra: Map<String, Value>) {
-    if edit::request_at(app, method, extra).is_none() {
+fn ask(app: &mut App, lsp: &mut LspSession, method: &str, extra: Map<String, Value>) {
+    if edit::request_at(app, lsp, method, extra).is_none() {
         app.lsp.say(t("lsp-notice-no-server"), false);
     }
 }
 
 /// Returns true when the event belongs to the popup and must not reach the editor.
-fn popup_keys(app: &mut App, ctx: &egui::Context) -> bool {
-    match popup_action(&mut app.lsp.popup, ctx) {
+fn popup_keys(app: &mut App, lsp: &mut LspSession, ctx: &egui::Context) -> bool {
+    match popup_action(&mut lsp.popup, ctx) {
         PopupOutcome::Swallow => true,
         PopupOutcome::PassThrough => false,
         PopupOutcome::Activate(selected) => {
-            activate(app, selected);
+            activate(app, lsp, selected);
             true
         }
     }
 }
 
 /// Apply the selected popup row. Shared by keyboard activation and mouse clicks.
-pub(crate) fn activate(app: &mut App, selected: usize) {
-    super::snippet::finish(app);
-    let Some(popup) = app.lsp.popup.take() else { return };
-    app.lsp.completion_request = None;
-    app.lsp.completion_typing = None;
+pub(crate) fn activate(app: &mut App, lsp: &mut LspSession, selected: usize) {
+    super::snippet::finish(app, lsp);
+    let Some(popup) = lsp.popup.take() else { return };
+    lsp.completion_request = None;
+    lsp.completion_typing = None;
     let Some(item) = popup.items.get(selected).cloned() else { return };
     match popup.kind {
-        PopupKind::Completion => completion::accept(app, &item, popup.origin.as_deref()),
+        PopupKind::Completion => completion::accept(app, lsp, &item, popup.origin.as_deref()),
         PopupKind::Locations => {
             if let Some((path, from, to)) = item.target {
                 edit::jump(app, &path, from);
@@ -228,7 +246,13 @@ pub(crate) fn activate(app: &mut App, selected: usize) {
                 }
             } else if let Some(action) = item.resolve {
                 if let Some(ctx) = edit::context(app) {
-                    app.lsp.clients[ctx.client].request("codeAction/resolve", action, &ctx.path);
+                    let owner = lsp.id;
+                    app.lsp.clients[ctx.client].request_for(
+                        "codeAction/resolve",
+                        action,
+                        &ctx.path,
+                        owner,
+                    );
                 } else {
                     app.lsp.say(t("lsp-notice-no-server"), false);
                 }
@@ -236,7 +260,7 @@ pub(crate) fn activate(app: &mut App, selected: usize) {
                 let path = popup
                     .origin
                     .unwrap_or_else(|| app.file_path_of(app.active).unwrap_or_default());
-                completion::send_command(app, &path, &command);
+                completion::send_command(app, lsp, &path, &command);
             }
         }
         PopupKind::Hover => {}
@@ -264,42 +288,41 @@ pub(crate) fn status_chip(app: &mut App, ui: &mut egui::Ui) {
 }
 
 pub(crate) fn draw(app: &mut App, ctx: &egui::Context) {
-    panel::draw_panel(app, ctx);
-    resolve::resolve_selected(app);
-    let pointer_hover = app.lsp.hover_active.is_some()
-        && matches!(app.lsp.popup.as_ref(), Some(popup) if matches!(popup.kind, PopupKind::Hover));
+    let _ = app.with_lsp_session(|app, lsp| draw_in(app, lsp, ctx));
+}
+
+fn draw_in(app: &mut App, lsp: &mut LspSession, ctx: &egui::Context) {
+    panel::draw_panel(app, lsp, ctx);
+    resolve::resolve_selected(app, lsp);
+    let pointer_hover = lsp.hover_active.is_some()
+        && matches!(lsp.popup.as_ref(), Some(popup) if matches!(popup.kind, PopupKind::Hover));
     let anchor = if pointer_hover {
-        app.lsp.hover_anchor.map(|at| at + egui::vec2(12.0, 14.0)).or(app.lsp.anchor)
+        lsp.hover_anchor.map(|at| at + egui::vec2(12.0, 14.0)).or(app.lsp.anchor)
     } else {
         app.lsp.anchor
     };
     let hover_visible =
-        matches!(app.lsp.popup.as_ref(), Some(popup) if matches!(popup.kind, PopupKind::Hover));
-    let fresh = app.lsp.hover_scroll_fresh;
-    let drawn = match &app.lsp.popup {
-        Some(popup) => popup_window(
-            popup,
-            ctx,
-            anchor,
-            fresh,
-            &mut app.lsp.popup_footprint,
-            &mut app.lsp.popup_list,
-        ),
+        matches!(lsp.popup.as_ref(), Some(popup) if matches!(popup.kind, PopupKind::Hover));
+    let fresh = lsp.hover_scroll_fresh;
+    let drawn = match &lsp.popup {
+        Some(popup) => {
+            popup_window(popup, ctx, anchor, fresh, &mut lsp.popup_footprint, &mut lsp.popup_list)
+        }
         None => {
-            windows::forget_list_view(&mut app.lsp.popup_list);
+            windows::forget_list_view(&mut lsp.popup_list);
             PopupDraw { chosen: None, hover_rect: None }
         }
     };
     if hover_visible {
-        app.lsp.hover_scroll_fresh = false;
+        lsp.hover_scroll_fresh = false;
     }
-    app.lsp.hover_card = if pointer_hover { drawn.hover_rect } else { None };
+    lsp.hover_card = if pointer_hover { drawn.hover_rect } else { None };
     if let Some(index) = drawn.chosen {
-        activate(app, index);
+        activate(app, lsp, index);
         return;
     }
-    if app.lsp.popup.is_none()
-        && let Some(help) = &app.lsp.signature
+    if lsp.popup.is_none()
+        && let Some(help) = &lsp.signature
     {
         signature_window(help, ctx, anchor);
     }

@@ -3,12 +3,16 @@
 use super::events_actions::{actions, finish_action};
 #[path = "events_diagnostics.rs"]
 mod events_diagnostics;
+#[path = "events_format.rs"]
+mod events_format;
 #[path = "events_progress.rs"]
 mod events_progress;
 #[path = "events_replies.rs"]
 mod events_replies;
 use super::transport::{HoverOrigin, Pending};
-use super::{LspHost, Popup, PopupKind, client, documents, edit, features, query, workspace_edit};
+use super::{
+    LspHost, LspSession, Popup, PopupKind, client, documents, edit, features, query, workspace_edit,
+};
 use crate::App;
 use crate::i18n::t;
 #[cfg(test)]
@@ -91,13 +95,28 @@ fn fresh(app: &App, pending: &Pending) -> bool {
 fn response(host: &mut LspHost, index: usize, message: &Value, app: &mut App) {
     let Some(id) = message.get("id").and_then(Value::as_i64) else { return };
     let Some(pending) = host.clients[index].pending.remove(&id) else { return };
+    // Interactive answers belong to the configuration instance that asked for them. A
+    // released or checked-out session drops them; host-level facts need no session.
+    let mut session = pending.owner.and_then(|owner| app.take_lsp_session(owner));
+    response_in(host, index, id, &pending, message, app, session.as_mut());
+    if let Some(session) = session {
+        app.put_lsp_session(session);
+    }
+}
+
+fn response_in(
+    host: &mut LspHost, index: usize, id: i64, pending: &Pending, message: &Value, app: &mut App,
+    mut session: Option<&mut LspSession>,
+) {
     let pointer_hover = matches!(pending.hover, Some(HoverOrigin::Pointer { .. }));
     if let Some(error) = message.get("error") {
-        if super::completion::failed(host, index, id, error) {
-            return;
-        }
-        if pending.method == "textDocument/rename" {
-            super::rename::response_failed(host, id);
+        if let Some(session) = session.as_deref_mut() {
+            if super::completion::failed(session, index, id, error) {
+                return;
+            }
+            if pending.method == "textDocument/rename" {
+                super::rename::response_failed(session, id);
+            }
         }
         if transient(error.get("code").and_then(Value::as_i64)) {
             // The answer describes an older text. For hints, let the next tick ask again for
@@ -136,10 +155,12 @@ fn response(host: &mut LspHost, index: usize, message: &Value, app: &mut App) {
             | "textDocument/inlayHint"
             | "textDocument/formatting"
             | "textDocument/rangeFormatting"
-    ) && !fresh(app, &pending)
+    ) && !fresh(app, pending)
     {
         if method == "textDocument/rename" {
-            super::rename::response_failed(host, id);
+            if let Some(session) = session.as_deref_mut() {
+                super::rename::response_failed(session, id);
+            }
             host.say(t("lsp-notice-stale"), true);
         }
         return;
@@ -184,26 +205,27 @@ fn response(host: &mut LspHost, index: usize, message: &Value, app: &mut App) {
             );
         }
         "textDocument/hover" => {
-            if pointer_hover && host.pointer_hover_wanted(&pending).is_none() {
+            let Some(session) = session.as_deref_mut() else { return };
+            if pointer_hover && session.pointer_hover_wanted(pending).is_none() {
                 return;
             }
-            if pointer_hover && !host.show_pointer_hover(&pending) {
+            if pointer_hover && !session.show_pointer_hover(pending) {
                 return;
             }
             if !pointer_hover {
-                host.hover_active = None;
-                host.hover_anchor = None;
-                host.hover_scroll_fresh = true;
+                session.hover_active = None;
+                session.hover_anchor = None;
+                session.hover_scroll_fresh = true;
             }
             let text = documents::hover_content(&result).markdown;
             if text.trim().is_empty() {
                 if pointer_hover {
-                    host.hide_pointer_hover();
+                    session.hide_pointer_hover();
                 } else {
                     host.say(t("lsp-notice-no-hover"), false);
                 }
             } else {
-                host.popup = Some(Popup {
+                session.popup = Some(Popup {
                     kind: PopupKind::Hover,
                     items: Vec::new(),
                     candidates: Vec::new(),
@@ -212,25 +234,31 @@ fn response(host: &mut LspHost, index: usize, message: &Value, app: &mut App) {
                     selected: 0,
                     title: String::new(),
                     automatic: false,
-                    origin: Some(pending.path),
+                    origin: Some(pending.path.clone()),
                 });
             }
         }
         "textDocument/completion" => {
-            if let Some(request) = super::completion::latest(host, app, index, id) {
-                completion(host, index, app, &result, &pending.path, request.automatic);
+            let Some(session) = session.as_deref_mut() else { return };
+            if let Some(request) = super::completion::latest(host, session, app, index, id) {
+                completion(host, session, index, app, &result, &pending.path, request.automatic);
             }
         }
-        "textDocument/diagnostic" => pulled(host, index, &pending, &result, app),
-        "completionItem/resolve" => resolved(host, &result),
+        "textDocument/diagnostic" => pulled(host, index, pending, &result, app),
+        "completionItem/resolve" => {
+            let Some(session) = session.as_deref_mut() else { return };
+            resolved(session, &result);
+        }
         "textDocument/signatureHelp" => {
-            host.signature = super::signature::signature_help(&result);
+            let Some(session) = session.as_deref_mut() else { return };
+            session.signature = super::signature::signature_help(&result);
         }
         "textDocument/definition"
         | "textDocument/declaration"
         | "textDocument/typeDefinition"
         | "textDocument/implementation"
         | "textDocument/references" => {
+            let Some(session) = session.as_deref_mut() else { return };
             let items = locations(app, &result, &pending.path);
             if items.is_empty() {
                 // A pointer probe is opportunistic: no target leaves the ordinary click alone.
@@ -253,53 +281,15 @@ fn response(host: &mut LspHost, index: usize, message: &Value, app: &mut App) {
                     doc.move_caret(to, true);
                 }
             } else {
-                host.popup = Some(Popup::locations(items, pending.path, method));
+                session.popup = Some(Popup::locations(items, pending.path.clone(), method));
             }
         }
         "textDocument/formatting"
         | "textDocument/rangeFormatting"
-        | "textDocument/onTypeFormatting" => {
-            let mut edits = result.as_array().cloned().unwrap_or_default();
-            if let Some(selection) = pending.format_range
-                && !edits.is_empty()
-            {
-                let Some(text) = tab_text(app, &pending.path) else { return };
-                match super::formatting::restrict_edits(&text, &edits, selection) {
-                    Ok(kept) => edits = kept,
-                    Err(error) => {
-                        host.say(error, true);
-                        return;
-                    }
-                }
-            }
-            if edits.is_empty() {
-                if method != "textDocument/onTypeFormatting" {
-                    host.say(t("lsp-notice-already-formatted"), false);
-                }
-            } else {
-                let tab = (0..app.tabs.len())
-                    .find(|&i| app.file_path_of(i).as_deref() == Some(pending.path.as_path()));
-                let outcome = match tab {
-                    Some(index) => edit::apply_to_tab(app, index, &edits),
-                    None => Err(t("lsp-notice-tab-closed")),
-                };
-                if method != "textDocument/onTypeFormatting" {
-                    match outcome {
-                        Ok(changed) => host.say(
-                            t(if changed {
-                                "lsp-notice-formatted"
-                            } else {
-                                "lsp-notice-already-formatted"
-                            }),
-                            false,
-                        ),
-                        Err(error) => host.say(error, true),
-                    }
-                }
-            }
-        }
+        | "textDocument/onTypeFormatting" => events_format::response(host, pending, &result, app),
         "textDocument/rename" => {
-            super::rename::probe_response(host, id, &pending, &result, app);
+            let Some(session) = session.as_deref_mut() else { return };
+            super::rename::probe_response(host, id, pending, &result, app, session);
         }
         "textDocument/inlayHint" => {
             if !host.config.enabled || !host.config.inlay_hints {
@@ -310,12 +300,18 @@ fn response(host: &mut LspHost, index: usize, message: &Value, app: &mut App) {
                 if hints.is_empty() {
                     host.inlay.remove(&pending.path);
                 } else {
-                    host.inlay.insert(pending.path, hints);
+                    host.inlay.insert(pending.path.clone(), hints);
                 }
             }
         }
-        "textDocument/codeAction" => actions(host, &result, &pending.path),
-        "codeAction/resolve" => finish_action(host, app, &result, &pending.versions),
+        "textDocument/codeAction" => {
+            let Some(session) = session else { return };
+            actions(host, session, &result, &pending.path);
+        }
+        "codeAction/resolve" => {
+            let Some(session) = session else { return };
+            finish_action(host, session, app, &result, &pending.versions);
+        }
         _ => {}
     }
 }

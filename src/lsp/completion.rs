@@ -1,6 +1,6 @@
 //! Automatic completion after typing, and proof that a reply belongs to the current request.
 
-use super::{LspHost, edit, query};
+use super::{LspHost, LspSession, edit, query};
 use crate::App;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
@@ -44,29 +44,29 @@ impl CompletionRequest {
 }
 
 pub(crate) fn remember(
-    host: &mut LspHost, client: usize, id: i64, path: &Path, caret: usize, hash: u64,
+    session: &mut LspSession, client: usize, id: i64, path: &Path, caret: usize, hash: u64,
     automatic: bool,
 ) {
-    host.completion_request =
+    session.completion_request =
         Some(CompletionRequest { client, id, path: path.to_path_buf(), caret, hash, automatic });
     if !automatic {
         // A manual list must not be followed by a second automatic one for the same typing.
-        host.completion_typing = None;
+        session.completion_typing = None;
     }
 }
 
 /// A reply is usable only for the newest request, at the caret and text that prompted it.
 pub(super) fn latest(
-    host: &mut LspHost, app: &App, client: usize, id: i64,
+    host: &LspHost, session: &mut LspSession, app: &App, client: usize, id: i64,
 ) -> Option<CompletionRequest> {
-    let current = host
+    let current = session
         .completion_request
         .as_ref()
         .is_some_and(|request| request.client == client && request.id == id);
     if !current {
         return None;
     }
-    let request = host.completion_request.take()?;
+    let request = session.completion_request.take()?;
     // The host is outside `app` while a tick is running, so use the live client list here.
     let ctx = edit::context_with(app, &host.clients)?;
     let current = ctx.client == client
@@ -77,8 +77,8 @@ pub(super) fn latest(
 }
 
 /// Automatic failures are silent, and a transient manual error leaves nothing to show.
-pub(super) fn failed(host: &mut LspHost, client: usize, id: i64, error: &Value) -> bool {
-    let Some(request) = host
+pub(super) fn failed(session: &mut LspSession, client: usize, id: i64, error: &Value) -> bool {
+    let Some(request) = session
         .completion_request
         .as_ref()
         .filter(|request| request.client == client && request.id == id)
@@ -87,7 +87,7 @@ pub(super) fn failed(host: &mut LspHost, client: usize, id: i64, error: &Value) 
     };
     let transient = matches!(error.get("code").and_then(Value::as_i64), Some(-32802..=-32800));
     let automatic = request.automatic;
-    host.completion_request = None;
+    session.completion_request = None;
     automatic || transient
 }
 
@@ -116,10 +116,10 @@ pub(super) fn inserted_char(
 }
 
 /// Ask once per edited revision, after document synchronization has debounced the typing.
-pub(super) fn refresh(host: &mut LspHost, app: &App) {
+pub(super) fn refresh(host: &mut LspHost, session: &mut LspSession, app: &App) {
     let Some(ctx) = edit::context_with(app, &host.clients) else {
-        host.completion_request = None;
-        host.completion_typing = None;
+        session.completion_request = None;
+        session.completion_typing = None;
         return;
     };
     let snapshot = Snapshot {
@@ -128,24 +128,26 @@ pub(super) fn refresh(host: &mut LspHost, app: &App) {
         caret: ctx.caret,
         len: ctx.text.len(),
     };
-    if let Some(request) = &host.completion_request {
+    if let Some(request) = &session.completion_request {
         let current = request.client == ctx.client
             && request.path == snapshot.path
             && request.caret == snapshot.caret
             && request.hash == snapshot.hash;
-        if current && host.popup.is_none() {
-            host.completion_typing = Some(CompletionTyping { snapshot, sent: true, trigger: None });
+        if current && session.popup.is_none() {
+            session.completion_typing =
+                Some(CompletionTyping { snapshot, sent: true, trigger: None });
             return;
         }
-        host.completion_request = None;
+        session.completion_request = None;
     }
-    if host.popup.is_some() {
-        host.completion_typing = Some(CompletionTyping { snapshot, sent: true, trigger: None });
+    if session.popup.is_some() {
+        session.completion_typing = Some(CompletionTyping { snapshot, sent: true, trigger: None });
         return;
     }
-    let changed = host.completion_typing.as_ref().map(|state| &state.snapshot) != Some(&snapshot);
+    let changed =
+        session.completion_typing.as_ref().map(|state| &state.snapshot) != Some(&snapshot);
     if changed {
-        let trigger = host.completion_typing.as_ref().and_then(|previous| {
+        let trigger = session.completion_typing.as_ref().and_then(|previous| {
             inserted_char(
                 &previous.snapshot,
                 &snapshot,
@@ -153,10 +155,10 @@ pub(super) fn refresh(host: &mut LspHost, app: &App) {
                 &host.clients[ctx.client].completion_triggers,
             )
         });
-        host.completion_typing =
+        session.completion_typing =
             Some(CompletionTyping { snapshot: snapshot.clone(), sent: false, trigger });
     }
-    let Some(state) = host.completion_typing.as_ref() else { return };
+    let Some(state) = session.completion_typing.as_ref() else { return };
     let Some(ch) = state.trigger.filter(|_| !state.sent) else { return };
     let clean = host.clients[ctx.client].docs.get(&ctx.path).is_some_and(|sync| sync.clean);
     if !clean || !host.clients[ctx.client].completion {
@@ -167,9 +169,14 @@ pub(super) fn refresh(host: &mut LspHost, app: &App) {
         "position": {"line": ctx.line, "character": ctx.character},
         "context": trigger_for(ch, &host.clients[ctx.client].completion_triggers),
     });
-    let id = host.clients[ctx.client].request("textDocument/completion", params, &ctx.path);
-    if let Some(state) = host.completion_typing.as_mut() {
+    let id = host.clients[ctx.client].request_for(
+        "textDocument/completion",
+        params,
+        &ctx.path,
+        session.id,
+    );
+    if let Some(state) = session.completion_typing.as_mut() {
         state.sent = true;
     }
-    remember(host, ctx.client, id, &ctx.path, ctx.caret, snapshot.hash, true);
+    remember(session, ctx.client, id, &ctx.path, ctx.caret, snapshot.hash, true);
 }

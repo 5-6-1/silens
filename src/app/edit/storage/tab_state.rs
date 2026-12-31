@@ -32,9 +32,9 @@ pub(crate) struct TabInstance {
     /// The instance's own plain key-layer state: cursors beyond the buffer's own, prompts,
     /// registers and view requests. It lives exactly as long as this instance.
     pub(crate) session: crate::configure::plain::session::PlainSession,
-    /// The path this configuration instance leases to the language service. Released with the
-    /// instance; duplicate tabs share a reference count on the host.
-    pub(crate) lsp_lease: Option<std::path::PathBuf>,
+    /// The instance's own language session: its document lease of the shared service and the
+    /// interactive state (popup, hover, rename, snippet, completion) that follows this tab.
+    pub(crate) lsp: crate::lsp::LspSession,
     /// Parameters owned by this open file's instance: copied from the configuration template
     /// when the instance is created, so template edits never reach existing tabs.
     pub(crate) values: crate::configure::ParameterValues,

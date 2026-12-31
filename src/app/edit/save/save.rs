@@ -208,18 +208,18 @@ impl App {
                         if self.resolved_config_for(active) == previous_config
                             && let Some(instance) = kept_instance.as_mut()
                         {
-                            if instance.lsp_lease.as_deref() != Some(target) {
-                                if let Some(old) = instance.lsp_lease.take() {
+                            if instance.lsp.lease.as_deref() != Some(target) {
+                                if let Some(old) = instance.lsp.lease.take() {
                                     self.lsp.return_lease(&old);
                                 }
                                 self.lsp.lease_document(target.to_path_buf());
-                                instance.lsp_lease = Some(target.to_path_buf());
+                                instance.lsp.lease = Some(target.to_path_buf());
                             }
                             if let Some(state) = self.state.get_mut(active) {
                                 state.instance = kept_instance;
                             }
                         } else if let Some(instance) = kept_instance
-                            && let Some(old) = instance.lsp_lease
+                            && let Some(old) = instance.lsp.lease
                         {
                             self.lsp.return_lease(&old);
                         }

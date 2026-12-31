@@ -1,13 +1,13 @@
 //! Shaping completion lists, resolved items and navigation targets from server replies.
 
-use super::super::{LspHost, Popup, PopupItem, PopupKind, documents, edit, features};
+use super::super::{LspHost, LspSession, Popup, PopupItem, PopupKind, documents, edit, features};
 use crate::App;
 use crate::i18n::t;
 use serde_json::{Value, json};
 
 pub(super) fn completion(
-    host: &mut LspHost, index: usize, app: &mut App, result: &Value, origin: &std::path::Path,
-    automatic: bool,
+    host: &mut LspHost, session: &mut LspSession, index: usize, app: &mut App, result: &Value,
+    origin: &std::path::Path, automatic: bool,
 ) {
     let mut list = documents::completions(result);
     if list.is_empty() {
@@ -70,15 +70,15 @@ pub(super) fn completion(
     if automatic && !popup.type_completion("") {
         return;
     }
-    host.popup = Some(popup);
+    session.popup = Some(popup);
 }
 
 /// Merge lazily resolved documentation, edits and insertion text into the open list.
-pub(super) fn resolved(host: &mut LspHost, result: &Value) {
+pub(super) fn resolved(session: &mut LspSession, result: &Value) {
     let list = documents::completions(&Value::Array(vec![result.clone()]));
     let Some(done) = list.first() else { return };
     let snippet = features::expand_completion(&done.insert, done.insert_format);
-    let Some(popup) = host.popup.as_mut().filter(|p| matches!(p.kind, PopupKind::Completion))
+    let Some(popup) = session.popup.as_mut().filter(|p| matches!(p.kind, PopupKind::Completion))
     else {
         return;
     };

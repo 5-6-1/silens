@@ -1,13 +1,13 @@
 //! Code actions: direct edits, lazily resolved actions and server-side commands.
 
-use super::{LspHost, Popup, PopupItem, PopupKind, edit, workspace_edit};
+use super::{LspHost, LspSession, Popup, PopupItem, PopupKind, edit, workspace_edit};
 use crate::App;
 use crate::i18n::t;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::path::Path;
 
-pub(super) fn actions(host: &mut LspHost, result: &Value, path: &Path) {
+pub(super) fn actions(host: &mut LspHost, session: &mut LspSession, result: &Value, path: &Path) {
     let mut items = Vec::new();
     if let Some(list) = result.as_array() {
         for action in list.iter().take(50) {
@@ -43,7 +43,7 @@ pub(super) fn actions(host: &mut LspHost, result: &Value, path: &Path) {
     if items.is_empty() {
         host.say(t("lsp-notice-no-actions"), false);
     } else {
-        host.popup = Some(Popup {
+        session.popup = Some(Popup {
             kind: PopupKind::Actions,
             items,
             candidates: Vec::new(),
@@ -59,7 +59,8 @@ pub(super) fn actions(host: &mut LspHost, result: &Value, path: &Path) {
 
 /// A lazily resolved code action: put its edit straight into the documents, or run its command.
 pub(super) fn finish_action(
-    host: &mut LspHost, app: &mut App, action: &Value, versions: &HashMap<std::path::PathBuf, i64>,
+    host: &mut LspHost, session: &mut LspSession, app: &mut App, action: &Value,
+    versions: &HashMap<std::path::PathBuf, i64>,
 ) {
     if let Some(edit) = action.get("edit").filter(|edit| !edit.is_null()) {
         match workspace_edit::plan_with_snapshot(app, edit, &host.clients, versions) {
@@ -68,7 +69,7 @@ pub(super) fn finish_action(
             Err(error) => host.say(error, true),
         }
     } else if let Some(command) = action.get("command").filter(|command| !command.is_null()) {
-        run_command(host, app, command);
+        run_command(host, session, app, command);
     } else {
         host.say(t("lsp-notice-action-made-no-edit"), false);
     }
@@ -83,7 +84,7 @@ fn apply_plan(host: &mut LspHost, app: &mut App, plan: workspace_edit::EditPlan)
 }
 
 /// Send `workspace/executeCommand` while `tick` holds the language host outside `app`.
-fn run_command(host: &mut LspHost, app: &mut App, command: &Value) {
+fn run_command(host: &mut LspHost, session: &mut LspSession, app: &mut App, command: &Value) {
     let Some(ctx) = edit::context_with(app, &host.clients) else {
         host.say(t("lsp-notice-no-server"), false);
         return;
@@ -94,5 +95,5 @@ fn run_command(host: &mut LspHost, app: &mut App, command: &Value) {
     };
     let arguments = command.get("arguments").cloned().unwrap_or_else(|| json!([]));
     let params = json!({"command": name, "arguments": arguments});
-    host.clients[ctx.client].request("workspace/executeCommand", params, &ctx.path);
+    host.clients[ctx.client].request_for("workspace/executeCommand", params, &ctx.path, session.id);
 }

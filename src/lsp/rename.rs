@@ -7,7 +7,7 @@
 //! one undo step.
 
 use super::transport::Pending;
-use super::{LspHost, edit, query, workspace_edit};
+use super::{LspHost, LspSession, edit, query, workspace_edit};
 use crate::App;
 use crate::app::doc::multi;
 use crate::app::edit::range::Range;
@@ -54,7 +54,7 @@ impl RenameSession {
 }
 
 /// Start a rename request at the active caret.
-pub(crate) fn start(app: &mut App) {
+pub(crate) fn start(app: &mut App, lsp: &mut LspSession) {
     let Some(ctx) = edit::context(app) else {
         app.lsp.say(t("lsp-notice-no-server"), false);
         return;
@@ -70,7 +70,7 @@ pub(crate) fn start(app: &mut App) {
     // ordinary identifier guarantees that such edits exist and are observable.
     let probe = format!("silensRenameProbe{}", ctx.client);
     extra.insert("newName".to_owned(), Value::String(probe.clone()));
-    let Some(id) = edit::request_at(app, "textDocument/rename", extra) else {
+    let Some(id) = edit::request_at(app, lsp, "textDocument/rename", extra) else {
         app.lsp.say(t("lsp-notice-no-server"), false);
         return;
     };
@@ -82,10 +82,10 @@ pub(crate) fn start(app: &mut App) {
         .map(|pending| pending.versions.clone())
         .unwrap_or_default();
     let original = active_doc(app).map(|doc| doc.text().into_owned()).unwrap_or_default();
-    app.lsp.popup = None;
-    app.lsp.signature = None;
+    lsp.popup = None;
+    lsp.signature = None;
     quiet_complete(app, app.active);
-    app.lsp.rename = Some(RenameSession {
+    lsp.rename = Some(RenameSession {
         path: ctx.path,
         client: ctx.client,
         request: Some(id),
@@ -120,16 +120,16 @@ pub(super) fn quiet_complete(app: &mut App, active: usize) {
 }
 
 /// Turn the answered probe into live cursors, once the answer has arrived.
-pub(crate) fn ensure_live(app: &mut App, ctx: &Context) {
-    let Some(session) = app.lsp.rename.as_ref() else { return };
-    if session.live {
+pub(crate) fn ensure_live(app: &mut App, lsp: &mut LspSession, ctx: &Context) {
+    let Some(rename) = lsp.rename.as_ref() else { return };
+    if rename.live {
         return;
     }
-    if session.waiting() {
-        let alive = session.request.is_some_and(|id| {
+    if rename.waiting() {
+        let alive = rename.request.is_some_and(|id| {
             app.lsp
                 .clients
-                .get(session.client)
+                .get(rename.client)
                 .is_some_and(|client| client.pending.contains_key(&id))
         });
         if !alive
@@ -139,12 +139,12 @@ pub(crate) fn ensure_live(app: &mut App, ctx: &Context) {
                 .iter()
                 .any(|client| client.pending.values().any(|p| p.method == "textDocument/rename"))
         {
-            app.lsp.rename = None;
+            lsp.rename = None;
             app.lsp.say(t("lsp-notice-request-failed"), true);
         }
         return;
     }
-    let Some((primary_site, extras)) = app.lsp.rename.as_ref().and_then(|session| {
+    let Some((primary_site, extras)) = lsp.rename.as_ref().and_then(|session| {
         let primary = session
             .sites
             .iter()
@@ -159,12 +159,12 @@ pub(crate) fn ensure_live(app: &mut App, ctx: &Context) {
             .collect();
         Some((session.sites[primary], extras))
     }) else {
-        app.lsp.rename = None;
+        lsp.rename = None;
         app.lsp.say(t("lsp-notice-nothing-to-rename"), false);
         return;
     };
     let Some(doc) = active_doc(app) else {
-        app.lsp.rename = None;
+        lsp.rename = None;
         return;
     };
     multi::show(doc, extras);
@@ -175,7 +175,7 @@ pub(crate) fn ensure_live(app: &mut App, ctx: &Context) {
         doc.begin_session();
     }
     quiet_complete(app, app.active);
-    if let Some(session) = app.lsp.rename.as_mut() {
+    if let Some(session) = lsp.rename.as_mut() {
         session.owns_session = owns_session;
         session.live = true;
     }
@@ -185,9 +185,9 @@ pub(crate) fn ensure_live(app: &mut App, ctx: &Context) {
 
 /// The server answered our probe: remember the occurrences or report why there are none.
 pub(super) fn probe_response(
-    host: &mut LspHost, id: i64, pending: &Pending, result: &Value, app: &App,
+    host: &mut LspHost, id: i64, pending: &Pending, result: &Value, app: &App, lsp: &mut LspSession,
 ) {
-    let Some(session) = host.rename.as_mut() else { return };
+    let Some(session) = lsp.rename.as_mut() else { return };
     if session.request != Some(id) || pending.path != session.path {
         return;
     }
@@ -201,9 +201,14 @@ pub(super) fn probe_response(
             "textDocument".to_owned(),
             serde_json::json!({"uri": super::client::uri(&path)}),
         );
-        let next =
-            host.clients[client].request("textDocument/rename", Value::Object(params), &path);
-        if let Some(session) = host.rename.as_mut() {
+        let owner = lsp.id;
+        let next = host.clients[client].request_for(
+            "textDocument/rename",
+            Value::Object(params),
+            &path,
+            owner,
+        );
+        if let Some(session) = lsp.rename.as_mut() {
             session.request = Some(next);
             session.retargeted = true;
         }
@@ -213,13 +218,13 @@ pub(super) fn probe_response(
         .find(|&index| app.file_path_of(index).as_deref() == Some(pending.path.as_path()))
         .and_then(|index| query::text_of(app, index));
     let Some(text) = text else {
-        host.rename = None;
+        lsp.rename = None;
         host.say(t("lsp-notice-stale"), true);
         return;
     };
     match workspace_edit::rename_sites(result, &pending.path, &text) {
         Ok(sites) if sites.is_empty() => {
-            host.rename = None;
+            lsp.rename = None;
             host.say(t("lsp-notice-nothing-to-rename"), false);
         }
         Ok(sites) => {
@@ -228,20 +233,20 @@ pub(super) fn probe_response(
             session.request = None;
         }
         Err(error) => {
-            host.rename = None;
+            lsp.rename = None;
             host.say(error, true);
         }
     }
 }
 
-pub(super) fn response_failed(host: &mut LspHost, id: i64) {
-    if host.rename.as_ref().is_some_and(|session| session.request == Some(id)) {
-        host.rename = None;
+pub(super) fn response_failed(lsp: &mut LspSession, id: i64) {
+    if lsp.rename.as_ref().is_some_and(|session| session.request == Some(id)) {
+        lsp.rename = None;
     }
 }
 
-fn cancel_waiting(app: &mut App) {
-    if let Some(session) = app.lsp.rename.take()
+fn cancel_waiting(app: &mut App, lsp: &mut LspSession) {
+    if let Some(session) = lsp.rename.take()
         && let Some(id) = session.request
         && let Some(client) = app.lsp.clients.get_mut(session.client)
     {
@@ -249,18 +254,8 @@ fn cancel_waiting(app: &mut App) {
     }
 }
 
-fn restore(app: &mut App, active: usize, session: &RenameSession) {
-    if let Some(doc) = app.state.get_mut(active).and_then(|state| state.edit.editor.as_mut()) {
-        doc.move_caret(session.saved_caret.min(doc.len()), false);
-        if let Some((from, to)) = session.saved_selection {
-            doc.move_caret(from.min(doc.len()), false);
-            doc.move_caret(to.min(doc.len()), true);
-        }
-    }
-}
-
-fn cancel(app: &mut App, ctx: &Context) {
-    let Some(session) = app.lsp.rename.take() else { return };
+fn cancel(app: &mut App, lsp: &mut LspSession, ctx: &Context) {
+    let Some(session) = lsp.rename.take() else { return };
     let active = app.active;
     let changed = session.changed;
     let owns = session.owns_session;
@@ -273,7 +268,7 @@ fn cancel(app: &mut App, ctx: &Context) {
             doc.undo();
         }
     }
-    restore(app, active, &session);
+    input::restore(app, active, &session);
     if changed {
         app.note_edit_changed(active);
     }
@@ -281,15 +276,15 @@ fn cancel(app: &mut App, ctx: &Context) {
     ctx.request_repaint();
 }
 
-fn confirm(app: &mut App, ctx: &Context) {
-    let Some(session) = app.lsp.rename.as_ref() else { return };
+fn confirm(app: &mut App, lsp: &mut LspSession, ctx: &Context) {
+    let Some(session) = lsp.rename.as_ref() else { return };
     if session.typed.is_empty() {
         if session.changed {
             app.lsp.say(t("lsp-notice-new-name-first"), true);
             ctx.request_repaint();
         } else {
             // Enter without typing keeps the original name.
-            cancel(app, ctx);
+            cancel(app, lsp, ctx);
         }
         return;
     }
@@ -309,12 +304,12 @@ fn confirm(app: &mut App, ctx: &Context) {
     let plan = match plan {
         Ok(plan) => plan,
         Err(error) => {
-            cancel(app, ctx);
+            cancel(app, lsp, ctx);
             app.lsp.say(error, true);
             return;
         }
     };
-    let Some(session) = app.lsp.rename.take() else { return };
+    let Some(session) = lsp.rename.take() else { return };
     let active = app.active;
     if let Some(doc) = app.state.get_mut(active).and_then(|state| state.edit.editor.as_mut()) {
         doc.clear_multi();
@@ -337,7 +332,7 @@ fn confirm(app: &mut App, ctx: &Context) {
             {
                 doc.undo();
             }
-            restore(app, active, &session);
+            input::restore(app, active, &session);
             app.note_edit_changed(active);
             quiet_complete(app, active);
             app.lsp.say(error, true);

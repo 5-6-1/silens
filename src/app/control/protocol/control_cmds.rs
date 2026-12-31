@@ -54,7 +54,7 @@ impl App {
                 ));
             }
         }
-        if let Some(popup) = &self.lsp.popup {
+        if let Some(popup) = self.lsp_session().and_then(|session| session.popup.as_ref()) {
             out.push_str(&format!(
                 "popup\t{:?}\t{}\t{}\t{}\n",
                 popup.kind,
@@ -79,7 +79,7 @@ impl App {
         if let Some(notice) = &self.lsp.notice {
             out.push_str(&format!("notice\t{}\t{}\n", notice.error, flat(&notice.text)));
         }
-        if let Some(signature) = &self.lsp.signature
+        if let Some(signature) = self.lsp_session().and_then(|session| session.signature.as_ref())
             && let Some(active) = signature.signatures.get(signature.active_signature)
         {
             out.push_str(&format!(

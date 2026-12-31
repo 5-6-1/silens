@@ -39,7 +39,7 @@ pub(crate) struct HoverKey {
 }
 
 #[derive(Debug)]
-pub(super) struct HoverTrack {
+pub(crate) struct HoverTrack {
     key: HoverKey,
     screen: egui::Pos2,
     since: Instant,
@@ -93,7 +93,7 @@ pub(crate) fn word_at(text: &str, byte: usize) -> Option<(usize, usize)> {
     Some((begin, end))
 }
 
-impl LspHost {
+impl super::LspSession {
     /// True while a pointer hover is waiting out its rest delay, its answer, or the short
     /// grace period after the pointer left it.
     pub(crate) fn hover_waiting(&self) -> bool {
@@ -134,33 +134,36 @@ impl LspHost {
             self.hover_left = None;
         }
     }
+}
 
+impl LspHost {
     /// Advance the pointer hover for one frame. Input comes from the previous frame's paint;
     /// `tick` asks egui to wake again while the rest timer is running.
     pub(crate) fn pointer_hover(
-        &mut self, app: &mut App, pointer: Option<egui::Pos2>, now: Instant,
+        &mut self, app: &mut App, session: &mut super::LspSession, pointer: Option<egui::Pos2>,
+        now: Instant,
     ) {
-        self.detach_changed_popup();
-        let blocked = !self.config.enabled || self.rename.is_some();
+        session.detach_changed_popup();
+        let blocked = !self.config.enabled || session.rename.is_some();
         if blocked {
-            self.drop_auto_hover();
-            self.hover_track = None;
+            session.drop_auto_hover();
+            session.hover_track = None;
             return;
         }
-        let own_hover = self.hover_active.is_some()
-            && matches!(self.popup.as_ref(), Some(popup) if matches!(popup.kind, PopupKind::Hover));
+        let own_hover = session.hover_active.is_some()
+            && matches!(session.popup.as_ref(), Some(popup) if matches!(popup.kind, PopupKind::Hover));
         // The viewer stops publishing the word once the card takes the pointer. The card is
         // still the reader's target while the pointer is inside its painted rectangle.
         if own_hover
-            && let (Some(at), Some(card)) = (pointer, self.hover_card)
+            && let (Some(at), Some(card)) = (pointer, session.hover_card)
             && card.contains(at)
         {
-            self.hover_left = None;
+            session.hover_left = None;
             return;
         }
-        if !(self.popup.is_none() || own_hover) {
-            self.hover_track = None;
-            self.hover_left = None;
+        if !(session.popup.is_none() || own_hover) {
+            session.hover_track = None;
+            session.hover_left = None;
             return;
         }
         let candidate = self.pointer_hover.and_then(|hover| {
@@ -172,55 +175,55 @@ impl LspHost {
         });
         if own_hover {
             let same_word = candidate.as_ref().is_some_and(|(key, _)| {
-                self.hover_track.as_ref().is_some_and(|track| track.key == *key)
+                session.hover_track.as_ref().is_some_and(|track| track.key == *key)
             });
             if same_word {
-                self.hover_left = None;
+                session.hover_left = None;
                 if let Some((_, screen)) = candidate.as_ref() {
-                    if let Some(track) = self.hover_track.as_mut() {
+                    if let Some(track) = session.hover_track.as_mut() {
                         track.screen = *screen;
                     }
-                    self.hover_anchor = Some(*screen);
+                    session.hover_anchor = Some(*screen);
                 }
                 return;
             }
             // Moving across a neighbouring word on the way to the card also arrives here.
             // Keep the card briefly; only a pointer that stays outside both word and card
             // closes it.
-            let left = *self.hover_left.get_or_insert(now);
+            let left = *session.hover_left.get_or_insert(now);
             if lingering(left, now) {
                 return;
             }
-            self.drop_auto_hover();
-            self.hover_track = None;
+            session.drop_auto_hover();
+            session.hover_track = None;
         }
         let Some((key, screen)) = candidate else {
-            self.drop_auto_hover();
-            self.hover_track = None;
+            session.drop_auto_hover();
+            session.hover_track = None;
             return;
         };
-        if self.hover_track.as_ref().is_none_or(|track| track.key != key) {
-            self.drop_auto_hover();
-            self.hover_track =
+        if session.hover_track.as_ref().is_none_or(|track| track.key != key) {
+            session.drop_auto_hover();
+            session.hover_track =
                 Some(HoverTrack { key: key.clone(), screen, since: now, requested: false });
         } else {
-            if let Some(track) = self.hover_track.as_mut() {
+            if let Some(track) = session.hover_track.as_mut() {
                 track.screen = screen;
             }
-            if self.hover_active.as_ref() == Some(&key) {
-                self.hover_anchor = Some(screen);
+            if session.hover_active.as_ref() == Some(&key) {
+                session.hover_anchor = Some(screen);
             }
         }
-        let due = self.hover_track.as_ref().is_some_and(|track| {
+        let due = session.hover_track.as_ref().is_some_and(|track| {
             !track.requested && now.saturating_duration_since(track.since) >= POINTER_DELAY
         });
         if !due {
             return;
         }
-        let Some(start) = self.hover_track.as_ref().map(|track| track.key.start) else { return };
+        let Some(start) = session.hover_track.as_ref().map(|track| track.key.start) else { return };
         let Some(ctx) = edit::context_with(app, &self.clients) else {
-            self.drop_auto_hover();
-            self.hover_track = None;
+            session.drop_auto_hover();
+            session.hover_track = None;
             return;
         };
         let (line, character) = documents::position_of(&ctx.text, start);
@@ -229,15 +232,17 @@ impl LspHost {
             "position": {"line": line, "character": character},
         });
         let client = &mut self.clients[ctx.client];
-        let id = client.request("textDocument/hover", params, &ctx.path);
+        let id = client.request_for("textDocument/hover", params, &ctx.path, session.id);
         if let Some(pending) = client.pending.get_mut(&id) {
             pending.hover = Some(HoverOrigin::Pointer { start });
         }
-        if let Some(track) = self.hover_track.as_mut() {
+        if let Some(track) = session.hover_track.as_mut() {
             track.requested = true;
         }
     }
+}
 
+impl super::LspSession {
     /// Whether this answer still belongs to the word currently under the pointer.
     pub(crate) fn pointer_hover_wanted(&self, pending: &Pending) -> Option<HoverKey> {
         let HoverOrigin::Pointer { start } = pending.hover? else { return None };

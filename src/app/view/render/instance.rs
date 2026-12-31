@@ -35,6 +35,67 @@ impl App {
         Some(&mut instance.session)
     }
 
+    /// The active tab's language session, while it is leased and not checked out.
+    pub(crate) fn lsp_session(&self) -> Option<&crate::lsp::LspSession> {
+        let session = &self.state.get(self.active)?.instance.as_ref()?.lsp;
+        (session.id != 0 && !session.checked_out).then_some(session)
+    }
+
+    /// The id of the active tab's language session, when it has one.
+    pub(crate) fn lsp_session_id(&self) -> Option<u64> {
+        self.lsp_session().map(|session| session.id)
+    }
+
+    /// Moves one tab's language session out for a handler that also needs `&mut App`.
+    ///
+    /// The tab keeps its lease and id in a marked placeholder, so releasing the tab while it is
+    /// out still returns the lease, and a nested take cannot hand out the same session twice.
+    pub(crate) fn take_lsp_session(&mut self, id: u64) -> Option<crate::lsp::LspSession> {
+        let slot = self.state.lsp_session_mut(id)?;
+        let session = std::mem::take(slot);
+        *slot = crate::lsp::LspSession {
+            id,
+            lease: session.lease.clone(),
+            checked_out: true,
+            ..crate::lsp::LspSession::default()
+        };
+        Some(crate::lsp::LspSession { checked_out: true, ..session })
+    }
+
+    /// Returns a session taken by [`Self::take_lsp_session`] to its tab, found by id.
+    pub(crate) fn put_lsp_session(&mut self, mut session: crate::lsp::LspSession) {
+        session.checked_out = false;
+        if let Some(slot) = self.state.lsp_session_mut(session.id) {
+            *slot = session;
+        }
+    }
+
+    /// Run `work` with the active configuration instance's LSP interaction state. The state
+    /// goes back to the tab when `work` returns, whichever path it takes.
+    pub(crate) fn with_lsp_session<R>(
+        &mut self, work: impl FnOnce(&mut Self, &mut crate::lsp::LspSession) -> R,
+    ) -> Option<R> {
+        let id = self.lsp_session_id()?;
+        let mut session = self.take_lsp_session(id)?;
+        let result = work(self, &mut session);
+        self.put_lsp_session(session);
+        Some(result)
+    }
+
+    /// Drop instance-level language interaction for documents a server stopped serving, or
+    /// for every tab when the whole service was turned off.
+    pub(crate) fn forget_lsp_interaction(&mut self, paths: &[std::path::PathBuf], all: bool) {
+        for session in self.state.lsp_sessions_mut().filter(|session| !session.checked_out) {
+            if all {
+                session.forget_interaction();
+            } else {
+                for path in paths {
+                    session.forget_path(path);
+                }
+            }
+        }
+    }
+
     /// The active tab's Markdown session, when that is the configuration it is drawn with.
     #[cfg(test)]
     pub(crate) fn markdown(&self) -> Option<&MarkdownRender> {
@@ -127,13 +188,14 @@ impl App {
             state.file.parameters.insert(config, values.clone());
         }
         let lsp_lease = self.file_path_of(index);
+        let lsp = self.lsp.open_session(lsp_lease.clone());
         if let Some(state) = self.state.get_mut(index) {
             state.instance = Some(TabInstance {
                 config,
                 failed_config,
                 render,
                 session: crate::configure::plain::session::PlainSession::default(),
-                lsp_lease: lsp_lease.clone(),
+                lsp,
                 values,
             });
         }
@@ -149,7 +211,7 @@ impl App {
             .state
             .get(index)
             .and_then(|state| state.instance.as_ref())
-            .and_then(|instance| instance.lsp_lease.clone());
+            .and_then(|instance| instance.lsp.lease.clone());
         if let Some(state) = self.state.get_mut(index) {
             state.instance = None;
         }

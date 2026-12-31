@@ -19,6 +19,7 @@ mod popup;
 mod query;
 mod rename;
 mod semantic;
+mod session;
 mod signature;
 mod snippet;
 mod snippet_keys;
@@ -40,7 +41,7 @@ pub(crate) use semantic::apply as apply_semantic;
 #[cfg(test)]
 pub(crate) use semantic::test_overlay;
 pub(crate) use semantic::{SemanticRole, SharedOverlay as SemanticOverlay};
-use signature::SignatureHelp;
+pub(crate) use session::LspSession;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -79,19 +80,19 @@ pub(crate) struct ListView {
     pub(crate) selected: usize,
 }
 
+/// What the language tools share across every configuration instance.
+///
+/// Server processes, project-wide indexes and published facts (diagnostics, inlay hints,
+/// semantic tokens) outlive tabs. Interactive state lives in each instance's [`LspSession`].
 #[derive(Debug)]
 pub(crate) struct LspHost {
     pub(crate) config: Config,
     pub(crate) clients: Vec<Client>,
     /// Paths held open by configuration instances; a document is synced only while leased.
     pub(crate) leases: BTreeMap<PathBuf, usize>,
+    /// Next instance session id; never reused within one host.
+    pub(crate) next_session: u64,
     pub(crate) diagnostics: BTreeMap<PathBuf, Vec<Diagnostic>>,
-    pub(crate) signature: Option<SignatureHelp>,
-    /// The document text hash and caret position of the last automatic signature request.
-    pub(crate) signature_at: Option<(PathBuf, u64, usize)>,
-    /// The last document, text hash and caret the signature popup followed. Moving the caret
-    /// without editing leaves another call behind, so that popup must close.
-    pub(crate) signature_caret: Option<(PathBuf, u64, usize)>,
     pub(crate) inlay: BTreeMap<PathBuf, Vec<InlayHint>>,
     pub(crate) inlay_at: BTreeMap<PathBuf, u64>,
     pub(crate) on_type_at: BTreeMap<PathBuf, u64>,
@@ -102,36 +103,11 @@ pub(crate) struct LspHost {
     pub(crate) workspace_redo: Vec<workspace_edit::AppliedEdit>,
     /// Set while a workspace batch itself is moving, so its dirty updates keep the paired stack.
     pub(crate) history_replaying: bool,
-    /// The live multi-cursor rename: one occurrence per cursor until Enter or Escape.
-    pub(crate) rename: Option<rename::RenameSession>,
-    /// An accepted format-2 completion whose placeholders are still being filled in.
-    pub(crate) snippet: Option<snippet::SnippetSession>,
-    pub(crate) popup: Option<Popup>,
-    /// The content the reused popup area was last measured for.
-    pub(crate) popup_footprint: ui::PopupFootprint,
-    /// The list view whose selection was last revealed in the floating popup.
-    pub(crate) popup_list: Option<ListView>,
-    /// The only completion reply still allowed to replace the list.
-    pub(crate) completion_request: Option<completion::CompletionRequest>,
-    /// Last edited revision seen by automatic completion, with its pending trigger.
-    pub(crate) completion_typing: Option<completion::CompletionTyping>,
     pub(crate) notice: Option<Notice>,
     /// Bottom edge of the active text caret in screen coordinates, published by the viewer.
     pub(crate) anchor: Option<egui::Pos2>,
     /// Word under the pointer this frame, published by the viewer for the next tick.
     pub(crate) pointer_hover: Option<hover::PointerHover>,
-    /// The word whose hover card came from resting the pointer, and where the pointer was.
-    pub(crate) hover_active: Option<hover::HoverKey>,
-    pub(crate) hover_anchor: Option<egui::Pos2>,
-    /// Screen rectangle of the hover card painted last frame. The pointer may cross from the
-    /// word into this rectangle without closing the card.
-    pub(crate) hover_card: Option<egui::Rect>,
-    /// When the pointer first left the word or card; the card lingers briefly so the pointer
-    /// can finish the trip into it.
-    hover_left: Option<Instant>,
-    /// A new hover starts at the top of its documentation instead of keeping the last scroll.
-    pub(crate) hover_scroll_fresh: bool,
-    hover_track: Option<hover::HoverTrack>,
     pub(crate) panel_open: bool,
     /// The default configuration popup's LSP settings sheet and its transient draft.
     pub(crate) sheet_open: bool,
@@ -141,6 +117,11 @@ pub(crate) struct LspHost {
     pub(crate) failed_starts: Vec<StartFailure>,
     /// Servers the reader stopped on purpose. The frame driver must not start them again.
     pub(crate) stopped: Vec<(PathBuf, String)>,
+    /// Documents whose published state was released; instance sessions drop their interaction
+    /// for these on the next tick, when the host runs beside the app.
+    pub(crate) forget_paths: Vec<PathBuf>,
+    /// Set when every server was turned off; every instance session drops its interaction.
+    pub(crate) forget_all: bool,
     pub(crate) log: Vec<String>,
 }
 
@@ -156,10 +137,8 @@ impl LspHost {
             config: if cfg!(test) { Config::default() } else { Config::load() },
             clients: Vec::new(),
             leases: BTreeMap::new(),
+            next_session: 0,
             diagnostics: BTreeMap::new(),
-            signature: None,
-            signature_at: None,
-            signature_caret: None,
             inlay: BTreeMap::new(),
             inlay_at: BTreeMap::new(),
             on_type_at: BTreeMap::new(),
@@ -167,22 +146,9 @@ impl LspHost {
             workspace_undo: Vec::new(),
             workspace_redo: Vec::new(),
             history_replaying: false,
-            rename: None,
-            snippet: None,
-            popup: None,
-            popup_footprint: ui::PopupFootprint::default(),
-            popup_list: None,
-            completion_request: None,
-            completion_typing: None,
             notice: None,
             anchor: None,
             pointer_hover: None,
-            hover_active: None,
-            hover_anchor: None,
-            hover_card: None,
-            hover_left: None,
-            hover_scroll_fresh: false,
-            hover_track: None,
             panel_open: false,
             sheet_open: false,
             sheet_rect: egui::Rect::NOTHING,
@@ -190,8 +156,16 @@ impl LspHost {
             command_language: None,
             failed_starts: Vec::new(),
             stopped: Vec::new(),
+            forget_paths: Vec::new(),
+            forget_all: false,
             log: Vec::new(),
         }
+    }
+
+    /// Opens a vacant session holding a document lease, with a fresh id for reply routing.
+    pub(crate) fn open_session(&mut self, lease: Option<PathBuf>) -> LspSession {
+        self.next_session += 1;
+        LspSession { id: self.next_session, lease, ..LspSession::default() }
     }
 
     pub(crate) fn say(&mut self, text: impl Into<String>, error: bool) {
@@ -248,7 +222,7 @@ pub(crate) fn tick(app: &mut crate::App, ctx: &egui::Context, click: Option<usiz
     let mut host = std::mem::take(&mut app.lsp);
     let pointer = ctx.input(|input| input.pointer.hover_pos());
     host.tick_inner(app, pointer, Instant::now());
-    if host.hover_waiting() {
+    if app.lsp_session().is_some_and(|session| session.hover_waiting()) {
         ctx.request_repaint_after(Duration::from_millis(60));
     }
     if host.tick_is_urgent() {
@@ -327,9 +301,21 @@ impl LspHost {
         }
         self.refresh_inlay(app);
         self.on_type(app);
-        self.refresh_signature(app);
-        completion::refresh(self, app);
-        self.pointer_hover(app, pointer, now);
+        // The host is outside `app` while a tick runs; the active tab's session is moved out of
+        // its instance for the handlers that need both it and the rest of the app.
+        if let Some(id) = app.lsp_session_id()
+            && let Some(mut session) = app.take_lsp_session(id)
+        {
+            self.refresh_signature(app, &mut session);
+            completion::refresh(self, &mut session, app);
+            self.pointer_hover(app, &mut session, pointer, now);
+            app.put_lsp_session(session);
+        }
+        let forget_all = std::mem::take(&mut self.forget_all);
+        let forget_paths = std::mem::take(&mut self.forget_paths);
+        if forget_all || !forget_paths.is_empty() {
+            app.forget_lsp_interaction(&forget_paths, forget_all);
+        }
     }
 }
 

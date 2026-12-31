@@ -2,6 +2,7 @@
 //! word and revision they were asked for.
 
 use super::*;
+use crate::lsp::LspSession;
 use crate::lsp::Popup;
 use crate::lsp::transport::{HoverOrigin, Pending};
 use std::collections::HashMap;
@@ -52,20 +53,21 @@ fn pending(start: usize, hash: u64, path: &str) -> Pending {
         hover: Some(HoverOrigin::Pointer { start }),
         format_range: None,
         pointer: false,
+        owner: None,
     }
 }
 
-fn tracked(start: usize, hash: u64) -> (LspHost, HoverKey) {
+fn tracked(start: usize, hash: u64) -> (LspSession, HoverKey) {
     let key =
         HoverKey { path: PathBuf::from("C:/work/demo/src/main.rs"), hash, start, end: start + 3 };
-    let host = LspHost {
+    let host = LspSession {
         hover_track: Some(HoverTrack {
             key: key.clone(),
             screen: egui::pos2(120.0, 80.0),
             since: Instant::now(),
             requested: true,
         }),
-        ..LspHost::default()
+        ..LspSession::default()
     };
     (host, key)
 }

@@ -165,6 +165,9 @@ pub(crate) struct Pending {
     pub(crate) format_range: Option<(usize, usize)>,
     /// An opportunistic pointer probe: no target just means the click was ordinary editing.
     pub(crate) pointer: bool,
+    /// The configuration instance session that asked, when the answer changes its interactive
+    /// state. Replies for a released or checked-out session are dropped.
+    pub(crate) owner: Option<u64>,
 }
 
 /// Which gesture asked for a hover. Pointer requests are opportunistic and may be dropped
@@ -213,6 +216,7 @@ mod tests {
             hover: None,
             format_range: None,
             pointer: false,
+            owner: None,
         };
         let mut pending = std::collections::HashMap::from([
             (1, entry("textDocument/inlayHint")),

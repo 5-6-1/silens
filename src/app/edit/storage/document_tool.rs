@@ -95,6 +95,24 @@ impl DocumentTool {
         self.states.get_mut(index)
     }
 
+    /// Mutable access to one tab's language session, found by its instance id. A session that
+    /// is currently checked out is a placeholder and is skipped.
+    pub(crate) fn lsp_session_mut(&mut self, id: u64) -> Option<&mut crate::lsp::LspSession> {
+        self.states
+            .iter_mut()
+            .filter_map(|state| state.instance.as_mut())
+            .map(|instance| &mut instance.lsp)
+            .find(|session| session.id == id && !session.checked_out)
+    }
+
+    /// Every tab's language session, checked-out placeholders included.
+    pub(crate) fn lsp_sessions_mut(&mut self) -> impl Iterator<Item = &mut crate::lsp::LspSession> {
+        self.states
+            .iter_mut()
+            .filter_map(|state| state.instance.as_mut())
+            .map(|instance| &mut instance.lsp)
+    }
+
     /// Borrow one document and its editing state together, never either store on its own.
     pub(crate) fn get_doc_and_state_mut(
         &mut self, index: usize,

@@ -215,8 +215,8 @@ fn shift_point(point: usize, ranges: &[(usize, usize)], new_len: usize) -> usize
     (point as isize + delta).max(0) as usize
 }
 
-pub(crate) fn finish(app: &mut App) {
-    let Some(session) = app.lsp.snippet.take() else { return };
+pub(crate) fn finish(app: &mut App, lsp: &mut super::LspSession) {
+    let Some(session) = lsp.snippet.take() else { return };
     let active = app.active;
     if let Some(doc) = app.state.get_mut(active).and_then(|state| state.edit.editor.as_mut()) {
         doc.move_caret(session.finish_position(), false);

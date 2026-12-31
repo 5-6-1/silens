@@ -1,12 +1,14 @@
 //! Applying a chosen completion and forwarding server commands that accompany it.
 
-use super::super::{PopupItem, edit};
+use super::super::{LspSession, PopupItem, edit};
 use crate::App;
 use crate::i18n::t;
 use serde_json::Value;
 
 /// Insert a completion with its optional import edits as one undo step, then place the caret.
-pub(super) fn accept(app: &mut App, item: &PopupItem, origin: Option<&std::path::Path>) {
+pub(super) fn accept(
+    app: &mut App, lsp: &mut LspSession, item: &PopupItem, origin: Option<&std::path::Path>,
+) {
     let Some((start, end)) = item.range else { return };
     let Some(ctx) = edit::context(app) else {
         app.lsp.say(t("lsp-notice-no-server"), false);
@@ -65,13 +67,15 @@ pub(super) fn accept(app: &mut App, item: &PopupItem, origin: Option<&std::path:
         }
     }
     app.note_edit_changed(index);
-    app.lsp.snippet = snippet;
+    lsp.snippet = snippet;
     if let Some(command) = &item.command {
-        send_command(app, &ctx.path, command);
+        send_command(app, lsp, &ctx.path, command);
     }
 }
 
-pub(super) fn send_command(app: &mut App, path: &std::path::Path, command: &Value) {
+pub(super) fn send_command(
+    app: &mut App, lsp: &mut LspSession, path: &std::path::Path, command: &Value,
+) {
     let Some(name) = command.get("command").and_then(Value::as_str) else { return };
     let root = super::super::config::project_root(path);
     let Some(language) = super::super::config::language_of(path) else { return };
@@ -86,5 +90,6 @@ pub(super) fn send_command(app: &mut App, path: &std::path::Path, command: &Valu
     };
     let arguments = command.get("arguments").cloned().unwrap_or_else(|| serde_json::json!([]));
     let params = serde_json::json!({"command": name, "arguments": arguments});
-    app.lsp.clients[index].request("workspace/executeCommand", params, path);
+    let owner = lsp.id;
+    app.lsp.clients[index].request_for("workspace/executeCommand", params, path, owner);
 }

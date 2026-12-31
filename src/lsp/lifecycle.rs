@@ -74,11 +74,6 @@ impl LspHost {
             self.release_document(&path);
         }
         self.failed_starts.retain(|f| !(f.root == root && f.language == language));
-        self.popup = None;
-        self.rename = None;
-        self.signature = None;
-        self.signature_at = None;
-        self.signature_caret = None;
     }
 
     /// Drop a server that finished starting with nothing left to serve.
@@ -116,11 +111,7 @@ impl LspHost {
         self.inlay_at.clear();
         self.on_type_at.clear();
         self.semantic.clear();
-        self.signature = None;
-        self.signature_at = None;
-        self.signature_caret = None;
-        self.popup = None;
-        self.rename = None;
+        self.forget_all = true;
         for path in closed {
             self.release_document(&path);
         }

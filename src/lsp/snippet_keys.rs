@@ -1,5 +1,6 @@
 //! Keyboard, pointer, and IME handling for an active placeholder session.
 
+use super::LspSession;
 use super::rename::quiet_complete;
 use super::snippet::finish;
 use crate::App;
@@ -13,12 +14,12 @@ enum Op {
 }
 
 /// Keep a placeholder selected until typing replaces it; pass ordinary commands on after ending.
-pub(crate) fn handle_keys(app: &mut App, ctx: &Context) -> bool {
+pub(crate) fn handle_keys(app: &mut App, lsp: &mut LspSession, ctx: &Context) -> bool {
     let active = app.active;
     let path = app.file_path_of(active);
     let switched =
-        app.lsp.snippet.as_ref().is_some_and(|session| path.as_deref() != Some(session.path()));
-    if switched && let Some(session) = app.lsp.snippet.take() {
+        lsp.snippet.as_ref().is_some_and(|session| path.as_deref() != Some(session.path()));
+    if switched && let Some(session) = lsp.snippet.take() {
         let index = (0..app.state.len())
             .find(|&index| app.file_path_of(index).as_deref() == Some(session.path()));
         if let Some(index) = index
@@ -28,12 +29,12 @@ pub(crate) fn handle_keys(app: &mut App, ctx: &Context) -> bool {
             doc.end_session();
         }
     }
-    if app.lsp.snippet.is_none() {
+    if lsp.snippet.is_none() {
         return false;
     }
     quiet_complete(app, active);
     if ctx.input(|i| i.pointer.any_pressed()) {
-        finish(app);
+        finish(app, lsp);
         return false;
     }
     let events = ctx.input(|i| i.events.clone());
@@ -115,21 +116,21 @@ pub(crate) fn handle_keys(app: &mut App, ctx: &Context) -> bool {
         }
     }
     if pass_through {
-        finish(app);
+        finish(app, lsp);
         return false;
     }
     swallow(ctx);
     if escape {
-        finish(app);
+        finish(app, lsp);
         return true;
     }
     let mut edited = false;
     let mut finished = false;
     for op in ops {
-        let Some(session) = app.lsp.snippet.as_mut() else { break };
+        let Some(session) = lsp.snippet.as_mut() else { break };
         let Some(doc) = app.state.get_mut(active).and_then(|state| state.edit.editor.as_mut())
         else {
-            app.lsp.snippet = None;
+            lsp.snippet = None;
             break;
         };
         match op {
@@ -144,7 +145,7 @@ pub(crate) fn handle_keys(app: &mut App, ctx: &Context) -> bool {
         }
     }
     if finished {
-        finish(app);
+        finish(app, lsp);
     }
     if edited {
         app.note_edit_changed(active);

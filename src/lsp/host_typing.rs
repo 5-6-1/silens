@@ -84,7 +84,7 @@ impl super::LspHost {
     }
 
     /// Ask for signature help after the reader types an opening parenthesis or argument comma.
-    pub(super) fn refresh_signature(&mut self, app: &crate::App) {
+    pub(super) fn refresh_signature(&mut self, app: &crate::App, session: &mut super::LspSession) {
         if !self.config.enabled {
             return;
         }
@@ -92,35 +92,35 @@ impl super::LspHost {
         let hash = query::hash_text(&ctx.text);
         let here = (ctx.path.clone(), hash, ctx.caret);
         let mut jumped = false;
-        if let Some((last_path, last_hash, last_caret)) = &self.signature_caret
+        if let Some((last_path, last_hash, last_caret)) = &session.signature_caret
             && (*last_path != ctx.path || *last_hash == hash && *last_caret != ctx.caret)
         {
             // Either a plain caret move or a jump to another file: the old call is no longer
             // under the caret, so do not leave its signature hovering over the new place.
-            self.signature = None;
+            session.signature = None;
             jumped = true;
         }
-        self.signature_caret = Some(here.clone());
-        if self.signature_at.as_ref() == Some(&here) {
+        session.signature_caret = Some(here.clone());
+        if session.signature_at.as_ref() == Some(&here) {
             return;
         }
-        let first = self.signature_at.is_none();
+        let first = session.signature_at.is_none();
         if jumped {
-            self.signature_at = Some(here);
+            session.signature_at = Some(here);
             return;
         }
         let Some(ch) = ctx.text[..ctx.caret.min(ctx.text.len())].chars().next_back() else {
-            self.signature = None;
-            self.signature_at = Some(here);
+            session.signature = None;
+            session.signature_at = Some(here);
             return;
         };
         if matches!(ch, ')' | ';' | '}') {
-            self.signature = None;
-            self.signature_at = Some(here);
+            session.signature = None;
+            session.signature_at = Some(here);
             return;
         }
         if first || !matches!(ch, '(' | ',') || !self.clients[ctx.client].signature_help {
-            self.signature_at = Some(here);
+            session.signature_at = Some(here);
             return;
         }
         // A request describes the document version the server already has. Do not ask from
@@ -128,15 +128,20 @@ impl super::LspHost {
         if !signature_synced(self.clients[ctx.client].docs.get(&ctx.path), hash) {
             return;
         }
-        self.signature_at = Some(here);
+        session.signature_at = Some(here);
         let params = edit::signature_params(
             &client::uri(&ctx.path),
             ctx.line,
             ctx.character,
             Some(ch),
-            self.signature.is_some(),
+            session.signature.is_some(),
         );
-        self.clients[ctx.client].request("textDocument/signatureHelp", params, &ctx.path);
+        self.clients[ctx.client].request_for(
+            "textDocument/signatureHelp",
+            params,
+            &ctx.path,
+            session.id,
+        );
     }
 
     pub(super) fn expire(&mut self, index: usize) {

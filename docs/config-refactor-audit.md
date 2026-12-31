@@ -6,6 +6,8 @@
 
 本文是当前整改待办的唯一总表；其他重构文档是设计来源或历史记录，与本文冲突时以本文的现状核对为准。
 
+> **整改进展（2027-01-01 更新）**：P0-1 ~ P0-10 已落地代码、单测与守卫（P0-8 `99f4764`，P0-9 `a45edde`，P0-10 见下方提交），P0 剩余 **P0-11（统一输入/焦点）** 与 **P0-12（LSP 界面归属）**；`p0-mechanical` 还需补 LSP 实例归属守卫，`p0-gui` 集中真实 GUI 验收尚未完成。下面“一、已核实的核心问题”是 2026-12-31 审计当时的现场快照，**现行状态以 P0 表与文末“整改记录”为准**。
+
 ## 审计方法、证据强度与局限
 
 - **代码取证（强）**：2026-12-31 逐文件核对参数契约、全局/标签配置存储、保存与切换清理、实例创建与释放、普通会话槽、`ViewHooks`、`LspUi`、`LspHost` 和输入路径。A/C 两组结论均能对应到具体字段、函数和调用链，不依赖文档自述。
@@ -59,9 +61,9 @@
 | P0-5 | 版本迁移机制 | **已实现参数模式版本迁移**（`configure/rendering/typography.rs::SCHEMA_VERSION = 2`）：保存的参数行写入 `v=<版本>`；加载时识别版本、逐级迁移（v0/v1 丢弃已改为窗口级的 `wrap`，保留仍有效的 `size/font/outline` 等），`v > SCHEMA_VERSION` 的未知新版本整行丢弃并回退声明默认值；旧无版本行与 positional 旧格式继续可读。测试：`a_newer_schema_version_falls_back_to_defaults_instead_of_guessing`、`an_unversioned_line_migrates_to_the_current_schema`；输出断言更新为 `v=2,...`。范围仅参数行；`rule.*`/快捷键尚无独立版本字段（失效项由 P0-4 清理，不静默迁移） | 代码与单测核对 |
 | P0-6 | 另存为同类型同配置保留实例 | **已实现**：`save_as_to` 解析前后配置；相同则保留原 renderer/session/参数表（leases 改挂目标路径），不同才释放重建；`save_as_with_the_same_configuration_keeps_the_instance_and_its_parameters` 与 `save_as_under_another_configuration_replaces_the_instance` 单测通过 | 代码与单测核对 |
 | P0-7 | 初始化失败回退类型默认并报告 | **已实现**：`ensure_instance_for_with` 可注入工厂；主配置失败时回退 `PLAIN_CONFIG`（默认）并 `notice_error` 报告配置名，默认也失败则不安装实例并报告；`TabInstance.failed_config` 防止逐帧重试重建；fallback 文案已加全部 11 个 locale；两个回退单测通过 | 代码与单测核对 |
-| P0-8 | 会话独占，去 egui 临时槽与 `SharedSession` | `session.rs` 的 `slot/handle/with/install`、`TabInstance.session`、每帧 `open/close_plain_session` | 用户指出；代码核对 |
-| P0-9 | 收窄/移除 `ViewHooks` 大回调，把绘制与输入归还配置 | `view_hooks.rs` 十余钩子由 `ViewSettings` 转调外壳 | 用户指出；代码核对 |
-| P0-10 | LSP 按配置实例归属 | `App.lsp` 全局宿主，租约仅按路径计数，请求/弹窗/诊断状态不随实例释放 | 用户指出；`main.rs`、`lsp/` |
+| P0-8 | 会话独占，去 egui 临时槽与 `SharedSession` | **已实现**（`99f4764`）：`PlainSession` 作为 `TabInstance.session` 字段直接持有（`app/edit/storage/tab_state.rs`），`SharedSession`、`session::slot/handle/with/install`、`open_plain_session`/`close_plain_session` 已删除；键层/帧渲染/LSP 菜单/滚动/光标发布全部改为显式 `&mut PlainSession`；守卫 `session_handle_holders_do_not_grow` 禁止 `SharedSession` 回流；1954 unit + 9 集成测试通过 | 用户指出；代码与单测核对 |
+| P0-9 | 收窄/移除 `ViewHooks` 大回调，把绘制与输入归还配置 | **已实现**（`a45edde`）：`src/view/view_hooks.rs` 删除，改为 `src/view/view_input.rs` 单钩子 `ViewInput::run_input`；选择/光标/LSP 叠加/诊断快照/补全锚点/内联标签/滚动等由 `viewer.rs` 直接调用中立模块 `viewer_selection/viewer_caret/viewer_lsp/viewer_overlay/view_snapshot/helix_label`，不再经 `ViewSettings` 转调外壳 `viewer_*`；`viewer_overlay.rs` 负责快照+锚点；守卫 `the_viewer_asks_the_shell_only_to_run_input` 禁止旧钩子回流 | 用户指出；代码与单测核对 |
+| P0-10 | LSP 按配置实例归属 | **已实现**：`App.lsp: LspHost` 保留按项目/语言共享的服务进程、客户端、路径租约（共享服务引用计数）、诊断/语义令牌/内联提示/工作区撤销/失败记录/设置草稿；新增 `src/lsp/session.rs::LspSession` 由 `TabInstance.lsp` 独占，持有该实例的租约路径与全部交互状态（popup/popup_footprint/popup_list/completion_request/typing/signature/rename/snippet/hover/caret）；`App::{lsp_session,lsp_session_id,with_lsp_session,take_lsp_session,put_lsp_session}` 按活动实例存取；交互请求经 `Client::request_for(method, params, path, owner)` 在 `Pending.owner` 记录会话 id，`events.rs` 响应只写回 owner 对应会话，实例已销毁时丢弃；实例释放/丢弃时 `forget_lsp_interaction` + `LspSession::forget_path`/`forget_interaction` 清空交互状态（旧回复因 owner 不匹配被丢弃）；hover/completion/sync/lsp_tests 等单测更新并全绿 | 用户指出；`main.rs`、`lsp/` 代码与单测核对 |
 | P0-11 | 顶层事实信号与统一输入/焦点归属 | 分类器只覆盖部分 egui 响应事件；LSP 仍有第二套按键/弹窗处理；无完整事件→手势验收 | 讨论记录；代码核对 |
 | P0-12 | 收窄 LSP 界面归属（`LspUi`/`lsp/ui.rs`） | 补全/悬停/签名/重命名/面板由外壳实现，配置不拥有可见界面 | 讨论记录；代码核对 |
 
@@ -113,10 +115,10 @@
 - 禁止读取路径只过滤失效配置键而不安排清理；禁止另存为无条件释放实例；禁止初始化失败仅静默返回。
 - 禁止在迁移文档中把历史收尾结论当现行结论；每次状态变化必须同步本文、`ui-polish-backlog.md` 与 README 索引。
 
-## 剩余 P0 现场清单（2026-12-31）
+## 整改记录与剩余 P0 现场（更新至 2027-01-01）
 
-- **P0-8（会话独占）**：`configure/plain/session.rs` 仍定义 `SharedSession = Arc<Mutex<PlainSession>>` 与 egui `ctx.data_mut` 临时槽 `handle/install/with/modal_history/ask_scroll_rows/take_scroll_rows`；`PlainRender.session`、`MarkdownRender.plain`、`TabInstance.session` 持有句柄，`app/view/render/instance.rs` 的 `open_plain_session/close_plain_session` 每帧安装槽，外壳 `app/ui/chrome/frame.rs` 调用它们并读取 `pointer_jump`。全仓约八十处 `session::with(ctx`（`configure/plain/keys/**`、`input.rs`、`pointer.rs`、`app/view/**`、`app/ui/menus/context_menu_lsp.rs`）。切口：先把输入/绘制路径改为显式传入 `&mut PlainSession`，让 `TabInstance` 直接持有 `PlainSession`，再删除临时槽与 `SharedSession`，最后补源码守卫禁止 `ctx.data_mut` 会话槽与 `SharedSession` 名称回流。2026-12-31 已加烧减基线守卫 `session_handle_holders_do_not_grow`：生产源码中 `SharedSession` 只允许出现在 8 个存量文件，清单只能随迁移收缩。
-- **P0-9（ViewHooks 收窄）**：`view/view_hooks.rs` 仍定义 10 个钩子（`run_input/take_centre/hscroll/draw_selection/draw_overlays/capture_snapshot/caret_anchor/paint_completion/paint_helix_label/paint_caret`），`app/view/layout/view_settings_host.rs` 用 `ViewSettings<'_>` 统一转发到外壳 `viewer_input_frame/viewer_caret/viewer_selection/viewer_lsp/view_snapshot/viewer_anchor/helix_label`。切口：按输入、选择/光标绘制、LSP 叠加、诊断快照拆分窄接口，优先把纯绘制（选择、光标、内联标签、补全锚点）归配置，逐钩迁移并用帧测试证明。
-- **P0-10（LSP 生命周期归属）**：`App.lsp: LspHost` 全局单例；已有路径租约（`lsp/lifecycle.rs::lease_document/return_lease`）与最后租约释时 `release_document` 清诊断/内联/语义/补全请求/弹窗/重命名/片段/签名/悬停（`lsp/sync.rs:181-217`），但 client 进程/索引/失败记录/设置草稿仍挂在全局宿主，不随配置实例释放而取消；弹窗状态也没有实例级归属。切口：区分“按项目/语言共享的服务进程”与“按配置实例持有的文档会话/请求/弹窗/诊断视图”，后者随 `TabInstance` 释放取消；租约计数保留为共享服务引用计数。
-- **P0-11（统一输入与焦点归属）**：`configure/plain/pointer.rs` 的 `PointerGesture` 覆盖普通文本的按键探测/取消、双击、右键与拖动；`lsp/ui.rs` 的 `handle_keys/popup_keys` 与补全按键仍走第二套键盘/弹窗处理，`pointer_jump` 通过会话槽跨层传递。切口：让手势分类器输出统一事实（按下/拖动/松开/点击/取消/重复键/IME/多光标），LSP 与补全作为消费者接入同一焦点/路由，而不是在各自模块里再读一次原始事件。
-- **P0-12（LSP 界面归属）**：`lsp/ui.rs` 与 `lsp/ui/` 模块负责补全/悬停/签名/重命名/面板绘制与弹窗状态，外壳仅持有 `LspHost` 并调用；配置层不拥有这些可见界面。切口：与 P0-10 一起把实例级 LSP 视图状态收敛到实例/配置拥有的界面组件，外壳只负责窗口与顶层事件分发。
+- **P0-8（会话独占）— 已整改（`99f4764`）**：审计时 `configure/plain/session.rs` 的 `SharedSession = Arc<Mutex<PlainSession>>`、egui `ctx.data_mut` 临时槽 `handle/install/with`、每帧 `open_plain_session/close_plain_session`、约八十处 `session::with(ctx` 已全部移除；`PlainSession` 直接由 `TabInstance.session` 持有并显式 `&mut` 传递。守卫 `session_handle_holders_do_not_grow` 留在 `configure/dispatch/dependency_tests.rs`，`SharedSession` 持有者基线只允许收缩。
+- **P0-9（ViewHooks 收窄）— 已整改（`a45edde`）**：`view/view_hooks.rs` 的 10 个钩子与 `ViewSettings` 的 `impl ViewHooks` 已删除，只剩 `src/view/view_input.rs::ViewInput::run_input`；绘制/滚动/快照/锚点由 `src/view/viewer.rs` 直接调用 `crate::view` 下的中立模块（`viewer_selection`、`viewer_caret`、`viewer_lsp`、`viewer_overlay`、`view_snapshot`、`helix_label`）。守卫 `the_viewer_asks_the_shell_only_to_run_input`（`configure/dispatch/dependency_tests.rs`）禁止 `ViewHooks`/旧绘制回调回流；`viewer.rs` 仍受 350 行预算约束，新增绘制需进 `viewer_overlay.rs` 等模块。
+- **P0-10（LSP 生命周期归属）— 已整改（2027-01-01）**：共享服务层（`LspHost`：配置、客户端进程、路径租约引用计数、诊断、语义令牌、内联提示、工作区撤销、失败记录、设置草稿）与实例会话层（`src/lsp/session.rs::LspSession`，由 `TabInstance.lsp` 持有：租约路径、popup/popup_list/popup_footprint、completion 请求与自动完成节流、signature、rename、snippet、hover 卡片/锚点/跟踪）分离；交互请求携带 `Pending.owner`（`Client::request_for`），回复只写回所属会话；`App::with_lsp_session` 是 UI 四个入口（`poll_pointer/invoke_context/handle_keys/draw`）的唯一借出方式，借出期间 `checked_out=true` 占位防止重入；实例释放时 `forget_lsp_interaction`/`LspSession::forget_path`/`forget_interaction` 清空交互状态。尚未补的机械守卫：禁止 `LspHost` 重新持有交互字段、禁止 UI 请求省略 owner（记入 `p0-mechanical`）。
+- **P0-11（统一输入与焦点归属）— 未整改**：`configure/plain/pointer.rs` 的 `PointerGesture` 覆盖普通文本的按键探测/取消、双击、右键与拖动；`lsp/ui.rs` 的 `handle_keys/popup_keys` 与补全按键仍走第二套键盘/弹窗处理（`App::handle_window_keys` 先交给 `lsp::ui::handle_keys`，再由键路由消费剩余事件）。切口：让手势分类器输出统一事实（按下/拖动/松开/点击/取消/重复键/IME/多光标），LSP 与补全作为消费者接入同一焦点/路由，而不是在各自模块里再读一次原始事件。
+- **P0-12（LSP 界面归属）— 部分做、验收未完成**：实例级 LSP 视图**状态**已归 `TabInstance.lsp: LspSession`（P0-10），但绘制与交互实现仍在 `src/lsp/ui.rs`、`src/lsp/ui/{completion,panel,resolve,windows}.rs`（外壳 `App` 仍持有 `LspHost` 并调用 `lsp::ui::draw` 等）；配置层不拥有这些可见界面。切口：继续把窗口/顶层事件分发之外的实例级 LSP 界面组件收敛到配置/实例拥有的 `LspUi`，用帧测试与真实 GUI 验收，而不是仅移动状态字段。

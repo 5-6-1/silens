@@ -140,3 +140,40 @@ fn collect_sources(dir: &std::path::Path, files: &mut Vec<std::path::PathBuf>) {
         }
     }
 }
+
+#[test]
+fn interactive_lsp_state_lives_in_the_tab_session() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let session = std::fs::read_to_string(root.join("src/lsp/session.rs")).unwrap();
+    for field in [
+        "pub(crate) popup:",
+        "pub(crate) completion_request:",
+        "pub(crate) signature:",
+        "pub(crate) rename:",
+        "pub(crate) snippet:",
+        "pub(crate) hover_card:",
+    ] {
+        assert!(session.contains(field), "LspSession must own {field}");
+    }
+    let tab = std::fs::read_to_string(root.join("src/app/edit/storage/tab_state.rs")).unwrap();
+    assert!(
+        tab.contains("pub(crate) lsp: crate::lsp::LspSession"),
+        "each tab instance must own its language session"
+    );
+    let host = std::fs::read_to_string(root.join("src/lsp/mod.rs")).unwrap();
+    for gone in [
+        "pub(crate) popup:",
+        "pub(crate) completion_request:",
+        "pub(crate) completion_typing:",
+        "pub(crate) signature:",
+        "pub(crate) rename:",
+        "pub(crate) snippet:",
+        "pub(crate) hover_card:",
+    ] {
+        assert!(!host.contains(gone), "LspHost must not own interactive state: {gone}");
+    }
+    let events = std::fs::read_to_string(root.join("src/lsp/events.rs")).unwrap();
+    assert!(events.contains("pending.owner"), "a reply is routed by the owning tab session");
+    let client = std::fs::read_to_string(root.join("src/lsp/client.rs")).unwrap();
+    assert!(client.contains("fn request_for("), "interactive requests must name their owner");
+}

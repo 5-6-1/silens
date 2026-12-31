@@ -1,7 +1,7 @@
 //! The language-services panel: consent, server controls and diagnostics.
 
 use super::super::client::Status;
-use super::super::{active_snapshot, documents};
+use super::super::{LspSession, active_snapshot, documents};
 use crate::App;
 use crate::i18n::{Val, t, tf};
 #[path = "panel_layout.rs"]
@@ -12,7 +12,7 @@ use layout::{Jump, diagnostics_height, limits};
 mod text;
 use text::{detail, failure_log, severity_key, status_key};
 
-pub(super) fn draw_panel(app: &mut App, ctx: &egui::Context) {
+pub(super) fn draw_panel(app: &mut App, lsp: &mut LspSession, ctx: &egui::Context) {
     let mut open = app.lsp.panel_open;
     let (max_width, max_height) = limits(&ctx.viewport_rect());
     egui::Window::new(t("view-language-services"))
@@ -292,7 +292,7 @@ pub(super) fn draw_panel(app: &mut App, ctx: &egui::Context) {
                     "context".to_owned(),
                     serde_json::json!({"diagnostics": [quick_fix], "only": ["quickfix"]}),
                 );
-                super::ask(app, "textDocument/codeAction", extra);
+                super::ask(app, lsp, "textDocument/codeAction", extra);
             }
             match go {
                 Some(Jump::Current(from, to)) => {

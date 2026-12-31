@@ -128,9 +128,21 @@ impl Client {
                 hover: None,
                 format_range: None,
                 pointer: false,
+                owner: None,
             },
         );
         let _ = self.transport.tx.send(request(id, method, params));
+        id
+    }
+
+    /// Sends a request whose reply belongs to one configuration instance's session.
+    pub(crate) fn request_for(
+        &mut self, method: &str, params: Value, path: &Path, owner: u64,
+    ) -> i64 {
+        let id = self.request(method, params, path);
+        if let Some(pending) = self.pending.get_mut(&id) {
+            pending.owner = Some(owner);
+        }
         id
     }
 

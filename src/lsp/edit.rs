@@ -44,14 +44,16 @@ pub(crate) fn context_with(app: &App, clients: &[super::client::Client]) -> Opti
 }
 
 pub(crate) fn request_at(
-    app: &mut App, method: &str, extra: serde_json::Map<String, Value>,
+    app: &mut App, session: &mut super::LspSession, method: &str,
+    extra: serde_json::Map<String, Value>,
 ) -> Option<i64> {
-    request_at_byte(app, method, extra, None)
+    request_at_byte(app, session, method, extra, None)
 }
 
 /// Send a request for `at` without moving the document's caret or selection.
 pub(crate) fn request_at_byte(
-    app: &mut App, method: &str, extra: serde_json::Map<String, Value>, at: Option<usize>,
+    app: &mut App, session: &mut super::LspSession, method: &str,
+    extra: serde_json::Map<String, Value>, at: Option<usize>,
 ) -> Option<i64> {
     let pointer = at.is_some();
     let mut ctx = context(app)?;
@@ -61,7 +63,7 @@ pub(crate) fn request_at_byte(
         (ctx.line, ctx.character) = super::documents::position_of(&ctx.text, at);
     }
     if method != "textDocument/completion" {
-        app.lsp.completion_request = None;
+        session.completion_request = None;
     }
     let mut params = serde_json::Map::new();
     params.insert(
@@ -74,16 +76,16 @@ pub(crate) fn request_at_byte(
             params.insert("position".to_owned(), position);
             params.extend(extra);
             let client = &mut app.lsp.clients[ctx.client];
-            let id = client.request(method, Value::Object(params), &ctx.path);
+            let id = client.request_for(method, Value::Object(params), &ctx.path, session.id);
             if let Some(pending) = client.pending.get_mut(&id) {
                 pending.hover = Some(super::transport::HoverOrigin::Caret);
             }
             // A manual card belongs to the caret, not to the pointer that may have opened the
             // previous one.
-            app.lsp.forget_pointer_hover();
-            if matches!(app.lsp.popup.as_ref(), Some(popup) if matches!(popup.kind, super::PopupKind::Hover))
+            session.forget_pointer_hover();
+            if matches!(session.popup.as_ref(), Some(popup) if matches!(popup.kind, super::PopupKind::Hover))
             {
-                app.lsp.popup = None;
+                session.popup = None;
             }
             return Some(id);
         }
@@ -119,8 +121,12 @@ pub(crate) fn request_at_byte(
             let (to_line, to_character) = super::documents::position_of(&ctx.text, to);
             let client = &mut app.lsp.clients[ctx.client];
             if !client.range_formatting {
-                let id =
-                    client.request("textDocument/formatting", Value::Object(params), &ctx.path);
+                let id = client.request_for(
+                    "textDocument/formatting",
+                    Value::Object(params),
+                    &ctx.path,
+                    session.id,
+                );
                 if let Some(pending) = client.pending.get_mut(&id) {
                     pending.format_range = Some((from, to));
                 }
@@ -153,10 +159,10 @@ pub(crate) fn request_at_byte(
                 ctx.line,
                 ctx.character,
                 None,
-                app.lsp.signature.is_some(),
+                session.signature.is_some(),
             );
             let client = &mut app.lsp.clients[ctx.client];
-            return Some(client.request(method, request, &ctx.path));
+            return Some(client.request_for(method, request, &ctx.path, session.id));
         }
         _ => {
             params.insert("position".to_owned(), position);
@@ -164,21 +170,13 @@ pub(crate) fn request_at_byte(
     }
     params.extend(extra);
     let client = &mut app.lsp.clients[ctx.client];
-    let id = client.request(method, Value::Object(params), &ctx.path);
+    let id = client.request_for(method, Value::Object(params), &ctx.path, session.id);
     if pointer && let Some(pending) = client.pending.get_mut(&id) {
         pending.pointer = true;
     }
     if method == "textDocument/completion" {
         let hash = super::query::hash_text(&ctx.text);
-        super::completion::remember(
-            &mut app.lsp,
-            ctx.client,
-            id,
-            &ctx.path,
-            ctx.caret,
-            hash,
-            false,
-        );
+        super::completion::remember(session, ctx.client, id, &ctx.path, ctx.caret, hash, false);
     }
     Some(id)
 }
