@@ -18,9 +18,9 @@ fn helix_app(text: &str) -> crate::App {
 }
 
 /// Where the painter would put the block this frame.
-fn drawn_caret(ctx: &egui::Context, app: &crate::App) -> usize {
+fn drawn_caret(app: &crate::App) -> usize {
     let doc = app.state[0].edit.editor.as_ref().expect("model");
-    crate::configure::plain::keys::helix_state::caret(ctx, doc)
+    crate::configure::plain::keys::helix_state::caret(app.session().expect("session"), doc)
 }
 
 /// The buffer's own caret, which is what the next `j` acts on.
@@ -34,7 +34,7 @@ fn a_click_moves_the_block_as_well_as_the_buffer() {
     let mut app = helix_app(FUNCTIONS);
     // A first frame so the page knows its geometry and the translator has its state slot.
     frame(&ctx, &mut app, Vec::new());
-    assert_eq!(drawn_caret(&ctx, &app), 0, "the block starts at the top");
+    assert_eq!(drawn_caret(&app), 0, "the block starts at the top");
 
     let at = Pos2::new(120.0, PAD + row_h() * 2.0 + row_h() / 2.0);
     let event = |pressed| Event::PointerButton {
@@ -48,7 +48,7 @@ fn a_click_moves_the_block_as_well_as_the_buffer() {
     let (line, _) = doc_line_col(&app, buffer_caret(&app));
     assert_eq!(line, 2, "the click placed the buffer's caret on the third row");
     assert_eq!(
-        drawn_caret(&ctx, &app),
+        drawn_caret(&app),
         buffer_caret(&app),
         "the drawn block stayed behind while the buffer moved (click at {at:?})"
     );

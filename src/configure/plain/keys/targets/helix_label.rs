@@ -13,7 +13,7 @@
 use super::doc::Doc;
 use super::helix::Range;
 use crate::configure::plain::input::Canvas;
-use crate::configure::plain::session;
+use crate::configure::plain::session::PlainSession;
 
 /// hx's alphabet, and its limit — `alphabet.len() * alphabet.len()`, past which it stops labelling.
 const ALPHABET: &[u8] = b"abcdefghijklmnopqrstuvwxyz";
@@ -42,37 +42,37 @@ pub(crate) struct Labels {
     built: bool,
 }
 
-fn read(ctx: &egui::Context) -> Option<Labels> {
-    session::with(ctx, |session| session.labels.clone())
+fn read(session: &PlainSession) -> Option<Labels> {
+    session.labels.clone()
 }
 
-fn write(ctx: &egui::Context, labels: Option<Labels>) {
-    session::with(ctx, |session| session.labels = labels);
+fn write(session: &mut PlainSession, labels: Option<Labels>) {
+    session.labels = labels;
 }
 
 /// Whether a jump is waiting for its labels.
-pub(crate) fn is_open(ctx: &egui::Context) -> bool {
-    read(ctx).is_some()
+pub(crate) fn is_open(session: &PlainSession) -> bool {
+    read(session).is_some()
 }
 
 /// The prompt row's line while the labels are up.
-pub(crate) fn prompt(ctx: &egui::Context) -> Option<String> {
-    read(ctx).map(|labels| prompt_for(&labels.typed))
+pub(crate) fn prompt(session: &PlainSession) -> Option<String> {
+    read(session).map(|labels| prompt_for(&labels.typed))
 }
 
 /// `gw`: start labelling. The candidates are built on the next frame, which is the only place that
 /// knows which rows are on screen.
-pub(crate) fn open(ctx: &egui::Context) {
-    write(ctx, Some(Labels { typed: String::new(), candidates: Vec::new(), built: false }));
+pub(crate) fn open(session: &mut PlainSession) {
+    write(session, Some(Labels { typed: String::new(), candidates: Vec::new(), built: false }));
 }
 
 /// Ends the jump. `true` when there was one to end, so Escape can mean "close the labels" rather
 /// than "leave insert mode".
-pub(crate) fn close(ctx: &egui::Context) -> bool {
-    if !is_open(ctx) {
+pub(crate) fn close(session: &mut PlainSession) -> bool {
+    if !is_open(session) {
         return false;
     }
-    write(ctx, None);
+    write(session, None);
     true
 }
 
@@ -136,14 +136,14 @@ fn candidates(doc: &Doc, rows: std::ops::Range<usize>, own: usize) -> Vec<Range>
 
 /// One key while the labels wait. `true` when the key belonged to the jump.
 pub(crate) fn keys(
-    ctx: &egui::Context, doc: &mut Doc, helix: &mut super::helix::Helix, ch: char,
+    session: &mut PlainSession, doc: &mut Doc, helix: &mut super::helix::Helix, ch: char,
 ) -> bool {
-    let Some(mut labels) = read(ctx) else {
+    let Some(mut labels) = read(session) else {
         return false;
     };
     // Any key that is not a letter drops the labels, the way hx's `on_next_key` bails out.
     if !ch.is_ascii_lowercase() || labels.typed.len() >= 2 {
-        write(ctx, None);
+        write(session, None);
         return true;
     }
     labels.typed.push(ch);
@@ -157,15 +157,15 @@ pub(crate) fn keys(
         .collect();
     match hit.len() {
         0 => {
-            write(ctx, None);
-            super::helix_run::set_message(ctx, "no label with that prefix".to_owned());
+            write(session, None);
+            super::helix_run::set_message(session, "no label with that prefix".to_owned());
         }
         1 if labels.typed.len() == 2 => {
             helix.range = hit[0];
             super::helix_apply::sync(doc, helix.range);
-            write(ctx, None);
+            write(session, None);
         }
-        _ => write(ctx, Some(Labels { candidates: labels.candidates, ..labels })),
+        _ => write(session, Some(Labels { candidates: labels.candidates, ..labels })),
     }
     true
 }
@@ -178,25 +178,26 @@ pub(crate) fn keys(
 /// with the row's background and the character is drawn exactly where the row would have drawn the
 /// glyph it hides.
 pub(crate) fn paint(
-    ui: &egui::Ui, painter: &egui::Painter, doc: &Doc,
+    ui: &egui::Ui, session: &mut PlainSession, doc: &Doc,
     settings: &super::viewer_settings::ViewSettings<'_>, font: &egui::FontId, place: &Canvas,
     long: Option<(usize, usize, usize, f32)>,
 ) {
-    let Some(mut labels) = read(ui.ctx()) else {
+    let painter = ui.painter();
+    let Some(mut labels) = read(session) else {
         return;
     };
     if !labels.built {
         let rows = label_rows(settings, place);
-        let own = super::helix_run::cursor_at(ui.ctx(), doc).unwrap_or_else(|| doc.caret());
+        let own = super::helix_run::cursor_at(session, doc).unwrap_or_else(|| doc.caret());
         labels.candidates = candidates(doc, rows, own);
         labels.built = true;
-        write(ui.ctx(), Some(labels.clone()));
+        write(session, Some(labels.clone()));
     }
     let origin = super::viewer_cues::Origin { gutter: place.gutter, x_offset: place.x_offset };
     let colour = settings.palette.accent;
     // The row the caret is on has the current-line band behind it, so the covered cell has to be
     // filled with that colour rather than with the paper, or the label punches a hole in the band.
-    let caret_visual = super::helix_run::cursor_at(ui.ctx(), doc).map(|at| {
+    let caret_visual = super::helix_run::cursor_at(session, doc).map(|at| {
         let (line, _) = doc.line_col(at);
         settings.mapping().visual_of_doc(
             doc,

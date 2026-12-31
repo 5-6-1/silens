@@ -44,15 +44,16 @@ impl App {
     fn draw_text_body(&mut self, ui: &mut egui::Ui, index: usize, editable: bool) {
         let undo = self.lsp_claims_history(true);
         let redo = self.lsp_claims_history(false);
-        plain::session::with(ui.ctx(), |session| {
+        let path = self.active_path();
+        if let Some(session) = self.session_mut() {
             session.claims_undo = undo;
             session.claims_redo = redo;
-        });
-        // `Ctrl-c` needs the file's comment token; publish it before the viewer takes the keys.
-        plain::keys::helix_comment::publish(ui.ctx(), self.active_path().as_deref());
-        // `>` and `<` indent by the file's own unit (Rust four spaces, data two, unknown one),
-        // which only this frame knows because only it knows the path.
-        plain::keys::helix_indent::publish(ui.ctx(), self.active_path().as_deref());
+            // `Ctrl-c` needs the file's comment token; publish it before the viewer takes the keys.
+            plain::keys::helix_comment::publish(session, path.as_deref());
+            // `>` and `<` indent by the file's own unit (Rust four spaces, data two, unknown one),
+            // which only this frame knows because only it knows the path.
+            plain::keys::helix_indent::publish(session, path.as_deref());
+        }
         // A binary file under a text configuration has no text to draw: the notice takes the
         // place of the body. Checked before anything is measured, because there is nothing to
         // measure, and the image configuration (or any other renderer) never reaches here.
@@ -202,8 +203,17 @@ impl App {
 
     /// The cards and commands are the plain body's own furniture, drawn after its frame.
     fn finish_text_body(&mut self, ui: &mut egui::Ui) {
-        plain::keys::helix_register::set_path(ui.ctx(), self.active_path());
-        plain::overlays::draw(ui, self);
+        let path = self.active_path();
+        let facts = plain::overlays::Facts::of(self);
+        // The cards draw against the tab's own session; whatever they ask the window to do is
+        // carried out afterwards, once the session borrow has ended.
+        let requests = self.session_mut().map(|session| {
+            plain::keys::helix_register::set_path(session, path);
+            plain::overlays::draw(ui, session, &facts)
+        });
+        for request in requests.unwrap_or_default() {
+            plain::overlays::carry_out(self, request, ui.ctx());
+        }
         crate::app::helix_command_run::run(self, ui.ctx());
     }
 
@@ -211,6 +221,7 @@ impl App {
     #[cfg(test)]
     pub(crate) fn viewer_body(&mut self, ui: &mut egui::Ui, editable: bool) {
         let index = self.active;
+        self.ensure_instance_for(index);
         self.draw_text_body(ui, index, editable);
     }
 }

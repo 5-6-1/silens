@@ -241,7 +241,10 @@ fn helix_keys_stay_off_under_the_markdown_configuration() {
     for _ in 0..3 {
         keys(&ctx, &mut app, Vec::new());
     }
-    assert!(!crate::app::helix_run::enabled(&ctx), "the mode is off on a rendered surface");
+    assert!(
+        !crate::app::helix_run::enabled(app.session().expect("session")),
+        "the mode is off on a rendered surface"
+    );
     keys(&ctx, &mut app, vec![egui::Event::Text("x".to_owned())]);
     assert_eq!(whole(&app), "xone two\n", "the letter went into the buffer, not the translator");
 
@@ -250,7 +253,10 @@ fn helix_keys_stay_off_under_the_markdown_configuration() {
     for _ in 0..3 {
         keys(&ctx, &mut app, Vec::new());
     }
-    assert!(crate::app::helix_run::enabled(&ctx), "the mode is on for plain text");
+    assert!(
+        crate::app::helix_run::enabled(app.session().expect("session")),
+        "the mode is on for plain text"
+    );
 }
 
 /// The mode the strip names is the one the body is in, not the one the setting remembers: a page

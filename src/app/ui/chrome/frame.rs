@@ -101,9 +101,9 @@ impl App {
             // with the tab it was made for, so switching tabs re-asks for the one in front.
             self.want_load(self.active);
         }
-        // The plain key layer keeps its state in the tab's configuration instance: install the
-        // active tab's session for the whole frame, so keys, body, LSP and strips share one.
-        self.open_plain_session(&ctx);
+        // The plain key layer keeps its state in the tab's configuration instance; every caller
+        // below borrows that session from the tab instead of from a frame-wide slot.
+        self.ensure_instance();
         ctx.all_styles_mut(|style| style.interaction.tooltip_delay = TOOLTIP_DELAY);
         let full = ctx.content_rect();
         ui.painter().rect_filled(full, 0.0, theme::band());
@@ -124,8 +124,7 @@ impl App {
             self.notice_seen = None;
         }
         let trace = std::env::var_os("SILENS_TIMING").is_some();
-        let click =
-            crate::configure::plain::session::with(&ctx, |session| session.pointer_jump.take());
+        let click = self.session_mut().and_then(|session| session.pointer_jump.take());
         crate::lsp::tick(self, &ctx, click);
         let phase = std::time::Instant::now();
         self.handle_window_keys(&ctx);
@@ -323,9 +322,8 @@ impl App {
         self.overlays(&ctx);
         // The last word on the pointer: a pass that skipped the body still has to keep the I-beam
         // while a selection is dragged, or the cursor blinks between passes (m17923).
-        if crate::configure::plain::dragging_text(&ctx) {
+        if self.session().is_some_and(crate::configure::plain::dragging_text) {
             ctx.set_cursor_icon(egui::CursorIcon::Text);
         }
-        self.close_plain_session(&ctx);
     }
 }

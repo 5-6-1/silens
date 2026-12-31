@@ -31,8 +31,6 @@ pub struct MarkdownRender {
     code_rows: flow_code_row::CodeRows,
     /// The offset a drag on this page's rail asked for.
     rail: super::scroll_rail::Pending,
-    /// The plain key layer's session for this page's source side, owned for this instance's life.
-    plain: crate::configure::plain::session::SharedSession,
 }
 
 impl MarkdownRender {
@@ -48,7 +46,6 @@ impl MarkdownRender {
             blocks: blocks_cache::Blocks::new(),
             code_rows: Default::default(),
             rail: Default::default(),
-            plain: Default::default(),
         }
     }
 

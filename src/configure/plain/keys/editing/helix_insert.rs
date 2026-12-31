@@ -12,15 +12,15 @@
 
 use super::doc::Doc;
 use super::helix::{Helix, Mode, Range};
+use crate::configure::plain::session::PlainSession;
 use crate::text_edit::TextEdit;
-use egui::Context;
 
-fn read(ctx: &Context) -> Helix {
-    super::helix_run::state(ctx)
+fn read(session: &PlainSession) -> Helix {
+    super::helix_run::state(session)
 }
 
-fn write(ctx: &Context, helix: Helix) {
-    super::helix_run::store_state(ctx, helix);
+fn write(session: &mut PlainSession, helix: Helix) {
+    super::helix_run::store_state(session, helix);
 }
 
 /// The ends of the selections in document order.
@@ -40,8 +40,8 @@ fn ends(helix: &Helix) -> Vec<usize> {
 /// bytes it wrote as `(start, length)` so the selection can follow them.
 pub(crate) type Edit<'a> = dyn FnMut(&mut Doc, usize) -> Option<(usize, usize)> + 'a;
 
-fn each<'a>(ctx: &Context, doc: &mut Doc, edits: &mut Edit<'a>) -> bool {
-    let helix = read(ctx);
+fn each<'a>(session: &mut PlainSession, doc: &mut Doc, edits: &mut Edit<'a>) -> bool {
+    let helix = read(session);
     if helix.others.is_empty() || helix.mode != Mode::Insert {
         return false;
     }
@@ -67,20 +67,20 @@ fn each<'a>(ctx: &Context, doc: &mut Doc, edits: &mut Edit<'a>) -> bool {
     back.range = Range::point(landed[0]);
     back.others = landed[1..].iter().map(|at| Range::point(*at)).collect();
     let primary = back.range;
-    write(ctx, back);
+    write(session, back);
     doc.move_caret(primary.to().min(doc.len()), false);
     true
 }
 
 /// Remember the text of the insert session, so `.` can type it again.
-pub(crate) fn typed(ctx: &Context, text: &str) {
-    let mut helix = read(ctx);
+pub(crate) fn typed(session: &mut PlainSession, text: &str) {
+    let mut helix = read(session);
     if helix.mode != Mode::Insert {
         return;
     }
     if let Some((_, typed)) = &mut helix.last_insert {
         typed.push_str(text);
-        write(ctx, helix);
+        write(session, helix);
     }
 }
 
@@ -88,8 +88,8 @@ pub(crate) fn typed(ctx: &Context, text: &str) {
 ///
 /// hx keeps the insertion and replays it at the cursor, so one `A!Esc` followed by `.` gives `!!`
 /// on that line. The recording survives the replay, which is what makes `.` `.` `.` keep going.
-pub(crate) fn repeat(ctx: &Context, doc: &mut Doc) -> bool {
-    let helix = read(ctx);
+pub(crate) fn repeat(session: &mut PlainSession, doc: &mut Doc) -> bool {
+    let helix = read(session);
     let Some((kind, text)) = helix.last_insert.clone() else {
         return false;
     };
@@ -100,7 +100,7 @@ pub(crate) fn repeat(ctx: &Context, doc: &mut Doc) -> bool {
     // Entering the insert command moves the cursor the way the original key did (`A` goes to the
     // end of the line), and the text then lands through the same path a keystroke takes.
     super::helix_multi::apply(doc, super::helix_step::Step::Insert(kind), &mut state, &[]);
-    if !typing(ctx, doc, &text) {
+    if !typing(session, doc, &text) {
         let at = state.range.to().min(doc.len());
         let _ = doc.commit_current(&[TextEdit::new(at, at, text.as_str())]);
         state.range = Range::point(at + text.len());
@@ -110,28 +110,28 @@ pub(crate) fn repeat(ctx: &Context, doc: &mut Doc) -> bool {
         super::helix_multi::apply(doc, leave, &mut state, &[]);
     }
     state.last_insert = Some((kind, text));
-    write(ctx, state);
+    write(session, state);
     true
 }
 
 /// Type `text` at every selection.
-pub(crate) fn typing(ctx: &Context, doc: &mut Doc, text: &str) -> bool {
+pub(crate) fn typing(session: &mut PlainSession, doc: &mut Doc, text: &str) -> bool {
     // `Ctrl-r` asks for a register, and the character that follows names it: that character is
     // consumed as the name and the register's text is typed in its place, the way hx does it.
-    if super::helix_insert_keys::take_register(ctx) {
+    if super::helix_insert_keys::take_register(session) {
         let mut chars = text.chars();
         if let Some(name) = chars.next() {
-            super::helix_insert_keys::insert_register(ctx, doc, name);
+            super::helix_insert_keys::insert_register(session, doc, name);
             let rest: String = chars.collect();
             if rest.is_empty() {
                 return true;
             }
-            return typing(ctx, doc, &rest);
+            return typing(session, doc, &rest);
         }
         return true;
     }
     let text = text.to_owned();
-    each(ctx, doc, &mut |doc, at| {
+    each(session, doc, &mut |doc, at| {
         let at = at.min(doc.len());
         if std::env::var_os("SILENS_INSERT_LOG").is_some() {
             eprintln!("[insert] typing at={at} len={} text={text:?}", doc.len());
@@ -142,8 +142,8 @@ pub(crate) fn typing(ctx: &Context, doc: &mut Doc, text: &str) -> bool {
 }
 
 /// Backspace at every selection: the character before each cursor goes.
-pub(crate) fn backspace(ctx: &Context, doc: &mut Doc) -> bool {
-    each(ctx, doc, &mut |doc, at| {
+pub(crate) fn backspace(session: &mut PlainSession, doc: &mut Doc) -> bool {
+    each(session, doc, &mut |doc, at| {
         let at = at.min(doc.len());
         let start = doc.prev_char(at);
         if start == at {
@@ -155,8 +155,8 @@ pub(crate) fn backspace(ctx: &Context, doc: &mut Doc) -> bool {
 }
 
 /// Delete forward at every selection.
-pub(crate) fn delete(ctx: &Context, doc: &mut Doc) -> bool {
-    each(ctx, doc, &mut |doc, at| {
+pub(crate) fn delete(session: &mut PlainSession, doc: &mut Doc) -> bool {
+    each(session, doc, &mut |doc, at| {
         let at = at.min(doc.len());
         let end = doc.next_char(at);
         if end == at {
@@ -168,9 +168,9 @@ pub(crate) fn delete(ctx: &Context, doc: &mut Doc) -> bool {
 }
 
 /// A newline at every selection.
-pub(crate) fn enter(ctx: &Context, doc: &mut Doc, indent: Option<&str>) -> bool {
+pub(crate) fn enter(session: &mut PlainSession, doc: &mut Doc, indent: Option<&str>) -> bool {
     let unit = indent.unwrap_or("").to_owned();
-    each(ctx, doc, &mut |doc, at| {
+    each(session, doc, &mut |doc, at| {
         let at = at.min(doc.len());
         let mut inserted = String::from("\n");
         inserted.push_str(&unit);
@@ -180,11 +180,11 @@ pub(crate) fn enter(ctx: &Context, doc: &mut Doc, indent: Option<&str>) -> bool 
 }
 
 /// The indent unit, typed at every selection (`Shift-tab` in hx's insert mode).
-pub(crate) fn unit(ctx: &Context, doc: &mut Doc, indent: Option<&str>) -> bool {
+pub(crate) fn unit(session: &mut PlainSession, doc: &mut Doc, indent: Option<&str>) -> bool {
     // A file whose language has no say gets the same narrow step the indent commands use, so
     // `Shift-tab` and `>` cannot disagree about what a level is.
     let unit = indent.unwrap_or(super::helix_indent::unit_for(None)).to_owned();
-    at_every_selection(ctx, doc, &mut |doc, at| {
+    at_every_selection(session, doc, &mut |doc, at| {
         let at = at.min(doc.len());
         let _ = doc.commit_current(&[TextEdit::new(at, at, unit.as_str())]);
         Some((at, unit.len()))
@@ -196,11 +196,13 @@ pub(crate) fn unit(ctx: &Context, doc: &mut Doc, indent: Option<&str>) -> bool {
 /// `each` only serves the several-selection case, because that is where the position bookkeeping
 /// lives; a single selection edits straight at the document caret and leaves it where the edit
 /// landed.
-pub(crate) fn at_every_selection(ctx: &Context, doc: &mut Doc, edit: &mut Edit<'_>) -> bool {
-    if each(ctx, doc, edit) {
+pub(crate) fn at_every_selection(
+    session: &mut PlainSession, doc: &mut Doc, edit: &mut Edit<'_>,
+) -> bool {
+    if each(session, doc, edit) {
         return true;
     }
-    let helix = read(ctx);
+    let helix = read(session);
     if helix.mode != Mode::Insert {
         return false;
     }
@@ -212,7 +214,7 @@ pub(crate) fn at_every_selection(ctx: &Context, doc: &mut Doc, edit: &mut Edit<'
     let mut back = helix;
     back.range = Range::point(landed);
     back.others.clear();
-    write(ctx, back);
+    write(session, back);
     doc.move_caret(landed, false);
     true
 }
@@ -221,16 +223,18 @@ pub(crate) fn at_every_selection(ctx: &Context, doc: &mut Doc, edit: &mut Edit<'
 ///
 /// One selection falls through to the single-caret helpers, which keep the editor's own
 /// indentation rules; with several, the plain byte edit is what hx does at each range.
-pub(crate) fn key(ctx: &Context, doc: &mut Doc, key: egui::Key, indent: Option<&str>) -> bool {
+pub(crate) fn key(
+    session: &mut PlainSession, doc: &mut Doc, key: egui::Key, indent: Option<&str>,
+) -> bool {
     match key {
         egui::Key::Backspace => {
-            if !backspace(ctx, doc) {
+            if !backspace(session, doc) {
                 super::auto_pair::backspace(doc);
             }
             true
         }
         egui::Key::Delete => {
-            if !delete(ctx, doc) {
+            if !delete(session, doc) {
                 let (from, to) =
                     doc.selection().unwrap_or_else(|| (doc.caret(), doc.next_char(doc.caret())));
                 let _ = doc.commit_deleting(crate::text_edit::TextEdit::new(from, to, ""));
@@ -238,7 +242,7 @@ pub(crate) fn key(ctx: &Context, doc: &mut Doc, key: egui::Key, indent: Option<&
             true
         }
         egui::Key::Enter => {
-            if !enter(ctx, doc, indent) {
+            if !enter(session, doc, indent) {
                 super::auto_indent::enter(doc, indent);
             }
             true

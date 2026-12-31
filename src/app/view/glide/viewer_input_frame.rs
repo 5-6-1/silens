@@ -21,6 +21,14 @@ pub(crate) fn run(
     ui: &egui::Ui, doc: &mut Doc, id: usize, settings: &mut ViewSettings<'_>,
     geometry: &super::viewer_hit::Canvas, follow: bool, metrics: super::wrap::Metrics,
 ) -> Outcome {
+    // The session belongs to the tab's configuration instance; lend it to this frame and put
+    // it back before returning, so the rest of the frame can borrow `settings` freely.
+    let mut session = settings.session.take();
+    let helix_on = session.as_deref().is_some_and(super::helix_run::enabled);
+    let inserting = helix_on
+        && super::helix_state::frame_mode(session.as_deref()) == super::helix::Mode::Insert;
+    let follow_caret =
+        follow.then(|| doc.line_col(super::helix_state::frame_caret(session.as_deref(), doc)));
     let long = super::row_width::long_row(
         settings,
         doc,
@@ -28,7 +36,7 @@ pub(crate) fn run(
         geometry.last,
         metrics,
         geometry.x_offset,
-        follow.then(|| doc.line_col(super::helix_state::caret(ui.ctx(), doc))),
+        follow_caret,
     );
     let symbols = settings.symbols;
     let keywords = settings.keywords;
@@ -38,14 +46,15 @@ pub(crate) fn run(
     // completion, not the clipboard, so the event is taken here and the list is asked for.
     if settings.editable
         && settings.complete.is_some()
-        && super::helix_run::enabled(ui.ctx())
-        && super::helix_run::current_mode(ui.ctx()) == super::helix::Mode::Insert
+        && inserting
         && ui.input(|input| input.events.iter().any(|event| matches!(event, egui::Event::Cut)))
     {
         ui.ctx().input_mut(|input| {
             input.events.retain(|event| !matches!(event, egui::Event::Cut));
         });
-        super::helix_insert_keys::want_completion(ui.ctx());
+        if let Some(session) = session.as_deref_mut() {
+            super::helix_insert_keys::want_completion(session);
+        }
     }
     // While the list is open it owns Up/Down/Enter/Tab/Escape: taking the events out of the
     // frame is what stops Enter from breaking the line under a candidate.
@@ -63,32 +72,37 @@ pub(crate) fn run(
                 // ends is closed here, because `take_keys` removed the key from the frame and
                 // the translator (which usually closes the session) never sees it. Left open,
                 // the next typing joins the same undo step and one `u` takes back both.
-                super::helix_macro::record_escape(ui.ctx());
-                super::helix_run::leave_insert(ui.ctx());
+                if let Some(session) = session.as_deref_mut() {
+                    super::helix_macro::record_escape(session);
+                    super::helix_run::leave_insert(session);
+                }
                 doc.end_session();
             }
             super::complete_keys::Action::Nothing => {}
         }
     }
-    let applied = apply(
-        ui,
-        doc,
-        &crate::configure::plain::Frame {
-            canvas: crate::app::view::viewer_hit::Canvas { long, ..geometry.clone() },
-            editable: settings.editable,
-            block_enter: settings.block_enter,
-            indent: settings.indent,
-            attach_menu: crate::app::ui::context_menu::attach,
-        },
-        settings.mapping(),
-        id,
-    );
+    let applied = match session.as_deref_mut() {
+        Some(session) => apply(
+            ui,
+            session,
+            doc,
+            &crate::configure::plain::Frame {
+                canvas: crate::app::view::viewer_hit::Canvas { long, ..geometry.clone() },
+                editable: settings.editable,
+                block_enter: settings.block_enter,
+                indent: settings.indent,
+                attach_menu: crate::app::ui::context_menu::attach,
+            },
+            settings.mapping(),
+            id,
+        ),
+        None => Applied::default(),
+    };
     // Typing does not come back through `Applied`: the keyboard handler writes into the model
     // and nothing reports it. The model's own flag is the one honest answer, and it is taken
     // here so both the list and the dirty check see the same frame.
     let mut applied = applied;
-    let request =
-        crate::configure::plain::session::with(ui.ctx(), |session| session.history_request.take());
+    let request = session.as_deref_mut().and_then(|session| session.history_request.take());
     if let Some(undo) = request {
         applied.menu = Some(if undo { crate::Action::Undo } else { crate::Action::Redo });
     }
@@ -102,8 +116,7 @@ pub(crate) fn run(
     // next keystroke.
     // hx opens no completion list in normal or select mode: `d` there deletes a selection, and a
     // list of words nobody is typing is noise. The list belongs to Insert mode only.
-    let composing = !super::helix_run::enabled(ui.ctx())
-        || super::helix_run::current_mode(ui.ctx()) == super::helix::Mode::Insert;
+    let composing = !helix_on || inserting;
     if settings.editable
         && composing
         && let Some(popup) = settings.complete.as_deref_mut()
@@ -111,7 +124,7 @@ pub(crate) fn run(
         if popup.open && !popup.still_covers(doc) {
             popup.close();
         }
-        let asked = super::complete_keys::asked(ui);
+        let asked = super::complete_keys::asked(ui, session.as_deref_mut());
         // Undo and redo move text the reader did not type. A list opened by them is a list
         // about a word nobody just wrote, so that frame closes it instead of offering one.
         if popup.suppressed {
@@ -121,5 +134,6 @@ pub(crate) fn run(
             super::complete::offer(popup, doc, symbols.iter().map(String::as_str), keywords, asked);
         }
     }
+    settings.session = session;
     Outcome { applied, long }
 }

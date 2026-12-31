@@ -77,6 +77,7 @@ fn a_table_types_with_the_ordinary_keys_whatever_the_setting_says() {
     );
     // The strip follows the same answer, so it names no mode over a table.
     let ctx = egui::Context::default();
+    app.ensure_instance();
     for _ in 0..3 {
         crate::test_frame::run(
             &ctx,
@@ -90,7 +91,10 @@ fn a_table_types_with_the_ordinary_keys_whatever_the_setting_says() {
             |ui| app.frame_body(ui),
         );
     }
-    assert!(!crate::app::helix_run::enabled(&ctx), "the mode is off over a table");
+    assert!(
+        !crate::app::helix_run::enabled(app.session().expect("session")),
+        "the mode is off over a table"
+    );
 }
 
 /// Under 默认 the same setting puts the mode back in charge, so the gate is the configuration's and

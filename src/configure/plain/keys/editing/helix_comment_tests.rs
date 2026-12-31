@@ -66,22 +66,22 @@ fn a_line_that_is_only_whitespace_has_no_text_byte() {
 
 #[test]
 fn a_published_token_comments_the_lines_the_selection_covers() {
-    let ctx = egui::Context::default();
-    super::publish(&ctx, Some(std::path::Path::new("a.rs")));
+    let mut session = crate::configure::plain::session::PlainSession::default();
+    super::publish(&mut session, Some(std::path::Path::new("a.rs")));
     let mut doc = Doc::new("one\ntwo\n".to_owned());
     let mut helix = crate::app::helix::Helix::default();
     helix.range = Range::new(0, 7);
-    assert!(super::keys(&ctx, &mut doc, &mut helix));
+    assert!(super::keys(&session, &mut doc, &mut helix));
     assert_eq!(doc.bytes_in(0, doc.len()), "// one\n// two\n");
 }
 
 #[test]
 fn a_file_without_a_known_name_gets_hxs_default_token() {
-    let ctx = egui::Context::default();
+    let session = crate::configure::plain::session::PlainSession::default();
     // No published token at all: the untitled tab's case. hx comments a buffer with no language
     // with `DEFAULT_COMMENT_TOKEN`, which is `#`, so the line does get commented.
     let mut doc = Doc::new("one\n".to_owned());
     let mut helix = crate::app::helix::Helix::default();
-    assert!(super::keys(&ctx, &mut doc, &mut helix));
+    assert!(super::keys(&session, &mut doc, &mut helix));
     assert_eq!(doc.bytes_in(0, doc.len()), "# one\n");
 }

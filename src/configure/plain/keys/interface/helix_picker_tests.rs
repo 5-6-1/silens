@@ -10,49 +10,51 @@ fn tree(root: &std::path::Path) -> PathBuf {
     root.to_path_buf()
 }
 
-fn press(ctx: &egui::Context, typed: &str) -> Option<bool> {
+fn press(
+    session: &mut crate::configure::plain::session::PlainSession, typed: &str,
+) -> Option<bool> {
     let chars: Vec<char> = typed.chars().collect();
-    helix_picker::keys(ctx, &chars, false, false, false)
+    helix_picker::keys(session, &chars, false, false, false)
 }
 
 #[test]
 fn typing_narrows_the_list_and_enter_hands_back_the_path() {
-    let ctx = egui::Context::default();
+    let mut session = crate::configure::plain::session::PlainSession::default();
     let root = tree(&std::env::temp_dir().join("jo-picker-narrows"));
-    helix_picker::open(&ctx, root.clone());
-    assert!(helix_picker::is_open(&ctx));
-    assert_eq!(helix_picker::prompt(&ctx).as_deref(), Some("file:"));
-    press(&ctx, "be");
-    assert_eq!(helix_picker::prompt(&ctx).as_deref(), Some("file:be"));
-    assert_eq!(helix_picker::keys(&ctx, &[], true, false, false), Some(false));
-    assert!(!helix_picker::is_open(&ctx));
-    assert_eq!(helix_picker::take(&ctx), Some(root.join("beta.txt")));
+    helix_picker::open(&mut session, root.clone());
+    assert!(helix_picker::is_open(&session));
+    assert_eq!(helix_picker::prompt(&session).as_deref(), Some("file:"));
+    press(&mut session, "be");
+    assert_eq!(helix_picker::prompt(&session).as_deref(), Some("file:be"));
+    assert_eq!(helix_picker::keys(&mut session, &[], true, false, false), Some(false));
+    assert!(!helix_picker::is_open(&session));
+    assert_eq!(helix_picker::take(&mut session), Some(root.join("beta.txt")));
     // The choice is handed over once.
-    assert_eq!(helix_picker::take(&ctx), None);
+    assert_eq!(helix_picker::take(&mut session), None);
 }
 
 #[test]
 fn escape_closes_without_choosing() {
-    let ctx = egui::Context::default();
+    let mut session = crate::configure::plain::session::PlainSession::default();
     let root = tree(&std::env::temp_dir().join("jo-picker-escape"));
-    helix_picker::open(&ctx, root);
-    assert_eq!(helix_picker::keys(&ctx, &[], false, false, true), Some(false));
-    assert!(!helix_picker::is_open(&ctx));
-    assert_eq!(helix_picker::take(&ctx), None);
+    helix_picker::open(&mut session, root);
+    assert_eq!(helix_picker::keys(&mut session, &[], false, false, true), Some(false));
+    assert!(!helix_picker::is_open(&session));
+    assert_eq!(helix_picker::take(&mut session), None);
 }
 
 #[test]
 fn a_backspace_widens_the_list_again() {
-    let ctx = egui::Context::default();
+    let mut session = crate::configure::plain::session::PlainSession::default();
     let root = tree(&std::env::temp_dir().join("jo-picker-backspace"));
-    helix_picker::open(&ctx, root);
-    press(&ctx, "zz");
-    assert_eq!(helix_picker::prompt(&ctx).as_deref(), Some("file:zz"));
+    helix_picker::open(&mut session, root);
+    press(&mut session, "zz");
+    assert_eq!(helix_picker::prompt(&session).as_deref(), Some("file:zz"));
     // Nothing matches, so Enter keeps the picker up with nothing chosen.
-    assert_eq!(helix_picker::keys(&ctx, &[], true, false, false), Some(false));
-    assert_eq!(helix_picker::take(&ctx), None);
-    helix_picker::open(&ctx, tree(&std::env::temp_dir().join("jo-picker-backspace")));
-    press(&ctx, "al");
-    helix_picker::keys(&ctx, &[], false, true, false);
-    assert_eq!(helix_picker::prompt(&ctx).as_deref(), Some("file:a"));
+    assert_eq!(helix_picker::keys(&mut session, &[], true, false, false), Some(false));
+    assert_eq!(helix_picker::take(&mut session), None);
+    helix_picker::open(&mut session, tree(&std::env::temp_dir().join("jo-picker-backspace")));
+    press(&mut session, "al");
+    helix_picker::keys(&mut session, &[], false, true, false);
+    assert_eq!(helix_picker::prompt(&session).as_deref(), Some("file:a"));
 }

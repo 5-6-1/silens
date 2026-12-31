@@ -75,6 +75,8 @@ pub(crate) mod helix_regex;
 pub(crate) mod helix_register;
 #[path = "chords/helix_repeat.rs"]
 pub(crate) mod helix_repeat;
+#[path = "core/helix_rest.rs"]
+mod helix_rest;
 #[path = "core/helix_run.rs"]
 pub(crate) mod helix_run;
 #[path = "chords/helix_run_chords.rs"]

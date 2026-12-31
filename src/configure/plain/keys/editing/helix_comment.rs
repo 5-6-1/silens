@@ -25,7 +25,7 @@ use std::path::Path;
 
 use super::doc::Doc;
 use super::helix::{Helix, Range};
-use crate::configure::plain::session;
+use crate::configure::plain::session::PlainSession;
 
 /// hx's `DEFAULT_COMMENT_TOKEN`, used when the file's extension is unknown or absent.
 const DEFAULT_TOKEN: &str = "#";
@@ -46,13 +46,13 @@ fn token_for(path: Option<&Path>) -> &'static str {
 }
 
 /// Publish the active tab's token so the translator, which only sees the document, can comment.
-pub(crate) fn publish(ctx: &egui::Context, path: Option<&Path>) {
+pub(crate) fn publish(session: &mut PlainSession, path: Option<&Path>) {
     let token = token_for(path);
-    session::with(ctx, |session| session.comment_token = Some(token));
+    session.comment_token = Some(token);
 }
 
-fn token(ctx: &egui::Context) -> &'static str {
-    session::with(ctx, |session| session.comment_token).unwrap_or(DEFAULT_TOKEN)
+fn token(session: &PlainSession) -> &'static str {
+    session.comment_token.unwrap_or(DEFAULT_TOKEN)
 }
 
 /// One edit: where, how many bytes it replaces, and what it puts there.
@@ -146,8 +146,8 @@ fn first_non_whitespace(text: &str) -> Option<usize> {
 }
 
 /// `Ctrl-c` / `Alt-c`: comment out the lines the selections cover, or take the comments back.
-pub(crate) fn keys(ctx: &egui::Context, doc: &mut Doc, helix: &mut Helix) -> bool {
-    let token = token(ctx);
+pub(crate) fn keys(session: &PlainSession, doc: &mut Doc, helix: &mut Helix) -> bool {
+    let token = token(session);
     let mut ranges = Vec::with_capacity(helix.others.len() + 1);
     ranges.push(helix.range);
     ranges.extend(helix.others.iter().copied());

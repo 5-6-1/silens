@@ -165,13 +165,13 @@ fn formatting_names_the_selection_only_when_there_is_one() {
 }
 
 #[test]
-fn semantic_menu_availability_lives_in_the_installed_session() {
-    let ctx = egui::Context::default();
-    super::publish(&ctx, super::SemanticMenu { ready: true, has_selection: true });
-    let published = super::semantic_state(&ctx);
+fn semantic_menu_availability_lives_in_the_plain_session() {
+    let mut session = crate::configure::plain::session::PlainSession::default();
+    super::publish(&mut session, super::SemanticMenu { ready: true, has_selection: true });
+    let published = super::semantic_state(&session);
     assert!(published.ready && published.has_selection);
 
-    crate::configure::plain::session::install(&ctx, Default::default());
-    let fresh = super::semantic_state(&ctx);
+    let fresh = crate::configure::plain::session::PlainSession::default();
+    let fresh = super::semantic_state(&fresh);
     assert!(!fresh.ready && !fresh.has_selection, "another tab starts with no language rows");
 }

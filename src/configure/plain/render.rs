@@ -1,20 +1,15 @@
-//! The plain body's renderer instance: it owns the plain key layer's session handle.
+//! The plain body's renderer instance.
 //!
 //! The text pixels are painted by the shell's shared text body, which the shell chooses for any
-//! renderer whose `wants_text_body` answers true. This instance keeps the session that body's key
-//! handlers read, for the whole life of the tab's configuration.
+//! renderer whose `wants_text_body` answers true. The key layer's state belongs to the tab's
+//! configuration instance next to this renderer, not to the renderer itself.
 
 use egui::Ui;
 
-use crate::configure::plain::session::SharedSession;
 use crate::configure::{Render, View};
 
 #[derive(Default)]
-pub(crate) struct PlainRender {
-    /// The plain key layer's state: cursors beyond the buffer's own, prompts, registers and view
-    /// requests. The handle stays in this instance; the shell captures it once at creation.
-    pub(crate) session: SharedSession,
-}
+pub(crate) struct PlainRender;
 
 impl Render for PlainRender {
     fn draw(&mut self, _ui: &mut Ui, _view: &mut View<'_>) {

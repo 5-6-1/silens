@@ -22,7 +22,8 @@ pub(crate) fn hscroll(
     if settings.wrap_enabled {
         return x_offset;
     }
-    let at = super::helix_state::caret(ui.ctx(), doc).max(caret.min(doc.len()));
+    let at =
+        super::helix_state::frame_caret(settings.session.as_deref(), doc).max(caret.min(doc.len()));
     let wanted = caret_x(
         ui,
         doc,
@@ -46,7 +47,7 @@ pub(crate) fn caret(
     // and there is no special case for linewise ranges. The helix range is the only thing that
     // knows the direction, so ask it — reading the document's own selection back lost the
     // direction (`sync` mirrors a reverse range in document order) and put the block one cell off.
-    let cursor = super::helix_state::caret(ui.ctx(), doc);
+    let cursor = super::helix_state::frame_caret(settings.session.as_deref(), doc);
     let (line, column) = doc.line_col(cursor);
     let origin = super::viewer_cues::Origin { gutter: place.gutter, x_offset: place.x_offset };
     let x = caret_x(ui, doc, cursor, settings, long, origin, font);
@@ -86,7 +87,7 @@ pub(crate) fn caret(
             super::coords::Column::of(column),
         );
         let y = place.row_y(visual);
-        let block = super::helix_run::block_caret(ui.ctx());
+        let block = super::helix_state::frame_block_caret(settings.session.as_deref());
         let next = doc.next_char(cursor);
         let glyph = if next == cursor {
             0.0
@@ -117,7 +118,7 @@ pub(crate) fn caret(
         }
         // The extra selections `C` and `s` make are real: hx draws one block per range, so the
         // reader can see how many cursors a command will act on.
-        for range in super::helix_run::others(ui.ctx(), doc) {
+        for range in super::helix_state::frame_others(settings.session.as_deref(), doc) {
             let at = range.cursor(doc);
             let (line, column) = doc.line_col(at);
             let visual = settings.mapping().visual_of_doc(

@@ -13,57 +13,58 @@
 use super::doc::Doc;
 use super::helix::Range;
 use super::helix_word::{WordMotionTarget, word_move};
+use crate::configure::plain::session::PlainSession;
 use crate::text_edit::TextEdit;
-use egui::{Context, Key, Modifiers};
+use egui::{Key, Modifiers};
 
 /// Handle one of hx's insert-mode keys, and say whether it was one.
 pub(crate) fn chord(
-    ctx: &Context, doc: &mut Doc, key: Key, modifiers: Modifiers, indent: Option<&str>,
+    session: &mut PlainSession, doc: &mut Doc, key: Key, modifiers: Modifiers, indent: Option<&str>,
 ) -> bool {
     // On Windows a Ctrl chord carries both flags (egui-winit maps `command` to ctrl), so either
     // spelling means the chord.
     let ctrl = modifiers.ctrl || modifiers.command;
     match key {
         // `Ctrl-w` / `Alt-backspace`: delete the word before the cursor.
-        Key::W if ctrl => word_backward(ctx, doc),
-        Key::Backspace if modifiers.alt => word_backward(ctx, doc),
+        Key::W if ctrl => word_backward(session, doc),
+        Key::Backspace if modifiers.alt => word_backward(session, doc),
         // `Alt-d` / `Alt-delete`: delete the word after it.
-        Key::D if modifiers.alt => word_forward(ctx, doc),
-        Key::Delete if modifiers.alt => word_forward(ctx, doc),
+        Key::D if modifiers.alt => word_forward(session, doc),
+        Key::Delete if modifiers.alt => word_forward(session, doc),
         // `Ctrl-u`: kill back to the first non-blank, or to the line start when already there.
-        Key::U if ctrl => kill_to_line_start(ctx, doc),
+        Key::U if ctrl => kill_to_line_start(session, doc),
         // `Ctrl-k`: kill forward to the line end, or take the break when already on it.
-        Key::K if ctrl => kill_to_line_end(ctx, doc),
+        Key::K if ctrl => kill_to_line_end(session, doc),
         // `Ctrl-h` / `Shift-backspace`: one character back (`backspace` in hx's table).
-        Key::H if ctrl => char_backward(ctx, doc),
-        Key::Backspace if modifiers.shift => char_backward(ctx, doc),
+        Key::H if ctrl => char_backward(session, doc),
+        Key::Backspace if modifiers.shift => char_backward(session, doc),
         // `Ctrl-d`: one character forward (`del` in hx's table).
-        Key::D if ctrl => char_forward(ctx, doc),
+        Key::D if ctrl => char_forward(session, doc),
         // `Ctrl-j`: a newline, exactly what `ret` does.
-        Key::J if ctrl => newline(ctx, doc, indent),
+        Key::J if ctrl => newline(session, doc, indent),
         // `Ctrl-r`: the next character names a register, whose text is typed instead.
         Key::R if ctrl => {
-            want_register(ctx);
+            want_register(session);
             true
         }
         // `Ctrl-x`: hx asks a language server. This port has none, so the nearest honest answer
         // is its own list of the words the file already uses (`super::complete`).
         Key::X if ctrl => {
-            want_completion(ctx);
+            want_completion(session);
             true
         }
         // `Ctrl-s`: close the undo group, so the next `u` stops here instead of at `esc`.
         Key::S if ctrl => checkpoint(doc),
         // `tab` and `Shift-tab` are both `insert_tab` in hx's table (a `tab` runs `smart_tab`,
         // whose default mode ends in `insert_tab`): the indent unit, typed at every cursor.
-        Key::Tab => super::helix_insert::unit(ctx, doc, indent),
+        Key::Tab => super::helix_insert::unit(session, doc, indent),
         _ => false,
     }
 }
 
 /// `delete_word_backward`: the word before the cursor goes.
-fn word_backward(ctx: &Context, doc: &mut Doc) -> bool {
-    super::helix_insert::at_every_selection(ctx, doc, &mut |doc, at| {
+fn word_backward(session: &mut PlainSession, doc: &mut Doc) -> bool {
+    super::helix_insert::at_every_selection(session, doc, &mut |doc, at| {
         let at = at.min(doc.len());
         let moved = word_move(doc, Range::point(at), 1, WordMotionTarget::PrevWordStart);
         let mut start = moved.from();
@@ -83,8 +84,8 @@ fn word_backward(ctx: &Context, doc: &mut Doc) -> bool {
 }
 
 /// `delete_word_forward`: the word after the cursor goes.
-fn word_forward(ctx: &Context, doc: &mut Doc) -> bool {
-    super::helix_insert::at_every_selection(ctx, doc, &mut |doc, at| {
+fn word_forward(session: &mut PlainSession, doc: &mut Doc) -> bool {
+    super::helix_insert::at_every_selection(session, doc, &mut |doc, at| {
         let at = at.min(doc.len());
         let end = word_move(doc, Range::point(at), 1, WordMotionTarget::NextWordEnd).to();
         if end <= at {
@@ -96,8 +97,8 @@ fn word_forward(ctx: &Context, doc: &mut Doc) -> bool {
 }
 
 /// `kill_to_line_start`, following hx branch by branch.
-fn kill_to_line_start(ctx: &Context, doc: &mut Doc) -> bool {
-    super::helix_insert::at_every_selection(ctx, doc, &mut |doc, at| {
+fn kill_to_line_start(session: &mut PlainSession, doc: &mut Doc) -> bool {
+    super::helix_insert::at_every_selection(session, doc, &mut |doc, at| {
         let at = at.min(doc.len());
         let (line, _) = doc.line_col(at);
         let first = doc.index_of(line, 0);
@@ -121,8 +122,8 @@ fn kill_to_line_start(ctx: &Context, doc: &mut Doc) -> bool {
 }
 
 /// `kill_to_line_end`: forward to the line end, and the break itself when already there.
-fn kill_to_line_end(ctx: &Context, doc: &mut Doc) -> bool {
-    super::helix_insert::at_every_selection(ctx, doc, &mut |doc, at| {
+fn kill_to_line_end(session: &mut PlainSession, doc: &mut Doc) -> bool {
+    super::helix_insert::at_every_selection(session, doc, &mut |doc, at| {
         let at = at.min(doc.len());
         let (line, _) = doc.line_col(at);
         let width = doc.line_text(line).chars().count();
@@ -137,8 +138,8 @@ fn kill_to_line_end(ctx: &Context, doc: &mut Doc) -> bool {
     })
 }
 
-fn char_backward(ctx: &Context, doc: &mut Doc) -> bool {
-    super::helix_insert::at_every_selection(ctx, doc, &mut |doc, at| {
+fn char_backward(session: &mut PlainSession, doc: &mut Doc) -> bool {
+    super::helix_insert::at_every_selection(session, doc, &mut |doc, at| {
         let at = at.min(doc.len());
         let start = doc.prev_char(at);
         if start >= at {
@@ -149,8 +150,8 @@ fn char_backward(ctx: &Context, doc: &mut Doc) -> bool {
     })
 }
 
-fn char_forward(ctx: &Context, doc: &mut Doc) -> bool {
-    super::helix_insert::at_every_selection(ctx, doc, &mut |doc, at| {
+fn char_forward(session: &mut PlainSession, doc: &mut Doc) -> bool {
+    super::helix_insert::at_every_selection(session, doc, &mut |doc, at| {
         let at = at.min(doc.len());
         let end = doc.next_char(at);
         if end <= at {
@@ -161,48 +162,44 @@ fn char_forward(ctx: &Context, doc: &mut Doc) -> bool {
     })
 }
 
-fn newline(ctx: &Context, doc: &mut Doc, indent: Option<&str>) -> bool {
-    if !super::helix_insert::enter(ctx, doc, indent) {
+fn newline(session: &mut PlainSession, doc: &mut Doc, indent: Option<&str>) -> bool {
+    if !super::helix_insert::enter(session, doc, indent) {
         super::auto_indent::enter(doc, indent);
     }
     true
 }
 
-fn want_register(ctx: &Context) {
-    crate::configure::plain::session::with(ctx, |session| session.wants_register = true);
+fn want_register(session: &mut PlainSession) {
+    session.wants_register = true;
 }
 
 /// Was `Ctrl-r` pressed since the last character? Clears the flag either way.
-pub(crate) fn take_register(ctx: &Context) -> bool {
-    crate::configure::plain::session::with(ctx, |session| {
-        std::mem::take(&mut session.wants_register)
-    })
+pub(crate) fn take_register(session: &mut PlainSession) -> bool {
+    std::mem::take(&mut session.wants_register)
 }
 
 /// Ask for the completion list on this frame, from a key the chord table did not see.
-pub(crate) fn want_completion(ctx: &Context) {
-    crate::configure::plain::session::with(ctx, |session| session.wants_completion = true);
+pub(crate) fn want_completion(session: &mut PlainSession) {
+    session.wants_completion = true;
 }
 
 /// Was `Ctrl-x` pressed this frame? Clears the flag either way.
-pub(crate) fn take_completion(ctx: &Context) -> bool {
-    crate::configure::plain::session::with(ctx, |session| {
-        std::mem::take(&mut session.wants_completion)
-    })
+pub(crate) fn take_completion(session: &mut PlainSession) -> bool {
+    std::mem::take(&mut session.wants_completion)
 }
 
 /// `insert_register`: type what `name` holds at every cursor. hx reads the register and inserts
 /// its text; an empty register inserts nothing, and the character that named it is not typed.
-pub(crate) fn insert_register(ctx: &Context, doc: &mut Doc, name: char) -> bool {
-    let registers = super::helix_register::read_state(ctx);
-    let state = super::helix_run::state(ctx);
+pub(crate) fn insert_register(session: &mut PlainSession, doc: &mut Doc, name: char) -> bool {
+    let registers = super::helix_register::read_state(session);
+    let state = super::helix_run::state(session);
     let text = registers.values(name, doc, &state).join("\n");
     if text.is_empty() {
         // hx's `insert_register` inserts nothing for an empty register, and the naming character
         // is still consumed, not typed.
         return true;
     }
-    let _ = super::helix_insert::at_every_selection(ctx, doc, &mut |doc, at| {
+    let _ = super::helix_insert::at_every_selection(session, doc, &mut |doc, at| {
         let at = at.min(doc.len());
         let _ = doc.commit_current(&[TextEdit::new(at, at, text.as_str())]);
         Some((at, text.len()))

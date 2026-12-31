@@ -118,13 +118,6 @@ pub trait Identity: Send + Sync {
 #[allow(dead_code)]
 pub trait RenderConfigure: Identity {
     fn render(&self, t: &Document) -> Option<Box<dyn Render>>;
-    /// Create a renderer together with the key-session handle it owns. Configurations with no
-    /// plain body leave the default empty handle; the shell never asks a renderer for it later.
-    fn render_with_session(
-        &self, t: &Document,
-    ) -> Option<(Box<dyn Render>, crate::configure::plain::session::SharedSession)> {
-        Some((self.render(t)?, crate::configure::plain::session::empty()))
-    }
     /// The text a renderer presents, when it presents text at all.
     fn text<'a>(&self, doc: &'a Document) -> Option<&'a str> {
         match doc.data() {

@@ -123,6 +123,9 @@ mod gui_wrap_tests;
 mod gui_helix_menu_tests;
 
 #[cfg(test)]
+#[path = "chrome/gui_status_prompt_tests.rs"]
+mod gui_status_prompt_tests;
+#[cfg(test)]
 #[path = "chrome/gui_status_tests.rs"]
 mod gui_status_tests;
 

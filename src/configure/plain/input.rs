@@ -23,8 +23,8 @@ pub(super) fn shows_text_cursor(over_the_text: bool, held: bool, in_gutter: bool
 
 /// Whether a selection is being dragged right now: the frame then keeps the I-beam even on passes
 /// that never reach the body (each pass has its own platform output, so a skipped body blinked).
-pub(crate) fn dragging_text(ctx: &egui::Context) -> bool {
-    super::session::with(ctx, |session| session.text_drag)
+pub(crate) fn dragging_text(session: &super::session::PlainSession) -> bool {
+    session.text_drag
 }
 pub(crate) use super::ime;
 
@@ -65,8 +65,8 @@ pub(crate) fn clipboard(ui: &egui::Ui, doc: &mut Doc, editable: bool) -> bool {
 
 /// Apply this frame's keyboard input to the document. Returns whether it changed.
 pub(crate) fn keyboard(
-    ui: &egui::Ui, doc: &mut Doc, row_h: f32, block_enter: bool, editable: bool,
-    indent: Option<&str>,
+    ui: &egui::Ui, session: &mut super::session::PlainSession, doc: &mut Doc, row_h: f32,
+    block_enter: bool, editable: bool, indent: Option<&str>,
 ) -> bool {
     let mut changed = false;
     let (texts, keys, modifiers, page) = ui.input(|input| {
@@ -99,9 +99,9 @@ pub(crate) fn keyboard(
     }
     // Decide before feeding (the key that switches to inserting must not also be typed): in
     // normal mode the translator owns the keys, in insert mode it only watches for Escape.
-    if helix_run::enabled(ui.ctx()) {
-        let normal = helix_run::modal(ui.ctx());
-        changed |= helix_run::keys(ui, doc);
+    if helix_run::enabled(session) {
+        let normal = helix_run::modal(session);
+        changed |= helix_run::keys(ui.ctx(), session, doc);
         if normal {
             // hx's `C-b`/`C-f` page the cursor, `C-u`/`C-d` half a page.
             changed |= helix_page::keys(ui, doc, page);
@@ -133,15 +133,15 @@ pub(crate) fn keyboard(
             let done = multi::type_text(doc, &text);
             // hx types at every selection; with one selection this falls through to the ordinary
             // single-caret path, which is what the rest of the editor expects.
-            if !done && !helix_insert::typing(ui.ctx(), doc, &text) {
+            if !done && !helix_insert::typing(session, doc, &text) {
                 // A closing bracket typed at the margin gives one level back before it lands.
                 auto_indent::before_typing(doc, &text, indent);
                 auto_pair::type_text(doc, &text);
             }
             // `.` types this again, so it has to be remembered while insert mode is open.
-            helix_insert::typed(ui.ctx(), &text);
+            helix_insert::typed(session, &text);
             // A recording keeps the same characters, so a replayed `c …` types them again.
-            helix_macro::record_text(ui.ctx(), &text);
+            helix_macro::record_text(session, &text);
             changed = true;
         }
     }
@@ -155,15 +155,15 @@ pub(crate) fn keyboard(
         // `Ctrl-w` deletes a word instead of closing the window, `Ctrl-d` deletes a character
         // instead of paging. Read before the classic `command` skip for exactly that reason.
         let chord_claimed = editable
-            && helix_run::current_mode(ui.ctx()) == helix::Mode::Insert
-            && helix_insert_keys::chord(ui.ctx(), doc, key, spelled, indent);
+            && helix_run::current_mode(session) == helix::Mode::Insert
+            && helix_insert_keys::chord(session, doc, key, spelled, indent);
         // `Ctrl-d` takes the next occurrence of what is selected, once the table is not hx's. The
         // chord is read off the key itself: a test's frame carries no `ModifiersChanged`, and the
         // window's own table has no other use for this chord.
         let select_next = key == egui::Key::D
             && (spelled.command || modifiers.command)
             && editable
-            && !helix_run::enabled(ui.ctx());
+            && !helix_run::enabled(session);
         match super::key_route::key_route(chord_claimed, select_next, modifiers.command) {
             super::key_route::KeyRoute::HelixChord => {
                 changed = true;
@@ -196,11 +196,11 @@ pub(crate) fn keyboard(
                 if many {
                     changed = true;
                 } else {
-                    changed |= helix_insert::key(ui.ctx(), doc, key, indent);
+                    changed |= helix_insert::key(session, doc, key, indent);
                 }
             }
             egui::Key::Enter if !block_enter && editable => {
-                if !multi::enter(doc) && !helix_insert::enter(ui.ctx(), doc, indent) {
+                if !multi::enter(doc) && !helix_insert::enter(session, doc, indent) {
                     auto_indent::enter(doc, indent);
                 }
                 changed = true;
@@ -239,7 +239,7 @@ pub(crate) fn keyboard(
     }
     // Insert-mode edits move the buffer's caret; publishing it here keeps the one selection the
     // drawing side reads saying exactly what the buffer says, so the block cannot freeze.
-    helix_run::publish_caret(ui.ctx(), doc);
+    helix_run::publish_caret(session, doc);
     changed
 }
 

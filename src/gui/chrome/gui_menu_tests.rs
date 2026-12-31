@@ -154,14 +154,13 @@ fn the_help_sheet_lists_the_keys_the_code_answers() {
 fn the_strip_says_which_mode_the_keys_are_in() {
     fn strip_words(app: &mut crate::App) -> Vec<String> {
         let ctx = egui::Context::default();
+        app.ensure_instance();
+        let helix = app.settings.key_mode == crate::settings::KeyMode::Helix;
         let input = egui::RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 700.0))),
             ..Default::default()
         };
-        crate::app::helix_run::publish(
-            &ctx,
-            app.settings.key_mode == crate::settings::KeyMode::Helix,
-        );
+        crate::app::helix_run::publish(app.session_mut().expect("a mode session"), helix);
         let output = crate::test_frame::run(&ctx, input, |ui| {
             let rect = ui.max_rect();
             app.status_strip(ui.ctx(), rect);
@@ -176,7 +175,7 @@ fn the_strip_says_which_mode_the_keys_are_in() {
             .collect()
     }
 
-    let mut app = crate::App::new();
+    let mut app = crate::gui::harness::app_with("");
     app.settings.key_mode = crate::settings::KeyMode::Normal;
     assert!(!strip_words(&mut app).iter().any(|word| word == "NOR"));
     app.settings.key_mode = crate::settings::KeyMode::Helix;

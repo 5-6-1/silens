@@ -5,13 +5,18 @@ use crate::Action;
 
 pub(crate) use crate::configure::plain::session::SemanticMenu;
 
-pub(crate) fn semantic_state(ctx: &egui::Context) -> SemanticMenu {
-    crate::configure::plain::session::with(ctx, |session| session.lsp_menu)
+#[cfg(test)]
+pub(crate) fn semantic_state(
+    session: &crate::configure::plain::session::PlainSession,
+) -> SemanticMenu {
+    session.lsp_menu
 }
 
 /// Publish this frame's availability before the editor is painted.
-pub(crate) fn publish(ctx: &egui::Context, state: SemanticMenu) {
-    crate::configure::plain::session::with(ctx, |session| session.lsp_menu = state);
+pub(crate) fn publish(
+    session: &mut crate::configure::plain::session::PlainSession, state: SemanticMenu,
+) {
+    session.lsp_menu = state;
 }
 
 /// Reading and navigation: where a symbol comes from and where it is used.

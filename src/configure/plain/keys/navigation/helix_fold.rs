@@ -5,34 +5,36 @@
 //! uses for buffers (`helix_tabs.rs`).
 use crate::configure::plain::keys::helix_apply::Done;
 use crate::configure::plain::keys::helix_step::Step;
-use crate::configure::plain::session;
+use crate::configure::plain::session::PlainSession;
 use crate::fold_op::FoldOp;
 
 /// Parks the fold the keys asked for.
-pub(crate) fn request(ctx: &egui::Context, op: FoldOp) {
-    session::with(ctx, |session| session.fold_request = Some(op));
+pub(crate) fn request(session: &mut PlainSession, op: FoldOp) {
+    session.fold_request = Some(op);
 }
 
 /// Takes the parked fold, once.
-pub(crate) fn take(ctx: &egui::Context) -> Option<FoldOp> {
-    session::with(ctx, |session| session.fold_request.take())
+pub(crate) fn take(session: &mut PlainSession) -> Option<FoldOp> {
+    session.fold_request.take()
 }
 
 /// The steps the window carries out itself, before the document ever sees them.
 ///
 /// `z j` / `z k` move the view and the `z` fold keys move the folds; neither touches the text, so
 /// they are spent here and the document is left alone. `None` means "not mine, pass it on".
-pub(crate) fn window_step(ctx: &egui::Context, step: Step) -> Option<Done> {
+pub(crate) fn window_step(
+    ctx: &egui::Context, session: &mut PlainSession, step: Step,
+) -> Option<Done> {
     match step {
         Step::ScrollView(rows) => {
             if rows != 0 {
-                crate::configure::plain::session::ask_scroll_rows(ctx, rows as f32);
+                crate::configure::plain::session::ask_scroll_rows(session, rows as f32);
                 ctx.request_repaint();
             }
             Some(Done::default())
         }
         Step::Fold(op) => {
-            request(ctx, op);
+            request(session, op);
             ctx.request_repaint();
             Some(Done::default())
         }

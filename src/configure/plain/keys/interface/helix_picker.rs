@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use egui::{Align2, Id, Order, vec2};
 
-use crate::configure::plain::session;
+use crate::configure::plain::session::PlainSession;
 use crate::theme;
 
 /// One file the picker offers.
@@ -72,37 +72,37 @@ fn list(root: &Path) -> Vec<Entry> {
     entries
 }
 
-fn read(ctx: &egui::Context) -> Option<Picker> {
-    session::with(ctx, |session| session.picker.clone())
+fn read(session: &PlainSession) -> Option<Picker> {
+    session.picker.clone()
 }
 
-fn write(ctx: &egui::Context, picker: Option<Picker>) {
-    session::with(ctx, |session| session.picker = picker);
+fn write(session: &mut PlainSession, picker: Option<Picker>) {
+    session.picker = picker;
 }
 
 /// Open the picker on `root` (the active file's directory, or the working directory).
-pub(crate) fn open(ctx: &egui::Context, root: PathBuf) {
-    write(ctx, Some(Picker::new(root)));
+pub(crate) fn open(session: &mut PlainSession, root: PathBuf) {
+    write(session, Some(Picker::new(root)));
 }
 
 /// Whether the picker is up; the tests use it to check that a key closed it.
 #[cfg(test)]
-pub(crate) fn is_open(ctx: &egui::Context) -> bool {
-    read(ctx).is_some()
+pub(crate) fn is_open(session: &PlainSession) -> bool {
+    read(session).is_some()
 }
 
 /// The prompting line, for the row under the status strip.
-pub(crate) fn prompt(ctx: &egui::Context) -> Option<String> {
-    read(ctx).map(|picker| format!("file:{}", picker.filter))
+pub(crate) fn prompt(session: &PlainSession) -> Option<String> {
+    read(session).map(|picker| format!("file:{}", picker.filter))
 }
 
 /// Take this frame's keys if the picker is up. `Some(consumed)` means it took them.
 pub(crate) fn keys(
-    ctx: &egui::Context, chars: &[char], enter: bool, backspace: bool, escape: bool,
+    session: &mut PlainSession, chars: &[char], enter: bool, backspace: bool, escape: bool,
 ) -> Option<bool> {
-    let mut picker = read(ctx)?;
+    let mut picker = read(session)?;
     if escape {
-        write(ctx, None);
+        write(session, None);
         return Some(false);
     }
     if enter {
@@ -110,19 +110,19 @@ pub(crate) fn keys(
             if entry.is_dir {
                 // Descend instead of closing: hx's picker walks down the same way.
                 let root = entry.path.clone();
-                write(ctx, Some(Picker::new(root)));
+                write(session, Some(Picker::new(root)));
                 return Some(false);
             }
             let path = entry.path.clone();
-            session::with(ctx, |session| session.picked_path = Some(path));
+            session.picked_path = Some(path);
         }
-        write(ctx, None);
+        write(session, None);
         return Some(false);
     }
     if backspace {
         picker.filter.pop();
         picker.chosen = 0;
-        write(ctx, Some(picker));
+        write(session, Some(picker));
         return Some(false);
     }
     if chars.is_empty() {
@@ -132,13 +132,13 @@ pub(crate) fn keys(
         picker.filter.push(*ch);
     }
     picker.chosen = 0;
-    write(ctx, Some(picker));
+    write(session, Some(picker));
     Some(false)
 }
 
 /// The path Enter chose, once.
-pub(crate) fn take(ctx: &egui::Context) -> Option<PathBuf> {
-    session::with(ctx, |session| session.picked_path.take())
+pub(crate) fn take(session: &mut PlainSession) -> Option<PathBuf> {
+    session.picked_path.take()
 }
 
 /// The directory the picker should start from: the folder of the active tab, else the process's.
@@ -150,23 +150,23 @@ pub(crate) fn start_dir(active: Option<&Path>) -> PathBuf {
 }
 
 /// Paint the card. It sits above the status strip, right aligned, the way hx draws its picker.
-pub(crate) fn show(ctx: &egui::Context) {
-    let Some(mut picker) = read(ctx) else {
+pub(crate) fn show(ctx: &egui::Context, session: &mut PlainSession) {
+    let Some(mut picker) = read(session) else {
         return;
     };
     let shown = picker.shown();
     if ctx.input(|input| input.key_pressed(egui::Key::ArrowDown)) {
         picker.chosen = (picker.chosen + 1).min(shown.len().saturating_sub(1));
-        write(ctx, Some(picker));
+        write(session, Some(picker));
     }
-    let Some(picker) = read(ctx) else {
+    let Some(picker) = read(session) else {
         return;
     };
     let shown = picker.shown();
     if ctx.input(|input| input.key_pressed(egui::Key::ArrowUp)) {
         let mut up = picker;
         up.chosen = up.chosen.saturating_sub(1);
-        write(ctx, Some(up));
+        write(session, Some(up));
         return;
     }
 

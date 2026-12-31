@@ -18,7 +18,7 @@ pub(crate) fn caret_anchor(
     if !settings.caret {
         return None;
     }
-    let caret = settings.caret_at(ui.ctx(), doc);
+    let caret = settings.caret_at(doc);
     let (line, column) = doc.line_col(caret);
     let visual = settings.mapping().visual_of_doc(doc, Row::of(line), Column::of(column));
     let top = canvas.row_y(visual);

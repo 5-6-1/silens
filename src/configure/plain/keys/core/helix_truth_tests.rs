@@ -29,9 +29,9 @@ fn no_display_path_reads_the_buffer_caret() {
 #[test]
 fn the_band_the_block_and_the_report_share_one_reader() {
     for (name, source, needle) in [
-        ("viewer_selection.rs", DISPLAY[4].1, "helix_state::selection"),
-        ("viewer_caret.rs", DISPLAY[5].1, "helix_state::caret"),
-        ("view_snapshot.rs", DISPLAY[6].1, "helix_state::selection"),
+        ("viewer_selection.rs", DISPLAY[4].1, "helix_state::frame_selection"),
+        ("viewer_caret.rs", DISPLAY[5].1, "helix_state::frame_caret"),
+        ("view_snapshot.rs", DISPLAY[6].1, "helix_state::frame_selection"),
     ] {
         assert!(source.contains(needle), "{name} must read {needle}");
     }

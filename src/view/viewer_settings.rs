@@ -82,6 +82,9 @@ pub(crate) struct ViewSettings<'a> {
     pub(crate) diagnostics: &'a [crate::lsp::Diagnostic],
     /// Language-server inlay hints, rendered as quiet labels beside the code they describe.
     pub(crate) inlays: &'a [crate::lsp::LspInlayHint],
+    /// This page's plain key-layer state, owned by the tab's configuration instance and lent
+    /// to the frame that draws and types into the page.
+    pub(crate) session: Option<&'a mut crate::configure::plain::session::PlainSession>,
 }
 
 impl ViewSettings<'_> {

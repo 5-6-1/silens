@@ -114,7 +114,7 @@ impl App {
         // chord hx does not bind must do nothing rather than fall through to a window shortcut
         // (`C-z` undoing, `C-w` closing a tab, `C-o` opening a file — none of those are hx).
         // Saving, opening and the tabs are reached hx's way: `:w`, `Space f`, `Space b`, `:q`.
-        let helix = super::helix_run::enabled(ctx);
+        let helix = self.session().is_some_and(super::helix_run::enabled);
         let classic = |key: egui::Key| command && pressed(key) && !helix;
         // A key the reader bound runs before any built-in shortcut: that is how one takes a key
         // away from its default. Drop replaced defaults before either path reads the events.

@@ -2,12 +2,12 @@
 
 use super::input::{Canvas, PointerMove, pointer_move, shows_text_cursor};
 use super::pointer_gesture::{PointerFrame, PointerGesture, classify};
-use super::session;
+use super::session::{PlainSession, SemanticMenu};
 use super::{Doc, Mapping, multi, viewer_hit};
 
 pub(crate) fn pointer(
-    ui: &egui::Ui, doc: &mut Doc, canvas: &Canvas, map: Mapping<'_>, id: usize,
-    attach_menu: fn(&egui::Response) -> Option<crate::Action>,
+    ui: &egui::Ui, session: &mut PlainSession, doc: &mut Doc, canvas: &Canvas, map: Mapping<'_>,
+    id: usize, attach_menu: fn(&egui::Response, SemanticMenu) -> Option<crate::Action>,
 ) -> (Option<i32>, Option<crate::Action>) {
     let response = ui.interact(
         canvas.clip,
@@ -37,12 +37,12 @@ pub(crate) fn pointer(
     });
     // The menu hangs off the widget that owns the text: a second one over the same rectangle would
     // take the primary clicks away and the caret would stop moving.
-    let menu = attach_menu(&response);
+    let menu = attach_menu(&response, session.lsp_menu);
     // Only the primary button drags text: `is_pointer_button_down_on` is true for any button.
     let down =
         response.is_pointer_button_down_on() && ui.input(|input| input.pointer.primary_down());
     // Over text the pointer is an I-beam; the gutter is not text, and a drag keeps it while held.
-    let held = session::with(ui.ctx(), |session| session.text_drag);
+    let held = session.text_drag;
     let pointer = ui.input(|input| input.pointer.interact_pos().or(input.pointer.latest_pos()));
     // Geometry, not hover bookkeeping: `contains_pointer` blinks false for a frame after release.
     let over_the_text = pointer.is_some_and(|at| canvas.clip.contains(at) && at.x >= canvas.gutter);
@@ -64,7 +64,7 @@ pub(crate) fn pointer(
             })
     });
     let dragging = down && (held || (pressed && over_the_text));
-    session::with(ui.ctx(), |session| session.text_drag = dragging);
+    session.text_drag = dragging;
     if shows_text_cursor(over_the_text, dragging, pointer.is_some_and(|at| at.x < canvas.gutter)) {
         ui.ctx().set_cursor_icon(egui::CursorIcon::Text);
     }
@@ -72,7 +72,7 @@ pub(crate) fn pointer(
     // Ctrl-click is an ordinary click plus a definition probe. The press below still places the
     // caret as usual; until the button is released (or a real drag starts), skip the held frames
     // that would otherwise turn a little pointer jitter into an extending selection.
-    let requested = session::with(ui.ctx(), |session| session.pointer_jump_requested);
+    let requested = session.pointer_jump_requested;
     let mut issued = false;
     let frame = PointerFrame {
         command,
@@ -91,14 +91,12 @@ pub(crate) fn pointer(
         if !ui.memory(|memory| memory.has_focus(response.id)) {
             response.request_focus();
         }
-        session::with(ui.ctx(), |session| {
-            session.pointer_jump = Some(index);
-            session.pointer_jump_requested = true;
-        });
+        session.pointer_jump = Some(index);
+        session.pointer_jump_requested = true;
         issued = true;
     }
     if !issued && gesture == PointerGesture::Cancel {
-        session::with(ui.ctx(), |session| session.pointer_jump_requested = false);
+        session.pointer_jump_requested = false;
     }
     if (command || requested) && primary_down && !pressed && !response.dragged() {
         return (None, menu);
@@ -112,7 +110,7 @@ pub(crate) fn pointer(
         if let Some((from, to)) = doc.word_at(index) {
             // The selection is the truth the block is drawn from, so the pointer hands the span
             // to the translator instead of moving the buffer's caret behind its back.
-            if !super::keys::helix_state::place_span(ui.ctx(), doc, from, to) {
+            if !super::keys::helix_state::place_span(session, doc, from, to) {
                 doc.move_caret(from, false);
                 doc.move_caret(to, true);
             }
@@ -124,7 +122,7 @@ pub(crate) fn pointer(
         let index = canvas.index_at(ui, doc, map, pointer.y, pointer.x);
         // Right-clicking inside a selection keeps it: the menu's copy and cut are about that text.
         let inside = doc.selection().is_some_and(|(from, to)| from <= index && index <= to);
-        if !inside && !super::keys::helix_state::place_pointer(ui.ctx(), doc, index, false) {
+        if !inside && !super::keys::helix_state::place_pointer(session, doc, index, false) {
             doc.move_caret(index, false);
         }
         // The click did all the placing it was going to do. Falling through to the extend branch
@@ -144,7 +142,7 @@ pub(crate) fn pointer(
             multi::clear(doc);
         }
         let extend = matches!(step, PointerMove::Extend);
-        if !super::keys::helix_state::place_pointer(ui.ctx(), doc, index, extend) {
+        if !super::keys::helix_state::place_pointer(session, doc, index, extend) {
             doc.move_caret(index, extend);
         }
     }

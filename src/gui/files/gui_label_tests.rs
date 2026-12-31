@@ -57,9 +57,15 @@ fn a_label_pair_jumps_to_its_word() {
     // The cursor sits on `one`, so that word gets no label: the pairs from the top left are `aa`
     // for `two`, `ab` for `three`, `ac` for `four`, `ad` for `five`.
     typed(&ctx, &mut app, "gw");
-    assert!(crate::app::helix_label::is_open(&ctx), "gw must wait for its label");
+    assert!(
+        crate::app::helix_label::is_open(app.session().expect("session")),
+        "gw must wait for its label"
+    );
     typed(&ctx, &mut app, "aa");
-    assert!(!crate::app::helix_label::is_open(&ctx), "the pair finishes the jump");
+    assert!(
+        !crate::app::helix_label::is_open(app.session().expect("session")),
+        "the pair finishes the jump"
+    );
     assert_eq!(caret(&app), 4, "the jump lands on the word's first character");
     typed(&ctx, &mut app, "iZ");
     escape(&ctx, &mut app);
@@ -83,9 +89,12 @@ fn escape_drops_the_labels() {
     let mut app = app_with("one two three\n");
     frame(&ctx, &mut app, Vec::new());
     typed(&ctx, &mut app, "gw");
-    assert!(crate::app::helix_label::is_open(&ctx));
+    assert!(crate::app::helix_label::is_open(app.session().expect("session")));
     escape(&ctx, &mut app);
-    assert!(!crate::app::helix_label::is_open(&ctx), "escape closes the labels");
+    assert!(
+        !crate::app::helix_label::is_open(app.session().expect("session")),
+        "escape closes the labels"
+    );
     assert_eq!(caret(&app), 0, "escape must not move the cursor");
 }
 
@@ -95,7 +104,7 @@ fn a_key_with_no_label_closes_the_jump() {
     let mut app = app_with("one two three\n");
     frame(&ctx, &mut app, Vec::new());
     typed(&ctx, &mut app, "gwz");
-    assert!(!crate::app::helix_label::is_open(&ctx));
+    assert!(!crate::app::helix_label::is_open(app.session().expect("session")));
     assert_eq!(caret(&app), 0);
 }
 
@@ -106,7 +115,7 @@ fn the_prompt_row_shows_the_pair_so_far() {
     frame(&ctx, &mut app, Vec::new());
     typed(&ctx, &mut app, "gwa");
     assert_eq!(
-        crate::app::helix_gate::prompt_query(&ctx),
+        crate::app::helix_gate::prompt_query(app.session_mut().expect("session")),
         Some("gw:a".to_owned()),
         "the prompt row says which label is half typed"
     );

@@ -27,7 +27,8 @@ fn settings_assemble_from_the_tab_view_and_copied_inputs() {
     let matches = [(2usize, 4usize), (8, 12)];
     let symbols = vec!["main".to_owned()];
     let mut view = crate::TabView { edit_offset: 42.0, x_offset: 3.5, ..crate::TabView::default() };
-    let settings = ViewSettings::assemble(&mut view, inputs(&matches, &symbols, Some("    ")));
+    let settings =
+        ViewSettings::assemble(&mut view, None, inputs(&matches, &symbols, Some("    ")));
     assert_eq!(settings.font_size, 14.0);
     assert_eq!(settings.offset, 42.0);
     assert_eq!(settings.x_offset, 3.5);
@@ -60,7 +61,7 @@ fn read_only_pages_keep_the_caret_but_offer_no_completion() {
     input.highlight = None;
     input.wrap_on = false;
     input.indent = None;
-    let settings = ViewSettings::assemble(&mut view, input);
+    let settings = ViewSettings::assemble(&mut view, None, input);
     assert!(!settings.editable);
     assert!(settings.caret, "a read-only page still shows where the reader is");
     assert!(settings.complete.is_none(), "read-only pages never offer completion");
@@ -76,7 +77,7 @@ fn a_language_service_owned_completion_list_is_not_offered_twice() {
     let mut view = crate::TabView::default();
     let mut input = inputs(&matches, &symbols, None);
     input.lsp_completion = true;
-    let settings = ViewSettings::assemble(&mut view, input);
+    let settings = ViewSettings::assemble(&mut view, None, input);
     assert!(settings.editable);
     assert!(settings.caret);
     assert!(

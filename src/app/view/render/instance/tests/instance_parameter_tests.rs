@@ -180,7 +180,7 @@ fn a_failed_configuration_falls_back_to_default_and_reports_once() {
     assert_ne!(requested, crate::configure::PLAIN_CONFIG);
     app.release_instance(app.active);
     app.ensure_instance_for_with(app.active, |config, doc| {
-        if config == requested { None } else { configure(config).render_with_session(doc) }
+        if config == requested { None } else { configure(config).render(doc) }
     });
 
     let instance = app

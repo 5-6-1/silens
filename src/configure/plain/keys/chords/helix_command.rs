@@ -10,7 +10,7 @@
 
 use egui::{Align2, Id, Order, vec2};
 
-use crate::configure::plain::session;
+use crate::configure::plain::session::PlainSession;
 use crate::theme;
 
 /// What a line asked for, once `parse` recognised it.
@@ -65,24 +65,21 @@ pub(crate) struct Prompt {
 }
 
 /// The line as the prompt row draws it, or `None` while the prompt is shut.
-pub(crate) fn line(ctx: &egui::Context) -> Option<String> {
-    session::with(ctx, |session| {
-        session.command_prompt.as_ref().map(|prompt| format!(":{}", prompt.text))
-    })
+pub(crate) fn line(session: &PlainSession) -> Option<String> {
+    session.command_prompt.as_ref().map(|prompt| format!(":{}", prompt.text))
 }
 
-pub(crate) fn is_open(ctx: &egui::Context) -> bool {
-    session::with(ctx, |session| session.command_prompt.is_some())
+pub(crate) fn is_open(session: &PlainSession) -> bool {
+    session.command_prompt.is_some()
 }
 
-fn write(ctx: &egui::Context, prompt: Option<Prompt>) {
-    session::with(ctx, |session| session.command_prompt = prompt);
+fn write(session: &mut PlainSession, prompt: Option<Prompt>) {
+    session.command_prompt = prompt;
 }
 
 /// The text the prompt is being typed into, for the card and the tests.
-pub(crate) fn text(ctx: &egui::Context) -> String {
-    session::with(ctx, |session| session.command_prompt.clone())
-        .map_or_else(String::new, |prompt| prompt.text)
+pub(crate) fn text(session: &PlainSession) -> String {
+    session.command_prompt.clone().map_or_else(String::new, |prompt| prompt.text)
 }
 
 /// Split a line into its command word and the rest, the way hx's parser does at the first blank.
@@ -123,9 +120,9 @@ pub(crate) fn matches(text: &str) -> Vec<(&'static str, &'static str)> {
 
 /// Handle the keys the prompt owns. `Some(true)` means the prompt consumed them.
 pub(crate) fn keys(
-    ctx: &egui::Context, chars: &[char], enter: bool, backspace: bool, escape: bool,
+    session: &mut PlainSession, chars: &[char], enter: bool, backspace: bool, escape: bool,
 ) -> Option<bool> {
-    let mut prompt = session::with(ctx, |session| session.command_prompt.clone());
+    let mut prompt = session.command_prompt.clone();
     let opened = matches!(chars, [':']);
     if prompt.is_none() && !opened {
         return None;
@@ -135,24 +132,27 @@ pub(crate) fn keys(
     }
     let mut prompt = prompt?;
     if escape {
-        write(ctx, None);
+        write(session, None);
         return Some(false);
     }
     if backspace {
         prompt.text.pop();
-        write(ctx, Some(prompt));
+        write(session, Some(prompt));
         return Some(false);
     }
     if enter {
         let line = prompt.text.clone();
-        write(ctx, None);
+        write(session, None);
         // hx answers a line it does not know on the prompt row instead of closing on silence.
         match parse(&line) {
             Some(command) => {
-                session::with(ctx, |session| session.pending_command = Some(command));
+                session.pending_command = Some(command);
             }
             None => {
-                super::helix_run::set_message(ctx, format!("unknown command: {}", split(&line).0));
+                super::helix_run::set_message(
+                    session,
+                    format!("unknown command: {}", split(&line).0),
+                );
             }
         }
         return Some(false);
@@ -162,22 +162,22 @@ pub(crate) fn keys(
             prompt.text.push(*ch);
         }
     }
-    write(ctx, Some(prompt));
+    write(session, Some(prompt));
     Some(false)
 }
 
 /// Take what Enter asked for, once, so the App can run it.
-pub(crate) fn take(ctx: &egui::Context) -> Option<Command> {
-    session::with(ctx, |session| session.pending_command.take())
+pub(crate) fn take(session: &mut PlainSession) -> Option<Command> {
+    session.pending_command.take()
 }
 
 /// The card hx shows while the prompt is open: the matching commands and the help of the one the
 /// line names, so a reader can find a command without guessing its name.
-pub(crate) fn show(ctx: &egui::Context) {
-    if !is_open(ctx) {
+pub(crate) fn show(ctx: &egui::Context, session: &PlainSession) {
+    if !is_open(session) {
         return;
     }
-    let text = text(ctx);
+    let text = text(session);
     let rows = matches(&text);
     let palette = theme::active();
     let screen = ctx.content_rect();

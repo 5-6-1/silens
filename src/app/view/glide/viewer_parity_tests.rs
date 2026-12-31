@@ -24,6 +24,7 @@ fn painted_text(editable: bool) -> Vec<(i32, i32, String)> {
     let mut painted = Vec::new();
     let output = crate::test_frame::run(&ctx, RawInput::default(), |ui| {
         let settings = &mut ViewSettings {
+            session: None,
             font_size: 13.0,
             font: egui::FontId::monospace(13.0),
             palette: crate::theme::active(),
@@ -131,6 +132,7 @@ fn painted_at(left: f32) -> Vec<(i32, String)> {
         );
         shifted.set_clip_rect(rect);
         let settings = &mut ViewSettings {
+            session: None,
             font_size: 13.0,
             font: egui::FontId::monospace(13.0),
             palette: crate::theme::active(),
@@ -252,6 +254,7 @@ fn filled_rects_of(mut doc: Doc, matches: &[(usize, usize)]) -> Vec<egui::Rect> 
     let mut wrap_width = 0.0;
     let output = crate::test_frame::run(&ctx, RawInput::default(), |ui| {
         let settings = &mut ViewSettings {
+            session: None,
             font_size: 13.0,
             font: egui::FontId::monospace(13.0),
             palette: crate::theme::active(),

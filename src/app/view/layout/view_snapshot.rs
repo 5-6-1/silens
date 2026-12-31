@@ -11,12 +11,12 @@ pub(crate) use crate::view::view_snapshot::{Line, Report, Snapshot, Span, cursor
 
 /// Record this frame's window.
 pub(crate) fn capture(
-    ui: &egui::Ui, doc: &Doc, canvas: &Canvas, settings: &ViewSettings<'_>, first: Visual,
+    _ui: &egui::Ui, doc: &Doc, canvas: &Canvas, settings: &ViewSettings<'_>, first: Visual,
     last: Visual,
 ) -> Snapshot {
     let mut snapshot = Snapshot {
         row_h: canvas.row_h,
-        mode: match super::helix_run::current_mode(ui.ctx()) {
+        mode: match super::helix_state::frame_mode(settings.session.as_deref()) {
             super::helix::Mode::Normal => "normal",
             super::helix::Mode::Insert => "insert",
             super::helix::Mode::Select => "select",
@@ -24,17 +24,18 @@ pub(crate) fn capture(
         ..Snapshot::default()
     };
     // The same one selection the band and the block are painted from.
-    let primary = match super::helix_state::selection(ui.ctx()) {
+    let primary = match super::helix_state::frame_selection(settings.session.as_deref()) {
         Some(sel) => (sel.primary.from(), sel.primary.cursor(doc)),
         None => match doc.selection() {
             Some((anchor, head)) => (anchor, cursor_of(doc, anchor, head)),
             None => (super::helix_state::buffer_caret(doc), super::helix_state::buffer_caret(doc)),
         },
     };
-    let others: Vec<(usize, usize)> = super::helix_run::others(ui.ctx(), doc)
-        .into_iter()
-        .map(|range| (range.from(), cursor_of(doc, range.anchor, range.head)))
-        .collect();
+    let others: Vec<(usize, usize)> =
+        super::helix_state::frame_others(settings.session.as_deref(), doc)
+            .into_iter()
+            .map(|range| (range.from(), cursor_of(doc, range.anchor, range.head)))
+            .collect();
     let caret_at = primary.1;
     let (caret_line, caret_column) = doc.line_col(caret_at);
     let caret_visual =

@@ -57,6 +57,7 @@ fn inlay_annotations_start_after_the_code_and_after_each_other() {
     let output = crate::test_frame::run(&ctx, input, |ui| {
         let font = FontId::monospace(13.0);
         let mut settings = ViewSettings {
+            session: None,
             font_size: 13.0,
             font,
             palette: crate::theme::active(),
@@ -140,6 +141,7 @@ fn long_lines_do_not_put_annotations_over_the_code() {
     };
     let output = crate::test_frame::run(&ctx, input, |ui| {
         let mut settings = ViewSettings {
+            session: None,
             font_size: 13.0,
             font: FontId::monospace(13.0),
             palette: crate::theme::active(),

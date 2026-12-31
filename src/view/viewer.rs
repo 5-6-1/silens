@@ -136,7 +136,7 @@ pub(crate) fn view(
     let mut menu = None;
     // Scroll the caret into view only when it moved. Doing it every frame is what made
     // the view snap back to the caret and made scrolling away impossible.
-    let caret = settings.caret_at(ui.ctx(), doc);
+    let caret = settings.caret_at(doc);
     let follow = caret != *settings.followed;
     // The one geometry of this frame. Input reads it before it can move anything; the painter
     // reads the same value again once the input's scrolling has landed.
@@ -148,7 +148,7 @@ pub(crate) fn view(
     let long = if accept_input {
         let outcome = settings.run_input(ui, doc, id, &input_canvas, follow, metrics);
         changed = outcome.changed;
-        scroll = outcome.scroll + crate::configure::viewer_scroll::take(ui.ctx(), row_h);
+        scroll = outcome.scroll + settings.take_scroll_rows(row_h);
         menu = outcome.menu;
         outcome.long
     } else {
@@ -166,7 +166,7 @@ pub(crate) fn view(
     // The keys of this very frame may have moved the caret, and the read above happened before the
     // input pass ran. Reading it again here is what lets the frame that received the key scroll to
     // where the key put the cursor, instead of scrolling one frame late.
-    let caret = settings.caret_at(ui.ctx(), doc);
+    let caret = settings.caret_at(doc);
     let follow = follow || caret != *settings.followed;
     offset = super::viewer_follow::scroll_to_caret(
         offset,

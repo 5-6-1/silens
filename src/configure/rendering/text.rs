@@ -103,18 +103,7 @@ impl RenderConfigure for DefaultConfigure {
     /// has no bytes to draw as text, so it gets nothing and the shell explains the file instead.
     fn render(&self, t: &Document) -> Option<Box<dyn Render>> {
         matches!(t.data(), Data::Text(_))
-            .then(|| Box::new(crate::configure::plain::PlainRender::default()) as Box<dyn Render>)
-    }
-
-    fn render_with_session(
-        &self, t: &Document,
-    ) -> Option<(Box<dyn Render>, crate::configure::plain::session::SharedSession)> {
-        if !matches!(t.data(), Data::Text(_)) {
-            return None;
-        }
-        let plain = crate::configure::plain::PlainRender::default();
-        let session = plain.session.clone();
-        Some((Box::new(plain), session))
+            .then(|| Box::new(crate::configure::plain::PlainRender) as Box<dyn Render>)
     }
 
     fn parameters(&self) -> Vec<Parameter> {

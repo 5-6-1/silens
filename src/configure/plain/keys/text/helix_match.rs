@@ -12,7 +12,7 @@ use super::helix::{Helix, Mode, Range};
 use super::helix_apply::sync;
 use super::helix_pairs::matching;
 use super::helix_surround::{add_to_each, delete, found, swap};
-use crate::configure::plain::session;
+use crate::configure::plain::session::PlainSession;
 
 /// Which key the prefix is waiting for.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -29,17 +29,17 @@ pub(crate) enum Stage {
     New { open: usize, close: usize },
 }
 
-fn stage(ctx: &egui::Context) -> Option<Stage> {
-    session::with(ctx, |session| session.match_stage)
+fn stage(session: &PlainSession) -> Option<Stage> {
+    session.match_stage
 }
 
-fn set_stage(ctx: &egui::Context, next: Option<Stage>) {
-    session::with(ctx, |session| session.match_stage = next);
+fn set_stage(session: &mut PlainSession, next: Option<Stage>) {
+    session.match_stage = next;
 }
 
 /// The keys match mode is holding, for the prompt row.
-pub(crate) fn pending(ctx: &egui::Context) -> Option<&'static str> {
-    match stage(ctx) {
+pub(crate) fn pending(session: &PlainSession) -> Option<&'static str> {
+    match stage(session) {
         Some(Stage::Verb) => Some("m"),
         Some(Stage::Add) => Some("ms"),
         Some(Stage::TextObject { around: false }) => Some("mi"),
@@ -53,10 +53,10 @@ pub(crate) fn pending(ctx: &egui::Context) -> Option<&'static str> {
 /// Take this frame's keys if match mode is up, or start it on a lone `m`. `None` means the keys
 /// belong to someone else.
 pub(crate) fn keys(
-    ctx: &egui::Context, doc: &mut Doc, state: &mut Helix, chars: &[char], escape: bool,
+    session: &mut PlainSession, doc: &mut Doc, state: &mut Helix, chars: &[char], escape: bool,
 ) -> Option<bool> {
-    if let Some(stage) = stage(ctx) {
-        set_stage(ctx, None);
+    if let Some(stage) = stage(session) {
+        set_stage(session, None);
         if escape || chars.is_empty() {
             return Some(false);
         }
@@ -64,7 +64,7 @@ pub(crate) fn keys(
         return Some(match stage {
             Stage::Verb => match key {
                 's' => {
-                    set_stage(ctx, Some(Stage::Add));
+                    set_stage(session, Some(Stage::Add));
                     false
                 }
                 'm' => match matching(doc, state.range.cursor(doc)) {
@@ -76,19 +76,19 @@ pub(crate) fn keys(
                     None => false,
                 },
                 'd' => {
-                    set_stage(ctx, Some(Stage::Target { replace: false }));
+                    set_stage(session, Some(Stage::Target { replace: false }));
                     false
                 }
                 'r' => {
-                    set_stage(ctx, Some(Stage::Target { replace: true }));
+                    set_stage(session, Some(Stage::Target { replace: true }));
                     false
                 }
                 'i' => {
-                    set_stage(ctx, Some(Stage::TextObject { around: false }));
+                    set_stage(session, Some(Stage::TextObject { around: false }));
                     false
                 }
                 'a' => {
-                    set_stage(ctx, Some(Stage::TextObject { around: true }));
+                    set_stage(session, Some(Stage::TextObject { around: true }));
                     false
                 }
                 _ => false,
@@ -119,7 +119,7 @@ pub(crate) fn keys(
                 let ch = (key != 'm').then_some(key);
                 match found(doc, state.range, ch) {
                     Some((open, close)) if replace => {
-                        set_stage(ctx, Some(Stage::New { open, close }));
+                        set_stage(session, Some(Stage::New { open, close }));
                         false
                     }
                     Some(_) => match delete(doc, state.range, ch) {
@@ -141,7 +141,7 @@ pub(crate) fn keys(
         });
     }
     if state.mode != Mode::Insert && state.pending_text().is_none() && chars == ['m'] {
-        set_stage(ctx, Some(Stage::Verb));
+        set_stage(session, Some(Stage::Verb));
         return Some(false);
     }
     None

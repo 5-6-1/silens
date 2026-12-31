@@ -8,6 +8,7 @@ mod completion;
 mod completion_columns;
 mod keys;
 mod panel;
+mod resolve;
 mod signature;
 mod windows;
 pub(crate) use keys::shortcuts_allowed;
@@ -17,7 +18,7 @@ pub(crate) use windows::PopupFootprint;
 use windows::{PopupDraw, popup_window};
 
 /// Publish right-click availability and follow the Ctrl-click the shell took from last frame.
-pub(crate) fn poll_pointer(app: &mut App, ctx: &egui::Context, click: Option<usize>) {
+pub(crate) fn poll_pointer(app: &mut App, _ctx: &egui::Context, click: Option<usize>) {
     if let Some(index) = click
         && app.lsp.rename.is_none()
     {
@@ -31,10 +32,12 @@ pub(crate) fn poll_pointer(app: &mut App, ctx: &egui::Context, click: Option<usi
         .and_then(|doc| doc.selection())
         .is_some_and(|(from, to)| from != to);
     let ready = edit::context(app).is_some() && app.lsp.rename.is_none();
-    crate::app::ui::context_menu::publish(
-        ctx,
-        crate::app::ui::context_menu::SemanticMenu { ready, has_selection },
-    );
+    if let Some(session) = app.session_mut() {
+        crate::app::ui::context_menu::publish(
+            session,
+            crate::app::ui::context_menu::SemanticMenu { ready, has_selection },
+        );
+    }
 }
 
 /// Run a language feature picked from the editor's right-click menu.
@@ -79,7 +82,9 @@ pub(crate) fn handle_keys(app: &mut App, ctx: &egui::Context) {
     }
     let owns_completion = app.lsp.owns_completion(app.active_path().as_deref());
     // Helix insert completion (Ctrl-x) arrives as a cut; it belongs to the server when owned.
-    if owns_completion && keys::helix_insert_completion_chord(ctx) {
+    if owns_completion
+        && app.session().is_some_and(|session| keys::helix_insert_completion_chord(ctx, session))
+    {
         ctx.input_mut(|input| input.events.retain(|event| !matches!(event, egui::Event::Cut)));
         ask(app, "textDocument/completion", Map::new());
         return;
@@ -258,46 +263,9 @@ pub(crate) fn status_chip(app: &mut App, ui: &mut egui::Ui) {
     }
 }
 
-/// Ask once for the documentation and extra edits of the highlighted completion.
-fn resolve_selected(app: &mut App) {
-    // Resolve the first screenful alongside the highlighted row so the common choices show
-    // their signature and return type without requiring the reader to visit each one first.
-    const EAGER: usize = 12;
-    let Some(popup) = app.lsp.popup.as_mut().filter(|p| matches!(p.kind, PopupKind::Completion))
-    else {
-        return;
-    };
-    let Some(origin) = popup.origin.clone() else { return };
-    let root = super::config::project_root(&origin);
-    let Some(language) = super::config::language_of(&origin) else { return };
-    let Some(index) = app
-        .lsp
-        .clients
-        .iter()
-        .position(|c| c.root == root && c.language == language && c.initialized)
-    else {
-        return;
-    };
-    let mut outgoing = Vec::new();
-    for (position, item) in popup.items.iter_mut().enumerate() {
-        if position >= EAGER && position != popup.selected {
-            continue;
-        }
-        if item.resolved {
-            continue;
-        }
-        let Some(raw) = item.resolve.clone() else { continue };
-        item.resolved = true;
-        outgoing.push(raw);
-    }
-    for raw in outgoing {
-        app.lsp.clients[index].request("completionItem/resolve", raw, &origin);
-    }
-}
-
 pub(crate) fn draw(app: &mut App, ctx: &egui::Context) {
     panel::draw_panel(app, ctx);
-    resolve_selected(app);
+    resolve::resolve_selected(app);
     let pointer_hover = app.lsp.hover_active.is_some()
         && matches!(app.lsp.popup.as_ref(), Some(popup) if matches!(popup.kind, PopupKind::Hover));
     let anchor = if pointer_hover {

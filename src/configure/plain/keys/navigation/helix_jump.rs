@@ -10,7 +10,7 @@
 
 use super::doc::Doc;
 use super::helix::{Helix, Motion, Range, Step};
-use crate::configure::plain::session;
+use crate::configure::plain::session::PlainSession;
 
 /// hx's `JUMP_LIST_CAPACITY`: the oldest entry falls out when the list is full.
 const CAPACITY: usize = 100;
@@ -23,20 +23,20 @@ pub(crate) struct Jumps {
 }
 
 /// Which tab the window is showing, published each frame by `viewer_body`.
-pub(crate) fn set_tab(ctx: &egui::Context, tab: usize) {
-    session::with(ctx, |session| session.jump_tab = tab);
+pub(crate) fn set_tab(session: &mut PlainSession, tab: usize) {
+    session.jump_tab = tab;
 }
 
-fn tab(ctx: &egui::Context) -> usize {
-    session::with(ctx, |session| session.jump_tab)
+fn tab(session: &PlainSession) -> usize {
+    session.jump_tab
 }
 
-fn read(ctx: &egui::Context) -> Jumps {
-    session::with(ctx, |session| session.jumps.clone())
+fn read(session: &PlainSession) -> Jumps {
+    session.jumps.clone()
 }
 
-fn write(ctx: &egui::Context, jumps: Jumps) {
-    session::with(ctx, |session| session.jumps = jumps);
+fn write(session: &mut PlainSession, jumps: Jumps) {
+    session.jumps = jumps;
 }
 
 /// hx's `push_impl`: drop everything after the current entry, skip an entry identical to the
@@ -56,40 +56,42 @@ fn push(jumps: &mut Jumps, jump: (usize, Range)) -> usize {
 }
 
 /// Remember where a jump started, if this step is one of hx's three.
-pub(crate) fn remember(ctx: &egui::Context, helix: &Helix, step: &Step) {
+pub(crate) fn remember(session: &mut PlainSession, helix: &Helix, step: &Step) {
     let (Step::Move { motion, .. } | Step::Extend { motion, .. }) = step else {
         return;
     };
     if !matches!(motion, Motion::FileStart | Motion::FileEnd | Motion::GotoLine(_)) {
         return;
     }
-    let mut jumps = read(ctx);
-    push(&mut jumps, (tab(ctx), helix.range));
-    write(ctx, jumps);
+    let mut jumps = read(session);
+    push(&mut jumps, (tab(session), helix.range));
+    write(session, jumps);
 }
 
 /// hx's `save_selection` (`Ctrl-s`): the selection as it stands becomes a jump target, so a later
 /// `Ctrl-o` comes back to this spot without any motion having pushed an entry.
-pub(crate) fn save(ctx: &egui::Context, helix: &Helix) {
-    let mut jumps = read(ctx);
-    push(&mut jumps, (tab(ctx), helix.range));
-    write(ctx, jumps);
+pub(crate) fn save(session: &mut PlainSession, helix: &Helix) {
+    let mut jumps = read(session);
+    push(&mut jumps, (tab(session), helix.range));
+    write(session, jumps);
 }
 
 /// Ask the window to show another tab; `viewer_body` takes the request the same frame.
-fn request_tab(ctx: &egui::Context, tab: usize) {
-    session::with(ctx, |session| session.jump_request = Some(tab));
+fn request_tab(session: &mut PlainSession, tab: usize) {
+    session.jump_request = Some(tab);
 }
 
 /// The tab a jump asked for, taken exactly once.
-pub(crate) fn take_tab(ctx: &egui::Context) -> Option<usize> {
-    session::with(ctx, |session| session.jump_request.take())
+pub(crate) fn take_tab(session: &mut PlainSession) -> Option<usize> {
+    session.jump_request.take()
 }
 
 /// `Ctrl-o` (backward) and `Ctrl-i` (forward), transcribed from `JumpList::backward`/`forward`.
-pub(crate) fn keys(ctx: &egui::Context, doc: &mut Doc, helix: &mut Helix, forward: bool) -> bool {
-    let mut jumps = read(ctx);
-    let now = (tab(ctx), helix.range);
+pub(crate) fn keys(
+    session: &mut PlainSession, doc: &mut Doc, helix: &mut Helix, forward: bool,
+) -> bool {
+    let mut jumps = read(session);
+    let now = (tab(session), helix.range);
     let target = if forward {
         if jumps.current + 1 < jumps.entries.len() {
             jumps.current += 1;
@@ -113,12 +115,12 @@ pub(crate) fn keys(ctx: &egui::Context, doc: &mut Doc, helix: &mut Helix, forwar
         }
         jumps.entries.get(jumps.current).copied()
     };
-    write(ctx, jumps);
+    write(session, jumps);
     let Some((wanted, range)) = target else {
         return false;
     };
-    if wanted != tab(ctx) {
-        request_tab(ctx, wanted);
+    if wanted != tab(session) {
+        request_tab(session, wanted);
     }
     helix.range = range;
     super::helix_apply::sync(doc, range);

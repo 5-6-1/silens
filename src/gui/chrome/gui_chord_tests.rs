@@ -46,8 +46,8 @@ fn caret(app: &crate::App) -> usize {
 }
 
 /// The translator's live range, which is what the block caret is drawn from.
-fn helix_state(ctx: &egui::Context) -> crate::app::helix::Range {
-    crate::app::helix_run::state(ctx).range
+fn helix_state(app: &crate::App) -> crate::app::helix::Range {
+    crate::app::helix_run::state(app.session().expect("session")).range
 }
 
 use super::harness::{app_with, frame};
@@ -86,10 +86,10 @@ fn alt_semicolon_flips_the_selection_so_collapse_ends_where_hx_ends() {
     let mut flipped = app_with("one two three\n");
     frame(&ctx, &mut flipped, Vec::new());
     frame(&ctx, &mut flipped, vec![typed("w")]);
-    let after_w = helix_state(&ctx);
+    let after_w = helix_state(&flipped);
     assert_eq!((after_w.anchor, after_w.head), (0, 4), "`w` selected the word");
     frame(&ctx, &mut flipped, vec![alt(egui::Key::Semicolon)]);
-    let after_flip = helix_state(&ctx);
+    let after_flip = helix_state(&flipped);
     assert_eq!((after_flip.anchor, after_flip.head), (4, 0), "`A-;` swapped the ends");
     frame(&ctx, &mut flipped, vec![typed(";")]);
     let doc = flipped.state[0].edit.editor.as_ref().expect("an editor");
@@ -103,10 +103,18 @@ fn alt_comma_drops_the_primary_so_d_acts_at_the_two_left() {
     frame(&ctx, &mut app, Vec::new());
     frame(&ctx, &mut app, vec![typed("C")]);
     frame(&ctx, &mut app, vec![typed("C")]);
-    assert_eq!(crate::app::helix_run::selection_count(&ctx), 3, "three cursors");
+    assert_eq!(
+        crate::app::helix_run::selection_count(app.session().expect("session")),
+        3,
+        "three cursors"
+    );
 
     frame(&ctx, &mut app, vec![alt(egui::Key::Comma)]);
-    assert_eq!(crate::app::helix_run::selection_count(&ctx), 2, "`A-,` dropped the primary");
+    assert_eq!(
+        crate::app::helix_run::selection_count(app.session().expect("session")),
+        2,
+        "`A-,` dropped the primary"
+    );
     frame(&ctx, &mut app, vec![typed("d")]);
     let doc = app.state[0].edit.editor.as_ref().expect("an editor");
     // hx's `C C A-,` keeps the first two lines' cursors, so `d` takes one character from each.
@@ -159,7 +167,11 @@ fn alt_shift_c_copies_the_selection_onto_the_line_above() {
     frame(&ctx, &mut app, Vec::new());
     frame(&ctx, &mut app, vec![typed("j")]);
     frame(&ctx, &mut app, vec![alt_shift(egui::Key::C)]);
-    assert_eq!(crate::app::helix_run::selection_count(&ctx), 2, "a copy went up a line");
+    assert_eq!(
+        crate::app::helix_run::selection_count(app.session().expect("session")),
+        2,
+        "a copy went up a line"
+    );
     frame(&ctx, &mut app, vec![typed("d")]);
     let doc = app.state[0].edit.editor.as_ref().expect("an editor");
     // hx's `j A-C d` deletes at both cursors: "ne\nwo\nthree".
@@ -173,7 +185,7 @@ fn alt_star_fills_the_search_register_from_the_selection() {
     frame(&ctx, &mut app, Vec::new());
     frame(&ctx, &mut app, vec![typed("w")]);
     frame(&ctx, &mut app, vec![alt_shift(egui::Key::Num8)]);
-    let state = crate::app::helix_run::search_state(&ctx);
+    let state = crate::app::helix_run::search_state(app.session().expect("session"));
     let search = state.search.expect("`Alt-*` leaves a query behind");
     assert_eq!(search.query, "one ", "the escaped selection text became the pattern");
     assert_eq!(

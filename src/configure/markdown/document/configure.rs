@@ -40,14 +40,6 @@ impl RenderConfigure for MarkdownConfigure {
         Some(Box::new(MarkdownRender::new()))
     }
 
-    fn render_with_session(
-        &self, _doc: &Document,
-    ) -> Option<(Box<dyn Render>, crate::configure::plain::session::SharedSession)> {
-        let render = MarkdownRender::new();
-        let session = render.plain.clone();
-        Some((Box::new(render), session))
-    }
-
     /// The page is laid out from `View::source`, so the shell has to hand it over.
     fn reads_source(&self) -> bool {
         true

@@ -29,8 +29,10 @@ pub(crate) enum Drag {
 /// Takes the pending request in points. The request is in rows because only the frame that draws
 /// the text knows the row height, and `Ctrl-e` / `Ctrl-y` (hx's `scroll_down` / `scroll_up`) move
 /// the view without moving the caret.
-pub(crate) fn take(ctx: &egui::Context, row_h: f32) -> f32 {
-    crate::configure::plain::session::take_scroll_rows(ctx, row_h)
+pub(crate) fn take(
+    session: &mut crate::configure::plain::session::PlainSession, row_h: f32,
+) -> f32 {
+    crate::configure::plain::session::take_scroll_rows(session, row_h)
 }
 
 /// Draw the bar and answer the offset to paint with.

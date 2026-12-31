@@ -16,7 +16,11 @@ use egui::{FontId, Painter, Pos2, Ui};
 
 impl<'a> ViewSettings<'a> {
     /// Build one frame's view settings from the tab's view and the shell's copied inputs.
-    pub(crate) fn assemble(view: &'a mut crate::TabView, input: ViewInputs<'a>) -> Self {
+    pub(crate) fn assemble(
+        view: &'a mut crate::TabView,
+        session: Option<&'a mut crate::configure::plain::session::PlainSession>,
+        input: ViewInputs<'a>,
+    ) -> Self {
         ViewSettings {
             font_size: input.font_size,
             font: input.font,
@@ -58,6 +62,7 @@ impl<'a> ViewSettings<'a> {
             keywords: input.keywords,
             diagnostics: input.diagnostics,
             inlays: input.inlays,
+            session,
         }
     }
 }
@@ -67,8 +72,8 @@ impl CueSettings for ViewSettings<'_> {
         self.caret
     }
 
-    fn caret_at(&self, ctx: &egui::Context, doc: &crate::doc_model::doc::Doc) -> usize {
-        super::helix_state::caret(ctx, doc)
+    fn caret_at(&self, doc: &crate::doc_model::doc::Doc) -> usize {
+        super::helix_state::frame_caret(self.session.as_deref(), doc)
     }
 
     fn mapping(&self) -> Mapping<'_> {
@@ -94,8 +99,18 @@ impl ViewHooks for ViewSettings<'_> {
         }
     }
 
-    fn take_centre(&mut self, ctx: &egui::Context) -> bool {
-        super::helix_centre::take(ctx)
+    fn take_centre(&mut self, _ctx: &egui::Context) -> bool {
+        let Some(session) = self.session.as_deref_mut() else {
+            return false;
+        };
+        super::helix_centre::take(session)
+    }
+
+    fn take_scroll_rows(&mut self, row_h: f32) -> f32 {
+        let Some(session) = self.session.as_deref_mut() else {
+            return 0.0;
+        };
+        crate::configure::viewer_scroll::take(session, row_h)
     }
 
     fn hscroll(
@@ -137,10 +152,14 @@ impl ViewHooks for ViewSettings<'_> {
     }
 
     fn paint_helix_label(
-        &self, ui: &Ui, painter: &Painter, doc: &crate::doc_model::doc::Doc, font: &FontId,
+        &mut self, ui: &Ui, _painter: &Painter, doc: &crate::doc_model::doc::Doc, font: &FontId,
         canvas: &Canvas, long: Option<(usize, usize, usize, f32)>,
     ) {
-        super::helix_label::paint(ui, painter, doc, self, font, canvas, long);
+        let Some(session) = self.session.take() else {
+            return;
+        };
+        super::helix_label::paint(ui, session, doc, self, font, canvas, long);
+        self.session = Some(session);
     }
 
     fn paint_caret(

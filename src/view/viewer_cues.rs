@@ -14,7 +14,7 @@ use super::wrap_map::WrapMap;
 /// What the caret cues need from a frame's view settings.
 pub(crate) trait CueSettings {
     fn caret(&self) -> bool;
-    fn caret_at(&self, ctx: &egui::Context, doc: &Doc) -> usize;
+    fn caret_at(&self, doc: &Doc) -> usize;
     fn mapping(&self) -> Mapping<'_>;
     fn wrap(&self) -> Option<&WrapMap>;
 }
@@ -47,13 +47,13 @@ pub(crate) fn line_band(painter: &Painter, canvas: &Canvas, line: crate::geometr
 
 /// The band behind the caret's row, when the caret's row is one of the lines on the page.
 pub(crate) fn caret_band(
-    ui: &egui::Ui, painter: &Painter, canvas: &Canvas, settings: &(impl CueSettings + ?Sized),
+    _ui: &egui::Ui, painter: &Painter, canvas: &Canvas, settings: &(impl CueSettings + ?Sized),
     doc: &Doc, page: (crate::geometry::coords::Visual, crate::geometry::coords::Visual),
 ) {
     if !settings.caret() {
         return;
     }
-    let (row, column) = doc.line_col(settings.caret_at(ui.ctx(), doc));
+    let (row, column) = doc.line_col(settings.caret_at(doc));
     let visual = settings.mapping().visual_of_doc(
         doc,
         crate::geometry::coords::Row::of(row),

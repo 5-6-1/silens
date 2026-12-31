@@ -6,7 +6,7 @@
 //! `w` / `b` / `e` cannot be repeated and neither can `h` / `j` / `k` / `l`.
 
 use super::helix::{Motion, Step};
-use crate::configure::plain::session;
+use crate::configure::plain::session::PlainSession;
 
 /// The motion a repeat would run, with the count it ran with and whether it extended.
 #[derive(Clone, Copy)]
@@ -18,35 +18,33 @@ pub(crate) struct Last {
 
 /// Keeps the motion for `Alt-.`. hx keeps it after a repeat as well, so the last motion survives
 /// being re-run.
-pub(crate) fn remember(ctx: &egui::Context, motion: Motion, count: usize, extend: bool) {
-    session::with(ctx, |session| {
-        session.repeat = Some(Last { motion, count, extend });
-    });
+pub(crate) fn remember(session: &mut PlainSession, motion: Motion, count: usize, extend: bool) {
+    session.repeat = Some(Last { motion, count, extend });
 }
 
 /// Stores the motion a step just ran, when a repeat could run it again.
-pub(crate) fn remember_step(ctx: &egui::Context, step: &Step) {
+pub(crate) fn remember_step(session: &mut PlainSession, step: &Step) {
     let (motion, count, extend) = match step {
         Step::Move { motion, count } => (*motion, *count, false),
         Step::Extend { motion, count } => (*motion, *count, true),
         _ => return,
     };
     if matches!(motion, Motion::Find { .. }) {
-        remember(ctx, motion, count, extend);
+        remember(session, motion, count, extend);
     }
 }
 
 /// The stored motion, if a repeat has one to run.
-pub(crate) fn last(ctx: &egui::Context) -> Option<Last> {
-    session::with(ctx, |session| session.repeat)
+pub(crate) fn last(session: &PlainSession) -> Option<Last> {
+    session.repeat
 }
 
 /// Runs the stored motion `repeat` times, the way hx re-runs it once per count. The stored count
 /// is the motion's own, so `2f` repeated once searches twice as far as one `2f`.
 pub(crate) fn replay(
-    ctx: &egui::Context, doc: &super::doc::Doc, range: super::helix::Range, repeat: usize,
+    session: &PlainSession, doc: &super::doc::Doc, range: super::helix::Range, repeat: usize,
 ) -> Option<super::helix::Range> {
-    let kept = last(ctx)?;
+    let kept = last(session)?;
     let mut moved = range;
     for _ in 0..repeat.max(1) {
         moved = super::helix_motion::apply(doc, moved, kept.motion, kept.count, kept.extend);

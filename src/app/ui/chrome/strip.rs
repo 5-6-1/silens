@@ -47,8 +47,11 @@ impl App {
         // honest place to say why is beside the caret's position.
         // The code names the mode that owns the keyboard, so it follows the same gate the keys
         // do: a rendered page has no Helix mode even when the setting is on.
-        if crate::app::helix_run::enabled(ctx) {
-            let mode = crate::app::helix_run::current_mode(ctx);
+        if let Some(mode) = self
+            .session()
+            .filter(|session| crate::app::helix_run::enabled(session))
+            .map(crate::app::helix_run::current_mode)
+        {
             // hx spells the three modes in three characters at the far left of its status line;
             // the Chinese name rides along in the hover text, where it costs no width.
             let (code, name) = match mode {
@@ -77,8 +80,10 @@ impl App {
         // a reader typing `3w` looks at the bar while both hands are on the keys.
         // Whether the mode is on is the configuration's answer, published once per frame; the
         // strip reads that and never the setting, or it would name a mode the body is not in.
-        if crate::app::helix_run::enabled(ctx)
-            && let Some(pending) = crate::app::helix_gate::prompt_pending(ctx)
+        if let Some(pending) = self
+            .session_mut()
+            .filter(|session| crate::app::helix_run::enabled(session))
+            .and_then(crate::app::helix_gate::prompt_pending)
         {
             status_ui.painter().text(
                 status.center(),
@@ -151,8 +156,11 @@ impl App {
             // hx counts the selections on its status line, and `C` can make that more than one.
             // Its own spelling (`helix-term/src/ui/statusline.rs::render_selections`): `1 sel`
             // while there is one, else `2/3 sels` — the primary's place first, the total second.
-            if crate::app::helix_run::enabled(ctx) {
-                let (primary, total) = crate::app::helix_run::selection_positions(ctx);
+            if let Some((primary, total)) = self
+                .session()
+                .filter(|session| crate::app::helix_run::enabled(session))
+                .map(crate::app::helix_run::selection_positions)
+            {
                 let text =
                     if total == 1 { "1 sel".to_owned() } else { format!("{primary}/{total} sels") };
                 ui.label(egui::RichText::new(text).size(10.5).color(theme::text3()));

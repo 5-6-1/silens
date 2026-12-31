@@ -15,10 +15,10 @@ impl App {
     pub(crate) fn hints_strip(&mut self, ctx: &egui::Context, prompt_row: egui::Rect) {
         // The row belongs to the body that is in the mode, not to the setting the reader stored: a
         // configuration that answers the keyboard itself says so through the trait.
-        if !crate::app::helix_run::enabled(ctx) {
+        if !self.session().is_some_and(crate::app::helix_run::enabled) {
             return;
         }
-        let Some((text, typed)) = line(ctx) else {
+        let Some((text, typed)) = self.session_mut().and_then(line) else {
             return;
         };
         let layout = if typed {
@@ -56,9 +56,9 @@ impl App {
 
 /// What the row holds: a query being typed (`typed`, read left to right), else the note a command
 /// answered with (read right to left, like the status bar's facts).
-fn line(ctx: &egui::Context) -> Option<(String, bool)> {
-    if let Some(query) = crate::app::helix_gate::prompt_query(ctx) {
+fn line(session: &mut crate::configure::plain::session::PlainSession) -> Option<(String, bool)> {
+    if let Some(query) = crate::app::helix_gate::prompt_query(session) {
         return Some((query, true));
     }
-    crate::app::helix_gate::prompt_message(ctx).map(|text| (text, false))
+    crate::app::helix_gate::prompt_message(session).map(|text| (text, false))
 }

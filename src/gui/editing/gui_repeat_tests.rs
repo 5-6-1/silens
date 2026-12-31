@@ -14,10 +14,13 @@ fn input(events: Vec<egui::Event>) -> egui::RawInput {
     }
 }
 
-fn step(ctx: &egui::Context, doc: &mut crate::app::doc::Doc, events: Vec<egui::Event>) {
+fn step(
+    ctx: &egui::Context, session: &mut crate::configure::plain::session::PlainSession,
+    doc: &mut crate::app::doc::Doc, events: Vec<egui::Event>,
+) {
     crate::test_frame::run(ctx, input(events), |ui| {
-        crate::app::helix_run::publish(ui.ctx(), true);
-        crate::app::helix_run::keys(ui, doc);
+        crate::app::helix_run::publish(session, true);
+        crate::app::helix_run::keys(ui, session, doc);
     });
 }
 
@@ -38,10 +41,11 @@ fn alt(key: egui::Key) -> egui::Event {
 #[test]
 fn alt_period_finds_the_next_character_again() {
     let ctx = egui::Context::default();
+    let mut session = crate::configure::plain::session::PlainSession::default();
     let mut doc = crate::app::doc::Doc::new("a.b.c\n".to_owned());
-    step(&ctx, &mut doc, vec![typed("f"), typed(".")]);
+    step(&ctx, &mut session, &mut doc, vec![typed("f"), typed(".")]);
     assert_eq!(doc.selection(), Some((0, 2)), "the first `.` was not found");
-    step(&ctx, &mut doc, vec![alt(egui::Key::Period)]);
+    step(&ctx, &mut session, &mut doc, vec![alt(egui::Key::Period)]);
     assert_eq!(
         doc.selection(),
         Some((1, 4)),
@@ -53,8 +57,9 @@ fn alt_period_finds_the_next_character_again() {
 #[test]
 fn alt_period_without_a_motion_to_repeat_changes_nothing() {
     let ctx = egui::Context::default();
+    let mut session = crate::configure::plain::session::PlainSession::default();
     let mut doc = crate::app::doc::Doc::new("a.b.c\n".to_owned());
-    step(&ctx, &mut doc, vec![alt(egui::Key::Period)]);
+    step(&ctx, &mut session, &mut doc, vec![alt(egui::Key::Period)]);
     assert_eq!(doc.selection(), None);
     assert_eq!(doc.text(), "a.b.c\n");
 }

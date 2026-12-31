@@ -11,7 +11,7 @@
 //! [`Prompt::snapshot`] hx keeps in `raw_regex_prompt`.
 use super::doc::Doc;
 use super::helix::{Helix, Range};
-use crate::configure::plain::session;
+use crate::configure::plain::session::PlainSession;
 
 /// The keys one frame collected, in the shape the prompts take them.
 #[derive(Clone, Copy)]
@@ -41,17 +41,17 @@ pub(crate) struct Prompt {
     snapshot: Option<(Range, Vec<Range>)>,
 }
 
-fn read(ctx: &egui::Context) -> Option<Prompt> {
-    session::with(ctx, |session| session.select_prompt.clone())
+fn read(session: &PlainSession) -> Option<Prompt> {
+    session.select_prompt.clone()
 }
 
-fn write(ctx: &egui::Context, prompt: Option<Prompt>) {
-    session::with(ctx, |session| session.select_prompt = prompt);
+fn write(session: &mut PlainSession, prompt: Option<Prompt>) {
+    session.select_prompt = prompt;
 }
 
 /// The line the prompt row shows while the pattern is being typed.
-pub(crate) fn line(ctx: &egui::Context) -> Option<String> {
-    read(ctx).map(|prompt| {
+pub(crate) fn line(session: &PlainSession) -> Option<String> {
+    read(session).map(|prompt| {
         let label = match prompt.kind {
             Some(Kind::Split) => "split:",
             Some(Kind::Keep) => "keep:",
@@ -64,15 +64,15 @@ pub(crate) fn line(ctx: &egui::Context) -> Option<String> {
 
 /// `s` / `S` / `K` / `A-K` / `A-s` open or drive the prompt; once it is up it owns the keys.
 pub(crate) fn keys(
-    ctx: &egui::Context, doc: &mut Doc, state: &mut Helix, keys: &Keys, remove: bool,
+    session: &mut PlainSession, doc: &mut Doc, state: &mut Helix, keys: &Keys, remove: bool,
 ) -> Option<bool> {
-    if let Some(mut prompt) = read(ctx) {
+    if let Some(mut prompt) = read(session) {
         if keys.escape {
             if let Some((range, others)) = prompt.snapshot.take() {
                 set(doc, state, &[range]);
                 state.others = others;
             }
-            write(ctx, None);
+            write(session, None);
             return Some(false);
         }
         let mut moved = false;
@@ -85,15 +85,15 @@ pub(crate) fn keys(
             moved = true;
         }
         if moved && !prompt.text.is_empty() {
-            apply(ctx, doc, state, prompt.kind, &prompt.text);
+            apply(session, doc, state, prompt.kind, &prompt.text);
         }
         if keys.enter {
             // hx's `raw_regex_prompt` returns early on an empty pattern, so Enter confirms
             // whatever the selection already is.
-            write(ctx, None);
+            write(session, None);
             return Some(false);
         }
-        write(ctx, Some(prompt));
+        write(session, Some(prompt));
         return Some(false);
     }
     if state.pending_text().is_some() {
@@ -117,7 +117,7 @@ pub(crate) fn keys(
         return None;
     };
     let snapshot = Some((state.range, state.others.clone()));
-    write(ctx, Some(Prompt { kind: Some(kind), text: String::new(), snapshot }));
+    write(session, Some(Prompt { kind: Some(kind), text: String::new(), snapshot }));
     Some(false)
 }
 
@@ -140,24 +140,26 @@ fn set(doc: &mut Doc, state: &mut Helix, ranges: &[Range]) {
 ///
 /// An invalid pattern puts the selection back and says why on the prompt row, which is hx's
 /// `invalid-regex` popup in this port's one-row form.
-fn apply(ctx: &egui::Context, doc: &mut Doc, state: &mut Helix, kind: Option<Kind>, pattern: &str) {
+fn apply(
+    session: &mut PlainSession, doc: &mut Doc, state: &mut Helix, kind: Option<Kind>, pattern: &str,
+) {
     let regex = match super::helix_regex::compile(pattern) {
         Ok(regex) => regex,
         Err(error) => {
-            if let Some(prompt) = read(ctx)
+            if let Some(prompt) = read(session)
                 && let Some((range, others)) = prompt.snapshot
             {
                 set(doc, state, &[range]);
                 state.others = others;
             }
-            super::helix_run::set_message(ctx, error);
+            super::helix_run::set_message(session, error);
             return;
         }
     };
     // Every keystroke searches the selections the prompt OPENED with (hx keeps that snapshot and
     // re-runs the regex on it), not the matches the previous keystroke left behind — searching
     // those would find nothing as soon as the pattern grew past one character.
-    if let Some(prompt) = read(ctx)
+    if let Some(prompt) = read(session)
         && let Some((range, others)) = prompt.snapshot.clone()
     {
         set(doc, state, &[range]);
@@ -180,9 +182,9 @@ fn apply(ctx: &egui::Context, doc: &mut Doc, state: &mut Helix, kind: Option<Kin
     match result {
         Some(ranges) if !ranges.is_empty() => {
             set(doc, state, &ranges);
-            super::helix_run::set_message(ctx, String::new());
+            super::helix_run::set_message(session, String::new());
         }
-        _ => super::helix_run::set_message(ctx, empty.to_owned()),
+        _ => super::helix_run::set_message(session, empty.to_owned()),
     }
 }
 

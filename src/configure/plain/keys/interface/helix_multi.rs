@@ -7,6 +7,7 @@
 use super::doc::Doc;
 use super::helix::{Helix, Range, Step};
 use super::helix_apply::{self, Done};
+use crate::configure::plain::session::PlainSession;
 
 /// `paste` holds one value per selection, the way hx's `paste_impl` walks its values: the last one
 /// repeats when the selections outnumber them.
@@ -259,8 +260,8 @@ fn apply_to_each(doc: &mut Doc, step: Step, helix: &mut Helix, paste: &[String])
 mod tests;
 
 /// How many selections a command will act on: the primary plus the ones `C` and `s` added.
-pub(crate) fn selection_count(ctx: &egui::Context) -> usize {
-    1 + super::helix_run::state(ctx).others.len()
+pub(crate) fn selection_count(session: &PlainSession) -> usize {
+    1 + super::helix_run::state(session).others.len()
 }
 
 /// Where the primary sits among the selections, counted the way hx's status line counts it.
@@ -269,9 +270,9 @@ pub(crate) fn selection_count(ctx: &egui::Context) -> usize {
 /// second of three in document order. This port keeps the primary apart from `others`, so the
 /// position has to be found by sorting both back together (`CC` puts the primary last, `,` leaves
 /// it wherever it happened to be).
-pub(crate) fn selection_positions(ctx: &egui::Context) -> (usize, usize) {
-    let state = super::helix_run::state(ctx);
-    let total = selection_count(ctx);
+pub(crate) fn selection_positions(session: &PlainSession) -> (usize, usize) {
+    let state = super::helix_run::state(session);
+    let total = selection_count(session);
     let primary = state.range;
     let mut all = state.others;
     all.push(primary);

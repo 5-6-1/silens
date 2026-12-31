@@ -57,7 +57,7 @@ fn save_as_with_the_same_configuration_keeps_the_instance_and_its_parameters() {
     app.ensure_instance();
     let config = app.resolved_config();
     app.set_parameter("outline", 0.0);
-    let session = app.state[app.active].instance.as_ref().expect("an instance").session.clone();
+    app.session_mut().expect("an instance").helix_enabled = true;
 
     app.save_as_to(&target);
     app.ensure_instance();
@@ -66,7 +66,7 @@ fn save_as_with_the_same_configuration_keeps_the_instance_and_its_parameters() {
     assert_eq!(app.active_text().expect("an active file").0, target, "save-as really ran");
     let instance = state.instance.as_ref().expect("the same instance survives");
     assert_eq!(instance.config, config);
-    assert!(std::sync::Arc::ptr_eq(&instance.session, &session), "the session is the kept one");
+    assert!(instance.session.helix_enabled, "the session is the kept one");
     assert_eq!(app.active_value("outline"), Some(0.0), "tab parameters survive save-as");
     assert_eq!(
         state.file.parameters.get(&config).and_then(|values| values.number("outline")),
@@ -86,7 +86,7 @@ fn save_as_under_another_configuration_replaces_the_instance() {
     app.ensure_instance();
     app.ensure_buffer();
     let old_config = app.resolved_config();
-    let old_session = app.state[app.active].instance.as_ref().expect("an instance").session.clone();
+    app.session_mut().expect("an instance").helix_enabled = true;
     // A tab carrying no stored pick resolves by suffix: save-as to another suffix then moves
     // it to another configuration, which must replace the instance rather than keep it.
     app.state[app.active].file.edit_config = None;
@@ -99,7 +99,7 @@ fn save_as_under_another_configuration_replaces_the_instance() {
     let instance = app.state[app.active].instance.as_ref().expect("the replacement instance");
     assert_ne!(app.resolved_config(), old_config);
     assert_ne!(instance.config, old_config);
-    assert!(!std::sync::Arc::ptr_eq(&instance.session, &old_session));
+    assert!(!instance.session.helix_enabled, "the old session is not carried into the replacement");
     std::fs::remove_dir_all(dir).expect("clean up the save-as fixture");
 }
 

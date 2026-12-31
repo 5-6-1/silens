@@ -29,9 +29,9 @@ pub(crate) struct TabInstance {
     /// Kept for the lifetime of the fallback instance so the shell does not retry every frame.
     pub(crate) failed_config: Option<usize>,
     pub(crate) render: Box<dyn crate::configure::Render>,
-    /// The instance's key-session handle, taken once at creation so the shell never asks the
-    /// renderer for its concrete session type while drawing a frame.
-    pub(crate) session: crate::configure::plain::session::SharedSession,
+    /// The instance's own plain key-layer state: cursors beyond the buffer's own, prompts,
+    /// registers and view requests. It lives exactly as long as this instance.
+    pub(crate) session: crate::configure::plain::session::PlainSession,
     /// The path this configuration instance leases to the language service. Released with the
     /// instance; duplicate tabs share a reference count on the host.
     pub(crate) lsp_lease: Option<std::path::PathBuf>,

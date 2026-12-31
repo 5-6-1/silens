@@ -18,7 +18,7 @@ fn chords(events: Vec<egui::Event>) -> super::Chords {
     let mut read_out = super::Chords::default();
     let mut seen = false;
     let _ = crate::test_frame::run(&ctx, input, |ui| {
-        read_out = read(ui, false);
+        read_out = read(ui.ctx(), false);
         seen = true;
     });
     assert!(seen, "the frame ran");
@@ -86,6 +86,6 @@ fn nothing_runs_while_the_editor_owns_the_keys() {
         ..Default::default()
     };
     let mut chords = super::Chords::default();
-    let _ = crate::test_frame::run(&ctx, input, |ui| chords = read(ui, true));
+    let _ = crate::test_frame::run(&ctx, input, |ui| chords = read(ui.ctx(), true));
     assert!(chords.is_empty(), "while inserting, the editor owns the keys");
 }

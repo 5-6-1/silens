@@ -19,7 +19,7 @@
 //! `>>` on an empty one. `helix-parity.md` records that.
 use super::doc::Doc;
 use super::helix::{Helix, Range};
-use crate::configure::plain::session;
+use crate::configure::plain::session::PlainSession;
 
 /// The indentation this file should get. hx reads it from the language's `indent` table; the
 /// extension is the closest thing this editor has to a language.
@@ -40,26 +40,26 @@ pub(crate) fn unit_for(path: Option<&std::path::Path>) -> &'static str {
 
 /// Publish the unit for this frame's file. Called from `viewer_body`, which is the only place that
 /// knows the path; the translator itself only ever sees one document.
-pub(crate) fn publish(ctx: &egui::Context, path: Option<&std::path::Path>) {
+pub(crate) fn publish(session: &mut PlainSession, path: Option<&std::path::Path>) {
     let unit = unit_for(path);
-    session::with(ctx, |session| session.indent_unit = Some(unit));
+    session.indent_unit = Some(unit);
 }
 
-fn unit(ctx: &egui::Context) -> &'static str {
-    session::with(ctx, |session| session.indent_unit).unwrap_or(" ")
+fn unit(session: &PlainSession) -> &'static str {
+    session.indent_unit.unwrap_or(" ")
 }
 
 /// `>` and `<`: shift the lines the selection covers. They carry the count like the digits do, and
 /// they act at once — this editor's model is "select, then act", so `>` is hx's `>>` on an empty
 /// selection.
 pub(crate) fn keys(
-    ctx: &egui::Context, doc: &mut Doc, state: &mut Helix, chars: &[char],
+    session: &PlainSession, doc: &mut Doc, state: &mut Helix, chars: &[char],
 ) -> Option<bool> {
     let [mark @ ('>' | '<')] = chars else {
         return None;
     };
     let count = state.count.take().unwrap_or(1);
-    let moved = shift_lines(doc, state.range, unit(ctx), *mark == '<', count);
+    let moved = shift_lines(doc, state.range, unit(session), *mark == '<', count);
     if let Some(range) = moved {
         state.range = range;
         super::helix_apply::sync(doc, range);

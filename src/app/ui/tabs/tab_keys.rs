@@ -36,8 +36,12 @@ impl crate::App {
         // key when it is open, and elsewhere there is no line to indent. The classic step below is
         // the plain editor's, and running it too indented the line *and* typed the unit — the
         // reader's `Shift-tab` in insert put five spaces in front of the text.
-        if super::helix_run::enabled(ctx) {
-            if super::helix_run::current_mode(ctx) != super::helix::Mode::Insert {
+        if let Some(mode) = self
+            .session()
+            .filter(|session| super::helix_run::enabled(session))
+            .map(super::helix_run::current_mode)
+        {
+            if mode != super::helix::Mode::Insert {
                 ctx.input_mut(|input| {
                     input.events.retain(|event| {
                         !matches!(event, egui::Event::Key { key: egui::Key::Tab, .. })

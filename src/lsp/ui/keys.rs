@@ -16,9 +16,11 @@ pub(crate) fn shortcuts_allowed(app: &App, ctx: &egui::Context) -> bool {
 }
 
 /// Whether Helix insert mode sent its Ctrl-x completion chord as a cut event.
-pub(super) fn helix_insert_completion_chord(ctx: &egui::Context) -> bool {
-    crate::configure::plain::keys::helix_run::enabled(ctx)
-        && crate::configure::plain::keys::helix_run::current_mode(ctx)
+pub(super) fn helix_insert_completion_chord(
+    ctx: &egui::Context, session: &crate::configure::plain::session::PlainSession,
+) -> bool {
+    crate::configure::plain::keys::helix_run::enabled(session)
+        && crate::configure::plain::keys::helix_run::current_mode(session)
             == crate::configure::plain::keys::helix::Mode::Insert
         && ctx.input(|i| i.events.iter().any(|event| matches!(event, egui::Event::Cut)))
 }

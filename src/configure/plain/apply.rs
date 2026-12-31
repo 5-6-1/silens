@@ -26,7 +26,8 @@ pub(crate) struct Frame<'a> {
     /// The indentation one Enter step carries, when this tab is code.
     pub(crate) indent: Option<&'a str>,
     /// Shell-provided right-click menu attachment; plain input only relays the chosen action.
-    pub(crate) attach_menu: fn(&egui::Response) -> Option<crate::Action>,
+    pub(crate) attach_menu:
+        fn(&egui::Response, super::session::SemanticMenu) -> Option<crate::Action>,
 }
 
 /// What a frame's input did.
@@ -55,7 +56,8 @@ impl Frame<'_> {
 }
 
 pub(crate) fn apply(
-    ui: &egui::Ui, doc: &mut Doc, frame: &Frame, map: Mapping<'_>, id: usize,
+    ui: &egui::Ui, session: &mut super::session::PlainSession, doc: &mut Doc, frame: &Frame,
+    map: Mapping<'_>, id: usize,
 ) -> Applied {
     let mut applied = Applied::default();
     // Read-only is a restriction, not a different viewer: the pointer still places the
@@ -82,7 +84,6 @@ pub(crate) fn apply(
     // The IME comes first: a commit carries the characters *and* marks the frame as IME-owned,
     // so the keyboard handler below knows the platform's duplicate text event is not new input.
     if frame.editable {
-        {}
         applied.changed |= super::input::ime(ui, doc, caret_rect(ui, doc, frame, map));
     }
     // A composition belongs to the document only while the document has the keyboard: an IME
@@ -93,9 +94,9 @@ pub(crate) fn apply(
     }
 
     if !elsewhere {
-        {}
         super::input::keyboard(
             ui,
+            session,
             doc,
             frame.canvas.row_h,
             frame.block_enter,
@@ -110,8 +111,8 @@ pub(crate) fn apply(
     // the keyboard back at all: reading it was all it could do.
     {
         let canvas = frame.canvas.clone();
-        {}
-        let (rows, menu) = super::pointer::pointer(ui, doc, &canvas, map, id, frame.attach_menu);
+        let (rows, menu) =
+            super::pointer::pointer(ui, session, doc, &canvas, map, id, frame.attach_menu);
         applied.menu = menu;
         if let Some(rows) = rows {
             applied.scroll = rows as f32 * frame.canvas.row_h;
@@ -143,7 +144,6 @@ pub(crate) fn apply(
         // twice, which is the doubled text a reader saw after pasting.
     }
 
-    {}
     // The provenance flag is per frame: every handler above has read it by now.
     doc.end_input_frame();
     applied

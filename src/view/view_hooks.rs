@@ -36,6 +36,11 @@ pub(crate) trait ViewHooks {
         false
     }
 
+    /// Rows a key asked to scroll this frame, converted to points.
+    fn take_scroll_rows(&mut self, _row_h: f32) -> f32 {
+        0.0
+    }
+
     /// Horizontal scroll that brings the caret's cell into the window.
     fn hscroll(
         &mut self, _ui: &Ui, _doc: &Doc, _caret: usize, canvas: &Canvas, _max_x: f32,
@@ -75,7 +80,7 @@ pub(crate) trait ViewHooks {
 
     /// Draw helix jump labels.
     fn paint_helix_label(
-        &self, _ui: &Ui, _painter: &Painter, _doc: &Doc, _font: &FontId, _canvas: &Canvas,
+        &mut self, _ui: &Ui, _painter: &Painter, _doc: &Doc, _font: &FontId, _canvas: &Canvas,
         _long: Option<(usize, usize, usize, f32)>,
     ) {
     }

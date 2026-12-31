@@ -6,11 +6,11 @@ use crate::app::edit::doc::Doc;
 
 #[test]
 fn a_fold_key_is_parked_for_the_frame_that_owns_the_tab() {
-    let ctx = egui::Context::default();
-    assert_eq!(take(&ctx), None, "nothing is parked yet");
-    request(&ctx, FoldOp::Toggle);
-    assert_eq!(take(&ctx), Some(FoldOp::Toggle));
-    assert_eq!(take(&ctx), None, "the take consumed it");
+    let mut session = crate::configure::plain::session::PlainSession::default();
+    assert_eq!(take(&mut session), None, "nothing is parked yet");
+    request(&mut session, FoldOp::Toggle);
+    assert_eq!(take(&mut session), Some(FoldOp::Toggle));
+    assert_eq!(take(&mut session), None, "the take consumed it");
 }
 
 #[test]

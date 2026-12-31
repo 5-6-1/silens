@@ -40,12 +40,12 @@ impl Chords {
 }
 
 /// Read this frame's chords. While inserting, the editor owns the keys and none of these run.
-pub(crate) fn read(ui: &egui::Ui, inserting: bool) -> Chords {
+pub(crate) fn read(ctx: &egui::Context, inserting: bool) -> Chords {
     let mut chords = Chords::default();
     if inserting {
         return chords;
     }
-    ui.input(|input| {
+    ctx.input(|input| {
         for event in &input.events {
             // The platform turns `Ctrl-x` and `Ctrl-c` into clipboard events before any code sees
             // a key: egui-winit's `is_cut_command` wants Ctrl with *no* shift, so a plain `Ctrl-x`

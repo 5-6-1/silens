@@ -14,7 +14,7 @@ use egui::{Align2, Id, Order, vec2};
 
 use super::doc::Doc;
 use super::helix::Helix;
-use crate::configure::plain::session;
+use crate::configure::plain::session::PlainSession;
 use crate::theme;
 
 /// The registers this session wrote, and the name `"` is waiting on.
@@ -52,8 +52,8 @@ fn clipboard_text() -> Option<String> {
 /// hx keeps the two apart — `"ayw` followed by `yw` fills `a` and leaves `"` alone — so only the
 /// unnamed path writes the translator's paste buffer and the clipboard.
 pub(crate) fn record(
-    ctx: &egui::Context, registers: &mut Registers, picked: Option<char>, yanked: &[String],
-    paste: &mut Vec<String>, state: &mut Helix,
+    ctx: &egui::Context, session: &mut PlainSession, registers: &mut Registers,
+    picked: Option<char>, yanked: &[String], paste: &mut Vec<String>, state: &mut Helix,
 ) {
     if yanked.is_empty() {
         return;
@@ -62,7 +62,7 @@ pub(crate) fn record(
         Some(name) => match registers.write_values(name, yanked.to_vec()) {
             Ok(()) if name == '+' || name == '*' => ctx.copy_text(yanked.join("\n")),
             Ok(()) => {}
-            Err(error) => super::helix_run::set_message(ctx, error),
+            Err(error) => super::helix_run::set_message(session, error),
         },
         None => {
             ctx.copy_text(yanked.join("\n"));
@@ -142,20 +142,18 @@ impl Registers {
     }
 }
 
-pub(crate) fn read_state(ctx: &egui::Context) -> Registers {
-    session::with(ctx, |session| session.registers.clone())
+pub(crate) fn read_state(session: &PlainSession) -> Registers {
+    session.registers.clone()
 }
 
-pub(crate) fn write_state(ctx: &egui::Context, registers: Registers) {
-    session::with(ctx, |session| session.registers = registers);
+pub(crate) fn write_state(session: &mut PlainSession, registers: Registers) {
+    session.registers = registers;
 }
 
 /// Tells the registers which file `%` should name. The window calls this each frame with the
 /// active tab's path; the translator only ever sees the document.
-pub(crate) fn set_path(ctx: &egui::Context, path: Option<std::path::PathBuf>) {
-    let mut registers = read_state(ctx);
-    registers.set_path(path.map(|path| path.display().to_string()));
-    write_state(ctx, registers);
+pub(crate) fn set_path(session: &mut PlainSession, path: Option<std::path::PathBuf>) {
+    session.registers.set_path(path.map(|path| path.display().to_string()));
 }
 
 /// Reads `"` and the name after it, the way hx's `select_register` waits for one key.
@@ -182,13 +180,13 @@ pub(crate) fn keys(registers: &mut Registers, chars: &[char], escape: bool) -> O
 }
 
 /// The prompt row's share of the prefix: hx repeats the `"` it is waiting on.
-pub(crate) fn prompt(ctx: &egui::Context) -> Option<&'static str> {
-    read_state(ctx).waiting.then_some("\"")
+pub(crate) fn prompt(session: &PlainSession) -> Option<&'static str> {
+    session.registers.waiting.then_some("\"")
 }
 
 /// The card hx opens while it waits: every register that holds something, with its first line.
-pub(crate) fn show(ctx: &egui::Context) {
-    let registers = read_state(ctx);
+pub(crate) fn show(ctx: &egui::Context, session: &PlainSession) {
+    let registers = read_state(session);
     if !registers.waiting {
         return;
     }

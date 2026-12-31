@@ -6,8 +6,9 @@
 //! frame entered insert mode, because match mode is only consulted once per frame and the `i`
 //! reached the translator as `insert`. Carrying the rest of the burst to the next pass is what keeps
 //! ``mi[`` and `gw as` behaving the same at any typing speed.
-use crate::configure::plain::session;
-use egui::{Context, Ui};
+use egui::Context;
+
+use crate::configure::plain::session::PlainSession;
 
 /// The key presses of a frame that have not been resolved yet, with the named-key flags that belong
 /// to the last of them.
@@ -20,45 +21,41 @@ pub(crate) struct Burst {
 }
 
 /// Whether the burst still holds a press for the next pass.
-pub(crate) fn pending(ctx: &Context) -> bool {
-    session::with(ctx, |session| !session.burst.queued.is_empty())
+pub(crate) fn pending(session: &PlainSession) -> bool {
+    !session.burst.queued.is_empty()
 }
 
 /// Take the next press, holding the rest (and the named keys, which belong to the last of them).
 ///
 /// The return shape is the caller's: `(chars, escape, enter, backspace)`.
 pub(crate) fn next(
-    ctx: &Context, chars: Vec<char>, escape: bool, enter: bool, backspace: bool,
+    ctx: &Context, session: &mut PlainSession, chars: Vec<char>, escape: bool, enter: bool,
+    backspace: bool,
 ) -> (Vec<char>, bool, bool, bool) {
-    let (out, more) = session::with(ctx, |session| {
-        let held = &mut session.burst;
-        held.queued.extend(chars);
-        held.enter |= enter;
-        held.backspace |= backspace;
-        held.escape |= escape;
-        if held.queued.is_empty() {
-            let out = (Vec::new(), held.escape, held.enter, held.backspace);
-            *held = Burst::default();
-            return (out, false);
-        }
-        let one = vec![held.queued.remove(0)];
-        if !held.queued.is_empty() {
-            // More to come: the named keys belong to the last of them, so this press gets none.
-            return ((one, false, false, false), true);
-        }
-        let out = (one, held.escape, held.enter, held.backspace);
+    let held = &mut session.burst;
+    held.queued.extend(chars);
+    held.enter |= enter;
+    held.backspace |= backspace;
+    held.escape |= escape;
+    if held.queued.is_empty() {
+        let out = (Vec::new(), held.escape, held.enter, held.backspace);
         *held = Burst::default();
-        (out, false)
-    });
-    if more {
-        ctx.request_repaint();
+        return out;
     }
+    let one = vec![held.queued.remove(0)];
+    if !held.queued.is_empty() {
+        // More to come: the named keys belong to the last of them, so this press gets none.
+        ctx.request_repaint();
+        return (one, false, false, false);
+    }
+    let out = (one, held.escape, held.enter, held.backspace);
+    *held = Burst::default();
     out
 }
 
 /// The characters and named keys of this frame's events.
-pub(crate) fn read_events(ui: &Ui, inserting: bool) -> (Vec<char>, bool, bool, bool) {
-    ui.input(|input| {
+pub(crate) fn read_events(ctx: &Context, inserting: bool) -> (Vec<char>, bool, bool, bool) {
+    ctx.input(|input| {
         let mut chars = Vec::new();
         let mut escape = false;
         let mut enter = false;

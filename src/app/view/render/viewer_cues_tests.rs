@@ -38,6 +38,7 @@ fn draw(ctx: &Context, doc: &mut Doc, picture: &mut Picture, options: Options<'_
     let output = crate::test_frame::run(ctx, input, |ui| {
         let font = FontId::monospace(13.0);
         let mut settings = ViewSettings {
+            session: None,
             font_size: 13.0,
             font: font.clone(),
             palette: crate::theme::active(),

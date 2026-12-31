@@ -65,31 +65,20 @@ fn configuration_layer_reverse_dependencies_do_not_grow() {
     }
 }
 
-/// P0-8 burn-down baseline: no production file outside this list may refer to `SharedSession`.
-/// The list may only shrink as sessions move into their owning configuration instances.
-const SESSION_HANDLE_HOLDERS: &[&str] = &[
-    "src/app/edit/storage/tab_state.rs",
-    "src/app/view/render/instance.rs",
-    "src/configure/dispatch/traits.rs",
-    "src/configure/markdown/document/configure.rs",
-    "src/configure/markdown/mod.rs",
-    "src/configure/plain/render.rs",
-    "src/configure/plain/session.rs",
-    "src/configure/rendering/text.rs",
-];
-
+/// P0-8: the temporary `SharedSession` handle is gone; the session lives in the configuration
+/// instance that owns the tab. Neither the alias nor the old egui slot may return.
 #[test]
-fn session_handle_holders_do_not_grow() {
+fn the_shared_session_handle_does_not_return() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut files = Vec::new();
     collect_sources(&root.join("src"), &mut files);
     let mut holders = Vec::new();
     for path in files {
-        let relative =
-            path.strip_prefix(root).unwrap_or(&path).to_string_lossy().replace('\\', "/");
         let Ok(text) = std::fs::read_to_string(&path) else {
             continue;
         };
+        let relative =
+            path.strip_prefix(root).unwrap_or(&path).to_string_lossy().replace('\\', "/");
         // Scan the whole file: `#[cfg(test)]` also marks individual test-only items
         // (imports, methods) rather than only a trailing test module.
         if text.contains("SharedSession") {
@@ -97,12 +86,7 @@ fn session_handle_holders_do_not_grow() {
         }
     }
     holders.sort();
-    let mut expected = SESSION_HANDLE_HOLDERS.to_vec();
-    expected.sort_unstable();
-    assert_eq!(
-        holders, expected,
-        "SharedSession must not spread; only the P0-8 burn-down allowlist may hold it"
-    );
+    assert!(holders.is_empty(), "the temporary SharedSession alias returned: {holders:?}");
 }
 
 fn collect_sources(dir: &std::path::Path, files: &mut Vec<std::path::PathBuf>) {

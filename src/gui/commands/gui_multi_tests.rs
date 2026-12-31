@@ -105,14 +105,14 @@ fn ctrl_click_places_the_caret_like_a_click_and_probes_for_definition() {
     );
     assert_eq!(caret_and_selection(&app), expected, "the press works like an ordinary click");
     assert_eq!(extra_cursors(&app), 0);
-    let asked = crate::configure::plain::session::with(&ctx, |session| session.pointer_jump.take());
+    let asked = app.session_mut().expect("session").pointer_jump.take();
     assert_eq!(asked, Some(expected.0), "the same press asks for the definition there");
     frame(&ctx, &mut app, vec![Event::PointerMoved(moved)]);
     assert_eq!(caret_and_selection(&app), expected, "holding does not extend the click");
-    assert!(crate::configure::plain::session::with(&ctx, |session| session.pointer_jump.is_none()));
+    assert!(app.session_mut().expect("session").pointer_jump.is_none());
     frame(&ctx, &mut app, vec![button(moved, false)]);
     assert_eq!(caret_and_selection(&app), expected, "release leaves the click alone");
-    assert!(crate::configure::plain::session::with(&ctx, |session| session.pointer_jump.is_none()));
+    assert!(app.session_mut().expect("session").pointer_jump.is_none());
     assert_eq!(doc_of(&app), "one two\nthree two\n");
 }
 

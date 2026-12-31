@@ -24,8 +24,12 @@ fn the_shell_draws_no_card() {
 fn the_plain_configuration_draws_the_cards() {
     let body = include_str!("../../../app/view/render/body_dispatch.rs");
     assert!(
-        body.contains("plain::overlays::draw(ui, self)"),
-        "the body has to hand the cards to the overlays module"
+        body.contains("plain::overlays::draw(ui, session, &facts)"),
+        "the body has to hand the cards to the overlays module with the tab's own session"
+    );
+    assert!(
+        body.contains("plain::overlays::carry_out(self, request, ui.ctx())"),
+        "the body carries out what the cards asked the window to do"
     );
     assert!(
         include_str!("overlays.rs").contains("helix_menu::show"),

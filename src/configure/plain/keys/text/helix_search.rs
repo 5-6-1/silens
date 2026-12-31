@@ -20,6 +20,7 @@
 //! the head past it, which is why `d` deletes the match and not one character.
 use super::doc::Doc;
 use super::helix::{Helix, Range};
+use crate::configure::plain::session::PlainSession;
 
 /// What has been typed into the `/` or `?` prompt, and which way Enter will search.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -45,13 +46,18 @@ pub(crate) struct State {
     pub(crate) message: Option<String>,
 }
 
+impl State {
+    /// Put `message` on the prompt row, or clear it when the message is empty.
+    pub(crate) fn note(&mut self, message: String) {
+        self.message = (!message.is_empty()).then_some(message);
+    }
+}
+
 /// Put a line on the prompt row without a search behind it, the way hx answers a key it cannot
 /// run. An empty message clears the row: a stale "nothing selected" over the next prompt would be
 /// a lie.
-pub(crate) fn set_message(ctx: &egui::Context, message: String) {
-    let mut state = super::helix_run::search_state(ctx);
-    state.message = (!message.is_empty()).then_some(message);
-    super::helix_run::set_search_state(ctx, state);
+pub(crate) fn set_message(session: &mut PlainSession, message: String) {
+    session.search.note(message);
 }
 
 /// `Alt-*` and `*`: the search register becomes the text the selection covers, escaped so the
@@ -104,7 +110,7 @@ fn is_at_word_end(doc: &Doc, index: usize) -> bool {
 /// The `Alt-*` and `*` steps: fill the search register and say so, the way hx puts
 /// `register '/' set to '<pattern>'` on the status line. Returns whether it handled the step.
 pub(crate) fn chord(
-    ctx: &egui::Context, doc: &Doc, helix: &super::helix::Helix, step: super::helix::Step,
+    session: &mut PlainSession, doc: &Doc, helix: &super::helix::Helix, step: super::helix::Step,
 ) -> bool {
     let boundaries = match step {
         super::helix::Step::SearchSelection => false,
@@ -112,10 +118,8 @@ pub(crate) fn chord(
         _ => return false,
     };
     let query = selection_regex(doc, helix, boundaries);
-    let mut state = super::helix_run::search_state(ctx);
-    state.search = Some(Search { query: query.clone(), forward: true });
-    super::helix_run::set_search_state(ctx, state);
-    super::helix_run::set_message(ctx, format!("register '/' set to '{query}'"));
+    session.search.search = Some(Search { query: query.clone(), forward: true });
+    set_message(session, format!("register '/' set to '{query}'"));
     true
 }
 
@@ -191,8 +195,7 @@ pub(crate) fn submit(doc: &Doc, range: Range, prompt: &Prompt) -> Result<Option<
 /// block on the match's last character — where hx's status column reports it. A search is not an
 /// edit, so this never marks the document dirty, and hx centres the page on the hit.
 pub(crate) fn run(
-    ctx: &egui::Context, doc: &mut Doc, helix: &mut Helix, state: &mut State, text: &str,
-    forward: bool,
+    session: &mut PlainSession, doc: &mut Doc, helix: &mut Helix, text: &str, forward: bool,
 ) {
     let prompt = Prompt { forward, text: text.to_owned() };
     let landed = match submit(doc, helix.range, &prompt) {
@@ -200,30 +203,29 @@ pub(crate) fn run(
         // No match leaves the selection alone; a pattern that does not compile says why, as hx does.
         Ok(None) => return,
         Err(error) => {
-            state.message = Some(error);
+            session.search.message = Some(error);
             return;
         }
     };
     helix.range = landed.range;
     super::helix_apply::sync(doc, landed.range);
-    super::helix_centre::request(ctx);
-    state.search = Some(Search { query: prompt.text, forward: prompt.forward });
-    state.message = landed.message;
+    super::helix_centre::request(session);
+    session.search.search = Some(Search { query: prompt.text, forward: prompt.forward });
+    session.search.message = landed.message;
 }
 
 /// `n` in Select mode: hx's `extend_search_next` keeps the selections it has and pushes the next
 /// match as one more, which is what makes `/bat` + `A-*` + `v n` cover every `bat` in the buffer
 /// before a single `c` rewrites them all.
 pub(crate) fn extend(
-    ctx: &egui::Context, doc: &mut Doc, helix: &mut Helix, state: &mut State, text: &str,
-    forward: bool,
+    session: &mut PlainSession, doc: &mut Doc, helix: &mut Helix, text: &str, forward: bool,
 ) {
     let prompt = Prompt { forward, text: text.to_owned() };
     let landed = match submit(doc, helix.range, &prompt) {
         Ok(Some(landed)) => landed,
         Ok(None) => return,
         Err(error) => {
-            state.message = Some(error);
+            session.search.message = Some(error);
             return;
         }
     };
@@ -232,9 +234,9 @@ pub(crate) fn extend(
     // merges instead of becoming a second range over the same bytes.
     super::helix_multi::merge_overlapping(helix);
     super::helix_apply::sync(doc, helix.range);
-    super::helix_centre::request(ctx);
-    state.search = Some(Search { query: prompt.text, forward: prompt.forward });
-    state.message = landed.message;
+    super::helix_centre::request(session);
+    session.search.search = Some(Search { query: prompt.text, forward: prompt.forward });
+    session.search.message = landed.message;
 }
 
 #[cfg(test)]

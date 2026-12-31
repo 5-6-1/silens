@@ -21,6 +21,20 @@ impl App {
         Some(&mut instance.render)
     }
 
+    /// The active tab's plain key-layer state, when its configuration instance exists.
+    pub(crate) fn session(&self) -> Option<&crate::configure::plain::session::PlainSession> {
+        let instance = self.state.get(self.active)?.instance.as_ref()?;
+        Some(&instance.session)
+    }
+
+    /// Mutable access to the active tab's plain key-layer state.
+    pub(crate) fn session_mut(
+        &mut self,
+    ) -> Option<&mut crate::configure::plain::session::PlainSession> {
+        let instance = self.state.get_mut(self.active)?.instance.as_mut()?;
+        Some(&mut instance.session)
+    }
+
     /// The active tab's Markdown session, when that is the configuration it is drawn with.
     #[cfg(test)]
     pub(crate) fn markdown(&self) -> Option<&MarkdownRender> {
@@ -40,9 +54,7 @@ impl App {
 
     /// Create one tab's instance on first use, or replace it when the tab's configuration changed.
     pub(crate) fn ensure_instance_for(&mut self, index: usize) {
-        self.ensure_instance_for_with(index, |config, doc| {
-            configure(config).render_with_session(doc)
-        });
+        self.ensure_instance_for_with(index, |config, doc| configure(config).render(doc));
     }
 
     /// Create an instance through an injectable renderer factory, so tests can exercise the
@@ -52,10 +64,7 @@ impl App {
         mut build: impl FnMut(
             usize,
             &silens::types::document::Document,
-        ) -> Option<(
-            Box<dyn crate::configure::Render>,
-            crate::configure::plain::session::SharedSession,
-        )>,
+        ) -> Option<Box<dyn crate::configure::Render>>,
     ) {
         let requested = self.resolved_config_for(index);
         let already = self.state.get(index).and_then(|state| state.instance.as_ref()).is_some_and(
@@ -77,21 +86,21 @@ impl App {
                 &[("name", crate::i18n::Val::Text(failed_name))],
             ));
         };
-        let (config, failed_config, render, session) =
+        let (config, failed_config, render) =
             match self.tabs.get(index).and_then(|doc| build(requested, doc)) {
-                Some((render, session)) => (requested, None, render, session),
+                Some(render) => (requested, None, render),
                 None if requested == PLAIN_CONFIG => {
                     report(self);
                     return;
                 }
                 None => {
-                    let Some((render, session)) =
+                    let Some(render) =
                         self.tabs.get(index).and_then(|doc| build(PLAIN_CONFIG, doc))
                     else {
                         report(self);
                         return;
                     };
-                    (PLAIN_CONFIG, Some(requested), render, session)
+                    (PLAIN_CONFIG, Some(requested), render)
                 }
             };
         if failed_config.is_some() {
@@ -123,7 +132,7 @@ impl App {
                 config,
                 failed_config,
                 render,
-                session,
+                session: crate::configure::plain::session::PlainSession::default(),
                 lsp_lease: lsp_lease.clone(),
                 values,
             });
@@ -131,35 +140,6 @@ impl App {
         if let Some(path) = lsp_lease {
             self.lsp.lease_document(path);
         }
-    }
-
-    /// Point this frame's plain helpers at the active instance's session handle.
-    ///
-    /// A renderer that hosts no plain body gets a fresh empty handle installed, so state left
-    /// over from a previous tab can never be read through the context during this frame.
-    pub(crate) fn open_plain_session(&mut self, ctx: &egui::Context) {
-        self.ensure_instance();
-        let handle = self
-            .state
-            .get(self.active)
-            .and_then(|state| state.instance.as_ref())
-            .map(|instance| instance.session.clone())
-            .unwrap_or_else(crate::configure::plain::session::empty);
-        crate::configure::plain::session::install(ctx, handle);
-    }
-
-    /// Point helpers after the frame at the instance that is active now.
-    ///
-    /// A frame that switched tab or configuration drops the old instance and installs the new
-    /// instance's handle, so later readers (status helpers, tests) never see the replaced tab.
-    pub(crate) fn close_plain_session(&mut self, ctx: &egui::Context) {
-        let handle = self
-            .state
-            .get(self.active)
-            .and_then(|state| state.instance.as_ref())
-            .map(|instance| instance.session.clone())
-            .unwrap_or_else(crate::configure::plain::session::empty);
-        crate::configure::plain::session::install(ctx, handle);
     }
 
     /// Release one tab's instance: the configuration switch, reload, or rename path.

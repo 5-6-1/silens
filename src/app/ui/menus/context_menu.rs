@@ -14,6 +14,7 @@ use crate::theme::popup_metrics::{CONTEXT_W, ROW_H};
 
 #[path = "context_menu_lsp.rs"]
 mod lsp;
+#[cfg(test)]
 use lsp::semantic_state;
 pub(crate) use lsp::{SemanticMenu, publish};
 
@@ -43,8 +44,7 @@ pub(crate) const ITEMS: &[Option<(Glyph, &str, Action)>] = &[
 /// It is attached to the widget that already owns the text rather than to one of its own: a
 /// second widget over the same rectangle takes the primary clicks away from the first, and the
 /// caret stops moving — which is exactly what happened when this had a widget of its own.
-pub(crate) fn attach(response: &egui::Response) -> Option<Action> {
-    let semantic = semantic_state(&response.ctx);
+pub(crate) fn attach(response: &egui::Response, semantic: SemanticMenu) -> Option<Action> {
     let mut action = None;
     response.context_menu(|ui| action = body_with(ui, semantic));
     action

@@ -24,7 +24,8 @@ fn space_opens_the_card_of_document_commands() {
     let mut app = app_with("alpha beta\n");
     frame(&ctx, &mut app, Vec::new());
     frame(&ctx, &mut app, vec![typed(" ")]);
-    let menu = crate::app::helix_run::menu(&ctx).expect("a card after Space");
+    let menu =
+        crate::app::helix_run::menu(app.session().expect("session")).expect("a card after Space");
     assert!(menu.title == "Space", "the card is titled by the key that opened it");
     // The space itself is not text: the document still reads as it did.
     let doc = app.state[0].edit.editor.as_ref().expect("an editor");
@@ -37,10 +38,14 @@ fn the_g_key_opens_the_jump_card_and_the_next_key_closes_it() {
     let mut app = app_with("alpha beta\n");
     frame(&ctx, &mut app, Vec::new());
     frame(&ctx, &mut app, vec![typed("g")]);
-    let menu = crate::app::helix_run::menu(&ctx).expect("a card after g");
+    let menu =
+        crate::app::helix_run::menu(app.session().expect("session")).expect("a card after g");
     assert!(menu.is_goto());
     frame(&ctx, &mut app, vec![typed("g")]);
-    assert!(crate::app::helix_run::menu(&ctx).is_none(), "gg closes the card");
+    assert!(
+        crate::app::helix_run::menu(app.session().expect("session")).is_none(),
+        "gg closes the card"
+    );
 }
 
 #[test]
@@ -49,12 +54,18 @@ fn the_m_key_opens_the_match_card_and_the_verb_closes_it() {
     let mut app = app_with("(alpha)\n");
     frame(&ctx, &mut app, Vec::new());
     frame(&ctx, &mut app, vec![typed("m")]);
-    assert!(crate::app::helix_run::menu_wants_a_key(&ctx), "the m card lists the match verbs");
+    assert!(
+        crate::app::helix_run::menu_wants_a_key(app.session().expect("session")),
+        "the m card lists the match verbs"
+    );
     // The `m` is a prefix: match mode is waiting for a verb, which is what the prompt row shows.
-    assert_eq!(crate::app::helix_match::pending(&ctx), Some("m"));
+    assert_eq!(crate::app::helix_match::pending(app.session().expect("session")), Some("m"));
     frame(&ctx, &mut app, vec![typed("i")]);
-    assert!(crate::app::helix_run::menu(&ctx).is_none(), "mi closes the card");
-    assert_eq!(crate::app::helix_match::pending(&ctx), Some("mi"));
+    assert!(
+        crate::app::helix_run::menu(app.session().expect("session")).is_none(),
+        "mi closes the card"
+    );
+    assert_eq!(crate::app::helix_match::pending(app.session().expect("session")), Some("mi"));
 }
 
 #[test]
@@ -63,9 +74,9 @@ fn escape_closes_the_card_without_touching_the_document() {
     let mut app = app_with("alpha beta\n");
     frame(&ctx, &mut app, Vec::new());
     frame(&ctx, &mut app, vec![typed(" ")]);
-    assert!(crate::app::helix_run::menu(&ctx).is_some());
+    assert!(crate::app::helix_run::menu(app.session().expect("session")).is_some());
     frame(&ctx, &mut app, vec![key(Key::Escape)]);
-    assert!(crate::app::helix_run::menu(&ctx).is_none());
+    assert!(crate::app::helix_run::menu(app.session().expect("session")).is_none());
     let doc = app.state[0].edit.editor.as_ref().expect("an editor");
     assert_eq!(doc.text(), "alpha beta\n");
 }

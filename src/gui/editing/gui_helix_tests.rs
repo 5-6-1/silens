@@ -120,7 +120,7 @@ fn c_copies_the_cursor_and_d_acts_at_both() {
     frame(&ctx, &mut app, Vec::new());
     frame(&ctx, &mut app, vec![typed("C")]);
     assert_eq!(
-        crate::app::helix_run::selection_count(&ctx),
+        crate::app::helix_run::selection_count(app.session().expect("session")),
         2,
         "`C` put a second cursor on the next line"
     );
@@ -138,12 +138,16 @@ fn s_selects_every_match_and_d_acts_at_each() {
     frame(&ctx, &mut app, vec![typed("s")]);
     frame(&ctx, &mut app, vec![typed("a")]);
     assert_eq!(
-        crate::app::helix_gate::prompt_line(&ctx).as_deref(),
+        crate::app::helix_gate::prompt_line(app.session_mut().expect("session")).as_deref(),
         Some("select:a"),
         "the pattern is typed on the prompt row"
     );
     frame(&ctx, &mut app, vec![enter()]);
-    assert_eq!(crate::app::helix_run::selection_count(&ctx), 2, "both `a`s became selections");
+    assert_eq!(
+        crate::app::helix_run::selection_count(app.session().expect("session")),
+        2,
+        "both `a`s became selections"
+    );
     frame(&ctx, &mut app, vec![typed("d")]);
     let doc = app.state[0].edit.editor.as_ref().expect("an editor");
     assert_eq!(doc.text(), " b  b\n", "`d` ran at each selection");
@@ -155,12 +159,16 @@ fn keep_filters_the_selections_by_their_own_text() {
     let mut app = app_with("one\ntwo\nthree\n");
     frame(&ctx, &mut app, Vec::new());
     frame(&ctx, &mut app, vec![typed("C"), typed("C")]);
-    assert_eq!(crate::app::helix_run::selection_count(&ctx), 3, "three cursors");
+    assert_eq!(
+        crate::app::helix_run::selection_count(app.session().expect("session")),
+        3,
+        "three cursors"
+    );
     frame(&ctx, &mut app, vec![typed("K")]);
     frame(&ctx, &mut app, vec![typed("t")]);
     frame(&ctx, &mut app, vec![enter()]);
     assert_eq!(
-        crate::app::helix_run::selection_count(&ctx),
+        crate::app::helix_run::selection_count(app.session().expect("session")),
         2,
         "the two `t`s stayed, the `o` went"
     );
@@ -177,13 +185,17 @@ fn remove_drops_the_selections_the_pattern_matches() {
     frame(&ctx, &mut app, vec![typed("C"), typed("C")]);
     frame(&ctx, &mut app, vec![alt_k()]);
     assert_eq!(
-        crate::app::helix_gate::prompt_line(&ctx).as_deref(),
+        crate::app::helix_gate::prompt_line(app.session_mut().expect("session")).as_deref(),
         Some("remove:"),
         "`Alt-K` asks the same question the other way round"
     );
     frame(&ctx, &mut app, vec![typed("t")]);
     frame(&ctx, &mut app, vec![enter()]);
-    assert_eq!(crate::app::helix_run::selection_count(&ctx), 1, "only the `o` is left");
+    assert_eq!(
+        crate::app::helix_run::selection_count(app.session().expect("session")),
+        1,
+        "only the `o` is left"
+    );
     frame(&ctx, &mut app, vec![typed("d")]);
     let doc = app.state[0].edit.editor.as_ref().expect("an editor");
     assert_eq!(doc.text(), "ne\ntwo\nthree\n", "`d` ran at the one selection left");
@@ -197,14 +209,18 @@ fn split_gives_one_selection_per_line() {
     frame(&ctx, &mut app, vec![typed("%")]);
     frame(&ctx, &mut app, vec![typed("S")]);
     assert_eq!(
-        crate::app::helix_gate::prompt_line(&ctx).as_deref(),
+        crate::app::helix_gate::prompt_line(app.session_mut().expect("session")).as_deref(),
         Some("split:"),
         "`S` asks for a pattern, like hx's `split_selection`"
     );
     // hx's pattern here is a regex, and an empty one is a no-op: `\n` is what splits the lines.
     frame(&ctx, &mut app, vec![typed("\\n")]);
     frame(&ctx, &mut app, vec![enter()]);
-    assert_eq!(crate::app::helix_run::selection_count(&ctx), 3, "one per line");
+    assert_eq!(
+        crate::app::helix_run::selection_count(app.session().expect("session")),
+        3,
+        "one per line"
+    );
     frame(&ctx, &mut app, vec![typed("d")]);
     let doc = app.state[0].edit.editor.as_ref().expect("an editor");
     assert_eq!(doc.text(), "\n\n\n", "each line's text went, the newlines stayed");
@@ -217,7 +233,11 @@ fn a_paste_from_the_count_register_gives_each_selection_one_value() {
     frame(&ctx, &mut app, Vec::new());
     frame(&ctx, &mut app, vec![typed("C")]);
     frame(&ctx, &mut app, vec![typed("C")]);
-    assert_eq!(crate::app::helix_run::selection_count(&ctx), 3, "three cursors");
+    assert_eq!(
+        crate::app::helix_run::selection_count(app.session().expect("session")),
+        3,
+        "three cursors"
+    );
     frame(&ctx, &mut app, vec![typed("\"")]);
     frame(&ctx, &mut app, vec![typed("#")]);
     frame(&ctx, &mut app, vec![typed("p")]);
@@ -286,11 +306,15 @@ fn a_burst_of_keys_resolves_one_press_per_frame() {
         frame(&ctx, &mut app, Vec::new());
     }
     assert_eq!(
-        crate::app::helix_run::current_mode(&ctx),
+        crate::app::helix_run::current_mode(app.session().expect("session")),
         crate::app::helix::Mode::Normal,
         "a fast `mi` does not enter insert mode"
     );
-    assert_eq!(crate::app::helix_match::pending(&ctx), Some("mi"), "match mode got its verb");
+    assert_eq!(
+        crate::app::helix_match::pending(app.session().expect("session")),
+        Some("mi"),
+        "match mode got its verb"
+    );
     frame(&ctx, &mut app, bracket());
     for _ in 0..3 {
         frame(&ctx, &mut app, Vec::new());

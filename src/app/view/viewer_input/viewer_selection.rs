@@ -43,7 +43,7 @@ pub(crate) fn draw(
     // The one selection: in helix mode it comes from the translator's range, and only the plain
     // editor (which has no translator) falls back to the buffer's own. Reading the buffer's mirror
     // here is what let the band and the block come from two places.
-    let primary = match super::helix_state::selection(ui.ctx()) {
+    let primary = match super::helix_state::frame_selection(settings.session.as_deref()) {
         Some(sel) => (sel.primary.from(), sel.primary.to()),
         None => match doc.selection() {
             Some(found) => found,
@@ -65,11 +65,12 @@ pub(crate) fn draw_others(
 ) {
     // Helix-mode selections plus the ordinary table's extra cursors: the same list the caret
     // layer draws, so a language rename shows a band at every occurrence it is editing.
-    let ranges: Vec<(usize, usize)> = super::helix_run::others(ui.ctx(), doc)
-        .into_iter()
-        .map(|range| (range.from(), range.to()))
-        .filter(|(from, to)| to > from)
-        .collect();
+    let ranges: Vec<(usize, usize)> =
+        super::helix_state::frame_others(settings.session.as_deref(), doc)
+            .into_iter()
+            .map(|range| (range.from(), range.to()))
+            .filter(|(from, to)| to > from)
+            .collect();
     if ranges.is_empty() {
         return;
     }

@@ -104,7 +104,7 @@ fn a_recording_keeps_the_escape_a_list_took() {
     let doc = app.state[0].edit.editor.as_mut().expect("an editor");
     assert_eq!(doc.text().as_ref(), "alalpha beta alphabet\nalalpha beta alphabet\n");
     assert_eq!(
-        crate::app::helix_run::current_mode(&ctx),
+        crate::app::helix_run::current_mode(app.session().expect("session")),
         crate::app::helix::Mode::Normal,
         "the replay left insert mode where the recording did"
     );
@@ -155,8 +155,11 @@ fn a_control_caller_can_type_for_the_window() {
     }
     assert!(app.pending_keys.is_empty(), "every key was typed");
     assert_eq!(
-        crate::app::helix_run::others(&ctx, app.state[0].edit.editor.as_ref().expect("an editor"),)
-            .len(),
+        crate::app::helix_run::others(
+            app.session().expect("session"),
+            app.state[0].edit.editor.as_ref().expect("an editor"),
+        )
+        .len(),
         4,
         "`x` selected a line and `4C` copied it onto four lines below"
     );

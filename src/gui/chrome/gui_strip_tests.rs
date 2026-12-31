@@ -54,14 +54,19 @@ fn bars(output: &egui::FullOutput) -> Vec<egui::Rect> {
 /// One frame of keys, then the status strip's words.
 fn status(ctx: &egui::Context, doc: &mut crate::app::doc::Doc, keys: &[&str]) -> Vec<String> {
     let mut app = crate::App::new();
+    app.tabs.push(crate::Document::untitled());
+    app.state.push(crate::TabState::default());
+    app.active = 0;
     app.settings.key_mode = crate::settings::KeyMode::Helix;
-    crate::test_frame::run(ctx, input(Vec::new()), |ui| {
-        crate::app::helix_run::publish(ui.ctx(), true);
+    app.ensure_instance();
+    crate::test_frame::run(ctx, input(Vec::new()), |_ui| {
+        crate::app::helix_run::publish(app.session_mut().expect("session"), true);
     });
     for key in keys {
         crate::test_frame::run(ctx, input(vec![typed(key)]), |ui| {
-            crate::app::helix_run::publish(ui.ctx(), true);
-            crate::app::helix_run::keys(ui, doc);
+            let session = app.session_mut().expect("session");
+            crate::app::helix_run::publish(session, true);
+            crate::app::helix_run::keys(ui, session, doc);
         });
     }
     let output = crate::test_frame::run(ctx, input(Vec::new()), |ui| {
@@ -94,19 +99,26 @@ fn the_status_bar_counts_the_selections_like_hx() {
 fn a_query_row_carries_a_caret() {
     let ctx = egui::Context::default();
     let mut app = crate::App::new();
+    app.tabs.push(crate::Document::untitled());
+    app.state.push(crate::TabState::default());
+    app.active = 0;
     app.settings.key_mode = crate::settings::KeyMode::Helix;
+    app.ensure_instance();
     let mut doc = crate::app::doc::Doc::new("one two\n".to_owned());
     crate::test_frame::run(&ctx, input(vec![typed("/")]), |ui| {
-        crate::app::helix_run::publish(ui.ctx(), true);
-        crate::app::helix_run::keys(ui, &mut doc);
+        let session = app.session_mut().expect("session");
+        crate::app::helix_run::publish(session, true);
+        crate::app::helix_run::keys(ui, session, &mut doc);
     });
     let output = crate::test_frame::run(&ctx, input(vec![typed("tw")]), |ui| {
-        crate::app::helix_run::publish(ui.ctx(), true);
-        crate::app::helix_run::keys(ui, &mut doc);
+        let session = app.session_mut().expect("session");
+        crate::app::helix_run::publish(session, true);
+        crate::app::helix_run::keys(ui, session, &mut doc);
         let rect = ui.max_rect();
         app.hints_strip(ui.ctx(), rect);
     });
-    let query = crate::app::helix_gate::prompt_query(&ctx).expect("the query is being typed");
+    let query = crate::app::helix_gate::prompt_query(app.session_mut().expect("session"))
+        .expect("the query is being typed");
     assert_eq!(query, "search:tw", "the row shows what is being typed");
     let bars = bars(&output);
     assert_eq!(bars.len(), 1, "the query row has no caret: {bars:?}");
@@ -124,10 +136,14 @@ fn alt_period_does_not_type_a_dot() {
     // typed the second, so the repeat came out looking exactly like a plain `.`.
     let ctx = egui::Context::default();
     let mut app = crate::App::new();
+    app.tabs.push(crate::Document::untitled());
+    app.state.push(crate::TabState::default());
+    app.active = 0;
     app.settings.key_mode = crate::settings::KeyMode::Helix;
+    app.ensure_instance();
     let mut doc = crate::app::doc::Doc::new("alpha\n".to_owned());
-    crate::test_frame::run(&ctx, input(Vec::new()), |ui| {
-        crate::app::helix_run::publish(ui.ctx(), true);
+    crate::test_frame::run(&ctx, input(Vec::new()), |_ui| {
+        crate::app::helix_run::publish(app.session_mut().expect("session"), true);
     });
     let alt = egui::Modifiers { alt: true, ..Default::default() };
     let events = vec![
@@ -142,8 +158,9 @@ fn alt_period_does_not_type_a_dot() {
         typed("."),
     ];
     crate::test_frame::run(&ctx, input(events), |ui| {
-        crate::app::helix_run::publish(ui.ctx(), true);
-        crate::app::helix_run::keys(ui, &mut doc);
+        let session = app.session_mut().expect("session");
+        crate::app::helix_run::publish(session, true);
+        crate::app::helix_run::keys(ui, session, &mut doc);
     });
     assert_eq!(doc.text(), "alpha\n", "`Alt-.` typed a dot instead of repeating a motion");
 }
