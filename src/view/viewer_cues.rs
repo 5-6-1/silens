@@ -4,10 +4,20 @@
 
 use egui::{Painter, Rect, pos2};
 
-use super::doc::Doc;
-use super::viewer::ViewSettings;
-use crate::configure::plain::Canvas;
+use crate::doc_model::doc::Doc;
 use crate::theme;
+
+use super::mapping::Mapping;
+use super::viewer_hit::Canvas;
+use super::wrap_map::WrapMap;
+
+/// What the caret cues need from a frame's view settings.
+pub(crate) trait CueSettings {
+    fn caret(&self) -> bool;
+    fn caret_at(&self, ctx: &egui::Context, doc: &Doc) -> usize;
+    fn mapping(&self) -> Mapping<'_>;
+    fn wrap(&self) -> Option<&WrapMap>;
+}
 
 /// Most characters measured to place the caret in one frame. A screen holds a few hundred; a
 /// caret a hundred million columns away is placed by its monospace advance instead, and the step
@@ -23,7 +33,7 @@ fn canvas_advance(ui: &egui::Ui, font: &egui::FontId) -> f32 {
 }
 
 /// A soft band behind the caret's row.
-pub(crate) fn line_band(painter: &Painter, canvas: &Canvas, line: super::coords::Visual) {
+pub(crate) fn line_band(painter: &Painter, canvas: &Canvas, line: crate::geometry::coords::Visual) {
     let y = canvas.row_y(line);
     painter.rect_filled(
         Rect::from_min_max(
@@ -37,17 +47,17 @@ pub(crate) fn line_band(painter: &Painter, canvas: &Canvas, line: super::coords:
 
 /// The band behind the caret's row, when the caret's row is one of the lines on the page.
 pub(crate) fn caret_band(
-    ui: &egui::Ui, painter: &Painter, canvas: &Canvas, settings: &ViewSettings<'_>, doc: &Doc,
-    page: (super::coords::Visual, super::coords::Visual),
+    ui: &egui::Ui, painter: &Painter, canvas: &Canvas, settings: &(impl CueSettings + ?Sized),
+    doc: &Doc, page: (crate::geometry::coords::Visual, crate::geometry::coords::Visual),
 ) {
-    if !settings.caret {
+    if !settings.caret() {
         return;
     }
-    let (row, column) = doc.line_col(super::helix_state::caret(ui.ctx(), doc));
+    let (row, column) = doc.line_col(settings.caret_at(ui.ctx(), doc));
     let visual = settings.mapping().visual_of_doc(
         doc,
-        super::coords::Row::of(row),
-        super::coords::Column::of(column),
+        crate::geometry::coords::Row::of(row),
+        crate::geometry::coords::Column::of(column),
     );
     if visual >= page.0 && visual < page.1 {
         line_band(painter, canvas, visual);
@@ -73,7 +83,7 @@ pub(crate) struct Origin {
 /// A wrapped row is drawn in chunks, so the x is measured from the start of the caret's own
 /// chunk; measuring from the row's beginning put a caret on the second visual line far right.
 pub(crate) fn caret_x(
-    ui: &egui::Ui, doc: &Doc, at: usize, settings: &ViewSettings<'_>,
+    ui: &egui::Ui, doc: &Doc, at: usize, settings: &(impl CueSettings + ?Sized),
     long: Option<(usize, usize, usize, f32)>, origin: Origin, font: &egui::FontId,
 ) -> f32 {
     let Origin { gutter, x_offset } = origin;

@@ -13,10 +13,10 @@ use std::ops::Range;
 
 use crate::geometry::coords::{Column, Row, Visual};
 
-use super::doc::Doc;
 use super::mapping::Mapping;
 use super::wrap::Metrics;
 use super::wrap_map::WrapMap;
+use crate::doc_model::doc::Doc;
 
 /// The cells of the fetched row text that one visual line shows.
 ///

@@ -7,7 +7,7 @@
 /// The files that turn the selection into pixels or into a report.
 const DISPLAY: &[(&str, &str)] = &[
     ("viewer.rs", include_str!("../../../../app/view/glide/viewer.rs")),
-    ("viewer_cues.rs", include_str!("../../../../app/view/render/viewer_cues.rs")),
+    ("viewer_cues.rs", include_str!("../../../../view/viewer_cues.rs")),
     ("viewer_input_frame.rs", include_str!("../../../../app/view/glide/viewer_input_frame.rs")),
     ("viewer_debug.rs", include_str!("../../../../app/view/glide/viewer_debug.rs")),
     ("viewer_selection.rs", include_str!("../../../../app/view/viewer_input/viewer_selection.rs")),

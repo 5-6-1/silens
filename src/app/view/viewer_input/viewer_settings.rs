@@ -101,6 +101,42 @@ impl ViewSettings<'_> {
     }
 }
 
+impl crate::view::viewer_cues::CueSettings for ViewSettings<'_> {
+    fn caret(&self) -> bool {
+        self.caret
+    }
+
+    fn caret_at(&self, ctx: &egui::Context, doc: &crate::doc_model::doc::Doc) -> usize {
+        super::helix_state::caret(ctx, doc)
+    }
+
+    fn mapping(&self) -> Mapping<'_> {
+        ViewSettings::mapping(self)
+    }
+
+    fn wrap(&self) -> Option<&super::wrap_map::WrapMap> {
+        ViewSettings::wrap(self)
+    }
+}
+
+impl crate::view::canvas_settings::CanvasSettings for ViewSettings<'_> {
+    fn font_size(&self) -> f32 {
+        self.font_size
+    }
+
+    fn font(&self) -> FontId {
+        self.font.clone()
+    }
+
+    fn offset(&self) -> f32 {
+        self.offset
+    }
+
+    fn x_offset(&self) -> f32 {
+        self.x_offset
+    }
+}
+
 /// What the shell copies or reads before it builds a frame's [`ViewSettings`].
 ///
 /// The borrows the settings need live in the tab's view (rows, wrap, folds, syntax, completion),

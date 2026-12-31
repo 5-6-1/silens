@@ -165,3 +165,5 @@
 每批完成后在 `src/configure` 生产代码里扫描 `crate::app` 与经 `super::` 取到的应用类型，确认直接与隐式依赖同步下降；只移动别名或让中立模块重导出 `crate::app` 不算完成。
 
 此前单独记录的“LSP 补全独占”及后续 UI 切片（悬停高度稳定、右键菜单分组无快捷键提示、补全来源/手动自动标识、结构化补全列、语义着色重做、LSP 配置迁入 `settings.conf` 与默认配置浮层开关/齿轮面板）均已实现并完成测试与相应隔离 GUI 复核，详见 [ui-polish-backlog.md](ui-polish-backlog.md)、[lsp.md](lsp.md) 与对应提交；这些功能进展不改变上方结构与所有权缺口尚未完成的结论。
+
+**2026-12-31 批次 5（viewer 外围纯视图迁移）**：`viewer_mixed`、`viewer_rtl`、`visual_row`（含测试）、`viewer_hit`、`viewer_cues`、`caret_blink` 已移至 `src/view/`；`viewer_hit` 通过 `src/view/canvas_settings.rs` 的 `CanvasSettings` 窄接口读取字体/滚动值，`viewer_cues` 通过 `CueSettings` 读取 caret/mapping/wrap，实现仍由 app 的 `ViewSettings` 提供，app 侧保留旧路径重导出。`configure/plain/mod.rs` 的 `crate::app` 显式依赖降到 `viewer` 与 `viewer_settings` 两个模块。质量门：fmt 干净、clippy 零警告；单线程 `cargo test --bin silens -- --test-threads=1` 为 1934 passed + 2 ignored（并行全量运行时 `settings_controls::dropdown_tests` 两项曾因已知的共享语言环境/时序脆弱点偶发失败，单独运行均通过；不是本批引入），9 个集成测试通过；重建二进制后隔离 GUI 点击定位、输入变脏、Ctrl+Z 撤销回干净通过。`viewer_hit` 测试随模块迁入后已改为中立路径，`viewer_cues` 的 truth 测试 include 路径已更新。

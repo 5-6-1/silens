@@ -5,7 +5,9 @@
 
 use egui::Rect;
 
-use super::doc::Doc;
+use crate::doc_model::doc::Doc;
+
+use super::canvas_settings::CanvasSettings;
 
 /// How many characters a screen can hold at this size, with slack.
 ///
@@ -34,9 +36,9 @@ pub(crate) struct Canvas {
     /// First visible row, and the padding above it: with these, a row's y is computed
     /// relative to the viewport instead of from the document's top (f32 loses 8 px a row
     /// at 80 million points).
-    pub(crate) first: super::coords::Visual,
+    pub(crate) first: crate::geometry::coords::Visual,
     /// Last visible row: the painter, the horizontal bound and the row loop all stop here.
-    pub(crate) last: super::coords::Visual,
+    pub(crate) last: crate::geometry::coords::Visual,
     pub(crate) top_pad: f32,
     pub(crate) lines: usize,
     /// The row drawn from part-way in, and where: `(row, start char, start byte, x)`.
@@ -46,18 +48,17 @@ pub(crate) struct Canvas {
 impl Canvas {
     /// The geometry of one frame: everything the painter, the pointer and the caret share.
     pub(crate) fn new(
-        clip: egui::Rect, gutter: f32, row_h: f32,
-        settings: &super::viewer_settings::ViewSettings<'_>, first: super::coords::Visual,
-        top_pad: f32, lines: usize,
+        clip: egui::Rect, gutter: f32, row_h: f32, settings: &impl CanvasSettings,
+        first: crate::geometry::coords::Visual, top_pad: f32, lines: usize,
     ) -> Self {
         Self {
             clip,
             gutter,
             row_h,
-            font_size: settings.font_size,
-            font: settings.font.clone(),
-            offset: settings.offset,
-            x_offset: settings.x_offset,
+            font_size: settings.font_size(),
+            font: settings.font(),
+            offset: settings.offset(),
+            x_offset: settings.x_offset(),
             screen_top: clip.top(),
             first,
             last: first,
@@ -79,7 +80,7 @@ impl Canvas {
     }
 
     /// Screen y of a row, through the single geometry function the rows themselves use.
-    pub(crate) fn row_y(&self, line: super::coords::Visual) -> f32 {
+    pub(crate) fn row_y(&self, line: crate::geometry::coords::Visual) -> f32 {
         self.place().y(line)
     }
 
@@ -108,7 +109,8 @@ impl Canvas {
     ) -> (usize, bool) {
         // Through the one geometry function, so a click cannot land a row off the drawing.
         let visual = self.place().row(y);
-        let visual = super::coords::Visual::of(visual.get().min(self.lines.saturating_sub(1)));
+        let visual =
+            crate::geometry::coords::Visual::of(visual.get().min(self.lines.saturating_sub(1)));
         // A visual line is a row when wrap is off, and a chunk of a row when it is on. Folded
         // chunks are skipped by `Mapping::resolve`; the row painter uses the same call.
         let (row, base, start_px, chunk) = match map.wrap() {
@@ -226,8 +228,8 @@ mod tests {
             offset: 0.0,
             x_offset: 0.0,
             screen_top: 100.0,
-            first: super::super::coords::Visual::ZERO,
-            last: super::super::coords::Visual::ZERO,
+            first: crate::geometry::coords::Visual::ZERO,
+            last: crate::geometry::coords::Visual::ZERO,
             top_pad: 0.0,
             lines: 1000,
             long: None,
@@ -260,10 +262,10 @@ mod tests {
         let first = 4_145_700usize;
         let mut canvas = canvas();
         canvas.row_h = row_h;
-        canvas.first = super::super::coords::Visual::of(first);
+        canvas.first = crate::geometry::coords::Visual::of(first);
         canvas.offset = first as f32 * row_h;
         for line in [first, first + 1, first + 17, first + 32] {
-            let visual = super::super::coords::Visual::of(line);
+            let visual = crate::geometry::coords::Visual::of(line);
             let y = canvas.place().y(visual) + 2.0;
             assert_eq!(canvas.place().row(y).get(), line, "row {line} mapped back");
         }
@@ -316,7 +318,7 @@ mod tests {
         let mut canvas = canvas();
         canvas.font = face.clone();
         let _ = crate::test_frame::run(&ctx, egui::RawInput::default(), |ui| {
-            let boundary = super::super::viewer_metrics::offset(ui, "iiiiWWWW", &face, 8);
+            let boundary = crate::view::viewer_metrics::offset(ui, "iiiiWWWW", &face, 8);
             let index = canvas.index_at(
                 ui,
                 &doc,

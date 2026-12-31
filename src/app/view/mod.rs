@@ -17,8 +17,6 @@ mod host;
 // short. A re-export, not a second definition.
 pub(crate) use crate::geometry::{coords, rows as geometry};
 
-#[path = "layout/caret_blink.rs"]
-pub(crate) mod caret_blink;
 #[path = "render/links.rs"]
 pub(crate) mod links;
 #[path = "layout/places.rs"]
@@ -43,27 +41,20 @@ pub(crate) mod viewer_caret;
 pub(crate) mod viewer_cue_marks;
 #[path = "render/viewer_cue_span.rs"]
 pub(crate) mod viewer_cue_span;
-#[path = "render/viewer_cues.rs"]
-pub(crate) mod viewer_cues;
 #[path = "glide/viewer_debug.rs"]
 pub(crate) mod viewer_debug;
 #[path = "viewer_input/viewer_follow.rs"]
 pub(crate) mod viewer_follow;
-#[path = "glide/viewer_hit.rs"]
-pub(crate) mod viewer_hit;
 #[path = "glide/viewer_input_frame.rs"]
 pub(crate) mod viewer_input_frame;
 #[path = "render/viewer_lsp.rs"]
 pub(crate) mod viewer_lsp;
 pub(crate) use crate::view::{
-    text_util, viewer_cache, viewer_metrics, viewer_wheel, wrap, wrap_map,
+    caret_blink, text_util, viewer_cache, viewer_cues, viewer_hit, viewer_metrics, viewer_mixed,
+    viewer_rtl, viewer_wheel, visual_row, wrap, wrap_map,
 };
-#[path = "glide/viewer_mixed.rs"]
-pub(crate) mod viewer_mixed;
 #[path = "viewer_input/viewer_rows.rs"]
 mod viewer_rows;
-#[path = "viewer_input/viewer_rtl.rs"]
-mod viewer_rtl;
 #[path = "viewer_input/viewer_selection.rs"]
 pub(crate) mod viewer_selection;
 #[path = "viewer_input/viewer_settings.rs"]
@@ -72,8 +63,6 @@ pub(crate) mod viewer_settings;
 pub(crate) mod viewer_xscroll;
 #[path = "layout/viewport_watch.rs"]
 pub(crate) mod viewport_watch;
-#[path = "wrap/visual_row.rs"]
-pub(crate) mod visual_row;
 #[path = "layout/window_size.rs"]
 pub(crate) mod window_size;
 #[path = "wrap/wrap_hold.rs"]
