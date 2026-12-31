@@ -38,4 +38,4 @@ silens 的语言服务是外部进程提供的可选项，默认关闭。关闭�
 
 ## 验证
 
-真实 Rust 项目上的回归覆盖：`cargo test` 中的 `src/lsp/lsp_tests.rs`、`src/app/edit/document/doc_lsp_tests.rs`、`src/lsp/features.rs` 与视图测试。手动验收可用任意带 `Cargo.toml` 的临时项目：复制隔离的 `lsp.conf` 启用 Rust 服务并授权项目，启动后等待状态成为就绪；在 `main.rs` 录入类型不匹配，确认诊断计数、波浪线、悬停与补全文档，再验证接受补全后回车不会漏进编辑区、`Ctrl+Z` 一步恢复。
+真实 Rust 项目上的回归覆盖：`cargo test` 中的 `src/lsp/lsp_tests.rs`、`src/app/edit/document/doc_lsp_tests.rs`、`src/lsp/features.rs` 与视图测试。手动验收可用任意带 `Cargo.toml` 的临时项目：在隔离数据目录的 `settings.conf` 中启用 Rust 服务并授权项目（也可放旧版 `lsp.conf`，首次写回会迁移到 `settings.conf` 并备份为 `lsp.conf.bak`），启动后等待状态成为就绪；在 `main.rs` 录入类型不匹配，确认诊断计数、波浪线、悬停与补全文档，再验证接受补全后回车不会漏进编辑区、`Ctrl+Z` 一步恢复。
