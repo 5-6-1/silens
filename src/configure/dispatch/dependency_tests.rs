@@ -5,10 +5,7 @@
 const ALLOWED_REVERSE_DEPENDENCIES: &[&str] = &[
     "src/configure/dispatch/conf_form.rs",
     "src/configure/markdown/mod.rs",
-    "src/configure/plain/document_node.rs",
-    "src/configure/plain/input.rs",
     "src/configure/plain/mod.rs",
-    "src/configure/plain/pointer.rs",
 ];
 
 /// Keep the remaining reverse dependencies from growing and forbid the old shell hooks from

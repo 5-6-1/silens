@@ -5,7 +5,7 @@
 //! Sense is hover only: the viewer does its own hit-testing, and a click-sensing box over the
 //! whole area would take the right-click that opens the context menu.
 
-use crate::app::edit::doc::Doc;
+use super::Doc;
 
 pub(crate) fn show(ui: &egui::Ui, doc: &Doc, path: Option<&std::path::Path>) {
     let (line, _) = doc.line_col(doc.caret());

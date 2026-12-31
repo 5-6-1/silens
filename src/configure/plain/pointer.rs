@@ -3,11 +3,10 @@
 use super::input::{Canvas, PointerMove, pointer_move, shows_text_cursor};
 use super::pointer_gesture::{PointerFrame, PointerGesture, classify};
 use super::session;
-use crate::app::doc::Doc;
+use super::{Doc, Mapping, context_menu, multi, viewer_hit};
 
 pub(crate) fn pointer(
-    ui: &egui::Ui, doc: &mut Doc, canvas: &Canvas, map: crate::app::find::mapping::Mapping<'_>,
-    id: usize,
+    ui: &egui::Ui, doc: &mut Doc, canvas: &Canvas, map: Mapping<'_>, id: usize,
 ) -> (Option<i32>, Option<crate::Action>) {
     let response = ui.interact(
         canvas.clip,
@@ -37,7 +36,7 @@ pub(crate) fn pointer(
     });
     // The menu hangs off the widget that owns the text: a second one over the same rectangle would
     // take the primary clicks away and the caret would stop moving.
-    let menu = crate::app::ui::context_menu::attach(&response);
+    let menu = context_menu::attach(&response);
     // Only the primary button drags text: `is_pointer_button_down_on` is true for any button.
     let down =
         response.is_pointer_button_down_on() && ui.input(|input| input.pointer.primary_down());
@@ -140,7 +139,7 @@ pub(crate) fn pointer(
         let index = canvas.index_at(ui, doc, map, pointer.y, pointer.x);
         // A plain click is one cursor again, the way it is in every other editor.
         if step == PointerMove::Anchor {
-            crate::app::doc::multi::clear(doc);
+            multi::clear(doc);
         }
         let extend = matches!(step, PointerMove::Extend);
         if !super::keys::helix_state::place_pointer(ui.ctx(), doc, index, extend) {
@@ -149,7 +148,7 @@ pub(crate) fn pointer(
     }
     // A drag that leaves the view keeps scrolling: the further out, the faster.
     if response.dragged() {
-        return (crate::app::view::viewer_hit::scroll_rows(canvas, pointer.y), menu);
+        return (viewer_hit::scroll_rows(canvas, pointer.y), menu);
     }
     (None, menu)
 }

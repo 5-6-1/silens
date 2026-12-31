@@ -1,11 +1,12 @@
 //! The keyboard, the clipboard, and the IME: everything that types into a document.
 
-use crate::app::doc::{Doc, TextEdit};
+use super::doc::{Doc, TextEdit};
+use super::{auto_indent, auto_pair, multi};
 use crate::configure::plain::keys::{
     helix, helix_insert, helix_insert_keys, helix_macro, helix_page, helix_run,
 };
 // The canvas is the geometry a click resolves against; it lives in `viewer_hit`.
-pub(crate) use crate::app::view::viewer_hit::Canvas;
+pub(crate) use super::viewer_hit::Canvas;
 
 // Where a click lands lives in `pointer`, beside the pointer helpers it reads.
 
@@ -25,7 +26,7 @@ pub(super) fn shows_text_cursor(over_the_text: bool, held: bool, in_gutter: bool
 pub(crate) fn dragging_text(ctx: &egui::Context) -> bool {
     super::session::with(ctx, |session| session.text_drag)
 }
-pub(crate) use crate::app::view::viewer_ime::ime;
+pub(crate) use super::ime;
 
 /// Copy, cut and paste.
 ///
@@ -93,10 +94,8 @@ pub(crate) fn keyboard(
 
     // Escape folds the ordinary table's extra cursors back into one. Nothing else in that table
     // asks for Escape, and hx reads its own.
-    if !crate::app::doc::multi::extras(doc).is_empty()
-        && ui.input(|input| input.key_pressed(egui::Key::Escape))
-    {
-        crate::app::doc::multi::clear(doc);
+    if !multi::extras(doc).is_empty() && ui.input(|input| input.key_pressed(egui::Key::Escape)) {
+        multi::clear(doc);
     }
     // Decide before feeding (the key that switches to inserting must not also be typed): in
     // normal mode the translator owns the keys, in insert mode it only watches for Escape.
@@ -130,13 +129,13 @@ pub(crate) fn keyboard(
         if editable {
             // The ordinary table's own extra cursors type first; with none this is false and the
             // single-caret path below runs exactly as it always did.
-            let done = crate::app::doc::multi::type_text(doc, &text);
+            let done = multi::type_text(doc, &text);
             // hx types at every selection; with one selection this falls through to the ordinary
             // single-caret path, which is what the rest of the editor expects.
             if !done && !helix_insert::typing(ui.ctx(), doc, &text) {
                 // A closing bracket typed at the margin gives one level back before it lands.
-                crate::app::auto_indent::before_typing(doc, &text, indent);
-                crate::app::auto_pair::type_text(doc, &text);
+                auto_indent::before_typing(doc, &text, indent);
+                auto_pair::type_text(doc, &text);
             }
             // `.` types this again, so it has to be remembered while insert mode is open.
             helix_insert::typed(ui.ctx(), &text);
@@ -169,7 +168,7 @@ pub(crate) fn keyboard(
             && editable
             && !helix_run::enabled(ui.ctx())
         {
-            crate::app::doc::multi::select_next(doc);
+            multi::select_next(doc);
             changed = true;
             continue;
         }
@@ -185,9 +184,9 @@ pub(crate) fn keyboard(
             // hx edits at every selection; one selection falls back to the single-caret helpers.
             egui::Key::Backspace | egui::Key::Delete if editable => {
                 let many = if key == egui::Key::Backspace {
-                    crate::app::doc::multi::backspace(doc)
+                    multi::backspace(doc)
                 } else {
-                    crate::app::doc::multi::delete(doc)
+                    multi::delete(doc)
                 };
                 if many {
                     changed = true;
@@ -196,10 +195,8 @@ pub(crate) fn keyboard(
                 }
             }
             egui::Key::Enter if !block_enter && editable => {
-                if !crate::app::doc::multi::enter(doc)
-                    && !helix_insert::enter(ui.ctx(), doc, indent)
-                {
-                    crate::app::auto_indent::enter(doc, indent);
+                if !multi::enter(doc) && !helix_insert::enter(ui.ctx(), doc, indent) {
+                    auto_indent::enter(doc, indent);
                 }
                 changed = true;
             }
