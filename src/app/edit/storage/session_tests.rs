@@ -145,6 +145,27 @@ fn wrapping_is_not_written_into_a_configurations_line() {
 }
 
 #[test]
+fn a_non_typography_template_parameter_round_trips_through_the_settings_line() {
+    let dir = std::env::temp_dir().join("silens-session-template");
+    std::fs::create_dir_all(&dir).expect("temp directory");
+    let path = dir.join("template.md");
+    std::fs::write(&path, "# Head\n\nbody\n").expect("fixture");
+    let mut app = crate::App::new();
+    app.settings.config_for.insert("md".to_owned(), "Markdown".to_owned());
+    app.open(path);
+    app.set_parameter("outline", 0.0);
+    let lines = app.typography_lines();
+    assert_eq!(lines.get("Markdown").map(String::as_str), Some("outline=0"));
+    assert!(!lines.contains_key("默认"), "the other configuration was untouched");
+
+    let mut restored = crate::app::startup::config_defaults();
+    let settings = crate::settings::Settings { typography: lines, ..Default::default() };
+    crate::app::startup::apply_saved_typography(&mut restored, &settings);
+    let markdown = crate::configure::by_name("Markdown").expect("Markdown");
+    assert_eq!(restored[markdown].number("outline"), Some(0.0));
+}
+
+#[test]
 fn the_active_tab_is_recorded_last_and_restored_in_front() {
     let dir = std::env::temp_dir().join(format!("silens-session-active-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("temp directory");

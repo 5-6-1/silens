@@ -113,7 +113,7 @@ pub(crate) fn config_defaults() -> Vec<configure::ParameterValues> {
                         && parameter.key != configure::READONLY_PARAMETER.key
                         && parameter.key != configure::HELIX_PARAMETER.key
                 })
-                .map(|parameter| (parameter.key, parameter.default))
+                .map(|parameter| (parameter.key, parameter.default.clone()))
                 .collect()
         })
         .collect()
@@ -135,12 +135,15 @@ pub(crate) fn apply_saved_typography(
         let Some(values) = values.get_mut(index) else {
             continue;
         };
-        let typography: Vec<_> = configure
+        let declared: Vec<_> = configure
             .parameters()
             .into_iter()
-            .filter(|parameter| configure::typography::is_typography_key(parameter.key))
+            .filter(|parameter| {
+                parameter.key != configure::READONLY_PARAMETER.key
+                    && parameter.key != configure::HELIX_PARAMETER.key
+            })
             .collect();
-        configure::typography::apply_saved(saved, values, &typography);
+        configure::typography::apply_saved(saved, values, &declared);
     }
 }
 
@@ -169,20 +172,6 @@ pub(crate) fn load_mappings() -> configure::Mappings {
     mappings
 }
 
-/// Apply the mappings' parameter values, so a mapped suffix opens with its own typography.
-pub(crate) fn apply_mapping_values(
-    values: &mut [configure::ParameterValues], mappings: &configure::Mappings,
-) {
-    for mapping in mappings.iter() {
-        let Some(target) = values.get_mut(mapping.engine) else {
-            continue;
-        };
-        for (key, value) in &mapping.values {
-            target.insert(key, *value);
-        }
-    }
-}
-
 /// The parameters a suffix carries of its own, from `rule.<suffix>.<key>` in the settings.
 ///
 /// They are the tab's values, not the configuration's: `rule.log.size = 16` must size `.log`
@@ -199,11 +188,22 @@ pub(crate) fn rule_values(
         if key != configure::READONLY_PARAMETER.key
             && key != configure::HELIX_PARAMETER.key
             && let Some(parameter) = declared.iter().find(|parameter| parameter.key == key)
+            && let Some(typed) = parameter.decode_number(*value)
         {
-            values.insert(parameter.key, *value);
+            values.insert(parameter.key, typed);
         }
     }
     (!values.is_empty()).then_some(values)
+}
+
+/// Recompute one tab's suffix rule after its file identity or configuration changes.
+pub(crate) fn apply_file_rule(app: &mut App, index: usize) {
+    let suffix = app.suffix_of(index);
+    let config = app.resolved_config_for(index);
+    let values = rule_values(suffix.as_deref(), config, &app.settings);
+    if let Some(state) = app.state.get_mut(index) {
+        state.file.values = values;
+    }
 }
 
 /// Say what to do when the window never opened because there is no usable OpenGL.
@@ -271,7 +271,7 @@ mod resolve_tests {
         assert!(settings.set("rule.log.size", "16").is_ok());
         let values = crate::app::startup::rule_values(Some("log"), PLAIN_CONFIG, &settings)
             .expect("the rule names a parameter 默认 declares");
-        assert_eq!(values.get("size"), Some(&16.0));
+        assert_eq!(values.number("size"), Some(16.0));
         assert_eq!(
             crate::app::startup::rule_values(Some("txt"), PLAIN_CONFIG, &settings),
             None,
@@ -282,12 +282,12 @@ mod resolve_tests {
     #[test]
     fn a_rule_only_carries_parameters_the_configuration_declares() {
         let mut settings = crate::settings::Settings::default();
-        assert!(settings.set("rule.png.zoom", "2").is_ok());
+        assert!(settings.set("rule.png.zoom", "20").is_ok());
         assert!(settings.set("rule.png.nonsense", "3").is_ok());
         let image = CONFIGURES.iter().position(|config| config.name() == "图片").expect("图片");
         let values = crate::app::startup::rule_values(Some("png"), image, &settings)
             .expect("zoom is declared by 图片");
-        assert_eq!(values.get("zoom"), Some(&2.0));
+        assert_eq!(values.number("zoom"), Some(20.0));
         assert!(!values.contains_key("nonsense"));
     }
 

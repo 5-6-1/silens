@@ -75,7 +75,7 @@ impl ImageRender {
             return;
         };
         let uri = self.loader_uri(ui.ctx(), view, file_uri);
-        let zoom = zoom_scale(view.params.get("zoom").copied().unwrap_or(100.0));
+        let zoom = zoom_scale(view.params.number("zoom").unwrap_or(100.0));
         // The size it was drawn at last frame, rescaled to the zoom of this one: a picture is
         // centred by its own size, and measuring it before drawing it would mean decoding twice.
         let size =
@@ -227,9 +227,9 @@ impl RenderConfigure for ImageConfigure {
 
     fn act(&self, action: Action, values: &super::ParameterValues) -> Option<ParamChange> {
         // The default maps zoom onto `size`; a picture has no text size.
-        let current = values.get("zoom").copied().unwrap_or(100.0);
+        let current = values.number("zoom").unwrap_or(100.0);
         let value = zoom_step(current, action);
-        (value != current).then_some(ParamChange { key: "zoom", value })
+        (value != current).then_some(ParamChange { key: "zoom", value: value.into() })
     }
 }
 

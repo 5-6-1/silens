@@ -164,7 +164,7 @@ fn the_default_configuration_owns_the_helix_switch() {
         .into_iter()
         .find(|parameter| parameter.key == crate::configure::HELIX_PARAMETER.key)
         .expect("the default configuration declares Helix");
-    assert_eq!((helix.min, helix.max, helix.default), (0.0, 1.0, 0.0));
+    assert_eq!((helix.min, helix.max, helix.number_default()), (0.0, 1.0, Some(0.0)));
     for (index, configure) in crate::configure::CONFIGURES.iter().enumerate() {
         if index != PLAIN_CONFIG {
             assert!(

@@ -183,13 +183,17 @@ impl App {
             let Some(values) = self.config_values.get(index) else {
                 continue;
             };
-            // Only typography is a global sample; a file's own `readonly` parameter is not.
-            let typography: Vec<_> = configure
+            // Every declared template parameter persists here; `readonly` is per-file and
+            // `helix` lives in the keyboard section, so neither belongs in this line.
+            let declared: Vec<_> = configure
                 .parameters()
                 .into_iter()
-                .filter(|parameter| crate::configure::typography::is_typography_key(parameter.key))
+                .filter(|parameter| {
+                    parameter.key != crate::configure::READONLY_PARAMETER.key
+                        && parameter.key != crate::configure::HELIX_PARAMETER.key
+                })
                 .collect();
-            if let Some(line) = crate::configure::typography::saved_line(values, &typography) {
+            if let Some(line) = crate::configure::typography::saved_line(values, &declared) {
                 out.insert(configure.name().to_owned(), line);
             }
         }

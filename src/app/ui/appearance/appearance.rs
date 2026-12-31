@@ -61,10 +61,7 @@ impl App {
     /// A size chosen here is the window's, and a `typography.<配置> = size=…` line that outranked
     /// it would make the number in the popup a lie.
     fn drop_override(&mut self, key: &'static str) {
-        let index = self.resolved_config();
-        if let Some(values) = self.config_values.get_mut(index) {
-            values.remove(key);
-        }
+        self.drop_parameter_override(key);
     }
 
     /// The 字体 sheet: the four families, each drawn in itself, and the face the reader added.

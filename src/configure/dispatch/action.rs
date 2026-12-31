@@ -4,6 +4,8 @@
 //! They live apart from the trait so `configure::Action` still names the same type everywhere
 //! while `mod.rs` stays inside the 350-line budget.
 
+use super::ParameterValue;
+
 /// Which way a zoom goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Zoom {
@@ -20,8 +22,8 @@ pub enum Action {
 }
 
 /// A parameter change a configuration decided on.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct ParamChange {
     pub key: &'static str,
-    pub value: f32,
+    pub value: ParameterValue,
 }

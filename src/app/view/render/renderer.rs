@@ -58,18 +58,17 @@ impl App {
         // The one boolean a renderer may use to decide whether a keystroke changes the
         // document: the shell's mode, and whether the configuration is an editing one.
         let editable = matches!(self.mode, Mode::Edit) && self.active_aspect().edits();
-        let App { state, cache, config_values, .. } = self;
-        // The parameters are read, never written, by a renderer: hand them over by reference
-        // instead of cloning the table into a fresh map on every frame.
-        let none = crate::configure::ParameterValues::default();
-        let params = config_values.get(config).unwrap_or(&none);
+        let App { state, cache, .. } = self;
         let Some((doc, tab_state)) = state.get_doc_and_state_mut(index) else {
             return;
         };
         let Some(instance) = tab_state.instance.as_mut() else {
             return;
         };
+        // The parameters are read, never written, by a renderer: hand this instance's own table
+        // over by reference instead of cloning it on every frame.
         let renderer = &mut instance.render;
+        let params = &instance.values;
         let mut commands = Vec::new();
         let scroll;
         let (reached_end, edited) = {

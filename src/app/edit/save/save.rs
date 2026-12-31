@@ -193,6 +193,7 @@ impl App {
                         let active = self.active;
                         self.release_instance(active);
                         self.state.tabs[active] = doc;
+                        crate::app::startup::apply_file_rule(self, active);
                         if let Some(state) = self.state.get_mut(active) {
                             state.file.untitled = false;
                             state.edit.dirty = false;

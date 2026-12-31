@@ -186,9 +186,9 @@ impl App {
         if settings::settings::view::adopt_legacy_outline(&mut config_values, &mut settings) {
             settings.save();
         }
-        // User mappings come last: an explicit `log.size = 14` beats a saved default.
+        // User mappings are applied when each tab's instance is created, so one suffix's
+        // mapping can never leak into another suffix that shares the same configuration.
         let mappings = app::startup::load_mappings();
-        app::startup::apply_mapping_values(&mut config_values, &mappings);
         // A development affordance: open a sheet directly, for screenshots and for
         // checking a face without hunting through the menu.
         let panel = std::env::var("SILENS_PANEL").unwrap_or_default();

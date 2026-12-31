@@ -97,7 +97,7 @@ impl Render for MarkdownRender {
         let mut pending = view.scroll_pending;
         // The size the configuration asks for is the page's body size: every other size on the
         // page is a multiple of it, so a reader who picks 13 gets the page the approved one showed.
-        let size = view.params.get("size").copied().unwrap_or(13.0);
+        let size = view.params.number("size").unwrap_or(13.0);
         let palette = *view.palette;
 
         style::apply(ui, size, &view.font.family, &palette);
@@ -139,7 +139,7 @@ impl Render for MarkdownRender {
             .chapter(offset - look_ahead)
             .and_then(|index| outline.get(index).map(|heading| heading.id.clone()));
         let total = ui.available_width();
-        let outline_on = view.params.get("outline").copied().unwrap_or(1.0) >= 0.5;
+        let outline_on = view.params.number("outline").unwrap_or(1.0) >= 0.5;
         let (outline_width, column, pad) = self.widths(total, &outline, outline_on);
 
         // The body's own rect: the page may be drawn wider than the window, and the bar belongs

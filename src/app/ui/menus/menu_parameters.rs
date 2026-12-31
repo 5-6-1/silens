@@ -16,7 +16,10 @@ impl App {
         let (flags, knobs): (Vec<_>, Vec<_>) =
             parameters.into_iter().partition(|parameter| parameter.is_switch());
         for parameter in flags {
-            let on = self.active_value(parameter.key).unwrap_or(parameter.default) >= 0.5;
+            let on = self
+                .active_value(parameter.key)
+                .unwrap_or_else(|| parameter.number_default().unwrap_or(0.0))
+                >= 0.5;
             // A large file is guarded read-only until its whole text arrives: say so in the
             // row, with the load's progress, instead of a plain tick.
             let guarded = parameter.key == configure::READONLY_PARAMETER.key
@@ -47,7 +50,9 @@ impl App {
         }
         egui::Grid::new("config-parameters").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
             for parameter in knobs {
-                let mut value = self.active_value(parameter.key).unwrap_or(parameter.default);
+                let mut value = self
+                    .active_value(parameter.key)
+                    .unwrap_or_else(|| parameter.number_default().unwrap_or(0.0));
                 ui.label(egui::RichText::new(i18n::t(parameter.label)).size(12.0));
                 let changed = Self::stepper(
                     ui,

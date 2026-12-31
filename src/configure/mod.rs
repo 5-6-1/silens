@@ -177,7 +177,11 @@ pub use view::View;
 
 #[path = "dispatch/traits.rs"]
 mod traits;
-pub use traits::{Identity, Parameter, ParameterValues, Render, RenderConfigure};
+pub use traits::{Identity, Render, RenderConfigure};
+
+#[path = "dispatch/value.rs"]
+mod value;
+pub use self::value::{Parameter, ParameterValue, ParameterValues};
 
 #[path = "dispatch/aspect.rs"]
 mod aspect;

@@ -60,10 +60,16 @@ impl App {
         else {
             return;
         };
+        let mut values = self.config_values.get(config).cloned().unwrap_or_default();
+        if let Some(mapping) = self.mappings.get(self.suffix_of(index).as_deref()) {
+            for (key, value) in &mapping.values {
+                values.insert(key, value.clone());
+            }
+        }
         let lsp_lease = self.file_path_of(index);
         if let Some(state) = self.state.get_mut(index) {
             state.instance =
-                Some(TabInstance { config, render, session, lsp_lease: lsp_lease.clone() });
+                Some(TabInstance { config, render, session, lsp_lease: lsp_lease.clone(), values });
         }
         if let Some(path) = lsp_lease {
             self.lsp.lease_document(path);
@@ -283,6 +289,7 @@ mod tests {
         assert_eq!(doc.text(), "abc");
     }
 
+    mod instance_parameter_tests;
     mod session_state_tests;
     mod session_tests;
 }

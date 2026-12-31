@@ -15,16 +15,16 @@ fn markdown_declares_a_default_on_outline_switch() {
         .iter()
         .find(|parameter| parameter.key == "outline")
         .expect("Markdown declares its outline");
-    assert_eq!((outline.min, outline.max, outline.default), (0.0, 1.0, 1.0));
+    assert_eq!((outline.min, outline.max, outline.number_default()), (0.0, 1.0, Some(1.0)));
     let mut values = crate::app::control::startup::config_defaults()[index].clone();
-    assert_eq!(values.get("outline"), Some(&1.0), "default on: {values:?}");
+    assert_eq!(values.number("outline"), Some(1.0), "default on: {values:?}");
     values.insert("outline", 0.0);
     let line = crate::configure::typography::saved_line(&values, &parameters)
         .expect("an explicit off value is saved");
     assert!(line.contains("outline=0"), "saved {line}");
     let mut back = ParameterValues::new();
     crate::configure::typography::apply_saved(&line, &mut back, &parameters);
-    assert_eq!(back.get("outline"), Some(&0.0), "read back {back:?}");
+    assert_eq!(back.number("outline"), Some(0.0), "read back {back:?}");
 }
 
 #[test]

@@ -143,9 +143,7 @@ impl App {
                 "wrap" => self.settings.wrap = value >= 0.5,
                 other => return Reply::error(format!("no such parameter: {other}")),
             }
-            if let Some(values) = self.config_values.get_mut(index) {
-                values.remove(key.as_str());
-            }
+            self.drop_parameter_override(key.as_str());
             self.typography_changed = true;
             self.persist();
             self.refresh_instance();

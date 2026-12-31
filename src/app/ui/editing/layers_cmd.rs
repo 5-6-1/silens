@@ -172,8 +172,6 @@ impl crate::App {
         crate::i18n::set_locale(crate::i18n::resolve(&self.settings.lang));
         let mut values = crate::app::startup::config_defaults();
         crate::app::startup::apply_saved_typography(&mut values, &self.settings);
-        let mappings = crate::app::startup::load_mappings();
-        crate::app::startup::apply_mapping_values(&mut values, &mappings);
         self.config_values = values;
         self.fonts_dirty = true;
         self.theme_pending = true;

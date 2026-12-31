@@ -190,13 +190,17 @@ impl App {
 
     pub(crate) fn zoom(&mut self, action: configure::Action) {
         let index = self.resolved_config();
-        let values = self.config_values.get(index).cloned().unwrap_or_default();
+        let values = self.effective_parameters(self.active);
         let Some(change) = configure(index).act(action, &values) else {
             self.notice_info(i18n::t("notice-no-zoom"));
             return;
         };
-        self.set_parameter(change.key, change.value);
+        let Some(value) = change.value.as_number() else {
+            self.notice_info(i18n::t("notice-no-zoom"));
+            return;
+        };
+        self.set_parameter(change.key, value);
         self.refresh_instance();
-        self.notice_info(format!("{} = {}", change.key, change.value));
+        self.notice_info(format!("{} = {}", change.key, change.value.saved_text()));
     }
 }

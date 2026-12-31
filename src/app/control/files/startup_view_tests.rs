@@ -21,7 +21,7 @@ fn every_configuration_carries_the_view_settings_it_needs() {
             "{name} carries undeclared defaults: {values:?}"
         );
         let expected = values.contains_key("zoom")
-            || (matches!(name, "Markdown" | "设置") && values.get("outline") == Some(&1.0));
+            || (matches!(name, "Markdown" | "设置") && values.number("outline") == Some(1.0));
         assert!(
             values.len() == usize::from(expected),
             "{name} carries unexpected defaults: {values:?}"
@@ -39,7 +39,7 @@ fn a_saved_row_for_a_removed_configuration_is_ignored_without_erasing_choices() 
     settings.typography.insert("默认".to_owned(), "size=20,wrap=1,readonly=1".to_owned());
     apply_saved_typography(&mut values, &settings);
     let plain = &values[PLAIN_CONFIG];
-    assert_eq!(plain.get("size"), Some(&20.0), "a real typography key still applies");
+    assert_eq!(plain.number("size"), Some(20.0), "a real typography key still applies");
     for key in ["wrap", "readonly"] {
         assert!(!plain.contains_key(key), "{key} leaked into the plain table");
     }

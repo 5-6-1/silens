@@ -31,7 +31,7 @@ impl Render for JsonRender {
         let pending = view.scroll_pending;
         // The tree is drawn at 13 pt and scaled from there; both numbers are the shared default,
         // so a page cannot be scaled against a size the reader never set.
-        let size = view.params.get("size").copied().unwrap_or(super::typography::SIZE_DEFAULT);
+        let size = view.params.number("size").unwrap_or(super::typography::SIZE_DEFAULT);
         let scale = size / super::typography::SIZE_DEFAULT;
         let palette = *view.palette;
         // The text the tree is built from: the loaned source when the page came from an editor,

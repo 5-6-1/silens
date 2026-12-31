@@ -32,6 +32,9 @@ pub(crate) struct TabInstance {
     /// The path this configuration instance leases to the language service. Released with the
     /// instance; duplicate tabs share a reference count on the host.
     pub(crate) lsp_lease: Option<std::path::PathBuf>,
+    /// Parameters owned by this open file's instance: copied from the configuration template
+    /// when the instance is created, so template edits never reach existing tabs.
+    pub(crate) values: crate::configure::ParameterValues,
 }
 
 /// What a tab is: the path it came from, the disk it was read from, and the configuration it

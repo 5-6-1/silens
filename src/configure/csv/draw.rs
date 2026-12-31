@@ -9,7 +9,7 @@ impl Render for CsvRender {
     fn draw(&mut self, ui: &mut Ui, view: &mut View<'_>) {
         let offset = view.scroll_offset;
         let pending = view.scroll_pending;
-        let scale = view.params.get("size").copied().unwrap_or(13.0) / 13.0;
+        let scale = view.params.number("size").unwrap_or(13.0) / 13.0;
         let delimiter = match view.doc.ty() {
             Ty::Suffix(suffix) if matches!(suffix.as_str(), "tsv" | "tab" | "psv") => b'\t',
             _ => b',',

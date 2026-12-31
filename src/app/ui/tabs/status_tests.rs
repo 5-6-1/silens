@@ -112,12 +112,12 @@ fn a_tab_rule_sizes_that_tab_and_leaves_the_table_alone() {
     });
     app.active = 0;
     let plain = app.resolved_config();
-    let table = app.config_values[plain].get("size").copied();
+    let table = app.config_values[plain].number("size");
     assert_eq!(app.body_size(), 16.0, "the tab draws at its own size");
     app.set_parameter("size", 18.0);
     assert_eq!(app.body_size(), 18.0, "a change follows the rule onto the tab");
     assert_eq!(
-        app.config_values[plain].get("size").copied(),
+        app.config_values[plain].number("size"),
         table,
         "the shared table never learns about the rule"
     );

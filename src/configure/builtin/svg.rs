@@ -34,7 +34,7 @@ impl Render for SvgRender {
     fn draw(&mut self, ui: &mut Ui, view: &mut View<'_>) {
         let offset = view.scroll_offset;
         let pending = view.scroll_pending;
-        let zoom = (view.params.get("zoom").copied().unwrap_or(100.0) / 100.0).clamp(0.10, 4.0);
+        let zoom = (view.params.number("zoom").unwrap_or(100.0) / 100.0).clamp(0.10, 4.0);
         let pixels_per_point = ui.ctx().pixels_per_point();
         let source = match view.doc.source() {
             Source::Direct(path) => Some(path.clone()),
@@ -261,9 +261,9 @@ impl RenderConfigure for SvgConfigure {
     fn act(&self, action: Action, values: &super::ParameterValues) -> Option<ParamChange> {
         // A zoom percentage, not a font size: the default would step `size`, which this
         // configuration does not read.
-        let current = values.get("zoom").copied().unwrap_or(100.0);
+        let current = values.number("zoom").unwrap_or(100.0);
         let value = super::image::zoom_step(current, action);
-        (value != current).then_some(ParamChange { key: "zoom", value })
+        (value != current).then_some(ParamChange { key: "zoom", value: value.into() })
     }
 }
 

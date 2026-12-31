@@ -139,3 +139,24 @@ fn the_status_strip_forgets_the_old_disk_size_after_a_save() {
     assert!(!row.contains("On disk"), "a clean save agrees with the disk: {row}");
     std::fs::remove_dir_all(dir).expect("clean up the disk-size fixture");
 }
+
+#[test]
+fn saving_as_another_suffix_replaces_the_old_rule_with_the_new_one() {
+    let dir = std::env::temp_dir().join(format!("silens-save-rule-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("fixture directory");
+    let old = dir.join("old.log");
+    let new = dir.join("new.txt");
+    std::fs::write(&old, "plain words\n").expect("fixture");
+    let mut app = crate::App::new();
+    assert!(app.settings.set("rule.log.size", "16").is_ok());
+    assert!(app.settings.set("rule.txt.size", "20").is_ok());
+    app.open(old);
+    assert_eq!(app.active_value("size"), Some(16.0));
+
+    app.save_as_to(&new);
+
+    assert_eq!(app.active_value("size"), Some(20.0), "the target suffix's rule owns the tab");
+    assert!(new.exists(), "the target file was written");
+    let _ = std::fs::remove_dir_all(&dir);
+}

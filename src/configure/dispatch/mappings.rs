@@ -160,11 +160,6 @@ impl Mappings {
         CONFIGURES[index].admits(suffix) || self.get(suffix).is_some_and(|map| map.engine == index)
     }
 
-    /// Every mapping, for seeding the configuration table at startup.
-    pub(crate) fn iter(&self) -> impl Iterator<Item = &Mapping> {
-        self.entries.values()
-    }
-
     /// How many suffixes are mapped.
     pub(crate) fn len(&self) -> usize {
         self.entries.len()
@@ -180,7 +175,7 @@ mod tests {
         let maps = Mappings::parse("log.engine = 纯文本\nlog.size = 14\n");
         let map = maps.get(Some("log")).expect("log is mapped");
         assert_eq!(CONFIGURES[map.engine].name(), "默认");
-        assert_eq!(map.values.get("size"), Some(&14.0));
+        assert_eq!(map.values.number("size"), Some(14.0));
         assert!(maps.warnings().is_empty(), "{:?}", maps.warnings());
     }
 
@@ -220,7 +215,7 @@ mod tests {
     fn a_bad_parameter_does_not_cost_the_rest_of_the_file() {
         let maps = Mappings::parse("log.engine = 纯文本\nlog.size = big\nlog.font = 2\n");
         let map = maps.get(Some("log")).expect("the engine still applies");
-        assert_eq!(map.values.get("font"), Some(&2.0));
+        assert_eq!(map.values.number("font"), Some(2.0));
         assert!(maps.warnings()[0].contains("not a number"));
     }
 
@@ -236,7 +231,7 @@ mod tests {
     fn readonly_is_a_per_file_choice_not_a_mapping_parameter() {
         let maps = Mappings::parse("log.engine = 纯文本\nlog.readonly = 1\nlog.size = 14\n");
         let map = maps.get(Some("log")).expect("log is mapped");
-        assert_eq!(map.values.get("size"), Some(&14.0), "a real parameter still applies");
+        assert_eq!(map.values.number("size"), Some(14.0), "a real parameter still applies");
         assert!(!map.values.contains_key("readonly"), "readonly never enters the shared table");
         assert!(maps.warnings()[0].contains("per-file choice"), "{:?}", maps.warnings());
     }

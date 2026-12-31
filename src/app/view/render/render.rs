@@ -6,6 +6,7 @@ use crate::configure::{Aspect, configure};
 
 mod body_dispatch;
 mod instance;
+mod parameters;
 mod renderer;
 
 impl App {
@@ -199,65 +200,6 @@ impl App {
             .iter()
             .position(|configure| configure.admits(suffix.as_deref()))
             .unwrap_or(PLAIN_CONFIG)
-    }
-
-    /// Body size comes from the active configuration's parameters, not from a
-    /// global zoom control.
-    /// One parameter of the active tab: the suffix's own rule first, then the configuration's
-    /// table. A rule describes *this* file kind, so it must not be written into the shared table
-    /// where the next tab of another suffix would read it.
-    pub(crate) fn active_value(&self, key: &str) -> Option<f32> {
-        if key == "readonly" {
-            let state = self.state.get(self.active)?;
-            if state.file.forced_read_only != ForcedReadOnly::None {
-                return Some(1.0);
-            }
-            return Some(if state.file.readonly.unwrap_or(false) { 1.0 } else { 0.0 });
-        }
-        if key == configure::HELIX_PARAMETER.key {
-            return Some(if self.settings.key_mode == crate::settings::KeyMode::Helix {
-                1.0
-            } else {
-                0.0
-            });
-        }
-        if let Some(value) = self
-            .state
-            .get(self.active)
-            .and_then(|state| state.file.values.as_ref())
-            .and_then(|values| values.get(key).copied())
-        {
-            return Some(value);
-        }
-        self.config_values.get(self.resolved_config()).and_then(|values| values.get(key).copied())
-    }
-
-    /// Write a parameter for the active tab: a tab carrying its own rule keeps the change there,
-    /// so the rule still describes the suffix on the next launch.
-    pub(crate) fn set_parameter(&mut self, key: &'static str, value: f32) {
-        if key == "readonly" {
-            self.set_readonly_parameter(value >= 0.5);
-            return;
-        }
-        if key == configure::HELIX_PARAMETER.key {
-            self.settings.key_mode = if value >= 0.5 {
-                crate::settings::KeyMode::Helix
-            } else {
-                crate::settings::KeyMode::Normal
-            };
-            return;
-        }
-        let index = self.resolved_config();
-        if let Some(values) =
-            self.state.get_mut(self.active).and_then(|state| state.file.values.as_mut())
-            && values.contains_key(key)
-        {
-            values.insert(key, value);
-            return;
-        }
-        if let Some(values) = self.config_values.get_mut(index) {
-            values.insert(key, value);
-        }
     }
 
     /// Whether the shell refuses input on one tab: a large-file or member guard, or the

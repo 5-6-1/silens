@@ -62,9 +62,9 @@ pub fn typography_parameters() -> Vec<Parameter> {
 pub fn saved_line(values: &ParameterValues, parameters: &[Parameter]) -> Option<String> {
     let mut parts = Vec::new();
     for parameter in parameters {
-        let value = values.get(parameter.key).copied().unwrap_or(parameter.default);
-        if value != parameter.default {
-            parts.push(format!("{}={value}", parameter.key));
+        let value = values.get(parameter.key).unwrap_or(&parameter.default);
+        if *value != parameter.default {
+            parts.push(format!("{}={}", parameter.key, value.saved_text()));
         }
     }
     (!parts.is_empty()).then(|| parts.join(","))
@@ -87,11 +87,10 @@ pub fn apply_saved(saved: &str, values: &mut ParameterValues, parameters: &[Para
                 None => continue,
             },
         };
-        let Ok(number) = text.trim().parse::<f32>() else {
-            continue;
-        };
-        if let Some(parameter) = parameters.iter().find(|parameter| parameter.key == key) {
-            values.insert(parameter.key, number);
+        if let Some(parameter) = parameters.iter().find(|parameter| parameter.key == key)
+            && let Some(value) = parameter.parse_saved(text)
+        {
+            values.insert(parameter.key, value);
         }
     }
 }
@@ -107,7 +106,10 @@ mod tests {
     fn the_size_parameter_and_the_settings_default_are_one_number() {
         let parameters = typography_parameters();
         let size = parameters.iter().find(|p| p.key == "size").expect("size is declared");
-        assert_eq!((size.min, size.max, size.default), (SIZE_MIN, SIZE_MAX, SIZE_DEFAULT));
+        assert_eq!(
+            (size.min, size.max, size.number_default()),
+            (SIZE_MIN, SIZE_MAX, Some(SIZE_DEFAULT))
+        );
         assert_eq!(crate::settings::Settings::default().font_size, SIZE_DEFAULT);
     }
 
@@ -143,8 +145,8 @@ mod tests {
         assert_eq!(line, "size=16,zoom=250", "wrote {line}");
         let mut back = ParameterValues::new();
         apply_saved(&line, &mut back, &grid);
-        assert_eq!(back.get("size"), Some(&16.0));
-        assert_eq!(back.get("zoom"), Some(&250.0));
+        assert_eq!(back.number("size"), Some(16.0));
+        assert_eq!(back.number("zoom"), Some(250.0));
     }
 
     #[test]
@@ -155,8 +157,8 @@ mod tests {
         let parameters = typography_parameters();
         let mut values = ParameterValues::new();
         apply_saved("2,14,1", &mut values, &parameters);
-        assert_eq!(values.get("font"), Some(&2.0));
-        assert_eq!(values.get("size"), Some(&14.0));
+        assert_eq!(values.number("font"), Some(2.0));
+        assert_eq!(values.number("size"), Some(14.0));
         assert!(!values.contains_key("wrap"), "wrapping is the window's: {values:?}");
     }
 
@@ -179,7 +181,7 @@ mod tests {
         let parameters = typography_parameters();
         let mut values = ParameterValues::new();
         apply_saved("size=15,retired=3", &mut values, &parameters);
-        assert_eq!(values.get("size"), Some(&15.0));
+        assert_eq!(values.number("size"), Some(15.0));
         assert!(!values.contains_key("retired"), "kept {values:?}");
     }
 

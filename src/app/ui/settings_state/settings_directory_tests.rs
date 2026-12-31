@@ -113,7 +113,7 @@ fn a_legacy_close_is_adopted_into_the_parameter_once_without_its_collapsed_width
         let mut settings = crate::settings::Settings::default();
         let config = &crate::configure::CONFIGURES[crate::configure::SETTINGS_CONFIG];
         assert!(crate::settings::settings::view::adopt_legacy_outline(&mut values, &mut settings));
-        assert_eq!(values[crate::configure::SETTINGS_CONFIG]["outline"], 0.0);
+        assert_eq!(values[crate::configure::SETTINGS_CONFIG].number("outline"), Some(0.0));
         assert_eq!(settings.typography.get(config.name()).map(String::as_str), Some("outline=0"));
         let migrated = std::fs::read_to_string(&saved).unwrap();
         assert!(migrated.contains("width = none"), "{migrated}");
