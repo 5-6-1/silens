@@ -151,4 +151,14 @@
 4. **参数契约与清理语义（P1，未完成）**：`7999ec4` + `abc4517` 为 `Parameter` 增加了显式 `ParameterKind`（`Switch` / `Range{step,decimals}`），只读/Helix/大纲走 switch，字号/缩放/字体走 range，配置弹窗按 kind 分区，加减步进、拖拽精度与小数位由 kind 驱动。仍未完成：`Parameter`/`ParamChange` 的值仍以 `f32` 存储；逐文件值、全局值、样板与壳字段分散在 `TabFile.values` 与 `App.config_values` 等多处；旧配置卸载/不再适用/载入失败/临时只读的清理动作需要按生命周期状态明确区分。
 5. **验收纪律**：之后每个里程碑必须同时给出“旧权威入口已删除”的可机械检查证据（禁止旧字段/旧导入/旧调用），不以新增接口、测试绿灯或个别 GUI 冒烟替代结构验收。本文此前“完成/验收”表述按本节降级为“历史实现与局部回归记录”。
 
+### 剩余反向依赖迁移清单（仅剩 `src/configure/plain/mod.rs` 的集中导出）
+
+目标是把配置层需要的共享类型迁到中立模块（`crate::doc`、`crate::view`、`crate::text_edit` 等），让 `plain` 通过中立路径导入，然后从 `dependency_tests.rs` 的 `ALLOWED_REVERSE_DEPENDENCIES` 中删除最后一项。建议按依赖由内到外分三批，每批单独过质量门并更新允许清单：
+
+1. **文档模型**：`Doc`、`doc`（含 `multi`）、`Range`、`Mapping`、`TextEdit`（已在 `crate::text_edit`）。这批先迁出，`auto_indent`/`auto_pair` 随文档编辑语义一起移动或改为只依赖中立类型。
+2. **视图几何与排版工具**：`viewer_hit`、`text_util`、`viewer`、`viewer_metrics`、`wrap_map`、`coords`、`visual_width`、`viewer_cache`、`viewer_cues`、`viewer_settings`、`job`。`viewer` 是 plain 绘制的主入口，迁移时要同步替换 `viewer_settings.rs` 对 `App` 字段的读取，改成显式输入结构。
+3. **界面适配器**：`context_menu`、`viewer_ime::ime`、`auto_indent`/`auto_pair` 若仍留在外壳，则应通过窄接口（返回意图/回调）而不是类型别名注入，之后删除 `plain/mod.rs` 的 `crate::app` 与 `super` 隐式依赖。
+
+每批完成后在 `src/configure` 生产代码里扫描 `crate::app` 与经 `super::` 取到的应用类型，确认直接与隐式依赖同步下降；只移动别名或让中立模块重导出 `crate::app` 不算完成。
+
 此前单独记录的“LSP 补全独占”及后续 UI 切片（悬停高度稳定、右键菜单分组无快捷键提示、补全来源/手动自动标识、结构化补全列、语义着色重做、LSP 配置迁入 `settings.conf` 与默认配置浮层开关/齿轮面板）均已实现并完成测试与相应隔离 GUI 复核，详见 [ui-polish-backlog.md](ui-polish-backlog.md)、[lsp.md](lsp.md) 与对应提交；这些功能进展不改变上方结构与所有权缺口尚未完成的结论。
