@@ -11,10 +11,27 @@ use std::ops::{Deref, Index, IndexMut};
 
 use crate::{Document, TabState};
 
+impl std::ops::Deref for crate::App {
+    type Target = DocumentTool;
+
+    fn deref(&self) -> &Self::Target {
+        &self.state
+    }
+}
+
+impl std::ops::DerefMut for crate::App {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.state
+    }
+}
+
 /// One open tab's authoritative editing state.
 #[derive(Default)]
 pub(crate) struct DocumentTool {
-    tabs: Vec<TabState>,
+    /// Open documents, in tab order. The tool is their only long-lived owner.
+    pub(crate) tabs: Vec<Document>,
+    /// Editing state for the document in the same slot.
+    states: Vec<TabState>,
 }
 
 impl DocumentTool {
@@ -22,71 +39,76 @@ impl DocumentTool {
     /// `TabState` directly stay source-compatible while the tool grows its own fields.
     #[cfg(test)]
     pub(crate) fn push(&mut self, state: TabState) {
-        self.tabs.push(state);
+        debug_assert_eq!(self.tabs.len(), self.states.len() + 1);
+        self.states.push(state);
     }
 
     /// How many document slots the tool holds.
     #[cfg(test)]
     pub(crate) fn len(&self) -> usize {
-        self.tabs.len()
+        self.states.len()
     }
 
-    /// Add one tab and its editing state together; the two stores never drift in length.
-    pub(crate) fn push_with(
-        &mut self, documents: &mut Vec<Document>, document: Document, state: TabState,
-    ) -> usize {
-        debug_assert_eq!(documents.len(), self.tabs.len());
-        let index = documents.len();
-        documents.push(document);
-        self.tabs.push(state);
+    /// Add one document and its editing state together; the two stores never drift in length.
+    pub(crate) fn push_owned(&mut self, document: Document, state: TabState) -> usize {
+        debug_assert_eq!(self.tabs.len(), self.states.len());
+        let index = self.tabs.len();
+        self.tabs.push(document);
+        self.states.push(state);
         index
     }
 
     /// Remove one document and its editing state together.
-    pub(crate) fn remove_with(
-        &mut self, documents: &mut Vec<Document>, index: usize,
-    ) -> Option<(Document, TabState)> {
-        debug_assert_eq!(documents.len(), self.tabs.len());
-        if index >= self.tabs.len() {
+    pub(crate) fn remove_owned(&mut self, index: usize) -> Option<(Document, TabState)> {
+        debug_assert_eq!(self.tabs.len(), self.states.len());
+        if index >= self.states.len() {
             return None;
         }
-        let document = documents.remove(index);
-        let state = self.tabs.remove(index);
+        let document = self.tabs.remove(index);
+        let state = self.states.remove(index);
         Some((document, state))
     }
 
     /// Replace one document and its editing state together.
-    pub(crate) fn replace_with(
-        &mut self, documents: &mut [Document], index: usize, document: Document, state: TabState,
-    ) {
-        debug_assert_eq!(documents.len(), self.tabs.len());
-        documents[index] = document;
-        self.tabs[index] = state;
+    pub(crate) fn replace_owned(&mut self, index: usize, document: Document, state: TabState) {
+        debug_assert_eq!(self.tabs.len(), self.states.len());
+        self.tabs[index] = document;
+        self.states[index] = state;
     }
 
     /// Swap two documents and their editing states together.
-    pub(crate) fn swap_with(&mut self, documents: &mut [Document], a: usize, b: usize) {
-        debug_assert_eq!(documents.len(), self.tabs.len());
-        documents.swap(a, b);
+    pub(crate) fn swap_owned(&mut self, a: usize, b: usize) {
+        debug_assert_eq!(self.tabs.len(), self.states.len());
         self.tabs.swap(a, b);
+        self.states.swap(a, b);
     }
 
     /// Drop trailing documents and their editing states together.
-    pub(crate) fn truncate_with(&mut self, documents: &mut Vec<Document>, len: usize) {
-        debug_assert_eq!(documents.len(), self.tabs.len());
-        documents.truncate(len);
+    pub(crate) fn truncate_owned(&mut self, len: usize) {
+        debug_assert_eq!(self.tabs.len(), self.states.len());
         self.tabs.truncate(len);
+        self.states.truncate(len);
     }
 
     /// Mutable access to one tab's state; the tool keeps control of how callers reach its storage.
     pub(crate) fn get_mut(&mut self, index: usize) -> Option<&mut TabState> {
-        self.tabs.get_mut(index)
+        self.states.get_mut(index)
+    }
+
+    /// Borrow one document and its editing state together, never either store on its own.
+    pub(crate) fn get_doc_and_state_mut(
+        &mut self, index: usize,
+    ) -> Option<(&mut Document, &mut TabState)> {
+        let document = self.tabs.get_mut(index)?;
+        let state = self.states.get_mut(index)?;
+        Some((document, state))
     }
 
     /// Drop every slot in tests that start from an empty session.
     #[cfg(test)]
     pub(crate) fn clear(&mut self) {
         self.tabs.clear();
+        self.states.clear();
     }
 }
 
@@ -94,7 +116,7 @@ impl Deref for DocumentTool {
     type Target = [TabState];
 
     fn deref(&self) -> &Self::Target {
-        &self.tabs
+        &self.states
     }
 }
 
@@ -102,13 +124,13 @@ impl Index<usize> for DocumentTool {
     type Output = TabState;
 
     fn index(&self, index: usize) -> &Self::Output {
-        &self.tabs[index]
+        &self.states[index]
     }
 }
 
 impl IndexMut<usize> for DocumentTool {
     fn index_mut(&mut self, index: usize) -> &mut Self::Output {
-        &mut self.tabs[index]
+        &mut self.states[index]
     }
 }
 
@@ -117,7 +139,7 @@ impl<'a> IntoIterator for &'a DocumentTool {
     type IntoIter = std::slice::Iter<'a, TabState>;
 
     fn into_iter(self) -> Self::IntoIter {
-        self.tabs.iter()
+        self.states.iter()
     }
 }
 
@@ -126,7 +148,7 @@ impl<'a> IntoIterator for &'a mut DocumentTool {
     type IntoIter = std::slice::IterMut<'a, TabState>;
 
     fn into_iter(self) -> Self::IntoIter {
-        self.tabs.iter_mut()
+        self.states.iter_mut()
     }
 }
 
@@ -146,31 +168,28 @@ mod tests {
     #[test]
     fn paired_lifecycle_mutations_keep_both_stores_in_step() {
         let mut tool = DocumentTool::default();
-        let mut documents = Vec::new();
         for generation in [11_u64, 22, 33] {
             let mut state = TabState::default();
             state.edit.generation = generation;
-            tool.push_with(&mut documents, Document::untitled(), state);
+            tool.push_owned(Document::untitled(), state);
         }
-        assert_eq!(documents.len(), 3);
         assert_eq!(tool.len(), 3);
 
-        tool.swap_with(&mut documents, 0, 2);
+        tool.swap_owned(0, 2);
         assert_eq!(tool[0].edit.generation, 33);
         assert_eq!(tool[2].edit.generation, 11);
 
         let mut replacement = TabState::default();
         replacement.edit.generation = 44;
-        tool.replace_with(&mut documents, 1, Document::untitled(), replacement);
+        tool.replace_owned(1, Document::untitled(), replacement);
         assert_eq!(tool[1].edit.generation, 44);
 
-        let (_, removed) = tool.remove_with(&mut documents, 1).expect("the middle slot exists");
+        let (_, removed) = tool.remove_owned(1).expect("the middle slot exists");
         assert_eq!(removed.edit.generation, 44);
-        assert_eq!(documents.len(), 2);
         assert_eq!(tool.len(), 2);
 
-        tool.truncate_with(&mut documents, 1);
-        assert_eq!(documents.len(), 1);
+        tool.truncate_owned(1);
+        assert_eq!(tool.tabs.len(), 1);
         assert_eq!(tool.len(), 1);
     }
 }

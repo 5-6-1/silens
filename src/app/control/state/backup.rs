@@ -245,7 +245,7 @@ impl App {
                 window.rebuild_lines();
             }
             doc.rename_to(std::path::PathBuf::from(&title));
-            let index = self.state.push_with(&mut self.tabs, doc, TabState::default());
+            let index = self.state.push_owned(doc, TabState::default());
             self.focus_tab(index);
             self.adopt(index, Entry { text, caret, title: String::new() });
             // The tab owns the text now: the copy on disk would restore it a second time.

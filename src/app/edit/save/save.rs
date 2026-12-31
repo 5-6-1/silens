@@ -54,9 +54,9 @@ impl App {
             // change the moment the flag was cleared — the warning repeated forever and the
             // second save never got its turn, because the save that would refresh `mtime` is the
             // one the warning stops.
+            let source = self.state.tabs.get(self.active).map(|doc| doc.source().clone());
             if let Some(state) = self.state.get_mut(self.active)
-                && let Some(Source::Direct(path)) =
-                    self.tabs.get(self.active).map(|doc| doc.source().clone())
+                && let Some(Source::Direct(path)) = source
                 && let Ok(meta) = std::fs::metadata(&path)
             {
                 state.file.mtime = meta.modified().ok();
@@ -190,8 +190,9 @@ impl App {
                         // The saved text is no longer an unsaved buffer — drop the copy kept
                         // under the identity the tab had before it adopted the new path.
                         self.forget_backup(self.active);
-                        self.tabs[self.active] = doc;
-                        if let Some(state) = self.state.get_mut(self.active) {
+                        let active = self.active;
+                        self.state.tabs[active] = doc;
+                        if let Some(state) = self.state.get_mut(active) {
                             state.file.untitled = false;
                             state.edit.dirty = false;
                             state.edit.saved = crate::Snapshot::of(&text, crlf);

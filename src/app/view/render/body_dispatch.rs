@@ -140,11 +140,8 @@ impl App {
             lsp_completion,
         };
         let paint: ViewInputs<'_> = paint.inputs(editable);
-        let App { tabs, state, next_gen, .. } = self;
-        let Some(state) = state.get_mut(index) else {
-            return;
-        };
-        let Some(doc) = tabs.get_mut(index) else {
+        let App { state, next_gen, .. } = self;
+        let Some((doc, state)) = state.get_doc_and_state_mut(index) else {
             return;
         };
         let Data::Text(text) = doc.data_mut() else {

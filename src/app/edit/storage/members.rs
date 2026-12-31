@@ -69,7 +69,7 @@ impl App {
         }
         let name = doc.name().to_owned();
         self.leave_settings();
-        let index = self.state.push_with(&mut self.tabs, doc, TabState::default());
+        let index = self.state.push_owned(doc, TabState::default());
         self.focus_tab(index);
         if let Some(state) = self.state.get_mut(self.active) {
             state.file.binary = Some(binary);

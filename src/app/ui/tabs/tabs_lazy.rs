@@ -18,7 +18,7 @@ impl App {
         let Ok(doc) = Document::open(&path) else {
             return;
         };
-        let index = self.state.push_with(&mut self.tabs, doc, TabState::default());
+        let index = self.state.push_owned(doc, TabState::default());
         self.focus_tab(index);
         let suffix = self.active_suffix();
         let size = self.tabs[index].size();

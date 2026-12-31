@@ -64,7 +64,6 @@ pub(crate) struct App {
     pub(crate) quick: Option<QuickOpen>,
     /// Unsaved text, written beside the settings while a tab is dirty.
     pub(crate) backup: crate::app::backup::Backup,
-    pub(crate) tabs: Vec<Document>,
     /// The document tool owns every tab's editor, edit history and view state for the session.
     pub(crate) state: crate::app::edit::document_tool::DocumentTool,
     pub(crate) active: usize,
@@ -192,7 +191,6 @@ impl App {
         let (show_font_sheet, show_font_picker) = (panel == "sheet", panel == "fonts");
         let show_config = panel == "config";
         Self {
-            tabs: Vec::new(),
             quick: None,
             backup: Default::default(),
             state: Default::default(),

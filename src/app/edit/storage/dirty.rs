@@ -18,6 +18,10 @@ impl App {
         if !self.lsp.history_replaying {
             self.lsp.workspace_redo.clear();
         }
+        let fallback_dirty = match self.state.tabs.get(index).map(|doc| doc.data()) {
+            Some(Data::Text(text)) => Some(text.text.len()),
+            _ => None,
+        };
         let Some(state) = self.state.get_mut(index) else {
             return;
         };
@@ -45,10 +49,7 @@ impl App {
                 }
             }
             None => {
-                let dirty = match self.tabs.get(index).map(|doc| doc.data()) {
-                    Some(Data::Text(text)) => text.text.len() != state.edit.saved.len,
-                    _ => false,
-                };
+                let dirty = fallback_dirty.is_some_and(|len| len != state.edit.saved.len);
                 state.edit.dirty = dirty;
                 state.edit.hash_job = None;
             }

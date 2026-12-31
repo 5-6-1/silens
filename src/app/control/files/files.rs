@@ -137,7 +137,7 @@ impl App {
                         let huge = doc.size() > MAX_EDIT_BYTES as u64;
                         crate::timing("file loaded");
                         self.leave_settings();
-                        let index = self.state.push_with(&mut self.tabs, doc, TabState::default());
+                        let index = self.state.push_owned(doc, TabState::default());
                         self.focus_tab(index);
                         self.sync_settings_open();
                         // A file opens on the side its configuration belongs to: text in
@@ -244,9 +244,9 @@ impl App {
                         // remembered caret instead of jumping to the end of the strip.
                         if let Some(slot) = reuse {
                             let loaded = self.active;
-                            self.state.swap_with(&mut self.tabs, slot, loaded);
+                            self.state.swap_owned(slot, loaded);
                             let keep = self.tabs.len() - 1;
-                            self.state.truncate_with(&mut self.tabs, keep);
+                            self.state.truncate_owned(keep);
                             self.focus_tab(slot);
                             if let Some(state) = self.state.get_mut(slot) {
                                 state.file.unread = false;

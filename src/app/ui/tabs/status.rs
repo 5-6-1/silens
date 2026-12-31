@@ -221,6 +221,8 @@ impl App {
             // load at all, and saying "只保留已载入的窗口" about it describes nothing.
             hint = Some(i18n::t("status-read-only-window"));
         } // The model is rebuilt either way: its text just changed length, or its rules did.
+        let has_text_document =
+            self.state.tabs.get(self.active).is_some_and(|doc| matches!(doc.data(), Data::Text(_)));
         if let Some(state) = self.state.get_mut(self.active) {
             // Extra cursors are editing state of the plain key table; a switch leaves them behind
             // with the configuration instance rather than carrying them into another renderer.
@@ -243,10 +245,7 @@ impl App {
             // a buffer that belongs to this tab is kept, so unsaved words survive the switch.
             let keeps_buffer =
                 state.edit.editor.as_ref().is_some_and(|doc| doc.mapped_arc().is_none())
-                    && self
-                        .tabs
-                        .get(self.active)
-                        .is_some_and(|doc| matches!(doc.data(), Data::Text(_)));
+                    && has_text_document;
             if !(mapped && read_only) && !keeps_buffer {
                 state.edit.editor = None;
             }

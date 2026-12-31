@@ -16,7 +16,7 @@ impl App {
         }
         // Closed on purpose: the unsaved text is a decision the reader made, not a crash.
         self.forget_backup(index);
-        self.state.remove_with(&mut self.tabs, index);
+        self.state.remove_owned(index);
         self.active = self.active.min(self.tabs.len().saturating_sub(1));
         self.sync_settings_open();
         if self.tabs.is_empty() {
@@ -57,7 +57,7 @@ impl App {
         let mut state = TabState::default();
         state.file.untitled = true;
         state.edit.dirty = true;
-        let index = self.state.push_with(&mut self.tabs, Document::untitled(), state);
+        let index = self.state.push_owned(Document::untitled(), state);
         self.focus_tab(index);
         let generation = self.next_gen;
         self.next_gen += 1;
@@ -183,7 +183,7 @@ impl App {
             view: TabView { edit_pending: true, render_pending: true, ..TabView::default() },
             instance: None,
         };
-        self.state.replace_with(&mut self.tabs, index, doc, state);
+        self.state.replace_owned(index, doc, state);
         self.forget_settings_draft();
         true
     }
@@ -255,7 +255,7 @@ impl App {
 
     /// One place a search is run.
     pub(crate) fn search_matches(&mut self) -> Vec<(usize, usize)> {
-        let Some(doc) = self.tabs.get(self.active) else {
+        let Some(doc) = self.state.tabs.get(self.active) else {
             return Vec::new();
         };
         // A regex is matched over a prefix: the engine needs the slice to span a window edge.

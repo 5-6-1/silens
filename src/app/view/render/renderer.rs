@@ -58,15 +58,12 @@ impl App {
         // The one boolean a renderer may use to decide whether a keystroke changes the
         // document: the shell's mode, and whether the configuration is an editing one.
         let editable = matches!(self.mode, Mode::Edit) && self.active_aspect().edits();
-        let App { tabs, state, cache, config_values, .. } = self;
+        let App { state, cache, config_values, .. } = self;
         // The parameters are read, never written, by a renderer: hand them over by reference
         // instead of cloning the table into a fresh map on every frame.
         let none = crate::configure::ParameterValues::default();
         let params = config_values.get(config).unwrap_or(&none);
-        let Some(doc) = tabs.get_mut(index) else {
-            return;
-        };
-        let Some(tab_state) = state.get_mut(index) else {
+        let Some((doc, tab_state)) = state.get_doc_and_state_mut(index) else {
             return;
         };
         let Some(instance) = tab_state.instance.as_mut() else {
@@ -105,7 +102,7 @@ impl App {
             tab_state.edit.dirty = true;
         }
         if reached_end {
-            let source = tabs.get(index).map(|doc| doc.source().clone());
+            let source = state.tabs.get(index).map(|doc| doc.source().clone());
             if let Some(source) = source {
                 self.maybe_extend(index, &source);
             }

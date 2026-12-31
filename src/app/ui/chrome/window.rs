@@ -52,12 +52,13 @@ impl App {
         }
         let generation = self.next_gen;
         self.next_gen += 1;
-        self.tabs[self.active] = fresh;
-        let (baseline, crlf) = match self.tabs[self.active].data() {
+        let active = self.active;
+        self.state.tabs[active] = fresh;
+        let (baseline, crlf) = match self.state.tabs[active].data() {
             Data::Text(text) => ((text_hash(&text.text), text.text.len()), text.crlf),
             _ => ((0, 0), false),
         };
-        let state = &mut self.state[self.active];
+        let state = &mut self.state[active];
         *state = TabState {
             edit: crate::TabEdit {
                 generation,
@@ -76,7 +77,7 @@ impl App {
 
     /// Append the next window when the reader reaches the end of what is loaded.
     pub(crate) fn maybe_extend(&mut self, index: usize, source: &Source) {
-        let Some(doc) = self.tabs.get_mut(index) else { return };
+        let Some(doc) = self.state.tabs.get_mut(index) else { return };
         let Data::Text(text) = doc.data_mut() else { return };
         if text.eof || text.loaded_size >= MAX_LOADED_BYTES {
             return;
