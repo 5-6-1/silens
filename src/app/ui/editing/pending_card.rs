@@ -5,6 +5,7 @@
 //! closed a tab with the keyboard was stuck in front of a card that ignored Enter and Esc — and
 //! every key they pressed was typed into the document behind it.
 
+use crate::configure::input_facts::InputFacts;
 use crate::*;
 
 impl App {
@@ -57,23 +58,20 @@ impl App {
     ///
     /// Everything typed while the card is up is swallowed: the card is modal, so nothing may reach
     /// the document behind it. Enter is the safe answer (save), Esc is the timid one (cancel).
-    pub(crate) fn pending_keys(&mut self, ctx: &egui::Context) -> bool {
+    pub(crate) fn pending_keys(&mut self, ctx: &egui::Context, input: &InputFacts<'_>) -> bool {
         if self.pending.is_none() {
             return false;
         }
-        let (enter, escape, plain) = ctx.input(|input| {
-            let plain = !input.modifiers.command && !input.modifiers.ctrl && !input.modifiers.alt;
-            (input.key_pressed(egui::Key::Enter), input.key_pressed(egui::Key::Escape), plain)
-        });
+        let modifiers = input.modifiers();
+        let plain = !modifiers.command && !modifiers.ctrl && !modifiers.alt;
+        let (enter, escape) = (input.pressed(egui::Key::Enter), input.pressed(egui::Key::Escape));
         // `S`, `D` and `C` are the mnemonics printed on the buttons.
-        let (save, discard, cancel) = ctx.input(|input| {
-            (
-                plain && input.key_pressed(egui::Key::S),
-                plain && input.key_pressed(egui::Key::D),
-                plain && input.key_pressed(egui::Key::C),
-            )
-        });
-        ctx.input_mut(|input| input.events.retain(|event| !is_typing(event)));
+        let (save, discard, cancel) = (
+            plain && input.pressed(egui::Key::S),
+            plain && input.pressed(egui::Key::D),
+            plain && input.pressed(egui::Key::C),
+        );
+        input.retain(|event| !is_typing(event));
         let choice = if enter || save {
             1
         } else if discard {

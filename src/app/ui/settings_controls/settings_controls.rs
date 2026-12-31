@@ -2,6 +2,7 @@
 //! The number and text row modules also hold the declared-field controls used by unit tests and
 //! the parsed-document controls that the live settings page renders.
 
+use crate::configure::input_facts::InputFacts;
 use crate::theme;
 
 #[path = "settings_number.rs"]
@@ -41,8 +42,8 @@ pub(crate) struct PageControls {
 }
 
 /// The one window chord a settings page takes before its controls see the frame.
-pub(super) fn save_pressed(ctx: &egui::Context) -> bool {
-    ctx.input(|input| input.modifiers.command && input.key_pressed(egui::Key::S))
+pub(super) fn save_pressed(input: &InputFacts<'_>) -> bool {
+    input.modifiers().command && input.pressed(egui::Key::S)
 }
 
 /// The Windows-style switch: a rounded track, a moving knob and a click on the whole control.

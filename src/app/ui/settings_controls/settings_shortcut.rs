@@ -5,6 +5,7 @@
 
 use super::keymap;
 use crate::configure::conf::{ConfigDocument, Item, Setting, SettingValue};
+use crate::configure::input_facts::InputFacts;
 use crate::settings::settings::draft::Draft;
 use crate::{i18n, theme};
 
@@ -87,20 +88,19 @@ fn conflicts(document: &ConfigDocument, target: usize, chord: &str) -> Vec<usize
 }
 
 /// Consume this frame's keyboard events while recording; a conflict waits for its buttons.
-pub(crate) fn capture(recorder: &mut Recorder, draft: &mut Option<Draft>, ctx: &egui::Context) {
+pub(crate) fn capture(recorder: &mut Recorder, draft: &mut Option<Draft>, input: &InputFacts<'_>) {
     if !recorder.active() {
         return;
     }
-    let pressed = ctx.input(|input| {
-        input.events.iter().rev().find_map(|event| match event {
+    let pressed = {
+        let events = input.events();
+        events.iter().rev().find_map(|event| match event {
             egui::Event::Key { key, pressed: true, modifiers, .. } => Some((*key, *modifiers)),
             _ => None,
         })
-    });
-    ctx.input_mut(|input| {
-        input.events.retain(|event| {
-            !matches!(event, egui::Event::Key { .. } | egui::Event::Text(_) | egui::Event::Paste(_))
-        });
+    };
+    input.retain(|event| {
+        !matches!(event, egui::Event::Key { .. } | egui::Event::Text(_) | egui::Event::Paste(_))
     });
     let Some((key, modifiers)) = pressed else { return };
     if key == egui::Key::Escape && !modifiers.command && !modifiers.alt && !modifiers.shift {

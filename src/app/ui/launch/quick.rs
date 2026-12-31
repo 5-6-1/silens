@@ -1,6 +1,7 @@
 //! The Ctrl+P palette: candidates, fuzzy ranking, and the overlay.
 
 use super::quick_rank;
+use crate::configure::input_facts::InputFacts;
 use crate::i18n;
 use crate::{App, Source, theme};
 
@@ -46,27 +47,27 @@ impl App {
     /// The field takes the keyboard a frame late, and a reader types in the same breath as they
     /// press the chord: those characters used to be typed into the document behind the palette.
     /// They are read into the query here, out of the events the body would have seen.
-    pub(crate) fn quick_take_typing(&mut self, ctx: &egui::Context) {
+    pub(crate) fn quick_take_typing(&mut self, input: &InputFacts<'_>) {
         if !self.quick.as_ref().is_some_and(|quick| quick.focus) {
             return;
         }
-        let typed: String = ctx.input(|input| {
-            input
-                .events
+        let typed: String = {
+            let events = input.events();
+            events
                 .iter()
                 .filter_map(|event| match event {
                     egui::Event::Text(text) => Some(text.clone()),
                     _ => None,
                 })
                 .collect()
-        });
+        };
         if typed.is_empty() {
             return;
         }
         if let Some(quick) = self.quick.as_mut() {
             quick.query.push_str(&typed);
         }
-        ctx.input_mut(|input| input.events.retain(|event| !matches!(event, egui::Event::Text(_))));
+        input.retain(|event| !matches!(event, egui::Event::Text(_)));
     }
 
     pub(crate) fn quick_open_overlay(&mut self, ctx: &egui::Context) {

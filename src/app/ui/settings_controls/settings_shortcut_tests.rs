@@ -104,7 +104,8 @@ fn recording_changes_only_the_draft_until_save() {
     let shift = egui::Modifiers { command: true, shift: true, ..egui::Modifiers::NONE };
     let ctx = ctx_with(egui::Key::S, shift);
     let mut holder = Some(draft);
-    capture(&mut recorder, &mut holder, &ctx);
+    let input = crate::configure::input_facts::InputFacts::capture(&ctx);
+    capture(&mut recorder, &mut holder, &input);
     let mut draft = holder.unwrap();
     // The recorder consumes the chord so it cannot also type or trigger a menu action.
     ctx.input(|input| assert!(input.events.is_empty()));
@@ -131,7 +132,8 @@ fn a_conflict_changes_nothing_until_replace_is_chosen() {
     let mut recorder = Recorder { listening: Some(save), ..Recorder::default() };
     let ctx = ctx_with(egui::Key::Z, ctrl());
     let mut holder = Some(draft);
-    capture(&mut recorder, &mut holder, &ctx);
+    let input = crate::configure::input_facts::InputFacts::capture(&ctx);
+    capture(&mut recorder, &mut holder, &input);
     draft = holder.unwrap();
     let pending = recorder.pending.clone().expect("save clashes with undo");
     assert_eq!((pending.action, pending.other), (save, undo));
@@ -151,7 +153,8 @@ fn escape_leaves_recording_without_touching_the_draft() {
     let mut recorder = Recorder { listening: Some(save), ..Recorder::default() };
     let ctx = ctx_with(egui::Key::Escape, egui::Modifiers::NONE);
     let mut holder = Some(draft);
-    capture(&mut recorder, &mut holder, &ctx);
+    let input = crate::configure::input_facts::InputFacts::capture(&ctx);
+    capture(&mut recorder, &mut holder, &input);
     draft = holder.unwrap();
     assert!(!recorder.active());
     assert!(!recorder.take_changed());
@@ -166,7 +169,8 @@ fn a_chord_already_on_the_same_action_is_not_added_twice() {
     let mut recorder = Recorder { listening: Some(save), ..Recorder::default() };
     let ctx = ctx_with(egui::Key::S, ctrl());
     let mut holder = Some(draft);
-    capture(&mut recorder, &mut holder, &ctx);
+    let input = crate::configure::input_facts::InputFacts::capture(&ctx);
+    capture(&mut recorder, &mut holder, &input);
     draft = holder.unwrap();
     assert!(!recorder.active());
     assert!(!recorder.take_changed());
@@ -196,7 +200,8 @@ fn a_conflict_question_stays_on_the_same_shortcut_line() {
     let mut recorder = Recorder { listening: Some(save), ..Recorder::default() };
     let ctx = ctx_with(egui::Key::Z, ctrl());
     let mut holder = Some(default_draft());
-    capture(&mut recorder, &mut holder, &ctx);
+    let input = crate::configure::input_facts::InputFacts::capture(&ctx);
+    capture(&mut recorder, &mut holder, &input);
     let mut draft = holder.unwrap();
     assert!(recorder.pending.is_some());
     crate::i18n::with_locale(crate::i18n::Locale::En, || {
@@ -264,7 +269,8 @@ fn recording_a_hand_written_shortcut_edits_its_own_row() {
     let mut recorder = Recorder { listening: Some(mine), ..Recorder::default() };
     let ctx = ctx_with(egui::Key::K, ctrl());
     let mut holder = Some(draft);
-    capture(&mut recorder, &mut holder, &ctx);
+    let input = crate::configure::input_facts::InputFacts::capture(&ctx);
+    capture(&mut recorder, &mut holder, &input);
     draft = holder.unwrap();
     assert!(recorder.take_changed());
     assert!(draft.text().contains("my_action = ctrl+k\n"), "{}", draft.text());
@@ -281,7 +287,8 @@ fn hand_written_shortcuts_share_the_conflict_table() {
     let mut recorder = Recorder { listening: Some(other), ..Recorder::default() };
     let ctx = ctx_with(egui::Key::M, ctrl());
     let mut holder = Some(draft);
-    capture(&mut recorder, &mut holder, &ctx);
+    let input = crate::configure::input_facts::InputFacts::capture(&ctx);
+    capture(&mut recorder, &mut holder, &input);
     draft = holder.unwrap();
     let pending = recorder.pending.clone().expect("the custom row already uses ctrl+m");
     assert_eq!((pending.action, pending.other), (other, mine));
@@ -300,7 +307,8 @@ fn a_hand_written_shortcut_conflicts_with_a_built_in_action() {
     let mut recorder = Recorder { listening: Some(mine), ..Recorder::default() };
     let ctx = ctx_with(egui::Key::S, ctrl());
     let mut holder = Some(draft);
-    capture(&mut recorder, &mut holder, &ctx);
+    let input = crate::configure::input_facts::InputFacts::capture(&ctx);
+    capture(&mut recorder, &mut holder, &input);
     draft = holder.unwrap();
     let pending = recorder.pending.clone().expect("ctrl+s is Save");
     assert_eq!((pending.action, pending.other), (mine, save));

@@ -34,7 +34,8 @@ fn dirty_document() -> crate::App {
 fn escape_cancels_the_card() {
     let mut app = dirty_document();
     frame(vec![key(Key::Escape)], |ctx| {
-        app.pending_keys(ctx);
+        let input = crate::configure::input_facts::InputFacts::capture(ctx);
+        app.pending_keys(ctx, &input);
     });
     assert!(app.pending.is_none(), "the card is answered");
     assert_eq!(app.tabs.len(), 1, "and the tab it asked about is still open");
@@ -47,7 +48,8 @@ fn typing_is_swallowed_while_the_card_is_up() {
     let mut app = dirty_document();
     let mut left = 0;
     frame(vec![Event::Text("x".to_owned()), Event::Text("y".to_owned())], |ctx| {
-        app.pending_keys(ctx);
+        let input = crate::configure::input_facts::InputFacts::capture(ctx);
+        app.pending_keys(ctx, &input);
         left = ctx.input(|input| {
             input
                 .events
@@ -67,7 +69,8 @@ fn without_a_card_the_keys_are_left_alone() {
     let mut app = crate::App::new();
     let mut left = 0;
     frame(vec![Event::Text("x".to_owned())], |ctx| {
-        assert!(!app.pending_keys(ctx), "no card, no answer");
+        let input = crate::configure::input_facts::InputFacts::capture(ctx);
+        assert!(!app.pending_keys(ctx, &input), "no card, no answer");
         left = ctx.input(|input| {
             input.events.iter().filter(|event| matches!(event, Event::Text(_))).count()
         });

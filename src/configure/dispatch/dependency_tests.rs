@@ -255,6 +255,8 @@ fn language_input_layers_read_the_shared_input_facts() {
         "src/app/ui/tabs/tab_keys.rs",
         "src/configure/markdown/inline/side_chords.rs",
         "src/configure/conf/chord.rs",
+        "src/app/ui/editing/pending_card.rs",
+        "src/app/ui/settings_controls/settings_shortcut.rs",
     ] {
         let source = std::fs::read_to_string(root.join(path)).unwrap();
         for banned in [".input(|", ".input_mut(|", "ctx.text_edit_focused("] {
@@ -303,5 +305,44 @@ fn language_input_layers_read_the_shared_input_facts() {
             "pub(crate) fn pressed(&self, input: &crate::configure::input_facts::InputFacts<'_>)"
         ),
         "a binding matches against the shared facts, not egui's raw input"
+    );
+    for call in [
+        "self.pending_keys(ctx, input)",
+        "self.quick_take_typing(input)",
+        "self.settings_keys(input)",
+        "super::settings_controls::save_pressed(input)",
+    ] {
+        assert!(keyboard.contains(call), "a window key target does not take the facts: {call}");
+    }
+    // The palette overlay and the settings list draw from widget-level input; their key
+    // entry points must still take the shared facts instead of reading egui themselves.
+    let quick = std::fs::read_to_string(root.join("src/app/ui/launch/quick.rs")).unwrap();
+    assert!(
+        quick.contains("pub(crate) fn quick_take_typing(&mut self, input: &InputFacts<'_>)"),
+        "the palette's key entry takes the shared facts"
+    );
+    let start = quick.find("pub(crate) fn quick_take_typing").unwrap();
+    let body =
+        &quick[start..start + quick[start..].find("pub(crate) fn quick_open_overlay").unwrap()];
+    for banned in [".input(|", ".input_mut(|", "ctx.input"] {
+        assert!(
+            !body.contains(banned),
+            "quick_take_typing reads raw egui input via `{banned}`; use InputFacts instead"
+        );
+    }
+    assert!(
+        body.contains("input.events()") && body.contains("input.retain("),
+        "the palette reads and claims typing through the shared facts"
+    );
+    let controls =
+        std::fs::read_to_string(root.join("src/app/ui/settings_controls/settings_controls.rs"))
+            .unwrap();
+    assert!(
+        controls.contains("pub(super) fn save_pressed(input: &InputFacts<'_>) -> bool"),
+        "the settings save chord reads the shared facts"
+    );
+    assert!(
+        controls.contains("input.modifiers().command && input.pressed(egui::Key::S)"),
+        "the settings save chord asks the facts, not egui"
     );
 }

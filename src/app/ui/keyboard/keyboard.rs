@@ -49,28 +49,28 @@ impl App {
     pub(crate) fn handle_keys(&mut self, ctx: &egui::Context, input: &InputFacts<'_>) {
         match KeyTarget::current(self) {
             KeyTarget::Pending => {
-                let _ = self.pending_keys(ctx);
+                let _ = self.pending_keys(ctx, input);
             }
             // The inline tab field is an egui widget and consumes its own keys while drawing.
             KeyTarget::Rename => {}
-            KeyTarget::Quick => self.quick_take_typing(ctx),
-            KeyTarget::Settings => self.settings_keys(ctx),
+            KeyTarget::Quick => self.quick_take_typing(input),
+            KeyTarget::Settings => self.settings_keys(input),
             KeyTarget::Document => self.document_keys(ctx, input),
         }
     }
 
     /// Settings owns only Save as a window chord. Copy, text editing and the floating lists keep
     /// their keys; the page commits any focused field and runs the save after drawing the frame.
-    fn settings_keys(&mut self, ctx: &egui::Context) {
+    fn settings_keys(&mut self, input: &InputFacts<'_>) {
         super::settings_shortcut::capture(
             &mut self.settings_page.shortcut,
             &mut self.settings_page.draft,
-            ctx,
+            input,
         );
         if self.settings_page.shortcut.active() {
             return;
         }
-        if super::settings_controls::save_pressed(ctx) {
+        if super::settings_controls::save_pressed(input) {
             self.settings_page.save_requested = true;
         }
     }

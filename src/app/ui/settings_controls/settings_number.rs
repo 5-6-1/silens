@@ -180,7 +180,9 @@ fn number_row(
                 });
                 let enter = enter && (response.has_focus() || response.lost_focus());
                 let escape = escape && (response.has_focus() || response.lost_focus());
-                let save = super::save_pressed(ui.ctx());
+                let save = super::save_pressed(
+                    &crate::configure::input_facts::InputFacts::capture(ui.ctx()),
+                );
                 if was_focused && (enter || escape || save || response.lost_focus()) {
                     if escape {
                         edit.text = conf::number_literal(*value);
