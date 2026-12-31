@@ -1,6 +1,6 @@
 # 正文表面端口设计（草案）
 
-> 状态：设计草案，未实现。本文件回应 `config-refactor-handoff.md` 缺口 1，并记录下一轮拆分"正文表面"的步骤与风险。
+> 状态：历史设计草案（正文表面端口已部分拆分但仍通过 `ViewHooks` 等回调控制外壳；本页“未实现”为当时状态）。当前差距与待办见 [独立审计与待办总表](config-refactor-audit.md)。
 > 更高层原则见 `config-refactor-proposal.md`（配置只使用顶层提供的约定与工具，顶层不调用配置业务）与 `config-refactor-discussion.md`。
 
 ## 1. 现状与问题
