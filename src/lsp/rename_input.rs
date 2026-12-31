@@ -4,6 +4,7 @@ use super::{LspSession, RenameSession};
 use super::{cancel, cancel_waiting, confirm, quiet_complete};
 use crate::App;
 use crate::app::doc::multi;
+use crate::configure::input_facts::InputFacts;
 use egui::{Context, Event, ImeEvent, Key};
 
 /// Put the caret and selection back where the reader left them before the live rename.
@@ -17,19 +18,10 @@ pub(super) fn restore(app: &mut App, active: usize, session: &RenameSession) {
     }
 }
 
-fn swallow(ctx: &Context) {
-    ctx.input_mut(|input| {
-        input.events.retain(|event| {
-            !matches!(
-                event,
-                Event::Key { .. } | Event::Text(_) | Event::Paste(_) | Event::Cut | Event::Ime(_)
-            )
-        });
-    });
-}
-
 /// Keys while a rename is live. Returns true when this layer owns the keyboard this frame.
-pub(crate) fn handle_keys(app: &mut App, lsp: &mut LspSession, ctx: &Context) -> bool {
+pub(crate) fn handle_keys(
+    app: &mut App, lsp: &mut LspSession, ctx: &Context, input: &InputFacts<'_>,
+) -> bool {
     if lsp.rename.is_none() {
         return false;
     }
@@ -38,14 +30,10 @@ pub(crate) fn handle_keys(app: &mut App, lsp: &mut LspSession, ctx: &Context) ->
     quiet_complete(app, app.active);
     let Some(session) = lsp.rename.as_ref() else { return false };
     if session.waiting() {
-        let escape = ctx.input(|i| i.key_pressed(Key::Escape));
-        let typed = ctx.input(|i| {
-            i.events.iter().any(|event| {
-                matches!(event, Event::Text(_) | Event::Paste(_) | Event::Ime(ImeEvent::Commit(_)))
-            })
-        });
+        let escape = input.pressed(Key::Escape);
+        let typed = input.has_typed();
         if escape {
-            swallow(ctx);
+            input.swallow_rename();
             cancel_waiting(app, lsp);
             return true;
         }
@@ -56,12 +44,12 @@ pub(crate) fn handle_keys(app: &mut App, lsp: &mut LspSession, ctx: &Context) ->
         }
         return true;
     }
-    if ctx.input(|i| i.pointer.any_pressed()) {
+    if input.pointer_pressed() {
         cancel(app, lsp, ctx);
         return false;
     }
-    let Actions { ops, cancel: escape, confirm: enter } = ctx.input(|i| actions(&i.events));
-    swallow(ctx);
+    let Actions { ops, cancel: escape, confirm: enter } = actions(input.events());
+    input.swallow_rename();
     if escape {
         cancel(app, lsp, ctx);
         return true;

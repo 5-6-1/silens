@@ -4,6 +4,7 @@ use super::LspSession;
 use super::rename::quiet_complete;
 use super::snippet::finish;
 use crate::App;
+use crate::configure::input_facts::InputFacts;
 use egui::{Context, Event, ImeEvent, Key};
 
 enum Op {
@@ -14,7 +15,9 @@ enum Op {
 }
 
 /// Keep a placeholder selected until typing replaces it; pass ordinary commands on after ending.
-pub(crate) fn handle_keys(app: &mut App, lsp: &mut LspSession, ctx: &Context) -> bool {
+pub(crate) fn handle_keys(
+    app: &mut App, lsp: &mut LspSession, ctx: &Context, input: &InputFacts<'_>,
+) -> bool {
     let active = app.active;
     let path = app.file_path_of(active);
     let switched =
@@ -33,24 +36,24 @@ pub(crate) fn handle_keys(app: &mut App, lsp: &mut LspSession, ctx: &Context) ->
         return false;
     }
     quiet_complete(app, active);
-    if ctx.input(|i| i.pointer.any_pressed()) {
+    if input.pointer_pressed() {
         finish(app, lsp);
         return false;
     }
-    let events = ctx.input(|i| i.events.clone());
+    let events = input.events();
     let mut ops = Vec::new();
     let mut escape = false;
     let mut pass_through = false;
     for event in events {
         match event {
             Event::Text(text) => {
-                let clean = sanitize(&text);
+                let clean = sanitize(text);
                 if !clean.is_empty() {
                     ops.push(Op::Insert(clean));
                 }
             }
             Event::Paste(text) | Event::Ime(ImeEvent::Commit(text)) => {
-                let clean = sanitize(&text);
+                let clean = sanitize(text);
                 if !clean.is_empty() {
                     ops.push(Op::Insert(clean));
                 }
@@ -119,7 +122,7 @@ pub(crate) fn handle_keys(app: &mut App, lsp: &mut LspSession, ctx: &Context) ->
         finish(app, lsp);
         return false;
     }
-    swallow(ctx);
+    input.swallow_snippet();
     if escape {
         finish(app, lsp);
         return true;
@@ -152,22 +155,6 @@ pub(crate) fn handle_keys(app: &mut App, lsp: &mut LspSession, ctx: &Context) ->
         ctx.request_repaint();
     }
     true
-}
-
-fn swallow(ctx: &Context) {
-    ctx.input_mut(|input| {
-        input.events.retain(|event| {
-            !matches!(
-                event,
-                Event::Key { .. }
-                    | Event::Text(_)
-                    | Event::Paste(_)
-                    | Event::Cut
-                    | Event::Copy
-                    | Event::Ime(_)
-            )
-        });
-    });
 }
 
 fn sanitize(text: &str) -> String {

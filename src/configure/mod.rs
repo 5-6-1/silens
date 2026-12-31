@@ -24,6 +24,8 @@ mod host;
 mod image;
 #[path = "rendering/image_size.rs"]
 pub(crate) mod image_size;
+#[path = "input_facts.rs"]
+pub(crate) mod input_facts;
 mod json;
 #[path = "dispatch/mappings.rs"]
 mod mappings;

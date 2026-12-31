@@ -47,7 +47,8 @@ fn drive(popup: &mut Option<Popup>, events: Vec<egui::Event>) -> ui::PopupOutcom
     let ctx = egui::Context::default();
     let mut outcome = None;
     let mut output = ctx.run_ui(egui::RawInput { events, ..Default::default() }, |_ui| {
-        outcome = Some(ui::popup_action(popup, &ctx))
+        let input = crate::configure::input_facts::InputFacts::capture(&ctx);
+        outcome = Some(ui::popup_action(popup, &input))
     });
     output.textures_delta.clear();
     outcome.expect("the frame ran")
@@ -217,7 +218,8 @@ fn popup_handled_keys_are_removed_before_the_editor_sees_them() {
         let mut left = Vec::new();
         let mut output =
             ctx.run_ui(egui::RawInput { events: vec![event], ..Default::default() }, |_| {
-                outcome = Some(ui::popup_action(&mut list, &ctx));
+                let input = crate::configure::input_facts::InputFacts::capture(&ctx);
+                outcome = Some(ui::popup_action(&mut list, &input));
                 left = ctx.input(|i| i.events.clone());
             });
         output.textures_delta.clear();
@@ -284,7 +286,8 @@ fn the_services_entry_waits_for_approval_then_reports_a_stop() {
 fn the_editors_own_focus_does_not_swallow_language_shortcuts() {
     let ctx = egui::Context::default();
     let mut app = crate::gui::harness::app_with("text");
-    assert!(ui::shortcuts_allowed(&app, &ctx));
+    let facts = || crate::configure::input_facts::InputFacts::capture(&ctx);
+    assert!(ui::shortcuts_allowed(&app, &facts()));
 
     // The plain editor is an interactive egui widget and asks for focus on click, but it is not a
     // text field: F12 and Ctrl+K must still reach the language layer.
@@ -292,18 +295,18 @@ fn the_editors_own_focus_does_not_swallow_language_shortcuts() {
     assert!(ctx.egui_wants_keyboard_input());
     assert!(!ctx.text_edit_focused());
     assert!(
-        ui::shortcuts_allowed(&app, &ctx),
+        ui::shortcuts_allowed(&app, &facts()),
         "focus on the document itself must not block language shortcuts"
     );
 
     app.lsp.panel_open = true;
     assert!(
-        ui::shortcuts_allowed(&app, &ctx),
+        ui::shortcuts_allowed(&app, &facts()),
         "the read-only language panel must not send language shortcuts to the editor"
     );
     app.lsp.panel_open = false;
     app.settings_page.open = true;
-    assert!(!ui::shortcuts_allowed(&app, &ctx), "another page owns the keyboard");
+    assert!(!ui::shortcuts_allowed(&app, &facts()), "another page owns the keyboard");
 }
 
 #[test]
@@ -326,7 +329,8 @@ fn ctrl_k_with_the_language_panel_open_is_a_hover_and_never_edits_the_document()
         ..Default::default()
     };
     let mut output = ctx.run_ui(input, |_| {
-        ui::handle_keys(&mut app, &ctx);
+        let input = crate::configure::input_facts::InputFacts::capture(&ctx);
+        ui::handle_keys(&mut app, &ctx, &input);
         left = ctx.input(|input| input.events.clone());
     });
     output.textures_delta.clear();

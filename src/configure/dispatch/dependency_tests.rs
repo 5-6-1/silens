@@ -224,3 +224,45 @@ fn language_window_drawing_lives_in_the_neutral_view() {
         "src/lsp/ui/panel.rs must not draw the panel window again"
     );
 }
+
+/// P0-11: key layers decide from one shared snapshot of the frame's input facts instead of
+/// re-reading raw egui input. The window entry captures them; the language layer only consumes.
+#[test]
+fn language_input_layers_read_the_shared_input_facts() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let facts = std::fs::read_to_string(root.join("src/configure/input_facts.rs")).unwrap();
+    assert!(facts.contains("pub(crate) struct InputFacts"), "InputFacts lives in configure");
+    assert!(facts.contains("pub(crate) fn capture("), "InputFacts is captured once per frame");
+    for path in [
+        "src/lsp/mod.rs",
+        "src/lsp/ui.rs",
+        "src/lsp/ui/keys.rs",
+        "src/lsp/rename.rs",
+        "src/lsp/rename_input.rs",
+        "src/lsp/snippet_keys.rs",
+    ] {
+        let source = std::fs::read_to_string(root.join(path)).unwrap();
+        for banned in [".input(|", ".input_mut(|", "ctx.text_edit_focused("] {
+            assert!(
+                !source.contains(banned),
+                "{path} reads raw egui input via `{banned}`; use InputFacts instead"
+            );
+        }
+    }
+    let keys = std::fs::read_to_string(root.join("src/lsp/ui/keys.rs")).unwrap();
+    assert!(keys.contains("fn popup_action("), "the popup key decision stays in keys.rs");
+    assert!(
+        keys.contains("input: &InputFacts<'_>"),
+        "the popup key decision reads the shared facts"
+    );
+    assert!(!keys.contains("fn swallow_keys"), "keys are swallowed through the facts, not ad hoc");
+    let keyboard = std::fs::read_to_string(root.join("src/app/ui/keyboard/keyboard.rs")).unwrap();
+    assert!(
+        keyboard.contains("InputFacts::capture(ctx)"),
+        "the window entry captures the frame facts"
+    );
+    assert!(
+        keyboard.contains("crate::lsp::ui::handle_keys(self, ctx, &input)"),
+        "the language layer consumes the same facts before the shell"
+    );
+}

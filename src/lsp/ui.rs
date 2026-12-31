@@ -2,6 +2,7 @@
 
 use super::{LspSession, PopupKind, StatusTone, edit, status_view, workspace_edit};
 use crate::App;
+use crate::configure::input_facts::InputFacts;
 use crate::i18n::t;
 use serde_json::{Map, Value};
 mod completion;
@@ -66,53 +67,50 @@ fn invoke_context_in(app: &mut App, lsp: &mut LspSession, action: crate::Action)
     }
 }
 
-pub(crate) fn handle_keys(app: &mut App, ctx: &egui::Context) {
-    let _ = app.with_lsp_session(|app, lsp| handle_keys_in(app, lsp, ctx));
+pub(crate) fn handle_keys(app: &mut App, ctx: &egui::Context, input: &InputFacts<'_>) {
+    let _ = app.with_lsp_session(|app, lsp| handle_keys_in(app, lsp, ctx, input));
 }
 
-fn handle_keys_in(app: &mut App, lsp: &mut LspSession, ctx: &egui::Context) {
+fn handle_keys_in(
+    app: &mut App, lsp: &mut LspSession, ctx: &egui::Context, input: &InputFacts<'_>,
+) {
     super::rename::ensure_live(app, lsp, ctx);
-    if super::rename::handle_keys(app, lsp, ctx) {
+    if super::rename::handle_keys(app, lsp, ctx, input) {
         return;
     }
-    if super::snippet_keys::handle_keys(app, lsp, ctx) {
+    if super::snippet_keys::handle_keys(app, lsp, ctx, input) {
         return;
     }
-    if app.lsp.panel_open && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+    if app.lsp.panel_open && input.pressed(egui::Key::Escape) {
         app.lsp.panel_open = false;
         return;
     }
-    if lsp.signature.is_some() && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+    if lsp.signature.is_some() && input.pressed(egui::Key::Escape) {
         lsp.signature = None;
         return;
     }
-    if lsp.popup.is_some() && popup_keys(app, lsp, ctx) {
+    if lsp.popup.is_some() && popup_keys(app, lsp, input) {
         // A key that drove the popup — Enter accepting a location or completion, an arrow moving
         // the selection — must not fall through and edit the document underneath it. Keys that
         // dismiss a popup on purpose are left in the input so the editor handles them normally.
         return;
     }
-    if !shortcuts_allowed(app, ctx) {
+    if !shortcuts_allowed(app, input) {
         return;
     }
     let owns_completion = app.lsp.owns_completion(app.active_path().as_deref());
     // Helix insert completion (Ctrl-x) arrives as a cut; it belongs to the server when owned.
     if owns_completion
-        && app.session().is_some_and(|session| keys::helix_insert_completion_chord(ctx, session))
+        && app.session().is_some_and(|session| keys::helix_insert_completion_chord(input, session))
     {
-        ctx.input_mut(|input| input.events.retain(|event| !matches!(event, egui::Event::Cut)));
+        input.drop_cut();
         ask(app, lsp, "textDocument/completion", Map::new());
         return;
     }
-    let (command, shift, alt) =
-        ctx.input(|i| (i.modifiers.command, i.modifiers.shift, i.modifiers.alt));
-    let pressed = |key| ctx.input(|i| i.key_pressed(key));
-    let consume = |key| {
-        ctx.input_mut(|input| {
-            let modifiers = input.modifiers;
-            input.consume_key(modifiers, key);
-        });
-    };
+    let modifiers = input.modifiers();
+    let (command, shift, alt) = (modifiers.command, modifiers.shift, modifiers.alt);
+    let pressed = |key| input.pressed(key);
+    let consume = |key| input.consume(key);
     if pressed(egui::Key::F12) {
         let method = if command && shift {
             "textDocument/implementation"
@@ -196,8 +194,8 @@ fn ask(app: &mut App, lsp: &mut LspSession, method: &str, extra: Map<String, Val
 }
 
 /// Returns true when the event belongs to the popup and must not reach the editor.
-fn popup_keys(app: &mut App, lsp: &mut LspSession, ctx: &egui::Context) -> bool {
-    match popup_action(&mut lsp.popup, ctx) {
+fn popup_keys(app: &mut App, lsp: &mut LspSession, input: &InputFacts<'_>) -> bool {
+    match popup_action(&mut lsp.popup, input) {
         PopupOutcome::Swallow => true,
         PopupOutcome::PassThrough => false,
         PopupOutcome::Activate(selected) => {

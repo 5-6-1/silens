@@ -221,7 +221,7 @@ pub(crate) fn tick(app: &mut crate::App, ctx: &egui::Context, click: Option<usiz
     app.lsp.anchor = None;
     crate::lsp::ui::poll_pointer(app, ctx, click);
     let mut host = std::mem::take(&mut app.lsp);
-    let pointer = ctx.input(|input| input.pointer.hover_pos());
+    let pointer = crate::configure::input_facts::InputFacts::capture(ctx).pointer_hover();
     host.tick_inner(app, pointer, Instant::now());
     if app.lsp_session().is_some_and(|session| session.hover_waiting()) {
         ctx.request_repaint_after(Duration::from_millis(60));

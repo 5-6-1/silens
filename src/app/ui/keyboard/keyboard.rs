@@ -35,11 +35,13 @@ impl KeyTarget {
 }
 
 impl App {
-    /// The single window-level key entry. Language-service handlers claim their keys first
-    /// (popup, rename, snippets, shortcuts), then the shell's active [`KeyTarget`] sees what
-    /// remains. No caller outside this function orders those two domains itself.
+    /// The single window-level key entry. One snapshot of the frame's input facts is captured
+    /// here; language-service handlers claim their keys first (popup, rename, snippets,
+    /// shortcuts) and swallow what they consumed, then the shell's active [`KeyTarget`] sees
+    /// what remains. No caller outside this function orders those two domains itself.
     pub(crate) fn handle_window_keys(&mut self, ctx: &egui::Context) {
-        crate::lsp::ui::handle_keys(self, ctx);
+        let input = crate::configure::input_facts::InputFacts::capture(ctx);
+        crate::lsp::ui::handle_keys(self, ctx, &input);
         self.handle_keys(ctx);
     }
 
