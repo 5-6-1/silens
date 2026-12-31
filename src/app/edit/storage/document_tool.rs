@@ -192,4 +192,47 @@ mod tests {
         assert_eq!(tool.tabs.len(), 1);
         assert_eq!(tool.len(), 1);
     }
+
+    #[test]
+    fn only_the_document_tool_mutates_the_document_vector() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut files = Vec::new();
+        collect(&root.join("src"), &mut files);
+        let mut offenders = Vec::new();
+        for file in files {
+            let Ok(text) = std::fs::read_to_string(&file) else { continue };
+            let production = text.split("#[cfg(test)]").next().unwrap_or("");
+            if production.contains(".tabs.push(")
+                || production.contains(".tabs.remove(")
+                || production.contains(".tabs.swap(")
+                || production.contains(".tabs.truncate(")
+                || production.contains(".tabs.clear(")
+                || production.contains(".tabs.insert(")
+                || production.contains(".tabs.retain(")
+            {
+                offenders.push(file);
+            }
+        }
+        assert!(
+            offenders.is_empty(),
+            "documents must change only through DocumentTool: {offenders:?}"
+        );
+
+        fn collect(dir: &std::path::Path, files: &mut Vec<std::path::PathBuf>) {
+            let Ok(entries) = std::fs::read_dir(dir) else { return };
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    collect(&path, files);
+                } else if path.extension().and_then(|e| e.to_str()) == Some("rs")
+                    && !path.file_name().and_then(|n| n.to_str()).is_some_and(|name| {
+                        name.ends_with("_tests.rs")
+                            || matches!(name, "document_tool.rs" | "harness.rs")
+                    })
+                {
+                    files.push(path);
+                }
+            }
+        }
+    }
 }
