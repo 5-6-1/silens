@@ -14,8 +14,7 @@ pub(crate) mod appearance;
 pub(crate) mod busy;
 #[path = "chrome/caption_buttons.rs"]
 pub(crate) mod caption_buttons;
-#[path = "editing/complete.rs"]
-pub(crate) mod complete;
+pub(crate) use crate::view::complete;
 #[path = "editing/complete_keys.rs"]
 pub(crate) mod complete_keys;
 #[path = "editing/complete_view.rs"]

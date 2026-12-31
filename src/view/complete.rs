@@ -9,7 +9,7 @@
 //! speaks: `start` is where the typed prefix begins, so accepting a candidate replaces exactly
 //! those bytes and nothing else.
 
-use crate::app::doc::Doc;
+use crate::doc_model::doc::Doc;
 use crate::i18n;
 
 /// Candidates offered at most: a list longer than a screen is not a list any more.
@@ -129,7 +129,7 @@ impl Popup {
             self.close();
             return false;
         }
-        let _ = doc.commit_current(&[crate::app::doc::TextEdit::new(start, caret, text)]);
+        let _ = doc.commit_current(&[crate::text_edit::TextEdit::new(start, caret, text)]);
         self.close();
         true
     }

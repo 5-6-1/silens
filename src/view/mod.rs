@@ -8,6 +8,7 @@ pub(crate) use crate::geometry::rows as geometry;
 pub(crate) mod brackets;
 pub(crate) mod canvas_settings;
 pub(crate) mod caret_blink;
+pub(crate) mod complete;
 pub(crate) mod mapping;
 pub(crate) mod syntax_rows;
 pub(crate) mod text_util;

@@ -1,5 +1,6 @@
-use crate::app::complete::{self, Kind, Popup, prefix_at};
-use crate::app::doc::Doc;
+use super as complete;
+use super::{Kind, Popup, prefix_at};
+use crate::doc_model::doc::Doc;
 
 /// A document with the caret at `caret`.
 fn opened(text: &str, caret: usize) -> Doc {
