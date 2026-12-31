@@ -183,13 +183,28 @@ fn interactive_lsp_state_lives_in_the_tab_session() {
 #[test]
 fn language_window_drawing_lives_in_the_neutral_view() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    for moved in ["windows.rs", "windows_tests.rs", "signature.rs", "completion_columns.rs"] {
+    for moved in [
+        "windows.rs",
+        "windows_tests.rs",
+        "signature.rs",
+        "completion_columns.rs",
+        "panel_layout.rs",
+        "panel_text.rs",
+        "panel_tests.rs",
+    ] {
         assert!(
             !root.join("src/lsp/ui").join(moved).exists(),
             "{moved} moved back into src/lsp/ui"
         );
     }
-    for neutral in ["lsp_windows.rs", "lsp_signature.rs", "lsp_completion_columns.rs"] {
+    for neutral in [
+        "lsp_windows.rs",
+        "lsp_signature.rs",
+        "lsp_completion_columns.rs",
+        "lsp_panel.rs",
+        "lsp_panel_text.rs",
+        "lsp_panel_layout.rs",
+    ] {
         assert!(
             root.join("src/view").join(neutral).is_file(),
             "{neutral} must live in crate::view"
@@ -201,4 +216,11 @@ fn language_window_drawing_lives_in_the_neutral_view() {
     }
     let windows = std::fs::read_to_string(root.join("src/view/lsp_windows.rs")).unwrap();
     assert!(!windows.contains("crate::App"), "the floating windows only draw data");
+    let panel_view = std::fs::read_to_string(root.join("src/view/lsp_panel.rs")).unwrap();
+    assert!(!panel_view.contains("crate::App"), "the language-services panel only draws data");
+    let panel = std::fs::read_to_string(root.join("src/lsp/ui/panel.rs")).unwrap();
+    assert!(
+        !panel.contains("egui::Window::new"),
+        "src/lsp/ui/panel.rs must not draw the panel window again"
+    );
 }

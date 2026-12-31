@@ -1,16 +1,9 @@
-//! Layout bounds and navigation targets for the language-services panel.
-
-use std::path::PathBuf;
+//! Layout bounds for the language-services panel.
 
 const PANEL_WIDTH: f32 = 560.0;
 const PANEL_MARGIN: f32 = 48.0;
 const PANEL_TOP: f32 = 96.0;
 const FIXED_CHROME: f32 = 640.0;
-
-pub(super) enum Jump {
-    Current(usize, usize),
-    Related(Option<PathBuf>, usize, usize),
-}
 
 /// Keep the panel inside the window so its controls and shortcut footer stay reachable.
 pub(super) fn limits(screen: &egui::Rect) -> (f32, f32) {

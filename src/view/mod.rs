@@ -12,6 +12,7 @@ pub(crate) mod complete;
 pub(crate) mod complete_view;
 pub(crate) mod fold_gutter;
 pub(crate) mod lsp_completion_columns;
+pub(crate) mod lsp_panel;
 pub(crate) mod lsp_signature;
 pub(crate) mod lsp_windows;
 pub(crate) mod mapping;

@@ -1,4 +1,6 @@
-use super::{Status, diagnostics_height, failure_log, limits, text::split_detail};
+use super::layout::{diagnostics_height, limits};
+use super::text::{failure_log, split_detail};
+use crate::lsp::Status;
 
 #[test]
 fn server_stderr_is_only_surfaced_for_a_failure() {

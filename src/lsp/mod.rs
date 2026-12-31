@@ -28,9 +28,10 @@ mod transport;
 pub(crate) mod ui;
 pub(crate) mod workspace_edit;
 
+use client::Client;
 #[cfg(test)]
 use client::DocumentSync;
-use client::{Client, Status};
+pub(crate) use client::Status;
 use config::Config;
 pub(crate) use documents::Diagnostic;
 pub(crate) use features::InlayHint as LspInlayHint;

@@ -1,7 +1,7 @@
 //! Localized status labels and wrapping helpers for the language-services panel.
 
 use crate::i18n::t;
-use crate::lsp::client::Status;
+use crate::lsp::Status;
 
 pub(super) fn status_key(status: Status) -> &'static str {
     match status {
@@ -23,7 +23,7 @@ pub(super) fn severity_key(severity: u8) -> &'static str {
 
 /// Split a localized metadata line into its label and value. Labels must stay whole
 /// even when the project or command is a long path with no break opportunities.
-pub(super) fn split_detail(text: &str) -> Option<(String, &str)> {
+pub(crate) fn split_detail(text: &str) -> Option<(String, &str)> {
     let at = text.find([':', '：'])?;
     let rest = &text[at..];
     let colon = rest.chars().next()?;
@@ -48,7 +48,7 @@ pub(super) fn detail(ui: &mut egui::Ui, text: &str) {
 }
 
 /// Raw server output belongs to a failed service, not a healthy one that happens to warn.
-pub(super) fn failure_log(status: Status, log: &[String]) -> Option<&str> {
+pub(crate) fn failure_log(status: Status, log: &[String]) -> Option<&str> {
     if status != Status::Failed {
         return None;
     }
