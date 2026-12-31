@@ -59,7 +59,7 @@ fn what_render_writes_is_what_parse_reads() {
     assert!(settings.set("tools", "save, goto, no_such_tool").is_ok());
     assert!(settings.set("mica", "true").is_ok());
     let back = Settings::parse(&settings.render());
-    assert_eq!(back.get("typography.Markdown").as_deref(), Some("size=15"));
+    assert_eq!(back.get("typography.Markdown").as_deref(), Some("v=2,size=15"));
     assert_eq!(back.get("config_for.md").as_deref(), Some("Markdown"));
     assert!(!back.auto_load_large);
     assert!(back.mica, "a setting that is written but not read is a setting that does nothing");
@@ -104,7 +104,7 @@ fn a_typography_line_carries_only_what_the_window_does_not() {
     );
     // A line that disagrees with the window is the reader's own choice, and it stays.
     let settings = Settings::parse("font_size = 13\ntypography.Markdown = size=16\n");
-    assert_eq!(settings.typography["Markdown"], "size=16");
+    assert_eq!(settings.typography["Markdown"], "v=2,size=16");
     // With no `[window]` line at all the line is the only record of the choice, so it becomes the
     // window's, and a configuration that says the same thing adds nothing.
     let settings =

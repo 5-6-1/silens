@@ -130,7 +130,7 @@ fn only_the_configuration_that_changed_is_written() {
     assert_eq!(name, configure(app.resolved_config()).name());
     // Only what changed is written, and it says which knob it was: adding one later does not
     // need a new format or a positional guess about which slot it sits in.
-    assert_eq!(value, "size=16");
+    assert_eq!(value, "v=2,size=16");
 }
 
 /// Wrapping is the window's, so it is not written into a configuration's line at all.
@@ -155,7 +155,7 @@ fn a_non_typography_template_parameter_round_trips_through_the_settings_line() {
     app.open(path);
     app.set_parameter("outline", 0.0);
     let lines = app.typography_lines();
-    assert_eq!(lines.get("Markdown").map(String::as_str), Some("outline=0"));
+    assert_eq!(lines.get("Markdown").map(String::as_str), Some("v=2,outline=0"));
     assert!(!lines.contains_key("默认"), "the other configuration was untouched");
 
     let mut restored = crate::app::startup::config_defaults();

@@ -80,7 +80,7 @@ mod tests {
 
         settings.sanitize_stale();
 
-        assert_eq!(settings.typography.get("Markdown").map(String::as_str), Some("size=16"));
+        assert_eq!(settings.typography.get("Markdown").map(String::as_str), Some("v=2,size=16"));
         assert!(!settings.typography.contains_key("Gone"));
         assert_eq!(settings.rule.get("txt").and_then(|fields| fields.get("size")), Some(&14.0));
         assert!(!settings.rule.get("txt").is_some_and(|fields| fields.contains_key("nonsense")));
@@ -104,7 +104,7 @@ mod tests {
 
         let text = settings.render_settings();
 
-        assert!(text.contains("typography.Markdown = \"size=16\""), "{text}");
+        assert!(text.contains("typography.Markdown = \"v=2,size=16\""), "{text}");
         assert!(text.contains("rule.txt.size = 14"), "{text}");
         for stale in ["Gone", "bogus", "nonsense", "rule.gone"] {
             assert!(!text.contains(stale), "{stale} survived:\n{text}");
@@ -117,7 +117,7 @@ mod tests {
             "font_size = 13\ntypography.Gone = size=16\ntypography.Markdown = size=16,bogus=3\nrule.txt.size = 14\nrule.txt.nonsense = 3\nkey.retired-action = ctrl+q\nconfig_for.txt = 纯文本\n",
         );
 
-        assert_eq!(settings.typography.get("Markdown").map(String::as_str), Some("size=16"));
+        assert_eq!(settings.typography.get("Markdown").map(String::as_str), Some("v=2,size=16"));
         assert!(!settings.typography.contains_key("Gone"));
         assert_eq!(settings.rule.get("txt").and_then(|fields| fields.get("size")), Some(&14.0));
         assert!(!settings.rule.get("txt").is_some_and(|fields| fields.contains_key("nonsense")));

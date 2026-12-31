@@ -39,7 +39,7 @@ fn every_shape_comes_back_after_writing() {
         mount: vec!["loose".to_owned(), "dark".to_owned()],
         ..Settings::default()
     };
-    settings.typography.insert("Markdown".to_owned(), "size=19".to_owned());
+    settings.typography.insert("Markdown".to_owned(), "v=2,size=19".to_owned());
     settings.syntax.insert("txt".to_owned(), "Markdown".to_owned());
     settings.config_for.insert("md".to_owned(), "Markdown".to_owned());
     settings

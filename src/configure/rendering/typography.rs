@@ -59,6 +59,8 @@ pub fn typography_parameters() -> Vec<Parameter> {
 ///
 /// Only keys that differ from this configuration's own defaults are written, so a file that has
 /// never been touched stays empty and a value nobody chose never comes back as if they had.
+pub const SCHEMA_VERSION: u32 = 2;
+
 pub fn saved_line(values: &ParameterValues, parameters: &[Parameter]) -> Option<String> {
     let mut parts = Vec::new();
     for parameter in parameters {
@@ -67,7 +69,7 @@ pub fn saved_line(values: &ParameterValues, parameters: &[Parameter]) -> Option<
             parts.push(format!("{}={}", parameter.key, value.saved_text()));
         }
     }
-    (!parts.is_empty()).then(|| parts.join(","))
+    (!parts.is_empty()).then(|| format!("v={SCHEMA_VERSION},{}", parts.join(",")))
 }
 
 /// Read a saved line back into one configuration's table.
@@ -77,6 +79,20 @@ pub fn saved_line(values: &ParameterValues, parameters: &[Parameter]) -> Option<
 /// window). Only keys the configuration declares are kept, the same bargain
 /// `rule.<suffix>.<key>` makes: a name nothing reads is dropped rather than stored.
 pub fn apply_saved(saved: &str, values: &mut ParameterValues, parameters: &[Parameter]) {
+    let mut version = 0;
+    for part in saved.split(',').map(str::trim) {
+        if let Some(raw) = part.strip_prefix("v=")
+            && let Ok(number) = raw.parse::<u32>()
+        {
+            version = number;
+        }
+    }
+    if version > SCHEMA_VERSION {
+        // Written by a newer build: guessing at unknown fields is worse than defaulting.
+        return;
+    }
+    // v0/v1 saved wrapping as a per-configuration parameter; it is window-wide now, so the
+    // field loop below drops it while keeping the fields that still have a meaning.
     let positional = ["font", "size"];
     for (index, part) in saved.split(',').enumerate() {
         let part = part.trim();
@@ -87,6 +103,9 @@ pub fn apply_saved(saved: &str, values: &mut ParameterValues, parameters: &[Para
                 None => continue,
             },
         };
+        if Some(key) == Some("v") && text.parse::<u32>().is_ok() {
+            continue;
+        }
         if let Some(parameter) = parameters.iter().find(|parameter| parameter.key == key)
             && let Some(value) = parameter.parse_saved(text)
         {
@@ -142,7 +161,7 @@ mod tests {
         values.insert("size", 16.0);
         values.insert("zoom", 250.0);
         let line = saved_line(&values, &grid).expect("a line for a changed table");
-        assert_eq!(line, "size=16,zoom=250", "wrote {line}");
+        assert_eq!(line, "v=2,size=16,zoom=250", "wrote {line}");
         let mut back = ParameterValues::new();
         apply_saved(&line, &mut back, &grid);
         assert_eq!(back.number("size"), Some(16.0));
@@ -189,5 +208,23 @@ mod tests {
     fn an_untouched_configuration_writes_nothing() {
         let parameters = typography_parameters();
         assert_eq!(saved_line(&ParameterValues::new(), &parameters), None);
+    }
+
+    #[test]
+    fn a_newer_schema_version_falls_back_to_defaults_instead_of_guessing() {
+        let parameters = typography_parameters();
+        let mut values = ParameterValues::new();
+        apply_saved("v=99,size=16", &mut values, &parameters);
+        assert!(values.is_empty(), "a newer schema must not be partially applied: {values:?}");
+    }
+
+    #[test]
+    fn an_unversioned_line_migrates_to_the_current_schema() {
+        let parameters = typography_parameters();
+        let mut values = ParameterValues::new();
+        apply_saved("v=1,size=16,wrap=1", &mut values, &parameters);
+        assert_eq!(values.number("size"), Some(16.0));
+        assert!(!values.contains_key("wrap"));
+        assert_eq!(saved_line(&values, &parameters).as_deref(), Some("v=2,size=16"));
     }
 }
