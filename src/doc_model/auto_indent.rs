@@ -8,8 +8,7 @@
 //! The second half is the one that makes it feel like an editor: a row ending in an opening
 //! bracket gets one more level, and a closing bracket typed at the margin gives that level back.
 
-use super::doc::Doc;
-use crate::app::doc::TextEdit;
+use super::doc::{Doc, TextEdit};
 
 /// One opening character that promises a level, and the ones that give it back.
 fn opens(text: &str) -> bool {

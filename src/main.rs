@@ -9,10 +9,12 @@ mod command;
 mod configure;
 #[path = "runtime/control.rs"]
 mod control;
+mod doc_model;
 mod fold_op;
 #[path = "runtime/geometry/mod.rs"]
 mod geometry;
 mod i18n;
+mod job;
 mod lsp;
 mod mapped;
 mod text;

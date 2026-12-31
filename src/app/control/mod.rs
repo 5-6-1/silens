@@ -28,8 +28,7 @@ pub(crate) mod folder_replace;
 pub(crate) mod folder_search;
 #[path = "files/gpu.rs"]
 pub(crate) mod gpu;
-#[path = "files/job.rs"]
-pub(crate) mod job;
+pub(crate) use crate::job;
 #[path = "state/load_stream.rs"]
 pub(crate) mod load_stream;
 #[path = "protocol/op.rs"]

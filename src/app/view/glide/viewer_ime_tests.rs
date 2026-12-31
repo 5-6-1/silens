@@ -147,7 +147,7 @@ fn an_opening_bracket_brings_its_partner_through_the_real_input_path() {
     let mut rows = RowCache::default();
     frame(&mut doc, &mut rows, vec![Event::Text("[".to_owned())], true);
     assert_eq!(doc.text().into_owned(), "[]");
-    assert!(crate::app::auto_pair::deletes_pair(&doc), "the caret sits inside an empty pair");
+    assert!(crate::doc_model::auto_pair::deletes_pair(&doc), "the caret sits inside an empty pair");
     frame(
         &mut doc,
         &mut rows,

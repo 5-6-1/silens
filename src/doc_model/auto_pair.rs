@@ -5,8 +5,7 @@
 //! Backspace between an empty pair should take both. Both live here, as pure decisions over a
 //! `Doc`, so the rules can be tested without a window.
 
-use super::doc::Doc;
-use crate::app::doc::TextEdit;
+use super::doc::{Doc, TextEdit};
 
 /// What a typed character should do.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

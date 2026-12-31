@@ -8,22 +8,16 @@ use super::*;
 
 #[path = "storage/atomic.rs"]
 pub(crate) mod atomic;
-#[path = "insert/auto_indent.rs"]
-pub(crate) mod auto_indent;
-#[path = "insert/auto_pair.rs"]
-pub(crate) mod auto_pair;
 #[path = "insert/brackets.rs"]
 pub(crate) mod brackets;
 #[path = "storage/buffer.rs"]
 pub(crate) mod buffer;
 #[path = "storage/dirty.rs"]
 pub(crate) mod dirty;
-#[path = "document/doc.rs"]
-pub(crate) mod doc;
+pub(crate) use crate::doc_model::doc;
 #[path = "insert/doc_hash.rs"]
 pub(crate) mod doc_hash;
-#[path = "insert/doc_mapped.rs"]
-pub(crate) mod doc_mapped;
+pub(crate) use crate::doc_model::doc_mapped;
 #[path = "document/document_commands.rs"]
 pub(crate) mod document_commands;
 #[path = "storage/document_tool.rs"]
@@ -34,10 +28,7 @@ pub(crate) mod documents;
 pub(crate) mod edit_budget;
 #[path = "document/editor.rs"]
 pub(crate) mod editor;
-#[path = "document/editor_model.rs"]
-pub(crate) mod editor_model;
-#[path = "document/editor_read.rs"]
-pub(crate) mod editor_read;
+pub(crate) use crate::doc_model::editor_model;
 #[path = "folds/fold_gutter.rs"]
 pub(crate) mod fold_gutter;
 #[path = "folds/fold_headings.rs"]
@@ -54,8 +45,7 @@ pub(crate) mod folds;
 pub(crate) mod helix_command_run;
 #[path = "storage/members.rs"]
 pub(crate) mod members;
-#[path = "document/range.rs"]
-pub(crate) mod range;
+pub(crate) use crate::doc_model::range;
 #[path = "storage/readonly_notice.rs"]
 pub(crate) mod readonly_notice;
 #[path = "save/save.rs"]

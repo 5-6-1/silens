@@ -9,11 +9,11 @@ fn doc(text: &str) -> Doc {
 
 fn backspace(doc: &mut Doc) {
     let to = doc.caret();
-    let _ = doc.commit_current(&[crate::app::doc::TextEdit::new(doc.prev_char(to), to, "")]);
+    let _ = doc.commit_current(&[crate::doc_model::doc::TextEdit::new(doc.prev_char(to), to, "")]);
 }
 fn delete_forward(doc: &mut Doc) {
     let (from, to) = doc.selection().unwrap_or((doc.caret(), doc.next_char(doc.caret())));
-    let _ = doc.commit_current(&[crate::app::doc::TextEdit::new(from, to, "")]);
+    let _ = doc.commit_current(&[crate::doc_model::doc::TextEdit::new(from, to, "")]);
 }
 
 #[test]
@@ -71,7 +71,7 @@ fn a_selection_is_replaced_by_typing() {
 #[test]
 fn commit_swaps_a_whole_range() {
     let mut doc = doc("abc def");
-    assert!(doc.commit_current(&[crate::app::doc::TextEdit::new(4, 7, "xyz")]).is_ok());
+    assert!(doc.commit_current(&[crate::doc_model::doc::TextEdit::new(4, 7, "xyz")]).is_ok());
     assert_eq!(&*doc.text(), "abc xyz");
 }
 

@@ -16,7 +16,7 @@ impl Doc {
     ) -> Vec<(usize, usize)> {
         match &self.body {
             Body::Rope(editor) => editor.find_within(needle, case, budget),
-            Body::Mapped(mapped) => crate::app::doc_mapped::find(mapped, needle, case, budget),
+            Body::Mapped(mapped) => super::super::doc_mapped::find(mapped, needle, case, budget),
         }
     }
 

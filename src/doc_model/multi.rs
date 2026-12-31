@@ -9,8 +9,8 @@
 //! below never moves a cursor above it, so every landing is recorded at the offset the cursor had
 //! when it was served, and the bytes written above are added back at the end.
 
+use super::super::range::Range;
 use super::{Doc, TextEdit};
-use crate::app::edit::range::Range;
 
 /// Bytes one search may read looking for the next occurrence. A 500 MB file would otherwise be
 /// walked here, on the frame that pressed the key.

@@ -85,10 +85,10 @@ impl Doc {
         }
     }
 
-    pub(crate) fn spawn_hash(&self) -> super::job::Job<u64> {
+    pub(crate) fn spawn_hash(&self) -> crate::job::Job<u64> {
         match &self.body {
             Body::Rope(editor) => editor.spawn_hash(),
-            Body::Mapped(_) => super::job::Job::ready("hash", self.hash()),
+            Body::Mapped(_) => crate::job::Job::ready("hash", self.hash()),
         }
     }
 
