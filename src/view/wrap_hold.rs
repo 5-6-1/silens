@@ -9,10 +9,10 @@
 //! The reader's place is kept as a *row*, not as a pixel offset: the same row sits at the top
 //! before and after the width changes, even though the pixels it occupies changed underneath.
 
-use super::doc::Doc;
 use super::viewer_settings::ViewSettings;
 use super::wrap::Metrics;
 use super::wrap_map::WrapMap;
+use crate::doc_model::doc::Doc;
 
 /// What the wrap index is doing this frame, for the spinner in the middle of the view.
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
@@ -54,7 +54,7 @@ pub(crate) fn top_row(
         return None;
     }
     let mapping = settings.mapping();
-    let lines = mapping.total(super::coords::Row::of(doc.line_count())).max(1);
+    let lines = mapping.total(crate::geometry::coords::Row::of(doc.line_count())).max(1);
     let (first, _) = super::text_util::visible_rows(settings.offset, viewport_h, row_h, lines);
     Some(mapping.row(first).get())
 }

@@ -126,14 +126,14 @@ pub(crate) fn drag_push(
 pub(crate) const MEASURED_CHARS: usize = super::wrap_map::LINE_CAP;
 
 pub(crate) fn visible_row_widths(
-    doc: &super::doc::Doc, map: super::mapping::Mapping<'_>, first: super::coords::Visual,
-    last: super::coords::Visual, metrics: super::wrap::Metrics,
-    table: Option<&super::row_width::RowWidth>,
+    doc: &crate::doc_model::doc::Doc, map: super::mapping::Mapping<'_>,
+    first: crate::geometry::coords::Visual, last: crate::geometry::coords::Visual,
+    metrics: super::wrap::Metrics, table: Option<&super::row_width::RowWidth>,
 ) -> Vec<f32> {
     let (first, last) = (first.get(), last.get());
     (first..last)
         .map(|visual| {
-            let line = map.row(super::coords::Visual::of(visual)).get();
+            let line = map.row(crate::geometry::coords::Visual::of(visual)).get();
             // A row with a step table already knows its width, exactly once it has been walked.
             if let Some(table) =
                 table.filter(|table| table.matches(line, doc.line_bytes(line), metrics))
@@ -168,9 +168,9 @@ pub(crate) const LONG_ROW_BYTES: usize = 256 * 1024;
 /// last character. `table` is the step table of that row, when the tab has one.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn travel(
-    doc: &super::doc::Doc, map: super::mapping::Mapping<'_>, first: super::coords::Visual,
-    last: super::coords::Visual, metrics: super::wrap::Metrics,
-    table: Option<&super::row_width::RowWidth>, viewport: f32,
+    doc: &crate::doc_model::doc::Doc, map: super::mapping::Mapping<'_>,
+    first: crate::geometry::coords::Visual, last: crate::geometry::coords::Visual,
+    metrics: super::wrap::Metrics, table: Option<&super::row_width::RowWidth>, viewport: f32,
 ) -> f32 {
     let widest = visible_row_widths(doc, map, first, last, metrics, table);
     max_x(&widest, viewport)
@@ -199,7 +199,8 @@ pub(crate) fn window_chars(
 
 /// The visible row that needs a step table, with its length in bytes.
 pub(crate) fn longest_row(
-    doc: &super::doc::Doc, first: super::coords::Row, last: super::coords::Row,
+    doc: &crate::doc_model::doc::Doc, first: crate::geometry::coords::Row,
+    last: crate::geometry::coords::Row,
 ) -> Option<(usize, usize)> {
     let (first, last) = (first.get(), last.get());
     let mut longest: Option<(usize, usize)> = None;

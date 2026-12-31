@@ -230,8 +230,8 @@ impl std::fmt::Debug for RowWidth {
 /// The table belongs to the tab, so the walk continues across frames; the frame only asks where
 /// to start drawing. `None` means every visible row is short enough to draw from its start.
 pub(crate) fn window_for(
-    slot: &mut Option<RowWidth>, doc: &Doc, first: super::coords::Row, last: super::coords::Row,
-    metrics: Metrics, x_offset: f32, caret: Option<usize>,
+    slot: &mut Option<RowWidth>, doc: &Doc, first: crate::geometry::coords::Row,
+    last: crate::geometry::coords::Row, metrics: Metrics, x_offset: f32, caret: Option<usize>,
 ) -> Option<(usize, usize, usize, f32)> {
     let (row, bytes) = super::viewer_xscroll::longest_row(doc, first, last)?;
     if !slot.as_ref().is_some_and(|table| table.matches(row, bytes, metrics)) {
@@ -249,8 +249,8 @@ pub(crate) fn window_for(
 /// scrolling, clicking and the caret all agree on the column.
 pub(crate) fn long_row(
     settings: &mut super::viewer_settings::ViewSettings<'_>, doc: &Doc,
-    first: super::coords::Visual, last: super::coords::Visual, metrics: Metrics, x_offset: f32,
-    caret: Option<(usize, usize)>,
+    first: crate::geometry::coords::Visual, last: crate::geometry::coords::Visual,
+    metrics: Metrics, x_offset: f32, caret: Option<(usize, usize)>,
 ) -> Option<(usize, usize, usize, f32)> {
     if settings.wrap_enabled {
         return None;
