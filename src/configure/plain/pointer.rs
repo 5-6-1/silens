@@ -84,7 +84,8 @@ pub(crate) fn pointer(
         requested,
         dragged: response.dragged(),
     };
-    if classify(frame) == PointerGesture::NavigationProbe {
+    let gesture = classify(frame);
+    if gesture == PointerGesture::NavigationProbe {
         let index = canvas.index_at(ui, doc, map, pointer.y, pointer.x);
         if !ui.memory(|memory| memory.has_focus(response.id)) {
             response.request_focus();
@@ -95,7 +96,7 @@ pub(crate) fn pointer(
         });
         issued = true;
     }
-    if !issued && classify(frame) == PointerGesture::Cancel {
+    if !issued && gesture == PointerGesture::Cancel {
         session::with(ui.ctx(), |session| session.pointer_jump_requested = false);
     }
     if (command || requested) && primary_down && !pressed && !response.dragged() {
@@ -105,7 +106,7 @@ pub(crate) fn pointer(
     if pointer.x < canvas.gutter {
         return (None, menu);
     }
-    if response.double_clicked() {
+    if gesture == PointerGesture::DoubleClick {
         let index = canvas.index_at(ui, doc, map, pointer.y, pointer.x);
         if let Some((from, to)) = doc.word_at(index) {
             // The selection is the truth the block is drawn from, so the pointer hands the span
@@ -118,7 +119,7 @@ pub(crate) fn pointer(
         return (None, menu);
     }
     // A right click picks the place it happened, so the menu acts on the word under the pointer.
-    if response.secondary_clicked() {
+    if gesture == PointerGesture::RightClick {
         let index = canvas.index_at(ui, doc, map, pointer.y, pointer.x);
         // Right-clicking inside a selection keeps it: the menu's copy and cut are about that text.
         let inside = doc.selection().is_some_and(|(from, to)| from <= index && index <= to);
@@ -147,7 +148,7 @@ pub(crate) fn pointer(
         }
     }
     // A drag that leaves the view keeps scrolling: the further out, the faster.
-    if response.dragged() {
+    if gesture == PointerGesture::Drag {
         return (viewer_hit::scroll_rows(canvas, pointer.y), menu);
     }
     (None, menu)
