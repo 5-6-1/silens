@@ -5,17 +5,14 @@ use crate::App;
 use crate::i18n::t;
 use serde_json::{Map, Value};
 mod completion;
-mod completion_columns;
 mod keys;
 mod panel;
 mod resolve;
-mod signature;
-mod windows;
+use crate::view::lsp_signature::signature_window;
+pub(crate) use crate::view::lsp_windows::PopupFootprint;
+use crate::view::lsp_windows::{PopupDraw, popup_window};
 pub(crate) use keys::shortcuts_allowed;
 pub(super) use keys::{PopupOutcome, popup_action};
-use signature::signature_window;
-pub(crate) use windows::PopupFootprint;
-use windows::{PopupDraw, popup_window};
 
 /// Publish right-click availability and follow the Ctrl-click the shell took from last frame.
 pub(crate) fn poll_pointer(app: &mut App, ctx: &egui::Context, click: Option<usize>) {
@@ -309,7 +306,7 @@ fn draw_in(app: &mut App, lsp: &mut LspSession, ctx: &egui::Context) {
             popup_window(popup, ctx, anchor, fresh, &mut lsp.popup_footprint, &mut lsp.popup_list)
         }
         None => {
-            windows::forget_list_view(&mut lsp.popup_list);
+            crate::view::lsp_windows::forget_list_view(&mut lsp.popup_list);
             PopupDraw { chosen: None, hover_rect: None }
         }
     };

@@ -1,8 +1,8 @@
 //! Floating hover, list and signature windows.
 
-use super::super::{ListView, Popup, PopupKind, markup};
-use super::completion_columns::{completion_row_text, completion_second_width};
+use super::lsp_completion_columns::{completion_row_text, completion_second_width};
 use crate::i18n::t;
+use crate::lsp::{ListView, Popup, PopupKind, markup};
 use crate::theme::popup_metrics::{
     COMPLETION_W, HOVER_MAX_H, HOVER_MAX_W, HOVER_MIN_W, LIST_MAX_H, LIST_ROW_GAP, PAD_X, PAD_Y,
     ROW_H, WIDE_W,
@@ -121,9 +121,9 @@ fn hover_card(ui: &mut egui::Ui, popup: &Popup, width: f32, fresh: bool, max_hei
 
 /// What a floating language window drew. Hover cards report their painted rectangle so the
 /// next frame can tell that the pointer has walked from the word onto the card.
-pub(super) struct PopupDraw {
-    pub(super) chosen: Option<usize>,
-    pub(super) hover_rect: Option<egui::Rect>,
+pub(crate) struct PopupDraw {
+    pub(crate) chosen: Option<usize>,
+    pub(crate) hover_rect: Option<egui::Rect>,
 }
 
 fn list_view(popup: &Popup) -> ListView {
@@ -137,7 +137,7 @@ fn list_view(popup: &Popup) -> ListView {
 }
 
 /// Start a reopened list at its selection instead of inheriting the previous scroll offset.
-pub(super) fn forget_list_view(list: &mut Option<ListView>) {
+pub(crate) fn forget_list_view(list: &mut Option<ListView>) {
     *list = None;
 }
 
@@ -202,7 +202,7 @@ fn forget_area_size(ctx: &egui::Context, id: egui::Id) {
     }
 }
 
-pub(super) fn popup_window(
+pub(crate) fn popup_window(
     popup: &Popup, ctx: &egui::Context, anchor: Option<egui::Pos2>, hover_scroll_fresh: bool,
     footprint: &mut PopupFootprint, list: &mut Option<ListView>,
 ) -> PopupDraw {
@@ -324,5 +324,5 @@ pub(super) fn popup_window(
 }
 
 #[cfg(test)]
-#[path = "windows_tests.rs"]
+#[path = "lsp_windows_tests.rs"]
 mod tests;

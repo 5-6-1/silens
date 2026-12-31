@@ -20,7 +20,7 @@ mod query;
 mod rename;
 mod semantic;
 mod session;
-mod signature;
+pub(crate) mod signature;
 mod snippet;
 mod snippet_keys;
 mod sync;

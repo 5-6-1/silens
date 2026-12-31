@@ -1,3 +1,5 @@
+//! Placement and drawing tests for the floating language windows.
+
 use super::{
     HOVER_MAX_H, HOVER_MAX_W, HOVER_MIN_W, PopupFootprint, forget_list_view, hover_scroll_id,
     hover_width, list_floor, place, place_hover, place_width, popup_key, popup_width, popup_window,

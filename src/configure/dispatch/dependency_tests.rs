@@ -177,3 +177,28 @@ fn interactive_lsp_state_lives_in_the_tab_session() {
     let client = std::fs::read_to_string(root.join("src/lsp/client.rs")).unwrap();
     assert!(client.contains("fn request_for("), "interactive requests must name their owner");
 }
+
+/// P0-12: the floating language windows are drawn by neutral view modules. The LSP UI layer
+/// keeps orchestration only and must not grow its own drawing modules again.
+#[test]
+fn language_window_drawing_lives_in_the_neutral_view() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    for moved in ["windows.rs", "windows_tests.rs", "signature.rs", "completion_columns.rs"] {
+        assert!(
+            !root.join("src/lsp/ui").join(moved).exists(),
+            "{moved} moved back into src/lsp/ui"
+        );
+    }
+    for neutral in ["lsp_windows.rs", "lsp_signature.rs", "lsp_completion_columns.rs"] {
+        assert!(
+            root.join("src/view").join(neutral).is_file(),
+            "{neutral} must live in crate::view"
+        );
+    }
+    let ui = std::fs::read_to_string(root.join("src/lsp/ui.rs")).unwrap();
+    for gone in ["mod windows;", "mod signature;", "mod completion_columns;"] {
+        assert!(!ui.contains(gone), "src/lsp/ui.rs declares its own drawing module again: {gone}");
+    }
+    let windows = std::fs::read_to_string(root.join("src/view/lsp_windows.rs")).unwrap();
+    assert!(!windows.contains("crate::App"), "the floating windows only draw data");
+}

@@ -1,6 +1,6 @@
 //! Completion rows laid out as name, signature/detail and description columns.
 
-use super::super::PopupItem;
+use crate::lsp::PopupItem;
 
 pub(super) fn popup_second_column(item: &PopupItem) -> String {
     if !item.label_detail.is_empty() {

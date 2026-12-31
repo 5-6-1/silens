@@ -1,15 +1,13 @@
 //! The signature card, with the active parameter highlighted inside its declaration.
 
-use super::super::{
-    markup,
-    signature::{SignatureHelp, SignatureInfo},
-};
-use super::windows::place;
+use super::lsp_windows::place;
 use crate::i18n::t;
+use crate::lsp::markup;
+use crate::lsp::signature::{SignatureHelp, SignatureInfo};
 use crate::theme::popup_metrics::{LIST_MAX_H, PAD_X, PAD_Y, SIGNATURE_MIN_W, WIDE_W};
 use egui::text::{LayoutJob, TextFormat};
 
-pub(super) fn signature_window(
+pub(crate) fn signature_window(
     help: &SignatureHelp, ctx: &egui::Context, anchor: Option<egui::Pos2>,
 ) {
     let Some(signature) = help.signatures.get(help.active_signature) else { return };
