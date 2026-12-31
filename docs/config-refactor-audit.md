@@ -112,3 +112,11 @@
 - 禁止 `set_parameter` 一类路径写入全配置共享表并影响其他标签；用户主动修改必须有可追踪意图，程序性 writes 不得更新用户样板。
 - 禁止读取路径只过滤失效配置键而不安排清理；禁止另存为无条件释放实例；禁止初始化失败仅静默返回。
 - 禁止在迁移文档中把历史收尾结论当现行结论；每次状态变化必须同步本文、`ui-polish-backlog.md` 与 README 索引。
+
+## 剩余 P0 现场清单（2026-12-31）
+
+- **P0-8（会话独占）**：`configure/plain/session.rs` 仍定义 `SharedSession = Arc<Mutex<PlainSession>>` 与 egui `ctx.data_mut` 临时槽 `handle/install/with/modal_history/ask_scroll_rows/take_scroll_rows`；`PlainRender.session`、`MarkdownRender.plain`、`TabInstance.session` 持有句柄，`app/view/render/instance.rs` 的 `open_plain_session/close_plain_session` 每帧安装槽，外壳 `app/ui/chrome/frame.rs` 调用它们并读取 `pointer_jump`。全仓约八十处 `session::with(ctx`（`configure/plain/keys/**`、`input.rs`、`pointer.rs`、`app/view/**`、`app/ui/menus/context_menu_lsp.rs`）。切口：先把输入/绘制路径改为显式传入 `&mut PlainSession`，让 `TabInstance` 直接持有 `PlainSession`，再删除临时槽与 `SharedSession`，最后补源码守卫禁止 `ctx.data_mut` 会话槽与 `SharedSession` 名称回流。
+- **P0-9（ViewHooks 收窄）**：`view/view_hooks.rs` 仍定义 10 个钩子（`run_input/take_centre/hscroll/draw_selection/draw_overlays/capture_snapshot/caret_anchor/paint_completion/paint_helix_label/paint_caret`），`app/view/layout/view_settings_host.rs` 用 `ViewSettings<'_>` 统一转发到外壳 `viewer_input_frame/viewer_caret/viewer_selection/viewer_lsp/view_snapshot/viewer_anchor/helix_label`。切口：按输入、选择/光标绘制、LSP 叠加、诊断快照拆分窄接口，优先把纯绘制（选择、光标、内联标签、补全锚点）归配置，逐钩迁移并用帧测试证明。
+- **P0-10（LSP 生命周期归属）**：`App.lsp: LspHost` 全局单例；已有路径租约（`lsp/lifecycle.rs::lease_document/return_lease`）与最后租约释时 `release_document` 清诊断/内联/语义/补全请求/弹窗/重命名/片段/签名/悬停（`lsp/sync.rs:181-217`），但 client 进程/索引/失败记录/设置草稿仍挂在全局宿主，不随配置实例释放而取消；弹窗状态也没有实例级归属。切口：区分“按项目/语言共享的服务进程”与“按配置实例持有的文档会话/请求/弹窗/诊断视图”，后者随 `TabInstance` 释放取消；租约计数保留为共享服务引用计数。
+- **P0-11（统一输入与焦点归属）**：`configure/plain/pointer.rs` 的 `PointerGesture` 覆盖普通文本的按键探测/取消、双击、右键与拖动；`lsp/ui.rs` 的 `handle_keys/popup_keys` 与补全按键仍走第二套键盘/弹窗处理，`pointer_jump` 通过会话槽跨层传递。切口：让手势分类器输出统一事实（按下/拖动/松开/点击/取消/重复键/IME/多光标），LSP 与补全作为消费者接入同一焦点/路由，而不是在各自模块里再读一次原始事件。
+- **P0-12（LSP 界面归属）**：`lsp/ui.rs` 与 `lsp/ui/` 模块负责补全/悬停/签名/重命名/面板绘制与弹窗状态，外壳仅持有 `LspHost` 并调用；配置层不拥有这些可见界面。切口：与 P0-10 一起把实例级 LSP 视图状态收敛到实例/配置拥有的界面组件，外壳只负责窗口与顶层事件分发。
