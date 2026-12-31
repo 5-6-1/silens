@@ -64,3 +64,63 @@ fn configuration_layer_reverse_dependencies_do_not_grow() {
         }
     }
 }
+
+/// P0-8 burn-down baseline: no production file outside this list may refer to `SharedSession`.
+/// The list may only shrink as sessions move into their owning configuration instances.
+const SESSION_HANDLE_HOLDERS: &[&str] = &[
+    "src/app/edit/storage/tab_state.rs",
+    "src/app/view/render/instance.rs",
+    "src/configure/dispatch/traits.rs",
+    "src/configure/markdown/document/configure.rs",
+    "src/configure/markdown/mod.rs",
+    "src/configure/plain/render.rs",
+    "src/configure/plain/session.rs",
+    "src/configure/rendering/text.rs",
+];
+
+#[test]
+fn session_handle_holders_do_not_grow() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut files = Vec::new();
+    collect_sources(&root.join("src"), &mut files);
+    let mut holders = Vec::new();
+    for path in files {
+        let relative =
+            path.strip_prefix(root).unwrap_or(&path).to_string_lossy().replace('\\', "/");
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        // Scan the whole file: `#[cfg(test)]` also marks individual test-only items
+        // (imports, methods) rather than only a trailing test module.
+        if text.contains("SharedSession") {
+            holders.push(relative);
+        }
+    }
+    holders.sort();
+    let mut expected = SESSION_HANDLE_HOLDERS.to_vec();
+    expected.sort_unstable();
+    assert_eq!(
+        holders, expected,
+        "SharedSession must not spread; only the P0-8 burn-down allowlist may hold it"
+    );
+}
+
+fn collect_sources(dir: &std::path::Path, files: &mut Vec<std::path::PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            if path.file_name().and_then(|n| n.to_str()) != Some("tests") {
+                collect_sources(&path, files);
+            }
+            continue;
+        }
+        let is_test =
+            path.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.ends_with("_tests.rs"));
+        if path.extension().and_then(|e| e.to_str()) == Some("rs") && !is_test {
+            files.push(path);
+        }
+    }
+}
