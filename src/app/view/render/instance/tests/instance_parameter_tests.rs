@@ -81,6 +81,50 @@ fn switching_configuration_keeps_this_tabs_private_parameter_table() {
 }
 
 #[test]
+fn forced_values_and_global_helix_stay_outside_the_parameter_tables() {
+    let mut app = crate::App::new();
+    open_fixture(&mut app, "forced-values.md");
+    let markdown = app.resolved_config();
+    let template_before = app.config_values.clone();
+    app.state.get_mut(app.active).expect("the active tab").file.forced_read_only =
+        crate::ForcedReadOnly::Large;
+    assert_eq!(app.active_value("readonly"), Some(1.0), "the forced value wins");
+
+    app.set_parameter("helix", 1.0);
+    app.set_parameter("helix", 0.0);
+    assert_eq!(app.active_value("readonly"), Some(1.0), "programmatic force is unchanged");
+    let state = app.state.get(app.active).expect("the active tab");
+    assert!(
+        !state.file.parameters.get(&markdown).is_some_and(|values| {
+            values.contains_key("readonly") || values.contains_key("helix")
+        }),
+        "forced and global values must not leak into the tab's parameter table"
+    );
+    assert_eq!(app.config_values, template_before, "the template is untouched");
+}
+
+#[test]
+fn a_tab_rule_is_edited_in_place_without_touching_the_template() {
+    let mut app = crate::App::new();
+    open_fixture(&mut app, "rule.md");
+    let template_before = app.config_values.clone();
+    let mut rule = crate::configure::ParameterValues::new();
+    rule.insert("size", crate::configure::ParameterValue::Number(18.0));
+    app.state.get_mut(app.active).expect("the active tab").file.values = Some(rule);
+    assert_eq!(app.active_value("size"), Some(18.0), "the rule outranks the template");
+
+    app.set_parameter("size", 22.0);
+    assert_eq!(app.active_value("size"), Some(22.0));
+    let rule = app
+        .state
+        .get(app.active)
+        .and_then(|state| state.file.values.as_ref())
+        .expect("the rule stays");
+    assert_eq!(rule.number("size"), Some(22.0));
+    assert_eq!(app.config_values, template_before, "a rule edit does not rewrite the template");
+}
+
+#[test]
 fn a_failed_configuration_falls_back_to_default_and_reports_once() {
     let mut app = crate::App::new();
     open_fixture(&mut app, "fallback.md");
