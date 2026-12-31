@@ -35,6 +35,14 @@ impl KeyTarget {
 }
 
 impl App {
+    /// The single window-level key entry. Language-service handlers claim their keys first
+    /// (popup, rename, snippets, shortcuts), then the shell's active [`KeyTarget`] sees what
+    /// remains. No caller outside this function orders those two domains itself.
+    pub(crate) fn handle_window_keys(&mut self, ctx: &egui::Context) {
+        crate::lsp::ui::handle_keys(self, ctx);
+        self.handle_keys(ctx);
+    }
+
     pub(crate) fn handle_keys(&mut self, ctx: &egui::Context) {
         match KeyTarget::current(self) {
             KeyTarget::Pending => {

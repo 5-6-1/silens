@@ -42,3 +42,12 @@ fn the_palette_takes_window_chords_too() {
     ctrl_key(&ctx, &mut app, egui::Key::N);
     assert_eq!(app.tabs.len(), 2, "Ctrl+N did not work after the palette closed");
 }
+
+#[test]
+fn the_frame_orders_language_and_shell_keys_in_one_place() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let frame = std::fs::read_to_string(root.join("src/app/ui/chrome/frame.rs")).unwrap();
+    assert!(frame.contains("self.handle_window_keys(&ctx)"));
+    assert!(!frame.contains("crate::lsp::ui::handle_keys(self,"));
+    assert!(!frame.contains("self.handle_keys(&ctx)"));
+}
