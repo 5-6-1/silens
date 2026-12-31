@@ -125,6 +125,54 @@ fn a_tab_rule_is_edited_in_place_without_touching_the_template() {
 }
 
 #[test]
+fn only_ui_handlers_call_the_user_parameter_setter() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut sources = Vec::new();
+    collect(&root.join("src"), &mut sources);
+    let mut callers = Vec::new();
+    for path in sources {
+        let relative =
+            path.strip_prefix(root).unwrap_or(&path).to_string_lossy().replace('\\', "/");
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        let production = text.split("#[cfg(test)]").next().unwrap_or("");
+        if !production.contains(".set_parameter(") {
+            continue;
+        }
+        let allowed =
+            relative == "src/app/view/render/parameters.rs" || relative.starts_with("src/app/ui/");
+        if !allowed {
+            callers.push(relative);
+        }
+    }
+    assert!(
+        callers.is_empty(),
+        "programmatic code must not call the user-intent setter: {callers:?}"
+    );
+
+    fn collect(dir: &std::path::Path, files: &mut Vec<std::path::PathBuf>) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                if path.file_name().and_then(|n| n.to_str()) != Some("tests") {
+                    collect(&path, files);
+                }
+                continue;
+            }
+            let is_test =
+                path.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.ends_with("_tests.rs"));
+            if path.extension().and_then(|e| e.to_str()) == Some("rs") && !is_test {
+                files.push(path);
+            }
+        }
+    }
+}
+
+#[test]
 fn a_failed_configuration_falls_back_to_default_and_reports_once() {
     let mut app = crate::App::new();
     open_fixture(&mut app, "fallback.md");
