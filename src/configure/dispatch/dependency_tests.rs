@@ -2,8 +2,7 @@
 
 /// Files that may still reach into the shell while the larger domain moves are in progress.
 /// A new file must not join this list; removing an entry is always allowed.
-const ALLOWED_REVERSE_DEPENDENCIES: &[&str] =
-    &["src/configure/dispatch/conf_form.rs", "src/configure/plain/mod.rs"];
+const ALLOWED_REVERSE_DEPENDENCIES: &[&str] = &["src/configure/plain/mod.rs"];
 
 /// Keep the remaining reverse dependencies from growing and forbid the old shell hooks from
 /// reappearing while the larger domain moves are in progress.

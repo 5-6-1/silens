@@ -156,7 +156,7 @@ fn the_settings_form_is_a_tool_not_a_host_callback() {
     assert!(!include_str!("../../app/view/layout/host.rs").contains("settings_body"));
     assert!(!include_str!("settings_config.rs").contains("settings_body"));
     assert!(
-        !include_str!("conf_form.rs").contains("\"设置\""),
+        !include_str!("../../app/ui/settings_page/conf_form.rs").contains("\"设置\""),
         "the form tool names no configuration"
     );
     let dispatch = include_str!("../../app/view/render/body_dispatch.rs");

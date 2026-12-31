@@ -3,7 +3,7 @@
 //! Controls edit a draft of the file's text. Nothing reaches the live settings until Save
 //! checks the whole draft and writes it atomically.
 
-pub(crate) use crate::configure::conf_form::{ConfForm as SettingsPage, ConfFormFrame, FormIntent};
+pub(crate) use super::conf_form::{ConfForm as SettingsPage, ConfFormFrame, FormIntent};
 use crate::settings::Settings;
 use crate::settings::settings::draft::Draft;
 use crate::*;
@@ -125,7 +125,7 @@ impl App {
 
     /// Carry out what the form asked for after it was drawn over its own state.
     fn apply_conf_outcome(
-        &mut self, outcome: crate::configure::conf_form::ConfFormOutcome, ctx: &egui::Context,
+        &mut self, outcome: super::conf_form::ConfFormOutcome, ctx: &egui::Context,
     ) {
         let mut save = false;
         let mut close = false;

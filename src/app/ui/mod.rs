@@ -22,6 +22,8 @@ pub(crate) mod complete_keys;
 pub(crate) mod complete_view;
 #[path = "editing/complete_words.rs"]
 pub(crate) mod complete_words;
+#[path = "settings_page/conf_form.rs"]
+pub(crate) mod conf_form;
 #[path = "menus/context_menu.rs"]
 pub(crate) mod context_menu;
 #[path = "launch/dialog.rs"]

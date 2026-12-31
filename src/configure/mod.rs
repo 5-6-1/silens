@@ -7,8 +7,6 @@ pub(crate) mod centred;
 // Some editing helpers are for the settings page, which is being wired to this model now.
 #[allow(dead_code)]
 pub(crate) mod conf;
-#[path = "dispatch/conf_form.rs"]
-pub(crate) mod conf_form;
 mod csv;
 #[path = "builtin/csv_cells.rs"]
 pub(crate) mod csv_cells;
