@@ -191,9 +191,38 @@ impl App {
                         // under the identity the tab had before it adopted the new path.
                         self.forget_backup(self.active);
                         let active = self.active;
-                        self.release_instance(active);
+                        let previous_config = self.resolved_config_for(active);
+                        let previous_parameters = self
+                            .state
+                            .get(active)
+                            .map(|state| state.file.parameters.clone())
+                            .unwrap_or_default();
+                        let mut kept_instance =
+                            self.state.get_mut(active).and_then(|state| state.instance.take());
+                        self.cancel_tab_work(active);
                         self.state.tabs[active] = doc;
+                        if let Some(state) = self.state.get_mut(active) {
+                            state.file.parameters = previous_parameters;
+                        }
                         crate::app::startup::apply_file_rule(self, active);
+                        if self.resolved_config_for(active) == previous_config
+                            && let Some(instance) = kept_instance.as_mut()
+                        {
+                            if instance.lsp_lease.as_deref() != Some(target) {
+                                if let Some(old) = instance.lsp_lease.take() {
+                                    self.lsp.return_lease(&old);
+                                }
+                                self.lsp.lease_document(target.to_path_buf());
+                                instance.lsp_lease = Some(target.to_path_buf());
+                            }
+                            if let Some(state) = self.state.get_mut(active) {
+                                state.instance = kept_instance;
+                            }
+                        } else if let Some(instance) = kept_instance
+                            && let Some(old) = instance.lsp_lease
+                        {
+                            self.lsp.return_lease(&old);
+                        }
                         if let Some(state) = self.state.get_mut(active) {
                             state.file.untitled = false;
                             state.edit.dirty = false;
@@ -230,119 +259,8 @@ impl App {
 }
 
 #[cfg(test)]
-mod tests {
-    fn directory(name: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("jo-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).expect("a save-as fixture directory");
-        dir
-    }
-
-    #[test]
-    fn save_as_adopts_the_target_and_keeps_tracking_new_edits() {
-        let dir = directory("save-as-adopt");
-        let source = dir.join("source.txt");
-        let target = dir.join("target.txt");
-        std::fs::write(&source, b"old\r\ntext\r\n").expect("the source fixture");
-        let mut app = crate::App::new();
-        app.open(source);
-        app.state[0].edit.editor = Some(crate::app::doc::Doc::new("new\ntext\n".to_owned()));
-        app.state[0].edit.dirty = true;
-
-        app.save_as_to(&target);
-
-        assert_eq!(app.active_text().expect("an active file").0, target);
-        assert_eq!(std::fs::read(&target).expect("the saved copy"), b"new\r\ntext\r\n");
-        assert!(!app.state[0].edit.dirty, "the save-as target is the saved baseline");
-        assert_eq!(app.state[0].edit.saved, crate::Snapshot::of("new\ntext\n", true));
-        app.state[0].edit.editor.as_mut().expect("the editor").insert("!");
-        app.note_edit_changed(0);
-        assert!(app.state[0].edit.dirty, "a later edit is unsaved again");
-        std::fs::remove_dir_all(dir).expect("clean up the save-as fixture");
-    }
-
-    #[test]
-    fn a_failed_save_as_leaves_the_original_tab_dirty() {
-        let dir = directory("save-as-failure");
-        let source = dir.join("source.txt");
-        std::fs::write(&source, "old").expect("the source fixture");
-        let mut app = crate::App::new();
-        app.open(source.clone());
-        app.state[0].edit.editor = Some(crate::app::doc::Doc::new("new".to_owned()));
-        app.state[0].edit.dirty = true;
-
-        app.save_as_to(&dir.join("missing").join("target.txt"));
-
-        assert_eq!(app.active_text().expect("the original file").0, source);
-        assert!(app.state[0].edit.dirty, "a failed write must not discard the unsaved mark");
-        std::fs::remove_dir_all(dir).expect("clean up the save-as fixture");
-    }
-
-    #[test]
-    fn a_binary_page_is_never_written_back() {
-        // The bytes were never decoded, so the window is empty. Writing it erased the file while
-        // the command line answered "已保存"; a save with nothing to save must refuse instead.
-        let dir = directory("save-binary");
-        let file = dir.join("picture.png");
-        let bytes = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR\0\0\0\0IEND".to_vec();
-        std::fs::write(&file, &bytes).expect("the binary fixture");
-        let mut app = crate::App::new();
-        app.open(file.clone());
-        assert_eq!(app.state[0].file.binary, Some(true), "the head says these bytes are not text");
-
-        app.save();
-
-        assert_eq!(
-            std::fs::read(&file).expect("the file is still there"),
-            bytes,
-            "a binary page must never be erased"
-        );
-        let answer = crate::app::ui::notice::answer_for(app.notice.as_ref());
-        assert!(answer.starts_with("error: "), "the command line must not claim success: {answer}");
-        std::fs::remove_dir_all(dir).expect("clean up the binary fixture");
-    }
-
-    #[test]
-    fn a_gbk_file_is_written_back_as_gbk() {
-        // "中文" in GBK: the label the tab carries decides the table the save uses.
-        let dir = directory("save-gbk");
-        let file = dir.join("gbk.txt");
-        std::fs::write(&file, [0xD6, 0xD0, 0xCE, 0xC4]).expect("the GBK fixture");
-        let mut app = crate::App::new();
-        app.open(file.clone());
-        app.ensure_buffer();
-        let editor = app.state[0].edit.editor.as_mut().expect("a GBK text tab is editable");
-        assert_eq!(editor.encoding(), "GBK", "the tab must remember what it was read as");
-        editor.insert("测试");
-        app.state[0].edit.dirty = true;
-
-        app.save();
-
-        // The caret sits at 0, so the typed text lands in front: 「测试中文」, still as GBK.
-        assert_eq!(
-            std::fs::read(&file).expect("the saved file"),
-            [0xB2, 0xE2, 0xCA, 0xD4, 0xD6, 0xD0, 0xCE, 0xC4],
-            "a save must keep the file in the encoding it was read in"
-        );
-        std::fs::remove_dir_all(dir).expect("clean up the GBK fixture");
-    }
-
-    #[test]
-    fn a_save_does_not_add_a_trailing_newline() {
-        // A file with no final newline must come back byte for byte. A save that appends one
-        // turns a tidy 743-byte file into 744 bytes and grows a line the reader never wrote.
-        let dir = directory("save-no-final-newline");
-        let file = dir.join("plain.txt");
-        std::fs::write(&file, b"one\ntwo").expect("the fixture");
-        let mut app = crate::App::new();
-        app.open(file.clone());
-        app.ensure_buffer();
-        app.save();
-
-        assert_eq!(std::fs::read(&file).expect("the saved file"), b"one\ntwo", "no newline added");
-        std::fs::remove_dir_all(dir).expect("clean up the fixture");
-    }
-}
+#[path = "save_behavior_tests.rs"]
+mod tests;
 
 #[cfg(test)]
 #[path = "save_tests.rs"]

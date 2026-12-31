@@ -697,3 +697,4 @@ lsp-config-command = Command
 lsp-config-apply = Apply
 lsp-config-running = Started
 lsp-config-stopped = Not started
+config-instance-fallback = The “{ $name }” configuration failed to start; using the default configuration instead.

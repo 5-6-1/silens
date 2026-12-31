@@ -111,7 +111,7 @@ impl App {
                 values.remove(key);
             }
             if let Some(instance) = state.instance.as_mut()
-                && instance.config == index
+                && (instance.config == index || instance.failed_config == Some(index))
             {
                 instance.values.remove(key);
             }

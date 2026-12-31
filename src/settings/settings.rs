@@ -298,6 +298,7 @@ impl Settings {
             }
         }
         settings.migrate_typography(size_set, font_set);
+        settings.sanitize_stale();
         settings
     }
 

@@ -44,7 +44,7 @@ fn every_shape_comes_back_after_writing() {
     settings.config_for.insert("md".to_owned(), "Markdown".to_owned());
     settings
         .rule
-        .insert("md".to_owned(), [("outline".to_owned(), 0.0), ("wrap".to_owned(), 1.0)].into());
+        .insert("md".to_owned(), [("outline".to_owned(), 0.0), ("font".to_owned(), 1.0)].into());
     settings.keys.insert("save".to_owned(), "ctrl+shift+s".to_owned());
     settings.key_mode = crate::settings::KeyMode::Helix;
 

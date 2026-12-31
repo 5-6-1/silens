@@ -264,6 +264,7 @@ pub(super) fn parse(text: &str) -> Option<Settings> {
         }
     }
     out.migrate_typography(size_set, font_set);
+    out.sanitize_stale();
     Some(out)
 }
 
@@ -325,6 +326,11 @@ pub(super) fn render(settings: &Settings) -> String {
 /// Only the fields a settings draft owns; the immediate view state has its own file.
 pub(super) fn render_settings(settings: &Settings) -> String {
     rendered(settings, |id| !fields::immediate(id))
+}
+
+/// Whether a saved shortcut names an action this build still has.
+pub(crate) fn is_known_action(name: &str) -> bool {
+    shortcuts::named(name).is_some()
 }
 
 #[cfg(test)]

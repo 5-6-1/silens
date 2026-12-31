@@ -53,13 +53,13 @@ fn a_refusal_says_whether_the_key_or_the_value_was_wrong() {
 #[test]
 fn what_render_writes_is_what_parse_reads() {
     let mut settings = Settings::default();
-    assert!(settings.set("typography.rs", "size=15").is_ok());
+    assert!(settings.set("typography.Markdown", "size=15").is_ok());
     assert!(settings.set("config_for.md", "Markdown").is_ok());
     assert!(settings.set("auto_load_large", "false").is_ok());
     assert!(settings.set("tools", "save, goto, no_such_tool").is_ok());
     assert!(settings.set("mica", "true").is_ok());
     let back = Settings::parse(&settings.render());
-    assert_eq!(back.get("typography.rs").as_deref(), Some("size=15"));
+    assert_eq!(back.get("typography.Markdown").as_deref(), Some("size=15"));
     assert_eq!(back.get("config_for.md").as_deref(), Some("Markdown"));
     assert!(!back.auto_load_large);
     assert!(back.mica, "a setting that is written but not read is a setting that does nothing");
@@ -119,15 +119,15 @@ fn a_typography_line_carries_only_what_the_window_does_not() {
 fn a_rule_for_a_suffix_round_trips_through_the_file() {
     let mut settings = Settings::default();
     assert!(settings.set("rule.log.size", "16").is_ok());
-    assert!(settings.set("rule.log.wrap", "1").is_ok());
+    assert!(settings.set("rule.log.font", "1").is_ok());
     assert_eq!(settings.get("rule.log.size").as_deref(), Some("16"));
     let back = Settings::parse(&settings.render());
     assert_eq!(back.rule["log"]["size"], 16.0);
-    assert_eq!(back.rule["log"]["wrap"], 1.0);
+    assert_eq!(back.rule["log"]["font"], 1.0);
     // Clearing the field, then the last field, leaves nothing behind.
     assert!(settings.set("rule.log.size", "").is_ok());
     assert_eq!(settings.get("rule.log.size"), None);
-    assert!(settings.set("rule.log.wrap", "").is_ok());
+    assert!(settings.set("rule.log.font", "").is_ok());
     assert!(!settings.rule.contains_key("log"), "an empty suffix is not written");
     assert!(settings.set("rule.log.size", "big").is_err(), "a rule holds a number");
 }

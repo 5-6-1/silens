@@ -9,7 +9,9 @@ pub(super) fn write(settings: &Settings, out: &mut String) {
         text(out, "mount", &settings.mount.join(", "));
     }
     for (name, values) in &settings.typography {
-        text(out, &format!("typography.{name}"), values);
+        if let Some(clean) = crate::settings::settings_cleanup::live_typography_line(name, values) {
+            text(out, &format!("typography.{name}"), &clean);
+        }
     }
     for (suffix, language) in &settings.syntax {
         text(out, &format!("syntax.{suffix}"), language);
@@ -29,6 +31,9 @@ pub(super) fn write(settings: &Settings, out: &mut String) {
     }
     for (suffix, values) in &settings.rule {
         for (field, value) in values {
+            if !crate::settings::settings_cleanup::rule_is_live(suffix, field) {
+                continue;
+            }
             out.push_str(&format!(
                 "rule.{suffix}.{field} = {}\n",
                 conf::number_literal(f64::from(*value))

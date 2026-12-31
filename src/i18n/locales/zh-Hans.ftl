@@ -605,3 +605,4 @@ lsp-config-command = 命令
 lsp-config-apply = 应用
 lsp-config-running = 启动
 lsp-config-stopped = 未启动
+config-instance-fallback = 配置“{ $name }”初始化失败，已回退到默认配置。

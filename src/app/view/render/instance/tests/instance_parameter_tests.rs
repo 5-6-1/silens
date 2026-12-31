@@ -79,3 +79,52 @@ fn switching_configuration_keeps_this_tabs_private_parameter_table() {
         "the tab's own table for Markdown survived the released instance"
     );
 }
+
+#[test]
+fn a_failed_configuration_falls_back_to_default_and_reports_once() {
+    let mut app = crate::App::new();
+    open_fixture(&mut app, "fallback.md");
+    let requested = app.resolved_config();
+    assert_ne!(requested, crate::configure::PLAIN_CONFIG);
+    app.release_instance(app.active);
+    app.ensure_instance_for_with(app.active, |config, doc| {
+        if config == requested { None } else { configure(config).render_with_session(doc) }
+    });
+
+    let instance = app
+        .state
+        .get(app.active)
+        .and_then(|state| state.instance.as_ref())
+        .expect("the default configuration takes over");
+    assert_eq!(instance.config, crate::configure::PLAIN_CONFIG);
+    assert_eq!(instance.failed_config, Some(requested));
+    assert!(app.markdown().is_none(), "the failed renderer is not left installed");
+    let name = configure(requested).name();
+    assert!(
+        app.notice_text().is_some_and(|text| text.contains(name)),
+        "the failure names the requested configuration"
+    );
+
+    let mut builds = 0;
+    app.ensure_instance_for_with(app.active, |_, _| {
+        builds += 1;
+        None
+    });
+    assert_eq!(builds, 0, "a live fallback is not rebuilt or re-reported every frame");
+}
+
+#[test]
+fn when_default_also_fails_no_instance_is_installed_and_the_failure_is_reported() {
+    let mut app = crate::App::new();
+    open_fixture(&mut app, "both-fail.md");
+    let requested = app.resolved_config();
+    app.release_instance(app.active);
+    app.ensure_instance_for_with(app.active, |_, _| None);
+
+    assert!(app.state.get(app.active).and_then(|state| state.instance.as_ref()).is_none());
+    let name = configure(requested).name();
+    assert!(
+        app.notice_text().is_some_and(|text| text.contains(name)),
+        "the failure is still reported when no fallback starts"
+    );
+}
