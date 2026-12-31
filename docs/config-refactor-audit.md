@@ -6,7 +6,7 @@
 
 本文是当前整改待办的唯一总表；其他重构文档是设计来源或历史记录，与本文冲突时以本文的现状核对为准。
 
-> **整改进展（2027-01-01 更新）**：P0-1 ~ P0-10 已落地代码、单测与守卫（P0-8 `99f4764`，P0-9 `a45edde`，P0-10 见下方提交），P0 剩余 **P0-11（统一输入/焦点）** 与 **P0-12（LSP 界面归属）**；`p0-mechanical` 还需补 LSP 实例归属守卫，`p0-gui` 集中真实 GUI 验收尚未完成。下面“一、已核实的核心问题”是 2026-12-31 审计当时的现场快照，**现行状态以 P0 表与文末“整改记录”为准**。
+> **整改进展（2027-01-01 更新）**：P0-1 ~ P0-10 已落地代码、单测与守卫（P0-8 `99f4764`，P0-9 `a45edde`，P0-10 `6034036`），P0 剩余 **P0-11（统一输入/焦点）** 与 **P0-12（LSP 界面归属）**；`p0-mechanical` 还需补 LSP 实例归属守卫，`p0-gui` 集中真实 GUI 验收尚未完成。下面“一、已核实的核心问题”是 2026-12-31 审计当时的现场快照，**现行状态以 P0 表与文末“整改记录”为准**。
 
 ## 审计方法、证据强度与局限
 
@@ -63,7 +63,7 @@
 | P0-7 | 初始化失败回退类型默认并报告 | **已实现**：`ensure_instance_for_with` 可注入工厂；主配置失败时回退 `PLAIN_CONFIG`（默认）并 `notice_error` 报告配置名，默认也失败则不安装实例并报告；`TabInstance.failed_config` 防止逐帧重试重建；fallback 文案已加全部 11 个 locale；两个回退单测通过 | 代码与单测核对 |
 | P0-8 | 会话独占，去 egui 临时槽与 `SharedSession` | **已实现**（`99f4764`）：`PlainSession` 作为 `TabInstance.session` 字段直接持有（`app/edit/storage/tab_state.rs`），`SharedSession`、`session::slot/handle/with/install`、`open_plain_session`/`close_plain_session` 已删除；键层/帧渲染/LSP 菜单/滚动/光标发布全部改为显式 `&mut PlainSession`；守卫 `session_handle_holders_do_not_grow` 禁止 `SharedSession` 回流；1954 unit + 9 集成测试通过 | 用户指出；代码与单测核对 |
 | P0-9 | 收窄/移除 `ViewHooks` 大回调，把绘制与输入归还配置 | **已实现**（`a45edde`）：`src/view/view_hooks.rs` 删除，改为 `src/view/view_input.rs` 单钩子 `ViewInput::run_input`；选择/光标/LSP 叠加/诊断快照/补全锚点/内联标签/滚动等由 `viewer.rs` 直接调用中立模块 `viewer_selection/viewer_caret/viewer_lsp/viewer_overlay/view_snapshot/helix_label`，不再经 `ViewSettings` 转调外壳 `viewer_*`；`viewer_overlay.rs` 负责快照+锚点；守卫 `the_viewer_asks_the_shell_only_to_run_input` 禁止旧钩子回流 | 用户指出；代码与单测核对 |
-| P0-10 | LSP 按配置实例归属 | **已实现**：`App.lsp: LspHost` 保留按项目/语言共享的服务进程、客户端、路径租约（共享服务引用计数）、诊断/语义令牌/内联提示/工作区撤销/失败记录/设置草稿；新增 `src/lsp/session.rs::LspSession` 由 `TabInstance.lsp` 独占，持有该实例的租约路径与全部交互状态（popup/popup_footprint/popup_list/completion_request/typing/signature/rename/snippet/hover/caret）；`App::{lsp_session,lsp_session_id,with_lsp_session,take_lsp_session,put_lsp_session}` 按活动实例存取；交互请求经 `Client::request_for(method, params, path, owner)` 在 `Pending.owner` 记录会话 id，`events.rs` 响应只写回 owner 对应会话，实例已销毁时丢弃；实例释放/丢弃时 `forget_lsp_interaction` + `LspSession::forget_path`/`forget_interaction` 清空交互状态（旧回复因 owner 不匹配被丢弃）；hover/completion/sync/lsp_tests 等单测更新并全绿 | 用户指出；`main.rs`、`lsp/` 代码与单测核对 |
+| P0-10 | LSP 按配置实例归属 | **已实现**（`6034036`）：`App.lsp: LspHost` 保留按项目/语言共享的服务进程、客户端、路径租约（共享服务引用计数）、诊断/语义令牌/内联提示/工作区撤销/失败记录/设置草稿；新增 `src/lsp/session.rs::LspSession` 由 `TabInstance.lsp` 独占，持有该实例的租约路径与全部交互状态（popup/popup_footprint/popup_list/completion_request/typing/signature/rename/snippet/hover/caret）；`App::{lsp_session,lsp_session_id,with_lsp_session,take_lsp_session,put_lsp_session}` 按活动实例存取；交互请求经 `Client::request_for(method, params, path, owner)` 在 `Pending.owner` 记录会话 id，`events.rs` 响应只写回 owner 对应会话，实例已销毁时丢弃；实例释放/丢弃时 `forget_lsp_interaction` + `LspSession::forget_path`/`forget_interaction` 清空交互状态（旧回复因 owner 不匹配被丢弃）；hover/completion/sync/lsp_tests 等单测更新并全绿 | 用户指出；`main.rs`、`lsp/` 代码与单测核对 |
 | P0-11 | 顶层事实信号与统一输入/焦点归属 | 分类器只覆盖部分 egui 响应事件；LSP 仍有第二套按键/弹窗处理；无完整事件→手势验收 | 讨论记录；代码核对 |
 | P0-12 | 收窄 LSP 界面归属（`LspUi`/`lsp/ui.rs`） | 补全/悬停/签名/重命名/面板由外壳实现，配置不拥有可见界面 | 讨论记录；代码核对 |
 
