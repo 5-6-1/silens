@@ -115,10 +115,11 @@ pub(crate) fn keyboard(
     // A paste already carries its characters; the platform's text event repeats them.
     let pasted =
         ui.input(|input| input.events.iter().any(|event| matches!(event, egui::Event::Paste(_))));
+    let gate = super::text_gate::text_gate(modifiers.command, ime_owns_text, pasted);
     for text in texts {
-        if modifiers.command || ime_owns_text || pasted {
+        if gate.skips() {
             if std::env::var_os("SILENS_IME_LOG").is_some() {
-                eprintln!("[input] text {text:?} skipped (ime owns this frame)");
+                eprintln!("[input] text {text:?} skipped ({gate:?})");
             }
             continue;
         }
