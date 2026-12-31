@@ -1,6 +1,6 @@
 # 配置层重构交接
 
-> **当前结论（2026-12-31，最新）：重构仍未完成。** 下文阶段 A/B/C 的“验收已达成”只是历史实现与局部回归记录，不是整体完成证明；真实收尾缺口见文末「只读复核整改」与[正文所有权收口方案](doc-storage-plan.md)。正文双持有已收口（`66f5545`：`DocumentTool` 直接持有文档与标签状态；`61e0893` 增加源码守卫，生产路径只有它修改文档向量）；配置反向依赖直接引用已降到 1 个文件（仅 `plain/mod.rs` 集中 re-export；表单 UI 已归 app；经 `super::` 的隐式依赖仍在）；LSP 文档关闭、空闲服务器释放与按配置实例计数的文档租约已补齐（`1dd4d69`、`d17f7cb`、`467e2c4`），但 `LspHost` 仍是全局宿主、egui 临时槽仍在；参数契约已补显式 `ParameterKind` 但存储与清理语义未完成。在剩余三项缺口真正整改并以机械证据验收前，不得把本重构标记为完成。
+> **当前结论（2026-12-31，最新）：重构仍未完成。** 下文阶段 A/B/C 的“验收已达成”只是历史实现与局部回归记录，不是整体完成证明；真实收尾缺口见文末「只读复核整改」与[正文所有权收口方案](doc-storage-plan.md)。正文双持有已收口（`66f5545`：`DocumentTool` 直接持有文档与标签状态；`61e0893` 增加源码守卫，生产路径只有它修改文档向量）；配置反向依赖直接引用已降到 1 个文件（仅 `plain/mod.rs` 集中 re-export；表单 UI 已归 app；经 `super::` 的隐式依赖仍在）。架构迁移已启动：文档模型、job 与纯 view 几何/测量工具已迁入中立模块（`744c061`、本轮）；LSP 文档关闭、空闲服务器释放与按配置实例计数的文档租约已补齐（`1dd4d69`、`d17f7cb`、`467e2c4`），但 `LspHost` 仍是全局宿主、egui 临时槽仍在；参数契约已补显式 `ParameterKind` 但存储与清理语义未完成。在剩余缺口真正整改并以机械证据验收前，不得把本重构标记为完成。
 
 > 给下一位接手者。先读本页，再读[逐点讨论](config-refactor-discussion.md)和[建议方案](config-refactor-proposal.md)。下方「已核实的起点」是接续前的历史基线（`d68df35`）；接续后的实际进展与待办以「2026-12-30 进展记录」及当前仓库为准。
 
@@ -154,6 +154,8 @@
 ### 剩余反向依赖迁移清单（仅剩 `src/configure/plain/mod.rs` 的集中导出）
 
 目标是把配置层需要的共享类型迁到中立模块（`crate::doc`、`crate::view`、`crate::text_edit` 等），让 `plain` 通过中立路径导入，然后从 `dependency_tests.rs` 的 `ALLOWED_REVERSE_DEPENDENCIES` 中删除最后一项。建议按依赖由内到外分三批，每批单独过质量门并更新允许清单：
+
+- **2026-12-31 迁移进度**：批次 1（`744c061`）把 Doc/TextEdit/undo 等编辑模型与 job 移至 `src/doc_model`、`src/job.rs`；批次 2（本轮）把 `text_util`、`visual_width`、`wrap`、`wrap_map`、`viewer_metrics`、`viewer_cache`、`viewer_wheel` 移至 `src/view/`，旧 `app::view` 路径用 re-export 保持，质量门 1934 单测 + 9 集成全绿。下一批目标是把 Folds/Mapping 与仍依赖 `ViewSettings`/`Canvas` 的 viewer 模块一起移出 app；`row_width` 因引用 `viewer_xscroll`/`viewer_settings` 暂留 app。
 
 1. **文档模型**：`Doc`、`doc`（含 `multi`）、`Range`、`Mapping`、`TextEdit`（已在 `crate::text_edit`）。这批先迁出，`auto_indent`/`auto_pair` 随文档编辑语义一起移动或改为只依赖中立类型。
 2. **视图几何与排版工具**：`viewer_hit`、`text_util`、`viewer`、`viewer_metrics`、`wrap_map`、`coords`、`visual_width`、`viewer_cache`、`viewer_cues`、`viewer_settings`、`job`。`viewer` 是 plain 绘制的主入口，迁移时要同步替换 `viewer_settings.rs` 对 `App` 字段的读取，改成显式输入结构。
