@@ -78,6 +78,7 @@ pub(crate) fn run(
             editable: settings.editable,
             block_enter: settings.block_enter,
             indent: settings.indent,
+            attach_menu: crate::app::ui::context_menu::attach,
         },
         settings.mapping(),
         id,

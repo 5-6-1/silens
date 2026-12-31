@@ -3,10 +3,11 @@
 use super::input::{Canvas, PointerMove, pointer_move, shows_text_cursor};
 use super::pointer_gesture::{PointerFrame, PointerGesture, classify};
 use super::session;
-use super::{Doc, Mapping, context_menu, multi, viewer_hit};
+use super::{Doc, Mapping, multi, viewer_hit};
 
 pub(crate) fn pointer(
     ui: &egui::Ui, doc: &mut Doc, canvas: &Canvas, map: Mapping<'_>, id: usize,
+    attach_menu: fn(&egui::Response) -> Option<crate::Action>,
 ) -> (Option<i32>, Option<crate::Action>) {
     let response = ui.interact(
         canvas.clip,
@@ -36,7 +37,7 @@ pub(crate) fn pointer(
     });
     // The menu hangs off the widget that owns the text: a second one over the same rectangle would
     // take the primary clicks away and the caret would stop moving.
-    let menu = context_menu::attach(&response);
+    let menu = attach_menu(&response);
     // Only the primary button drags text: `is_pointer_button_down_on` is true for any button.
     let down =
         response.is_pointer_button_down_on() && ui.input(|input| input.pointer.primary_down());

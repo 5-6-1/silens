@@ -25,6 +25,8 @@ pub(crate) struct Frame<'a> {
     pub(crate) block_enter: bool,
     /// The indentation one Enter step carries, when this tab is code.
     pub(crate) indent: Option<&'a str>,
+    /// Shell-provided right-click menu attachment; plain input only relays the chosen action.
+    pub(crate) attach_menu: fn(&egui::Response) -> Option<crate::Action>,
 }
 
 /// What a frame's input did.
@@ -109,7 +111,7 @@ pub(crate) fn apply(
     {
         let canvas = frame.canvas.clone();
         {}
-        let (rows, menu) = super::pointer::pointer(ui, doc, &canvas, map, id);
+        let (rows, menu) = super::pointer::pointer(ui, doc, &canvas, map, id, frame.attach_menu);
         applied.menu = menu;
         if let Some(rows) = rows {
             applied.scroll = rows as f32 * frame.canvas.row_h;
