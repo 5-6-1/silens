@@ -121,7 +121,7 @@ fn a_worker_measured_index_matches_the_one_the_frame_measures() {
 
     // The worker's path.
     let mut actual = WrapMap::new(WIDTH, wrap::Metrics::estimate(SIZE), doc.line_count());
-    let mut batched = crate::app::job::Batch::spawn("wrap test", 0, move |sender, _| {
+    let mut batched = crate::job::Batch::spawn("wrap test", 0, move |sender, _| {
         measure_mapping(handle, WIDTH, wrap::Metrics::estimate(SIZE), doc.line_count(), 0, &sender)
     });
     while batched.drain(|batch| actual.push_measured(batch)) {}
@@ -206,7 +206,7 @@ fn the_worker_reports_the_row_it_could_not_cover() {
     }
     let handle = std::sync::Arc::new(mapped);
     let mut map = WrapMap::new(WIDTH, wrap::Metrics::estimate(SIZE), 2);
-    let mut batched = crate::app::job::Batch::spawn("wrap long", 0, move |sender, _| {
+    let mut batched = crate::job::Batch::spawn("wrap long", 0, move |sender, _| {
         measure_mapping(handle, WIDTH, wrap::Metrics::estimate(SIZE), 2, 0, &sender)
     });
     while batched.drain(|batch| map.push_measured(batch)) {}

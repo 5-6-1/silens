@@ -22,6 +22,7 @@ mod text_edit;
 #[path = "runtime/text_size.rs"]
 mod text_size;
 mod typography;
+mod view;
 pub(crate) use self::text::*;
 pub(crate) use silens::encoding;
 mod mcp;
@@ -261,10 +262,6 @@ impl App {
         }
     }
 }
-
-impl App {}
-
-impl App {}
 
 /// Process start, for the timing lines below.
 pub(crate) static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();

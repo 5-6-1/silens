@@ -1,0 +1,14 @@
+//! Neutral view geometry and text measurement shared by configurations.
+//!
+//! These modules know about documents, geometry and fonts, but nothing about the shell or
+//! configuration dispatch. The shell re-exports them under its old `crate::app::view::…` names.
+
+pub(crate) use crate::geometry::rows as geometry;
+
+pub(crate) mod text_util;
+pub(crate) mod viewer_cache;
+pub(crate) mod viewer_metrics;
+pub(crate) mod viewer_wheel;
+pub(crate) mod visual_width;
+pub(crate) mod wrap;
+pub(crate) mod wrap_map;

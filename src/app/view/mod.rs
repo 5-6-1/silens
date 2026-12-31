@@ -37,8 +37,6 @@ pub(crate) mod view_snapshot;
 pub(crate) mod viewer;
 #[path = "glide/viewer_anchor.rs"]
 pub(crate) mod viewer_anchor;
-#[path = "glide/viewer_cache.rs"]
-pub(crate) mod viewer_cache;
 #[path = "glide/viewer_caret.rs"]
 pub(crate) mod viewer_caret;
 #[path = "render/viewer_cue_marks.rs"]
@@ -59,8 +57,9 @@ pub(crate) mod viewer_ime;
 pub(crate) mod viewer_input_frame;
 #[path = "render/viewer_lsp.rs"]
 pub(crate) mod viewer_lsp;
-#[path = "layout/viewer_metrics.rs"]
-pub(crate) mod viewer_metrics;
+pub(crate) use crate::view::{
+    text_util, viewer_cache, viewer_metrics, viewer_wheel, wrap, wrap_map,
+};
 #[path = "glide/viewer_mixed.rs"]
 pub(crate) mod viewer_mixed;
 #[path = "viewer_input/viewer_rows.rs"]
@@ -71,27 +70,16 @@ mod viewer_rtl;
 pub(crate) mod viewer_selection;
 #[path = "viewer_input/viewer_settings.rs"]
 pub(crate) mod viewer_settings;
-#[path = "viewer_input/viewer_wheel.rs"]
-pub(crate) mod viewer_wheel;
 #[path = "viewer_input/viewer_xscroll.rs"]
 pub(crate) mod viewer_xscroll;
 #[path = "layout/viewport_watch.rs"]
 pub(crate) mod viewport_watch;
 #[path = "wrap/visual_row.rs"]
 pub(crate) mod visual_row;
-#[path = "wrap/visual_width.rs"]
-pub(crate) mod visual_width;
 #[path = "layout/window_size.rs"]
 pub(crate) mod window_size;
-#[path = "wrap/wrap.rs"]
-pub(crate) mod wrap;
 #[path = "wrap/wrap_hold.rs"]
 pub(crate) mod wrap_hold;
-#[path = "wrap/wrap_map.rs"]
-pub(crate) mod wrap_map;
-
-#[path = "render/text_util.rs"]
-pub(crate) mod text_util;
 
 #[cfg(test)]
 #[path = "render/viewer_cues_tests.rs"]

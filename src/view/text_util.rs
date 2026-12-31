@@ -29,12 +29,12 @@ pub(crate) fn text_hash(text: &str) -> u64 {
 /// walks the same bytes without the copy, and the answer is only ever compared with another
 /// answer from this function.
 pub(crate) fn hash_chunks<'a>(chunks: impl Iterator<Item = &'a str>) -> u64 {
-    hash_chunks_reported(chunks, &super::job::Progress::new(0))
+    hash_chunks_reported(chunks, &crate::job::Progress::new(0))
 }
 
 /// The same hash, telling `progress` how far it has read (every 64 chunks, by byte count).
 pub(crate) fn hash_chunks_reported<'a>(
-    chunks: impl Iterator<Item = &'a str>, progress: &super::job::Progress,
+    chunks: impl Iterator<Item = &'a str>, progress: &crate::job::Progress,
 ) -> u64 {
     let mut hasher = Hasher::new();
     let mut read = 0u64;

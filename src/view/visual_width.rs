@@ -98,7 +98,7 @@ mod tests {
     /// angle brackets of a CJK quote, which is how a caret ended up inside the last glyph.
     #[test]
     fn the_wrap_estimator_agrees_with_the_cell_table() {
-        let metrics = crate::app::view::wrap::Metrics::estimate(13.0);
+        let metrics = crate::view::wrap::Metrics::estimate(13.0);
         for ch in ['中', '〈', '〉', 'あ', 'a', ' ', '\u{FF01}'] {
             let two = cells(ch) == 2;
             let advance = metrics.advance(ch);

@@ -11,8 +11,8 @@
 //! not throw the index away either — only the row that changed is re-measured, and only when the
 //! row count stayed the same.
 
-use super::doc::Doc;
 use super::wrap;
+use crate::doc_model::doc::Doc;
 
 /// Longest row the index reads.
 ///
@@ -300,7 +300,7 @@ pub(crate) enum Measured {
 /// silent truncation back on the path the frame never sees.
 pub(crate) fn measure_mapping(
     mapped: std::sync::Arc<crate::mapped::Mapped>, usable: f32, metrics: wrap::Metrics,
-    rows: usize, from: usize, done: &super::job::Batcher<Measured>,
+    rows: usize, from: usize, done: &crate::job::Batcher<Measured>,
 ) {
     let mut counts = Vec::with_capacity(BATCH);
     for row in from..rows {
