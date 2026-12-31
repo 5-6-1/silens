@@ -13,6 +13,7 @@ mod apply;
 mod document_node;
 mod frame;
 mod input;
+mod key_route;
 pub(crate) mod keys;
 mod model;
 #[path = "overlay/overlays.rs"]

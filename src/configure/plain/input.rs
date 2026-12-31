@@ -154,32 +154,36 @@ pub(crate) fn keyboard(
         // In insert mode hx binds its own keys, and they win over the platform's shortcuts:
         // `Ctrl-w` deletes a word instead of closing the window, `Ctrl-d` deletes a character
         // instead of paging. Read before the classic `command` skip for exactly that reason.
-        if editable
+        let chord_claimed = editable
             && helix_run::current_mode(ui.ctx()) == helix::Mode::Insert
-            && helix_insert_keys::chord(ui.ctx(), doc, key, spelled, indent)
-        {
-            changed = true;
-            continue;
-        }
+            && helix_insert_keys::chord(ui.ctx(), doc, key, spelled, indent);
         // `Ctrl-d` takes the next occurrence of what is selected, once the table is not hx's. The
         // chord is read off the key itself: a test's frame carries no `ModifiersChanged`, and the
         // window's own table has no other use for this chord.
-        if key == egui::Key::D
+        let select_next = key == egui::Key::D
             && (spelled.command || modifiers.command)
             && editable
-            && !helix_run::enabled(ui.ctx())
-        {
-            multi::select_next(doc);
-            changed = true;
-            continue;
-        }
-        if modifiers.command {
-            // Undo and redo belong to the action layer (`handle_keys`), which runs earlier in the
-            // frame and already owns those keys; handling them here undid two transactions a press.
-            if key == egui::Key::A {
-                doc.select_all();
+            && !helix_run::enabled(ui.ctx());
+        match super::key_route::key_route(chord_claimed, select_next, modifiers.command) {
+            super::key_route::KeyRoute::HelixChord => {
+                changed = true;
+                continue;
             }
-            continue;
+            super::key_route::KeyRoute::SelectNext => {
+                multi::select_next(doc);
+                changed = true;
+                continue;
+            }
+            super::key_route::KeyRoute::Command => {
+                // Undo and redo belong to the action layer (`handle_keys`), which runs earlier in
+                // the frame and already owns those keys; handling them here undid two transactions
+                // a press.
+                if key == egui::Key::A {
+                    doc.select_all();
+                }
+                continue;
+            }
+            super::key_route::KeyRoute::Edit => {}
         }
         match key {
             // hx edits at every selection; one selection falls back to the single-caret helpers.
