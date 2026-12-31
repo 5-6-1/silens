@@ -191,6 +191,7 @@ impl App {
                         // under the identity the tab had before it adopted the new path.
                         self.forget_backup(self.active);
                         let active = self.active;
+                        self.release_instance(active);
                         self.state.tabs[active] = doc;
                         if let Some(state) = self.state.get_mut(active) {
                             state.file.untitled = false;

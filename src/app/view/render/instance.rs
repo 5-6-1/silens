@@ -60,8 +60,13 @@ impl App {
         else {
             return;
         };
+        let lsp_lease = self.file_path_of(index);
         if let Some(state) = self.state.get_mut(index) {
-            state.instance = Some(TabInstance { config, render, session });
+            state.instance =
+                Some(TabInstance { config, render, session, lsp_lease: lsp_lease.clone() });
+        }
+        if let Some(path) = lsp_lease {
+            self.lsp.lease_document(path);
         }
     }
 
@@ -97,8 +102,16 @@ impl App {
     /// Release one tab's instance: the configuration switch, reload, or rename path.
     pub(crate) fn release_instance(&mut self, index: usize) {
         self.cancel_tab_work(index);
+        let lease = self
+            .state
+            .get(index)
+            .and_then(|state| state.instance.as_ref())
+            .and_then(|instance| instance.lsp_lease.clone());
         if let Some(state) = self.state.get_mut(index) {
             state.instance = None;
+        }
+        if let Some(path) = lease {
+            self.lsp.return_lease(&path);
         }
     }
 

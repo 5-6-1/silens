@@ -29,6 +29,9 @@ pub(crate) struct TabInstance {
     /// The instance's key-session handle, taken once at creation so the shell never asks the
     /// renderer for its concrete session type while drawing a frame.
     pub(crate) session: crate::configure::plain::session::SharedSession,
+    /// The path this configuration instance leases to the language service. Released with the
+    /// instance; duplicate tabs share a reference count on the host.
+    pub(crate) lsp_lease: Option<std::path::PathBuf>,
 }
 
 /// What a tab is: the path it came from, the disk it was read from, and the configuration it

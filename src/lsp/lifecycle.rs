@@ -1,11 +1,37 @@
 //! Starting and stopping servers, including remembering a start that failed so the frame
 //! driver does not retry it on every tick.
 
-use super::{Client, LspHost, StartFailure};
+use super::{Client, LspHost, StartFailure, client};
 use crate::i18n::{Val, tf};
 use std::path::{Path, PathBuf};
 
 impl LspHost {
+    /// A configuration instance opened this path for editing; the host syncs it while leased.
+    pub(crate) fn lease_document(&mut self, path: std::path::PathBuf) {
+        *self.leases.entry(path).or_default() += 1;
+    }
+
+    /// Return one instance's lease. The last lease holder closes the document and frees its state.
+    pub(crate) fn return_lease(&mut self, path: &std::path::Path) {
+        if let Some(count) = self.leases.get_mut(path) {
+            if *count > 1 {
+                *count -= 1;
+                return;
+            }
+            self.leases.remove(path);
+        }
+        for index in 0..self.clients.len() {
+            let client = &mut self.clients[index];
+            if client.docs.remove(path).is_some() {
+                client.notify(
+                    "textDocument/didClose",
+                    serde_json::json!({"textDocument": {"uri": client::uri(path)}}),
+                );
+            }
+        }
+        self.release_document(path);
+    }
+
     pub(crate) fn start(&mut self, root: &Path, language: &str, command: &str) {
         if !self.config.enabled {
             return;

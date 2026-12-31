@@ -83,6 +83,8 @@ pub(crate) struct ListView {
 pub(crate) struct LspHost {
     pub(crate) config: Config,
     pub(crate) clients: Vec<Client>,
+    /// Paths held open by configuration instances; a document is synced only while leased.
+    pub(crate) leases: BTreeMap<PathBuf, usize>,
     pub(crate) diagnostics: BTreeMap<PathBuf, Vec<Diagnostic>>,
     pub(crate) signature: Option<SignatureHelp>,
     /// The document text hash and caret position of the last automatic signature request.
@@ -153,6 +155,7 @@ impl LspHost {
         Self {
             config: if cfg!(test) { Config::default() } else { Config::load() },
             clients: Vec::new(),
+            leases: BTreeMap::new(),
             diagnostics: BTreeMap::new(),
             signature: None,
             signature_at: None,

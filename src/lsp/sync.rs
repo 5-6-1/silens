@@ -60,6 +60,7 @@ impl LspHost {
         if !self.clients[client_index].initialized {
             return Vec::new();
         }
+        let leases: std::collections::BTreeSet<PathBuf> = self.leases.keys().cloned().collect();
         let client = &mut self.clients[client_index];
         let mut seen = Vec::new();
         let mut stale = Vec::new();
@@ -67,6 +68,9 @@ impl LspHost {
         let mut colour = Vec::new();
         for tab in 0..app.tabs.len() {
             let Some(path) = app.file_path_of(tab) else { continue };
+            if !leases.contains(&path) {
+                continue;
+            }
             if config::language_of(path.as_path()) != Some(client.language.as_str()) {
                 continue;
             }

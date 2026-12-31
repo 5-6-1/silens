@@ -66,3 +66,17 @@ fn releasing_a_closed_document_drops_its_language_state_and_keeps_other_files() 
     assert!(host.diagnostics.contains_key(&other));
     assert!(host.inlay.contains_key(&other));
 }
+
+#[test]
+fn leases_are_reference_counted_until_the_last_instance_returns_one() {
+    let mut host = LspHost::default();
+    let path = PathBuf::from("C:/work/demo/src/main.rs");
+    host.lease_document(path.clone());
+    host.lease_document(path.clone());
+    assert_eq!(host.leases.get(&path), Some(&2));
+
+    host.return_lease(&path);
+    assert_eq!(host.leases.get(&path), Some(&1));
+    host.return_lease(&path);
+    assert!(!host.leases.contains_key(&path));
+}
