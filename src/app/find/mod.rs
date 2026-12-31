@@ -12,5 +12,5 @@ pub(crate) mod find;
 pub(crate) mod find_regex;
 pub(crate) mod find_scan;
 pub(crate) mod find_state;
-pub(crate) mod mapping;
+pub(crate) use crate::view::mapping;
 pub(crate) mod matcher;

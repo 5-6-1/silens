@@ -11,6 +11,7 @@ mod configure;
 mod control;
 mod doc_model;
 mod fold_op;
+mod folds;
 #[path = "runtime/geometry/mod.rs"]
 mod geometry;
 mod i18n;

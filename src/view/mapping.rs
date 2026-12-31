@@ -11,9 +11,10 @@
 //! positions. Doing that arithmetic in one place is what keeps the painter and the click
 //! agreeing when both are on — the same lesson as above, one layer deeper.
 
-use super::coords::{Column, Row, Visual};
-use super::folds::Folds;
 use super::wrap_map::WrapMap;
+use crate::doc_model::doc::Doc;
+use crate::folds::Folds;
+use crate::geometry::coords::{Column, Row, Visual};
 
 /// The row/visual-line mapping for one frame.
 #[derive(Clone, Copy)]
@@ -85,7 +86,7 @@ impl<'a> Mapping<'a> {
     ///
     /// A file can be one 500 MB line, so this reads the row up to the caret (plus a margin) and
     /// never copies the whole thing; a folded view has no use for the text at all.
-    pub(crate) fn visual_of_doc(&self, doc: &super::doc::Doc, row: Row, column: Column) -> Visual {
+    pub(crate) fn visual_of_doc(&self, doc: &Doc, row: Row, column: Column) -> Visual {
         let (row, column) = (row.get(), column.get());
         match self.wrap {
             Some(map) => {

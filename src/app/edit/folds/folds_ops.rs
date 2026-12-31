@@ -5,7 +5,7 @@
 
 use crate::App;
 
-use super::FoldOp;
+use crate::fold_op::FoldOp;
 
 impl App {
     /// Fold or unfold the block on the caret's line: what the gutter arrow does.

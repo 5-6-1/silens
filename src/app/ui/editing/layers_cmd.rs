@@ -185,7 +185,7 @@ impl crate::App {
             let config = self.resolved_config_for(index);
             let values =
                 crate::app::startup::rule_values(suffix.as_deref(), config, &self.settings);
-            let rule = crate::app::fold_rule::Rule::of(suffix.as_deref());
+            let rule = crate::folds::fold_rule::Rule::of(suffix.as_deref());
             if let Some(state) = self.state.get_mut(index) {
                 state.file.values = values;
                 state.view.folds.use_rule(rule);

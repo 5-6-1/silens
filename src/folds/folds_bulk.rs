@@ -11,7 +11,7 @@ impl super::Folds {
     /// Only blocks that are really blocks are taken (`end > start + 1`), and a block found
     /// inside one already taken is skipped, so a function with a nested block folds to one row
     /// rather than to a stack of overlapping ranges.
-    pub(crate) fn fold_every_block(&mut self, doc: &crate::app::edit::doc::Doc, rows: usize) {
+    pub(crate) fn fold_every_block(&mut self, doc: &crate::doc_model::doc::Doc, rows: usize) {
         let mut pairs: Vec<Fold> = Vec::new();
         let mut row = 0;
         while row < rows {

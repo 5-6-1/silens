@@ -1,11 +1,11 @@
 //! Wrap and folding at the same time: the two indexes have to add up.
 
-use super::super::doc::Doc;
-use super::super::folds::Folds;
-use super::super::wrap::Metrics;
-use super::super::wrap_map::{Measured, WrapMap};
 use super::Mapping;
-use crate::app::coords::{Column, Row, Visual};
+use crate::doc_model::doc::Doc;
+use crate::folds::Folds;
+use crate::geometry::coords::{Column, Row, Visual};
+use crate::view::wrap::Metrics;
+use crate::view::wrap_map::{Measured, WrapMap};
 
 /// An index that says every row holds a given number of visual lines.
 fn wrapped(counts: &[usize]) -> WrapMap {

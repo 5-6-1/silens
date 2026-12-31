@@ -151,7 +151,7 @@ impl App {
         // tab to a configuration that declares a different set of parameters.
         let suffix = self.suffix_of(self.active);
         let values = super::startup::rule_values(suffix.as_deref(), index, &self.settings);
-        let rule = super::fold_rule::Rule::of(suffix.as_deref());
+        let rule = crate::folds::fold_rule::Rule::of(suffix.as_deref());
         if let Some(state) = self.state.get_mut(self.active) {
             // The side lives on the tab: `self.mode` is only the active tab's view of it, and a
             // report or a tab switch has to be able to ask each tab for its own. `set_mode`

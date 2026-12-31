@@ -31,16 +31,9 @@ pub(crate) mod editor;
 pub(crate) use crate::doc_model::editor_model;
 #[path = "folds/fold_gutter.rs"]
 pub(crate) mod fold_gutter;
-#[path = "folds/fold_headings.rs"]
-pub(crate) mod fold_headings;
-#[path = "folds/fold_rule.rs"]
-pub(crate) mod fold_rule;
-#[path = "folds/fold_scan.rs"]
-pub(crate) mod fold_scan;
-#[path = "folds/fold_tags.rs"]
-pub(crate) mod fold_tags;
-#[path = "folds/folds.rs"]
 pub(crate) mod folds;
+#[path = "folds/folds_ops.rs"]
+mod folds_ops;
 #[path = "document/helix_command_run.rs"]
 pub(crate) mod helix_command_run;
 #[path = "storage/members.rs"]

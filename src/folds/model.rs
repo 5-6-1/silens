@@ -22,8 +22,6 @@ impl Fold {
     }
 }
 
-pub(crate) use crate::fold_op::FoldOp;
-
 /// The folds of one tab, with the prefix sums the mapping needs.
 pub(crate) struct Folds {
     /// What the reader collapsed, including blocks that sit inside another collapsed block.
@@ -313,10 +311,6 @@ impl Folds {
 fn shift(row: usize, delta: i64) -> usize {
     (row as i64 + delta).max(0) as usize
 }
-
-/// The window's side of folding: the gutter arrow, hx's `z` keys and "open everything".
-#[path = "folds_ops.rs"]
-mod folds_ops;
 
 /// Folding every block at once: hx's `zM`, one pass over the file.
 #[path = "folds_bulk.rs"]
