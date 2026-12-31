@@ -29,20 +29,17 @@ pub(crate) mod render;
 pub(crate) mod view_snapshot;
 #[path = "glide/viewer.rs"]
 pub(crate) mod viewer;
-#[path = "glide/viewer_anchor.rs"]
-pub(crate) mod viewer_anchor;
 #[path = "glide/viewer_caret.rs"]
 pub(crate) mod viewer_caret;
-#[path = "glide/viewer_debug.rs"]
-pub(crate) mod viewer_debug;
 #[path = "glide/viewer_input_frame.rs"]
 pub(crate) mod viewer_input_frame;
 #[path = "render/viewer_lsp.rs"]
 pub(crate) mod viewer_lsp;
 pub(crate) use crate::view::{
-    caret_blink, row_width, syntax_rows, text_util, viewer_cache, viewer_cue_marks, viewer_cues,
-    viewer_follow, viewer_hit, viewer_metrics, viewer_mixed, viewer_rows, viewer_rtl,
-    viewer_settings, viewer_wheel, viewer_xscroll, visual_row, wrap, wrap_hold, wrap_map,
+    caret_blink, row_width, syntax_rows, text_util, viewer_anchor, viewer_cache, viewer_cue_marks,
+    viewer_cues, viewer_debug, viewer_follow, viewer_hit, viewer_metrics, viewer_mixed,
+    viewer_rows, viewer_rtl, viewer_settings, viewer_wheel, viewer_xscroll, visual_row, wrap,
+    wrap_hold, wrap_map,
 };
 #[path = "viewer_input/viewer_selection.rs"]
 pub(crate) mod viewer_selection;

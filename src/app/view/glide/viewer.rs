@@ -242,7 +242,7 @@ pub(crate) fn view(
     let pointer_hover = canvas.pointer_hover(ui, doc, settings, lines, claimed, pointer);
     // The painter only needs positions near the viewport, so subtract the first row's
     // absolute position *before* narrowing to f32.
-    super::viewer_debug::ime(ui.ctx(), doc);
+    super::viewer_debug::ime(doc, caret);
     // Both bars are a hairline at rest and grow when the pointer comes near their edge.
     let (thick_v, thick_h) = settings.look.update(ui, clip);
     if let Some(next) =

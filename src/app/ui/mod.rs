@@ -17,8 +17,6 @@ pub(crate) mod caption_buttons;
 pub(crate) use crate::view::complete;
 #[path = "editing/complete_keys.rs"]
 pub(crate) mod complete_keys;
-#[path = "editing/complete_view.rs"]
-pub(crate) mod complete_view;
 #[path = "editing/complete_words.rs"]
 pub(crate) mod complete_words;
 #[path = "settings_page/conf_form.rs"]
