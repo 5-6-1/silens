@@ -7,8 +7,8 @@ use super::{Command, Identity, Parameter, Render, RenderConfigure, View};
 use egui::Ui;
 use silens::types::document::Document;
 
-// The parsed blocks edit through the document model; keep the shell boundary in one place.
-pub(crate) use crate::app::doc::{Doc, TextEdit};
+// The parsed blocks edit through the document model; reuse the plain configuration's boundary.
+pub(crate) use super::plain::{Doc, TextEdit};
 
 include!("children.rs");
 

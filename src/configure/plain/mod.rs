@@ -37,6 +37,7 @@ pub(crate) use crate::app::{
     auto_indent, auto_pair, coords, doc, job, viewer_cache, viewer_cues, viewer_settings,
     visual_width,
 };
+pub(crate) use crate::text_edit::TextEdit;
 
 pub(crate) use self::apply::{Applied, Frame, apply};
 pub(crate) use self::frame::{FrameStart, Settled, show};
