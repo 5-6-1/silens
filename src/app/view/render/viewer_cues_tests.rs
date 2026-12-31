@@ -329,7 +329,7 @@ fn a_cue_window_is_the_same_cells_as_the_shared_row_layout() {
     let map = wrapped(&doc);
     let canvas = click_canvas(map.total());
     let chunk = 1;
-    let line = super::viewer_cue_span::row_text(&doc, &canvas, 0, chunk, Some(&map));
+    let line = crate::view::viewer_cue_span::row_text(&doc, &canvas, 0, chunk, Some(&map));
     let layout = super::visual_row::VisualLayout::new(&doc, Some(&map), map.metrics(), usize::MAX);
     let cells = layout.cells(&line.text, chunk);
     assert_eq!(line.window, (cells.first.get(), cells.end.get()));

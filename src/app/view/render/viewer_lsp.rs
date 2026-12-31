@@ -11,9 +11,9 @@ use super::coords::Visual;
 use super::doc::Doc;
 use super::viewer::ViewSettings;
 use super::viewer_cue_marks::make_layout;
-use super::viewer_cue_span::{RowText, columns_x, row_text};
 use super::viewer_hit::Canvas;
 use crate::lsp::LspInlayHint;
+use crate::view::viewer_cue_span::{RowText, columns_x, row_text};
 
 fn severity_colour(severity: u8, palette: &crate::theme::Palette) -> Color32 {
     match severity {
