@@ -51,8 +51,6 @@ pub(crate) mod viewer_debug;
 pub(crate) mod viewer_follow;
 #[path = "glide/viewer_hit.rs"]
 pub(crate) mod viewer_hit;
-#[path = "glide/viewer_ime.rs"]
-pub(crate) mod viewer_ime;
 #[path = "glide/viewer_input_frame.rs"]
 pub(crate) mod viewer_input_frame;
 #[path = "render/viewer_lsp.rs"]

@@ -5,7 +5,7 @@
 
 use egui::Rect;
 
-use super::doc::Doc;
+use crate::doc_model::doc::Doc;
 
 /// Feed the IME composition to the document and point the candidate window at the
 /// caret. Returns whether the text changed.

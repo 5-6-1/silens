@@ -31,7 +31,7 @@ mod wrap_tail;
 pub(crate) use crate::app::ui::context_menu;
 pub(crate) use crate::app::view::viewer;
 pub(crate) use crate::app::view::viewer_hit;
-pub(crate) use crate::app::{viewer_cache, viewer_cues, viewer_settings};
+pub(crate) use crate::app::{viewer_cues, viewer_settings};
 pub(crate) use crate::doc_model::auto_indent;
 pub(crate) use crate::doc_model::auto_pair;
 pub(crate) use crate::doc_model::doc;
@@ -42,13 +42,13 @@ pub(crate) use crate::geometry::coords;
 pub(crate) use crate::job;
 pub(crate) use crate::text_edit::TextEdit;
 pub(crate) use crate::view::mapping::Mapping;
-pub(crate) use crate::view::{text_util, viewer_metrics, visual_width, wrap_map};
+pub(crate) use crate::view::{text_util, viewer_cache, viewer_metrics, visual_width, wrap_map};
 
 pub(crate) use self::apply::{Applied, Frame, apply};
 pub(crate) use self::frame::{FrameStart, Settled, show};
 pub(crate) use self::input::{Canvas, dragging_text};
 pub(crate) use self::render::PlainRender;
-pub(crate) use crate::app::view::viewer_ime::ime;
+pub(crate) use crate::view::viewer_ime::ime;
 
 #[cfg(test)]
 mod tests {

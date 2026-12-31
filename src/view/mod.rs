@@ -8,6 +8,7 @@ pub(crate) use crate::geometry::rows as geometry;
 pub(crate) mod mapping;
 pub(crate) mod text_util;
 pub(crate) mod viewer_cache;
+pub(crate) mod viewer_ime;
 pub(crate) mod viewer_metrics;
 pub(crate) mod viewer_wheel;
 pub(crate) mod visual_width;
