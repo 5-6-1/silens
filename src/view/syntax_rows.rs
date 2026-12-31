@@ -8,7 +8,7 @@
 use egui::FontId;
 use egui::text::LayoutJob;
 
-use super::doc::Doc;
+use crate::doc_model::doc::Doc;
 use crate::highlight::Cursor;
 
 /// How many rows of state to remember: a screen above the viewport, so scrolling up or

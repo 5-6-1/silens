@@ -27,8 +27,6 @@ pub(crate) mod rainbow;
 pub(crate) mod render;
 #[path = "wrap/row_width.rs"]
 pub(crate) mod row_width;
-#[path = "render/syntax_rows.rs"]
-pub(crate) mod syntax_rows;
 #[path = "layout/view_snapshot.rs"]
 pub(crate) mod view_snapshot;
 #[path = "glide/viewer.rs"]
@@ -50,8 +48,8 @@ pub(crate) mod viewer_input_frame;
 #[path = "render/viewer_lsp.rs"]
 pub(crate) mod viewer_lsp;
 pub(crate) use crate::view::{
-    caret_blink, text_util, viewer_cache, viewer_cues, viewer_hit, viewer_metrics, viewer_mixed,
-    viewer_rtl, viewer_wheel, visual_row, wrap, wrap_map,
+    brackets, caret_blink, syntax_rows, text_util, viewer_cache, viewer_cues, viewer_hit,
+    viewer_metrics, viewer_mixed, viewer_rtl, viewer_wheel, visual_row, wrap, wrap_map,
 };
 #[path = "viewer_input/viewer_rows.rs"]
 mod viewer_rows;

@@ -8,8 +8,7 @@ use super::*;
 
 #[path = "storage/atomic.rs"]
 pub(crate) mod atomic;
-#[path = "insert/brackets.rs"]
-pub(crate) mod brackets;
+pub(crate) use crate::view::brackets;
 #[path = "storage/buffer.rs"]
 pub(crate) mod buffer;
 #[path = "storage/dirty.rs"]

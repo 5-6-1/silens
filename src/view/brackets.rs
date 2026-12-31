@@ -9,7 +9,7 @@
 //! per frame, and remembered. A row whose depth is not known yet paints its brackets in the
 //! syntax colours, which is what the reader sees anyway while the index fills in.
 
-use super::doc::Doc;
+use crate::doc_model::doc::Doc;
 
 /// How long a frame may spend extending the depth index.
 pub(crate) const BUDGET: std::time::Duration = std::time::Duration::from_millis(3);
