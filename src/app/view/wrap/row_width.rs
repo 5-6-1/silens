@@ -21,8 +21,8 @@
 //! column to a byte offset in logarithmic time, so the anchor is re-placed at the column the jump
 //! asked for and the window is measured from there.
 
-use super::doc::Doc;
 use super::wrap::Metrics;
+use crate::doc_model::doc::Doc;
 
 /// Characters per step. Small enough that the text drawn left of the viewport stays cheap
 /// (512 wide characters is under two screens), large enough that a 500 MB row needs only a

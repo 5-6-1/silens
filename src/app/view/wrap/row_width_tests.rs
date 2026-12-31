@@ -1,7 +1,7 @@
 //! One row's width table: the three questions it answers, each with its own case.
 
 use super::*;
-use crate::app::doc::Doc;
+use crate::doc_model::doc::Doc;
 
 const SIZE: f32 = 13.0;
 
