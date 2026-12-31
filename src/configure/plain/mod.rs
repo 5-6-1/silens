@@ -31,8 +31,8 @@ pub(crate) use crate::app::doc::multi;
 pub(crate) use crate::app::edit::range::Range;
 pub(crate) use crate::app::find::mapping::Mapping;
 pub(crate) use crate::app::ui::context_menu;
-pub(crate) use crate::app::view::{text_util, viewer, viewer_metrics, wrap_map};
 pub(crate) use crate::app::view::viewer_hit;
+pub(crate) use crate::app::view::{text_util, viewer, viewer_metrics, wrap_map};
 pub(crate) use crate::app::{
     auto_indent, auto_pair, coords, doc, job, viewer_cache, viewer_cues, viewer_settings,
     visual_width,

@@ -117,4 +117,31 @@ mod tests {
         };
         assert_eq!(classify(press), PointerGesture::PrimaryPress);
     }
+
+    #[test]
+    fn a_plain_click_without_a_drag_is_a_click() {
+        let frame = PointerFrame { clicked: true, ..PointerFrame::default() };
+        assert_eq!(classify(frame), PointerGesture::Click);
+        assert_eq!(classify(PointerFrame::default()), PointerGesture::None);
+    }
+
+    #[test]
+    fn a_held_button_keeps_the_probe_alive_until_release() {
+        let held = PointerFrame { requested: true, primary_down: true, ..PointerFrame::default() };
+        assert_eq!(classify(held), PointerGesture::PrimaryPress);
+        let released = PointerFrame { requested: true, ..PointerFrame::default() };
+        assert_eq!(classify(released), PointerGesture::Cancel);
+    }
+
+    #[test]
+    fn a_command_click_in_the_gutter_is_not_a_navigation_probe() {
+        let frame = PointerFrame {
+            command: true,
+            pressed: true,
+            primary_down: true,
+            over_text: false,
+            ..PointerFrame::default()
+        };
+        assert_eq!(classify(frame), PointerGesture::PrimaryPress);
+    }
 }
