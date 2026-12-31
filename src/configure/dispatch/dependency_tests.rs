@@ -89,6 +89,38 @@ fn the_shared_session_handle_does_not_return() {
     assert!(holders.is_empty(), "the temporary SharedSession alias returned: {holders:?}");
 }
 
+/// P0-9: the neutral viewer asks the shell to run input and nothing else. The old wide
+/// `ViewHooks` trait must not return, and the drawing it used to forward stays in `crate::view`.
+#[test]
+fn the_viewer_asks_the_shell_only_to_run_input() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    for gone in [
+        "src/view/view_hooks.rs",
+        "src/app/view/glide/viewer_caret.rs",
+        "src/app/view/render/viewer_lsp.rs",
+        "src/app/view/viewer_input/viewer_selection.rs",
+        "src/app/view/layout/view_snapshot.rs",
+    ] {
+        assert!(!root.join(gone).exists(), "{gone} came back; drawing belongs to crate::view");
+    }
+    let input = std::fs::read_to_string(root.join("src/view/view_input.rs")).unwrap();
+    assert!(input.contains("trait ViewInput"), "the one remaining hook is ViewInput");
+    assert!(!input.contains("ViewHooks"), "the wide ViewHooks trait came back");
+    assert_eq!(
+        input.matches("fn ").count(),
+        1,
+        "ViewInput must stay the single run_input hook: {input}"
+    );
+    for drawn in ["viewer_selection.rs", "viewer_caret.rs", "viewer_lsp.rs", "viewer_overlay.rs"] {
+        assert!(
+            root.join("src/view").join(drawn).is_file(),
+            "{drawn} must stay in crate::view, not move back under src/app"
+        );
+    }
+    let viewer = std::fs::read_to_string(root.join("src/view/viewer.rs")).unwrap();
+    assert!(!viewer.contains("ViewHooks"), "viewer still reaches the shell through ViewHooks");
+}
+
 fn collect_sources(dir: &std::path::Path, files: &mut Vec<std::path::PathBuf>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;

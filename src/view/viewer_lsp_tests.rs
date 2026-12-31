@@ -3,11 +3,11 @@
 
 use egui::{Context, FontId, RawInput, Rect, Shape, Vec2, pos2, vec2};
 
-use crate::app::doc::Doc;
-use crate::app::viewer::{self, ViewSettings};
-use crate::app::viewer_cache::RowCache;
-use crate::app::wrap_map::WrapMap;
+use crate::doc_model::doc::Doc;
 use crate::lsp::LspInlayHint;
+use crate::view::viewer::{self, ViewSettings};
+use crate::view::viewer_cache::RowCache;
+use crate::view::wrap_map::WrapMap;
 
 fn collect(shape: Shape, texts: &mut Vec<(egui::Pos2, Vec2, String)>) {
     match shape {

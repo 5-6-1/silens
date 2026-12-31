@@ -10,9 +10,9 @@ const DISPLAY: &[(&str, &str)] = &[
     ("viewer_cues.rs", include_str!("../../../../view/viewer_cues.rs")),
     ("viewer_input_frame.rs", include_str!("../../../../app/view/glide/viewer_input_frame.rs")),
     ("viewer_debug.rs", include_str!("../../../../view/viewer_debug.rs")),
-    ("viewer_selection.rs", include_str!("../../../../app/view/viewer_input/viewer_selection.rs")),
-    ("viewer_caret.rs", include_str!("../../../../app/view/glide/viewer_caret.rs")),
-    ("view_snapshot.rs", include_str!("../../../../app/view/layout/view_snapshot.rs")),
+    ("viewer_selection.rs", include_str!("../../../../view/viewer_selection.rs")),
+    ("viewer_caret.rs", include_str!("../../../../view/viewer_caret.rs")),
+    ("view_snapshot.rs", include_str!("../../../../view/view_snapshot.rs")),
 ];
 
 #[test]

@@ -17,7 +17,7 @@ mod view_settings_host;
 
 // Geometry lives in `crate::geometry`; these names stay so the view's own paths keep reading
 // short. A re-export, not a second definition.
-pub(crate) use crate::geometry::{coords, rows as geometry};
+pub(crate) use crate::geometry::rows as geometry;
 
 #[path = "render/links.rs"]
 pub(crate) mod links;
@@ -25,21 +25,12 @@ pub(crate) mod links;
 pub(crate) mod places;
 #[path = "render/render.rs"]
 pub(crate) mod render;
-#[path = "layout/view_snapshot.rs"]
-pub(crate) mod view_snapshot;
-#[path = "glide/viewer_caret.rs"]
-pub(crate) mod viewer_caret;
 #[path = "glide/viewer_input_frame.rs"]
 pub(crate) mod viewer_input_frame;
-#[path = "render/viewer_lsp.rs"]
-pub(crate) mod viewer_lsp;
 pub(crate) use crate::view::{
-    caret_blink, row_width, syntax_rows, text_util, viewer, viewer_anchor, viewer_cache,
-    viewer_cue_marks, viewer_cues, viewer_hit, viewer_metrics, viewer_mixed, viewer_rtl,
-    viewer_settings, viewer_xscroll, visual_row, wrap, wrap_hold, wrap_map,
+    caret_blink, row_width, syntax_rows, text_util, view_snapshot, viewer, viewer_cache,
+    viewer_hit, viewer_metrics, viewer_settings, wrap, wrap_hold, wrap_map,
 };
-#[path = "viewer_input/viewer_selection.rs"]
-pub(crate) mod viewer_selection;
 #[path = "layout/viewport_watch.rs"]
 pub(crate) mod viewport_watch;
 #[path = "layout/window_size.rs"]

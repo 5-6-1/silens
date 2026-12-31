@@ -293,7 +293,7 @@ mod tests {
                 let index = canvas.index_at(
                     ui,
                     &doc,
-                    crate::app::mapping::Mapping::new(Some(&map), None),
+                    crate::view::mapping::Mapping::new(Some(&map), None),
                     y,
                     canvas.gutter + 1.0,
                 );
@@ -322,7 +322,7 @@ mod tests {
             let index = canvas.index_at(
                 ui,
                 &doc,
-                crate::app::mapping::Mapping::plain(),
+                crate::view::mapping::Mapping::plain(),
                 canvas.screen_top + 2.0,
                 canvas.gutter + boundary + 0.5,
             );
@@ -340,7 +340,7 @@ mod tests {
             let index = canvas.index_at(
                 ui,
                 &doc,
-                crate::app::mapping::Mapping::plain(),
+                crate::view::mapping::Mapping::plain(),
                 y,
                 canvas.gutter + 1.0,
             );

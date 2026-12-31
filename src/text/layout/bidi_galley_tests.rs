@@ -103,7 +103,7 @@ fn drawn_runs_shape_each_run_from_its_own_logical_text() {
     let text = "אבג abc דהו";
     let mut parts = Vec::new();
     let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-        parts = crate::app::view::viewer_mixed::drawn_runs(
+        parts = crate::view::viewer_mixed::drawn_runs(
             ui,
             text,
             &FontId::monospace(14.0),

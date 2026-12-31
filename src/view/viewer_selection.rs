@@ -8,7 +8,10 @@
 
 use egui::{Color32, FontId, Painter, Rect, pos2};
 
-use super::doc::Doc;
+use crate::configure::plain::keys::helix_state;
+use crate::doc_model::doc::Doc;
+use crate::geometry::coords;
+
 use super::viewer_hit::Canvas;
 
 /// How many characters of a row a selection band will measure.
@@ -30,8 +33,8 @@ pub(crate) fn span(selected: (usize, usize), window: (usize, usize)) -> Option<(
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn draw(
     ui: &egui::Ui, painter: &Painter, doc: &Doc, canvas: &Canvas,
-    settings: &super::viewer_settings::ViewSettings<'_>, font: &FontId,
-    first: super::coords::Visual, last: super::coords::Visual,
+    settings: &super::viewer_settings::ViewSettings<'_>, font: &FontId, first: coords::Visual,
+    last: coords::Visual,
 ) {
     // A surface with no cursor of its own has no selection of its own either. The one selection
     // belongs to the page; a column beside it that read the same shared range painted that range
@@ -43,7 +46,7 @@ pub(crate) fn draw(
     // The one selection: in helix mode it comes from the translator's range, and only the plain
     // editor (which has no translator) falls back to the buffer's own. Reading the buffer's mirror
     // here is what let the band and the block come from two places.
-    let primary = match super::helix_state::frame_selection(settings.session.as_deref()) {
+    let primary = match helix_state::frame_selection(settings.session.as_deref()) {
         Some(sel) => (sel.primary.from(), sel.primary.to()),
         None => match doc.selection() {
             Some(found) => found,
@@ -60,17 +63,16 @@ pub(crate) fn draw(
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn draw_others(
     ui: &egui::Ui, painter: &Painter, doc: &Doc, canvas: &Canvas,
-    settings: &super::viewer_settings::ViewSettings<'_>, font: &FontId,
-    first: super::coords::Visual, last: super::coords::Visual,
+    settings: &super::viewer_settings::ViewSettings<'_>, font: &FontId, first: coords::Visual,
+    last: coords::Visual,
 ) {
     // Helix-mode selections plus the ordinary table's extra cursors: the same list the caret
     // layer draws, so a language rename shows a band at every occurrence it is editing.
-    let ranges: Vec<(usize, usize)> =
-        super::helix_state::frame_others(settings.session.as_deref(), doc)
-            .into_iter()
-            .map(|range| (range.from(), range.to()))
-            .filter(|(from, to)| to > from)
-            .collect();
+    let ranges: Vec<(usize, usize)> = helix_state::frame_others(settings.session.as_deref(), doc)
+        .into_iter()
+        .map(|range| (range.from(), range.to()))
+        .filter(|(from, to)| to > from)
+        .collect();
     if ranges.is_empty() {
         return;
     }
@@ -91,8 +93,8 @@ pub(crate) fn draw_others(
 #[allow(clippy::too_many_arguments)]
 fn bands(
     ui: &egui::Ui, painter: &Painter, doc: &Doc, canvas: &Canvas, map: super::mapping::Mapping<'_>,
-    font: &FontId, first: super::coords::Visual, last: super::coords::Visual,
-    ranges: &[(usize, usize)], colour: Color32,
+    font: &FontId, first: coords::Visual, last: coords::Visual, ranges: &[(usize, usize)],
+    colour: Color32,
 ) {
     for (from, to) in ranges.iter().copied() {
         bands_one(ui, painter, doc, canvas, map, font, first, last, (from, to), colour);
@@ -102,8 +104,8 @@ fn bands(
 #[allow(clippy::too_many_arguments)]
 fn bands_one(
     ui: &egui::Ui, painter: &Painter, doc: &Doc, canvas: &Canvas, map: super::mapping::Mapping<'_>,
-    font: &FontId, first: super::coords::Visual, last: super::coords::Visual,
-    (from, to): (usize, usize), colour: Color32,
+    font: &FontId, first: coords::Visual, last: coords::Visual, (from, to): (usize, usize),
+    colour: Color32,
 ) {
     let (start_row, start_column) = doc.line_col(from);
     let (end_row, end_column) = doc.line_col(to);
@@ -191,7 +193,7 @@ fn bands_one(
         if x2 <= x1 {
             continue;
         }
-        let y = canvas.row_y(super::coords::Visual::of(visual));
+        let y = canvas.row_y(coords::Visual::of(visual));
         painter.rect_filled(
             Rect::from_min_max(pos2(x1, y), pos2(x2, y + canvas.row_h)),
             0.0,

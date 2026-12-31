@@ -6,7 +6,7 @@
 use egui::pos2;
 
 use super::text_util::{gutter_width, visible_rows};
-use super::view_hooks::ViewHooks;
+use super::view_input::ViewInput;
 use super::viewer_cue_marks as marks;
 use super::viewer_cues::CueSettings;
 use crate::doc_model::doc::Doc;
@@ -148,7 +148,11 @@ pub(crate) fn view(
     let long = if accept_input {
         let outcome = settings.run_input(ui, doc, id, &input_canvas, follow, metrics);
         changed = outcome.changed;
-        scroll = outcome.scroll + settings.take_scroll_rows(row_h);
+        scroll = outcome.scroll
+            + settings
+                .session
+                .as_deref_mut()
+                .map_or(0.0, |session| crate::configure::viewer_scroll::take(session, row_h));
         menu = outcome.menu;
         outcome.long
     } else {
@@ -178,7 +182,10 @@ pub(crate) fn view(
             viewport_h,
             row_h,
             max_offset,
-            centre: settings.take_centre(ui.ctx()),
+            centre: settings
+                .session
+                .as_deref_mut()
+                .is_some_and(crate::configure::plain::keys::helix_centre::take),
         },
         doc,
         settings.mapping(),
@@ -228,7 +235,7 @@ pub(crate) fn view(
     canvas.x_offset = (canvas.x_offset + push * 0.01).clamp(0.0, max_x);
     // The horizontal scroll is decided here, before a single row is drawn.
     if follow {
-        canvas.x_offset = settings.hscroll(ui, doc, caret, &canvas, max_x);
+        canvas.x_offset = super::viewer_caret::hscroll(ui, doc, settings, caret, &canvas, max_x);
     }
     let window_px = long.map_or(0.0, |(_, _, _, px)| px);
     let wide_chars = super::viewer_xscroll::window_chars(
@@ -264,7 +271,7 @@ pub(crate) fn view(
     // Selection band next, so the text draws over it. It runs character by character, so
     // selecting a few characters of a long row shows a few characters.
     crate::timing("before selection");
-    settings.draw_selection(ui, &painter, doc, &canvas, &font, first, last);
+    super::viewer_selection::draw(ui, &painter, doc, &canvas, settings, &font, first, last);
     marks::draw_matches(ui, &painter, doc, &canvas, settings, first, last);
 
     {
@@ -284,31 +291,8 @@ pub(crate) fn view(
         metrics,
         long,
     });
-    settings.draw_overlays(ui, &painter, doc, &canvas, first, last);
-    if settings.editable {
-        marks::indent_guides(ui, &painter, doc, &canvas, &font, first, last, settings);
-    }
-    // What this frame put on the rows, for `--cmd view` to read back: the same mapping and the
-    // same ranges the painters above used, so a script can assert the screen instead of the model.
-    let snapshot = settings.capture_snapshot(ui, doc, &canvas, first, last);
-    // The completion list hangs under the caret's row: it is about what is not in the document
-    // yet, so it floats instead of pushing rows around while it is open.
-    let caret_anchor = settings.caret_anchor(ui, doc, &canvas, &font);
-    settings.paint_completion(ui, caret_anchor, &canvas);
-    // Labels last, so a jump's badges sit over the text they name.
-    settings.paint_helix_label(ui, &painter, doc, &font, &canvas, long);
-    settings.paint_caret(ui, &painter, doc, long, &canvas, &font);
-
-    marks::composition_underline(
-        ui,
-        &painter,
-        doc,
-        &canvas,
-        &font,
-        settings,
-        first,
-        last,
-        settings.palette.accent,
+    let (snapshot, caret_anchor) = super::viewer_overlay::paint(
+        ui, &painter, doc, &canvas, settings, &font, first, last, long,
     );
 
     {

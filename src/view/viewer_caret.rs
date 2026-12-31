@@ -4,7 +4,10 @@
 //! separate module places it through the shared geometry (`geometry::rows::row_y` and
 //! `Place::row_y`).
 
-use super::doc::Doc;
+use crate::configure::plain::keys::helix_state;
+use crate::doc_model::doc::Doc;
+use crate::geometry::coords;
+
 use super::viewer_cues::caret_x;
 
 /// Draw the caret.
@@ -22,8 +25,7 @@ pub(crate) fn hscroll(
     if settings.wrap_enabled {
         return x_offset;
     }
-    let at =
-        super::helix_state::frame_caret(settings.session.as_deref(), doc).max(caret.min(doc.len()));
+    let at = helix_state::frame_caret(settings.session.as_deref(), doc).max(caret.min(doc.len()));
     let wanted = caret_x(
         ui,
         doc,
@@ -47,7 +49,7 @@ pub(crate) fn caret(
     // and there is no special case for linewise ranges. The helix range is the only thing that
     // knows the direction, so ask it — reading the document's own selection back lost the
     // direction (`sync` mirrors a reverse range in document order) and put the block one cell off.
-    let cursor = super::helix_state::frame_caret(settings.session.as_deref(), doc);
+    let cursor = helix_state::frame_caret(settings.session.as_deref(), doc);
     let (line, column) = doc.line_col(cursor);
     let origin = super::viewer_cues::Origin { gutter: place.gutter, x_offset: place.x_offset };
     let x = caret_x(ui, doc, cursor, settings, long, origin, font);
@@ -83,11 +85,11 @@ pub(crate) fn caret(
     if settings.caret && lit {
         let visual = settings.mapping().visual_of_doc(
             doc,
-            super::coords::Row::of(line),
-            super::coords::Column::of(column),
+            coords::Row::of(line),
+            coords::Column::of(column),
         );
         let y = place.row_y(visual);
-        let block = super::helix_state::frame_block_caret(settings.session.as_deref());
+        let block = helix_state::frame_block_caret(settings.session.as_deref());
         let next = doc.next_char(cursor);
         let glyph = if next == cursor {
             0.0
@@ -118,13 +120,13 @@ pub(crate) fn caret(
         }
         // The extra selections `C` and `s` make are real: hx draws one block per range, so the
         // reader can see how many cursors a command will act on.
-        for range in super::helix_state::frame_others(settings.session.as_deref(), doc) {
+        for range in helix_state::frame_others(settings.session.as_deref(), doc) {
             let at = range.cursor(doc);
             let (line, column) = doc.line_col(at);
             let visual = settings.mapping().visual_of_doc(
                 doc,
-                super::coords::Row::of(line),
-                super::coords::Column::of(column),
+                coords::Row::of(line),
+                coords::Column::of(column),
             );
             let y = place.row_y(visual);
             // The same measurement the primary uses: a prefix's own total width drifts from where
@@ -162,8 +164,8 @@ mod caret_tests {
             row_h: 19.5,
             font_size: 13.0,
             font: egui::FontId::monospace(13.0),
-            first: super::super::coords::Visual::of(first),
-            last: super::super::coords::Visual::of(first),
+            first: crate::geometry::coords::Visual::of(first),
+            last: crate::geometry::coords::Visual::of(first),
             screen_top: clip.top(),
             top_pad: 6.0,
             offset,
@@ -183,12 +185,12 @@ mod caret_tests {
         {
             let place = place(first, offset);
             for row in first..first + 20 {
-                let block = place.row_y(super::super::coords::Visual::of(row));
+                let block = place.row_y(crate::geometry::coords::Visual::of(row));
                 let band = crate::geometry::rows::row_y(
                     place.clip.top(),
                     6.0,
                     place.first,
-                    super::super::coords::Visual::of(row),
+                    crate::geometry::coords::Visual::of(row),
                     place.row_h,
                     offset,
                 );

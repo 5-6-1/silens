@@ -5,10 +5,10 @@ use egui::{Color32, Context, FontId, Pos2, RawInput, Rect, Vec2, pos2, vec2};
 
 use super::super::folds::Folds;
 use crate::app::doc::Doc;
-use crate::app::mapping::Mapping;
 use crate::app::viewer::{self, ViewSettings};
 use crate::app::viewer_cache::RowCache;
 use crate::app::wrap_map::WrapMap;
+use crate::view::mapping::Mapping;
 
 #[derive(Default)]
 struct Shot {
@@ -331,7 +331,8 @@ fn a_cue_window_is_the_same_cells_as_the_shared_row_layout() {
     let canvas = click_canvas(map.total());
     let chunk = 1;
     let line = crate::view::viewer_cue_span::row_text(&doc, &canvas, 0, chunk, Some(&map));
-    let layout = super::visual_row::VisualLayout::new(&doc, Some(&map), map.metrics(), usize::MAX);
+    let layout =
+        crate::view::visual_row::VisualLayout::new(&doc, Some(&map), map.metrics(), usize::MAX);
     let cells = layout.cells(&line.text, chunk);
     assert_eq!(line.window, (cells.first.get(), cells.end.get()));
     assert!(line.window.0 > 0 && line.window.1 > line.window.0, "{:?}", line.window);

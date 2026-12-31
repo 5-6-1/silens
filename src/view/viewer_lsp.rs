@@ -7,11 +7,11 @@ use std::collections::BTreeMap;
 
 use egui::{Color32, FontId, Painter, Pos2, Shape, Stroke, Ui, pos2};
 
-use super::coords::Visual;
-use super::doc::Doc;
 use super::viewer::ViewSettings;
 use super::viewer_cue_marks::make_layout;
 use super::viewer_hit::Canvas;
+use crate::doc_model::doc::Doc;
+use crate::geometry::coords::Visual;
 use crate::lsp::LspInlayHint;
 use crate::view::viewer_cue_span::{RowText, columns_x, row_text};
 
@@ -94,7 +94,7 @@ pub(crate) fn draw_diagnostics(
 /// Draw every language-server decoration over the rows: diagnostics first, then annotations.
 pub(crate) fn draw_overlays(
     ui: &egui::Ui, painter: &egui::Painter, doc: &Doc, canvas: &Canvas,
-    settings: &ViewSettings<'_>, first: super::coords::Visual, last: super::coords::Visual,
+    settings: &ViewSettings<'_>, first: Visual, last: Visual,
 ) {
     draw_diagnostics(ui, painter, doc, canvas, settings, first, last);
     draw_inlays(ui, painter, doc, canvas, settings, first, last);
