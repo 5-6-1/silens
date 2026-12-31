@@ -165,3 +165,79 @@ fn a_pressed_pointer_is_a_pointer_fact() {
     output.textures_delta.clear();
     assert!(pressed, "rename and snippets end when the pointer goes down");
 }
+
+#[test]
+fn a_claim_is_visible_to_the_next_layer_reading_the_facts() {
+    let ctx = Context::default();
+    let (mut held, mut typed) = (true, true);
+    let mut output = ctx.run_ui(
+        egui::RawInput {
+            events: vec![key(Key::F12), Event::Cut, Event::Text("a".to_owned())],
+            ..Default::default()
+        },
+        |_| {
+            let input = InputFacts::capture(&ctx);
+            input.consume(Key::F12);
+            input.drop_cut();
+            input.swallow_editing();
+            held = input.pressed(Key::F12);
+            typed = input.has_typed();
+            assert!(input.events().is_empty(), "the facts show what is left: {:?}", input.events());
+        },
+    );
+    output.textures_delta.clear();
+    assert!(!held, "a consumed key is gone for the next layer reading the facts");
+    assert!(!typed, "swallowed text is gone for the next layer reading the facts");
+}
+
+#[test]
+fn a_read_only_page_swallows_typing_and_navigation_keys() {
+    let left = after_events(
+        vec![
+            key(Key::Enter),
+            key(Key::Backspace),
+            Event::Text("x".to_owned()),
+            key(Key::Tab),
+            Event::Copy,
+        ],
+        |input| assert!(input.swallow_read_only_typing()),
+    );
+    assert!(left.iter().all(|event| matches!(event, Event::Copy)), "only copy survives: {left:?}");
+    let left = after_events(vec![key(Key::ArrowDown)], |input| {
+        assert!(
+            !input.swallow_read_only_typing(),
+            "arrows still move the caret on a read-only page"
+        );
+    });
+    assert_eq!(left.len(), 1);
+}
+
+#[test]
+fn a_formatting_chord_removes_its_key_and_typed_character() {
+    let chord = Event::Key {
+        key: Key::B,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::COMMAND,
+    };
+    let left = after_events(
+        vec![
+            Event::ModifiersChanged(Modifiers::COMMAND),
+            chord,
+            Event::Text("b".to_owned()),
+            key(Key::Enter),
+        ],
+        |input| {
+            assert!(input.consume_chord(Modifiers::COMMAND, Key::B));
+            assert!(!input.pressed(Key::B), "the snapshot follows the claim");
+            assert!(!input.has_typed(), "the typed character goes with the chord");
+            assert!(!input.consume_chord(Modifiers::COMMAND, Key::B), "a chord is claimed once");
+        },
+    );
+    assert!(
+        left.iter().all(|event| !matches!(event, Event::Text(_) | Event::Key { key: Key::B, .. })),
+        "the chord and its typed character are gone: {left:?}"
+    );
+    assert!(left.iter().any(|event| matches!(event, Event::Key { key: Key::Enter, .. })));
+}

@@ -68,7 +68,8 @@ pub trait Render {
     /// the commands they stand for. `selection` is the active editor's selected text. `None`
     /// means no chord fired; `Some` with an empty list means the renderer consumed a chord itself.
     fn take_chords(
-        &mut self, _ctx: &egui::Context, _selection: &str, _editable: bool,
+        &mut self, _ctx: &egui::Context, _input: &crate::configure::input_facts::InputFacts<'_>,
+        _selection: &str, _editable: bool,
     ) -> Option<Vec<Command>> {
         None
     }

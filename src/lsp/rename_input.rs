@@ -48,7 +48,7 @@ pub(crate) fn handle_keys(
         cancel(app, lsp, ctx);
         return false;
     }
-    let Actions { ops, cancel: escape, confirm: enter } = actions(input.events());
+    let Actions { ops, cancel: escape, confirm: enter } = actions(&input.events());
     input.swallow_rename();
     if escape {
         cancel(app, lsp, ctx);

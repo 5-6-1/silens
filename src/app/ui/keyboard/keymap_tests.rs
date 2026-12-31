@@ -66,7 +66,7 @@ fn a_replaced_default_no_longer_leaks_through_egui() {
     let ctrl_c = egui::Modifiers { command: true, ..egui::Modifiers::NONE };
     let ctx =
         context(vec![egui::Event::Copy, key(egui::Key::C, ctrl_c), key(egui::Key::K, ctrl_c)]);
-    app.suppress_overridden_defaults(&ctx);
+    app.suppress_overridden_defaults(&InputFacts::capture(&ctx));
     ctx.input(|input| {
         assert!(!input.events.iter().any(|event| matches!(event, egui::Event::Copy)));
         assert!(
@@ -91,6 +91,6 @@ fn swapped_shortcuts_keep_each_other_running() {
     app.settings.keys.insert("undo".to_owned(), "ctrl+s".to_owned());
     let ctrl = egui::Modifiers { command: true, ..egui::Modifiers::NONE };
     let ctx = context(vec![key(egui::Key::S, ctrl), key(egui::Key::Z, ctrl)]);
-    app.suppress_overridden_defaults(&ctx);
+    app.suppress_overridden_defaults(&InputFacts::capture(&ctx));
     ctx.input(|input| assert_eq!(input.events.len(), 2));
 }

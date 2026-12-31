@@ -40,11 +40,10 @@ pub(crate) fn handle_keys(
         finish(app, lsp);
         return false;
     }
-    let events = input.events();
     let mut ops = Vec::new();
     let mut escape = false;
     let mut pass_through = false;
-    for event in events {
+    for event in input.events().iter() {
         match event {
             Event::Text(text) => {
                 let clean = sanitize(text);

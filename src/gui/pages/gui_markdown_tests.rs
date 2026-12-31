@@ -48,7 +48,8 @@ pub(crate) fn frame(
         ..Default::default()
     };
     crate::test_frame::run(ctx, input, |ui| {
-        app.handle_keys(ui.ctx());
+        let facts = crate::configure::input_facts::InputFacts::capture(ui.ctx());
+        app.handle_keys(ui.ctx(), &facts);
         app.viewer_body(ui, true);
     })
 }

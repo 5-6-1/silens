@@ -78,6 +78,9 @@ fn an_empty_window_survives_its_window_chords() {
             }],
             ..Default::default()
         };
-        let _ = crate::test_frame::run(&ctx, input, |ui| app.handle_keys(ui.ctx()));
+        let _ = crate::test_frame::run(&ctx, input, |ui| {
+            let facts = crate::configure::input_facts::InputFacts::capture(ui.ctx());
+            app.handle_keys(ui.ctx(), &facts);
+        });
     }
 }

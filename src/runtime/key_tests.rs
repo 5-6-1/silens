@@ -40,6 +40,11 @@ fn press(ctx: &egui::Context, key: egui::Key, command: bool, shift: bool) {
     });
 }
 
+fn handle_keys(app: &mut crate::App, ctx: &egui::Context) {
+    let input = crate::configure::input_facts::InputFacts::capture(ctx);
+    app.handle_keys(ctx, &input);
+}
+
 /// Let the hash worker settle the modified mark, as a frame would.
 fn settle(app: &mut crate::App) {
     for _ in 0..200 {
@@ -56,7 +61,7 @@ fn ctrl_z_undoes_the_document_and_clears_the_mark() {
     assert!(app.state[0].edit.dirty, "the insert marked the tab");
     let ctx = egui::Context::default();
     press(&ctx, egui::Key::Z, true, false);
-    app.handle_keys(&ctx);
+    handle_keys(&mut app, &ctx);
     settle(&mut app);
     let text = app.state[0].edit.editor.as_ref().expect("model").text();
     assert_eq!(text, "alpha\nbeta\n", "the document itself went back");
@@ -68,12 +73,12 @@ fn ctrl_shift_z_puts_the_edit_back() {
     let mut app = app_with_one_edited_tab();
     let ctx = egui::Context::default();
     press(&ctx, egui::Key::Z, true, false);
-    app.handle_keys(&ctx);
+    handle_keys(&mut app, &ctx);
     settle(&mut app);
     assert!(!app.state[0].edit.dirty);
     let ctx = egui::Context::default();
     press(&ctx, egui::Key::Z, true, true);
-    app.handle_keys(&ctx);
+    handle_keys(&mut app, &ctx);
     assert_eq!(app.state[0].edit.editor.as_ref().expect("model").text(), "Zalpha\nbeta\n");
     assert!(app.state[0].edit.dirty, "a redo is a modification again");
 }
@@ -87,7 +92,7 @@ fn ctrl_z_walks_back_through_a_saved_file() {
     app.state[0].edit.dirty = false;
     let ctx = egui::Context::default();
     press(&ctx, egui::Key::Z, true, false);
-    app.handle_keys(&ctx);
+    handle_keys(&mut app, &ctx);
     settle(&mut app);
     let text = app.state[0].edit.editor.as_ref().expect("model").text();
     assert_eq!(text, "alpha\nbeta\n", "the save must not cut the history");
@@ -114,7 +119,7 @@ fn a_key_the_reader_bound_runs_the_action_it_names() {
     assert!(app.state[0].view.folds.is_empty(), "nothing is folded to begin with");
     let ctx = egui::Context::default();
     press(&ctx, egui::Key::F, true, true);
-    app.handle_keys(&ctx);
+    handle_keys(&mut app, &ctx);
     assert!(!app.state[0].view.folds.is_empty(), "the bound key folded the block at the caret");
 }
 
@@ -147,6 +152,6 @@ fn an_extra_chord_in_a_written_list_runs_the_action() {
     press(&ctx, egui::Key::F, true, false);
     // `press` is Ctrl-only; add Alt for the second chord.
     ctx.input_mut(|input| input.modifiers.alt = true);
-    app.handle_keys(&ctx);
+    handle_keys(&mut app, &ctx);
     assert!(!app.state[0].view.folds.is_empty(), "the second listed chord runs the action");
 }

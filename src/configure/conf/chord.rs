@@ -33,8 +33,8 @@ impl Chord {
         Some(chord)
     }
 
-    pub(crate) fn pressed(&self, ctx: &egui::Context) -> bool {
-        ctx.input(|input| self.matches(&input.modifiers, self.key) && input.key_pressed(self.key))
+    pub(crate) fn pressed(&self, input: &crate::configure::input_facts::InputFacts<'_>) -> bool {
+        self.matches(&input.modifiers(), self.key) && input.pressed(self.key)
     }
 
     pub(crate) fn matches(&self, modifiers: &egui::Modifiers, key: egui::Key) -> bool {

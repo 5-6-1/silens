@@ -233,6 +233,15 @@ fn language_input_layers_read_the_shared_input_facts() {
     let facts = std::fs::read_to_string(root.join("src/configure/input_facts.rs")).unwrap();
     assert!(facts.contains("pub(crate) struct InputFacts"), "InputFacts lives in configure");
     assert!(facts.contains("pub(crate) fn capture("), "InputFacts is captured once per frame");
+    assert!(
+        facts.contains("events: RefCell<Vec<Event>>")
+            && facts.contains("pub(crate) fn retain(&self, keep: impl Fn(&Event) -> bool)"),
+        "the retained snapshot follows every claim the facts apply to the context"
+    );
+    assert!(
+        facts.contains("pub(crate) fn wants_keyboard(&self)"),
+        "the shell's focus question is part of the shared facts"
+    );
     for path in [
         "src/lsp/mod.rs",
         "src/lsp/ui.rs",
@@ -240,6 +249,12 @@ fn language_input_layers_read_the_shared_input_facts() {
         "src/lsp/rename.rs",
         "src/lsp/rename_input.rs",
         "src/lsp/snippet_keys.rs",
+        "src/app/ui/keyboard/keyboard.rs",
+        "src/app/ui/keyboard/keymap.rs",
+        "src/app/ui/keyboard/keys_find.rs",
+        "src/app/ui/tabs/tab_keys.rs",
+        "src/configure/markdown/inline/side_chords.rs",
+        "src/configure/conf/chord.rs",
     ] {
         let source = std::fs::read_to_string(root.join(path)).unwrap();
         for banned in [".input(|", ".input_mut(|", "ctx.text_edit_focused("] {
@@ -264,5 +279,29 @@ fn language_input_layers_read_the_shared_input_facts() {
     assert!(
         keyboard.contains("crate::lsp::ui::handle_keys(self, ctx, &input)"),
         "the language layer consumes the same facts before the shell"
+    );
+    assert!(
+        keyboard.contains("self.handle_keys(ctx, &input)"),
+        "the shell's key layer consumes the same facts"
+    );
+    for call in [
+        "self.suppress_overridden_defaults(input)",
+        "self.apply_custom_keys(ctx, input)",
+        "self.format_chords(ctx, input)",
+        "self.tab_key(ctx, input)",
+        "self.find_keys(ctx, input)",
+        "self.folder_keys(input)",
+    ] {
+        assert!(
+            keyboard.contains(call),
+            "the document key table does not hand over the facts: {call}"
+        );
+    }
+    let chord = std::fs::read_to_string(root.join("src/configure/conf/chord.rs")).unwrap();
+    assert!(
+        chord.contains(
+            "pub(crate) fn pressed(&self, input: &crate::configure::input_facts::InputFacts<'_>)"
+        ),
+        "a binding matches against the shared facts, not egui's raw input"
     );
 }

@@ -56,8 +56,11 @@ impl MarkdownRender {
 }
 
 impl Render for MarkdownRender {
-    fn take_chords(&mut self, ctx: &egui::Context, sel: &str, edit: bool) -> Option<Vec<Command>> {
-        self.chord_commands(ctx, sel, edit)
+    fn take_chords(
+        &mut self, ctx: &egui::Context, input: &crate::configure::input_facts::InputFacts<'_>,
+        sel: &str, edit: bool,
+    ) -> Option<Vec<Command>> {
+        self.chord_commands(ctx, input, sel, edit)
     }
 
     /// A command changed the file, so the page owes the reader a new projection of it.

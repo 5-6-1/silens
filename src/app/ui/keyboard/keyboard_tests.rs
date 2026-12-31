@@ -12,7 +12,10 @@ fn ctrl_key(ctx: &egui::Context, app: &mut App, key: egui::Key) {
         ],
         ..Default::default()
     };
-    let _ = crate::test_frame::run(ctx, input, |ui| app.handle_keys(ui.ctx()));
+    let _ = crate::test_frame::run(ctx, input, |ui| {
+        let input = crate::configure::input_facts::InputFacts::capture(ui.ctx());
+        app.handle_keys(ui.ctx(), &input);
+    });
 }
 
 #[test]

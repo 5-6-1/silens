@@ -9,12 +9,13 @@
 //! caret jumped to the end of the line: the text under it had been thrown away and put back.
 
 use crate::configure::Mode;
+use crate::configure::input_facts::InputFacts;
 
 impl crate::App {
     /// Tab in the plain editor: indent, or swallow the key in a non-editable view.
-    pub(crate) fn tab_key(&mut self, ctx: &egui::Context) {
-        let (command, shift) = ctx.input(|input| (input.modifiers.command, input.modifiers.shift));
-        if command || !ctx.input(|input| input.key_pressed(egui::Key::Tab)) {
+    pub(crate) fn tab_key(&mut self, ctx: &egui::Context, input: &InputFacts<'_>) {
+        let (command, shift) = (input.modifiers().command, input.modifiers().shift);
+        if command || !input.pressed(egui::Key::Tab) {
             return;
         }
         // A surface that renders the file *and* edits it is a page of its own: it takes Tab where
@@ -42,11 +43,8 @@ impl crate::App {
             .map(super::helix_run::current_mode)
         {
             if mode != super::helix::Mode::Insert {
-                ctx.input_mut(|input| {
-                    input.events.retain(|event| {
-                        !matches!(event, egui::Event::Key { key: egui::Key::Tab, .. })
-                    })
-                });
+                input
+                    .retain(|event| !matches!(event, egui::Event::Key { key: egui::Key::Tab, .. }));
             }
             return;
         }
@@ -58,11 +56,9 @@ impl crate::App {
             // An editable page draws the file itself and answers keys from the caret it shows.
             Mode::View if edits => {}
             // A view has nothing to indent, and nothing past this point may see the key.
-            Mode::View => ctx.input_mut(|input| {
-                input
-                    .events
-                    .retain(|event| !matches!(event, egui::Event::Key { key: egui::Key::Tab, .. }))
-            }),
+            Mode::View => {
+                input.retain(|event| !matches!(event, egui::Event::Key { key: egui::Key::Tab, .. }))
+            }
             _ => {}
         }
     }

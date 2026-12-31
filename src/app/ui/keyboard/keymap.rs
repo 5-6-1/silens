@@ -4,6 +4,7 @@
 //! complete trigger set: it replaces the defaults instead of adding to them. `none` unbinds it.
 
 pub(crate) use crate::configure::conf::chord::Chord;
+use crate::configure::input_facts::InputFacts;
 use crate::{Action, App, i18n};
 
 /// One action the settings file can name, with its menu label and the keys the app already
@@ -144,11 +145,13 @@ impl App {
     /// Run the first binding the keyboard matches. Returns whether one fired.
     ///
     /// Called before the built-in shortcuts, so a binding always wins the key it names.
-    pub(crate) fn apply_custom_keys(&mut self, ctx: &egui::Context) -> bool {
+    pub(crate) fn apply_custom_keys(
+        &mut self, ctx: &egui::Context, input: &InputFacts<'_>,
+    ) -> bool {
         if self.settings.keys.is_empty() {
             return false;
         }
-        let typing = ctx.egui_wants_keyboard_input();
+        let typing = input.wants_keyboard();
         for binding in BINDABLE {
             let Some(written) = self.settings.keys.get(binding.name) else {
                 continue;
@@ -158,7 +161,7 @@ impl App {
                 if typing && !chord.allowed_while_typing() {
                     return false;
                 }
-                chord.pressed(ctx)
+                chord.pressed(input)
             }) && let Some(action) = action_named(binding.name)
             {
                 self.apply(action, ctx);
@@ -170,7 +173,7 @@ impl App {
 
     /// Drop the old default events of every action whose list was replaced. Otherwise egui's
     /// text widget would still copy on Ctrl+C or select all on Ctrl+A behind the new binding.
-    pub(crate) fn suppress_overridden_defaults(&self, ctx: &egui::Context) {
+    pub(crate) fn suppress_overridden_defaults(&self, input: &InputFacts<'_>) {
         if self.settings.keys.is_empty() {
             return;
         }
@@ -204,15 +207,13 @@ impl App {
                     .filter(|chord| !claimed.contains(chord)),
             );
         }
-        ctx.input_mut(|input| {
-            input.events.retain(|event| match event {
-                egui::Event::Key { key, pressed: true, modifiers, .. } => {
-                    !stale.iter().any(|chord| chord.matches(modifiers, *key))
-                }
-                egui::Event::Copy => !copy,
-                egui::Event::Cut => !cut,
-                _ => true,
-            });
+        input.retain(|event| match event {
+            egui::Event::Key { key, pressed: true, modifiers, .. } => {
+                !stale.iter().any(|chord| chord.matches(modifiers, *key))
+            }
+            egui::Event::Copy => !copy,
+            egui::Event::Cut => !cut,
+            _ => true,
         });
     }
 }

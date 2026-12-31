@@ -51,7 +51,10 @@ fn the_first_keystrokes_land_in_the_query() {
     let ctx = egui::Context::default();
     let input =
         egui::RawInput { events: vec![egui::Event::Text("ab".to_owned())], ..Default::default() };
-    let _ = crate::test_frame::run(&ctx, input, |ui| app.handle_keys(ui.ctx()));
+    let _ = crate::test_frame::run(&ctx, input, |ui| {
+        let facts = crate::configure::input_facts::InputFacts::capture(ui.ctx());
+        app.handle_keys(ui.ctx(), &facts);
+    });
     assert_eq!(app.quick.as_ref().expect("still open").query, "ab", "the query takes them");
     assert_eq!(
         app.state[0].edit.editor.as_ref().expect("an editor").text().as_ref(),
@@ -150,7 +153,8 @@ fn a_query_filters_the_palette_and_enter_opens_the_match() {
         ..Default::default()
     };
     let _ = crate::test_frame::run(&ctx, typing, |ui| {
-        app.handle_keys(ui.ctx());
+        let facts = crate::configure::input_facts::InputFacts::capture(ui.ctx());
+        app.handle_keys(ui.ctx(), &facts);
         app.quick_open_overlay(ui.ctx());
     });
     assert_eq!(app.quick.as_ref().expect("still open").query, "beta");
@@ -168,7 +172,8 @@ fn a_query_filters_the_palette_and_enter_opens_the_match() {
         ..Default::default()
     };
     let _ = crate::test_frame::run(&ctx, enter, |ui| {
-        app.handle_keys(ui.ctx());
+        let facts = crate::configure::input_facts::InputFacts::capture(ui.ctx());
+        app.handle_keys(ui.ctx(), &facts);
         app.quick_open_overlay(ui.ctx());
     });
     assert!(app.quick.is_none(), "the palette closes on Enter");

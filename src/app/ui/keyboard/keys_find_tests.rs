@@ -1,5 +1,6 @@
 //! The find bar's own keys: Esc closes it, Enter steps matches only from its field.
 
+use crate::configure::input_facts::InputFacts;
 use egui::{Event, Modifiers};
 
 /// Run one frame with `events` and call `step` inside it, which is the only place input is live.
@@ -18,7 +19,10 @@ fn key(key: egui::Key) -> Event {
 fn escape_closes_the_find_bar() {
     let mut app = crate::App::new();
     app.find.open = true;
-    frame(vec![key(egui::Key::Escape)], |ctx| app.find_keys(ctx));
+    frame(vec![key(egui::Key::Escape)], |ctx| {
+        let input = InputFacts::capture(ctx);
+        app.find_keys(ctx, &input);
+    });
     assert!(!app.find.open, "Esc closes it");
 }
 
@@ -30,7 +34,8 @@ fn enter_without_the_field_focus_steps_nothing() {
     let mut asked = 0;
     frame(vec![key(egui::Key::Enter)], |ctx| {
         asked = app.find.current;
-        app.find_keys(ctx);
+        let input = InputFacts::capture(ctx);
+        app.find_keys(ctx, &input);
     });
     assert!(app.find.open, "Enter does not close the bar");
     assert_eq!(app.find.current, asked, "and it steps no match");
@@ -42,6 +47,8 @@ fn folder_keys_ignore_a_document() {
     let mut app = crate::App::new();
     app.tabs.push(crate::Document::untitled());
     app.state.push(crate::TabState::default());
-    frame(vec![key(egui::Key::ArrowDown)], |ctx| app.folder_keys(ctx));
+    frame(vec![key(egui::Key::ArrowDown)], |ctx| {
+        app.folder_keys(&InputFacts::capture(ctx));
+    });
     assert_eq!(app.tabs.len(), 1, "an arrow in a document opens nothing");
 }

@@ -82,7 +82,9 @@ fn enter_opens_the_selected_archive_member() {
         modifiers: egui::Modifiers::NONE,
     };
     let input = egui::RawInput { events: vec![enter], ..Default::default() };
-    let _ = crate::test_frame::run(&ctx, input, |ui| app.folder_keys(ui.ctx()));
+    let _ = crate::test_frame::run(&ctx, input, |ui| {
+        app.folder_keys(&crate::configure::input_facts::InputFacts::capture(ui.ctx()));
+    });
     assert_eq!(app.tabs.len(), 2, "Enter must walk into the selected member");
     assert_eq!(app.tabs[1].name(), "notes.txt");
 }
