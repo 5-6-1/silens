@@ -69,6 +69,11 @@ pub(crate) struct TabFile {
     /// Parameters this tab gets from `rule.<suffix>.*`; they belong to the file kind, not to the
     /// configuration, so they live here and never in the shared table.
     pub(crate) values: Option<configure::ParameterValues>,
+    /// One private parameter table per configuration this tab has used, keyed by configuration
+    /// index. The table is taken when the instance is created so template edits never reach an
+    /// existing tab; it outlives the instance itself, so switching back restores the tab's own
+    /// values instead of copying the current template again.
+    pub(crate) parameters: std::collections::HashMap<usize, configure::ParameterValues>,
 }
 
 /// Why the shell refuses input regardless of what the configuration's parameters say.

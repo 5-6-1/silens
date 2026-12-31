@@ -23,6 +23,12 @@ impl App {
             if let Some(value) = state.file.values.as_ref().and_then(|values| values.number(key)) {
                 return Some(value);
             }
+            let config = self.resolved_config_for(self.active);
+            if let Some(value) =
+                state.file.parameters.get(&config).and_then(|values| values.number(key))
+            {
+                return Some(value);
+            }
             if let Some(value) =
                 state.instance.as_ref().and_then(|instance| instance.values.number(key))
             {
@@ -38,8 +44,13 @@ impl App {
         let mut values = self
             .state
             .get(index)
-            .and_then(|state| state.instance.as_ref())
-            .map(|instance| instance.values.clone())
+            .and_then(|state| state.file.parameters.get(&config).cloned())
+            .or_else(|| {
+                self.state
+                    .get(index)
+                    .and_then(|state| state.instance.as_ref())
+                    .map(|instance| instance.values.clone())
+            })
             .or_else(|| self.config_values.get(config).cloned())
             .unwrap_or_default();
         if let Some(rule) = self.state.get(index).and_then(|state| state.file.values.as_ref()) {
@@ -81,6 +92,7 @@ impl App {
             if let Some(instance) = state.instance.as_mut() {
                 instance.values.insert(key, typed.clone());
             }
+            state.file.parameters.entry(index).or_default().insert(key, typed.clone());
         }
         if let Some(values) = self.config_values.get_mut(index) {
             values.insert(key, typed);
@@ -95,6 +107,9 @@ impl App {
             values.remove(key);
         }
         for state in &mut self.state {
+            if let Some(values) = state.file.parameters.get_mut(&index) {
+                values.remove(key);
+            }
             if let Some(instance) = state.instance.as_mut()
                 && instance.config == index
             {

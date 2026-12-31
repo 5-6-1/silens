@@ -53,7 +53,7 @@
 | ID | 待办 | 当前证据/缺口 | 来源 |
 |---|---|---|---|
 | P0-1 | 强类型参数契约与配置声明 | **已实现**（`configure/dispatch/value.rs`）：`ParameterValue{Switch,Number,Text,Choice}` + `ParameterKind{Switch,Range,Text,Choice}`，`validate` 强类型校验/范围钳制/NaN 拒绝，`decode_number` 仅在数值入口按 kind 解码，`parse_saved` 解析旧文本；无单位/自定义校验/版本迁移（P0-5 另列） | 讨论记录；代码核对 |
-| P0-2 | 每标签每配置参数表与未设置语义 | **部分实现**（`render/instance.rs`、`render/parameters.rs`）：每个 `TabInstance` 复制模板并持有自己的 `ParameterValues`；`set_parameter` 只改当前实例（有后缀规则时改规则）并更新模板，活兄弟实例不受影响；`effective_parameters` 合并规则，`drop_parameter_override` 清模板与同配置活实例；实例表持久化：模板 `size/font` 等全参数写入 `settings.conf` typography 行（`outline=0` 已 GUI 验证落盘），另存为后重算目标后缀规则（`saved-as` 单测）；**剩余**：未设置/程序性/强制/失败回退的分层尚未产品化，切换配置后实例参数表保留、初始加载失败回退策略仍需处理 | 讨论记录；代码与 GUI 核对 |
+| P0-2 | 每标签每配置参数表与未设置语义 | **部分实现**（`render/instance.rs`、`render/parameters.rs`、`TabFile::parameters`）：每个标签按配置索引持有独立 `ParameterValues` 表（实例释放后保留，切换配置再切回不会丢本标签参数）；实例创建时复制模板与后缀映射并恢复该表；`set_parameter` 只改当前实例（有后缀规则时改规则）并更新模板，活兄弟实例不受影响；`effective_parameters` 合并规则，`drop_parameter_override` 清模板、同配置活实例及全标签对应表项；模板 `size/font` 等全参数写入 `settings.conf` typography 行（`outline=0` 已 GUI 验证落盘），另存为后重算目标后缀规则；**剩余**：未设置/程序性/强制/失败回退的分层尚未产品化，初始加载失败回退策略仍需处理 | 讨论记录；代码与 GUI 核对 |
 | P0-3 | 用户修改与样板持久化分离 | **部分实现**：`config_values` 作新实例模板，活跃实例各自持有参数；保存只写与声明默认不同的模板值；实例自身改值不直接写别的配置；**剩余**：模板与窗口全局值/文件规则的持久化优先级仍只覆盖 typography 行与 `rule.<suffix>`，切换配置时旧实例参数表丢失，程序性修改与用户修改的持久化区别需在 P0-2 收尾中统一 | 讨论记录；`set_parameter`、`typography_lines` |
 | P0-4 | 按已确认规则清理失效配置数据 | 现仅内存忽略；设置文件保留失效 typography/rule/绑定；移除/停用不清理 | 讨论记录、提案；与旧 handoff 规则冲突 |
 | P0-5 | 版本迁移机制 | 仅零散 typography/outline 兼容；无 `migrate` 与无法迁移时丢弃回退默认 | 讨论记录 |

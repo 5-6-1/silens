@@ -66,6 +66,20 @@ impl App {
                 values.insert(key, value.clone());
             }
         }
+        // A tab keeps its own table per configuration while its instance is released. Restore
+        // that table first, then let the current template fill keys this tab has never seen.
+        if let Some(state) = self.state.get_mut(index) {
+            if let Some(saved) = state.file.parameters.get(&config) {
+                for (key, value) in saved {
+                    if configure(config).parameters().iter().any(|parameter| parameter.key == *key)
+                        && values.contains_key(key)
+                    {
+                        values.insert(key, value.clone());
+                    }
+                }
+            }
+            state.file.parameters.insert(config, values.clone());
+        }
         let lsp_lease = self.file_path_of(index);
         if let Some(state) = self.state.get_mut(index) {
             state.instance =

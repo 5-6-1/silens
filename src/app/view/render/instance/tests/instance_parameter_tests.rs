@@ -57,3 +57,25 @@ fn dropping_a_template_override_clears_live_instances_too() {
     app.focus_tab(first);
     assert_eq!(app.active_value("size"), None);
 }
+
+#[test]
+fn switching_configuration_keeps_this_tabs_private_parameter_table() {
+    let mut app = crate::App::new();
+    open_fixture(&mut app, "switch.md");
+    let markdown = app.resolved_config();
+    app.set_parameter("outline", 0.0);
+    assert_eq!(app.active_value("outline"), Some(0.0));
+
+    let plain = if markdown == 1 { 0 } else { 1 };
+    app.switch_config(plain);
+    app.ensure_instance();
+    assert_ne!(app.resolved_config(), markdown, "the tab really left Markdown");
+    app.switch_config(markdown);
+    app.ensure_instance();
+    assert_eq!(app.resolved_config(), markdown);
+    assert_eq!(
+        app.active_value("outline"),
+        Some(0.0),
+        "the tab's own table for Markdown survived the released instance"
+    );
+}
