@@ -42,7 +42,7 @@ impl App {
     /// what remains. No caller outside this function orders those two domains itself.
     pub(crate) fn handle_window_keys(&mut self, ctx: &egui::Context) {
         let input = crate::configure::input_facts::InputFacts::capture(ctx);
-        crate::lsp::ui::handle_keys(self, ctx, &input);
+        crate::app::ui::lsp::handle_keys(self, ctx, &input);
         self.handle_keys(ctx, &input);
     }
 

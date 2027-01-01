@@ -99,7 +99,7 @@ impl App {
             | Action::LspReferences
             | Action::LspRename
             | Action::LspCodeActions
-            | Action::LspFormat => crate::lsp::ui::invoke_context(self, action),
+            | Action::LspFormat => crate::app::ui::lsp::invoke_context(self, action),
         }
     }
 

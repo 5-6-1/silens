@@ -26,6 +26,6 @@ impl App {
 
     /// Draw the language tool's own chip in the status strip.
     pub(crate) fn lsp_status_chip(&mut self, ui: &mut egui::Ui) {
-        super::ui::status_chip(self, ui);
+        crate::app::ui::lsp::status_chip(self, ui);
     }
 }

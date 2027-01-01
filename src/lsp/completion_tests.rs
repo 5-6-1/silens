@@ -1,6 +1,7 @@
 //! Completion filtering keeps the typed prefix in the editor and in the server's item range.
 
 use super::*;
+use crate::app::ui::lsp as ui;
 
 #[test]
 fn completion_typing_narrows_the_list_without_swallowing_the_character() {

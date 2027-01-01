@@ -1,19 +1,20 @@
 //! Keys, status entry point, panels and popups for language services.
+//!
+//! This controller lives with the shell that owns the window; the language layer keeps only
+//! the session state and the protocol, and the floating windows are drawn by `crate::view`.
 
-use super::{LspSession, PopupKind, StatusTone, edit, status_view, workspace_edit};
 use crate::App;
 use crate::configure::input_facts::InputFacts;
 use crate::i18n::t;
+use crate::lsp::{LspSession, PopupKind, StatusTone, edit, status_view, workspace_edit};
+use crate::view::lsp_signature::signature_window;
+use crate::view::lsp_windows::{PopupDraw, popup_window};
 use serde_json::{Map, Value};
 mod completion;
 mod keys;
 mod panel;
 mod resolve;
-use crate::view::lsp_signature::signature_window;
-pub(crate) use crate::view::lsp_windows::PopupFootprint;
-use crate::view::lsp_windows::{PopupDraw, popup_window};
-pub(crate) use keys::shortcuts_allowed;
-pub(super) use keys::{PopupOutcome, popup_action};
+pub(crate) use keys::{PopupOutcome, popup_action, shortcuts_allowed};
 
 /// Publish right-click availability and follow the Ctrl-click the shell took from last frame.
 pub(crate) fn poll_pointer(app: &mut App, ctx: &egui::Context, click: Option<usize>) {
@@ -60,7 +61,7 @@ fn invoke_context_in(app: &mut App, lsp: &mut LspSession, action: crate::Action)
             ask(app, lsp, "textDocument/implementation", Map::new())
         }
         crate::Action::LspReferences => ask(app, lsp, "textDocument/references", Map::new()),
-        crate::Action::LspRename => super::rename::start(app, lsp),
+        crate::Action::LspRename => crate::lsp::rename::start(app, lsp),
         crate::Action::LspCodeActions => request_code_actions(app, lsp),
         crate::Action::LspFormat => request_format(app, lsp),
         _ => {}
@@ -74,11 +75,11 @@ pub(crate) fn handle_keys(app: &mut App, ctx: &egui::Context, input: &InputFacts
 fn handle_keys_in(
     app: &mut App, lsp: &mut LspSession, ctx: &egui::Context, input: &InputFacts<'_>,
 ) {
-    super::rename::ensure_live(app, lsp, ctx);
-    if super::rename::handle_keys(app, lsp, ctx, input) {
+    crate::lsp::rename::ensure_live(app, lsp, ctx);
+    if crate::lsp::rename::handle_keys(app, lsp, ctx, input) {
         return;
     }
-    if super::snippet_keys::handle_keys(app, lsp, ctx, input) {
+    if crate::lsp::snippet_keys::handle_keys(app, lsp, ctx, input) {
         return;
     }
     if app.lsp.panel_open && input.pressed(egui::Key::Escape) {
@@ -143,7 +144,7 @@ fn handle_keys_in(
         consume(egui::Key::Period);
     } else if pressed(egui::Key::F2) {
         consume(egui::Key::F2);
-        super::rename::start(app, lsp);
+        crate::lsp::rename::start(app, lsp);
     }
 }
 
@@ -207,7 +208,7 @@ fn popup_keys(app: &mut App, lsp: &mut LspSession, input: &InputFacts<'_>) -> bo
 
 /// Apply the selected popup row. Shared by keyboard activation and mouse clicks.
 pub(crate) fn activate(app: &mut App, lsp: &mut LspSession, selected: usize) {
-    super::snippet::finish(app, lsp);
+    crate::lsp::snippet::finish(app, lsp);
     let Some(popup) = lsp.popup.take() else { return };
     lsp.completion_request = None;
     lsp.completion_typing = None;

@@ -1,8 +1,8 @@
 //! Adapts the language-services panel to the shell: gathers the facts the neutral view draws
 //! from and applies the actions the reader chose.
 
-use super::super::{LspSession, Status, active_snapshot};
 use crate::App;
+use crate::lsp::{LspSession, Status, active_snapshot};
 use crate::view::lsp_panel::{self, PanelAction, PanelModel, PanelStatusLine, PanelTarget};
 
 pub(super) fn draw_panel(app: &mut App, lsp: &mut LspSession, ctx: &egui::Context) {
@@ -146,8 +146,8 @@ fn apply(app: &mut App, lsp: &mut LspSession, action: PanelAction) {
                 std::fs::read_to_string(&source).ok()
             };
             if let Some(text) = text {
-                let byte = super::super::documents::offset_at(&text, line, column);
-                super::super::edit::jump(app, &source, byte);
+                let byte = crate::lsp::documents::offset_at(&text, line, column);
+                crate::lsp::edit::jump(app, &source, byte);
             }
         }
     }

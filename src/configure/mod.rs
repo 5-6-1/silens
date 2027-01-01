@@ -207,5 +207,8 @@ mod dependency_tests;
 #[path = "dispatch/handlers_tests.rs"]
 mod handlers_tests;
 #[cfg(test)]
+#[path = "dispatch/input_facts_guard_tests.rs"]
+mod input_facts_guard_tests;
+#[cfg(test)]
 #[path = "dispatch/name_tests.rs"]
 mod name_tests;

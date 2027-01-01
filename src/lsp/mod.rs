@@ -2,9 +2,9 @@
 
 mod client;
 mod completion;
-mod config;
-mod documents;
-mod edit;
+pub(crate) mod config;
+pub(crate) mod documents;
+pub(crate) mod edit;
 mod events;
 mod events_actions;
 mod features;
@@ -17,15 +17,14 @@ pub(crate) mod markup;
 mod paint;
 mod popup;
 mod query;
-mod rename;
+pub(crate) mod rename;
 mod semantic;
 mod session;
 pub(crate) mod signature;
-mod snippet;
-mod snippet_keys;
+pub(crate) mod snippet;
+pub(crate) mod snippet_keys;
 mod sync;
 mod transport;
-pub(crate) mod ui;
 pub(crate) mod workspace_edit;
 
 use client::Client;
@@ -219,7 +218,7 @@ impl LspHost {
 /// Per-frame driver: reap events, keep document versions in step, expire old requests.
 pub(crate) fn tick(app: &mut crate::App, ctx: &egui::Context, click: Option<usize>) {
     app.lsp.anchor = None;
-    crate::lsp::ui::poll_pointer(app, ctx, click);
+    crate::app::ui::lsp::poll_pointer(app, ctx, click);
     let mut host = std::mem::take(&mut app.lsp);
     let pointer = crate::configure::input_facts::InputFacts::capture(ctx).pointer_hover();
     host.tick_inner(app, pointer, Instant::now());

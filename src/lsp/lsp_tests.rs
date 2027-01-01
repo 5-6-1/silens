@@ -1,6 +1,7 @@
 //! The language host is inert until the reader turns it on and approves a project.
 
 use super::*;
+use crate::app::ui::lsp as ui;
 use crate::i18n::t;
 use std::path::Path;
 

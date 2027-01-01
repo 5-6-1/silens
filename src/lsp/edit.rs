@@ -246,7 +246,7 @@ pub(crate) fn apply_locations(
 }
 
 /// Convert LSP UTF-16 edits to byte ranges against `text`.
-pub(super) fn byte_edits(
+pub(crate) fn byte_edits(
     text: &str, edits: &[Value],
 ) -> Result<Vec<(usize, usize, String)>, String> {
     let mut out = Vec::new();

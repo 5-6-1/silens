@@ -58,16 +58,14 @@ fn completion_edit(event: &egui::Event) -> Option<CompletionEdit> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::lsp) enum PopupOutcome {
+pub(crate) enum PopupOutcome {
     Swallow,
     PassThrough,
     Activate(usize),
 }
 
 /// Decide what a key or text event means for the open popup without touching the document.
-pub(in crate::lsp) fn popup_action(
-    popup: &mut Option<Popup>, input: &InputFacts<'_>,
-) -> PopupOutcome {
+pub(crate) fn popup_action(popup: &mut Option<Popup>, input: &InputFacts<'_>) -> PopupOutcome {
     if input.pressed(egui::Key::Escape) {
         *popup = None;
         input.swallow_editing();

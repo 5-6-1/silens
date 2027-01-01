@@ -318,7 +318,7 @@ impl App {
         self.status_strip(&ctx, status);
         self.hints_strip(&ctx, prompt);
 
-        crate::lsp::ui::draw(self, &ctx);
+        crate::app::ui::lsp::draw(self, &ctx);
         self.overlays(&ctx);
         // The last word on the pointer: a pass that skipped the body still has to keep the I-beam
         // while a selection is dragged, or the cursor blinks between passes (m17923).

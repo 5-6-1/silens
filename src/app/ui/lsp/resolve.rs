@@ -1,7 +1,7 @@
 //! Asking the server to fill in completion details for the highlighted row.
 
-use super::super::{LspSession, PopupKind};
 use crate::App;
+use crate::lsp::{LspSession, PopupKind};
 
 /// Ask once for the documentation and extra edits of the highlighted completion.
 pub(super) fn resolve_selected(app: &mut App, lsp: &mut LspSession) {
@@ -12,8 +12,8 @@ pub(super) fn resolve_selected(app: &mut App, lsp: &mut LspSession) {
         return;
     };
     let Some(origin) = popup.origin.clone() else { return };
-    let root = super::super::config::project_root(&origin);
-    let Some(language) = super::super::config::language_of(&origin) else { return };
+    let root = crate::lsp::config::project_root(&origin);
+    let Some(language) = crate::lsp::config::language_of(&origin) else { return };
     let Some(index) = app
         .lsp
         .clients

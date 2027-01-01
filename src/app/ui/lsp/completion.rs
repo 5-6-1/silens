@@ -1,8 +1,8 @@
 //! Applying a chosen completion and forwarding server commands that accompany it.
 
-use super::super::{LspSession, PopupItem, edit};
 use crate::App;
 use crate::i18n::t;
+use crate::lsp::{LspSession, PopupItem, edit};
 use serde_json::Value;
 
 /// Insert a completion with its optional import edits as one undo step, then place the caret.
@@ -39,7 +39,7 @@ pub(super) fn accept(
     let sel_start = base + selection.0.min(inserted);
     let sel_end = base + selection.1.min(inserted).max(selection.0.min(inserted));
     extras.push((start, end, item.insert.clone()));
-    let mut snippet = super::super::snippet::SnippetSession::begin(
+    let mut snippet = crate::lsp::snippet::SnippetSession::begin(
         &item.tab_stops,
         base,
         item.insert.len(),
@@ -77,8 +77,8 @@ pub(super) fn send_command(
     app: &mut App, lsp: &mut LspSession, path: &std::path::Path, command: &Value,
 ) {
     let Some(name) = command.get("command").and_then(Value::as_str) else { return };
-    let root = super::super::config::project_root(path);
-    let Some(language) = super::super::config::language_of(path) else { return };
+    let root = crate::lsp::config::project_root(path);
+    let Some(language) = crate::lsp::config::language_of(path) else { return };
     let Some(index) = app
         .lsp
         .clients

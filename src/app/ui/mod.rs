@@ -57,6 +57,7 @@ pub(crate) mod keymap;
 pub(crate) mod keys_find;
 #[path = "editing/layers_cmd.rs"]
 pub(crate) mod layers_cmd;
+pub(crate) mod lsp;
 #[path = "menus/menu.rs"]
 pub(crate) mod menu;
 #[path = "menus/menu_badge.rs"]
