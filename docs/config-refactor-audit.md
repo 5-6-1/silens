@@ -179,3 +179,13 @@ CLI 回归：`Start-Process target/debug/silens.exe --cmd help -RedirectStandard
 - `--cmd lsp` 输出 `enabled true`、`server Ready rust rust-analyzer D:\CS\Rust\iostream` 及 inlay 列表；子进程 `rustup.exe` 在运行，验证发布 exe 的 LSP 会话可正常启动并驻留。
 - Win32 `EnumWindows` 按 PID 探测主窗口：`class=[Window Class] title=[Silens] visible=True smallIcon=0x232C12EB bigIcon=0x0`。winit 0.30 的 `set_window_icon` 只设置 `ICON_SMALL`，因此小图标句柄非零即软件外壳已应用自定义图标，与 eframe 路径一致。
 - 本机 CUA `getApp` 授权请求超时（`APP_ACCESS_TIMED_OUT`），未对 release 窗口做交互式点击/输入截图复核；会话恢复与界面行为由探针、单元测试与 `dd652c4` 记录保证。
+
+#### 交互式补测（授权后，2027-01-01）
+
+用户在旁时重新以隔离 profile 启动同一 release 构建并完成真实窗口交互：
+
+1. **悬停（Hover）**：真实鼠标移到 `Option` 上，`--cmd lsp` 出现 `popup Hover`，内容为 `core::option::Option<T>` 文档摘要。
+2. **定义跳转（F12）**：控制通道在 `out_stream.rs` 内按 F12，跳转到 `core/src/option.rs:598` 并新开标签；`--cmd tab 0` 可返回原标签。
+3. **补全（Completion）**：真实点击把光标放到 `self` 后由控制通道输入 `.`，`--cmd lsp` 出现 `popup Completion 14` 及 `Box::new(expr)`、`function(expr)` 等候选；`Esc` 关闭弹窗。随后 `--cmd undo` 恢复原文，测试期间从未 `save`，磁盘文件 `out_stream.rs` 长度与修改时间（2026/12/29 01:22:03）不变。
+4. 退出：`--cmd quit` 打印 bye，无残留 `silens.exe`/`rust-analyzer` 进程；隔离目录已删除。
+5. 说明：后台 PostMessage 指针事件不被 winit 接受，悬停与点击改用真实系统指针（经用户授权）；视图菜单“语言服务”行移除仍由 `gui_menu_tests` 断言覆盖。
