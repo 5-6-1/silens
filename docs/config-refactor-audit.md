@@ -171,3 +171,11 @@ CLI 回归：`Start-Process target/debug/silens.exe --cmd help -RedirectStandard
 4. **Windows 任务栏图标**：GPU 路径（eframe）通过 `renderer::app_icon()` 设图标；`--software` 的 winit 路径未设置窗口图标。`app_icon` 改为 `pub(crate)`，软件外壳创建窗口时 `with_window_icon`；创建窗口属性代码抽到 `src/runtime/software_window.rs` 以守 350 行预算。
 5. **进度 93% 复核**：隔离 profile 打开 `D:\CS\Rust\iostream\src\out_stream.rs` 轮询 `--cmd lsp` 实测：3.1s enabled → 4.8s Fetching → 8.2s `Roots Scanned 93%` → 9.9s `Building compile-time-deps` → 11.7s Ready。该进度条是 rust-analyzer 自身 `$/progress` 中间态，本机约 3.5 秒后自行推进，未复现永久停滞；应用侧 `events_progress.rs` 在 `end` 时清除并在无剩余进度时置 Ready。若再出现，需在卡住时抓 `--cmd lsp` 输出确认停在哪一步（多半受项目依赖缓存与 `cargo metadata` 影响）。
 6. 质量门：`cargo fmt --check` 通过；`cargo clippy --all-targets -- -D warnings` 零告警；`cargo test` 1987 passed / 0 failed / 2 ignored（另 9 集成）。
+
+### 语言服务修复的 release 真实验证（2027-01-01，隔离 profile）
+
+用 `scripts/release.ps1 -EnforceBudget` 重新构建（`target/release/silens.exe` 19.38 MB，预算 30 MB）并复制到 `dist/silens-0.2.1-windows-x64/silens.exe`。以独立的 `APPDATA`/`LOCALAPPDATA`/`USERPROFILE` 目录（复制含已批准 rust-analyzer 的 `settings.conf`）运行 `silens.exe --software D:\CS\Rust\iostream\src\out_stream.rs`：
+
+- `--cmd lsp` 输出 `enabled true`、`server Ready rust rust-analyzer D:\CS\Rust\iostream` 及 inlay 列表；子进程 `rustup.exe` 在运行，验证发布 exe 的 LSP 会话可正常启动并驻留。
+- Win32 `EnumWindows` 按 PID 探测主窗口：`class=[Window Class] title=[Silens] visible=True smallIcon=0x232C12EB bigIcon=0x0`。winit 0.30 的 `set_window_icon` 只设置 `ICON_SMALL`，因此小图标句柄非零即软件外壳已应用自定义图标，与 eframe 路径一致。
+- 本机 CUA `getApp` 授权请求超时（`APP_ACCESS_TIMED_OUT`），未对 release 窗口做交互式点击/输入截图复核；会话恢复与界面行为由探针、单元测试与 `dd652c4` 记录保证。
