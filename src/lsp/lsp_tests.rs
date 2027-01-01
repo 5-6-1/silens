@@ -56,43 +56,6 @@ fn drive(popup: &mut Option<Popup>, events: Vec<egui::Event>) -> ui::PopupOutcom
 }
 
 #[test]
-fn a_default_host_is_off_and_starts_nothing() {
-    let host = LspHost::default();
-    assert!(!host.config.enabled);
-    assert!(host.clients.is_empty());
-    assert!(host.config.approved.is_empty());
-}
-
-#[test]
-fn stopping_a_server_is_remembered_and_suppresses_automatic_start() {
-    let root = Path::new("C:/work/demo");
-    let mut host = LspHost::default();
-    host.config.enabled = true;
-    host.config.approve(root, "rust", "rust-analyzer");
-    assert!(host.auto_start_allowed(root, "rust", "rust-analyzer"));
-
-    host.stop(root, "rust");
-    assert!(host.is_stopped(root, "rust"));
-    assert!(!host.auto_start_allowed(root, "rust", "rust-analyzer"));
-    assert!(host.config.is_approved(root, "rust", "rust-analyzer"));
-
-    host.disable();
-    assert!(host.stopped.is_empty());
-    assert!(!host.config.enabled);
-}
-
-#[test]
-fn a_disabled_host_refuses_to_start_even_an_approved_project() {
-    let root = Path::new("C:/work/demo");
-    let mut host = LspHost::default();
-    host.config.approve(root, "rust", "rust-analyzer");
-    host.start(root, "rust", "rust-analyzer");
-    assert!(host.clients.is_empty(), "the global switch must guard the start call itself");
-    assert!(host.failed_starts.is_empty(), "being off is not a failed start");
-    assert!(host.notice.is_none());
-}
-
-#[test]
 fn only_warnings_count_as_warnings() {
     let path = PathBuf::from("C:/work/demo/src/main.rs");
     let mut host = LspHost::default();
@@ -346,3 +309,5 @@ fn ctrl_k_with_the_language_panel_open_is_a_hover_and_never_edits_the_document()
 
 #[path = "completion_tests.rs"]
 mod completion_tests;
+#[path = "lsp_host_tests.rs"]
+mod host_tests;

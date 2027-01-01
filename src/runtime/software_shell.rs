@@ -20,6 +20,9 @@ use winit::event::{ElementState, MouseButton, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::{Window, WindowId};
 
+#[path = "software_window.rs"]
+mod software_window;
+
 /// Open the window in CPU mode. Blocks until the window closes.
 pub(crate) fn run(app: crate::App) -> Result<(), String> {
     let event_loop = EventLoop::new().map_err(|error| format!("{error}"))?;
@@ -195,34 +198,10 @@ impl ApplicationHandler for Shell {
         if self.window.is_some() {
             return;
         }
-        let attributes = Window::default_attributes()
-            .with_title("Silens")
-            .with_decorations(false)
-            // Shown at once, unlike the GPU shells. A hidden window is not painted on Windows:
-            // its redraw requests are dropped, so "hide it until the first frame arrives" would
-            // wait for a frame that can never come. The CPU paints a screenful in a few
-            // milliseconds, so there is no empty window to spare the reader anyway.
-            .with_visible(true)
-            .with_min_inner_size(winit::dpi::LogicalSize::new(520.0, 340.0))
-            .with_inner_size({
-                let size = crate::app::startup::startup_size();
-                winit::dpi::LogicalSize::new(size[0], size[1])
-            });
-        let window = match event_loop.create_window(attributes) {
-            Ok(window) => Arc::new(window),
-            Err(error) => {
-                crate::i18n::say("shell-no-window", error.to_string());
-                event_loop.exit();
-                return;
-            }
+        let Some(window) = software_window::open(event_loop) else {
+            event_loop.exit();
+            return;
         };
-        // The window is frameless on this path too, so the resize borders are ours to declare.
-        if let Ok(handle) =
-            winit::raw_window_handle::HasWindowHandle::window_handle(window.as_ref())
-            && let winit::raw_window_handle::RawWindowHandle::Win32(win32) = handle.as_raw()
-        {
-            crate::text::window_edges::install(win32.hwnd.get());
-        }
         let ok = softbuffer::Context::new(window.clone())
             .and_then(|context| softbuffer::Surface::new(&context, window.clone()));
         match ok {

@@ -195,7 +195,7 @@ pub(crate) fn open(app: crate::App) -> eframe::Result<()> {
 }
 
 /// The window and taskbar icon: the bundled 256 px mark, decoded into the pixels egui wants.
-fn app_icon() -> egui::IconData {
+pub(crate) fn app_icon() -> egui::IconData {
     let icon = image::load_from_memory(include_bytes!("../../../assets/icon-256.png"))
         .expect("the embedded app icon decodes")
         .to_rgba8();

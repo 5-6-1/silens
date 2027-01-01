@@ -130,17 +130,9 @@ impl App {
             self.notices.open = !self.notices.open;
             ui.close();
         }
-        // Language services are optional: the row opens the panel, and the panel owns the
-        // consent switches. A reader never needs to edit lsp.conf by hand to find them.
-        if Self::menu_row_icon(
-            ui,
-            Some(tick(Glyph::Language, self.lsp.panel_open)),
-            &i18n::t("view-language-services"),
-            "",
-        ) {
-            self.lsp.panel_open = !self.lsp.panel_open;
-            ui.close();
-        }
+        // Language services live in the configuration popup now (enable switch, approval, gear),
+        // so 视图 no longer draws a second switch for them. The status-strip marker still opens
+        // the diagnostics panel.
         if Self::menu_row_icon(
             ui,
             Some(tick(Glyph::Wrap, self.body_wrap())),

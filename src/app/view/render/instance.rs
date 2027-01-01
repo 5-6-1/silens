@@ -65,7 +65,7 @@ impl App {
     /// Returns a session taken by [`Self::take_lsp_session`] to its tab, found by id.
     pub(crate) fn put_lsp_session(&mut self, mut session: crate::lsp::LspSession) {
         session.checked_out = false;
-        if let Some(slot) = self.state.lsp_session_mut(session.id) {
+        if let Some(slot) = self.state.lsp_session_slot_mut(session.id) {
             *slot = session;
         }
     }

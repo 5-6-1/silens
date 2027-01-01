@@ -105,6 +105,16 @@ impl DocumentTool {
             .find(|session| session.id == id && !session.checked_out)
     }
 
+    /// Mutable access to one tab's language session slot, checked out or not: the receiver for
+    /// a session coming back from [`super::App::take_lsp_session`].
+    pub(crate) fn lsp_session_slot_mut(&mut self, id: u64) -> Option<&mut crate::lsp::LspSession> {
+        self.states
+            .iter_mut()
+            .filter_map(|state| state.instance.as_mut())
+            .map(|instance| &mut instance.lsp)
+            .find(|session| session.id == id)
+    }
+
     /// Every tab's language session, checked-out placeholders included.
     pub(crate) fn lsp_sessions_mut(&mut self) -> impl Iterator<Item = &mut crate::lsp::LspSession> {
         self.states

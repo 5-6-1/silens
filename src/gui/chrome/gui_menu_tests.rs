@@ -120,6 +120,11 @@ fn quick_view_choices_live_in_the_view_menu() {
     for gone in ["关闭自动换行", "开", "关"] {
         assert!(!labels.iter().any(|label| label == gone), "{gone} is gone: {labels:?}");
     }
+    // Language services moved into the configuration popup; 视图 must not draw a second switch.
+    assert!(
+        !labels.iter().any(|label| label == "语言服务"),
+        "language services belong to the configuration popup now: {labels:?}"
+    );
 }
 
 #[test]

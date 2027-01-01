@@ -127,7 +127,8 @@ impl App {
                     {
                         custom = true;
                         self.lsp.command_draft =
-                            self.lsp.config.command(&language).unwrap_or_default();
+                            self.lsp.config.choose_custom_command(&language, &snapshot.command);
+                        self.lsp.config.save();
                     }
                 });
                 if custom {

@@ -240,3 +240,32 @@ fn each_tab_keeps_its_own_registers_jumps_and_view_requests() {
     }
     app.focus_tab(second);
 }
+
+#[test]
+fn a_checked_out_language_session_returns_to_its_tab() {
+    let mut app = crate::App::new();
+    app.open(fixture("lsp-session.txt", "fn main() {}"));
+    app.choose_config(plain_config());
+    app.ensure_instance();
+    let id = app.lsp_session_id().expect("a leased instance owns a language session");
+    assert_ne!(id, 0, "a vacant session is never stored in a tab");
+
+    let ran = app.with_lsp_session(|_, session| {
+        assert!(session.checked_out, "the handler works on the checked-out session");
+        session.hover_scroll_fresh = true;
+    });
+    assert_eq!(ran, Some(()), "the handler runs on the tab's session");
+    let back = app.lsp_session().expect("a session handed back stays with its tab");
+    assert_eq!(back.id, id);
+    assert!(back.hover_scroll_fresh, "the handed-back state is kept");
+
+    let mut session = app.take_lsp_session(id).expect("the session is checked out");
+    assert!(app.lsp_session().is_none(), "a checked-out session is not handed out again");
+    assert!(app.take_lsp_session(id).is_none(), "not even by id");
+    session.hover_scroll_fresh = false;
+    app.put_lsp_session(session);
+    let back = app.lsp_session().expect("the session is back in its tab");
+    assert_eq!(back.id, id);
+    assert!(!back.checked_out);
+    assert!(!back.hover_scroll_fresh);
+}

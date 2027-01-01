@@ -136,6 +136,19 @@ impl Config {
         BUILTIN.iter().find(|(name, _)| *name == language).map(|(_, command)| (*command).to_owned())
     }
 
+    /// The reader picked "custom command" for `language`: remember the choice at once and return
+    /// the draft to edit. The sheet derives its custom mode from `servers`, so a choice kept only
+    /// in the widget state vanished on the next repaint; a language without a stored or builtin
+    /// command starts from the detected one.
+    pub(crate) fn choose_custom_command(&mut self, language: &str, detected: &str) -> String {
+        let command = self
+            .command(language)
+            .filter(|command| !command.trim().is_empty())
+            .unwrap_or_else(|| detected.to_owned());
+        self.servers.insert(language.to_owned(), command.clone());
+        command
+    }
+
     pub(crate) fn is_approved(&self, root: &Path, language: &str, command: &str) -> bool {
         self.approved.contains(&approval_key(root, language, command))
     }
