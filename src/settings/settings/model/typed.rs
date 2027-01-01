@@ -169,8 +169,20 @@ pub(crate) fn diagnose(text: &str) -> Vec<Problem> {
 
 /// Read a file that starts with [`HEADER`]. `None` means it has an error and must not be used.
 pub(super) fn parse(text: &str) -> Option<Settings> {
+    read(text, true, true)
+}
+
+/// Read what can still be used from a damaged file. Rows that fail validation are skipped
+/// instead of rejecting the whole document; a missing row keeps its default.
+pub(super) fn salvage(text: &str) -> Settings {
+    read(text, false, false).unwrap_or_default()
+}
+
+/// Read a file in the self-describing form. A strict read refuses anything it cannot apply;
+/// the repaired read keeps every row it can and skips the rest.
+fn read(text: &str, strict: bool, migrate: bool) -> Option<Settings> {
     let document = ConfigDocument::parse(text);
-    if !document.errors.is_empty() {
+    if strict && !document.errors.is_empty() {
         return None;
     }
     let mut out = Settings::default();
@@ -184,25 +196,28 @@ pub(super) fn parse(text: &str) -> Option<Settings> {
             };
             let key = setting.key.as_str();
             if matches!(setting.value, SettingValue::Keys(_)) && shortcuts::named(key).is_some() {
-                if !shortcuts::apply(setting, &mut out) {
+                if !shortcuts::apply(setting, &mut out) && strict {
                     return None;
                 }
                 continue;
             }
             if let Some(field) = super::words::find(key) {
                 if !super::words::apply(field, setting, &mut out) {
-                    return None;
+                    if strict {
+                        return None;
+                    }
+                    continue;
                 }
                 size_set |= field.id == FieldId::FontSize;
                 font_set |= field.id == FieldId::Font;
                 theme_pack_set |= field.id == FieldId::ThemePack;
                 continue;
             }
-            if shortcuts::named(key).is_some() {
-                return None;
-            }
-            if !well_typed(key, setting) {
-                return None;
+            if shortcuts::named(key).is_some() || !well_typed(key, setting) {
+                if strict {
+                    return None;
+                }
+                continue;
             }
             match key {
                 "adapter" => {
@@ -232,7 +247,11 @@ pub(super) fn parse(text: &str) -> Option<Settings> {
                         out.key_mode = crate::settings::KeyMode::parse(&value);
                     }
                 }
-                _ if key.starts_with("lsp.") => lsp::apply(setting, key, &mut out)?,
+                _ if key.starts_with("lsp.") => {
+                    if lsp::apply(setting, key, &mut out).is_none() && strict {
+                        return None;
+                    }
+                }
                 _ if key.starts_with("typography.") => {
                     if let Some(value) = chosen(setting) {
                         out.typography.insert(key[11..].to_owned(), value);
@@ -273,7 +292,9 @@ pub(super) fn parse(text: &str) -> Option<Settings> {
     if !theme_pack_set && !out.theme_name.is_empty() {
         out.theme_pack = true;
     }
-    out.migrate_typography(size_set, font_set);
+    if migrate {
+        out.migrate_typography(size_set, font_set);
+    }
     out.sanitize_stale();
     Some(out)
 }

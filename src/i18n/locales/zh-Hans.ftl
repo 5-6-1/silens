@@ -470,6 +470,11 @@ settings-reload-failed = 重新载入设置失败，仍在使用之前的设置
 settings-save-invalid = 设置尚未保存：请先修正下列问题
 settings-file-changed = 磁盘上的设置文件已更新。点击“重新加载设置”即可应用。
 settings-restored = 已恢复默认设置
+settings-repaired = 设置文件已修复并重新载入
+settings-repaired-draft = 设置文档已修复，保存后生效
+settings-repair-clean = 设置文件已经完整，无需修复
+settings-repair-missing = 没有可修复的设置文件
+settings-repair-failed = 无法修复设置文件
 settings-indentation = 缩进
 settings-tab-width = Tab 宽度
 settings-indent-tabs = 插入制表符而不是空格
@@ -487,6 +492,7 @@ view-theme-dark = 深色
 config-outline = 大纲
 
 menu-file-reload_settings = 重新加载设置
+menu-file-repair_settings = 修复设置文件
 menu-file-restore_defaults = 恢复默认设置
 
 settings-font-file-hint = 字体文件（.ttf / .otf）

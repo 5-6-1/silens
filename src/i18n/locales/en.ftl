@@ -563,6 +563,11 @@ settings-reload-failed = Could not reload settings; the previous settings are st
 settings-save-invalid = Settings were not saved: fix the problems listed below
 settings-file-changed = The settings file changed on disk. Click Reload settings to apply it.
 settings-restored = Settings restored to defaults
+settings-repaired = Settings file repaired and reloaded
+settings-repaired-draft = Settings document repaired; save to apply
+settings-repair-clean = The settings file is already complete
+settings-repair-missing = There is no settings file to repair
+settings-repair-failed = Could not repair the settings file
 settings-indentation = Indentation
 settings-tab-width = Tab width
 settings-indent-tabs = Insert tabs instead of spaces
@@ -580,6 +585,7 @@ view-theme-dark = Dark
 config-outline = Outline
 
 menu-file-reload_settings = Reload settings
+menu-file-repair_settings = Repair settings
 menu-file-restore_defaults = Restore defaults
 
 settings-font-file-hint = Font file (.ttf / .otf)

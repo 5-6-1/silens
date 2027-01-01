@@ -128,7 +128,9 @@ fn the_settings_gear_offers_open_reload_and_restore_defaults() {
         for clipped in &output.shapes {
             gather(&clipped.shape, &mut labels);
         }
-        for wanted in ["Open settings file…", "Reload settings", "Restore defaults"] {
+        for wanted in
+            ["Open settings file…", "Reload settings", "Repair settings", "Restore defaults"]
+        {
             assert!(labels.iter().any(|label| label == wanted), "missing {wanted}: {labels:?}");
         }
     });

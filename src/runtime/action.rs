@@ -15,6 +15,8 @@ pub(crate) enum Action {
     OpenSettings,
     /// Read `settings.conf` again and apply it without rebuilding the window.
     ReloadSettings,
+    /// Rebuild `settings.conf` from its readable rows, keep the old file as a backup and apply it.
+    RepairSettings,
     /// Open the settings page with the restore-defaults confirmation showing.
     RestoreDefaultSettings,
     Save,

@@ -177,6 +177,12 @@ impl Settings {
         Ok(Self::parse(text))
     }
 
+    /// Rewrite a damaged settings document into the complete self-describing form. Every
+    /// readable row is kept, broken rows are dropped, and missing fields return to defaults.
+    pub(crate) fn repair_document(text: &str) -> String {
+        repair::document(text)
+    }
+
     /// The reader's own file: what `save` writes, and what the next launch will read before any
     /// profile is laid over it.
     ///

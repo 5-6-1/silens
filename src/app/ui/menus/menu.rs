@@ -208,6 +208,16 @@ impl App {
             }
             if Self::menu_row_icon(
                 ui,
+                Some(Glyph::Refresh),
+                &i18n::t("menu-file-repair_settings"),
+                "",
+            ) {
+                *action = Some(Action::RepairSettings);
+                picked = true;
+                ui.close();
+            }
+            if Self::menu_row_icon(
+                ui,
                 Some(Glyph::Undo),
                 &i18n::t("menu-file-restore_defaults"),
                 "",

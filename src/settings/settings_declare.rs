@@ -9,6 +9,8 @@ pub(crate) mod fields;
 pub(crate) mod notes;
 #[path = "settings/model/typed.rs"]
 pub(crate) mod typed;
+#[path = "settings/model/repair.rs"]
+mod repair;
 #[path = "settings/model/legacy.rs"]
 mod legacy;
 #[path = "settings/forms/view.rs"]

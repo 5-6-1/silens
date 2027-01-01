@@ -27,6 +27,7 @@ impl App {
                 self.open_settings();
                 self.settings_page.confirm_defaults = true;
             }
+            Action::RepairSettings => self.repair_settings(),
             _ => {}
         }
     }
@@ -153,6 +154,66 @@ impl App {
         if close {
             self.close_settings();
         }
+    }
+
+    /// Rewrite `settings.conf` from its readable rows: valid values survive, damaged rows fall
+    /// back to their defaults. The previous file is kept as `settings.conf.bak`.
+    pub(crate) fn repair_settings(&mut self) {
+        // An open settings page with unsaved edits owns the text the reader is looking at.
+        // Repairing the file underneath it would throw those edits away.
+        if self.is_settings_tab(self.active) && self.current_dirty() {
+            self.repair_settings_draft();
+            return;
+        }
+        let Some(path) = crate::settings::path() else {
+            self.notice_info(i18n::t("settings-repair-missing"));
+            return;
+        };
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            self.notice_info(i18n::t("settings-repair-missing"));
+            return;
+        };
+        let repaired = Settings::repair_document(&text);
+        if repaired == text {
+            self.notice_info(i18n::t("settings-repair-clean"));
+            return;
+        }
+        let _ = std::fs::copy(&path, path.with_extension("conf.bak"));
+        if crate::configure::conf::write_atomic(&path, &repaired).is_err() {
+            self.notice_info(i18n::t("settings-repair-failed"));
+            return;
+        }
+        if !self.reload_settings() {
+            self.notice_info(i18n::t("settings-repair-failed"));
+            return;
+        }
+        if self.is_settings_tab(self.active)
+            && let Ok(modified) = std::fs::metadata(&path).and_then(|meta| meta.modified())
+            && self.reload_tab(self.active, &path, modified)
+        {
+            if let Some(state) = self.state.get_mut(self.active) {
+                state.file.edit_config = Some(configure::SETTINGS_CONFIG);
+                state.file.view_config = Some(configure::SETTINGS_CONFIG);
+            }
+            self.forget_settings_draft();
+        }
+        self.notice_info(i18n::t("settings-repaired"));
+    }
+
+    /// Repair the settings page's unsaved document in place, so Save applies the repaired text.
+    fn repair_settings_draft(&mut self) {
+        let Some(text) = self.settings_page.draft.as_ref().map(|draft| draft.text().to_owned())
+        else {
+            return;
+        };
+        let repaired = Settings::repair_document(&text);
+        if repaired == text {
+            self.notice_info(i18n::t("settings-repair-clean"));
+            return;
+        }
+        self.settings_page.draft = Some(Draft::new(repaired));
+        self.commit_settings_draft();
+        self.notice_info(i18n::t("settings-repaired-draft"));
     }
 
     /// Rewrite the one settings file from the program's defaults, keeping the interface language
