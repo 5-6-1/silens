@@ -45,14 +45,22 @@ fn key(key: egui::Key) -> egui::Event {
 }
 
 fn drive(popup: &mut Option<Popup>, events: Vec<egui::Event>) -> ui::PopupOutcome {
+    drive_with_card(popup, None, events).0
+}
+
+fn drive_with_card(
+    popup: &mut Option<Popup>, card: Option<egui::Rect>, events: Vec<egui::Event>,
+) -> (ui::PopupOutcome, Vec<egui::Event>) {
     let ctx = egui::Context::default();
     let mut outcome = None;
+    let mut left = Vec::new();
     let mut output = ctx.run_ui(egui::RawInput { events, ..Default::default() }, |_ui| {
         let input = crate::configure::input_facts::InputFacts::capture(&ctx);
-        outcome = Some(ui::popup_action(popup, &input))
+        outcome = Some(ui::popup_action(popup, &input, card));
+        left = ctx.input(|i| i.events.clone());
     });
     output.textures_delta.clear();
-    outcome.expect("the frame ran")
+    (outcome.expect("the frame ran"), left)
 }
 
 #[test]
@@ -183,7 +191,7 @@ fn popup_handled_keys_are_removed_before_the_editor_sees_them() {
         let mut output =
             ctx.run_ui(egui::RawInput { events: vec![event], ..Default::default() }, |_| {
                 let input = crate::configure::input_facts::InputFacts::capture(&ctx);
-                outcome = Some(ui::popup_action(&mut list, &input));
+                outcome = Some(ui::popup_action(&mut list, &input, None));
                 left = ctx.input(|i| i.events.clone());
             });
         output.textures_delta.clear();

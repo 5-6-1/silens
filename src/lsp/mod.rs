@@ -220,7 +220,11 @@ pub(crate) fn tick(app: &mut crate::App, ctx: &egui::Context, click: Option<usiz
     app.lsp.anchor = None;
     crate::app::ui::lsp::poll_pointer(app, ctx, click);
     let mut host = std::mem::take(&mut app.lsp);
-    let pointer = crate::configure::input_facts::InputFacts::capture(ctx).pointer_hover();
+    let facts = crate::configure::input_facts::InputFacts::capture(ctx);
+    let pointer = hover::HoverPointer {
+        at: facts.pointer_hover(),
+        press_origin: facts.pointer_press_origin(),
+    };
     host.tick_inner(app, pointer, Instant::now());
     if app.lsp_session().is_some_and(|session| session.hover_waiting()) {
         ctx.request_repaint_after(Duration::from_millis(60));
@@ -261,7 +265,7 @@ impl LspHost {
         }) || self.notice.is_some()
     }
 
-    fn tick_inner(&mut self, app: &mut crate::App, pointer: Option<egui::Pos2>, now: Instant) {
+    fn tick_inner(&mut self, app: &mut crate::App, pointer: hover::HoverPointer, now: Instant) {
         // An enabled service starts only for a project the reader already approved. Merely
         // opening a folder never grants that approval.
         if self.config.enabled
@@ -322,3 +326,7 @@ impl LspHost {
 #[cfg(test)]
 #[path = "lsp_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "hover_keys_tests.rs"]
+mod hover_keys_tests;

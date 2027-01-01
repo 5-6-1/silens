@@ -204,7 +204,8 @@ fn syntax_line(ui: &mut egui::Ui, lang: &str, code: &str, size: f32, width: f32)
     job.wrap.max_width = width;
     job.wrap.break_anywhere = true;
     let galley = ui.ctx().fonts_mut(|fonts| fonts.layout_job(job));
-    ui.add(egui::Label::new(galley).selectable(false));
+    // Code lines in a hover card are selectable like the documentation around them.
+    ui.add(egui::Label::new(galley).selectable(true));
 }
 
 /// Draw a hover response as a compact IDE card: a muted path or module line, syntax-coloured

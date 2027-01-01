@@ -196,7 +196,7 @@ fn ask(app: &mut App, lsp: &mut LspSession, method: &str, extra: Map<String, Val
 
 /// Returns true when the event belongs to the popup and must not reach the editor.
 fn popup_keys(app: &mut App, lsp: &mut LspSession, input: &InputFacts<'_>) -> bool {
-    match popup_action(&mut lsp.popup, input) {
+    match popup_action(&mut lsp.popup, input, lsp.hover_card) {
         PopupOutcome::Swallow => true,
         PopupOutcome::PassThrough => false,
         PopupOutcome::Activate(selected) => {

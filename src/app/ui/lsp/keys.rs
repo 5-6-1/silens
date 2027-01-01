@@ -36,6 +36,12 @@ fn input_event(event: &egui::Event) -> bool {
     )
 }
 
+/// Any keyboard event closes a hover card the pointer has not entered; copying arrives as
+/// `Event::Copy` without a key press of its own.
+fn hover_dismisses(event: &egui::Event) -> bool {
+    input_event(event) || matches!(event, egui::Event::Copy)
+}
+
 enum CompletionEdit {
     Type(String),
     Erase,
@@ -65,18 +71,36 @@ pub(crate) enum PopupOutcome {
 }
 
 /// Decide what a key or text event means for the open popup without touching the document.
-pub(crate) fn popup_action(popup: &mut Option<Popup>, input: &InputFacts<'_>) -> PopupOutcome {
-    if input.pressed(egui::Key::Escape) {
-        *popup = None;
-        input.swallow_editing();
-        return PopupOutcome::Swallow;
-    }
+pub(crate) fn popup_action(
+    popup: &mut Option<Popup>, input: &InputFacts<'_>, hover_card: Option<egui::Rect>,
+) -> PopupOutcome {
     let hover = matches!(popup.as_ref().map(|p| &p.kind), Some(PopupKind::Hover));
     if hover {
-        if input.any_event(input_event) {
+        let pointer = crate::lsp::hover::HoverPointer {
+            at: input.pointer_hover(),
+            press_origin: input.pointer_press_origin(),
+        };
+        if pointer.holds(hover_card) {
+            // The reader is working inside the card (resting on it, clicking, or dragging a
+            // selection that began on it): keys belong to the card and never dismiss it or edit
+            // the document behind. Copy stays available to the card's own label selection.
+            input.swallow_editing();
+            return PopupOutcome::Swallow;
+        }
+        if input.pressed(egui::Key::Escape) {
+            *popup = None;
+            input.swallow_editing();
+            return PopupOutcome::Swallow;
+        }
+        if input.any_event(hover_dismisses) {
             *popup = None;
             return PopupOutcome::PassThrough;
         }
+        return PopupOutcome::Swallow;
+    }
+    if input.pressed(egui::Key::Escape) {
+        *popup = None;
+        input.swallow_editing();
         return PopupOutcome::Swallow;
     }
     let Some(list) = popup.as_mut() else { return PopupOutcome::Swallow };

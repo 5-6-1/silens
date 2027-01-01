@@ -28,6 +28,24 @@ pub(crate) struct PointerHover {
     pub(crate) screen: egui::Pos2,
 }
 
+/// Pointer facts that decide whether the reader is still working inside a hover card.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct HoverPointer {
+    /// Latest pointer position, even while a button is held.
+    pub(crate) at: Option<egui::Pos2>,
+    /// Where the primary button went down, while a press is in flight.
+    pub(crate) press_origin: Option<egui::Pos2>,
+}
+
+impl HoverPointer {
+    /// True while the pointer rests on the card or drags a selection that started on it.
+    pub(crate) fn holds(self, card: Option<egui::Rect>) -> bool {
+        let Some(card) = card else { return false };
+        self.at.is_some_and(|at| card.contains(at))
+            || self.press_origin.is_some_and(|at| card.contains(at))
+    }
+}
+
 /// One word in one revision of one file. Moving inside the same word keeps this key, so the
 /// card does not flicker or ask again for each character.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -140,7 +158,7 @@ impl LspHost {
     /// Advance the pointer hover for one frame. Input comes from the previous frame's paint;
     /// `tick` asks egui to wake again while the rest timer is running.
     pub(crate) fn pointer_hover(
-        &mut self, app: &mut App, session: &mut super::LspSession, pointer: Option<egui::Pos2>,
+        &mut self, app: &mut App, session: &mut super::LspSession, pointer: HoverPointer,
         now: Instant,
     ) {
         session.detach_changed_popup();
@@ -153,11 +171,9 @@ impl LspHost {
         let own_hover = session.hover_active.is_some()
             && matches!(session.popup.as_ref(), Some(popup) if matches!(popup.kind, PopupKind::Hover));
         // The viewer stops publishing the word once the card takes the pointer. The card is
-        // still the reader's target while the pointer is inside its painted rectangle.
-        if own_hover
-            && let (Some(at), Some(card)) = (pointer, session.hover_card)
-            && card.contains(at)
-        {
+        // still the reader's target while the pointer is inside its painted rectangle, or while
+        // a drag selection that started on the card reaches past its edge.
+        if own_hover && pointer.holds(session.hover_card) {
             session.hover_left = None;
             return;
         }

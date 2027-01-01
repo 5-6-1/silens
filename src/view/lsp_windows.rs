@@ -326,3 +326,7 @@ pub(crate) fn popup_window(
 #[cfg(test)]
 #[path = "lsp_windows_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "lsp_hover_tests.rs"]
+mod hover_tests;

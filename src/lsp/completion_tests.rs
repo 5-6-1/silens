@@ -17,7 +17,7 @@ fn completion_typing_narrows_the_list_without_swallowing_the_character() {
     let mut output =
         ctx.run_ui(egui::RawInput { events: vec![typed], ..Default::default() }, |_| {
             let input = crate::configure::input_facts::InputFacts::capture(&ctx);
-            outcome = Some(ui::popup_action(&mut list, &input));
+            outcome = Some(ui::popup_action(&mut list, &input, None));
             left = ctx.input(|i| i.events.clone());
         });
     output.textures_delta.clear();
@@ -88,7 +88,7 @@ fn every_text_event_in_one_frame_narrows_completion() {
     let mut outcome = None;
     let mut output = ctx.run_ui(egui::RawInput { events, ..Default::default() }, |_| {
         let input = crate::configure::input_facts::InputFacts::capture(&ctx);
-        outcome = Some(ui::popup_action(&mut list, &input));
+        outcome = Some(ui::popup_action(&mut list, &input, None));
     });
     output.textures_delta.clear();
     assert_eq!(outcome, Some(ui::PopupOutcome::PassThrough));
