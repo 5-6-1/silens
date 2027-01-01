@@ -93,7 +93,8 @@ pub(crate) fn status_view(host: &LspHost, path: Option<&Path>) -> Option<StatusV
             } else {
                 client.message.clone()
             };
-            format!("{} · {progress}", client.command)
+            let seconds = client.busy_since.map_or(0, |since| since.elapsed().as_secs());
+            format!("{} · {progress} · {seconds}s", client.command)
         }
         Status::Ready if errors + warnings == 0 => {
             format!("{} · {}", client.language, t("lsp-status-ready"))

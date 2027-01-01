@@ -5,10 +5,9 @@ use super::events_actions::{actions, finish_action};
 mod events_diagnostics;
 #[path = "events_format.rs"]
 mod events_format;
-#[path = "events_progress.rs"]
-mod events_progress;
 #[path = "events_replies.rs"]
 mod events_replies;
+use super::progress::progress;
 use super::transport::{HoverOrigin, Pending};
 use super::{
     LspHost, LspSession, Popup, PopupKind, client, documents, edit, features, query, workspace_edit,
@@ -18,7 +17,6 @@ use crate::i18n::t;
 #[cfg(test)]
 pub(crate) use events_diagnostics::{describes_current, full_report, merge_reports, pull_matches};
 use events_diagnostics::{pulled, tab_text};
-use events_progress::progress;
 use events_replies::{completion, locations, resolved};
 use serde_json::{Value, json};
 
@@ -171,7 +169,11 @@ fn response_in(
             let client = &mut host.clients[index];
             client.configure(&capabilities);
             client.initialized = true;
-            client.status = client::Status::Ready;
+            client.status = if client.progress.is_empty() {
+                client::Status::Ready
+            } else {
+                client::Status::Indexing
+            };
             client.notify("initialized", json!({}));
         }
         "textDocument/semanticTokens/full" => {

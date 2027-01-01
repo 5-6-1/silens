@@ -16,6 +16,7 @@ mod lifecycle;
 pub(crate) mod markup;
 mod paint;
 mod popup;
+mod progress;
 mod query;
 pub(crate) mod rename;
 mod semantic;

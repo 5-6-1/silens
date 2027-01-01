@@ -1,6 +1,7 @@
 //! One language server process and the bookkeeping around it.
 
 use super::config::split_command;
+use super::progress::Progress;
 use super::transport::{Event, Pending, Transport, notification, request};
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -44,7 +45,9 @@ pub(crate) struct Client {
     pub(crate) pull_diagnostics: bool,
     /// Active `$/progress` tokens and their latest display text. Servers run several at once
     /// (scanning, indexing, fetching); one ending must not mark the whole server ready.
-    pub(crate) progress: Vec<(String, String, String)>,
+    pub(crate) progress: Vec<Progress>,
+    /// When the server last went busy, so a long phase can show how long it has been running.
+    pub(crate) busy_since: Option<Instant>,
 }
 
 #[derive(Debug)]
@@ -103,6 +106,7 @@ impl Client {
             semantic_legend: Vec::new(),
             pull_diagnostics: false,
             progress: Vec::new(),
+            busy_since: None,
         })
     }
 
